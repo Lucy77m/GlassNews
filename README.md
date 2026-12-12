@@ -71,6 +71,7 @@ flowchart TD
 - [AGENTS.md](AGENTS.md)：AI Agent 协作边界、冷启动入口与合规红线
 - [plans/SPEC.md](plans/SPEC.md)：冻结规范（目标受众、Milestone 1 黄金样板、硬禁忌清单、验收底线）
 - [plans/CURRENT.md](plans/CURRENT.md)：当前阶段状态、已核验环境事实与下阶段续接点
+- **[docs/DESIGN.md](docs/DESIGN.md)：一站式项目总设计文档（项目全景、参考仓库台账、产品/视觉/技术架构与路线图）**
 - [docs/product-spec.md](docs/product-spec.md)：4 大视图、v1 桌面亮点与远期 Backlog 详细规格
 - [docs/ui-design-system.md](docs/ui-design-system.md)：亮色杂志风设计系统与 `bilalgursen/liquid-glass` 使用/性能/CORS 规范
 - [docs/system-architecture.md](docs/system-architecture.md)：Local-First + BYOK 架构、核心 JSON 数据契约与桌面/后端栈选型对比

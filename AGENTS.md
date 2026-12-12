@@ -11,6 +11,7 @@
 
 - `plans/` 根目录**只允许存在 2 份文件**：`SPEC.md` 与 `CURRENT.md`；`plans/archive/` 为历史归档，**默认不读取**。
 - `docs/` 为深度设计文档库，**禁止开局全量读入**，请按当前任务定向翻查：
+  - **一站式项目总设计文档（含介绍、参考仓库清单、全部架构与路线图）** → [docs/DESIGN.md](docs/DESIGN.md)
   - 需求、4 大视图交互与功能边界 → [docs/product-spec.md](docs/product-spec.md)
   - 亮色视觉规范、`liquid-glass` 控件使用矩阵与防 CORS/掉帧护栏 → [docs/ui-design-system.md](docs/ui-design-system.md)
   - Local-First + BYOK 架构、JSON 数据契约与桌面/后端选型对比 → [docs/system-architecture.md](docs/system-architecture.md)

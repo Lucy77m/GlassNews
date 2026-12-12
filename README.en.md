@@ -72,6 +72,7 @@ GlassNews is currently in **Phase 0 (Docs-First Blueprint & Contract Design)**:
 - [AGENTS.md](AGENTS.md) — Agent collaboration rules, cold-start order & compliance guardrails
 - [plans/SPEC.md](plans/SPEC.md) — Frozen specification, Milestone 1 golden vertical slice, negative examples & acceptance bar
 - [plans/CURRENT.md](plans/CURRENT.md) — Current stage status, verified toolchain findings & next handoff
+- **[docs/DESIGN.md](docs/DESIGN.md)** — **All-in-one Master Design Document (in Chinese: overview, reference repos, UX, architecture & roadmap)**
 - [docs/product-spec.md](docs/product-spec.md) — Detailed UX spec for all 4 views, v1 desktop highlights & v1.5+ backlog
 - [docs/ui-design-system.md](docs/ui-design-system.md) — Bright editorial design tokens & `bilalgursen/liquid-glass` usage/perf/CORS rules
 - [docs/system-architecture.md](docs/system-architecture.md) — Local-First + BYOK architecture, JSON data contracts & stack decision matrix
