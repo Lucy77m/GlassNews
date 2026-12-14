@@ -92,15 +92,41 @@ function lastSnapshot(timeline: SwarmCohortSnapshot[]): SwarmCohortSnapshot {
   return timeline[timeline.length - 1] ?? { stepHour: 0, cohorts: [], syntheticPosts: [] }
 }
 
-function metaAt(steps: SwarmStepMeta[], hour: number): SwarmStepMeta {
-  return (
-    steps.find((step) => step.stepHour === hour) ?? {
-      stepHour: hour,
-      polarization: steps[steps.length - 1]?.polarization ?? 50,
-      maxDivergence: steps[steps.length - 1]?.maxDivergence ?? '',
-      summary: '',
-    }
+function metaAt(steps: SwarmStepMeta[], hour: number, seed: SwarmSeed): SwarmStepMeta {
+  const exact = steps.find((step) => step.stepHour === hour)
+  if (exact) return exact
+  const prior = [...steps]
+    .filter((step) => step.stepHour <= hour)
+    .sort((a, b) => b.stepHour - a.stepHour)[0]
+  if (prior) return { ...prior, stepHour: hour }
+  return {
+    stepHour: hour,
+    polarization: seed.anchorPolarization,
+    maxDivergence: seed.anchorSummary,
+    summary: seed.anchorSummary,
+  }
+}
+
+/** 分叉继承基准步骤元信息：+0h 锚步必须随继承保留，缺失时用基准 seed 补齐。 */
+function inheritStepMetas(
+  parentDoc: SwarmRunDoc,
+  shockHour: number,
+): SwarmStepMeta[] {
+  const inherited = parentDoc.steps.filter(
+    (step) => step.stepHour === 0 || step.stepHour < shockHour,
   )
+  const withAnchor = inherited.some((step) => step.stepHour === 0)
+    ? inherited
+    : [
+        {
+          stepHour: 0,
+          polarization: parentDoc.seed.anchorPolarization,
+          maxDivergence: parentDoc.seed.anchorSummary,
+          summary: parentDoc.seed.anchorSummary,
+        },
+        ...inherited,
+      ]
+  return [...withAnchor].sort((a, b) => a.stepHour - b.stepHour)
 }
 
 function buildEmptyDoc(seed: SwarmSeed, anchors: number[]): SwarmRunDoc {
@@ -118,8 +144,7 @@ export async function runSwarm(
   input: BackendSwarmInput,
   options: SwarmRunOptions = {},
 ): Promise<BackendSwarmResult> {
-  const depth = input.depth ?? 'standard'
-  const anchors = [...SWARM_DEPTH_ANCHORS[depth]]
+  const requestedDepth = input.depth ?? 'standard'
   const budget = Math.max(4_000, Math.round(options.tokenBudget ?? DEFAULT_SWARM_TOKEN_BUDGET))
   const startedAt = new Date().toISOString()
   const startedMs = Date.now()
@@ -147,6 +172,9 @@ export async function runSwarm(
   const parent = input.parentRunId ? getSwarmRun(input.parentRunId) : null
   const parentDoc = parent?.doc && parent.doc.timeline.length > 0 ? parent.doc : null
   const shockHour = parentDoc ? (input.shockHour ?? 0) : 0
+  // 分叉必须沿用基准深度，保证时间锚点与基准曲线逐点可比；基准推演仍按用户选择。
+  const depth = parentDoc ? parent!.depth : requestedDepth
+  const anchors = [...SWARM_DEPTH_ANCHORS[depth]]
 
   const runId = `swarm_${hash(`${cluster.id}|${input.providerId}|${input.model}|${depth}|${startedAt}`)}`
   insertSwarmRun({
@@ -167,13 +195,22 @@ export async function runSwarm(
   let stage: SwarmProgressEvent['stage'] = 'seed'
   let doc: SwarmRunDoc | null = null
 
-  const emit = (event: Omit<SwarmProgressEvent, 'runId' | 'tokensUsed' | 'tokenBudget' | 'usageEstimated'>) => {
+  const emit = (
+    event: Omit<
+      SwarmProgressEvent,
+      'runId' | 'topicId' | 'tokensUsed' | 'tokenBudget' | 'usageEstimated' | 'seed' | 'anchors' | 'fork'
+    >,
+  ) => {
     options.emit?.({
       ...event,
       runId,
+      topicId: cluster.id,
       tokensUsed,
       tokenBudget: budget,
       usageEstimated,
+      seed: doc?.seed,
+      anchors: doc?.anchors ?? anchors,
+      fork: doc?.fork,
     })
   }
 
@@ -252,7 +289,7 @@ export async function runSwarm(
       doc = {
         ...buildEmptyDoc(seed, anchors),
         timeline: inherited.map((snapshot) => ({ ...snapshot })),
-        steps: parentDoc.steps.filter((step) => step.stepHour < shockHour),
+        steps: inheritStepMetas(parentDoc, shockHour),
       }
       tokensUsed = 0
       emit({
@@ -339,6 +376,17 @@ export async function runSwarm(
     const active = resolveActiveVariables(seed, input)
     const forkActive = isForkSeed || active.labels.length > 0 || active.notes.length > 0
 
+    if (isForkSeed && doc) {
+      doc.fork = {
+        parentRunId: input.parentRunId ?? parent?.id ?? '',
+        shockHour,
+        variableIds: [...new Set(input.variableIds ?? [])],
+        conditions: active.labels,
+        notes: active.notes,
+      }
+      saveSwarmRunProgress({ runId, doc, tokensUsed, usageEstimated })
+    }
+
     if (forkActive) {
       emit({
         kind: 'stage',
@@ -361,7 +409,7 @@ export async function runSwarm(
         })
       }
       const previous = lastSnapshot(doc.timeline)
-      const previousMeta = metaAt(doc.steps, previous.stepHour)
+      const previousMeta = metaAt(doc.steps, previous.stepHour, seed)
       const prompt = buildSwarmStepPrompt({
         cluster,
         depth,

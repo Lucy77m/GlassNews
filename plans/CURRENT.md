@@ -43,6 +43,14 @@
 - 访谈验证：抽屉内一键追问经主进程真实模型回答，按 `(run, cohort)` 落盘，关闭重开后历史仍在，越界引用被 `invalid_citation` 拒绝。
 - 导出验证：导出弹窗默认勾选「附带趋势推演摘要」，Markdown 文稿含 `## 趋势推演摘要`、群体演化表与可核验预测。
 
+## Phase 1 审查修复（2026-12-15）
+
+- **流式与事件隔离**：`SwarmProgressEvent` 增加 `topicId` / `seed` / `anchors` / `fork`；`useSwarmRunner` 仅接收当前专题且由本窗口拥有的运行事件，切换专题时作废在飞请求并中止上一专题推演，`reload` 增加请求序号；推演进行中主区直接按实时事件渲染时间步、KPI 与 Token 进度，`baselineDoc` 在基准推演时不再被旧基准覆盖；访谈改为绑定该 run 已持久化的分叉条件。
+- **分叉锚点与条件回溯**：继承步骤保留 `+0h` 锚步元信息（缺失时由基准 seed 补齐），首步演化提示词使用基准真实极化度与最大分歧；分叉锁定父 run 深度；`doc.fork` 持久化 `variableIds / conditions / notes`，历史列表与 Markdown 导出均读取真实条件。
+- **槽位提示**：默认指向本地 Ollama 且已配置云端研判模型时，推演顶部提示并可一键改用；槽位回退时提示条不再被 `ready` 状态隐藏。
+- **图表对齐**：`DualForkChart` 的基准/分叉曲线、差异面积、悬停读数与节点全部按 `stepHour` 对齐。
+- 验证：`pnpm typecheck` 通过；`pnpm test` 49 文件 / 370 用例全通过；`pnpm build` 通过；`pnpm verify:r10` 13/13 通过。P1/P2 审查项保留待后续阶段处理。
+
 ## 备注
 
 - `src/mobile/` 仍冻结，本阶段零改动；应用版本保持 `0.1.0`，未跑 Windows 打包，全部提交留在本地未推送。

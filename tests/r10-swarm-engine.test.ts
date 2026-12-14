@@ -12,11 +12,15 @@ import {
 } from '../electron/backend/swarm-parser'
 import {
   alignSnapshotBacktest,
+  buildSwarmDigest,
   computeBilingualGap,
   computePolarization,
   findInflectionPoint,
   resolveSwarmSlot,
+  selectActiveSwarmRun,
+  shouldAcceptSwarmEvent,
 } from '../src/lib/swarm-engine'
+import type { BackendSwarmRun } from '../src/contracts/swarm'
 import type { SwarmCohortSnapshot } from '../src/contracts/glassnews'
 import type { SwarmSeed } from '../src/contracts/swarm'
 
@@ -221,6 +225,14 @@ describe('R10 Wave 3 · 推演模型槽位解析', () => {
     expect(slot.suggestion).toBeUndefined()
   })
 
+  it('prompts a one-click switch when the default Ollama primary coexists with a cloud model', () => {
+    const slot = resolveSwarmSlot(SETTINGS, { deepseek: { configured: true } })
+    expect(slot.ready).toBe(true)
+    expect(slot.providerId).toBe('ollama-local')
+    expect(slot.reason).toContain('本地 Ollama')
+    expect(slot.suggestion).toMatchObject({ providerId: 'deepseek', label: '云端研判' })
+  })
+
   it('falls back to the fast debate slot and offers a one-click switch', () => {
     const settings = {
       byok: { ...SETTINGS.byok, providers: SETTINGS.byok.providers.map((p) => (p.id === 'ollama-local' ? { ...p, enabled: false } : p)) },
@@ -251,5 +263,111 @@ describe('R10 Wave 1 · 种子类型兼容', () => {
       debateSeed: undefined,
     }
     expect(typed.cohorts.filter((cohort) => cohort.regionFocus === 'cn')).toHaveLength(2)
+  })
+})
+
+describe('R10 Phase 1 · 实时记录选择与分叉摘要回溯', () => {
+  const run = (id: string, overrides: Partial<BackendSwarmRun> = {}): BackendSwarmRun => ({
+    id,
+    topicId: 'topic-swarm',
+    providerId: 'ollama-local',
+    providerKind: 'ollama',
+    model: 'qwen4',
+    status: 'completed',
+    depth: 'standard',
+    shockHour: 0,
+    tokenBudget: 16000,
+    tokensUsed: 1000,
+    usageEstimated: false,
+    startedAt: '2026-12-15T00:00:00.000Z',
+    ...overrides,
+  })
+
+  const liveDoc = (hour: number): NonNullable<BackendSwarmRun['doc']> => ({
+    seed: {
+      cohorts: [],
+      variables: [],
+      anchorSummary: '起点',
+      anchorPolarization: 46,
+      bilingual: { hasBoth: false, cnAvg: 0, enAvg: 0, gapScore: 0 },
+    },
+    anchors: [0, 12, 24, 48, 72],
+    timeline: [
+      {
+        stepHour: hour,
+        cohorts: [
+          { id: 'c1', name: '群体一', regionFocus: 'cn', sharePercent: 100, avgSentiment: 0.1, dominantNarrative: '关注', x: 50, y: 50 },
+        ],
+        syntheticPosts: [],
+      },
+    ],
+    steps: [],
+    brief: '实时总评',
+    predictions: [],
+  })
+
+  it('shows the live run while running even when older history exists', () => {
+    const old = run('old')
+    const live = run('live', { status: 'running', doc: liveDoc(12) })
+    expect(
+      selectActiveSwarmRun({ running: true, runs: [old], selectedRunId: 'old', liveRun: live })?.id,
+    ).toBe('live')
+    expect(
+      selectActiveSwarmRun({ running: true, runs: [], selectedRunId: '', liveRun: null }),
+    ).toBeNull()
+    expect(
+      selectActiveSwarmRun({ running: true, runs: [old], selectedRunId: 'old', liveRun: null })?.id,
+    ).toBe('old')
+  })
+
+  it('falls back to the live run after completion until persisted history catches up', () => {
+    const live = run('new-run', { status: 'completed', doc: liveDoc(24) })
+    expect(
+      selectActiveSwarmRun({ running: false, runs: [], selectedRunId: 'new-run', liveRun: live })?.id,
+    ).toBe('new-run')
+    expect(
+      selectActiveSwarmRun({ running: false, runs: [], selectedRunId: 'old', liveRun: live }),
+    ).toBeNull()
+  })
+
+  it('accepts progress events only from the current topic and owned run', () => {
+    const base = { eventTopicId: 'topic-a', eventRunId: 'run-1', clusterId: 'topic-a', running: true, liveRunId: '' }
+    expect(shouldAcceptSwarmEvent(base)).toBe(true)
+    expect(shouldAcceptSwarmEvent({ ...base, eventTopicId: 'topic-b' })).toBe(false)
+    expect(shouldAcceptSwarmEvent({ ...base, eventTopicId: undefined })).toBe(false)
+    expect(shouldAcceptSwarmEvent({ ...base, running: false, liveRunId: 'run-1' })).toBe(true)
+    expect(shouldAcceptSwarmEvent({ ...base, running: false, liveRunId: 'run-other' })).toBe(false)
+  })
+
+  it('reads fork conditions from the persisted doc instead of UI state', () => {
+    const digest = buildSwarmDigest({
+      id: 'fork-1',
+      model: 'qwen4',
+      depth: 'standard',
+      startedAt: '2026-12-15T00:00:00.000Z',
+      tokensUsed: 800,
+      usageEstimated: false,
+      parentRunId: 'base-1',
+      shockHour: 12,
+      doc: {
+        seed: {
+          variables: [{ id: 'v1', label: '旧条件' }],
+          cohorts: [{ name: '群体一', regionFocus: 'cn' }],
+        },
+        timeline: liveDoc(24).timeline,
+        steps: [],
+        brief: '分叉总评',
+        predictions: [],
+        fork: {
+          conditions: ['独立云厂商测出尾延迟翻倍'],
+          notes: ['竞品临时发布对标版本'],
+        },
+      },
+    })
+    expect(digest?.fork).toEqual({
+      parentRunId: 'base-1',
+      shockHour: 12,
+      conditions: ['独立云厂商测出尾延迟翻倍', '突发事件：竞品临时发布对标版本'],
+    })
   })
 })

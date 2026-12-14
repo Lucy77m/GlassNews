@@ -69,7 +69,7 @@ export function SwarmView({
 
   const { activeRun, baselineRun, running, slot } = runner
   const doc = activeRun?.doc
-  const baselineDoc = baselineRun?.doc ?? doc
+  const baselineDoc = activeRun?.parentRunId ? (baselineRun?.doc ?? doc) : doc
   const timeline = useMemo(() => doc?.timeline ?? [], [doc])
   const forkedTimeline = activeRun?.parentRunId ? timeline : undefined
   const anchors = doc?.anchors ?? [0, 12, 24, 48, 72]
@@ -143,11 +143,18 @@ export function SwarmView({
     if (!activeRun) return
     const cohort = currentSnapshot.cohorts.find((item) => item.id === cohortId)
     if (!cohort) return
+    const storedFork = activeRun.doc?.fork
+    const runConditions = storedFork
+      ? [
+          ...storedFork.conditions,
+          ...storedFork.notes.map((note) => `突发事件：${note}`),
+        ]
+      : []
     onInterview({
       runId: activeRun.id,
       cohort,
       stepHour: currentSnapshot.stepHour,
-      activeVariables: [...activeLabels, ...notes],
+      activeVariables: runConditions,
     })
   }
 
@@ -186,9 +193,11 @@ export function SwarmView({
       activeRunId={runner.selectedRunId}
       onSelectRun={runner.selectRun}
       onDeleteRun={(runId) => void runner.removeRun(runId)}
-      tokensUsed={activeRun?.tokensUsed ?? runner.tokensUsed}
-      tokenBudget={activeRun?.tokenBudget ?? runner.tokenBudget}
-      usageEstimated={activeRun?.usageEstimated ?? runner.usageEstimated}
+      tokensUsed={running ? runner.tokensUsed : (activeRun?.tokensUsed ?? runner.tokensUsed)}
+      tokenBudget={running ? runner.tokenBudget : (activeRun?.tokenBudget ?? runner.tokenBudget)}
+      usageEstimated={
+        running ? runner.usageEstimated : (activeRun?.usageEstimated ?? runner.usageEstimated)
+      }
       modelReady={slot.ready}
       modelReason={slot.reason}
       suggestionLabel={slot.suggestion?.label}

@@ -5,12 +5,41 @@ import type {
   BackendSwarmRun,
   SwarmDepth,
   SwarmProgressEvent,
+  SwarmRunDoc,
+  SwarmRunStatus,
+  SwarmSeed,
 } from '@/contracts/swarm'
-import { resolveSwarmSlot, type SwarmSlotResolution } from '@/lib/swarm-engine'
+import { SWARM_DEPTH_ANCHORS } from '@/contracts/swarm'
+import {
+  resolveSwarmSlot,
+  selectActiveSwarmRun,
+  shouldAcceptSwarmEvent,
+  type SwarmSlotResolution,
+} from '@/lib/swarm-engine'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 
 type CredentialMap = Record<string, { configured: boolean } | undefined>
+type RunKind = BackendSwarmInput['kind']
+type LiveMeta = {
+  runId: string
+  depth: SwarmDepth
+  model: string
+  providerId: string
+  kind: RunKind
+  startedAt: string
+  parentRunId?: string
+  shockHour: number
+}
+type PendingMeta = Omit<LiveMeta, 'runId'>
+
+const EMPTY_SEED: SwarmSeed = {
+  cohorts: [],
+  variables: [],
+  anchorSummary: '',
+  anchorPolarization: 0,
+  bilingual: { hasBoth: false, cnAvg: 0, enAvg: 0, gapScore: 0 },
+}
 
 export type SwarmRunnerState = {
   runs: BackendSwarmRun[]
@@ -61,6 +90,11 @@ export function useSwarmRunner({
   const [error, setError] = useState<string | undefined>()
   const [depth, setDepth] = useState<SwarmDepth>('standard')
   const [liveRunId, setLiveRunId] = useState('')
+  const [liveMeta, setLiveMeta] = useState<LiveMeta | null>(null)
+  const [liveStatus, setLiveStatus] = useState<SwarmRunStatus>('running')
+  const [liveSeed, setLiveSeed] = useState<SwarmSeed | null>(null)
+  const [liveAnchors, setLiveAnchors] = useState<number[] | null>(null)
+  const [liveFork, setLiveFork] = useState<SwarmRunDoc['fork'] | null>(null)
   const [liveTimeline, setLiveTimeline] = useState<SwarmCohortSnapshot[]>([])
   const [liveBrief, setLiveBrief] = useState('')
   const [tokensUsed, setTokensUsed] = useState(0)
@@ -68,6 +102,11 @@ export function useSwarmRunner({
   const [usageEstimated, setUsageEstimated] = useState(false)
   const clusterId = cluster?.id ?? ''
   const requestSeqRef = useRef(0)
+  const reloadSeqRef = useRef(0)
+  const activeTopicRef = useRef('')
+  const runningRef = useRef(false)
+  const liveRunIdRef = useRef('')
+  const pendingMetaRef = useRef<PendingMeta | null>(null)
 
   const slot = useMemo(
     () => resolveSwarmSlot(settings, credentials),
@@ -75,46 +114,100 @@ export function useSwarmRunner({
   )
 
   const reload = useCallback(async () => {
+    const seq = reloadSeqRef.current + 1
+    reloadSeqRef.current = seq
     if (!clusterId) {
       setRuns([])
       return
     }
     try {
       const list = await getPlatformAdapter().swarm.listRuns(clusterId)
+      if (reloadSeqRef.current !== seq) return
       setRuns(sortRuns(list))
     } catch {
+      if (reloadSeqRef.current !== seq) return
       setRuns([])
     }
   }, [clusterId])
 
+  // 切换专题：作废在飞请求和过期列表响应，并中止上一个专题仍在消耗额度的推演。
   useEffect(() => {
+    const previousTopic = activeTopicRef.current
+    if (previousTopic && previousTopic !== clusterId) {
+      const previousRun = liveRunIdRef.current
+      if (runningRef.current && previousRun) {
+        void getPlatformAdapter().swarm.abort(previousRun).catch(() => {})
+      }
+    }
+    activeTopicRef.current = clusterId
+    requestSeqRef.current += 1
+    reloadSeqRef.current += 1
+    runningRef.current = false
+    liveRunIdRef.current = ''
+    pendingMetaRef.current = null
     setRunning(false)
     setError(undefined)
     setStageLabel('')
     setLiveRunId('')
+    setLiveMeta(null)
+    setLiveStatus('running')
+    setLiveSeed(null)
+    setLiveAnchors(null)
+    setLiveFork(null)
     setLiveTimeline([])
     setLiveBrief('')
+    setTokensUsed(0)
     setSelectedRunId('')
     void reload()
   }, [clusterId, reload])
 
-  // 实时进度流：只接受本专题正在运行的推演事件。
+  // 实时进度流：只接受本 hook 发起且归属当前专题的运行事件。
   useEffect(() => {
+    if (!clusterId) return
     return getPlatformAdapter().swarm.onEvent((event: SwarmProgressEvent) => {
+      if (
+        !shouldAcceptSwarmEvent({
+          eventTopicId: event.topicId,
+          eventRunId: event.runId,
+          clusterId,
+          running: runningRef.current,
+          liveRunId: liveRunIdRef.current,
+        })
+      ) {
+        return
+      }
+      if (liveRunIdRef.current !== event.runId) liveRunIdRef.current = event.runId
       setLiveRunId(event.runId)
+      const pending = pendingMetaRef.current
+      setLiveMeta((prev) =>
+        prev && prev.runId === event.runId
+          ? prev
+          : pending
+            ? { runId: event.runId, ...pending }
+            : prev,
+      )
       setTokensUsed(event.tokensUsed)
       setTokenBudget(event.tokenBudget)
       setUsageEstimated(event.usageEstimated)
       if (event.label) setStageLabel(event.label)
+      if (event.seed) setLiveSeed((prev) => prev ?? event.seed ?? null)
+      if (event.anchors) setLiveAnchors((prev) => prev ?? event.anchors ?? null)
+      if (event.fork) setLiveFork((prev) => prev ?? event.fork ?? null)
       if (event.timeline && event.timeline.length > 0) setLiveTimeline(event.timeline)
       if (event.brief) setLiveBrief(event.brief)
       if (event.kind === 'done' || event.kind === 'aborted' || event.kind === 'failed') {
+        runningRef.current = false
+        pendingMetaRef.current = null
         setRunning(false)
+        setStageLabel('')
+        setLiveStatus(
+          event.kind === 'done' ? 'completed' : event.kind === 'aborted' ? 'aborted' : 'failed',
+        )
         if (event.kind === 'failed') setError(event.error ?? '推演失败')
         void reload()
       }
     })
-  }, [reload])
+  }, [clusterId, reload])
 
   const execute = useCallback(
     async (options: {
@@ -122,6 +215,7 @@ export function useSwarmRunner({
       variableIds?: string[]
       notes?: string[]
       shockHour?: 0 | 12 | 24
+      depthOverride?: SwarmDepth
     }) => {
       if (!cluster) {
         setError('当前暂无可推演的议题')
@@ -131,12 +225,30 @@ export function useSwarmRunner({
         setError(slot.reason ?? '推演模型未就绪，请先在「设置 → 模型配置」启用模型')
         return
       }
-      if (running) return
+      if (running || runningRef.current) return
       const seq = requestSeqRef.current + 1
       requestSeqRef.current = seq
+      const runDepth = options.depthOverride ?? depth
+      pendingMetaRef.current = {
+        depth: runDepth,
+        model: slot.model,
+        providerId: slot.providerId,
+        kind: slot.kind,
+        startedAt: new Date().toISOString(),
+        parentRunId: options.parentRunId,
+        shockHour: options.shockHour ?? 0,
+      }
+      runningRef.current = true
+      liveRunIdRef.current = ''
       setRunning(true)
       setError(undefined)
       setStageLabel('正在建立群体底座…')
+      setLiveRunId('')
+      setLiveMeta(null)
+      setLiveStatus('running')
+      setLiveSeed(null)
+      setLiveAnchors(null)
+      setLiveFork(null)
       setLiveTimeline([])
       setLiveBrief('')
       setTokensUsed(0)
@@ -149,7 +261,7 @@ export function useSwarmRunner({
         baseUrl: slot.baseUrl,
         model: slot.model,
         kind: slot.kind,
-        depth,
+        depth: runDepth,
         variableIds: options.variableIds,
         customNotes: options.notes,
         parentRunId: options.parentRunId,
@@ -158,14 +270,28 @@ export function useSwarmRunner({
       try {
         const result = await getPlatformAdapter().swarm.run(input)
         if (requestSeqRef.current !== seq) return
-        if (result.runId) setSelectedRunId(result.runId)
-        if (!result.ok) setError(result.error ?? '推演未完成')
+        if (result.runId) {
+          if (!liveRunIdRef.current) liveRunIdRef.current = result.runId
+          setLiveRunId((prev) => prev || result.runId || '')
+          setSelectedRunId(result.runId)
+          if (result.status) setLiveStatus(result.status)
+        }
+        if (!result.ok) {
+          const raw = result.error ?? '推演未完成'
+          setError(
+            slot.kind === 'ollama' && result.errorCode === 'provider_request'
+              ? `${raw}（本地 Ollama 可能未启动，可在顶部一键改用已就绪模型）`
+              : raw,
+          )
+        }
         await reload()
       } catch (caught) {
         if (requestSeqRef.current !== seq) return
         setError(caught instanceof Error ? caught.message : '推演请求失败')
       } finally {
         if (requestSeqRef.current === seq) {
+          runningRef.current = false
+          pendingMetaRef.current = null
           setRunning(false)
           setStageLabel('')
         }
@@ -193,14 +319,22 @@ export function useSwarmRunner({
         variableIds: options.variableIds,
         notes: options.notes,
         shockHour: options.shockHour ?? 0,
+        depthOverride: parent.depth,
       })
     },
     [execute, runs],
   )
 
   const abort = useCallback(async () => {
-    const target = runs.find((run) => run.status === 'running')
-    await getPlatformAdapter().swarm.abort(target?.id)
+    const target =
+      liveRunIdRef.current || runs.find((run) => run.status === 'running')?.id || undefined
+    try {
+      await getPlatformAdapter().swarm.abort(target)
+    } catch {
+      // 中止请求失败时仍复位本地忙碌态，后端可能在完成事件里给出终态
+    }
+    runningRef.current = false
+    pendingMetaRef.current = null
     setRunning(false)
     setStageLabel('')
   }, [runs])
@@ -214,23 +348,56 @@ export function useSwarmRunner({
     [reload, selectedRunId],
   )
 
-  const activeRun = useMemo(() => {
-    const target =
-      runs.find((run) => run.id === selectedRunId) ?? runs[0] ?? null
-    if (!target) return null
-    if (liveRunId !== target.id || liveTimeline.length === 0) return target
-    if (target.status !== 'running' && !running) return target
-    return {
-      ...target,
-      doc: target.doc
-        ? {
-            ...target.doc,
-            timeline: liveTimeline,
-            brief: liveBrief || target.doc.brief,
-          }
-        : target.doc,
+  const liveRun = useMemo<BackendSwarmRun | null>(() => {
+    if (!clusterId || !liveRunId || !liveMeta || liveMeta.runId !== liveRunId) return null
+    if (liveTimeline.length === 0) return null
+    const doc: SwarmRunDoc = {
+      seed: liveSeed ?? EMPTY_SEED,
+      anchors:
+        liveAnchors && liveAnchors.length > 0
+          ? liveAnchors
+          : [...SWARM_DEPTH_ANCHORS[liveMeta.depth]],
+      timeline: liveTimeline,
+      steps: [],
+      brief: liveBrief,
+      predictions: [],
+      fork: liveFork ?? undefined,
     }
-  }, [liveBrief, liveRunId, liveTimeline, running, runs, selectedRunId])
+    return {
+      id: liveRunId,
+      topicId: clusterId,
+      providerId: liveMeta.providerId,
+      providerKind: liveMeta.kind,
+      model: liveMeta.model,
+      status: liveStatus,
+      depth: liveMeta.depth,
+      parentRunId: liveMeta.parentRunId,
+      shockHour: liveMeta.shockHour,
+      tokenBudget,
+      tokensUsed,
+      usageEstimated,
+      startedAt: liveMeta.startedAt,
+      doc,
+    }
+  }, [
+    clusterId,
+    liveAnchors,
+    liveBrief,
+    liveFork,
+    liveMeta,
+    liveRunId,
+    liveSeed,
+    liveStatus,
+    liveTimeline,
+    tokenBudget,
+    tokensUsed,
+    usageEstimated,
+  ])
+
+  const activeRun = useMemo(
+    () => selectActiveSwarmRun({ running, runs, selectedRunId, liveRun }),
+    [liveRun, running, runs, selectedRunId],
+  )
 
   const baselineRun = useMemo(
     () =>

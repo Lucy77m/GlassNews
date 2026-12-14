@@ -1,5 +1,10 @@
 import type { SwarmCohortSnapshot, SwarmSimulation } from '@/contracts/glassnews'
-import type { SwarmBacktestPoint, SwarmDepth, SwarmExportDigest } from '@/contracts/swarm'
+import type {
+  BackendSwarmRun,
+  SwarmBacktestPoint,
+  SwarmDepth,
+  SwarmExportDigest,
+} from '@/contracts/swarm'
 import { SWARM_DEPTH_ANCHORS, SWARM_DEPTH_LABELS } from '@/contracts/swarm'
 
 export type CohortDeltaEntry = {
@@ -306,6 +311,40 @@ export type SwarmSlotResolution = {
   suggestion?: { providerId: string; model: string; label: string }
 }
 
+/**
+ * 选择主区当前展示的推演记录：
+ * - 推演进行中：只展示本次实时记录（已产出 +0h 及之后时间步时），不展示旧历史；
+ * - 完成后：优先选中的已落盘记录；落盘尚未回读时用本次实时记录兜底；
+ * - 空闲：选中的记录，否则最近一条。
+ */
+export function selectActiveSwarmRun(input: {
+  running: boolean
+  runs: BackendSwarmRun[]
+  selectedRunId: string
+  liveRun: BackendSwarmRun | null
+}): BackendSwarmRun | null {
+  const selected = input.runs.find((run) => run.id === input.selectedRunId) ?? null
+  if (input.running) {
+    if (input.liveRun?.doc && input.liveRun.doc.timeline.length > 0) return input.liveRun
+    return selected ?? input.runs[0] ?? null
+  }
+  if (selected) return selected
+  if (input.liveRun && input.selectedRunId === input.liveRun.id) return input.liveRun
+  return input.runs[0] ?? null
+}
+
+/** 进度事件归属判定：仅接受当前专题且由本窗口当前运行拥有的推演事件。 */
+export function shouldAcceptSwarmEvent(input: {
+  eventTopicId?: string
+  eventRunId: string
+  clusterId: string
+  running: boolean
+  liveRunId: string
+}): boolean {
+  if (!input.clusterId || !input.eventTopicId || input.eventTopicId !== input.clusterId) return false
+  return input.running || input.eventRunId === input.liveRunId
+}
+
 type SlotSettings = {
   byok: {
     providers: Array<{
@@ -315,6 +354,7 @@ type SlotSettings = {
       kind: 'openai-compatible' | 'anthropic' | 'ollama'
       baseUrl: string
       enabled: boolean
+      models?: string[]
     }>
     slots: Record<string, { providerId: string; model: string }>
   }
@@ -349,9 +389,52 @@ export function resolveSwarmSlot(
   }
 
   const primary = slots.swarmAgentModel
+  const primaryProvider = primary ? providers.find((item) => item.id === primary.providerId) : undefined
+
+  const pickFallback = (
+    excludeProviderId?: string,
+  ): { providerId: string; model: string; label: string } | null => {
+    for (const key of ['fastDebateModel', 'reportModel'] as const) {
+      const slot = slots[key]
+      if (!slot || !usable(slot.providerId)) continue
+      if (excludeProviderId && slot.providerId === excludeProviderId) continue
+      if (primary && slot.providerId === primary.providerId && slot.model === primary.model) continue
+      const provider = providers.find((item) => item.id === slot.providerId)
+      if (provider) {
+        return { providerId: provider.id, model: slot.model, label: provider.label ?? provider.name ?? provider.id }
+      }
+    }
+    const firstUsable = providers.find(
+      (provider) => usable(provider.id) && provider.id !== excludeProviderId,
+    )
+    if (!firstUsable) return null
+    const matchedSlot = ['fastDebateModel', 'reportModel']
+      .map((key) => slots[key])
+      .find((slot) => slot && slot.providerId === firstUsable.id)
+    return {
+      providerId: firstUsable.id,
+      model: matchedSlot?.model ?? firstUsable.models?.[0] ?? primary?.model ?? firstUsable.id,
+      label: firstUsable.label ?? firstUsable.name ?? firstUsable.id,
+    }
+  }
+
   if (primary && usable(primary.providerId)) {
     const resolved = build(primary.providerId, primary.model)
-    if (resolved) return resolved
+    if (resolved) {
+      // 默认指向上基本地 Ollama、但用户只配了云端研判模型时：
+      // 仍允许点击运行，但在顶部清晰提示并提供一键改用已就绪云端模型。
+      if (primaryProvider?.kind === 'ollama') {
+        const suggestion = pickFallback(primary.providerId)
+        if (suggestion) {
+          return {
+            ...resolved,
+            reason: `默认推演模型指向本地 Ollama（${primary.model}），若本机未启动将无法推演；可一键改用已就绪模型`,
+            suggestion,
+          }
+        }
+      }
+      return resolved
+    }
   }
 
   const fallbackOrder: Array<'fastDebateModel' | 'reportModel'> = ['fastDebateModel', 'reportModel']
@@ -362,7 +445,7 @@ export function resolveSwarmSlot(
     if (resolved) {
       return {
         ...resolved,
-        reason: '默认推演模型未启用或缺少凭据，已改用可用的研判模型',
+        reason: '默认推演模型未启用或缺少凭据，当前已改用可用的研判模型；可一键设为默认',
         suggestion: {
           providerId: resolved.providerId,
           model: resolved.model,
@@ -372,20 +455,16 @@ export function resolveSwarmSlot(
     }
   }
 
-  const firstUsable = providers.find((provider) => usable(provider.id))
-  if (firstUsable && primary) {
+  const suggestion = pickFallback()
+  if (suggestion) {
     return {
       ready: false,
-      providerId: primary.providerId,
-      model: primary.model,
+      providerId: primary?.providerId ?? suggestion.providerId,
+      model: primary?.model ?? suggestion.model,
       kind: 'openai-compatible',
       baseUrl: '',
       reason: '推演模型未就绪，请先在「设置 → 模型配置」启用并保存密钥',
-      suggestion: {
-        providerId: firstUsable.id,
-        model: slots.fastDebateModel?.model ?? primary.model,
-        label: firstUsable.label ?? firstUsable.id,
-      },
+      suggestion,
     }
   }
 
@@ -422,15 +501,24 @@ export function buildSwarmDigest(run: {
     steps: Array<{ stepHour: number; polarization: number; maxDivergence: string; summary: string }>
     brief: string
     predictions: Array<{ claim: string; checkCriteria: string; confidence: string }>
+    fork?: { conditions: string[]; notes: string[] }
   }
   activeVariableIds?: string[]
 }): SwarmExportDigest | null {
   if (!run.doc || run.doc.timeline.length === 0) return null
   const last = run.doc.timeline[run.doc.timeline.length - 1]
   const regionByName = new Map(run.doc.seed.cohorts.map((cohort) => [cohort.name, cohort.regionFocus]))
-  const conditions = (run.activeVariableIds ?? [])
-    .map((id) => run.doc?.seed.variables.find((variable) => variable.id === id)?.label)
-    .filter((label): label is string => Boolean(label))
+  const storedFork = run.doc.fork
+  const conditions = storedFork
+    ? [
+        ...new Set([
+          ...storedFork.conditions,
+          ...storedFork.notes.map((note) => `突发事件：${note}`),
+        ]),
+      ]
+    : (run.activeVariableIds ?? [])
+        .map((id) => run.doc?.seed.variables.find((variable) => variable.id === id)?.label)
+        .filter((label): label is string => Boolean(label))
 
   return {
     runId: run.id,

@@ -170,9 +170,9 @@ export function SwarmHeaderBar({
         </p>
       )}
 
-      {!modelReady && (
+      {(!modelReady || Boolean(suggestionLabel)) && (
         <div
-          role="alert"
+          role={!modelReady ? 'alert' : 'status'}
           className="gn-meta mt-2 flex flex-wrap items-center gap-2 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3 py-1.5 text-[var(--amber)]"
         >
           <span>{modelReason ?? '推演模型未就绪'}</span>

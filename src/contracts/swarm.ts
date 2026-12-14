@@ -68,6 +68,15 @@ export interface SwarmSeed {
   debateSeed?: { coreDivergences: string[]; triggerSignals: string[] }
 }
 
+/** 反事实分叉的持久化条件：随 `doc.fork` 落盘，重启与导出均可回溯。 */
+export interface SwarmForkMeta {
+  parentRunId: string
+  shockHour: number
+  variableIds: string[]
+  conditions: string[]
+  notes: string[]
+}
+
 export interface SwarmRunDoc {
   seed: SwarmSeed
   anchors: number[]
@@ -75,6 +84,8 @@ export interface SwarmRunDoc {
   steps: SwarmStepMeta[]
   brief: string
   predictions: SwarmPrediction[]
+  /** 仅分叉运行存在：记录生效假设条件与自定义突发事件。 */
+  fork?: SwarmForkMeta
 }
 
 export interface BackendSwarmInput {
@@ -132,6 +143,8 @@ export type SwarmEventKind = 'stage' | 'step' | 'token' | 'done' | 'aborted' | '
 
 export interface SwarmProgressEvent {
   runId: string
+  /** 进度事件归属专题：渲染端据此丢弃其它专题或旧窗口的事件。 */
+  topicId: string
   kind: SwarmEventKind
   stage: 'seed' | 'evolve' | 'summary'
   label: string
@@ -140,6 +153,10 @@ export interface SwarmProgressEvent {
   tokenBudget: number
   usageEstimated: boolean
   timeline?: SwarmCohortSnapshot[]
+  /** 供运行中实时渲染的群体底座与锚点（推演进行中尚未回收到完整记录时使用）。 */
+  seed?: SwarmSeed
+  anchors?: number[]
+  fork?: SwarmForkMeta
   brief?: string
   error?: string
 }

@@ -318,6 +318,27 @@ export function SwarmRail({
                       <div className="gn-meta mt-0.5 truncate text-[var(--ink-subtle)] tabular-nums">
                         {new Date(run.startedAt).toLocaleString('zh-CN')} · {run.model}
                       </div>
+                      {run.parentRunId && (
+                        <div
+                          className="gn-meta mt-0.5 truncate text-[var(--accent)]"
+                          title={
+                            run.doc?.fork
+                              ? [
+                                  ...(run.doc.fork.conditions ?? []),
+                                  ...(run.doc.fork.notes ?? []).map((note) => `突发事件：${note}`),
+                                ].join('、') || '未附加额外条件'
+                              : '历史记录未保存分叉条件'
+                          }
+                        >
+                          条件：
+                          {run.doc?.fork
+                            ? [
+                                ...(run.doc.fork.conditions ?? []),
+                                ...(run.doc.fork.notes ?? []).map((note) => `突发事件：${note}`),
+                              ].join('、') || '未附加额外条件'
+                            : '未记录'}
+                        </div>
+                      )}
                     </button>
                   </li>
                 ))}

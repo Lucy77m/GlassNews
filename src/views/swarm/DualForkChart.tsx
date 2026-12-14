@@ -81,21 +81,28 @@ export function DualForkChart({
     return padTop + norm * plotH
   }
 
-  const basePts = baseline.map((snap) => ({
-    hour: snap.stepHour,
-    val: computeAverageSentiment(snap),
-    x: toX(snap.stepHour),
-    y: toY(computeAverageSentiment(snap)),
-  }))
+  // 基准与分叉都按 stepHour 对齐（而非数组下标），避免深度/部分完成导致错位。
+  const basePts = [...baseline]
+    .sort((a, b) => a.stepHour - b.stepHour)
+    .map((snap) => ({
+      hour: snap.stepHour,
+      val: computeAverageSentiment(snap),
+      x: toX(snap.stepHour),
+      y: toY(computeAverageSentiment(snap)),
+    }))
 
   const forkPts = forked
-    ? forked.map((snap) => ({
-        hour: snap.stepHour,
-        val: computeAverageSentiment(snap),
-        x: toX(snap.stepHour),
-        y: toY(computeAverageSentiment(snap)),
-      }))
+    ? [...forked]
+        .sort((a, b) => a.stepHour - b.stepHour)
+        .map((snap) => ({
+          hour: snap.stepHour,
+          val: computeAverageSentiment(snap),
+          x: toX(snap.stepHour),
+          y: toY(computeAverageSentiment(snap)),
+        }))
     : null
+  const baseByHour = new Map(basePts.map((pt) => [pt.hour, pt]))
+  const forkByHour = new Map((forkPts ?? []).map((pt) => [pt.hour, pt]))
 
   const activeTimeline = forked ?? baseline
   const activeSnap = resolveStepSnapshot(activeTimeline, currentHour)
@@ -104,17 +111,22 @@ export function DualForkChart({
   const basePath = buildSmoothCurve(basePts)
   const forkPath = forkPts ? buildSmoothCurve(forkPts) : ''
 
+  const forkMatchedBase = forkPts
+    ? forkPts
+        .map((pt) => baseByHour.get(pt.hour))
+        .filter((pt): pt is (typeof basePts)[number] => Boolean(pt))
+    : []
   const diffAreaPath =
-    forkPts && basePts.length === forkPts.length
-      ? `${forkPath} L ${basePts[basePts.length - 1].x.toFixed(1)} ${basePts[basePts.length - 1].y.toFixed(1)}${buildReverseSmoothSegment(basePts)} Z`
+    forkPts && forkPts.length >= 2 && forkMatchedBase.length === forkPts.length
+      ? `${forkPath} L ${forkMatchedBase[forkMatchedBase.length - 1].x.toFixed(1)} ${forkMatchedBase[
+          forkMatchedBase.length - 1
+        ].y.toFixed(1)}${buildReverseSmoothSegment(forkMatchedBase)} Z`
       : ''
 
   const cursorX = toX(currentHour)
 
-  const hoverIdx =
-    hoverHour !== null ? basePts.findIndex((pt) => pt.hour === hoverHour) : -1
-  const hoverBasePt = hoverIdx >= 0 ? basePts[hoverIdx] : null
-  const hoverForkPt = hoverIdx >= 0 && forkPts ? forkPts[hoverIdx] : null
+  const hoverBasePt = hoverHour !== null ? (baseByHour.get(hoverHour) ?? null) : null
+  const hoverForkPt = hoverHour !== null ? (forkByHour.get(hoverHour) ?? null) : null
 
   const formatSigned = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
 
@@ -361,8 +373,8 @@ export function DualForkChart({
             )
           })}
 
-          {basePts.map((pt, idx) => {
-            const forkPt = forkPts?.[idx]
+          {basePts.map((pt) => {
+            const forkPt = forkByHour.get(pt.hour)
             const isCurrent = pt.hour === currentHour
             const isHovered = pt.hour === hoverHour
             const activeVal = forkPt ? forkPt.val : pt.val

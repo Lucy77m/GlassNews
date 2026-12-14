@@ -241,12 +241,18 @@ const INPUT = {
 
 describe('R10 Wave 1 · 推演运行器（本地回环实测）', () => {
   it('runs anchor → steps → brief and persists a complete run', async () => {
-    const events: string[] = []
+    const events: Array<{ kind: string; stepHour?: number; topicId?: string; seed?: unknown; anchors?: number[] }> = []
     const result = await runSwarm(
       { ...INPUT, baseUrl },
       {
         emit: (event) => {
-          events.push(`${event.kind}:${event.stepHour ?? '-'}`)
+          events.push({
+            kind: event.kind,
+            stepHour: event.stepHour,
+            topicId: event.topicId,
+            seed: event.seed,
+            anchors: event.anchors,
+          })
         },
       },
     )
@@ -268,9 +274,13 @@ describe('R10 Wave 1 · 推演运行器（本地回环实测）', () => {
     expect(state.calls[0]).toContain('出现独立复算帖')
     expect(result.tokensUsed).toBe(6 * 200)
     expect(result.usageEstimated).toBe(false)
-    expect(events[0]).toBe('stage:-')
-    expect(events).toContain('step:72')
-    expect(events[events.length - 1]).toBe('done:-')
+    expect(events[0].kind).toBe('stage')
+    expect(events.every((event) => event.topicId === 'topic-swarm')).toBe(true)
+    const anchorEvent = events.find((event) => event.kind === 'step' && event.stepHour === 0)
+    expect(anchorEvent?.seed).toBeTruthy()
+    expect(anchorEvent?.anchors).toEqual([0, 12, 24, 48, 72])
+    expect(events.some((event) => event.kind === 'step' && event.stepHour === 72)).toBe(true)
+    expect(events[events.length - 1].kind).toBe('done')
 
     const stored = getSwarmRun(result.runId!)
     expect(stored?.status).toBe('completed')
@@ -361,9 +371,53 @@ describe('R10 Wave 1 · 推演运行器（本地回环实测）', () => {
       baseline.doc!.timeline[0].cohorts[0].avgSentiment,
       2,
     )
+    // +0h 锚步元信息必须随继承保留，且首步提示词使用基准锚点的真实极化度与分歧
+    expect(forked.doc?.steps[0]).toEqual(baseline.doc?.steps[0])
+    expect(state.calls[0]).toContain('极化度：46/100')
+    expect(state.calls[0]).toContain('起点观望偏谨慎')
     // +0h 继承，其余 4 个锚点 + 总评
     expect(state.calls).toHaveLength(5)
     expect(forked.doc?.timeline.at(-1)?.cohorts.length).toBeGreaterThan(0)
+  })
+
+  it('persists fork conditions and custom notes into the run document', async () => {
+    const baseline = await runSwarm({ ...INPUT, baseUrl })
+    const forked = await runSwarm({
+      ...INPUT,
+      baseUrl,
+      parentRunId: baseline.runId,
+      shockHour: 0,
+      variableIds: ['v2'],
+      customNotes: ['竞品临时发布对标版本'],
+    })
+    expect(forked.ok).toBe(true)
+    const stored = getSwarmRun(forked.runId!)
+    expect(stored?.doc?.fork).toEqual({
+      parentRunId: baseline.runId,
+      shockHour: 0,
+      variableIds: ['v2'],
+      conditions: ['独立云厂商测出尾延迟翻倍'],
+      notes: ['竞品临时发布对标版本'],
+    })
+  })
+
+  it('locks fork depth to the parent run even when the request asks for another depth', async () => {
+    const baseline = await runSwarm({ ...INPUT, baseUrl })
+    state.calls = []
+    const forked = await runSwarm({
+      ...INPUT,
+      baseUrl,
+      depth: 'quick',
+      parentRunId: baseline.runId,
+      shockHour: 24,
+      variableIds: ['v2'],
+    })
+    expect(forked.ok).toBe(true)
+    expect(getSwarmRun(forked.runId!)?.depth).toBe('standard')
+    expect(forked.doc?.anchors).toEqual([0, 12, 24, 48, 72])
+    expect(forked.doc?.timeline.map((step) => step.stepHour)).toEqual([0, 12, 24, 48, 72])
+    // 只跑 +24/+48/+72 与总评
+    expect(state.calls).toHaveLength(4)
   })
 
   it('forks at +24h and reuses both +0h and +12h base steps', async () => {
