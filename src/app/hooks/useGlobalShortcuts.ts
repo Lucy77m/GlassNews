@@ -58,6 +58,17 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
         setCommandPaletteOpen((prev) => !prev)
         return
       }
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'b') {
+        event.preventDefault()
+        setDrawer(null)
+        setCommandPaletteOpen(false)
+        setQuickCaptureOpen(false)
+        setExportOpen(false)
+        setHelpOpen(false)
+        setSettingsOpen(false)
+        setBriefingOpen((open) => !open)
+        return
+      }
       if (
         (event.ctrlKey || event.metaKey) &&
         event.shiftKey &&

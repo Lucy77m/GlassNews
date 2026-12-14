@@ -98,3 +98,9 @@ Windows 正式桌面化、应用内检查更新与长期耐用性继续严格遵
 - **应用内检查更新**：仅接入 MIT 协议 `electron-updater`，支持 10 态状态机、代理穿透（`autoUpdater.netSession.setProxy`）、15 秒启动静默检查、便携版只查版本不覆写安装、`GLASSNEWS_UPDATE_FEED_URL` 本地回环联调及侧栏设置按钮 6px 纯 CSS 轻提示点（0 新增 WebGL 宿主）。
 - **长期耐用性**：SQLite v9 幂等迁移（`read_items` 表 + 索引）与受保护实体感知的保留期清理/压缩维护；跨视图已读状态（URL 规范化、`实时热点 ↔ 平台与频道` 双向联动、冷启动首条防误标、「仅看未读」防瞬移）与 `J/K/O/S` 键盘刷流；不含密钥的单文件全量工作台备份（`GlassNewsBackupV1`，绝不读取 `credentials.enc` 或 `persist:reader-web`）与 `pre-restore-*.bak` 事务回滚恢复。
 - **Windows 分发与验收**：`electron-builder.yml` 输出非提权每用户 NSIS 安装包与 Portable 便携版，`win-unpacked` 隔离 `--user-data-dir` 冒烟通过，`pnpm verify:r7` 全绿。
+
+## R9 增补验收
+
+- 5 个核心文件按应用壳、Electron 生命周期、后端门面、正文编排和信源设置职责拆分。React Doctor 活跃桌面端 0 错误。实窗双尺寸覆盖 5 个视图，活跃玻璃宿主 ≤8，静止与非玻璃区移鼠均为零次 WebGL2 绘制。
+- SQLite v11 兼容旧库，备份为 v2。信源体检提供真实 HTTP 状态、耗时和中文排查提示。默认源各地区各类别维持 3–5 个，复验依赖 [R9 实网锁定报告](../artifacts/r9-sources-probe.json)。
+- 确定性聚类评测的 Precision ≥95%、Recall ≥90%、F1 ≥92%、分类准确率 ≥94%。300 条查询对 1,000 个已建索引议题耗时 <250 ms。安全重算保留用户关联议题，并更新检索索引。
