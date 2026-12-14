@@ -196,6 +196,9 @@ interface GlassNewsDesktopApi {
   onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
   storageGetStats?: () => Promise<StorageStats>
   storagePruneNow?: (retentionDays?: number) => Promise<StoragePruneResponse>
+  readStateList?: () => Promise<string[]>
+  readStateMarkRead?: (keys: string[]) => Promise<string[]>
+  readStateMarkUnread?: (keys: string[]) => Promise<string[]>
 }
 
 interface Window {

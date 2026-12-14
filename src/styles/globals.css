@@ -950,6 +950,25 @@ html[data-motion='off'] *::after {
     background: var(--sheet);
   }
 
+  .gn-feed-row-read {
+    color: var(--ink-muted);
+    font-weight: 400;
+  }
+
+  .gn-feed-row-read > span:first-child {
+    opacity: 0.72;
+  }
+
+  .gn-feed-row-read[aria-current="true"] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .gn-feed-row-read[aria-current="true"] > span:first-child,
+  .gn-feed-row-read:hover > span:first-child {
+    opacity: 1;
+  }
+
   .gn-row-action {
     opacity: 0;
     transition: opacity 140ms ease;

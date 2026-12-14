@@ -156,6 +156,9 @@ export interface GlassNewsDesktopBridge {
   onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
   storageGetStats?: () => Promise<StorageStats>
   storagePruneNow?: (retentionDays?: number) => Promise<StoragePruneResponse>
+  readStateList?: () => Promise<string[]>
+  readStateMarkRead?: (keys: string[]) => Promise<string[]>
+  readStateMarkUnread?: (keys: string[]) => Promise<string[]>
 }
 
 export interface PlatformAdapter {
@@ -166,6 +169,11 @@ export interface PlatformAdapter {
     load(): Promise<WorkspaceV1 | null>
     save(data: WorkspaceV1): Promise<void>
     reset(): Promise<void>
+  }
+  readState: {
+    list(): Promise<string[]>
+    markRead(keys: string[]): Promise<string[]>
+    markUnread(keys: string[]): Promise<string[]>
   }
   translation: {
     loadCache(): Promise<TranslationCacheStoreV1 | null>

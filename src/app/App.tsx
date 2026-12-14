@@ -23,6 +23,7 @@ import { ContrastDrawer } from '@/components/drawers/ContrastDrawer'
 import { InterviewDrawer } from '@/components/drawers/InterviewDrawer'
 import { ToastViewport } from '@/components/common/ToastViewport'
 import { showToast } from '@/lib/toast-store'
+import { useReadState } from '@/lib/use-read-state'
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal'
 import { ExportPreviewModal } from '@/components/modals/ExportPreviewModal'
 import { HelpGlossaryModal } from '@/components/modals/HelpGlossaryModal'
@@ -188,6 +189,7 @@ function computeLatestSyncTimestamp(statuses: SourceAdapterStatus[]): string | n
 export default function App() {
   const isCaptureWindow =
     window.location.hash === '#capture' || window.location.hash === '#/capture'
+  const readState = useReadState()
   const {
     settings,
     hydrated,
@@ -1064,21 +1066,6 @@ export default function App() {
         if (event.key === '3') navigateView('github')
         if (event.key === '4') navigateView('watchlist')
         if (event.key === '5') navigateView('ai_desk')
-        if (
-          (event.key === 'j' || event.key === 'k') &&
-          view === 'realtime' &&
-          filteredClusters.length > 1
-        ) {
-          const currentIdx = filteredClusters.findIndex(
-            (item) => item.id === (activeCluster?.id ?? ''),
-          )
-          const baseIdx = currentIdx >= 0 ? currentIdx : 0
-          const delta = event.key === 'j' ? 1 : -1
-          const nextIdx = Math.max(0, Math.min(filteredClusters.length - 1, baseIdx + delta))
-          if (nextIdx !== baseIdx) {
-            setSelectedClusterId(filteredClusters[nextIdx].id)
-          }
-        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -1929,6 +1916,7 @@ export default function App() {
                 onCapture={() => setQuickCaptureOpen(true)}
                 onOpenTranslationSettings={openTranslationSettings}
                 onToast={showToast}
+                readState={readState}
               />
             )}
 
@@ -1974,6 +1962,7 @@ export default function App() {
                 onOpenSourcesSettings={openSourcesSettings}
                 onOpenTranslationSettings={openTranslationSettings}
                 onToast={showToast}
+                readState={readState}
               />
             )}
 

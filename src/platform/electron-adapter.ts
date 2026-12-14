@@ -79,6 +79,26 @@ export function createElectronPlatformAdapter(
         await browserFallback.workspace.reset()
       },
     },
+    readState: {
+      async list(): Promise<string[]> {
+        if (desktopApi.readStateList) {
+          return desktopApi.readStateList()
+        }
+        return browserFallback.readState.list()
+      },
+      async markRead(keys: string[]): Promise<string[]> {
+        if (desktopApi.readStateMarkRead) {
+          return desktopApi.readStateMarkRead(keys)
+        }
+        return browserFallback.readState.markRead(keys)
+      },
+      async markUnread(keys: string[]): Promise<string[]> {
+        if (desktopApi.readStateMarkUnread) {
+          return desktopApi.readStateMarkUnread(keys)
+        }
+        return browserFallback.readState.markUnread(keys)
+      },
+    },
     translation: {
       async loadCache(): Promise<TranslationCacheStoreV1 | null> {
         if (desktopApi.loadTranslationCache) {

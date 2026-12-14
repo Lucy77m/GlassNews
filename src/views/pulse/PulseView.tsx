@@ -23,7 +23,10 @@ import { getBuiltInSubtags, orderSubfilterItems, resolveCategorySubtags } from '
 import { SubfilterBar } from '@/components/common/SubfilterBar'
 import type { ContextAction } from '@/components/common/ContextActions'
 import { updateSettings } from '@/settings/store'
-import type { PlatformCredentialSummary } from '@/platform'
+import { getPlatformAdapter, type PlatformCredentialSummary } from '@/platform'
+import { filterUnreadWithPinnedActive, getClusterReadKeys } from '@/lib/read-state-keys'
+import { useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
+import type { ReadStateController } from '@/lib/use-read-state'
 import type { CustomTopicRule, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { LiveWireRail, type PulseSortMode } from './LiveWireRail'
 import { OpticalPerspectiveLens, type LensMode } from './OpticalPerspectiveLens'
@@ -67,6 +70,7 @@ type PulseViewProps = {
   onCapture: () => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
+  readState?: ReadStateController
 }
 
 export function PulseView({
@@ -104,15 +108,19 @@ export function PulseView({
   onCapture,
   onOpenTranslationSettings,
   onToast,
+  readState,
 }: PulseViewProps) {
   const [sortMode, setSortMode] = useState<PulseSortMode>(defaultSortMode)
   const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
   const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
+  const [unreadOnly, setUnreadOnly] = useState(false)
+  const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
   const showRegions = settings.sources.networkMode === 'global' || clusters.some(c => c.sources.some(s => s.region === 'en'))
   useEffect(() => {
     setSelection({ category: domainFilter, id: 'all' })
     setRegionFilter('all')
+    setPinnedReadId(null)
   }, [domainFilter, settings.sources.networkMode])
   useEffect(() => {
     if (domainFilter !== 'hot') return
@@ -172,15 +180,106 @@ export function PulseView({
   const railClusters = useMemo(() => subfilter === 'all' ? regionClusters :
     regionClusters.filter(({ id }) => subfiltersModel.matches.get(subfilter)?.has(id)),
   [regionClusters, subfilter, subfiltersModel])
+
+  const isClusterRead = useCallback(
+    (cluster: TopicCluster) => (readState ? readState.isClusterRead(cluster) : false),
+    [readState],
+  )
+  const unreadClusterCount = useMemo(
+    () => railClusters.reduce((count, cluster) => count + (isClusterRead(cluster) ? 0 : 1), 0),
+    [railClusters, isClusterRead],
+  )
+  const visibleRailClusters = useMemo(
+    () =>
+      filterUnreadWithPinnedActive(
+        railClusters,
+        unreadOnly,
+        isClusterRead,
+        (cluster) => cluster.id,
+        pinnedReadId,
+      ),
+    [railClusters, unreadOnly, isClusterRead, pinnedReadId],
+  )
+
+  useEffect(() => {
+    setPinnedReadId(null)
+  }, [regionFilter, subfilter])
+
+  const handleExplicitSelectCluster = useCallback(
+    (id: string) => {
+      onSelectCluster(id)
+      const target = railClusters.find((item) => item.id === id)
+      if (target) {
+        readState?.markClusterRead(target)
+        if (unreadOnly) setPinnedReadId(target.id)
+      }
+    },
+    [onSelectCluster, railClusters, readState, unreadOnly],
+  )
+
+  const handleToggleUnreadOnly = useCallback(() => {
+    setUnreadOnly((prev) => {
+      if (prev) setPinnedReadId(null)
+      return !prev
+    })
+  }, [])
+
+  const handleMarkAllRead = useCallback(() => {
+    if (!readState) return
+    const keys = railClusters.flatMap((cluster) => getClusterReadKeys(cluster))
+    readState.markManyRead(keys)
+    setPinnedReadId(null)
+    onToast?.('已将当前列表标为已读')
+  }, [onToast, railClusters, readState])
+
+  const handleToggleClusterRead = useCallback(
+    (cluster: TopicCluster) => {
+      if (!readState) return
+      const currentlyRead = readState.isClusterRead(cluster)
+      if (currentlyRead) {
+        readState.markClusterUnread(cluster)
+        if (pinnedReadId === cluster.id) setPinnedReadId(null)
+      } else {
+        readState.markClusterRead(cluster)
+        if (unreadOnly && cluster.id === selectedClusterId) {
+          setPinnedReadId(cluster.id)
+        }
+      }
+    },
+    [pinnedReadId, readState, selectedClusterId, unreadOnly],
+  )
+
   const toggleRailWatch = useCallback((id: string) => {
     onSetTrackingStatus(id, trackings[id]?.status === 'watching' ? 'untracked' : 'watching')
   }, [onSetTrackingStatus, trackings])
 
-  const visibleCluster = railClusters.find((cluster) => cluster.id === selectedClusterId) ?? railClusters[0]
+  const visibleCluster = visibleRailClusters.find((cluster) => cluster.id === selectedClusterId) ?? visibleRailClusters[0]
 
   useEffect(() => {
     if (visibleCluster && visibleCluster.id !== selectedClusterId) onSelectCluster(visibleCluster.id)
   }, [onSelectCluster, selectedClusterId, visibleCluster])
+
+  const selectedRailIndex = visibleCluster
+    ? visibleRailClusters.findIndex((item) => item.id === visibleCluster.id)
+    : -1
+
+  useListKeyboardNav({
+    enabled: !webViewSuppressed,
+    items: visibleRailClusters,
+    selectedIndex: selectedRailIndex,
+    onSelectItem: (cluster) => handleExplicitSelectCluster(cluster.id),
+    onOpenExternal: (cluster) => {
+      const target = (readingSource?.clusterId === cluster.id ? readingSource.source : null) ?? cluster.sources[0]
+      if (!target?.url) return
+      readState?.markClusterRead(cluster)
+      if (unreadOnly) setPinnedReadId(cluster.id)
+      void getPlatformAdapter().external.openUrl(target.url)
+    },
+    onToggleSave: (cluster) => {
+      const target = (readingSource?.clusterId === cluster.id ? readingSource.source : null) ?? cluster.sources[0]
+      if (target) onToggleSaveArticle(target, cluster.id)
+    },
+  })
 
   const setHidden = (id: string, hide: boolean) => {
     if (!category || category === 'all') return
@@ -251,10 +350,11 @@ export function PulseView({
                 </p>
                 <div className="mt-5 flex items-center justify-center gap-3">
                   <EditorialButton variant="secondary" size="md" onClick={() => {
-                    if (subfilter !== 'all') selectSubfilter('all')
+                    if (unreadOnly) { setUnreadOnly(false); setPinnedReadId(null) }
+                    else if (subfilter !== 'all') selectSubfilter('all')
                     else if (regionFilter !== 'all') setRegionFilter('all')
                     else onResetDomain()
-                  }}>{subfilter !== 'all' || regionFilter !== 'all' ? '清除筛选' : '返回全部内容'}</EditorialButton>
+                  }}>{unreadOnly ? '查看全部热点' : subfilter !== 'all' || regionFilter !== 'all' ? '清除筛选' : '返回全部内容'}</EditorialButton>
                   <GlassButton
                     size="sm"
                     material="tinted"
@@ -309,7 +409,13 @@ export function PulseView({
             syncing={syncing}
             mutedCount={mutedCount}
             onOpenSourcesSettings={onOpenSourcesSettings}
-            onSelectCluster={onSelectCluster}
+            onSelectCluster={handleExplicitSelectCluster}
+            unreadOnly={unreadOnly}
+            onToggleUnreadOnly={readState ? handleToggleUnreadOnly : undefined}
+            unreadClusterCount={unreadClusterCount}
+            onMarkAllRead={readState ? handleMarkAllRead : undefined}
+            isClusterRead={readState ? isClusterRead : undefined}
+            onToggleClusterRead={readState ? handleToggleClusterRead : undefined}
           />
         }
       />
@@ -431,7 +537,12 @@ export function PulseView({
                   settings={settings}
                   credentials={credentials}
                   savedUrls={savedUrls}
-                  onReadSource={(source) => setReadingSource({ clusterId: leadCluster.id, source })}
+                  onReadSource={(source) => {
+                    readState?.markClusterRead(leadCluster)
+                    readState?.markSourceRead(source)
+                    if (unreadOnly) setPinnedReadId(leadCluster.id)
+                    setReadingSource({ clusterId: leadCluster.id, source })
+                  }}
                   onToggleSaveSource={(source) => onToggleSaveArticle(source, leadCluster.id)}
                   onOpenTranslationSettings={onOpenTranslationSettings}
                   onToast={onToast}
@@ -444,7 +555,7 @@ export function PulseView({
       }
       rail={
         <LiveWireRail collapsed={rightRailCollapsed} translationVisible={!webViewSuppressed} settings={settings} regionFilter={regionFilter} onRegionChange={setRegionFilter} showRegions={showRegions}
-          clusters={railClusters}
+          clusters={visibleRailClusters}
           selectedClusterId={leadCluster.id}
           sortMode={sortMode}
           onSortChange={setSortMode}
@@ -454,7 +565,13 @@ export function PulseView({
           syncing={syncing}
           mutedCount={mutedCount}
           onOpenSourcesSettings={onOpenSourcesSettings}
-          onSelectCluster={onSelectCluster}
+          onSelectCluster={handleExplicitSelectCluster}
+          unreadOnly={unreadOnly}
+          onToggleUnreadOnly={readState ? handleToggleUnreadOnly : undefined}
+          unreadClusterCount={unreadClusterCount}
+          onMarkAllRead={readState ? handleMarkAllRead : undefined}
+          isClusterRead={readState ? isClusterRead : undefined}
+          onToggleClusterRead={readState ? handleToggleClusterRead : undefined}
         />
       }
     />

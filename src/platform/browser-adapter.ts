@@ -46,6 +46,7 @@ export function createBrowserPlatformAdapter(
   const workspaceKey = `${prefix}.workspace.v1`
   const settingsKey = `${prefix}.settings.v1`
   const translationsKey = `${prefix}.translations.v1`
+  const readStateKey = `${prefix}.read-state.v1`
 
   // Keep credentials in instance-private memory only; never write plaintext API keys to localStorage.
   const sessionKeys = new Map<string, string>()
@@ -76,6 +77,32 @@ export function createBrowserPlatformAdapter(
       async reset(): Promise<void> {
         if (typeof localStorage === 'undefined') return
         localStorage.removeItem(workspaceKey)
+      },
+    },
+    readState: {
+      async list(): Promise<string[]> {
+        if (typeof localStorage === 'undefined') return []
+        try {
+          const raw = localStorage.getItem(readStateKey)
+          const parsed = raw ? (JSON.parse(raw) as unknown) : []
+          return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+        } catch {
+          return []
+        }
+      },
+      async markRead(keys: string[]): Promise<string[]> {
+        if (typeof localStorage === 'undefined' || keys.length === 0) return keys
+        const current = new Set(await this.list())
+        for (const k of keys) current.add(k)
+        localStorage.setItem(readStateKey, JSON.stringify([...current]))
+        return keys
+      },
+      async markUnread(keys: string[]): Promise<string[]> {
+        if (typeof localStorage === 'undefined' || keys.length === 0) return keys
+        const current = new Set(await this.list())
+        for (const k of keys) current.delete(k)
+        localStorage.setItem(readStateKey, JSON.stringify([...current]))
+        return keys
       },
     },
     translation: {

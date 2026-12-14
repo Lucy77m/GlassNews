@@ -111,8 +111,24 @@ export function HelpGlossaryModal({
               <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">常用快捷键</h3>
               <div className="mt-2.5 grid grid-cols-1 gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5 sm:grid-cols-2">
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">切换四个主视图</span>
+                  <span className="text-[var(--ink-muted)]">切换五个主视图</span>
                   <kbd className="gn-kbd tabular-nums">1 2 3 4 5</kbd>
+                </div>
+                <div className="flex items-center justify-between gap-2 gn-caption">
+                  <span className="text-[var(--ink-muted)]">本地全文搜索</span>
+                  <kbd className="gn-kbd tabular-nums">{modKey} + K</kbd>
+                </div>
+                <div className="flex items-center justify-between gap-2 gn-caption">
+                  <span className="text-[var(--ink-muted)]">列表上下切条</span>
+                  <kbd className="gn-kbd tabular-nums">J / K</kbd>
+                </div>
+                <div className="flex items-center justify-between gap-2 gn-caption">
+                  <span className="text-[var(--ink-muted)]">浏览器打开原文</span>
+                  <kbd className="gn-kbd tabular-nums">O</kbd>
+                </div>
+                <div className="flex items-center justify-between gap-2 gn-caption">
+                  <span className="text-[var(--ink-muted)]">收藏 / 取消收藏</span>
+                  <kbd className="gn-kbd tabular-nums">S</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
                   <span className="text-[var(--ink-muted)]">全局快速导入</span>

@@ -41,6 +41,7 @@ import {
   writeBackendWorkspace,
 } from './backend-service'
 import { applyBackendProxyConfig } from './backend/net-client'
+import { listReadItemKeys, markReadItems, markUnreadItems } from './backend/read-state'
 import { handleGitHubRequest } from './backend/github-explorer'
 import type { GitHubRequest } from '../src/contracts/github'
 import type { BackendFeedSource, BackendSyncAllOptions, ReaderWebBounds } from '../src/contracts/backend'
@@ -804,6 +805,14 @@ if (gotSingleInstanceLock) {
       const stats = getStorageStats()
       return { prune, stats }
     })
+
+    ipcMain.handle('read-state:list', () => listReadItemKeys())
+    ipcMain.handle('read-state:mark-read', (_event, keys: unknown) =>
+      markReadItems(Array.isArray(keys) ? (keys as string[]) : []),
+    )
+    ipcMain.handle('read-state:mark-unread', (_event, keys: unknown) =>
+      markUnreadItems(Array.isArray(keys) ? (keys as string[]) : []),
+    )
 
     ipcMain.handle('settings:get', () => readStoredSettings())
 

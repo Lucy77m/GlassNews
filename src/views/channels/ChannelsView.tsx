@@ -1,8 +1,8 @@
 import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT, VirtualList } from '@/components/common/VirtualList'
 import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
 import { ListTitleText } from '@/components/common/BilingualText'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Bookmark, BookmarkCheck, RefreshCw, Star, StarOff } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Check, CheckCheck, Circle, RefreshCw, Star, StarOff } from 'lucide-react'
 import { RailColumn } from '@/components/common/RailColumn'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
@@ -11,6 +11,9 @@ import type { Platform, SourceItem } from '@/contracts/glassnews'
 import { formatRelativeTimeZh } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { getPlatformAdapter } from '@/platform'
+import { filterUnreadWithPinnedActive, toUrlReadKey } from '@/lib/read-state-keys'
+import { useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
+import type { ReadStateController } from '@/lib/use-read-state'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import {
   filterNewsstandChannels,
@@ -51,6 +54,7 @@ type ChannelsViewProps = {
   onOpenSourcesSettings: () => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
+  readState?: ReadStateController
 }
 
 function previewKey(platform: Platform, sourceLabel?: string): string {
@@ -90,6 +94,7 @@ export function ChannelsView({
   onOpenSourcesSettings,
   onOpenTranslationSettings,
   onToast,
+  readState,
 }: ChannelsViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
@@ -98,6 +103,8 @@ export function ChannelsView({
   const [previewsLoading, setPreviewsLoading] = useState(false)
   const [previewsError, setPreviewsError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [unreadOnly, setUnreadOnly] = useState(false)
+  const [pinnedReadUrl, setPinnedReadUrl] = useState<string | null>(null)
   const selectedPlatform = activeChannel?.id
   const media = activeChannel?.media
   const [items, setItems] = useState<SourceItem[]>([])
@@ -175,6 +182,7 @@ export function ChannelsView({
     setRange(EMPTY_VISIBLE_RANGE)
     setSelectedSourceUrl(initialSourceUrl ?? null)
     setQuery('')
+    setPinnedReadUrl(null)
     if (scrollRef.current) scrollRef.current.scrollTop = 0
     if (!selectedPlatform) {
       setItems([])
@@ -222,9 +230,29 @@ export function ChannelsView({
   ])
 
   const keyword = query.trim().toLowerCase()
-  const visibleItems = keyword
-    ? items.filter((item) => item.title.toLowerCase().includes(keyword))
-    : items
+  const keywordFilteredItems = useMemo(
+    () => (keyword ? items.filter((item) => item.title.toLowerCase().includes(keyword)) : items),
+    [items, keyword],
+  )
+  const isItemRead = useCallback(
+    (item: SourceItem) => (readState ? readState.isSourceRead(item) : false),
+    [readState],
+  )
+  const unreadItemCount = useMemo(
+    () => keywordFilteredItems.reduce((count, item) => count + (isItemRead(item) ? 0 : 1), 0),
+    [keywordFilteredItems, isItemRead],
+  )
+  const visibleItems = useMemo(
+    () =>
+      filterUnreadWithPinnedActive(
+        keywordFilteredItems,
+        unreadOnly,
+        isItemRead,
+        (item) => item.url,
+        pinnedReadUrl,
+      ),
+    [keywordFilteredItems, unreadOnly, isItemRead, pinnedReadUrl],
+  )
 
   useVisibleTitleTranslation(visibleItems, range, settings, getTitle,
     mode === 'reader' && !rightRailCollapsed && !webViewSuppressed)
@@ -235,6 +263,64 @@ export function ChannelsView({
   const selectedSource =
     visibleItems.find((item) => item.url === selectedSourceUrl) ?? visibleItems[0] ?? null
   const pinned = activeChannel ? pinnedChannelKeys.includes(activeChannel.key) : false
+
+  const handleExplicitSelectItem = useCallback(
+    (item: SourceItem) => {
+      setSelectedSourceUrl(item.url)
+      readState?.markSourceRead(item)
+      if (unreadOnly) setPinnedReadUrl(item.url)
+    },
+    [readState, unreadOnly],
+  )
+
+  const handleToggleUnreadOnly = useCallback(() => {
+    setUnreadOnly((prev) => {
+      if (prev) setPinnedReadUrl(null)
+      return !prev
+    })
+  }, [])
+
+  const handleMarkAllRead = useCallback(() => {
+    if (!readState) return
+    const keys = keywordFilteredItems.map((item) => toUrlReadKey(item.url)).filter(Boolean)
+    readState.markManyRead(keys)
+    setPinnedReadUrl(null)
+    onToast?.('已将当前频道列表标为已读')
+  }, [keywordFilteredItems, onToast, readState])
+
+  const handleToggleItemRead = useCallback(
+    (item: SourceItem) => {
+      if (!readState) return
+      if (readState.isSourceRead(item)) {
+        readState.markSourceUnread(item)
+        if (pinnedReadUrl === item.url) setPinnedReadUrl(null)
+      } else {
+        readState.markSourceRead(item)
+        if (unreadOnly && selectedSource?.url === item.url) {
+          setPinnedReadUrl(item.url)
+        }
+      }
+    },
+    [pinnedReadUrl, readState, selectedSource?.url, unreadOnly],
+  )
+
+  const selectedItemIndex = selectedSource
+    ? visibleItems.findIndex((item) => item.url === selectedSource.url)
+    : -1
+
+  useListKeyboardNav({
+    enabled: mode === 'reader' && !webViewSuppressed,
+    items: visibleItems,
+    selectedIndex: selectedItemIndex,
+    onSelectItem: (item) => handleExplicitSelectItem(item),
+    onOpenExternal: (item) => {
+      if (!item.url) return
+      readState?.markSourceRead(item)
+      if (unreadOnly) setPinnedReadUrl(item.url)
+      void getPlatformAdapter().external.openUrl(item.url)
+    },
+    onToggleSave: (item) => onToggleSaveArticle(item),
+  })
 
   if (mode === 'overview') {
     return (
@@ -376,6 +462,32 @@ export function ChannelsView({
               <input type="search" aria-label="频道内关键词快筛" placeholder="频道内快筛…" value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 className="gn-meta h-7 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2" />
+              {readState && (
+                <div className="flex items-center justify-between gap-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={unreadOnly}
+                    onClick={handleToggleUnreadOnly}
+                    className={cn(
+                      'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-0.5 transition-colors',
+                      unreadOnly
+                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                        : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+                    )}
+                  >
+                    仅看未读{unreadItemCount > 0 ? ` (${unreadItemCount})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={unreadItemCount === 0}
+                    onClick={handleMarkAllRead}
+                    className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] px-2 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <CheckCheck size={13} aria-hidden />
+                    全部标已读
+                  </button>
+                </div>
+              )}
             </div>
           }
           footer={activeStatus?.lastError && (
@@ -393,7 +505,11 @@ export function ChannelsView({
             </div>
           ) : visibleItems.length === 0 ? (
             <p className="gn-caption p-4 text-center text-[var(--ink-muted)]">
-              {keyword ? '没有匹配的快筛关键词。' : '当前频道暂无条目。'}
+              {unreadOnly
+                ? '当前频道下已全部阅读。'
+                : keyword
+                  ? '没有匹配的快筛关键词。'
+                  : '当前频道暂无条目。'}
             </p>
           ) : (
             <VirtualList items={visibleItems} getKey={getKey} scrollRef={scrollRef}
@@ -402,7 +518,9 @@ export function ChannelsView({
               renderRow={(item, index) => (
                 <ChannelRow item={item} index={index} settings={settings}
                   active={selectedSource?.url === item.url} saved={savedUrls.has(item.url)}
-                  onSelect={setSelectedSourceUrl} onToggleSave={onToggleSaveArticle} />
+                  read={isItemRead(item)}
+                  onSelect={handleExplicitSelectItem} onToggleSave={onToggleSaveArticle}
+                  onToggleRead={readState ? handleToggleItemRead : undefined} />
               )}
             />
           )}
@@ -413,15 +531,17 @@ export function ChannelsView({
 }
 
 const ChannelRow = memo(function ChannelRow({
-  item, index, settings, active, saved, onSelect, onToggleSave,
+  item, index, settings, active, saved, read = false, onSelect, onToggleSave, onToggleRead,
 }: {
   item: SourceItem
   index: number
   settings: SettingsV1
   active: boolean
   saved: boolean
-  onSelect: (url: string) => void
+  read?: boolean
+  onSelect: (item: SourceItem) => void
   onToggleSave: (item: SourceItem) => void
+  onToggleRead?: (item: SourceItem) => void
 }) {
   const rank = item.sourceRank && item.sourceRank > 0 ? item.sourceRank : index + 1
   const heat = heatLabel(item)
@@ -430,9 +550,10 @@ const ChannelRow = memo(function ChannelRow({
     item.articleCached ? '全文' : '',
   ].filter(Boolean).join(' · ')
   return (
-    <div className="group relative">
+    <div className="group relative" data-read={read ? 'true' : undefined}>
       <button type="button" aria-current={active ? 'true' : undefined}
-        className="gn-feed-row pr-10" onClick={() => onSelect(item.url)}>
+        className={cn('gn-feed-row', onToggleRead ? 'pr-16' : 'pr-10', read && 'gn-feed-row-read')}
+        onClick={() => onSelect(item)}>
         <ListTitleText text={item.title} settings={settings} />
         <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
           {String(rank).padStart(2, '0')} · {formatRelativeTimeZh(item.publishedAt)}
@@ -440,12 +561,23 @@ const ChannelRow = memo(function ChannelRow({
           {markers ? ` · ${markers}` : ''}
         </span>
       </button>
-      <button type="button" aria-label={(saved ? '取消收藏 ' : '收藏 ') + item.title}
-        className={cn('gn-icon-btn gn-row-action absolute top-2 right-2 size-7',
-          saved && 'opacity-100 text-[var(--accent)]')}
-        onClick={() => onToggleSave(item)}>
-        {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-      </button>
+      <div className="absolute top-2 right-2 flex items-center gap-0.5">
+        {onToggleRead && (
+          <button type="button" aria-pressed={read}
+            title={read ? '标为未读' : '标为已读'}
+            aria-label={(read ? '标为未读 ' : '标为已读 ') + item.title}
+            className={cn('gn-icon-btn gn-row-action size-7', read && 'text-[var(--ink-muted)]')}
+            onClick={() => onToggleRead(item)}>
+            {read ? <Circle size={13} aria-hidden /> : <Check size={14} aria-hidden />}
+          </button>
+        )}
+        <button type="button" aria-label={(saved ? '取消收藏 ' : '收藏 ') + item.title}
+          className={cn('gn-icon-btn gn-row-action size-7',
+            saved && 'opacity-100 text-[var(--accent)]')}
+          onClick={() => onToggleSave(item)}>
+          {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+        </button>
+      </div>
     </div>
   )
 })

@@ -126,4 +126,7 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   },
   storageGetStats: () => ipcRenderer.invoke('storage:stats'),
   storagePruneNow: (retentionDays?: number) => ipcRenderer.invoke('storage:prune-now', retentionDays),
+  readStateList: () => ipcRenderer.invoke('read-state:list'),
+  readStateMarkRead: (keys: string[]) => ipcRenderer.invoke('read-state:mark-read', keys),
+  readStateMarkUnread: (keys: string[]) => ipcRenderer.invoke('read-state:mark-unread', keys),
 })
