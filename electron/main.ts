@@ -42,6 +42,23 @@ import {
 } from './backend-service'
 import { applyBackendProxyConfig } from './backend/net-client'
 import { listReadItemKeys, markReadItems, markUnreadItems } from './backend/read-state'
+import {
+  createHighlight,
+  deleteHighlight,
+  listHighlights,
+  updateHighlight,
+} from './backend/highlights'
+import {
+  getReadingProgress,
+  listReadingProgress,
+  saveReadingProgress,
+} from './backend/reading-progress'
+import type {
+  CreateHighlightInput,
+  HighlightColor,
+  SaveReadingProgressInput,
+  UpdateHighlightInput,
+} from '../src/contracts/r8'
 import { exportBackupWithDialog, importBackupWithDialog } from './backup-service'
 import { handleGitHubRequest } from './backend/github-explorer'
 import type { GitHubRequest } from '../src/contracts/github'
@@ -810,6 +827,31 @@ if (gotSingleInstanceLock) {
     )
     ipcMain.handle('read-state:mark-unread', (_event, keys: unknown) =>
       markUnreadItems(Array.isArray(keys) ? (keys as string[]) : []),
+    )
+
+    ipcMain.handle(
+      'highlights:list',
+      (_event, filter?: { articleUrl?: string; color?: HighlightColor; query?: string; limit?: number }) =>
+        listHighlights(filter),
+    )
+    ipcMain.handle('highlights:create', (_event, input: CreateHighlightInput) =>
+      createHighlight(input),
+    )
+    ipcMain.handle('highlights:update', (_event, input: UpdateHighlightInput) =>
+      updateHighlight(input),
+    )
+    ipcMain.handle('highlights:delete', (_event, id: unknown) =>
+      deleteHighlight(typeof id === 'string' ? id : ''),
+    )
+
+    ipcMain.handle('reading-progress:get', (_event, articleUrl: unknown) =>
+      getReadingProgress(typeof articleUrl === 'string' ? articleUrl : ''),
+    )
+    ipcMain.handle('reading-progress:save', (_event, input: SaveReadingProgressInput) =>
+      saveReadingProgress(input),
+    )
+    ipcMain.handle('reading-progress:list', (_event, limit?: unknown) =>
+      listReadingProgress(typeof limit === 'number' ? limit : 100),
     )
 
     ipcMain.handle('backup:export-file', () => exportBackupWithDialog(mainWindow ?? undefined))

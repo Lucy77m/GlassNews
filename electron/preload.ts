@@ -129,6 +129,13 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   readStateList: () => ipcRenderer.invoke('read-state:list'),
   readStateMarkRead: (keys: string[]) => ipcRenderer.invoke('read-state:mark-read', keys),
   readStateMarkUnread: (keys: string[]) => ipcRenderer.invoke('read-state:mark-unread', keys),
+  highlightsList: (filter?: unknown) => ipcRenderer.invoke('highlights:list', filter),
+  highlightsCreate: (input: unknown) => ipcRenderer.invoke('highlights:create', input),
+  highlightsUpdate: (input: unknown) => ipcRenderer.invoke('highlights:update', input),
+  highlightsDelete: (id: string) => ipcRenderer.invoke('highlights:delete', id),
+  readingProgressGet: (articleUrl: string) => ipcRenderer.invoke('reading-progress:get', articleUrl),
+  readingProgressSave: (input: unknown) => ipcRenderer.invoke('reading-progress:save', input),
+  readingProgressList: (limit?: number) => ipcRenderer.invoke('reading-progress:list', limit),
   backupExportFile: () => ipcRenderer.invoke('backup:export-file'),
   backupImportFile: () => ipcRenderer.invoke('backup:import-file'),
 })

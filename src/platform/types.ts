@@ -36,6 +36,14 @@ import type {
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type {
+  ArticleHighlight,
+  CreateHighlightInput,
+  HighlightColor,
+  ReadingProgress,
+  SaveReadingProgressInput,
+  UpdateHighlightInput,
+} from '@/contracts/r8'
+import type {
   AppUpdaterState,
   BackgroundSyncNotification,
   BackupExportResult,
@@ -161,6 +169,18 @@ export interface GlassNewsDesktopBridge {
   readStateList?: () => Promise<string[]>
   readStateMarkRead?: (keys: string[]) => Promise<string[]>
   readStateMarkUnread?: (keys: string[]) => Promise<string[]>
+  highlightsList?: (filter?: {
+    articleUrl?: string
+    color?: HighlightColor
+    query?: string
+    limit?: number
+  }) => Promise<ArticleHighlight[]>
+  highlightsCreate?: (input: CreateHighlightInput) => Promise<ArticleHighlight>
+  highlightsUpdate?: (input: UpdateHighlightInput) => Promise<ArticleHighlight | null>
+  highlightsDelete?: (id: string) => Promise<boolean>
+  readingProgressGet?: (articleUrl: string) => Promise<ReadingProgress | null>
+  readingProgressSave?: (input: SaveReadingProgressInput) => Promise<ReadingProgress | null>
+  readingProgressList?: (limit?: number) => Promise<ReadingProgress[]>
   backupExportFile?: () => Promise<BackupExportResult>
   backupImportFile?: () => Promise<BackupImportResult>
 }
@@ -178,6 +198,22 @@ export interface PlatformAdapter {
     list(): Promise<string[]>
     markRead(keys: string[]): Promise<string[]>
     markUnread(keys: string[]): Promise<string[]>
+  }
+  highlights: {
+    list(filter?: {
+      articleUrl?: string
+      color?: HighlightColor
+      query?: string
+      limit?: number
+    }): Promise<ArticleHighlight[]>
+    create(input: CreateHighlightInput): Promise<ArticleHighlight>
+    update(input: UpdateHighlightInput): Promise<ArticleHighlight | null>
+    remove(id: string): Promise<boolean>
+  }
+  readingProgress: {
+    get(articleUrl: string): Promise<ReadingProgress | null>
+    save(input: SaveReadingProgressInput): Promise<ReadingProgress | null>
+    list(limit?: number): Promise<ReadingProgress[]>
   }
   translation: {
     loadCache(): Promise<TranslationCacheStoreV1 | null>

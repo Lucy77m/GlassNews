@@ -8,7 +8,9 @@ import {
   Clock,
   ExternalLink,
   Languages,
+  ListTree,
   RotateCw,
+  Search,
   ShieldAlert,
 } from 'lucide-react'
 import { MoreActions } from '@/components/common/MoreActions'
@@ -22,8 +24,16 @@ import type {
   ReaderWebState,
 } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
+import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
 import type { TranslationEngineKind, TranslationUnitInput } from '@/contracts/translation'
+import { estimateReadingMinutes, extractArticleToc, type ArticleTocItem } from '@/lib/article-toc'
 import { displaySourceName, formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
+import {
+  buildAnnotatedSegments,
+  findMatchesInBlocks,
+  formatCitationQuote,
+  type FindMatchSpan,
+} from '@/lib/highlight-anchor'
 import { loadProxiedImage } from '@/lib/image-proxy'
 import { needsTranslation } from '@/lib/translation-lang'
 import {
@@ -33,9 +43,16 @@ import {
   useHasFreeTranslation,
   useTranslationKeySnapshot,
 } from '@/lib/translation-store'
+import { useArticleHighlights } from '@/lib/use-article-highlights'
+import { useReadingProgress } from '@/lib/use-reading-progress'
 import { cn } from '@/lib/utils'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { ArticleFindBar } from './ArticleFindBar'
+import { ArticleNotesPanel } from './ArticleNotesPanel'
+import { ArticleTocPopover } from './ArticleTocPopover'
+import { HighlightToolbar } from './HighlightToolbar'
+import { ImageLightbox, type LightboxImageItem } from './ImageLightbox'
 
 type ArticleReaderPaneProps = {
   source: SourceItem
@@ -51,6 +68,8 @@ type ArticleReaderPaneProps = {
   onOpenAiDesk?: (source: SourceItem) => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
+  scrollToHighlightId?: string | null
+  onHighlightScrolled?: () => void
 }
 
 function formatDurationClock(sec?: number): string | null {
@@ -66,11 +85,15 @@ export function ProxiedArticleImage({
   originalUrl,
   alt,
   compact = false,
+  onOpenLightbox,
+  onImageResolved,
 }: {
   proxyUrl: string
   originalUrl: string
   alt?: string
   compact?: boolean
+  onOpenLightbox?: (item: LightboxImageItem) => void
+  onImageResolved?: (item: LightboxImageItem) => void
 }) {
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(() =>
     proxyUrl.startsWith('data:image/') ? proxyUrl : null,
@@ -81,6 +104,7 @@ export function ProxiedArticleImage({
     if (proxyUrl.startsWith('data:image/')) {
       setResolvedUrl(proxyUrl)
       setFailed(false)
+      onImageResolved?.({ src: proxyUrl, originalUrl, alt })
       return
     }
     if (!/^https?:\/\//i.test(originalUrl)) {
@@ -95,6 +119,7 @@ export function ProxiedArticleImage({
         if (!active) return
         if (dataUrl && dataUrl.startsWith('data:image/')) {
           setResolvedUrl(dataUrl)
+          onImageResolved?.({ src: dataUrl, originalUrl, alt })
         } else {
           setFailed(true)
         }
@@ -105,7 +130,7 @@ export function ProxiedArticleImage({
     return () => {
       active = false
     }
-  }, [originalUrl, proxyUrl])
+  }, [alt, onImageResolved, originalUrl, proxyUrl])
 
   if (failed) {
     return (
@@ -131,14 +156,25 @@ export function ProxiedArticleImage({
 
   return (
     <figure className={cn(compact ? 'my-3' : 'my-5', 'space-y-2')}>
-      <img
-        src={resolvedUrl}
-        alt={alt ?? '新闻正文配图'}
+      <button
+        type="button"
+        onClick={() => onOpenLightbox?.({ src: resolvedUrl, originalUrl, alt })}
+        disabled={!onOpenLightbox}
+        aria-label={onOpenLightbox ? `放大查看图片${alt ? `：${alt}` : ''}` : undefined}
         className={cn(
-          compact ? 'max-h-[300px]' : 'max-h-[460px]',
-          'w-auto max-w-full rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] object-contain',
+          'block max-w-full rounded-[var(--r-md)] text-left',
+          onOpenLightbox ? 'cursor-zoom-in' : 'cursor-default',
         )}
-      />
+      >
+        <img
+          src={resolvedUrl}
+          alt={alt ?? '新闻正文配图'}
+          className={cn(
+            compact ? 'max-h-[300px]' : 'max-h-[460px]',
+            'w-auto max-w-full rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] object-contain',
+          )}
+        />
+      </button>
       {alt && (
         <figcaption className="gn-meta text-[var(--ink-subtle)]">{alt}</figcaption>
       )}
@@ -146,27 +182,127 @@ export function ProxiedArticleImage({
   )
 }
 
+function AnnotatedText({
+  text,
+  highlights,
+  findSpans,
+  flashHighlightId,
+  onClickHighlight,
+}: {
+  text: string
+  highlights: ArticleHighlight[]
+  findSpans: FindMatchSpan[]
+  flashHighlightId: string | null
+  onClickHighlight: (hl: ArticleHighlight, rect: DOMRect) => void
+}) {
+  const segments = useMemo(
+    () => buildAnnotatedSegments(text, highlights, findSpans),
+    [text, highlights, findSpans],
+  )
+
+  return (
+    <>
+      {segments.map((seg, i) => {
+        if (seg.highlight) {
+          const hl = seg.highlight
+          const inner = seg.findMatch ? (
+            <mark
+              className="gn-mark-find"
+              data-active={seg.findActive ? 'true' : undefined}
+              data-find-match-index={seg.findMatchIndex}
+            >
+              {seg.text}
+            </mark>
+          ) : (
+            seg.text
+          )
+          return (
+            <mark
+              key={`${seg.start}-${seg.end}-${i}`}
+              className="gn-mark-hl"
+              data-color={hl.color}
+              data-highlight-id={hl.id}
+              data-flash={flashHighlightId === hl.id ? 'true' : undefined}
+              title={hl.note ? `批注：${hl.note}` : '点击编辑高亮或批注'}
+              onClick={(event) => {
+                event.stopPropagation()
+                onClickHighlight(hl, event.currentTarget.getBoundingClientRect())
+              }}
+            >
+              {inner}
+            </mark>
+          )
+        }
+        if (seg.findMatch) {
+          return (
+            <mark
+              key={`${seg.start}-${seg.end}-${i}`}
+              className="gn-mark-find"
+              data-active={seg.findActive ? 'true' : undefined}
+              data-find-match-index={seg.findMatchIndex}
+            >
+              {seg.text}
+            </mark>
+          )
+        }
+        return <span key={`${seg.start}-${seg.end}-${i}`}>{seg.text}</span>
+      })}
+    </>
+  )
+}
+
 function ArticleBlockRenderer({
   block,
+  blockIndex,
   unitIdPrefix,
   articleTitle,
   settings,
   bilingualActive,
+  highlights,
+  findSpans,
+  listFindSpans,
+  flashHighlightId,
+  onClickHighlight,
+  onOpenLightbox,
+  onImageResolved,
   onOpenTranslationSettings,
   onToast,
 }: {
   block: ArticleBlock
+  blockIndex: number
   unitIdPrefix: string
   articleTitle: string
   settings?: SettingsV1
   bilingualActive: boolean
+  highlights: ArticleHighlight[]
+  findSpans: FindMatchSpan[]
+  listFindSpans?: Map<number, FindMatchSpan[]>
+  flashHighlightId: string | null
+  onClickHighlight: (hl: ArticleHighlight, rect: DOMRect) => void
+  onOpenLightbox: (item: LightboxImageItem) => void
+  onImageResolved: (item: LightboxImageItem) => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
 }) {
+  const renderText = (raw: string, spans: FindMatchSpan[] = findSpans) => (
+    <AnnotatedText
+      text={decodeDisplayEntities(raw)}
+      highlights={highlights}
+      findSpans={spans}
+      flashHighlightId={flashHighlightId}
+      onClickHighlight={onClickHighlight}
+    />
+  )
+
   if (block.type === 'heading') {
+    const headingId = `gn-heading-${blockIndex}`
     if (block.level === 2) {
       return (
-        <h2 className="font-editorial gn-section-title mt-7 mb-3 font-semibold tracking-[-0.015em] text-[var(--ink)]">
+        <h2
+          id={headingId}
+          data-block-index={blockIndex}
+          className="font-editorial gn-section-title mt-7 mb-3 font-semibold tracking-[-0.015em] text-[var(--ink)]"
+        >
           {bilingualActive && settings ? (
             <BilingualText
               text={decodeDisplayEntities(block.text)}
@@ -180,13 +316,17 @@ function ArticleBlockRenderer({
               onToast={onToast}
             />
           ) : (
-            decodeDisplayEntities(block.text)
+            renderText(block.text)
           )}
         </h2>
       )
     }
     return (
-      <h3 className="font-editorial gn-lead mt-5 mb-2 font-semibold text-[var(--ink)]">
+      <h3
+        id={headingId}
+        data-block-index={blockIndex}
+        className="font-editorial gn-lead mt-5 mb-2 font-semibold text-[var(--ink)]"
+      >
         {bilingualActive && settings ? (
           <BilingualText
             text={decodeDisplayEntities(block.text)}
@@ -200,7 +340,7 @@ function ArticleBlockRenderer({
             onToast={onToast}
           />
         ) : (
-          decodeDisplayEntities(block.text)
+          renderText(block.text)
         )}
       </h3>
     )
@@ -209,7 +349,7 @@ function ArticleBlockRenderer({
   if (block.type === 'paragraph') {
     if (bilingualActive && settings) {
       return (
-        <div className="my-3.5">
+        <div data-block-index={blockIndex} className="my-3.5">
           <BilingualText
             text={decodeDisplayEntities(block.text)}
             unitId={unitIdPrefix}
@@ -224,15 +364,21 @@ function ArticleBlockRenderer({
       )
     }
     return (
-      <p className="gn-body my-3.5 leading-[var(--leading-body)] text-[var(--ink)]">
-        {decodeDisplayEntities(block.text)}
+      <p
+        data-block-index={blockIndex}
+        className="gn-body my-3.5 leading-[var(--leading-body)] text-[var(--ink)]"
+      >
+        {renderText(block.text)}
       </p>
     )
   }
 
   if (block.type === 'blockquote') {
     return (
-      <blockquote className="gn-body my-4 border-l-2 border-[var(--accent-border)] bg-[var(--surface-tint)]/55 py-2 pr-3 pl-4 leading-[var(--leading-body)] text-[var(--ink-muted)]">
+      <blockquote
+        data-block-index={blockIndex}
+        className="gn-body my-4 border-l-2 border-[var(--accent-border)] bg-[var(--surface-tint)]/55 py-2 pr-3 pl-4 leading-[var(--leading-body)] text-[var(--ink-muted)]"
+      >
         {bilingualActive && settings ? (
           <BilingualText
             text={decodeDisplayEntities(block.text)}
@@ -246,7 +392,7 @@ function ArticleBlockRenderer({
             onToast={onToast}
           />
         ) : (
-          decodeDisplayEntities(block.text)
+          renderText(block.text)
         )}
       </blockquote>
     )
@@ -256,13 +402,16 @@ function ArticleBlockRenderer({
     const ListTag = block.ordered ? 'ol' : 'ul'
     return (
       <ListTag
+        data-block-index={blockIndex}
         className={cn(
           'gn-body my-4 space-y-1.5 pl-6 leading-[var(--leading-body)] text-[var(--ink)]',
           block.ordered ? 'list-decimal' : 'list-disc',
         )}
       >
         {block.items.map((item, idx) => (
-          <li key={`${idx}-${item.slice(0, 16)}`}>{item}</li>
+          <li key={`${idx}-${item.slice(0, 16)}`}>
+            {renderText(item, listFindSpans?.get(idx) ?? [])}
+          </li>
         ))}
       </ListTag>
     )
@@ -270,19 +419,38 @@ function ArticleBlockRenderer({
 
   if (block.type === 'code') {
     return (
-      <pre className="gn-caption my-4 overflow-x-auto rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3.5 font-mono leading-[1.55] text-[var(--ink)]">
-        <code>{decodeDisplayEntities(block.text)}</code>
+      <pre
+        data-block-index={blockIndex}
+        className="gn-caption my-4 overflow-x-auto rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3.5 font-mono leading-[1.55] text-[var(--ink)]"
+      >
+        <code>{renderText(block.text)}</code>
       </pre>
     )
   }
 
   return (
-    <ProxiedArticleImage
-      proxyUrl={block.proxyUrl}
-      originalUrl={block.originalUrl}
-      alt={block.alt}
-    />
+    <div data-block-index={blockIndex}>
+      <ProxiedArticleImage
+        proxyUrl={block.proxyUrl}
+        originalUrl={block.originalUrl}
+        alt={block.alt}
+        onOpenLightbox={onOpenLightbox}
+        onImageResolved={onImageResolved}
+      />
+    </div>
   )
+}
+
+type SelectionToolbarState = {
+  top: number
+  left: number
+  blockIndex: number
+  startOffset: number
+  endOffset: number
+  quoteText: string
+  prefixText: string
+  suffixText: string
+  existing?: ArticleHighlight | null
 }
 
 export function ArticleReaderPane({
@@ -299,6 +467,8 @@ export function ArticleReaderPane({
   onOpenAiDesk,
   onOpenTranslationSettings,
   onToast,
+  scrollToHighlightId,
+  onHighlightScrolled,
 }: ArticleReaderPaneProps) {
   const [sourceStack, setSourceStack] = useState<SourceItem[]>([source])
   const [doc, setDoc] = useState<ArticleDocument | null>(null)
@@ -308,21 +478,49 @@ export function ArticleReaderPane({
   const [translatingArticle, setTranslatingArticle] = useState(false)
   const [translationExpanded, setTranslationExpanded] = useState(false)
   const [readerMenuOpen, setReaderMenuOpen] = useState(false)
+  const [tocOpen, setTocOpen] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
+  const [findQuery, setFindQuery] = useState('')
+  const [findActiveIndex, setFindActiveIndex] = useState(0)
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [resolvedImages, setResolvedImages] = useState<LightboxImageItem[]>([])
+  const [toolbarState, setToolbarState] = useState<SelectionToolbarState | null>(null)
+  const [flashHighlightId, setFlashHighlightId] = useState<string | null>(null)
   const lastBounds = useRef<{ x: number; y: number; width: number; height: number } | null>(null)
   const openedWebUrl = useRef<string | null>(null)
   const [readerMode, setReaderMode] = useState<'pure' | 'web'>('pure')
   const [userPickedPure, setUserPickedPure] = useState(false)
   const [webState, setWebState] = useState<ReaderWebState | null>(null)
   const webHostRef = useRef<HTMLDivElement | null>(null)
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null)
+  const articleRootRef = useRef<HTMLElement | null>(null)
+  const flashTimerRef = useRef<number | null>(null)
 
   const activeSource = sourceStack[sourceStack.length - 1] ?? source
   const activeSaved = savedUrls ? savedUrls.has(activeSource.url) : isSaved
   const readerWebApi = getPlatformAdapter().desktop?.readerWeb
+  const effectiveWebViewSuppressed =
+    webViewSuppressed || readerMenuOpen || tocOpen || findOpen || lightboxIndex !== null
+
+  const {
+    highlights,
+    create: createHighlight,
+    update: updateHighlight,
+    remove: removeHighlight,
+  } = useArticleHighlights(activeSource.url)
 
   useEffect(() => {
     setSourceStack([source])
     setDoc(null)
     setReaderMenuOpen(false)
+    setTocOpen(false)
+    setFindOpen(false)
+    setFindQuery('')
+    setFindActiveIndex(0)
+    setLightboxIndex(null)
+    setResolvedImages([])
+    setToolbarState(null)
+    setFlashHighlightId(null)
     forceRefresh.current = false
     setRefreshToken(0)
     setTranslationExpanded(false)
@@ -433,7 +631,7 @@ export function ArticleReaderPane({
       return
     }
 
-    if (webViewSuppressed || readerMenuOpen) {
+    if (effectiveWebViewSuppressed) {
       void readerWebApi.setVisible(false)
       return
     }
@@ -490,8 +688,7 @@ export function ArticleReaderPane({
     measureWebBounds,
     readerMode,
     readerWebApi,
-    webViewSuppressed,
-    readerMenuOpen,
+    effectiveWebViewSuppressed,
   ])
 
   useEffect(
@@ -640,16 +837,298 @@ export function ArticleReaderPane({
   const relatedSources = doc?.relatedSources ?? []
 
   const inWebMode = readerMode === 'web' && Boolean(readerWebApi) && hasValidExternalUrl
+  const { scrollRatio, canResume, savedPercent, resumeReading, dismissResume } = useReadingProgress(
+    activeSource.url,
+    bodyScrollRef,
+    !inWebMode && !loading && Boolean(doc && doc.blocks.length > 0),
+  )
+
+  const tocItems = useMemo(() => extractArticleToc(doc?.blocks ?? []), [doc?.blocks])
+  const readingStats = useMemo(
+    () => estimateReadingMinutes(doc?.blocks ?? [], fallbackSummary ?? undefined),
+    [doc?.blocks, fallbackSummary],
+  )
+  const readingMinutes = readingStats.minutes
+
+  const findMatches = useMemo(
+    () => (findOpen && findQuery.trim() && doc?.blocks ? findMatchesInBlocks(doc.blocks, findQuery) : []),
+    [doc?.blocks, findOpen, findQuery],
+  )
+  const safeFindActiveIndex =
+    findMatches.length > 0 ? ((findActiveIndex % findMatches.length) + findMatches.length) % findMatches.length : 0
+
+  const { findSpansByBlock, listFindSpansByBlock } = useMemo(() => {
+    const blockMap = new Map<number, FindMatchSpan[]>()
+    const listMap = new Map<number, Map<number, FindMatchSpan[]>>()
+    findMatches.forEach((match, idx) => {
+      const span: FindMatchSpan = {
+        start: match.start,
+        end: match.end,
+        matchIndex: match.matchIndex,
+        active: idx === safeFindActiveIndex,
+      }
+      if (match.listItemIndex !== undefined) {
+        let perBlock = listMap.get(match.blockIndex)
+        if (!perBlock) {
+          perBlock = new Map<number, FindMatchSpan[]>()
+          listMap.set(match.blockIndex, perBlock)
+        }
+        const existing = perBlock.get(match.listItemIndex) ?? []
+        existing.push(span)
+        perBlock.set(match.listItemIndex, existing)
+      } else {
+        const existing = blockMap.get(match.blockIndex) ?? []
+        existing.push(span)
+        blockMap.set(match.blockIndex, existing)
+      }
+    })
+    return { findSpansByBlock: blockMap, listFindSpansByBlock: listMap }
+  }, [findMatches, safeFindActiveIndex])
+
+  const highlightsByBlock = useMemo(() => {
+    const map = new Map<number, ArticleHighlight[]>()
+    for (const hl of highlights) {
+      const list = map.get(hl.blockIndex) ?? []
+      list.push(hl)
+      map.set(hl.blockIndex, list)
+    }
+    return map
+  }, [highlights])
+
+  useEffect(() => {
+    setFindActiveIndex(0)
+  }, [findQuery])
+
+  useEffect(() => {
+    if (!findOpen || findMatches.length === 0) return
+    const activeMark = bodyScrollRef.current?.querySelector<HTMLElement>('[data-find-active="true"]')
+    activeMark?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [findOpen, findMatches.length, safeFindActiveIndex])
+
+  useEffect(() => {
+    if (inWebMode) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        setTocOpen(false)
+        setFindOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [inWebMode])
+
+  useEffect(
+    () => () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current)
+      }
+    },
+    [],
+  )
+
+  const handleImageResolved = useCallback((item: LightboxImageItem) => {
+    const key = item.originalUrl || item.src
+    setResolvedImages((prev) => {
+      if (prev.some((existing) => (existing.originalUrl || existing.src) === key)) return prev
+      return [...prev, item]
+    })
+  }, [])
+
+  const handleOpenLightbox = useCallback((item: LightboxImageItem) => {
+    const key = item.originalUrl || item.src
+    setResolvedImages((prev) => {
+      const idx = prev.findIndex((existing) => (existing.originalUrl || existing.src) === key)
+      if (idx >= 0) {
+        setLightboxIndex(idx)
+        return prev
+      }
+      const next = [...prev, item]
+      setLightboxIndex(next.length - 1)
+      return next
+    })
+  }, [])
+
+  const jumpToHighlight = useCallback((hl: ArticleHighlight) => {
+    const container = bodyScrollRef.current
+    if (!container) return
+    const target =
+      container.querySelector<HTMLElement>(`[data-highlight-id="${hl.id}"]`) ??
+      container.querySelector<HTMLElement>(`[data-block-index="${hl.blockIndex}"]`)
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setFlashHighlightId(hl.id)
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current)
+    }
+    flashTimerRef.current = window.setTimeout(() => {
+      setFlashHighlightId(null)
+    }, 1600)
+  }, [])
+
+  useEffect(() => {
+    if (!scrollToHighlightId || loading || !doc || highlights.length === 0) return
+    const match = highlights.find((hl) => hl.id === scrollToHighlightId)
+    if (!match) return
+    const timer = window.setTimeout(() => {
+      jumpToHighlight(match)
+      onHighlightScrolled?.()
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [scrollToHighlightId, loading, doc, highlights, jumpToHighlight, onHighlightScrolled])
+
+  const handleJumpToc = useCallback((item: ArticleTocItem) => {
+    const target = bodyScrollRef.current?.querySelector<HTMLElement>(`#${item.id}`)
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+
+  const handleCopyCitation = useCallback(
+    (quoteText: string) => {
+      const formatted = formatCitationQuote(
+        quoteText,
+        displayTitle,
+        displaySourceName(activeSource),
+        activeSource.url,
+      )
+      void navigator.clipboard
+        .writeText(formatted)
+        .then(
+          () => onToast?.('已复制带出处引文'),
+          () => onToast?.('剪贴板不可用'),
+        )
+    },
+    [activeSource, displayTitle, onToast],
+  )
+
+  const handleClickHighlight = useCallback((hl: ArticleHighlight, rect: DOMRect) => {
+    const rootRect = articleRootRef.current?.getBoundingClientRect()
+    if (!rootRect) return
+    const top = Math.max(54, rect.top - rootRect.top - 48)
+    const left = Math.min(Math.max(12, rect.left - rootRect.left), Math.max(12, rootRect.width - 280))
+    setToolbarState({
+      top,
+      left,
+      blockIndex: hl.blockIndex,
+      startOffset: hl.startOffset,
+      endOffset: hl.endOffset,
+      quoteText: hl.quoteText,
+      prefixText: hl.prefixText,
+      suffixText: hl.suffixText,
+      existing: hl,
+    })
+  }, [])
+
+  const handleBodyMouseUp = useCallback(() => {
+    if (inWebMode || loading || !doc) return
+    const selection = window.getSelection()
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) return
+    const rawQuote = selection.toString()
+    const trimmed = rawQuote.trim()
+    if (trimmed.length < 2) return
+
+    const range = selection.getRangeAt(0)
+    const startNode =
+      range.startContainer.nodeType === Node.ELEMENT_NODE
+        ? (range.startContainer as HTMLElement)
+        : range.startContainer.parentElement
+    const endNode =
+      range.endContainer.nodeType === Node.ELEMENT_NODE
+        ? (range.endContainer as HTMLElement)
+        : range.endContainer.parentElement
+    const startBlock = startNode?.closest<HTMLElement>('[data-block-index]')
+    const endBlock = endNode?.closest<HTMLElement>('[data-block-index]')
+    if (!startBlock || !endBlock || startBlock !== endBlock) return
+
+    const blockIndex = Number(startBlock.dataset.blockIndex)
+    if (!Number.isFinite(blockIndex)) return
+
+    const preRange = document.createRange()
+    preRange.selectNodeContents(startBlock)
+    preRange.setEnd(range.startContainer, range.startOffset)
+    const rawStartOffset = preRange.toString().length
+    const leadingTrim = rawQuote.length - rawQuote.trimStart().length
+    const startOffset = rawStartOffset + leadingTrim
+    const endOffset = startOffset + trimmed.length
+    const fullText = startBlock.textContent ?? ''
+    const prefixText = fullText.slice(Math.max(0, startOffset - 32), startOffset)
+    const suffixText = fullText.slice(endOffset, Math.min(fullText.length, endOffset + 32))
+
+    const rect = range.getBoundingClientRect()
+    const rootRect = articleRootRef.current?.getBoundingClientRect()
+    if (!rootRect || (rect.width === 0 && rect.height === 0)) return
+
+    const top = Math.max(54, rect.top - rootRect.top - 48)
+    const left = Math.min(
+      Math.max(12, rect.left - rootRect.left + rect.width / 2 - 120),
+      Math.max(12, rootRect.width - 280),
+    )
+
+    setToolbarState({
+      top,
+      left,
+      blockIndex,
+      startOffset,
+      endOffset,
+      quoteText: trimmed,
+      prefixText,
+      suffixText,
+      existing: null,
+    })
+  }, [doc, inWebMode, loading])
+
+  const handleCommitHighlight = useCallback(
+    async (color: HighlightColor, note?: string) => {
+      if (!toolbarState) return
+      if (toolbarState.existing) {
+        const updated = await updateHighlight({
+          id: toolbarState.existing.id,
+          color,
+          note: note ?? toolbarState.existing.note,
+        })
+        if (updated) onToast?.('已更新摘录')
+      } else {
+        const created = await createHighlight({
+          articleUrl: activeSource.url,
+          articleTitle: displayTitle,
+          platform: activeSource.platform,
+          sourceLabel: displaySourceName(activeSource),
+          blockIndex: toolbarState.blockIndex,
+          startOffset: toolbarState.startOffset,
+          endOffset: toolbarState.endOffset,
+          quoteText: toolbarState.quoteText,
+          prefixText: toolbarState.prefixText,
+          suffixText: toolbarState.suffixText,
+          color,
+          note: note ?? '',
+        })
+        if (created) onToast?.('已保存到本地摘录')
+      }
+      window.getSelection()?.removeAllRanges()
+      setToolbarState(null)
+    },
+    [activeSource, createHighlight, displayTitle, onToast, toolbarState, updateHighlight],
+  )
+
+  const handleDeleteHighlight = useCallback(
+    async (id: string) => {
+      const ok = await removeHighlight(id)
+      if (ok) onToast?.('已删除摘录')
+      setToolbarState(null)
+    },
+    [onToast, removeHighlight],
+  )
+
   const pageDomain = hasValidExternalUrl ? URL.parse(webState?.url || activeSource.url)?.hostname : undefined
   const articleByline = [displaySourceName(activeSource), byline, siteName,
-    formatDateZh(activeSource.publishedAt), activeSource.sourceRank && '#' + activeSource.sourceRank,
+    formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && `约 ${readingMinutes} 分钟`,
+    activeSource.sourceRank && '#' + activeSource.sourceRank,
     activeSource.heatRaw].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
 
   return (
     <article
+      ref={articleRootRef}
       aria-label="本地正文阅读器"
       data-content-source={doc?.contentSource === 'fast_path' ? 'api-direct' : doc?.contentSource ?? ''}
-      className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--sheet)]"
+      className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--sheet)]"
     >
       <div role="toolbar" aria-label="正文阅读工具"
         className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
@@ -674,6 +1153,36 @@ export function ArticleReaderPane({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {!inWebMode && tocItems.length > 0 && (
+            <button
+              type="button"
+              className="gn-reader-mini-btn"
+              aria-label="文章目录"
+              aria-expanded={tocOpen}
+              title="文章目录"
+              onClick={() => {
+                setFindOpen(false)
+                setTocOpen((prev) => !prev)
+              }}
+            >
+              <ListTree size={14} aria-hidden />
+            </button>
+          )}
+          {!inWebMode && doc && doc.blocks.length > 0 && (
+            <button
+              type="button"
+              className="gn-reader-mini-btn"
+              aria-label="文内查找"
+              aria-expanded={findOpen}
+              title="文内查找 (Ctrl+F)"
+              onClick={() => {
+                setTocOpen(false)
+                setFindOpen((prev) => !prev)
+              }}
+            >
+              <Search size={14} aria-hidden />
+            </button>
+          )}
           {hasValidExternalUrl && readerWebApi && (
             <GlassTabs size="xs" aria-label="阅读模式切换" value={inWebMode ? 'web' : 'pure'}
               onValueChange={switchToMode} options={[
@@ -720,6 +1229,45 @@ export function ArticleReaderPane({
         </div>
       </div>
 
+      {!inWebMode && !loading && doc && doc.blocks.length > 0 && (
+        <div
+          className="gn-reading-progress-track"
+          role="progressbar"
+          aria-label="阅读进度"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(scrollRatio * 100)}
+        >
+          <div
+            className="gn-reading-progress-fill"
+            style={{ transform: `scaleX(${scrollRatio})` }}
+          />
+        </div>
+      )}
+
+      {tocOpen && !inWebMode && (
+        <ArticleTocPopover
+          items={tocItems}
+          onSelect={handleJumpToc}
+          onClose={() => setTocOpen(false)}
+        />
+      )}
+
+      {findOpen && !inWebMode && (
+        <ArticleFindBar
+          query={findQuery}
+          matchCount={findMatches.length}
+          activeIndex={safeFindActiveIndex}
+          onQueryChange={setFindQuery}
+          onNext={() => setFindActiveIndex((i) => i + 1)}
+          onPrev={() => setFindActiveIndex((i) => i - 1)}
+          onClose={() => {
+            setFindOpen(false)
+            setFindQuery('')
+          }}
+        />
+      )}
+
       {inWebMode && readerWebApi ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--paper)]">
           <div
@@ -727,7 +1275,7 @@ export function ArticleReaderPane({
             aria-label="原貌网页宿主容器"
             className="relative min-h-0 flex-1 overflow-hidden bg-[var(--sheet)]"
           >
-            {webViewSuppressed || readerMenuOpen ? (
+            {effectiveWebViewSuppressed ? (
               <div className="flex h-full items-center justify-center p-8 text-center gn-caption text-[var(--ink-muted)]">
                 正在操作浮层面板，原貌网页已自动暂隐，关闭浮层后恢复显示。
               </div>
@@ -760,8 +1308,30 @@ export function ArticleReaderPane({
           </div>
         </div>
       ) : (
-        <div data-reader-body="" className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 py-7 pb-12 lg:px-10">
+        <div data-reader-body=""
+          ref={bodyScrollRef}
+          onMouseUp={handleBodyMouseUp}
+          className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 py-7 pb-12 lg:px-10"
+        >
           <div className="mx-auto w-full max-w-[var(--measure-body)]">
+            {canResume && (
+              <div className="gn-resume-banner mb-4" role="status">
+                <span>上次读到 {savedPercent}%</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" className="gn-resume-btn" onClick={resumeReading}>
+                    继续阅读
+                  </button>
+                  <button
+                    type="button"
+                    className="gn-reader-mini-btn"
+                    aria-label="忽略继续阅读提示"
+                    onClick={dismissResume}
+                  >
+                    忽略
+                  </button>
+                </div>
+              </div>
+            )}
             <h1 className="font-editorial gn-headline font-semibold tracking-[-0.025em] text-[var(--ink)]">
               {bilingualActive && settings ? (
                 <BilingualText
@@ -812,6 +1382,8 @@ export function ArticleReaderPane({
                     originalUrl={doc.richMeta.coverUrl}
                     alt={displayTitle}
                     compact
+                    onOpenLightbox={handleOpenLightbox}
+                    onImageResolved={handleImageResolved}
                   />
                 )}
 
@@ -881,16 +1453,36 @@ export function ArticleReaderPane({
                   <ArticleBlockRenderer
                     key={`${index}-${block.type}`}
                     block={block}
+                    blockIndex={index}
                     unitIdPrefix={`article:${activeSource.id}:block:${index}`}
                     articleTitle={displayTitle}
                     settings={settings}
                     bilingualActive={bilingualActive}
+                    highlights={highlightsByBlock.get(index) ?? []}
+                    findSpans={findSpansByBlock.get(index) ?? []}
+                    listFindSpans={listFindSpansByBlock.get(index)}
+                    flashHighlightId={flashHighlightId}
+                    onClickHighlight={handleClickHighlight}
+                    onOpenLightbox={handleOpenLightbox}
+                    onImageResolved={handleImageResolved}
                     onOpenTranslationSettings={onOpenTranslationSettings}
                     onToast={onToast}
                   />
                 ))}
               </div>
             )}
+
+            <ArticleNotesPanel
+              highlights={highlights}
+              onJumpTo={jumpToHighlight}
+              onUpdate={(id, patch) => {
+                void updateHighlight({ id, ...patch }).then((updated) => {
+                  if (updated) onToast?.('已更新摘录')
+                })
+              }}
+              onCopyCitation={(hl) => handleCopyCitation(hl.quoteText)}
+              onDelete={(id) => void handleDeleteHighlight(id)}
+            />
 
             {relatedSources.length > 0 && (
               <section
@@ -932,6 +1524,28 @@ export function ArticleReaderPane({
             )}
           </div>
         </div>
+      )}
+
+      {toolbarState && (
+        <HighlightToolbar
+          top={toolbarState.top}
+          left={toolbarState.left}
+          quoteText={toolbarState.quoteText}
+          existing={toolbarState.existing}
+          onSelectColor={(color, note) => void handleCommitHighlight(color, note)}
+          onSaveNote={(color, note) => void handleCommitHighlight(color, note)}
+          onCopyCitation={() => handleCopyCitation(toolbarState.quoteText)}
+          onDelete={toolbarState.existing ? (id) => void handleDeleteHighlight(id) : undefined}
+          onClose={() => setToolbarState(null)}
+        />
+      )}
+
+      {lightboxIndex !== null && resolvedImages.length > 0 && (
+        <ImageLightbox
+          images={resolvedImages}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
       )}
     </article>
   )

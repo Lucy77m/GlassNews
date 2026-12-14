@@ -17,6 +17,15 @@ import type {
   SourceAdapterStatus,
 } from '@/contracts/backend'
 import type { Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type {
+  ArticleHighlight,
+  CreateHighlightInput,
+  HighlightColor,
+  ReadingProgress,
+  SaveReadingProgressInput,
+  UpdateHighlightInput,
+} from '@/contracts/r8'
+import { normalizeReadUrl } from '@/lib/read-state-keys'
 import {
   buildLlmTranslationMessages,
   buildOpenAiCompatibleChatBody,
@@ -47,6 +56,8 @@ export function createBrowserPlatformAdapter(
   const settingsKey = `${prefix}.settings.v1`
   const translationsKey = `${prefix}.translations.v1`
   const readStateKey = `${prefix}.read-state.v1`
+  const highlightsKey = `${prefix}.highlights.v1`
+  const readingProgressKey = `${prefix}.reading-progress.v1`
 
   // Keep credentials in instance-private memory only; never write plaintext API keys to localStorage.
   const sessionKeys = new Map<string, string>()
@@ -103,6 +114,130 @@ export function createBrowserPlatformAdapter(
         for (const k of keys) current.delete(k)
         localStorage.setItem(readStateKey, JSON.stringify([...current]))
         return keys
+      },
+    },
+    highlights: {
+      async list(filter?: {
+        articleUrl?: string
+        color?: HighlightColor
+        query?: string
+        limit?: number
+      }): Promise<ArticleHighlight[]> {
+        if (typeof localStorage === 'undefined') return []
+        try {
+          const raw = localStorage.getItem(highlightsKey)
+          const parsed = raw ? (JSON.parse(raw) as ArticleHighlight[]) : []
+          if (!Array.isArray(parsed)) return []
+          const targetUrl = filter?.articleUrl
+            ? normalizeReadUrl(filter.articleUrl) || filter.articleUrl.trim()
+            : ''
+          const q = filter?.query?.trim().toLowerCase() ?? ''
+          return parsed
+            .filter((item) => {
+              if (targetUrl && item.normalizedUrl !== targetUrl) return false
+              if (filter?.color && item.color !== filter.color) return false
+              if (
+                q &&
+                !item.quoteText.toLowerCase().includes(q) &&
+                !item.note.toLowerCase().includes(q) &&
+                !item.articleTitle.toLowerCase().includes(q)
+              ) {
+                return false
+              }
+              return true
+            })
+            .slice(0, filter?.limit ?? 200)
+        } catch {
+          return []
+        }
+      },
+      async create(input: CreateHighlightInput): Promise<ArticleHighlight> {
+        const now = new Date().toISOString()
+        const normalizedUrl = normalizeReadUrl(input.articleUrl) || input.articleUrl.trim()
+        const item: ArticleHighlight = {
+          id: `hl_${Math.random().toString(36).slice(2, 12)}`,
+          articleUrl: input.articleUrl.trim(),
+          normalizedUrl,
+          articleTitle: input.articleTitle.trim() || input.articleUrl.trim(),
+          platform: input.platform ?? '',
+          sourceLabel: input.sourceLabel,
+          blockIndex: Math.max(0, Math.floor(input.blockIndex)),
+          startOffset: Math.max(0, Math.floor(input.startOffset)),
+          endOffset: Math.max(1, Math.floor(input.endOffset)),
+          quoteText: input.quoteText.trim(),
+          prefixText: (input.prefixText ?? '').slice(-80),
+          suffixText: (input.suffixText ?? '').slice(0, 80),
+          color: input.color ?? 'amber',
+          note: (input.note ?? '').trim(),
+          createdAt: now,
+          updatedAt: now,
+        }
+        if (typeof localStorage !== 'undefined') {
+          const list = await this.list({ limit: 500 })
+          localStorage.setItem(highlightsKey, JSON.stringify([item, ...list]))
+        }
+        return item
+      },
+      async update(input: UpdateHighlightInput): Promise<ArticleHighlight | null> {
+        if (typeof localStorage === 'undefined') return null
+        const list = await this.list({ limit: 500 })
+        let updated: ArticleHighlight | null = null
+        const next = list.map((item) => {
+          if (item.id !== input.id) return item
+          updated = {
+            ...item,
+            color: input.color ?? item.color,
+            note: input.note !== undefined ? input.note.trim() : item.note,
+            updatedAt: new Date().toISOString(),
+          }
+          return updated
+        })
+        if (updated) {
+          localStorage.setItem(highlightsKey, JSON.stringify(next))
+        }
+        return updated
+      },
+      async remove(id: string): Promise<boolean> {
+        if (typeof localStorage === 'undefined') return false
+        const list = await this.list({ limit: 500 })
+        const next = list.filter((item) => item.id !== id)
+        if (next.length === list.length) return false
+        localStorage.setItem(highlightsKey, JSON.stringify(next))
+        return true
+      },
+    },
+    readingProgress: {
+      async get(articleUrl: string): Promise<ReadingProgress | null> {
+        const list = await this.list(500)
+        const normalized = normalizeReadUrl(articleUrl) || articleUrl.trim()
+        return list.find((item) => item.normalizedUrl === normalized) ?? null
+      },
+      async save(input: SaveReadingProgressInput): Promise<ReadingProgress | null> {
+        const normalizedUrl = normalizeReadUrl(input.articleUrl) || input.articleUrl.trim()
+        if (!normalizedUrl) return null
+        const nextItem: ReadingProgress = {
+          normalizedUrl,
+          articleUrl: input.articleUrl.trim(),
+          scrollRatio: Math.min(1, Math.max(0, input.scrollRatio)),
+          blockIndex: Math.max(0, Math.floor(input.blockIndex)),
+          scrollTop: Math.max(0, Math.round(input.scrollTop)),
+          updatedAt: new Date().toISOString(),
+        }
+        if (typeof localStorage !== 'undefined') {
+          const list = (await this.list(500)).filter((i) => i.normalizedUrl !== normalizedUrl)
+          localStorage.setItem(readingProgressKey, JSON.stringify([nextItem, ...list].slice(0, 200)))
+        }
+        return nextItem
+      },
+      async list(limit = 100): Promise<ReadingProgress[]> {
+        if (typeof localStorage === 'undefined') return []
+        try {
+          const raw = localStorage.getItem(readingProgressKey)
+          const parsed = raw ? (JSON.parse(raw) as ReadingProgress[]) : []
+          return Array.isArray(parsed) ? parsed.slice(0, limit) : []
+        } catch {
+          return []
+        }
       },
     },
     translation: {

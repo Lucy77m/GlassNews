@@ -29,6 +29,14 @@ import type {
   SourceAdapterStatus,
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type {
+  ArticleHighlight,
+  CreateHighlightInput,
+  HighlightColor,
+  ReadingProgress,
+  SaveReadingProgressInput,
+  UpdateHighlightInput,
+} from '@/contracts/r8'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { createBrowserPlatformAdapter } from './browser-adapter'
 import type {
@@ -97,6 +105,57 @@ export function createElectronPlatformAdapter(
           return desktopApi.readStateMarkUnread(keys)
         }
         return browserFallback.readState.markUnread(keys)
+      },
+    },
+    highlights: {
+      async list(filter?: {
+        articleUrl?: string
+        color?: HighlightColor
+        query?: string
+        limit?: number
+      }): Promise<ArticleHighlight[]> {
+        if (desktopApi.highlightsList) {
+          return desktopApi.highlightsList(filter)
+        }
+        return browserFallback.highlights.list(filter)
+      },
+      async create(input: CreateHighlightInput): Promise<ArticleHighlight> {
+        if (desktopApi.highlightsCreate) {
+          return desktopApi.highlightsCreate(input)
+        }
+        return browserFallback.highlights.create(input)
+      },
+      async update(input: UpdateHighlightInput): Promise<ArticleHighlight | null> {
+        if (desktopApi.highlightsUpdate) {
+          return desktopApi.highlightsUpdate(input)
+        }
+        return browserFallback.highlights.update(input)
+      },
+      async remove(id: string): Promise<boolean> {
+        if (desktopApi.highlightsDelete) {
+          return desktopApi.highlightsDelete(id)
+        }
+        return browserFallback.highlights.remove(id)
+      },
+    },
+    readingProgress: {
+      async get(articleUrl: string): Promise<ReadingProgress | null> {
+        if (desktopApi.readingProgressGet) {
+          return desktopApi.readingProgressGet(articleUrl)
+        }
+        return browserFallback.readingProgress.get(articleUrl)
+      },
+      async save(input: SaveReadingProgressInput): Promise<ReadingProgress | null> {
+        if (desktopApi.readingProgressSave) {
+          return desktopApi.readingProgressSave(input)
+        }
+        return browserFallback.readingProgress.save(input)
+      },
+      async list(limit?: number): Promise<ReadingProgress[]> {
+        if (desktopApi.readingProgressList) {
+          return desktopApi.readingProgressList(limit)
+        }
+        return browserFallback.readingProgress.list(limit)
       },
     },
     translation: {

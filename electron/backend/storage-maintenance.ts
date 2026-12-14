@@ -213,6 +213,31 @@ export function collectProtectedEntities(
     // Ignore if table not present
   }
 
+  // R8: article_highlights (articles with highlights are protected from retention pruning)
+  try {
+    const hlRows = db
+      .prepare('SELECT DISTINCT article_url, normalized_url FROM article_highlights')
+      .all() as DbRow[]
+    for (const row of hlRows) {
+      addProtectedUrl(result.urls, row.article_url)
+      addProtectedUrl(result.urls, row.normalized_url)
+    }
+  } catch {
+    // Ignore if table not present
+  }
+
+  // R8: offline_pinned articles in article_cache
+  try {
+    const pinnedRows = db
+      .prepare('SELECT url FROM article_cache WHERE COALESCE(offline_pinned, 0) = 1')
+      .all() as DbRow[]
+    for (const row of pinnedRows) {
+      addProtectedUrl(result.urls, row.url)
+    }
+  } catch {
+    // Ignore if column/table not present
+  }
+
   // Expand protected topics -> their linked sources and source URLs
   if (result.topicIds.size > 0) {
     try {
@@ -381,7 +406,9 @@ export function pruneExpiredData(
       addProtectedUrl(survivingSourceUrls, r.url)
     }
     const expiredCache = db
-      .prepare('SELECT url_hash, url FROM article_cache WHERE fetched_at < ?')
+      .prepare(
+        'SELECT url_hash, url FROM article_cache WHERE fetched_at < ? AND COALESCE(offline_pinned, 0) = 0',
+      )
       .all(cutoffIso) as DbRow[]
     const deleteCacheStmt = db.prepare('DELETE FROM article_cache WHERE url_hash = ?')
     for (const row of expiredCache) {

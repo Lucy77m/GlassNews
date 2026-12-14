@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Copy, ExternalLink, Languages, RefreshCw, Star, StarOff } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Copy, ExternalLink, Languages, ListTree, RefreshCw, Star, StarOff } from 'lucide-react'
 import { AreaSparkline } from '@/components/charts/AreaSparkline'
 import { MoreActions } from '@/components/common/MoreActions'
+import { ArticleTocPopover } from '@/components/reader/ArticleTocPopover'
 import { ProxiedArticleImage } from '@/components/reader/ArticleReaderPane'
+import { ImageLightbox, type LightboxImageItem } from '@/components/reader/ImageLightbox'
 import type { ArticleBlock } from '@/contracts/backend'
 import {
   githubRepoUrl, type GitHubBrief, type GitHubReadme, type GitHubRelease, type GitHubRepo,
   type GitHubResult, type GitHubTrack,
 } from '@/contracts/github'
+import { extractArticleToc, type ArticleTocItem } from '@/lib/article-toc'
 import { formatRelativeTimeZh } from '@/lib/format'
 import { translateUnits, useTranslationKeySnapshot } from '@/lib/translation-store'
 import { getPlatformAdapter } from '@/platform'
@@ -34,27 +37,56 @@ function ReaderText({ text, bilingual, settings }: { text: string; bilingual: bo
     </span>}</>
 }
 
-function ReadmeBlock({ block, bilingual, settings }: {
+function ReadmeBlock({
+  block,
+  blockIndex,
+  bilingual,
+  settings,
+  onOpenLightbox,
+  onImageResolved,
+}: {
   block: ArticleBlock
+  blockIndex: number
   bilingual: boolean
   settings: DesktopSettingsV1
+  onOpenLightbox: (item: LightboxImageItem) => void
+  onImageResolved: (item: LightboxImageItem) => void
 }) {
   const read = (text: string) => bilingual ? <ReaderText text={text} settings={settings} bilingual /> : text
   switch (block.type) {
     case 'heading': {
       const Heading = block.level === 2 ? 'h2' : 'h3'
-      return <Heading className="font-editorial gn-section-title mt-5 mb-2 font-semibold">{read(block.text)}</Heading>
+      return (
+        <Heading
+          id={`gn-heading-${blockIndex}`}
+          data-block-index={blockIndex}
+          className="font-editorial gn-section-title mt-5 mb-2 font-semibold"
+        >
+          {read(block.text)}
+        </Heading>
+      )
     }
     case 'list': {
       const List = block.ordered ? 'ol' : 'ul'
-      return <List className={'my-3 space-y-1 pl-6 ' + (block.ordered ? 'list-decimal' : 'list-disc')}>
+      return <List data-block-index={blockIndex} className={'my-3 space-y-1 pl-6 ' + (block.ordered ? 'list-decimal' : 'list-disc')}>
         {block.items.map((text, index) => <li key={index}>{read(text)}</li>)}
       </List>
     }
-    case 'image': return <ProxiedArticleImage proxyUrl={block.proxyUrl} originalUrl={block.originalUrl} alt={block.alt} />
-    case 'code': return <pre className="gn-caption my-4 overflow-x-auto rounded border border-[var(--rule)] bg-[var(--surface-tint)] p-3"><code>{block.text}</code></pre>
-    case 'blockquote': return <blockquote className="my-3 border-l-2 border-[var(--accent-border)] pl-3">{read(block.text)}</blockquote>
-    case 'paragraph': return <p className="my-3">{read(block.text)}</p>
+    case 'image':
+      return (
+        <div data-block-index={blockIndex}>
+          <ProxiedArticleImage
+            proxyUrl={block.proxyUrl}
+            originalUrl={block.originalUrl}
+            alt={block.alt}
+            onOpenLightbox={onOpenLightbox}
+            onImageResolved={onImageResolved}
+          />
+        </div>
+      )
+    case 'code': return <pre data-block-index={blockIndex} className="gn-caption my-4 overflow-x-auto rounded border border-[var(--rule)] bg-[var(--surface-tint)] p-3"><code>{block.text}</code></pre>
+    case 'blockquote': return <blockquote data-block-index={blockIndex} className="my-3 border-l-2 border-[var(--accent-border)] pl-3">{read(block.text)}</blockquote>
+    case 'paragraph': return <p data-block-index={blockIndex} className="my-3">{read(block.text)}</p>
   }
 }
 
@@ -87,6 +119,9 @@ function TrackNotes({ track, disabled, onSave }: {
 export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrack }: ReaderProps) {
   const [tab, setTab] = useState<Tab>('readme')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [tocOpen, setTocOpen] = useState(false)
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [resolvedImages, setResolvedImages] = useState<LightboxImageItem[]>([])
   const [bilingual, setBilingual] = useState(false)
   const [translating, setTranslating] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -95,6 +130,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   const [busy, setBusy] = useState(false)
   const [brief, setBrief] = useState<GitHubBrief>()
   const controller = useRef<AbortController>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   const adapter = getPlatformAdapter()
   const url = githubRepoUrl(repo.name)
   const readmeRequest = useMemo(() => ({ op: 'readme' as const, repo }), [repo])
@@ -109,6 +145,40 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
     license: track?.repo.license ?? publicMetadata?.data?.license ?? repo.license,
     updatedAt: track?.repo.updatedAt ?? publicMetadata?.data?.updatedAt ?? repo.updatedAt }
   const activeBrief = brief ?? readme?.data?.brief
+  const tocItems = useMemo(() => extractArticleToc(readme?.data?.blocks ?? []), [readme?.data?.blocks])
+
+  useEffect(() => {
+    setTocOpen(false)
+    setLightboxIndex(null)
+    setResolvedImages([])
+  }, [repo.name])
+
+  const handleImageResolved = useCallback((item: LightboxImageItem) => {
+    const key = item.originalUrl || item.src
+    setResolvedImages((prev) => {
+      if (prev.some((existing) => (existing.originalUrl || existing.src) === key)) return prev
+      return [...prev, item]
+    })
+  }, [])
+
+  const handleOpenLightbox = useCallback((item: LightboxImageItem) => {
+    const key = item.originalUrl || item.src
+    setResolvedImages((prev) => {
+      const idx = prev.findIndex((existing) => (existing.originalUrl || existing.src) === key)
+      if (idx >= 0) {
+        setLightboxIndex(idx)
+        return prev
+      }
+      const next = [...prev, item]
+      setLightboxIndex(next.length - 1)
+      return next
+    })
+  }, [])
+
+  const handleJumpToc = useCallback((item: ArticleTocItem) => {
+    const target = scrollRef.current?.querySelector<HTMLElement>(`#${item.id}`)
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
 
   useEffect(() => () => controller.current?.abort(), [])
 
@@ -176,7 +246,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   }
 
   return (
-    <article aria-label="GitHub 仓库精读" className="gn-github-paper">
+    <article aria-label="GitHub 仓库精读" className="gn-github-paper relative">
       <div role="toolbar" aria-label="GitHub 阅读工具" className="gn-github-toolbar">
         <div role="group" aria-label="GitHub 阅读模式" className="flex min-w-0 gap-1">
           <button type="button" className="gn-github-filter px-2 py-1" aria-pressed={tab === 'readme'} onClick={() => switchTab('readme')}>README 精读</button>
@@ -187,6 +257,18 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
             onClick={() => switchTab('web')}>原貌网页</button>}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {tab === 'readme' && tocItems.length > 0 && (
+            <button
+              type="button"
+              className="gn-reader-mini-btn"
+              aria-label="README 目录"
+              aria-expanded={tocOpen}
+              title="README 目录"
+              onClick={() => setTocOpen((prev) => !prev)}
+            >
+              <ListTree size={14} aria-hidden />
+            </button>
+          )}
           {tab === 'readme' && <button type="button" className="gn-github-button" aria-pressed={bilingual} disabled={!readme?.data}
             onClick={() => void translate()} title="原文与免密钥译文">
             <Languages size={15} aria-hidden />{bilingual ? translating ? '翻译中' : '双语' : '免费双语'}
@@ -202,9 +284,16 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
           </MoreActions>
         </div>
       </div>
+      {tocOpen && tab === 'readme' && (
+        <ArticleTocPopover
+          items={tocItems}
+          onSelect={handleJumpToc}
+          onClose={() => setTocOpen(false)}
+        />
+      )}
       {tab === 'web' ?
-        <GitHubNativePage url={url} suppressed={suppressed || menuOpen} /> :
-        <div className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
+        <GitHubNativePage url={url} suppressed={suppressed || menuOpen || tocOpen || lightboxIndex !== null} /> :
+        <div ref={scrollRef} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
           <header className="border-b border-[var(--rule)] py-5">
             <p className="gn-caption text-[var(--ink-muted)]">{repo.name.split('/')[0]}</p>
             <h1 className="gn-headline font-editorial mt-1 break-words font-semibold">{repo.name.split('/')[1]}</h1>
@@ -267,7 +356,17 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
               {(pending || readme?.message) && <p role="status" className="gn-caption mt-3 text-[var(--ink-muted)]">
                 {readme?.message ?? '正在读取 README…'}
               </p>}
-              {readme?.data?.blocks.map((block, index) => <ReadmeBlock key={index} block={block} bilingual={bilingual} settings={settings} />)}
+              {readme?.data?.blocks.map((block, index) => (
+                <ReadmeBlock
+                  key={index}
+                  block={block}
+                  blockIndex={index}
+                  bilingual={bilingual}
+                  settings={settings}
+                  onOpenLightbox={handleOpenLightbox}
+                  onImageResolved={handleImageResolved}
+                />
+              ))}
             </section>
           ) : (
             <section aria-label="Releases 列表" data-github-releases-state={releasesPending ? 'pending' : releases?.state} className="pt-3">
@@ -287,6 +386,13 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
             </section>
           )}
         </div>}
+      {lightboxIndex !== null && resolvedImages.length > 0 && (
+        <ImageLightbox
+          images={resolvedImages}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      )}
     </article>
   )
 }

@@ -11,8 +11,8 @@
 
 ## Wave 进度登记
 
-- **Wave 0（账本、契约与 SQLite v10 迁移底座）**：已完成（刷新 `plans/CURRENT.md` 与 `docs/roadmap.md`，新增 `src/contracts/r8.ts`，扩展 `workspace.ts` / `settings` 契约与默认值，完成 SQLite v9 → v10 幂等迁移与单测，`pnpm typecheck && pnpm test` 35 files / 281 tests 全绿）。
-- **Wave 1（划词高亮与段落批注 + 长文精读舒适包）**：进行中。
+- **Wave 0（账本、契约与 SQLite v10 迁移底座）**：已完成（提交 `2423475`；刷新 `plans/CURRENT.md` 与 `docs/roadmap.md`，新增 `src/contracts/r8.ts`，扩展 `workspace.ts` / `settings` 契约与默认值，完成 SQLite v9 → v10 幂等迁移与单测）。
+- **Wave 1（划词高亮与段落批注 + 长文精读舒适包）**：已完成（后端 `highlights.ts` / `reading-progress.ts`、保留期保护、IPC/Adapter 接线、纯 React `<mark>` 划词三色高亮与批注面板、2px 进度条与断点续读、TOC 目录抽屉、`Ctrl+F` 文内查找、图片灯箱及 GitHub README 同步接入，零新增 `[data-glass-host]`，`pnpm typecheck && pnpm test && pnpm build` 36 files / 288 tests 全绿）。
 - **Wave 2（真·离线快照 + 「关注与收藏」三标签工作台升级）**：待开始。
 - **Wave 3（单篇/晨报/摘录 Markdown 引擎与本地笔记库一键直写）**：待开始。
 - **Wave 4（今日晨报 / 速览与规则化轻提醒）**：待开始。

@@ -1,0 +1,238 @@
+import type { ArticleBlock } from '@/contracts/backend'
+import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
+import { decodeDisplayEntities } from './editorial-display'
+
+export interface TextRange {
+  start: number
+  end: number
+}
+
+export interface FindMatchSpan {
+  start: number
+  end: number
+  active: boolean
+  matchIndex: number
+}
+
+export interface AnnotatedSegment {
+  text: string
+  start: number
+  end: number
+  highlight?: ArticleHighlight
+  findMatch?: boolean
+  findActive?: boolean
+  findMatchIndex?: number
+}
+
+export interface ArticleFindMatch {
+  matchIndex: number
+  blockIndex: number
+  listItemIndex?: number
+  start: number
+  end: number
+}
+
+/**
+ * Resolves a stored highlight's character range within a decoded block's text.
+ * Fallback order: exact offset match -> exact quote scored by prefix/suffix/distance -> case-insensitive quote.
+ */
+export function resolveHighlightRangeInText(
+  text: string,
+  hl: Pick<ArticleHighlight, 'startOffset' | 'endOffset' | 'quoteText' | 'prefixText' | 'suffixText'>,
+): TextRange | null {
+  const quote = hl.quoteText
+  if (!text || !quote) return null
+
+  if (
+    hl.startOffset >= 0 &&
+    hl.endOffset > hl.startOffset &&
+    hl.endOffset <= text.length &&
+    text.slice(hl.startOffset, hl.endOffset) === quote
+  ) {
+    return { start: hl.startOffset, end: hl.endOffset }
+  }
+
+  const occurrences: number[] = []
+  let cursor = 0
+  while (cursor <= text.length - quote.length) {
+    const idx = text.indexOf(quote, cursor)
+    if (idx < 0) break
+    occurrences.push(idx)
+    cursor = idx + 1
+  }
+
+  if (occurrences.length > 0) {
+    if (occurrences.length === 1) {
+      return { start: occurrences[0], end: occurrences[0] + quote.length }
+    }
+    const prefix = hl.prefixText ?? ''
+    const suffix = hl.suffixText ?? ''
+    let bestIdx = occurrences[0]
+    let bestScore = -1
+    let bestDistance = Number.POSITIVE_INFINITY
+
+    for (const idx of occurrences) {
+      let score = 0
+      if (prefix) {
+        const before = text.slice(Math.max(0, idx - prefix.length), idx)
+        if (before === prefix) score += 4
+        else if (before.endsWith(prefix.slice(-Math.min(12, prefix.length)))) score += 2
+      }
+      if (suffix) {
+        const after = text.slice(idx + quote.length, idx + quote.length + suffix.length)
+        if (after === suffix) score += 4
+        else if (after.startsWith(suffix.slice(0, Math.min(12, suffix.length)))) score += 2
+      }
+      const distance = Math.abs(idx - hl.startOffset)
+      if (score > bestScore || (score === bestScore && distance < bestDistance)) {
+        bestScore = score
+        bestDistance = distance
+        bestIdx = idx
+      }
+    }
+    return { start: bestIdx, end: bestIdx + quote.length }
+  }
+
+  const lowerText = text.toLowerCase()
+  const lowerQuote = quote.toLowerCase()
+  const ciIdx = lowerText.indexOf(lowerQuote)
+  if (ciIdx >= 0) {
+    return { start: ciIdx, end: ciIdx + quote.length }
+  }
+
+  return null
+}
+
+/**
+ * Splits plain text into non-overlapping React-safe segments carrying both user highlights and Ctrl+F matches.
+ * Never produces HTML strings.
+ */
+export function buildAnnotatedSegments(
+  text: string,
+  highlights: ArticleHighlight[],
+  findSpans: FindMatchSpan[] = [],
+): AnnotatedSegment[] {
+  if (!text) return []
+
+  const resolvedHighlights: Array<{ range: TextRange; highlight: ArticleHighlight }> = []
+  for (const hl of highlights) {
+    const range = resolveHighlightRangeInText(text, hl)
+    if (range) resolvedHighlights.push({ range, highlight: hl })
+  }
+
+  const validFindSpans = findSpans.filter(
+    (span) => span.start >= 0 && span.end > span.start && span.end <= text.length,
+  )
+
+  if (resolvedHighlights.length === 0 && validFindSpans.length === 0) {
+    return [{ text, start: 0, end: text.length }]
+  }
+
+  const points = new Set<number>([0, text.length])
+  for (const item of resolvedHighlights) {
+    points.add(item.range.start)
+    points.add(item.range.end)
+  }
+  for (const span of validFindSpans) {
+    points.add(span.start)
+    points.add(span.end)
+  }
+
+  const sortedPoints = Array.from(points).sort((a, b) => a - b)
+  const segments: AnnotatedSegment[] = []
+
+  for (let i = 0; i < sortedPoints.length - 1; i++) {
+    const start = sortedPoints[i]
+    const end = sortedPoints[i + 1]
+    if (end <= start) continue
+
+    // Most recent highlight wins on overlap
+    let matchedHighlight: ArticleHighlight | undefined
+    for (const item of resolvedHighlights) {
+      if (item.range.start <= start && item.range.end >= end) {
+        matchedHighlight = item.highlight
+        break
+      }
+    }
+
+    let matchedFind: FindMatchSpan | undefined
+    for (const span of validFindSpans) {
+      if (span.start <= start && span.end >= end) {
+        matchedFind = span
+        if (span.active) break
+      }
+    }
+
+    segments.push({
+      text: text.slice(start, end),
+      start,
+      end,
+      highlight: matchedHighlight,
+      findMatch: Boolean(matchedFind),
+      findActive: Boolean(matchedFind?.active),
+      findMatchIndex: matchedFind?.matchIndex,
+    })
+  }
+
+  return segments
+}
+
+export function findMatchesInBlocks(
+  blocks: ArticleBlock[],
+  rawQuery: string,
+): ArticleFindMatch[] {
+  const needle = rawQuery.trim().toLowerCase()
+  if (!needle) return []
+
+  const results: ArticleFindMatch[] = []
+  let matchIndex = 0
+
+  const scanText = (rawText: string, blockIndex: number, listItemIndex?: number) => {
+    const decoded = decodeDisplayEntities(rawText)
+    const lower = decoded.toLowerCase()
+    let cursor = 0
+    while (cursor <= lower.length - needle.length) {
+      const idx = lower.indexOf(needle, cursor)
+      if (idx < 0) break
+      results.push({
+        matchIndex,
+        blockIndex,
+        listItemIndex,
+        start: idx,
+        end: idx + needle.length,
+      })
+      matchIndex += 1
+      cursor = idx + Math.max(1, needle.length)
+    }
+  }
+
+  blocks.forEach((block, blockIndex) => {
+    if (block.type === 'image') return
+    if (block.type === 'list') {
+      block.items.forEach((item, listItemIndex) => scanText(item, blockIndex, listItemIndex))
+      return
+    }
+    scanText(block.text, blockIndex)
+  })
+
+  return results
+}
+
+export const HIGHLIGHT_COLOR_LABELS: Record<HighlightColor, string> = {
+  amber: '琥珀',
+  pine: '松绿',
+  vermilion: '朱砂',
+}
+
+export function formatCitationQuote(
+  quoteText: string,
+  articleTitle: string,
+  sourceLabel: string | undefined,
+  articleUrl: string,
+): string {
+  const cleanQuote = quoteText.trim().replace(/\r?\n/g, '\n> ')
+  const cleanTitle = articleTitle.trim()
+  const sourcePart = sourceLabel?.trim() ? `（${sourceLabel.trim()}）` : ''
+  const urlPart = articleUrl.trim() ? `\n${articleUrl.trim()}` : ''
+  return `> ${cleanQuote}\n— 《${cleanTitle}》${sourcePart}${urlPart}`
+}
