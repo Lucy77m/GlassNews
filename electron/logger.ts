@@ -22,7 +22,15 @@ export function redactSensitiveText(input: string): string {
     .replace(/\b(ghp_[A-Za-z0-9]{8,})\b/g, 'ghp_[REDACTED]')
     .replace(/\b(github_pat_[A-Za-z0-9_]{8,})\b/g, 'github_pat_[REDACTED]')
     .replace(/\b(glpat-[A-Za-z0-9_-]{8,})\b/g, 'glpat-[REDACTED]')
-    .replace(/(["']?(?:api[_-]?key|authorization|x-api-key|secret|token|password)["']?\s*[:=]\s*["']?)([^\s"',}\]]{6,})/gi, '$1[REDACTED]')
+    .replace(/\b(AIza[0-9A-Za-z_-]{20,})\b/g, 'AIza[REDACTED]')
+    .replace(
+      /(["']?(?:set-cookie|cookie)["']?\s*[:=]\s*["']?)([^\r\n"'}]+)/gi,
+      '$1[REDACTED]',
+    )
+    .replace(
+      /(["']?(?:api[_-]?key|authorization|x-api-key|x-goog-api-key|secret|token|password)["']?\s*[:=]\s*["']?)([^\s"',}\]]{6,})/gi,
+      '$1[REDACTED]',
+    )
 }
 
 function serializeMeta(meta: unknown): string {

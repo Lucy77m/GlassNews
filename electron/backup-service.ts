@@ -23,7 +23,49 @@ const SECRET_KEY_PATTERN =
   /api[_-]?key|secret|token|password|passwd|credential|authorization|cookie|private[_-]?key|access[_-]?key|github[_-]?pat/i
 
 const SECRET_VALUE_PATTERN =
-  /(?:^|\s)(?:Bearer\s+[A-Za-z0-9._\-+/=]{8,}|sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,})/
+  /(?:^|[\s=:"'?&])(?:Bearer\s+[A-Za-z0-9._\-+/=]{8,}|sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z\-_]{20,})/
+
+const SENSITIVE_QUERY_PARAM_PATTERN =
+  /^(?:api[_-]?key|apikey|token|access[_-]?token|private[_-]?token|secret|password|passwd|auth|key)$/i
+
+export function sanitizeBackupUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return ''
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.username || parsed.password) {
+      parsed.username = ''
+      parsed.password = ''
+    }
+    const keysToDelete: string[] = []
+    parsed.searchParams.forEach((value, key) => {
+      if (SENSITIVE_QUERY_PARAM_PATTERN.test(key) || SECRET_VALUE_PATTERN.test(value)) {
+        keysToDelete.push(key)
+      }
+    })
+    for (const key of keysToDelete) {
+      parsed.searchParams.delete(key)
+    }
+    return parsed.toString()
+  } catch {
+    return SECRET_VALUE_PATTERN.test(trimmed) ? '' : trimmed
+  }
+}
+
+function redactNullableSecretText(value: string | null): string | null {
+  if (value == null) return null
+  return value
+    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}\b/gi, '$1[REDACTED]')
+    .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, 'sk-[REDACTED]')
+    .replace(/\b(ghp_[A-Za-z0-9]{8,})\b/g, 'ghp_[REDACTED]')
+    .replace(/\b(github_pat_[A-Za-z0-9_]{8,})\b/g, 'github_pat_[REDACTED]')
+    .replace(/\b(glpat-[A-Za-z0-9_-]{8,})\b/g, 'glpat-[REDACTED]')
+    .replace(/\b(AIza[0-9A-Za-z\-_]{20,})\b/g, 'AIza[REDACTED]')
+    .replace(
+      /(["']?(?:api[_-]?key|authorization|x-api-key|secret|token|password)["']?\s*[:=]\s*["']?)([^\s"',}\]]{6,})/gi,
+      '$1[REDACTED]',
+    )
+}
 
 export interface BackupFeedRow {
   id: string
@@ -222,11 +264,11 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     'SELECT id, url, title, enabled, last_synced_at, last_error FROM feeds ORDER BY id ASC',
   ).map((row) => ({
     id: String(row.id ?? ''),
-    url: String(row.url ?? ''),
+    url: sanitizeBackupUrl(String(row.url ?? '')),
     title: row.title == null ? null : String(row.title),
     enabled: Number(row.enabled ?? 1) ? 1 : 0,
     last_synced_at: row.last_synced_at == null ? null : String(row.last_synced_at),
-    last_error: row.last_error == null ? null : String(row.last_error),
+    last_error: row.last_error == null ? null : redactNullableSecretText(String(row.last_error)),
   }))
 
   const debateRuns = safeQueryAll(
@@ -246,7 +288,8 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     duration_ms: row.duration_ms == null ? null : Number(row.duration_ms),
     output_json: row.output_json == null ? null : String(row.output_json),
     error_code: row.error_code == null ? null : String(row.error_code),
-    error_message: row.error_message == null ? null : String(row.error_message),
+    error_message:
+      row.error_message == null ? null : redactNullableSecretText(String(row.error_message)),
   }))
 
   const githubTrackedRepos = safeQueryAll(
@@ -351,11 +394,11 @@ export function validateBackupPayload(
     }
     feeds.push({
       id: row.id,
-      url: row.url,
+      url: sanitizeBackupUrl(row.url),
       title: typeof row.title === 'string' ? row.title : null,
       enabled: Number(row.enabled ?? 1) ? 1 : 0,
       last_synced_at: typeof row.last_synced_at === 'string' ? row.last_synced_at : null,
-      last_error: typeof row.last_error === 'string' ? row.last_error : null,
+      last_error: typeof row.last_error === 'string' ? redactNullableSecretText(row.last_error) : null,
     })
   }
 
@@ -385,7 +428,8 @@ export function validateBackupPayload(
       duration_ms: typeof row.duration_ms === 'number' ? row.duration_ms : null,
       output_json: typeof row.output_json === 'string' ? row.output_json : null,
       error_code: typeof row.error_code === 'string' ? row.error_code : null,
-      error_message: typeof row.error_message === 'string' ? row.error_message : null,
+      error_message:
+        typeof row.error_message === 'string' ? redactNullableSecretText(row.error_message) : null,
     })
   }
 
@@ -502,7 +546,7 @@ function createPreRestoreSnapshot(db: DatabaseSync): SnapshotManifest {
   return { backupDir, hadSettings, hadWorkspace, hadDb }
 }
 
-function rollbackFromSnapshot(manifest: SnapshotManifest, usesDefaultDb: boolean): void {
+function rollbackFromSnapshot(manifest: SnapshotManifest, usesDefaultDb: boolean): boolean {
   const settingsPath = getSettingsPath()
   const workspacePath = getWorkspacePath()
   const dbPath = getDatabasePath()
@@ -515,26 +559,42 @@ function rollbackFromSnapshot(manifest: SnapshotManifest, usesDefaultDb: boolean
     }
   }
 
-  if (manifest.hadSettings) {
-    copyFileSync(join(manifest.backupDir, 'settings.json.bak'), settingsPath)
-  } else if (existsSync(settingsPath)) {
-    rmSync(settingsPath, { force: true })
-  }
+  let allRestored = true
 
-  if (manifest.hadWorkspace) {
-    copyFileSync(join(manifest.backupDir, 'workspace.json.bak'), workspacePath)
-  } else if (existsSync(workspacePath)) {
-    rmSync(workspacePath, { force: true })
-  }
-
-  if (manifest.hadDb) {
-    for (const suffix of ['-wal', '-shm']) {
-      if (existsSync(`${dbPath}${suffix}`)) {
-        rmSync(`${dbPath}${suffix}`, { force: true })
-      }
+  try {
+    if (manifest.hadSettings) {
+      copyFileSync(join(manifest.backupDir, 'settings.json.bak'), settingsPath)
+    } else if (existsSync(settingsPath)) {
+      rmSync(settingsPath, { force: true })
     }
-    copyFileSync(join(manifest.backupDir, 'glassnews.db.bak'), dbPath)
+  } catch {
+    allRestored = false
   }
+
+  try {
+    if (manifest.hadWorkspace) {
+      copyFileSync(join(manifest.backupDir, 'workspace.json.bak'), workspacePath)
+    } else if (existsSync(workspacePath)) {
+      rmSync(workspacePath, { force: true })
+    }
+  } catch {
+    allRestored = false
+  }
+
+  try {
+    if (manifest.hadDb) {
+      for (const suffix of ['-wal', '-shm']) {
+        if (existsSync(`${dbPath}${suffix}`)) {
+          rmSync(`${dbPath}${suffix}`, { force: true })
+        }
+      }
+      copyFileSync(join(manifest.backupDir, 'glassnews.db.bak'), dbPath)
+    }
+  } catch {
+    allRestored = false
+  }
+
+  return allRestored
 }
 
 export function restoreFullWorkspaceBackupPayload(
@@ -693,11 +753,11 @@ export function restoreFullWorkspaceBackupPayload(
         // Ignore close failure
       }
     }
-    rollbackFromSnapshot(manifest, usesDefaultDb)
+    const rolledBack = rollbackFromSnapshot(manifest, usesDefaultDb)
     return {
       ok: false,
       backupDir: manifest.backupDir,
-      rolledBack: true,
+      rolledBack,
       error: error instanceof Error ? error.message : '恢复备份时发生未知错误，已自动回滚',
     }
   }

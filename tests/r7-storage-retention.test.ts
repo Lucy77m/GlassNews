@@ -296,4 +296,46 @@ describe('R7 SQLite v9 migration, retention pruning & storage stats', () => {
 
     db.close()
   })
+
+  it('protects saved URLs even when tracking params or trailing slash differ from stored source/cache URLs', () => {
+    const { dir, dbPath, db } = createTempDb()
+    dirsToCleanup.push(dir)
+    migrateDatabase(db)
+
+    const nowMs = Date.parse('2026-12-14T12:00:00.000Z')
+    const oldIso = new Date(nowMs - 45 * 86_400_000).toISOString()
+
+    db.prepare(
+      `INSERT INTO workspace_state (id, payload, updated_at) VALUES (1, ?, ?)`,
+    ).run(
+      JSON.stringify({
+        savedArticles: [
+          {
+            id: 'saved-norm',
+            url: 'https://Example.COM/story/777/?utm_source=weibo&spm=1.2#top',
+            title: 'Saved Story',
+          },
+        ],
+      }),
+      oldIso,
+    )
+
+    db.prepare(
+      `INSERT INTO sources (
+        id, url, platform, region, detected_lang, title, excerpt,
+        published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload
+      ) VALUES ('src-norm', 'https://example.com/story/777', 'cls', 'cn', 'zh', 'Story', 'e', ?, ?, 10, 'neutral', 'hash-norm', '{}')`,
+    ).run(oldIso, oldIso)
+
+    db.prepare(
+      `INSERT INTO article_cache (url_hash, url, title, blocks_json, plain_text, status, fetched_at)
+       VALUES ('h-norm', 'https://example.com/story/777/', 'Story', '[]', 'body', 'ok', ?)`,
+    ).run(oldIso)
+
+    const result = pruneExpiredData(14, { compact: false, nowMs, db, userDataDir: dir, dbPath })
+    expect(result.deletedSources).toBe(0)
+    expect(result.deletedArticleCache).toBe(0)
+
+    db.close()
+  })
 })

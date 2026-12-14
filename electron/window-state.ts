@@ -1,5 +1,5 @@
 import { app, screen, type BrowserWindow, type Rectangle } from 'electron'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { writeAtomicFile } from './atomic-file'
 
@@ -42,43 +42,50 @@ export function resolveSafeWindowState(
   }
   const primaryArea = fallbackDisplay.workArea
 
-  const maxW = Math.max(MIN_WINDOW_WIDTH, primaryArea.width)
-  const maxH = Math.max(MIN_WINDOW_HEIGHT, primaryArea.height)
   const rawWidth = isFiniteNumber(saved?.width) ? Math.round(saved.width) : DEFAULT_WINDOW_WIDTH
   const rawHeight = isFiniteNumber(saved?.height) ? Math.round(saved.height) : DEFAULT_WINDOW_HEIGHT
-
-  const width = Math.max(MIN_WINDOW_WIDTH, Math.min(rawWidth, maxW))
-  const height = Math.max(MIN_WINDOW_HEIGHT, Math.min(rawHeight, maxH))
   const isMaximized = Boolean(saved?.isMaximized)
 
   if (isFiniteNumber(saved?.x) && isFiniteNumber(saved?.y) && displays.length > 0) {
-    const candidate: Rectangle = {
+    const rawCandidate: Rectangle = {
       x: Math.round(saved.x),
       y: Math.round(saved.y),
-      width,
-      height,
+      width: Math.max(MIN_WINDOW_WIDTH, rawWidth),
+      height: Math.max(MIN_WINDOW_HEIGHT, rawHeight),
     }
-    const visibleOnAny = displays.some((display) => {
-      const overlap = intersectionArea(candidate, display.workArea)
-      // Require at least 120x80 visible area and titlebar top within display bounds
-      const topBarVisible =
-        candidate.y >= display.workArea.y - 16 &&
-        candidate.y < display.workArea.y + display.workArea.height - 48
-      return overlap >= 120 * 80 && topBarVisible
-    })
 
-    if (visibleOnAny) {
+    let bestDisplay: DisplayWorkAreaLike | null = null
+    let bestOverlap = 0
+    for (const display of displays) {
+      const overlap = intersectionArea(rawCandidate, display.workArea)
+      const topBarVisible =
+        rawCandidate.y >= display.workArea.y - 16 &&
+        rawCandidate.y < display.workArea.y + display.workArea.height - 48
+      if (overlap >= 120 * 80 && topBarVisible && overlap > bestOverlap) {
+        bestOverlap = overlap
+        bestDisplay = display
+      }
+    }
+
+    if (bestDisplay) {
+      const targetArea = bestDisplay.workArea
+      const maxW = Math.max(MIN_WINDOW_WIDTH, targetArea.width)
+      const maxH = Math.max(MIN_WINDOW_HEIGHT, targetArea.height)
       return {
-        x: candidate.x,
-        y: candidate.y,
-        width,
-        height,
+        x: rawCandidate.x,
+        y: rawCandidate.y,
+        width: Math.max(MIN_WINDOW_WIDTH, Math.min(rawWidth, maxW)),
+        height: Math.max(MIN_WINDOW_HEIGHT, Math.min(rawHeight, maxH)),
         isMaximized,
       }
     }
   }
 
   // Safe centered fallback on primary display
+  const maxW = Math.max(MIN_WINDOW_WIDTH, primaryArea.width)
+  const maxH = Math.max(MIN_WINDOW_HEIGHT, primaryArea.height)
+  const width = Math.max(MIN_WINDOW_WIDTH, Math.min(rawWidth, maxW))
+  const height = Math.max(MIN_WINDOW_HEIGHT, Math.min(rawHeight, maxH))
   const centeredX = Math.round(primaryArea.x + Math.max(0, (primaryArea.width - width) / 2))
   const centeredY = Math.round(primaryArea.y + Math.max(0, (primaryArea.height - height) / 2))
 
@@ -167,11 +174,17 @@ export function attachWindowStateTracker(
       debounceTimer = null
     }
     captureCurrentBounds()
+    const tempPath = `${filePath}.tmp.${process.pid}.${Date.now()}`
     try {
       mkdirSync(dirname(filePath), { recursive: true })
-      writeFileSync(filePath, JSON.stringify(latestState, null, 2), 'utf8')
+      writeFileSync(tempPath, JSON.stringify(latestState, null, 2), 'utf8')
+      renameSync(tempPath, filePath)
     } catch {
-      // Ignore sync flush failure on exit
+      try {
+        rmSync(tempPath, { force: true })
+      } catch {
+        // Ignore temp cleanup failure
+      }
     }
   }
 
@@ -188,6 +201,13 @@ export function attachWindowStateTracker(
       if (debounceTimer) {
         clearTimeout(debounceTimer)
         debounceTimer = null
+      }
+      if (!win.isDestroyed()) {
+        win.off('resize', scheduleSave)
+        win.off('move', scheduleSave)
+        win.off('maximize', scheduleSave)
+        win.off('unmaximize', scheduleSave)
+        win.off('close', flushSync)
       }
     },
   }

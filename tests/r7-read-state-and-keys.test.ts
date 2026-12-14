@@ -27,7 +27,7 @@ import {
   toTopicReadKey,
   toUrlReadKey,
 } from '../src/lib/read-state-keys'
-import { shouldIgnoreListShortcut } from '../src/lib/use-list-keyboard-nav'
+import { computeNextListIndex, shouldIgnoreListShortcut } from '../src/lib/use-list-keyboard-nav'
 
 function createTempDb(): { dir: string; db: DatabaseSync } {
   const dir = mkdtempSync(join(tmpdir(), 'glassnews-r7-readstate-'))
@@ -210,5 +210,15 @@ describe('R7 Wave 4: cross-view read state & J/K/O/S keyboard navigation', () =>
     expect(helpSource).toContain('+ K')
     expect(helpSource).toContain('浏览器打开原文')
     expect(helpSource).toContain('收藏 / 取消收藏')
+  })
+
+  it('computes next/prev list index cleanly including unselected (-1) state', () => {
+    expect(computeNextListIndex(-1, 5, 'next')).toBe(0)
+    expect(computeNextListIndex(-1, 5, 'prev')).toBe(4)
+    expect(computeNextListIndex(0, 5, 'next')).toBe(1)
+    expect(computeNextListIndex(0, 5, 'prev')).toBe(0)
+    expect(computeNextListIndex(4, 5, 'next')).toBe(4)
+    expect(computeNextListIndex(4, 5, 'prev')).toBe(3)
+    expect(computeNextListIndex(-1, 0, 'next')).toBe(-1)
   })
 })

@@ -88,6 +88,18 @@ describe('R7 release config & updater service', () => {
     expect(override.provider).toBe('generic')
     expect(override.feedUrl).toBe('http://127.0.0.1:43123/updates')
     expect(override.forceDevUpdateConfig).toBe(true)
+
+    const blockedRemoteInPackaged = resolveReleaseConfig(
+      { GLASSNEWS_UPDATE_FEED_URL: 'https://evil.example.com/updates' },
+      true,
+    )
+    expect(blockedRemoteInPackaged.configured).toBe(false)
+
+    const allowedLoopbackInPackaged = resolveReleaseConfig(
+      { GLASSNEWS_UPDATE_FEED_URL: 'http://127.0.0.1:43123/updates' },
+      true,
+    )
+    expect(allowedLoopbackInPackaged.configured).toBe(true)
   })
 
   it('detects portable builds via PORTABLE_EXECUTABLE_DIR', () => {
@@ -249,6 +261,40 @@ describe('R7 release config & updater service', () => {
     expect(warnings.length).toBe(1)
     // Silent startup error should not leave an intrusive error banner
     expect(service.getState().status).toBe('idle')
+    service.dispose()
+  })
+
+  it('suppresses error events during silent check and deduplicates concurrent checks', async () => {
+    const fake = new FakeAutoUpdater()
+    const emittedStatuses: AppUpdaterState['status'][] = []
+    let resolveCheck!: () => void
+    fake.checkForUpdates = async () => {
+      fake.checkCount += 1
+      fake.emit('checking-for-update')
+      await new Promise<void>((resolve) => {
+        resolveCheck = resolve
+      })
+      fake.emit('error', new Error('ETIMEDOUT'))
+      throw new Error('ETIMEDOUT')
+    }
+
+    const service = createUpdaterService({
+      emitState: (s) => emittedStatuses.push(s.status),
+      prepareForInstall: () => {},
+      autoUpdater: fake as unknown as AutoUpdaterLike,
+      env: { GLASSNEWS_UPDATE_FEED_URL: 'http://127.0.0.1:43123/updates' },
+      isPackaged: true,
+      currentVersion: '0.1.0',
+    })
+
+    const p1 = service.checkForUpdates({ silent: true })
+    const p2 = service.checkForUpdates({ silent: true })
+    expect(fake.checkCount).toBe(1)
+    resolveCheck()
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(r1.status).toBe('idle')
+    expect(r2.status).toBe('idle')
+    expect(emittedStatuses).not.toContain('error')
     service.dispose()
   })
 })

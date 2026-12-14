@@ -33,6 +33,19 @@ export function shouldIgnoreListShortcut(
   return false
 }
 
+export function computeNextListIndex(
+  selectedIndex: number,
+  length: number,
+  direction: 'next' | 'prev',
+): number {
+  if (length <= 0) return -1
+  if (selectedIndex < 0 || selectedIndex >= length) {
+    return direction === 'next' ? 0 : length - 1
+  }
+  const delta = direction === 'next' ? 1 : -1
+  return Math.max(0, Math.min(length - 1, selectedIndex + delta))
+}
+
 export function useListKeyboardNav<T>({
   enabled,
   items,
@@ -50,10 +63,8 @@ export function useListKeyboardNav<T>({
 
       const key = event.key.toLowerCase()
       if (key === 'j' || key === 'k') {
-        const baseIdx = selectedIndex >= 0 && selectedIndex < items.length ? selectedIndex : 0
-        const delta = key === 'j' ? 1 : -1
-        const nextIdx = Math.max(0, Math.min(items.length - 1, baseIdx + delta))
-        if (nextIdx !== baseIdx) {
+        const nextIdx = computeNextListIndex(selectedIndex, items.length, key === 'j' ? 'next' : 'prev')
+        if (nextIdx >= 0 && nextIdx !== selectedIndex) {
           event.preventDefault()
           onSelectItem(items[nextIdx], nextIdx)
         }

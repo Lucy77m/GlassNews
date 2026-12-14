@@ -91,6 +91,7 @@ let isQuitting = false
 let backgroundSyncTimer: ReturnType<typeof setInterval> | null = null
 let startupPruneTimer: ReturnType<typeof setTimeout> | null = null
 let backgroundSyncInFlight = false
+let backupRestoreInFlight = false
 let currentCloseBehavior: 'tray' | 'quit' = 'tray'
 let currentTrayHintShown = false
 const readerWebController = createReaderWebController(() => mainWindow)
@@ -111,7 +112,6 @@ function readUpdateSettingsFields(rawSettings: unknown): {
 
 function readStorageSettingsFields(rawSettings: unknown): {
   retentionDays: 0 | 7 | 14 | 30 | 90
-  autoPruneOnStartup: boolean
 } {
   const root = asRecord(rawSettings)
   const storage = asRecord(root.storage)
@@ -120,11 +120,7 @@ function readStorageSettingsFields(rawSettings: unknown): {
     rawDays === 0 || rawDays === 7 || rawDays === 14 || rawDays === 30 || rawDays === 90
       ? rawDays
       : 30
-  return {
-    retentionDays,
-    autoPruneOnStartup:
-      typeof storage.autoPruneOnStartup === 'boolean' ? storage.autoPruneOnStartup : true,
-  }
+  return { retentionDays }
 }
 
 function runLightweightRetentionPrune(reason: string): void {
@@ -196,7 +192,7 @@ function installRendererCsp(): void {
       ].join('; ')
     : [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' blob:",
+        "script-src 'self' blob:",
         "worker-src 'self' blob:",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob:",
@@ -321,7 +317,7 @@ function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSyncAllOp
 }
 
 async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void> {
-  if (backgroundSyncInFlight) return
+  if (backgroundSyncInFlight || backupRestoreInFlight) return
   backgroundSyncInFlight = true
   try {
     const rawSettings = readStoredSettings()
@@ -628,7 +624,7 @@ if (gotSingleInstanceLock) {
     configureBackgroundSyncScheduler(stored)
 
     const initialStorage = readStorageSettingsFields(stored)
-    if (initialStorage.autoPruneOnStartup && initialStorage.retentionDays > 0) {
+    if (initialStorage.retentionDays > 0) {
       startupPruneTimer = setTimeout(() => {
         startupPruneTimer = null
         runLightweightRetentionPrune('startup')
@@ -778,8 +774,9 @@ if (gotSingleInstanceLock) {
     ipcMain.handle('desktop:relaunch', () => {
       isQuitting = true
       windowStateTracker?.flushSync()
-      app.relaunch()
-      app.exit(0)
+      const portableExe = isPortableBuild() ? process.env.PORTABLE_EXECUTABLE_FILE?.trim() : undefined
+      app.relaunch(portableExe ? { execPath: portableExe } : undefined)
+      app.quit()
       return true
     })
 
@@ -817,14 +814,43 @@ if (gotSingleInstanceLock) {
 
     ipcMain.handle('backup:export-file', () => exportBackupWithDialog(mainWindow ?? undefined))
     ipcMain.handle('backup:import-file', async () => {
-      const result = await importBackupWithDialog(mainWindow ?? undefined)
-      if (result.ok) {
-        const nextSettings = readStoredSettings()
-        syncDesktopBehaviorFlags(nextSettings)
-        applyLoginItemFromSettings(nextSettings)
-        configureBackgroundSyncScheduler(nextSettings)
+      if (backgroundSyncInFlight) {
+        return {
+          ok: false,
+          error: '后台正在同步热点数据，请稍候片刻再恢复备份',
+        }
       }
-      return result
+      backupRestoreInFlight = true
+      try {
+        const result = await importBackupWithDialog(mainWindow ?? undefined)
+        if (result.ok) {
+          const nextSettings = readStoredSettings()
+          syncDesktopBehaviorFlags(nextSettings)
+          applyLoginItemFromSettings(nextSettings)
+          configureBackgroundSyncScheduler(nextSettings)
+
+          const nextRoot = asRecord(nextSettings)
+          const nextSources = asRecord(nextRoot.sources)
+          const nextProxy =
+            typeof nextSources.customProxyUrl === 'string' ? nextSources.customProxyUrl : ''
+          await applyBackendProxyConfig(nextProxy)
+          await readerWebController.applyProxy(nextProxy)
+          await applyUpdaterProxyConfig(nextProxy)
+
+          const nextShortcuts = asRecord(nextRoot.shortcuts)
+          if (typeof nextShortcuts.globalCapture === 'string' && nextShortcuts.globalCapture.trim()) {
+            registerCaptureShortcut(nextShortcuts.globalCapture.trim())
+          }
+
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            const { canvas } = resolveWindowThemeColors(nextSettings)
+            mainWindow.setBackgroundColor(canvas)
+          }
+        }
+        return result
+      } finally {
+        backupRestoreInFlight = false
+      }
     })
 
     ipcMain.handle('settings:get', () => readStoredSettings())
@@ -985,10 +1011,20 @@ if (gotSingleInstanceLock) {
     })
 
     ipcMain.handle('settings:set', async (_event, payload: unknown) => {
-      await writeStoredSettings(payload)
-      syncDesktopBehaviorFlags(payload)
-      applyLoginItemFromSettings(payload)
-      configureBackgroundSyncScheduler(payload)
+      const normalizedPayload =
+        currentTrayHintShown && payload && typeof payload === 'object' && !Array.isArray(payload)
+          ? {
+              ...(payload as Record<string, unknown>),
+              desktop: {
+                ...asRecord((payload as Record<string, unknown>).desktop),
+                trayHintShown: true,
+              },
+            }
+          : payload
+      await writeStoredSettings(normalizedPayload)
+      syncDesktopBehaviorFlags(normalizedPayload)
+      applyLoginItemFromSettings(normalizedPayload)
+      configureBackgroundSyncScheduler(normalizedPayload)
 
       const nextProxy =
         payload &&

@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { getDatabase, getDatabasePath, type DbRow } from './database'
 
 export interface StorageTableCounts {
@@ -64,6 +65,20 @@ function safeTableCount(db: DatabaseSync, table: string): number {
   }
 }
 
+function addProtectedUrl(set: Set<string>, rawUrl: unknown): void {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return
+  set.add(rawUrl)
+  const normalized = normalizeReadUrl(rawUrl)
+  if (normalized) set.add(normalized)
+}
+
+function hasProtectedUrl(set: ReadonlySet<string>, rawUrl: string): boolean {
+  if (!rawUrl) return false
+  if (set.has(rawUrl)) return true
+  const normalized = normalizeReadUrl(rawUrl)
+  return Boolean(normalized && set.has(normalized))
+}
+
 function ingestWorkspacePayload(payload: unknown, target: ProtectedEntities): void {
   if (!payload || typeof payload !== 'object') return
   const ws = payload as Record<string, unknown>
@@ -96,7 +111,7 @@ function ingestWorkspacePayload(payload: unknown, target: ProtectedEntities): vo
           if (!src || typeof src !== 'object') continue
           const s = src as Record<string, unknown>
           if (typeof s.id === 'string' && s.id) target.sourceIds.add(s.id)
-          if (typeof s.url === 'string' && s.url) target.urls.add(s.url)
+          addProtectedUrl(target.urls, s.url)
         }
       }
     }
@@ -108,7 +123,7 @@ function ingestWorkspacePayload(payload: unknown, target: ProtectedEntities): vo
       if (!article || typeof article !== 'object') continue
       const a = article as Record<string, unknown>
       if (typeof a.id === 'string' && a.id) target.sourceIds.add(a.id)
-      if (typeof a.url === 'string' && a.url) target.urls.add(a.url)
+      addProtectedUrl(target.urls, a.url)
       if (typeof a.clusterId === 'string' && a.clusterId) target.topicIds.add(a.clusterId)
     }
   }
@@ -133,7 +148,7 @@ function ingestWorkspacePayload(payload: unknown, target: ProtectedEntities): vo
         if (!src || typeof src !== 'object') continue
         const s = src as Record<string, unknown>
         if (typeof s.id === 'string' && s.id) target.sourceIds.add(s.id)
-        if (typeof s.url === 'string' && s.url) target.urls.add(s.url)
+        addProtectedUrl(target.urls, s.url)
       }
     }
   }
@@ -210,9 +225,7 @@ export function collectProtectedEntities(
           if (typeof row.source_id === 'string' && row.source_id) {
             result.sourceIds.add(row.source_id)
           }
-          if (typeof row.url === 'string' && row.url) {
-            result.urls.add(row.url)
-          }
+          addProtectedUrl(result.urls, row.url)
         }
       }
     } catch {
@@ -339,7 +352,7 @@ export function pruneExpiredData(
       const id = String(row.id ?? '')
       const url = String(row.url ?? '')
       if (!id) continue
-      if (protectedEntities.sourceIds.has(id) || (url && protectedEntities.urls.has(url))) {
+      if (protectedEntities.sourceIds.has(id) || hasProtectedUrl(protectedEntities.urls, url)) {
         continue
       }
       const res = deleteSourceStmt.run(id)
@@ -363,11 +376,10 @@ export function pruneExpiredData(
     }
 
     // 3. Delete expired unprotected article_cache not referenced by surviving sources
-    const survivingSourceUrls = new Set<string>(
-      (db.prepare('SELECT DISTINCT url FROM sources').all() as DbRow[])
-        .map((r) => String(r.url ?? ''))
-        .filter(Boolean),
-    )
+    const survivingSourceUrls = new Set<string>()
+    for (const r of db.prepare('SELECT DISTINCT url FROM sources').all() as DbRow[]) {
+      addProtectedUrl(survivingSourceUrls, r.url)
+    }
     const expiredCache = db
       .prepare('SELECT url_hash, url FROM article_cache WHERE fetched_at < ?')
       .all(cutoffIso) as DbRow[]
@@ -376,7 +388,7 @@ export function pruneExpiredData(
       const urlHash = String(row.url_hash ?? '')
       const url = String(row.url ?? '')
       if (!urlHash) continue
-      if (url && (protectedEntities.urls.has(url) || survivingSourceUrls.has(url))) {
+      if (hasProtectedUrl(protectedEntities.urls, url) || hasProtectedUrl(survivingSourceUrls, url)) {
         continue
       }
       const res = deleteCacheStmt.run(urlHash)

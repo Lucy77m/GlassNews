@@ -197,9 +197,29 @@ try {
   await expect(unreadToggle).toHaveAttribute('aria-pressed', 'true')
   const activeSelectedStillVisible = await wireList.locator('[aria-current="true"]').count()
   expect(activeSelectedStillVisible).toBeGreaterThanOrEqual(1)
+  const afterUnreadSelectedText = await wireList.locator('button[aria-current="true"]').first().innerText()
+  expect(afterUnreadSelectedText).toBe(afterJSelectedText)
   await unreadToggle.click()
   await expect(unreadToggle).toHaveAttribute('aria-pressed', 'false')
-  pass('R7.4 冷启动首条未读、J/K 键盘刷流与仅看未读防瞬移', `activeKept=${activeSelectedStillVisible}`)
+
+  // Press 'k' to navigate back to initial item, and 's' twice to toggle save on/off
+  await page.keyboard.press('k')
+  await page.waitForTimeout(180)
+  const afterKSelectedText = await wireList.locator('button[aria-current="true"]').first().innerText()
+  expect(afterKSelectedText).toBe(initialSelectedText)
+
+  const getSavedCount = () =>
+    page.evaluate(async () => {
+      const ws = await window.glassNewsDesktop.getWorkspace()
+      return Array.isArray(ws?.savedArticles) ? ws.savedArticles.length : 0
+    })
+  const beforeSaveCount = await getSavedCount()
+  await page.keyboard.press('s')
+  await expect.poll(getSavedCount, { timeout: 5000 }).toBe(beforeSaveCount + 1)
+  await page.keyboard.press('s')
+  await expect.poll(getSavedCount, { timeout: 5000 }).toBe(beforeSaveCount)
+
+  pass('R7.4 冷启动首条未读、J/K/S 键盘刷流与仅看未读防瞬移', `activeKept=${activeSelectedStillVisible}, sameItem=true, kBack=true, sToggle=true`)
 
   // 4. Multi-viewport optics & layout check across all 5 views
   const views = ['实时热点', '平台与频道', 'GitHub 开源', '关注与收藏', 'AI 研判台']

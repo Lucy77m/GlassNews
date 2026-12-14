@@ -78,6 +78,15 @@ describe('R7 Wave 6: window state, rotating redacted logger & Windows packaging 
     const empty = resolveSafeWindowState(null, [primary], primary)
     expect(empty.width).toBe(DEFAULT_WINDOW_WIDTH)
     expect(empty.height).toBe(DEFAULT_WINDOW_HEIGHT)
+
+    // Secondary display larger than primary should clamp against secondary workArea, not primary
+    const largeSecondary = { workArea: { x: 1920, y: 0, width: 2560, height: 1440 } }
+    const onLargeSecondary = resolveSafeWindowState(
+      { x: 2000, y: 100, width: 2200, height: 1200, isMaximized: false },
+      [primary, largeSecondary],
+      primary,
+    )
+    expect(onLargeSecondary).toEqual({ x: 2000, y: 100, width: 2200, height: 1200, isMaximized: false })
   })
 
   it('redacts sensitive tokens and rotates main.log beyond threshold', () => {
@@ -88,6 +97,13 @@ describe('R7 Wave 6: window state, rotating redacted logger & Windows packaging 
     expect(redacted).not.toContain('sk-live123456789')
     expect(redacted).not.toContain('ghp_abcdefgh12345678')
     expect(redacted).not.toContain('github_pat_1234567890_abcdef')
+
+    const redactedExtra = redactSensitiveText(
+      'x-goog-api-key: AIzaSyD1234567890abcdefghijk\nCookie: sid=verysecretcookie\nSet-Cookie: auth=topsecret',
+    )
+    expect(redactedExtra).not.toContain('AIzaSyD1234567890abcdefghijk')
+    expect(redactedExtra).not.toContain('verysecretcookie')
+    expect(redactedExtra).not.toContain('topsecret')
 
     const dir = mkdtempSync(join(tmpdir(), 'glassnews-r7-logger-'))
     dirsToCleanup.push(dir)

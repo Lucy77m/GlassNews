@@ -745,7 +745,13 @@ export function listBackendSyncStatus(): BackendSyncStatus[] {
 
 export function listBackendClusters(): TopicCluster[] {
   return (
-    db().prepare('SELECT * FROM topics ORDER BY heat_index DESC, updated_at DESC').all() as DbRow[]
+    db()
+      .prepare(
+        `SELECT t.* FROM topics t
+         WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id = t.id)
+         ORDER BY t.heat_index DESC, t.updated_at DESC`,
+      )
+      .all() as DbRow[]
   ).map(clusterFromRow)
 }
 
@@ -779,8 +785,9 @@ export function listBackendChanges(topicId?: string): BackendChangeRecord[] {
 }
 
 export function getBackendTopicDetail(topicId: string): BackendTopicDetail | null {
-  const cluster = listBackendClusters().find((item) => item.id === topicId)
-  if (!cluster) return null
+  const row = db().prepare('SELECT * FROM topics WHERE id = ?').get(topicId) as DbRow | undefined
+  if (!row) return null
+  const cluster = clusterFromRow(row)
   return { cluster, snapshots: listBackendSnapshots(topicId), changes: listBackendChanges(topicId) }
 }
 

@@ -28,6 +28,7 @@ import {
   exportFullWorkspaceBackupToFile,
   restoreFullWorkspaceBackupFromFile,
   restoreFullWorkspaceBackupPayload,
+  sanitizeBackupUrl,
   stripSecretsDeep,
   validateBackupPayload,
 } from '../electron/backup-service'
@@ -97,8 +98,37 @@ describe('R7 Wave 5: secret-free full workspace backup & transactional .bak rest
       okField: 'hello',
       access_token: 'secret',
       rawNote: 'sk-proj-abcdefghijklmnop',
+      inlineNote: 'url=https://api.example.com?key=glpat-1234567890abcdef',
     })
-    expect(cleaned).toEqual({ okField: 'hello', rawNote: '' })
+    expect(cleaned).toEqual({ okField: 'hello', rawNote: '', inlineNote: '' })
+
+    expect(
+      sanitizeBackupUrl('https://alice:topsecret@rss.example.com/feed.xml?token=abc123&category=tech&api_key=xyz'),
+    ).toBe('https://rss.example.com/feed.xml?category=tech')
+
+    db.prepare(
+      `INSERT INTO feeds (id, url, title, enabled, last_error)
+       VALUES ('feed-sec', 'https://u:p@rss.example.com/private?token=secret999&lang=zh', 'Sec Feed', 1, 'HTTP 401 Bearer supersecret12345')`,
+    ).run()
+    db.prepare(
+      `INSERT INTO topics (
+         id, headline, neutral_summary, domain_theme, tags_json,
+         heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, updated_at
+       ) VALUES ('t-sec', 'Sec Topic', '', 'tech', '[]', 10, 0, 'balanced', '[]', '2026-12-14T10:00:00.000Z')`,
+    ).run()
+    db.prepare(
+      `INSERT INTO debate_runs (
+         id, topic_id, provider_id, provider_kind, model, status, started_at, error_message
+       ) VALUES ('r-sec', 't-sec', 'p1', 'openai', 'gpt-4o', 'failed', '2026-12-14T10:00:00.000Z', 'Rejected key sk-live1234567890abcd')`,
+    ).run()
+
+    const backup2 = buildFullWorkspaceBackup(db)
+    const serialized2 = JSON.stringify(backup2)
+    expect(serialized2).not.toContain('topsecret')
+    expect(serialized2).not.toContain('secret999')
+    expect(serialized2).not.toContain('supersecret12345')
+    expect(serialized2).not.toContain('sk-live1234567890abcd')
+    expect(backup2.data.feeds[0]?.url).toBe('https://rss.example.com/private?lang=zh')
 
     db.close()
   })

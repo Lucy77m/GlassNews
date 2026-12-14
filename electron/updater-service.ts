@@ -146,11 +146,14 @@ export function createUpdaterService(options: {
   const isPackaged = options.isPackaged ?? app.isPackaged
   const currentVersion = options.currentVersion ?? app.getVersion()
   const portable = isPortableBuild(env)
-  const releaseConfig: ReleaseChannelConfig = resolveReleaseConfig(env)
+  const releaseConfig: ReleaseChannelConfig = resolveReleaseConfig(env, isPackaged)
   const startupDelayMs = options.startupDelayMs ?? 15_000
 
   let startupTimer: ReturnType<typeof setTimeout> | null = null
   let autoUpdater: AutoUpdaterLike | null = null
+  let silentCheckActive = false
+  let checkInFlight: Promise<AppUpdaterState> | null = null
+  let downloadInFlight: Promise<AppUpdaterState> | null = null
 
   const initialStatus: UpdaterStatus = !releaseConfig.configured
     ? 'unconfigured'
@@ -250,6 +253,9 @@ export function createUpdaterService(options: {
 
     autoUpdater.on('error', (error: Error) => {
       options.logger?.warn('updater error', error)
+      if (silentCheckActive) {
+        return
+      }
       updateState({
         status: 'error',
         checkedAt: new Date().toISOString(),
@@ -266,6 +272,9 @@ export function createUpdaterService(options: {
     },
 
     async checkForUpdates(checkOptions = {}) {
+      if (checkInFlight) {
+        return checkInFlight
+      }
       if (!releaseConfig.configured) {
         updateState({
           status: 'unconfigured',
@@ -293,37 +302,49 @@ export function createUpdaterService(options: {
         return state
       }
 
-      updater.allowPrerelease = Boolean(checkOptions.includePrerelease)
-      updateState({
-        status: 'checking',
-        message: '正在检查新版本…',
-      })
+      const runCheck = async (): Promise<AppUpdaterState> => {
+        silentCheckActive = Boolean(checkOptions.silent)
+        updater.allowPrerelease = Boolean(checkOptions.includePrerelease)
+        updateState({
+          status: 'checking',
+          message: '正在检查新版本…',
+        })
 
-      try {
-        await updater.checkForUpdates()
-      } catch (error) {
-        options.logger?.warn('checkForUpdates failed', error)
-        if (!checkOptions.silent) {
-          updateState({
-            status: 'error',
-            checkedAt: new Date().toISOString(),
-            message:
-              error instanceof Error && error.message
-                ? `检查更新失败：${error.message}`
-                : '检查更新失败，请检查网络或代理设置',
-          })
-        } else {
-          updateState({
-            status: portable ? 'portable' : 'idle',
-            message: undefined,
-          })
+        try {
+          await updater.checkForUpdates()
+        } catch (error) {
+          options.logger?.warn('checkForUpdates failed', error)
+          if (!checkOptions.silent) {
+            updateState({
+              status: 'error',
+              checkedAt: new Date().toISOString(),
+              message:
+                error instanceof Error && error.message
+                  ? `检查更新失败：${error.message}`
+                  : '检查更新失败，请检查网络或代理设置',
+            })
+          } else {
+            updateState({
+              status: portable ? 'portable' : 'idle',
+              message: undefined,
+            })
+          }
+        } finally {
+          silentCheckActive = false
+          checkInFlight = null
         }
+
+        return state
       }
 
-      return state
+      checkInFlight = runCheck()
+      return checkInFlight
     },
 
     async downloadUpdate() {
+      if (downloadInFlight) {
+        return downloadInFlight
+      }
       if (portable) {
         updateState({
           status: 'portable',
@@ -341,24 +362,31 @@ export function createUpdaterService(options: {
       const updater = ensureUpdaterBound()
       if (!updater) return state
 
-      updateState({
-        status: 'downloading',
-        downloadPercent: 0,
-        message: '正在准备下载更新…',
-      })
-      try {
-        await updater.downloadUpdate()
-      } catch (error) {
-        options.logger?.warn('downloadUpdate failed', error)
+      const runDownload = async (): Promise<AppUpdaterState> => {
         updateState({
-          status: 'error',
-          message:
-            error instanceof Error && error.message
-              ? `下载更新失败：${error.message}`
-              : '下载更新失败，可改用下载页手动获取',
+          status: 'downloading',
+          downloadPercent: 0,
+          message: '正在准备下载更新…',
         })
+        try {
+          await updater.downloadUpdate()
+        } catch (error) {
+          options.logger?.warn('downloadUpdate failed', error)
+          updateState({
+            status: 'error',
+            message:
+              error instanceof Error && error.message
+                ? `下载更新失败：${error.message}`
+                : '下载更新失败，可改用下载页手动获取',
+          })
+        } finally {
+          downloadInFlight = null
+        }
+        return state
       }
-      return state
+
+      downloadInFlight = runDownload()
+      return downloadInFlight
     },
 
     async installUpdate() {
