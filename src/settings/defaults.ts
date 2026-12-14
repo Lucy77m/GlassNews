@@ -563,6 +563,19 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
   motion: {
     mode: 'system',
   },
+  desktop: {
+    closeBehavior: 'tray',
+    trayHintShown: false,
+    launchAtLogin: false,
+    startHiddenInTray: false,
+  },
+  updates: {
+    autoCheckOnStartup: true,
+    includePrerelease: false,
+  },
+  storage: {
+    retentionDays: 30,
+  },
   sessionMemory: {
     lastView: 'realtime',
     lastDomain: 'all',
@@ -752,6 +765,9 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
   const sources = asRecord(root.sources)
   const shortcuts = asRecord(root.shortcuts)
   const motion = asRecord(root.motion)
+  const desktop = asRecord(root.desktop)
+  const updates = asRecord(root.updates)
+  const storage = asRecord(root.storage)
   const reminders = asRecord(root.reminders)
   const mem = asRecord(root.sessionMemory)
 
@@ -1108,6 +1124,42 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
     motion: {
       mode: pickOne(motion.mode, ['system', 'off'] as const, DEFAULT_SETTINGS.motion.mode),
     },
+    desktop: {
+      closeBehavior: pickOne(
+        desktop.closeBehavior,
+        ['tray', 'quit'] as const,
+        DEFAULT_SETTINGS.desktop.closeBehavior,
+      ),
+      trayHintShown:
+        typeof desktop.trayHintShown === 'boolean'
+          ? desktop.trayHintShown
+          : DEFAULT_SETTINGS.desktop.trayHintShown,
+      launchAtLogin:
+        typeof desktop.launchAtLogin === 'boolean'
+          ? desktop.launchAtLogin
+          : DEFAULT_SETTINGS.desktop.launchAtLogin,
+      startHiddenInTray:
+        typeof desktop.startHiddenInTray === 'boolean'
+          ? desktop.startHiddenInTray
+          : DEFAULT_SETTINGS.desktop.startHiddenInTray,
+    },
+    updates: {
+      autoCheckOnStartup:
+        typeof updates.autoCheckOnStartup === 'boolean'
+          ? updates.autoCheckOnStartup
+          : DEFAULT_SETTINGS.updates.autoCheckOnStartup,
+      includePrerelease:
+        typeof updates.includePrerelease === 'boolean'
+          ? updates.includePrerelease
+          : DEFAULT_SETTINGS.updates.includePrerelease,
+    },
+    storage: {
+      retentionDays: pickOne(
+        storage.retentionDays,
+        [0, 7, 14, 30, 90] as const,
+        DEFAULT_SETTINGS.storage.retentionDays,
+      ),
+    },
     sessionMemory: {
       lastView: normalizeViewId(mem.lastView),
       lastDomain: normalizeCategoryFilter(mem.lastDomain),
@@ -1285,7 +1337,10 @@ export function validateSettingsImportJson(
     'export' in obj ||
     'byok' in obj ||
     'sources' in obj ||
-    'navigation' in obj
+    'navigation' in obj ||
+    'desktop' in obj ||
+    'updates' in obj ||
+    'storage' in obj
   if (!hasKnownKey) {
     return { ok: false, error: '未识别到有效的 GlassNews 设置项' }
   }

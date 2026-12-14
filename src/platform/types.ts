@@ -36,10 +36,12 @@ import type {
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type {
+  BackgroundSyncNotification,
   DesktopDiagnosticsMeta,
   DesktopModelProbePayload,
   DesktopModelProbeResult,
   DesktopOllamaProbeResult,
+  DesktopRuntimeCapabilities,
 } from '@/env'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 
@@ -137,6 +139,12 @@ export interface GlassNewsDesktopBridge {
   readerWebGoForward?: () => Promise<boolean>
   readerWebClearSession?: () => Promise<boolean>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
+  getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
+  openUserDataDir?: () => Promise<boolean>
+  openLogsDir?: () => Promise<boolean>
+  relaunchApp?: () => Promise<boolean>
+  onBackgroundSynced?: (callback: (payload: BackgroundSyncNotification) => void) => () => void
+  onOpenUpdateCheck?: (callback: () => void) => () => void
 }
 
 export interface PlatformAdapter {
@@ -219,6 +227,12 @@ export interface PlatformAdapter {
       payload: DesktopModelProbePayload,
     ): Promise<DesktopModelProbeResult>
     getDiagnosticsMeta(): Promise<DesktopDiagnosticsMeta>
+    getRuntimeCapabilities?(): Promise<DesktopRuntimeCapabilities>
+    openUserDataDir?(): Promise<boolean>
+    openLogsDir?(): Promise<boolean>
+    relaunchApp?(): Promise<boolean>
+    onBackgroundSynced?(callback: (payload: BackgroundSyncNotification) => void): () => void
+    onOpenUpdateCheck?(callback: () => void): () => void
     readerWeb?: {
       open(url: string, bounds: ReaderWebBounds): Promise<ReaderWebState>
       setBounds(bounds: ReaderWebBounds): Promise<boolean>

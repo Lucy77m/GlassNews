@@ -11,8 +11,8 @@
 
 ## Wave 进度登记
 
-- **Wave 0（Git 基线整理、账本同步与开源合规声明）**：进行中（`.gitignore`、`THIRD_PARTY_NOTICES.md`、`plans/CURRENT.md` 与 R0–R6 本地基线提交）。
-- **Wave 1（Windows 桌面体验底盘、安全加固与设置契约扩展）**：待执行。
+- **Wave 0（Git 基线整理、账本同步与开源合规声明）**：已完成（本地基线提交 `5b92dc5`）。
+- **Wave 1（Windows 桌面体验底盘、安全加固与设置契约扩展）**：已完成（`desktop`/`updates`/`storage` 设置契约扩展、2 MiB 脱敏轮转日志 `electron/logger.ts`、原子窗口几何记忆 `electron/window-state.ts`、单实例锁/托盘/关闭拦截 `electron/tray-service.ts`、打包态开机自启、主进程后台定时同步、渲染窗 CSP、Electron 45 剪贴板图片读取修复及桌面 IPC 接线；`pnpm typecheck`、`pnpm test`、`pnpm build` 均已通过）。
 - **Wave 2（应用内「检查更新」引擎、代理穿透与 UI）**：待执行。
 - **Wave 3（耐用性 A：SQLite v9 迁移、保留期清理与存储运维）**：待执行。
 - **Wave 4（耐用性 B：跨视图已读状态与 `J/K/O/S` 键盘刷流）**：待执行。

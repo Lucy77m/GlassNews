@@ -214,6 +214,19 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
   motion: {
     mode: 'system' | 'off'
   }
+  desktop: {
+    closeBehavior: 'tray' | 'quit'
+    trayHintShown: boolean
+    launchAtLogin: boolean
+    startHiddenInTray: boolean
+  }
+  updates: {
+    autoCheckOnStartup: boolean
+    includePrerelease: boolean
+  }
+  storage: {
+    retentionDays: 0 | 7 | 14 | 30 | 90
+  }
   navigation: NavigationSettings
   sessionMemory: {
     lastView: ViewId

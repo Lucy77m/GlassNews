@@ -34,6 +34,8 @@ export interface ReaderWebController {
   open(rawUrl: string, bounds: ReaderWebBounds): Promise<ReaderWebState>
   setBounds(bounds: ReaderWebBounds): boolean
   setVisible(visible: boolean): boolean
+  suspendForHide(): void
+  resumeAfterShow(): void
   close(): void
   reload(): boolean
   goBack(): boolean
@@ -48,6 +50,7 @@ export function createReaderWebController(
 ): ReaderWebController {
   let view: WebContentsView | null = null
   let visible = false
+  let suspendedByHide = false
   let currentUrl = ''
   let currentTitle = ''
   let loading = false
@@ -208,11 +211,30 @@ export function createReaderWebController(
 
     setVisible(nextVisible) {
       visible = nextVisible
+      suspendedByHide = false
       if (!view || view.webContents.isDestroyed()) return false
       view.setVisible(nextVisible)
       view.webContents.setAudioMuted(!nextVisible)
       emitState()
       return true
+    },
+
+    suspendForHide() {
+      if (!view || view.webContents.isDestroyed()) return
+      if (visible) {
+        suspendedByHide = true
+        view.setVisible(false)
+      }
+      view.webContents.setAudioMuted(true)
+    },
+
+    resumeAfterShow() {
+      if (!view || view.webContents.isDestroyed()) return
+      if (suspendedByHide && visible) {
+        suspendedByHide = false
+        view.setVisible(true)
+        view.webContents.setAudioMuted(false)
+      }
     },
 
     close() {

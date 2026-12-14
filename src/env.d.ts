@@ -35,6 +35,24 @@ export interface DesktopDiagnosticsMeta {
   settingsFileReady: boolean
 }
 
+export interface DesktopRuntimeCapabilities {
+  isPackaged: boolean
+  isPortable: boolean
+  trayEnabled: boolean
+  canSetLoginItem: boolean
+  loginItemHint?: string
+  platform: string
+  userDataDir: string
+  logsDir: string
+}
+
+export interface BackgroundSyncNotification {
+  syncedAt: string
+  totalImported: number
+  clusters: number
+  trigger: 'interval' | 'tray'
+}
+
 import type { BackendCaptureInput, BackendCaptureResult, BackendDebateRun, BackendSyncResult, BackendSyncStatus, FeedSubscription, ReaderWebBounds, ReaderWebState } from './contracts/backend'
 import type { TopicCluster } from './contracts/glassnews'
 
@@ -100,6 +118,12 @@ interface GlassNewsDesktopApi {
   readerWebGoForward?: () => Promise<boolean>
   readerWebClearSession?: () => Promise<boolean>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
+  getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
+  openUserDataDir?: () => Promise<boolean>
+  openLogsDir?: () => Promise<boolean>
+  relaunchApp?: () => Promise<boolean>
+  onBackgroundSynced?: (callback: (payload: BackgroundSyncNotification) => void) => () => void
+  onOpenUpdateCheck?: (callback: () => void) => () => void
 }
 
 interface Window {

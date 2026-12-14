@@ -548,4 +548,64 @@ describe('GlassNews settings schema, safety, and invariants', () => {
     withMuted.sources.mutedKeywords = ['热搜广告']
     expect(hasSectionModifications(withMuted, 'sources')).toBe(true)
   })
+
+  it('provides backward-compatible defaults and sanitization for R7 desktop, updates, and storage settings', () => {
+    expect(DEFAULT_SETTINGS.desktop).toEqual({
+      closeBehavior: 'tray',
+      trayHintShown: false,
+      launchAtLogin: false,
+      startHiddenInTray: false,
+    })
+    expect(DEFAULT_SETTINGS.updates).toEqual({
+      autoCheckOnStartup: true,
+      includePrerelease: false,
+    })
+    expect(DEFAULT_SETTINGS.storage).toEqual({
+      retentionDays: 30,
+    })
+
+    // Legacy config without desktop/updates/storage migrates cleanly
+    const fromLegacy = sanitizeSettings({ version: 1, appearance: { fontScale: 1 } })
+    expect(fromLegacy.desktop).toEqual(DEFAULT_SETTINGS.desktop)
+    expect(fromLegacy.updates).toEqual(DEFAULT_SETTINGS.updates)
+    expect(fromLegacy.storage).toEqual(DEFAULT_SETTINGS.storage)
+
+    // Invalid values fall back safely while valid overrides are preserved
+    const mixed = sanitizeSettings({
+      version: 1,
+      desktop: {
+        closeBehavior: 'invalid-mode',
+        trayHintShown: true,
+        launchAtLogin: true,
+        startHiddenInTray: 'yes',
+      },
+      updates: {
+        autoCheckOnStartup: false,
+        includePrerelease: true,
+      },
+      storage: {
+        retentionDays: 45,
+      },
+    })
+    expect(mixed.desktop).toEqual({
+      closeBehavior: 'tray',
+      trayHintShown: true,
+      launchAtLogin: true,
+      startHiddenInTray: false,
+    })
+    expect(mixed.updates).toEqual({
+      autoCheckOnStartup: false,
+      includePrerelease: true,
+    })
+    expect(mixed.storage.retentionDays).toBe(30)
+
+    const validOverrides = sanitizeSettings({
+      version: 1,
+      desktop: { closeBehavior: 'quit', startHiddenInTray: true },
+      storage: { retentionDays: 90 },
+    })
+    expect(validOverrides.desktop.closeBehavior).toBe('quit')
+    expect(validOverrides.desktop.startHiddenInTray).toBe(true)
+    expect(validOverrides.storage.retentionDays).toBe(90)
+  })
 })

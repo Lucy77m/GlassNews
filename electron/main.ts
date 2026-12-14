@@ -1,5 +1,5 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, nativeImage, Notification, shell } from 'electron'
-import { existsSync } from 'node:fs'
+import { app, BrowserWindow, clipboard, globalShortcut, ipcMain, Notification, session, shell } from 'electron'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   clearAllCredentialsVault,
@@ -43,8 +43,8 @@ import {
 import { applyBackendProxyConfig } from './backend/net-client'
 import { handleGitHubRequest } from './backend/github-explorer'
 import type { GitHubRequest } from '../src/contracts/github'
-import type { BackendFeedSource, ReaderWebBounds } from '../src/contracts/backend'
-import type { NetworkMode, Platform } from '../src/contracts/glassnews'
+import type { BackendFeedSource, BackendSyncAllOptions, ReaderWebBounds } from '../src/contracts/backend'
+import type { NetworkMode, Platform, TopicCategory } from '../src/contracts/glassnews'
 import { createReaderWebController } from './reader-webview'
 import {
   clearStoredTranslationCache,
@@ -52,13 +52,43 @@ import {
   readStoredTranslationCache,
   writeStoredTranslationCache,
 } from './translation-service'
+import { getLogsDir, initMainLogger, type MainLogger } from './logger'
+import {
+  attachWindowStateTracker,
+  loadWindowState,
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  type WindowStateTracker,
+} from './window-state'
+import { createTrayService, isTrayDisabled, type TrayService } from './tray-service'
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.glassnews.app')
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+}
 
 let mainWindow: BrowserWindow | null = null
 let captureWindow: BrowserWindow | null = null
+let windowStateTracker: WindowStateTracker | null = null
+let trayService: TrayService | null = null
+let logger: MainLogger | null = null
 let activeCaptureShortcut = 'CommandOrControl+Shift+G'
+let isQuitting = false
+let backgroundSyncTimer: ReturnType<typeof setInterval> | null = null
+let backgroundSyncInFlight = false
+let currentCloseBehavior: 'tray' | 'quit' = 'tray'
+let currentTrayHintShown = false
 const readerWebController = createReaderWebController(() => mainWindow)
 
 const isDev = !app.isPackaged
+
+function isPortableBuild(): boolean {
+  return Boolean(process.env.PORTABLE_EXECUTABLE_DIR)
+}
 
 function resolveAppIconPath(filename = process.platform === 'win32' ? 'icon.ico' : 'icon.png'): string | undefined {
   const candidates = [
@@ -69,15 +99,231 @@ function resolveAppIconPath(filename = process.platform === 'win32' ? 'icon.ico'
   return candidates.find((candidate) => existsSync(candidate))
 }
 
+function showAndFocusMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow(readStoredSettings())
+    return
+  }
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore()
+  }
+  if (!mainWindow.isVisible()) {
+    mainWindow.show()
+  }
+  readerWebController.resumeAfterShow()
+  mainWindow.focus()
+}
+
+function installRendererCsp(): void {
+  const devRendererUrl = isDev ? process.env.ELECTRON_RENDERER_URL : undefined
+  let devOrigin: string | null = null
+  if (devRendererUrl) {
+    try {
+      devOrigin = new URL(devRendererUrl).origin
+    } catch {
+      devOrigin = null
+    }
+  }
+
+  const cspDirectives = isDev
+    ? [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:",
+        "worker-src 'self' blob:",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*",
+        "media-src 'self' data: blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+      ].join('; ')
+    : [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' blob:",
+        "worker-src 'self' blob:",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "connect-src 'self' data: blob:",
+        "media-src 'self' data: blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+      ].join('; ')
+
+  session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    const isLocalRenderer =
+      details.url.startsWith('file://') ||
+      (devOrigin !== null && details.url.startsWith(devOrigin))
+    if (!isLocalRenderer) {
+      callback({ responseHeaders: details.responseHeaders })
+      return
+    }
+    const headers: Record<string, string[]> = { ...(details.responseHeaders ?? {}) }
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'content-security-policy') {
+        delete headers[key]
+      }
+    }
+    headers['Content-Security-Policy'] = [cspDirectives]
+    callback({ responseHeaders: headers })
+  })
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+function readDesktopSettingsFields(rawSettings: unknown): {
+  closeBehavior: 'tray' | 'quit'
+  trayHintShown: boolean
+  launchAtLogin: boolean
+  startHiddenInTray: boolean
+} {
+  const root = asRecord(rawSettings)
+  const desktop = asRecord(root.desktop)
+  return {
+    closeBehavior: desktop.closeBehavior === 'quit' ? 'quit' : 'tray',
+    trayHintShown: Boolean(desktop.trayHintShown),
+    launchAtLogin: Boolean(desktop.launchAtLogin),
+    startHiddenInTray: Boolean(desktop.startHiddenInTray),
+  }
+}
+
+function readRefreshIntervalMin(rawSettings: unknown): 0 | 30 | 60 {
+  const root = asRecord(rawSettings)
+  const sources = asRecord(root.sources)
+  if (sources.refreshIntervalMin === 0 || sources.refreshIntervalMin === 60) {
+    return sources.refreshIntervalMin
+  }
+  return 30
+}
+
+function applyLoginItemFromSettings(rawSettings: unknown): { applied: boolean; reason?: string } {
+  const desktop = readDesktopSettingsFields(rawSettings)
+  if (!app.isPackaged) {
+    return {
+      applied: false,
+      reason: '开发模式下不写入系统开机自启，请在正式安装的桌面版中使用此选项',
+    }
+  }
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: desktop.launchAtLogin,
+      args: desktop.startHiddenInTray ? ['--hidden'] : [],
+    })
+    return { applied: true }
+  } catch (error) {
+    logger?.warn('setLoginItemSettings failed', error)
+    return { applied: false, reason: '更新系统开机自启设置失败' }
+  }
+}
+
+function extractEnabledRssPresets(raw: unknown): Array<{
+  url: string
+  label?: string
+  category?: Exclude<TopicCategory, 'all'>
+}> {
+  if (!Array.isArray(raw)) return []
+  const result: Array<{ url: string; label?: string; category?: Exclude<TopicCategory, 'all'> }> = []
+  for (const item of raw) {
+    const rec = asRecord(item)
+    if (rec.enabled !== true || typeof rec.url !== 'string' || !rec.url.trim()) continue
+    result.push({
+      url: rec.url.trim(),
+      ...(typeof rec.label === 'string' && rec.label.trim() ? { label: rec.label.trim() } : {}),
+      ...(typeof rec.category === 'string' && rec.category !== 'all'
+        ? { category: rec.category as Exclude<TopicCategory, 'all'> }
+        : {}),
+    })
+  }
+  return result
+}
+
+function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSyncAllOptions {
+  const root = asRecord(rawSettings)
+  const sources = asRecord(root.sources)
+  const networkMode: NetworkMode = sources.networkMode === 'global' ? 'global' : 'cn-direct'
+  const enabledAdaptersObj = asRecord(sources.enabledAdapters)
+  const enabledAdapterIds = Object.entries(enabledAdaptersObj)
+    .filter(([, enabled]) => Boolean(enabled))
+    .map(([id]) => id as Platform)
+  const cnRssFeeds = extractEnabledRssPresets(sources.cnRssPresets)
+  const globalRssFeeds = extractEnabledRssPresets(sources.globalRssPresets)
+  const customRssUrls = Array.isArray(sources.customRssUrls)
+    ? sources.customRssUrls.filter((u): u is string => typeof u === 'string' && Boolean(u.trim()))
+    : []
+  return {
+    networkMode,
+    ...(enabledAdapterIds.length > 0 ? { enabledAdapterIds } : {}),
+    ...(cnRssFeeds.length > 0 ? { cnRssFeeds } : {}),
+    ...(globalRssFeeds.length > 0 ? { globalRssFeeds } : {}),
+    customRssUrls,
+  }
+}
+
+async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void> {
+  if (backgroundSyncInFlight) return
+  backgroundSyncInFlight = true
+  try {
+    const rawSettings = readStoredSettings()
+    const options = buildSyncAllOptionsFromSettings(rawSettings)
+    const result = await syncBackendAll(options)
+    logger?.info('background sync completed', {
+      trigger,
+      totalImported: result.totalImported,
+      clusters: result.clusters,
+    })
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('backend:background-synced', {
+        syncedAt: result.syncedAt,
+        totalImported: result.totalImported,
+        clusters: result.clusters,
+        trigger,
+      })
+    }
+  } catch (error) {
+    logger?.warn('background sync failed', error)
+  } finally {
+    backgroundSyncInFlight = false
+  }
+}
+
+function configureBackgroundSyncScheduler(rawSettings: unknown): void {
+  if (backgroundSyncTimer) {
+    clearInterval(backgroundSyncTimer)
+    backgroundSyncTimer = null
+  }
+  const intervalMinutes = readRefreshIntervalMin(rawSettings)
+  if (intervalMinutes <= 0) return
+  backgroundSyncTimer = setInterval(() => {
+    void triggerBackgroundSync('interval')
+  }, intervalMinutes * 60_000)
+}
+
+function syncDesktopBehaviorFlags(rawSettings: unknown): void {
+  const desktop = readDesktopSettingsFields(rawSettings)
+  currentCloseBehavior = desktop.closeBehavior
+  currentTrayHintShown = desktop.trayHintShown
+}
+
 function createMainWindow(storedSettings?: unknown) {
   const isMac = process.platform === 'darwin'
   const { canvas } = resolveWindowThemeColors(storedSettings)
   const appIcon = !isMac ? resolveAppIconPath() : undefined
+  const initialWindowState = loadWindowState()
+  const startHidden = process.argv.includes('--hidden') && !isTrayDisabled()
+
   mainWindow = new BrowserWindow({
-    width: 1520,
-    height: 980,
-    minWidth: 1180,
-    minHeight: 760,
+    x: initialWindowState.x,
+    y: initialWindowState.y,
+    width: initialWindowState.width,
+    height: initialWindowState.height,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
+    show: !startHidden,
     backgroundColor: canvas,
     title: 'GlassNews',
     ...(appIcon ? { icon: appIcon } : {}),
@@ -90,6 +336,13 @@ function createMainWindow(storedSettings?: unknown) {
       sandbox: true,
     },
   })
+
+  if (initialWindowState.isMaximized && !startHidden) {
+    mainWindow.maximize()
+  }
+
+  windowStateTracker?.dispose()
+  windowStateTracker = attachWindowStateTracker(mainWindow, initialWindowState)
 
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
     void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
@@ -115,6 +368,10 @@ function createMainWindow(storedSettings?: unknown) {
   mainWindow.on('enter-full-screen', emitMaximizedState)
   mainWindow.on('leave-full-screen', emitMaximizedState)
 
+  mainWindow.on('show', () => {
+    readerWebController.resumeAfterShow()
+  })
+
   mainWindow.on('focus', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return
     mainWindow.webContents.send('window:focus-change', true)
@@ -125,7 +382,42 @@ function createMainWindow(storedSettings?: unknown) {
     mainWindow.webContents.send('window:focus-change', false)
   })
 
+  mainWindow.on('close', (event) => {
+    if (!isQuitting && !isTrayDisabled() && currentCloseBehavior === 'tray') {
+      event.preventDefault()
+      windowStateTracker?.flushSync()
+      readerWebController.suspendForHide()
+      mainWindow?.hide()
+      if (!currentTrayHintShown) {
+        currentTrayHintShown = true
+        const current = asRecord(readStoredSettings())
+        const desktop = asRecord(current.desktop)
+        const updated = {
+          ...current,
+          desktop: {
+            ...desktop,
+            closeBehavior: currentCloseBehavior,
+            trayHintShown: true,
+          },
+        }
+        void writeStoredSettings(updated).catch(() => {})
+        if (Notification.isSupported()) {
+          const hint = new Notification({
+            title: 'GlassNews 已最小化到托盘',
+            body: '后台定时同步仍会继续运行，点击托盘图标可随时恢复窗口。',
+          })
+          hint.on('click', () => showAndFocusMainWindow())
+          hint.show()
+        }
+      }
+      return
+    }
+    windowStateTracker?.flushSync()
+  })
+
   mainWindow.on('closed', () => {
+    windowStateTracker?.dispose()
+    windowStateTracker = null
     readerWebController.destroy()
     mainWindow = null
   })
@@ -209,279 +501,437 @@ function registerCaptureShortcut(
   }
 }
 
-app.whenReady().then(() => {
-  if (process.platform === 'darwin' && isDev && app.dock) {
-    const macIconPath = resolveAppIconPath('icon.png')
-    if (macIconPath) {
-      try {
-        app.dock.setIcon(macIconPath)
-      } catch {
-        // Ignore dev dock icon failure
+if (gotSingleInstanceLock) {
+  app.on('second-instance', () => {
+    showAndFocusMainWindow()
+  })
+
+  app.on('before-quit', () => {
+    isQuitting = true
+    windowStateTracker?.flushSync()
+  })
+
+  app.whenReady().then(() => {
+    logger = initMainLogger()
+    logger.info('GlassNews starting', {
+      version: app.getVersion(),
+      isPackaged: app.isPackaged,
+      platform: process.platform,
+    })
+    installRendererCsp()
+
+    if (process.platform === 'darwin' && isDev && app.dock) {
+      const macIconPath = resolveAppIconPath('icon.png')
+      if (macIconPath) {
+        try {
+          app.dock.setIcon(macIconPath)
+        } catch {
+          // Ignore dev dock icon failure
+        }
       }
     }
-  }
-  const stored = readStoredSettings() as {
-    shortcuts?: { globalCapture?: unknown }
-    sources?: { customProxyUrl?: unknown }
-  } | null
-  const initialProxyUrl =
-    typeof stored?.sources?.customProxyUrl === 'string' ? stored.sources.customProxyUrl : undefined
-  void applyBackendProxyConfig(initialProxyUrl)
-  void readerWebController.applyProxy(initialProxyUrl)
-  try {
-    initializeBackend(readBackendWorkspace() ?? readStoredWorkspace())
-  } catch (error) {
-    console.error('工作台存档读取失败，保留原文件等待恢复', error)
-    initializeBackend()
-  }
-  createMainWindow(stored)
 
-  const initialShortcut =
-    typeof stored?.shortcuts?.globalCapture === 'string' && stored.shortcuts.globalCapture.trim()
-      ? stored.shortcuts.globalCapture.trim()
-      : activeCaptureShortcut
-  const initialReg = registerCaptureShortcut(initialShortcut)
-  if (!initialReg.ok && initialShortcut !== 'CommandOrControl+Shift+G') {
-    registerCaptureShortcut('CommandOrControl+Shift+G')
-  }
+    const stored = readStoredSettings() as {
+      shortcuts?: { globalCapture?: unknown }
+      sources?: { customProxyUrl?: unknown }
+    } | null
+    syncDesktopBehaviorFlags(stored)
 
-  ipcMain.handle('capture:open', () => {
-    createCaptureWindow()
-  })
+    const initialProxyUrl =
+      typeof stored?.sources?.customProxyUrl === 'string' ? stored.sources.customProxyUrl : undefined
+    void applyBackendProxyConfig(initialProxyUrl)
+    void readerWebController.applyProxy(initialProxyUrl)
 
-  ipcMain.handle('capture:close', () => {
-    captureWindow?.hide()
-  })
-
-  ipcMain.handle('capture:submit', (_event, payload: unknown) => {
-    captureWindow?.hide()
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show()
-      mainWindow.focus()
-      mainWindow.webContents.send('capture:submitted', payload)
+    try {
+      initializeBackend(readBackendWorkspace() ?? readStoredWorkspace())
+    } catch (error) {
+      logger.error('工作台存档读取失败，保留原文件等待恢复', error)
+      initializeBackend()
     }
-    return true
-  })
 
-  ipcMain.handle('window:minimize', () => {
-    mainWindow?.minimize()
-  })
+    createMainWindow(stored)
+    configureBackgroundSyncScheduler(stored)
 
-  ipcMain.handle('window:toggle-maximize', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return false
-    if (mainWindow.isFullScreen()) {
-      mainWindow.setFullScreen(false)
-      return false
-    }
-    if (mainWindow.isMaximized()) {
-      mainWindow.unmaximize()
-      return false
-    }
-    mainWindow.maximize()
-    return true
-  })
-
-  ipcMain.handle('window:is-maximized', () => {
-    return Boolean(
-      mainWindow &&
-        !mainWindow.isDestroyed() &&
-        (mainWindow.isMaximized() || mainWindow.isFullScreen()),
-    )
-  })
-
-  ipcMain.handle('window:close', () => {
-    mainWindow?.close()
-  })
-
-  ipcMain.handle('shell:open-external', (_event, url: string) => {
-    if (!/^https?:\/\//i.test(url)) return false
-    void shell.openExternal(url)
-    return true
-  })
-
-  ipcMain.handle('clipboard:read-image-data-url', () => {
-    const image = nativeImage.createFromBuffer(Buffer.alloc(0))
-    return image.isEmpty() ? null : image.toDataURL()
-  })
-
-  ipcMain.handle('settings:get', () => readStoredSettings())
-
-  ipcMain.handle('workspace:get', () => readBackendWorkspace() ?? readStoredWorkspace())
-  ipcMain.handle('workspace:set', (_event, payload: unknown) => { writeBackendWorkspace(payload); writeStoredWorkspace(payload); return true })
-  ipcMain.handle('workspace:reset', () => { resetStoredWorkspace(); return true })
-
-  ipcMain.handle('backend:clusters', () => listBackendClusters())
-  ipcMain.handle('backend:feeds', () => listBackendFeeds())
-  ipcMain.handle('backend:sync-feeds', (_event, urls: unknown, source?: BackendFeedSource) =>
-    syncBackendFeeds(Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [], source))
-  ipcMain.handle('backend:capture', (_event, input: unknown) => captureBackendSource(input as Parameters<typeof captureBackendSource>[0]))
-  ipcMain.handle('backend:snapshots', (_event, topicId?: string) => listBackendSnapshots(typeof topicId === 'string' ? topicId : undefined))
-  ipcMain.handle('backend:changes', (_event, topicId?: string) => listBackendChanges(typeof topicId === 'string' ? topicId : undefined))
-  ipcMain.handle('backend:proxy-image', (_event, url: unknown) => proxyBackendImage(typeof url === 'string' ? url : ''))
-  ipcMain.handle('backend:github', (_event, request: GitHubRequest) => handleGitHubRequest(request))
-  ipcMain.handle('backend:topic-detail', (_event, topicId: unknown) => getBackendTopicDetail(typeof topicId === 'string' ? topicId : ''))
-  ipcMain.handle('backend:topic-refresh', (_event, payload: unknown) => {
-    const record = payload && typeof payload === 'object' ? payload as { topicId?: unknown; urls?: unknown } : {}
-    return refreshBackendTopic(typeof record.topicId === 'string' ? record.topicId : '', Array.isArray(record.urls) ? record.urls.filter((url): url is string => typeof url === 'string') : [])
-  })
-  ipcMain.handle('backend:debate', (_event, input: unknown) => runBackendDebate(input as Parameters<typeof runBackendDebate>[0]))
-  ipcMain.handle('backend:sync-status', () => listBackendSyncStatus())
-  ipcMain.handle('backend:debate-runs', (_event, topicId?: unknown) => listBackendDebateRuns(typeof topicId === 'string' ? topicId : undefined))
-  ipcMain.handle('backend:debate-run', (_event, runId: unknown) => getBackendDebateRun(typeof runId === 'string' ? runId : ''))
-  ipcMain.handle('backend:sync-all', (_event, options?: unknown) =>
-    syncBackendAll(
-      options && typeof options === 'object'
-        ? (options as Parameters<typeof syncBackendAll>[0])
-        : {},
-    ),
-  )
-  ipcMain.handle('backend:sync-adapter', (_event, adapterId: unknown) =>
-    syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform),
-  )
-  ipcMain.handle('backend:adapter-statuses', (_event, networkMode?: unknown) =>
-    listBackendAdapterStatuses(
-      networkMode === 'cn-direct' || networkMode === 'global'
-        ? (networkMode as NetworkMode)
-        : undefined,
-    ),
-  )
-  ipcMain.handle('backend:channel-items', (_event, query?: unknown) =>
-    listBackendChannelItems(
-      query && typeof query === 'object'
-        ? (query as Parameters<typeof listBackendChannelItems>[0])
-        : {},
-    ),
-  )
-  ipcMain.handle('backend:channel-previews', (_event, query?: unknown) =>
-    listBackendChannelPreviews(
-      query && typeof query === 'object'
-        ? (query as Parameters<typeof listBackendChannelPreviews>[0])
-        : { channels: [] },
-    ),
-  )
-  ipcMain.handle('backend:read-article', (_event, input: unknown) =>
-    readBackendArticle(
-      input && typeof input === 'object'
-        ? (input as Parameters<typeof readBackendArticle>[0])
-        : { url: '' },
-    ),
-  )
-  ipcMain.handle('backend:search-local', (_event, query: unknown) =>
-    searchBackendLocal(
-      query && typeof query === 'object'
-        ? (query as Parameters<typeof searchBackendLocal>[0])
-        : { query: typeof query === 'string' ? query : '' },
-    ),
-  )
-
-  ipcMain.handle('translation:cache-get', () => readStoredTranslationCache())
-  ipcMain.handle('translation:cache-save', async (_event, payload: unknown) => {
-    await writeStoredTranslationCache(payload)
-    return true
-  })
-  ipcMain.handle('translation:cache-clear', async () => {
-    await clearStoredTranslationCache()
-    return true
-  })
-  ipcMain.handle('translation:translate-batch', (_event, payload: unknown) =>
-    executeTranslationBatch(payload),
-  )
-
-  ipcMain.handle('reader-web:open', (_event, payload: { url?: unknown; bounds?: unknown }) => {
-    const url = typeof payload?.url === 'string' ? payload.url : ''
-    const bounds =
-      payload?.bounds && typeof payload.bounds === 'object'
-        ? (payload.bounds as ReaderWebBounds)
-        : { x: 0, y: 0, width: 0, height: 0 }
-    return readerWebController.open(url, bounds)
-  })
-  ipcMain.handle('reader-web:set-bounds', (_event, bounds: unknown) =>
-    bounds && typeof bounds === 'object'
-      ? readerWebController.setBounds(bounds as ReaderWebBounds)
-      : false,
-  )
-  ipcMain.handle('reader-web:set-visible', (_event, visible: unknown) =>
-    readerWebController.setVisible(Boolean(visible)),
-  )
-  ipcMain.handle('reader-web:close', () => {
-    readerWebController.close()
-    return true
-  })
-  ipcMain.handle('reader-web:reload', () => readerWebController.reload())
-  ipcMain.handle('reader-web:go-back', () => readerWebController.goBack())
-  ipcMain.handle('reader-web:go-forward', () => readerWebController.goForward())
-  ipcMain.handle('reader-web:clear-session', () => readerWebController.clearSession())
-
-  ipcMain.handle('notification:show-due-review', (_event, payload: { title?: string; body?: string }) => {
-    if (!Notification.isSupported()) return false
-    const notification = new Notification({ title: payload?.title || 'GlassNews', body: payload?.body || '有到期预测需要复盘' })
-    notification.on('click', () => {
-      mainWindow?.show()
-      mainWindow?.focus()
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:navigate-review-queue')
+    trayService = createTrayService({
+      resolveIconPath: resolveAppIconPath,
+      callbacks: {
+        onShowMainWindow: () => showAndFocusMainWindow(),
+        onRefreshNow: () => {
+          void triggerBackgroundSync('tray')
+        },
+        onOpenQuickCapture: () => createCaptureWindow(),
+        onCheckForUpdates: () => {
+          showAndFocusMainWindow()
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('app:open-update-check')
+          }
+        },
+        onQuit: () => {
+          isQuitting = true
+          app.quit()
+        },
+      },
     })
-    notification.show()
-    return true
-  })
 
-  ipcMain.handle('settings:set', async (_event, payload: unknown) => {
-    await writeStoredSettings(payload)
-    const nextProxy =
-      payload &&
-      typeof payload === 'object' &&
-      'sources' in payload &&
-      payload.sources &&
-      typeof payload.sources === 'object' &&
-      'customProxyUrl' in payload.sources &&
-      typeof payload.sources.customProxyUrl === 'string'
-        ? payload.sources.customProxyUrl
-        : ''
-    await applyBackendProxyConfig(nextProxy)
-    await readerWebController.applyProxy(nextProxy)
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      const { canvas } = resolveWindowThemeColors(payload)
-      mainWindow.setBackgroundColor(canvas)
+    const initialShortcut =
+      typeof stored?.shortcuts?.globalCapture === 'string' && stored.shortcuts.globalCapture.trim()
+        ? stored.shortcuts.globalCapture.trim()
+        : activeCaptureShortcut
+    const initialReg = registerCaptureShortcut(initialShortcut)
+    if (!initialReg.ok && initialShortcut !== 'CommandOrControl+Shift+G') {
+      registerCaptureShortcut('CommandOrControl+Shift+G')
     }
-    return true
+
+    ipcMain.handle('capture:open', () => {
+      createCaptureWindow()
+    })
+
+    ipcMain.handle('capture:close', () => {
+      captureWindow?.hide()
+    })
+
+    ipcMain.handle('capture:submit', (_event, payload: unknown) => {
+      captureWindow?.hide()
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.show()
+        mainWindow.focus()
+        mainWindow.webContents.send('capture:submitted', payload)
+      }
+      return true
+    })
+
+    ipcMain.handle('window:minimize', () => {
+      mainWindow?.minimize()
+    })
+
+    ipcMain.handle('window:toggle-maximize', () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return false
+      if (mainWindow.isFullScreen()) {
+        mainWindow.setFullScreen(false)
+        return false
+      }
+      if (mainWindow.isMaximized()) {
+        mainWindow.unmaximize()
+        return false
+      }
+      mainWindow.maximize()
+      return true
+    })
+
+    ipcMain.handle('window:is-maximized', () => {
+      return Boolean(
+        mainWindow &&
+          !mainWindow.isDestroyed() &&
+          (mainWindow.isMaximized() || mainWindow.isFullScreen()),
+      )
+    })
+
+    ipcMain.handle('window:close', () => {
+      mainWindow?.close()
+    })
+
+    ipcMain.handle('shell:open-external', (_event, url: string) => {
+      if (!/^https?:\/\//i.test(url)) return false
+      void shell.openExternal(url)
+      return true
+    })
+
+    ipcMain.handle('clipboard:read-image-data-url', async () => {
+      try {
+        const legacyClipboard = clipboard as unknown as {
+          readImage?: () => Electron.NativeImage
+        }
+        if (typeof legacyClipboard.readImage === 'function') {
+          const image = legacyClipboard.readImage()
+          if (image && !image.isEmpty()) return image.toDataURL()
+        }
+        if (typeof clipboard.read === 'function') {
+          const items = await clipboard.read()
+          for (const item of items) {
+            const imageMime = item.types.find((type) => type.startsWith('image/'))
+            if (!imageMime) continue
+            const blob = await item.getType(imageMime)
+            if (blob && typeof (blob as Blob).arrayBuffer === 'function') {
+              const buf = Buffer.from(await (blob as Blob).arrayBuffer())
+              if (buf.length > 0) {
+                return `data:${imageMime};base64,${buf.toString('base64')}`
+              }
+            }
+          }
+        }
+      } catch (error) {
+        logger?.warn('clipboard image read failed', error)
+      }
+      return null
+    })
+
+    ipcMain.handle('desktop:get-runtime-capabilities', () => ({
+      isPackaged: app.isPackaged,
+      isPortable: isPortableBuild(),
+      trayEnabled: Boolean(trayService?.enabled),
+      canSetLoginItem: app.isPackaged,
+      loginItemHint: app.isPackaged ? undefined : '仅正式安装的桌面版支持开机自启',
+      platform: process.platform,
+      userDataDir: app.getPath('userData'),
+      logsDir: getLogsDir(),
+    }))
+
+    ipcMain.handle('desktop:open-user-data-dir', async () => {
+      const dir = app.getPath('userData')
+      mkdirSync(dir, { recursive: true })
+      const err = await shell.openPath(dir)
+      return !err
+    })
+
+    ipcMain.handle('desktop:open-logs-dir', async () => {
+      const dir = getLogsDir()
+      mkdirSync(dir, { recursive: true })
+      const err = await shell.openPath(dir)
+      return !err
+    })
+
+    ipcMain.handle('desktop:relaunch', () => {
+      isQuitting = true
+      windowStateTracker?.flushSync()
+      app.relaunch()
+      app.exit(0)
+      return true
+    })
+
+    ipcMain.handle('settings:get', () => readStoredSettings())
+
+    ipcMain.handle('workspace:get', () => readBackendWorkspace() ?? readStoredWorkspace())
+    ipcMain.handle('workspace:set', (_event, payload: unknown) => {
+      writeBackendWorkspace(payload)
+      writeStoredWorkspace(payload)
+      return true
+    })
+    ipcMain.handle('workspace:reset', () => {
+      resetStoredWorkspace()
+      return true
+    })
+
+    ipcMain.handle('backend:clusters', () => listBackendClusters())
+    ipcMain.handle('backend:feeds', () => listBackendFeeds())
+    ipcMain.handle('backend:sync-feeds', (_event, urls: unknown, source?: BackendFeedSource) =>
+      syncBackendFeeds(
+        Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
+        source,
+      ),
+    )
+    ipcMain.handle('backend:capture', (_event, input: unknown) =>
+      captureBackendSource(input as Parameters<typeof captureBackendSource>[0]),
+    )
+    ipcMain.handle('backend:snapshots', (_event, topicId?: string) =>
+      listBackendSnapshots(typeof topicId === 'string' ? topicId : undefined),
+    )
+    ipcMain.handle('backend:changes', (_event, topicId?: string) =>
+      listBackendChanges(typeof topicId === 'string' ? topicId : undefined),
+    )
+    ipcMain.handle('backend:proxy-image', (_event, url: unknown) =>
+      proxyBackendImage(typeof url === 'string' ? url : ''),
+    )
+    ipcMain.handle('backend:github', (_event, request: GitHubRequest) => handleGitHubRequest(request))
+    ipcMain.handle('backend:topic-detail', (_event, topicId: unknown) =>
+      getBackendTopicDetail(typeof topicId === 'string' ? topicId : ''),
+    )
+    ipcMain.handle('backend:topic-refresh', (_event, payload: unknown) => {
+      const record =
+        payload && typeof payload === 'object' ? (payload as { topicId?: unknown; urls?: unknown }) : {}
+      return refreshBackendTopic(
+        typeof record.topicId === 'string' ? record.topicId : '',
+        Array.isArray(record.urls)
+          ? record.urls.filter((url): url is string => typeof url === 'string')
+          : [],
+      )
+    })
+    ipcMain.handle('backend:debate', (_event, input: unknown) =>
+      runBackendDebate(input as Parameters<typeof runBackendDebate>[0]),
+    )
+    ipcMain.handle('backend:sync-status', () => listBackendSyncStatus())
+    ipcMain.handle('backend:debate-runs', (_event, topicId?: unknown) =>
+      listBackendDebateRuns(typeof topicId === 'string' ? topicId : undefined),
+    )
+    ipcMain.handle('backend:debate-run', (_event, runId: unknown) =>
+      getBackendDebateRun(typeof runId === 'string' ? runId : ''),
+    )
+    ipcMain.handle('backend:sync-all', (_event, options?: unknown) =>
+      syncBackendAll(
+        options && typeof options === 'object'
+          ? (options as Parameters<typeof syncBackendAll>[0])
+          : {},
+      ),
+    )
+    ipcMain.handle('backend:sync-adapter', (_event, adapterId: unknown) =>
+      syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform),
+    )
+    ipcMain.handle('backend:adapter-statuses', (_event, networkMode?: unknown) =>
+      listBackendAdapterStatuses(
+        networkMode === 'cn-direct' || networkMode === 'global'
+          ? (networkMode as NetworkMode)
+          : undefined,
+      ),
+    )
+    ipcMain.handle('backend:channel-items', (_event, query?: unknown) =>
+      listBackendChannelItems(
+        query && typeof query === 'object'
+          ? (query as Parameters<typeof listBackendChannelItems>[0])
+          : {},
+      ),
+    )
+    ipcMain.handle('backend:channel-previews', (_event, query?: unknown) =>
+      listBackendChannelPreviews(
+        query && typeof query === 'object'
+          ? (query as Parameters<typeof listBackendChannelPreviews>[0])
+          : { channels: [] },
+      ),
+    )
+    ipcMain.handle('backend:read-article', (_event, input: unknown) =>
+      readBackendArticle(
+        input && typeof input === 'object'
+          ? (input as Parameters<typeof readBackendArticle>[0])
+          : { url: '' },
+      ),
+    )
+    ipcMain.handle('backend:search-local', (_event, query: unknown) =>
+      searchBackendLocal(
+        query && typeof query === 'object'
+          ? (query as Parameters<typeof searchBackendLocal>[0])
+          : { query: typeof query === 'string' ? query : '' },
+      ),
+    )
+
+    ipcMain.handle('translation:cache-get', () => readStoredTranslationCache())
+    ipcMain.handle('translation:cache-save', async (_event, payload: unknown) => {
+      await writeStoredTranslationCache(payload)
+      return true
+    })
+    ipcMain.handle('translation:cache-clear', async () => {
+      await clearStoredTranslationCache()
+      return true
+    })
+    ipcMain.handle('translation:translate-batch', (_event, payload: unknown) =>
+      executeTranslationBatch(payload),
+    )
+
+    ipcMain.handle('reader-web:open', (_event, payload: { url?: unknown; bounds?: unknown }) => {
+      const url = typeof payload?.url === 'string' ? payload.url : ''
+      const bounds =
+        payload?.bounds && typeof payload.bounds === 'object'
+          ? (payload.bounds as ReaderWebBounds)
+          : { x: 0, y: 0, width: 0, height: 0 }
+      return readerWebController.open(url, bounds)
+    })
+    ipcMain.handle('reader-web:set-bounds', (_event, bounds: unknown) =>
+      bounds && typeof bounds === 'object'
+        ? readerWebController.setBounds(bounds as ReaderWebBounds)
+        : false,
+    )
+    ipcMain.handle('reader-web:set-visible', (_event, visible: unknown) =>
+      readerWebController.setVisible(Boolean(visible)),
+    )
+    ipcMain.handle('reader-web:close', () => {
+      readerWebController.close()
+      return true
+    })
+    ipcMain.handle('reader-web:reload', () => readerWebController.reload())
+    ipcMain.handle('reader-web:go-back', () => readerWebController.goBack())
+    ipcMain.handle('reader-web:go-forward', () => readerWebController.goForward())
+    ipcMain.handle('reader-web:clear-session', () => readerWebController.clearSession())
+
+    ipcMain.handle('notification:show-due-review', (_event, payload: { title?: string; body?: string }) => {
+      if (!Notification.isSupported()) return false
+      const notification = new Notification({
+        title: payload?.title || 'GlassNews',
+        body: payload?.body || '有到期预测需要复盘',
+      })
+      notification.on('click', () => {
+        showAndFocusMainWindow()
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('app:navigate-review-queue')
+        }
+      })
+      notification.show()
+      return true
+    })
+
+    ipcMain.handle('settings:set', async (_event, payload: unknown) => {
+      await writeStoredSettings(payload)
+      syncDesktopBehaviorFlags(payload)
+      applyLoginItemFromSettings(payload)
+      configureBackgroundSyncScheduler(payload)
+
+      const nextProxy =
+        payload &&
+        typeof payload === 'object' &&
+        'sources' in payload &&
+        payload.sources &&
+        typeof payload.sources === 'object' &&
+        'customProxyUrl' in payload.sources &&
+        typeof payload.sources.customProxyUrl === 'string'
+          ? payload.sources.customProxyUrl
+          : ''
+      await applyBackendProxyConfig(nextProxy)
+      await readerWebController.applyProxy(nextProxy)
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        const { canvas } = resolveWindowThemeColors(payload)
+        mainWindow.setBackgroundColor(canvas)
+      }
+      return true
+    })
+
+    ipcMain.handle('credentials:list', () => listCredentialSummaries())
+
+    ipcMain.handle('credentials:set', (_event, providerId: string, apiKey: string) =>
+      saveCredential(providerId, apiKey),
+    )
+
+    ipcMain.handle('credentials:delete', (_event, providerId: string) =>
+      deleteCredential(providerId),
+    )
+
+    ipcMain.handle('credentials:clear', () => clearAllCredentialsVault())
+
+    ipcMain.handle('shortcut:get', () => activeCaptureShortcut)
+
+    ipcMain.handle('shortcut:update', (_event, accelerator: string) =>
+      registerCaptureShortcut(accelerator),
+    )
+
+    ipcMain.handle('ollama:probe', (_event, baseUrl: string) => probeLocalOllama(baseUrl))
+
+    ipcMain.handle('provider:probe-models', (_event, payload: unknown) =>
+      probeProviderModels(payload as Parameters<typeof probeProviderModels>[0]),
+    )
+
+    ipcMain.handle('app:diagnostics-meta', () => getDiagnosticsMeta())
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow(readStoredSettings())
+      } else {
+        showAndFocusMainWindow()
+      }
+    })
   })
 
-  ipcMain.handle('credentials:list', () => listCredentialSummaries())
-
-  ipcMain.handle('credentials:set', (_event, providerId: string, apiKey: string) =>
-    saveCredential(providerId, apiKey),
-  )
-
-  ipcMain.handle('credentials:delete', (_event, providerId: string) =>
-    deleteCredential(providerId),
-  )
-
-  ipcMain.handle('credentials:clear', () => clearAllCredentialsVault())
-
-  ipcMain.handle('shortcut:get', () => activeCaptureShortcut)
-
-  ipcMain.handle('shortcut:update', (_event, accelerator: string) =>
-    registerCaptureShortcut(accelerator),
-  )
-
-  ipcMain.handle('ollama:probe', (_event, baseUrl: string) => probeLocalOllama(baseUrl))
-
-  ipcMain.handle('provider:probe-models', (_event, payload: unknown) =>
-    probeProviderModels(payload as Parameters<typeof probeProviderModels>[0]),
-  )
-
-  ipcMain.handle('app:diagnostics-meta', () => getDiagnosticsMeta())
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(readStoredSettings())
+  app.on('will-quit', () => {
+    isQuitting = true
+    if (backgroundSyncTimer) {
+      clearInterval(backgroundSyncTimer)
+      backgroundSyncTimer = null
+    }
+    windowStateTracker?.flushSync()
+    windowStateTracker?.dispose()
+    trayService?.destroy()
+    trayService = null
+    globalShortcut.unregisterAll()
+    readerWebController.destroy()
+    closeBackend()
+    logger?.info('GlassNews exiting cleanly')
   })
-})
 
-app.on('will-quit', () => {
-  globalShortcut.unregisterAll()
-  readerWebController.destroy()
-  closeBackend()
-})
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+}

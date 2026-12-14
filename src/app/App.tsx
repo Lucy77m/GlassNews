@@ -536,13 +536,21 @@ export default function App() {
   }, [isCaptureWindow, settings.sources.networkMode, showToast, syncAllSources])
 
   useEffect(() => {
+    const adapter = getPlatformAdapter()
+    if (isCaptureWindow) return
+    if (adapter.runtime === 'electron' && adapter.desktop?.onBackgroundSynced) {
+      return adapter.desktop.onBackgroundSynced((payload) => {
+        if (payload?.syncedAt) setLastSyncedAt(payload.syncedAt)
+        void refreshBackendState()
+      })
+    }
     const intervalMinutes = settings.sources.refreshIntervalMin
-    if (isCaptureWindow || intervalMinutes === 0) return
+    if (intervalMinutes === 0) return
     const timer = window.setInterval(() => {
       void syncAllSources({ silent: true })
     }, intervalMinutes * 60_000)
     return () => window.clearInterval(timer)
-  }, [isCaptureWindow, settings.sources.refreshIntervalMin, syncAllSources])
+  }, [isCaptureWindow, refreshBackendState, settings.sources.refreshIntervalMin, syncAllSources])
 
   useEffect(() => {
     if (!hydrated || appliedHydratedDefaultsRef.current) return

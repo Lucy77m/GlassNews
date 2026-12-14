@@ -305,6 +305,36 @@ export function createElectronPlatformAdapter(
       async getDiagnosticsMeta() {
         return desktopApi.getDiagnosticsMeta()
       },
+      async getRuntimeCapabilities() {
+        if (desktopApi.getRuntimeCapabilities) {
+          return desktopApi.getRuntimeCapabilities()
+        }
+        return {
+          isPackaged: false,
+          isPortable: false,
+          trayEnabled: false,
+          canSetLoginItem: false,
+          loginItemHint: '仅正式安装的桌面版支持开机自启',
+          platform: desktopApi.platform,
+          userDataDir: '',
+          logsDir: '',
+        }
+      },
+      async openUserDataDir() {
+        return desktopApi.openUserDataDir ? desktopApi.openUserDataDir() : false
+      },
+      async openLogsDir() {
+        return desktopApi.openLogsDir ? desktopApi.openLogsDir() : false
+      },
+      async relaunchApp() {
+        return desktopApi.relaunchApp ? desktopApi.relaunchApp() : false
+      },
+      onBackgroundSynced(callback) {
+        return desktopApi.onBackgroundSynced ? desktopApi.onBackgroundSynced(callback) : () => {}
+      },
+      onOpenUpdateCheck(callback) {
+        return desktopApi.onOpenUpdateCheck ? desktopApi.onOpenUpdateCheck(callback) : () => {}
+      },
       github: desktopApi.github,
       readerWeb: desktopApi.readerWebOpen
         ? {

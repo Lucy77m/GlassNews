@@ -100,4 +100,18 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     ipcRenderer.on('reader-web:state', listener)
     return () => ipcRenderer.removeListener('reader-web:state', listener)
   },
+  getRuntimeCapabilities: () => ipcRenderer.invoke('desktop:get-runtime-capabilities'),
+  openUserDataDir: () => ipcRenderer.invoke('desktop:open-user-data-dir'),
+  openLogsDir: () => ipcRenderer.invoke('desktop:open-logs-dir'),
+  relaunchApp: () => ipcRenderer.invoke('desktop:relaunch'),
+  onBackgroundSynced: (callback: (payload: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: unknown) => callback(payload)
+    ipcRenderer.on('backend:background-synced', listener)
+    return () => ipcRenderer.removeListener('backend:background-synced', listener)
+  },
+  onOpenUpdateCheck: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('app:open-update-check', listener)
+    return () => ipcRenderer.removeListener('app:open-update-check', listener)
+  },
 })
