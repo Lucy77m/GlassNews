@@ -168,3 +168,11 @@ export interface ArticleDocument {
 * SQLite v8 幂等迁移新增 `github_list_cache` / `github_readme_cache`（含 `ai_brief_json`）/ `github_releases_cache` / `github_tracked_repos` / `github_repo_snapshots`，完全保留 v7 新闻、收藏、关注、快照与正文缓存；README 以受控 `ArticleBlock[]` 落库，图片经 `backend:proxy-image`。
 * 可选 PAT 走既有 `credentials` IPC（`providerId = 'github-pat'`，`safeStorage` 加密），仅用于提升 Search 配额，缺失时全部功能仍可免费使用。
 * `backend:github` 区分榜单与搜索缓存、仓库资料、README、Releases 和本地追踪请求。仓库公开页面补齐 Fork、License 等元数据，追踪刷新使用真实 Star 值与 Atom 版本记录。结构化 AI 速览由用户手动触发，使用已配置的报告模型，并随对应 README 缓存保存。
+
+## R11 现行目标
+
+Stage R11 · 桌面可靠性收口
+
+基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
+
+SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。

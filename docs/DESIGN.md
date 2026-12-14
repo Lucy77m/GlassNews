@@ -177,3 +177,11 @@ flowchart LR
   * [upstream-ecosystem.md](upstream-ecosystem.md) — 上游开源依赖（含 Readability / linkedom / newsnow）与协议防火墙
   * [roadmap.md](roadmap.md) — 历史基线与 R0–R5 复位演进门禁
   * *历史/暂停参考*：[m1.5-workbench-plan.md](m1.5-workbench-plan.md) · [frontend-improvement-plan.md](frontend-improvement-plan.md)
+
+## R11 现行目标
+
+Stage R11 · 桌面可靠性收口
+
+基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
+
+SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。

@@ -115,3 +115,11 @@ Windows 正式桌面化、应用内检查更新与长期耐用性继续严格遵
 - **联动与导出**：研判 → 推演带入 `debate_runs` 分歧与触发信号；双语立场自动建 `regionFocus` 群体并算 72h 温差；真实快照菱形点回测零额外 Token；Markdown / 本地笔记库可附带推演摘要、群体演化表、拐点与分叉结论。
 - **持久层与门禁**：SQLite v12（`swarm_runs` / `swarm_interviews`、启动自愈、`has_swarm` 同步）与备份 v3（兼容 v1/v2，baseline → fork → interviews 事务恢复）；推演议题纳入留存保护。推演视图禁用 `controls/Checkbox` / `controls/RangeSlider`，`SwarmView.tsx ≤ 380 行`，React Doctor 活跃桌面 0 错误，实窗双尺寸 `[data-glass-host] ≤ 8` 且静止与非玻璃区移鼠 WebGL2 绘制为 0。
 - **绝不算通过**：出现假推演进度、假 Token 或复用旧 Mock 假新闻；推演阻断零 Key 看新闻；闲聊式模型输出未经守恒/引用校验即入库；`src/mobile/` 被改动。
+
+## R11 现行目标
+
+Stage R11 · 桌面可靠性收口
+
+基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
+
+SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。

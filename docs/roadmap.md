@@ -118,3 +118,11 @@ flowchart LR
 - SQLite v11 保存信源遥测、退避与 RSS 条件请求验证值，目录 v4 锁定 89 个实测源。设置页支持纯 CSS 体检、单源测速、重试与停用。
 - 零 AI 聚类使用双语本体、动态词频、缓存译文、多源质心与 72 小时倒排候选窗。重算保留用户关联议题，并事务化更新检索索引。
 - 桌面回归、Windows 构建与基准数据见 [当前阶段](../plans/CURRENT.md)。
+
+## R11 现行目标
+
+Stage R11 · 桌面可靠性收口
+
+基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
+
+SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。

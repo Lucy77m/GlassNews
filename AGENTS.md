@@ -112,3 +112,11 @@ pwsh.exe -NoProfile -File <agent-workbench>\scripts\archive-plan.ps1 -ProjectPat
 - **跨模块联动**：研判 → 推演自动带入最新 `debate_runs` 的核心分歧与 72h 触发信号；中外双语立场自动构建 `regionFocus: cn | en | global` 并计算 72h 预测温差；`topic_snapshots` 真实走势菱形点回测叠画（零额外 Token）；`buildReviewMarkdown` / `ExportPreviewModal` 支持附带推演摘要、群体演化表、拐点与分叉结论。
 - **模型槽位与界面**：统一 `settings.byok.slots.swarmAgentModel`，未就绪时按 `fastDebateModel` → `reportModel` → 首个已配置 provider 给出可一键改用的建议并直达「设置 → 模型配置」。`趋势推演` 子标签解冻，`TopicSelect` + 4 格报版 KPI + 双叉图 + 右栏 3 标签（`假设与发言` / `分支与结论` / `信源依据`），`SwarmView.tsx ≤ 380 行`。
 - **持久层与验收**：SQLite v12（`swarm_runs` / `swarm_interviews` + 索引、启动自愈 `running → aborted`、`topics.has_swarm` 同步）；`storage-maintenance.collectProtectedEntities` 纳入推演议题；备份 v3（向后兼容 v1/v2，按 baseline → fork → interviews 事务恢复）。推演视图禁用 `controls/Checkbox` 与 `controls/RangeSlider`，`GlassSlideToConfirm` 必须 `cursorLight={false} hint={false}`；`pnpm verify:r10` 覆盖空态 → 流式基准 → 回测 → 分叉 → 中止/预算 → 访谈 → 导出 → 双尺寸零 WebGL2 绘制。`src/mobile/` 继续冻结，应用版本保持 0.1.0。
+
+## R11 现行目标
+
+Stage R11 · 桌面可靠性收口
+
+基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
+
+SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。
