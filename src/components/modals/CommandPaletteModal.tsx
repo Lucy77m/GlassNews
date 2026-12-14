@@ -12,6 +12,7 @@ import {
   HelpCircle,
   Maximize2,
   Minimize2,
+  Newspaper,
   PanelRight,
   Plus,
   Radio,
@@ -20,8 +21,14 @@ import {
   Search,
   Settings,
 } from 'lucide-react'
-import type { BackendSearchHit } from '@/contracts/backend'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
+import type {
+  SearchDocKind,
+  SearchHit,
+  SearchQueryResult,
+  SearchScope,
+  SearchTimeRange,
+} from '@/contracts/r8'
 import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
 import { platformName } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
@@ -49,11 +56,40 @@ type CommandPaletteModalProps = {
   onToggleFocusMode: () => void
   onToggleRightRail: () => void
   onOpenContrast: () => void
+  onOpenBriefing?: () => void
   onOpenCapture: () => void
   onOpenExport: () => void
   onOpenSettings: () => void
   onOpenHelp: () => void
   onClose: () => void
+}
+
+const SCOPE_OPTIONS: Array<{ value: SearchScope; label: string }> = [
+  { value: 'all', label: '全部' },
+  { value: 'topics', label: '热点' },
+  { value: 'sources', label: '信源' },
+  { value: 'articles', label: '正文' },
+  { value: 'saved', label: '收藏' },
+  { value: 'highlights', label: '摘录' },
+  { value: 'github', label: 'GitHub' },
+  { value: 'debates', label: '辩论' },
+]
+
+const TIME_RANGE_OPTIONS: Array<{ value: SearchTimeRange; label: string }> = [
+  { value: 'all', label: '不限时间' },
+  { value: '24h', label: '24h' },
+  { value: '7d', label: '7天' },
+  { value: '30d', label: '30天' },
+]
+
+const KIND_LABELS: Record<SearchDocKind, string> = {
+  topic: '热点专题',
+  source: '信源条目',
+  article: '正文缓存',
+  saved: '收藏文章',
+  highlight: '高亮摘录',
+  github: 'GitHub',
+  debate: '观点碰撞',
 }
 
 type CommandGroupId = 'search' | 'topics' | 'views' | 'themes' | 'actions'
@@ -100,6 +136,7 @@ export function CommandPaletteModal({
   onToggleFocusMode,
   onToggleRightRail,
   onOpenContrast,
+  onOpenBriefing,
   onOpenCapture,
   onOpenExport,
   onOpenSettings,
@@ -109,8 +146,10 @@ export function CommandPaletteModal({
   const cardRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   const [query, setQuery] = useState('')
+  const [scope, setScope] = useState<SearchScope>('all')
+  const [timeRange, setTimeRange] = useState<SearchTimeRange>('all')
   const [highlightedIdx, setHighlightedIdx] = useState(0)
-  const [localHits, setLocalHits] = useState<BackendSearchHit[]>([])
+  const [searchResult, setSearchResult] = useState<SearchQueryResult | null>(null)
   const [searchingLocal, setSearchingLocal] = useState(false)
 
   useDialogFocus(cardRef, onClose)
@@ -121,60 +160,98 @@ export function CommandPaletteModal({
   useEffect(() => {
     const trimmed = query.trim()
     if (!trimmed) {
-      setLocalHits([])
+      setSearchResult(null)
       setSearchingLocal(false)
       return
     }
     let active = true
     setSearchingLocal(true)
     const timer = window.setTimeout(() => {
-      void getPlatformAdapter()
-        .backend.searchLocal({ query: trimmed, limit: 12 })
-        .then((hits) => {
-          if (active) setLocalHits(hits)
+      const adapter = getPlatformAdapter()
+      void adapter.search
+        .query({ query: trimmed, scope, timeRange, limit: 24 })
+        .then(async (res) => {
+          if (res.hits.length === 0 && res.totalIndexed === 0 && scope === 'all' && timeRange === 'all') {
+            const fallbackHits = await adapter.backend.searchLocal({ query: trimmed, limit: 12 })
+            if (!active) return
+            const mapped: SearchHit[] = fallbackHits.map((hit, idx) => ({
+              docId: `${hit.kind}:${hit.id}`,
+              kind: hit.kind === 'topic' ? 'topic' : hit.kind === 'article' ? 'article' : 'source',
+              entityId: hit.topicId ?? hit.id,
+              title: hit.title,
+              snippet: hit.snippet,
+              platform: hit.platform,
+              sourceLabel: hit.sourceLabel,
+              url: hit.url,
+              score: idx,
+            }))
+            setSearchResult({
+              query: trimmed,
+              mode: mapped.length > 0 ? 'like' : 'empty',
+              hits: mapped,
+              totalIndexed: mapped.length,
+              tookMs: res.tookMs,
+            })
+            return
+          }
+          if (active) setSearchResult(res)
         })
         .catch(() => {
-          if (active) setLocalHits([])
+          if (active) setSearchResult(null)
         })
         .finally(() => {
           if (active) setSearchingLocal(false)
         })
-    }, 120)
+    }, 100)
     return () => {
       active = false
       window.clearTimeout(timer)
     }
-  }, [query])
+  }, [query, scope, timeRange])
 
   const allItems = useMemo<CommandItem[]>(() => {
     const trimmedQuery = query.trim()
+    const hits = searchResult?.hits ?? []
     const searchItems: CommandItem[] = trimmedQuery
-      ? localHits.map((hit) => ({
-          id: `search-${hit.kind}-${hit.id}`,
-          group: 'search',
-          label: hit.title,
-          subtitle: `${hit.kind === 'topic' ? '热点专题' : hit.kind === 'article' ? '正文缓存' : hit.platform ? hit.sourceLabel || platformName(hit.platform) : '信源'} · ${hit.snippet}`,
-          keywords: `${trimmedQuery} ${hit.title} ${hit.snippet}`,
-          icon: FileSearch,
-          run: () => {
-            if (hit.kind === 'topic') {
-              onSelectCluster(hit.topicId ?? hit.id)
-              onSelectView('realtime')
-            } else if (hit.url && onSelectSource) {
-              onSelectSource({
-                url: hit.url,
-                title: hit.title,
-                platform: hit.platform,
-                sourceLabel: hit.sourceLabel,
-                topicId: hit.topicId,
-              })
-            } else if (hit.topicId) {
-              onSelectCluster(hit.topicId)
-              onSelectView('realtime')
-            }
-            onClose()
-          },
-        }))
+      ? hits.map((hit) => {
+          const kindLabel = KIND_LABELS[hit.kind]
+          const sourceText =
+            hit.sourceLabel ||
+            (hit.platform ? platformName(hit.platform as Platform) : kindLabel)
+          const prefix = hit.matchedTranslation
+            ? `${kindLabel} · 命中译文`
+            : sourceText !== kindLabel
+              ? `${kindLabel} · ${sourceText}`
+              : kindLabel
+          return {
+            id: `search-${hit.docId}`,
+            group: 'search',
+            label: hit.title,
+            subtitle: hit.snippet ? `${prefix} · ${hit.snippet}` : prefix,
+            keywords: `${trimmedQuery} ${hit.title} ${hit.snippet}`,
+            icon: FileSearch,
+            run: () => {
+              if (hit.kind === 'topic') {
+                onSelectCluster(hit.entityId)
+                onSelectView('realtime')
+              } else if (hit.kind === 'github') {
+                onSelectView('github')
+              } else if (hit.kind === 'debate') {
+                onSelectView('ai_desk')
+              } else if (hit.url && onSelectSource) {
+                onSelectSource({
+                  url: hit.url,
+                  title: hit.title,
+                  platform: hit.platform as Platform | undefined,
+                  sourceLabel: hit.sourceLabel,
+                })
+              } else if (hit.kind === 'saved' || hit.kind === 'highlight') {
+                onSelectView('watchlist')
+              }
+              onClose()
+            },
+          }
+        })
       : []
 
     const topicItems: CommandItem[] = clusters.slice(0, 24).map((cluster) => {
@@ -375,6 +452,22 @@ export function CommandPaletteModal({
             },
           ]
         : []),
+      ...(onOpenBriefing
+        ? [
+            {
+              id: 'action-briefing',
+              group: 'actions' as const,
+              label: '打开今日速览',
+              subtitle: '查看本地聚合的今日热点、提权词命中与 GitHub 新版速览',
+              keywords: 'briefing 今日速览 晨报 日报 简报',
+              icon: Newspaper,
+              run: () => {
+                onClose()
+                onOpenBriefing()
+              },
+            },
+          ]
+        : []),
       {
         id: 'action-capture',
         group: 'actions',
@@ -437,9 +530,10 @@ export function CommandPaletteModal({
     clusters,
     focusMode,
     isMac,
-    localHits,
     modKey,
+    networkMode,
     onClose,
+    onOpenBriefing,
     onOpenCapture,
     onOpenContrast,
     onOpenExport,
@@ -451,10 +545,12 @@ export function CommandPaletteModal({
     onSelectView,
     onSyncAll,
     onToggleFocusMode,
+    onToggleNetworkMode,
     onToggleRightRail,
     paperTheme,
     query,
     rightRailCollapsed,
+    searchResult,
     view,
   ])
 
@@ -558,7 +654,60 @@ export function CommandPaletteModal({
           {searchingLocal && (
             <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">检索中…</span>
           )}
+          {!searchingLocal && searchResult && query.trim().length > 0 && (
+            <span className="gn-meta shrink-0 rounded-[var(--r-pill)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[12px] text-[var(--ink-subtle)]">
+              {searchResult.mode === 'fts5' ? 'FTS5' : '精准'} · {searchResult.tookMs}ms
+            </span>
+          )}
           <kbd className="gn-kbd shrink-0">Esc</kbd>
+        </div>
+
+        <div
+          aria-label="检索范围与时间筛选"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-4 py-2"
+        >
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="检索范围">
+            {SCOPE_OPTIONS.map((opt) => {
+              const active = scope === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setScope(opt.value)}
+                  aria-pressed={active}
+                  className={cn(
+                    'cursor-pointer rounded-[var(--r-pill)] px-2.5 py-0.5 text-[12px] font-medium transition-colors',
+                    active
+                      ? 'bg-[var(--ink)] text-[var(--surface)]'
+                      : 'text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
+                  )}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex items-center gap-1" role="group" aria-label="时间范围">
+            {TIME_RANGE_OPTIONS.map((opt) => {
+              const active = timeRange === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setTimeRange(opt.value)}
+                  aria-pressed={active}
+                  className={cn(
+                    'cursor-pointer rounded-[var(--r-pill)] px-2 py-0.5 text-[12px] transition-colors',
+                    active
+                      ? 'border border-[var(--rule-strong)] bg-[var(--surface)] font-medium text-[var(--ink)]'
+                      : 'text-[var(--ink-subtle)] hover:text-[var(--ink)]',
+                  )}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <div

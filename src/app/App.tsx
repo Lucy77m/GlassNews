@@ -1855,6 +1855,7 @@ export default function App() {
                   setDrawer({ kind: 'contrast', clusterId: activeCluster.id })
                 }
               }}
+              onOpenBriefing={() => setBriefingOpen(true)}
               onOpenCapture={() => setQuickCaptureOpen(true)}
               onOpenExport={() => {
                 if (activeCluster) setExportOpen(true)

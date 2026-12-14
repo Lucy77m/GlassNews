@@ -1,0 +1,590 @@
+import type { DatabaseSync } from 'node:sqlite'
+import type {
+  SearchDocKind,
+  SearchHit,
+  SearchIndexStats,
+  SearchQueryInput,
+  SearchQueryResult,
+  SearchScope,
+  SearchTimeRange,
+} from '../../src/contracts/r8'
+import { getDatabase, type DbRow } from './database'
+
+export interface SearchIndexDocInput {
+  docId: string
+  kind: SearchDocKind
+  entityId: string
+  title: string
+  body?: string
+  tags?: string
+  translationText?: string
+  platform?: string
+  sourceLabel?: string
+  url?: string
+  publishedAt?: string
+  updatedAt?: string
+}
+
+const SCOPE_TO_KIND: Record<Exclude<SearchScope, 'all'>, SearchDocKind> = {
+  topics: 'topic',
+  sources: 'source',
+  articles: 'article',
+  saved: 'saved',
+  highlights: 'highlight',
+  github: 'github',
+  debates: 'debate',
+}
+
+const ALL_KINDS: SearchDocKind[] = [
+  'topic',
+  'source',
+  'article',
+  'saved',
+  'highlight',
+  'github',
+  'debate',
+]
+
+function parseJsonSafe<T>(raw: unknown, fallback: T): T {
+  if (typeof raw !== 'string' || !raw.trim()) return fallback
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
+function escapeFtsPhrase(token: string): string {
+  return `"${token.replace(/"/g, '""')}"`
+}
+
+function tokenizeQuery(raw: string): string[] {
+  return raw
+    .trim()
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 8)
+}
+
+function resolveTimeRangeCutoff(timeRange: SearchTimeRange | undefined, now: Date): string | null {
+  if (!timeRange || timeRange === 'all') return null
+  const hours = timeRange === '24h' ? 24 : timeRange === '7d' ? 24 * 7 : 24 * 30
+  return new Date(now.getTime() - hours * 3_600_000).toISOString()
+}
+
+function extractSnippet(text: string, tokens: string[], maxLen = 140): string {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if (!clean) return ''
+  const lower = clean.toLowerCase()
+  let hitPos = -1
+  for (const tok of tokens) {
+    const idx = lower.indexOf(tok.toLowerCase())
+    if (idx !== -1 && (hitPos === -1 || idx < hitPos)) {
+      hitPos = idx
+    }
+  }
+  if (hitPos === -1 || clean.length <= maxLen) {
+    return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean
+  }
+  const start = Math.max(0, hitPos - 36)
+  const end = Math.min(clean.length, start + maxLen)
+  const prefix = start > 0 ? '…' : ''
+  const suffix = end < clean.length ? '…' : ''
+  return `${prefix}${clean.slice(start, end)}${suffix}`
+}
+
+export function upsertSearchDoc(
+  doc: SearchIndexDocInput,
+  db: DatabaseSync = getDatabase(),
+): void {
+  const updatedAt = doc.updatedAt || new Date().toISOString()
+  const title = (doc.title || '').trim()
+  const body = (doc.body || '').trim().slice(0, 12_000)
+  const tags = (doc.tags || '').trim()
+  const translationText = (doc.translationText || '').trim().slice(0, 4_000)
+  const ftsBody = translationText ? `${body}\n${translationText}`.trim() : body
+
+  db.prepare(
+    `INSERT OR REPLACE INTO search_index_docs
+     (doc_id, kind, entity_id, title, body, tags, translation_text, platform, source_label, url, published_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    doc.docId,
+    doc.kind,
+    doc.entityId,
+    title,
+    body,
+    tags,
+    translationText,
+    doc.platform ?? null,
+    doc.sourceLabel ?? null,
+    doc.url ?? null,
+    doc.publishedAt ?? null,
+    updatedAt,
+  )
+
+  db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?').run(doc.docId)
+  db.prepare(
+    'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
+  ).run(doc.docId, title, ftsBody, tags)
+}
+
+export function deleteSearchDoc(docId: string, db: DatabaseSync = getDatabase()): void {
+  db.prepare('DELETE FROM search_index_docs WHERE doc_id = ?').run(docId)
+  db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?').run(docId)
+}
+
+/**
+ * Rebuilds the entire SQLite FTS5 trigram index across all 7 local entity tables:
+ * topics, sources, article_cache, saved articles, article_highlights, github_tracked_repos, debate_runs.
+ */
+export function rebuildSearchIndex(
+  db: DatabaseSync = getDatabase(),
+  options: { translationsByText?: Map<string, string>; now?: Date } = {},
+): SearchIndexStats {
+  const nowIso = (options.now ?? new Date()).toISOString()
+  const translations = options.translationsByText
+
+  const lookupTranslation = (text: string): string => {
+    if (!translations || !text.trim()) return ''
+    return translations.get(text.trim()) ?? ''
+  }
+
+  db.exec('BEGIN')
+  try {
+    db.exec('DELETE FROM search_index_docs; DELETE FROM search_index_fts;')
+
+    const insertDoc = db.prepare(
+      `INSERT OR REPLACE INTO search_index_docs
+       (doc_id, kind, entity_id, title, body, tags, translation_text, platform, source_label, url, published_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    const insertFts = db.prepare(
+      'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
+    )
+
+    const push = (doc: SearchIndexDocInput) => {
+      const title = (doc.title || '').trim()
+      const body = (doc.body || '').trim().slice(0, 12_000)
+      const tags = (doc.tags || '').trim()
+      const translationText = (doc.translationText || '').trim().slice(0, 4_000)
+      const ftsBody = translationText ? `${body}\n${translationText}`.trim() : body
+      insertDoc.run(
+        doc.docId,
+        doc.kind,
+        doc.entityId,
+        title,
+        body,
+        tags,
+        translationText,
+        doc.platform ?? null,
+        doc.sourceLabel ?? null,
+        doc.url ?? null,
+        doc.publishedAt ?? null,
+        doc.updatedAt || nowIso,
+      )
+      insertFts.run(doc.docId, title, ftsBody, tags)
+    }
+
+    // 1. topics
+    const topicRows = db
+      .prepare('SELECT id, headline, neutral_summary, tags_json, category, updated_at FROM topics')
+      .all() as DbRow[]
+    for (const row of topicRows) {
+      const id = String(row.id)
+      const headline = String(row.headline ?? '')
+      const tags = parseJsonSafe<string[]>(row.tags_json, []).join(' ')
+      push({
+        docId: `topic:${id}`,
+        kind: 'topic',
+        entityId: id,
+        title: headline,
+        body: String(row.neutral_summary ?? ''),
+        tags: `${tags} ${String(row.category ?? '')}`.trim(),
+        translationText: lookupTranslation(headline),
+        publishedAt: String(row.updated_at ?? nowIso),
+        updatedAt: String(row.updated_at ?? nowIso),
+      })
+    }
+
+    // 2. sources
+    const sourceRows = db
+      .prepare(
+        'SELECT id, url, platform, source_label, title, excerpt, published_at, captured_at FROM sources',
+      )
+      .all() as DbRow[]
+    for (const row of sourceRows) {
+      const id = String(row.id)
+      const title = String(row.title ?? '')
+      push({
+        docId: `source:${id}`,
+        kind: 'source',
+        entityId: id,
+        title,
+        body: String(row.excerpt ?? ''),
+        tags: `${String(row.platform ?? '')} ${String(row.source_label ?? '')}`.trim(),
+        translationText: lookupTranslation(title),
+        platform: String(row.platform ?? ''),
+        sourceLabel: row.source_label ? String(row.source_label) : undefined,
+        url: String(row.url ?? ''),
+        publishedAt: String(row.published_at ?? row.captured_at ?? nowIso),
+        updatedAt: String(row.captured_at ?? nowIso),
+      })
+    }
+
+    // 3. article_cache
+    const articleRows = db
+      .prepare(
+        "SELECT url_hash, url, title, site_name, plain_text, excerpt, published_at, fetched_at FROM article_cache WHERE status = 'ok'",
+      )
+      .all() as DbRow[]
+    for (const row of articleRows) {
+      const hash = String(row.url_hash)
+      const title = String(row.title ?? '')
+      push({
+        docId: `article:${hash}`,
+        kind: 'article',
+        entityId: hash,
+        title,
+        body: String(row.plain_text || row.excerpt || ''),
+        tags: String(row.site_name ?? ''),
+        translationText: lookupTranslation(title),
+        sourceLabel: row.site_name ? String(row.site_name) : undefined,
+        url: String(row.url ?? ''),
+        publishedAt: String(row.published_at || row.fetched_at || nowIso),
+        updatedAt: String(row.fetched_at ?? nowIso),
+      })
+    }
+
+    // 4. saved articles from workspace_state
+    const wsRow = db
+      .prepare('SELECT payload, updated_at FROM workspace_state WHERE id = 1')
+      .get() as DbRow | undefined
+    if (wsRow && typeof wsRow.payload === 'string') {
+      const ws = parseJsonSafe<{
+        savedArticles?: Array<{
+          url?: string
+          title?: string
+          excerpt?: string
+          tags?: string[]
+          note?: string
+          platform?: string
+          sourceLabel?: string
+          savedAt?: string
+        }>
+      }>(wsRow.payload, {})
+      for (const saved of ws.savedArticles ?? []) {
+        if (!saved?.url) continue
+        const tagsStr = Array.isArray(saved.tags) ? saved.tags.join(' ') : ''
+        const bodyParts = [saved.note?.trim(), saved.excerpt?.trim()].filter(Boolean).join('\n')
+        push({
+          docId: `saved:${saved.url}`,
+          kind: 'saved',
+          entityId: saved.url,
+          title: saved.title || saved.url,
+          body: bodyParts,
+          tags: tagsStr,
+          platform: saved.platform,
+          sourceLabel: saved.sourceLabel,
+          url: saved.url,
+          publishedAt: saved.savedAt || String(wsRow.updated_at ?? nowIso),
+          updatedAt: saved.savedAt || nowIso,
+        })
+      }
+    }
+
+    // 5. article_highlights
+    const hlRows = db
+      .prepare(
+        'SELECT id, article_url, article_title, platform, source_label, quote_text, note, color, created_at, updated_at FROM article_highlights',
+      )
+      .all() as DbRow[]
+    for (const row of hlRows) {
+      const id = String(row.id)
+      const body = [String(row.quote_text ?? ''), String(row.note ?? '')].filter(Boolean).join('\n')
+      push({
+        docId: `highlight:${id}`,
+        kind: 'highlight',
+        entityId: id,
+        title: String(row.article_title ?? ''),
+        body,
+        tags: String(row.color ?? ''),
+        platform: row.platform ? String(row.platform) : undefined,
+        sourceLabel: row.source_label ? String(row.source_label) : undefined,
+        url: String(row.article_url ?? ''),
+        publishedAt: String(row.created_at ?? nowIso),
+        updatedAt: String(row.updated_at ?? nowIso),
+      })
+    }
+
+    // 6. github_tracked_repos
+    try {
+      const ghRows = db
+        .prepare('SELECT key, repo_json, tags_json, note FROM github_tracked_repos')
+        .all() as DbRow[]
+      for (const row of ghRows) {
+        const key = String(row.key)
+        const repo = parseJsonSafe<{ name?: string; description?: string; language?: string; updatedAt?: string }>(
+          row.repo_json,
+          {},
+        )
+        const tags = parseJsonSafe<string[]>(row.tags_json, []).join(' ')
+        const fullName = repo.name || key
+        push({
+          docId: `github:${key}`,
+          kind: 'github',
+          entityId: key,
+          title: fullName,
+          body: [repo.description || '', String(row.note ?? '')].filter(Boolean).join('\n'),
+          tags: `${tags} ${repo.language ?? ''}`.trim(),
+          platform: 'github',
+          sourceLabel: 'GitHub',
+          url: `https://github.com/${fullName}`,
+          publishedAt: repo.updatedAt || nowIso,
+          updatedAt: nowIso,
+        })
+      }
+    } catch {
+      // ignore if table absent
+    }
+
+    // 7. debate_runs
+    try {
+      const debateRows = db
+        .prepare(
+          `SELECT d.id, d.topic_id, d.output_json, d.completed_at, d.started_at, t.headline
+           FROM debate_runs d
+           LEFT JOIN topics t ON t.id = d.topic_id
+           WHERE d.status = 'completed'`,
+        )
+        .all() as DbRow[]
+      for (const row of debateRows) {
+        const id = String(row.id)
+        const output = parseJsonSafe<{ summary?: string; verdict?: string }>(row.output_json, {})
+        push({
+          docId: `debate:${id}`,
+          kind: 'debate',
+          entityId: String(row.topic_id ?? id),
+          title: String(row.headline || `研判记录 ${id}`),
+          body: [output.summary || '', output.verdict || ''].filter(Boolean).join('\n'),
+          tags: 'debate 研判',
+          publishedAt: String(row.completed_at || row.started_at || nowIso),
+          updatedAt: String(row.completed_at || nowIso),
+        })
+      }
+    } catch {
+      // ignore if table absent
+    }
+
+    db.prepare(
+      "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('search_index_rebuilt_at', ?)",
+    ).run(nowIso)
+
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+
+  return getSearchIndexStats(db)
+}
+
+export function getSearchIndexStats(db: DatabaseSync = getDatabase()): SearchIndexStats {
+  const byKind: Record<SearchDocKind, number> = {
+    topic: 0,
+    source: 0,
+    article: 0,
+    saved: 0,
+    highlight: 0,
+    github: 0,
+    debate: 0,
+  }
+  const rows = db
+    .prepare('SELECT kind, COUNT(*) AS cnt FROM search_index_docs GROUP BY kind')
+    .all() as DbRow[]
+  let totalDocs = 0
+  for (const row of rows) {
+    const kind = String(row.kind) as SearchDocKind
+    const cnt = Number(row.cnt ?? 0)
+    if (ALL_KINDS.includes(kind)) {
+      byKind[kind] = cnt
+      totalDocs += cnt
+    }
+  }
+  const meta = db
+    .prepare("SELECT value FROM schema_meta WHERE key = 'search_index_rebuilt_at'")
+    .get() as DbRow | undefined
+
+  return {
+    totalDocs,
+    byKind,
+    lastRebuiltAt: typeof meta?.value === 'string' ? meta.value : undefined,
+  }
+}
+
+export function querySearchIndex(
+  input: SearchQueryInput,
+  db: DatabaseSync = getDatabase(),
+  now: Date = new Date(),
+): SearchQueryResult {
+  const startMs = Date.now()
+  const rawQuery = String(input.query ?? '').trim()
+  const limit = Math.min(60, Math.max(1, Math.floor(input.limit ?? 24)))
+
+  let stats = getSearchIndexStats(db)
+  if (stats.totalDocs === 0) {
+    // Lazy bootstrap if DB has underlying data
+    const hasData =
+      Number((db.prepare('SELECT COUNT(*) AS c FROM topics').get() as DbRow | undefined)?.c ?? 0) > 0 ||
+      Number((db.prepare('SELECT COUNT(*) AS c FROM sources').get() as DbRow | undefined)?.c ?? 0) > 0 ||
+      Number((db.prepare('SELECT COUNT(*) AS c FROM article_highlights').get() as DbRow | undefined)?.c ?? 0) > 0
+    if (hasData) {
+      stats = rebuildSearchIndex(db, { now })
+    }
+  }
+
+  if (!rawQuery) {
+    return {
+      query: '',
+      mode: 'empty',
+      hits: [],
+      totalIndexed: stats.totalDocs,
+      tookMs: Date.now() - startMs,
+    }
+  }
+
+  const tokens = tokenizeQuery(rawQuery)
+  if (tokens.length === 0) {
+    return {
+      query: rawQuery,
+      mode: 'empty',
+      hits: [],
+      totalIndexed: stats.totalDocs,
+      tookMs: Date.now() - startMs,
+    }
+  }
+
+  const kindFilter =
+    input.scope && input.scope !== 'all' ? SCOPE_TO_KIND[input.scope] : null
+  const cutoffIso = resolveTimeRangeCutoff(input.timeRange, now)
+  const canUseFts5 = tokens.every((tok) => tok.length >= 3)
+
+  const whereClauses: string[] = []
+  const filterParams: Array<string | number> = []
+  if (kindFilter) {
+    whereClauses.push('d.kind = ?')
+    filterParams.push(kindFilter)
+  }
+  if (cutoffIso) {
+    whereClauses.push('COALESCE(d.published_at, d.updated_at) >= ?')
+    filterParams.push(cutoffIso)
+  }
+
+  let rows: DbRow[] = []
+  let mode: 'fts5' | 'like' = canUseFts5 ? 'fts5' : 'like'
+
+  if (canUseFts5) {
+    const matchExpr = tokens.map(escapeFtsPhrase).join(' AND ')
+    const extraWhere = whereClauses.length > 0 ? `AND ${whereClauses.join(' AND ')}` : ''
+    try {
+      rows = db
+        .prepare(
+          `SELECT d.*, bm25(search_index_fts, 0.0, 4.0, 1.5, 2.0) AS rank_score
+           FROM search_index_fts f
+           JOIN search_index_docs d ON d.doc_id = f.doc_id
+           WHERE search_index_fts MATCH ? ${extraWhere}
+           ORDER BY rank_score ASC, COALESCE(d.published_at, d.updated_at) DESC
+           LIMIT ?`,
+        )
+        .all(matchExpr, ...filterParams, limit) as DbRow[]
+    } catch {
+      mode = 'like'
+    }
+  }
+
+  if (mode === 'like') {
+    const likeClauses: string[] = [...whereClauses]
+    const likeParams: Array<string | number> = [...filterParams]
+    for (const tok of tokens) {
+      const pattern = `%${tok.toLowerCase()}%`
+      likeClauses.push(
+        "(gn_casefold(d.title) LIKE ? OR gn_casefold(d.body) LIKE ? OR gn_casefold(d.tags) LIKE ? OR gn_casefold(d.translation_text) LIKE ?)",
+      )
+      likeParams.push(pattern, pattern, pattern, pattern)
+    }
+    const whereSql = likeClauses.length > 0 ? `WHERE ${likeClauses.join(' AND ')}` : ''
+    rows = db
+      .prepare(
+        `SELECT d.*, 0 AS rank_score
+         FROM search_index_docs d
+         ${whereSql}
+         ORDER BY COALESCE(d.published_at, d.updated_at) DESC
+         LIMIT ?`,
+      )
+      .all(...likeParams, limit * 2) as DbRow[]
+  }
+
+  const hits: SearchHit[] = rows.map((row) => {
+    const title = String(row.title ?? '')
+    const body = String(row.body ?? '')
+    const tags = String(row.tags ?? '')
+    const translationText = String(row.translation_text ?? '')
+
+    const titleLower = title.toLowerCase()
+    const bodyLower = body.toLowerCase()
+    const transLower = translationText.toLowerCase()
+
+    const matchedInOriginal = tokens.some(
+      (t) => titleLower.includes(t.toLowerCase()) || bodyLower.includes(t.toLowerCase()) || tags.toLowerCase().includes(t.toLowerCase()),
+    )
+    const matchedTranslation =
+      !matchedInOriginal &&
+      Boolean(translationText) &&
+      tokens.some((t) => transLower.includes(t.toLowerCase()))
+
+    const snippetSource = matchedTranslation
+      ? translationText
+      : body || title
+    const snippet = extractSnippet(snippetSource, tokens)
+
+    let score = 0
+    if (mode === 'fts5') {
+      // bm25 is negative (more negative = better match); convert to positive descending score
+      score = Math.max(0.1, -Number(row.rank_score ?? 0))
+    } else {
+      for (const tok of tokens) {
+        const tl = tok.toLowerCase()
+        if (titleLower.includes(tl)) score += 4
+        if (tags.toLowerCase().includes(tl)) score += 2
+        if (bodyLower.includes(tl) || transLower.includes(tl)) score += 1
+      }
+    }
+
+    return {
+      docId: String(row.doc_id),
+      kind: String(row.kind) as SearchDocKind,
+      entityId: String(row.entity_id),
+      title,
+      snippet,
+      ...(matchedTranslation ? { matchedTranslation: true } : {}),
+      ...(row.platform ? { platform: String(row.platform) } : {}),
+      ...(row.source_label ? { sourceLabel: String(row.source_label) } : {}),
+      ...(row.url ? { url: String(row.url) } : {}),
+      ...(row.published_at ? { publishedAt: String(row.published_at) } : {}),
+      score,
+    }
+  })
+
+  if (mode === 'like') {
+    hits.sort((a, b) => b.score - a.score)
+  }
+
+  return {
+    query: rawQuery,
+    mode,
+    hits: hits.slice(0, limit),
+    totalIndexed: stats.totalDocs,
+    tookMs: Date.now() - startMs,
+  }
+}

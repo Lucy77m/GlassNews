@@ -156,6 +156,9 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     ipcRenderer.on('alerts:batch', listener)
     return () => ipcRenderer.removeListener('alerts:batch', listener)
   },
+  searchQuery: (input: unknown) => ipcRenderer.invoke('search:query', input),
+  searchStats: () => ipcRenderer.invoke('search:stats'),
+  searchRebuild: () => ipcRenderer.invoke('search:rebuild'),
   backupExportFile: () => ipcRenderer.invoke('backup:export-file'),
   backupImportFile: () => ipcRenderer.invoke('backup:import-file'),
 })

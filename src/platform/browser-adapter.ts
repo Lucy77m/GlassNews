@@ -29,6 +29,9 @@ import type {
   OfflineSnapshotResult,
   ReadingProgress,
   SaveReadingProgressInput,
+  SearchIndexStats,
+  SearchQueryInput,
+  SearchQueryResult,
   UpdateHighlightInput,
   VaultDirectoryPickResult,
   VaultExportRequest,
@@ -350,6 +353,34 @@ export function createBrowserPlatformAdapter(
       async clear(): Promise<void> {},
       onBatch(_callback: (batch: AlertBatchEvent) => void): () => void {
         return () => {}
+      },
+    },
+    search: {
+      async query(input: SearchQueryInput): Promise<SearchQueryResult> {
+        return {
+          query: input.query,
+          mode: 'empty',
+          hits: [],
+          totalIndexed: 0,
+          tookMs: 0,
+        }
+      },
+      async stats(): Promise<SearchIndexStats> {
+        return {
+          totalDocs: 0,
+          byKind: {
+            topic: 0,
+            source: 0,
+            article: 0,
+            saved: 0,
+            highlight: 0,
+            github: 0,
+            debate: 0,
+          },
+        }
+      },
+      async rebuild(): Promise<SearchIndexStats> {
+        return this.stats()
       },
     },
     translation: {

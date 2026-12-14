@@ -41,6 +41,9 @@ import type {
   OfflineSnapshotResult,
   ReadingProgress,
   SaveReadingProgressInput,
+  SearchIndexStats,
+  SearchQueryInput,
+  SearchQueryResult,
   UpdateHighlightInput,
   VaultDirectoryPickResult,
   VaultExportRequest,
@@ -268,6 +271,26 @@ export function createElectronPlatformAdapter(
           return desktopApi.onAlertsBatch(callback)
         }
         return browserFallback.alerts.onBatch(callback)
+      },
+    },
+    search: {
+      async query(input: SearchQueryInput): Promise<SearchQueryResult> {
+        if (desktopApi.searchQuery) {
+          return desktopApi.searchQuery(input)
+        }
+        return browserFallback.search.query(input)
+      },
+      async stats(): Promise<SearchIndexStats> {
+        if (desktopApi.searchStats) {
+          return desktopApi.searchStats()
+        }
+        return browserFallback.search.stats()
+      },
+      async rebuild(): Promise<SearchIndexStats> {
+        if (desktopApi.searchRebuild) {
+          return desktopApi.searchRebuild()
+        }
+        return browserFallback.search.rebuild()
       },
     },
     translation: {

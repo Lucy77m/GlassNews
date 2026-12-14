@@ -20,7 +20,7 @@ import {
   GlassSlideToConfirm,
 } from '@/components/liquid-glass'
 import type { BackupImportResult, DesktopRuntimeCapabilities, StorageStats } from '@/env'
-import type { OfflineMediaStats } from '@/contracts/r8'
+import type { OfflineMediaStats, SearchIndexStats } from '@/contracts/r8'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
 import { useAppUpdater } from '@/lib/use-app-updater'
@@ -67,6 +67,8 @@ export function OpticsDiagnosticsSection({
   const [pruningStorage, setPruningStorage] = useState(false)
   const [offlineMediaStats, setOfflineMediaStats] = useState<OfflineMediaStats | null>(null)
   const [clearingOfflineMedia, setClearingOfflineMedia] = useState(false)
+  const [searchIndexStats, setSearchIndexStats] = useState<SearchIndexStats | null>(null)
+  const [rebuildingSearchIndex, setRebuildingSearchIndex] = useState(false)
   const [meta, setMeta] = useState<{
     appVersion: string
     electronVersion: string
@@ -99,6 +101,12 @@ export function OpticsDiagnosticsSection({
       .offlineMedia.getStats()
       .then((res) => {
         if (active) setOfflineMediaStats(res)
+      })
+      .catch(() => {})
+    void getPlatformAdapter()
+      .search.stats()
+      .then((res) => {
+        if (active) setSearchIndexStats(res)
       })
       .catch(() => {})
     return () => {
@@ -568,6 +576,39 @@ export function OpticsDiagnosticsSection({
             }}
           >
             {clearingOfflineMedia ? '正在清理…' : '清理离线配图'}
+          </EditorialButton>
+        </SettingRow>
+
+        <SettingRow
+          label="本地全文检索索引"
+          description={
+            searchIndexStats
+              ? `已索引 ${searchIndexStats.totalDocs} 条记录（热点 ${searchIndexStats.byKind.topic} · 信源 ${searchIndexStats.byKind.source} · 正文 ${searchIndexStats.byKind.article} · 收藏 ${searchIndexStats.byKind.saved} · 摘录 ${searchIndexStats.byKind.highlight} · GitHub ${searchIndexStats.byKind.github} · 辩论 ${searchIndexStats.byKind.debate}）。`
+              : '查看 SQLite FTS5 trigram 全库检索索引条数，或在异常时一键重建索引。'
+          }
+        >
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            disabled={rebuildingSearchIndex}
+            icon={<RefreshCw size={13} />}
+            onClick={() => {
+              setRebuildingSearchIndex(true)
+              void getPlatformAdapter()
+                .search.rebuild()
+                .then((stats) => {
+                  setSearchIndexStats(stats)
+                  onToast(`检索索引已重建，共收录 ${stats.totalDocs} 条本地记录`)
+                })
+                .catch(() => {
+                  onToast('重建检索索引失败，请稍后重试')
+                })
+                .finally(() => {
+                  setRebuildingSearchIndex(false)
+                })
+            }}
+          >
+            {rebuildingSearchIndex ? '正在重建…' : '重建检索索引'}
           </EditorialButton>
         </SettingRow>
       </section>

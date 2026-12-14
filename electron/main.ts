@@ -86,6 +86,13 @@ import {
   listRecentAlerts,
   type AlertEvaluationSettings,
 } from './backend/alerts'
+import {
+  deleteSearchDoc,
+  getSearchIndexStats,
+  querySearchIndex,
+  rebuildSearchIndex,
+  upsertSearchDoc,
+} from './backend/search-index'
 import { exportBackupWithDialog, importBackupWithDialog } from './backup-service'
 import { handleGitHubRequest } from './backend/github-explorer'
 import type { GitHubRequest } from '../src/contracts/github'
@@ -449,6 +456,11 @@ async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void
       clusters: result.clusters,
     })
     runLightweightRetentionPrune('post-sync')
+    try {
+      rebuildSearchIndex()
+    } catch (error) {
+      logger?.warn('post-sync search index rebuild failed', error)
+    }
     runPostSyncAlertCheck(rawSettings)
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
       mainWindow.webContents.send('backend:background-synced', {
@@ -938,15 +950,62 @@ if (gotSingleInstanceLock) {
       (_event, filter?: { articleUrl?: string; color?: HighlightColor; query?: string; limit?: number }) =>
         listHighlights(filter),
     )
-    ipcMain.handle('highlights:create', (_event, input: CreateHighlightInput) =>
-      createHighlight(input),
-    )
-    ipcMain.handle('highlights:update', (_event, input: UpdateHighlightInput) =>
-      updateHighlight(input),
-    )
-    ipcMain.handle('highlights:delete', (_event, id: unknown) =>
-      deleteHighlight(typeof id === 'string' ? id : ''),
-    )
+    ipcMain.handle('highlights:create', (_event, input: CreateHighlightInput) => {
+      const created = createHighlight(input)
+      try {
+        upsertSearchDoc({
+          docId: `highlight:${created.id}`,
+          kind: 'highlight',
+          entityId: created.id,
+          title: created.articleTitle || created.quoteText.slice(0, 60),
+          body: [created.quoteText, created.note].filter(Boolean).join('\n'),
+          tags: created.color,
+          platform: created.platform,
+          sourceLabel: created.sourceLabel || created.articleTitle || '高亮摘录',
+          url: created.articleUrl,
+          publishedAt: created.createdAt,
+          updatedAt: created.updatedAt,
+        })
+      } catch {
+        // ignore incremental search index errors
+      }
+      return created
+    })
+    ipcMain.handle('highlights:update', (_event, input: UpdateHighlightInput) => {
+      const updated = updateHighlight(input)
+      if (updated) {
+        try {
+          upsertSearchDoc({
+            docId: `highlight:${updated.id}`,
+            kind: 'highlight',
+            entityId: updated.id,
+            title: updated.articleTitle || updated.quoteText.slice(0, 60),
+            body: [updated.quoteText, updated.note].filter(Boolean).join('\n'),
+            tags: updated.color,
+            platform: updated.platform,
+            sourceLabel: updated.sourceLabel || updated.articleTitle || '高亮摘录',
+            url: updated.articleUrl,
+            publishedAt: updated.createdAt,
+            updatedAt: updated.updatedAt,
+          })
+        } catch {
+          // ignore incremental search index errors
+        }
+      }
+      return updated
+    })
+    ipcMain.handle('highlights:delete', (_event, id: unknown) => {
+      const targetId = typeof id === 'string' ? id : ''
+      const deleted = deleteHighlight(targetId)
+      if (deleted && targetId) {
+        try {
+          deleteSearchDoc(`highlight:${targetId}`)
+        } catch {
+          // ignore incremental search index errors
+        }
+      }
+      return deleted
+    })
 
     ipcMain.handle('reading-progress:get', (_event, articleUrl: unknown) =>
       getReadingProgress(typeof articleUrl === 'string' ? articleUrl : ''),
@@ -1066,6 +1125,18 @@ if (gotSingleInstanceLock) {
       clearAllAlerts()
       return true
     })
+
+    ipcMain.handle('search:query', (_event, input: unknown) => {
+      const payload = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+      return querySearchIndex({
+        query: typeof payload.query === 'string' ? payload.query : '',
+        scope: typeof payload.scope === 'string' ? (payload.scope as Parameters<typeof querySearchIndex>[0]['scope']) : undefined,
+        timeRange: typeof payload.timeRange === 'string' ? (payload.timeRange as Parameters<typeof querySearchIndex>[0]['timeRange']) : undefined,
+        limit: typeof payload.limit === 'number' ? payload.limit : undefined,
+      })
+    })
+    ipcMain.handle('search:stats', () => getSearchIndexStats())
+    ipcMain.handle('search:rebuild', () => rebuildSearchIndex())
 
     ipcMain.handle('backup:export-file', () => exportBackupWithDialog(mainWindow ?? undefined))
     ipcMain.handle('backup:import-file', async () => {

@@ -47,6 +47,9 @@ import type {
   OfflineSnapshotResult,
   ReadingProgress,
   SaveReadingProgressInput,
+  SearchIndexStats,
+  SearchQueryInput,
+  SearchQueryResult,
   UpdateHighlightInput,
   VaultDirectoryPickResult,
   VaultExportRequest,
@@ -209,6 +212,9 @@ export interface GlassNewsDesktopBridge {
   alertsDismiss?: (id: string) => Promise<AlertItem[]>
   alertsClear?: () => Promise<boolean>
   onAlertsBatch?: (callback: (batch: AlertBatchEvent) => void) => () => void
+  searchQuery?: (input: SearchQueryInput) => Promise<SearchQueryResult>
+  searchStats?: () => Promise<SearchIndexStats>
+  searchRebuild?: () => Promise<SearchIndexStats>
   backupExportFile?: () => Promise<BackupExportResult>
   backupImportFile?: () => Promise<BackupImportResult>
 }
@@ -269,6 +275,11 @@ export interface PlatformAdapter {
     dismiss(id: string): Promise<AlertItem[]>
     clear(): Promise<void>
     onBatch(callback: (batch: AlertBatchEvent) => void): () => void
+  }
+  search: {
+    query(input: SearchQueryInput): Promise<SearchQueryResult>
+    stats(): Promise<SearchIndexStats>
+    rebuild(): Promise<SearchIndexStats>
   }
   translation: {
     loadCache(): Promise<TranslationCacheStoreV1 | null>
