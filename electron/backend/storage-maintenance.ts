@@ -1,0 +1,447 @@
+import { app } from 'electron'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import { getDatabase, getDatabasePath, type DbRow } from './database'
+
+export interface StorageTableCounts {
+  sources: number
+  topics: number
+  articleCache: number
+  debateRuns: number
+  githubTrackedRepos: number
+  readItems: number
+}
+
+export interface StorageStats {
+  dbBytes: number
+  walBytes: number
+  shmBytes: number
+  translationCacheBytes: number
+  totalBytes: number
+  schemaVersion: number
+  counts: StorageTableCounts
+  lastPrunedAt?: string
+}
+
+export interface StoragePruneResult {
+  retentionDays: number
+  skipped: boolean
+  compacted: boolean
+  deletedSources: number
+  deletedTopics: number
+  deletedArticleCache: number
+  deletedGithubCache: number
+  deletedReadItems: number
+  freedBytes: number
+  executedAt: string
+}
+
+interface ProtectedEntities {
+  topicIds: Set<string>
+  sourceIds: Set<string>
+  urls: Set<string>
+  githubRepoKeys: Set<string>
+}
+
+let lastPrunedAtMemo: string | undefined
+
+function safeFileSize(filePath: string): number {
+  try {
+    if (!existsSync(filePath)) return 0
+    return statSync(filePath).size
+  } catch {
+    return 0
+  }
+}
+
+function safeTableCount(db: DatabaseSync, table: string): number {
+  try {
+    const row = db.prepare(`SELECT COUNT(*) AS cnt FROM ${table}`).get() as DbRow | undefined
+    return Number(row?.cnt ?? 0)
+  } catch {
+    return 0
+  }
+}
+
+function ingestWorkspacePayload(payload: unknown, target: ProtectedEntities): void {
+  if (!payload || typeof payload !== 'object') return
+  const ws = payload as Record<string, unknown>
+
+  // 1. trackings where status !== 'untracked' or pinned === true
+  const trackings = ws.trackings
+  if (trackings && typeof trackings === 'object') {
+    for (const [key, value] of Object.entries(trackings as Record<string, unknown>)) {
+      if (!value || typeof value !== 'object') continue
+      const item = value as Record<string, unknown>
+      const status = typeof item.status === 'string' ? item.status : 'untracked'
+      const pinned = item.pinned === true
+      if (status !== 'untracked' || pinned) {
+        if (typeof item.topicId === 'string' && item.topicId) {
+          target.topicIds.add(item.topicId)
+        }
+        if (key) target.topicIds.add(key)
+      }
+    }
+  }
+
+  // 2. customClusters
+  if (Array.isArray(ws.customClusters)) {
+    for (const cluster of ws.customClusters) {
+      if (!cluster || typeof cluster !== 'object') continue
+      const c = cluster as Record<string, unknown>
+      if (typeof c.id === 'string' && c.id) target.topicIds.add(c.id)
+      if (Array.isArray(c.sources)) {
+        for (const src of c.sources) {
+          if (!src || typeof src !== 'object') continue
+          const s = src as Record<string, unknown>
+          if (typeof s.id === 'string' && s.id) target.sourceIds.add(s.id)
+          if (typeof s.url === 'string' && s.url) target.urls.add(s.url)
+        }
+      }
+    }
+  }
+
+  // 3. savedArticles
+  if (Array.isArray(ws.savedArticles)) {
+    for (const article of ws.savedArticles) {
+      if (!article || typeof article !== 'object') continue
+      const a = article as Record<string, unknown>
+      if (typeof a.id === 'string' && a.id) target.sourceIds.add(a.id)
+      if (typeof a.url === 'string' && a.url) target.urls.add(a.url)
+      if (typeof a.clusterId === 'string' && a.clusterId) target.topicIds.add(a.clusterId)
+    }
+  }
+
+  // 4. capsules (prediction capsules)
+  if (Array.isArray(ws.capsules)) {
+    for (const capsule of ws.capsules) {
+      if (!capsule || typeof capsule !== 'object') continue
+      const cap = capsule as Record<string, unknown>
+      if (typeof cap.topicId === 'string' && cap.topicId) target.topicIds.add(cap.topicId)
+      if (typeof cap.clusterId === 'string' && cap.clusterId) target.topicIds.add(cap.clusterId)
+    }
+  }
+
+  // 5. appendedSourcesByCluster
+  const appended = ws.appendedSourcesByCluster
+  if (appended && typeof appended === 'object') {
+    for (const [clusterId, sources] of Object.entries(appended as Record<string, unknown>)) {
+      if (!Array.isArray(sources) || sources.length === 0) continue
+      target.topicIds.add(clusterId)
+      for (const src of sources) {
+        if (!src || typeof src !== 'object') continue
+        const s = src as Record<string, unknown>
+        if (typeof s.id === 'string' && s.id) target.sourceIds.add(s.id)
+        if (typeof s.url === 'string' && s.url) target.urls.add(s.url)
+      }
+    }
+  }
+}
+
+export function collectProtectedEntities(
+  db: DatabaseSync,
+  userDataDir?: string,
+): ProtectedEntities {
+  const result: ProtectedEntities = {
+    topicIds: new Set<string>(),
+    sourceIds: new Set<string>(),
+    urls: new Set<string>(),
+    githubRepoKeys: new Set<string>(),
+  }
+
+  // SQLite workspace_state table
+  try {
+    const wsRow = db
+      .prepare('SELECT payload FROM workspace_state WHERE id = 1')
+      .get() as DbRow | undefined
+    if (typeof wsRow?.payload === 'string' && wsRow.payload) {
+      ingestWorkspacePayload(JSON.parse(wsRow.payload), result)
+    }
+  } catch {
+    // Ignore malformed payload
+  }
+
+  // File-backed workspace.json (if present in userData)
+  try {
+    const resolvedDir = userDataDir ?? app.getPath('userData')
+    const wsFile = join(resolvedDir, 'workspace.json')
+    if (existsSync(wsFile)) {
+      const raw = readFileSync(wsFile, 'utf8')
+      ingestWorkspacePayload(JSON.parse(raw), result)
+    }
+  } catch {
+    // Ignore missing or malformed file
+  }
+
+  // debate_runs linked topics
+  try {
+    const debateRows = db.prepare('SELECT DISTINCT topic_id FROM debate_runs').all() as DbRow[]
+    for (const row of debateRows) {
+      if (typeof row.topic_id === 'string' && row.topic_id) {
+        result.topicIds.add(row.topic_id)
+      }
+    }
+  } catch {
+    // Ignore if table not present
+  }
+
+  // github_tracked_repos
+  try {
+    const ghRows = db.prepare('SELECT key FROM github_tracked_repos').all() as DbRow[]
+    for (const row of ghRows) {
+      if (typeof row.key === 'string' && row.key) {
+        result.githubRepoKeys.add(row.key.toLowerCase())
+      }
+    }
+  } catch {
+    // Ignore if table not present
+  }
+
+  // Expand protected topics -> their linked sources and source URLs
+  if (result.topicIds.size > 0) {
+    try {
+      const stmt = db.prepare(
+        'SELECT ts.source_id, s.url FROM topic_sources ts LEFT JOIN sources s ON s.id = ts.source_id WHERE ts.topic_id = ?',
+      )
+      for (const topicId of result.topicIds) {
+        const rows = stmt.all(topicId) as DbRow[]
+        for (const row of rows) {
+          if (typeof row.source_id === 'string' && row.source_id) {
+            result.sourceIds.add(row.source_id)
+          }
+          if (typeof row.url === 'string' && row.url) {
+            result.urls.add(row.url)
+          }
+        }
+      }
+    } catch {
+      // Ignore query errors
+    }
+  }
+
+  return result
+}
+
+function getDbFileBytes(dbPath: string): number {
+  return (
+    safeFileSize(dbPath) +
+    safeFileSize(`${dbPath}-wal`) +
+    safeFileSize(`${dbPath}-shm`)
+  )
+}
+
+export function getStorageStats(options?: {
+  db?: DatabaseSync
+  userDataDir?: string
+  dbPath?: string
+}): StorageStats {
+  const db = options?.db ?? getDatabase()
+  const resolvedUserData = options?.userDataDir ?? app.getPath('userData')
+  const dbPath = options?.dbPath ?? (options?.userDataDir ? join(options.userDataDir, 'glassnews.db') : getDatabasePath())
+
+  const dbBytes = safeFileSize(dbPath)
+  const walBytes = safeFileSize(`${dbPath}-wal`)
+  const shmBytes = safeFileSize(`${dbPath}-shm`)
+  const translationCacheBytes = safeFileSize(join(resolvedUserData, 'translations.json'))
+
+  let schemaVersion = 0
+  try {
+    const row = db
+      .prepare("SELECT value FROM schema_meta WHERE key = 'version'")
+      .get() as DbRow | undefined
+    schemaVersion = Number(row?.value ?? 0)
+  } catch {
+    schemaVersion = 0
+  }
+
+  return {
+    dbBytes,
+    walBytes,
+    shmBytes,
+    translationCacheBytes,
+    totalBytes: dbBytes + walBytes + shmBytes + translationCacheBytes,
+    schemaVersion,
+    counts: {
+      sources: safeTableCount(db, 'sources'),
+      topics: safeTableCount(db, 'topics'),
+      articleCache: safeTableCount(db, 'article_cache'),
+      debateRuns: safeTableCount(db, 'debate_runs'),
+      githubTrackedRepos: safeTableCount(db, 'github_tracked_repos'),
+      readItems: safeTableCount(db, 'read_items'),
+    },
+    lastPrunedAt: lastPrunedAtMemo,
+  }
+}
+
+export function pruneExpiredData(
+  retentionDays: number,
+  options?: {
+    compact?: boolean
+    nowMs?: number
+    db?: DatabaseSync
+    userDataDir?: string
+    dbPath?: string
+  },
+): StoragePruneResult {
+  const db = options?.db ?? getDatabase()
+  const compact = Boolean(options?.compact)
+  const nowMs = options?.nowMs ?? Date.now()
+  const executedAt = new Date(nowMs).toISOString()
+  const dbPath =
+    options?.dbPath ??
+    (options?.userDataDir ? join(options.userDataDir, 'glassnews.db') : getDatabasePath())
+
+  const beforeBytes = getDbFileBytes(dbPath)
+
+  // Retention = 0 means "永久" (never delete expired rows)
+  if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
+    if (compact) {
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
+      db.exec('VACUUM;')
+    }
+    const afterBytes = getDbFileBytes(dbPath)
+    lastPrunedAtMemo = executedAt
+    return {
+      retentionDays: 0,
+      skipped: !compact,
+      compacted: compact,
+      deletedSources: 0,
+      deletedTopics: 0,
+      deletedArticleCache: 0,
+      deletedGithubCache: 0,
+      deletedReadItems: 0,
+      freedBytes: Math.max(0, beforeBytes - afterBytes),
+      executedAt,
+    }
+  }
+
+  const protectedEntities = collectProtectedEntities(db, options?.userDataDir)
+  const cutoffMs = nowMs - retentionDays * 86_400_000
+  const cutoffIso = new Date(cutoffMs).toISOString()
+  const readRetentionDays = Math.max(retentionDays, 90)
+  const readCutoffIso = new Date(nowMs - readRetentionDays * 86_400_000).toISOString()
+
+  let deletedSources = 0
+  let deletedTopics = 0
+  let deletedArticleCache = 0
+  let deletedGithubCache = 0
+  let deletedReadItems = 0
+
+  db.exec('BEGIN')
+  try {
+    // 1. Delete expired unprotected sources (cascades topic_sources)
+    const expiredSources = db
+      .prepare('SELECT id, url FROM sources WHERE COALESCE(captured_at, published_at) < ?')
+      .all(cutoffIso) as DbRow[]
+    const deleteSourceStmt = db.prepare('DELETE FROM sources WHERE id = ?')
+    for (const row of expiredSources) {
+      const id = String(row.id ?? '')
+      const url = String(row.url ?? '')
+      if (!id) continue
+      if (protectedEntities.sourceIds.has(id) || (url && protectedEntities.urls.has(url))) {
+        continue
+      }
+      const res = deleteSourceStmt.run(id)
+      deletedSources += Number(res.changes ?? 0)
+    }
+
+    // 2. Delete orphan unprotected topics
+    const orphanTopics = db
+      .prepare(
+        `SELECT id FROM topics
+         WHERE updated_at < ?
+           AND id NOT IN (SELECT DISTINCT topic_id FROM topic_sources)`,
+      )
+      .all(cutoffIso) as DbRow[]
+    const deleteTopicStmt = db.prepare('DELETE FROM topics WHERE id = ?')
+    for (const row of orphanTopics) {
+      const id = String(row.id ?? '')
+      if (!id || protectedEntities.topicIds.has(id)) continue
+      const res = deleteTopicStmt.run(id)
+      deletedTopics += Number(res.changes ?? 0)
+    }
+
+    // 3. Delete expired unprotected article_cache not referenced by surviving sources
+    const survivingSourceUrls = new Set<string>(
+      (db.prepare('SELECT DISTINCT url FROM sources').all() as DbRow[])
+        .map((r) => String(r.url ?? ''))
+        .filter(Boolean),
+    )
+    const expiredCache = db
+      .prepare('SELECT url_hash, url FROM article_cache WHERE fetched_at < ?')
+      .all(cutoffIso) as DbRow[]
+    const deleteCacheStmt = db.prepare('DELETE FROM article_cache WHERE url_hash = ?')
+    for (const row of expiredCache) {
+      const urlHash = String(row.url_hash ?? '')
+      const url = String(row.url ?? '')
+      if (!urlHash) continue
+      if (url && (protectedEntities.urls.has(url) || survivingSourceUrls.has(url))) {
+        continue
+      }
+      const res = deleteCacheStmt.run(urlHash)
+      deletedArticleCache += Number(res.changes ?? 0)
+    }
+
+    // 4. Delete expired untracked GitHub caches
+    try {
+      const listRes = db
+        .prepare('DELETE FROM github_list_cache WHERE fetched_at < ?')
+        .run(cutoffMs)
+      deletedGithubCache += Number(listRes.changes ?? 0)
+
+      for (const table of ['github_readme_cache', 'github_releases_cache'] as const) {
+        const rows = db
+          .prepare(`SELECT key FROM ${table} WHERE fetched_at < ?`)
+          .all(cutoffMs) as DbRow[]
+        const delStmt = db.prepare(`DELETE FROM ${table} WHERE key = ?`)
+        for (const row of rows) {
+          const key = String(row.key ?? '')
+          if (!key || protectedEntities.githubRepoKeys.has(key.toLowerCase())) continue
+          const res = delStmt.run(key)
+          deletedGithubCache += Number(res.changes ?? 0)
+        }
+      }
+    } catch {
+      // GitHub cache tables may not exist in older test schemas
+    }
+
+    // 5. Prune read_items older than max(retentionDays, 90) days
+    try {
+      const readRes = db
+        .prepare('DELETE FROM read_items WHERE read_at < ?')
+        .run(readCutoffIso)
+      deletedReadItems += Number(readRes.changes ?? 0)
+    } catch {
+      // read_items table may not exist in older test schemas
+    }
+
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+
+  if (compact) {
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
+    db.exec('VACUUM;')
+  } else {
+    db.exec('PRAGMA optimize;')
+  }
+
+  const afterBytes = getDbFileBytes(dbPath)
+  lastPrunedAtMemo = executedAt
+
+  return {
+    retentionDays,
+    skipped: false,
+    compacted: compact,
+    deletedSources,
+    deletedTopics,
+    deletedArticleCache,
+    deletedGithubCache,
+    deletedReadItems,
+    freedBytes: Math.max(0, beforeBytes - afterBytes),
+    executedAt,
+  }
+}

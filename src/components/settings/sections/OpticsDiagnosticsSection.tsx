@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Copy, Download, ExternalLink, RefreshCw, RotateCw, ShieldOff, Trash2, Upload } from 'lucide-react'
+import {
+  Copy,
+  Database,
+  Download,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  RefreshCw,
+  RotateCw,
+  ShieldOff,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import {
   GlassButtonGroup,
@@ -7,7 +19,7 @@ import {
   GlassButtonGroupSeparator,
   GlassSlideToConfirm,
 } from '@/components/liquid-glass'
-import type { DesktopRuntimeCapabilities } from '@/env'
+import type { DesktopRuntimeCapabilities, StorageStats } from '@/env'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
 import { useAppUpdater } from '@/lib/use-app-updater'
@@ -46,6 +58,8 @@ export function OpticsDiagnosticsSection({
   const cachedTranslationCount = Object.keys(translationState.cache.entries).length
   const updater = useAppUpdater()
   const [capabilities, setCapabilities] = useState<DesktopRuntimeCapabilities | null>(null)
+  const [storageStats, setStorageStats] = useState<StorageStats | null>(null)
+  const [pruningStorage, setPruningStorage] = useState(false)
   const [meta, setMeta] = useState<{
     appVersion: string
     electronVersion: string
@@ -67,6 +81,11 @@ export function OpticsDiagnosticsSection({
     if (desktop?.getRuntimeCapabilities) {
       void desktop.getRuntimeCapabilities().then((res) => {
         if (active) setCapabilities(res)
+      })
+    }
+    if (desktop?.storage?.getStats) {
+      void desktop.storage.getStats().then((res) => {
+        if (active) setStorageStats(res)
       })
     }
     return () => {
@@ -353,6 +372,119 @@ export function OpticsDiagnosticsSection({
               { value: 'on', label: '含预览版' },
             ]}
           />
+        </SettingRow>
+      </section>
+
+      <section aria-label="本地存储与保留期">
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+          本地存储与保留期
+        </h2>
+
+        <SettingRow
+          label="新闻与缓存保留期"
+          description="超期的普通热点、正文缓存与未追踪仓库缓存会自动清理；已追踪议题、收藏文章、复盘记录、研判记录与已追踪仓库始终受保护。"
+          modified={settings.storage.retentionDays !== DEFAULT_SETTINGS.storage.retentionDays}
+          onReset={() =>
+            updateSettings((prev) => ({
+              ...prev,
+              storage: { ...prev.storage, retentionDays: DEFAULT_SETTINGS.storage.retentionDays },
+            }))
+          }
+        >
+          <SegmentedControl
+            ariaLabel="新闻与缓存保留期"
+            value={String(settings.storage.retentionDays)}
+            onChange={(next) => {
+              const parsed = Number(next) as 0 | 7 | 14 | 30 | 90
+              updateSettings((prev) => ({
+                ...prev,
+                storage: { ...prev.storage, retentionDays: parsed },
+              }))
+            }}
+            options={[
+              { value: '7', label: '7 天' },
+              { value: '14', label: '14 天' },
+              { value: '30', label: '30 天' },
+              { value: '90', label: '90 天' },
+              { value: '0', label: '永久' },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="本地数据占用与维护"
+          description={
+            storageStats
+              ? `当前总计 ${(storageStats.totalBytes / (1024 * 1024)).toFixed(2)} MB（数据库 ${(storageStats.dbBytes / (1024 * 1024)).toFixed(2)} MB · 信息源 ${storageStats.counts.sources} 条 · 议题 ${storageStats.counts.topics} 个 · 正文缓存 ${storageStats.counts.articleCache} 篇 · 已读 ${storageStats.counts.readItems} 条）`
+              : '查看本地数据库占用，或手动清理过期缓存并整理数据库空间。'
+          }
+        >
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              disabled={pruningStorage}
+              icon={<Database size={13} />}
+              onClick={() => {
+                const storageApi = getPlatformAdapter().desktop?.storage
+                if (!storageApi) {
+                  onToast('当前运行环境暂不支持本地数据库整理')
+                  return
+                }
+                setPruningStorage(true)
+                void storageApi
+                  .pruneNow(settings.storage.retentionDays)
+                  .then(({ prune, stats }) => {
+                    setStorageStats(stats)
+                    const totalDeleted =
+                      prune.deletedSources +
+                      prune.deletedTopics +
+                      prune.deletedArticleCache +
+                      prune.deletedGithubCache +
+                      prune.deletedReadItems
+                    onToast(
+                      totalDeleted > 0
+                        ? `已清理 ${totalDeleted} 条过期记录并整理数据库`
+                        : '数据库已完成整理，暂无过期记录需要清理',
+                    )
+                  })
+                  .catch(() => {
+                    onToast('整理数据库失败，请稍后重试')
+                  })
+                  .finally(() => {
+                    setPruningStorage(false)
+                  })
+              }}
+            >
+              {pruningStorage ? '正在整理…' : '立即清理并整理数据库'}
+            </EditorialButton>
+
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              icon={<FolderOpen size={13} />}
+              onClick={() => {
+                const desktop = getPlatformAdapter().desktop
+                if (!desktop?.openUserDataDir) return
+                void desktop.openUserDataDir()
+              }}
+            >
+              打开本地数据目录
+            </EditorialButton>
+
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              icon={<FileText size={13} />}
+              onClick={() => {
+                const desktop = getPlatformAdapter().desktop
+                if (!desktop?.openLogsDir) return
+                void desktop.openLogsDir()
+              }}
+            >
+              打开日志目录
+            </EditorialButton>
+          </div>
         </SettingRow>
       </section>
 

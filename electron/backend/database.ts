@@ -9,11 +9,11 @@ export type DbRow = Record<string, unknown>
 
 let database: DatabaseSync | null = null
 
-function databasePath(): string {
+export function getDatabasePath(): string {
   return join(app.getPath('userData'), 'glassnews.db')
 }
 
-function migrate(databaseInstance: DatabaseSync): void {
+export function migrateDatabase(databaseInstance: DatabaseSync): void {
   databaseInstance.exec('BEGIN')
   try {
     databaseInstance.exec(`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS feeds (id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT, enabled INTEGER NOT NULL DEFAULT 1, last_synced_at TEXT, last_error TEXT); CREATE TABLE IF NOT EXISTS sources (id TEXT PRIMARY KEY, url TEXT NOT NULL, platform TEXT NOT NULL, region TEXT NOT NULL, detected_lang TEXT, title TEXT NOT NULL, excerpt TEXT NOT NULL, author_handle TEXT, published_at TEXT NOT NULL, captured_at TEXT NOT NULL, engagement_score REAL NOT NULL DEFAULT 0, sentiment TEXT NOT NULL, content_hash TEXT NOT NULL UNIQUE, raw_payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topics (id TEXT PRIMARY KEY, headline TEXT NOT NULL, neutral_summary TEXT NOT NULL, domain_theme TEXT, tags_json TEXT NOT NULL, heat_index REAL NOT NULL, temperature_gap_score REAL NOT NULL, temperature_gap_label TEXT NOT NULL, sparkline_json TEXT NOT NULL, has_debate INTEGER NOT NULL DEFAULT 0, has_swarm INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topic_sources (topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE, PRIMARY KEY (topic_id, source_id)); CREATE TABLE IF NOT EXISTS workspace_state (id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL, updated_at TEXT NOT NULL);`)
@@ -92,6 +92,18 @@ function migrate(databaseInstance: DatabaseSync): void {
     }
     reclassifyV7(databaseInstance)
     if (v6Check < 8) migrateGitHub(databaseInstance)
+    const v9Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v9Check < 9) {
+      databaseInstance.exec(`
+        CREATE TABLE IF NOT EXISTS read_items (
+          item_key TEXT PRIMARY KEY,
+          kind TEXT NOT NULL,
+          read_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_read_items_read_at ON read_items(read_at DESC);
+      `)
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '9')").run()
+    }
     databaseInstance.exec('COMMIT')
   } catch (error) {
     databaseInstance.exec('ROLLBACK')
@@ -114,13 +126,13 @@ function ensureColumn(
 
 export function getDatabase(): DatabaseSync {
   if (database) return database
-  const path = databasePath()
+  const path = getDatabasePath()
   const dir = dirname(path)
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   database = new DatabaseSync(path)
   database.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
   database.function('gn_casefold', { deterministic: true, directOnly: true }, (value) => String(value).toLowerCase())
-  try { migrate(database) } catch (error) { closeDatabase(); throw error }
+  try { migrateDatabase(database) } catch (error) { closeDatabase(); throw error }
   return database
 }
 

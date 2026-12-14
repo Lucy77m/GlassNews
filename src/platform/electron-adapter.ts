@@ -351,6 +351,29 @@ export function createElectronPlatformAdapter(
               desktopApi.onUpdaterState ? desktopApi.onUpdaterState(callback) : () => {},
           }
         : undefined,
+      storage: desktopApi.storageGetStats
+        ? {
+            getStats: () => desktopApi.storageGetStats!(),
+            pruneNow: (retentionDays) =>
+              desktopApi.storagePruneNow
+                ? desktopApi.storagePruneNow(retentionDays)
+                : desktopApi.storageGetStats!().then((stats) => ({
+                    prune: {
+                      retentionDays: retentionDays ?? 30,
+                      skipped: true,
+                      compacted: false,
+                      deletedSources: 0,
+                      deletedTopics: 0,
+                      deletedArticleCache: 0,
+                      deletedGithubCache: 0,
+                      deletedReadItems: 0,
+                      freedBytes: 0,
+                      executedAt: new Date().toISOString(),
+                    },
+                    stats,
+                  })),
+          }
+        : undefined,
       github: desktopApi.github,
       readerWeb: desktopApi.readerWebOpen
         ? {

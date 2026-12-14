@@ -79,6 +79,44 @@ export interface AppUpdaterState {
   checkedAt?: string
 }
 
+export interface StorageTableCounts {
+  sources: number
+  topics: number
+  articleCache: number
+  debateRuns: number
+  githubTrackedRepos: number
+  readItems: number
+}
+
+export interface StorageStats {
+  dbBytes: number
+  walBytes: number
+  shmBytes: number
+  translationCacheBytes: number
+  totalBytes: number
+  schemaVersion: number
+  counts: StorageTableCounts
+  lastPrunedAt?: string
+}
+
+export interface StoragePruneResult {
+  retentionDays: number
+  skipped: boolean
+  compacted: boolean
+  deletedSources: number
+  deletedTopics: number
+  deletedArticleCache: number
+  deletedGithubCache: number
+  deletedReadItems: number
+  freedBytes: number
+  executedAt: string
+}
+
+export interface StoragePruneResponse {
+  prune: StoragePruneResult
+  stats: StorageStats
+}
+
 import type { BackendCaptureInput, BackendCaptureResult, BackendDebateRun, BackendSyncResult, BackendSyncStatus, FeedSubscription, ReaderWebBounds, ReaderWebState } from './contracts/backend'
 import type { TopicCluster } from './contracts/glassnews'
 
@@ -156,6 +194,8 @@ interface GlassNewsDesktopApi {
   updaterInstall?: () => Promise<boolean>
   updaterOpenDownloadPage?: () => Promise<boolean>
   onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
+  storageGetStats?: () => Promise<StorageStats>
+  storagePruneNow?: (retentionDays?: number) => Promise<StoragePruneResponse>
 }
 
 interface Window {

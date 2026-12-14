@@ -67,6 +67,7 @@ import {
   createUpdaterService,
   type UpdaterService,
 } from './updater-service'
+import { getStorageStats, pruneExpiredData } from './backend/storage-maintenance'
 
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.glassnews.app')
@@ -86,6 +87,7 @@ let logger: MainLogger | null = null
 let activeCaptureShortcut = 'CommandOrControl+Shift+G'
 let isQuitting = false
 let backgroundSyncTimer: ReturnType<typeof setInterval> | null = null
+let startupPruneTimer: ReturnType<typeof setTimeout> | null = null
 let backgroundSyncInFlight = false
 let currentCloseBehavior: 'tray' | 'quit' = 'tray'
 let currentTrayHintShown = false
@@ -102,6 +104,43 @@ function readUpdateSettingsFields(rawSettings: unknown): {
   return {
     autoCheckOnStartup: typeof updates.autoCheckOnStartup === 'boolean' ? updates.autoCheckOnStartup : true,
     includePrerelease: Boolean(updates.includePrerelease),
+  }
+}
+
+function readStorageSettingsFields(rawSettings: unknown): {
+  retentionDays: 0 | 7 | 14 | 30 | 90
+  autoPruneOnStartup: boolean
+} {
+  const root = asRecord(rawSettings)
+  const storage = asRecord(root.storage)
+  const rawDays = storage.retentionDays
+  const retentionDays: 0 | 7 | 14 | 30 | 90 =
+    rawDays === 0 || rawDays === 7 || rawDays === 14 || rawDays === 30 || rawDays === 90
+      ? rawDays
+      : 30
+  return {
+    retentionDays,
+    autoPruneOnStartup:
+      typeof storage.autoPruneOnStartup === 'boolean' ? storage.autoPruneOnStartup : true,
+  }
+}
+
+function runLightweightRetentionPrune(reason: string): void {
+  try {
+    const { retentionDays } = readStorageSettingsFields(readStoredSettings())
+    if (retentionDays <= 0) return
+    const result = pruneExpiredData(retentionDays, { compact: false })
+    if (
+      result.deletedSources > 0 ||
+      result.deletedTopics > 0 ||
+      result.deletedArticleCache > 0 ||
+      result.deletedGithubCache > 0 ||
+      result.deletedReadItems > 0
+    ) {
+      logger?.info(`storage prune (${reason})`, result)
+    }
+  } catch (error) {
+    logger?.warn(`storage prune (${reason}) failed`, error)
   }
 }
 
@@ -291,6 +330,7 @@ async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void
       totalImported: result.totalImported,
       clusters: result.clusters,
     })
+    runLightweightRetentionPrune('post-sync')
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
       mainWindow.webContents.send('backend:background-synced', {
         syncedAt: result.syncedAt,
@@ -585,6 +625,14 @@ if (gotSingleInstanceLock) {
     createMainWindow(stored)
     configureBackgroundSyncScheduler(stored)
 
+    const initialStorage = readStorageSettingsFields(stored)
+    if (initialStorage.autoPruneOnStartup && initialStorage.retentionDays > 0) {
+      startupPruneTimer = setTimeout(() => {
+        startupPruneTimer = null
+        runLightweightRetentionPrune('startup')
+      }, 45_000)
+    }
+
     trayService = createTrayService({
       resolveIconPath: resolveAppIconPath,
       callbacks: {
@@ -744,6 +792,18 @@ if (gotSingleInstanceLock) {
     ipcMain.handle('updater:download', () => updaterService?.downloadUpdate() ?? null)
     ipcMain.handle('updater:install', () => updaterService?.installUpdate() ?? false)
     ipcMain.handle('updater:open-download-page', () => updaterService?.openDownloadPage() ?? false)
+
+    ipcMain.handle('storage:stats', () => getStorageStats())
+    ipcMain.handle('storage:prune-now', (_event, retentionDaysOverride?: unknown) => {
+      const configured = readStorageSettingsFields(readStoredSettings()).retentionDays
+      const retentionDays =
+        typeof retentionDaysOverride === 'number' && Number.isFinite(retentionDaysOverride)
+          ? retentionDaysOverride
+          : configured
+      const prune = pruneExpiredData(retentionDays, { compact: true })
+      const stats = getStorageStats()
+      return { prune, stats }
+    })
 
     ipcMain.handle('settings:get', () => readStoredSettings())
 
@@ -968,6 +1028,10 @@ if (gotSingleInstanceLock) {
     if (backgroundSyncTimer) {
       clearInterval(backgroundSyncTimer)
       backgroundSyncTimer = null
+    }
+    if (startupPruneTimer) {
+      clearTimeout(startupPruneTimer)
+      startupPruneTimer = null
     }
     windowStateTracker?.flushSync()
     windowStateTracker?.dispose()

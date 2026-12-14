@@ -124,4 +124,6 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     ipcRenderer.on('updater:state', listener)
     return () => ipcRenderer.removeListener('updater:state', listener)
   },
+  storageGetStats: () => ipcRenderer.invoke('storage:stats'),
+  storagePruneNow: (retentionDays?: number) => ipcRenderer.invoke('storage:prune-now', retentionDays),
 })

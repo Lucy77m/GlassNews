@@ -43,6 +43,8 @@ import type {
   DesktopModelProbeResult,
   DesktopOllamaProbeResult,
   DesktopRuntimeCapabilities,
+  StoragePruneResponse,
+  StorageStats,
 } from '@/env'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 
@@ -152,6 +154,8 @@ export interface GlassNewsDesktopBridge {
   updaterInstall?: () => Promise<boolean>
   updaterOpenDownloadPage?: () => Promise<boolean>
   onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
+  storageGetStats?: () => Promise<StorageStats>
+  storagePruneNow?: (retentionDays?: number) => Promise<StoragePruneResponse>
 }
 
 export interface PlatformAdapter {
@@ -247,6 +251,10 @@ export interface PlatformAdapter {
       install(): Promise<boolean>
       openDownloadPage(): Promise<boolean>
       onState(callback: (state: AppUpdaterState) => void): () => void
+    }
+    storage?: {
+      getStats(): Promise<StorageStats>
+      pruneNow(retentionDays?: number): Promise<StoragePruneResponse>
     }
     readerWeb?: {
       open(url: string, bounds: ReaderWebBounds): Promise<ReaderWebState>
