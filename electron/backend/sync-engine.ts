@@ -9,8 +9,10 @@ import type { AdapterContext } from './sources/types'
 import { normalizeUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
 import { loadMatchCandidates, saveSource, updateMetrics, getBackendTopicDetail } from './topic-store'
 import { writeSnapshot } from './snapshots'
+import type { CandidateIndex } from './clustering'
 
 const SYNC_CONCURRENCY_LIMIT = 6
+type BatchCandidates = { current?: CandidateIndex }
 
 export function listBackendFeeds(): FeedSubscription[] {
   return (db().prepare("SELECT feeds.*, (SELECT COUNT(*) FROM sources WHERE platform='rss' AND source_label=feeds.title) AS item_count FROM feeds ORDER BY url").all() as DbRow[]).map((row) => ({
@@ -49,7 +51,7 @@ export async function refreshBackendTopic(
 export async function syncBackendFeed(
   url: string,
   meta?: FeedSyncMeta,
-  options: { bypassCooldown?: boolean; fetchImpl?: FetchLike; timeoutMs?: number; retries?: number } = {},
+  options: { bypassCooldown?: boolean; fetchImpl?: FetchLike; timeoutMs?: number; retries?: number; batch?: BatchCandidates } = {},
 ): Promise<BackendSyncResult> {
   const normalized = url.trim()
   if (!normalized) {
@@ -104,7 +106,7 @@ export async function syncBackendFeed(
       let imported = 0
       const affected = new Set<string>()
       const nowIso = new Date().toISOString()
-      const candidates = loadMatchCandidates()
+      const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
       for (const [idx, entry] of entries.entries()) {
         const result = saveSource(
           sourceFromEntry(entry, canonical, nowIso, meta, idx + 1),
@@ -127,6 +129,7 @@ export async function syncBackendFeed(
       return { ...empty(), ...telemetry, imported, updated: entries.length - imported }
     })
   } catch (error) {
+    if (options.batch) options.batch.current = undefined
     const message = error instanceof Error ? error.message : '订阅同步失败'
     const result = { ...empty(), ...classifyNetError(error, httpStatus), ok: false, latencyMs: Date.now() - started, error: message }
     recordSourceHealth(target, result)
@@ -172,7 +175,7 @@ export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAda
 
 export async function syncBackendAdapter(
   adapterId: Platform,
-  options: AdapterContext & { sensitivity?: number; bypassCooldown?: boolean } = {},
+  options: AdapterContext & { sensitivity?: number; bypassCooldown?: boolean; batch?: BatchCandidates } = {},
 ): Promise<BackendAdapterSyncResult> {
   const started = Date.now()
   const adapter = getAdapterById(adapterId)
@@ -208,7 +211,7 @@ export async function syncBackendAdapter(
     return savePublisherBatch(() => {
       let imported = 0
       const affectedTopics = new Set<string>()
-      const candidates = loadMatchCandidates()
+      const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
       for (const raw of rawItems.slice(0, 60)) {
         const source = sourceFromRawItem(
           raw,
@@ -246,6 +249,7 @@ export async function syncBackendAdapter(
       }
     })
   } catch (error) {
+    if (options.batch) options.batch.current = undefined
     const message = error instanceof Error ? error.message : `${adapter.label} 同步失败`
     const durationMs = Date.now() - started
     const result = { ...empty, ...classifyNetError(error, httpStatus), ok: false, durationMs, latencyMs: durationMs, error: message }
@@ -279,12 +283,13 @@ export async function syncBackendAll(
     }
   }
   // Share one six-slot queue. Slow adapters must not block the first RSS request.
+  const batch: BatchCandidates = {}
   const tasks = [
     ...targets.map(adapter => () => syncBackendAdapter(adapter.id, {
       fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs,
-      retries: options.retries, now: options.now, sensitivity,
+      retries: options.retries, now: options.now, sensitivity, batch,
     })),
-    ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, options)),
+    ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, { ...options, batch })),
   ]
   const results = await runWithConcurrency(tasks, SYNC_CONCURRENCY_LIMIT, async task => await task())
   const settled = results.filter((r): r is BackendAdapterSyncResult => 'adapterId' in r)

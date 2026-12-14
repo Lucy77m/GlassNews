@@ -5,6 +5,7 @@ import { type FetchLike } from './backend/net-client'
 
 export { parseFeedXml } from './backend/feed-parser'
 export { probeBackendSources } from './backend/source-health'
+export { reclusterRecentTopics } from './backend/recluster'
 export {
   initializeBackend,
   readBackendWorkspace,

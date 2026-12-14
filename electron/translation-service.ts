@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { serializeFileOperation, writeAtomicFile } from './atomic-file'
 import { app } from 'electron'
-import { existsSync, readFileSync, renameSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { readDecryptedCredential } from './settings-service'
 import { getBackendFetch } from './backend/net-client'
@@ -195,6 +195,23 @@ export function loadTranslationsByTextMap(customFilePath?: string): Map<string, 
     // Non-fatal: never block search index rebuild if translation cache is unreadable
   }
   return result
+}
+
+let localTranslationIndex: { path: string; mtimeMs: number; size: number; value: Map<string, string> } | undefined
+
+export function loadLocalTranslationIndex(): ReadonlyMap<string, string> {
+  try {
+    const path = getTranslationsPath()
+    const { mtimeMs, size } = statSync(path)
+    if (localTranslationIndex?.path === path && localTranslationIndex.mtimeMs === mtimeMs &&
+      localTranslationIndex.size === size) return localTranslationIndex.value
+    const value = loadTranslationsByTextMap(path)
+    localTranslationIndex = { path, mtimeMs, size, value }
+    return value
+  } catch {
+    localTranslationIndex = undefined
+    return new Map()
+  }
 }
 
 export function writeStoredTranslationCache(data: unknown): Promise<void> {

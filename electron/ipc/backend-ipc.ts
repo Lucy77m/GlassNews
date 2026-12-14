@@ -10,14 +10,11 @@ import { clearStoredTranslationCache, executeTranslationBatch, readStoredTransla
 import type { MainIpcContext } from './types'
 import { probeBackendSources } from '../backend/source-health'
 import { sanitizeReclusterOptions, sanitizeSourceProbe } from './r9-inputs'
+import { reclusterRecentTopics } from '../backend/recluster'
 
 export function registerBackendIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backend:probe-sources', (_event, request: unknown) => probeBackendSources(sanitizeSourceProbe(request)))
-  ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => ({
-    ok: false, windowHours: sanitizeReclusterOptions(input).windowHours,
-    scannedSources: 0, topicsBefore: 0, topicsAfter: 0, mergedTopics: 0, protectedTopics: 0, durationMs: 0,
-    error: '本地热点重算引擎尚未就绪。',
-  }))
+  ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => reclusterRecentTopics(sanitizeReclusterOptions(input)))
   ipcMain.handle('backend:clusters', () => listBackendClusters())
 
   ipcMain.handle('backend:feeds', () => listBackendFeeds())

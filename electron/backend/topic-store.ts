@@ -2,46 +2,64 @@ import { detectCultureSubtags } from '../../src/lib/culture-subtags'
 import type { BackendCaptureInput, BackendCaptureResult, BackendTopicDetail } from '../../src/contracts/backend'
 import type { SourceItem, TopicCluster, TopicDomainTheme } from '../../src/contracts/glassnews'
 import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
-import { categoryToDomainTheme, computeClusterHeat, computeSparkline, inferTopicCategory, pickBestMatchingTopic } from './clustering'
+import { CandidateIndex, categoryToDomainTheme, computeClusterHeat, computeSparkline, inferTopicCategory, type ClusterMatchCandidate, type ClusterMatchSource } from './clustering'
+import { stripWireBoilerplate } from './clustering-ontology'
+import { loadLocalTranslationIndex } from '../translation-service'
 import { type DbRow } from './database'
 import { getAdapterById } from './sources/registry'
 import type { SourceCategory } from './sources/types'
 import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, publishedAt, parseAiTagsJson, sourceFromRow, db } from './source-utils'
 import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
 
-export function loadMatchCandidates() {
-  const database = db()
-  const rows = database
-    .prepare('SELECT id, headline, neutral_summary, updated_at FROM topics ORDER BY updated_at DESC, id ASC')
-    .all() as DbRow[]
-  const urlRows = database
-    .prepare('SELECT ts.topic_id, s.url FROM topic_sources ts JOIN sources s ON s.id = ts.source_id')
-    .all() as DbRow[]
-  const urlsByTopic = new Map<string, string[]>()
-  for (const urlRow of urlRows) {
-    const tid = String(urlRow.topic_id)
-    const list = urlsByTopic.get(tid) ?? []
-    list.push(String(urlRow.url))
-    urlsByTopic.set(tid, list)
+export function clusterMatchSource(source: SourceItem): ClusterMatchSource {
+  return {
+    title: source.title, excerpt: source.excerpt, publishedAt: source.publishedAt,
+    url: source.url, publisher: source.sourceLabel || source.platform,
   }
-  return rows.map((row) => ({
-    id: String(row.id),
-    headline: String(row.headline),
-    neutralSummary: String(row.neutral_summary),
-    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
-    sourceUrls: urlsByTopic.get(String(row.id)) ?? [],
-  }))
+}
+
+export function loadMatchCandidates(windowHours = 72, now = Date.now(), includeIds: ReadonlySet<string> = new Set()) {
+  const database = db()
+  const since = new Date(now - windowHours * 3_600_000).toISOString()
+  const candidates = new Map<string, ClusterMatchCandidate & { id: string; representatives: ClusterMatchSource[]; sourceUrls: string[] }>()
+  const read = (row: DbRow) => {
+    const id = String(row.id)
+    let match = candidates.get(id)
+    if (!match) {
+      match = { id, headline: String(row.headline), neutralSummary: String(row.neutral_summary),
+        updatedAt: String(row.updated_at), sourceUrls: [], representatives: [] }
+      candidates.set(id, match)
+    }
+    if (!row.url) return
+    match.sourceUrls.push(String(row.url))
+    const publisher = String(row.source_label || row.platform || '')
+    if (match.representatives.length < 4 && !match.representatives.some((item) => item.publisher === publisher)) {
+      match.representatives.push({ publisher, title: String(row.title), excerpt: String(row.excerpt),
+        publishedAt: String(row.published_at), url: String(row.url) })
+    }
+  }
+  const query = `SELECT t.id, t.headline, t.neutral_summary, t.updated_at, s.url, s.title, s.excerpt,
+      s.platform, s.source_label, s.published_at
+    FROM topics t LEFT JOIN topic_sources ts ON ts.topic_id = t.id
+    LEFT JOIN sources s ON s.id = ts.source_id`
+  const order = 'ORDER BY t.updated_at DESC, t.id ASC, s.published_at DESC, s.id ASC'
+  for (const row of database.prepare(`${query} WHERE t.updated_at >= ? ${order}`).iterate(since)) read(row)
+  const loadProtected = database.prepare(`${query} WHERE t.id = ? ${order}`)
+  for (const id of includeIds) {
+    if (!candidates.has(id)) for (const row of loadProtected.iterate(id)) read(row)
+  }
+  return new CandidateIndex([...candidates.values()], loadLocalTranslationIndex(), windowHours)
 }
 
 type MatchCandidates = ReturnType<typeof loadMatchCandidates>
 
-function ensureTopicForSource(source: SourceItem, sensitivity: number, candidates: MatchCandidates): string {
+export function ensureTopicForSource(source: SourceItem, sensitivity: number, candidates: MatchCandidates): string {
   const database = db()
-  const best = pickBestMatchingTopic(source, candidates, sensitivity)
+  const best = candidates.match(clusterMatchSource(source), sensitivity)
   if (best) return best.id
 
   const basis = `${source.title} ${source.excerpt}`
-  const id = `topic_${hash(`${source.platform}|${basis}`)}`
+  const id = `topic_${hash(`${source.platform}|${source.id}|${basis}`)}`
   const category = source.category ?? inferTopicCategory(basis, 'hot')
   const aiMeta = detectAiCircleMetadata(basis, category)
   const isAiRelated = Boolean(source.isAiRelated || category === 'ai' || aiMeta.isAiRelated)
@@ -56,7 +74,7 @@ function ensureTopicForSource(source: SourceItem, sensitivity: number, candidate
     )
     .run(
       id,
-      source.title,
+      stripWireBoilerplate(source.title) || source.title,
       source.excerpt,
       theme ?? null,
       category,
@@ -68,8 +86,8 @@ function ensureTopicForSource(source: SourceItem, sensitivity: number, candidate
       JSON.stringify([computeClusterHeat([source])]),
       new Date().toISOString(),
     )
-  candidates.unshift({ id, headline: source.title, neutralSummary: source.excerpt,
-    updatedAt: source.publishedAt, sourceUrls: [] })
+  candidates.upsert({ id, headline: source.title, neutralSummary: source.excerpt,
+    updatedAt: source.publishedAt, sourceUrls: [source.url], representatives: [clusterMatchSource(source)] })
   return id
 }
 
@@ -180,8 +198,26 @@ export function saveSource(
     .prepare('INSERT OR IGNORE INTO topic_sources(topic_id, source_id) VALUES (?, ?)')
     .run(topicId, effectiveSourceId)
 
-  batch?.find(candidate => candidate.id === topicId)?.sourceUrls.push(source.url)
+  batch?.appendSource(topicId, clusterMatchSource(source))
   return { inserted: !existingId, topicId }
+}
+
+const SHORT_HEADLINE_PLATFORMS = new Set(['weibo', 'douyin', 'baidu', 'googletrends'])
+
+export function selectRepresentativeSource(sources: SourceItem[]): SourceItem | undefined {
+  const chinese = sources.filter((source) => source.region === 'cn')
+  const candidates = chinese.length && chinese.length < sources.length ? chinese : sources
+  const quality = (source: SourceItem) => {
+    const cleaned = stripWireBoilerplate(source.title)
+    const chinese = /[\u3400-\u9fff]/.test(cleaned)
+    const inRange = chinese ? cleaned.length >= 12 && cleaned.length <= 48 : cleaned.length >= 28 && cleaned.length <= 110
+    const fullText = source.articleCached || source.platform === 'rss' || getAdapterById(source.platform)?.hasFullText
+    return (inRange ? 5 : 0) + (fullText ? 3 : 0) -
+      (SHORT_HEADLINE_PLATFORMS.has(source.platform) ? 4 : 0) - (cleaned !== source.title.trim() ? 4 : 0)
+  }
+  return [...candidates].sort((a, b) => quality(b) - quality(a) ||
+    (a.sourceRank ?? 999) - (b.sourceRank ?? 999) ||
+    Date.parse(b.publishedAt) - Date.parse(a.publishedAt) || a.id.localeCompare(b.id))[0]
 }
 
 export function updateMetrics(topicId: string): void {
@@ -200,9 +236,7 @@ export function updateMetrics(topicId: string): void {
   const enAvg = avg(en)
   const gap = hasCrossLang ? Math.round(Math.abs(cnAvg - enAvg) * 100) : 0
   const heat = computeClusterHeat(sources)
-  const leadSource = hasCrossLang
-    ? [...cn].sort((a, b) => (a.sourceRank ?? 999) - (b.sourceRank ?? 999) || b.engagementScore - a.engagementScore)[0] ?? latest
-    : latest
+  const leadSource = selectRepresentativeSource(sources) ?? latest
   const gapLabel = !hasCrossLang
     ? '等待更多中英文信号'
     : gap >= 25
@@ -242,7 +276,7 @@ export function updateMetrics(topicId: string): void {
        WHERE id = ?`,
     )
     .run(
-      leadSource.title,
+      stripWireBoilerplate(leadSource.title) || leadSource.title,
       leadSource.excerpt,
       theme ?? null,
       JSON.stringify([...new Set(sources.flatMap(s => s.cultureTags ?? []))]),

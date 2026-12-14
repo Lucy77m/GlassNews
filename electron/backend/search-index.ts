@@ -236,7 +236,7 @@ export function rebuildSearchIndex(
     return translations.get(text.trim()) ?? ''
   }
 
-  db.exec('BEGIN')
+  db.exec('SAVEPOINT gn_rebuild_search_index')
   try {
     db.exec('DELETE FROM search_index_docs; DELETE FROM search_index_fts;')
 
@@ -509,9 +509,9 @@ export function rebuildSearchIndex(
       "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('search_index_rebuilt_at', ?)",
     ).run(nowIso)
 
-    db.exec('COMMIT')
+    db.exec('RELEASE SAVEPOINT gn_rebuild_search_index')
   } catch (error) {
-    db.exec('ROLLBACK')
+    db.exec('ROLLBACK TO SAVEPOINT gn_rebuild_search_index; RELEASE SAVEPOINT gn_rebuild_search_index;')
     throw error
   }
 

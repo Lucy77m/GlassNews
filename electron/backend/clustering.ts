@@ -5,223 +5,10 @@ import type {
 } from '../../src/contracts/glassnews'
 import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
 import type { SourceCategory } from './sources/types'
+import { EN_STOP_WORDS, ZH_STOP_BIGRAMS, ENTITY_MATCHERS, FACET_MATCHERS, normalizeClusteringText } from './clustering-ontology'
 
 const CLUSTER_WINDOW_MS = 48 * 60 * 60 * 1000
 const DEFAULT_SIMILARITY_THRESHOLD = 0.24
-
-const EN_STOP_WORDS = new Set([
-  'the',
-  'and',
-  'for',
-  'with',
-  'from',
-  'this',
-  'that',
-  'after',
-  'about',
-  'into',
-  'over',
-  'under',
-  'will',
-  'have',
-  'has',
-  'are',
-  'was',
-  'were',
-  'been',
-  'more',
-  'than',
-  'when',
-  'what',
-  'where',
-  'which',
-  'http',
-  'https',
-  'www',
-  'com',
-  'html',
-  'news',
-  'new',
-  'says',
-  'said',
-])
-
-const ZH_STOP_BIGRAMS = new Set([
-  '我们',
-  '你们',
-  '他们',
-  '以及',
-  '一个',
-  '正在',
-  '将会',
-  '今日',
-  '今天',
-  '最新',
-  '消息',
-  '报道',
-  '表示',
-  '目前',
-  '已经',
-  '可以',
-  '如何',
-  '什么',
-  '怎么',
-  '为什么',
-  '进行',
-  '相关',
-  '情况',
-  '发布',
-  '回应',
-  '关注',
-  '引发',
-  '热议',
-])
-
-type BilingualConcept = {
-  id: string
-  enAliases: string[]
-  zhAliases: string[]
-}
-
-const BILINGUAL_ENTITY_GROUPS: BilingualConcept[] = [
-  { id: 'kanye', enAliases: ["kanye","ye"], zhAliases: ["侃爷","坎耶","kanye"] },
-  { id: 'taylor swift', enAliases: ["taylor swift"], zhAliases: ["泰勒斯威夫特","霉霉","taylor swift"] },
-  { id: 'nba', enAliases: ["nba"], zhAliases: ["美职篮","nba"] },
-  { id: 'fifa', enAliases: ["fifa"], zhAliases: ["国际足联","fifa"] },
-  { id: 'oscar', enAliases: ["oscar"], zhAliases: ["奥斯卡","oscar"] },
-  { id: 'grammy', enAliases: ["grammy"], zhAliases: ["格莱美","grammy"] },
-  { id: 'netflix', enAliases: ["netflix"], zhAliases: ["网飞","netflix"] },
-  { id: 'disney', enAliases: ["disney"], zhAliases: ["迪士尼","disney"] },
-  { id: 'steam', enAliases: ["steam"], zhAliases: ["蒸汽平台","steam"] },
-  { id: 'openai', enAliases: ['openai'], zhAliases: ['openai'] },
-  { id: 'gpt', enAliases: ['gpt', 'gpt-4', 'gpt-5', 'gpt-6', 'chatgpt'], zhAliases: ['chatgpt', 'gpt'] },
-  { id: 'anthropic', enAliases: ['anthropic'], zhAliases: ['anthropic'] },
-  { id: 'claude', enAliases: ['claude'], zhAliases: ['claude'] },
-  { id: 'deepseek', enAliases: ['deepseek'], zhAliases: ['深度求索', 'deepseek'] },
-  { id: 'kimi', enAliases: ['kimi', 'moonshot'], zhAliases: ['kimi', '月之暗面'] },
-  { id: 'xai', enAliases: ['xai', 'x.ai'], zhAliases: ['xai'] },
-  { id: 'deepmind', enAliases: ['deepmind', 'google deepmind'], zhAliases: ['deepmind', '深度思维'] },
-  { id: 'huggingface', enAliases: ['huggingface', 'hugging face'], zhAliases: ['hugging face', 'huggingface'] },
-  { id: 'zhipu', enAliases: ['zhipu', 'glm'], zhAliases: ['智谱', 'glm'] },
-  { id: 'minimax', enAliases: ['minimax'], zhAliases: ['minimax'] },
-  { id: 'gemini', enAliases: ['gemini'], zhAliases: ['gemini'] },
-  { id: 'qwen', enAliases: ['qwen'], zhAliases: ['通义千问', '千问', 'qwen'] },
-  { id: 'llama', enAliases: ['llama'], zhAliases: ['llama'] },
-  { id: 'sora', enAliases: ['sora'], zhAliases: ['sora'] },
-  { id: 'grok', enAliases: ['grok'], zhAliases: ['grok'] },
-  { id: 'mistral', enAliases: ['mistral'], zhAliases: ['mistral'] },
-  { id: 'cursor', enAliases: ['cursor'], zhAliases: ['cursor'] },
-  { id: 'copilot', enAliases: ['copilot'], zhAliases: ['copilot'] },
-  { id: 'nvidia', enAliases: ['nvidia'], zhAliases: ['英伟达', 'nvidia'] },
-  { id: 'blackwell', enAliases: ['blackwell', 'b200', 'gb200'], zhAliases: ['blackwell', 'b200', 'gb200'] },
-  { id: 'amd', enAliases: ['amd'], zhAliases: ['超威', 'amd'] },
-  { id: 'intel', enAliases: ['intel'], zhAliases: ['英特尔', 'intel'] },
-  { id: 'tsmc', enAliases: ['tsmc'], zhAliases: ['台积电', 'tsmc'] },
-  { id: 'asml', enAliases: ['asml'], zhAliases: ['阿斯麦', 'asml'] },
-  { id: 'qualcomm', enAliases: ['qualcomm', 'snapdragon'], zhAliases: ['高通', '骁龙'] },
-  { id: 'samsung', enAliases: ['samsung'], zhAliases: ['三星'] },
-  { id: 'apple', enAliases: ['apple'], zhAliases: ['苹果'] },
-  { id: 'iphone', enAliases: ['iphone'], zhAliases: ['iphone'] },
-  { id: 'ios', enAliases: ['ios'], zhAliases: ['ios'] },
-  { id: 'microsoft', enAliases: ['microsoft'], zhAliases: ['微软'] },
-  { id: 'google', enAliases: ['google', 'alphabet'], zhAliases: ['谷歌'] },
-  { id: 'android', enAliases: ['android'], zhAliases: ['安卓'] },
-  { id: 'meta', enAliases: ['meta'], zhAliases: ['meta'] },
-  { id: 'amazon', enAliases: ['amazon', 'aws'], zhAliases: ['亚马逊'] },
-  { id: 'tesla', enAliases: ['tesla'], zhAliases: ['特斯拉'] },
-  { id: 'spacex', enAliases: ['spacex', 'starship'], zhAliases: ['spacex', '星舰'] },
-  { id: 'starlink', enAliases: ['starlink'], zhAliases: ['星链'] },
-  { id: 'netflix', enAliases: ['netflix'], zhAliases: ['奈飞'] },
-  { id: 'boeing', enAliases: ['boeing'], zhAliases: ['波音'] },
-  { id: 'airbus', enAliases: ['airbus'], zhAliases: ['空客'] },
-  { id: 'huawei', enAliases: ['huawei', 'harmonyos'], zhAliases: ['华为', '鸿蒙'] },
-  { id: 'xiaomi', enAliases: ['xiaomi', 'su7'], zhAliases: ['小米', 'su7'] },
-  { id: 'bytedance', enAliases: ['bytedance', 'douyin'], zhAliases: ['字节跳动', '字节', '抖音'] },
-  { id: 'tiktok', enAliases: ['tiktok'], zhAliases: ['tiktok'] },
-  { id: 'alibaba', enAliases: ['alibaba'], zhAliases: ['阿里巴巴', '阿里'] },
-  { id: 'tencent', enAliases: ['tencent', 'wechat'], zhAliases: ['腾讯', '微信'] },
-  { id: 'baidu', enAliases: ['baidu'], zhAliases: ['百度'] },
-  { id: 'byd', enAliases: ['byd'], zhAliases: ['比亚迪'] },
-  { id: 'catl', enAliases: ['catl'], zhAliases: ['宁德时代'] },
-  { id: 'nio', enAliases: ['nio'], zhAliases: ['蔚来'] },
-  { id: 'dji', enAliases: ['dji'], zhAliases: ['大疆'] },
-  { id: 'unitree', enAliases: ['unitree'], zhAliases: ['宇树'] },
-  { id: 'github', enAliases: ['github'], zhAliases: ['github'] },
-  { id: 'linux', enAliases: ['linux'], zhAliases: ['linux'] },
-  { id: 'rust', enAliases: ['rust'], zhAliases: ['rust'] },
-  { id: 'python', enAliases: ['python'], zhAliases: ['python'] },
-  { id: 'typescript', enAliases: ['typescript'], zhAliases: ['typescript'] },
-  { id: 'kubernetes', enAliases: ['kubernetes', 'k8s'], zhAliases: ['kubernetes', 'k8s'] },
-  { id: 'sqlite', enAliases: ['sqlite'], zhAliases: ['sqlite'] },
-  { id: 'ollama', enAliases: ['ollama'], zhAliases: ['ollama'] },
-  { id: 'musk', enAliases: ['musk', 'elon musk'], zhAliases: ['马斯克'] },
-  { id: 'altman', enAliases: ['altman', 'sam altman'], zhAliases: ['奥特曼', '奥尔特曼'] },
-  { id: 'huang', enAliases: ['jensen huang'], zhAliases: ['黄仁勋'] },
-  { id: 'cook', enAliases: ['tim cook'], zhAliases: ['库克'] },
-  { id: 'trump', enAliases: ['trump'], zhAliases: ['特朗普', '川普'] },
-  { id: 'fed', enAliases: ['federal reserve', 'the fed', 'fomc', 'jerome powell'], zhAliases: ['美联储', '鲍威尔'] },
-  { id: 'pboc', enAliases: ['pboc', 'central bank'], zhAliases: ['央行'] },
-  { id: 'eu', enAliases: ['european union', 'eu'], zhAliases: ['欧盟'] },
-  { id: 'bitcoin', enAliases: ['bitcoin', 'btc'], zhAliases: ['比特币'] },
-  { id: 'ethereum', enAliases: ['ethereum'], zhAliases: ['以太坊'] },
-  { id: 'nasdaq', enAliases: ['nasdaq'], zhAliases: ['纳斯达克'] },
-  { id: 'sp500', enAliases: ['s&p 500', 's&p500'], zhAliases: ['标普500', '标普'] },
-  { id: 'oil', enAliases: ['crude oil', 'brent', 'oil tankers', 'oil price'], zhAliases: ['原油', '油价', '油轮'] },
-  { id: 'hormuz', enAliases: ['hormuz'], zhAliases: ['霍尔木兹'] },
-  { id: 'iran', enAliases: ['iran'], zhAliases: ['伊朗'] },
-  { id: 'nintendo', enAliases: ['nintendo', 'switch 2'], zhAliases: ['任天堂', 'switch 2'] },
-  { id: 'sony', enAliases: ['sony', 'playstation'], zhAliases: ['索尼', 'playstation'] },
-  { id: 'rivian', enAliases: ['rivian'], zhAliases: ['rivian'] },
-]
-
-const BILINGUAL_FACET_GROUPS: BilingualConcept[] = [
-  { id: 'open-source', enAliases: ['open-source', 'open source', 'open-weight', 'open weights'], zhAliases: ['开源'] },
-  { id: 'tariff', enAliases: ['tariff', 'tariffs'], zhAliases: ['关税'] },
-  { id: 'rate', enAliases: ['rate cut', 'rate cuts', 'interest rate', 'interest rates', 'rate hike'], zhAliases: ['降息', '加息', '利率', '降准'] },
-  { id: 'earnings', enAliases: ['earnings', 'revenue', 'quarterly', 'profit'], zhAliases: ['财报', '营收', '净利润', '盈利'] },
-  { id: 'chip', enAliases: ['chip', 'chips', 'semiconductor', 'gpu', 'hbm'], zhAliases: ['芯片', '半导体', '显卡'] },
-  { id: 'compute', enAliases: ['inference', 'throughput', 'compute', 'data center'], zhAliases: ['算力', '推理', '数据中心', '吞吐'] },
-  { id: 'layoff', enAliases: ['layoff', 'layoffs', 'job cuts', 'cut jobs'], zhAliases: ['裁员'] },
-  { id: 'antitrust', enAliases: ['antitrust', 'monopoly'], zhAliases: ['反垄断', '垄断'] },
-  { id: 'regulation', enAliases: ['regulation', 'ban', 'banned', 'sanction', 'sanctions', 'export control', 'crackdown'], zhAliases: ['监管', '禁令', '禁止', '制裁', '出口管制'] },
-  { id: 'launch', enAliases: ['launch', 'launches', 'launched', 'release', 'released', 'releases', 'unveil', 'unveils'], zhAliases: ['发布', '推出', '上线', '正式'] },
-  { id: 'autonomous', enAliases: ['autonomous', 'autonomy', 'self-driving', 'robotaxi', 'fsd'], zhAliases: ['自动驾驶', '智驾', '无人驾驶', 'fsd'] },
-  { id: 'robot', enAliases: ['robot', 'robots', 'humanoid', 'robotics'], zhAliases: ['机器人', '人形机器人'] },
-  { id: 'security', enAliases: ['breach', 'vulnerability', 'outage', 'leak', 'hacked'], zhAliases: ['漏洞', '泄露', '宕机', '崩溃', '安全事故'] },
-  { id: 'acquisition', enAliases: ['acquire', 'acquisition', 'merger', 'buyout'], zhAliases: ['收购', '并购', '合并'] },
-  { id: 'ipo', enAliases: ['ipo', 'public offering'], zhAliases: ['上市', 'ipo', '招股'] },
-  { id: 'agent', enAliases: ['agent', 'agents', 'agentic'], zhAliases: ['智能体'] },
-  { id: 'reasoning', enAliases: ['reasoning', 'benchmark', 'foundation model', 'large language model'], zhAliases: ['大模型', '基准测试', '推理模型'] },
-  { id: 'inflation', enAliases: ['inflation', 'cpi', 'recession'], zhAliases: ['通胀', '衰退'] },
-  { id: 'lawsuit', enAliases: ['lawsuit', 'lawsuits', 'sued', 'court ruling'], zhAliases: ['起诉', '诉讼', '法院', '裁定'] },
-  { id: 'conflict', enAliases: ['strike', 'strikes', 'blast', 'attack', 'ceasefire'], zhAliases: ['袭击', '打击', '爆炸', '冲突', '停火'] },
-  { id: 'pricing', enAliases: ['pricing', 'discount', 'subsidy', 'price cut'], zhAliases: ['降价', '涨价', '定价', '补贴'] },
-  { id: 'recall', enAliases: ['recall'], zhAliases: ['召回'] },
-  { id: 'funding', enAliases: ['funding', 'valuation', 'raised'], zhAliases: ['融资', '估值'] },
-]
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function compileConceptMatchers(groups: BilingualConcept[]): Array<{ id: string; pattern: RegExp }> {
-  return groups.map((group) => {
-    const parts: string[] = []
-    for (const alias of group.enAliases) {
-      parts.push(`\\b${escapeRegex(alias)}\\b`)
-    }
-    for (const alias of group.zhAliases) {
-      parts.push(escapeRegex(alias))
-    }
-    return {
-      id: group.id,
-      pattern: new RegExp(parts.join('|'), 'i'),
-    }
-  })
-}
-
-const ENTITY_MATCHERS = compileConceptMatchers(BILINGUAL_ENTITY_GROUPS)
-const FACET_MATCHERS = compileConceptMatchers(BILINGUAL_FACET_GROUPS)
 
 const HIGH_SIGNAL_TERMS = new Set([
   'openai',
@@ -337,7 +124,43 @@ function isSpecificModelOrRepoToken(token: string): boolean {
   if (token.length < 2) return false
   if (/^20\d{2}$/.test(token)) return false
   if (EN_STOP_WORDS.has(token)) return false
-  return /[a-z]/.test(token) && (/\d/.test(token) || token.includes('-') || token.includes('/'))
+  return /[a-z]/.test(token) && (/\d/.test(token) || /^[a-z][\w-]+\/[a-z][\w-]+$/.test(token))
+}
+
+const VERSION_PATTERN = /\b(gpt|iphone|pixel|claude(?:\s+(?:opus|sonnet|haiku))?|gemini|deepseek(?:\s+v)?|llama|qwen|grok|glm|switch|playstation)[\s-]*(\d+(?:\.\d+){0,2}[a-z]?)(?:\b|(?=[-]))/g
+const COMPARES_VERSIONS = /\b(?:vs|versus|compares?|comparison|outperform|upgrade from)\b|对比|超越|比拼|升级自/
+const GENERIC_ENTITIES = new Set(['china', 'us', 'apple', 'tesla', 'trump', 'google', 'microsoft', 'amazon', 'meta', 'nvidia', 'openai', 'anthropic', 'japan', 'uk', 'france'])
+const GENERIC_FACETS = new Set(['formal-announcement', 'launch', 'milestone', 'contract', 'energy'])
+const ENTITY_ROLES = [
+  new Set(['boston celtics', 'los angeles lakers', 'oklahoma city thunder', 'philadelphia eagles', 'kansas city chiefs']),
+  new Set(['beyonce', 'bad bunny', 'rosalia', 'kanye', 'taylor swift', 'kendrick lamar', 'billie eilish']),
+  new Set(['roman telescope', 'osiris-rex', 'artemis', 'perseverance', 'curiosity', 'webb']),
+]
+const CONSOLE_ENTITIES = ['nintendo', 'playstation 5', 'switch 2']
+const GAME_TITLES = ['mario-kart-world', 'zelda', 'pokemon', 'warcraft', 'minecraft', 'gta', 'black myth']
+
+export function extractEventNumbers(text: string): Set<string> {
+  return extractNormalizedEventNumbers(normalizeClusteringText(text))
+}
+
+function extractNormalizedEventNumbers(text: string): Set<string> {
+  const normalized = text.replace(/\b(?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}\b|\d{1,2}月\d{1,2}日/g, ' ')
+  const values = new Set<string>()
+  const patterns: Array<[string, RegExp]> = [
+    ['magnitude', /(?:magnitude\s*[- ]?|震级\s*)?(\d\.\d)(?=\s*(?:级|magnitude\b))|(?:magnitude\s*[- ]?)(\d\.\d)/g],
+    ['people', /\b(\d{2,6})(?=\s*(?:人|people\b|dead\b|killed\b|injured\b))/g],
+    ['eur', /\b(\d+(?:\.\d+)?)(?=\s*(?:欧元|euros?\b|eur\b))|€\s*(\d+(?:\.\d+)?)/g],
+    ['amount', /\b(\d+(?:\.\d+)?)(?=\s*(?:bn\b|billion\b|亿|万))/g],
+  ]
+  for (const [unit, pattern] of patterns) {
+    for (const match of normalized.matchAll(pattern)) {
+      const value = match[1] ?? match[2]
+      if (value && (unit === 'magnitude' || !/^(?:19|20)\d{2}$/.test(value))) values.add(unit + ':' + Number(value))
+    }
+  }
+  for (const match of normalized.matchAll(VERSION_PATTERN)) values.add('model:' + match[1].replace(/\s+/g, '-') + '-' + match[2])
+  for (const token of normalized.match(/\bv\d+(?:\.\d+)+(?:-[a-z0-9]+)*\b/g) ?? []) values.add('version:' + token)
+  return values
 }
 
 function extractBilingualConcepts(text: string): {
@@ -370,8 +193,9 @@ function extractBilingualConcepts(text: string): {
   return { entities, facets, specificTokens }
 }
 
-function addWeightedSegment(weights: Map<string, number>, text: string, baseWeight: number): void {
-  const normalized = text.toLowerCase()
+const CJK_SIGNAL_TERMS = [...HIGH_SIGNAL_TERMS].filter((term) => /[\u3400-\u9fff]/.test(term))
+
+function addWeightedSegment(weights: Map<string, number>, normalized: string, baseWeight: number, entities?: Set<string>): void {
   const enTokens = normalized.match(/[a-z0-9][a-z0-9._-]{1,}/g) ?? []
   for (const token of enTokens) {
     if (EN_STOP_WORDS.has(token)) continue
@@ -389,26 +213,25 @@ function addWeightedSegment(weights: Map<string, number>, text: string, baseWeig
     }
   }
 
-  for (const term of HIGH_SIGNAL_TERMS) {
-    if (/[\u3400-\u9fff]/.test(term) && normalized.includes(term)) {
+  for (const term of CJK_SIGNAL_TERMS) {
+    if (normalized.includes(term)) {
       const key = `term:${term}`
       weights.set(key, (weights.get(key) ?? 0) + baseWeight * 2.2)
     }
   }
 
-  for (const matcher of ENTITY_MATCHERS) {
-    if (matcher.pattern.test(normalized)) {
-      const key = `ent:${matcher.id}`
-      weights.set(key, (weights.get(key) ?? 0) + baseWeight * 2.2)
-    }
+  const matchingEntities = entities ?? ENTITY_MATCHERS.filter(({ pattern }) => pattern.test(normalized)).map(({ id }) => id)
+  for (const entity of matchingEntities) {
+    const key = `ent:${entity}`
+    weights.set(key, (weights.get(key) ?? 0) + baseWeight * 2.2)
   }
 }
 
 export function tokenizeWeighted(title: string, excerpt = ''): Map<string, number> {
   const weights = new Map<string, number>()
-  addWeightedSegment(weights, title, 2)
+  addWeightedSegment(weights, normalizeClusteringText(title), 2)
   if (excerpt && excerpt !== title) {
-    addWeightedSegment(weights, excerpt, 1)
+    addWeightedSegment(weights, normalizeClusteringText(excerpt), 1)
   }
   return weights
 }
@@ -416,16 +239,18 @@ export function tokenizeWeighted(title: string, excerpt = ''): Map<string, numbe
 export function computeWeightedSimilarity(
   left: Map<string, number>,
   right: Map<string, number>,
+  weightFor: (key: string) => number = () => 1,
 ): number {
   if (left.size === 0 || right.size === 0) return 0
   let intersection = 0
   let total = 0
   for (const [key, weight] of left) {
-    total += weight
-    intersection += Math.min(weight, right.get(key) ?? 0)
+    const idf = weightFor(key)
+    total += weight * idf
+    intersection += Math.min(weight, right.get(key) ?? 0) * idf
   }
   if (!intersection) return 0
-  for (const weight of right.values()) total += weight
+  for (const [key, weight] of right) total += weight * weightFor(key)
   return intersection / (total - intersection)
 }
 
@@ -443,37 +268,102 @@ function features(title: string, excerpt: string) {
   const hit = featureCache.get(key)
   if (hit) return hit
   const text = title + ' ' + excerpt
+  const headline = normalizeClusteringText(title)
+  const normalized = excerpt ? normalizeClusteringText(text) : headline
+  const concepts = extractBilingualConcepts(normalized)
+  const weights = new Map<string, number>()
+  addWeightedSegment(weights, headline, 2, excerpt ? undefined : concepts.entities)
+  if (excerpt && excerpt !== title) addWeightedSegment(weights, normalizeClusteringText(excerpt), 1)
   const value = {
-    concepts: extractBilingualConcepts(text),
-    weights: tokenizeWeighted(title, excerpt),
+    concepts,
+    weights,
     cjk: isPredominantlyCjk(text),
     urls: extractCanonicalUrls(undefined, text),
+    events: extractNormalizedEventNumbers(normalized),
+    headline,
+    category: inferNormalizedCategory(headline, 'hot'),
+    versions: Array.from(headline.matchAll(VERSION_PATTERN), (match) => [match[1].split(/\s+/)[0]!, match[2]] as const),
   }
   if (featureCache.size >= 4096) featureCache.delete(featureCache.keys().next().value!)
   featureCache.set(key, value)
   return value
 }
+type TextFeatures = ReturnType<typeof features>
 const featureCache = new Map<string, {
   concepts: ReturnType<typeof extractBilingualConcepts>
   weights: Map<string, number>
   cjk: boolean
   urls: Set<string>
+  events: Set<string>
+  headline: string
+  category: SourceCategory
+  versions: Array<readonly [string, string]>
 }>()
 
-function computeCrossLingualResonance(left: ReturnType<typeof extractBilingualConcepts>, right: ReturnType<typeof extractBilingualConcepts>): number {
+function contradictsVersion(left: TextFeatures, right: TextFeatures): boolean {
+  if (!left.versions.length || !right.versions.length ||
+      COMPARES_VERSIONS.test(left.headline) || COMPARES_VERSIONS.test(right.headline)) return false
+  return left.versions.some(([family, version]) => {
+    const other = right.versions.filter(([key]) => key === family)
+    return other.length > 0 && other.every(([, value]) => value !== version) &&
+      !left.versions.some(([key, value]) => key === family && other.some(([, target]) => value === target))
+  })
+}
 
-  const sharedEntities = intersectCount(left.entities, right.entities)
-  const sharedSpecific = intersectCount(left.specificTokens, right.specificTokens)
-  const sharedFacets = intersectCount(left.facets, right.facets)
-
-  // Anti-false-merge gate: cross-lingual merge requires at least one named entity (or specific repo/model tag)
-  // PLUS at least one corroborating entity, specific tag, or event facet.
-  const entitySignals = sharedEntities + sharedSpecific
-  if (entitySignals < 1 || entitySignals + sharedFacets < 2) {
-    return 0
+function contradictoryEvents(left: TextFeatures, right: TextFeatures): boolean {
+  const a = [...left.concepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
+  const b = [...right.concepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
+  const incompatible = [
+    ['earnings', 'recall', 'launch', 'layoff', 'acquisition'],
+    ['outage', 'launch', 'earnings'],
+    ['earthquake', 'flood', 'fire', 'storm'],
+  ]
+  for (const group of ENTITY_ROLES) {
+    const leftActors = [...left.concepts.entities].filter((id) => group.has(id))
+    const rightActors = [...right.concepts.entities].filter((id) => group.has(id))
+    if (leftActors.length && rightActors.length && !leftActors.some((id) => rightActors.includes(id))) return true
   }
+  if (a.includes('summit') && b.includes('summit') &&
+      a.includes('traffic-advisory') !== b.includes('traffic-advisory')) return true
+  if (CONSOLE_ENTITIES.some((key) => left.concepts.entities.has(key) && right.concepts.entities.has(key)) &&
+    GAME_TITLES.some((key) => left.concepts.entities.has(key)) !== GAME_TITLES.some((key) => right.concepts.entities.has(key))) return true
+  if (a.some((facet) => b.includes(facet))) return false
+  return incompatible.some((group) => a.some((facet) => group.includes(facet)) &&
+    b.some((facet) => group.includes(facet)))
+}
 
-  return Math.min(0.92, 0.16 + entitySignals * 0.1 + sharedFacets * 0.06)
+function semanticSimilarity(
+  left: TextFeatures,
+  right: TextFeatures,
+  weight?: (key: string) => number,
+  translated?: (title: string) => string | undefined,
+): number {
+  if (contradictsVersion(left, right) || contradictoryEvents(left, right)) return 0
+  if (left.headline && left.headline === right.headline) return 1
+  const entities = [...left.concepts.entities].filter((entity) => right.concepts.entities.has(entity))
+  const facets = [...left.concepts.facets].filter((facet) => right.concepts.facets.has(facet))
+  const models = intersectCount(left.concepts.specificTokens, right.concepts.specificTokens)
+  const dates = intersectCount(left.events, right.events)
+  const notable = entities.filter((entity) => !GENERIC_ENTITIES.has(entity)).length
+  const strongFacets = facets.filter((facet) => !GENERIC_FACETS.has(facet)).length
+  const lexical = computeWeightedSimilarity(left.weights, right.weights, weight)
+  if (entities.length === 1 && notable === 0 && !models && !dates && !facets.length && lexical < 0.38) return 0
+  const corroborated = models > 0 || dates > 0 || (notable > 0 && (entities.length > 1 || strongFacets > 0)) ||
+    (entities.length > 0 && strongFacets > 1)
+  const semantic = corroborated ? Math.min(0.84,
+    0.12 + notable * 0.09 + Math.min(entities.length, 3) * 0.035 + Math.min(facets.length, 3) * 0.05 +
+    Math.min(models, 2) * 0.18 + Math.min(dates, 2) * 0.13,
+  ) : 0
+  let score = Math.max(lexical, semantic)
+  if (left.cjk !== right.cjk && translated) {
+    const leftTranslation = translated(left.headline)
+    const rightTranslation = translated(right.headline)
+    if (leftTranslation) score = Math.max(score, computeWeightedSimilarity(tokenizeWeighted(leftTranslation), right.weights, weight))
+    if (rightTranslation) score = Math.max(score, computeWeightedSimilarity(left.weights, tokenizeWeighted(rightTranslation), weight))
+  }
+  if ((left.category === 'sports' && ['finance', 'ai'].includes(right.category)) ||
+      (right.category === 'sports' && ['finance', 'ai'].includes(left.category))) score *= 0.55
+  return score
 }
 
 export interface ClusterMatchSource {
@@ -481,6 +371,7 @@ export interface ClusterMatchSource {
   excerpt: string
   publishedAt: string
   url?: string
+  publisher?: string
 }
 
 export interface ClusterMatchCandidate {
@@ -489,6 +380,7 @@ export interface ClusterMatchCandidate {
   neutralSummary: string
   updatedAt?: string
   sourceUrls?: string[]
+  representatives?: ClusterMatchSource[]
 }
 
 const urlCache = new Map<string, string | null>()
@@ -526,8 +418,7 @@ function scoreCandidate(
       if (url && (url === primary || left.urls.has(url))) return 0.85
     }
   }
-  if (left.cjk !== right.cjk) return computeCrossLingualResonance(left.concepts, right.concepts)
-  return computeWeightedSimilarity(left.weights, right.weights)
+  return semanticSimilarity(left, right)
 }
 
 export function pickBestMatchingTopic(
@@ -546,6 +437,169 @@ export function pickBestMatchingTopic(
     }
   }
   return best
+}
+
+type Candidate = ClusterMatchCandidate & { id: string }
+type CandidateEntry = {
+  candidate: Candidate
+  titles: TextFeatures[]
+  urls: Set<string>
+  signals: Map<string, number>
+  centroid: Map<string, number>
+  updatedMs: number
+}
+
+function sourceSignals(text: TextFeatures, translatedTitle?: string) {
+  const signals = new Map(Array.from(text.weights, ([key, value]) => [`word:${key}`, value]))
+  if (text.headline) signals.set(`title:${text.headline}`, 12)
+  for (const key of text.concepts.entities) signals.set(`entity:${key}`, GENERIC_ENTITIES.has(key) ? 2 : 5)
+  for (const key of text.concepts.specificTokens) signals.set(`model:${key}`, 9)
+  for (const key of text.events) signals.set(`number:${key}`, 8)
+  if (translatedTitle) {
+    for (const [key, value] of tokenizeWeighted(translatedTitle)) {
+      if (!signals.has(`word:${key}`)) signals.set(`word:${key}`, value)
+    }
+  }
+  return signals
+}
+
+export class CandidateIndex {
+  private entries = new Map<string, CandidateEntry>()
+  private byUrl = new Map<string, Set<string>>()
+  private bySignal = new Map<string, Set<string>>()
+  private weightCache = new Map<string, number>()
+  private translations = new Map<string, string>()
+
+  constructor(
+    candidates: Candidate[],
+    translations?: ReadonlyMap<string, string>,
+    private readonly windowHours = 72,
+  ) {
+    for (const [text, translation] of translations ?? []) {
+      this.translations.set(normalizeClusteringText(text), translation)
+    }
+    for (const candidate of candidates) this.upsert(candidate)
+  }
+
+  private readonly translate = (headline: string) => this.translations.get(headline)
+
+  private readonly weightFor = (key: string) => {
+    const cached = this.weightCache.get(key)
+    if (cached !== undefined) return cached
+    const frequency = this.bySignal.get(`word:${key}`)?.size ?? 0
+    const idf = Math.log1p((this.entries.size + 1) / (frequency + 1))
+    this.weightCache.set(key, idf)
+    return idf
+  }
+
+  private unindex(buckets: Map<string, Set<string>>, keys: Iterable<string>, id: string) {
+    for (const key of keys) {
+      const ids = buckets.get(key)
+      ids?.delete(id)
+      if (ids?.size === 0) buckets.delete(key)
+    }
+  }
+
+  private index(buckets: Map<string, Set<string>>, keys: Iterable<string>, id: string) {
+    for (const key of keys) {
+      let ids = buckets.get(key)
+      if (!ids) buckets.set(key, ids = new Set())
+      ids.add(id)
+    }
+  }
+
+  upsert(candidate: Candidate): void {
+    const previous = this.entries.get(candidate.id)
+    if (previous) {
+      this.unindex(this.bySignal, previous.signals.keys(), candidate.id)
+      this.unindex(this.byUrl, previous.urls, candidate.id)
+    }
+    const signals = new Map<string, number>()
+    const centroid = new Map<string, number>()
+    const urls = new Set<string>()
+    const representatives = candidate.representatives?.slice(0, 4) ?? []
+    const titles = (representatives.length ? representatives : [
+      { title: candidate.headline, excerpt: candidate.neutralSummary, publishedAt: candidate.updatedAt ?? '' },
+    ]).map((source) => features(source.title, source.excerpt))
+    for (const text of titles) {
+      for (const url of text.urls) urls.add(url)
+      for (const [key, value] of sourceSignals(text, this.translate(text.headline))) {
+        signals.set(key, Math.max(signals.get(key) ?? 0, value))
+      }
+      for (const [key, value] of text.weights) {
+        centroid.set(key, (centroid.get(key) ?? 0) + value / titles.length)
+      }
+    }
+    for (const raw of candidate.sourceUrls ?? []) {
+      const url = cachedCanonicalUrl(raw)
+      if (url) urls.add(url)
+    }
+    this.index(this.bySignal, signals.keys(), candidate.id)
+    this.index(this.byUrl, urls, candidate.id)
+    this.entries.set(candidate.id, {
+      candidate, titles, centroid, urls, signals, updatedMs: Date.parse(candidate.updatedAt ?? ''),
+    })
+    this.weightCache.clear()
+  }
+
+  appendSource(topicId: string, source: ClusterMatchSource): void {
+    const candidate = this.entries.get(topicId)?.candidate
+    if (!candidate) return
+    const representatives = candidate.representatives ?? []
+    const sourceUrls = candidate.sourceUrls ?? []
+    const newPublisher = representatives.length < 4 && !representatives.some((item) => item.publisher === source.publisher)
+    const newUrl = source.url && !sourceUrls.includes(source.url)
+    if (!newPublisher && !newUrl) return
+    this.upsert({
+      ...candidate,
+      updatedAt: candidate.updatedAt && candidate.updatedAt > source.publishedAt ? candidate.updatedAt : source.publishedAt,
+      sourceUrls: newUrl ? [...sourceUrls, source.url!] : sourceUrls,
+      representatives: newPublisher ? [...representatives, source] : representatives,
+    })
+  }
+
+  match(source: ClusterMatchSource, threshold = DEFAULT_SIMILARITY_THRESHOLD): { id: string; score: number } | null {
+    const query = features(source.title, source.excerpt)
+    const time = Date.parse(source.publishedAt)
+    const windowMs = this.windowHours * 3_600_000
+    const eligible = (entry: CandidateEntry) => !(Math.abs(time - entry.updatedMs) > windowMs)
+    const referenceUrls = new Set(query.urls)
+    const primaryUrl = source.url ? cachedCanonicalUrl(source.url) : undefined
+    if (primaryUrl) referenceUrls.add(primaryUrl)
+    for (const url of referenceUrls) {
+      for (const id of this.byUrl.get(url) ?? []) {
+        if (eligible(this.entries.get(id)!)) return { id, score: 0.95 }
+      }
+    }
+    const ranks = new Map<string, number>()
+    const specificMatches = new Set<string>()
+    for (const [key, value] of sourceSignals(query, this.translate(query.headline))) {
+      const ids = this.bySignal.get(key)
+      if (!ids || (!key.startsWith('title:') && ids.size > Math.max(120, this.entries.size * 0.25))) continue
+      const weight = value * Math.log1p((this.entries.size + 1) / (ids.size + 1))
+      for (const id of ids) ranks.set(id, (ranks.get(id) ?? 0) + weight)
+      if ((key.startsWith('model:') || key.startsWith('title:')) && ids.size === 1) {
+        for (const id of ids) specificMatches.add(id)
+      }
+    }
+
+    const pick = (ids: Iterable<string>) => {
+      let best: { id: string; score: number } | null = null
+      for (const id of ids) {
+        const entry = this.entries.get(id)!
+        if (!eligible(entry)) continue
+        const core = Math.max(...entry.titles.map((title) => semanticSimilarity(query, title, this.weightFor, this.translate)))
+        if (core < threshold * 0.82) continue
+        const centroidFit = computeWeightedSimilarity(query.weights, entry.centroid, this.weightFor)
+        const score = Math.max(core, core * 0.65 + centroidFit * 0.35)
+        if (score >= threshold && (!best || score > best.score)) best = { id, score }
+      }
+      return best
+    }
+    const specific = pick(specificMatches)
+    if (specific && specific.score >= Math.max(0.34, threshold)) return specific
+    return pick([...ranks].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id]) => id))
+  }
 }
 
 const CATEGORY_RULES: Array<{ category: SourceCategory; pattern: RegExp; weight: number }> = [
@@ -581,7 +635,7 @@ const CATEGORY_RULES: Array<{ category: SourceCategory; pattern: RegExp; weight:
   {
     category: 'culture',
     pattern:
-      /\b(?:pitchfork|tmz|ye|kanye|hip[ -]?hop|rap|rapper|grammy|oscar|hollywood|celebrity|billboard|anime|manga|movie|film|box office|tv|series|actor|actress|music|album|concert|game|gaming|nintendo|switch|playstation|steam|book|novel|streaming|netflix|youtube|creator|podcast|festival)\b|(?:电影|票房|电视剧|综艺|演唱会|音乐|歌手|明星|演员|游戏|电竞|说唱|嘻哈|乐队|专辑|番剧|漫展|二次元|动漫|小说|阅读|效率|摄影|创作者|版权|短剧|文旅)/gi,
+      /\b(?:pitchfork|tmz|ye|kanye|hip[ -]?hop|rap|rapper|grammy|oscar|hollywood|celebrity|billboard|anime|manga|movie|film|box office|tv|series|actor|actress|music|album|concert|game|gaming|nintendo|switch|playstation|steam|book|novel|streaming|netflix|youtube|creator|podcast|festival)\b|(?:电影|票房|电视剧|综艺|演唱会|音乐|歌手|明星|演员|游戏|电竞|说唱|嘻哈|乐队|专辑|番剧|漫展|二次元|动漫|小说|摄影|创作者|版权|短剧|文旅)/gi,
     weight: 2,
   },
 ]
@@ -590,6 +644,15 @@ export function inferTopicCategory(
   text: string,
   fallbackCategory: SourceCategory = 'hot',
 ): SourceCategory {
+  return inferNormalizedCategory(normalizeClusteringText(text), fallbackCategory)
+}
+
+function inferNormalizedCategory(text: string, fallbackCategory: SourceCategory): SourceCategory {
+  if (/超级碗|\bsuper bowl\b/.test(text)) return 'sports'
+  if (/奥斯卡/.test(text)) return 'culture'
+  if (/航天局|太空望远镜|阿耳忒弥斯|\bosiris-rex\b/.test(text)) return 'tech'
+  if (/财报|\b(?:quarterly earnings|quarter results)\b/.test(text) &&
+      !/体育|电影|票房|\b(?:nba|nfl|box office)\b/.test(text)) return 'finance'
   const scores: Record<SourceCategory, number> = {
     ai: 0,
     hot: 0,
@@ -654,7 +717,11 @@ export function computeClusterHeat(sources: SourceItem[], now = Date.now()): num
   const distinctPlatforms = new Set(sources.map(s => s.sourceLabel || s.platform)).size
   const rankBonus = Math.max(...sources.map(s => {
     const rank = s.sourceRank || Infinity
-    if (s.platform !== 'rss') return rank <= 3 ? 26 : rank <= 10 ? 18 : rank <= 25 ? 10 : 4
+    if (s.platform !== 'rss') {
+      const hours = (now - Date.parse(s.publishedAt)) / 3_600_000
+      const decay = !Number.isFinite(hours) || hours <= 6 ? 1 : hours <= 18 ? 0.85 : hours <= 36 ? 0.65 : 0.40
+      return (rank <= 3 ? 26 : rank <= 10 ? 18 : rank <= 25 ? 10 : 4) * decay
+    }
     const position = rank <= 3 ? 20 : rank <= 10 ? 14 : rank <= 20 ? 8 : 0
     const hours = (now - Date.parse(s.publishedAt)) / 3600000
     const freshness = hours < 0 ? 0 : hours <= 2 ? 18 : hours <= 6 ? 14 : hours <= 12 ? 10 : hours <= 24 ? 6 : hours <= 48 ? 2 : 0

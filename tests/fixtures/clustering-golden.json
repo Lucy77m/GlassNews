@@ -1,0 +1,1018 @@
+{
+  "methodology": "Bilingual headline rewrites of public reports. Source links identify the events; the rewrites are benchmark inputs, not verbatim quotations. Event date is held constant for unrelated-event pairs to isolate textual false matches.",
+  "events": [
+    {
+      "id": "gpt63",
+      "en": "OpenAI introduces GPT‑6.3 Astra and publishes its system card",
+      "zh": "OpenAI 发布 GPT-6.3 Astra 并公开模型安全报告",
+      "category": "ai",
+      "reference": "https://deploymentsafety.openai.com/gpt-6-3-astra"
+    },
+    {
+      "id": "gpt61",
+      "en": "OpenAI begins the GPT-6.1 Terra rollout across the API and Codex",
+      "zh": "OpenAI 将 GPT-6.1 Terra 逐步部署到 API 和 Codex",
+      "category": "ai",
+      "reference": "https://help.openai.com/en/articles/9624314-model-release-notes"
+    },
+    {
+      "id": "gpt52",
+      "en": "OpenAI introduces GPT-5.2 for professional work",
+      "zh": "OpenAI 推出 GPT-5.2，面向专业工作场景",
+      "category": "ai",
+      "reference": "https://openai.com/index/introducing-gpt-5-2/"
+    },
+    {
+      "id": "gpt4o",
+      "en": "OpenAI unveils GPT-4o with native text, audio and image support",
+      "zh": "OpenAI 发布支持文本、音频和图像的 GPT-4o",
+      "category": "ai",
+      "reference": "https://openai.com/index/hello-gpt-4o/"
+    },
+    {
+      "id": "claude35",
+      "en": "Anthropic launches Claude 3.5 Sonnet",
+      "zh": "Anthropic 发布 Claude 3.5 Sonnet 模型",
+      "category": "ai",
+      "reference": "https://www.anthropic.com/news/claude-3-5-sonnet"
+    },
+    {
+      "id": "claude45",
+      "en": "Claude Sonnet 4.5 launches with upgrades for coding agents",
+      "zh": "Anthropic 推出 Claude Sonnet 4.5 智能体编程模型",
+      "category": "ai",
+      "reference": "https://www.anthropic.com/news/claude-sonnet-4-5"
+    },
+    {
+      "id": "deepseek1214",
+      "en": "DeepSeek releases V4.1-Flash-1214 model weights",
+      "zh": "深度求索发布 V4.1‑Flash‑1214 模型权重",
+      "category": "ai",
+      "reference": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+    },
+    {
+      "id": "deepseek41",
+      "en": "DeepSeek introduces V4.1-Flash and updates its API",
+      "zh": "DeepSeek 发布 V4.1-Flash，并同步更新 API",
+      "category": "ai",
+      "reference": "https://deepseek.com/en/news/deepseek-v4-1-flash/"
+    },
+    {
+      "id": "huining",
+      "en": "Magnitude 5.8 earthquake hits Huining in Gansu, China",
+      "zh": "【快讯】甘肃会宁发生 5.8 级地震",
+      "category": "society",
+      "reference": "https://apnews.com/article/17c515ea2df9f7b137cbeb358d00471f"
+    },
+    {
+      "id": "g20",
+      "en": "G20 summit opens with world leaders gathering in Miami",
+      "zh": "二十国集团领导人迈阿密峰会开幕",
+      "category": "hot",
+      "reference": "https://www.g20.utoronto.ca/summits/2026miami.html"
+    },
+    {
+      "id": "g20travel",
+      "en": "Miami-Dade issues traffic advisories ahead of G20 as road closures begin",
+      "zh": "迈阿密发布 G20 峰会道路交通管制公告",
+      "category": "society",
+      "reference": "https://www.mdso.com/mdso_g20"
+    },
+    {
+      "id": "blackwell",
+      "en": "Nvidia unveils Blackwell GPU platform for data centers",
+      "zh": "英伟达发布面向数据中心的 Blackwell 芯片平台",
+      "category": "tech",
+      "reference": "https://investor.nvidia.com/news/press-release-details/2024/NVIDIA-Blackwell-Platform-Arrives-to-Power-a-New-Era-of-Computing/"
+    },
+    {
+      "id": "rubin",
+      "en": "Nvidia presents Rubin computing platform at CES",
+      "zh": "英伟达在 CES 展示 Rubin 芯片计算平台",
+      "category": "tech",
+      "reference": "https://nvidianews.nvidia.com/online-press-kit/ces-2026-news"
+    },
+    {
+      "id": "iphone17",
+      "en": "Apple launches iPhone 17 with the A19 chip",
+      "zh": "苹果发布搭载 A19 芯片的 iPhone 17",
+      "category": "tech",
+      "reference": "https://www.apple.com/newsroom/2025/09/apple-debuts-iphone-17/"
+    },
+    {
+      "id": "iphone16",
+      "en": "Apple launches iPhone 16 and iPhone 16 Plus with A18",
+      "zh": "苹果推出配备 A18 芯片的 iPhone 16 系列",
+      "category": "tech",
+      "reference": "https://www.apple.com/newsroom/2024/09/apple-introduces-iphone-16-and-iphone-16-plus/"
+    },
+    {
+      "id": "apple-results",
+      "en": "Apple reports fourth quarter results and record September revenue",
+      "zh": "财联社10月31日电，苹果发布四季度财报",
+      "category": "finance",
+      "reference": "https://www.apple.com/newsroom/2025/10/apple-reports-fourth-quarter-results/"
+    },
+    {
+      "id": "switch2",
+      "en": "Nintendo says Switch 2 goes on sale June 5",
+      "zh": "任天堂游戏主机 Switch 2 定于 6 月 5 日发售",
+      "category": "culture",
+      "reference": "https://www.nintendo.co.jp/corporate/release/2025/250402.html"
+    },
+    {
+      "id": "kart",
+      "en": "Nintendo releases Mario Kart World for the Switch 2",
+      "zh": "任天堂在 Switch 2 推出《马力欧卡丁车世界》游戏",
+      "category": "culture",
+      "reference": "https://www.nintendo.co.jp/ir/pdf/2025/250508_5e.pdf#page=29"
+    },
+    {
+      "id": "celtics",
+      "en": "Boston Celtics beat Dallas to win the NBA championship",
+      "zh": "波士顿凯尔特人击败独行侠夺得 NBA 总冠军",
+      "category": "sports",
+      "reference": "https://www.nba.com/news/celtics-mavericks-game-5-championship-2024-nba-finals"
+    },
+    {
+      "id": "thunder",
+      "en": "Oklahoma City Thunder beat Pacers for the NBA title",
+      "zh": "雷霆队击败步行者夺得 NBA 总冠军",
+      "category": "sports",
+      "reference": "https://www.nba.com/news/history-nba-champions"
+    },
+    {
+      "id": "eagles",
+      "en": "Philadelphia Eagles beat Kansas City Chiefs 40–22 to win Super Bowl LIX",
+      "zh": "费城老鹰 40 比 22 胜堪萨斯城酋长，夺得超级碗冠军",
+      "category": "sports",
+      "reference": "https://www.nfl.com/news/chiefs-eagles-in-super-bowl-lix-what-we-learned-from-philadelphia-s-40-22-win"
+    },
+    {
+      "id": "lux",
+      "en": "Rosalía schedules her album Lux for November 7",
+      "zh": "歌手 Rosalia 的新专辑 Lux 将于 11 月 7 日发行",
+      "category": "culture",
+      "reference": "https://www.sonymusic.ca/press_release/rosalia-announces-new-album-lux-out-november-7"
+    },
+    {
+      "id": "cowboy",
+      "en": "Beyoncé wins Grammy album of the year for Cowboy Carter",
+      "zh": "碧昂丝凭 Cowboy Carter 摘得格莱美年度专辑",
+      "category": "culture",
+      "reference": "https://www.grammy.com/albums/cowboy-carter/"
+    },
+    {
+      "id": "bad-bunny",
+      "en": "Bad Bunny wins Grammy album of the year for Debí Tirar Más Fotos",
+      "zh": "坏痞兔夺得格莱美年度专辑奖，获奖作品为 Debí Tirar Más Fotos",
+      "category": "culture",
+      "reference": "https://www.grammy.com/awards/categories/album-of-the-year/2025/"
+    },
+    {
+      "id": "bennu",
+      "en": "NASA's OSIRIS-REx mission returns a sample from asteroid Bennu",
+      "zh": "美国航天局 OSIRIS-REx 带着贝努小行星样本返回地球",
+      "category": "tech",
+      "reference": "https://science.nasa.gov/mission/osiris-rex/in-depth/"
+    },
+    {
+      "id": "artemis",
+      "en": "NASA's Artemis II crew splashes down in the Pacific after lunar flight",
+      "zh": "NASA 阿耳忒弥斯二号绕月后在太平洋溅落",
+      "category": "tech",
+      "reference": "https://time.com/article/2026/12/10/victor-glover-a-year-in-time/"
+    },
+    {
+      "id": "roman",
+      "en": "NASA reveals first images from its Roman Space Telescope",
+      "zh": "美国航天局公布罗曼太空望远镜首批照片",
+      "category": "tech",
+      "reference": "https://www.space.com/astronomy/nasa-unveils-first-photos-nancy-grace-roman-space-telescope-stunning-images"
+    },
+    {
+      "id": "r1",
+      "en": "DeepSeek publishes the R1 reasoning model and weights on GitHub",
+      "zh": "深度求索公开推理模型 DeepSeek-R1 的权重，仓库见 https://github.com/deepseek-ai/DeepSeek-R1",
+      "category": "ai",
+      "reference": "https://github.com/deepseek-ai/DeepSeek-R1"
+    },
+    {
+      "id": "fed",
+      "en": "Federal Reserve lowers policy interest rates by half a point",
+      "zh": "美联储宣布降息 50 个基点",
+      "category": "finance",
+      "reference": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm"
+    },
+    {
+      "id": "bank-japan",
+      "en": "Bank of Japan ends negative interest rates",
+      "zh": "日本央行结束负利率政策",
+      "category": "finance",
+      "reference": "https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2024/k240319a.pdf"
+    },
+    {
+      "id": "iphone-recall",
+      "en": "Apple recalls its three-prong AC wall plug adapters",
+      "zh": "苹果召回三脚插头电源适配器",
+      "category": "tech",
+      "reference": "https://www.apple.com/support/three-prong-ac-wall-plug-adapter/"
+    },
+    {
+      "id": "oscar",
+      "en": "Oppenheimer wins the Oscar for best picture",
+      "zh": "奥斯卡最佳影片奖颁给《奥本海默》",
+      "category": "culture",
+      "reference": "https://www.oscars.org/oscars/ceremonies/2024"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "gpt63",
+      "a": "OpenAI introduces GPT‑6.3 Astra and publishes its system card",
+      "b": "OpenAI 发布 GPT-6.3 Astra 并公开模型安全报告",
+      "match": true,
+      "events": [
+        "gpt63"
+      ]
+    },
+    {
+      "id": "gpt61",
+      "a": "OpenAI begins the GPT-6.1 Terra rollout across the API and Codex",
+      "b": "OpenAI 将 GPT-6.1 Terra 逐步部署到 API 和 Codex",
+      "match": true,
+      "events": [
+        "gpt61"
+      ]
+    },
+    {
+      "id": "gpt52",
+      "a": "OpenAI introduces GPT-5.2 for professional work",
+      "b": "OpenAI 推出 GPT-5.2，面向专业工作场景",
+      "match": true,
+      "events": [
+        "gpt52"
+      ]
+    },
+    {
+      "id": "gpt4o",
+      "a": "OpenAI unveils GPT-4o with native text, audio and image support",
+      "b": "OpenAI 发布支持文本、音频和图像的 GPT-4o",
+      "match": true,
+      "events": [
+        "gpt4o"
+      ]
+    },
+    {
+      "id": "claude35",
+      "a": "Anthropic launches Claude 3.5 Sonnet",
+      "b": "Anthropic 发布 Claude 3.5 Sonnet 模型",
+      "match": true,
+      "events": [
+        "claude35"
+      ]
+    },
+    {
+      "id": "claude45",
+      "a": "Claude Sonnet 4.5 launches with upgrades for coding agents",
+      "b": "Anthropic 推出 Claude Sonnet 4.5 智能体编程模型",
+      "match": true,
+      "events": [
+        "claude45"
+      ]
+    },
+    {
+      "id": "deepseek1214",
+      "a": "DeepSeek releases V4.1-Flash-1214 model weights",
+      "b": "深度求索发布 V4.1‑Flash‑1214 模型权重",
+      "match": true,
+      "events": [
+        "deepseek1214"
+      ]
+    },
+    {
+      "id": "deepseek41",
+      "a": "DeepSeek introduces V4.1-Flash and updates its API",
+      "b": "DeepSeek 发布 V4.1-Flash，并同步更新 API",
+      "match": true,
+      "events": [
+        "deepseek41"
+      ]
+    },
+    {
+      "id": "huining",
+      "a": "Magnitude 5.8 earthquake hits Huining in Gansu, China",
+      "b": "【快讯】甘肃会宁发生 5.8 级地震",
+      "match": true,
+      "events": [
+        "huining"
+      ]
+    },
+    {
+      "id": "g20",
+      "a": "G20 summit opens with world leaders gathering in Miami",
+      "b": "二十国集团领导人迈阿密峰会开幕",
+      "match": true,
+      "events": [
+        "g20"
+      ]
+    },
+    {
+      "id": "g20travel",
+      "a": "Miami-Dade issues traffic advisories ahead of G20 as road closures begin",
+      "b": "迈阿密发布 G20 峰会道路交通管制公告",
+      "match": true,
+      "events": [
+        "g20travel"
+      ]
+    },
+    {
+      "id": "blackwell",
+      "a": "Nvidia unveils Blackwell GPU platform for data centers",
+      "b": "英伟达发布面向数据中心的 Blackwell 芯片平台",
+      "match": true,
+      "events": [
+        "blackwell"
+      ]
+    },
+    {
+      "id": "rubin",
+      "a": "Nvidia presents Rubin computing platform at CES",
+      "b": "英伟达在 CES 展示 Rubin 芯片计算平台",
+      "match": true,
+      "events": [
+        "rubin"
+      ]
+    },
+    {
+      "id": "iphone17",
+      "a": "Apple launches iPhone 17 with the A19 chip",
+      "b": "苹果发布搭载 A19 芯片的 iPhone 17",
+      "match": true,
+      "events": [
+        "iphone17"
+      ]
+    },
+    {
+      "id": "iphone16",
+      "a": "Apple launches iPhone 16 and iPhone 16 Plus with A18",
+      "b": "苹果推出配备 A18 芯片的 iPhone 16 系列",
+      "match": true,
+      "events": [
+        "iphone16"
+      ]
+    },
+    {
+      "id": "apple-results",
+      "a": "Apple reports fourth quarter results and record September revenue",
+      "b": "财联社10月31日电，苹果发布四季度财报",
+      "match": true,
+      "events": [
+        "apple-results"
+      ]
+    },
+    {
+      "id": "switch2",
+      "a": "Nintendo says Switch 2 goes on sale June 5",
+      "b": "任天堂游戏主机 Switch 2 定于 6 月 5 日发售",
+      "match": true,
+      "events": [
+        "switch2"
+      ]
+    },
+    {
+      "id": "kart",
+      "a": "Nintendo releases Mario Kart World for the Switch 2",
+      "b": "任天堂在 Switch 2 推出《马力欧卡丁车世界》游戏",
+      "match": true,
+      "events": [
+        "kart"
+      ]
+    },
+    {
+      "id": "celtics",
+      "a": "Boston Celtics beat Dallas to win the NBA championship",
+      "b": "波士顿凯尔特人击败独行侠夺得 NBA 总冠军",
+      "match": true,
+      "events": [
+        "celtics"
+      ]
+    },
+    {
+      "id": "thunder",
+      "a": "Oklahoma City Thunder beat Pacers for the NBA title",
+      "b": "雷霆队击败步行者夺得 NBA 总冠军",
+      "match": true,
+      "events": [
+        "thunder"
+      ]
+    },
+    {
+      "id": "eagles",
+      "a": "Philadelphia Eagles beat Kansas City Chiefs 40–22 to win Super Bowl LIX",
+      "b": "费城老鹰 40 比 22 胜堪萨斯城酋长，夺得超级碗冠军",
+      "match": true,
+      "events": [
+        "eagles"
+      ]
+    },
+    {
+      "id": "lux",
+      "a": "Rosalía schedules her album Lux for November 7",
+      "b": "歌手 Rosalia 的新专辑 Lux 将于 11 月 7 日发行",
+      "match": true,
+      "events": [
+        "lux"
+      ]
+    },
+    {
+      "id": "cowboy",
+      "a": "Beyoncé wins Grammy album of the year for Cowboy Carter",
+      "b": "碧昂丝凭 Cowboy Carter 摘得格莱美年度专辑",
+      "match": true,
+      "events": [
+        "cowboy"
+      ]
+    },
+    {
+      "id": "bad-bunny",
+      "a": "Bad Bunny wins Grammy album of the year for Debí Tirar Más Fotos",
+      "b": "坏痞兔夺得格莱美年度专辑奖，获奖作品为 Debí Tirar Más Fotos",
+      "match": true,
+      "events": [
+        "bad-bunny"
+      ]
+    },
+    {
+      "id": "bennu",
+      "a": "NASA's OSIRIS-REx mission returns a sample from asteroid Bennu",
+      "b": "美国航天局 OSIRIS-REx 带着贝努小行星样本返回地球",
+      "match": true,
+      "events": [
+        "bennu"
+      ]
+    },
+    {
+      "id": "artemis",
+      "a": "NASA's Artemis II crew splashes down in the Pacific after lunar flight",
+      "b": "NASA 阿耳忒弥斯二号绕月后在太平洋溅落",
+      "match": true,
+      "events": [
+        "artemis"
+      ]
+    },
+    {
+      "id": "roman",
+      "a": "NASA reveals first images from its Roman Space Telescope",
+      "b": "美国航天局公布罗曼太空望远镜首批照片",
+      "match": true,
+      "events": [
+        "roman"
+      ]
+    },
+    {
+      "id": "r1",
+      "a": "DeepSeek publishes the R1 reasoning model and weights on GitHub",
+      "b": "深度求索公开推理模型 DeepSeek-R1 的权重，仓库见 https://github.com/deepseek-ai/DeepSeek-R1",
+      "match": true,
+      "events": [
+        "r1"
+      ]
+    },
+    {
+      "id": "fed",
+      "a": "Federal Reserve lowers policy interest rates by half a point",
+      "b": "美联储宣布降息 50 个基点",
+      "match": true,
+      "events": [
+        "fed"
+      ]
+    },
+    {
+      "id": "bank-japan",
+      "a": "Bank of Japan ends negative interest rates",
+      "b": "日本央行结束负利率政策",
+      "match": true,
+      "events": [
+        "bank-japan"
+      ]
+    },
+    {
+      "id": "iphone-recall",
+      "a": "Apple recalls its three-prong AC wall plug adapters",
+      "b": "苹果召回三脚插头电源适配器",
+      "match": true,
+      "events": [
+        "iphone-recall"
+      ]
+    },
+    {
+      "id": "oscar",
+      "a": "Oppenheimer wins the Oscar for best picture",
+      "b": "奥斯卡最佳影片奖颁给《奥本海默》",
+      "match": true,
+      "events": [
+        "oscar"
+      ]
+    },
+    {
+      "id": "gpt63:gpt61",
+      "a": "OpenAI 发布 GPT-6.3 Astra 并公开模型安全报告",
+      "b": "OpenAI 将 GPT-6.1 Terra 逐步部署到 API 和 Codex",
+      "match": false,
+      "events": [
+        "gpt63",
+        "gpt61"
+      ]
+    },
+    {
+      "id": "gpt63:gpt52",
+      "a": "OpenAI introduces GPT‑6.3 Astra and publishes its system card",
+      "b": "OpenAI introduces GPT-5.2 for professional work",
+      "match": false,
+      "events": [
+        "gpt63",
+        "gpt52"
+      ]
+    },
+    {
+      "id": "gpt52:gpt4o",
+      "a": "OpenAI introduces GPT-5.2 for professional work",
+      "b": "OpenAI 发布支持文本、音频和图像的 GPT-4o",
+      "match": false,
+      "events": [
+        "gpt52",
+        "gpt4o"
+      ]
+    },
+    {
+      "id": "gpt4o:claude35",
+      "a": "OpenAI 发布支持文本、音频和图像的 GPT-4o",
+      "b": "Anthropic 发布 Claude 3.5 Sonnet 模型",
+      "match": false,
+      "events": [
+        "gpt4o",
+        "claude35"
+      ]
+    },
+    {
+      "id": "claude35:claude45",
+      "a": "Anthropic launches Claude 3.5 Sonnet",
+      "b": "Claude Sonnet 4.5 launches with upgrades for coding agents",
+      "match": false,
+      "events": [
+        "claude35",
+        "claude45"
+      ]
+    },
+    {
+      "id": "claude45:deepseek1214",
+      "a": "Claude Sonnet 4.5 launches with upgrades for coding agents",
+      "b": "深度求索发布 V4.1‑Flash‑1214 模型权重",
+      "match": false,
+      "events": [
+        "claude45",
+        "deepseek1214"
+      ]
+    },
+    {
+      "id": "deepseek1214:deepseek41",
+      "a": "深度求索发布 V4.1‑Flash‑1214 模型权重",
+      "b": "DeepSeek 发布 V4.1-Flash，并同步更新 API",
+      "match": false,
+      "events": [
+        "deepseek1214",
+        "deepseek41"
+      ]
+    },
+    {
+      "id": "deepseek41:r1",
+      "a": "DeepSeek introduces V4.1-Flash and updates its API",
+      "b": "DeepSeek publishes the R1 reasoning model and weights on GitHub",
+      "match": false,
+      "events": [
+        "deepseek41",
+        "r1"
+      ]
+    },
+    {
+      "id": "huining:g20",
+      "a": "Magnitude 5.8 earthquake hits Huining in Gansu, China",
+      "b": "二十国集团领导人迈阿密峰会开幕",
+      "match": false,
+      "events": [
+        "huining",
+        "g20"
+      ]
+    },
+    {
+      "id": "g20:g20travel",
+      "a": "二十国集团领导人迈阿密峰会开幕",
+      "b": "迈阿密发布 G20 峰会道路交通管制公告",
+      "match": false,
+      "events": [
+        "g20",
+        "g20travel"
+      ]
+    },
+    {
+      "id": "blackwell:rubin",
+      "a": "Nvidia unveils Blackwell GPU platform for data centers",
+      "b": "Nvidia presents Rubin computing platform at CES",
+      "match": false,
+      "events": [
+        "blackwell",
+        "rubin"
+      ]
+    },
+    {
+      "id": "blackwell:iphone17",
+      "a": "Nvidia unveils Blackwell GPU platform for data centers",
+      "b": "苹果发布搭载 A19 芯片的 iPhone 17",
+      "match": false,
+      "events": [
+        "blackwell",
+        "iphone17"
+      ]
+    },
+    {
+      "id": "iphone17:iphone16",
+      "a": "苹果发布搭载 A19 芯片的 iPhone 17",
+      "b": "苹果推出配备 A18 芯片的 iPhone 16 系列",
+      "match": false,
+      "events": [
+        "iphone17",
+        "iphone16"
+      ]
+    },
+    {
+      "id": "iphone17:apple-results",
+      "a": "Apple launches iPhone 17 with the A19 chip",
+      "b": "Apple reports fourth quarter results and record September revenue",
+      "match": false,
+      "events": [
+        "iphone17",
+        "apple-results"
+      ]
+    },
+    {
+      "id": "iphone16:iphone-recall",
+      "a": "Apple launches iPhone 16 and iPhone 16 Plus with A18",
+      "b": "苹果召回三脚插头电源适配器",
+      "match": false,
+      "events": [
+        "iphone16",
+        "iphone-recall"
+      ]
+    },
+    {
+      "id": "apple-results:iphone-recall",
+      "a": "财联社10月31日电，苹果发布四季度财报",
+      "b": "苹果召回三脚插头电源适配器",
+      "match": false,
+      "events": [
+        "apple-results",
+        "iphone-recall"
+      ]
+    },
+    {
+      "id": "switch2:kart",
+      "a": "Nintendo says Switch 2 goes on sale June 5",
+      "b": "Nintendo releases Mario Kart World for the Switch 2",
+      "match": false,
+      "events": [
+        "switch2",
+        "kart"
+      ]
+    },
+    {
+      "id": "switch2:iphone17",
+      "a": "Nintendo says Switch 2 goes on sale June 5",
+      "b": "苹果发布搭载 A19 芯片的 iPhone 17",
+      "match": false,
+      "events": [
+        "switch2",
+        "iphone17"
+      ]
+    },
+    {
+      "id": "celtics:thunder",
+      "a": "波士顿凯尔特人击败独行侠夺得 NBA 总冠军",
+      "b": "雷霆队击败步行者夺得 NBA 总冠军",
+      "match": false,
+      "events": [
+        "celtics",
+        "thunder"
+      ]
+    },
+    {
+      "id": "celtics:eagles",
+      "a": "Boston Celtics beat Dallas to win the NBA championship",
+      "b": "Philadelphia Eagles beat Kansas City Chiefs 40–22 to win Super Bowl LIX",
+      "match": false,
+      "events": [
+        "celtics",
+        "eagles"
+      ]
+    },
+    {
+      "id": "lux:cowboy",
+      "a": "Rosalía schedules her album Lux for November 7",
+      "b": "碧昂丝凭 Cowboy Carter 摘得格莱美年度专辑",
+      "match": false,
+      "events": [
+        "lux",
+        "cowboy"
+      ]
+    },
+    {
+      "id": "cowboy:bad-bunny",
+      "a": "碧昂丝凭 Cowboy Carter 摘得格莱美年度专辑",
+      "b": "坏痞兔夺得格莱美年度专辑奖，获奖作品为 Debí Tirar Más Fotos",
+      "match": false,
+      "events": [
+        "cowboy",
+        "bad-bunny"
+      ]
+    },
+    {
+      "id": "bennu:artemis",
+      "a": "NASA's OSIRIS-REx mission returns a sample from asteroid Bennu",
+      "b": "NASA's Artemis II crew splashes down in the Pacific after lunar flight",
+      "match": false,
+      "events": [
+        "bennu",
+        "artemis"
+      ]
+    },
+    {
+      "id": "artemis:roman",
+      "a": "NASA's Artemis II crew splashes down in the Pacific after lunar flight",
+      "b": "美国航天局公布罗曼太空望远镜首批照片",
+      "match": false,
+      "events": [
+        "artemis",
+        "roman"
+      ]
+    },
+    {
+      "id": "roman:bennu",
+      "a": "美国航天局公布罗曼太空望远镜首批照片",
+      "b": "美国航天局 OSIRIS-REx 带着贝努小行星样本返回地球",
+      "match": false,
+      "events": [
+        "roman",
+        "bennu"
+      ]
+    },
+    {
+      "id": "fed:bank-japan",
+      "a": "Federal Reserve lowers policy interest rates by half a point",
+      "b": "Bank of Japan ends negative interest rates",
+      "match": false,
+      "events": [
+        "fed",
+        "bank-japan"
+      ]
+    },
+    {
+      "id": "gpt61:apple-results",
+      "a": "OpenAI begins the GPT-6.1 Terra rollout across the API and Codex",
+      "b": "财联社10月31日电，苹果发布四季度财报",
+      "match": false,
+      "events": [
+        "gpt61",
+        "apple-results"
+      ]
+    },
+    {
+      "id": "rubin:claude45",
+      "a": "英伟达在 CES 展示 Rubin 芯片计算平台",
+      "b": "Anthropic 推出 Claude Sonnet 4.5 智能体编程模型",
+      "match": false,
+      "events": [
+        "rubin",
+        "claude45"
+      ]
+    },
+    {
+      "id": "oscar:cowboy",
+      "a": "Oppenheimer wins the Oscar for best picture",
+      "b": "Beyoncé wins Grammy album of the year for Cowboy Carter",
+      "match": false,
+      "events": [
+        "oscar",
+        "cowboy"
+      ]
+    },
+    {
+      "id": "blackwell-cn",
+      "a": "格隆汇3月18日｜英伟达发布 Blackwell 数据中心芯片",
+      "b": "英伟达发布面向数据中心的 Blackwell 芯片平台",
+      "match": true,
+      "events": [
+        "blackwell"
+      ]
+    },
+    {
+      "id": "huining-cn",
+      "a": "财联社12月14日电，甘肃会宁发生 5.8 级地震",
+      "b": "会宁5.8级地震，多地开展救援",
+      "match": true,
+      "events": [
+        "huining"
+      ]
+    },
+    {
+      "id": "rosalia-diacritics",
+      "a": "Rosalía will release Lux, her new album, in November",
+      "b": "Rosalia sets a November release for her Lux album",
+      "match": true,
+      "events": [
+        "lux"
+      ]
+    },
+    {
+      "id": "wire-prefix-negative",
+      "a": "【快讯】波士顿凯尔特人夺得 NBA 总冠军",
+      "b": "【快讯】苹果发布 iPhone 17",
+      "match": false,
+      "events": [
+        "celtics",
+        "iphone17"
+      ]
+    },
+    {
+      "id": "canonical-repository",
+      "a": "Open reasoning weights for DeepSeek-R1",
+      "b": "深度求索开源推理模型，地址 https://github.com/deepseek-ai/DeepSeek-R1",
+      "url": "https://github.com/deepseek-ai/DeepSeek-R1?utm_source=hn",
+      "match": true,
+      "events": [
+        "r1"
+      ]
+    }
+  ],
+  "classifications": [
+    {
+      "id": "gpt63",
+      "title": "OpenAI 发布 GPT-6.3 Astra 并公开模型安全报告",
+      "category": "ai"
+    },
+    {
+      "id": "gpt61",
+      "title": "OpenAI 将 GPT-6.1 Terra 逐步部署到 API 和 Codex",
+      "category": "ai"
+    },
+    {
+      "id": "gpt52",
+      "title": "OpenAI 推出 GPT-5.2，面向专业工作场景",
+      "category": "ai"
+    },
+    {
+      "id": "gpt4o",
+      "title": "OpenAI 发布支持文本、音频和图像的 GPT-4o",
+      "category": "ai"
+    },
+    {
+      "id": "claude35",
+      "title": "Anthropic 发布 Claude 3.5 Sonnet 模型",
+      "category": "ai"
+    },
+    {
+      "id": "claude45",
+      "title": "Anthropic 推出 Claude Sonnet 4.5 智能体编程模型",
+      "category": "ai"
+    },
+    {
+      "id": "deepseek1214",
+      "title": "深度求索发布 V4.1‑Flash‑1214 模型权重",
+      "category": "ai"
+    },
+    {
+      "id": "deepseek41",
+      "title": "DeepSeek 发布 V4.1-Flash，并同步更新 API",
+      "category": "ai"
+    },
+    {
+      "id": "huining",
+      "title": "【快讯】甘肃会宁发生 5.8 级地震",
+      "category": "society"
+    },
+    {
+      "id": "g20",
+      "title": "二十国集团领导人迈阿密峰会开幕",
+      "category": "hot"
+    },
+    {
+      "id": "g20travel",
+      "title": "迈阿密发布 G20 峰会道路交通管制公告",
+      "category": "society"
+    },
+    {
+      "id": "blackwell",
+      "title": "英伟达发布面向数据中心的 Blackwell 芯片平台",
+      "category": "tech"
+    },
+    {
+      "id": "rubin",
+      "title": "英伟达在 CES 展示 Rubin 芯片计算平台",
+      "category": "tech"
+    },
+    {
+      "id": "iphone17",
+      "title": "苹果发布搭载 A19 芯片的 iPhone 17",
+      "category": "tech"
+    },
+    {
+      "id": "iphone16",
+      "title": "苹果推出配备 A18 芯片的 iPhone 16 系列",
+      "category": "tech"
+    },
+    {
+      "id": "apple-results",
+      "title": "财联社10月31日电，苹果发布四季度财报",
+      "category": "finance"
+    },
+    {
+      "id": "switch2",
+      "title": "任天堂游戏主机 Switch 2 定于 6 月 5 日发售",
+      "category": "culture"
+    },
+    {
+      "id": "kart",
+      "title": "任天堂在 Switch 2 推出《马力欧卡丁车世界》游戏",
+      "category": "culture"
+    },
+    {
+      "id": "celtics",
+      "title": "波士顿凯尔特人击败独行侠夺得 NBA 总冠军",
+      "category": "sports"
+    },
+    {
+      "id": "thunder",
+      "title": "雷霆队击败步行者夺得 NBA 总冠军",
+      "category": "sports"
+    },
+    {
+      "id": "eagles",
+      "title": "费城老鹰 40 比 22 胜堪萨斯城酋长，夺得超级碗冠军",
+      "category": "sports"
+    },
+    {
+      "id": "lux",
+      "title": "歌手 Rosalia 的新专辑 Lux 将于 11 月 7 日发行",
+      "category": "culture"
+    },
+    {
+      "id": "cowboy",
+      "title": "碧昂丝凭 Cowboy Carter 摘得格莱美年度专辑",
+      "category": "culture"
+    },
+    {
+      "id": "bad-bunny",
+      "title": "坏痞兔夺得格莱美年度专辑奖，获奖作品为 Debí Tirar Más Fotos",
+      "category": "culture"
+    },
+    {
+      "id": "bennu",
+      "title": "美国航天局 OSIRIS-REx 带着贝努小行星样本返回地球",
+      "category": "tech"
+    },
+    {
+      "id": "artemis",
+      "title": "NASA 阿耳忒弥斯二号绕月后在太平洋溅落",
+      "category": "tech"
+    },
+    {
+      "id": "roman",
+      "title": "美国航天局公布罗曼太空望远镜首批照片",
+      "category": "tech"
+    },
+    {
+      "id": "r1",
+      "title": "深度求索公开推理模型 DeepSeek-R1 的权重，仓库见 https://github.com/deepseek-ai/DeepSeek-R1",
+      "category": "ai"
+    },
+    {
+      "id": "fed",
+      "title": "美联储宣布降息 50 个基点",
+      "category": "finance"
+    },
+    {
+      "id": "bank-japan",
+      "title": "日本央行结束负利率政策",
+      "category": "finance"
+    },
+    {
+      "id": "iphone-recall",
+      "title": "苹果召回三脚插头电源适配器",
+      "category": "tech"
+    },
+    {
+      "id": "oscar",
+      "title": "奥斯卡最佳影片奖颁给《奥本海默》",
+      "category": "culture"
+    }
+  ]
+}
