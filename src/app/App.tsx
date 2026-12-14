@@ -73,7 +73,9 @@ import {
   snoozeWorkspaceCapsule,
   toggleSavedArticle,
   toggleTopicPinnedState,
+  updateSavedArticleMeta,
 } from '@/lib/workspace-actions'
+import { useHighlightsCount } from '@/lib/use-article-highlights'
 import {
   applyCapsuleVerification,
   applyKeywordFilterToClustersClient,
@@ -210,7 +212,8 @@ export default function App() {
   const [githubLanguage, setGitHubLanguage] = useState('')
   const [githubTopic, setGitHubTopic] = useState('')
   const [aiDeskTab, setAiDeskTab] = useState<AiDeskTab>('debate')
-  const [watchTab, setWatchTab] = useState<'topics' | 'saved'>('topics')
+  const [watchTab, setWatchTab] = useState<'topics' | 'saved' | 'highlights'>('topics')
+  const highlightsCount = useHighlightsCount()
   const [directoryFeeds, setDirectoryFeeds] = useState<FeedSubscription[]>([])
   const [utilityMenuOpen, setUtilityMenuOpen] = useState(false)
   const [channelTarget, setChannelTarget] = useState<{
@@ -1252,6 +1255,34 @@ export default function App() {
     )
   }
 
+  const runOfflineSnapshotForArticle = useCallback(
+    (source: { url: string; title: string; excerpt?: string; platform?: Platform }) => {
+      updateWorkspace((current) =>
+        updateSavedArticleMeta(current, source.url, { offlineStatus: 'saving' }),
+      )
+      void getPlatformAdapter()
+        .offlineMedia.cacheArticle({
+          url: source.url,
+          title: source.title,
+          fallbackExcerpt: source.excerpt,
+        })
+        .then((res) => {
+          updateWorkspace((current) =>
+            updateSavedArticleMeta(current, source.url, {
+              offlineStatus: res.ok ? 'ready' : 'failed',
+              offlineSavedAt: res.savedAt,
+            }),
+          )
+        })
+        .catch(() => {
+          updateWorkspace((current) =>
+            updateSavedArticleMeta(current, source.url, { offlineStatus: 'failed' }),
+          )
+        })
+    },
+    [],
+  )
+
   const handleToggleSaveArticle = useCallback(
     (source: SourceItem, clusterId?: string) => {
       let savedNow = false
@@ -1260,9 +1291,22 @@ export default function App() {
         savedNow = res.saved
         return res.workspace
       })
-      showToast(savedNow ? '已收藏，可在「关注与收藏」离线精读' : '已移出收藏夹')
+      if (savedNow) {
+        runOfflineSnapshotForArticle(source)
+        showToast('已收藏并开始后台离线快照，可在「关注与收藏」精读')
+      } else {
+        void getPlatformAdapter().offlineMedia.unpinArticle(source.url).catch(() => {})
+        showToast('已移出收藏夹')
+      }
     },
-    [showToast],
+    [runOfflineSnapshotForArticle, showToast],
+  )
+
+  const handleUpdateSavedArticleMeta = useCallback(
+    (url: string, patch: { tags?: string[]; note?: string }) => {
+      updateWorkspace((current) => updateSavedArticleMeta(current, url, patch))
+    },
+    [],
   )
 
   const handleMarkArticleRead = useCallback((url: string) => {
@@ -1597,7 +1641,11 @@ export default function App() {
           onLanguage={setGitHubLanguage} onTopic={setGitHubTopic} />
       ) : view === 'watchlist' ? (
         <ContextTabs label="关注与收藏切换" value={watchTab} onChange={setWatchTab}
-          items={[[ 'topics', '关注议题' ], [ 'saved', '收藏文章', savedArticles.length ]]} />
+          items={[
+            ['topics', '关注议题'],
+            ['saved', '收藏文章', savedArticles.length],
+            ['highlights', '高亮摘录', highlightsCount],
+          ]} />
       ) : view === 'ai_desk' ? (
         <ContextTabs label="AI 研判台子功能" value={activeAiTab} onChange={setAiDeskTab}
           items={[[ 'debate', '多方研判' ], [ 'ledger', '预测复盘', dueReviewCapsules.length ]]} />
@@ -1980,6 +2028,7 @@ export default function App() {
                 changes={visibleChanges}
                 unreadCountByTopic={unreadCountByTopic}
                 savedArticles={savedArticles}
+                readState={readState}
                 rightRailCollapsed={rightRailCollapsed}
                 webViewSuppressed={webViewSuppressed}
                 onSelectClusterInRealtime={(id) => {
@@ -1997,6 +2046,8 @@ export default function App() {
                 }
                 onToggleSaveArticle={handleToggleSaveArticle}
                 onMarkArticleRead={handleMarkArticleRead}
+                onUpdateSavedArticleMeta={handleUpdateSavedArticleMeta}
+                onRetryOfflineSnapshot={runOfflineSnapshotForArticle}
                 onOpenDebate={openAiDeskDebate}
                 onOpenTranslationSettings={openTranslationSettings}
                 onGoRealtime={() => navigateView('realtime')}

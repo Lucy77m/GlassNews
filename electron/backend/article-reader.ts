@@ -948,9 +948,22 @@ function saveArticleCache(doc: ArticleDocument): void {
   const database = getDatabase()
   database
     .prepare(
-      `INSERT OR REPLACE INTO article_cache
+      `INSERT INTO article_cache
         (url_hash, url, title, byline, site_name, published_at, blocks_json, plain_text, excerpt, status, content_source, error_message, fetched_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(url_hash) DO UPDATE SET
+         url = excluded.url,
+         title = excluded.title,
+         byline = excluded.byline,
+         site_name = excluded.site_name,
+         published_at = excluded.published_at,
+         blocks_json = excluded.blocks_json,
+         plain_text = excluded.plain_text,
+         excerpt = excluded.excerpt,
+         status = excluded.status,
+         content_source = excluded.content_source,
+         error_message = excluded.error_message,
+         fetched_at = excluded.fetched_at`,
     )
     .run(
       doc.urlHash,
@@ -1028,11 +1041,11 @@ export async function readAndCacheArticle(
       .get(urlHash) as DbRow | undefined
     if (cachedRow) {
       const cached = documentFromCacheRow(cachedRow)
+      const isPinned = Number(cachedRow.offline_pinned ?? 0) === 1
       const age = Date.now() - Date.parse(cached.fetchedAt)
       if (
         (cached.status === 'ok' || cached.status === 'login_wall') &&
-        Number.isFinite(age) &&
-        age < ARTICLE_CACHE_TTL_MS
+        (isPinned || (Number.isFinite(age) && age < ARTICLE_CACHE_TTL_MS))
       ) {
         return attachEnhancements(cached)
       }

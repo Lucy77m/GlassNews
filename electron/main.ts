@@ -53,6 +53,14 @@ import {
   listReadingProgress,
   saveReadingProgress,
 } from './backend/reading-progress'
+import {
+  cacheArticleOffline,
+  cacheArticlesOfflineBatch,
+  clearOfflineMedia,
+  DEFAULT_OFFLINE_MEDIA_LIMIT_MB,
+  getOfflineMediaStats,
+  unpinArticleOffline,
+} from './backend/offline-media'
 import type {
   CreateHighlightInput,
   HighlightColor,
@@ -853,6 +861,42 @@ if (gotSingleInstanceLock) {
     ipcMain.handle('reading-progress:list', (_event, limit?: unknown) =>
       listReadingProgress(typeof limit === 'number' ? limit : 100),
     )
+
+    const resolveOfflineMediaLimitMb = (): number => {
+      const settingsObj = asRecord(readStoredSettings())
+      const storageObj = asRecord(settingsObj.storage)
+      const val = Number(storageObj.offlineMediaLimitMb)
+      return Number.isFinite(val) && val > 0 ? val : DEFAULT_OFFLINE_MEDIA_LIMIT_MB
+    }
+    ipcMain.handle('offline:cache-article', (_event, input: unknown) =>
+      cacheArticleOffline(
+        input && typeof input === 'object'
+          ? (input as Parameters<typeof cacheArticleOffline>[0])
+          : { url: '' },
+        { limitMb: resolveOfflineMediaLimitMb() },
+      ),
+    )
+    ipcMain.handle('offline:cache-batch', (_event, inputs: unknown) =>
+      cacheArticlesOfflineBatch(
+        Array.isArray(inputs)
+          ? (inputs.filter((item) => item && typeof item === 'object') as Parameters<
+              typeof cacheArticlesOfflineBatch
+            >[0])
+          : [],
+        { limitMb: resolveOfflineMediaLimitMb() },
+      ),
+    )
+    ipcMain.handle('offline:unpin-article', (_event, articleUrl: unknown) =>
+      unpinArticleOffline(typeof articleUrl === 'string' ? articleUrl : ''),
+    )
+    ipcMain.handle('offline:media-stats', () =>
+      getOfflineMediaStats(resolveOfflineMediaLimitMb()),
+    )
+    ipcMain.handle('offline:clear-media', () => {
+      const cleared = clearOfflineMedia()
+      const stats = getOfflineMediaStats(resolveOfflineMediaLimitMb())
+      return { ...cleared, stats }
+    })
 
     ipcMain.handle('backup:export-file', () => exportBackupWithDialog(mainWindow ?? undefined))
     ipcMain.handle('backup:import-file', async () => {

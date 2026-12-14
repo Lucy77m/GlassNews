@@ -599,3 +599,44 @@ export function markSavedArticleRead(
     ),
   }
 }
+
+export function updateSavedArticleMeta(
+  workspace: WorkspaceV1,
+  url: string,
+  patch: {
+    tags?: string[]
+    note?: string
+    offlineStatus?: SavedArticleItem['offlineStatus']
+    offlineSavedAt?: string
+  },
+): WorkspaceV1 {
+  const existing = workspace.savedArticles ?? []
+  if (!existing.some((item) => item.url === url)) return workspace
+  return {
+    ...workspace,
+    savedArticles: existing.map((item) => {
+      if (item.url !== url) return item
+      const nextTags =
+        patch.tags !== undefined
+          ? Array.from(
+              new Set(
+                patch.tags
+                  .map((tag) => tag.trim().slice(0, 24))
+                  .filter(Boolean),
+              ),
+            ).slice(0, 12)
+          : item.tags
+      const nextNote =
+        patch.note !== undefined ? patch.note.trim().slice(0, 2000) : item.note
+      return {
+        ...item,
+        tags: nextTags && nextTags.length > 0 ? nextTags : undefined,
+        note: nextNote ? nextNote : undefined,
+        offlineStatus:
+          patch.offlineStatus !== undefined ? patch.offlineStatus : item.offlineStatus,
+        offlineSavedAt:
+          patch.offlineSavedAt !== undefined ? patch.offlineSavedAt : item.offlineSavedAt,
+      }
+    }),
+  }
+}

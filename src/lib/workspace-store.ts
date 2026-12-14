@@ -102,6 +102,24 @@ function sanitizeSavedArticle(value: unknown): SavedArticleItem | null {
   ) {
     return null
   }
+  const rawTags = Array.isArray(value.tags)
+    ? Array.from(
+        new Set(
+          value.tags
+            .filter((tag): tag is string => typeof tag === 'string')
+            .map((tag) => tag.trim().slice(0, 24))
+            .filter(Boolean),
+        ),
+      ).slice(0, 12)
+    : undefined
+  const rawNote = typeof value.note === 'string' ? value.note.trim().slice(0, 2000) : undefined
+  const rawOfflineStatus =
+    value.offlineStatus === 'none' ||
+    value.offlineStatus === 'saving' ||
+    value.offlineStatus === 'ready' ||
+    value.offlineStatus === 'failed'
+      ? value.offlineStatus
+      : undefined
   return {
     id: value.id,
     url: value.url,
@@ -113,6 +131,13 @@ function sanitizeSavedArticle(value: unknown): SavedArticleItem | null {
     savedAt: value.savedAt,
     clusterId: typeof value.clusterId === 'string' ? value.clusterId : undefined,
     readAt: typeof value.readAt === 'string' && isDate(value.readAt) ? value.readAt : undefined,
+    tags: rawTags && rawTags.length > 0 ? rawTags : undefined,
+    note: rawNote ? rawNote : undefined,
+    offlineStatus: rawOfflineStatus,
+    offlineSavedAt:
+      typeof value.offlineSavedAt === 'string' && isDate(value.offlineSavedAt)
+        ? value.offlineSavedAt
+        : undefined,
   }
 }
 

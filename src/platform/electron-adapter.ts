@@ -33,6 +33,8 @@ import type {
   ArticleHighlight,
   CreateHighlightInput,
   HighlightColor,
+  OfflineMediaStats,
+  OfflineSnapshotResult,
   ReadingProgress,
   SaveReadingProgressInput,
   UpdateHighlightInput,
@@ -156,6 +158,38 @@ export function createElectronPlatformAdapter(
           return desktopApi.readingProgressList(limit)
         }
         return browserFallback.readingProgress.list(limit)
+      },
+    },
+    offlineMedia: {
+      async cacheArticle(input: BackendReadArticleInput): Promise<OfflineSnapshotResult> {
+        if (desktopApi.offlineCacheArticle) {
+          return desktopApi.offlineCacheArticle(input)
+        }
+        return browserFallback.offlineMedia.cacheArticle(input)
+      },
+      async cacheBatch(inputs: BackendReadArticleInput[]): Promise<OfflineSnapshotResult[]> {
+        if (desktopApi.offlineCacheBatch) {
+          return desktopApi.offlineCacheBatch(inputs)
+        }
+        return browserFallback.offlineMedia.cacheBatch(inputs)
+      },
+      async unpinArticle(articleUrl: string): Promise<boolean> {
+        if (desktopApi.offlineUnpinArticle) {
+          return desktopApi.offlineUnpinArticle(articleUrl)
+        }
+        return browserFallback.offlineMedia.unpinArticle(articleUrl)
+      },
+      async getStats(): Promise<OfflineMediaStats> {
+        if (desktopApi.offlineMediaStats) {
+          return desktopApi.offlineMediaStats()
+        }
+        return browserFallback.offlineMedia.getStats()
+      },
+      async clear(): Promise<{ deletedFiles: number; freedBytes: number; stats: OfflineMediaStats }> {
+        if (desktopApi.offlineClearMedia) {
+          return desktopApi.offlineClearMedia()
+        }
+        return browserFallback.offlineMedia.clear()
       },
     },
     translation: {

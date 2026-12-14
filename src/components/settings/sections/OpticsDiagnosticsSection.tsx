@@ -20,6 +20,7 @@ import {
   GlassSlideToConfirm,
 } from '@/components/liquid-glass'
 import type { BackupImportResult, DesktopRuntimeCapabilities, StorageStats } from '@/env'
+import type { OfflineMediaStats } from '@/contracts/r8'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
 import { useAppUpdater } from '@/lib/use-app-updater'
@@ -64,6 +65,8 @@ export function OpticsDiagnosticsSection({
   const [capabilities, setCapabilities] = useState<DesktopRuntimeCapabilities | null>(null)
   const [storageStats, setStorageStats] = useState<StorageStats | null>(null)
   const [pruningStorage, setPruningStorage] = useState(false)
+  const [offlineMediaStats, setOfflineMediaStats] = useState<OfflineMediaStats | null>(null)
+  const [clearingOfflineMedia, setClearingOfflineMedia] = useState(false)
   const [meta, setMeta] = useState<{
     appVersion: string
     electronVersion: string
@@ -92,6 +95,12 @@ export function OpticsDiagnosticsSection({
         if (active) setStorageStats(res)
       })
     }
+    void getPlatformAdapter()
+      .offlineMedia.getStats()
+      .then((res) => {
+        if (active) setOfflineMediaStats(res)
+      })
+      .catch(() => {})
     return () => {
       active = false
     }
@@ -489,6 +498,77 @@ export function OpticsDiagnosticsSection({
               打开日志目录
             </EditorialButton>
           </div>
+        </SettingRow>
+
+        <SettingRow
+          label="离线配图空间上限"
+          description="收藏文章与专刊离线快照会自动缓存正文与配图（单图 ≤ 2 MB，单篇 ≤ 12 张）；超出上限时按时间淘汰最早图片，不混入 JSON 备份。"
+          modified={
+            settings.storage.offlineMediaLimitMb !== DEFAULT_SETTINGS.storage.offlineMediaLimitMb
+          }
+          onReset={() =>
+            updateSettings((prev) => ({
+              ...prev,
+              storage: {
+                ...prev.storage,
+                offlineMediaLimitMb: DEFAULT_SETTINGS.storage.offlineMediaLimitMb,
+              },
+            }))
+          }
+        >
+          <SegmentedControl
+            ariaLabel="离线配图空间上限"
+            value={String(settings.storage.offlineMediaLimitMb)}
+            onChange={(next) => {
+              const parsed = Number(next) as 100 | 200 | 500
+              updateSettings((prev) => ({
+                ...prev,
+                storage: { ...prev.storage, offlineMediaLimitMb: parsed },
+              }))
+            }}
+            options={[
+              { value: '100', label: '100 MB' },
+              { value: '200', label: '200 MB' },
+              { value: '500', label: '500 MB' },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          label="离线快照配图缓存"
+          description={
+            offlineMediaStats
+              ? `已缓存 ${offlineMediaStats.fileCount} 张配图，占用 ${(offlineMediaStats.totalBytes / (1024 * 1024)).toFixed(2)} MB / ${settings.storage.offlineMediaLimitMb} MB · 已锁存 ${offlineMediaStats.pinnedArticleCount} 篇离线正文。`
+              : '查看本地离线配图体积，或清理配图缓存（保留已锁存的离线正文文字）。'
+          }
+        >
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            disabled={clearingOfflineMedia || (offlineMediaStats?.fileCount ?? 0) === 0}
+            icon={<Trash2 size={13} />}
+            onClick={() => {
+              setClearingOfflineMedia(true)
+              void getPlatformAdapter()
+                .offlineMedia.clear()
+                .then(({ deletedFiles, freedBytes, stats }) => {
+                  setOfflineMediaStats(stats)
+                  onToast(
+                    deletedFiles > 0
+                      ? `已清理 ${deletedFiles} 张离线配图，释放 ${(freedBytes / (1024 * 1024)).toFixed(2)} MB`
+                      : '当前暂无离线配图缓存需要清理',
+                  )
+                })
+                .catch(() => {
+                  onToast('清理离线配图失败，请稍后重试')
+                })
+                .finally(() => {
+                  setClearingOfflineMedia(false)
+                })
+            }}
+          >
+            {clearingOfflineMedia ? '正在清理…' : '清理离线配图'}
+          </EditorialButton>
         </SettingRow>
       </section>
 

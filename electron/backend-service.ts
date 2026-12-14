@@ -52,6 +52,7 @@ import { closeDatabase, getDatabase, type DbRow } from './backend/database'
 import { parseDebateOutput } from './backend/debate-parser'
 import { parseFeedXml, type FeedEntry } from './backend/feed-parser'
 import { proxyImage, safeImageUrl } from './backend/image-proxy'
+import { readOfflineMediaDataUrl } from './backend/offline-media'
 import { fetchText, getBackendFetch, type FetchLike } from './backend/net-client'
 import {
   buildDebateProviderPayload,
@@ -945,6 +946,10 @@ export async function runBackendDebate(input: BackendDebateInput): Promise<Backe
 export async function proxyBackendImage(
   rawUrl: string,
 ): Promise<{ ok: boolean; dataUrl?: string; contentType?: string; error?: string }> {
+  const localHit = readOfflineMediaDataUrl(rawUrl)
+  if (localHit) {
+    return localHit
+  }
   return proxyImage(rawUrl, getBackendFetch(rawUrl))
 }
 

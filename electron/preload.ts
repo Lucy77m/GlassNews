@@ -136,6 +136,11 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   readingProgressGet: (articleUrl: string) => ipcRenderer.invoke('reading-progress:get', articleUrl),
   readingProgressSave: (input: unknown) => ipcRenderer.invoke('reading-progress:save', input),
   readingProgressList: (limit?: number) => ipcRenderer.invoke('reading-progress:list', limit),
+  offlineCacheArticle: (input: unknown) => ipcRenderer.invoke('offline:cache-article', input),
+  offlineCacheBatch: (inputs: unknown[]) => ipcRenderer.invoke('offline:cache-batch', inputs),
+  offlineUnpinArticle: (articleUrl: string) => ipcRenderer.invoke('offline:unpin-article', articleUrl),
+  offlineMediaStats: () => ipcRenderer.invoke('offline:media-stats'),
+  offlineClearMedia: () => ipcRenderer.invoke('offline:clear-media'),
   backupExportFile: () => ipcRenderer.invoke('backup:export-file'),
   backupImportFile: () => ipcRenderer.invoke('backup:import-file'),
 })

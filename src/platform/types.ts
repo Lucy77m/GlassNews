@@ -39,6 +39,8 @@ import type {
   ArticleHighlight,
   CreateHighlightInput,
   HighlightColor,
+  OfflineMediaStats,
+  OfflineSnapshotResult,
   ReadingProgress,
   SaveReadingProgressInput,
   UpdateHighlightInput,
@@ -181,6 +183,11 @@ export interface GlassNewsDesktopBridge {
   readingProgressGet?: (articleUrl: string) => Promise<ReadingProgress | null>
   readingProgressSave?: (input: SaveReadingProgressInput) => Promise<ReadingProgress | null>
   readingProgressList?: (limit?: number) => Promise<ReadingProgress[]>
+  offlineCacheArticle?: (input: BackendReadArticleInput) => Promise<OfflineSnapshotResult>
+  offlineCacheBatch?: (inputs: BackendReadArticleInput[]) => Promise<OfflineSnapshotResult[]>
+  offlineUnpinArticle?: (articleUrl: string) => Promise<boolean>
+  offlineMediaStats?: () => Promise<OfflineMediaStats>
+  offlineClearMedia?: () => Promise<{ deletedFiles: number; freedBytes: number; stats: OfflineMediaStats }>
   backupExportFile?: () => Promise<BackupExportResult>
   backupImportFile?: () => Promise<BackupImportResult>
 }
@@ -214,6 +221,13 @@ export interface PlatformAdapter {
     get(articleUrl: string): Promise<ReadingProgress | null>
     save(input: SaveReadingProgressInput): Promise<ReadingProgress | null>
     list(limit?: number): Promise<ReadingProgress[]>
+  }
+  offlineMedia: {
+    cacheArticle(input: BackendReadArticleInput): Promise<OfflineSnapshotResult>
+    cacheBatch(inputs: BackendReadArticleInput[]): Promise<OfflineSnapshotResult[]>
+    unpinArticle(articleUrl: string): Promise<boolean>
+    getStats(): Promise<OfflineMediaStats>
+    clear(): Promise<{ deletedFiles: number; freedBytes: number; stats: OfflineMediaStats }>
   }
   translation: {
     loadCache(): Promise<TranslationCacheStoreV1 | null>

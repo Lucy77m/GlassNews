@@ -100,3 +100,25 @@ export function useArticleHighlights(articleUrl: string) {
     remove,
   }
 }
+
+export function useHighlightsCount(): number {
+  const [count, setCount] = useState(0)
+
+  const refresh = useCallback(async () => {
+    try {
+      const list = await getPlatformAdapter().highlights.list({ limit: 500 })
+      setCount(list.length)
+    } catch {
+      // ignore transient errors
+    }
+  }, [])
+
+  useEffect(() => {
+    void refresh()
+    return subscribeHighlightsChanged(() => {
+      void refresh()
+    })
+  }, [refresh])
+
+  return count
+}

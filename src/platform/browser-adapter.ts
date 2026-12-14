@@ -21,6 +21,8 @@ import type {
   ArticleHighlight,
   CreateHighlightInput,
   HighlightColor,
+  OfflineMediaStats,
+  OfflineSnapshotResult,
   ReadingProgress,
   SaveReadingProgressInput,
   UpdateHighlightInput,
@@ -237,6 +239,36 @@ export function createBrowserPlatformAdapter(
           return Array.isArray(parsed) ? parsed.slice(0, limit) : []
         } catch {
           return []
+        }
+      },
+    },
+    offlineMedia: {
+      async cacheArticle(input): Promise<OfflineSnapshotResult> {
+        const normalizedUrl = normalizeReadUrl(input.url) || input.url
+        return {
+          ok: false,
+          articleUrl: input.url,
+          normalizedUrl,
+          pinned: false,
+          mediaCount: 0,
+          mediaBytes: 0,
+          error: '浏览器预览环境不支持本地离线配图缓存',
+        }
+      },
+      async cacheBatch(inputs): Promise<OfflineSnapshotResult[]> {
+        return Promise.all(inputs.map((item) => this.cacheArticle(item)))
+      },
+      async unpinArticle(): Promise<boolean> {
+        return false
+      },
+      async getStats(): Promise<OfflineMediaStats> {
+        return { fileCount: 0, totalBytes: 0, limitMb: 200, pinnedArticleCount: 0 }
+      },
+      async clear(): Promise<{ deletedFiles: number; freedBytes: number; stats: OfflineMediaStats }> {
+        return {
+          deletedFiles: 0,
+          freedBytes: 0,
+          stats: { fileCount: 0, totalBytes: 0, limitMb: 200, pinnedArticleCount: 0 },
         }
       },
     },
