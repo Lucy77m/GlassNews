@@ -138,8 +138,10 @@ export function SwarmHeaderBar({
               <button
                 type="button"
                 aria-label="删除当前推演记录"
+                disabled={running || !activeRunId}
+                title={running ? '推演进行中，请先中止后再删除' : '删除当前推演记录及其分叉与访谈'}
                 onClick={() => onDeleteRun(activeRunId)}
-                className="gn-icon-btn size-7 text-[var(--ink-subtle)] hover:text-[var(--vermilion)]"
+                className="gn-icon-btn size-7 text-[var(--ink-subtle)] hover:text-[var(--vermilion)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Trash2 size={13} />
               </button>

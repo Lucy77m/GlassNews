@@ -13,6 +13,8 @@ export type SwarmRunStatus = 'running' | 'completed' | 'aborted' | 'failed'
 export type SwarmRegionFocus = 'cn' | 'en' | 'global'
 export type SwarmErrorCode =
   | 'topic_missing'
+  | 'parent_invalid'
+  | 'run_not_ready'
   | 'credential_missing'
   | 'provider_request'
   | 'provider_timeout'
@@ -86,6 +88,8 @@ export interface SwarmRunDoc {
   predictions: SwarmPrediction[]
   /** 仅分叉运行存在：记录生效假设条件与自定义突发事件。 */
   fork?: SwarmForkMeta
+  /** 总评调用或校验失败但群体演化已保留时的降级说明（运行仍为 completed）。 */
+  summaryWarning?: string
 }
 
 export interface BackendSwarmInput {

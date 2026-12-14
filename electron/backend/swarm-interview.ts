@@ -30,6 +30,15 @@ export async function askSwarmInterview(
   if (!run || !run.doc || run.doc.timeline.length === 0) {
     return { ok: false, errorCode: 'topic_missing', error: '推演记录不存在或尚未产出时间步' }
   }
+  if (run.topicId !== input.clusterId) {
+    return { ok: false, errorCode: 'topic_missing', error: '推演记录与当前专题不匹配' }
+  }
+  if (run.status === 'running') {
+    return { ok: false, errorCode: 'run_in_progress', error: '推演尚未完成，暂不能发起模拟群体访谈' }
+  }
+  if (run.status === 'failed') {
+    return { ok: false, errorCode: 'run_not_ready', error: '该推演未产出可访谈的结果，请先在已完成的推演上发起访谈' }
+  }
   const detail = getBackendTopicDetail(input.clusterId)
   if (!detail) {
     return { ok: false, errorCode: 'topic_missing', error: '议题不存在或已被清理' }
@@ -42,8 +51,10 @@ export async function askSwarmInterview(
     return { ok: false, errorCode: 'provider_request', error: '追问内容不能为空' }
   }
 
-  const stepHour = Number.isFinite(input.stepHour) ? Number(input.stepHour) : 0
+  const rawHour = Number(input.stepHour)
+  const stepHour = Number.isFinite(rawHour) ? Math.max(0, Math.min(72, Math.round(rawHour))) : 0
   const snapshot = snapshotAt(run.doc.timeline, stepHour)
+  const anchorHour = snapshot?.stepHour ?? stepHour
   const cohort =
     snapshot?.cohorts.find((item) => item.id === input.cohortId) ??
     run.doc.seed.cohorts.find((item) => item.id === input.cohortId)
@@ -72,7 +83,7 @@ export async function askSwarmInterview(
     cohortNarrative: dominantNarrative,
     sharePercent: 'sharePercent' in cohort ? cohort.sharePercent : 0,
     avgSentiment: 'avgSentiment' in cohort ? cohort.avgSentiment : 0,
-    stepHour: snapshot?.stepHour ?? stepHour,
+    stepHour: anchorHour,
     question,
     activeVariables: (input.activeVariables ?? []).map((item) => item.trim()).filter(Boolean),
     summary: stepMeta?.summary ?? '',
@@ -117,7 +128,7 @@ export async function askSwarmInterview(
     question,
     answer: parsed.answer,
     citedSourceIds: parsed.citedSourceIds,
-    stepHour: snapshot?.stepHour ?? stepHour,
+    stepHour: anchorHour,
     model: input.model,
     createdAt: new Date().toISOString(),
   }

@@ -54,14 +54,6 @@ function text(value: unknown, fallback = ''): string {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback
 }
 
-function strList(value: unknown, limit = 8): string[] {
-  if (!Array.isArray(value)) return []
-  return value
-    .map((item) => text(item))
-    .filter(Boolean)
-    .slice(0, limit)
-}
-
 /** 占比守恒：先按正权重归一，再让末位吃掉舍入误差，保证合计严格 100.0。 */
 export function normalizeShares(shares: number[]): number[] {
   if (shares.length === 0) return []
@@ -205,13 +197,18 @@ export function parseSwarmStep(
   }
 
   const drafts: Draft[] = []
-  for (const row of rows) {
+  const seenIds = new Set<string>()
+  // 限制接受行数并按 base.id 去重，避免重复群体或超量群体破坏 3–5 群体不变量。
+  for (const row of rows.slice(0, MAX_COHORTS * 3)) {
+    if (drafts.length >= MAX_COHORTS) break
     const item = asRecord(row)
     if (!item) continue
     const id = text(item.id)
     const name = text(item.name)
     const base = previousById.get(id) ?? previousByName.get(name)
     if (!base) continue
+    if (seenIds.has(base.id)) continue
+    seenIds.add(base.id)
     const seedCohort = seedById.get(base.id)
     const rawSentiment = num(item.avgSentiment, base.avgSentiment)
     const clampedDelta = clamp(
@@ -318,11 +315,16 @@ export function parseSwarmInterview(
   const answer = text(record.answer)
   if (!answer) throw new SwarmParseError('访谈缺少回答正文')
   const allowed = new Set(allowedSourceIds)
-  const cited = strList(record.citedSourceIds, 6)
-  const unknown = cited.filter((id) => !allowed.has(id))
+  const rawCited = Array.isArray(record.citedSourceIds) ? record.citedSourceIds : []
+  const allCited = rawCited
+    .map((item) => text(item))
+    .filter(Boolean)
+    .slice(0, 12)
+  const unknown = allCited.filter((id) => !allowed.has(id))
   if (unknown.length > 0) {
     throw new SwarmParseError('invalid_citation')
   }
+  const cited = [...new Set(allCited)].slice(0, 6)
   return { answer, citedSourceIds: cited }
 }
 

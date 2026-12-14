@@ -115,7 +115,9 @@ import { runSwarm } from '../electron/backend/swarm-runner'
 import { askSwarmInterview } from '../electron/backend/swarm-interview'
 import {
   clearSwarmInterviews,
+  deleteSwarmRun,
   getSwarmRun,
+  insertSwarmRun,
   listSwarmInterviews,
 } from '../electron/backend/swarm-store'
 
@@ -123,9 +125,15 @@ type MockState = {
   calls: string[]
   usage: { prompt: number; completion: number }
   badCitation: boolean
+  badBrief: boolean
 }
 
-const state: MockState = { calls: [], usage: { prompt: 120, completion: 80 }, badCitation: false }
+const state: MockState = {
+  calls: [],
+  usage: { prompt: 120, completion: 80 },
+  badCitation: false,
+  badBrief: false,
+}
 let server: Server
 let baseUrl = ''
 
@@ -194,7 +202,9 @@ beforeAll(async () => {
         const content = prompt.includes('模拟群体访谈')
           ? interviewPayload()
           : prompt.includes('Stage 3')
-            ? briefPayload()
+            ? state.badBrief
+              ? JSON.stringify({ executiveSummary: '' })
+              : briefPayload()
             : prompt.includes('Stage 2')
               ? stepPayload(Number(prompt.match(/\+(\d+)h）的群体状态/)?.[1] ?? 12))
               : seedPayload()
@@ -226,6 +236,7 @@ beforeEach(() => {
   state.calls = []
   state.usage = { prompt: 120, completion: 80 }
   state.badCitation = false
+  state.badBrief = false
   closeDatabase()
   migrateDatabase(getDatabase())
 })
@@ -441,6 +452,116 @@ describe('R10 Wave 1 · 推演运行器（本地回环实测）', () => {
     )
   })
 
+  it('degrades summary failures into a completed run with a warning instead of dropping steps', async () => {
+    state.badBrief = true
+    const result = await runSwarm({ ...INPUT, baseUrl })
+    expect(result.ok).toBe(true)
+    expect(result.status).toBe('completed')
+    expect(result.doc?.timeline).toHaveLength(5)
+    expect(result.doc?.predictions).toEqual([])
+    expect(result.doc?.summaryWarning).toContain('总评输出未通过校验')
+    expect(result.doc?.brief).toContain('总评生成失败')
+    const stored = getSwarmRun(result.runId!)
+    expect(stored?.status).toBe('completed')
+    expect(stored?.doc?.summaryWarning).toBeTruthy()
+  })
+
+  it('rejects invalid, running or cross-topic parent runs instead of silently running a baseline', async () => {
+    const completed = await runSwarm({ ...INPUT, baseUrl })
+    state.calls = []
+    insertSwarmRun({
+      id: 'run-foreign',
+      topicId: 'topic-other',
+      providerId: 'ollama-local',
+      providerKind: 'ollama',
+      model: 'qwen4',
+      depth: 'standard',
+      shockHour: 0,
+      tokenBudget: 16000,
+      startedAt: new Date().toISOString(),
+    })
+    getDatabase().prepare("UPDATE swarm_runs SET status = 'completed' WHERE id = 'run-foreign'").run()
+    const foreign = await runSwarm({ ...INPUT, baseUrl, parentRunId: 'run-foreign' })
+    expect(foreign.ok).toBe(false)
+    expect(foreign.errorCode).toBe('parent_invalid')
+    expect(foreign.error).toContain('不属于当前专题')
+
+    insertSwarmRun({
+      id: 'run-failed-parent',
+      topicId: 'topic-swarm',
+      providerId: 'ollama-local',
+      providerKind: 'ollama',
+      model: 'qwen4',
+      depth: 'standard',
+      shockHour: 0,
+      tokenBudget: 16000,
+      startedAt: new Date().toISOString(),
+    })
+    getDatabase().prepare("UPDATE swarm_runs SET status = 'failed' WHERE id = 'run-failed-parent'").run()
+    const failed = await runSwarm({ ...INPUT, baseUrl, parentRunId: 'run-failed-parent' })
+    expect(failed.ok).toBe(false)
+    expect(failed.errorCode).toBe('parent_invalid')
+
+    insertSwarmRun({
+      id: 'run-busy-parent',
+      topicId: 'topic-swarm',
+      providerId: 'ollama-local',
+      providerKind: 'ollama',
+      model: 'qwen4',
+      depth: 'standard',
+      shockHour: 0,
+      tokenBudget: 16000,
+      startedAt: new Date().toISOString(),
+    })
+    const busy = await runSwarm({ ...INPUT, baseUrl, parentRunId: 'run-busy-parent' })
+    expect(busy.ok).toBe(false)
+    expect(busy.errorCode).toBe('run_in_progress')
+    expect(state.calls).toHaveLength(0)
+    expect(completed.ok).toBe(true)
+  })
+
+  it('deletes a run tree with all forks and interviews, refusing runs that are still active', async () => {
+    const baseline = await runSwarm({ ...INPUT, baseUrl })
+    const fork = await runSwarm({
+      ...INPUT,
+      baseUrl,
+      parentRunId: baseline.runId,
+      shockHour: 0,
+      variableIds: ['v2'],
+    })
+    const nested = await runSwarm({
+      ...INPUT,
+      baseUrl,
+      parentRunId: fork.runId,
+      shockHour: 0,
+      variableIds: ['v2'],
+    })
+    expect(nested.ok).toBe(true)
+    await askSwarmInterview({
+      clusterId: 'topic-swarm',
+      runId: baseline.runId!,
+      cohortId: 'c1',
+      question: '你们最担心什么？',
+      stepHour: 24,
+      providerId: 'ollama-local',
+      baseUrl,
+      model: 'qwen4',
+      kind: 'ollama',
+    })
+    expect(listSwarmInterviews(baseline.runId!)).toHaveLength(1)
+
+    getDatabase().prepare("UPDATE swarm_runs SET status = 'running' WHERE id = ?").run(nested.runId!)
+    expect(deleteSwarmRun(baseline.runId!)).toBe(false)
+    expect(getSwarmRun(baseline.runId!)).not.toBeNull()
+    getDatabase().prepare("UPDATE swarm_runs SET status = 'completed' WHERE id = ?").run(nested.runId!)
+
+    expect(deleteSwarmRun(baseline.runId!)).toBe(true)
+    expect(getSwarmRun(baseline.runId!)).toBeNull()
+    expect(getSwarmRun(fork.runId!)).toBeNull()
+    expect(getSwarmRun(nested.runId!)).toBeNull()
+    expect(listSwarmInterviews(baseline.runId!)).toEqual([])
+  })
+
   it('rejects concurrent runs for the same topic', async () => {    const db = getDatabase()
     db.prepare(
       `INSERT INTO swarm_runs (id, topic_id, provider_id, provider_kind, model, status, depth,
@@ -498,7 +619,7 @@ describe('R10 Wave 1 · 模拟群体访谈（引用白名单 + 落盘）', () =>
     expect(listSwarmInterviews(runId, 'c1')).toHaveLength(0)
   })
 
-  it('refuses interviews for runs without any produced step', async () => {
+  it('rejects interviews for runs without any produced step', async () => {
     const result = await askSwarmInterview({
       clusterId: 'topic-swarm',
       runId: 'missing-run',
@@ -511,6 +632,54 @@ describe('R10 Wave 1 · 模拟群体访谈（引用白名单 + 落盘）', () =>
     })
     expect(result.ok).toBe(false)
     expect(result.errorCode).toBe('topic_missing')
+  })
+
+  it('rejects interviews whose run belongs to another topic or is still running/failed', async () => {
+    const run = await runSwarm({ ...INPUT, baseUrl })
+    const mismatch = await askSwarmInterview({
+      clusterId: 'topic-other',
+      runId: run.runId!,
+      cohortId: 'c1',
+      question: '你们怎么看？',
+      stepHour: 24,
+      providerId: 'ollama-local',
+      baseUrl,
+      model: 'qwen4',
+      kind: 'ollama',
+    })
+    expect(mismatch.ok).toBe(false)
+    expect(mismatch.error).toContain('不匹配')
+
+    getDatabase().prepare("UPDATE swarm_runs SET status = 'running' WHERE id = ?").run(run.runId!)
+    const running = await askSwarmInterview({
+      clusterId: 'topic-swarm',
+      runId: run.runId!,
+      cohortId: 'c1',
+      question: '你们怎么看？',
+      stepHour: 24,
+      providerId: 'ollama-local',
+      baseUrl,
+      model: 'qwen4',
+      kind: 'ollama',
+    })
+    expect(running.ok).toBe(false)
+    expect(running.errorCode).toBe('run_in_progress')
+
+    getDatabase().prepare("UPDATE swarm_runs SET status = 'failed' WHERE id = ?").run(run.runId!)
+    const failed = await askSwarmInterview({
+      clusterId: 'topic-swarm',
+      runId: run.runId!,
+      cohortId: 'c1',
+      question: '你们怎么看？',
+      stepHour: 24,
+      providerId: 'ollama-local',
+      baseUrl,
+      model: 'qwen4',
+      kind: 'ollama',
+    })
+    expect(failed.ok).toBe(false)
+    expect(failed.errorCode).toBe('run_not_ready')
+    expect(listSwarmInterviews(run.runId!)).toHaveLength(0)
   })
 })
 

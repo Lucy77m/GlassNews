@@ -239,8 +239,13 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
     // 同时把有可回溯推演的议题 has_swarm 对齐（幂等，不受版本门禁限制）。
     databaseInstance.exec("UPDATE swarm_runs SET status = 'aborted', error_code = COALESCE(error_code, 'aborted') WHERE status = 'running'")
     databaseInstance.exec(`
-      UPDATE topics SET has_swarm = 1
-      WHERE id IN (SELECT DISTINCT topic_id FROM swarm_runs WHERE status IN ('completed', 'aborted'))
+      UPDATE topics SET has_swarm = CASE
+        WHEN EXISTS (
+          SELECT 1 FROM swarm_runs run
+          WHERE run.topic_id = topics.id
+            AND (run.status IN ('completed', 'aborted')
+                 OR (run.status = 'failed' AND run.payload_json IS NOT NULL AND run.payload_json <> ''))
+        ) THEN 1 ELSE 0 END
     `)
     databaseInstance.exec('COMMIT')
   } catch (error) {

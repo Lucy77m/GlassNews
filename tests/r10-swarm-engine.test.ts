@@ -16,6 +16,7 @@ import {
   computeBilingualGap,
   computePolarization,
   findInflectionPoint,
+  resolveAnchorHour,
   resolveSwarmSlot,
   selectActiveSwarmRun,
   shouldAcceptSwarmEvent,
@@ -116,6 +117,29 @@ describe('R10 Wave 1 · 推演输出解析与守恒', () => {
         ['src-1'],
       ),
     ).toThrow('invalid_citation')
+  })
+
+  it('deduplicates repeated cohort rows and keeps the 3–5 cohort invariant', () => {
+    const { seed, anchor } = parseSwarmSeed(SEED_JSON)
+    const step = parseSwarmStep(
+      JSON.stringify({
+        cohorts: [
+          { id: 'c1', sharePercent: 30, avgSentiment: 0.1, dominantNarrative: '重复行一' },
+          { id: 'c1', sharePercent: 99, avgSentiment: 0.9, dominantNarrative: '重复行二' },
+          { id: 'c2', sharePercent: 26, avgSentiment: 0.1, dominantNarrative: '正常' },
+          { id: 'unknown', sharePercent: 20, avgSentiment: 0, dominantNarrative: '应忽略' },
+        ],
+        polarization: 50,
+        maxDivergence: '分歧',
+        summary: '摘要',
+        posts: [],
+      }),
+      { stepHour: 12, seed, previous: anchor },
+    )
+    const ids = step.snapshot.cohorts.map((cohort) => cohort.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toHaveLength(anchor.cohorts.length)
+    expect(step.snapshot.cohorts.find((cohort) => cohort.id === 'c1')?.dominantNarrative).toBe('重复行一')
   })
 
   it('normalizes arbitrary share weights deterministically', () => {
@@ -328,6 +352,19 @@ describe('R10 Phase 1 · 实时记录选择与分叉摘要回溯', () => {
     expect(
       selectActiveSwarmRun({ running: false, runs: [], selectedRunId: 'old', liveRun: live }),
     ).toBeNull()
+  })
+
+  it('resolves interview anchors to the latest real step not later than the requested hour', () => {
+    const timeline = [0, 12, 24, 48, 72].map((hour) => ({
+      stepHour: hour,
+      cohorts: [],
+      syntheticPosts: [],
+    }))
+    expect(resolveAnchorHour(timeline, 36)).toBe(24)
+    expect(resolveAnchorHour(timeline, 64)).toBe(48)
+    expect(resolveAnchorHour(timeline, 0)).toBe(0)
+    expect(resolveAnchorHour(timeline, 72)).toBe(72)
+    expect(resolveAnchorHour([], 30)).toBe(30)
   })
 
   it('accepts progress events only from the current topic and owned run', () => {

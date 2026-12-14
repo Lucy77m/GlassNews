@@ -30,6 +30,7 @@ type SwarmRailProps = {
   activeRunId: string
   onSelectRun: (runId: string) => void
   brief: string
+  summaryWarning?: string
   predictions: SwarmPrediction[]
   isFork: boolean
 }
@@ -58,6 +59,7 @@ export function SwarmRail({
   activeRunId,
   onSelectRun,
   brief,
+  summaryWarning,
   predictions,
   isFork,
 }: SwarmRailProps) {
@@ -255,6 +257,14 @@ export function SwarmRail({
           <div className="space-y-4">
             <section>
               <h2 className="gn-caption font-semibold text-[var(--ink)]">推演总评</h2>
+              {summaryWarning && (
+                <p
+                  role="status"
+                  className="gn-meta mt-1.5 rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-1 text-[var(--amber)]"
+                >
+                  总评已降级保留群体演化：{summaryWarning}
+                </p>
+              )}
               <p className="gn-caption mt-1.5 leading-[1.7] text-[var(--ink)]">
                 {brief || '本次推演尚未生成总评。'}
               </p>

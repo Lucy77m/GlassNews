@@ -237,6 +237,9 @@ export async function callStructuredProvider(
   options: StructuredCallOptions = {},
 ): Promise<StructuredCallResult> {
   const request = buildStructuredProviderPayload(input, prompt, secret)
+  if (options.signal?.aborted) {
+    return { ok: false, errorCode: 'provider_timeout', error: '推演已中止', aborted: true }
+  }
   const timeoutMs = options.timeoutMs ?? (input.kind === 'ollama' ? 180_000 : 120_000)
   const controller = new AbortController()
   let timedOut = false

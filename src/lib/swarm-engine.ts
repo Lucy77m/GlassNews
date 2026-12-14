@@ -95,6 +95,14 @@ export function resolveStepSnapshot(
   }
 }
 
+/** 取不晚于请求时刻的最近真实锚点时刻，保证前端展示与访谈落盘指向同一时间步。 */
+export function resolveAnchorHour(timeline: SwarmCohortSnapshot[], hour: number): number {
+  if (timeline.length === 0) return hour
+  const sorted = [...timeline].sort((a, b) => a.stepHour - b.stepHour)
+  const hit = [...sorted].reverse().find((snapshot) => snapshot.stepHour <= hour)
+  return hit?.stepHour ?? sorted[0].stepHour
+}
+
 export function computeForkedSwarm(
   simulation: SwarmSimulation,
   activeVariableIds: string[],

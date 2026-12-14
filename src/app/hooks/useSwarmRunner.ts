@@ -107,6 +107,7 @@ export function useSwarmRunner({
   const runningRef = useRef(false)
   const liveRunIdRef = useRef('')
   const pendingMetaRef = useRef<PendingMeta | null>(null)
+  const pendingAbortRef = useRef(false)
 
   const slot = useMemo(
     () => resolveSwarmSlot(settings, credentials),
@@ -145,6 +146,7 @@ export function useSwarmRunner({
     runningRef.current = false
     liveRunIdRef.current = ''
     pendingMetaRef.current = null
+    pendingAbortRef.current = false
     setRunning(false)
     setError(undefined)
     setStageLabel('')
@@ -177,6 +179,10 @@ export function useSwarmRunner({
         return
       }
       if (liveRunIdRef.current !== event.runId) liveRunIdRef.current = event.runId
+      if (pendingAbortRef.current) {
+        pendingAbortRef.current = false
+        void getPlatformAdapter().swarm.abort(event.runId).catch(() => {})
+      }
       setLiveRunId(event.runId)
       const pending = pendingMetaRef.current
       setLiveMeta((prev) =>
@@ -240,6 +246,7 @@ export function useSwarmRunner({
       }
       runningRef.current = true
       liveRunIdRef.current = ''
+      pendingAbortRef.current = false
       setRunning(true)
       setError(undefined)
       setStageLabel('正在建立群体底座…')
@@ -328,6 +335,13 @@ export function useSwarmRunner({
   const abort = useCallback(async () => {
     const target =
       liveRunIdRef.current || runs.find((run) => run.status === 'running')?.id || undefined
+    if (!target) {
+      if (runningRef.current) {
+        pendingAbortRef.current = true
+        setStageLabel('正在中止推演…')
+      }
+      return
+    }
     try {
       await getPlatformAdapter().swarm.abort(target)
     } catch {
@@ -341,7 +355,12 @@ export function useSwarmRunner({
 
   const removeRun = useCallback(
     async (runId: string) => {
-      await getPlatformAdapter().swarm.deleteRun(runId)
+      const ok = await getPlatformAdapter().swarm.deleteRun(runId)
+      if (!ok) {
+        setError('推演进行中或记录不存在，无法删除；请先中止推演后再删除')
+        return
+      }
+      setError(undefined)
       if (selectedRunId === runId) setSelectedRunId('')
       await reload()
     },

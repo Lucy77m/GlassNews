@@ -169,11 +169,46 @@ export async function runSwarm(
     return { ok: false, errorCode: 'credential_missing', error: '未找到已加密保存的模型密钥' }
   }
 
-  const parent = input.parentRunId ? getSwarmRun(input.parentRunId) : null
+  const requestedParentId = input.parentRunId?.trim() ?? ''
+  const parent = requestedParentId ? getSwarmRun(requestedParentId) : null
+  if (requestedParentId) {
+    if (!parent || parent.topicId !== cluster.id) {
+      return {
+        ok: false,
+        errorCode: 'parent_invalid',
+        error: '基准推演记录不存在或不属于当前专题',
+      }
+    }
+    if (parent.status === 'running') {
+      return {
+        ok: false,
+        errorCode: 'run_in_progress',
+        error: '基准推演尚未完成，请等待后再发起条件分叉',
+      }
+    }
+    if (parent.status !== 'completed' && parent.status !== 'aborted') {
+      return {
+        ok: false,
+        errorCode: 'parent_invalid',
+        error: '基准推演未产出可复用的推演结果',
+      }
+    }
+    if (!parent.doc || parent.doc.timeline.length === 0) {
+      return {
+        ok: false,
+        errorCode: 'parent_invalid',
+        error: '基准推演尚未产出可复用的时间步',
+      }
+    }
+  }
   const parentDoc = parent?.doc && parent.doc.timeline.length > 0 ? parent.doc : null
   const shockHour = parentDoc ? (input.shockHour ?? 0) : 0
+  const parentDepth =
+    parent?.depth && Object.prototype.hasOwnProperty.call(SWARM_DEPTH_ANCHORS, parent.depth)
+      ? parent.depth
+      : 'standard'
   // 分叉必须沿用基准深度，保证时间锚点与基准曲线逐点可比；基准推演仍按用户选择。
-  const depth = parentDoc ? parent!.depth : requestedDepth
+  const depth = parentDoc ? parentDepth : requestedDepth
   const anchors = [...SWARM_DEPTH_ANCHORS[depth]]
 
   const runId = `swarm_${hash(`${cluster.id}|${input.providerId}|${input.model}|${depth}|${startedAt}`)}`
@@ -184,7 +219,7 @@ export async function runSwarm(
     providerKind: input.kind,
     model: input.model,
     depth,
-    parentRunId: parentDoc ? input.parentRunId : undefined,
+    parentRunId: parentDoc ? (parent?.id ?? requestedParentId) : undefined,
     shockHour,
     tokenBudget: budget,
     startedAt,
@@ -308,6 +343,14 @@ export async function runSwarm(
         activeVariables: [],
         notes: [],
       })
+      if (budgetBlocked(estimateTokensFromText(prompt) + OUTPUT_RESERVE.seed)) {
+        return finish({
+          ok: false,
+          status: 'aborted',
+          errorCode: 'budget_exhausted',
+          error: `已达 ${budget} tokens 预算，尚未开始群体建模`,
+        })
+      }
       emit({ kind: 'stage', stage: 'seed', label: '正在建立群体画像与 +0h 锚点' })
       const call = await callStructuredProvider(
         { kind: input.kind, baseUrl: input.baseUrl, model: input.model },
@@ -318,19 +361,12 @@ export async function runSwarm(
       tokensUsed += call.ok ? call.usage.totalTokens : 0
       if (call.ok) usageEstimated = usageEstimated || call.usage.estimated
       if (!call.ok) {
-        if (call.aborted) {
-          return finish({
-            ok: false,
-            status: abortedNow() ? 'aborted' : 'failed',
-            errorCode: call.aborted ? 'aborted' : toSwarmCode(call.errorCode),
-            error: call.error,
-          })
-        }
+        const abortedByUser = abortedNow() && call.aborted
         return finish({
           ok: false,
-          status: 'failed',
-          errorCode: toSwarmCode(call.errorCode),
-          error: call.error,
+          status: abortedByUser ? 'aborted' : 'failed',
+          errorCode: abortedByUser ? 'aborted' : toSwarmCode(call.errorCode),
+          error: abortedByUser ? (call.error ?? '推演已中止') : call.error,
         })
       }
       const parsed = parseSwarmSeed(call.text)
@@ -500,20 +536,35 @@ export async function runSwarm(
       secret,
       { signal: options.signal },
     )
+    const degradeSummary = (reason: string) => {
+      if (!doc) return
+      doc.brief =
+        doc.brief ||
+        `推演已完成 ${doc.timeline.length} 个时间步，但总评生成失败（${reason}）。已保留群体演化结果，可稍后重跑总评。`
+      doc.summaryWarning = reason
+      saveSwarmRunProgress({ runId, doc, tokensUsed, usageEstimated })
+    }
+
     if (briefCall.ok) {
       tokensUsed += briefCall.usage.totalTokens
       usageEstimated = usageEstimated || briefCall.usage.estimated
-      const parsedBrief = parseSwarmBrief(briefCall.text)
-      doc.brief = parsedBrief.brief
-      doc.predictions = parsedBrief.predictions
-      saveSwarmRunProgress({ runId, doc, tokensUsed, usageEstimated })
-      emit({
-        kind: 'token',
-        stage: 'summary',
-        label: `总评完成，累计 ${tokensUsed} tokens`,
-        timeline: doc.timeline,
-        brief: doc.brief,
-      })
+      try {
+        const parsedBrief = parseSwarmBrief(briefCall.text)
+        doc.brief = parsedBrief.brief
+        doc.predictions = parsedBrief.predictions
+        delete doc.summaryWarning
+        saveSwarmRunProgress({ runId, doc, tokensUsed, usageEstimated })
+        emit({
+          kind: 'token',
+          stage: 'summary',
+          label: `总评完成，累计 ${tokensUsed} tokens`,
+          timeline: doc.timeline,
+          brief: doc.brief,
+        })
+      } catch (error) {
+        if (!(error instanceof SwarmParseError)) throw error
+        degradeSummary(`总评输出未通过校验：${error.message}`)
+      }
     } else if (abortedNow()) {
       return finish({
         ok: false,
@@ -522,11 +573,8 @@ export async function runSwarm(
         error: '推演已中止，群体演化与总评前状态已保留',
       })
     } else {
-      // 总评失败不丢弃已完成的群体演化：以演化摘要兜底并标记为未完成总评。
-      doc.brief =
-        doc.brief ||
-        `推演已完成 ${doc.timeline.length} 个时间步，但总评生成失败（${briefCall.error}）。已保留群体演化结果，可稍后重跑总评。`
-      saveSwarmRunProgress({ runId, doc, tokensUsed, usageEstimated })
+      // 总评失败不丢弃已完成的群体演化：统一降级并记录可诊断的 summaryWarning。
+      degradeSummary(briefCall.error ?? '总评调用失败')
     }
 
     return finish({

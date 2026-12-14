@@ -9,6 +9,7 @@ import {
   computeBilingualGap,
   computePolarization,
   findInflectionPoint,
+  resolveAnchorHour,
   resolveStepSnapshot,
 } from '@/lib/swarm-engine'
 import { cn } from '@/lib/utils'
@@ -153,7 +154,7 @@ export function SwarmView({
     onInterview({
       runId: activeRun.id,
       cohort,
-      stepHour: currentSnapshot.stepHour,
+      stepHour: resolveAnchorHour(timeline, currentSnapshot.stepHour),
       activeVariables: runConditions,
     })
   }
@@ -192,7 +193,11 @@ export function SwarmView({
       runs={runner.runs}
       activeRunId={runner.selectedRunId}
       onSelectRun={runner.selectRun}
-      onDeleteRun={(runId) => void runner.removeRun(runId)}
+      onDeleteRun={(runId) => {
+        if (running) return
+        if (!window.confirm('删除该推演记录及其全部分叉与访谈？此操作不可恢复。')) return
+        void runner.removeRun(runId)
+      }}
       tokensUsed={running ? runner.tokensUsed : (activeRun?.tokensUsed ?? runner.tokensUsed)}
       tokenBudget={running ? runner.tokenBudget : (activeRun?.tokenBudget ?? runner.tokenBudget)}
       usageEstimated={
@@ -363,6 +368,7 @@ export function SwarmView({
             activeRunId={activeRun?.id ?? ''}
             onSelectRun={runner.selectRun}
             brief={doc.brief}
+            summaryWarning={doc.summaryWarning}
             predictions={doc.predictions}
             isFork={isFork}
           />

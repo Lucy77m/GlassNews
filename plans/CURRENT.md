@@ -51,6 +51,15 @@
 - **图表对齐**：`DualForkChart` 的基准/分叉曲线、差异面积、悬停读数与节点全部按 `stepHour` 对齐。
 - 验证：`pnpm typecheck` 通过；`pnpm test` 49 文件 / 370 用例全通过；`pnpm build` 通过；`pnpm verify:r10` 13/13 通过。P1/P2 审查项保留待后续阶段处理。
 
+## Phase 2 一致性与安全加固（2026-12-15）
+
+- **运行器状态机**：父 run 归属/状态/产出校验（跨专题、运行中、失败父 run 均显式拒绝，不再静默退化为全量基准）；Seed 调用前增加 Token 预算门禁；Stage 1 超时与用户中止分别映射 `provider_timeout / aborted`；`callStructuredProvider` 入口短路已中止信号；总评调用或校验失败统一降级为 `completed + doc.summaryWarning` 并在右栏提示。
+- **IPC 信任边界**：新增 `electron/backend/swarm-provider.ts`，主进程仅按已保存且启用的 `providerId` 解析 `baseUrl / kind`，忽略渲染端地址；`swarm:abort` 必须携带运行中 `runId`（不再无差别中止全专题）；访谈同样解析宿主配置。
+- **访谈与时间锚点**：访谈校验 run 与专题归属及状态（仅 completed/aborted 可访谈）；前端访谈传入最近真实锚点时刻，落盘与提示词一致。
+- **删除与持久层**：递归 CTE 删除运行子树及全部访谈，任一下级运行中则拒绝删除并重算受影响专题 `has_swarm`；UI 删除增加确认与运行中禁用；`has_swarm` 口径统一为「有可回溯产物」（含带 payload 的失败运行）并在启动自愈与备份恢复后双向重算；备份导出对 `payload_json / question / cited_source_ids_json` 做密钥脱敏。
+- **解析严格性**：时间步群体行按 base id 去重并限 3–5 个；访谈引用列表在截断前全量校验白名单。
+- 验证：`pnpm typecheck` 通过；`pnpm test` 49 文件 / 377 用例全通过；`pnpm build` 通过；`pnpm verify:r10` 13/13、`pnpm verify:r9` 8/8 通过。
+
 ## 备注
 
 - `src/mobile/` 仍冻结，本阶段零改动；应用版本保持 `0.1.0`，未跑 Windows 打包，全部提交留在本地未推送。

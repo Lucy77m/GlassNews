@@ -141,21 +141,49 @@ export function finishSwarmRun(input: {
     )
 }
 
+function collectRunTree(runId: string): Array<{ id: string; topicId: string; status: string }> {
+  const rows = db()
+    .prepare(
+      `WITH RECURSIVE tree(id) AS (
+         SELECT id FROM swarm_runs WHERE id = ?
+         UNION ALL
+         SELECT child.id FROM swarm_runs child
+         INNER JOIN tree parent ON child.parent_run_id = parent.id
+       )
+       SELECT run.id, run.topic_id, run.status FROM swarm_runs run
+       WHERE run.id IN (SELECT id FROM tree)`,
+    )
+    .all(runId) as DbRow[]
+  return rows.map((row) => ({
+    id: String(row.id ?? ''),
+    topicId: String(row.topic_id ?? ''),
+    status: String(row.status ?? ''),
+  }))
+}
+
 export function deleteSwarmRun(runId: string): boolean {
   const existing = getSwarmRun(runId)
   if (!existing) return false
+  const tree = collectRunTree(runId)
+  if (tree.length === 0) return false
+  // 运行中的记录（含其后代）禁止删除：必须先中止，避免主进程完成写回撞空行。
+  if (tree.some((entry) => entry.status === 'running')) return false
+  const affectedTopics = new Set(tree.map((entry) => entry.topicId).filter(Boolean))
   db().exec('BEGIN')
   try {
-    db().prepare('DELETE FROM swarm_interviews WHERE run_id = ?').run(runId)
-    db().prepare('DELETE FROM swarm_runs WHERE parent_run_id = ?').run(runId)
-    const result = db().prepare('DELETE FROM swarm_runs WHERE id = ?').run(runId)
+    const deleteInterviews = db().prepare('DELETE FROM swarm_interviews WHERE run_id = ?')
+    const deleteRun = db().prepare('DELETE FROM swarm_runs WHERE id = ?')
+    for (const entry of tree) {
+      deleteInterviews.run(entry.id)
+      deleteRun.run(entry.id)
+    }
     db().exec('COMMIT')
-    syncTopicSwarmFlag(existing.topicId)
-    return Number(result.changes ?? 0) > 0
   } catch (error) {
     db().exec('ROLLBACK')
     throw error
   }
+  for (const topicId of affectedTopics) syncTopicSwarmFlag(topicId)
+  return true
 }
 
 /** 议题 `has_swarm` 只反映「是否留下可回溯的推演」，删除后立即重算。 */
@@ -163,7 +191,10 @@ export function syncTopicSwarmFlag(topicId: string): void {
   try {
     const row = db()
       .prepare(
-        "SELECT COUNT(*) AS total FROM swarm_runs WHERE topic_id = ? AND status IN ('completed', 'aborted')",
+        `SELECT COUNT(*) AS total FROM swarm_runs
+         WHERE topic_id = ?
+           AND (status IN ('completed', 'aborted')
+                OR (status = 'failed' AND payload_json IS NOT NULL AND payload_json <> ''))`,
       )
       .get(topicId) as DbRow | undefined
     db()

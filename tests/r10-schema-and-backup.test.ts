@@ -25,6 +25,7 @@ import {
   validateBackupPayload,
 } from '../electron/backup-service'
 import { getStorageStats } from '../electron/backend/storage-maintenance'
+import { resolveStoredSwarmProvider } from '../electron/backend/swarm-provider'
 
 function setupUserData(prefix: string): { dir: string; db: DatabaseSync } {
   const dir = mkdtempSync(join(tmpdir(), prefix))
@@ -167,11 +168,15 @@ describe('R10 Wave 0 · Backup v3', () => {
     writeFileSync(join(dir, 'credentials.enc'), 'ENCRYPTED_SECRET', 'utf8')
     insertSwarmRun(db, { id: 'run-base' })
     insertSwarmRun(db, { id: 'run-fork', parentRunId: 'run-base' })
+    db.prepare('UPDATE swarm_runs SET payload_json = ? WHERE id = ?').run(
+      JSON.stringify({ brief: '推演稿含密钥 sk-leak12345678 需要脱敏', timeline: [], steps: [], predictions: [] }),
+      'run-base',
+    )
     db.prepare(
       `INSERT INTO swarm_interviews (
         id, run_id, cohort_id, cluster_id, question, answer, cited_source_ids_json,
         step_hour, model, created_at
-      ) VALUES ('iv-1', 'run-base', 'c1', 'topic-swarm', '担心什么', '担心补丁滞后', '["src-1"]', 24, 'qwen4', '2026-12-15T00:06:00.000Z')`,
+      ) VALUES ('iv-1', 'run-base', 'c1', 'topic-swarm', '担心什么 sk-leak12345678', '担心补丁滞后', '["src-1"]', 24, 'qwen4', '2026-12-15T00:06:00.000Z')`,
     ).run()
 
     const backup = buildFullWorkspaceBackup(db)
@@ -181,7 +186,10 @@ describe('R10 Wave 0 · Backup v3', () => {
     expect(backup.data.swarmRuns).toHaveLength(2)
     expect(backup.data.swarmInterviews).toHaveLength(1)
     expect(backup.secretFree).toBe(true)
-    expect(JSON.stringify(backup)).not.toContain('ENCRYPTED_SECRET')
+    const exportedJson = JSON.stringify(backup)
+    expect(exportedJson).not.toContain('ENCRYPTED_SECRET')
+    expect(exportedJson).not.toContain('sk-leak12345678')
+    expect(exportedJson).toContain('sk-[REDACTED]')
 
     const file = join(dir, 'backup.json')
     const exported = exportFullWorkspaceBackupToFile(file, db)
@@ -192,6 +200,13 @@ describe('R10 Wave 0 · Backup v3', () => {
 
     const target = setupUserData('glassnews-r10-backup-dst-')
     dirs.push(target.dir)
+    target.db
+      .prepare(
+        `INSERT INTO topics (id, headline, neutral_summary, tags_json, heat_index, temperature_gap_score,
+          temperature_gap_label, sparkline_json, has_debate, has_swarm, updated_at)
+         VALUES ('topic-stale', '旧专题', '', '[]', 1, 0, '', '[]', 0, 1, '2026-12-15T00:00:00.000Z')`,
+      )
+      .run()
     const restored = restoreFullWorkspaceBackupPayload(JSON.parse(readFileSync(file, 'utf8')), {
       dbInstance: target.db,
     })
@@ -206,6 +221,23 @@ describe('R10 Wave 0 · Backup v3', () => {
     expect(
       target.db.prepare('SELECT run_id, cohort_id FROM swarm_interviews').all(),
     ).toEqual([{ run_id: 'run-base', cohort_id: 'c1' }])
+    expect(
+      target.db.prepare("SELECT question FROM swarm_interviews WHERE id = 'iv-1'").get(),
+    ).toEqual({ question: '担心什么 sk-[REDACTED]' })
+    const restoredPayload = JSON.parse(
+      String(
+        (target.db.prepare("SELECT payload_json FROM swarm_runs WHERE id = 'run-base'").get() as {
+          payload_json: string
+        }).payload_json,
+      ),
+    ) as { brief?: string }
+    expect(restoredPayload.brief).toContain('sk-[REDACTED]')
+    expect(
+      target.db.prepare("SELECT has_swarm FROM topics WHERE id = 'topic-swarm'").get(),
+    ).toEqual({ has_swarm: 1 })
+    expect(
+      target.db.prepare("SELECT has_swarm FROM topics WHERE id = 'topic-stale'").get(),
+    ).toEqual({ has_swarm: 0 })
     target.db.close()
     db.close()
   })
@@ -263,5 +295,28 @@ describe('R10 Wave 0 · Backup v3', () => {
       ok: false,
       error: '不支持的备份架构版本：9',
     })
+  })
+})
+
+describe('R10 Phase 2 · 主进程模型服务解析', () => {
+  const settings = {
+    byok: {
+      providers: [
+        { id: 'cloud', kind: 'openai-compatible', baseUrl: 'https://api.example.com/v1', enabled: true },
+        { id: 'disabled', kind: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', enabled: false },
+        { id: 'bad', kind: 'ollama', baseUrl: 'file:///etc/passwd', enabled: true },
+      ],
+    },
+  }
+
+  it('resolves baseUrl and kind only from enabled stored providers', () => {
+    expect(resolveStoredSwarmProvider(settings, 'cloud')).toEqual({
+      id: 'cloud',
+      kind: 'openai-compatible',
+      baseUrl: 'https://api.example.com/v1',
+    })
+    expect(resolveStoredSwarmProvider(settings, 'missing')).toBeNull()
+    expect(resolveStoredSwarmProvider(settings, 'disabled')).toBeNull()
+    expect(resolveStoredSwarmProvider(settings, 'bad')).toBeNull()
   })
 })

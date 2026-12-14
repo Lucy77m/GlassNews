@@ -69,6 +69,12 @@ function redactNullableSecretText(value: string | null): string | null {
     )
 }
 
+function sanitizeSwarmPayloadJson(raw: string | null): string | null {
+  if (raw == null) return null
+  // 推演文档是 JSON 文本：做密钥样式文本脱敏，保持 JSON 结构仍可解析。
+  return redactNullableSecretText(raw)
+}
+
 function sanitizeBriefingPayloadJson(rawJson: string): string {
   try {
     const parsed = JSON.parse(rawJson) as unknown
@@ -574,7 +580,8 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     started_at: String(row.started_at ?? ''),
     completed_at: row.completed_at == null ? null : String(row.completed_at),
     duration_ms: row.duration_ms == null ? null : Number(row.duration_ms),
-    payload_json: row.payload_json == null ? null : String(row.payload_json),
+    payload_json:
+      row.payload_json == null ? null : sanitizeSwarmPayloadJson(String(row.payload_json)),
     error_code: row.error_code == null ? null : String(row.error_code),
     error_message:
       row.error_message == null ? null : redactNullableSecretText(String(row.error_message)),
@@ -590,9 +597,9 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     run_id: String(row.run_id ?? ''),
     cohort_id: String(row.cohort_id ?? ''),
     cluster_id: String(row.cluster_id ?? ''),
-    question: String(row.question ?? ''),
+    question: redactNullableSecretText(String(row.question ?? '')) ?? '',
     answer: redactNullableSecretText(String(row.answer ?? '')) ?? '',
-    cited_source_ids_json: String(row.cited_source_ids_json ?? '[]'),
+    cited_source_ids_json: redactNullableSecretText(String(row.cited_source_ids_json ?? '[]')) ?? '[]',
     step_hour: Number(row.step_hour ?? 0),
     model: String(row.model ?? ''),
     created_at: String(row.created_at ?? ''),
@@ -887,7 +894,10 @@ export function validateBackupPayload(
         started_at: row.started_at,
         completed_at: typeof row.completed_at === 'string' ? row.completed_at : null,
         duration_ms: typeof row.duration_ms === 'number' ? row.duration_ms : null,
-        payload_json: typeof row.payload_json === 'string' ? row.payload_json : null,
+        payload_json:
+          typeof row.payload_json === 'string'
+            ? sanitizeSwarmPayloadJson(row.payload_json)
+            : null,
         error_code: typeof row.error_code === 'string' ? row.error_code : null,
         error_message:
           typeof row.error_message === 'string'
@@ -918,10 +928,12 @@ export function validateBackupPayload(
         run_id: row.run_id,
         cohort_id: row.cohort_id,
         cluster_id: typeof row.cluster_id === 'string' ? row.cluster_id : '',
-        question: row.question,
+        question: redactNullableSecretText(row.question) ?? '',
         answer: redactNullableSecretText(row.answer) ?? '',
         cited_source_ids_json:
-          typeof row.cited_source_ids_json === 'string' ? row.cited_source_ids_json : '[]',
+          typeof row.cited_source_ids_json === 'string'
+            ? (redactNullableSecretText(row.cited_source_ids_json) ?? '[]')
+            : '[]',
         step_hour: typeof row.step_hour === 'number' ? row.step_hour : 0,
         model: typeof row.model === 'string' ? row.model : '',
         created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
@@ -1301,6 +1313,17 @@ export function restoreFullWorkspaceBackupPayload(
         interview.created_at,
       )
     }
+
+    // R11：恢复后统一按恢复出的 swarm_runs 重算 topics.has_swarm（含清掉旧标记）。
+    db.exec(`
+      UPDATE topics SET has_swarm = CASE
+        WHEN EXISTS (
+          SELECT 1 FROM swarm_runs run
+          WHERE run.topic_id = topics.id
+            AND (run.status IN ('completed', 'aborted')
+                 OR (run.status = 'failed' AND run.payload_json IS NOT NULL AND run.payload_json <> ''))
+        ) THEN 1 ELSE 0 END
+    `)
 
     db.exec('COMMIT')
     inTransaction = false

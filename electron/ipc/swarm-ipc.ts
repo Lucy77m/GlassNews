@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import { readStoredSettings } from '../settings-service'
 import { runSwarm } from '../backend/swarm-runner'
 import { askSwarmInterview } from '../backend/swarm-interview'
+import { resolveStoredSwarmProvider } from '../backend/swarm-provider'
 import {
   deleteSwarmRun,
   getSwarmRun,
@@ -44,8 +45,6 @@ function normalizeSwarmInput(raw: unknown): BackendSwarmInput | null {
     ? (record.kind as BackendSwarmInput['kind'])
     : null
   if (!clusterId || !providerId || !model || !kind) return null
-  const baseUrl = str(record.baseUrl, 400)
-  if (!/^https?:\/\//i.test(baseUrl)) return null
   const depth = DEPTHS.includes(record.depth as SwarmDepth)
     ? (record.depth as SwarmDepth)
     : 'standard'
@@ -58,7 +57,7 @@ function normalizeSwarmInput(raw: unknown): BackendSwarmInput | null {
     providerId,
     model,
     kind,
-    baseUrl,
+    baseUrl: '',
     depth,
     variableIds: strList(record.variableIds, 6, 80),
     customNotes: strList(record.customNotes, 4, 120),
@@ -90,10 +89,19 @@ const controllers = new Map<string, AbortController>()
 
 export function registerSwarmIpc(_ctx: MainIpcContext): void {
   ipcMain.handle('swarm:run', async (_event, raw: unknown) => {
-    const input = normalizeSwarmInput(raw)
-    if (!input) {
+    const normalized = normalizeSwarmInput(raw)
+    if (!normalized) {
       return { ok: false, errorCode: 'provider_request', error: '推演参数无效' }
     }
+    const provider = resolveStoredSwarmProvider(readStoredSettings(), normalized.providerId)
+    if (!provider) {
+      return {
+        ok: false,
+        errorCode: 'provider_request',
+        error: '所选模型服务不存在或未启用，请在「设置 → 模型配置」检查',
+      }
+    }
+    const input = { ...normalized, baseUrl: provider.baseUrl, kind: provider.kind }
     if (controllers.has(input.clusterId)) {
       return {
         ok: false,
@@ -116,16 +124,13 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
 
   ipcMain.handle('swarm:abort', (_event, runId?: unknown) => {
     const target = typeof runId === 'string' ? runId.trim() : ''
-    let aborted = 0
-    for (const [topicId, controller] of controllers) {
-      if (target) {
-        const running = listSwarmRuns(topicId).find((run) => run.status === 'running')
-        if (!running || running.id !== target) continue
-      }
-      controller.abort()
-      aborted += 1
-    }
-    return aborted > 0
+    if (!target) return false
+    const run = getSwarmRun(target)
+    if (!run || run.status !== 'running') return false
+    const controller = controllers.get(run.topicId)
+    if (!controller) return false
+    controller.abort()
+    return true
   })
 
   ipcMain.handle('swarm:runs', (_event, topicId?: unknown) => {
@@ -165,15 +170,19 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
     const question = str(record.question, 400)
     const providerId = str(record.providerId, 120)
     const model = str(record.model, 160)
-    const baseUrl = str(record.baseUrl, 400)
     const kind = KINDS.includes(record.kind as BackendSwarmInput['kind'])
       ? (record.kind as BackendSwarmInput['kind'])
       : null
     if (!clusterId || !runId || !cohortId || !question || !providerId || !model || !kind) {
       return { ok: false, errorCode: 'provider_request', error: '访谈参数无效' }
     }
-    if (!/^https?:\/\//i.test(baseUrl)) {
-      return { ok: false, errorCode: 'provider_request', error: '模型地址无效' }
+    const provider = resolveStoredSwarmProvider(readStoredSettings(), providerId)
+    if (!provider) {
+      return {
+        ok: false,
+        errorCode: 'provider_request',
+        error: '所选模型服务不存在或未启用，请在「设置 → 模型配置」检查',
+      }
     }
     const stepHour = Number(record.stepHour)
     return askSwarmInterview({
@@ -184,9 +193,9 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
       stepHour: Number.isFinite(stepHour) ? Math.max(0, Math.min(72, Math.round(stepHour))) : 0,
       activeVariables: strList(record.activeVariables, 6, 120),
       providerId,
-      baseUrl,
+      baseUrl: provider.baseUrl,
       model,
-      kind,
+      kind: provider.kind,
     })
   })
 }
