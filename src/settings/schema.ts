@@ -94,13 +94,8 @@ export const ALL_ADAPTER_CATALOG: AdapterCatalogItem[] = [
   ...GLOBAL_ADAPTER_CATALOG,
 ]
 
-export interface GlobalRssPreset {
-  id: string
-  label: string
-  url: string
-  category: Exclude<TopicCategory, 'all'>
-  enabled: boolean
-}
+export type { GlobalRssPreset } from '../contracts/rss-catalog'
+import type { GlobalRssPreset } from '../contracts/rss-catalog'
 
 export type RssPreset = GlobalRssPreset
 

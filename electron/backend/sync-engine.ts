@@ -1,52 +1,20 @@
 import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
 import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
 import { type DbRow } from './database'
-import { parseFeedXml } from './feed-parser'
-import { fetchText } from './net-client'
+import { classifyNetError, type FetchLike } from './net-client'
+import { requestAdapterItems, requestRssFeed } from './source-requests'
+import { ensureAdapterState, ensureFeedState, isSourceInCooldown, readSourceHealth, recordSourceHealth, sourceTelemetry } from './source-health'
 import { getAdapterById, listRegisteredAdapters } from './sources/registry'
 import type { AdapterContext } from './sources/types'
-import { hash, normalizeUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
+import { normalizeUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
 import { loadMatchCandidates, saveSource, updateMetrics, getBackendTopicDetail } from './topic-store'
 import { writeSnapshot } from './snapshots'
 
-export const feedPayloadCache = new Map<string, string>()
-
 const SYNC_CONCURRENCY_LIMIT = 6
-
-async function fetchFeed(url: string): Promise<string> {
-  const parsed = safeUrl(url)
-  const cacheKey = parsed.toString()
-  let failure: unknown
-  const deadline = Date.now() + 10_000
-  for (const delay of [0, 250, 750]) {
-    if (Date.now() + delay >= deadline) break
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
-    try {
-      const text = await fetchText(parsed.toString(), {
-        retries: 0,
-        timeoutMs: Math.max(1, deadline - Date.now()),
-        maxBytes: 4_000_000,
-        headers: {
-          Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1',
-        },
-      })
-      feedPayloadCache.set(cacheKey, text)
-      return text
-    } catch (error) {
-      failure = error
-      if (error instanceof Error && /Body is unusable/i.test(error.message) && feedPayloadCache.has(cacheKey)) {
-        return feedPayloadCache.get(cacheKey)!
-      }
-      if (error instanceof Error && /返回状态 4\d\d|超过 .* 限制|不能访问|仅支持/.test(error.message)) {
-        break
-      }
-    }
-  }
-  throw failure instanceof Error ? failure : new Error('订阅同步失败')
-}
 
 export function listBackendFeeds(): FeedSubscription[] {
   return (db().prepare("SELECT feeds.*, (SELECT COUNT(*) FROM sources WHERE platform='rss' AND source_label=feeds.title) AS item_count FROM feeds ORDER BY url").all() as DbRow[]).map((row) => ({
+    ...sourceTelemetry(row),
     id: String(row.id),
     url: String(row.url),
     itemCount: Number(row.item_count),
@@ -59,10 +27,8 @@ export function listBackendFeeds(): FeedSubscription[] {
 
 export function listBackendSyncStatus(): BackendSyncStatus[] {
   return listBackendFeeds().map((feed) => ({
+    ...feed,
     feedId: feed.id,
-    url: feed.url,
-    lastSyncedAt: feed.lastSyncedAt,
-    lastError: feed.lastError,
   }))
 }
 
@@ -83,6 +49,7 @@ export async function refreshBackendTopic(
 export async function syncBackendFeed(
   url: string,
   meta?: FeedSyncMeta,
+  options: { bypassCooldown?: boolean; fetchImpl?: FetchLike; timeoutMs?: number; retries?: number } = {},
 ): Promise<BackendSyncResult> {
   const normalized = url.trim()
   if (!normalized) {
@@ -100,21 +67,45 @@ export async function syncBackendFeed(
       error: error instanceof Error ? error.message : '订阅地址无效',
     }
   }
-  const feedId = `feed_${hash(canonical)}`
   const database = db()
-  database
-    .prepare('INSERT OR IGNORE INTO feeds(id, url, title, enabled) VALUES (?, ?, ?, 1)')
-    .run(feedId, canonical, meta?.sourceLabel ?? null)
+  const feedId = ensureFeedState(canonical, meta?.sourceLabel)
+  const target = { table: 'feeds', key: canonical } as const
+  const state = readSourceHealth(target)
+  const empty = () => ({
+    feedId: String(state?.id ?? feedId), imported: 0, updated: 0,
+    clusters: Number(database.prepare('SELECT COUNT(*) AS n FROM topics').get()?.n ?? 0),
+  })
+  if (!options.bypassCooldown && isSourceInCooldown(state?.cooldown_until)) {
+    return { ...empty(), ok: false, skipped: true, skippedReason: 'cooldown' }
+  }
+  const started = Date.now()
+  let httpStatus: number | undefined
   try {
-    const entries = parseFeedXml(await fetchFeed(canonical))
+    const etag = typeof state?.etag === 'string' ? state.etag : undefined
+    const lastModified = typeof state?.last_modified === 'string' ? state.last_modified : undefined
+    const { response, entries } = await requestRssFeed(canonical, {
+      fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
+    }, 30)
+    httpStatus = response.status
+    const telemetry = {
+      ok: true, httpStatus, latencyMs: Date.now() - started,
+      errorKind: response.notModified ? 'not_modified' as const : 'ok' as const,
+    }
+    if (response.notModified) {
+      savePublisherBatch(() => {
+        recordSourceHealth(target, telemetry)
+        database.prepare('UPDATE feeds SET etag = ?, last_modified = ? WHERE url = ?')
+          .run(response.etag ?? etag ?? null, response.lastModified ?? lastModified ?? null, canonical)
+      })
+      return { ...empty(), ...telemetry, notModified: true }
+    }
     if (!entries.length) throw new Error('未解析到 RSS/Atom 条目')
     return savePublisherBatch(() => {
       let imported = 0
       const affected = new Set<string>()
       const nowIso = new Date().toISOString()
       const candidates = loadMatchCandidates()
-      const limitedEntries = entries.slice(0, 30)
-      for (const [idx, entry] of limitedEntries.entries()) {
+      for (const [idx, entry] of entries.entries()) {
         const result = saveSource(
           sourceFromEntry(entry, canonical, nowIso, meta, idx + 1),
           entry,
@@ -130,28 +121,16 @@ export async function syncBackendFeed(
         updateMetrics(topicId)
         writeSnapshot(topicId, 'feed_sync')
       }
-      database
-        .prepare('UPDATE feeds SET last_synced_at = ?, last_error = NULL, title = COALESCE(?, title) WHERE id = ?')
-        .run(new Date().toISOString(), meta?.sourceLabel ?? null, feedId)
-      return {
-        ok: true,
-        feedId,
-        imported,
-        updated: limitedEntries.length - imported,
-        clusters: Number(db().prepare('SELECT COUNT(*) AS n FROM topics').get()?.n ?? 0),
-      }
+      recordSourceHealth(target, telemetry)
+      database.prepare('UPDATE feeds SET title = COALESCE(?, title), etag = ?, last_modified = ? WHERE url = ?')
+        .run(meta?.sourceLabel ?? null, response.etag ?? null, response.lastModified ?? null, canonical)
+      return { ...empty(), ...telemetry, imported, updated: entries.length - imported }
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : '订阅同步失败'
-    database.prepare('UPDATE feeds SET last_error = ? WHERE id = ?').run(message, feedId)
-    return {
-      ok: false,
-      feedId,
-      imported: 0,
-      updated: 0,
-      clusters: Number(db().prepare('SELECT COUNT(*) AS n FROM topics').get()?.n ?? 0),
-      error: message,
-    }
+    const result = { ...empty(), ...classifyNetError(error, httpStatus), ok: false, latencyMs: Date.now() - started, error: message }
+    recordSourceHealth(target, result)
+    return result
   }
 }
 
@@ -166,7 +145,7 @@ export async function syncBackendFeeds(urls: string[], singleSource?: BackendFee
     networkTier,
     defaultCategory: category && ['ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'].includes(category) ? category : 'hot',
   } : undefined
-  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, meta))
+  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, meta, { bypassCooldown: true }))
 }
 
 export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAdapterStatus[] {
@@ -177,6 +156,7 @@ export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAda
   return listRegisteredAdapters(networkMode).map((adapter) => {
     const state = stateMap.get(adapter.id)
     return {
+      ...sourceTelemetry(state),
       adapterId: adapter.id,
       label: adapter.label,
       networkTier: adapter.networkTier,
@@ -184,9 +164,7 @@ export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAda
       enabled: state ? Boolean(state.enabled) : adapter.defaultEnabled,
       hasFullText: adapter.hasFullText,
       lastSyncedAt: state?.last_synced_at ? String(state.last_synced_at) : undefined,
-      lastSuccessAt: state?.last_success_at ? String(state.last_success_at) : undefined,
       lastError: state?.last_error ? String(state.last_error) : undefined,
-      consecutiveFailures: state ? Number(state.consecutive_failures) : 0,
       itemCount: state ? Number(state.item_count) : 0,
     }
   })
@@ -194,7 +172,7 @@ export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAda
 
 export async function syncBackendAdapter(
   adapterId: Platform,
-  options: AdapterContext & { sensitivity?: number } = {},
+  options: AdapterContext & { sensitivity?: number; bypassCooldown?: boolean } = {},
 ): Promise<BackendAdapterSyncResult> {
   const started = Date.now()
   const adapter = getAdapterById(adapterId)
@@ -210,14 +188,19 @@ export async function syncBackendAdapter(
     }
   }
 
-  const database = db()
-  const nowIso = new Date().toISOString()
-  const existingState = database
-    .prepare('SELECT consecutive_failures, enabled FROM source_adapters_state WHERE adapter_id = ?')
-    .get(adapter.id) as DbRow | undefined
-
+  const nowIso = (options.now ?? new Date()).toISOString()
+  const target = { table: 'source_adapters_state', key: adapter.id } as const
+  ensureAdapterState(adapter.id, adapter.defaultEnabled, adapter.networkTier)
+  const state = readSourceHealth(target)
+  const empty = { adapterId, imported: 0, updated: 0, itemCount: 0 }
+  if (!options.bypassCooldown && isSourceInCooldown(state?.cooldown_until)) {
+    return { ...empty, ok: false, durationMs: 0, skipped: true, skippedReason: 'cooldown' }
+  }
+  let httpStatus: number | undefined
   try {
-    const rawItems = await adapter.fetchItems(options)
+    const rawItems = await requestAdapterItems(adapter, options, (response) => {
+      httpStatus = response.status
+    })
     if (rawItems.length === 0) {
       throw new Error(`${adapter.label} 返回 0 条数据`)
     }
@@ -252,62 +235,22 @@ export async function syncBackendAdapter(
         writeSnapshot(topicId, 'feed_sync')
       }
 
-      database
-        .prepare(
-          `INSERT OR REPLACE INTO source_adapters_state
-            (adapter_id, enabled, network_tier, last_synced_at, last_success_at, last_error, consecutive_failures, item_count)
-           VALUES (?, ?, ?, ?, ?, NULL, 0, ?)`,
-        )
-        .run(
-          adapter.id,
-          existingState ? Number(existingState.enabled) : adapter.defaultEnabled ? 1 : 0,
-          adapter.networkTier,
-          nowIso,
-          nowIso,
-          rawItems.length,
-        )
-
+      const durationMs = Date.now() - started
+      const telemetry = { ok: true, httpStatus, errorKind: 'ok' as const, latencyMs: durationMs }
+      recordSourceHealth(target, telemetry)
+      db().prepare('UPDATE source_adapters_state SET item_count = ? WHERE adapter_id = ?')
+        .run(rawItems.length, adapterId)
       return {
-        adapterId: adapter.id,
-        ok: true,
-        imported,
-        updated: Math.max(0, rawItems.length - imported),
-        itemCount: rawItems.length,
-        durationMs: Date.now() - started,
+        ...telemetry, adapterId, imported, updated: Math.max(0, rawItems.length - imported),
+        itemCount: rawItems.length, durationMs,
       }
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : `${adapter.label} 同步失败`
-    const failures = Number(existingState?.consecutive_failures ?? 0) + 1
-    database
-      .prepare(
-        `INSERT INTO source_adapters_state
-          (adapter_id, enabled, network_tier, last_synced_at, last_success_at, last_error, consecutive_failures, item_count)
-         VALUES (?, ?, ?, ?, NULL, ?, ?, 0)
-         ON CONFLICT(adapter_id) DO UPDATE SET
-           last_synced_at = excluded.last_synced_at,
-           last_error = excluded.last_error,
-           consecutive_failures = ?`,
-      )
-      .run(
-        adapter.id,
-        existingState ? Number(existingState.enabled) : adapter.defaultEnabled ? 1 : 0,
-        adapter.networkTier,
-        nowIso,
-        message,
-        failures,
-        failures,
-      )
-
-    return {
-      adapterId: adapter.id,
-      ok: false,
-      imported: 0,
-      updated: 0,
-      itemCount: 0,
-      durationMs: Date.now() - started,
-      error: message,
-    }
+    const durationMs = Date.now() - started
+    const result = { ...empty, ...classifyNetError(error, httpStatus), ok: false, durationMs, latencyMs: durationMs, error: message }
+    recordSourceHealth(target, result)
+    return result
   }
 }
 
@@ -341,7 +284,7 @@ export async function syncBackendAll(
       fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs,
       retries: options.retries, now: options.now, sensitivity,
     })),
-    ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta)),
+    ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, options)),
   ]
   const results = await runWithConcurrency(tasks, SYNC_CONCURRENCY_LIMIT, async task => await task())
   const settled = results.filter((r): r is BackendAdapterSyncResult => 'adapterId' in r)

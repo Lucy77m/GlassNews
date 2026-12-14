@@ -1,6 +1,6 @@
 import { parseHTML } from 'linkedom'
 import type { RawFeedItem, SourceAdapter } from '../types'
-import { decodeHtmlText, normalizeRankEngagement } from '../cn/helpers'
+import { decodeHtmlText, normalizeRankEngagement, toIsoTimestamp } from '../cn/helpers'
 import { fetchText } from '../../net-client'
 
 const ANTHROPIC_NEWS_URL = 'https://www.anthropic.com/news'
@@ -37,6 +37,8 @@ export function parseAnthropicNewsHtml(html: string, fallbackNow?: Date): RawFee
 
     const summaryEl = anchor.querySelector('p')
     const summary = summaryEl ? decodeHtmlText(summaryEl.textContent ?? '') : ''
+    const time = anchor.querySelector('time') ?? anchor.parentElement?.querySelector('time')
+    const date = time?.getAttribute('datetime') || time?.textContent?.trim()
 
     seen.add(url)
     const rank = items.length + 1
@@ -46,7 +48,7 @@ export function parseAnthropicNewsHtml(html: string, fallbackNow?: Date): RawFee
       excerpt: summary && summary !== title ? summary.slice(0, 400) : title,
       url,
       authorHandle: 'Anthropic',
-      publishedAt: nowIso,
+      publishedAt: date ? toIsoTimestamp(date, fallbackNow) : nowIso,
       sourceRank: rank,
       engagementScore: normalizeRankEngagement(rank),
     })

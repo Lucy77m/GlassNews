@@ -1,5 +1,6 @@
 import * as electron from 'electron'
 import { safeImageUrl } from './image-proxy'
+import type { SourceErrorKind } from '../../src/contracts/r9'
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
@@ -13,6 +14,8 @@ export interface NetRequestOptions {
   fetchImpl?: FetchLike
   signal?: AbortSignal
   redirect?: RequestRedirect
+  etag?: string
+  lastModified?: string
 }
 
 export interface NetTextResponse {
@@ -21,6 +24,9 @@ export interface NetTextResponse {
   finalUrl: string
   contentType: string
   bytes: number
+  notModified?: true
+  etag?: string
+  lastModified?: string
 }
 
 export class NetHttpError extends Error {
@@ -39,6 +45,36 @@ export class NetHttpError extends Error {
 
 export const DEFAULT_BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+export const RSS_READER_UA = 'GlassNews/0.1.0 (+https://github.com/glassnews; RSS Reader)'
+
+export const SOURCE_HEALTH_HINT: Record<SourceErrorKind, string> = {
+  ok: '响应正常',
+  not_modified: '内容未变更',
+  timeout: '连接超时。海外源可检查代理配置。',
+  http_403: '源站拒绝访问。可稍后重试或检查代理。',
+  http_429: '源站限流。请降低刷新频率。',
+  http_4xx: '源站拒绝请求。请检查订阅地址。',
+  http_5xx: '源站暂时不可用。请稍后重试。',
+  network: '连接失败。请检查网络与代理配置。',
+  parse_empty: '公开源返回空内容或格式变化。请检查订阅地址。',
+}
+
+export function classifyNetError(error: unknown, observedStatus?: number): {
+  errorKind: SourceErrorKind
+  httpStatus?: number
+  hint: string
+} {
+  const message = error instanceof Error ? error.message : String(error)
+  const httpStatus = error instanceof NetHttpError ? error.status : observedStatus
+  let errorKind: SourceErrorKind = 'network'
+  if (httpStatus === 403) errorKind = 'http_403'
+  else if (httpStatus === 429) errorKind = 'http_429'
+  else if (httpStatus && httpStatus >= 500) errorKind = 'http_5xx'
+  else if (httpStatus && httpStatus >= 400) errorKind = 'http_4xx'
+  else if (/timeout|timed out|超时/i.test(message) || (error instanceof Error && error.name === 'TimeoutError')) errorKind = 'timeout'
+  else if (/未解析到|返回\s*0\s*条|Unexpected token|JSON|未提取/i.test(message)) errorKind = 'parse_empty'
+  return { errorKind, httpStatus, hint: SOURCE_HEALTH_HINT[errorKind] }
+}
 
 const DEFAULT_TIMEOUT_MS = 12_000
 const DEFAULT_MAX_BYTES = 4 * 1024 * 1024
@@ -255,6 +291,8 @@ export async function fetchResponseText(
         'User-Agent': DEFAULT_BROWSER_UA,
         Accept: 'application/json, application/xml, text/xml, text/html, */*;q=0.8',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+        ...(options.etag ? { 'If-None-Match': options.etag } : {}),
+        ...(options.lastModified ? { 'If-Modified-Since': options.lastModified } : {}),
         ...options.headers,
       })
       const response = await fetcher(parsed.toString(), {
@@ -269,6 +307,11 @@ export async function fetchResponseText(
       safeImageUrl(finalUrl)
 
       const contentType = response.headers.get('content-type') ?? ''
+      const etag = response.headers.get('etag') ?? undefined
+      const lastModified = response.headers.get('last-modified') ?? undefined
+      if (response.status === 304) {
+        return { text: '', status: 304, finalUrl, contentType, bytes: 0, notModified: true, etag, lastModified }
+      }
       const contentLength = Number(response.headers.get('content-length') ?? 0)
       if (Number.isFinite(contentLength) && contentLength > maxBytes) {
         throw new Error(`响应内容超过 ${Math.round(maxBytes / (1024 * 1024))} MB 限制`)
@@ -296,6 +339,8 @@ export async function fetchResponseText(
         finalUrl,
         contentType,
         bytes: buffer.byteLength,
+        etag,
+        lastModified,
       }
     } catch (error) {
       lastError = error

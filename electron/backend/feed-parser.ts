@@ -42,8 +42,9 @@ function atomLink(block: string): string {
   return links.find((link) => link.href && (!link.rel || link.rel.toLowerCase() === 'alternate'))?.href ?? tagValue(block, 'link')
 }
 
-export function parseFeedXml(xml: string): FeedEntry[] {
+export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: number } = {}): FeedEntry[] {
   const entries: FeedEntry[] = []
+  if (maxEntries <= 0) return entries
   for (const match of xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)) {
     const block = match[0]
     const title = tagValue(block, 'title')
@@ -72,8 +73,10 @@ export function parseFeedXml(xml: string): FeedEntry[] {
         ...(contentHtml ? { contentHtml } : {}),
         url: url || id || '',
         author: tagValue(block, 'creator') || tagValue(block, 'author'),
-        publishedAt: tagValue(block, 'pubDate') || tagValue(block, 'published') || tagValue(block, 'updated'),
+        publishedAt: tagValue(block, 'pubDate') || tagValue(block, 'published') || tagValue(block, 'updated') ||
+          tagValue(block, 'date') || tagValue(block, 'created'),
       })
+      if (entries.length >= maxEntries) break
     }
   }
   return entries

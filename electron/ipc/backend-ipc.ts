@@ -84,7 +84,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('backend:sync-adapter', async (_event, adapterId: unknown) => {
-    const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform)
+    const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform, { bypassCooldown: true })
     try {
       rebuildSearchIndex()
     } catch (error) {

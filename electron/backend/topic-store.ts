@@ -94,6 +94,10 @@ export function saveSource(
   const database = db()
   const label = source.sourceLabel || getAdapterById(source.platform)?.label
   const tagsJson = JSON.stringify(detectCultureSubtags(source.title + ' ' + source.excerpt, label))
+  const rssPublished = source.platform === 'rss' && rawPayload && typeof rawPayload === 'object' &&
+    'publishedAt' in rawPayload && typeof rawPayload.publishedAt === 'string' &&
+    Number.isFinite(Date.parse(rawPayload.publishedAt))
+    ? source.publishedAt : null
   const contentHash = stableDedupe
     ? hash(`${source.platform}|${source.id}|${source.url}|${source.title}`)
     : hash(`${source.url}|${source.title}|${source.publishedAt}|${source.excerpt}`)
@@ -121,7 +125,7 @@ export function saveSource(
     database
       .prepare(
         `UPDATE sources
-         SET source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?
+         SET source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?, published_at = COALESCE(?, published_at)
          WHERE id = ?`,
       )
       .run(
@@ -136,6 +140,7 @@ export function saveSource(
         JSON.stringify(source.aiTags ?? []),
         source.networkTier ?? null,
         JSON.stringify(rawPayload),
+        rssPublished,
         existingId,
       )
   } else {

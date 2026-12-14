@@ -25,7 +25,7 @@ it('matches every adapter and keeps 3–5 tested default sources per region and 
   for (const {id, networkTier, defaultEnabled, defaultCategory, hasFullText} of ALL_ADAPTER_CATALOG) {
     expect(adapters.find(a => a.id === id), id).toMatchObject({id, networkTier, defaultEnabled, defaultCategory, hasFullText})
   }
-  const report = JSON.parse(readFileSync('artifacts/r5-sources-v2-probe.json','utf8')) as {pass:boolean; url:string}[]
+  const report = JSON.parse(readFileSync('artifacts/r9-sources-probe.json','utf8')) as {pass:boolean; url:string}[]
   const accepted = new Set(report.filter(r => r.pass).map(r => r.url))
   for (const adapter of adapters) expect(accepted.has(adapter.id), adapter.id).toBe(true)
   const {cnRssPresets, globalRssPresets} = DEFAULT_SETTINGS.sources

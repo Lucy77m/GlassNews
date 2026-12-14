@@ -475,8 +475,8 @@ describe('GlassNews settings schema, safety, and invariants', () => {
     expect(DEFAULT_SETTINGS.sources.enabledAdapters.hn).toBe(true)
     expect(DEFAULT_SETTINGS.sources.enabledAdapters.anthropic).toBe(true)
     expect(DEFAULT_SETTINGS.sources.enabledAdapters.googletrends).toBe(true)
-    expect(DEFAULT_SETTINGS.sources.cnRssPresets).toHaveLength(9)
-    expect(DEFAULT_SETTINGS.sources.globalRssPresets).toHaveLength(49)
+    expect(DEFAULT_SETTINGS.sources.cnRssPresets).toHaveLength(8)
+    expect(DEFAULT_SETTINGS.sources.globalRssPresets).toHaveLength(48)
 
     expect(isValidProxyUrl('socks5://127.0.0.1:7891')).toBe(true)
     expect(isValidProxyUrl('http://127.0.0.1:7890')).toBe(true)
@@ -504,8 +504,8 @@ describe('GlassNews settings schema, safety, and invariants', () => {
     expect(migratedPulse.sources.enabledAdapters.zhihu).toBe(true)
     expect(migratedPulse.sources.enabledAdapters.hn).toBe(true)
     expect(migratedPulse.sources.enabledAdapters.googletrends).toBe(true)
-    expect(migratedPulse.sources.cnRssPresets).toHaveLength(9)
-    expect(migratedPulse.sources.globalRssPresets).toHaveLength(49)
+    expect(migratedPulse.sources.cnRssPresets).toHaveLength(8)
+    expect(migratedPulse.sources.globalRssPresets).toHaveLength(48)
     expect(migratedPulse.sources.mutedKeywords).toEqual(['广告', '推广'])
     expect(migratedPulse.sources.boostKeywords).toEqual(['DeepSeek', '芯片'])
     expect(migratedPulse.sources.customProxyUrl).toBe('')
@@ -535,7 +535,7 @@ describe('GlassNews settings schema, safety, and invariants', () => {
         ],
       },
     })
-    expect(upgradedFromR4.sources.rssCatalogVersion).toBe(3)
+    expect(upgradedFromR4.sources.rssCatalogVersion).toBe(4)
     expect(upgradedFromR4.sources.globalRssPresets.some((p) => p.id === 'openai-news')).toBe(true)
     expect(upgradedFromR4.sources.globalRssPresets.find((p) => p.id === 'bbc-world')?.enabled).toBe(false)
 

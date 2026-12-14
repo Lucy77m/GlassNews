@@ -2,9 +2,9 @@ import type { ArticleDocument, BackendReadArticleInput } from '../src/contracts/
 import { readAndCacheArticle } from './backend/article-reader'
 import { closeDatabase } from './backend/database'
 import { type FetchLike } from './backend/net-client'
-import { feedPayloadCache } from './backend/sync-engine'
 
 export { parseFeedXml } from './backend/feed-parser'
+export { probeBackendSources } from './backend/source-health'
 export {
   initializeBackend,
   readBackendWorkspace,
@@ -48,5 +48,4 @@ export async function readBackendArticle(
 
 export function closeBackend(): void {
   closeDatabase()
-  feedPayloadCache.clear()
 }

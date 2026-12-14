@@ -134,7 +134,7 @@ describe('本地 RSS 后端', () => {
 
   it('提供议题详情和按议题刷新契约', async () => {
     const xml = `<rss><channel><item><guid>detail-one</guid><title>议题详情测试</title><description>公开信源内容</description><link>https://example.test/detail-one</link></item></channel></rss>`
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(xml, { status: 200 })))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(xml, { status: 200 })))
     const synced = await backend.syncBackendFeed('https://example.test/detail.xml')
     expect(synced.ok).toBe(true)
     const topic = backend.listBackendClusters()[0]
