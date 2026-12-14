@@ -107,6 +107,8 @@ export function ChannelsView({
   const [pinnedReadUrl, setPinnedReadUrl] = useState<string | null>(null)
   const selectedPlatform = activeChannel?.id
   const media = activeChannel?.media
+  const [nextPage,setNextPage] = useState<null | (()=>void)>(null)
+  const [loadError,setLoadError] = useState('')
   const [items, setItems] = useState<SourceItem[]>([])
   const [loadingItems, setLoadingItems] = useState(false)
   const [selectedSourceUrl, setSelectedSourceUrl] = useState<string | null>(initialSourceUrl ?? null)
@@ -118,10 +120,10 @@ export function ChannelsView({
   const entryKeyByTarget = useMemo(() => {
     const map = new Map<string, string>()
     for (const entry of directory.entries) {
-      map.set(previewKey(entry.id, entry.media), entry.key)
+      map.set(previewKey(entry.id, entry.feedId ?? entry.media), entry.key)
     }
     for (const entry of directory.customSubscriptions) {
-      map.set(previewKey(entry.id, entry.media), entry.key)
+      map.set(previewKey(entry.id, entry.feedId ?? entry.media), entry.key)
     }
     return map
   }, [directory])
@@ -135,6 +137,7 @@ export function ChannelsView({
     if (mode !== 'overview') return
     const channels = overviewEntries.map((entry) => ({
       platform: entry.id,
+      feedId: entry.feedId,
       sourceLabel: entry.media,
     }))
     if (!channels.length) {
@@ -156,7 +159,7 @@ export function ChannelsView({
         if (!active) return
         const next: Record<string, BackendChannelPreview> = {}
         for (const preview of result.previews) {
-          const key = entryKeyByTarget.get(previewKey(preview.platform, preview.sourceLabel))
+          const key = entryKeyByTarget.get(previewKey(preview.platform, preview.feedId ?? preview.sourceLabel))
           if (key) next[key] = preview
         }
         setPreviews(next)
@@ -189,12 +192,16 @@ export function ChannelsView({
       return
     }
     let active = true
-    setLoadingItems(true)
     setItems([])
+    setNextPage(null)
+    function load(offset:number) {
+    setLoadError('')
+    setLoadingItems(true)
     void getPlatformAdapter()
       .backend.listChannelItems({
-        platform: selectedPlatform,
+        platform: selectedPlatform!, offset,
         networkMode: activeChannel?.kind === 'custom_rss' ? undefined : settings.sources.networkMode,
+        feedId: activeChannel?.feedId,
         sourceLabel: selectedPlatform === 'rss' ? media : undefined,
         anchorUrl: initialSourceUrl,
         limit: 80,
@@ -203,7 +210,9 @@ export function ChannelsView({
       })
       .then((rows) => {
         if (!active) return
-        setItems(rows)
+        setNextPage(rows.length >= 80 ? ()=>()=>load(offset+80) : null)
+        setItems(prev=>offset ? [...new Map([...prev,...rows].map(r=>[r.id,r])).values()] : rows)
+        if(offset) return
         setSelectedSourceUrl((current) => {
           if (initialSourceUrl && rows.some((row) => row.url === initialSourceUrl)) {
             return initialSourceUrl
@@ -213,18 +222,20 @@ export function ChannelsView({
         })
       })
       .catch(() => {
-        if (active) setItems([])
+        if (active) { setLoadError('频道读取失败'); setNextPage(()=>()=>load(offset)) }
       })
       .finally(() => {
         if (active) setLoadingItems(false)
       })
+    }
+    load(0)
     return () => {
       active = false
     }
   }, [
     adapterStatuses,
     initialSourceUrl,
-    selectedPlatform, media, activeChannel?.kind, settings.sources.networkMode,
+    selectedPlatform, media, activeChannel?.feedId, activeChannel?.kind, settings.sources.networkMode,
     settings.sources.boostKeywords,
     settings.sources.mutedKeywords,
   ])
@@ -494,6 +505,7 @@ export function ChannelsView({
             <p className="gn-meta truncate text-[var(--vermilion)]" title={activeStatus.lastError}>{activeStatus.lastError}</p>
           )}
         >
+          {nextPage && <button disabled={loadingItems} onClick={nextPage} aria-live="polite">{loadError ? loadError+'，重试' : '加载更多'}</button>}
           {loadingItems && items.length === 0 ? (
             <div className="space-y-2">
               {[0, 1, 2, 3, 4].map((idx) => (

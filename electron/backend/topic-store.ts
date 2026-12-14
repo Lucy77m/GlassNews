@@ -53,13 +53,13 @@ export function loadMatchCandidates(windowHours = 72, now = Date.now(), includeI
 
 type MatchCandidates = ReturnType<typeof loadMatchCandidates>
 
-export function ensureTopicForSource(source: SourceItem, sensitivity: number, candidates: MatchCandidates): string {
+export function ensureTopicForSource(source: SourceItem, sensitivity: number, candidates: MatchCandidates, forceId?: string): string {
   const database = db()
   const best = candidates.match(clusterMatchSource(source), sensitivity)
-  if (best) return best.id
+  if (best && !forceId) return best.id
 
   const basis = `${source.title} ${source.excerpt}`
-  const id = `topic_${hash(`${source.platform}|${source.id}|${basis}`)}`
+  const id = forceId ?? `topic_${hash(`${source.platform}|${source.id}|${basis}`)}`
   const category = source.category ?? inferTopicCategory(basis, 'hot')
   const aiMeta = detectAiCircleMetadata(basis, category)
   const isAiRelated = Boolean(source.isAiRelated || category === 'ai' || aiMeta.isAiRelated)
@@ -108,7 +108,7 @@ export function saveSource(
   stableDedupe = false,
   sensitivity = 0.24,
   batch?: MatchCandidates,
-): { inserted: boolean; topicId: string } {
+): { inserted: boolean; topicId: string; sourceId: string } {
   const database = db()
   const label = source.sourceLabel || getAdapterById(source.platform)?.label
   const tagsJson = JSON.stringify(detectCultureSubtags(source.title + ' ' + source.excerpt, label))
@@ -199,7 +199,7 @@ export function saveSource(
     .run(topicId, effectiveSourceId)
 
   batch?.appendSource(topicId, clusterMatchSource(source))
-  return { inserted: !existingId, topicId }
+  return { inserted: !existingId, topicId, sourceId: effectiveSourceId }
 }
 
 const SHORT_HEADLINE_PLATFORMS = new Set(['weibo', 'douyin', 'baidu', 'googletrends'])
@@ -427,12 +427,21 @@ export async function captureBackendSource(input: BackendCaptureInput): Promise<
     aiTags: aiMeta.aiTags,
     networkTier: lang === 'zh' ? 'cn-direct' : 'global',
   }
-  const result = saveSource(source, { rawInput: raw, manual: true }, input.clusterId)
+  let target = input.clusterId
+  if (input.targetMode === 'existing' && (!target || !db().prepare('SELECT 1 FROM topics WHERE id=?').get(target)))
+    return {ok:false,error:'目标专题不存在，请重新选择'}
+  if (input.targetMode === 'new') {
+    target = ensureTopicForSource(source,1,loadMatchCandidates(), 'topic_'+crypto.randomUUID())
+  }
+  const result = saveSource(source, { rawInput: raw, manual: true }, target)
+  source.id = result.sourceId
   updateMetrics(result.topicId)
+  if (input.targetMode === 'new') db().prepare('UPDATE topics SET headline=?,domain_theme=COALESCE(?,domain_theme) WHERE id=?').run(title,input.domainTheme??null,result.topicId)
   writeSnapshot(result.topicId, 'source_captured')
   return {
     ok: true,
     source,
-    cluster: listBackendClusters().find((item) => item.id === result.topicId),
+    topicId: result.topicId, sourceId: result.sourceId,
+    cluster: getBackendTopicDetail(result.topicId)?.cluster,
   }
 }

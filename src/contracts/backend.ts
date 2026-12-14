@@ -178,6 +178,8 @@ export interface BackendSyncStatus extends FeedTelemetry {
 }
 
 export interface BackendCaptureInput {
+  targetMode?: 'new' | 'existing'
+  domainTheme?: import('./glassnews').TopicDomainTheme
   rawInput: string
   title?: string
   excerpt?: string
@@ -186,6 +188,8 @@ export interface BackendCaptureInput {
 }
 
 export interface BackendCaptureResult {
+  topicId?: string
+  sourceId?: string
   ok: boolean
   source?: SourceItem
   cluster?: TopicCluster
@@ -303,6 +307,7 @@ export interface BackendSyncAllResult {
 }
 
 export interface BackendChannelItemsQuery {
+  feedId?: string
   sourceLabel?: string
   anchorUrl?: string
   networkMode?: NetworkMode
@@ -315,6 +320,7 @@ export interface BackendChannelItemsQuery {
 }
 
 export interface BackendChannelPreviewTarget {
+  feedId?: string
   platform: Platform
   sourceLabel?: string
 }
@@ -329,6 +335,7 @@ export interface BackendChannelPreviewsQuery {
 }
 
 export interface BackendChannelPreview {
+  feedId?: string
   platform: Platform
   sourceLabel?: string
   items: SourceItem[]

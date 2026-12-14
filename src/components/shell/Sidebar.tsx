@@ -168,7 +168,7 @@ export const Sidebar = memo(function Sidebar({
   )
   const modeLabel = networkMode === 'global' ? '全球全源' : '国内直连'
 
-  let sourceHealthSummary = `${enabledAdapters.length || 17} 源待同步`
+  let sourceHealthSummary = `${enabledAdapters.length} 源待同步`
   let healthTone: 'healthy' | 'warning' | 'idle' = 'idle'
   if (syncing) {
     sourceHealthSummary = '同步中'

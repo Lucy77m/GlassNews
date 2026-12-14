@@ -1,4 +1,9 @@
 import { ipcMain } from 'electron'
+import { resolveSensitivityThreshold } from '../backend/source-utils'
+function sensitivity() {
+  const value = (readStoredSettings() as {sources?:{clusterSensitivity?:string}})?.sources?.clusterSensitivity
+  return resolveSensitivityThreshold(value === 'sensitive' || value === 'conservative' ? value : 'balanced')
+}
 import { readStoredSettings } from '../settings-service'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
 import { rebuildSearchIndex, upsertSearchDoc } from '../backend/search-index'
@@ -22,7 +27,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backend:sync-feeds', (_event, urls: unknown, source?: BackendFeedSource) =>
     syncBackendFeeds(
       Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
-      source,
+      source, sensitivity(),
     ),
   )
 
@@ -89,7 +94,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('backend:sync-adapter', async (_event, adapterId: unknown) => {
-    const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform, { bypassCooldown: true })
+    const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform, { bypassCooldown: true, sensitivity:sensitivity() })
     try {
       rebuildSearchIndex()
     } catch (error) {

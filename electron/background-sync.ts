@@ -70,6 +70,7 @@ function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSyncAllOp
     : []
   return {
     networkMode,
+    clusterSensitivity: sources.clusterSensitivity === 'conservative' || sources.clusterSensitivity === 'sensitive' ? sources.clusterSensitivity : 'balanced',
     ...(sources.enabledAdapters && typeof sources.enabledAdapters === 'object' ? { enabledAdapterIds } : {}),
     ...(cnRssFeeds.length > 0 ? { cnRssFeeds } : {}),
     ...(globalRssFeeds.length > 0 ? { globalRssFeeds } : {}),
@@ -204,7 +205,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
       runPostSyncAlertCheck(rawSettings)
       if (ctx.mainWindow && !ctx.mainWindow.isDestroyed() && !ctx.mainWindow.webContents.isDestroyed()) {
         ctx.mainWindow.webContents.send('backend:background-synced', {
-          syncedAt: result.syncedAt,
+          syncedAt: result.ok ? result.syncedAt : undefined,
           totalImported: result.totalImported,
           clusters: result.clusters,
           trigger,

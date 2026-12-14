@@ -186,26 +186,36 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
   }, [])
 
   const handleCaptureSubmit = useCallback(
-    (payload: CaptureSubmitPayload) => {
-      let targetId = payload.clusterId ?? activeCluster?.id ?? ''
-      let createdNew = false
+    async (payload: CaptureSubmitPayload) => {
+      let targetId = ''
       let capturedSource: SourceItem | undefined
-      updateWorkspace((current) => {
-        const res = captureMaterialToWorkspace(current, backendClusters, payload)
-        targetId = res.targetClusterId
-        createdNew = res.createdNewTopic
-        capturedSource = res.capturedSource
-        return res.workspace
-      })
-      setQuickCaptureOpen(false)
-      void getPlatformAdapter()
-        .backend.capture({
-          rawInput: payload.rawInput,
-          clusterId: payload.targetMode === 'existing' ? payload.clusterId : undefined,
+      const createdNew = payload.targetMode === 'new'
+      const adapter = getPlatformAdapter()
+      if (adapter.runtime === 'electron') {
+        try {
+          const result = await adapter.backend.capture({
+            rawInput: payload.rawInput, targetMode: payload.targetMode,
+            title: payload.newTopicHeadline, domainTheme: payload.domainTheme,
+            clusterId: createdNew ? undefined : payload.clusterId,
+          })
+          if (!result.ok || !result.cluster) throw new Error(result.error || '快捕未保存')
+          targetId = result.cluster.id
+          capturedSource = result.source
+          if (createdNew) updateWorkspace(current => setTopicTrackingStatus(current,targetId,'watching'))
+          await refreshBackendState()
+        } catch (error) {
+          showToast(error instanceof Error ? error.message : '素材保存失败，请重试')
+          return
+        }
+      } else {
+        updateWorkspace(current => {
+          const result = captureMaterialToWorkspace(current,backendClusters,payload)
+          targetId = result.targetClusterId
+          capturedSource = result.capturedSource
+          return result.workspace
         })
-        .then(() => refreshBackendState())
-        .catch(() => showToast('素材已保留在工作台，本地信源索引更新失败'))
-
+      }
+      setQuickCaptureOpen(false)
       if (targetId) {
         setSelectedClusterId(targetId)
       }

@@ -9,7 +9,10 @@ export function listBackendChannelItems(query: BackendChannelItemsQuery = {}): S
   const conditions: string[] = []
   const params: Array<string | number> = []
 
-  if (query.sourceLabel) {
+  if (query.feedId) {
+    conditions.push('id IN (SELECT source_id FROM feed_sources WHERE feed_id=?)')
+    params.push(query.feedId)
+  } else if (query.sourceLabel) {
     conditions.push('source_label = ?')
     params.push(query.sourceLabel)
   }
@@ -27,19 +30,19 @@ export function listBackendChannelItems(query: BackendChannelItemsQuery = {}): S
     }
   }
 
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-  const sql = `SELECT * FROM sources ${where} ORDER BY COALESCE(source_rank, 9999) ASC, published_at DESC, captured_at DESC`
-  const rows = db().prepare(sql).all(...params) as DbRow[]
-  const items = rows.map(sourceFromRow)
-  const filtered = applyKeywordFilterToSources(items, query.mutedKeywords, query.boostKeywords)
-  const offset = Math.max(0, query.offset ?? 0)
-  const limit = Math.max(1, Math.min(200, query.limit ?? 60))
-  const page = filtered.slice(offset, offset + limit)
-  if (offset === 0 && query.anchorUrl && !page.some((item) => item.url === query.anchorUrl)) {
-    const anchor = filtered.find((item) => item.url === query.anchorUrl)
-    if (anchor) return [...page.slice(0, limit - 1), anchor]
+  conditions.push('(NOT EXISTS (SELECT 1 FROM current_board b WHERE b.platform=sources.platform) OR EXISTS (SELECT 1 FROM current_board b WHERE b.platform=sources.platform AND b.source_id=sources.id))')
+  const words = (values?: string[]) => JSON.stringify((values ?? []).map(s=>s.trim().toLowerCase()).filter(Boolean))
+  const match = "EXISTS(SELECT 1 FROM json_each(?) WHERE instr(gn_casefold(title || ' ' || excerpt),value)>0)"
+  const sql = "SELECT *, "+match+" AS boosted FROM sources WHERE "+conditions.join(' AND ')+" AND NOT "+match
+  const args = [words(query.boostKeywords),...params,words(query.mutedKeywords)]
+  const offset = Math.max(0,query.offset ?? 0)
+  const limit = Math.min(200,Math.max(1,query.limit ?? 60))
+  const rows = db().prepare(sql+" ORDER BY boosted DESC, CASE WHEN platform='rss' THEN 0 ELSE COALESCE(source_rank,9999) END, published_at DESC,captured_at DESC,id LIMIT ? OFFSET ?").all(...args,limit,offset)
+  if (!offset && query.anchorUrl && !rows.some(r=>r.url===query.anchorUrl)) {
+    const anchor = db().prepare(sql+' AND url=? LIMIT 1').get(...args,query.anchorUrl)
+    if (anchor) rows.push(anchor)
   }
-  return page
+  return rows.map(row=>({...sourceFromRow(row),...(row.boosted ? {boosted:true}: {})}))
 }
 
 /**
@@ -60,23 +63,25 @@ export function listBackendChannelPreviews(
   const rows = db().prepare(`
     WITH channels AS (
       SELECT key AS target, json_extract(value, '$.platform') AS platform,
-             json_extract(value, '$.sourceLabel') AS label
+             json_extract(value, '$.sourceLabel') AS label, json_extract(value,'$.feedId') AS feed_id
         FROM json_each(?)
     ), matched AS MATERIALIZED (
-      SELECT c.target, s.id, s.published_at, s.captured_at, gn_casefold(s.title || ' ' || s.excerpt) AS searchable
+      SELECT c.target, s.id, CASE WHEN s.platform='rss' THEN 0 ELSE COALESCE(s.source_rank,9999) END AS rank_no, s.published_at, s.captured_at, gn_casefold(s.title || ' ' || s.excerpt) AS searchable
         FROM channels c JOIN sources s ON s.platform = c.platform
-       WHERE (c.label IS NULL OR c.label = '' OR s.source_label = c.label)
+       WHERE ((c.feed_id IS NOT NULL AND EXISTS (SELECT 1 FROM feed_sources f WHERE f.feed_id=c.feed_id AND f.source_id=s.id))
+           OR (c.feed_id IS NULL AND (c.label IS NULL OR c.label='' OR s.source_label=c.label)))
+         AND (NOT EXISTS (SELECT 1 FROM current_board b WHERE b.platform=s.platform) OR EXISTS (SELECT 1 FROM current_board b WHERE b.platform=s.platform AND b.source_id=s.id))
          AND (? = 0 OR COALESCE(s.network_tier, 'cn-direct') <> 'global')
     ), totals AS (
       SELECT target, COUNT(*) AS item_count, MAX(published_at) AS latest FROM matched GROUP BY target
     ), eligible AS (
-      SELECT id, target, published_at, captured_at,
+      SELECT id, target, rank_no, published_at, captured_at,
              EXISTS (SELECT 1 FROM json_each(?) WHERE instr(m.searchable, value) > 0) AS boosted
         FROM matched m
        WHERE NOT EXISTS (SELECT 1 FROM json_each(?) WHERE instr(m.searchable, value) > 0)
     ), ranked AS (
       SELECT *, ROW_NUMBER() OVER (
-        PARTITION BY target ORDER BY boosted DESC, published_at DESC, captured_at DESC, id ASC
+        PARTITION BY target ORDER BY boosted DESC, rank_no, published_at DESC, captured_at DESC, id ASC
       ) AS ordering FROM eligible
     )
     SELECT s.*, c.target, COALESCE(t.item_count, 0) AS item_count, t.latest, r.boosted
@@ -97,7 +102,7 @@ export function listBackendChannelPreviews(
   const previews = targets.map((target, index) => {
     const bucket = byChannel.get(index)!
     return {
-      platform: target.platform,
+      platform: target.platform, feedId: target.feedId,
       sourceLabel: target.sourceLabel,
       items: bucket.items,
       itemCount: bucket.count,

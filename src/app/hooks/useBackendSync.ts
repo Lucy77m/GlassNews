@@ -15,7 +15,7 @@ function computeLatestSyncTimestamp(statuses: SourceAdapterStatus[]): string | n
   let latestMs = 0
   let latestIso: string | null = null
   for (const item of statuses) {
-    const ts = item.lastSuccessAt ?? item.lastSyncedAt
+    const ts = item.lastSuccessAt ?? (!item.lastError ? item.lastSyncedAt : undefined)
     if (!ts) continue
     const parsed = Date.parse(ts)
     if (Number.isFinite(parsed) && parsed > latestMs) {
@@ -32,6 +32,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   isCaptureWindow: boolean
   view: ViewId
 }) {
+  const generation = useRef(0)
   const autoSyncedRef = useRef(false)
   const backendRefreshInFlightRef = useRef(false)
   const [directoryFeeds, setDirectoryFeeds] = useState<FeedSubscription[]>([])
@@ -46,6 +47,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const refreshBackendState = useCallback(
     async (modeOverride?: NetworkMode) => {
+      const request = generation.current
       const mode = modeOverride ?? settings.sources.networkMode
       const backend = getPlatformAdapter().backend
       const [items, snapshots, changes, statuses, adapters] = await Promise.all([
@@ -55,6 +57,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         backend.getSyncStatus(),
         backend.listAdapterStatuses(mode),
       ])
+      if (request !== generation.current) return {items, adapters}
       setBackendClusters(items)
       setBackendSnapshots(snapshots)
       setBackendChanges(changes)
@@ -69,7 +72,8 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
 
   const syncAllSources = useCallback(
     async (options?: { silent?: boolean; networkModeOverride?: NetworkMode }) => {
-      if (backendRefreshInFlightRef.current) return
+      if (backendRefreshInFlightRef.current && !options?.networkModeOverride) return
+      const request = ++generation.current
       backendRefreshInFlightRef.current = true
       setBackendSyncing(true)
       const targetMode = options?.networkModeOverride ?? settings.sources.networkMode
@@ -109,31 +113,27 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
           boostKeywords: settings.sources.boostKeywords,
           clusterSensitivity: settings.sources.clusterSensitivity,
         })
+        if (request !== generation.current) return
         await refreshBackendState(targetMode)
-        setLastSyncedAt(result.syncedAt || new Date().toISOString())
-
-        const totalAdapters = result.adapterResults.length
-        const okAdapters = result.adapterResults.filter((item) => item.ok).length
-        const totalErrors =
-          result.adapterResults.filter((item) => !item.ok).length +
-          result.feedResults.filter((item) => !item.ok).length
-
-        if (!options?.silent) {
-          if (totalErrors > 0) {
-            showToast(
-              `已更新 ${result.clusters} 个热点 · ${okAdapters}/${totalAdapters} 个源正常`,
-            )
-          } else {
-            showToast(`已更新 ${result.clusters} 个实时热点`)
-          }
-        }
+        if (request !== generation.current) return
+        const rows = [...result.adapterResults,...result.feedResults]
+        const ok = rows.filter(r=>r.ok).length
+        const skipped = rows.filter(r=>r.skipped).length
+        const failed = rows.length-ok-skipped
+        if (ok) setLastSyncedAt(result.syncedAt)
+        if (!options?.silent) showToast(!rows.length ? '没有启用来源，请前往信源设置'
+          : skipped === rows.length ? '全部来源冷却中，请稍后重试'
+          : !ok ? '刷新失败，保留上次成功内容'
+          : `成功 ${ok} · 失败 ${failed} · 暂缓 ${skipped} · 新增 ${result.totalImported} · 更新 ${rows.reduce((sum,r)=>sum+r.updated,0)} · 未变化 ${rows.filter(r=>r.notModified).length}${failed ? '，详见信源设置' : ''}`)
       } catch (error) {
         if (!options?.silent) {
           showToast(error instanceof Error ? error.message : '热点同步失败，请检查网络连接')
         }
       } finally {
-        setBackendSyncing(false)
-        backendRefreshInFlightRef.current = false
+        if (request === generation.current) {
+          setBackendSyncing(false)
+          backendRefreshInFlightRef.current = false
+        }
       }
     },
     [
@@ -162,7 +162,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         void syncAllSources({ networkModeOverride: 'global' })
       } else {
         showToast('已切回纯国内直连模式')
-        void refreshBackendState('cn-direct')
+        void syncAllSources({ networkModeOverride:'cn-direct' })
       }
     },
     [refreshBackendState, settings.sources.networkMode, syncAllSources],
@@ -175,7 +175,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       try {
         const res = await getPlatformAdapter().backend.syncAdapter(adapterId)
         await refreshBackendState()
-        setLastSyncedAt(new Date().toISOString())
+        if (res.ok) setLastSyncedAt(new Date().toISOString())
         if (res.ok) {
           showToast(`已刷新 ${res.itemCount} 条热点条目`)
         } else {
@@ -204,7 +204,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         networkTier: entry.region === 'global' ? 'global' : 'cn-direct',
       } : undefined)
       await refreshBackendState()
-      setLastSyncedAt(new Date().toISOString())
+      if (result?.ok) setLastSyncedAt(new Date().toISOString())
       showToast(result?.ok
         ? `已刷新「${entry.label}」${result.imported} 条`
         : `「${entry.label}」刷新失败：${result?.error ?? '源暂时不可达'}`)
@@ -299,7 +299,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     void getPlatformAdapter().backend.listFeeds().then((rows) => {
       if (active) setDirectoryFeeds(rows)
     }).catch(() => {
-      if (active) setDirectoryFeeds([])
+      if (active) showToast('订阅读取失败，保留上次列表')
     })
     return () => { active = false }
   }, [view, adapterStatuses])

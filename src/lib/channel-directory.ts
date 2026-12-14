@@ -32,6 +32,7 @@ export type ChannelEntry = {
   kind: ChannelKind
   /** 仅有真实 RSS 地址的频道（预设与自定义订阅）可单源刷新。 */
   feedUrl?: string
+  feedId?: string
   /** 18px 首字徽章文案（1–2 字符），替代满屏绿点。 */
   badgeText: string
   hasError: boolean
@@ -105,7 +106,7 @@ function entryFromPreset(
   const category = preset.category ?? (region === 'global' ? 'hot' : 'tech')
   const status: ChannelEntryStatus | undefined = feed && {
     ...feed,
-    lastSuccessAt: feed.lastSyncedAt,
+    lastSuccessAt: feed.lastSuccessAt,
     lastSyncedAt: feed.lastSyncedAt,
   }
   return {
@@ -116,6 +117,7 @@ function entryFromPreset(
     category,
     region,
     kind: 'media',
+    feedId: feed?.id,
     feedUrl: preset.url,
     badgeText: channelBadgeText(preset.label),
     hasError: Boolean(feed?.lastError),
@@ -136,7 +138,7 @@ function entryFromCustomRss(url: string, feed: FeedSubscription | undefined): Ch
   }
   const status: ChannelEntryStatus | undefined = feed && {
     ...feed,
-    lastSuccessAt: feed.lastSyncedAt,
+    lastSuccessAt: feed.lastSuccessAt,
     lastSyncedAt: feed.lastSyncedAt,
   }
   return {
@@ -147,6 +149,7 @@ function entryFromCustomRss(url: string, feed: FeedSubscription | undefined): Ch
     category: 'hot',
     region: 'cn',
     kind: 'custom_rss',
+    feedId: feed?.id,
     feedUrl: url,
     badgeText: channelBadgeText(label),
     hasError: Boolean(feed?.lastError),

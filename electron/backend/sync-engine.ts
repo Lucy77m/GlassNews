@@ -15,7 +15,7 @@ const SYNC_CONCURRENCY_LIMIT = 6
 type BatchCandidates = { current?: CandidateIndex }
 
 export function listBackendFeeds(): FeedSubscription[] {
-  return (db().prepare("SELECT feeds.*, (SELECT COUNT(*) FROM sources WHERE platform='rss' AND source_label=feeds.title) AS item_count FROM feeds ORDER BY url").all() as DbRow[]).map((row) => ({
+  return (db().prepare("SELECT feeds.*, (SELECT COUNT(*) FROM feed_sources WHERE feed_id=feeds.id) AS item_count FROM feeds ORDER BY url").all() as DbRow[]).map((row) => ({
     ...sourceTelemetry(row),
     id: String(row.id),
     url: String(row.url),
@@ -48,7 +48,20 @@ export async function refreshBackendTopic(
   }
 }
 
-export async function syncBackendFeed(
+const running = new Map<string,Promise<unknown>>()
+function once<T>(key:string, start:()=>Promise<T>):Promise<T> {
+  const existing = running.get(key)
+  if (existing) return existing as Promise<T>
+  const task = start().finally(()=>running.delete(key))
+  running.set(key,task)
+  return task
+}
+export function hasRunningSync(){ return running.size > 0 }
+
+export function syncBackendFeed(...args:Parameters<typeof fetchFeed>) {
+  return once('rss:'+args[0].trim(),()=>fetchFeed(...args))
+}
+async function fetchFeed(
   url: string,
   meta?: FeedSyncMeta,
   options: { bypassCooldown?: boolean; fetchImpl?: FetchLike; timeoutMs?: number; retries?: number; batch?: BatchCandidates } = {},
@@ -116,6 +129,7 @@ export async function syncBackendFeed(
           meta?.sensitivity ?? 0.24,
           candidates,
         )
+        database.prepare('INSERT OR IGNORE INTO feed_sources VALUES (?,?)').run(String(state?.id ?? feedId),result.sourceId)
         affected.add(result.topicId)
         if (result.inserted) imported += 1
       }
@@ -137,7 +151,7 @@ export async function syncBackendFeed(
   }
 }
 
-export async function syncBackendFeeds(urls: string[], singleSource?: BackendFeedSource): Promise<BackendSyncResult[]> {
+export async function syncBackendFeeds(urls: string[], singleSource?: BackendFeedSource, sensitivity?: number): Promise<BackendSyncResult[]> {
   const targets = [...new Set(urls.map((url) => url.trim()).filter(Boolean))]
   const label = typeof singleSource?.sourceLabel === 'string' ? singleSource.sourceLabel.trim().slice(0, 200) : ''
   const networkTier = singleSource?.networkTier === 'global' ? 'global' : 'cn-direct'
@@ -148,7 +162,7 @@ export async function syncBackendFeeds(urls: string[], singleSource?: BackendFee
     networkTier,
     defaultCategory: category && ['ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'].includes(category) ? category : 'hot',
   } : undefined
-  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, meta, { bypassCooldown: true }))
+  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, {...meta,sensitivity}, { bypassCooldown: true }))
 }
 
 export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAdapterStatus[] {
@@ -173,7 +187,10 @@ export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAda
   })
 }
 
-export async function syncBackendAdapter(
+export function syncBackendAdapter(...args:Parameters<typeof fetchAdapter>) {
+  return once('adapter:'+args[0],()=>fetchAdapter(...args))
+}
+async function fetchAdapter(
   adapterId: Platform,
   options: AdapterContext & { sensitivity?: number; bypassCooldown?: boolean; batch?: BatchCandidates } = {},
 ): Promise<BackendAdapterSyncResult> {
@@ -212,6 +229,7 @@ export async function syncBackendAdapter(
       let imported = 0
       const affectedTopics = new Set<string>()
       const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
+      db().prepare('DELETE FROM current_board WHERE platform=?').run(adapter.id)
       for (const raw of rawItems.slice(0, 60)) {
         const source = sourceFromRawItem(
           raw,
@@ -229,6 +247,7 @@ export async function syncBackendAdapter(
           options.sensitivity ?? 0.24,
           candidates,
         )
+        db().prepare('INSERT OR REPLACE INTO current_board VALUES (?,?,?)').run(adapter.id,saved.sourceId,nowIso)
         affectedTopics.add(saved.topicId)
         if (saved.inserted) imported += 1
       }
