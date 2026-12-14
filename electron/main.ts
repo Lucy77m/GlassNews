@@ -42,6 +42,7 @@ import {
 } from './backend-service'
 import { applyBackendProxyConfig } from './backend/net-client'
 import { listReadItemKeys, markReadItems, markUnreadItems } from './backend/read-state'
+import { exportBackupWithDialog, importBackupWithDialog } from './backup-service'
 import { handleGitHubRequest } from './backend/github-explorer'
 import type { GitHubRequest } from '../src/contracts/github'
 import type { BackendFeedSource, BackendSyncAllOptions, ReaderWebBounds } from '../src/contracts/backend'
@@ -813,6 +814,18 @@ if (gotSingleInstanceLock) {
     ipcMain.handle('read-state:mark-unread', (_event, keys: unknown) =>
       markUnreadItems(Array.isArray(keys) ? (keys as string[]) : []),
     )
+
+    ipcMain.handle('backup:export-file', () => exportBackupWithDialog(mainWindow ?? undefined))
+    ipcMain.handle('backup:import-file', async () => {
+      const result = await importBackupWithDialog(mainWindow ?? undefined)
+      if (result.ok) {
+        const nextSettings = readStoredSettings()
+        syncDesktopBehaviorFlags(nextSettings)
+        applyLoginItemFromSettings(nextSettings)
+        configureBackgroundSyncScheduler(nextSettings)
+      }
+      return result
+    })
 
     ipcMain.handle('settings:get', () => readStoredSettings())
 

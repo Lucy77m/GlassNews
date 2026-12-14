@@ -129,4 +129,6 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   readStateList: () => ipcRenderer.invoke('read-state:list'),
   readStateMarkRead: (keys: string[]) => ipcRenderer.invoke('read-state:mark-read', keys),
   readStateMarkUnread: (keys: string[]) => ipcRenderer.invoke('read-state:mark-unread', keys),
+  backupExportFile: () => ipcRenderer.invoke('backup:export-file'),
+  backupImportFile: () => ipcRenderer.invoke('backup:import-file'),
 })

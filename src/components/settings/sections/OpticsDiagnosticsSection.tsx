@@ -19,7 +19,7 @@ import {
   GlassButtonGroupSeparator,
   GlassSlideToConfirm,
 } from '@/components/liquid-glass'
-import type { DesktopRuntimeCapabilities, StorageStats } from '@/env'
+import type { BackupImportResult, DesktopRuntimeCapabilities, StorageStats } from '@/env'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
 import { useAppUpdater } from '@/lib/use-app-updater'
@@ -54,6 +54,10 @@ export function OpticsDiagnosticsSection({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [confirmClearKeys, setConfirmClearKeys] = useState(false)
+  const [backupBusy, setBackupBusy] = useState<'export' | 'import' | null>(null)
+  const [confirmFullRestore, setConfirmFullRestore] = useState(false)
+  const [fullBackupError, setFullBackupError] = useState<string | null>(null)
+  const [restoredResult, setRestoredResult] = useState<BackupImportResult | null>(null)
   const translationState = useTranslationState()
   const cachedTranslationCount = Object.keys(translationState.cache.entries).length
   const updater = useAppUpdater()
@@ -558,6 +562,151 @@ export function OpticsDiagnosticsSection({
               }}
             />
             {importError && <div className="gn-meta text-[var(--vermilion)]">{importError}</div>}
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          label="全量工作台备份与恢复"
+          description="将设置、工作台关注与收藏、RSS 订阅、研判记录、GitHub 追踪与已读状态打包为单文件（绝不含任何 API 密钥与网页登录 Cookie）；恢复前会自动创建本地回滚备份。"
+        >
+          <div className="flex flex-col items-end gap-2">
+            {!confirmFullRestore ? (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={backupBusy !== null}
+                  icon={<Download size={13} />}
+                  onClick={() => {
+                    const backupApi = getPlatformAdapter().desktop?.backup
+                    if (!backupApi) {
+                      onToast('全量工作台备份仅在桌面客户端可用')
+                      return
+                    }
+                    setFullBackupError(null)
+                    setBackupBusy('export')
+                    void backupApi
+                      .exportFile()
+                      .then((res) => {
+                        if (res.canceled) return
+                        if (!res.ok) {
+                          setFullBackupError(res.error ?? '导出全量备份失败')
+                          return
+                        }
+                        onToast('全量工作台备份已导出（不含任何密钥与登录凭据）')
+                      })
+                      .catch(() => {
+                        setFullBackupError('导出全量备份时发生异常，请稍后重试')
+                      })
+                      .finally(() => {
+                        setBackupBusy(null)
+                      })
+                  }}
+                >
+                  {backupBusy === 'export' ? '正在导出…' : '导出全量工作台备份'}
+                </EditorialButton>
+
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={backupBusy !== null}
+                  icon={<Upload size={13} />}
+                  onClick={() => {
+                    setFullBackupError(null)
+                    setConfirmFullRestore(true)
+                  }}
+                >
+                  从全量备份恢复
+                </EditorialButton>
+              </div>
+            ) : (
+              <div className="flex flex-col items-end gap-1.5">
+                <span className="gn-meta text-right text-[var(--ink-muted)]">
+                  将校验备份并覆盖当前工作台数据，恢复前会自动保存本地回滚快照（不含密钥）。
+                </span>
+                <div className="flex items-center gap-2">
+                  <EditorialButton
+                    variant="danger"
+                    size="sm"
+                    disabled={backupBusy !== null}
+                    onClick={() => {
+                      const backupApi = getPlatformAdapter().desktop?.backup
+                      if (!backupApi) {
+                        setConfirmFullRestore(false)
+                        onToast('全量工作台恢复仅在桌面客户端可用')
+                        return
+                      }
+                      setFullBackupError(null)
+                      setBackupBusy('import')
+                      void backupApi
+                        .importFile()
+                        .then((res) => {
+                          setConfirmFullRestore(false)
+                          if (res.canceled) return
+                          if (!res.ok) {
+                            setFullBackupError(
+                              res.error ??
+                                (res.rolledBack
+                                  ? '恢复失败，已自动从本地快照回滚'
+                                  : '恢复失败，当前数据未受影响'),
+                            )
+                            return
+                          }
+                          setRestoredResult(res)
+                          onToast('全量工作台备份已恢复，请重载应用使新数据生效')
+                        })
+                        .catch(() => {
+                          setConfirmFullRestore(false)
+                          setFullBackupError('恢复备份时发生异常，请稍后重试')
+                        })
+                        .finally(() => {
+                          setBackupBusy(null)
+                        })
+                    }}
+                  >
+                    {backupBusy === 'import' ? '正在校验并恢复…' : '确认选择备份文件恢复'}
+                  </EditorialButton>
+                  <EditorialButton
+                    variant="secondary"
+                    size="sm"
+                    disabled={backupBusy !== null}
+                    onClick={() => setConfirmFullRestore(false)}
+                  >
+                    取消
+                  </EditorialButton>
+                </div>
+              </div>
+            )}
+
+            {fullBackupError && (
+              <div className="gn-meta text-right text-[var(--vermilion)]">{fullBackupError}</div>
+            )}
+
+            {restoredResult?.ok && (
+              <div className="flex flex-wrap items-center justify-end gap-2 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5">
+                <span className="gn-meta text-[var(--accent)]">
+                  已恢复工作台数据（订阅 {restoredResult.counts?.feeds ?? 0} · 研判{' '}
+                  {restoredResult.counts?.debateRuns ?? 0} · 仓库{' '}
+                  {restoredResult.counts?.githubTrackedRepos ?? 0} · 已读{' '}
+                  {restoredResult.counts?.readItems ?? 0}）
+                </span>
+                <EditorialButton
+                  variant="primary"
+                  size="sm"
+                  icon={<RotateCw size={13} />}
+                  onClick={() => {
+                    const desktop = getPlatformAdapter().desktop
+                    if (desktop?.relaunchApp) {
+                      void desktop.relaunchApp()
+                    } else {
+                      window.location.reload()
+                    }
+                  }}
+                >
+                  立即重载工作台
+                </EditorialButton>
+              </div>
+            )}
           </div>
         </SettingRow>
       </section>

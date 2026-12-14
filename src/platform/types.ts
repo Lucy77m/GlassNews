@@ -38,6 +38,8 @@ import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contract
 import type {
   AppUpdaterState,
   BackgroundSyncNotification,
+  BackupExportResult,
+  BackupImportResult,
   DesktopDiagnosticsMeta,
   DesktopModelProbePayload,
   DesktopModelProbeResult,
@@ -159,6 +161,8 @@ export interface GlassNewsDesktopBridge {
   readStateList?: () => Promise<string[]>
   readStateMarkRead?: (keys: string[]) => Promise<string[]>
   readStateMarkUnread?: (keys: string[]) => Promise<string[]>
+  backupExportFile?: () => Promise<BackupExportResult>
+  backupImportFile?: () => Promise<BackupImportResult>
 }
 
 export interface PlatformAdapter {
@@ -263,6 +267,10 @@ export interface PlatformAdapter {
     storage?: {
       getStats(): Promise<StorageStats>
       pruneNow(retentionDays?: number): Promise<StoragePruneResponse>
+    }
+    backup?: {
+      exportFile(): Promise<BackupExportResult>
+      importFile(): Promise<BackupImportResult>
     }
     readerWeb?: {
       open(url: string, bounds: ReaderWebBounds): Promise<ReaderWebState>

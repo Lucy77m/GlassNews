@@ -117,6 +117,36 @@ export interface StoragePruneResponse {
   stats: StorageStats
 }
 
+export interface BackupCounts {
+  feeds: number
+  debateRuns: number
+  githubTrackedRepos: number
+  githubRepoSnapshots: number
+  readItems: number
+  hasSettings: boolean
+  hasWorkspace: boolean
+}
+
+export interface BackupExportResult {
+  ok: boolean
+  canceled?: boolean
+  filePath?: string
+  bytes?: number
+  counts?: BackupCounts
+  error?: string
+}
+
+export interface BackupImportResult {
+  ok: boolean
+  canceled?: boolean
+  filePath?: string
+  backupDir?: string
+  restoredAt?: string
+  counts?: BackupCounts
+  rolledBack?: boolean
+  error?: string
+}
+
 import type { BackendCaptureInput, BackendCaptureResult, BackendDebateRun, BackendSyncResult, BackendSyncStatus, FeedSubscription, ReaderWebBounds, ReaderWebState } from './contracts/backend'
 import type { TopicCluster } from './contracts/glassnews'
 
@@ -199,6 +229,8 @@ interface GlassNewsDesktopApi {
   readStateList?: () => Promise<string[]>
   readStateMarkRead?: (keys: string[]) => Promise<string[]>
   readStateMarkUnread?: (keys: string[]) => Promise<string[]>
+  backupExportFile?: () => Promise<BackupExportResult>
+  backupImportFile?: () => Promise<BackupImportResult>
 }
 
 interface Window {

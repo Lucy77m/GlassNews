@@ -1,0 +1,784 @@
+import { app, dialog, type BrowserWindow } from 'electron'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import { closeDatabase, getDatabase, getDatabasePath, type DbRow } from './backend/database'
+import { getSettingsPath, readStoredSettings } from './settings-service'
+import { getWorkspacePath, readStoredWorkspace } from './workspace-service'
+
+export const BACKUP_FORMAT = 'glassnews-backup' as const
+export const BACKUP_SCHEMA_VERSION = 1 as const
+export const MAX_BACKUP_FILE_BYTES = 50 * 1024 * 1024 // 50 MiB
+
+const SECRET_KEY_PATTERN =
+  /api[_-]?key|secret|token|password|passwd|credential|authorization|cookie|private[_-]?key|access[_-]?key|github[_-]?pat/i
+
+const SECRET_VALUE_PATTERN =
+  /(?:^|\s)(?:Bearer\s+[A-Za-z0-9._\-+/=]{8,}|sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z\-_]{20,})/
+
+export interface BackupFeedRow {
+  id: string
+  url: string
+  title: string | null
+  enabled: number
+  last_synced_at: string | null
+  last_error: string | null
+}
+
+export interface BackupDebateRunRow {
+  id: string
+  topic_id: string
+  provider_id: string
+  provider_kind: string
+  model: string
+  status: string
+  started_at: string
+  completed_at: string | null
+  duration_ms: number | null
+  output_json: string | null
+  error_code: string | null
+  error_message: string | null
+}
+
+export interface BackupGitHubTrackedRepoRow {
+  key: string
+  repo_json: string
+  tags_json: string
+  note: string
+  release_ids_json: string | null
+  unread_json: string
+}
+
+export interface BackupGitHubRepoSnapshotRow {
+  id: number
+  repo_key: string
+  captured_at: string
+  stars: number
+}
+
+export interface BackupReadItemRow {
+  item_key: string
+  kind: string
+  read_at: string
+}
+
+export interface GlassNewsBackupV1 {
+  format: typeof BACKUP_FORMAT
+  schemaVersion: typeof BACKUP_SCHEMA_VERSION
+  exportedAt: string
+  appVersion: string
+  secretFree: true
+  data: {
+    settings: Record<string, unknown> | null
+    workspace: Record<string, unknown> | null
+    feeds: BackupFeedRow[]
+    debateRuns: BackupDebateRunRow[]
+    githubTrackedRepos: BackupGitHubTrackedRepoRow[]
+    githubRepoSnapshots: BackupGitHubRepoSnapshotRow[]
+    readItems: BackupReadItemRow[]
+  }
+}
+
+export interface BackupCounts {
+  feeds: number
+  debateRuns: number
+  githubTrackedRepos: number
+  githubRepoSnapshots: number
+  readItems: number
+  hasSettings: boolean
+  hasWorkspace: boolean
+}
+
+export interface BackupExportResult {
+  ok: boolean
+  canceled?: boolean
+  filePath?: string
+  bytes?: number
+  counts?: BackupCounts
+  error?: string
+}
+
+export interface BackupImportResult {
+  ok: boolean
+  canceled?: boolean
+  filePath?: string
+  backupDir?: string
+  restoredAt?: string
+  counts?: BackupCounts
+  rolledBack?: boolean
+  error?: string
+}
+
+export interface RestoreOptions {
+  /** Internal test hook to simulate a mid-restore failure and verify .bak rollback */
+  failBeforeFileWrite?: boolean
+  /** Optional override for database instance (used in unit tests) */
+  dbInstance?: DatabaseSync
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function atomicWriteUtf8(filePath: string, content: string): void {
+  const dir = dirname(filePath)
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  const tempPath = `${filePath}.tmp.${process.pid}.${Date.now()}`
+  try {
+    writeFileSync(tempPath, content, 'utf8')
+    renameSync(tempPath, filePath)
+  } catch (error) {
+    try {
+      rmSync(tempPath, { force: true })
+    } catch {
+      // Ignore temp cleanup failure
+    }
+    throw error
+  }
+}
+
+export function stripSecretsDeep<T>(value: T): T {
+  if (typeof value === 'string') {
+    if (SECRET_VALUE_PATTERN.test(value)) {
+      return '' as unknown as T
+    }
+    return value
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripSecretsDeep(item)) as unknown as T
+  }
+  if (isPlainObject(value)) {
+    const out: Record<string, unknown> = {}
+    for (const [key, val] of Object.entries(value)) {
+      if (SECRET_KEY_PATTERN.test(key)) {
+        continue
+      }
+      out[key] = stripSecretsDeep(val)
+    }
+    return out as T
+  }
+  return value
+}
+
+function safeQueryAll<T extends DbRow>(db: DatabaseSync, sql: string): T[] {
+  try {
+    return db.prepare(sql).all() as T[]
+  } catch {
+    return []
+  }
+}
+
+function readWorkspaceForBackup(db: DatabaseSync): Record<string, unknown> | null {
+  try {
+    const row = db
+      .prepare('SELECT payload FROM workspace_state WHERE id = 1')
+      .get() as DbRow | undefined
+    if (row && typeof row.payload === 'string') {
+      const parsed = JSON.parse(row.payload) as unknown
+      if (isPlainObject(parsed)) return parsed
+    }
+  } catch {
+    // Fallback to workspace.json below
+  }
+  try {
+    const fromFile = readStoredWorkspace()
+    if (isPlainObject(fromFile)) return fromFile
+  } catch {
+    // Ignore unreadable workspace file
+  }
+  return null
+}
+
+function summarizeBackupCounts(backup: GlassNewsBackupV1): BackupCounts {
+  return {
+    feeds: backup.data.feeds.length,
+    debateRuns: backup.data.debateRuns.length,
+    githubTrackedRepos: backup.data.githubTrackedRepos.length,
+    githubRepoSnapshots: backup.data.githubRepoSnapshots.length,
+    readItems: backup.data.readItems.length,
+    hasSettings: backup.data.settings !== null,
+    hasWorkspace: backup.data.workspace !== null,
+  }
+}
+
+export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV1 {
+  const db = dbInstance ?? getDatabase()
+  const rawSettings = readStoredSettings()
+  const cleanSettings = isPlainObject(rawSettings) ? stripSecretsDeep(rawSettings) : null
+  const rawWorkspace = readWorkspaceForBackup(db)
+  const cleanWorkspace = rawWorkspace ? stripSecretsDeep(rawWorkspace) : null
+
+  const feeds = safeQueryAll(
+    db,
+    'SELECT id, url, title, enabled, last_synced_at, last_error FROM feeds ORDER BY id ASC',
+  ).map((row) => ({
+    id: String(row.id ?? ''),
+    url: String(row.url ?? ''),
+    title: row.title == null ? null : String(row.title),
+    enabled: Number(row.enabled ?? 1) ? 1 : 0,
+    last_synced_at: row.last_synced_at == null ? null : String(row.last_synced_at),
+    last_error: row.last_error == null ? null : String(row.last_error),
+  }))
+
+  const debateRuns = safeQueryAll(
+    db,
+    `SELECT id, topic_id, provider_id, provider_kind, model, status, started_at,
+            completed_at, duration_ms, output_json, error_code, error_message
+     FROM debate_runs ORDER BY started_at DESC`,
+  ).map((row) => ({
+    id: String(row.id ?? ''),
+    topic_id: String(row.topic_id ?? ''),
+    provider_id: String(row.provider_id ?? ''),
+    provider_kind: String(row.provider_kind ?? ''),
+    model: String(row.model ?? ''),
+    status: String(row.status ?? ''),
+    started_at: String(row.started_at ?? ''),
+    completed_at: row.completed_at == null ? null : String(row.completed_at),
+    duration_ms: row.duration_ms == null ? null : Number(row.duration_ms),
+    output_json: row.output_json == null ? null : String(row.output_json),
+    error_code: row.error_code == null ? null : String(row.error_code),
+    error_message: row.error_message == null ? null : String(row.error_message),
+  }))
+
+  const githubTrackedRepos = safeQueryAll(
+    db,
+    `SELECT key, repo_json, tags_json, note, release_ids_json, unread_json
+     FROM github_tracked_repos ORDER BY key ASC`,
+  ).map((row) => ({
+    key: String(row.key ?? ''),
+    repo_json: String(row.repo_json ?? '{}'),
+    tags_json: String(row.tags_json ?? '[]'),
+    note: String(row.note ?? ''),
+    release_ids_json: row.release_ids_json == null ? null : String(row.release_ids_json),
+    unread_json: String(row.unread_json ?? '[]'),
+  }))
+
+  const githubRepoSnapshots = safeQueryAll(
+    db,
+    `SELECT id, repo_key, captured_at, stars
+     FROM github_repo_snapshots ORDER BY id ASC`,
+  ).map((row) => ({
+    id: Number(row.id ?? 0),
+    repo_key: String(row.repo_key ?? ''),
+    captured_at: String(row.captured_at ?? ''),
+    stars: Number(row.stars ?? 0),
+  }))
+
+  const readItems = safeQueryAll(
+    db,
+    'SELECT item_key, kind, read_at FROM read_items ORDER BY read_at DESC',
+  ).map((row) => ({
+    item_key: String(row.item_key ?? ''),
+    kind: String(row.kind ?? 'url'),
+    read_at: String(row.read_at ?? ''),
+  }))
+
+  let appVersion = '0.1.0'
+  try {
+    appVersion = app.getVersion() || '0.1.0'
+  } catch {
+    // Fallback in non-Electron test environments
+  }
+
+  return {
+    format: BACKUP_FORMAT,
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    appVersion,
+    secretFree: true,
+    data: {
+      settings: cleanSettings,
+      workspace: cleanWorkspace,
+      feeds,
+      debateRuns,
+      githubTrackedRepos,
+      githubRepoSnapshots,
+      readItems,
+    },
+  }
+}
+
+export function validateBackupPayload(
+  raw: unknown,
+): { ok: true; backup: GlassNewsBackupV1 } | { ok: false; error: string } {
+  if (!isPlainObject(raw)) {
+    return { ok: false, error: '备份文件不是有效的 JSON 对象' }
+  }
+  if (raw.format !== BACKUP_FORMAT) {
+    return { ok: false, error: '备份文件格式不匹配，仅支持 GlassNews 全量备份文件' }
+  }
+  if (raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+    return { ok: false, error: `不支持的备份架构版本：${String(raw.schemaVersion)}` }
+  }
+  if (!isPlainObject(raw.data)) {
+    return { ok: false, error: '备份文件缺少有效的数据区（data）' }
+  }
+
+  const data = raw.data
+  if (data.settings !== null && !isPlainObject(data.settings)) {
+    return { ok: false, error: '备份中的 settings 字段格式无效' }
+  }
+  if (data.workspace !== null && !isPlainObject(data.workspace)) {
+    return { ok: false, error: '备份中的 workspace 字段格式无效' }
+  }
+
+  const arrayFields = [
+    'feeds',
+    'debateRuns',
+    'githubTrackedRepos',
+    'githubRepoSnapshots',
+    'readItems',
+  ] as const
+  for (const field of arrayFields) {
+    if (!Array.isArray(data[field])) {
+      return { ok: false, error: `备份中的 ${field} 字段必须为数组` }
+    }
+  }
+
+  const feeds: BackupFeedRow[] = []
+  for (const row of data.feeds as unknown[]) {
+    if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.url !== 'string') {
+      return { ok: false, error: '备份中的 feeds 记录缺少 id 或 url' }
+    }
+    feeds.push({
+      id: row.id,
+      url: row.url,
+      title: typeof row.title === 'string' ? row.title : null,
+      enabled: Number(row.enabled ?? 1) ? 1 : 0,
+      last_synced_at: typeof row.last_synced_at === 'string' ? row.last_synced_at : null,
+      last_error: typeof row.last_error === 'string' ? row.last_error : null,
+    })
+  }
+
+  const debateRuns: BackupDebateRunRow[] = []
+  for (const row of data.debateRuns as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      typeof row.id !== 'string' ||
+      typeof row.topic_id !== 'string' ||
+      typeof row.provider_id !== 'string' ||
+      typeof row.provider_kind !== 'string' ||
+      typeof row.model !== 'string' ||
+      typeof row.status !== 'string' ||
+      typeof row.started_at !== 'string'
+    ) {
+      return { ok: false, error: '备份中的 debateRuns 记录字段不完整' }
+    }
+    debateRuns.push({
+      id: row.id,
+      topic_id: row.topic_id,
+      provider_id: row.provider_id,
+      provider_kind: row.provider_kind,
+      model: row.model,
+      status: row.status,
+      started_at: row.started_at,
+      completed_at: typeof row.completed_at === 'string' ? row.completed_at : null,
+      duration_ms: typeof row.duration_ms === 'number' ? row.duration_ms : null,
+      output_json: typeof row.output_json === 'string' ? row.output_json : null,
+      error_code: typeof row.error_code === 'string' ? row.error_code : null,
+      error_message: typeof row.error_message === 'string' ? row.error_message : null,
+    })
+  }
+
+  const githubTrackedRepos: BackupGitHubTrackedRepoRow[] = []
+  for (const row of data.githubTrackedRepos as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      typeof row.key !== 'string' ||
+      typeof row.repo_json !== 'string' ||
+      typeof row.tags_json !== 'string' ||
+      typeof row.note !== 'string' ||
+      typeof row.unread_json !== 'string'
+    ) {
+      return { ok: false, error: '备份中的 githubTrackedRepos 记录字段不完整' }
+    }
+    githubTrackedRepos.push({
+      key: row.key,
+      repo_json: row.repo_json,
+      tags_json: row.tags_json,
+      note: row.note,
+      release_ids_json: typeof row.release_ids_json === 'string' ? row.release_ids_json : null,
+      unread_json: row.unread_json,
+    })
+  }
+
+  const githubRepoSnapshots: BackupGitHubRepoSnapshotRow[] = []
+  for (const row of data.githubRepoSnapshots as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      typeof row.repo_key !== 'string' ||
+      typeof row.captured_at !== 'string' ||
+      typeof row.stars !== 'number'
+    ) {
+      return { ok: false, error: '备份中的 githubRepoSnapshots 记录字段不完整' }
+    }
+    githubRepoSnapshots.push({
+      id: typeof row.id === 'number' ? row.id : 0,
+      repo_key: row.repo_key,
+      captured_at: row.captured_at,
+      stars: row.stars,
+    })
+  }
+
+  const readItems: BackupReadItemRow[] = []
+  for (const row of data.readItems as unknown[]) {
+    if (
+      !isPlainObject(row) ||
+      typeof row.item_key !== 'string' ||
+      typeof row.kind !== 'string' ||
+      typeof row.read_at !== 'string'
+    ) {
+      return { ok: false, error: '备份中的 readItems 记录字段不完整' }
+    }
+    readItems.push({
+      item_key: row.item_key,
+      kind: row.kind,
+      read_at: row.read_at,
+    })
+  }
+
+  return {
+    ok: true,
+    backup: {
+      format: BACKUP_FORMAT,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : new Date().toISOString(),
+      appVersion: typeof raw.appVersion === 'string' ? raw.appVersion : '0.1.0',
+      secretFree: true,
+      data: {
+        settings: data.settings ? stripSecretsDeep(data.settings) : null,
+        workspace: data.workspace ? stripSecretsDeep(data.workspace) : null,
+        feeds,
+        debateRuns,
+        githubTrackedRepos,
+        githubRepoSnapshots,
+        readItems,
+      },
+    },
+  }
+}
+
+interface SnapshotManifest {
+  backupDir: string
+  hadSettings: boolean
+  hadWorkspace: boolean
+  hadDb: boolean
+}
+
+function createPreRestoreSnapshot(db: DatabaseSync): SnapshotManifest {
+  const userDataDir = app.getPath('userData')
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const backupDir = join(userDataDir, 'backups', `pre-restore-${stamp}`)
+  mkdirSync(backupDir, { recursive: true })
+
+  // Flush WAL into main db file before snapshotting glassnews.db
+  try {
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
+  } catch {
+    // Ignore if database is in-memory or non-WAL
+  }
+
+  const settingsPath = getSettingsPath()
+  const workspacePath = getWorkspacePath()
+  const dbPath = getDatabasePath()
+
+  const hadSettings = existsSync(settingsPath)
+  const hadWorkspace = existsSync(workspacePath)
+  const hadDb = existsSync(dbPath)
+
+  if (hadSettings) copyFileSync(settingsPath, join(backupDir, 'settings.json.bak'))
+  if (hadWorkspace) copyFileSync(workspacePath, join(backupDir, 'workspace.json.bak'))
+  if (hadDb) copyFileSync(dbPath, join(backupDir, 'glassnews.db.bak'))
+
+  return { backupDir, hadSettings, hadWorkspace, hadDb }
+}
+
+function rollbackFromSnapshot(manifest: SnapshotManifest, usesDefaultDb: boolean): void {
+  const settingsPath = getSettingsPath()
+  const workspacePath = getWorkspacePath()
+  const dbPath = getDatabasePath()
+
+  if (usesDefaultDb) {
+    try {
+      closeDatabase()
+    } catch {
+      // Ignore close error during rollback
+    }
+  }
+
+  if (manifest.hadSettings) {
+    copyFileSync(join(manifest.backupDir, 'settings.json.bak'), settingsPath)
+  } else if (existsSync(settingsPath)) {
+    rmSync(settingsPath, { force: true })
+  }
+
+  if (manifest.hadWorkspace) {
+    copyFileSync(join(manifest.backupDir, 'workspace.json.bak'), workspacePath)
+  } else if (existsSync(workspacePath)) {
+    rmSync(workspacePath, { force: true })
+  }
+
+  if (manifest.hadDb) {
+    for (const suffix of ['-wal', '-shm']) {
+      if (existsSync(`${dbPath}${suffix}`)) {
+        rmSync(`${dbPath}${suffix}`, { force: true })
+      }
+    }
+    copyFileSync(join(manifest.backupDir, 'glassnews.db.bak'), dbPath)
+  }
+}
+
+export function restoreFullWorkspaceBackupPayload(
+  rawPayload: unknown,
+  options: RestoreOptions = {},
+): BackupImportResult {
+  const validated = validateBackupPayload(rawPayload)
+  if (!validated.ok) {
+    return { ok: false, error: validated.error }
+  }
+
+  const backup = validated.backup
+  const usesDefaultDb = !options.dbInstance
+  const db = options.dbInstance ?? getDatabase()
+  const manifest = createPreRestoreSnapshot(db)
+  const restoredAt = new Date().toISOString()
+
+  let inTransaction = false
+  try {
+    db.exec('BEGIN')
+    inTransaction = true
+
+    // 1. feeds
+    db.exec('DELETE FROM feeds')
+    const insertFeed = db.prepare(
+      `INSERT INTO feeds (id, url, title, enabled, last_synced_at, last_error)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    for (const feed of backup.data.feeds) {
+      insertFeed.run(
+        feed.id,
+        feed.url,
+        feed.title,
+        feed.enabled,
+        feed.last_synced_at,
+        feed.last_error,
+      )
+    }
+
+    // 2. debate_runs (ensure referenced topic exists to satisfy FK)
+    db.exec('DELETE FROM debate_runs')
+    const hasTopicStmt = db.prepare('SELECT 1 FROM topics WHERE id = ?')
+    const insertStubTopic = db.prepare(
+      `INSERT INTO topics (
+        id, headline, neutral_summary, domain_theme, tags_json,
+        heat_index, temperature_gap_score, temperature_gap_label, sparkline_json,
+        has_debate, has_swarm, updated_at
+      ) VALUES (?, ?, '', 'general', '[]', 0, 0, 'balanced', '[]', 1, 0, ?)`,
+    )
+    const insertDebateRun = db.prepare(
+      `INSERT INTO debate_runs (
+        id, topic_id, provider_id, provider_kind, model, status, started_at,
+        completed_at, duration_ms, output_json, error_code, error_message
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    for (const run of backup.data.debateRuns) {
+      const topicRow = hasTopicStmt.get(run.topic_id)
+      if (!topicRow) {
+        insertStubTopic.run(run.topic_id, `历史研判议题 ${run.topic_id}`, run.started_at)
+      }
+      insertDebateRun.run(
+        run.id,
+        run.topic_id,
+        run.provider_id,
+        run.provider_kind,
+        run.model,
+        run.status,
+        run.started_at,
+        run.completed_at,
+        run.duration_ms,
+        run.output_json,
+        run.error_code,
+        run.error_message,
+      )
+    }
+
+    // 3. github_tracked_repos & github_repo_snapshots
+    db.exec('DELETE FROM github_repo_snapshots')
+    db.exec('DELETE FROM github_tracked_repos')
+    const insertTracked = db.prepare(
+      `INSERT INTO github_tracked_repos (key, repo_json, tags_json, note, release_ids_json, unread_json)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    const trackedKeys = new Set<string>()
+    for (const repo of backup.data.githubTrackedRepos) {
+      trackedKeys.add(repo.key)
+      insertTracked.run(
+        repo.key,
+        repo.repo_json,
+        repo.tags_json,
+        repo.note,
+        repo.release_ids_json,
+        repo.unread_json,
+      )
+    }
+    const insertSnapshot = db.prepare(
+      `INSERT INTO github_repo_snapshots (repo_key, captured_at, stars)
+       VALUES (?, ?, ?)`,
+    )
+    for (const snap of backup.data.githubRepoSnapshots) {
+      if (!trackedKeys.has(snap.repo_key)) continue
+      insertSnapshot.run(snap.repo_key, snap.captured_at, snap.stars)
+    }
+
+    // 4. read_items
+    db.exec('DELETE FROM read_items')
+    const insertRead = db.prepare(
+      'INSERT INTO read_items (item_key, kind, read_at) VALUES (?, ?, ?)',
+    )
+    for (const item of backup.data.readItems) {
+      insertRead.run(item.item_key, item.kind, item.read_at)
+    }
+
+    // 5. workspace_state
+    if (backup.data.workspace !== null) {
+      db.prepare(
+        `INSERT INTO workspace_state (id, payload, updated_at)
+         VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
+      ).run(JSON.stringify(backup.data.workspace), restoredAt)
+    }
+
+    db.exec('COMMIT')
+    inTransaction = false
+
+    if (options.failBeforeFileWrite) {
+      throw new Error('Simulated file write failure for rollback verification')
+    }
+
+    if (backup.data.settings !== null) {
+      atomicWriteUtf8(getSettingsPath(), JSON.stringify(backup.data.settings, null, 2))
+    }
+    if (backup.data.workspace !== null) {
+      atomicWriteUtf8(getWorkspacePath(), JSON.stringify(backup.data.workspace, null, 2))
+    }
+
+    return {
+      ok: true,
+      backupDir: manifest.backupDir,
+      restoredAt,
+      counts: summarizeBackupCounts(backup),
+    }
+  } catch (error) {
+    if (inTransaction) {
+      try {
+        db.exec('ROLLBACK')
+      } catch {
+        // Ignore rollback failure
+      }
+    }
+    if (!usesDefaultDb) {
+      // Close custom test DB before overwriting file on disk
+      try {
+        db.close()
+      } catch {
+        // Ignore close failure
+      }
+    }
+    rollbackFromSnapshot(manifest, usesDefaultDb)
+    return {
+      ok: false,
+      backupDir: manifest.backupDir,
+      rolledBack: true,
+      error: error instanceof Error ? error.message : '恢复备份时发生未知错误，已自动回滚',
+    }
+  }
+}
+
+export function exportFullWorkspaceBackupToFile(
+  filePath: string,
+  dbInstance?: DatabaseSync,
+): BackupExportResult {
+  try {
+    const backup = buildFullWorkspaceBackup(dbInstance)
+    const serialized = JSON.stringify(backup, null, 2)
+    atomicWriteUtf8(filePath, serialized)
+    return {
+      ok: true,
+      filePath,
+      bytes: Buffer.byteLength(serialized, 'utf8'),
+      counts: summarizeBackupCounts(backup),
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : '导出全量工作台备份失败',
+    }
+  }
+}
+
+export function restoreFullWorkspaceBackupFromFile(
+  filePath: string,
+  options: RestoreOptions = {},
+): BackupImportResult {
+  if (!existsSync(filePath)) {
+    return { ok: false, error: '所选备份文件不存在' }
+  }
+  const stat = statSync(filePath)
+  if (stat.size > MAX_BACKUP_FILE_BYTES) {
+    return { ok: false, error: '备份文件超过 50 MB 上限，已拒绝导入' }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(filePath, 'utf8')) as unknown
+  } catch {
+    return { ok: false, error: '无法解析备份文件，请确认文件为合法 JSON' }
+  }
+
+  const result = restoreFullWorkspaceBackupPayload(parsed, options)
+  return { ...result, filePath }
+}
+
+export async function exportBackupWithDialog(
+  parentWindow?: BrowserWindow,
+): Promise<BackupExportResult> {
+  const dateTag = new Date().toISOString().slice(0, 10)
+  const options: Electron.SaveDialogOptions = {
+    title: '导出 GlassNews 全量工作台备份',
+    defaultPath: `glassnews-backup-${dateTag}.json`,
+    filters: [{ name: 'GlassNews 备份文件 (*.json)', extensions: ['json'] }],
+  }
+  const picked = parentWindow
+    ? await dialog.showSaveDialog(parentWindow, options)
+    : await dialog.showSaveDialog(options)
+  if (picked.canceled || !picked.filePath) {
+    return { ok: false, canceled: true }
+  }
+  return exportFullWorkspaceBackupToFile(picked.filePath)
+}
+
+export async function importBackupWithDialog(
+  parentWindow?: BrowserWindow,
+): Promise<BackupImportResult> {
+  const options: Electron.OpenDialogOptions = {
+    title: '选择 GlassNews 全量工作台备份文件',
+    properties: ['openFile'],
+    filters: [{ name: 'GlassNews 备份文件 (*.json)', extensions: ['json'] }],
+  }
+  const picked = parentWindow
+    ? await dialog.showOpenDialog(parentWindow, options)
+    : await dialog.showOpenDialog(options)
+  if (picked.canceled || !picked.filePaths?.[0]) {
+    return { ok: false, canceled: true }
+  }
+  return restoreFullWorkspaceBackupFromFile(picked.filePaths[0])
+}

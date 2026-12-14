@@ -394,6 +394,15 @@ export function createElectronPlatformAdapter(
                   })),
           }
         : undefined,
+      backup: desktopApi.backupExportFile
+        ? {
+            exportFile: () => desktopApi.backupExportFile!(),
+            importFile: () =>
+              desktopApi.backupImportFile
+                ? desktopApi.backupImportFile()
+                : Promise.resolve({ ok: false, error: '当前运行环境暂不支持全量恢复' }),
+          }
+        : undefined,
       github: desktopApi.github,
       readerWeb: desktopApi.readerWebOpen
         ? {
