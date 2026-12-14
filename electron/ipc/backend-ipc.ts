@@ -19,6 +19,9 @@ import { sanitizeReclusterOptions, sanitizeSourceProbe } from './r9-inputs'
 import { reclusterRecentTopics } from '../backend/recluster'
 
 export function registerBackendIpc(ctx: MainIpcContext): void {
+  function ensureWritable(){
+    if(ctx.backupRestoreInFlight) throw Error('正在恢复工作台，请稍后重试')
+  }
   ipcMain.handle('backend:probe-sources', (_event, request: unknown) => probeBackendSources(sanitizeSourceProbe(request)))
   ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => reclusterRecentTopics(sanitizeReclusterOptions(input)))
   ipcMain.handle('backend:clusters', (_event,page) => listBackendClusters(page))
@@ -26,14 +29,14 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backend:feeds', () => listBackendFeeds())
 
   ipcMain.handle('backend:sync-feeds', (_event, urls: unknown, source?: BackendFeedSource) =>
-    syncBackendFeeds(
+    (ensureWritable(),syncBackendFeeds(
       Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
       source, sensitivity(),
-    ),
+    )),
   )
 
   ipcMain.handle('backend:capture', (_event, input: unknown) =>
-    captureBackendSource(input as Parameters<typeof captureBackendSource>[0]),
+    (ensureWritable(),captureBackendSource(input as Parameters<typeof captureBackendSource>[0])),
   )
 
   ipcMain.handle('backend:snapshots', (_event, topicId?: string) =>
@@ -66,6 +69,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('backend:debate', (_event, input: Parameters<typeof runBackendDebate>[0]) => {
+    ensureWritable()
     const provider=resolveStoredSwarmProvider(readStoredSettings(),input.providerId)
     if(!provider) return {ok:false,error:'模型服务未启用'}
     return runBackendDebate({...input,kind:provider.kind,baseUrl:provider.baseUrl})
@@ -82,6 +86,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   )
 
   ipcMain.handle('backend:sync-all', async (_event, options?: unknown) => {
+    ensureWritable()
     const result = await syncBackendAll(
       options && typeof options === 'object'
         ? (options as Parameters<typeof syncBackendAll>[0])
@@ -97,6 +102,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('backend:sync-adapter', async (_event, adapterId: unknown) => {
+    ensureWritable()
     const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform, { bypassCooldown: true, sensitivity:sensitivity() })
     try {
       refreshPendingIndex()

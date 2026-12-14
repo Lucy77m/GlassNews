@@ -168,6 +168,7 @@ export interface SwarmProgressEvent {
 }
 
 export interface BackendSwarmInterviewInput {
+  previewOnly?:boolean
   clusterId: string
   runId: string
   cohortId: string
@@ -181,6 +182,7 @@ export interface BackendSwarmInterviewInput {
 }
 
 export interface BackendSwarmInterviewResult {
+  promptEstimate?:number
   ok: boolean
   id?: string
   answer?: string

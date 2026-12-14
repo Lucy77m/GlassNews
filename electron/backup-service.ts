@@ -397,24 +397,11 @@ function safeQueryAll<T extends DbRow>(db: DatabaseSync, sql: string): T[] {
 }
 
 function readWorkspaceForBackup(db: DatabaseSync): Record<string, unknown> | null {
-  try {
-    const row = db
-      .prepare('SELECT payload FROM workspace_state WHERE id = 1')
-      .get() as DbRow | undefined
-    if (row && typeof row.payload === 'string') {
-      const parsed = JSON.parse(row.payload) as unknown
-      if (isPlainObject(parsed)) return parsed
-    }
-  } catch {
-    // Fallback to workspace.json below
-  }
-  try {
-    const fromFile = readStoredWorkspace()
-    if (isPlainObject(fromFile)) return fromFile
-  } catch {
-    // Ignore unreadable workspace file
-  }
-  return null
+  const row=db.prepare('SELECT payload FROM workspace_state WHERE id=1').get()
+  const payload:unknown=row ? JSON.parse(String(row.payload)) : readStoredWorkspace()
+  if(payload==null) return null
+  if(!isPlainObject(payload)) throw Error('工作台内容损坏，已停止导出')
+  return payload
 }
 
 function summarizeBackupCounts(backup: GlassNewsBackupV4): BackupCounts {

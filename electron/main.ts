@@ -263,7 +263,7 @@ if (gotSingleInstanceLock) {
     configureBackgroundSyncScheduler(stored)
 
     backgroundSync.scheduleStartupPrune(stored)
-    if (stored && listBackendClusters().length) runPostSyncAlertCheck(stored)
+    if (listBackendClusters({offset:0,limit:1}).length) runPostSyncAlertCheck(stored??{})
 
     trayService = createTrayService({
       resolveIconPath: resolveAppIconPath,

@@ -89,6 +89,7 @@ const controllers = new Map<string, AbortController>()
 
 export function registerSwarmIpc(_ctx: MainIpcContext): void {
   ipcMain.handle('swarm:run', async (_event, raw: unknown) => {
+    if(_ctx.backupRestoreInFlight) return {ok:false,error:'工作台正在恢复'}
     const normalized = normalizeSwarmInput(raw)
     if (!normalized) {
       return { ok: false, errorCode: 'provider_request', error: '推演参数无效' }
@@ -163,6 +164,7 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('swarm:interview', async (_event, raw: unknown) => {
+    if(_ctx.backupRestoreInFlight) return {ok:false,error:'工作台正在恢复'}
     const record = asRecord(raw)
     if (!record) return { ok: false, errorCode: 'provider_request', error: '访谈参数无效' }
     const clusterId = str(record.clusterId, 120)
@@ -187,6 +189,7 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
     }
     const stepHour = Number(record.stepHour)
     return askSwarmInterview({
+      previewOnly:record.previewOnly===true,
       clusterId,
       runId,
       cohortId,

@@ -435,6 +435,14 @@ export function OpticsDiagnosticsSection({
           />
         </SettingRow>
 
+        {!!storageStats?.pendingDocs && <p role="status">待更新搜索文档 {storageStats.pendingDocs} 条，下次搜索时重试</p>}
+        {storageStats?.conflicts?.map(item=><div key={item.legacy}>
+          <p>旧快捕「{item.title}」未自动合并，已保留原件。</p>
+          {item.candidates.map(c=><button key={c.id} type="button" onClick={()=>{
+            if(window.confirm('关联至「'+c.title+'」并重载工作台？'))
+              void getPlatformAdapter().desktop?.storage?.resolveTopic?.(item.legacy,c.id).catch(()=>window.alert('关联冲突，已保留原件'))
+          }}>关联至 {c.title} · {c.id}</button>)}
+        </div>)}
         <SettingRow
           label="本地数据占用与维护"
           description={

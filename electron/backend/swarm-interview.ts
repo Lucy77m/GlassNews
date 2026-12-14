@@ -90,7 +90,9 @@ export async function askSwarmInterview(
   })
 
   const tokenBudget=options.tokenBudget??4000
-  const remaining=tokenBudget-estimateTokensFromText(prompt)
+  const promptEstimate=estimateTokensFromText(prompt)
+  if(input.previewOnly) return {ok:true,promptEstimate}
+  const remaining=tokenBudget-promptEstimate
   if(remaining<1) return {ok:false,errorCode:'budget_exhausted',error:'提示词超过单次访谈预算，请缩短问题或提高预算'}
   const call = await callStructuredProvider(
     { kind: input.kind, baseUrl: input.baseUrl, model: input.model },

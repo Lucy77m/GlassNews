@@ -47,6 +47,7 @@ type CommandPaletteModalProps = {
   canOpenContrast?: boolean
   networkMode?: NetworkMode
   exiting?: boolean
+  onSelectDebate:(id:string)=>void
   onSelectCluster: (id: string) => void
   onSelectSource?: (hit: { url: string; title: string; platform?: Platform; sourceLabel?: string; topicId?: string }) => void
   onSelectView: (view: ViewId) => void
@@ -127,6 +128,7 @@ export function CommandPaletteModal({
   canOpenContrast = false,
   networkMode = 'cn-direct',
   exiting = false,
+  onSelectDebate,
   onSelectCluster,
   onSelectSource,
   onSelectView,
@@ -235,9 +237,11 @@ export function CommandPaletteModal({
                 onSelectCluster(hit.entityId)
                 onSelectView('realtime')
               } else if (hit.kind === 'github') {
+                sessionStorage.setItem('gn-search-repo',hit.entityId)
+                window.dispatchEvent(new Event('gn-search-repo'))
                 onSelectView('github')
               } else if (hit.kind === 'debate') {
-                onSelectView('ai_desk')
+                onSelectDebate(hit.entityId)
               } else if (hit.url && onSelectSource) {
                 onSelectSource({
                   url: hit.url,
@@ -539,7 +543,7 @@ export function CommandPaletteModal({
     onOpenExport,
     onOpenHelp,
     onOpenSettings,
-    onSelectCluster,
+    onSelectCluster, onSelectDebate,
     onSelectPaperTheme,
     onSelectSource,
     onSelectView,

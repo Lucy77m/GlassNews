@@ -198,6 +198,7 @@ export interface GlassNewsDesktopBridge {
   updaterInstall?: () => Promise<boolean>
   updaterOpenDownloadPage?: () => Promise<boolean>
   onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
+  resolveTopic?:(legacy:string,topic:string)=>Promise<void>
   storageGetStats?: () => Promise<StorageStats>
   storagePruneNow?: (retentionDays?: number) => Promise<StoragePruneResponse>
   readStateList?: () => Promise<string[]>
@@ -403,6 +404,7 @@ export interface PlatformAdapter {
       onState(callback: (state: AppUpdaterState) => void): () => void
     }
     storage?: {
+      resolveTopic?:(legacy:string,topic:string)=>Promise<void>
       getStats(): Promise<StorageStats>
       pruneNow(retentionDays?: number): Promise<StoragePruneResponse>
     }

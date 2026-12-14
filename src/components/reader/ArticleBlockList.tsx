@@ -145,19 +145,20 @@ function AnnotatedText({
             seg.text
           )
           return (
-            <mark
-              key={`${seg.start}-${seg.end}-${i}`}
+            <mark key={`${hl.id}-${seg.start}-${seg.end}`}
               className="gn-mark-hl"
               data-color={hl.color}
               data-highlight-id={hl.id}
               data-flash={flashHighlightId === hl.id ? 'true' : undefined}
-              title={hl.note ? `批注：${hl.note}` : '点击编辑高亮或批注'}
+              title={hl.note ? `批注：${hl.note}` : '点击编辑高亮或批注'}>
+              <button type="button" className="inline text-left"
               onClick={(event) => {
                 event.stopPropagation()
                 onClickHighlight(hl, event.currentTarget.getBoundingClientRect())
               }}
             >
               {inner}
+              </button>
             </mark>
           )
         }

@@ -620,6 +620,7 @@ export function createElectronPlatformAdapter(
         : undefined,
       storage: desktopApi.storageGetStats
         ? {
+            resolveTopic:desktopApi.resolveTopic,
             getStats: () => desktopApi.storageGetStats!(),
             pruneNow: (retentionDays) =>
               desktopApi.storagePruneNow

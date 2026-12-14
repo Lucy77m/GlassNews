@@ -1,3 +1,4 @@
+import {sidebarHealth} from '@/lib/sidebar-health'
 import { ChannelDirectory } from '@/components/shell/ChannelDirectory'
 import { ContextTabs } from '@/components/shell/ContextTabs'
 import { showToast } from '@/lib/toast-store'
@@ -57,7 +58,7 @@ function MainDesktopApp() {
     setHelpOpen,
     probe,
     backendSyncStatuses,
-    adapterStatuses,
+    adapterStatuses, directoryFeeds,
     backendSyncing,
     syncingAdapterId,
     lastSyncedAt,
@@ -187,7 +188,7 @@ function MainDesktopApp() {
           settings.sources.networkMode === 'global' ? 'cn-direct' : 'global',
         )
       }
-      adapterStatuses={adapterStatuses}
+      adapterStatuses={sidebarHealth(settings.sources,adapterStatuses,directoryFeeds)}
       onOpenHelp={() => {
         setDrawer(null)
         setHelpOpen(true)

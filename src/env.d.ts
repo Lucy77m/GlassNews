@@ -89,6 +89,8 @@ export interface StorageTableCounts {
 }
 
 export interface StorageStats {
+  pendingDocs?:number
+  conflicts?:{legacy:string;title:string;candidates:{id:string;title:string}[]}[]
   dbBytes: number
   walBytes: number
   shmBytes: number
@@ -228,6 +230,7 @@ interface GlassNewsDesktopApi {
   updaterInstall?: () => Promise<boolean>
   updaterOpenDownloadPage?: () => Promise<boolean>
   onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
+  resolveTopic?:(legacy:string,topic:string)=>Promise<void>
   storageGetStats?: () => Promise<StorageStats>
   storagePruneNow?: (retentionDays?: number) => Promise<StoragePruneResponse>
   readStateList?: () => Promise<string[]>

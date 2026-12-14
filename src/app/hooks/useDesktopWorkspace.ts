@@ -505,7 +505,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, setUtilityMenuOpen,
     channelMode, setChannelMode, setNewsstandFilter, setCategoryMenuOpen, domainFilter, sidebarCollapsed, focusMode,
     settingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer,
-    setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses,
+    setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses, directoryFeeds,
     backendSyncing, syncingAdapterId, lastSyncedAt, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, openChannelEntry,
     toggleChannelPin, reorderChannelPin, syncConfiguredFeeds, activeCluster, unreadWatchingCount, savedArticles, dueReviewCapsules,
     categoryCounts, refreshProbe, hasDrawer, hasBlockingModal, settingsPresence, exitFocusMode, navigateView,

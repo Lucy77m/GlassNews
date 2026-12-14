@@ -1,4 +1,8 @@
 import { flushWindow } from '../flush-window'
+import { hasRunningSync } from '../backend/sync-engine'
+import { resolveLegacyTopics,migrateLegacyTopics } from '../backend/topic-identity'
+import {readBackendWorkspace} from '../backend/topic-store'
+import {writeStoredWorkspace} from '../workspace-service'
 import { getDatabase } from '../backend/database'
 import { ipcMain } from 'electron'
 import { readStoredSettings, resolveWindowThemeColors } from '../settings-service'
@@ -22,9 +26,18 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
     const value = Number(asRecord(settings.storage).offlineMediaLimitMb)
     return Number.isFinite(value) && value > 0 ? value : DEFAULT_OFFLINE_MEDIA_LIMIT_MB
   }
-  ipcMain.handle('storage:stats', () => getStorageStats())
+  ipcMain.handle('storage:stats', () => ({...getStorageStats(),
+    pendingDocs:Number(getDatabase().prepare('SELECT count(*) AS n FROM index_pending').get()?.n),
+    conflicts:resolveLegacyTopics(readBackendWorkspace()).conflicts}))
+  ipcMain.handle('storage:resolve-topic',async(_event,legacy:string,topic:string)=>{
+    if(ctx.backupRestoreInFlight) throw Error('恢复中')
+    await flushWindow(ctx.mainWindow)
+    writeStoredWorkspace(migrateLegacyTopics(readBackendWorkspace(),{legacy,topic}))
+    ctx.mainWindow?.reload()
+  })
 
   ipcMain.handle('storage:prune-now', (_event, retentionDaysOverride?: unknown) => {
+    if(ctx.backupRestoreInFlight) throw Error('恢复中')
     const configured = readStorageSettingsFields(readStoredSettings()).retentionDays
     const retentionDays =
       typeof retentionDaysOverride === 'number' && Number.isFinite(retentionDaysOverride)
@@ -166,7 +179,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backup:export-file', async () => { await flushWindow(ctx.mainWindow); return exportBackupWithDialog(ctx.mainWindow ?? undefined) })
 
   ipcMain.handle('backup:import-file', async () => {
-    if (ctx.backupRestoreInFlight || ctx.backgroundSyncInFlight) {
+    if (ctx.backupRestoreInFlight || ctx.backgroundSyncInFlight || hasRunningSync()) {
       return {
         ok: false,
         error: '后台正在同步热点数据，请稍候片刻再恢复备份',

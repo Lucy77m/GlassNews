@@ -25,14 +25,26 @@ interface Props {
 }
 
 export function GitHubView({ language, topic, collapsed, suppressed, settings, onSources }: Props) {
-  const [board, setBoard] = useState<GitHubBoard>('trending')
+  const [board, setBoard] = useState<GitHubBoard>(()=>sessionStorage.getItem('gn-search-repo')?'tracked':'trending')
   const [period, setPeriod] = useState<GitHubQuery['period']>('daily')
   const [days, setDays] = useState<GitHubQuery['days']>(30)
   const [hideGuides, setHideGuides] = useState(false)
   const [form, setForm] = useState({ keyword: '', minStars: '' })
   const [search, setSearch] = useState({ keyword: '', minStars: 0 })
   const [revision, setRevision] = useState(0)
-  const [selection, setSelection] = useState('')
+  const [selection, setSelection] = useState(()=>sessionStorage.getItem('gn-search-repo')??'')
+  useEffect(()=>{
+    function openRepo(){
+      const target=sessionStorage.getItem('gn-search-repo')
+      if(!target) return
+      sessionStorage.removeItem('gn-search-repo')
+      setBoard('tracked')
+      setSelection(target)
+    }
+    openRepo()
+    window.addEventListener('gn-search-repo',openRepo)
+    return ()=>window.removeEventListener('gn-search-repo',openRepo)
+  },[])
   const [tracks, setTracks] = useState<GitHubTrack[]>([])
   const [trackError, setTrackError] = useState('')
   const [tracksLoading, setTracksLoading] = useState(true)
@@ -58,7 +70,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   }, [])
 
   const repos = board === 'tracked' ? tracks.map((track) => track.repo) : result?.data ?? emptyRepos
-  const selected = repos.find((repo) => repo.name === selection) ?? repos[0]
+  const selected = repos.find((repo) => repo.name.toLowerCase() === selection.toLowerCase()) ?? repos[0]
   const track = tracks.find((item) => item.repo.name.toLowerCase() === selected?.name.toLowerCase())
   const changeTrack = (change: GitHubTrack | null, name: string) => {
     setTracks((current) => {

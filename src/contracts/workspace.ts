@@ -68,7 +68,7 @@ export interface TopicChange {
 export type ReviewQueueBucket = 'overdue' | 'due_today' | 'upcoming' | 'snoozed' | 'verified' | 'unclear' | 'invalid_date'
 
 export type TopicClusterRuntimeOverride = Partial<
-  Pick<TopicCluster, 'heatIndex' | 'temperatureGapScore' | 'temperatureGapLabel' | 'sparkline24h' | 'updatedAt'>
+  Pick<TopicCluster, 'headline' | 'domainTheme' | 'heatIndex' | 'temperatureGapScore' | 'temperatureGapLabel' | 'sparkline24h' | 'updatedAt'>
 >
 
 export interface SavedArticleItem {

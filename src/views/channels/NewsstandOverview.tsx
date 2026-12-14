@@ -143,7 +143,7 @@ const NewsstandCard = memo(function NewsstandCard({
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => onOpenChannel(entry)}
             className="gn-caption block w-full cursor-pointer truncate text-left font-semibold text-[var(--ink)] hover:text-[var(--accent)]">
-            {entry.label}
+            {entry.label}{entry.kind==='custom_rss' && entry.feedUrl ? entry.feedUrl.replace(/^https?:\/\/[^/]+/,'').split('?')[0] : ''}
           </button>
           <p className="gn-meta truncate text-[var(--ink-subtle)]">
             {KIND_LABELS[entry.kind]}

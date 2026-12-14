@@ -271,6 +271,7 @@ export function collectProtectedEntities(
 
   for (const row of db.prepare(`
     SELECT topic_id AS id FROM topic_snapshots WHERE trigger IN ('manual','manual_save')
+    UNION SELECT topic_id FROM topic_sources JOIN sources ON sources.id=source_id WHERE platform='manual'
     UNION SELECT value FROM daily_briefings,json_tree(payload_json) WHERE key='topicId' AND type='text'
   `).iterate()) result.topicIds.add(String(row.id))
   // Expand protected topics -> their linked sources and source URLs

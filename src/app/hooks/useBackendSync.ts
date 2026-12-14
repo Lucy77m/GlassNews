@@ -11,6 +11,10 @@ import { getPlatformAdapter } from '@/platform'
 import { ALL_ADAPTER_CATALOG } from '@/settings/schema'
 import { updateSettings, useDesktopSettings } from '@/settings/store'
 
+function enabledUrls(sources:DesktopSettings['sources']){
+  const disabled=new Set(sources.disabledCustomRssUrls)
+  return sources.customRssUrls.filter(url=>url && !disabled.has(url))
+}
 function computeLatestSyncTimestamp(statuses: SourceAdapterStatus[]): string | null {
   let latestMs = 0
   let latestIso: string | null = null
@@ -108,7 +112,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
           enabledAdapterIds,
           cnRssFeeds,
           globalRssFeeds,
-          customRssUrls: settings.sources.customRssUrls.filter((url) => url && !settings.sources.disabledCustomRssUrls.includes(url)),
+          customRssUrls: enabledUrls(settings.sources),
           mutedKeywords: settings.sources.mutedKeywords,
           boostKeywords: settings.sources.boostKeywords,
           clusterSensitivity: settings.sources.clusterSensitivity,
@@ -138,15 +142,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     },
     [
       refreshBackendState,
-      settings.sources.boostKeywords,
-      settings.sources.clusterSensitivity,
-      settings.sources.cnRssPresets,
-      settings.sources.customRssUrls,
-      settings.sources.disabledCustomRssUrls,
-      settings.sources.enabledAdapters,
-      settings.sources.globalRssPresets,
-      settings.sources.mutedKeywords,
-      settings.sources.networkMode,
+      settings.sources,
     ],
   )
 
@@ -165,7 +161,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         void syncAllSources({ networkModeOverride:'cn-direct' })
       }
     },
-    [refreshBackendState, settings.sources.networkMode, syncAllSources],
+    [settings.sources.networkMode, syncAllSources],
   )
 
   const syncSingleAdapter = useCallback(
@@ -216,7 +212,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   }, [refreshBackendState, syncSingleAdapter, syncingChannelKey])
 
   const syncConfiguredFeeds = useCallback(async () => {
-    const urls = settings.sources.customRssUrls.filter((url) => url && !settings.sources.disabledCustomRssUrls.includes(url))
+    const urls = enabledUrls(settings.sources)
     if (!urls.length) {
       showToast('请先添加 RSS / Atom 订阅地址')
       return
@@ -240,7 +236,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       setBackendSyncing(false)
       backendRefreshInFlightRef.current = false
     }
-  }, [refreshBackendState, settings.sources.customRssUrls, settings.sources.disabledCustomRssUrls])
+  }, [refreshBackendState, settings.sources])
 
   useEffect(() => {
     void hydrateWorkspaceStore([], [])
@@ -305,7 +301,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   }, [isCaptureWindow, refreshBackendState, settings.sources.refreshIntervalMin, syncAllSources])
 
   useEffect(() => {
-    if (view !== 'channels') return
+    if (isCaptureWindow) return
     let active = true
     void getPlatformAdapter().backend.listFeeds().then((rows) => {
       if (active) setDirectoryFeeds(rows)
@@ -313,7 +309,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       if (active) showToast('订阅读取失败，保留上次列表')
     })
     return () => { active = false }
-  }, [view, adapterStatuses])
+  }, [view, adapterStatuses,isCaptureWindow])
 
   return {
     directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses, backendSnapshots, backendChanges,

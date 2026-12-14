@@ -1,3 +1,5 @@
+import { getPlatformAdapter } from '@/platform'
+import { debateSessionFromRun } from '@/lib/debate-session'
 import { CustomTopicPopover } from '@/components/modals/CustomTopicPopover'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { ChangeLogDrawer } from '@/components/drawers/ChangeLogDrawer'
@@ -21,7 +23,7 @@ export function WorkspaceModals({
   settings,
   persistence,
   view,
-  setAiDeskTab,
+  setAiDeskTab, setBackendDebates,
   topicEditor,
   customTopics,
   rightRailCollapsed,
@@ -74,7 +76,7 @@ export function WorkspaceModals({
   | 'settings'
   | 'persistence'
   | 'view'
-  | 'setAiDeskTab'
+  | 'setAiDeskTab' | 'setBackendDebates'
   | 'topicEditor'
   | 'customTopics'
   | 'rightRailCollapsed'
@@ -198,6 +200,17 @@ export function WorkspaceModals({
               canOpenContrast={activeClusterHasBilingual}
               networkMode={settings.sources.networkMode}
               exiting={commandPalettePresence.exiting}
+              onSelectDebate={async id=>{
+                try{
+                  const run=await getPlatformAdapter().backend.getDebateRun(id)
+                  const session=run && debateSessionFromRun(run)
+                  if(!session || !run) return showToast('研判记录已不可用')
+                  setSelectedClusterId(run.topicId)
+                  setBackendDebates(prev=>({...prev,[run.topicId]:session}))
+                  setAiDeskTab('debate')
+                  navigateView('ai_desk')
+                }catch{showToast('研判记录读取失败')}
+              }}
               onSelectCluster={setSelectedClusterId}
               onSelectSource={(hit) => {
                 if (hit.platform) {

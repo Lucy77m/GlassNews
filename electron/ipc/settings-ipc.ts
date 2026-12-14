@@ -1,6 +1,7 @@
 import { app, ipcMain } from 'electron'
 import { clearAllCredentialsVault, deleteCredential, getDiagnosticsMeta, listCredentialSummaries, probeLocalOllama, probeProviderModels, readStoredSettings, resolveWindowThemeColors, saveCredential, writeStoredSettings } from '../settings-service'
 import { readStoredWorkspace, resetStoredWorkspace, writeStoredWorkspace } from '../workspace-service'
+import {migrateLegacyTopics} from '../backend/topic-identity'
 import { readBackendWorkspace, writeBackendWorkspace } from '../backend-service'
 import { applyBackendProxyConfig } from '../backend/net-client'
 import { syncSavedArticlesInSearchIndex } from '../backend/search-index'
@@ -11,7 +12,7 @@ import type { MainIpcContext } from './types'
 export function registerSettingsIpc(ctx: MainIpcContext): void {
   ipcMain.handle('settings:get', () => readStoredSettings())
 
-  ipcMain.handle('workspace:get', () => readBackendWorkspace() ?? readStoredWorkspace())
+  ipcMain.handle('workspace:get', () => migrateLegacyTopics(readBackendWorkspace() ?? readStoredWorkspace()))
 
   ipcMain.handle('workspace:set', (_event, payload: unknown) => {
     writeBackendWorkspace(payload)

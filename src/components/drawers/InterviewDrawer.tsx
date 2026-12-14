@@ -41,6 +41,20 @@ export function InterviewDrawer({
   const slot = resolveSwarmSlot(settings, credentials)
 
   const [question, setQuestion] = useState('')
+  const [promptEstimate,setPromptEstimate]=useState<number>()
+  const variables=JSON.stringify(activeVariables)
+  useEffect(()=>{
+    if(!runId || !slot.ready) return
+    let live=true
+    const timer=setTimeout(()=>{
+      void getPlatformAdapter().swarm.ask({previewOnly:true,clusterId:cluster.id,runId,cohortId:cohort.id,
+        question:question.trim()||'…',stepHour,activeVariables:JSON.parse(variables),providerId:slot.providerId,
+        baseUrl:slot.baseUrl,model:slot.model,kind:slot.kind}).then(r=>{
+          if(live) setPromptEstimate(r.promptEstimate)
+        }).catch(()=>{if(live)setPromptEstimate(undefined)})
+    },150)
+    return ()=>{live=false;clearTimeout(timer)}
+  },[cluster.id,runId,cohort.id,question,stepHour,variables,slot.ready,slot.providerId,slot.baseUrl,slot.model,slot.kind])
   const [history, setHistory] = useState<SwarmInterviewRecord[]>([])
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -251,7 +265,7 @@ export function InterviewDrawer({
           )}
         </div>
 
-        <p className="gn-meta px-6">{slot.model} · 本次独立预算 {settings.byok.interviewTokenBudget} tokens，实际用量可能超出估算</p>
+        <p className="gn-meta px-6">{slot.model} · 提示词约 {promptEstimate??"…"} tokens · 本次独立预算 {settings.byok.interviewTokenBudget} tokens，实际用量可能超出估算</p>
         <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-6 py-3.5">
           <div className="flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5 focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-focus-ring)]">
             <input
