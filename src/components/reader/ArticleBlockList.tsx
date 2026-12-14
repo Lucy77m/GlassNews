@@ -24,6 +24,7 @@ export function ProxiedArticleImage({
   onOpenLightbox?: (item: LightboxImageItem) => void
   onImageResolved?: (item: LightboxImageItem) => void
 }) {
+  const [attempt,retry]=useState(0)
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(() =>
     proxyUrl.startsWith('data:image/') ? proxyUrl : null,
   )
@@ -59,15 +60,13 @@ export function ProxiedArticleImage({
     return () => {
       active = false
     }
-  }, [alt, onImageResolved, originalUrl, proxyUrl])
+  }, [alt, onImageResolved, originalUrl, proxyUrl, attempt])
 
   if (failed) {
     return (
-      <figure className={cn(compact ? 'my-3' : 'my-5', 'rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3')}>
-        <figcaption className="gn-meta text-[var(--ink-subtle)]">
-          插图暂未能通过本地代理加载{alt ? `（${alt}）` : ''}，可切换「原貌网页」或在浏览器打开原文查看。
-        </figcaption>
-      </figure>
+      <button type="button" className="gn-meta my-0.5 block max-w-full truncate text-[var(--ink-subtle)]" onClick={()=>retry(n=>n+1)}>
+        {alt || '插图'} · 加载失败，重试
+      </button>
     )
   }
 

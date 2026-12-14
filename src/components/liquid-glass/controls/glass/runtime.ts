@@ -1,3 +1,4 @@
+import { setActiveViews } from './stats'
 import { HANDED_ON, LIGHT, stepSpring, type Spring } from '../../engine'
 import type { LensState } from './physics'
 import { glassTokens, hexToRgb, type GlassThemeName, type GlassTokens } from './tokens'
@@ -448,7 +449,7 @@ async function createRuntime() {
   }
 
   const views = new Set<View>()
-  activeRuntimeViews = views
+  setActiveViews(views)
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const isReducedMotion = () => reducedMotion.matches || document.documentElement.dataset.motion === 'off'
 
@@ -885,35 +886,6 @@ async function createRuntime() {
 }
 
 let runtime: ReturnType<typeof createRuntime> | null = null
-let activeRuntimeViews: Set<View> | null = null
-
-export type GlassControlRuntimeStats = {
-  activeControlCanvases: number
-  totalRenders: number
-  avgRenderMs: number
-}
-
-/** Read-only telemetry for mounted controls/* canvases without triggering lazy WebGL2 init. */
-export function getGlassControlRuntimeStats(): GlassControlRuntimeStats {
-  if (!activeRuntimeViews) {
-    return { activeControlCanvases: 0, totalRenders: 0, avgRenderMs: 0 }
-  }
-  let activeControlCanvases = 0
-  let totalRenders = 0
-  let totalMs = 0
-  for (const v of activeRuntimeViews) {
-    if (v.canvas.closest('[data-background-hidden="true"]')) continue
-    activeControlCanvases += 1
-    totalRenders += v.renders
-    totalMs += v.renderMs
-  }
-  return {
-    activeControlCanvases,
-    totalRenders,
-    avgRenderMs: totalRenders > 0 ? Number((totalMs / totalRenders).toFixed(2)) : 0,
-  }
-}
-
 /** Lazily creates the shared renderer (client only). */
 export function getGlassRuntime() {
   runtime ??= createRuntime()

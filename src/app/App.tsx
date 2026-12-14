@@ -2,7 +2,8 @@ import { ChannelDirectory } from '@/components/shell/ChannelDirectory'
 import { ContextTabs } from '@/components/shell/ContextTabs'
 import { showToast } from '@/lib/toast-store'
 import { CaptureWindowView } from '@/components/modals/QuickCaptureModal'
-import { SettingsOverlay } from '@/components/settings/SettingsOverlay'
+import {lazy,Suspense} from 'react'
+const SettingsOverlay=lazy(()=>import('@/components/settings/SettingsOverlay').then(m=>({default:m.SettingsOverlay})))
 import { AppShell } from '@/components/shell/AppShell'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
@@ -213,7 +214,7 @@ function MainDesktopApp() {
       probe={probe}
       mainOverlay={
         settingsPresence.mounted ? (
-          <SettingsOverlay
+          <Suspense fallback={<p role="status">正在加载…</p>}><SettingsOverlay
             section={settingsSection}
             onSectionChange={setSettingsSection}
             settings={settings}
@@ -242,7 +243,7 @@ function MainDesktopApp() {
             syncingFeeds={backendSyncing}
             syncStatuses={backendSyncStatuses}
             adapterStatuses={adapterStatuses}
-          />
+          /></Suspense>
         ) : null
       }
       overlays={

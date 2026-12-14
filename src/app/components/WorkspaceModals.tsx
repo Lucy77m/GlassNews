@@ -7,7 +7,8 @@ import { ToastViewport } from '@/components/common/ToastViewport'
 import { DailyBriefingModal } from '@/components/briefing/DailyBriefingModal'
 import { showToast } from '@/lib/toast-store'
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal'
-import { ExportPreviewModal } from '@/components/modals/ExportPreviewModal'
+import {lazy,Suspense} from 'react'
+const ExportPreviewModal=lazy(()=>import('@/components/modals/ExportPreviewModal').then(m=>({default:m.ExportPreviewModal})))
 import { HelpGlossaryModal } from '@/components/modals/HelpGlossaryModal'
 import { QuickCaptureModal } from '@/components/modals/QuickCaptureModal'
 import type { Platform } from '@/contracts/glassnews'
@@ -247,7 +248,7 @@ export function WorkspaceModals({
           )}
 
           {exportPresence.mounted && activeCluster && (
-            <ExportPreviewModal
+            <Suspense fallback={<p role="status">正在加载…</p>}><ExportPreviewModal
               cluster={activeCluster}
               debate={activeDebate}
               settings={settings}
@@ -257,7 +258,7 @@ export function WorkspaceModals({
               swarmDigest={swarmDigest}
               onClose={() => setExportOpen(false)}
               onToast={showToast}
-            />
+            /></Suspense>
           )}
 
           {helpPresence.mounted && (

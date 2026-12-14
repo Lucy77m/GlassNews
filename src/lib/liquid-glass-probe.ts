@@ -1,4 +1,4 @@
-import { getGlassControlRuntimeStats } from '@/components/liquid-glass/controls/glass/runtime'
+import { getGlassControlRuntimeStats } from '@/components/liquid-glass/controls/glass/stats'
 
 export type LiquidGlassProbe = {
   webgl2: boolean

@@ -8,7 +8,8 @@ import { markAllTopicChangesRead, markSingleChangeRead } from '@/lib/workspace-a
 import { CATEGORY_LABELS, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { updateWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
-import { AiDeskView } from '@/views/ai-desk/AiDeskView'
+import {lazy,Suspense} from 'react'
+const AiDeskView=lazy(()=>import('@/views/ai-desk/AiDeskView').then(m=>({default:m.AiDeskView})))
 import { ChannelsView } from '@/views/channels/ChannelsView'
 import { GitHubView } from '@/views/github/GitHubView'
 import { PulseView } from '@/views/pulse/PulseView'
@@ -333,7 +334,7 @@ export function ActiveViewRouter({
             )}
 
             {view === 'ai_desk' && (
-              <AiDeskView
+              <Suspense fallback={<p role="status">正在加载…</p>}><AiDeskView
                 tab={activeAiTab}
                 hasAiProvider={hasConfiguredAiProvider}
                 onOpenModelSettings={openTranslationSettings}
@@ -387,7 +388,7 @@ export function ActiveViewRouter({
                   }))
                 }
                 onToast={showToast}
-              />
+              /></Suspense>
             )}
           </div>
         )}

@@ -833,7 +833,7 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
 
           <SettingRow
             label="GitHub 追踪仓库新版提醒"
-            description="已追踪的开源仓库发布新 Release 时提醒。"
+            description="按需刷新追踪仓库时，如发现新 Release 则提醒。不会在后台轮询。"
             modified={rem.githubReleaseAlerts !== drem.githubReleaseAlerts}
             onReset={() => patchReminders({ githubReleaseAlerts: drem.githubReleaseAlerts })}
           >
