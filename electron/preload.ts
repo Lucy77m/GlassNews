@@ -86,6 +86,8 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     ipcRenderer.invoke('backend:channel-previews', query),
   backendReadArticle: (input: unknown) => ipcRenderer.invoke('backend:read-article', input),
   backendSearchLocal: (query: unknown) => ipcRenderer.invoke('backend:search-local', query),
+  backendProbeSources: (request: unknown) => ipcRenderer.invoke('backend:probe-sources', request),
+  backendReclusterRecent: (options: unknown) => ipcRenderer.invoke('backend:recluster-recent', options),
   readerWebOpen: (url: string, bounds: unknown) =>
     ipcRenderer.invoke('reader-web:open', { url, bounds }),
   readerWebSetBounds: (bounds: unknown) => ipcRenderer.invoke('reader-web:set-bounds', bounds),

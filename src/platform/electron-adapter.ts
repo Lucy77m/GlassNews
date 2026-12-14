@@ -1,3 +1,4 @@
+import { unavailableRecluster, unavailableSourceProbe } from './source-health-fallback'
 import type {
   TranslationBatchRequest,
   TranslationBatchResponse,
@@ -397,6 +398,12 @@ export function createElectronPlatformAdapter(
         return desktopApi.backendDebate ? desktopApi.backendDebate(input) : { ok: false, error: '当前运行环境未启用本地研判服务' }
       },
       async getSyncStatus() { return desktopApi.backendSyncStatus ? desktopApi.backendSyncStatus() : [] },
+      async probeSources(request) {
+        return desktopApi.backendProbeSources?.(request) ?? unavailableSourceProbe()
+      },
+      async reclusterRecent(options) {
+        return desktopApi.backendReclusterRecent?.(options) ?? unavailableRecluster(options)
+      },
       async listDebateRuns(topicId?: string) { return desktopApi.backendDebateRuns ? desktopApi.backendDebateRuns(topicId) : [] },
       async getDebateRun(runId: string) { return desktopApi.backendDebateRun ? desktopApi.backendDebateRun(runId) : null },
       async syncAll(options?: BackendSyncAllOptions): Promise<BackendSyncAllResult> {

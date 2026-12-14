@@ -35,6 +35,7 @@ type SettingsOverlayProps = {
   onClose: () => void
   onToast: (message: string) => void
   onSyncAll: () => void
+  onRefreshBackend?: () => Promise<unknown>
   onSyncAdapter: (id: Platform) => void
   onSwitchNetworkMode?: (mode: NetworkMode) => void
   onSyncFeeds: () => void
@@ -61,6 +62,7 @@ export function SettingsOverlay({
   onClose,
   onToast,
   onSyncAll,
+  onRefreshBackend,
   onSyncAdapter,
   onSwitchNetworkMode,
   onSyncFeeds,
@@ -220,6 +222,8 @@ export function SettingsOverlay({
                     onSyncFeeds={onSyncFeeds}
                     syncingFeeds={syncingFeeds}
                     syncStatuses={syncStatuses}
+                    onToast={onToast}
+                    onRefresh={onRefreshBackend}
                   />
                 )}
 
@@ -239,6 +243,7 @@ export function SettingsOverlay({
                     storageBackend={storageBackend}
                     credentialCount={credentialCount}
                     onToast={onToast}
+                    onRefreshBackend={onRefreshBackend}
                   />
                 )}
               </div>

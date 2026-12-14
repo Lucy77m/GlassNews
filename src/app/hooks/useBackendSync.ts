@@ -104,7 +104,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
           enabledAdapterIds,
           cnRssFeeds,
           globalRssFeeds,
-          customRssUrls: settings.sources.customRssUrls.filter(Boolean),
+          customRssUrls: settings.sources.customRssUrls.filter((url) => url && !settings.sources.disabledCustomRssUrls.includes(url)),
           mutedKeywords: settings.sources.mutedKeywords,
           boostKeywords: settings.sources.boostKeywords,
           clusterSensitivity: settings.sources.clusterSensitivity,
@@ -142,6 +142,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       settings.sources.clusterSensitivity,
       settings.sources.cnRssPresets,
       settings.sources.customRssUrls,
+      settings.sources.disabledCustomRssUrls,
       settings.sources.enabledAdapters,
       settings.sources.globalRssPresets,
       settings.sources.mutedKeywords,
@@ -215,7 +216,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   }, [refreshBackendState, syncSingleAdapter, syncingChannelKey])
 
   const syncConfiguredFeeds = useCallback(async () => {
-    const urls = settings.sources.customRssUrls.filter(Boolean)
+    const urls = settings.sources.customRssUrls.filter((url) => url && !settings.sources.disabledCustomRssUrls.includes(url))
     if (!urls.length) {
       showToast('请先添加 RSS / Atom 订阅地址')
       return
@@ -239,7 +240,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       setBackendSyncing(false)
       backendRefreshInFlightRef.current = false
     }
-  }, [refreshBackendState, settings.sources.customRssUrls])
+  }, [refreshBackendState, settings.sources.customRssUrls, settings.sources.disabledCustomRssUrls])
 
   useEffect(() => {
     void hydrateWorkspaceStore([], [])

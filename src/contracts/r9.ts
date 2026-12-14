@@ -64,6 +64,7 @@ export interface SourceHealthProbeResult {
   probedAt: string
   items: SourceHealthProbeItem[]
   summary: SourceHealthProbeSummary
+  error?: string
 }
 
 export interface ReclusterRecentOptions {

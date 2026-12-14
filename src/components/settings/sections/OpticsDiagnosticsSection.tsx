@@ -36,6 +36,7 @@ import {
 } from '@/settings/store'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
+import { ReclusterButton } from './sources/ReclusterButton'
 
 type OpticsDiagnosticsSectionProps = {
   settings: SettingsV1
@@ -43,6 +44,7 @@ type OpticsDiagnosticsSectionProps = {
   storageBackend: PlatformStorageBackend
   credentialCount: number
   onToast: (message: string) => void
+  onRefreshBackend?: () => Promise<unknown>
 }
 
 export function OpticsDiagnosticsSection({
@@ -51,6 +53,7 @@ export function OpticsDiagnosticsSection({
   storageBackend,
   credentialCount,
   onToast,
+  onRefreshBackend,
 }: OpticsDiagnosticsSectionProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
@@ -579,6 +582,9 @@ export function OpticsDiagnosticsSection({
           </EditorialButton>
         </SettingRow>
 
+        <SettingRow label="本地热点重算" description="按当前同题聚合灵敏度重新整理近期热点。">
+          <ReclusterButton sensitivity={settings.sources.clusterSensitivity} onRefresh={onRefreshBackend} onToast={onToast} />
+        </SettingRow>
         <SettingRow
           label="本地全文检索索引"
           description={

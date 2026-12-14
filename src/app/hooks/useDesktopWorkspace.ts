@@ -431,6 +431,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   ) ?? channels.find((entry) => entry.id === channelTarget?.platform && !entry.media) ?? channels[0]
 
   return {
+    refreshBackendState,
     settings, storageBackend, credentials, shortcutStatus, view, githubLanguage, setGitHubLanguage,
     githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, setUtilityMenuOpen,
     channelMode, setChannelMode, setNewsstandFilter, setCategoryMenuOpen, domainFilter, sidebarCollapsed, focusMode,

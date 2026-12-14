@@ -170,6 +170,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     cnRssPresets: DEFAULT_CN_RSS_PRESETS,
     globalRssPresets: DEFAULT_GLOBAL_RSS_PRESETS,
     customRssUrls: [],
+    disabledCustomRssUrls: [],
     mutedKeywords: [],
     boostKeywords: [],
     customProxyUrl: '',
@@ -783,6 +784,9 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       cnRssPresets,
       globalRssPresets,
       customRssUrls,
+      disabledCustomRssUrls: Array.isArray(sources.disabledCustomRssUrls)
+        ? customRssUrls.filter((url) => (sources.disabledCustomRssUrls as unknown[]).includes(url))
+        : [],
       mutedKeywords,
       boostKeywords,
       customProxyUrl,

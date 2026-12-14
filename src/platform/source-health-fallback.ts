@@ -1,0 +1,18 @@
+import type { ReclusterRecentOptions, ReclusterRecentResult, SourceHealthProbeResult } from '../contracts/r9'
+
+export function unavailableSourceProbe(): SourceHealthProbeResult {
+  return {
+    probedAt: new Date().toISOString(),
+    items: [],
+    summary: { total: 0, healthy: 0, slow: 0, failing: 0, notModified: 0, avgLatencyMs: 0 },
+    error: '当前环境无法进行信源体检，请在桌面版中使用。',
+  }
+}
+
+export function unavailableRecluster(options?: ReclusterRecentOptions): ReclusterRecentResult {
+  return {
+    ok: false, windowHours: options?.windowHours ?? 72, scannedSources: 0, topicsBefore: 0,
+    topicsAfter: 0, mergedTopics: 0, protectedTopics: 0, durationMs: 0,
+    error: '当前环境无法重算本地热点。',
+  }
+}

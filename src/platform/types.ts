@@ -1,3 +1,4 @@
+import type { ReclusterRecentOptions, ReclusterRecentResult, SourceHealthProbeRequest, SourceHealthProbeResult } from '../contracts/r9'
 import type {
   TranslationBatchRequest,
   TranslationBatchResponse,
@@ -155,6 +156,8 @@ export interface GlassNewsDesktopBridge {
   ) => Promise<BackendChannelPreviewsResult>
   backendReadArticle?: (input: BackendReadArticleInput) => Promise<ArticleDocument>
   backendSearchLocal?: (query: BackendSearchQuery) => Promise<BackendSearchHit[]>
+  backendProbeSources?: (request: SourceHealthProbeRequest) => Promise<SourceHealthProbeResult>
+  backendReclusterRecent?: (options: ReclusterRecentOptions) => Promise<ReclusterRecentResult>
   readerWebOpen?: (url: string, bounds: ReaderWebBounds) => Promise<ReaderWebState>
   readerWebSetBounds?: (bounds: ReaderWebBounds) => Promise<boolean>
   readerWebSetVisible?: (visible: boolean) => Promise<boolean>
@@ -320,6 +323,8 @@ export interface PlatformAdapter {
     refreshTopic(topicId: string, urls: string[]): Promise<BackendTopicRefreshResult>
     runDebate(input: BackendDebateInput): Promise<BackendDebateResult>
     getSyncStatus(): Promise<BackendSyncStatus[]>
+    probeSources(request: SourceHealthProbeRequest): Promise<SourceHealthProbeResult>
+    reclusterRecent(options: ReclusterRecentOptions): Promise<ReclusterRecentResult>
     listDebateRuns(topicId?: string): Promise<BackendDebateRun[]>
     getDebateRun(runId: string): Promise<BackendDebateRun | null>
     syncAll(options?: BackendSyncAllOptions): Promise<BackendSyncAllResult>

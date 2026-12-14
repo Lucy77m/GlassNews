@@ -1,3 +1,4 @@
+import { unavailableRecluster, unavailableSourceProbe } from './source-health-fallback'
 import type {
   TranslationBatchRequest,
   TranslationBatchResponse,
@@ -635,6 +636,8 @@ export function createBrowserPlatformAdapter(
       async refreshTopic(): Promise<{ ok: false; syncResults: never[]; error: string }> { return { ok: false, syncResults: [], error: '浏览器预览模式不提供本地 RSS 数据库，请使用桌面客户端。' } },
       async runDebate(): Promise<{ ok: false; error: string }> { return { ok: false, error: '浏览器预览模式不提供本地研判服务，请使用桌面客户端。' } },
       async getSyncStatus(): Promise<never[]> { return [] },
+      async probeSources() { return unavailableSourceProbe() },
+      async reclusterRecent(options) { return unavailableRecluster(options) },
       async listDebateRuns(): Promise<never[]> { return [] },
       async getDebateRun(): Promise<null> { return null },
       async syncAll(options?: BackendSyncAllOptions): Promise<BackendSyncAllResult> {

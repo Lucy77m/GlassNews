@@ -221,6 +221,7 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     cnRssPresets: RssPreset[]
     globalRssPresets: GlobalRssPreset[]
     customRssUrls: string[]
+    disabledCustomRssUrls: string[]
     mutedKeywords: string[]
     boostKeywords: string[]
     customProxyUrl: string

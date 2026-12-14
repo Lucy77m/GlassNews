@@ -231,6 +231,7 @@ function MainDesktopApp() {
             onClose={() => setSettingsOpen(false)}
             onToast={showToast}
             onSyncAll={() => void syncAllSources()}
+            onRefreshBackend={workspace.refreshBackendState}
             onSyncAdapter={(id) => void syncSingleAdapter(id)}
             onSwitchNetworkMode={handleSwitchNetworkMode}
             onSyncFeeds={() => void syncConfiguredFeeds()}

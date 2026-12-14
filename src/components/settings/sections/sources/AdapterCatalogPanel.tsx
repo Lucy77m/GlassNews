@@ -1,0 +1,264 @@
+import { Globe, RefreshCw, Wifi } from 'lucide-react'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import type { SourceAdapterStatus } from '@/contracts/backend'
+import type { Platform, TopicCategory } from '@/contracts/glassnews'
+import { CATEGORY_LABELS } from '@/lib/workspace-filters'
+import { cn } from '@/lib/utils'
+import { CN_ADAPTER_CATALOG, GLOBAL_ADAPTER_CATALOG, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { updateSettings } from '@/settings/store'
+import { EditorialToggle } from '../../controls/EditorialToggle'
+import { SourceHealthDetails } from './SourceHealthCheckupPanel'
+
+export function AdapterCatalogPanel({
+  s, category, adapterStatuses, syncingAll, syncingAdapterId, onSyncAll, onSyncAdapter, onSwitchNetworkMode, onProbe, probing,
+}: {
+  s: SettingsV1['sources']
+  category: TopicCategory
+  adapterStatuses: SourceAdapterStatus[]
+  syncingAll: boolean
+  syncingAdapterId: Platform | null
+  onSyncAll?: () => void
+  onSyncAdapter?: (id: Platform) => void
+  onSwitchNetworkMode?: (mode: SettingsV1['sources']['networkMode']) => void
+  onProbe?: (platform: Platform) => void
+  probing: boolean
+}) {
+  const enabledCnAdapterCount = CN_ADAPTER_CATALOG.filter(
+    (item) => s.enabledAdapters[item.id] ?? item.defaultEnabled,
+  ).length
+  const statusMap = new Map(adapterStatuses.map((item) => [item.adapterId, item]))
+
+  const toggleAdapter = (adapterId: Platform, value: boolean) => {
+    updateSettings((prev) => ({
+      ...prev,
+      sources: {
+        ...prev.sources,
+        enabledAdapters: {
+          ...prev.sources.enabledAdapters,
+          [adapterId]: value,
+        },
+      },
+    }))
+  }
+  return (
+    <>
+      <section aria-label="国内直连公开信源" className="overflow-visible">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--rule-strong)] pb-1.5">
+          <div className="flex items-center gap-2">
+            <Wifi size={14} className="text-[var(--pine)]" aria-hidden />
+            <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">
+              国内直连免费公开源（{CN_ADAPTER_CATALOG.length} 个已验证 · {enabledCnAdapterCount} 个启用）
+            </h2>
+          </div>
+          {onSyncAll && (
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              icon={<RefreshCw size={13} className={syncingAll ? 'animate-spin' : undefined} />}
+              onClick={onSyncAll}
+              disabled={syncingAll}
+            >
+              {syncingAll ? '同步中…' : '立即同步全部'}
+            </EditorialButton>
+          )}
+        </div>
+
+        <div className="gn-panel mt-3 divide-y divide-[var(--rule)] overflow-visible px-4">
+          {CN_ADAPTER_CATALOG.filter(a => category === 'all' || a.defaultCategory === category).map((adapter) => {
+            const enabled = s.enabledAdapters[adapter.id] ?? adapter.defaultEnabled
+            const status = statusMap.get(adapter.id)
+            const isSyncingOne = syncingAdapterId === adapter.id
+            const hasError = Boolean(status?.lastError)
+            const count = status?.itemCount ?? 0
+            return (
+              <div
+                key={adapter.id}
+                className="flex flex-wrap items-center justify-between gap-3 overflow-visible py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="gn-caption font-semibold text-[var(--ink)]">
+                      {adapter.label}
+                    </span>
+                    <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-subtle)]">
+                      {CATEGORY_LABELS[adapter.defaultCategory]}
+                    </span>
+                    <span
+                      className={cn(
+                        'gn-meta rounded-[var(--r-xs)] px-1.5 py-0.5',
+                        adapter.hasFullText
+                          ? 'bg-[var(--pine-soft)] text-[var(--pine)]'
+                          : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
+                      )}
+                    >
+                      {adapter.hasFullText ? '全文精读' : '热榜导语'}
+                    </span>
+                    <span className="gn-meta text-[var(--ink-subtle)]">
+                      {adapter.defaultEnabled ? '核心默认' : '扩展可选'}
+                    </span>
+                  </div>
+                  <SourceHealthDetails status={status} />
+                  <div className="gn-meta mt-0.5 text-[var(--ink-subtle)] tabular-nums">
+                    {hasError ? (
+                      <span className="text-[var(--vermilion)]">
+                        最近同步失败 · {status?.lastError}
+                      </span>
+                    ) : status?.lastSyncedAt ? (
+                      <span>
+                        已入库 {count} 条 · 更新于{' '}
+                        {new Date(status.lastSyncedAt).toLocaleTimeString('zh-CN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    ) : (
+                      <span>等待首次同步</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-3 overflow-visible">
+                  {onSyncAdapter && (
+                    <EditorialButton
+                      variant="ghost"
+                      size="sm"
+                      disabled={!enabled || isSyncingOne || syncingAll}
+                      icon={<RefreshCw size={12} className={isSyncingOne ? 'animate-spin' : undefined} />}
+                      onClick={() => onSyncAdapter(adapter.id)}
+                      aria-label={`单源刷新 ${adapter.label}`}
+                    >
+                      {isSyncingOne ? '刷新中' : '刷新'}
+                    </EditorialButton>
+                  )}
+                  {onProbe && (
+                    <EditorialButton variant="ghost" size="sm" disabled={probing}
+                      aria-label={'测速 ' + adapter.label} onClick={() => onProbe(adapter.id)}>测速</EditorialButton>
+                  )}
+                  <EditorialToggle
+                    ariaLabel={`启用 ${adapter.label}`}
+                    checked={enabled}
+                    onChange={(v) => toggleAdapter(adapter.id, v)}
+                  />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      <section aria-label="海外免费公开源" className="overflow-visible">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--rule-strong)] pb-1.5">
+          <div className="flex items-center gap-2">
+            <Globe size={14} className="text-[var(--accent)]" aria-hidden />
+            <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">
+              海外免费公开源（全球全源模式）
+            </h2>
+          </div>
+          {s.networkMode !== 'global' ? (
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (onSwitchNetworkMode) {
+                  onSwitchNetworkMode('global')
+                } else {
+                  updateSettings((prev) => ({
+                    ...prev,
+                    sources: { ...prev.sources, networkMode: 'global' },
+                  }))
+                }
+              }}
+            >
+              切换至全球全源
+            </EditorialButton>
+          ) : (
+            <span className="gn-meta rounded-[var(--r-xs)] bg-[var(--pine-soft)] px-2 py-0.5 font-medium text-[var(--pine)]">
+              全球全源已激活
+            </span>
+          )}
+        </div>
+
+        <div className="gn-panel mt-3 divide-y divide-[var(--rule)] overflow-visible px-4">
+          {GLOBAL_ADAPTER_CATALOG.filter(a => category === 'all' || a.defaultCategory === category).map((adapter) => {
+            const enabled = s.enabledAdapters[adapter.id] ?? adapter.defaultEnabled
+            const status = statusMap.get(adapter.id)
+            const isSyncingOne = syncingAdapterId === adapter.id
+            const hasError = Boolean(status?.lastError)
+            const count = status?.itemCount ?? 0
+            return (
+              <div
+                key={adapter.id}
+                className="flex flex-wrap items-center justify-between gap-3 overflow-visible py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="gn-caption font-semibold text-[var(--ink)]">
+                      {adapter.label}
+                    </span>
+                    <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-subtle)]">
+                      {CATEGORY_LABELS[adapter.defaultCategory]}
+                    </span>
+                    <span
+                      className={cn(
+                        'gn-meta rounded-[var(--r-xs)] px-1.5 py-0.5',
+                        adapter.hasFullText
+                          ? 'bg-[var(--pine-soft)] text-[var(--pine)]'
+                          : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
+                      )}
+                    >
+                      {adapter.hasFullText ? '全文精读' : '社区榜单'}
+                    </span>
+                  </div>
+                  <SourceHealthDetails status={status} />
+                  <div className="gn-meta mt-0.5 text-[var(--ink-subtle)] tabular-nums">
+                    {hasError ? (
+                      <span className="text-[var(--vermilion)]">
+                        最近同步失败 · {status?.lastError}
+                      </span>
+                    ) : status?.lastSyncedAt ? (
+                      <span>
+                        已入库 {count} 条 · 更新于{' '}
+                        {new Date(status.lastSyncedAt).toLocaleTimeString('zh-CN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    ) : s.networkMode === 'global' ? (
+                      <span>等待首次全球同步</span>
+                    ) : (
+                      <span>当前处于纯国内直连，切换至全球全源后同步</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-3 overflow-visible">
+                  {onSyncAdapter && s.networkMode === 'global' && (
+                    <EditorialButton
+                      variant="ghost"
+                      size="sm"
+                      disabled={!enabled || isSyncingOne || syncingAll}
+                      icon={<RefreshCw size={12} className={isSyncingOne ? 'animate-spin' : undefined} />}
+                      onClick={() => onSyncAdapter(adapter.id)}
+                      aria-label={`单源刷新 ${adapter.label}`}
+                    >
+                      {isSyncingOne ? '刷新中' : '刷新'}
+                    </EditorialButton>
+                  )}
+                  {onProbe && (
+                    <EditorialButton variant="ghost" size="sm" disabled={probing}
+                      aria-label={'测速 ' + adapter.label} onClick={() => onProbe(adapter.id)}>测速</EditorialButton>
+                  )}
+                  <EditorialToggle
+                    ariaLabel={`启用 ${adapter.label}`}
+                    checked={enabled}
+                    onChange={(v) => toggleAdapter(adapter.id, v)}
+                  />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+    </>
+  )
+}

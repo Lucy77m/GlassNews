@@ -64,12 +64,13 @@ function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSyncAllOp
     .map(([id]) => id as Platform)
   const cnRssFeeds = extractEnabledRssPresets(sources.cnRssPresets)
   const globalRssFeeds = extractEnabledRssPresets(sources.globalRssPresets)
+  const disabledRss = new Set(Array.isArray(sources.disabledCustomRssUrls) ? sources.disabledCustomRssUrls : [])
   const customRssUrls = Array.isArray(sources.customRssUrls)
-    ? sources.customRssUrls.filter((u): u is string => typeof u === 'string' && Boolean(u.trim()))
+    ? sources.customRssUrls.filter((u): u is string => typeof u === 'string' && Boolean(u.trim()) && !disabledRss.has(u))
     : []
   return {
     networkMode,
-    ...(enabledAdapterIds.length > 0 ? { enabledAdapterIds } : {}),
+    ...(sources.enabledAdapters && typeof sources.enabledAdapters === 'object' ? { enabledAdapterIds } : {}),
     ...(cnRssFeeds.length > 0 ? { cnRssFeeds } : {}),
     ...(globalRssFeeds.length > 0 ? { globalRssFeeds } : {}),
     customRssUrls,
