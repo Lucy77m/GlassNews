@@ -30,8 +30,12 @@ import type {
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type {
+  AlertBatchEvent,
+  AlertItem,
   ArticleHighlight,
   CreateHighlightInput,
+  DailyBriefing,
+  DailyBriefingSummary,
   HighlightColor,
   OfflineMediaStats,
   OfflineSnapshotResult,
@@ -217,6 +221,53 @@ export function createElectronPlatformAdapter(
           return desktopApi.vaultSaveAsMarkdown(request)
         }
         return browserFallback.vault.saveAsMarkdown(request)
+      },
+    },
+    briefing: {
+      async get(dateKey?: string): Promise<DailyBriefing | null> {
+        if (desktopApi.briefingGet) {
+          return desktopApi.briefingGet(dateKey)
+        }
+        return browserFallback.briefing.get(dateKey)
+      },
+      async list(limit?: number): Promise<DailyBriefingSummary[]> {
+        if (desktopApi.briefingList) {
+          return desktopApi.briefingList(limit)
+        }
+        return browserFallback.briefing.list(limit)
+      },
+      async generate(options?: { dateKey?: string; sinceAt?: string }): Promise<DailyBriefing> {
+        if (desktopApi.briefingGenerate) {
+          return desktopApi.briefingGenerate(options)
+        }
+        return browserFallback.briefing.generate(options)
+      },
+    },
+    alerts: {
+      async list(): Promise<AlertItem[]> {
+        if (desktopApi.alertsList) {
+          return desktopApi.alertsList()
+        }
+        return browserFallback.alerts.list()
+      },
+      async dismiss(id: string): Promise<AlertItem[]> {
+        if (desktopApi.alertsDismiss) {
+          return desktopApi.alertsDismiss(id)
+        }
+        return browserFallback.alerts.dismiss(id)
+      },
+      async clear(): Promise<void> {
+        if (desktopApi.alertsClear) {
+          await desktopApi.alertsClear()
+          return
+        }
+        await browserFallback.alerts.clear()
+      },
+      onBatch(callback: (batch: AlertBatchEvent) => void): () => void {
+        if (desktopApi.onAlertsBatch) {
+          return desktopApi.onAlertsBatch(callback)
+        }
+        return browserFallback.alerts.onBatch(callback)
       },
     },
     translation: {

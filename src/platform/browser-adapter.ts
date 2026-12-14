@@ -18,8 +18,12 @@ import type {
 } from '@/contracts/backend'
 import type { Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type {
+  AlertBatchEvent,
+  AlertItem,
   ArticleHighlight,
   CreateHighlightInput,
+  DailyBriefing,
+  DailyBriefingSummary,
   HighlightColor,
   OfflineMediaStats,
   OfflineSnapshotResult,
@@ -310,6 +314,42 @@ export function createBrowserPlatformAdapter(
         anchor.click()
         URL.revokeObjectURL(url)
         return { ok: true, filePath: fileName, action: 'saved-as' }
+      },
+    },
+    briefing: {
+      async get(): Promise<DailyBriefing | null> {
+        return null
+      },
+      async list(): Promise<DailyBriefingSummary[]> {
+        return []
+      },
+      async generate(options?: { dateKey?: string; sinceAt?: string }): Promise<DailyBriefing> {
+        const now = new Date()
+        const dateKey = options?.dateKey || now.toISOString().slice(0, 10)
+        return {
+          id: `briefing:${dateKey}`,
+          dateKey,
+          generatedAt: now.toISOString(),
+          sinceAt: options?.sinceAt,
+          leadSummary: '浏览器预览环境暂未连接本地 SQLite 热点库，请在桌面端查看完整今日速览。',
+          topTopics: [],
+          keywordHits: [],
+          watchedUpdates: [],
+          githubReleases: [],
+          totalItems: 0,
+        }
+      },
+    },
+    alerts: {
+      async list(): Promise<AlertItem[]> {
+        return []
+      },
+      async dismiss(): Promise<AlertItem[]> {
+        return []
+      },
+      async clear(): Promise<void> {},
+      onBatch(_callback: (batch: AlertBatchEvent) => void): () => void {
+        return () => {}
       },
     },
     translation: {

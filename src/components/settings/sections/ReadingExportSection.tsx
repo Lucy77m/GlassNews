@@ -44,6 +44,8 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
   useEffect(() => setTopicsDirDraft(v.topicsDir), [v.topicsDir])
   const rem = settings.reminders
   const drem = DEFAULT_SETTINGS.reminders
+  const b = settings.briefing
+  const db = DEFAULT_SETTINGS.briefing
   const isMuted = isReminderMuted(rem.mutedUntil)
   const readerWebApi = getPlatformAdapter().desktop?.readerWeb
   const [clearingWebSession, setClearingWebSession] = useState(false)
@@ -110,6 +112,13 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
     updateSettings((prev) => ({
       ...prev,
       reminders: { ...prev.reminders, ...patch },
+    }))
+  }
+
+  const patchBriefing = (patch: Partial<SettingsV1['briefing']>) => {
+    updateSettings((prev) => ({
+      ...prev,
+      briefing: { ...prev.briefing, ...patch },
     }))
   }
 
@@ -671,6 +680,73 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
         </div>
       </section>
 
+      <section aria-label="今日速览设置">
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+          今日速览设置
+        </h2>
+
+        <div>
+          <SettingRow
+            label="自动生成今日速览"
+            description="每日到达设定时间后，纯本地零 AI 自动汇总头版热点、关键词命中、关注动态与 GitHub 新版。"
+            modified={b.enabled !== db.enabled}
+            onReset={() => patchBriefing({ enabled: db.enabled })}
+          >
+            <EditorialToggle
+              ariaLabel="自动生成今日速览"
+              checked={b.enabled}
+              onChange={(enabled) => patchBriefing({ enabled })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="每日生成时间"
+            description="到达该本机时间后，在首次启动或后台同步时自动生成当日速览。"
+            modified={b.scheduleTime !== db.scheduleTime}
+            onReset={() => patchBriefing({ scheduleTime: db.scheduleTime })}
+          >
+            <input
+              type="time"
+              aria-label="每日生成时间"
+              value={b.scheduleTime}
+              onChange={(ev) => patchBriefing({ scheduleTime: ev.target.value || db.scheduleTime })}
+              className="gn-input gn-caption h-8 w-28 font-mono"
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="头版收录上限"
+            description="今日速览中最多收录的高热议题条数。"
+            modified={b.maxTopics !== db.maxTopics}
+            onReset={() => patchBriefing({ maxTopics: db.maxTopics })}
+          >
+            <SegmentedControl
+              ariaLabel="头版收录上限"
+              value={b.maxTopics}
+              onChange={(maxTopics) => patchBriefing({ maxTopics })}
+              options={[
+                { value: 5, label: '5 条' },
+                { value: 8, label: '8 条' },
+                { value: 12, label: '12 条' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="生成速览时自动离线缓存"
+            description="速览生成后，后台自动为头版代表文章缓存正文与配图，方便断网精读。"
+            modified={b.autoOfflineOnGenerate !== db.autoOfflineOnGenerate}
+            onReset={() => patchBriefing({ autoOfflineOnGenerate: db.autoOfflineOnGenerate })}
+          >
+            <EditorialToggle
+              ariaLabel="生成速览时自动离线缓存"
+              checked={b.autoOfflineOnGenerate}
+              onChange={(autoOfflineOnGenerate) => patchBriefing({ autoOfflineOnGenerate })}
+            />
+          </SettingRow>
+        </div>
+      </section>
+
       <section aria-label="本地提醒设置">
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
           本地提醒设置
@@ -727,6 +803,102 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
               checked={rem.onlyPinnedTopics}
               onChange={(onlyPinnedTopics) => patchReminders({ onlyPinnedTopics })}
             />
+          </SettingRow>
+
+          <SettingRow
+            label="关注关键词命中提醒"
+            description="后台同步捕获到命中置顶关键词的新内容时，合并提示一次。"
+            modified={rem.boostKeywordAlerts !== drem.boostKeywordAlerts}
+            onReset={() => patchReminders({ boostKeywordAlerts: drem.boostKeywordAlerts })}
+          >
+            <EditorialToggle
+              ariaLabel="关注关键词命中提醒"
+              checked={rem.boostKeywordAlerts}
+              onChange={(boostKeywordAlerts) => patchReminders({ boostKeywordAlerts })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="关注议题更新提醒"
+            description="已关注的议题出现新信源或热度变化时合并提醒。"
+            modified={rem.watchedTopicAlerts !== drem.watchedTopicAlerts}
+            onReset={() => patchReminders({ watchedTopicAlerts: drem.watchedTopicAlerts })}
+          >
+            <EditorialToggle
+              ariaLabel="关注议题更新提醒"
+              checked={rem.watchedTopicAlerts}
+              onChange={(watchedTopicAlerts) => patchReminders({ watchedTopicAlerts })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="GitHub 追踪仓库新版提醒"
+            description="已追踪的开源仓库发布新 Release 时提醒。"
+            modified={rem.githubReleaseAlerts !== drem.githubReleaseAlerts}
+            onReset={() => patchReminders({ githubReleaseAlerts: drem.githubReleaseAlerts })}
+          >
+            <EditorialToggle
+              ariaLabel="GitHub 追踪仓库新版提醒"
+              checked={rem.githubReleaseAlerts}
+              onChange={(githubReleaseAlerts) => patchReminders({ githubReleaseAlerts })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="今日速览就绪提醒"
+            description="每日速览自动生成后发送一条轻量提示。"
+            modified={rem.dailyBriefingAlerts !== drem.dailyBriefingAlerts}
+            onReset={() => patchReminders({ dailyBriefingAlerts: drem.dailyBriefingAlerts })}
+          >
+            <EditorialToggle
+              ariaLabel="今日速览就绪提醒"
+              checked={rem.dailyBriefingAlerts}
+              onChange={(dailyBriefingAlerts) => patchReminders({ dailyBriefingAlerts })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="免打扰时段"
+            description="在免打扰时段内暂停系统桌面通知，提醒仍保留在「今日速览」面板内。"
+            modified={
+              rem.quietHoursEnabled !== drem.quietHoursEnabled ||
+              rem.quietHoursStart !== drem.quietHoursStart ||
+              rem.quietHoursEnd !== drem.quietHoursEnd
+            }
+            onReset={() =>
+              patchReminders({
+                quietHoursEnabled: drem.quietHoursEnabled,
+                quietHoursStart: drem.quietHoursStart,
+                quietHoursEnd: drem.quietHoursEnd,
+              })
+            }
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <EditorialToggle
+                ariaLabel="开启免打扰时段"
+                checked={rem.quietHoursEnabled}
+                onChange={(quietHoursEnabled) => patchReminders({ quietHoursEnabled })}
+              />
+              {rem.quietHoursEnabled && (
+                <>
+                  <input
+                    type="time"
+                    aria-label="免打扰开始时间"
+                    value={rem.quietHoursStart}
+                    onChange={(ev) => patchReminders({ quietHoursStart: ev.target.value || drem.quietHoursStart })}
+                    className="gn-input gn-caption h-8 w-24 font-mono"
+                  />
+                  <span className="gn-meta text-[var(--ink-subtle)]">至</span>
+                  <input
+                    type="time"
+                    aria-label="免打扰结束时间"
+                    value={rem.quietHoursEnd}
+                    onChange={(ev) => patchReminders({ quietHoursEnd: ev.target.value || drem.quietHoursEnd })}
+                    className="gn-input gn-caption h-8 w-24 font-mono"
+                  />
+                </>
+              )}
+            </div>
           </SettingRow>
 
           <SettingRow

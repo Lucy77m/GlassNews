@@ -74,6 +74,18 @@ import {
   saveMarkdownWithDialog,
   type VaultExportConfig,
 } from './vault-export-service'
+import {
+  generateDailyBriefing,
+  getDailyBriefing,
+  listDailyBriefings,
+} from './backend/briefing'
+import {
+  clearAllAlerts,
+  dismissAlertItem,
+  evaluatePostSyncAlerts,
+  listRecentAlerts,
+  type AlertEvaluationSettings,
+} from './backend/alerts'
 import { exportBackupWithDialog, importBackupWithDialog } from './backup-service'
 import { handleGitHubRequest } from './backend/github-explorer'
 import type { GitHubRequest } from '../src/contracts/github'
@@ -348,6 +360,82 @@ function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSyncAllOp
   }
 }
 
+function extractAlertEvaluationSettings(rawSettings: unknown): AlertEvaluationSettings {
+  const rec = rawSettings && typeof rawSettings === 'object' ? (rawSettings as Record<string, unknown>) : {}
+  const sources = rec.sources && typeof rec.sources === 'object' ? (rec.sources as Record<string, unknown>) : {}
+  const rem = rec.reminders && typeof rec.reminders === 'object' ? (rec.reminders as Record<string, unknown>) : {}
+  const brief = rec.briefing && typeof rec.briefing === 'object' ? (rec.briefing as Record<string, unknown>) : {}
+
+  const boostKeywords = Array.isArray(sources.boostKeywords)
+    ? sources.boostKeywords.filter((kw): kw is string => typeof kw === 'string' && kw.trim().length > 0)
+    : []
+
+  return {
+    boostKeywords,
+    reminders: {
+      desktopNotifications: rem.desktopNotifications === true,
+      mutedUntil: typeof rem.mutedUntil === 'string' ? rem.mutedUntil : '',
+      boostKeywordAlerts: rem.boostKeywordAlerts !== false,
+      watchedTopicAlerts: rem.watchedTopicAlerts !== false,
+      githubReleaseAlerts: rem.githubReleaseAlerts !== false,
+      dailyBriefingAlerts: rem.dailyBriefingAlerts !== false,
+      quietHoursEnabled: rem.quietHoursEnabled !== false,
+      quietHoursStart: typeof rem.quietHoursStart === 'string' ? rem.quietHoursStart : '22:00',
+      quietHoursEnd: typeof rem.quietHoursEnd === 'string' ? rem.quietHoursEnd : '08:00',
+    },
+    briefing: {
+      enabled: brief.enabled !== false,
+      scheduleTime: typeof brief.scheduleTime === 'string' ? brief.scheduleTime : '08:00',
+      maxTopics: typeof brief.maxTopics === 'number' ? brief.maxTopics : 8,
+      autoOfflineOnGenerate: brief.autoOfflineOnGenerate !== false,
+    },
+  }
+}
+
+function runPostSyncAlertCheck(rawSettings: unknown): void {
+  try {
+    const evalSettings = extractAlertEvaluationSettings(rawSettings)
+    const outcome = evaluatePostSyncAlerts(evalSettings)
+    if (outcome.generatedBriefingDateKey && evalSettings.briefing.autoOfflineOnGenerate) {
+      const generated = getDailyBriefing(outcome.generatedBriefingDateKey)
+      const leadInputs = (generated?.topTopics ?? [])
+        .filter((t) => /^https?:\/\//i.test(t.leadUrl))
+        .slice(0, 6)
+        .map((t) => ({ url: t.leadUrl, title: t.headline }))
+      if (leadInputs.length > 0) {
+        const rec = rawSettings && typeof rawSettings === 'object' ? (rawSettings as Record<string, unknown>) : {}
+        const storage = rec.storage && typeof rec.storage === 'object' ? (rec.storage as Record<string, unknown>) : {}
+        const limitMb =
+          typeof storage.offlineMediaLimitMb === 'number' && Number.isFinite(storage.offlineMediaLimitMb)
+            ? storage.offlineMediaLimitMb
+            : DEFAULT_OFFLINE_MEDIA_LIMIT_MB
+        void cacheArticlesOfflineBatch(leadInputs, { limitMb }).catch(() => {})
+      }
+    }
+    if (outcome.batch) {
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+        mainWindow.webContents.send('alerts:batch', outcome.batch)
+      }
+      if (outcome.shouldNotifyDesktop && Notification.isSupported()) {
+        const notice = new Notification({
+          title: outcome.batch.summaryTitle,
+          body: outcome.batch.summaryBody,
+        })
+        notice.on('click', () => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            if (mainWindow.isMinimized()) mainWindow.restore()
+            mainWindow.show()
+            mainWindow.focus()
+          }
+        })
+        notice.show()
+      }
+    }
+  } catch (error) {
+    logger?.warn('post-sync alert evaluation failed', error)
+  }
+}
+
 async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void> {
   if (backgroundSyncInFlight || backupRestoreInFlight) return
   backgroundSyncInFlight = true
@@ -361,6 +449,7 @@ async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void
       clusters: result.clusters,
     })
     runLightweightRetentionPrune('post-sync')
+    runPostSyncAlertCheck(rawSettings)
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
       mainWindow.webContents.send('backend:background-synced', {
         syncedAt: result.syncedAt,
@@ -941,6 +1030,41 @@ if (gotSingleInstanceLock) {
         },
         mainWindow ?? undefined,
       )
+    })
+
+    ipcMain.handle('briefing:get', (_event, dateKey: unknown) =>
+      getDailyBriefing(typeof dateKey === 'string' ? dateKey : undefined),
+    )
+    ipcMain.handle('briefing:list', (_event, limit: unknown) =>
+      listDailyBriefings(typeof limit === 'number' ? limit : 14),
+    )
+    ipcMain.handle('briefing:generate', (_event, options: unknown) => {
+      const evalSettings = extractAlertEvaluationSettings(readStoredSettings())
+      const payload = options && typeof options === 'object' ? (options as { dateKey?: string; sinceAt?: string }) : {}
+      const generated = generateDailyBriefing({
+        dateKey: typeof payload.dateKey === 'string' ? payload.dateKey : undefined,
+        sinceAt: typeof payload.sinceAt === 'string' ? payload.sinceAt : undefined,
+        maxTopics: evalSettings.briefing.maxTopics,
+        boostKeywords: evalSettings.boostKeywords,
+      })
+      if (evalSettings.briefing.autoOfflineOnGenerate) {
+        const leadInputs = generated.topTopics
+          .filter((t) => /^https?:\/\//i.test(t.leadUrl))
+          .slice(0, 6)
+          .map((t) => ({ url: t.leadUrl, title: t.headline }))
+        if (leadInputs.length > 0) {
+          void cacheArticlesOfflineBatch(leadInputs, { limitMb: resolveOfflineMediaLimitMb() }).catch(() => {})
+        }
+      }
+      return generated
+    })
+    ipcMain.handle('alerts:list', () => listRecentAlerts())
+    ipcMain.handle('alerts:dismiss', (_event, id: unknown) =>
+      dismissAlertItem(typeof id === 'string' ? id : ''),
+    )
+    ipcMain.handle('alerts:clear', () => {
+      clearAllAlerts()
+      return true
     })
 
     ipcMain.handle('backup:export-file', () => exportBackupWithDialog(mainWindow ?? undefined))

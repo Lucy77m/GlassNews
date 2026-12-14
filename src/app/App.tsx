@@ -22,7 +22,9 @@ import { ChangeLogDrawer } from '@/components/drawers/ChangeLogDrawer'
 import { ContrastDrawer } from '@/components/drawers/ContrastDrawer'
 import { InterviewDrawer } from '@/components/drawers/InterviewDrawer'
 import { ToastViewport } from '@/components/common/ToastViewport'
+import { DailyBriefingModal } from '@/components/briefing/DailyBriefingModal'
 import { showToast } from '@/lib/toast-store'
+import { useAlertsState } from '@/lib/use-alerts'
 import { useReadState } from '@/lib/use-read-state'
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal'
 import { ExportPreviewModal } from '@/components/modals/ExportPreviewModal'
@@ -258,6 +260,8 @@ export default function App() {
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(isCaptureWindow)
   const [exportOpen, setExportOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [briefingOpen, setBriefingOpen] = useState(false)
+  const { alerts, dismissAlert, clearAlerts } = useAlertsState(showToast)
   const [probe, setProbe] = useState<LiquidGlassProbe | null>(null)
   const [ledgerQueueFilter, setLedgerQueueFilter] = useState<LedgerQueueFilter>('all')
   const [ledgerQueueToken, setLedgerQueueToken] = useState(0)
@@ -834,7 +838,7 @@ export default function App() {
   }, [settingsOpen, settingsSection, refreshProbe])
 
   const hasDrawer = drawer !== null
-  const hasBlockingModal = commandPaletteOpen || quickCaptureOpen || exportOpen || helpOpen || Boolean(topicEditor)
+  const hasBlockingModal = commandPaletteOpen || quickCaptureOpen || exportOpen || helpOpen || briefingOpen || Boolean(topicEditor)
   const hasAnyOverlay = hasDrawer || hasBlockingModal
 
   const settingsPresence = useAnimatedPresence(settingsOpen, 170)
@@ -1038,6 +1042,7 @@ export default function App() {
           setExportOpen(false)
           setQuickCaptureOpen(false)
           setHelpOpen(false)
+          setBriefingOpen(false)
           return
         }
         if (settingsOpen) {
@@ -1896,6 +1901,34 @@ export default function App() {
             />
           )}
 
+          {briefingOpen && (
+            <DailyBriefingModal
+              settings={settings}
+              alerts={alerts}
+              onDismissAlert={dismissAlert}
+              onClearAlerts={clearAlerts}
+              onJumpTopic={(topicId) => {
+                setSelectedClusterId(topicId)
+                navigateView('realtime')
+              }}
+              onJumpAlert={(alert) => {
+                if (alert.targetView === 'watchlist') {
+                  if (alert.targetId) setSelectedClusterId(alert.targetId)
+                  navigateView('watchlist')
+                } else if (alert.targetView === 'github') {
+                  navigateView('github')
+                } else if (alert.targetView === 'channels') {
+                  navigateView('channels')
+                } else if (alert.targetId) {
+                  setSelectedClusterId(alert.targetId)
+                  navigateView('realtime')
+                }
+              }}
+              onToast={showToast}
+              onClose={() => setBriefingOpen(false)}
+            />
+          )}
+
           <ToastViewport />
         </ErrorBoundary>
       }
@@ -1964,6 +1997,8 @@ export default function App() {
                 onCapture={() => setQuickCaptureOpen(true)}
                 onOpenTranslationSettings={openTranslationSettings}
                 onToast={showToast}
+                onOpenBriefing={() => setBriefingOpen(true)}
+                unreadAlertCount={alerts.length}
                 readState={readState}
               />
             )}

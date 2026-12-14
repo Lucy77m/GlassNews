@@ -3,7 +3,7 @@ import { useCallback } from 'react'
 import { displaySourceName } from '@/lib/format'
 import { BilingualText } from '@/components/common/BilingualText'
 import { useEffect, useMemo, useState } from 'react'
-import { Eye, Plus, RefreshCw } from 'lucide-react'
+import { Eye, Newspaper, Plus, RefreshCw } from 'lucide-react'
 import { MoreActions } from '@/components/common/MoreActions'
 import { resolveDistinctSummary } from '@/lib/editorial-display'
 import { TemperatureSpectrumBar } from '@/components/charts/TemperatureSpectrumBar'
@@ -70,6 +70,8 @@ type PulseViewProps = {
   onCapture: () => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
+  onOpenBriefing?: () => void
+  unreadAlertCount?: number
   readState?: ReadStateController
 }
 
@@ -108,6 +110,8 @@ export function PulseView({
   onCapture,
   onOpenTranslationSettings,
   onToast,
+  onOpenBriefing,
+  unreadAlertCount = 0,
   readState,
 }: PulseViewProps) {
   const [sortMode, setSortMode] = useState<PulseSortMode>(defaultSortMode)
@@ -499,6 +503,16 @@ export function PulseView({
                     {resolveClusterAiTags(leadCluster).slice(0, 2).map((tag) => ' · ' + AI_TAG_LABELS[tag])}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
+                    {onOpenBriefing && (
+                      <EditorialButton
+                        variant="ghost"
+                        size="sm"
+                        icon={<Newspaper size={13} />}
+                        onClick={onOpenBriefing}
+                      >
+                        今日速览{unreadAlertCount > 0 ? ` (${unreadAlertCount})` : ''}
+                      </EditorialButton>
+                    )}
                     <EditorialButton variant="ghost" size="sm" icon={<Eye size={13} />}
                       aria-pressed={leadStatus === 'watching'} onClick={toggleWatch}>
                       {leadStatus === 'watching' ? '关注中' : '关注'}

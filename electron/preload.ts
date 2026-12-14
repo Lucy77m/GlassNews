@@ -144,6 +144,18 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   vaultPickDirectory: () => ipcRenderer.invoke('vault:pick-directory'),
   vaultExportMarkdown: (request: unknown) => ipcRenderer.invoke('vault:export-markdown', request),
   vaultSaveAsMarkdown: (request: unknown) => ipcRenderer.invoke('vault:save-as-markdown', request),
+  briefingGet: (dateKey?: string) => ipcRenderer.invoke('briefing:get', dateKey),
+  briefingList: (limit?: number) => ipcRenderer.invoke('briefing:list', limit),
+  briefingGenerate: (options?: { dateKey?: string; sinceAt?: string }) =>
+    ipcRenderer.invoke('briefing:generate', options),
+  alertsList: () => ipcRenderer.invoke('alerts:list'),
+  alertsDismiss: (id: string) => ipcRenderer.invoke('alerts:dismiss', id),
+  alertsClear: () => ipcRenderer.invoke('alerts:clear'),
+  onAlertsBatch: (callback: (batch: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, batch: unknown) => callback(batch)
+    ipcRenderer.on('alerts:batch', listener)
+    return () => ipcRenderer.removeListener('alerts:batch', listener)
+  },
   backupExportFile: () => ipcRenderer.invoke('backup:export-file'),
   backupImportFile: () => ipcRenderer.invoke('backup:import-file'),
 })

@@ -36,8 +36,12 @@ import type {
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type {
+  AlertBatchEvent,
+  AlertItem,
   ArticleHighlight,
   CreateHighlightInput,
+  DailyBriefing,
+  DailyBriefingSummary,
   HighlightColor,
   OfflineMediaStats,
   OfflineSnapshotResult,
@@ -198,6 +202,13 @@ export interface GlassNewsDesktopBridge {
     markdown: string
     suggestedFilename?: string
   }) => Promise<VaultExportResult>
+  briefingGet?: (dateKey?: string) => Promise<DailyBriefing | null>
+  briefingList?: (limit?: number) => Promise<DailyBriefingSummary[]>
+  briefingGenerate?: (options?: { dateKey?: string; sinceAt?: string }) => Promise<DailyBriefing>
+  alertsList?: () => Promise<AlertItem[]>
+  alertsDismiss?: (id: string) => Promise<AlertItem[]>
+  alertsClear?: () => Promise<boolean>
+  onAlertsBatch?: (callback: (batch: AlertBatchEvent) => void) => () => void
   backupExportFile?: () => Promise<BackupExportResult>
   backupImportFile?: () => Promise<BackupImportResult>
 }
@@ -247,6 +258,17 @@ export interface PlatformAdapter {
       markdown: string
       suggestedFilename?: string
     }): Promise<VaultExportResult>
+  }
+  briefing: {
+    get(dateKey?: string): Promise<DailyBriefing | null>
+    list(limit?: number): Promise<DailyBriefingSummary[]>
+    generate(options?: { dateKey?: string; sinceAt?: string }): Promise<DailyBriefing>
+  }
+  alerts: {
+    list(): Promise<AlertItem[]>
+    dismiss(id: string): Promise<AlertItem[]>
+    clear(): Promise<void>
+    onBatch(callback: (batch: AlertBatchEvent) => void): () => void
   }
   translation: {
     loadCache(): Promise<TranslationCacheStoreV1 | null>
