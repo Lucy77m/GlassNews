@@ -13,8 +13,8 @@
 
 - **Wave 0（账本、契约与 SQLite v10 迁移底座）**：已完成（提交 `2423475`；刷新 `plans/CURRENT.md` 与 `docs/roadmap.md`，新增 `src/contracts/r8.ts`，扩展 `workspace.ts` / `settings` 契约与默认值，完成 SQLite v9 → v10 幂等迁移与单测）。
 - **Wave 1（划词高亮与段落批注 + 长文精读舒适包）**：已完成（后端 `highlights.ts` / `reading-progress.ts`、保留期保护、IPC/Adapter 接线、纯 React `<mark>` 划词三色高亮与批注面板、2px 进度条与断点续读、TOC 目录抽屉、`Ctrl+F` 文内查找、图片灯箱及 GitHub README 同步接入，零新增 `[data-glass-host]`，`pnpm typecheck && pnpm test && pnpm build` 36 files / 288 tests 全绿）。
-- **Wave 2（真·离线快照 + 「关注与收藏」三标签工作台升级）**：已完成（新建 `electron/backend/offline-media.ts`，支持 `userData/offline-media` 原子落盘、单图 ≤ 2 MiB、单篇 ≤ 12 张、SSRF/MIME 校验与配额淘汰，图片代理优先读离线配图；`OpticsDiagnosticsSection` 接入配图上限、体积展示与一键清理；新建 `src/views/watchlist/HighlightsTab.tsx`，将「关注与收藏」升级为关注议题/收藏文章/高亮摘录三标签，收藏自动触发后台离线快照并支持标签/备注内联编辑、筛选、搜索、统一已读态与 `J/K/O/S` 键盘流，零新增 WebGL 宿主，`pnpm typecheck && pnpm test && pnpm build` 全绿）。
-- **Wave 3（单篇/晨报/摘录 Markdown 引擎与本地笔记库一键直写）**：待开始。
+- **Wave 2（真·离线快照 + 「关注与收藏」三标签工作台升级）**：已完成（提交 `852e409`；新建 `electron/backend/offline-media.ts`，支持 `userData/offline-media` 原子落盘、单图 ≤ 2 MiB、单篇 ≤ 12 张、SSRF/MIME 校验与配额淘汰，图片代理优先读离线配图；`OpticsDiagnosticsSection` 接入配图上限、体积展示与一键清理；新建 `src/views/watchlist/HighlightsTab.tsx`，将「关注与收藏」升级为关注议题/收藏文章/高亮摘录三标签，收藏自动触发后台离线快照并支持标签/备注内联编辑、筛选、搜索、统一已读态与 `J/K/O/S` 键盘流，零新增 WebGL 宿主，`pnpm typecheck && pnpm test && pnpm build` 全绿）。
+- **Wave 3（单篇/晨报/摘录 Markdown 引擎与本地笔记库一键直写）**：已完成（扩展 `src/lib/export-markdown.ts` 新增 `buildArticleMarkdown` / `buildBriefingMarkdown` / `buildHighlightsDigestMarkdown` 并为全部导出注入 YAML `glassnews_id`、个人备注、`> [!quote]` 高亮摘录及可选正文/译文；新建 `electron/vault-export-service.ts` 实现目录选择、Windows 保留文件名清洗、`path.resolve` 路径穿越拦截、`update-owned` 同源原子覆盖与非同源 `-2/-3` 追加保护、零配置另存为 `.md`；完成 IPC/Preload/Adapter 接线及 `ReadingExportSection`、`ArticleReaderPane`、`ExportPreviewModal`、`HighlightsTab`、`WatchlistView` 入口集成，新增 `tests/r8-vault-export.test.ts`，零新增 `[data-glass-host]`，`pnpm typecheck && pnpm test && pnpm build` 全绿）。
 - **Wave 4（今日晨报 / 速览与规则化轻提醒）**：待开始。
 - **Wave 5（`Ctrl+K` SQLite FTS5 `trigram` 混合全库检索）**：待开始。
 - **Wave 6（备份 v2 兼容、R7 小尾巴清零、全量实窗验收与重新打包）**：待开始。

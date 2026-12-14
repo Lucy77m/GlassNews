@@ -44,6 +44,9 @@ import type {
   ReadingProgress,
   SaveReadingProgressInput,
   UpdateHighlightInput,
+  VaultDirectoryPickResult,
+  VaultExportRequest,
+  VaultExportResult,
 } from '@/contracts/r8'
 import type {
   AppUpdaterState,
@@ -188,6 +191,13 @@ export interface GlassNewsDesktopBridge {
   offlineUnpinArticle?: (articleUrl: string) => Promise<boolean>
   offlineMediaStats?: () => Promise<OfflineMediaStats>
   offlineClearMedia?: () => Promise<{ deletedFiles: number; freedBytes: number; stats: OfflineMediaStats }>
+  vaultPickDirectory?: () => Promise<VaultDirectoryPickResult>
+  vaultExportMarkdown?: (request: VaultExportRequest) => Promise<VaultExportResult>
+  vaultSaveAsMarkdown?: (request: {
+    title: string
+    markdown: string
+    suggestedFilename?: string
+  }) => Promise<VaultExportResult>
   backupExportFile?: () => Promise<BackupExportResult>
   backupImportFile?: () => Promise<BackupImportResult>
 }
@@ -228,6 +238,15 @@ export interface PlatformAdapter {
     unpinArticle(articleUrl: string): Promise<boolean>
     getStats(): Promise<OfflineMediaStats>
     clear(): Promise<{ deletedFiles: number; freedBytes: number; stats: OfflineMediaStats }>
+  }
+  vault: {
+    pickDirectory(): Promise<VaultDirectoryPickResult>
+    exportMarkdown(request: VaultExportRequest): Promise<VaultExportResult>
+    saveAsMarkdown(request: {
+      title: string
+      markdown: string
+      suggestedFilename?: string
+    }): Promise<VaultExportResult>
   }
   translation: {
     loadCache(): Promise<TranslationCacheStoreV1 | null>

@@ -22,5 +22,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "electron/backend-service.ts", "electron/backend/**/*.ts", "electron/settings-service.ts", "electron/atomic-file.ts", "electron/translation-service.ts", "electron/free-translation.ts", "electron/reader-webview.ts", "electron/logger.ts", "electron/window-state.ts", "electron/release-config.ts", "electron/updater-service.ts", "electron/workspace-service.ts", "electron/backup-service.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "electron/backend-service.ts", "electron/backend/**/*.ts", "electron/settings-service.ts", "electron/atomic-file.ts", "electron/translation-service.ts", "electron/free-translation.ts", "electron/reader-webview.ts", "electron/logger.ts", "electron/window-state.ts", "electron/release-config.ts", "electron/updater-service.ts", "electron/workspace-service.ts", "electron/backup-service.ts", "electron/vault-export-service.ts"]
 }

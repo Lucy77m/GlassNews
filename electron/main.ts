@@ -66,7 +66,14 @@ import type {
   HighlightColor,
   SaveReadingProgressInput,
   UpdateHighlightInput,
+  VaultExportRequest,
 } from '../src/contracts/r8'
+import {
+  exportMarkdownToVault,
+  pickVaultDirectoryWithDialog,
+  saveMarkdownWithDialog,
+  type VaultExportConfig,
+} from './vault-export-service'
 import { exportBackupWithDialog, importBackupWithDialog } from './backup-service'
 import { handleGitHubRequest } from './backend/github-explorer'
 import type { GitHubRequest } from '../src/contracts/github'
@@ -896,6 +903,44 @@ if (gotSingleInstanceLock) {
       const cleared = clearOfflineMedia()
       const stats = getOfflineMediaStats(resolveOfflineMediaLimitMb())
       return { ...cleared, stats }
+    })
+
+    ipcMain.handle('vault:pick-directory', () =>
+      pickVaultDirectoryWithDialog(mainWindow ?? undefined),
+    )
+    ipcMain.handle('vault:export-markdown', (_event, request: unknown) => {
+      const stored = readStoredSettings() as { vault?: Partial<VaultExportConfig> } | null
+      const storedVault = stored && typeof stored === 'object' ? stored.vault : undefined
+      const vaultConfig: VaultExportConfig = {
+        directory: '',
+        layout: 'subfolders',
+        articlesDir: 'Articles',
+        briefingsDir: 'Briefings',
+        topicsDir: 'Topics',
+        conflictPolicy: 'update-owned',
+        includeBodyInExport: false,
+        includeTranslationInExport: false,
+        ...(storedVault ?? {}),
+      }
+      if (!request || typeof request !== 'object') {
+        return { ok: false, error: '导出参数无效' }
+      }
+      return exportMarkdownToVault(request as VaultExportRequest, vaultConfig)
+    })
+    ipcMain.handle('vault:save-as-markdown', (_event, request: unknown) => {
+      if (!request || typeof request !== 'object') {
+        return { ok: false, error: '导出参数无效' }
+      }
+      const payload = request as { title?: string; markdown?: string; suggestedFilename?: string }
+      return saveMarkdownWithDialog(
+        {
+          title: typeof payload.title === 'string' ? payload.title : 'glassnews-note',
+          markdown: typeof payload.markdown === 'string' ? payload.markdown : '',
+          suggestedFilename:
+            typeof payload.suggestedFilename === 'string' ? payload.suggestedFilename : undefined,
+        },
+        mainWindow ?? undefined,
+      )
     })
 
     ipcMain.handle('backup:export-file', () => exportBackupWithDialog(mainWindow ?? undefined))

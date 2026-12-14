@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
   Copy,
+  Download,
   ExternalLink,
+  FolderOutput,
   Highlighter,
   Search,
   Trash2,
@@ -12,6 +14,7 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
+import { buildHighlightsDigestMarkdown } from '@/lib/export-markdown'
 import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { formatCitationQuote } from '@/lib/highlight-anchor'
 import {
@@ -346,6 +349,44 @@ export function HighlightsMainPane({
     }
   }
 
+  const handleSaveAllDigest = async () => {
+    const list = state.filteredHighlights.length > 0 ? state.filteredHighlights : state.highlights
+    const built = buildHighlightsDigestMarkdown(list)
+    const res = await getPlatformAdapter().vault.saveAsMarkdown({
+      title: `高亮摘录汇总-${new Date().toISOString().slice(0, 10)}`,
+      markdown: built.markdown,
+    })
+    if (res.ok) onToast?.(`已导出 ${list.length} 条摘录为 Markdown 笔记`)
+    else if (!res.canceled && res.error) onToast?.(res.error)
+  }
+
+  const handleWriteAllToVault = async () => {
+    if (!settings?.vault.directory) {
+      onToast?.('请先在「设置 → 阅读与导出」中绑定本地笔记库文件夹')
+      return
+    }
+    const list = state.filteredHighlights.length > 0 ? state.filteredHighlights : state.highlights
+    const dateKey = new Date().toISOString().slice(0, 10)
+    const built = buildHighlightsDigestMarkdown(list, { dateKey })
+    const res = await getPlatformAdapter().vault.exportMarkdown({
+      kind: 'highlights',
+      glassnewsId: built.glassnewsId,
+      title: `高亮摘录汇总-${dateKey}`,
+      markdown: built.markdown,
+    })
+    if (res.ok) {
+      const verb =
+        res.action === 'updated'
+          ? '已更新'
+          : res.action === 'suffixed'
+            ? '已另存新稿'
+            : '已写入'
+      onToast?.(`${verb}本地笔记库：${res.relativePath || res.filePath || ''}`)
+    } else if (res.error) {
+      onToast?.(res.error)
+    }
+  }
+
   return (
     <div className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
       <div className="mx-auto max-w-[760px] space-y-6">
@@ -383,6 +424,22 @@ export function HighlightsMainPane({
               onClick={() => void handleCopyCitation()}
             >
               复制引文
+            </EditorialButton>
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              icon={<Download size={13} />}
+              onClick={() => void handleSaveAllDigest()}
+            >
+              导出汇总 .md
+            </EditorialButton>
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              icon={<FolderOutput size={13} />}
+              onClick={() => void handleWriteAllToVault()}
+            >
+              写入笔记库
             </EditorialButton>
             {/^https?:\/\//i.test(active.articleUrl) && (
               <EditorialButton

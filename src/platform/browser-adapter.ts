@@ -26,6 +26,9 @@ import type {
   ReadingProgress,
   SaveReadingProgressInput,
   UpdateHighlightInput,
+  VaultDirectoryPickResult,
+  VaultExportRequest,
+  VaultExportResult,
 } from '@/contracts/r8'
 import { normalizeReadUrl } from '@/lib/read-state-keys'
 import {
@@ -270,6 +273,43 @@ export function createBrowserPlatformAdapter(
           freedBytes: 0,
           stats: { fileCount: 0, totalBytes: 0, limitMb: 200, pinnedArticleCount: 0 },
         }
+      },
+    },
+    vault: {
+      async pickDirectory(): Promise<VaultDirectoryPickResult> {
+        return {
+          ok: false,
+          error: '浏览器预览环境不支持绑定本地文件夹，请在桌面端使用',
+        }
+      },
+      async exportMarkdown(_request: VaultExportRequest): Promise<VaultExportResult> {
+        return {
+          ok: false,
+          error: '浏览器预览环境不支持直接写入本地文件夹，请使用“另存为 .md”',
+        }
+      },
+      async saveAsMarkdown(request: {
+        title: string
+        markdown: string
+        suggestedFilename?: string
+      }): Promise<VaultExportResult> {
+        if (typeof document === 'undefined' || typeof Blob === 'undefined') {
+          return { ok: false, error: '当前环境不支持文件下载' }
+        }
+        const rawName = (request.suggestedFilename || request.title || 'glassnews-note')
+          .replace(/\.md$/i, '')
+          .replace(/[<>:"/\\|?*]+/g, '-')
+          .trim()
+          .slice(0, 80)
+        const fileName = `${rawName || 'glassnews-note'}.md`
+        const blob = new Blob([request.markdown], { type: 'text/markdown;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = fileName
+        anchor.click()
+        URL.revokeObjectURL(url)
+        return { ok: true, filePath: fileName, action: 'saved-as' }
       },
     },
     translation: {

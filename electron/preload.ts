@@ -141,6 +141,9 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   offlineUnpinArticle: (articleUrl: string) => ipcRenderer.invoke('offline:unpin-article', articleUrl),
   offlineMediaStats: () => ipcRenderer.invoke('offline:media-stats'),
   offlineClearMedia: () => ipcRenderer.invoke('offline:clear-media'),
+  vaultPickDirectory: () => ipcRenderer.invoke('vault:pick-directory'),
+  vaultExportMarkdown: (request: unknown) => ipcRenderer.invoke('vault:export-markdown', request),
+  vaultSaveAsMarkdown: (request: unknown) => ipcRenderer.invoke('vault:save-as-markdown', request),
   backupExportFile: () => ipcRenderer.invoke('backup:export-file'),
   backupImportFile: () => ipcRenderer.invoke('backup:import-file'),
 })

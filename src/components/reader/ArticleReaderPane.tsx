@@ -27,6 +27,7 @@ import type { SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
 import type { TranslationEngineKind, TranslationUnitInput } from '@/contracts/translation'
 import { estimateReadingMinutes, extractArticleToc, type ArticleTocItem } from '@/lib/article-toc'
+import { buildArticleMarkdown } from '@/lib/export-markdown'
 import { displaySourceName, formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import {
   buildAnnotatedSegments,
@@ -37,6 +38,7 @@ import {
 import { loadProxiedImage } from '@/lib/image-proxy'
 import { needsTranslation } from '@/lib/translation-lang'
 import {
+  resolveTranslationEntry,
   shouldAutoTranslate,
   translateUnits,
   setSessionDisplayMode,
@@ -68,6 +70,8 @@ type ArticleReaderPaneProps = {
   onOpenAiDesk?: (source: SourceItem) => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
+  savedNote?: string
+  savedTags?: string[]
   scrollToHighlightId?: string | null
   onHighlightScrolled?: () => void
 }
@@ -467,6 +471,8 @@ export function ArticleReaderPane({
   onOpenAiDesk,
   onOpenTranslationSettings,
   onToast,
+  savedNote,
+  savedTags,
   scrollToHighlightId,
   onHighlightScrolled,
 }: ArticleReaderPaneProps) {
@@ -1221,6 +1227,98 @@ export function ArticleReaderPane({
                   onClick={() => void handleTranslateArticle('byok-llm')}>改用 AI 精译</button>
               )}
               {!inWebMode && <button type="button" disabled={loading} onClick={handleForceRefresh}>重新抓取正文</button>}
+              <button
+                type="button"
+                onClick={() => {
+                  const built = buildArticleMarkdown({
+                    source: activeSource,
+                    doc,
+                    highlights,
+                    note: savedNote,
+                    tags: savedTags,
+                    includeBody: settings?.vault.includeBodyInExport ?? true,
+                    includeTranslation: settings?.vault.includeTranslationInExport ?? false,
+                    resolveTranslation: settings
+                      ? (text) => resolveTranslationEntry(text, settings)
+                      : undefined,
+                  })
+                  void navigator.clipboard
+                    ?.writeText(built.markdown)
+                    .then(() => onToast?.('已复制 Markdown 笔记'))
+                    .catch(() => onToast?.('复制失败，请检查剪贴板权限'))
+                }}
+              >
+                复制 Markdown
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const built = buildArticleMarkdown({
+                    source: activeSource,
+                    doc,
+                    highlights,
+                    note: savedNote,
+                    tags: savedTags,
+                    includeBody: settings?.vault.includeBodyInExport ?? true,
+                    includeTranslation: settings?.vault.includeTranslationInExport ?? false,
+                    resolveTranslation: settings
+                      ? (text) => resolveTranslationEntry(text, settings)
+                      : undefined,
+                  })
+                  void getPlatformAdapter()
+                    .vault.saveAsMarkdown({
+                      title: doc?.title || activeSource.title,
+                      markdown: built.markdown,
+                    })
+                    .then((res) => {
+                      if (res.ok) onToast?.('已保存 Markdown 笔记')
+                      else if (!res.canceled && res.error) onToast?.(res.error)
+                    })
+                }}
+              >
+                另存为 .md
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!settings?.vault.directory) {
+                    onToast?.('请先在「设置 → 阅读与导出」中绑定本地笔记库文件夹')
+                    return
+                  }
+                  const built = buildArticleMarkdown({
+                    source: activeSource,
+                    doc,
+                    highlights,
+                    note: savedNote,
+                    tags: savedTags,
+                    includeBody: settings.vault.includeBodyInExport,
+                    includeTranslation: settings.vault.includeTranslationInExport,
+                    resolveTranslation: (text) => resolveTranslationEntry(text, settings),
+                  })
+                  void getPlatformAdapter()
+                    .vault.exportMarkdown({
+                      kind: 'article',
+                      glassnewsId: built.glassnewsId,
+                      title: doc?.title || activeSource.title,
+                      markdown: built.markdown,
+                    })
+                    .then((res) => {
+                      if (res.ok) {
+                        const verb =
+                          res.action === 'updated'
+                            ? '已更新'
+                            : res.action === 'suffixed'
+                              ? '已另存新稿'
+                              : '已写入'
+                        onToast?.(`${verb}本地笔记库：${res.relativePath || res.filePath || ''}`)
+                      } else if (res.error) {
+                        onToast?.(res.error)
+                      }
+                    })
+                }}
+              >
+                写入本地笔记库
+              </button>
               {inWebMode && readerWebApi && <button type="button" onClick={() => void readerWebApi.clearSession()}>清理登录会话</button>}
               {hasValidExternalUrl && <button type="button" onClick={() => void openExternalUrl(activeSource.url)}>在浏览器打开原文</button>}
               {extraActions}

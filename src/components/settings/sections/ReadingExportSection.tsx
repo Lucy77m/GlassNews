@@ -28,10 +28,20 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
   const dtr = DEFAULT_SETTINGS.translation
   const e = settings.export
   const de = DEFAULT_SETTINGS.export
+  const v = settings.vault
+  const dv = DEFAULT_SETTINGS.vault
   const [glossaryDraft, setGlossaryDraft] = useState(tr.customGlossary)
   const [filenameDraft, setFilenameDraft] = useState(e.filenameTemplate)
+  const [articlesDirDraft, setArticlesDirDraft] = useState(v.articlesDir)
+  const [briefingsDirDraft, setBriefingsDirDraft] = useState(v.briefingsDir)
+  const [topicsDirDraft, setTopicsDirDraft] = useState(v.topicsDir)
+  const [pickingVault, setPickingVault] = useState(false)
+  const [vaultFeedback, setVaultFeedback] = useState<string | null>(null)
   useEffect(() => setGlossaryDraft(tr.customGlossary), [tr.customGlossary])
   useEffect(() => setFilenameDraft(e.filenameTemplate), [e.filenameTemplate])
+  useEffect(() => setArticlesDirDraft(v.articlesDir), [v.articlesDir])
+  useEffect(() => setBriefingsDirDraft(v.briefingsDir), [v.briefingsDir])
+  useEffect(() => setTopicsDirDraft(v.topicsDir), [v.topicsDir])
   const rem = settings.reminders
   const drem = DEFAULT_SETTINGS.reminders
   const isMuted = isReminderMuted(rem.mutedUntil)
@@ -70,6 +80,30 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
       ...prev,
       export: { ...prev.export, ...patch },
     }))
+  }
+
+  const patchVault = (patch: Partial<SettingsV1['vault']>) => {
+    updateSettings((prev) => ({
+      ...prev,
+      vault: { ...prev.vault, ...patch },
+    }))
+  }
+
+  const handlePickVaultDirectory = async () => {
+    if (pickingVault) return
+    setPickingVault(true)
+    setVaultFeedback(null)
+    try {
+      const res = await getPlatformAdapter().vault.pickDirectory()
+      if (res.ok && res.directory) {
+        patchVault({ directory: res.directory })
+        setVaultFeedback(`已绑定本地笔记库目录：${res.directory}`)
+      } else if (!res.canceled && res.error) {
+        setVaultFeedback(res.error)
+      }
+    } finally {
+      setPickingVault(false)
+    }
   }
 
   const patchReminders = (patch: Partial<SettingsV1['reminders']>) => {
@@ -453,6 +487,186 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
                 预览：<span className="font-mono text-[var(--ink)]">{filenamePreview}</span>
               </div>
             </div>
+          </SettingRow>
+        </div>
+      </section>
+
+      <section aria-label="本地笔记库导出">
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+          本地笔记库导出
+        </h2>
+
+        <div>
+          <SettingRow
+            label="绑定本地笔记库文件夹"
+            description="选择任意本机文件夹（兼容 Obsidian / Logseq 等本地 Markdown 文件夹），一键写入文章、摘录与分析报告；未绑定时也可直接使用「另存为 .md」。"
+            modified={Boolean(v.directory)}
+            onReset={() => {
+              patchVault({ directory: '' })
+              setVaultFeedback('已解绑本地笔记库文件夹。')
+            }}
+          >
+            <div className="w-[340px] max-w-full space-y-2">
+              <div className="gn-caption truncate rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2.5 py-1.5 font-mono text-[var(--ink)]">
+                {v.directory || '尚未绑定（仅使用另存为 .md）'}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={pickingVault}
+                  onClick={() => void handlePickVaultDirectory()}
+                >
+                  {pickingVault ? '选择中…' : v.directory ? '更换文件夹' : '选择文件夹'}
+                </EditorialButton>
+                {v.directory && (
+                  <EditorialButton
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      patchVault({ directory: '' })
+                      setVaultFeedback('已解绑本地笔记库文件夹。')
+                    }}
+                  >
+                    解绑
+                  </EditorialButton>
+                )}
+              </div>
+              {vaultFeedback && (
+                <p className="gn-meta text-[var(--ink-muted)]">{vaultFeedback}</p>
+              )}
+            </div>
+          </SettingRow>
+
+          <SettingRow
+            label="目录组织方式"
+            description="按类型分目录存放（Articles / Briefings / Topics / Highlights），或平铺保存在根目录。"
+            modified={v.layout !== dv.layout}
+            onReset={() => patchVault({ layout: dv.layout })}
+          >
+            <SegmentedControl
+              ariaLabel="目录组织方式"
+              value={v.layout}
+              onChange={(layout) => patchVault({ layout })}
+              options={[
+                { value: 'subfolders', label: '按类型分子目录' },
+                { value: 'flat', label: '平铺在根目录' },
+              ]}
+            />
+          </SettingRow>
+
+          {v.layout === 'subfolders' && (
+            <SettingRow
+              label="子目录名称"
+              description="分别指定文章、速览与专题报告在本地笔记库中的子目录名（仅允许相对路径）。"
+              modified={
+                v.articlesDir !== dv.articlesDir ||
+                v.briefingsDir !== dv.briefingsDir ||
+                v.topicsDir !== dv.topicsDir
+              }
+              onReset={() => {
+                setArticlesDirDraft(dv.articlesDir)
+                setBriefingsDirDraft(dv.briefingsDir)
+                setTopicsDirDraft(dv.topicsDir)
+                patchVault({
+                  articlesDir: dv.articlesDir,
+                  briefingsDir: dv.briefingsDir,
+                  topicsDir: dv.topicsDir,
+                })
+              }}
+            >
+              <div className="w-[340px] max-w-full space-y-2">
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="space-y-1">
+                    <span className="gn-meta block text-[var(--ink-subtle)]">文章目录</span>
+                    <input
+                      type="text"
+                      value={articlesDirDraft}
+                      onChange={(ev) => setArticlesDirDraft(ev.target.value)}
+                      className="gn-input gn-caption h-8 w-full font-mono"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="gn-meta block text-[var(--ink-subtle)]">速览目录</span>
+                    <input
+                      type="text"
+                      value={briefingsDirDraft}
+                      onChange={(ev) => setBriefingsDirDraft(ev.target.value)}
+                      className="gn-input gn-caption h-8 w-full font-mono"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="gn-meta block text-[var(--ink-subtle)]">专题目录</span>
+                    <input
+                      type="text"
+                      value={topicsDirDraft}
+                      onChange={(ev) => setTopicsDirDraft(ev.target.value)}
+                      className="gn-input gn-caption h-8 w-full font-mono"
+                    />
+                  </label>
+                </div>
+                <EditorialButton
+                  size="sm"
+                  disabled={
+                    articlesDirDraft === v.articlesDir &&
+                    briefingsDirDraft === v.briefingsDir &&
+                    topicsDirDraft === v.topicsDir
+                  }
+                  onClick={() =>
+                    patchVault({
+                      articlesDir: articlesDirDraft.trim() || dv.articlesDir,
+                      briefingsDir: briefingsDirDraft.trim() || dv.briefingsDir,
+                      topicsDir: topicsDirDraft.trim() || dv.topicsDir,
+                    })
+                  }
+                >
+                  应用子目录名称
+                </EditorialButton>
+              </div>
+            </SettingRow>
+          )}
+
+          <SettingRow
+            label="同名文件冲突策略"
+            description="仅当已有文件包含同一条 glassnews_id 标记时才更新覆盖；外部手写笔记绝不会被覆盖，自动追加 -2 / -3 后缀。"
+            modified={v.conflictPolicy !== dv.conflictPolicy}
+            onReset={() => patchVault({ conflictPolicy: dv.conflictPolicy })}
+          >
+            <SegmentedControl
+              ariaLabel="同名文件冲突策略"
+              value={v.conflictPolicy}
+              onChange={(conflictPolicy) => patchVault({ conflictPolicy })}
+              options={[
+                { value: 'update-owned', label: '同源更新覆盖' },
+                { value: 'suffix', label: '始终追加序号' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="导出文章附带完整正文"
+            description="开启后导出文章 Markdown 时会一并写入正文内容；关闭则仅导出元信息、个人备注与高亮摘录。"
+            modified={v.includeBodyInExport !== dv.includeBodyInExport}
+            onReset={() => patchVault({ includeBodyInExport: dv.includeBodyInExport })}
+          >
+            <EditorialToggle
+              ariaLabel="导出文章附带完整正文"
+              checked={v.includeBodyInExport}
+              onChange={(includeBodyInExport) => patchVault({ includeBodyInExport })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="导出文章附带缓存译文"
+            description="若外语文章已在本机生成译文，导出 Markdown 时自动附带双语对照译文。"
+            modified={v.includeTranslationInExport !== dv.includeTranslationInExport}
+            onReset={() => patchVault({ includeTranslationInExport: dv.includeTranslationInExport })}
+          >
+            <EditorialToggle
+              ariaLabel="导出文章附带缓存译文"
+              checked={v.includeTranslationInExport}
+              onChange={(includeTranslationInExport) => patchVault({ includeTranslationInExport })}
+            />
           </SettingRow>
         </div>
       </section>

@@ -38,6 +38,9 @@ import type {
   ReadingProgress,
   SaveReadingProgressInput,
   UpdateHighlightInput,
+  VaultDirectoryPickResult,
+  VaultExportRequest,
+  VaultExportResult,
 } from '@/contracts/r8'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { createBrowserPlatformAdapter } from './browser-adapter'
@@ -190,6 +193,30 @@ export function createElectronPlatformAdapter(
           return desktopApi.offlineClearMedia()
         }
         return browserFallback.offlineMedia.clear()
+      },
+    },
+    vault: {
+      async pickDirectory(): Promise<VaultDirectoryPickResult> {
+        if (desktopApi.vaultPickDirectory) {
+          return desktopApi.vaultPickDirectory()
+        }
+        return browserFallback.vault.pickDirectory()
+      },
+      async exportMarkdown(request: VaultExportRequest): Promise<VaultExportResult> {
+        if (desktopApi.vaultExportMarkdown) {
+          return desktopApi.vaultExportMarkdown(request)
+        }
+        return browserFallback.vault.exportMarkdown(request)
+      },
+      async saveAsMarkdown(request: {
+        title: string
+        markdown: string
+        suggestedFilename?: string
+      }): Promise<VaultExportResult> {
+        if (desktopApi.vaultSaveAsMarkdown) {
+          return desktopApi.vaultSaveAsMarkdown(request)
+        }
+        return browserFallback.vault.saveAsMarkdown(request)
       },
     },
     translation: {

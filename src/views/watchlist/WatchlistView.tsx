@@ -623,6 +623,8 @@ export function WatchlistView({
                   }
                   onOpenTranslationSettings={onOpenTranslationSettings}
                   onToast={onToast}
+                  savedNote={activeSaved.note}
+                  savedTags={activeSaved.tags}
                 />
               </div>
             </div>

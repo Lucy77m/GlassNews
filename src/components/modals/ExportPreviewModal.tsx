@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Download, FileText, X } from 'lucide-react'
+import { Copy, Download, FileText, FolderOutput, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassButton, GlassCard } from '@/components/liquid-glass'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
@@ -10,6 +10,7 @@ import { renderBroadsheetPosterDataUrl } from '@/lib/export-poster'
 import { resolveTranslationEntry, useTranslationState } from '@/lib/translation-store'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
+import { getPlatformAdapter } from '@/platform'
 import { formatExportFilename } from '@/settings/defaults'
 import type { PaperThemeId, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { getExportLightOptics } from '@/styles/palette'
@@ -55,6 +56,7 @@ export function ExportPreviewModal({
   const [renderingPoster, setRenderingPoster] = useState(true)
   const [posterError, setPosterError] = useState('')
   const [retry, setRetry] = useState(0)
+  const [exportingVault, setExportingVault] = useState(false)
 
   const markdown = useMemo(
     () =>
@@ -112,15 +114,48 @@ export function ExportPreviewModal({
     }
   }
 
-  const downloadMarkdown = () => {
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = mdFilename
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    onToast(`已发起下载 ${mdFilename}`)
+  const downloadMarkdown = async () => {
+    const res = await getPlatformAdapter().vault.saveAsMarkdown({
+      title: cluster.headline,
+      markdown,
+      suggestedFilename: mdFilename,
+    })
+    if (res.ok) {
+      onToast(`已保存 ${res.filePath || mdFilename}`)
+    } else if (!res.canceled && res.error) {
+      onToast(res.error)
+    }
+  }
+
+  const writeToVault = async () => {
+    if (exportingVault) return
+    if (!settings?.vault.directory) {
+      onToast('请先在「设置 → 阅读与导出」中绑定本地笔记库文件夹')
+      return
+    }
+    setExportingVault(true)
+    try {
+      const res = await getPlatformAdapter().vault.exportMarkdown({
+        kind: 'topic',
+        glassnewsId: `topic:${cluster.id}`,
+        title: cluster.headline,
+        markdown,
+        suggestedFilename: mdFilename,
+      })
+      if (res.ok) {
+        const verb =
+          res.action === 'updated'
+            ? '已更新'
+            : res.action === 'suffixed'
+              ? '已另存新稿'
+              : '已写入'
+        onToast(`${verb}本地笔记库：${res.relativePath || res.filePath || mdFilename}`)
+      } else if (res.error) {
+        onToast(res.error)
+      }
+    } finally {
+      setExportingVault(false)
+    }
   }
 
   const downloadPng = () => {
@@ -246,12 +281,22 @@ export function ExportPreviewModal({
             <span className="gn-meta text-[var(--ink-muted)]">
               在本地生成并导出，不上传任何服务器
             </span>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <EditorialButton
+                variant="secondary"
+                size="md"
+                icon={<FolderOutput size={14} />}
+                disabled={exportingVault}
+                onClick={() => void writeToVault()}
+              >
+                {exportingVault ? '写入中…' : '写入本地笔记库'}
+              </EditorialButton>
+
               <EditorialButton
                 variant="secondary"
                 size="md"
                 icon={<FileText size={14} />}
-                onClick={downloadMarkdown}
+                onClick={() => void downloadMarkdown()}
               >
                 保存文稿 (.md)
               </EditorialButton>
