@@ -1,0 +1,204 @@
+import { useEffect } from 'react'
+import { showToast } from '@/lib/toast-store'
+import { type CaptureSubmitPayload } from '@/components/modals/QuickCaptureModal'
+import type { TopicCluster } from '@/contracts/glassnews'
+import { getPlatformAdapter } from '@/platform'
+import { matchesAcceleratorEvent } from '@/settings/defaults'
+import { useDesktopSettings } from '@/settings/store'
+import type { useShellOverlays } from './useShellOverlays'
+import type { useNavigationState } from './useNavigationState'
+import type { useWorkspaceHandlers } from './useWorkspaceHandlers'
+
+type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
+
+export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskTab, topicEditor, focusMode, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, setDrawer, setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, setBriefingOpen, setLedgerQueueFilter, setLedgerQueueToken, filteredClusters, activeCluster, hasAnyOverlay, exitFocusMode, toggleFocusMode, navigateView, toggleWorkspaceRightRail, toggleSidebar, handleCaptureSubmit }: {
+  isCaptureWindow: boolean
+  settings: DesktopSettings
+  view: ReturnType<typeof useNavigationState>['view']
+  setAiDeskTab: ReturnType<typeof useNavigationState>['setAiDeskTab']
+  topicEditor: ReturnType<typeof useShellOverlays>['topicEditor']
+  focusMode: ReturnType<typeof useNavigationState>['focusMode']
+  setSettingsRailCollapsed: ReturnType<typeof useShellOverlays>['setSettingsRailCollapsed']
+  settingsOpen: ReturnType<typeof useShellOverlays>['settingsOpen']
+  setSettingsOpen: ReturnType<typeof useShellOverlays>['setSettingsOpen']
+  setDrawer: ReturnType<typeof useShellOverlays>['setDrawer']
+  setCommandPaletteOpen: ReturnType<typeof useShellOverlays>['setCommandPaletteOpen']
+  setQuickCaptureOpen: ReturnType<typeof useShellOverlays>['setQuickCaptureOpen']
+  setExportOpen: ReturnType<typeof useShellOverlays>['setExportOpen']
+  setHelpOpen: ReturnType<typeof useShellOverlays>['setHelpOpen']
+  setBriefingOpen: ReturnType<typeof useShellOverlays>['setBriefingOpen']
+  setLedgerQueueFilter: ReturnType<typeof useNavigationState>['setLedgerQueueFilter']
+  setLedgerQueueToken: ReturnType<typeof useNavigationState>['setLedgerQueueToken']
+  filteredClusters: TopicCluster[]
+  activeCluster: TopicCluster | null
+  hasAnyOverlay: boolean
+  exitFocusMode: ReturnType<typeof useNavigationState>['exitFocusMode']
+  toggleFocusMode: ReturnType<typeof useNavigationState>['toggleFocusMode']
+  navigateView: ReturnType<typeof useNavigationState>['navigateView']
+  toggleWorkspaceRightRail: ReturnType<typeof useNavigationState>['toggleWorkspaceRightRail']
+  toggleSidebar: ReturnType<typeof useNavigationState>['toggleSidebar']
+  handleCaptureSubmit: ReturnType<typeof useWorkspaceHandlers>['handleCaptureSubmit']
+}) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229 || topicEditor) return
+      if (matchesAcceleratorEvent(event, settings.shortcuts.globalCapture)) {
+        event.preventDefault()
+        setDrawer(null)
+        setCommandPaletteOpen(false)
+        setQuickCaptureOpen(true)
+        return
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setQuickCaptureOpen(false)
+        setExportOpen(false)
+        setHelpOpen(false)
+        setDrawer(null)
+        setCommandPaletteOpen((prev) => !prev)
+        return
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        event.key.toLowerCase() === 'f'
+      ) {
+        if (!hasAnyOverlay && !settingsOpen) {
+          event.preventDefault()
+          toggleFocusMode()
+        }
+        return
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === ',') {
+        event.preventDefault()
+        setDrawer(null)
+        setCommandPaletteOpen(false)
+        setSettingsOpen((prev) => !prev)
+        return
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        (event.code === 'Backslash' || event.key === '\\' || event.key === '|')
+      ) {
+        event.preventDefault()
+        if (event.shiftKey) {
+          if (settingsOpen) {
+            setSettingsRailCollapsed((prev) => !prev)
+          } else {
+            toggleWorkspaceRightRail()
+          }
+        } else {
+          toggleSidebar()
+        }
+        return
+      }
+      if (event.key === 'Escape') {
+        if (hasAnyOverlay) {
+          setDrawer(null)
+          setCommandPaletteOpen(false)
+          setExportOpen(false)
+          setQuickCaptureOpen(false)
+          setHelpOpen(false)
+          setBriefingOpen(false)
+          return
+        }
+        if (settingsOpen) {
+          setSettingsOpen(false)
+          return
+        }
+        if (focusMode) {
+          exitFocusMode()
+        }
+        return
+      }
+      const target = event.target as HTMLElement | null
+      const inInput =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable
+      if (
+        !inInput &&
+        !settingsOpen &&
+        !hasAnyOverlay &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.shiftKey
+      ) {
+        if (event.key === '1') navigateView('realtime')
+        if (event.key === '2') navigateView('channels')
+        if (event.key === '3') navigateView('github')
+        if (event.key === '4') navigateView('watchlist')
+        if (event.key === '5') navigateView('ai_desk')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [
+    activeCluster?.id,
+    exitFocusMode,
+    filteredClusters,
+    focusMode,
+    hasAnyOverlay,
+    navigateView,
+    settings.shortcuts.globalCapture,
+    settingsOpen,
+    setBriefingOpen,
+    setCommandPaletteOpen,
+    setDrawer,
+    setExportOpen,
+    setHelpOpen,
+    setQuickCaptureOpen,
+    setSettingsOpen,
+    setSettingsRailCollapsed,
+    toggleFocusMode,
+    toggleSidebar,
+    toggleWorkspaceRightRail,
+    topicEditor,
+    view,
+  ])
+
+  useEffect(() => {
+    if (isCaptureWindow) return
+    const desktop = getPlatformAdapter().desktop
+    if (!desktop) return
+
+    const unsubCapture = desktop.onCaptureSubmitted((raw) => {
+      if (!raw || typeof raw !== 'object') return
+      const rec = raw as Partial<CaptureSubmitPayload>
+      if (typeof rec.rawInput !== 'string' || !rec.rawInput.trim()) return
+      handleCaptureSubmit({
+        action: rec.action === 'swarm' || rec.action === 'save' ? rec.action : 'debate',
+        targetMode: rec.targetMode === 'new' ? 'new' : 'existing',
+        clusterId: typeof rec.clusterId === 'string' ? rec.clusterId : undefined,
+        newTopicHeadline:
+          typeof rec.newTopicHeadline === 'string' ? rec.newTopicHeadline : undefined,
+        domainTheme: rec.domainTheme,
+        rawInput: rec.rawInput,
+        translateImmediately: Boolean(rec.translateImmediately),
+      })
+    })
+
+    const unsubNavigate = desktop.onNavigateReviewQueue(() => {
+      setDrawer(null)
+      setQuickCaptureOpen(false)
+      setExportOpen(false)
+      setHelpOpen(false)
+      setLedgerQueueFilter('due_today')
+      setLedgerQueueToken((token) => token + 1)
+      setAiDeskTab('ledger')
+      navigateView('ai_desk')
+      showToast('已定位至今日到期预测队列')
+    })
+
+    return () => {
+      unsubCapture()
+      unsubNavigate()
+    }
+  }, [handleCaptureSubmit, isCaptureWindow, navigateView, setAiDeskTab, setDrawer, setExportOpen, setHelpOpen, setLedgerQueueFilter, setLedgerQueueToken, setQuickCaptureOpen])
+
+  return {
+
+  }
+}

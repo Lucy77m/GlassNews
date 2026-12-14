@@ -24,12 +24,16 @@ describe('frontend reliability regressions', () => {
     const earlyRecoveryReturn = app.match(/if \(persistence\.recovery\)\s*\{\s*return <ContentState/)
     expect(earlyRecoveryReturn).toBeNull()
 
-    // The in-shell panel offers export / backup+reset / reload.
-    expect(app).toContain('导出诊断报告')
-    expect(app).toContain('备份并重置')
-    expect(app).toContain('重新载入')
-    expect(app).toContain('handleBackupAndReset')
-    expect(app).toContain('resetWorkspaceStore')
+    const router = readFileSync(resolve(root, 'src/app/components/ActiveViewRouter.tsx'), 'utf8')
+    const recovery = readFileSync(resolve(root, 'src/app/components/WorkspaceRecoveryView.tsx'), 'utf8')
+    const workspace = readFileSync(resolve(root, 'src/app/hooks/useDesktopWorkspace.ts'), 'utf8')
+    expect(app).toMatch(/<AppShell[\s\S]*?<ActiveViewRouter[\s\S]*?<\/AppShell>/)
+    expect(router).toContain('<WorkspaceRecoveryView')
+    expect(router).toContain('onReset={handleBackupAndReset}')
+    expect(recovery).toContain('导出诊断报告')
+    expect(recovery).toContain('备份并重置')
+    expect(recovery).toContain('重新载入')
+    expect(workspace).toContain('resetWorkspaceStore')
 
     // Both entry points and the main view have an ErrorBoundary fallback.
     const main = readFileSync(resolve(root, 'src/main.tsx'), 'utf8')
@@ -263,7 +267,7 @@ describe('frontend reliability regressions', () => {
 
   it('scopes overlay crashes to a local ErrorBoundary instead of killing the shell', () => {
     const root = resolve(__dirname, '..')
-    const app = readFileSync(resolve(root, 'src/app/App.tsx'), 'utf8')
+    const app = readFileSync(resolve(root, 'src/app/components/WorkspaceModals.tsx'), 'utf8')
     const boundary = readFileSync(resolve(root, 'src/components/common/ErrorBoundary.tsx'), 'utf8')
 
     expect(app).toContain('<ErrorBoundary scope="浮层窗口"')
@@ -275,7 +279,7 @@ describe('frontend reliability regressions', () => {
 
   it('guards debate re-entry, drops stale responses and merges runs per topic', () => {
     const root = resolve(__dirname, '..')
-    const app = readFileSync(resolve(root, 'src/app/App.tsx'), 'utf8')
+    const app = readFileSync(resolve(root, 'src/app/hooks/useDebateRunner.ts'), 'utf8')
 
     expect(app).toContain('debateInFlightRef')
     expect(app).toContain('debateRequestSeqRef')

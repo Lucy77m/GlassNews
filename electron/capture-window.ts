@@ -1,0 +1,106 @@
+import { BrowserWindow, globalShortcut } from 'electron'
+import { join } from 'node:path'
+
+const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+G'
+
+export function createCaptureWindowController(isDev: boolean) {
+  let captureWindow: BrowserWindow | null = null
+  let activeCaptureShortcut = DEFAULT_CAPTURE_SHORTCUT
+
+  function createCaptureWindow() {
+    if (captureWindow && !captureWindow.isDestroyed()) {
+      captureWindow.show()
+      captureWindow.focus()
+      captureWindow.webContents.send('capture:focus')
+      return
+    }
+
+    captureWindow = new BrowserWindow({
+      width: 660,
+      height: 460,
+      minWidth: 540,
+      minHeight: 380,
+      frame: false,
+      transparent: true,
+      resizable: true,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      backgroundColor: '#00000000',
+      webPreferences: {
+        preload: join(__dirname, '../preload/index.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    })
+
+    if (isDev && process.env.ELECTRON_RENDERER_URL) {
+      void captureWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}#capture`)
+    } else {
+      void captureWindow.loadFile(join(__dirname, '../renderer/index.html'), { hash: 'capture' })
+    }
+
+    captureWindow.on('closed', () => {
+      captureWindow = null
+    })
+  }
+
+  function registerCaptureShortcut(
+    nextAccelerator: string,
+  ): { ok: boolean; activeAccelerator: string; error?: string } {
+    const candidate = nextAccelerator.trim()
+    if (!candidate) {
+      return { ok: false, activeAccelerator: activeCaptureShortcut, error: '快捷键不能为空' }
+    }
+    if (candidate === activeCaptureShortcut && globalShortcut.isRegistered(candidate)) {
+      return { ok: true, activeAccelerator: activeCaptureShortcut }
+    }
+
+    const prev = activeCaptureShortcut
+    if (globalShortcut.isRegistered(prev)) {
+      globalShortcut.unregister(prev)
+    }
+
+    let registered = false
+    try {
+      registered = globalShortcut.register(candidate, createCaptureWindow)
+    } catch {
+      registered = false
+    }
+
+    if (registered) {
+      activeCaptureShortcut = candidate
+      return { ok: true, activeAccelerator: activeCaptureShortcut }
+    }
+
+    try {
+      globalShortcut.register(prev, createCaptureWindow)
+    } catch {
+      // Ignore fallback failure
+    }
+    return {
+      ok: false,
+      activeAccelerator: activeCaptureShortcut,
+      error: '该快捷键已被系统或其他应用占用，已恢复原快捷键',
+    }
+  }
+
+  function registerInitialShortcut(stored?: { shortcuts?: { globalCapture?: unknown } } | null) {
+    const initialShortcut =
+      typeof stored?.shortcuts?.globalCapture === 'string' && stored.shortcuts.globalCapture.trim()
+        ? stored.shortcuts.globalCapture.trim()
+        : activeCaptureShortcut
+    const initialReg = registerCaptureShortcut(initialShortcut)
+    if (!initialReg.ok && initialShortcut !== DEFAULT_CAPTURE_SHORTCUT) {
+      registerCaptureShortcut(DEFAULT_CAPTURE_SHORTCUT)
+    }
+  }
+
+  return {
+    createCaptureWindow,
+    registerCaptureShortcut,
+    registerInitialShortcut,
+    get window() { return captureWindow },
+    get activeShortcut() { return activeCaptureShortcut },
+  }
+}

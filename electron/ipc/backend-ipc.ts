@@ -1,0 +1,170 @@
+import { ipcMain } from 'electron'
+import { readStoredSettings } from '../settings-service'
+import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
+import { rebuildSearchIndex, upsertSearchDoc } from '../backend/search-index'
+import { handleGitHubRequest } from '../backend/github-explorer'
+import type { GitHubRequest } from '../../src/contracts/github'
+import type { BackendFeedSource } from '../../src/contracts/backend'
+import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
+import { clearStoredTranslationCache, executeTranslationBatch, readStoredTranslationCache, writeStoredTranslationCache } from '../translation-service'
+import type { MainIpcContext } from './types'
+
+export function registerBackendIpc(ctx: MainIpcContext): void {
+  ipcMain.handle('backend:clusters', () => listBackendClusters())
+
+  ipcMain.handle('backend:feeds', () => listBackendFeeds())
+
+  ipcMain.handle('backend:sync-feeds', (_event, urls: unknown, source?: BackendFeedSource) =>
+    syncBackendFeeds(
+      Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
+      source,
+    ),
+  )
+
+  ipcMain.handle('backend:capture', (_event, input: unknown) =>
+    captureBackendSource(input as Parameters<typeof captureBackendSource>[0]),
+  )
+
+  ipcMain.handle('backend:snapshots', (_event, topicId?: string) =>
+    listBackendSnapshots(typeof topicId === 'string' ? topicId : undefined),
+  )
+
+  ipcMain.handle('backend:changes', (_event, topicId?: string) =>
+    listBackendChanges(typeof topicId === 'string' ? topicId : undefined),
+  )
+
+  ipcMain.handle('backend:proxy-image', (_event, url: unknown) =>
+    proxyBackendImage(typeof url === 'string' ? url : ''),
+  )
+
+  ipcMain.handle('backend:github', (_event, request: GitHubRequest) => handleGitHubRequest(request))
+
+  ipcMain.handle('backend:topic-detail', (_event, topicId: unknown) =>
+    getBackendTopicDetail(typeof topicId === 'string' ? topicId : ''),
+  )
+
+  ipcMain.handle('backend:topic-refresh', (_event, payload: unknown) => {
+    const record =
+      payload && typeof payload === 'object' ? (payload as { topicId?: unknown; urls?: unknown }) : {}
+    return refreshBackendTopic(
+      typeof record.topicId === 'string' ? record.topicId : '',
+      Array.isArray(record.urls)
+        ? record.urls.filter((url): url is string => typeof url === 'string')
+        : [],
+    )
+  })
+
+  ipcMain.handle('backend:debate', (_event, input: unknown) =>
+    runBackendDebate(input as Parameters<typeof runBackendDebate>[0]),
+  )
+
+  ipcMain.handle('backend:sync-status', () => listBackendSyncStatus())
+
+  ipcMain.handle('backend:debate-runs', (_event, topicId?: unknown) =>
+    listBackendDebateRuns(typeof topicId === 'string' ? topicId : undefined),
+  )
+
+  ipcMain.handle('backend:debate-run', (_event, runId: unknown) =>
+    getBackendDebateRun(typeof runId === 'string' ? runId : ''),
+  )
+
+  ipcMain.handle('backend:sync-all', async (_event, options?: unknown) => {
+    const result = await syncBackendAll(
+      options && typeof options === 'object'
+        ? (options as Parameters<typeof syncBackendAll>[0])
+        : {},
+    )
+    try {
+      rebuildSearchIndex()
+    } catch (error) {
+      ctx.logger?.warn('manual sync search index rebuild failed', error)
+    }
+    ctx.runPostSyncAlertCheck(readStoredSettings())
+    return result
+  })
+
+  ipcMain.handle('backend:sync-adapter', async (_event, adapterId: unknown) => {
+    const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform)
+    try {
+      rebuildSearchIndex()
+    } catch (error) {
+      ctx.logger?.warn('adapter sync search index rebuild failed', error)
+    }
+    return result
+  })
+
+  ipcMain.handle('backend:adapter-statuses', (_event, networkMode?: unknown) =>
+    listBackendAdapterStatuses(
+      networkMode === 'cn-direct' || networkMode === 'global'
+        ? (networkMode as NetworkMode)
+        : undefined,
+    ),
+  )
+
+  ipcMain.handle('backend:channel-items', (_event, query?: unknown) =>
+    listBackendChannelItems(
+      query && typeof query === 'object'
+        ? (query as Parameters<typeof listBackendChannelItems>[0])
+        : {},
+    ),
+  )
+
+  ipcMain.handle('backend:channel-previews', (_event, query?: unknown) =>
+    listBackendChannelPreviews(
+      query && typeof query === 'object'
+        ? (query as Parameters<typeof listBackendChannelPreviews>[0])
+        : { channels: [] },
+    ),
+  )
+
+  ipcMain.handle('backend:read-article', async (_event, input: unknown) => {
+    const doc = await readBackendArticle(
+      input && typeof input === 'object'
+        ? (input as Parameters<typeof readBackendArticle>[0])
+        : { url: '' },
+    )
+    if (doc && doc.status === 'ok' && doc.urlHash) {
+      try {
+        upsertSearchDoc({
+          docId: `article:${doc.urlHash}`,
+          kind: 'article',
+          entityId: doc.urlHash,
+          title: doc.title || doc.url,
+          body: doc.plainText || doc.fallbackExcerpt || '',
+          tags: doc.siteName || '',
+          sourceLabel: doc.siteName || undefined,
+          url: doc.url,
+          publishedAt: doc.publishedAt || doc.fetchedAt,
+          updatedAt: doc.fetchedAt,
+        })
+      } catch {
+        // ignore incremental search index errors
+      }
+    }
+    return doc
+  })
+
+  ipcMain.handle('backend:search-local', (_event, query: unknown) =>
+    searchBackendLocal(
+      query && typeof query === 'object'
+        ? (query as Parameters<typeof searchBackendLocal>[0])
+        : { query: typeof query === 'string' ? query : '' },
+    ),
+  )
+
+  ipcMain.handle('translation:cache-get', () => readStoredTranslationCache())
+
+  ipcMain.handle('translation:cache-save', async (_event, payload: unknown) => {
+    await writeStoredTranslationCache(payload)
+    return true
+  })
+
+  ipcMain.handle('translation:cache-clear', async () => {
+    await clearStoredTranslationCache()
+    return true
+  })
+
+  ipcMain.handle('translation:translate-batch', (_event, payload: unknown) =>
+    executeTranslationBatch(payload),
+  )
+}

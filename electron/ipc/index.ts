@@ -1,0 +1,14 @@
+import { registerDesktopIpc } from './desktop-ipc'
+import { registerSettingsIpc } from './settings-ipc'
+import { registerBackendIpc } from './backend-ipc'
+import { registerReaderIpc } from './reader-ipc'
+import { registerR8WorkbenchIpc } from './r8-workbench-ipc'
+import type { MainIpcContext } from './types'
+
+export function registerAllIpcHandlers(ctx: MainIpcContext): void {
+  registerDesktopIpc(ctx)
+  registerSettingsIpc(ctx)
+  registerBackendIpc(ctx)
+  registerReaderIpc(ctx)
+  registerR8WorkbenchIpc(ctx)
+}

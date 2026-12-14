@@ -249,8 +249,9 @@ describe('R6 channels view contract', () => {
 
   it('closes the embedded browser when returning to the newsstand', () => {
     const app = readFileSync(resolve(ROOT_DIR, 'src/app/App.tsx'), 'utf8')
+    const router = readFileSync(resolve(ROOT_DIR, 'src/app/components/ActiveViewRouter.tsx'), 'utf8')
     expect(app).toContain("channelMode === 'overview'")
-    expect(app).toContain('void readerWeb.close()')
+    expect(router).toMatch(/if \(next === 'overview'\)[\s\S]*?void readerWeb\.close\(\)/)
     expect(app).toContain('hideRailToggle={view === \'channels\' && channelMode === \'overview\'}')
   })
 })

@@ -15,14 +15,14 @@ describe('Electron sandboxed preload & window controls invariants', () => {
   })
 
   it('loads ../preload/index.cjs in both mainWindow and captureWindow with sandbox security preserved', () => {
-    const mainSource = readFileSync(join(ROOT_DIR, 'electron', 'main.ts'), 'utf8')
-
-    expect(mainSource).not.toContain('../preload/index.mjs')
-    const cjsMatches = mainSource.match(/\.\.\/preload\/index\.cjs/g) ?? []
-    expect(cjsMatches.length).toBeGreaterThanOrEqual(2)
-    expect(mainSource).toContain('contextIsolation: true')
-    expect(mainSource).toContain('nodeIntegration: false')
-    expect(mainSource).toContain('sandbox: true')
+    for (const filename of ['main.ts', 'capture-window.ts']) {
+      const source = readFileSync(join(ROOT_DIR, 'electron', filename), 'utf8')
+      expect(source).not.toContain('../preload/index.mjs')
+      expect(source).toContain('../preload/index.cjs')
+      expect(source).toContain('contextIsolation: true')
+      expect(source).toContain('nodeIntegration: false')
+      expect(source).toContain('sandbox: true')
+    }
   })
 
   it('emits CommonJS preload bundle without top-level ESM import when built', () => {

@@ -1,0 +1,210 @@
+import { createHash } from 'node:crypto'
+import type { AiEntityTag, NetworkMode, Platform, RegionTag, SentimentPolarity, SourceItem } from '../../src/contracts/glassnews'
+import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
+import { inferTopicCategory } from './clustering'
+import { getDatabase, type DbRow } from './database'
+import { type FeedEntry } from './feed-parser'
+import { safeImageUrl } from './image-proxy'
+import type { RawFeedItem, SourceCategory } from './sources/types'
+
+export function hash(value: string): string {
+  return createHash('sha256').update(value).digest('hex').slice(0, 20)
+}
+
+export function normalizeUrl(raw: string): string {
+  const parsed = new URL(raw.trim())
+  parsed.hash = ''
+  parsed.hostname = parsed.hostname.toLowerCase()
+  return parsed.toString()
+}
+
+export function safeUrl(raw: string): URL {
+  return safeImageUrl(raw)
+}
+
+export function detectLanguage(text: string): 'zh' | 'en' {
+  return /[\u3400-\u9fff]/.test(text) ? 'zh' : 'en'
+}
+
+export function resolveSensitivityThreshold(mode?: 'conservative' | 'balanced' | 'sensitive'): number {
+  if (mode === 'conservative') return 0.34
+  if (mode === 'sensitive') return 0.18
+  return 0.24
+}
+
+export function inferSentiment(text: string): SentimentPolarity {
+  const positive =
+    /(增长|提升|突破|利好|加速|大涨|创新高|推出|领先)|\b(?:win|gain|gains|surge|surges|rally|breakthrough|beat|beats|upgrade|strong|improve|improved|positive|launch|launches|released|open-source|pay off)\b/i.test(
+      text,
+    )
+  const negative =
+    /(争议|风险|下滑|担忧|失败|暴跌|停产|裁员|调查|起诉|封杀|禁令|制裁|警告|宕机)|\b(?:backlash|risk|risks|weak|concern|concerns|controversy|plunge|plunges|crash|slump|ban|banned|lawsuit|layoff|layoffs|breach|outage|warning|warn|criticize|crisis|strike|blast|killed)\b/i.test(
+      text,
+    )
+  return positive && negative ? 'mixed' : positive ? 'positive' : negative ? 'negative' : 'neutral'
+}
+
+export function publishedAt(value: string | undefined, fallback: string): string {
+  const parsed = value ? Date.parse(value) : NaN
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : fallback
+}
+
+export interface FeedSyncMeta {
+  region?: RegionTag
+  networkTier?: NetworkMode
+  defaultCategory?: SourceCategory
+  sourceLabel?: string
+  sensitivity?: number
+}
+
+export function sourceFromEntry(
+  entry: FeedEntry,
+  feedUrl: string,
+  capturedAt = new Date().toISOString(),
+  meta?: FeedSyncMeta,
+  sourceRank = 1,
+): SourceItem {
+  const url = entry.url ? normalizeUrl(entry.url) : normalizeUrl(feedUrl)
+  const text = `${entry.title} ${entry.excerpt}`
+  const lang = detectLanguage(text)
+  const defaultCat = meta?.defaultCategory ?? 'hot'
+  const category = inferTopicCategory(text, defaultCat)
+  const aiMeta = detectAiCircleMetadata(text, defaultCat)
+  return {
+    id: `src_${hash(`${entry.id ?? ''}|${url}|${entry.title}|${entry.publishedAt ?? ''}`)}`,
+    platform: 'rss',
+    region: meta?.region ?? (lang === 'zh' ? 'cn' : 'en'),
+    detectedLang: lang,
+    title: entry.title,
+    excerpt: entry.excerpt || entry.title,
+    url,
+    authorHandle: entry.author || undefined,
+    sourceRank,
+    sourceLabel: meta?.sourceLabel || new URL(feedUrl).hostname,
+    publishedAt: publishedAt(entry.publishedAt, capturedAt),
+    capturedAt,
+    engagementScore: 0,
+    sentiment: inferSentiment(text),
+    category,
+    isAiRelated: aiMeta.isAiRelated || category === 'ai',
+    aiTags: aiMeta.aiTags,
+    networkTier: meta?.networkTier ?? (lang === 'zh' ? 'cn-direct' : 'global'),
+  }
+}
+
+export function sourceFromRawItem(
+  raw: RawFeedItem,
+  platform: Platform,
+  region: RegionTag,
+  networkTier: NetworkMode,
+  defaultCategory: SourceCategory,
+  capturedAt: string,
+): SourceItem {
+  const url = normalizeUrl(raw.url)
+  const excerpt = (raw.excerpt ?? '').trim() || raw.title
+  const text = `${raw.title} ${excerpt}`
+  const lang = detectLanguage(text)
+  const category = inferTopicCategory(text, defaultCategory)
+  const aiMeta = detectAiCircleMetadata(text, defaultCategory)
+  const stableKey = raw.externalId ? `${platform}|${raw.externalId}` : `${platform}|${url}|${raw.title}`
+  return {
+    id: `src_${hash(stableKey)}`,
+    platform,
+    region,
+    detectedLang: lang,
+    title: raw.title,
+    excerpt,
+    url,
+    authorHandle: raw.authorHandle,
+    publishedAt: publishedAt(raw.publishedAt, capturedAt),
+    capturedAt,
+    engagementScore: raw.engagementScore ?? 0,
+    sentiment: inferSentiment(text),
+    category,
+    isAiRelated: aiMeta.isAiRelated || category === 'ai',
+    aiTags: aiMeta.aiTags,
+    sourceRank: raw.sourceRank,
+    heatRaw: raw.heatRaw,
+    networkTier,
+  }
+}
+
+export function parseAiTagsJson(raw: unknown): AiEntityTag[] {
+  if (typeof raw !== 'string' || !raw.trim()) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? (parsed.filter((item) => typeof item === 'string') as AiEntityTag[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function sourceFromRow(row: DbRow): SourceItem {
+  const aiTags = parseAiTagsJson(row.ai_tags_json)
+  return {
+    id: String(row.id),
+    sourceLabel: row.source_label ? String(row.source_label) : undefined,
+    platform: row.platform as Platform,
+    region: row.region as RegionTag,
+    detectedLang: row.detected_lang ? String(row.detected_lang) : undefined,
+    title: String(row.title),
+    excerpt: String(row.excerpt),
+    url: String(row.url),
+    authorHandle: row.author_handle ? String(row.author_handle) : undefined,
+    publishedAt: String(row.published_at),
+    capturedAt: String(row.captured_at),
+    engagementScore: Number(row.engagement_score),
+    sentiment: row.sentiment as SentimentPolarity,
+    cultureTags: JSON.parse(String(row.culture_tags_json ?? '[]')),
+    category: row.category ? (String(row.category) as SourceCategory) : undefined,
+    isAiRelated: Boolean(row.is_ai_related) || row.category === 'ai',
+    ...(aiTags.length > 0 ? { aiTags } : {}),
+    sourceRank: row.source_rank == null ? undefined : Number(row.source_rank),
+    heatRaw: row.heat_raw ? String(row.heat_raw) : undefined,
+    networkTier: row.network_tier ? (String(row.network_tier) as NetworkMode) : undefined,
+    articleCached: Boolean(row.article_cached),
+  }
+}
+
+export function db() {
+  return getDatabase()
+}
+
+export async function runWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = []
+  let index = 0
+
+  async function next(): Promise<void> {
+    while (index < items.length) {
+      const current = index
+      index += 1
+      const item = items[current]
+      if (item !== undefined) {
+        results[current] = await worker(item)
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(limit, Math.max(1, items.length)) }, () => next()),
+  )
+  return results
+}
+
+// Keep network waits outside SQLite transactions. A failed publisher rolls back only its batch.
+export function savePublisherBatch<T>(work: () => T): T {
+  const database = db()
+  database.exec('BEGIN IMMEDIATE')
+  try {
+    const result = work()
+    database.exec('COMMIT')
+    return result
+  } catch (error) {
+    database.exec('ROLLBACK')
+    throw error
+  }
+}

@@ -1,0 +1,399 @@
+import { detectCultureSubtags } from '../../src/lib/culture-subtags'
+import type { BackendCaptureInput, BackendCaptureResult, BackendTopicDetail } from '../../src/contracts/backend'
+import type { SourceItem, TopicCluster, TopicDomainTheme } from '../../src/contracts/glassnews'
+import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
+import { categoryToDomainTheme, computeClusterHeat, computeSparkline, inferTopicCategory, pickBestMatchingTopic } from './clustering'
+import { type DbRow } from './database'
+import { getAdapterById } from './sources/registry'
+import type { SourceCategory } from './sources/types'
+import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, publishedAt, parseAiTagsJson, sourceFromRow, db } from './source-utils'
+import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
+
+export function loadMatchCandidates() {
+  const database = db()
+  const rows = database
+    .prepare('SELECT id, headline, neutral_summary, updated_at FROM topics ORDER BY updated_at DESC, id ASC')
+    .all() as DbRow[]
+  const urlRows = database
+    .prepare('SELECT ts.topic_id, s.url FROM topic_sources ts JOIN sources s ON s.id = ts.source_id')
+    .all() as DbRow[]
+  const urlsByTopic = new Map<string, string[]>()
+  for (const urlRow of urlRows) {
+    const tid = String(urlRow.topic_id)
+    const list = urlsByTopic.get(tid) ?? []
+    list.push(String(urlRow.url))
+    urlsByTopic.set(tid, list)
+  }
+  return rows.map((row) => ({
+    id: String(row.id),
+    headline: String(row.headline),
+    neutralSummary: String(row.neutral_summary),
+    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+    sourceUrls: urlsByTopic.get(String(row.id)) ?? [],
+  }))
+}
+
+type MatchCandidates = ReturnType<typeof loadMatchCandidates>
+
+function ensureTopicForSource(source: SourceItem, sensitivity: number, candidates: MatchCandidates): string {
+  const database = db()
+  const best = pickBestMatchingTopic(source, candidates, sensitivity)
+  if (best) return best.id
+
+  const basis = `${source.title} ${source.excerpt}`
+  const id = `topic_${hash(`${source.platform}|${basis}`)}`
+  const category = source.category ?? inferTopicCategory(basis, 'hot')
+  const aiMeta = detectAiCircleMetadata(basis, category)
+  const isAiRelated = Boolean(source.isAiRelated || category === 'ai' || aiMeta.isAiRelated)
+  const aiTags = Array.from(new Set([...(source.aiTags ?? []), ...aiMeta.aiTags]))
+  const theme = categoryToDomainTheme(category)
+  const tags = [category, ...(theme && theme !== category ? [theme] : [])]
+  database
+    .prepare(
+      `INSERT OR IGNORE INTO topics
+        (id, headline, neutral_summary, domain_theme, category, is_ai_related, ai_tags_json, tags_json, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+    )
+    .run(
+      id,
+      source.title,
+      source.excerpt,
+      theme ?? null,
+      category,
+      isAiRelated ? 1 : 0,
+      JSON.stringify(aiTags),
+      JSON.stringify(tags),
+      computeClusterHeat([source]),
+      '等待更多中英文信号',
+      JSON.stringify([computeClusterHeat([source])]),
+      new Date().toISOString(),
+    )
+  candidates.unshift({ id, headline: source.title, neutralSummary: source.excerpt,
+    updatedAt: source.publishedAt, sourceUrls: [] })
+  return id
+}
+
+export function sourcesForTopic(topicId: string): SourceItem[] {
+  return (
+    db()
+      .prepare(
+        'SELECT s.* FROM sources s JOIN topic_sources ts ON ts.source_id = s.id WHERE ts.topic_id = ? ORDER BY s.published_at DESC, s.id ASC',
+      )
+      .all(topicId) as DbRow[]
+  ).map(sourceFromRow)
+}
+
+export function saveSource(
+  source: SourceItem,
+  rawPayload: unknown,
+  preferredTopicId?: string,
+  stableDedupe = false,
+  sensitivity = 0.24,
+  batch?: MatchCandidates,
+): { inserted: boolean; topicId: string } {
+  const database = db()
+  const label = source.sourceLabel || getAdapterById(source.platform)?.label
+  const tagsJson = JSON.stringify(detectCultureSubtags(source.title + ' ' + source.excerpt, label))
+  const contentHash = stableDedupe
+    ? hash(`${source.platform}|${source.id}|${source.url}|${source.title}`)
+    : hash(`${source.url}|${source.title}|${source.publishedAt}|${source.excerpt}`)
+  const existing =
+    (database.prepare('SELECT id FROM sources WHERE content_hash = ?').get(contentHash) as DbRow | undefined) ??
+    (database.prepare('SELECT id FROM sources WHERE id = ?').get(source.id) as DbRow | undefined)
+
+  const existingId = existing ? String(existing.id) : null
+  const effectiveSourceId = existingId ?? source.id
+
+  const existingTopicLink = existingId
+    ? (database
+        .prepare('SELECT topic_id FROM topic_sources WHERE source_id = ? LIMIT 1')
+        .get(existingId) as DbRow | undefined)
+    : undefined
+
+  const topicId =
+    preferredTopicId && database.prepare('SELECT id FROM topics WHERE id = ?').get(preferredTopicId)
+      ? preferredTopicId
+      : existingTopicLink
+        ? String(existingTopicLink.topic_id)
+        : ensureTopicForSource(source, sensitivity, batch ?? loadMatchCandidates())
+
+  if (existingId) {
+    database
+      .prepare(
+        `UPDATE sources
+         SET source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?
+         WHERE id = ?`,
+      )
+      .run(
+        label ?? null, tagsJson,
+        source.excerpt,
+        source.capturedAt ?? new Date().toISOString(),
+        source.engagementScore,
+        source.sourceRank ?? null,
+        source.heatRaw ?? null,
+        source.category ?? null,
+        source.isAiRelated ? 1 : 0,
+        JSON.stringify(source.aiTags ?? []),
+        source.networkTier ?? null,
+        JSON.stringify(rawPayload),
+        existingId,
+      )
+  } else {
+    database
+      .prepare(
+        `INSERT OR IGNORE INTO sources
+          (id, url, platform, region, detected_lang, title, excerpt, author_handle, published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload, category, is_ai_related, ai_tags_json, source_rank, heat_raw, network_tier, article_cached, source_label, culture_tags_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        source.id,
+        source.url,
+        source.platform,
+        source.region,
+        source.detectedLang ?? null,
+        source.title,
+        source.excerpt,
+        source.authorHandle ?? null,
+        source.publishedAt,
+        source.capturedAt ?? new Date().toISOString(),
+        source.engagementScore,
+        source.sentiment,
+        contentHash,
+        JSON.stringify(rawPayload),
+        source.category ?? null,
+        source.isAiRelated ? 1 : 0,
+        JSON.stringify(source.aiTags ?? []),
+        source.sourceRank ?? null,
+        source.heatRaw ?? null,
+        source.networkTier ?? null,
+        source.articleCached ? 1 : 0,
+        label ?? null, tagsJson,
+      )
+  }
+
+  database
+    .prepare('INSERT OR IGNORE INTO topic_sources(topic_id, source_id) VALUES (?, ?)')
+    .run(topicId, effectiveSourceId)
+
+  batch?.find(candidate => candidate.id === topicId)?.sourceUrls.push(source.url)
+  return { inserted: !existingId, topicId }
+}
+
+export function updateMetrics(topicId: string): void {
+  const database = db()
+  const existingTopic = database
+    .prepare('SELECT sparkline_json, category FROM topics WHERE id = ?')
+    .get(topicId) as DbRow | undefined
+  const sources = sourcesForTopic(topicId)
+  const latest = sources[0]
+  if (!latest) return
+
+  const cn = sources.filter((item) => item.region === 'cn')
+  const en = sources.filter((item) => item.region === 'en')
+  const hasCrossLang = cn.length > 0 && en.length > 0
+  const cnAvg = avg(cn)
+  const enAvg = avg(en)
+  const gap = hasCrossLang ? Math.round(Math.abs(cnAvg - enAvg) * 100) : 0
+  const heat = computeClusterHeat(sources)
+  const leadSource = hasCrossLang
+    ? [...cn].sort((a, b) => (a.sourceRank ?? 999) - (b.sourceRank ?? 999) || b.engagementScore - a.engagementScore)[0] ?? latest
+    : latest
+  const gapLabel = !hasCrossLang
+    ? '等待更多中英文信号'
+    : gap >= 25
+      ? cnAvg > enAvg
+        ? '中文偏乐观 · 英文更审慎'
+        : '英文偏乐观 · 中文更审慎'
+      : gap > 0
+        ? `中文与英文情绪差 ${gap} 分`
+        : '中英文同题共振 · 情绪接近'
+  let prevSparkline: number[] | undefined
+  try {
+    prevSparkline = existingTopic?.sparkline_json
+      ? (JSON.parse(String(existingTopic.sparkline_json)) as number[])
+      : undefined
+  } catch {
+    prevSparkline = undefined
+  }
+  const sparkline = computeSparkline(sources, prevSparkline)
+  const combinedText = sources.map((s) => `${s.title} ${s.excerpt}`).join(' ')
+  const fallbackCategory = (existingTopic?.category as SourceCategory | undefined) ?? latest.category ?? 'hot'
+  const category = inferTopicCategory(combinedText, fallbackCategory)
+  const detectedAi = detectAiCircleMetadata(combinedText, category)
+  const isAiRelated = Boolean(
+    category === 'ai' ||
+      detectedAi.isAiRelated ||
+      sources.some((s) => s.isAiRelated || s.category === 'ai'),
+  )
+  const aiTags = Array.from(
+    new Set([...detectedAi.aiTags, ...sources.flatMap((s) => s.aiTags ?? [])]),
+  )
+  const theme = categoryToDomainTheme(category)
+
+  database
+    .prepare(
+      `UPDATE topics
+       SET headline = ?, neutral_summary = ?, domain_theme = ?, culture_tags_json = ?, category = ?, is_ai_related = ?, ai_tags_json = ?, heat_index = ?, temperature_gap_score = ?, temperature_gap_label = ?, sparkline_json = ?, updated_at = ?
+       WHERE id = ?`,
+    )
+    .run(
+      leadSource.title,
+      leadSource.excerpt,
+      theme ?? null,
+      JSON.stringify([...new Set(sources.flatMap(s => s.cultureTags ?? []))]),
+      category,
+      isAiRelated ? 1 : 0,
+      JSON.stringify(aiTags),
+      heat,
+      gap,
+      gapLabel,
+      JSON.stringify(sparkline),
+      latest.publishedAt,
+      topicId,
+    )
+}
+
+function buildPlatformStances(items: SourceItem[]) {
+  if (items.length === 0) return []
+  const byPlatform = new Map<string, SourceItem[]>()
+  for (const item of items) {
+    const key = item.platform === 'rss' ? 'rss:' + item.sourceLabel : item.platform
+    const group = byPlatform.get(key) ?? []
+    group.push(item)
+    byPlatform.set(key, group)
+  }
+
+  return [...byPlatform.values()]
+    .map((group) => {
+      const lead = group[0]
+      return {
+        platform: lead.platform,
+        sourceLabel: lead.platform === 'rss' ? lead.sourceLabel : undefined,
+        region: lead.region,
+        sentimentScore: avg(group) * 0.6,
+        heatShare: (group.length / Math.max(1, items.length)) * 100,
+        stanceSummary: lead.excerpt || lead.title,
+        representativeQuotes: group.slice(0, 2).map((source) => ({
+          text: source.excerpt || source.title,
+          sourceId: source.id,
+          url: source.url,
+        })),
+      }
+    })
+    .slice(0, 5)
+}
+
+function clusterFromRow(row: DbRow): TopicCluster {
+  const sources = sourcesForTopic(String(row.id))
+  const cn = sources.filter((s) => s.region === 'cn')
+  const en = sources.filter((s) => s.region === 'en')
+  const aiTags = Array.from(
+    new Set([...parseAiTagsJson(row.ai_tags_json), ...sources.flatMap((s) => s.aiTags ?? [])]),
+  )
+  const isAiRelated = Boolean(
+    row.is_ai_related || row.category === 'ai' || sources.some((s) => s.isAiRelated || s.category === 'ai'),
+  )
+  return {
+    id: String(row.id),
+    headline: String(row.headline),
+    neutralSummary: String(row.neutral_summary),
+    domainTheme: (row.domain_theme || undefined) as TopicDomainTheme | undefined,
+    cultureTags: JSON.parse(String(row.culture_tags_json ?? '[]')),
+    category: row.category ? (String(row.category) as SourceCategory) : undefined,
+    isAiRelated,
+    ...(aiTags.length > 0 ? { aiTags } : {}),
+    tags: JSON.parse(String(row.tags_json)) as string[],
+    heatIndex: Number(row.heat_index),
+    temperatureGapScore: Number(row.temperature_gap_score),
+    temperatureGapLabel: String(row.temperature_gap_label),
+    sparkline24h: JSON.parse(String(row.sparkline_json)) as number[],
+    cnStances: buildPlatformStances(cn),
+    enStances: buildPlatformStances(en),
+    sources,
+    hasDebate: Boolean(row.has_debate),
+    hasSwarm: Boolean(row.has_swarm),
+    updatedAt: String(row.updated_at),
+  }
+}
+
+export function initializeBackend(workspacePayload?: unknown): void {
+  const database = db()
+  if (
+    workspacePayload &&
+    typeof workspacePayload === 'object' &&
+    !database.prepare('SELECT payload FROM workspace_state WHERE id = 1').get()
+  ) {
+    database
+      .prepare('INSERT INTO workspace_state(id, payload, updated_at) VALUES (1, ?, ?)')
+      .run(JSON.stringify(workspacePayload), new Date().toISOString())
+  }
+}
+
+export function readBackendWorkspace(): unknown | null {
+  const row = db().prepare('SELECT payload FROM workspace_state WHERE id = 1').get() as DbRow | undefined
+  if (!row || typeof row.payload !== 'string') return null
+  return JSON.parse(row.payload) as unknown
+}
+
+export function writeBackendWorkspace(payload: unknown): void {
+  db()
+    .prepare('INSERT OR REPLACE INTO workspace_state(id, payload, updated_at) VALUES (1, ?, ?)')
+    .run(JSON.stringify(payload), new Date().toISOString())
+}
+
+export function listBackendClusters(): TopicCluster[] {
+  return (
+    db()
+      .prepare(
+        `SELECT t.* FROM topics t
+         WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id = t.id)
+         ORDER BY t.heat_index DESC, t.updated_at DESC`,
+      )
+      .all() as DbRow[]
+  ).map(clusterFromRow)
+}
+
+export function getBackendTopicDetail(topicId: string): BackendTopicDetail | null {
+  const row = db().prepare('SELECT * FROM topics WHERE id = ?').get(topicId) as DbRow | undefined
+  if (!row) return null
+  const cluster = clusterFromRow(row)
+  return { cluster, snapshots: listBackendSnapshots(topicId), changes: listBackendChanges(topicId) }
+}
+
+export async function captureBackendSource(input: BackendCaptureInput): Promise<BackendCaptureResult> {
+  const raw = input.rawInput.trim()
+  if (!raw) return { ok: false, error: '素材内容为空' }
+  const rawUrl = input.url?.trim() || raw.match(/https?:\/\/\S+/i)?.[0]
+  const url = rawUrl ? normalizeUrl(safeUrl(rawUrl).toString()) : `manual://${hash(raw)}`
+  const title = input.title?.trim() || raw.split(/\r?\n/)[0].slice(0, 180) || '手动导入素材'
+  const excerpt = input.excerpt?.trim() || raw.replace(rawUrl ?? '', '').trim().slice(0, 1200) || title
+  const now = new Date().toISOString()
+  const lang = detectLanguage(`${title} ${excerpt}`)
+  const category = inferTopicCategory(`${title} ${excerpt}`, 'hot')
+  const aiMeta = detectAiCircleMetadata(`${title} ${excerpt}`, category)
+  const source: SourceItem = {
+    id: `src_${hash(`${url}|${title}|${excerpt}`)}`,
+    platform: 'manual',
+    region: lang === 'zh' ? 'cn' : 'en',
+    detectedLang: lang,
+    title,
+    excerpt,
+    url,
+    publishedAt: now,
+    capturedAt: now,
+    engagementScore: 0,
+    sentiment: inferSentiment(`${title} ${excerpt}`),
+    category,
+    isAiRelated: aiMeta.isAiRelated || category === 'ai',
+    aiTags: aiMeta.aiTags,
+    networkTier: lang === 'zh' ? 'cn-direct' : 'global',
+  }
+  const result = saveSource(source, { rawInput: raw, manual: true }, input.clusterId)
+  updateMetrics(result.topicId)
+  writeSnapshot(result.topicId, 'source_captured')
+  return {
+    ok: true,
+    source,
+    cluster: listBackendClusters().find((item) => item.id === result.topicId),
+  }
+}

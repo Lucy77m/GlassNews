@@ -1,0 +1,48 @@
+import type { CustomTopicRule } from '@/settings/schema'
+import { useState } from 'react'
+import { showToast } from '@/lib/toast-store'
+import { useAlertsState } from '@/lib/use-alerts'
+import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
+import { type LiquidGlassProbe } from '@/lib/liquid-glass-probe'
+import { type SettingsSectionId } from '@/settings/schema'
+import { useDesktopSettings } from '@/settings/store'
+
+type DrawerState =
+  | { kind: 'contrast'; clusterId: string }
+  | { kind: 'changelog'; clusterId: string }
+  | {
+      kind: 'interview'
+      clusterId: string
+      cohort: SwarmCohortSnapshot['cohorts'][number]
+      stepHour: number
+      activeVariables: string[]
+    }
+  | null
+
+type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
+
+export function useShellOverlays({ isCaptureWindow }: {
+  isCaptureWindow: boolean
+}) {
+  const [utilityMenuOpen, setUtilityMenuOpen] = useState(false)
+  const [topicEditor, setTopicEditor] = useState<{ scope: CustomTopicRule['scope']; rule?: CustomTopicRule } | null>(null)
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
+  const [settingsRailCollapsed, setSettingsRailCollapsed] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('appearance')
+  const [drawer, setDrawer] = useState<DrawerState>(null)
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+  const [quickCaptureOpen, setQuickCaptureOpen] = useState(isCaptureWindow)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [briefingOpen, setBriefingOpen] = useState(false)
+  const { alerts, dismissAlert, clearAlerts } = useAlertsState(showToast)
+  const [probe, setProbe] = useState<LiquidGlassProbe | null>(null)
+  return {
+    utilityMenuOpen, setUtilityMenuOpen, topicEditor, setTopicEditor, categoryMenuOpen, setCategoryMenuOpen, settingsRailCollapsed,
+    setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer,
+    commandPaletteOpen, setCommandPaletteOpen, quickCaptureOpen, setQuickCaptureOpen, exportOpen, setExportOpen, helpOpen,
+    setHelpOpen, briefingOpen, setBriefingOpen, alerts, dismissAlert, clearAlerts, probe,
+    setProbe,
+  }
+}

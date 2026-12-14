@@ -1,0 +1,458 @@
+import { customCategoryKey } from '@/lib/category-preferences'
+import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
+import type { CustomTopicRule } from '@/settings/schema'
+import { buildChannelDirectory, type ChannelDirectoryModel, type ChannelEntry } from '@/lib/channel-directory'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { showToast } from '@/lib/toast-store'
+import { useReadState } from '@/lib/use-read-state'
+import type { TopicCluster } from '@/contracts/glassnews'
+import type { TopicChange, TopicSnapshot, TopicTracking } from '@/contracts/workspace'
+import { probeLiquidGlass } from '@/lib/liquid-glass-probe'
+import { useTranslationCacheRevision } from '@/lib/translation-store'
+import { useAnimatedPresence } from '@/lib/use-animated-presence'
+import { applyKeywordFilterToClustersClient, filterCapsulesByCategory, filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
+import { getDueReviewCapsules, getEffectiveClusters, getEffectiveTracking, getTotalUnreadWatchingChanges, getUnreadChangeCountForTopic, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
+import { getPlatformAdapter } from '@/platform'
+import { formatAcceleratorForDisplay } from '@/settings/defaults'
+import { SETTINGS_SECTIONS } from '@/settings/schema'
+import { updateSessionMemory, updateSettings, useDesktopSettings } from '@/settings/store'
+import { getPaperTheme, type PaperThemeId } from '@/styles/palette'
+import { useBackendSync } from './useBackendSync'
+import { useDebateRunner } from './useDebateRunner'
+import { useShellOverlays } from './useShellOverlays'
+import { useNavigationState } from './useNavigationState'
+import { useWorkspaceHandlers } from './useWorkspaceHandlers'
+import { useGlobalShortcuts } from './useGlobalShortcuts'
+
+const EMPTY_SAVED_ARTICLES: NonNullable<ReturnType<typeof useWorkspace>['workspace']['savedArticles']> = []
+
+export function useDesktopWorkspace(isCaptureWindow: boolean) {
+  const readState = useReadState()
+  const {
+    settings,
+    hydrated,
+    storageBackend,
+    credentials,
+    shortcutStatus,
+  } = useDesktopSettings()
+  const { workspace, hydrated: workspaceHydrated, persistence } = useWorkspace()
+
+  const {
+    utilityMenuOpen, setUtilityMenuOpen, topicEditor, setTopicEditor, categoryMenuOpen, setCategoryMenuOpen, settingsRailCollapsed, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer, commandPaletteOpen, setCommandPaletteOpen, quickCaptureOpen, setQuickCaptureOpen, exportOpen, setExportOpen, helpOpen, setHelpOpen, briefingOpen, setBriefingOpen, alerts, dismissAlert, clearAlerts, probe, setProbe,
+  } = useShellOverlays({ isCaptureWindow })
+
+  const {
+    userInteractedRef, view, githubLanguage, setGitHubLanguage, githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, channelTarget, channelMode, setChannelMode, newsstandFilter, setNewsstandFilter, selectedCategory, setDomainFilter, customTopics, activeCustomTopic, domainFilter, sidebarCollapsed, rightRailCollapsed, focusMode, selectedClusterId, setSelectedClusterId, ledgerQueueFilter, setLedgerQueueFilter, ledgerQueueToken, setLedgerQueueToken, openChannelEntry, toggleChannelPin, reorderChannelPin, exitFocusMode, toggleFocusMode, navigateView, openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail, toggleSidebar, expandWorkspaceRightRail, activeAiTab,
+  } = useNavigationState({ settings, hydrated, setDrawer, setSettingsOpen })
+
+  useEffect(() => { setCategoryMenuOpen(false) }, [view, selectedCategory, setCategoryMenuOpen])
+  useEffect(() => {
+    const adapter = getPlatformAdapter()
+    if (isCaptureWindow || !adapter.desktop?.onOpenUpdateCheck) return
+    return adapter.desktop.onOpenUpdateCheck(() => {
+      setDrawer(null)
+      setSettingsSection('diagnostics')
+      setSettingsOpen(true)
+    })
+  }, [isCaptureWindow, setDrawer, setSettingsOpen, setSettingsSection])
+
+  useEffect(() => {
+    if (settingsOpen) {
+      setSettingsRailCollapsed(false)
+    }
+  }, [settingsOpen, setSettingsRailCollapsed])
+
+  const {
+    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses, backendSnapshots, backendChanges, backendSyncing, syncingAdapterId, lastSyncedAt, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds,
+  } = useBackendSync({ settings, isCaptureWindow, view })
+
+  const visibleSnapshots = useMemo<TopicSnapshot[]>(
+    () => [
+      ...workspace.snapshots,
+      ...backendSnapshots.map((snapshot) => ({ ...snapshot, version: 1 as const })),
+    ],
+    [backendSnapshots, workspace.snapshots],
+  )
+  const visibleChanges = useMemo<TopicChange[]>(
+    () => [...workspace.changes, ...backendChanges],
+    [backendChanges, workspace.changes],
+  )
+
+  const effectiveClusters = useMemo(
+    () => getEffectiveClusters(workspace, backendClusters),
+    [backendClusters, workspace],
+  )
+
+  const networkScopedClusters = useMemo(() => {
+    if (settings.sources.networkMode === 'global') return effectiveClusters
+    return effectiveClusters.flatMap(cluster => {
+      const sources = cluster.sources.filter(src => src.networkTier !== 'global' || src.platform === 'manual')
+      if (!sources.length) return []
+      if (sources.length === cluster.sources.length) return [cluster]
+      // Do not auto-translate overseas items from an earlier global session in direct mode.
+      const ids = new Set(sources.map(s => s.id))
+      const localStances = (stances: TopicCluster['cnStances']) => stances.flatMap(stance => {
+        const quotes = stance.representativeQuotes.filter(q => ids.has(q.sourceId))
+        return quotes.length ? [{ ...stance, representativeQuotes: quotes, stanceSummary: quotes[0].text }] : []
+      })
+      return [{ ...cluster, sources, headline: sources[0].title, neutralSummary: sources[0].excerpt,
+        cnStances: localStances(cluster.cnStances), enStances: localStances(cluster.enStances),
+        temperatureGapScore: 0, temperatureGapLabel: '等待更多中英文信号' }]
+    })
+  }, [effectiveClusters, settings.sources.networkMode])
+
+  const keywordFiltered = useMemo(
+    () =>
+      applyKeywordFilterToClustersClient(
+        networkScopedClusters,
+        settings.sources.mutedKeywords,
+        settings.sources.boostKeywords,
+      ),
+    [networkScopedClusters, settings.sources.boostKeywords, settings.sources.mutedKeywords],
+  )
+
+  const shouldIndexTopics = customTopics.length > 0 || Boolean(topicEditor)
+  const translationCacheRevision = useTranslationCacheRevision(shouldIndexTopics)
+  const customTopicIndex = useMemo(() => shouldIndexTopics ? buildCustomTopicIndex(keywordFiltered.visible, settings) : [],
+    [keywordFiltered.visible, settings, shouldIndexTopics, translationCacheRevision])
+  const customTopicMatches = useMemo(() => new Map(customTopics.map((rule) => [
+    customCategoryKey(rule.id), matchCustomTopic(rule, customTopicIndex),
+  ])), [customTopics, customTopicIndex])
+
+  const filteredClusters = useMemo(() => isCustomCategoryKey(domainFilter)
+    ? customTopicMatches.get(domainFilter) ?? []
+    : filterClustersByCategory(keywordFiltered.visible, domainFilter),
+  [customTopicMatches, domainFilter, keywordFiltered.visible])
+
+  const activeCluster = useMemo<TopicCluster | null>(
+    () =>
+      filteredClusters.find((c) => c.id === selectedClusterId) ??
+      filteredClusters[0] ??
+      (isCustomCategoryKey(domainFilter) ? null : keywordFiltered.visible[0]) ??
+      null,
+    [domainFilter, filteredClusters, keywordFiltered.visible, selectedClusterId],
+  )
+
+  const {
+    setBackendDebates, backendDebateRuns, setBackendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate,
+  } = useDebateRunner({ settings, activeCluster })
+
+  const filteredCapsules = useMemo(
+    () => filterCapsulesByCategory(workspace.capsules, keywordFiltered.visible, activeCustomTopic?.scope ?? (isCustomCategoryKey(domainFilter) ? 'all' : domainFilter)),
+    [workspace.capsules, keywordFiltered.visible, domainFilter, activeCustomTopic?.scope],
+  )
+
+  const effectiveTrackings = useMemo(() => {
+    const map: Record<string, TopicTracking> = {}
+    for (const item of effectiveClusters) {
+      map[item.id] = getEffectiveTracking(workspace, item.id)
+    }
+    return map
+  }, [effectiveClusters, workspace])
+
+  const unreadCountByTopic = useMemo(() => {
+    const map: Record<string, number> = {}
+    for (const item of effectiveClusters) {
+      map[item.id] = getUnreadChangeCountForTopic(workspace, item.id)
+    }
+    return map
+  }, [effectiveClusters, workspace])
+
+  const unreadWatchingCount = useMemo(
+    () => getTotalUnreadWatchingChanges(workspace),
+    [workspace],
+  )
+
+  const savedArticles = workspace.savedArticles ?? EMPTY_SAVED_ARTICLES
+  const savedUrlSet = useMemo(
+    () => new Set(savedArticles.map((item) => item.url)),
+    [savedArticles],
+  )
+
+  const dueReviewCapsules = useMemo(
+    () => getDueReviewCapsules(workspace, settings),
+    [settings, workspace],
+  )
+
+  const resolveEffectiveCluster = useCallback(
+    (id: string) =>
+      effectiveClusters.find((item) => item.id === id) ?? activeCluster,
+    [effectiveClusters, activeCluster],
+  )
+
+  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+  const captureShortcutLabel = formatAcceleratorForDisplay(
+    settings.shortcuts.globalCapture,
+    isMac,
+  )
+
+  const categoryCounts = useMemo<Record<ActiveCategoryKey, number>>(() => {
+    const counts: Record<ActiveCategoryKey, number> = {
+      all: keywordFiltered.visible.length,
+      ai: filterClustersByCategory(keywordFiltered.visible, 'ai').length,
+      hot: 0,
+      tech: 0,
+      finance: 0,
+      society: 0,
+      culture: 0,
+      sports: 0,
+    }
+    for (const c of keywordFiltered.visible) {
+      const cat = resolveClusterCategory(c)
+      if (cat !== 'ai') {
+        counts[cat] += 1
+      } else {
+        // AI 专属来源已计入 counts.ai，不重复加
+      }
+    }
+    for (const [id, matches] of customTopicMatches) counts[id] = matches.length
+    return counts
+  }, [customTopicMatches, keywordFiltered.visible])
+
+  const hasConfiguredAiProvider = useMemo(
+    () =>
+      settings.byok.providers.some(
+        (provider) =>
+          provider.enabled &&
+          (provider.kind === 'ollama' || Boolean(credentials[provider.id]?.configured)),
+      ),
+    [credentials, settings.byok.providers],
+  )
+
+  const refreshProbe = useCallback(() => {
+    setProbe(probeLiquidGlass())
+  }, [setProbe])
+
+  useEffect(() => { refreshProbe() }, [refreshProbe])
+
+  useEffect(() => {
+    if (!settingsOpen || settingsSection !== 'diagnostics') return
+    const fastTimer = window.setTimeout(refreshProbe, 120)
+    const settleTimer = window.setTimeout(refreshProbe, 480)
+    return () => {
+      window.clearTimeout(fastTimer)
+      window.clearTimeout(settleTimer)
+    }
+  }, [settingsOpen, settingsSection, refreshProbe])
+
+  const hasDrawer = drawer !== null
+  const hasBlockingModal = commandPaletteOpen || quickCaptureOpen || exportOpen || helpOpen || briefingOpen || Boolean(topicEditor)
+  const hasAnyOverlay = hasDrawer || hasBlockingModal
+
+  const settingsPresence = useAnimatedPresence(settingsOpen, 170)
+  const drawerPresence = useAnimatedPresence(drawer !== null, 170)
+  const commandPalettePresence = useAnimatedPresence(commandPaletteOpen, 160)
+  const capturePresence = useAnimatedPresence(quickCaptureOpen, 160)
+  const exportPresence = useAnimatedPresence(exportOpen, 160)
+  const helpPresence = useAnimatedPresence(helpOpen, 160)
+
+  const webViewSuppressed = utilityMenuOpen || categoryMenuOpen ||
+    settingsOpen ||
+    hasAnyOverlay ||
+    settingsPresence.mounted ||
+    drawerPresence.mounted ||
+    commandPalettePresence.mounted ||
+    capturePresence.mounted ||
+    exportPresence.mounted ||
+    helpPresence.mounted
+
+  useEffect(() => {
+    const readerWeb = getPlatformAdapter().desktop?.readerWeb
+    if (!readerWeb) return
+    if (view === 'ai_desk') {
+      void readerWeb.close()
+      return
+    }
+    // 报摊总览不留原貌网页子视图遮挡卡片墙。
+    if (view === 'channels' && channelMode === 'overview') {
+      void readerWeb.close()
+      return
+    }
+    if (webViewSuppressed) {
+      void readerWeb.setVisible(false)
+    }
+  }, [view, webViewSuppressed, channelMode])
+
+  const [lastDrawer, setLastDrawer] = useState(drawer)
+  if (drawer && drawer !== lastDrawer) setLastDrawer(drawer)
+  const activeDrawerPayload = drawer ?? (drawerPresence.mounted ? lastDrawer : null)
+
+
+  const handleDomainSelect = useCallback((category: ActiveCategoryKey) => {
+    userInteractedRef.current = true
+    setDomainFilter(category)
+    setSettingsOpen(false)
+    if (category !== 'all') {
+      const subset = isCustomCategoryKey(category) ? customTopicMatches.get(category) ?? []
+        : filterClustersByCategory(keywordFiltered.visible, category)
+      if (subset.length > 0) {
+        setSelectedClusterId((current) => subset.some((c) => c.id === current) ? current : subset[0]!.id)
+      }
+    }
+    updateSessionMemory(isCustomCategoryKey(category)
+      ? { lastCustomTopicId: category.slice('custom:'.length), lastDomain: 'all' }
+      : { lastCustomTopicId: undefined, lastDomain: category })
+  }, [customTopicMatches, keywordFiltered.visible, setDomainFilter, setSelectedClusterId, setSettingsOpen, userInteractedRef])
+
+  const openTopicEditor = useCallback((scope: CustomTopicRule['scope'], rule?: CustomTopicRule) => {
+    setTopicEditor({ scope, rule })
+  }, [setTopicEditor])
+  const closeTopicEditor = useCallback(() => setTopicEditor(null), [setTopicEditor])
+  const createTopicFromSidebar = useCallback(() => {
+    openTopicEditor(activeCustomTopic?.scope ?? (isCustomCategoryKey(domainFilter) ? 'all' : domainFilter))
+  }, [activeCustomTopic?.scope, domainFilter, openTopicEditor])
+  const saveCustomTopic = (rule: CustomTopicRule) => {
+    updateSettings((current) => {
+      const topics = current.navigation.customTopics
+      const customTopics = topics.some((item) => item.id === rule.id)
+        ? topics.map((item) => item.id === rule.id ? rule : item)
+        : [...topics, rule]
+      return { ...current, navigation: { ...current.navigation, customTopics } }
+    })
+    closeTopicEditor()
+  }
+  const getTopicActions = (id: string) => {
+    const rule = customTopics.find((item) => customCategoryKey(item.id) === id)
+    if (!rule) return []
+    return [
+      { label: '编辑专题', run: () => openTopicEditor(rule.scope, rule) },
+      { label: rule.promotedToSidebar ? '移出侧栏' : '显示在侧栏',
+        run: () => updateSettings((current) => ({ ...current, navigation: { ...current.navigation,
+          customTopics: current.navigation.customTopics.map((item) => item.id === rule.id
+            ? { ...item, promotedToSidebar: !item.promotedToSidebar } : item) } })) },
+      { label: '删除专题',
+        run: () => {
+          if (!window.confirm('删除专题「' + rule.label + '」？')) return
+          updateSettings((current) => ({ ...current, navigation: { ...current.navigation,
+            customTopics: current.navigation.customTopics.filter((item) => item.id !== rule.id) } }))
+        } },
+    ]
+  }
+
+  const handleSelectPaperTheme = (nextTheme: PaperThemeId) => {
+    updateSettings((s) => ({
+      ...s,
+      appearance: { ...s.appearance, paperTheme: nextTheme },
+    }))
+    const spec = getPaperTheme(nextTheme)
+    showToast(`已切换为「${spec.label} · ${spec.inkLabel}」`)
+  }
+
+  const effectiveRightRailCollapsed = settingsOpen ? settingsRailCollapsed : rightRailCollapsed
+  const handleToggleRightRail = () => {
+    if (settingsOpen) {
+      setSettingsRailCollapsed((c) => !c)
+    } else {
+      toggleWorkspaceRightRail()
+    }
+  }
+
+  const translationEngineReady = useMemo(() => {
+    if (settings.translation.engine === 'free-direct') {
+      return true
+    }
+    if (settings.translation.engine === 'deepl') {
+      return Boolean(credentials.deepl?.configured)
+    }
+    const slot = settings.byok.slots.translateModel
+    const provider =
+      settings.byok.providers.find((p) => p.id === slot.providerId) ?? settings.byok.providers[0]
+    if (!provider || !provider.enabled) return false
+    return provider.kind === 'ollama' || Boolean(credentials[provider.id]?.configured)
+  }, [credentials, settings])
+
+  const openTranslationSettings = useCallback(() => {
+    setDrawer(null)
+    setSettingsSection('byok')
+    setSettingsOpen(true)
+  }, [setDrawer, setSettingsOpen, setSettingsSection])
+
+  const openSourcesSettings = useCallback(() => {
+    setDrawer(null)
+    setSettingsSection('sources')
+    setSettingsOpen(true)
+  }, [setDrawer, setSettingsOpen, setSettingsSection])
+
+  const {
+    saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus, handleTogglePin, handleSaveSnapshot, runOfflineSnapshotForArticle, handleToggleSaveArticle, handleUpdateSavedArticleMeta, handleMarkArticleRead, handleCaptureSubmit,
+  } = useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, workspace, workspaceHydrated, setAiDeskTab, setDomainFilter, domainFilter, setSelectedClusterId, setQuickCaptureOpen, backendClusters, refreshBackendState, activeCluster, effectiveTrackings, resolveEffectiveCluster, navigateView, openTranslationSettings })
+  useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskTab, topicEditor, focusMode, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, setDrawer, setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, setBriefingOpen, setLedgerQueueFilter, setLedgerQueueToken, filteredClusters, activeCluster, hasAnyOverlay, exitFocusMode, toggleFocusMode, navigateView, toggleWorkspaceRightRail, toggleSidebar, handleCaptureSubmit })
+
+  const settingsSectionLabel =
+    SETTINGS_SECTIONS.find((s) => s.id === settingsSection)?.label ?? '版面与排版'
+
+  const handleExportRecoveryReport = useCallback(() => {
+    const report = [
+      'GlassNews 工作台恢复诊断报告',
+      `生成时间：${new Date().toISOString()}`,
+      `运行时：${getPlatformAdapter().runtime}`,
+      `存储后端：${getPlatformAdapter().storageBackend}`,
+      '',
+      '读取错误：',
+      persistence.recovery ?? '（未知错误）',
+      '',
+      '说明：原始存档文件保持保留，未做任何修改。桌面端“备份并重置”会将损坏文件另存为 workspace.json.bak.<时间戳> 后重建工作台。',
+    ].join('\n')
+    try {
+      const blob = new Blob([report], { type: 'text/plain;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `glassnews-recovery-${Date.now()}.txt`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+      showToast('已导出恢复诊断报告')
+    } catch {
+      showToast('导出失败，请手动记录上方错误信息')
+    }
+  }, [persistence.recovery])
+
+  const handleBackupAndReset = useCallback(() => {
+    void resetWorkspaceStore([], [])
+      .then(() => window.location.reload())
+      .catch(() => showToast('重置失败，原始存档仍已保留，请手动检查本地文件'))
+  }, [])
+
+  const activeClusterHasBilingual = Boolean(
+    activeCluster && activeCluster.cnStances.length > 0 && activeCluster.enStances.length > 0,
+  )
+
+  const channelDirectory: ChannelDirectoryModel = useMemo(
+    () => view === 'channels'
+      ? buildChannelDirectory(settings, adapterStatuses, directoryFeeds)
+      : { groups: [], entries: [], pinned: [], customSubscriptions: [] },
+    [view, settings, adapterStatuses, directoryFeeds],
+  )
+  const channels = [...channelDirectory.entries, ...channelDirectory.customSubscriptions]
+  const activeChannel: ChannelEntry | undefined = channels.find((entry) => entry.key === channelTarget?.channelKey) ?? channels.find((entry) =>
+    entry.id === (channelTarget?.platform ?? 'cls') && entry.media === channelTarget?.sourceLabel,
+  ) ?? channels.find((entry) => entry.id === channelTarget?.platform && !entry.media) ?? channels[0]
+
+  return {
+    settings, storageBackend, credentials, shortcutStatus, view, githubLanguage, setGitHubLanguage,
+    githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, setUtilityMenuOpen,
+    channelMode, setChannelMode, setNewsstandFilter, setCategoryMenuOpen, domainFilter, sidebarCollapsed, focusMode,
+    settingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer,
+    setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses,
+    backendSyncing, syncingAdapterId, lastSyncedAt, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, openChannelEntry,
+    toggleChannelPin, reorderChannelPin, syncConfiguredFeeds, activeCluster, unreadWatchingCount, savedArticles, dueReviewCapsules,
+    categoryCounts, refreshProbe, hasDrawer, hasBlockingModal, settingsPresence, exitFocusMode, navigateView,
+    toggleSidebar, handleDomainSelect, createTopicFromSidebar, getTopicActions, effectiveRightRailCollapsed, handleToggleRightRail, openSourcesSettings,
+    settingsSectionLabel, channelDirectory, activeChannel, activeAiTab, effectiveClusters, captureShortcutLabel, translationEngineReady,
+    handleCaptureSubmit, persistence, topicEditor, customTopics, rightRailCollapsed, setSelectedClusterId, briefingOpen,
+    setBriefingOpen, alerts, dismissAlert, clearAlerts, visibleSnapshots, visibleChanges, keywordFiltered,
+    customTopicIndex, filteredClusters, activeDebate, resolveEffectiveCluster, drawerPresence, commandPalettePresence, capturePresence,
+    exportPresence, helpPresence, activeDrawerPayload, toggleFocusMode, openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail,
+    closeTopicEditor, saveCustomTopic, handleSelectPaperTheme, openTranslationSettings, activeClusterHasBilingual, readState, workspaceHydrated,
+    channelTarget, newsstandFilter, syncingChannelKey, activeCustomTopic, ledgerQueueFilter, ledgerQueueToken, setBackendDebates,
+    backendDebateRuns, debateRunning, debateError, refreshChannel, customTopicMatches, runActiveDebate, filteredCapsules,
+    effectiveTrackings, unreadCountByTopic, savedUrlSet, hasConfiguredAiProvider, webViewSuppressed, openTopicEditor, expandWorkspaceRightRail,
+    saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus,
+    handleTogglePin, handleSaveSnapshot, runOfflineSnapshotForArticle, handleToggleSaveArticle, handleUpdateSavedArticleMeta, handleMarkArticleRead, handleExportRecoveryReport,
+    handleBackupAndReset,
+  }
+}
+
+export type DesktopWorkspace = ReturnType<typeof useDesktopWorkspace>
