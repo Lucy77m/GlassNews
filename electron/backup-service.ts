@@ -69,6 +69,50 @@ function redactNullableSecretText(value: string | null): string | null {
     )
 }
 
+function sanitizeBriefingPayloadJson(rawJson: string): string {
+  try {
+    const parsed = JSON.parse(rawJson) as unknown
+    if (!isPlainObject(parsed)) return '{}'
+    const cleaned = stripSecretsDeep(parsed) as Record<string, unknown>
+    if (typeof cleaned.aiPolishedLead === 'string') {
+      cleaned.aiPolishedLead = redactNullableSecretText(cleaned.aiPolishedLead) ?? ''
+    }
+    if (typeof cleaned.leadSummary === 'string') {
+      cleaned.leadSummary = redactNullableSecretText(cleaned.leadSummary) ?? ''
+    }
+    if (Array.isArray(cleaned.topTopics)) {
+      cleaned.topTopics = cleaned.topTopics.map((entry) => {
+        if (!isPlainObject(entry)) return entry
+        return {
+          ...entry,
+          ...(typeof entry.leadUrl === 'string' ? { leadUrl: sanitizeBackupUrl(entry.leadUrl) } : {}),
+        }
+      })
+    }
+    if (Array.isArray(cleaned.keywordHits)) {
+      cleaned.keywordHits = cleaned.keywordHits.map((entry) => {
+        if (!isPlainObject(entry)) return entry
+        return {
+          ...entry,
+          ...(typeof entry.url === 'string' ? { url: sanitizeBackupUrl(entry.url) } : {}),
+        }
+      })
+    }
+    if (Array.isArray(cleaned.githubReleases)) {
+      cleaned.githubReleases = cleaned.githubReleases.map((entry) => {
+        if (!isPlainObject(entry)) return entry
+        return {
+          ...entry,
+          ...(typeof entry.url === 'string' ? { url: sanitizeBackupUrl(entry.url) } : {}),
+        }
+      })
+    }
+    return JSON.stringify(cleaned)
+  } catch {
+    return '{}'
+  }
+}
+
 export interface BackupFeedRow {
   id: string
   url: string
@@ -437,7 +481,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     date_key: String(row.date_key ?? ''),
     generated_at: String(row.generated_at ?? ''),
     since_at: row.since_at == null ? null : String(row.since_at),
-    payload_json: String(row.payload_json ?? '{}'),
+    payload_json: sanitizeBriefingPayloadJson(String(row.payload_json ?? '{}')),
     ai_lead: row.ai_lead == null ? null : redactNullableSecretText(String(row.ai_lead)),
   }))
 
@@ -693,7 +737,7 @@ export function validateBackupPayload(
         generated_at:
           typeof row.generated_at === 'string' ? row.generated_at : new Date().toISOString(),
         since_at: typeof row.since_at === 'string' ? row.since_at : null,
-        payload_json: row.payload_json,
+        payload_json: sanitizeBriefingPayloadJson(row.payload_json),
         ai_lead: typeof row.ai_lead === 'string' ? redactNullableSecretText(row.ai_lead) : null,
       })
     }
@@ -933,13 +977,14 @@ export function restoreFullWorkspaceBackupPayload(
     // 6. R8 v2 tables: article_highlights, reading_progress, daily_briefings
     db.exec('DELETE FROM article_highlights')
     const insertHighlight = db.prepare(
-      `INSERT INTO article_highlights (
+      `INSERT OR REPLACE INTO article_highlights (
         id, article_url, normalized_url, article_title, platform, source_label,
         block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
         color, note, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     for (const hl of backup.data.articleHighlights) {
+      if (!hl.id.trim()) continue
       insertHighlight.run(
         hl.id,
         hl.article_url,
@@ -962,11 +1007,12 @@ export function restoreFullWorkspaceBackupPayload(
 
     db.exec('DELETE FROM reading_progress')
     const insertProgress = db.prepare(
-      `INSERT INTO reading_progress (
+      `INSERT OR REPLACE INTO reading_progress (
         normalized_url, article_url, scroll_ratio, block_index, scroll_top, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?)`,
     )
     for (const prog of backup.data.readingProgress) {
+      if (!prog.normalized_url.trim()) continue
       insertProgress.run(
         prog.normalized_url,
         prog.article_url,
@@ -979,11 +1025,12 @@ export function restoreFullWorkspaceBackupPayload(
 
     db.exec('DELETE FROM daily_briefings')
     const insertBriefing = db.prepare(
-      `INSERT INTO daily_briefings (
+      `INSERT OR REPLACE INTO daily_briefings (
         id, date_key, generated_at, since_at, payload_json, ai_lead
       ) VALUES (?, ?, ?, ?, ?, ?)`,
     )
     for (const briefing of backup.data.dailyBriefings) {
+      if (!briefing.id.trim() || !briefing.date_key.trim()) continue
       insertBriefing.run(
         briefing.id,
         briefing.date_key,

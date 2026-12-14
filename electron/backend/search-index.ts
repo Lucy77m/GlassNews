@@ -9,6 +9,7 @@ import type {
   SearchTimeRange,
 } from '../../src/contracts/r8'
 import { getDatabase, type DbRow } from './database'
+import { loadTranslationsByTextMap } from '../translation-service'
 
 export interface SearchIndexDocInput {
   docId: string
@@ -94,6 +95,10 @@ function extractSnippet(text: string, tokens: string[], maxLen = 140): string {
   return `${prefix}${clean.slice(start, end)}${suffix}`
 }
 
+function escapeLikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, '\\$&')
+}
+
 export function upsertSearchDoc(
   doc: SearchIndexDocInput,
   db: DatabaseSync = getDatabase(),
@@ -105,34 +110,114 @@ export function upsertSearchDoc(
   const translationText = (doc.translationText || '').trim().slice(0, 4_000)
   const ftsBody = translationText ? `${body}\n${translationText}`.trim() : body
 
-  db.prepare(
-    `INSERT OR REPLACE INTO search_index_docs
-     (doc_id, kind, entity_id, title, body, tags, translation_text, platform, source_label, url, published_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    doc.docId,
-    doc.kind,
-    doc.entityId,
-    title,
-    body,
-    tags,
-    translationText,
-    doc.platform ?? null,
-    doc.sourceLabel ?? null,
-    doc.url ?? null,
-    doc.publishedAt ?? null,
-    updatedAt,
-  )
+  db.exec('SAVEPOINT gn_search_doc_upsert')
+  try {
+    db.prepare(
+      `INSERT OR REPLACE INTO search_index_docs
+       (doc_id, kind, entity_id, title, body, tags, translation_text, platform, source_label, url, published_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      doc.docId,
+      doc.kind,
+      doc.entityId,
+      title,
+      body,
+      tags,
+      translationText,
+      doc.platform ?? null,
+      doc.sourceLabel ?? null,
+      doc.url ?? null,
+      doc.publishedAt ?? null,
+      updatedAt,
+    )
 
-  db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?').run(doc.docId)
-  db.prepare(
-    'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
-  ).run(doc.docId, title, ftsBody, tags)
+    db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?').run(doc.docId)
+    db.prepare(
+      'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
+    ).run(doc.docId, title, ftsBody, tags)
+    db.exec('RELEASE SAVEPOINT gn_search_doc_upsert')
+  } catch (error) {
+    db.exec('ROLLBACK TO SAVEPOINT gn_search_doc_upsert; RELEASE SAVEPOINT gn_search_doc_upsert;')
+    throw error
+  }
 }
 
 export function deleteSearchDoc(docId: string, db: DatabaseSync = getDatabase()): void {
-  db.prepare('DELETE FROM search_index_docs WHERE doc_id = ?').run(docId)
-  db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?').run(docId)
+  db.exec('SAVEPOINT gn_search_doc_delete')
+  try {
+    db.prepare('DELETE FROM search_index_docs WHERE doc_id = ?').run(docId)
+    db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?').run(docId)
+    db.exec('RELEASE SAVEPOINT gn_search_doc_delete')
+  } catch (error) {
+    db.exec('ROLLBACK TO SAVEPOINT gn_search_doc_delete; RELEASE SAVEPOINT gn_search_doc_delete;')
+    throw error
+  }
+}
+
+export function syncSavedArticlesInSearchIndex(
+  savedArticles: unknown,
+  db: DatabaseSync = getDatabase(),
+): void {
+  if (!Array.isArray(savedArticles)) return
+  const nowIso = new Date().toISOString()
+  db.exec('BEGIN')
+  try {
+    const existingRows = db
+      .prepare("SELECT doc_id FROM search_index_docs WHERE kind = 'saved'")
+      .all() as DbRow[]
+    const delFts = db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?')
+    for (const row of existingRows) {
+      if (typeof row.doc_id === 'string' && row.doc_id) {
+        delFts.run(row.doc_id)
+      }
+    }
+    db.prepare("DELETE FROM search_index_docs WHERE kind = 'saved'").run()
+
+    const insertDoc = db.prepare(
+      `INSERT OR REPLACE INTO search_index_docs
+       (doc_id, kind, entity_id, title, body, tags, translation_text, platform, source_label, url, published_at, updated_at)
+       VALUES (?, 'saved', ?, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
+    )
+    const insertFts = db.prepare(
+      'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
+    )
+    for (const raw of savedArticles) {
+      if (!raw || typeof raw !== 'object') continue
+      const saved = raw as {
+        url?: string
+        title?: string
+        excerpt?: string
+        tags?: string[]
+        note?: string
+        platform?: string
+        sourceLabel?: string
+        savedAt?: string
+      }
+      if (!saved.url || typeof saved.url !== 'string') continue
+      const docId = `saved:${saved.url}`
+      const title = (saved.title || saved.url).trim()
+      const body = [saved.note?.trim(), saved.excerpt?.trim()].filter(Boolean).join('\n').slice(0, 12_000)
+      const tags = Array.isArray(saved.tags) ? saved.tags.join(' ').trim() : ''
+      const publishedAt = saved.savedAt || nowIso
+      insertDoc.run(
+        docId,
+        saved.url,
+        title,
+        body,
+        tags,
+        saved.platform ?? null,
+        saved.sourceLabel ?? null,
+        saved.url,
+        publishedAt,
+        nowIso,
+      )
+      insertFts.run(docId, title, body, tags)
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }
 
 /**
@@ -144,7 +229,7 @@ export function rebuildSearchIndex(
   options: { translationsByText?: Map<string, string>; now?: Date } = {},
 ): SearchIndexStats {
   const nowIso = (options.now ?? new Date()).toISOString()
-  const translations = options.translationsByText
+  const translations = options.translationsByText ?? loadTranslationsByTextMap()
 
   const lookupTranslation = (text: string): string => {
     if (!translations || !text.trim()) return ''
@@ -361,13 +446,56 @@ export function rebuildSearchIndex(
         .all() as DbRow[]
       for (const row of debateRows) {
         const id = String(row.id)
-        const output = parseJsonSafe<{ summary?: string; verdict?: string }>(row.output_json, {})
+        const output = parseJsonSafe<{
+          summary?: unknown
+          verdict?: unknown
+          consensus?: unknown
+          coreDivergences?: unknown
+          branches72h?: unknown
+          messages?: unknown
+        }>(row.output_json, {})
+        const bodyParts: string[] = []
+        if (typeof output.summary === 'string' && output.summary.trim()) {
+          bodyParts.push(output.summary.trim())
+        }
+        if (typeof output.verdict === 'string' && output.verdict.trim()) {
+          bodyParts.push(output.verdict.trim())
+        }
+        if (Array.isArray(output.consensus)) {
+          for (const item of output.consensus) {
+            if (typeof item === 'string' && item.trim()) bodyParts.push(item.trim())
+          }
+        }
+        if (Array.isArray(output.coreDivergences)) {
+          for (const item of output.coreDivergences) {
+            if (typeof item === 'string' && item.trim()) bodyParts.push(item.trim())
+          }
+        }
+        if (Array.isArray(output.branches72h)) {
+          for (const branch of output.branches72h) {
+            if (!branch || typeof branch !== 'object') continue
+            const rec = branch as Record<string, unknown>
+            const line = [rec.title, rec.triggerSignal, rec.outcomeSummary]
+              .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+              .join(' ')
+            if (line) bodyParts.push(line)
+          }
+        }
+        if (Array.isArray(output.messages)) {
+          for (const msg of output.messages) {
+            if (!msg || typeof msg !== 'object') continue
+            const rec = msg as Record<string, unknown>
+            if (typeof rec.content === 'string' && rec.content.trim()) {
+              bodyParts.push(rec.content.trim())
+            }
+          }
+        }
         push({
           docId: `debate:${id}`,
           kind: 'debate',
           entityId: String(row.topic_id ?? id),
           title: String(row.headline || `研判记录 ${id}`),
-          body: [output.summary || '', output.verdict || ''].filter(Boolean).join('\n'),
+          body: bodyParts.join('\n'),
           tags: 'debate 研判',
           publishedAt: String(row.completed_at || row.started_at || nowIso),
           updatedAt: String(row.completed_at || nowIso),
@@ -507,9 +635,9 @@ export function querySearchIndex(
     const likeClauses: string[] = [...whereClauses]
     const likeParams: Array<string | number> = [...filterParams]
     for (const tok of tokens) {
-      const pattern = `%${tok.toLowerCase()}%`
+      const pattern = `%${escapeLikePattern(tok.toLowerCase())}%`
       likeClauses.push(
-        "(gn_casefold(d.title) LIKE ? OR gn_casefold(d.body) LIKE ? OR gn_casefold(d.tags) LIKE ? OR gn_casefold(d.translation_text) LIKE ?)",
+        "(gn_casefold(d.title) LIKE ? ESCAPE '\\' OR gn_casefold(d.body) LIKE ? ESCAPE '\\' OR gn_casefold(d.tags) LIKE ? ESCAPE '\\' OR gn_casefold(d.translation_text) LIKE ? ESCAPE '\\')",
       )
       likeParams.push(pattern, pattern, pattern, pattern)
     }

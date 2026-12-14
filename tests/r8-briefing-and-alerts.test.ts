@@ -148,6 +148,40 @@ describe('R8 Wave 4: Daily Briefing deterministic aggregation & persistence', ()
     expect(summaries).toHaveLength(1)
     expect(summaries[0]!.hasAiLead).toBe(true)
   })
+
+  it('reads tracked topics from workspace_state.trackings when trackedTopicIds is omitted', () => {
+    const db = createSeededDb()
+    const nowIso = '2026-04-17T08:20:00.000Z'
+    db.prepare(
+      `INSERT INTO topics (id, headline, neutral_summary, domain_theme, tags_json, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, has_debate, has_swarm, updated_at, category)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+    ).run('t-untracked', '未追踪话题', '摘要', 'ai', '[]', 50, 5, '均衡', '[1]', nowIso, 'ai')
+    db.prepare(
+      `INSERT INTO topic_changes (id, topic_id, from_snapshot_id, to_snapshot_id, kind, summary, before_value, after_value, magnitude, direction, source_ids_json, evidence_quality, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run('chg-untracked', 't-untracked', 'snap-1', 'snap-2', 'heat', '热度上涨 10%', '40', '50', 10, 'up', '[]', 'medium', nowIso)
+
+    db.prepare(`INSERT INTO workspace_state (id, payload, updated_at) VALUES (1, ?, ?)`).run(
+      JSON.stringify({
+        trackings: {
+          't-ai-1': { topicId: 't-ai-1', status: 'watching', pinned: false },
+          't-untracked': { topicId: 't-untracked', status: 'untracked', pinned: false },
+        },
+      }),
+      nowIso,
+    )
+
+    const briefing = generateDailyBriefing(
+      {
+        dateKey: '2026-04-17',
+        sinceAt: '2026-04-16T08:00:00.000Z',
+        now: new Date('2026-04-17T08:30:00.000Z'),
+      },
+      db,
+    )
+
+    expect(briefing.watchedUpdates.map((u) => u.topicId)).toEqual(['t-ai-1'])
+  })
 })
 
 describe('R8 Wave 4: Quiet hours & post-sync lightweight alerts', () => {
@@ -206,5 +240,52 @@ describe('R8 Wave 4: Quiet hours & post-sync lightweight alerts', () => {
     })
     expect(outcome.batch).not.toBeNull()
     expect(outcome.shouldNotifyDesktop).toBe(false)
+  })
+
+  it('continues emitting new keyword alerts after today briefing is already generated and includes platform metadata', () => {
+    const db = createSeededDb()
+    const morning = new Date(2026, 3, 17, 9, 0)
+    const first = evaluatePostSyncAlerts(baseSettings, {
+      sinceAt: '2026-04-16T08:00:00.000Z',
+      now: morning,
+      db,
+    })
+    expect(first.generatedBriefingDateKey).toBe('2026-04-17')
+
+    const laterIso = '2026-04-17T10:15:00.000Z'
+    db.prepare(
+      `INSERT INTO sources (id, url, platform, region, detected_lang, title, excerpt, author_handle, published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload, source_label)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      's-later',
+      'https://example.com/deepseek-v4-flash',
+      'rss',
+      'global',
+      'zh',
+      'DeepSeek 晚间快讯：新推理内核上线',
+      '延迟进一步降低',
+      null,
+      laterIso,
+      laterIso,
+      92,
+      'neutral',
+      'hash-s-later',
+      '{}',
+      'AI Daily',
+    )
+
+    const second = evaluatePostSyncAlerts(baseSettings, {
+      sinceAt: '2026-04-17T09:00:00.000Z',
+      now: new Date(2026, 3, 17, 10, 30),
+      db,
+    })
+    expect(second.generatedBriefingDateKey).toBeUndefined()
+    expect(second.batch).not.toBeNull()
+    const kwAlert = second.batch!.items.find(
+      (item) => item.kind === 'boost-keyword' && item.targetUrl === 'https://example.com/deepseek-v4-flash',
+    )
+    expect(kwAlert).toBeDefined()
+    expect(kwAlert?.targetPlatform).toBe('rss')
+    expect(kwAlert?.targetSourceLabel).toBe('AI Daily')
   })
 })

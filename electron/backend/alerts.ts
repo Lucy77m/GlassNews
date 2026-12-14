@@ -174,34 +174,35 @@ export function evaluatePostSyncAlerts(
     generatedBriefingDateKey = dateKey
   }
 
-  // Evaluate candidates against a fresh read-only snapshot (never persists an unscheduled briefing)
-  const snapshot =
-    todayBriefing ??
-    generateDailyBriefing(
-      {
-        dateKey,
-        sinceAt: options.sinceAt,
-        maxTopics: settings.briefing.maxTopics,
-        boostKeywords: settings.boostKeywords,
-        trackedTopicIds: settings.trackedTopicIds,
-        now,
-        persist: false,
-      },
-      db,
-    )
+  // Always evaluate rule hits against a fresh read-only snapshot so newly synced items
+  // after today's briefing was generated still trigger keyword/watched/release alerts.
+  const snapshot = generatedBriefingDateKey && todayBriefing
+    ? todayBriefing
+    : generateDailyBriefing(
+        {
+          dateKey,
+          sinceAt: options.sinceAt,
+          maxTopics: settings.briefing.maxTopics,
+          boostKeywords: settings.boostKeywords,
+          trackedTopicIds: settings.trackedTopicIds,
+          now,
+          persist: false,
+        },
+        db,
+      )
 
   const candidates: AlertItem[] = []
 
-  if (generatedBriefingDateKey && settings.reminders.dailyBriefingAlerts) {
+  if (generatedBriefingDateKey && todayBriefing && settings.reminders.dailyBriefingAlerts) {
     const id = `daily-briefing:${generatedBriefingDateKey}`
     if (!seenAlertIds.has(id)) {
       candidates.push({
         id,
         kind: 'daily-briefing',
         title: `今日速览已生成 · ${generatedBriefingDateKey}`,
-        subtitle: snapshot.leadSummary,
+        subtitle: todayBriefing.leadSummary,
         targetView: 'briefing',
-        targetId: snapshot.id,
+        targetId: todayBriefing.id,
         createdAt,
       })
     }
@@ -220,6 +221,8 @@ export function evaluatePostSyncAlerts(
         targetView: hit.topicId ? 'realtime' : 'channels',
         targetId: hit.topicId,
         targetUrl: hit.url,
+        targetPlatform: hit.platform,
+        targetSourceLabel: hit.sourceLabel,
         createdAt,
       })
     }

@@ -22,7 +22,7 @@ import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { readAndCacheArticle } from './article-reader'
 import { getDatabase, type DbRow } from './database'
 import { safeImageUrl } from './image-proxy'
-import type { FetchLike } from './net-client'
+import { getBackendFetch, type FetchLike } from './net-client'
 
 export const MAX_OFFLINE_IMAGE_BYTES = 2 * 1024 * 1024
 export const MAX_OFFLINE_IMAGES_PER_ARTICLE = 12
@@ -179,7 +179,7 @@ export async function downloadOfflineMediaImage(
     }
   }
 
-  const fetcher = options.fetcher ?? (globalThis.fetch as unknown as FetchLike)
+  const fetcher = options.fetcher ?? getBackendFetch()
   const timeoutMs = options.timeoutMs ?? 15_000
 
   try {

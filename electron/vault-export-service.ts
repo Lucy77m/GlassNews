@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
@@ -169,8 +170,17 @@ export function extractFrontmatterGlassnewsId(markdown: string): string | null {
 
 function writeFileAtomically(filePath: string, content: string): void {
   const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
-  writeFileSync(tmpPath, content, 'utf8')
-  renameSync(tmpPath, filePath)
+  try {
+    writeFileSync(tmpPath, content, 'utf8')
+    renameSync(tmpPath, filePath)
+  } catch (error) {
+    try {
+      rmSync(tmpPath, { force: true })
+    } catch {
+      // Ignore temp cleanup failure
+    }
+    throw error
+  }
 }
 
 function resolveKindSubdir(kind: VaultExportKind, vault: VaultExportConfig): string {

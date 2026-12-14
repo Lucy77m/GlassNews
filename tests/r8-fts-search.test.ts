@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,8 +16,10 @@ import {
   getSearchIndexStats,
   querySearchIndex,
   rebuildSearchIndex,
+  syncSavedArticlesInSearchIndex,
   upsertSearchDoc,
 } from '../electron/backend/search-index'
+import { loadTranslationsByTextMap } from '../electron/translation-service'
 
 function createSeededSearchDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
@@ -250,5 +253,137 @@ describe('R8 Wave 5: SQLite FTS5 trigram hybrid search', () => {
     deleteSearchDoc('highlight:hl-inc', db)
     const afterDelete = querySearchIndex({ query: '逻辑量子比特', scope: 'highlights' }, db)
     expect(afterDelete.hits.length).toBe(0)
+  })
+
+  it('hydrates translations.json into FTS5 rebuild, indexes real debate-parser output, and syncs saved articles', () => {
+    const db = createSeededSearchDb()
+    const recentIso = new Date().toISOString()
+
+    // Insert real debate-parser.ts structured output
+    db.prepare(
+      `INSERT INTO debate_runs (id, topic_id, provider_id, provider_kind, model, status, started_at, completed_at, output_json)
+       VALUES (?, ?, 'test-p', 'openai', 'test-m', 'completed', ?, ?, ?)`,
+    ).run(
+      'deb-real',
+      't-1',
+      recentIso,
+      recentIso,
+      JSON.stringify({
+        messages: [
+          {
+            observerRole: 'economist',
+            observerName: '经济观察员',
+            stanceTag: '谨慎乐观',
+            content: '算力租赁市场出现结构性分化',
+            citedSourceIds: ['s-1'],
+            round: 1,
+          },
+        ],
+        consensus: ['端云协同推理将成为下半年主线'],
+        coreDivergences: ['企业级私有化部署付费周期存在分歧'],
+        branches72h: [
+          {
+            title: '云厂商跟进降价',
+            probabilityRange: '55%-65%',
+            triggerSignal: '头部API公布新阶梯报价',
+            outcomeSummary: '中游应用毛利率短期抬升',
+          },
+        ],
+      }),
+    )
+
+    // Write a temporary translations.json with duplicate sourceText (newer lastAccessedAt wins)
+    const dir = mkdtempSync(join(tmpdir(), 'glassnews-r8-tr-'))
+    try {
+      const trPath = join(dir, 'translations.json')
+      writeFileSync(
+        trPath,
+        JSON.stringify({
+          version: 1,
+          updatedAt: Date.now(),
+          entries: {
+            oldKey: {
+              sourceText: 'DeepSeek Reasoning Benchmark Analysis',
+              translatedText: '旧版翻译文本',
+              lastAccessedAt: 1000,
+              createdAt: 1000,
+            },
+            newKey: {
+              sourceText: 'DeepSeek Reasoning Benchmark Analysis',
+              translatedText: '深度求索推理基准横向测评',
+              lastAccessedAt: 5000,
+              createdAt: 2000,
+            },
+          },
+        }),
+        'utf8',
+      )
+
+      const trMap = loadTranslationsByTextMap(trPath)
+      expect(trMap.get('DeepSeek Reasoning Benchmark Analysis')).toBe('深度求索推理基准横向测评')
+
+      rebuildSearchIndex(db, { translationsByText: trMap })
+
+      const trRes = querySearchIndex({ query: '深度求索推理基准' }, db)
+      expect(trRes.mode).toBe('fts5')
+      expect(trRes.hits.some((h) => h.kind === 'source' && h.entityId === 's-1' && h.matchedTranslation)).toBe(true)
+
+      const debateRes = querySearchIndex({ query: '端云协同推理' }, db)
+      expect(debateRes.hits.some((h) => h.kind === 'debate' && h.docId === 'debate:deb-real')).toBe(true)
+
+      const branchRes = querySearchIndex({ query: '头部API公布新阶梯报价' }, db)
+      expect(branchRes.hits.some((h) => h.kind === 'debate' && h.docId === 'debate:deb-real')).toBe(true)
+
+      // Incremental savedArticles sync: replace old saved article with a new one
+      syncSavedArticlesInSearchIndex(
+        [
+          {
+            url: 'https://example.com/new-saved-guide',
+            title: '边缘端编译器优化实战',
+            excerpt: '针对 ARM 端侧的量化算子融合指南',
+            tags: ['编译器'],
+            note: '下周复现测试',
+            platform: 'rss',
+            sourceLabel: '系统周刊',
+            savedAt: recentIso,
+          },
+        ],
+        db,
+      )
+
+      const newSavedRes = querySearchIndex({ query: '边缘端编译器优化', scope: 'saved' }, db)
+      expect(newSavedRes.hits).toHaveLength(1)
+      const oldSavedRes = querySearchIndex({ query: '本地知识库与离线阅读', scope: 'saved' }, db)
+      expect(oldSavedRes.hits).toHaveLength(0)
+
+      // LIKE wildcard characters (% and _) must be escaped literally
+      const pctRes = querySearchIndex({ query: '%' }, db)
+      expect(pctRes.mode).toBe('like')
+      expect(pctRes.hits).toHaveLength(0)
+
+      const underRes = querySearchIndex({ query: '_' }, db)
+      expect(underRes.mode).toBe('like')
+      expect(underRes.hits).toHaveLength(0)
+
+      // SAVEPOINT-wrapped upsert/delete must work cleanly inside an outer transaction
+      db.exec('BEGIN')
+      upsertSearchDoc(
+        {
+          docId: 'highlight:hl-tx',
+          kind: 'highlight',
+          entityId: 'hl-tx',
+          title: 'Nested Tx Test',
+          body: 'Savepoint atomicity check',
+          tags: '',
+          publishedAt: recentIso,
+        },
+        db,
+      )
+      deleteSearchDoc('highlight:hl-tx', db)
+      db.exec('COMMIT')
+      expect(querySearchIndex({ query: 'Savepoint' }, db).hits).toHaveLength(0)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

@@ -156,6 +156,47 @@ export function readStoredTranslationCache(): unknown {
   }
 }
 
+/**
+ * Build a read-only map of `sourceText.trim() -> translatedText.trim()` from the
+ * persisted translation cache so local FTS5 search can match translated titles/excerpts.
+ */
+export function loadTranslationsByTextMap(customFilePath?: string): Map<string, string> {
+  const result = new Map<string, string>()
+  let filePath = customFilePath?.trim()
+  if (!filePath) {
+    try {
+      filePath = getTranslationsPath()
+    } catch {
+      return result
+    }
+  }
+  if (!filePath || !existsSync(filePath)) return result
+  try {
+    const raw = JSON.parse(readFileSync(filePath, 'utf8')) as unknown
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return result
+    const entries = (raw as { entries?: unknown }).entries
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return result
+
+    const timestamps = new Map<string, number>()
+    for (const value of Object.values(entries as Record<string, unknown>)) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+      const entry = value as Record<string, unknown>
+      const sourceText = typeof entry.sourceText === 'string' ? entry.sourceText.trim() : ''
+      const translatedText = typeof entry.translatedText === 'string' ? entry.translatedText.trim() : ''
+      if (!sourceText || !translatedText) continue
+      const ts = Date.parse(String(entry.lastAccessedAt ?? entry.createdAt ?? '')) || 0
+      const prevTs = timestamps.get(sourceText)
+      if (prevTs === undefined || ts >= prevTs) {
+        result.set(sourceText, translatedText)
+        timestamps.set(sourceText, ts)
+      }
+    }
+  } catch {
+    // Non-fatal: never block search index rebuild if translation cache is unreadable
+  }
+  return result
+}
+
 export function writeStoredTranslationCache(data: unknown): Promise<void> {
   return writeAtomicFile(getTranslationsPath(), () => JSON.stringify(pruneDiskCache(data)))
 }

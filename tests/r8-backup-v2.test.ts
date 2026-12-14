@@ -210,4 +210,71 @@ describe('R8 Wave 6: Backup v2 export/restore & v1 backward compatibility', () =
 
     dst.db.close()
   })
+
+  it('redacts secrets inside daily_briefings.payload_json and handles duplicate normalized_url collisions on restore', () => {
+    const src = setupUserData('glassnews-r8-v2-redact-src-')
+    dirsToCleanup.push(src.dir)
+    const nowIso = '2026-12-14T11:00:00.000Z'
+
+    // Two reading_progress rows that collide on normalized_url once sensitive query params are stripped
+    src.db
+      .prepare(
+        `INSERT INTO reading_progress (normalized_url, article_url, scroll_ratio, block_index, scroll_top, updated_at)
+         VALUES (?, ?, 0.25, 1, 200, ?)`,
+      )
+      .run('https://example.com/post?token=secretA', 'https://example.com/post?token=secretA', nowIso)
+    src.db
+      .prepare(
+        `INSERT INTO reading_progress (normalized_url, article_url, scroll_ratio, block_index, scroll_top, updated_at)
+         VALUES (?, ?, 0.85, 6, 980, ?)`,
+      )
+      .run('https://example.com/post?token=secretB', 'https://example.com/post?token=secretB', nowIso)
+
+    // daily_briefings with secrets inside payload_json
+    const briefingPayload = {
+      id: 'briefing:2026-12-14',
+      dateKey: '2026-12-14',
+      leadSummary: '导语含 Bearer leak_lead_987654321',
+      aiPolishedLead: '润色导语含 sk-briefing1234567890abcd',
+      topTopics: [{ topicId: 't-1', headline: '话题', leadUrl: 'https://example.com/top?api_key=leakTop999&id=1' }],
+      keywordHits: [{ keyword: 'AI', title: '新闻', url: 'https://example.com/kw?token=leakKw888' }],
+      githubReleases: [{ repoName: 'org/repo', releaseTitle: 'v1', url: 'https://github.com/org/repo/releases?access_token=leakGh777' }],
+    }
+    src.db
+      .prepare(
+        `INSERT INTO daily_briefings (id, date_key, generated_at, since_at, payload_json, ai_lead)
+         VALUES ('br-redact', '2026-12-14', ?, NULL, ?, NULL)`,
+      )
+      .run(nowIso, JSON.stringify(briefingPayload))
+
+    const backupPath = join(src.dir, 'backup-v2-redact.json')
+    const exportRes = exportFullWorkspaceBackupToFile(backupPath, src.db)
+    expect(exportRes.ok).toBe(true)
+
+    const backup = buildFullWorkspaceBackup(src.db)
+    const serialized = JSON.stringify(backup)
+    expect(serialized).not.toContain('secretA')
+    expect(serialized).not.toContain('secretB')
+    expect(serialized).not.toContain('leak_lead_987654321')
+    expect(serialized).not.toContain('sk-briefing1234567890abcd')
+    expect(serialized).not.toContain('leakTop999')
+    expect(serialized).not.toContain('leakKw888')
+    expect(serialized).not.toContain('leakGh777')
+    src.db.close()
+
+    const dst = setupUserData('glassnews-r8-v2-redact-dst-')
+    dirsToCleanup.push(dst.dir)
+    const restoreRes = restoreFullWorkspaceBackupFromFile(backupPath, { dbInstance: dst.db })
+    expect(restoreRes.ok).toBe(true)
+
+    const rows = dst.db.prepare('SELECT normalized_url, scroll_ratio FROM reading_progress').all() as Array<{
+      normalized_url: string
+      scroll_ratio: number
+    }>
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.normalized_url).toBe('https://example.com/post')
+    expect(rows[0]?.scroll_ratio).toBe(0.85)
+
+    dst.db.close()
+  })
 })

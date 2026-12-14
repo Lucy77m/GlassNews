@@ -267,6 +267,16 @@ export function DailyBriefingModal({
                     <button
                       type="button"
                       onClick={() => {
+                        if (alert.targetView === 'briefing') {
+                          const targetDate = alert.targetId?.startsWith('briefing:')
+                            ? alert.targetId.slice('briefing:'.length)
+                            : undefined
+                          if (targetDate && targetDate !== selectedDate) {
+                            void loadBriefing(targetDate)
+                          }
+                          onDismissAlert(alert.id)
+                          return
+                        }
                         onJumpAlert(alert)
                         onClose()
                       }}

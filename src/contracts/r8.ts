@@ -184,6 +184,8 @@ export interface AlertItem {
   targetView: 'realtime' | 'channels' | 'github' | 'watchlist' | 'briefing'
   targetId?: string
   targetUrl?: string
+  targetPlatform?: string
+  targetSourceLabel?: string
   createdAt: string
 }
 

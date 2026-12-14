@@ -288,10 +288,14 @@ function ArticleBlockRenderer({
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
 }) {
-  const renderText = (raw: string, spans: FindMatchSpan[] = findSpans) => (
+  const renderText = (
+    raw: string,
+    spans: FindMatchSpan[] = findSpans,
+    itemHighlights: ArticleHighlight[] = highlights,
+  ) => (
     <AnnotatedText
       text={decodeDisplayEntities(raw)}
-      highlights={highlights}
+      highlights={itemHighlights}
       findSpans={spans}
       flashHighlightId={flashHighlightId}
       onClickHighlight={onClickHighlight}
@@ -316,6 +320,8 @@ function ArticleBlockRenderer({
               settings={settings}
               variant="title"
               compact
+              renderOriginal={(raw) => renderText(raw)}
+              renderTranslated={(raw) => renderText(raw, [])}
               onOpenSettings={onOpenTranslationSettings}
               onToast={onToast}
             />
@@ -340,6 +346,8 @@ function ArticleBlockRenderer({
             settings={settings}
             variant="title"
             compact
+            renderOriginal={(raw) => renderText(raw)}
+            renderTranslated={(raw) => renderText(raw, [])}
             onOpenSettings={onOpenTranslationSettings}
             onToast={onToast}
           />
@@ -361,6 +369,8 @@ function ArticleBlockRenderer({
             contextHeadline={articleTitle}
             settings={settings}
             variant="excerpt"
+            renderOriginal={(raw) => renderText(raw)}
+            renderTranslated={(raw) => renderText(raw, [])}
             onOpenSettings={onOpenTranslationSettings}
             onToast={onToast}
           />
@@ -392,6 +402,8 @@ function ArticleBlockRenderer({
             settings={settings}
             variant="quote"
             compact
+            renderOriginal={(raw) => renderText(raw)}
+            renderTranslated={(raw) => renderText(raw, [])}
             onOpenSettings={onOpenTranslationSettings}
             onToast={onToast}
           />
@@ -404,6 +416,14 @@ function ArticleBlockRenderer({
 
   if (block.type === 'list') {
     const ListTag = block.ordered ? 'ol' : 'ul'
+    let cursor = 0
+    const itemBounds = block.items.map((item) => {
+      const decoded = decodeDisplayEntities(item)
+      const start = cursor
+      const end = start + decoded.length
+      cursor = end + 1
+      return { decoded, start, end }
+    })
     return (
       <ListTag
         data-block-index={blockIndex}
@@ -412,11 +432,31 @@ function ArticleBlockRenderer({
           block.ordered ? 'list-decimal' : 'list-disc',
         )}
       >
-        {block.items.map((item, idx) => (
-          <li key={`${idx}-${item.slice(0, 16)}`}>
-            {renderText(item, listFindSpans?.get(idx) ?? [])}
-          </li>
-        ))}
+        {block.items.map((item, idx) => {
+          const bound = itemBounds[idx]!
+          const scopedHighlights: ArticleHighlight[] = []
+          for (const hl of highlights) {
+            if (hl.startOffset >= bound.start && hl.endOffset <= bound.end) {
+              scopedHighlights.push({
+                ...hl,
+                startOffset: hl.startOffset - bound.start,
+                endOffset: hl.endOffset - bound.start,
+              })
+            } else {
+              const matchedAnyBound = itemBounds.some(
+                (b) => hl.startOffset >= b.start && hl.endOffset <= b.end,
+              )
+              if (!matchedAnyBound && bound.decoded.includes(hl.quoteText)) {
+                scopedHighlights.push(hl)
+              }
+            }
+          }
+          return (
+            <li key={`${idx}-${item.slice(0, 16)}`} data-list-item-index={idx}>
+              {renderText(item, listFindSpans?.get(idx) ?? [], scopedHighlights)}
+            </li>
+          )
+        })}
       </ListTag>
     )
   }
@@ -1044,19 +1084,47 @@ export function ArticleReaderPane({
     const endBlock = endNode?.closest<HTMLElement>('[data-block-index]')
     if (!startBlock || !endBlock || startBlock !== endBlock) return
 
+    const startRole = startNode?.closest<HTMLElement>('[data-bilingual-role]')
+    const endRole = endNode?.closest<HTMLElement>('[data-bilingual-role]')
+    if (
+      startRole?.dataset.bilingualRole === 'controls' ||
+      endRole?.dataset.bilingualRole === 'controls' ||
+      startRole !== endRole
+    ) {
+      return
+    }
+
+    const startListItem = startNode?.closest<HTMLElement>('[data-list-item-index]')
+    const endListItem = endNode?.closest<HTMLElement>('[data-list-item-index]')
+    if (startListItem !== endListItem) return
+
     const blockIndex = Number(startBlock.dataset.blockIndex)
     if (!Number.isFinite(blockIndex)) return
 
+    const anchorEl = startRole ?? startListItem ?? startBlock
     const preRange = document.createRange()
-    preRange.selectNodeContents(startBlock)
+    preRange.selectNodeContents(anchorEl)
     preRange.setEnd(range.startContainer, range.startOffset)
     const rawStartOffset = preRange.toString().length
     const leadingTrim = rawQuote.length - rawQuote.trimStart().length
-    const startOffset = rawStartOffset + leadingTrim
+    const localStartOffset = rawStartOffset + leadingTrim
+    const localEndOffset = localStartOffset + trimmed.length
+    const fullText = anchorEl.textContent ?? ''
+    const prefixText = fullText.slice(Math.max(0, localStartOffset - 32), localStartOffset)
+    const suffixText = fullText.slice(localEndOffset, Math.min(fullText.length, localEndOffset + 32))
+
+    let itemBaseOffset = 0
+    if (startListItem) {
+      const listItemIndex = Number(startListItem.dataset.listItemIndex)
+      const activeBlock = doc.blocks[blockIndex]
+      if (activeBlock?.type === 'list' && Number.isFinite(listItemIndex)) {
+        for (let i = 0; i < listItemIndex && i < activeBlock.items.length; i++) {
+          itemBaseOffset += decodeDisplayEntities(activeBlock.items[i] ?? '').length + 1
+        }
+      }
+    }
+    const startOffset = itemBaseOffset + localStartOffset
     const endOffset = startOffset + trimmed.length
-    const fullText = startBlock.textContent ?? ''
-    const prefixText = fullText.slice(Math.max(0, startOffset - 32), startOffset)
-    const suffixText = fullText.slice(endOffset, Math.min(fullText.length, endOffset + 32))
 
     const rect = range.getBoundingClientRect()
     const rootRect = articleRootRef.current?.getBoundingClientRect()

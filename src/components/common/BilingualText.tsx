@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Languages, Loader2, RefreshCw, Sparkles } from 'lucide-react'
 import type { TranslationEngineKind, TranslationUnitInput } from '@/contracts/translation'
 import { needsTranslation } from '@/lib/translation-lang'
@@ -21,6 +21,8 @@ type BilingualTextProps = {
   compact?: boolean
   inline?: boolean
   onRead?: () => void
+  renderOriginal?: (text: string) => ReactNode
+  renderTranslated?: (text: string) => ReactNode
 }
 
 export function BilingualText({
@@ -37,6 +39,8 @@ export function BilingualText({
   compact = false,
   inline,
   onRead,
+  renderOriginal,
+  renderTranslated,
 }: BilingualTextProps) {
   const { entry, pending, error, mode } = useTranslationKeySnapshot(text, settings)
   const original = decodeDisplayEntities(text)
@@ -74,13 +78,14 @@ export function BilingualText({
   if (!translatable) {
     return (
       <span
+        data-bilingual-role="original"
         className={cn(
           primaryClass,
           variant === 'quote' && quoteWrap && 'font-quote italic',
           className,
         )}
       >
-        {formattedOriginal}
+        {renderOriginal ? renderOriginal(formattedOriginal) : formattedOriginal}
       </span>
     )
   }
@@ -127,10 +132,13 @@ export function BilingualText({
     if (mode === 'original' && !revealTranslationInline) {
       return (
         <div className={cn('space-y-1.5', className)}>
-          <div className={cn(primaryClass, variant === 'quote' && 'font-quote italic')}>
-            {formattedOriginal}
+          <div
+            data-bilingual-role="original"
+            className={cn(primaryClass, variant === 'quote' && 'font-quote italic')}
+          >
+            {renderOriginal ? renderOriginal(formattedOriginal) : formattedOriginal}
           </div>
-          <div className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
+          <div data-bilingual-role="controls" className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
             <button
               type="button"
               onClick={(e) => {
@@ -152,20 +160,23 @@ export function BilingualText({
 
     return (
       <div className={cn(compact ? 'space-y-1' : 'space-y-1.5', className)}>
-        <div className={primaryClass}>{formattedTranslated}</div>
+        <div data-bilingual-role="translated" className={primaryClass}>
+          {renderTranslated ? renderTranslated(formattedTranslated) : formattedTranslated}
+        </div>
 
         {showOriginalBelow && (
           <div
+            data-bilingual-role="original"
             className={cn(
               'border-l-2 border-[var(--rule-strong)] pl-2.5',
               originalMutedClass,
             )}
           >
-            {formattedOriginal}
+            {renderOriginal ? renderOriginal(formattedOriginal) : formattedOriginal}
           </div>
         )}
 
-        <div className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
+        <div data-bilingual-role="controls" className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
           <span className="rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5">
             {provenanceLabel}
           </span>

@@ -1913,13 +1913,22 @@ export default function App() {
                 navigateView('realtime')
               }}
               onJumpAlert={(alert) => {
+                if (alert.targetView === 'briefing') return
                 if (alert.targetView === 'watchlist') {
                   if (alert.targetId) setSelectedClusterId(alert.targetId)
                   navigateView('watchlist')
                 } else if (alert.targetView === 'github') {
                   navigateView('github')
                 } else if (alert.targetView === 'channels') {
-                  navigateView('channels')
+                  if (alert.targetUrl) {
+                    openChannelsAt(
+                      alert.targetPlatform as Platform | undefined,
+                      alert.targetUrl,
+                      alert.targetSourceLabel,
+                    )
+                  } else {
+                    navigateView('channels')
+                  }
                 } else if (alert.targetId) {
                   setSelectedClusterId(alert.targetId)
                   navigateView('realtime')

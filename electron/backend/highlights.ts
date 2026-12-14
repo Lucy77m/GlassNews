@@ -11,6 +11,10 @@ import { getDatabase, type DbRow } from './database'
 
 const VALID_COLORS = new Set<HighlightColor>(['amber', 'pine', 'vermilion'])
 
+function escapeLikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, '\\$&')
+}
+
 function sanitizeColor(value: unknown): HighlightColor {
   return typeof value === 'string' && VALID_COLORS.has(value as HighlightColor)
     ? (value as HighlightColor)
@@ -68,9 +72,9 @@ export function listHighlights(
 
   const trimmedQuery = filter?.query?.trim()
   if (trimmedQuery) {
-    const pattern = `%${trimmedQuery.toLowerCase()}%`
+    const pattern = `%${escapeLikePattern(trimmedQuery.toLowerCase())}%`
     where.push(
-      '(gn_casefold(quote_text) LIKE ? OR gn_casefold(note) LIKE ? OR gn_casefold(article_title) LIKE ?)',
+      "(gn_casefold(quote_text) LIKE ? ESCAPE '\\' OR gn_casefold(note) LIKE ? ESCAPE '\\' OR gn_casefold(article_title) LIKE ? ESCAPE '\\')",
     )
     params.push(pattern, pattern, pattern)
   }

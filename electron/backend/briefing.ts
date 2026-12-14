@@ -42,9 +42,32 @@ function readTrackedTopicIdsFromWorkspace(db: DatabaseSync): string[] {
     .prepare('SELECT payload FROM workspace_state WHERE id = 1')
     .get() as DbRow | undefined
   if (!row || typeof row.payload !== 'string') return []
-  const parsed = parseJsonSafe<{ trackedTopicIds?: unknown }>(row.payload, {})
-  if (!Array.isArray(parsed.trackedTopicIds)) return []
-  return parsed.trackedTopicIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+  const parsed = parseJsonSafe<{
+    trackings?: Record<string, unknown>
+    trackedTopicIds?: unknown
+  }>(row.payload, {})
+
+  const ids = new Set<string>()
+  if (parsed.trackings && typeof parsed.trackings === 'object' && !Array.isArray(parsed.trackings)) {
+    for (const [key, value] of Object.entries(parsed.trackings)) {
+      if (!value || typeof value !== 'object') continue
+      const item = value as Record<string, unknown>
+      const status = typeof item.status === 'string' ? item.status : 'untracked'
+      const pinned = item.pinned === true
+      if (status !== 'untracked' || pinned) {
+        const topicId = typeof item.topicId === 'string' && item.topicId.trim() ? item.topicId.trim() : key.trim()
+        if (topicId) ids.add(topicId)
+      }
+    }
+  }
+  if (Array.isArray(parsed.trackedTopicIds)) {
+    for (const id of parsed.trackedTopicIds) {
+      if (typeof id === 'string' && id.trim()) {
+        ids.add(id.trim())
+      }
+    }
+  }
+  return Array.from(ids)
 }
 
 function buildDeterministicLeadSummary(params: {

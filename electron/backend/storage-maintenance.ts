@@ -34,6 +34,8 @@ export interface StoragePruneResult {
   deletedArticleCache: number
   deletedGithubCache: number
   deletedReadItems: number
+  deletedDailyBriefings?: number
+  deletedReadingProgress?: number
   freedBytes: number
   executedAt: string
 }
@@ -349,6 +351,8 @@ export function pruneExpiredData(
       deletedArticleCache: 0,
       deletedGithubCache: 0,
       deletedReadItems: 0,
+      deletedDailyBriefings: 0,
+      deletedReadingProgress: 0,
       freedBytes: Math.max(0, beforeBytes - afterBytes),
       executedAt,
     }
@@ -365,6 +369,8 @@ export function pruneExpiredData(
   let deletedArticleCache = 0
   let deletedGithubCache = 0
   let deletedReadItems = 0
+  let deletedDailyBriefings = 0
+  let deletedReadingProgress = 0
 
   db.exec('BEGIN')
   try {
@@ -455,6 +461,64 @@ export function pruneExpiredData(
       // read_items table may not exist in older test schemas
     }
 
+    // 6. R8: Prune daily_briefings older than max(retentionDays, 90) days
+    try {
+      const briefingRes = db
+        .prepare('DELETE FROM daily_briefings WHERE generated_at < ?')
+        .run(readCutoffIso)
+      deletedDailyBriefings += Number(briefingRes.changes ?? 0)
+    } catch {
+      // daily_briefings table may not exist in older test schemas
+    }
+
+    // 7. R8: Prune unprotected reading_progress older than max(retentionDays, 90) days
+    try {
+      const expiredProgress = db
+        .prepare('SELECT normalized_url, article_url FROM reading_progress WHERE updated_at < ?')
+        .all(readCutoffIso) as DbRow[]
+      const deleteProgressStmt = db.prepare('DELETE FROM reading_progress WHERE normalized_url = ?')
+      for (const row of expiredProgress) {
+        const normUrl = String(row.normalized_url ?? '')
+        const rawUrl = String(row.article_url ?? '')
+        if (!normUrl) continue
+        if (
+          hasProtectedUrl(protectedEntities.urls, normUrl) ||
+          hasProtectedUrl(protectedEntities.urls, rawUrl) ||
+          hasProtectedUrl(survivingSourceUrls, normUrl)
+        ) {
+          continue
+        }
+        const res = deleteProgressStmt.run(normUrl)
+        deletedReadingProgress += Number(res.changes ?? 0)
+      }
+    } catch {
+      // reading_progress table may not exist in older test schemas
+    }
+
+    // 8. R8: Remove orphaned search_index rows for pruned sources/topics/articles
+    if (deletedSources > 0 || deletedTopics > 0 || deletedArticleCache > 0) {
+      try {
+        const orphanDocs = db
+          .prepare(
+            `SELECT doc_id FROM search_index_docs
+             WHERE (kind = 'source' AND entity_id NOT IN (SELECT id FROM sources))
+                OR (kind = 'topic' AND entity_id NOT IN (SELECT id FROM topics))
+                OR (kind = 'article' AND entity_id NOT IN (SELECT url_hash FROM article_cache))`,
+          )
+          .all() as DbRow[]
+        const delDoc = db.prepare('DELETE FROM search_index_docs WHERE doc_id = ?')
+        const delFts = db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?')
+        for (const row of orphanDocs) {
+          const docId = String(row.doc_id ?? '')
+          if (!docId) continue
+          delDoc.run(docId)
+          delFts.run(docId)
+        }
+      } catch {
+        // search_index tables may not exist in older test schemas
+      }
+    }
+
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
@@ -480,6 +544,8 @@ export function pruneExpiredData(
     deletedArticleCache,
     deletedGithubCache,
     deletedReadItems,
+    deletedDailyBriefings,
+    deletedReadingProgress,
     freedBytes: Math.max(0, beforeBytes - afterBytes),
     executedAt,
   }

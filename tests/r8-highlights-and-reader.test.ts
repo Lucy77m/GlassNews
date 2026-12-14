@@ -74,8 +74,10 @@ describe('Stage R8 Wave 1 · Highlights & Reading Progress SQLite CRUD', () => {
     expect(byUrl).toHaveLength(1)
     expect(byUrl[0].id).toBe(created.id)
 
-    // Filter by query and color
+    // Filter by query and color (also verify LIKE wildcards % and _ are escaped literally)
     expect(listHighlights({ query: '显存占用' }, db)).toHaveLength(1)
+    expect(listHighlights({ query: '%' }, db)).toHaveLength(0)
+    expect(listHighlights({ query: '_' }, db)).toHaveLength(0)
     expect(listHighlights({ color: 'pine' }, db)).toHaveLength(0)
 
     // Update color & note
@@ -163,6 +165,58 @@ describe('Stage R8 Wave 1 · Highlights & Reading Progress SQLite CRUD', () => {
       }>
     ).map((r) => r.url_hash)
     expect(remaining).toEqual(['h1', 'h2'])
+
+    db.close()
+  })
+
+  it('prunes expired daily_briefings and unprotected reading_progress while keeping highlighted progress', () => {
+    const db = createMemoryDb()
+    const oldIso = '2025-01-01T00:00:00.000Z'
+    const recentIso = '2026-05-20T00:00:00.000Z'
+    const nowMs = Date.parse('2026-06-01T00:00:00.000Z')
+
+    db.prepare(
+      `INSERT INTO daily_briefings (id, date_key, generated_at, since_at, payload_json, ai_lead)
+       VALUES (?, ?, ?, NULL, '{}', NULL)`,
+    ).run('br-old', '2025-01-01', oldIso)
+    db.prepare(
+      `INSERT INTO daily_briefings (id, date_key, generated_at, since_at, payload_json, ai_lead)
+       VALUES (?, ?, ?, NULL, '{}', NULL)`,
+    ).run('br-new', '2026-05-20', recentIso)
+
+    saveReadingProgress(
+      { articleUrl: 'https://example.com/old-unprotected', scrollRatio: 0.4, blockIndex: 2, scrollTop: 300 },
+      db,
+      oldIso,
+    )
+    saveReadingProgress(
+      { articleUrl: 'https://example.com/old-highlighted', scrollRatio: 0.7, blockIndex: 5, scrollTop: 700 },
+      db,
+      oldIso,
+    )
+    createHighlight(
+      {
+        articleUrl: 'https://example.com/old-highlighted',
+        articleTitle: 'Protected',
+        platform: 'hn',
+        blockIndex: 0,
+        startOffset: 0,
+        endOffset: 5,
+        quoteText: 'hello',
+      },
+      db,
+      oldIso,
+    )
+
+    const res = pruneExpiredData(30, { db, nowMs, compact: false })
+    expect(res.deletedDailyBriefings).toBe(1)
+    expect(res.deletedReadingProgress).toBe(1)
+
+    expect(db.prepare('SELECT id FROM daily_briefings').all()).toEqual([{ id: 'br-new' }])
+    expect(db.prepare('SELECT normalized_url FROM reading_progress').all()).toEqual([
+      { normalized_url: 'https://example.com/old-highlighted' },
+    ])
+    expect(listHighlights({}, db)).toHaveLength(1)
 
     db.close()
   })

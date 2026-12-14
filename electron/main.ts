@@ -91,6 +91,7 @@ import {
   getSearchIndexStats,
   querySearchIndex,
   rebuildSearchIndex,
+  syncSavedArticlesInSearchIndex,
   upsertSearchDoc,
 } from './backend/search-index'
 import { exportBackupWithDialog, importBackupWithDialog } from './backup-service'
@@ -1185,6 +1186,13 @@ if (gotSingleInstanceLock) {
     ipcMain.handle('workspace:set', (_event, payload: unknown) => {
       writeBackendWorkspace(payload)
       writeStoredWorkspace(payload)
+      if (payload && typeof payload === 'object' && Array.isArray((payload as { savedArticles?: unknown }).savedArticles)) {
+        try {
+          syncSavedArticlesInSearchIndex((payload as { savedArticles: unknown[] }).savedArticles)
+        } catch {
+          // ignore incremental search index errors
+        }
+      }
       return true
     })
     ipcMain.handle('workspace:reset', () => {
@@ -1236,16 +1244,29 @@ if (gotSingleInstanceLock) {
     ipcMain.handle('backend:debate-run', (_event, runId: unknown) =>
       getBackendDebateRun(typeof runId === 'string' ? runId : ''),
     )
-    ipcMain.handle('backend:sync-all', (_event, options?: unknown) =>
-      syncBackendAll(
+    ipcMain.handle('backend:sync-all', async (_event, options?: unknown) => {
+      const result = await syncBackendAll(
         options && typeof options === 'object'
           ? (options as Parameters<typeof syncBackendAll>[0])
           : {},
-      ),
-    )
-    ipcMain.handle('backend:sync-adapter', (_event, adapterId: unknown) =>
-      syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform),
-    )
+      )
+      try {
+        rebuildSearchIndex()
+      } catch (error) {
+        logger?.warn('manual sync search index rebuild failed', error)
+      }
+      runPostSyncAlertCheck(readStoredSettings())
+      return result
+    })
+    ipcMain.handle('backend:sync-adapter', async (_event, adapterId: unknown) => {
+      const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform)
+      try {
+        rebuildSearchIndex()
+      } catch (error) {
+        logger?.warn('adapter sync search index rebuild failed', error)
+      }
+      return result
+    })
     ipcMain.handle('backend:adapter-statuses', (_event, networkMode?: unknown) =>
       listBackendAdapterStatuses(
         networkMode === 'cn-direct' || networkMode === 'global'
@@ -1267,13 +1288,32 @@ if (gotSingleInstanceLock) {
           : { channels: [] },
       ),
     )
-    ipcMain.handle('backend:read-article', (_event, input: unknown) =>
-      readBackendArticle(
+    ipcMain.handle('backend:read-article', async (_event, input: unknown) => {
+      const doc = await readBackendArticle(
         input && typeof input === 'object'
           ? (input as Parameters<typeof readBackendArticle>[0])
           : { url: '' },
-      ),
-    )
+      )
+      if (doc && doc.status === 'ok' && doc.urlHash) {
+        try {
+          upsertSearchDoc({
+            docId: `article:${doc.urlHash}`,
+            kind: 'article',
+            entityId: doc.urlHash,
+            title: doc.title || doc.url,
+            body: doc.plainText || doc.fallbackExcerpt || '',
+            tags: doc.siteName || '',
+            sourceLabel: doc.siteName || undefined,
+            url: doc.url,
+            publishedAt: doc.publishedAt || doc.fetchedAt,
+            updatedAt: doc.fetchedAt,
+          })
+        } catch {
+          // ignore incremental search index errors
+        }
+      }
+      return doc
+    })
     ipcMain.handle('backend:search-local', (_event, query: unknown) =>
       searchBackendLocal(
         query && typeof query === 'object'
