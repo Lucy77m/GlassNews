@@ -43,7 +43,7 @@ const SLOT_META: Array<{ key: SlotKey; title: string; subtitle: string }> = [
   {
     key: 'swarmAgentModel',
     title: '趋势推演模拟',
-    subtitle: '用于模拟多群体趋势变化与访谈回复，受下方 Token 上限保护',
+    subtitle: '用于模拟多群体趋势变化与访谈回复，推演与访谈分别计量',
   },
   {
     key: 'reportModel',
@@ -1050,6 +1050,11 @@ export function ByokSection({
             />
           </SettingRow>
 
+          <SettingRow label="单次访谈 Token 预算" description="每次单独计量。提示词估算可能偏低，已发出的请求可能超出预算并产生费用。">
+            <SegmentedControl ariaLabel="访谈预算" value={byok.interviewTokenBudget}
+              onChange={interviewTokenBudget=>updateSettings(prev=>({...prev,byok:{...prev.byok,interviewTokenBudget}}))}
+              options={[2000,4000,8000].map(value=>({value,label:String(value)}))}/>
+          </SettingRow>
           <SettingRow
             label="单次推演 Token 上限"
             description="单次趋势推演达到该上限后自动停止，保留已完成步骤，避免产生过高费用。"

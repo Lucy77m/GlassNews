@@ -6,11 +6,11 @@ import type {
   SwarmInterviewRecord,
 } from '../../src/contracts/swarm'
 import { readDecryptedCredential } from '../settings-service'
-import { callStructuredProvider } from './provider'
+import { callStructuredProvider, estimateTokensFromText } from './provider'
 import { buildSwarmInterviewPrompt } from './swarm-prompts'
 import { parseSwarmInterview, SwarmParseError } from './swarm-parser'
 import { getSwarmRun, insertSwarmInterview, listSwarmInterviews } from './swarm-store'
-import { hash } from './source-utils'
+import { db, hash } from './source-utils'
 import { getBackendTopicDetail } from './topic-store'
 
 function snapshotAt(timeline: SwarmCohortSnapshot[], hour: number): SwarmCohortSnapshot | undefined {
@@ -24,7 +24,7 @@ function snapshotAt(timeline: SwarmCohortSnapshot[], hour: number): SwarmCohortS
 
 export async function askSwarmInterview(
   input: BackendSwarmInterviewInput,
-  options: { secret?: string } = {},
+  options: { secret?: string;tokenBudget?:number;signal?:AbortSignal } = {},
 ): Promise<BackendSwarmInterviewResult> {
   const run = getSwarmRun(input.runId)
   if (!run || !run.doc || run.doc.timeline.length === 0) {
@@ -89,10 +89,13 @@ export async function askSwarmInterview(
     summary: stepMeta?.summary ?? '',
   })
 
+  const tokenBudget=options.tokenBudget??4000
+  const remaining=tokenBudget-estimateTokensFromText(prompt)
+  if(remaining<1) return {ok:false,errorCode:'budget_exhausted',error:'提示词超过单次访谈预算，请缩短问题或提高预算'}
   const call = await callStructuredProvider(
     { kind: input.kind, baseUrl: input.baseUrl, model: input.model },
     prompt,
-    secret,
+    secret,{maxOutputTokens:remaining,signal:options.signal},
   )
   if (!call.ok) {
     const code: SwarmErrorCode =
@@ -106,6 +109,8 @@ export async function askSwarmInterview(
   try {
     parsed = parseSwarmInterview(call.text, allowedSourceIds)
   } catch (error) {
+    db().prepare('INSERT INTO interview_failed_usage VALUES (?,?,?,?,?,?,?)')
+      .run(crypto.randomUUID(),input.runId,input.cohortId,call.usage.totalTokens,call.usage.estimated?1:0,tokenBudget,new Date().toISOString())
     if (error instanceof SwarmParseError && error.message === 'invalid_citation') {
       return {
         ok: false,
@@ -126,6 +131,7 @@ export async function askSwarmInterview(
     cohortId: input.cohortId,
     clusterId: input.clusterId,
     question,
+    tokenBudget,tokensUsed:call.usage.totalTokens,usageEstimated:call.usage.estimated,
     answer: parsed.answer,
     citedSourceIds: parsed.citedSourceIds,
     stepHour: anchorHour,

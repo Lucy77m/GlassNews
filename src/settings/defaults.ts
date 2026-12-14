@@ -147,6 +147,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
       reportModel: { providerId: 'anthropic', model: 'claude-sonnet-5-5' },
     },
     debateMaxRounds: 2,
+    interviewTokenBudget:4000,
     swarmTokenBudget: 16000,
   },
   sources: {
@@ -768,6 +769,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         [2, 3] as const,
         DEFAULT_SETTINGS.byok.debateMaxRounds,
       ),
+      interviewTokenBudget: [2000,4000,8000].includes(Number(byok.interviewTokenBudget)) ? Number(byok.interviewTokenBudget) : 4000,
       swarmTokenBudget,
     },
     sources: {

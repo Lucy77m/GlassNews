@@ -197,6 +197,6 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
       baseUrl: provider.baseUrl,
       model,
       kind: provider.kind,
-    })
+    }, {tokenBudget: Math.min(8000,Math.max(2000,Math.round(Number(asRecord(asRecord(readStoredSettings())?.byok)?.interviewTokenBudget)||4000)))})
   })
 }

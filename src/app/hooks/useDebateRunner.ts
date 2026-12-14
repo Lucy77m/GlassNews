@@ -13,13 +13,12 @@ export function useDebateRunner({ settings, activeCluster }: {
 }) {
   const [backendDebates, setBackendDebates] = useState<Record<string, DebateSession>>({})
   const [backendDebateRuns, setBackendDebateRuns] = useState<BackendDebateRun[]>([])
-  const [debateRunning, setDebateRunning] = useState(false)
-  const [debateError, setDebateError] = useState<string | undefined>()
-  /** 防重入锁：同一时刻只允许一个研判请求在飞。 */
-  const debateInFlightRef = useRef(false)
-  /** 请求序号：切换专题或重新发起时自增，用于丢弃过期响应。 */
-  const debateRequestSeqRef = useRef(0)
-
+  const [states,setStates]=useState<Record<string,{busy?:boolean;error?:string}>>({})
+  const topic=activeCluster?.id??''
+  const debateRunning=!!states[topic]?.busy
+  const debateError=states[topic]?.error
+  const debateInFlightRef=useRef(new Map<string,number>())
+  const debateRequestSeqRef=useRef(0)
   const activeDebate = activeCluster ? backendDebates[activeCluster.id] : undefined
 
   const applyBackendDebate = useCallback((result: BackendDebateResult) => {
@@ -41,16 +40,21 @@ export function useDebateRunner({ settings, activeCluster }: {
     })
   }, [])
 
-  // 切换专题时立刻作废在飞请求并清空过期错误 / 忙碌态。
-  useEffect(() => {
-    debateRequestSeqRef.current += 1
-    debateInFlightRef.current = false
-    setDebateRunning(false)
-    setDebateError(undefined)
+  useEffect(()=>{
+    const id=activeCluster?.id
+    if(!id) return
+    let active=true
+    void getPlatformAdapter().backend.listDebateRuns(id).then(runs=>{
+      if(active && !debateInFlightRef.current.has(id)) mergeBackendDebateRuns(id,runs)
+    }).catch(()=>{})
+    return ()=>{active=false}
   }, [activeCluster?.id])
 
   const runActiveDebate = useCallback(async () => {
-    if (debateInFlightRef.current) return
+    if (debateInFlightRef.current.has(topic)) return
+    const patch=(values:{busy?:boolean;error?:string})=>setStates(s=>({...s,[topic]:{...s[topic],...values}}))
+    const setDebateError=(error?:string)=>patch({error})
+    const setDebateRunning=(busy:boolean)=>patch({busy})
     if (!activeCluster) {
       setDebateError('当前暂无可研判的热点专题')
       return
@@ -64,8 +68,8 @@ export function useDebateRunner({ settings, activeCluster }: {
     const clusterId = activeCluster.id
     const seq = debateRequestSeqRef.current + 1
     debateRequestSeqRef.current = seq
-    debateInFlightRef.current = true
-    const isCurrent = () => debateRequestSeqRef.current === seq
+    debateInFlightRef.current.set(clusterId,seq)
+    const isCurrent = () => debateInFlightRef.current.get(clusterId) === seq
 
     setDebateError(undefined)
     setDebateRunning(true)
@@ -92,12 +96,12 @@ export function useDebateRunner({ settings, activeCluster }: {
       }
     } finally {
       if (isCurrent()) {
-        debateInFlightRef.current = false
+        debateInFlightRef.current.delete(clusterId)
         setDebateRunning(false)
       }
     }
   }, [
-    activeCluster,
+    activeCluster, topic,
     applyBackendDebate,
     mergeBackendDebateRuns,
     settings.byok.debateMaxRounds,

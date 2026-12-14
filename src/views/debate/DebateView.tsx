@@ -300,7 +300,7 @@ function DebateContent({
                   if (e.nativeEvent.isComposing || e.keyCode === 229) return
                   if (e.key === 'Enter') handleFollowUp()
                 }}
-                placeholder="输入你想继续追问的内容…"
+                placeholder="本地演示，不调用模型。输入追问…"
                 className="gn-ui w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
               />
               <EditorialButton
@@ -311,7 +311,7 @@ function DebateContent({
                 disabled={!followUpInput.trim()}
                 onClick={handleFollowUp}
               >
-                追问
+                演示追问
               </EditorialButton>
             </div>
           </div>

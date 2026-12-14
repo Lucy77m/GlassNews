@@ -700,6 +700,11 @@ describe('R10 Wave 1 · 模拟群体访谈（引用白名单 + 落盘）', () =>
     expect(rows).toHaveLength(1)
     expect(rows[0].answer).toContain('尾延迟')
     expect(rows[0].stepHour).toBe(24)
+    expect(rows[0].tokenBudget).toBe(4000)
+    expect(rows[0].tokensUsed).toBeGreaterThan(0)
+    const rejected=await askSwarmInterview({clusterId:'topic-swarm',runId,cohortId:'c1',question:'预算测试',stepHour:24,
+      providerId:'ollama-local',baseUrl,model:'qwen4',kind:'ollama'}, {tokenBudget:1})
+    expect(rejected.errorCode).toBe('budget_exhausted')
 
     state.badCitation = true
     const bad = await askSwarmInterview({

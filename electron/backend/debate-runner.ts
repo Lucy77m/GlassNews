@@ -38,7 +38,15 @@ export function getBackendDebateRun(runId: string): BackendDebateRun | null {
   return row ? debateRunFromRow(row) : null
 }
 
-export async function runBackendDebate(input: BackendDebateInput): Promise<BackendDebateResult> {
+const debates = new Map<string,Promise<BackendDebateResult>>()
+export function runBackendDebate(input:BackendDebateInput) {
+  const existing=debates.get(input.clusterId)
+  if(existing) return existing
+  const pending=executeDebate(input).finally(()=>debates.delete(input.clusterId))
+  debates.set(input.clusterId,pending)
+  return pending
+}
+async function executeDebate(input: BackendDebateInput): Promise<BackendDebateResult> {
   const detail = getBackendTopicDetail(input.clusterId)
   if (!detail) return { ok: false, status: 'failed', errorCode: 'topic_missing', error: '议题不存在' }
   const startedAt = new Date().toISOString()
@@ -69,6 +77,7 @@ export async function runBackendDebate(input: BackendDebateInput): Promise<Backe
         result.error ?? null,
         runId,
       )
+    if(status==='completed') db().prepare('UPDATE topics SET has_debate=1 WHERE id=?').run(input.clusterId)
     return { ...result, runId, status, durationMs: duration }
   }
 

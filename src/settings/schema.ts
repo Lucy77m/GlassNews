@@ -210,6 +210,7 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     slots: Record<SlotKey, { providerId: string; model: string }>
     debateMaxRounds: 2 | 3
     swarmTokenBudget: number
+    interviewTokenBudget: number
   }
   sources: {
     rssCatalogVersion?: number

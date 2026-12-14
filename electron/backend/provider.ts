@@ -216,6 +216,7 @@ export function estimateTokensFromText(text: string): number {
 }
 
 export interface StructuredCallOptions {
+  maxOutputTokens?:number
   signal?: AbortSignal
   timeoutMs?: number
   /** 单次响应体上限，避免异常网关返回巨量内容。 */
@@ -237,6 +238,8 @@ export async function callStructuredProvider(
   options: StructuredCallOptions = {},
 ): Promise<StructuredCallResult> {
   const request = buildStructuredProviderPayload(input, prompt, secret)
+  if(options.maxOutputTokens) Object.assign(request.body,input.kind==='ollama'
+    ? {options:{num_predict:options.maxOutputTokens}} : {max_tokens:options.maxOutputTokens})
   if (options.signal?.aborted) {
     return { ok: false, errorCode: 'provider_timeout', error: '推演已中止', aborted: true }
   }

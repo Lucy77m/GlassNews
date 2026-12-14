@@ -191,6 +191,9 @@ export interface BackendSwarmInterviewResult {
 }
 
 export interface SwarmInterviewRecord {
+  tokensUsed?:number
+  tokenBudget?:number
+  usageEstimated?:boolean
   id: string
   runId: string
   cohortId: string

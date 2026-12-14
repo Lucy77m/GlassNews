@@ -260,6 +260,8 @@ function interviewFromRow(row: DbRow): SwarmInterviewRecord {
     clusterId: String(row.cluster_id),
     question: String(row.question),
     answer: String(row.answer),
+    tokensUsed:row.tokens_used==null?undefined:Number(row.tokens_used),
+    usageEstimated:!!row.usage_estimated,tokenBudget:row.token_budget==null?undefined:Number(row.token_budget),
     citedSourceIds: cited,
     stepHour: Number(row.step_hour ?? 0),
     model: String(row.model ?? ''),
@@ -285,8 +287,8 @@ export function insertSwarmInterview(record: SwarmInterviewRecord): void {
     .prepare(
       `INSERT OR REPLACE INTO swarm_interviews (
         id, run_id, cohort_id, cluster_id, question, answer, cited_source_ids_json,
-        step_hour, model, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        step_hour, model, created_at, tokens_used, usage_estimated, token_budget
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       record.id,
@@ -298,7 +300,7 @@ export function insertSwarmInterview(record: SwarmInterviewRecord): void {
       JSON.stringify(record.citedSourceIds),
       record.stepHour,
       record.model,
-      record.createdAt,
+      record.createdAt, record.tokensUsed??null,record.usageEstimated?1:0,record.tokenBudget??null,
     )
 }
 

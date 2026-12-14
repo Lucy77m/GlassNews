@@ -233,6 +233,9 @@ export interface BackupSwarmInterviewRow {
   question: string
   answer: string
   cited_source_ids_json: string
+  tokens_used?:number
+  usage_estimated?:number
+  token_budget?:number
   step_hour: number
   model: string
   created_at: string
@@ -594,7 +597,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
   const swarmInterviews = safeQueryAll(
     db,
     `SELECT id, run_id, cohort_id, cluster_id, question, answer, cited_source_ids_json,
-            step_hour, model, created_at
+            step_hour, model, created_at, tokens_used, usage_estimated, token_budget
      FROM swarm_interviews ORDER BY created_at DESC`,
   ).map((row) => ({
     id: String(row.id ?? ''),
@@ -604,6 +607,9 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     question: redactNullableSecretText(String(row.question ?? '')) ?? '',
     answer: redactNullableSecretText(String(row.answer ?? '')) ?? '',
     cited_source_ids_json: redactNullableSecretText(String(row.cited_source_ids_json ?? '[]')) ?? '[]',
+    tokens_used:typeof row.tokens_used==='number'?row.tokens_used:undefined,
+    token_budget:typeof row.token_budget==='number'?row.token_budget:undefined,
+    usage_estimated:row.usage_estimated===1?1:0,
     step_hour: Number(row.step_hour ?? 0),
     model: String(row.model ?? ''),
     created_at: String(row.created_at ?? ''),
@@ -952,6 +958,9 @@ export function validateBackupPayload(
           typeof row.cited_source_ids_json === 'string'
             ? (redactNullableSecretText(row.cited_source_ids_json) ?? '[]')
             : '[]',
+        tokens_used:typeof row.tokens_used==='number'?row.tokens_used:undefined,
+        token_budget:typeof row.token_budget==='number'?row.token_budget:undefined,
+        usage_estimated:row.usage_estimated===1?1:0,
         step_hour: typeof row.step_hour === 'number' ? row.step_hour : 0,
         model: typeof row.model === 'string' ? row.model : '',
         created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
@@ -1331,8 +1340,8 @@ export function restoreFullWorkspaceBackupPayload(
     const insertSwarmInterview = db.prepare(
       `INSERT OR REPLACE INTO swarm_interviews (
         id, run_id, cohort_id, cluster_id, question, answer, cited_source_ids_json,
-        step_hour, model, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        step_hour, model, created_at, tokens_used, usage_estimated, token_budget
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     for (const interview of backup.data.swarmInterviews) {
       if (!interview.id.trim() || !restoredSwarmIds.has(interview.run_id)) continue
@@ -1346,7 +1355,7 @@ export function restoreFullWorkspaceBackupPayload(
         interview.cited_source_ids_json,
         interview.step_hour,
         interview.model,
-        interview.created_at,
+        interview.created_at,interview.tokens_used??null,interview.usage_estimated??null,interview.token_budget??null,
       )
     }
 

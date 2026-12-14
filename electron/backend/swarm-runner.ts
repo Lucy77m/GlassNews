@@ -362,7 +362,7 @@ export async function runSwarm(
         { kind: input.kind, baseUrl: input.baseUrl, model: input.model },
         prompt,
         secret,
-        { signal: options.signal },
+        { signal: options.signal, maxOutputTokens:Math.max(1,budget-tokensUsed-estimateTokensFromText(prompt)) },
       )
       tokensUsed += call.ok ? call.usage.totalTokens : 0
       if (call.ok) usageEstimated = usageEstimated || call.usage.estimated
@@ -484,7 +484,7 @@ export async function runSwarm(
         { kind: input.kind, baseUrl: input.baseUrl, model: input.model },
         prompt,
         secret,
-        { signal: options.signal },
+        { signal: options.signal, maxOutputTokens:Math.max(1,budget-tokensUsed-estimateTokensFromText(prompt)) },
       )
       if (call.ok) {
         tokensUsed += call.usage.totalTokens
@@ -540,7 +540,7 @@ export async function runSwarm(
       { kind: input.kind, baseUrl: input.baseUrl, model: input.model },
       briefPrompt,
       secret,
-      { signal: options.signal },
+      { signal: options.signal, maxOutputTokens:Math.max(1,budget-tokensUsed-estimateTokensFromText(briefPrompt)) },
     )
     const degradeSummary = (reason: string) => {
       if (!doc) return

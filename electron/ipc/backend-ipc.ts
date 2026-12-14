@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { resolveStoredSwarmProvider } from '../backend/swarm-provider'
 import { resolveSensitivityThreshold } from '../backend/source-utils'
 function sensitivity() {
   const value = (readStoredSettings() as {sources?:{clusterSensitivity?:string}})?.sources?.clusterSensitivity
@@ -64,9 +65,11 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     )
   })
 
-  ipcMain.handle('backend:debate', (_event, input: unknown) =>
-    runBackendDebate(input as Parameters<typeof runBackendDebate>[0]),
-  )
+  ipcMain.handle('backend:debate', (_event, input: Parameters<typeof runBackendDebate>[0]) => {
+    const provider=resolveStoredSwarmProvider(readStoredSettings(),input.providerId)
+    if(!provider) return {ok:false,error:'模型服务未启用'}
+    return runBackendDebate({...input,kind:provider.kind,baseUrl:provider.baseUrl})
+  })
 
   ipcMain.handle('backend:sync-status', () => listBackendSyncStatus())
 

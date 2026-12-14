@@ -224,7 +224,7 @@ export function InterviewDrawer({
                     {item.answer}
                   </div>
                   <div className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
-                    <span>+{item.stepHour}h · {item.model}</span>
+                    <span>+{item.stepHour}h · {item.model} {item.tokensUsed!=null && `· ${item.usageEstimated?"估算":"实际"} ${item.tokensUsed}/${item.tokenBudget} tokens`}</span>
                     {item.citedSourceIds.map((sourceId) => (
                       <span
                         key={sourceId}
@@ -251,6 +251,7 @@ export function InterviewDrawer({
           )}
         </div>
 
+        <p className="gn-meta px-6">{slot.model} · 本次独立预算 {settings.byok.interviewTokenBudget} tokens，实际用量可能超出估算</p>
         <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-6 py-3.5">
           <div className="flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5 focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-focus-ring)]">
             <input

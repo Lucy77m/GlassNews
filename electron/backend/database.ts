@@ -276,6 +276,7 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
                  OR (run.status = 'failed' AND run.payload_json IS NOT NULL AND run.payload_json <> ''))
         ) THEN 1 ELSE 0 END
     `)
+    databaseInstance.exec('CREATE TABLE IF NOT EXISTS interview_failed_usage (id TEXT PRIMARY KEY, run_id TEXT REFERENCES swarm_runs(id) ON DELETE CASCADE, cohort_id TEXT, tokens INTEGER, estimated INTEGER, budget INTEGER, created_at TEXT)')
     databaseInstance.exec('CREATE TABLE IF NOT EXISTS index_pending(doc_id TEXT PRIMARY KEY,kind TEXT,entity_id TEXT)')
     for (const [table,kind,key] of [['topics','topic','id'],['sources','source','id'],['debate_runs','debate','id'],['github_tracked_repos','github','key']]) {
       for (const event of ['INSERT','UPDATE','DELETE']) {
