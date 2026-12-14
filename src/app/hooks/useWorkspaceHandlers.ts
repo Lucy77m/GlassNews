@@ -37,6 +37,14 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
 }) {
   const startupNotifiedRef = useRef(false)
   const saveCapsule = (capsule: Omit<PredictionCapsule, 'id' | 'status' | 'createdAt'>) => {
+    if (
+      workspace.capsules.some(
+        (item) => item.clusterId === capsule.clusterId && item.claim === capsule.claim,
+      )
+    ) {
+      showToast('该预测已在预测复盘中，无需重复记录')
+      return
+    }
     const created: PredictionCapsule = {
       ...capsule,
       id: `capsule-${Date.now()}`,
@@ -213,7 +221,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       } else if (payload.action === 'swarm') {
         setAiDeskTab('swarm')
         navigateView('ai_desk')
-        showToast('素材已导入；趋势推演当前处于冻结状态')
+        showToast(createdNew ? '已新建本地专题并进入趋势推演' : '素材已写入并进入趋势推演')
       } else {
         navigateView('realtime')
         showToast(createdNew ? '已新建本地热点专题' : '素材已写入实时热点')

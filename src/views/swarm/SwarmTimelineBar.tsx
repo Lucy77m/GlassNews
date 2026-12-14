@@ -16,6 +16,8 @@ type SwarmTimelineBarProps = {
   conditionCount: number
   shockHour: 0 | 12 | 24
   running: boolean
+  predictionReady: boolean
+  predictionSaved: boolean
   onResetConditions: () => void
   onSavePrediction: () => void
   onFork: () => Promise<void>
@@ -36,6 +38,8 @@ export function SwarmTimelineBar({
   conditionCount,
   shockHour,
   running,
+  predictionReady,
+  predictionSaved,
   onResetConditions,
   onSavePrediction,
   onFork,
@@ -118,9 +122,24 @@ export function SwarmTimelineBar({
                 清空条件
               </EditorialButton>
             )}
-            <EditorialButton variant="secondary" size="sm" onClick={onSavePrediction}>
-              记入预测复盘
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              onClick={onSavePrediction}
+              disabled={!predictionReady || predictionSaved}
+              title={
+                !predictionReady
+                  ? '本次推演未生成可核验预测（总评可能已降级或推演未完成），无法记入预测复盘'
+                  : predictionSaved
+                    ? '该预测已在预测复盘中，无需重复记录'
+                    : '把本次推演的可核验预测记入预测复盘'
+              }
+            >
+              {predictionSaved ? '已记入预测复盘' : '记入预测复盘'}
             </EditorialButton>
+            {!predictionReady && (
+              <span className="gn-meta text-[var(--ink-subtle)]">未生成可核验预测</span>
+            )}
             <div className="w-[280px] max-w-full">
               <GlassSlideToConfirm
                 cursorLight={false}

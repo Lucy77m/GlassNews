@@ -83,7 +83,7 @@ const server = createServer((request, response) => {
           ? stepPayload(Number(prompt.match(/\+(\d+)h）的群体状态/)?.[1] ?? 12))
           : seedPayload()
     const heavy = mode === 'heavy'
-    const delay = mode === 'slow' ? 900 : 40
+    const delay = mode === 'slow' ? 900 : mode === 'stream' ? 280 : 40
     setTimeout(() => {
       report.mockCalls += 1
       response.writeHead(200, { 'content-type': 'application/json' })
@@ -106,6 +106,19 @@ async function frames(count = 20) {
   await page.evaluate(async (total) => {
     for (let step = 0; step < total; step++) await new Promise(requestAnimationFrame)
   }, count)
+}
+
+/** 列表接口只回摘要，按需拉取详情补全 doc 供验收断言使用。 */
+async function listSwarmRunsWithDoc(topicId) {
+  return page.evaluate(async (id) => {
+    const runs = await window.glassNewsDesktop.swarmRuns(id)
+    return Promise.all(
+      runs.map(async (run) => {
+        const detail = await window.glassNewsDesktop.swarmRunDetail(run.id)
+        return { ...run, doc: detail?.doc }
+      }),
+    )
+  }, topicId)
 }
 
 async function measureOptics(width, height) {
@@ -250,7 +263,44 @@ try {
   await expect(page.getByText('还没有这条议题的推演记录')).toBeVisible()
   passed('推演空态与开始入口')
 
+  // 放慢 Mock 单次响应，验证「运行中」就已边算边画且落盘时间步/Token 递增
+  mode = 'stream'
   await page.getByRole('button', { name: /开始基准推演/ }).first().click()
+  const streaming = await page.evaluate(async (clusterId) => {
+    const deadline = performance.now() + 8000
+    const seen = { running: false, steps: 0, tokens: 0, liveUi: false }
+    while (performance.now() < deadline) {
+      const runs = await window.glassNewsDesktop.swarmRuns(clusterId)
+      const running = runs.find((run) => run.status === 'running')
+      if (!running) {
+        if (seen.running) break
+      } else {
+        seen.running = true
+        const detail = await window.glassNewsDesktop.swarmRunDetail(running.id)
+        const steps = detail?.doc?.timeline?.length ?? 0
+        if (steps >= 1) {
+          const text = document.body.innerText
+          if (
+            text.includes('中止推演') &&
+            text.includes('各群体讨论占比与态度') &&
+            text.includes('模拟推演 · 非真实发言')
+          ) {
+            seen.liveUi = true
+          }
+        }
+        seen.steps = Math.max(seen.steps, steps)
+        seen.tokens = Math.max(seen.tokens, detail?.tokensUsed ?? 0)
+      }
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    }
+    return seen
+  }, captured.cluster.id)
+  report.streaming = streaming
+  expect(streaming.running, '应观测到运行中的推演记录').toBe(true)
+  expect(streaming.steps, '运行中应已有真实时间步落盘').toBeGreaterThanOrEqual(1)
+  expect(streaming.tokens, '运行中 Token 应递增').toBeGreaterThan(0)
+  expect(streaming.liveUi, '主区应在推演进行中边算边画').toBe(true)
+  mode = 'normal'
   await expect(page.getByText('舆论极化度')).toBeVisible({ timeout: 60_000 })
   await expect
     .poll(
@@ -270,7 +320,10 @@ try {
   await expect(page.getByText(/主导群体仍是工程内核派/)).toBeVisible()
   await page.getByText('假设与发言', { exact: true }).click()
   await expect(page.getByText(/基准趋势/).first()).toBeVisible()
-  passed('流式基准推演产出群体演化与总评', { mockCalls: report.mockCalls })
+  passed('流式基准推演：运行中实时时间步/Token 与落盘总评', {
+    streaming,
+    mockCalls: report.mockCalls,
+  })
 
   for (const size of [
     { width: 1440, height: 900 },
@@ -380,7 +433,9 @@ try {
         page.evaluate(async (clusterId) => {
           const runs = await window.glassNewsDesktop.swarmRuns(clusterId)
           const running = runs.find((run) => run.status === 'running')
-          return running?.doc?.timeline?.length ?? 0
+          if (!running) return 0
+          const detail = await window.glassNewsDesktop.swarmRunDetail(running.id)
+          return detail?.doc?.timeline?.length ?? 0
         }, captured.cluster.id),
       { timeout: 30_000 },
     )
@@ -388,9 +443,8 @@ try {
   await page.getByRole('button', { name: '中止推演' }).click()
   await expect(page.getByRole('button', { name: '中止推演' })).toBeHidden({ timeout: 20_000 })
   mode = 'normal'
-  const aborted = await page.evaluate(async (clusterId) =>
-    (await window.glassNewsDesktop.swarmRuns(clusterId)).filter((run) => run.status === 'aborted'),
-    captured.cluster.id,
+  const aborted = (await listSwarmRunsWithDoc(captured.cluster.id)).filter(
+    (run) => run.status === 'aborted',
   )
   expect(aborted.length).toBeGreaterThan(0)
   expect(aborted.some((run) => (run.doc?.timeline?.length ?? 0) >= 1)).toBe(true)
@@ -405,8 +459,8 @@ try {
   await selectSwarmTopic(captured.cluster.id)
   await page.getByRole('button', { name: /重新运行基准推演|开始基准推演/ }).first().click()
   await expect(page.getByText(/已达 4000 tokens 预算/)).toBeVisible({ timeout: 40_000 })
-  const truncated = await page.evaluate(async () =>
-    (await window.glassNewsDesktop.swarmRuns()).find((run) => run.errorCode === 'budget_exhausted'),
+  const truncated = (await listSwarmRunsWithDoc()).find(
+    (run) => run.errorCode === 'budget_exhausted',
   )
   expect(truncated).toBeTruthy()
   expect(truncated.doc?.timeline?.length).toBe(1)
@@ -444,6 +498,36 @@ try {
   })
   passed('Markdown 导出附带推演摘要')
   await exportDialog.getByRole('button', { name: '关闭导出预览' }).click()
+
+  // 槽位清晰提示：默认仍指向本地 Ollama，但已配置云端凭据时顶部提示并支持一键改用
+  const savedCredential = await page.evaluate(() =>
+    window.glassNewsDesktop.saveCredential('deepseek', 'sk-verify-r10-000000000000'),
+  )
+  expect(savedCredential).toBeTruthy()
+  await page.reload()
+  await page.waitForLoadState('domcontentloaded')
+  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 })
+  await openSwarmTab()
+  await selectSwarmTopic(captured.cluster.id)
+  await expect(page.getByText(/默认推演模型指向本地 Ollama/)).toBeVisible({ timeout: 20_000 })
+  const applySlot = page.getByRole('button', { name: /改用已就绪模型/ })
+  await expect(applySlot).toBeVisible()
+  await applySlot.click()
+  await expect(page.getByText(/默认推演模型指向本地 Ollama/)).toBeHidden({ timeout: 10_000 })
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () => (await window.glassNewsDesktop.getSettings()).byok.slots.swarmAgentModel,
+      ),
+    )
+    .toMatchObject({ providerId: 'deepseek' })
+  const switchedSlot = await page.evaluate(
+    async () => (await window.glassNewsDesktop.getSettings()).byok.slots.swarmAgentModel,
+  )
+  report.slotSwitch = switchedSlot
+  passed('默认本地 Ollama + 云端凭据时顶部提示可一键改用', switchedSlot)
+  await saveSettingsPatch({ slots: { swarmAgentModel: { providerId: 'ollama-local', model: 'qwen4' } } })
+  await page.evaluate(() => window.glassNewsDesktop.deleteCredential('deepseek'))
 
   expect(report.consoleErrors).toEqual([])
   expect(report.pageErrors).toEqual([])

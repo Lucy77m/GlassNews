@@ -1,9 +1,10 @@
-import type { SwarmCohortSnapshot, SwarmSimulation } from '@/contracts/glassnews'
+import type { PredictionCapsule, SwarmCohortSnapshot, SwarmSimulation } from '@/contracts/glassnews'
 import type {
   BackendSwarmRun,
   SwarmBacktestPoint,
   SwarmDepth,
   SwarmExportDigest,
+  SwarmPrediction,
 } from '@/contracts/swarm'
 import { SWARM_DEPTH_ANCHORS, SWARM_DEPTH_LABELS } from '@/contracts/swarm'
 
@@ -558,5 +559,24 @@ export function buildSwarmDigest(run: {
             conditions,
           }
         : undefined,
+  }
+}
+
+/** 仅用真实模型产出的可核验预测生成复盘胶囊载荷，不再用截断总评或固定话术兜底。 */
+export function buildSwarmCapsulePayload(input: {
+  clusterId: string
+  clusterHeadline: string
+  modelUsed: string
+  prediction: SwarmPrediction
+}): Omit<PredictionCapsule, 'id' | 'status' | 'createdAt'> {
+  return {
+    clusterId: input.clusterId,
+    clusterHeadline: input.clusterHeadline,
+    originMode: 'swarm',
+    claim: input.prediction.claim,
+    checkCriteria: input.prediction.checkCriteria,
+    confidenceLabel: `推演预测 · 置信度 ${input.prediction.confidence}`,
+    modelUsed: input.modelUsed,
+    dueAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
   }
 }

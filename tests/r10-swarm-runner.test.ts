@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AddressInfo } from 'node:net'
 import type { TopicCluster } from '../src/contracts/glassnews'
-import type { SwarmCohortSnapshot } from '../src/contracts/glassnews'
 
 let currentTempDir = mkdtempSync(join(tmpdir(), 'glassnews-r10-runner-'))
 
@@ -116,9 +115,13 @@ import { askSwarmInterview } from '../electron/backend/swarm-interview'
 import {
   clearSwarmInterviews,
   deleteSwarmRun,
+  finishSwarmRun,
   getSwarmRun,
   insertSwarmRun,
   listSwarmInterviews,
+  listSwarmRuns,
+  pruneSwarmHistory,
+  SWARM_HISTORY_LIMIT,
 } from '../electron/backend/swarm-store'
 
 type MockState = {
@@ -562,6 +565,105 @@ describe('R10 Wave 1 · 推演运行器（本地回环实测）', () => {
     expect(listSwarmInterviews(baseline.runId!)).toEqual([])
   })
 
+  it('lists lightweight summaries with fork conditions while detail carries the full doc', async () => {
+    // 运行器按 mock 议题固定写入 topic-swarm，先清空本文件累积的历史记录再断言数量。
+    getDatabase().exec('DELETE FROM swarm_interviews; DELETE FROM swarm_runs')
+    const baseline = await runSwarm({ ...INPUT, baseUrl })
+    const forked = await runSwarm({
+      ...INPUT,
+      baseUrl,
+      parentRunId: baseline.runId,
+      shockHour: 0,
+      variableIds: ['v2'],
+      customNotes: ['竞品临时发布对标版本'],
+    })
+    const summaries = listSwarmRuns('topic-swarm', { includeDoc: false })
+    const summary = summaries.find((run) => run.id === forked.runId)
+    expect(summaries).toHaveLength(2)
+    expect(summary?.doc).toBeUndefined()
+    expect(summary?.fork).toEqual({
+      parentRunId: baseline.runId,
+      shockHour: 0,
+      variableIds: ['v2'],
+      conditions: ['独立云厂商测出尾延迟翻倍'],
+      notes: ['竞品临时发布对标版本'],
+    })
+    const detail = getSwarmRun(forked.runId!)
+    expect(detail?.doc?.timeline.length).toBeGreaterThan(0)
+    expect(detail?.fork).toEqual(summary?.fork)
+    // 默认列表保持完整记录，兼容内部/测试调用方
+    expect(listSwarmRuns('topic-swarm')[0]?.doc?.timeline.length).toBeGreaterThan(0)
+  })
+
+  it('caps per-topic history by pruning oldest leaf runs and their interviews', () => {
+    const topicId = 'topic-cap'
+    const total = SWARM_HISTORY_LIMIT + 3
+    for (let i = 0; i < total; i++) {
+      const id = `run-cap-${String(i).padStart(3, '0')}`
+      insertSwarmRun({
+        id,
+        topicId,
+        providerId: 'ollama-local',
+        providerKind: 'ollama',
+        model: 'qwen4',
+        depth: 'quick',
+        shockHour: 0,
+        tokenBudget: 16_000,
+        startedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+      })
+      finishSwarmRun({ runId: id, status: 'completed', tokensUsed: 10, usageEstimated: false, durationMs: 1 })
+    }
+    const oldestId = 'run-cap-000'
+    getDatabase()
+      .prepare(
+        `INSERT INTO swarm_interviews (
+          id, run_id, cohort_id, cluster_id, question, answer, cited_source_ids_json,
+          step_hour, model, created_at
+        ) VALUES ('iv-cap', ?, 'c1', ?, '问题', '回答', '[]', 24, 'qwen4', ?)`,
+      )
+      .run(oldestId, topicId, new Date().toISOString())
+
+    expect(pruneSwarmHistory(topicId)).toBe(3)
+    const remaining = listSwarmRuns(topicId)
+    expect(remaining).toHaveLength(SWARM_HISTORY_LIMIT)
+    expect(remaining.map((run) => run.id)).not.toContain(oldestId)
+    expect(remaining.map((run) => run.id)).toContain(`run-cap-${String(total - 1).padStart(3, '0')}`)
+    expect(listSwarmInterviews(oldestId)).toHaveLength(0)
+    // 未超上限再次调用不产生删除
+    expect(pruneSwarmHistory(topicId)).toBe(0)
+  })
+
+  it('never prunes a parent run that still anchors a fork', () => {
+    const topicId = 'topic-parent'
+    insertSwarmRun({
+      id: 'run-parent',
+      topicId,
+      providerId: 'ollama-local',
+      providerKind: 'ollama',
+      model: 'qwen4',
+      depth: 'quick',
+      shockHour: 0,
+      tokenBudget: 16_000,
+      startedAt: '2026-01-01T00:00:00.000Z',
+    })
+    finishSwarmRun({ runId: 'run-parent', status: 'completed', tokensUsed: 10, usageEstimated: false, durationMs: 1 })
+    insertSwarmRun({
+      id: 'run-child',
+      topicId,
+      providerId: 'ollama-local',
+      providerKind: 'ollama',
+      model: 'qwen4',
+      depth: 'quick',
+      parentRunId: 'run-parent',
+      shockHour: 0,
+      tokenBudget: 16_000,
+      startedAt: '2026-01-01T01:00:00.000Z',
+    })
+    finishSwarmRun({ runId: 'run-child', status: 'completed', tokensUsed: 10, usageEstimated: false, durationMs: 1 })
+    expect(pruneSwarmHistory(topicId, 1)).toBe(0)
+    expect(listSwarmRuns(topicId)).toHaveLength(2)
+  })
+
   it('rejects concurrent runs for the same topic', async () => {    const db = getDatabase()
     db.prepare(
       `INSERT INTO swarm_runs (id, topic_id, provider_id, provider_kind, model, status, depth,
@@ -684,8 +786,10 @@ describe('R10 Wave 1 · 模拟群体访谈（引用白名单 + 落盘）', () =>
 })
 
 describe('R10 Wave 1 · 时间步快照解析辅助', () => {
-  it('keeps synthetic posts marked as synthetic', () => {
-    const posts: SwarmCohortSnapshot['syntheticPosts'] = []
-    expect(posts).toHaveLength(0)
+  it('keeps synthetic posts marked as synthetic', async () => {
+    const result = await runSwarm({ ...INPUT, baseUrl })
+    const posts = (result.doc?.timeline ?? []).flatMap((snapshot) => snapshot.syntheticPosts)
+    expect(posts.length).toBeGreaterThan(0)
+    expect(posts.every((post) => post.isSynthetic === true)).toBe(true)
   })
 })

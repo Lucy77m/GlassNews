@@ -8,7 +8,7 @@ import type {
 import type { DbRow } from './database'
 import { db } from './source-utils'
 
-function runFromRow(row: DbRow): BackendSwarmRun {
+function runFromRow(row: DbRow, includeDoc = true): BackendSwarmRun {
   let doc: SwarmRunDoc | undefined
   if (row.payload_json) {
     try {
@@ -33,19 +33,25 @@ function runFromRow(row: DbRow): BackendSwarmRun {
     startedAt: String(row.started_at),
     completedAt: row.completed_at ? String(row.completed_at) : undefined,
     durationMs: row.duration_ms == null ? undefined : Number(row.duration_ms),
-    doc,
+    doc: includeDoc ? doc : undefined,
+    fork: doc?.fork,
     errorCode: row.error_code ? (String(row.error_code) as BackendSwarmRun['errorCode']) : undefined,
     errorMessage: row.error_message ? String(row.error_message) : undefined,
   }
 }
 
-export function listSwarmRuns(topicId?: string): BackendSwarmRun[] {
+/** 列表默认返回完整记录；IPC 列表接口传 `includeDoc:false` 只回轻量摘要 + 分叉条件。 */
+export function listSwarmRuns(
+  topicId?: string,
+  options: { includeDoc?: boolean } = {},
+): BackendSwarmRun[] {
+  const includeDoc = options.includeDoc !== false
   const rows = topicId
     ? db()
         .prepare('SELECT * FROM swarm_runs WHERE topic_id = ? ORDER BY started_at DESC')
         .all(topicId)
     : db().prepare('SELECT * FROM swarm_runs ORDER BY started_at DESC').all()
-  return (rows as DbRow[]).map(runFromRow)
+  return (rows as DbRow[]).map((row) => runFromRow(row, includeDoc))
 }
 
 export function getSwarmRun(runId: string): BackendSwarmRun | null {
@@ -184,6 +190,40 @@ export function deleteSwarmRun(runId: string): boolean {
   }
   for (const topicId of affectedTopics) syncTopicSwarmFlag(topicId)
   return true
+}
+
+export const SWARM_HISTORY_LIMIT = 40
+
+/**
+ * 单专题历史推演上限：超出后按开始时间淘汰最旧的叶子记录（含其访谈），
+ * 运行中或仍被其他记录当作父节点的记录一律跳过，保证分叉链可回溯。
+ */
+export function pruneSwarmHistory(topicId: string, keep = SWARM_HISTORY_LIMIT): number {
+  const rows = db()
+    .prepare('SELECT id FROM swarm_runs WHERE topic_id = ? ORDER BY started_at DESC, id DESC')
+    .all(topicId) as DbRow[]
+  if (rows.length <= keep) return 0
+  let removed = 0
+  const hasChild = db().prepare('SELECT 1 AS hit FROM swarm_runs WHERE parent_run_id = ? LIMIT 1')
+  for (const row of rows.slice(keep)) {
+    const id = String(row.id ?? '')
+    if (!id) continue
+    const run = getSwarmRun(id)
+    if (!run || run.status === 'running') continue
+    if (hasChild.get(id)) continue
+    db().exec('BEGIN')
+    try {
+      db().prepare('DELETE FROM swarm_interviews WHERE run_id = ?').run(id)
+      const result = db().prepare('DELETE FROM swarm_runs WHERE id = ?').run(id)
+      db().exec('COMMIT')
+      if (Number(result.changes ?? 0) > 0) removed += 1
+    } catch (error) {
+      db().exec('ROLLBACK')
+      throw error
+    }
+  }
+  if (removed > 0) syncTopicSwarmFlag(topicId)
+  return removed
 }
 
 /** 议题 `has_swarm` 只反映「是否留下可回溯的推演」，删除后立即重算。 */

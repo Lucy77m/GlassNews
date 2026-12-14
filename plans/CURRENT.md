@@ -60,6 +60,14 @@
 - **解析严格性**：时间步群体行按 base id 去重并限 3–5 个；访谈引用列表在截断前全量校验白名单。
 - 验证：`pnpm typecheck` 通过；`pnpm test` 49 文件 / 377 用例全通过；`pnpm build` 通过；`pnpm verify:r10` 13/13、`pnpm verify:r9` 8/8 通过。
 
+## Phase 3 清理与验证增强（2026-12-15）
+
+- **设置接线与时间轴**：`reading.swarmStepHour`（6 / 12 小时）接入 `SwarmView` 滑块步进与自动播放；快捷刻度改由当前运行 `anchors` 派生（quick / standard / deep 均匹配），`CohortShiftBand` 占比条 `aria-label` 按实际群体数生成。
+- **预测胶囊真实性**：仅 `doc.predictions[0]` 为真实模型产物时允许「记入预测复盘」，移除截断总评/固定话术兜底；同题同 claim 已复盘时禁用按钮，并在 `saveCapsule` 二次去重。
+- **历史列表瘦身与留存上限**：`swarm:runs` 只返回不含完整 `doc` 的摘要（附带 `fork` 条件摘要），`useSwarmRunner` 按需经 `swarm:run-detail` 拉取当前选中/基准/父链详情；单专题超过 40 条时在收尾阶段淘汰最旧叶子记录及访谈，运行中记录与仍挂分叉的父记录不裁剪。
+- **文案与测试**：快速采集选择趋势推演改为「已写入/新建并进入趋势推演」；替换自证空数组的无效单测为合成发言标记断言；新增摘要/详情、历史裁剪、父链保护、胶囊载荷与界面守卫用例；`verify:r10` 增加运行中实时时间步/Token/主区边算边画断言，以及默认本地 Ollama + 云端凭据提示一键改用场景。
+- 验证：`pnpm typecheck` 通过；`pnpm test` 49 文件 / 382 用例全通过；`pnpm build` 通过；`pnpm verify:r10` 14/14 通过（流式运行中已观测到 5 个时间步 / 1000 tokens / 主区实时渲染；双尺寸 WebGL2 静止与移鼠 0 绘制、宿主 5）；`pnpm verify:r9` 8/8 通过。
+
 ## 备注
 
 - `src/mobile/` 仍冻结，本阶段零改动；应用版本保持 `0.1.0`，未跑 Windows 打包，全部提交留在本地未推送。

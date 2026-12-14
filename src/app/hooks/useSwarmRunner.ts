@@ -84,6 +84,7 @@ export function useSwarmRunner({
   credentials: CredentialMap
 }): SwarmRunnerState {
   const [runs, setRuns] = useState<BackendSwarmRun[]>([])
+  const [detailDocs, setDetailDocs] = useState<Record<string, BackendSwarmRun>>({})
   const [selectedRunId, setSelectedRunId] = useState('')
   const [running, setRunning] = useState(false)
   const [stageLabel, setStageLabel] = useState('')
@@ -108,6 +109,33 @@ export function useSwarmRunner({
   const liveRunIdRef = useRef('')
   const pendingMetaRef = useRef<PendingMeta | null>(null)
   const pendingAbortRef = useRef(false)
+  const selectedRunIdRef = useRef('')
+  const detailDocsRef = useRef<Record<string, BackendSwarmRun>>({})
+
+  // 详情按需读取：列表接口只回摘要，避免每次刷新传输全部运行的时间轴 payload。
+  const fetchDetails = useCallback(async (ids: string[]): Promise<BackendSwarmRun[]> => {
+    const topic = activeTopicRef.current
+    const unique = [...new Set(ids.filter(Boolean))]
+    const results = await Promise.all(
+      unique.map(async (id) => {
+        try {
+          const detail = await getPlatformAdapter().swarm.getRun(id)
+          return detail && detail.topicId === topic ? detail : null
+        } catch {
+          return null
+        }
+      }),
+    )
+    return results.filter((run): run is BackendSwarmRun => Boolean(run))
+  }, [])
+
+  const storeDetails = useCallback((items: BackendSwarmRun[]) => {
+    if (items.length === 0) return
+    const next = { ...detailDocsRef.current }
+    for (const item of items) next[item.id] = item
+    detailDocsRef.current = next
+    setDetailDocs(next)
+  }, [])
 
   const slot = useMemo(
     () => resolveSwarmSlot(settings, credentials),
@@ -118,18 +146,45 @@ export function useSwarmRunner({
     const seq = reloadSeqRef.current + 1
     reloadSeqRef.current = seq
     if (!clusterId) {
+      detailDocsRef.current = {}
+      setDetailDocs({})
       setRuns([])
       return
     }
     try {
-      const list = await getPlatformAdapter().swarm.listRuns(clusterId)
-      if (reloadSeqRef.current !== seq) return
-      setRuns(sortRuns(list))
+      const list = sortRuns(await getPlatformAdapter().swarm.listRuns(clusterId))
+      if (reloadSeqRef.current !== seq || activeTopicRef.current !== clusterId) return
+      // 只拉取当前选中/默认最新、基准以及分叉父链的完整详情。
+      const byId = new Map(list.map((run) => [run.id, run]))
+      const focusId =
+        selectedRunIdRef.current && byId.has(selectedRunIdRef.current)
+          ? selectedRunIdRef.current
+          : (list[0]?.id ?? '')
+      const wanted = new Set<string>()
+      if (focusId) wanted.add(focusId)
+      const baseline =
+        list.find((run) => run.status === 'completed' && !run.parentRunId) ??
+        list.find((run) => run.status === 'completed')
+      if (baseline) wanted.add(baseline.id)
+      let cursor = focusId ? byId.get(focusId) : undefined
+      while (cursor?.parentRunId && byId.has(cursor.parentRunId)) {
+        wanted.add(cursor.parentRunId)
+        cursor = byId.get(cursor.parentRunId)
+      }
+      const fetched = await fetchDetails([...wanted])
+      if (reloadSeqRef.current !== seq || activeTopicRef.current !== clusterId) return
+      if (fetched.length > 0) {
+        const next = { ...detailDocsRef.current }
+        for (const detail of fetched) next[detail.id] = detail
+        detailDocsRef.current = next
+        setDetailDocs(next)
+      }
+      setRuns(list)
     } catch {
       if (reloadSeqRef.current !== seq) return
       setRuns([])
     }
-  }, [clusterId])
+  }, [clusterId, fetchDetails])
 
   // 切换专题：作废在飞请求和过期列表响应，并中止上一个专题仍在消耗额度的推演。
   useEffect(() => {
@@ -159,6 +214,9 @@ export function useSwarmRunner({
     setLiveTimeline([])
     setLiveBrief('')
     setTokensUsed(0)
+    selectedRunIdRef.current = ''
+    detailDocsRef.current = {}
+    setDetailDocs({})
     setSelectedRunId('')
     void reload()
   }, [clusterId, reload])
@@ -204,6 +262,8 @@ export function useSwarmRunner({
       if (event.kind === 'done' || event.kind === 'aborted' || event.kind === 'failed') {
         runningRef.current = false
         pendingMetaRef.current = null
+        selectedRunIdRef.current = event.runId
+        setSelectedRunId(event.runId)
         setRunning(false)
         setStageLabel('')
         setLiveStatus(
@@ -280,6 +340,7 @@ export function useSwarmRunner({
         if (result.runId) {
           if (!liveRunIdRef.current) liveRunIdRef.current = result.runId
           setLiveRunId((prev) => prev || result.runId || '')
+          selectedRunIdRef.current = result.runId
           setSelectedRunId(result.runId)
           if (result.status) setLiveStatus(result.status)
         }
@@ -353,6 +414,33 @@ export function useSwarmRunner({
     setStageLabel('')
   }, [runs])
 
+  const selectRun = useCallback(
+    (runId: string) => {
+      if (!runId) return
+      const cached = detailDocsRef.current[runId]
+      if (cached?.doc) {
+        selectedRunIdRef.current = runId
+        setSelectedRunId(runId)
+        return
+      }
+      const topic = activeTopicRef.current
+      void getPlatformAdapter()
+        .swarm.getRun(runId)
+        .then((detail) => {
+          if (activeTopicRef.current !== topic) return
+          if (detail && detail.topicId === topic) storeDetails([detail])
+          selectedRunIdRef.current = runId
+          setSelectedRunId(runId)
+        })
+        .catch(() => {
+          if (activeTopicRef.current !== topic) return
+          selectedRunIdRef.current = runId
+          setSelectedRunId(runId)
+        })
+    },
+    [storeDetails],
+  )
+
   const removeRun = useCallback(
     async (runId: string) => {
       const ok = await getPlatformAdapter().swarm.deleteRun(runId)
@@ -361,10 +449,26 @@ export function useSwarmRunner({
         return
       }
       setError(undefined)
-      if (selectedRunId === runId) setSelectedRunId('')
+      if (selectedRunIdRef.current === runId) {
+        selectedRunIdRef.current = ''
+        setSelectedRunId('')
+      }
+      const next = { ...detailDocsRef.current }
+      delete next[runId]
+      detailDocsRef.current = next
+      setDetailDocs(next)
       await reload()
     },
-    [reload, selectedRunId],
+    [reload],
+  )
+
+  const runsWithDocs = useMemo(
+    () =>
+      runs.map((run) => {
+        const detail = detailDocs[run.id]
+        return detail ? { ...run, doc: detail.doc, fork: detail.fork ?? run.fork } : run
+      }),
+    [detailDocs, runs],
   )
 
   const liveRun = useMemo<BackendSwarmRun | null>(() => {
@@ -414,24 +518,26 @@ export function useSwarmRunner({
   ])
 
   const activeRun = useMemo(
-    () => selectActiveSwarmRun({ running, runs, selectedRunId, liveRun }),
-    [liveRun, running, runs, selectedRunId],
+    () => selectActiveSwarmRun({ running, runs: runsWithDocs, selectedRunId, liveRun }),
+    [liveRun, running, runsWithDocs, selectedRunId],
   )
 
   const baselineRun = useMemo(
     () =>
-      runs.find((run) => run.status === 'completed' && !run.parentRunId) ??
-      runs.find((run) => run.status === 'completed') ??
+      runsWithDocs.find((run) => run.status === 'completed' && !run.parentRunId) ??
+      runsWithDocs.find((run) => run.status === 'completed') ??
       null,
-    [runs],
+    [runsWithDocs],
   )
 
+  const selectedId = selectedRunId || (runsWithDocs[0]?.id ?? '')
+
   return {
-    runs,
-    forks: runs.filter((run) => Boolean(run.parentRunId)),
+    runs: runsWithDocs,
+    forks: runsWithDocs.filter((run) => Boolean(run.parentRunId)),
     activeRun,
     baselineRun,
-    selectedRunId: selectedRunId || (runs[0]?.id ?? ''),
+    selectedRunId: selectedId,
     running,
     stageLabel,
     error,
@@ -441,7 +547,7 @@ export function useSwarmRunner({
     tokenBudget,
     usageEstimated,
     setDepth,
-    selectRun: setSelectedRunId,
+    selectRun,
     startBaseline,
     startFork,
     abort,

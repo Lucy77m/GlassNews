@@ -12,6 +12,7 @@ import {
 } from '../electron/backend/swarm-parser'
 import {
   alignSnapshotBacktest,
+  buildSwarmCapsulePayload,
   buildSwarmDigest,
   computeBilingualGap,
   computePolarization,
@@ -266,6 +267,31 @@ describe('R10 Wave 3 · 推演模型槽位解析', () => {
     expect(slot.providerId).toBe('deepseek')
     expect(slot.reason).toContain('默认推演模型未启用')
     expect(slot.suggestion?.label).toBe('云端研判')
+  })
+
+  it('builds a prediction capsule only from a real model prediction', () => {
+    const before = Date.now()
+    const capsule = buildSwarmCapsulePayload({
+      clusterId: 'topic-swarm',
+      clusterHeadline: '开源推理框架并发压测引发争议',
+      modelUsed: 'qwen4',
+      prediction: {
+        claim: '48 小时内出现第三方独立复算',
+        checkCriteria: '出现 ≥1 篇带数据的独立复算',
+        confidence: '中',
+      },
+    })
+    expect(capsule).toMatchObject({
+      clusterId: 'topic-swarm',
+      originMode: 'swarm',
+      claim: '48 小时内出现第三方独立复算',
+      checkCriteria: '出现 ≥1 篇带数据的独立复算',
+      confidenceLabel: '推演预测 · 置信度 中',
+      modelUsed: 'qwen4',
+    })
+    const due = Date.parse(capsule.dueAt)
+    expect(due).toBeGreaterThanOrEqual(before + 72 * 3_600_000 - 2_000)
+    expect(due).toBeLessThanOrEqual(Date.now() + 72 * 3_600_000 + 2_000)
   })
 
   it('reports not-ready when nothing is configured', () => {

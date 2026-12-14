@@ -32,7 +32,7 @@ export function CohortShiftBand({
       <div
         className="mt-2.5 flex h-3 w-full overflow-hidden rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--canvas)]"
         role="img"
-        aria-label="5 个群体占比分布条"
+        aria-label={`${snapshot.cohorts.length} 个群体占比分布条`}
       >
         {snapshot.cohorts.map((cohort, idx) => (
           <div

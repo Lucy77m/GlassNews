@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { RailColumn } from '@/components/common/RailColumn'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { PredictionCapsule, SwarmCohortSnapshot, TopicCluster } from '@/contracts/glassnews'
-import type { SwarmBacktestPoint } from '@/contracts/swarm'
+import { SWARM_DEPTH_ANCHORS, type SwarmBacktestPoint } from '@/contracts/swarm'
 import type { SwarmRunnerState } from '@/app/hooks/useSwarmRunner'
 import {
+  buildSwarmCapsulePayload,
   computeAverageSentiment,
   computeBilingualGap,
   computePolarization,
@@ -29,6 +30,8 @@ type SwarmViewProps = {
   backtest?: SwarmBacktestPoint[]
   paperTheme?: PaperThemeId
   rightRailCollapsed?: boolean
+  playbackStep?: 6 | 12
+  capsules?: PredictionCapsule[]
   onSelectCluster: (id: string) => void
   onResetDomain: () => void
   onInterview: (payload: {
@@ -43,8 +46,6 @@ type SwarmViewProps = {
   onApplySuggestedModel: () => void
 }
 
-const TICKS = [0, 12, 24, 48, 72]
-
 export function SwarmView({
   clusters,
   cluster,
@@ -52,6 +53,8 @@ export function SwarmView({
   backtest = [],
   paperTheme = 'studio-white',
   rightRailCollapsed = false,
+  playbackStep = 12,
+  capsules = [],
   onSelectCluster,
   onInterview,
   onSaveCapsule,
@@ -73,8 +76,8 @@ export function SwarmView({
   const baselineDoc = activeRun?.parentRunId ? (baselineRun?.doc ?? doc) : doc
   const timeline = useMemo(() => doc?.timeline ?? [], [doc])
   const forkedTimeline = activeRun?.parentRunId ? timeline : undefined
-  const anchors = doc?.anchors ?? [0, 12, 24, 48, 72]
-  const stepHour = anchors.length > 2 ? Math.min(...anchors.slice(1).map((value, idx) => value - anchors[idx])) : 12
+  const anchors = doc?.anchors?.length ? doc.anchors : SWARM_DEPTH_ANCHORS.standard
+  const ticks = useMemo(() => [...anchors].sort((a, b) => a - b), [anchors])
 
   useEffect(() => {
     setCheckedVarIds([])
@@ -89,10 +92,10 @@ export function SwarmView({
   useEffect(() => {
     if (!playing) return
     const id = window.setInterval(() => {
-      setHour((prev) => (prev >= 72 ? 0 : Math.min(72, prev + stepHour)))
+      setHour((prev) => (prev >= 72 ? 0 : Math.min(72, prev + playbackStep)))
     }, 950)
     return () => window.clearInterval(id)
-  }, [playing, stepHour])
+  }, [playing, playbackStep])
 
   const currentSnapshot = useMemo(
     () =>
@@ -159,24 +162,14 @@ export function SwarmView({
     })
   }
 
+  const prediction = activeRun?.doc?.predictions[0] ?? null
+  const predictionSaved = Boolean(
+    prediction && capsules.some((c) => c.clusterId === cluster.id && c.claim === prediction.claim && c.modelUsed === activeRun?.model),
+  )
+
   const handleSavePrediction = () => {
-    if (!activeRun?.doc) return
-    const prediction = activeRun.doc.predictions[0]
-    onSaveCapsule({
-      clusterId: cluster.id,
-      clusterHeadline: cluster.headline,
-      originMode: 'swarm',
-      claim:
-        prediction?.claim ||
-        activeRun.doc.brief.slice(0, 120) ||
-        '群体情绪将沿当前轨迹继续演化。',
-      checkCriteria: prediction?.checkCriteria ?? '以后续同题信源的新增事实为核验标准',
-      confidenceLabel: prediction
-        ? `推演预测 · 置信度 ${prediction.confidence}`
-        : '推演预测 · 置信度未评估',
-      modelUsed: activeRun.model,
-      dueAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
-    })
+    if (!activeRun?.doc || !prediction || predictionSaved) return
+    onSaveCapsule(buildSwarmCapsulePayload({ clusterId: cluster.id, clusterHeadline: cluster.headline, modelUsed: activeRun.model, prediction }))
   }
 
   const header = (
@@ -320,16 +313,18 @@ export function SwarmView({
           <SwarmTimelineBar
             currentHour={currentSnapshot.stepHour}
             hour={hour}
-            stepHour={stepHour}
+            stepHour={playbackStep}
             playing={playing}
             onTogglePlay={() => setPlaying((prev) => !prev)}
             onHourChange={setHour}
-            ticks={TICKS}
+            ticks={ticks}
             accentColor={accentHex}
             hasConditions={hasConditions}
             conditionCount={checkedVarIds.length + notes.length}
             shockHour={shockHour}
             running={running}
+            predictionReady={Boolean(prediction)}
+            predictionSaved={predictionSaved}
             onResetConditions={resetConditions}
             onSavePrediction={handleSavePrediction}
             onFork={async () => {

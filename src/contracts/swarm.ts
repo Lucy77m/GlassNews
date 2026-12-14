@@ -124,6 +124,8 @@ export interface BackendSwarmRun {
   completedAt?: string
   durationMs?: number
   doc?: SwarmRunDoc
+  /** 分叉条件摘要：列表接口不返回完整 doc 时仍用于历史栏展示。 */
+  fork?: SwarmForkMeta
   errorCode?: SwarmErrorCode
   errorMessage?: string
 }

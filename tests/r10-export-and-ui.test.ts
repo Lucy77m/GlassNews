@@ -100,6 +100,31 @@ describe('R10 Wave 4 · 推演界面守卫', () => {
       expect(file.code).not.toContain('演示参数')
     }
   })
+
+  it('wires timeline step settings, dynamic ticks and real-prediction-only capsule saves', () => {
+    const files = new Map(readSwarmDir().map((file) => [file.name, file.code]))
+    const view = files.get('SwarmView.tsx')!
+    expect(view).toContain('playbackStep')
+    expect(view).toContain('SWARM_DEPTH_ANCHORS')
+    expect(view).not.toContain('const TICKS')
+    expect(view).not.toContain('群体情绪将沿当前轨迹继续演化。')
+    expect(view).toContain('buildSwarmCapsulePayload')
+    const band = files.get('CohortShiftBand.tsx')!
+    expect(band).not.toContain('5 个群体占比分布条')
+    expect(band).toContain('snapshot.cohorts.length')
+    const bar = files.get('SwarmTimelineBar.tsx')!
+    expect(bar).toContain('predictionReady')
+    expect(bar).toContain('predictionSaved')
+    const rail = files.get('SwarmRail.tsx')!
+    expect(rail).toContain('run.fork')
+    const router = readFileSync(join(ROOT, 'src/app/components/ActiveViewRouter.tsx'), 'utf8')
+    expect(router).toContain('settings.reading.swarmStepHour')
+    const runner = readFileSync(join(ROOT, 'src/app/hooks/useSwarmRunner.ts'), 'utf8')
+    expect(runner).toContain('getRun(')
+    const handlers = readFileSync(join(ROOT, 'src/app/hooks/useWorkspaceHandlers.ts'), 'utf8')
+    expect(handlers).not.toContain('趋势推演当前处于冻结状态')
+    expect(handlers).toContain('该预测已在预测复盘中')
+  })
 })
 
 describe('R10 Wave 3 · 推演摘要导出', () => {

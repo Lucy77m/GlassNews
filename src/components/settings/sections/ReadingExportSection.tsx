@@ -201,7 +201,7 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
 
           <SettingRow
             label="趋势推演时间步长"
-            description="控制时间轴每次推进或自动播放的时间跨度。"
+            description="控制趋势推演时间轴滑块步进与自动播放的时间跨度；推演锚点仍由所选深度决定。"
             modified={r.swarmStepHour !== dr.swarmStepHour}
             onReset={() => patchReading({ swarmStepHour: dr.swarmStepHour })}
           >

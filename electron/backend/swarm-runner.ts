@@ -33,6 +33,7 @@ import {
   getRunningSwarmRun,
   getSwarmRun,
   insertSwarmRun,
+  pruneSwarmHistory,
   saveSwarmRunProgress,
   syncTopicSwarmFlag,
 } from './swarm-store'
@@ -280,6 +281,11 @@ export async function runSwarm(
       errorMessage: result.error,
     })
     syncTopicSwarmFlag(cluster.id)
+    try {
+      pruneSwarmHistory(cluster.id)
+    } catch {
+      // 历史裁剪失败不影响本次推演结果与已落盘产物
+    }
     if (result.status === 'aborted') {
       emit({ kind: 'aborted', stage, label: result.error ?? '推演已中止', error: result.error })
     } else if (result.status === 'failed') {

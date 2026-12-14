@@ -2,7 +2,7 @@ import { ExternalLink, MessageSquare, Plus, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassTabs } from '@/components/liquid-glass'
 import type { SwarmCohortSnapshot, TopicCluster, WhatIfVariable } from '@/contracts/glassnews'
-import type { BackendSwarmRun, SwarmPrediction } from '@/contracts/swarm'
+import type { BackendSwarmRun, SwarmForkMeta, SwarmPrediction } from '@/contracts/swarm'
 import { openExternalUrl } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -36,6 +36,16 @@ type SwarmRailProps = {
 }
 
 const SHOCK_OPTIONS: Array<0 | 12 | 24> = [0, 12, 24]
+
+function forkConditionText(fork?: SwarmForkMeta): string {
+  if (!fork) return '未记录'
+  return (
+    [
+      ...(fork.conditions ?? []),
+      ...(fork.notes ?? []).map((note) => `突发事件：${note}`),
+    ].join('、') || '未附加额外条件'
+  )
+}
 
 export function SwarmRail({
   tab,
@@ -298,60 +308,52 @@ export function SwarmRail({
                 分叉记录会保留父子关系，可对照基准趋势回看。
               </p>
               <ul className="mt-2 space-y-1.5">
-                {runs.map((run) => (
-                  <li key={run.id}>
-                    <button
-                      type="button"
-                      aria-pressed={run.id === activeRunId}
-                      onClick={() => onSelectRun(run.id)}
-                      className={cn(
-                        'w-full cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1.5 text-left transition-colors',
-                        run.id === activeRunId
-                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]/60'
-                          : 'border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule-strong)]',
-                      )}
-                    >
-                      <div className="gn-meta flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[var(--ink)]">
-                          {run.parentRunId ? `分叉 +${run.shockHour}h` : '基准趋势'}
-                        </span>
-                        <span className="text-[var(--ink-subtle)] tabular-nums">
-                          {run.status === 'completed'
-                            ? '已完成'
-                            : run.status === 'aborted'
-                              ? `已中止 · ${run.tokensUsed} tokens`
-                              : run.status === 'running'
-                                ? '进行中'
-                                : '失败'}
-                        </span>
-                      </div>
-                      <div className="gn-meta mt-0.5 truncate text-[var(--ink-subtle)] tabular-nums">
-                        {new Date(run.startedAt).toLocaleString('zh-CN')} · {run.model}
-                      </div>
-                      {run.parentRunId && (
-                        <div
-                          className="gn-meta mt-0.5 truncate text-[var(--accent)]"
-                          title={
-                            run.doc?.fork
-                              ? [
-                                  ...(run.doc.fork.conditions ?? []),
-                                  ...(run.doc.fork.notes ?? []).map((note) => `突发事件：${note}`),
-                                ].join('、') || '未附加额外条件'
-                              : '历史记录未保存分叉条件'
-                          }
-                        >
-                          条件：
-                          {run.doc?.fork
-                            ? [
-                                ...(run.doc.fork.conditions ?? []),
-                                ...(run.doc.fork.notes ?? []).map((note) => `突发事件：${note}`),
-                              ].join('、') || '未附加额外条件'
-                            : '未记录'}
+                {runs.map((run) => {
+                  const fork = run.fork ?? run.doc?.fork
+                  return (
+                    <li key={run.id}>
+                      <button
+                        type="button"
+                        aria-pressed={run.id === activeRunId}
+                        onClick={() => onSelectRun(run.id)}
+                        className={cn(
+                          'w-full cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1.5 text-left transition-colors',
+                          run.id === activeRunId
+                            ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]/60'
+                            : 'border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule-strong)]',
+                        )}
+                      >
+                        <div className="gn-meta flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[var(--ink)]">
+                            {run.parentRunId ? `分叉 +${run.shockHour}h` : '基准趋势'}
+                          </span>
+                          <span className="text-[var(--ink-subtle)] tabular-nums">
+                            {run.status === 'completed'
+                              ? '已完成'
+                              : run.status === 'aborted'
+                                ? `已中止 · ${run.tokensUsed} tokens`
+                                : run.status === 'running'
+                                  ? '进行中'
+                                  : '失败'}
+                          </span>
                         </div>
-                      )}
-                    </button>
-                  </li>
-                ))}
+                        <div className="gn-meta mt-0.5 truncate text-[var(--ink-subtle)] tabular-nums">
+                          {new Date(run.startedAt).toLocaleString('zh-CN')} · {run.model}
+                        </div>
+                        {run.parentRunId && (
+                          <div
+                            className="gn-meta mt-0.5 truncate text-[var(--accent)]"
+                            title={
+                              fork ? forkConditionText(fork) : '历史记录未保存分叉条件'
+                            }
+                          >
+                            条件：{forkConditionText(fork)}
+                          </div>
+                        )}
+                      </button>
+                    </li>
+                  )
+                })}
                 {runs.length === 0 && (
                   <li className="gn-caption text-[var(--ink-subtle)]">还没有推演记录。</li>
                 )}

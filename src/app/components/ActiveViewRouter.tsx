@@ -341,6 +341,7 @@ export function ActiveViewRouter({
                 onOpenSwarm={(clusterId) => openSwarmForCluster(clusterId)}
                 swarmRunner={swarmRunner}
                 swarmBacktest={swarmBacktest}
+                swarmStepHour={settings.reading.swarmStepHour}
                 onApplySuggestedSwarmModel={applySuggestedSwarmModel}
                 onSwarmInterview={openSwarmInterview}
                 clusters={filteredClusters}

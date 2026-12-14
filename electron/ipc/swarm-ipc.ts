@@ -135,7 +135,8 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
 
   ipcMain.handle('swarm:runs', (_event, topicId?: unknown) => {
     const id = str(topicId, 120)
-    return listSwarmRuns(id || undefined)
+    // 列表只回摘要（不携带完整时间轴/总评 payload），详情由 swarm:run-detail 按需读取。
+    return listSwarmRuns(id || undefined, { includeDoc: false })
   })
 
   ipcMain.handle('swarm:run-detail', (_event, runId: unknown) => {

@@ -46,6 +46,8 @@ type AiDeskViewProps = {
   onOpenSwarm: (clusterId: string) => void
   swarmRunner: SwarmRunnerState
   swarmBacktest: SwarmBacktestPoint[]
+  /** 设置 → 阅读与导出：趋势推演时间轴步进/自动播放跨度（6 或 12 小时）。 */
+  swarmStepHour: 6 | 12
   onApplySuggestedSwarmModel: () => void
   onSwarmInterview: (payload: {
     runId: string
@@ -89,6 +91,7 @@ export function AiDeskView({
   onOpenSwarm,
   swarmRunner,
   swarmBacktest,
+  swarmStepHour,
   onApplySuggestedSwarmModel,
   onSwarmInterview,
 }: AiDeskViewProps) {
@@ -160,6 +163,8 @@ export function AiDeskView({
             runner={swarmRunner}
             backtest={swarmBacktest}
             rightRailCollapsed={rightRailCollapsed}
+            playbackStep={swarmStepHour}
+            capsules={capsules}
             onSelectCluster={onSelectCluster}
             onResetDomain={onResetDomain}
             onInterview={onSwarmInterview}
