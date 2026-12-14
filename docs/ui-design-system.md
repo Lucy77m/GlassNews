@@ -1,80 +1,123 @@
 # 亮色杂志风设计与 Liquid Glass 规范（UI Design System）
 
-> 本文档确立 GlassNews 的视觉北极星、色彩与排版 Token、以及 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) 的精确使用边界、性能预算与防 CORS 护栏。
+> 更新日期：2026-12-14（R5.7 桌面三栏流）
+> 本文档确立 GlassNews 的亮色现代编辑大报北极星、方案 B `3+1` 空间布局、内置本地正文阅读排版尺度，以及 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) 的精确使用边界、性能预算与 Tailwind v4 / CORS 护栏。
 
 ## 1. 审美北极星与视觉红线
 
-* **设计基准**：借鉴 `RSSNext/Folo` 冷静克制的桌面阅读节奏 + Apple News / Craft 的现代杂志留白 + iOS/macOS 物理液态玻璃控件质感。
-* **核心原则——「阅读层哑光纸感，控制层液态通透」**：
-  * 内容区域（事件卡片、辩论记录、事实时间线）必须像优质铜版纸杂志一样**干净、稳定、对比度舒适**；
-  * 物理折射控件（`liquid-glass`）只出现在**悬浮顶栏、主动作按钮、滑动解锁器、迷你浮窗**等少数交互焦点的「悬浮层」上，利用下方滚动的柔和图文产生高级的光学折射反馈。
-* **v1 硬禁忌**：
-  * **严禁**任何黑漆漆的「赛博战情室 / 暗黑霓虹金融屏」元素；
-  * **v1 不做暗黑主题**，所有精力全部用来把亮色界面与动效流畅度打磨到天花板级别。
+* **设计基准**：**现代编辑大报工作台（Broadsheet + Craft 纸墨克制 + Folo 高密度桌面阅读秩序 + 亮色杂志长文精读）**，辅以克制精确的 **Apple Liquid Glass** 物理折射控件作为交互焦点。
+* **核心原则——「瑞士编辑部 × macOS 原生桌面 × Apple Liquid Glass」**：
+  * **两层到三层清透纸面景深**：外框底板（`--canvas`）托住侧栏、顶栏与右侧辅栏；65% 主阅读工作区作为洁净浮起纸面（`--sheet`，`rounded-[14px]`）微浮起；核心操作焦点作为 **Apple Liquid Glass** 悬浮其上；
+  * **同心圆角体系（Concentricity）**：外框主浮起纸面 `14px`、弹窗与抽屉 `18px`、内嵌面板 `11px`、按钮/切签内部滑块/侧栏条目/输入框 `8px`、平台徽章/键帽/微标 `5px`；彻底杜绝满屏 `rounded-full` 胶囊汤与 `border-l-[3px]` 弯折彩条；
+  * **双层光学玻璃架构**：
+    1. **真 WebGL2 核心层**：每视口 3–5 个核心交互使用 `bilalgursen/liquid-glass`（`GlassButtonGroup` 顶栏工具组及右侧栏折叠键、`GlassTabs`、`GlassActionButton`、`GlassSlideToConfirm`、`GlassCard`、`GlassLayer` Toast），以清透水晶（`clear` / `tint 0.48–0.78`）为主；
+    2. **共享休眠控件层 + 干练微圆角触感层**：设置开关采用真实 WebGL2 `controls/Switch`（共享休眠运行时，静止 0 帧且不占 `[data-glass-host]` 配额）；普通按钮与信息流/阅读器操作按钮统一收口为 `8px` 微圆角 `EditorialButton`（严格 `28px / 32px` 两档）；图标关闭键统一使用 `.gn-icon-btn`。
+* **桌面窗口与方案 B 导航形态（已锁定）**：
+  * **左侧 `220px` 可折叠固定导航边栏**（收起 `56px`，`Ctrl/Cmd + \` 切换）：分为 **信息主区（① 实时热点 · ② 平台与频道 · ③ 关注与收藏）** + 随主视图切换的情境目录+ 细线分隔后 **可选增强区（④ AI 研判台）**；底栏呈现网络模式与信源健康指示（如 `国内直连 · 9/10 源正常`）；
+  * **顶部 `44px` 无边框融合拖拽工具条**：集成真实「刷新热点」操作与嵌套 `GlassButtonGroup` 顶栏工具胶囊（「刷新热点 | 双语对照[跨语种激活] | 更多（导入素材、导出报告）」+ 独立 `32px` 右侧辅栏折叠键 `Ctrl/Cmd + Shift + \`）；Windows/Linux 保留独立高区 `WindowControls`（`--gn-win-controls-safe: 152px`，恒定 `32px` 呼吸净距）；
+  * **全站统一空间骨架**：浏览视图使用左情境导航（220/56px）、35% 中列表与 65% 右纸面。研判与设置使用 65% 主区与 35% 右检视栏。同类视图保持分隔线对齐。单源热点直达纯净正文，多源专题渐进披露。频道媒体目录随左栏切换，正文与原貌网页共用单行工具栏。
+* **v1 硬禁忌 & Anti-Slop 清单**：
+  * **严禁**暗黑模式、赛博霓虹金融屏元素；
+  * **严禁**背景大模糊光晕球（ambient pastel blobs）、`Sparkles` 星星图标 Logo/徽章、多层白卡嵌套（box-in-box）、三列同构 SaaS 卡片墙、满屏胶囊药丸（pill soup）、以及任何非分层的全局重置 CSS。
 
 ---
 
-## 2. 亮色系 Color & Surface Tokens（草案）
+## 2. 现代出版纸墨 Color & Surface Tokens
 
-为了衬托 `liquid-glass` 的物理折射美感，背景不能是死白一片，需要**极柔和的暖白底色 + 低饱和氛围网格光晕（Ambient Mesh）**，让文本与色彩从玻璃透镜底下滑过时呈现细腻的折射边。
+### 2.1 基础表面与语义色板（默认：素白画廊 · 瑞士蓝）
 
-| Token 类别 | 推荐色值 | 用途说明 |
+保留 4 套已通过 WCAG AA/AAA 对比度守卫的亮色出版纸墨主题（默认**素白画廊** `#F3F4F6` / `#FFFFFF` / 瑞士蓝 `#1B54C6`，另有**精装书页**、**财经新闻纸**、**建筑石纸**）：
+
+| Token 类别 | 精确色值（默认主题） | 用途说明 |
 | :--- | :--- | :--- |
-| `--bg-canvas` | `#FAF9F6`（微暖雪花石膏白） | 应用主画布底色，久看绝对不刺眼 |
-| `--bg-surface-subtle` | `#F3F2EE`（浅雾米灰） | 侧边事实轨、筛选条与二级区域底色 |
-| `--bg-card` | `#FFFFFF`（纯纸白） | 事件主卡、观察员发言卡、复盘胶囊卡 |
-| `--border-hairline` | `rgba(24, 24, 27, 0.08)` | 极细 1px 卡片描边，替代厚重阴影 |
-| `--ambient-mesh` | 极淡天青 `#EBF4FF` + 暖杏 `#FFF2E6`（透明度 ≤ 35%） | 仅铺在顶栏/画布边缘的柔和氛围层，专供顶栏 `GlassTabs` 折射出微彩光晕 |
-| `--text-primary` | `#18181B`（炭墨黑，非纯黑） | 主标题与正文主色 |
-| `--text-secondary` | `#52525B` | 摘要、平台名称与次级说明 |
-| `--text-muted` | `#8A8A93` | 时间戳、引用编号与辅助提示 |
-| `--tone-cn` / `--tone-en` | 靛青 `#3B6FD8` / 暮紫 `#7C5CBF` | 区分 CN 与 EN 平台温差光谱的温和双色 |
-| `--semantic-positive` | `#2F855A`（鼠尾草绿） | 温和正向情绪 / 预测「已应验」 |
-| `--semantic-warning` | `#D97706`（暖琥珀） | 争议升温 / 预测「部分偏差」 |
-| `--semantic-alert` | `#C2410C`（柔陶土橙，**禁用刺眼正红**） | 强烈负面争议 / 预测「反转打脸」 |
+| `--canvas` | `#F3F4F6` | 最外层桌面银灰底板、侧栏、顶栏与右侧辅栏统一底色 |
+| `--sheet` | `#FFFFFF` | 65% 主阅读/正文/研判浮起纯白纸面底色（`rounded-[14px]`） |
+| `--paper` | `#FAFAFB` | 列表选中与次级纸面底色 |
+| `--sidebar` | `#F3F4F6` | 左侧 220px 固定边栏底色（与 `--canvas` 融为一体） |
+| `--surface` | `#FFFFFF` | 局部聚焦浮卡与控件底色 |
+| `--glass-surface` | `#FFFFFF` | `controls/*` WebGL2 采样基色 |
+| `--ink` | `#111214` | 主标题、核心正文与表头碳墨主色 |
+| `--ink-muted` | `#4B4F58` | 次级摘要、平台名、作者栏与辅助说明 |
+| `--ink-subtle` | `#616671` | 时间戳、引用编号 `[S#]`、快捷键提示（对画布 ≥ 5.23:1，满足 WCAG AA） |
+| `--rule` | `rgba(17, 18, 20, 0.095)` | 1px 报业结构分割线（替代厚重圆角盒边框） |
+| `--rule-strong` | `rgba(17, 18, 20, 0.16)` | 悬停态分割线、表格基线与交互控制描边 |
+| `--input-border` | `rgba(17, 18, 20, 0.24)` | 输入框与选择框可见边界 |
+| `--segment-track` | `rgba(17, 18, 20, 0.055)` | 全站分段控制器与切签统一轨道底色 |
+| `--accent` | `#1B54C6`（瑞士蓝） | 唯一主强调色：主动作按钮、选中态标识、主要趋势与交互高亮 |
+| `--vermilion` | `#B8382B`（砖红） | 质疑方立场、负面情绪、同步异常提示与「未成立」预测状态 |
+| `--pine` | `#1E6B47`（松青） | 信源健康正常、正向信号与「符合预期」预测状态 |
+| `--amber` | `#8A530B`（深琥珀） | 争议升温提醒、模拟声明标签、登录墙降级提示与「部分偏差」状态 |
+
+> 注：历史遗留组件中使用到的 `var(--danger)` 将在 R1/R4 统一补齐或迁移为 `var(--vermilion)`，禁止出现未定义语义变量。
 
 ---
 
-## 3. 排版与双语阅读节奏（Typography）
+## 3. 排版、本地正文阅读尺度与文案规范（Typography & Copy）
 
-* **字体栈**：
-  * 中文正文与标题：`"Inter", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif`（Windows 下确保微软雅黑与 Inter 混排基线对齐）；
-  * 数值、热度指数、时间戳与引用角标 `[S1]`：启用 `font-variant-numeric: tabular-nums` 等宽数字，保证卡片对齐不抖动；
-  * 极少量引用/导出海报装饰标题：可选配衬线体增强杂志封面质感。
-* **字号与行高**：
-  * 页面主标题 `22px–26px`（字重 600–700，字距略收 `-0.02em`）；
-  * 事件卡标题 `16px–17px`（行高 `1.45`）；
-  * 圆桌辩论与事实摘要正文 `14px–15px`（行高 `1.65`，段落最大宽度控制在 `65ch` 以内）；
-  * 圆角体系：主卡片 `16px`，内嵌胶囊与引用块 `10px`，悬浮玻璃导航 `9999px`（全胶囊）。
+* **100% 离线本地字体栈（禁止外部字体 CDN）**：
+  * **主力无衬线（UI、榜单与正文）**：`"Inter", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif`；
+  * **社论衬线点缀（本地打包字体）**：用于头版大标题、正文阅读器长文标题/引述与导出海报标题（`'Newsreader', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'Microsoft YaHei UI', 'PingFang SC', Georgia, serif`）；
+  * **等宽数字**：热榜排名、热度值、时间、引用角标 `[S1]` 强制启用 `font-variant-numeric: tabular-nums`。
+* **内置本地正文阅读器排版规格（Zero-AI Reader）**：
+  * **行宽与行高**：正文列宽锁定 `max-w-[66ch]`（跟随用户 `measureCh` 设置 `60/66/72ch`），行高 `1.7`（跟随 `bodyLeading`），字号严格 `≥ 14.5px`（全站所有最小辅助文字 `≥ 12px`）；
+  * **安全结构化渲染**：只渲染主进程 `Readability` 清洗后的白名单块（`heading` / `paragraph` / `blockquote` / `list` / `code` / `image`），正文内插图统一圆角 `var(--r-md)` 且经本地 `image-proxy` 加载，**零新增 WebGL2 玻璃宿主**；
+  * **顶部常驻动作条**：平台徽标 + 发布时间 + 显式「在浏览器打开原文」+「收藏」+ 可选「AI 深入研判」；遇登录墙站点使用 `--amber-soft` 纸面提示卡诚实展示公开导语与打开原文入口。
+* **冷静编辑部中文主界面文案规范（受 `tests/copy-hygiene.test.ts` 守卫，R2 随导航重构同步更新测试词表）**：
+  * **去术语化与去 AI 门神化**：全站界面严禁暴露内部开发词（`BYOK`、`What-If`、`Pulse`、`Live Wire`、`Swarm`、`Milestone`、`TopicCluster`、`TopicSnapshot`、`TopicChange`、`controls/*`、`[data-glass-host]`、`safeStorage`、`localStorage`、`2D Canvas`）与游戏/黑话词（`热点脉搏 / 红蓝圆桌 / 群体沙盒 / 复盘账本 / 封存 / 投喂 / 胶囊 / 群落 / 已应验 / 已证伪`）；
+  * **方案 B 统一标准词典**：
+    * 主导航：`实时热点` / `平台与频道` / `关注与收藏` / `AI 研判台`；
+    * 网络模式：`纯国内直连` / `全球全源`；
+    * 全网分类：`全部` / `综合热榜` / `科技与 AI` / `财经快讯` / `社会与民生` / `文娱与社区`；
+    * 头版视角：`多源脉络` / `平台分布` / `双语对照` / `中文观点` / `英文观点` / `信源原文`；
+    * 议题状态：`未关注` / `关注中` / `已暂停` / `已处理` / `已关闭`；
+    * 核验四态：`符合预期` / `部分偏差` / `未成立` / `无法判断`。
 
 ---
 
 ## 4. `bilalgursen/liquid-glass` 使用矩阵
 
-`bilalgursen/liquid-glass` 基于 **React 19 + Tailwind CSS v4 + 单上下文 WebGL2 SDF 折射与弹簧物理**。好钢必须用在刀刃上，严格按以下矩阵落位：
+`bilalgursen/liquid-glass` 基于 **React 19 + Tailwind CSS v4 + 单上下文 WebGL2 SDF 折射与弹簧物理**。组件按职责严格落位，严防为了视觉效果造成滚动卡顿或预算超标：
 
-| 组件名 | 在 GlassNews 中的精确落位 | 风格与参数建议 | 严禁使用场景 |
+| 组件名 | 在 GlassNews 中的精确落位 | 风格与约束要求 | 严禁使用场景 |
 | :--- | :--- | :--- | :--- |
-| **`GlassTabs`** | **顶部主导航栏**（脉搏 / 圆桌 / 沙盒 / 复盘 4 视图切换） | 悬浮胶囊，底部内容滚动时产生真实折射；选用 `clear` 通透折射 | 不可用于二级子表单切换 |
-| **`GlassActionButton`** | 热点卡片右下角 **「推演一下」** 主触发器、圆桌内重跑按钮 | **每次屏幕可见区只放少数焦点按钮**；触发异步任务时启用小液滴融并动效 | 严禁给每张卡片放 3 个以上玻璃按钮 |
-| **`GlassButton`** | 悬浮工具栏主操作（快捷投喂提交、导出长图/Markdown） | 默认微胀与轻拉丝手感；高频列表操作可设 `pull={false}` 防误触 | 不可替代普通文本链接或密排图标按钮 |
-| **`GlassSlideToConfirm`** | **群体沙盒页面底部的「滑动解锁深度推演」** | 利用果冻滑块形成「防误烧 Token 的仪式感门禁」 | 不用于日常普通确认操作 |
-| **`GlassBadge`** | 仅用于顶部「跨平台温差预警」或沙盒中用户选中的 **What-If 假设胶囊** | 单页面最多同时展示 2~4 枚 | 严禁用于每条新闻下面的几十个普通 Tag |
-| **`GlassCard`** | **仅限悬浮层**：全局快捷键唤醒的「迷你玻璃投喂浮窗」、或沙盒中的悬浮播放控制器 | 作为独立 Modal / 悬浮 HUD 使用 | **绝对禁止套在滚动流里的每张新闻主卡或辩论气泡上！** |
+| **`GlassButtonGroup`** | **顶栏 `TopUtilityBar` 快捷工具组**、设置诊断页导出/导入组 | `material="clear"`（`tint={0.48–0.55}`），多按钮合一只占 1 个宿主 | 不可在热榜列表行或正文阅读流内重复挂载 |
+| **`GlassTabs`** | **实时热点视角切换 & 排序、AI 研判台子切换、设置右栏预览切换** | 自适应宽度 `w-fit`，同心圆角胶囊滑块 | 不可用于大段长文标题容器 |
+| **`GlassActionButton`** | 唯一核心强触发动作（如「进入多方研判」/「核验结果」） | 保留小液滴融并动效；确保 `@layer base` 不覆盖 `box-content` | 严禁在信息主列表或正文阅读器堆放多个玻璃动作按钮 |
+| **`GlassButton`** | 每表面唯一主动作（`QuickCapture`、`ExportPreview`、抽屉提交、空态主刷新） | 统一 `pull={false}` 保证桌面点击精度 | 严禁把玻璃主按钮用在列表行内或次级操作上 |
+| **`GlassSlideToConfirm`** | **1) AI 研判台「滑动确认 · 记入预测复盘」**<br>**2) 设置页诊断「滑动确认 · 恢复全部默认设置」** | 作为防误触发提交门禁 | 严禁挡住首屏新闻阅读；不用于普通关闭/取消 |
+| **`RangeSlider` / `Checkbox` / `Switch`** | **设置页全部开关 (`Switch`)**（及冻结态 `Swarm` 时间轴/条件勾选） | 走共享休眠 WebGL2 `controls/*` 运行时（不占 `[data-glass-host]`）；**父容器必须 `overflow-visible`** | 不可加 `overflow-hidden` 裁切 |
+| **`GlassCounter`** | **实时热点条数、频道条目数、预测复盘顶部统计 KPI** | 纯 DOM 滚轮数字动画（不占 WebGL2 宿主机预算），开启 `tabular-nums` | 不可用于静态纯文本年份/ID |
+| **`GlassCard` & `GlassLayer`** | **`QuickCaptureModal`、`ExportPreviewModal` 与全局液态悬浮 Toast** | 必须搭配 `@custom-variant dark` 隔离与显式 `LIGHT_GLASS_CARD_OPTICS` | **绝对禁止套在新闻列表条、正文段落或辩论发言上！** |
 
 ---
 
-## 5. WebGL2 性能预算、降级策略与 CORS 防护红线
-
-经技术核验，`bilalgursen/liquid-glass` 依赖 WebGL2 对底层 DOM 快照进行实时折射计算，工程实现中必须死守 3 条护栏：
+## 5. WebGL2 性能预算、降级策略、Tailwind v4 与工程护栏
 
 1. **视口内同时活跃的折射控件预算**：
-   * 同一视口内同时可见的 WebGL2 折射元素数量**严格控制在 ≤ 8 个**；
-   * 例如「热点脉搏」若一屏显示 6 张卡片，则卡片本身为纯 CSS 哑光白底，只有顶栏 `GlassTabs` + 顶部 1 个 `GlassButton` + 卡片悬浮聚焦时激活的 `GlassActionButton`（或轻量化按钮）进入 WebGL2 管线，确保稳定 60fps、静止时触发库的自动暂停渲染机制以省电。
-2. **优雅降级（Fallback）必测**：
-   * 在桌面壳/低性能机器禁用硬件加速、或系统开启「减弱动态效果（`prefers-reduced-motion`）」时，必须验证库自带的 `data-liquid-glass="fallback"` CSS 降级态依然保持高对比度、可读且边框清晰。
-3. **本地图片代理防 Canvas 跨域污染（强制约定）**：
-   * 第三方热榜与新闻配图/用户头像若直接以 `<img src="https://...">` 跨源加载且无 CORS 响应头，WebGL2 在抓取底层 DOM 绘制折射纹理时会出现**画布污染报错或图片变白块**。
-   * **硬规则**：所有外部图片必须统一经过本地后端代理端口加载：
-     `http://127.0.0.1:<port>/api/proxy/image?url=<encoded_url>`
-     代理响应统一注入安全的同源/允许跨域头，彻底根除 WebGL2 纹理采样异常。
+   * 同一视口内同时可见的 WebGL2 `[data-glass-host]` 元素数量**严格控制在 `≤ 8` 个**；
+   * 滚动热点流、平台完整热榜列表、本地正文阅读段落与收藏列表一律保持纯 CSS 哑光纸白/浅底，**新增组件严禁增加玻璃宿主预算**。
+2. **真实上游属性与优雅降级（Fallback）必测**：
+   * 上游 `liquid-glass` 真实使用的 DOM 属性为 **`data-glass-host`**、**`data-glass-ready`** 与 **`data-glass-fallback`**；
+   * 在无 WebGL2 或开启 `prefers-reduced-motion: reduce` 时，必须实测 `[data-glass-fallback]` 保持高对比度、边框清晰、文字不裁切且完整可读。
+3. **Tailwind CSS v4 `@layer`、`dark:` 隔离与 React 19 `<GlassStyles>` 提升铁律**：
+   * 在 Tailwind v4（`@import 'tailwindcss';`）下，严禁未包裹在 `@layer ...` 中的全局重置规则覆盖 `box-content`；
+   * 维持 `index.html` `<head>` 显式声明 `<style>@layer properties, theme, base, gn-components, utilities;</style>`，项目自研样式写入 `@layer gn-components { ... }`（不得写入 `@layer components`），且在 `@import 'tailwindcss';` 后紧接 `@custom-variant dark (&:where(.dark, .dark *));`。
+4. **本地图片代理防 Canvas 跨域污染（强制约定）**：
+   * 第三方热榜与新闻正文配图/头像若直接跨源加载且无 CORS 响应头，WebGL2 在抓取底层 DOM 绘制折射纹理时会出现画布污染报错或图片变白块；
+   * **硬规则**：所有外部图片必须统一经过本地图片代理（`electron/backend/image-proxy.ts`）加载后再渲染进 DOM。
+5. **前端模块化结构边界**：
+   * 业务代码按职责拆分为 `src/components/{shell,common,reader,drawers,modals,charts,settings}/`、`src/views/{pulse,channels,watchlist,ai-desk}/`（及内部承接视图）与 `src/settings/`；禁止将全站多视图堆入单个 `App.tsx`，禁止编写压缩单行 CSS。
+
+---
+
+## 6. 排版、密度语义 Token 与设置页规范
+
+1. **排版与密度语义 Token（`src/styles/globals.css`）**：全站字号缩放采用 `--font-scale` + `max(12px, calc(... * var(--font-scale)))` 硬钳下限，**严禁使用 CSS `zoom`**。
+2. **设置页 65/35 壳层级覆盖层（`SettingsOverlay`）**：覆盖 `<main>` 并保留侧栏与 44px 顶栏，内部严格锁定 `65% / 35%` 中轴与单行 6 分类切签；底层 `<main>` 通过 `inert` 保活隐藏。
+3. **4 套现代出版纸墨主题**：素白画廊（默认）、精装书页、财经新闻纸、建筑石纸，支持按住实时试看、PNG 海报导出跟随与 Electron 冷启动底色匹配。
+
+中栏使用细线分隔、两层行排版和渐显次级操作。专题追踪与阅读器低频动作归入更多菜单。
+
+## R5.8 桌面性能与中栏翻译
+
+侧栏和列表栏即时切换，内容仅淡入 120ms。顶栏和消息用 tinted 玻璃，滚动容器保持原生滚动合成。

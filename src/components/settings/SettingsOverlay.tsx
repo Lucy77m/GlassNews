@@ -1,0 +1,313 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { RotateCcw } from 'lucide-react'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { ErrorBoundary } from '@/components/common/ErrorBoundary'
+import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
+import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
+import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
+import { hasSectionModifications } from '@/lib/byok-helpers'
+import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
+import { cn } from '@/lib/utils'
+import type { PlatformStorageBackend } from '@/platform'
+import { SETTINGS_SECTIONS, type SettingsSectionId, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { type CredentialSummaryView, resetSection, useSettingsSaveStatus } from '@/settings/store'
+import { SettingsInspector } from './inspector/SettingsInspector'
+import { AppearanceSection } from './sections/AppearanceSection'
+import { ByokSection } from './sections/ByokSection'
+import { OpticsDiagnosticsSection } from './sections/OpticsDiagnosticsSection'
+import { ReadingExportSection } from './sections/ReadingExportSection'
+import { ShortcutsSection } from './sections/ShortcutsSection'
+import { SourcesSection } from './sections/SourcesSection'
+
+type SettingsOverlayProps = {
+  section: SettingsSectionId
+  onSectionChange: (section: SettingsSectionId) => void
+  settings: SettingsV1
+  credentials: Record<string, CredentialSummaryView>
+  storageBackend: PlatformStorageBackend
+  shortcutStatus: { activeAccelerator: string; error?: string }
+  cluster: TopicCluster | null
+  probe: LiquidGlassProbe | null
+  rightRailCollapsed?: boolean
+  exiting?: boolean
+  onRefreshProbe: () => void
+  onOpenContrast: () => void
+  onClose: () => void
+  onToast: (message: string) => void
+  onSyncAll: () => void
+  onSyncAdapter: (id: Platform) => void
+  onSwitchNetworkMode?: (mode: NetworkMode) => void
+  onSyncFeeds: () => void
+  syncingAll: boolean
+  syncingAdapterId: Platform | null
+  syncingFeeds: boolean
+  syncStatuses: BackendSyncStatus[]
+  adapterStatuses: SourceAdapterStatus[]
+}
+
+export function SettingsOverlay({
+  section,
+  onSectionChange,
+  settings,
+  credentials,
+  storageBackend,
+  shortcutStatus,
+  cluster,
+  probe,
+  rightRailCollapsed = false,
+  exiting = false,
+  onRefreshProbe,
+  onOpenContrast,
+  onClose,
+  onToast,
+  onSyncAll,
+  onSyncAdapter,
+  onSwitchNetworkMode,
+  onSyncFeeds,
+  syncingAll,
+  syncingAdapterId,
+  syncingFeeds,
+  syncStatuses,
+  adapterStatuses,
+}: SettingsOverlayProps) {
+  const { saveStatus, saveError } = useSettingsSaveStatus()
+  const [previewAppearance, setPreviewAppearance] = useState<
+    Partial<SettingsV1['appearance']> | null
+  >(null)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const tabListRef = useRef<HTMLDivElement | null>(null)
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const [indicator, setIndicator] = useState<{ left: number; width: number }>({
+    left: 0,
+    width: 0,
+  })
+
+  useEffect(() => {
+    setConfirmReset(false)
+  }, [section])
+
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      const btn = tabRefs.current[section]
+      if (!btn) return
+      setIndicator({ left: btn.offsetLeft, width: btn.offsetWidth })
+    }
+    updateIndicator()
+    if (typeof ResizeObserver === 'undefined' || !tabListRef.current) return
+    const ro = new ResizeObserver(updateIndicator)
+    ro.observe(tabListRef.current)
+    return () => ro.disconnect()
+  }, [section, rightRailCollapsed])
+
+  const currentSectionLabel =
+    SETTINGS_SECTIONS.find((item) => item.id === section)?.label ?? '版面与排版'
+  const credentialCount = Object.values(credentials).filter((c) => c.configured).length
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const delta = event.key === 'ArrowRight' ? 1 : -1
+    const nextIdx = (idx + delta + SETTINGS_SECTIONS.length) % SETTINGS_SECTIONS.length
+    const next = SETTINGS_SECTIONS[nextIdx]
+    if (next) {
+      setPreviewAppearance(null)
+      onSectionChange(next.id)
+      const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+      tabs?.[nextIdx]?.focus()
+    }
+  }
+
+  return (
+    <div
+      role="region"
+      aria-label="设置"
+      className={cn(
+        'absolute inset-0 z-20 overflow-hidden bg-[var(--canvas)]',
+        exiting ? 'animate-overlay-out pointer-events-none' : 'animate-overlay-in',
+      )}
+    >
+      <h1 className="sr-only">工作台设置</h1>
+
+      <SplitWorkspace railPosition="right"
+        collapsed={rightRailCollapsed}
+        main={
+          <section
+            aria-label="设置项配置区"
+            className="gn-sheet flex h-full flex-col overflow-hidden"
+          >
+            <div className="shrink-0 border-b border-[var(--rule)] px-6 py-2.5">
+              <div
+                ref={tabListRef}
+                className="relative flex items-center gap-0.5 overflow-x-auto rounded-[10px] bg-[var(--segment-track)] p-1 whitespace-nowrap"
+                role="tablist"
+                aria-label="设置分类"
+              >
+                {indicator.width > 0 && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-[7px] bg-[var(--surface)] shadow-[var(--segment-shadow)] transition-[transform,width] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    style={{
+                      width: `${indicator.width}px`,
+                      transform: `translateX(${indicator.left}px)`,
+                    }}
+                  />
+                )}
+                {SETTINGS_SECTIONS.map((item, idx) => {
+                  const selected = item.id === section
+                  const modified = hasSectionModifications(settings, item.id)
+                  return (
+                    <button
+                      key={item.id}
+                      ref={(el) => {
+                        tabRefs.current[item.id] = el
+                      }}
+                      type="button"
+                      role="tab"
+                      tabIndex={selected ? 0 : -1}
+                      aria-selected={selected}
+                      onClick={() => {
+                        setPreviewAppearance(null)
+                        onSectionChange(item.id)
+                      }}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                      className={cn(
+                        'gn-caption relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 transition-colors duration-150',
+                        selected
+                          ? 'font-semibold text-[var(--ink)]'
+                          : 'font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]',
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      {modified && (
+                        <span
+                          aria-label="已自定义"
+                          className="size-1.5 rounded-full bg-[var(--accent)]"
+                        />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10">
+              <ErrorBoundary key={section}>
+              <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
+                {section === 'appearance' && (
+                  <AppearanceSection settings={settings} onPreviewChange={setPreviewAppearance} />
+                )}
+
+                {section === 'reading' && <ReadingExportSection settings={settings} />}
+
+                {section === 'byok' && (
+                  <ByokSection
+                    settings={settings}
+                    credentials={credentials}
+                    storageBackend={storageBackend}
+                    onToast={onToast}
+                  />
+                )}
+
+                {section === 'sources' && (
+                  <SourcesSection
+                    settings={settings}
+                    adapterStatuses={adapterStatuses}
+                    syncingAll={syncingAll}
+                    syncingAdapterId={syncingAdapterId}
+                    onSyncAll={onSyncAll}
+                    onSyncAdapter={onSyncAdapter}
+                    onSwitchNetworkMode={onSwitchNetworkMode}
+                    onSyncFeeds={onSyncFeeds}
+                    syncingFeeds={syncingFeeds}
+                    syncStatuses={syncStatuses}
+                  />
+                )}
+
+                {section === 'shortcuts' && (
+                  <ShortcutsSection
+                    settings={settings}
+                    shortcutStatus={shortcutStatus}
+                    storageBackend={storageBackend}
+                    onToast={onToast}
+                  />
+                )}
+
+                {section === 'diagnostics' && (
+                  <OpticsDiagnosticsSection
+                    settings={settings}
+                    probe={probe}
+                    storageBackend={storageBackend}
+                    credentialCount={credentialCount}
+                    onToast={onToast}
+                  />
+                )}
+              </div>
+              </ErrorBoundary>
+            </div>
+
+            <div className="gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-8 py-3 text-[var(--ink-muted)]">
+              <span role="status">
+                {saveStatus === 'saving' ? '正在保存设置…' : saveStatus === 'error' ? `保存失败 · ${saveError ?? '请重试'}` : saveStatus === 'saved' ? '设置已保存至本机' : '设置已载入'}
+              </span>
+
+              <div className="flex items-center gap-2.5">
+                {confirmReset ? (
+                  <div className="flex items-center gap-1.5">
+                    <span className="gn-meta text-[var(--vermilion)]">恢复「{currentSectionLabel}」默认？</span>
+                    <EditorialButton
+                      variant="danger"
+                      size="sm"
+                      onClick={() => {
+                        setPreviewAppearance(null)
+                        setConfirmReset(false)
+                        resetSection(section)
+                        onToast(`已恢复「${currentSectionLabel}」默认设置`)
+                      }}
+                    >
+                      确认恢复
+                    </EditorialButton>
+                    <EditorialButton
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConfirmReset(false)}
+                    >
+                      取消
+                    </EditorialButton>
+                  </div>
+                ) : (
+                  <EditorialButton
+                    variant="secondary"
+                    size="sm"
+                    icon={<RotateCcw size={12} />}
+                    onClick={() => setConfirmReset(true)}
+                  >
+                    恢复本页默认
+                  </EditorialButton>
+                )}
+
+                <EditorialButton variant="primary" size="sm" onClick={onClose}>
+                  完成 (Esc)
+                </EditorialButton>
+              </div>
+            </div>
+          </section>
+        }
+        rail={
+          <SettingsInspector
+            section={section}
+            settings={settings}
+            previewAppearance={previewAppearance}
+            cluster={cluster}
+            credentials={credentials}
+            storageBackend={storageBackend}
+            shortcutStatus={shortcutStatus}
+            probe={probe}
+            adapterStatuses={adapterStatuses}
+            onRefreshProbe={onRefreshProbe}
+            onOpenContrast={onOpenContrast}
+          />
+        }
+      />
+    </div>
+  )
+}

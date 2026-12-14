@@ -1,0 +1,554 @@
+import { useEffect, useState } from 'react'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import type {
+  TranslationDisplayMode,
+  TranslationEngineKind,
+  TranslationStyle,
+  TranslationTargetLang,
+} from '@/contracts/translation'
+import { formatDateZh } from '@/lib/format'
+import { isReminderMuted } from '@/lib/review-queue'
+import { TRANSLATION_TARGET_LANG_OPTIONS } from '@/lib/translation-lang'
+import { setSessionDisplayMode } from '@/lib/translation-store'
+import { CATEGORY_LABELS, CATEGORY_ORDER } from '@/lib/workspace-filters'
+import { getPlatformAdapter } from '@/platform'
+import { DEFAULT_SETTINGS, formatExportFilename } from '@/settings/defaults'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { updateSettings } from '@/settings/store'
+import { EditorialToggle } from '../controls/EditorialToggle'
+import { SegmentedControl } from '../controls/SegmentedControl'
+import { SettingRow } from '../SettingRow'
+
+const TEMPLATE_TOKENS = ['{id}', '{date}', '{domain}', '{format}']
+
+export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
+  const r = settings.reading
+  const dr = DEFAULT_SETTINGS.reading
+  const tr = settings.translation
+  const dtr = DEFAULT_SETTINGS.translation
+  const e = settings.export
+  const de = DEFAULT_SETTINGS.export
+  const [glossaryDraft, setGlossaryDraft] = useState(tr.customGlossary)
+  const [filenameDraft, setFilenameDraft] = useState(e.filenameTemplate)
+  useEffect(() => setGlossaryDraft(tr.customGlossary), [tr.customGlossary])
+  useEffect(() => setFilenameDraft(e.filenameTemplate), [e.filenameTemplate])
+  const rem = settings.reminders
+  const drem = DEFAULT_SETTINGS.reminders
+  const isMuted = isReminderMuted(rem.mutedUntil)
+  const readerWebApi = getPlatformAdapter().desktop?.readerWeb
+  const [clearingWebSession, setClearingWebSession] = useState(false)
+  const [webSessionStatus, setWebSessionStatus] = useState<string | null>(null)
+
+  const handleClearWebSession = async () => {
+    if (!readerWebApi || clearingWebSession) return
+    setClearingWebSession(true)
+    setWebSessionStatus(null)
+    try {
+      const ok = await readerWebApi.clearSession()
+      setWebSessionStatus(ok ? '已清除内嵌网页登录态与缓存。' : '未能清除缓存，请重试。')
+    } finally {
+      setClearingWebSession(false)
+    }
+  }
+
+  const patchReading = (patch: Partial<SettingsV1['reading']>) => {
+    updateSettings((prev) => ({
+      ...prev,
+      reading: { ...prev.reading, ...patch },
+    }))
+  }
+
+  const patchTranslation = (patch: Partial<SettingsV1['translation']>) => {
+    updateSettings((prev) => ({
+      ...prev,
+      translation: { ...prev.translation, ...patch },
+    }))
+  }
+
+  const patchExport = (patch: Partial<SettingsV1['export']>) => {
+    updateSettings((prev) => ({
+      ...prev,
+      export: { ...prev.export, ...patch },
+    }))
+  }
+
+  const patchReminders = (patch: Partial<SettingsV1['reminders']>) => {
+    updateSettings((prev) => ({
+      ...prev,
+      reminders: { ...prev.reminders, ...patch },
+    }))
+  }
+
+  const filenamePreview = formatExportFilename(filenameDraft, {
+    id: 'cluster-ai-compute',
+    domain: 'ai',
+    ext: e.defaultFormat === 'markdown' ? 'md' : 'png',
+  })
+
+  return (
+    <div className="space-y-7">
+      <section aria-label="阅读与视图默认">
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+          阅读与视图默认值
+        </h2>
+
+        <div>
+          <SettingRow
+            label="实时热点默认视角"
+            description="进入多源对照专题时默认展开的对比标签。"
+            modified={r.defaultLens !== dr.defaultLens}
+            onReset={() => patchReading({ defaultLens: dr.defaultLens })}
+          >
+            <SegmentedControl
+              ariaLabel="实时热点默认视角"
+              compact
+              value={r.defaultLens}
+              onChange={(defaultLens) => patchReading({ defaultLens })}
+              options={[
+                { value: 'dual', label: '双语对照' },
+                { value: 'cn', label: '中文观点' },
+                { value: 'en', label: '英文观点' },
+                { value: 'facts', label: '信源原文' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="热点列表默认排序"
+            description="右侧热点列表的默认排序方式。"
+            modified={r.liveWireSort !== dr.liveWireSort}
+            onReset={() => patchReading({ liveWireSort: dr.liveWireSort })}
+          >
+            <SegmentedControl
+              ariaLabel="热点列表默认排序"
+              value={r.liveWireSort}
+              onChange={(liveWireSort) => patchReading({ liveWireSort })}
+              options={[
+                { value: 'heat', label: '按热度' },
+                { value: 'latest', label: '按最新' },
+                { value: 'gap', label: '按温差' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="默认内容分类"
+            description="启动时预选的内容分类标签，可在左侧栏随时切换。"
+            modified={r.defaultDomain !== dr.defaultDomain}
+            onReset={() => patchReading({ defaultDomain: dr.defaultDomain })}
+          >
+            <select
+              aria-label="默认内容分类"
+              value={r.defaultDomain}
+              onChange={(ev) =>
+                patchReading({
+                  defaultDomain: ev.target.value as SettingsV1['reading']['defaultDomain'],
+                })
+              }
+              className="gn-input gn-caption h-9 min-w-[180px] cursor-pointer font-medium"
+            >
+              {CATEGORY_ORDER.map((cat) => (
+                <option key={cat} value={cat}>
+                  {CATEGORY_LABELS[cat]}
+                </option>
+              ))}
+              <option value="last">记住上次分类</option>
+            </select>
+          </SettingRow>
+
+          <SettingRow
+            label="趋势推演时间步长"
+            description="控制时间轴每次推进或自动播放的时间跨度。"
+            modified={r.swarmStepHour !== dr.swarmStepHour}
+            onReset={() => patchReading({ swarmStepHour: dr.swarmStepHour })}
+          >
+            <SegmentedControl
+              ariaLabel="趋势推演时间步长"
+              value={r.swarmStepHour}
+              onChange={(swarmStepHour) => patchReading({ swarmStepHour })}
+              options={[
+                { value: 6, label: '6 小时精调' },
+                { value: 12, label: '12 小时快进' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="正文提取失败或视频站自动切换至原貌网页"
+            description="开启后遇到 B站/抖音 或正文结构过短的页面时自动在独立沙箱视图加载原貌网页；关闭时先展示纯净摘要与关联报道。"
+            modified={r.autoWebViewOnFallback !== dr.autoWebViewOnFallback}
+            onReset={() => patchReading({ autoWebViewOnFallback: dr.autoWebViewOnFallback })}
+          >
+            <EditorialToggle
+              ariaLabel="正文提取失败或视频站自动切换至原貌网页"
+              checked={r.autoWebViewOnFallback}
+              onChange={(autoWebViewOnFallback) => patchReading({ autoWebViewOnFallback })}
+            />
+          </SettingRow>
+
+          {readerWebApi && (
+            <SettingRow
+              label="内嵌网页登录态与缓存（persist:reader-web）"
+              description="独立沙箱分区保存你在原貌网页模式中的站点 Cookie 与缓存，绝不与后台采集共用。"
+            >
+              <div className="space-y-1.5">
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  disabled={clearingWebSession}
+                  onClick={() => void handleClearWebSession()}
+                >
+                  {clearingWebSession ? '清理中…' : '清除内嵌网页缓存与登录态'}
+                </EditorialButton>
+                {webSessionStatus && (
+                  <div className="gn-meta text-[var(--pine)]">{webSessionStatus}</div>
+                )}
+              </div>
+            </SettingRow>
+          )}
+        </div>
+      </section>
+
+      <section aria-label="外语新闻翻译">
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+          外语新闻翻译
+        </h2>
+
+        <div>
+          <SettingRow
+            label="默认翻译引擎"
+            description="免费直译零配置开箱可用；AI 精译与 DeepL 需在「模型配置」填写对应服务或本机 Ollama。"
+            modified={tr.engine !== dtr.engine}
+            onReset={() => patchTranslation({ engine: dtr.engine })}
+          >
+            <SegmentedControl<TranslationEngineKind>
+              ariaLabel="默认翻译引擎"
+              compact
+              value={tr.engine}
+              onChange={(engine) => patchTranslation({ engine })}
+              options={[
+                { value: 'free-direct', label: '免费直译（免密钥）' },
+                { value: 'byok-llm', label: 'AI 精译' },
+                { value: 'deepl', label: 'DeepL 官方' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="默认译文展示方式"
+            description="控制阅读区外文引述与信源的默认排版形态，也可在阅读时随时切换。"
+            modified={tr.displayMode !== dtr.displayMode}
+            onReset={() => {
+              patchTranslation({ displayMode: dtr.displayMode })
+              setSessionDisplayMode(dtr.displayMode)
+            }}
+          >
+            <SegmentedControl<TranslationDisplayMode>
+              ariaLabel="默认译文展示方式"
+              compact
+              value={tr.displayMode}
+              onChange={(displayMode) => {
+                patchTranslation({ displayMode })
+                setSessionDisplayMode(displayMode)
+              }}
+              options={[
+                { value: 'bilingual', label: '双语对照' },
+                { value: 'translated', label: '仅看译文' },
+                { value: 'original', label: '仅看原文' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="目标翻译语言"
+            description="外文新闻与导入素材将统一翻译为该目标语种。"
+            modified={tr.targetLang !== dtr.targetLang}
+            onReset={() => patchTranslation({ targetLang: dtr.targetLang })}
+          >
+            <select
+              aria-label="目标翻译语言"
+              value={tr.targetLang}
+              onChange={(ev) =>
+                patchTranslation({
+                  targetLang: ev.target.value as TranslationTargetLang,
+                })
+              }
+              className="gn-input gn-caption h-9 min-w-[180px] cursor-pointer font-medium"
+            >
+              {TRANSLATION_TARGET_LANG_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </SettingRow>
+
+          <SettingRow
+            label="翻译风格"
+            description="新闻精炼偏自然编辑部行文；忠实直译保留原文修辞与限定词。"
+            modified={tr.style !== dtr.style}
+            onReset={() => patchTranslation({ style: dtr.style })}
+          >
+            <SegmentedControl<TranslationStyle>
+              ariaLabel="翻译风格"
+              value={tr.style}
+              onChange={(style) => patchTranslation({ style })}
+              options={[
+                { value: 'editorial', label: '新闻精炼' },
+                { value: 'literal', label: '忠实直译' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="打开议题时自动翻译"
+            description="免费直译模式下默认开启（免密钥且带本地缓存）。切换至 AI 精译或 DeepL 时仅手动触发，避免意外消耗外部接口额度。"
+            modified={tr.autoTranslateOnOpen !== dtr.autoTranslateOnOpen}
+            onReset={() => patchTranslation({ autoTranslateOnOpen: dtr.autoTranslateOnOpen })}
+          >
+            <EditorialToggle
+              ariaLabel="打开议题时自动翻译"
+              checked={tr.engine === 'free-direct' && tr.autoTranslateOnOpen}
+              disabled={tr.engine !== 'free-direct'}
+              onChange={(autoTranslateOnOpen) => patchTranslation({ autoTranslateOnOpen })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="自动翻译中栏外文标题"
+            description="使用免费直译时，滚动停顿后翻译屏幕可见的外文标题。AI 精译和 DeepL 仅在手动触发时使用。"
+            modified={tr.autoTranslateListTitles !== dtr.autoTranslateListTitles}
+            onReset={() => patchTranslation({ autoTranslateListTitles: dtr.autoTranslateListTitles })}
+          >
+            <EditorialToggle
+              ariaLabel="自动翻译中栏外文标题"
+              checked={tr.engine === 'free-direct' && tr.autoTranslateListTitles}
+              disabled={tr.engine !== 'free-direct'}
+              onChange={(autoTranslateListTitles) => patchTranslation({ autoTranslateListTitles })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="导出 Markdown 附带译文"
+            description="导出报告附带参考信源时，为已翻译的外文标题附带中文译文与原文对照。"
+            modified={tr.includeInMarkdownExport !== dtr.includeInMarkdownExport}
+            onReset={() =>
+              patchTranslation({ includeInMarkdownExport: dtr.includeInMarkdownExport })
+            }
+          >
+            <EditorialToggle
+              ariaLabel="导出 Markdown 附带译文"
+              checked={tr.includeInMarkdownExport}
+              onChange={(includeInMarkdownExport) => patchTranslation({ includeInMarkdownExport })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="自定义术语表"
+            description="每行一条：只写英文词（如 vLLM）表示原样保留；写「原文=译文」（如 priced in=已计入预期）表示固定译法。"
+            modified={tr.customGlossary !== dtr.customGlossary}
+            onReset={() => { setGlossaryDraft(dtr.customGlossary); patchTranslation({ customGlossary: dtr.customGlossary }) }}
+          >
+            <div className="w-[310px] max-w-full space-y-2">
+            <textarea
+              aria-label="自定义术语表"
+              value={glossaryDraft}
+              onChange={(ev) => setGlossaryDraft(ev.target.value)}
+              placeholder={'vLLM\nTTFT\npriced in=已计入预期'}
+              rows={3}
+              className="gn-input gn-meta w-[310px] max-w-full resize-y py-2 font-mono leading-[1.5]"
+            />
+            <EditorialButton size="sm" disabled={glossaryDraft === tr.customGlossary} onClick={() => patchTranslation({ customGlossary: glossaryDraft })}>应用术语表</EditorialButton>
+            </div>
+          </SettingRow>
+        </div>
+      </section>
+
+      <section aria-label="导出与归档默认值">
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+          导出与归档默认值
+        </h2>
+
+        <div>
+          <SettingRow
+            label="默认导出格式"
+            description="打开「导出报告」时默认选中的格式。"
+            modified={e.defaultFormat !== de.defaultFormat}
+            onReset={() => patchExport({ defaultFormat: de.defaultFormat })}
+          >
+            <SegmentedControl
+              ariaLabel="默认导出格式"
+              value={e.defaultFormat}
+              onChange={(defaultFormat) => patchExport({ defaultFormat })}
+              options={[
+                { value: 'poster', label: '专题图片 (PNG)' },
+                { value: 'markdown', label: 'Markdown 文稿 (.md)' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="导出图片清晰度"
+            description="导出图片的分辨率倍率，3 倍适合打印或高分屏展示。"
+            modified={e.posterScale !== de.posterScale}
+            onReset={() => patchExport({ posterScale: de.posterScale })}
+          >
+            <SegmentedControl
+              ariaLabel="导出图片清晰度"
+              value={e.posterScale}
+              onChange={(posterScale) => patchExport({ posterScale })}
+              options={[
+                { value: 2, label: '2 倍 (1600×1180)' },
+                { value: 3, label: '3 倍 (2400×1770)' },
+              ]}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="导出附带参考信源"
+            description="在导出图片底部与 Markdown 末尾保留编号参考信源列表。"
+            modified={e.includeSourceFooter !== de.includeSourceFooter}
+            onReset={() => patchExport({ includeSourceFooter: de.includeSourceFooter })}
+          >
+            <EditorialToggle
+              ariaLabel="导出附带参考信源"
+              checked={e.includeSourceFooter}
+              onChange={(includeSourceFooter) => patchExport({ includeSourceFooter })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="导出文件名模板"
+            description="自动清理不支持的文件名字符，并按导出格式追加 .png 或 .md 后缀。"
+            modified={e.filenameTemplate !== de.filenameTemplate}
+            onReset={() => { setFilenameDraft(de.filenameTemplate); patchExport({ filenameTemplate: de.filenameTemplate }) }}
+          >
+            <div className="w-[310px] max-w-full space-y-2">
+              <input
+                type="text"
+                aria-label="导出文件名模板"
+                value={filenameDraft}
+                onChange={(ev) => setFilenameDraft(ev.target.value)}
+                placeholder="{id}-glassnews-{date}"
+                className="gn-input gn-caption h-8 w-full font-mono"
+              />
+              <div className="gn-meta flex flex-wrap items-center gap-1.5">
+                <span className="text-[var(--ink-subtle)]">变量：</span>
+                {TEMPLATE_TOKENS.map((tok) => (
+                  <EditorialButton
+                    key={tok}
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setFilenameDraft((draft) => draft.includes(tok) ? draft : `${draft}-${tok}`)
+                    }
+                    className="!h-6 px-2 font-mono text-[var(--ink-muted)]"
+                  >
+                    {tok}
+                  </EditorialButton>
+                ))}
+              </div>
+              <EditorialButton size="sm" disabled={filenameDraft === e.filenameTemplate} onClick={() => patchExport({ filenameTemplate: filenameDraft })}>应用文件名模板</EditorialButton>
+              <div className="gn-meta truncate text-[var(--ink-subtle)] tabular-nums">
+                预览：<span className="font-mono text-[var(--ink)]">{filenamePreview}</span>
+              </div>
+            </div>
+          </SettingRow>
+        </div>
+      </section>
+
+      <section aria-label="本地提醒设置">
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+          本地提醒设置
+        </h2>
+
+        <div>
+          <SettingRow
+            label="应用内到期提醒"
+            description="进入预测复盘时，若存在今日到期或逾期预测，在顶部显示克制提醒条。"
+            modified={rem.inAppDueBanner !== drem.inAppDueBanner}
+            onReset={() => patchReminders({ inAppDueBanner: drem.inAppDueBanner })}
+          >
+            <EditorialToggle
+              ariaLabel="应用内到期提醒"
+              checked={rem.inAppDueBanner}
+              onChange={(inAppDueBanner) => patchReminders({ inAppDueBanner })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="系统桌面通知（到期预测）"
+            description="仅在本机到期时触发桌面提醒，不上传任何本地研究与预测记录。"
+            modified={rem.desktopNotifications !== drem.desktopNotifications}
+            onReset={() => patchReminders({ desktopNotifications: drem.desktopNotifications })}
+          >
+            <EditorialToggle
+              ariaLabel="系统桌面通知（到期预测）"
+              checked={rem.desktopNotifications}
+              onChange={(desktopNotifications) => patchReminders({ desktopNotifications })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="启动时汇总到期预测"
+            description="开启系统桌面通知后，每日首次打开应用时汇总一次当日到期预测。"
+            modified={rem.notifyOnStartup !== drem.notifyOnStartup}
+            onReset={() => patchReminders({ notifyOnStartup: drem.notifyOnStartup })}
+          >
+            <EditorialToggle
+              ariaLabel="启动时汇总到期预测"
+              checked={rem.notifyOnStartup}
+              onChange={(notifyOnStartup) => patchReminders({ notifyOnStartup })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="仅提醒重点议题关联预测"
+            description="仅在重点标记议题的预测到期时发送系统桌面通知。"
+            modified={rem.onlyPinnedTopics !== drem.onlyPinnedTopics}
+            onReset={() => patchReminders({ onlyPinnedTopics: drem.onlyPinnedTopics })}
+          >
+            <EditorialToggle
+              ariaLabel="仅提醒重点议题关联预测"
+              checked={rem.onlyPinnedTopics}
+              onChange={(onlyPinnedTopics) => patchReminders({ onlyPinnedTopics })}
+            />
+          </SettingRow>
+
+          <SettingRow
+            label="提醒静默控制"
+            description={
+              isMuted
+                ? `当前已暂停应用内与桌面到期提醒，截止至 ${formatDateZh(rem.mutedUntil)}。`
+                : '临时减少提醒时，可一键静音 7 天。'
+            }
+            modified={isMuted}
+            onReset={() => patchReminders({ mutedUntil: '' })}
+          >
+            {isMuted ? (
+              <EditorialButton
+                variant="secondary"
+                size="sm"
+                onClick={() => patchReminders({ mutedUntil: '' })}
+              >
+                立即恢复提醒
+              </EditorialButton>
+            ) : (
+              <EditorialButton
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  patchReminders({
+                    mutedUntil: new Date(Date.now() + 7 * 24 * 3_600_000).toISOString(),
+                  })
+                }
+              >
+                暂停提醒 7 天
+              </EditorialButton>
+            )}
+          </SettingRow>
+        </div>
+      </section>
+    </div>
+  )
+}

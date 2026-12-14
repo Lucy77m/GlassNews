@@ -1,0 +1,333 @@
+import { useId, useState, type PointerEvent } from 'react'
+import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
+import { computeAverageSentiment, resolveStepSnapshot } from '@/lib/swarm-engine'
+import { useContainerWidth } from '@/lib/use-container-width'
+
+type DualForkChartProps = {
+  baseline: SwarmCohortSnapshot[]
+  forked?: SwarmCohortSnapshot[]
+  currentHour: number
+  onSelectHour: (hour: number) => void
+}
+
+function buildSmoothCurve(pts: Array<{ x: number; y: number }>): string {
+  if (pts.length === 0) return ''
+  if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
+  let path = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i]
+    const p1 = pts[i]
+    const p2 = pts[i + 1]
+    const p3 = pts[i + 2] ?? p2
+    const cp1x = p1.x + (p2.x - p0.x) / 6
+    const cp1y = p1.y + (p2.y - p0.y) / 6
+    const cp2x = p2.x - (p3.x - p1.x) / 6
+    const cp2y = p2.y - (p3.y - p1.y) / 6
+    path += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
+  }
+  return path
+}
+
+function buildReverseSmoothSegment(pts: Array<{ x: number; y: number }>): string {
+  const rev = [...pts].reverse()
+  if (rev.length <= 1) return ''
+  let seg = ''
+  for (let i = 0; i < rev.length - 1; i++) {
+    const p0 = rev[i - 1] ?? rev[i]
+    const p1 = rev[i]
+    const p2 = rev[i + 1]
+    const p3 = rev[i + 2] ?? p2
+    const cp1x = p1.x + (p2.x - p0.x) / 6
+    const cp1y = p1.y + (p2.y - p0.y) / 6
+    const cp2x = p2.x - (p3.x - p1.x) / 6
+    const cp2y = p2.y - (p3.y - p1.y) / 6
+    seg += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
+  }
+  return seg
+}
+
+export function DualForkChart({
+  baseline,
+  forked,
+  currentHour,
+  onSelectHour,
+}: DualForkChartProps) {
+  const gradId = `fork-diff-${useId().replace(/:/g, '')}`
+  const { containerRef, width } = useContainerWidth<HTMLDivElement>(580, 300)
+  const [hoverHour, setHoverHour] = useState<number | null>(null)
+  const height = 186
+  const padLeft = 58
+  const padRight = 22
+  const padTop = 18
+  const padBottom = 32
+  const plotW = Math.max(120, width - padLeft - padRight)
+  const plotH = height - padTop - padBottom
+
+  const toX = (hour: number) => padLeft + (Math.max(0, Math.min(72, hour)) / 72) * plotW
+  const toY = (sentiment: number) => {
+    const clamped = Math.max(-0.7, Math.min(0.7, sentiment))
+    const norm = (0.7 - clamped) / 1.4
+    return padTop + norm * plotH
+  }
+
+  const basePts = baseline.map((snap) => ({
+    hour: snap.stepHour,
+    val: computeAverageSentiment(snap),
+    x: toX(snap.stepHour),
+    y: toY(computeAverageSentiment(snap)),
+  }))
+
+  const forkPts = forked
+    ? forked.map((snap) => ({
+        hour: snap.stepHour,
+        val: computeAverageSentiment(snap),
+        x: toX(snap.stepHour),
+        y: toY(computeAverageSentiment(snap)),
+      }))
+    : null
+
+  const activeTimeline = forked ?? baseline
+  const activeSnap = resolveStepSnapshot(activeTimeline, currentHour)
+  const currentSentiment = computeAverageSentiment(activeSnap)
+
+  const basePath = buildSmoothCurve(basePts)
+  const forkPath = forkPts ? buildSmoothCurve(forkPts) : ''
+
+  const diffAreaPath =
+    forkPts && basePts.length === forkPts.length
+      ? `${forkPath} L ${basePts[basePts.length - 1].x.toFixed(1)} ${basePts[basePts.length - 1].y.toFixed(1)}${buildReverseSmoothSegment(basePts)} Z`
+      : ''
+
+  const cursorX = toX(currentHour)
+
+  const hoverIdx =
+    hoverHour !== null ? basePts.findIndex((pt) => pt.hour === hoverHour) : -1
+  const hoverBasePt = hoverIdx >= 0 ? basePts[hoverIdx] : null
+  const hoverForkPt = hoverIdx >= 0 && forkPts ? forkPts[hoverIdx] : null
+
+  const formatSigned = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
+
+  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (rect.width <= 0 || basePts.length === 0) return
+    const svgX = ((event.clientX - rect.left) / rect.width) * width
+    let nearest = basePts[0]
+    let minDist = Math.abs(svgX - nearest.x)
+    for (const pt of basePts) {
+      const dist = Math.abs(svgX - pt.x)
+      if (dist < minDist) {
+        minDist = dist
+        nearest = pt
+      }
+    }
+    setHoverHour(nearest.hour)
+  }
+
+  return (
+    <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)]/75 px-4 py-3.5">
+      <div className="gn-meta mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="font-semibold text-[var(--ink)]">未来 72 小时群体情绪变化</h2>
+          <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] tabular-nums">
+            +{currentHour}h · 均值 {formatSigned(currentSentiment)}
+          </span>
+        </div>
+        {hoverBasePt ? (
+          <div
+            data-testid="dualfork-probe-readout"
+            className="flex items-center gap-2 text-[var(--ink-muted)] tabular-nums"
+          >
+            <span className="font-semibold text-[var(--ink)]">预览 +{hoverBasePt.hour}h</span>
+            <span>基准 {formatSigned(hoverBasePt.val)}</span>
+            {hoverForkPt && (
+              <span className="font-semibold text-[var(--accent)]">
+                · 新条件 {formatSigned(hoverForkPt.val)} (Δ {formatSigned(hoverForkPt.val - hoverBasePt.val)})
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-4 text-[var(--ink-muted)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-[1.5px] w-4 border-t border-dashed border-[var(--ink-muted)]" />
+              <span>基准趋势</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-block h-[2px] w-4 rounded-full"
+                style={{ backgroundColor: forkPts ? 'var(--accent)' : 'var(--rule-strong)' }}
+              />
+              <span className={forkPts ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink-subtle)]'}>
+                {forkPts ? '新条件推演' : '未添加条件'}
+              </span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div ref={containerRef} className="w-full">
+        <svg
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          className="block w-full cursor-crosshair overflow-visible"
+          role="img"
+          aria-label="基准趋势与假设条件情绪对比曲线"
+          onPointerMove={handlePointerMove}
+          onPointerLeave={() => setHoverHour(null)}
+          onClick={() => {
+            if (hoverHour !== null) onSelectHour(hoverHour)
+          }}
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.03" />
+            </linearGradient>
+          </defs>
+
+          {[
+            { val: 0.5, label: '+0.5' },
+            { val: 0, label: '0.0 中性' },
+            { val: -0.5, label: '-0.5' },
+          ].map((tick) => {
+            const y = toY(tick.val)
+            return (
+              <g key={tick.label}>
+                <line
+                  x1={padLeft}
+                  y1={y}
+                  x2={width - padRight}
+                  y2={y}
+                  stroke={tick.val === 0 ? 'var(--rule-strong)' : 'var(--rule)'}
+                  strokeDasharray={tick.val === 0 ? undefined : '3 3'}
+                />
+                <text
+                  x={padLeft - 8}
+                  y={y + 4}
+                  textAnchor="end"
+                  fontSize="12"
+                  fill="var(--ink-subtle)"
+                  className="tabular-nums"
+                >
+                  {tick.label}
+                </text>
+              </g>
+            )
+          })}
+
+          {diffAreaPath && <path d={diffAreaPath} fill={`url(#${gradId})`} />}
+
+          <line
+            x1={cursorX}
+            y1={padTop}
+            x2={cursorX}
+            y2={height - padBottom}
+            stroke="var(--accent)"
+            strokeOpacity="0.6"
+            strokeWidth="1.75"
+          />
+
+          {hoverBasePt && hoverBasePt.hour !== currentHour && (
+            <line
+              x1={hoverBasePt.x}
+              y1={padTop}
+              x2={hoverBasePt.x}
+              y2={height - padBottom}
+              stroke="var(--ink-muted)"
+              strokeOpacity="0.45"
+              strokeDasharray="3 3"
+              strokeWidth="1.25"
+            />
+          )}
+
+          <path
+            d={basePath}
+            fill="none"
+            stroke="var(--ink-subtle)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeDasharray={forkPts ? '5 4' : undefined}
+          />
+
+          {forkPath && (
+            <path
+              d={forkPath}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          )}
+
+          {basePts.map((pt, idx) => {
+            const forkPt = forkPts?.[idx]
+            const isCurrent = pt.hour === currentHour
+            const isHovered = pt.hour === hoverHour
+            const activeVal = forkPt ? forkPt.val : pt.val
+            const nodeY = forkPt ? forkPt.y : pt.y
+            return (
+              <g
+                key={pt.hour}
+                role="button"
+                tabIndex={0}
+                aria-label={`选择 +${pt.hour} 小时节点，平均情绪 ${activeVal > 0 ? '+' : ''}${activeVal.toFixed(2)}`}
+                aria-pressed={isCurrent}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSelectHour(pt.hour)
+                }}
+                onMouseEnter={() => setHoverHour(pt.hour)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onSelectHour(pt.hour)
+                  }
+                }}
+                className="cursor-pointer focus-visible:outline-none"
+              >
+                <circle cx={pt.x} cy={nodeY} r={14} fill="transparent" />
+                {(isCurrent || isHovered) && (
+                  <circle
+                    cx={forkPt ? forkPt.x : pt.x}
+                    cy={nodeY}
+                    r={isCurrent ? 8 : 6.5}
+                    fill={isCurrent ? 'var(--accent-selection)' : 'var(--accent-tint)'}
+                  />
+                )}
+                <circle
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={isCurrent || isHovered ? 4.4 : 3.2}
+                  fill="var(--sheet)"
+                  stroke="var(--ink-subtle)"
+                  strokeWidth="1.8"
+                />
+                {forkPt && (
+                  <circle
+                    cx={forkPt.x}
+                    cy={forkPt.y}
+                    r={isCurrent ? 4.8 : 3.4}
+                    fill="var(--accent)"
+                    stroke="var(--sheet)"
+                    strokeWidth="1.6"
+                  />
+                )}
+                <text
+                  x={pt.x}
+                  y={height - 7}
+                  textAnchor="middle"
+                  fontSize="12"
+                  fontWeight={isCurrent ? '700' : '500'}
+                  fill={isCurrent ? 'var(--accent)' : 'var(--ink-subtle)'}
+                  className="tabular-nums"
+                >
+                  {pt.hour}h
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+    </div>
+  )
+}

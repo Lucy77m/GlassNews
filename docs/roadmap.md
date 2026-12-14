@@ -1,75 +1,97 @@
 # GlassNews 分阶段演进路线图（Roadmap）
 
-> 坚持「黄金样板先过关、再铺真实引擎」原则，避免一边改后端采集一边重构前端审美导致烂尾。
+> 更新日期：2026-12-14（R5 方向扩展同步版本）  
+> 坚持 **「Zero-AI First：先让免费实时热点与正文阅读真正好用，再按需增强可选 AI 研判」**，严禁未经实窗验收就抢跑 AI 扩张或堆砌后端未实现的空壳界面。
 
 ## 总览路线
 
 ```mermaid
 flowchart LR
-    P0["Phase 0: Docs-First 骨架与契约 (已完成)"] --> M1["Milestone 1: 全4视图亮色 UI 原型 (黄金样板)"]
-    M1 --> M2["Milestone 2: 合规中英信源与中外温差雷达"]
-    M2 --> M3["Milestone 3: BYOK 极速红蓝圆桌与快捷键浮窗"]
-    M3 --> M4["Milestone 4: 深度群体沙盒、复盘账本与导出"]
-    M4 --> M5["Milestone 5: 开源首发打磨与 v1.5+ 生态"]
+    HIST["历史基线 (已完成)\nPhase 0 + M1 大报视觉 +\nM1.5 持久化 + M2.1 SQLite/窗控"] --> R0["R0: 方向复位与全仓文档锁定\n(本轮收口)"]
+    R0 --> R1["R1: 国内直连实网探针 +\n免费实时热点与正文阅读引擎"]
+    R1 --> R2["R2: 方案 B (3+1) 头版复位 +\n零 Mock 生产闭环"]
+    R2 --> R3["R3: 全球全源模式切换 +\n中外温差自动点亮"]
+    R3 --> R4["R4: 继承桌面 P0 止血 +\n可选 AI 研判台实网验收"]
+    R4 --> R5["R5: 阅读闭环、扩源、\nAI 圈独立板块与免费翻译"]
+    R5 --> R6["R6: 跨平台打包、开源首发 +\n冻结项(Swarm/Mobile)重评估"]
 ```
 
 ---
 
-## Phase 0：Docs-First 蓝图与项目开垦（当前已完成）
+## 已完成的历史工程基线（Phase 0 / M1 / M1.5 Batch 1 / M2.1）
 
-* **目标**：确立产品方向、亮色视觉基准、协议防火墙与前后端语言无关数据契约，搭建标准项目骨架。
-* **核心产出**：`AGENTS.md`、`README.md` / `README.en.md`、`LICENSE`（MIT）、`.gitignore`、`plans/SPEC.md`、`plans/CURRENT.md` 及 `docs/` 下 5 份设计文档，完成总工作台台账登记与健康巡检。
-
----
-
-## Milestone 1：唯一黄金样板 — 全 4 视图亮色可交互 UI 原型（下一站）
-
-* **进入前提**：Phase 0 文档收口；首先基于 [docs/system-architecture.md](system-architecture.md) 拍板桌面壳（推荐 **Electron** 以获得零 Rust 编译链与跨端一致 WebGL2 折射体验，或按需选 Tauri 2）。
-* **核心交付物**：
-  1. React 19 + TypeScript + Tailwind CSS v4 + Vite 前端工程就绪；
-  2. 真实集成 `bilalgursen/liquid-glass`，完成顶栏 `GlassTabs`、卡片 `GlassActionButton`、沙盒 `GlassSlideToConfirm`、悬浮控制按钮，并实测 `data-liquid-glass="fallback"`；
-  3. 编写高度贴近真实双语热点的高质量 Mock Fixtures（覆盖至少 6 个真实感中英双语事件、温差光谱、多轮圆桌对话、时间步沙盒快照与复盘账本胶囊）；
-  4. 完整可交互走通 **Pulse / Debate / Swarm / Ledger** 4 大主视图 + **中外温差对照抽屉** + **快捷投喂玻璃浮窗交互态** + **杂志长图预览/导出交互态**。
-* **退出门禁（验收标准）**：
-  * 人工实际打开桌面窗口点按 4 个视图无死链、无白屏、常规滚动流畅；
-  * 严守亮色杂志风，无任何黑漆漆赛博元素；
-  * 用户明确点头确认「外观、留白与交互手感已到位」。
+* **Phase 0 & M1（亮色现代编辑大报视觉底座）**：建立 MIT 协议防火墙、`220/56px` 可折叠边栏、`44px` 融合无边框顶栏（含 Electron 45 沙盒 Preload 窗控修复）、`65% / 35%` 统一中轴、4 套矿石纸面、`liquid-glass` 护栏（`[data-glass-host] ≤ 8`）、Tailwind v4 `@layer` 隔离与 2×/3× DPI PNG/Markdown 导出。
+* **M1.5 Batch 1 & M2.1（本地存储与安全基座）**：落地 `SQLite (WAL)` schema v3、Electron `safeStorage` 加密凭据、本地图片 CORS 代理、议题关注生命周期与快照/变化日志、预测复盘队列及独立导入窗 `#capture`。
+* **为什么在 M2.1 后执行 R0 复位**：复盘发现 M2 未能落地多平台免费实时热榜（UI 平台开关为空壳，默认仅靠手填 RSS 且回退 4 条 Mock 假新闻），反而先接了 M3 AI 研判，导致“第一卖点缺位、AI 本末倒置”。遂自 **2026-12-14** 起正式切入 **R0–R5 复位路线**。
 
 ---
 
-## Milestone 2：真实信号雷达与中外温差计算
+## Stage R0：方向复位与全仓文档重构（本阶段收口）
 
-* **进入前提**：Milestone 1 黄金样板获用户点头；拍板本地后端语言（Python + `uv` 或 Node/TS）。
-* **核心交付物**：
-  1. 合规采集器首期接入 **4~6 个高价值中英文公开数据源**（如知乎/微博/B站/财经快讯 + Hacker News/Reddit/公开 RSS + 用户自填外部 RSSHub URL）；
-  2. 本地 SQLite（WAL）持久化存储 + 本地图片缓存代理（`/api/proxy/image` 解决 WebGL2 CORS 问题）；
-  3. 基于轻模型的跨语种同题聚类与「CN vs EN 情绪温度差」自动计算管道；
-  4. 用真实后端接口无缝替换 Milestone 1 Pulse 视图的 Mock 数据源。
-
----
-
-## Milestone 3：BYOK 极速红蓝圆桌 + 全局快捷键浮窗
-
-* **核心交付物**：
-  1. 本地 BYOK 设置面板（支持多组 OpenAI 兼容 API Key 与本地 Ollama 探测，支持为 4 个模型槽位分别指派模型）；
-  2. 流式 **极速红蓝圆桌引擎**（15 秒左右完成 4~6 位观察员交锋与三栏结论，并强制校验每条 `citedSourceIds` 必须真实存在于 `TopicCluster.sources` 中）；
-  3. 桌面端注册全局快捷键，随时唤起独立「迷你玻璃投喂浮窗」，粘贴链接或文本后自动抓取正文并直接拉起圆桌研判。
+* **核心产出**：
+  1. 归档旧 M2.1 `CURRENT.md` 至 `plans/archive/CURRENT_20261214-pre-reset.md`；
+  2. 在 [AGENTS.md](../AGENTS.md) 写入「Zero-AI First 硬红线」与「2026-12-14 防偏航教训」；
+  3. 刷新 [plans/SPEC.md](../plans/SPEC.md)、[plans/CURRENT.md](../plans/CURRENT.md)、全套 `docs/*` 与双语 `README`；
+  4. 新增逐文件施工蓝图 [realtime-news-reset-plan.md](realtime-news-reset-plan.md)，冻结 `Swarm` 后端、`src/mobile/` 与旧前端 Phase 2–4。
+* **退出门禁**：`sweep-workbench.ps1` 零告警、全仓相对链接 0 死链、业务代码零改动且 `pnpm typecheck` / `pnpm test` 全绿。
 
 ---
 
-## Milestone 4：深度群体沙盒、复盘账本与一键导出
+## Stage R1：国内直连免费实时热点引擎与本地正文阅读器
 
+* **进入前提**：R0 文档对齐通过；**正式锁定 Electron 主进程 TS 单栈（TypeScript + `node:sqlite` + Electron `net.fetch`）**。
 * **核心交付物**：
-  1. 围绕 Apache-2.0 的 `camel-ai/oasis` 思路构建轻量化、可随时中止的本地**群体沙盒引擎**（支持 `What-If` 变量注入、时间步快照存储、点击虚拟角色实时采访）；
-  2. 集成 Token 预估与硬熔断机制；
-  3. **复盘账本**完整闭环：自动从 Debate/Swarm 抽取可证伪预测胶囊，支持到期后自动/手动抓新事实做对比验真与历史准确率统计；
-  4. **一键导出**：高 DPI 杂志风 PNG 长图导出 + Obsidian 兼容 Markdown 笔记导出。
+  1. **R1.0 国内直连实网只读探针**：实测财联社、B站、知乎、微博（仅公开热榜与导语）、百度、头条、澎湃、抖音、华尔街见闻、36氪、IT之家、少数派、掘金等候选源，凭实测报告锁定一期默认稳定源包；
+  2. **R1.1 统一网络与 MIT `newsnow` 风格适配器底座**：基于 Electron `net.fetch` 实现单源超时隔离、失败降级与健康状态持久表；SQLite schema v4 迁移（新增 `source_adapters_state`、`article_cache`、真实排名/分类/网络层级）；
+  3. **R1.2 零 AI 聚类、6 档分类与降噪引擎**：中文 bigram + 实体加权同题聚合（多源共振成专题，单源爆款直出保留）、6 档全网通用分类、本地 `Ctrl+K` 全文搜索与关键词屏蔽/关心置顶；
+  4. **R1.3 内置本地正文阅读器**：引入 `@mozilla/readability`（Apache-2.0）+ `linkedom`（ISC）将公开文章清洗为安全结构化段落块（图片经本地代理，正文入 SQLite 缓存，登录墙站点优雅回退公开导语）。
+* **退出门禁**：不配任何 API Key 即可跑通完整抓取、聚类、分类与正文缓存，单元测试覆盖核心逻辑并全部通过。
 
 ---
 
-## Milestone 5：全球开源首发与 v1.5+ 生态演进
+## Stage R2：方案 B（`3+1`）头版精读复位与零 Mock 生产闭环
 
 * **核心交付物**：
-  1. 跨平台桌面安装器打包（Windows / macOS / Linux）；
-  2. 30 秒高质感双语 Demo GIF/视频、贡献指南（含协议防火墙核对表）与 `THIRD_PARTY_NOTICES.md`；
-  3. **v1.5+ 社区生态扩展**：可插拔 `pack.yaml` 领域剧本包（AI 开源雷达 / 宏观金融 / 跨境竞品监听）、系统托盘静默异动提醒、本地 MCP Server 接口输出。
+  1. **侧栏 `3+1` 与 6 档分类重构**：信息主区 `实时热点 / 平台与频道 / 关注与收藏` + 细线分隔后 `AI 研判台`；底栏切换为实时网络模式与信源健康状态指示；
+  2. **「实时热点」头版改造**：自适应多源视角对照（国内单语不显示空英文栏）、顶栏/栏头一键真刷新与定时自动刷新、首次启动柔和骨架屏、离线无缓存诚实空态，彻底撤掉生产路径的默认 Mock 假新闻与「模拟拉取更新」；
+  3. **「平台与频道」与站内正文阅读**：右栏 35% 完整平台热榜/快讯 + 左栏 65% 内置干净正文阅读视图 + 「在浏览器打开原文」+ 可选「AI 深入研判」；头版内点击信源同样支持站内阅读正文；
+  4. **「关注与收藏」与「AI 研判台」收拢**：承接追踪/变化日志与稍后读；将 Debate / Ledger / 冻结态 Swarm 收拢至 AI 研判台；同步更新 `tests/copy-hygiene.test.ts`。
+* **退出门禁（R1+R2 核心样板实窗验收）**：零配置启动 Electron 窗口 5 秒内拉通国内直连实时热点，全主流程流畅、`[data-glass-host] ≤ 8`、零控制台报错、经用户实窗点按点头验收。
+
+---
+
+## Stage R3：全球全源模式切换与双语中外温差自动点亮
+
+* **核心交付物**：
+  1. 设置页与底栏提供 **`纯国内直连 ↔ 全球全源`** 显式切换与可选代理配置；
+  2. 接入海外免费公开源适配器（Hacker News、Reddit、GitHub Trending、Product Hunt、Reuters/BBC/AP/TechCrunch/The Verge/Ars Technica 官方 RSS；X 保持外部 RSSHub + 快捷导入边界）；
+  3. 零 AI 跨语种实体/URL 匹配点亮头版「中外温差光谱条」与「双语对照」视角，并支持按需调用可选翻译。
+* **退出门禁**：双网络模式切换零崩溃、海外源单源隔离有效、至少 1 组真实跨语种事件自动激活双语对照。
+
+---
+
+## Stage R4：继承桌面 P0 止血与可选 AI 研判台实网验收
+
+* **核心交付物**：
+  1. 清理从 [frontend-improvement-plan.md](frontend-improvement-plan.md) 继承的桌面 P0 缺陷（`ByokSection` 编辑 `baseUrl` 防误删、`App.tsx` 恢复页无边框窗控与局部 `ErrorBoundary`、`LedgerView` URL/日期/YAML 修复、`var(--danger)` 与海报字号修复）；
+  2. 对可选「AI 研判台」完成 OpenAI-compatible / Anthropic / DeepSeek / Ollama 的真实云端 Provider 实网联调验收。
+
+---
+
+## Stage R5：三层应用内阅读、国内与 AI 扩源、AI 圈板块与免费双轨翻译（现行阶段）
+
+* **核心交付物**：
+  1. **R5.0 双探针实网只读验证**：实测国内 AI 垂直源、国内全品类候选源、海外 AI 官方博客 RSS 与免 Key 免费在线翻译通道；
+  2. **R5.1 国内全品类与 AI 垂直扩源 + 自助扩源三件套**：分层入池（核心约 16 源默认开启 + 扩展一键勾选），新增 `cnRssPresets`、标准 OPML 导入/导出与外部 RSSHub 常用路由快捷拼装；
+  3. **R5.2 「AI 圈」独立板块与 7 档分类**：拆分「AI 圈」与「科技与数码」，采用全网宽口径跨板块命中（`isAiRelated` + `aiTags[]`）+ AI 垂直专属源，切入「AI 圈」顶部展开公司/主题快捷筛选条；
+  4. **R5.3 应用内免 Key 免费直译 + AI 精译双轨切换**：新增多路自动降级 `free-direct` 引擎并设为零 Key 默认，界面内标注来源并支持一键「改用 AI 精译重译」；
+  5. **R5.4 三层应用内阅读闭环**：纯净增强（API/RSS 全文直出 + JSON-LD 兜底）+ 富媒体卡片与热搜关联报道 + 受控单实例 `WebContentsView` 原貌网页模式（`persist:reader-web` 隔离 + 浮层避让 + 离开静音卸载）；
+  6. **R5.5 全量单测、生产构建与 `--user-data-dir` 隔离实窗验收**（`Swarm` 与 `src/mobile/` 继续冻结）。
+
+---
+
+## Stage R6：跨平台打包、开源首发与冻结项重评估
+
+* **核心交付物**：
+  1. Windows / macOS / Linux 安装包构建、`THIRD_PARTY_NOTICES.md` 与首屏聚焦“零配置免费刷全网实时热点 + 可选 AI 研判”的 30 秒双语 Demo；
+  2. 根据桌面版日常使用稳定性与真实需求，单独评估是否解冻 `Swarm` 群体推演后端与 `src/mobile/` 移动端，并规划托盘常驻/每日简报/`pack.yaml`/MCP Server 等远期生态。

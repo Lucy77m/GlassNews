@@ -1,0 +1,198 @@
+import { memo, type ReactNode } from 'react'
+import { ArrowLeft, ArrowLeftRight, Minimize2, PanelLeft, PanelRight, RefreshCw, X } from 'lucide-react'
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from '@/components/liquid-glass'
+import { MoreActions } from '@/components/common/MoreActions'
+import type { TopicCluster } from '@/contracts/glassnews'
+import { formatRelativeTimeZh } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { CATEGORY_LABELS, isCustomCategoryKey, type ActiveCategoryKey, type ViewId } from '@/lib/workspace-filters'
+import { getPlatformAdapter } from '@/platform'
+
+type TopUtilityBarProps = {
+  view: ViewId
+  cluster: TopicCluster | null
+  domainFilter: ActiveCategoryKey
+  activeCategoryLabel?: string
+  onResetDomain: () => void
+  rightRailCollapsed: boolean
+  onToggleRightRail: () => void
+  focusMode?: boolean
+  onExitFocusMode?: () => void
+  settingsOpen?: boolean
+  settingsSectionLabel?: string
+  contrastOpen?: boolean
+  onCloseSettings?: () => void
+  onOpenContrast: () => void
+  onOpenCapture: () => void
+  onOpenExport: () => void
+  onSyncAll?: () => void
+  syncing?: boolean
+  lastSyncedAt?: string | null
+  contextLabel?: ReactNode
+  /** 报摊总览态没有独立列表栏，隐藏折叠键避免误操作。 */
+  hideRailToggle?: boolean
+  onMenuOpenChange?: (open: boolean) => void
+}
+
+const VIEW_TITLES: Record<ViewId, string> = {
+  realtime: '实时热点',
+  channels: '平台与频道',
+  github: 'GitHub 开源',
+  watchlist: '关注与收藏',
+  ai_desk: 'AI 研判台',
+}
+
+export const TopUtilityBar = memo(function TopUtilityBar({
+  view,
+  cluster,
+  domainFilter,
+  activeCategoryLabel,
+  onResetDomain,
+  rightRailCollapsed,
+  onToggleRightRail,
+  focusMode = false,
+  onExitFocusMode,
+  settingsOpen = false,
+  settingsSectionLabel = '版面与排版',
+  contrastOpen = false,
+  onCloseSettings,
+  onOpenContrast,
+  onOpenCapture,
+  onOpenExport,
+  onSyncAll,
+  syncing = false,
+  lastSyncedAt = null,
+  contextLabel,
+  hideRailToggle = false,
+  onMenuOpenChange,
+}: TopUtilityBarProps) {
+  const adapter = getPlatformAdapter()
+  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+  const hasWinControls = Boolean(
+    adapter.capabilities.hasWindowControls &&
+      adapter.desktop &&
+      adapter.desktop.platform !== 'darwin',
+  )
+  const categoryLabel = activeCategoryLabel ?? (isCustomCategoryKey(domainFilter) ? '' : CATEGORY_LABELS[domainFilter])
+  const showRailToggle = !settingsOpen && !hideRailToggle
+  const leftRail = showRailToggle && view !== 'ai_desk'
+  const railLabel = leftRail ? '列表栏' : '右侧栏'
+  const RailIcon = leftRail ? PanelLeft : PanelRight
+  const toggleShortcutHint = isMac ? '⌘⇧\\' : 'Ctrl+Shift+\\'
+  const toggleActionLabel = `${rightRailCollapsed ? '展开' : '收起'}${railLabel}`
+  const hasBilingual = Boolean(cluster && cluster.cnStances.length > 0 && cluster.enStances.length > 0)
+
+  const syncHint = lastSyncedAt ? '上次更新于 ' + formatRelativeTimeZh(lastSyncedAt) : '刷新热点'
+
+  const railToggleControl = (
+    <GlassButtonGroup aria-label="栏位显示控制" tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag">
+      <GlassButtonGroupItem
+        onClick={onToggleRightRail}
+        aria-expanded={!rightRailCollapsed}
+        aria-label={toggleActionLabel}
+        title={`${toggleActionLabel} (${toggleShortcutHint})`}
+        className={cn(
+          '!px-0 w-7',
+          rightRailCollapsed
+            ? 'text-[var(--accent)]'
+            : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
+        )}
+      >
+        <RailIcon size={15} aria-hidden />
+      </GlassButtonGroupItem>
+    </GlassButtonGroup>
+  )
+
+  return (
+    <header
+      className="app-drag-region relative z-20 flex h-[var(--gn-titlebar-h)] shrink-0 items-center justify-between gap-4 bg-[var(--canvas)] pl-5 select-none"
+      style={{
+        paddingRight: hasWinControls
+          ? 'max(20px, calc(var(--gn-win-controls-safe) - max(0px, (100vw - var(--gn-shell-max-w)) / 2)))'
+          : '20px',
+      }}
+    >
+      <div className="gn-caption flex min-w-0 flex-1 items-center gap-2 text-[var(--ink-subtle)]">
+        {settingsOpen ? (
+          <>
+            <span className="shrink-0 font-semibold text-[var(--ink)]">设置</span>
+            <span aria-hidden className="text-[var(--rule-strong)]">
+              /
+            </span>
+            <span className="truncate text-[var(--ink-muted)]">{settingsSectionLabel}</span>
+          </>
+        ) : (
+          <>
+            <span className="shrink-0 font-semibold text-[var(--ink)]">{VIEW_TITLES[view]}</span>
+            {leftRail && railToggleControl}
+            {contextLabel ? <span className="truncate">/ {contextLabel}</span> : null}
+            {view === 'realtime' && domainFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={onResetDomain}
+                aria-label={`清除分类筛选：${categoryLabel}`}
+                title="点击清除分类筛选"
+                className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
+              >
+                <span>{categoryLabel}</span>
+                <X size={12} />
+              </button>
+            )}
+            {focusMode && onExitFocusMode && (
+              <button
+                type="button"
+                onClick={onExitFocusMode}
+                aria-label="退出专注阅读模式"
+                title={`退出专注阅读 (${isMac ? '⌘⇧F' : 'Ctrl+Shift+F'} 或 Esc)`}
+                className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
+              >
+                <Minimize2 size={11} aria-hidden />
+                <span>专注阅读 · 退出</span>
+              </button>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="app-no-drag flex shrink-0 items-center gap-2">
+        <GlassButtonGroup aria-label="顶栏工具" tempo="quick" material="tinted" size="sm" tint={0.48}>
+          {settingsOpen && onCloseSettings && (
+            <>
+              <GlassButtonGroupItem onClick={onCloseSettings}>
+                <ArrowLeft size={13} />
+                返回
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+            </>
+          )}
+          {onSyncAll && (
+            <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint}
+              aria-label="立即刷新全网实时热点">
+              <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
+              <span>{syncing ? '刷新中' : '刷新热点'}</span>
+            </GlassButtonGroupItem>
+          )}
+          {!settingsOpen && hasBilingual && (view === 'realtime' || view === 'ai_desk') && (
+            <>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast}>
+                <ArrowLeftRight size={13} />
+                双语对照
+              </GlassButtonGroupItem>
+            </>
+          )}
+          <GlassButtonGroupSeparator />
+          <MoreActions label="顶栏更多" triggerVariant="glass-group-item" onOpenChange={onMenuOpenChange}>
+            <button type="button" onClick={onOpenCapture}>导入素材</button>
+            {cluster && <button type="button" onClick={onOpenExport}>导出报告</button>}
+          </MoreActions>
+        </GlassButtonGroup>
+        {!leftRail && showRailToggle && railToggleControl}
+      </div>
+    </header>
+  )
+})

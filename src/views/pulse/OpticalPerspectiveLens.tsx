@@ -1,0 +1,358 @@
+import { GlassTabs } from '@/components/liquid-glass'
+import { useEffect, useState } from 'react'
+import { Bookmark, BookmarkCheck, ExternalLink } from 'lucide-react'
+import { BilingualText } from '@/components/common/BilingualText'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { PlatformBadge } from '@/components/common/PlatformBadge'
+import { TranslationToolbar } from '@/components/common/TranslationToolbar'
+import { formatCitationLabel, resolveDistinctSummary } from '@/lib/editorial-display'
+import type { PlatformStance, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import { computeRegionMetrics, formatShare, formatSentiment } from '@/lib/cluster-metrics'
+import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
+import { shouldAutoTranslate, collectClusterTranslatableUnits, translateClusterForeignItems } from '@/lib/translation-store'
+import { cn } from '@/lib/utils'
+import type { PlatformCredentialSummary } from '@/platform'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+
+export type LensMode = 'dual' | 'cn' | 'en' | 'facts'
+
+const BILINGUAL_LENS_OPTIONS = [
+  { value: 'dual' as const, label: '双语对照' },
+  { value: 'cn' as const, label: '中文观点' },
+  { value: 'en' as const, label: '英文观点' },
+  { value: 'facts' as const, label: '信源原文' },
+]
+
+const DOMESTIC_LENS_OPTIONS = [
+  { value: 'dual' as const, label: '多源脉络' },
+  { value: 'cn' as const, label: '平台分布' },
+  { value: 'facts' as const, label: '信源原文' },
+]
+
+function isTranslationEngineReady(
+  settings: SettingsV1,
+  credentials?: Record<string, PlatformCredentialSummary>,
+): boolean {
+  if (settings.translation.engine === 'free-direct') {
+    return true
+  }
+  if (settings.translation.engine === 'deepl') {
+    return Boolean(credentials?.deepl?.configured)
+  }
+  const slot = settings.byok.slots.translateModel
+  const provider =
+    settings.byok.providers.find((p) => p.id === slot.providerId) ?? settings.byok.providers[0]
+  if (!provider || !provider.enabled) return false
+  if (provider.kind === 'ollama') return true
+  return Boolean(credentials?.[provider.id]?.configured)
+}
+
+export function OpticalPerspectiveLens({
+  cluster,
+  defaultLens = 'dual',
+  settings,
+  credentials,
+  savedUrls,
+  onReadSource,
+  onToggleSaveSource,
+  onDebate,
+  onOpenTranslationSettings,
+  onToast,
+}: {
+  cluster: TopicCluster
+  defaultLens?: LensMode
+  settings: SettingsV1
+  credentials?: Record<string, PlatformCredentialSummary>
+  savedUrls?: Set<string>
+  onReadSource: (source: SourceItem) => void
+  onToggleSaveSource?: (source: SourceItem) => void
+  onDebate: () => void
+  onOpenTranslationSettings?: () => void
+  onToast?: (message: string) => void
+}) {
+  const hasForeignContent = collectClusterTranslatableUnits(cluster, settings.translation.targetLang).length > 0
+  const hasBilingual = cluster.cnStances.length > 0 && cluster.enStances.length > 0
+  const [mode, setMode] = useState<LensMode>(() =>
+    !hasBilingual && defaultLens === 'en' ? 'dual' : defaultLens,
+  )
+  useEffect(() => {
+    setMode(!hasBilingual && defaultLens === 'en' ? 'dual' : defaultLens)
+  }, [defaultLens, hasBilingual])
+
+  useEffect(() => {
+    if (!hasForeignContent || !shouldAutoTranslate(settings)) return
+    if (!isTranslationEngineReady(settings, credentials)) return
+    const controller = new AbortController()
+    void translateClusterForeignItems(cluster, settings, { signal: controller.signal })
+    return () => controller.abort()
+  }, [
+    cluster,
+    credentials,
+    hasForeignContent,
+    settings,
+    settings.translation.autoTranslateOnOpen,
+    settings.translation.engine,
+    settings.translation.targetLang,
+    settings.translation.style,
+    settings.translation.customGlossary,
+  ])
+
+  const metrics = computeRegionMetrics(cluster)
+  const options = hasBilingual ? BILINGUAL_LENS_OPTIONS : DOMESTIC_LENS_OPTIONS
+  const sortedSources = [...cluster.sources].sort((a, b) => {
+    const rankA = typeof a.sourceRank === 'number' && a.sourceRank > 0 ? a.sourceRank : 999
+    const rankB = typeof b.sourceRank === 'number' && b.sourceRank > 0 ? b.sourceRank : 999
+    if (rankA !== rankB) return rankA - rankB
+    return Date.parse(b.publishedAt) - Date.parse(a.publishedAt)
+  })
+
+  return (
+    <section aria-label={hasBilingual ? '中英文视角对照' : '多源脉络与信源原文'} className="pt-6">
+      <h2 className="sr-only">{hasBilingual ? '中英文视角对照' : '多源脉络与信源原文'}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <GlassTabs size="xs" aria-label="视角切换" value={mode} onValueChange={setMode} options={options} />
+
+        {hasForeignContent && (
+          <div className="flex flex-wrap items-center gap-2">
+            <TranslationToolbar
+              cluster={cluster}
+              settings={settings}
+              onOpenSettings={onOpenTranslationSettings}
+              onToast={onToast}
+              compact
+            />
+
+          </div>
+        )}
+        <EditorialButton variant="ghost" size="sm" onClick={onDebate}>AI 深入研判</EditorialButton>
+      </div>
+
+      <div className="mt-3">
+        {mode === 'dual' && hasBilingual && (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-0 md:divide-x md:divide-[var(--rule)]">
+            <div className="md:pr-6">
+              <div className="gn-caption flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)]">
+                  <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" />
+                  中文社区 · {formatShare(metrics.cnSharePct)}
+                </span>
+                <span className="text-[var(--ink-muted)] tabular-nums">
+                  情绪 {formatSentiment(metrics.cnAvgSentiment)}（{metrics.cnSentimentLabel}）
+                </span>
+              </div>
+              <p className="gn-prose mt-2 text-[var(--ink-muted)]">
+                {metrics.leadCnQuote?.stanceSummary ?? '暂无可追溯的中文代表观点。'}
+              </p>
+              {metrics.leadCnQuote && <blockquote className="gn-prose mt-3 border-l-2 border-[var(--accent-border)] pl-3.5 py-0.5 text-[var(--ink)]">
+                “{metrics.leadCnQuote.text}”
+                <div className="gn-meta mt-2 flex items-center gap-2 text-[var(--ink-subtle)]">
+                  <PlatformBadge platform={metrics.leadCnQuote.platform} label={cluster.sources.find(s => s.id === metrics.leadCnQuote?.sourceId)?.sourceLabel} size="sm" />
+                  <button
+                    type="button"
+                    onClick={() => void openExternalUrl(metrics.leadCnQuote!.url)}
+                    className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
+                  >
+                    <span>{formatCitationLabel(metrics.leadCnQuote.sourceId, cluster.sources)}</span>
+                    <ExternalLink size={12} />
+                  </button>
+                </div>
+              </blockquote>}
+            </div>
+
+            <div className="md:pl-6">
+              <div className="gn-caption flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+                  <span aria-hidden className="size-2 rounded-full bg-[var(--ink-subtle)]" />
+                  英文社区 · {formatShare(metrics.enSharePct)}
+                </span>
+                <span className="text-[var(--ink-muted)] tabular-nums">
+                  情绪 {formatSentiment(metrics.enAvgSentiment)}（{metrics.enSentimentLabel}）
+                </span>
+              </div>
+              <p className="gn-prose mt-2 text-[var(--ink-muted)]">
+                {metrics.leadEnQuote?.stanceSummary ?? '暂无可追溯的英文代表观点。'}
+              </p>
+              {metrics.leadEnQuote && <blockquote className="mt-3 border-l-2 border-[var(--rule-strong)] pl-3.5 py-0.5 text-[var(--ink)]">
+                <BilingualText
+                  text={metrics.leadEnQuote.text}
+                  unitId={`quote:${cluster.id}:${metrics.leadEnQuote.platform}:${metrics.leadEnQuote.sourceId}`}
+                  fieldKind="quote"
+                  contextHeadline={cluster.headline}
+                  settings={settings}
+                  variant="quote"
+                  quoteWrap
+                  onOpenSettings={onOpenTranslationSettings}
+                  onToast={onToast}
+                />
+                <div className="font-sans-ui gn-meta not-italic mt-2 flex items-center gap-2 text-[var(--ink-subtle)]">
+                  <PlatformBadge platform={metrics.leadEnQuote.platform} label={cluster.sources.find(s => s.id === metrics.leadEnQuote?.sourceId)?.sourceLabel} size="sm" />
+                  <button
+                    type="button"
+                    onClick={() => void openExternalUrl(metrics.leadEnQuote!.url)}
+                    className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
+                  >
+                    <span>{formatCitationLabel(metrics.leadEnQuote.sourceId, cluster.sources)}</span>
+                    <ExternalLink size={12} />
+                  </button>
+                </div>
+              </blockquote>}
+            </div>
+          </div>
+        )}
+
+        {mode === 'cn' && (
+          <StanceList
+            clusterId={cluster.id}
+            clusterHeadline={cluster.headline}
+            regionLabel="中文平台分布"
+            stances={cluster.cnStances}
+            isCn
+            settings={settings}
+            onOpenTranslationSettings={onOpenTranslationSettings}
+            onToast={onToast}
+          />
+        )}
+        {mode === 'en' && (
+          <StanceList
+            clusterId={cluster.id}
+            clusterHeadline={cluster.headline}
+            regionLabel="英文平台分布"
+            stances={cluster.enStances}
+            isCn={false}
+            settings={settings}
+            onOpenTranslationSettings={onOpenTranslationSettings}
+            onToast={onToast}
+          />
+        )}
+
+        {(mode === 'facts' || mode === 'dual') && (
+          <div className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" aria-label="专题报道">
+            {sortedSources.map((source) => {
+              const saved = savedUrls?.has(source.url) ?? false
+              const excerpt = resolveDistinctSummary(source.title, source.excerpt)
+              return (
+                <div key={source.id} className="group relative">
+                  <button type="button" data-report-source-id={source.id}
+                    className="gn-feed-row pr-20" onClick={() => onReadSource(source)}>
+                    <span className="gn-ui block font-semibold leading-[1.45]">
+                      <BilingualText inline text={source.title} settings={settings} unitId={'title:' + source.id} fieldKind="title" />
+                    </span>
+                    {excerpt && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">
+                      <BilingualText inline text={excerpt} settings={settings} unitId={'excerpt:' + source.id} fieldKind="excerpt" />
+                    </span>}
+                    <span className="gn-meta mt-1 flex items-center gap-2 text-[var(--ink-subtle)]">
+                      <PlatformBadge platform={source.platform} label={source.sourceLabel} size="sm" />
+                      {formatRelativeTimeZh(source.publishedAt)}
+                    </span>
+                  </button>
+                  <div className="absolute top-2 right-1 flex">
+                    {onToggleSaveSource && (
+                      <button type="button" aria-label={(saved ? '取消收藏 ' : '收藏 ') + source.title}
+                        onClick={() => onToggleSaveSource(source)}
+                        className={cn('gn-icon-btn gn-row-action size-7', saved && 'opacity-100 text-[var(--accent)]')}>
+                        {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                      </button>
+                    )}
+                    {/^(http|https):/i.test(source.url) && (
+                      <button type="button" aria-label={'在浏览器打开 ' + source.title}
+                        onClick={() => void openExternalUrl(source.url)} className="gn-icon-btn gn-row-action size-7">
+                        <ExternalLink size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function StanceList({
+  clusterId,
+  clusterHeadline,
+  regionLabel,
+  stances,
+  isCn,
+  settings,
+  onOpenTranslationSettings,
+  onToast,
+}: {
+  clusterId: string
+  clusterHeadline: string
+  regionLabel: string
+  stances: PlatformStance[]
+  isCn: boolean
+  settings: SettingsV1
+  onOpenTranslationSettings?: () => void
+  onToast?: (message: string) => void
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="gn-meta font-medium text-[var(--ink-subtle)]">{regionLabel}</div>
+      <div className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
+        {stances.map((st) => {
+          const quote = st.representativeQuotes[0]
+          return (
+            <div key={st.sourceLabel ?? st.platform} className="gn-card-py last:pb-0">
+              <div className="gn-caption flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <PlatformBadge platform={st.platform} label={st.sourceLabel} size="sm" />
+                  <span className="font-medium text-[var(--ink)]">{st.stanceSummary}</span>
+                </div>
+                <span className="shrink-0 text-[var(--ink-muted)] tabular-nums">
+                  声量 {Math.round(st.heatShare)}% · 情绪{' '}
+                  <strong
+                    className={cn(
+                      st.sentimentScore >= 0.1
+                        ? 'text-[var(--pine)]'
+                        : st.sentimentScore <= -0.1
+                          ? 'text-[var(--vermilion)]'
+                          : 'text-[var(--ink)]',
+                    )}
+                  >
+                    {st.sentimentScore > 0 ? '+' : ''}
+                    {st.sentimentScore.toFixed(2)}
+                  </strong>
+                </span>
+              </div>
+              {quote && (
+                <div className="mt-2 flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    {isCn ? (
+                      <p className="gn-ui text-[var(--ink-muted)]">“{quote.text}”</p>
+                    ) : (
+                      <BilingualText
+                        text={quote.text}
+                        unitId={`quote:${clusterId}:${st.platform}:${quote.sourceId}`}
+                        fieldKind="quote"
+                        contextHeadline={clusterHeadline}
+                        settings={settings}
+                        variant="quote"
+                        quoteWrap
+                        compact
+                        onOpenSettings={onOpenTranslationSettings}
+                        onToast={onToast}
+                      />
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`打开信源 ${quote.sourceId} 原文`}
+                    onClick={() => void openExternalUrl(quote.url)}
+                    className="gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
+                  >
+                    <span>原文</span>
+                    <ExternalLink size={12} />
+                  </button>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

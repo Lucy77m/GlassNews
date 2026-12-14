@@ -1,0 +1,292 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Copy, ExternalLink, Languages, RefreshCw, Star, StarOff } from 'lucide-react'
+import { AreaSparkline } from '@/components/charts/AreaSparkline'
+import { MoreActions } from '@/components/common/MoreActions'
+import { ProxiedArticleImage } from '@/components/reader/ArticleReaderPane'
+import type { ArticleBlock } from '@/contracts/backend'
+import {
+  githubRepoUrl, type GitHubBrief, type GitHubReadme, type GitHubRelease, type GitHubRepo,
+  type GitHubResult, type GitHubTrack,
+} from '@/contracts/github'
+import { formatRelativeTimeZh } from '@/lib/format'
+import { translateUnits, useTranslationKeySnapshot } from '@/lib/translation-store'
+import { getPlatformAdapter } from '@/platform'
+import type { DesktopSettingsV1 } from '@/settings/schema'
+import { githubRequest, useGitHubData } from './github-data'
+import { GitHubNativePage } from './GitHubNativePage'
+
+const stats = new Intl.NumberFormat('zh-CN')
+const README_CACHE_SCOPE = 'github-readme'
+type Tab = 'readme' | 'releases' | 'web'
+type ReaderProps = {
+  repo: GitHubRepo
+  track?: GitHubTrack
+  settings: DesktopSettingsV1
+  suppressed: boolean
+  onTrack: (track: GitHubTrack | null, name: string) => void
+}
+
+function ReaderText({ text, bilingual, settings }: { text: string; bilingual: boolean; settings: DesktopSettingsV1 }) {
+  const { entry } = useTranslationKeySnapshot(text, settings, false, false, README_CACHE_SCOPE)
+  return <>{text}{bilingual && entry?.engineTier === 'free' &&
+    <span data-github-translation="" className="gn-caption mt-1 block border-l border-[var(--rule-strong)] pl-2 text-[var(--ink-muted)]">
+      {entry.translatedText}
+    </span>}</>
+}
+
+function ReadmeBlock({ block, bilingual, settings }: {
+  block: ArticleBlock
+  bilingual: boolean
+  settings: DesktopSettingsV1
+}) {
+  const read = (text: string) => bilingual ? <ReaderText text={text} settings={settings} bilingual /> : text
+  switch (block.type) {
+    case 'heading': {
+      const Heading = block.level === 2 ? 'h2' : 'h3'
+      return <Heading className="font-editorial gn-section-title mt-5 mb-2 font-semibold">{read(block.text)}</Heading>
+    }
+    case 'list': {
+      const List = block.ordered ? 'ol' : 'ul'
+      return <List className={'my-3 space-y-1 pl-6 ' + (block.ordered ? 'list-decimal' : 'list-disc')}>
+        {block.items.map((text, index) => <li key={index}>{read(text)}</li>)}
+      </List>
+    }
+    case 'image': return <ProxiedArticleImage proxyUrl={block.proxyUrl} originalUrl={block.originalUrl} alt={block.alt} />
+    case 'code': return <pre className="gn-caption my-4 overflow-x-auto rounded border border-[var(--rule)] bg-[var(--surface-tint)] p-3"><code>{block.text}</code></pre>
+    case 'blockquote': return <blockquote className="my-3 border-l-2 border-[var(--accent-border)] pl-3">{read(block.text)}</blockquote>
+    case 'paragraph': return <p className="my-3">{read(block.text)}</p>
+  }
+}
+
+function TrackNotes({ track, disabled, onSave }: {
+  track: GitHubTrack
+  disabled: boolean
+  onSave: (tags: string[], note: string) => void
+}) {
+  const [tags, setTags] = useState(track.tags.join('、'))
+  const [note, setNote] = useState(track.note)
+  const save = (event: FormEvent) => {
+    event.preventDefault()
+    onSave(tags.split(/[,，、]/), note)
+  }
+  return (
+    <form onSubmit={save} className="gn-caption mt-3 space-y-2">
+      <label className="block">自定义标签
+        <input value={tags} onChange={(event) => setTags(event.target.value)} maxLength={460}
+          placeholder="用逗号分隔" className="gn-github-input mt-1 block w-full" />
+      </label>
+      <label className="block">本地备注
+        <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={3000} rows={3}
+          className="gn-github-input mt-1 block w-full resize-y" />
+      </label>
+      <button type="submit" className="gn-github-button" disabled={disabled}>保存追踪信息</button>
+    </form>
+  )
+}
+
+export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrack }: ReaderProps) {
+  const [tab, setTab] = useState<Tab>('readme')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [bilingual, setBilingual] = useState(false)
+  const [translating, setTranslating] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [releaseRevision, setReleaseRevision] = useState(0)
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [brief, setBrief] = useState<GitHubBrief>()
+  const controller = useRef<AbortController>(null)
+  const adapter = getPlatformAdapter()
+  const url = githubRepoUrl(repo.name)
+  const readmeRequest = useMemo(() => ({ op: 'readme' as const, repo }), [repo])
+  const releasesRequest = useMemo(() => ({ op: 'releases' as const, repo }), [repo])
+  const metadataRequest = useMemo(() => repo.forks === undefined || !repo.license
+    ? { op: 'metadata' as const, repo } : null, [repo])
+  const { result: readme, pending } = useGitHubData<GitHubReadme>(readmeRequest, revision)
+  const { result: releases, pending: releasesPending } = useGitHubData<GitHubRelease[]>(releasesRequest, releaseRevision)
+  const { result: publicMetadata } = useGitHubData<GitHubRepo>(metadataRequest, 0)
+  const metadata = { ...(publicMetadata?.data ?? repo), ...track?.repo,
+    forks: track?.repo.forks ?? publicMetadata?.data?.forks ?? repo.forks,
+    license: track?.repo.license ?? publicMetadata?.data?.license ?? repo.license,
+    updatedAt: track?.repo.updatedAt ?? publicMetadata?.data?.updatedAt ?? repo.updatedAt }
+  const activeBrief = brief ?? readme?.data?.brief
+
+  useEffect(() => () => controller.current?.abort(), [])
+
+  async function translate() {
+    if (bilingual) {
+      controller.current?.abort()
+      setBilingual(false)
+      setTranslating(false)
+      return
+    }
+    const blocks = readme?.data?.blocks
+    if (!blocks) return
+    const abort = new AbortController()
+    controller.current?.abort()
+    controller.current = abort
+    setBilingual(true)
+    setTranslating(true)
+    const units = blocks.flatMap((block) =>
+      block.type === 'image' || block.type === 'code' ? [] : block.type === 'list' ? block.items : [block.text])
+      .map((text, index) => ({ text, unitId: 'github:' + repo.name + ':' + index, fieldKind: 'paragraph' as const }))
+    try {
+      const result = await translateUnits(units, settings, {
+        engineOverride: 'free-direct', signal: abort.signal, cacheScope: README_CACHE_SCOPE,
+      })
+      if (!abort.signal.aborted) setStatus(result.errorMessage ?? '已显示可用的免费译文。')
+    } catch {
+      if (!abort.signal.aborted) setStatus('免费直译暂未完成，可重试。')
+    } finally {
+      if (!abort.signal.aborted) setTranslating(false)
+    }
+  }
+
+  async function action(work: () => Promise<string>) {
+    setBusy(true)
+    setStatus('')
+    try {
+      setStatus(await work())
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': Error: /, '') : '操作失败，请重试。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveTrack(tags?: string[], note?: string) {
+    await action(async () => {
+      const saved = await githubRequest<GitHubTrack | null>({ op: 'save-track', repo: metadata, tags, note })
+      onTrack(saved, repo.name)
+      return track ? '已保存追踪信息。' : '已开始本地追踪。'
+    })
+  }
+
+  function refreshTrack() {
+    void action(async () => {
+      const updated = await githubRequest<GitHubResult<GitHubTrack>>({ op: 'refresh-track', name: repo.name })
+      if (updated.data) onTrack(updated.data, repo.name)
+      setReleaseRevision(0)
+      return updated.message || '已更新 Star 快照与 Releases。'
+    })
+  }
+
+  function switchTab(next: Tab) {
+    setTab(next)
+    setStatus('')
+  }
+
+  return (
+    <article aria-label="GitHub 仓库精读" className="gn-github-paper">
+      <div role="toolbar" aria-label="GitHub 阅读工具" className="gn-github-toolbar">
+        <div role="group" aria-label="GitHub 阅读模式" className="flex min-w-0 gap-1">
+          <button type="button" className="gn-github-filter px-2 py-1" aria-pressed={tab === 'readme'} onClick={() => switchTab('readme')}>README 精读</button>
+          <button type="button" className="gn-github-filter px-2 py-1" aria-pressed={tab === 'releases'} onClick={() => switchTab('releases')}>
+            Releases{releases?.data ? ' (' + releases.data.length + ')' : ''}
+          </button>
+          {adapter.desktop?.readerWeb && <button type="button" className="gn-github-filter px-2 py-1" aria-pressed={tab === 'web'}
+            onClick={() => switchTab('web')}>原貌网页</button>}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {tab === 'readme' && <button type="button" className="gn-github-button" aria-pressed={bilingual} disabled={!readme?.data}
+            onClick={() => void translate()} title="原文与免密钥译文">
+            <Languages size={15} aria-hidden />{bilingual ? translating ? '翻译中' : '双语' : '免费双语'}
+          </button>}
+          <MoreActions label="仓库更多" onOpenChange={setMenuOpen}>
+            <button type="button" disabled={busy || !readme?.data} onClick={() => void action(async () => {
+              const next = await githubRequest<GitHubBrief>({ op: 'brief', name: repo.name })
+              setBrief(next)
+              setTab('readme')
+              return ''
+            })}>AI 仓库速览</button>
+            <button type="button" disabled={pending} onClick={() => { setRevision((n) => n + 1); setBrief(undefined); setTab('readme') }}>刷新 README</button>
+          </MoreActions>
+        </div>
+      </div>
+      {tab === 'web' ?
+        <GitHubNativePage url={url} suppressed={suppressed || menuOpen} /> :
+        <div className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
+          <header className="border-b border-[var(--rule)] py-5">
+            <p className="gn-caption text-[var(--ink-muted)]">{repo.name.split('/')[0]}</p>
+            <h1 className="gn-headline font-editorial mt-1 break-words font-semibold">{repo.name.split('/')[1]}</h1>
+            {metadata.description && <p className="gn-body mt-2 text-[var(--ink-muted)]">{metadata.description}</p>}
+            <dl className="gn-caption mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[var(--ink-muted)]">
+              <div className="flex gap-1"><dt>Star</dt><dd className="font-semibold">{stats.format(metadata.stars)}</dd></div>
+              <div className="flex gap-1"><dt>Fork</dt><dd>{metadata.forks === undefined ? '—' : stats.format(metadata.forks)}</dd></div>
+              <div className="flex gap-1"><dt>License</dt><dd>{metadata.license ?? '—'}</dd></div>
+              <div className="flex gap-1"><dt>语言</dt><dd>{metadata.language ?? '—'}</dd></div>
+              <div className="flex gap-1"><dt>更新</dt><dd>{metadata.updatedAt ? formatRelativeTimeZh(metadata.updatedAt) : '—'}</dd></div>
+            </dl>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" className="gn-github-button" disabled={busy} aria-pressed={Boolean(track)}
+                onClick={() => track ? void action(async () => {
+                  await githubRequest({ op: 'remove-track', name: repo.name })
+                  onTrack(null, repo.name)
+                  return '已取消本地追踪。'
+                }) : void saveTrack()}>
+                {track ? <StarOff size={14} aria-hidden /> : <Star size={14} aria-hidden />}{track ? '取消追踪' : '本地追踪'}
+              </button>
+              <button type="button" className="gn-github-button" onClick={() => {
+                void navigator.clipboard.writeText('git clone ' + url + '.git')
+                  .then(() => setStatus('已复制 git clone 命令。'), () => setStatus('剪贴板不可用。'))
+              }}><Copy size={14} aria-hidden />复制 git clone</button>
+              <button type="button" className="gn-github-button" onClick={() => void adapter.external.openUrl(url)}>
+                <ExternalLink size={14} aria-hidden />浏览器打开
+              </button>
+              {track && <button type="button" className="gn-github-button" disabled={busy} onClick={refreshTrack}>
+                <RefreshCw size={14} aria-hidden />刷新追踪</button>}
+            </div>
+            {status && <p role="status" className="gn-caption mt-2 text-[var(--ink-muted)]">{status}</p>}
+            {track && <details className="gn-caption mt-4 rounded border border-[var(--rule)] p-2">
+              <summary className="cursor-pointer font-semibold">追踪详情{track.unread.length ? ' · 新版本 ' + track.unread.length : ''}</summary>
+              <div aria-label="本地 Star 趋势" className="mt-2">
+                <AreaSparkline values={track.stars.map((point) => point.count)} accentColor="var(--accent)"
+                  height={48} compact ceiling={null} metric="Star" idSuffix="github-stars" />
+              </div>
+              {track.unread.length > 0 && <ul className="mt-2 space-y-1">
+                {track.unread.map((release) => <li key={release.id}>
+                  <button type="button" className="cursor-pointer text-[var(--accent)] underline"
+                    onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</button>
+                </li>)}
+              </ul>}
+              {track.unread.length > 0 && <button type="button" className="gn-github-button mt-2" disabled={busy} onClick={() => void action(async () => {
+                onTrack(await githubRequest<GitHubTrack | null>({ op: 'acknowledge', name: repo.name }), repo.name)
+                return '版本提醒已读。'
+              })}>标为已读</button>}
+              <TrackNotes track={track} disabled={busy} onSave={(tags, note) => void saveTrack(tags, note)} />
+            </details>}
+          </header>
+          {tab === 'readme' ? (
+            <section aria-label="README 正文" className="gn-body break-words leading-[var(--leading-body)]" data-github-readme-state={pending ? 'pending' : readme?.state}>
+              {activeBrief && <section aria-label="AI 仓库速览" className="gn-caption my-4 space-y-2 rounded border border-[var(--rule)] p-3">
+                <h2 className="gn-ui font-semibold">AI 仓库速览</h2>
+                <p>{activeBrief.overview}</p>
+                {activeBrief.uses.length > 0 && <p>适用场景 · {activeBrief.uses.join('；')}</p>}
+                {activeBrief.caveats.length > 0 && <p>注意事项 · {activeBrief.caveats.join('；')}</p>}
+                <button type="button" className="cursor-pointer underline" onClick={() => void adapter.external.openUrl(readme!.data!.source)}>查看 README 来源</button>
+              </section>}
+              {(pending || readme?.message) && <p role="status" className="gn-caption mt-3 text-[var(--ink-muted)]">
+                {readme?.message ?? '正在读取 README…'}
+              </p>}
+              {readme?.data?.blocks.map((block, index) => <ReadmeBlock key={index} block={block} bilingual={bilingual} settings={settings} />)}
+            </section>
+          ) : (
+            <section aria-label="Releases 列表" data-github-releases-state={releasesPending ? 'pending' : releases?.state} className="pt-3">
+              <div className="gn-caption flex flex-wrap items-center justify-between gap-2">
+                <p role="status" className="text-[var(--ink-muted)]">{releases?.message ??
+                  (releasesPending ? '正在获取 Releases…' : releases?.data?.length ? '最近发布' : '此仓库暂无公开 Releases。')}</p>
+                <button type="button" className="gn-github-button" disabled={releasesPending} onClick={() => setReleaseRevision((n) => n + 1)}>刷新 Releases</button>
+              </div>
+              <ol className="divide-y divide-[var(--rule)]">
+                {releases?.data?.map((release) => <li key={release.id} className="py-3">
+                  <button type="button" className="gn-ui cursor-pointer break-words text-left font-semibold text-[var(--accent)] hover:underline"
+                    onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</button>
+                  {release.date && <p className="gn-caption mt-1 text-[var(--ink-subtle)]">{formatRelativeTimeZh(release.date)}</p>}
+                  {release.notes && <p className="gn-caption mt-1 break-words leading-relaxed text-[var(--ink-muted)]">{release.notes}</p>}
+                </li>)}
+              </ol>
+            </section>
+          )}
+        </div>}
+    </article>
+  )
+}

@@ -1,0 +1,334 @@
+import type {
+  TranslationBatchRequest,
+  TranslationBatchResponse,
+  TranslationCacheStoreV1,
+} from '@/contracts/translation'
+import type { WorkspaceV1 } from '@/contracts/workspace'
+import type {
+  ArticleDocument,
+  BackendAdapterSyncResult,
+  BackendCaptureInput,
+  BackendCaptureResult,
+  BackendChangeRecord,
+  BackendChannelItemsQuery,
+  BackendChannelPreviewsQuery,
+  BackendChannelPreviewsResult,
+  BackendDebateInput,
+  BackendDebateResult,
+  BackendImageProxyResult,
+  BackendReadArticleInput,
+  BackendSearchHit,
+  BackendSearchQuery,
+  BackendSnapshotRecord,
+  BackendSyncAllOptions,
+  BackendSyncAllResult,
+  BackendSyncResult,
+  BackendTopicDetail,
+  BackendTopicRefreshResult,
+  FeedSubscription,
+  SourceAdapterStatus,
+} from '@/contracts/backend'
+import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { createBrowserPlatformAdapter } from './browser-adapter'
+import type {
+  GlassNewsDesktopBridge,
+  PlatformAdapter,
+  PlatformCredentialSummary,
+} from './types'
+
+export function createElectronPlatformAdapter(
+  desktopApi: GlassNewsDesktopBridge,
+): PlatformAdapter {
+  const browserFallback = createBrowserPlatformAdapter({
+    runtime: 'browser',
+    storagePrefix: 'glassnews',
+  })
+
+  return {
+    runtime: 'electron',
+    storageBackend: 'electron-ipc',
+    capabilities: {
+      hasWindowControls: true,
+      hasGlobalShortcut: true,
+      hasLocalOllamaProbe: true,
+      hasLiquidGlass: true,
+      hasNativeSecureStorage: true,
+      hasNativeNotifications: true,
+      hasEmbeddedWebView: Boolean(desktopApi.readerWebOpen),
+    },
+    workspace: {
+      async load(): Promise<WorkspaceV1 | null> {
+        if (desktopApi.getWorkspace) {
+          return (await desktopApi.getWorkspace()) as WorkspaceV1 | null
+        }
+        return browserFallback.workspace.load()
+      },
+      async save(data: WorkspaceV1): Promise<void> {
+        if (desktopApi.saveWorkspace) {
+          if (await desktopApi.saveWorkspace(data) === false) throw new Error('工作台保存失败')
+          return
+        }
+        await browserFallback.workspace.save(data)
+      },
+      async reset(): Promise<void> {
+        if (desktopApi.resetWorkspace) {
+          if (await desktopApi.resetWorkspace() === false) throw new Error('工作台重置失败')
+          return
+        }
+        await browserFallback.workspace.reset()
+      },
+    },
+    translation: {
+      async loadCache(): Promise<TranslationCacheStoreV1 | null> {
+        if (desktopApi.loadTranslationCache) {
+          return (await desktopApi.loadTranslationCache()) as TranslationCacheStoreV1 | null
+        }
+        return browserFallback.translation.loadCache()
+      },
+      async saveCache(store: TranslationCacheStoreV1): Promise<void> {
+        if (desktopApi.saveTranslationCache) {
+          if (await desktopApi.saveTranslationCache(store) === false) throw new Error('译文缓存保存失败')
+          return
+        }
+        await browserFallback.translation.saveCache(store)
+      },
+      async clearCache(): Promise<void> {
+        if (desktopApi.clearTranslationCache) {
+          await desktopApi.clearTranslationCache()
+          return
+        }
+        await browserFallback.translation.clearCache()
+      },
+      async translateBatch(request: TranslationBatchRequest): Promise<TranslationBatchResponse> {
+        if (desktopApi.translateBatch) {
+          return desktopApi.translateBatch(request)
+        }
+        return {
+          ok: false,
+          errorCode: 'desktop_only',
+          message: '当前桌面桥接未启用翻译通道，请重启客户端后重试。',
+        }
+      },
+    },
+    settings: {
+      loadSyncCache(): SettingsV1 | null {
+        return browserFallback.settings.loadSyncCache()
+      },
+      saveSyncCache(settings: SettingsV1): void {
+        browserFallback.settings.saveSyncCache(settings)
+      },
+      async load(): Promise<unknown | null> {
+        return desktopApi.getSettings()
+      },
+      async save(settings: SettingsV1): Promise<void> {
+        if (await desktopApi.saveSettings(settings) === false) throw new Error('设置保存失败')
+      },
+    },
+    credentials: {
+      async list(): Promise<Record<string, PlatformCredentialSummary>> {
+        return desktopApi.listCredentials()
+      },
+      async save(providerId: string, apiKey: string) {
+        return desktopApi.saveCredential(providerId, apiKey)
+      },
+      async remove(providerId: string): Promise<void> {
+        await desktopApi.deleteCredential(providerId)
+      },
+      async clearAll(): Promise<void> {
+        await desktopApi.clearAllCredentials()
+      },
+    },
+    external: {
+      async openUrl(url: string): Promise<void> {
+        if (!/^https?:\/\//i.test(url)) return
+        await desktopApi.openExternal(url)
+      },
+    },
+    notifications: {
+      async showDueReview(payload: { title: string; body: string }): Promise<boolean> {
+        if (!desktopApi.showDueReviewNotification) return false
+        return desktopApi.showDueReviewNotification(payload)
+      },
+    },
+    backend: {
+      async listClusters(): Promise<TopicCluster[]> {
+        return desktopApi.backendListClusters ? desktopApi.backendListClusters() : []
+      },
+      async listFeeds(): Promise<FeedSubscription[]> {
+        return desktopApi.backendListFeeds ? desktopApi.backendListFeeds() : []
+      },
+      async syncFeeds(urls, source): Promise<BackendSyncResult[]> {
+        return desktopApi.backendSyncFeeds ? desktopApi.backendSyncFeeds(urls, source) : []
+      },
+      async capture(input: BackendCaptureInput): Promise<BackendCaptureResult> {
+        return desktopApi.backendCapture ? desktopApi.backendCapture(input) : { ok: false, error: '当前运行环境未启用本地数据服务' }
+      },
+      async listSnapshots(topicId?: string): Promise<BackendSnapshotRecord[]> {
+        return desktopApi.backendListSnapshots ? desktopApi.backendListSnapshots(topicId) : []
+      },
+      async listChanges(topicId?: string): Promise<BackendChangeRecord[]> {
+        return desktopApi.backendListChanges ? desktopApi.backendListChanges(topicId) : []
+      },
+      async proxyImage(url: string): Promise<BackendImageProxyResult> {
+        return desktopApi.backendProxyImage ? desktopApi.backendProxyImage(url) : { ok: false, error: '当前运行环境未启用图片代理' }
+      },
+      async getTopicDetail(topicId: string): Promise<BackendTopicDetail | null> {
+        return desktopApi.backendTopicDetail ? desktopApi.backendTopicDetail(topicId) : null
+      },
+      async refreshTopic(topicId: string, urls: string[]): Promise<BackendTopicRefreshResult> {
+        return desktopApi.backendTopicRefresh ? desktopApi.backendTopicRefresh(topicId, urls) : { ok: false, syncResults: [], error: '当前运行环境未启用本地数据服务' }
+      },
+      async runDebate(input: BackendDebateInput): Promise<BackendDebateResult> {
+        return desktopApi.backendDebate ? desktopApi.backendDebate(input) : { ok: false, error: '当前运行环境未启用本地研判服务' }
+      },
+      async getSyncStatus() { return desktopApi.backendSyncStatus ? desktopApi.backendSyncStatus() : [] },
+      async listDebateRuns(topicId?: string) { return desktopApi.backendDebateRuns ? desktopApi.backendDebateRuns(topicId) : [] },
+      async getDebateRun(runId: string) { return desktopApi.backendDebateRun ? desktopApi.backendDebateRun(runId) : null },
+      async syncAll(options?: BackendSyncAllOptions): Promise<BackendSyncAllResult> {
+        return desktopApi.backendSyncAll
+          ? desktopApi.backendSyncAll(options)
+          : {
+              ok: false,
+              networkMode: options?.networkMode ?? 'cn-direct',
+              syncedAt: new Date().toISOString(),
+              adapterResults: [],
+              feedResults: [],
+              totalImported: 0,
+              clusters: 0,
+            }
+      },
+      async syncAdapter(adapterId: Platform): Promise<BackendAdapterSyncResult> {
+        return desktopApi.backendSyncAdapter
+          ? desktopApi.backendSyncAdapter(adapterId)
+          : {
+              adapterId,
+              ok: false,
+              imported: 0,
+              updated: 0,
+              itemCount: 0,
+              durationMs: 0,
+              error: '当前运行环境未启用本地数据服务',
+            }
+      },
+      async listAdapterStatuses(networkMode?: NetworkMode): Promise<SourceAdapterStatus[]> {
+        return desktopApi.backendAdapterStatuses ? desktopApi.backendAdapterStatuses(networkMode) : []
+      },
+      async listChannelItems(query?: BackendChannelItemsQuery): Promise<SourceItem[]> {
+        return desktopApi.backendChannelItems ? desktopApi.backendChannelItems(query) : []
+      },
+      async listChannelPreviews(
+        query: BackendChannelPreviewsQuery,
+      ): Promise<BackendChannelPreviewsResult> {
+        return desktopApi.backendChannelPreviews
+          ? desktopApi.backendChannelPreviews(query)
+          : { previews: [], generatedAt: new Date().toISOString() }
+      },
+      async readArticle(input: BackendReadArticleInput): Promise<ArticleDocument> {
+        return desktopApi.backendReadArticle
+          ? desktopApi.backendReadArticle(input)
+          : {
+              urlHash: 'unavailable',
+              url: input.url,
+              status: 'failed',
+              title: input.title ?? input.url,
+              blocks: [],
+              plainText: '',
+              fallbackExcerpt: input.fallbackExcerpt,
+              error: '当前运行环境未启用本地正文阅读服务',
+              fetchedAt: new Date().toISOString(),
+            }
+      },
+      async searchLocal(query: BackendSearchQuery): Promise<BackendSearchHit[]> {
+        return desktopApi.backendSearchLocal ? desktopApi.backendSearchLocal(query) : []
+      },
+    },
+    desktop: {
+      platform: desktopApi.platform,
+      async minimizeWindow(): Promise<void> {
+        await desktopApi.minimize()
+      },
+      async toggleMaximizeWindow(): Promise<boolean> {
+        if (!desktopApi.toggleMaximize) return false
+        return desktopApi.toggleMaximize()
+      },
+      async isWindowMaximized(): Promise<boolean> {
+        if (!desktopApi.isMaximized) return false
+        return desktopApi.isMaximized()
+      },
+      async closeWindow(): Promise<void> {
+        await desktopApi.close()
+      },
+      onWindowMaximizedChange(callback: (maximized: boolean) => void): () => void {
+        if (!desktopApi.onMaximizedChange) return () => {}
+        return desktopApi.onMaximizedChange(callback)
+      },
+      onWindowFocusChange(callback: (focused: boolean) => void): () => void {
+        if (!desktopApi.onFocusChange) return () => {}
+        return desktopApi.onFocusChange(callback)
+      },
+      async closeCapture(): Promise<void> {
+        await desktopApi.closeCapture()
+      },
+      async submitCapture(payload: unknown): Promise<boolean> {
+        if (!desktopApi.submitCapture) return false
+        return desktopApi.submitCapture(payload)
+      },
+      onCaptureSubmitted(callback: (payload: unknown) => void): () => void {
+        if (!desktopApi.onCaptureSubmitted) return () => {}
+        return desktopApi.onCaptureSubmitted(callback)
+      },
+      onNavigateReviewQueue(callback: () => void): () => void {
+        if (!desktopApi.onNavigateReviewQueue) return () => {}
+        return desktopApi.onNavigateReviewQueue(callback)
+      },
+      async getCaptureShortcut(): Promise<string | null> {
+        return desktopApi.getCaptureShortcut()
+      },
+      async updateCaptureShortcut(accelerator: string) {
+        return desktopApi.updateCaptureShortcut(accelerator)
+      },
+      async probeOllama(baseUrl: string) {
+        return desktopApi.probeOllama(baseUrl)
+      },
+      async probeProviderModels(payload) {
+        if (!desktopApi.probeProviderModels) {
+          return {
+            ok: false,
+            models: [],
+            latencyMs: 0,
+            error: '当前桥接不支持云端模型拉取，请重启桌面客户端后重试。',
+          }
+        }
+        return desktopApi.probeProviderModels(payload)
+      },
+      async getDiagnosticsMeta() {
+        return desktopApi.getDiagnosticsMeta()
+      },
+      github: desktopApi.github,
+      readerWeb: desktopApi.readerWebOpen
+        ? {
+            open: (url, bounds) => desktopApi.readerWebOpen!(url, bounds),
+            setBounds: (bounds) =>
+              desktopApi.readerWebSetBounds ? desktopApi.readerWebSetBounds(bounds) : Promise.resolve(false),
+            setVisible: (visible) =>
+              desktopApi.readerWebSetVisible ? desktopApi.readerWebSetVisible(visible) : Promise.resolve(false),
+            close: () =>
+              desktopApi.readerWebClose ? desktopApi.readerWebClose() : Promise.resolve(false),
+            reload: () =>
+              desktopApi.readerWebReload ? desktopApi.readerWebReload() : Promise.resolve(false),
+            goBack: () =>
+              desktopApi.readerWebGoBack ? desktopApi.readerWebGoBack() : Promise.resolve(false),
+            goForward: () =>
+              desktopApi.readerWebGoForward ? desktopApi.readerWebGoForward() : Promise.resolve(false),
+            clearSession: () =>
+              desktopApi.readerWebClearSession
+                ? desktopApi.readerWebClearSession()
+                : Promise.resolve(false),
+            onState: (callback) =>
+              desktopApi.onReaderWebState ? desktopApi.onReaderWebState(callback) : () => {},
+          }
+        : undefined,
+    },
+  }
+}

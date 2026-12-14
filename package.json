@@ -1,0 +1,48 @@
+{
+  "name": "glassnews",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "dev:mobile": "vite --config vite.mobile.config.ts --host",
+    "build": "electron-vite build",
+    "build:mobile": "vite build --config vite.mobile.config.ts",
+    "preview": "electron-vite preview",
+    "preview:mobile": "vite preview --config vite.mobile.config.ts --host",
+    "typecheck": "tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "verify:ai": "vitest run --config vitest.verify.config.ts",
+    "verify:desktop": "node scripts/verify-desktop-acceptance.mjs",
+    "package": "electron-builder"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/newsreader": "^5.3.1",
+    "@mozilla/readability": "^0.6.0",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
+    "linkedom": "^0.18.15",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.8",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.12",
+    "electron-vite": "^6.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

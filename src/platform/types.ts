@@ -1,0 +1,234 @@
+import type {
+  TranslationBatchRequest,
+  TranslationBatchResponse,
+  TranslationCacheStoreV1,
+} from '@/contracts/translation'
+import type { WorkspaceV1 } from '@/contracts/workspace'
+import type { GitHubRequest, GitHubResponse } from '@/contracts/github'
+import type {
+  ArticleDocument,
+  BackendAdapterSyncResult,
+  BackendCaptureInput,
+  BackendCaptureResult,
+  BackendChangeRecord,
+  BackendChannelItemsQuery,
+  BackendChannelPreviewsQuery,
+  BackendChannelPreviewsResult,
+  BackendDebateInput,
+  BackendDebateResult,
+  BackendDebateRun,
+  BackendFeedSource,
+  BackendImageProxyResult,
+  BackendReadArticleInput,
+  BackendSearchHit,
+  BackendSearchQuery,
+  BackendSnapshotRecord,
+  BackendSyncAllOptions,
+  BackendSyncAllResult,
+  BackendSyncResult,
+  BackendSyncStatus,
+  BackendTopicDetail,
+  BackendTopicRefreshResult,
+  FeedSubscription,
+  ReaderWebBounds,
+  ReaderWebState,
+  SourceAdapterStatus,
+} from '@/contracts/backend'
+import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type {
+  DesktopDiagnosticsMeta,
+  DesktopModelProbePayload,
+  DesktopModelProbeResult,
+  DesktopOllamaProbeResult,
+} from '@/env'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+
+export type PlatformRuntime = 'electron' | 'browser' | 'mobile-web' | 'capacitor-android'
+export type PlatformStorageBackend = 'electron-ipc' | 'local-storage' | 'capacitor-storage'
+
+export type PlatformCredentialSummary = {
+  configured: boolean
+  masked: string
+  updatedAt: string
+  storage: 'safeStorage' | 'session-only' | 'keystore' | 'unavailable'
+}
+
+export interface PlatformCapabilities {
+  hasWindowControls: boolean
+  hasGlobalShortcut: boolean
+  hasLocalOllamaProbe: boolean
+  hasLiquidGlass: boolean
+  hasNativeSecureStorage: boolean
+  hasNativeNotifications: boolean
+  hasEmbeddedWebView: boolean
+}
+
+export interface GlassNewsDesktopBridge {
+  github?: (request: GitHubRequest) => Promise<GitHubResponse>
+  platform: string
+  openCapture: () => Promise<void>
+  closeCapture: () => Promise<void>
+  minimize: () => Promise<void>
+  toggleMaximize?: () => Promise<boolean>
+  isMaximized?: () => Promise<boolean>
+  close: () => Promise<void>
+  onMaximizedChange?: (callback: (maximized: boolean) => void) => () => void
+  onFocusChange?: (callback: (focused: boolean) => void) => () => void
+  openExternal: (url: string) => Promise<boolean>
+  readClipboardImageDataUrl: () => Promise<string | null>
+  onCaptureFocus: (callback: () => void) => () => void
+  getSettings: () => Promise<unknown>
+  saveSettings: (settings: unknown) => Promise<boolean>
+  getWorkspace?: () => Promise<unknown>
+  saveWorkspace?: (workspace: unknown) => Promise<boolean>
+  resetWorkspace?: () => Promise<boolean>
+  loadTranslationCache?: () => Promise<unknown>
+  saveTranslationCache?: (cache: unknown) => Promise<boolean>
+  clearTranslationCache?: () => Promise<boolean>
+  translateBatch?: (request: TranslationBatchRequest) => Promise<TranslationBatchResponse>
+  showDueReviewNotification?: (payload: { title: string; body: string }) => Promise<boolean>
+  submitCapture?: (payload: unknown) => Promise<boolean>
+  onCaptureSubmitted?: (callback: (payload: unknown) => void) => () => void
+  onNavigateReviewQueue?: (callback: () => void) => () => void
+  listCredentials: () => Promise<Record<string, PlatformCredentialSummary>>
+  saveCredential: (
+    providerId: string,
+    apiKey: string,
+  ) => Promise<{ ok: true; summary: PlatformCredentialSummary } | { ok: false; error: string }>
+  deleteCredential: (providerId: string) => Promise<{ ok: boolean }>
+  clearAllCredentials: () => Promise<{ ok: boolean }>
+  getCaptureShortcut: () => Promise<string>
+  updateCaptureShortcut: (
+    accelerator: string,
+  ) => Promise<{ ok: boolean; activeAccelerator: string; error?: string }>
+  probeOllama: (baseUrl: string) => Promise<DesktopOllamaProbeResult>
+  probeProviderModels?: (
+    payload: DesktopModelProbePayload,
+  ) => Promise<DesktopModelProbeResult>
+  getDiagnosticsMeta: () => Promise<DesktopDiagnosticsMeta>
+  backendListClusters?: () => Promise<TopicCluster[]>
+  backendListFeeds?: () => Promise<FeedSubscription[]>
+  backendSyncFeeds?: (urls: string[], source?: BackendFeedSource) => Promise<BackendSyncResult[]>
+  backendCapture?: (input: BackendCaptureInput) => Promise<BackendCaptureResult>
+  backendListSnapshots?: (topicId?: string) => Promise<BackendSnapshotRecord[]>
+  backendListChanges?: (topicId?: string) => Promise<BackendChangeRecord[]>
+  backendProxyImage?: (url: string) => Promise<BackendImageProxyResult>
+  backendTopicDetail?: (topicId: string) => Promise<BackendTopicDetail | null>
+  backendTopicRefresh?: (topicId: string, urls: string[]) => Promise<BackendTopicRefreshResult>
+  backendDebate?: (input: BackendDebateInput) => Promise<BackendDebateResult>
+  backendSyncStatus?: () => Promise<BackendSyncStatus[]>
+  backendDebateRuns?: (topicId?: string) => Promise<BackendDebateRun[]>
+  backendDebateRun?: (runId: string) => Promise<BackendDebateRun | null>
+  backendSyncAll?: (options?: BackendSyncAllOptions) => Promise<BackendSyncAllResult>
+  backendSyncAdapter?: (adapterId: Platform) => Promise<BackendAdapterSyncResult>
+  backendAdapterStatuses?: (networkMode?: NetworkMode) => Promise<SourceAdapterStatus[]>
+  backendChannelItems?: (query?: BackendChannelItemsQuery) => Promise<SourceItem[]>
+  backendChannelPreviews?: (
+    query: BackendChannelPreviewsQuery,
+  ) => Promise<BackendChannelPreviewsResult>
+  backendReadArticle?: (input: BackendReadArticleInput) => Promise<ArticleDocument>
+  backendSearchLocal?: (query: BackendSearchQuery) => Promise<BackendSearchHit[]>
+  readerWebOpen?: (url: string, bounds: ReaderWebBounds) => Promise<ReaderWebState>
+  readerWebSetBounds?: (bounds: ReaderWebBounds) => Promise<boolean>
+  readerWebSetVisible?: (visible: boolean) => Promise<boolean>
+  readerWebClose?: () => Promise<boolean>
+  readerWebReload?: () => Promise<boolean>
+  readerWebGoBack?: () => Promise<boolean>
+  readerWebGoForward?: () => Promise<boolean>
+  readerWebClearSession?: () => Promise<boolean>
+  onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
+}
+
+export interface PlatformAdapter {
+  readonly runtime: PlatformRuntime
+  readonly storageBackend: PlatformStorageBackend
+  readonly capabilities: PlatformCapabilities
+  workspace: {
+    load(): Promise<WorkspaceV1 | null>
+    save(data: WorkspaceV1): Promise<void>
+    reset(): Promise<void>
+  }
+  translation: {
+    loadCache(): Promise<TranslationCacheStoreV1 | null>
+    saveCache(store: TranslationCacheStoreV1): Promise<void>
+    clearCache(): Promise<void>
+    translateBatch(request: TranslationBatchRequest): Promise<TranslationBatchResponse>
+  }
+  settings: {
+    loadSyncCache(): SettingsV1 | null
+    saveSyncCache(settings: SettingsV1): void
+    load(): Promise<unknown | null>
+    save(settings: SettingsV1): Promise<void>
+  }
+  credentials: {
+    list(): Promise<Record<string, PlatformCredentialSummary>>
+    save(
+      providerId: string,
+      apiKey: string,
+    ): Promise<{ ok: true; summary: PlatformCredentialSummary } | { ok: false; error: string }>
+    remove(providerId: string): Promise<void>
+    clearAll(): Promise<void>
+  }
+  external: {
+    openUrl(url: string): Promise<void>
+  }
+  notifications: {
+    showDueReview(payload: { title: string; body: string }): Promise<boolean>
+  }
+  backend: {
+    listClusters(): Promise<TopicCluster[]>
+    listFeeds(): Promise<FeedSubscription[]>
+    syncFeeds(urls: string[], source?: BackendFeedSource): Promise<BackendSyncResult[]>
+    capture(input: BackendCaptureInput): Promise<BackendCaptureResult>
+    listSnapshots(topicId?: string): Promise<BackendSnapshotRecord[]>
+    listChanges(topicId?: string): Promise<BackendChangeRecord[]>
+    proxyImage(url: string): Promise<BackendImageProxyResult>
+    getTopicDetail(topicId: string): Promise<BackendTopicDetail | null>
+    refreshTopic(topicId: string, urls: string[]): Promise<BackendTopicRefreshResult>
+    runDebate(input: BackendDebateInput): Promise<BackendDebateResult>
+    getSyncStatus(): Promise<BackendSyncStatus[]>
+    listDebateRuns(topicId?: string): Promise<BackendDebateRun[]>
+    getDebateRun(runId: string): Promise<BackendDebateRun | null>
+    syncAll(options?: BackendSyncAllOptions): Promise<BackendSyncAllResult>
+    syncAdapter(adapterId: Platform): Promise<BackendAdapterSyncResult>
+    listAdapterStatuses(networkMode?: NetworkMode): Promise<SourceAdapterStatus[]>
+    listChannelItems(query?: BackendChannelItemsQuery): Promise<SourceItem[]>
+    listChannelPreviews(query: BackendChannelPreviewsQuery): Promise<BackendChannelPreviewsResult>
+    readArticle(input: BackendReadArticleInput): Promise<ArticleDocument>
+    searchLocal(query: BackendSearchQuery): Promise<BackendSearchHit[]>
+  }
+  desktop?: {
+    github?: GlassNewsDesktopBridge['github']
+    platform: string
+    minimizeWindow(): Promise<void>
+    toggleMaximizeWindow(): Promise<boolean>
+    isWindowMaximized(): Promise<boolean>
+    closeWindow(): Promise<void>
+    onWindowMaximizedChange(callback: (maximized: boolean) => void): () => void
+    onWindowFocusChange(callback: (focused: boolean) => void): () => void
+    closeCapture(): Promise<void>
+    submitCapture(payload: unknown): Promise<boolean>
+    onCaptureSubmitted(callback: (payload: unknown) => void): () => void
+    onNavigateReviewQueue(callback: () => void): () => void
+    getCaptureShortcut(): Promise<string | null>
+    updateCaptureShortcut(
+      accelerator: string,
+    ): Promise<{ ok: boolean; activeAccelerator: string; error?: string }>
+    probeOllama(baseUrl: string): Promise<DesktopOllamaProbeResult>
+    probeProviderModels?(
+      payload: DesktopModelProbePayload,
+    ): Promise<DesktopModelProbeResult>
+    getDiagnosticsMeta(): Promise<DesktopDiagnosticsMeta>
+    readerWeb?: {
+      open(url: string, bounds: ReaderWebBounds): Promise<ReaderWebState>
+      setBounds(bounds: ReaderWebBounds): Promise<boolean>
+      setVisible(visible: boolean): Promise<boolean>
+      close(): Promise<boolean>
+      reload(): Promise<boolean>
+      goBack(): Promise<boolean>
+      goForward(): Promise<boolean>
+      clearSession(): Promise<boolean>
+      onState(callback: (state: ReaderWebState) => void): () => void
+    }
+  }
+}

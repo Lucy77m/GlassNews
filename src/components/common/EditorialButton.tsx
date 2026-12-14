@@ -1,0 +1,80 @@
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { cn } from '@/lib/utils'
+
+export type EditorialButtonVariant = 'secondary' | 'ghost' | 'danger' | 'primary'
+export type EditorialButtonSize = 'sm' | 'md'
+
+export type EditorialButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: EditorialButtonVariant
+  size?: EditorialButtonSize
+  icon?: ReactNode
+  iconPosition?: 'start' | 'end'
+  iconOnly?: boolean
+}
+
+const SIZE_CLASSES: Record<EditorialButtonSize, string> = {
+  sm: 'h-7 px-2.5 gn-meta gap-1.5',
+  md: 'h-8 px-3.5 gn-caption gap-1.5',
+}
+
+const ICON_ONLY_SIZE_CLASSES: Record<EditorialButtonSize, string> = {
+  sm: 'h-7 w-7 px-0 gn-meta',
+  md: 'h-8 w-8 px-0 gn-caption',
+}
+
+const VARIANT_CLASSES: Record<EditorialButtonVariant, string> = {
+  secondary:
+    'border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),var(--shadow-card)] hover:border-[var(--input-border)] hover:bg-[var(--surface-tint)]',
+  ghost:
+    'border border-transparent bg-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]',
+  danger:
+    'border border-[var(--vermilion-border)] bg-[var(--surface)] text-[var(--vermilion)] shadow-[var(--shadow-card)] hover:border-[var(--vermilion)] hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion-hover)]',
+  primary:
+    'border border-[var(--accent)] bg-[var(--accent)] text-[var(--surface)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),var(--shadow-card)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]',
+}
+
+export const EditorialButton = forwardRef<HTMLButtonElement, EditorialButtonProps>(
+  function EditorialButton(
+    {
+      variant = 'secondary',
+      size = 'sm',
+      icon,
+      iconPosition = 'start',
+      iconOnly = false,
+      type = 'button',
+      className,
+      children,
+      disabled,
+      ...rest
+    },
+    ref,
+  ) {
+    const isIconOnly = iconOnly || (children === undefined || children === null)
+    return (
+      <button
+        ref={ref}
+        type={type}
+        disabled={disabled}
+        className={cn(
+          'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--r-sm)] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] select-none active:translate-y-[0.5px] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:translate-y-0 disabled:active:scale-100',
+          isIconOnly ? ICON_ONLY_SIZE_CLASSES[size] : SIZE_CLASSES[size],
+          VARIANT_CLASSES[variant],
+          className,
+        )}
+        {...rest}
+      >
+        {icon && iconPosition === 'start' && (
+          <span aria-hidden className="inline-flex shrink-0 items-center">
+            {icon}
+          </span>
+        )}
+        {children !== undefined && children !== null && <span>{children}</span>}
+        {icon && iconPosition === 'end' && (
+          <span aria-hidden className="inline-flex shrink-0 items-center">
+            {icon}
+          </span>
+        )}
+      </button>
+    )
+  },
+)

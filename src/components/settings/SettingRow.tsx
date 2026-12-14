@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react'
+
+type SettingRowProps = {
+  label: string
+  description?: string
+  modified?: boolean
+  onReset?: () => void
+  children: ReactNode
+}
+
+export function SettingRow({
+  label,
+  description,
+  modified = false,
+  onReset,
+  children,
+}: SettingRowProps) {
+  return (
+    <div className="flex flex-col gap-3 overflow-visible border-b border-[var(--rule)] py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="gn-ui font-semibold text-[var(--ink)]">{label}</span>
+          {modified && onReset && (
+            <button
+              type="button"
+              aria-label={`恢复${label}默认值`}
+              onClick={onReset}
+              className="gn-meta min-h-6 cursor-pointer rounded-[6px] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
+            >
+              恢复默认
+            </button>
+          )}
+        </div>
+        {description && (
+          <p className="gn-caption mt-0.5 leading-[1.55] text-[var(--ink-muted)]">{description}</p>
+        )}
+      </div>
+
+      <div className="shrink-0 overflow-visible">{children}</div>
+    </div>
+  )
+}

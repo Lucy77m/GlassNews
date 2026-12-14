@@ -1,37 +1,40 @@
-# 系统架构、BYOK 路由与数据契约（System Architecture）
+# 系统架构、Electron 单栈与数据契约（System Architecture）
 
-> 本文档定义 GlassNews 的 100% Local-First + BYOK 架构、前后端解耦 JSON 数据契约，以及桌面壳与后端语言的客观选型对比矩阵（供 Milestone 1/2 开工前拍板）。
+> 更新日期：2026-12-14（R5 方向扩展同步版本）  
+> 本文档定义 GlassNews 的 **Zero-AI First + 100% Local-First** 技术架构、正式锁定的 Electron 主进程单栈、双网络模式采集与正文阅读契约，以及按需可选的 BYOK 路由边界。
 
-## 1. 整体分层架构
+---
+
+## 1. 整体分层架构（Electron 主进程单栈）
 
 ```mermaid
 flowchart TD
-    subgraph UI["Layer 1: 亮色桌面界面层 (React 19 + TypeScript + Tailwind v4)"]
-        P["热点脉搏 Pulse"]
-        D["红蓝圆桌 Debate"]
-        S["群体沙盒 Swarm"]
-        L["复盘账本 Ledger"]
-        M["快捷玻璃浮窗 + 海报/MD导出"]
+    subgraph UI["Layer 1: 亮色编辑大报前端 (React 19 + TypeScript + Tailwind v4)"]
+        direction LR
+        V1["1. 实时热点\n头版专题 + 自适应对照"]
+        V2["2. 平台与频道\n分平台榜单 + 本地正文阅读"]
+        V3["3. 关注与收藏\n追踪变化 + 稍后读"]
+        V4["4. AI 研判台 (可选)\n多方研判 / 复盘 / 推演(冻结)"]
+        M["快捷导入窗 + Ctrl+K检索 + PNG/MD导出"]
     end
 
-    subgraph Bridge["Layer 2: 本地 IPC / HTTP 契约层 (Milestone 1 由 Mock 驱动)"]
-        REST["本地 REST / SSE 流式接口"]
-        IMG["本地图片代理 (/api/proxy/image) - 消除 WebGL2 CORS 污染"]
-        KEY["OS 安全凭据/本地加密配置 (BYOK Keys)"]
+    subgraph Bridge["Layer 2: 沙盒 Preload & IPC 契约层"]
+        IPC["contextBridge 安全 IPC 通道"]
+        IMG["本地图片代理 (image-proxy.ts) - 消除 WebGL2 CORS 污染"]
+        KEY["OS safeStorage 凭据加密 (可选 AI Key)"]
     end
 
-    subgraph Core["Layer 3: 本地智能体与雷达引擎 (语言待定)"]
-        FEED["合规信源采集 (newsnow MIT 范式 + 可选外部 RSSHub)"]
-        CLUSTER["跨语种同题聚类与 CN/EN 温差评分"]
-        ROUTER["BYOK 模型路由器 (OpenAI 兼容 + Ollama) & Token 熔断器"]
-        FAST["极速红蓝圆桌编排器 (TradingAgents 辩论范式)"]
-        DEEP["深度群体沙盒引擎 (camel-ai/oasis 演化范式)"]
-        VER["复盘账本定时/手动验真器"]
+    subgraph Core["Layer 3: Electron 主进程单栈引擎 (TypeScript + node:sqlite + Electron net.fetch)"]
+        NET["双网络模式路由 (cn-direct 国内直连 ↔ global 全球全源)"]
+        ADP["MIT newsnow 风格免费热榜/RSS 适配器 (单源隔离 + 健康状态)"]
+        CLU["零 AI 同题聚类 + 7 档分类(含 AI 圈跨板块) + 关键词屏蔽/置顶"]
+        RDR["三层阅读引擎 (Readability/JSON-LD + 富媒体关联 + WebContentsView 原貌网页)"]
+        OPT["免费多路直译 (默认零 Key) + 按需可选 AI 增强层 (BYOK / Ollama: 研判 + 精译)"]
     end
 
-    subgraph Store["Layer 4: 本地持久化层"]
-        SQLITE["SQLite (WAL 模式): 事件簇 / 原帖 / 推演会话 / 胶囊账本"]
-        TIMELINE["轻量时序实体演进表 (借鉴 Graphiti 概念)"]
+    subgraph Store["Layer 4: 本地持久化层 (SQLite WAL)"]
+        SQL["userData/glassnews.db (schema v4):\nsources / topics / topic_snapshots / topic_changes /\narticle_cache / source_adapters_state / debate_runs"]
+        SET["userData/settings.json + credentials.enc + workspace.json"]
     end
 
     UI --> Bridge
@@ -41,201 +44,127 @@ flowchart TD
 
 ---
 
-## 2. 100% Local-First + BYOK 多模型路由设计
+## 2. 技术栈拍板结论（正式锁定单栈）
 
-* **零云端依赖**：无注册、无中心服务器、无遥测上报。所有采集缓存、圆桌记录、沙盒对话与复盘账本均存储在用户本地应用数据目录的 SQLite 数据库中。
-* **多 Provider 兼容**：
-  * 支持任意 OpenAI-compatible 端点（OpenAI、DeepSeek、Anthropic 兼容网关、OpenRouter、硅基流动等）的 `baseUrl` + `apiKey`；
-  * 原生支持本地 **Ollama**（`http://127.0.0.1:11434`）或本地 OpenAI 兼容推理服务（vLLM / LM Studio），满足全离线免费跑群体沙盒的需求。
-* **四槽位独立模型路由（核心省钱机制）**：
+前端 UI 层由 `bilalgursen/liquid-glass` 锚定 **React 19 + TypeScript + Tailwind CSS v4 + Vite**；桌面应用壳已锁定 **Electron**（启用 `titleBarStyle: 'hidden'` + 独立高对比 `WindowControls`）。自 **2026-12-14** 起，**本地后端引擎正式锁定为 Electron 主进程单栈（TypeScript + Node 内置 `node:sqlite` + Electron `net.fetch`）**：
 
-| 模型槽位 | 用途 | 推荐模型档次 | 预算/熔断策略 |
-| :--- | :--- | :--- | :--- |
-| `clusterModel` | 跨语种同题聚类、情绪温度打分、摘要提炼 | 极速廉价模型或本地 Ollama 小模型 | 批量并发处理，低温度系数 (`0.1–0.2`) |
-| `fastDebateModel` | 红蓝圆桌 4~6 位观察员交锋与三栏结论 | 中高智商推理模型 | 单次硬上限轮数（默认 2 轮交锋 + 1 次裁判） |
-| `swarmAgentModel` | 群体沙盒中几十个虚拟公民/KOL 发言 | **高性价比快模型或本地 Ollama 模型** | 必须经过预估器 + `GlassSlideToConfirm` 确认 + 硬 Token 熔断 |
-| `reportModel` | 沙盒宏观走势总结、验真比对与复盘笔记 | 中高智商模型 | 结构化 JSON 输出校验，带原文出处锚点检查 |
+| 评估维度 | 已锁定方案：Electron 主进程单栈（TS + `node:sqlite` + `net.fetch`） | 历史备选对照（已放弃） |
+| :--- | :--- | :--- |
+| **部署与零门槛体验** | **零额外运行时**：用户无需安装 Python / `uv` 或编译 C++ 原生 SQLite 绑定，安装包开箱即用 | Python Sidecar 需捆绑/拉取额外环境，增大包体与故障面 |
+| **采集适配器复用度** | **极高**：与 MIT `newsnow`（TypeScript）热榜适配器范式完全同语言，代码直接共享类型契约 | 跨语言需双份维护 JSON Schema |
+| **国内与全球双网兼容** | **原生走系统代理**：`Electron net.fetch`（基于 Chromium 网络栈）天然遵循系统代理设置，且支持可选自定义代理配置 | Node 原生 `fetch` 在 Windows 默认忽略系统代理 |
+| **本地正文清洗** | **纯 JS 宽松协议库**：`@mozilla/readability`（Apache-2.0）+ `linkedom`（ISC）轻量无原生依赖，直接在主进程完成隔离清洗 | — |
 
 ---
 
-## 3. 语言无关核心数据契约（Milestone 1 & 2 统一接口）
+## 3. Zero-AI First 引擎与按需可选 BYOK 边界
 
-> **设计目的**：Milestone 1 的全 4 视图 UI 原型直接面向下列契约编写 TypeScript 类型与 Mock Fixture；待 Milestone 2 选定后端语言并上线真实服务后，只需保持接口 JSON 结构一致即可零重构切换。
+### 3.1 零 AI 核心数据流水线（R1/R2 必须 100% 不依赖任何大模型）
+
+1. **双网络模式路由（`NetworkMode`）**：
+   * `cn-direct`（默认）：仅调度国内直连已验证稳定源，零等待超时海外端点；
+   * `global`：在国内源基础上叠加海外免费公开源（HN、Reddit、GitHub Trending、Product Hunt、海外官方 RSS；X 保持外部 RSSHub / 手动导入），利用 `Electron net.fetch` 兼容本机代理。
+2. **单源隔离与健康熔断**：
+   * 所有启用源通过 `Promise.allSettled` 并发拉取；单个适配器超时（默认 12s）或报错只更新 `source_adapters_state` 表的 `last_error` 与 `consecutive_failures`，保留上一次 SQLite 成功缓存继续展示，绝不拖垮主列表。
+3. **零 AI 聚类、7 档分类与降噪**：
+   * 使用中文 bigram + 英文/数字词元 + 实体词加权 + 时间窗完成本地同题合并；多平台共振热点自动升格为头版专题，单平台高排名热榜条目保留独立出列；
+   * 自动归类至 7 档分类（`all / ai / hot / tech / finance / society / culture`），同时对任意渠道执行宽口径 AI 跨板块识别（`isAiRelated` + `aiTags[]`）以双轮汇入「AI 圈」；
+   * 同步执行用户屏蔽词过滤与关心词置顶。
+4. **三层应用内阅读引擎（纯净增强 + 富媒体关联 + `WebContentsView`）**：
+   * L1 主进程快路径直出或通过 `linkedom` + `@mozilla/readability` + JSON-LD / `__NEXT_DATA__` 兜底提取为白名单结构化块 `ArticleBlock[]`（**严禁注入渲染进程 `dangerouslySetInnerHTML`**），图片经 `image-proxy.ts` 代理转发；
+   * L2 富媒体卡片（视频封面/简介/互动指标）+ 热搜词条同事件站内全文关联报道；
+   * L3 受控单实例 `WebContentsView` 原貌网页模式（`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`, 分区 `persist:reader-web`），仅作交互浏览并严禁后台采集读取分区 Cookie，浮层开启自动隐藏避让，离开立即静音卸载。
+5. **免费直译 + AI 精译双轨翻译（`electron/translation-service.ts`）**：
+   * 无 Key 用户默认使用 `free-direct` 多路自动降级免 Key 在线通道（复用 2000 条本地磁盘缓存，并抽象插件口预留未来离线 WASM/ONNX 模型）；支持在阅读界面与专题栏按需一键「改用 AI 精译重译」。
+
+### 3.2 按需可选 BYOK / Ollama 路由（仅增强层，永不阻塞主流程）
+
+* **零配置可用**：未填写任何密钥、未安装 Ollama 时，「实时热点 / 平台与频道 / 关注与收藏」全部功能 100% 正常工作；
+* **可选增强槽位**：用户仅在主动使用「AI 研判台」或手动点击译文时才触发模型调用：
+
+| 模型槽位 | 用途 | 触发时机 | 预算/安全策略 |
+| :--- | :--- | :--- | :--- |
+| `fastDebateModel` | 多方研判 5 视角交锋与三栏结论 | 仅用户在「AI 研判台」点击运行研判时 | 硬上限轮数（2–3 轮）+ 强制 `citedSourceIds` 校验 |
+| `translateModel` | 外文标题/摘要/正文按需翻译 | 仅用户点击翻译或开启自动翻译时（亦可选 DeepL） | 支持 `AbortSignal` 取消与本地 `translations.json` 缓存 |
+| `reportModel` | 研判小结与复盘辅助整理 | 按需触发 | JSON 结构校验与来源约束 |
+| `clusterModel` / `swarmAgentModel` | *降级为预留/可选槽位* | 基础聚类改由零 AI 引擎完成；Swarm 暂冻结 | 不再作为软件冷启动或新闻聚合的前提条件 |
+
+---
+
+## 4. 核心数据契约（现有基线 + R1/R2 增量扩展）
+
+### 4.1 已实现核心契约（`src/contracts/glassnews.ts` · `workspace.ts` · `backend.ts`）
+
+* 继续复用 `SourceItem`、`PlatformStance`、`TopicCluster`、`TopicTracking`、`TopicSnapshot`、`TopicChange`、`DebateSession`、`PredictionCapsule`、`BackendSyncResult`、`BackendDebateRun` 等稳定类型；
+* 删除生产路径对 `src/data/mock/` 的静默回退逻辑，仅保留 `tests/` 与显式调试使用。
+
+### 4.2 R1/R2 规划新增契约字段（向下兼容扩展）
 
 ```ts
-export type RegionTag = 'cn' | 'en' | 'global';
-export type SentimentPolarity = 'positive' | 'neutral' | 'mixed' | 'negative';
+export type NetworkMode = 'cn-direct' | 'global';
 
-export interface SourceItem {
-  id: string;                 // 例如 "S1"
-  platform: 'weibo' | 'zhihu' | 'bilibili' | 'cls' | 'x' | 'reddit' | 'hn' | 'rss' | 'manual';
-  region: RegionTag;
-  title: string;
-  excerpt: string;            // 客观摘录，控制长度
-  url: string;
-  authorHandle?: string;
-  avatarProxyUrl?: string;    // 必须经 /api/proxy/image 转换后的本地地址
-  publishedAt: string;        // ISO-8601
-  engagementScore: number;    // 0-100 归一化平台热度
-  sentiment: SentimentPolarity;
-}
+export type TopicCategory = 'all' | 'hot' | 'tech' | 'finance' | 'society' | 'culture';
 
-export interface PlatformStance {
-  platform: SourceItem['platform'];
-  region: RegionTag;
-  sentimentScore: number;     // -1.0 (极负面) 到 +1.0 (极正面)
-  heatShare: number;          // 0-100 占比
-  stanceSummary: string;      // 一句话概括该平台主流态度
-  representativeQuotes: Array<{
-    text: string;
-    sourceId: string;
-    url: string;
-  }>;
-}
+export type Platform =
+  | 'cls' | 'bilibili' | 'zhihu' | 'weibo'
+  | 'baidu' | 'toutiao' | 'thepaper' | 'douyin' | 'wallstreetcn' | 'kr36' | 'ithome' | 'sspai' | 'juejin'
+  | 'hn' | 'reddit' | 'github' | 'producthunt' | 'x' | 'rss' | 'manual';
 
-export interface TopicCluster {
-  id: string;
-  headline: string;
-  neutralSummary: string;     // 不带情绪偏向的客观事实摘要
-  tags: string[];
-  heatIndex: number;          // 0-100
-  temperatureGapScore: number;// 0-100 中外/跨平台温差裂痕指数
-  temperatureGapLabel: string;// 例如 "CN 激烈争议 vs EN 冷静观望"
-  sparkline24h: number[];     // 24 个时间点归一化热度值
-  cnStances: PlatformStance[];
-  enStances: PlatformStance[];
-  sources: SourceItem[];
-  hasDebate: boolean;
-  hasSwarm: boolean;
-  updatedAt: string;
-}
-
-export interface DebateMessage {
-  id: string;
-  observerRole: 'insider' | 'public' | 'skeptic' | 'historian' | 'viral_analyst';
-  observerName: string;
-  stanceTag: string;
-  content: string;
-  citedSourceIds: string[];   // 强制引用 SourceItem.id
-  round: 1 | 2;
-}
-
-export interface DebateVerdict {
-  consensus: string[];
-  coreDivergences: string[];
-  branches72h: Array<{
-    title: string;
-    probabilityRange: string; // 例如 "45%–55%"
-    triggerSignal: string;    // 具体可观测现实信号
-    outcomeSummary: string;
-  }>;
-}
-
-export interface DebateSession {
-  id: string;
-  clusterId: string;
-  modelUsed: string;
-  durationMs: number;
-  createdAt: string;
-  messages: DebateMessage[];
-  verdict: DebateVerdict;
-  suggestedCapsules: Array<{
-    claim: string;
-    dueAt: string;
-    checkCriteria: string;
-  }>;
-}
-
-export interface WhatIfVariable {
-  id: string;
+export interface SourceAdapterStatus {
+  adapterId: Platform;
   label: string;
-  isPreset: boolean;
-  active: boolean;
+  networkTier: NetworkMode;
+  enabled: boolean;
+  hasFullText: boolean;
+  lastSyncedAt?: string;
+  lastSuccessAt?: string;
+  lastError?: string;
+  consecutiveFailures: number;
+  itemCount: number;
 }
 
-export interface SwarmCohortSnapshot {
-  stepHour: number;           // 0, 6, 12, 24, 48, 72
-  cohorts: Array<{
-    id: string;
-    name: string;             // 例如 "技术考据党" / "吃瓜路人" / "行业从业者"
-    sharePercent: number;
-    avgSentiment: number;     // -1.0 ~ +1.0
-    dominantNarrative: string;
-    x: number;                // 归一化亮色画布坐标 0..100
-    y: number;
-  }>;
-  syntheticPosts: Array<{
-    id: string;
-    personaId: string;
-    personaName: string;
-    cohortName: string;
-    content: string;
-    isSynthetic: true;        // 协议字段：前端强制显示「合成推演」角标
-  }>;
-}
+export type ArticleBlock =
+  | { type: 'heading'; level: 2 | 3; text: string }
+  | { type: 'paragraph'; text: string }
+  | { type: 'blockquote'; text: string }
+  | { type: 'list'; ordered: boolean; items: string[] }
+  | { type: 'code'; text: string }
+  | { type: 'image'; proxyUrl: string; alt?: string; originalUrl: string };
 
-export interface SwarmSimulation {
-  id: string;
-  clusterId: string;
-  agentCount: number;
-  maxHour: number;
-  estimatedTokens: number;
-  actualTokens: number;
-  status: 'ready' | 'running' | 'completed' | 'aborted';
-  variables: WhatIfVariable[];
-  timeline: SwarmCohortSnapshot[];
-  executiveBrief: string;
-}
-
-export interface PredictionCapsule {
-  id: string;
-  clusterId: string;
-  clusterHeadline: string;
-  originMode: 'debate' | 'swarm';
-  claim: string;
-  checkCriteria: string;
-  confidenceLabel: string;
-  createdAt: string;
-  dueAt: string;
-  status: 'pending' | 'verified_true' | 'verified_partial' | 'verified_reversed';
-  verificationNote?: string;
-  evidenceUrls?: string[];
-  missedVariables?: string[];
+export interface ArticleDocument {
+  urlHash: string;
+  url: string;
+  status: 'ok' | 'login_wall' | 'failed';
+  title: string;
+  byline?: string;
+  siteName?: string;
+  publishedAt?: string;
+  blocks: ArticleBlock[];
+  plainText: string;
+  fallbackExcerpt?: string;
+  fetchedAt: string;
 }
 ```
 
-### 核心本地 API / IPC 端点清单
+### 4.3 Electron IPC 增量通道（R1/R2 新增）
 
-* `GET /api/clusters?lang=all|cn|en&sort=heat|gap` — 获取热点脉搏聚类卡片
-* `GET /api/clusters/:id` — 获取事件详情与跨平台/中外温差矩阵
-* `POST /api/capture` — 快捷玻璃浮窗提交 URL 或纯文本，创建临时 `TopicCluster`
-* `POST /api/debates` — 发起极速红蓝圆桌推演（支持 SSE 流式返回观察员发言）
-* `POST /api/swarms` — 解锁并发起深度群体沙盒（带 `WhatIfVariable[]` 与 `tokenBudget`）
-* `POST /api/swarms/:id/abort` — 中途熔断中止沙盒并保留已完成时间步
-* `POST /api/swarms/:id/interview` — 采访沙盒内任意 `personaId`
-* `GET /api/ledger` & `POST /api/ledger/:id/verify` — 查询时间胶囊与触发到期验真
-* `POST /api/export/markdown` — 生成 Obsidian 兼容 Markdown 笔记
-* `GET /api/proxy/image?url=...` — 本地图片缓存与 CORS 安全转发代理
+* `backend:sync-all` / `backend:sync-adapter` — 按当前 `networkMode` 并发同步所有启用免费公开源，或单独刷新指定平台；
+* `backend:adapter-statuses` — 读取各免费平台健康状态、最后同步时间与错误信息；
+* `backend:channel-items` — 按平台分页/按热榜排名读取「平台与频道」完整列表；
+* `backend:read-article` — 获取并缓存清洗后的安全结构化正文 `ArticleDocument`；
+* `backend:search-local` — 执行 `Ctrl+K` 本地 SQLite 标题、摘要与正文全文检索。
 
----
+### 4.4 R6 增量（频道报摊聚合查询 · GitHub 开源采集模块）
 
-## 4. 技术栈选型矩阵（待 M1 / M2 开工前拍板）
+**已落地（Wave 2）**
 
-前端 UI 组件层已随 `bilalgursen/liquid-glass` 自然锚定 **React 19 + TypeScript + Tailwind CSS v4 + Vite**；而**桌面容器**与**本地后端引擎**在 Phase 0 保持开放，下表给出结合本机实测环境（已装 `node`、`pnpm`、`python`、`uv`，未装 `rustc`/`cargo`）的客观权衡：
+* `backend:channel-previews`（`BackendChannelPreviewsQuery/Response`）— 报摊总览卡片墙专用**批量**查询：前端只发一次 IPC，主进程用单条 SQLite 聚合一次性返回各启用频道的 `top 5` 条目、`itemCount` 与 `lastUpdatedAt`，杜绝「30 个源 × 各自 IPC」的瀑布请求；排序沿用既有 `COALESCE(source_rank, 9999) ASC, published_at DESC` 口径，译文仍取本地免费直译缓存。
+* 单源刷新不做新通道：RSS 媒体与内置平台统一复用 `backend:sync-feeds`（`[feedUrl]`）与 `backend:sync-adapter`。
 
-### 4.1 桌面应用壳对比（Milestone 1 入口决策）
+**GitHub 开源 · Wave 3**
 
-| 评估维度 | 方案 A：Electron（M1 零阻力首选） | 方案 B：Tauri 2（Rust + 系统 WebView） |
-| :--- | :--- | :--- |
-| **WebGL2 (`liquid-glass`) 一致性** | **极稳**：内置同一版 Chromium，Win/macOS/Linux 折射效果完全一致 | 依赖各系统原生 WebView（Windows WebView2 / macOS WKWebView），需逐端验证折射边界与帧率 |
-| **本机环境就绪度** | **开箱即用**：本机已有 `node` + `pnpm`，零编译链等待 | 本机当前缺少 `rustc` 与 `cargo`，需先装 Rust 与 MSVC Build Tools |
-| **桌面亮点能力** | 全局快捷键、`BrowserWindow` 透明迷你浮窗、离屏高 DPI 导出长图生态极成熟 | 原生轻量、安装包小（几 MB vs ~100MB），但透明多浮窗与离屏长图需额外桥接 |
-| **后续可切换性** | 若 UI 与本地后端经 REST/SSE 通信，未来仍可迁至 Tauri 壳 | 同右 |
-
-### 4.2 本地后端引擎对比（Milestone 2 入口决策）
-
-| 评估维度 | 方案 A：Python（FastAPI + `uv` Sidecar） | 方案 B：TypeScript / Node 本地服务 |
-| :--- | :--- | :--- |
-| **上游复用契合度** | **极高**：无缝接入/魔改 `camel-ai/oasis`、`TradingAgents` 与聚类 NLP 工具 | **极高复用采集层**：可直接借鉴 `ourongxing/newsnow` (MIT) 的多平台适配器写法 |
-| **本机环境就绪度** | 本机已装 `python` 与 `uv` | 本机已装 `node` 与 `pnpm`，单语言极简打包 |
-| **最佳折中建议** | 若采用 **Electron 主进程（承载快捷键、浮窗、Node 采集器或转发）+ Python `uv` Sidecar（跑聚类与 OASIS 群体沙盒）**，可兼得两边优势；也可全部收敛到单语言，待 M1 验收后按开发体感拍板 | — |
+* `electron/backend/github-explorer.ts` + `github-readme.ts` 为**独立按需采集模块**：不参与 `sync-all` 批量刷新，不绑死 `networkMode`，点开时先读本地缓存再尝试拉取。
+* 零登录链路锁定：GitHub Trending HTML（日/周/月）· `api.github.com/search/repositories`（`403/429` 降级 `github.com/search` JSON 或陈旧缓存）· `raw.githubusercontent.com` README（兜底仓库页 `<article class="markdown-body">`）· `releases.atom`。禁用 `api.ossinsight.io`（`410 Gone`）与未登录 `repos/{owner}/{repo}/...` 核心接口。
+* SQLite v8 幂等迁移新增 `github_list_cache` / `github_readme_cache`（含 `ai_brief_json`）/ `github_releases_cache` / `github_tracked_repos` / `github_repo_snapshots`，完全保留 v7 新闻、收藏、关注、快照与正文缓存；README 以受控 `ArticleBlock[]` 落库，图片经 `backend:proxy-image`。
+* 可选 PAT 走既有 `credentials` IPC（`providerId = 'github-pat'`，`safeStorage` 加密），仅用于提升 Search 配额，缺失时全部功能仍可免费使用。
+* `backend:github` 区分榜单与搜索缓存、仓库资料、README、Releases 和本地追踪请求。仓库公开页面补齐 Fork、License 等元数据，追踪刷新使用真实 Star 值与 Atom 版本记录。结构化 AI 速览由用户手动触发，使用已配置的报告模型，并随对应 README 缓存保存。

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" role="img" aria-label="GlassNews">
+  <defs>
+    <linearGradient id="gn-fav-bg" x1="18" y1="14" x2="238" y2="242" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF9" />
+      <stop offset="52%" stop-color="#F3EFE7" />
+      <stop offset="100%" stop-color="#E6E0D4" />
+    </linearGradient>
+    <linearGradient id="gn-fav-rim" x1="18" y1="14" x2="238" y2="242" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C2B9A8" />
+      <stop offset="100%" stop-color="#ABA08D" />
+    </linearGradient>
+    <linearGradient id="gn-fav-head" x1="44" y1="54" x2="212" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#232220" />
+      <stop offset="100%" stop-color="#141412" />
+    </linearGradient>
+    <linearGradient id="gn-fav-rail" x1="160" y1="98" x2="160" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2B61CC" />
+      <stop offset="50%" stop-color="#1C49A3" />
+      <stop offset="100%" stop-color="#163B85" />
+    </linearGradient>
+    <linearGradient id="gn-fav-refract-rail" x1="160" y1="98" x2="160" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2862D6" />
+      <stop offset="100%" stop-color="#1A4BB0" />
+    </linearGradient>
+    <clipPath id="gn-fav-lens-clip">
+      <rect x="100" y="30" width="56" height="196" rx="28" transform="rotate(24 128 128)" />
+    </clipPath>
+    <linearGradient id="gn-fav-lens-wash" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.68)" />
+      <stop offset="100%" stop-color="rgba(235,244,255,0.44)" />
+    </linearGradient>
+    <linearGradient id="gn-fav-lens-body" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.78)" />
+      <stop offset="18%" stop-color="rgba(255,255,255,0.06)" />
+      <stop offset="55%" stop-color="rgba(31,78,173,0.12)" />
+      <stop offset="86%" stop-color="rgba(18,52,120,0.14)" />
+      <stop offset="100%" stop-color="rgba(255,255,255,0.62)" />
+    </linearGradient>
+    <linearGradient id="gn-fav-sheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.88)" />
+      <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+    </linearGradient>
+    <linearGradient id="gn-fav-lens-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.98)" />
+      <stop offset="48%" stop-color="rgba(31,78,173,0.18)" />
+      <stop offset="100%" stop-color="rgba(255,255,255,0.78)" />
+    </linearGradient>
+  </defs>
+
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#gn-fav-bg)" />
+  <rect x="11" y="11" width="234" height="234" rx="53" stroke="rgba(255,255,255,0.92)" stroke-width="2" />
+  <rect x="10" y="10" width="236" height="236" rx="54" stroke="url(#gn-fav-rim)" stroke-width="4" />
+
+  <g>
+    <rect x="44" y="54" width="168" height="28" rx="7" fill="url(#gn-fav-head)" />
+    <rect x="44" y="98" width="102" height="22" rx="6" fill="#2C2A27" fill-opacity="0.90" />
+    <rect x="44" y="134" width="96" height="22" rx="6" fill="#2C2A27" fill-opacity="0.85" />
+    <rect x="44" y="170" width="70" height="22" rx="6" fill="#2C2A27" fill-opacity="0.80" />
+    <rect x="160" y="98" width="52" height="94" rx="11" fill="url(#gn-fav-rail)" />
+  </g>
+
+  <g transform="translate(4 5)">
+    <rect x="100" y="30" width="56" height="196" rx="28" transform="rotate(24 128 128)" fill="#1A2438" fill-opacity="0.18" />
+  </g>
+
+  <g clip-path="url(#gn-fav-lens-clip)">
+    <rect x="0" y="0" width="256" height="256" fill="url(#gn-fav-lens-wash)" />
+    <g transform="translate(128 128) scale(1.08 1.08) translate(-128 -128) translate(4.5 -5.5)">
+      <rect x="44" y="54" width="168" height="28" rx="7" fill="#142542" />
+      <rect x="44" y="98" width="102" height="22" rx="6" fill="#1D355E" fill-opacity="0.95" />
+      <rect x="44" y="134" width="96" height="22" rx="6" fill="#1D355E" fill-opacity="0.92" />
+      <rect x="44" y="170" width="70" height="22" rx="6" fill="#1D355E" fill-opacity="0.90" />
+      <rect x="160" y="98" width="52" height="94" rx="11" fill="url(#gn-fav-refract-rail)" />
+    </g>
+    <g transform="rotate(24 128 128)">
+      <rect x="100" y="30" width="56" height="196" rx="28" fill="url(#gn-fav-lens-body)" />
+    </g>
+  </g>
+
+  <g transform="rotate(24 128 128)">
+    <rect x="106.5" y="42" width="9" height="104" rx="4.5" fill="url(#gn-fav-sheen)" opacity="0.82" />
+    <rect x="101.4" y="31.4" width="53.2" height="193.2" rx="26.6" stroke="url(#gn-fav-lens-rim)" stroke-width="2" />
+    <rect x="100" y="30" width="56" height="196" rx="28" stroke="rgba(22,42,82,0.32)" stroke-width="2.6" />
+  </g>
+</svg>

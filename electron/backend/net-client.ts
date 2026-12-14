@@ -1,0 +1,324 @@
+import * as electron from 'electron'
+import { safeImageUrl } from './image-proxy'
+
+export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
+
+export interface NetRequestOptions {
+  method?: 'GET' | 'POST'
+  body?: string
+  timeoutMs?: number
+  maxBytes?: number
+  retries?: number
+  headers?: Record<string, string>
+  fetchImpl?: FetchLike
+  signal?: AbortSignal
+  redirect?: RequestRedirect
+}
+
+export interface NetTextResponse {
+  text: string
+  status: number
+  finalUrl: string
+  contentType: string
+  bytes: number
+}
+
+export class NetHttpError extends Error {
+  readonly status: number
+  readonly finalUrl: string
+  readonly bodySnippet: string
+
+  constructor(message: string, status: number, finalUrl: string, bodySnippet = '') {
+    super(message)
+    this.name = 'NetHttpError'
+    this.status = status
+    this.finalUrl = finalUrl
+    this.bodySnippet = bodySnippet
+  }
+}
+
+export const DEFAULT_BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+const DEFAULT_TIMEOUT_MS = 12_000
+const DEFAULT_MAX_BYTES = 4 * 1024 * 1024
+const RETRY_BACKOFF_MS = [0, 300, 900]
+const BACKEND_NET_PARTITION = 'glassnews-net'
+
+type SessionLike = {
+  fetch?: FetchLike
+  setProxy?: (config: {
+    mode?: 'direct' | 'auto_detect' | 'pac_script' | 'fixed_servers' | 'system'
+    proxyRules?: string
+    proxyBypassRules?: string
+  }) => Promise<void>
+  closeAllConnections?: () => Promise<void>
+}
+
+let lastAppliedProxyUrl: string | undefined
+
+export function isValidProxyUrl(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) return false
+  try {
+    const parsed = new URL(trimmed)
+    const allowed = ['http:', 'https:', 'socks5:', 'socks4:']
+    return allowed.includes(parsed.protocol) && Boolean(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+function getBackendSession(): SessionLike | null {
+  if (process.env.VITEST) return null
+  const sessionMod = (
+    electron as unknown as { session?: { fromPartition?: (partition: string) => SessionLike } }
+  ).session
+  if (!sessionMod || typeof sessionMod.fromPartition !== 'function') return null
+  try {
+    return sessionMod.fromPartition(BACKEND_NET_PARTITION)
+  } catch {
+    return null
+  }
+}
+
+export async function applyBackendProxyConfig(customProxyUrl?: string): Promise<void> {
+  const normalized = typeof customProxyUrl === 'string' && isValidProxyUrl(customProxyUrl)
+    ? customProxyUrl.trim()
+    : ''
+  if (lastAppliedProxyUrl === normalized) return
+
+  const ses = getBackendSession()
+  lastAppliedProxyUrl = normalized
+  if (!ses || typeof ses.setProxy !== 'function') return
+
+  try {
+    if (normalized) {
+      await ses.setProxy({
+        mode: 'fixed_servers',
+        proxyRules: normalized,
+        proxyBypassRules: '<local>',
+      })
+    } else {
+      await ses.setProxy({ mode: 'system' })
+    }
+    if (typeof ses.closeAllConnections === 'function') {
+      await ses.closeAllConnections()
+    }
+  } catch (error) {
+    console.warn('应用后端网络代理配置失败，将回退系统网络策略', error)
+  }
+}
+
+const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '::1', '[::1]', '0.0.0.0'])
+
+/** 判断目标地址是否为本机回环（本机 Ollama / Loopback 仿真服务必须绕过代理）。 */
+export function isLoopbackUrl(rawUrl?: string): boolean {
+  if (!rawUrl) return false
+  try {
+    return LOOPBACK_HOSTNAMES.has(new URL(rawUrl).hostname.toLowerCase())
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 后端统一出口：Electron 运行时对公网走 `glassnews-net` 分区 session 的 fetch，
+ * 从而继承系统代理与用户在设置里填写的 `customProxyUrl`；
+ * 对 127.0.0.1 / localhost / ::1 本机地址走 Node 直连（不经 Chromium 代理栈），
+ * 保证本机 Ollama 与本地 Loopback 仿真端点不会被系统代理劫持；
+ * Vitest 或非 Electron 运行时回退 `globalThis.fetch`。
+ */
+export function getBackendFetch(targetUrl?: string): FetchLike {
+  if (process.env.VITEST) return globalThis.fetch
+  if (isLoopbackUrl(targetUrl)) return globalThis.fetch
+
+  const ses = getBackendSession()
+  if (ses && typeof ses.fetch === 'function') {
+    return ses.fetch.bind(ses)
+  }
+  const netMod = (electron as unknown as { net?: { fetch?: FetchLike } }).net
+  if (netMod && typeof netMod.fetch === 'function') {
+    return netMod.fetch.bind(netMod)
+  }
+  return globalThis.fetch
+}
+
+export function sanitizeChromiumRequestHeaders(
+  targetUrl: URL,
+  headers: Record<string, string>,
+): Record<string, string> {
+  const out: Record<string, string> = { ...headers }
+  for (const key of Object.keys(out)) {
+    if (key.toLowerCase() !== 'referer') continue
+    const rawRef = out[key]?.trim()
+    if (!rawRef) continue
+    try {
+      const refUrl = new URL(rawRef)
+      if (
+        refUrl.origin !== targetUrl.origin &&
+        (refUrl.pathname !== '/' || refUrl.search || refUrl.hash)
+      ) {
+        out[key] = `${refUrl.origin}/`
+      }
+    } catch {
+      delete out[key]
+    }
+  }
+  return out
+}
+
+function resolveFetch(fetchImpl?: FetchLike, targetUrl?: string): FetchLike {
+  if (fetchImpl) return fetchImpl
+  return getBackendFetch(targetUrl)
+}
+
+function decodeBuffer(buffer: ArrayBuffer, contentType: string): string {
+  const charsetMatch = contentType.match(/charset=([^;\s]+)/i)
+  const rawCharset = (charsetMatch?.[1] ?? 'utf-8').toLowerCase()
+  const encoding =
+    rawCharset.includes('gbk') || rawCharset.includes('gb2312') || rawCharset.includes('gb18030')
+      ? 'gbk'
+      : 'utf-8'
+
+  let text: string
+  try {
+    text = new TextDecoder(encoding).decode(buffer)
+    if (encoding === 'utf-8' && /<\?xml[^>]+encoding=["'](?:gbk|gb2312|gb18030)["']/i.test(text.slice(0, 200))) {
+      text = new TextDecoder('gbk').decode(buffer)
+    }
+  } catch {
+    text = new TextDecoder('utf-8').decode(buffer)
+  }
+  return text.replace(/^\uFEFF/, '')
+}
+
+function buildRetrySchedule(retries?: number): number[] {
+  if (typeof retries !== 'number') return RETRY_BACKOFF_MS
+  const clamped = Math.max(0, Math.min(4, Math.floor(retries)))
+  return RETRY_BACKOFF_MS.slice(0, clamped + 1)
+}
+
+function isNonRetryableError(error: unknown): boolean {
+  if (error instanceof NetHttpError) {
+    return error.status >= 400 && error.status < 500
+  }
+  if (error instanceof Error) {
+    return /仅支持 http|私有网络|超过 .* 限制/.test(error.message)
+  }
+  return false
+}
+
+function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): {
+  signal: AbortSignal
+  cleanup: () => void
+} {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new Error(`请求超时 (${timeoutMs}ms)`)), timeoutMs)
+  const onAbort = () => controller.abort(externalSignal?.reason)
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      onAbort()
+    } else {
+      externalSignal.addEventListener('abort', onAbort, { once: true })
+    }
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer)
+      externalSignal?.removeEventListener('abort', onAbort)
+    },
+  }
+}
+
+export async function fetchResponseText(
+  rawUrl: string,
+  options: NetRequestOptions = {},
+): Promise<NetTextResponse> {
+  const parsed = safeImageUrl(rawUrl)
+  const fetcher = resolveFetch(options.fetchImpl, parsed.toString())
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES
+  const schedule = buildRetrySchedule(options.retries)
+
+  let lastError: unknown = null
+
+  for (const delay of schedule) {
+    if (delay > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delay))
+    }
+
+    const { signal, cleanup } = combineSignals(timeoutMs, options.signal)
+    try {
+      const requestHeaders = sanitizeChromiumRequestHeaders(parsed, {
+        'User-Agent': DEFAULT_BROWSER_UA,
+        Accept: 'application/json, application/xml, text/xml, text/html, */*;q=0.8',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+        ...options.headers,
+      })
+      const response = await fetcher(parsed.toString(), {
+        method: options.method ?? 'GET',
+        redirect: options.redirect ?? 'follow',
+        signal,
+        headers: requestHeaders,
+        ...(options.body !== undefined ? { body: options.body } : {}),
+      })
+
+      const finalUrl = response.url || parsed.toString()
+      safeImageUrl(finalUrl)
+
+      const contentType = response.headers.get('content-type') ?? ''
+      const contentLength = Number(response.headers.get('content-length') ?? 0)
+      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+        throw new Error(`响应内容超过 ${Math.round(maxBytes / (1024 * 1024))} MB 限制`)
+      }
+
+      const buffer = await response.arrayBuffer()
+      if (buffer.byteLength > maxBytes) {
+        throw new Error(`响应内容超过 ${Math.round(maxBytes / (1024 * 1024))} MB 限制`)
+      }
+
+      const text = decodeBuffer(buffer, contentType)
+
+      if (!response.ok) {
+        throw new NetHttpError(
+          `请求返回状态 ${response.status}`,
+          response.status,
+          finalUrl,
+          text.slice(0, 500),
+        )
+      }
+
+      return {
+        text,
+        status: response.status,
+        finalUrl,
+        contentType,
+        bytes: buffer.byteLength,
+      }
+    } catch (error) {
+      lastError = error
+      if (options.signal?.aborted || isNonRetryableError(error)) {
+        break
+      }
+    } finally {
+      cleanup()
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('网络请求失败')
+}
+
+export async function fetchText(rawUrl: string, options?: NetRequestOptions): Promise<string> {
+  const result = await fetchResponseText(rawUrl, options)
+  return result.text
+}
+
+export async function fetchJson<T = unknown>(
+  rawUrl: string,
+  options?: NetRequestOptions,
+): Promise<T> {
+  const text = await fetchText(rawUrl, options)
+  return JSON.parse(text.trim()) as T
+}

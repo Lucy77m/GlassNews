@@ -1,0 +1,378 @@
+import type {
+  TranslationBatchRequest,
+  TranslationBatchResponse,
+  TranslationCacheStoreV1,
+} from '@/contracts/translation'
+import type { WorkspaceV1 } from '@/contracts/workspace'
+import type {
+  ArticleDocument,
+  BackendAdapterSyncResult,
+  BackendCaptureInput,
+  BackendCaptureResult,
+  BackendChannelPreviewsResult,
+  BackendSyncAllOptions,
+  BackendSyncAllResult,
+  BackendSyncResult,
+  FeedSubscription,
+  SourceAdapterStatus,
+} from '@/contracts/backend'
+import type { Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import {
+  buildLlmTranslationMessages,
+  buildOpenAiCompatibleChatBody,
+  extractAnthropicMessageText,
+  parseLlmBatchOutput,
+} from '@/lib/translation-lang'
+import { migrateSettings } from '@/settings/defaults'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import type { PlatformAdapter, PlatformCredentialSummary } from './types'
+
+export type BrowserPlatformOptions = {
+  runtime?: 'browser' | 'mobile-web'
+  storagePrefix?: string
+}
+
+function maskKeyForSession(raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed.length <= 8) return `••••${trimmed.slice(-2)}`
+  return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`
+}
+
+export function createBrowserPlatformAdapter(
+  options: BrowserPlatformOptions = {},
+): PlatformAdapter {
+  const runtime = options.runtime ?? 'browser'
+  const prefix = options.storagePrefix ?? 'glassnews'
+  const workspaceKey = `${prefix}.workspace.v1`
+  const settingsKey = `${prefix}.settings.v1`
+  const translationsKey = `${prefix}.translations.v1`
+
+  // Keep credentials in instance-private memory only; never write plaintext API keys to localStorage.
+  const sessionKeys = new Map<string, string>()
+  const sessionSummaries = new Map<string, PlatformCredentialSummary>()
+
+  return {
+    runtime,
+    storageBackend: 'local-storage',
+    capabilities: {
+      hasWindowControls: false,
+      hasGlobalShortcut: false,
+      hasLocalOllamaProbe: false,
+      hasLiquidGlass: runtime === 'browser',
+      hasNativeSecureStorage: false,
+      hasNativeNotifications: false,
+      hasEmbeddedWebView: false,
+    },
+    workspace: {
+      async load(): Promise<WorkspaceV1 | null> {
+        if (typeof localStorage === 'undefined') return null
+        const raw = localStorage.getItem(workspaceKey)
+        return raw ? (JSON.parse(raw) as WorkspaceV1) : null
+      },
+      async save(data: WorkspaceV1): Promise<void> {
+        if (typeof localStorage === 'undefined') return
+        localStorage.setItem(workspaceKey, JSON.stringify(data))
+      },
+      async reset(): Promise<void> {
+        if (typeof localStorage === 'undefined') return
+        localStorage.removeItem(workspaceKey)
+      },
+    },
+    translation: {
+      async loadCache(): Promise<TranslationCacheStoreV1 | null> {
+        if (typeof localStorage === 'undefined') return null
+        try {
+          const raw = localStorage.getItem(translationsKey)
+          return raw ? (JSON.parse(raw) as TranslationCacheStoreV1) : null
+        } catch {
+          localStorage.removeItem(translationsKey)
+          return null
+        }
+      },
+      async saveCache(store: TranslationCacheStoreV1): Promise<void> {
+        if (typeof localStorage === 'undefined') return
+        localStorage.setItem(translationsKey, JSON.stringify(store))
+      },
+      async clearCache(): Promise<void> {
+        if (typeof localStorage === 'undefined') return
+        localStorage.removeItem(translationsKey)
+      },
+      async translateBatch(request: TranslationBatchRequest): Promise<TranslationBatchResponse> {
+        if (request.engine === 'free-direct') {
+          return {
+            ok: false,
+            errorCode: 'desktop_only',
+            message: '应用内免密钥免费直译需在桌面客户端运行，请在 Electron 桌面端使用或切换为云端大模型。',
+          }
+        }
+        if (request.engine === 'deepl') {
+          return {
+            ok: false,
+            errorCode: 'cors_blocked',
+            message: 'DeepL 官方接口不支持浏览器跨域直连，请在桌面客户端中使用，或切换为支持跨域的模型服务。',
+          }
+        }
+        const provider = request.provider
+        if (!provider || !provider.baseUrl || !provider.model) {
+          return {
+            ok: false,
+            errorCode: 'invalid_request',
+            message: '翻译模型配置不完整，请先检查模型配置。',
+          }
+        }
+        if (provider.kind === 'ollama') {
+          return {
+            ok: false,
+            errorCode: 'desktop_only',
+            message: '浏览器预览模式无法直连本机 Ollama，请在桌面客户端内使用，或切换为云端模型服务。',
+          }
+        }
+
+        const secret = sessionKeys.get(provider.id)
+        if (!secret) {
+          return {
+            ok: false,
+            errorCode: 'missing_credential',
+            message: `尚未配置 ${provider.name} 的会话 API 密钥，请前往模型配置填写。`,
+          }
+        }
+
+        const isAnthropic = provider.kind === 'anthropic'
+        const endpoint = `${provider.baseUrl.replace(/\/+$/, '')}${
+          isAnthropic ? '/messages' : '/chat/completions'
+        }`
+        const messages = buildLlmTranslationMessages(request.units, {
+          targetLang: request.targetLang,
+          style: request.style,
+          glossary: request.glossary,
+        })
+
+        let requestBody: Record<string, unknown>
+        let requestHeaders: Record<string, string>
+        if (isAnthropic) {
+          const system = messages
+            .filter((m) => m.role === 'system')
+            .map((m) => m.content)
+            .join('\n')
+            .trim()
+          // Anthropic's /v1/messages rejects a "system" role inside `messages`;
+          // system content is supplied via the top-level `system` field instead.
+          const chatMessages = messages
+            .filter((m) => m.role !== 'system')
+            .map((m) => ({ role: m.role, content: m.content }))
+          requestBody = {
+            model: provider.model,
+            max_tokens: 4096,
+            messages: chatMessages,
+            ...(system ? { system } : {}),
+          }
+          requestHeaders = {
+            'x-api-key': secret,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+            'Content-Type': 'application/json',
+          }
+        } else {
+          requestBody = buildOpenAiCompatibleChatBody(provider.model, provider.baseUrl, messages)
+          requestHeaders = {
+            Authorization: `Bearer ${secret}`,
+            'Content-Type': 'application/json',
+          }
+        }
+
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: requestHeaders,
+            body: JSON.stringify(requestBody),
+          })
+          if (!response.ok) {
+            if (response.status === 401 || response.status === 403) {
+              return {
+                ok: false,
+                errorCode: 'auth_failed',
+                message: `${provider.name} 密钥鉴权失败，请检查密钥是否有效。`,
+              }
+            }
+            if (response.status === 429) {
+              return {
+                ok: false,
+                errorCode: 'rate_limited',
+                message: `${provider.name} 请求达到速率限制，请稍后再试。`,
+              }
+            }
+            return {
+              ok: false,
+              errorCode: 'network_error',
+              message: `${provider.name} 接口返回状态 ${response.status}。`,
+            }
+          }
+          const data = (await response.json()) as unknown
+          const content = isAnthropic
+            ? extractAnthropicMessageText(data)
+            : ((data as { choices?: Array<{ message?: { content?: string } }> }).choices?.[0]?.message
+                ?.content ?? '')
+          const items = parseLlmBatchOutput(content, request.units)
+          if (items.length === 0) {
+            return {
+              ok: false,
+              errorCode: 'parse_error',
+              message: `${provider.name} 返回结果格式未能解析，请重试或切换模型。`,
+            }
+          }
+          return {
+            ok: true,
+            engineLabel: `${provider.name} · ${provider.model}`,
+            items,
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : '网络或跨域限制'
+          return {
+            ok: false,
+            errorCode: 'cors_blocked',
+            message: `浏览器直连 ${provider.name} 失败（可能受跨域策略限制：${msg}），建议使用桌面客户端。`,
+          }
+        }
+      },
+    },
+    settings: {
+      loadSyncCache(): SettingsV1 | null {
+        if (typeof localStorage === 'undefined') return null
+        try {
+          const raw = localStorage.getItem(settingsKey)
+          if (!raw) return null
+          return migrateSettings(JSON.parse(raw))
+        } catch {
+          return null
+        }
+      },
+      saveSyncCache(settings: SettingsV1): void {
+        if (typeof localStorage === 'undefined') return
+        localStorage.setItem(settingsKey, JSON.stringify(settings))
+      },
+      async load(): Promise<unknown | null> {
+        if (typeof localStorage === 'undefined') return null
+        try {
+          const raw = localStorage.getItem(settingsKey)
+          return raw ? JSON.parse(raw) : null
+        } catch {
+          return null
+        }
+      },
+      async save(settings: SettingsV1): Promise<void> {
+        if (typeof localStorage === 'undefined') return
+        localStorage.setItem(settingsKey, JSON.stringify(settings))
+      },
+    },
+    credentials: {
+      async list(): Promise<Record<string, PlatformCredentialSummary>> {
+        return Object.fromEntries(sessionSummaries.entries())
+      },
+      async save(providerId: string, apiKey: string) {
+        const trimmed = apiKey.trim()
+        if (!trimmed) {
+          return { ok: false as const, error: '密钥不能为空' }
+        }
+        const summary: PlatformCredentialSummary = {
+          configured: true,
+          masked: maskKeyForSession(trimmed),
+          updatedAt: new Date().toISOString(),
+          storage: 'session-only',
+        }
+        sessionKeys.set(providerId, trimmed)
+        sessionSummaries.set(providerId, summary)
+        return { ok: true as const, summary }
+      },
+      async remove(providerId: string): Promise<void> {
+        sessionKeys.delete(providerId)
+        sessionSummaries.delete(providerId)
+      },
+      async clearAll(): Promise<void> {
+        sessionKeys.clear()
+        sessionSummaries.clear()
+      },
+    },
+    external: {
+      async openUrl(url: string): Promise<void> {
+        if (!/^https?:\/\//i.test(url)) return
+        if (typeof window !== 'undefined') {
+          window.open(url, '_blank', 'noopener,noreferrer')
+        }
+      },
+    },
+    notifications: {
+      async showDueReview(): Promise<boolean> {
+        return false
+      },
+    },
+    backend: {
+      async listClusters(): Promise<TopicCluster[]> { return [] },
+      async listFeeds(): Promise<FeedSubscription[]> { return [] },
+      async syncFeeds(urls: string[]): Promise<BackendSyncResult[]> {
+        // Returning [] used to be reported as a green "已导入 0 条" success.
+        // Emit one explicit failure per requested feed so the UI shows a real error.
+        return urls.map((url) => ({
+          ok: false,
+          feedId: url,
+          imported: 0,
+          updated: 0,
+          clusters: 0,
+          error: '浏览器预览模式不提供本地 RSS 数据库，请使用桌面客户端同步订阅。',
+        }))
+      },
+      async capture(_input: BackendCaptureInput): Promise<BackendCaptureResult> {
+        return { ok: false, error: '浏览器预览模式不提供本地 RSS 数据库，请使用桌面客户端。' }
+      },
+      async listSnapshots(): Promise<never[]> { return [] },
+      async listChanges(): Promise<never[]> { return [] },
+      async proxyImage(): Promise<{ ok: false; error: string }> { return { ok: false, error: '浏览器预览模式不提供本地图片代理，请使用桌面客户端。' } },
+      async getTopicDetail(): Promise<null> { return null },
+      async refreshTopic(): Promise<{ ok: false; syncResults: never[]; error: string }> { return { ok: false, syncResults: [], error: '浏览器预览模式不提供本地 RSS 数据库，请使用桌面客户端。' } },
+      async runDebate(): Promise<{ ok: false; error: string }> { return { ok: false, error: '浏览器预览模式不提供本地研判服务，请使用桌面客户端。' } },
+      async getSyncStatus(): Promise<never[]> { return [] },
+      async listDebateRuns(): Promise<never[]> { return [] },
+      async getDebateRun(): Promise<null> { return null },
+      async syncAll(options?: BackendSyncAllOptions): Promise<BackendSyncAllResult> {
+        return {
+          ok: false,
+          networkMode: options?.networkMode ?? 'cn-direct',
+          syncedAt: new Date().toISOString(),
+          adapterResults: [],
+          feedResults: [],
+          totalImported: 0,
+          clusters: 0,
+        }
+      },
+      async syncAdapter(adapterId: Platform): Promise<BackendAdapterSyncResult> {
+        return {
+          adapterId,
+          ok: false,
+          imported: 0,
+          updated: 0,
+          itemCount: 0,
+          durationMs: 0,
+          error: '浏览器预览模式不提供本地数据源采集，请使用桌面客户端。',
+        }
+      },
+      async listAdapterStatuses(): Promise<SourceAdapterStatus[]> { return [] },
+      async listChannelItems(): Promise<SourceItem[]> { return [] },
+      async listChannelPreviews(): Promise<BackendChannelPreviewsResult> {
+        return { previews: [], generatedAt: new Date().toISOString() }
+      },
+      async readArticle(input): Promise<ArticleDocument> {
+        return {
+          urlHash: 'browser-unavailable',
+          url: input.url,
+          status: 'failed',
+          title: input.title ?? input.url,
+          blocks: [],
+          plainText: '',
+          fallbackExcerpt: input.fallbackExcerpt,
+          error: '浏览器预览模式不提供本地正文提取服务，请使用外部浏览器打开原文或启动桌面客户端。',
+          fetchedAt: new Date().toISOString(),
+        }
+      },
+      async searchLocal(): Promise<never[]> { return [] },
+    },
+  }
+}

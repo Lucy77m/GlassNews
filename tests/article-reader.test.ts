@@ -1,0 +1,158 @@
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const tempRoot = mkdtempSync(join(tmpdir(), 'glassnews-reader-'))
+
+vi.mock('electron', () => ({
+  app: { getPath: () => tempRoot },
+}))
+
+const backend = await import('../electron/backend-service')
+const { extractArticleBlocksFromHtml } = await import('../electron/backend/article-reader')
+
+describe('本地零 AI 正文阅读器（Readability + linkedom + SQLite 缓存）', () => {
+  beforeEach(() => {
+    backend.closeBackend()
+    rmSync(join(tempRoot, 'glassnews.db'), { force: true })
+    rmSync(join(tempRoot, 'glassnews.db-wal'), { force: true })
+    rmSync(join(tempRoot, 'glassnews.db-shm'), { force: true })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('提取白名单结构化块，剔除脚本注入并解析相对图片 URL 与过滤追踪像素', () => {
+    const html = `<!doctype html>
+      <html>
+        <head><title>深度技术报道：端侧推理演进</title></head>
+        <body>
+          <nav>首页 / 登录 / 注册</nav>
+          <article>
+            <h1>深度技术报道：端侧推理演进</h1>
+            <p class="byline">作者：编辑部</p>
+            <p onclick="alert('xss')">近年来，端侧大模型的量化与内存带宽优化取得了显著突破，越来越多的开发者开始在本地桌面环境中直接部署工作流。</p>
+            <script>window.__hacked = true;</script>
+            <h2>核心架构变化</h2>
+            <blockquote>本地优先并不意味着放弃联网，而是把基础读写与核心缓存牢牢留在用户设备中。</blockquote>
+            <img src="/assets/architecture.png" alt="架构图" width="800" height="450" />
+            <img src="https://tracker.example.test/pixel.gif" width="1" height="1" />
+            <ul>
+              <li>第一步：通过本地代理加载外部图片避免 CORS 污染。</li>
+              <li>第二步：结构化块渲染，禁止原始 HTML 直接注入。</li>
+            </ul>
+            <pre><code>const mode = 'local-first'</code></pre>
+          </article>
+        </body>
+      </html>`
+
+    const parsed = extractArticleBlocksFromHtml(html, 'https://news.example.test/posts/101')
+    expect(parsed).not.toBeNull()
+    expect(parsed!.title).toContain('端侧推理演进')
+    expect(parsed!.plainText).not.toContain('__hacked')
+    expect(parsed!.blocks.some((b) => b.type === 'heading' && b.text.includes('核心架构变化'))).toBe(true)
+    expect(parsed!.blocks.some((b) => b.type === 'blockquote')).toBe(true)
+    expect(parsed!.blocks.some((b) => b.type === 'list' && b.items.length === 2)).toBe(true)
+    expect(parsed!.blocks.some((b) => b.type === 'code')).toBe(true)
+
+    const images = parsed!.blocks.filter((b) => b.type === 'image')
+    expect(images).toHaveLength(1)
+    expect(images[0]?.originalUrl).toBe('https://news.example.test/assets/architecture.png')
+    expect(images[0]?.proxyUrl).toBe('')
+  })
+
+  it('登录墙域名走快速诚实降级通道，不发起违规抓取请求', async () => {
+    const fetchSpy = vi.fn()
+    const weiboDoc = await backend.readBackendArticle(
+      {
+        url: 'https://s.weibo.com/weibo?q=%23%E7%83%AD%E6%90%9C%23',
+        title: '微博热搜词',
+        fallbackExcerpt: '微博公开导语摘要',
+      },
+      { fetchImpl: fetchSpy, retries: 0 },
+    )
+    expect(weiboDoc.status).toBe('login_wall')
+    expect(weiboDoc.fallbackExcerpt).toBe('微博公开导语摘要')
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const xDoc = await backend.readBackendArticle(
+      { url: 'https://x.com/someone/status/123', title: 'X Post' },
+      { fetchImpl: fetchSpy, retries: 0 },
+    )
+    expect(xDoc.status).toBe('login_wall')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('拦截 SSRF 地址、识别 HTTP 403/WAF 挑战并缓存已提取正文', async () => {
+    const fetchSpy = vi.fn()
+    const blocked = await backend.readBackendArticle(
+      { url: 'http://192.168.1.10/admin' },
+      { fetchImpl: fetchSpy, retries: 0 },
+    )
+    expect(blocked.status).toBe('failed')
+    expect(blocked.error).toContain('私有网络')
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const fetch403 = vi.fn().mockResolvedValue(new Response('Forbidden', { status: 403 }))
+    const denied = await backend.readBackendArticle(
+      { url: 'https://protected.example.test/post/1', fallbackExcerpt: '公开摘要' },
+      { fetchImpl: fetch403, retries: 0 },
+    )
+    expect(denied.status).toBe('login_wall')
+    expect(denied.fallbackExcerpt).toBe('公开摘要')
+
+    const fetchWaf = vi.fn().mockResolvedValue(
+      new Response('<html><title>访问验证</title><body>请完成安全验证后继续访问</body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
+    )
+    const wafDoc = await backend.readBackendArticle(
+      { url: 'https://waf.example.test/post/2' },
+      { fetchImpl: fetchWaf, retries: 0 },
+    )
+    expect(wafDoc.status).toBe('login_wall')
+
+    const validHtml = `<!doctype html><html><head><title>缓存测试长文</title></head><body><article><h1>缓存测试长文</h1><p>这是一篇符合 Readability 提取标准的技术分析长文，用于验证主进程解析后写入 SQLite article_cache 表并在二次打开时直接命中缓存而无需重复请求远程服务器。</p><p>第二段正文提供更多有效上下文信息以保证长度阈值稳定通过。</p></article></body></html>`
+    const fetchValid = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(validHtml, {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        }),
+      ),
+    )
+
+    const first = await backend.readBackendArticle(
+      { url: 'https://article.example.test/post/1' },
+      { fetchImpl: fetchValid, retries: 0 },
+    )
+    expect(first.status).toBe('ok')
+    expect(first.blocks.length).toBeGreaterThan(0)
+    expect(fetchValid).toHaveBeenCalledTimes(1)
+
+    // 二次读取命中缓存
+    const cached = await backend.readBackendArticle(
+      { url: 'https://article.example.test/post/1' },
+      { fetchImpl: fetchValid, retries: 0 },
+    )
+    expect(cached.status).toBe('ok')
+    expect(cached.plainText).toBe(first.plainText)
+    expect(fetchValid).toHaveBeenCalledTimes(1)
+
+    // forceRefresh 强制刷新
+    const refreshed = await backend.readBackendArticle(
+      { url: 'https://article.example.test/post/1', forceRefresh: true },
+      { fetchImpl: fetchValid, retries: 0 },
+    )
+    expect(refreshed.status).toBe('ok')
+    expect(fetchValid).toHaveBeenCalledTimes(2)
+  })
+})
+
+afterAll(() => {
+  backend.closeBackend()
+  rmSync(tempRoot, { recursive: true, force: true })
+})

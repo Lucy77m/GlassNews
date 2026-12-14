@@ -18,11 +18,25 @@ data/local/
 node_modules/
 dist/
 dist-ssr/
+dist-electron/
 .vite/
 out/
 release/
 *.local
 *.tsbuildinfo
+
+# Reviewable local artifacts
+artifacts/*
+!artifacts/r5-sources-v2-probe.json
+!artifacts/r5-sources-v2-probe.md
+artifacts/*.log
+artifacts/*-desktop-verify.json
+dist-mobile/
+.gn-backup/
+.workbuddy/
+.playwright-mcp/
+glassnews-*.png
+glassnews-home-snapshot.yml
 
 # Python / Sidecar environments
 __pycache__/
@@ -49,3 +63,8 @@ desktop.ini
 .idea/
 *.swp
 *.swo
+
+# Project-local agent skills & anti-slop config
+.agents/
+.impeccable.md
+skills-lock.json

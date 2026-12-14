@@ -1,0 +1,135 @@
+import { reclassifyV7 } from './reclassify-v7'
+import { DatabaseSync } from 'node:sqlite'
+import { app } from 'electron'
+import { existsSync, mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { migrateGitHub } from './github-storage'
+
+export type DbRow = Record<string, unknown>
+
+let database: DatabaseSync | null = null
+
+function databasePath(): string {
+  return join(app.getPath('userData'), 'glassnews.db')
+}
+
+function migrate(databaseInstance: DatabaseSync): void {
+  databaseInstance.exec('BEGIN')
+  try {
+    databaseInstance.exec(`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS feeds (id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT, enabled INTEGER NOT NULL DEFAULT 1, last_synced_at TEXT, last_error TEXT); CREATE TABLE IF NOT EXISTS sources (id TEXT PRIMARY KEY, url TEXT NOT NULL, platform TEXT NOT NULL, region TEXT NOT NULL, detected_lang TEXT, title TEXT NOT NULL, excerpt TEXT NOT NULL, author_handle TEXT, published_at TEXT NOT NULL, captured_at TEXT NOT NULL, engagement_score REAL NOT NULL DEFAULT 0, sentiment TEXT NOT NULL, content_hash TEXT NOT NULL UNIQUE, raw_payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topics (id TEXT PRIMARY KEY, headline TEXT NOT NULL, neutral_summary TEXT NOT NULL, domain_theme TEXT, tags_json TEXT NOT NULL, heat_index REAL NOT NULL, temperature_gap_score REAL NOT NULL, temperature_gap_label TEXT NOT NULL, sparkline_json TEXT NOT NULL, has_debate INTEGER NOT NULL DEFAULT 0, has_swarm INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topic_sources (topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE, PRIMARY KEY (topic_id, source_id)); CREATE TABLE IF NOT EXISTS workspace_state (id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL, updated_at TEXT NOT NULL);`)
+    const row = databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined
+    if (Number(row?.value ?? 0) < 2) {
+      databaseInstance.exec(`CREATE TABLE IF NOT EXISTS topic_snapshots (id TEXT PRIMARY KEY, topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, trigger TEXT NOT NULL, created_at TEXT NOT NULL, heat_index REAL NOT NULL, temperature_gap_score REAL NOT NULL, cn_sentiment_avg REAL NOT NULL, en_sentiment_avg REAL NOT NULL, source_ids_json TEXT NOT NULL, dominant_narrative TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topic_changes (id TEXT PRIMARY KEY, topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, from_snapshot_id TEXT NOT NULL, to_snapshot_id TEXT NOT NULL, kind TEXT NOT NULL, summary TEXT NOT NULL, before_value TEXT, after_value TEXT, magnitude REAL, direction TEXT, source_ids_json TEXT NOT NULL, evidence_quality TEXT NOT NULL, created_at TEXT NOT NULL, read_at TEXT); CREATE INDEX IF NOT EXISTS idx_topic_snapshots_topic_created ON topic_snapshots(topic_id, created_at DESC); CREATE INDEX IF NOT EXISTS idx_topic_changes_topic_created ON topic_changes(topic_id, created_at DESC);`)
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '2')").run()
+    }
+    const currentVersion = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (currentVersion < 3) {
+      databaseInstance.exec(`CREATE TABLE IF NOT EXISTS debate_runs (id TEXT PRIMARY KEY, topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, provider_id TEXT NOT NULL, provider_kind TEXT NOT NULL, model TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, completed_at TEXT, duration_ms INTEGER, output_json TEXT, error_code TEXT, error_message TEXT); CREATE INDEX IF NOT EXISTS idx_debate_runs_topic_created ON debate_runs(topic_id, started_at DESC); CREATE INDEX IF NOT EXISTS idx_debate_runs_status ON debate_runs(status);`)
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '3')").run()
+    }
+    const v4Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v4Check < 4) {
+      ensureColumn(databaseInstance, 'sources', 'category', 'TEXT')
+      ensureColumn(databaseInstance, 'sources', 'source_rank', 'INTEGER')
+      ensureColumn(databaseInstance, 'sources', 'heat_raw', 'TEXT')
+      ensureColumn(databaseInstance, 'sources', 'network_tier', 'TEXT')
+      ensureColumn(databaseInstance, 'sources', 'article_cached', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn(databaseInstance, 'topics', 'category', 'TEXT')
+      databaseInstance.exec(`
+        CREATE TABLE IF NOT EXISTS source_adapters_state (
+          adapter_id TEXT PRIMARY KEY,
+          enabled INTEGER NOT NULL DEFAULT 1,
+          network_tier TEXT NOT NULL DEFAULT 'cn-direct',
+          last_synced_at TEXT,
+          last_success_at TEXT,
+          last_error TEXT,
+          consecutive_failures INTEGER NOT NULL DEFAULT 0,
+          item_count INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS article_cache (
+          url_hash TEXT PRIMARY KEY,
+          url TEXT NOT NULL UNIQUE,
+          title TEXT NOT NULL,
+          byline TEXT,
+          site_name TEXT,
+          published_at TEXT,
+          blocks_json TEXT NOT NULL,
+          plain_text TEXT NOT NULL,
+          excerpt TEXT,
+          status TEXT NOT NULL,
+          error_message TEXT,
+          fetched_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_sources_platform_published ON sources(platform, published_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sources_category_published ON sources(category, published_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_topics_category_heat ON topics(category, heat_index DESC);
+        CREATE INDEX IF NOT EXISTS idx_article_cache_fetched ON article_cache(fetched_at DESC);
+      `)
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '4')").run()
+    }
+    const v5Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v5Check < 5) {
+      ensureColumn(databaseInstance, 'sources', 'is_ai_related', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn(databaseInstance, 'sources', 'ai_tags_json', "TEXT NOT NULL DEFAULT '[]'")
+      ensureColumn(databaseInstance, 'topics', 'is_ai_related', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn(databaseInstance, 'topics', 'ai_tags_json', "TEXT NOT NULL DEFAULT '[]'")
+      databaseInstance.exec(`
+        CREATE INDEX IF NOT EXISTS idx_sources_ai_related ON sources(is_ai_related, published_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_topics_ai_related ON topics(is_ai_related, heat_index DESC);
+      `)
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '5')").run()
+    }
+    const v6Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v6Check < 6) {
+      ensureColumn(databaseInstance, 'article_cache', 'content_source', 'TEXT')
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '6')").run()
+    }
+    if (v6Check < 7) {
+      ensureColumn(databaseInstance, 'sources', 'source_label', 'TEXT')
+      ensureColumn(databaseInstance, 'sources', 'culture_tags_json', "TEXT NOT NULL DEFAULT '[]'")
+      ensureColumn(databaseInstance, 'topics', 'culture_tags_json', "TEXT NOT NULL DEFAULT '[]'")
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key,value) VALUES ('version','7')").run()
+    }
+    reclassifyV7(databaseInstance)
+    if (v6Check < 8) migrateGitHub(databaseInstance)
+    databaseInstance.exec('COMMIT')
+  } catch (error) {
+    databaseInstance.exec('ROLLBACK')
+    throw error
+  }
+}
+
+function ensureColumn(
+  databaseInstance: DatabaseSync,
+  table: string,
+  column: string,
+  definition: string,
+): void {
+  const columns = databaseInstance.prepare(`PRAGMA table_info(${table})`).all() as DbRow[]
+  const exists = columns.some((row) => String(row.name) === column)
+  if (!exists) {
+    databaseInstance.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+  }
+}
+
+export function getDatabase(): DatabaseSync {
+  if (database) return database
+  const path = databasePath()
+  const dir = dirname(path)
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  database = new DatabaseSync(path)
+  database.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+  database.function('gn_casefold', { deterministic: true, directOnly: true }, (value) => String(value).toLowerCase())
+  try { migrate(database) } catch (error) { closeDatabase(); throw error }
+  return database
+}
+
+export function closeDatabase(): void {
+  database?.close()
+  database = null
+}
+
+export function resetDatabaseForTests(): void {
+  closeDatabase()
+}
+

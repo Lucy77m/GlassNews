@@ -1,0 +1,466 @@
+import { writeAtomicFile } from './atomic-file'
+import { app, safeStorage } from 'electron'
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { getBackendFetch } from './backend/net-client'
+import { readProviderErrorDetail } from './backend/provider'
+
+export type CredentialSummary = {
+  configured: boolean
+  masked: string
+  updatedAt: string
+  storage: 'safeStorage' | 'unavailable'
+}
+
+export type CredentialSummaryMap = Record<string, CredentialSummary>
+
+export type OllamaProbeResult = {
+  ok: boolean
+  models: string[]
+  latencyMs: number
+  error?: string
+}
+
+export type ProviderModelProbeResult = {
+  ok: boolean
+  models: string[]
+  latencyMs: number
+  error?: string
+}
+
+export type ProviderModelProbePayload = {
+  providerId: string
+  kind: 'openai-compatible' | 'anthropic'
+  baseUrl: string
+}
+
+export type DiagnosticsMeta = {
+  appVersion: string
+  electronVersion: string
+  chromeVersion: string
+  nodeVersion: string
+  platform: string
+  safeStorageAvailable: boolean
+  settingsFileReady: boolean
+}
+
+type StoredVaultEntry = {
+  secret: string
+  masked: string
+  updatedAt: string
+}
+
+export type StoredVault = {
+  version: 1
+  entries: Record<string, StoredVaultEntry>
+}
+
+export const WINDOW_THEME_COLORS = {
+  'studio-white': { canvas: '#F3F4F6', ink: '#111214' },
+  'ivory-carbon': { canvas: '#F2EFE9', ink: '#161513' },
+  'newsprint-burgundy': { canvas: '#F3EAE1', ink: '#1A1514' },
+  'stone-pine': { canvas: '#EDEFEC', ink: '#141916' },
+} as const
+
+const LEGACY_WINDOW_THEME_MAP: Record<string, keyof typeof WINDOW_THEME_COLORS> = {
+  'warm-porcelain': 'studio-white',
+  'smoky-quartz': 'newsprint-burgundy',
+  moonstone: 'ivory-carbon',
+  tourmaline: 'stone-pine',
+}
+
+export function resolveWindowThemeColors(rawSettings: unknown): { canvas: string; ink: string } {
+  if (!rawSettings || typeof rawSettings !== 'object' || Array.isArray(rawSettings)) {
+    return WINDOW_THEME_COLORS['studio-white']
+  }
+  const appObj = (rawSettings as Record<string, unknown>).appearance
+  if (!appObj || typeof appObj !== 'object' || Array.isArray(appObj)) {
+    return WINDOW_THEME_COLORS['studio-white']
+  }
+  const paperTheme = (appObj as Record<string, unknown>).paperTheme
+  if (typeof paperTheme === 'string') {
+    if (paperTheme in WINDOW_THEME_COLORS) {
+      return WINDOW_THEME_COLORS[paperTheme as keyof typeof WINDOW_THEME_COLORS]
+    }
+    if (paperTheme in LEGACY_WINDOW_THEME_MAP) {
+      return WINDOW_THEME_COLORS[LEGACY_WINDOW_THEME_MAP[paperTheme]]
+    }
+  }
+  return WINDOW_THEME_COLORS['studio-white']
+}
+
+export function getSettingsPath(): string {
+  return join(app.getPath('userData'), 'settings.json')
+}
+
+export function getCredentialsPath(): string {
+  return join(app.getPath('userData'), 'credentials.enc')
+}
+
+function atomicWriteFile(filePath: string, data: string | Uint8Array): void {
+  const dir = dirname(filePath)
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true })
+  }
+  const tmpPath = `${filePath}.tmp.${process.pid}`
+  writeFileSync(tmpPath, data)
+  renameSync(tmpPath, filePath)
+}
+
+export function readStoredSettings(): unknown {
+  const path = getSettingsPath()
+  if (!existsSync(path)) return null
+  try {
+    const raw = readFileSync(path, 'utf8')
+    return JSON.parse(raw) as unknown
+  } catch {
+    try {
+      renameSync(path, `${path}.bak.${Date.now()}`)
+    } catch {
+      // Ignore backup error if file cannot be moved
+    }
+    return null
+  }
+}
+
+export function writeStoredSettings(data: unknown): Promise<void> {
+  return writeAtomicFile(getSettingsPath(), () => JSON.stringify(data, null, 2))
+}
+
+export function maskApiKey(raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed.length <= 8) {
+    return `••••${trimmed.slice(-2)}`
+  }
+  return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`
+}
+
+function readVault(): StoredVault {
+  const path = getCredentialsPath()
+  if (!existsSync(path) || !safeStorage.isEncryptionAvailable()) {
+    return { version: 1, entries: {} }
+  }
+  try {
+    const buf = readFileSync(path)
+    const decrypted = safeStorage.decryptString(buf)
+    const parsed = JSON.parse(decrypted) as Partial<StoredVault>
+    if (parsed && parsed.version === 1 && parsed.entries && typeof parsed.entries === 'object') {
+      return { version: 1, entries: parsed.entries }
+    }
+  } catch {
+    // Corrupted or undecryptable vault falls back to empty
+  }
+  return { version: 1, entries: {} }
+}
+
+function writeVault(vault: StoredVault): void {
+  const path = getCredentialsPath()
+  const keys = Object.keys(vault.entries)
+  if (keys.length === 0) {
+    if (existsSync(path)) {
+      unlinkSync(path)
+    }
+    return
+  }
+  const encrypted = safeStorage.encryptString(JSON.stringify(vault))
+  atomicWriteFile(path, encrypted)
+}
+
+export function listCredentialSummaries(): CredentialSummaryMap {
+  const available = safeStorage.isEncryptionAvailable()
+  if (!available) return {}
+  const vault = readVault()
+  const result: CredentialSummaryMap = {}
+  for (const [providerId, entry] of Object.entries(vault.entries)) {
+    if (!entry || typeof entry.masked !== 'string') continue
+    result[providerId] = {
+      configured: true,
+      masked: entry.masked,
+      updatedAt: entry.updatedAt,
+      storage: 'safeStorage',
+    }
+  }
+  return result
+}
+
+// Main-process internal helper only: never expose plaintext credentials over IPC.
+export function readDecryptedCredential(providerId: string): string | null {
+  const cleanId = providerId.trim()
+  if (!cleanId || !safeStorage.isEncryptionAvailable()) return null
+  const vault = readVault()
+  const entry = vault.entries[cleanId]
+  return entry && typeof entry.secret === 'string' && entry.secret.trim()
+    ? entry.secret.trim()
+    : null
+}
+
+export function saveCredential(
+  providerId: string,
+  apiKey: string,
+): { ok: true; summary: CredentialSummary } | { ok: false; error: string } {
+  const cleanId = providerId.trim()
+  const cleanKey = apiKey.trim()
+  if (!cleanId) {
+    return { ok: false, error: '无效的模型服务标识' }
+  }
+  if (!cleanKey) {
+    return { ok: false, error: '密钥不能为空' }
+  }
+  if (!safeStorage.isEncryptionAvailable()) {
+    return { ok: false, error: '当前系统暂不支持钥匙串加密存储' }
+  }
+
+  const vault = readVault()
+  const updatedAt = new Date().toISOString()
+  const masked = maskApiKey(cleanKey)
+  vault.entries[cleanId] = {
+    secret: cleanKey,
+    masked,
+    updatedAt,
+  }
+  writeVault(vault)
+
+  return {
+    ok: true,
+    summary: {
+      configured: true,
+      masked,
+      updatedAt,
+      storage: 'safeStorage',
+    },
+  }
+}
+
+export function deleteCredential(providerId: string): { ok: boolean } {
+  const cleanId = providerId.trim()
+  if (!cleanId) return { ok: false }
+  if (!safeStorage.isEncryptionAvailable()) return { ok: false }
+  const vault = readVault()
+  if (cleanId in vault.entries) {
+    delete vault.entries[cleanId]
+    writeVault(vault)
+  }
+  return { ok: true }
+}
+
+export function clearAllCredentialsVault(): { ok: boolean } {
+  const path = getCredentialsPath()
+  if (existsSync(path)) {
+    unlinkSync(path)
+  }
+  return { ok: true }
+}
+
+export async function probeLocalOllama(rawBaseUrl: string): Promise<OllamaProbeResult> {
+  const started = Date.now()
+  let parsed: URL
+  try {
+    parsed = new URL(rawBaseUrl.trim())
+  } catch {
+    return { ok: false, models: [], latencyMs: 0, error: 'Ollama 地址格式无效' }
+  }
+
+  const host = parsed.hostname.toLowerCase()
+  const isLocal = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]'
+  if (!isLocal || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+    return {
+      ok: false,
+      models: [],
+      latencyMs: 0,
+      error: '仅允许探测本机 Ollama（127.0.0.1 / localhost）',
+    }
+  }
+
+  const endpoint = `${parsed.origin}/api/tags`
+  try {
+    const response = await getBackendFetch(endpoint)(endpoint, {
+      method: 'GET',
+      signal: AbortSignal.timeout(3000),
+    })
+    const latencyMs = Date.now() - started
+    if (!response.ok) {
+      return {
+        ok: false,
+        models: [],
+        latencyMs,
+        error: `本地 Ollama 返回状态 ${response.status}`,
+      }
+    }
+    const data = (await response.json()) as { models?: Array<{ name?: string }> }
+    const models = Array.isArray(data.models)
+      ? data.models
+          .map((m) => (typeof m?.name === 'string' ? m.name.trim() : ''))
+          .filter(Boolean)
+      : []
+    return { ok: true, models, latencyMs }
+  } catch (err) {
+    const latencyMs = Date.now() - started
+    const message = err instanceof Error ? err.message : '连接失败'
+    return {
+      ok: false,
+      models: [],
+      latencyMs,
+      error: `无法连接本地 Ollama（${message}）`,
+    }
+  }
+}
+
+// 非对话/非文本模型：拉取云端模型列表时剔除，避免污染对话槽位。
+const NON_CHAT_MODEL_PATTERN =
+  /embedding|embed|whisper|tts|audio|realtime|transcribe|moderation|dall-e|gpt-image|imagen|veo|sora|babbage|davinci|rerank|speech/i
+
+// 常用前沿模型优先排序（仅影响展示顺序，不改变模型 ID）。
+const FRONTIER_MODEL_BONUS = [
+  /^gpt-6/,
+  /^claude-(opus|sonnet|fable|haiku)-5/,
+  /^gemini-4/,
+  /^deepseek-(flash|v4)/,
+  /^qwen4/,
+]
+
+function isChatModel(id: string): boolean {
+  return id.trim().length > 0 && !NON_CHAT_MODEL_PATTERN.test(id)
+}
+
+function scoreModel(id: string): number {
+  const lower = id.toLowerCase()
+  const bonus = FRONTIER_MODEL_BONUS.findIndex((re) => re.test(lower))
+  return bonus < 0 ? 100 : bonus
+}
+
+function normalizeProviderModelIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const all = raw
+    .map((entry) => {
+      if (typeof entry === 'string') return entry.trim()
+      if (entry && typeof entry === 'object') {
+        const id = (entry as { id?: unknown }).id
+        return typeof id === 'string' ? id.trim() : ''
+      }
+      return ''
+    })
+    .map((id) => id.replace(/^models\//i, '')) // Gemini 返回 models/gemini-... 前缀
+    .filter(Boolean)
+  const unique = Array.from(new Set(all))
+  const chatModels = unique.filter(isChatModel)
+  // 过滤后为空则回退保留原列表，避免服务商只暴露非常规命名时同步不到任何模型。
+  const filtered = chatModels.length > 0 ? chatModels : unique
+  return filtered
+    .sort((a, b) => {
+      const sa = scoreModel(a)
+      const sb = scoreModel(b)
+      return sa !== sb ? sa - sb : a.localeCompare(b)
+    })
+    .slice(0, 30)
+}
+
+/**
+ * 兼容各家 `/models` 响应形态，避免把 OpenAI-compatible 的 `{ data: [...] }` 误判为空：
+ * - OpenAI / DeepSeek / OpenRouter / Anthropic / Gemini OpenAI-compat → `{ data: [...] }`
+ * - 部分自建网关 → `{ models: [...] }`
+ * - 少数网关 → 裸数组 `[...]`
+ */
+function extractProviderModelIds(raw: unknown): string[] {
+  if (Array.isArray(raw)) return normalizeProviderModelIds(raw)
+  if (raw && typeof raw === 'object') {
+    const record = raw as Record<string, unknown>
+    for (const key of ['data', 'models', 'items', 'result'] as const) {
+      const value = record[key]
+      if (Array.isArray(value)) return normalizeProviderModelIds(value)
+    }
+  }
+  return []
+}
+
+/**
+ * 在主进程用本机加密保存的密钥直连云端 GET /models，拉取账号下真实可用模型。
+ * 密钥只在本进程读取，绝不通过 IPC 返回给渲染进程；仅允许 https 公网地址。
+ */
+export async function probeProviderModels(
+  payload: ProviderModelProbePayload,
+): Promise<ProviderModelProbeResult> {
+  const started = Date.now()
+  const providerId = typeof payload?.providerId === 'string' ? payload.providerId.trim() : ''
+  const kind = payload?.kind
+  const rawBaseUrl = typeof payload?.baseUrl === 'string' ? payload.baseUrl.trim() : ''
+  if (!providerId || (kind !== 'openai-compatible' && kind !== 'anthropic') || !rawBaseUrl) {
+    return { ok: false, models: [], latencyMs: 0, error: '服务商探测参数无效' }
+  }
+
+  let parsed: URL
+  try {
+    parsed = new URL(rawBaseUrl)
+  } catch {
+    return { ok: false, models: [], latencyMs: 0, error: '接口地址格式无效' }
+  }
+
+  const host = parsed.hostname.toLowerCase()
+  const isLocal = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]'
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+    return { ok: false, models: [], latencyMs: 0, error: '仅允许通过 HTTPS 或本机地址拉取云端模型' }
+  }
+
+  const secret = readDecryptedCredential(providerId)
+  if (!secret && !isLocal) {
+    return {
+      ok: false,
+      models: [],
+      latencyMs: 0,
+      error: '请先配置该服务商的 API 密钥，再拉取可用模型',
+    }
+  }
+
+  const endpoint =
+    kind === 'anthropic'
+      ? `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}/models?limit=100`
+      : `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}/models`
+  const headers: Record<string, string> =
+    kind === 'anthropic'
+      ? {
+          'x-api-key': secret ?? '',
+          'anthropic-version': '2023-06-01',
+        }
+      : secret
+        ? { Authorization: `Bearer ${secret}` }
+        : {}
+
+  try {
+    const response = await getBackendFetch(endpoint)(endpoint, { method: 'GET', headers, signal: AbortSignal.timeout(12_000) })
+    const latencyMs = Date.now() - started
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        return { ok: false, models: [], latencyMs, error: '密钥鉴权失败，请检查 API Key 是否有效' }
+      }
+      const detail = await readProviderErrorDetail(response, secret)
+      return {
+        ok: false,
+        models: [],
+        latencyMs,
+        error: `云端接口返回状态 ${response.status}${detail ? `：${detail}` : ''}`,
+      }
+    }
+
+    const rawData = (await response.json()) as unknown
+    const ids = extractProviderModelIds(rawData)
+    if (ids.length === 0) {
+      return { ok: false, models: [], latencyMs, error: '接口未返回可用对话模型' }
+    }
+    return { ok: true, models: ids, latencyMs }
+  } catch (err) {
+    const latencyMs = Date.now() - started
+    const detail = err instanceof Error ? err.message : '连接失败'
+    return { ok: false, models: [], latencyMs, error: `无法连接云端服务（${detail}）` }
+  }
+}
+
+export function getDiagnosticsMeta(): DiagnosticsMeta {
+  return {
+    appVersion: app.getVersion(),
+    electronVersion: process.versions.electron ?? 'unknown',
+    chromeVersion: process.versions.chrome ?? 'unknown',
+    nodeVersion: process.versions.node ?? 'unknown',
+    platform: process.platform,
+    safeStorageAvailable: safeStorage.isEncryptionAvailable(),
+    settingsFileReady: existsSync(getSettingsPath()),
+  }
+}

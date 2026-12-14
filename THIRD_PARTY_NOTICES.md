@@ -1,0 +1,35 @@
+# Third-Party Notices
+
+GlassNews is licensed under the MIT License (see [LICENSE](./LICENSE)).
+All runtime and build-time dependencies bundled or used by GlassNews are released under permissive open-source licenses (MIT, Apache-2.0, ISC, BSD). No GPL or AGPL source code is included in this repository.
+
+## Core Runtime Dependencies
+
+| Package | License | Repository / Homepage |
+| :--- | :--- | :--- |
+| `electron` | MIT | https://github.com/electron/electron |
+| `electron-updater` | MIT | https://github.com/electron-userland/electron-builder |
+| `react` / `react-dom` | MIT | https://github.com/facebook/react |
+| `@mozilla/readability` | Apache-2.0 | https://github.com/mozilla/readability |
+| `linkedom` | ISC | https://github.com/WebReflection/linkedom |
+| `@ui-sdk/core` / `@ui-sdk/react` (`bilalgursen/liquid-glass`) | MIT | https://github.com/bilalgursen/liquid-glass |
+| `lucide-react` | ISC | https://github.com/lucide-icons/lucide |
+| `@fontsource/inter` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
+| `@fontsource/newsreader` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
+
+## Core Build, Styling & Verification Tooling
+
+| Package | License | Repository / Homepage |
+| :--- | :--- | :--- |
+| `tailwindcss` / `@tailwindcss/vite` | MIT | https://github.com/tailwindlabs/tailwindcss |
+| `vite` / `@vitejs/plugin-react` | MIT | https://github.com/vitejs/vite |
+| `electron-vite` | MIT | https://github.com/alex8088/electron-vite |
+| `electron-builder` | MIT | https://github.com/electron-userland/electron-builder |
+| `typescript` | Apache-2.0 | https://github.com/microsoft/TypeScript |
+| `vitest` | MIT | https://github.com/vitest-dev/vitest |
+| `@playwright/test` | Apache-2.0 | https://github.com/microsoft/playwright |
+
+## Architectural & Protocol Credits
+
+- Public hot-feed adapter conventions draw conceptual inspiration from open MIT feed aggregators (`newsnow`) while remaining independently implemented on Electron `net.fetch` and local `node:sqlite`.
+- All full license texts for installed packages are available inside each package's directory in `node_modules/` and in their respective upstream repositories.

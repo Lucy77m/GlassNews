@@ -1,0 +1,451 @@
+import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT, VirtualList } from '@/components/common/VirtualList'
+import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
+import { ListTitleText } from '@/components/common/BilingualText'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Bookmark, BookmarkCheck, RefreshCw, Star, StarOff } from 'lucide-react'
+import { RailColumn } from '@/components/common/RailColumn'
+import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
+import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
+import type { BackendChannelPreview, SourceAdapterStatus } from '@/contracts/backend'
+import type { Platform, SourceItem } from '@/contracts/glassnews'
+import { formatRelativeTimeZh } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { getPlatformAdapter } from '@/platform'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import {
+  filterNewsstandChannels,
+  type ChannelDirectoryModel,
+  type ChannelEntry,
+  type NewsstandFilter,
+  type NewsstandRegion,
+} from '@/lib/channel-directory'
+import { NewsstandOverview } from './NewsstandOverview'
+
+const getTitle = (item: SourceItem) => item.title
+const getKey = (item: SourceItem) => item.id
+
+type ChannelMode = 'overview' | 'reader'
+
+type ChannelsViewProps = {
+  mode: ChannelMode
+  onModeChange: (mode: ChannelMode) => void
+  directory: ChannelDirectoryModel
+  newsstandFilter: NewsstandFilter
+  onNewsstandFilterChange: (filter: NewsstandFilter) => void
+  pinnedChannelKeys: string[]
+  adapterStatuses: SourceAdapterStatus[]
+  settings: SettingsV1
+  rightRailCollapsed?: boolean
+  webViewSuppressed?: boolean
+  activeChannel?: ChannelEntry
+  initialSourceUrl?: string
+  savedUrls: Set<string>
+  syncingAdapterId: Platform | null
+  syncingChannelKey?: string | null
+  onSyncAdapter: (adapterId: Platform) => Promise<void> | void
+  onRefreshChannel: (entry: ChannelEntry) => Promise<void> | void
+  onTogglePinChannel: (entry: ChannelEntry) => void
+  onSelectChannel: (entry: ChannelEntry, sourceUrl?: string) => void
+  onToggleSaveArticle: (source: SourceItem) => void
+  onOpenAiDeskForSource: (source: SourceItem) => void
+  onOpenSourcesSettings: () => void
+  onOpenTranslationSettings?: () => void
+  onToast?: (message: string) => void
+}
+
+function previewKey(platform: Platform, sourceLabel?: string): string {
+  return `${platform}::${sourceLabel ?? ''}`
+}
+
+function heatLabel(item: SourceItem): string {
+  const raw = item.heatRaw?.trim()
+  if (raw) return raw
+  if (item.engagementScore <= 0) return ''
+  return item.engagementScore >= 10000
+    ? `${(item.engagementScore / 10000).toFixed(1)}万`
+    : String(Math.round(item.engagementScore))
+}
+
+export function ChannelsView({
+  mode,
+  onModeChange,
+  directory,
+  newsstandFilter,
+  onNewsstandFilterChange,
+  pinnedChannelKeys,
+  adapterStatuses,
+  settings,
+  rightRailCollapsed = false,
+  webViewSuppressed = false,
+  activeChannel,
+  initialSourceUrl,
+  savedUrls,
+  syncingAdapterId,
+  syncingChannelKey = null,
+  onRefreshChannel,
+  onTogglePinChannel,
+  onSelectChannel,
+  onToggleSaveArticle,
+  onOpenAiDeskForSource,
+  onOpenSourcesSettings,
+  onOpenTranslationSettings,
+  onToast,
+}: ChannelsViewProps) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
+  const [region, setRegion] = useState<NewsstandRegion>('all')
+  const [previews, setPreviews] = useState<Record<string, BackendChannelPreview>>({})
+  const [previewsLoading, setPreviewsLoading] = useState(false)
+  const [previewsError, setPreviewsError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const selectedPlatform = activeChannel?.id
+  const media = activeChannel?.media
+  const [items, setItems] = useState<SourceItem[]>([])
+  const [loadingItems, setLoadingItems] = useState(false)
+  const [selectedSourceUrl, setSelectedSourceUrl] = useState<string | null>(initialSourceUrl ?? null)
+
+  const overviewEntries = useMemo(
+    () => filterNewsstandChannels(directory, newsstandFilter, region),
+    [directory, newsstandFilter, region],
+  )
+  const entryKeyByTarget = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const entry of directory.entries) {
+      map.set(previewKey(entry.id, entry.media), entry.key)
+    }
+    for (const entry of directory.customSubscriptions) {
+      map.set(previewKey(entry.id, entry.media), entry.key)
+    }
+    return map
+  }, [directory])
+  const previewItems = useMemo(
+    () => overviewEntries.flatMap((entry) => previews[entry.key]?.items ?? []).slice(0, 60),
+    [overviewEntries, previews],
+  )
+
+  // 报摊总览：单次批量 IPC 取各频道 Top 5，禁止逐源瀑布。
+  useEffect(() => {
+    if (mode !== 'overview') return
+    const channels = overviewEntries.map((entry) => ({
+      platform: entry.id,
+      sourceLabel: entry.media,
+    }))
+    if (!channels.length) {
+      setPreviews({})
+      return
+    }
+    let active = true
+    setPreviewsLoading(true)
+    setPreviewsError(null)
+    void getPlatformAdapter().backend
+      .listChannelPreviews({
+        networkMode: settings.sources.networkMode,
+        channels,
+        limit: 5,
+        mutedKeywords: settings.sources.mutedKeywords,
+        boostKeywords: settings.sources.boostKeywords,
+      })
+      .then((result) => {
+        if (!active) return
+        const next: Record<string, BackendChannelPreview> = {}
+        for (const preview of result.previews) {
+          const key = entryKeyByTarget.get(previewKey(preview.platform, preview.sourceLabel))
+          if (key) next[key] = preview
+        }
+        setPreviews(next)
+      })
+      .catch(() => {
+        if (!active) return
+        setPreviews({})
+        setPreviewsError('本地数据服务暂不可用，请重启桌面客户端后重试')
+      })
+      .finally(() => {
+        if (active) setPreviewsLoading(false)
+      })
+    return () => { active = false }
+  }, [
+    mode, overviewEntries, entryKeyByTarget, adapterStatuses,
+    settings.sources.networkMode, settings.sources.mutedKeywords, settings.sources.boostKeywords,
+  ])
+
+  useVisibleTitleTranslation(previewItems, { start: 0, end: previewItems.length }, settings, getTitle,
+    mode === 'overview' && !webViewSuppressed)
+
+  useEffect(() => {
+    setRange(EMPTY_VISIBLE_RANGE)
+    setSelectedSourceUrl(initialSourceUrl ?? null)
+    setQuery('')
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+    if (!selectedPlatform) {
+      setItems([])
+      return
+    }
+    let active = true
+    setLoadingItems(true)
+    setItems([])
+    void getPlatformAdapter()
+      .backend.listChannelItems({
+        platform: selectedPlatform,
+        networkMode: activeChannel?.kind === 'custom_rss' ? undefined : settings.sources.networkMode,
+        sourceLabel: selectedPlatform === 'rss' ? media : undefined,
+        anchorUrl: initialSourceUrl,
+        limit: 80,
+        mutedKeywords: settings.sources.mutedKeywords,
+        boostKeywords: settings.sources.boostKeywords,
+      })
+      .then((rows) => {
+        if (!active) return
+        setItems(rows)
+        setSelectedSourceUrl((current) => {
+          if (initialSourceUrl && rows.some((row) => row.url === initialSourceUrl)) {
+            return initialSourceUrl
+          }
+          if (current && rows.some((row) => row.url === current)) return current
+          return rows[0]?.url ?? null
+        })
+      })
+      .catch(() => {
+        if (active) setItems([])
+      })
+      .finally(() => {
+        if (active) setLoadingItems(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [
+    adapterStatuses,
+    initialSourceUrl,
+    selectedPlatform, media, activeChannel?.kind, settings.sources.networkMode,
+    settings.sources.boostKeywords,
+    settings.sources.mutedKeywords,
+  ])
+
+  const keyword = query.trim().toLowerCase()
+  const visibleItems = keyword
+    ? items.filter((item) => item.title.toLowerCase().includes(keyword))
+    : items
+
+  useVisibleTitleTranslation(visibleItems, range, settings, getTitle,
+    mode === 'reader' && !rightRailCollapsed && !webViewSuppressed)
+
+  const activeStatus = activeChannel?.status
+  const syncingThis = syncingAdapterId === selectedPlatform ||
+    (activeChannel ? syncingChannelKey === activeChannel.key : false)
+  const selectedSource =
+    visibleItems.find((item) => item.url === selectedSourceUrl) ?? visibleItems[0] ?? null
+  const pinned = activeChannel ? pinnedChannelKeys.includes(activeChannel.key) : false
+
+  if (mode === 'overview') {
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--canvas)] p-2.5 pt-1 pb-3">
+        {previewsError && (
+          <p className="gn-meta mb-1.5 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--vermilion)]">
+            {previewsError}
+          </p>
+        )}
+        <NewsstandOverview
+          entries={overviewEntries}
+          previews={previews}
+          loading={previewsLoading}
+          settings={settings}
+          filter={newsstandFilter}
+          onFilterChange={onNewsstandFilterChange}
+          region={region}
+          onRegionChange={setRegion}
+          showRegionSwitch={settings.sources.networkMode === 'global'}
+          showMineFilter={directory.customSubscriptions.length > 0}
+          pinnedKeys={pinnedChannelKeys}
+          syncingKey={syncingChannelKey}
+          onTogglePin={onTogglePinChannel}
+          onRefresh={(entry) => void onRefreshChannel(entry)}
+          onOpenChannel={onSelectChannel}
+          onManageSources={onOpenSourcesSettings}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <SplitWorkspace
+      collapsed={rightRailCollapsed}
+      main={
+        <section
+          aria-label="频道正文阅读区"
+          className="gn-sheet flex h-full flex-col overflow-hidden"
+        >
+          {!activeChannel ? (
+            <div className="flex h-full items-center justify-center p-8 text-center">
+              <div className="max-w-md space-y-3">
+                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
+                  尚未启用任何公开频道
+                </h1>
+                <p className="gn-body text-[var(--ink-muted)]">
+                  可在「设置 → 信源管理」中开启国内直连源或添加自定义 RSS 订阅。
+                </p>
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <button type="button" onClick={() => onModeChange('overview')}
+                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]">
+                    ← 返回报摊
+                  </button>
+                  <button type="button" onClick={onOpenSourcesSettings}
+                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)]">
+                    打开信源管理
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : selectedSource ? (
+            <ArticleReaderPane
+              source={selectedSource}
+              settings={settings}
+              webViewSuppressed={webViewSuppressed}
+              isSaved={savedUrls.has(selectedSource.url)}
+              savedUrls={savedUrls}
+              onToggleSave={onToggleSaveArticle}
+              onOpenAiDesk={onOpenAiDeskForSource}
+              onOpenTranslationSettings={onOpenTranslationSettings}
+              onToast={onToast}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center p-8 text-center">
+              <div className="max-w-md space-y-3">
+                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
+                  {loadingItems
+                    ? `正在载入「${activeChannel.label}」…`
+                    : keyword
+                      ? `「${activeChannel.label}」没有匹配「${query.trim()}」的条目`
+                      : `「${activeChannel.label}」暂无本地缓存条目`}
+                </h1>
+                <p className="gn-body text-[var(--ink-muted)]">
+                  {activeStatus?.lastError
+                    ? `最近一次同步失败：${activeStatus.lastError}`
+                    : '可刷新本源以获取最新条目。'}
+                </p>
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <button type="button" onClick={() => onModeChange('overview')}
+                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]">
+                    ← 返回报摊
+                  </button>
+                  <button type="button" disabled={syncingThis} onClick={() => void onRefreshChannel(activeChannel)}
+                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-60">
+                    {syncingThis ? '刷新中…' : activeChannel.feedUrl ? '刷新该订阅' : '刷新本源'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      }
+      rail={
+        <RailColumn
+          scrollRef={scrollRef}
+          ariaLabel="频道文章列表"
+          bodyClassName="gn-channel-list"
+          header={
+            <div className="flex w-full flex-col gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <button type="button" aria-label="返回报摊总览" title="返回报摊总览"
+                  onClick={() => onModeChange('overview')} className="gn-icon-btn size-6 shrink-0">
+                  <ArrowLeft size={13} aria-hidden />
+                </button>
+                <span className="gn-caption min-w-0 truncate font-semibold text-[var(--ink)]">
+                  {activeChannel?.label ?? '频道'}
+                </span>
+                <span className="gn-meta shrink-0 font-medium tabular-nums text-[var(--ink-subtle)]">
+                  ({visibleItems.length})
+                </span>
+                {activeChannel && (
+                  <span className="ml-auto flex shrink-0 items-center gap-0.5">
+                    <button type="button" aria-pressed={pinned}
+                      aria-label={pinned ? `取消置顶 ${activeChannel.label}` : `置顶 ${activeChannel.label}`}
+                      title={pinned ? '取消置顶' : '置顶到常用'}
+                      onClick={() => onTogglePinChannel(activeChannel)}
+                      className={cn('gn-icon-btn size-6', pinned && 'text-[var(--accent)]')}>
+                      {pinned ? <Star size={13} /> : <StarOff size={13} />}
+                    </button>
+                    <button type="button" aria-label={`刷新 ${activeChannel.label}`}
+                      title={activeChannel.feedUrl ? '刷新该 RSS 订阅' : '刷新本源'}
+                      disabled={syncingThis} onClick={() => void onRefreshChannel(activeChannel)}
+                      className="gn-icon-btn size-6">
+                      <RefreshCw size={13} className={syncingThis ? 'animate-spin' : undefined} />
+                    </button>
+                  </span>
+                )}
+              </div>
+              <input type="search" aria-label="频道内关键词快筛" placeholder="频道内快筛…" value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="gn-meta h-7 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2" />
+            </div>
+          }
+          footer={activeStatus?.lastError && (
+            <p className="gn-meta truncate text-[var(--vermilion)]" title={activeStatus.lastError}>{activeStatus.lastError}</p>
+          )}
+        >
+          {loadingItems && items.length === 0 ? (
+            <div className="space-y-2">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <div
+                  key={idx}
+                  className="h-16 animate-pulse rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/70"
+                />
+              ))}
+            </div>
+          ) : visibleItems.length === 0 ? (
+            <p className="gn-caption p-4 text-center text-[var(--ink-muted)]">
+              {keyword ? '没有匹配的快筛关键词。' : '当前频道暂无条目。'}
+            </p>
+          ) : (
+            <VirtualList items={visibleItems} getKey={getKey} scrollRef={scrollRef}
+              estimateItemHeight={RAIL_ROW_HEIGHT} enabled={!rightRailCollapsed} onVisibleRangeChange={setRange}
+              selectedIndex={visibleItems.findIndex((item) => item.url === selectedSource?.url)}
+              renderRow={(item, index) => (
+                <ChannelRow item={item} index={index} settings={settings}
+                  active={selectedSource?.url === item.url} saved={savedUrls.has(item.url)}
+                  onSelect={setSelectedSourceUrl} onToggleSave={onToggleSaveArticle} />
+              )}
+            />
+          )}
+        </RailColumn>
+      }
+    />
+  )
+}
+
+const ChannelRow = memo(function ChannelRow({
+  item, index, settings, active, saved, onSelect, onToggleSave,
+}: {
+  item: SourceItem
+  index: number
+  settings: SettingsV1
+  active: boolean
+  saved: boolean
+  onSelect: (url: string) => void
+  onToggleSave: (item: SourceItem) => void
+}) {
+  const rank = item.sourceRank && item.sourceRank > 0 ? item.sourceRank : index + 1
+  const heat = heatLabel(item)
+  const markers = [
+    item.region === 'en' ? '外文' : '',
+    item.articleCached ? '全文' : '',
+  ].filter(Boolean).join(' · ')
+  return (
+    <div className="group relative">
+      <button type="button" aria-current={active ? 'true' : undefined}
+        className="gn-feed-row pr-10" onClick={() => onSelect(item.url)}>
+        <ListTitleText text={item.title} settings={settings} />
+        <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
+          {String(rank).padStart(2, '0')} · {formatRelativeTimeZh(item.publishedAt)}
+          {heat ? ` · ${heat}` : ''}
+          {markers ? ` · ${markers}` : ''}
+        </span>
+      </button>
+      <button type="button" aria-label={(saved ? '取消收藏 ' : '收藏 ') + item.title}
+        className={cn('gn-icon-btn gn-row-action absolute top-2 right-2 size-7',
+          saved && 'opacity-100 text-[var(--accent)]')}
+        onClick={() => onToggleSave(item)}>
+        {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+      </button>
+    </div>
+  )
+})

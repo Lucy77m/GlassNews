@@ -1,0 +1,103 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { BackendFeedSource } from '../src/contracts/backend'
+import type { GitHubRequest } from '../src/contracts/github'
+
+contextBridge.exposeInMainWorld('glassNewsDesktop', {
+  github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
+  platform: process.platform,
+  openCapture: () => ipcRenderer.invoke('capture:open'),
+  closeCapture: () => ipcRenderer.invoke('capture:close'),
+  minimize: () => ipcRenderer.invoke('window:minimize'),
+  toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
+  isMaximized: () => ipcRenderer.invoke('window:is-maximized'),
+  close: () => ipcRenderer.invoke('window:close'),
+  onMaximizedChange: (callback: (maximized: boolean) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, maximized: boolean) => callback(maximized)
+    ipcRenderer.on('window:maximized-change', listener)
+    return () => ipcRenderer.removeListener('window:maximized-change', listener)
+  },
+  onFocusChange: (callback: (focused: boolean) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, focused: boolean) => callback(focused)
+    ipcRenderer.on('window:focus-change', listener)
+    return () => ipcRenderer.removeListener('window:focus-change', listener)
+  },
+  openExternal: (url: string) => ipcRenderer.invoke('shell:open-external', url),
+  readClipboardImageDataUrl: () => ipcRenderer.invoke('clipboard:read-image-data-url'),
+  onCaptureFocus: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('capture:focus', listener)
+    return () => ipcRenderer.removeListener('capture:focus', listener)
+  },
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (settings: unknown) => ipcRenderer.invoke('settings:set', settings),
+  getWorkspace: () => ipcRenderer.invoke('workspace:get'),
+  saveWorkspace: (workspace: unknown) => ipcRenderer.invoke('workspace:set', workspace),
+  resetWorkspace: () => ipcRenderer.invoke('workspace:reset'),
+  loadTranslationCache: () => ipcRenderer.invoke('translation:cache-get'),
+  saveTranslationCache: (cache: unknown) => ipcRenderer.invoke('translation:cache-save', cache),
+  clearTranslationCache: () => ipcRenderer.invoke('translation:cache-clear'),
+  translateBatch: (request: unknown) => ipcRenderer.invoke('translation:translate-batch', request),
+  showDueReviewNotification: (payload: { title: string; body: string }) => ipcRenderer.invoke('notification:show-due-review', payload),
+  submitCapture: (payload: unknown) => ipcRenderer.invoke('capture:submit', payload),
+  onCaptureSubmitted: (callback: (payload: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: unknown) => callback(payload)
+    ipcRenderer.on('capture:submitted', listener)
+    return () => ipcRenderer.removeListener('capture:submitted', listener)
+  },
+  onNavigateReviewQueue: (callback: () => void) => {
+    const listener = () => callback()
+    ipcRenderer.on('app:navigate-review-queue', listener)
+    return () => ipcRenderer.removeListener('app:navigate-review-queue', listener)
+  },
+  listCredentials: () => ipcRenderer.invoke('credentials:list'),
+  saveCredential: (providerId: string, apiKey: string) =>
+    ipcRenderer.invoke('credentials:set', providerId, apiKey),
+  deleteCredential: (providerId: string) => ipcRenderer.invoke('credentials:delete', providerId),
+  clearAllCredentials: () => ipcRenderer.invoke('credentials:clear'),
+  getCaptureShortcut: () => ipcRenderer.invoke('shortcut:get'),
+  updateCaptureShortcut: (accelerator: string) =>
+    ipcRenderer.invoke('shortcut:update', accelerator),
+  probeOllama: (baseUrl: string) => ipcRenderer.invoke('ollama:probe', baseUrl),
+  probeProviderModels: (payload: {
+    providerId: string
+    kind: 'openai-compatible' | 'anthropic'
+    baseUrl: string
+  }) => ipcRenderer.invoke('provider:probe-models', payload),
+  getDiagnosticsMeta: () => ipcRenderer.invoke('app:diagnostics-meta'),
+  backendListClusters: () => ipcRenderer.invoke('backend:clusters'),
+  backendListFeeds: () => ipcRenderer.invoke('backend:feeds'),
+  backendSyncFeeds: (urls: string[], source?: BackendFeedSource) => ipcRenderer.invoke('backend:sync-feeds', urls, source),
+  backendCapture: (input: unknown) => ipcRenderer.invoke('backend:capture', input),
+  backendListSnapshots: (topicId?: string) => ipcRenderer.invoke('backend:snapshots', topicId),
+  backendListChanges: (topicId?: string) => ipcRenderer.invoke('backend:changes', topicId),
+  backendProxyImage: (url: string) => ipcRenderer.invoke('backend:proxy-image', url),
+  backendTopicDetail: (topicId: string) => ipcRenderer.invoke('backend:topic-detail', topicId),
+  backendTopicRefresh: (topicId: string, urls: string[]) => ipcRenderer.invoke('backend:topic-refresh', { topicId, urls }),
+  backendDebate: (input: unknown) => ipcRenderer.invoke('backend:debate', input),
+  backendSyncStatus: () => ipcRenderer.invoke('backend:sync-status'),
+  backendDebateRuns: (topicId?: string) => ipcRenderer.invoke('backend:debate-runs', topicId),
+  backendDebateRun: (runId: string) => ipcRenderer.invoke('backend:debate-run', runId),
+  backendSyncAll: (options?: unknown) => ipcRenderer.invoke('backend:sync-all', options),
+  backendSyncAdapter: (adapterId: string) => ipcRenderer.invoke('backend:sync-adapter', adapterId),
+  backendAdapterStatuses: (networkMode?: string) =>
+    ipcRenderer.invoke('backend:adapter-statuses', networkMode),
+  backendChannelItems: (query?: unknown) => ipcRenderer.invoke('backend:channel-items', query),
+  backendChannelPreviews: (query?: unknown) =>
+    ipcRenderer.invoke('backend:channel-previews', query),
+  backendReadArticle: (input: unknown) => ipcRenderer.invoke('backend:read-article', input),
+  backendSearchLocal: (query: unknown) => ipcRenderer.invoke('backend:search-local', query),
+  readerWebOpen: (url: string, bounds: unknown) =>
+    ipcRenderer.invoke('reader-web:open', { url, bounds }),
+  readerWebSetBounds: (bounds: unknown) => ipcRenderer.invoke('reader-web:set-bounds', bounds),
+  readerWebSetVisible: (visible: boolean) => ipcRenderer.invoke('reader-web:set-visible', visible),
+  readerWebClose: () => ipcRenderer.invoke('reader-web:close'),
+  readerWebReload: () => ipcRenderer.invoke('reader-web:reload'),
+  readerWebGoBack: () => ipcRenderer.invoke('reader-web:go-back'),
+  readerWebGoForward: () => ipcRenderer.invoke('reader-web:go-forward'),
+  readerWebClearSession: () => ipcRenderer.invoke('reader-web:clear-session'),
+  onReaderWebState: (callback: (state: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: unknown) => callback(state)
+    ipcRenderer.on('reader-web:state', listener)
+    return () => ipcRenderer.removeListener('reader-web:state', listener)
+  },
+})

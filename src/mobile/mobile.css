@@ -1,0 +1,60 @@
+@layer gn-components {
+  .gn-mobile-shell {
+    min-height: 100dvh;
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+
+  .gn-mobile-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    border-bottom: 1px solid var(--rule);
+    background-color: var(--canvas);
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+
+  .gn-mobile-tabbar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    border-top: 1px solid var(--rule-strong);
+    background-color: var(--sheet);
+    box-shadow: 0 -2px 12px rgba(24, 24, 22, 0.06);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .gn-mobile-main {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .gn-mobile-card {
+    border-radius: var(--r-md);
+    border: 1px solid var(--rule);
+    background-color: var(--sheet);
+    box-shadow: var(--shadow-card);
+  }
+
+  .gn-mobile-sheet {
+    border-top-left-radius: var(--r-xl);
+    border-top-right-radius: var(--r-xl);
+    border: 1px solid var(--rule);
+    background-color: var(--sheet);
+    box-shadow: var(--shadow-popover);
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .gn-mobile-touch {
+    min-height: 44px;
+  }
+
+  .gn-mobile-no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .gn-mobile-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

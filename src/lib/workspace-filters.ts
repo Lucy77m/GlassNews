@@ -1,0 +1,252 @@
+import type {
+  AiEntityTag,
+  CapsuleStatus,
+  PredictionCapsule,
+  TopicCategory,
+  TopicCluster,
+  TopicDomainTheme,
+} from '@/contracts/glassnews'
+import { detectAiCircleMetadata } from './ai-circle'
+import { getDomainTheme } from './cluster-metrics'
+
+export type ViewId = 'realtime' | 'channels' | 'github' | 'watchlist' | 'ai_desk'
+export type AiDeskTab = 'debate' | 'ledger' | 'swarm'
+export type CategoryFilter = TopicCategory
+export type CustomCategoryKey = `custom:${string}`
+export type ActiveCategoryKey = CategoryFilter | CustomCategoryKey
+
+export function isCustomCategoryKey(category: ActiveCategoryKey): category is CustomCategoryKey {
+  return category.startsWith('custom:')
+}
+export type DomainFilter = 'all' | TopicDomainTheme
+
+export const CATEGORY_ORDER: CategoryFilter[] = [
+  'all',
+  'ai',
+  'hot',
+  'tech',
+  'finance',
+  'society',
+  'culture',
+  'sports',
+]
+
+export const CATEGORY_LABELS: Record<CategoryFilter, string> = {
+  all: '全部',
+  ai: 'AI 圈',
+  hot: '综合热榜',
+  tech: '科技与数码',
+  finance: '财经快讯',
+  society: '社会与民生',
+  culture: '文娱与社区',
+  sports: '体育',
+}
+
+export const DOMAIN_LABELS: Record<DomainFilter, string> = {
+  all: '全部领域',
+  ai: 'AI 模型',
+  finance: '产业链财经',
+  governance: '产品与治理',
+  creator: '创作者生态',
+}
+
+export function normalizeViewId(raw: unknown): ViewId {
+  if (raw === 'realtime' || raw === 'channels' || raw === 'github' || raw === 'watchlist' || raw === 'ai_desk') {
+    return raw
+  }
+  if (raw === 'pulse') return 'realtime'
+  if (raw === 'debate' || raw === 'swarm' || raw === 'ledger') return 'ai_desk'
+  return 'realtime'
+}
+
+export function resolveLegacyAiDeskTab(raw: unknown): AiDeskTab {
+  if (raw === 'ledger') return 'ledger'
+  if (raw === 'swarm') return 'swarm'
+  return 'debate'
+}
+
+export function normalizeCategoryFilter(raw: unknown): CategoryFilter {
+  if (
+    raw === 'all' ||
+    raw === 'ai' ||
+    raw === 'hot' ||
+    raw === 'tech' ||
+    raw === 'finance' ||
+    raw === 'society' ||
+    raw === 'sports' ||
+    raw === 'culture'
+  ) {
+    return raw
+  }
+  if (raw === 'governance') return 'society'
+  if (raw === 'creator') return 'culture'
+  return 'all'
+}
+
+export function resolveClusterCategory(cluster: TopicCluster): Exclude<TopicCategory, 'all'> {
+  if (
+    cluster.category === 'ai' ||
+    cluster.category === 'hot' ||
+    cluster.category === 'tech' ||
+    cluster.category === 'finance' ||
+    cluster.category === 'society' ||
+    cluster.category === 'sports' ||
+    cluster.category === 'culture'
+  ) {
+    return cluster.category
+  }
+  const domain = cluster.domainTheme ?? getDomainTheme(cluster).id
+  if (domain === 'ai') return 'tech'
+  if (domain === 'finance') return 'finance'
+  if (domain === 'governance') return 'society'
+  if (domain === 'creator') return 'culture'
+  return 'hot'
+}
+
+export function resolveClusterAiTags(cluster: TopicCluster): AiEntityTag[] {
+  const tags = new Set<AiEntityTag>(cluster.aiTags ?? [])
+  for (const src of cluster.sources) {
+    for (const tag of src.aiTags ?? []) {
+      tags.add(tag)
+    }
+  }
+  if (tags.size === 0) {
+    const text = `${cluster.headline} ${cluster.neutralSummary} ${cluster.sources.map((s) => `${s.title} ${s.excerpt}`).join(' ')}`
+    const detected = detectAiCircleMetadata(text, cluster.category)
+    for (const tag of detected.aiTags) {
+      tags.add(tag)
+    }
+  }
+  return Array.from(tags)
+}
+
+export function isClusterAiCircle(cluster: TopicCluster): boolean {
+  if (cluster.category === 'ai' || cluster.isAiRelated) return true
+  if (cluster.sources.some((s) => s.category === 'ai' || s.isAiRelated)) return true
+  const text = `${cluster.headline} ${cluster.neutralSummary} ${cluster.sources.map((s) => s.title).join(' ')}`
+  return detectAiCircleMetadata(text, cluster.category).isAiRelated
+}
+
+export function filterClustersByCategory(
+  clusters: TopicCluster[],
+  categoryFilter: CategoryFilter,
+): TopicCluster[] {
+  if (categoryFilter === 'all') return clusters
+  if (categoryFilter === 'ai') {
+    return clusters.filter(isClusterAiCircle)
+  }
+  return clusters.filter((c) => resolveClusterCategory(c) === categoryFilter)
+}
+
+export function filterAiClustersBySubtag(
+  clusters: TopicCluster[],
+  subtag: 'all' | AiEntityTag,
+): TopicCluster[] {
+  if (subtag === 'all') return clusters
+  return clusters.filter((c) => resolveClusterAiTags(c).includes(subtag))
+}
+
+export function filterCapsulesByCategory(
+  capsules: PredictionCapsule[],
+  clusters: TopicCluster[],
+  categoryFilter: CategoryFilter,
+): PredictionCapsule[] {
+  if (categoryFilter === 'all') return capsules
+  const matchingClusterIds = new Set(
+    filterClustersByCategory(clusters, categoryFilter).map((c) => c.id),
+  )
+  return capsules.filter((cap) => matchingClusterIds.has(cap.clusterId))
+}
+
+export function applyKeywordFilterToClustersClient(
+  clusters: TopicCluster[],
+  mutedKeywords: string[],
+  boostKeywords: string[],
+): { visible: TopicCluster[]; mutedCount: number } {
+  const muted = mutedKeywords.map((k) => k.trim().toLowerCase()).filter(Boolean)
+  const boost = boostKeywords.map((k) => k.trim().toLowerCase()).filter(Boolean)
+
+  if (muted.length === 0 && boost.length === 0) {
+    return { visible: clusters, mutedCount: 0 }
+  }
+
+  let mutedCount = 0
+  const boostedList: TopicCluster[] = []
+  const normalList: TopicCluster[] = []
+
+  for (const cluster of clusters) {
+    const haystack = [
+      cluster.headline,
+      cluster.neutralSummary,
+      ...cluster.tags,
+      ...cluster.sources.map((s) => `${s.title} ${s.excerpt}`),
+    ]
+      .join(' ')
+      .toLowerCase()
+
+    if (muted.length > 0 && muted.some((kw) => haystack.includes(kw))) {
+      mutedCount += 1
+      continue
+    }
+
+    const isBoosted = boost.length > 0 && boost.some((kw) => haystack.includes(kw))
+    if (isBoosted) {
+      boostedList.push({ ...cluster, boosted: true })
+    } else if (cluster.boosted) {
+      normalList.push({ ...cluster, boosted: false })
+    } else {
+      normalList.push(cluster)
+    }
+  }
+
+  return { visible: [...boostedList, ...normalList], mutedCount }
+}
+
+export type VerificationPayload = {
+  status: Exclude<CapsuleStatus, 'pending'>
+  verificationNote: string
+  evidenceUrls: string[]
+  missedVariables?: string[]
+}
+
+export function filterClustersByDomain(
+  clusters: TopicCluster[],
+  domainFilter: DomainFilter,
+): TopicCluster[] {
+  if (domainFilter === 'all') return clusters
+  return clusters.filter((c) => getDomainTheme(c).id === domainFilter)
+}
+
+export function filterCapsulesByDomain(
+  capsules: PredictionCapsule[],
+  clusters: TopicCluster[],
+  domainFilter: DomainFilter,
+): PredictionCapsule[] {
+  if (domainFilter === 'all') return capsules
+  const matchingClusterIds = new Set(
+    filterClustersByDomain(clusters, domainFilter).map((c) => c.id),
+  )
+  return capsules.filter((cap) => matchingClusterIds.has(cap.clusterId))
+}
+
+export function applyCapsuleVerification(
+  capsules: PredictionCapsule[],
+  id: string,
+  payload: VerificationPayload,
+): PredictionCapsule[] {
+  return capsules.map((item) => {
+    if (item.id !== id) return item
+    return {
+      ...item,
+      status: payload.status,
+      verifiedAt: new Date().toISOString(),
+      snoozedUntil: undefined,
+      verificationNote: payload.verificationNote,
+      evidenceUrls: payload.evidenceUrls.length > 0 ? payload.evidenceUrls : undefined,
+      missedVariables:
+        payload.missedVariables && payload.missedVariables.length > 0
+          ? payload.missedVariables
+          : undefined,
+    }
+  })
+}

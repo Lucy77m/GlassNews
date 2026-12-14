@@ -1,0 +1,288 @@
+import type { NetworkMode, Platform, TopicCategory } from '@/contracts/glassnews'
+import type {
+  DeepLTier,
+  TranslationDisplayMode,
+  TranslationEngineKind,
+  TranslationStyle,
+  TranslationTargetLang,
+} from '@/contracts/translation'
+import type { CategoryFilter, ViewId } from '@/lib/workspace-filters'
+import type { PaperThemeId } from '@/styles/palette'
+
+export type { PaperThemeId } from '@/styles/palette'
+
+export type SettingsSectionId =
+  | 'appearance'
+  | 'reading'
+  | 'byok'
+  | 'sources'
+  | 'shortcuts'
+  | 'diagnostics'
+
+export type ProviderKind = 'openai-compatible' | 'anthropic' | 'ollama'
+
+export interface ModelProviderConfig {
+  id: string
+  name: string
+  kind: ProviderKind
+  baseUrl: string
+  models: string[]
+  enabled: boolean
+}
+
+export type SlotKey =
+  | 'clusterModel'
+  | 'translateModel'
+  | 'fastDebateModel'
+  | 'swarmAgentModel'
+  | 'reportModel'
+
+export type ReadingPresetId = 'deep-reading' | 'high-density' | 'presentation'
+
+export type AdapterCatalogItem = {
+  id: Platform
+  label: string
+  networkTier: NetworkMode
+  defaultCategory: Exclude<TopicCategory, 'all'>
+  defaultEnabled: boolean
+  hasFullText: boolean
+}
+
+export type CNAdapterCatalogItem = AdapterCatalogItem
+
+export const CN_ADAPTER_CATALOG: AdapterCatalogItem[] = [
+  { id: 'cls', label: '财联社', networkTier: 'cn-direct', defaultCategory: 'finance', defaultEnabled: true, hasFullText: true },
+  { id: 'thepaper', label: '澎湃新闻', networkTier: 'cn-direct', defaultCategory: 'society', defaultEnabled: true, hasFullText: true },
+  { id: 'zhihu', label: '知乎热榜', networkTier: 'cn-direct', defaultCategory: 'hot', defaultEnabled: true, hasFullText: false },
+  { id: 'weibo', label: '微博热搜', networkTier: 'cn-direct', defaultCategory: 'hot', defaultEnabled: true, hasFullText: false },
+  { id: 'baidu', label: '百度热搜', networkTier: 'cn-direct', defaultCategory: 'hot', defaultEnabled: true, hasFullText: false },
+  { id: 'toutiao', label: '今日头条', networkTier: 'cn-direct', defaultCategory: 'hot', defaultEnabled: true, hasFullText: false },
+  { id: 'bilibili', label: 'B站热门', networkTier: 'cn-direct', defaultCategory: 'culture', defaultEnabled: true, hasFullText: false },
+  { id: 'douyin', label: '抖音热点', networkTier: 'cn-direct', defaultCategory: 'hot', defaultEnabled: true, hasFullText: false },
+  { id: 'ithome', label: 'IT之家', networkTier: 'cn-direct', defaultCategory: 'tech', defaultEnabled: true, hasFullText: true },
+  { id: 'sspai', label: '少数派', networkTier: 'cn-direct', defaultCategory: 'tech', defaultEnabled: true, hasFullText: true },
+  { id: 'juejin', label: '稀土掘金', networkTier: 'cn-direct', defaultCategory: 'tech', defaultEnabled: true, hasFullText: true },
+  { id: 'qbitai', label: '量子位', networkTier: 'cn-direct', defaultCategory: 'ai', defaultEnabled: true, hasFullText: true },
+  { id: 'aibase', label: 'AIbase 快讯', networkTier: 'cn-direct', defaultCategory: 'ai', defaultEnabled: true, hasFullText: true },
+  { id: 'wallstreetcn', label: '华尔街见闻', networkTier: 'cn-direct', defaultCategory: 'finance', defaultEnabled: true, hasFullText: true },
+  { id: 'qqnews', label: '腾讯新闻', networkTier: 'cn-direct', defaultCategory: 'society', defaultEnabled: true, hasFullText: true },
+  { id: 'netease', label: '网易新闻', networkTier: 'cn-direct', defaultCategory: 'society', defaultEnabled: true, hasFullText: true },
+  { id: 'kr36', label: '36氪快讯', networkTier: 'cn-direct', defaultCategory: 'tech', defaultEnabled: true, hasFullText: true },
+  { id: 'jin10', label: '金十数据', networkTier: 'cn-direct', defaultCategory: 'finance', defaultEnabled: true, hasFullText: true },
+  { id: 'gelonghui', label: '格隆汇', networkTier: 'cn-direct', defaultCategory: 'finance', defaultEnabled: false, hasFullText: true },
+  { id: 'eastmoney', label: '东方财富', networkTier: 'cn-direct', defaultCategory: 'finance', defaultEnabled: false, hasFullText: true },
+  { id: 'ifeng', label: '凤凰网', networkTier: 'cn-direct', defaultCategory: 'society', defaultEnabled: true, hasFullText: true },
+  { id: 'chinanews', label: '中新网', networkTier: 'cn-direct', defaultCategory: 'society', defaultEnabled: false, hasFullText: true },
+  { id: 'v2ex', label: 'V2EX', networkTier: 'cn-direct', defaultCategory: 'tech', defaultEnabled: false, hasFullText: true },
+  { id: 'geekpark', label: '极客公园', networkTier: 'cn-direct', defaultCategory: 'tech', defaultEnabled: false, hasFullText: true },
+  { id: 'tieba', label: '百度贴吧', networkTier: 'cn-direct', defaultCategory: 'culture', defaultEnabled: true, hasFullText: false },
+  { id: 'dongqiudi', label: '懂球帝', networkTier: 'cn-direct', defaultCategory: 'sports', defaultEnabled: true, hasFullText: true },
+  { id: 'hupu', label: '虎扑步行街', networkTier: 'cn-direct', defaultCategory: 'sports', defaultEnabled: true, hasFullText: true },
+  { id: 'smzdm', label: '什么值得买', networkTier: 'cn-direct', defaultCategory: 'culture', defaultEnabled: false, hasFullText: true },
+]
+
+export const GLOBAL_ADAPTER_CATALOG: AdapterCatalogItem[] = [
+  { id: 'googletrends', label: 'Google Trends US', networkTier: 'global', defaultCategory: 'hot', defaultEnabled: true, hasFullText: false },
+  { id: 'hn', label: 'Hacker News', networkTier: 'global', defaultCategory: 'tech', defaultEnabled: true, hasFullText: true },
+  { id: 'github', label: 'GitHub Trending', networkTier: 'global', defaultCategory: 'tech', defaultEnabled: true, hasFullText: true },
+  { id: 'producthunt', label: 'Product Hunt', networkTier: 'global', defaultCategory: 'tech', defaultEnabled: true, hasFullText: false },
+  { id: 'anthropic', label: 'Anthropic News', networkTier: 'global', defaultCategory: 'ai', defaultEnabled: true, hasFullText: true },
+]
+
+export const ALL_ADAPTER_CATALOG: AdapterCatalogItem[] = [
+  ...CN_ADAPTER_CATALOG,
+  ...GLOBAL_ADAPTER_CATALOG,
+]
+
+export interface GlobalRssPreset {
+  id: string
+  label: string
+  url: string
+  category: Exclude<TopicCategory, 'all'>
+  enabled: boolean
+}
+
+export type RssPreset = GlobalRssPreset
+
+export type SourcePlatformKey =
+  | 'weibo'
+  | 'zhihu'
+  | 'bilibili'
+  | 'cls'
+  | 'x'
+  | 'reddit'
+  | 'hn'
+  | 'rss'
+
+export type BuiltInCategoryId = Exclude<TopicCategory, 'all'>
+
+export interface CustomTopicRule {
+  id: string
+  label: string
+  keywords: string[]
+  excludeKeywords?: string[]
+  scope: 'all' | BuiltInCategoryId
+  promotedToSidebar: boolean
+  createdAt: string
+}
+
+export interface NavigationSettings {
+  categoryOrder: string[]
+  pinnedCategories: string[]
+  customTopics: CustomTopicRule[]
+  hiddenBuiltInSubtags: Record<string, string[]>
+  /** 频道置顶键：`adapter:<platform>` 或 `rss:<label>`，报摊与左栏目录共用。 */
+  pinnedChannels: string[]
+  /** true 代表已完成首次预置顶；用户清空后不再重复灌入。 */
+  pinnedChannelsSeeded?: boolean
+}
+
+export type DesktopSettingsV1 = SettingsV1<'heat' | 'latest' | 'gap'>
+
+// The frozen mobile view only supports the original two sort modes.
+export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'gap'> {
+  version: 1
+  appearance: {
+    paperTheme: PaperThemeId
+    sansFont: 'inter' | 'system-sans'
+    serifFont: 'newsreader' | 'system-serif' | 'same-as-sans'
+    fontScale: 0.92 | 1 | 1.08 | 1.18
+    bodyLeading: 1.6 | 1.7 | 1.85
+    measureCh: 60 | 66 | 72
+    density: 'compact' | 'standard' | 'relaxed'
+    sidebarDefault: 'expanded' | 'collapsed' | 'remember'
+    rightRailDefault: 'expanded' | 'collapsed' | 'remember'
+    startupView: 'realtime' | 'last'
+  }
+  reminders: {
+    inAppDueBanner: boolean
+    desktopNotifications: boolean
+    notifyOnStartup: boolean
+    onlyPinnedTopics: boolean
+    mutedUntil: string
+  }
+  reading: {
+    defaultLens: 'dual' | 'cn' | 'en' | 'facts'
+    liveWireSort: Sort
+    defaultDomain: CategoryFilter | 'last'
+    swarmStepHour: 6 | 12
+    autoWebViewOnFallback: boolean
+  }
+  translation: {
+    engineMigrationVersion?: number
+    engine: TranslationEngineKind
+    targetLang: TranslationTargetLang
+    displayMode: TranslationDisplayMode
+    style: TranslationStyle
+    autoTranslateOnOpen: boolean
+    autoTranslateListTitles: boolean
+    includeInMarkdownExport: boolean
+    deeplTier: DeepLTier
+    customGlossary: string
+  }
+  export: {
+    defaultFormat: 'poster' | 'markdown'
+    posterScale: 2 | 3
+    includeSourceFooter: boolean
+    filenameTemplate: string
+  }
+  byok: {
+    catalogVersion: number
+    providers: ModelProviderConfig[]
+    slots: Record<SlotKey, { providerId: string; model: string }>
+    debateMaxRounds: 2 | 3
+    swarmTokenBudget: number
+  }
+  sources: {
+    rssCatalogVersion?: number
+    networkMode: NetworkMode
+    enabledAdapters: Record<string, boolean>
+    enabledPlatforms: Record<SourcePlatformKey, boolean>
+    refreshIntervalMin: 0 | 30 | 60
+    externalRsshubUrl: string
+    cnRssPresets: RssPreset[]
+    globalRssPresets: GlobalRssPreset[]
+    customRssUrls: string[]
+    mutedKeywords: string[]
+    boostKeywords: string[]
+    customProxyUrl: string
+    clusterSensitivity: 'conservative' | 'balanced' | 'sensitive'
+  }
+  shortcuts: {
+    globalCapture: string
+  }
+  motion: {
+    mode: 'system' | 'off'
+  }
+  navigation: NavigationSettings
+  sessionMemory: {
+    lastView: ViewId
+    lastCustomTopicId?: string
+    lastDomain: CategoryFilter
+    lastSidebarCollapsed: boolean
+    lastRightRailCollapsed: boolean
+  }
+}
+
+export type ReadingPreset = {
+  id: ReadingPresetId
+  label: string
+  subtitle: string
+  patch: Pick<
+    SettingsV1['appearance'],
+    'sansFont' | 'serifFont' | 'fontScale' | 'bodyLeading' | 'measureCh' | 'density'
+  >
+}
+
+export const READING_PRESETS: ReadingPreset[] = [
+  {
+    id: 'deep-reading',
+    label: '长文精读',
+    subtitle: '衬线混排 · 108% · 舒展',
+    patch: {
+      sansFont: 'inter',
+      serifFont: 'newsreader',
+      fontScale: 1.08,
+      bodyLeading: 1.85,
+      measureCh: 66,
+      density: 'relaxed',
+    },
+  },
+  {
+    id: 'high-density',
+    label: '高密扫描',
+    subtitle: '瑞士无衬线 · 92% · 紧凑',
+    patch: {
+      sansFont: 'inter',
+      serifFont: 'same-as-sans',
+      fontScale: 0.92,
+      bodyLeading: 1.6,
+      measureCh: 72,
+      density: 'compact',
+    },
+  },
+  {
+    id: 'presentation',
+    label: '投影演示',
+    subtitle: '衬线混排 · 118% · 大字',
+    patch: {
+      sansFont: 'inter',
+      serifFont: 'newsreader',
+      fontScale: 1.18,
+      bodyLeading: 1.7,
+      measureCh: 60,
+      density: 'relaxed',
+    },
+  },
+]
+
+export const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; label: string }> = [
+  { id: 'appearance', label: '版面与排版' },
+  { id: 'reading', label: '阅读与导出' },
+  { id: 'byok', label: '模型配置' },
+  { id: 'sources', label: '信源管理' },
+  { id: 'shortcuts', label: '快捷键' },
+  { id: 'diagnostics', label: '高级与诊断' },
+]
+
+export const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+G'

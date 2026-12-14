@@ -1,0 +1,107 @@
+export interface DesktopCredentialSummary {
+  configured: boolean
+  masked: string
+  updatedAt: string
+  storage: 'safeStorage' | 'unavailable'
+}
+
+export interface DesktopOllamaProbeResult {
+  ok: boolean
+  models: string[]
+  latencyMs: number
+  error?: string
+}
+
+export interface DesktopModelProbeResult {
+  ok: boolean
+  models: string[]
+  latencyMs: number
+  error?: string
+}
+
+export interface DesktopModelProbePayload {
+  providerId: string
+  kind: 'openai-compatible' | 'anthropic'
+  baseUrl: string
+}
+
+export interface DesktopDiagnosticsMeta {
+  appVersion: string
+  electronVersion: string
+  chromeVersion: string
+  nodeVersion: string
+  platform: string
+  safeStorageAvailable: boolean
+  settingsFileReady: boolean
+}
+
+import type { BackendCaptureInput, BackendCaptureResult, BackendDebateRun, BackendSyncResult, BackendSyncStatus, FeedSubscription, ReaderWebBounds, ReaderWebState } from './contracts/backend'
+import type { TopicCluster } from './contracts/glassnews'
+
+interface GlassNewsDesktopApi {
+  platform: string
+  openCapture: () => Promise<void>
+  closeCapture: () => Promise<void>
+  minimize: () => Promise<void>
+  toggleMaximize?: () => Promise<boolean>
+  isMaximized?: () => Promise<boolean>
+  close: () => Promise<void>
+  onMaximizedChange?: (callback: (maximized: boolean) => void) => () => void
+  onFocusChange?: (callback: (focused: boolean) => void) => () => void
+  openExternal: (url: string) => Promise<boolean>
+  readClipboardImageDataUrl: () => Promise<string | null>
+  onCaptureFocus: (callback: () => void) => () => void
+  getSettings: () => Promise<unknown>
+  saveSettings: (settings: unknown) => Promise<boolean>
+  getWorkspace?: () => Promise<unknown>
+  saveWorkspace?: (workspace: unknown) => Promise<boolean>
+  resetWorkspace?: () => Promise<boolean>
+  loadTranslationCache?: () => Promise<unknown>
+  saveTranslationCache?: (cache: unknown) => Promise<boolean>
+  clearTranslationCache?: () => Promise<boolean>
+  translateBatch?: (request: unknown) => Promise<unknown>
+  showDueReviewNotification?: (payload: { title: string; body: string }) => Promise<boolean>
+  submitCapture?: (payload: unknown) => Promise<boolean>
+  onCaptureSubmitted?: (callback: (payload: unknown) => void) => () => void
+  onNavigateReviewQueue?: (callback: () => void) => () => void
+  listCredentials: () => Promise<Record<string, DesktopCredentialSummary>>
+  saveCredential: (
+    providerId: string,
+    apiKey: string,
+  ) => Promise<{ ok: true; summary: DesktopCredentialSummary } | { ok: false; error: string }>
+  deleteCredential: (providerId: string) => Promise<{ ok: boolean }>
+  clearAllCredentials: () => Promise<{ ok: boolean }>
+  getCaptureShortcut: () => Promise<string>
+  updateCaptureShortcut: (
+    accelerator: string,
+  ) => Promise<{ ok: boolean; activeAccelerator: string; error?: string }>
+  probeOllama: (baseUrl: string) => Promise<DesktopOllamaProbeResult>
+  probeProviderModels?: (payload: DesktopModelProbePayload) => Promise<DesktopModelProbeResult>
+  getDiagnosticsMeta: () => Promise<DesktopDiagnosticsMeta>
+  backendListClusters?: () => Promise<TopicCluster[]>
+  backendListFeeds?: () => Promise<FeedSubscription[]>
+  backendSyncFeeds?: (urls: string[]) => Promise<BackendSyncResult[]>
+  backendCapture?: (input: BackendCaptureInput) => Promise<BackendCaptureResult>
+  backendListSnapshots?: (topicId?: string) => Promise<import('./contracts/backend').BackendSnapshotRecord[]>
+  backendListChanges?: (topicId?: string) => Promise<import('./contracts/backend').BackendChangeRecord[]>
+  backendProxyImage?: (url: string) => Promise<import('./contracts/backend').BackendImageProxyResult>
+  backendTopicDetail?: (topicId: string) => Promise<import('./contracts/backend').BackendTopicDetail | null>
+  backendTopicRefresh?: (topicId: string, urls: string[]) => Promise<import('./contracts/backend').BackendTopicRefreshResult>
+  backendDebate?: (input: import('./contracts/backend').BackendDebateInput) => Promise<import('./contracts/backend').BackendDebateResult>
+  backendSyncStatus?: () => Promise<BackendSyncStatus[]>
+  backendDebateRuns?: (topicId?: string) => Promise<BackendDebateRun[]>
+  backendDebateRun?: (runId: string) => Promise<BackendDebateRun | null>
+  readerWebOpen?: (url: string, bounds: ReaderWebBounds) => Promise<ReaderWebState>
+  readerWebSetBounds?: (bounds: ReaderWebBounds) => Promise<boolean>
+  readerWebSetVisible?: (visible: boolean) => Promise<boolean>
+  readerWebClose?: () => Promise<boolean>
+  readerWebReload?: () => Promise<boolean>
+  readerWebGoBack?: () => Promise<boolean>
+  readerWebGoForward?: () => Promise<boolean>
+  readerWebClearSession?: () => Promise<boolean>
+  onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
+}
+
+interface Window {
+  glassNewsDesktop?: GlassNewsDesktopApi
+}

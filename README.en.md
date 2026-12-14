@@ -1,88 +1,93 @@
 # GlassNews
 
-> **A calm, bright, editorial-grade desktop workspace that turns fragmented CN + EN internet chatter into a coherent daily pulse — with fast Red-Blue AI debate, interactive swarm simulation, and a self-verifying prediction ledger.**
+> **A Zero-AI First, local-first bright broadsheet desktop reader for free real-time trending news — featuring 65/35 editorial clustering, a clean built-in local article reader, and optional BYOK AI debate only when you want deeper analysis.**
 
 中文说明：[README.md](README.md)
 
-## Why GlassNews
+## Why GlassNews (Zero-AI First)
 
-Most open-source "intelligence dashboards" look like dark, neon-drenched cyberpunk war rooms or overwhelming walls of raw hotlists. **GlassNews** takes the opposite path — an MIT-licensed, **100% Local-First + BYOK** desktop application designed to feel as serene as a modern digital magazine:
+Most trending-news aggregators dump dozens of noisy columns onto a screen, while AI news tools lock basic aggregation behind mandatory API keys. **GlassNews** restores the right hierarchy — an MIT-licensed, **100% Local-First + Zero-AI First** desktop reader:
 
-- **Bright Editorial UI + Physical Liquid Glass**: Inspired by clean desktop readers (`RSSNext/Folo` pacing) and Apple-style editorial clarity. Physical WebGL2 refraction ([bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)) is reserved strictly for floating navigation tabs, primary action buttons, and confirmation sliders — keeping reading surfaces crisp and glare-free.
-- **Cross-Platform & CN/EN Stance Contrast**: Instead of dumping 10 disconnected feeds, GlassNews clusters the same breaking story across Chinese platforms (Weibo, Zhihu, Bilibili, finance wires) and English platforms (X, Reddit, Hacker News) so you can see the **stance and temperature gap** side by side.
-- **Dual-Mode Simulation Engine**:
-  - **Fast Mode — Red-Blue Debate (~15s)**: 4–6 specialized AI observers argue from anchored source facts before producing consensus, divergence points, and 72-hour watch signals.
-  - **Deep Mode — Swarm Sandbox**: Unlocked deliberately via a `GlassSlideToConfirm` gesture; inject custom *What-If* shocks, watch cohort sentiment shift across time steps, and interview any simulated persona directly.
-- **Accountability via Prediction Ledger**: Every simulation records falsifiable *Time Capsule* claims. When due, GlassNews fetches fresh real-world outcomes to score accuracy and surface blind spots.
+- **Free Real-Time Hotlists & News Out of the Box**: Zero sign-up, zero API keys, and zero manual RSS setup required. Launches straight into live trending feeds cached in local SQLite, with zero-AI topic clustering, 6 general news categories, instant `Ctrl+K` local search, and keyword mute/boost rules.
+- **Broadsheet Editorial UI + Restrained Liquid Glass**: Built on a collapsible `220/56px` sidebar, `44px` frameless titlebar, a unified `65% / 35%` vertical hairline grid, and 4 bright mineral paper themes. WebGL2 refraction ([bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)) is strictly capped (`≤ 8` active hosts per viewport) on focal chrome so reading surfaces remain crisp and matte.
+- **Built-in Clean Local Reader + One-Click Original Link**: Read distraction-free articles extracted locally via `@mozilla/readability` + `linkedom` (stored offline in SQLite as safe structured blocks with proxied images), or jump straight to the original page in your browser.
+- **Dual Network Modes (`CN-Direct` First → `Global` Toggle)**: Locks in 100% reliable China-direct public sources first, then adds an explicit **Global** mode toggle (Hacker News, Reddit, GitHub Trending, Product Hunt, and official RSS) that automatically lights up **CN vs EN Perspective Contrast**.
+- **Optional On-Demand AI Desk**: Never nags for API keys while browsing news. When a story deserves deeper scrutiny, send its real anchored sources into the **AI Desk** for multi-perspective debate and calibration-tracked predictions using your own OpenAI-compatible key or local Ollama.
 
-## Core Views & v1 Highlights
+## Core Views (Scheme B `4+1`)
 
-| Module | Purpose | Signature Experience |
+| Module | Core Responsibility | Signature Experience (the first four work without AI) |
 | :--- | :--- | :--- |
-| **1. Pulse** | Bilingual topic clustering home | Magazine-style topic cards, **CN vs EN stance spectrum bar**, subtle 24h momentum sparkline, `GlassActionButton` trigger |
-| **2. Debate** | Fast adversarial analysis (~15s) | Source-anchored fact timeline + multi-observer cards + 3-column Verdict (Consensus / Divergence / 72h Watch Signals) |
-| **3. Swarm** | Deep multi-agent sandbox | `GlassSlideToConfirm` launch + What-If variable chips + light cohort cluster canvas + direct persona interview drawer |
-| **4. Ledger** | Post-hoc fact verification | Auto-captured falsifiable predictions, scheduled/manual outcome checks, hit-rate & blind-spot retrospective |
-| **v1 Desktop Extras** | Daily power-user workflow | **Global Hotkey Mini Glass Capture** (paste any URL/text to analyze); **One-click Magazine PNG Poster & Obsidian Markdown Export** |
+| **1. Live Pulse** *(Default)* | 65% editorial front page + 35% live wire | Zero-AI multi-source topic clustering, adaptive perspective contrast (CN vs EN unlocked in Global mode), real refresh, keyword mute/boost |
+| **2. Platforms & Channels** | Newsstand, 35% single-source list and 65% local reader | Pin channels, open articles from headline previews, and refresh individual sources and RSS feeds |
+| **3. GitHub Explorer** | Rankings, repository search and reading | Bilingual READMEs, Releases, local Star snapshots and release alerts |
+| **4. Watchlist & Saved** | Ongoing topic tracking and read later | Topic tracking lifecycle, snapshot change logs, and saved offline articles |
+| **5. AI Desk** *(Optional)* | AI Debate and Prediction Ledger | Five-perspective `[S#]`-cited debate and a 45° calibration chart |
+| **Desktop Extras** | Power-user capture & export | Global `Ctrl/Cmd + Shift + G` glass quick-capture window, 2×/3× DPI broadsheet PNG poster & Markdown export |
 
 ## What GlassNews Does / Does Not Do
 
 **Does:**
-- Runs 100% locally with SQLite persistence and BYOK (any OpenAI-compatible API key + local Ollama), supporting separate model routing for Fast Debate vs Deep Swarm.
-- Enforces a strict **MIT License Firewall**: integrates/remixes only permissive (MIT / Apache-2.0) projects while strictly isolating GPL/AGPL codebases and banned/discontinued scrapers.
-- Grounds analytical claims in cited `SourceItem` anchors and clearly labels synthetic simulation outputs.
+- Runs as a single **Electron main-process TypeScript stack (`node:sqlite` + Electron `net.fetch`)** with zero Python runtime dependency and automatic system proxy support.
+- Enforces an **MIT License Firewall**: integrates only permissive MIT / Apache-2.0 / ISC dependencies and compliant public endpoints — never bundling GPL/AGPL code or login-wall-bypass scrapers.
+- Keeps real news strictly separated from optional AI commentary, grounding AI claims in real `SourceItem` IDs and URLs.
 
 **Does Not:**
-- Does NOT adopt dark neon war-room aesthetics or spend v1 bandwidth on a dark theme.
-- Does NOT require cloud accounts, sign-in, telemetry, or third-party key hosting.
-- Does NOT plaster heavy WebGL refraction across scrollable reading lists (preventing GPU frame drops and CORS canvas tainting).
+- Does NOT require API keys or Ollama to fetch, cluster, categorize, search, or read news; does NOT silently fall back to hardcoded fake news in production.
+- Does NOT use dark neon war-room aesthetics or spend v1 bandwidth on a dark theme.
+- Does NOT ship cloud accounts, telemetry, or invasive anti-bot scrapers for login-walled sites (Weibo uses public hotlists only; X/Twitter is supported only via user-supplied external RSSHub or Quick Capture).
 
 ## Architecture Overview
 
 ```mermaid
 flowchart TD
-    subgraph Desktop["GlassNews Desktop Client (Bright Editorial UI + Liquid Glass Chrome)"]
-        V1["Pulse - CN/EN Clustering and Stance Contrast"]
-        V2["Debate - Fast 15s Source-Anchored Round Table"]
-        V3["Swarm - Deep Sandbox with What-If and Persona Interview"]
-        V4["Ledger - Time-Capsule Claims and Auto Verification"]
-        QC["Global Hotkey Mini Glass Capture Window"]
-        EX["Magazine Poster PNG and Obsidian Markdown Export"]
+    subgraph Desktop["GlassNews Desktop Client (Electron + Bright Broadsheet + Scheme B 4+1)"]
+        V1["1. Live Pulse - 65% Editorial Lead + 35% Real-Time Wire"]
+        V2["2. Platforms & Channels - 35% Ranked Feeds + 65% Local Article Reader"]
+        V3["3. GitHub Explorer - Rankings, Repository Reading and Local Tracking"]
+        V4["4. Watchlist & Saved - Change Tracking + Read Later"]
+        V5["5. AI Desk (Optional) - Multi-Perspective Debate + Calibration Ledger"]
     end
 
-    subgraph Contract["Language-Agnostic API and IPC Contract Layer (Mocked in Milestone 1)"]
-        API["Unified JSON Schema Contracts + Local CORS Image Proxy"]
+    subgraph Engine["Electron Main-Process Single Stack (TS + node:sqlite + Electron net.fetch)"]
+        NET["Dual Network Mode Router (CN-Direct <-> Global)"]
+        ADP["MIT newsnow-style Free Source Adapters (Per-Source Isolation)"]
+        CLU["Zero-AI Clustering + 8 Categories + Keyword Mute/Boost"]
+        RDR["Local Article Reader (@mozilla/readability + linkedom + Image Proxy)"]
+        DB["Local SQLite (WAL) Persistence & Search"]
+        BYOK["Optional BYOK / Ollama Router (safeStorage Encrypted)"]
     end
 
-    subgraph Engine["Local Backend Engine (Language TBD: Python / Node / Go)"]
-        COL["Compliant Collectors (newsnow MIT patterns + optional external RSSHub)"]
-        CLU["Cross-Lingual Clustering and Temperature Contrast"]
-        DUAL["Dual-Mode Orchestrator (BYOK + Ollama)"]
-        MEM["Local SQLite + Lightweight Temporal Entity History"]
-    end
-
-    Desktop --> Contract
-    Contract --> Engine
+    Desktop --> Engine
+    NET --> ADP --> CLU --> DB
+    ADP --> RDR --> DB
+    V5 -.-> BYOK -.-> DB
 ```
 
-## Documentation Index
+## Quick Start
 
-GlassNews is currently in **Phase 0 (Docs-First Blueprint & Contract Design)**:
+```bash
+pnpm install
+pnpm dev        # Launch Electron desktop window
+pnpm typecheck  # TypeScript check
+pnpm build      # Build main / preload / renderer bundles
+pnpm test       # Run Vitest unit tests
+```
 
-- [AGENTS.md](AGENTS.md) — Agent collaboration rules, cold-start order & compliance guardrails
-- [plans/SPEC.md](plans/SPEC.md) — Frozen specification, Milestone 1 golden vertical slice, negative examples & acceptance bar
-- [plans/CURRENT.md](plans/CURRENT.md) — Current stage status, verified toolchain findings & next handoff
-- **[docs/DESIGN.md](docs/DESIGN.md)** — **All-in-one Master Design Document (in Chinese: overview, reference repos, UX, architecture & roadmap)**
-- [docs/product-spec.md](docs/product-spec.md) — Detailed UX spec for all 4 views, v1 desktop highlights & v1.5+ backlog
-- [docs/ui-design-system.md](docs/ui-design-system.md) — Bright editorial design tokens & `bilalgursen/liquid-glass` usage/perf/CORS rules
-- [docs/system-architecture.md](docs/system-architecture.md) — Local-First + BYOK architecture, JSON data contracts & stack decision matrix
-- [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md) — Upstream open-source inventory & MIT/Apache vs GPL/AGPL license firewall
-- [docs/roadmap.md](docs/roadmap.md) — Phased execution roadmap from Phase 0 to Milestone 5
+## Current Status & Documentation Index
 
-## Status & Next Step
+Stage R6 delivered the secondary filter scrollbar, the channel newsstand, and GitHub Explorer. The [current stage record](plans/CURRENT.md) links to desktop verification at both window sizes.
 
-- **Phase 0 (Complete)**: Project skeleton, governance, bilingual READMEs, frozen `SPEC`, and full design/contract docs established.
-- **Milestone 1 (Next — Golden Vertical Slice)**: Choose the desktop shell and build the **full 4-view light-mode interactive UI prototype** driven by contracted Mock fixtures and real `bilalgursen/liquid-glass` WebGL2 controls before wiring live collectors and LLM backends.
+- [AGENTS.md](AGENTS.md) — Cold-start order, Zero-AI First guardrails & 2026-12-14 anti-drift lessons
+- [plans/SPEC.md](plans/SPEC.md) — Frozen specification, R1+R2 core acceptance bar & negative examples
+- [plans/CURRENT.md](plans/CURRENT.md) — Current stage status, locked decisions & next handoff
+- **[docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md) — Active Implementation Blueprint (Stages R1–R4, in Chinese)**
+- **[docs/DESIGN.md](docs/DESIGN.md) — Master Design Document (in Chinese)**
+- [docs/product-spec.md](docs/product-spec.md) — Scheme B `4+1` UX spec, built-in local reader & dual network modes
+- [docs/ui-design-system.md](docs/ui-design-system.md) — Bright editorial design tokens & `bilalgursen/liquid-glass` guardrails
+- [docs/system-architecture.md](docs/system-architecture.md) — Electron TS single-stack architecture, SQLite contracts & optional BYOK
+- [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md) — Upstream open-source inventory & MIT license firewall
+- [docs/roadmap.md](docs/roadmap.md) — Historical baseline & R0–R5 reset roadmap
 
 ## License
 

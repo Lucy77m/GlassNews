@@ -1,0 +1,20 @@
+import '@fontsource/inter/400.css'
+import '@fontsource/inter/500.css'
+import '@fontsource/inter/600.css'
+import '@fontsource/inter/700.css'
+import '@fontsource/newsreader/500.css'
+import '@fontsource/newsreader/600.css'
+import '@fontsource/newsreader/700.css'
+import '@fontsource/newsreader/500-italic.css'
+import './styles/globals.css'
+
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import App from './app/App'
+import { ErrorBoundary } from './components/common/ErrorBoundary'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ErrorBoundary scope="应用"><App /></ErrorBoundary>
+  </StrictMode>,
+)

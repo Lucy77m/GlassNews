@@ -1,0 +1,330 @@
+import type { NetworkMode, Platform, SourceItem, TopicCategory, TopicCluster } from './glassnews'
+import type { TopicChangeKind, TopicSnapshotTrigger } from './workspace'
+
+export interface FeedSubscription {
+  itemCount?: number
+  id: string
+  url: string
+  title?: string
+  enabled: boolean
+  lastSyncedAt?: string
+  lastError?: string
+}
+
+export interface BackendSyncResult {
+  ok: boolean
+  feedId?: string
+  imported: number
+  updated: number
+  clusters: number
+  error?: string
+}
+
+export interface BackendFeedSource {
+  sourceLabel: string
+  category: Exclude<TopicCategory, 'all'>
+  networkTier: NetworkMode
+}
+
+export interface BackendSnapshotRecord {
+  id: string
+  topicId: string
+  trigger: TopicSnapshotTrigger | 'feed_sync'
+  createdAt: string
+  heatIndex: number
+  temperatureGapScore: number
+  cnSentimentAvg: number
+  enSentimentAvg: number
+  sourceIds: string[]
+  dominantNarrative: string
+}
+
+export interface BackendChangeRecord {
+  id: string
+  topicId: string
+  fromSnapshotId: string
+  toSnapshotId: string
+  kind: TopicChangeKind
+  summary: string
+  beforeValue?: string
+  afterValue?: string
+  magnitude?: number
+  direction?: 'up' | 'down' | 'stable' | 'reversed'
+  sourceIds: string[]
+  evidenceQuality: 'anchored' | 'insufficient'
+  createdAt: string
+  readAt?: string
+}
+
+export interface BackendTopicDetail {
+  cluster: TopicCluster
+  snapshots: BackendSnapshotRecord[]
+  changes: BackendChangeRecord[]
+}
+
+export interface BackendTopicRefreshResult {
+  ok: boolean
+  detail?: BackendTopicDetail
+  syncResults: BackendSyncResult[]
+  error?: string
+}
+
+export interface BackendImageProxyResult {
+  ok: boolean
+  dataUrl?: string
+  contentType?: string
+  error?: string
+}
+
+export interface BackendDebateInput {
+  clusterId: string
+  providerId: string
+  baseUrl: string
+  model: string
+  kind: 'openai-compatible' | 'anthropic' | 'ollama'
+  maxRounds: 2 | 3
+}
+
+export interface BackendDebateResult {
+  ok: boolean
+  runId?: string
+  status?: 'completed' | 'failed'
+  modelUsed?: string
+  durationMs?: number
+  clusterId?: string
+  output?: {
+    messages: Array<{ observerRole: string; observerName: string; stanceTag: string; content: string; citedSourceIds: string[]; round: number }>
+    consensus: string[]
+    coreDivergences: string[]
+    branches72h: Array<{ title: string; probabilityRange: string; triggerSignal: string; outcomeSummary: string }>
+  }
+  error?: string
+  errorCode?: BackendErrorCode
+}
+
+export type BackendErrorCode =
+  | 'feed_invalid'
+  | 'feed_network'
+  | 'feed_timeout'
+  | 'feed_parse'
+  | 'topic_missing'
+  | 'credential_missing'
+  | 'provider_request'
+  | 'provider_timeout'
+  | 'invalid_json'
+  | 'invalid_citation'
+
+export interface BackendDebateRun {
+  id: string
+  topicId: string
+  providerId: string
+  providerKind: BackendDebateInput['kind']
+  model: string
+  status: 'running' | 'completed' | 'failed'
+  startedAt: string
+  completedAt?: string
+  durationMs?: number
+  output?: BackendDebateResult['output']
+  errorCode?: BackendErrorCode
+  errorMessage?: string
+}
+
+export interface BackendSyncStatus {
+  feedId: string
+  url: string
+  lastSyncedAt?: string
+  lastError?: string
+}
+
+export interface BackendCaptureInput {
+  rawInput: string
+  title?: string
+  excerpt?: string
+  url?: string
+  clusterId?: string
+}
+
+export interface BackendCaptureResult {
+  ok: boolean
+  source?: SourceItem
+  cluster?: TopicCluster
+  error?: string
+}
+
+export interface SourceAdapterStatus {
+  adapterId: Platform
+  label: string
+  networkTier: NetworkMode
+  defaultCategory: Exclude<TopicCategory, 'all'>
+  enabled: boolean
+  hasFullText: boolean
+  lastSyncedAt?: string
+  lastSuccessAt?: string
+  lastError?: string
+  consecutiveFailures: number
+  itemCount: number
+}
+
+export type ArticleBlock =
+  | { type: 'heading'; level: 2 | 3; text: string }
+  | { type: 'paragraph'; text: string }
+  | { type: 'blockquote'; text: string }
+  | { type: 'list'; ordered: boolean; items: string[] }
+  | { type: 'code'; text: string }
+  | { type: 'image'; proxyUrl: string; alt?: string; originalUrl: string }
+
+export type ArticleContentSource =
+  | 'fast_path'
+  | 'readability'
+  | 'json_ld'
+  | 'rich_card'
+  | 'fallback'
+
+export interface ArticleRichMeta {
+  coverUrl?: string
+  author?: string
+  durationSec?: number
+  tags?: string[]
+  stats?: Array<{ label: string; value: string }>
+  platformHint?: string
+}
+
+export interface ArticleDocument {
+  urlHash: string
+  url: string
+  status: 'ok' | 'login_wall' | 'failed'
+  contentSource?: ArticleContentSource
+  title: string
+  byline?: string
+  siteName?: string
+  publishedAt?: string
+  blocks: ArticleBlock[]
+  plainText: string
+  fallbackExcerpt?: string
+  richMeta?: ArticleRichMeta
+  relatedSources?: SourceItem[]
+  error?: string
+  fetchedAt: string
+}
+
+export interface ReaderWebBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface ReaderWebState {
+  visible: boolean
+  url: string
+  title: string
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  error?: string
+}
+
+export interface BackendAdapterSyncResult {
+  adapterId: Platform
+  ok: boolean
+  imported: number
+  updated: number
+  itemCount: number
+  durationMs: number
+  error?: string
+}
+
+export interface BackendGlobalRssFeedInput {
+  url: string
+  label?: string
+  category?: Exclude<TopicCategory, 'all'>
+}
+
+export interface BackendSyncAllOptions {
+  networkMode?: NetworkMode
+  enabledAdapterIds?: Platform[]
+  cnRssFeeds?: BackendGlobalRssFeedInput[]
+  globalRssFeeds?: BackendGlobalRssFeedInput[]
+  customRssUrls?: string[]
+  mutedKeywords?: string[]
+  boostKeywords?: string[]
+  clusterSensitivity?: 'conservative' | 'balanced' | 'sensitive'
+}
+
+export interface BackendSyncAllResult {
+  ok: boolean
+  networkMode: NetworkMode
+  syncedAt: string
+  adapterResults: BackendAdapterSyncResult[]
+  feedResults: BackendSyncResult[]
+  totalImported: number
+  clusters: number
+}
+
+export interface BackendChannelItemsQuery {
+  sourceLabel?: string
+  anchorUrl?: string
+  networkMode?: NetworkMode
+  platform?: Platform
+  category?: TopicCategory
+  limit?: number
+  offset?: number
+  mutedKeywords?: string[]
+  boostKeywords?: string[]
+}
+
+export interface BackendChannelPreviewTarget {
+  platform: Platform
+  sourceLabel?: string
+}
+
+export interface BackendChannelPreviewsQuery {
+  networkMode?: NetworkMode
+  channels: BackendChannelPreviewTarget[]
+  /** 每个频道返回的标题条数，默认 5，夹在 1–10。 */
+  limit?: number
+  mutedKeywords?: string[]
+  boostKeywords?: string[]
+}
+
+export interface BackendChannelPreview {
+  platform: Platform
+  sourceLabel?: string
+  items: SourceItem[]
+  itemCount: number
+  lastUpdatedAt?: string | null
+  error?: string
+}
+
+export interface BackendChannelPreviewsResult {
+  previews: BackendChannelPreview[]
+  generatedAt: string
+}
+
+export interface BackendReadArticleInput {
+  url: string
+  title?: string
+  fallbackExcerpt?: string
+  forceRefresh?: boolean
+}
+
+export interface BackendSearchQuery {
+  query: string
+  category?: TopicCategory
+  platform?: Platform
+  limit?: number
+}
+
+export interface BackendSearchHit {
+  sourceLabel?: string
+  kind: 'topic' | 'source' | 'article'
+  id: string
+  topicId?: string
+  sourceId?: string
+  platform?: Platform
+  category?: Exclude<TopicCategory, 'all'>
+  title: string
+  snippet: string
+  url?: string
+  updatedAt: string
+}
