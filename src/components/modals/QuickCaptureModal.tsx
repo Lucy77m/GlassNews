@@ -45,7 +45,7 @@ function CapturePanel({
   onSubmit,
 }: CapturePanelProps) {
   const cardRef = useRef<HTMLDivElement>(null)
-  useDialogFocus(cardRef, onClose)
+  useDialogFocus(cardRef, onClose, !exiting)
 
   const [value, setValue] = useState('')
   const [clipboardError, setClipboardError] = useState('')

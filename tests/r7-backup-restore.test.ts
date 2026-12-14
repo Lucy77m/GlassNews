@@ -201,6 +201,9 @@ describe('R7 Wave 5: secret-free full workspace backup & transactional .bak rest
       githubTrackedRepos: 1,
       githubRepoSnapshots: 1,
       readItems: 1,
+      articleHighlights: 0,
+      readingProgress: 0,
+      dailyBriefings: 0,
       hasSettings: true,
       hasWorkspace: true,
     })

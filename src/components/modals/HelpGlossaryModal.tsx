@@ -47,7 +47,7 @@ export function HelpGlossaryModal({
   onClose,
 }: HelpGlossaryModalProps) {
   const cardRef = useRef<HTMLDivElement>(null)
-  useDialogFocus(cardRef, onClose)
+  useDialogFocus(cardRef, onClose, !exiting)
 
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const modKey = isMac ? '⌘' : 'Ctrl'

@@ -12,11 +12,13 @@ import {
 import { dirname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { closeDatabase, getDatabase, getDatabasePath, type DbRow } from './backend/database'
+import { rebuildSearchIndex } from './backend/search-index'
 import { getSettingsPath, readStoredSettings } from './settings-service'
 import { getWorkspacePath, readStoredWorkspace } from './workspace-service'
 
 export const BACKUP_FORMAT = 'glassnews-backup' as const
-export const BACKUP_SCHEMA_VERSION = 1 as const
+export const BACKUP_SCHEMA_VERSION = 2 as const
+export const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [1, 2] as const
 export const MAX_BACKUP_FILE_BYTES = 50 * 1024 * 1024 // 50 MiB
 
 const SECRET_KEY_PATTERN =
@@ -113,9 +115,46 @@ export interface BackupReadItemRow {
   read_at: string
 }
 
+export interface BackupArticleHighlightRow {
+  id: string
+  article_url: string
+  normalized_url: string
+  article_title: string
+  platform: string
+  source_label: string | null
+  block_index: number
+  start_offset: number
+  end_offset: number
+  quote_text: string
+  prefix_text: string
+  suffix_text: string
+  color: string
+  note: string
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupReadingProgressRow {
+  normalized_url: string
+  article_url: string
+  scroll_ratio: number
+  block_index: number
+  scroll_top: number
+  updated_at: string
+}
+
+export interface BackupDailyBriefingRow {
+  id: string
+  date_key: string
+  generated_at: string
+  since_at: string | null
+  payload_json: string
+  ai_lead: string | null
+}
+
 export interface GlassNewsBackupV1 {
   format: typeof BACKUP_FORMAT
-  schemaVersion: typeof BACKUP_SCHEMA_VERSION
+  schemaVersion: 1
   exportedAt: string
   appVersion: string
   secretFree: true
@@ -130,12 +169,35 @@ export interface GlassNewsBackupV1 {
   }
 }
 
+export interface GlassNewsBackupV2 {
+  format: typeof BACKUP_FORMAT
+  schemaVersion: typeof BACKUP_SCHEMA_VERSION
+  exportedAt: string
+  appVersion: string
+  secretFree: true
+  data: {
+    settings: Record<string, unknown> | null
+    workspace: Record<string, unknown> | null
+    feeds: BackupFeedRow[]
+    debateRuns: BackupDebateRunRow[]
+    githubTrackedRepos: BackupGitHubTrackedRepoRow[]
+    githubRepoSnapshots: BackupGitHubRepoSnapshotRow[]
+    readItems: BackupReadItemRow[]
+    articleHighlights: BackupArticleHighlightRow[]
+    readingProgress: BackupReadingProgressRow[]
+    dailyBriefings: BackupDailyBriefingRow[]
+  }
+}
+
 export interface BackupCounts {
   feeds: number
   debateRuns: number
   githubTrackedRepos: number
   githubRepoSnapshots: number
   readItems: number
+  articleHighlights: number
+  readingProgress: number
+  dailyBriefings: number
   hasSettings: boolean
   hasWorkspace: boolean
 }
@@ -240,19 +302,22 @@ function readWorkspaceForBackup(db: DatabaseSync): Record<string, unknown> | nul
   return null
 }
 
-function summarizeBackupCounts(backup: GlassNewsBackupV1): BackupCounts {
+function summarizeBackupCounts(backup: GlassNewsBackupV2): BackupCounts {
   return {
     feeds: backup.data.feeds.length,
     debateRuns: backup.data.debateRuns.length,
     githubTrackedRepos: backup.data.githubTrackedRepos.length,
     githubRepoSnapshots: backup.data.githubRepoSnapshots.length,
     readItems: backup.data.readItems.length,
+    articleHighlights: backup.data.articleHighlights.length,
+    readingProgress: backup.data.readingProgress.length,
+    dailyBriefings: backup.data.dailyBriefings.length,
     hasSettings: backup.data.settings !== null,
     hasWorkspace: backup.data.workspace !== null,
   }
 }
 
-export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV1 {
+export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV2 {
   const db = dbInstance ?? getDatabase()
   const rawSettings = readStoredSettings()
   const cleanSettings = isPlainObject(rawSettings) ? stripSecretsDeep(rawSettings) : null
@@ -325,6 +390,57 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     read_at: String(row.read_at ?? ''),
   }))
 
+  const articleHighlights = safeQueryAll(
+    db,
+    `SELECT id, article_url, normalized_url, article_title, platform, source_label,
+            block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
+            color, note, created_at, updated_at
+     FROM article_highlights ORDER BY created_at DESC`,
+  ).map((row) => ({
+    id: String(row.id ?? ''),
+    article_url: sanitizeBackupUrl(String(row.article_url ?? '')),
+    normalized_url: sanitizeBackupUrl(String(row.normalized_url ?? '')),
+    article_title: String(row.article_title ?? ''),
+    platform: String(row.platform ?? ''),
+    source_label: row.source_label == null ? null : String(row.source_label),
+    block_index: Number(row.block_index ?? 0),
+    start_offset: Number(row.start_offset ?? 0),
+    end_offset: Number(row.end_offset ?? 0),
+    quote_text: String(row.quote_text ?? ''),
+    prefix_text: String(row.prefix_text ?? ''),
+    suffix_text: String(row.suffix_text ?? ''),
+    color: String(row.color ?? 'amber'),
+    note: redactNullableSecretText(String(row.note ?? '')) ?? '',
+    created_at: String(row.created_at ?? ''),
+    updated_at: String(row.updated_at ?? ''),
+  }))
+
+  const readingProgress = safeQueryAll(
+    db,
+    `SELECT normalized_url, article_url, scroll_ratio, block_index, scroll_top, updated_at
+     FROM reading_progress ORDER BY updated_at DESC`,
+  ).map((row) => ({
+    normalized_url: sanitizeBackupUrl(String(row.normalized_url ?? '')),
+    article_url: sanitizeBackupUrl(String(row.article_url ?? '')),
+    scroll_ratio: Number(row.scroll_ratio ?? 0),
+    block_index: Number(row.block_index ?? 0),
+    scroll_top: Number(row.scroll_top ?? 0),
+    updated_at: String(row.updated_at ?? ''),
+  }))
+
+  const dailyBriefings = safeQueryAll(
+    db,
+    `SELECT id, date_key, generated_at, since_at, payload_json, ai_lead
+     FROM daily_briefings ORDER BY date_key DESC`,
+  ).map((row) => ({
+    id: String(row.id ?? ''),
+    date_key: String(row.date_key ?? ''),
+    generated_at: String(row.generated_at ?? ''),
+    since_at: row.since_at == null ? null : String(row.since_at),
+    payload_json: String(row.payload_json ?? '{}'),
+    ai_lead: row.ai_lead == null ? null : redactNullableSecretText(String(row.ai_lead)),
+  }))
+
   let appVersion = '0.1.0'
   try {
     appVersion = app.getVersion() || '0.1.0'
@@ -346,22 +462,26 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       githubTrackedRepos,
       githubRepoSnapshots,
       readItems,
+      articleHighlights,
+      readingProgress,
+      dailyBriefings,
     },
   }
 }
 
 export function validateBackupPayload(
   raw: unknown,
-): { ok: true; backup: GlassNewsBackupV1 } | { ok: false; error: string } {
+): { ok: true; backup: GlassNewsBackupV2; sourceSchemaVersion: 1 | 2 } | { ok: false; error: string } {
   if (!isPlainObject(raw)) {
     return { ok: false, error: '备份文件不是有效的 JSON 对象' }
   }
   if (raw.format !== BACKUP_FORMAT) {
     return { ok: false, error: '备份文件格式不匹配，仅支持 GlassNews 全量备份文件' }
   }
-  if (raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+  if (raw.schemaVersion !== 1 && raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
     return { ok: false, error: `不支持的备份架构版本：${String(raw.schemaVersion)}` }
   }
+  const sourceSchemaVersion: 1 | 2 = raw.schemaVersion === 1 ? 1 : 2
   if (!isPlainObject(raw.data)) {
     return { ok: false, error: '备份文件缺少有效的数据区（data）' }
   }
@@ -490,8 +610,98 @@ export function validateBackupPayload(
     })
   }
 
+  const articleHighlights: BackupArticleHighlightRow[] = []
+  if (data.articleHighlights !== undefined) {
+    if (!Array.isArray(data.articleHighlights)) {
+      return { ok: false, error: '备份中的 articleHighlights 字段必须为数组' }
+    }
+    for (const row of data.articleHighlights as unknown[]) {
+      if (
+        !isPlainObject(row) ||
+        typeof row.id !== 'string' ||
+        typeof row.article_url !== 'string' ||
+        typeof row.quote_text !== 'string'
+      ) {
+        return { ok: false, error: '备份中的 articleHighlights 记录字段不完整' }
+      }
+      const cleanUrl = sanitizeBackupUrl(row.article_url)
+      articleHighlights.push({
+        id: row.id,
+        article_url: cleanUrl,
+        normalized_url:
+          typeof row.normalized_url === 'string' && row.normalized_url.trim()
+            ? sanitizeBackupUrl(row.normalized_url)
+            : cleanUrl,
+        article_title: typeof row.article_title === 'string' ? row.article_title : '',
+        platform: typeof row.platform === 'string' ? row.platform : '',
+        source_label: typeof row.source_label === 'string' ? row.source_label : null,
+        block_index: typeof row.block_index === 'number' ? row.block_index : 0,
+        start_offset: typeof row.start_offset === 'number' ? row.start_offset : 0,
+        end_offset: typeof row.end_offset === 'number' ? row.end_offset : 0,
+        quote_text: row.quote_text,
+        prefix_text: typeof row.prefix_text === 'string' ? row.prefix_text : '',
+        suffix_text: typeof row.suffix_text === 'string' ? row.suffix_text : '',
+        color: typeof row.color === 'string' ? row.color : 'amber',
+        note: typeof row.note === 'string' ? (redactNullableSecretText(row.note) ?? '') : '',
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+  }
+
+  const readingProgress: BackupReadingProgressRow[] = []
+  if (data.readingProgress !== undefined) {
+    if (!Array.isArray(data.readingProgress)) {
+      return { ok: false, error: '备份中的 readingProgress 字段必须为数组' }
+    }
+    for (const row of data.readingProgress as unknown[]) {
+      if (
+        !isPlainObject(row) ||
+        typeof row.normalized_url !== 'string' ||
+        typeof row.article_url !== 'string'
+      ) {
+        return { ok: false, error: '备份中的 readingProgress 记录字段不完整' }
+      }
+      readingProgress.push({
+        normalized_url: sanitizeBackupUrl(row.normalized_url),
+        article_url: sanitizeBackupUrl(row.article_url),
+        scroll_ratio: typeof row.scroll_ratio === 'number' ? row.scroll_ratio : 0,
+        block_index: typeof row.block_index === 'number' ? row.block_index : 0,
+        scroll_top: typeof row.scroll_top === 'number' ? row.scroll_top : 0,
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+  }
+
+  const dailyBriefings: BackupDailyBriefingRow[] = []
+  if (data.dailyBriefings !== undefined) {
+    if (!Array.isArray(data.dailyBriefings)) {
+      return { ok: false, error: '备份中的 dailyBriefings 字段必须为数组' }
+    }
+    for (const row of data.dailyBriefings as unknown[]) {
+      if (
+        !isPlainObject(row) ||
+        typeof row.id !== 'string' ||
+        typeof row.date_key !== 'string' ||
+        typeof row.payload_json !== 'string'
+      ) {
+        return { ok: false, error: '备份中的 dailyBriefings 记录字段不完整' }
+      }
+      dailyBriefings.push({
+        id: row.id,
+        date_key: row.date_key,
+        generated_at:
+          typeof row.generated_at === 'string' ? row.generated_at : new Date().toISOString(),
+        since_at: typeof row.since_at === 'string' ? row.since_at : null,
+        payload_json: row.payload_json,
+        ai_lead: typeof row.ai_lead === 'string' ? redactNullableSecretText(row.ai_lead) : null,
+      })
+    }
+  }
+
   return {
     ok: true,
+    sourceSchemaVersion,
     backup: {
       format: BACKUP_FORMAT,
       schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -506,6 +716,9 @@ export function validateBackupPayload(
         githubTrackedRepos,
         githubRepoSnapshots,
         readItems,
+        articleHighlights,
+        readingProgress,
+        dailyBriefings,
       },
     },
   }
@@ -717,6 +930,70 @@ export function restoreFullWorkspaceBackupPayload(
       ).run(JSON.stringify(backup.data.workspace), restoredAt)
     }
 
+    // 6. R8 v2 tables: article_highlights, reading_progress, daily_briefings
+    db.exec('DELETE FROM article_highlights')
+    const insertHighlight = db.prepare(
+      `INSERT INTO article_highlights (
+        id, article_url, normalized_url, article_title, platform, source_label,
+        block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
+        color, note, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    for (const hl of backup.data.articleHighlights) {
+      insertHighlight.run(
+        hl.id,
+        hl.article_url,
+        hl.normalized_url,
+        hl.article_title,
+        hl.platform,
+        hl.source_label,
+        hl.block_index,
+        hl.start_offset,
+        hl.end_offset,
+        hl.quote_text,
+        hl.prefix_text,
+        hl.suffix_text,
+        hl.color,
+        hl.note,
+        hl.created_at,
+        hl.updated_at,
+      )
+    }
+
+    db.exec('DELETE FROM reading_progress')
+    const insertProgress = db.prepare(
+      `INSERT INTO reading_progress (
+        normalized_url, article_url, scroll_ratio, block_index, scroll_top, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    for (const prog of backup.data.readingProgress) {
+      insertProgress.run(
+        prog.normalized_url,
+        prog.article_url,
+        prog.scroll_ratio,
+        prog.block_index,
+        prog.scroll_top,
+        prog.updated_at,
+      )
+    }
+
+    db.exec('DELETE FROM daily_briefings')
+    const insertBriefing = db.prepare(
+      `INSERT INTO daily_briefings (
+        id, date_key, generated_at, since_at, payload_json, ai_lead
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    for (const briefing of backup.data.dailyBriefings) {
+      insertBriefing.run(
+        briefing.id,
+        briefing.date_key,
+        briefing.generated_at,
+        briefing.since_at,
+        briefing.payload_json,
+        briefing.ai_lead,
+      )
+    }
+
     db.exec('COMMIT')
     inTransaction = false
 
@@ -729,6 +1006,12 @@ export function restoreFullWorkspaceBackupPayload(
     }
     if (backup.data.workspace !== null) {
       atomicWriteUtf8(getWorkspacePath(), JSON.stringify(backup.data.workspace, null, 2))
+    }
+
+    try {
+      rebuildSearchIndex(db)
+    } catch {
+      // Non-fatal: search index can be rebuilt on next sync or from diagnostics
     }
 
     return {

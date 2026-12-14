@@ -152,7 +152,7 @@ export function CommandPaletteModal({
   const [searchResult, setSearchResult] = useState<SearchQueryResult | null>(null)
   const [searchingLocal, setSearchingLocal] = useState(false)
 
-  useDialogFocus(cardRef, onClose)
+  useDialogFocus(cardRef, onClose, !exiting)
 
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const modKey = isMac ? '⌘' : 'Ctrl'

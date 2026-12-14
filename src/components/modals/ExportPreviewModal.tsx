@@ -39,7 +39,7 @@ export function ExportPreviewModal({
   onToast,
 }: ExportPreviewModalProps) {
   const cardRef = useRef<HTMLDivElement>(null)
-  useDialogFocus(cardRef, onClose)
+  useDialogFocus(cardRef, onClose, !exiting)
   const translationState = useTranslationState()
 
   const defaultFormat = exportSettings?.defaultFormat ?? 'poster'

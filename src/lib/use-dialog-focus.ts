@@ -41,6 +41,10 @@ export function useDialogFocus(
 
     const focusTimer = window.requestAnimationFrame(() => {
       if (dialogStack.at(-1) !== container) return
+      const currentActive = document.activeElement
+      if (currentActive instanceof HTMLElement && currentActive !== container && container.contains(currentActive)) {
+        return
+      }
       const preferred =
         container.querySelector<HTMLElement>('[data-autofocus]') ??
         getFocusableElements(container)[0] ??

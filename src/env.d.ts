@@ -123,6 +123,9 @@ export interface BackupCounts {
   githubTrackedRepos: number
   githubRepoSnapshots: number
   readItems: number
+  articleHighlights?: number
+  readingProgress?: number
+  dailyBriefings?: number
   hasSettings: boolean
   hasWorkspace: boolean
 }
