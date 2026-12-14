@@ -130,7 +130,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
         .slice(0, 6)
         .map((t) => ({ url: t.leadUrl, title: t.headline }))
       if (leadInputs.length > 0) {
-        void cacheArticlesOfflineBatch(leadInputs, { limitMb: resolveOfflineMediaLimitMb() }).catch(() => {})
+        void cacheArticlesOfflineBatch(leadInputs, { briefingDate: generated.dateKey, limitMb: resolveOfflineMediaLimitMb() }).catch(() => {})
       }
     }
     return generated

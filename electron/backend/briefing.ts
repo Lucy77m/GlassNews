@@ -105,6 +105,7 @@ export function generateDailyBriefing(
 ): DailyBriefing {
   const now = options.now ?? new Date()
   const dateKey = options.dateKey?.trim() || formatLocalDateKey(now)
+  if (dateKey !== formatLocalDateKey(now) && options.persist !== false) throw new Error('历史晨报只读')
   const generatedAt = now.toISOString()
   const sinceAt =
     options.sinceAt?.trim() || new Date(now.getTime() - 24 * 3_600_000).toISOString()

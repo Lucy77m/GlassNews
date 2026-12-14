@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readStoredSettings, resolveWindowThemeColors, writeStoredSettings } from './settings-service'
 import { readStoredWorkspace } from './workspace-service'
-import { closeBackend, initializeBackend, readBackendWorkspace } from './backend-service'
+import { listBackendClusters, closeBackend, initializeBackend, readBackendWorkspace } from './backend-service'
 import { applyBackendProxyConfig } from './backend/net-client'
 import { createReaderWebController } from './reader-webview'
 import { initMainLogger, type MainLogger } from './logger'
@@ -259,6 +259,7 @@ if (gotSingleInstanceLock) {
     configureBackgroundSyncScheduler(stored)
 
     backgroundSync.scheduleStartupPrune(stored)
+    if (stored && listBackendClusters().length) runPostSyncAlertCheck(stored)
 
     trayService = createTrayService({
       resolveIconPath: resolveAppIconPath,

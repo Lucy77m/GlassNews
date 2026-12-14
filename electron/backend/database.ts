@@ -235,6 +235,35 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
       `)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '12')").run()
     }
+    if (v12Check < 13) {
+      for (const [table, name, type] of [
+        ['article_cache','pin_owner','TEXT'], ['article_cache','refresh_error','TEXT'],
+        ['swarm_interviews','tokens_used','INTEGER'], ['swarm_interviews','usage_estimated','INTEGER'],
+        ['swarm_interviews','token_budget','INTEGER'],
+      ]) ensureColumn(databaseInstance, table, name, type)
+      databaseInstance.exec(`
+        CREATE INDEX IF NOT EXISTS idx_source_topics ON topic_sources(source_id,topic_id);
+        CREATE TABLE IF NOT EXISTS feed_sources (
+          feed_id TEXT REFERENCES feeds(id) ON DELETE CASCADE,
+          source_id TEXT REFERENCES sources(id) ON DELETE CASCADE, PRIMARY KEY(feed_id,source_id));
+        CREATE INDEX IF NOT EXISTS idx_feed_sources_source ON feed_sources(source_id);
+        INSERT OR IGNORE INTO feed_sources SELECT f.id,s.id FROM feeds f JOIN sources s ON s.source_label=f.title
+          WHERE s.platform='rss' AND f.title IN (SELECT title FROM feeds GROUP BY title HAVING count(*)=1);
+        CREATE TABLE IF NOT EXISTS current_board (
+          platform TEXT, source_id TEXT REFERENCES sources(id) ON DELETE CASCADE,
+          batch TEXT NOT NULL, PRIMARY KEY(platform,source_id));
+        CREATE TABLE IF NOT EXISTS briefing_article_refs (
+          date_key TEXT REFERENCES daily_briefings(date_key) ON DELETE CASCADE,
+          url_hash TEXT REFERENCES article_cache(url_hash) ON DELETE CASCADE, PRIMARY KEY(date_key,url_hash));
+        CREATE TABLE IF NOT EXISTS topic_identity_map (legacy_id TEXT PRIMARY KEY, topic_id TEXT, status TEXT NOT NULL);
+        UPDATE article_cache SET pin_owner='legacy' WHERE offline_pinned=1 AND pin_owner IS NULL;
+        INSERT OR REPLACE INTO schema_meta(key,value) VALUES ('version','13');
+      `)
+    }
+    databaseInstance.exec(`
+      UPDATE debate_runs SET status='failed', error_code='interrupted',error_message='上次运行意外中断' WHERE status='running';
+      UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed');
+    `)
     // 每次启动自愈：上次进程被强杀遗留的 running 一律标记为 aborted，绝不留幽灵运行态；
     // 同时把有可回溯推演的议题 has_swarm 对齐（幂等，不受版本门禁限制）。
     databaseInstance.exec("UPDATE swarm_runs SET status = 'aborted', error_code = COALESCE(error_code, 'aborted') WHERE status = 'running'")

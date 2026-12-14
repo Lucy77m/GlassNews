@@ -102,9 +102,9 @@ export function extractAlertEvaluationSettings(rawSettings: unknown): AlertEvalu
     },
     briefing: {
       enabled: brief.enabled !== false,
-      scheduleTime: typeof brief.scheduleTime === 'string' ? brief.scheduleTime : '08:00',
+      scheduleTime: typeof brief.scheduleTime === 'string' ? brief.scheduleTime : '08:30',
       maxTopics: typeof brief.maxTopics === 'number' ? brief.maxTopics : 8,
-      autoOfflineOnGenerate: brief.autoOfflineOnGenerate !== false,
+      autoOfflineOnGenerate: brief.autoOfflineOnGenerate === true,
     },
   }
 }
@@ -156,7 +156,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
             typeof storage.offlineMediaLimitMb === 'number' && Number.isFinite(storage.offlineMediaLimitMb)
               ? storage.offlineMediaLimitMb
               : DEFAULT_OFFLINE_MEDIA_LIMIT_MB
-          void cacheArticlesOfflineBatch(leadInputs, { limitMb }).catch(() => {})
+          void cacheArticlesOfflineBatch(leadInputs, { limitMb, briefingDate: outcome.generatedBriefingDateKey }).catch(() => {})
         }
       }
       if (outcome.batch) {

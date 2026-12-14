@@ -7,15 +7,6 @@ import { rebuildSearchIndex } from './search-index'
 
 function protectedTopics(database: DatabaseSync) {
   const { topicIds } = collectProtectedEntities(database)
-  for (const { topic_id } of database.prepare("SELECT DISTINCT topic_id FROM topic_snapshots WHERE trigger = 'manual'").iterate()) {
-    if (typeof topic_id === 'string') topicIds.add(topic_id)
-  }
-  for (const { value } of database.prepare(`
-    SELECT DISTINCT entry.value FROM daily_briefings AS briefing, json_tree(briefing.payload_json) AS entry
-    WHERE entry.key = 'topicId' AND entry.type = 'text'
-  `).iterate()) {
-    if (typeof value === 'string') topicIds.add(value)
-  }
   return topicIds
 }
 

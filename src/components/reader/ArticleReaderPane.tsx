@@ -294,6 +294,7 @@ function ArticleReaderSession({
             </h1>
             <p className="gn-meta mt-3 text-[var(--ink-subtle)]">{articleByline}</p>
 
+            {doc?.status === 'ok' && doc.error && <p role="status">{doc.error}</p>}
             {doc?.richMeta && (
               <section
                 aria-label="媒体元数据卡片"

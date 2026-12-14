@@ -87,6 +87,13 @@ function ingestWorkspacePayload(payload: unknown, target: ProtectedEntities): vo
   if (!payload || typeof payload !== 'object') return
   const ws = payload as Record<string, unknown>
 
+  if (Array.isArray(ws.snapshots)) {
+    for (const snapshot of ws.snapshots) {
+      if (['manual','manual_save'].includes(snapshot?.trigger) && typeof snapshot.topicId === 'string') {
+        target.topicIds.add(snapshot.topicId)
+      }
+    }
+  }
   // 1. trackings where status !== 'untracked' or pinned === true
   const trackings = ws.trackings
   if (trackings && typeof trackings === 'object') {
@@ -177,8 +184,8 @@ export function collectProtectedEntities(
     if (typeof wsRow?.payload === 'string' && wsRow.payload) {
       ingestWorkspacePayload(JSON.parse(wsRow.payload), result)
     }
-  } catch {
-    // Ignore malformed payload
+  } catch (error) {
+    throw error
   }
 
   // File-backed workspace.json (if present in userData)
@@ -189,8 +196,8 @@ export function collectProtectedEntities(
       const raw = readFileSync(wsFile, 'utf8')
       ingestWorkspacePayload(JSON.parse(raw), result)
     }
-  } catch {
-    // Ignore missing or malformed file
+  } catch (error) {
+    throw error
   }
 
   // debate_runs linked topics
@@ -201,8 +208,8 @@ export function collectProtectedEntities(
         result.topicIds.add(row.topic_id)
       }
     }
-  } catch {
-    // Ignore if table not present
+  } catch (error) {
+    throw error
   }
 
   // R10: swarm_runs / swarm_interviews 关联议题不参与留存清理与重算合并
@@ -221,8 +228,8 @@ export function collectProtectedEntities(
         result.topicIds.add(row.cluster_id)
       }
     }
-  } catch {
-    // Ignore if table not present
+  } catch (error) {
+    throw error
   }
 
   // github_tracked_repos
@@ -233,8 +240,8 @@ export function collectProtectedEntities(
         result.githubRepoKeys.add(row.key.toLowerCase())
       }
     }
-  } catch {
-    // Ignore if table not present
+  } catch (error) {
+    throw error
   }
 
   // R8: article_highlights (articles with highlights are protected from retention pruning)
@@ -246,8 +253,8 @@ export function collectProtectedEntities(
       addProtectedUrl(result.urls, row.article_url)
       addProtectedUrl(result.urls, row.normalized_url)
     }
-  } catch {
-    // Ignore if table not present
+  } catch (error) {
+    throw error
   }
 
   // R8: offline_pinned articles in article_cache
@@ -258,10 +265,14 @@ export function collectProtectedEntities(
     for (const row of pinnedRows) {
       addProtectedUrl(result.urls, row.url)
     }
-  } catch {
-    // Ignore if column/table not present
+  } catch (error) {
+    throw error
   }
 
+  for (const row of db.prepare(`
+    SELECT topic_id AS id FROM topic_snapshots WHERE trigger IN ('manual','manual_save')
+    UNION SELECT value FROM daily_briefings,json_tree(payload_json) WHERE key='topicId' AND type='text'
+  `).iterate()) result.topicIds.add(String(row.id))
   // Expand protected topics -> their linked sources and source URLs
   if (result.topicIds.size > 0) {
     try {
@@ -277,8 +288,8 @@ export function collectProtectedEntities(
           addProtectedUrl(result.urls, row.url)
         }
       }
-    } catch {
-      // Ignore query errors
+    } catch (error) {
+    throw error
     }
   }
 
@@ -382,7 +393,7 @@ export function pruneExpiredData(
     }
   }
 
-  const protectedEntities = collectProtectedEntities(db, options?.userDataDir)
+
   const cutoffMs = nowMs - retentionDays * 86_400_000
   const cutoffIso = new Date(cutoffMs).toISOString()
   const readRetentionDays = Math.max(retentionDays, 90)
@@ -398,6 +409,9 @@ export function pruneExpiredData(
 
   db.exec('BEGIN')
   try {
+    deletedDailyBriefings = Number(db.prepare('DELETE FROM daily_briefings WHERE generated_at < ?').run(readCutoffIso).changes)
+    db.exec("UPDATE article_cache SET offline_pinned=0,pin_owner=NULL WHERE pin_owner='briefing' AND NOT EXISTS (SELECT 1 FROM briefing_article_refs r WHERE r.url_hash=article_cache.url_hash)")
+    const protectedEntities = collectProtectedEntities(db, options?.userDataDir)
     // 1. Delete expired unprotected sources (cascades topic_sources)
     const expiredSources = db
       .prepare('SELECT id, url FROM sources WHERE COALESCE(captured_at, published_at) < ?')
@@ -483,16 +497,6 @@ export function pruneExpiredData(
       deletedReadItems += Number(readRes.changes ?? 0)
     } catch {
       // read_items table may not exist in older test schemas
-    }
-
-    // 6. R8: Prune daily_briefings older than max(retentionDays, 90) days
-    try {
-      const briefingRes = db
-        .prepare('DELETE FROM daily_briefings WHERE generated_at < ?')
-        .run(readCutoffIso)
-      deletedDailyBriefings += Number(briefingRes.changes ?? 0)
-    } catch {
-      // daily_briefings table may not exist in older test schemas
     }
 
     // 7. R8: Prune unprotected reading_progress older than max(retentionDays, 90) days

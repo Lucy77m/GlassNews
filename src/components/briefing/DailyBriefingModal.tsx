@@ -51,13 +51,14 @@ export function DailyBriefingModal({
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
 
+  const today = () => new Date().toLocaleDateString('sv-SE')
   const loadBriefing = useCallback(async (dateKey?: string) => {
     setLoading(true)
     try {
       const adapter = getPlatformAdapter()
       const [list, current] = await Promise.all([
         adapter.briefing.list(14),
-        adapter.briefing.get(dateKey),
+        adapter.briefing.get(dateKey ?? today()),
       ])
       setSummaries(list)
       if (current) {
@@ -83,10 +84,11 @@ export function DailyBriefingModal({
 
   const handleRefresh = async () => {
     if (generating) return
+    if (selectedDate && selectedDate !== today()) return loadBriefing()
     setGenerating(true)
     try {
       const adapter = getPlatformAdapter()
-      const fresh = await adapter.briefing.generate({ dateKey: selectedDate || undefined })
+      const fresh = await adapter.briefing.generate()
       setBriefing(fresh)
       setSelectedDate(fresh.dateKey)
       setSummaries(await adapter.briefing.list(14))
@@ -181,7 +183,7 @@ export function DailyBriefingModal({
               disabled={generating || loading}
               onClick={() => void handleRefresh()}
             >
-              刷新速览
+              {selectedDate && selectedDate !== today() ? '返回今日' : '刷新速览'}
             </EditorialButton>
             <EditorialButton
               variant="secondary"

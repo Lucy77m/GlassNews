@@ -47,6 +47,7 @@ const EXT_TO_MIME: Record<string, string> = {
 const ALLOWED_EXTS = Object.keys(EXT_TO_MIME)
 
 export interface OfflineMediaOptions {
+  briefingDate?: string
   offlineMediaDir?: string
   db?: DatabaseSync
   fetcher?: FetchLike
@@ -436,7 +437,7 @@ export async function cacheArticleOffline(
 
   // Ensure row exists in db (important when options.db is injected in tests)
   const hasRow = db
-    .prepare('SELECT 1 FROM article_cache WHERE url_hash = ?')
+    .prepare('SELECT offline_pinned,pin_owner FROM article_cache WHERE url_hash = ?')
     .get(doc.urlHash)
   if (hasRow) {
     db.prepare(
@@ -465,6 +466,10 @@ export async function cacheArticleOffline(
     )
   }
 
+  if (options.briefingDate) {
+    if (!hasRow?.offline_pinned) db.prepare("UPDATE article_cache SET pin_owner='briefing' WHERE url_hash=?").run(doc.urlHash)
+    db.prepare('INSERT OR IGNORE INTO briefing_article_refs SELECT date_key,? FROM daily_briefings WHERE date_key=?').run(doc.urlHash, options.briefingDate)
+  } else db.prepare("UPDATE article_cache SET pin_owner='user' WHERE url_hash=?").run(doc.urlHash)
   enforceOfflineMediaQuota(options.limitMb ?? DEFAULT_OFFLINE_MEDIA_LIMIT_MB, {
     offlineMediaDir: options.offlineMediaDir,
   })
@@ -509,7 +514,7 @@ export function unpinArticleOffline(
   }
   const urlHash = hashArticleUrl(canonical)
   const res = db
-    .prepare('UPDATE article_cache SET offline_pinned = 0 WHERE url_hash = ? OR url = ?')
+    .prepare("UPDATE article_cache SET offline_pinned=EXISTS(SELECT 1 FROM briefing_article_refs r WHERE r.url_hash=article_cache.url_hash),pin_owner='briefing' WHERE url_hash = ? OR url = ?")
     .run(urlHash, canonical)
   return Number(res.changes ?? 0) > 0
 }

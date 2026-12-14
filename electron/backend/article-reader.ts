@@ -964,7 +964,7 @@ function saveArticleCache(doc: ArticleDocument): void {
          status = excluded.status,
          content_source = excluded.content_source,
          error_message = excluded.error_message,
-         fetched_at = excluded.fetched_at`,
+         refresh_error = NULL, fetched_at = excluded.fetched_at`,
     )
     .run(
       doc.urlHash,
@@ -1036,6 +1036,18 @@ export async function readAndCacheArticle(
     ...(relatedSources.length > 0 ? { relatedSources } : {}),
   })
 
+  const persist = (next: ArticleDocument) => {
+    if (next.status !== 'ok' || !next.blocks.length || !next.plainText.trim()) {
+      const old = database.prepare("SELECT * FROM article_cache WHERE url_hash=? AND status='ok' AND length(plain_text)>0").get(urlHash)
+      if (old) {
+        const error = '刷新失败，正在显示上次保存的正文'
+        database.prepare('UPDATE article_cache SET refresh_error=? WHERE url_hash=?').run(next.error || error, urlHash)
+        return attachEnhancements({ ...documentFromCacheRow(old), error })
+      }
+    }
+    saveArticleCache(next)
+    return attachEnhancements(next)
+  }
   if (!input.forceRefresh) {
     const cachedRow = database
       .prepare('SELECT * FROM article_cache WHERE url_hash = ?')
@@ -1069,8 +1081,7 @@ export async function readAndCacheArticle(
       fallbackExcerpt: fastPath.excerpt ?? input.fallbackExcerpt,
       fetchedAt,
     }
-    saveArticleCache(doc)
-    return attachEnhancements(doc)
+    return persist(doc)
   }
 
   if (isLoginWallHost(parsedUrl.hostname)) {
@@ -1086,8 +1097,7 @@ export async function readAndCacheArticle(
       error: '该站点需要登录后查看完整讨论，已展示公开摘要',
       fetchedAt,
     }
-    saveArticleCache(doc)
-    return attachEnhancements(doc)
+    return persist(doc)
   }
 
   const fallbackToFastPath = (): ArticleDocument | null => {
@@ -1106,8 +1116,7 @@ export async function readAndCacheArticle(
       fallbackExcerpt: fastPath.excerpt ?? input.fallbackExcerpt,
       fetchedAt,
     }
-    saveArticleCache(doc)
-    return attachEnhancements(doc)
+    return persist(doc)
   }
 
   try {
@@ -1135,8 +1144,7 @@ export async function readAndCacheArticle(
         error: '目标站点触发登录或安全验证，可切换应用内「原貌网页」或外部浏览器打开',
         fetchedAt,
       }
-      saveArticleCache(doc)
-      return attachEnhancements(doc)
+      return persist(doc)
     }
 
     const readabilityExtracted = extractArticleBlocksFromHtml(
@@ -1160,8 +1168,7 @@ export async function readAndCacheArticle(
         fallbackExcerpt: readabilityExtracted.excerpt ?? input.fallbackExcerpt,
         fetchedAt,
       }
-      saveArticleCache(doc)
-      return attachEnhancements(doc)
+      return persist(doc)
     }
 
     const structured = extractStructuredFallbackFromHtml(
@@ -1183,8 +1190,7 @@ export async function readAndCacheArticle(
         fallbackExcerpt: structured.payload.excerpt ?? input.fallbackExcerpt,
         fetchedAt,
       }
-      saveArticleCache(doc)
-      return attachEnhancements(doc)
+      return persist(doc)
     }
 
     if (readabilityExtracted) {
@@ -1203,8 +1209,7 @@ export async function readAndCacheArticle(
           structured.ogDescription ?? readabilityExtracted.excerpt ?? input.fallbackExcerpt,
         fetchedAt,
       }
-      saveArticleCache(doc)
-      return attachEnhancements(doc)
+      return persist(doc)
     }
 
     const recovered = fallbackToFastPath()
@@ -1222,8 +1227,7 @@ export async function readAndCacheArticle(
       error: '未能从该页面提取结构化正文，可切换应用内「原貌网页」或外部浏览器打开',
       fetchedAt,
     }
-    saveArticleCache(doc)
-    return attachEnhancements(doc)
+    return persist(doc)
   } catch (error) {
     const recovered = fallbackToFastPath()
     if (recovered) return recovered
@@ -1241,8 +1245,7 @@ export async function readAndCacheArticle(
         error: `目标站点返回 HTTP ${error.status}，需要登录或权限验证`,
         fetchedAt,
       }
-      saveArticleCache(doc)
-      return attachEnhancements(doc)
+      return persist(doc)
     }
 
     const doc: ArticleDocument = {
@@ -1257,7 +1260,6 @@ export async function readAndCacheArticle(
       error: error instanceof Error ? error.message : '正文抓取失败',
       fetchedAt,
     }
-    saveArticleCache(doc)
-    return attachEnhancements(doc)
+    return persist(doc)
   }
 }
