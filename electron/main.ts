@@ -1,4 +1,6 @@
 import { app, BrowserWindow, globalShortcut, Notification, shell } from 'electron'
+import { closeAfterFlush } from './flush-window'
+import { recoverPendingRestore } from './backup-service'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readStoredSettings, resolveWindowThemeColors, writeStoredSettings } from './settings-service'
@@ -181,6 +183,7 @@ function createMainWindow(storedSettings?: unknown) {
     windowStateTracker?.flushSync()
   })
 
+  closeAfterFlush(mainWindow)
   mainWindow.on('closed', () => {
     windowStateTracker?.dispose()
     windowStateTracker = null
@@ -219,6 +222,7 @@ if (gotSingleInstanceLock) {
       }
     }
 
+    recoverPendingRestore()
     const stored = readStoredSettings() as {
       shortcuts?: { globalCapture?: unknown }
       sources?: { customProxyUrl?: unknown }

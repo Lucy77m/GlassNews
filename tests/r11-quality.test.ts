@@ -7,7 +7,7 @@ import { captureBackendSource, writeBackendWorkspace } from '../electron/backend
 import { collectProtectedEntities } from '../electron/backend/storage-maintenance'
 import { generateDailyBriefing } from '../electron/backend/briefing'
 import { readAndCacheArticle } from '../electron/backend/article-reader'
-import { buildFullWorkspaceBackup, validateBackupPayload } from '../electron/backup-service'
+import { restoreFullWorkspaceBackupPayload, buildFullWorkspaceBackup, validateBackupPayload } from '../electron/backup-service'
 import { querySearchIndex, rebuildSearchIndex } from '../electron/backend/search-index'
 import { syncBackendFeed, listBackendFeeds } from '../electron/backend/sync-engine'
 
@@ -36,6 +36,20 @@ it('preserves a readable pinned document after offline refresh', async () => {
   const next = await readAndCacheArticle({ url, forceRefresh: true }, { fetchImpl: async () => { throw Error('offline') }, retries: 0 })
   expect(next.plainText).toBe(good.plainText)
   expect(getDatabase().prepare('SELECT status FROM article_cache').get()?.status).toBe('ok')
+})
+it('restores user evidence into an empty library and passes integrity checks', async () => {
+  const item = await captureBackendSource({ rawInput:'海上观测台' })
+  const id = item.cluster!.id
+  writeBackendWorkspace({ trackings: { [id]: {status:'watching'} } })
+  const backup = buildFullWorkspaceBackup()
+  expect(backup.data.evidence?.sources).toHaveLength(1)
+  const db = getDatabase()
+  db.exec('DELETE FROM topics; DELETE FROM sources')
+  const result = restoreFullWorkspaceBackupPayload(backup)
+  expect(result.ok, result.error).toBe(true)
+  expect(db.prepare('SELECT topic_id FROM topic_sources').get()?.topic_id).toBe(id)
+  expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  expect(db.prepare('PRAGMA integrity_check').get()?.integrity_check).toBe('ok')
 })
 it('rejects truncated current backup', () => {
   const b = buildFullWorkspaceBackup()

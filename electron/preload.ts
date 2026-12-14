@@ -161,6 +161,11 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   searchQuery: (input: unknown) => ipcRenderer.invoke('search:query', input),
   searchStats: () => ipcRenderer.invoke('search:stats'),
   searchRebuild: () => ipcRenderer.invoke('search:rebuild'),
+  onFlush: (fn: () => Promise<void>) => {
+    ipcRenderer.on('storage:flush', (_event, id: string) => {
+      void fn().then(() => ipcRenderer.send('storage:flushed', id, true), () => ipcRenderer.send('storage:flushed', id, false))
+    })
+  },
   backupExportFile: () => ipcRenderer.invoke('backup:export-file'),
   backupImportFile: () => ipcRenderer.invoke('backup:import-file'),
   swarmRun: (input: unknown) => ipcRenderer.invoke('swarm:run', input),

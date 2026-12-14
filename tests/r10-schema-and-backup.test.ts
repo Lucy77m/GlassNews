@@ -180,9 +180,9 @@ describe('R10 Wave 0 · Backup v3', () => {
     ).run()
 
     const backup = buildFullWorkspaceBackup(db)
-    expect(backup.schemaVersion).toBe(3)
-    expect(BACKUP_SCHEMA_VERSION).toBe(3)
-    expect(SUPPORTED_BACKUP_SCHEMA_VERSIONS).toEqual([1, 2, 3])
+    expect(backup.schemaVersion).toBe(4)
+    expect(BACKUP_SCHEMA_VERSION).toBe(4)
+    expect(SUPPORTED_BACKUP_SCHEMA_VERSIONS).toEqual([1, 2, 3, 4])
     expect(backup.data.swarmRuns).toHaveLength(2)
     expect(backup.data.swarmInterviews).toHaveLength(1)
     expect(backup.secretFree).toBe(true)
@@ -289,7 +289,7 @@ describe('R10 Wave 0 · Backup v3', () => {
     expect(v1.ok).toBe(true)
     if (!v1.ok) return
     expect(v1.sourceSchemaVersion).toBe(1)
-    expect(v1.backup.schemaVersion).toBe(3)
+    expect(v1.backup.schemaVersion).toBe(4)
 
     expect(validateBackupPayload({ ...legacyV2, schemaVersion: 9 })).toEqual({
       ok: false,

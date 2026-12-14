@@ -1,3 +1,5 @@
+import { flushWindow } from '../flush-window'
+import { getDatabase } from '../backend/database'
 import { ipcMain } from 'electron'
 import { readStoredSettings, resolveWindowThemeColors } from '../settings-service'
 import { applyBackendProxyConfig } from '../backend/net-client'
@@ -161,10 +163,10 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('search:rebuild', () => rebuildSearchIndex())
 
-  ipcMain.handle('backup:export-file', () => exportBackupWithDialog(ctx.mainWindow ?? undefined))
+  ipcMain.handle('backup:export-file', async () => { await flushWindow(ctx.mainWindow); return exportBackupWithDialog(ctx.mainWindow ?? undefined) })
 
   ipcMain.handle('backup:import-file', async () => {
-    if (ctx.backgroundSyncInFlight) {
+    if (ctx.backupRestoreInFlight || ctx.backgroundSyncInFlight) {
       return {
         ok: false,
         error: '后台正在同步热点数据，请稍候片刻再恢复备份',
@@ -172,7 +174,11 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
     }
     ctx.backupRestoreInFlight = true
     try {
-      const result = await importBackupWithDialog(ctx.mainWindow ?? undefined)
+      const result = await importBackupWithDialog(ctx.mainWindow ?? undefined, async () => {
+        await flushWindow(ctx.mainWindow)
+        if (getDatabase().prepare("SELECT id FROM debate_runs WHERE status='running' UNION ALL SELECT id FROM swarm_runs WHERE status='running' LIMIT 1").get())
+          throw Error('请等待研判结束或主动中止推演后再恢复')
+      })
       if (result.ok) {
         const nextSettings = readStoredSettings()
         ctx.syncDesktopBehaviorFlags(nextSettings)
@@ -195,6 +201,8 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
         if (ctx.mainWindow && !ctx.mainWindow.isDestroyed()) {
           const { canvas } = resolveWindowThemeColors(nextSettings)
           ctx.mainWindow.setBackgroundColor(canvas)
+          ctx.captureWindow?.destroy()
+          ctx.mainWindow.reload()
         }
       }
       return result

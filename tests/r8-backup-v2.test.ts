@@ -111,7 +111,7 @@ describe('R8 Wave 6: Backup v2 export/restore & v1 backward compatibility', () =
     const serialized = JSON.stringify(backup)
 
     expect(backup.schemaVersion).toBe(BACKUP_SCHEMA_VERSION)
-    expect(backup.schemaVersion).toBe(3)
+    expect(backup.schemaVersion).toBe(4)
     expect(backup.data.articleHighlights).toHaveLength(1)
     expect(backup.data.readingProgress).toHaveLength(1)
     expect(backup.data.dailyBriefings).toHaveLength(1)
@@ -194,7 +194,7 @@ describe('R8 Wave 6: Backup v2 export/restore & v1 backward compatibility', () =
     expect(validated.ok).toBe(true)
     if (validated.ok) {
       expect(validated.sourceSchemaVersion).toBe(1)
-      expect(validated.backup.schemaVersion).toBe(3)
+      expect(validated.backup.schemaVersion).toBe(4)
       expect(validated.backup.data.articleHighlights).toEqual([])
       expect(validated.backup.data.readingProgress).toEqual([])
       expect(validated.backup.data.dailyBriefings).toEqual([])

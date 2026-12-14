@@ -279,7 +279,7 @@ describe('R7 Wave 5: secret-free full workspace backup & transactional .bak rest
 
     const incomingPayload = {
       format: BACKUP_FORMAT,
-      schemaVersion: BACKUP_SCHEMA_VERSION,
+      schemaVersion: 1,
       exportedAt: '2026-12-14T12:00:00.000Z',
       appVersion: '0.1.0',
       secretFree: true as const,

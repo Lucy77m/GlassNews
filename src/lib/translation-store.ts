@@ -240,6 +240,7 @@ const cacheSaver = createSerializedSave<TranslationCacheStoreV1>(
   },
   WRITE_DEBOUNCE_MS,
 )
+export const flushTranslations = () => cacheSaver.flush()
 function scheduleSave(): void { cacheSaver.schedule(state.cache) }
 export function retryTranslationSave(): void { cacheSaver.retry() }
 

@@ -91,6 +91,7 @@ const settingsSaver = createSerializedSave<SettingsV1>(async (next) => {
   adapter.settings.saveSyncCache(next)
 }, reportSave)
 
+export const flushSettings = () => settingsSaver.flush()
 function scheduleDiskPersist(next: SettingsV1): void { settingsSaver.schedule(next) }
 export function retrySettingsSave(): void { settingsSaver.retry() }
 

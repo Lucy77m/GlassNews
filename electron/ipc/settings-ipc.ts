@@ -28,6 +28,8 @@ export function registerSettingsIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('workspace:reset', () => {
     resetStoredWorkspace()
+    writeBackendWorkspace(null)
+    syncSavedArticlesInSearchIndex([])
     return true
   })
 

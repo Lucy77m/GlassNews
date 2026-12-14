@@ -510,6 +510,7 @@ export function createElectronPlatformAdapter(
       },
     },
     desktop: {
+      onFlush: desktopApi.onFlush,
       platform: desktopApi.platform,
       async minimizeWindow(): Promise<void> {
         await desktopApi.minimize()

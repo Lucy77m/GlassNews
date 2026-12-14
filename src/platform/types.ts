@@ -134,6 +134,7 @@ export interface GlassNewsDesktopBridge {
   ) => Promise<{ ok: true; summary: PlatformCredentialSummary } | { ok: false; error: string }>
   deleteCredential: (providerId: string) => Promise<{ ok: boolean }>
   clearAllCredentials: () => Promise<{ ok: boolean }>
+  onFlush?: (fn: () => Promise<void>) => void
   getCaptureShortcut: () => Promise<string>
   updateCaptureShortcut: (
     accelerator: string,
@@ -377,6 +378,7 @@ export interface PlatformAdapter {
     submitCapture(payload: unknown): Promise<boolean>
     onCaptureSubmitted(callback: (payload: unknown) => void): () => void
     onNavigateReviewQueue(callback: () => void): () => void
+    onFlush?: (fn: () => Promise<void>) => void
     getCaptureShortcut(): Promise<string | null>
     updateCaptureShortcut(
       accelerator: string,

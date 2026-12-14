@@ -372,6 +372,7 @@ const saver = createSerializedSave<WorkspaceV1>((value) => repositoryForRuntime(
   emit()
 })
 
+export const flushWorkspace = () => saver.flush()
 function scheduleSave(): void { saver.schedule(workspaceState) }
 export function retryWorkspaceSave(): void { if (!persistence.recovery) saver.retry() }
 

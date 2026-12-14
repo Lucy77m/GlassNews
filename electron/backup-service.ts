@@ -16,9 +16,11 @@ import { rebuildSearchIndex } from './backend/search-index'
 import { getSettingsPath, readStoredSettings } from './settings-service'
 import { getWorkspacePath, readStoredWorkspace } from './workspace-service'
 
+import { conflicts, exportEvidence, insertEvidence, manifest as inventory, orderRuns, remap, validateEvidence, type Evidence } from './backend/backup-evidence'
+
 export const BACKUP_FORMAT = 'glassnews-backup' as const
-export const BACKUP_SCHEMA_VERSION = 3 as const
-export const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [1, 2, 3] as const
+export const BACKUP_SCHEMA_VERSION = 4 as const
+export const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [1, 2, 3, 4] as const
 export const MAX_BACKUP_FILE_BYTES = 50 * 1024 * 1024 // 50 MiB
 
 const SECRET_KEY_PATTERN =
@@ -275,7 +277,7 @@ export interface GlassNewsBackupV2 {
 
 export interface GlassNewsBackupV3 {
   format: typeof BACKUP_FORMAT
-  schemaVersion: typeof BACKUP_SCHEMA_VERSION
+  schemaVersion: 3
   exportedAt: string
   appVersion: string
   secretFree: true
@@ -293,6 +295,12 @@ export interface GlassNewsBackupV3 {
     swarmRuns: BackupSwarmRunRow[]
     swarmInterviews: BackupSwarmInterviewRow[]
   }
+}
+
+export interface GlassNewsBackupV4 extends Omit<GlassNewsBackupV3,'schemaVersion'|'data'> {
+  schemaVersion: 4
+  manifest: ReturnType<typeof inventory>
+  data: GlassNewsBackupV3['data'] & { evidence?: Evidence }
 }
 
 export interface BackupCounts {
@@ -382,11 +390,7 @@ export function stripSecretsDeep<T>(value: T): T {
 }
 
 function safeQueryAll<T extends DbRow>(db: DatabaseSync, sql: string): T[] {
-  try {
-    return db.prepare(sql).all() as T[]
-  } catch {
-    return []
-  }
+  return db.prepare(sql).all() as T[]
 }
 
 function readWorkspaceForBackup(db: DatabaseSync): Record<string, unknown> | null {
@@ -410,7 +414,7 @@ function readWorkspaceForBackup(db: DatabaseSync): Record<string, unknown> | nul
   return null
 }
 
-function summarizeBackupCounts(backup: GlassNewsBackupV3): BackupCounts {
+function summarizeBackupCounts(backup: GlassNewsBackupV4): BackupCounts {
   return {
     feeds: backup.data.feeds.length,
     debateRuns: backup.data.debateRuns.length,
@@ -427,7 +431,7 @@ function summarizeBackupCounts(backup: GlassNewsBackupV3): BackupCounts {
   }
 }
 
-export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV3 {
+export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV4 {
   const db = dbInstance ?? getDatabase()
   const rawSettings = readStoredSettings()
   const cleanSettings = isPlainObject(rawSettings) ? stripSecretsDeep(rawSettings) : null
@@ -605,7 +609,8 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     created_at: String(row.created_at ?? ''),
   }))
 
-  return {
+  const output: GlassNewsBackupV4 = {
+    manifest: {},
     format: BACKUP_FORMAT,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
@@ -624,13 +629,16 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       dailyBriefings,
       swarmRuns,
       swarmInterviews,
+      evidence: stripSecretsDeep(exportEvidence(db,sanitizeBackupUrl)),
     },
   }
+  output.manifest = inventory(output.data)
+  return output
 }
 
 export function validateBackupPayload(
   raw: unknown,
-): { ok: true; backup: GlassNewsBackupV3; sourceSchemaVersion: 1 | 2 | 3 } | { ok: false; error: string } {
+): { ok: true; backup: GlassNewsBackupV4; sourceSchemaVersion: 1 | 2 | 3 | 4 } | { ok: false; error: string } {
   if (!isPlainObject(raw)) {
     return { ok: false, error: '备份文件不是有效的 JSON 对象' }
   }
@@ -640,17 +648,27 @@ export function validateBackupPayload(
   if (
     raw.schemaVersion !== 1 &&
     raw.schemaVersion !== 2 &&
-    raw.schemaVersion !== BACKUP_SCHEMA_VERSION
+    raw.schemaVersion !== 3 && raw.schemaVersion !== BACKUP_SCHEMA_VERSION
   ) {
     return { ok: false, error: `不支持的备份架构版本：${String(raw.schemaVersion)}` }
   }
-  const sourceSchemaVersion: 1 | 2 | 3 =
-    raw.schemaVersion === 1 ? 1 : raw.schemaVersion === 2 ? 2 : 3
+  const sourceSchemaVersion: 1 | 2 | 3 | 4 =
+    raw.schemaVersion
   if (!isPlainObject(raw.data)) {
     return { ok: false, error: '备份文件缺少有效的数据区（data）' }
   }
 
   const data = raw.data
+  if (sourceSchemaVersion >= 2 && ![data.articleHighlights,data.readingProgress,data.dailyBriefings].every(Array.isArray))
+    return { ok:false,error:'缺少阅读或晨报数据区' }
+  if (sourceSchemaVersion >= 3 && ![data.swarmRuns,data.swarmInterviews].every(Array.isArray))
+    return { ok:false,error:'缺少推演数据区' }
+  if (sourceSchemaVersion === 4) {
+    try {
+      validateEvidence(data.evidence as Evidence)
+      if (JSON.stringify(inventory(data)) !== JSON.stringify(raw.manifest)) throw Error('备份完整性校验失败')
+    } catch (error) { return {ok:false,error:String(error)} }
+  }
   if (data.settings !== null && !isPlainObject(data.settings)) {
     return { ok: false, error: '备份中的 settings 字段格式无效' }
   }
@@ -945,6 +963,7 @@ export function validateBackupPayload(
     ok: true,
     sourceSchemaVersion,
     backup: {
+      manifest: inventory(data),
       format: BACKUP_FORMAT,
       schemaVersion: BACKUP_SCHEMA_VERSION,
       exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : new Date().toISOString(),
@@ -963,6 +982,7 @@ export function validateBackupPayload(
         dailyBriefings,
         swarmRuns,
         swarmInterviews,
+        evidence: sourceSchemaVersion === 4 ? data.evidence as Evidence : undefined,
       },
     },
   }
@@ -982,11 +1002,8 @@ function createPreRestoreSnapshot(db: DatabaseSync): SnapshotManifest {
   mkdirSync(backupDir, { recursive: true })
 
   // Flush WAL into main db file before snapshotting glassnews.db
-  try {
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
-  } catch {
-    // Ignore if database is in-memory or non-WAL
-  }
+  if (Number(db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()?.busy)) throw Error('数据库忙，请稍后恢复')
+  if (db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok') throw Error('当前数据库未通过完整性检查')
 
   const settingsPath = getSettingsPath()
   const workspacePath = getWorkspacePath()
@@ -1054,6 +1071,15 @@ function rollbackFromSnapshot(manifest: SnapshotManifest, usesDefaultDb: boolean
   return allRestored
 }
 
+const journalPath = () => join(app.getPath('userData'),'restore-pending.json')
+export function recoverPendingRestore() {
+  if (!existsSync(journalPath())) return
+  const pending = JSON.parse(readFileSync(journalPath(),'utf8')) as SnapshotManifest
+  if (dirname(pending.backupDir) !== join(app.getPath('userData'),'backups') || !rollbackFromSnapshot(pending,true))
+    throw Error('上次恢复未完成，请保留回滚快照')
+  rmSync(journalPath())
+}
+
 export function restoreFullWorkspaceBackupPayload(
   rawPayload: unknown,
   options: RestoreOptions = {},
@@ -1063,14 +1089,21 @@ export function restoreFullWorkspaceBackupPayload(
     return { ok: false, error: validated.error }
   }
 
-  const backup = validated.backup
+  let backup = validated.backup
   const usesDefaultDb = !options.dbInstance
   const db = options.dbInstance ?? getDatabase()
+  try {
+    if (backup.data.evidence) backup = remap(backup, conflicts(db,backup.data.evidence))
+    backup.data.swarmRuns = orderRuns(backup.data.swarmRuns)
+    const runs = new Map(backup.data.swarmRuns.map(r=>[r.id,r.topic_id]))
+    if (backup.data.swarmInterviews.some(iv=>runs.get(iv.run_id)!==iv.cluster_id)) throw Error('访谈缺少所属推演')
+  } catch (error) { return {ok:false,error:String(error)} }
   const manifest = createPreRestoreSnapshot(db)
   const restoredAt = new Date().toISOString()
 
   let inTransaction = false
   try {
+    if (usesDefaultDb) atomicWriteUtf8(journalPath(),JSON.stringify(manifest))
     db.exec('BEGIN')
     inTransaction = true
 
@@ -1091,6 +1124,14 @@ export function restoreFullWorkspaceBackupPayload(
       )
     }
 
+    if (backup.data.evidence) insertEvidence(db,backup.data.evidence)
+    const articles = backup.data.workspace?.savedArticles
+    if (Array.isArray(articles)) for (const article of articles) {
+      if (!db.prepare("SELECT 1 FROM article_cache WHERE url=? AND status='ok' AND offline_pinned=1").get(String(article.url))) {
+        article.offlineStatus='none'
+        delete article.offlineSavedAt
+      }
+    }
     // 2. debate_runs (ensure referenced topic exists to satisfy FK)
     db.exec('DELETE FROM debate_runs')
     const hasTopicStmt = db.prepare('SELECT 1 FROM topics WHERE id = ?')
@@ -1258,12 +1299,7 @@ export function restoreFullWorkspaceBackupPayload(
         has_debate, has_swarm, updated_at
       ) VALUES (?, ?, '', 'general', '[]', 0, 0, 'balanced', '[]', 0, 1, ?)`,
     )
-    const orderedSwarmRuns = [...backup.data.swarmRuns].sort((a, b) => {
-      const aFork = a.parent_run_id ? 1 : 0
-      const bFork = b.parent_run_id ? 1 : 0
-      if (aFork !== bFork) return aFork - bFork
-      return (Date.parse(a.started_at) || 0) - (Date.parse(b.started_at) || 0)
-    })
+    const orderedSwarmRuns = backup.data.swarmRuns
     const restoredSwarmIds = new Set<string>()
     for (const run of orderedSwarmRuns) {
       if (!run.id.trim()) continue
@@ -1325,6 +1361,9 @@ export function restoreFullWorkspaceBackupPayload(
         ) THEN 1 ELSE 0 END
     `)
 
+    db.exec("UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed')")
+    rebuildSearchIndex(db)
+    if (db.prepare('PRAGMA foreign_key_check').get()) throw Error('恢复数据关联校验失败')
     db.exec('COMMIT')
     inTransaction = false
 
@@ -1339,12 +1378,8 @@ export function restoreFullWorkspaceBackupPayload(
       atomicWriteUtf8(getWorkspacePath(), JSON.stringify(backup.data.workspace, null, 2))
     }
 
-    try {
-      rebuildSearchIndex(db)
-    } catch {
-      // Non-fatal: search index can be rebuilt on next sync or from diagnostics
-    }
 
+    if (usesDefaultDb) rmSync(journalPath())
     return {
       ok: true,
       backupDir: manifest.backupDir,
@@ -1368,6 +1403,7 @@ export function restoreFullWorkspaceBackupPayload(
       }
     }
     const rolledBack = rollbackFromSnapshot(manifest, usesDefaultDb)
+    if (rolledBack && usesDefaultDb) rmSync(journalPath(),{force:true})
     return {
       ok: false,
       backupDir: manifest.backupDir,
@@ -1442,6 +1478,7 @@ export async function exportBackupWithDialog(
 
 export async function importBackupWithDialog(
   parentWindow?: BrowserWindow,
+  beforeRestore?: () => Promise<void>,
 ): Promise<BackupImportResult> {
   const options: Electron.OpenDialogOptions = {
     title: '选择 GlassNews 全量工作台备份文件',
@@ -1454,5 +1491,25 @@ export async function importBackupWithDialog(
   if (picked.canceled || !picked.filePaths?.[0]) {
     return { ok: false, canceled: true }
   }
-  return restoreFullWorkspaceBackupFromFile(picked.filePaths[0])
+  try {
+    const payload = JSON.parse(readFileSync(picked.filePaths[0],'utf8'))
+    const result = validateBackupPayload(payload)
+    if (!result.ok) return result
+    const db = getDatabase()
+    const data = result.backup.data
+    const e = data.evidence
+    const preview = await dialog.showMessageBox({
+      type:'warning', buttons:['取消','恢复工作台'], defaultId:0,cancelId:0,
+      message:'替换当前工作台，保留本地新闻缓存？',
+      detail: [
+        '将先创建回滚快照。订阅 '+db.prepare('SELECT COUNT(*) n FROM feeds').get()?.n+' → '+data.feeds.length,
+        '研判 '+data.debateRuns.length+' · 推演 '+data.swarmRuns.length+' · 访谈 '+data.swarmInterviews.length,
+        e ? '关联专题 '+e.topics.length+' · 来源 '+e.sources.length+' · 冲突另存 '+conflicts(db,e).size : '旧版备份缺少关联新闻，部分历史可能无法回溯',
+        '不包含离线正文和配图。'
+      ].join('\n')
+    })
+    if (preview.response !== 1) return {ok:false,canceled:true}
+    await beforeRestore?.()
+    return restoreFullWorkspaceBackupPayload(payload)
+  } catch (error) { return {ok:false,error:String(error)} }
 }

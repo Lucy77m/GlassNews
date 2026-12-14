@@ -154,6 +154,7 @@ import type { BackendCaptureInput, BackendCaptureResult, BackendDebateRun, Backe
 import type { TopicCluster } from './contracts/glassnews'
 
 interface GlassNewsDesktopApi {
+  onFlush?: (fn: () => Promise<void>) => void
   platform: string
   openCapture: () => Promise<void>
   closeCapture: () => Promise<void>

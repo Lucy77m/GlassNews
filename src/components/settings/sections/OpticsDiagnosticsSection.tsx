@@ -694,7 +694,7 @@ export function OpticsDiagnosticsSection({
 
         <SettingRow
           label="全量工作台备份与恢复"
-          description="将设置、工作台关注与收藏、RSS 订阅、研判记录、GitHub 追踪、已读状态、高亮批注、阅读进度与每日速览打包为单文件（兼容导入 v1/v2 备份；绝不含 API 密钥、网页登录 Cookie 或离线配图二进制）；恢复前会自动创建本地回滚快照并重建检索索引。"
+          description="将设置、工作台关注与收藏、RSS 订阅、研判记录、GitHub 追踪、已读状态、高亮批注、阅读进度与每日速览打包为单文件（v4 含用户关联证据，兼容 v1–v3；绝不含 API 密钥、网页登录 Cookie 或离线正文和图片）；恢复前会自动创建本地回滚快照并重建检索索引。"
         >
           <div className="flex flex-col items-end gap-2">
             {!confirmFullRestore ? (
