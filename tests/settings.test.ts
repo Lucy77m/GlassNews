@@ -268,6 +268,13 @@ describe('GlassNews settings schema, safety, and invariants', () => {
       notifyOnStartup: false,
       onlyPinnedTopics: false,
       mutedUntil: '',
+      boostKeywordAlerts: true,
+      watchedTopicAlerts: true,
+      githubReleaseAlerts: true,
+      dailyBriefingAlerts: true,
+      quietHoursEnabled: true,
+      quietHoursStart: '22:00',
+      quietHoursEnd: '08:00',
     })
 
     const legacy = sanitizeSettings({
@@ -562,6 +569,7 @@ describe('GlassNews settings schema, safety, and invariants', () => {
     })
     expect(DEFAULT_SETTINGS.storage).toEqual({
       retentionDays: 30,
+      offlineMediaLimitMb: 200,
     })
 
     // Legacy config without desktop/updates/storage migrates cleanly

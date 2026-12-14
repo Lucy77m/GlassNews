@@ -160,6 +160,29 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     notifyOnStartup: boolean
     onlyPinnedTopics: boolean
     mutedUntil: string
+    boostKeywordAlerts: boolean
+    watchedTopicAlerts: boolean
+    githubReleaseAlerts: boolean
+    dailyBriefingAlerts: boolean
+    quietHoursEnabled: boolean
+    quietHoursStart: string
+    quietHoursEnd: string
+  }
+  briefing: {
+    enabled: boolean
+    scheduleTime: string
+    maxTopics: number
+    autoOfflineOnGenerate: boolean
+  }
+  vault: {
+    directory: string
+    layout: 'subfolders' | 'flat'
+    articlesDir: string
+    briefingsDir: string
+    topicsDir: string
+    conflictPolicy: 'update-owned' | 'suffix'
+    includeBodyInExport: boolean
+    includeTranslationInExport: boolean
   }
   reading: {
     defaultLens: 'dual' | 'cn' | 'en' | 'facts'
@@ -226,6 +249,7 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
   }
   storage: {
     retentionDays: 0 | 7 | 14 | 30 | 90
+    offlineMediaLimitMb: 100 | 200 | 500
   }
   navigation: NavigationSettings
   sessionMemory: {

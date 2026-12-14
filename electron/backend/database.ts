@@ -104,6 +104,78 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
       `)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '9')").run()
     }
+    const v10Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v10Check < 10) {
+      ensureColumn(databaseInstance, 'article_cache', 'offline_pinned', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn(databaseInstance, 'article_cache', 'offline_media_json', 'TEXT')
+      databaseInstance.exec(`
+        CREATE TABLE IF NOT EXISTS article_highlights (
+          id TEXT PRIMARY KEY,
+          article_url TEXT NOT NULL,
+          normalized_url TEXT NOT NULL,
+          article_title TEXT NOT NULL,
+          platform TEXT NOT NULL DEFAULT '',
+          source_label TEXT,
+          block_index INTEGER NOT NULL,
+          start_offset INTEGER NOT NULL,
+          end_offset INTEGER NOT NULL,
+          quote_text TEXT NOT NULL,
+          prefix_text TEXT NOT NULL DEFAULT '',
+          suffix_text TEXT NOT NULL DEFAULT '',
+          color TEXT NOT NULL DEFAULT 'amber',
+          note TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_article_highlights_url_created ON article_highlights(normalized_url, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_article_highlights_created ON article_highlights(created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS reading_progress (
+          normalized_url TEXT PRIMARY KEY,
+          article_url TEXT NOT NULL,
+          scroll_ratio REAL NOT NULL DEFAULT 0,
+          block_index INTEGER NOT NULL DEFAULT 0,
+          scroll_top REAL NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_reading_progress_updated ON reading_progress(updated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS daily_briefings (
+          id TEXT PRIMARY KEY,
+          date_key TEXT NOT NULL UNIQUE,
+          generated_at TEXT NOT NULL,
+          since_at TEXT,
+          payload_json TEXT NOT NULL,
+          ai_lead TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_daily_briefings_date ON daily_briefings(date_key DESC);
+
+        CREATE TABLE IF NOT EXISTS search_index_docs (
+          doc_id TEXT PRIMARY KEY,
+          kind TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          body TEXT NOT NULL DEFAULT '',
+          tags TEXT NOT NULL DEFAULT '',
+          translation_text TEXT NOT NULL DEFAULT '',
+          platform TEXT,
+          source_label TEXT,
+          url TEXT,
+          published_at TEXT,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_search_index_docs_kind_published ON search_index_docs(kind, published_at DESC);
+
+        CREATE VIRTUAL TABLE IF NOT EXISTS search_index_fts USING fts5(
+          doc_id UNINDEXED,
+          title,
+          body,
+          tags,
+          tokenize='trigram'
+        );
+      `)
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '10')").run()
+    }
     databaseInstance.exec('COMMIT')
   } catch (error) {
     databaseInstance.exec('ROLLBACK')

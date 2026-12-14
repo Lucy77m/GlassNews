@@ -1,0 +1,252 @@
+export type HighlightColor = 'amber' | 'pine' | 'vermilion'
+
+export interface ArticleHighlight {
+  id: string
+  articleUrl: string
+  normalizedUrl: string
+  articleTitle: string
+  platform: string
+  sourceLabel?: string
+  blockIndex: number
+  startOffset: number
+  endOffset: number
+  quoteText: string
+  prefixText: string
+  suffixText: string
+  color: HighlightColor
+  note: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateHighlightInput {
+  articleUrl: string
+  articleTitle: string
+  platform?: string
+  sourceLabel?: string
+  blockIndex: number
+  startOffset: number
+  endOffset: number
+  quoteText: string
+  prefixText?: string
+  suffixText?: string
+  color?: HighlightColor
+  note?: string
+}
+
+export interface UpdateHighlightInput {
+  id: string
+  color?: HighlightColor
+  note?: string
+}
+
+export interface ReadingProgress {
+  normalizedUrl: string
+  articleUrl: string
+  scrollRatio: number
+  blockIndex: number
+  scrollTop: number
+  updatedAt: string
+}
+
+export interface SaveReadingProgressInput {
+  articleUrl: string
+  scrollRatio: number
+  blockIndex: number
+  scrollTop: number
+}
+
+export type OfflineSnapshotStatus = 'none' | 'saving' | 'ready' | 'failed'
+
+export interface OfflineMediaEntry {
+  url: string
+  sha256: string
+  ext: string
+  mimeType: string
+  bytes: number
+  savedAt: string
+}
+
+export interface OfflineSnapshotResult {
+  ok: boolean
+  articleUrl: string
+  normalizedUrl: string
+  pinned: boolean
+  mediaCount: number
+  mediaBytes: number
+  savedAt?: string
+  error?: string
+}
+
+export interface OfflineMediaStats {
+  fileCount: number
+  totalBytes: number
+  limitMb: number
+  pinnedArticleCount: number
+}
+
+export type VaultExportKind = 'article' | 'briefing' | 'highlights' | 'topic'
+export type VaultConflictPolicy = 'update-owned' | 'suffix'
+
+export interface VaultExportRequest {
+  kind: VaultExportKind
+  glassnewsId: string
+  title: string
+  markdown: string
+  suggestedFilename?: string
+}
+
+export interface VaultExportResult {
+  ok: boolean
+  canceled?: boolean
+  filePath?: string
+  relativePath?: string
+  action?: 'created' | 'updated' | 'suffixed' | 'saved-as'
+  error?: string
+}
+
+export interface VaultDirectoryPickResult {
+  ok: boolean
+  canceled?: boolean
+  directory?: string
+  error?: string
+}
+
+export interface DailyBriefingTopicEntry {
+  topicId: string
+  headline: string
+  category: string
+  sourceCount: number
+  heatIndex: number
+  leadUrl: string
+  sourceLabels: string[]
+}
+
+export interface DailyBriefingKeywordEntry {
+  keyword: string
+  title: string
+  url: string
+  platform: string
+  sourceLabel?: string
+  publishedAt: string
+  topicId?: string
+}
+
+export interface DailyBriefingWatchedEntry {
+  topicId: string
+  headline: string
+  changeSummary: string
+  updatedAt: string
+}
+
+export interface DailyBriefingReleaseEntry {
+  repoKey: string
+  fullName: string
+  tagName: string
+  title: string
+  url: string
+  publishedAt: string
+}
+
+export interface DailyBriefing {
+  id: string
+  dateKey: string
+  generatedAt: string
+  sinceAt?: string
+  leadSummary: string
+  aiPolishedLead?: string
+  topTopics: DailyBriefingTopicEntry[]
+  keywordHits: DailyBriefingKeywordEntry[]
+  watchedUpdates: DailyBriefingWatchedEntry[]
+  githubReleases: DailyBriefingReleaseEntry[]
+  totalItems: number
+}
+
+export interface DailyBriefingSummary {
+  id: string
+  dateKey: string
+  generatedAt: string
+  totalItems: number
+  hasAiLead: boolean
+}
+
+export type AlertEventKind =
+  | 'boost-keyword'
+  | 'watched-topic'
+  | 'github-release'
+  | 'daily-briefing'
+
+export interface AlertItem {
+  id: string
+  kind: AlertEventKind
+  title: string
+  subtitle?: string
+  targetView: 'realtime' | 'channels' | 'github' | 'watchlist' | 'briefing'
+  targetId?: string
+  targetUrl?: string
+  createdAt: string
+}
+
+export interface AlertBatchEvent {
+  batchId: string
+  summaryTitle: string
+  summaryBody: string
+  items: AlertItem[]
+  createdAt: string
+}
+
+export type SearchDocKind =
+  | 'topic'
+  | 'source'
+  | 'article'
+  | 'saved'
+  | 'highlight'
+  | 'github'
+  | 'debate'
+
+export type SearchScope =
+  | 'all'
+  | 'topics'
+  | 'sources'
+  | 'articles'
+  | 'saved'
+  | 'highlights'
+  | 'github'
+  | 'debates'
+
+export type SearchTimeRange = 'all' | '24h' | '7d' | '30d'
+
+export interface SearchQueryInput {
+  query: string
+  scope?: SearchScope
+  timeRange?: SearchTimeRange
+  limit?: number
+}
+
+export interface SearchHit {
+  docId: string
+  kind: SearchDocKind
+  entityId: string
+  title: string
+  snippet: string
+  matchedTranslation?: boolean
+  platform?: string
+  sourceLabel?: string
+  url?: string
+  publishedAt?: string
+  score: number
+}
+
+export interface SearchQueryResult {
+  query: string
+  mode: 'fts5' | 'like' | 'empty'
+  hits: SearchHit[]
+  totalIndexed: number
+  tookMs: number
+}
+
+export interface SearchIndexStats {
+  totalDocs: number
+  byKind: Record<SearchDocKind, number>
+  lastRebuiltAt?: string
+}

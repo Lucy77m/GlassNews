@@ -1,4 +1,5 @@
 import type { PredictionCapsule, SourceItem, TopicCluster } from './glassnews'
+import type { OfflineSnapshotStatus } from './r8'
 
 export type TopicTrackingStatus = 'untracked' | 'watching' | 'paused' | 'resolved' | 'closed'
 
@@ -81,6 +82,10 @@ export interface SavedArticleItem {
   savedAt: string
   clusterId?: string
   readAt?: string
+  tags?: string[]
+  note?: string
+  offlineStatus?: OfflineSnapshotStatus
+  offlineSavedAt?: string
 }
 
 export interface WorkspaceV1 {

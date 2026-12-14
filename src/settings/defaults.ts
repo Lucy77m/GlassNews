@@ -492,6 +492,29 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     notifyOnStartup: false,
     onlyPinnedTopics: false,
     mutedUntil: '',
+    boostKeywordAlerts: true,
+    watchedTopicAlerts: true,
+    githubReleaseAlerts: true,
+    dailyBriefingAlerts: true,
+    quietHoursEnabled: true,
+    quietHoursStart: '22:00',
+    quietHoursEnd: '08:00',
+  },
+  briefing: {
+    enabled: true,
+    scheduleTime: '08:30',
+    maxTopics: 8,
+    autoOfflineOnGenerate: false,
+  },
+  vault: {
+    directory: '',
+    layout: 'subfolders',
+    articlesDir: 'Articles',
+    briefingsDir: 'Briefings',
+    topicsDir: 'Topics',
+    conflictPolicy: 'update-owned',
+    includeBodyInExport: true,
+    includeTranslationInExport: true,
   },
   reading: {
     defaultLens: 'dual',
@@ -575,6 +598,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
   },
   storage: {
     retentionDays: 30,
+    offlineMediaLimitMb: 200,
   },
   sessionMemory: {
     lastView: 'realtime',
@@ -769,7 +793,25 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
   const updates = asRecord(root.updates)
   const storage = asRecord(root.storage)
   const reminders = asRecord(root.reminders)
+  const briefing = asRecord(root.briefing)
+  const vault = asRecord(root.vault)
   const mem = asRecord(root.sessionMemory)
+
+  const sanitizeClockTime = (raw: unknown, fallback: string): string => {
+    if (typeof raw !== 'string') return fallback
+    const trimmed = raw.trim()
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed) ? trimmed : fallback
+  }
+
+  const sanitizeSubdirName = (raw: unknown, fallback: string): string => {
+    if (typeof raw !== 'string') return fallback
+    const cleaned = raw
+      .trim()
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+      .replace(/^\.+|\.+$/g, '')
+      .slice(0, 48)
+    return cleaned || fallback
+  }
 
   const rawCatalogVersion =
     typeof rawByok.catalogVersion === 'number' && Number.isFinite(rawByok.catalogVersion)
@@ -1003,6 +1045,41 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       mutedUntil: typeof reminders.mutedUntil === 'string' && reminders.mutedUntil.trim() && !Number.isNaN(Date.parse(reminders.mutedUntil))
         ? reminders.mutedUntil
         : DEFAULT_SETTINGS.reminders.mutedUntil,
+      boostKeywordAlerts: typeof reminders.boostKeywordAlerts === 'boolean' ? reminders.boostKeywordAlerts : DEFAULT_SETTINGS.reminders.boostKeywordAlerts,
+      watchedTopicAlerts: typeof reminders.watchedTopicAlerts === 'boolean' ? reminders.watchedTopicAlerts : DEFAULT_SETTINGS.reminders.watchedTopicAlerts,
+      githubReleaseAlerts: typeof reminders.githubReleaseAlerts === 'boolean' ? reminders.githubReleaseAlerts : DEFAULT_SETTINGS.reminders.githubReleaseAlerts,
+      dailyBriefingAlerts: typeof reminders.dailyBriefingAlerts === 'boolean' ? reminders.dailyBriefingAlerts : DEFAULT_SETTINGS.reminders.dailyBriefingAlerts,
+      quietHoursEnabled: typeof reminders.quietHoursEnabled === 'boolean' ? reminders.quietHoursEnabled : DEFAULT_SETTINGS.reminders.quietHoursEnabled,
+      quietHoursStart: sanitizeClockTime(reminders.quietHoursStart, DEFAULT_SETTINGS.reminders.quietHoursStart),
+      quietHoursEnd: sanitizeClockTime(reminders.quietHoursEnd, DEFAULT_SETTINGS.reminders.quietHoursEnd),
+    },
+    briefing: {
+      enabled: typeof briefing.enabled === 'boolean' ? briefing.enabled : DEFAULT_SETTINGS.briefing.enabled,
+      scheduleTime: sanitizeClockTime(briefing.scheduleTime, DEFAULT_SETTINGS.briefing.scheduleTime),
+      maxTopics:
+        typeof briefing.maxTopics === 'number' && Number.isFinite(briefing.maxTopics)
+          ? Math.min(16, Math.max(4, Math.round(briefing.maxTopics)))
+          : DEFAULT_SETTINGS.briefing.maxTopics,
+      autoOfflineOnGenerate:
+        typeof briefing.autoOfflineOnGenerate === 'boolean'
+          ? briefing.autoOfflineOnGenerate
+          : DEFAULT_SETTINGS.briefing.autoOfflineOnGenerate,
+    },
+    vault: {
+      directory: typeof vault.directory === 'string' ? vault.directory.trim().slice(0, 512) : DEFAULT_SETTINGS.vault.directory,
+      layout: pickOne(vault.layout, ['subfolders', 'flat'] as const, DEFAULT_SETTINGS.vault.layout),
+      articlesDir: sanitizeSubdirName(vault.articlesDir, DEFAULT_SETTINGS.vault.articlesDir),
+      briefingsDir: sanitizeSubdirName(vault.briefingsDir, DEFAULT_SETTINGS.vault.briefingsDir),
+      topicsDir: sanitizeSubdirName(vault.topicsDir, DEFAULT_SETTINGS.vault.topicsDir),
+      conflictPolicy: pickOne(vault.conflictPolicy, ['update-owned', 'suffix'] as const, DEFAULT_SETTINGS.vault.conflictPolicy),
+      includeBodyInExport:
+        typeof vault.includeBodyInExport === 'boolean'
+          ? vault.includeBodyInExport
+          : DEFAULT_SETTINGS.vault.includeBodyInExport,
+      includeTranslationInExport:
+        typeof vault.includeTranslationInExport === 'boolean'
+          ? vault.includeTranslationInExport
+          : DEFAULT_SETTINGS.vault.includeTranslationInExport,
     },
     reading: {
       defaultLens: pickOne(
@@ -1158,6 +1235,11 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         storage.retentionDays,
         [0, 7, 14, 30, 90] as const,
         DEFAULT_SETTINGS.storage.retentionDays,
+      ),
+      offlineMediaLimitMb: pickOne(
+        storage.offlineMediaLimitMb,
+        [100, 200, 500] as const,
+        DEFAULT_SETTINGS.storage.offlineMediaLimitMb,
       ),
     },
     sessionMemory: {
@@ -1340,7 +1422,9 @@ export function validateSettingsImportJson(
     'navigation' in obj ||
     'desktop' in obj ||
     'updates' in obj ||
-    'storage' in obj
+    'storage' in obj ||
+    'briefing' in obj ||
+    'vault' in obj
   if (!hasKnownKey) {
     return { ok: false, error: '未识别到有效的 GlassNews 设置项' }
   }
