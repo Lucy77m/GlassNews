@@ -176,6 +176,22 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
       `)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '10')").run()
     }
+    const v11Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v11Check < 11) {
+      for (const table of ['source_adapters_state', 'feeds']) {
+        ensureColumn(databaseInstance, table, 'last_latency_ms', 'INTEGER')
+        ensureColumn(databaseInstance, table, 'avg_latency_ms', 'INTEGER')
+        ensureColumn(databaseInstance, table, 'last_http_status', 'INTEGER')
+        ensureColumn(databaseInstance, table, 'error_kind', 'TEXT')
+        ensureColumn(databaseInstance, table, 'cooldown_until', 'TEXT')
+      }
+      ensureColumn(databaseInstance, 'feeds', 'last_success_at', 'TEXT')
+      ensureColumn(databaseInstance, 'feeds', 'consecutive_failures', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn(databaseInstance, 'feeds', 'etag', 'TEXT')
+      ensureColumn(databaseInstance, 'feeds', 'last_modified', 'TEXT')
+      databaseInstance.exec('CREATE INDEX IF NOT EXISTS idx_topics_updated_at ON topics(updated_at DESC)')
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '11')").run()
+    }
     databaseInstance.exec('COMMIT')
   } catch (error) {
     databaseInstance.exec('ROLLBACK')

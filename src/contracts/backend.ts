@@ -1,7 +1,30 @@
 import type { NetworkMode, Platform, SourceItem, TopicCategory, TopicCluster } from './glassnews'
 import type { TopicChangeKind, TopicSnapshotTrigger } from './workspace'
+import type { SourceErrorKind } from './r9'
 
-export interface FeedSubscription {
+interface SourceTelemetry {
+  lastLatencyMs?: number
+  avgLatencyMs?: number
+  lastHttpStatus?: number
+  errorKind?: SourceErrorKind
+  cooldownUntil?: string
+}
+
+interface FeedTelemetry extends SourceTelemetry {
+  lastSuccessAt?: string
+  consecutiveFailures?: number
+}
+
+interface SyncTelemetry {
+  skipped?: boolean
+  skippedReason?: 'cooldown'
+  notModified?: boolean
+  httpStatus?: number
+  errorKind?: SourceErrorKind
+  latencyMs?: number
+}
+
+export interface FeedSubscription extends FeedTelemetry {
   itemCount?: number
   id: string
   url: string
@@ -11,7 +34,7 @@ export interface FeedSubscription {
   lastError?: string
 }
 
-export interface BackendSyncResult {
+export interface BackendSyncResult extends SyncTelemetry {
   ok: boolean
   feedId?: string
   imported: number
@@ -129,7 +152,7 @@ export interface BackendDebateRun {
   errorMessage?: string
 }
 
-export interface BackendSyncStatus {
+export interface BackendSyncStatus extends FeedTelemetry {
   feedId: string
   url: string
   lastSyncedAt?: string
@@ -151,7 +174,7 @@ export interface BackendCaptureResult {
   error?: string
 }
 
-export interface SourceAdapterStatus {
+export interface SourceAdapterStatus extends SourceTelemetry {
   adapterId: Platform
   label: string
   networkTier: NetworkMode
@@ -224,7 +247,7 @@ export interface ReaderWebState {
   error?: string
 }
 
-export interface BackendAdapterSyncResult {
+export interface BackendAdapterSyncResult extends SyncTelemetry {
   adapterId: Platform
   ok: boolean
   imported: number

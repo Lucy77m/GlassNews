@@ -15,7 +15,7 @@ import {
 } from '../src/settings/defaults'
 
 describe('Stage R8 Wave 0 · SQLite v10 migration & settings compatibility', () => {
-  it('migrates SQLite schema idempotently to v10 with R8 tables, columns and FTS5 trigram', () => {
+  it('preserves the R8 tables, columns and FTS5 trigram through repeated migrations', () => {
     const db = new DatabaseSync(':memory:')
     db.exec('PRAGMA foreign_keys = ON;')
     db.function('gn_casefold', { deterministic: true, directOnly: true }, (value) =>
@@ -29,7 +29,7 @@ describe('Stage R8 Wave 0 · SQLite v10 migration & settings compatibility', () 
     const versionRow = db
       .prepare("SELECT value FROM schema_meta WHERE key = 'version'")
       .get() as { value: string } | undefined
-    expect(Number(versionRow?.value)).toBe(10)
+    expect(Number(versionRow?.value)).toBe(11)
 
     const tables = (
       db
