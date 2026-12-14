@@ -2,14 +2,17 @@ import { Flame } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { RailColumn } from '@/components/common/RailColumn'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
+import type { SwarmRunnerState } from '@/app/hooks/useSwarmRunner'
 import type { BackendDebateRun } from '@/contracts/backend'
-import type { DebateSession, PredictionCapsule, TopicCluster } from '@/contracts/glassnews'
+import type { DebateSession, PredictionCapsule, SwarmCohortSnapshot, TopicCluster } from '@/contracts/glassnews'
+import type { SwarmBacktestPoint } from '@/contracts/swarm'
 import type { AiDeskTab, VerificationPayload } from '@/lib/workspace-filters'
 import { DebateView } from '@/views/debate/DebateView'
 import { LedgerView, type LedgerQueueFilter } from '@/views/ledger/LedgerView'
+import { SwarmView } from '@/views/swarm/SwarmView'
 
 type AiDeskViewProps = {
-  tab: Exclude<AiDeskTab, 'swarm'>
+  tab: AiDeskTab
   hasAiProvider: boolean
   onOpenModelSettings: () => void
   onGoRealtime: () => void
@@ -39,6 +42,17 @@ type AiDeskViewProps = {
   onDeleteCapsule: (id: string) => void
   onCorrectDueDate: (id: string, dueAt: string) => void
   onToast: (message: string) => void
+  /** 研判 → 推演接力：带着同一议题切到趋势推演。 */
+  onOpenSwarm: (clusterId: string) => void
+  swarmRunner: SwarmRunnerState
+  swarmBacktest: SwarmBacktestPoint[]
+  onApplySuggestedSwarmModel: () => void
+  onSwarmInterview: (payload: {
+    runId: string
+    cohort: SwarmCohortSnapshot['cohorts'][number]
+    stepHour: number
+    activeVariables: string[]
+  }) => void
 }
 
 export function AiDeskView({
@@ -72,6 +86,11 @@ export function AiDeskView({
   onDeleteCapsule,
   onCorrectDueDate,
   onToast,
+  onOpenSwarm,
+  swarmRunner,
+  swarmBacktest,
+  onApplySuggestedSwarmModel,
+  onSwarmInterview,
 }: AiDeskViewProps) {
   return (
     <>
@@ -93,6 +112,7 @@ export function AiDeskView({
           onOpenModelSettings={onOpenModelSettings}
           needsModelSetup={!hasAiProvider}
           maxRounds={debateMaxRounds}
+          onOpenSwarm={() => onOpenSwarm(activeCluster.id)}
         />
       )}
 
@@ -131,6 +151,58 @@ export function AiDeskView({
           }
         />
       )}
+
+      {tab === 'swarm' &&
+        (activeCluster ? (
+          <SwarmView
+            clusters={clusters}
+            cluster={activeCluster}
+            runner={swarmRunner}
+            backtest={swarmBacktest}
+            rightRailCollapsed={rightRailCollapsed}
+            onSelectCluster={onSelectCluster}
+            onResetDomain={onResetDomain}
+            onInterview={onSwarmInterview}
+            onSaveCapsule={onSaveCapsule}
+            onOpenModelSettings={onOpenModelSettings}
+            onGoRealtime={onGoRealtime}
+            onApplySuggestedModel={onApplySuggestedSwarmModel}
+          />
+        ) : (
+          <SplitWorkspace
+            railPosition="right"
+            collapsed={rightRailCollapsed}
+            main={
+              <section className="gn-sheet flex h-full items-center justify-center p-8 text-center">
+                <div className="max-w-md space-y-3">
+                  <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
+                    暂无可推演的议题
+                  </h1>
+                  <p className="gn-body text-[var(--ink-muted)]">
+                    推演需要一条真实入库的热点议题作为群体底座，请先刷新实时热点。
+                  </p>
+                  <div className="pt-2">
+                    <EditorialButton
+                      variant="primary"
+                      size="md"
+                      icon={<Flame size={14} />}
+                      onClick={onGoRealtime}
+                    >
+                      前往实时热点
+                    </EditorialButton>
+                  </div>
+                </div>
+              </section>
+            }
+            rail={
+              <RailColumn ariaLabel="推演设置">
+                <div className="gn-panel p-4 gn-caption text-[var(--ink-subtle)]">
+                  选定议题后即可建立群体画像并推演未来 72 小时。
+                </div>
+              </RailColumn>
+            }
+          />
+        ))}
 
       {tab === 'ledger' && (
         <LedgerView

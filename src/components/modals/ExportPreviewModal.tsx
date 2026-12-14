@@ -4,6 +4,7 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassButton, GlassCard } from '@/components/liquid-glass'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import type { DebateSession, TopicCluster } from '@/contracts/glassnews'
+import type { SwarmExportDigest } from '@/contracts/swarm'
 import { getDomainTheme } from '@/lib/cluster-metrics'
 import { buildReviewMarkdown } from '@/lib/export-markdown'
 import { renderBroadsheetPosterDataUrl } from '@/lib/export-poster'
@@ -22,6 +23,8 @@ type ExportPreviewModalProps = {
   exportSettings?: SettingsV1['export']
   paperTheme?: PaperThemeId
   exiting?: boolean
+  /** R10：该议题最新趋势推演摘要，可勾选附带导出。 */
+  swarmDigest?: SwarmExportDigest | null
   onClose: () => void
   onToast: (message: string) => void
 }
@@ -35,6 +38,7 @@ export function ExportPreviewModal({
   exportSettings,
   paperTheme = 'studio-white',
   exiting = false,
+  swarmDigest = null,
   onClose,
   onToast,
 }: ExportPreviewModalProps) {
@@ -52,6 +56,7 @@ export function ExportPreviewModal({
   const [includeTranslations, setIncludeTranslations] = useState(
     settings?.translation.includeInMarkdownExport ?? true,
   )
+  const [includeSwarm, setIncludeSwarm] = useState(Boolean(swarmDigest))
   const [posterDataUrl, setPosterDataUrl] = useState<string | null>(null)
   const [renderingPoster, setRenderingPoster] = useState(true)
   const [posterError, setPosterError] = useState('')
@@ -66,8 +71,19 @@ export function ExportPreviewModal({
         resolveTranslation: settings
           ? (text) => resolveTranslationEntry(text, settings)
           : undefined,
+        swarm: swarmDigest,
+        includeSwarm,
       }),
-    [cluster, debate, includeSourceFooter, includeTranslations, settings, translationState.revision],
+    [
+      cluster,
+      debate,
+      includeSourceFooter,
+      includeTranslations,
+      settings,
+      translationState.revision,
+      swarmDigest,
+      includeSwarm,
+    ],
   )
 
   useEffect(() => {
@@ -257,6 +273,18 @@ export function ExportPreviewModal({
                           className="accent-[var(--accent)]"
                         />
                         <span>附带信源译文</span>
+                      </label>
+                    )}
+                    {swarmDigest && (
+                      <label className="gn-meta inline-flex cursor-pointer items-center gap-1.5 text-[var(--ink-muted)]">
+                        <input
+                          type="checkbox"
+                          aria-label="附带趋势推演摘要"
+                          checked={includeSwarm}
+                          onChange={(e) => setIncludeSwarm(e.target.checked)}
+                          className="accent-[var(--accent)]"
+                        />
+                        <span>附带趋势推演摘要</span>
                       </label>
                     )}
                     <EditorialButton

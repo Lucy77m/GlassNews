@@ -201,7 +201,10 @@ describe('frontend reliability regressions', () => {
     const root = resolve(__dirname, '..')
     const swarm = readFileSync(resolve(root, 'src/views/swarm/SwarmView.tsx'), 'utf8')
     expect(swarm).not.toMatch(/预计消耗上限|预计消耗不超过/)
-    expect(swarm).toContain('未调用模型')
+    // R10 起推演走真实模型，不得再出现「未调用模型」的演示口径，但必须保留合成内容标识。
+    expect(swarm).not.toContain('未调用模型')
+    expect(swarm).toContain('模拟推演 · 非真实发言')
+    expect(swarm).toContain('条件分叉')
 
     const debate = readFileSync(resolve(root, 'src/views/debate/DebateView.tsx'), 'utf8')
     expect(debate).toContain('[模拟演示]')

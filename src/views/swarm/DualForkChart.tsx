@@ -1,5 +1,6 @@
 import { useId, useState, type PointerEvent } from 'react'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
+import type { SwarmBacktestPoint } from '@/contracts/swarm'
 import { computeAverageSentiment, resolveStepSnapshot } from '@/lib/swarm-engine'
 import { useContainerWidth } from '@/lib/use-container-width'
 
@@ -8,6 +9,12 @@ type DualForkChartProps = {
   forked?: SwarmCohortSnapshot[]
   currentHour: number
   onSelectHour: (hour: number) => void
+  /** 分叉生效时刻：在图上画出条件触发线。 */
+  forkStartHour?: number
+  /** 已识别拐点时刻（情绪变化最大的一步）。 */
+  inflections?: number[]
+  /** 真实走势快照点，零额外 Token 叠画对照。 */
+  backtest?: SwarmBacktestPoint[]
 }
 
 function buildSmoothCurve(pts: Array<{ x: number; y: number }>): string {
@@ -51,10 +58,14 @@ export function DualForkChart({
   forked,
   currentHour,
   onSelectHour,
+  forkStartHour,
+  inflections = [],
+  backtest = [],
 }: DualForkChartProps) {
   const gradId = `fork-diff-${useId().replace(/:/g, '')}`
   const { containerRef, width } = useContainerWidth<HTMLDivElement>(580, 300)
   const [hoverHour, setHoverHour] = useState<number | null>(null)
+  const [hoverBacktest, setHoverBacktest] = useState<SwarmBacktestPoint | null>(null)
   const height = 186
   const padLeft = 58
   const padRight = 22
@@ -146,7 +157,7 @@ export function DualForkChart({
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-4 text-[var(--ink-muted)]">
+          <div className="flex flex-wrap items-center gap-4 text-[var(--ink-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-[1.5px] w-4 border-t border-dashed border-[var(--ink-muted)]" />
               <span>基准趋势</span>
@@ -160,6 +171,12 @@ export function DualForkChart({
                 {forkPts ? '新条件推演' : '未添加条件'}
               </span>
             </span>
+            {backtest.length > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2 rotate-45 border border-[var(--pine)] bg-[var(--pine)]/25" />
+                <span>真实观测 {backtest.length} 点</span>
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -217,6 +234,31 @@ export function DualForkChart({
 
           {diffAreaPath && <path d={diffAreaPath} fill={`url(#${gradId})`} />}
 
+          {typeof forkStartHour === 'number' && forkStartHour > 0 && (
+            <g>
+              <line
+                x1={toX(forkStartHour)}
+                y1={padTop - 4}
+                x2={toX(forkStartHour)}
+                y2={height - padBottom}
+                stroke="var(--accent)"
+                strokeOpacity="0.5"
+                strokeDasharray="4 3"
+                strokeWidth="1.25"
+              />
+              <text
+                x={toX(forkStartHour)}
+                y={padTop - 6}
+                textAnchor="middle"
+                fontSize="11"
+                fill="var(--accent)"
+                className="tabular-nums"
+              >
+                分叉 +{forkStartHour}h
+              </text>
+            </g>
+          )}
+
           <line
             x1={cursorX}
             y1={padTop}
@@ -258,6 +300,66 @@ export function DualForkChart({
               strokeLinecap="round"
             />
           )}
+
+          {inflections.map((hour) => {
+            const snap = resolveStepSnapshot(activeTimeline, hour)
+            const y = toY(computeAverageSentiment(snap))
+            return (
+              <g key={`inflection-${hour}`} data-testid="dualfork-inflection">
+                <circle
+                  cx={toX(hour)}
+                  cy={y}
+                  r={9}
+                  fill="none"
+                  stroke="var(--vermilion)"
+                  strokeOpacity="0.55"
+                  strokeWidth="1.25"
+                />
+                <text
+                  x={toX(hour)}
+                  y={y - 13}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fill="var(--vermilion)"
+                  className="tabular-nums"
+                >
+                  拐点
+                </text>
+              </g>
+            )
+          })}
+
+          {backtest.map((point) => {
+            const active = hoverBacktest?.snapshotId === point.snapshotId
+            return (
+              <g
+                key={point.snapshotId}
+                data-testid="dualfork-backtest"
+                onMouseEnter={() => setHoverBacktest(point)}
+                onMouseLeave={() => setHoverBacktest(null)}
+                className="cursor-help"
+              >
+                <polygon
+                  points={`${toX(point.hour)},${toY(point.sentiment) - 6} ${toX(point.hour) + 6},${toY(point.sentiment)} ${toX(point.hour)},${toY(point.sentiment) + 6} ${toX(point.hour) - 6},${toY(point.sentiment)}`}
+                  fill={active ? 'var(--pine)' : 'var(--sheet)'}
+                  stroke="var(--pine)"
+                  strokeWidth="1.6"
+                />
+                {active && (
+                  <text
+                    x={toX(point.hour)}
+                    y={toY(point.sentiment) - 11}
+                    textAnchor="middle"
+                    fontSize="11"
+                    fill="var(--pine)"
+                    className="tabular-nums"
+                  >
+                    真实 +{point.hour.toFixed(1)}h {formatSigned(point.sentiment)}
+                  </text>
+                )}
+              </g>
+            )
+          })}
 
           {basePts.map((pt, idx) => {
             const forkPt = forkPts?.[idx]

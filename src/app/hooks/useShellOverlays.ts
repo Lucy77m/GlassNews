@@ -16,6 +16,8 @@ type DrawerState =
       cohort: SwarmCohortSnapshot['cohorts'][number]
       stepHour: number
       activeVariables: string[]
+      /** R10：访谈落盘与引用校验都绑定到具体推演运行。 */
+      runId?: string
     }
   | null
 

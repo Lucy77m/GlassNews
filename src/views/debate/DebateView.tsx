@@ -39,6 +39,8 @@ type DebateViewProps = {
   /** 用户在设置里选择的研判轮数（2 或 3）。 */
   maxRounds?: 2 | 3
   needsModelSetup?: boolean
+  /** R10 研判 → 推演接力：把本议题的研判结论带进趋势推演的群体建模。 */
+  onOpenSwarm?: () => void
 }
 
 type RightPanelTab = 'verdict' | 'anchors'
@@ -105,6 +107,7 @@ function DebateContent({
   onOpenModelSettings,
   maxRounds = 2,
   needsModelSetup,
+  onOpenSwarm,
 }: DebateViewProps) {
   const [rightTab, setRightTab] = useState<RightPanelTab>('verdict')
   const [highlightedSourceId, setHighlightedSourceId] = useState<string | null>(null)
@@ -244,6 +247,11 @@ function DebateContent({
                   {(debate.durationMs / 1000).toFixed(1)}s · {observerCount} 个视角 · {totalRounds} 轮讨论
                 </span>
                 <div className="flex items-center gap-2">
+                  {onOpenSwarm && (
+                    <EditorialButton variant="secondary" size="sm" onClick={onOpenSwarm}>
+                      带入趋势推演
+                    </EditorialButton>
+                  )}
                   {onRunDebate && <EditorialButton variant="secondary" size="sm" onClick={onRunDebate} disabled={debateRunning}>{debateRunning ? '研判中…' : '重新运行研判'}</EditorialButton>}
                 </div>
               </div>

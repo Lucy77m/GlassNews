@@ -97,6 +97,11 @@ export function ActiveViewRouter({
   channelDirectory,
   activeChannel,
   activeAiTab,
+  swarmRunner,
+  swarmBacktest,
+  openSwarmForCluster,
+  applySuggestedSwarmModel,
+  openSwarmInterview,
 }: Pick<DesktopWorkspace,
   | 'readState'
   | 'settings'
@@ -179,6 +184,11 @@ export function ActiveViewRouter({
   | 'channelDirectory'
   | 'activeChannel'
   | 'activeAiTab'
+  | 'swarmRunner'
+  | 'swarmBacktest'
+  | 'openSwarmForCluster'
+  | 'applySuggestedSwarmModel'
+  | 'openSwarmInterview'
 >) {
   return (
       <ErrorBoundary key={view} scope="主界面">
@@ -328,6 +338,11 @@ export function ActiveViewRouter({
                 hasAiProvider={hasConfiguredAiProvider}
                 onOpenModelSettings={openTranslationSettings}
                 onGoRealtime={() => navigateView('realtime')}
+                onOpenSwarm={(clusterId) => openSwarmForCluster(clusterId)}
+                swarmRunner={swarmRunner}
+                swarmBacktest={swarmBacktest}
+                onApplySuggestedSwarmModel={applySuggestedSwarmModel}
+                onSwarmInterview={openSwarmInterview}
                 clusters={filteredClusters}
                 activeCluster={activeCluster}
                 activeDebate={activeDebate}

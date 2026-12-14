@@ -67,6 +67,8 @@ export function WorkspaceModals({
   openTranslationSettings,
   handleCaptureSubmit,
   activeClusterHasBilingual,
+  swarmDigest,
+  swarmRunner,
 }: Pick<DesktopWorkspace,
   | 'settings'
   | 'persistence'
@@ -118,6 +120,8 @@ export function WorkspaceModals({
   | 'openTranslationSettings'
   | 'handleCaptureSubmit'
   | 'activeClusterHasBilingual'
+  | 'swarmDigest'
+  | 'swarmRunner'
 >) {
   return (
         <ErrorBoundary scope="浮层窗口" layout="overlay">
@@ -176,6 +180,7 @@ export function WorkspaceModals({
                 cohort={activeDrawerPayload.cohort}
                 stepHour={activeDrawerPayload.stepHour}
                 activeVariables={activeDrawerPayload.activeVariables}
+                runId={activeDrawerPayload.runId}
                 exiting={drawerPresence.exiting}
                 onClose={() => setDrawer(null)}
               />
@@ -249,6 +254,7 @@ export function WorkspaceModals({
               exportSettings={settings.export}
               paperTheme={settings.appearance.paperTheme}
               exiting={exportPresence.exiting}
+              swarmDigest={swarmDigest}
               onClose={() => setExportOpen(false)}
               onToast={showToast}
             />

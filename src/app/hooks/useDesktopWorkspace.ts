@@ -5,12 +5,13 @@ import { buildChannelDirectory, type ChannelDirectoryModel, type ChannelEntry } 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { useReadState } from '@/lib/use-read-state'
-import type { TopicCluster } from '@/contracts/glassnews'
+import type { TopicCluster, SwarmCohortSnapshot } from '@/contracts/glassnews'
 import type { TopicChange, TopicSnapshot, TopicTracking } from '@/contracts/workspace'
 import { probeLiquidGlass } from '@/lib/liquid-glass-probe'
 import { useTranslationCacheRevision } from '@/lib/translation-store'
 import { useAnimatedPresence } from '@/lib/use-animated-presence'
 import { applyKeywordFilterToClustersClient, filterCapsulesByCategory, filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
+import { alignSnapshotBacktest, buildSwarmDigest } from '@/lib/swarm-engine'
 import { getDueReviewCapsules, getEffectiveClusters, getEffectiveTracking, getTotalUnreadWatchingChanges, getUnreadChangeCountForTopic, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
@@ -19,6 +20,7 @@ import { updateSessionMemory, updateSettings, useDesktopSettings } from '@/setti
 import { getPaperTheme, type PaperThemeId } from '@/styles/palette'
 import { useBackendSync } from './useBackendSync'
 import { useDebateRunner } from './useDebateRunner'
+import { useSwarmRunner } from './useSwarmRunner'
 import { useShellOverlays } from './useShellOverlays'
 import { useNavigationState } from './useNavigationState'
 import { useWorkspaceHandlers } from './useWorkspaceHandlers'
@@ -136,6 +138,73 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   const {
     setBackendDebates, backendDebateRuns, setBackendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate,
   } = useDebateRunner({ settings, activeCluster })
+
+  const swarmRunner = useSwarmRunner({ settings, cluster: activeCluster, credentials })
+
+  const swarmDigest = useMemo(() => {
+    const run = swarmRunner.activeRun ?? swarmRunner.baselineRun
+    if (!run) return null
+    return buildSwarmDigest(run)
+  }, [swarmRunner.activeRun, swarmRunner.baselineRun])
+
+  const swarmBacktest = useMemo(() => {
+    const run = swarmRunner.activeRun ?? swarmRunner.baselineRun
+    if (!run) return []
+    const scoped = visibleSnapshots.filter((snapshot) => snapshot.topicId === run.topicId)
+    return alignSnapshotBacktest(
+      scoped.map((snapshot) => ({
+        id: snapshot.id,
+        createdAt: snapshot.createdAt,
+        cnSentimentAvg: snapshot.cnSentimentAvg,
+        enSentimentAvg: snapshot.enSentimentAvg,
+        sourceIds: snapshot.sourceIds,
+      })),
+      run.startedAt,
+    )
+  }, [swarmRunner.activeRun, swarmRunner.baselineRun, visibleSnapshots])
+
+  const openSwarmForCluster = useCallback((clusterId: string) => {
+    setSelectedClusterId(clusterId)
+    setDrawer(null)
+    setAiDeskTab('swarm')
+    navigateView('ai_desk')
+  }, [navigateView, setAiDeskTab, setDrawer, setSelectedClusterId])
+
+  const applySuggestedSwarmModel = useCallback(() => {
+    const suggestion = swarmRunner.slot.suggestion
+    if (!suggestion) return
+    updateSettings((current) => ({
+      ...current,
+      byok: {
+        ...current.byok,
+        slots: {
+          ...current.byok.slots,
+          swarmAgentModel: { providerId: suggestion.providerId, model: suggestion.model },
+        },
+      },
+    }))
+    showToast(`已把推演模型切换为 ${suggestion.label}`)
+  }, [swarmRunner.slot.suggestion])
+
+  const openSwarmInterview = useCallback(
+    (payload: {
+      runId: string
+      cohort: SwarmCohortSnapshot['cohorts'][number]
+      stepHour: number
+      activeVariables: string[]
+    }) => {
+      if (!activeCluster) return
+      setDrawer({
+        kind: 'interview',
+        clusterId: activeCluster.id,
+        cohort: payload.cohort,
+        stepHour: payload.stepHour,
+        activeVariables: payload.activeVariables,
+        runId: payload.runId,
+      })
+    },
+    [activeCluster, setDrawer],
+  )
 
   const filteredCapsules = useMemo(
     () => filterCapsulesByCategory(workspace.capsules, keywordFiltered.visible, activeCustomTopic?.scope ?? (isCustomCategoryKey(domainFilter) ? 'all' : domainFilter)),
@@ -453,6 +522,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus,
     handleTogglePin, handleSaveSnapshot, runOfflineSnapshotForArticle, handleToggleSaveArticle, handleUpdateSavedArticleMeta, handleMarkArticleRead, handleExportRecoveryReport,
     handleBackupAndReset,
+    swarmRunner, swarmDigest, swarmBacktest, openSwarmForCluster, applySuggestedSwarmModel, openSwarmInterview,
   }
 }
 

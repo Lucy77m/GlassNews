@@ -1,5 +1,6 @@
 import type { ArticleBlock, ArticleDocument } from '@/contracts/backend'
 import type { DebateSession, PredictionCapsule, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type { SwarmExportDigest } from '@/contracts/swarm'
 import type { ArticleHighlight, DailyBriefing, HighlightColor } from '@/contracts/r8'
 import { normalizeReadUrl } from '@/lib/read-state-keys'
 import { displaySourceName, formatDateZh, statusLabel } from './format'
@@ -43,12 +44,17 @@ export function buildReviewMarkdown(
     includeSourceFooter?: boolean
     includeTranslations?: boolean
     resolveTranslation?: (text: string) => { translatedText: string; engineLabel: string } | null
+    /** R10：附带最新趋势推演摘要（群体演化表 / 拐点 / 分叉结论）。 */
+    swarm?: SwarmExportDigest | null
+    includeSwarm?: boolean
   },
 ) {
   const includeSourceFooter = options?.includeSourceFooter ?? true
   const analysis = debate?.clusterId === cluster.id ? debate : undefined
   const includeTranslations = options?.includeTranslations ?? false
   const resolveTranslation = options?.resolveTranslation
+  const includeSwarm = options?.includeSwarm ?? true
+  const swarm = includeSwarm ? options?.swarm ?? null : null
 
   const formatSourceLine = (item: TopicCluster['sources'][number]) => {
     if (includeTranslations && resolveTranslation) {
@@ -62,6 +68,62 @@ export function buildReviewMarkdown(
 
   const sourceSection = includeSourceFooter
     ? `\n## 参考信源\n\n${cluster.sources.map(formatSourceLine).join('\n')}\n`
+    : ''
+
+  const swarmSection = swarm
+    ? [
+        '',
+        '## 趋势推演摘要',
+        '',
+        `- 推演模型：${swarm.model}（${swarm.depthLabel}）`,
+        `- 推演时间：${swarm.startedAt}`,
+        `- Token 用量：${swarm.tokensUsed.toLocaleString()}${swarm.tokensEstimated ? '（含字符估算）' : ''}`,
+        swarm.fork
+          ? `- 分叉：自 +${swarm.fork.shockHour}h 起，条件：${swarm.fork.conditions.join('、') || '未记录'}`
+          : '- 基准趋势推演',
+        '',
+        '### 总评',
+        '',
+        yamlBlockquote(swarm.brief || '（本次推演未生成总评）'),
+        '',
+        '### 群体演化（终态）',
+        '',
+        '| 群体 | 归属 | 占比 | 平均情绪 | 核心关注点 |',
+        '| --- | --- | ---: | ---: | --- |',
+        ...swarm.cohorts.map(
+          (cohort) =>
+            `| ${cohort.name} | ${cohort.regionFocus ?? 'global'} | ${cohort.sharePercent.toFixed(1)}% | ${
+              cohort.avgSentiment > 0 ? '+' : ''
+            }${cohort.avgSentiment.toFixed(2)} | ${cohort.dominantNarrative} |`,
+        ),
+        '',
+        '### 关键拐点与时间步',
+        '',
+        swarm.steps.length > 0
+          ? swarm.steps
+              .map(
+                (step) =>
+                  `- +${step.stepHour}h（极化 ${step.polarization}）：${step.summary}${
+                    step.maxDivergence ? `｜最大分歧：${step.maxDivergence}` : ''
+                  }`,
+              )
+              .join('\n')
+          : '本次推演未产出时间步摘要。',
+        '',
+        '### 可核验预测',
+        '',
+        swarm.branches.length > 0
+          ? swarm.branches
+              .map(
+                (branch) =>
+                  `- **${branch.claim}**（置信度 ${branch.confidence}）：核验标准 ${branch.checkCriteria}`,
+              )
+              .join('\n')
+          : '暂无可核验预测。',
+        '',
+        '> [模拟推演 · 非真实发言] 以上群体与发言均由模型推演合成，不代表真实用户观点。',
+        '',
+      ].join('\n')
     : ''
 
   const tagLines = ['GlassNews', ...(cluster.tags ?? []).filter(Boolean)]
@@ -99,7 +161,7 @@ ${analysis?.verdict.coreDivergences.map((item) => `- ${item}`).join('\n') ?? '�
 ### 72 小时观察信号
 
 ${analysis?.verdict.branches72h.map((branch) => `- **${branch.title}**（${branch.probabilityRange}）：${branch.triggerSignal}`).join('\n') ?? '暂无观察信号。'}
-${sourceSection}`
+${swarmSection}${sourceSection}`
 }
 
 export function buildCapsuleMarkdown(capsule: PredictionCapsule) {

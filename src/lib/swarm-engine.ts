@@ -1,4 +1,6 @@
 import type { SwarmCohortSnapshot, SwarmSimulation } from '@/contracts/glassnews'
+import type { SwarmBacktestPoint, SwarmDepth, SwarmExportDigest } from '@/contracts/swarm'
+import { SWARM_DEPTH_ANCHORS, SWARM_DEPTH_LABELS } from '@/contracts/swarm'
 
 export type CohortDeltaEntry = {
   id: string
@@ -190,4 +192,275 @@ export function computeForkedSwarm(
   const executiveBrief = `条件推演小结（已启用 ${labelsSummary.length} 项假设条件：${labelsSummary.join('；')}）：群体整体情绪在 +24 小时后${directionDesc}，讨论焦点进一步向核心群体集中。`
 
   return { forkedTimeline, executiveBrief }
+}
+
+/** 舆论极化度（0–100）：按群体占比加权计算情绪离散度，纯确定性、零模型依赖。 */
+export function computePolarization(snapshot: SwarmCohortSnapshot): number {
+  const cohorts = snapshot.cohorts
+  const totalWeight = cohorts.reduce((sum, cohort) => sum + Math.max(0, cohort.sharePercent), 0)
+  if (totalWeight <= 0 || cohorts.length === 0) return 0
+  const mean =
+    cohorts.reduce((sum, cohort) => sum + cohort.avgSentiment * Math.max(0, cohort.sharePercent), 0) /
+    totalWeight
+  const variance =
+    cohorts.reduce(
+      (sum, cohort) =>
+        sum + Math.max(0, cohort.sharePercent) * (cohort.avgSentiment - mean) ** 2,
+      0,
+    ) / totalWeight
+  return Math.max(0, Math.min(100, Math.round(Math.sqrt(variance) * 160)))
+}
+
+/** 中外温差：按群体归属加权比较国内与海外的平均情绪，返回 0–100 的温差强度。 */
+export function computeBilingualGap(cohorts: SwarmCohortSnapshot['cohorts']): {
+  hasBoth: boolean
+  cnAvg: number
+  enAvg: number
+  gapScore: number
+} {
+  const weighted = (focus: 'cn' | 'en') => {
+    const rows = cohorts.filter((cohort) => cohort.regionFocus === focus)
+    const weight = rows.reduce((sum, cohort) => sum + Math.max(0, cohort.sharePercent), 0)
+    if (weight <= 0) return null
+    return (
+      rows.reduce((acc, cohort) => acc + cohort.avgSentiment * Math.max(0, cohort.sharePercent), 0) /
+      weight
+    )
+  }
+  const cnAvg = weighted('cn')
+  const enAvg = weighted('en')
+  const hasBoth = cnAvg !== null && enAvg !== null
+  return {
+    hasBoth,
+    cnAvg: cnAvg ?? 0,
+    enAvg: enAvg ?? 0,
+    gapScore: hasBoth ? Math.round(Math.abs((cnAvg as number) - (enAvg as number)) * 100) : 0,
+  }
+}
+
+/** 找出当前时间轴上偏离最大的拐点（情绪变化绝对值最大的一步）。 */
+export function findInflectionPoint(
+  timeline: SwarmCohortSnapshot[],
+): { hour: number; delta: number } | null {
+  if (timeline.length < 2) return null
+  const sorted = [...timeline].sort((a, b) => a.stepHour - b.stepHour)
+  let best: { hour: number; delta: number } | null = null
+  for (let index = 1; index < sorted.length; index++) {
+    const delta = Math.abs(
+      computeAverageSentiment(sorted[index]) - computeAverageSentiment(sorted[index - 1]),
+    )
+    if (!best || delta > Math.abs(best.delta)) {
+      best = { hour: sorted[index].stepHour, delta }
+    }
+  }
+  return best
+}
+
+/**
+ * 推演 vs 真实走势回测叠画：把时间落在 [startedAt, startedAt + 72h] 的真实快照
+ * 对齐到推演时间轴，零额外 Token 消耗。
+ */
+export function alignSnapshotBacktest(
+  snapshots: Array<{
+    id: string
+    createdAt: string
+    cnSentimentAvg: number
+    enSentimentAvg: number
+    sourceIds: string[]
+  }>,
+  startedAt: string,
+): SwarmBacktestPoint[] {
+  const start = Date.parse(startedAt)
+  if (!Number.isFinite(start)) return []
+  const points: SwarmBacktestPoint[] = []
+  for (const snapshot of snapshots) {
+    const at = Date.parse(snapshot.createdAt)
+    if (!Number.isFinite(at)) continue
+    const hour = (at - start) / 3_600_000
+    if (hour < 0 || hour > 72) continue
+    const hasBoth = Number.isFinite(snapshot.cnSentimentAvg) && Number.isFinite(snapshot.enSentimentAvg)
+    const sentiment = hasBoth
+      ? (snapshot.cnSentimentAvg + snapshot.enSentimentAvg) / 2
+      : Number.isFinite(snapshot.cnSentimentAvg)
+        ? snapshot.cnSentimentAvg
+        : snapshot.enSentimentAvg
+    if (!Number.isFinite(sentiment)) continue
+    points.push({
+      hour: Math.round(hour * 10) / 10,
+      sentiment: Math.max(-1, Math.min(1, Math.round(sentiment * 100) / 100)),
+      snapshotId: snapshot.id,
+      createdAt: snapshot.createdAt,
+      sourceCount: snapshot.sourceIds.length,
+    })
+  }
+  return points.sort((a, b) => a.hour - b.hour)
+}
+
+export type SwarmSlotResolution = {
+  ready: boolean
+  providerId: string
+  model: string
+  kind: 'openai-compatible' | 'anthropic' | 'ollama'
+  baseUrl: string
+  reason?: string
+  suggestion?: { providerId: string; model: string; label: string }
+}
+
+type SlotSettings = {
+  byok: {
+    providers: Array<{
+      id: string
+      label?: string
+      name?: string
+      kind: 'openai-compatible' | 'anthropic' | 'ollama'
+      baseUrl: string
+      enabled: boolean
+    }>
+    slots: Record<string, { providerId: string; model: string }>
+  }
+}
+
+/**
+ * 推演模型槽位解析：优先 `swarmAgentModel`；若其 provider 未启用或无凭据
+ * （常见于默认指向本地 Ollama 但用户只配了云端模型），按
+ * `fastDebateModel` → `reportModel` → 首个已就绪 provider 顺序给出可一键改用的建议。
+ */
+export function resolveSwarmSlot(
+  settings: SlotSettings,
+  credentials: Record<string, { configured: boolean } | undefined>,
+): SwarmSlotResolution {
+  const providers = settings.byok.providers
+  const slots = settings.byok.slots
+  const usable = (providerId: string): boolean => {
+    const provider = providers.find((item) => item.id === providerId)
+    if (!provider || !provider.enabled) return false
+    return provider.kind === 'ollama' || Boolean(credentials[provider.id]?.configured)
+  }
+  const build = (providerId: string, model: string): SwarmSlotResolution | null => {
+    const provider = providers.find((item) => item.id === providerId)
+    if (!provider) return null
+    return {
+      ready: true,
+      providerId: provider.id,
+      model,
+      kind: provider.kind,
+      baseUrl: provider.baseUrl,
+    }
+  }
+
+  const primary = slots.swarmAgentModel
+  if (primary && usable(primary.providerId)) {
+    const resolved = build(primary.providerId, primary.model)
+    if (resolved) return resolved
+  }
+
+  const fallbackOrder: Array<'fastDebateModel' | 'reportModel'> = ['fastDebateModel', 'reportModel']
+  for (const key of fallbackOrder) {
+    const slot = slots[key]
+    if (!slot || !usable(slot.providerId)) continue
+    const resolved = build(slot.providerId, slot.model)
+    if (resolved) {
+      return {
+        ...resolved,
+        reason: '默认推演模型未启用或缺少凭据，已改用可用的研判模型',
+        suggestion: {
+          providerId: resolved.providerId,
+          model: resolved.model,
+          label: providers.find((item) => item.id === resolved.providerId)?.label ?? resolved.providerId,
+        },
+      }
+    }
+  }
+
+  const firstUsable = providers.find((provider) => usable(provider.id))
+  if (firstUsable && primary) {
+    return {
+      ready: false,
+      providerId: primary.providerId,
+      model: primary.model,
+      kind: 'openai-compatible',
+      baseUrl: '',
+      reason: '推演模型未就绪，请先在「设置 → 模型配置」启用并保存密钥',
+      suggestion: {
+        providerId: firstUsable.id,
+        model: slots.fastDebateModel?.model ?? primary.model,
+        label: firstUsable.label ?? firstUsable.id,
+      },
+    }
+  }
+
+  return {
+    ready: false,
+    providerId: primary?.providerId ?? '',
+    model: primary?.model ?? '',
+    kind: 'openai-compatible',
+    baseUrl: '',
+    reason: '尚未配置可用的推演模型，请先在「设置 → 模型配置」启用一个模型服务',
+  }
+}
+
+export function resolveDepthAnchors(depth: SwarmDepth): number[] {
+  return [...SWARM_DEPTH_ANCHORS[depth]]
+}
+
+/** 把一次已完成推演收敛成可导出 / 可贴入笔记库的摘要。 */
+export function buildSwarmDigest(run: {
+  id: string
+  model: string
+  depth: SwarmDepth
+  startedAt: string
+  tokensUsed: number
+  usageEstimated: boolean
+  parentRunId?: string
+  shockHour?: number
+  doc?: {
+    seed: {
+      variables: Array<{ id: string; label: string }>
+      cohorts: Array<{ name: string; regionFocus?: string }>
+    }
+    timeline: SwarmCohortSnapshot[]
+    steps: Array<{ stepHour: number; polarization: number; maxDivergence: string; summary: string }>
+    brief: string
+    predictions: Array<{ claim: string; checkCriteria: string; confidence: string }>
+  }
+  activeVariableIds?: string[]
+}): SwarmExportDigest | null {
+  if (!run.doc || run.doc.timeline.length === 0) return null
+  const last = run.doc.timeline[run.doc.timeline.length - 1]
+  const regionByName = new Map(run.doc.seed.cohorts.map((cohort) => [cohort.name, cohort.regionFocus]))
+  const conditions = (run.activeVariableIds ?? [])
+    .map((id) => run.doc?.seed.variables.find((variable) => variable.id === id)?.label)
+    .filter((label): label is string => Boolean(label))
+
+  return {
+    runId: run.id,
+    model: run.model,
+    depthLabel: SWARM_DEPTH_LABELS[run.depth] ?? SWARM_DEPTH_LABELS.standard,
+    startedAt: run.startedAt,
+    tokensUsed: run.tokensUsed,
+    tokensEstimated: run.usageEstimated,
+    brief: run.doc.brief,
+    cohorts: last.cohorts.map((cohort) => ({
+      name: cohort.name,
+      regionFocus: cohort.regionFocus ?? regionByName.get(cohort.name),
+      sharePercent: cohort.sharePercent,
+      avgSentiment: cohort.avgSentiment,
+      dominantNarrative: cohort.dominantNarrative,
+    })),
+    steps: run.doc.steps.map((step) => ({
+      stepHour: step.stepHour,
+      polarization: step.polarization,
+      maxDivergence: step.maxDivergence,
+      summary: step.summary,
+    })),
+    branches: run.doc.predictions,
+    fork:
+      run.parentRunId != null
+        ? {
+            parentRunId: run.parentRunId,
+            shockHour: run.shockHour ?? 0,
+            conditions,
+          }
+        : undefined,
+  }
 }

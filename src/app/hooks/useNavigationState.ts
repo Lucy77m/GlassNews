@@ -1,7 +1,6 @@
 import { customCategoryKey } from '@/lib/category-preferences'
 import { reorderPinnedChannels, seedPinnedChannels, togglePinnedChannel, type ChannelEntry, type NewsstandFilter } from '@/lib/channel-directory'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { showToast } from '@/lib/toast-store'
 import type { Platform } from '@/contracts/glassnews'
 import { useHighlightsCount } from '@/lib/use-article-highlights'
 import { normalizeCategoryFilter, normalizeViewId, type AiDeskTab, type ActiveCategoryKey, isCustomCategoryKey, type ViewId } from '@/lib/workspace-filters'
@@ -148,12 +147,6 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
     }
   }, [exitFocusMode, focusMode, rightRailCollapsed, setSettingsOpen, sidebarCollapsed])
 
-  useEffect(() => {
-    if (aiDeskTab !== 'swarm') return
-    setAiDeskTab('debate')
-    showToast('趋势推演暂未开放，已返回多方研判')
-  }, [aiDeskTab])
-
   const navigateView = useCallback((nextView: ViewId) => {
     if (nextView === 'github' && !getPlatformAdapter().desktop?.github) return
     userInteractedRef.current = true
@@ -240,7 +233,7 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
     settings.navigation.pinnedChannelsSeeded,
     settings.sources,
   ])
-  const activeAiTab: 'ledger' | 'debate' = aiDeskTab === 'ledger' ? 'ledger' : 'debate'
+  const activeAiTab: AiDeskTab = aiDeskTab
   return {
     userInteractedRef, view, githubLanguage, setGitHubLanguage, githubTopic, setGitHubTopic, setAiDeskTab,
     watchTab, setWatchTab, highlightsCount, channelTarget, channelMode, setChannelMode, newsstandFilter,

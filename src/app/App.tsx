@@ -111,7 +111,9 @@ function MainDesktopApp() {
           </>
         )
       )
-        : view === 'ai_desk' ? (activeAiTab === 'debate' ? '多方研判' : '预测复盘') : undefined}
+        : view === 'ai_desk' ? (
+          activeAiTab === 'debate' ? '多方研判' : activeAiTab === 'swarm' ? '趋势推演' : '预测复盘'
+        ) : undefined}
       contextNavigation={view === 'channels' ? (
         <ChannelDirectory
           model={channelDirectory}
@@ -137,7 +139,7 @@ function MainDesktopApp() {
           ]} />
       ) : view === 'ai_desk' ? (
         <ContextTabs label="AI 研判台子功能" value={activeAiTab} onChange={setAiDeskTab}
-          items={[[ 'debate', '多方研判' ], [ 'ledger', '预测复盘', dueReviewCapsules.length ]]} />
+          items={[['debate', '多方研判'], ['swarm', '趋势推演'], ['ledger', '预测复盘', dueReviewCapsules.length]]} />
       ) : undefined}
       onUtilityMenuOpenChange={setUtilityMenuOpen}
       onViewChange={navigateView}
