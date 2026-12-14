@@ -39,6 +39,15 @@ export {
   runBackendDebate,
   proxyBackendImage,
 } from './backend/debate-runner'
+export { runSwarm } from './backend/swarm-runner'
+export { askSwarmInterview, listInterviews as listSwarmInterviewRecords } from './backend/swarm-interview'
+export {
+  listSwarmRuns,
+  getSwarmRun,
+  deleteSwarmRun,
+  listSwarmInterviews,
+  clearSwarmInterviews,
+} from './backend/swarm-store'
 
 export async function readBackendArticle(
   input: BackendReadArticleInput,

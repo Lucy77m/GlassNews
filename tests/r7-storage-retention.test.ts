@@ -86,7 +86,7 @@ describe('R7 SQLite v9 migration, retention pruning & storage stats', () => {
     const versionRow = db
       .prepare("SELECT value FROM schema_meta WHERE key = 'version'")
       .get() as { value: string }
-    expect(versionRow.value).toBe('11')
+    expect(versionRow.value).toBe('12')
 
     const tableRow = db
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='read_items'")
@@ -281,7 +281,7 @@ describe('R7 SQLite v9 migration, retention pruning & storage stats', () => {
     // Verify getStorageStats reports accurate counts & file sizes
     writeFileSync(join(dir, 'translations.json'), JSON.stringify({ entries: { a: 'b' } }), 'utf8')
     const stats = getStorageStats({ db, userDataDir: dir, dbPath })
-    expect(stats.schemaVersion).toBe(11)
+    expect(stats.schemaVersion).toBe(12)
     expect(stats.dbBytes).toBeGreaterThan(0)
     expect(stats.translationCacheBytes).toBeGreaterThan(0)
     expect(stats.totalBytes).toBeGreaterThanOrEqual(stats.dbBytes + stats.translationCacheBytes)
@@ -292,6 +292,8 @@ describe('R7 SQLite v9 migration, retention pruning & storage stats', () => {
       debateRuns: 1,
       githubTrackedRepos: 1,
       readItems: 2,
+      swarmRuns: 0,
+      swarmInterviews: 0,
     })
 
     db.close()

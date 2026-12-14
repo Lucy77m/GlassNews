@@ -34,7 +34,7 @@ it('migrates v10 source state in place and tolerates repeated startup', () => {
   db.exec("UPDATE feeds SET etag = 'first-etag' WHERE id = 'legacy'")
   migrateDatabase(db)
 
-  expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '11' })
+  expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '12' })
   for (const [table, expected] of [
     ['source_adapters_state', telemetry],
     ['feeds', [...telemetry, ...feedOnly]],
@@ -51,5 +51,5 @@ it('migrates v10 source state in place and tolerates repeated startup', () => {
     consecutive_failures: 2,
   })
   expect(db.prepare("PRAGMA index_info('idx_topics_updated_at')").get()).toMatchObject({ name: 'updated_at' })
-  expect(BACKUP_SCHEMA_VERSION).toBe(2)
+  expect(BACKUP_SCHEMA_VERSION).toBe(3)
 })

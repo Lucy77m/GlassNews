@@ -31,6 +31,15 @@ import type {
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type {
+  BackendSwarmInput,
+  BackendSwarmInterviewInput,
+  BackendSwarmInterviewResult,
+  BackendSwarmResult,
+  BackendSwarmRun,
+  SwarmInterviewRecord,
+  SwarmProgressEvent,
+} from '@/contracts/swarm'
+import type {
   AlertBatchEvent,
   AlertItem,
   ArticleHighlight,
@@ -462,6 +471,42 @@ export function createElectronPlatformAdapter(
       },
       async searchLocal(query: BackendSearchQuery): Promise<BackendSearchHit[]> {
         return desktopApi.backendSearchLocal ? desktopApi.backendSearchLocal(query) : []
+      },
+    },
+    swarm: {
+      async run(input: BackendSwarmInput): Promise<BackendSwarmResult> {
+        return desktopApi.swarmRun
+          ? desktopApi.swarmRun(input)
+          : { ok: false, errorCode: 'unsupported', error: '当前运行环境未启用趋势推演服务' }
+      },
+      async abort(runId?: string): Promise<boolean> {
+        return desktopApi.swarmAbort ? desktopApi.swarmAbort(runId) : false
+      },
+      async listRuns(topicId?: string): Promise<BackendSwarmRun[]> {
+        return desktopApi.swarmRuns ? desktopApi.swarmRuns(topicId) : []
+      },
+      async getRun(runId: string): Promise<BackendSwarmRun | null> {
+        return desktopApi.swarmRunDetail ? desktopApi.swarmRunDetail(runId) : null
+      },
+      async deleteRun(runId: string): Promise<boolean> {
+        return desktopApi.swarmDeleteRun ? desktopApi.swarmDeleteRun(runId) : false
+      },
+      async listInterviews(runId: string, cohortId?: string): Promise<SwarmInterviewRecord[]> {
+        return desktopApi.swarmInterviews ? desktopApi.swarmInterviews(runId, cohortId) : []
+      },
+      async ask(input: BackendSwarmInterviewInput): Promise<BackendSwarmInterviewResult> {
+        return desktopApi.swarmInterview
+          ? desktopApi.swarmInterview(input)
+          : { ok: false, errorCode: 'unsupported', error: '当前运行环境未启用模拟群体访谈' }
+      },
+      async clearInterviews(runId: string, cohortId?: string): Promise<boolean> {
+        return desktopApi.swarmClearInterviews
+          ? desktopApi.swarmClearInterviews(runId, cohortId)
+          : false
+      },
+      onEvent(callback: (event: SwarmProgressEvent) => void): () => void {
+        if (!desktopApi.onSwarmEvent) return () => {}
+        return desktopApi.onSwarmEvent(callback)
       },
     },
     desktop: {

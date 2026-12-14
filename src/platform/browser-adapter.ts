@@ -682,5 +682,28 @@ export function createBrowserPlatformAdapter(
       },
       async searchLocal(): Promise<never[]> { return [] },
     },
+    swarm: {
+      async run(): Promise<{ ok: false; errorCode: 'unsupported'; error: string }> {
+        return {
+          ok: false,
+          errorCode: 'unsupported',
+          error: '浏览器预览模式不提供趋势推演服务，请使用桌面客户端。',
+        }
+      },
+      async abort(): Promise<boolean> { return false },
+      async listRuns(): Promise<never[]> { return [] },
+      async getRun(): Promise<null> { return null },
+      async deleteRun(): Promise<boolean> { return false },
+      async listInterviews(): Promise<never[]> { return [] },
+      async ask(): Promise<{ ok: false; errorCode: 'unsupported'; error: string }> {
+        return {
+          ok: false,
+          errorCode: 'unsupported',
+          error: '浏览器预览模式不提供模拟群体访谈，请使用桌面客户端。',
+        }
+      },
+      async clearInterviews(): Promise<boolean> { return false },
+      onEvent(): () => void { return () => {} },
+    },
   }
 }

@@ -2,6 +2,24 @@ import type { NetworkMode, Platform, SourceItem, TopicCategory, TopicCluster } f
 import type { TopicChangeKind, TopicSnapshotTrigger } from './workspace'
 import type { SourceErrorKind } from './r9'
 
+export type {
+  BackendSwarmInput,
+  BackendSwarmInterviewInput,
+  BackendSwarmInterviewResult,
+  BackendSwarmResult,
+  BackendSwarmRun,
+  SwarmBacktestPoint,
+  SwarmDepth,
+  SwarmErrorCode,
+  SwarmInterviewRecord,
+  SwarmPrediction,
+  SwarmProgressEvent,
+  SwarmRunDoc,
+  SwarmSeed,
+  SwarmSeedCohort,
+  SwarmStepMeta,
+} from './swarm'
+
 interface SourceTelemetry {
   lastLatencyMs?: number
   avgLatencyMs?: number

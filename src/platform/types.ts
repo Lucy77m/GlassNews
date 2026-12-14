@@ -37,6 +37,15 @@ import type {
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type {
+  BackendSwarmInput,
+  BackendSwarmInterviewInput,
+  BackendSwarmInterviewResult,
+  BackendSwarmResult,
+  BackendSwarmRun,
+  SwarmInterviewRecord,
+  SwarmProgressEvent,
+} from '@/contracts/swarm'
+import type {
   AlertBatchEvent,
   AlertItem,
   ArticleHighlight,
@@ -147,6 +156,15 @@ export interface GlassNewsDesktopBridge {
   backendSyncStatus?: () => Promise<BackendSyncStatus[]>
   backendDebateRuns?: (topicId?: string) => Promise<BackendDebateRun[]>
   backendDebateRun?: (runId: string) => Promise<BackendDebateRun | null>
+  swarmRun?: (input: BackendSwarmInput) => Promise<BackendSwarmResult>
+  swarmAbort?: (runId?: string) => Promise<boolean>
+  swarmRuns?: (topicId?: string) => Promise<BackendSwarmRun[]>
+  swarmRunDetail?: (runId: string) => Promise<BackendSwarmRun | null>
+  swarmDeleteRun?: (runId: string) => Promise<boolean>
+  swarmInterviews?: (runId: string, cohortId?: string) => Promise<SwarmInterviewRecord[]>
+  swarmInterview?: (input: BackendSwarmInterviewInput) => Promise<BackendSwarmInterviewResult>
+  swarmClearInterviews?: (runId: string, cohortId?: string) => Promise<boolean>
+  onSwarmEvent?: (callback: (event: SwarmProgressEvent) => void) => () => void
   backendSyncAll?: (options?: BackendSyncAllOptions) => Promise<BackendSyncAllResult>
   backendSyncAdapter?: (adapterId: Platform) => Promise<BackendAdapterSyncResult>
   backendAdapterStatuses?: (networkMode?: NetworkMode) => Promise<SourceAdapterStatus[]>
@@ -334,6 +352,17 @@ export interface PlatformAdapter {
     listChannelPreviews(query: BackendChannelPreviewsQuery): Promise<BackendChannelPreviewsResult>
     readArticle(input: BackendReadArticleInput): Promise<ArticleDocument>
     searchLocal(query: BackendSearchQuery): Promise<BackendSearchHit[]>
+  }
+  swarm: {
+    run(input: BackendSwarmInput): Promise<BackendSwarmResult>
+    abort(runId?: string): Promise<boolean>
+    listRuns(topicId?: string): Promise<BackendSwarmRun[]>
+    getRun(runId: string): Promise<BackendSwarmRun | null>
+    deleteRun(runId: string): Promise<boolean>
+    listInterviews(runId: string, cohortId?: string): Promise<SwarmInterviewRecord[]>
+    ask(input: BackendSwarmInterviewInput): Promise<BackendSwarmInterviewResult>
+    clearInterviews(runId: string, cohortId?: string): Promise<boolean>
+    onEvent(callback: (event: SwarmProgressEvent) => void): () => void
   }
   desktop?: {
     github?: GlassNewsDesktopBridge['github']

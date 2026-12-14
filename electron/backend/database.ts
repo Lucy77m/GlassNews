@@ -192,6 +192,56 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
       databaseInstance.exec('CREATE INDEX IF NOT EXISTS idx_topics_updated_at ON topics(updated_at DESC)')
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '11')").run()
     }
+    const v12Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v12Check < 12) {
+      databaseInstance.exec(`
+        CREATE TABLE IF NOT EXISTS swarm_runs (
+          id TEXT PRIMARY KEY,
+          topic_id TEXT NOT NULL,
+          provider_id TEXT NOT NULL,
+          provider_kind TEXT NOT NULL,
+          model TEXT NOT NULL,
+          status TEXT NOT NULL,
+          depth TEXT NOT NULL DEFAULT 'standard',
+          parent_run_id TEXT,
+          shock_hour INTEGER NOT NULL DEFAULT 0,
+          token_budget INTEGER NOT NULL DEFAULT 0,
+          tokens_used INTEGER NOT NULL DEFAULT 0,
+          usage_estimated INTEGER NOT NULL DEFAULT 0,
+          started_at TEXT NOT NULL,
+          completed_at TEXT,
+          duration_ms INTEGER,
+          payload_json TEXT,
+          error_code TEXT,
+          error_message TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_swarm_runs_topic_started ON swarm_runs(topic_id, started_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_swarm_runs_status ON swarm_runs(status);
+        CREATE INDEX IF NOT EXISTS idx_swarm_runs_parent ON swarm_runs(parent_run_id);
+
+        CREATE TABLE IF NOT EXISTS swarm_interviews (
+          id TEXT PRIMARY KEY,
+          run_id TEXT NOT NULL,
+          cohort_id TEXT NOT NULL,
+          cluster_id TEXT NOT NULL,
+          question TEXT NOT NULL,
+          answer TEXT NOT NULL,
+          cited_source_ids_json TEXT NOT NULL DEFAULT '[]',
+          step_hour INTEGER NOT NULL DEFAULT 0,
+          model TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_swarm_interviews_run ON swarm_interviews(run_id, cohort_id, created_at DESC);
+      `)
+      databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '12')").run()
+    }
+    // 每次启动自愈：上次进程被强杀遗留的 running 一律标记为 aborted，绝不留幽灵运行态；
+    // 同时把有可回溯推演的议题 has_swarm 对齐（幂等，不受版本门禁限制）。
+    databaseInstance.exec("UPDATE swarm_runs SET status = 'aborted', error_code = COALESCE(error_code, 'aborted') WHERE status = 'running'")
+    databaseInstance.exec(`
+      UPDATE topics SET has_swarm = 1
+      WHERE id IN (SELECT DISTINCT topic_id FROM swarm_runs WHERE status IN ('completed', 'aborted'))
+    `)
     databaseInstance.exec('COMMIT')
   } catch (error) {
     databaseInstance.exec('ROLLBACK')

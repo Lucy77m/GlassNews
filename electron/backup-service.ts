@@ -17,8 +17,8 @@ import { getSettingsPath, readStoredSettings } from './settings-service'
 import { getWorkspacePath, readStoredWorkspace } from './workspace-service'
 
 export const BACKUP_FORMAT = 'glassnews-backup' as const
-export const BACKUP_SCHEMA_VERSION = 2 as const
-export const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [1, 2] as const
+export const BACKUP_SCHEMA_VERSION = 3 as const
+export const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [1, 2, 3] as const
 export const MAX_BACKUP_FILE_BYTES = 50 * 1024 * 1024 // 50 MiB
 
 const SECRET_KEY_PATTERN =
@@ -196,6 +196,40 @@ export interface BackupDailyBriefingRow {
   ai_lead: string | null
 }
 
+export interface BackupSwarmRunRow {
+  id: string
+  topic_id: string
+  provider_id: string
+  provider_kind: string
+  model: string
+  status: string
+  depth: string
+  parent_run_id: string | null
+  shock_hour: number
+  token_budget: number
+  tokens_used: number
+  usage_estimated: number
+  started_at: string
+  completed_at: string | null
+  duration_ms: number | null
+  payload_json: string | null
+  error_code: string | null
+  error_message: string | null
+}
+
+export interface BackupSwarmInterviewRow {
+  id: string
+  run_id: string
+  cohort_id: string
+  cluster_id: string
+  question: string
+  answer: string
+  cited_source_ids_json: string
+  step_hour: number
+  model: string
+  created_at: string
+}
+
 export interface GlassNewsBackupV1 {
   format: typeof BACKUP_FORMAT
   schemaVersion: 1
@@ -215,7 +249,7 @@ export interface GlassNewsBackupV1 {
 
 export interface GlassNewsBackupV2 {
   format: typeof BACKUP_FORMAT
-  schemaVersion: typeof BACKUP_SCHEMA_VERSION
+  schemaVersion: 2
   exportedAt: string
   appVersion: string
   secretFree: true
@@ -233,6 +267,28 @@ export interface GlassNewsBackupV2 {
   }
 }
 
+export interface GlassNewsBackupV3 {
+  format: typeof BACKUP_FORMAT
+  schemaVersion: typeof BACKUP_SCHEMA_VERSION
+  exportedAt: string
+  appVersion: string
+  secretFree: true
+  data: {
+    settings: Record<string, unknown> | null
+    workspace: Record<string, unknown> | null
+    feeds: BackupFeedRow[]
+    debateRuns: BackupDebateRunRow[]
+    githubTrackedRepos: BackupGitHubTrackedRepoRow[]
+    githubRepoSnapshots: BackupGitHubRepoSnapshotRow[]
+    readItems: BackupReadItemRow[]
+    articleHighlights: BackupArticleHighlightRow[]
+    readingProgress: BackupReadingProgressRow[]
+    dailyBriefings: BackupDailyBriefingRow[]
+    swarmRuns: BackupSwarmRunRow[]
+    swarmInterviews: BackupSwarmInterviewRow[]
+  }
+}
+
 export interface BackupCounts {
   feeds: number
   debateRuns: number
@@ -242,6 +298,8 @@ export interface BackupCounts {
   articleHighlights: number
   readingProgress: number
   dailyBriefings: number
+  swarmRuns: number
+  swarmInterviews: number
   hasSettings: boolean
   hasWorkspace: boolean
 }
@@ -346,7 +404,7 @@ function readWorkspaceForBackup(db: DatabaseSync): Record<string, unknown> | nul
   return null
 }
 
-function summarizeBackupCounts(backup: GlassNewsBackupV2): BackupCounts {
+function summarizeBackupCounts(backup: GlassNewsBackupV3): BackupCounts {
   return {
     feeds: backup.data.feeds.length,
     debateRuns: backup.data.debateRuns.length,
@@ -356,12 +414,14 @@ function summarizeBackupCounts(backup: GlassNewsBackupV2): BackupCounts {
     articleHighlights: backup.data.articleHighlights.length,
     readingProgress: backup.data.readingProgress.length,
     dailyBriefings: backup.data.dailyBriefings.length,
+    swarmRuns: backup.data.swarmRuns.length,
+    swarmInterviews: backup.data.swarmInterviews.length,
     hasSettings: backup.data.settings !== null,
     hasWorkspace: backup.data.workspace !== null,
   }
 }
 
-export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV2 {
+export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV3 {
   const db = dbInstance ?? getDatabase()
   const rawSettings = readStoredSettings()
   const cleanSettings = isPlainObject(rawSettings) ? stripSecretsDeep(rawSettings) : null
@@ -492,6 +552,52 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     // Fallback in non-Electron test environments
   }
 
+  const swarmRuns = safeQueryAll(
+    db,
+    `SELECT id, topic_id, provider_id, provider_kind, model, status, depth, parent_run_id,
+            shock_hour, token_budget, tokens_used, usage_estimated, started_at, completed_at,
+            duration_ms, payload_json, error_code, error_message
+     FROM swarm_runs ORDER BY started_at DESC`,
+  ).map((row) => ({
+    id: String(row.id ?? ''),
+    topic_id: String(row.topic_id ?? ''),
+    provider_id: String(row.provider_id ?? ''),
+    provider_kind: String(row.provider_kind ?? ''),
+    model: String(row.model ?? ''),
+    status: String(row.status ?? ''),
+    depth: String(row.depth ?? 'standard'),
+    parent_run_id: row.parent_run_id == null ? null : String(row.parent_run_id),
+    shock_hour: Number(row.shock_hour ?? 0),
+    token_budget: Number(row.token_budget ?? 0),
+    tokens_used: Number(row.tokens_used ?? 0),
+    usage_estimated: Number(row.usage_estimated ?? 0) ? 1 : 0,
+    started_at: String(row.started_at ?? ''),
+    completed_at: row.completed_at == null ? null : String(row.completed_at),
+    duration_ms: row.duration_ms == null ? null : Number(row.duration_ms),
+    payload_json: row.payload_json == null ? null : String(row.payload_json),
+    error_code: row.error_code == null ? null : String(row.error_code),
+    error_message:
+      row.error_message == null ? null : redactNullableSecretText(String(row.error_message)),
+  }))
+
+  const swarmInterviews = safeQueryAll(
+    db,
+    `SELECT id, run_id, cohort_id, cluster_id, question, answer, cited_source_ids_json,
+            step_hour, model, created_at
+     FROM swarm_interviews ORDER BY created_at DESC`,
+  ).map((row) => ({
+    id: String(row.id ?? ''),
+    run_id: String(row.run_id ?? ''),
+    cohort_id: String(row.cohort_id ?? ''),
+    cluster_id: String(row.cluster_id ?? ''),
+    question: String(row.question ?? ''),
+    answer: redactNullableSecretText(String(row.answer ?? '')) ?? '',
+    cited_source_ids_json: String(row.cited_source_ids_json ?? '[]'),
+    step_hour: Number(row.step_hour ?? 0),
+    model: String(row.model ?? ''),
+    created_at: String(row.created_at ?? ''),
+  }))
+
   return {
     format: BACKUP_FORMAT,
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -509,23 +615,30 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       articleHighlights,
       readingProgress,
       dailyBriefings,
+      swarmRuns,
+      swarmInterviews,
     },
   }
 }
 
 export function validateBackupPayload(
   raw: unknown,
-): { ok: true; backup: GlassNewsBackupV2; sourceSchemaVersion: 1 | 2 } | { ok: false; error: string } {
+): { ok: true; backup: GlassNewsBackupV3; sourceSchemaVersion: 1 | 2 | 3 } | { ok: false; error: string } {
   if (!isPlainObject(raw)) {
     return { ok: false, error: '备份文件不是有效的 JSON 对象' }
   }
   if (raw.format !== BACKUP_FORMAT) {
     return { ok: false, error: '备份文件格式不匹配，仅支持 GlassNews 全量备份文件' }
   }
-  if (raw.schemaVersion !== 1 && raw.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+  if (
+    raw.schemaVersion !== 1 &&
+    raw.schemaVersion !== 2 &&
+    raw.schemaVersion !== BACKUP_SCHEMA_VERSION
+  ) {
     return { ok: false, error: `不支持的备份架构版本：${String(raw.schemaVersion)}` }
   }
-  const sourceSchemaVersion: 1 | 2 = raw.schemaVersion === 1 ? 1 : 2
+  const sourceSchemaVersion: 1 | 2 | 3 =
+    raw.schemaVersion === 1 ? 1 : raw.schemaVersion === 2 ? 2 : 3
   if (!isPlainObject(raw.data)) {
     return { ok: false, error: '备份文件缺少有效的数据区（data）' }
   }
@@ -743,6 +856,79 @@ export function validateBackupPayload(
     }
   }
 
+  const swarmRuns: BackupSwarmRunRow[] = []
+  if (data.swarmRuns !== undefined) {
+    if (!Array.isArray(data.swarmRuns)) {
+      return { ok: false, error: '备份中的 swarmRuns 字段必须为数组' }
+    }
+    for (const row of data.swarmRuns as unknown[]) {
+      if (
+        !isPlainObject(row) ||
+        typeof row.id !== 'string' ||
+        typeof row.topic_id !== 'string' ||
+        typeof row.status !== 'string' ||
+        typeof row.started_at !== 'string'
+      ) {
+        return { ok: false, error: '备份中的 swarmRuns 记录字段不完整' }
+      }
+      swarmRuns.push({
+        id: row.id,
+        topic_id: row.topic_id,
+        provider_id: typeof row.provider_id === 'string' ? row.provider_id : '',
+        provider_kind: typeof row.provider_kind === 'string' ? row.provider_kind : 'openai-compatible',
+        model: typeof row.model === 'string' ? row.model : '',
+        status: row.status,
+        depth: typeof row.depth === 'string' ? row.depth : 'standard',
+        parent_run_id: typeof row.parent_run_id === 'string' ? row.parent_run_id : null,
+        shock_hour: typeof row.shock_hour === 'number' ? row.shock_hour : 0,
+        token_budget: typeof row.token_budget === 'number' ? row.token_budget : 0,
+        tokens_used: typeof row.tokens_used === 'number' ? row.tokens_used : 0,
+        usage_estimated: row.usage_estimated ? 1 : 0,
+        started_at: row.started_at,
+        completed_at: typeof row.completed_at === 'string' ? row.completed_at : null,
+        duration_ms: typeof row.duration_ms === 'number' ? row.duration_ms : null,
+        payload_json: typeof row.payload_json === 'string' ? row.payload_json : null,
+        error_code: typeof row.error_code === 'string' ? row.error_code : null,
+        error_message:
+          typeof row.error_message === 'string'
+            ? redactNullableSecretText(row.error_message)
+            : null,
+      })
+    }
+  }
+
+  const swarmInterviews: BackupSwarmInterviewRow[] = []
+  if (data.swarmInterviews !== undefined) {
+    if (!Array.isArray(data.swarmInterviews)) {
+      return { ok: false, error: '备份中的 swarmInterviews 字段必须为数组' }
+    }
+    for (const row of data.swarmInterviews as unknown[]) {
+      if (
+        !isPlainObject(row) ||
+        typeof row.id !== 'string' ||
+        typeof row.run_id !== 'string' ||
+        typeof row.cohort_id !== 'string' ||
+        typeof row.question !== 'string' ||
+        typeof row.answer !== 'string'
+      ) {
+        return { ok: false, error: '备份中的 swarmInterviews 记录字段不完整' }
+      }
+      swarmInterviews.push({
+        id: row.id,
+        run_id: row.run_id,
+        cohort_id: row.cohort_id,
+        cluster_id: typeof row.cluster_id === 'string' ? row.cluster_id : '',
+        question: row.question,
+        answer: redactNullableSecretText(row.answer) ?? '',
+        cited_source_ids_json:
+          typeof row.cited_source_ids_json === 'string' ? row.cited_source_ids_json : '[]',
+        step_hour: typeof row.step_hour === 'number' ? row.step_hour : 0,
+        model: typeof row.model === 'string' ? row.model : '',
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+      })
+    }
+  }
+
   return {
     ok: true,
     sourceSchemaVersion,
@@ -763,6 +949,8 @@ export function validateBackupPayload(
         articleHighlights,
         readingProgress,
         dailyBriefings,
+        swarmRuns,
+        swarmInterviews,
       },
     },
   }
@@ -1038,6 +1226,79 @@ export function restoreFullWorkspaceBackupPayload(
         briefing.since_at,
         briefing.payload_json,
         briefing.ai_lead,
+      )
+    }
+
+    // 7. R10 v3 推演：基准 → 分叉 → 访谈（父运行先入库，保证 parent_run_id 可追溯）
+    db.exec('DELETE FROM swarm_interviews')
+    db.exec('DELETE FROM swarm_runs')
+    const insertSwarmRun = db.prepare(
+      `INSERT INTO swarm_runs (
+        id, topic_id, provider_id, provider_kind, model, status, depth, parent_run_id,
+        shock_hour, token_budget, tokens_used, usage_estimated, started_at, completed_at,
+        duration_ms, payload_json, error_code, error_message
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    const insertStubSwarmTopic = db.prepare(
+      `INSERT INTO topics (
+        id, headline, neutral_summary, domain_theme, tags_json,
+        heat_index, temperature_gap_score, temperature_gap_label, sparkline_json,
+        has_debate, has_swarm, updated_at
+      ) VALUES (?, ?, '', 'general', '[]', 0, 0, 'balanced', '[]', 0, 1, ?)`,
+    )
+    const orderedSwarmRuns = [...backup.data.swarmRuns].sort((a, b) => {
+      const aFork = a.parent_run_id ? 1 : 0
+      const bFork = b.parent_run_id ? 1 : 0
+      if (aFork !== bFork) return aFork - bFork
+      return (Date.parse(a.started_at) || 0) - (Date.parse(b.started_at) || 0)
+    })
+    const restoredSwarmIds = new Set<string>()
+    for (const run of orderedSwarmRuns) {
+      if (!run.id.trim()) continue
+      if (!hasTopicStmt.get(run.topic_id)) {
+        insertStubSwarmTopic.run(run.topic_id, `历史推演议题 ${run.topic_id}`, run.started_at)
+      }
+      insertSwarmRun.run(
+        run.id,
+        run.topic_id,
+        run.provider_id,
+        run.provider_kind,
+        run.model,
+        run.status,
+        run.depth,
+        run.parent_run_id && restoredSwarmIds.has(run.parent_run_id) ? run.parent_run_id : null,
+        run.shock_hour,
+        run.token_budget,
+        run.tokens_used,
+        run.usage_estimated,
+        run.started_at,
+        run.completed_at,
+        run.duration_ms,
+        run.payload_json,
+        run.error_code,
+        run.error_message,
+      )
+      restoredSwarmIds.add(run.id)
+    }
+    const insertSwarmInterview = db.prepare(
+      `INSERT OR REPLACE INTO swarm_interviews (
+        id, run_id, cohort_id, cluster_id, question, answer, cited_source_ids_json,
+        step_hour, model, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    for (const interview of backup.data.swarmInterviews) {
+      if (!interview.id.trim() || !restoredSwarmIds.has(interview.run_id)) continue
+      insertSwarmInterview.run(
+        interview.id,
+        interview.run_id,
+        interview.cohort_id,
+        interview.cluster_id,
+        interview.question,
+        interview.answer,
+        interview.cited_source_ids_json,
+        interview.step_hour,
+        interview.model,
+        interview.created_at,
       )
     }
 

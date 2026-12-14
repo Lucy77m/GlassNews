@@ -163,4 +163,19 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   searchRebuild: () => ipcRenderer.invoke('search:rebuild'),
   backupExportFile: () => ipcRenderer.invoke('backup:export-file'),
   backupImportFile: () => ipcRenderer.invoke('backup:import-file'),
+  swarmRun: (input: unknown) => ipcRenderer.invoke('swarm:run', input),
+  swarmAbort: (runId?: string) => ipcRenderer.invoke('swarm:abort', runId),
+  swarmRuns: (topicId?: string) => ipcRenderer.invoke('swarm:runs', topicId),
+  swarmRunDetail: (runId: string) => ipcRenderer.invoke('swarm:run-detail', runId),
+  swarmDeleteRun: (runId: string) => ipcRenderer.invoke('swarm:delete-run', runId),
+  swarmInterviews: (runId: string, cohortId?: string) =>
+    ipcRenderer.invoke('swarm:interviews', runId, cohortId),
+  swarmInterview: (input: unknown) => ipcRenderer.invoke('swarm:interview', input),
+  swarmClearInterviews: (runId: string, cohortId?: string) =>
+    ipcRenderer.invoke('swarm:interviews-clear', runId, cohortId),
+  onSwarmEvent: (callback: (event: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: unknown) => callback(payload)
+    ipcRenderer.on('swarm:event', listener)
+    return () => ipcRenderer.removeListener('swarm:event', listener)
+  },
 })

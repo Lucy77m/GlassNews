@@ -12,6 +12,8 @@ export interface StorageTableCounts {
   debateRuns: number
   githubTrackedRepos: number
   readItems: number
+  swarmRuns?: number
+  swarmInterviews?: number
 }
 
 export interface StorageStats {
@@ -203,6 +205,26 @@ export function collectProtectedEntities(
     // Ignore if table not present
   }
 
+  // R10: swarm_runs / swarm_interviews 关联议题不参与留存清理与重算合并
+  try {
+    const swarmRows = db.prepare('SELECT DISTINCT topic_id FROM swarm_runs').all() as DbRow[]
+    for (const row of swarmRows) {
+      if (typeof row.topic_id === 'string' && row.topic_id) {
+        result.topicIds.add(row.topic_id)
+      }
+    }
+    const interviewRows = db
+      .prepare('SELECT DISTINCT cluster_id FROM swarm_interviews')
+      .all() as DbRow[]
+    for (const row of interviewRows) {
+      if (typeof row.cluster_id === 'string' && row.cluster_id) {
+        result.topicIds.add(row.cluster_id)
+      }
+    }
+  } catch {
+    // Ignore if table not present
+  }
+
   // github_tracked_repos
   try {
     const ghRows = db.prepare('SELECT key FROM github_tracked_repos').all() as DbRow[]
@@ -309,6 +331,8 @@ export function getStorageStats(options?: {
       debateRuns: safeTableCount(db, 'debate_runs'),
       githubTrackedRepos: safeTableCount(db, 'github_tracked_repos'),
       readItems: safeTableCount(db, 'read_items'),
+      swarmRuns: safeTableCount(db, 'swarm_runs'),
+      swarmInterviews: safeTableCount(db, 'swarm_interviews'),
     },
     lastPrunedAt: lastPrunedAtMemo,
   }

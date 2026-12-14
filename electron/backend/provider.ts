@@ -1,5 +1,6 @@
 import type { BackendDebateInput, BackendDebateResult } from '../../src/contracts/backend'
 import type { TopicCluster } from '../../src/contracts/glassnews'
+import { getBackendFetch } from './net-client'
 
 export type DebateProviderPayload = {
   endpoint: string
@@ -158,6 +159,152 @@ export function extractProviderText(kind: BackendDebateInput['kind'], payload: u
   if (kind === 'anthropic') return record.content?.map((item) => item.text ?? '').join('\n') ?? ''
   if (kind === 'ollama') return record.message?.content ?? ''
   return record.choices?.[0]?.message?.content ?? ''
+}
+
+export interface ProviderUsage {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  /** 服务端未回传原生 usage 时为 true，表示按字符确定性估算。 */
+  estimated: boolean
+}
+
+/**
+ * 优先读取 provider 原生 usage（OpenAI `usage`、Anthropic `usage`、
+ * Ollama `prompt_eval_count` / `eval_count`）；缺失时返回 null，由调用方估算并标记。
+ */
+export function extractProviderUsage(
+  kind: BackendDebateInput['kind'],
+  payload: unknown,
+): ProviderUsage | null {
+  if (!payload || typeof payload !== 'object') return null
+  const record = payload as Record<string, unknown>
+  const pick = (value: unknown): number => {
+    const num = Number(value)
+    return Number.isFinite(num) && num > 0 ? Math.round(num) : 0
+  }
+  if (kind === 'ollama') {
+    const promptTokens = pick(record.prompt_eval_count)
+    const completionTokens = pick(record.eval_count)
+    if (!promptTokens && !completionTokens) return null
+    return {
+      promptTokens,
+      completionTokens,
+      totalTokens: promptTokens + completionTokens,
+      estimated: false,
+    }
+  }
+  const usage = record.usage
+  if (!usage || typeof usage !== 'object') return null
+  const bag = usage as Record<string, unknown>
+  const promptTokens = pick(bag.prompt_tokens ?? bag.input_tokens)
+  const completionTokens = pick(bag.completion_tokens ?? bag.output_tokens)
+  const totalTokens = pick(bag.total_tokens) || promptTokens + completionTokens
+  if (!totalTokens) return null
+  return { promptTokens, completionTokens, totalTokens, estimated: false }
+}
+
+/** 确定性 Token 估算：中日韩字符按 1 token/字，其余按 ~4 字符/token。 */
+export function estimateTokensFromText(text: string): number {
+  let cjk = 0
+  let other = 0
+  for (const char of text) {
+    if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(char)) cjk += 1
+    else other += 1
+  }
+  return Math.max(1, Math.ceil(cjk + other / 4))
+}
+
+export interface StructuredCallOptions {
+  signal?: AbortSignal
+  timeoutMs?: number
+  /** 单次响应体上限，避免异常网关返回巨量内容。 */
+  maxResponseChars?: number
+}
+
+export type StructuredCallResult =
+  | { ok: true; text: string; usage: ProviderUsage }
+  | { ok: false; errorCode: BackendDebateResult['errorCode']; error: string; aborted: boolean }
+
+/**
+ * 统一的结构化模型调用：支持 AbortSignal（真实中止）、超时、原生 usage 读取
+ * 与确定性估算回退。绝不回传密钥。
+ */
+export async function callStructuredProvider(
+  input: Pick<BackendDebateInput, 'kind' | 'baseUrl' | 'model'>,
+  prompt: string,
+  secret: string | undefined,
+  options: StructuredCallOptions = {},
+): Promise<StructuredCallResult> {
+  const request = buildStructuredProviderPayload(input, prompt, secret)
+  const timeoutMs = options.timeoutMs ?? (input.kind === 'ollama' ? 180_000 : 120_000)
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
+  const forwardAbort = () => controller.abort()
+  options.signal?.addEventListener('abort', forwardAbort)
+
+  const send = (body: Record<string, unknown>) =>
+    getBackendFetch(request.endpoint)(request.endpoint, {
+      method: 'POST',
+      headers: request.headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+
+  try {
+    let response = await send(request.body)
+    if (
+      response.status === 400 &&
+      input.kind === 'openai-compatible' &&
+      'response_format' in request.body
+    ) {
+      const retryBody = { ...request.body }
+      delete retryBody.response_format
+      response = await send(retryBody)
+    }
+    if (!response.ok) {
+      const detailText = await readProviderErrorDetail(response, secret)
+      return {
+        ok: false,
+        errorCode: 'provider_request',
+        error: `模型服务返回状态 ${response.status}${detailText ? `：${detailText}` : ''}`,
+        aborted: false,
+      }
+    }
+    const payload = (await response.json()) as unknown
+    const raw = extractProviderText(input.kind, payload)
+    const limit = options.maxResponseChars ?? 120_000
+    const text = raw.length > limit ? raw.slice(0, limit) : raw
+    const usage =
+      extractProviderUsage(input.kind, payload) ?? {
+        promptTokens: estimateTokensFromText(prompt),
+        completionTokens: estimateTokensFromText(text),
+        totalTokens: estimateTokensFromText(prompt) + estimateTokensFromText(text),
+        estimated: true,
+      }
+    return { ok: true, text, usage }
+  } catch (error) {
+    const aborted = options.signal?.aborted === true || timedOut
+    return {
+      ok: false,
+      errorCode: aborted ? 'provider_timeout' : classifyProviderError(error),
+      error: aborted
+        ? timedOut
+          ? '模型请求超时'
+          : '推演已中止'
+        : error instanceof Error
+          ? error.message
+          : '模型请求失败',
+      aborted,
+    }
+  } finally {
+    clearTimeout(timer)
+    options.signal?.removeEventListener('abort', forwardAbort)
+  }
 }
 
 export function classifyProviderError(error: unknown): BackendDebateResult['errorCode'] {

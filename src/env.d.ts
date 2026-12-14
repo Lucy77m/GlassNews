@@ -234,6 +234,20 @@ interface GlassNewsDesktopApi {
   readStateMarkUnread?: (keys: string[]) => Promise<string[]>
   backupExportFile?: () => Promise<BackupExportResult>
   backupImportFile?: () => Promise<BackupImportResult>
+  swarmRun?: (input: import('./contracts/swarm').BackendSwarmInput) => Promise<import('./contracts/swarm').BackendSwarmResult>
+  swarmAbort?: (runId?: string) => Promise<boolean>
+  swarmRuns?: (topicId?: string) => Promise<import('./contracts/swarm').BackendSwarmRun[]>
+  swarmRunDetail?: (runId: string) => Promise<import('./contracts/swarm').BackendSwarmRun | null>
+  swarmDeleteRun?: (runId: string) => Promise<boolean>
+  swarmInterviews?: (
+    runId: string,
+    cohortId?: string,
+  ) => Promise<import('./contracts/swarm').SwarmInterviewRecord[]>
+  swarmInterview?: (
+    input: import('./contracts/swarm').BackendSwarmInterviewInput,
+  ) => Promise<import('./contracts/swarm').BackendSwarmInterviewResult>
+  swarmClearInterviews?: (runId: string, cohortId?: string) => Promise<boolean>
+  onSwarmEvent?: (callback: (event: import('./contracts/swarm').SwarmProgressEvent) => void) => () => void
 }
 
 interface Window {

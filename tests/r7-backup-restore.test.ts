@@ -204,6 +204,8 @@ describe('R7 Wave 5: secret-free full workspace backup & transactional .bak rest
       articleHighlights: 0,
       readingProgress: 0,
       dailyBriefings: 0,
+      swarmRuns: 0,
+      swarmInterviews: 0,
       hasSettings: true,
       hasWorkspace: true,
     })

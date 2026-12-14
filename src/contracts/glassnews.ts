@@ -160,6 +160,8 @@ export interface SwarmCohortSnapshot {
   cohorts: Array<{
     id: string
     name: string
+    /** R10：群体归属（国内 / 海外 / 跨区），用于中外预测温差。 */
+    regionFocus?: RegionTag
     sharePercent: number
     avgSentiment: number
     dominantNarrative: string
