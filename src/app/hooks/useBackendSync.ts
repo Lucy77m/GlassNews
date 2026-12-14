@@ -247,15 +247,26 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     void hydrateTranslationStore()
     let active = true
     const backend = getPlatformAdapter().backend
-    void Promise.all([
-      backend.listClusters(),
+    const request = generation.current
+    void backend.listClusters({offset:0,limit:200}).then(async first=>{
+      if (!active || request!==generation.current) return
+      setBackendClusters(first)
+      const all = [...first]
+      while (all.length && all.length%200===0) {
+        const rows=await backend.listClusters({offset:all.length,limit:200})
+        if (!active || request!==generation.current) return
+        if (!rows.length) break
+        all.push(...rows)
+      }
+      return Promise.all([
+      all,
       backend.listSnapshots(),
       backend.listChanges(),
       backend.getSyncStatus(),
       backend.listAdapterStatuses(settings.sources.networkMode),
     ])
       .then(([items, snapshots, changes, statuses, adapters]) => {
-        if (!active) return
+        if (!active || request!==generation.current) return
         setBackendClusters(items)
         setBackendSnapshots(snapshots)
         setBackendChanges(changes)
@@ -268,7 +279,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
           void syncAllSources({ silent: true })
         }
       })
-      .catch(() => {
+    }).catch(() => {
         if (active) showToast('本地信源数据库载入失败，请稍后重试')
       })
     return () => {

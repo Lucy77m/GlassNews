@@ -276,6 +276,16 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
                  OR (run.status = 'failed' AND run.payload_json IS NOT NULL AND run.payload_json <> ''))
         ) THEN 1 ELSE 0 END
     `)
+    databaseInstance.exec('CREATE TABLE IF NOT EXISTS index_pending(doc_id TEXT PRIMARY KEY,kind TEXT,entity_id TEXT)')
+    for (const [table,kind,key] of [['topics','topic','id'],['sources','source','id'],['debate_runs','debate','id'],['github_tracked_repos','github','key']]) {
+      for (const event of ['INSERT','UPDATE','DELETE']) {
+        const id = (event==='DELETE'?'OLD':'NEW')+'.'+key
+        const when = event==='UPDATE' && table==='topics'
+          ? 'WHEN NEW.headline IS NOT OLD.headline OR NEW.neutral_summary IS NOT OLD.neutral_summary OR NEW.tags_json IS NOT OLD.tags_json OR NEW.updated_at IS NOT OLD.updated_at OR NEW.category IS NOT OLD.category' : ''
+        databaseInstance.exec(`CREATE TRIGGER IF NOT EXISTS queue_${table}_${event} AFTER ${event} ON ${table} ${when}
+          BEGIN INSERT INTO index_pending VALUES ('${kind}:'||${id},'${kind}',${id}) ON CONFLICT(doc_id) DO NOTHING; END`)
+      }
+    }
     databaseInstance.exec('COMMIT')
   } catch (error) {
     databaseInstance.exec('ROLLBACK')

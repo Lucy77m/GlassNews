@@ -4,7 +4,7 @@ import { syncBackendAll } from './backend-service'
 import { cacheArticlesOfflineBatch, DEFAULT_OFFLINE_MEDIA_LIMIT_MB } from './backend/offline-media'
 import { getDailyBriefing } from './backend/briefing'
 import { evaluatePostSyncAlerts, type AlertEvaluationSettings } from './backend/alerts'
-import { rebuildSearchIndex } from './backend/search-index'
+import { refreshPendingIndex } from './backend/search-index'
 import type { BackendSyncAllOptions } from '../src/contracts/backend'
 import type { NetworkMode, Platform, TopicCategory } from '../src/contracts/glassnews'
 import { type MainLogger } from './logger'
@@ -198,7 +198,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
       })
       runLightweightRetentionPrune('post-sync')
       try {
-        rebuildSearchIndex()
+        refreshPendingIndex()
       } catch (error) {
         ctx.logger?.warn('post-sync search index rebuild failed', error)
       }

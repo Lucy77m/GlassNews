@@ -6,7 +6,7 @@ function sensitivity() {
 }
 import { readStoredSettings } from '../settings-service'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
-import { rebuildSearchIndex, upsertSearchDoc } from '../backend/search-index'
+import { indexTranslations, refreshPendingIndex, upsertSearchDoc } from '../backend/search-index'
 import { handleGitHubRequest } from '../backend/github-explorer'
 import type { GitHubRequest } from '../../src/contracts/github'
 import type { BackendFeedSource } from '../../src/contracts/backend'
@@ -20,7 +20,7 @@ import { reclusterRecentTopics } from '../backend/recluster'
 export function registerBackendIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backend:probe-sources', (_event, request: unknown) => probeBackendSources(sanitizeSourceProbe(request)))
   ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => reclusterRecentTopics(sanitizeReclusterOptions(input)))
-  ipcMain.handle('backend:clusters', () => listBackendClusters())
+  ipcMain.handle('backend:clusters', (_event,page) => listBackendClusters(page))
 
   ipcMain.handle('backend:feeds', () => listBackendFeeds())
 
@@ -85,7 +85,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
         : {},
     )
     try {
-      rebuildSearchIndex()
+      refreshPendingIndex()
     } catch (error) {
       ctx.logger?.warn('manual sync search index rebuild failed', error)
     }
@@ -96,7 +96,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backend:sync-adapter', async (_event, adapterId: unknown) => {
     const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform, { bypassCooldown: true, sensitivity:sensitivity() })
     try {
-      rebuildSearchIndex()
+      refreshPendingIndex()
     } catch (error) {
       ctx.logger?.warn('adapter sync search index rebuild failed', error)
     }
@@ -166,11 +166,13 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('translation:cache-save', async (_event, payload: unknown) => {
     await writeStoredTranslationCache(payload)
+    indexTranslations()
     return true
   })
 
   ipcMain.handle('translation:cache-clear', async () => {
     await clearStoredTranslationCache()
+    indexTranslations()
     return true
   })
 

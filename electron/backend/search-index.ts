@@ -224,9 +224,25 @@ export function syncSavedArticlesInSearchIndex(
  * Rebuilds the entire SQLite FTS5 trigram index across all 7 local entity tables:
  * topics, sources, article_cache, saved articles, article_highlights, github_tracked_repos, debate_runs.
  */
-export function rebuildSearchIndex(
+export function indexTranslations(db:DatabaseSync=getDatabase()) {
+  const translations=loadTranslationsByTextMap()
+  const pending=db.prepare('INSERT OR IGNORE INTO index_pending VALUES (?,?,?)')
+  for(const row of db.prepare("SELECT doc_id,kind,entity_id,title,translation_text FROM search_index_docs WHERE kind IN ('source','topic')").all()) {
+    if((translations.get(String(row.title).trim())??'') !== (row.translation_text??'')) pending.run(row.doc_id,row.kind,row.entity_id)
+  }
+}
+
+export function refreshPendingIndex(db:DatabaseSync=getDatabase()) {
+  if (db.prepare('SELECT 1 FROM index_pending LIMIT 1').get()) writeIndex(db,{},true)
+}
+
+export function rebuildSearchIndex(db:DatabaseSync=getDatabase(), options:{translationsByText?:Map<string,string>;now?:Date}={}) {
+  return writeIndex(db,options,false)
+}
+
+function writeIndex(
   db: DatabaseSync = getDatabase(),
-  options: { translationsByText?: Map<string, string>; now?: Date } = {},
+  options: { translationsByText?: Map<string, string>; now?: Date }, pending:boolean,
 ): SearchIndexStats {
   const nowIso = (options.now ?? new Date()).toISOString()
   const translations = options.translationsByText ?? loadTranslationsByTextMap()
@@ -238,7 +254,10 @@ export function rebuildSearchIndex(
 
   db.exec('SAVEPOINT gn_rebuild_search_index')
   try {
-    db.exec('DELETE FROM search_index_docs; DELETE FROM search_index_fts;')
+    const filter = (kind:string, key='id', prefix=' WHERE ') => pending
+      ? prefix + key + " IN (SELECT entity_id FROM index_pending WHERE kind='"+kind+"')" : ''
+    if (pending) db.exec('DELETE FROM search_index_fts WHERE doc_id IN (SELECT doc_id FROM index_pending); DELETE FROM search_index_docs WHERE doc_id IN (SELECT doc_id FROM index_pending)')
+    else db.exec('DELETE FROM search_index_docs; DELETE FROM search_index_fts;')
 
     const insertDoc = db.prepare(
       `INSERT OR REPLACE INTO search_index_docs
@@ -274,7 +293,7 @@ export function rebuildSearchIndex(
 
     // 1. topics
     const topicRows = db
-      .prepare('SELECT id, headline, neutral_summary, tags_json, category, updated_at FROM topics')
+      .prepare('SELECT id, headline, neutral_summary, tags_json, category, updated_at FROM topics'+filter('topic'))
       .all() as DbRow[]
     for (const row of topicRows) {
       const id = String(row.id)
@@ -296,7 +315,7 @@ export function rebuildSearchIndex(
     // 2. sources
     const sourceRows = db
       .prepare(
-        'SELECT id, url, platform, source_label, title, excerpt, published_at, captured_at FROM sources',
+        'SELECT id, url, platform, source_label, title, excerpt, published_at, captured_at FROM sources'+filter('source'),
       )
       .all() as DbRow[]
     for (const row of sourceRows) {
@@ -318,6 +337,7 @@ export function rebuildSearchIndex(
       })
     }
 
+    if (!pending) {
     // 3. article_cache
     const articleRows = db
       .prepare(
@@ -403,10 +423,11 @@ export function rebuildSearchIndex(
       })
     }
 
+    }
     // 6. github_tracked_repos
     try {
       const ghRows = db
-        .prepare('SELECT key, repo_json, tags_json, note FROM github_tracked_repos')
+        .prepare('SELECT key, repo_json, tags_json, note FROM github_tracked_repos'+filter('github','key'))
         .all() as DbRow[]
       for (const row of ghRows) {
         const key = String(row.key)
@@ -430,9 +451,7 @@ export function rebuildSearchIndex(
           updatedAt: nowIso,
         })
       }
-    } catch {
-      // ignore if table absent
-    }
+    } catch (error) { throw error }
 
     // 7. debate_runs
     try {
@@ -441,7 +460,7 @@ export function rebuildSearchIndex(
           `SELECT d.id, d.topic_id, d.output_json, d.completed_at, d.started_at, t.headline
            FROM debate_runs d
            LEFT JOIN topics t ON t.id = d.topic_id
-           WHERE d.status = 'completed'`,
+           WHERE d.status = 'completed'`+filter('debate','d.id',' AND '),
         )
         .all() as DbRow[]
       for (const row of debateRows) {
@@ -501,11 +520,10 @@ export function rebuildSearchIndex(
           updatedAt: String(row.completed_at || nowIso),
         })
       }
-    } catch {
-      // ignore if table absent
-    }
+    } catch (error) { throw error }
 
-    db.prepare(
+    db.exec('DELETE FROM index_pending')
+    if (!pending) db.prepare(
       "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('search_index_rebuilt_at', ?)",
     ).run(nowIso)
 
@@ -560,6 +578,7 @@ export function querySearchIndex(
   const rawQuery = String(input.query ?? '').trim()
   const limit = Math.min(60, Math.max(1, Math.floor(input.limit ?? 24)))
 
+  refreshPendingIndex(db)
   let stats = getSearchIndexStats(db)
   if (stats.totalDocs === 0) {
     // Lazy bootstrap if DB has underlying data

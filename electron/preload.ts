@@ -64,7 +64,7 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     baseUrl: string
   }) => ipcRenderer.invoke('provider:probe-models', payload),
   getDiagnosticsMeta: () => ipcRenderer.invoke('app:diagnostics-meta'),
-  backendListClusters: () => ipcRenderer.invoke('backend:clusters'),
+  backendListClusters: (page?:{offset:number;limit:number}) => ipcRenderer.invoke('backend:clusters',page),
   backendListFeeds: () => ipcRenderer.invoke('backend:feeds'),
   backendSyncFeeds: (urls: string[], source?: BackendFeedSource) => ipcRenderer.invoke('backend:sync-feeds', urls, source),
   backendCapture: (input: unknown) => ipcRenderer.invoke('backend:capture', input),

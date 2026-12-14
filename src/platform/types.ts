@@ -144,7 +144,7 @@ export interface GlassNewsDesktopBridge {
     payload: DesktopModelProbePayload,
   ) => Promise<DesktopModelProbeResult>
   getDiagnosticsMeta: () => Promise<DesktopDiagnosticsMeta>
-  backendListClusters?: () => Promise<TopicCluster[]>
+  backendListClusters?: (page?:{offset:number;limit:number}) => Promise<TopicCluster[]>
   backendListFeeds?: () => Promise<FeedSubscription[]>
   backendSyncFeeds?: (urls: string[], source?: BackendFeedSource) => Promise<BackendSyncResult[]>
   backendCapture?: (input: BackendCaptureInput) => Promise<BackendCaptureResult>
@@ -331,7 +331,7 @@ export interface PlatformAdapter {
     showDueReview(payload: { title: string; body: string }): Promise<boolean>
   }
   backend: {
-    listClusters(): Promise<TopicCluster[]>
+    listClusters(page?:{offset:number;limit:number}): Promise<TopicCluster[]>
     listFeeds(): Promise<FeedSubscription[]>
     syncFeeds(urls: string[], source?: BackendFeedSource): Promise<BackendSyncResult[]>
     capture(input: BackendCaptureInput): Promise<BackendCaptureResult>

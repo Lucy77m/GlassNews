@@ -376,8 +376,8 @@ export function createElectronPlatformAdapter(
       },
     },
     backend: {
-      async listClusters(): Promise<TopicCluster[]> {
-        return desktopApi.backendListClusters ? desktopApi.backendListClusters() : []
+      async listClusters(page?:{offset:number;limit:number}): Promise<TopicCluster[]> {
+        return desktopApi.backendListClusters ? desktopApi.backendListClusters(page) : []
       },
       async listFeeds(): Promise<FeedSubscription[]> {
         return desktopApi.backendListFeeds ? desktopApi.backendListFeeds() : []

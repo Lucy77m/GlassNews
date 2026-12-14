@@ -322,8 +322,7 @@ function buildPlatformStances(items: SourceItem[]) {
     .slice(0, 5)
 }
 
-function clusterFromRow(row: DbRow): TopicCluster {
-  const sources = sourcesForTopic(String(row.id))
+function clusterFromRow(row: DbRow, sources = sourcesForTopic(String(row.id))): TopicCluster {
   const cn = sources.filter((s) => s.region === 'cn')
   const en = sources.filter((s) => s.region === 'en')
   const aiTags = Array.from(
@@ -380,16 +379,19 @@ export function writeBackendWorkspace(payload: unknown): void {
     .run(JSON.stringify(payload), new Date().toISOString())
 }
 
-export function listBackendClusters(): TopicCluster[] {
-  return (
-    db()
-      .prepare(
-        `SELECT t.* FROM topics t
-         WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id = t.id)
-         ORDER BY t.heat_index DESC, t.updated_at DESC`,
-      )
-      .all() as DbRow[]
-  ).map(clusterFromRow)
+export function listBackendClusters(page?:{offset:number;limit:number}): TopicCluster[] {
+  const rows=db().prepare(`SELECT t.* FROM topics t
+    WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id=t.id)
+    ORDER BY t.heat_index DESC,t.updated_at DESC,t.id LIMIT ? OFFSET ?`).all(page?.limit??-1,page?.offset??0)
+  const grouped=new Map<string,SourceItem[]>()
+  for(const row of db().prepare(`SELECT ts.topic_id,s.* FROM topic_sources ts JOIN sources s ON s.id=ts.source_id
+      WHERE ts.topic_id IN (SELECT value FROM json_each(?)) ORDER BY s.published_at DESC,s.id`).all(JSON.stringify(rows.map(r=>r.id)))) {
+    const key=String(row.topic_id)
+    const items=grouped.get(key)??[]
+    items.push(sourceFromRow(row))
+    grouped.set(key,items)
+  }
+  return rows.map(row=>clusterFromRow(row,grouped.get(String(row.id))??[]))
 }
 
 export function getBackendTopicDetail(topicId: string): BackendTopicDetail | null {
