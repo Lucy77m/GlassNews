@@ -114,4 +114,14 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     ipcRenderer.on('app:open-update-check', listener)
     return () => ipcRenderer.removeListener('app:open-update-check', listener)
   },
+  updaterGetState: () => ipcRenderer.invoke('updater:get-state'),
+  updaterCheck: (options?: { includePrerelease?: boolean }) => ipcRenderer.invoke('updater:check', options),
+  updaterDownload: () => ipcRenderer.invoke('updater:download'),
+  updaterInstall: () => ipcRenderer.invoke('updater:install'),
+  updaterOpenDownloadPage: () => ipcRenderer.invoke('updater:open-download-page'),
+  onUpdaterState: (callback: (state: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: unknown) => callback(state)
+    ipcRenderer.on('updater:state', listener)
+    return () => ipcRenderer.removeListener('updater:state', listener)
+  },
 })

@@ -537,6 +537,16 @@ export default function App() {
 
   useEffect(() => {
     const adapter = getPlatformAdapter()
+    if (isCaptureWindow || !adapter.desktop?.onOpenUpdateCheck) return
+    return adapter.desktop.onOpenUpdateCheck(() => {
+      setDrawer(null)
+      setSettingsSection('diagnostics')
+      setSettingsOpen(true)
+    })
+  }, [isCaptureWindow])
+
+  useEffect(() => {
+    const adapter = getPlatformAdapter()
     if (isCaptureWindow) return
     if (adapter.runtime === 'electron' && adapter.desktop?.onBackgroundSynced) {
       return adapter.desktop.onBackgroundSynced((payload) => {

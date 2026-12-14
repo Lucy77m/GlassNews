@@ -335,6 +335,22 @@ export function createElectronPlatformAdapter(
       onOpenUpdateCheck(callback) {
         return desktopApi.onOpenUpdateCheck ? desktopApi.onOpenUpdateCheck(callback) : () => {}
       },
+      updater: desktopApi.updaterGetState
+        ? {
+            getState: () => desktopApi.updaterGetState!(),
+            check: (options) =>
+              desktopApi.updaterCheck ? desktopApi.updaterCheck(options) : desktopApi.updaterGetState!(),
+            download: () =>
+              desktopApi.updaterDownload ? desktopApi.updaterDownload() : desktopApi.updaterGetState!(),
+            install: () => (desktopApi.updaterInstall ? desktopApi.updaterInstall() : Promise.resolve(false)),
+            openDownloadPage: () =>
+              desktopApi.updaterOpenDownloadPage
+                ? desktopApi.updaterOpenDownloadPage()
+                : Promise.resolve(false),
+            onState: (callback) =>
+              desktopApi.onUpdaterState ? desktopApi.onUpdaterState(callback) : () => {},
+          }
+        : undefined,
       github: desktopApi.github,
       readerWeb: desktopApi.readerWebOpen
         ? {

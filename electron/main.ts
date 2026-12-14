@@ -61,6 +61,12 @@ import {
   type WindowStateTracker,
 } from './window-state'
 import { createTrayService, isTrayDisabled, type TrayService } from './tray-service'
+import { isPortableBuild } from './release-config'
+import {
+  applyUpdaterProxyConfig,
+  createUpdaterService,
+  type UpdaterService,
+} from './updater-service'
 
 if (process.platform === 'win32') {
   app.setAppUserModelId('com.glassnews.app')
@@ -75,6 +81,7 @@ let mainWindow: BrowserWindow | null = null
 let captureWindow: BrowserWindow | null = null
 let windowStateTracker: WindowStateTracker | null = null
 let trayService: TrayService | null = null
+let updaterService: UpdaterService | null = null
 let logger: MainLogger | null = null
 let activeCaptureShortcut = 'CommandOrControl+Shift+G'
 let isQuitting = false
@@ -86,8 +93,16 @@ const readerWebController = createReaderWebController(() => mainWindow)
 
 const isDev = !app.isPackaged
 
-function isPortableBuild(): boolean {
-  return Boolean(process.env.PORTABLE_EXECUTABLE_DIR)
+function readUpdateSettingsFields(rawSettings: unknown): {
+  autoCheckOnStartup: boolean
+  includePrerelease: boolean
+} {
+  const root = asRecord(rawSettings)
+  const updates = asRecord(root.updates)
+  return {
+    autoCheckOnStartup: typeof updates.autoCheckOnStartup === 'boolean' ? updates.autoCheckOnStartup : true,
+    includePrerelease: Boolean(updates.includePrerelease),
+  }
 }
 
 function resolveAppIconPath(filename = process.platform === 'win32' ? 'icon.ico' : 'icon.png'): string | undefined {
@@ -541,6 +556,24 @@ if (gotSingleInstanceLock) {
       typeof stored?.sources?.customProxyUrl === 'string' ? stored.sources.customProxyUrl : undefined
     void applyBackendProxyConfig(initialProxyUrl)
     void readerWebController.applyProxy(initialProxyUrl)
+    void applyUpdaterProxyConfig(initialProxyUrl)
+
+    updaterService = createUpdaterService({
+      emitState: (state) => {
+        if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+          mainWindow.webContents.send('updater:state', state)
+        }
+      },
+      prepareForInstall: () => {
+        isQuitting = true
+        windowStateTracker?.flushSync()
+        readerWebController.destroy()
+        closeBackend()
+      },
+      logger,
+    })
+    const initialUpdates = readUpdateSettingsFields(stored)
+    updaterService.scheduleStartupCheck(initialUpdates)
 
     try {
       initializeBackend(readBackendWorkspace() ?? readStoredWorkspace())
@@ -565,6 +598,8 @@ if (gotSingleInstanceLock) {
           if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('app:open-update-check')
           }
+          const updateCfg = readUpdateSettingsFields(readStoredSettings())
+          void updaterService?.checkForUpdates({ includePrerelease: updateCfg.includePrerelease })
         },
         onQuit: () => {
           isQuitting = true
@@ -697,6 +732,18 @@ if (gotSingleInstanceLock) {
       app.exit(0)
       return true
     })
+
+    ipcMain.handle('updater:get-state', () => updaterService?.getState() ?? null)
+    ipcMain.handle('updater:check', (_event, options?: unknown) => {
+      const rec = asRecord(options)
+      const fallback = readUpdateSettingsFields(readStoredSettings())
+      const includePrerelease =
+        typeof rec.includePrerelease === 'boolean' ? rec.includePrerelease : fallback.includePrerelease
+      return updaterService?.checkForUpdates({ includePrerelease }) ?? null
+    })
+    ipcMain.handle('updater:download', () => updaterService?.downloadUpdate() ?? null)
+    ipcMain.handle('updater:install', () => updaterService?.installUpdate() ?? false)
+    ipcMain.handle('updater:open-download-page', () => updaterService?.openDownloadPage() ?? false)
 
     ipcMain.handle('settings:get', () => readStoredSettings())
 
@@ -873,6 +920,7 @@ if (gotSingleInstanceLock) {
           : ''
       await applyBackendProxyConfig(nextProxy)
       await readerWebController.applyProxy(nextProxy)
+      await applyUpdaterProxyConfig(nextProxy)
       if (mainWindow && !mainWindow.isDestroyed()) {
         const { canvas } = resolveWindowThemeColors(payload)
         mainWindow.setBackgroundColor(canvas)
@@ -923,6 +971,8 @@ if (gotSingleInstanceLock) {
     }
     windowStateTracker?.flushSync()
     windowStateTracker?.dispose()
+    updaterService?.dispose()
+    updaterService = null
     trayService?.destroy()
     trayService = null
     globalShortcut.unregisterAll()

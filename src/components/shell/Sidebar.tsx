@@ -27,6 +27,7 @@ import {
 import { cn } from '@/lib/utils'
 import { GlassNewsMark } from './GlassNewsMark'
 import { getPlatformAdapter } from '@/platform'
+import { useAppUpdater } from '@/lib/use-app-updater'
 
 export type { CategoryFilter, ViewId } from '@/lib/workspace-filters'
 
@@ -156,6 +157,7 @@ export const Sidebar = memo(function Sidebar({
   probe,
 }: SidebarProps) {
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+  const { hasUpdateBadge } = useAppUpdater()
   const enabledAdapters = adapterStatuses.filter((item) => item.enabled)
   const syncedAdapters = enabledAdapters.filter((item) => Boolean(item.lastSyncedAt))
   const healthyAdapters = enabledAdapters.filter(
@@ -442,6 +444,13 @@ export const Sidebar = memo(function Sidebar({
             <span className="gn-meta shrink-0 font-normal text-[var(--ink-subtle)] tabular-nums">
               {isMac ? '⌘,' : 'Ctrl+,'}
             </span>
+          )}
+          {hasUpdateBadge && (
+            <span
+              data-update-badge="true"
+              aria-label="发现新版本"
+              className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[var(--vermilion)]"
+            />
           )}
         </button>
         <button type="button" aria-label="使用说明与术语" title="使用说明与术语"

@@ -36,6 +36,7 @@ import type {
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type {
+  AppUpdaterState,
   BackgroundSyncNotification,
   DesktopDiagnosticsMeta,
   DesktopModelProbePayload,
@@ -145,6 +146,12 @@ export interface GlassNewsDesktopBridge {
   relaunchApp?: () => Promise<boolean>
   onBackgroundSynced?: (callback: (payload: BackgroundSyncNotification) => void) => () => void
   onOpenUpdateCheck?: (callback: () => void) => () => void
+  updaterGetState?: () => Promise<AppUpdaterState>
+  updaterCheck?: (options?: { includePrerelease?: boolean }) => Promise<AppUpdaterState>
+  updaterDownload?: () => Promise<AppUpdaterState>
+  updaterInstall?: () => Promise<boolean>
+  updaterOpenDownloadPage?: () => Promise<boolean>
+  onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
 }
 
 export interface PlatformAdapter {
@@ -233,6 +240,14 @@ export interface PlatformAdapter {
     relaunchApp?(): Promise<boolean>
     onBackgroundSynced?(callback: (payload: BackgroundSyncNotification) => void): () => void
     onOpenUpdateCheck?(callback: () => void): () => void
+    updater?: {
+      getState(): Promise<AppUpdaterState>
+      check(options?: { includePrerelease?: boolean }): Promise<AppUpdaterState>
+      download(): Promise<AppUpdaterState>
+      install(): Promise<boolean>
+      openDownloadPage(): Promise<boolean>
+      onState(callback: (state: AppUpdaterState) => void): () => void
+    }
     readerWeb?: {
       open(url: string, bounds: ReaderWebBounds): Promise<ReaderWebState>
       setBounds(bounds: ReaderWebBounds): Promise<boolean>

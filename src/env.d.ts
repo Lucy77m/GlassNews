@@ -53,6 +53,32 @@ export interface BackgroundSyncNotification {
   trigger: 'interval' | 'tray'
 }
 
+export type AppUpdaterStatus =
+  | 'idle'
+  | 'unconfigured'
+  | 'portable'
+  | 'dev'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+
+export interface AppUpdaterState {
+  status: AppUpdaterStatus
+  currentVersion: string
+  latestVersion?: string
+  releaseDate?: string
+  releaseNotes?: string
+  downloadPercent?: number
+  message?: string
+  downloadUrl?: string
+  portable: boolean
+  configured: boolean
+  checkedAt?: string
+}
+
 import type { BackendCaptureInput, BackendCaptureResult, BackendDebateRun, BackendSyncResult, BackendSyncStatus, FeedSubscription, ReaderWebBounds, ReaderWebState } from './contracts/backend'
 import type { TopicCluster } from './contracts/glassnews'
 
@@ -124,6 +150,12 @@ interface GlassNewsDesktopApi {
   relaunchApp?: () => Promise<boolean>
   onBackgroundSynced?: (callback: (payload: BackgroundSyncNotification) => void) => () => void
   onOpenUpdateCheck?: (callback: () => void) => () => void
+  updaterGetState?: () => Promise<AppUpdaterState>
+  updaterCheck?: (options?: { includePrerelease?: boolean }) => Promise<AppUpdaterState>
+  updaterDownload?: () => Promise<AppUpdaterState>
+  updaterInstall?: () => Promise<boolean>
+  updaterOpenDownloadPage?: () => Promise<boolean>
+  onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
 }
 
 interface Window {

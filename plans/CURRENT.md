@@ -13,7 +13,7 @@
 
 - **Wave 0（Git 基线整理、账本同步与开源合规声明）**：已完成（本地基线提交 `5b92dc5`）。
 - **Wave 1（Windows 桌面体验底盘、安全加固与设置契约扩展）**：已完成（`desktop`/`updates`/`storage` 设置契约扩展、2 MiB 脱敏轮转日志 `electron/logger.ts`、原子窗口几何记忆 `electron/window-state.ts`、单实例锁/托盘/关闭拦截 `electron/tray-service.ts`、打包态开机自启、主进程后台定时同步、渲染窗 CSP、Electron 45 剪贴板图片读取修复及桌面 IPC 接线；`pnpm typecheck`、`pnpm test`、`pnpm build` 均已通过）。
-- **Wave 2（应用内「检查更新」引擎、代理穿透与 UI）**：待执行。
+- **Wave 2（应用内「检查更新」引擎、代理穿透与 UI）**：已完成（接入 MIT 协议 `electron-updater@6.8.11`，新增 `electron/release-config.ts`、`electron/updater-service.ts`、`src/lib/use-app-updater.ts` 与 `tests/r7-updater.test.ts`，实现 10 态更新状态机、代理穿透 `autoUpdater.netSession.setProxy`、15s 启动静默检查、便携版仅查版本与安装前安全收口；在设置面板新增「桌面行为与启动」「版本与检查更新」分区并在侧栏设置按钮添加 6px 纯 CSS 轻提示点，0 新增 WebGL 宿主；`pnpm typecheck` 与 `pnpm test` 全绿）。
 - **Wave 3（耐用性 A：SQLite v9 迁移、保留期清理与存储运维）**：待执行。
 - **Wave 4（耐用性 B：跨视图已读状态与 `J/K/O/S` 键盘刷流）**：待执行。
 - **Wave 5（耐用性 C：本地全量工作台备份与 `.bak` 回滚恢复）**：待执行。
