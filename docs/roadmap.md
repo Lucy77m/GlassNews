@@ -90,8 +90,16 @@ flowchart LR
 
 ---
 
-## Stage R6：跨平台打包、开源首发与冻结项重评估
+## Stage R6：二级标签滑轨、频道报摊与 GitHub 开源专栏（已完成）
+
+* 已交付二级标签滑轨、频道报摊双态卡片墙与 GitHub 开源零登录精读/追踪专栏，归档见 `plans/archive/CURRENT_20261214-r6-accepted.md`。
+
+---
+
+## Stage R7：Windows 正式桌面化、NSIS/Portable 打包、应用内检查更新与长期耐用性（已完成）
 
 * **核心交付物**：
-  1. Windows / macOS / Linux 安装包构建、`THIRD_PARTY_NOTICES.md` 与首屏聚焦“零配置免费刷全网实时热点 + 可选 AI 研判”的 30 秒双语 Demo；
-  2. 根据桌面版日常使用稳定性与真实需求，单独评估是否解冻 `Swarm` 群体推演后端与 `src/mobile/` 移动端，并规划托盘常驻/每日简报/`pack.yaml`/MCP Server 等远期生态。
+  1. **Windows 桌面体验底盘与安全加固**：单实例锁、原子窗口几何记忆（`window-state.json`）、系统托盘与关闭策略、打包态开机自启、主进程后台定时同步、2 MiB 脱敏轮转日志与渲染窗 CSP；
+  2. **应用内检查更新**：接入 MIT 协议 `electron-updater`（支持系统/自定义代理穿透、15s 静默检查、便携版只查不覆写与 6px 边栏轻提示点）；
+  3. **长期耐用性三件套**：SQLite v9 `read_items` 迁移与保留期清理/压缩维护、跨视图已读状态（URL 规范化 + 冷启动首条防误标 + 「仅看未读」防瞬移）与 `J/K/O/S` 键盘刷流、不含密钥的全量工作台备份与 `.bak` 事务回滚恢复；
+  4. **Windows 正式分发**：`electron-builder.yml` 输出非提权每用户 NSIS 安装包与 Portable 便携版，`win-unpacked` 隔离冒烟通过。`Swarm` 后端与 `src/mobile/` 继续冻结。

@@ -8,7 +8,7 @@
 
 Most trending-news aggregators dump dozens of noisy columns onto a screen, while AI news tools lock basic aggregation behind mandatory API keys. **GlassNews** restores the right hierarchy — an MIT-licensed, **100% Local-First + Zero-AI First** desktop reader:
 
-- **Free Real-Time Hotlists & News Out of the Box**: Zero sign-up, zero API keys, and zero manual RSS setup required. Launches straight into live trending feeds cached in local SQLite, with zero-AI topic clustering, 6 general news categories, instant `Ctrl+K` local search, and keyword mute/boost rules.
+- **Free Real-Time Hotlists & News Out of the Box**: Zero sign-up, zero API keys, and zero manual RSS setup required. Launches straight into live trending feeds cached in local SQLite, with zero-AI topic clustering, 8 categories (including dedicated AI & Sports), cross-view read state with `J/K/O/S` keyboard navigation, instant `Ctrl+K` local search, and keyword mute/boost rules.
 - **Broadsheet Editorial UI + Restrained Liquid Glass**: Built on a collapsible `220/56px` sidebar, `44px` frameless titlebar, a unified `65% / 35%` vertical hairline grid, and 4 bright mineral paper themes. WebGL2 refraction ([bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)) is strictly capped (`≤ 8` active hosts per viewport) on focal chrome so reading surfaces remain crisp and matte.
 - **Built-in Clean Local Reader + One-Click Original Link**: Read distraction-free articles extracted locally via `@mozilla/readability` + `linkedom` (stored offline in SQLite as safe structured blocks with proxied images), or jump straight to the original page in your browser.
 - **Dual Network Modes (`CN-Direct` First → `Global` Toggle)**: Locks in 100% reliable China-direct public sources first, then adds an explicit **Global** mode toggle (Hacker News, Reddit, GitHub Trending, Product Hunt, and official RSS) that automatically lights up **CN vs EN Perspective Contrast**.
@@ -68,15 +68,18 @@ flowchart TD
 
 ```bash
 pnpm install
-pnpm dev        # Launch Electron desktop window
-pnpm typecheck  # TypeScript check
-pnpm build      # Build main / preload / renderer bundles
-pnpm test       # Run Vitest unit tests
+pnpm dev            # Launch Electron desktop window
+pnpm typecheck      # TypeScript check
+pnpm build          # Build main / preload / renderer bundles
+pnpm test           # Run Vitest unit tests
+pnpm verify:desktop # R6 desktop acceptance regression
+pnpm verify:r7      # R7 desktop/updater/read-state/single-instance verification
+pnpm package:win    # Build Windows NSIS installer and Portable executable
 ```
 
 ## Current Status & Documentation Index
 
-Stage R6 delivered the secondary filter scrollbar, the channel newsstand, and GitHub Explorer. The [current stage record](plans/CURRENT.md) links to desktop verification at both window sizes.
+Stage R7 completed formal Windows desktop hardening (single-instance lock, window geometry persistence, tray & close behavior, redacted rotating logs, auto-launch, and background sync), in-app update checks (`electron-updater` with proxy sync), SQLite v9 retention maintenance, cross-view read state with `J/K/O/S` keyboard navigation, secret-free full workspace backup with `.bak` rollback restore, and Windows NSIS + Portable packaging. See [current stage record](plans/CURRENT.md) for verification details.
 
 - [AGENTS.md](AGENTS.md) — Cold-start order, Zero-AI First guardrails & 2026-12-14 anti-drift lessons
 - [plans/SPEC.md](plans/SPEC.md) — Frozen specification, R1+R2 core acceptance bar & negative examples

@@ -17,7 +17,10 @@
     "test:e2e": "playwright test",
     "verify:ai": "vitest run --config vitest.verify.config.ts",
     "verify:desktop": "node scripts/verify-desktop-acceptance.mjs",
-    "package": "electron-builder"
+    "verify:r7": "node scripts/verify-r7-desktop.mjs",
+    "package": "electron-builder",
+    "package:win:dir": "pnpm build && electron-builder --win --dir",
+    "package:win": "pnpm build && electron-builder --win nsis portable"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

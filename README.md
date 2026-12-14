@@ -8,7 +8,7 @@ English README: [README.en.md](README.en.md)
 
 大多数开源热点工具要么把十几个榜单粗暴平铺成拥挤列表，要么强迫用户先配好大模型 API Key 才能聚合、摘要和阅读。**GlassNews** 回归最纯粹的信息工具初心——面向全球开源（MIT）、**100% Local-First + Zero-AI First**：
 
-- **开箱免费刷全网实时热点**：不填任何 API Key、不登录账号、不手动贴一条 RSS，打开桌面端即可自动拉取公开热榜与快讯并落盘本地 SQLite；支持零 AI 本地同题聚合、6 档通用分类、`Ctrl+K` 全文搜索与关键词屏蔽/关心词置顶。
+- **开箱免费刷全网实时热点**：不填任何 API Key、不登录账号、不手动贴一条 RSS，打开桌面端即可自动拉取公开热榜与快讯并落盘本地 SQLite；支持零 AI 本地同题聚合、8 档分类（含独立「AI 圈」与体育）、跨视图已读状态与 `J/K/O/S` 键盘刷流、`Ctrl+K` 全文搜索与关键词屏蔽/关心词置顶。
 - **亮色编辑大报 × 克制液态玻璃**：延续左 `220/56px` 可折叠导航边栏 + `44px` 融合无边框顶栏 + 全站统一的 `65% / 35%` 纵向细线中轴 + 4 套矿石纸面；物理折射控件（[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)）克制地落在核心交互点（单视口 `≤ 8` 宿主），阅读纸面始终保持清爽哑光。
 - **内置干净本地正文阅读 + 一键原文**：点击热点或频道新闻，既可在 `65%` 纸面直接阅读由本地 Readability 清洗的无广告正文（支持离线秒开），也能随时一键在外部浏览器打开原网页。
 - **双网络模式切换（国内直连优先 → 全球全源）**：先打稳「纯国内直连」默认源包 100% 稳定可用，再提供显式切换的「全球全源」模式；跨语种事件自动点亮「中外温差 / 双语对照」。
@@ -68,15 +68,18 @@ flowchart TD
 
 ```bash
 pnpm install
-pnpm dev        # 启动 Electron 桌面窗口
-pnpm typecheck  # TypeScript 类型检查
-pnpm build      # 构建 main / preload / renderer
-pnpm test       # 运行 Vitest 单元测试
+pnpm dev            # 启动 Electron 桌面窗口
+pnpm typecheck      # TypeScript 类型检查
+pnpm build          # 构建 main / preload / renderer
+pnpm test           # 运行 Vitest 单元测试
+pnpm verify:desktop # R6 实窗回归验收
+pnpm verify:r7      # R7 桌面化/更新/已读/单实例实窗验收
+pnpm package:win    # 构建 Windows NSIS 安装包与 Portable 便携版
 ```
 
 ## 当前状态与文档索引
 
-Stage R6 已交付二级标签滑轨、频道报摊和 GitHub 开源专栏。双尺寸桌面验收见 [当前阶段](plans/CURRENT.md)。
+Stage R7 已完成 Windows 正式桌面化（单实例锁、窗口几何记忆、系统托盘与关闭策略、脱敏轮转日志、开机自启与后台定时同步）、应用内检查更新（`electron-updater` 代理穿透）、SQLite v9 存储保留期维护、跨视图已读与 `J/K/O/S` 键盘刷流、不含密钥的全量工作台备份与 `.bak` 回滚恢复，以及 Windows NSIS + Portable 正式打包。最新实测记录见 [当前阶段](plans/CURRENT.md)。
 
 - [AGENTS.md](AGENTS.md)：AI 协作冷启动入口、Zero-AI First 红线与 2026-12-14 防偏航教训
 - [plans/SPEC.md](plans/SPEC.md)：冻结规范、R1+R2 核心验收样板与硬禁忌清单

@@ -89,3 +89,12 @@ GitHub 开源入口随真实 Electron 桥接提供。`Swarm` 后端与 `src/mobi
 - **Wave 2 · 频道报摊**：`平台与频道` 具 `overview`（报摊总览卡片墙）与 `reader`（35% 列表 + 65% 正文）双态，首次进入默认 `overview`，点标题直达 `reader` 并定位该篇，切走再切回保持会话内当前态，从实时热点或 `Ctrl+K` 指定媒体跳转直达 `reader`，切回 `overview` 立即关闭 `readerWeb`。首次升级预置顶 6 个高频国内源（按当前已启用源过滤，用户清空后不再重复灌入）。总览卡片墙由单次 `backend:channel-previews` SQLite 查询批量返回各启用源 Top 5，禁止逐源 IPC 瀑布；RSS 媒体支持单源刷新。左栏「报摊总览 / 常用置顶 / 按分类浏览」手风琴默认收起其他组、进入单源时只展开当前分类并滚入视野，去满屏绿点改首字徽章、仅异常源亮告警，`全部 RSS` 移出综合热榜归入「我的订阅」。单源精读中栏去重复平台名、补关键词快筛，面包屑为 `平台与频道 / 报摊总览` 或 `平台与频道 / <分类> / <媒体名>`。
 - **Wave 3 · GitHub 开源**：零登录、零 AI、零 Key 开箱可用；「AI 仓库速览」仅为按需次要按钮。禁用 `api.ossinsight.io`（实测 `410 Gone`）与未登录 `api.github.com/repos/{owner}/{repo}/...` 核心接口；锁定 GitHub Trending HTML（日/周/月）、`api.github.com/search/repositories`（`403/429` 时降级 `github.com/search` JSON 或陈旧缓存，可选 `safeStorage` PAT `github-pat`）、`raw.githubusercontent.com` README、`releases.atom`。README 必须渲染受控 `ArticleBlock[]`，相对图片路径改写真地址并经 `backend:proxy-image` 代理，严禁 `dangerouslySetInnerHTML`。SQLite v8 新增 `github_list_cache` / `github_readme_cache` / `github_releases_cache` / `github_tracked_repos` / `github_repo_snapshots`，幂等迁移且零破坏 v7 新闻、收藏、关注与正文缓存。
 - **验收底线**：Wave 0–2 每波 `pnpm typecheck && pnpm test` 全绿；`plans/` 顶层严格 2 份文件、巡检零告警；全部视图活跃 `[data-glass-host] ≤ 8`，静止与非玻璃区移鼠 WebGL2 绘制 = 0；`src/styles/globals.css` 新增样式全部落在 `@layer gn-components` 内。
+
+## R7 增补验收
+
+Windows 正式桌面化、应用内检查更新与长期耐用性继续严格遵守 Zero-AI First、亮色编辑大报、MIT 防火墙、`Swarm` 与 `src/mobile/` 冻结红线：
+
+- **桌面体验与安全底盘**：单实例锁（重复启动聚焦已有主窗）、原子窗口几何记忆（`userData/window-state.json` 含多屏边界安全回退）、Windows 系统托盘（`GLASSNEWS_DISABLE_TRAY=1` 可供自动化关闭）与关闭行为策略（最小化到托盘 / 退出）、打包态开机自启、主进程后台定时同步、2 MiB 脱敏轮转日志（`userData/logs/main.log`）与渲染窗 CSP。
+- **应用内检查更新**：仅接入 MIT 协议 `electron-updater`，支持 10 态状态机、代理穿透（`autoUpdater.netSession.setProxy`）、15 秒启动静默检查、便携版只查版本不覆写安装、`GLASSNEWS_UPDATE_FEED_URL` 本地回环联调及侧栏设置按钮 6px 纯 CSS 轻提示点（0 新增 WebGL 宿主）。
+- **长期耐用性**：SQLite v9 幂等迁移（`read_items` 表 + 索引）与受保护实体感知的保留期清理/压缩维护；跨视图已读状态（URL 规范化、`实时热点 ↔ 平台与频道` 双向联动、冷启动首条防误标、「仅看未读」防瞬移）与 `J/K/O/S` 键盘刷流；不含密钥的单文件全量工作台备份（`GlassNewsBackupV1`，绝不读取 `credentials.enc` 或 `persist:reader-web`）与 `pre-restore-*.bak` 事务回滚恢复。
+- **Windows 分发与验收**：`electron-builder.yml` 输出非提权每用户 NSIS 安装包与 Portable 便携版，`win-unpacked` 隔离 `--user-data-dir` 冒烟通过，`pnpm verify:r7` 全绿。

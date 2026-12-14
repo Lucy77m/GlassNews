@@ -1,0 +1,51 @@
+appId: com.glassnews.app
+productName: GlassNews
+copyright: Copyright © 2026 GlassNews Contributors (MIT License)
+electronDist: node_modules/electron/dist
+asar: true
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+  - LICENSE
+  - THIRD_PARTY_NOTICES.md
+  - '!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}'
+  - '!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}'
+  - '!**/node_modules/*.d.ts'
+  - '!**/*.map'
+
+extraResources:
+  - from: build/icon.ico
+    to: build/icon.ico
+  - from: build/icon.png
+    to: build/icon.png
+
+win:
+  icon: build/icon.ico
+  verifyUpdateCodeSignature: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: GlassNews
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: GlassNews-Setup-${version}-${arch}.${ext}
+
+portable:
+  artifactName: GlassNews-Portable-${version}-${arch}.${ext}

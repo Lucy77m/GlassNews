@@ -90,3 +90,9 @@ pwsh.exe -NoProfile -File <agent-workbench>\scripts\archive-plan.ps1 -ProjectPat
 - **频道报摊（Wave 2）**：`overview` 卡片墙与 `reader` 精读双态、会话内记忆、首次升级预置顶 6 个高频国内源（幂等）、单次 `backend:channel-previews` 批量 Top 5、左栏手风琴只展开当前分类、去满屏绿点仅异常亮告警、`全部 RSS` 移出综合热榜、单源精读去重复平台名并支持 RSS 单源刷新、面包屑 `平台与频道 / 报摊总览` 或 `平台与频道 / <分类> / <媒体名>`。
 - **GitHub 开源（Wave 3）**：使用 GitHub Trending HTML、`search/repositories`（限流降级）、`raw.githubusercontent.com` 与 `releases.atom`。仓库公开页面补齐可读元数据。README 只渲染受控 `ArticleBlock[]`，图片走 `backend:proxy-image`。可选 PAT 存 `safeStorage`（键名 `github-pat`）。禁用 `api.ossinsight.io` 与未登录 repo 核心接口。
 - **验收**：Wave 0–2 每波 `pnpm typecheck && pnpm test` 全绿；`plans/` 顶层 2 份；全部视图 `[data-glass-host] ≤ 8`、静止与非玻璃区移鼠 WebGL2 绘制 0；`globals.css` 新增样式全在 `@layer gn-components` 内。实测见 [当前阶段](plans/CURRENT.md)。
+
+## R7 增补验收
+
+- **桌面底盘与安全**：单实例锁、`window-state.json` 原子窗口几何记忆、系统托盘与关闭策略、打包态开机自启、主进程后台同步、2 MiB 脱敏轮转日志与渲染窗 CSP。
+- **应用内检查更新**：MIT 协议 `electron-updater` + 代理穿透 + 15s 静默检查 + 便携版只查不覆写 + 侧栏 6px 纯 CSS 提示点（0 新增 WebGL 宿主）。
+- **耐用性与打包**：SQLite v9 `read_items` 迁移与保留期维护、跨视图已读与 `J/K/O/S` 键盘刷流、不含密钥的全量工作台备份与 `.bak` 事务回滚恢复；`electron-builder.yml` 输出 Windows NSIS（非提权每用户）与 Portable 便携版，`pnpm verify:r7` 与 `win-unpacked` 隔离冒烟通过。`Swarm` 与 `src/mobile/` 继续冻结。
