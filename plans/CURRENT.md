@@ -1,35 +1,50 @@
-# 当前阶段 · Stage R9 已收口
+# 当前阶段 · Stage R10 已收口
 
-2026-12-15 · 架构瘦身、信源体检与聚类精度调优。基线 `5422e42`。参见 [R9 施工记录](archive/CURRENT_r9-execution.md) 与 [R8 收口记录](archive/CURRENT_r8-5422e42.md)。
+2026-12-15 · Swarm 趋势推演后端与编辑部工作台。基线 `5184f99`。R9 记录归档至 [CURRENT_20261215-r9-final.md](archive/CURRENT_20261215-r9-final.md)。
 
 ## 本地提交
 
 | Wave | 提交 | 交付 |
 | --- | --- | --- |
-| 0 | `e803c89` | SQLite v11、R9 契约、React Doctor 配置 |
-| 1 | `21ae5fc` | 裁剪 17 个闲置玻璃模块、修复无障碍与动画清理 |
-| 2 | `b6e5ae9` | 拆解应用壳、阅读器、后端和 Electron 入口，保留 97 个既有 IPC 通道与 26 个后端导出 |
-| 3 | `550df71` | RSS 条件请求、信源熔断、目录 v4 和实网探针 |
-| 4 | `2910b53` | 设置页信源体检、批量停用与重算入口 |
-| 5 | `479b20d` | 双语聚类、质心与倒排候选、安全重算和量化基准 |
-| 6 | 本提交 | 实窗验收脚本、晨报快捷键修复、Windows 分发与文档收口 |
+| 0–2 | `867d462` | `src/contracts/swarm.ts`、SQLite v12（`swarm_runs` / `swarm_interviews` / 启动自愈 / `has_swarm`）、备份 v3、provider 用量与 `AbortSignal`、分组推演引擎与访谈、`electron/ipc/swarm-ipc.ts` 与三端桥接 |
+| 3–5 | `6046c6d` | `swarm-engine` 扩展（极化度 / 双语温差 / 快照回测 / 槽位解析 / 摘要）、`useSwarmRunner`、导航解冻、`SwarmView` 拆分（Header / Empty / KPI / Rail / TimelineBar）、`DualForkChart` 升级、`InterviewDrawer` 接真实模型、Markdown 导出、`verify:r10` |
+| 6 | 本提交 | 文档解冻同步、`plans/CURRENT.md` 刷新与本阶段收口 |
 
 ## 实测
 
-| 文件 | 基线行数 | 收口行数 |
-| --- | ---: | ---: |
-| `src/app/App.tsx` | 2,160 | 287 |
-| `electron/main.ts` | 1,475 | 338 |
-| `electron/backend-service.ts` | 1,583 | 52 |
-| `src/components/reader/ArticleReaderPane.tsx` | 1,718 | 497 |
-| `src/components/settings/sections/SourcesSection.tsx` | 1,244 | 238 |
+| 文件 | R9 行数 | R10 行数 | 门禁 |
+| --- | ---: | ---: | --- |
+| `electron/main.ts` | 338 | 338 | ≤ 350 |
+| `electron/backend-service.ts` | 52 | 61 | ≤ 250 |
+| `src/app/App.tsx` | 287 | 289 | ≤ 450 |
+| `src/views/swarm/SwarmView.tsx` | 719 | 364 | ≤ 380 |
+| `ArticleReaderPane.tsx` / `SourcesSection.tsx` | 497 / 238 | 未改动 | 不触碰 |
 
-- React Doctor 0.9.23 基线 30 错误、302 告警，收口 0 错误、178 告警。应用层 `exhaustive-deps` 告警清零。热点筛选后的自动选中与收藏回退条目的自动已读继续使用回调同步。
-- 信源体检结果在本次批次结束后统一回传，适配器与 RSS 延迟和冷却状态同步到列表。
-- [实网探针](../artifacts/r9-sources-probe.json) 锁定 89 源，56 个默认启用源全通过。Guardian World 返回 HTTP 200，45 条均带时间。DW World 的 11 条均读到日期。目录 v4 移除 HTTP 502 的触乐和间歇 HTTP 429 的 CoinDesk 两个可选预设，同时保留用户自定义订阅和开关。美团技术和 Nikkei Asia 的源无时间字段，重复同步保留首次入库时间。
-- 321 个双语实体与 70 个事件维度。Golden Benchmark 覆盖 36 组同题、30 组非同题、32 条分类。样本内 Precision、Recall、F1 与分类准确率均为 100%。最终全量测试中，1,000 个议题建索引耗时 168.14 ms，300 次匹配耗时 64.32 ms。
-- 重算保护关注、置顶、研判、晨报及手动快照关联议题。分组与 FTS5 重建在同一事务内提交。SQLite v11，备份 v2，应用版本 0.1.0。
-- `pnpm typecheck`、`pnpm test`（45 文件 / 327 用例）、`pnpm build`、`pnpm verify:desktop`（23/23）、`pnpm verify:r7`（8/8）、`pnpm verify:r9`（8/8）通过。R9 实窗双尺寸 5 视图最多 5 个玻璃宿主，静止与非玻璃区移鼠 WebGL2 绘制均为零，控制台和页面错误为零。信源体检、重算、搜索、目录、划词高亮和晨报快捷键通过。
-- 一次与打包并行的 R6 回归在频道加载后采到一次绘制，独立复跑的全部视图静止和移鼠均为零。
-- `pnpm package:win:dir`、隔离 `win-unpacked` 冒烟和 `pnpm package:win` 通过。NSIS 安装包 132,948,159 字节，Portable 便携包 119,435,307 字节。本机未配置代码签名证书。
-- 总工作台巡检报告 GlassNews `[OK]`，`plans/` 顶层两份文件。另一个项目的计划目录超标提示与本阶段无关。阶段继续冻结 `Swarm` 与 `src/mobile/`，所有提交留在本地。
+- 推演范式：`Stage 1` 群体建模 → `Stage 2` 递进时间步演化 → `Stage 3` 总评与可核验预测；三档深度 `quick [0,24,72]` / `standard [0,12,24,48,72]` / `deep [0,6,12,24,48,72]`。占比在解析层强制归一到 100.0，单步情绪变化钳位 0.35。
+- 真实进度、真实中止、真实预算：`swarm:event` 逐阶段推送，`AbortController` 立即中止，原生 `usage`（OpenAI `usage` / Anthropic `input_tokens+output_tokens` / Ollama `prompt_eval_count+eval_count`）优先，缺失按字符确定性估算并标记；预算闸门按「本步提示词 + 预留输出」判断。
+- 反事实分叉：复用基准群体底座与 `+0h` 锚点，`shockHour 0 | 12 | 24`，早于生效时刻零消耗继承，`parent_run_id` 持久化。`+24h` 分叉只跑 3 个时间步与总评（4 次调用）。
+- 联动：研判 → 推演自动带入 `debate_runs` 核心分歧与 72h 触发信号；双语立场自动生成 `regionFocus` 群体并算预测温差；`topic_snapshots` 真实走势菱形点回测零额外 Token；`buildReviewMarkdown` / `ExportPreviewModal` 可附带推演摘要、群体演化表、拐点与分叉结论。
+- 持久层：SQLite v12 每次启动把遗留 `running` 自愈为 `aborted` 并同步 `topics.has_swarm`；推演议题纳入留存保护与重算保护；备份 v3 兼容 v1/v2，按 baseline → fork → interviews 事务恢复。
+
+## 验收证据
+
+| 命令 | 结果 |
+| --- | --- |
+| `pnpm typecheck` | 通过（web + node 双工程 0 错误） |
+| `pnpm test` | 49 文件 / 363 用例全通过（新增 R10 四组：持久层 5、引擎 13、运行器 10、导出与界面 8） |
+| `pnpm build` | `electron-vite` 主进程 + Preload + 渲染进程构建通过 |
+| React Doctor 0.9.23（已移除 `src/views/swarm/**` 忽略） | 0 错误 / 200 告警；唯一 error（`useSwarmRunner` 渲染期写 ref）已修 |
+| `pnpm verify:r10` | 13/13 通过，本地回环 Mock 模型服务，16 次真实主进程调用 |
+| `pnpm verify:r9` | 8/8 回归通过（五视图光学、信源体检、重算、`Ctrl+K`、划词高亮、晨报） |
+| `sweep-workbench.ps1` | GlassNews `[OK]`，`plans/` 顶层 2 份 |
+
+- R10 实窗双尺寸（`1440×900` / `1180×760`）：推演视图活跃 `[data-glass-host]` 5 个，静止与非玻璃区移鼠 WebGL2 绘制均为 `0`，无横向溢出，控制台与页面错误均为 `0`。
+- 中止验证：慢响应下等到 `+0h` 锚点落盘后中止，记录状态 `aborted` 且保留 2 个时间步；预算验证：4,000 tokens 预算 + 高用量模型，`+0h` 后立即 `budget_exhausted` 截断并保留前段。
+- 访谈验证：抽屉内一键追问经主进程真实模型回答，按 `(run, cohort)` 落盘，关闭重开后历史仍在，越界引用被 `invalid_citation` 拒绝。
+- 导出验证：导出弹窗默认勾选「附带趋势推演摘要」，Markdown 文稿含 `## 趋势推演摘要`、群体演化表与可核验预测。
+
+## 备注
+
+- `src/mobile/` 仍冻结，本阶段零改动；应用版本保持 `0.1.0`，未跑 Windows 打包，全部提交留在本地未推送。
+- 推演仍是按需手动触发的可选增强层：零 Key 冷启动的免费实时热点、8 档分类、三层阅读、免费直译、`Ctrl+K` 与关键词过滤均不经过推演链路。
+- `plans/archive/CURRENT_20261215-r9-final.md` 保留 R9 完整实测数据。

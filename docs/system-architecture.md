@@ -87,7 +87,7 @@ flowchart TD
 | `fastDebateModel` | 多方研判 5 视角交锋与三栏结论 | 仅用户在「AI 研判台」点击运行研判时 | 硬上限轮数（2–3 轮）+ 强制 `citedSourceIds` 校验 |
 | `translateModel` | 外文标题/摘要/正文按需翻译 | 仅用户点击翻译或开启自动翻译时（亦可选 DeepL） | 支持 `AbortSignal` 取消与本地 `translations.json` 缓存 |
 | `reportModel` | 研判小结与复盘辅助整理 | 按需触发 | JSON 结构校验与来源约束 |
-| `clusterModel` / `swarmAgentModel` | *降级为预留/可选槽位* | 基础聚类改由零 AI 引擎完成；Swarm 暂冻结 | 不再作为软件冷启动或新闻聚合的前提条件 |
+| `clusterModel` / `swarmAgentModel` | *降级为预留/可选槽位* | 基础聚类改由零 AI 引擎完成；Swarm 推演于 R10 解冻，仅按需调用 | 不再作为软件冷启动或新闻聚合的前提条件 |
 
 ---
 

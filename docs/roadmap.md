@@ -30,7 +30,7 @@ flowchart LR
   1. 归档旧 M2.1 `CURRENT.md` 至 `plans/archive/CURRENT_20261214-pre-reset.md`；
   2. 在 [AGENTS.md](../AGENTS.md) 写入「Zero-AI First 硬红线」与「2026-12-14 防偏航教训」；
   3. 刷新 [plans/SPEC.md](../plans/SPEC.md)、[plans/CURRENT.md](../plans/CURRENT.md)、全套 `docs/*` 与双语 `README`；
-  4. 新增逐文件施工蓝图 [realtime-news-reset-plan.md](realtime-news-reset-plan.md)，冻结 `Swarm` 后端、`src/mobile/` 与旧前端 Phase 2–4。
+  4. 新增逐文件施工蓝图 [realtime-news-reset-plan.md](realtime-news-reset-plan.md)，当阶段冻结 `Swarm` 后端（R10 已解冻）、`src/mobile/` 与旧前端 Phase 2–4。
 * **退出门禁**：`sweep-workbench.ps1` 零告警、全仓相对链接 0 死链、业务代码零改动且 `pnpm typecheck` / `pnpm test` 全绿。
 
 ---
@@ -53,7 +53,7 @@ flowchart LR
   1. **侧栏 `3+1` 与 6 档分类重构**：信息主区 `实时热点 / 平台与频道 / 关注与收藏` + 细线分隔后 `AI 研判台`；底栏切换为实时网络模式与信源健康状态指示；
   2. **「实时热点」头版改造**：自适应多源视角对照（国内单语不显示空英文栏）、顶栏/栏头一键真刷新与定时自动刷新、首次启动柔和骨架屏、离线无缓存诚实空态，彻底撤掉生产路径的默认 Mock 假新闻与「模拟拉取更新」；
   3. **「平台与频道」与站内正文阅读**：右栏 35% 完整平台热榜/快讯 + 左栏 65% 内置干净正文阅读视图 + 「在浏览器打开原文」+ 可选「AI 深入研判」；头版内点击信源同样支持站内阅读正文；
-  4. **「关注与收藏」与「AI 研判台」收拢**：承接追踪/变化日志与稍后读；将 Debate / Ledger / 冻结态 Swarm 收拢至 AI 研判台；同步更新 `tests/copy-hygiene.test.ts`。
+  4. **「关注与收藏」与「AI 研判台」收拢**：承接追踪/变化日志与稍后读；将 Debate / Ledger / Swarm 收拢至 AI 研判台（Swarm 于 R10 解冻落地）；同步更新 `tests/copy-hygiene.test.ts`。
 * **退出门禁（R1+R2 核心样板实窗验收）**：零配置启动 Electron 窗口 5 秒内拉通国内直连实时热点，全主流程流畅、`[data-glass-host] ≤ 8`、零控制台报错、经用户实窗点按点头验收。
 
 ---
@@ -84,7 +84,7 @@ flowchart LR
   3. **R5.2 「AI 圈」独立板块与 7 档分类**：拆分「AI 圈」与「科技与数码」，采用全网宽口径跨板块命中（`isAiRelated` + `aiTags[]`）+ AI 垂直专属源，切入「AI 圈」顶部展开公司/主题快捷筛选条；
   4. **R5.3 应用内免 Key 免费直译 + AI 精译双轨切换**：新增多路自动降级 `free-direct` 引擎并设为零 Key 默认，界面内标注来源并支持一键「改用 AI 精译重译」；
   5. **R5.4 三层应用内阅读闭环**：纯净增强（API/RSS 全文直出 + JSON-LD 兜底）+ 富媒体卡片与热搜关联报道 + 受控单实例 `WebContentsView` 原貌网页模式（`persist:reader-web` 隔离 + 浮层避让 + 离开静音卸载）；
-  6. **R5.5 全量单测、生产构建与 `--user-data-dir` 隔离实窗验收**（`Swarm` 与 `src/mobile/` 继续冻结）。
+  6. **R5.5 全量单测、生产构建与 `--user-data-dir` 隔离实窗验收**（当阶段 `Swarm` 与 `src/mobile/` 冻结；`Swarm` 于 R10 解冻）。
 
 ---
 
@@ -100,7 +100,7 @@ flowchart LR
   1. **Windows 桌面体验底盘与安全加固**：单实例锁、原子窗口几何记忆（`window-state.json`）、系统托盘与关闭策略、打包态开机自启、主进程后台定时同步、2 MiB 脱敏轮转日志与渲染窗 CSP；
   2. **应用内检查更新**：接入 MIT 协议 `electron-updater`（支持系统/自定义代理穿透、15s 静默检查、便携版只查不覆写与 6px 边栏轻提示点）；
   3. **长期耐用性三件套**：SQLite v9 `read_items` 迁移与保留期清理/压缩维护、跨视图已读状态（URL 规范化 + 冷启动首条防误标 + 「仅看未读」防瞬移）与 `J/K/O/S` 键盘刷流、不含密钥的全量工作台备份与 `.bak` 事务回滚恢复；
-  4. **Windows 正式分发**：`electron-builder.yml` 输出非提权每用户 NSIS 安装包与 Portable 便携版，`win-unpacked` 隔离冒烟通过。`Swarm` 后端与 `src/mobile/` 继续冻结。
+  4. **Windows 正式分发**：`electron-builder.yml` 输出非提权每用户 NSIS 安装包与 Portable 便携版，`win-unpacked` 隔离冒烟通过。当阶段 `Swarm` 后端与 `src/mobile/` 冻结（`Swarm` 于 R10 解冻）。
 
 ---
 
@@ -110,7 +110,7 @@ flowchart LR
   1. **今日晨报与规则轻提醒**：零 AI 四板块晨报专刊（`Ctrl+Shift+B`）与历史归档，4 类独立桌面提醒开关、跨午夜勿扰时段、单次汇总合并与点击直达；
   2. **划词高亮与长文精读舒适包**：基于结构化正文块的三色高亮与批注、跨文章「高亮摘录」墙、TOC 目录、断点续读进度条、图片灯箱与文内 `Ctrl+F`；
   3. **真·离线快照与本地笔记库直写**：收藏与晨报正文/配图本地落盘（`userData/offline-media`，配额与一键清理）、原生目录绑定与同源 `glassnews_id` 防误覆安全直写；
-  4. **`Ctrl+K` SQLite FTS5 `trigram` 混合全库检索与备份 v2**：覆盖 6 类本地资产与已缓存译文、1–2 字短词无感回退、备份 v2 向后兼容导入 v1、清零 R7 实窗验收与弹窗焦点小尾巴。`Swarm` 后端与 `src/mobile/` 继续冻结。
+  4. **`Ctrl+K` SQLite FTS5 `trigram` 混合全库检索与备份 v2**：覆盖 6 类本地资产与已缓存译文、1–2 字短词无感回退、备份 v2 向后兼容导入 v1、清零 R7 实窗验收与弹窗焦点小尾巴。当阶段 `Swarm` 后端与 `src/mobile/` 冻结（`Swarm` 于 R10 解冻）。
 
 ## Stage R9：架构瘦身、信源体检与聚类精度调优（已收口）
 

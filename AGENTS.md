@@ -11,7 +11,7 @@
 
 - `plans/` 根目录**只允许存在 2 份文件**：`SPEC.md` 与 `CURRENT.md`；`plans/archive/` 为历史归档，**默认不读取**。
 - `docs/` 为深度设计文档库，**禁止开局全量读入**，请按当前任务定向翻查：
-  - **现行主施工蓝图（R1–R5 免费实时热点引擎、方案 B 界面复位、双网络模式与 R5 增强）** → [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md)
+  - **现行主施工蓝图（R1–R5 免费实时热点引擎、方案 B 界面复位、双网络模式与 R5 增强；R10 趋势推演见同文档解冻补充）** → [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md)
   - **一站式项目总设计文档（项目定位、方案 B 架构、复位路线图与参考仓库台账）** → [docs/DESIGN.md](docs/DESIGN.md)
   - 产品需求、方案 B `4+1` 视图交互、本地正文阅读与功能边界 → [docs/product-spec.md](docs/product-spec.md)
   - 亮色编辑大报视觉规范、本地正文排版、`liquid-glass` 使用矩阵与防 CORS/掉帧护栏 → [docs/ui-design-system.md](docs/ui-design-system.md)
@@ -30,7 +30,7 @@
 5. **WebGL2 与 CORS 防护**：`liquid-glass` 仅用于悬浮导航胶囊、主动作按钮、滑动解锁与精选浮窗，同视口活跃 `[data-glass-host]` 严格 `≤ 8` 个，降级探针使用真实上游属性 `data-glass-host` / `data-glass-ready` / `data-glass-fallback`；所有外部图片与头像必须经本地后端代理转发，禁止跨域图片污染 WebGL2 DOM 折射画布。
 6. **Tailwind v4 `@layer` 隔离与前端模块化边界**：严禁在 `globals.css` 顶层编写未分层的 `* { box-sizing: border-box; }` 或 `button { border: 0; }`（会覆盖 `@layer utilities` 中的 `box-content` 导致 `GlassActionButton` 中文裁字）；严禁将全站多视图堆入单个 `App.tsx` 或编写压缩单行 CSS。
 7. **100% Local-First + 单栈隐私边界**：锁定 **Electron 主进程单栈（TypeScript + `node:sqlite` + Electron `net.fetch`）**，零 Python/uv 运行时依赖，零注册、零官方云端服务器、不上传 API Key 或本地浏览记录；可选 AI 研判的事实论断必须严格回溯至真实 `SourceItem` ID 与原帖链接。
-8. **真实信源先于 AI 扩张门禁**：R6 的方案 B 为 `4+1`（信息阅读 `实时热点` / `平台与频道` / `GitHub 开源` / `关注与收藏`，可选增强 `AI 研判台`）。入口随实现上线，GitHub 专栏仅在具备真实 Electron 桥接的桌面环境显示。继续冻结 `Swarm`（趋势推演）后端与 `src/mobile/` 移动端迭代。
+8. **真实信源先于 AI 扩张门禁**：R6 的方案 B 为 `4+1`（信息阅读 `实时热点` / `平台与频道` / `GitHub 开源` / `关注与收藏`，可选增强 `AI 研判台`）。入口随实现上线，GitHub 专栏仅在具备真实 Electron 桥接的桌面环境显示。R10 已解冻并落地 `Swarm`（趋势推演：`多方研判` / `趋势推演` / `预测复盘` 三标签），`src/mobile/` 移动端迭代继续冻结。
 
 ## 4. 历史教训与防偏航守则（2026-12-14 复位复盘）
 
@@ -95,10 +95,20 @@ pwsh.exe -NoProfile -File <agent-workbench>\scripts\archive-plan.ps1 -ProjectPat
 
 - **桌面底盘与安全**：单实例锁、`window-state.json` 原子窗口几何记忆、系统托盘与关闭策略、打包态开机自启、主进程后台同步、2 MiB 脱敏轮转日志与渲染窗 CSP。
 - **应用内检查更新**：MIT 协议 `electron-updater` + 代理穿透 + 15s 静默检查 + 便携版只查不覆写 + 侧栏 6px 纯 CSS 提示点（0 新增 WebGL 宿主）。
-- **耐用性与打包**：SQLite v9 `read_items` 迁移与保留期维护、跨视图已读与 `J/K/O/S` 键盘刷流、不含密钥的全量工作台备份与 `.bak` 事务回滚恢复；`electron-builder.yml` 输出 Windows NSIS（非提权每用户）与 Portable 便携版，`pnpm verify:r7` 与 `win-unpacked` 隔离冒烟通过。`Swarm` 与 `src/mobile/` 继续冻结。
+- **耐用性与打包**：SQLite v9 `read_items` 迁移与保留期维护、跨视图已读与 `J/K/O/S` 键盘刷流、不含密钥的全量工作台备份与 `.bak` 事务回滚恢复；`electron-builder.yml` 输出 Windows NSIS（非提权每用户）与 Portable 便携版，`pnpm verify:r7` 与 `win-unpacked` 隔离冒烟通过。当阶段 `Swarm` 与 `src/mobile/` 保持冻结（`Swarm` 于 R10 解冻）。
 
 ## R9 增补验收
 
 - 主进程 ≤350 行，后端兼容门面 ≤250 行，应用壳 ≤450 行，正文阅读器 ≤500 行，信源设置容器 ≤420 行。保留原有 IPC 通道和后端公开导出。活跃桌面代码通过 React Doctor 的 0 错误门禁。
 - SQLite v11 增量保存信源遥测与 RSS 条件请求验证值。体检、熔断与设置入口继续零 AI；默认源调整以 `pnpm probe:sources` 实测锁表为准。设置页新增组件使用语义纸面色与纯 CSS，零新增玻璃宿主。
 - 近 72 小时热点重算保护关注、置顶、研判、晨报及手动快照关联议题，并在同一事务内更新 FTS5。备份仍使用 v2，应用版本保持 0.1.0。各门禁与证据见 [当前阶段](plans/CURRENT.md)。
+
+## R10 增补验收
+
+- **推演引擎**：主进程分阶段混合群体动力学推演（Seed 建模 5 群体 + `+0h` 锚点 + 3–4 条假设 → 递进时间步演化，喂入上一步群体状态 / 极化度 / 最大分歧 / 发言摘要，占比守恒 100% 且单步情绪钳位 0.35 → 总评与可核验预测）。三档深度：`quick [0,24,72]`、`standard [0,12,24,48,72]`（默认）、`deep [0,6,12,24,48,72]`。
+- **真实进度 / 中止 / 预算**：`swarm:event` 推送阶段、锚点与真实 Token 用量；`AbortController` 真中止；优先读取 provider 原生 `usage`（缺失按字符确定性估算并标记）；达预算或中止时保留已完成时间步落盘，绝不丢弃已付产物。
+- **反事实分叉**：复用基准群体底座与 `+0h` 锚点，可选 `shockHour 0 | 12 | 24`；早于生效时刻的时间步零消耗继承，`parent_run_id` 持久化父子关系。
+- **模拟群体访谈**：主进程真实模型接口，绑定群体画像 / 当前 `+Xh` 状态 / 生效条件 / 真实信源摘要，`citedSourceIds` 严格校验专题信源白名单，按 `(run_id, cohort_id)` 落盘 `swarm_interviews`，永久保留「模拟推演 · 非真实发言」标识。
+- **跨模块联动**：研判 → 推演自动带入最新 `debate_runs` 的核心分歧与 72h 触发信号；中外双语立场自动构建 `regionFocus: cn | en | global` 并计算 72h 预测温差；`topic_snapshots` 真实走势菱形点回测叠画（零额外 Token）；`buildReviewMarkdown` / `ExportPreviewModal` 支持附带推演摘要、群体演化表、拐点与分叉结论。
+- **模型槽位与界面**：统一 `settings.byok.slots.swarmAgentModel`，未就绪时按 `fastDebateModel` → `reportModel` → 首个已配置 provider 给出可一键改用的建议并直达「设置 → 模型配置」。`趋势推演` 子标签解冻，`TopicSelect` + 4 格报版 KPI + 双叉图 + 右栏 3 标签（`假设与发言` / `分支与结论` / `信源依据`），`SwarmView.tsx ≤ 380 行`。
+- **持久层与验收**：SQLite v12（`swarm_runs` / `swarm_interviews` + 索引、启动自愈 `running → aborted`、`topics.has_swarm` 同步）；`storage-maintenance.collectProtectedEntities` 纳入推演议题；备份 v3（向后兼容 v1/v2，按 baseline → fork → interviews 事务恢复）。推演视图禁用 `controls/Checkbox` 与 `controls/RangeSlider`，`GlassSlideToConfirm` 必须 `cursorLight={false} hint={false}`；`pnpm verify:r10` 覆盖空态 → 流式基准 → 回测 → 分叉 → 中止/预算 → 访谈 → 导出 → 双尺寸零 WebGL2 绘制。`src/mobile/` 继续冻结，应用版本保持 0.1.0。

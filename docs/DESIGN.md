@@ -74,7 +74,7 @@
 | [`linkedom`](https://github.com/WebReflection/linkedom) | **ISC** | **主进程轻量 DOM 解析器** | 零原生依赖解析 HTML，配合 Readability 输出安全结构化块 |
 | [`bilalgursen/liquid-glass`](https://github.com/bilalgursen/liquid-glass) | **MIT** | **克制 WebGL2 物理折射控件层** | 仅用于悬浮胶囊、主动作键、滑动解锁与精选浮窗，严格 `≤ 8` 宿主 |
 | [`TauricResearch/TradingAgents`](https://github.com/TauricResearch/TradingAgents) | **Apache-2.0** | **可选「AI 研判台」对抗辩论范式** | 借鉴多角色循环挑刺至可选多方研判，强制绑定真实信源 |
-| [`camel-ai/oasis`](https://github.com/camel-ai/oasis) | **Apache-2.0** | **群体沙盒远期参考（Swarm 暂冻结）** | 待免费热点闭环长期稳定后另行评估 |
+| [`camel-ai/oasis`](https://github.com/camel-ai/oasis) | **Apache-2.0** | **群体模拟方法论参考（R10 趋势推演已落地，净室重写）** | 仅借鉴群体动力学概念，不拷贝源码 |
 | [`RSSNext/Folo`](https://github.com/RSSNext/Folo) & [`DIYgod/RSSHub`](https://github.com/DIYgod/RSSHub) | **AGPL-3.0** | 排版启发 & 外部自填 RSSHub 实例 | **黄灯隔离：严禁拷贝源码或捆绑**，RSSHub 仅允许用户自填外部 URL |
 | `NanmiCoder/MediaCrawler` | 已停更删库 | 违规爬虫禁区 | **红灯永久禁用**，严禁编写绕过微博/X 登录墙的爬虫 |
 
@@ -88,7 +88,7 @@ flowchart LR
     NET --> V2["2. 平台与频道\n35% 分平台完整榜单\n65% 本地正文阅读 + 外链原文"]
     V1 -->|"关注 / 收藏"| V3["3. 关注与收藏\n持续追踪变化 + 稍后读"]
     V2 -->|"收藏"| V3
-    V1 -.->|"按需可选: AI 深入研判"| V4["4. AI 研判台\n多方研判 / 预测复盘 / 趋势推演(暂冻结)"]
+    V1 -.->|"按需可选: AI 深入研判"| V4["4. AI 研判台\n多方研判 / 趋势推演 / 预测复盘"]
     V2 -.->|"按需可选: AI 深入研判"| V4
 ```
 
@@ -155,7 +155,7 @@ flowchart LR
 ## 9. 复位实施路线图与开源发布策略
 
 1. **路线顺序**：`历史基线 (M1/M1.5/M2.1) → R0 (文档复位) → R1 (国内实时热点引擎) → R2 (方案 B 界面复位) → R3 (全球全源与中外温差) → R4 (继承 P0 与可选 AI 验收) → R5 (阅读闭环、扩源、AI 圈与免费翻译) → R6 (跨平台打包与生态)`。
-2. **冻结边界**：在 R1+R2 桌面端热点核心闭环获用户实窗验收前，冻结 `Swarm` 后端、冻结 `src/mobile/`、暂停旧 4 视图前端 Phase 2–4 非阻断打磨。
+2. **冻结边界**：R1+R2 桌面端热点核心闭环获实窗验收前曾冻结 `Swarm` 后端；R10 已按计划解冻并落地趋势推演。`src/mobile/` 与旧 4 视图前端 Phase 2–4 非阻断打磨继续冻结。
 3. **未来开源 Demo 叙事重置（30 秒分镜）**：
    * `0–10s`：零注册、零 API Key 打开亮色大报，3 秒刷出国内/全球全网实时热点与 6 档分类；
    * `10–20s`：点开事件头版与「平台与频道」，直接在暖白纸面上清爽精读本地清洗后的长文，并展示 `Ctrl+K` 瞬时搜全库与屏蔽词过滤；

@@ -85,7 +85,7 @@
 | **`GlassActionButton`** | 唯一核心强触发动作（如「进入多方研判」/「核验结果」） | 保留小液滴融并动效；确保 `@layer base` 不覆盖 `box-content` | 严禁在信息主列表或正文阅读器堆放多个玻璃动作按钮 |
 | **`GlassButton`** | 每表面唯一主动作（`QuickCapture`、`ExportPreview`、抽屉提交、空态主刷新） | 统一 `pull={false}` 保证桌面点击精度 | 严禁把玻璃主按钮用在列表行内或次级操作上 |
 | **`GlassSlideToConfirm`** | **1) AI 研判台「滑动确认 · 记入预测复盘」**<br>**2) 设置页诊断「滑动确认 · 恢复全部默认设置」** | 作为防误触发提交门禁 | 严禁挡住首屏新闻阅读；不用于普通关闭/取消 |
-| **`RangeSlider` / `Checkbox` / `Switch`** | **设置页全部开关 (`Switch`)**（及冻结态 `Swarm` 时间轴/条件勾选） | 走共享休眠 WebGL2 `controls/*` 运行时（不占 `[data-glass-host]`）；**父容器必须 `overflow-visible`** | 不可加 `overflow-hidden` 裁切 |
+| **`RangeSlider` / `Checkbox` / `Switch`** | **设置页全部开关 (`Switch`)**（设置页时间轴等非推演场景；推演视图改用语义化纯 CSS 勾选框与原生 range，绝不复用带 `cursorLight` 的控件） | 走共享休眠 WebGL2 `controls/*` 运行时（不占 `[data-glass-host]`）；**父容器必须 `overflow-visible`** | 不可加 `overflow-hidden` 裁切 |
 | **`GlassCounter`** | **实时热点条数、频道条目数、预测复盘顶部统计 KPI** | 纯 DOM 滚轮数字动画（不占 WebGL2 宿主机预算），开启 `tabular-nums` | 不可用于静态纯文本年份/ID |
 | **`GlassCard` & `GlassLayer`** | **`QuickCaptureModal`、`ExportPreviewModal` 与全局液态悬浮 Toast** | 必须搭配 `@custom-variant dark` 隔离与显式 `LIGHT_GLASS_CARD_OPTICS` | **绝对禁止套在新闻列表条、正文段落或辩论发言上！** |
 

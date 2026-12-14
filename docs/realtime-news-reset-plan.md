@@ -14,13 +14,13 @@ GlassNews 的第一性价值是**免费、零门槛、开箱即可刷全网实�
 | :--- | :--- | :--- |
 | **R-D1** | **Zero-AI First** | 不配置任何 API Key、不安装 Ollama、不手动贴一条 RSS，所有基础新闻获取、聚合、6 档分类、内置本地正文阅读、`Ctrl+K` 搜索与屏蔽/置顶过滤必须 100% 完整可用。 |
 | **R-D2** | **亮色编辑大报延续** | 保留 65/35 头版专题精读、4 套矿石纸面、`220/56px` 侧栏、`44px` 融合无边框顶栏、Tailwind v4 `@layer` 隔离与克制 `liquid-glass`（`[data-glass-host] ≤ 8`）。 |
-| **R-D3** | **方案 B `3+1` 导航** | 信息主区：**① 实时热点**（默认首页）、**② 平台与频道**、**③ 关注与收藏**；细线分隔下方为可选增强：**④ AI 研判台**（收拢多方研判 / 预测复盘 / 趋势推演[暂冻结]）。侧栏底栏显示网络模式与信源健康状态。 |
+| **R-D3** | **方案 B `3+1` 导航** | 信息主区：**① 实时热点**（默认首页）、**② 平台与频道**、**③ 关注与收藏**；细线分隔下方为可选增强：**④ AI 研判台**（收拢多方研判 / 趋势推演 / 预测复盘）。侧栏底栏显示网络模式与信源健康状态。 |
 | **R-D4** | **全网通用分类（R1 6 档 → R5 8 档）** | R1–R4 为 6 档；**R5 拆为 8 档**：**全部 / AI 圈 / 综合热榜 / 科技与数码 / 财经快讯 / 社会与民生 / 文娱与社区 / 体育**，其中「AI 圈」采用全网宽口径跨板块命中（`isAiRelated` + `aiTags[]`）+ AI 垂直专属源双轮驱动，不抢走原分类条目，切入时展开公司/主题快捷筛选条。 |
 | **R-D5** | **自适应对照 + 三层阅读 + 免费双轨翻译** | 国内单语展示多源脉络；全球跨语种点亮「中外温差 / 双语对照」。R5 升级为**三层应用内阅读**（纯净增强 + 富媒体卡片与热搜关联报道 + 受控单实例 `WebContentsView` 原貌网页，`persist:reader-web` 隔离）+ 外部浏览器打开原文；默认提供**免 Key 多路免费直译**，可一键切换/升级「AI 精译」。 |
 | **R-D6** | **双网络模式切换** | 显式开关切换 **`纯国内直连`**（R1 默认 100% 稳定）与 **`全球全源`**（R3 接入海外免费源；X 仅外部 RSSHub 或快捷导入；微博仅公开热榜与公开导语，绝不做登录墙破解爬虫）。 |
 | **R-D7** | **Electron 主进程单栈** | 正式锁定 **TypeScript + `node:sqlite` + Electron `net.fetch`**，零 Python/uv 运行时依赖，自动兼容系统代理。 |
 | **R-D8** | **诚实首启与真数据边界** | 首启自动拉取国内默认源（柔和骨架屏 + 离线诚实空态重试）；彻底撤掉生产路径的 4 条写死假新闻静默回退与「模拟拉取更新」按钮。 |
-| **R-D9** | **冻结与资源聚焦** | 冻结 `Swarm` 后端、冻结 `src/mobile/`、暂停 [frontend-improvement-plan.md](frontend-improvement-plan.md) Phase 2–4 旧 4 视图精修；仅继承少数桌面 P0 止血项（1.2、1.4、1.6、2.2）。 |
+| **R-D9** | **冻结与资源聚焦** | 当阶段冻结 `Swarm` 后端与 `src/mobile/`（`Swarm` 已在 R10 解冻）、暂停 [frontend-improvement-plan.md](frontend-improvement-plan.md) Phase 2–4 旧 4 视图精修；仅继承少数桌面 P0 止血项（1.2、1.4、1.6、2.2）。 |
 | **R-D10** | **阶段推进铁律** | R0 文档复位完成后，按 **R1 → R2 → R3 → R4** 顺序推进，每阶段必须过定量门禁与实窗验证，严禁再跳步抢跑 AI 或画后端无实现的 UI 空开关。 |
 
 ---
@@ -33,7 +33,7 @@ flowchart TD
         V1["1. 实时热点 (默认首页)\n65% 头版精读 + 自适应对照\n35% 实时热点流 + 一键真刷新"]
         V2["2. 平台与频道\n65% 本地零 AI 正文阅读器 + 外链\n35% 分平台完整实时热榜/快讯"]
         V3["3. 关注与收藏\n议题追踪 + 变化日志 + 稍后读"]
-        V4["4. AI 研判台 (按需可选)\n多方研判 / 预测复盘 / 趋势推演(暂冻结)"]
+        V4["4. AI 研判台 (按需可选)\n多方研判 / 趋势推演 / 预测复盘"]
     end
 
     subgraph Main["Electron 主进程单栈引擎 (TS + node:sqlite + net.fetch)"]
@@ -161,7 +161,7 @@ flowchart LR
 ### R2.1 方案 B 导航与 6 档分类契约改造
 
 * **更新领域与路由类型（`src/lib/workspace-filters.ts`、`src/settings/schema.ts`、`src/settings/defaults.ts`）**：
-  * 主视图 `ViewId` 升级为方案 B：`'realtime' | 'channels' | 'watchlist' | 'ai_desk'`（`实时热点 / 平台与频道 / 关注与收藏 / AI 研判台`，AI 研判台内含子页签 `多方研判 / 预测复盘 / 趋势推演(暂冻结)`）；旧版 `sessionMemory.lastView` (`pulse/debate/swarm/ledger`) 自动无损映射兼容；
+  * 主视图 `ViewId` 升级为方案 B：`'realtime' | 'channels' | 'watchlist' | 'ai_desk'`（`实时热点 / 平台与频道 / 关注与收藏 / AI 研判台`，AI 研判台内含子页签 `多方研判 / 趋势推演 / 预测复盘`）；旧版 `sessionMemory.lastView` (`pulse/debate/swarm/ledger`) 自动无损映射兼容；
   * 分类 `TopicCategory` 升级为 `'all' | 'hot' | 'tech' | 'finance' | 'society' | 'culture'`（旧 `'ai'/'governance'/'creator'` 自动平滑映射到新分类）；
   * `SettingsV1.sources` 新增：`networkMode: 'cn-direct' | 'global'`（默认 `'cn-direct'`）、`enabledAdapters: Record<string, boolean>`、`mutedKeywords: string[]`、`boostKeywords: string[]`、`customProxyUrl?: string`。
 * **重构 `Sidebar.tsx` 与 `TopUtilityBar.tsx`**：
@@ -191,7 +191,7 @@ flowchart LR
 * **新建 `src/views/watchlist/WatchlistView.tsx`**：
   * 无缝承接 M1.5 已完成的高价值基础设施（`TopicTracking` 关注/重点/暂停生命周期 + `TopicSnapshot` / `TopicChange` 变化日志与已读管理），并新增**单篇文章「稍后读 / 收藏」队列**；未配置 AI Key 时同样 100% 完整可用。
 * **新建 `src/views/ai-desk/AiDeskView.tsx`**：
-  * 将原有 `DebateView`（多方研判）、`LedgerView`（预测复盘）收拢为内部二级切换页签；保留 `SwarmView`（趋势推演）的只读占位说明（提示“趋势推演后端已暂冻结，待桌面核心热点闭环稳定后开放”）；
+  * 将原有 `DebateView`（多方研判）、`LedgerView`（预测复盘）收拢为内部二级切换页签；当阶段保留 `SwarmView`（趋势推演）只读占位说明（R10 已替换为真实推演工作台：群体建模、时间步演化、分叉与访谈）；
   * 任何在「实时热点」或「平台与频道」中点击「AI 深入研判」的热点，直接带着真实 SQLite 信源跳入此台（若未配置 Key，在研判台内给出友好的配置引导，绝不污染看新闻路径）。
 * **同步更新文案与本地搜索**：
   * 扩充 `CommandPaletteModal.tsx`（`Ctrl/Cmd+K`）直连 SQLite 本地标题/正文全文检索；
@@ -222,7 +222,7 @@ flowchart LR
    * **1.6**：`LedgerView.tsx` URL 按换行拆分（防含逗号 URL 截断）、`review-queue.ts` 先判已核验再分桶、`export-markdown.ts` YAML 安全转义；
    * **2.2**：补齐 `var(--danger)`（或统一迁移至 `var(--vermilion)`）及 `export-poster.ts` `< 12px` 字号修复。
 2. **可选 AI 研判台真实云端 Provider 实网验收**：在免费实时热点主流程全面稳定后，再按 OpenAI-compatible / Anthropic / DeepSeek / Ollama 分别完成真实调用验收。
-3. **冻结模块解冻门禁**：仅当用户持续在桌面端日常稳定使用「实时热点 + 平台与频道 + 关注与收藏」并明确确认后，才单独立项评估解冻 `Swarm` 后端或重启 `src/mobile/`。
+3. **冻结模块解冻门禁**：仅当用户持续在桌面端日常稳定使用「实时热点 + 平台与频道 + 关注与收藏」并明确确认后，才单独立项评估解冻对应模块。`Swarm` 已按此门禁在 R10 解冻落地；`src/mobile/` 仍未解冻。
 
 ---
 
@@ -272,7 +272,7 @@ pnpm verify:desktop   # 真实 Electron 实窗验收（需先 pnpm build）
 
 ## 8. Stage R5：阅读闭环、国内与 AI 扩源、AI 圈独立板块与免费双轨翻译（R5.0–R5.5）
 
-> **目标**：在不破坏 Zero-AI First 原则与冻结边界（`Swarm` / `src/mobile/` 继续冻结）的前提下，集中解决 R4 后日常看新闻的 4 项关键体验缺口：**应用内读全（含 B 站/抖音原貌网页）**、**国内与 AI 垂直信源扩容 + 自助扩源**、**「AI 圈」独立板块**、**免 Key 免费直译与 AI 精译双轨切换**。
+> **目标**：在不破坏 Zero-AI First 原则与冻结边界（当阶段 `Swarm` / `src/mobile/` 冻结，`Swarm` 后续在 R10 解冻）的前提下，集中解决 R4 后日常看新闻的 4 项关键体验缺口：**应用内读全（含 B 站/抖音原貌网页）**、**国内与 AI 垂直信源扩容 + 自助扩源**、**「AI 圈」独立板块**、**免 Key 免费直译与 AI 精译双轨切换**。
 
 ### R5 已锁定关键架构约束（R5-D1 ~ R5-D8）
 

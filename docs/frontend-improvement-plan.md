@@ -1,6 +1,6 @@
 > [!WARNING]
 > **状态声明（2026-12-14 R0 方向复位）**：本规划基于复位前的旧 4 视图（`Pulse / Debate / Swarm / Ledger`）基线制定。自 2026-12-14 起，项目已切换至 [realtime-news-reset-plan.md](realtime-news-reset-plan.md)（Zero-AI First 免费实时热点 + 方案 B `3+1` 导航）：
-> - 本文件 **Phase 2–4 旧 4 视图精修与移动端任务已暂停/由新蓝图取代**，暂冻结 `Swarm` 与 `src/mobile/`；
+> - 本文件 **Phase 2–4 旧 4 视图精修与移动端任务已暂停/由新蓝图取代**，当阶段冻结 `Swarm`（R10 已解冻）与 `src/mobile/`；
 > - 仅保留并承接其中对新桌面架构仍成立的少数桌面 **P0 止血项**（`1.2` 编辑 `baseUrl` 防误删、`1.4` 无边框恢复页窗控与局部 `ErrorBoundary`、`1.6` 复盘 URL 逗号/非法日期分桶/YAML 转义、`2.2` 未定义 `var(--danger)` 与海报 `< 12px` 字号）至 R1/R4 落地；
 > - 下文保留作为历史审阅与代码位置检索参考（不删档）。
 

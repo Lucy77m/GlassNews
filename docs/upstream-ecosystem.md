@@ -22,7 +22,7 @@
 | 🟢 绿灯 | [`linkedom`](https://github.com/WebReflection/linkedom) | **ISC** | 主进程轻量无原生依赖 DOM 解析器（配合 Readability 使用） | **直接 npm 依赖引入（运行于 Electron 主进程隔离清洗）** |
 | 🟢 绿灯 | [`bilalgursen/liquid-glass`](https://github.com/bilalgursen/liquid-glass) | **MIT** | 核心 WebGL2 物理折射控件库（顶栏/动作按钮/滑动解锁/迷你浮窗） | **直接组件引入与按需微调**（保留 MIT 声明） |
 | 🟢 绿灯 | [`TauricResearch/TradingAgents`](https://github.com/TauricResearch/TradingAgents) | **Apache-2.0** | 可选「AI 研判台」的多角色对抗辩论与裁判裁决范式 | **借鉴其对抗辩论编排范式至可选多方研判** |
-| 🟢 绿灯 | [`camel-ai/oasis`](https://github.com/camel-ai/oasis) | **Apache-2.0** | 深度群体沙盒模拟参考（当前 Swarm 后端暂冻结，保留远期参考） | **暂冻结；仅在未来解冻评估时围绕其接口重构** |
+| 🟢 绿灯 | [`camel-ai/oasis`](https://github.com/camel-ai/oasis) | **Apache-2.0** | 群体动力学方法论参考（R10 趋势推演为净室 TypeScript 重写，未拷贝源码） | **仅借鉴概念；如需引入须重新评估协议与实现边界** |
 | 🟢 绿灯 | [`TradingView/lightweight-charts`](https://github.com/tradingview/lightweight-charts) | **Apache-2.0** | 事件 24h 升温曲线与趋势图表参考 | **直接前端依赖或 SVG 轻量组件替代** |
 | 🟢 绿灯 | [`getzep/graphiti`](https://github.com/getzep/graphiti) | **Apache-2.0** | 时序演化数据模型思路 | **仅借鉴时序快照数据结构存于 SQLite** |
 | 🟡 黄灯 | [`RSSNext/Folo`](https://github.com/RSSNext/Folo) | **AGPL-3.0** | 亮色现代桌面阅读器三栏排版韵律、命令面板与阅读体验标杆 | **仅作视觉与 UX 启发，严禁拷贝源码** |
