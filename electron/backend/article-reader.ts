@@ -204,6 +204,11 @@ interface LinkedomElementLike {
   querySelectorAll(selector: string): Iterable<LinkedomElementLike>
 }
 
+const ARTICLE_BLOCK_TAGS = new Set([
+  'p', 'div', 'section', 'article', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'ul', 'ol', 'blockquote', 'pre', 'figure', 'img',
+])
+
 function collectBlocksFromNode(
   node: LinkedomElementLike,
   baseUrl: string,
@@ -269,11 +274,7 @@ function collectBlocksFromNode(
 
   const children = Array.from(node.childNodes ?? [])
   const hasBlockChildren = children.some(
-    (c) =>
-      c.nodeType === 1 &&
-      ['p', 'div', 'section', 'article', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote', 'pre', 'figure', 'img'].includes(
-        (c.tagName ?? '').toLowerCase(),
-      ),
+    (c) => c.nodeType === 1 && ARTICLE_BLOCK_TAGS.has((c.tagName ?? '').toLowerCase()),
   )
 
   if (hasBlockChildren) {

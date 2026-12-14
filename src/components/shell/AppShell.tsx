@@ -61,6 +61,8 @@ type AppShellProps = {
   overlays?: ReactNode
 }
 
+const EMPTY_ADAPTER_STATUSES: SourceAdapterStatus[] = []
+
 export function AppShell({
   view,
   contextLabel,
@@ -92,7 +94,7 @@ export function AppShell({
   lastSyncedAt = null,
   networkMode = 'cn-direct',
   onToggleNetworkMode,
-  adapterStatuses = [],
+  adapterStatuses = EMPTY_ADAPTER_STATUSES,
   onOpenHelp,
   onOpenDiagnostics,
   onOpenSourcesSettings,

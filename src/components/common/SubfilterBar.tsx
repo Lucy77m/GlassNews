@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type KeyboardEvent,
@@ -89,6 +90,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   const [draggingThumb, setDraggingThumb] = useState(false)
 
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const scrollerId = useId()
   const barRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const labelDragRef = useRef<{
@@ -357,7 +359,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
             <ChevronLeft size={13} aria-hidden />
           </button>
         )}
-        <div ref={scrollerRef} data-expanded={expanded ? 'true' : undefined}
+        <div id={scrollerId} ref={scrollerRef} data-expanded={expanded ? 'true' : undefined}
           data-overflow={scrollState.hasOverflow ? 'true' : undefined}
           data-can-scroll-left={scrollState.canScrollLeft ? 'true' : undefined}
           data-can-scroll-right={scrollState.canScrollRight ? 'true' : undefined}
@@ -400,7 +402,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
         </MoreActions>}
       </div>
       {showRail && (
-        <div ref={trackRef} role="scrollbar" aria-orientation="horizontal" aria-label="二级标签横向滚动"
+        <div ref={trackRef} role="scrollbar" aria-controls={scrollerId} aria-orientation="horizontal" aria-label="二级标签横向滚动"
           aria-valuemin={0} aria-valuemax={Math.round(thumb.maxScroll)} aria-valuenow={Math.round(scrollLeftPx)}
           tabIndex={0} data-dragging={draggingThumb ? 'true' : undefined}
           className="gn-subfilter-track"

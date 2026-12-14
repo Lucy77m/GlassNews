@@ -324,7 +324,10 @@ export function GlassCounter({ value, follow = false, locales, format, className
     tick()
   }, [text, value, follow])
 
-  useEffect(() => () => cancelAnimationFrame(state.current.raf), [])
+  useEffect(() => {
+    const animation = state.current
+    return () => cancelAnimationFrame(animation.raf)
+  }, [])
 
   return (
     <span className={className}>

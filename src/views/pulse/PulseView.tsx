@@ -222,18 +222,11 @@ export function PulseView({
   )
 
   const handleToggleUnreadOnly = useCallback(() => {
-    setUnreadOnly((prev) => {
-      const next = !prev
-      if (!next) {
-        setPinnedReadId(null)
-      } else {
-        const current =
-          railClusters.find((item) => item.id === selectedClusterId) ?? railClusters[0] ?? null
-        setPinnedReadId(current && isClusterRead(current) ? current.id : null)
-      }
-      return next
-    })
-  }, [isClusterRead, railClusters, selectedClusterId])
+    const next = !unreadOnly
+    const current = railClusters.find((item) => item.id === selectedClusterId) ?? railClusters[0]
+    setPinnedReadId(next && current && isClusterRead(current) ? current.id : null)
+    setUnreadOnly(next)
+  }, [isClusterRead, railClusters, selectedClusterId, unreadOnly])
 
   const handleMarkAllRead = useCallback(() => {
     if (!readState) return

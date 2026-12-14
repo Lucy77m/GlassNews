@@ -609,7 +609,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
 }
 
 export function cloneDefaultSettings(): SettingsV1 {
-  return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as SettingsV1
+  return structuredClone(DEFAULT_SETTINGS)
 }
 
 function asRecord(value: unknown): Record<string, unknown> {

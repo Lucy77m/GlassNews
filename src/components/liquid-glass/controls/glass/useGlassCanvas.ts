@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import type { GlassViewHandle, GlassViewSpec, GlassViewStats } from './runtime'
 
@@ -9,7 +9,9 @@ import type { GlassViewHandle, GlassViewSpec, GlassViewStats } from './runtime'
 export function useGlassCanvas(spec: GlassViewSpec) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const specRef = useRef(spec)
-  specRef.current = spec
+  useLayoutEffect(() => {
+    specRef.current = spec
+  }, [spec])
   const handle = useRef<GlassViewHandle | null>(null)
 
   useEffect(() => {

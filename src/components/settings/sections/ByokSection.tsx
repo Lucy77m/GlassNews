@@ -555,10 +555,11 @@ export function ByokSection({
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
-                    <label className="gn-meta block text-[var(--ink-subtle)]">
+                    <label htmlFor={`provider-url-${provider.id}`} className="gn-meta block text-[var(--ink-subtle)]">
                       接口地址（失焦或回车保存）
                     </label>
                     <input
+                      id={`provider-url-${provider.id}`}
                       type="url"
                       aria-label={`${provider.name} 接口地址`}
                       aria-invalid={baseUrlError ? true : undefined}
@@ -590,10 +591,11 @@ export function ByokSection({
                     )}
                   </div>
                   <div>
-                    <label className="gn-meta block text-[var(--ink-subtle)]">
+                    <label htmlFor={`provider-models-${provider.id}`} className="gn-meta block text-[var(--ink-subtle)]">
                       可用模型（英文逗号分隔，失焦或回车保存）
                     </label>
                     <input
+                      id={`provider-models-${provider.id}`}
                       type="text"
                       aria-label={`${provider.name} 模型列表`}
                       value={modelDraftValue}

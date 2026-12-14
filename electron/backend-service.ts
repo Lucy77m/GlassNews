@@ -559,7 +559,8 @@ function writeSnapshot(topicId: string, trigger: BackendSnapshotRecord['trigger'
 
   if (!previous || previous.id === snapshot.id) return
 
-  const added = ids.filter((id) => !previous.sourceIds.includes(id))
+  const previousSourceIds = new Set(previous.sourceIds)
+  const added = ids.filter((id) => !previousSourceIds.has(id))
   const heatDelta = snapshot.heatIndex - previous.heatIndex
   const gapDelta = snapshot.temperatureGapScore - previous.temperatureGapScore
   const changes: Array<Omit<BackendChangeRecord, 'id'>> = []

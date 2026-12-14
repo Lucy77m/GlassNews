@@ -455,10 +455,13 @@ export function HighlightsMainPane({
               variant="ghost"
               size="sm"
               icon={<Trash2 size={13} />}
-              onClick={() => {
-                void state.deleteHighlightItem(active.id).then(() => {
+              onClick={async () => {
+                try {
+                  await state.deleteHighlightItem(active.id)
                   onToast?.('已删除该条高亮摘录')
-                })
+                } catch {
+                  onToast?.('无法删除高亮摘录，请重试')
+                }
               }}
             >
               删除
@@ -486,10 +489,13 @@ export function HighlightsMainPane({
                   key={color}
                   type="button"
                   aria-pressed={active.color === color}
-                  onClick={() => {
-                    void state.updateHighlightItem(active.id, { color }).then(() => {
+                  onClick={async () => {
+                    try {
+                      await state.updateHighlightItem(active.id, { color })
                       onToast?.(`已切换为${COLOR_LABELS[color]}高亮`)
-                    })
+                    } catch {
+                      onToast?.('无法更改高亮颜色，请重试')
+                    }
                   }}
                   className={cn(
                     'gn-filter-pill',

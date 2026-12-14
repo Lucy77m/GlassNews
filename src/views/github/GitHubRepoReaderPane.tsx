@@ -95,7 +95,7 @@ function TrackNotes({ track, disabled, onSave }: {
   disabled: boolean
   onSave: (tags: string[], note: string) => void
 }) {
-  const [tags, setTags] = useState(track.tags.join('、'))
+  const [tags, setTags] = useState(() => track.tags.join('、'))
   const [note, setNote] = useState(track.note)
   const save = (event: FormEvent) => {
     event.preventDefault()
@@ -120,8 +120,10 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   const [tab, setTab] = useState<Tab>('readme')
   const [menuOpen, setMenuOpen] = useState(false)
   const [tocOpen, setTocOpen] = useState(false)
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [lightboxImageKey, setLightboxImageKey] = useState<string | null>(null)
   const [resolvedImages, setResolvedImages] = useState<LightboxImageItem[]>([])
+  const lightboxIndex = lightboxImageKey === null ? -1 :
+    resolvedImages.findIndex((image) => (image.originalUrl || image.src) === lightboxImageKey)
   const [bilingual, setBilingual] = useState(false)
   const [translating, setTranslating] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -149,7 +151,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
 
   useEffect(() => {
     setTocOpen(false)
-    setLightboxIndex(null)
+    setLightboxImageKey(null)
     setResolvedImages([])
   }, [repo.name])
 
@@ -162,18 +164,9 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   }, [])
 
   const handleOpenLightbox = useCallback((item: LightboxImageItem) => {
-    const key = item.originalUrl || item.src
-    setResolvedImages((prev) => {
-      const idx = prev.findIndex((existing) => (existing.originalUrl || existing.src) === key)
-      if (idx >= 0) {
-        setLightboxIndex(idx)
-        return prev
-      }
-      const next = [...prev, item]
-      setLightboxIndex(next.length - 1)
-      return next
-    })
-  }, [])
+    handleImageResolved(item)
+    setLightboxImageKey(item.originalUrl || item.src)
+  }, [handleImageResolved])
 
   const handleJumpToc = useCallback((item: ArticleTocItem) => {
     const target = scrollRef.current?.querySelector<HTMLElement>(`#${item.id}`)
@@ -292,7 +285,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
         />
       )}
       {tab === 'web' ?
-        <GitHubNativePage url={url} suppressed={suppressed || menuOpen || tocOpen || lightboxIndex !== null} /> :
+        <GitHubNativePage url={url} suppressed={suppressed || menuOpen || tocOpen || lightboxIndex >= 0} /> :
         <div ref={scrollRef} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
           <header className="border-b border-[var(--rule)] py-5">
             <p className="gn-caption text-[var(--ink-muted)]">{repo.name.split('/')[0]}</p>
@@ -314,9 +307,13 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
                 }) : void saveTrack()}>
                 {track ? <StarOff size={14} aria-hidden /> : <Star size={14} aria-hidden />}{track ? '取消追踪' : '本地追踪'}
               </button>
-              <button type="button" className="gn-github-button" onClick={() => {
-                void navigator.clipboard.writeText('git clone ' + url + '.git')
-                  .then(() => setStatus('已复制 git clone 命令。'), () => setStatus('剪贴板不可用。'))
+              <button type="button" className="gn-github-button" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText('git clone ' + url + '.git')
+                  setStatus('已复制 git clone 命令。')
+                } catch {
+                  setStatus('剪贴板不可用。')
+                }
               }}><Copy size={14} aria-hidden />复制 git clone</button>
               <button type="button" className="gn-github-button" onClick={() => void adapter.external.openUrl(url)}>
                 <ExternalLink size={14} aria-hidden />浏览器打开
@@ -386,11 +383,11 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
             </section>
           )}
         </div>}
-      {lightboxIndex !== null && resolvedImages.length > 0 && (
+      {lightboxIndex >= 0 && (
         <ImageLightbox
           images={resolvedImages}
           initialIndex={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
+          onClose={() => setLightboxImageKey(null)}
         />
       )}
     </article>

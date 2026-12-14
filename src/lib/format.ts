@@ -211,14 +211,16 @@ export function formatEditionDateZh(date = new Date()): string {
   return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月 ${date.getDate()} 日 · ${weekdays[date.getDay()]}`
 }
 
+const editionDateFormatter = new Intl.DateTimeFormat('zh-CN', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
 export function formatDateZh(isoDate: string): string {
-  if (!Number.isFinite(Date.parse(isoDate))) return '时间未知'
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(isoDate))
+  const timestamp = Date.parse(isoDate)
+  return Number.isFinite(timestamp) ? editionDateFormatter.format(timestamp) : '时间未知'
 }
 
 export function observerInitial(role: string): string {

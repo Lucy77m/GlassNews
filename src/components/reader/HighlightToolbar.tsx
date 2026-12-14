@@ -151,6 +151,7 @@ export function HighlightToolbar({
             “{quoteText}”
           </p>
           <textarea
+            aria-label="摘录批注"
             value={noteDraft}
             onChange={(event) => setNoteDraft(event.target.value)}
             rows={2}

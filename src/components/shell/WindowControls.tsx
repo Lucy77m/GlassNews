@@ -158,10 +158,12 @@ export function WindowControls({ modalBackdropActive = false }: WindowControlsPr
           type="button"
           aria-label={maximized ? '向下还原' : '最大化'}
           title={maximized ? '向下还原' : '最大化'}
-          onClick={() => {
-            void desktop.toggleMaximizeWindow().then((nextMax) => {
-              setMaximized(Boolean(nextMax))
-            })
+          onClick={async () => {
+            try {
+              setMaximized(Boolean(await desktop.toggleMaximizeWindow()))
+            } catch (error) {
+              console.warn('Unable to toggle window maximization', error)
+            }
           }}
           className={cn(hitTargetBaseClass, 'w-[38px] justify-center')}
         >

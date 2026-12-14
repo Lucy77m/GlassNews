@@ -5,10 +5,33 @@ import { readGitHubCache } from './github-storage'
 import { getBackendFetch } from './net-client'
 import { buildStructuredProviderPayload, extractProviderText } from './provider'
 
+function readBriefJson(value: string): GitHubBrief | undefined {
+  try {
+    const brief = JSON.parse(value) as Partial<GitHubBrief> | null
+    if (typeof brief?.overview === 'string' && brief.overview.trim() &&
+      Array.isArray(brief.uses) && Array.isArray(brief.caveats)) {
+      const trimList = (items: unknown[]) => items.filter((item): item is string => typeof item === 'string')
+        .slice(0, 8).map((item) => item.slice(0, 500))
+      return { overview: brief.overview.slice(0, 1200), uses: trimList(brief.uses), caveats: trimList(brief.caveats) }
+    }
+  } catch {
+    return undefined
+  }
+}
+
 export async function generateGitHubBrief(db: DatabaseSync, key: string): Promise<GitHubBrief> {
   const row = readGitHubCache(db, 'github_readme_cache', key)
   if (!row) throw new Error('请先载入仓库 README')
-  if (row.ai_brief_json) return JSON.parse(row.ai_brief_json) as GitHubBrief
+  const cachedBrief = row.ai_brief_json ? readBriefJson(row.ai_brief_json) : undefined
+  if (cachedBrief) return cachedBrief
+
+  let readme: GitHubReadme
+  try {
+    readme = JSON.parse(row.payload) as GitHubReadme
+    if (!Array.isArray(readme?.blocks) || typeof readme.source !== 'string') throw new Error()
+  } catch {
+    throw new Error('README 缓存无效，请重新载入')
+  }
 
   type Candidate = { id?: unknown; enabled?: unknown; kind?: unknown; baseUrl?: unknown }
   const stored = readStoredSettings() as {
@@ -27,7 +50,7 @@ export async function generateGitHubBrief(db: DatabaseSync, key: string): Promis
   const secret = provider.kind === 'ollama' ? undefined : readDecryptedCredential(provider.id) ?? undefined
   if (!secret && provider.kind !== 'ollama') throw new Error('请先为报告模型保存密钥')
 
-  const { blocks, source } = JSON.parse(row.payload) as GitHubReadme
+  const { blocks, source } = readme
   const excerpt = blocks.map((block) => block.type === 'image' ? '' : block.type === 'list' ? block.items.join('\n') : block.text)
     .join('\n').slice(0, 14000)
   const prompt = [
@@ -49,12 +72,8 @@ export async function generateGitHubBrief(db: DatabaseSync, key: string): Promis
   if (!response.ok) throw new Error('报告模型返回 HTTP ' + response.status)
   const raw = extractProviderText(provider.kind, await response.json())
   const json = raw.match(/\{[\s\S]*\}/)?.[0]
-  const parsed = json ? JSON.parse(json) as Partial<GitHubBrief> | null : null
-  if (!parsed || typeof parsed.overview !== 'string' || !parsed.overview.trim() ||
-    !Array.isArray(parsed.uses) || !Array.isArray(parsed.caveats)) throw new Error('模型返回的速览格式无效')
-  const trimList = (items: unknown[]) => items.filter((item): item is string => typeof item === 'string')
-    .slice(0, 8).map((item) => item.slice(0, 500))
-  const brief = { overview: parsed.overview.slice(0, 1200), uses: trimList(parsed.uses), caveats: trimList(parsed.caveats) }
+  const brief = json ? readBriefJson(json) : undefined
+  if (!brief) throw new Error('模型返回的速览格式无效')
   const updated = db.prepare('UPDATE github_readme_cache SET ai_brief_json = ? WHERE key = ? AND payload = ?')
     .run(JSON.stringify(brief), key, row.payload)
   if (!updated.changes) throw new Error('README 已更新，请重新生成速览')

@@ -108,6 +108,7 @@ export function ArticleNotesPanel({
                 {isEditing ? (
                   <div className="mt-2 space-y-1.5">
                     <textarea
+                      aria-label="编辑摘录批注"
                       value={draftNote}
                       onChange={(event) => setDraftNote(event.target.value)}
                       rows={2}

@@ -114,8 +114,7 @@ export function hasSectionModifications(
         s.customRssUrls.length > 0 ||
         s.mutedKeywords.length > 0 ||
         s.boostKeywords.length > 0 ||
-        JSON.stringify(s.enabledAdapters) !== JSON.stringify(ds.enabledAdapters) ||
-        JSON.stringify(s.enabledPlatforms) !== JSON.stringify(ds.enabledPlatforms)
+        JSON.stringify(s.enabledAdapters) !== JSON.stringify(ds.enabledAdapters)
       )
     }
     case 'shortcuts':

@@ -274,20 +274,11 @@ export function ChannelsView({
   )
 
   const handleToggleUnreadOnly = useCallback(() => {
-    setUnreadOnly((prev) => {
-      const next = !prev
-      if (!next) {
-        setPinnedReadUrl(null)
-      } else {
-        const current =
-          keywordFilteredItems.find((item) => item.url === selectedSourceUrl) ??
-          keywordFilteredItems[0] ??
-          null
-        setPinnedReadUrl(current && isItemRead(current) ? current.url : null)
-      }
-      return next
-    })
-  }, [isItemRead, keywordFilteredItems, selectedSourceUrl])
+    const next = !unreadOnly
+    const current = keywordFilteredItems.find((item) => item.url === selectedSourceUrl) ?? keywordFilteredItems[0]
+    setPinnedReadUrl(next && current && isItemRead(current) ? current.url : null)
+    setUnreadOnly(next)
+  }, [isItemRead, keywordFilteredItems, selectedSourceUrl, unreadOnly])
 
   const handleMarkAllRead = useCallback(() => {
     if (!readState) return
