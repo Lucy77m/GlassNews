@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import type { MainLogger } from './logger'
+import { isPortableBuild } from './release-config'
 
 export function readUpdateSettingsFields(rawSettings: unknown): {
   autoCheckOnStartup: boolean
@@ -42,6 +43,9 @@ export function applyLoginItemFromSettings(rawSettings: unknown, logger: MainLog
       applied: false,
       reason: '开发模式下不写入系统开机自启，请在正式安装的桌面版中使用此选项',
     }
+  }
+  if (isPortableBuild()) {
+    return { applied: false, reason: '便携版不支持开机自启，请使用正式安装的桌面版' }
   }
   try {
     app.setLoginItemSettings({

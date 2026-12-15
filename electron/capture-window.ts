@@ -1,9 +1,14 @@
-import { BrowserWindow, globalShortcut } from 'electron'
+import { app, BrowserWindow, globalShortcut } from 'electron'
 import { join } from 'node:path'
+import { isPortableBuild } from './release-config'
+import { applyWindowsWindowAppDetails } from './windows-shell'
 
 const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+G'
 
-export function createCaptureWindowController(isDev: boolean) {
+export function createCaptureWindowController(
+  isDev: boolean,
+  resolveIconPath?: () => string | undefined,
+) {
   let captureWindow: BrowserWindow | null = null
   let activeCaptureShortcut = DEFAULT_CAPTURE_SHORTCUT
 
@@ -26,12 +31,21 @@ export function createCaptureWindowController(isDev: boolean) {
       alwaysOnTop: true,
       skipTaskbar: true,
       backgroundColor: '#00000000',
+      ...(resolveIconPath && process.platform !== 'darwin'
+        ? { icon: resolveIconPath() }
+        : {}),
       webPreferences: {
         preload: join(__dirname, '../preload/index.cjs'),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
       },
+    })
+
+    applyWindowsWindowAppDetails(captureWindow, {
+      isPackaged: app.isPackaged,
+      isPortable: isPortableBuild(),
+      iconPath: resolveIconPath?.(),
     })
 
     if (isDev && process.env.ELECTRON_RENDERER_URL) {

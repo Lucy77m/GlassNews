@@ -94,8 +94,12 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
     isPackaged: app.isPackaged,
     isPortable: isPortableBuild(),
     trayEnabled: ctx.trayEnabled,
-    canSetLoginItem: app.isPackaged,
-    loginItemHint: app.isPackaged ? undefined : '仅正式安装的桌面版支持开机自启',
+    canSetLoginItem: app.isPackaged && !isPortableBuild(),
+    loginItemHint: !app.isPackaged
+      ? '仅正式安装的桌面版支持开机自启'
+      : isPortableBuild()
+        ? '便携版不支持开机自启，请使用正式安装的桌面版'
+        : undefined,
     platform: process.platform,
     userDataDir: app.getPath('userData'),
     logsDir: getLogsDir(),

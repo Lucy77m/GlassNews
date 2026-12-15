@@ -17,9 +17,11 @@ import { createBackgroundSync } from './background-sync'
 import { asRecord, readDesktopSettingsFields, readUpdateSettingsFields } from './desktop-settings'
 import { registerAllIpcHandlers } from './ipc'
 import { installRendererCsp } from './renderer-csp'
+import { isPortableBuild } from './release-config'
+import { applyWindowsWindowAppDetails, cleanupStaleTempStartMenuShortcut, resolveWindowsAppUserModelId } from './windows-shell'
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.glassnews.app')
+  app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
@@ -39,7 +41,7 @@ let currentTrayHintShown = false
 const readerWebController = createReaderWebController(() => mainWindow)
 
 const isDev = !app.isPackaged
-const capture = createCaptureWindowController(isDev)
+const capture = createCaptureWindowController(isDev, resolveAppIconPath)
 const backgroundSync = createBackgroundSync({
   get mainWindow() { return mainWindow },
   get logger() { return logger },
@@ -104,6 +106,8 @@ function createMainWindow(storedSettings?: unknown) {
       sandbox: true,
     },
   })
+
+  applyWindowsWindowAppDetails(mainWindow, { isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: appIcon })
 
   if (initialWindowState.isMaximized && !startHidden) {
     mainWindow.maximize()
@@ -210,6 +214,7 @@ if (gotSingleInstanceLock) {
       platform: process.platform,
     })
     installRendererCsp(isDev)
+    cleanupStaleTempStartMenuShortcut({ logger })
 
     if (process.platform === 'darwin' && isDev && app.dock) {
       const macIconPath = resolveAppIconPath('icon.png')
