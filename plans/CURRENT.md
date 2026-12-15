@@ -11,7 +11,7 @@
 - **Wave 3 · 文档整合与 R13 铺轨**：`AGENTS.md` 与 `plans/SPEC.md` 整合为 v0.1.0 现行基线；刷新 `docs/DESIGN.md`、`docs/roadmap.md`、`docs/product-spec.md`、`docs/system-architecture.md` 等；双语 README 刷新并嵌入 3 张 1440×900 当前实窗截图（`docs/assets/screenshot-{realtime,channels,reader}.png`）；新增 `CHANGELOG.md`、`SECURITY.md`，补齐 `package.json` description/license/author/keywords；全仓 Markdown 相对链接 0 死链（commit `167798b`）。
 - **Wave 4 · 门禁中暴露并修复的两个分页收敛配套问题**：`Ctrl+K` 命中首屏 200 条之外专题时按需拉取详情补入列表（`5902822`）；手工快捕专题优先排入首个专题分页，保证新采集议题立即可见（`a4a39d9`）；`DualForkChart` 交互告警最终归零（`e34c92e`）。后经 Phase 2 审查，`a4a39d9` 的「manual 全局置顶」已回退，改为 `ensureBackendCluster` 定向补入，保留 `heat_index` 原始排序。
 
-## R12 后 Phase 1–3 审查修复（已实施，待提交）
+## R12 后 Phase 1–3 审查修复（已实施，commit `cc69bf6`）
 
 - **Phase 1 · P1 功能与数据正确性**：① 分页闭环——`useBackendSync` 用 `hasMore = items.length === limit && limit < BACKEND_CLUSTER_MAX_WINDOW` 与 `loadMoreBackendClusters` 增长判定，新增 `clustersRevision`/`commitClusters`，首屏不再因设置对象变化重置窗口；`ActiveViewRouter → PulseView / LiveWireRail` 与 `WatchlistView` 挂「加载更多专题」按钮；新增 `ensureBackendCluster(topicId)` 返回 `added/already/filtered/missing`，关注页对窗口外已跟踪专题自动补载，新建/写入专题后定向补入；② 关注页变化读取——`listBackendChanges(topicId?: string | string[])` 用 SQLite `json_each` 单次批量查询，`useTopicHistory(id, watchlist, watchedTopicIds, syncRevision)` 以 `clustersRevision` 为刷新信号，与关注页展示谓词（含 pinned/paused/resolved/closed 与过期暂停）对齐，空集合清空。
 - **Phase 2 · P2 逻辑正确性与测试补齐**：访谈超时与用户取消分流（`provider_timeout` / `aborted`，`askSwarmInterview` 支持 `timeoutMs`）；`ensureBackendCluster` 状态枚举与命令面板 await；移除 `listBackendClusters` 的 manual 全局置顶；便携版启动清理旧自启项；`useDebateRunner` 复用 `mergeDebateRunsForTopic` 并补 hook/组件回归、快捕失败保留输入、`InterviewDrawer` 取消态与用量、`DualForkChart` 交互等测试，修正 Windows 路径字面量。新增 `tests/r12-phase2-regressions.test.ts`。
