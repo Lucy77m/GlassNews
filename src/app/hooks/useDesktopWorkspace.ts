@@ -1,3 +1,4 @@
+import {useTopicHistory} from './useTopicHistory'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
 import type { CustomTopicRule } from '@/settings/schema'
@@ -65,21 +66,10 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   }, [settingsOpen, setSettingsRailCollapsed])
 
   const {
-    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses, backendSnapshots, backendChanges, backendSyncing, syncingAdapterId, lastSyncedAt, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds,
+    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses, backendSyncing, syncingAdapterId, lastSyncedAt, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds,
   } = useBackendSync({ settings, isCaptureWindow, view })
 
-  const visibleSnapshots = useMemo<TopicSnapshot[]>(
-    () => [
-      ...workspace.snapshots,
-      ...backendSnapshots.map((snapshot) => ({ ...snapshot, version: 1 as const })),
-    ],
-    [backendSnapshots, workspace.snapshots],
-  )
-  const visibleChanges = useMemo<TopicChange[]>(
-    () => [...workspace.changes, ...backendChanges],
-    [backendChanges, workspace.changes],
-  )
-
+  const [readingTarget,setReadingTarget]=useState<{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}>()
   const effectiveClusters = useMemo(
     () => getEffectiveClusters(workspace, backendClusters),
     [backendClusters, workspace],
@@ -140,6 +130,20 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   } = useDebateRunner({ settings, activeCluster })
 
   const swarmRunner = useSwarmRunner({ settings, cluster: activeCluster, credentials })
+
+  const historyId=drawer?.kind==='changelog'?drawer.clusterId:activeCluster?.id
+  const {backendSnapshots,backendChanges}=useTopicHistory(historyId,view==='watchlist',backendClusters)
+  const visibleSnapshots = useMemo<TopicSnapshot[]>(
+    () => [
+      ...workspace.snapshots,
+      ...backendSnapshots.map((snapshot) => ({ ...snapshot, version: 1 as const })),
+    ],
+    [backendSnapshots, workspace.snapshots],
+  )
+  const visibleChanges = useMemo<TopicChange[]>(
+    () => [...workspace.changes, ...backendChanges],
+    [backendChanges, workspace.changes],
+  )
 
   const swarmDigest = useMemo(() => {
     const run = swarmRunner.activeRun ?? swarmRunner.baselineRun
@@ -503,6 +507,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     refreshBackendState,
     settings, storageBackend, credentials, shortcutStatus, view, githubLanguage, setGitHubLanguage,
     githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, setUtilityMenuOpen,
+    readingTarget,setReadingTarget,setDomainFilter,
     channelMode, setChannelMode, setNewsstandFilter, setCategoryMenuOpen, domainFilter, sidebarCollapsed, focusMode,
     settingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer,
     setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses, directoryFeeds,

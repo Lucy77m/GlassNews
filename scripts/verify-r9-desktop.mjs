@@ -37,11 +37,16 @@ async function measureOptics(width, height) {
       const original = proto[key]
       proto[key] = function (...args) {
         window.r9FrameProbe.draws += 1
+        if(window.r9FrameProbe.events.length<30)window.r9FrameProbe.events.push({
+          ms:performance.now(), method:key, host:this.canvas?.closest?.('[data-glass-host]')?.getAttribute('aria-label'),
+          resources:performance.getEntriesByType('resource').length, fonts:document.fonts.status,
+          sync:document.querySelector('[aria-label^="信源健康状态"]')?.getAttribute('aria-label')
+        })
         return original.apply(this, args)
       }
       return () => { proto[key] = original }
     })
-    window.r9FrameProbe = { draws: 0, restore: () => restore.forEach((undo) => undo()) }
+    window.r9FrameProbe = { events:[],draws: 0, restore: () => restore.forEach((undo) => undo()) }
   })
   try {
     const settled = await page.evaluate(async () => {
@@ -54,6 +59,7 @@ async function measureOptics(width, height) {
         quietFrames = last === current ? quietFrames + 1 : 0
         last = current
       }
+      window.r9FrameProbe.events=[]
       window.r9FrameProbe.draws = 0
       return quietFrames === 24
     })
@@ -63,10 +69,11 @@ async function measureOptics(width, height) {
     for (let step = 0; step < 12; step++) await page.mouse.move(width * 0.59 + step * 3, height * 0.61)
     await frames()
     const optics = await page.evaluate((idle) => ({
-      idle, move: window.r9FrameProbe.draws - idle,
+      events:window.r9FrameProbe.events,idle, move: window.r9FrameProbe.draws - idle,
       hosts: document.querySelectorAll('[data-glass-host]').length,
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
     }), idle)
+    report.optics.push({...report.measuring,...optics})
     expect(optics.hosts).toBeLessThanOrEqual(8)
     expect(optics.overflow).toBe(false)
     expect(optics.idle).toBe(0)
@@ -134,6 +141,8 @@ try {
   } else {
     await expect.poll(() => page.evaluate(async () =>
       (await window.glassNewsDesktop.backendListClusters()).length), { timeout: 60_000 }).toBeGreaterThan(0)
+    // Wait for the renderer to receive the complete first batch; the first SQLite row can arrive much earlier.
+    await expect(page.getByRole('button',{name:/信源健康状态/})).toHaveAttribute('aria-label',/源正常|\d+ 正常/,{timeout:60_000})
     for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1180, height: 760 }]) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size.width, size.height),
         { width, height })
@@ -145,7 +154,9 @@ try {
         if (view === 'GitHub 开源') {
           await expect(page.locator('[data-github-list-state]')).not.toHaveAttribute('data-github-list-state', 'pending')
         }
-        report.optics.push({ view, width, height, ...await measureOptics(width, height) })
+        report.measuring={view,width,height}
+        await page.evaluate(()=>document.fonts.ready.then(()=>true))
+        await measureOptics(width,height)
       }
     }
     passed('五视图双分辨率光学预算', report.optics)

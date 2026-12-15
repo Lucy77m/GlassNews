@@ -1,3 +1,4 @@
+import {hasActiveInterview} from './swarm-ipc'
 import { flushWindow } from '../flush-window'
 import { hasRunningSync } from '../backend/sync-engine'
 import { resolveLegacyTopics,migrateLegacyTopics } from '../backend/topic-identity'
@@ -179,6 +180,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backup:export-file', async () => { await flushWindow(ctx.mainWindow); return exportBackupWithDialog(ctx.mainWindow ?? undefined) })
 
   ipcMain.handle('backup:import-file', async () => {
+    if(hasActiveInterview()) return {ok:false,error:"请等待访谈结束后恢复"}
     if (ctx.backupRestoreInFlight || ctx.backgroundSyncInFlight || hasRunningSync()) {
       return {
         ok: false,

@@ -1,11 +1,12 @@
 import { _electron as electron, test, expect } from '@playwright/test'
-import {readFileSync,mkdtempSync,rmSync} from 'node:fs'
+import {copyFileSync,readFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
 test('desktop bridge, v13, capture, immediate search and relaunch',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'gn-r11-e2e-'))
   const executablePath=process.env.GLASSNEWS_TEST_EXE
+  if(executablePath) copyFileSync('artifacts/r11/fixture-v12.sqlite',join(dir,'glassnews.db'))
   let id=''
   try {
     for(const first of [true,false]) {
@@ -18,6 +19,8 @@ test('desktop bridge, v13, capture, immediate search and relaunch',async()=>{
         await expect(page.getByRole('navigation',{name:'核心视图'})).toBeVisible({timeout:20000})
         expect(await page.evaluate(async()=> (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(13)
         if(first && executablePath){
+          const article = await page.evaluate(()=>window.glassNewsDesktop.backendReadArticle({url:'https://example.org/r11-fixture'}))
+          expect(article.plainText).toBe('R11 离线正文')
           await expect.poll(()=>page.evaluate(async()=>(await window.glassNewsDesktop.backendListClusters()).some(c=>c.sources.some(s=>s.platform!=='manual'))),{timeout:60000}).toBe(true)
         }
         if(first){

@@ -21,6 +21,7 @@
     "verify:r9": "node scripts/verify-r9-desktop.mjs",
     "verify:r11": "vitest run tests/r11 && pnpm test:e2e",
     "verify:r10": "node scripts/verify-r10-desktop.mjs",
+    "verify:r11:portable": "pwsh.exe -NoProfile -File scripts/verify-r11-portable.ps1",
     "probe:sources": "node scripts/probe-sources.mjs",
     "package": "electron-builder",
     "package:win:dir": "pnpm build && electron-builder --win --dir",

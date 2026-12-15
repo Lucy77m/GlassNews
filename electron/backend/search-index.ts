@@ -233,7 +233,8 @@ export function indexTranslations(db:DatabaseSync=getDatabase()) {
 }
 
 export function refreshPendingIndex(db:DatabaseSync=getDatabase()) {
-  if (db.prepare('SELECT 1 FROM index_pending LIMIT 1').get()) writeIndex(db,{},true)
+  if (db.prepare("SELECT 1 FROM schema_meta WHERE key='search_dirty'").get()) rebuildSearchIndex(db)
+  else if (db.prepare('SELECT 1 FROM index_pending LIMIT 1').get()) writeIndex(db,{},true)
 }
 
 export function rebuildSearchIndex(db:DatabaseSync=getDatabase(), options:{translationsByText?:Map<string,string>;now?:Date}={}) {
@@ -523,6 +524,7 @@ function writeIndex(
     } catch (error) { throw error }
 
     db.exec('DELETE FROM index_pending')
+    if(!pending) db.exec("DELETE FROM schema_meta WHERE key='search_dirty'")
     if (!pending) db.prepare(
       "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('search_index_rebuilt_at', ?)",
     ).run(nowIso)

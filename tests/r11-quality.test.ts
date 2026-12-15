@@ -1,13 +1,15 @@
+import {createHash} from 'node:crypto'
 import {createWorkspaceFromSeeds} from '../src/lib/workspace-store'
 import {saveManualTopicSnapshot} from '../src/lib/workspace-actions'
 import {pruneExpiredData} from '../electron/backend/storage-maintenance'
 import {reclusterRecentTopics} from '../electron/backend/recluster'
+import {migrateGitHub} from '../electron/backend/github-storage'
 import {DatabaseSync} from 'node:sqlite'
 import {migrateDatabase} from '../electron/backend/database'
 import {migrateLegacyTopics,resolveLegacyTopics} from '../electron/backend/topic-identity'
 import {listBackendChannelItems} from '../electron/backend/channel-queries'
 import { afterEach, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { closeDatabase, getDatabase } from '../electron/backend/database'
@@ -78,7 +80,12 @@ it('counts distinct same-host subscriptions', async () => {
   expect(listBackendFeeds().map(x => x.itemCount)).toEqual([1,1])
 })
 
-function fixture(version:number){
+function fixture(version:number):DatabaseSync{
+  if(version===8){
+    const database=fixture(7)
+    migrateGitHub(database)
+    return database
+  }
   // Run the production DDL through exactly one version checkpoint.
   const db=new DatabaseSync(':memory:')
   const checkpoint=Error('fixture checkpoint')
@@ -100,7 +107,20 @@ function fixture(version:number){
   db.exec("INSERT INTO workspace_state VALUES(1,'{}','old')")
   return db
 }
-it.each([7,9,10,11,12])('upgrades a v%i checkpoint twice without losing workspace data',version=>{
+it('exports a synthetic v12 profile for the isolated packaged upgrade',()=>{
+  const db=fixture(12)
+  try{
+    db.exec("DELETE FROM workspace_state")
+    const url='https://example.org/r11-fixture'
+    db.prepare("INSERT INTO article_cache(url_hash,url,title,blocks_json,plain_text,status,content_source,fetched_at,offline_pinned) VALUES(?,?,'验收样文',?,?,'ok','readability',?,1)")
+      .run(createHash('sha256').update(url).digest('hex').slice(0,24),url,JSON.stringify([{type:'paragraph',text:'R11 离线正文'}]),'R11 离线正文',new Date().toISOString())
+    mkdirSync('artifacts/r11',{recursive:true})
+    const path='artifacts/r11/fixture-v12.sqlite'
+    rmSync(path,{force:true})
+    db.prepare('VACUUM INTO ?').run(path)
+  }finally{db.close()}
+})
+it.each([7,8,9,10,11,12])('upgrades a v%i checkpoint twice without losing workspace data',version=>{
   const db=fixture(version)
   try{
     migrateDatabase(db)

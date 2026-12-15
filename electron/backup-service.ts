@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
 import { closeDatabase, getDatabase, getDatabasePath, type DbRow } from './backend/database'
 import { rebuildSearchIndex } from './backend/search-index'
 import { getSettingsPath, readStoredSettings } from './settings-service'
@@ -626,6 +626,8 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     },
   }
   output.manifest = inventory(output.data)
+  const verified=validateBackupPayload(output)
+  if(!verified.ok) throw Error('备份自检失败 '+verified.error)
   return output
 }
 
@@ -658,7 +660,21 @@ export function validateBackupPayload(
     return { ok:false,error:'缺少推演数据区' }
   if (sourceSchemaVersion === 4) {
     try {
-      validateEvidence(data.evidence as Evidence)
+      const evidence=data.evidence as Evidence
+      validateEvidence(evidence)
+      const topics=new Set(evidence.topics.map(t=>t.id))
+      for(const key of ['debateRuns','swarmRuns','swarmInterviews','feeds','articleHighlights']){
+        const ids=new Set<string>()
+        const rows=data[key]
+        if(!Array.isArray(rows)) throw Error('缺少数据区 '+key)
+        for(const row of rows){
+          if(!row || typeof row.id!=='string' || !row.id.trim() || ids.has(row.id)) throw Error('重复或缺失 ID '+key)
+          ids.add(row.id)
+          if((key==='debateRuns'||key==='swarmRuns') && !topics.has(row.topic_id)) throw Error('缺少所属专题 '+key)
+        }
+      }
+      const feedIds=new Set((data.feeds as BackupFeedRow[]).map(f=>f.id))
+      if(evidence.feed_sources.some(link=>!feedIds.has(String(link.feed_id)))) throw Error('缺少关联订阅')
       if (JSON.stringify(inventory(data)) !== JSON.stringify(raw.manifest)) throw Error('备份完整性校验失败')
     } catch (error) { return {ok:false,error:String(error)} }
   }
@@ -1011,7 +1027,14 @@ function createPreRestoreSnapshot(db: DatabaseSync): SnapshotManifest {
 
   if (hadSettings) copyFileSync(settingsPath, join(backupDir, 'settings.json.bak'))
   if (hadWorkspace) copyFileSync(workspacePath, join(backupDir, 'workspace.json.bak'))
-  if (hadDb) copyFileSync(dbPath, join(backupDir, 'glassnews.db.bak'))
+  if (hadDb) {
+    const copy=join(backupDir,'glassnews.db.bak')
+    copyFileSync(dbPath,copy)
+    const snapshot=new DatabaseSync(copy,{readOnly:true})
+    try{
+      if(snapshot.prepare('PRAGMA integrity_check').get()?.integrity_check!=='ok') throw Error('回滚副本校验失败')
+    }finally{snapshot.close()}
+  }
 
   return { backupDir, hadSettings, hadWorkspace, hadDb }
 }
@@ -1094,7 +1117,9 @@ export function restoreFullWorkspaceBackupPayload(
     const runs = new Map(backup.data.swarmRuns.map(r=>[r.id,r.topic_id]))
     if (backup.data.swarmInterviews.some(iv=>runs.get(iv.run_id)!==iv.cluster_id)) throw Error('访谈缺少所属推演')
   } catch (error) { return {ok:false,error:String(error)} }
-  const manifest = createPreRestoreSnapshot(db)
+  let manifest:SnapshotManifest
+  try {manifest=createPreRestoreSnapshot(db)}
+  catch(error){return {ok:false,error:'创建回滚副本失败 '+String(error)}}
   const restoredAt = new Date().toISOString()
 
   let inTransaction = false
@@ -1203,6 +1228,7 @@ export function restoreFullWorkspaceBackupPayload(
     }
 
     // 5. workspace_state
+    db.exec("DELETE FROM workspace_state")
     if (backup.data.workspace !== null) {
       db.prepare(
         `INSERT INTO workspace_state (id, payload, updated_at)
@@ -1372,7 +1398,7 @@ export function restoreFullWorkspaceBackupPayload(
     }
     if (backup.data.workspace !== null) {
       atomicWriteUtf8(getWorkspacePath(), JSON.stringify(backup.data.workspace, null, 2))
-    }
+    } else atomicWriteUtf8(getWorkspacePath(), "null")
 
 
     if (usesDefaultDb) rmSync(journalPath())

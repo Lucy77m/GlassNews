@@ -26,7 +26,7 @@ export function ActiveViewRouter({
   githubLanguage,
   githubTopic,
   setAiDeskTab,
-  watchTab,
+  watchTab, readingTarget,
   channelTarget,
   channelMode,
   setChannelMode,
@@ -113,7 +113,7 @@ export function ActiveViewRouter({
   | 'githubLanguage'
   | 'githubTopic'
   | 'setAiDeskTab'
-  | 'watchTab'
+  | 'watchTab' | 'readingTarget'
   | 'channelTarget'
   | 'channelMode'
   | 'setChannelMode'
@@ -298,6 +298,7 @@ export function ActiveViewRouter({
             )}
             {view === 'watchlist' && (
               <WatchlistView
+                key={readingTarget?.id} initialTarget={readingTarget}
                 tab={watchTab}
                 clusters={effectiveClusters}
                 settings={settings}

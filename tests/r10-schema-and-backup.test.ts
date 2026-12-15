@@ -162,10 +162,20 @@ describe('R10 Wave 0 · Backup v3', () => {
     }
   })
 
-  it('exports schemaVersion 3 with swarm runs and interviews while staying secret-free', () => {
+  it('refuses to export an orphaned run as a complete v4 backup',()=>{
+    const {dir,db}=setupUserData('glassnews-r11-orphan-')
+    dirs.push(dir)
+    try{
+      insertSwarmRun(db,{id:'orphan'})
+      expect(()=>buildFullWorkspaceBackup(db)).toThrow('缺少所属专题')
+    }finally{db.close()}
+  })
+
+  it('exports schemaVersion 4 with swarm runs and interviews while staying secret-free', () => {
     const { dir, db } = setupUserData('glassnews-r10-backup-src-')
     dirs.push(dir)
     writeFileSync(join(dir, 'credentials.enc'), 'ENCRYPTED_SECRET', 'utf8')
+    db.exec("INSERT INTO topics(id,headline,neutral_summary,tags_json,heat_index,temperature_gap_score,temperature_gap_label,sparkline_json,updated_at) VALUES('topic-swarm','专题证据','','[]',0,0,'','[]','2026-12-15T00:00:00.000Z')")
     insertSwarmRun(db, { id: 'run-base' })
     insertSwarmRun(db, { id: 'run-fork', parentRunId: 'run-base' })
     db.prepare('UPDATE swarm_runs SET payload_json = ? WHERE id = ?').run(
@@ -210,7 +220,7 @@ describe('R10 Wave 0 · Backup v3', () => {
     const restored = restoreFullWorkspaceBackupPayload(JSON.parse(readFileSync(file, 'utf8')), {
       dbInstance: target.db,
     })
-    expect(restored.ok).toBe(true)
+    expect(restored.ok,restored.error).toBe(true)
     const rows = target.db
       .prepare('SELECT id, parent_run_id, status FROM swarm_runs ORDER BY id ASC')
       .all()

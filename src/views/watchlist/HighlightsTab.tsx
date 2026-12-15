@@ -1,3 +1,4 @@
+import {showToast as reportHighlightError} from '@/lib/toast-store'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
@@ -65,25 +66,29 @@ export interface HighlightsWallState {
   deleteHighlightItem: (id: string) => Promise<void>
 }
 
-export function useHighlightsWallState(enabled: boolean): HighlightsWallState {
+export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighlight): HighlightsWallState {
   const [highlights, setHighlights] = useState<ArticleHighlight[]>([])
   const [loading, setLoading] = useState(false)
   const [colorFilter, setColorFilter] = useState<HighlightColorFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedId] = useState(initial?.id??'')
   const [readingHighlight, setReadingHighlight] = useState<ArticleHighlight | null>(null)
 
   const reload = useCallback(async () => {
     setLoading(true)
     try {
       const list = await getPlatformAdapter().highlights.list({ limit: 400 })
+      if(initial&&!list.some(row=>row.id===initial.id)){
+        const target=(await getPlatformAdapter().highlights.list({articleUrl:initial.articleUrl,limit:500})).find(h=>h.id===initial.id)
+        if(target) list.unshift(target)
+      }
       setHighlights(list)
     } catch {
-      setHighlights([])
+      reportHighlightError('批注读取失败，请稍后重试')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [initial])
 
   useEffect(() => {
     if (!enabled) return

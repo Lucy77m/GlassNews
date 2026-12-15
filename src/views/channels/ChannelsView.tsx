@@ -166,7 +166,6 @@ export function ChannelsView({
       })
       .catch(() => {
         if (!active) return
-        setPreviews({})
         setPreviewsError('本地数据服务暂不可用，请重启桌面客户端后重试')
       })
       .finally(() => {

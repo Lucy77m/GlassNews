@@ -39,7 +39,9 @@ export function validateEvidence(e: Evidence) {
     if (!Array.isArray(e?.[table])) throw Error('备份缺少 '+table)
     const ids = new Set<string>()
     for (const row of e[table]) {
-      const key = row.id ?? row.legacy_id ?? JSON.stringify([row.topic_id ?? row.feed_id,row.source_id])
+      const key = table==='topic_sources'||table==='feed_sources'
+        ? JSON.stringify([row.topic_id ?? row.feed_id,row.source_id])
+        : table==='topic_identity_map' ? row.legacy_id : row.id
       if (!key || typeof key !== 'string' || ids.has(key)) throw Error('重复或无效记录 '+table)
       ids.add(key)
     }

@@ -88,10 +88,12 @@ function CapturePanel({
     }
   }
 
-  const submitWithAction = (action: CapturePayload['action']) => {
+  const [submitting,setSubmitting]=useState(false)
+  const submitWithAction = async (action: CapturePayload['action']) => {
     const trimmed = value.trim()
-    if (!trimmed) return
-    onSubmit({
+    if (!trimmed || submitting) return
+    setSubmitting(true)
+    try{ await onSubmit({
       action,
       targetMode,
       clusterId: targetMode === 'existing' ? selectedClusterId || clusters[0]?.id : undefined,
@@ -99,7 +101,7 @@ function CapturePanel({
       domainTheme: targetMode === 'new' ? domainTheme : undefined,
       rawInput: trimmed,
       translateImmediately: Boolean(detectedForeignLang && translateImmediately),
-    })
+    }) }finally{setSubmitting(false)}
   }
 
   return (
@@ -280,7 +282,7 @@ function CapturePanel({
           <EditorialButton
             variant="secondary"
             size="md"
-            disabled={!value.trim()}
+            disabled={submitting||!value.trim()}
             icon={<BookmarkPlus size={14} />}
             onClick={() => submitWithAction('save')}
           >
@@ -290,7 +292,7 @@ function CapturePanel({
           <EditorialButton
             variant="secondary"
             size="md"
-            disabled={!value.trim()}
+            disabled={submitting||!value.trim()}
             icon={<Layers3 size={14} />}
             onClick={() => submitWithAction('swarm')}
           >
@@ -303,7 +305,7 @@ function CapturePanel({
             pull={false}
             icon={<ArrowUpRight size={15} />}
             onClick={() => submitWithAction('debate')}
-            disabled={!value.trim()}
+            disabled={submitting||!value.trim()}
             className="bg-[var(--accent)] text-[var(--surface)]"
           >
             开始多方研判

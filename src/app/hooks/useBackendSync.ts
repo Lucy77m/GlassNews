@@ -2,7 +2,7 @@ import type { FeedSubscription } from '@/contracts/backend'
 import { type ChannelEntry } from '@/lib/channel-directory'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
-import type { BackendChangeRecord, BackendSnapshotRecord, BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
+import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import { hydrateTranslationStore } from '@/lib/translation-store'
 import { type ViewId } from '@/lib/workspace-filters'
@@ -44,8 +44,6 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const [backendClusters, setBackendClusters] = useState<TopicCluster[]>([])
   const [backendSyncStatuses, setBackendSyncStatuses] = useState<BackendSyncStatus[]>([])
   const [adapterStatuses, setAdapterStatuses] = useState<SourceAdapterStatus[]>([])
-  const [backendSnapshots, setBackendSnapshots] = useState<BackendSnapshotRecord[]>([])
-  const [backendChanges, setBackendChanges] = useState<BackendChangeRecord[]>([])
   const [backendSyncing, setBackendSyncing] = useState(false)
   const [syncingAdapterId, setSyncingAdapterId] = useState<Platform | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
@@ -54,17 +52,13 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       const request = generation.current
       const mode = modeOverride ?? settings.sources.networkMode
       const backend = getPlatformAdapter().backend
-      const [items, snapshots, changes, statuses, adapters] = await Promise.all([
+      const [items, statuses, adapters] = await Promise.all([
         backend.listClusters(),
-        backend.listSnapshots(),
-        backend.listChanges(),
         backend.getSyncStatus(),
         backend.listAdapterStatuses(mode),
       ])
       if (request !== generation.current) return {items, adapters}
       setBackendClusters(items)
-      setBackendSnapshots(snapshots)
-      setBackendChanges(changes)
       setBackendSyncStatuses(statuses)
       setAdapterStatuses(adapters)
       const latest = computeLatestSyncTimestamp(adapters)
@@ -256,16 +250,12 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       }
       return Promise.all([
       all,
-      backend.listSnapshots(),
-      backend.listChanges(),
       backend.getSyncStatus(),
       backend.listAdapterStatuses(settings.sources.networkMode),
     ])
-      .then(([items, snapshots, changes, statuses, adapters]) => {
+      .then(([items, statuses, adapters]) => {
         if (!active || request!==generation.current) return
         setBackendClusters(items)
-        setBackendSnapshots(snapshots)
-        setBackendChanges(changes)
         setBackendSyncStatuses(statuses)
         setAdapterStatuses(adapters)
         setLastSyncedAt(computeLatestSyncTimestamp(adapters))
@@ -312,7 +302,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   }, [view, adapterStatuses,isCaptureWindow])
 
   return {
-    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses, backendSnapshots, backendChanges,
+    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses,
     backendSyncing, syncingAdapterId, lastSyncedAt, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
     refreshChannel, syncConfiguredFeeds,
   }

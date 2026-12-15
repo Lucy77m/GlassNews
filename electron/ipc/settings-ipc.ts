@@ -1,3 +1,4 @@
+import {getDatabase} from '../backend/database'
 import { app, ipcMain } from 'electron'
 import { clearAllCredentialsVault, deleteCredential, getDiagnosticsMeta, listCredentialSummaries, probeLocalOllama, probeProviderModels, readStoredSettings, resolveWindowThemeColors, saveCredential, writeStoredSettings } from '../settings-service'
 import { readStoredWorkspace, resetStoredWorkspace, writeStoredWorkspace } from '../workspace-service'
@@ -21,7 +22,7 @@ export function registerSettingsIpc(ctx: MainIpcContext): void {
       try {
         syncSavedArticlesInSearchIndex((payload as { savedArticles: unknown[] }).savedArticles)
       } catch {
-        // ignore incremental search index errors
+        getDatabase().exec("INSERT OR REPLACE INTO schema_meta VALUES('search_dirty','1')")
       }
     }
     return true

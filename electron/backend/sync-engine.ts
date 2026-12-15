@@ -230,7 +230,7 @@ async function fetchAdapter(
       const affectedTopics = new Set<string>()
       const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
       db().prepare('DELETE FROM current_board WHERE platform=?').run(adapter.id)
-      for (const raw of rawItems.slice(0, 60)) {
+      for (const raw of rawItems) {
         const source = sourceFromRawItem(
           raw,
           adapter.id,

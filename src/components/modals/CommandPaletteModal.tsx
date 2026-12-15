@@ -47,6 +47,7 @@ type CommandPaletteModalProps = {
   canOpenContrast?: boolean
   networkMode?: NetworkMode
   exiting?: boolean
+  onSelectReading:(tab:"saved"|"highlights",id:string,url:string)=>void
   onSelectDebate:(id:string)=>void
   onSelectCluster: (id: string) => void
   onSelectSource?: (hit: { url: string; title: string; platform?: Platform; sourceLabel?: string; topicId?: string }) => void
@@ -128,7 +129,7 @@ export function CommandPaletteModal({
   canOpenContrast = false,
   networkMode = 'cn-direct',
   exiting = false,
-  onSelectDebate,
+  onSelectDebate, onSelectReading,
   onSelectCluster,
   onSelectSource,
   onSelectView,
@@ -241,7 +242,9 @@ export function CommandPaletteModal({
                 window.dispatchEvent(new Event('gn-search-repo'))
                 onSelectView('github')
               } else if (hit.kind === 'debate') {
-                onSelectDebate(hit.entityId)
+                onSelectDebate(hit.docId.slice('debate:'.length))
+              } else if (hit.kind==='saved'||hit.kind==='highlight') {
+                onSelectReading(hit.kind==='saved'?'saved':'highlights',hit.entityId,hit.url??'')
               } else if (hit.url && onSelectSource) {
                 onSelectSource({
                   url: hit.url,
@@ -249,8 +252,7 @@ export function CommandPaletteModal({
                   platform: hit.platform as Platform | undefined,
                   sourceLabel: hit.sourceLabel,
                 })
-              } else if (hit.kind === 'saved' || hit.kind === 'highlight') {
-                onSelectView('watchlist')
+
               }
               onClose()
             },
@@ -543,7 +545,7 @@ export function CommandPaletteModal({
     onOpenExport,
     onOpenHelp,
     onOpenSettings,
-    onSelectCluster, onSelectDebate,
+    onSelectCluster, onSelectDebate,onSelectReading,
     onSelectPaperTheme,
     onSelectSource,
     onSelectView,

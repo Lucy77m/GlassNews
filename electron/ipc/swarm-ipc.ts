@@ -87,6 +87,8 @@ function broadcast(event: SwarmProgressEvent): void {
 /** 单进程内推演中止控制器：topicId → AbortController。 */
 const controllers = new Map<string, AbortController>()
 
+let pendingInterviews=0
+export function hasActiveInterview(){return pendingInterviews>0}
 export function registerSwarmIpc(_ctx: MainIpcContext): void {
   ipcMain.handle('swarm:run', async (_event, raw: unknown) => {
     if(_ctx.backupRestoreInFlight) return {ok:false,error:'工作台正在恢复'}
@@ -188,6 +190,7 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
       }
     }
     const stepHour = Number(record.stepHour)
+    pendingInterviews++
     return askSwarmInterview({
       previewOnly:record.previewOnly===true,
       clusterId,
@@ -200,6 +203,6 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
       baseUrl: provider.baseUrl,
       model,
       kind: provider.kind,
-    }, {tokenBudget: Math.min(8000,Math.max(2000,Math.round(Number(asRecord(asRecord(readStoredSettings())?.byok)?.interviewTokenBudget)||4000)))})
+    }, {tokenBudget: Math.min(8000,Math.max(2000,Math.round(Number(asRecord(asRecord(readStoredSettings())?.byok)?.interviewTokenBudget)||4000)))}).finally(()=>{pendingInterviews--})
   })
 }

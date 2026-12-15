@@ -23,7 +23,7 @@ export function WorkspaceModals({
   settings,
   persistence,
   view,
-  setAiDeskTab, setBackendDebates,
+  setAiDeskTab, setBackendDebates,setWatchTab,setReadingTarget,setDomainFilter,savedArticles,
   topicEditor,
   customTopics,
   rightRailCollapsed,
@@ -76,7 +76,7 @@ export function WorkspaceModals({
   | 'settings'
   | 'persistence'
   | 'view'
-  | 'setAiDeskTab' | 'setBackendDebates'
+  | 'setAiDeskTab' | 'setBackendDebates' | 'setWatchTab' | 'setReadingTarget' | 'setDomainFilter' | 'savedArticles'
   | 'topicEditor'
   | 'customTopics'
   | 'rightRailCollapsed'
@@ -200,18 +200,34 @@ export function WorkspaceModals({
               canOpenContrast={activeClusterHasBilingual}
               networkMode={settings.sources.networkMode}
               exiting={commandPalettePresence.exiting}
+              onSelectReading={async (tab,id,url)=>{
+                try{
+                  if(tab==='saved'&&!savedArticles.some(a=>a.url===id)) return showToast('收藏已移除')
+                  const highlight=tab==='highlights' ? (await getPlatformAdapter().highlights.list({articleUrl:url,limit:500})).find(h=>h.id===id) : undefined
+                  if(tab==='highlights'&&!highlight) return showToast('找不到这条批注，原文可能已被清理')
+                  setReadingTarget({id,highlight})
+                  setWatchTab(tab)
+                  navigateView('watchlist')
+                }catch{showToast('无法读取收藏与批注')}
+              }}
               onSelectDebate={async id=>{
                 try{
                   const run=await getPlatformAdapter().backend.getDebateRun(id)
                   const session=run && debateSessionFromRun(run)
                   if(!session || !run) return showToast('研判记录已不可用')
+                  if(!keywordFiltered.visible.some(c=>c.id===run.topicId)) return showToast('专题不可见，请检查网络模式和关键词设置')
+                  setDomainFilter('all')
                   setSelectedClusterId(run.topicId)
                   setBackendDebates(prev=>({...prev,[run.topicId]:session}))
                   setAiDeskTab('debate')
                   navigateView('ai_desk')
                 }catch{showToast('研判记录读取失败')}
               }}
-              onSelectCluster={setSelectedClusterId}
+              onSelectCluster={id=>{
+                if(!keywordFiltered.visible.some(c=>c.id===id)) return showToast('专题已被过滤或清理')
+                setDomainFilter('all')
+                setSelectedClusterId(id)
+              }}
               onSelectSource={(hit) => {
                 if (hit.platform) {
                   openChannelsAt(hit.platform, hit.url, hit.sourceLabel)
