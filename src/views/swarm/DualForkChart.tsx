@@ -1,4 +1,4 @@
-import { useId, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import type { SwarmBacktestPoint } from '@/contracts/swarm'
 import { computeAverageSentiment, resolveStepSnapshot } from '@/lib/swarm-engine'
@@ -130,21 +130,37 @@ export function DualForkChart({
 
   const formatSigned = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
 
-  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (rect.width <= 0 || basePts.length === 0) return
-    const svgX = ((event.clientX - rect.left) / rect.width) * width
-    let nearest = basePts[0]
-    let minDist = Math.abs(svgX - nearest.x)
-    for (const pt of basePts) {
-      const dist = Math.abs(svgX - pt.x)
-      if (dist < minDist) {
-        minDist = dist
-        nearest = pt
+  const basePtsRef = useRef(basePts)
+  useEffect(() => {
+    basePtsRef.current = basePts
+  }, [basePts])
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const handleMove = (event: globalThis.PointerEvent) => {
+      const rect = el.getBoundingClientRect()
+      const points = basePtsRef.current
+      if (rect.width <= 0 || points.length === 0) return
+      const svgX = ((event.clientX - rect.left) / rect.width) * width
+      let nearest = points[0]
+      let minDist = Math.abs(svgX - nearest.x)
+      for (const pt of points) {
+        const dist = Math.abs(svgX - pt.x)
+        if (dist < minDist) {
+          minDist = dist
+          nearest = pt
+        }
       }
+      setHoverHour(nearest.hour)
     }
-    setHoverHour(nearest.hour)
-  }
+    const handleLeave = () => setHoverHour(null)
+    el.addEventListener('pointermove', handleMove)
+    el.addEventListener('pointerleave', handleLeave)
+    return () => {
+      el.removeEventListener('pointermove', handleMove)
+      el.removeEventListener('pointerleave', handleLeave)
+    }
+  }, [containerRef, width])
 
   return (
     <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)]/75 px-4 py-3.5">
@@ -199,10 +215,8 @@ export function DualForkChart({
           height={height}
           viewBox={`0 0 ${width} ${height}`}
           className="block w-full cursor-crosshair overflow-visible"
-          role="img"
+          role="group"
           aria-label="基准趋势与假设条件情绪对比曲线"
-          onPointerMove={handlePointerMove}
-          onPointerLeave={() => setHoverHour(null)}
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
