@@ -59,7 +59,7 @@ xvfb-run -a -s '-screen 0 1600x1000x24' pnpm verify:linux
 
 AppImage 还通过了无 FUSE 环境变量模式的解包启动，应用发起重启后实际观察到新 AppImage 进程和窗口；重启后调试连接未建立，未计为完整交互验收。
 
-虚拟显示验证不代替 GNOME/KDE 原生 Wayland、系统托盘、密钥环或长时间使用实测。
+另外用 Weston 14.0.2 的纯 Wayland 会话启动同一 .deb（无 X11、应用默认参数），验证真实 Wayland 协议、渲染沙箱、离线空态、SQLite v13 完整性、Ctrl+K 与关闭退出 0。这个基础验证不代替 GNOME/KDE 的真实桌面托盘、密钥环或长时间实测。
 
 ## 对外发布前尚需验证
 
