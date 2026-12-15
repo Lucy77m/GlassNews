@@ -203,9 +203,6 @@ export function DualForkChart({
           aria-label="基准趋势与假设条件情绪对比曲线"
           onPointerMove={handlePointerMove}
           onPointerLeave={() => setHoverHour(null)}
-          onClick={() => {
-            if (hoverHour !== null) onSelectHour(hoverHour)
-          }}
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -213,6 +210,26 @@ export function DualForkChart({
               <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.03" />
             </linearGradient>
           </defs>
+
+          <rect
+            x={0}
+            y={0}
+            width={width}
+            height={height}
+            fill="transparent"
+            role="button"
+            tabIndex={-1}
+            aria-label="选择当前预览时刻"
+            onClick={() => {
+              if (hoverHour !== null) onSelectHour(hoverHour)
+            }}
+            onKeyDown={(event) => {
+              if ((event.key === 'Enter' || event.key === ' ') && hoverHour !== null) {
+                event.preventDefault()
+                onSelectHour(hoverHour)
+              }
+            }}
+          />
 
           {[
             { val: 0.5, label: '+0.5' },

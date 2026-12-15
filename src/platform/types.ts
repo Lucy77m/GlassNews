@@ -164,6 +164,8 @@ export interface GlassNewsDesktopBridge {
   swarmDeleteRun?: (runId: string) => Promise<boolean>
   swarmInterviews?: (runId: string, cohortId?: string) => Promise<SwarmInterviewRecord[]>
   swarmInterview?: (input: BackendSwarmInterviewInput) => Promise<BackendSwarmInterviewResult>
+  swarmInterviewAbort?: (runId: string, cohortId: string) => Promise<boolean>
+  swarmInterviewFailedUsage?: (runId: string, cohortId?: string) => Promise<import('../contracts/swarm').SwarmFailedInterviewUsage[]>
   swarmClearInterviews?: (runId: string, cohortId?: string) => Promise<boolean>
   onSwarmEvent?: (callback: (event: SwarmProgressEvent) => void) => () => void
   backendSyncAll?: (options?: BackendSyncAllOptions) => Promise<BackendSyncAllResult>
@@ -363,6 +365,8 @@ export interface PlatformAdapter {
     deleteRun(runId: string): Promise<boolean>
     listInterviews(runId: string, cohortId?: string): Promise<SwarmInterviewRecord[]>
     ask(input: BackendSwarmInterviewInput): Promise<BackendSwarmInterviewResult>
+    abortInterview(runId: string, cohortId: string): Promise<boolean>
+    listFailedInterviewUsage(runId: string, cohortId?: string): Promise<import('../contracts/swarm').SwarmFailedInterviewUsage[]>
     clearInterviews(runId: string, cohortId?: string): Promise<boolean>
     onEvent(callback: (event: SwarmProgressEvent) => void): () => void
   }

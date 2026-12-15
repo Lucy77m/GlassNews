@@ -177,9 +177,22 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
 
     const unsubCapture = desktop.onCaptureSubmitted((raw) => {
       if (!raw || typeof raw !== 'object') return
-      const rec = raw as Partial<CaptureSubmitPayload>
+      const rec = raw as Partial<CaptureSubmitPayload> & {
+        saved?: { clusterId?: unknown; source?: unknown; createdNew?: unknown }
+      }
       if (typeof rec.rawInput !== 'string' || !rec.rawInput.trim()) return
-      handleCaptureSubmit({
+      const saved =
+        rec.saved && typeof rec.saved.clusterId === 'string'
+          ? {
+              clusterId: rec.saved.clusterId,
+              source:
+                rec.saved.source && typeof rec.saved.source === 'object'
+                  ? (rec.saved.source as import('@/contracts/glassnews').SourceItem)
+                  : undefined,
+              createdNew: rec.saved.createdNew === true,
+            }
+          : undefined
+      void handleCaptureSubmit({
         action: rec.action === 'swarm' || rec.action === 'save' ? rec.action : 'debate',
         targetMode: rec.targetMode === 'new' ? 'new' : 'existing',
         clusterId: typeof rec.clusterId === 'string' ? rec.clusterId : undefined,
@@ -188,7 +201,7 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
         domainTheme: rec.domainTheme,
         rawInput: rec.rawInput,
         translateImmediately: Boolean(rec.translateImmediately),
-      })
+      }, saved).catch(() => {})
     })
 
     const unsubNavigate = desktop.onNavigateReviewQueue(() => {

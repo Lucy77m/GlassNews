@@ -10,6 +10,7 @@ import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
 import { GitHubSidebarNav } from '@/views/github/GitHubSidebarNav'
 import { useDesktopWorkspace } from './hooks/useDesktopWorkspace'
+import { submitStandaloneCapture } from '@/lib/capture-standalone'
 import { ActiveViewRouter } from './components/ActiveViewRouter'
 import { WorkspaceModals } from './components/WorkspaceModals'
 
@@ -269,22 +270,16 @@ function CaptureWindowApp() {
       onClose={() => {
         void getPlatformAdapter().desktop?.closeCapture()
       }}
-      onSubmit={(payload) => {
-        const desktop = getPlatformAdapter().desktop
+      onSubmit={async (payload) => {
+        const adapter = getPlatformAdapter()
+        const desktop = adapter.desktop
         if (desktop) {
-          void desktop.submitCapture(payload).then((sent) => {
-            if (!sent) {
-              void desktop.closeCapture()
-              window.location.hash = ''
-              setQuickCaptureOpen(false)
-              handleCaptureSubmit(payload)
-            }
-          })
-        } else {
-          window.location.hash = ''
-          setQuickCaptureOpen(false)
-          handleCaptureSubmit(payload)
+          await submitStandaloneCapture(payload, { backend: adapter.backend, desktop })
+          return
         }
+        window.location.hash = ''
+        setQuickCaptureOpen(false)
+        await handleCaptureSubmit(payload)
       }}
     />
   )

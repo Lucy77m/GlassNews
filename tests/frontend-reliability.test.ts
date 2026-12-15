@@ -291,7 +291,7 @@ describe('frontend reliability regressions', () => {
     expect(app).not.toMatch(/setBackendDebateRuns\(await/)
     expect(app).toMatch(/filter\(\(run\) => run\.topicId !== topicId\)/)
     // 切换专题必须清空过期错误。
-    expect(app).toMatch(/\}, \[activeCluster\?\.id\]\)/)
+    expect(app).toMatch(/\}, \[activeCluster\?\.id, mergeBackendDebateRuns\]\)/)
   })
 
   it('escapes YAML special characters in capsule markdown and keeps comma URLs intact', () => {

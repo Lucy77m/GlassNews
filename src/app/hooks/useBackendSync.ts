@@ -31,6 +31,9 @@ function computeLatestSyncTimestamp(statuses: SourceAdapterStatus[]): string | n
 }
 type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
 
+export const BACKEND_CLUSTER_PAGE_SIZE = 200
+const BACKEND_CLUSTER_MAX_WINDOW = 1000
+
 export function useBackendSync({ settings, isCaptureWindow, view }: {
   settings: DesktopSettings
   isCaptureWindow: boolean
@@ -39,6 +42,9 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const generation = useRef(0)
   const autoSyncedRef = useRef(false)
   const backendRefreshInFlightRef = useRef(false)
+  const clusterLimitRef = useRef(BACKEND_CLUSTER_PAGE_SIZE)
+  const loadingMoreClustersRef = useRef(false)
+  const [hasMoreClusters, setHasMoreClusters] = useState(false)
   const [directoryFeeds, setDirectoryFeeds] = useState<FeedSubscription[]>([])
   const [syncingChannelKey, setSyncingChannelKey] = useState<string | null>(null)
   const [backendClusters, setBackendClusters] = useState<TopicCluster[]>([])
@@ -52,12 +58,18 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       const request = generation.current
       const mode = modeOverride ?? settings.sources.networkMode
       const backend = getPlatformAdapter().backend
+      const limit = Math.min(
+        BACKEND_CLUSTER_MAX_WINDOW,
+        Math.max(BACKEND_CLUSTER_PAGE_SIZE, clusterLimitRef.current),
+      )
       const [items, statuses, adapters] = await Promise.all([
-        backend.listClusters(),
+        backend.listClusters({ offset: 0, limit }),
         backend.getSyncStatus(),
         backend.listAdapterStatuses(mode),
       ])
       if (request !== generation.current) return {items, adapters}
+      clusterLimitRef.current = limit
+      setHasMoreClusters(items.length >= limit && limit < BACKEND_CLUSTER_MAX_WINDOW)
       setBackendClusters(items)
       setBackendSyncStatuses(statuses)
       setAdapterStatuses(adapters)
@@ -67,6 +79,28 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     },
     [settings.sources.networkMode],
   )
+
+  const loadMoreBackendClusters = useCallback(async () => {
+    if (loadingMoreClustersRef.current || clusterLimitRef.current >= BACKEND_CLUSTER_MAX_WINDOW) {
+      return false
+    }
+    loadingMoreClustersRef.current = true
+    try {
+      const nextLimit = Math.min(
+        BACKEND_CLUSTER_MAX_WINDOW,
+        clusterLimitRef.current + BACKEND_CLUSTER_PAGE_SIZE,
+      )
+      const rows = await getPlatformAdapter().backend.listClusters({ offset: 0, limit: nextLimit })
+      clusterLimitRef.current = nextLimit
+      setBackendClusters(rows)
+      setHasMoreClusters(rows.length >= nextLimit && nextLimit < BACKEND_CLUSTER_MAX_WINDOW)
+      return rows.length > 0
+    } catch {
+      return false
+    } finally {
+      loadingMoreClustersRef.current = false
+    }
+  }, [])
 
   const syncAllSources = useCallback(
     async (options?: { silent?: boolean; networkModeOverride?: NetworkMode }) => {
@@ -238,36 +272,30 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     let active = true
     const backend = getPlatformAdapter().backend
     const request = generation.current
-    void backend.listClusters({offset:0,limit:200}).then(async first=>{
-      if (!active || request!==generation.current) return
+    void backend.listClusters({ offset: 0, limit: BACKEND_CLUSTER_PAGE_SIZE }).then((first) => {
+      if (!active || request !== generation.current) return
+      clusterLimitRef.current = BACKEND_CLUSTER_PAGE_SIZE
       setBackendClusters(first)
-      const all = [...first]
-      while (all.length && all.length%200===0) {
-        const rows=await backend.listClusters({offset:all.length,limit:200})
-        if (!active || request!==generation.current) return
-        if (!rows.length) break
-        all.push(...rows)
-      }
+      setHasMoreClusters(
+        first.length >= BACKEND_CLUSTER_PAGE_SIZE && BACKEND_CLUSTER_PAGE_SIZE < BACKEND_CLUSTER_MAX_WINDOW,
+      )
       return Promise.all([
-      all,
-      backend.getSyncStatus(),
-      backend.listAdapterStatuses(settings.sources.networkMode),
-    ])
-      .then(([items, statuses, adapters]) => {
-        if (!active || request!==generation.current) return
-        setBackendClusters(items)
+        backend.getSyncStatus(),
+        backend.listAdapterStatuses(settings.sources.networkMode),
+      ]).then(([statuses, adapters]) => {
+        if (!active || request !== generation.current) return
         setBackendSyncStatuses(statuses)
         setAdapterStatuses(adapters)
         setLastSyncedAt(computeLatestSyncTimestamp(adapters))
 
-        if (items.length === 0 && !isCaptureWindow && !autoSyncedRef.current) {
+        if (first.length === 0 && !isCaptureWindow && !autoSyncedRef.current) {
           autoSyncedRef.current = true
           void syncAllSources({ silent: true })
         }
       })
     }).catch(() => {
-        if (active) showToast('本地信源数据库载入失败，请稍后重试')
-      })
+      if (active) showToast('本地信源数据库载入失败，请稍后重试')
+    })
     return () => {
       active = false
     }
@@ -303,7 +331,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
 
   return {
     directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses,
-    backendSyncing, syncingAdapterId, lastSyncedAt, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
+    backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
     refreshChannel, syncConfiguredFeeds,
   }
 }

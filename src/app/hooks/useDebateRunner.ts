@@ -48,7 +48,7 @@ export function useDebateRunner({ settings, activeCluster }: {
       if(active && !debateInFlightRef.current.has(id)) mergeBackendDebateRuns(id,runs)
     }).catch(()=>{})
     return ()=>{active=false}
-  }, [activeCluster?.id])
+  }, [activeCluster?.id, mergeBackendDebateRuns])
 
   const runActiveDebate = useCallback(async () => {
     if (debateInFlightRef.current.has(topic)) return

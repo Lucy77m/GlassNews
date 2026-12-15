@@ -186,12 +186,20 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
   }, [])
 
   const handleCaptureSubmit = useCallback(
-    async (payload: CaptureSubmitPayload) => {
+    async (
+      payload: CaptureSubmitPayload,
+      saved?: { clusterId: string; source?: SourceItem; createdNew?: boolean },
+    ) => {
       let targetId = ''
       let capturedSource: SourceItem | undefined
-      const createdNew = payload.targetMode === 'new'
+      const createdNew = saved?.createdNew ?? payload.targetMode === 'new'
       const adapter = getPlatformAdapter()
-      if (adapter.runtime === 'electron') {
+      if (saved?.clusterId) {
+        targetId = saved.clusterId
+        capturedSource = saved.source
+        if (createdNew) updateWorkspace(current => setTopicTrackingStatus(current,targetId,'watching'))
+        await refreshBackendState()
+      } else if (adapter.runtime === 'electron') {
         try {
           const result = await adapter.backend.capture({
             rawInput: payload.rawInput, targetMode: payload.targetMode,
@@ -204,8 +212,9 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
           if (createdNew) updateWorkspace(current => setTopicTrackingStatus(current,targetId,'watching'))
           await refreshBackendState()
         } catch (error) {
-          showToast(error instanceof Error ? error.message : '素材保存失败，请重试')
-          return
+          const message = error instanceof Error ? error.message : '素材保存失败，请重试'
+          showToast(message)
+          throw error instanceof Error ? error : new Error(message)
         }
       } else {
         updateWorkspace(current => {

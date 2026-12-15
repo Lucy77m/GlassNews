@@ -250,6 +250,11 @@ interface GlassNewsDesktopApi {
   swarmInterview?: (
     input: import('./contracts/swarm').BackendSwarmInterviewInput,
   ) => Promise<import('./contracts/swarm').BackendSwarmInterviewResult>
+  swarmInterviewAbort?: (runId: string, cohortId: string) => Promise<boolean>
+  swarmInterviewFailedUsage?: (
+    runId: string,
+    cohortId?: string,
+  ) => Promise<import('./contracts/swarm').SwarmFailedInterviewUsage[]>
   swarmClearInterviews?: (runId: string, cohortId?: string) => Promise<boolean>
   onSwarmEvent?: (callback: (event: import('./contracts/swarm').SwarmProgressEvent) => void) => () => void
 }

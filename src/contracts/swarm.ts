@@ -188,8 +188,20 @@ export interface BackendSwarmInterviewResult {
   answer?: string
   citedSourceIds?: string[]
   modelUsed?: string
+  tokensUsed?: number
+  usageEstimated?: boolean
   error?: string
   errorCode?: SwarmErrorCode
+}
+
+export interface SwarmFailedInterviewUsage {
+  id: string
+  runId: string
+  cohortId: string
+  tokensUsed: number
+  usageEstimated: boolean
+  tokenBudget: number
+  createdAt: string
 }
 
 export interface SwarmInterviewRecord {

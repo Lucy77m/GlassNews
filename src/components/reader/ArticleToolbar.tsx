@@ -200,6 +200,7 @@ export function ArticleToolbar({
                       if (res.ok) onToast?.('已保存 Markdown 笔记')
                       else if (!res.canceled && res.error) onToast?.(res.error)
                     })
+                    .catch(() => onToast?.('另存 Markdown 失败，请检查本地笔记库权限'))
                 }}
               >
                 另存为 .md
@@ -241,6 +242,7 @@ export function ArticleToolbar({
                         onToast?.(res.error)
                       }
                     })
+                    .catch(() => onToast?.('写入本地笔记库失败，请重试'))
                 }}
               >
                 写入本地笔记库

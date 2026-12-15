@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import { readStoredSettings } from '../settings-service'
 import { runSwarm } from '../backend/swarm-runner'
-import { askSwarmInterview } from '../backend/swarm-interview'
+import { askSwarmInterview, listFailedInterviewUsage } from '../backend/swarm-interview'
 import { resolveStoredSwarmProvider } from '../backend/swarm-provider'
 import {
   deleteSwarmRun,
@@ -88,6 +88,8 @@ function broadcast(event: SwarmProgressEvent): void {
 const controllers = new Map<string, AbortController>()
 
 let pendingInterviews=0
+const interviewControllers = new Map<string, AbortController>()
+const interviewKey = (runId: string, cohortId: string) => `${runId}:${cohortId}`
 export function hasActiveInterview(){return pendingInterviews>0}
 export function registerSwarmIpc(_ctx: MainIpcContext): void {
   ipcMain.handle('swarm:run', async (_event, raw: unknown) => {
@@ -190,6 +192,9 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
       }
     }
     const stepHour = Number(record.stepHour)
+    const key = interviewKey(runId, cohortId)
+    const controller = new AbortController()
+    interviewControllers.set(key, controller)
     pendingInterviews++
     return askSwarmInterview({
       previewOnly:record.previewOnly===true,
@@ -203,6 +208,28 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
       baseUrl: provider.baseUrl,
       model,
       kind: provider.kind,
-    }, {tokenBudget: Math.min(8000,Math.max(2000,Math.round(Number(asRecord(asRecord(readStoredSettings())?.byok)?.interviewTokenBudget)||4000)))}).finally(()=>{pendingInterviews--})
+    }, {
+      signal: controller.signal,
+      tokenBudget: Math.min(8000,Math.max(2000,Math.round(Number(asRecord(asRecord(readStoredSettings())?.byok)?.interviewTokenBudget)||4000))),
+    }).finally(()=>{
+      pendingInterviews--
+      if (interviewControllers.get(key) === controller) interviewControllers.delete(key)
+    })
+  })
+
+  ipcMain.handle('swarm:interview-abort', (_event, runId?: unknown, cohortId?: unknown) => {
+    const id = str(runId, 120)
+    const cohort = str(cohortId, 80)
+    if (!id || !cohort) return false
+    const controller = interviewControllers.get(interviewKey(id, cohort))
+    if (!controller) return false
+    controller.abort()
+    return true
+  })
+
+  ipcMain.handle('swarm:interview-failed-usage', (_event, runId?: unknown, cohortId?: unknown) => {
+    const id = str(runId, 120)
+    if (!id) return []
+    return listFailedInterviewUsage(id, str(cohortId, 80) || undefined)
   })
 }

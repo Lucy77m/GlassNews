@@ -132,7 +132,11 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   const swarmRunner = useSwarmRunner({ settings, cluster: activeCluster, credentials })
 
   const historyId=drawer?.kind==='changelog'?drawer.clusterId:activeCluster?.id
-  const {backendSnapshots,backendChanges}=useTopicHistory(historyId,view==='watchlist',backendClusters)
+  const watchedTopicIds = useMemo(
+    () => Object.entries(workspace.trackings).filter(([, item]) => item.status === 'watching').map(([topicId]) => topicId),
+    [workspace.trackings],
+  )
+  const {backendSnapshots,backendChanges}=useTopicHistory(historyId,view==='watchlist',backendClusters,watchedTopicIds)
   const visibleSnapshots = useMemo<TopicSnapshot[]>(
     () => [
       ...workspace.snapshots,

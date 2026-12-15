@@ -99,6 +99,18 @@ export function debateSessionFromResult(result: BackendDebateResult): DebateSess
   })
 }
 
+/** 按专题增量合并运行历史：只替换该专题记录并按时间倒序，绝不吞掉其它专题结果。 */
+export function mergeDebateRunsForTopic(
+  current: BackendDebateRun[],
+  topicId: string,
+  runs: BackendDebateRun[],
+): BackendDebateRun[] {
+  const others = current.filter((run) => run.topicId !== topicId)
+  return [...runs, ...others].sort(
+    (a, b) => (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0),
+  )
+}
+
 export function debateSessionFromRun(run: BackendDebateRun): DebateSession | null {
   if (run.status !== 'completed' || !run.output) return null
   return debateSessionFromOutput(run.output, {

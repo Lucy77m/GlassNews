@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Send, Trash2, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SwarmCohortSnapshot, TopicCluster } from '@/contracts/glassnews'
-import type { SwarmInterviewRecord } from '@/contracts/swarm'
+import type { SwarmFailedInterviewUsage, SwarmInterviewRecord } from '@/contracts/swarm'
 import { resolveSwarmSlot } from '@/lib/swarm-engine'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
@@ -56,12 +56,16 @@ export function InterviewDrawer({
     return ()=>{live=false;clearTimeout(timer)}
   },[cluster.id,runId,cohort.id,question,stepHour,variables,slot.ready,slot.providerId,slot.baseUrl,slot.model,slot.kind])
   const [history, setHistory] = useState<SwarmInterviewRecord[]>([])
+  const [failedUsage, setFailedUsage] = useState<SwarmFailedInterviewUsage[]>([])
   const [asking, setAsking] = useState(false)
+  const [canceling, setCanceling] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const askSeqRef = useRef(0)
 
   const reload = useCallback(async () => {
     if (!runId) {
       setHistory([])
+      setFailedUsage([])
       return
     }
     try {
@@ -70,11 +74,30 @@ export function InterviewDrawer({
     } catch {
       setHistory([])
     }
+    try {
+      const usage = await getPlatformAdapter().swarm.listFailedInterviewUsage(runId, cohort.id)
+      setFailedUsage(usage)
+    } catch {
+      setFailedUsage([])
+    }
   }, [cohort.id, runId])
 
   useEffect(() => {
     void reload()
   }, [reload])
+
+  const cancelInterview = async () => {
+    if (!runId || !asking || canceling) return
+    setCanceling(true)
+    try {
+      const aborted = await getPlatformAdapter().swarm.abortInterview(runId, cohort.id)
+      if (!aborted) setError('当前没有可取消的访谈请求')
+    } catch {
+      setError('取消访谈失败，请稍后重试')
+    } finally {
+      setCanceling(false)
+    }
+  }
 
   const submitQuestion = async (raw?: string) => {
     const trimmed = (raw ?? question).trim()
@@ -87,7 +110,10 @@ export function InterviewDrawer({
       setError(slot.reason ?? '访谈需要可用的模型服务，请先在「设置 → 模型配置」启用')
       return
     }
+    const seq = askSeqRef.current + 1
+    askSeqRef.current = seq
     setAsking(true)
+    setCanceling(false)
     setError(null)
     try {
       const result = await getPlatformAdapter().swarm.ask({
@@ -102,16 +128,24 @@ export function InterviewDrawer({
         model: slot.model,
         kind: slot.kind,
       })
+      if (askSeqRef.current !== seq) return
       if (!result.ok) {
         setError(result.error ?? '访谈请求失败')
+        await reload()
         return
       }
       setQuestion('')
       await reload()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : '访谈请求失败')
+      if (askSeqRef.current === seq) {
+        setError(caught instanceof Error ? caught.message : '访谈请求失败')
+        await reload()
+      }
     } finally {
-      setAsking(false)
+      if (askSeqRef.current === seq) {
+        setAsking(false)
+        setCanceling(false)
+      }
     }
   }
 
@@ -254,9 +288,19 @@ export function InterviewDrawer({
           )}
 
           {asking && (
-            <p className="gn-meta text-[var(--accent)]" role="status">
-              正在以该群体视角生成回答…
-            </p>
+            <div className="flex items-center justify-between gap-2" role="status">
+              <p className="gn-meta text-[var(--accent)]">
+                {canceling ? '正在取消访谈…' : '正在以该群体视角生成回答…'}
+              </p>
+              <button
+                type="button"
+                disabled={canceling}
+                onClick={() => void cancelInterview()}
+                className="gn-meta cursor-pointer rounded-full border border-[var(--rule)] px-2.5 py-1 text-[var(--vermilion)] transition-colors hover:border-[var(--vermilion)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                取消访谈
+              </button>
+            </div>
           )}
           {error && (
             <p className="gn-meta text-[var(--vermilion)]" role="alert">
@@ -265,6 +309,12 @@ export function InterviewDrawer({
           )}
         </div>
 
+        {failedUsage.length > 0 && (
+          <p className="gn-meta px-6 pb-2 text-[var(--ink-subtle)]" role="status">
+            该群体已记录 {failedUsage.length} 次失败/越界请求，共消耗 {failedUsage.reduce((sum, item) => sum + item.tokensUsed, 0)} tokens
+            {failedUsage.some((item) => item.usageEstimated) ? '（含估算）' : ''}
+          </p>
+        )}
         <p className="gn-meta px-6">{slot.model} · 提示词约 {promptEstimate??"…"} tokens · 本次独立预算 {settings.byok.interviewTokenBudget} tokens，实际用量可能超出估算</p>
         <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-6 py-3.5">
           <div className="flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5 focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-focus-ring)]">

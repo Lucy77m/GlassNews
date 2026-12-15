@@ -29,7 +29,7 @@ type CapturePanelProps = {
   defaultClusterId: string
   exiting?: boolean
   onClose: () => void
-  onSubmit: (payload: CaptureSubmitPayload) => void
+  onSubmit: (payload: CaptureSubmitPayload) => void | Promise<void>
 }
 
 function CapturePanel({
@@ -89,19 +89,27 @@ function CapturePanel({
   }
 
   const [submitting,setSubmitting]=useState(false)
+  const [submitError,setSubmitError]=useState('')
   const submitWithAction = async (action: CapturePayload['action']) => {
     const trimmed = value.trim()
     if (!trimmed || submitting) return
     setSubmitting(true)
-    try{ await onSubmit({
-      action,
-      targetMode,
-      clusterId: targetMode === 'existing' ? selectedClusterId || clusters[0]?.id : undefined,
-      newTopicHeadline: targetMode === 'new' ? newHeadline.trim() || undefined : undefined,
-      domainTheme: targetMode === 'new' ? domainTheme : undefined,
-      rawInput: trimmed,
-      translateImmediately: Boolean(detectedForeignLang && translateImmediately),
-    }) }finally{setSubmitting(false)}
+    setSubmitError('')
+    try{
+      await onSubmit({
+        action,
+        targetMode,
+        clusterId: targetMode === 'existing' ? selectedClusterId || clusters[0]?.id : undefined,
+        newTopicHeadline: targetMode === 'new' ? newHeadline.trim() || undefined : undefined,
+        domainTheme: targetMode === 'new' ? domainTheme : undefined,
+        rawInput: trimmed,
+        translateImmediately: Boolean(detectedForeignLang && translateImmediately),
+      })
+      setValue('')
+      setNewHeadline('')
+    }catch(error){
+      setSubmitError(error instanceof Error ? error.message : '提交失败，请检查后重试')
+    }finally{setSubmitting(false)}
   }
 
   return (
@@ -274,6 +282,12 @@ function CapturePanel({
         )}
         </div>
 
+        {submitError && (
+          <p role="alert" className="gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--vermilion)] bg-[var(--surface)] px-3 py-2 text-[var(--vermilion)]">
+            {submitError}（输入已保留，可直接修改后重试）
+          </p>
+        )}
+
         <div className="mt-5 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--rule)] pt-4">
           <EditorialButton variant="ghost" size="md" onClick={onClose}>
             取消
@@ -335,7 +349,7 @@ export function QuickCaptureModal({
   defaultClusterId: string
   exiting?: boolean
   onClose: () => void
-  onSubmit: (payload: CaptureSubmitPayload) => void
+  onSubmit: (payload: CaptureSubmitPayload) => void | Promise<void>
 }) {
   return (
     <div
@@ -382,7 +396,7 @@ export function CaptureWindowView({
   clusters: TopicCluster[]
   defaultClusterId: string
   onClose: () => void
-  onSubmit: (payload: CaptureSubmitPayload) => void
+  onSubmit: (payload: CaptureSubmitPayload) => void | Promise<void>
 }) {
   return (
     <div className="capture-shell">

@@ -3,6 +3,7 @@ import type {
   BackendSwarmInterviewInput,
   BackendSwarmInterviewResult,
   SwarmErrorCode,
+  SwarmFailedInterviewUsage,
   SwarmInterviewRecord,
 } from '../../src/contracts/swarm'
 import { readDecryptedCredential } from '../settings-service'
@@ -100,30 +101,34 @@ export async function askSwarmInterview(
     secret,{maxOutputTokens:remaining,signal:options.signal},
   )
   if (!call.ok) {
-    const code: SwarmErrorCode =
-      call.errorCode === 'provider_timeout' || call.errorCode === 'provider_request'
+    const code: SwarmErrorCode = call.aborted
+      ? 'aborted'
+      : call.errorCode === 'provider_timeout' || call.errorCode === 'provider_request'
         ? call.errorCode
         : 'provider_request'
-    return { ok: false, errorCode: code, error: call.error }
+    return { ok: false, errorCode: code, error: call.aborted ? '访谈已取消' : call.error }
   }
 
   let parsed: { answer: string; citedSourceIds: string[] }
   try {
     parsed = parseSwarmInterview(call.text, allowedSourceIds)
   } catch (error) {
-    db().prepare('INSERT INTO interview_failed_usage VALUES (?,?,?,?,?,?,?)')
-      .run(crypto.randomUUID(),input.runId,input.cohortId,call.usage.totalTokens,call.usage.estimated?1:0,tokenBudget,new Date().toISOString())
+    recordFailedInterviewUsage(input, call.usage.totalTokens, call.usage.estimated, tokenBudget)
     if (error instanceof SwarmParseError && error.message === 'invalid_citation') {
       return {
         ok: false,
         errorCode: 'invalid_citation',
         error: '模型引用了当前议题之外的信源，已拒绝该回答',
+        tokensUsed: call.usage.totalTokens,
+        usageEstimated: call.usage.estimated,
       }
     }
     return {
       ok: false,
       errorCode: 'invalid_json',
       error: error instanceof Error ? `访谈输出未通过校验：${error.message}` : '访谈输出无效',
+      tokensUsed: call.usage.totalTokens,
+      usageEstimated: call.usage.estimated,
     }
   }
 
@@ -148,9 +153,47 @@ export async function askSwarmInterview(
     answer: record.answer,
     citedSourceIds: record.citedSourceIds,
     modelUsed: input.model,
+    tokensUsed: call.usage.totalTokens,
+    usageEstimated: call.usage.estimated,
   }
+}
+
+function recordFailedInterviewUsage(
+  input: BackendSwarmInterviewInput,
+  tokensUsed: number,
+  usageEstimated: boolean,
+  tokenBudget: number,
+): void {
+  db().prepare('INSERT INTO interview_failed_usage VALUES (?,?,?,?,?,?,?)')
+    .run(
+      crypto.randomUUID(),
+      input.runId,
+      input.cohortId,
+      Math.max(0, Math.round(tokensUsed)),
+      usageEstimated ? 1 : 0,
+      tokenBudget,
+      new Date().toISOString(),
+    )
 }
 
 export function listInterviews(runId: string, cohortId?: string): SwarmInterviewRecord[] {
   return listSwarmInterviews(runId, cohortId)
+}
+
+export function listFailedInterviewUsage(
+  runId: string,
+  cohortId?: string,
+): SwarmFailedInterviewUsage[] {
+  const rows = (cohortId
+    ? db().prepare('SELECT * FROM interview_failed_usage WHERE run_id = ? AND cohort_id = ? ORDER BY created_at ASC, id ASC').all(runId, cohortId)
+    : db().prepare('SELECT * FROM interview_failed_usage WHERE run_id = ? ORDER BY created_at ASC, id ASC').all(runId)) as Array<Record<string, unknown>>
+  return rows.map((row) => ({
+    id: String(row.id),
+    runId: String(row.run_id),
+    cohortId: String(row.cohort_id ?? ''),
+    tokensUsed: Number(row.tokens ?? 0),
+    usageEstimated: Number(row.estimated ?? 0) === 1,
+    tokenBudget: Number(row.budget ?? 0),
+    createdAt: String(row.created_at ?? ''),
+  }))
 }

@@ -117,6 +117,7 @@ async function fetchFeed(
     if (!entries.length) throw new Error('未解析到 RSS/Atom 条目')
     return savePublisherBatch(() => {
       let imported = 0
+      let updated = 0
       const affected = new Set<string>()
       const nowIso = new Date().toISOString()
       const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
@@ -130,8 +131,9 @@ async function fetchFeed(
           candidates,
         )
         database.prepare('INSERT OR IGNORE INTO feed_sources VALUES (?,?)').run(String(state?.id ?? feedId),result.sourceId)
-        affected.add(result.topicId)
         if (result.inserted) imported += 1
+        else if (result.changed) updated += 1
+        if (result.inserted || result.changed) affected.add(result.topicId)
       }
       for (const topicId of affected) {
         updateMetrics(topicId)
@@ -140,7 +142,7 @@ async function fetchFeed(
       recordSourceHealth(target, telemetry)
       database.prepare('UPDATE feeds SET title = COALESCE(?, title), etag = ?, last_modified = ? WHERE url = ?')
         .run(meta?.sourceLabel ?? null, response.etag ?? null, response.lastModified ?? null, canonical)
-      return { ...empty(), ...telemetry, imported, updated: entries.length - imported }
+      return { ...empty(), ...telemetry, imported, updated }
     })
   } catch (error) {
     if (options.batch) options.batch.current = undefined
@@ -227,6 +229,7 @@ async function fetchAdapter(
 
     return savePublisherBatch(() => {
       let imported = 0
+      let updated = 0
       const affectedTopics = new Set<string>()
       const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
       db().prepare('DELETE FROM current_board WHERE platform=?').run(adapter.id)
@@ -248,8 +251,9 @@ async function fetchAdapter(
           candidates,
         )
         db().prepare('INSERT OR REPLACE INTO current_board VALUES (?,?,?)').run(adapter.id,saved.sourceId,nowIso)
-        affectedTopics.add(saved.topicId)
         if (saved.inserted) imported += 1
+        else if (saved.changed) updated += 1
+        if (saved.inserted || saved.changed) affectedTopics.add(saved.topicId)
       }
 
       for (const topicId of affectedTopics) {
@@ -263,7 +267,7 @@ async function fetchAdapter(
       db().prepare('UPDATE source_adapters_state SET item_count = ? WHERE adapter_id = ?')
         .run(rawItems.length, adapterId)
       return {
-        ...telemetry, adapterId, imported, updated: Math.max(0, rawItems.length - imported),
+        ...telemetry, adapterId, imported, updated,
         itemCount: rawItems.length, durationMs,
       }
     })

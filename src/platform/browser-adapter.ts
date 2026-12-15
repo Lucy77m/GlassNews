@@ -702,6 +702,8 @@ export function createBrowserPlatformAdapter(
           error: '浏览器预览模式不提供模拟群体访谈，请使用桌面客户端。',
         }
       },
+      async abortInterview(): Promise<boolean> { return false },
+      async listFailedInterviewUsage(): Promise<never[]> { return [] },
       async clearInterviews(): Promise<boolean> { return false },
       onEvent(): () => void { return () => {} },
     },

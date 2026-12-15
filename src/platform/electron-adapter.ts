@@ -499,6 +499,16 @@ export function createElectronPlatformAdapter(
           ? desktopApi.swarmInterview(input)
           : { ok: false, errorCode: 'unsupported', error: '当前运行环境未启用模拟群体访谈' }
       },
+      async abortInterview(runId: string, cohortId: string): Promise<boolean> {
+        return desktopApi.swarmInterviewAbort
+          ? desktopApi.swarmInterviewAbort(runId, cohortId)
+          : false
+      },
+      async listFailedInterviewUsage(runId: string, cohortId?: string) {
+        return desktopApi.swarmInterviewFailedUsage
+          ? desktopApi.swarmInterviewFailedUsage(runId, cohortId)
+          : []
+      },
       async clearInterviews(runId: string, cohortId?: string): Promise<boolean> {
         return desktopApi.swarmClearInterviews
           ? desktopApi.swarmClearInterviews(runId, cohortId)

@@ -177,6 +177,8 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   swarmInterviews: (runId: string, cohortId?: string) =>
     ipcRenderer.invoke('swarm:interviews', runId, cohortId),
   swarmInterview: (input: unknown) => ipcRenderer.invoke('swarm:interview', input),
+  swarmInterviewAbort: (runId: string, cohortId: string) => ipcRenderer.invoke('swarm:interview-abort', runId, cohortId),
+  swarmInterviewFailedUsage: (runId: string, cohortId?: string) => ipcRenderer.invoke('swarm:interview-failed-usage', runId, cohortId),
   swarmClearInterviews: (runId: string, cohortId?: string) =>
     ipcRenderer.invoke('swarm:interviews-clear', runId, cohortId),
   onSwarmEvent: (callback: (event: unknown) => void) => {

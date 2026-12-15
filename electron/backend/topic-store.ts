@@ -108,7 +108,7 @@ export function saveSource(
   stableDedupe = false,
   sensitivity = 0.24,
   batch?: MatchCandidates,
-): { inserted: boolean; topicId: string; sourceId: string } {
+): { inserted: boolean; changed: boolean; topicId: string; sourceId: string } {
   const database = db()
   const label = source.sourceLabel || getAdapterById(source.platform)?.label
   const tagsJson = JSON.stringify(detectCultureSubtags(source.title + ' ' + source.excerpt, label))
@@ -119,12 +119,32 @@ export function saveSource(
   const contentHash = stableDedupe
     ? hash(`${source.platform}|${source.id}|${source.url}|${source.title}`)
     : hash(`${source.url}|${source.title}|${source.publishedAt}|${source.excerpt}`)
+  const existingColumns = 'id, source_label, culture_tags_json, excerpt, engagement_score, source_rank, heat_raw, category, is_ai_related, ai_tags_json, network_tier, published_at'
   const existing =
-    (database.prepare('SELECT id FROM sources WHERE content_hash = ?').get(contentHash) as DbRow | undefined) ??
-    (database.prepare('SELECT id FROM sources WHERE id = ?').get(source.id) as DbRow | undefined)
+    (database.prepare(`SELECT ${existingColumns} FROM sources WHERE content_hash = ?`).get(contentHash) as DbRow | undefined) ??
+    (database.prepare(`SELECT ${existingColumns} FROM sources WHERE id = ?`).get(source.id) as DbRow | undefined)
 
   const existingId = existing ? String(existing.id) : null
   const effectiveSourceId = existingId ?? source.id
+  const nextLabel = label ?? null
+  const nextCategory = source.category ?? (existing?.category == null ? null : String(existing.category))
+  const nextNetworkTier = source.networkTier ?? (existing?.network_tier == null ? null : String(existing.network_tier))
+  const nextPublishedAt = rssPublished ?? (existing?.published_at == null ? null : String(existing.published_at))
+  const nullishText = (value: unknown) => (value == null ? null : String(value))
+  const nullableNumber = (value: unknown) => (value == null ? null : Number(value))
+  const changed = Boolean(existing) && (
+    nullishText(existing?.source_label) !== nextLabel ||
+    nullishText(existing?.culture_tags_json) !== tagsJson ||
+    String(existing?.excerpt ?? '') !== String(source.excerpt ?? '') ||
+    Number(existing?.engagement_score ?? 0) !== Number(source.engagementScore ?? 0) ||
+    nullableNumber(existing?.source_rank) !== (source.sourceRank ?? null) ||
+    nullishText(existing?.heat_raw) !== (source.heatRaw ?? null) ||
+    nullishText(existing?.category) !== nextCategory ||
+    Number(existing?.is_ai_related ?? 0) !== (source.isAiRelated ? 1 : 0) ||
+    nullishText(existing?.ai_tags_json) !== JSON.stringify(source.aiTags ?? []) ||
+    nullishText(existing?.network_tier) !== nextNetworkTier ||
+    nullishText(existing?.published_at) !== nextPublishedAt
+  )
 
   const existingTopicLink = existingId
     ? (database
@@ -140,27 +160,33 @@ export function saveSource(
         : ensureTopicForSource(source, sensitivity, batch ?? loadMatchCandidates())
 
   if (existingId) {
-    database
-      .prepare(
-        `UPDATE sources
-         SET source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?, published_at = COALESCE(?, published_at)
-         WHERE id = ?`,
-      )
-      .run(
-        label ?? null, tagsJson,
-        source.excerpt,
-        source.capturedAt ?? new Date().toISOString(),
-        source.engagementScore,
-        source.sourceRank ?? null,
-        source.heatRaw ?? null,
-        source.category ?? null,
-        source.isAiRelated ? 1 : 0,
-        JSON.stringify(source.aiTags ?? []),
-        source.networkTier ?? null,
-        JSON.stringify(rawPayload),
-        rssPublished,
-        existingId,
-      )
+    if (changed) {
+      database
+        .prepare(
+          `UPDATE sources
+           SET source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?, published_at = COALESCE(?, published_at)
+           WHERE id = ?`,
+        )
+        .run(
+          nextLabel, tagsJson,
+          source.excerpt,
+          source.capturedAt ?? new Date().toISOString(),
+          source.engagementScore,
+          source.sourceRank ?? null,
+          source.heatRaw ?? null,
+          source.category ?? null,
+          source.isAiRelated ? 1 : 0,
+          JSON.stringify(source.aiTags ?? []),
+          source.networkTier ?? null,
+          JSON.stringify(rawPayload),
+          rssPublished,
+          existingId,
+        )
+    } else {
+      database
+        .prepare('UPDATE sources SET captured_at = ? WHERE id = ?')
+        .run(source.capturedAt ?? new Date().toISOString(), existingId)
+    }
   } else {
     database
       .prepare(
@@ -199,7 +225,7 @@ export function saveSource(
     .run(topicId, effectiveSourceId)
 
   batch?.appendSource(topicId, clusterMatchSource(source))
-  return { inserted: !existingId, topicId, sourceId: effectiveSourceId }
+  return { inserted: !existingId, changed, topicId, sourceId: effectiveSourceId }
 }
 
 const SHORT_HEADLINE_PLATFORMS = new Set(['weibo', 'douyin', 'baidu', 'googletrends'])
