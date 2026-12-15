@@ -89,3 +89,8 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline
         env:
           GLASSNEWS_TEST_EXE: release/linux-unpacked/glassnews
+
+      - name: Verify Linux can close during the initial refresh
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline --quick-close
+        env:
+          GLASSNEWS_TEST_EXE: release/linux-unpacked/glassnews
