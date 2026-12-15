@@ -1,4 +1,4 @@
-param([string]$Package = 'artifacts/r11/final/GlassNews-Portable-0.1.0-x64.exe')
+param([string]$Package = 'release/GlassNews-Portable-0.1.0-x64.exe')
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $Package).Path
 $dir = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('gn-portable-'+[guid]::NewGuid()))).FullName
@@ -46,7 +46,8 @@ foreach($round in 1,2){
   $report+=@{round=$round; version=$result.version; liveSources=$result.count; integrity=$result.integrity; retained=$result.retained; exit=$wrapper.ExitCode}
   Write-Output "PASS Portable round $round, SQLite $($result.version), sources $($result.count), exit $($wrapper.ExitCode)"
 }
-$report|ConvertTo-Json|Set-Content -Encoding utf8 artifacts/r11/packaged-report.json
+New-Item -ItemType Directory -Path 'artifacts/reports' -Force | Out-Null
+$report|ConvertTo-Json|Set-Content -Encoding utf8 artifacts/reports/packaged-report.json
 if(([IO.Path]::GetDirectoryName($dir) -eq [IO.Path]::GetTempPath().TrimEnd('\')) -and ([IO.Path]::GetFileName($dir) -match '^gn-portable-[a-f0-9-]{36}$')){
   Remove-Item -LiteralPath $dir -Recurse -Force
 }

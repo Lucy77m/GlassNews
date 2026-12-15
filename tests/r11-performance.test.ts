@@ -35,8 +35,8 @@ const metrics={goal,bytes:Buffer.byteLength(JSON.stringify(page())),list:measure
   incremental:measure(()=>{db.exec("UPDATE sources SET title=title||'x' WHERE id IN (SELECT id FROM sources LIMIT 100)");refreshPendingIndex(db)})}
 report.push(metrics)
 }
-mkdirSync('artifacts/r11',{recursive:true})
-writeFileSync('artifacts/r11/performance-report.json',JSON.stringify(report,null,2))
+mkdirSync('artifacts/reports',{recursive:true})
+writeFileSync('artifacts/reports/performance-report.json',JSON.stringify(report,null,2))
 for(const m of report){
   expect(m.bytes).toBeLessThanOrEqual(2000000)
   expect(m.list.p95).toBeLessThanOrEqual(100)

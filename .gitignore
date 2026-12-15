@@ -25,14 +25,9 @@ release/
 *.local
 *.tsbuildinfo
 
-# Reviewable local artifacts
-artifacts/*
-!artifacts/r5-sources-v2-probe.json
-!artifacts/r5-sources-v2-probe.md
-artifacts/*.log
-artifacts/*-desktop-verify.json
+# Local-only build artifacts / reports
+artifacts/
 dist-mobile/
-.gn-backup/
 .workbuddy/
 .playwright-mcp/
 glassnews-*.png

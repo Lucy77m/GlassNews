@@ -1,10 +1,10 @@
 import {createRequire} from 'node:module'
-import {readFileSync,writeFileSync,statSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync,statSync} from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 const require=createRequire(import.meta.url)
 const asar=require('@electron/asar')
-const root=process.argv[2]??'artifacts/r11/final'
+const root=process.argv[2]??'release'
 const resources=join(root,'win-unpacked','resources')
 const archive=join(resources,'app.asar')
 const entries=asar.listPackage(archive).map(p=>p.replaceAll('\\','/').replace(/^\//,''))
@@ -26,6 +26,7 @@ const hashes=Object.fromEntries(['Setup','Portable'].map(kind=>{
 }))
 const metadata=packed.filter(p=>!p.name).map(p=>p.path)
 const unknown=packed.filter(p=>p.name&&!p.license)
-writeFileSync('artifacts/r11/dependency-notices-report.json',JSON.stringify({direct,packed,metadata,unknown,fonts,sizes,hashes},null,2))
+mkdirSync('artifacts/reports',{recursive:true})
+writeFileSync('artifacts/reports/dependency-notices-report.json',JSON.stringify({direct,packed,metadata,unknown,fonts,sizes,hashes},null,2))
 console.log({direct:direct.length,packed:packed.length-metadata.length,unknown,fonts,licenses:[...new Set(packed.filter(p=>p.name).map(p=>p.license))]})
 if(!fonts||Object.values(sizes).some(size=>size<=0))process.exitCode=1

@@ -6,7 +6,7 @@ import {join} from 'node:path'
 test('desktop bridge, v13, capture, immediate search and relaunch',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'gn-r11-e2e-'))
   const executablePath=process.env.GLASSNEWS_TEST_EXE
-  if(executablePath) copyFileSync('artifacts/r11/fixture-v12.sqlite',join(dir,'glassnews.db'))
+  if(executablePath) copyFileSync('artifacts/e2e/fixture-v12.sqlite',join(dir,'glassnews.db'))
   let id=''
   try {
     for(const first of [true,false]) {

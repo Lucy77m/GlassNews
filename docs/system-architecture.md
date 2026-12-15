@@ -169,12 +169,12 @@ export interface ArticleDocument {
 * 可选 PAT 走既有 `credentials` IPC（`providerId = 'github-pat'`，`safeStorage` 加密），仅用于提升 Search 配额，缺失时全部功能仍可免费使用。
 * `backend:github` 区分榜单与搜索缓存、仓库资料、README、Releases 和本地追踪请求。仓库公开页面补齐 Fork、License 等元数据，追踪刷新使用真实 Star 值与 Atom 版本记录。结构化 AI 速览由用户手动触发，使用已配置的报告模型，并随对应 README 缓存保存。
 
-## R11 现行目标
+## R11 收口基线（SQLite v13 / 备份 v4 / 身份与证据）
 
-Stage R11 · 桌面可靠性收口
+R11 在基线 639bb8d 完成桌面可靠性收口并转入 [R12 发版前收尾](../plans/CURRENT.md)：
 
-基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
-
-SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。
-
-v13 使用 feed_sources 保存订阅归属，current_board 保存最近成功榜单，briefing_article_refs 保存自动缓存引用，topic_identity_map 保存快捕映射。index_pending 随数据库事务记录变动，查询前补齐搜索文档。工作台优先读取 SQLite。备份还原前需刷写保存队列、预检、确认并创建回滚副本。历史版本缺失的新闻证据无法凭空补全。
+- **SQLite v13**：`feed_sources` 保存订阅归属，`current_board` 保存最近成功榜单，`briefing_article_refs` 保存自动缓存引用，`topic_identity_map` 保存快捕映射，`index_pending` 随数据库事务记录变动并在查询前补齐搜索文档，`interview_failed_usage` 记录失败/越界访谈用量。工作台优先读取 SQLite。
+- **关联证据备份 v4**（兼容读取 v1–v3）：仅存 ID 无法回溯关联证据；v4 替换工作台同时保留新闻、合并证据并按映射处理冲突，查询失败即停止而不是静默返回空数组。还原前需刷写保存队列、预检、确认并创建回滚副本；历史版本缺失的新闻证据无法凭空补全。
+- **主题身份与决策（吸收 docs/adr/r11-identity.md）**：双端各自分配 ID 造成悬空引用；桌面包统一由主进程分配专题身份，旧记录只合并唯一匹配，歧义保留人工处理，复制或迁移时验证引用与重复关系。
+- **核心术语基线**：专题身份由主进程分配；关联证据包括来源、引用和历史；手动快照兼容 `manual_save` 与 `manual` 两种旧标识；离线固定由用户主动发起，晨报缓存随最后一份关联晨报到期；成功同步至少有一源成功或确认未变化；合成推演内容必须显式标记为「模拟推演 · 非真实发言」。
+- **闭环验证与延后项**：详见 [R0–R11 历史总归档](../plans/archive/HISTORY_R0_R11.md)。大模块拆分、React Doctor 非错误风格告警、容量压测实验、四纸面全键盘焦点矩阵、正式签名与升级卸载矩阵延后至 v0.1.x；`src/mobile/` 持续冻结。

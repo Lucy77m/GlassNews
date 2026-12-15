@@ -15,7 +15,6 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "verify:ai": "vitest run --config vitest.verify.config.ts",
     "verify:desktop": "node scripts/verify-desktop-acceptance.mjs",
     "verify:r7": "node scripts/verify-r7-desktop.mjs",
     "verify:r9": "node scripts/verify-r9-desktop.mjs",

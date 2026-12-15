@@ -125,8 +125,8 @@ it('exports a synthetic v12 profile for the isolated packaged upgrade',()=>{
     const url='https://example.org/r11-fixture'
     db.prepare("INSERT INTO article_cache(url_hash,url,title,blocks_json,plain_text,status,content_source,fetched_at,offline_pinned) VALUES(?,?,'验收样文',?,?,'ok','readability',?,1)")
       .run(createHash('sha256').update(url).digest('hex').slice(0,24),url,JSON.stringify([{type:'paragraph',text:'R11 离线正文'}]),'R11 离线正文',new Date().toISOString())
-    mkdirSync('artifacts/r11',{recursive:true})
-    const path='artifacts/r11/fixture-v12.sqlite'
+    mkdirSync('artifacts/e2e',{recursive:true})
+    const path='artifacts/e2e/fixture-v12.sqlite'
     rmSync(path,{force:true})
     db.prepare('VACUUM INTO ?').run(path)
   }finally{db.close()}

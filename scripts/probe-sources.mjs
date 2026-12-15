@@ -91,6 +91,6 @@ else {
 if (rows.some((row) => row.enabled && !row.pass)) process.exitCode = 1
 if (values['write-lock']) {
   if (rows.some((row) => !row.pass)) throw new Error('Current catalog includes a failed source; lock left intact')
-  const report = new URL('artifacts/r9-sources-probe.json', repo)
+  const report = new URL('tests/fixtures/sources-probe.json', repo)
   writeFileSync(report, JSON.stringify(rows, null, 2) + '\n')
 }
