@@ -1,8 +1,8 @@
 # Stage R13 · `v0.1.0` 开源公开发布（Stage A + Stage B 已收口）
 
-## shalong · Linux x64 平台适配（进行中）
+## shalong · Linux x64 平台适配（离线试用候选）
 
-以公开 Windows `v0.1.0` 为对照，在独立分支开发。先做平台适配和可安装产物，再顺序执行原有核心验收和 Linux 打包态验收。进展与证据记入 [Linux 验收矩阵](../docs/linux-release.md)。本阶段不变更 Windows 正式发布。
+以公开 Windows `v0.1.0` 为对照，在独立分支开发。已构建 Linux x64 .deb 与 AppImage，实际 Debian 安装与 FUSE 启动各完成主流程离线实窗，类型检查及 484 项单测通过。发布放行仍需真实联网桌面与 GPU 等场景；范围与证据见 [Linux 验收矩阵](../docs/linux-release.md)。本阶段不变更 Windows 正式发布。
 
 2026-12-15。基线：R12 收口后 `main`（原 57 条本地历史已重写脱敏）。版本保持 `0.1.0`，SQLite 保持 schema v13，工作台备份保持 v4，`src/mobile/` 冻结，MIT 协议防火墙与 Zero-AI First 不动摇。
 
