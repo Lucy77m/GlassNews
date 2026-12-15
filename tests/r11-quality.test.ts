@@ -1,3 +1,7 @@
+import {createWorkspaceFromSeeds} from '../src/lib/workspace-store'
+import {saveManualTopicSnapshot} from '../src/lib/workspace-actions'
+import {pruneExpiredData} from '../electron/backend/storage-maintenance'
+import {reclusterRecentTopics} from '../electron/backend/recluster'
 import {DatabaseSync} from 'node:sqlite'
 import {migrateDatabase} from '../electron/backend/database'
 import {migrateLegacyTopics,resolveLegacyTopics} from '../electron/backend/topic-identity'
@@ -144,4 +148,47 @@ it('keeps one shared story in both subscriptions',async()=>{
   const groups=listBackendFeeds().map(feed=>listBackendChannelItems({feedId:feed.id}))
   expect(groups.map(g=>g.length)).toEqual([1,1])
   expect(groups[0][0].id).toBe(groups[1][0].id)
+})
+
+it.each([7,30,90])('retains actual manual snapshots after regroup and %i day pruning',async days=>{
+  const result=await captureBackendSource({rawInput:'海洋浮标气象数据'})
+  const db=getDatabase()
+  db.exec("UPDATE sources SET platform='rss'")
+  const {workspace}=saveManualTopicSnapshot(createWorkspaceFromSeeds([],[]),result.cluster!)
+  expect(workspace.trackings[result.topicId!].status).toBe('untracked')
+  writeBackendWorkspace(workspace)
+  expect(reclusterRecentTopics().protectedTopics).toBe(1)
+  pruneExpiredData(days,{nowMs:Date.now()+(days+1)*86400000})
+  expect(db.prepare('SELECT source_id FROM topic_sources WHERE topic_id=?').get(result.topicId!)?.source_id).toBe(result.sourceId)
+})
+it('unpins briefing-only articles after the last reference while keeping legacy and manual pins',()=>{
+  const db=getDatabase()
+  const day=86400000
+  const iso=(days:number)=>new Date(Date.now()-days*day).toISOString()
+  for(const owner of ['briefing','legacy','user']){
+    db.prepare("INSERT INTO article_cache(url_hash,url,title,blocks_json,plain_text,status,content_source,fetched_at,offline_pinned,pin_owner) VALUES(?,?,?,'[]','正文','ok','readability',?,1,?)")
+      .run(owner,'https://example.org/'+owner,owner,iso(100),owner)
+  }
+  for(const age of [95,85]){
+    db.prepare("INSERT INTO daily_briefings(id,date_key,generated_at,payload_json) VALUES(?,?,?,'{}')").run(String(age),String(age),iso(age))
+    db.prepare("INSERT INTO briefing_article_refs VALUES(?,'briefing')").run(String(age))
+  }
+  pruneExpiredData(7)
+  expect(db.prepare('SELECT COUNT(*) n FROM briefing_article_refs').get()?.n).toBe(1)
+  expect(db.prepare('SELECT COUNT(*) n FROM article_cache').get()?.n).toBe(3)
+  pruneExpiredData(7,{nowMs:Date.now()+10*day})
+  expect(db.prepare('SELECT url_hash FROM article_cache ORDER BY url_hash').all().map(r=>r.url_hash)).toEqual(['legacy','user'])
+})
+it('rejects a failed required query instead of exporting empty subscriptions',()=>{
+  getDatabase().exec('DROP TABLE feeds')
+  expect(()=>buildFullWorkspaceBackup()).toThrow()
+})
+it('retains the newer conflicting target evidence when restoring the older copy',async()=>{
+  const sample=await captureBackendSource({rawInput:'原本新闻'})
+  const b=buildFullWorkspaceBackup()
+  const db=getDatabase()
+  db.prepare("UPDATE sources SET title='后续报道' WHERE id=?").run(sample.sourceId!)
+  expect(restoreFullWorkspaceBackupPayload(b).ok).toBe(true)
+  expect(db.prepare("SELECT title FROM sources").all().map(s=>s.title).sort()).toEqual(['原本新闻','后续报道'])
+  expect(db.prepare("SELECT COUNT(*) n FROM topic_sources").get()?.n).toBe(2)
 })

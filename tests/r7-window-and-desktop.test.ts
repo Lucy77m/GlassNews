@@ -141,6 +141,6 @@ describe('R7 Wave 6: window state, rotating redacted logger & Windows packaging 
       scripts?: Record<string, string>
     }
     expect(pkg.scripts?.['package:win:dir']).toBe('pnpm build && electron-builder --win --dir')
-    expect(pkg.scripts?.['package:win']).toBe('pnpm build && electron-builder --win nsis portable')
+    expect(pkg.scripts?.['package:win']).toBe('pnpm build && electron-builder --win nsis portable --publish never')
   })
 })

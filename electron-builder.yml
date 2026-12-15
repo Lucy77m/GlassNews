@@ -19,6 +19,16 @@ files:
   - '!**/*.map'
 
 extraResources:
+  - from: THIRD_PARTY_NOTICES.md
+    to: licenses/THIRD_PARTY_NOTICES.md
+  - from: node_modules/@ui-sdk/core/LICENSE
+    to: licenses/ui-sdk-core.txt
+  - from: node_modules/@ui-sdk/react/LICENSE
+    to: licenses/ui-sdk-react.txt
+  - from: node_modules/@fontsource/inter/LICENSE
+    to: licenses/inter.txt
+  - from: node_modules/@fontsource/newsreader/LICENSE
+    to: licenses/newsreader.txt
   - from: build/icon.ico
     to: build/icon.ico
   - from: build/icon.png

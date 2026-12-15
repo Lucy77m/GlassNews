@@ -19,11 +19,12 @@
     "verify:desktop": "node scripts/verify-desktop-acceptance.mjs",
     "verify:r7": "node scripts/verify-r7-desktop.mjs",
     "verify:r9": "node scripts/verify-r9-desktop.mjs",
+    "verify:r11": "vitest run tests/r11 && pnpm test:e2e",
     "verify:r10": "node scripts/verify-r10-desktop.mjs",
     "probe:sources": "node scripts/probe-sources.mjs",
     "package": "electron-builder",
     "package:win:dir": "pnpm build && electron-builder --win --dir",
-    "package:win": "pnpm build && electron-builder --win nsis portable"
+    "package:win": "pnpm build && electron-builder --win nsis portable --publish never"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

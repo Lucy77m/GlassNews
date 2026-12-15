@@ -1,7 +1,7 @@
 # Third-Party Notices
 
 GlassNews is licensed under the MIT License (see [LICENSE](./LICENSE)).
-All runtime and build-time dependencies bundled or used by GlassNews are released under permissive open-source licenses (MIT, Apache-2.0, ISC, BSD). No GPL or AGPL source code is included in this repository.
+The tables below list direct packages. Bundled font files have separate OFL terms. No GPL or AGPL source code is included in this repository.
 
 ## Core Runtime Dependencies
 
@@ -12,7 +12,8 @@ All runtime and build-time dependencies bundled or used by GlassNews are release
 | `react` / `react-dom` | MIT | https://github.com/facebook/react |
 | `@mozilla/readability` | Apache-2.0 | https://github.com/mozilla/readability |
 | `linkedom` | ISC | https://github.com/WebReflection/linkedom |
-| `@ui-sdk/core` / `@ui-sdk/react` (`bilalgursen/liquid-glass`) | MIT | https://github.com/bilalgursen/liquid-glass |
+| `@ui-sdk/core` / `@ui-sdk/react` | Apache-2.0 | https://www.npmjs.com/package/@ui-sdk/core |
+| `bilalgursen/liquid-glass` implementation | MIT | https://github.com/bilalgursen/liquid-glass |
 | `lucide-react` | ISC | https://github.com/lucide-icons/lucide |
 | `@fontsource/inter` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
 | `@fontsource/newsreader` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
