@@ -1,7 +1,6 @@
 import type { ArticleDocument, BackendReadArticleInput } from '../src/contracts/backend'
 import { readAndCacheArticle } from './backend/article-reader'
 import { closeDatabase } from './backend/database'
-import { type FetchLike } from './backend/net-client'
 
 export { parseFeedXml } from './backend/feed-parser'
 export { probeBackendSources } from './backend/source-health'
@@ -51,7 +50,7 @@ export {
 
 export async function readBackendArticle(
   input: BackendReadArticleInput,
-  options: { fetchImpl?: FetchLike; retries?: number; timeoutMs?: number } = {},
+  options: Parameters<typeof readAndCacheArticle>[1] = {},
 ): Promise<ArticleDocument> {
   return readAndCacheArticle(input, options)
 }

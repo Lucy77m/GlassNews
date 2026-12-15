@@ -6,11 +6,28 @@ import { join } from 'node:path'
 const tempRoot = mkdtempSync(join(tmpdir(), 'glassnews-reader-'))
 
 vi.mock('electron', () => ({
-  app: { getPath: () => tempRoot },
+  app: { getPath: () => tempRoot, getVersion: () => '0.1.0' },
+  dialog: {},
+  safeStorage: { isEncryptionAvailable: () => false },
 }))
 
 const backend = await import('../electron/backend-service')
 const { extractArticleBlocksFromHtml } = await import('../electron/backend/article-reader')
+const { getDatabase } = await import('../electron/backend/database')
+const { buildFullWorkspaceBackup, restoreFullWorkspaceBackupPayload } = await import('../electron/backup-service')
+
+function articleResponse() {
+  const body = '这篇文章有足够长的正文，用来检查异步抓取结束时是否会写入已经关闭或恢复的工作台。'.repeat(12)
+  return new Response('<html><body><article><p>' + body + '</p></article></body></html>', {
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  })
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => { resolve = done })
+  return { promise, resolve }
+}
 
 describe('本地零 AI 正文阅读器（Readability + linkedom + SQLite 缓存）', () => {
   beforeEach(() => {
@@ -83,6 +100,47 @@ describe('本地零 AI 正文阅读器（Readability + linkedom + SQLite 缓存�
     )
     expect(xDoc.status).toBe('login_wall')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it.each(['close', 'reopen', 'restore'] as const)('cancels a suspended article fetch after %s', async (action) => {
+    const original = getDatabase()
+    const response = deferred<Response>()
+    const started = deferred<void>()
+    const read = backend.readBackendArticle({ url: 'https://article.example.test/in-flight' }, {
+      fetchImpl: () => {
+        started.resolve()
+        return response.promise
+      },
+      retries: 0,
+    })
+    let replacement = original
+    await started.promise
+    if (action === 'restore') {
+      const result = restoreFullWorkspaceBackupPayload(buildFullWorkspaceBackup())
+      expect(result.ok, result.error).toBe(true)
+      expect(getDatabase()).toBe(original)
+    } else {
+      backend.closeBackend()
+      expect(original.isOpen).toBe(false)
+      if (action === 'reopen') {
+        replacement = getDatabase()
+        expect(replacement === original).toBe(false)
+      }
+    }
+    // Exercise the original stderr error (network failure and closed handle)
+    // and the success branch that otherwise caches into a replacement handle.
+    response.resolve(action === 'close' ? new Response('unavailable', { status: 503 }) : articleResponse())
+    await expect(read).resolves.toMatchObject({ status: 'failed', blocks: [], error: expect.stringContaining('已取消') })
+    expect((action === 'close' ? getDatabase() : replacement).prepare('SELECT * FROM article_cache').all()).toEqual([])
+  })
+
+  it('does not swallow unexpected cache failures on an open database', async () => {
+    getDatabase().exec(`CREATE TRIGGER reject_test_cache BEFORE INSERT ON article_cache
+      BEGIN SELECT RAISE(ABORT, 'test cache failure'); END;`)
+    await expect(backend.readBackendArticle({ url: 'https://article.example.test/cache-error' }, {
+      fetchImpl: async () => articleResponse(),
+      retries: 0,
+    })).rejects.toThrow('test cache failure')
   })
 
   it('拦截 SSRF 地址、识别 HTTP 403/WAF 挑战并缓存已提取正文', async () => {

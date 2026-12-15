@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
 import type {
@@ -17,7 +18,7 @@ import type {
   SourceItem,
 } from '../../src/contracts/glassnews'
 import type { SourceCategory } from './sources/types'
-import { getDatabase, type DbRow } from './database'
+import { getDatabase, getDatabaseRevision, type DbRow } from './database'
 import { safeImageUrl } from './image-proxy'
 import { fetchResponseText, NetHttpError, type FetchLike } from './net-client'
 
@@ -945,8 +946,7 @@ function documentFromCacheRow(row: DbRow): ArticleDocument {
   }
 }
 
-function saveArticleCache(doc: ArticleDocument): void {
-  const database = getDatabase()
+function saveArticleCache(database: DatabaseSync, doc: ArticleDocument): void {
   database
     .prepare(
       `INSERT INTO article_cache
@@ -989,7 +989,7 @@ function saveArticleCache(doc: ArticleDocument): void {
 
 export async function readAndCacheArticle(
   input: BackendReadArticleInput,
-  options: { fetchImpl?: FetchLike; retries?: number; timeoutMs?: number } = {},
+  options: { fetchImpl?: FetchLike; retries?: number; timeoutMs?: number; shouldCancel?: () => boolean } = {},
 ): Promise<ArticleDocument> {
   const fetchedAt = new Date().toISOString()
   let canonicalUrl: string
@@ -1013,7 +1013,22 @@ export async function readAndCacheArticle(
   }
 
   const urlHash = hashUrl(canonicalUrl)
+  const canceled = (): ArticleDocument => ({
+    urlHash,
+    url: canonicalUrl,
+    status: 'failed',
+    contentSource: 'fallback',
+    title: input.title?.trim() || canonicalUrl,
+    blocks: [],
+    plainText: '',
+    error: '工作台已关闭或正在恢复，本次正文加载已取消，请重新打开。',
+    fetchedAt,
+  })
+  if (options.shouldCancel?.()) return canceled()
+
   const database = getDatabase()
+  const revision = getDatabaseRevision()
+  const isCanceled = () => !database.isOpen || getDatabaseRevision() !== revision || options.shouldCancel?.()
   const sourceRow = lookupSourceRowByUrl(database, canonicalUrl, input.url)
   const rawPayload = sourceRow ? parseRawPayload(sourceRow.raw_payload) : null
   const richMeta = sourceRow
@@ -1037,6 +1052,9 @@ export async function readAndCacheArticle(
   })
 
   const persist = (next: ArticleDocument) => {
+    // Network results must never reopen a closed database or write into a
+    // workspace restored while the request was pending.
+    if (isCanceled()) return canceled()
     if (next.status !== 'ok' || !next.blocks.length || !next.plainText.trim()) {
       const old = database.prepare("SELECT * FROM article_cache WHERE url_hash=? AND status='ok' AND length(plain_text)>0").get(urlHash)
       if (old) {
@@ -1045,7 +1063,7 @@ export async function readAndCacheArticle(
         return attachEnhancements({ ...documentFromCacheRow(old), error })
       }
     }
-    saveArticleCache(next)
+    saveArticleCache(database, next)
     return attachEnhancements(next)
   }
   if (!input.forceRefresh) {
@@ -1128,6 +1146,7 @@ export async function readAndCacheArticle(
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
     })
+    if (isCanceled()) return canceled()
 
     if (isRedirectedToLoginOrVerify(res.finalUrl) || isWafChallengeHtml(res.text)) {
       const recovered = fallbackToFastPath()

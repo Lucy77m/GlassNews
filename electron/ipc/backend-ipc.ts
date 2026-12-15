@@ -8,6 +8,7 @@ function sensitivity() {
 import { readStoredSettings } from '../settings-service'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
 import { indexTranslations, refreshPendingIndex, upsertSearchDoc } from '../backend/search-index'
+import { getDatabaseRevision } from '../backend/database'
 import { handleGitHubRequest } from '../backend/github-explorer'
 import type { GitHubRequest } from '../../src/contracts/github'
 import type { BackendFeedSource } from '../../src/contracts/backend'
@@ -140,12 +141,15 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   )
 
   ipcMain.handle('backend:read-article', async (_event, input: unknown) => {
+    const revision = getDatabaseRevision()
+    const shouldCancel = () => ctx.isQuitting || ctx.backupRestoreInFlight
     const doc = await readBackendArticle(
       input && typeof input === 'object'
         ? (input as Parameters<typeof readBackendArticle>[0])
         : { url: '' },
+      { shouldCancel },
     )
-    if (doc && doc.status === 'ok' && doc.urlHash) {
+    if (doc.status === 'ok' && doc.urlHash && !shouldCancel() && revision === getDatabaseRevision()) {
       try {
         upsertSearchDoc({
           docId: `article:${doc.urlHash}`,

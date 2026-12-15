@@ -9,6 +9,7 @@ import { _electron as electron, expect as testExpect } from '@playwright/test'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
 
 const exe = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
@@ -18,7 +19,8 @@ const scale = process.argv.includes('--slow-host') ? 4 : 1
 const expect = testExpect.configure({ timeout: 5_000 * scale })
 const fixtureUrl = 'https://example.org/r11-fixture'
 const keyword = 'quartzLinux'
-const report = { executable: basename(exe), mode: offline ? 'offline' : 'live', scale, checks: [], errors: [], screenshots: [] }
+const report = { executable: basename(exe), mode: offline ? 'offline' : 'live', scale,
+  checks: [], errors: [], mainErrors: [], screenshots: [] }
 const artifact = basename(dirname(exe)) === 'GlassNews' ? 'deb' : report.executable
 const reportName = 'linux-' + artifact + '-' + report.mode
 const out = resolve('artifacts/reports')
@@ -28,6 +30,20 @@ const original = join(root, '隔离 profile')
 const backup = join(root, '工作台 导出.json')
 let app
 let page
+let launchNumber = 0
+
+// IPC rejections can be caught by the reader and still indicate a teardown bug.
+// Watch the process through exit, not just renderer console events. Match Node/Electron
+// errors explicitly: D-Bus, unavailable WebGL and Chromium deprecation logs are not IPC failures.
+function monitorMain(child) {
+  const launch = ++launchNumber
+  const lines = createInterface({ input: child.stderr, crlfDelay: Infinity })
+  lines.on('line', line => {
+    if (/Error occurred in handler for |A JavaScript error occurred in the main process|Uncaught Exception:|UnhandledPromiseRejection(?:Warning)?:|^Error: database is not open/i.test(line)) {
+      report.mainErrors.push({ launch, message: line.replaceAll(root, '<test-profile>').slice(0, 500) })
+    }
+  })
+}
 
 function pass(name, evidence = {}) {
   report.checks.push({ name, ...evidence })
@@ -87,6 +103,7 @@ async function launch({ fresh = false, blockDns = false } = {}) {
       ...(blockDns ? ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] : []),
     ],
   })
+  monitorMain(app.process())
   page = await app.firstWindow({ timeout: 30_000 * scale })
   monitor(page)
   const nav = page.getByRole('navigation', { name: '核心视图' })
@@ -137,6 +154,9 @@ async function closeWindow() {
   await page.getByRole('button', { name: '关闭窗口', exact: true }).click()
   await expect.poll(() => child.exitCode, { timeout: 20_000 * scale }).toBe(0)
   app = undefined
+  // A normal exit code can precede the last IPC failure arriving through stderr.
+  await expect.poll(() => child.stderr.readableEnded || child.stderr.closed, { timeout: 5_000 * scale }).toBe(true)
+  expect(report.mainErrors, 'Electron main-process errors').toEqual([])
   expect(report.errors).toEqual([])
 }
 

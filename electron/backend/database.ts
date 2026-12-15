@@ -8,6 +8,16 @@ import { migrateGitHub } from './github-storage'
 export type DbRow = Record<string, unknown>
 
 let database: DatabaseSync | null = null
+let databaseRevision = 0
+
+export function getDatabaseRevision(): number {
+  return databaseRevision
+}
+
+// A successful workspace restore can replace data without closing its handle.
+export function invalidateDatabaseRevision(): void {
+  databaseRevision += 1
+}
 
 export function getDatabasePath(): string {
   return join(app.getPath('userData'), 'glassnews.db')
@@ -320,8 +330,10 @@ export function getDatabase(): DatabaseSync {
 }
 
 export function closeDatabase(): void {
-  database?.close()
+  if (!database) return
+  database.close()
   database = null
+  invalidateDatabaseRevision()
 }
 
 export function resetDatabaseForTests(): void {
