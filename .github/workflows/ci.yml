@@ -44,3 +44,48 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  verify-linux:
+    name: Typecheck · Test · Package · Desktop (Linux x64)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install desktop test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth fonts-noto-cjk desktop-file-utils libgtk-3-0 libnss3 libasound2 libnotify4
+
+      - name: Install locked dependencies and Electron
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec install-electron
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Package without publishing
+        run: pnpm package:linux
+
+      - name: Verify packaged desktop using an isolated profile
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline
+        env:
+          GLASSNEWS_TEST_EXE: release/linux-unpacked/glassnews

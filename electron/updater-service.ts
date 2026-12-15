@@ -1,4 +1,5 @@
-import { app, shell } from 'electron'
+import { app } from 'electron'
+import { openExternalWebUrl } from './external-links'
 import updaterPkg from 'electron-updater'
 import type { AppUpdater, ProgressInfo, UpdateInfo } from 'electron-updater'
 import { isValidProxyUrl } from './backend/net-client'
@@ -28,6 +29,7 @@ export interface AppUpdaterState {
   downloadUrl?: string
   portable: boolean
   configured: boolean
+  manualOnly?: boolean
   checkedAt?: string
 }
 
@@ -84,6 +86,7 @@ export async function applyUpdaterProxyConfig(
   customProxyUrl?: string,
   updaterOverride?: AutoUpdaterLike,
 ): Promise<void> {
+  if (!updaterOverride && process.platform === 'linux' && !process.env.GLASSNEWS_UPDATE_FEED_URL) return
   const normalized =
     typeof customProxyUrl === 'string' && isValidProxyUrl(customProxyUrl)
       ? customProxyUrl.trim()
@@ -139,6 +142,7 @@ export function createUpdaterService(options: {
   autoUpdater?: AutoUpdaterLike
   env?: NodeJS.ProcessEnv
   isPackaged?: boolean
+  platform?: NodeJS.Platform
   currentVersion?: string
   startupDelayMs?: number
 }): UpdaterService {
@@ -146,7 +150,14 @@ export function createUpdaterService(options: {
   const isPackaged = options.isPackaged ?? app.isPackaged
   const currentVersion = options.currentVersion ?? app.getVersion()
   const portable = isPortableBuild(env)
-  const releaseConfig: ReleaseChannelConfig = resolveReleaseConfig(env, isPackaged)
+  const linux = (options.platform ?? process.platform) === 'linux'
+  const channel = resolveReleaseConfig(env, isPackaged)
+  // No Linux update metadata is published yet. Never let electron-updater
+  // fetch the Windows channel or try to overwrite a distro-managed package.
+  const manualOnly = linux && isPackaged && channel.provider === 'github'
+  const releaseConfig: ReleaseChannelConfig = manualOnly
+    ? { ...channel, configured: false, provider: 'none', downloadPageUrl: 'https://github.com/Lucy77m/GlassNews/releases' }
+    : channel
   const startupDelayMs = options.startupDelayMs ?? 15_000
 
   let startupTimer: ReturnType<typeof setTimeout> | null = null
@@ -164,15 +175,18 @@ export function createUpdaterService(options: {
         : 'idle'
 
   const updateChannelDisabled = env.GLASSNEWS_DISABLE_UPDATE_CHANNEL === '1'
-  const unconfiguredMessage = updateChannelDisabled
-    ? '更新通道已关闭（GLASSNEWS_DISABLE_UPDATE_CHANNEL=1），移除该环境变量并重启后即可恢复检查更新'
-    : '当前为本地构建，尚未绑定发布通道'
+  const unconfiguredMessage = manualOnly
+    ? 'Linux 版暂不自动更新。请在发布页查看是否有新的 Linux 安装包，手动更新。'
+    : updateChannelDisabled
+      ? '更新通道已关闭（GLASSNEWS_DISABLE_UPDATE_CHANNEL=1），移除该环境变量并重启后即可恢复检查更新'
+      : '当前为本地构建，尚未绑定发布通道'
 
   let state: AppUpdaterState = {
     status: initialStatus,
     currentVersion,
     portable,
     configured: releaseConfig.configured,
+    manualOnly: linux && isPackaged,
     downloadUrl: releaseConfig.downloadPageUrl,
     message: !releaseConfig.configured
       ? unconfiguredMessage
@@ -198,7 +212,7 @@ export function createUpdaterService(options: {
     }
 
     autoUpdater.autoDownload = false
-    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.autoInstallOnAppQuit = !linux
 
     if (releaseConfig.configured && releaseConfig.provider === 'generic' && releaseConfig.feedUrl) {
       if (releaseConfig.forceDevUpdateConfig) {
@@ -362,6 +376,7 @@ export function createUpdaterService(options: {
       if (downloadInFlight) {
         return downloadInFlight
       }
+      if (linux) return state
       if (portable) {
         updateState({
           status: 'portable',
@@ -407,7 +422,7 @@ export function createUpdaterService(options: {
     },
 
     async installUpdate() {
-      if (portable || state.status !== 'downloaded') return false
+      if (linux || portable || state.status !== 'downloaded') return false
       const updater = ensureUpdaterBound()
       if (!updater) return false
       options.prepareForInstall()
@@ -417,9 +432,7 @@ export function createUpdaterService(options: {
 
     async openDownloadPage() {
       const targetUrl = state.downloadUrl ?? releaseConfig.downloadPageUrl
-      if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) return false
-      await shell.openExternal(targetUrl)
-      return true
+      return openExternalWebUrl(targetUrl)
     },
 
     scheduleStartupCheck({ autoCheckOnStartup, includePrerelease }) {

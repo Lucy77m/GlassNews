@@ -1,5 +1,9 @@
 # Stage R13 · `v0.1.0` 开源公开发布（Stage A + Stage B 已收口）
 
+## shalong · Linux x64 平台适配（进行中）
+
+以公开 Windows `v0.1.0` 为对照，在独立分支开发。先做平台适配和可安装产物，再顺序执行原有核心验收和 Linux 打包态验收。进展与证据记入 [Linux 验收矩阵](../docs/linux-release.md)。本阶段不变更 Windows 正式发布。
+
 2026-12-15。基线：R12 收口后 `main`（原 57 条本地历史已重写脱敏）。版本保持 `0.1.0`，SQLite 保持 schema v13，工作台备份保持 v4，`src/mobile/` 冻结，MIT 协议防火墙与 Zero-AI First 不动摇。
 
 > **当前状态**：Stage A 全部门禁已通过，Stage B 已获用户批准并执行完毕。公开仓库 `https://github.com/Lucy77m/GlassNews` 已创建，`main`（61 commits）与注记标签 `v0.1.0` 已推送，正式 Release `v0.1.0`（非 prerelease）已发布并上传 5 个资产，CI run `49567777369` 成功。仅剩 GitHub 网页手工上传 Social preview（详见文末）。

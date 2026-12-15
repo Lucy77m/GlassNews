@@ -601,6 +601,9 @@ export function createElectronPlatformAdapter(
           logsDir: '',
         }
       },
+      async setLinuxLogin(mode) {
+        return desktopApi.setLinuxLogin ? desktopApi.setLinuxLogin(mode) : false
+      },
       async openUserDataDir() {
         return desktopApi.openUserDataDir ? desktopApi.openUserDataDir() : false
       },

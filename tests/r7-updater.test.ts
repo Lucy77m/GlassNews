@@ -164,6 +164,7 @@ describe('R7 release config & updater service', () => {
     openExternal.mockClear()
 
     const service = createUpdaterService({
+      platform: 'win32',
       emitState: () => {},
       prepareForInstall: () => {},
       autoUpdater: fake as unknown as AutoUpdaterLike,
@@ -183,6 +184,56 @@ describe('R7 release config & updater service', () => {
 
     expect(await service.openDownloadPage()).toBe(true)
     expect(openExternal).toHaveBeenCalledWith('https://github.com/Lucy77m/GlassNews/releases/latest')
+    service.dispose()
+  })
+
+  it('keeps packaged Linux on manual Releases, with no network poll or Windows update path', async () => {
+    vi.useFakeTimers()
+    const fake = new FakeAutoUpdater()
+    const prepare = vi.fn()
+    const service = createUpdaterService({
+      platform: 'linux', isPackaged: true,
+      env: { GLASSNEWS_UPDATE_FEED_URL: 'https://example.org/not-allowed' },
+      emitState: vi.fn(), prepareForInstall: prepare,
+      autoUpdater: fake as unknown as AutoUpdaterLike,
+    })
+    expect(service.getState()).toMatchObject({
+      status: 'unconfigured', configured: false, manualOnly: true,
+      downloadUrl: 'https://github.com/Lucy77m/GlassNews/releases',
+    })
+    service.scheduleStartupCheck({ autoCheckOnStartup: true, includePrerelease: true })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect((await service.checkForUpdates()).message).toContain('手动更新')
+    expect((await service.downloadUpdate()).status).toBe('unconfigured')
+    expect(await service.installUpdate()).toBe(false)
+    expect(fake.feedConfig).toBeNull()
+    expect(fake.checkCount).toBe(0)
+    expect(fake.downloadCount).toBe(0)
+    expect(prepare).not.toHaveBeenCalled()
+    expect(await service.openDownloadPage()).toBe(true)
+    expect(shell.openExternal).toHaveBeenLastCalledWith('https://github.com/Lucy77m/GlassNews/releases')
+    service.dispose()
+  })
+
+  it('permits Linux loopback discovery without allowing in-place updates', async () => {
+    const fake = new FakeAutoUpdater()
+    const service = createUpdaterService({
+      platform: 'linux', isPackaged: true,
+      env: { GLASSNEWS_UPDATE_FEED_URL: 'http://127.0.0.1:43123/updates' },
+      emitState: vi.fn(), prepareForInstall: vi.fn(),
+      autoUpdater: fake as unknown as AutoUpdaterLike,
+    })
+    await service.checkForUpdates()
+    expect(fake.feedConfig).toEqual({ provider: 'generic', url: 'http://127.0.0.1:43123/updates' })
+    expect(fake.checkCount).toBe(1)
+    fake.emit('update-available', { version: '9.9.9' })
+    expect(service.getState()).toMatchObject({ status: 'available', latestVersion: '9.9.9' })
+    await service.downloadUpdate()
+    expect(fake.downloadCount).toBe(0)
+    expect(fake.autoInstallOnAppQuit).toBe(false)
+    fake.emit('update-downloaded', { version: '9.9.9' })
+    expect(await service.installUpdate()).toBe(false)
+    expect(fake.quitAndInstallArgs).toBeNull()
     service.dispose()
   })
 
@@ -209,6 +260,7 @@ describe('R7 release config & updater service', () => {
   it('blocks in-place download and install on portable builds while allowing version checks', async () => {
     const fake = new FakeAutoUpdater()
     const service = createUpdaterService({
+      platform: 'win32',
       emitState: () => {},
       prepareForInstall: () => {},
       autoUpdater: fake as unknown as AutoUpdaterLike,
@@ -241,6 +293,7 @@ describe('R7 release config & updater service', () => {
     const states: AppUpdaterState[] = []
 
     const service = createUpdaterService({
+      platform: 'win32',
       emitState: (s) => states.push(s),
       prepareForInstall: () => {
         events.push('prepareForInstall')

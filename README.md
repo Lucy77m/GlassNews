@@ -223,7 +223,7 @@ pnpm dev
 <details>
 <summary><b>macOS、Linux、手机版呢？</b></summary>
 
-`0.1.0` 只发布 Windows x64。仓库里的 `src/mobile/` 是冻结的移动端占位目录，不参与构建也不随版本发布；跨平台桌面适配在路线图里排队，先把 Windows 体验打磨稳。
+GitHub 上已发布的 `v0.1.0` 仍只有 Windows x64。Linux x64 适配在独立的 `shalong` 开发分支，尚未发布；本地构建与已验证范围见 [Linux 说明](docs/linux-release.md)。仓库里的 `src/mobile/` 是冻结的移动端占位目录，不参与构建或发布。
 </details>
 
 <details>

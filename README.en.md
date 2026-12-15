@@ -223,7 +223,7 @@ Not forgotten — just not on the plate for `0.1.0`. We would rather nail one th
 <details>
 <summary><b>What about macOS, Linux, or a mobile app?</b></summary>
 
-`0.1.0` ships Windows x64 only. `src/mobile/` is a frozen placeholder folder: it is not built or shipped. Cross-platform desktop support is queued in the roadmap; Windows comes first and gets polished properly.
+The published `v0.1.0` release still contains Windows x64 builds only. Linux x64 is being developed on the separate `shalong` branch and has not shipped; see the [Linux notes](docs/linux-release.md) for builds and verified coverage. `src/mobile/` remains frozen and is not built or shipped.
 </details>
 
 <details>

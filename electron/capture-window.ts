@@ -2,6 +2,7 @@ import { app, BrowserWindow, globalShortcut } from 'electron'
 import { join } from 'node:path'
 import { isPortableBuild } from './release-config'
 import { applyWindowsWindowAppDetails } from './windows-shell'
+import { guardDesktopNavigation } from './external-links'
 
 const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+G'
 
@@ -10,7 +11,7 @@ export function createCaptureWindowController(
   resolveIconPath?: () => string | undefined,
 ) {
   let captureWindow: BrowserWindow | null = null
-  let activeCaptureShortcut = DEFAULT_CAPTURE_SHORTCUT
+  let activeCaptureShortcut = ''
 
   function createCaptureWindow() {
     if (captureWindow && !captureWindow.isDestroyed()) {
@@ -48,6 +49,7 @@ export function createCaptureWindowController(
       iconPath: resolveIconPath?.(),
     })
 
+    guardDesktopNavigation(captureWindow.webContents)
     if (isDev && process.env.ELECTRON_RENDERER_URL) {
       void captureWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}#capture`)
     } else {
@@ -71,7 +73,7 @@ export function createCaptureWindowController(
     }
 
     const prev = activeCaptureShortcut
-    if (globalShortcut.isRegistered(prev)) {
+    if (prev && globalShortcut.isRegistered(prev)) {
       globalShortcut.unregister(prev)
     }
 
@@ -87,15 +89,17 @@ export function createCaptureWindowController(
       return { ok: true, activeAccelerator: activeCaptureShortcut }
     }
 
+    let restored = false
     try {
-      globalShortcut.register(prev, createCaptureWindow)
-    } catch {
-      // Ignore fallback failure
-    }
+      restored = !!prev && globalShortcut.register(prev, createCaptureWindow)
+    } catch { /* The desktop may not implement global shortcuts. */ }
+    if (!restored) activeCaptureShortcut = ''
     return {
       ok: false,
       activeAccelerator: activeCaptureShortcut,
-      error: '该快捷键已被系统或其他应用占用，已恢复原快捷键',
+      error: restored
+        ? '该快捷键已被系统或其他应用占用，已恢复原快捷键'
+        : '系统未能注册全局快捷键，仍可在应用内使用快速导入。',
     }
   }
 
@@ -103,7 +107,7 @@ export function createCaptureWindowController(
     const initialShortcut =
       typeof stored?.shortcuts?.globalCapture === 'string' && stored.shortcuts.globalCapture.trim()
         ? stored.shortcuts.globalCapture.trim()
-        : activeCaptureShortcut
+        : DEFAULT_CAPTURE_SHORTCUT
     const initialReg = registerCaptureShortcut(initialShortcut)
     if (!initialReg.ok && initialShortcut !== DEFAULT_CAPTURE_SHORTCUT) {
       registerCaptureShortcut(DEFAULT_CAPTURE_SHORTCUT)

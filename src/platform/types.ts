@@ -189,6 +189,7 @@ export interface GlassNewsDesktopBridge {
   readerWebClearSession?: () => Promise<boolean>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
+  setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>
   openUserDataDir?: () => Promise<boolean>
   openLogsDir?: () => Promise<boolean>
   relaunchApp?: () => Promise<boolean>
@@ -395,6 +396,7 @@ export interface PlatformAdapter {
     ): Promise<DesktopModelProbeResult>
     getDiagnosticsMeta(): Promise<DesktopDiagnosticsMeta>
     getRuntimeCapabilities?(): Promise<DesktopRuntimeCapabilities>
+    setLinuxLogin?(mode: 'off' | 'visible' | 'hidden'): Promise<boolean>
     openUserDataDir?(): Promise<boolean>
     openLogsDir?(): Promise<boolean>
     relaunchApp?(): Promise<boolean>

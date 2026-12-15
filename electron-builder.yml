@@ -60,6 +60,61 @@ nsis:
 portable:
   artifactName: GlassNews-Portable-${version}-${arch}.${ext}
 
+# Use the static AppImage runtime. Explicitly disable release metadata on
+# Linux: the existing GitHub update feed covers the Windows installer only.
+toolsets:
+  appimage: '1.0.3'
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  publish: null
+  executableName: glassnews
+  syncDesktopName: true
+  icon: build/icons
+  artifactName: GlassNews-${version}-${arch}.${ext}
+  category: Network;News
+  synopsis: Local-first news reader
+  description: Read live headlines, compare coverage and keep articles, highlights and notes on this computer.
+  desktop:
+    entry:
+      GenericName: News Reader
+      GenericName[zh_CN]: 新闻阅读器
+      Comment[zh_CN]: 浏览实时热点，对比多家报道，在本机保存文章和笔记。
+      Keywords: News;RSS;Feeds;Reader;
+      Keywords[zh_CN]: 新闻;热点;阅读;订阅;
+  # Override the builder's default AppRun, which would silently disable
+  # Chromium sandboxing on hosts that restrict unprivileged user namespaces.
+  extraFiles:
+    - from: build/linux/AppRun
+      to: AppRun
+
+deb:
+  packageCategory: net
+  maintainer: Lucy77m <271613388+Lucy77m@users.noreply.github.com>
+  depends:
+    - libgtk-3-0 | libgtk-3-0t64
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0 | libatspi2.0-0t64
+    - libuuid1
+    - libsecret-1-0
+    - libasound2 | libasound2t64
+    - libgbm1
+    - libatomic1
+    - libcups2 | libcups2t64
+    - libudev1
+  recommends:
+    - libayatana-appindicator3-1 | libappindicator3-1
+    - libglib2.0-bin
+    - fonts-noto-cjk
+
 publish:
   - provider: github
     owner: Lucy77m

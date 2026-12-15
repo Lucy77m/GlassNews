@@ -40,6 +40,7 @@ export interface DesktopRuntimeCapabilities {
   isPortable: boolean
   trayEnabled: boolean
   canSetLoginItem: boolean
+  linuxLogin?: 'off' | 'visible' | 'hidden'
   loginItemHint?: string
   platform: string
   userDataDir: string
@@ -76,6 +77,7 @@ export interface AppUpdaterState {
   downloadUrl?: string
   portable: boolean
   configured: boolean
+  manualOnly?: boolean
   checkedAt?: string
 }
 
@@ -219,6 +221,7 @@ interface GlassNewsDesktopApi {
   readerWebClearSession?: () => Promise<boolean>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
+  setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>
   openUserDataDir?: () => Promise<boolean>
   openLogsDir?: () => Promise<boolean>
   relaunchApp?: () => Promise<boolean>

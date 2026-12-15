@@ -533,16 +533,20 @@ function ShortcutsOverviewCard({
                 : 'bg-[var(--pine-soft)] text-[var(--pine)]',
             )}
           >
-            {shortcutStatus.error
-              ? '冲突已回退'
-              : storageBackend === 'electron-ipc'
-                ? '系统级已注册'
-                : '页面内生效'}
+            {!shortcutStatus.activeAccelerator
+              ? '仅应用内生效'
+              : shortcutStatus.error
+                ? '保留原快捷键'
+                : storageBackend === 'electron-ipc'
+                  ? '系统级已注册'
+                  : '页面内生效'}
           </span>
         </div>
 
         <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-3.5 py-2.5">
-          <div className="gn-meta text-[var(--ink-subtle)]">当前生效组合键</div>
+          <div className="gn-meta text-[var(--ink-subtle)]">
+            {shortcutStatus.activeAccelerator ? '当前生效组合键' : '应用内快捷键'}
+          </div>
           <div className="mt-1.5">
             <kbd className="gn-kbd">{activeDisplay}</kbd>
           </div>

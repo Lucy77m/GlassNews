@@ -171,7 +171,10 @@ export async function hydrateSettingsStore(): Promise<void> {
       storageBackend: adapter.storageBackend,
       credentials: credSummary ?? {},
       shortcutStatus: {
-        activeAccelerator: activeShortcut || nextSettings.shortcuts.globalCapture,
+        activeAccelerator: activeShortcut ?? nextSettings.shortcuts.globalCapture,
+        error: activeShortcut === ''
+          ? '当前桌面未能注册全局快捷键，仍可在应用内使用快速导入。'
+          : undefined,
       },
     }
     emit()

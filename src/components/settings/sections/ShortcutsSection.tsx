@@ -1,4 +1,5 @@
 import type { PlatformStorageBackend } from '@/platform'
+import { getPlatformAdapter } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { applyGlobalCaptureShortcut } from '@/settings/store'
@@ -51,7 +52,9 @@ export function ShortcutsSection({
           label="全局快速导入窗口"
           description={
             storageBackend === 'electron-ipc'
-              ? '设置系统级全局快捷键，在其他应用中也能随时打开快速导入窗口。'
+              ? getPlatformAdapter().desktop?.platform === 'linux'
+                ? '跨应用快捷键需桌面支持和授权。若系统未响应，可在 GlassNews 内使用相同快捷键。'
+                : '设置系统级全局快捷键，在其他应用中也能随时打开快速导入窗口。'
               : '当前为浏览器预览模式，仅在页面内生效；桌面应用中会注册为系统全局快捷键。'
           }
         >

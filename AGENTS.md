@@ -1,5 +1,9 @@
 # GlassNews — Agent Instructions（v0.1.0 现行基线）
 
+## Linux x64 · shalong 分支
+
+在 `shalong` 上对照正式 Windows `v0.1.0` 做 Linux x64 适配，先读 [Linux 验收矩阵](docs/linux-release.md)。Windows 发布物、默认源池、移动端、SQLite v13 和备份 v4 保持不变。不要因验证环境限制关闭产品沙箱；不推送、不打标签、不发布。
+
 ## 1. 冷启动最小读入
 
 新窗口接手本项目时，**只先读以下 3 个文件**：
