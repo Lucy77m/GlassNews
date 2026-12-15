@@ -408,7 +408,10 @@ export function writeBackendWorkspace(payload: unknown): void {
 export function listBackendClusters(page?:{offset:number;limit:number}): TopicCluster[] {
   const rows=db().prepare(`SELECT t.* FROM topics t
     WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id=t.id)
-    ORDER BY t.heat_index DESC,t.updated_at DESC,t.id LIMIT ? OFFSET ?`).all(page?.limit??-1,page?.offset??0)
+    ORDER BY CASE WHEN EXISTS (
+      SELECT 1 FROM topic_sources mts JOIN sources ms ON ms.id=mts.source_id
+      WHERE mts.topic_id=t.id AND ms.platform='manual'
+    ) THEN 0 ELSE 1 END, t.heat_index DESC,t.updated_at DESC,t.id LIMIT ? OFFSET ?`).all(page?.limit??-1,page?.offset??0)
   const grouped=new Map<string,SourceItem[]>()
   for(const row of db().prepare(`SELECT ts.topic_id,s.* FROM topic_sources ts JOIN sources s ON s.id=ts.source_id
       WHERE ts.topic_id IN (SELECT value FROM json_each(?)) ORDER BY s.published_at DESC,s.id`).all(JSON.stringify(rows.map(r=>r.id)))) {
