@@ -294,17 +294,18 @@ export async function callStructuredProvider(
       }
     return { ok: true, text, usage }
   } catch (error) {
-    const aborted = options.signal?.aborted === true || timedOut
+    const userAborted = options.signal?.aborted === true
+    const aborted = userAborted
     return {
       ok: false,
-      errorCode: aborted ? 'provider_timeout' : classifyProviderError(error),
-      error: aborted
-        ? timedOut
-          ? '模型请求超时'
-          : '推演已中止'
-        : error instanceof Error
-          ? error.message
-          : '模型请求失败',
+      errorCode: userAborted || timedOut ? 'provider_timeout' : classifyProviderError(error),
+      error: timedOut
+        ? '模型请求超时'
+        : userAborted
+          ? '推演已中止'
+          : error instanceof Error
+            ? error.message
+            : '模型请求失败',
       aborted,
     }
   } finally {

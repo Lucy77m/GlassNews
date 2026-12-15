@@ -14,7 +14,7 @@ import { createTrayService, isTrayDisabled, type TrayService } from './tray-serv
 import { applyUpdaterProxyConfig, createUpdaterService, type UpdaterService } from './updater-service'
 import { createCaptureWindowController } from './capture-window'
 import { createBackgroundSync } from './background-sync'
-import { asRecord, readDesktopSettingsFields, readUpdateSettingsFields } from './desktop-settings'
+import { asRecord, cleanupPortableLoginItem, readDesktopSettingsFields, readUpdateSettingsFields } from './desktop-settings'
 import { registerAllIpcHandlers } from './ipc'
 import { installRendererCsp } from './renderer-csp'
 import { isPortableBuild } from './release-config'
@@ -215,6 +215,7 @@ if (gotSingleInstanceLock) {
     })
     installRendererCsp(isDev)
     cleanupStaleTempStartMenuShortcut({ logger })
+    cleanupPortableLoginItem(logger)
 
     if (process.platform === 'darwin' && isDev && app.dock) {
       const macIconPath = resolveAppIconPath('icon.png')

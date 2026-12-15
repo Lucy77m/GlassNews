@@ -196,6 +196,14 @@ async function selectSwarmTopic(clusterId) {
   await frames(6)
 }
 
+/** 重载会话后，先进入关注页触发已跟踪议题的定向补载，再进入推演页。 */
+async function restoreTrackedTopic() {
+  const nav = page.getByRole('navigation', { name: '核心视图' })
+  await nav.getByRole('button', { name: /关注与收藏/ }).click()
+  await frames(10)
+  await openSwarmTab()
+}
+
 async function saveSettingsPatch(patch) {
   const ok = await page.evaluate(async (payload) => {
     const current = await window.glassNewsDesktop.getSettings()
@@ -246,17 +254,25 @@ try {
   })
   passed('推演模型槽位指向本地回环服务')
 
-  const captured = await page.evaluate(() =>
-    window.glassNewsDesktop.backendCapture({
-      rawInput:
-        '开源推理框架并发压测引发争议 — 社区围绕并发尾延迟与单位成本说法出现分歧，国内开发者要求独立复算。',
-    }),
-  )
-  expect(captured.ok).toBe(true)
-  await page.reload()
-  await page.waitForLoadState('domcontentloaded')
-  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 })
-  passed('真实入库议题已生成（本地采集路径）')
+  // 通过真实 UI 快捕写入：新专题由 ensureBackendCluster 定向补入，
+  // 不再依赖已经移除的 manual 全局置顶排序（纯 IPC 写入不会触发 UI 补载）。
+  const captureInput =
+    '开源推理框架并发压测引发争议 — 社区围绕并发尾延迟与单位成本说法出现分歧，国内开发者要求独立复算。'
+  await page.getByRole('button', { name: '顶栏更多' }).click()
+  await page.getByRole('button', { name: '导入素材' }).click()
+  const captureDialog = page.getByRole('dialog', { name: '导入素材' })
+  await captureDialog.getByLabel('输入或粘贴链接与讨论摘录').fill(captureInput)
+  await captureDialog.getByRole('radio', { name: '新建本地热点' }).click()
+  await captureDialog.getByLabel('新议题标题').fill('开源推理框架并发压测争议（R10 验收专题）')
+  await captureDialog.getByRole('button', { name: '仅保存到本地并更新变化' }).click()
+  await expect(captureDialog).toBeHidden({ timeout: 25_000 })
+  const capturedCluster = await page.evaluate(async () => {
+    const rows = await window.glassNewsDesktop.backendListClusters({ offset: 0, limit: 1000 })
+    return rows.find((row) => row.headline.includes('R10 验收专题')) ?? null
+  })
+  expect(capturedCluster?.id).toBeTruthy()
+  const captured = { ok: true, cluster: capturedCluster }
+  passed('真实入库议题已生成（快捕 UI → 定向补载）')
 
   await openSwarmTab()
   await selectSwarmTopic(captured.cluster.id)
@@ -364,7 +380,7 @@ try {
   await page.reload()
   await page.waitForLoadState('domcontentloaded')
   await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 })
-  await openSwarmTab()
+  await restoreTrackedTopic()
   await selectSwarmTopic(captured.cluster.id)
   await expect(page.locator('[data-testid="dualfork-backtest"]').first()).toBeVisible({
     timeout: 20_000,
@@ -454,8 +470,8 @@ try {
 
   // 预算硬闸门：4K 预算 + 高用量模型 → 只保留 +0h 后立即停手
   await saveSettingsPatch({ swarmTokenBudget: 4000 })
+  await restoreTrackedTopic()
   mode = 'heavy'
-  await openSwarmTab()
   await selectSwarmTopic(captured.cluster.id)
   await page.getByRole('button', { name: /重新运行基准推演|开始基准推演/ }).first().click()
   await expect(page.getByText(/已达 4000 tokens 预算/)).toBeVisible({ timeout: 40_000 })
@@ -469,7 +485,7 @@ try {
   await saveSettingsPatch({ swarmTokenBudget: 30_000 })
 
   // 多轮访谈：真实模型回答 + 按 (run, cohort) 落盘
-  await openSwarmTab()
+  await restoreTrackedTopic()
   await selectSwarmTopic(captured.cluster.id)
   await page.getByRole('button', { name: '访谈' }).first().click()
   const drawer = page.getByRole('dialog', { name: /模拟群体访谈/ })
@@ -507,7 +523,7 @@ try {
   await page.reload()
   await page.waitForLoadState('domcontentloaded')
   await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 })
-  await openSwarmTab()
+  await restoreTrackedTopic()
   await selectSwarmTopic(captured.cluster.id)
   await expect(page.getByText(/默认推演模型指向本地 Ollama/)).toBeVisible({ timeout: 20_000 })
   const applySlot = page.getByRole('button', { name: /改用已就绪模型/ })

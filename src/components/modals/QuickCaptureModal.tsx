@@ -15,9 +15,21 @@ import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
 import type { CapturePayload, CaptureTargetMode } from '@/lib/workspace-actions'
 import { DOMAIN_LABELS } from '@/lib/workspace-filters'
+import { getPlatformAdapter } from '@/platform'
 import { getLightGlassCardOptics, type PaperThemeId } from '@/styles/palette'
 
 export type CaptureSubmitPayload = CapturePayload
+
+export type CaptureSubmitOutcome = {
+  /** 素材已落盘（独立窗通知失败时仍为 true） */
+  saved?: boolean
+  /** 主窗口是否已收到刷新跳转通知；false 表示已保存但未通知 */
+  notified?: boolean
+}
+
+export type CaptureSubmitHandler = (
+  payload: CaptureSubmitPayload,
+) => void | Promise<void | CaptureSubmitOutcome>
 
 type CapturePanelProps = {
   isStandalone?: boolean
@@ -29,7 +41,7 @@ type CapturePanelProps = {
   defaultClusterId: string
   exiting?: boolean
   onClose: () => void
-  onSubmit: (payload: CaptureSubmitPayload) => void | Promise<void>
+  onSubmit: CaptureSubmitHandler
 }
 
 function CapturePanel({
@@ -90,13 +102,35 @@ function CapturePanel({
 
   const [submitting,setSubmitting]=useState(false)
   const [submitError,setSubmitError]=useState('')
+  const [submitNotice,setSubmitNotice]=useState('')
+
+  // 独立快捕窗隐藏后复用同一窗口实例：重新聚焦时清掉上一轮残留的错误与提示
+  useEffect(() => {
+    if (!isStandalone) return
+    const desktop = getPlatformAdapter().desktop
+    if (!desktop?.onCaptureFocus) return
+    return desktop.onCaptureFocus(() => {
+      setClipboardError('')
+      setSubmitError('')
+      setSubmitNotice('')
+    })
+  }, [isStandalone])
+
+  const closePanel = () => {
+    setClipboardError('')
+    setSubmitError('')
+    setSubmitNotice('')
+    onClose()
+  }
+
   const submitWithAction = async (action: CapturePayload['action']) => {
     const trimmed = value.trim()
     if (!trimmed || submitting) return
     setSubmitting(true)
     setSubmitError('')
+    setSubmitNotice('')
     try{
-      await onSubmit({
+      const outcome = await onSubmit({
         action,
         targetMode,
         clusterId: targetMode === 'existing' ? selectedClusterId || clusters[0]?.id : undefined,
@@ -107,6 +141,9 @@ function CapturePanel({
       })
       setValue('')
       setNewHeadline('')
+      if (outcome && outcome.notified === false) {
+        setSubmitNotice('素材已保存，但未能通知主窗口；请在主窗口刷新查看，无需重复提交。')
+      }
     }catch(error){
       setSubmitError(error instanceof Error ? error.message : '提交失败，请检查后重试')
     }finally{setSubmitting(false)}
@@ -146,7 +183,7 @@ function CapturePanel({
           <button
             type="button"
             aria-label="关闭导入素材"
-            onClick={onClose}
+            onClick={closePanel}
             className="app-no-drag gn-icon-btn size-8"
           >
             <X size={16} />
@@ -288,8 +325,14 @@ function CapturePanel({
           </p>
         )}
 
+        {submitNotice && (
+          <p role="status" className="gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 text-[var(--ink-muted)]">
+            {submitNotice}
+          </p>
+        )}
+
         <div className="mt-5 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--rule)] pt-4">
-          <EditorialButton variant="ghost" size="md" onClick={onClose}>
+          <EditorialButton variant="ghost" size="md" onClick={closePanel}>
             取消
           </EditorialButton>
 
@@ -349,7 +392,7 @@ export function QuickCaptureModal({
   defaultClusterId: string
   exiting?: boolean
   onClose: () => void
-  onSubmit: (payload: CaptureSubmitPayload) => void | Promise<void>
+  onSubmit: CaptureSubmitHandler
 }) {
   return (
     <div
@@ -396,7 +439,7 @@ export function CaptureWindowView({
   clusters: TopicCluster[]
   defaultClusterId: string
   onClose: () => void
-  onSubmit: (payload: CaptureSubmitPayload) => void | Promise<void>
+  onSubmit: CaptureSubmitHandler
 }) {
   return (
     <div className="capture-shell">

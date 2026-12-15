@@ -12,7 +12,7 @@ flowchart LR
     R8 --> R9["R9\n架构瘦身、源体检、\n聚类精度"]
     R9 --> R10["R10\nSwarm 趋势推演\nSQLite v12 / 备份 v3"]
     R10 --> R11["R11\n可靠性收口\nSQLite v13 / 备份 v4"]
-    R11 --> R12["R12（当前）\n发版前收尾、Windows 图标根治、\n全仓清理、文档与开源门面"]
+    R11 --> R12["R12（已完成）\n发版前收尾、Windows 图标根治、\n全仓清理、文档与开源门面"]
     R12 --> R13["R13（下一阶段）\n绑定远端仓库与\nv0.1.0 开源发布"]
 ```
 
@@ -32,13 +32,13 @@ flowchart LR
 | **R9** | 5 核心模块拆分、信源体检与熔断、89 源锁表、聚类基准、SQLite v11 | 已完成 |
 | **R10** | Swarm 趋势推演（三档深度、真实中止/预算、分叉、模拟群体访谈）、SQLite v12、备份 v3 | 已完成 |
 | **R11** | 桌面可靠性收口：SQLite v13、关联证据备份 v4、快捕身份统一、索引队列、渲染分包、Windows 隔离打包 | 已完成并归档 |
-| **R12** | Windows 三态 AUMID/失效快捷方式自愈/便携壳层加固；R11 同步计数/访谈取消/快捕重试/预取收敛修复；全仓清理；文档与双语 README 刷新；CHANGELOG/SECURITY/元数据；全量门禁与最终 `release/` 出包 | 进行中/收口中 |
+| **R12** | Windows 三态 AUMID/失效快捷方式自愈/便携壳层加固；R11 同步计数/访谈取消/快捕重试/预取收敛修复；全仓清理；文档与双语 README 刷新；CHANGELOG/SECURITY/元数据；全量门禁与最终 `release/` 出包；R12 后 Phase 1–3 补测与打磨 | 已完成（2026-12-15） |
 
 ### R12 验收门禁摘要
 
 - `pnpm typecheck`、`pnpm test`、`pnpm build` 全绿；`verify:r11`、`verify:desktop`、`verify:r7`、`verify:r9`、`verify:r10` 顺序通过（禁止并发开窗）。
 - React Doctor 活跃桌面端 0 错误；`probe:sources --json` 实网通过；`package:win` 输出唯一产物至 `release/`；打包态 `verify-r9-desktop --packaged`、`pnpm test:e2e`、`verify-r11-portable` 通过。
-- 仓库卫生：`plans/` 顶层严格 2 份、`plans/archive/` 仅 `.gitkeep` + `HISTORY_R0_R11.md`、Markdown 0 死链、`sweep-workbench.ps1` 0 告警、`git diff -- src/mobile/` 为空。
+- 仓库卫生：`plans/` 顶层严格 2 份、`plans/archive/` 仅 `.gitkeep` + `HISTORY_R0_R11.md`、Markdown 0 死链、`sweep-workbench.ps1` GlassNews 0 告警（外部「外部独立仓库」的历史 `PLANS_OVERFLOW` 由维护者另行处理，不计入本仓库门禁）、`git diff -- src/mobile/` 为空。
 
 ## R13：v0.1.0 开源发布（下一阶段，尚未执行）
 

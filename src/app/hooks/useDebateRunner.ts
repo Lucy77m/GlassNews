@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BackendDebateResult, BackendDebateRun } from '@/contracts/backend'
 import type { DebateSession, TopicCluster } from '@/contracts/glassnews'
-import { debateSessionFromResult, debateSessionFromRun } from '@/lib/debate-session'
+import { debateSessionFromResult, debateSessionFromRun, mergeDebateRunsForTopic } from '@/lib/debate-session'
 import { getPlatformAdapter } from '@/platform'
 import { useDesktopSettings } from '@/settings/store'
 
@@ -32,12 +32,7 @@ export function useDebateRunner({ settings, activeCluster }: {
    * 绝不用单专题查询结果覆盖全局列表（否则切专题后其它专题历史会凭空消失）。
    */
   const mergeBackendDebateRuns = useCallback((topicId: string, runs: BackendDebateRun[]) => {
-    setBackendDebateRuns((current) => {
-      const others = current.filter((run) => run.topicId !== topicId)
-      return [...runs, ...others].sort(
-        (a, b) => (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0),
-      )
-    })
+    setBackendDebateRuns((current) => mergeDebateRunsForTopic(current, topicId, runs))
   }, [])
 
   useEffect(()=>{

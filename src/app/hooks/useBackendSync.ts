@@ -7,9 +7,12 @@ import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import { hydrateTranslationStore } from '@/lib/translation-store'
 import { type ViewId } from '@/lib/workspace-filters'
 import { hydrateWorkspaceStore } from '@/lib/workspace-store'
+import { applyKeywordFilterToClustersClient } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
 import { ALL_ADAPTER_CATALOG } from '@/settings/schema'
 import { updateSettings, useDesktopSettings } from '@/settings/store'
+
+export type EnsureClusterStatus = 'added' | 'already' | 'filtered' | 'missing'
 
 function enabledUrls(sources:DesktopSettings['sources']){
   const disabled=new Set(sources.disabledCustomRssUrls)
@@ -43,8 +46,12 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const autoSyncedRef = useRef(false)
   const backendRefreshInFlightRef = useRef(false)
   const clusterLimitRef = useRef(BACKEND_CLUSTER_PAGE_SIZE)
+  const loadedCountRef = useRef(0)
   const loadingMoreClustersRef = useRef(false)
+  const clusterIdsRef = useRef(new Set<string>())
+  const syncAllSourcesRef = useRef<((options?: { silent?: boolean; networkModeOverride?: NetworkMode }) => Promise<void>) | null>(null)
   const [hasMoreClusters, setHasMoreClusters] = useState(false)
+  const [clustersRevision, setClustersRevision] = useState(0)
   const [directoryFeeds, setDirectoryFeeds] = useState<FeedSubscription[]>([])
   const [syncingChannelKey, setSyncingChannelKey] = useState<string | null>(null)
   const [backendClusters, setBackendClusters] = useState<TopicCluster[]>([])
@@ -53,6 +60,12 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const [backendSyncing, setBackendSyncing] = useState(false)
   const [syncingAdapterId, setSyncingAdapterId] = useState<Platform | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
+  const commitClusters = useCallback((rows: TopicCluster[]) => {
+    clusterIdsRef.current = new Set(rows.map((item) => item.id))
+    loadedCountRef.current = rows.length
+    setBackendClusters(rows)
+    setClustersRevision((value) => value + 1)
+  }, [])
   const refreshBackendState = useCallback(
     async (modeOverride?: NetworkMode) => {
       const request = generation.current
@@ -69,15 +82,15 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       ])
       if (request !== generation.current) return {items, adapters}
       clusterLimitRef.current = limit
-      setHasMoreClusters(items.length >= limit && limit < BACKEND_CLUSTER_MAX_WINDOW)
-      setBackendClusters(items)
+      setHasMoreClusters(items.length === limit && limit < BACKEND_CLUSTER_MAX_WINDOW)
+      commitClusters(items)
       setBackendSyncStatuses(statuses)
       setAdapterStatuses(adapters)
       const latest = computeLatestSyncTimestamp(adapters)
       if (latest) setLastSyncedAt(latest)
       return { items, adapters }
     },
-    [settings.sources.networkMode],
+    [commitClusters, settings.sources.networkMode],
   )
 
   const loadMoreBackendClusters = useCallback(async () => {
@@ -86,36 +99,52 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     }
     loadingMoreClustersRef.current = true
     try {
+      const previousCount = loadedCountRef.current
       const nextLimit = Math.min(
         BACKEND_CLUSTER_MAX_WINDOW,
         clusterLimitRef.current + BACKEND_CLUSTER_PAGE_SIZE,
       )
       const rows = await getPlatformAdapter().backend.listClusters({ offset: 0, limit: nextLimit })
       clusterLimitRef.current = nextLimit
-      setBackendClusters(rows)
-      setHasMoreClusters(rows.length >= nextLimit && nextLimit < BACKEND_CLUSTER_MAX_WINDOW)
-      return rows.length > 0
+      commitClusters(rows)
+      setHasMoreClusters(rows.length === nextLimit && nextLimit < BACKEND_CLUSTER_MAX_WINDOW)
+      return rows.length > previousCount
     } catch {
       return false
     } finally {
       loadingMoreClustersRef.current = false
     }
-  }, [])
+  }, [commitClusters])
 
-  const ensureBackendCluster = useCallback(async (topicId: string) => {
-    if (!topicId) return null
+  const ensureBackendCluster = useCallback(async (topicId: string): Promise<EnsureClusterStatus> => {
+    if (!topicId) return 'missing'
     try {
       const detail = await getPlatformAdapter().backend.getTopicDetail(topicId)
       const cluster = detail?.cluster ?? null
-      if (!cluster) return null
+      if (!cluster) return 'missing'
+      if (settings.sources.networkMode !== 'global') {
+        const networkVisible = cluster.sources.some(
+          (source) => source.networkTier !== 'global' || source.platform === 'manual',
+        )
+        if (!networkVisible) return 'filtered'
+      }
+      const { visible } = applyKeywordFilterToClustersClient(
+        [cluster],
+        settings.sources.mutedKeywords,
+        settings.sources.boostKeywords,
+      )
+      if (!visible.some((item) => item.id === cluster.id)) return 'filtered'
+      if (clusterIdsRef.current.has(cluster.id)) return 'already'
+      clusterIdsRef.current.add(cluster.id)
       setBackendClusters((current) =>
         current.some((item) => item.id === cluster.id) ? current : [...current, cluster],
       )
-      return cluster
+      setClustersRevision((value) => value + 1)
+      return 'added'
     } catch {
-      return null
+      return 'missing'
     }
-  }, [])
+  }, [settings.sources.boostKeywords, settings.sources.mutedKeywords, settings.sources.networkMode])
 
   const syncAllSources = useCallback(
     async (options?: { silent?: boolean; networkModeOverride?: NetworkMode }) => {
@@ -282,6 +311,10 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   }, [refreshBackendState, settings.sources])
 
   useEffect(() => {
+    syncAllSourcesRef.current = syncAllSources
+  }, [syncAllSources])
+
+  useEffect(() => {
     void hydrateWorkspaceStore([], [])
     void hydrateTranslationStore()
     let active = true
@@ -290,9 +323,9 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     void backend.listClusters({ offset: 0, limit: BACKEND_CLUSTER_PAGE_SIZE }).then((first) => {
       if (!active || request !== generation.current) return
       clusterLimitRef.current = BACKEND_CLUSTER_PAGE_SIZE
-      setBackendClusters(first)
+      commitClusters(first)
       setHasMoreClusters(
-        first.length >= BACKEND_CLUSTER_PAGE_SIZE && BACKEND_CLUSTER_PAGE_SIZE < BACKEND_CLUSTER_MAX_WINDOW,
+        first.length === BACKEND_CLUSTER_PAGE_SIZE && BACKEND_CLUSTER_PAGE_SIZE < BACKEND_CLUSTER_MAX_WINDOW,
       )
       return Promise.all([
         backend.getSyncStatus(),
@@ -305,7 +338,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
 
         if (first.length === 0 && !isCaptureWindow && !autoSyncedRef.current) {
           autoSyncedRef.current = true
-          void syncAllSources({ silent: true })
+          void syncAllSourcesRef.current?.({ silent: true })
         }
       })
     }).catch(() => {
@@ -314,7 +347,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     return () => {
       active = false
     }
-  }, [isCaptureWindow, settings.sources.networkMode, syncAllSources])
+  }, [commitClusters, isCaptureWindow, settings.sources.networkMode])
 
   useEffect(() => {
     const adapter = getPlatformAdapter()
@@ -345,7 +378,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   }, [view, adapterStatuses,isCaptureWindow])
 
   return {
-    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses,
+    directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses,
     backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
     refreshChannel, syncConfiguredFeeds,
   }

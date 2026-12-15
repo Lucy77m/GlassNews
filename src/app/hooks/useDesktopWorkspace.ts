@@ -3,7 +3,7 @@ import { customCategoryKey } from '@/lib/category-preferences'
 import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
 import type { CustomTopicRule } from '@/settings/schema'
 import { buildChannelDirectory, type ChannelDirectoryModel, type ChannelEntry } from '@/lib/channel-directory'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { useReadState } from '@/lib/use-read-state'
 import type { TopicCluster, SwarmCohortSnapshot } from '@/contracts/glassnews'
@@ -66,7 +66,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   }, [settingsOpen, setSettingsRailCollapsed])
 
   const {
-    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses, backendSyncing, syncingAdapterId, lastSyncedAt, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds,
+    directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses, backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds,
   } = useBackendSync({ settings, isCaptureWindow, view })
 
   const [readingTarget,setReadingTarget]=useState<{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}>()
@@ -133,10 +133,23 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
 
   const historyId=drawer?.kind==='changelog'?drawer.clusterId:activeCluster?.id
   const watchedTopicIds = useMemo(
-    () => Object.entries(workspace.trackings).filter(([, item]) => item.status === 'watching').map(([topicId]) => topicId),
-    [workspace.trackings],
+    () => Object.keys(workspace.trackings).filter((topicId) => {
+      const tracking = getEffectiveTracking(workspace, topicId)
+      return tracking.pinned || tracking.status !== 'untracked'
+    }),
+    [workspace],
   )
-  const {backendSnapshots,backendChanges}=useTopicHistory(historyId,view==='watchlist',backendClusters,watchedTopicIds)
+  const {backendSnapshots,backendChanges}=useTopicHistory(historyId,view==='watchlist',watchedTopicIds,clustersRevision)
+  const ensuredTrackedRef = useRef(new Set<string>())
+  useEffect(() => {
+    if (view !== 'watchlist') return
+    const present = new Set(effectiveClusters.map((cluster) => cluster.id))
+    for (const topicId of watchedTopicIds) {
+      if (present.has(topicId) || ensuredTrackedRef.current.has(topicId)) continue
+      ensuredTrackedRef.current.add(topicId)
+      void ensureBackendCluster(topicId)
+    }
+  }, [effectiveClusters, ensureBackendCluster, view, watchedTopicIds])
   const visibleSnapshots = useMemo<TopicSnapshot[]>(
     () => [
       ...workspace.snapshots,
@@ -452,7 +465,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
 
   const {
     saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus, handleTogglePin, handleSaveSnapshot, runOfflineSnapshotForArticle, handleToggleSaveArticle, handleUpdateSavedArticleMeta, handleMarkArticleRead, handleCaptureSubmit,
-  } = useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, workspace, workspaceHydrated, setAiDeskTab, setDomainFilter, domainFilter, setSelectedClusterId, setQuickCaptureOpen, backendClusters, refreshBackendState, activeCluster, effectiveTrackings, resolveEffectiveCluster, navigateView, openTranslationSettings })
+  } = useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, workspace, workspaceHydrated, setAiDeskTab, setDomainFilter, domainFilter, setSelectedClusterId, setQuickCaptureOpen, backendClusters, refreshBackendState, ensureBackendCluster, activeCluster, effectiveTrackings, resolveEffectiveCluster, navigateView, openTranslationSettings })
   useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskTab, topicEditor, focusMode, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, setDrawer, setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, setBriefingOpen, setLedgerQueueFilter, setLedgerQueueToken, filteredClusters, activeCluster, hasAnyOverlay, exitFocusMode, toggleFocusMode, navigateView, toggleWorkspaceRightRail, toggleSidebar, handleCaptureSubmit })
 
   const settingsSectionLabel =
@@ -516,6 +529,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     settingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer,
     setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses, directoryFeeds,
     backendSyncing, syncingAdapterId, lastSyncedAt, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, openChannelEntry,
+    hasMoreClusters, loadMoreBackendClusters,
     toggleChannelPin, reorderChannelPin, syncConfiguredFeeds, activeCluster, unreadWatchingCount, savedArticles, dueReviewCapsules,
     categoryCounts, refreshProbe, hasDrawer, hasBlockingModal, settingsPresence, exitFocusMode, navigateView,
     toggleSidebar, handleDomainSelect, createTopicFromSidebar, getTopicActions, effectiveRightRailCollapsed, handleToggleRightRail, openSourcesSettings,

@@ -58,3 +58,19 @@ export function applyLoginItemFromSettings(rawSettings: unknown, logger: MainLog
     return { applied: false, reason: '更新系统开机自启设置失败' }
   }
 }
+
+/**
+ * 便携版启动时清理历史版本可能残留的系统开机自启项。
+ * 安装版（及开发模式）不执行任何写入，避免影响正式安装版的自启配置。
+ */
+export function cleanupPortableLoginItem(logger: MainLogger | null): boolean {
+  if (!app.isPackaged || !isPortableBuild()) return false
+  try {
+    app.setLoginItemSettings({ openAtLogin: false, args: [] })
+    logger?.info('portable build cleared stale login item on startup')
+    return true
+  } catch (error) {
+    logger?.warn('portable login item cleanup failed', error)
+    return false
+  }
+}

@@ -391,7 +391,7 @@ export function createElectronPlatformAdapter(
       async listSnapshots(topicId?: string): Promise<BackendSnapshotRecord[]> {
         return desktopApi.backendListSnapshots ? desktopApi.backendListSnapshots(topicId) : []
       },
-      async listChanges(topicId?: string): Promise<BackendChangeRecord[]> {
+      async listChanges(topicId?: string | string[]): Promise<BackendChangeRecord[]> {
         return desktopApi.backendListChanges ? desktopApi.backendListChanges(topicId) : []
       },
       async proxyImage(url: string): Promise<BackendImageProxyResult> {
@@ -546,6 +546,10 @@ export function createElectronPlatformAdapter(
       },
       async closeCapture(): Promise<void> {
         await desktopApi.closeCapture()
+      },
+      onCaptureFocus(callback: () => void): () => void {
+        if (!desktopApi.onCaptureFocus) return () => {}
+        return desktopApi.onCaptureFocus(callback)
       },
       async submitCapture(payload: unknown): Promise<boolean> {
         if (!desktopApi.submitCapture) return false

@@ -201,7 +201,7 @@ interface GlassNewsDesktopApi {
   backendSyncFeeds?: (urls: string[]) => Promise<BackendSyncResult[]>
   backendCapture?: (input: BackendCaptureInput) => Promise<BackendCaptureResult>
   backendListSnapshots?: (topicId?: string) => Promise<import('./contracts/backend').BackendSnapshotRecord[]>
-  backendListChanges?: (topicId?: string) => Promise<import('./contracts/backend').BackendChangeRecord[]>
+  backendListChanges?: (topicId?: string | string[]) => Promise<import('./contracts/backend').BackendChangeRecord[]>
   backendProxyImage?: (url: string) => Promise<import('./contracts/backend').BackendImageProxyResult>
   backendTopicDetail?: (topicId: string) => Promise<import('./contracts/backend').BackendTopicDetail | null>
   backendTopicRefresh?: (topicId: string, urls: string[]) => Promise<import('./contracts/backend').BackendTopicRefreshResult>

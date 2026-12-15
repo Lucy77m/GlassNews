@@ -64,7 +64,7 @@ GlassNews 本身采用 **MIT License**。只允许整合 MIT / Apache-2.0 / ISC 
 ## 5. 演进路线与当前状态
 
 - **R0–R11 已收口**：方向复位 → 国内实时热点引擎 → 方案 B 复位 → 全球全源 → 阅读/扩源/翻译 → 滑轨/报摊/GitHub → Windows 桌面化 → 晨报/高亮/离线/FTS → 架构瘦身与源体检 → Swarm 推演 → 桌面可靠性收口（SQLite v13 / 备份 v4）。详见 [plans/archive/HISTORY_R0_R11.md](../plans/archive/HISTORY_R0_R11.md)。
-- **R12（当前）**：Windows 任务栏 AUMID 图标根治与便携壳层加固、R11 高感知缺口修补、全仓清理与归档压缩、文档/双语 README 刷新、v0.1.0 开源门面（CHANGELOG/SECURITY/元数据）与顺序全量门禁 + 最终 `release/` 出包。实际进度与证据见 [plans/CURRENT.md](../plans/CURRENT.md)。
+- **R12（已完成 · 2026-12-15）**：Windows 任务栏 AUMID 图标根治与便携壳层加固、R11 高感知缺口修补、全仓清理与归档压缩、文档/双语 README 刷新、v0.1.0 开源门面（CHANGELOG/SECURITY/元数据）与顺序全量门禁 + 最终 `release/` 出包；随后按审查清单完成 Phase 1–3（分页闭环与关注页变化读取、访谈超时/过滤语义/排序/自启清理、P3 快捕边界与最终门禁）。实际进度与证据见 [plans/CURRENT.md](../plans/CURRENT.md)。
 - **R13（下一阶段）**：绑定真实 GitHub 仓库 URL、`package.json` repository/homepage/bugs、updater 远端 feed 与 SECURITY 反馈链接，完成 v0.1.0 开源发布（托管/签名/Release 按 R13 计划执行）。
 - **v0.1.x 延后项**：大模块拆分、React Doctor 非错误风格告警清理、30/90 天容量压测、四纸面全键盘焦点矩阵、升级卸载矩阵与正式签名。
 

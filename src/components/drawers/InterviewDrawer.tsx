@@ -91,10 +91,12 @@ export function InterviewDrawer({
     setCanceling(true)
     try {
       const aborted = await getPlatformAdapter().swarm.abortInterview(runId, cohort.id)
-      if (!aborted) setError('当前没有可取消的访谈请求')
+      if (!aborted) {
+        setError('当前没有可取消的访谈请求')
+        setCanceling(false)
+      }
     } catch {
       setError('取消访谈失败，请稍后重试')
-    } finally {
       setCanceling(false)
     }
   }

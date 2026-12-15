@@ -25,7 +25,7 @@ function snapshotAt(timeline: SwarmCohortSnapshot[], hour: number): SwarmCohortS
 
 export async function askSwarmInterview(
   input: BackendSwarmInterviewInput,
-  options: { secret?: string;tokenBudget?:number;signal?:AbortSignal } = {},
+  options: { secret?: string;tokenBudget?:number;signal?:AbortSignal;timeoutMs?:number } = {},
 ): Promise<BackendSwarmInterviewResult> {
   const run = getSwarmRun(input.runId)
   if (!run || !run.doc || run.doc.timeline.length === 0) {
@@ -98,7 +98,7 @@ export async function askSwarmInterview(
   const call = await callStructuredProvider(
     { kind: input.kind, baseUrl: input.baseUrl, model: input.model },
     prompt,
-    secret,{maxOutputTokens:remaining,signal:options.signal},
+    secret,{maxOutputTokens:remaining,signal:options.signal,timeoutMs:options.timeoutMs},
   )
   if (!call.ok) {
     const code: SwarmErrorCode = call.aborted

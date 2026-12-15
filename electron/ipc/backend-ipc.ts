@@ -43,9 +43,12 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     listBackendSnapshots(typeof topicId === 'string' ? topicId : undefined),
   )
 
-  ipcMain.handle('backend:changes', (_event, topicId?: string) =>
-    listBackendChanges(typeof topicId === 'string' ? topicId : undefined),
-  )
+  ipcMain.handle('backend:changes', (_event, topicId?: unknown) => {
+    if (Array.isArray(topicId)) {
+      return listBackendChanges(topicId.filter((id): id is string => typeof id === 'string'))
+    }
+    return listBackendChanges(typeof topicId === 'string' ? topicId : undefined)
+  })
 
   ipcMain.handle('backend:proxy-image', (_event, url: unknown) =>
     proxyBackendImage(typeof url === 'string' ? url : ''),

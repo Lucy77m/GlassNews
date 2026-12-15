@@ -82,6 +82,8 @@ type WatchlistViewProps = {
   onGoRealtime: () => void
   onGoChannels: () => void
   onToast?: (message: string) => void
+  hasMoreClusters?: boolean
+  onLoadMoreClusters?: () => Promise<boolean>
 }
 
 function savedToSourceItem(item: SavedArticleItem): SourceItem {
@@ -126,9 +128,12 @@ export function WatchlistView({
   onGoRealtime,
   onGoChannels,
   onToast,
+  hasMoreClusters = false,
+  onLoadMoreClusters,
 }: WatchlistViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [topicFilter, setTopicFilter] = useState<TopicFilter>('all')
   const [savedFilter, setSavedFilter] = useState<SavedFilter>('all')
   const [savedSearch, setSavedSearch] = useState('')
@@ -666,6 +671,20 @@ export function WatchlistView({
           scrollRef={scrollRef}
           ariaLabel="关注与收藏列表"
           header={<span className="gn-caption font-semibold">{railTitle}</span>}
+          footer={tab === 'topics' && hasMoreClusters && onLoadMoreClusters ? (
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => {
+                if (loadingMore) return
+                setLoadingMore(true)
+                void onLoadMoreClusters().finally(() => setLoadingMore(false))
+              }}
+              className="gn-meta w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50"
+            >
+              {loadingMore ? '正在加载更多专题…' : '加载更多专题'}
+            </button>
+          ) : undefined}
         >
           {tab === 'highlights' ? (
             <HighlightsRail state={highlightsState} />

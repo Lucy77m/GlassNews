@@ -19,7 +19,7 @@ vi.mock('electron', () => ({
 }))
 
 import { closeDatabase, getDatabase } from '../electron/backend/database'
-import { saveSource } from '../electron/backend/topic-store'
+import { saveSource, listBackendClusters } from '../electron/backend/topic-store'
 import { syncBackendAdapter, syncBackendFeed } from '../electron/backend/sync-engine'
 import { reclusterRecentTopics } from '../electron/backend/recluster'
 import { captureBackendSource } from '../electron/backend/topic-store'
@@ -60,6 +60,48 @@ const sampleSource = (overrides: Partial<SourceItem> = {}): SourceItem => ({
   networkTier: 'cn-direct',
   ...overrides,
 })
+
+function seedCompletedSwarmRun(clusterId: string, runId: string): void {
+  const doc = {
+    seed: {
+      cohorts: [
+        {
+          id: 'c1',
+          name: '谨慎观察者',
+          regionFocus: 'cn',
+          sharePercent: 100,
+          avgSentiment: 0,
+          dominantNarrative: '等待实证',
+        },
+      ],
+      variables: [],
+      anchorSummary: '锚点',
+      anchorPolarization: 20,
+      bilingual: { hasBoth: false, cnAvg: 0, enAvg: 0, gapScore: 0 },
+    },
+    anchors: [0],
+    timeline: [
+      {
+        stepHour: 0,
+        cohorts: [
+          { id: 'c1', name: '谨慎观察者', sharePercent: 100, avgSentiment: 0, dominantNarrative: '等待实证', x: 0, y: 0 },
+        ],
+        syntheticPosts: [],
+      },
+    ],
+    steps: [{ stepHour: 0, polarization: 20, maxDivergence: '证据不足', summary: '锚点摘要' }],
+    brief: '摘要',
+    predictions: [],
+  }
+  const now = new Date().toISOString()
+  getDatabase()
+    .prepare(
+      `INSERT INTO swarm_runs (id, topic_id, provider_id, provider_kind, model, status, depth,
+        shock_hour, token_budget, tokens_used, usage_estimated, started_at, completed_at, duration_ms, payload_json)
+       VALUES (?, ?, 'p1', 'ollama', 'm', 'completed', 'standard', 0, 4000, 10, 0, ?, ?, 100, ?)`,
+    )
+    .run(runId, clusterId, now, now, JSON.stringify(doc))
+}
 
 describe('R12 Wave 1B: quality closure', () => {
   it('marks unchanged sources as not changed and counts RSS updates honestly', async () => {
@@ -111,6 +153,59 @@ describe('R12 Wave 1B: quality closure', () => {
     expect(adapterRepeat).toMatchObject({ ok: true, imported: 0, updated: 0 })
   })
 
+  it('orders backend clusters by heat index without pinning manual topics first', () => {
+    const manual = saveSource(
+      sampleSource({
+        id: 'r12-manual-low', platform: 'manual', url: 'https://example.org/r12-manual-low',
+        title: '手动导入的低热度专题', excerpt: '手动素材',
+      }),
+      { manual: true },
+    )
+    const hot = saveSource(
+      sampleSource({
+        id: 'r12-hot-high', platform: 'rss', url: 'https://example.org/r12-hot-high',
+        title: '高热度的公开热点专题', excerpt: '公开热点',
+      }),
+      {},
+    )
+    const db = getDatabase()
+    db.prepare('UPDATE topics SET heat_index = 10 WHERE id = ?').run(manual.topicId)
+    db.prepare('UPDATE topics SET heat_index = 900 WHERE id = ?').run(hot.topicId)
+    const ordered = listBackendClusters()
+    expect(ordered.map((cluster) => cluster.id)).toEqual([hot.topicId, manual.topicId])
+  })
+
+  it('marks every persisted source field variant as changed', () => {
+    const variants: Array<{ name: string; overrides: Partial<SourceItem>; rawPayload?: unknown }> = [
+      { name: 'sourceLabel', overrides: { sourceLabel: '自定义来源标签' } },
+      { name: 'cultureTags', overrides: { title: '电影票房新动态样例' } },
+      { name: 'excerpt', overrides: { excerpt: '变更后的摘要内容' } },
+      { name: 'engagementScore', overrides: { engagementScore: 51 } },
+      { name: 'sourceRank', overrides: { sourceRank: 3 } },
+      { name: 'heatRaw', overrides: { heatRaw: '120万' } },
+      { name: 'category', overrides: { category: 'finance' } },
+      { name: 'isAiRelated', overrides: { isAiRelated: true } },
+      { name: 'aiTags', overrides: { aiTags: ['openai'] } },
+      { name: 'networkTier', overrides: { networkTier: 'global' } },
+      {
+        name: 'publishedAt',
+        overrides: { publishedAt: '2026-12-15T03:00:00.000Z' },
+        rawPayload: { publishedAt: '2026-12-15T03:00:00.000Z' },
+      },
+    ]
+    variants.forEach((variant, index) => {
+      const base = sampleSource({
+        id: `r12-field-${index}`,
+        url: `https://example.org/r12-field-${index}`,
+        title: `字段样例 ${index}`,
+        excerpt: '基础摘要',
+      })
+      const raw = variant.rawPayload ?? {}
+      expect(saveSource(base, raw), variant.name).toMatchObject({ inserted: true, changed: false })
+      expect(saveSource({ ...base, ...variant.overrides }, raw).changed, variant.name).toBe(true)
+    })
+  })
+
   it('keeps derived metrics consistent after recluster while preserving protected rows', () => {
     const db = getDatabase()
     const now = new Date(Date.now() - 60 * 60_000).toISOString()
@@ -158,45 +253,7 @@ describe('R12 Wave 1B: quality closure', () => {
     const captured = await captureBackendSource({ rawInput: '量子计算新进展专题', targetMode: 'new' })
     const clusterId = captured.cluster!.id
     const runId = 'run-r12-interview'
-    const doc = {
-      seed: {
-        cohorts: [
-          {
-            id: 'c1',
-            name: '谨慎观察者',
-            regionFocus: 'cn',
-            sharePercent: 100,
-            avgSentiment: 0,
-            dominantNarrative: '等待实证',
-          },
-        ],
-        variables: [],
-        anchorSummary: '锚点',
-        anchorPolarization: 20,
-        bilingual: { hasBoth: false, cnAvg: 0, enAvg: 0, gapScore: 0 },
-      },
-      anchors: [0],
-      timeline: [
-        {
-          stepHour: 0,
-          cohorts: [
-            { id: 'c1', name: '谨慎观察者', sharePercent: 100, avgSentiment: 0, dominantNarrative: '等待实证', x: 0, y: 0 },
-          ],
-          syntheticPosts: [],
-        },
-      ],
-      steps: [{ stepHour: 0, polarization: 20, maxDivergence: '证据不足', summary: '锚点摘要' }],
-      brief: '摘要',
-      predictions: [],
-    }
-    const now = new Date().toISOString()
-    getDatabase()
-      .prepare(
-        `INSERT INTO swarm_runs (id, topic_id, provider_id, provider_kind, model, status, depth,
-          shock_hour, token_budget, tokens_used, usage_estimated, started_at, completed_at, duration_ms, payload_json)
-         VALUES (?, ?, 'p1', 'ollama', 'm', 'completed', 'standard', 0, 4000, 10, 0, ?, ?, 100, ?)`,
-      )
-      .run(runId, clusterId, now, now, JSON.stringify(doc))
+    seedCompletedSwarmRun(clusterId, runId)
 
     const controller = new AbortController()
     controller.abort()
@@ -214,7 +271,8 @@ describe('R12 Wave 1B: quality closure', () => {
       },
       { signal: controller.signal, tokenBudget: 4000 },
     )
-    expect(aborted).toMatchObject({ ok: false, errorCode: 'aborted' })
+    expect(aborted).toMatchObject({ ok: false, errorCode: 'aborted', error: '访谈已取消' })
+    expect(listFailedInterviewUsage(runId, 'c1')).toHaveLength(0)
 
     const server: Server = createServer((_req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' })
@@ -257,6 +315,74 @@ describe('R12 Wave 1B: quality closure', () => {
     }
   })
 
+  it('distinguishes loopback provider timeout from user cancellation without writing failed usage', async () => {
+    const captured = await captureBackendSource({ rawInput: '访谈超时与取消专题', targetMode: 'new' })
+    const clusterId = captured.cluster!.id
+    const runId = 'run-r12-interview-timeout'
+    seedCompletedSwarmRun(clusterId, runId)
+    const input = {
+      clusterId,
+      runId,
+      cohortId: 'c1',
+      question: '如果证据继续不足，你们会怎样调整判断？',
+      stepHour: 0,
+      providerId: 'p1',
+      model: 'm',
+      kind: 'ollama' as const,
+    }
+
+    const hanging = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.write('{')
+    })
+    await new Promise<void>((resolve) => hanging.listen(0, '127.0.0.1', resolve))
+    try {
+      const baseUrl = `http://127.0.0.1:${(hanging.address() as AddressInfo).port}`
+      const timedOut = await askSwarmInterview(
+        { ...input, baseUrl },
+        { tokenBudget: 4000, timeoutMs: 60 },
+      )
+      expect(timedOut).toMatchObject({
+        ok: false,
+        errorCode: 'provider_timeout',
+        error: '模型请求超时',
+      })
+      expect(listFailedInterviewUsage(runId, 'c1')).toHaveLength(0)
+    } finally {
+      hanging.closeAllConnections?.()
+      await new Promise<void>((resolve) => hanging.close(() => resolve()))
+    }
+
+    let markRequestSeen: () => void = () => {}
+    const requestSeen = new Promise<void>((resolve) => { markRequestSeen = resolve })
+    const slow = createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.write('{')
+      markRequestSeen()
+    })
+    await new Promise<void>((resolve) => slow.listen(0, '127.0.0.1', resolve))
+    try {
+      const baseUrl = `http://127.0.0.1:${(slow.address() as AddressInfo).port}`
+      const controller = new AbortController()
+      const pending = askSwarmInterview(
+        { ...input, baseUrl },
+        { tokenBudget: 4000, signal: controller.signal },
+      )
+      await requestSeen
+      controller.abort()
+      const cancelled = await pending
+      expect(cancelled).toMatchObject({
+        ok: false,
+        errorCode: 'aborted',
+        error: '访谈已取消',
+      })
+      expect(listFailedInterviewUsage(runId, 'c1')).toHaveLength(0)
+    } finally {
+      slow.closeAllConnections?.()
+      await new Promise<void>((resolve) => slow.close(() => resolve()))
+    }
+  })
+
   it('keeps standalone capture input on backend failure and only notifies the main window after persistence succeeds', async () => {
     const submitCapture = vi.fn(async (_payload: unknown) => true)
     const capture = vi
@@ -273,8 +399,8 @@ describe('R12 Wave 1B: quality closure', () => {
     expect(submitCapture).not.toHaveBeenCalled()
 
     await expect(submitStandaloneCapture(payload, deps)).resolves.toMatchObject({
-      clusterId: 'topic-r12-saved',
-      createdNew: true,
+      saved: { clusterId: 'topic-r12-saved', createdNew: true },
+      notified: true,
     })
     expect(submitCapture).toHaveBeenCalledTimes(1)
     expect(submitCapture.mock.calls[0]?.[0]).toMatchObject({

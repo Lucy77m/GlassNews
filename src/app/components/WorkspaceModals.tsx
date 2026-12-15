@@ -227,8 +227,9 @@ export function WorkspaceModals({
               }}
               onSelectCluster={async id=>{
                 if(!keywordFiltered.visible.some(c=>c.id===id)){
-                  const revealed=await ensureBackendCluster(id)
-                  if(!revealed) return showToast('专题已被过滤或清理')
+                  const status=await ensureBackendCluster(id)
+                  if(status==='missing') return showToast('专题已被清理')
+                  if(status==='filtered') return showToast('专题已被过滤')
                 }
                 setDomainFilter('all')
                 setSelectedClusterId(id)
@@ -277,7 +278,7 @@ export function WorkspaceModals({
               defaultClusterId={activeCluster?.id ?? ''}
               exiting={capturePresence.exiting}
               onClose={() => setQuickCaptureOpen(false)}
-              onSubmit={handleCaptureSubmit}
+              onSubmit={(payload) => handleCaptureSubmit(payload, undefined, { suppressToast: true })}
             />
           )}
 

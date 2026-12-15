@@ -27,7 +27,8 @@ import {
   cleanupStaleTempStartMenuShortcut,
   resolveWindowsAppUserModelId,
 } from '../electron/windows-shell'
-import { applyLoginItemFromSettings } from '../electron/desktop-settings'
+import { applyLoginItemFromSettings, cleanupPortableLoginItem } from '../electron/desktop-settings'
+import { app } from 'electron'
 
 const ROOT = resolve(__dirname, '..')
 const tempDirs: string[] = []
@@ -116,7 +117,7 @@ describe('R12 Wave 1A: Windows AUMID identity, app details and stale shortcut cl
 
     const healthyShortcut = join(dir, 'Healthy.lnk')
     writeFileSync(healthyShortcut, 'lnk')
-    const healthyTarget = 'C:\Users\tester\AppData\Local\Programs\GlassNews\GlassNews.exe'
+    const healthyTarget = String.raw`C:\Users\tester\AppData\Local\Programs\GlassNews\GlassNews.exe`
     const kept = cleanupStaleTempStartMenuShortcut({
       platform: 'win32',
       shortcutPath: healthyShortcut,
@@ -146,6 +147,30 @@ describe('R12 Wave 1A: Windows AUMID identity, app details and stale shortcut cl
     process.env.PORTABLE_EXECUTABLE_DIR = join(tmpdir(), 'fake-portable')
     const result = applyLoginItemFromSettings({ desktop: { launchAtLogin: true } }, null)
     expect(result).toEqual({ applied: false, reason: '便携版不支持开机自启，请使用正式安装的桌面版' })
+  })
+
+  it('clears stale login items on portable startup without touching installed builds', () => {
+    const info = vi.fn()
+    const warn = vi.fn()
+    const logger = { info, warn } as never
+    const setLoginItem = vi.mocked(app.setLoginItemSettings)
+
+    mockState.isPackaged = true
+    process.env.PORTABLE_EXECUTABLE_DIR = join(tmpdir(), 'fake-portable')
+    setLoginItem.mockClear()
+    expect(cleanupPortableLoginItem(logger)).toBe(true)
+    expect(setLoginItem).toHaveBeenCalledWith({ openAtLogin: false, args: [] })
+    expect(info).toHaveBeenCalledTimes(1)
+
+    setLoginItem.mockClear()
+    delete process.env.PORTABLE_EXECUTABLE_DIR
+    expect(cleanupPortableLoginItem(logger)).toBe(false)
+    expect(setLoginItem).not.toHaveBeenCalled()
+
+    mockState.isPackaged = false
+    process.env.PORTABLE_EXECUTABLE_DIR = join(tmpdir(), 'fake-portable')
+    expect(cleanupPortableLoginItem(logger)).toBe(false)
+    expect(setLoginItem).not.toHaveBeenCalled()
   })
 
   it('keeps build/icon.ico with 7 valid 32bpp DIB entries', () => {

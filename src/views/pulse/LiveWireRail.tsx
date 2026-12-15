@@ -27,7 +27,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   sortMode, onSortChange, trackings, unreadCountByTopic, onToggleWatch, syncing,
   mutedCount = 0, onOpenSourcesSettings, onSelectCluster, collapsed = false, translationVisible = true,
   unreadOnly = false, onToggleUnreadOnly, unreadClusterCount = 0, onMarkAllRead,
-  isClusterRead, onToggleClusterRead,
+  isClusterRead, onToggleClusterRead, hasMoreClusters = false, onLoadMoreClusters,
 }: {
   settings: SettingsV1
   collapsed?: boolean
@@ -52,13 +52,30 @@ export const LiveWireRail = memo(function LiveWireRail({
   onMarkAllRead?: () => void
   isClusterRead?: (cluster: TopicCluster) => boolean
   onToggleClusterRead?: (cluster: TopicCluster) => void
+  hasMoreClusters?: boolean
+  onLoadMoreClusters?: () => Promise<boolean>
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
+  const [loadingMore, setLoadingMore] = useState(false)
   useVisibleTitleTranslation(clusters, range, settings, getTitle, !collapsed && translationVisible)
   const { mutedKeywords, boostKeywords } = settings.sources
+  const loadMoreFooter = hasMoreClusters && onLoadMoreClusters ? (
+    <button
+      type="button"
+      disabled={loadingMore}
+      onClick={() => {
+        if (loadingMore) return
+        setLoadingMore(true)
+        void onLoadMoreClusters().finally(() => setLoadingMore(false))
+      }}
+      className="gn-meta w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50"
+    >
+      {loadingMore ? '正在加载更多专题…' : '加载更多专题'}
+    </button>
+  ) : undefined
   return (
-    <RailColumn scrollRef={scrollRef} ariaLabel="实时热点列表" header={
+    <RailColumn scrollRef={scrollRef} ariaLabel="实时热点列表" footer={loadMoreFooter} header={
       <>
         <div className="gn-caption whitespace-nowrap font-semibold">
           热点 <span className="gn-meta font-normal text-[var(--ink-subtle)]">{clusters.length}</span>

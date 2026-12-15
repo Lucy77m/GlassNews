@@ -73,6 +73,8 @@ type PulseViewProps = {
   onOpenBriefing?: () => void
   unreadAlertCount?: number
   readState?: ReadStateController
+  hasMoreClusters?: boolean
+  onLoadMoreClusters?: () => Promise<boolean>
 }
 
 export function PulseView({
@@ -113,6 +115,8 @@ export function PulseView({
   onOpenBriefing,
   unreadAlertCount = 0,
   readState,
+  hasMoreClusters = false,
+  onLoadMoreClusters,
 }: PulseViewProps) {
   const [sortMode, setSortMode] = useState<PulseSortMode>(defaultSortMode)
   const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
@@ -420,6 +424,8 @@ export function PulseView({
             onMarkAllRead={readState ? handleMarkAllRead : undefined}
             isClusterRead={readState ? isClusterRead : undefined}
             onToggleClusterRead={readState ? handleToggleClusterRead : undefined}
+            hasMoreClusters={hasMoreClusters}
+            onLoadMoreClusters={onLoadMoreClusters}
           />
         }
       />
@@ -586,6 +592,8 @@ export function PulseView({
           onMarkAllRead={readState ? handleMarkAllRead : undefined}
           isClusterRead={readState ? isClusterRead : undefined}
           onToggleClusterRead={readState ? handleToggleClusterRead : undefined}
+          hasMoreClusters={hasMoreClusters}
+          onLoadMoreClusters={onLoadMoreClusters}
         />
       }
     />

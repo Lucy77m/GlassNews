@@ -172,11 +172,21 @@ export function listBackendSnapshots(topicId?: string): BackendSnapshotRecord[] 
   return (rows as DbRow[]).map(snapshotFromRow)
 }
 
-export function listBackendChanges(topicId?: string): BackendChangeRecord[] {
-  const rows = topicId
-    ? db().prepare('SELECT * FROM topic_changes WHERE topic_id = ? ORDER BY created_at DESC').all(topicId)
-    : db().prepare('SELECT * FROM topic_changes ORDER BY created_at DESC').all()
-  return (rows as DbRow[]).map((row) => ({
+export function listBackendChanges(topicId?: string | string[]): BackendChangeRecord[] {
+  let rows: DbRow[]
+  if (Array.isArray(topicId)) {
+    const ids = topicId.filter((id): id is string => typeof id === 'string' && id.length > 0)
+    rows = ids.length
+      ? (db().prepare(
+          'SELECT * FROM topic_changes WHERE topic_id IN (SELECT value FROM json_each(?)) ORDER BY created_at DESC, id DESC',
+        ).all(JSON.stringify(ids)) as DbRow[])
+      : []
+  } else if (typeof topicId === 'string') {
+    rows = db().prepare('SELECT * FROM topic_changes WHERE topic_id = ? ORDER BY created_at DESC, id DESC').all(topicId) as DbRow[]
+  } else {
+    rows = db().prepare('SELECT * FROM topic_changes ORDER BY created_at DESC, id DESC').all() as DbRow[]
+  }
+  return rows.map((row) => ({
     id: String(row.id),
     topicId: String(row.topic_id),
     fromSnapshotId: String(row.from_snapshot_id),

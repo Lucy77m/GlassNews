@@ -274,12 +274,12 @@ function CaptureWindowApp() {
         const adapter = getPlatformAdapter()
         const desktop = adapter.desktop
         if (desktop) {
-          await submitStandaloneCapture(payload, { backend: adapter.backend, desktop })
-          return
+          const outcome = await submitStandaloneCapture(payload, { backend: adapter.backend, desktop })
+          return { saved: true, notified: outcome.notified }
         }
         window.location.hash = ''
         setQuickCaptureOpen(false)
-        await handleCaptureSubmit(payload)
+        await handleCaptureSubmit(payload, undefined, { suppressToast: true })
       }}
     />
   )

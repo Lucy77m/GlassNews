@@ -149,7 +149,7 @@ export interface GlassNewsDesktopBridge {
   backendSyncFeeds?: (urls: string[], source?: BackendFeedSource) => Promise<BackendSyncResult[]>
   backendCapture?: (input: BackendCaptureInput) => Promise<BackendCaptureResult>
   backendListSnapshots?: (topicId?: string) => Promise<BackendSnapshotRecord[]>
-  backendListChanges?: (topicId?: string) => Promise<BackendChangeRecord[]>
+  backendListChanges?: (topicId?: string | string[]) => Promise<BackendChangeRecord[]>
   backendProxyImage?: (url: string) => Promise<BackendImageProxyResult>
   backendTopicDetail?: (topicId: string) => Promise<BackendTopicDetail | null>
   backendTopicRefresh?: (topicId: string, urls: string[]) => Promise<BackendTopicRefreshResult>
@@ -339,7 +339,7 @@ export interface PlatformAdapter {
     syncFeeds(urls: string[], source?: BackendFeedSource): Promise<BackendSyncResult[]>
     capture(input: BackendCaptureInput): Promise<BackendCaptureResult>
     listSnapshots(topicId?: string): Promise<BackendSnapshotRecord[]>
-    listChanges(topicId?: string): Promise<BackendChangeRecord[]>
+    listChanges(topicId?: string | string[]): Promise<BackendChangeRecord[]>
     proxyImage(url: string): Promise<BackendImageProxyResult>
     getTopicDetail(topicId: string): Promise<BackendTopicDetail | null>
     refreshTopic(topicId: string, urls: string[]): Promise<BackendTopicRefreshResult>
@@ -380,6 +380,7 @@ export interface PlatformAdapter {
     onWindowMaximizedChange(callback: (maximized: boolean) => void): () => void
     onWindowFocusChange(callback: (focused: boolean) => void): () => void
     closeCapture(): Promise<void>
+    onCaptureFocus?(callback: () => void): () => void
     submitCapture(payload: unknown): Promise<boolean>
     onCaptureSubmitted(callback: (payload: unknown) => void): () => void
     onNavigateReviewQueue(callback: () => void): () => void

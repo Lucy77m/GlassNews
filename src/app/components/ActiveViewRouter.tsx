@@ -47,6 +47,8 @@ export function ActiveViewRouter({
   adapterStatuses,
   backendSyncing,
   syncingAdapterId,
+  hasMoreClusters,
+  loadMoreBackendClusters,
   setBackendDebates,
   backendDebateRuns,
   debateRunning,
@@ -134,6 +136,8 @@ export function ActiveViewRouter({
   | 'adapterStatuses'
   | 'backendSyncing'
   | 'syncingAdapterId'
+  | 'hasMoreClusters'
+  | 'loadMoreBackendClusters'
   | 'setBackendDebates'
   | 'backendDebateRuns'
   | 'debateRunning'
@@ -222,6 +226,8 @@ export function ActiveViewRouter({
                 unreadCountByTopic={unreadCountByTopic}
                 savedUrls={savedUrlSet}
                 syncing={backendSyncing}
+                hasMoreClusters={hasMoreClusters}
+                onLoadMoreClusters={loadMoreBackendClusters}
                 mutedCount={keywordFiltered.mutedCount}
                 onResetDomain={() => handleDomainSelect('all')}
                 selectedClusterId={activeCluster?.id ?? ''}
@@ -331,6 +337,8 @@ export function ActiveViewRouter({
                 onGoRealtime={() => navigateView('realtime')}
                 onGoChannels={() => navigateView('channels')}
                 onToast={showToast}
+                hasMoreClusters={hasMoreClusters}
+                onLoadMoreClusters={loadMoreBackendClusters}
               />
             )}
 

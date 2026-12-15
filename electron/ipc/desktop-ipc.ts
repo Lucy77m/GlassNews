@@ -16,11 +16,11 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('capture:submit', (_event, payload: unknown) => {
-    if (ctx.mainWindow && !ctx.mainWindow.isDestroyed()) {
-      ctx.mainWindow.show()
-      ctx.mainWindow.focus()
-      ctx.mainWindow.webContents.send('capture:submitted', payload)
-    }
+    const mainWindow = ctx.mainWindow
+    if (!mainWindow || mainWindow.isDestroyed()) return false
+    mainWindow.show()
+    mainWindow.focus()
+    mainWindow.webContents.send('capture:submitted', payload)
     ctx.captureWindow?.hide()
     return true
   })

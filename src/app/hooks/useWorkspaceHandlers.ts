@@ -16,7 +16,7 @@ import type { useBackendSync } from './useBackendSync'
 
 type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
 
-export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, workspace, workspaceHydrated, setAiDeskTab, setDomainFilter, domainFilter, setSelectedClusterId, setQuickCaptureOpen, backendClusters, refreshBackendState, activeCluster, effectiveTrackings, resolveEffectiveCluster, navigateView, openTranslationSettings }: {
+export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, workspace, workspaceHydrated, setAiDeskTab, setDomainFilter, domainFilter, setSelectedClusterId, setQuickCaptureOpen, backendClusters, refreshBackendState, ensureBackendCluster, activeCluster, effectiveTrackings, resolveEffectiveCluster, navigateView, openTranslationSettings }: {
   isCaptureWindow: boolean
   settings: DesktopSettings
   hydrated: boolean
@@ -29,6 +29,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
   setQuickCaptureOpen: ReturnType<typeof useShellOverlays>['setQuickCaptureOpen']
   backendClusters: TopicCluster[]
   refreshBackendState: ReturnType<typeof useBackendSync>['refreshBackendState']
+  ensureBackendCluster: ReturnType<typeof useBackendSync>['ensureBackendCluster']
   activeCluster: TopicCluster | null
   effectiveTrackings: Record<string, TopicTracking>
   resolveEffectiveCluster: (id: string) => TopicCluster | null
@@ -189,6 +190,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
     async (
       payload: CaptureSubmitPayload,
       saved?: { clusterId: string; source?: SourceItem; createdNew?: boolean },
+      options?: { suppressToast?: boolean },
     ) => {
       let targetId = ''
       let capturedSource: SourceItem | undefined
@@ -199,6 +201,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
         capturedSource = saved.source
         if (createdNew) updateWorkspace(current => setTopicTrackingStatus(current,targetId,'watching'))
         await refreshBackendState()
+        await ensureBackendCluster(targetId)
       } else if (adapter.runtime === 'electron') {
         try {
           const result = await adapter.backend.capture({
@@ -211,9 +214,10 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
           capturedSource = result.source
           if (createdNew) updateWorkspace(current => setTopicTrackingStatus(current,targetId,'watching'))
           await refreshBackendState()
+          await ensureBackendCluster(targetId)
         } catch (error) {
           const message = error instanceof Error ? error.message : '素材保存失败，请重试'
-          showToast(message)
+          if (!options?.suppressToast) showToast(message)
           throw error instanceof Error ? error : new Error(message)
         }
       } else {
@@ -279,6 +283,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       activeCluster?.id,
       backendClusters,
       domainFilter,
+      ensureBackendCluster,
       navigateView,
       openTranslationSettings,
       refreshBackendState,

@@ -8,6 +8,12 @@ export interface SavedCaptureMeta {
   createdNew: boolean
 }
 
+export interface StandaloneCaptureOutcome {
+  saved: SavedCaptureMeta
+  /** 主窗是否成功接管刷新与跳转；为 false 时素材已落盘，调用方不得清空后重复提交。 */
+  notified: boolean
+}
+
 export interface StandaloneCaptureDeps {
   backend: {
     capture(input: BackendCaptureInput): Promise<BackendCaptureResult>
@@ -18,13 +24,13 @@ export interface StandaloneCaptureDeps {
 }
 
 /**
- * 独立快捕窗提交：先等待真实落盘结果，失败直接抛出（调用方保留输入并展示内联错误），
- * 仅成功后再把已保存结果透传主窗刷新跳转。
+ * 独立快捕窗提交：先等待真实落盘结果，失败直接抛出（调用方保留输入并展示内联错误）；
+ * 落盘成功后通知主窗，若主窗不存在则返回 `notified: false`（素材已保存，不再抛出以免用户重试造成重复写入）。
  */
 export async function submitStandaloneCapture(
   payload: CapturePayload,
   deps: StandaloneCaptureDeps,
-): Promise<SavedCaptureMeta> {
+): Promise<StandaloneCaptureOutcome> {
   const createdNew = payload.targetMode === 'new'
   const result = await deps.backend.capture({
     rawInput: payload.rawInput,
@@ -41,9 +47,11 @@ export async function submitStandaloneCapture(
     source: result.source,
     createdNew,
   }
-  const submitted = await deps.desktop.submitCapture({ ...payload, saved })
-  if (!submitted) {
-    throw new Error('素材已保存，但未能通知主窗口，请重试')
+  let notified = false
+  try {
+    notified = await deps.desktop.submitCapture({ ...payload, saved })
+  } catch {
+    notified = false
   }
-  return saved
+  return { saved, notified }
 }

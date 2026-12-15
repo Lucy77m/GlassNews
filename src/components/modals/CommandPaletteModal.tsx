@@ -49,7 +49,7 @@ type CommandPaletteModalProps = {
   exiting?: boolean
   onSelectReading:(tab:"saved"|"highlights",id:string,url:string)=>void
   onSelectDebate:(id:string)=>void
-  onSelectCluster: (id: string) => void
+  onSelectCluster: (id: string) => void | Promise<void>
   onSelectSource?: (hit: { url: string; title: string; platform?: Platform; sourceLabel?: string; topicId?: string }) => void
   onSelectView: (view: ViewId) => void
   onSelectPaperTheme: (theme: PaperThemeId) => void
@@ -106,7 +106,7 @@ type CommandItem = {
   active?: boolean
   themeSwatch?: { canvas: string; sheet: string; accent: string }
   icon?: typeof Flame
-  run: () => void
+  run: () => void | Promise<void>
 }
 
 const GROUP_LABELS: Record<CommandGroupId, string> = {
@@ -233,9 +233,9 @@ export function CommandPaletteModal({
             subtitle: hit.snippet ? `${prefix} · ${hit.snippet}` : prefix,
             keywords: `${trimmedQuery} ${hit.title} ${hit.snippet}`,
             icon: FileSearch,
-            run: () => {
+            run: async () => {
               if (hit.kind === 'topic') {
-                onSelectCluster(hit.entityId)
+                await onSelectCluster(hit.entityId)
                 onSelectView('realtime')
               } else if (hit.kind === 'github') {
                 sessionStorage.setItem('gn-search-repo',hit.entityId)
@@ -270,8 +270,8 @@ export function CommandPaletteModal({
         keywords: `${cluster.headline} ${cat.label} ${cluster.tags.join(' ')} 热点`,
         active: cluster.id === activeClusterId,
         icon: Flame,
-        run: () => {
-          onSelectCluster(cluster.id)
+        run: async () => {
+          await onSelectCluster(cluster.id)
           onSelectView('realtime')
           onClose()
         },

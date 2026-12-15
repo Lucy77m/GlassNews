@@ -287,9 +287,11 @@ describe('frontend reliability regressions', () => {
     expect(app).toContain('debateInFlightRef')
     expect(app).toContain('debateRequestSeqRef')
     expect(app).toContain('mergeBackendDebateRuns')
+    expect(app).toContain('mergeDebateRunsForTopic')
     // 单专题查询结果绝不能整表覆盖全局运行历史。
     expect(app).not.toMatch(/setBackendDebateRuns\(await/)
-    expect(app).toMatch(/filter\(\(run\) => run\.topicId !== topicId\)/)
+    const session = readFileSync(resolve(root, 'src/lib/debate-session.ts'), 'utf8')
+    expect(session).toMatch(/filter\(\(run\) => run\.topicId !== topicId\)/)
     // 切换专题必须清空过期错误。
     expect(app).toMatch(/\}, \[activeCluster\?\.id, mergeBackendDebateRuns\]\)/)
   })

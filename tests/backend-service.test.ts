@@ -207,7 +207,8 @@ describe('本地 RSS 后端', () => {
     })
     expect(captured.ok).toBe(true)
     expect(captured.source?.platform).toBe('manual')
-    expect(backend.listBackendClusters()[0]?.sources[0]?.url).toBe('https://example.test/manual')
+    expect(captured.cluster?.sources[0]?.url).toBe('https://example.test/manual')
+    expect(backend.getBackendTopicDetail(captured.topicId ?? '')?.cluster.sources[0]?.url).toBe('https://example.test/manual')
   })
 
   it('保存并恢复工作区 JSON 作为 SQLite 迁移桥', () => {
