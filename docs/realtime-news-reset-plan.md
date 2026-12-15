@@ -1,6 +1,6 @@
 # GlassNews 方向复位与 R5 增强施工蓝图（R1–R5）
 
-> **文档状态**：现行主施工蓝图（2026-12-14 · R1–R4 已收口，Stage R5 推进中）  
+> **文档状态**：R1–R5 历史施工蓝图（已收口；v0.1.0 现行基线见 AGENTS / SPEC / CURRENT 与 [R0–R11 总归档](../plans/archive/HISTORY_R0_R11.md)）  
 > **关联入口**：[AGENTS.md](../AGENTS.md) · [plans/SPEC.md](../plans/SPEC.md) · [plans/CURRENT.md](../plans/CURRENT.md)  
 > **配套架构与规格**：[product-spec.md](product-spec.md) · [system-architecture.md](system-architecture.md) · [ui-design-system.md](ui-design-system.md) · [upstream-ecosystem.md](upstream-ecosystem.md)
 
@@ -20,7 +20,7 @@ GlassNews 的第一性价值是**免费、零门槛、开箱即可刷全网实�
 | **R-D6** | **双网络模式切换** | 显式开关切换 **`纯国内直连`**（R1 默认 100% 稳定）与 **`全球全源`**（R3 接入海外免费源；X 仅外部 RSSHub 或快捷导入；微博仅公开热榜与公开导语，绝不做登录墙破解爬虫）。 |
 | **R-D7** | **Electron 主进程单栈** | 正式锁定 **TypeScript + `node:sqlite` + Electron `net.fetch`**，零 Python/uv 运行时依赖，自动兼容系统代理。 |
 | **R-D8** | **诚实首启与真数据边界** | 首启自动拉取国内默认源（柔和骨架屏 + 离线诚实空态重试）；彻底撤掉生产路径的 4 条写死假新闻静默回退与「模拟拉取更新」按钮。 |
-| **R-D9** | **冻结与资源聚焦** | 当阶段冻结 `Swarm` 后端与 `src/mobile/`（`Swarm` 已在 R10 解冻）、暂停 [frontend-improvement-plan.md](frontend-improvement-plan.md) Phase 2–4 旧 4 视图精修；仅继承少数桌面 P0 止血项（1.2、1.4、1.6、2.2）。 |
+| **R-D9** | **冻结与资源聚焦** | 当阶段冻结 `Swarm` 后端与 `src/mobile/`（`Swarm` 已在 R10 解冻）、暂停 [R0–R11 历史总归档](../plans/archive/HISTORY_R0_R11.md) Phase 2–4 旧 4 视图精修；仅继承少数桌面 P0 止血项（1.2、1.4、1.6、2.2）。 |
 | **R-D10** | **阶段推进铁律** | R0 文档复位完成后，按 **R1 → R2 → R3 → R4** 顺序推进，每阶段必须过定量门禁与实窗验证，严禁再跳步抢跑 AI 或画后端无实现的 UI 空开关。 |
 
 ---
@@ -216,7 +216,7 @@ flowchart LR
 
 ## 6. Stage R4：承接桌面 P0 止血与可选 AI 研判台实网验收
 
-1. **清理从旧 [frontend-improvement-plan.md](frontend-improvement-plan.md) 继承的桌面 P0 缺陷**（对新方案 B 架构仍生效部分）：
+1. **清理从旧 [R0–R11 历史总归档](../plans/archive/HISTORY_R0_R11.md) 继承的桌面 P0 缺陷**（对新方案 B 架构仍生效部分）：
    * **1.2**：`ByokSection.tsx` 编辑 `baseUrl` 改为失焦/确认提交，防止输入半截误删服务商；
    * **1.4**：`App.tsx` 存档恢复异常页保留 `<AppShell>` 无边框窗控与拖拽区，补齐局部 `ErrorBoundary`；
    * **1.6**：`LedgerView.tsx` URL 按换行拆分（防含逗号 URL 截断）、`review-queue.ts` 先判已核验再分桶、`export-markdown.ts` YAML 安全转义；
@@ -313,7 +313,7 @@ pnpm verify:desktop   # 真实 Electron 实窗验收（需先 pnpm build）
 
 ## Stage R5.6 · 探针锁定表
 
-[三轮实测](../artifacts/r5-sources-v2-probe.md)按 8 秒内至少两轮有效且无 401/403 入选。全部为去重汇总，AI 圈保留跨板块命中。下表为新安装默认值，已保存的用户开关优先。
+[三轮实测与源池锁表汇总](../plans/archive/HISTORY_R0_R11.md)按 8 秒内至少两轮有效且无 401/403 入选。全部为去重汇总，AI 圈保留跨板块命中。下表为新安装默认值，已保存的用户开关优先。
 
 板块 | 国内直连 | 全球模式追加
 ---|---|---
@@ -333,12 +333,8 @@ Sky Sports 和 France 24 在 Electron 实窗返回 403，剔除。补测 CBS Spo
 
 导航偏好随设置迁移和导入导出。固定首行「全部」，七个内置板块与提升的专题可在置顶区和常规区间拖动，频道目录沿用内置板块的可见顺序。二级标签按有数据优先排列，内置标签可隐藏并恢复。专题规则对原文、媒体名、导语和已缓存译文做本地关键词匹配，支持中英别名、排除词与作用范围。实测与截图见 [R5.9 当前账本](../plans/CURRENT.md)。
 
-## R11 现行目标
+## 后续阶段（R6–R12）
 
-Stage R11 · 桌面可靠性收口
-
-基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
-
-SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。
+R5.9 之后的历史演进（R6 频道报摊与 GitHub、R7 Windows 桌面化、R8 晨报/高亮/离线/FTS、R9 架构瘦身与源体检、R10 Swarm 趋势推演、R11 可靠性收口、R12 发版前收尾）已转入 [R0–R11 历史总归档](../plans/archive/HISTORY_R0_R11.md) 与 [plans/CURRENT.md](../plans/CURRENT.md)。本文件仅保留 R1–R5 原始施工脉络作为历史参考，不再作为新功能施工指令。
 
 报摊与精读统一过滤后按关心词优先、当前热榜名次或 RSS 发布时间稳定排序。单源按订阅身份过滤，失败保留最近成功榜单，不改变默认源池。

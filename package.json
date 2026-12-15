@@ -1,7 +1,24 @@
 {
   "name": "glassnews",
   "version": "0.1.0",
+  "description": "A Zero-AI First, 100% Local-First bright broadsheet desktop reader for free real-time trending news, clean local article reading and optional on-demand AI debate/trend simulation.",
   "private": true,
+  "license": "MIT",
+  "author": "GlassNews Contributors",
+  "keywords": [
+    "electron",
+    "news",
+    "trending",
+    "rss",
+    "local-first",
+    "zero-ai-first",
+    "reader",
+    "sqlite",
+    "typescript",
+    "react",
+    "tailwindcss",
+    "broadsheet"
+  ],
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
