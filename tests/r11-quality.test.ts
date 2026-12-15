@@ -1,3 +1,5 @@
+import {runBackendDebate,listBackendDebateRuns} from '../electron/backend/debate-runner'
+import {syncBackendAll} from '../electron/backend/sync-engine'
 import {createHash} from 'node:crypto'
 import {createWorkspaceFromSeeds} from '../src/lib/workspace-store'
 import {saveManualTopicSnapshot} from '../src/lib/workspace-actions'
@@ -211,4 +213,32 @@ it('retains the newer conflicting target evidence when restoring the older copy'
   expect(restoreFullWorkspaceBackupPayload(b).ok).toBe(true)
   expect(db.prepare("SELECT title FROM sources").all().map(s=>s.title).sort()).toEqual(['原本新闻','后续报道'])
   expect(db.prepare("SELECT COUNT(*) n FROM topic_sources").get()?.n).toBe(2)
+})
+
+it('coalesces duplicate debate requests per topic while letting another topic run',async()=>{
+  const a=await captureBackendSource({targetMode:'new',rawInput:'甲专题'})
+  const b=await captureBackendSource({targetMode:'new',rawInput:'乙专题'})
+  const fetcher=vi.spyOn(globalThis,'fetch').mockImplementation(async()=>new Response('unavailable',{status:503}))
+  try{
+    const run=(clusterId:string)=>runBackendDebate({clusterId,providerId:'local',kind:'ollama',model:'demo',maxRounds:2,baseUrl:'http://127.0.0.1:11434'})
+    const first=run(a.topicId!)
+    const other=run(b.topicId!)
+    const again=run(a.topicId!)
+    expect(first).toBe(again)
+    expect(listBackendDebateRuns().filter(r=>r.status==='running')).toHaveLength(2)
+    await Promise.all([first,other,again])
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(listBackendDebateRuns().filter(r=>r.status==='failed')).toHaveLength(2)
+  }finally{fetcher.mockRestore()}
+})
+it('treats zero sources, total failure and partial success separately',async()=>{
+  const sync=(customRssUrls:string[])=>syncBackendAll({customRssUrls,enabledAdapterIds:[],retries:0,
+    fetchImpl:async url=>String(url).endsWith('/ok')
+      ?new Response('<rss><channel><item><title>news</title><link>https://example.org/news</link></item></channel></rss>')
+      :new Response('unavailable',{status:503})})
+  expect(await sync([])).toMatchObject({ok:false,feedResults:[],adapterResults:[]})
+  expect((await sync(['https://example.org/fail'])).ok).toBe(false)
+  const mixed=await sync(['https://example.org/error','https://example.org/ok'])
+  expect(mixed.ok).toBe(true)
+  expect(mixed.feedResults.map(f=>f.ok).sort()).toEqual([false,true])
 })

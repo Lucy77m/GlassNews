@@ -28,4 +28,3 @@ export function getGlassControlRuntimeStats(): GlassControlRuntimeStats {
     avgRenderMs: totalRenders > 0 ? Number((totalMs / totalRenders).toFixed(2)) : 0,
   }
 }
-

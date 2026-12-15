@@ -202,9 +202,15 @@ async function measureGlassIdle(settle = false) {
     const original = WebGL2RenderingContext.prototype.drawArrays
     window.gnGlassDraws = 0
     window.gnGlassStacks = new Set()
+    window.gnDrawDetails = []
     window.gnRestoreGlassProbe = () => { WebGL2RenderingContext.prototype.drawArrays = original }
     WebGL2RenderingContext.prototype.drawArrays = function (...args) {
       window.gnGlassDraws += 1
+      if(window.gnDrawDetails.length<24)window.gnDrawDetails.push({
+        ms:performance.now(),resources:performance.getEntriesByType('resource').length,
+        host:this.canvas?.closest?.('[data-glass-host]')?.getAttribute('aria-label'),
+        articleBusy:!!document.querySelector('[aria-label="正在提取正文"]')
+      })
       if (window.gnGlassStacks.size < 4) window.gnGlassStacks.add(new Error().stack?.split('\n').slice(2, 6).join('\n'))
       return original.apply(this, args)
     }
@@ -226,6 +232,7 @@ async function measureGlassIdle(settle = false) {
         }
         window.gnGlassDraws = 0
         window.gnGlassStacks.clear()
+        window.gnDrawDetails=[]
         return quiet === 12
       })
       await waitFrames()
@@ -237,7 +244,7 @@ async function measureGlassIdle(settle = false) {
       return await page.evaluate(({ idleDraws, settled }) => {
         const hosts = Array.from(document.querySelectorAll('header [data-glass-host]'))
         return { idleDraws, mouseDraws: window.gnGlassDraws - idleDraws, settled,
-          ...(window.gnGlassDraws ? { draws: Array.from(window.gnGlassStacks) } : {}),
+          ...(window.gnGlassDraws ? { draws: Array.from(window.gnGlassStacks), events:window.gnDrawDetails } : {}),
           materials: hosts.map((host) => host.dataset.glassMaterial),
           ready: hosts.filter((host) => host.hasAttribute('data-glass-ready')).length }
       }, { idleDraws, settled })

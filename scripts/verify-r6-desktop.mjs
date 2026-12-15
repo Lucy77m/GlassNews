@@ -229,6 +229,11 @@ export async function verifyR6Desktop({
       if (name === 'channels' && await overview.isVisible()) await overview.locator('article ol button').first().click()
       await workspace.waitFor()
       if (name === 'github') await expect(rows.first()).toBeVisible()
+      if (name === 'channels') {
+        await expect(page.getByRole('article',{name:'本地正文阅读器'})).toBeVisible()
+        await expect(page.locator('[aria-label="正在提取正文"]')).toHaveCount(0,{timeout:25000})
+      }
+      await page.evaluate(()=>document.fonts.ready.then(()=>true))
       const hostCount = await glassCount()
       const overflow = await hOverflow()
       const geometry = await measureWorkspace(workspace)
