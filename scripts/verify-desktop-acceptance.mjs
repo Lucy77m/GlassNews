@@ -223,17 +223,22 @@ async function measureGlassIdle(settle = false) {
       const settled = !settle || await page.evaluate(async () => {
         const deadline = performance.now() + 3500
         let count = window.gnGlassDraws
+        // 12 frames can finish before AROUND_EVERY (400 ms) or POINTER_NEAR.after (600 ms).
+        // Demand both frame and wall-clock quiescence. Keep the 3.5 s deadline and both zero-draw assertions.
         let quiet = 0
-        while (performance.now() < deadline && quiet < 12) {
+        let since = performance.now()
+        while (performance.now() < deadline && (quiet < 24 || performance.now()-since < 700)) {
           await new Promise(requestAnimationFrame)
           const next = window.gnGlassDraws
+          if(next!==count) since=performance.now()
           quiet = next === count ? quiet + 1 : 0
           count = next
         }
+        window.gnSettleEvents=window.gnDrawDetails
         window.gnGlassDraws = 0
         window.gnGlassStacks.clear()
         window.gnDrawDetails=[]
-        return quiet === 12
+        return quiet>=24 && performance.now()-since>=700
       })
       await waitFrames()
       const idleDraws = await page.evaluate(() => window.gnGlassDraws)
@@ -243,7 +248,7 @@ async function measureGlassIdle(settle = false) {
       await waitFrames()
       return await page.evaluate(({ idleDraws, settled }) => {
         const hosts = Array.from(document.querySelectorAll('header [data-glass-host]'))
-        return { idleDraws, mouseDraws: window.gnGlassDraws - idleDraws, settled,
+        return { startupEvents:window.gnSettleEvents,idleDraws, mouseDraws: window.gnGlassDraws - idleDraws, settled,
           ...(window.gnGlassDraws ? { draws: Array.from(window.gnGlassStacks), events:window.gnDrawDetails } : {}),
           materials: hosts.map((host) => host.dataset.glassMaterial),
           ready: hosts.filter((host) => host.hasAttribute('data-glass-ready')).length }

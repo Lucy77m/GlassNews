@@ -1,3 +1,7 @@
+import {writeFileSync,existsSync} from 'node:fs'
+import {recoverPendingRestore} from '../electron/backup-service'
+import {readBackendWorkspace} from '../electron/backend/topic-store'
+import {createSerializedSave} from '../src/lib/serialized-save'
 import {runBackendDebate,listBackendDebateRuns} from '../electron/backend/debate-runner'
 import {syncBackendAll} from '../electron/backend/sync-engine'
 import {createHash} from 'node:crypto'
@@ -9,7 +13,7 @@ import {migrateGitHub} from '../electron/backend/github-storage'
 import {DatabaseSync} from 'node:sqlite'
 import {migrateDatabase} from '../electron/backend/database'
 import {migrateLegacyTopics,resolveLegacyTopics} from '../electron/backend/topic-identity'
-import {listBackendChannelItems} from '../electron/backend/channel-queries'
+import {listBackendChannelItems,listBackendChannelPreviews} from '../electron/backend/channel-queries'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -47,6 +51,11 @@ it('preserves a readable pinned document after offline refresh', async () => {
   getDatabase().exec('UPDATE article_cache SET offline_pinned=1')
   const next = await readAndCacheArticle({ url, forceRefresh: true }, { fetchImpl: async () => { throw Error('offline') }, retries: 0 })
   expect(next.plainText).toBe(good.plainText)
+  for(const response of [new Response('Forbidden',{status:403}), new Response('<html></html>'),new Response('bad gateway',{status:502})]){
+    const fallback=await readAndCacheArticle({url,forceRefresh:true},{fetchImpl:async()=>response,retries:0})
+    expect(fallback.plainText).toBe(good.plainText)
+    expect(fallback.error).toContain('刷新失败')
+  }
   expect(getDatabase().prepare('SELECT status FROM article_cache').get()?.status).toBe('ok')
 })
 it('restores user evidence into an empty library and passes integrity checks', async () => {
@@ -241,4 +250,76 @@ it('treats zero sources, total failure and partial success separately',async()=>
   const mixed=await sync(['https://example.org/error','https://example.org/ok'])
   expect(mixed.ok).toBe(true)
   expect(mixed.feedResults.map(f=>f.ok).sort()).toEqual([false,true])
+})
+
+it.each(['database','index','files'])('rolls back an injected failure during %s restore',async phase=>{
+  writeBackendWorkspace({marker:'incoming'})
+  const incoming=buildFullWorkspaceBackup()
+  writeBackendWorkspace({marker:'original'})
+  const db=getDatabase()
+  const exec=db.exec.bind(db)
+  let injected=false
+  vi.spyOn(db,'exec').mockImplementation(sql=>{
+    if((phase==='database'&&sql==='DELETE FROM feeds')||(phase==='index'&&sql.includes('SAVEPOINT gn_rebuild_search_index')&&!injected)){
+      injected=true
+      throw Error('simulated '+phase)
+    }
+    return exec(sql)
+  })
+  const result=restoreFullWorkspaceBackupPayload(incoming,{failBeforeFileWrite:phase==='files'})
+  expect(injected||phase==='files').toBe(true)
+  expect(result).toMatchObject({ok:false,rolledBack:true})
+  expect(readBackendWorkspace()).toEqual({marker:'original'})
+  expect(existsSync(join(dir,'restore-pending.json'))).toBe(false)
+})
+it('replays the restore journal on startup, then removes it exactly once',()=>{
+  writeBackendWorkspace({marker:'incoming'})
+  const incoming=buildFullWorkspaceBackup()
+  writeBackendWorkspace({marker:'original'})
+  const result=restoreFullWorkspaceBackupPayload(incoming)
+  expect(result.ok,result.error).toBe(true)
+  expect(readBackendWorkspace()).toEqual({marker:'incoming'})
+  closeDatabase()
+  writeFileSync(join(dir,'restore-pending.json'),JSON.stringify({backupDir:result.backupDir,hadWorkspace:false,hadSettings:false,hadDb:true}))
+  recoverPendingRestore()
+  recoverPendingRestore()
+  expect(readBackendWorkspace()).toEqual({marker:'original'})
+  expect(existsSync(join(dir,'restore-pending.json'))).toBe(false)
+})
+it('flush waits for newer writes during exit and reports retryable failures',async()=>{
+  const saved:number[]=[]
+  let fail=true
+  const queue=createSerializedSave<number>(async n=>{
+    await Promise.resolve()
+    if(n===3&&fail) throw Error('disk full')
+    saved.push(n)
+  },()=>{})
+  queue.schedule(1)
+  const exit=queue.flush()
+  queue.schedule(2)
+  await exit
+  expect(saved).toEqual([1,2])
+  queue.schedule(3)
+  await expect(queue.flush()).rejects.toThrow('disk full')
+  fail=false
+  queue.retry()
+  await queue.flush()
+  expect(saved).toEqual([1,2,3])
+  await queue.discardPending()
+})
+
+it('uses only the active board, same rank ordering and boost/mute filters for preview and reader',async()=>{
+  const db=getDatabase()
+  for(const rank of [27,7,1,26,3,2,6,4,5]){
+    const r=await captureBackendSource({rawInput:'榜单第'+rank+'位'})
+    db.prepare("UPDATE sources SET platform='zhihu',source_rank=? WHERE id=?").run(rank,r.sourceId!)
+    if(rank!==2)db.prepare("INSERT INTO current_board VALUES('zhihu',?,'active')").run(r.sourceId!)
+  }
+  const options={limit:5,mutedKeywords:['第4位'],boostKeywords:['第26位']}
+  const preview=listBackendChannelPreviews({...options,channels:[{platform:'zhihu'}]}).previews[0]
+  const page=listBackendChannelItems({...options,platform:'zhihu'})
+  expect(page.map(i=>i.sourceRank)).toEqual([26,1,3,5,6])
+  expect(preview.items.map(i=>i.id)).toEqual(page.map(i=>i.id))
+  const more=listBackendChannelItems({...options,platform:'zhihu',offset:5})
+  expect(more.map(i=>i.sourceRank)).toEqual([7,27])
 })
