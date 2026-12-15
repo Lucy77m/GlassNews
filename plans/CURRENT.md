@@ -1,22 +1,18 @@
-# Stage R11 · 桌面质量收口
+# Stage R12 · 桌面发版前收尾、Windows 图标根治与全仓大扫除
 
-2026-12-15。R10 已验收，基线 639bb8d，见 [R10 最终归档](archive/CURRENT_20261215-r10-final.md)。R11 已实现主要修复并完成本地 Windows 打包，**尚未宣告全部 23 项关闭**。版本 0.1.0，移动端冻结，未发布。
+2026-12-15。R11 核心修复已落地（SQLite v13、关联证据备份 v4、快捕身份统一、增量 FTS、渲染分包与 Windows 隔离打包；418 项单测全绿、89/89 信源通过、React Doctor 0 错误），但 R11 的低优 P3 项（大模块拆分、180+ 风格告警、30/90 天容量压测、四纸面全键盘焦点矩阵）正式转入 v0.1.x 跟踪。当前基线 `0290011`，版本保持 `0.1.0`，`src/mobile/` 冻结，不推远端、不建 Tag、不发布。
 
-- [范围与决策](../docs/design/r11-quality/spec-handoff.md)
-- [逐项审阅和实现追踪](../docs/design/r11-quality/audit-report.md)
-- [实测、失败记录和复跑命令](../docs/design/r11-quality/acceptance.md)
-- [恢复决策](../docs/adr/r11-backup.md) · [身份迁移](../docs/adr/r11-identity.md)
+## R12 Wave 目标与门禁
 
-## 本地检查点
+- **Wave 0 · 账本先行**：切入 Stage R12，写清 R11 最终闭环边界与 v0.1.x 延后项。
+- **Wave 1A · Windows 图标根治与便携壳层**：`electron/windows-shell.ts` 三态 AUMID（安装版 `com.glassnews.app` / 便携版 `com.glassnews.app.portable` / 开发态 `com.glassnews.app.dev`）、`applyWindowsWindowAppDetails`、`cleanupStaleTempStartMenuShortcut`；便携版禁用开机自启；快捕窗图标与 AppDetails；清理本机失效 `%TEMP%` 快捷方式。
+- **Wave 1B · R11 高感知缺口**：`saveSource` 诚实 `changed` 统计与同步计数；跨专题后台研判隔离；访谈取消（`aborted`）与失败用量回读（复用 `interview_failed_usage`，不升 schema）；快捕独立窗失败可重试不丢输入；移除大库全量预取与关注页全量变化读取；`DualForkChart` 嵌套交互与 `ArticleToolbar` 悬空 Promise 修复。
+- **Wave 2 · 仓库清理**：清空 `artifacts/`、`release/`、`.gn-backup/`、`.playwright-mcp/`、`dist-mobile/`（保留 `.workbuddy/` 与 `tests/` 全部 52 个单测文件）；删除历史遗留文档/零引用脚本；信源锁表迁至 `tests/fixtures/sources-probe.json`；去 `artifacts/r11/` 硬编码；`plans/archive/` 压缩为唯一 `HISTORY_R0_R11.md`。
+- **Wave 3 · 文档整合与 R13 铺轨**：整合 `AGENTS.md` / `plans/SPEC.md` 为 v0.1.0 现行基线；刷新核心文档、双语 README 与实窗截图；新增 `CHANGELOG.md`、`SECURITY.md` 与 `package.json` 开源元数据（远端 URL 留待 R13）。
+- **Wave 4 · 全量门禁复验与最终出包**：顺序执行 `typecheck` / `test` / `build` / `verify:r11` / `verify:desktop` / `verify:r7` / `verify:r9` / `verify:r10` / React Doctor / `probe:sources` / `package:win` / `report-r11-resources` / 打包态隔离验收 / Portable 验收 / 工作台巡检 / `src/mobile/` 零 diff；最终产物仅保留于 `release/`。
 
-项目治理 b00cd2c、先失败用例 8634072、SQLite v13 与保护 6e763bd、备份 v4 与刷写 7f3a71b、快捕及同步 dab281c、检索及性能 800ffd1、研判及访谈 daa5c6b、渲染分包 5295840、跨模块补正 ad50b60、桌面测试 98bb8fd、恢复自检与精确定位 beb501e。后续 e84d81d、d1ee3ae 增补实窗、故障与时序验证。
+## 冻结红线
 
-418 项单测、类型、构建、E2E、R7、R9、R10、R11、综合桌面复验通过。React Doctor 0 错误、199 告警。89/89 读取成功。NSIS、Portable 和 win-unpacked 见 artifacts/r11/final/。打包程序只用于隔离测试。历次异常见验收记录，保留复跑前数据。
+Zero-AI First、MIT 协议防火墙、亮色编辑大报（不做暗黑模式）、Tailwind v4 `@layer` 隔离、`[data-glass-host] ≤ 8` 且静止与非玻璃区移鼠 WebGL2 绘制 = 0（不放宽既有断言）、SQLite v13、备份 v4、应用版本 `0.1.0`、原 IPC 兼容、不扩默认源池、不调用真实付费模型、`electron/release-config.ts` 保持 `unconfigured`、`git diff -- src/mobile/` 为空、核心文件行数上限（`electron/main.ts ≤ 350` 等）。
 
-## 下一步与验收缺口
-
-1. 数据和同步。补齐已存在但未变化条目的更新统计、快速模式切换与后台事件交错验证、同题重算后派生指标一致性。保持 R9 受保护专题原行约束，另行验证新关联的指标投影。
-2. 窗口和模型。补切题后台完成成功路径的端到端检查、访谈取消与失败用量回读、快捕独立窗失败重试、恢复期间并发写全路径测试。旧快捕只自动映射单素材唯一匹配，不能判定的记录保持原件。
-3. 性能和交互。首批已分页，后续仍预取完整来源，关注列表变化仍全读。继续验证大库下按需读取、搜索不可见目标和多页筛选。诊断、晨报、复盘拆分及四纸面对比度、键盘焦点矩阵未完成。
-4. 实窗稳定性。持续记录频道页加载绘制和冷启动波动，不可删减 0 绘制、8 宿主及既有脚本断言。
-5. P3 延后跟踪容量实验、报告对比、大模块拆分、正式签名和升级卸载矩阵。不要扩大默认源池，不做后台 GitHub 轮询，不调用真实付费模型，不改 src/mobile/。
+R11 临时过程文档与归档将在 Wave 2 吸收进 `plans/archive/HISTORY_R0_R11.md` 后删除。
