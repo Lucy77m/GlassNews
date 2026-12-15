@@ -1,8 +1,8 @@
-# Stage R13 · `v0.1.0` 开源公开准备、更新通道绑定与门面升级（Stage A 已收口，等待 Stage B 确认）
+# Stage R13 · `v0.1.0` 开源公开发布（Stage A + Stage B 已收口）
 
 2026-12-15。基线：R12 收口后 `main`（原 57 条本地历史已重写脱敏）。版本保持 `0.1.0`，SQLite 保持 schema v13，工作台备份保持 v4，`src/mobile/` 冻结，MIT 协议防火墙与 Zero-AI First 不动摇。
 
-> **最高红线**：本轮只执行 Stage A（全部本地工作）。**未创建远端仓库、未添加 remote、未推送任何代码或 Tag、未发布 Release**；全部本地验收与发布套件已就绪，等待用户审阅并明确批准后再执行 Stage B。
+> **当前状态**：Stage A 全部门禁已通过，Stage B 已获用户批准并执行完毕。公开仓库 `https://github.com/Lucy77m/GlassNews` 已创建，`main`（61 commits）与注记标签 `v0.1.0` 已推送，正式 Release `v0.1.0`（非 prerelease）已发布并上传 5 个资产，CI run `49567777369` 成功。仅剩 GitHub 网页手工上传 Social preview（详见文末）。
 
 ## Wave 1 · 外部备份 + 57 条历史隐私脱敏（已完成）
 
@@ -69,23 +69,26 @@
 - 备份包路径：`D:\glassnews-pre-r13-backup.bundle`（已验证完整可回滚）。
 - 全历史作者与提交者唯一：`Lucy77m <271613388+Lucy77m@users.noreply.github.com>`。
 - 7 项指定敏感串（本机用户目录、外部私密项目名/路径、本地工作台路径、仓库盘符路径、历史邮箱片段）`git log --all -S` 均为 **0 命中**；工作树 `git grep` 同类扫描亦为 0。
-- 本地无 remote、无 tag、无远端仓库引用；`artifacts/` 与 `release/` 均被 `.gitignore` 忽略，不进入提交历史。
+- Stage A 收口时本地无 remote、无 tag、无远端仓库引用；`artifacts/` 与 `release/` 均被 `.gitignore` 忽略，不进入提交历史。Stage B 后已绑定 `origin`（`https://github.com/Lucy77m/GlassNews.git`）并推送 `main` 与 `v0.1.0`。
 
-## Stage B 发布套件（已生成，仅本地；**未执行**）
+## Stage B · `v0.1.0` 正式公开发布（已完成）
 
-- 双语 Release Notes：`artifacts/r13/release-notes-v0.1.0.md`（含《信息 Is All You Need》、核心亮点、Setup vs Portable 选型、Windows SmartScreen 说明、精确 SHA-256 表、已知边界；中英双语）。
-- 一键幂等发布脚本：`artifacts/r13/publish-v0.1.0.ps1`（UTF-8、适配 PowerShell 7，已通过 `Parser::ParseFile` 语法检查，**只生成未执行**）。脚本流程：
-  1. 校验 `gh` 登录为 `Lucy77m`、工作区干净、全历史零泄露与 SHA-256 资产完整；
-  2. `gh repo create Lucy77m/GlassNews --public --description "…" --homepage "https://github.com/Lucy77m/GlassNews"`（已存在则跳过）；
-  3. 配置 12 个 Topics，开启 Discussions / Issues / Private Vulnerability Reporting，关闭空 Wiki 与 Projects；
-  4. `git remote add origin https://github.com/Lucy77m/GlassNews.git` 并 `git push -u origin main`；
-  5. 创建带注记标签 `v0.1.0` 并推送；
-  6. `gh release create v0.1.0 --title "GlassNews v0.1.0 — 《信息 Is All You Need》" --notes-file artifacts/r13/release-notes-v0.1.0.md --latest --verify-tag`（**不带 `--prerelease`**，正式 Release 便于自动更新识别），上传 5 个资产：Setup、Setup blockmap、Portable、`latest.yml`、`SHA256SUMS.txt`；
-  7. 打印仓库 / Release / CI 链接，并提醒在 Settings → General → Social preview 上传 `docs/assets/social-preview.png`。
+- 2026-12-15 用户明确批准后执行 `pwsh.exe -NoProfile -File artifacts/r13/publish-v0.1.0.ps1`。
+- 首次执行在 2/7 `gh repo create` 遇到 GitHub GraphQL `502 Bad Gateway`，但仓库实际已创建（PUBLIC）；脚本幂等重跑后 2/7–7/7 全部通过，退出码 0。
+- **公开仓库**：`https://github.com/Lucy77m/GlassNews`（PUBLIC，默认分支 `main`，12 个 Topics，Discussions 开启、Issues 开启、Wiki 关闭、Projects 关闭，合并后删除分支开启，Private Vulnerability Reporting `enabled=true`；描述与主页 URL 已写入）。
+- **推送**：本地添加 `origin https://github.com/Lucy77m/GlassNews.git`，`git push -u origin main`（`57e1bcc`，61 commits，唯一身份 `Lucy77m <271613388+Lucy77m@users.noreply.github.com>`）；创建带注记标签 `v0.1.0`（tag 对象 `5a139b8` → commit `57e1bcc`）并推送。
+- **正式 Release**：`https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0`，标题「GlassNews v0.1.0 — 《信息 Is All You Need》」，`draft=false`、`prerelease=false`、`latest`，发布时间 `2026-12-15T14:50:27Z`，正文 7,685 字符。5 个资产全部 `uploaded`（GitHub `sha256:` digest 与本地 `SHA256SUMS.txt` 一致）：
+  - `GlassNews-Setup-0.1.0-x64.exe`（133,012,955 B）
+  - `GlassNews-Setup-0.1.0-x64.exe.blockmap`（139,327 B）
+  - `GlassNews-Portable-0.1.0-x64.exe`（119,477,933 B）
+  - `latest.yml`（355 B）
+  - `SHA256SUMS.txt`（377 B）
+- **自动更新源**：`https://github.com/Lucy77m/GlassNews/releases/latest/download/latest.yml` 返回 HTTP 200，内容与本地 `latest.yml` 一致（`version: 0.1.0`、`path: GlassNews-Setup-0.1.0-x64.exe`、`size: 133012955`）。
+- **CI**：run `49567777369`（push `57e1bcc`）`conclusion=success`（2026-12-15T14:49:47Z–14:50:52Z，Windows job：Typecheck / Unit tests / Build 全部成功）。
+- 发布脚本与 Release Notes 保留在 `artifacts/r13/`（gitignored，不入库）；发布后 `main` 跟踪 `origin/main`。
 
-## 等待用户批准 Stage B
+## 剩余手工项与后续
 
-1. 请审阅重构后的 `README.md` / `README.en.md`、5 张 1440×900 截图、`docs/assets/hero-banner-{light,dark}.svg`、`docs/assets/social-preview.png`。
-2. 请审阅 `artifacts/r13/release-notes-v0.1.0.md` 与 `artifacts/r13/publish-v0.1.0.ps1`。
-3. 确认后执行：`pwsh.exe -NoProfile -File artifacts/r13/publish-v0.1.0.ps1`（需本机 `gh` 已以 `Lucy77m` 登录；执行前可先确认 `gh auth status`）。
-4. 截至本文件收口：**尚未创建远端仓库、未推送任何代码或 Tag、未发布 Release**。
+1. **Social preview**：打开 `https://github.com/Lucy77m/GlassNews/settings` → General → Social preview，上传 `docs/assets/social-preview.png`（1280×640，512,374 B）。GitHub REST 无对应 API，只能网页操作；脚本第 7 步已提示。
+2. 台账本文件此提交推送后将触发一次 CI（仅文档变更），`v0.1.0` 标签仍指向发布提交 `57e1bcc`，Release 资产不变。
+3. 后续 `v0.1.x`：正式代码签名、大模块拆分 / React Doctor 非错误风格告警、30/90 天容量压测、四纸面全键盘焦点矩阵与升级卸载矩阵；继续严守不改默认源池、不调用真实付费模型、`src/mobile/` 冻结。
