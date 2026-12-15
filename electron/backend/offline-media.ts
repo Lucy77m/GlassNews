@@ -20,7 +20,7 @@ import type {
 } from '../../src/contracts/r8'
 import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { readAndCacheArticle } from './article-reader'
-import { getDatabase, type DbRow } from './database'
+import { captureDatabaseCancellation, getDatabase, type DbRow } from './database'
 import { safeImageUrl } from './image-proxy'
 import { getBackendFetch, type FetchLike } from './net-client'
 
@@ -53,6 +53,7 @@ export interface OfflineMediaOptions {
   fetcher?: FetchLike
   limitMb?: number
   timeoutMs?: number
+  shouldCancel?: () => boolean
 }
 
 export function resolveOfflineMediaDir(customDir?: string): string {
@@ -146,10 +147,11 @@ export async function downloadOfflineMediaImage(
     offlineMediaDir?: string
     fetcher?: FetchLike
     timeoutMs?: number
+    shouldCancel?: () => boolean
   } = {},
 ): Promise<OfflineMediaEntry | null> {
   const trimmed = rawUrl.trim()
-  if (!trimmed) return null
+  if (!trimmed || options.shouldCancel?.()) return null
 
   let parsed: URL
   try {
@@ -196,14 +198,19 @@ export async function downloadOfflineMediaImage(
 
     let currentUrl = parsed
     let response = await request(currentUrl)
-    for (let hops = 0; hops < 5 && response.status >= 300 && response.status < 400; hops += 1) {
+    for (let hops = 0; hops < 5 && response.status >= 300 && response.status < 400 && !options.shouldCancel?.(); hops += 1) {
       const next = response.headers.get('location')
       if (!next) break
       await response.body?.cancel?.()
+      if (options.shouldCancel?.()) return null
       currentUrl = safeImageUrl(new URL(next, currentUrl).href)
       response = await request(currentUrl)
     }
 
+    if (options.shouldCancel?.()) {
+      await response.body?.cancel?.()
+      return null
+    }
     safeImageUrl(response.url || currentUrl.toString())
     if (!response.ok) return null
 
@@ -221,7 +228,7 @@ export async function downloadOfflineMediaImage(
     }
 
     const bytes = new Uint8Array(await response.arrayBuffer())
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_OFFLINE_IMAGE_BYTES) {
+    if (options.shouldCancel?.() || bytes.byteLength === 0 || bytes.byteLength > MAX_OFFLINE_IMAGE_BYTES) {
       return null
     }
 
@@ -321,6 +328,12 @@ export async function cacheArticleOffline(
 ): Promise<OfflineSnapshotResult> {
   const rawUrl = String(input.url ?? '').trim()
   const normalizedUrl = normalizeReadUrl(rawUrl) || rawUrl
+  const canceled: OfflineSnapshotResult = {
+    ok: false, articleUrl: rawUrl, normalizedUrl, pinned: false, mediaCount: 0, mediaBytes: 0,
+    error: '工作台正在恢复或关闭，本次离线保存已取消。',
+  }
+  const staleWorkspace = captureDatabaseCancellation(options.shouldCancel)
+  if (staleWorkspace()) return canceled
   if (!rawUrl) {
     return {
       ok: false,
@@ -334,6 +347,8 @@ export async function cacheArticleOffline(
   }
 
   const db = options.db ?? getDatabase()
+  const shouldCancel = () => staleWorkspace() || !db.isOpen
+  if (shouldCancel()) return canceled
   let canonicalUrl: string
   try {
     canonicalUrl = canonicalizeUrl(rawUrl)
@@ -385,9 +400,10 @@ export async function cacheArticleOffline(
           title: input.title,
           fallbackExcerpt: input.fallbackExcerpt,
         },
-        { fetchImpl: options.fetcher, timeoutMs: options.timeoutMs },
+        { fetchImpl: options.fetcher, timeoutMs: options.timeoutMs, shouldCancel },
       )
     } catch (error) {
+      if (shouldCancel()) return canceled
       return {
         ok: false,
         articleUrl: canonicalUrl,
@@ -400,6 +416,7 @@ export async function cacheArticleOffline(
     }
   }
 
+  if (shouldCancel()) return canceled
   if (!doc || (doc.status !== 'ok' && doc.blocks.length === 0 && !doc.plainText && !doc.fallbackExcerpt)) {
     return {
       ok: false,
@@ -424,9 +441,11 @@ export async function cacheArticleOffline(
           offlineMediaDir: options.offlineMediaDir,
           fetcher: options.fetcher,
           timeoutMs: options.timeoutMs,
+          shouldCancel,
         }),
       ),
     )
+    if (shouldCancel()) return canceled
     for (const item of results) {
       if (item) savedMedia.push(item)
     }
@@ -492,8 +511,10 @@ export async function cacheArticlesOfflineBatch(
   options: OfflineMediaOptions = {},
 ): Promise<OfflineSnapshotResult[]> {
   const results: OfflineSnapshotResult[] = []
+  const shouldCancel = captureDatabaseCancellation(options.shouldCancel)
   for (const input of inputs) {
-    const res = await cacheArticleOffline(input, options)
+    if (shouldCancel()) break
+    const res = await cacheArticleOffline(input, { ...options, shouldCancel })
     results.push(res)
   }
   return results

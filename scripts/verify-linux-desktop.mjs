@@ -4,9 +4,10 @@
  * test its real launcher. Requires a display (e.g. xvfb-run -a) and Chromium
  * sandbox support. --offline is a separate regression, NOT a live-source pass.
  * --slow-host multiplies waiting budgets by four for CPU-emulated guests.
+ * --quick-close runs only an offline shutdown race: close during initial sync.
  */
 import { _electron as electron, expect as testExpect } from '@playwright/test'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -14,7 +15,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 const exe = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
 const fixture = 'artifacts/e2e/fixture-v12.sqlite'
-const offline = process.argv.includes('--offline')
+const quickClose = process.argv.includes('--quick-close')
+const offline = quickClose || process.argv.includes('--offline')
 const scale = process.argv.includes('--slow-host') ? 4 : 1
 const expect = testExpect.configure({ timeout: 5_000 * scale })
 const fixtureUrl = 'https://example.org/r11-fixture'
@@ -22,7 +24,7 @@ const keyword = 'quartzLinux'
 const report = { executable: basename(exe), mode: offline ? 'offline' : 'live', scale,
   checks: [], errors: [], mainErrors: [], screenshots: [] }
 const artifact = basename(dirname(exe)) === 'GlassNews' ? 'deb' : report.executable
-const reportName = 'linux-' + artifact + '-' + report.mode
+const reportName = 'linux-' + artifact + '-' + report.mode + (quickClose ? '-quick-close' : '')
 const out = resolve('artifacts/reports')
 mkdirSync(out, { recursive: true })
 const root = mkdtempSync(join(tmpdir(), 'gn-linux-'))
@@ -106,6 +108,7 @@ async function launch({ fresh = false, blockDns = false } = {}) {
   monitorMain(app.process())
   page = await app.firstWindow({ timeout: 30_000 * scale })
   monitor(page)
+  if (quickClose) return // Catch initial sync immediately, before the full suite's capability checks.
   const nav = page.getByRole('navigation', { name: '核心视图' })
   await expect(nav).toBeVisible({ timeout: 25_000 * scale })
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(true)
@@ -152,6 +155,10 @@ async function launch({ fresh = false, blockDns = false } = {}) {
 async function closeWindow() {
   const child = app.process()
   await page.getByRole('button', { name: '关闭窗口', exact: true }).click()
+  await waitForExit(child)
+}
+
+async function waitForExit(child) {
   await expect.poll(() => child.exitCode, { timeout: 20_000 * scale }).toBe(0)
   app = undefined
   // A normal exit code can precede the last IPC failure arriving through stderr.
@@ -215,11 +222,42 @@ async function captureAndRead() {
   pass('独立快捕、Ctrl+K、迁移后的缓存正文与收藏')
 }
 
-try {
-  expect(process.platform).toBe('linux')
-  expect(existsSync(exe), 'Build a Linux package or set GLASSNEWS_TEST_EXE').toBe(true)
+async function closeDuringInitialSync() {
+  await launch({ blockDns: true })
+  const child = app.process()
+  const { pid, path, packaged, sandbox } = await app.evaluate(({ app }) => ({
+    pid: process.pid, path: app.getPath('userData'), packaged: app.isPackaged,
+    sandbox: !app.commandLine.hasSwitch('no-sandbox'),
+  }))
+  expect({ path, packaged, sandbox }).toEqual({ path: original, packaged: true, sandbox: true })
+  const fds = '/proc/' + pid + '/fd'
+  report.shutdown = { initialFds: readdirSync(fds).length }
+  // Check the actual UI and click within the same task. Waiting for the next
+  // Playwright round trip here could let a fast offline sync complete first.
+  await page.waitForFunction(() => {
+    const sync = document.querySelector('[aria-label="立即刷新全网实时热点"]')
+    const close = document.querySelector('button[aria-label="关闭窗口"]')
+    if (!sync?.textContent.includes('刷新中') || !close ||
+      !sync.matches(':disabled, [aria-disabled="true"], [data-disabled]')) return false
+    close.click()
+    return true
+  }, undefined, { timeout: 30_000 * scale })
+  const started = Date.now()
+  report.shutdown.syncingWhenClicked = true
+  await waitForExit(child)
+  const log = readFileSync(join(original, 'logs/main.log'), 'utf8')
+  Object.assign(report.shutdown, {
+    observedExitMs: Date.now() - started, exitCode: child.exitCode, stderrDrained: child.stderr.readableEnded,
+    fdsReleased: !existsSync(fds), cleanExitLog: log.includes('GlassNews exiting cleanly'),
+    errorLogLines: log.split('\n').filter(line => line.includes('[ERROR]')).length,
+  })
+  expect(report.shutdown).toMatchObject({ fdsReleased: true, cleanExitLog: true, errorLogLines: 0 })
+  expect(inspect(original).schema).toBe(13)
+  pass('首轮同步中关闭：主进程无 IPC 异常，已退出并释放文件，数据库完整', report.shutdown)
+}
+
+async function desktopSuite() {
   expect(existsSync(fixture), 'Generate the v12 profile with pnpm test').toBe(true)
-  mkdirSync(original)
   copyFileSync(fixture, join(original, 'glassnews.db'))
   expect(inspect(original)).toMatchObject({ schema: 12, count: 0 })
   await launch({ blockDns: offline })
@@ -275,6 +313,14 @@ try {
   await closeWindow()
   expect(inspect(target).schema).toBe(13)
   pass('全新 XDG 目录：无托盘可见启动、断网空态、还原、自动重载、收藏和索引，正常退出')
+}
+
+try {
+  expect(process.platform).toBe('linux')
+  expect(existsSync(exe), 'Build a Linux package or set GLASSNEWS_TEST_EXE').toBe(true)
+  mkdirSync(original)
+  if (quickClose) await closeDuringInitialSync()
+  else await desktopSuite()
 } catch (error) {
   report.failure = String(error.stack ?? error)
   if (/process_singleton_posix.*socket\(\) failed: Operation not permitted/.test(report.failure)) {

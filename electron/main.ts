@@ -47,6 +47,7 @@ const backgroundSync = createBackgroundSync({
   get mainWindow() { return mainWindow },
   get logger() { return logger },
   get backupRestoreInFlight() { return backupRestoreInFlight },
+  get isQuitting() { return isQuitting },
 })
 const { configureBackgroundSyncScheduler, runPostSyncAlertCheck, triggerBackgroundSync } = backgroundSync
 

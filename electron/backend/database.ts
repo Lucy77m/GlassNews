@@ -14,6 +14,11 @@ export function getDatabaseRevision(): number {
   return databaseRevision
 }
 
+export function captureDatabaseCancellation(shouldCancel?: () => boolean): () => boolean {
+  const revision = databaseRevision
+  return () => databaseRevision !== revision || shouldCancel?.() === true
+}
+
 // A successful workspace restore can replace data without closing its handle.
 export function invalidateDatabaseRevision(): void {
   databaseRevision += 1
