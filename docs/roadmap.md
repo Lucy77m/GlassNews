@@ -1,6 +1,6 @@
 # GlassNews 分阶段演进路线图（Roadmap · v0.1.0）
 
-> 更新日期：2026-12-15（Stage R12 桌面发版前收尾）  
+> 更新日期：2026-12-15（Stage R13 开源公开准备）  
 > 坚持 **Zero-AI First**：先让免费实时热点与正文阅读真正好用，再按需增强可选 AI 研判/推演。完整历史证据与探针锁定表见 [R0–R11 历史总归档](../plans/archive/HISTORY_R0_R11.md)，当前阶段见 [CURRENT.md](../plans/CURRENT.md)。
 
 ```mermaid
@@ -13,7 +13,7 @@ flowchart LR
     R9 --> R10["R10\nSwarm 趋势推演\nSQLite v12 / 备份 v3"]
     R10 --> R11["R11\n可靠性收口\nSQLite v13 / 备份 v4"]
     R11 --> R12["R12（已完成）\n发版前收尾、Windows 图标根治、\n全仓清理、文档与开源门面"]
-    R12 --> R13["R13（下一阶段）\n绑定远端仓库与\nv0.1.0 开源发布"]
+    R12 --> R13["R13（进行中）\n绑定 GitHub 仓库与更新通道、\nv0.1.0 开源门面与发布套件"]
 ```
 
 ## 已收口阶段（R0–R12 计划）
@@ -38,12 +38,13 @@ flowchart LR
 
 - `pnpm typecheck`、`pnpm test`、`pnpm build` 全绿；`verify:r11`、`verify:desktop`、`verify:r7`、`verify:r9`、`verify:r10` 顺序通过（禁止并发开窗）。
 - React Doctor 活跃桌面端 0 错误；`probe:sources --json` 实网通过；`package:win` 输出唯一产物至 `release/`；打包态 `verify-r9-desktop --packaged`、`pnpm test:e2e`、`verify-r11-portable` 通过。
-- 仓库卫生：`plans/` 顶层严格 2 份、`plans/archive/` 仅 `.gitkeep` + `HISTORY_R0_R11.md`、Markdown 0 死链、`sweep-workbench.ps1` GlassNews 0 告警（外部「外部独立仓库」的历史 `PLANS_OVERFLOW` 由维护者另行处理，不计入本仓库门禁）、`git diff -- src/mobile/` 为空。
+- 仓库卫生：`plans/` 顶层严格 2 份、`plans/archive/` 仅 `.gitkeep` + `HISTORY_R0_R11.md`、Markdown 0 死链、`git diff -- src/mobile/` 为空。
 
-## R13：v0.1.0 开源发布（下一阶段，尚未执行）
+## R13：v0.1.0 开源公开准备与发布（Stage A 本地收口，Stage B 待确认）
 
-- 绑定真实 GitHub 仓库 URL：`package.json` 的 `repository` / `homepage` / `bugs`、`SECURITY.md` 反馈链接、`electron/release-config.ts` 远端更新通道与 `electron-builder.yml` publish 配置。
-- 完成正式签名与发布流水线；按需补齐 GitHub Release 说明、演示截图与安装包校验值。
+- 已绑定 GitHub 仓库 `https://github.com/Lucy77m/GlassNews`：`package.json` 的 `repository` / `homepage` / `bugs`、`SECURITY.md` 安全反馈链接、`electron-builder.yml` publish 配置、`electron/release-config.ts` 默认 GitHub Releases 更新通道（最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback；`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭；开发态停在 `dev` 不请求 GitHub API）。
+- 已补齐 GitHub Actions CI、Issue/PR 模板、`CONTRIBUTING.md`、双主题 SVG Banner、5 张 1440×900 实窗截图、`1280×640` 社交分享封面与双语 README 重构；`CHANGELOG.md` 转正 `0.1.0`。
+- 已生成 `release/SHA256SUMS.txt`、双语 Release Notes 与 Stage B 幂等发布脚本；**尚未创建远端仓库、未推送代码或 Tag、未发布 Release**，待用户确认后执行 Stage B。
 - 继续严守：不静默发布、不改动默认源池、不调用真实付费模型、`src/mobile/` 保持冻结。
 
 ## v0.1.x 延后跟踪（不阻塞 v0.1.0）

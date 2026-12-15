@@ -51,7 +51,7 @@ flowchart TD
 | 网络 | **Electron `net.fetch`** | 天然兼容系统代理与自定义代理，单源超时隔离 |
 | 正文清洗 | **`@mozilla/readability`（Apache-2.0）+ `linkedom`（ISC）** | 主进程输出结构化 `ArticleBlock[]`，无原生依赖 |
 | 样式 | **Tailwind CSS v4 + `@layer` 隔离** | `globals.css` 组件样式全部位于 `@layer gn-components` |
-| 更新 | **`electron-updater`（MIT）** | 本地 `unconfigured`，R13 绑定远端仓库；便携版只查不覆写 |
+| 更新 | **`electron-updater`（MIT）** | 默认 GitHub Releases 通道 `https://github.com/Lucy77m/GlassNews`（最高优先级 `GLASSNEWS_UPDATE_FEED_URL`，打包态仅放行 loopback；`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭；开发态停在 `dev`）；便携版只查不覆写 |
 
 ---
 

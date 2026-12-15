@@ -1,109 +1,272 @@
-# GlassNews
+<div align="center">
 
-> **A Zero-AI First, 100% Local-First bright broadsheet desktop reader: free real-time trending news out of the box, 65/35 editorial reading with a clean built-in local article reader, and optional on-demand AI debate & trend simulation only when you want deeper analysis.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-banner-light.svg" />
+  <img src="docs/assets/hero-banner-light.svg" alt="GlassNews — Local-First Broadsheet Reader" width="960" />
+</picture>
 
-[中文说明](README.md) · [MIT License](LICENSE) · [Changelog](CHANGELOG.md) · [Security & Privacy](SECURITY.md)
+<h1>Information Is All You Need.</h1>
 
-## Screenshots (1440×900 live desktop)
+**A bright editorial broadsheet desktop reader that is Zero-AI First, 100% Local-First, and zero-signup — no login, no API key, no nonsense.**  
+**Open it and read free real-time trending news in a 65 / 35 front-page layout; summon the optional AI desk only when you actually want to dig deeper.**
 
-![Live Pulse 65/35 front page](docs/assets/screenshot-realtime.png)
+<p>
+  <a href="https://github.com/Lucy77m/GlassNews/releases/latest"><img src="https://img.shields.io/github/v/release/Lucy77m/GlassNews?style=flat-square&label=release&color=2B61CC&logo=github" alt="GitHub release" /></a>
+  <a href="https://github.com/Lucy77m/GlassNews/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Lucy77m/GlassNews/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white" alt="CI status" /></a>
+  <a href="https://github.com/Lucy77m/GlassNews/stargazers"><img src="https://img.shields.io/github/stars/Lucy77m/GlassNews?style=flat-square&label=stars&color=E3B341&logo=github" alt="GitHub stars" /></a>
+  <a href="https://github.com/Lucy77m/GlassNews/releases"><img src="https://img.shields.io/github/downloads/Lucy77m/GlassNews/total?style=flat-square&label=downloads&color=57B36B&logo=github" alt="GitHub downloads" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2B61CC?style=flat-square&logo=opensourceinitiative&logoColor=white" alt="MIT License" /></a>
+</p>
+<p>
+  <img src="https://img.shields.io/badge/Zero--AI_First-free%20real--time%20news-1C49A3?style=flat-square" alt="Zero-AI First" />
+  <img src="https://img.shields.io/badge/100%25_Local--First-zero%20telemetry-2B61CC?style=flat-square" alt="100% Local-First" />
+  <img src="https://img.shields.io/badge/Windows-x64-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/Electron_45_%C2%B7_React_19-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron 45 · React 19" />
+  <img src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite WAL" />
+</p>
 
-| Platforms & Channels · Newsstand | Reader · Local article & free translation |
-| :---: | :---: |
-| ![Newsstand overview](docs/assets/screenshot-channels.png) | ![Local article reader](docs/assets/screenshot-reader.png) |
+[简体中文](README.md) | **English**
 
-## Why GlassNews (Zero-AI First)
+[💡 Why](#why) · [📥 Download](#download) · [📸 Gallery](#shots) · [🧭 4+1 Tour](#features) · [🏗️ Architecture](#architecture) · [🚀 Build from Source](#dev) · [❓ FAQ](#faq) · [🗺️ Roadmap & Community](#roadmap)
 
-**GlassNews** makes fetching, clustering, categorizing and reading news fully free and completely independent of any LLM, keeping AI strictly as an optional on-demand enhancement:
+</div>
 
-- **Free Real-Time Hotlists Out of the Box**: Zero sign-up, zero API keys, zero manual RSS setup. On first launch it syncs verified China-direct public sources into local SQLite, with zero-AI topic clustering, **8 categories** (including a dedicated cross-section AI Circle and Sports), honest skeleton/offline states, instant refresh, and keyword mute/boost rules.
-- **Bright Editorial Broadsheet + Restrained Liquid Glass**: Collapsible `220/56px` sidebar, `44px` frameless integrated titlebar, unified `65% / 35%` vertical hairline grid, and 4 mineral paper themes. WebGL2 refraction ([bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)) is restricted to focal controls — at most 8 active `[data-glass-host]` nodes per viewport, with **0 WebGL2 draws** at rest and when moving the pointer outside glass areas.
-- **Three-Layer In-App Reading + Free Out-of-the-Box Translation**: Clean reader (`@mozilla/readability` + `linkedom` producing safe `ArticleBlock[]`) → rich media cards and related full-text coverage → controlled single-instance `WebContentsView` original-page mode in an isolated `persist:reader-web` sandbox partition. Foreign-language content is translated by default via keyless multi-route free translation, with optional AI re-translation.
-- **Dual Network Modes**: Reliable `CN-Direct` default first, plus explicit `Global` mode adding overseas public sources and automatically lighting up CN-vs-EN perspective contrast.
-- **GitHub Explorer**: Zero-login, zero-key Trending rankings, repository search, sanitized README reading, Releases, and local Star snapshot tracking.
-- **Personal Workbench**: Watchlist tracking and change logs, daily briefing, three-color highlights & notes, offline snapshots, local vault Markdown writing, `Ctrl+K` FTS5 hybrid search, `J/K/O/S` keyboard triage, global `Ctrl/Cmd+Shift+G` quick capture, PNG/Markdown export, and single-file **backup v4**.
-- **Optional On-Demand AI Desk**: Multi-perspective debate (5 roles citing real `[S#]` sources), Swarm trend simulation (cohort dynamics, real token budget & abort, counterfactual forks, simulated cohort interviews), and a calibration-tracked prediction ledger. Keys are encrypted locally via OS `safeStorage`; zero telemetry and zero cloud accounts.
+---
 
-## Scheme B `4+1` Core Views
+<a id="why"></a>
+## 💡 Why Does GlassNews Exist?
 
-| Module | Core Responsibility | Signature Experience (the first four work without AI) |
+Because catching up on the news should not feel like a boss fight.
+
+Open a typical news app: sign up, log in, close three pop-ups, swipe past an opening ad, scroll for five minutes, and finally land on a clickbait headline — which asks you to install the mobile app. Try the "let AI summarize it" route instead, and you hit a payment wall before you have even pasted an API key.
+
+GlassNews keeps the thinking simple: **reading the news should already be great with zero AI involved.** Double-click, open, done — the rest happens locally.
+
+| What you actually want | The usual drill | GlassNews |
 | :--- | :--- | :--- |
-| **1. Live Pulse** *(Default)* | 65% editorial front page + 35% live wire | Zero-AI clustering, adaptive perspective contrast, real refresh, honest loading/offline states, keyword filters |
-| **2. Platforms & Channels** | Newsstand card wall ↔ 35% source list + 65% local reader | Pinned channels, per-source/RSS refresh, clean local article reader and original-page mode |
-| **3. GitHub Explorer** | Rankings, search, README and Releases | Free zero-login browsing, local Star snapshots and release tracking |
-| **4. Watchlist & Saved** | Tracking + personal knowledge | Tracking lifecycle, change logs, daily briefing, highlights, offline snapshots, read-later |
-| **5. AI Desk** *(Optional)* | Multi-perspective debate / Swarm / review ledger | 5-role `[S#]`-cited debate, cohort dynamics with forks, 45° calibration ledger |
-| **Desktop Tools** | Power-user workflow | `Ctrl/Cmd+Shift+G` standalone quick capture (keeps input & retries on failure), `Ctrl+K` local search, 2×/3× DPI poster & Markdown export |
+| See what's happening today | Sign-up / login / pop-ups / algorithmic feed | Double-click and go: zero account, zero key, auto-fetch public China-direct sources |
+| Understand one story end to end | Hop across ten apps with ten different headlines | Zero-AI same-topic clustering + 8 categories + 65 / 35 front-page reading |
+| Read an article in peace | Ads, nested pages, external redirects, no copy | Built-in clean local reader + controlled original-web mode |
+| Read something in another language | Copy → switch browser → hunt for a translator | In-app free keyless translation; switch to AI polish if you like |
+| Occasionally ask AI to dig deeper | Pay first, then paste the article into a chat box | **Optional** AI desk: multi-perspective debate / trend simulation / review. No key? No problem — news still works |
+| Where is my reading history? | Cloud sync (and probably ad-tech sync) | 100% local SQLite WAL, zero telemetry, zero cloud account |
 
-## Architecture Overview
+---
+
+<a id="download"></a>
+## 📥 Download & Run in 10 Seconds
+
+Grab the Windows x64 build from **[Releases · Latest](https://github.com/Lucy77m/GlassNews/releases/latest)** (current version `0.1.0`):
+
+| | `GlassNews-Setup-0.1.0-x64.exe` (Setup) | `GlassNews-Portable-0.1.0-x64.exe` (Portable) |
+| :--- | :--- | :--- |
+| Installation | Double-click to install; per-user, no admin, choose your folder | No installation; double-click and run |
+| In-app updates | Yes — downloads and installs from GitHub Releases | Check only; prompts you to download and replace the exe manually |
+| Launch on startup | Supported (toggle in Settings) | Not supported (doesn't touch system startup) |
+| Uninstall | Uninstall from Windows "Installed apps"; user data is kept | Just delete the exe |
+| Best for | Everyday use | Trying it out, USB drives, zero-install setups |
+
+> [!TIP]
+> **About Windows SmartScreen**: the `0.1.0` Windows builds are **not commercially code-signed**, so the first launch may show "Windows protected your PC". Click "More info → Run anyway" — it is not malware, just a wallet that has not yet funded a code-signing certificate.
+>
+> To verify integrity, compare your download against `SHA256SUMS.txt` from the Release assets:
+> ```powershell
+> Get-FileHash .\GlassNews-Setup-0.1.0-x64.exe -Algorithm SHA256
+> ```
+> Compare the output with the matching line in `SHA256SUMS.txt`; in-app updates also go through GitHub Releases with the SHA-512 check in `latest.yml`.
+
+---
+
+<a id="shots"></a>
+## 📸 Real Screenshots (1440×900 Windows)
+
+![Real-time headlines · 65 / 35 front-page reading](docs/assets/screenshot-realtime.png)
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screenshot-channels.png" alt="Platforms & Channels · newsstand overview" />
+      <br /><sub><b>Platforms & Channels · newsstand</b>: dozens of channels arranged like a wall of papers</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screenshot-reader.png" alt="Single-source reader · clean local article and free translation" />
+      <br /><sub><b>Clean local reader</b>: distraction-free typography, keyless translation, original-web mode</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screenshot-github.png" alt="GitHub Open Source · Trending and README reader" />
+      <br /><sub><b>GitHub Open Source</b>: login-free Trending + clean README reading + Releases</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screenshot-swarm.png" alt="AI Desk · trend simulation and counterfactual fork" />
+      <br /><sub><b>Trend simulation (optional, local loopback demo)</b>: dual-fork curves, cohort shift and the honest "simulated · not real speech" label</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+<a id="features"></a>
+## 🧭 The 4+1 Tour (The First Four Work With Zero AI)
+
+| Module | One-liner | What you get |
+| :--- | :--- | :--- |
+| **① Real-time Headlines** *(home)* | Your first screen every day | Zero-AI same-topic clustering, adaptive multi-source comparison, 8 categories (including a cross-board "AI Circle" and dedicated Sports), true refresh, soft skeletons and honest offline empty states, keyword mute / boosted terms |
+| **② Platforms & Channels** | A newsstand for your feeds | Newsstand wall ↔ single-source list + 65% built-in clean reader; three reading layers: controlled blocks → rich media cards & related coverage → controlled single-instance original-web mode (`persist:reader-web` isolated sandbox) |
+| **③ GitHub Open Source** | Developer's sanctioned break room | Login-free, keyless Trending, repo search, clean README reading, Releases and local Star snapshot tracking |
+| **④ Watchlist & Library** | Your personal clipping book | Watch lifecycle + change log, daily briefing, tri-color highlights, offline snapshots, direct local notes, `Ctrl+K` FTS5 global search, `J/K/O/S` keyboard flow, standalone quick-capture `Ctrl/Cmd+Shift+G`, 2×/3× posters and Markdown export, single-file workspace backup **v4** |
+| **⑤ AI Desk** *(optional, on demand)* | Wake it only when you want depth | Multi-perspective debate (5 viewpoints with clickable `[S#]` citations), Swarm trend simulation (3 depths, real token budget & abort, counterfactual forks, simulated cohort interviews), 45° calibration review; every synthetic output is permanently labeled "simulated · not real speech" |
+
+**Rules we refuse to bend:**
+
+- **Zero-AI First**: with no API key and no manual RSS URL, you can still fetch, cluster, classify, read, translate and search out of the box.
+- **Dual network modes**: "China-direct" works reliably by default; switch explicitly to "Global all-sources" to add overseas public sources and surface CN/EN temperature gaps. The default pool is locked by live read-only probes (89 / 89 passing) — no fake switches.
+- **Bright modern editorial broadsheet**: 4 mineral paper themes, a `220 / 56px` collapsible sidebar, a `44px` borderless top bar, and one unified vertical rule at `65% / 35%`; `liquid-glass` is reserved for focal controls, with at most 8 active `[data-glass-host]` per viewport and exactly 0 WebGL2 draws when settled at rest or moving over non-glass regions at 1440×900 and 1180×760.
+- **100% local-first**: one Electron main-process stack (TypeScript + `node:sqlite` WAL + Electron `net.fetch`), zero Python / uv runtime dependency, zero telemetry, zero official cloud account; API keys are encrypted locally with OS `safeStorage`.
+
+---
+
+<a id="architecture"></a>
+## 🏗️ Architecture at a Glance
 
 ```mermaid
-flowchart TD
-    subgraph Desktop["GlassNews Desktop (Electron + React 19 + Tailwind v4)"]
-        V1["Live Pulse - 65% Lead + 35% Live Wire"]
-        V2["Platforms & Channels - Newsstand / Reader"]
-        V3["GitHub Explorer - Rankings, Search & Reading"]
-        V4["Watchlist & Saved - Briefing / Highlights / Offline / Backup"]
-        V5["AI Desk (Optional) - Debate / Swarm / Ledger"]
+flowchart LR
+    subgraph UI["Desktop UI · Electron + React 19 + Tailwind v4"]
+        V1["Real-time Headlines"]
+        V2["Platforms & Channels"]
+        V3["GitHub Open Source"]
+        V4["Watchlist & Library"]
+        V5["AI Desk (optional)"]
     end
 
-    subgraph Engine["Electron Main-Process Single Stack (TypeScript + node:sqlite + Electron net.fetch)"]
-        NET["Dual Network Router (CN-Direct <-> Global)"]
-        ADP["Free Public Source Adapters (Isolation / Cooldown / Health)"]
-        CLU["Zero-AI Clustering + 8 Categories + Keyword Filters"]
-        RDR["Three-Layer Reader (@mozilla/readability + linkedom + WebContentsView)"]
-        DB["Local SQLite WAL (schema v13) + FTS5 Search"]
-        BYOK["Optional BYOK / Ollama Router (safeStorage Encrypted)"]
+    subgraph MAIN["Electron main-process stack · TypeScript"]
+        NET["Dual network modes<br/>China-direct ↔ Global all-sources"] --> ADP["Public source adapters<br/>per-source isolation · cooldown · health"]
+        ADP --> CLU["Zero-AI clustering<br/>8 categories · keyword filters"]
+        ADP --> RDR["Three reading layers<br/>Readability + linkedom + sandboxed WebContentsView"]
+        CLU --> DB[("SQLite WAL · schema v13<br/>FTS5 global search")]
+        RDR --> DB
+        AI["Optional BYOK / Ollama<br/>safeStorage encrypted"] --> DB
     end
 
-    Desktop --> Engine
-    NET --> ADP --> CLU --> DB
-    ADP --> RDR --> DB
-    V5 -.-> BYOK -.-> DB
+    UI --> MAIN
+    V5 -.-> AI
 ```
 
-## Quick Start & Verification Commands
+- **Zero-AI core path**: public sources → normalization → same-topic clustering / classification → SQLite / FTS5 → rendered reading. No model is involved.
+- **Optional enhancement layer**: only triggered when you open the AI desk and configure a model; factual claims must trace back to real `SourceItem` anchors, and synthetic content must be labeled "simulated · not real speech".
+- **Security boundaries**: original-web mode runs in the isolated `persist:reader-web` partition (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`); partition cookies are never used by background collectors, and external images are proxied locally.
+
+---
+
+<a id="dev"></a>
+## 🚀 Build from Source
+
+| Requirement | Version |
+| :--- | :--- |
+| OS | Windows 10 / 11 x64 (`0.1.0` ships Windows builds only) |
+| Node.js | `>= 22.14.0` (CI uses Node 24) |
+| pnpm | `11.x` (CI pins `11.2.2`, lockfile v9) |
 
 ```bash
-pnpm install
-pnpm dev                 # Launch Electron desktop window
-pnpm typecheck           # TypeScript checks (web + node)
-pnpm build               # Build main / preload / renderer
-pnpm test                # Vitest unit tests
-pnpm test:e2e            # Playwright isolated desktop E2E
-pnpm verify:r11          # R11 data/perf/migration tests + isolated desktop E2E (build first)
-pnpm verify:desktop      # Live Electron desktop regression
-pnpm verify:r7           # Desktop/updater/read-state/single-instance checks
-pnpm verify:r9           # Sources, clustering, reading and dual-size optical checks
-pnpm verify:r10          # Swarm simulation loopback regression
-pnpm probe:sources       # Read-only live source probe (--json)
-pnpm package:win         # Build Windows NSIS + Portable into release/
-pnpm verify:r11:portable # Isolated portable run check (reads release/ by default)
+pnpm install --frozen-lockfile
+pnpm typecheck && pnpm test
+pnpm dev
 ```
 
-> Live Electron verification scripts must run **sequentially** to avoid window focus contention. Local test reports/screenshots live under ignored `artifacts/`; final release builds go to `release/`.
+<details>
+<summary><b>All 13 build / verification scripts (click to expand)</b></summary>
 
-## Current Status (v0.1.0)
+<br />
 
-- App version stays **`0.1.0`**; SQLite **schema v13**; workspace backup **v4** (reads v1–v3, excludes credentials, cookies, offline article bodies and images, keeps a rollback copy before restore).
-- Stage R12 fixes Windows taskbar blank-icon root cause via three-state AUMID isolation, self-heals stale `%TEMP%` Start Menu shortcuts, disables startup-at-login for portable builds, closes R11 sync-count/interview-cancel/capture-retry/prefetch gaps, and cleans up legacy repo bloat. Final verification results and `release/` SHA-256 checksums are recorded in [plans/CURRENT.md](plans/CURRENT.md) and [CHANGELOG.md](CHANGELOG.md).
-- Local Windows builds are unsigned, have no remote release channel bound yet, and are not published. R13 will fill in the GitHub repository URL, updater feed and security contact. See [AGENTS.md](AGENTS.md) for guardrails and the frozen `src/mobile/` boundary.
+| Command | Purpose |
+| :--- | :--- |
+| `pnpm typecheck` | TypeScript typecheck for both projects (web + node) |
+| `pnpm test` | Vitest unit tests (`tests/**/*.test.ts`) |
+| `pnpm build` | Build main / preload / renderer with `electron-vite` |
+| `pnpm test:e2e` | Playwright isolated desktop E2E |
+| `pnpm verify:r11` | R11 data / performance / migration tests + standalone desktop E2E (build first) |
+| `pnpm verify:desktop` | Real Electron window five-view acceptance |
+| `pnpm verify:r7` | Desktop shell / updater / read-state / single-instance regression |
+| `pnpm verify:r9` | Sources, clustering, reading and dual-size optics regression |
+| `pnpm verify:r10` | Swarm simulation local loopback regression |
+| `pnpm verify:r11:portable` | Portable isolated run acceptance (package first) |
+| `pnpm probe:sources --json` | Live read-only source probe |
+| `pnpm package:win` | Build Windows NSIS installer and Portable exe into `release/` |
+| `pnpm package:win:dir` | Build an unpacked directory only (debug) |
 
-## Documentation Index
+> [!IMPORTANT]
+> Real Electron window checks must run **sequentially** — never open windows in parallel and steal focus. If your terminal inherits `ELECTRON_RUN_AS_NODE=1`, clear it before running `pnpm verify:r7`. Run `scripts/verify-r11-portable.ps1` through `pwsh.exe -NoProfile -File`. Local verification output lives in the gitignored `artifacts/` folder; release artifacts go to `release/`.
 
-- [AGENTS.md](AGENTS.md) — Cold-start rules, hard red lines and anti-drift lessons
-- [plans/SPEC.md](plans/SPEC.md) — Frozen specification, acceptance bar and negative examples
-- [plans/CURRENT.md](plans/CURRENT.md) — Current stage status, measured evidence and R13 handoff
-- [plans/archive/HISTORY_R0_R11.md](plans/archive/HISTORY_R0_R11.md) — Consolidated R0–R11 milestones and source lock table
-- [docs/DESIGN.md](docs/DESIGN.md) — Master design document (Chinese)
-- [docs/product-spec.md](docs/product-spec.md) — `4+1` interaction and product boundaries (Chinese)
-- [docs/ui-design-system.md](docs/ui-design-system.md) — Bright editorial design system & liquid-glass guardrails (Chinese)
-- [docs/system-architecture.md](docs/system-architecture.md) — Electron single stack, SQLite v13 contracts & optional BYOK routing (Chinese)
-- [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md) — Upstream open-source inventory & MIT license firewall (Chinese)
-- [docs/roadmap.md](docs/roadmap.md) — R0–R13 roadmap (Chinese)
-- [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md) — Historical R1–R5 implementation blueprint (Chinese)
-- [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
+</details>
 
-## License
+Before contributing, spend 30 seconds on the red lines in [CONTRIBUTING.md](CONTRIBUTING.md): Zero-AI First, MIT protocol firewall, frozen `src/mobile/`, and optical guardrails.
 
-[MIT](LICENSE)
+---
+
+<a id="faq"></a>
+## ❓ FAQ (The Honest Version)
+
+<details>
+<summary><b>Is it really free with no API key at all?</b></summary>
+
+Yes. Real-time headlines, clustering, 8 categories, reading, free translation and `Ctrl+K` search work with zero keys and zero login. AI debate / trend simulation / cohort interviews / AI translation are an **optional on-demand** layer — skipping them costs you nothing in the core reading flow.
+</details>
+
+<details>
+<summary><b>Why is there no dark mode?</b></summary>
+
+Not forgotten — just not on the plate for `0.1.0`. We would rather nail one thing properly: the bright modern editorial broadsheet with its 4 mineral paper themes, 65 / 35 axis and restrained liquid-glass controls. Dark mode is left for a later release instead of shipping a half-baked toggle.
+</details>
+
+<details>
+<summary><b>What about macOS, Linux, or a mobile app?</b></summary>
+
+`0.1.0` ships Windows x64 only. `src/mobile/` is a frozen placeholder folder: it is not built or shipped. Cross-platform desktop support is queued in the roadmap; Windows comes first and gets polished properly.
+</details>
+
+<details>
+<summary><b>Where do my reading history and API keys go?</b></summary>
+
+Nowhere. All headlines, article caches, watchlists and notes live in your local SQLite WAL database; zero telemetry, zero cloud account, zero third-party analytics SDK. Optional API keys are encrypted with OS `safeStorage` into a local `credentials.enc`; workspace backup **v4** explicitly excludes keys, cookies, offline articles and images. See [SECURITY.md](SECURITY.md).
+</details>
+
+---
+
+<a id="roadmap"></a>
+## 🗺️ Roadmap · 🤝 Community & Feedback · 🙏 Thanks & License
+
+- **Roadmap**: `0.1.x` focuses on polish — clearing the remaining non-error React Doctor style warnings, further splitting large modules, and improving signing plus upgrade/uninstall coverage; see [docs/roadmap.md](docs/roadmap.md) for the longer view.
+- **Community & feedback**: report bugs or request features in [GitHub Issues](https://github.com/Lucy77m/GlassNews/issues), or chat about workflows and share your setup in [GitHub Discussions](https://github.com/Lucy77m/GlassNews/discussions). Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
+- **Security**: please report privately via [Security Advisories](https://github.com/Lucy77m/GlassNews/security/advisories/new) — never post exploit details or keys publicly. See [SECURITY.md](SECURITY.md).
+- **Thanks to upstream open source**: Electron, React, Tailwind CSS, electron-vite, electron-builder, `@mozilla/readability`, `linkedom`, `electron-updater`, `lucide-react`, `@fontsource`, and [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) among other permissively licensed projects. Full list and licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md).
+- **License**: [MIT License](LICENSE), Copyright (c) 2026 Lucy77m. Only MIT / Apache-2.0 / ISC / BSD-type dependencies are allowed; GPL / AGPL source code is strictly kept out of this repository.
+
+<details>
+<summary><b>Internal design docs index (for the curious)</b></summary>
+
+<br />
+
+- [AGENTS.md](AGENTS.md) — cold-start rules, hard guardrails and anti-drift notes
+- [plans/SPEC.md](plans/SPEC.md) — frozen spec, acceptance baseline and taboos
+- [plans/CURRENT.md](plans/CURRENT.md) — current stage status, verification evidence and next tasks
+- [plans/archive/HISTORY_R0_R11.md](plans/archive/HISTORY_R0_R11.md) — R0–R11 milestone archive and source lock table
+- [docs/DESIGN.md](docs/DESIGN.md) — overall design and compliance ledger
+- [docs/product-spec.md](docs/product-spec.md) — `4+1` view interactions and product boundaries
+- [docs/ui-design-system.md](docs/ui-design-system.md) — bright broadsheet visual system and `liquid-glass` guardrails
+- [docs/system-architecture.md](docs/system-architecture.md) — Electron stack, SQLite v13 contract and optional BYOK routing
+- [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md) — upstream projects and MIT protocol firewall
+- [docs/roadmap.md](docs/roadmap.md) — roadmap and gates
+- [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md) — original R1–R5 blueprint (historical reference)
+- [docs/adr/r11-backup.md](docs/adr/r11-backup.md) — workspace backup v4 design decision
+- [docs/adr/r11-identity.md](docs/adr/r11-identity.md) — topic identity and association decision
+- [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+</details>
+
+<div align="center">
+
+**Information Is All You Need.** — Read the news first; summon AI only if you feel like it.
+
+</div>

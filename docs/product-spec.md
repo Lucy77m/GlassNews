@@ -78,4 +78,4 @@
 
 - `src/mobile/` 移动端迭代持续冻结。
 - v0.1.0 不包含暗黑模式、云账号同步、遥测或后台 GitHub 轮询。
-- 大模块拆分、React Doctor 非错误风格告警、30/90 天容量压测、四纸面全键盘焦点矩阵、正式签名与升级卸载矩阵延后至 v0.1.x；远端仓库 URL 与发布通道由 R13 统一绑定。
+- 大模块拆分、React Doctor 非错误风格告警、30/90 天容量压测、四纸面全键盘焦点矩阵、正式签名与升级卸载矩阵延后至 v0.1.x；已绑定 `https://github.com/Lucy77m/GlassNews` 更新通道（默认 GitHub Releases，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 与本地 loopback 覆盖）。

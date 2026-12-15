@@ -32,7 +32,7 @@
 6. **Tailwind v4 `@layer` 隔离与前端模块化边界**：严禁在 `globals.css` 顶层编写未分层的 `* { box-sizing: border-box; }` 或 `button { border: 0; }`（会覆盖 `@layer utilities` 中的 `box-content` 导致 `GlassActionButton` 中文裁字）；新增样式全部落入 `@layer gn-components`；严禁将全站多视图堆入单个 `App.tsx` 或编写压缩单行 CSS。
 7. **100% Local-First + 单栈隐私边界**：锁定 **Electron 主进程单栈（TypeScript + `node:sqlite` + Electron `net.fetch`）**，零 Python/uv 运行时依赖，零注册、零官方云端服务器、零遥测、不上传 API Key 或本地浏览记录；可选 AI 研判/推演的事实论断必须严格回溯至真实 `SourceItem` ID 与原帖链接；合成模拟内容必须显式标记「模拟推演 · 非真实发言」。
 8. **真实信源先于 AI 扩张门禁**：方案 B 为 `4+1`（信息阅读 `实时热点` / `平台与频道` / `GitHub 开源` / `关注与收藏`，可选增强 `AI 研判台` 含 `多方研判` / `趋势推演` / `预测复盘`）。GitHub 专栏仅在具备真实 Electron 桥接的桌面环境显示；`src/mobile/` 移动端迭代持续冻结。
-9. **持久层与发版基线**：SQLite 保持 **schema v13**（`feed_sources` / `current_board` / `briefing_article_refs` / `topic_identity_map` / `index_pending` / `interview_failed_usage` 等），工作台备份保持 **v4**（兼容读取 v1–v3，绝不导出凭据、离线正文、会话或图片），应用版本保持 **`0.1.0`**，保留全部既有 IPC 通道兼容，不扩默认源池，不调用真实付费模型，`electron/release-config.ts` 保持本地 `unconfigured`（远端仓库 URL 待 R13 统一绑定）。`src/mobile/` 严格冻结，`git diff -- src/mobile/` 必须为空。
+9. **持久层与发版基线**：SQLite 保持 **schema v13**（`feed_sources` / `current_board` / `briefing_article_refs` / `topic_identity_map` / `index_pending` / `interview_failed_usage` 等），工作台备份保持 **v4**（兼容读取 v1–v3，绝不导出凭据、离线正文、会话或图片），应用版本保持 **`0.1.0`**，保留全部既有 IPC 通道兼容，不扩默认源池，不调用真实付费模型；`electron/release-config.ts` 已绑定 GitHub 更新通道 `https://github.com/Lucy77m/GlassNews`（`electron-builder.yml` publish 指向 `Lucy77m/GlassNews`，保留最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭，开发态停在 `dev` 不请求 GitHub API）。`src/mobile/` 严格冻结，`git diff -- src/mobile/` 必须为空。
 10. **核心文件行数上限**：`electron/main.ts ≤ 350` 行、后端兼容门面 `electron/backend-service.ts ≤ 250` 行、应用壳 `src/app/App.tsx ≤ 450` 行、正文阅读器 `≤ 500` 行、信源设置容器 `≤ 420` 行、`src/views/swarm/SwarmView.tsx ≤ 380` 行；活跃桌面代码通过 React Doctor 的 0 错误门禁。
 
 ## 4. 历史教训与防偏航守则（2026-12-14 复位复盘）
@@ -62,7 +62,7 @@
 - `pnpm probe:sources`：信源实网只读探针（`--json` 输出）
 - `pnpm package:win`：构建 Windows NSIS 安装包与 Portable 便携版，产物落在 `release/`
 - `pnpm verify:r11:portable`：便携版隔离运行验收（默认读取 `release/GlassNews-Portable-0.1.0-x64.exe`）
-- 总工作台只读巡检：`pwsh.exe -NoProfile -File <agent-workbench>\scripts\sweep-workbench.ps1`
+- `npx --yes react-doctor@0.9.23 . --yes`：活跃桌面端 React Doctor 静态健康检查（0 错误门禁）
 
 ## 6. 阶段收口与归档
 

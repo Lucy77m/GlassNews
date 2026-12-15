@@ -1,109 +1,272 @@
-# GlassNews
+<div align="center">
 
-> **零注册、零 API Key、100% 本地优先（Local-First）的亮色编辑大报桌面阅读器：免费刷全网实时热点，65/35 头版专题与干净本地正文精读；需要深挖时再按需唤起可选 AI 研判与趋势推演。**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-banner-light.svg" />
+  <img src="docs/assets/hero-banner-light.svg" alt="GlassNews — Local-First Broadsheet Reader" width="960" />
+</picture>
 
-[English README](README.en.md) · [MIT License](LICENSE) · [变更日志](CHANGELOG.md) · [安全与隐私](SECURITY.md)
+<h1>《信息 Is All You Need》</h1>
 
-## 界面截图（1440×900 实窗）
+**零注册 · 零登录 · 零 API Key · 100% 本地优先的亮色编辑大报桌面阅读器**  
+**打开就能免费刷全网实时热点，65 / 35 头版精读；想深挖时，再按需唤起可选 AI 研判台。**
 
-![实时热点 65/35 头版精读](docs/assets/screenshot-realtime.png)
+<p>
+  <a href="https://github.com/Lucy77m/GlassNews/releases/latest"><img src="https://img.shields.io/github/v/release/Lucy77m/GlassNews?style=flat-square&label=release&color=2B61CC&logo=github" alt="GitHub release" /></a>
+  <a href="https://github.com/Lucy77m/GlassNews/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Lucy77m/GlassNews/ci.yml?branch=main&style=flat-square&label=CI&logo=githubactions&logoColor=white" alt="CI status" /></a>
+  <a href="https://github.com/Lucy77m/GlassNews/stargazers"><img src="https://img.shields.io/github/stars/Lucy77m/GlassNews?style=flat-square&label=stars&color=E3B341&logo=github" alt="GitHub stars" /></a>
+  <a href="https://github.com/Lucy77m/GlassNews/releases"><img src="https://img.shields.io/github/downloads/Lucy77m/GlassNews/total?style=flat-square&label=downloads&color=57B36B&logo=github" alt="GitHub downloads" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2B61CC?style=flat-square&logo=opensourceinitiative&logoColor=white" alt="MIT License" /></a>
+</p>
+<p>
+  <img src="https://img.shields.io/badge/Zero--AI_First-free%20real--time%20news-1C49A3?style=flat-square" alt="Zero-AI First" />
+  <img src="https://img.shields.io/badge/100%25_Local--First-zero%20telemetry-2B61CC?style=flat-square" alt="100% Local-First" />
+  <img src="https://img.shields.io/badge/Windows-x64-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/Electron_45_%C2%B7_React_19-47848F?style=flat-square&logo=electron&logoColor=white" alt="Electron 45 · React 19" />
+  <img src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite WAL" />
+</p>
 
-| 平台与频道 · 报摊总览 | 单源精读 · 内置本地正文与免费直译 |
-| :---: | :---: |
-| ![频道报摊总览](docs/assets/screenshot-channels.png) | ![本地正文精读](docs/assets/screenshot-reader.png) |
+**简体中文** | [English](README.en.md)
 
-## 项目定位（Zero-AI First）
+[💡 为什么](#why) · [📥 下载安装](#download) · [📸 实机颜值](#shots) · [🧭 4+1 玩法](#features) · [🏗️ 架构](#architecture) · [🚀 源码跑起](#dev) · [❓ FAQ](#faq) · [🗺️ 路线与参与](#roadmap)
 
-**GlassNews** 把基础新闻获取、聚合、分类与阅读做成完全免费且不依赖任何大模型的主链路，把 AI 严格收口为按需增强层：
+</div>
 
-- **开箱免费刷真热点**：零配置启动自动拉取「纯国内直连」默认公开源并落盘本地 SQLite；支持零 AI 同题聚类、**8 档分类**（含独立「AI 圈」跨板块聚合与独立「体育」）、一键真刷新、骨架屏与离线诚实空态、关键词屏蔽/关心词置顶。
-- **亮色编辑大报 × 克制液态玻璃**：`220/56px` 折叠侧栏 + `44px` 无边框融合顶栏 + 全站统一 `65% / 35%` 纵向细线中轴 + 4 套矿石纸面；物理折射控件（[bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass)）严格限制在焦点控件，单视口活跃 `[data-glass-host] ≤ 8`，稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0。
-- **三层站内阅读 + 默认免 Key 免费直译**：纯净阅读增强（`@mozilla/readability` + `linkedom` 输出受控 `ArticleBlock[]`）→ 富媒体卡片与热搜关联全文 → 受控单实例 `WebContentsView` 原貌网页模式（独立 `persist:reader-web` 沙箱分区）；外文内容默认走免 Key 多路免费直译，可手动切换 AI 精译重译。
-- **双网络模式**：默认「纯国内直连」稳定可用，显式切换「全球全源」叠加海外公开源并自动点亮中外温差/双语对照。
-- **GitHub 开源专栏**：零登录、零 Key 的 Trending 榜单、仓库搜索、受控 README 精读、Releases 与本地 Star 快照追踪。
-- **个人工作台**：关注追踪与变化日志、今日晨报、三色高亮批注、离线快照、本地笔记库直写、`Ctrl+K` FTS5 全库检索、`J/K/O/S` 键盘刷流、`Ctrl/Cmd+Shift+G` 独立快捕窗、PNG/Markdown 导出、单文件工作台备份 **v4**。
-- **按需可选 AI 增强**：多方研判（5 视角带 `[S#]` 原帖引用）、趋势推演 Swarm（群体动力学、真实 Token 预算与中止、反事实分叉、模拟群体访谈）、预测复盘；密钥仅通过系统 `safeStorage` 本地加密存储，零遥测、零云账号。
+---
 
-## 方案 B `4+1` 核心视图
+<a id="why"></a>
+## 💡 为什么会有 GlassNews？
 
-| 模块 | 核心职责 | 关键体验（前 4 项零 AI 可用） |
+因为看个热点，本来不该是一场渡劫。
+
+打开传统资讯 App：先注册登录，再关三个弹窗，划走两条开屏广告，在信息流里捞了五分钟，终于看到一条标题党——点进去还要你下载客户端。另一条路是让 AI 总结新闻：Key 还没填，充值弹窗先到了。
+
+GlassNews 的脑回路很简单：**看新闻这件事，零 AI 就该能跑得很爽。** 你只管双击打开，剩下的交给本地引擎。
+
+| 你只是想…… | 常见姿势 | GlassNews |
 | :--- | :--- | :--- |
-| **1. 实时热点** *(默认首页)* | 65% 头版专题精读 + 35% 实时流 | 零 AI 同题聚合、自适应多源对照、一键真刷新、骨架屏与离线诚实空态、关键词过滤 |
-| **2. 平台与频道** | 报摊总览卡片墙 ↔ 单源列表 + 本地正文精读 | 置顶常用频道、单源/RSS 刷新、65% 干净正文阅读器与原貌网页模式 |
-| **3. GitHub 开源** | 榜单、搜索、README 与 Releases | 零登录免费双语速览、本地 Star 快照与版本追踪 |
-| **4. 关注与收藏** | 追踪变化 + 个人沉淀 | 关注生命周期、变化日志、今日晨报、三色高亮批注、离线快照、收藏稍后读 |
-| **5. AI 研判台** *(按需可选)* | 多方研判 / 趋势推演 / 预测复盘 | 5 视角 `[S#]` 引用研判、群体动力学趋势推演与分叉、45° 校准曲线复盘 |
-| **桌面工具** | 高频工作流 | `Ctrl/Cmd+Shift+G` 全局快捕（失败可重试不丢输入）、`Ctrl+K` 全库检索、2×/3× DPI 海报与 Markdown 导出 |
+| 看看今天发生了什么 | 注册 / 登录 / 弹窗 / 算法流 | 双击即开，零账号零 Key，自动拉取国内直连公开热榜 |
+| 搞清一件事的来龙去脉 | 十几个 App 来回切，标题还都不一样 | 零 AI 同题聚合 + 8 档分类 + 65 / 35 头版专题精读 |
+| 安静读完一篇正文 | 广告、套娃、外链、不给复制 | 内置干净本地正文阅读器 + 受控原貌网页模式 |
+| 看点外文内容 | 复制 → 切浏览器 → 找翻译站 | 应用内免 Key 多路免费直译，一键切换 AI 精译 |
+| 有时候想让 AI 帮我想深一点 | 先充值，再在聊天框里贴新闻 | **可选** AI 研判台：多方研判 / 趋势推演 / 预测复盘，不配 Key 也完全不耽误看新闻 |
+| 我的阅读记录呢？ | 云端同步，顺便同步给广告商 | 100% 本地 SQLite WAL，零遥测、零云账号 |
 
-## 系统架构概览
+---
+
+<a id="download"></a>
+## 📥 10 秒开刷（下载与安装）
+
+前往 **[Releases · 最新版本](https://github.com/Lucy77m/GlassNews/releases/latest)** 下载 Windows x64 安装包（当前版本 `0.1.0`）：
+
+| | `GlassNews-Setup-0.1.0-x64.exe` 安装版 | `GlassNews-Portable-0.1.0-x64.exe` 便携版 |
+| :--- | :--- | :--- |
+| 安装方式 | 双击安装，每用户非提权，可自选目录 | 免安装，双击即用 |
+| 应用内更新 | 支持：发现新版本后可下载并重启安装 | 只提示新版本，前往下载页手动替换 exe |
+| 开机自启 | 支持（可在设置里开关） | 不支持（不往系统里乱写东西） |
+| 卸载 | 在 Windows「已安装的应用」卸载；保留用户数据 | 删掉 exe 即可 |
+| 适合谁 | 日常主力使用 | 尝鲜、放 U 盘、不想装东西 |
+
+> [!TIP]
+> **关于 Windows SmartScreen**：`0.1.0` 的 Windows 构建**未做商业代码签名**，首次运行可能弹出「Windows 已保护你的电脑」。点击「更多信息 → 仍要运行」即可，这不是木马，只是钱包还没鼓到买证书。
+>
+> 下载后可用 Release 附件里的 `SHA256SUMS.txt` 校验完整性：
+> ```powershell
+> Get-FileHash .\GlassNews-Setup-0.1.0-x64.exe -Algorithm SHA256
+> ```
+> 将输出与 `SHA256SUMS.txt` 中对应行比对；应用内更新同样走 GitHub Releases + `latest.yml` 的 SHA-512 校验。
+
+---
+
+<a id="shots"></a>
+## 📸 实机颜值（1440×900 真实窗口）
+
+![实时热点 · 65 / 35 头版专题精读](docs/assets/screenshot-realtime.png)
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screenshot-channels.png" alt="平台与频道 · 报摊总览" />
+      <br /><sub><b>平台与频道 · 报摊总览</b>：几十个频道摆成一堵报墙，想翻哪家翻哪家</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screenshot-reader.png" alt="单源精读 · 本地正文与免费直译" />
+      <br /><sub><b>本地正文精读</b>：干净排版 + 免 Key 免费直译 + 原貌网页模式</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screenshot-github.png" alt="GitHub 开源 · Trending 与 README 精读" />
+      <br /><sub><b>GitHub 开源</b>：零登录 Trending + 干净 README 精读 + Releases</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screenshot-swarm.png" alt="AI 研判台 · 趋势推演与反事实分叉" />
+      <br /><sub><b>趋势推演（可选，本地回环演示）</b>：双轨分叉曲线、群体动态与「模拟推演 · 非真实发言」标注</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+<a id="features"></a>
+## 🧭 4+1 核心玩法（前 4 项零 AI 直接起飞）
+
+| 模块 | 一句话 | 你能玩到什么 |
+| :--- | :--- | :--- |
+| **① 实时热点** *(默认首页)* | 每天打开的第一屏 | 零 AI 同题聚合、自适应多源对照、8 档分类（含独立「AI 圈」跨板块聚合与独立体育）、一键真刷新、柔和骨架屏与离线诚实空态、关键词屏蔽 / 关心词置顶 |
+| **② 平台与频道** | 把频道摆成报摊 | 报摊总览卡片墙 ↔ 单源列表 + 65% 内置干净正文阅读器；三层阅读：受控正文块 → 富媒体卡片与热搜关联全文 → 受控单实例原貌网页模式（`persist:reader-web` 独立沙箱） |
+| **③ GitHub 开源** | 开发者专属摸鱼区 | 零登录、零 Key 的 Trending 榜单、仓库搜索、README 精读、Releases 与本地 Star 快照追踪 |
+| **④ 关注与收藏** | 你的私人剪报本 | 关注生命周期与变化日志、今日晨报、三色高亮批注、离线快照、本地笔记库直写、`Ctrl+K` FTS5 全库检索、`J/K/O/S` 键盘刷流、独立快捕窗 `Ctrl/Cmd+Shift+G`、2×/3× 海报与 Markdown 导出、单文件工作台备份 **v4** |
+| **⑤ AI 研判台** *(按需可选)* | 想深挖时再叫醒它 | 多方研判（5 视角带 `[S#]` 可点原帖引用）、趋势推演 Swarm（3 档深度、真实 Token 预算与中止、反事实分叉、模拟群体访谈）、预测复盘 45° 校准曲线；所有模拟内容永久标注「模拟推演 · 非真实发言」 |
+
+**几条一直守着的规矩：**
+
+- **Zero-AI First**：不填任何 API Key、不手动贴一条 RSS，开箱即可完成拉取、聚合、分类、阅读、免费直译与搜索。
+- **双网络模式**：默认「纯国内直连」稳定可用；想叠加海外公开源时显式切换到「全球全源」，自动点亮中外温差 / 双语对照。默认源池经实网只读探针锁表（探针 89 / 89 通过），不做空壳开关。
+- **亮色现代编辑大报**：4 套矿石纸面、`220 / 56px` 折叠侧栏、`44px` 无边框融合顶栏、全站统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 只做焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0。
+- **100% 本地优先**：Electron 主进程单栈（TypeScript + `node:sqlite` WAL + Electron `net.fetch`），零 Python / uv 运行时依赖，零遥测，零官方云端账号；API Key 仅通过系统 `safeStorage` 加密存本机。
+
+---
+
+<a id="architecture"></a>
+## 🏗️ 架构一眼看懂
 
 ```mermaid
-flowchart TD
-    subgraph Desktop["GlassNews 桌面端 (Electron + React 19 + Tailwind v4)"]
-        V1["实时热点 - 65% 头版 + 35% 实时流"]
-        V2["平台与频道 - 报摊总览 / 单源精读"]
-        V3["GitHub 开源 - 榜单、搜索与精读"]
-        V4["关注与收藏 - 晨报 / 高亮 / 离线 / 备份"]
-        V5["AI 研判台 (可选) - 多方研判 / Swarm / 复盘"]
+flowchart LR
+    subgraph UI["桌面界面 · Electron + React 19 + Tailwind v4"]
+        V1["实时热点"]
+        V2["平台与频道"]
+        V3["GitHub 开源"]
+        V4["关注与收藏"]
+        V5["AI 研判台（可选）"]
     end
 
-    subgraph Engine["Electron 主进程单栈 (TypeScript + node:sqlite + Electron net.fetch)"]
-        NET["双网络模式路由 (纯国内直连 ↔ 全球全源)"]
-        ADP["免费公开源适配器 (单源隔离 / 冷却 / 健康遥测)"]
-        CLU["零 AI 同题聚类 + 8 档分类 + 关键词过滤"]
-        RDR["三层阅读 (@mozilla/readability + linkedom + WebContentsView)"]
-        DB["本地 SQLite WAL (schema v13) + FTS5 混合检索"]
-        BYOK["按需可选 BYOK / Ollama 路由 (safeStorage 加密)"]
+    subgraph MAIN["Electron 主进程单栈 · TypeScript"]
+        NET["双网络模式<br/>纯国内直连 ↔ 全球全源"] --> ADP["公开源适配器<br/>单源隔离 · 冷却 · 健康遥测"]
+        ADP --> CLU["零 AI 同题聚合<br/>8 档分类 · 关键词过滤"]
+        ADP --> RDR["三层阅读<br/>Readability + linkedom + 沙箱 WebContentsView"]
+        CLU --> DB[("SQLite WAL · schema v13<br/>FTS5 全库检索")]
+        RDR --> DB
+        AI["按需 BYOK / Ollama<br/>safeStorage 加密"] --> DB
     end
 
-    Desktop --> Engine
-    NET --> ADP --> CLU --> DB
-    ADP --> RDR --> DB
-    V5 -.-> BYOK -.-> DB
+    UI --> MAIN
+    V5 -.-> AI
 ```
 
-## 本地运行与验收命令
+- **零 AI 主链路**：公开源 → 归一化 → 同题聚合 / 分类 → SQLite / FTS5 → 渲染层阅读，全程不碰大模型。
+- **可选增强层**：只有用户主动进入 AI 研判台并配置模型时才触发；事实锚点必须回指真实 `SourceItem`，合成内容必须标注「模拟推演 · 非真实发言」。
+- **安全边界**：原貌网页模式固定运行于 `persist:reader-web` 独立沙箱（`sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`、`webSecurity: true`），分区 Cookie 不供后台采集器使用；外部图片统一经本地代理转发。
+
+---
+
+<a id="dev"></a>
+## 🚀 开发者源码跑起
+
+| 前置条件 | 要求 |
+| :--- | :--- |
+| 操作系统 | Windows 10 / 11 x64（`0.1.0` 仅发布 Windows 构建） |
+| Node.js | `>= 22.14.0`（CI 使用 Node 24） |
+| pnpm | `11.x`（CI 锁定 `11.2.2`，lockfile v9） |
 
 ```bash
-pnpm install
-pnpm dev                 # 启动 Electron 桌面窗口
-pnpm typecheck           # TypeScript 双工程检查
-pnpm build               # 构建 main / preload / renderer
-pnpm test                # Vitest 单元测试
-pnpm test:e2e            # Playwright 隔离桌面 E2E
-pnpm verify:r11          # R11 数据/性能/迁移单测与独立桌面 E2E（先 build）
-pnpm verify:desktop      # 真实 Electron 窗口综合回归
-pnpm verify:r7           # 桌面化 / 更新 / 已读 / 单实例验收
-pnpm verify:r9           # 信源、聚类、阅读与双尺寸光学回归
-pnpm verify:r10          # Swarm 推演回环回归
-pnpm probe:sources       # 信源实网只读探针（--json 输出）
-pnpm package:win         # 输出 Windows NSIS 与 Portable 到 release/
-pnpm verify:r11:portable # 便携版隔离运行验收（默认读 release/）
+pnpm install --frozen-lockfile
+pnpm typecheck && pnpm test
+pnpm dev
 ```
 
-> 真实 Electron 验收脚本必须**顺序执行**，避免多个窗口争抢焦点。仓库里的验收包与截图产物位于本地忽略目录 `artifacts/`，最终发布构建输出位于 `release/`。
+<details>
+<summary><b>完整 13 条构建 / 验收脚本（点开）</b></summary>
 
-## 当前状态（v0.1.0）
+<br />
 
-- 应用版本保持 **`0.1.0`**；SQLite **schema v13**；工作台备份 **v4**（兼容读取 v1–v3，不包含密钥、Cookie、离线正文与图片，恢复前自动保留回滚副本）。
-- Stage R12 完成 Windows 任务栏 AUMID 图标根治与便携版壳层加固（便携版禁用开机自启、失效 `%TEMP%` 快捷方式自愈）、R11 同步计数/访谈取消/快捕重试/预取收敛修复、全仓清理与文档刷新。最终实测结果与 `release/` 包 SHA-256 见 [plans/CURRENT.md](plans/CURRENT.md) 与 [CHANGELOG.md](CHANGELOG.md)。
-- 本地 Windows 构建未签名、未绑定正式更新渠道、未发布；R13 将统一填入 GitHub 仓库 URL、updater 远端通道与安全反馈链接。`.workbuddy/` 等本地目录与 `src/mobile/` 冻结边界见 [AGENTS.md](AGENTS.md)。
+| 命令 | 作用 |
+| :--- | :--- |
+| `pnpm typecheck` | TypeScript 双工程类型检查（web + node） |
+| `pnpm test` | Vitest 单元测试（`tests/**/*.test.ts`） |
+| `pnpm build` | `electron-vite` 构建 main / preload / renderer |
+| `pnpm test:e2e` | Playwright 隔离桌面 E2E |
+| `pnpm verify:r11` | R11 数据 / 性能 / 迁移单测 + 独立桌面 E2E（先 build） |
+| `pnpm verify:desktop` | 真实 Electron 窗口五视图综合验收 |
+| `pnpm verify:r7` | 桌面化 / 更新 / 已读 / 单实例回归 |
+| `pnpm verify:r9` | 信源、聚类、阅读与双尺寸光学回归 |
+| `pnpm verify:r10` | Swarm 推演本地回环回归 |
+| `pnpm verify:r11:portable` | 便携版隔离运行验收（需先打包） |
+| `pnpm probe:sources --json` | 信源实网只读探针 |
+| `pnpm package:win` | 输出 Windows NSIS 安装包与 Portable 便携版到 `release/` |
+| `pnpm package:win:dir` | 只构建未打包目录（调试用） |
 
-## 文档索引
+> [!IMPORTANT]
+> 真实 Electron 窗口验收脚本必须**顺序执行**，不要并发开窗抢焦点；若终端继承了 `ELECTRON_RUN_AS_NODE=1`，跑 `pnpm verify:r7` 前请清除该环境变量；`scripts/verify-r11-portable.ps1` 请通过 `pwsh.exe -NoProfile -File` 运行。验收产物落在本地忽略目录 `artifacts/`，发布包输出在 `release/`。
+
+</details>
+
+贡献前请花 30 秒阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 的 Zero-AI First、MIT 协议防火墙、`src/mobile/` 冻结与光学护栏红线。
+
+---
+
+<a id="faq"></a>
+## ❓ 灵魂发问（FAQ）
+
+<details>
+<summary><b>真的完全免费、不用填任何 Key 吗？</b></summary>
+
+真的。实时热点、同题聚合、8 档分类、正文阅读、免费直译、`Ctrl+K` 搜索，全部零 Key、零登录即可用。AI 研判 / 趋势推演 / 群体访谈 / AI 精译是**按需可选**的增强层，不配模型照样每天看新闻。
+</details>
+
+<details>
+<summary><b>为什么没有暗黑模式？</b></summary>
+
+不是忘了，是排期问题。`0.1.0` 先把「亮色现代编辑大报」这一件事做透：4 套矿石纸面、65 / 35 中轴与克制的液态玻璃控件。暗黑模式留给后续版本，不以半成品糊弄。
+</details>
+
+<details>
+<summary><b>macOS、Linux、手机版呢？</b></summary>
+
+`0.1.0` 只发布 Windows x64。仓库里的 `src/mobile/` 是冻结的移动端占位目录，不参与构建也不随版本发布；跨平台桌面适配在路线图里排队，先把 Windows 体验打磨稳。
+</details>
+
+<details>
+<summary><b>我的浏览记录和 API Key 会去哪？</b></summary>
+
+哪都不去。所有热点、正文缓存、关注与笔记都在你本机的 SQLite WAL 数据库；零遥测、零云账号、零第三方统计 SDK。可选的 API Key 只通过系统 `safeStorage` 加密保存为本地 `credentials.enc`；工作台备份 **v4** 明确排除密钥、Cookie、离线正文与图片。详见 [SECURITY.md](SECURITY.md)。
+</details>
+
+---
+
+<a id="roadmap"></a>
+## 🗺️ 路线图 · 🤝 参与与反馈 · 🙏 致谢与协议
+
+- **路线图**：`0.1.x` 聚焦打磨——清理剩余 React Doctor 非错误风格告警、继续拆分大模块、完善签名与升级卸载矩阵；更远的计划见 [docs/roadmap.md](docs/roadmap.md)。
+- **参与与反馈**：欢迎来 [GitHub Issues](https://github.com/Lucy77m/GlassNews/issues) 报 Bug / 提需求，或到 [GitHub Discussions](https://github.com/Lucy77m/GlassNews/discussions) 聊用法、分享你的工作台玩法；提交代码前请看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- **安全问题**：请走私密渠道 [Security Advisories](https://github.com/Lucy77m/GlassNews/security/advisories/new)，不要公开贴漏洞细节或任何 Key，详见 [SECURITY.md](SECURITY.md)。
+- **致谢上游开源**：感谢 Electron、React、Tailwind CSS、electron-vite、electron-builder、`@mozilla/readability`、`linkedom`、`electron-updater`、`lucide-react`、`@fontsource` 与 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) 等宽松协议开源项目；完整清单与协议见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md)。
+- **License**：本项目采用 [MIT License](LICENSE)，Copyright (c) 2026 Lucy77m。只整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座，严禁 GPL / AGPL 源码进入本仓库。
+
+<details>
+<summary><b>内部设计文档索引（给想刨根问底的你）</b></summary>
+
+<br />
 
 - [AGENTS.md](AGENTS.md) — 冷启动规范、硬红线与防偏航守则
 - [plans/SPEC.md](plans/SPEC.md) — 冻结规范、验收底线与硬禁忌
-- [plans/CURRENT.md](plans/CURRENT.md) — 当前阶段状态、实测证据与 R13 待办
+- [plans/CURRENT.md](plans/CURRENT.md) — 当前阶段状态、实测证据与续接任务
 - [plans/archive/HISTORY_R0_R11.md](plans/archive/HISTORY_R0_R11.md) — R0–R11 里程碑总归档与源池锁定表
-- [docs/DESIGN.md](docs/DESIGN.md) — 项目总设计
+- [docs/DESIGN.md](docs/DESIGN.md) — 项目总设计与协议台账
 - [docs/product-spec.md](docs/product-spec.md) — `4+1` 视图交互与功能边界
 - [docs/ui-design-system.md](docs/ui-design-system.md) — 亮色编辑大报视觉规范与 `liquid-glass` 护栏
 - [docs/system-architecture.md](docs/system-architecture.md) — Electron 单栈、SQLite v13 契约与可选 BYOK 路由
 - [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md) — 上游开源清单与 MIT 协议防火墙
-- [docs/roadmap.md](docs/roadmap.md) — R0–R13 演进路线
+- [docs/roadmap.md](docs/roadmap.md) — 演进路线与门禁
 - [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md) — R1–R5 原始施工蓝图（历史参考）
-- [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
+- [docs/adr/r11-backup.md](docs/adr/r11-backup.md) — 工作台备份 v4 设计决策
+- [docs/adr/r11-identity.md](docs/adr/r11-identity.md) — 主题身份与关联决策
+- [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-## License
+</details>
 
-[MIT](LICENSE)
+<div align="center">
+
+**《信息 Is All You Need》** — 先把新闻好好读完，再决定要不要叫 AI。
+
+</div>

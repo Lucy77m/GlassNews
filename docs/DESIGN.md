@@ -1,6 +1,6 @@
 # GlassNews 项目总设计文档（Master Design Document）
 
-> **文档状态**：v0.1.0 现行基线（2026-12-15 · R0–R12 已收口，R13 开源发布铺轨中）  
+> **文档状态**：v0.1.0 现行基线（2026-12-15 · R0–R12 已收口，Stage R13 开源公开准备中）  
 > **现行规范入口**：[AGENTS.md](../AGENTS.md) · [plans/SPEC.md](../plans/SPEC.md) · [plans/CURRENT.md](../plans/CURRENT.md)  
 > **开源协议**：[MIT License](../LICENSE) · **应用版本**：`0.1.0`
 
@@ -19,7 +19,7 @@
 | **阅读与翻译** | 三层阅读（纯净增强 / 富媒体卡片与热搜关联全文 / 受控 `WebContentsView` 原貌网页）+ 默认免 Key 多路免费直译 + 按需 AI 精译重译 |
 | **个人工作台** | 关注追踪与变化日志、今日晨报、三色高亮批注、离线快照、本地笔记库直写、`Ctrl+K` FTS5 混合检索、备份 v4 |
 | **审美底座** | 亮色现代编辑大报（4 套矿石纸面、`220/56px` 侧栏、`44px` 无边框融合顶栏、`liquid-glass` 焦点控件 `≤ 8` 宿主、静态/移鼠 0 绘制护栏） |
-| **合规与发布** | MIT 协议防火墙、无登录墙侵入爬虫、100% Local-First、零遥测；本地 Windows NSIS + Portable 构建，未签名不发布，R13 绑定远端仓库 |
+| **合规与发布** | MIT 协议防火墙、无登录墙侵入爬虫、100% Local-First、零遥测；Windows NSIS + Portable 本地构建，未签名；已绑定 GitHub 仓库 `https://github.com/Lucy77m/GlassNews` 更新通道（支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 与本地 loopback 覆盖），Stage B 推送发布待确认 |
 
 ### 做什么 / 明确不做什么
 
@@ -65,7 +65,7 @@ GlassNews 本身采用 **MIT License**。只允许整合 MIT / Apache-2.0 / ISC 
 
 - **R0–R11 已收口**：方向复位 → 国内实时热点引擎 → 方案 B 复位 → 全球全源 → 阅读/扩源/翻译 → 滑轨/报摊/GitHub → Windows 桌面化 → 晨报/高亮/离线/FTS → 架构瘦身与源体检 → Swarm 推演 → 桌面可靠性收口（SQLite v13 / 备份 v4）。详见 [plans/archive/HISTORY_R0_R11.md](../plans/archive/HISTORY_R0_R11.md)。
 - **R12（已完成 · 2026-12-15）**：Windows 任务栏 AUMID 图标根治与便携壳层加固、R11 高感知缺口修补、全仓清理与归档压缩、文档/双语 README 刷新、v0.1.0 开源门面（CHANGELOG/SECURITY/元数据）与顺序全量门禁 + 最终 `release/` 出包；随后按审查清单完成 Phase 1–3（分页闭环与关注页变化读取、访谈超时/过滤语义/排序/自启清理、P3 快捕边界与最终门禁）。实际进度与证据见 [plans/CURRENT.md](../plans/CURRENT.md)。
-- **R13（下一阶段）**：绑定真实 GitHub 仓库 URL、`package.json` repository/homepage/bugs、updater 远端 feed 与 SECURITY 反馈链接，完成 v0.1.0 开源发布（托管/签名/Release 按 R13 计划执行）。
+- **R13（进行中 · 2026-12-15）**：Stage A 已完成历史隐私脱敏、GitHub 仓库与更新通道绑定（`https://github.com/Lucy77m/GlassNews`，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 与本地 loopback 覆盖）、开源元数据/CI/社区模板、双主题 Banner、5 张 1440×900 实窗截图与 `1280×640` 社交封面、双语 README 重构；Stage B 推送仓库/打 Tag/发布 Release 待用户审阅后确认执行。
 - **v0.1.x 延后项**：大模块拆分、React Doctor 非错误风格告警清理、30/90 天容量压测、四纸面全键盘焦点矩阵、升级卸载矩阵与正式签名。
 
 ---
