@@ -40,10 +40,22 @@ export function resolveReleaseConfig(
     }
   }
 
-  // Default local build: no remote release repository bound yet.
+  // Explicit offline/test kill switch: never touch any remote update channel.
+  if (env.GLASSNEWS_DISABLE_UPDATE_CHANNEL === '1') {
+    return {
+      configured: false,
+      provider: 'none',
+      forceDevUpdateConfig: false,
+    }
+  }
+
+  // Default public release channel: GitHub Releases for Lucy77m/GlassNews.
   return {
-    configured: false,
-    provider: 'none',
+    configured: true,
+    provider: 'github',
+    owner: 'Lucy77m',
+    repo: 'GlassNews',
+    downloadPageUrl: 'https://github.com/Lucy77m/GlassNews/releases/latest',
     forceDevUpdateConfig: false,
   }
 }

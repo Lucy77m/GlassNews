@@ -1,6 +1,6 @@
 appId: com.glassnews.app
 productName: GlassNews
-copyright: Copyright © 2026 GlassNews Contributors (MIT License)
+copyright: Copyright © 2026 Lucy77m (MIT License)
 electronDist: node_modules/electron/dist
 asar: true
 
@@ -59,3 +59,9 @@ nsis:
 
 portable:
   artifactName: GlassNews-Portable-${version}-${arch}.${ext}
+
+publish:
+  - provider: github
+    owner: Lucy77m
+    repo: GlassNews
+    releaseType: release

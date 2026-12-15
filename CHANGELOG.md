@@ -4,9 +4,9 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased — v0.1.0-rc]
+## [0.1.0] - 2026-12-15
 
-> Stage R12 收尾草稿：以下为 v0.1.0 首个开源预发布版本（本地 Windows 构建，未签名、未绑定远端仓库与正式更新通道）的完整变更说明。R13 将补齐仓库 URL、更新通道与正式发布信息。
+> GlassNews 首个公开正式版本（Windows x64 本地构建，未签名；HTTPS + `latest.yml` SHA-512 校验）。公开仓库：<https://github.com/Lucy77m/GlassNews>。
 
 ### Added
 
@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **R13 开源公开与更新通道**：绑定 GitHub 仓库 `Lucy77m/GlassNews` 与 `electron-builder` GitHub publish 通道；应用内更新默认指向 GitHub Releases（`GLASSNEWS_UPDATE_FEED_URL` 保留最高优先级，打包态仅放行 loopback；`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 可显式关闭）；新增 GitHub Actions CI、Issue/PR 模板与 `CONTRIBUTING.md`；双主题 SVG Banner、5 张 1440×900 实窗截图、`1280×640` 社交分享封面与双语 README 重构；`SECURITY.md` / `CHANGELOG.md` 转正。
 - **R12 发版前收尾**：整合 `AGENTS.md` 与 `plans/SPEC.md` 为 v0.1.0 现行基线；刷新核心文档、双语 README 与 1440×900 实窗截图；新增本变更日志与 `SECURITY.md`；补齐 `package.json` 开源元数据。
 - **仓库瘦身**：清理本地试包/截图/日志构建积压，删除历史遗留过程文档与零引用脚本；信源锁表迁移至 `tests/fixtures/sources-probe.json`；压缩 `plans/archive/` 为唯一里程碑总归档 `HISTORY_R0_R11.md`。
 - **同步计数诚实化**：`saveSource` 逐项比对语义字段给出真实 `changed`，同步引擎不再把未变化条目计为 `updated`，仅在新增或真实变化时写快照。
@@ -37,4 +38,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 强制 MIT 协议防火墙，不集成 GPL/AGPL 源码或绕过登录墙/反爬的侵入式爬虫。
 - 原貌网页模式运行于独立 `persist:reader-web` 沙箱分区，分区 Cookie 不与后台采集共享。
 - 备份文件与导出 Markdown 脱敏，不包含任何 API Key、Cookie、离线正文或图片；详情见 [SECURITY.md](SECURITY.md)。
+
+[0.1.0]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0
 

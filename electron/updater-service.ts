@@ -163,6 +163,11 @@ export function createUpdaterService(options: {
         ? 'portable'
         : 'idle'
 
+  const updateChannelDisabled = env.GLASSNEWS_DISABLE_UPDATE_CHANNEL === '1'
+  const unconfiguredMessage = updateChannelDisabled
+    ? '更新通道已关闭（GLASSNEWS_DISABLE_UPDATE_CHANNEL=1），移除该环境变量并重启后即可恢复检查更新'
+    : '当前为本地构建，尚未绑定发布通道'
+
   let state: AppUpdaterState = {
     status: initialStatus,
     currentVersion,
@@ -170,7 +175,7 @@ export function createUpdaterService(options: {
     configured: releaseConfig.configured,
     downloadUrl: releaseConfig.downloadPageUrl,
     message: !releaseConfig.configured
-      ? '当前为本地构建，尚未绑定发布通道'
+      ? unconfiguredMessage
       : !isPackaged && !releaseConfig.forceDevUpdateConfig
         ? '当前为开发模式，打包安装后可启用应用内更新'
         : portable
@@ -202,6 +207,18 @@ export function createUpdaterService(options: {
       autoUpdater.setFeedURL({
         provider: 'generic',
         url: releaseConfig.feedUrl,
+      })
+    } else if (
+      releaseConfig.configured &&
+      releaseConfig.provider === 'github' &&
+      releaseConfig.owner &&
+      releaseConfig.repo
+    ) {
+      autoUpdater.setFeedURL({
+        provider: 'github',
+        owner: releaseConfig.owner,
+        repo: releaseConfig.repo,
+        releaseType: 'release',
       })
     }
 
@@ -279,7 +296,7 @@ export function createUpdaterService(options: {
         updateState({
           status: 'unconfigured',
           checkedAt: new Date().toISOString(),
-          message: '当前为本地构建，尚未绑定发布通道',
+          message: unconfiguredMessage,
         })
         return state
       }
@@ -355,7 +372,7 @@ export function createUpdaterService(options: {
       if (!releaseConfig.configured) {
         updateState({
           status: 'unconfigured',
-          message: '当前为本地构建，尚未绑定发布通道',
+          message: unconfiguredMessage,
         })
         return state
       }

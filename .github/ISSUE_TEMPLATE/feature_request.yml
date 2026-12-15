@@ -1,0 +1,54 @@
+name: Feature request
+description: Have an idea that makes free real-time news reading better? Pitch it here.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        GlassNews is **Zero-AI First**: fetching, clustering, classifying, reading, translating, and searching news must always work without any API key. AI features stay optional and on-demand. Please keep that in mind when pitching ideas!
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe your real workflow or pain point, not just the solution.
+      placeholder: "When I ... I wish I could ..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should GlassNews do? How would it fit the bright broadsheet `4+1` layout?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Real-time headlines / clustering
+        - Platforms & channels
+        - GitHub open source board
+        - Watchlist / personal workbench
+        - Optional AI debate / trend simulation
+        - Reader / typography / visual polish
+        - Packaging / Windows shell
+        - Docs / community
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: This request still works with zero API keys and zero login for the core reading flow (or is clearly optional AI enhancement).
+          required: true
+        - label: I searched existing issues and discussions first.
+          required: true

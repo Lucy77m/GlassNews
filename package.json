@@ -4,7 +4,18 @@
   "description": "A Zero-AI First, 100% Local-First bright broadsheet desktop reader for free real-time trending news, clean local article reading and optional on-demand AI debate/trend simulation.",
   "private": true,
   "license": "MIT",
-  "author": "GlassNews Contributors",
+  "author": "Lucy77m",
+  "homepage": "https://github.com/Lucy77m/GlassNews#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lucy77m/GlassNews.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Lucy77m/GlassNews/issues"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "keywords": [
     "electron",
     "news",

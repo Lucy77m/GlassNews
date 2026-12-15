@@ -17,6 +17,7 @@ vi.mock('electron-updater', () => ({
   },
 }))
 
+import { shell } from 'electron'
 import { isPortableBuild, resolveReleaseConfig } from '../electron/release-config'
 import {
   applyUpdaterProxyConfig,
@@ -72,14 +73,18 @@ describe('R7 release config & updater service', () => {
     vi.useRealTimers()
   })
 
-  it('resolves unconfigured by default and supports GLASSNEWS_UPDATE_FEED_URL generic override', () => {
+  it('resolves GitHub channel by default, honors loopback override and explicit disable switch', () => {
     const def = resolveReleaseConfig({})
-    expect(def.configured).toBe(false)
-    expect(def.provider).toBe('none')
+    expect(def.configured).toBe(true)
+    expect(def.provider).toBe('github')
+    expect(def.owner).toBe('Lucy77m')
+    expect(def.repo).toBe('GlassNews')
+    expect(def.downloadPageUrl).toBe('https://github.com/Lucy77m/GlassNews/releases/latest')
     expect(def.forceDevUpdateConfig).toBe(false)
 
     const invalid = resolveReleaseConfig({ GLASSNEWS_UPDATE_FEED_URL: 'file:///tmp/feed' })
-    expect(invalid.configured).toBe(false)
+    expect(invalid.configured).toBe(true)
+    expect(invalid.provider).toBe('github')
 
     const override = resolveReleaseConfig({
       GLASSNEWS_UPDATE_FEED_URL: 'http://127.0.0.1:43123/updates///',
@@ -93,13 +98,24 @@ describe('R7 release config & updater service', () => {
       { GLASSNEWS_UPDATE_FEED_URL: 'https://evil.example.com/updates' },
       true,
     )
-    expect(blockedRemoteInPackaged.configured).toBe(false)
+    expect(blockedRemoteInPackaged.configured).toBe(true)
+    expect(blockedRemoteInPackaged.provider).toBe('github')
+    expect(blockedRemoteInPackaged.owner).toBe('Lucy77m')
+    expect(blockedRemoteInPackaged.repo).toBe('GlassNews')
 
     const allowedLoopbackInPackaged = resolveReleaseConfig(
       { GLASSNEWS_UPDATE_FEED_URL: 'http://127.0.0.1:43123/updates' },
       true,
     )
     expect(allowedLoopbackInPackaged.configured).toBe(true)
+    expect(allowedLoopbackInPackaged.provider).toBe('generic')
+
+    const disabled = resolveReleaseConfig({ GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1' }, true)
+    expect(disabled).toEqual({
+      configured: false,
+      provider: 'none',
+      forceDevUpdateConfig: false,
+    })
   })
 
   it('detects portable builds via PORTABLE_EXECUTABLE_DIR', () => {
@@ -122,22 +138,71 @@ describe('R7 release config & updater service', () => {
     expect(fake.netSession.setProxy).toHaveBeenLastCalledWith({ mode: 'system' })
   })
 
-  it('returns friendly unconfigured message when no release channel is bound', async () => {
+  it('returns friendly unconfigured message when the update channel is explicitly disabled', async () => {
     const states: AppUpdaterState[] = []
     const service = createUpdaterService({
       emitState: (s) => states.push(s),
       prepareForInstall: () => {},
-      env: {},
+      env: { GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1' },
       isPackaged: true,
       currentVersion: '0.1.0',
     })
 
     expect(service.getState().status).toBe('unconfigured')
-    expect(service.getState().message).toBe('当前为本地构建，尚未绑定发布通道')
+    expect(service.getState().message).toContain('更新通道已关闭')
+    expect(service.getState().message).toContain('GLASSNEWS_DISABLE_UPDATE_CHANNEL')
 
     const afterCheck = await service.checkForUpdates()
     expect(afterCheck.status).toBe('unconfigured')
-    expect(afterCheck.message).toBe('当前为本地构建，尚未绑定发布通道')
+    expect(afterCheck.message).toContain('更新通道已关闭')
+    service.dispose()
+  })
+
+  it('binds provider github in ensureUpdaterBound and opens the GitHub releases page', async () => {
+    const fake = new FakeAutoUpdater()
+    const openExternal = shell.openExternal as unknown as ReturnType<typeof vi.fn>
+    openExternal.mockClear()
+
+    const service = createUpdaterService({
+      emitState: () => {},
+      prepareForInstall: () => {},
+      autoUpdater: fake as unknown as AutoUpdaterLike,
+      env: {},
+      isPackaged: true,
+      currentVersion: '0.1.0',
+    })
+
+    await service.checkForUpdates()
+    expect(fake.feedConfig).toEqual({
+      provider: 'github',
+      owner: 'Lucy77m',
+      repo: 'GlassNews',
+      releaseType: 'release',
+    })
+    expect(service.getState().downloadUrl).toBe('https://github.com/Lucy77m/GlassNews/releases/latest')
+
+    expect(await service.openDownloadPage()).toBe(true)
+    expect(openExternal).toHaveBeenCalledWith('https://github.com/Lucy77m/GlassNews/releases/latest')
+    service.dispose()
+  })
+
+  it('keeps dev mode parked without calling GitHub API in unpackaged runs', async () => {
+    const fake = new FakeAutoUpdater()
+    const service = createUpdaterService({
+      emitState: () => {},
+      prepareForInstall: () => {},
+      autoUpdater: fake as unknown as AutoUpdaterLike,
+      env: {},
+      isPackaged: false,
+      currentVersion: '0.1.0',
+    })
+
+    expect(service.getState().status).toBe('dev')
+    expect(service.getState().configured).toBe(true)
+    const checked = await service.checkForUpdates()
+    expect(checked.status).toBe('dev')
+    expect(fake.checkCount).toBe(0)
+    expect(fake.feedConfig).toBeNull()
     service.dispose()
   })
 

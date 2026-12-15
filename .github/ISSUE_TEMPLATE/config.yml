@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Questions, ideas & show-and-tell (GitHub Discussions)
+    url: https://github.com/Lucy77m/GlassNews/discussions
+    about: Ask usage questions, share setups, or brainstorm ideas with the community.
+  - name: 🔐 Report a security vulnerability (private)
+    url: https://github.com/Lucy77m/GlassNews/security/advisories/new
+    about: Please report vulnerabilities privately. Never post secrets or API keys in public issues.

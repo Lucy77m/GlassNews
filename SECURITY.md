@@ -4,7 +4,7 @@
 
 | 版本 | 状态 |
 | --- | --- |
-| `0.1.0`（当前预发布） | 接收安全问题反馈 |
+| `0.1.0`（当前版本） | 接收安全问题反馈 |
 | 更早开发构建 | 不提供安全维护 |
 
 ## 100% Local-First 隐私边界
@@ -26,9 +26,10 @@ GlassNews 默认且仅在本机工作，不包含官方云端账号、云端同�
 
 ## 报告安全问题
 
-请优先通过 GitHub 仓库的私密安全公告（Security Advisories）或维护者邮箱反馈，不要在公开 Issue 中披露未修复漏洞细节或任何真实密钥。
+请优先通过 GitHub 仓库的 [私密安全公告（Security Advisories）](https://github.com/Lucy77m/GlassNews/security/advisories/new) 反馈，不要在公开 Issue 中披露未修复漏洞细节或任何真实密钥。
 
-- 远端仓库与安全反馈链接将在 **R13 绑定正式 GitHub 仓库时填入**（当前本地仓库尚未绑定远端）。
-- 反馈时请附：受影响版本（`0.1.0`）、复现步骤、影响范围与最小化脱敏证据；请勿附带真实 API Key、Cookie 或个人工作台备份。
+- 开源仓库：<https://github.com/Lucy77m/GlassNews>
+- 私密漏洞回报：<https://github.com/Lucy77m/GlassNews/security/advisories/new>
+- 反馈时请附：受影响版本（`0.1.0`）、复现步骤、影响范围与最小化脱敏证据；请勿附带真实 API Key、Cookie、个人工作台备份或 `credentials.enc`。
 
 我们会在确认问题后尽快评估、修复并在下一次发布说明中致谢（如报告者希望匿名可注明）。

@@ -1,0 +1,74 @@
+name: Bug report
+description: Something broke, crashed, or rendered oddly in GlassNews? Tell us what happened.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make GlassNews better! Please **never paste API Keys, `credentials.enc`, cookies, personal backups, or unredacted logs**.
+  - type: input
+    id: version
+    attributes:
+      label: GlassNews version
+      description: Shown in Settings or the installer / portable file name.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Build type
+      options:
+        - Setup installer (NSIS)
+        - Portable executable
+        - Dev build (pnpm dev)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2 (x64)"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you click, type, or open right before the problem appeared?
+      placeholder: |
+        1. Open the app with no API key configured
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Screenshots are welcome. Redact notes, account names, and any secrets first.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / error output (optional)
+      description: Relevant lines from the app log (Settings → Advanced & Diagnostics). Redact secrets and personal paths if needed.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I removed API keys, `credentials.enc`, cookies, and personal data from this report.
+          required: true
