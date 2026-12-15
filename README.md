@@ -74,12 +74,17 @@ pnpm build          # 构建 main / preload / renderer
 pnpm test           # 运行 Vitest 单元测试
 pnpm verify:desktop # R6 实窗回归验收
 pnpm verify:r7      # R7 桌面化/更新/已读/单实例实窗验收
+pnpm verify:r9      # 信源、聚类、阅读和双尺寸光学回归
+pnpm verify:r10     # 隔离回环推演回归
+pnpm verify:r11     # 数据、性能与 Playwright 桌面回归，先运行 build
 pnpm package:win    # 构建 Windows NSIS 安装包与 Portable 便携版
 ```
 
 ## 当前状态与文档索引
 
-Stage R7 已完成 Windows 正式桌面化（单实例锁、窗口几何记忆、系统托盘与关闭策略、脱敏轮转日志、开机自启与后台定时同步）、应用内检查更新（`electron-updater` 代理穿透）、SQLite v9 存储保留期维护、跨视图已读与 `J/K/O/S` 键盘刷流、不含密钥的全量工作台备份与 `.bak` 回滚恢复，以及 Windows NSIS + Portable 正式打包。最新实测记录见 [当前阶段](plans/CURRENT.md)。
+Stage R11 在 Windows 本地验证 0.1.0。应用沿用免费热点与本地阅读，研判和推演只按需调用用户配置的服务。SQLite v13 保留个人快照和离线记录。工作台备份 v4 可读取 v1–v3，恢复会替换工作台、合并关联新闻，并先保留回滚副本。备份不含密钥、离线正文和图片。请妥善保管含个人笔记的文件。
+
+当前构建不签名、不发布，未绑定正式更新渠道。请查看[阶段状态](plans/CURRENT.md)和[验收说明](docs/design/r11-quality/acceptance.md)。
 
 - [AGENTS.md](AGENTS.md)：AI 协作冷启动入口、Zero-AI First 红线与 2026-12-14 防偏航教训
 - [plans/SPEC.md](plans/SPEC.md)：冻结规范、R1+R2 核心验收样板与硬禁忌清单

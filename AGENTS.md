@@ -120,3 +120,5 @@ Stage R11 · 桌面可靠性收口
 基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
 
 SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。
+
+先执行 pnpm build 再运行 pnpm verify:r11。隔离验收的包可用 pnpm package:win --config.directories.output=artifacts/r11/final 生成，便携版使用 pnpm verify:r11:portable。实窗顺序执行，保留失败记录，禁止降低稳定后零绘制要求。

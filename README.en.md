@@ -74,12 +74,17 @@ pnpm build          # Build main / preload / renderer bundles
 pnpm test           # Run Vitest unit tests
 pnpm verify:desktop # R6 desktop acceptance regression
 pnpm verify:r7      # R7 desktop/updater/read-state/single-instance verification
+pnpm verify:r9      # Sources, reading and optical checks
+pnpm verify:r10     # Loopback simulation tests
+pnpm verify:r11     # Data, performance and isolated Playwright checks after build
 pnpm package:win    # Build Windows NSIS installer and Portable executable
 ```
 
 ## Current Status & Documentation Index
 
-Stage R7 completed formal Windows desktop hardening (single-instance lock, window geometry persistence, tray & close behavior, redacted rotating logs, auto-launch, and background sync), in-app update checks (`electron-updater` with proxy sync), SQLite v9 retention maintenance, cross-view read state with `J/K/O/S` keyboard navigation, secret-free full workspace backup with `.bak` rollback restore, and Windows NSIS + Portable packaging. See [current stage record](plans/CURRENT.md) for verification details.
+Stage R11 targets local Windows validation of 0.1.0. Free news and reading require no model credentials. SQLite v13 protects manual snapshots and offline reading. Backup v4 accepts v1–v3, replaces the workspace, merges linked evidence with the local news cache and records a rollback snapshot. Credentials, offline bodies and images are excluded. Keep exported notes private.
+
+These local builds are unsigned. No production update channel or publication is configured. See [current status](plans/CURRENT.md) and [acceptance](docs/design/r11-quality/acceptance.md).
 
 - [AGENTS.md](AGENTS.md) — Cold-start order, Zero-AI First guardrails & 2026-12-14 anti-drift lessons
 - [plans/SPEC.md](plans/SPEC.md) — Frozen specification, R1+R2 core acceptance bar & negative examples

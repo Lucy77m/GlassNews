@@ -176,3 +176,5 @@ Stage R11 · 桌面可靠性收口
 基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
 
 SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。
+
+v13 使用 feed_sources 保存订阅归属，current_board 保存最近成功榜单，briefing_article_refs 保存自动缓存引用，topic_identity_map 保存快捕映射。index_pending 随数据库事务记录变动，查询前补齐搜索文档。工作台优先读取 SQLite。备份还原前需刷写保存队列、预检、确认并创建回滚副本。历史版本缺失的新闻证据无法凭空补全。

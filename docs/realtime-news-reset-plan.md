@@ -340,3 +340,5 @@ Stage R11 · 桌面可靠性收口
 基线 639bb8d。保留 Zero-AI First、默认源、原 IPC 和 0.1.0，冻结移动端。本地 Windows 验收，不发布。
 
 SQLite v13、关联证据备份 v4，读 v1–3。详见 docs/design/r11-quality/，实际进度见 plans/CURRENT.md。
+
+报摊与精读统一过滤后按关心词优先、当前热榜名次或 RSS 发布时间稳定排序。单源按订阅身份过滤，失败保留最近成功榜单，不改变默认源池。
