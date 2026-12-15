@@ -66,7 +66,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   }, [settingsOpen, setSettingsRailCollapsed])
 
   const {
-    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses, backendSyncing, syncingAdapterId, lastSyncedAt, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds,
+    directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses, backendSyncing, syncingAdapterId, lastSyncedAt, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds,
   } = useBackendSync({ settings, isCaptureWindow, view })
 
   const [readingTarget,setReadingTarget]=useState<{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}>()
@@ -520,7 +520,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     categoryCounts, refreshProbe, hasDrawer, hasBlockingModal, settingsPresence, exitFocusMode, navigateView,
     toggleSidebar, handleDomainSelect, createTopicFromSidebar, getTopicActions, effectiveRightRailCollapsed, handleToggleRightRail, openSourcesSettings,
     settingsSectionLabel, channelDirectory, activeChannel, activeAiTab, effectiveClusters, captureShortcutLabel, translationEngineReady,
-    handleCaptureSubmit, persistence, topicEditor, customTopics, rightRailCollapsed, setSelectedClusterId, briefingOpen,
+    ensureBackendCluster, handleCaptureSubmit, persistence, topicEditor, customTopics, rightRailCollapsed, setSelectedClusterId, briefingOpen,
     setBriefingOpen, alerts, dismissAlert, clearAlerts, visibleSnapshots, visibleChanges, keywordFiltered,
     customTopicIndex, filteredClusters, activeDebate, resolveEffectiveCluster, drawerPresence, commandPalettePresence, capturePresence,
     exportPresence, helpPresence, activeDrawerPayload, toggleFocusMode, openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail,

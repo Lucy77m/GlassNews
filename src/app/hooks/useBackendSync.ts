@@ -102,6 +102,21 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     }
   }, [])
 
+  const ensureBackendCluster = useCallback(async (topicId: string) => {
+    if (!topicId) return null
+    try {
+      const detail = await getPlatformAdapter().backend.getTopicDetail(topicId)
+      const cluster = detail?.cluster ?? null
+      if (!cluster) return null
+      setBackendClusters((current) =>
+        current.some((item) => item.id === cluster.id) ? current : [...current, cluster],
+      )
+      return cluster
+    } catch {
+      return null
+    }
+  }, [])
+
   const syncAllSources = useCallback(
     async (options?: { silent?: boolean; networkModeOverride?: NetworkMode }) => {
       if (backendRefreshInFlightRef.current && !options?.networkModeOverride) return
@@ -331,7 +346,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
 
   return {
     directoryFeeds, syncingChannelKey, backendClusters, backendSyncStatuses, adapterStatuses,
-    backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
+    backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
     refreshChannel, syncConfiguredFeeds,
   }
 }

@@ -41,6 +41,7 @@ export function WorkspaceModals({
   dismissAlert,
   clearAlerts,
   syncAllSources,
+  ensureBackendCluster,
   handleSwitchNetworkMode,
   visibleSnapshots,
   visibleChanges,
@@ -94,6 +95,7 @@ export function WorkspaceModals({
   | 'dismissAlert'
   | 'clearAlerts'
   | 'syncAllSources'
+  | 'ensureBackendCluster'
   | 'handleSwitchNetworkMode'
   | 'visibleSnapshots'
   | 'visibleChanges'
@@ -223,8 +225,11 @@ export function WorkspaceModals({
                   navigateView('ai_desk')
                 }catch{showToast('研判记录读取失败')}
               }}
-              onSelectCluster={id=>{
-                if(!keywordFiltered.visible.some(c=>c.id===id)) return showToast('专题已被过滤或清理')
+              onSelectCluster={async id=>{
+                if(!keywordFiltered.visible.some(c=>c.id===id)){
+                  const revealed=await ensureBackendCluster(id)
+                  if(!revealed) return showToast('专题已被过滤或清理')
+                }
                 setDomainFilter('all')
                 setSelectedClusterId(id)
               }}
