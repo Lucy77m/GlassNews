@@ -2,6 +2,8 @@
  * Optional offline Linux viewport gate, separate from the live-source and backup tests.
  * After pnpm test + package:linux: xvfb-run -a -s '-screen 0 1600x1000x24' \
  *   node scripts/verify-linux-visual.mjs [--slow-host] [--screenshots] [--compact]
+ * For --compact use a separate Xvfb screen:
+ *   xvfb-run -a -s '-screen 0 1024x640x24' node scripts/verify-linux-visual.mjs --compact
  * GLASSNEWS_TEST_EXE selects the packaged launcher. Does not run AI or weaken the sandbox.
  */
 import { _electron as electron, expect } from '@playwright/test'
@@ -45,12 +47,12 @@ async function measure(view, width, height) {
     hosts: document.querySelectorAll('[data-glass-host]').length,
     ready: document.querySelectorAll('[data-glass-host][data-glass-ready]').length,
   }))
-  const row = { view, ...check, idle: null, move: null }
+  const row = { view, ...check, webglMeasured: check.ready > 0, idle: null, move: null }
   result.checks.push(row)
   expect([row.width, row.height]).toEqual([width, height])
   expect(row.hosts).toBeLessThanOrEqual(8)
   expect(row.overflowPx).toBeLessThanOrEqual(1)
-  if (!result.webgl2 && !row.ready) return // No GL runtime. Never report fallback as measured zero draws.
+  if (!row.webglMeasured) return // Never count the visually static fallback as a measured WebGL result.
   try {
     const settled = await page.evaluate(async () => {
       const proto = WebGL2RenderingContext.prototype
@@ -100,6 +102,10 @@ try {
   page.on('console', m => { if (m.type() === 'error') result.errors.push(m.text()) })
   expect(await app.evaluate(({ app }) => [process.platform, app.isPackaged, app.getPath('userData'),
     app.commandLine.hasSwitch('no-sandbox')])).toEqual(['linux', true, profile, false])
+  if (compact) {
+    const min = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize())
+    expect(min, 'Run --compact on a separate 1024×640 display').toEqual([1024, 640])
+  }
   const nav = page.getByRole('navigation', { name: '核心视图' })
   await expect(nav).toBeVisible({ timeout })
   await expect(page.getByText('当前离线且暂无本地热点缓存')).toBeVisible({ timeout: 90_000 * scale })
