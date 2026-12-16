@@ -1,5 +1,9 @@
 # Stage R13 · `v0.1.0` 开源公开发布（Stage A + Stage B 已收口）
 
+## shalong · Linux x64 第三轮 Windows 对照（进行中）
+
+标杆固定为 Windows 官方 `v0.1.0` 源码 `57e1bcc`、发布资产与 README 的五张 1440×900 Windows 实窗截图。第二轮虽已跑通离线主链，但缺少同场景视觉与全功能对照，不算对等。第三轮按 [Windows 对照门禁](../docs/linux-windows-parity.md) 执行：先测量、后修复，逐项区分实际实窗、夹具回放、静态匹配和未测。Windows 发行、`main` 和默认源池均不改。
+
 ## shalong · Linux x64 第二轮打磨（试用候选）
 
 以公开 Windows `v0.1.0` 为对照，在独立分支开发。已构建 Linux x64 .deb 与 AppImage，实际 Debian 安装与 FUSE 启动各完成主流程离线实窗，类型检查及 484 项单测通过。发布放行仍需真实联网桌面与 GPU 等场景；范围与证据见 [Linux 验收矩阵](../docs/linux-release.md)。本阶段不变更 Windows 正式发布。
