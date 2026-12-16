@@ -1,3 +1,6 @@
+
+import { tr } from '@/i18n/runtime'
+
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 /** Coalesce pending snapshots while keeping writes ordered. Failed data stays available for retry. */
@@ -27,7 +30,7 @@ export function createSerializedSave<T>(
         failure = error
         if (pending) continue
         running = false
-        report('error', error instanceof Error ? error.message : '本地保存失败')
+        report('error', error instanceof Error ? error.message : tr('common.localSaveFailed'))
         return
       }
     }

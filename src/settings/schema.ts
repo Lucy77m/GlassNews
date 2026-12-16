@@ -57,6 +57,7 @@ export type AdapterCatalogItem = {
 
 export type CNAdapterCatalogItem = AdapterCatalogItem
 
+/* i18n-exempt-start: Chinese media/source brand names stay untranslated */
 export const CN_ADAPTER_CATALOG: AdapterCatalogItem[] = [
   { id: 'cls', label: '财联社', networkTier: 'cn-direct', defaultCategory: 'finance', defaultEnabled: true, hasFullText: true },
   { id: 'thepaper', label: '澎湃新闻', networkTier: 'cn-direct', defaultCategory: 'society', defaultEnabled: true, hasFullText: true },
@@ -100,9 +101,11 @@ export const ALL_ADAPTER_CATALOG: AdapterCatalogItem[] = [
   ...CN_ADAPTER_CATALOG,
   ...GLOBAL_ADAPTER_CATALOG,
 ]
+/* i18n-exempt-end */
 
 export type { GlobalRssPreset } from '../contracts/rss-catalog'
 import type { GlobalRssPreset } from '../contracts/rss-catalog'
+import { tr } from '@/i18n/runtime'
 
 export type RssPreset = GlobalRssPreset
 
@@ -294,8 +297,8 @@ export type ReadingPreset = {
 export const READING_PRESETS: ReadingPreset[] = [
   {
     id: 'deep-reading',
-    label: '长文精读',
-    subtitle: '衬线混排 · 108% · 舒展',
+    get label() { return tr('settings.longAndIntensiveReading') },
+    get subtitle() { return tr('settings.serifMix108Stretch') },
     patch: {
       sansFont: 'inter',
       serifFont: 'newsreader',
@@ -307,8 +310,8 @@ export const READING_PRESETS: ReadingPreset[] = [
   },
   {
     id: 'high-density',
-    label: '高密扫描',
-    subtitle: '瑞士无衬线 · 92% · 紧凑',
+    get label() { return tr('settings.highDensityScanning') },
+    get subtitle() { return tr('settings.swissSansSerif92Compact') },
     patch: {
       sansFont: 'inter',
       serifFont: 'same-as-sans',
@@ -320,8 +323,8 @@ export const READING_PRESETS: ReadingPreset[] = [
   },
   {
     id: 'presentation',
-    label: '投影演示',
-    subtitle: '衬线混排 · 118% · 大字',
+    get label() { return tr('settings.projectionPresentation') },
+    get subtitle() { return tr('settings.mixedSerifs118LargeCharacters') },
     patch: {
       sansFont: 'inter',
       serifFont: 'newsreader',
@@ -334,14 +337,14 @@ export const READING_PRESETS: ReadingPreset[] = [
 ]
 
 export const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; label: string }> = [
-  { id: 'appearance', label: '版面与排版' },
-  { id: 'reading', label: '阅读与导出' },
-  { id: 'byok', label: '模型配置' },
-  { id: 'sources', label: '信源管理' },
-  { id: 'automation', label: '规则与推送' },
-  { id: 'agent', label: 'Agent 与 MCP' },
-  { id: 'shortcuts', label: '快捷键' },
-  { id: 'diagnostics', label: '高级与诊断' },
+  { id: 'appearance', get label() { return tr('section.appearance') } },
+  { id: 'reading', get label() { return tr('section.reading') } },
+  { id: 'byok', get label() { return tr('section.byok') } },
+  { id: 'sources', get label() { return tr('section.sources') } },
+  { id: 'automation', get label() { return tr('section.automation') } },
+  { id: 'agent', get label() { return tr('section.agent') } },
+  { id: 'shortcuts', get label() { return tr('section.shortcuts') } },
+  { id: 'diagnostics', get label() { return tr('section.diagnostics') } },
 ]
 
 export const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+G'

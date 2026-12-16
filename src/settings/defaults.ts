@@ -6,6 +6,7 @@ import type { SourceProxyMode } from '@/contracts/source-routing'
 import { sanitizeAutomationSettings } from '@/contracts/automation-settings'
 import { SOURCE_PACKS, SOURCE_PACK_IDS, allPackSourceIds } from '@/contracts/source-packs'
 import { isLanguagePreference } from '@/i18n/types'
+import { tr } from '@/i18n/runtime'
 import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
 import {
   ALL_ADAPTER_CATALOG,
@@ -981,19 +982,19 @@ const FORBIDDEN_MAIN_KEYS = new Set(['escape', 'esc', 'tab', 'enter', 'return', 
 export function validateAccelerator(accelerator: string): { valid: boolean; reason?: string } {
   const trimmed = accelerator.trim()
   if (!trimmed) {
-    return { valid: false, reason: '快捷键不能为空' }
+    return { valid: false, reason: tr('settings.shortcutRequired') }
   }
   const parts = trimmed.split('+').map((p) => p.trim()).filter(Boolean)
   if (parts.length < 2) {
-    return { valid: false, reason: '至少需要一个修饰键（Ctrl/Alt/Shift）和一个主键' }
+    return { valid: false, reason: tr('settings.shortcutNeedModifier') }
   }
   const mods = parts.slice(0, -1)
   const mainKey = parts[parts.length - 1]
   if (!mods.every((m) => VALID_MODIFIERS.has(m.toLowerCase()))) {
-    return { valid: false, reason: '包含不支持的修饰键' }
+    return { valid: false, reason: tr('settings.shortcutUnsupportedModifier') }
   }
   if (VALID_MODIFIERS.has(mainKey.toLowerCase()) || FORBIDDEN_MAIN_KEYS.has(mainKey.toLowerCase())) {
-    return { valid: false, reason: '请选择字母、数字或功能键作为主键' }
+    return { valid: false, reason: tr('settings.shortcutInvalidMainKey') }
   }
   return { valid: true }
 }
@@ -1068,10 +1069,10 @@ export function validateSettingsImportJson(
   try {
     parsed = JSON.parse(rawText)
   } catch {
-    return { ok: false, error: '配置文件不是有效的 JSON 格式' }
+    return { ok: false, error: tr('settings.invalidJsonConfig') }
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: '配置文件格式不正确' }
+    return { ok: false, error: tr('settings.invalidConfigShape') }
   }
   const obj = parsed as Record<string, unknown>
   const hasKnownKey =
@@ -1089,7 +1090,7 @@ export function validateSettingsImportJson(
     'briefing' in obj ||
     'vault' in obj
   if (!hasKnownKey) {
-    return { ok: false, error: '未识别到有效的 GlassNews 设置项' }
+    return { ok: false, error: tr('settings.noValidSettingsFound') }
   }
   const stripped = stripSecretsDeep(obj)
   return { ok: true, settings: migrateSettings(stripped) }

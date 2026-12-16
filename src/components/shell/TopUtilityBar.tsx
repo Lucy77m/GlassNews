@@ -8,6 +8,7 @@ import {
 import { MoreActions } from '@/components/common/MoreActions'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
+import { tr } from '@/i18n/runtime'
 import { VIEW_I18N_KEYS } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { CATEGORY_LABELS, isCustomCategoryKey, type ActiveCategoryKey, type ViewId } from '@/lib/workspace-filters'
@@ -50,7 +51,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   focusMode = false,
   onExitFocusMode,
   settingsOpen = false,
-  settingsSectionLabel = '版面与排版',
+  settingsSectionLabel = tr('section.appearance'),
   contrastOpen = false,
   onCloseSettings,
   onOpenContrast,
@@ -83,7 +84,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   const syncHint = lastSyncedAt ? t('shell.lastSynced', { time: formatRelativeTime(lastSyncedAt) }) : t('shell.refreshHint')
 
   const railToggleControl = (
-    <GlassButtonGroup aria-label="栏位显示控制" tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag gn-tinted-capsule">
+    <GlassButtonGroup aria-label={t('shell.railControl')} tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag gn-tinted-capsule">
       <GlassButtonGroupItem
         onClick={onToggleRightRail}
         aria-expanded={!rightRailCollapsed}
@@ -153,13 +154,11 @@ export const TopUtilityBar = memo(function TopUtilityBar({
       </div>
 
       <div className="app-no-drag flex shrink-0 items-center gap-2">
-        <GlassButtonGroup aria-label="顶栏工具" tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
+        <GlassButtonGroup aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
           {settingsOpen && onCloseSettings && (
             <>
               <GlassButtonGroupItem onClick={onCloseSettings}>
-                <ArrowLeft size={13} />
-                返回
-              </GlassButtonGroupItem>
+                <ArrowLeft size={13} />{t('common.return')}</GlassButtonGroupItem>
               <GlassButtonGroupSeparator />
             </>
           )}
@@ -187,16 +186,16 @@ export const TopUtilityBar = memo(function TopUtilityBar({
           {!settingsOpen && hasBilingual && (view === 'realtime' || view === 'ai_desk') && (
             <>
               <GlassButtonGroupSeparator />
-              <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast} aria-label="双语对照" title="双语对照">
+              <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast} aria-label={t('reader.bilingual')} title={t('reader.bilingual')}>
                 <ArrowLeftRight size={13} />
-                <span className="max-[940px]:hidden">双语对照</span>
+                <span className="max-[940px]:hidden">{t('reader.bilingual')}</span>
               </GlassButtonGroupItem>
             </>
           )}
           <GlassButtonGroupSeparator />
-          <MoreActions label="顶栏更多" triggerVariant="glass-group-item" onOpenChange={onMenuOpenChange}>
-            <button type="button" onClick={onOpenCapture}>导入素材</button>
-            {cluster && <button type="button" onClick={onOpenExport}>导出报告</button>}
+          <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item" onOpenChange={onMenuOpenChange}>
+            <button type="button" onClick={onOpenCapture}>{t('modals.importMaterial')}</button>
+            {cluster && <button type="button" onClick={onOpenExport}>{t('common.exportReport')}</button>}
           </MoreActions>
         </GlassButtonGroup>
         {!leftRail && showRailToggle && railToggleControl}

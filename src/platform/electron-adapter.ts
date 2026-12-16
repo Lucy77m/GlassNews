@@ -70,6 +70,7 @@ import type {
   PlatformAdapter,
   PlatformCredentialSummary,
 } from './types'
+import { tr } from '@/i18n/runtime'
 
 function readerWebUnavailable(engine: ReaderWebBilingualEngine = 'free-direct'): ReaderWebState {
   return {
@@ -84,7 +85,7 @@ function readerWebUnavailable(engine: ReaderWebBilingualEngine = 'free-direct'):
     bilingual: {
       active: false, status: 'idle', engine, targetLang: 'zh-CN', translated: 0, pending: 0, total: 0,
     },
-    error: '当前运行环境不支持原貌网页双语翻译',
+    error: tr('common.theCurrentOperatingEnvironmentDoes'),
   }
 }
 
@@ -117,14 +118,14 @@ export function createElectronPlatformAdapter(
       },
       async save(data: WorkspaceV1): Promise<void> {
         if (desktopApi.saveWorkspace) {
-          if (await desktopApi.saveWorkspace(data) === false) throw new Error('工作台保存失败')
+          if (await desktopApi.saveWorkspace(data) === false) throw new Error(tr('common.failedToSaveWorkbench'))
           return
         }
         await browserFallback.workspace.save(data)
       },
       async reset(): Promise<void> {
         if (desktopApi.resetWorkspace) {
-          if (await desktopApi.resetWorkspace() === false) throw new Error('工作台重置失败')
+          if (await desktopApi.resetWorkspace() === false) throw new Error(tr('common.workbenchResetFailed'))
           return
         }
         await browserFallback.workspace.reset()
@@ -333,7 +334,7 @@ export function createElectronPlatformAdapter(
       },
       async saveCache(store: TranslationCacheStoreV1): Promise<void> {
         if (desktopApi.saveTranslationCache) {
-          if (await desktopApi.saveTranslationCache(store) === false) throw new Error('译文缓存保存失败')
+          if (await desktopApi.saveTranslationCache(store) === false) throw new Error(tr('common.translationCacheFailedToSave'))
           return
         }
         await browserFallback.translation.saveCache(store)
@@ -352,7 +353,7 @@ export function createElectronPlatformAdapter(
         return {
           ok: false,
           errorCode: 'desktop_only',
-          message: '当前桌面桥接未启用翻译通道，请重启客户端后重试。',
+          message: tr('common.theCurrentDesktopBridgeDoes'),
         }
       },
     },
@@ -367,7 +368,7 @@ export function createElectronPlatformAdapter(
         return desktopApi.getSettings()
       },
       async save(settings: SettingsV1): Promise<void> {
-        if (await desktopApi.saveSettings(settings) === false) throw new Error('设置保存失败')
+        if (await desktopApi.saveSettings(settings) === false) throw new Error(tr('common.failedToSaveSettings'))
       },
     },
     credentials: {
@@ -379,11 +380,11 @@ export function createElectronPlatformAdapter(
       },
       async remove(providerId: string): Promise<void> {
         const result = await desktopApi.deleteCredential(providerId)
-        if (!result.ok) throw new Error('请解锁系统钥匙串并检查数据目录写入权限。')
+        if (!result.ok) throw new Error(tr('common.pleaseUnlockTheSystemKeychain'))
       },
       async clearAll(): Promise<void> {
         const result = await desktopApi.clearAllCredentials()
-        if (!result.ok) throw new Error('无法删除本地密钥文件，请检查数据目录权限。')
+        if (!result.ok) throw new Error(tr('common.unableToDeleteLocalKey'))
       },
     },
     external: {
@@ -396,7 +397,7 @@ export function createElectronPlatformAdapter(
         // This operation is fire-and-forget in the reader, feeds and GitHub view.
         // Never echo the link (which can include a token) or open an unsafe fallback.
         if (!await desktopApi.openExternal(url).catch(() => false)) {
-          showToast('未能打开链接，请检查网址和系统默认浏览器。')
+          showToast(tr('common.unableToOpenTheLink'))
         }
       },
     },
@@ -417,7 +418,7 @@ export function createElectronPlatformAdapter(
         return desktopApi.backendSyncFeeds ? desktopApi.backendSyncFeeds(urls, source) : []
       },
       async capture(input: BackendCaptureInput): Promise<BackendCaptureResult> {
-        return desktopApi.backendCapture ? desktopApi.backendCapture(input) : { ok: false, error: '当前运行环境未启用本地数据服务' }
+        return desktopApi.backendCapture ? desktopApi.backendCapture(input) : { ok: false, error: tr('common.theLocalDataServiceIs') }
       },
       async listSnapshots(topicId?: string): Promise<BackendSnapshotRecord[]> {
         return desktopApi.backendListSnapshots ? desktopApi.backendListSnapshots(topicId) : []
@@ -426,7 +427,7 @@ export function createElectronPlatformAdapter(
         return desktopApi.backendListChanges ? desktopApi.backendListChanges(topicId) : []
       },
       async proxyImage(url: string): Promise<BackendImageProxyResult> {
-        return desktopApi.backendProxyImage ? desktopApi.backendProxyImage(url) : { ok: false, error: '当前运行环境未启用图片代理' }
+        return desktopApi.backendProxyImage ? desktopApi.backendProxyImage(url) : { ok: false, error: tr('common.imageProxyIsNotEnabled') }
       },
       async getTopicDetail(topicId: string): Promise<BackendTopicDetail | null> {
         return desktopApi.backendTopicDetail ? desktopApi.backendTopicDetail(topicId) : null
@@ -453,10 +454,10 @@ export function createElectronPlatformAdapter(
         }
       },
       async refreshTopic(topicId: string, urls: string[]): Promise<BackendTopicRefreshResult> {
-        return desktopApi.backendTopicRefresh ? desktopApi.backendTopicRefresh(topicId, urls) : { ok: false, syncResults: [], error: '当前运行环境未启用本地数据服务' }
+        return desktopApi.backendTopicRefresh ? desktopApi.backendTopicRefresh(topicId, urls) : { ok: false, syncResults: [], error: tr('common.theLocalDataServiceIs') }
       },
       async runDebate(input: BackendDebateInput): Promise<BackendDebateResult> {
-        return desktopApi.backendDebate ? desktopApi.backendDebate(input) : { ok: false, error: '当前运行环境未启用本地研判服务' }
+        return desktopApi.backendDebate ? desktopApi.backendDebate(input) : { ok: false, error: tr('common.theLocalResearchAndJudgment') }
       },
       async getSyncStatus() { return desktopApi.backendSyncStatus ? desktopApi.backendSyncStatus() : [] },
       async probeSources(request) {
@@ -466,7 +467,7 @@ export function createElectronPlatformAdapter(
         return desktopApi.backendTestConnectivity?.(request) ?? unavailableConnectivity(request)
       },
       async setSourceProxyMode(key, mode) {
-        return desktopApi.backendSetSourceProxyMode?.(key, mode) ?? { ok: false, error: '当前运行环境不支持单源路由设置' }
+        return desktopApi.backendSetSourceProxyMode?.(key, mode) ?? { ok: false, error: tr('common.theCurrentOperatingEnvironmentDoes2') }
       },
       async reclusterRecent(options) {
         return desktopApi.backendReclusterRecent?.(options) ?? unavailableRecluster(options)
@@ -496,7 +497,7 @@ export function createElectronPlatformAdapter(
               updated: 0,
               itemCount: 0,
               durationMs: 0,
-              error: '当前运行环境未启用本地数据服务',
+              error: tr('common.theLocalDataServiceIs'),
             }
       },
       async listAdapterStatuses(networkMode?: NetworkMode): Promise<SourceAdapterStatus[]> {
@@ -523,7 +524,7 @@ export function createElectronPlatformAdapter(
               blocks: [],
               plainText: '',
               fallbackExcerpt: input.fallbackExcerpt,
-              error: '当前运行环境未启用本地正文阅读服务',
+              error: tr('common.theLocalTextReadingService'),
               fetchedAt: new Date().toISOString(),
             }
       },
@@ -535,7 +536,7 @@ export function createElectronPlatformAdapter(
       async run(input: BackendSwarmInput): Promise<BackendSwarmResult> {
         return desktopApi.swarmRun
           ? desktopApi.swarmRun(input)
-          : { ok: false, errorCode: 'unsupported', error: '当前运行环境未启用趋势推演服务' }
+          : { ok: false, errorCode: 'unsupported', error: tr('common.theTrendDeductionServiceIs') }
       },
       async abort(runId?: string): Promise<boolean> {
         return desktopApi.swarmAbort ? desktopApi.swarmAbort(runId) : false
@@ -555,7 +556,7 @@ export function createElectronPlatformAdapter(
       async ask(input: BackendSwarmInterviewInput): Promise<BackendSwarmInterviewResult> {
         return desktopApi.swarmInterview
           ? desktopApi.swarmInterview(input)
-          : { ok: false, errorCode: 'unsupported', error: '当前运行环境未启用模拟群体访谈' }
+          : { ok: false, errorCode: 'unsupported', error: tr('common.simulatedGroupInterviewsAreNot') }
       },
       async abortInterview(runId: string, cohortId: string): Promise<boolean> {
         return desktopApi.swarmInterviewAbort
@@ -636,7 +637,7 @@ export function createElectronPlatformAdapter(
             ok: false,
             models: [],
             latencyMs: 0,
-            error: '当前桥接不支持云端模型拉取，请重启桌面客户端后重试。',
+            error: tr('common.theCurrentBridgeDoesNot'),
           }
         }
         return desktopApi.probeProviderModels(payload)
@@ -649,24 +650,24 @@ export function createElectronPlatformAdapter(
       },
       async mcpGetStatus() {
         if (!desktopApi.mcpGetStatus) {
-          return { enabled: false, running: false, port: 18421, url: 'http://127.0.0.1:18421', tokenConfigured: false, allowWrites: false, allowAiExecution: false, error: '当前运行环境不支持本地 Agent 与 MCP' }
+          return { enabled: false, running: false, port: 18421, url: 'http://127.0.0.1:18421', tokenConfigured: false, allowWrites: false, allowAiExecution: false, error: tr('common.theCurrentOperatingEnvironmentDoes3') }
         }
         return desktopApi.mcpGetStatus()
       },
       async mcpSetConfig(patch) {
         if (!desktopApi.mcpSetConfig) {
-          return { ok: false, status: await this.mcpGetStatus!(), error: '当前运行环境不支持本地 Agent 与 MCP' }
+          return { ok: false, status: await this.mcpGetStatus!(), error: tr('common.theCurrentOperatingEnvironmentDoes3') }
         }
         return desktopApi.mcpSetConfig(patch)
       },
       async mcpRotateToken() {
         if (!desktopApi.mcpRotateToken) {
-          return { ok: false, status: await this.mcpGetStatus!(), error: '当前运行环境不支持本地 Agent 与 MCP' }
+          return { ok: false, status: await this.mcpGetStatus!(), error: tr('common.theCurrentOperatingEnvironmentDoes3') }
         }
         return desktopApi.mcpRotateToken()
       },
       async mcpGetClientConfig(kind) {
-        if (!desktopApi.mcpGetClientConfig) return { ok: false, error: '当前运行环境不支持本地 Agent 与 MCP' }
+        if (!desktopApi.mcpGetClientConfig) return { ok: false, error: tr('common.theCurrentOperatingEnvironmentDoes3') }
         return desktopApi.mcpGetClientConfig(kind)
       },
       automationListRuleMatches(request) {
@@ -674,14 +675,14 @@ export function createElectronPlatformAdapter(
       },
       automationSaveWebhookSecret(channelId, payload) {
         return desktopApi.automationSaveWebhookSecret?.(channelId, payload) ??
-          Promise.resolve({ ok: false, error: '当前运行环境不支持推送凭据存储' })
+          Promise.resolve({ ok: false, error: tr('common.theCurrentOperatingEnvironmentDoes4') })
       },
       automationDeleteWebhookSecret(channelId) {
         return desktopApi.automationDeleteWebhookSecret?.(channelId) ?? Promise.resolve({ ok: false })
       },
       automationTestWebhook(channelId) {
         return desktopApi.automationTestWebhook?.(channelId) ??
-          Promise.resolve({ ok: false, error: '当前运行环境不支持测试推送' })
+          Promise.resolve({ ok: false, error: tr('common.theCurrentRunningEnvironmentDoes') })
       },
       automationListDeliveries(limit) {
         return desktopApi.automationListDeliveries?.(limit) ?? Promise.resolve([])
@@ -699,7 +700,7 @@ export function createElectronPlatformAdapter(
           isPortable: false,
           trayEnabled: false,
           canSetLoginItem: false,
-          loginItemHint: '仅正式安装的桌面版支持开机自启',
+          loginItemHint: tr('common.onlyTheOfficiallyInstalledDesktop'),
           platform: desktopApi.platform,
           userDataDir: '',
           logsDir: '',
@@ -773,7 +774,7 @@ export function createElectronPlatformAdapter(
             importFile: () =>
               desktopApi.backupImportFile
                 ? desktopApi.backupImportFile()
-                : Promise.resolve({ ok: false, error: '当前运行环境暂不支持全量恢复' }),
+                : Promise.resolve({ ok: false, error: tr('common.theCurrentOperatingEnvironmentDoes5') }),
           }
         : undefined,
       github: desktopApi.github,

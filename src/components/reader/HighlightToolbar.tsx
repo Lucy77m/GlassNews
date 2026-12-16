@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, MessageSquarePlus, Trash2, X } from 'lucide-react'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
 import { HIGHLIGHT_COLOR_LABELS } from '@/lib/highlight-anchor'
+import { useI18n } from '@/i18n/useI18n'
 
 const COLORS: HighlightColor[] = ['amber', 'pine', 'vermilion']
 
@@ -28,6 +29,7 @@ export function HighlightToolbar({
   onDelete,
   onClose,
 }: HighlightToolbarProps) {
+  const { t } = useI18n()
   const [noteOpen, setNoteOpen] = useState(Boolean(existing?.note))
   const [selectedColor, setSelectedColor] = useState<HighlightColor>(existing?.color ?? 'amber')
   const [noteDraft, setNoteDraft] = useState(existing?.note ?? '')
@@ -64,7 +66,7 @@ export function HighlightToolbar({
     <div
       ref={rootRef}
       role="toolbar"
-      aria-label="划词高亮与批注工具"
+      aria-label={t('common.wordHighlightingAndAnnotationTools')}
       data-highlight-toolbar=""
       className="gn-highlight-toolbar"
       style={{ top: `${Math.max(8, Math.round(top))}px`, left: `${Math.max(12, Math.round(left))}px` }}
@@ -81,8 +83,8 @@ export function HighlightToolbar({
             <button
               key={color}
               type="button"
-              aria-label={`使用${HIGHLIGHT_COLOR_LABELS[color]}高亮`}
-              title={`${HIGHLIGHT_COLOR_LABELS[color]}高亮`}
+              aria-label={t('common.highlightUsing', { color: HIGHLIGHT_COLOR_LABELS[color] })}
+              title={t('common.highlight', { color: HIGHLIGHT_COLOR_LABELS[color] })}
               aria-pressed={active}
               data-highlight-color-btn={color}
               className="gn-highlight-swatch"
@@ -105,29 +107,29 @@ export function HighlightToolbar({
           type="button"
           className="gn-reader-mini-btn"
           aria-pressed={noteOpen}
-          title="添加或编辑批注"
+          title={t('common.addOrEditComments')}
           onClick={() => setNoteOpen((open) => !open)}
         >
           <MessageSquarePlus size={13} aria-hidden />
-          <span>批注</span>
+          <span>{t('common.annotation')}</span>
         </button>
 
         <button
           type="button"
           className="gn-reader-mini-btn"
-          title="复制带出处引文"
+          title={t('common.copyWithCitation')}
           onClick={onCopyCitation}
         >
           <Copy size={13} aria-hidden />
-          <span>引文</span>
+          <span>{t('common.citation')}</span>
         </button>
 
         {existing && onDelete && (
           <button
             type="button"
             className="gn-reader-mini-btn text-[var(--vermilion)]"
-            aria-label="删除高亮"
-            title="删除高亮"
+            aria-label={t('common.removeHighlights')}
+            title={t('common.removeHighlights')}
             onClick={() => onDelete(existing.id)}
           >
             <Trash2 size={13} aria-hidden />
@@ -137,8 +139,8 @@ export function HighlightToolbar({
         <button
           type="button"
           className="gn-reader-mini-btn"
-          aria-label="关闭高亮工具"
-          title="关闭"
+          aria-label={t('common.turnOffTheHighlightTool')}
+          title={t('common.close')}
           onClick={onClose}
         >
           <X size={13} aria-hidden />
@@ -151,12 +153,12 @@ export function HighlightToolbar({
             “{quoteText}”
           </p>
           <textarea
-            aria-label="摘录批注"
+            aria-label={t('common.excerptAnnotation')}
             value={noteDraft}
             onChange={(event) => setNoteDraft(event.target.value)}
             rows={2}
             maxLength={4000}
-            placeholder="写下你的批注或延伸想法…"
+            placeholder={t('common.writeYourCommentsOrExtended')}
             className="gn-reader-note-input"
             autoFocus
             onKeyDown={(event) => {
@@ -167,14 +169,12 @@ export function HighlightToolbar({
             }}
           />
           <div className="mt-1.5 flex items-center justify-between gap-2">
-            <span className="gn-meta text-[var(--ink-subtle)]">Ctrl+Enter 保存</span>
+            <span className="gn-meta text-[var(--ink-subtle)]">{t('common.ctrlEnterSave')}</span>
             <button
               type="button"
               className="gn-reader-mini-btn gn-reader-mini-btn-primary"
               onClick={() => onSaveNote(selectedColor, noteDraft)}
-            >
-              保存批注
-            </button>
+            >{t('common.saveComments')}</button>
           </div>
         </div>
       )}

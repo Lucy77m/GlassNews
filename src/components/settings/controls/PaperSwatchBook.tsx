@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { Check, Moon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
+import { useI18n } from '@/i18n/useI18n'
 
 type PaperSwatchBookProps = {
   value: PaperThemeId
@@ -16,6 +17,7 @@ export function PaperSwatchBook({
   onPreviewStart,
   onPreviewEnd,
 }: PaperSwatchBookProps) {
+  const { t } = useI18n()
   const [previewValue, setPreviewValue] = useState<PaperThemeId | null>(null)
 
   const beginPreview = (id: PaperThemeId) => {
@@ -48,7 +50,7 @@ export function PaperSwatchBook({
   return (
     <div
       role="radiogroup"
-      aria-label="纸面与墨色"
+      aria-label={t('modals.paperAndInk')}
       className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5"
     >
       {PAPER_THEMES.map((theme, idx) => {
@@ -158,7 +160,7 @@ export function PaperSwatchBook({
               </div>
               <div className="gn-meta mt-0.5 flex items-center gap-1 truncate text-[var(--ink-subtle)]">
                 {theme.isDark && <Moon size={11} aria-hidden />}
-                <span className="truncate">{previewing ? '试看中…' : theme.inkLabel}</span>
+                <span className="truncate">{previewing ? t('settings.previewing') : theme.inkLabel}</span>
               </div>
             </div>
           </button>

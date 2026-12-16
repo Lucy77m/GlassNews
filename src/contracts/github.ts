@@ -2,12 +2,12 @@ import type { ArticleBlock } from './backend'
 
 export const GITHUB_LANGUAGES = ['TypeScript', 'JavaScript', 'Python', 'Rust', 'Go', 'Java', 'C++', 'C#', 'Swift'] as const
 export const GITHUB_FIELDS = [
-  ['llm', 'AI & LLM'],
-  ['mcp', 'Agent & MCP'],
-  ['developer-tools', '开发工具'],
-  ['self-hosted', '自托管'],
-  ['frontend', '前端 UI'],
-  ['productivity', '效率工具'],
+  ['llm', 'github.field.llm'],
+  ['mcp', 'github.field.mcp'],
+  ['developer-tools', 'github.field.developerTools'],
+  ['self-hosted', 'github.field.selfHosted'],
+  ['frontend', 'github.field.frontend'],
+  ['productivity', 'github.field.productivity'],
 ] as const
 
 export type GitHubBoard = 'trending' | 'new' | 'all' | 'active' | 'search' | 'tracked'

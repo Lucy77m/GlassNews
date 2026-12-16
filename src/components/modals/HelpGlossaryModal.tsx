@@ -5,6 +5,8 @@ import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
 import { getLightGlassCardOptics, type PaperThemeId } from '@/styles/palette'
 import { EditorialButton } from '../common/EditorialButton'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 type HelpGlossaryModalProps = {
   captureShortcutLabel: string
@@ -15,28 +17,28 @@ type HelpGlossaryModalProps = {
 
 const GLOSSARY_ITEMS = [
   {
-    term: '零门槛免费实时热点',
-    desc: '无需注册或配置任何模型密钥，启动即直连国内公开热榜与新闻源，自动聚合跨平台热点并支持站内干净正文阅读。',
+    get term() { return tr('modals.zeroThresholdFreeRealTime') },
+    get desc() { return tr('modals.thereIsNoNeedTo') },
   },
   {
-    term: '平台与频道',
-    desc: '按平台查看完整榜单、实时健康状态与排名，点按任意条目即可阅读经本地清洗的正文，或一键跳转到原始网页。',
+    get term() { return tr('nav.channels') },
+    get desc() { return tr('modals.viewTheCompleteListReal') },
   },
   {
-    term: 'GitHub 开源',
-    desc: '浏览公开仓库榜单和搜索结果，双语精读 README，查看 Releases 并在本地追踪 Star 与版本变化。',
+    get term() { return tr('nav.github') },
+    get desc() { return tr('modals.browseThePublicRepositoryList') },
   },
   {
-    term: '关注与收藏',
-    desc: '跟踪关心热点的后续快照变化，并将长文收入本地收藏夹；全部操作零网络上传、零模型额度消耗。',
+    get term() { return tr('nav.watchlist') },
+    get desc() { return tr('modals.trackSubsequentSnapshotChangesOf') },
   },
   {
-    term: '中外温差（跨语种模式）',
-    desc: '当同一热点同时包含中文与英文社区讨论时自动点亮，用于对比双方声量比例与情绪分化。',
+    get term() { return tr('modals.temperatureDifferenceBetweenChinaAnd') },
+    get desc() { return tr('modals.whenTheSameHotspotContains') },
   },
   {
-    term: 'AI 研判台（可选增强）',
-    desc: '配置本地 Ollama 或自备模型密钥后，可按需对热点发起五方交叉讨论并沉淀预测复盘；所有事实论断严格回溯本地信源链接。',
+    get term() { return tr('modals.aiResearchAndJudgmentPlatform') },
+    get desc() { return tr('modals.afterConfiguringLocalOllamaOr') },
   },
 ]
 
@@ -46,6 +48,7 @@ export function HelpGlossaryModal({
   exiting = false,
   onClose,
 }: HelpGlossaryModalProps) {
+  const { t } = useI18n()
   const cardRef = useRef<HTMLDivElement>(null)
   useDialogFocus(cardRef, onClose, !exiting)
 
@@ -61,7 +64,7 @@ export function HelpGlossaryModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="使用说明与术语速查"
+      aria-label={t('modals.instructionsForUseAndTerminology')}
     >
       <div ref={cardRef} onClick={(event) => event.stopPropagation()}>
         <GlassCard
@@ -75,16 +78,14 @@ export function HelpGlossaryModal({
         >
           <div className="flex items-start justify-between gap-4 border-b border-[var(--rule)] px-6 py-4">
             <div>
-              <div className="gn-meta font-medium text-[var(--ink-subtle)]">使用指南</div>
-              <h2 className="font-editorial gn-section-title mt-0.5 font-semibold text-[var(--ink)]">
-                使用说明与术语速查
-              </h2>
+              <div className="gn-meta font-medium text-[var(--ink-subtle)]">{t('modals.userGuide')}</div>
+              <h2 className="font-editorial gn-section-title mt-0.5 font-semibold text-[var(--ink)]">{t('modals.instructionsForUseAndTerminology')}</h2>
             </div>
 
             <button
               type="button"
               data-autofocus
-              aria-label="关闭使用说明"
+              aria-label={t('modals.closeInstructions')}
               onClick={onClose}
               className="gn-icon-btn size-8"
             >
@@ -93,8 +94,8 @@ export function HelpGlossaryModal({
           </div>
 
           <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-            <section aria-label="核心概念">
-              <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">核心概念</h3>
+            <section aria-label={t('modals.coreConcepts')}>
+              <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('modals.coreConcepts')}</h3>
               <div className="mt-2.5 divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] px-4">
                 {GLOSSARY_ITEMS.map((item) => (
                   <div key={item.term} className="py-3">
@@ -107,43 +108,43 @@ export function HelpGlossaryModal({
               </div>
             </section>
 
-            <section aria-label="常用快捷键">
-              <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">常用快捷键</h3>
+            <section aria-label={t('modals.commonlyUsedShortcutKeys')}>
+              <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('modals.commonlyUsedShortcutKeys')}</h3>
               <div className="mt-2.5 grid grid-cols-1 gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5 sm:grid-cols-2">
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">切换五个主视图</span>
+                  <span className="text-[var(--ink-muted)]">{t('modals.switchBetweenFiveMainViews')}</span>
                   <kbd className="gn-kbd tabular-nums">1 2 3 4 5</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">本地全文搜索</span>
+                  <span className="text-[var(--ink-muted)]">{t('modals.localFullTextSearch2')}</span>
                   <kbd className="gn-kbd tabular-nums">{modKey} + K</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">列表上下切条</span>
+                  <span className="text-[var(--ink-muted)]">{t('modals.cutTheListIntoStrips')}</span>
                   <kbd className="gn-kbd tabular-nums">J / K</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">浏览器打开原文</span>
+                  <span className="text-[var(--ink-muted)]">{t('modals.openTheOriginalTextIn')}</span>
                   <kbd className="gn-kbd tabular-nums">O</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">收藏 / 取消收藏</span>
+                  <span className="text-[var(--ink-muted)]">{t('modals.favoritesUnfavorites')}</span>
                   <kbd className="gn-kbd tabular-nums">S</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">全局快速导入</span>
+                  <span className="text-[var(--ink-muted)]">{t('tray.capture')}</span>
                   <kbd className="gn-kbd tabular-nums">{captureShortcutLabel}</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">打开 / 关闭设置</span>
+                  <span className="text-[var(--ink-muted)]">{t('modals.turnSettingsOnOff')}</span>
                   <kbd className="gn-kbd tabular-nums">{modKey} + ,</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">折叠 / 展开左栏</span>
+                  <span className="text-[var(--ink-muted)]">{t('modals.collapseExpandLeftColumn')}</span>
                   <kbd className="gn-kbd tabular-nums">{modKey} + \</kbd>
                 </div>
                 <div className="flex items-center justify-between gap-2 gn-caption">
-                  <span className="text-[var(--ink-muted)]">折叠 / 展开右栏</span>
+                  <span className="text-[var(--ink-muted)]">{t('modals.collapseExpandRightColumn')}</span>
                   <kbd className="gn-kbd tabular-nums">{isMac ? '⌘ ⇧ \\' : 'Ctrl + Shift + \\'}</kbd>
                 </div>
               </div>
@@ -151,12 +152,8 @@ export function HelpGlossaryModal({
           </div>
 
           <div className="flex items-center justify-between border-t border-[var(--rule)] px-6 py-3.5">
-            <span className="gn-meta text-[var(--ink-subtle)]">
-              数据、收藏与配置均保存在本机 SQLite 与工作台文件中
-            </span>
-            <EditorialButton variant="primary" size="md" onClick={onClose}>
-              知道了
-            </EditorialButton>
+            <span className="gn-meta text-[var(--ink-subtle)]">{t('modals.dataCollectionsAndConfigurationsAre')}</span>
+            <EditorialButton variant="primary" size="md" onClick={onClose}>{t('modals.knew')}</EditorialButton>
           </div>
         </GlassCard>
       </div>

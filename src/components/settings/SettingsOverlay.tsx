@@ -128,19 +128,19 @@ export function SettingsOverlay({
   return (
     <div
       role="region"
-      aria-label="设置"
+      aria-label={t('shell.settings')}
       className={cn(
         'absolute inset-0 z-20 overflow-hidden bg-[var(--canvas)]',
         exiting ? 'animate-overlay-out pointer-events-none' : 'animate-overlay-in',
       )}
     >
-      <h1 className="sr-only">工作台设置</h1>
+      <h1 className="sr-only">{t('settings.workbenchSetup')}</h1>
 
       <SplitWorkspace railPosition="right"
         collapsed={rightRailCollapsed}
         main={
           <section
-            aria-label="设置项配置区"
+            aria-label={t('settings.settingItemConfigurationArea')}
             className="gn-sheet flex h-full flex-col overflow-hidden"
           >
             <div className="shrink-0 border-b border-[var(--rule)] px-6 py-2.5">
@@ -148,7 +148,7 @@ export function SettingsOverlay({
                 ref={tabListRef}
                 className="relative flex items-center gap-0.5 overflow-x-auto rounded-[10px] bg-[var(--segment-track)] p-1 whitespace-nowrap"
                 role="tablist"
-                aria-label="设置分类"
+                aria-label={t('settings.setCategories')}
               >
                 {indicator.width > 0 && (
                   <span
@@ -188,7 +188,7 @@ export function SettingsOverlay({
                       <span>{t(SETTINGS_SECTION_I18N_KEYS[item.id])}</span>
                       {modified && (
                         <span
-                          aria-label="已自定义"
+                          aria-label={t('settings.customized')}
                           className="size-1.5 rounded-full bg-[var(--accent)]"
                         />
                       )}
@@ -264,13 +264,13 @@ export function SettingsOverlay({
 
             <div className="gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-8 py-3 text-[var(--ink-muted)] max-[1180px]:px-4">
               <span role="status">
-                {saveStatus === 'saving' ? '正在保存设置…' : saveStatus === 'error' ? `保存失败 · ${saveError ?? '请重试'}` : saveStatus === 'saved' ? '设置已保存至本机' : '设置已载入'}
+                {saveStatus === 'saving' ? t('settings.savingSettings') : saveStatus === 'error' ? t('settings.saveFailed2', { v0: saveError ?? t('settings.pleaseTryAgain') }) : saveStatus === 'saved' ? t('settings.settingsHaveBeenSavedTo') : t('settings.settingsLoaded')}
               </span>
 
               <div className="flex flex-wrap items-center gap-2.5">
                 {confirmReset ? (
                   <div className="flex items-center gap-1.5">
-                    <span className="gn-meta text-[var(--vermilion)]">恢复「{currentSectionLabel}」默认？</span>
+                    <span className="gn-meta text-[var(--vermilion)]">{t('common.recover')}{currentSectionLabel}{t('settings.default')}</span>
                     <EditorialButton
                       variant="danger"
                       size="sm"
@@ -278,18 +278,14 @@ export function SettingsOverlay({
                         setPreviewAppearance(null)
                         setConfirmReset(false)
                         resetSection(section)
-                        onToast(`已恢复「${currentSectionLabel}」默认设置`)
+                        onToast(t('settings.defaultSettingsRestored', { currentSectionLabel }))
                       }}
-                    >
-                      确认恢复
-                    </EditorialButton>
+                    >{t('settings.confirmRecovery')}</EditorialButton>
                     <EditorialButton
                       variant="ghost"
                       size="sm"
                       onClick={() => setConfirmReset(false)}
-                    >
-                      取消
-                    </EditorialButton>
+                    >{t('common.cancel')}</EditorialButton>
                   </div>
                 ) : (
                   <EditorialButton
@@ -297,14 +293,10 @@ export function SettingsOverlay({
                     size="sm"
                     icon={<RotateCcw size={12} />}
                     onClick={() => setConfirmReset(true)}
-                  >
-                    恢复本页默认
-                  </EditorialButton>
+                  >{t('settings.restoreTheDefaultOfThis')}</EditorialButton>
                 )}
 
-                <EditorialButton variant="primary" size="sm" onClick={onClose}>
-                  完成 (Esc)
-                </EditorialButton>
+                <EditorialButton variant="primary" size="sm" onClick={onClose}>{t('settings.doneEsc')}</EditorialButton>
               </div>
             </div>
           </section>

@@ -1,3 +1,6 @@
+
+import { tr } from '@/i18n/runtime'
+
 export const PAPER_THEME_IDS = [
   'studio-white',
   'ivory-carbon',
@@ -80,9 +83,9 @@ export type PaperThemeSpec = {
 export const PAPER_THEMES: readonly PaperThemeSpec[] = [
   {
     id: 'studio-white',
-    label: '素白画廊',
-    inkLabel: '瑞士蓝',
-    description: '纯白画廊纸面 · 瑞士蓝',
+    get label() { return tr('common.sobaiGallery') },
+    get inkLabel() { return tr('common.swissBlue') },
+    get description() { return tr('common.pureWhiteGalleryPaperSwiss') },
     isDark: false,
     palette: {
       canvas: '#F3F4F6',
@@ -130,9 +133,9 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
   },
   {
     id: 'ivory-carbon',
-    label: '精装书页',
-    inkLabel: '纯碳墨',
-    description: '微暖精装书页 · 纯碳墨',
+    get label() { return tr('common.hardcoverPages') },
+    get inkLabel() { return tr('common.pureCarbonInk') },
+    get description() { return tr('common.slightlyWarmHardcoverPagesPure') },
     isDark: false,
     palette: {
       canvas: '#F2EFE9',
@@ -180,9 +183,9 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
   },
   {
     id: 'newsprint-burgundy',
-    label: '财经新闻纸',
-    inkLabel: '勃艮第',
-    description: '轻暖新闻纸面 · 勃艮第墨',
+    get label() { return tr('common.financialNewsprint') },
+    get inkLabel() { return tr('common.burgundy') },
+    get description() { return tr('common.lightAndWarmNewsprintBurgundy') },
     isDark: false,
     palette: {
       canvas: '#F3EAE1',
@@ -230,9 +233,9 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
   },
   {
     id: 'stone-pine',
-    label: '建筑石纸',
-    inkLabel: '深松墨',
-    description: '中性浅石灰纸 · 深松墨',
+    get label() { return tr('common.constructionStonePaper') },
+    get inkLabel() { return tr('common.deepPineInk') },
+    get description() { return tr('common.neutralLightLimePaperDeep') },
     isDark: false,
     palette: {
       canvas: '#EDEFEC',
@@ -280,9 +283,9 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
   },
   {
     id: 'charcoal-ink',
-    label: '暖炭黑墨',
-    inkLabel: '象牙墨 · 古铜金',
-    description: '出版级暖炭夜间纸面 · 象牙墨与古铜金（无纯黑、无霓虹）',
+    get label() { return tr('common.warmCharcoalBlackInk') },
+    get inkLabel() { return tr('common.ivoryInkBronzeGold') },
+    get description() { return tr('common.publicationGradeWarmCharcoalNight') },
     isDark: true,
     palette: {
       canvas: '#131312',

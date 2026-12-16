@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { zhCN } from '../src/i18n/locales/zh-CN'
 
 const ROOT_DIR = resolve(__dirname, '..')
 const SRC_DIR = join(ROOT_DIR, 'src')
@@ -161,8 +162,9 @@ describe('UI copy hygiene & restraint guard', () => {
       'utf8',
     )
 
-    expect(swarmView).toContain('模拟推演 · 非真实发言')
-    expect(interviewDrawer).toContain('模拟推演 · 非真实发言')
+    expect(zhCN['aiDesk.simulationDeductionUnrealSpeech']).toBe('模拟推演 · 非真实发言')
+    expect(swarmView).toContain("t('aiDesk.simulationDeductionUnrealSpeech')")
+    expect(interviewDrawer).toContain("t('modals.simulatedDeductionNotRealSpeech')")
   })
 
   it('keeps zero fake refresh or demo banner strings in desktop production shell and front page', () => {

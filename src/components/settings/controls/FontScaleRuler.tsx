@@ -2,14 +2,16 @@ import { useState, type KeyboardEvent } from 'react'
 import { cn } from '@/lib/utils'
 import { computeEffectiveMinFontPx } from '@/settings/defaults'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 type FontScaleValue = SettingsV1['appearance']['fontScale']
 
 const SCALE_STOPS: Array<{ value: FontScaleValue; pct: string; label: string }> = [
-  { value: 0.92, pct: '92%', label: '紧凑' },
-  { value: 1, pct: '100%', label: '标准' },
-  { value: 1.08, pct: '108%', label: '舒展' },
-  { value: 1.18, pct: '118%', label: '大字' },
+  { value: 0.92, pct: '92%', get label() { return tr('settings.compact') } },
+  { value: 1, pct: '100%', get label() { return tr('settings.standard') } },
+  { value: 1.08, pct: '108%', get label() { return tr('settings.stretch') } },
+  { value: 1.18, pct: '118%', get label() { return tr('settings.bigCharacters') } },
 ]
 
 type FontScaleRulerProps = {
@@ -25,6 +27,7 @@ export function FontScaleRuler({
   onPreviewStart,
   onPreviewEnd,
 }: FontScaleRulerProps) {
+  const { t } = useI18n()
   const [previewValue, setPreviewValue] = useState<FontScaleValue | null>(null)
   const effectiveValue = previewValue ?? value
   const minFontPx = computeEffectiveMinFontPx(effectiveValue)
@@ -59,7 +62,7 @@ export function FontScaleRuler({
     <div className="w-[300px] max-w-full select-none">
       <div
         role="radiogroup"
-        aria-label="字号缩放刻度"
+        aria-label={t('settings.fontSizeScaling')}
         className="grid grid-cols-4 gap-1 rounded-[var(--r-md)] bg-[var(--segment-track)] p-1"
       >
         {SCALE_STOPS.map((stop, idx) => {
@@ -102,11 +105,10 @@ export function FontScaleRuler({
       </div>
 
       <div className="gn-meta mt-1.5 flex items-center justify-between text-[var(--ink-subtle)] tabular-nums">
-        <span>
-          最小可读字号：<strong className="font-semibold text-[var(--ink)]">{minFontPx.toFixed(1)}px</strong>
+        <span>{t('settings.minimumReadableFontSize')}<strong className="font-semibold text-[var(--ink)]">{minFontPx.toFixed(1)}px</strong>
           <span className="ml-1 text-[var(--pine)]">(≥12px)</span>
         </span>
-        <span>{previewValue !== null ? '试看中…' : '按住刻度试看'}</span>
+        <span>{previewValue !== null ? t('settings.previewing') : t('settings.pressAndHoldTheScale')}</span>
       </div>
     </div>
   )

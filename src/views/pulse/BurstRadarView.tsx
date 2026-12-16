@@ -3,14 +3,16 @@ import type { BurstRadarItem, BurstRadarSnapshot } from '@/contracts/lifecycle'
 import type { TopicCategory } from '@/contracts/glassnews'
 import { getPlatformAdapter } from '@/platform'
 import { cn } from '@/lib/utils'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 type RadarBoardKey = 'surging' | 'new' | 'cross' | 'lag'
 
 const BOARDS: ReadonlyArray<{ key: RadarBoardKey; label: string; hint: string }> = [
-  { key: 'surging', label: '排名飙升', hint: '榜单跃升幅度最大的议题' },
-  { key: 'new', label: '新上榜首发', hint: '最近首次进入榜单的新议题' },
-  { key: 'cross', label: '跨平台扩散最快', hint: '在多个平台快速接力的议题' },
-  { key: 'lag', label: '中外首发时差', hint: '中外平台首发传导时差显著的议题' },
+  { key: 'surging', get label() { return tr('pulse.rankingSoars') }, get hint() { return tr('pulse.topicsWithTheBiggestJump') } },
+  { key: 'new', get label() { return tr('pulse.newToTheList') }, get hint() { return tr('pulse.newTopicsThatRecentlyEntered') } },
+  { key: 'cross', get label() { return tr('pulse.theFastestSpreadAcrossPlatforms') }, get hint() { return tr('pulse.issuesThatCanBeRelayed') } },
+  { key: 'lag', get label() { return tr('pulse.firstTimeDifferenceBetweenChina') }, get hint() { return tr('pulse.issuesWithSignificantTimeDifferences') } },
 ]
 
 type BurstRadarViewProps = {
@@ -20,6 +22,7 @@ type BurstRadarViewProps = {
 }
 
 export function BurstRadarView({ category = 'all', onSelectTopic, className }: BurstRadarViewProps) {
+  const { t } = useI18n()
   const [snapshot, setSnapshot] = useState<BurstRadarSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -44,7 +47,7 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className }: B
       })
       .catch((reason: unknown) => {
         if (cancelled) return
-        setError(reason instanceof Error ? reason.message : '读取爆发热力榜失败')
+        setError(reason instanceof Error ? reason.message : t('pulse.failedToReadOutbreakHot'))
         setLoading(false)
       })
     return () => {
@@ -72,18 +75,14 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className }: B
       <div className="mx-auto max-w-[900px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--rule)] pb-2">
           <div>
-            <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">24h 爆发热力榜</h1>
-            <p className="gn-meta mt-1 text-[var(--ink-muted)]">
-              零 AI 确定性统计：24 小时分时段首发分布与四类爆发视角，点击条目返回头版精读定位。
-            </p>
+            <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.24hExplosiveHotList')}</h1>
+            <p className="gn-meta mt-1 text-[var(--ink-muted)]">{t('pulse.zeroAiDeterministicStatistics24')}</p>
           </div>
           <button
             type="button"
             onClick={() => setReloadToken((value) => value + 1)}
             className="gn-meta cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-          >
-            重新计算
-          </button>
+          >{t('pulse.recalculate')}</button>
         </div>
 
         {loading ? (
@@ -99,16 +98,14 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className }: B
               type="button"
               onClick={() => setReloadToken((value) => value + 1)}
               className="gn-caption mt-2 cursor-pointer text-[var(--accent)] hover:underline"
-            >
-              重试
-            </button>
+            >{t('common.retry')}</button>
           </div>
         ) : snapshot ? (
           <>
-            <section aria-label="24 小时分时段热力条带" className="mt-4">
+            <section aria-label={t('pulse.24HourThermalStrip')} className="mt-4">
               <div className="flex items-center justify-between">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">分时段爆发分布</h2>
-                <span className="gn-meta text-[var(--ink-subtle)]">每格 1 小时 · 色深代表首发与新跨平台强度</span>
+                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('pulse.outbreakDistributionByTimePeriod')}</h2>
+                <span className="gn-meta text-[var(--ink-subtle)]">{t('pulse.1HourPerGridColor')}</span>
               </div>
               <div
                 className="mt-2 grid gap-1.5"
@@ -118,7 +115,7 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className }: B
                 {snapshot.hourlyMatrix.map((bucket, index) => {
                   const ratio = maxIntensity > 0 ? bucket.intensity / maxIntensity : 0
                   const emphasized = index % 6 === 0 || bucket.intensity === maxIntensity && maxIntensity > 0
-                  const title = `${bucket.hourLabel} · 新出现 ${bucket.newCount} · 飙升 ${bucket.surgingCount} · 跨平台 ${bucket.crossPlatformCount}`
+                  const title = t('pulse.newSurgingCrossPlatform', { hourLabel: bucket.hourLabel, newCount: bucket.newCount, surgingCount: bucket.surgingCount, crossPlatformCount: bucket.crossPlatformCount })
                   return (
                     <div
                       key={bucket.hourIso}
@@ -145,7 +142,7 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className }: B
               </div>
             </section>
 
-            <section aria-label="爆发视角榜单" className="mt-5">
+            <section aria-label={t('pulse.outbreakPerspectiveList')} className="mt-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
                 <div className="flex flex-wrap gap-1.5">
                   {BOARDS.map((entry) => (
@@ -169,9 +166,7 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className }: B
               </div>
 
               {items.length === 0 ? (
-                <p className="gn-body mt-6 text-center text-[var(--ink-muted)]">
-                  当前 24 小时时间窗内暂无此类爆发信号，可稍后刷新热点后再查看。
-                </p>
+                <p className="gn-body mt-6 text-center text-[var(--ink-muted)]">{t('pulse.thereIsNoSuchOutbreak')}</p>
               ) : (
                 <ol className="mt-2 divide-y divide-[var(--rule)]">
                   {items.map((item, index) => (
@@ -189,18 +184,18 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className }: B
                             {item.headline}
                           </span>
                           <span className="gn-meta mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--ink-subtle)]">
-                            <span>热度 {Math.round(item.heatIndex)}</span>
-                            <span>· {item.platformCount} 平台 / {item.sourceCount} 源</span>
-                            {item.originLabel && <span>· 首发 {item.originLabel}</span>}
+                            <span>{t('modals.heat')}{' '}{Math.round(item.heatIndex)}</span>
+                            <span>· {item.platformCount}{' '}{t('pulse.platform')}{' '}{item.sourceCount}{' '}{t('channels.source')}</span>
+                            {item.originLabel && <span>{t('pulse.firstRelease')}{' '}{item.originLabel}</span>}
                             {item.lifecycleBadges.includes('new') && <span className="text-[var(--accent)]">NEW</span>}
                             {item.maxRankDelta > 0 && (
                               <span className="tabular-nums text-[var(--pine)]">↑{item.maxRankDelta}</span>
                             )}
                             {item.spreadMinutes != null && (
-                              <span className="tabular-nums">· 末棒 +{item.spreadMinutes}m</span>
+                              <span className="tabular-nums">{t('pulse.lastStick')}{item.spreadMinutes}m</span>
                             )}
                             {item.crossRegionLagMinutes != null && (
-                              <span className="tabular-nums">· 中外时差 {item.crossRegionLagMinutes}m</span>
+                              <span className="tabular-nums">{t('pulse.timeDifferenceBetweenChinaAnd')}{' '}{item.crossRegionLagMinutes}m</span>
                             )}
                           </span>
                         </span>

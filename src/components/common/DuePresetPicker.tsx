@@ -1,13 +1,15 @@
 import { useId, useMemo } from 'react'
 import { computeDueAtFromPreset, type ReviewDuePresetId } from '@/lib/review-queue'
 import { cn } from '@/lib/utils'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 const PRESETS: Array<{ id: ReviewDuePresetId; label: string }> = [
-  { id: '24h', label: '24 小时' },
-  { id: '72h', label: '72 小时' },
-  { id: '7d', label: '7 天' },
-  { id: '30d', label: '30 天' },
-  { id: 'custom', label: '自定义' },
+  { id: '24h', get label() { return tr('common.24Hours') } },
+  { id: '72h', get label() { return tr('common.72Hours') } },
+  { id: '7d', get label() { return tr('common.7Days') } },
+  { id: '30d', get label() { return tr('common.30Days') } },
+  { id: 'custom', get label() { return tr('common.customize') } },
 ]
 
 export function defaultCustomDueLocalValue(daysAhead = 3): string {
@@ -41,6 +43,7 @@ export function DuePresetPicker({
   onCustomValueChange: (next: string) => void
   compact?: boolean
 }) {
+  const { t } = useI18n()
   const inputId = useId()
   const valid = isDuePresetValid(preset, customValue)
   const minLocal = useMemo(() => {
@@ -54,10 +57,10 @@ export function DuePresetPicker({
   return (
     <div className={cn('space-y-1.5 overflow-visible', compact ? 'mt-2' : 'mt-2.5')}>
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <span className="gn-meta font-medium text-[var(--ink-muted)]">核验到期周期</span>
+        <span className="gn-meta font-medium text-[var(--ink-muted)]">{t('common.verificationExpirationCycle')}</span>
         <div
           role="group"
-          aria-label="核验到期周期"
+          aria-label={t('common.verificationExpirationCycle')}
           className="inline-flex flex-wrap items-center gap-0.5 rounded-[var(--r-sm)] bg-[var(--segment-track)] p-0.5"
         >
           {PRESETS.map((item) => {
@@ -84,9 +87,7 @@ export function DuePresetPicker({
 
       {preset === 'custom' && (
         <div className="flex items-center justify-end gap-2 overflow-visible">
-          <label htmlFor={inputId} className="gn-meta text-[var(--ink-subtle)]">
-            自定义到期时间
-          </label>
+          <label htmlFor={inputId} className="gn-meta text-[var(--ink-subtle)]">{t('common.customExpirationTime')}</label>
           <input
             id={inputId}
             aria-invalid={!valid}
@@ -99,7 +100,7 @@ export function DuePresetPicker({
           />
         </div>
       )}
-      {!valid && <p id={`${inputId}-error`} role="alert" className="gn-meta text-[var(--vermilion)]">请选择有效的到期时间</p>}
+      {!valid && <p id={`${inputId}-error`} role="alert" className="gn-meta text-[var(--vermilion)]">{t('common.pleaseSelectAValidExpiry')}</p>}
     </div>
   )
 }

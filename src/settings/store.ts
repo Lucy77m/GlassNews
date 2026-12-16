@@ -15,6 +15,7 @@ import {
   validateSettingsImportJson,
 } from './defaults'
 import type { SettingsSectionId, DesktopSettingsV1 as SettingsV1 } from './schema'
+import { tr } from '@/i18n/runtime'
 
 export type CredentialSummaryView = PlatformCredentialSummary
 
@@ -190,7 +191,7 @@ export async function hydrateSettingsStore(): Promise<void> {
       shortcutStatus: {
         activeAccelerator: activeShortcut ?? nextSettings.shortcuts.globalCapture,
         error: activeShortcut === ''
-          ? '当前桌面未能注册全局快捷键，仍可在应用内使用快速导入。'
+          ? tr('settings.theGlobalShortcutKeyCannot')
           : undefined,
       },
     }
@@ -198,7 +199,7 @@ export async function hydrateSettingsStore(): Promise<void> {
     if (shouldPersist) scheduleDiskPersist(nextSettings)
   } catch (error) {
     state = { ...state, hydrated: true, storageBackend: adapter.storageBackend }
-    reportSave('error', error instanceof Error ? error.message : '设置读取失败')
+    reportSave('error', error instanceof Error ? error.message : tr('settings.settingReadFailed'))
     emit()
   }
 }
@@ -337,7 +338,7 @@ export async function applyGlobalCaptureShortcut(
 ): Promise<{ ok: boolean; activeAccelerator: string; error?: string }> {
   const check = validateAccelerator(accelerator)
   if (!check.valid) {
-    const errMsg = check.reason ?? '快捷键格式无效'
+    const errMsg = check.reason ?? tr('settings.invalidShortcutKeyFormat')
     state = {
       ...state,
       shortcutStatus: { ...state.shortcutStatus, error: errMsg },

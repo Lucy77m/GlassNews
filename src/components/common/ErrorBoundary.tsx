@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { getPlatformAdapter } from '@/platform'
 import { ContentState } from './ContentState'
 import { EditorialButton } from './EditorialButton'
+import { tr } from '@/i18n/runtime'
 
 type ErrorBoundaryProps = {
   children: ReactNode
@@ -32,7 +33,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
-    console.error(`界面渲染失败${this.props.scope ? ` · ${this.props.scope}` : ''}`, error, info.componentStack)
+    console.error(`界面渲染失败${this.props.scope ? ` · ${this.props.scope}` : ''}`, error, info.componentStack) // i18n-exempt: developer console diagnostics
   }
 
   private reload = () => {
@@ -51,25 +52,21 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     const fallback = (
       <ContentState
-        title={this.props.scope ? `${this.props.scope}暂时无法显示` : '当前界面暂时无法显示'}
+        title={this.props.scope ? tr('common.isTemporarilyUnavailable', { scope: this.props.scope }) : tr('common.theCurrentInterfaceCannotBe')}
         error
         action={
           <>
-            <EditorialButton variant="primary" onClick={this.reload}>
-              重新载入应用
-            </EditorialButton>
+            <EditorialButton variant="primary" onClick={this.reload}>{tr('common.reloadApp')}</EditorialButton>
             {canCloseWindow && (
-              <EditorialButton variant="secondary" onClick={this.closeWindow}>
-                关闭窗口
-              </EditorialButton>
+              <EditorialButton variant="secondary" onClick={this.closeWindow}>{tr('common.closeWindow')}</EditorialButton>
             )}
           </>
         }
       >
-        <p>可以重新载入应用，或通过导航切换到其他视图。</p>
+        <p>{tr('common.youCanReloadTheApp')}</p>
         {this.state.message && (
           <details className="mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3">
-            <summary className="gn-meta cursor-pointer text-[var(--ink-muted)]">错误详情</summary>
+            <summary className="gn-meta cursor-pointer text-[var(--ink-muted)]">{tr('common.errorDetails')}</summary>
             <pre className="gn-meta mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words text-[var(--ink-subtle)]">
               {this.state.message}
               {this.state.stack ? `\n${this.state.stack}` : ''}

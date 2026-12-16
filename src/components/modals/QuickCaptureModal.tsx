@@ -17,6 +17,7 @@ import type { CapturePayload, CaptureTargetMode } from '@/lib/workspace-actions'
 import { DOMAIN_LABELS } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
 import { getLightGlassCardOptics, type PaperThemeId } from '@/styles/palette'
+import { useI18n } from '@/i18n/useI18n'
 
 export type CaptureSubmitPayload = CapturePayload
 
@@ -56,6 +57,8 @@ function CapturePanel({
   onClose,
   onSubmit,
 }: CapturePanelProps) {
+  const { t } = useI18n()
+  
   const cardRef = useRef<HTMLDivElement>(null)
   const compactCapture = isStandalone && getPlatformAdapter().desktop?.platform === 'linux'
   useDialogFocus(cardRef, onClose, !exiting)
@@ -95,9 +98,9 @@ function CapturePanel({
         setValue(clipText.trim())
         return
       }
-      setClipboardError('剪贴板中没有可导入的文本，请直接粘贴或输入。')
+      setClipboardError(t('modals.thereIsNoTextIn'))
     } catch {
-      setClipboardError('无法读取剪贴板，请使用 Ctrl+V 粘贴素材。')
+      setClipboardError(t('modals.unableToReadClipboardPlease'))
     }
   }
 
@@ -143,10 +146,10 @@ function CapturePanel({
       setValue('')
       setNewHeadline('')
       if (outcome && outcome.notified === false) {
-        setSubmitNotice('素材已保存，但未能通知主窗口；请在主窗口刷新查看，无需重复提交。')
+        setSubmitNotice(t('modals.theMaterialHasBeenSaved'))
       }
     }catch(error){
-      setSubmitError(error instanceof Error ? error.message : '提交失败，请检查后重试')
+      setSubmitError(error instanceof Error ? error.message : t('modals.submissionFailedPleaseCheckAnd'))
     }finally{setSubmitting(false)}
   }
 
@@ -177,16 +180,16 @@ function CapturePanel({
           <div>
             <div className="gn-meta flex items-center gap-2 font-medium text-[var(--ink-muted)]">
               <GlassNewsMark size={15} />
-              <span>导入素材</span>
+              <span>{t('modals.importMaterial')}</span>
             </div>
             <h2 className={cn('font-editorial mt-2 font-semibold text-[var(--ink)]', compactCapture ? 'text-lg' : 'gn-section-title')}>
-              {compactCapture ? '粘贴链接或摘录，保存到议题库' : '粘贴文章链接或讨论摘录，写入议题库并对比分析'}
+              {compactCapture ? t('modals.pasteLinkOrExcerptAnd') : t('modals.pasteTheArticleLinkOr')}
             </h2>
           </div>
 
           <button
             type="button"
-            aria-label="关闭导入素材"
+            aria-label={t('modals.closeImportedMaterial')}
             onClick={closePanel}
             className="app-no-drag gn-icon-btn size-8"
           >
@@ -206,9 +209,9 @@ function CapturePanel({
           {compactCapture && clipboardAlert}
           <div className="space-y-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)]/85 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="gn-meta font-medium text-[var(--ink-muted)]">写入目标</span>
+            <span className="gn-meta font-medium text-[var(--ink-muted)]">{t('modals.writeTarget')}</span>
             <SegmentedControl<CaptureTargetMode>
-              ariaLabel="导入写入目标"
+              ariaLabel={t('modals.importWriteTarget')}
               compact
               value={targetMode}
               onChange={(next) => {
@@ -218,17 +221,17 @@ function CapturePanel({
               options={
                 clusters.length > 0
                   ? [
-                      { value: 'existing', label: '追加到已有热点' },
-                      { value: 'new', label: '新建本地热点' },
+                      { value: 'existing', label: t('modals.appendToExistingHotspot') },
+                      { value: 'new', label: t('modals.createANewLocalHotspot') },
                     ]
-                  : [{ value: 'new', label: '新建本地热点' }]
+                  : [{ value: 'new', label: t('modals.createANewLocalHotspot') }]
               }
             />
           </div>
 
           {targetMode === 'existing' ? (
             <select
-              aria-label="选择目标议题"
+              aria-label={t('modals.selectTargetIssue')}
               value={selectedClusterId}
               onChange={(event) => setSelectedClusterId(event.target.value)}
               className="gn-input gn-caption h-9 w-full cursor-pointer font-medium"
@@ -243,14 +246,14 @@ function CapturePanel({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_140px]">
               <input
                 type="text"
-                aria-label="新议题标题"
+                aria-label={t('modals.newIssueTitle')}
                 value={newHeadline}
                 onChange={(event) => setNewHeadline(event.target.value)}
-                placeholder="新议题标题（留空则自动根据正文提炼）"
+                placeholder={t('modals.newTopicTitleLeaveIt')}
                 className="gn-input gn-caption h-9 w-full"
               />
               <select
-                aria-label="新议题领域"
+                aria-label={t('modals.newTopicArea')}
                 value={domainTheme}
                 onChange={(event) => setDomainTheme(event.target.value as TopicDomainTheme)}
                 className="gn-input gn-caption h-9 w-full cursor-pointer"
@@ -266,10 +269,10 @@ function CapturePanel({
 
         <textarea
           data-autofocus
-          aria-label="输入或粘贴链接与讨论摘录"
+          aria-label={t('modals.typeOrPasteLinksAnd')}
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="粘贴网页链接或文本摘录，保存为参考信源或生成多方研判与趋势推演…"
+          placeholder={t('modals.pasteWebLinksOrText')}
           className={
             isStandalone
               ? 'gn-input gn-body mt-3 min-h-[96px] w-full resize-y rounded-[var(--r-md)] p-3.5'
@@ -283,21 +286,17 @@ function CapturePanel({
             size="sm"
             icon={<Link2 size={13} />}
             onClick={() => setValue('https://demo.invalid/demo-source')}
-          >
-            填入演示占位链接
-          </EditorialButton>
+          >{t('modals.fillInTheDemoPlaceholder')}</EditorialButton>
 
           <EditorialButton
             variant="secondary"
             size="sm"
             icon={<Clipboard size={13} />}
             onClick={() => void handlePasteClipboard()}
-          >
-            读取剪贴板
-          </EditorialButton>
+          >{t('modals.readClipboard')}</EditorialButton>
 
           <span className="gn-meta ml-auto flex items-center gap-1.5 text-[var(--ink-muted)]">
-            <span>快捷键</span>
+            <span>{t('section.shortcuts')}</span>
             <kbd className="gn-kbd">{captureShortcutLabel}</kbd>
           </span>
         </div>
@@ -306,7 +305,7 @@ function CapturePanel({
           <div className="gn-caption mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-[var(--ink)]">
             <span className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)]">
               <Languages size={14} />
-              <span>已识别为{formatDetectedLanguageLabel(detectedForeignLang)}素材</span>
+              <span>{t('modals.recognizedAs')}{formatDetectedLanguageLabel(detectedForeignLang)}{t('modals.material')}</span>
             </span>
             <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink)]">
               <input
@@ -315,10 +314,8 @@ function CapturePanel({
                 onChange={(e) => setTranslateImmediately(e.target.checked)}
                 className="accent-[var(--accent)]"
               />
-              <span>
-                保存后立即翻译
-                {!translationEngineReady && (
-                  <span className="gn-meta ml-1 text-[var(--ink-muted)]">（需先配置密钥或 Ollama）</span>
+              <span>{t('modals.translateImmediatelyAfterSaving')}{!translationEngineReady && (
+                  <span className="gn-meta ml-1 text-[var(--ink-muted)]">{t('modals.keyOrOllamaNeedsTo')}</span>
                 )}
               </span>
             </label>
@@ -328,8 +325,7 @@ function CapturePanel({
 
         {submitError && (
           <p role="alert" className={cn('gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--vermilion)] bg-[var(--surface)] px-3 py-2 text-[var(--vermilion)]', compactCapture && 'max-h-14 shrink-0 overflow-y-auto')}>
-            {submitError}（输入已保留，可直接修改后重试）
-          </p>
+            {submitError}{t('modals.theInputHasBeenReserved')}</p>
         )}
 
         {submitNotice && (
@@ -339,9 +335,7 @@ function CapturePanel({
         )}
 
         <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--rule)]', compactCapture ? 'mt-3 pt-3' : 'mt-5 pt-4')}>
-          <EditorialButton variant="ghost" size={compactCapture ? 'sm' : 'md'} onClick={closePanel}>
-            取消
-          </EditorialButton>
+          <EditorialButton variant="ghost" size={compactCapture ? 'sm' : 'md'} onClick={closePanel}>{t('common.cancel')}</EditorialButton>
 
           <EditorialButton
             variant={compactCapture ? 'primary' : 'secondary'}
@@ -349,9 +343,7 @@ function CapturePanel({
             disabled={submitting||!value.trim()}
             icon={<BookmarkPlus size={14} />}
             onClick={() => submitWithAction('save')}
-          >
-            仅保存到本地并更新变化
-          </EditorialButton>
+          >{t('modals.onlySaveLocallyAndUpdate')}</EditorialButton>
 
           <EditorialButton
             variant={compactCapture ? 'ghost' : 'secondary'}
@@ -359,9 +351,7 @@ function CapturePanel({
             disabled={submitting||!value.trim()}
             icon={<Layers3 size={14} />}
             onClick={() => submitWithAction('swarm')}
-          >
-            直接推演趋势
-          </EditorialButton>
+          >{t('modals.directlyDeduceTrends')}</EditorialButton>
 
           <GlassButton
             size="sm"
@@ -371,9 +361,7 @@ function CapturePanel({
             onClick={() => submitWithAction('debate')}
             disabled={submitting||!value.trim()}
             className="bg-[var(--accent)] text-[var(--surface)]"
-          >
-            开始多方研判
-          </GlassButton>
+          >{t('modals.beginToStudyAndJudge')}</GlassButton>
         </div>
       </GlassCard>
     </div>
@@ -401,6 +389,8 @@ export function QuickCaptureModal({
   onClose: () => void
   onSubmit: CaptureSubmitHandler
 }) {
+  const { t } = useI18n()
+  
   return (
     <div
       className={cn(
@@ -410,7 +400,7 @@ export function QuickCaptureModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="导入素材"
+      aria-label={t('modals.importMaterial')}
     >
       <div onClick={(event) => event.stopPropagation()}>
         <CapturePanel

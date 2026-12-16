@@ -1,4 +1,6 @@
 import { useId, useState, type PointerEvent } from 'react'
+import { useI18n } from '@/i18n/useI18n'
+import { tr } from '@/i18n/runtime'
 
 type AreaSparklineProps = {
   values: number[]
@@ -39,9 +41,10 @@ export function AreaSparkline({
   showHeader = false,
   compact = false,
   ceiling = 105,
-  metric = '热度',
+  metric = tr('modals.heat'),
   idSuffix,
 }: AreaSparklineProps) {
+  const { t } = useI18n()
   const reactId = useId().replace(/:/g, '')
   const gradientId = `spark-fill-${idSuffix}-${reactId}`
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
@@ -53,17 +56,15 @@ export function AreaSparkline({
       <div className="w-full" style={{ height }}>
         {showHeader && (
           <div className="gn-meta mb-1.5 flex items-center justify-between text-[var(--ink-subtle)]">
-            <span>近 24 小时讨论热度</span>
-            <span data-testid="sparkline-readout">暂无足够数据</span>
+            <span>{t('common.discussionPopularityInThePast')}</span>
+            <span data-testid="sparkline-readout">{t('common.notEnoughDataYet')}</span>
           </div>
         )}
         <div
           className="flex h-full min-h-[40px] items-center justify-center rounded-[var(--r-sm)] border border-dashed border-[var(--rule)] px-3 text-center gn-meta text-[var(--ink-subtle)]"
           role="img"
-          aria-label={metric + '趋势暂无足够数据'}
-        >
-          暂无足够数据绘制趋势（至少需要 2 个数据点）
-        </div>
+          aria-label={metric + t('common.trendDoesNotHaveEnough')}
+        >{t('common.notEnoughDataToPlot')}</div>
       </div>
     )
   }
@@ -124,18 +125,17 @@ export function AreaSparkline({
     <div className="w-full">
       {showHeader && (
         <div className="gn-meta mb-1.5 flex items-center justify-between text-[var(--ink-subtle)] tabular-nums">
-          <span>近 24 小时讨论热度</span>
+          <span>{t('common.discussionPopularityInThePast')}</span>
           <span data-testid="sparkline-readout">
             {hoveredPoint ? (
               <>
-                {hoveredHoursAgo === 0 ? '当前' : `${hoveredHoursAgo} 小时前`} · 热度{' '}
+                {hoveredHoursAgo === 0 ? t('common.current') : t('common.hoursAgo', { hoveredHoursAgo })}{' '}{t('common.popularity')}{' '}
                 <strong className="font-semibold text-[var(--accent)]">
                   {Math.round(hoveredPoint.val)}
                 </strong>
               </>
             ) : (
-              <>
-                峰值 <strong className="font-semibold text-[var(--ink)]">{Math.round(maxVal)}</strong> · 当前{' '}
+              <>{t('common.peak')}{' '}<strong className="font-semibold text-[var(--ink)]">{Math.round(maxVal)}</strong>{' '}{t('common.current2')}{' '}
                 <strong className="font-semibold text-[var(--ink)]">{Math.round(lastPoint.val)}</strong>
               </>
             )}

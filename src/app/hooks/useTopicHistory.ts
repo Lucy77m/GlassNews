@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { BackendSnapshotRecord, BackendChangeRecord } from '@/contracts/backend'
 import { getPlatformAdapter } from '@/platform'
 import { showToast } from '@/lib/toast-store'
+import { useI18n } from '@/i18n/useI18n'
 
 /**
  * 读取当前专题或关注列表的快照与变化记录。
@@ -15,6 +16,8 @@ export function useTopicHistory(
   watchedTopicIds: string[] = [],
   syncRevision: number | string = 0,
 ) {
+  const { t } = useI18n()
+  
   const [backendSnapshots, setSnapshots] = useState<BackendSnapshotRecord[]>([])
   const [backendChanges, setChanges] = useState<BackendChangeRecord[]>([])
   const watchedIdsKey = [...watchedTopicIds].sort().join(',')
@@ -43,7 +46,7 @@ export function useTopicHistory(
         setChanges(changes)
       })
       .catch(() => {
-        if (active) showToast('未能载入专题历史，保留上次记录')
+        if (active) showToast(t('common.failedToLoadTopicHistory'))
       })
     return () => {
       active = false

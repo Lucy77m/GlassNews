@@ -2,8 +2,10 @@ import { useState } from 'react'
 import type { PredictionCapsule } from '@/contracts/glassnews'
 import { useContainerWidth } from '@/lib/use-container-width'
 import { computeCalibration } from '@/lib/calibration'
+import { useI18n } from '@/i18n/useI18n'
 
 export function CalibrationDiagram({ capsules }: { capsules: PredictionCapsule[] }) {
+  const { t } = useI18n()
   const { containerRef, width } = useContainerWidth<HTMLDivElement>(300, 180)
   const [activeBucketLabel, setActiveBucketLabel] = useState<string | null>(null)
   const { buckets, includedCount, excludedCount } = computeCalibration(capsules)
@@ -31,16 +33,14 @@ export function CalibrationDiagram({ capsules }: { capsules: PredictionCapsule[]
   return (
     <div className="px-6 py-4">
       <div className="gn-meta flex items-center justify-between gap-2">
-        <h2 className="font-semibold text-[var(--ink)]">置信度校准</h2>
+        <h2 className="font-semibold text-[var(--ink)]">{t('aiDesk.confidenceCalibration')}</h2>
         <span data-testid="calibration-readout" className="text-[var(--ink-subtle)] tabular-nums">
           {focusedBucket ? (
-            <>
-              区间 <strong className="font-semibold text-[var(--ink)]">{focusedBucket.label}</strong> · 实际符合{' '}
+            <>{t('aiDesk.interval')}{' '}<strong className="font-semibold text-[var(--ink)]">{focusedBucket.label}</strong>{' '}{t('aiDesk.actualCompliance')}{' '}
               <strong className="font-semibold text-[var(--accent)]">{focusedBucket.actual}%</strong>（
-              {focusedBucket.count} 条）
-            </>
+              {focusedBucket.count}{' '}{t('aiDesk.strip')}</>
           ) : (
-            `可校准 ${includedCount} 条 · 缺少有效置信度 ${excludedCount} 条`
+            t('aiDesk.calibratedItemsMissingValidConfidence', { includedCount, excludedCount })
           )}
         </span>
       </div>
@@ -52,7 +52,7 @@ export function CalibrationDiagram({ capsules }: { capsules: PredictionCapsule[]
           viewBox={`0 0 ${width} ${h}`}
           className="block w-full overflow-visible"
           role="group"
-          aria-label="置信度校准图：比较预测置信区间与实际符合率"
+          aria-label={t('aiDesk.confidenceCalibrationPlotComparingPredicted')}
         >
           {[0, 50, 100].map((v) => (
             <g key={`y-${v}`}>
@@ -151,7 +151,7 @@ export function CalibrationDiagram({ capsules }: { capsules: PredictionCapsule[]
                 key={b.label}
                 tabIndex={0}
                 role="img"
-                aria-label={`置信区间 ${b.label}，实际符合 ${b.actual}%（${b.count} 条）`}
+                aria-label={t('aiDesk.confidenceIntervalActualAgreementItems', { label: b.label, actual: b.actual, count: b.count })}
                 onMouseEnter={() => setActiveBucketLabel(b.label)}
                 onMouseLeave={() => setActiveBucketLabel((prev) => (prev === b.label ? null : prev))}
                 onFocus={() => setActiveBucketLabel(b.label)}
@@ -175,16 +175,14 @@ export function CalibrationDiagram({ capsules }: { capsules: PredictionCapsule[]
                   stroke="var(--sheet)"
                   strokeWidth="1.6"
                 >
-                  <title>{`置信区间 ${b.label}：实际符合 ${b.actual}%（${b.count} 条）`}</title>
+                  <title>{t('aiDesk.confidenceIntervalItems', { label: b.label, actual: b.actual, count: b.count })}</title>
                 </circle>
               </g>
             )
           })}
         </svg>
         {activeBuckets.length === 0 && (
-          <p className="gn-meta mt-1 text-center text-[var(--ink-subtle)]" role="status">
-            暂无带有效置信度的已核验预测，校准曲线将在积累数据后显示
-          </p>
+          <p className="gn-meta mt-1 text-center text-[var(--ink-subtle)]" role="status">{t('aiDesk.thereAreCurrentlyNoVerified')}</p>
         )}
       </div>
     </div>

@@ -7,6 +7,7 @@ import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { type RssPreset } from '@/settings/schema'
 import { EditorialToggle } from '../../controls/EditorialToggle'
 import { SourceHealthDetails, sourceUrlKey } from './SourceHealthCheckupPanel'
+import { useI18n } from '@/i18n/useI18n'
 
 export function RssPresetPanel({
   ariaLabel,
@@ -35,6 +36,7 @@ export function RssPresetPanel({
   onProbe?: (url: string) => void
   probing: boolean
 }) {
+  const { t } = useI18n()
   const [labelDraft, setLabelDraft] = useState('')
   const [urlDraft, setUrlDraft] = useState('')
   const [categoryDraft, setCategoryDraft] = useState<Exclude<TopicCategory, 'all'>>('ai')
@@ -57,8 +59,7 @@ export function RssPresetPanel({
         <div className="flex items-center gap-2">
           <Globe2 size={14} className="text-[var(--ink-muted)]" aria-hidden />
           <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">
-            {title}（{presets.filter((p) => p.enabled).length}/{presets.length} 启用）
-          </h2>
+            {title}（{presets.filter((p) => p.enabled).length}/{presets.length}{' '}{t('settings.enabled2')}</h2>
         </div>
         <EditorialButton
           variant="ghost"
@@ -68,15 +69,13 @@ export function RssPresetPanel({
             setError(null)
             onReset()
           }}
-        >
-          恢复默认预设
-        </EditorialButton>
+        >{t('settings.restoreDefaultPreset')}</EditorialButton>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
           type="text"
-          aria-label={`${ariaLabel}-媒体名称`}
+          aria-label={t('settings.mediaName', { ariaLabel })}
           value={labelDraft}
           onChange={(e) => setLabelDraft(e.target.value)}
           placeholder={namePlaceholder}
@@ -84,7 +83,7 @@ export function RssPresetPanel({
         />
         <input
           type="url"
-          aria-label={`${ariaLabel}-RSS地址`}
+          aria-label={t('settings.rssAddress', { ariaLabel })}
           value={urlDraft}
           onChange={(e) => setUrlDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -94,22 +93,20 @@ export function RssPresetPanel({
           className="gn-input gn-meta h-8 min-w-[200px] flex-1 font-mono"
         />
         <select
-          aria-label={`${ariaLabel}-默认分类`}
+          aria-label={t('settings.defaultClassification', { ariaLabel })}
           value={categoryDraft}
           onChange={(e) => setCategoryDraft(e.target.value as Exclude<TopicCategory, 'all'>)}
           className="gn-input gn-meta h-8 w-28"
         >
-          <option value="ai">AI 圈</option>
-          <option value="tech">科技与数码</option>
-          <option value="finance">财经快讯</option>
-          <option value="society">社会与民生</option>
-          <option value="culture">文娱与社区</option>
-          <option value="sports">体育</option>
-          <option value="hot">综合热榜</option>
+          <option value="ai">{t('settings.aiCircle')}</option>
+          <option value="tech">{t('settings.technologyAndDigital')}</option>
+          <option value="finance">{t('settings.financialNews')}</option>
+          <option value="society">{t('settings.societyAndPeopleSLivelihood')}</option>
+          <option value="culture">{t('settings.entertainmentAndCommunity')}</option>
+          <option value="sports">{t('settings.physicalEducation')}</option>
+          <option value="hot">{t('settings.comprehensiveHotList')}</option>
         </select>
-        <EditorialButton variant="secondary" size="sm" icon={<Plus size={13} />} onClick={handleAdd}>
-          添加预设
-        </EditorialButton>
+        <EditorialButton variant="secondary" size="sm" icon={<Plus size={13} />} onClick={handleAdd}>{t('settings.addPreset')}</EditorialButton>
       </div>
       {error && (
         <div role="alert" className="gn-meta mt-1.5 text-[var(--vermilion)]">
@@ -140,12 +137,10 @@ export function RssPresetPanel({
                   </div>
                   <SourceHealthDetails status={status} />
                   {status?.lastError ? (
-                    <div className="gn-meta mt-0.5 text-[var(--vermilion)]">
-                      同步异常 · {status.lastError}
+                    <div className="gn-meta mt-0.5 text-[var(--vermilion)]">{t('settings.synchronizationException')}{' '}{status.lastError}
                     </div>
                   ) : status?.lastSyncedAt ? (
-                    <div className="gn-meta mt-0.5 text-[var(--ink-subtle)] tabular-nums">
-                      更新于{' '}
+                    <div className="gn-meta mt-0.5 text-[var(--ink-subtle)] tabular-nums">{t('settings.updatedOn')}{' '}
                       {new Date(status.lastSyncedAt).toLocaleTimeString('zh-CN', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -156,20 +151,18 @@ export function RssPresetPanel({
                 <div className="flex shrink-0 items-center gap-2 overflow-visible">
                   {onProbe && (
                     <EditorialButton variant="ghost" size="sm" disabled={probing}
-                      aria-label={'测速 ' + preset.label} onClick={() => onProbe(preset.url)}>测速</EditorialButton>
+                      aria-label={t('settings.speedTest') + preset.label} onClick={() => onProbe(preset.url)}>{t('settings.speedTest2')}</EditorialButton>
                   )}
                   <EditorialButton
                     variant="ghost"
                     size="sm"
-                    aria-label={`删除预设 ${preset.label}`}
+                    aria-label={t('settings.deletePreset', { label: preset.label })}
                     icon={<Trash2 size={13} />}
                     onClick={() => onRemove(preset.id)}
                     className="hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion)]"
-                  >
-                    删除
-                  </EditorialButton>
+                  >{t('settings.delete')}</EditorialButton>
                   <EditorialToggle
-                    ariaLabel={`启用 ${preset.label}`}
+                    ariaLabel={t('settings.enable3', { label: preset.label })}
                     checked={preset.enabled}
                     onChange={(v) => onToggle(preset.id, v)}
                   />

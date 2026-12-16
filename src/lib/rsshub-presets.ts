@@ -1,3 +1,6 @@
+
+import { tr } from '@/i18n/runtime'
+
 export interface RsshubRouteTemplate {
   id: string
   label: string
@@ -10,10 +13,10 @@ export interface RsshubRouteTemplate {
 export const RSSHUB_ROUTE_TEMPLATES: RsshubRouteTemplate[] = [
   {
     id: 'twitter-user',
-    label: 'X (Twitter) 账号',
+    get label() { return tr('common.xTwitterAccount') },
     routeTemplate: '/twitter/user/{param}',
-    placeholder: 'OpenAI 或 AnthropicAI',
-    hint: '填入 X 用户名（不含 @），适合追踪海外 AI 实验室与研究者动态',
+    get placeholder() { return tr('common.openaiOrAnthropicai') },
+    get hint() { return tr('common.enterTheXUsernameExcluding') },
     quickSamples: [
       { label: 'OpenAI', param: 'OpenAI' },
       { label: 'AnthropicAI', param: 'AnthropicAI' },
@@ -24,17 +27,17 @@ export const RSSHUB_ROUTE_TEMPLATES: RsshubRouteTemplate[] = [
   },
   {
     id: 'bilibili-user',
-    label: 'B站 UP 主视频',
+    get label() { return tr('common.stationBUpMainVideo') },
     routeTemplate: '/bilibili/user/video/{param}',
-    placeholder: 'UP 主 UID（纯数字）',
-    hint: '填入 B 站空间 URL 中的数字 UID',
+    get placeholder() { return tr('common.upPrimaryUidPureNumeric') },
+    get hint() { return tr('common.fillInTheNumericUid') },
   },
   {
     id: 'github-release',
     label: 'GitHub Release',
     routeTemplate: '/github/release/{param}',
-    placeholder: 'owner/repo，如 openai/codex',
-    hint: '填入仓库路径 owner/repo，订阅版本发布',
+    get placeholder() { return tr('common.ownerRepoSuchAsOpenai') },
+    get hint() { return tr('common.fillInTheWarehousePath') },
     quickSamples: [
       { label: 'ollama/ollama', param: 'ollama/ollama' },
       { label: 'vllm-project/vllm', param: 'vllm-project/vllm' },
@@ -42,32 +45,32 @@ export const RSSHUB_ROUTE_TEMPLATES: RsshubRouteTemplate[] = [
   },
   {
     id: 'reddit',
-    label: 'Reddit · 文娱、音乐与体育',
+    get label() { return tr('common.redditEntertainmentMusicSports') },
     routeTemplate: '/reddit/subreddit/{param}',
     placeholder: 'hiphopheads',
-    hint: '使用自备 RSSHub 实例，部分网络会限流或拒绝访问',
+    get hint() { return tr('common.whenUsingYourOwnRsshub') },
     quickSamples: ['popculturechat', 'hiphopheads', 'Music', 'movies', 'entertainment', 'nba', 'soccer', 'technology', 'worldnews'].map(param => ({ label: 'r/' + param, param })),
   },
   {
     id: 'youtube',
-    label: 'YouTube · 频道',
+    get label() { return tr('common.youtubeChannel') },
     routeTemplate: '/youtube/channel/{param}',
-    placeholder: 'UC 开头的频道 ID',
-    hint: '例如 UCBR8-60-B28hp2BmDPdntcQ',
+    get placeholder() { return tr('common.channelIdStartingWithUc') },
+    get hint() { return tr('common.forExampleUcbr860B28hp2bmdpdntcq') },
   },
   {
     id: 'douban',
-    label: '豆瓣 · 小组',
+    get label() { return tr('common.doubanGroup') },
     routeTemplate: '/douban/group/{param}',
-    placeholder: '小组 ID',
-    hint: '例如 25030，仅限公开内容',
+    get placeholder() { return tr('common.teamId') },
+    get hint() { return tr('common.example25030PublicContentOnly') },
   },
   {
     id: 'custom-path',
-    label: '自定义 RSSHub 路径',
+    get label() { return tr('common.customRsshubPath') },
     routeTemplate: '/{param}',
-    placeholder: '如 zhihu/hot 或 cls/telegraph',
-    hint: '直接填入外部 RSSHub 路由路径',
+    get placeholder() { return tr('common.suchAsZhihuHotOr') },
+    get hint() { return tr('common.directlyFillInTheExternal') },
   },
 ]
 

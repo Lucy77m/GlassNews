@@ -4,6 +4,7 @@ import type { DebateSession, TopicCluster } from '@/contracts/glassnews'
 import { debateSessionFromResult, debateSessionFromRun, mergeDebateRunsForTopic } from '@/lib/debate-session'
 import { getPlatformAdapter } from '@/platform'
 import { useDesktopSettings } from '@/settings/store'
+import { useI18n } from '@/i18n/useI18n'
 
 type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
 
@@ -11,6 +12,8 @@ export function useDebateRunner({ settings, activeCluster }: {
   settings: DesktopSettings
   activeCluster: TopicCluster | null
 }) {
+  const { t } = useI18n()
+  
   const [backendDebates, setBackendDebates] = useState<Record<string, DebateSession>>({})
   const [backendDebateRuns, setBackendDebateRuns] = useState<BackendDebateRun[]>([])
   const [states,setStates]=useState<Record<string,{busy?:boolean;error?:string}>>({})
@@ -51,13 +54,13 @@ export function useDebateRunner({ settings, activeCluster }: {
     const setDebateError=(error?:string)=>patch({error})
     const setDebateRunning=(busy:boolean)=>patch({busy})
     if (!activeCluster) {
-      setDebateError('当前暂无可研判的热点专题')
+      setDebateError(t('common.thereAreCurrentlyNoHot'))
       return
     }
     const providerSlot = settings.byok.slots.fastDebateModel
     const provider = settings.byok.providers.find((item) => item.id === providerSlot.providerId)
     if (!provider || !provider.enabled) {
-      setDebateError('请先在「设置 → 模型配置」启用多方研判模型')
+      setDebateError(t('common.pleaseFirstEnableTheMulti'))
       return
     }
     const clusterId = activeCluster.id
@@ -79,7 +82,7 @@ export function useDebateRunner({ settings, activeCluster }: {
       })
       if (!isCurrent()) return
       if (!result.ok) {
-        setDebateError(result.error ?? '研判请求失败')
+        setDebateError(result.error ?? t('common.researchAndJudgmentRequestFailed'))
       } else {
         applyBackendDebate(result)
       }
@@ -87,7 +90,7 @@ export function useDebateRunner({ settings, activeCluster }: {
       if (isCurrent()) mergeBackendDebateRuns(clusterId, runs)
     } catch (error) {
       if (isCurrent()) {
-        setDebateError(error instanceof Error ? error.message : '研判请求失败')
+        setDebateError(error instanceof Error ? error.message : t('common.researchAndJudgmentRequestFailed'))
       }
     } finally {
       if (isCurrent()) {

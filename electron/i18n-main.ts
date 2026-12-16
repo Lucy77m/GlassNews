@@ -29,6 +29,16 @@ export type MainI18nKey =
   | 'menu.zoom'
   | 'menu.close'
   | 'menu.toggleFullScreen'
+  | 'notify.trayHintTitle'
+  | 'notify.trayHintBody'
+  | 'notify.dueReviewBody'
+  | 'notify.briefingTitle'
+  | 'capture.shortcutEmpty'
+  | 'capture.shortcutOccupied'
+  | 'capture.shortcutFailed'
+  | 'flush.saveFailed'
+  | 'flush.dialogTitle'
+  | 'flush.dialogBody'
 
 type MainMessages = Record<MainI18nKey, string>
 
@@ -60,6 +70,16 @@ const zh: MainMessages = {
   'menu.zoom': '缩放',
   'menu.close': '关闭窗口',
   'menu.toggleFullScreen': '切换全屏',
+  'notify.trayHintTitle': 'GlassNews 已最小化到托盘',
+  'notify.trayHintBody': '后台定时同步仍会继续运行，点击托盘图标可随时恢复窗口。',
+  'notify.dueReviewBody': '有到期预测需要复盘',
+  'notify.briefingTitle': '今日速览',
+  'capture.shortcutEmpty': '快捷键不能为空',
+  'capture.shortcutOccupied': '该快捷键已被系统或其他应用占用，已恢复原快捷键',
+  'capture.shortcutFailed': '系统未能注册全局快捷键，仍可在应用内使用快速导入。',
+  'flush.saveFailed': '保存失败，请重试后再退出或恢复',
+  'flush.dialogTitle': '无法保存工作台',
+  'flush.dialogBody': '请检查存储空间，重试保存后再退出。',
 }
 
 const en: MainMessages = {
@@ -90,6 +110,16 @@ const en: MainMessages = {
   'menu.zoom': 'Zoom',
   'menu.close': 'Close Window',
   'menu.toggleFullScreen': 'Toggle Full Screen',
+  'notify.trayHintTitle': 'GlassNews is minimized to the tray',
+  'notify.trayHintBody': 'Background sync keeps running. Click the tray icon to restore the window anytime.',
+  'notify.dueReviewBody': 'A prediction is due for review',
+  'notify.briefingTitle': "Today's Briefing",
+  'capture.shortcutEmpty': 'Shortcut cannot be empty',
+  'capture.shortcutOccupied': 'This shortcut is already used by the system or another app. The previous shortcut was restored.',
+  'capture.shortcutFailed': 'The system could not register the global shortcut. Quick capture is still available inside the app.',
+  'flush.saveFailed': 'Save failed. Please retry before exiting or recovering.',
+  'flush.dialogTitle': 'Unable to save workspace',
+  'flush.dialogBody': 'Please check available storage and retry saving before exiting.',
 }
 
 const ja: MainMessages = {
@@ -120,6 +150,16 @@ const ja: MainMessages = {
   'menu.zoom': '拡大 / 縮小',
   'menu.close': 'ウインドウを閉じる',
   'menu.toggleFullScreen': 'フルスクリーン切替',
+  'notify.trayHintTitle': 'GlassNews をトレイに最小化しました',
+  'notify.trayHintBody': 'バックグラウンド同期は引き続き実行されます。トレイアイコンをクリックすると、いつでもウィンドウを復元できます。',
+  'notify.dueReviewBody': '復盤が必要な予測があります',
+  'notify.briefingTitle': '今日のダイジェスト',
+  'capture.shortcutEmpty': 'ショートカットは空にできません',
+  'capture.shortcutOccupied': 'このショートカットはシステムまたは他のアプリで使用されています。元のショートカットに戻しました。',
+  'capture.shortcutFailed': 'グローバルショートカットを登録できませんでした。クイック取り込みはアプリ内で引き続き利用できます。',
+  'flush.saveFailed': '保存に失敗しました。終了または復元する前にもう一度お試しください。',
+  'flush.dialogTitle': 'ワークスペースを保存できません',
+  'flush.dialogBody': 'ストレージの空き容量を確認し、保存を再試行してから終了してください。',
 }
 
 const ko: MainMessages = {
@@ -150,6 +190,16 @@ const ko: MainMessages = {
   'menu.zoom': '확대/축소',
   'menu.close': '윈도우 닫기',
   'menu.toggleFullScreen': '전체 화면 전환',
+  'notify.trayHintTitle': 'GlassNews가 트레이로 최소화되었습니다',
+  'notify.trayHintBody': '백그라운드 동기화는 계속 실행됩니다. 트레이 아이콘을 클릭하면 언제든지 창을 복원할 수 있습니다.',
+  'notify.dueReviewBody': '복기를 기다리는 예측이 있습니다',
+  'notify.briefingTitle': '오늘의 브리핑',
+  'capture.shortcutEmpty': '단축키는 비워 둘 수 없습니다',
+  'capture.shortcutOccupied': '이 단축키는 시스템 또는 다른 앱에서 사용 중입니다. 이전 단축키로 복원했습니다.',
+  'capture.shortcutFailed': '시스템 전역 단축키를 등록하지 못했습니다. 빠른 캡처는 앱 내에서 계속 사용할 수 있습니다.',
+  'flush.saveFailed': '저장하지 못했습니다. 종료하거나 복원하기 전에 다시 시도하세요.',
+  'flush.dialogTitle': '워크스페이스를 저장할 수 없습니다',
+  'flush.dialogBody': '저장 공간을 확인한 뒤 다시 저장하고 종료하세요.',
 }
 
 const MAIN_BUNDLES: Record<UiLocale, MainMessages> = {

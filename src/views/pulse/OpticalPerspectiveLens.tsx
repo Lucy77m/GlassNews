@@ -13,20 +13,22 @@ import { shouldAutoTranslate, collectClusterTranslatableUnits, translateClusterF
 import { cn } from '@/lib/utils'
 import type { PlatformCredentialSummary } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 export type LensMode = 'dual' | 'cn' | 'en' | 'facts'
 
 const BILINGUAL_LENS_OPTIONS = [
-  { value: 'dual' as const, label: '双语对照' },
-  { value: 'cn' as const, label: '中文观点' },
-  { value: 'en' as const, label: '英文观点' },
-  { value: 'facts' as const, label: '信源原文' },
+  { value: 'dual' as const, get label() { return tr('reader.bilingual') } },
+  { value: 'cn' as const, get label() { return tr('settings.chinesePerspective2') } },
+  { value: 'en' as const, get label() { return tr('settings.englishPointOfView') } },
+  { value: 'facts' as const, get label() { return tr('settings.sourceText') } },
 ]
 
 const DOMESTIC_LENS_OPTIONS = [
-  { value: 'dual' as const, label: '多源脉络' },
-  { value: 'cn' as const, label: '平台分布' },
-  { value: 'facts' as const, label: '信源原文' },
+  { value: 'dual' as const, get label() { return tr('pulse.multipleSources') } },
+  { value: 'cn' as const, get label() { return tr('pulse.platformDistribution') } },
+  { value: 'facts' as const, get label() { return tr('settings.sourceText') } },
 ]
 
 function isTranslationEngineReady(
@@ -70,6 +72,8 @@ export function OpticalPerspectiveLens({
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
 }) {
+  const { t } = useI18n()
+  
   const hasForeignContent = collectClusterTranslatableUnits(cluster, settings.translation.targetLang).length > 0
   const hasBilingual = cluster.cnStances.length > 0 && cluster.enStances.length > 0
   const [mode, setMode] = useState<LensMode>(() =>
@@ -107,10 +111,10 @@ export function OpticalPerspectiveLens({
   })
 
   return (
-    <section aria-label={hasBilingual ? '中英文视角对照' : '多源脉络与信源原文'} className="pt-6">
-      <h2 className="sr-only">{hasBilingual ? '中英文视角对照' : '多源脉络与信源原文'}</h2>
+    <section aria-label={hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')} className="pt-6">
+      <h2 className="sr-only">{hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')}</h2>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <GlassTabs size="xs" aria-label="视角切换" value={mode} onValueChange={setMode} options={options} />
+        <GlassTabs size="xs" aria-label={t('pulse.perspectiveSwitch')} value={mode} onValueChange={setMode} options={options} />
 
         {hasForeignContent && (
           <div className="flex flex-wrap items-center gap-2">
@@ -124,7 +128,7 @@ export function OpticalPerspectiveLens({
 
           </div>
         )}
-        <EditorialButton variant="ghost" size="sm" onClick={onDebate}>AI 深入研判</EditorialButton>
+        <EditorialButton variant="ghost" size="sm" onClick={onDebate}>{t('common.aiInDepthResearchAnd')}</EditorialButton>
       </div>
 
       <div className="mt-3">
@@ -133,15 +137,13 @@ export function OpticalPerspectiveLens({
             <div className="md:pr-6">
               <div className="gn-caption flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)]">
-                  <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" />
-                  中文社区 · {formatShare(metrics.cnSharePct)}
+                  <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" />{t('pulse.chineseCommunity')}{' '}{formatShare(metrics.cnSharePct)}
                 </span>
-                <span className="text-[var(--ink-muted)] tabular-nums">
-                  情绪 {formatSentiment(metrics.cnAvgSentiment)}（{metrics.cnSentimentLabel}）
+                <span className="text-[var(--ink-muted)] tabular-nums">{t('pulse.mood')}{' '}{formatSentiment(metrics.cnAvgSentiment)}（{metrics.cnSentimentLabel}）
                 </span>
               </div>
               <p className="gn-prose mt-2 text-[var(--ink-muted)]">
-                {metrics.leadCnQuote?.stanceSummary ?? '暂无可追溯的中文代表观点。'}
+                {metrics.leadCnQuote?.stanceSummary ?? t('pulse.thereIsCurrentlyNoTraceable')}
               </p>
               {metrics.leadCnQuote && <blockquote className="gn-prose mt-3 border-l-2 border-[var(--accent-border)] pl-3.5 py-0.5 text-[var(--ink)]">
                 “{metrics.leadCnQuote.text}”
@@ -162,15 +164,13 @@ export function OpticalPerspectiveLens({
             <div className="md:pl-6">
               <div className="gn-caption flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-                  <span aria-hidden className="size-2 rounded-full bg-[var(--ink-subtle)]" />
-                  英文社区 · {formatShare(metrics.enSharePct)}
+                  <span aria-hidden className="size-2 rounded-full bg-[var(--ink-subtle)]" />{t('pulse.englishCommunity')}{' '}{formatShare(metrics.enSharePct)}
                 </span>
-                <span className="text-[var(--ink-muted)] tabular-nums">
-                  情绪 {formatSentiment(metrics.enAvgSentiment)}（{metrics.enSentimentLabel}）
+                <span className="text-[var(--ink-muted)] tabular-nums">{t('pulse.mood')}{' '}{formatSentiment(metrics.enAvgSentiment)}（{metrics.enSentimentLabel}）
                 </span>
               </div>
               <p className="gn-prose mt-2 text-[var(--ink-muted)]">
-                {metrics.leadEnQuote?.stanceSummary ?? '暂无可追溯的英文代表观点。'}
+                {metrics.leadEnQuote?.stanceSummary ?? t('pulse.thereIsCurrentlyNoTraceable2')}
               </p>
               {metrics.leadEnQuote && <blockquote className="mt-3 border-l-2 border-[var(--rule-strong)] pl-3.5 py-0.5 text-[var(--ink)]">
                 <BilingualText
@@ -204,7 +204,7 @@ export function OpticalPerspectiveLens({
           <StanceList
             clusterId={cluster.id}
             clusterHeadline={cluster.headline}
-            regionLabel="中文平台分布"
+            regionLabel={t('pulse.chinesePlatformDistribution')}
             stances={cluster.cnStances}
             isCn
             settings={settings}
@@ -216,7 +216,7 @@ export function OpticalPerspectiveLens({
           <StanceList
             clusterId={cluster.id}
             clusterHeadline={cluster.headline}
-            regionLabel="英文平台分布"
+            regionLabel={t('pulse.englishPlatformDistribution')}
             stances={cluster.enStances}
             isCn={false}
             settings={settings}
@@ -226,7 +226,7 @@ export function OpticalPerspectiveLens({
         )}
 
         {(mode === 'facts' || mode === 'dual') && (
-          <div className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" aria-label="专题报道">
+          <div className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" aria-label={t('pulse.specialReport')}>
             {sortedSources.map((source) => {
               const saved = savedUrls?.has(source.url) ?? false
               const excerpt = resolveDistinctSummary(source.title, source.excerpt)
@@ -247,14 +247,14 @@ export function OpticalPerspectiveLens({
                   </button>
                   <div className="absolute top-2 right-1 flex">
                     {onToggleSaveSource && (
-                      <button type="button" aria-label={(saved ? '取消收藏 ' : '收藏 ') + source.title}
+                      <button type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + source.title}
                         onClick={() => onToggleSaveSource(source)}
                         className={cn('gn-icon-btn gn-row-action size-7', saved && 'opacity-100 text-[var(--accent)]')}>
                         {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
                       </button>
                     )}
                     {/^(http|https):/i.test(source.url) && (
-                      <button type="button" aria-label={'在浏览器打开 ' + source.title}
+                      <button type="button" aria-label={t('pulse.openInBrowser') + source.title}
                         onClick={() => void openExternalUrl(source.url)} className="gn-icon-btn gn-row-action size-7">
                         <ExternalLink size={14} />
                       </button>
@@ -289,6 +289,8 @@ function StanceList({
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
 }) {
+  const { t } = useI18n()
+  
   return (
     <div className="space-y-3">
       <div className="gn-meta font-medium text-[var(--ink-subtle)]">{regionLabel}</div>
@@ -302,8 +304,7 @@ function StanceList({
                   <PlatformBadge platform={st.platform} label={st.sourceLabel} size="sm" />
                   <span className="font-medium text-[var(--ink)]">{st.stanceSummary}</span>
                 </div>
-                <span className="shrink-0 text-[var(--ink-muted)] tabular-nums">
-                  声量 {Math.round(st.heatShare)}% · 情绪{' '}
+                <span className="shrink-0 text-[var(--ink-muted)] tabular-nums">{t('modals.volume')}{' '}{Math.round(st.heatShare)}{t('modals.mood')}{' '}
                   <strong
                     className={cn(
                       st.sentimentScore >= 0.1
@@ -340,11 +341,11 @@ function StanceList({
                   </div>
                   <button
                     type="button"
-                    aria-label={`打开信源 ${quote.sourceId} 原文`}
+                    aria-label={t('pulse.openSourceOriginalText', { sourceId: quote.sourceId })}
                     onClick={() => void openExternalUrl(quote.url)}
                     className="gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
                   >
-                    <span>原文</span>
+                    <span>{t('common.original')}</span>
                     <ExternalLink size={12} />
                   </button>
                 </div>

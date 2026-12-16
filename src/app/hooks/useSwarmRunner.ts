@@ -18,6 +18,7 @@ import {
 } from '@/lib/swarm-engine'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 type CredentialMap = Record<string, { configured: boolean } | undefined>
 type RunKind = BackendSwarmInput['kind']
@@ -83,6 +84,7 @@ export function useSwarmRunner({
   cluster: TopicCluster | null
   credentials: CredentialMap
 }): SwarmRunnerState {
+  const { t } = useI18n()
   const [runs, setRuns] = useState<BackendSwarmRun[]>([])
   const [detailDocs, setDetailDocs] = useState<Record<string, BackendSwarmRun>>({})
   const [selectedRunId, setSelectedRunId] = useState('')
@@ -269,7 +271,7 @@ export function useSwarmRunner({
         setLiveStatus(
           event.kind === 'done' ? 'completed' : event.kind === 'aborted' ? 'aborted' : 'failed',
         )
-        if (event.kind === 'failed') setError(event.error ?? '推演失败')
+        if (event.kind === 'failed') setError(event.error ?? t('common.deductionFailed'))
         void reload()
       }
     })
@@ -284,11 +286,11 @@ export function useSwarmRunner({
       depthOverride?: SwarmDepth
     }) => {
       if (!cluster) {
-        setError('当前暂无可推演的议题')
+        setError(t('common.thereAreCurrentlyNoTopics'))
         return
       }
       if (!slot.ready) {
-        setError(slot.reason ?? '推演模型未就绪，请先在「设置 → 模型配置」启用模型')
+        setError(slot.reason ?? t('common.theDeductionModelIsNot'))
         return
       }
       if (running || runningRef.current) return
@@ -309,7 +311,7 @@ export function useSwarmRunner({
       pendingAbortRef.current = false
       setRunning(true)
       setError(undefined)
-      setStageLabel('正在建立群体底座…')
+      setStageLabel(t('common.groupBaseIsBeingEstablished'))
       setLiveRunId('')
       setLiveMeta(null)
       setLiveStatus('running')
@@ -345,17 +347,17 @@ export function useSwarmRunner({
           if (result.status) setLiveStatus(result.status)
         }
         if (!result.ok) {
-          const raw = result.error ?? '推演未完成'
+          const raw = result.error ?? t('common.deductionNotCompleted')
           setError(
             slot.kind === 'ollama' && result.errorCode === 'provider_request'
-              ? `${raw}（本地 Ollama 可能未启动，可在顶部一键改用已就绪模型）`
+              ? t('common.theLocalOllamaMayNot', { raw })
               : raw,
           )
         }
         await reload()
       } catch (caught) {
         if (requestSeqRef.current !== seq) return
-        setError(caught instanceof Error ? caught.message : '推演请求失败')
+        setError(caught instanceof Error ? caught.message : t('common.deductionRequestFailed'))
       } finally {
         if (requestSeqRef.current === seq) {
           runningRef.current = false
@@ -379,7 +381,7 @@ export function useSwarmRunner({
         runs.find((run) => run.status === 'completed') ??
         null
       if (!parent) {
-        setError('请先完成一次基准推演，再尝试条件分叉')
+        setError(t('common.pleaseCompleteABaselineDeduction'))
         return
       }
       await execute({
@@ -399,7 +401,7 @@ export function useSwarmRunner({
     if (!target) {
       if (runningRef.current) {
         pendingAbortRef.current = true
-        setStageLabel('正在中止推演…')
+        setStageLabel(t('common.deductionInProgress'))
       }
       return
     }
@@ -445,7 +447,7 @@ export function useSwarmRunner({
     async (runId: string) => {
       const ok = await getPlatformAdapter().swarm.deleteRun(runId)
       if (!ok) {
-        setError('推演进行中或记录不存在，无法删除；请先中止推演后再删除')
+        setError(t('common.theDeductionIsInProgress'))
         return
       }
       setError(undefined)

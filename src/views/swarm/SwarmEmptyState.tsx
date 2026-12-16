@@ -1,6 +1,7 @@
 import { Play, Sparkles } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { TopicCluster } from '@/contracts/glassnews'
+import { useI18n } from '@/i18n/useI18n'
 
 type SwarmEmptyStateProps = {
   clusters: TopicCluster[]
@@ -23,20 +24,15 @@ export function SwarmEmptyState({
   onOpenModelSettings,
   onGoRealtime,
 }: SwarmEmptyStateProps) {
+  const { t } = useI18n()
   if (!cluster) {
     return (
       <section className="gn-sheet flex h-full items-center justify-center p-8 text-center">
         <div className="max-w-md">
-          <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-            当前筛选下暂无可推演的议题
-          </h2>
-          <p className="gn-body mt-2 text-[var(--ink-muted)]">
-            先在「实时热点」刷新或导入一则热点，再回到趋势推演建立群体底座。
-          </p>
+          <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('aiDesk.thereAreNoTopicsThat')}</h2>
+          <p className="gn-body mt-2 text-[var(--ink-muted)]">{t('aiDesk.firstRefreshOrImportA')}</p>
           <div className="mt-5 flex justify-center">
-            <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>
-              前往实时热点
-            </EditorialButton>
+            <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('aiDesk.goToLiveHotspots')}</EditorialButton>
           </div>
         </div>
       </section>
@@ -51,12 +47,8 @@ export function SwarmEmptyState({
             <Sparkles size={15} />
           </span>
           <div>
-            <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-              还没有这条议题的推演记录
-            </h2>
-            <p className="gn-caption text-[var(--ink-subtle)]">
-              推演是完全可选的增强功能，按需手动触发，不会自动消耗额度。
-            </p>
+            <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('aiDesk.thereIsNoDerivationRecord')}</h2>
+            <p className="gn-caption text-[var(--ink-subtle)]">{t('aiDesk.deductionIsACompletelyOptional')}</p>
           </div>
         </div>
 
@@ -67,18 +59,18 @@ export function SwarmEmptyState({
           </p>
           <dl className="gn-meta mt-3 grid grid-cols-3 gap-2 border-t border-[var(--rule)] pt-2.5 tabular-nums">
             <div>
-              <dt className="text-[var(--ink-subtle)]">真实信源</dt>
-              <dd className="font-semibold text-[var(--ink)]">{cluster.sources.length} 条</dd>
+              <dt className="text-[var(--ink-subtle)]">{t('aiDesk.authenticSource')}</dt>
+              <dd className="font-semibold text-[var(--ink)]">{cluster.sources.length}{' '}{t('common.strip')}</dd>
             </div>
             <div>
-              <dt className="text-[var(--ink-subtle)]">中外立场</dt>
+              <dt className="text-[var(--ink-subtle)]">{t('aiDesk.chineseAndForeignPositions')}</dt>
               <dd className="font-semibold text-[var(--ink)]">
                 {cluster.cnStances.length} / {cluster.enStances.length}
               </dd>
             </div>
             <div>
-              <dt className="text-[var(--ink-subtle)]">可切换议题</dt>
-              <dd className="font-semibold text-[var(--ink)]">{clusters.length} 个</dd>
+              <dt className="text-[var(--ink-subtle)]">{t('aiDesk.switchableTopics')}</dt>
+              <dd className="font-semibold text-[var(--ink)]">{clusters.length}{' '}{t('settings.indivual')}</dd>
             </div>
           </dl>
         </div>
@@ -88,14 +80,12 @@ export function SwarmEmptyState({
             role="alert"
             className="gn-meta mt-3 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3 py-2 text-[var(--amber)]"
           >
-            {modelReason ?? '推演模型未就绪'}
+            {modelReason ?? t('aiDesk.theDeductionModelIsNot')}
             <button
               type="button"
               onClick={onOpenModelSettings}
               className="ml-2 cursor-pointer font-semibold underline decoration-dotted underline-offset-2"
-            >
-              前往设置 · 模型配置
-            </button>
+            >{t('common.goToSettingsModelConfiguration')}</button>
           </div>
         )}
 
@@ -107,11 +97,9 @@ export function SwarmEmptyState({
             onClick={onRun}
             disabled={!modelReady || running}
           >
-            {running ? '正在建立群体底座…' : '开始基准推演'}
+            {running ? t('common.groupBaseIsBeingEstablished') : t('aiDesk.startBenchmarking')}
           </EditorialButton>
-          <span className="gn-meta text-[var(--ink-subtle)]">
-            标准深度约 12K–16K tokens，可在顶部切换快速 / 深度
-          </span>
+          <span className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.standardDepth12k16kTokens')}</span>
         </div>
       </div>
     </section>

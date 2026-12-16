@@ -26,6 +26,7 @@ import {
   type SubfilterThumbGeometry,
 } from '@/lib/subfilter-scroll'
 import { cn } from '@/lib/utils'
+import { useI18n } from '@/i18n/useI18n'
 
 type SubfilterItem = { id: string; label: string; count: number }
 
@@ -81,6 +82,8 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   getTopicActions: (id: string) => ContextAction[]
   onMenuOpenChange: (open: boolean) => void
 }) {
+  const { t } = useI18n()
+  
   const [menu, setMenu] = useState<{ anchor: ContextAnchor; actions: ContextAction[] } | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [scrollState, setScrollState] = useState<SubfilterScrollState>(EMPTY_SCROLL_STATE)
@@ -349,12 +352,12 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   const showExpandToggle = scrollState.hasOverflow || expanded
 
   return (
-    <div ref={barRef} role="group" aria-label={category === 'ai' ? 'AI 圈公司与主题筛选'
-      : category === 'culture' ? '文娱细分筛选' : CATEGORY_LABELS[category] + '细分筛选'}
+    <div ref={barRef} role="group" aria-label={category === 'ai' ? t('common.aiCircleCompaniesAndTopic')
+      : category === 'culture' ? t('common.entertainmentSegmentationScreening') : CATEGORY_LABELS[category] + t('common.segmentationFilter')}
       className="gn-subfilter-bar mx-4 shrink-0 border-b border-[var(--rule)] py-1.5">
       <div className="flex items-center gap-1">
         {showRail && (
-          <button type="button" aria-label="标签向左滚动" title="向左滚动标签" disabled={!scrollState.canScrollLeft}
+          <button type="button" aria-label={t('common.labelScrollLeft')} title={t('common.scrollTabLeft')} disabled={!scrollState.canScrollLeft}
             className="gn-subfilter-arrow" onClick={() => scrollByStep(-subfilterPageStep(scrollerRef.current?.clientWidth ?? 0))}>
             <ChevronLeft size={13} aria-hidden />
           </button>
@@ -368,7 +371,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
           onPointerDown={startLabelDrag} onPointerMove={moveLabelDrag}
           onPointerUp={endLabelDrag} onPointerCancel={endLabelDrag} onLostPointerCapture={endLabelDrag}>
           <button type="button" aria-pressed={active === 'all'} onClick={(event) => handleSelect('all', event)}>
-            {category === 'all' ? '全部热点' : '全部 ' + CATEGORY_LABELS[category]} {total}
+            {category === 'all' ? t('common.allHotspots') : t('common.all2') + CATEGORY_LABELS[category]} {total}
           </button>
           {topics.map(({ rule, count }) => {
             const id = customCategoryKey(rule.id)
@@ -378,31 +381,31 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
           {items.map(({ id, label, count }) => (
             <button key={id} type="button" data-subfilter-id={id} aria-pressed={active === id} aria-disabled={!count || undefined}
               onClick={(event) => { if (count) handleSelect(id, event) }}
-              {...options([{ label: '隐藏「' + label + '」', run: () => onHide(id) }])}>{label} {count}</button>
+              {...options([{ label: t('common.hide') + label + '」', run: () => onHide(id) }])}>{label} {count}</button>
           ))}
         </div>
         {showRail && (
-          <button type="button" aria-label="标签向右滚动" title="向右滚动标签" disabled={!scrollState.canScrollRight}
+          <button type="button" aria-label={t('common.labelScrollRight')} title={t('common.scrollLabelRight')} disabled={!scrollState.canScrollRight}
             className="gn-subfilter-arrow" onClick={() => scrollByStep(subfilterPageStep(scrollerRef.current?.clientWidth ?? 0))}>
             <ChevronRight size={13} aria-hidden />
           </button>
         )}
         <button type="button" className="gn-caption flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-[var(--accent)] hover:bg-[var(--accent-soft)]"
-          aria-label="添加自定义专题" onClick={onCreate}><Plus size={13} aria-hidden />自定义</button>
+          aria-label={t('common.addCustomTopic')} onClick={onCreate}><Plus size={13} aria-hidden />{t('common.customize')}</button>
         {showExpandToggle && (
-          <button type="button" aria-expanded={expanded} title={expanded ? '收起为单行' : '展开全部标签'}
-            aria-label={expanded ? '收起为单行' : '展开全部标签'}
+          <button type="button" aria-expanded={expanded} title={expanded ? t('common.collapseToSingleLine') : t('common.expandAllTabs')}
+            aria-label={expanded ? t('common.collapseToSingleLine') : t('common.expandAllTabs')}
             className={cn('gn-subfilter-arrow', expanded && 'text-[var(--accent)]')}
             onClick={() => setExpanded((prev) => !prev)}>
             {expanded ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
           </button>
         )}
-        {hidden.length > 0 && <MoreActions label="恢复隐藏分类" onOpenChange={onMenuOpenChange}>
-          {hidden.map(({ id, label }) => <button key={id} type="button" onClick={() => onRestore(id)}>恢复「{label}」</button>)}
+        {hidden.length > 0 && <MoreActions label={t('common.restoreHiddenCategories')} onOpenChange={onMenuOpenChange}>
+          {hidden.map(({ id, label }) => <button key={id} type="button" onClick={() => onRestore(id)}>{t('common.recover')}{label}」</button>)}
         </MoreActions>}
       </div>
       {showRail && (
-        <div ref={trackRef} role="scrollbar" aria-controls={scrollerId} aria-orientation="horizontal" aria-label="二级标签横向滚动"
+        <div ref={trackRef} role="scrollbar" aria-controls={scrollerId} aria-orientation="horizontal" aria-label={t('common.secondaryLabelHorizontalScrolling')}
           aria-valuemin={0} aria-valuemax={Math.round(thumb.maxScroll)} aria-valuenow={Math.round(scrollLeftPx)}
           tabIndex={0} data-dragging={draggingThumb ? 'true' : undefined}
           className="gn-subfilter-track"

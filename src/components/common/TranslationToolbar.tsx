@@ -16,11 +16,13 @@ import {
 } from '@/lib/translation-store'
 import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 const DISPLAY_MODE_OPTIONS: Array<{ value: TranslationDisplayMode; label: string }> = [
-  { value: 'bilingual', label: '双语' },
-  { value: 'translated', label: '译文' },
-  { value: 'original', label: '原文' },
+  { value: 'bilingual', get label() { return tr('reader.bilingualShort') } },
+  { value: 'translated', get label() { return tr('common.translation2') } },
+  { value: 'original', get label() { return tr('common.original') } },
 ]
 
 type TranslationToolbarProps = {
@@ -40,6 +42,8 @@ export function TranslationToolbar({
   compact = false,
   className,
 }: TranslationToolbarProps) {
+  const { t } = useI18n()
+  
   const translationState = useTranslationState()
   const controllerRef = useRef<AbortController | null>(null)
   useEffect(() => () => { controllerRef.current?.abort() }, [cluster.id, settings.translation, settings.byok])
@@ -67,17 +71,17 @@ export function TranslationToolbar({
 
   const engineBadgeText =
     settings.translation.engine === 'free-direct'
-      ? '免费直译'
+      ? t('engine.free-direct')
       : settings.translation.engine === 'deepl'
         ? 'DeepL'
-        : 'AI 精译'
+        : t('engine.byok-llm')
 
   const translateButtonLabel =
     settings.translation.engine === 'free-direct'
-      ? `免费译外文 (${untranslatedCount})`
+      ? t('common.freeForeignLanguageTranslation', { untranslatedCount })
       : settings.translation.engine === 'deepl'
-        ? `DeepL 译外文 (${untranslatedCount})`
-        : `AI 精译外文 (${untranslatedCount})`
+        ? t('common.deeplTranslatedForeignLanguage', { untranslatedCount })
+        : t('common.aiRefinedForeignLanguageTranslation', { untranslatedCount })
 
   const handleBatchTranslate = async (force: boolean, engineOverride?: TranslationEngineKind) => {
     controllerRef.current?.abort()
@@ -100,11 +104,11 @@ export function TranslationToolbar({
     if (res.translatedCount > 0) {
       onToast?.(
         engineOverride === 'byok-llm'
-          ? `已用 AI 精译更新 ${res.translatedCount} 条外文内容`
-          : `已翻译 ${res.translatedCount} 条外文内容`,
+          ? t('common.foreignLanguageContentHasBeen', { translatedCount: res.translatedCount })
+          : t('common.piecesOfForeignContentTranslated', { translatedCount: res.translatedCount }),
       )
     } else if (force) {
-      onToast?.('未检测到需要更新的外文条目')
+      onToast?.(t('common.noForeignLanguageEntriesThat'))
     }
   }
 
@@ -117,7 +121,7 @@ export function TranslationToolbar({
     >
       <div
         role="group"
-        aria-label="外文阅读显示模式"
+        aria-label={t('common.foreignLanguageReadingDisplayMode')}
         className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--segment-track)] p-0.5"
       >
         {DISPLAY_MODE_OPTIONS.map((opt) => {
@@ -148,8 +152,8 @@ export function TranslationToolbar({
       {isTranslating ? (
         <span className="gn-meta inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 font-medium text-[var(--accent)] tabular-nums whitespace-nowrap">
           <Loader2 size={12} className="animate-spin" />
-          <span>翻译中 ({pendingCount})…</span>
-          <button type="button" onClick={() => controllerRef.current?.abort()} className="cursor-pointer underline">取消</button>
+          <span>{t('common.translating2')}{pendingCount})…</span>
+          <button type="button" onClick={() => controllerRef.current?.abort()} className="cursor-pointer underline">{t('common.cancel')}</button>
         </span>
       ) : untranslatedCount > 0 ? (
         <button
@@ -167,7 +171,7 @@ export function TranslationToolbar({
         <div className="inline-flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            title={uncachedLiveCount > 0 ? '当前为示例译文，点击用当前引擎实时重译' : '使用当前翻译引擎重译本议题'}
+            title={uncachedLiveCount > 0 ? t('common.theCurrentOneIsA') : t('common.retranslationIssueUsingCurrentTranslation')}
             onClick={() => void handleBatchTranslate(true)}
             className={cn(
               'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] whitespace-nowrap',
@@ -175,13 +179,13 @@ export function TranslationToolbar({
             )}
           >
             <RefreshCw size={11} />
-            <span>{uncachedLiveCount > 0 ? '实时重译' : '重译'}</span>
+            <span>{uncachedLiveCount > 0 ? t('common.realTimeRetranslation') : t('common.retranslation')}</span>
           </button>
 
           {freeOrSampleCount > 0 && (
             <button
               type="button"
-              title="使用已配置的大模型进行语境精译替换"
+              title={t('common.useConfiguredLargeModelsFor')}
               onClick={() => void handleBatchTranslate(true, 'byok-llm')}
               className={cn(
                 'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] whitespace-nowrap',
@@ -189,12 +193,12 @@ export function TranslationToolbar({
               )}
             >
               <Sparkles size={11} />
-              <span>改用 AI 精译</span>
+              <span>{t('common.switchToAiRefinedTranslation')}</span>
             </button>
           )}
         </div>
       )}
-      {translationState.saveStatus === 'error' && <span role="alert" className="gn-meta text-[var(--amber)]">译文已生成，缓存保存失败 <button type="button" className="cursor-pointer underline" onClick={retryTranslationSave}>重试保存</button></span>}
+      {translationState.saveStatus === 'error' && <span role="alert" className="gn-meta text-[var(--amber)]">{t('common.translationHasBeenGeneratedCache')}{' '}<button type="button" className="cursor-pointer underline" onClick={retryTranslationSave}>{t('common.retrySaving')}</button></span>}
     </div>
   )
 }

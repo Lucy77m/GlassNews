@@ -1,15 +1,19 @@
 import type { CultureSubTag, TopicCluster } from '../contracts/glassnews'
+import { tr } from '../i18n/runtime'
 
 export const CULTURE_TAG_LABELS: Record<CultureSubTag, string> = {
-  'music-rap': '音乐与说唱',
-  'film-ent': '影视娱乐',
-  'gaming-acg': '游戏与ACG',
-  'pop-community': '潮流与社区',
+  get 'music-rap'() { return tr('common.musicRap') },
+  get 'film-ent'() { return tr('common.filmAndTelevisionEntertainment') },
+  get 'gaming-acg'() { return tr('common.gamesAndAcg') },
+  get 'pop-community'() { return tr('common.trendsAndCommunities') },
 }
-export const CULTURE_SUBFILTER_ITEMS = [
-  { id: 'all' as const, label: '全部文娱' },
-  ...Object.entries(CULTURE_TAG_LABELS).map(([id, label]) => ({ id: id as CultureSubTag, label })),
-]
+/** 子筛选条目需在渲染时按当前界面语言解析标签，不能用模块初始化快照。 */
+export function getCultureSubfilterItems(): Array<{ id: 'all' | CultureSubTag; label: string }> {
+  return [
+    { id: 'all', label: tr('common.allEntertainment') },
+    ...(Object.keys(CULTURE_TAG_LABELS) as CultureSubTag[]).map((id) => ({ id, label: CULTURE_TAG_LABELS[id] })),
+  ]
+}
 const patterns: Record<CultureSubTag, RegExp> = {
   'music-rap': /\b(kanye|ye|hip[ -]?hop|rap|rapper|drake|kendrick|billboard|grammys?|pitchfork|hiphopdx|xxl|nme|rolling stone|stereogum|consequence|album|tour|concert|music|songs?|taylor swift)\b|专辑|说唱|嘻哈|歌手|演唱会|音乐|乐队|侃爷|格莱美/i,
   'film-ent': /\b(movies?|films?|box office|hollywood|oscars?|emmy|variety|tmz|thr|deadline|vulture|celebrity|tv|series|netflix|disney)\b|电影|票房|电视剧|综艺|明星|演员|导演|短剧|奥斯卡/i,

@@ -7,6 +7,7 @@ import type {
   SwarmPrediction,
 } from '@/contracts/swarm'
 import { SWARM_DEPTH_ANCHORS, SWARM_DEPTH_LABELS } from '@/contracts/swarm'
+import { tr } from '@/i18n/runtime'
 
 export type CohortDeltaEntry = {
   id: string
@@ -153,7 +154,7 @@ export function computeForkedSwarm(
 
   const labelsSummary = [
     ...activeVars.map((v) => v.label),
-    ...notes.map(note => `突发事件：${note}`),
+    ...notes.map(note => tr('common.breakingEvents', { note })),
   ]
 
   const forkedTimeline = simulation.timeline.map((snapshot) => {
@@ -174,7 +175,7 @@ export function computeForkedSwarm(
         avgSentiment: Math.max(-0.95, Math.min(0.95, cohort.avgSentiment + directionBias * progress)),
         dominantNarrative:
           snapshot.stepHour >= 12 && idx === 0 && labelsSummary[0]
-            ? `受「${labelsSummary[0].slice(0, 14)}」牵引，关注点提前收敛`
+            ? tr('common.drivenByFocusConvergedIn', { v0: labelsSummary[0].slice(0, 14) })
             : cohort.dominantNarrative,
       }
     })
@@ -184,7 +185,7 @@ export function computeForkedSwarm(
       id: `${post.id}-fork`,
       content:
         pIdx === 0 && snapshot.stepHour >= 6
-          ? `【条件推演 · +${snapshot.stepHour} 小时】在「${labelsSummary[0] ?? '新条件'}」触发后，我所在群体的核心判断明显转向${sentimentBias >= 0 ? '收敛确认' : '审慎收缩'}。`
+          ? tr('common.conditionalDeductionHoursAfterWas', { stepHour: snapshot.stepHour, v1: labelsSummary[0] ?? tr('common.newConditions'), v2: sentimentBias >= 0 ? tr('common.convergenceConfirmation') : tr('common.prudentContraction') })
           : post.content,
       isSynthetic: true as const,
     }))
@@ -198,12 +199,12 @@ export function computeForkedSwarm(
 
   const directionDesc =
     sentimentBias >= 0.08
-      ? '加速收敛并抬升正向预期'
+      ? tr('common.accelerateConvergenceAndRaisePositive')
       : sentimentBias <= -0.08
-        ? '分化加剧并触发警惕性下修'
-        : '呈现多空拉锯并延长观望窗口'
+        ? tr('common.divergenceIntensifiesAndTriggersDownward')
+        : tr('common.aLongShortTugOf')
 
-  const executiveBrief = `条件推演小结（已启用 ${labelsSummary.length} 项假设条件：${labelsSummary.join('；')}）：群体整体情绪在 +24 小时后${directionDesc}，讨论焦点进一步向核心群体集中。`
+  const executiveBrief = tr('common.summaryOfConditionalDeductionItems', { length: labelsSummary.length, v1: labelsSummary.join('；'), directionDesc })
 
   return { forkedTimeline, executiveBrief }
 }
@@ -437,7 +438,7 @@ export function resolveSwarmSlot(
         if (suggestion) {
           return {
             ...resolved,
-            reason: `默认推演模型指向本地 Ollama（${primary.model}），若本机未启动将无法推演；可一键改用已就绪模型`,
+            reason: tr('common.theDefaultDeductionModelPoints', { model: primary.model }),
             suggestion,
           }
         }
@@ -454,7 +455,7 @@ export function resolveSwarmSlot(
     if (resolved) {
       return {
         ...resolved,
-        reason: '默认推演模型未启用或缺少凭据，当前已改用可用的研判模型；可一键设为默认',
+        reason: tr('common.theDefaultDeductionModelIs'),
         suggestion: {
           providerId: resolved.providerId,
           model: resolved.model,
@@ -472,7 +473,7 @@ export function resolveSwarmSlot(
       model: primary?.model ?? suggestion.model,
       kind: 'openai-compatible',
       baseUrl: '',
-      reason: '推演模型未就绪，请先在「设置 → 模型配置」启用并保存密钥',
+      reason: tr('common.theDeductionModelIsNot2'),
       suggestion,
     }
   }
@@ -483,7 +484,7 @@ export function resolveSwarmSlot(
     model: primary?.model ?? '',
     kind: 'openai-compatible',
     baseUrl: '',
-    reason: '尚未配置可用的推演模型，请先在「设置 → 模型配置」启用一个模型服务',
+    reason: tr('common.anAvailableInferenceModelHas'),
   }
 }
 
@@ -522,7 +523,7 @@ export function buildSwarmDigest(run: {
     ? [
         ...new Set([
           ...storedFork.conditions,
-          ...storedFork.notes.map((note) => `突发事件：${note}`),
+          ...storedFork.notes.map((note) => tr('common.breakingEvents', { note })),
         ]),
       ]
     : (run.activeVariableIds ?? [])
@@ -575,7 +576,7 @@ export function buildSwarmCapsulePayload(input: {
     originMode: 'swarm',
     claim: input.prediction.claim,
     checkCriteria: input.prediction.checkCriteria,
-    confidenceLabel: `推演预测 · 置信度 ${input.prediction.confidence}`,
+    confidenceLabel: tr('common.deductionPredictionConfidence', { confidence: input.prediction.confidence }),
     modelUsed: input.modelUsed,
     dueAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
   }

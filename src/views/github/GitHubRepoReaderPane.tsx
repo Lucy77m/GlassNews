@@ -17,6 +17,7 @@ import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { githubRequest, useGitHubData } from './github-data'
 import { GitHubNativePage } from './GitHubNativePage'
+import { useI18n } from '@/i18n/useI18n'
 
 const stats = new Intl.NumberFormat('zh-CN')
 const README_CACHE_SCOPE = 'github-readme'
@@ -95,6 +96,8 @@ function TrackNotes({ track, disabled, onSave }: {
   disabled: boolean
   onSave: (tags: string[], note: string) => void
 }) {
+  const { t } = useI18n()
+  
   const [tags, setTags] = useState(() => track.tags.join('、'))
   const [note, setNote] = useState(track.note)
   const save = (event: FormEvent) => {
@@ -103,20 +106,20 @@ function TrackNotes({ track, disabled, onSave }: {
   }
   return (
     <form onSubmit={save} className="gn-caption mt-3 space-y-2">
-      <label className="block">自定义标签
-        <input value={tags} onChange={(event) => setTags(event.target.value)} maxLength={460}
-          placeholder="用逗号分隔" className="gn-github-input mt-1 block w-full" />
+      <label className="block">{t('github.customLabels')}<input value={tags} onChange={(event) => setTags(event.target.value)} maxLength={460}
+          placeholder={t('github.separatedByCommas')} className="gn-github-input mt-1 block w-full" />
       </label>
-      <label className="block">本地备注
-        <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={3000} rows={3}
+      <label className="block">{t('github.localNotes')}<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={3000} rows={3}
           className="gn-github-input mt-1 block w-full resize-y" />
       </label>
-      <button type="submit" className="gn-github-button" disabled={disabled}>保存追踪信息</button>
+      <button type="submit" className="gn-github-button" disabled={disabled}>{t('github.saveTrackingInformation')}</button>
     </form>
   )
 }
 
 export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrack }: ReaderProps) {
+  const { t } = useI18n()
+  
   const [tab, setTab] = useState<Tab>('readme')
   const [menuOpen, setMenuOpen] = useState(false)
   const [tocOpen, setTocOpen] = useState(false)
@@ -200,9 +203,9 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
       const result = await translateUnits(units, settings, {
         engineOverride: 'free-direct', signal: abort.signal, cacheScope: README_CACHE_SCOPE,
       })
-      if (!abort.signal.aborted) setStatus(result.errorMessage ?? '已显示可用的免费译文。')
+      if (!abort.signal.aborted) setStatus(result.errorMessage ?? t('github.availableFreeTranslationsAreShown'))
     } catch {
-      if (!abort.signal.aborted) setStatus('免费直译暂未完成，可重试。')
+      if (!abort.signal.aborted) setStatus(t('github.theFreeLiteralTranslationHas'))
     } finally {
       if (!abort.signal.aborted) setTranslating(false)
     }
@@ -214,7 +217,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
     try {
       setStatus(await work())
     } catch (error) {
-      setStatus(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': Error: /, '') : '操作失败，请重试。')
+      setStatus(error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': Error: /, '') : t('github.theOperationFailedPleaseTry'))
     } finally {
       setBusy(false)
     }
@@ -224,7 +227,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
     await action(async () => {
       const saved = await githubRequest<GitHubTrack | null>({ op: 'save-track', repo: metadata, tags, note })
       onTrack(saved, repo.name)
-      return track ? '已保存追踪信息。' : '已开始本地追踪。'
+      return track ? t('github.trackingInformationSaved') : t('github.localTrackingHasStarted')
     })
   }
 
@@ -233,7 +236,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
       const updated = await githubRequest<GitHubResult<GitHubTrack>>({ op: 'refresh-track', name: repo.name })
       if (updated.data) onTrack(updated.data, repo.name)
       setReleaseCacheRevision((n) => n + 1)
-      return updated.message || '已更新 Star 快照与 Releases。'
+      return updated.message || t('github.updatedStarSnapshotsAndReleases')
     })
   }
 
@@ -243,41 +246,41 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   }
 
   return (
-    <article aria-label="GitHub 仓库精读" className="gn-github-paper relative">
-      <div role="toolbar" aria-label="GitHub 阅读工具" className="gn-github-toolbar">
-        <div role="group" aria-label="GitHub 阅读模式" className="flex min-w-0 gap-1">
-          <button type="button" className="gn-github-filter px-2 py-1" aria-pressed={tab === 'readme'} onClick={() => switchTab('readme')}>README 精读</button>
+    <article aria-label={t('github.githubRepositoryIntensiveReading')} className="gn-github-paper relative">
+      <div role="toolbar" aria-label={t('github.githubReadingTool')} className="gn-github-toolbar">
+        <div role="group" aria-label={t('github.githubReadingMode')} className="flex min-w-0 gap-1">
+          <button type="button" className="gn-github-filter px-2 py-1" aria-pressed={tab === 'readme'} onClick={() => switchTab('readme')}>{t('github.readmeIntensiveReading')}</button>
           <button type="button" className="gn-github-filter px-2 py-1" aria-pressed={tab === 'releases'} onClick={() => switchTab('releases')}>
             Releases{releases?.data ? ' (' + releases.data.length + ')' : ''}
           </button>
           {adapter.desktop?.readerWeb && <button type="button" className="gn-github-filter px-2 py-1" aria-pressed={tab === 'web'}
-            onClick={() => switchTab('web')}>原貌网页</button>}
+            onClick={() => switchTab('web')}>{t('reader.webMode')}</button>}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {tab === 'readme' && tocItems.length > 0 && (
             <button
               type="button"
               className="gn-reader-mini-btn"
-              aria-label="README 目录"
+              aria-label={t('github.readmeDirectory')}
               aria-expanded={tocOpen}
-              title="README 目录"
+              title={t('github.readmeDirectory')}
               onClick={() => setTocOpen((prev) => !prev)}
             >
               <ListTree size={14} aria-hidden />
             </button>
           )}
           {tab === 'readme' && <button type="button" className="gn-github-button" aria-pressed={bilingual} disabled={!readme?.data}
-            onClick={() => void translate()} title="原文与免密钥译文">
-            <Languages size={15} aria-hidden />{bilingual ? translating ? '翻译中' : '双语' : '免费双语'}
+            onClick={() => void translate()} title={t('github.originalTextAndKeylessTranslation')}>
+            <Languages size={15} aria-hidden />{bilingual ? translating ? t('github.translating') : t('reader.bilingualShort') : t('github.freeBilingual')}
           </button>}
-          <MoreActions label="仓库更多" onOpenChange={setMenuOpen}>
+          <MoreActions label={t('github.warehousemore')} onOpenChange={setMenuOpen}>
             <button type="button" disabled={busy || !readme?.data} onClick={() => void action(async () => {
               const next = await githubRequest<GitHubBrief>({ op: 'brief', name: repo.name })
               setBrief(next)
               setTab('readme')
               return ''
-            })}>AI 仓库速览</button>
-            <button type="button" disabled={pending} onClick={() => { setRevision((n) => n + 1); setBrief(undefined); setTab('readme') }}>刷新 README</button>
+            })}>{t('github.aiWarehouseQuickTour')}</button>
+            <button type="button" disabled={pending} onClick={() => { setRevision((n) => n + 1); setBrief(undefined); setTab('readme') }}>{t('github.refreshReadme')}</button>
           </MoreActions>
         </div>
       </div>
@@ -299,36 +302,35 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
               <div className="flex gap-1"><dt>Star</dt><dd className="font-semibold">{stats.format(metadata.stars)}</dd></div>
               <div className="flex gap-1"><dt>Fork</dt><dd>{metadata.forks === undefined ? '—' : stats.format(metadata.forks)}</dd></div>
               <div className="flex gap-1"><dt>License</dt><dd>{metadata.license ?? '—'}</dd></div>
-              <div className="flex gap-1"><dt>语言</dt><dd>{metadata.language ?? '—'}</dd></div>
-              <div className="flex gap-1"><dt>更新</dt><dd>{metadata.updatedAt ? formatRelativeTimeZh(metadata.updatedAt) : '—'}</dd></div>
+              <div className="flex gap-1"><dt>{t('github.language')}</dt><dd>{metadata.language ?? '—'}</dd></div>
+              <div className="flex gap-1"><dt>{t('github.renew')}</dt><dd>{metadata.updatedAt ? formatRelativeTimeZh(metadata.updatedAt) : '—'}</dd></div>
             </dl>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" className="gn-github-button" disabled={busy} aria-pressed={Boolean(track)}
                 onClick={() => track ? void action(async () => {
                   await githubRequest({ op: 'remove-track', name: repo.name })
                   onTrack(null, repo.name)
-                  return '已取消本地追踪。'
+                  return t('github.localTrackingCanceled')
                 }) : void saveTrack()}>
-                {track ? <StarOff size={14} aria-hidden /> : <Star size={14} aria-hidden />}{track ? '取消追踪' : '本地追踪'}
+                {track ? <StarOff size={14} aria-hidden /> : <Star size={14} aria-hidden />}{track ? t('github.cancelTracking') : t('github.localTracking')}
               </button>
               <button type="button" className="gn-github-button" onClick={async () => {
                 try {
                   await navigator.clipboard.writeText('git clone ' + url + '.git')
-                  setStatus('已复制 git clone 命令。')
+                  setStatus(t('github.copiedGitCloneCommand'))
                 } catch {
-                  setStatus('剪贴板不可用。')
+                  setStatus(t('github.clipboardIsNotAvailable'))
                 }
-              }}><Copy size={14} aria-hidden />复制 git clone</button>
+              }}><Copy size={14} aria-hidden />{t('github.copyGitClone')}</button>
               <button type="button" className="gn-github-button" onClick={() => void adapter.external.openUrl(url)}>
-                <ExternalLink size={14} aria-hidden />浏览器打开
-              </button>
+                <ExternalLink size={14} aria-hidden />{t('github.browserOpens')}</button>
               {track && <button type="button" className="gn-github-button" disabled={busy} onClick={refreshTrack}>
-                <RefreshCw size={14} aria-hidden />刷新追踪</button>}
+                <RefreshCw size={14} aria-hidden />{t('github.refreshTracking')}</button>}
             </div>
             {status && <p role="status" className="gn-caption mt-2 text-[var(--ink-muted)]">{status}</p>}
             {track && <details className="gn-caption mt-4 rounded border border-[var(--rule)] p-2">
-              <summary className="cursor-pointer font-semibold">追踪详情{track.unread.length ? ' · 新版本 ' + track.unread.length : ''}</summary>
-              <div aria-label="本地 Star 趋势" className="mt-2">
+              <summary className="cursor-pointer font-semibold">{t('github.trackingDetails')}{track.unread.length ? t('github.newVersion') + track.unread.length : ''}</summary>
+              <div aria-label={t('github.localStarTrends')} className="mt-2">
                 <AreaSparkline values={track.stars.map((point) => point.count)} accentColor="var(--accent)"
                   height={48} compact ceiling={null} metric="Star" idSuffix="github-stars" />
               </div>
@@ -340,22 +342,22 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
               </ul>}
               {track.unread.length > 0 && <button type="button" className="gn-github-button mt-2" disabled={busy} onClick={() => void action(async () => {
                 onTrack(await githubRequest<GitHubTrack | null>({ op: 'acknowledge', name: repo.name }), repo.name)
-                return '版本提醒已读。'
-              })}>标为已读</button>}
+                return t('github.theVersionReminderHasBeen')
+              })}>{t('modals.markAsRead')}</button>}
               <TrackNotes track={track} disabled={busy} onSave={(tags, note) => void saveTrack(tags, note)} />
             </details>}
           </header>
           {tab === 'readme' ? (
-            <section aria-label="README 正文" className="gn-body break-words leading-[var(--leading-body)]" data-github-readme-state={pending ? 'pending' : readme?.state}>
-              {activeBrief && <section aria-label="AI 仓库速览" className="gn-caption my-4 space-y-2 rounded border border-[var(--rule)] p-3">
-                <h2 className="gn-ui font-semibold">AI 仓库速览</h2>
+            <section aria-label={t('github.readmeText')} className="gn-body break-words leading-[var(--leading-body)]" data-github-readme-state={pending ? 'pending' : readme?.state}>
+              {activeBrief && <section aria-label={t('github.aiWarehouseQuickTour')} className="gn-caption my-4 space-y-2 rounded border border-[var(--rule)] p-3">
+                <h2 className="gn-ui font-semibold">{t('github.aiWarehouseQuickTour')}</h2>
                 <p>{activeBrief.overview}</p>
-                {activeBrief.uses.length > 0 && <p>适用场景 · {activeBrief.uses.join('；')}</p>}
-                {activeBrief.caveats.length > 0 && <p>注意事项 · {activeBrief.caveats.join('；')}</p>}
-                <button type="button" className="cursor-pointer underline" onClick={() => void adapter.external.openUrl(readme!.data!.source)}>查看 README 来源</button>
+                {activeBrief.uses.length > 0 && <p>{t('github.applicableScenarios')}{' '}{activeBrief.uses.join('；')}</p>}
+                {activeBrief.caveats.length > 0 && <p>{t('github.precautions')}{' '}{activeBrief.caveats.join('；')}</p>}
+                <button type="button" className="cursor-pointer underline" onClick={() => void adapter.external.openUrl(readme!.data!.source)}>{t('github.viewReadmeSource')}</button>
               </section>}
               {(pending || readme?.message) && <p role="status" className="gn-caption mt-3 text-[var(--ink-muted)]">
-                {readme?.message ?? '正在读取 README…'}
+                {readme?.message ?? t('github.readingReadme')}
               </p>}
               {readme?.data?.blocks.map((block, index) => (
                 <ReadmeBlock
@@ -370,11 +372,11 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
               ))}
             </section>
           ) : (
-            <section aria-label="Releases 列表" data-github-releases-state={releasesPending ? 'pending' : releases?.state} className="pt-3">
+            <section aria-label={t('github.releasesList')} data-github-releases-state={releasesPending ? 'pending' : releases?.state} className="pt-3">
               <div className="gn-caption flex flex-wrap items-center justify-between gap-2">
                 <p role="status" className="text-[var(--ink-muted)]">{releases?.message ??
-                  (releasesPending ? '正在获取 Releases…' : releases?.data?.length ? '最近发布' : '此仓库暂无公开 Releases。')}</p>
-                <button type="button" className="gn-github-button" disabled={releasesPending} onClick={() => setReleaseRevision((n) => n + 1)}>刷新 Releases</button>
+                  (releasesPending ? t('github.gettingReleases') : releases?.data?.length ? t('github.recentlyPublished') : t('github.thereAreCurrentlyNoPublic'))}</p>
+                <button type="button" className="gn-github-button" disabled={releasesPending} onClick={() => setReleaseRevision((n) => n + 1)}>{t('github.refreshReleases')}</button>
               </div>
               <ol className="divide-y divide-[var(--rule)]">
                 {releases?.data?.map((release) => <li key={release.id} className="py-3">

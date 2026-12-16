@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import type { SourceRankPoint } from '@/contracts/lifecycle'
+import { useI18n } from '@/i18n/useI18n'
 
 type SourceRankSparklineProps = {
   points: SourceRankPoint[]
@@ -15,6 +16,7 @@ export const SourceRankSparkline = memo(function SourceRankSparkline({
   height = 64,
   className,
 }: SourceRankSparklineProps) {
+  const { t } = useI18n()
   const ranked = points.filter((point) => typeof point.rank === 'number' && Number.isFinite(point.rank))
   if (ranked.length === 0) return null
   const paddingX = 10
@@ -34,7 +36,7 @@ export const SourceRankSparkline = memo(function SourceRankSparkline({
   })
   const polyline = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')
   const last = coords[coords.length - 1]
-  const bestLabel = `排名走势：最高 #${bestRank} · 当前 #${currentRank} · ${ranked.length} 次观测`
+  const bestLabel = t('pulse.rankingTrendHighestCurrentObservations', { bestRank, currentRank, length: ranked.length })
   return (
     <svg
       role="img"

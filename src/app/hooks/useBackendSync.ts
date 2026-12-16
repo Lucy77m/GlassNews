@@ -11,6 +11,7 @@ import { applyKeywordFilterToClustersClient } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
 import { ALL_ADAPTER_CATALOG } from '@/settings/schema'
 import { updateSettings, useDesktopSettings } from '@/settings/store'
+import { useI18n } from '@/i18n/useI18n'
 
 export type EnsureClusterStatus = 'added' | 'already' | 'filtered' | 'missing'
 
@@ -42,6 +43,8 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   isCaptureWindow: boolean
   view: ViewId
 }) {
+  const { t } = useI18n()
+  
   const generation = useRef(0)
   const autoSyncedRef = useRef(false)
   const backendRefreshInFlightRef = useRef(false)
@@ -197,13 +200,13 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         const skipped = rows.filter(r=>r.skipped).length
         const failed = rows.length-ok-skipped
         if (ok) setLastSyncedAt(result.syncedAt)
-        if (!options?.silent) showToast(!rows.length ? '没有启用来源，请前往信源设置'
-          : skipped === rows.length ? '全部来源冷却中，请稍后重试'
-          : !ok ? '刷新失败，保留上次成功内容'
-          : `成功 ${ok} · 失败 ${failed} · 暂缓 ${skipped} · 新增 ${result.totalImported} · 更新 ${rows.reduce((sum,r)=>sum+r.updated,0)} · 未变化 ${rows.filter(r=>r.notModified).length}${failed ? '，详见信源设置' : ''}`)
+        if (!options?.silent) showToast(!rows.length ? t('common.theSourceIsNotEnabled')
+          : skipped === rows.length ? t('common.allSourcesAreCoolingDown')
+          : !ok ? t('common.refreshFailedRetainTheLast')
+          : t('common.successFailedSuspendedAddedUpdated', { ok, failed, skipped, totalImported: result.totalImported, v4: rows.reduce((sum,r)=>sum+r.updated,0), length: rows.filter(r=>r.notModified).length, v6: failed ? t('common.seeSourceSettingsForDetails') : '' }))
       } catch (error) {
         if (!options?.silent) {
-          showToast(error instanceof Error ? error.message : '热点同步失败，请检查网络连接')
+          showToast(error instanceof Error ? error.message : t('common.hotspotSynchronizationFailedPleaseCheck'))
         }
       } finally {
         if (request === generation.current) {
@@ -226,10 +229,10 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         sources: { ...s.sources, networkMode: nextMode },
       }))
       if (nextMode === 'global') {
-        showToast('已切换至全球全源模式，正在同步海外公开源…')
+        showToast(t('common.hasSwitchedToGlobalAll'))
         void syncAllSources({ networkModeOverride: 'global' })
       } else {
-        showToast('已切回纯国内直连模式')
+        showToast(t('common.switchedBackToPureDomestic'))
         void syncAllSources({ networkModeOverride:'cn-direct' })
       }
     },
@@ -245,12 +248,12 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         await refreshBackendState()
         if (res.ok) setLastSyncedAt(new Date().toISOString())
         if (res.ok) {
-          showToast(`已刷新 ${res.itemCount} 条热点条目`)
+          showToast(t('common.hotspotItemsHaveBeenRefreshed', { itemCount: res.itemCount }))
         } else {
-          showToast(res.error ? `刷新失败：${res.error}` : '该信源暂时不可达')
+          showToast(res.error ? t('common.refreshFailed', { error: res.error }) : t('common.theSourceIsTemporarilyUnreachable'))
         }
       } catch (error) {
-        showToast(error instanceof Error ? error.message : '单源刷新失败')
+        showToast(error instanceof Error ? error.message : t('common.singleSourceRefreshFailed'))
       } finally {
         setSyncingAdapterId(null)
       }
@@ -274,10 +277,10 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       await refreshBackendState()
       if (result?.ok) setLastSyncedAt(new Date().toISOString())
       showToast(result?.ok
-        ? `已刷新「${entry.label}」${result.imported} 条`
-        : `「${entry.label}」刷新失败：${result?.error ?? '源暂时不可达'}`)
+        ? t('common.itemsHaveBeenRefreshed', { label: entry.label, imported: result.imported })
+        : t('common.failedToRefresh', { label: entry.label, v1: result?.error ?? t('common.theSourceIsTemporarilyUnreachable2') }))
     } catch (error) {
-      showToast(error instanceof Error ? error.message : `「${entry.label}」刷新失败`)
+      showToast(error instanceof Error ? error.message : t('common.failedToRefresh2', { label: entry.label }))
     } finally {
       setSyncingChannelKey(null)
     }
@@ -286,7 +289,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const syncConfiguredFeeds = useCallback(async () => {
     const urls = enabledUrls(settings.sources)
     if (!urls.length) {
-      showToast('请先添加 RSS / Atom 订阅地址')
+      showToast(t('common.pleaseAddRssAtomSubscription'))
       return
     }
     if (backendRefreshInFlightRef.current) return
@@ -299,11 +302,11 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       const failed = results.filter((item) => !item.ok).length
       showToast(
         failed
-          ? `RSS 导入 ${imported} 条，${failed} 个订阅同步失败`
-          : `RSS 已同步 ${imported} 条实时资讯`,
+          ? t('common.rssImportItemsSubscriptionsSynchronization', { imported, failed })
+          : t('common.rssHasSyncedRealTime', { imported }),
       )
     } catch (error) {
-      showToast(error instanceof Error ? error.message : '订阅同步失败，请重试')
+      showToast(error instanceof Error ? error.message : t('common.subscriptionSynchronizationFailedPleaseTry'))
     } finally {
       setBackendSyncing(false)
       backendRefreshInFlightRef.current = false
@@ -342,7 +345,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         }
       })
     }).catch(() => {
-      if (active) showToast('本地信源数据库载入失败，请稍后重试')
+      if (active) showToast(t('common.theLocalSourceDatabaseFailed'))
     })
     return () => {
       active = false
@@ -372,7 +375,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     void getPlatformAdapter().backend.listFeeds().then((rows) => {
       if (active) setDirectoryFeeds(rows)
     }).catch(() => {
-      if (active) showToast('订阅读取失败，保留上次列表')
+      if (active) showToast(t('common.subscriptionReadFailedLastList'))
     })
     return () => { active = false }
   }, [view, adapterStatuses,isCaptureWindow])

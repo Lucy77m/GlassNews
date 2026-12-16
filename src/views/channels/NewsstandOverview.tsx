@@ -8,19 +8,21 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ListTitleText } from '@/components/common/BilingualText'
 import { formatRelativeTimeZh } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 const KIND_LABELS: Record<ChannelKind, string> = {
-  hotboard: '热榜',
-  media: '媒体',
-  custom_rss: '自订',
+  get hotboard() { return tr('channels.hotList') },
+  get media() { return tr('channels.media') },
+  get custom_rss() { return tr('channels.customize') },
 }
 
 const FILTER_ORDER: NewsstandFilter[] = ['pinned', 'all', 'ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports']
 
 function filterLabel(filter: NewsstandFilter): string {
-  if (filter === 'pinned') return '常用置顶'
-  if (filter === 'all') return '全部'
-  if (filter === 'mine') return '我的订阅'
+  if (filter === 'pinned') return tr('common.commonlyUsedPinned')
+  if (filter === 'all') return tr('common.all')
+  if (filter === 'mine') return tr('common.mySubscription')
   return CATEGORY_LABELS[filter]
 }
 
@@ -48,41 +50,38 @@ export function NewsstandOverview({
   showRegionSwitch, showMineFilter, pinnedKeys, syncingKey, onTogglePin, onRefresh,
   onOpenChannel, onManageSources,
 }: NewsstandOverviewProps) {
+  const { t } = useI18n()
   const filters = showMineFilter ? [...FILTER_ORDER, 'mine' as NewsstandFilter] : FILTER_ORDER
   const enabledPackEntryCount = entries.filter((entry) => Boolean(entry.packId)).length
   return (
-    <section aria-label="报摊总览" className="gn-sheet flex h-full min-h-0 flex-col overflow-hidden">
+    <section aria-label={t('common.newsstandOverview')} className="gn-sheet flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex shrink-0 flex-col gap-2 border-b border-[var(--rule)] px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="gn-caption flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-            <LayoutGrid size={14} aria-hidden className="text-[var(--accent)]" />
-            报摊总览
-          </span>
-          <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{entries.length} 个信源</span>
+            <LayoutGrid size={14} aria-hidden className="text-[var(--accent)]" />{t('common.newsstandOverview')}</span>
+          <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{entries.length}{' '}{t('channels.sources')}</span>
           {enabledPackEntryCount > 0 && (
-            <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)]">
-              专业源包 {enabledPackEntryCount} 源
-            </span>
+            <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)]">{t('channels.professionalSourcePackage')}{' '}{enabledPackEntryCount}{' '}{t('channels.source')}</span>
           )}
           <span className="ml-auto flex items-center gap-2">
             {showRegionSwitch && (
-              <div role="group" aria-label="按区域筛选信源" className="flex items-center gap-0.5 rounded-[var(--r-xs)] border border-[var(--rule)] p-0.5">
+              <div role="group" aria-label={t('channels.filterSourcesByRegion')} className="flex items-center gap-0.5 rounded-[var(--r-xs)] border border-[var(--rule)] p-0.5">
                 {(['all', 'cn', 'global'] as NewsstandRegion[]).map((item) => (
                   <button key={item} type="button" aria-pressed={region === item}
                     onClick={() => onRegionChange(item)}
                     className={cn('gn-meta cursor-pointer rounded-[var(--r-xs)] px-1.5 py-0.5',
                       region === item ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink)]')}>
-                    {item === 'all' ? '全部' : item === 'cn' ? '国内' : '海外'}
+                    {item === 'all' ? t('common.all') : item === 'cn' ? t('channels.domestic') : t('channels.overseas')}
                   </button>
                 ))}
               </div>
             )}
             <button type="button" onClick={onManageSources}
-              className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">管理信源</button>
+              className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">{t('channels.manageSources')}</button>
           </span>
         </div>
-        <div role="tablist" aria-label="报摊分类" className="gn-no-scrollbar flex gap-1 overflow-x-auto pb-0.5">
+        <div role="tablist" aria-label={t('channels.newsstandClassification')} className="gn-no-scrollbar flex gap-1 overflow-x-auto pb-0.5">
           {filters.map((item) => (
             <button key={item} type="button" role="tab" aria-selected={filter === item}
               onClick={() => onFilterChange(item)}
@@ -105,8 +104,8 @@ export function NewsstandOverview({
         ) : entries.length === 0 ? (
           <div className="flex h-full items-center justify-center p-8 text-center">
             <div className="max-w-md space-y-2">
-              <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">该分类下暂无已启用信源</h1>
-              <p className="gn-body text-[var(--ink-muted)]">可在「设置 → 信源管理」中开启公开源或添加自定义 RSS 订阅。</p>
+              <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('channels.thereAreCurrentlyNoActivated')}</h1>
+              <p className="gn-body text-[var(--ink-muted)]">{t('channels.youCanTurnOnPublic')}</p>
             </div>
           </div>
         ) : (
@@ -136,8 +135,9 @@ const NewsstandCard = memo(function NewsstandCard({
   onRefresh: (entry: ChannelEntry) => void
   onOpenChannel: (entry: ChannelEntry, sourceUrl?: string) => void
 }) {
+  const { t } = useI18n()
   const items: SourceItem[] = preview?.items ?? []
-  const error = preview?.error ?? (entry.hasError ? entry.status?.lastError ?? '最近一次同步失败' : undefined)
+  const error = preview?.error ?? (entry.hasError ? entry.status?.lastError ?? t('channels.theLatestSyncFailed2') : undefined)
   const updatedAt = preview?.lastUpdatedAt ?? entry.lastUpdatedAt
   return (
     <article className="flex h-full min-h-[11rem] flex-col gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
@@ -153,19 +153,19 @@ const NewsstandCard = memo(function NewsstandCard({
           </button>
           <p className="gn-meta truncate text-[var(--ink-subtle)]">
             {KIND_LABELS[entry.kind]}
-            {entry.region === 'global' ? ' · 海外' : ''}
-            {entry.kind === 'custom_rss' ? ' · 我的订阅' : ''}
+            {entry.region === 'global' ? t('channels.overseas2') : ''}
+            {entry.kind === 'custom_rss' ? t('channels.mySubscription') : ''}
             {updatedAt ? ` · ${formatRelativeTimeZh(updatedAt)}` : ''}
           </p>
         </div>
         <button type="button" aria-pressed={pinned}
-          aria-label={pinned ? `取消置顶 ${entry.label}` : `置顶 ${entry.label}`}
-          title={pinned ? '取消置顶' : '置顶到常用'}
+          aria-label={pinned ? t('common.unpin2', { label: entry.label }) : t('channels.pin', { label: entry.label })}
+          title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
           onClick={() => onTogglePin(entry)}
           className={cn('gn-icon-btn size-6 shrink-0', pinned && 'text-[var(--accent)]')}>
           {pinned ? <Star size={13} /> : <StarOff size={13} />}
         </button>
-        <button type="button" aria-label={`刷新 ${entry.label}`} title={entry.feedUrl ? '刷新该 RSS 订阅' : '刷新该信源'}
+        <button type="button" aria-label={t('channels.refresh', { label: entry.label })} title={entry.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshThisSource')}
           disabled={syncing} onClick={() => onRefresh(entry)} className="gn-icon-btn size-6 shrink-0">
           <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
         </button>
@@ -189,16 +189,15 @@ const NewsstandCard = memo(function NewsstandCard({
         </ol>
       ) : (
         <p className="gn-meta flex-1 text-[var(--ink-muted)]">
-          {error ? `同步异常：${error}` : '本地暂无缓存条目，可点右上角刷新。'}
+          {error ? t('channels.synchronizationException', { error }) : t('channels.thereAreCurrentlyNoCached')}
         </p>
       )}
 
       <footer className="flex items-center justify-between border-t border-[var(--rule)] pt-1.5">
         <button type="button" onClick={() => onOpenChannel(entry)}
-          className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">
-          查看全部{preview?.itemCount ? ` (${preview.itemCount})` : ''} →
+          className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">{t('channels.viewAll')}{preview?.itemCount ? ` (${preview.itemCount})` : ''} →
         </button>
-        {error && items.length > 0 && <span className="gn-meta truncate text-[var(--vermilion)]" title={error}>同步异常</span>}
+        {error && items.length > 0 && <span className="gn-meta truncate text-[var(--vermilion)]" title={error}>{t('common.synchronizationException')}</span>}
       </footer>
     </article>
   )

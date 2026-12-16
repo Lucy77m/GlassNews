@@ -12,6 +12,7 @@ import {
 } from './topic-diff'
 import { detectTextLanguage } from './translation-lang'
 import { getEffectiveClusters, getEffectiveTracking } from './workspace-store'
+import { tr } from '@/i18n/runtime'
 
 export type CaptureActionMode = 'save' | 'debate' | 'swarm'
 export type CaptureTargetMode = 'existing' | 'new'
@@ -275,7 +276,7 @@ export function parseRawCaptureInput(rawInput: string): {
 } {
   const trimmed = rawInput.trim()
   if (!trimmed) {
-    return { title: '手动导入素材', excerpt: '手动导入讨论摘录' }
+    return { title: tr('common.importFootageManually'), excerpt: tr('common.manuallyImportDiscussionExcerpts') }
   }
 
   const urlMatch = trimmed.match(/https?:\/\/[^\s<>"']+/i)
@@ -306,7 +307,7 @@ export function parseRawCaptureInput(rawInput: string): {
     trimmed.length > 220
       ? `${trimmed.slice(0, 217)}…`
       : detectedUrl && trimmed === detectedUrl
-        ? `手动导入外部链接：${detectedUrl}`
+        ? tr('common.manuallyImportExternalLinks', { detectedUrl })
         : trimmed
 
   return { title, excerpt, url: detectedUrl }
@@ -360,10 +361,10 @@ export function captureMaterialToWorkspace(
       headline,
       neutralSummary: parsed.excerpt,
       domainTheme: payload.domainTheme ?? 'ai',
-      tags: ['手动收录'],
+      tags: [tr('common.manualCollection')],
       heatIndex: 62,
       temperatureGapScore: 28,
-      temperatureGapLabel: '手动收录，待进一步对照信源',
+      temperatureGapLabel: tr('common.manuallyIncludedPendingFurtherComparison'),
       sparkline24h: [44, 48, 52, 57, 62],
       cnStances: [
         {
@@ -371,10 +372,10 @@ export function captureMaterialToWorkspace(
           region: 'cn',
           sentimentScore: 0.05,
           heatShare: isZh ? 70 : 35,
-          stanceSummary: isZh ? parsed.excerpt.slice(0, 64) : '待补充中文社区对照观点',
+          stanceSummary: isZh ? parsed.excerpt.slice(0, 64) : tr('common.toBeSupplementedTheComparative'),
           representativeQuotes: [
             {
-              text: isZh ? parsed.excerpt : '已收录外文一手素材，可补充中文社区讨论以对比温差。',
+              text: isZh ? parsed.excerpt : tr('common.firstHandForeignLanguageMaterials'),
               sourceId,
               url: newSource.url,
             },
@@ -387,7 +388,7 @@ export function captureMaterialToWorkspace(
           region: 'en',
           sentimentScore: 0,
           heatShare: isZh ? 30 : 65,
-          stanceSummary: isZh ? '待补充英文社区参照观点' : '已收录外文一手信源',
+          stanceSummary: isZh ? tr('common.englishCommunityReferencePointsTo') : tr('common.collectedPrimaryForeignLanguageSources'),
           representativeQuotes: [
             {
               text: isZh

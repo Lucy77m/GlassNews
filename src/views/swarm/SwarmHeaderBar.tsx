@@ -5,6 +5,8 @@ import type { TopicCluster } from '@/contracts/glassnews'
 import type { BackendSwarmRun, SwarmDepth } from '@/contracts/swarm'
 import { SWARM_DEPTH_LABELS } from '@/contracts/swarm'
 import { cn } from '@/lib/utils'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 type SwarmHeaderBarProps = {
   clusters: TopicCluster[]
@@ -32,9 +34,9 @@ type SwarmHeaderBarProps = {
 
 const DEPTHS: SwarmDepth[] = ['quick', 'standard', 'deep']
 const DEPTH_SHORT: Record<SwarmDepth, string> = {
-  quick: '快速',
-  standard: '标准',
-  deep: '深度',
+  get quick() { return tr('aiDesk.fast') },
+  get standard() { return tr('settings.standard') },
+  get deep() { return tr('aiDesk.depth') },
 }
 
 export function SwarmHeaderBar({
@@ -60,6 +62,7 @@ export function SwarmHeaderBar({
   onApplySuggestion,
   onOpenModelSettings,
 }: SwarmHeaderBarProps) {
+  const { t } = useI18n()
   const percent = tokenBudget > 0 ? Math.min(100, Math.round((tokensUsed / tokenBudget) * 100)) : 0
 
   return (
@@ -70,7 +73,7 @@ export function SwarmHeaderBar({
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
-            aria-label="推演深度"
+            aria-label={t('aiDesk.depthOfDeduction')}
             className="gn-meta flex items-center gap-0.5 rounded-[var(--r-sm)] bg-[var(--segment-track)] p-0.5 tabular-nums"
           >
             {DEPTHS.map((item) => (
@@ -99,9 +102,7 @@ export function SwarmHeaderBar({
               size="sm"
               icon={<Square size={12} />}
               onClick={onAbort}
-            >
-              中止推演
-            </EditorialButton>
+            >{t('aiDesk.abortTheGame')}</EditorialButton>
           ) : (
             <EditorialButton
               variant="primary"
@@ -110,36 +111,36 @@ export function SwarmHeaderBar({
               onClick={onRun}
               disabled={!modelReady}
             >
-              {runs.length > 0 ? '重新运行基准推演' : '开始基准推演'}
+              {runs.length > 0 ? t('aiDesk.rerunTheBaselineGame') : t('aiDesk.startBenchmarking')}
             </EditorialButton>
           )}
 
           {runs.length > 0 && (
             <div className="flex items-center gap-1.5">
               <select
-                aria-label="切换推演记录"
+                aria-label={t('aiDesk.switchDeductionRecord')}
                 value={activeRunId}
                 onChange={(event) => onSelectRun(event.target.value)}
                 className="gn-input gn-meta h-7 max-w-[220px]"
               >
                 {runs.map((run) => (
                   <option key={run.id} value={run.id}>
-                    {run.parentRunId ? '分叉' : '基准'} · +{run.shockHour}h ·{' '}
+                    {run.parentRunId ? t('aiDesk.bifurcation') : t('aiDesk.benchmark')} · +{run.shockHour}h ·{' '}
                     {new Date(run.startedAt).toLocaleString('zh-CN', {
                       month: 'numeric',
                       day: 'numeric',
                       hour: '2-digit',
                       minute: '2-digit',
                     })}{' '}
-                    · {run.status === 'completed' ? '已完成' : run.status === 'aborted' ? '已中止' : run.status === 'running' ? '进行中' : '失败'}
+                    · {run.status === 'completed' ? t('common.completed') : run.status === 'aborted' ? t('aiDesk.aborted') : run.status === 'running' ? t('common.inProgress') : t('common.fail')}
                   </option>
                 ))}
               </select>
               <button
                 type="button"
-                aria-label="删除当前推演记录"
+                aria-label={t('aiDesk.deleteCurrentDeductionRecord')}
                 disabled={running || !activeRunId}
-                title={running ? '推演进行中，请先中止后再删除' : '删除当前推演记录及其分叉与访谈'}
+                title={running ? t('aiDesk.theDeductionIsInProgress') : t('aiDesk.deleteTheCurrentDeductionRecord')}
                 onClick={() => onDeleteRun(activeRunId)}
                 className="gn-icon-btn size-7 text-[var(--ink-subtle)] hover:text-[var(--vermilion)] disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -152,7 +153,7 @@ export function SwarmHeaderBar({
         <div className="gn-meta flex min-w-[180px] flex-1 items-center justify-end gap-2 tabular-nums text-[var(--ink-subtle)]">
           <span>
             {tokensUsed.toLocaleString()} / {tokenBudget.toLocaleString()} tokens
-            {usageEstimated ? '（含估算）' : ''}
+            {usageEstimated ? t('modals.includingEstimate') : ''}
           </span>
           <span className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--track-well)]">
             <span
@@ -177,23 +178,20 @@ export function SwarmHeaderBar({
           role={!modelReady ? 'alert' : 'status'}
           className="gn-meta mt-2 flex flex-wrap items-center gap-2 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3 py-1.5 text-[var(--amber)]"
         >
-          <span>{modelReason ?? '推演模型未就绪'}</span>
+          <span>{modelReason ?? t('aiDesk.theDeductionModelIsNot')}</span>
           {suggestionLabel && (
             <button
               type="button"
               onClick={onApplySuggestion}
               className="cursor-pointer font-semibold underline decoration-dotted underline-offset-2"
-            >
-              改用已就绪模型：{suggestionLabel}
+            >{t('aiDesk.useTheReadyModelInstead')}{suggestionLabel}
             </button>
           )}
           <button
             type="button"
             onClick={onOpenModelSettings}
             className="cursor-pointer font-semibold underline decoration-dotted underline-offset-2"
-          >
-            设置 → 模型配置
-          </button>
+          >{t('aiDesk.settingsModelConfiguration')}</button>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import type { RssPreset } from '@/settings/schema'
+import { tr } from '@/i18n/runtime'
 
 function decodeXmlEntities(value: string): string {
   return value
@@ -82,13 +83,13 @@ export function buildOpmlDocument(input: {
 
   const groups: string[] = []
   if (cnLines.length > 0) {
-    groups.push(`    <outline text="国内与 AI 精选" title="国内与 AI 精选">\n${cnLines.join('\n')}\n    </outline>`)
+    groups.push(tr('common.outlineTextDomesticAndAi', { v0: cnLines.join('\n') }))
   }
   if (globalLines.length > 0) {
-    groups.push(`    <outline text="海外与全球 AI" title="海外与全球 AI">\n${globalLines.join('\n')}\n    </outline>`)
+    groups.push(tr('common.outlineTextOverseasAndGlobal', { v0: globalLines.join('\n') }))
   }
   if (customLines.length > 0) {
-    groups.push(`    <outline text="自定义订阅" title="自定义订阅">\n${customLines.join('\n')}\n    </outline>`)
+    groups.push(tr('common.outlineTextCustomSubscriptionTitle', { v0: customLines.join('\n') }))
   }
 
   return [

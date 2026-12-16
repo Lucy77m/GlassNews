@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useI18n } from '@/i18n/useI18n'
 
 export type ContextAction = { label: string; run: () => void; disabled?: boolean }
 export type ContextAnchor = { x: number; y: number; opener: HTMLElement }
@@ -9,6 +10,8 @@ export function ContextActions({ anchor, actions, onClose }: {
   actions: ContextAction[]
   onClose: () => void
 }) {
+  const { t } = useI18n()
+  
   const root = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const menu = root.current!
@@ -34,7 +37,7 @@ export function ContextActions({ anchor, actions, onClose }: {
   }, [anchor, onClose])
 
   return createPortal(
-    <div ref={root} role="group" aria-label="更多操作"
+    <div ref={root} role="group" aria-label={t('common.moreActions')}
       className="gn-more-actions fixed z-[80] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] p-1 shadow-[var(--shadow-card)]">
       {actions.map(({ label, run, disabled }) => (
         <button key={label} type="button" disabled={disabled} onClick={() => {

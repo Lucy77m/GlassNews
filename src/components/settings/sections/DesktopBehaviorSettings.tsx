@@ -6,6 +6,7 @@ import type { DesktopSettingsV1 } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
+import { useI18n } from '@/i18n/useI18n'
 
 interface DesktopBehaviorProps {
   settings: DesktopSettingsV1
@@ -13,6 +14,8 @@ interface DesktopBehaviorProps {
 }
 
 export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorProps) {
+  const { t } = useI18n()
+  
   const [capabilities, setCapabilities] = useState<DesktopRuntimeCapabilities | null>(null)
   const desktop = getPlatformAdapter().desktop
   useEffect(() => {
@@ -49,71 +52,69 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
         return
       }
     } catch { /* Keep showing the last verified state after a failed write. */ }
-    onToast('无法更改登录自启，请检查系统自启目录的权限。')
+    onToast(t('settings.unableToChangeLoginAuto'))
   }
 
   return (
-    <section aria-label="桌面行为与启动">
-      <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-        桌面行为与启动
-      </h2>
+    <section aria-label={t('settings.desktopBehaviorAndStartup')}>
+      <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.desktopBehaviorAndStartup')}</h2>
 
       <SettingRow
-        label="关闭窗口时"
+        label={t('settings.whenClosingTheWindow')}
         description={trayEnabled
-          ? '默认收起至系统托盘继续后台同步；直接退出会结束进程。'
-          : '当前未检测到可用的系统托盘，关闭主窗口将退出应用。'}
+          ? t('settings.byDefaultItIsFolded')
+          : t('settings.noAvailableSystemTrayIs')}
         modified={trayEnabled && settings.desktop.closeBehavior !== DEFAULT_SETTINGS.desktop.closeBehavior}
         onReset={() => updateDesktop({ closeBehavior: DEFAULT_SETTINGS.desktop.closeBehavior })}
       >
         {trayEnabled ? (
           <SegmentedControl
-            ariaLabel="关闭窗口时行为"
+            ariaLabel={t('settings.behaviorWhenClosingWindow')}
             value={settings.desktop.closeBehavior}
             onChange={(closeBehavior) => updateDesktop({ closeBehavior })}
             options={[
-              { value: 'tray', label: '最小化到托盘' },
-              { value: 'quit', label: '直接退出' },
+              { value: 'tray', label: t('settings.minimizeToTray') },
+              { value: 'quit', label: t('settings.exitDirectly') },
             ]}
           />
-        ) : <span className="gn-caption text-[var(--ink-muted)]">直接退出</span>}
+        ) : <span className="gn-caption text-[var(--ink-muted)]">{t('settings.exitDirectly')}</span>}
       </SettingRow>
 
       <SettingRow
-        label="开机自动启动"
+        label={t('settings.startAutomaticallyAtBoot')}
         description={canSetLoginItem
-          ? linux ? '仅在此电脑登录桌面时启动，不随工作台备份迁移。' : '随系统登录自动启动 GlassNews，保持热点持续同步。'
-          : capabilities?.loginItemHint ?? '仅正式安装的桌面版支持开机自启。'}
+          ? linux ? t('settings.itIsOnlyStartedWhen') : t('settings.automaticallyLaunchGlassnewsWhenYou')
+          : capabilities?.loginItemHint ?? t('settings.onlyTheOfficiallyInstalledDesktop')}
         modified={canSetLoginItem && launch}
         onReset={() => void updateLogin(false, hidden)}
       >
         {canSetLoginItem ? (
           <SegmentedControl
-            ariaLabel="开机自动启动"
+            ariaLabel={t('settings.startAutomaticallyAtBoot')}
             value={launch ? 'on' : 'off'}
             onChange={(next) => void updateLogin(next === 'on', hidden)}
             options={[
-              { value: 'off', label: '关闭' },
-              { value: 'on', label: '开启' },
+              { value: 'off', label: t('common.close') },
+              { value: 'on', label: t('settings.turnOn') },
             ]}
           />
-        ) : <span className="gn-caption text-[var(--ink-muted)]">不可用</span>}
+        ) : <span className="gn-caption text-[var(--ink-muted)]">{t('settings.notAvailable')}</span>}
       </SettingRow>
 
       {canSetLoginItem && trayEnabled && (!linux || launch) && (
         <SettingRow
-          label="开机自启时静默进托盘"
-          description="随系统自动启动时隐藏主界面，仅在系统托盘常驻。"
+          label={t('settings.silentlyEnterTheTrayWhen')}
+          description={t('settings.hideTheMainInterfaceWhen')}
           modified={hidden}
           onReset={() => void updateLogin(launch, false)}
         >
           <SegmentedControl
-            ariaLabel="开机自启时静默进托盘"
+            ariaLabel={t('settings.silentlyEnterTheTrayWhen')}
             value={hidden ? 'on' : 'off'}
             onChange={(next) => void updateLogin(launch, next === 'on')}
             options={[
-              { value: 'off', label: '显示主界面' },
-              { value: 'on', label: '静默进托盘' },
+              { value: 'off', label: t('settings.showMainInterface') },
+              { value: 'on', label: t('settings.silentlyEnterTray') },
             ]}
           />
         </SettingRow>

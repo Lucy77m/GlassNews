@@ -205,11 +205,11 @@ describe('R7 Wave 4: cross-view read state & J/K/O/S keyboard navigation', () =>
       resolve(__dirname, '..', 'src', 'components', 'modals', 'HelpGlossaryModal.tsx'),
       'utf8',
     )
-    expect(helpSource).toContain('切换五个主视图')
+    expect(helpSource).toContain("t('modals.switchBetweenFiveMainViews')")
     expect(helpSource).toContain('J / K')
     expect(helpSource).toContain('+ K')
-    expect(helpSource).toContain('浏览器打开原文')
-    expect(helpSource).toContain('收藏 / 取消收藏')
+    expect(helpSource).toContain("t('modals.openTheOriginalTextIn')")
+    expect(helpSource).toContain("t('modals.favoritesUnfavorites')")
   })
 
   it('computes next/prev list index cleanly including unselected (-1) state', () => {

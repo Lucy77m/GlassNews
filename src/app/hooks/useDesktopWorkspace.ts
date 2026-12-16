@@ -107,7 +107,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       })
       return [{ ...cluster, sources, headline: sources[0].title, neutralSummary: sources[0].excerpt,
         cnStances: localStances(cluster.cnStances), enStances: localStances(cluster.enStances),
-        temperatureGapScore: 0, temperatureGapLabel: '等待更多中英文信号' }]
+        temperatureGapScore: 0, temperatureGapLabel: t('common.waitingForMoreSignalsIn') }]
     })
   }, [effectiveClusters, settings.sources.networkMode])
 
@@ -228,7 +228,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
         },
       },
     }))
-    showToast(`已把推演模型切换为 ${suggestion.label}`)
+    showToast(t('common.theDeductionModelHasBeen', { label: suggestion.label }))
   }, [swarmRunner.slot.suggestion])
 
   const openSwarmInterview = useCallback(
@@ -429,14 +429,14 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     const rule = customTopics.find((item) => customCategoryKey(item.id) === id)
     if (!rule) return []
     return [
-      { label: '编辑专题', run: () => openTopicEditor(rule.scope, rule) },
-      { label: rule.promotedToSidebar ? '移出侧栏' : '显示在侧栏',
+      { label: t('common.editorialTopic'), run: () => openTopicEditor(rule.scope, rule) },
+      { label: rule.promotedToSidebar ? t('common.moveOutSidebar') : t('common.showInSidebar'),
         run: () => updateSettings((current) => ({ ...current, navigation: { ...current.navigation,
           customTopics: current.navigation.customTopics.map((item) => item.id === rule.id
             ? { ...item, promotedToSidebar: !item.promotedToSidebar } : item) } })) },
-      { label: '删除专题',
+      { label: t('common.deleteTopic'),
         run: () => {
-          if (!window.confirm('删除专题「' + rule.label + '」？')) return
+          if (!window.confirm(t('common.deleteTopic2') + rule.label + '」？')) return
           updateSettings((current) => ({ ...current, navigation: { ...current.navigation,
             customTopics: current.navigation.customTopics.filter((item) => item.id !== rule.id) } }))
         } },
@@ -449,7 +449,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       appearance: { ...s.appearance, paperTheme: nextTheme },
     }))
     const spec = getPaperTheme(nextTheme)
-    showToast(`已切换为「${spec.label} · ${spec.inkLabel}」`)
+    showToast(t('common.switchedTo', { label: spec.label, inkLabel: spec.inkLabel }))
   }
 
   const effectiveRightRailCollapsed = settingsOpen ? settingsRailCollapsed : rightRailCollapsed
@@ -496,15 +496,15 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
 
   const handleExportRecoveryReport = useCallback(() => {
     const report = [
-      'GlassNews 工作台恢复诊断报告',
-      `生成时间：${new Date().toISOString()}`,
-      `运行时：${getPlatformAdapter().runtime}`,
-      `存储后端：${getPlatformAdapter().storageBackend}`,
+      t('common.glassnewsWorkbenchRecoveryDiagnosticReport'),
+      t('common.generationTime', { v0: new Date().toISOString() }),
+      t('common.runtime', { runtime: getPlatformAdapter().runtime }),
+      t('common.storageBackend', { storageBackend: getPlatformAdapter().storageBackend }),
       '',
-      '读取错误：',
-      persistence.recovery ?? '（未知错误）',
+      t('common.readError'),
+      persistence.recovery ?? t('common.unknownError'),
       '',
-      '说明：原始存档文件保持保留，未做任何修改。桌面端“备份并重置”会将损坏文件另存为 workspace.json.bak.<时间戳> 后重建工作台。',
+      t('common.noteTheOriginalArchiveFile'),
     ].join('\n')
     try {
       const blob = new Blob([report], { type: 'text/plain;charset=utf-8' })
@@ -516,16 +516,16 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       anchor.click()
       anchor.remove()
       URL.revokeObjectURL(url)
-      showToast('已导出恢复诊断报告')
+      showToast(t('common.recoveryDiagnosticReportExported'))
     } catch {
-      showToast('导出失败，请手动记录上方错误信息')
+      showToast(t('common.exportFailedPleaseManuallyRecord'))
     }
   }, [persistence.recovery])
 
   const handleBackupAndReset = useCallback(() => {
     void resetWorkspaceStore([], [])
       .then(() => window.location.reload())
-      .catch(() => showToast('重置失败，原始存档仍已保留，请手动检查本地文件'))
+      .catch(() => showToast(t('common.resetFailedOriginalArchiveIs')))
   }, [])
 
   const activeClusterHasBilingual = Boolean(

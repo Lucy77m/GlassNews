@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AppUpdaterState } from '@/env'
 import { getPlatformAdapter } from '@/platform'
+import { tr } from '@/i18n/runtime'
 
 const FALLBACK_STATE: AppUpdaterState = {
   status: 'unconfigured',
   currentVersion: '0.1.0',
   portable: false,
   configured: false,
-  message: '当前为浏览器预览环境，应用内更新仅在桌面端可用',
+  get message() { return tr('common.currentlyABrowserPreviewEnvironment') },
 }
 
 export function useAppUpdater() {

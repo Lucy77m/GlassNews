@@ -26,6 +26,8 @@ import {
 import type { VerificationPayload } from '@/lib/workspace-filters'
 import { cn } from '@/lib/utils'
 import { CalibrationDiagram } from './CalibrationDiagram'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 export type LedgerQueueFilter = 'all' | 'due_today' | 'upcoming' | 'snoozed' | 'verified' | 'invalid_date'
 type VerifiedSubFilter =
@@ -54,27 +56,27 @@ type LedgerViewProps = {
 }
 
 const QUEUE_FILTERS: Array<{ id: LedgerQueueFilter; label: string }> = [
-  { id: 'all', label: '全部' },
-  { id: 'due_today', label: '今日到期' },
-  { id: 'upcoming', label: '待验证' },
-  { id: 'snoozed', label: '已延后' },
-  { id: 'verified', label: '已核验' },
-  { id: 'invalid_date', label: '日期异常' },
+  { id: 'all', get label() { return tr('common.all') } },
+  { id: 'due_today', get label() { return tr('aiDesk.expiresToday') } },
+  { id: 'upcoming', get label() { return tr('aiDesk.toBeVerified') } },
+  { id: 'snoozed', get label() { return tr('aiDesk.postponed') } },
+  { id: 'verified', get label() { return tr('aiDesk.verified') } },
+  { id: 'invalid_date', get label() { return tr('aiDesk.dateAnomaly') } },
 ]
 
 const VERIFIED_SUB_FILTERS: Array<{ id: VerifiedSubFilter; label: string }> = [
-  { id: 'all', label: '全部已核验' },
-  { id: 'verified_true', label: '符合预期' },
-  { id: 'verified_partial', label: '部分偏差' },
-  { id: 'verified_reversed', label: '未成立' },
-  { id: 'verified_unclear', label: '无法判断' },
+  { id: 'all', get label() { return tr('aiDesk.allVerified') } },
+  { id: 'verified_true', get label() { return tr('aiDesk.asExpected') } },
+  { id: 'verified_partial', get label() { return tr('aiDesk.partialDeviation') } },
+  { id: 'verified_reversed', get label() { return tr('aiDesk.notEstablished') } },
+  { id: 'verified_unclear', get label() { return tr('aiDesk.unableToJudge') } },
 ]
 
 const VERIFY_OUTCOMES: Array<{ value: VerifiedOutcome; glyph: string; label: string }> = [
-  { value: 'verified_true', glyph: '✓', label: '符合预期' },
-  { value: 'verified_partial', glyph: '~', label: '部分偏差' },
-  { value: 'verified_reversed', glyph: '✕', label: '未成立' },
-  { value: 'verified_unclear', glyph: '?', label: '无法判断' },
+  { value: 'verified_true', glyph: '✓', get label() { return tr('aiDesk.asExpected') } },
+  { value: 'verified_partial', glyph: '~', get label() { return tr('aiDesk.partialDeviation') } },
+  { value: 'verified_reversed', glyph: '✕', get label() { return tr('aiDesk.notEstablished') } },
+  { value: 'verified_unclear', glyph: '?', get label() { return tr('aiDesk.unableToJudge') } },
 ]
 
 const STATUS_BADGE_STYLE: Record<
@@ -139,6 +141,7 @@ export function LedgerView({
   onCorrectDueDate,
   onToast,
 }: LedgerViewProps) {
+  const { t } = useI18n()
   const [queueFilter, setQueueFilter] = useState<LedgerQueueFilter>(initialQueueFilter)
   const [verifiedSubFilter, setVerifiedSubFilter] = useState<VerifiedSubFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(capsules[0]?.id ?? null)
@@ -256,7 +259,7 @@ export function LedgerView({
     if (!selected) return
     const note = verifyNote.trim()
     if (!note) {
-      setVerifyError('请填写复盘说明，记录支持该判断的事实依据')
+      setVerifyError(t('aiDesk.pleaseFillInTheReview'))
       return
     }
     // URLs may legitimately contain commas (query params) — split on newlines
@@ -271,7 +274,7 @@ export function LedgerView({
     )
     const invalidUrl = rawLines.find((u) => !isValidHttpUrl(u))
     if (invalidUrl) {
-      setVerifyError(`参考证据链接格式无效：${invalidUrl}（需以 http:// 或 https:// 开头）`)
+      setVerifyError(t('aiDesk.invalidReferenceEvidenceLinkFormat', { invalidUrl }))
       return
     }
     const missedVariables = verifyMissedRaw
@@ -294,7 +297,7 @@ export function LedgerView({
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
       await navigator.clipboard.writeText(md)
-      onToast('已复制该预测记录的 Markdown 文稿')
+      onToast(t('aiDesk.theMarkdownDocumentOfThe'))
     } catch {
       const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
       const url = URL.createObjectURL(blob)
@@ -303,7 +306,7 @@ export function LedgerView({
       link.download = `glassnews-forecast-${capsule.id.replace(/[^\p{L}\p{N}_-]/gu, '-')}.md`
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      onToast('已发起该预测记录 .md 文件下载')
+      onToast(t('aiDesk.thePredictionRecordMdFile'))
     }
   }
 
@@ -328,7 +331,7 @@ export function LedgerView({
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[var(--canvas)]">
       {selected?.id && selectedBucket === 'invalid_date' && <div role="alert" className="gn-caption flex flex-wrap items-center gap-2 bg-[var(--amber-soft)] px-5 py-2">
-        <label htmlFor="ledger-correct-date">原到期时间无法解析，请修正</label>
+        <label htmlFor="ledger-correct-date">{t('aiDesk.theOriginalExpirationTimeCannot')}</label>
         <input id="ledger-correct-date" type="datetime-local" className="gn-input px-2 py-1" value={correctedDueAt} onChange={(event) => setCorrectedDueAt(event.target.value)} />
         <EditorialButton
           variant="primary"
@@ -338,36 +341,33 @@ export function LedgerView({
             onCorrectDueDate(selected.id, new Date(correctedDueAt).toISOString())
             setCorrectedDueAt('')
           }}
-        >
-          保存日期
-        </EditorialButton>
+        >{t('aiDesk.saveTheDate')}</EditorialButton>
       </div>}
-      <h1 className="sr-only">预测复盘</h1>
+      <h1 className="sr-only">{t('common.forecastReview')}</h1>
 
       <SplitWorkspace railPosition="right"
         className="min-h-0 flex-1"
         collapsed={rightRailCollapsed}
         topLeft={
           <section
-            aria-label="预测复盘统计与模型对比"
+            aria-label={t('aiDesk.forecastReviewStatisticsAndModel')}
             className="gn-sheet grid grid-cols-1 divide-y divide-[var(--rule)] md:grid-cols-2 md:divide-x md:divide-y-0"
           >
             <div className="flex flex-col justify-between px-6 py-3.5">
-              <h2 className="gn-meta font-semibold text-[var(--ink)]">历史预测统计</h2>
+              <h2 className="gn-meta font-semibold text-[var(--ink)]">{t('aiDesk.historicalForecastStatistics')}</h2>
               <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
                 <div>
-                  <div className="gn-meta text-[var(--ink-subtle)]">记录总数</div>
+                  <div className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.totalNumberOfRecords')}</div>
                   <div className="mt-0.5 text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
                     <GlassCounter value={capsules.length} follow />
                   </div>
                 </div>
                 <div>
                   <div className="gn-meta flex items-center gap-1.5 text-[var(--ink-subtle)]">
-                    <span>待验证</span>
+                    <span>{t('aiDesk.toBeVerified')}</span>
                     {bucketCounts.dueCombined > 0 && (
                       <span className="rounded-[var(--r-xs)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">
-                        {bucketCounts.dueCombined} 到期
-                      </span>
+                        {bucketCounts.dueCombined}{' '}{t('aiDesk.maturity')}</span>
                     )}
                   </div>
                   <div className="mt-0.5 text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
@@ -375,13 +375,13 @@ export function LedgerView({
                   </div>
                 </div>
                 <div>
-                  <div className="gn-meta text-[var(--ink-subtle)]">已核验</div>
+                  <div className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.verified')}</div>
                   <div className="mt-0.5 text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
                     <GlassCounter value={verifiedTotal} follow />
                   </div>
                 </div>
                 <div>
-                  <div className="gn-meta text-[var(--ink-subtle)]">综合准确率</div>
+                  <div className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.overallAccuracy')}</div>
                   <div className="mt-0.5 text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--accent)]">
                     {accuracyStats.hitRatePct !== null ? (
                       <>
@@ -393,10 +393,8 @@ export function LedgerView({
                   </div>
                 </div>
               </div>
-              <div className="gn-meta mt-2 text-[var(--ink-subtle)] tabular-nums">
-                符合预期计 100%，部分偏差折算 50% · 可计分 {accuracyStats.scorableCount} 条 · 无法判断{' '}
-                {accuracyStats.unclearCount} 条（不计入分母）
-              </div>
+              <div className="gn-meta mt-2 text-[var(--ink-subtle)] tabular-nums">{t('aiDesk.complianceWithExpectationsWillBe')}{' '}{accuracyStats.scorableCount}{' '}{t('aiDesk.articleUnableToDetermine')}{' '}
+                {accuracyStats.unclearCount}{' '}{t('aiDesk.barNotIncludedInThe')}</div>
             </div>
 
             <CalibrationDiagram capsules={capsules} />
@@ -405,13 +403,11 @@ export function LedgerView({
         topRight={
           <div className="gn-panel h-full px-5 py-3.5">
             <div className="gn-meta flex items-center justify-between gap-2">
-              <h2 className="font-semibold text-[var(--ink)]">各模型准确率</h2>
-              <span className="text-[var(--ink-subtle)] tabular-nums">
-                不含无法判断
-              </span>
+              <h2 className="font-semibold text-[var(--ink)]">{t('aiDesk.accuracyOfEachModel')}</h2>
+              <span className="text-[var(--ink-subtle)] tabular-nums">{t('aiDesk.doesNotContainCannotBe')}</span>
             </div>
             {modelStats.length === 0 ? (
-              <p className="gn-caption mt-3 text-[var(--ink-subtle)]">暂无模型对比记录。</p>
+              <p className="gn-caption mt-3 text-[var(--ink-subtle)]">{t('aiDesk.thereIsCurrentlyNoModel')}</p>
             ) : (
               <div className="mt-2.5 space-y-2">
                 {modelStats.map((row) => (
@@ -422,8 +418,8 @@ export function LedgerView({
                       </span>
                       <span className="shrink-0 text-[var(--ink-muted)]">
                         {row.hitRatePct !== null
-                          ? `${row.hitRatePct}%（可计分 ${row.scorableCount} 条）`
-                          : '待核验'}
+                          ? t('aiDesk.itemsCanBeScored', { hitRatePct: row.hitRatePct, scorableCount: row.scorableCount })
+                          : t('aiDesk.toBeVerified2')}
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--track-well)]">
@@ -443,16 +439,12 @@ export function LedgerView({
             <div className="shrink-0 px-2.5 pb-1.5">
               <div
                 role="region"
-                aria-label="到期预测本地提醒"
+                aria-label={t('aiDesk.expirationForecastLocalReminder')}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-4 py-2"
               >
                 <div className="gn-caption flex items-center gap-2 font-medium text-[var(--ink)] tabular-nums">
                   <Clock size={14} className="shrink-0 text-[var(--amber)]" aria-hidden />
-                  <span>
-                    今日有 <strong>{bucketCounts.dueCombined}</strong> 条预测到期
-                    {bucketCounts.overdue > 0 ? `（含 ${bucketCounts.overdue} 条已逾期）` : ''}
-                    ，可点击右侧按钮集中核验。
-                  </span>
+                  <span>{t('aiDesk.todayThereIs')}{' '}<strong>{bucketCounts.dueCombined}</strong>{' '}{t('aiDesk.predictionExpiry')}{bucketCounts.overdue > 0 ? t('aiDesk.articlesIncludingHaveExpired', { overdue: bucketCounts.overdue }) : ''}{t('aiDesk.youCanClickTheButton')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <EditorialButton
@@ -462,17 +454,13 @@ export function LedgerView({
                       setQueueFilter('due_today')
                       setVerifiedSubFilter('all')
                     }}
-                  >
-                    只看今日到期
-                  </EditorialButton>
+                  >{t('aiDesk.onlyLookAtTodayS')}</EditorialButton>
                   <EditorialButton
                     variant="ghost"
                     size="sm"
                     icon={<BellOff size={12} />}
                     onClick={onMuteReminders7d}
-                  >
-                    暂停提醒 7 天
-                  </EditorialButton>
+                  >{t('settings.snoozeRemindersFor7Days')}</EditorialButton>
                 </div>
               </div>
             </div>
@@ -480,14 +468,14 @@ export function LedgerView({
         }
         main={
           <section
-            aria-label="预测记录列表"
+            aria-label={t('aiDesk.predictionRecordList')}
             className="gn-sheet flex h-full flex-col overflow-hidden"
           >
             <div className="shrink-0 border-b border-[var(--rule)] px-5 py-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 overflow-x-auto">
                   <GlassTabs
-                    aria-label="预测队列筛选"
+                    aria-label={t('aiDesk.predictionQueueFiltering')}
                     size="sm"
                     value={queueFilter}
                     onValueChange={(next) => {
@@ -500,16 +488,14 @@ export function LedgerView({
                   />
                 </div>
                 {domainLabel && (
-                  <EditorialButton variant="secondary" size="sm" onClick={onResetDomain}>
-                    显示全部领域
-                  </EditorialButton>
+                  <EditorialButton variant="secondary" size="sm" onClick={onResetDomain}>{t('aiDesk.showAllFields')}</EditorialButton>
                 )}
               </div>
 
               {queueFilter === 'verified' && (
                 <div
                   role="group"
-                  aria-label="已核验状态细分"
+                  aria-label={t('aiDesk.verifiedStatusBreakdown')}
                   className="mt-2 flex flex-wrap items-center gap-1 border-t border-[var(--rule-subtle)] pt-2"
                 >
                   {VERIFIED_SUB_FILTERS.map((sub) => {
@@ -540,8 +526,8 @@ export function LedgerView({
                 <div className="flex h-full min-h-[180px] flex-col items-center justify-center px-6 text-center">
                   <p className="gn-body text-[var(--ink-muted)]">
                     {domainLabel
-                      ? `「${domainLabel}」下暂无符合条件的预测记录。`
-                      : '当前队列下暂无预测记录。'}
+                      ? t('aiDesk.thereAreCurrentlyNoMatching', { domainLabel })
+                      : t('aiDesk.thereAreNoPredictionRecords')}
                   </p>
                   {queueFilter !== 'all' ? (
                     <EditorialButton
@@ -552,18 +538,14 @@ export function LedgerView({
                         setQueueFilter('all')
                         setVerifiedSubFilter('all')
                       }}
-                    >
-                      查看全部预测记录
-                    </EditorialButton>
+                    >{t('aiDesk.viewAllForecastRecords')}</EditorialButton>
                   ) : domainLabel ? (
                     <EditorialButton
                       variant="secondary"
                       size="sm"
                       className="mt-3"
                       onClick={onResetDomain}
-                    >
-                      返回全部领域
-                    </EditorialButton>
+                    >{t('aiDesk.returnToAllAreas')}</EditorialButton>
                   ) : null}
                 </div>
               ) : (
@@ -597,7 +579,7 @@ export function LedgerView({
                           <StatusBadge status={cap.status} />
                           <QueueUrgencyPill bucket={bucket} snoozedUntil={cap.snoozedUntil} />
                           <span className="text-[var(--ink-muted)]">
-                            {cap.originMode === 'swarm' ? '趋势推演' : '多方研判'}
+                            {cap.originMode === 'swarm' ? t('common.trendDeduction') : t('common.multiPartyResearchAndJudgment')}
                           </span>
                           {cap.modelUsed && (
                             <>
@@ -616,8 +598,8 @@ export function LedgerView({
                       </p>
 
                       <div className="gn-caption mt-1 flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
-                        <span className="truncate">关联议题：{cap.clusterHeadline}</span>
-                        <span className="shrink-0">到期：{formatDateZh(cap.dueAt)}</span>
+                        <span className="truncate">{t('aiDesk.relatedTopics')}{cap.clusterHeadline}</span>
+                        <span className="shrink-0">{t('aiDesk.maturity2')}{formatDateZh(cap.dueAt)}</span>
                       </div>
                     </button>
                   )
@@ -628,12 +610,11 @@ export function LedgerView({
         }
         rail={
           <RailColumn
-            ariaLabel="预测复盘详情"
+            ariaLabel={t('aiDesk.forecastReviewDetails')}
             header={
               selected ? (
                 <div className="flex w-full items-center justify-between gap-2">
-                  <h2 className="gn-ui font-semibold text-[var(--ink)] tabular-nums">
-                    预测记录 #{String(selectedOrdinal).padStart(2, '0')}
+                  <h2 className="gn-ui font-semibold text-[var(--ink)] tabular-nums">{t('aiDesk.forecastRecord')}{String(selectedOrdinal).padStart(2, '0')}
                   </h2>
                   <div className="flex items-center gap-1.5">
                     {selectedBucket && (
@@ -652,17 +633,14 @@ export function LedgerView({
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   {confirmDeleteId === selected.id ? (
                     <div className="flex w-full items-center justify-between gap-2">
-                      <span className="gn-meta text-[var(--vermilion)]">
-                        确认删除记录 #{String(selectedOrdinal).padStart(2, '0')}？
+                      <span className="gn-meta text-[var(--vermilion)]">{t('aiDesk.confirmDeletionRecord')}{String(selectedOrdinal).padStart(2, '0')}？
                       </span>
                       <div className="flex items-center gap-2">
                         <EditorialButton
                           variant="ghost"
                           size="sm"
                           onClick={() => setConfirmDeleteId(null)}
-                        >
-                          取消
-                        </EditorialButton>
+                        >{t('common.cancel')}</EditorialButton>
                         <EditorialButton
                           variant="danger"
                           size="sm"
@@ -670,9 +648,7 @@ export function LedgerView({
                             setConfirmDeleteId(null)
                             onDelete(selected.id)
                           }}
-                        >
-                          确认删除
-                        </EditorialButton>
+                        >{t('aiDesk.confirmDeletion')}</EditorialButton>
                       </div>
                     </div>
                   ) : (
@@ -683,18 +659,14 @@ export function LedgerView({
                           size="md"
                           icon={<FileText size={14} />}
                           onClick={() => void exportSingleCapsule(selected)}
-                        >
-                          导出 (.md)
-                        </EditorialButton>
+                        >{t('aiDesk.exportMd')}</EditorialButton>
                         <EditorialButton
                           variant="danger"
                           size="md"
-                          aria-label="删除预测记录"
+                          aria-label={t('aiDesk.deletePredictionRecords')}
                           icon={<Trash2 size={13} />}
                           onClick={() => setConfirmDeleteId(selected.id)}
-                        >
-                          删除
-                        </EditorialButton>
+                        >{t('settings.delete')}</EditorialButton>
                       </div>
 
                       {selected.status === 'pending' ? (
@@ -704,17 +676,13 @@ export function LedgerView({
                           pull={false}
                           onClick={() => openVerifyForm(selected)}
                           className="bg-[var(--accent)] text-[var(--surface)]"
-                        >
-                          核验结果
-                        </GlassButton>
+                        >{t('aiDesk.verificationResults')}</GlassButton>
                       ) : (
                         <EditorialButton
                           variant="secondary"
                           size="md"
                           onClick={() => openVerifyForm(selected)}
-                        >
-                          修改核验
-                        </EditorialButton>
+                        >{t('aiDesk.modificationVerification')}</EditorialButton>
                       )}
                     </>
                   )}
@@ -723,15 +691,13 @@ export function LedgerView({
             }
           >
             {!selected ? (
-              <div className="flex h-full min-h-[200px] items-center justify-center px-8 text-center gn-ui leading-[1.65] text-[var(--ink-subtle)]">
-                选择左侧任意一条预测记录，查看核验标准、所用模型与复盘结果。
-              </div>
+              <div className="flex h-full min-h-[200px] items-center justify-center px-8 text-center gn-ui leading-[1.65] text-[var(--ink-subtle)]">{t('aiDesk.selectAnyPredictionRecordOn')}</div>
             ) : (
               <div className="space-y-3">
                 {verifyOpen && (
                   <div className="gn-panel border-[var(--accent-border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)]">
                     <div className="flex items-center justify-between">
-                      <h3 className="gn-ui font-semibold text-[var(--ink)]">录入核验结论</h3>
+                      <h3 className="gn-ui font-semibold text-[var(--ink)]">{t('aiDesk.enterVerificationConclusion')}</h3>
                       <EditorialButton
                         variant="ghost"
                         size="sm"
@@ -739,19 +705,15 @@ export function LedgerView({
                           setVerifyOpen(false)
                           setVerifyError(null)
                         }}
-                      >
-                        取消
-                      </EditorialButton>
+                      >{t('common.cancel')}</EditorialButton>
                     </div>
 
                     <div className="mt-3 space-y-3">
                       <div>
-                        <div className="gn-meta mb-1.5 font-medium text-[var(--ink-muted)]">
-                          实际走向判定（必选）
-                        </div>
+                        <div className="gn-meta mb-1.5 font-medium text-[var(--ink-muted)]">{t('aiDesk.actualDirectionDeterminationRequired')}</div>
                         <div
                           role="radiogroup"
-                          aria-label="实际走向判定"
+                          aria-label={t('aiDesk.actualTrendDetermination')}
                           className="grid grid-cols-2 gap-1.5"
                         >
                           {VERIFY_OUTCOMES.map((opt, index) => {
@@ -786,9 +748,7 @@ export function LedgerView({
                           })}
                         </div>
                         {verifyStatus === 'verified_unclear' && (
-                          <p className="gn-meta mt-1 text-[var(--ink-subtle)]">
-                            「无法判断」将独立归档，不计入准确率与校准图分母。
-                          </p>
+                          <p className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('aiDesk.unableToDetermineWillBe')}</p>
                         )}
                       </div>
 
@@ -796,9 +756,7 @@ export function LedgerView({
                         <label
                           htmlFor="verify-note-input"
                           className="gn-meta mb-1 block font-medium text-[var(--ink-muted)]"
-                        >
-                          复盘说明（必填）
-                        </label>
+                        >{t('aiDesk.reviewInstructionsRequired')}</label>
                         <textarea
                           id="verify-note-input"
                           rows={3}
@@ -807,7 +765,7 @@ export function LedgerView({
                             setVerifyNote(e.target.value)
                             if (verifyError) setVerifyError(null)
                           }}
-                          placeholder="写明公开事实与原预测是否一致、节奏偏差或无法判断的原因…"
+                          placeholder={t('aiDesk.writeDownTheReasonsWhy')}
                           className="gn-input gn-caption w-full resize-y py-2 leading-[1.55]"
                         />
                       </div>
@@ -816,9 +774,7 @@ export function LedgerView({
                         <label
                           htmlFor="verify-urls-input"
                           className="gn-meta mb-1 block font-medium text-[var(--ink-muted)]"
-                        >
-                          参考证据链接（选填，每行一条）
-                        </label>
+                        >{t('aiDesk.referenceEvidenceLinksOptionalOne')}</label>
                         <textarea
                           id="verify-urls-input"
                           rows={2}
@@ -831,9 +787,7 @@ export function LedgerView({
                           className="gn-input gn-meta w-full resize-y py-1.5 font-mono"
                         />
                         {!verifyUrlsRaw.trim() && (
-                          <p className="gn-meta mt-1 text-[var(--ink-subtle)]">
-                            建议补充公开来源链接，方便日后回看追溯。
-                          </p>
+                          <p className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('aiDesk.itIsRecommendedToAdd')}</p>
                         )}
                       </div>
 
@@ -841,15 +795,13 @@ export function LedgerView({
                         <label
                           htmlFor="verify-missed-input"
                           className="gn-meta mb-1 block font-medium text-[var(--ink-muted)]"
-                        >
-                          未考虑到的因素（选填，逗号或顿号分隔）
-                        </label>
+                        >{t('aiDesk.factorsNotConsideredOptionalSeparated')}</label>
                         <input
                           id="verify-missed-input"
                           type="text"
                           value={verifyMissedRaw}
                           onChange={(e) => setVerifyMissedRaw(e.target.value)}
-                          placeholder="例如：海外渠道提前披露、新规落地节奏"
+                          placeholder={t('aiDesk.forExampleEarlyDisclosureOf')}
                           className="gn-input gn-meta h-8 w-full"
                         />
                       </div>
@@ -868,16 +820,12 @@ export function LedgerView({
                             setVerifyOpen(false)
                             setVerifyError(null)
                           }}
-                        >
-                          取消
-                        </EditorialButton>
+                        >{t('common.cancel')}</EditorialButton>
                         <EditorialButton
                           variant="primary"
                           size="sm"
                           onClick={submitVerifyForm}
-                        >
-                          提交核验
-                        </EditorialButton>
+                        >{t('aiDesk.submitForVerification')}</EditorialButton>
                       </div>
                     </div>
                   </div>
@@ -885,14 +833,14 @@ export function LedgerView({
 
                 <div className="divide-y divide-[var(--rule)]">
                   <section className="py-3.5 first:pt-1">
-                    <div className="gn-meta font-medium text-[var(--ink-subtle)]">预测内容</div>
+                    <div className="gn-meta font-medium text-[var(--ink-subtle)]">{t('aiDesk.predictContent')}</div>
                     <p className="gn-lead mt-1.5 font-semibold text-[var(--ink)]">
                       {selected.claim}
                     </p>
                   </section>
 
                   <section className="py-3.5">
-                    <div className="gn-meta font-medium text-[var(--ink-subtle)]">核验标准</div>
+                    <div className="gn-meta font-medium text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards2')}</div>
                     <p className="gn-ui mt-1.5 leading-[1.6] text-[var(--ink-muted)]">
                       {selected.checkCriteria}
                     </p>
@@ -900,19 +848,19 @@ export function LedgerView({
 
                   <section className="gn-caption grid grid-cols-2 gap-3 py-3.5 tabular-nums">
                     <div>
-                      <div className="text-[var(--ink-subtle)]">使用模型</div>
+                      <div className="text-[var(--ink-subtle)]">{t('aiDesk.useModel')}</div>
                       <div className="mt-1 font-medium text-[var(--ink)]">
-                        {selected.modelUsed ?? '本地工作台'}
+                        {selected.modelUsed ?? t('common.localWorkbench')}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[var(--ink-subtle)]">置信评估</div>
+                      <div className="text-[var(--ink-subtle)]">{t('aiDesk.confidenceAssessment')}</div>
                       <div className="mt-1 font-medium text-[var(--ink)]">
                         {selected.confidenceLabel}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[var(--ink-subtle)]">到期时间</div>
+                      <div className="text-[var(--ink-subtle)]">{t('aiDesk.expirationTime')}</div>
                       <div className="mt-1 font-medium text-[var(--ink)]">
                         {formatDateZh(selected.dueAt)}
                       </div>
@@ -920,10 +868,10 @@ export function LedgerView({
                     <div>
                       <div className="text-[var(--ink-subtle)]">
                         {selected.snoozedUntil
-                          ? '已延后至'
+                          ? t('aiDesk.postponedTo')
                           : selected.verifiedAt
-                            ? '核验时间'
-                            : '创建于'}
+                            ? t('aiDesk.verificationTime')
+                            : t('aiDesk.createdIn')}
                       </div>
                       <div className="mt-1 font-medium text-[var(--ink)]">
                         {selected.snoozedUntil
@@ -940,7 +888,7 @@ export function LedgerView({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="gn-meta flex items-center gap-1.5 font-medium text-[var(--ink-muted)]">
                           <CalendarClock size={13} aria-hidden />
-                          <span>延后复盘</span>
+                          <span>{t('aiDesk.postponeReview')}</span>
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {[1, 3, 7].map((days) => (
@@ -949,9 +897,7 @@ export function LedgerView({
                               variant="secondary"
                               size="sm"
                               onClick={() => onSnooze(selected.id, days)}
-                            >
-                              延后 {days} 天
-                            </EditorialButton>
+                            >{t('aiDesk.postpone')}{' '}{days}{' '}{t('aiDesk.sky')}</EditorialButton>
                           ))}
                           {selectedBucket === 'snoozed' && (
                             <EditorialButton
@@ -959,9 +905,7 @@ export function LedgerView({
                               size="sm"
                               icon={<RotateCcw size={12} />}
                               onClick={() => onResumeSnooze(selected.id)}
-                            >
-                              恢复队列
-                            </EditorialButton>
+                            >{t('aiDesk.recoveryQueue')}</EditorialButton>
                           )}
                         </div>
                       </div>
@@ -970,7 +914,7 @@ export function LedgerView({
 
                   {selected.verificationNote && (
                     <section className="py-3.5">
-                      <div className="gn-meta font-medium text-[var(--ink-subtle)]">复盘结果</div>
+                      <div className="gn-meta font-medium text-[var(--ink-subtle)]">{t('aiDesk.reviewResults')}</div>
                       <p className="gn-prose mt-1.5 text-[var(--ink)]">
                         {selected.verificationNote}
                       </p>
@@ -979,9 +923,7 @@ export function LedgerView({
 
                   {selected.missedVariables && selected.missedVariables.length > 0 && (
                     <section className="py-3.5">
-                      <div className="gn-meta font-medium text-[var(--vermilion)]">
-                        未考虑到的因素
-                      </div>
+                      <div className="gn-meta font-medium text-[var(--vermilion)]">{t('aiDesk.factorsNotConsidered')}</div>
                       <ul className="gn-caption mt-1.5 space-y-1 text-[var(--ink-muted)]">
                         {selected.missedVariables.map((item) => (
                           <li key={item}>• {item}</li>
@@ -992,7 +934,7 @@ export function LedgerView({
 
                   {selected.evidenceUrls && selected.evidenceUrls.length > 0 && (
                     <section className="py-3.5">
-                      <div className="gn-meta font-medium text-[var(--ink-subtle)]">参考证据</div>
+                      <div className="gn-meta font-medium text-[var(--ink-subtle)]">{t('aiDesk.referenceEvidence')}</div>
                       <div className="mt-1.5 space-y-1">
                         {selected.evidenceUrls.map((url) => (
                           <button
@@ -1040,12 +982,13 @@ function QueueUrgencyPill({
   bucket: ReturnType<typeof resolveReviewBucket>
   snoozedUntil?: string
 }) {
-  if (bucket === 'invalid_date') return <span className="gn-meta text-[var(--vermilion)]">日期异常</span>
+  const { t } = useI18n()
+  if (bucket === 'invalid_date') return <span className="gn-meta text-[var(--vermilion)]">{t('aiDesk.dateAnomaly')}</span>
   if (bucket === 'overdue') {
     return (
       <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--vermilion-border)] bg-[var(--vermilion-soft)] px-1.5 py-0.5 font-semibold leading-none text-[var(--vermilion)]">
         <AlertCircle size={10} aria-hidden />
-        <span>已逾期</span>
+        <span>{t('aiDesk.overdue')}</span>
       </span>
     )
   }
@@ -1053,7 +996,7 @@ function QueueUrgencyPill({
     return (
       <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold leading-none text-[var(--amber)]">
         <Clock size={10} aria-hidden />
-        <span>今日到期</span>
+        <span>{t('aiDesk.expiresToday')}</span>
       </span>
     )
   }
@@ -1061,7 +1004,7 @@ function QueueUrgencyPill({
     return (
       <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-muted)] tabular-nums">
         <PauseCircle size={10} aria-hidden />
-        <span>已延后{snoozedUntil ? `至 ${formatMonthDayZh(snoozedUntil)}` : ''}</span>
+        <span>{t('aiDesk.postponed')}{snoozedUntil ? t('aiDesk.to', { v0: formatMonthDayZh(snoozedUntil) }) : ''}</span>
       </span>
     )
   }

@@ -19,6 +19,7 @@ import { flushTranslations } from './lib/translation-store'
 import { flushWorkspace } from './lib/workspace-store'
 
 import { getPlatformAdapter } from './platform'
+import { useI18n } from './i18n/useI18n'
 
 const desktop = getPlatformAdapter().desktop
 if (desktop?.platform === 'linux') document.documentElement.dataset.desktopOs = 'linux'
@@ -27,8 +28,13 @@ desktop?.onFlush?.(async () => {
   await Promise.all([flushSettings(), flushTranslations(), flushWorkspace()])
 })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary scope="应用"><App /></ErrorBoundary>
-  </StrictMode>,
-)
+function AppRoot() {
+  const { t } = useI18n()
+  return (
+    <StrictMode>
+      <ErrorBoundary scope={t('common.appScope')}><App /></ErrorBoundary>
+    </StrictMode>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<AppRoot />)

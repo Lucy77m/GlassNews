@@ -1,4 +1,5 @@
 import type { SwarmCohortSnapshot, WhatIfVariable } from './glassnews'
+import { tr } from '../i18n/runtime'
 
 /**
  * R10 趋势推演契约。
@@ -33,9 +34,9 @@ export const SWARM_DEPTH_ANCHORS: Record<SwarmDepth, number[]> = {
 }
 
 export const SWARM_DEPTH_LABELS: Record<SwarmDepth, string> = {
-  quick: '快速 · 3 个锚点',
-  standard: '标准 · 5 个锚点',
-  deep: '深度 · 6 个锚点',
+  get quick() { return tr('common.fast3AnchorPoints') },
+  get standard() { return tr('common.standard5AnchorPoints') },
+  get deep() { return tr('common.depth6AnchorPoints') },
 }
 
 export interface SwarmSeedCohort {

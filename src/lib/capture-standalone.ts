@@ -1,6 +1,7 @@
 import type { BackendCaptureInput, BackendCaptureResult } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { CapturePayload } from '@/lib/workspace-actions'
+import { tr } from '@/i18n/runtime'
 
 export interface SavedCaptureMeta {
   clusterId: string
@@ -40,7 +41,7 @@ export async function submitStandaloneCapture(
     clusterId: createdNew ? undefined : payload.clusterId,
   })
   if (!result.ok || !result.cluster) {
-    throw new Error(result.error || '素材保存失败，请重试')
+    throw new Error(result.error || tr('common.failedToSaveMaterialPlease'))
   }
   const saved: SavedCaptureMeta = {
     clusterId: result.cluster.id,

@@ -20,6 +20,7 @@ import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 type DailyBriefingModalProps = {
   settings: SettingsV1
@@ -42,6 +43,7 @@ export function DailyBriefingModal({
   onToast,
   onClose,
 }: DailyBriefingModalProps) {
+  const { t } = useI18n()
   const panelRef = useRef<HTMLDivElement>(null)
   useDialogFocus(panelRef, onClose)
 
@@ -92,9 +94,9 @@ export function DailyBriefingModal({
       setBriefing(fresh)
       setSelectedDate(fresh.dateKey)
       setSummaries(await adapter.briefing.list(14))
-      onToast(`已刷新 ${fresh.dateKey} 今日速览`)
+      onToast(t('modals.refreshedTodaySSnapshot', { dateKey: fresh.dateKey }))
     } catch {
-      onToast('生成今日速览失败，请稍后重试')
+      onToast(t('modals.failedToGenerateTodayS'))
     } finally {
       setGenerating(false)
     }
@@ -105,9 +107,9 @@ export function DailyBriefingModal({
     const built = buildBriefingMarkdown(briefing)
     try {
       await navigator.clipboard?.writeText(built.markdown)
-      onToast('已复制今日速览 Markdown')
+      onToast(t('modals.copiedTodaySQuickFact'))
     } catch {
-      onToast('复制失败，请检查剪贴板权限')
+      onToast(t('modals.copyFailedPleaseCheckClipboard'))
     }
   }
 
@@ -115,17 +117,17 @@ export function DailyBriefingModal({
     if (!briefing) return
     const built = buildBriefingMarkdown(briefing)
     const res = await getPlatformAdapter().vault.saveAsMarkdown({
-      title: `今日速览-${briefing.dateKey}`,
+      title: t('modals.todaySQuickFacts', { dateKey: briefing.dateKey }),
       markdown: built.markdown,
     })
-    if (res.ok) onToast('已保存今日速览 Markdown 笔记')
+    if (res.ok) onToast(t('modals.savedTodaySQuickOverview'))
     else if (!res.canceled && res.error) onToast(res.error)
   }
 
   const handleWriteToVault = async () => {
     if (!briefing) return
     if (!settings.vault.directory) {
-      onToast('请先在「设置 → 阅读与导出」中绑定本地笔记库文件夹')
+      onToast(t('modals.pleaseFirstBindTheLocal'))
       return
     }
     const built = buildBriefingMarkdown(briefing)
@@ -138,11 +140,11 @@ export function DailyBriefingModal({
     if (res.ok) {
       const verb =
         res.action === 'updated'
-          ? '已更新'
+          ? t('modals.updated')
           : res.action === 'suffixed'
-            ? '已另存新稿'
-            : '已写入'
-      onToast(`${verb}本地笔记库：${res.relativePath || res.filePath || ''}`)
+            ? t('modals.newArticleSavedAs')
+            : t('modals.hasBeenWritten')
+      onToast(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || '' }))
     } else if (res.error) {
       onToast(res.error)
     }
@@ -154,7 +156,7 @@ export function DailyBriefingModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="今日速览"
+      aria-label={t('modals.todaySQuickFacts2')}
     >
       <div
         ref={panelRef}
@@ -166,11 +168,9 @@ export function DailyBriefingModal({
           <div className="flex items-center gap-2.5">
             <Newspaper size={18} className="text-[var(--accent)]" aria-hidden="true" />
             <div>
-              <h1 className="font-editorial text-[18px] font-semibold leading-tight text-[var(--ink)]">
-                今日速览{briefing ? ` · ${briefing.dateKey}` : ''}
+              <h1 className="font-editorial text-[18px] font-semibold leading-tight text-[var(--ink)]">{t('modals.todaySQuickFacts2')}{briefing ? ` · ${briefing.dateKey}` : ''}
               </h1>
-              <p className="gn-meta text-[var(--ink-subtle)]">
-                本地零 AI 规则汇总 · {briefing ? `生成于 ${formatRelativeTimeZh(briefing.generatedAt)}` : '正在载入'}
+              <p className="gn-meta text-[var(--ink-subtle)]">{t('modals.summaryOfLocalZeroAi')}{' '}{briefing ? t('modals.generatedIn', { v0: formatRelativeTimeZh(briefing.generatedAt) }) : t('modals.loading')}
               </p>
             </div>
           </div>
@@ -183,7 +183,7 @@ export function DailyBriefingModal({
               disabled={generating || loading}
               onClick={() => void handleRefresh()}
             >
-              {selectedDate && selectedDate !== today() ? '返回今日' : '刷新速览'}
+              {selectedDate && selectedDate !== today() ? t('modals.returnToToday') : t('modals.refreshOverview')}
             </EditorialButton>
             <EditorialButton
               variant="secondary"
@@ -191,31 +191,25 @@ export function DailyBriefingModal({
               icon={<Copy size={13} />}
               disabled={!briefing}
               onClick={() => void handleCopyMarkdown()}
-            >
-              复制
-            </EditorialButton>
+            >{t('modals.copy')}</EditorialButton>
             <EditorialButton
               variant="secondary"
               size="sm"
               icon={<Download size={13} />}
               disabled={!briefing}
               onClick={() => void handleSaveAs()}
-            >
-              另存 .md
-            </EditorialButton>
+            >{t('modals.saveAsMd')}</EditorialButton>
             <EditorialButton
               variant="secondary"
               size="sm"
               icon={<FolderOutput size={13} />}
               disabled={!briefing}
               onClick={() => void handleWriteToVault()}
-            >
-              写入笔记库
-            </EditorialButton>
+            >{t('modals.writeToNoteLibrary')}</EditorialButton>
             <button
               type="button"
               onClick={onClose}
-              aria-label="关闭今日速览"
+              aria-label={t('modals.closeTodaySSnapshot')}
               className="gn-icon-btn size-7"
             >
               <X size={15} />
@@ -253,12 +247,9 @@ export function DailyBriefingModal({
             <section className="space-y-2 rounded-[var(--r-md)] border border-[var(--amber-ring)] bg-[var(--amber-soft)]/50 p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="gn-caption inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-                  <Bell size={13} className="text-[var(--amber)]" aria-hidden="true" />
-                  近期规则提醒 ({alerts.length})
+                  <Bell size={13} className="text-[var(--amber)]" aria-hidden="true" />{t('modals.recentRulesReminder')}{alerts.length})
                 </span>
-                <EditorialButton variant="ghost" size="sm" onClick={onClearAlerts}>
-                  全部清空
-                </EditorialButton>
+                <EditorialButton variant="ghost" size="sm" onClick={onClearAlerts}>{t('modals.clearAll')}</EditorialButton>
               </div>
               <div className="space-y-1.5">
                 {alerts.slice(0, 6).map((alert) => (
@@ -291,7 +282,7 @@ export function DailyBriefingModal({
                     </button>
                     <button
                       type="button"
-                      aria-label="忽略提醒"
+                      aria-label={t('modals.ignoreReminder')}
                       onClick={() => onDismissAlert(alert.id)}
                       className="gn-icon-btn size-6 shrink-0"
                     >
@@ -304,9 +295,9 @@ export function DailyBriefingModal({
           )}
 
           {loading ? (
-            <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">正在生成今日速览…</p>
+            <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.generatingTodaySSnapshot')}</p>
           ) : !briefing ? (
-            <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">暂无速览记录。</p>
+            <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.thereAreNoQuickBrowsing')}</p>
           ) : (
             <>
               {/* Lead summary */}
@@ -319,11 +310,10 @@ export function DailyBriefingModal({
               {/* 1. Top topics */}
               <section className="space-y-2.5">
                 <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-                  <Sparkles size={13} aria-hidden="true" />
-                  头版热点 ({briefing.topTopics.length})
+                  <Sparkles size={13} aria-hidden="true" />{t('modals.frontPageHotSpots')}{briefing.topTopics.length})
                 </h2>
                 {briefing.topTopics.length === 0 ? (
-                  <p className="gn-caption text-[var(--ink-subtle)]">暂无热点聚类，请先同步信源。</p>
+                  <p className="gn-caption text-[var(--ink-subtle)]">{t('modals.thereIsCurrentlyNoHotspot')}</p>
                 ) : (
                   <ol className="space-y-2">
                     {briefing.topTopics.map((topic, index) => (
@@ -343,15 +333,13 @@ export function DailyBriefingModal({
                             <span className="mr-2 font-mono text-[var(--ink-subtle)]">{index + 1}.</span>
                             {topic.headline}
                           </p>
-                          <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">
-                            热度 {topic.heatIndex} · {topic.sourceCount} 条信源
-                            {topic.sourceLabels.length > 0 ? ` · ${topic.sourceLabels.join(' / ')}` : ''}
+                          <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('modals.heat')}{' '}{topic.heatIndex} · {topic.sourceCount}{' '}{t('modals.newsSource')}{topic.sourceLabels.length > 0 ? ` · ${topic.sourceLabels.join(' / ')}` : ''}
                           </p>
                         </button>
                         {/^https?:\/\//i.test(topic.leadUrl) && (
                           <button
                             type="button"
-                            aria-label="打开代表原文"
+                            aria-label={t('modals.openTheOriginalTextOf')}
                             onClick={() => void openExternalUrl(topic.leadUrl)}
                             className="gn-icon-btn size-7 shrink-0"
                           >
@@ -368,8 +356,7 @@ export function DailyBriefingModal({
               {briefing.keywordHits.length > 0 && (
                 <section className="space-y-2">
                   <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-                    <Tag size={13} aria-hidden="true" />
-                    关注关键词命中 ({briefing.keywordHits.length})
+                    <Tag size={13} aria-hidden="true" />{t('modals.payAttentionToKeywordHits')}{briefing.keywordHits.length})
                   </h2>
                   <ul className="space-y-1.5">
                     {briefing.keywordHits.map((hit) => (
@@ -386,7 +373,7 @@ export function DailyBriefingModal({
                         {/^https?:\/\//i.test(hit.url) && (
                           <button
                             type="button"
-                            aria-label="打开原文"
+                            aria-label={t('modals.openTheOriginalText')}
                             onClick={() => void openExternalUrl(hit.url)}
                             className="gn-icon-btn size-7 shrink-0"
                           >
@@ -402,8 +389,7 @@ export function DailyBriefingModal({
               {/* 3. Watched updates */}
               {briefing.watchedUpdates.length > 0 && (
                 <section className="space-y-2">
-                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-                    关注议题动态 ({briefing.watchedUpdates.length})
+                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('modals.followTheTopicUpdates')}{briefing.watchedUpdates.length})
                   </h2>
                   <ul className="space-y-1.5">
                     {briefing.watchedUpdates.map((upd) => (
@@ -429,8 +415,7 @@ export function DailyBriefingModal({
               {briefing.githubReleases.length > 0 && (
                 <section className="space-y-2">
                   <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-                    <GitBranch size={13} aria-hidden="true" />
-                    GitHub 新版发布 ({briefing.githubReleases.length})
+                    <GitBranch size={13} aria-hidden="true" />{t('modals.githubNewVersionReleased')}{briefing.githubReleases.length})
                   </h2>
                   <ul className="space-y-1.5">
                     {briefing.githubReleases.map((rel) => (
@@ -447,7 +432,7 @@ export function DailyBriefingModal({
                         {/^https?:\/\//i.test(rel.url) && (
                           <button
                             type="button"
-                            aria-label="打开 Release"
+                            aria-label={t('modals.openRelease')}
                             onClick={() => void openExternalUrl(rel.url)}
                             className="gn-icon-btn size-7 shrink-0"
                           >

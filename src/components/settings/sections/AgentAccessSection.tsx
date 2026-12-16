@@ -77,7 +77,7 @@ export function AgentAccessSection({
       patchLocalSettings(patch)
       const result = await desktop?.mcpSetConfig?.(patch)
       if (result?.status) setStatus(result.status)
-      if (result && !result.ok) onToast?.(result.error ?? '保存失败')
+      if (result && !result.ok) onToast?.(result.error ?? t('settings.saveFailed'))
       else onToast?.(t('agent.saved'))
     } catch {
       onToast?.(t('agent.noDesktop'))
@@ -132,7 +132,7 @@ export function AgentAccessSection({
         </div>
       </div>
 
-      <section aria-label="Agent 与 MCP 控制" className="space-y-4">
+      <section aria-label={t('settings.agentAndMcpControl')} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule-strong)] pb-1.5">
           <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">Agent &amp; MCP</h2>
           <span className="gn-meta inline-flex items-center gap-1.5 rounded border border-[var(--rule)] px-2 py-0.5" data-agent-running={status.running ? 'true' : 'false'}>
@@ -195,7 +195,7 @@ export function AgentAccessSection({
           </div>
           {status.error && <p className="text-[var(--vermilion)]">{status.error}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t border-[var(--rule)] pt-2">
-            <select aria-label="客户端类型" className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-2 text-[12px]"
+            <select aria-label={t('settings.clientType')} className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-2 text-[12px]"
               value={clientKind} onChange={(event) => setClientKind(event.target.value as AgentClientKind)}>
               {CLIENT_KINDS.map((kind) => (
                 <option key={kind} value={kind}>{t(`agent.client.${kind}` as I18nKey)}</option>

@@ -19,6 +19,7 @@ import { markAllTopicChangesRead, markSingleChangeRead } from '@/lib/workspace-a
 import { updateWorkspace } from '@/lib/workspace-store'
 import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
 import { PersistenceAlert } from './WorkspaceRecoveryView'
+import { useI18n } from '@/i18n/useI18n'
 
 export function WorkspaceModals({
   settings,
@@ -129,13 +130,15 @@ export function WorkspaceModals({
   | 'swarmDigest'
   | 'swarmRunner'
 >) {
+  const { t } = useI18n()
+  
   return (
-        <ErrorBoundary scope="浮层窗口" layout="overlay">
+        <ErrorBoundary scope={t('common.floatingWindow')} layout="overlay">
           {topicEditor && <CustomTopicPopover rule={topicEditor.rule} currentScope={topicEditor.scope}
             index={customTopicIndex} atLimit={customTopics.length >= 30}
             onOpenChange={(open) => { if (!open) closeTopicEditor() }} onSave={saveCustomTopic} />}
           {!persistence.recovery && (
-            <PersistenceAlert workspaceError={persistence.status === 'error' ? persistence.error ?? '本地保存失败' : undefined} />
+            <PersistenceAlert workspaceError={persistence.status === 'error' ? persistence.error ?? t('common.localSaveFailed') : undefined} />
           )}
 
           {drawerPresence.mounted &&
@@ -205,32 +208,32 @@ export function WorkspaceModals({
               exiting={commandPalettePresence.exiting}
               onSelectReading={async (tab,id,url)=>{
                 try{
-                  if(tab==='saved'&&!savedArticles.some(a=>a.url===id)) return showToast('收藏已移除')
+                  if(tab==='saved'&&!savedArticles.some(a=>a.url===id)) return showToast(t('common.collectionRemoved'))
                   const highlight=tab==='highlights' ? (await getPlatformAdapter().highlights.list({articleUrl:url,limit:500})).find(h=>h.id===id) : undefined
-                  if(tab==='highlights'&&!highlight) return showToast('找不到这条批注，原文可能已被清理')
+                  if(tab==='highlights'&&!highlight) return showToast(t('common.thisCommentCannotBeFound'))
                   setReadingTarget({id,highlight})
                   setWatchTab(tab)
                   navigateView('watchlist')
-                }catch{showToast('无法读取收藏与批注')}
+                }catch{showToast(t('common.unableToReadFavoritesAnd'))}
               }}
               onSelectDebate={async id=>{
                 try{
                   const run=await getPlatformAdapter().backend.getDebateRun(id)
                   const session=run && debateSessionFromRun(run)
-                  if(!session || !run) return showToast('研判记录已不可用')
-                  if(!keywordFiltered.visible.some(c=>c.id===run.topicId)) return showToast('专题不可见，请检查网络模式和关键词设置')
+                  if(!session || !run) return showToast(t('common.researchAndJudgmentRecordsAre'))
+                  if(!keywordFiltered.visible.some(c=>c.id===run.topicId)) return showToast(t('common.theTopicIsNotVisible'))
                   setDomainFilter('all')
                   setSelectedClusterId(run.topicId)
                   setBackendDebates(prev=>({...prev,[run.topicId]:session}))
                   setAiDeskTab('debate')
                   navigateView('ai_desk')
-                }catch{showToast('研判记录读取失败')}
+                }catch{showToast(t('common.failedToReadJudgmentRecord'))}
               }}
               onSelectCluster={async id=>{
                 if(!keywordFiltered.visible.some(c=>c.id===id)){
                   const status=await ensureBackendCluster(id)
-                  if(status==='missing') return showToast('专题已被清理')
-                  if(status==='filtered') return showToast('专题已被过滤')
+                  if(status==='missing') return showToast(t('common.topicHasBeenCleared'))
+                  if(status==='filtered') return showToast(t('common.topicsHaveBeenFiltered'))
                 }
                 setDomainFilter('all')
                 setSelectedClusterId(id)
@@ -284,7 +287,7 @@ export function WorkspaceModals({
           )}
 
           {exportPresence.mounted && activeCluster && (
-            <Suspense fallback={<p role="status">正在加载…</p>}><ExportPreviewModal
+            <Suspense fallback={<p role="status">{t('common.loading')}</p>}><ExportPreviewModal
               cluster={activeCluster}
               debate={activeDebate}
               settings={settings}

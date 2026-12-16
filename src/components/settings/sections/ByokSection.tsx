@@ -17,6 +17,8 @@ import {
 import { EditorialToggle } from '../controls/EditorialToggle'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 type ByokSectionProps = {
   settings: SettingsV1
@@ -28,28 +30,28 @@ type ByokSectionProps = {
 const SLOT_META: Array<{ key: SlotKey; title: string; subtitle: string }> = [
   {
     key: 'clusterModel',
-    title: '热点归类与温差分析',
-    subtitle: '用于跨语种话题归类与情绪分析，推荐本机 Ollama 或高性价比轻量模型',
+    get title() { return tr('settings.hotSpotClassificationAndTemperature2') },
+    get subtitle() { return tr('settings.forCrossLanguageTopicClassification') },
   },
   {
     key: 'translateModel',
-    title: '外语新闻翻译',
-    subtitle: '用于外文引述与信源标题/摘要翻译，推荐本机 Ollama 或轻量高速模型',
+    get title() { return tr('settings.foreignLanguageNewsTranslation') },
+    get subtitle() { return tr('settings.forForeignLanguageCitationsAnd') },
   },
   {
     key: 'fastDebateModel',
-    title: '多方研判分析',
-    subtitle: '用于生成 5 个视角的多轮观点讨论与结论',
+    get title() { return tr('settings.multiPartyResearchAndAnalysis') },
+    get subtitle() { return tr('settings.multipleRoundsOfOpinionDiscussions') },
   },
   {
     key: 'swarmAgentModel',
-    title: '趋势推演模拟',
-    subtitle: '用于模拟多群体趋势变化与访谈回复，推演与访谈分别计量',
+    get title() { return tr('settings.trendDeductionSimulation') },
+    get subtitle() { return tr('settings.usedToSimulateMultiGroup') },
   },
   {
     key: 'reportModel',
-    title: '总结与复盘核验',
-    subtitle: '用于生成分析小结、复盘记录与核验结果',
+    get title() { return tr('settings.summaryAndReview2') },
+    get subtitle() { return tr('settings.usedToGenerateAnalysisSummaries') },
   },
 ]
 
@@ -59,6 +61,8 @@ export function ByokSection({
   storageBackend,
   onToast,
 }: ByokSectionProps) {
+  const { t } = useI18n()
+  
   const { byok, translation } = settings
   const dByok = DEFAULT_SETTINGS.byok
   const dTranslation = DEFAULT_SETTINGS.translation
@@ -136,7 +140,7 @@ export function ByokSection({
     if (!isValidHttpUrl(trimmed)) {
       setBaseUrlErrorById((prev) => ({
         ...prev,
-        [provider.id]: '接口地址须以 http:// 或 https:// 开头且为有效 URL',
+        [provider.id]: t('settings.theInterfaceAddressMustStart'),
       }))
       return
     }
@@ -159,7 +163,7 @@ export function ByokSection({
       await removeProviderCredential(id)
     } catch {
       setConfirmDeleteProviderId(null)
-      onToast('本地密钥未能清除，已保留服务配置。请检查系统钥匙串与数据目录权限后重试。')
+      onToast(t('settings.theLocalKeyFailedTo'))
       return
     }
     updateSettings((prev) => ({
@@ -170,15 +174,15 @@ export function ByokSection({
       },
     }))
     setConfirmDeleteProviderId(null)
-    onToast('已移除模型服务配置')
+    onToast(t('settings.modelServiceConfigurationRemoved'))
   }
 
   const handleClearKey = async (providerId: string, providerName: string) => {
     try {
       await removeProviderCredential(providerId)
-      onToast(`已清除 ${providerName} 的本地密钥`)
+      onToast(t('settings.localKeyClearedFor', { providerName }))
     } catch (error) {
-      onToast(`清除 ${providerName} 密钥失败：${error instanceof Error ? error.message : '未知错误'}`)
+      onToast(t('settings.failedToClearKey', { providerName, v1: error instanceof Error ? error.message : t('settings.unknownError') }))
     } finally {
       setConfirmClearKeyProviderId(null)
     }
@@ -188,25 +192,25 @@ export function ByokSection({
     if (savingKeyProviderId) return
     setKeyError(null)
     if (!keyDraft.trim()) {
-      setKeyError('请先粘贴 API 密钥，空密钥不会保存')
+      setKeyError(t('settings.pleasePasteTheApiKey'))
       return
     }
     setSavingKeyProviderId(providerId)
     try {
       const res = await setProviderCredential(providerId, keyDraft)
       if (!res.ok) {
-        setKeyError(res.error ?? '保存失败')
+        setKeyError(res.error ?? t('settings.saveFailed'))
         return
       }
       setKeyDraft('')
       setEditingKeyProviderId(null)
       onToast(
         storageBackend === 'electron-ipc'
-          ? 'API 密钥已通过系统钥匙串加密保存'
-          : 'API 密钥已存至当前浏览会话内存（关闭页面后清除）',
+          ? t('settings.apiKeysAreSavedWith')
+          : t('settings.theApiKeyHasBeen'),
       )
     } catch (error) {
-      setKeyError(error instanceof Error ? error.message : '保存失败')
+      setKeyError(error instanceof Error ? error.message : t('settings.saveFailed'))
     } finally {
       setSavingKeyProviderId(null)
     }
@@ -216,25 +220,25 @@ export function ByokSection({
     if (savingDeepLKey) return
     setDeeplKeyError(null)
     if (!deeplKeyDraft.trim()) {
-      setDeeplKeyError('请先粘贴 DeepL Auth Key，空密钥不会保存')
+      setDeeplKeyError(t('settings.pleasePasteTheDeeplAuth'))
       return
     }
     setSavingDeepLKey(true)
     try {
       const res = await setProviderCredential('deepl', deeplKeyDraft)
       if (!res.ok) {
-        setDeeplKeyError(res.error ?? '保存失败')
+        setDeeplKeyError(res.error ?? t('settings.saveFailed'))
         return
       }
       setDeeplKeyDraft('')
       setEditingDeepLKey(false)
       onToast(
         storageBackend === 'electron-ipc'
-          ? 'DeepL 密钥已通过系统钥匙串加密保存'
-          : 'DeepL 密钥已存至当前浏览会话内存',
+          ? t('settings.deeplKeysAreSavedWith')
+          : t('settings.deeplKeySavedToCurrent'),
       )
     } catch (error) {
-      setDeeplKeyError(error instanceof Error ? error.message : '保存失败')
+      setDeeplKeyError(error instanceof Error ? error.message : t('settings.saveFailed'))
     } finally {
       setSavingDeepLKey(false)
     }
@@ -247,7 +251,7 @@ export function ByokSection({
       setProbeState(
         provider.id,
         false,
-        '当前为浏览器预览模式，无法直连本机检测；请在桌面应用内点击探测，或确认已启动 Ollama。',
+        t('settings.itIsCurrentlyInBrowser'),
       )
       return
     }
@@ -258,7 +262,7 @@ export function ByokSection({
         setProbeState(
           provider.id,
           false,
-          `${res.error ?? '未检测到本机 Ollama'}。请确认本机已启动服务并核对接口地址。`,
+          t('settings.pleaseConfirmThatTheService', { v0: res.error ?? t('settings.nativeOllamaNotDetected') }),
         )
         return
       }
@@ -266,7 +270,7 @@ export function ByokSection({
         setProbeState(
           provider.id,
           true,
-          `已连接本机 Ollama（${res.latencyMs}ms），但暂未拉取任何模型。`,
+          t('settings.nativeOllamaIsConnectedMs', { latencyMs: res.latencyMs }),
         )
         return
       }
@@ -280,14 +284,14 @@ export function ByokSection({
       setProbeState(
         provider.id,
         true,
-        `探测成功（${res.latencyMs}ms）：已同步 ${res.models.length} 个本地模型`,
+        t('settings.detectionSuccessfulMsLocalModels', { latencyMs: res.latencyMs, length: res.models.length }),
       )
-      onToast(`Ollama 探测到 ${res.models.length} 个可用模型`)
+      onToast(t('settings.ollamaDetectedAvailableModels', { length: res.models.length }))
     } catch (error) {
       setProbeState(
         provider.id,
         false,
-        `探测本机 Ollama 失败：${error instanceof Error ? error.message : '未知错误'}`,
+        t('settings.probingNativeOllamaFailed', { v0: error instanceof Error ? error.message : t('settings.unknownError') }),
       )
     } finally {
       setProbeBusy(provider.id, false)
@@ -301,7 +305,7 @@ export function ByokSection({
       setProbeState(
         provider.id,
         false,
-        '受跨域与密钥隔离限制，请在桌面客户端中拉取，或手动逗号填写。',
+        t('settings.subjectToCrossDomainAnd'),
       )
       return
     }
@@ -313,7 +317,7 @@ export function ByokSection({
         baseUrl: provider.baseUrl,
       })
       if (!res.ok) {
-        setProbeState(provider.id, false, res.error ?? '拉取失败，请检查接口地址与密钥。')
+        setProbeState(provider.id, false, res.error ?? t('settings.failedToPullPleaseCheck'))
         return
       }
       const merged = Array.from(new Set([...res.models, ...provider.models]))
@@ -323,13 +327,13 @@ export function ByokSection({
         return next
       })
       patchProvider(provider.id, { models: merged })
-      setProbeState(provider.id, true, `拉取成功（${res.latencyMs}ms）：已同步 ${res.models.length} 个模型`)
-      onToast(`已从 ${provider.name} 同步 ${res.models.length} 个模型`)
+      setProbeState(provider.id, true, t('settings.pullSuccessfulMsModelsSynchronized', { latencyMs: res.latencyMs, length: res.models.length }))
+      onToast(t('settings.modelsSyncedFrom', { name: provider.name, length: res.models.length }))
     } catch (error) {
       setProbeState(
         provider.id,
         false,
-        `拉取模型失败：${error instanceof Error ? error.message : '未知错误'}`,
+        t('settings.failedToPullModel', { v0: error instanceof Error ? error.message : t('settings.unknownError') }),
       )
     } finally {
       setProbeBusy(provider.id, false)
@@ -342,17 +346,17 @@ export function ByokSection({
     const baseUrl = newBaseUrl.trim()
     const models = parseModelListDraft(newModels)
     if (!name) {
-      setAddError('请填写服务名称')
+      setAddError(t('settings.pleaseFillInTheService'))
       return
     }
     try {
       const u = new URL(baseUrl)
       if (u.protocol !== 'http:' && u.protocol !== 'https:') {
-        setAddError('接口地址必须以 http:// 或 https:// 开头')
+        setAddError(t('settings.interfaceAddressMustStartWith'))
         return
       }
     } catch {
-      setAddError('请输入有效的接口地址')
+      setAddError(t('settings.pleaseEnterAValidInterface'))
       return
     }
     const id = `custom-${Date.now()}`
@@ -378,7 +382,7 @@ export function ByokSection({
     setNewModels('')
     setNewKind('openai-compatible')
     setAddingProvider(false)
-    onToast(`已添加 ${name}`)
+    onToast(t('settings.added', { name }))
   }
 
   return (
@@ -386,17 +390,16 @@ export function ByokSection({
       <div className="gn-caption flex items-start gap-2.5 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3 leading-[1.6] text-[var(--ink-muted)]">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--pine)]" />
         <div>
-          <strong className="font-semibold text-[var(--ink)]">密钥仅保存在本机：</strong>
+          <strong className="font-semibold text-[var(--ink)]">{t('settings.theKeyIsOnlySaved')}</strong>
           {storageBackend === 'electron-ipc'
-            ? 'API 密钥通过系统钥匙串加密保存，不会上传至任何第三方服务器。'
-            : '当前为浏览器预览模式，密钥仅在本次会话中临时生效，关闭页面后自动清除。'}
+            ? t('settings.apiKeysAreStoredEncrypted')
+            : t('settings.currentlyInBrowserPreviewMode')}
         </div>
       </div>
 
-      <section aria-label="模型服务列表">
+      <section aria-label={t('settings.modelServiceList')}>
         <div className="flex items-center justify-between border-b border-[var(--rule-strong)] pb-2">
-          <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">
-            模型服务列表 ({byok.providers.length})
+          <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('settings.modelServiceList2')}{byok.providers.length})
           </h2>
           <EditorialButton
             variant="secondary"
@@ -407,9 +410,7 @@ export function ByokSection({
               setAddingProvider((v) => !v)
             }}
             className="text-[var(--accent)]"
-          >
-            添加模型服务
-          </EditorialButton>
+          >{t('settings.addModelService')}</EditorialButton>
         </div>
 
         {addingProvider && (
@@ -417,15 +418,15 @@ export function ByokSection({
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <input
                 type="text"
-                aria-label="新模型服务名称"
+                aria-label={t('settings.newModelServiceName')}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="名称（如：硅基流动 / OpenRouter）"
+                placeholder={t('settings.nameEGSiliconFlow')}
                 className="gn-input gn-caption h-8"
               />
               <input
                 type="url"
-                aria-label="新模型服务接口地址"
+                aria-label={t('settings.newModelServiceInterfaceAddress')}
                 value={newBaseUrl}
                 onChange={(e) => setNewBaseUrl(e.target.value)}
                 placeholder="https://api.example.com/v1"
@@ -433,36 +434,30 @@ export function ByokSection({
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="gn-meta flex items-center gap-1.5 text-[var(--ink-subtle)]">
-                协议
-                <select
-                  aria-label="新模型服务协议"
+              <label className="gn-meta flex items-center gap-1.5 text-[var(--ink-subtle)]">{t('settings.protocol')}<select
+                  aria-label={t('settings.newModelServiceAgreement')}
                   value={newKind}
                   onChange={(e) => setNewKind(e.target.value as 'openai-compatible' | 'anthropic')}
                   className="gn-input gn-meta h-8 cursor-pointer"
                 >
-                  <option value="openai-compatible">OpenAI 兼容</option>
-                  <option value="anthropic">Claude 原生</option>
+                  <option value="openai-compatible">{t('settings.openaiCompatible')}</option>
+                  <option value="anthropic">{t('settings.claudeNative')}</option>
                 </select>
               </label>
               <input
                 type="text"
-                aria-label="模型列表"
+                aria-label={t('settings.modelList')}
                 value={newModels}
                 onChange={(e) => setNewModels(e.target.value)}
-                placeholder="可用模型 ID，英文逗号分隔（如 openai/gpt-6.2-sol, anthropic/claude-sonnet-5-5, deepseek-flash）"
+                placeholder={t('settings.availableModelIdsSeparatedBy')}
                 className="gn-input gn-meta h-8 min-w-[240px] flex-1 font-mono"
               />
-              <EditorialButton variant="primary" size="sm" onClick={handleAddProvider}>
-                确认添加
-              </EditorialButton>
+              <EditorialButton variant="primary" size="sm" onClick={handleAddProvider}>{t('settings.confirmToAdd')}</EditorialButton>
               <EditorialButton
                 variant="secondary"
                 size="sm"
                 onClick={() => setAddingProvider(false)}
-              >
-                取消
-              </EditorialButton>
+              >{t('common.cancel')}</EditorialButton>
             </div>
             {addError && (
               <div role="alert" className="gn-meta text-[var(--vermilion)]">
@@ -492,10 +487,10 @@ export function ByokSection({
                     </span>
                     <span className="gn-meta rounded-full border border-[var(--rule)] bg-[var(--surface-subtle)] px-2.5 py-0.5 font-medium text-[var(--ink-muted)]">
                       {provider.kind === 'ollama'
-                        ? '本机 Ollama'
+                        ? t('settings.nativeOllama')
                         : provider.kind === 'anthropic'
-                          ? 'Claude 原生'
-                          : 'OpenAI 兼容'}
+                          ? t('settings.claudeNative')
+                          : t('settings.openaiCompatible')}
                     </span>
                     {provider.kind !== 'ollama' && (
                       <span
@@ -505,8 +500,8 @@ export function ByokSection({
                         )}
                       >
                         {cred?.configured
-                          ? `已配置 (${cred.masked}${cred.storage === 'session-only' ? ' · 仅会话' : ' · 已加密'})`
-                          : '未配置密钥'}
+                          ? t('settings.configured2', { masked: cred.masked, v1: cred.storage === 'session-only' ? t('settings.sessionOnly') : t('settings.encrypted') })
+                          : t('settings.noKeyConfigured')}
                       </span>
                     )}
                   </div>
@@ -516,38 +511,32 @@ export function ByokSection({
                       isConfirmingDelete ? (
                         <div className="flex items-center gap-1.5">
                           <span className="gn-meta text-[var(--vermilion)]">
-                            {cred?.configured ? '连同密钥一起移除？' : '确认移除？'}
+                            {cred?.configured ? t('settings.removeAlongWithTheKey') : t('settings.confirmRemoval')}
                           </span>
                           <EditorialButton
                             variant="danger"
                             size="sm"
                             onClick={() => void deleteProvider(provider.id)}
-                          >
-                            确认移除
-                          </EditorialButton>
+                          >{t('settings.confirmRemoval2')}</EditorialButton>
                           <EditorialButton
                             variant="ghost"
                             size="sm"
                             onClick={() => setConfirmDeleteProviderId(null)}
-                          >
-                            取消
-                          </EditorialButton>
+                          >{t('common.cancel')}</EditorialButton>
                         </div>
                       ) : (
                         <EditorialButton
                           variant="ghost"
                           size="sm"
-                          aria-label={`移除 ${provider.name}`}
+                          aria-label={t('settings.remove', { name: provider.name })}
                           icon={<Trash2 size={13} />}
                           onClick={() => setConfirmDeleteProviderId(provider.id)}
                           className="hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion)]"
-                        >
-                          移除
-                        </EditorialButton>
+                        >{t('settings.remove2')}</EditorialButton>
                       )
                     )}
                     <EditorialToggle
-                      ariaLabel={`启用 ${provider.name}`}
+                      ariaLabel={t('settings.enable2', { name: provider.name })}
                       checked={provider.enabled}
                       onChange={(enabled) => patchProvider(provider.id, { enabled })}
                     />
@@ -556,13 +545,11 @@ export function ByokSection({
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
-                    <label htmlFor={`provider-url-${provider.id}`} className="gn-meta block text-[var(--ink-subtle)]">
-                      接口地址（失焦或回车保存）
-                    </label>
+                    <label htmlFor={`provider-url-${provider.id}`} className="gn-meta block text-[var(--ink-subtle)]">{t('settings.interfaceAddressOutOfFocus')}</label>
                     <input
                       id={`provider-url-${provider.id}`}
                       type="url"
-                      aria-label={`${provider.name} 接口地址`}
+                      aria-label={t('settings.interfaceAddress', { name: provider.name })}
                       aria-invalid={baseUrlError ? true : undefined}
                       value={baseUrlDraftValue}
                       onChange={(e) => {
@@ -592,13 +579,11 @@ export function ByokSection({
                     )}
                   </div>
                   <div>
-                    <label htmlFor={`provider-models-${provider.id}`} className="gn-meta block text-[var(--ink-subtle)]">
-                      可用模型（英文逗号分隔，失焦或回车保存）
-                    </label>
+                    <label htmlFor={`provider-models-${provider.id}`} className="gn-meta block text-[var(--ink-subtle)]">{t('settings.availableModelsSeparatedByEnglish')}</label>
                     <input
                       id={`provider-models-${provider.id}`}
                       type="text"
-                      aria-label={`${provider.name} 模型列表`}
+                      aria-label={t('settings.modelList2', { name: provider.name })}
                       value={modelDraftValue}
                       onChange={(e) =>
                         setModelsDraftById((prev) => ({
@@ -632,36 +617,30 @@ export function ByokSection({
                           setEditingKeyProviderId(isEditingKey ? null : provider.id)
                         }}
                       >
-                        {cred?.configured ? '更换 API 密钥' : '配置 API 密钥'}
+                        {cred?.configured ? t('settings.changeApiKey') : t('settings.configureApiKey')}
                       </EditorialButton>
 
                       {cred?.configured && (
                         isConfirmingClearKey ? (
                           <div className="flex items-center gap-1.5">
-                            <span className="gn-meta text-[var(--vermilion)]">清除已保存密钥？</span>
+                            <span className="gn-meta text-[var(--vermilion)]">{t('settings.clearSavedKeys')}</span>
                             <EditorialButton
                               variant="danger"
                               size="sm"
                               onClick={() => void handleClearKey(provider.id, provider.name)}
-                            >
-                              确认清除
-                            </EditorialButton>
+                            >{t('settings.confirmClear')}</EditorialButton>
                             <EditorialButton
                               variant="ghost"
                               size="sm"
                               onClick={() => setConfirmClearKeyProviderId(null)}
-                            >
-                              取消
-                            </EditorialButton>
+                            >{t('common.cancel')}</EditorialButton>
                           </div>
                         ) : (
                           <EditorialButton
                             variant="danger"
                             size="sm"
                             onClick={() => setConfirmClearKeyProviderId(provider.id)}
-                          >
-                            清除密钥
-                          </EditorialButton>
+                          >{t('settings.clearKey')}</EditorialButton>
                         )
                       )}
                     </div>
@@ -674,7 +653,7 @@ export function ByokSection({
                         icon={<Radar size={13} />}
                         onClick={() => void handleProbeCloudModels(provider)}
                       >
-                        {isProbeBusy(provider.id) ? '拉取中…' : '拉取可用模型'}
+                        {isProbeBusy(provider.id) ? t('settings.retrieving') : t('settings.pullAvailableModels')}
                       </EditorialButton>
                       {probeState && (
                         <span
@@ -694,10 +673,10 @@ export function ByokSection({
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <input
                           type="password"
-                          aria-label={`${provider.name} API 密钥`}
+                          aria-label={t('settings.apiKey', { name: provider.name })}
                           value={keyDraft}
                           onChange={(e) => setKeyDraft(e.target.value)}
-                          placeholder="粘贴 sk-... 密钥（保存后仅保留脱敏掩码）"
+                          placeholder={t('settings.pasteTheSkKeyOnly')}
                           autoComplete="off"
                           className="gn-input gn-meta h-8 min-w-[240px] flex-1 border-[var(--accent)] font-mono"
                         />
@@ -707,7 +686,7 @@ export function ByokSection({
                           disabled={savingKeyProviderId === provider.id}
                           onClick={() => void handleSaveKey(provider.id)}
                         >
-                          {savingKeyProviderId === provider.id ? '保存中…' : '加密保存'}
+                          {savingKeyProviderId === provider.id ? t('settings.saving') : t('settings.encryptedSave')}
                         </EditorialButton>
                         <EditorialButton
                           variant="secondary"
@@ -717,9 +696,7 @@ export function ByokSection({
                             setKeyDraft('')
                             setKeyError(null)
                           }}
-                        >
-                          取消
-                        </EditorialButton>
+                        >{t('common.cancel')}</EditorialButton>
                         {keyError && (
                           <div role="alert" className="gn-meta w-full text-[var(--vermilion)]">
                             {keyError}
@@ -737,7 +714,7 @@ export function ByokSection({
                       icon={<Radar size={13} />}
                       onClick={() => void handleProbeOllama(provider)}
                     >
-                      {isProbeBusy(provider.id) ? '探测中…' : '探测本机模型'}
+                      {isProbeBusy(provider.id) ? t('settings.detecting') : t('settings.probingNativeModels')}
                     </EditorialButton>
                     {probeState && (
                       <span
@@ -759,10 +736,8 @@ export function ByokSection({
         </div>
       </section>
 
-      <section aria-label="各环节模型设置">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          各环节模型设置
-        </h2>
+      <section aria-label={t('settings.modelSettingsForEachLink')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.modelSettingsForEachLink')}</h2>
 
         <div>
           {SLOT_META.map((slot) => {
@@ -791,7 +766,7 @@ export function ByokSection({
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <select
-                    aria-label={`${slot.title} 服务`}
+                    aria-label={t('settings.services', { title: slot.title })}
                     value={activeProvider.id}
                     onChange={(ev) => {
                       const nextProv =
@@ -820,7 +795,7 @@ export function ByokSection({
                   </select>
 
                   <select
-                    aria-label={`${slot.title} 模型`}
+                    aria-label={t('settings.model', { title: slot.title })}
                     value={current.model}
                     onChange={(ev) =>
                       updateSettings((prev) => ({
@@ -852,15 +827,13 @@ export function ByokSection({
         </div>
       </section>
 
-      <section aria-label="翻译引擎与 DeepL 配置">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          翻译引擎与 DeepL 配置
-        </h2>
+      <section aria-label={t('settings.translationEngineAndDeeplConfiguration')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.translationEngineAndDeeplConfiguration')}</h2>
 
         <div>
           <SettingRow
-            label="外语翻译服务通道"
-            description="默认「免费直译」无需配置任何密钥即可在应用内免费翻译；「AI 精译」支持结合术语表与语境润色；「DeepL」专注快速专业机翻。"
+            label={t('settings.foreignLanguageTranslationServiceChannel')}
+            description={t('settings.theDefaultFreeLiteralTranslation')}
             modified={translation.engine !== dTranslation.engine}
             onReset={() =>
               updateSettings((prev) => ({
@@ -870,7 +843,7 @@ export function ByokSection({
             }
           >
             <SegmentedControl<TranslationEngineKind>
-              ariaLabel="外语翻译服务通道"
+              ariaLabel={t('settings.foreignLanguageTranslationServiceChannel')}
               compact
               value={translation.engine}
               onChange={(engine) =>
@@ -880,16 +853,16 @@ export function ByokSection({
                 }))
               }
               options={[
-                { value: 'free-direct', label: '免费直译（免密钥）' },
-                { value: 'byok-llm', label: 'AI 精译' },
-                { value: 'deepl', label: 'DeepL 官方' },
+                { value: 'free-direct', label: t('settings.freeLiteralTranslationKeyless') },
+                { value: 'byok-llm', label: t('engine.byok-llm') },
+                { value: 'deepl', label: t('settings.deeplOfficial') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="DeepL 套餐类型"
-            description="免费版（api-free.deepl.com，每月 50 万字符）密钥通常以 :fx 结尾。"
+            label={t('settings.deeplPackageType')}
+            description={t('settings.freeVersionApiFreeDeepl')}
             modified={translation.deeplTier !== dTranslation.deeplTier}
             onReset={() =>
               updateSettings((prev) => ({
@@ -899,7 +872,7 @@ export function ByokSection({
             }
           >
             <SegmentedControl<DeepLTier>
-              ariaLabel="DeepL 套餐类型"
+              ariaLabel={t('settings.deeplPackageType')}
               value={translation.deeplTier}
               onChange={(deeplTier) =>
                 updateSettings((prev) => ({
@@ -908,18 +881,18 @@ export function ByokSection({
                 }))
               }
               options={[
-                { value: 'free', label: '免费版 (Free)' },
-                { value: 'pro', label: '专业版 (Pro)' },
+                { value: 'free', label: t('settings.freeVersionFree') },
+                { value: 'pro', label: t('settings.professionalEditionPro') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="DeepL API 密钥"
+            label={t('settings.deeplApiKey')}
             description={
               deeplCred?.configured
-                ? `已保存 (${deeplCred.masked}${deeplCred.storage === 'session-only' ? ' · 仅会话' : ' · 已加密'})`
-                : '未配置密钥。与上方模型密钥共用本机加密保险箱保存。'
+                ? t('settings.saved', { masked: deeplCred.masked, v1: deeplCred.storage === 'session-only' ? t('settings.sessionOnly') : t('settings.encrypted') })
+                : t('settings.noKeyConfiguredSavedIn')
             }
           >
             <div className="space-y-2">
@@ -935,7 +908,7 @@ export function ByokSection({
                     setEditingDeepLKey((v) => !v)
                   }}
                 >
-                  {deeplCred?.configured ? '更换 DeepL 密钥' : '配置 DeepL 密钥'}
+                  {deeplCred?.configured ? t('settings.replacingTheDeeplKey') : t('settings.configureDeeplKey')}
                 </EditorialButton>
 
                 {deeplCred?.configured &&
@@ -946,33 +919,27 @@ export function ByokSection({
                         size="sm"
                         onClick={() => {
                           void removeProviderCredential('deepl')
-                            .then(() => onToast('已清除 DeepL 本地密钥'))
+                            .then(() => onToast(t('settings.deeplLocalKeyCleared')))
                             .catch((error: unknown) =>
                               onToast(
-                                `清除 DeepL 密钥失败：${error instanceof Error ? error.message : '未知错误'}`,
+                                t('settings.failedToClearDeeplKey', { v0: error instanceof Error ? error.message : t('settings.unknownError') }),
                               ),
                             )
                             .finally(() => setConfirmClearDeepL(false))
                         }}
-                      >
-                        确认清除
-                      </EditorialButton>
+                      >{t('settings.confirmClear')}</EditorialButton>
                       <EditorialButton
                         variant="ghost"
                         size="sm"
                         onClick={() => setConfirmClearDeepL(false)}
-                      >
-                        取消
-                      </EditorialButton>
+                      >{t('common.cancel')}</EditorialButton>
                     </div>
                   ) : (
                     <EditorialButton
                       variant="danger"
                       size="sm"
                       onClick={() => setConfirmClearDeepL(true)}
-                    >
-                      清除密钥
-                    </EditorialButton>
+                    >{t('settings.clearKey')}</EditorialButton>
                   ))}
               </div>
 
@@ -980,10 +947,10 @@ export function ByokSection({
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <input
                     type="password"
-                    aria-label="DeepL API 密钥"
+                    aria-label={t('settings.deeplApiKey')}
                     value={deeplKeyDraft}
                     onChange={(e) => setDeeplKeyDraft(e.target.value)}
-                    placeholder="粘贴 DeepL Auth Key（保存后仅保留脱敏掩码）"
+                    placeholder={t('settings.pasteTheDeeplAuthKey')}
                     autoComplete="off"
                     className="gn-input gn-meta h-8 min-w-[240px] flex-1 border-[var(--accent)] font-mono"
                   />
@@ -993,7 +960,7 @@ export function ByokSection({
                     disabled={savingDeepLKey}
                     onClick={() => void handleSaveDeepLKey()}
                   >
-                    {savingDeepLKey ? '保存中…' : '加密保存'}
+                    {savingDeepLKey ? t('settings.saving') : t('settings.encryptedSave')}
                   </EditorialButton>
                   <EditorialButton
                     variant="secondary"
@@ -1003,9 +970,7 @@ export function ByokSection({
                       setDeeplKeyDraft('')
                       setDeeplKeyError(null)
                     }}
-                  >
-                    取消
-                  </EditorialButton>
+                  >{t('common.cancel')}</EditorialButton>
                   {deeplKeyError && (
                     <div role="alert" className="gn-meta w-full text-[var(--vermilion)]">
                       {deeplKeyError}

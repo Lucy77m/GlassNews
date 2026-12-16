@@ -3,6 +3,7 @@ import {cn} from '@/lib/utils'
 import {EditorialButton} from '@/components/common/EditorialButton'
 import {useState,useEffect} from 'react'
 import type {SavedArticleItem} from '@/contracts/workspace'
+import { useI18n } from '@/i18n/useI18n'
 export function SavedArticleMetaBar({
   item,
   onUpdateMeta,
@@ -14,6 +15,8 @@ export function SavedArticleMetaBar({
   onRetryOffline?: (item: SavedArticleItem) => void
   onToast?: (message: string) => void
 }) {
+  const { t } = useI18n()
+  
   const [addingTag, setAddingTag] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
   const [noteOpen, setNoteOpen] = useState(Boolean(item.note))
@@ -34,7 +37,7 @@ export function SavedArticleMetaBar({
     setAddingTag(false)
     if (!clean || tags.includes(clean)) return
     onUpdateMeta?.(item.url, { tags: [...tags, clean] })
-    onToast?.(`已添加标签 #${clean}`)
+    onToast?.(t('watchlist.tagAdded', { clean }))
   }
 
   const removeTag = (target: string) => {
@@ -43,7 +46,7 @@ export function SavedArticleMetaBar({
 
   const saveNote = () => {
     onUpdateMeta?.(item.url, { note: noteDraft })
-    onToast?.(noteDraft.trim() ? '已保存收藏备注' : '已清空收藏备注')
+    onToast?.(noteDraft.trim() ? t('watchlist.savedFavoriteNotes') : t('watchlist.collectionNotesCleared'))
   }
 
   return (
@@ -51,15 +54,15 @@ export function SavedArticleMetaBar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {item.offlineStatus === 'ready' && (
-            <span className="gn-offline-badge gn-offline-badge-ready" title="离线时只能查看已缓存的正文和配图，部分内容可能未缓存">
+            <span className="gn-offline-badge gn-offline-badge-ready" title={t('watchlist.whenOfflineYouCanOnly')}>
               <CloudCheck size={12} aria-hidden="true" />
-              <span>本地快照</span>
+              <span>{t('watchlist.localSnapshot')}</span>
             </span>
           )}
           {item.offlineStatus === 'saving' && (
             <span className="gn-offline-badge gn-offline-badge-saving">
               <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-              <span>正在离线缓存…</span>
+              <span>{t('watchlist.cachingOffline')}</span>
             </span>
           )}
           {item.offlineStatus === 'failed' && (
@@ -67,10 +70,10 @@ export function SavedArticleMetaBar({
               type="button"
               onClick={() => onRetryOffline?.(item)}
               className="gn-offline-badge gn-offline-badge-failed cursor-pointer"
-              title="点击重试离线快照"
+              title={t('watchlist.clickRetryOfflineSnapshot')}
             >
               <CloudOff size={12} aria-hidden="true" />
-              <span>离线失败 · 重试</span>
+              <span>{t('watchlist.failedOfflineTryAgain')}</span>
             </button>
           )}
           {(!item.offlineStatus || item.offlineStatus === 'none') && onRetryOffline && (
@@ -78,10 +81,10 @@ export function SavedArticleMetaBar({
               type="button"
               onClick={() => onRetryOffline(item)}
               className="gn-offline-badge gn-offline-badge-idle cursor-pointer"
-              title="立即生成离线快照"
+              title={t('watchlist.generateOfflineSnapshotImmediately')}
             >
               <RotateCw size={12} aria-hidden="true" />
-              <span>缓存离线</span>
+              <span>{t('watchlist.cacheOffline')}</span>
             </button>
           )}
 
@@ -96,7 +99,7 @@ export function SavedArticleMetaBar({
               {onUpdateMeta && (
                 <button
                   type="button"
-                  aria-label={`移除标签 ${tag}`}
+                  aria-label={t('watchlist.removeTag', { tag })}
                   onClick={() => removeTag(tag)}
                   className="gn-saved-tag-remove"
                 >
@@ -127,8 +130,8 @@ export function SavedArticleMetaBar({
                       setTagDraft('')
                     }
                   }}
-                  placeholder="输入标签后回车"
-                  aria-label="新增收藏标签"
+                  placeholder={t('watchlist.enterTheLabelAndPress')}
+                  aria-label={t('watchlist.addFavoriteTag')}
                   className="gn-saved-tag-input"
                 />
               </form>
@@ -139,7 +142,7 @@ export function SavedArticleMetaBar({
                 className="gn-filter-pill"
               >
                 <Plus size={12} aria-hidden="true" />
-                <span>标签</span>
+                <span>{t('watchlist.label')}</span>
               </button>
             ))}
         </div>
@@ -152,7 +155,7 @@ export function SavedArticleMetaBar({
             className={cn('gn-filter-pill', noteOpen && 'gn-filter-pill-active')}
           >
             <StickyNote size={12} aria-hidden="true" />
-            <span>{item.note ? '备注已填' : '添加备注'}</span>
+            <span>{item.note ? t('watchlist.remarksHaveBeenFilledIn') : t('watchlist.addNotes')}</span>
           </button>
         )}
       </div>
@@ -163,8 +166,8 @@ export function SavedArticleMetaBar({
             rows={2}
             value={noteDraft}
             onChange={(e) => setNoteDraft(e.target.value)}
-            placeholder="记录收藏这篇文章的原因、要点或后续跟进…"
-            aria-label="收藏文章备注"
+            placeholder={t('watchlist.recordTheReasonsForBookmarking')}
+            aria-label={t('watchlist.collectArticleNotes')}
             className="gn-watchlist-note-textarea flex-1"
           />
           <EditorialButton
@@ -172,9 +175,7 @@ export function SavedArticleMetaBar({
             size="sm"
             disabled={noteDraft.trim() === (item.note ?? '').trim()}
             onClick={saveNote}
-          >
-            保存备注
-          </EditorialButton>
+          >{t('watchlist.saveNotes')}</EditorialButton>
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
 import type { BackendDebateResult, BackendDebateRun } from '@/contracts/backend'
 import type { DebateMessage, DebateSession, ObserverRole } from '@/contracts/glassnews'
+import { tr } from '@/i18n/runtime'
 
 const OBSERVER_ROLES = new Set<DebateMessage['observerRole']>([
   'insider',
@@ -93,7 +94,7 @@ export function debateSessionFromResult(result: BackendDebateResult): DebateSess
   return debateSessionFromOutput(result.output, {
     id: result.runId ?? `debate-${Date.now()}`,
     clusterId: result.clusterId,
-    modelUsed: result.modelUsed ?? '本地模型',
+    modelUsed: result.modelUsed ?? tr('common.localModel'),
     durationMs: result.durationMs,
     isDemo: false,
   })

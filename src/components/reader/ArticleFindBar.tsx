@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
+import { useI18n } from '@/i18n/useI18n'
 
 export interface ArticleFindBarProps {
   query: string
@@ -20,6 +21,8 @@ export function ArticleFindBar({
   onPrev,
   onClose,
 }: ArticleFindBarProps) {
+  const { t } = useI18n()
+  
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -30,7 +33,7 @@ export function ArticleFindBar({
   return (
     <div
       role="search"
-      aria-label="文内查找"
+      aria-label={t('common.searchWithinTheText')}
       data-article-find-bar=""
       className="gn-find-bar"
       onKeyDown={(event) => {
@@ -48,8 +51,8 @@ export function ArticleFindBar({
         type="text"
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
-        placeholder="在当前正文内查找…"
-        aria-label="在当前正文内查找"
+        placeholder={t('common.searchWithinTheCurrentText')}
+        aria-label={t('common.searchWithinCurrentText')}
         className="gn-find-input"
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
@@ -64,14 +67,14 @@ export function ArticleFindBar({
         {query.trim()
           ? matchCount > 0
             ? `${activeIndex + 1} / ${matchCount}`
-            : '0 处'
+            : t('common.0Places')
           : ''}
       </span>
       <button
         type="button"
         className="gn-reader-mini-btn"
-        aria-label="上一处"
-        title="上一处 (Shift+Enter)"
+        aria-label={t('common.previousPlace')}
+        title={t('common.previousShiftEnter')}
         disabled={matchCount === 0}
         onClick={onPrev}
       >
@@ -80,8 +83,8 @@ export function ArticleFindBar({
       <button
         type="button"
         className="gn-reader-mini-btn"
-        aria-label="下一处"
-        title="下一处 (Enter)"
+        aria-label={t('common.nextPlace')}
+        title={t('common.nextEnter')}
         disabled={matchCount === 0}
         onClick={onNext}
       >
@@ -90,8 +93,8 @@ export function ArticleFindBar({
       <button
         type="button"
         className="gn-reader-mini-btn"
-        aria-label="关闭查找"
-        title="关闭 (Esc)"
+        aria-label={t('common.closeSearch')}
+        title={t('common.closeEsc')}
         onClick={onClose}
       >
         <X size={14} aria-hidden />

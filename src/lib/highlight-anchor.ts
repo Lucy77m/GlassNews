@@ -1,6 +1,7 @@
 import type { ArticleBlock } from '@/contracts/backend'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
 import { decodeDisplayEntities } from './editorial-display'
+import { tr } from '@/i18n/runtime'
 
 export interface TextRange {
   start: number
@@ -219,9 +220,9 @@ export function findMatchesInBlocks(
 }
 
 export const HIGHLIGHT_COLOR_LABELS: Record<HighlightColor, string> = {
-  amber: '琥珀',
-  pine: '松绿',
-  vermilion: '朱砂',
+  get amber() { return tr('common.amber') },
+  get pine() { return tr('common.pineGreen') },
+  get vermilion() { return tr('common.cinnabar') },
 }
 
 export function formatCitationQuote(

@@ -6,6 +6,7 @@ import { translateUnits, useTranslationKeySnapshot } from '@/lib/translation-sto
 import { decodeDisplayEntities } from '@/lib/editorial-display'
 import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 type BilingualTextProps = {
   text: string
@@ -42,6 +43,8 @@ export function BilingualText({
   renderOriginal,
   renderTranslated,
 }: BilingualTextProps) {
+  const { t } = useI18n()
+  
   const { entry, pending, error, mode } = useTranslationKeySnapshot(text, settings)
   const original = decodeDisplayEntities(text)
   const [revealOriginalInline, setRevealOriginalInline] = useState(false)
@@ -124,8 +127,8 @@ export function BilingualText({
       : entry.engineTier === 'free'
         ? entry.engineLabel
         : entry.engineTier === 'ai'
-          ? `AI 精译 · ${entry.engineLabel}`
-          : `译文 · ${entry.engineLabel}`
+          ? t('common.aiRefinedTranslation', { engineLabel: entry.engineLabel })
+          : t('common.translation', { engineLabel: entry.engineLabel })
     : ''
 
   if (entry) {
@@ -148,7 +151,7 @@ export function BilingualText({
               className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
             >
               <Languages size={11} />
-              <span>显示译文</span>
+              <span>{t('common.showTranslation')}</span>
             </button>
           </div>
         </div>
@@ -190,7 +193,7 @@ export function BilingualText({
               }}
               className="cursor-pointer rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
             >
-              {revealOriginalInline ? '收起原文' : '查看原文'}
+              {revealOriginalInline ? t('common.closeTheOriginalText') : t('common.viewOriginalText')}
             </button>
           )}
 
@@ -202,9 +205,7 @@ export function BilingualText({
                 setRevealTranslationInline(false)
               }}
               className="cursor-pointer rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
-            >
-              仅看原文
-            </button>
+            >{t('common.onlyReadTheOriginalText')}</button>
           )}
 
           <button
@@ -217,14 +218,14 @@ export function BilingualText({
             className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
-            <span>{pending ? '重译中…' : entry.origin === 'sample' ? '实时重译' : '重译'}</span>
+            <span>{pending ? t('common.retranslating') : entry.origin === 'sample' ? t('common.realTimeRetranslation') : t('common.retranslation')}</span>
           </button>
 
           {(entry.engineTier === 'free' || entry.origin === 'sample') && (
             <button
               type="button"
               disabled={pending}
-              title="使用已配置的大模型进行 AI 精译"
+              title={t('common.aiRefinedTranslationUsingConfigured')}
               onClick={(e) => {
                 e.stopPropagation()
                 void runSingleTranslate(true, 'byok-llm')
@@ -232,7 +233,7 @@ export function BilingualText({
               className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Sparkles size={10} />
-              <span>AI 精译</span>
+              <span>{t('engine.byok-llm')}</span>
             </button>
           )}
         </div>
@@ -248,9 +249,7 @@ export function BilingualText({
                   onOpenSettings()
                 }}
                 className="cursor-pointer font-semibold text-[var(--accent)] underline underline-offset-2"
-              >
-                前往配置
-              </button>
+              >{t('common.goToConfiguration')}</button>
             )}
           </div>
         )}
@@ -280,7 +279,7 @@ export function BilingualText({
           className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending ? <Loader2 size={11} className="animate-spin" /> : <Languages size={11} />}
-          <span>{pending ? '翻译中…' : '译'}</span>
+          <span>{pending ? t('common.translating') : t('common.translate')}</span>
         </button>
 
         {error && (
@@ -294,9 +293,7 @@ export function BilingualText({
                   onOpenSettings()
                 }}
                 className="cursor-pointer font-semibold text-[var(--accent)] underline underline-offset-2"
-              >
-                前往模型配置
-              </button>
+              >{t('common.goToModelConfiguration')}</button>
             )}
           </>
         )}

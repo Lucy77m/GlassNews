@@ -10,14 +10,15 @@ import type { TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking } from '@/contracts/workspace'
 import { formatRelativeTimeZh, displaySourceName } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useI18n } from '@/i18n/useI18n'
 
 export type PulseSortMode = 'heat' | 'latest' | 'gap'
 export type PulseLifecycleFilter = 'all' | 'new' | 'surging' | 'cross'
 
 const SORT_OPTIONS = [
-  ['heat', '按热度'],
-  ['latest', '按最新'],
-  ['gap', '按温差'],
+  ['heat', 'settings.pressHeat'],
+  ['latest', 'settings.pressLatest'],
+  ['gap', 'settings.accordingToTemperatureDifference'],
 ] as const
 
 const getTitle = (item: TopicCluster) => item.headline
@@ -59,6 +60,8 @@ export const LiveWireRail = memo(function LiveWireRail({
   lifecycleFilter?: PulseLifecycleFilter
   onLifecycleFilterChange?: (filter: PulseLifecycleFilter) => void
 }) {
+  const { t } = useI18n()
+  
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -75,36 +78,35 @@ export const LiveWireRail = memo(function LiveWireRail({
       }}
       className="gn-meta w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50"
     >
-      {loadingMore ? '正在加载更多专题…' : '加载更多专题'}
+      {loadingMore ? t('pulse.loadingMoreTopics') : t('pulse.loadMoreTopics')}
     </button>
   ) : undefined
   return (
-    <RailColumn scrollRef={scrollRef} ariaLabel="实时热点列表" footer={loadMoreFooter} header={
+    <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter} header={
       <>
-        <div className="gn-caption whitespace-nowrap font-semibold">
-          热点 <span className="gn-meta font-normal text-[var(--ink-subtle)]">{clusters.length}</span>
+        <div className="gn-caption whitespace-nowrap font-semibold">{t('modals.hotspot')}{' '}<span className="gn-meta font-normal text-[var(--ink-subtle)]">{clusters.length}</span>
         </div>
-        <GlassTabs size="xs" aria-label="排序方式" value={sortMode} onValueChange={onSortChange}
-          options={SORT_OPTIONS.map(([value, label]) => ({ value, label }))} />
+        <GlassTabs size="xs" aria-label={t('pulse.sortBy')} value={sortMode} onValueChange={onSortChange}
+          options={SORT_OPTIONS.map(([value, label]) => ({ value, label: t(label) }))} />
       </>
     }>
       {showRegions && (
-        <div role="group" aria-label="地区筛选" className="mb-2 flex gap-2">
+        <div role="group" aria-label={t('pulse.regionFilter')} className="mb-2 flex gap-2">
           {(['all', 'cn', 'en'] as const).map((region, i) => (
             <button key={region} type="button" aria-pressed={regionFilter === region}
               className={cn('gn-meta cursor-pointer rounded-[var(--r-sm)] px-3 py-1',
                 regionFilter === region ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--ink-muted)]')}
-              onClick={() => onRegionChange(region)}>{['全部', '国内', '海外'][i]}</button>
+              onClick={() => onRegionChange(region)}>{[t('common.all'), t('channels.domestic'), t('channels.overseas')][i]}</button>
           ))}
         </div>
       )}
       {onLifecycleFilterChange && (
-        <div role="group" aria-label="热点状态筛选" className="mb-2 flex flex-wrap gap-1.5">
+        <div role="group" aria-label={t('pulse.hotspotStatusFilter')} className="mb-2 flex flex-wrap gap-1.5">
           {([
-            ['all', '全部'],
-            ['new', '新上榜'],
-            ['surging', '飙升'],
-            ['cross', '跨平台'],
+            ['all', t('common.all')],
+            ['new', t('settings.newToTheList')],
+            ['surging', t('settings.soar')],
+            ['cross', t('pulse.crossPlatform')],
           ] as const).map(([value, label]) => (
             <button
               key={value}
@@ -136,8 +138,7 @@ export const LiveWireRail = memo(function LiveWireRail({
                   ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
                   : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
               )}
-            >
-              仅看未读{unreadClusterCount > 0 ? ` (${unreadClusterCount})` : ''}
+            >{t('channels.viewOnlyUnread')}{unreadClusterCount > 0 ? ` (${unreadClusterCount})` : ''}
             </button>
           )}
           {onMarkAllRead && (
@@ -147,9 +148,7 @@ export const LiveWireRail = memo(function LiveWireRail({
               onClick={onMarkAllRead}
               className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] px-2 py-1 text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <CheckCheck size={13} aria-hidden />
-              全部标已读
-            </button>
+              <CheckCheck size={13} aria-hidden />{t('channels.allMarkedAsRead')}</button>
           )}
         </div>
       )}
@@ -157,13 +156,13 @@ export const LiveWireRail = memo(function LiveWireRail({
         <button type="button" onClick={onOpenSourcesSettings}
           className="gn-meta mb-2 flex items-center gap-2 px-2 text-[var(--ink-muted)] hover:text-[var(--accent)]">
           <Filter size={13} aria-hidden />
-          {mutedCount ? '已屏蔽 ' + mutedCount + ' 条' : '屏蔽词 ' + mutedKeywords.length}
-          {boostKeywords.length > 0 && ' · 关心词 ' + boostKeywords.length}
+          {mutedCount ? t('pulse.blocked') + mutedCount + t('pulse.strip') : t('pulse.blockWords') + mutedKeywords.length}
+          {boostKeywords.length > 0 && t('pulse.wordsOfConcern') + boostKeywords.length}
         </button>
       )}
       {clusters.length === 0 && (
         <p className="gn-caption p-4 text-center text-[var(--ink-muted)]">
-          {syncing ? '正在获取全网实时热点…' : unreadOnly ? '当前筛选下已全部阅读。' : '当前筛选条件下暂无热点。'}
+          {syncing ? t('pulse.obtainingRealTimeHotSpots') : unreadOnly ? t('pulse.allHaveBeenReadUnder') : t('pulse.thereAreCurrentlyNoHot')}
         </p>
       )}
       <VirtualList items={clusters} getKey={getKey} scrollRef={scrollRef}
@@ -197,6 +196,8 @@ const LiveWireRow = memo(function LiveWireRow({
   read?: boolean
   onToggleRead?: (cluster: TopicCluster) => void
 }) {
+  const { t } = useI18n()
+  
   const watching = tracking?.status === 'watching'
   const mixed = cluster.cnStances.length > 0 && cluster.enStances.length > 0
   const streak = Math.max(1, ...cluster.sources.map((source) => source.consecutiveRuns ?? 1))
@@ -206,13 +207,13 @@ const LiveWireRow = memo(function LiveWireRow({
     String(index + 1).padStart(2, '0'),
     isNew && 'NEW',
     maxRankDelta > 0 && '↑' + maxRankDelta,
-    streak >= 2 && '连榜 ' + streak + ' 轮',
+    streak >= 2 && t('pulse.continuousList') + streak + t('pulse.wheel'),
     cluster.sources[0] && displaySourceName(cluster.sources[0]),
     formatRelativeTimeZh(cluster.updatedAt),
-    cluster.sources.length > 1 && cluster.sources.length + ' 源',
-    tracking?.pinned && '重点',
-    cluster.boosted && '关心',
-    unread > 0 && unread + ' 条更新',
+    cluster.sources.length > 1 && cluster.sources.length + t('pulse.source'),
+    tracking?.pinned && t('pulse.focus'),
+    cluster.boosted && t('pulse.care'),
+    unread > 0 && unread + t('pulse.updates'),
   ].filter(Boolean).join(' · ')
   return (
     <article data-updated-at={cluster.updatedAt} data-source-count={cluster.sources.length}
@@ -228,15 +229,15 @@ const LiveWireRow = memo(function LiveWireRow({
       <div className="absolute top-2 right-2 flex items-center gap-0.5">
         {onToggleRead && (
           <button type="button" aria-pressed={read}
-            title={read ? '标为未读' : '标为已读'}
-            aria-label={(read ? '标为未读 ' : '标为已读 ') + cluster.headline}
+            title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}
+            aria-label={(read ? t('channels.markAsUnread2') : t('channels.markAsRead')) + cluster.headline}
             className={cn('gn-icon-btn gn-row-action size-7', read && 'text-[var(--ink-muted)]')}
             onClick={() => onToggleRead(cluster)}>
             {read ? <Circle size={13} aria-hidden /> : <Check size={14} aria-hidden />}
           </button>
         )}
         <button type="button" aria-pressed={watching}
-          aria-label={(watching ? '暂停关注 ' : '关注 ') + cluster.headline}
+          aria-label={(watching ? t('pulse.pauseAttention') : t('pulse.focusOn')) + cluster.headline}
           className={cn('gn-icon-btn gn-row-action size-7',
             watching && 'opacity-100 text-[var(--accent)]')}
           onClick={() => onToggleWatch(cluster.id)}>

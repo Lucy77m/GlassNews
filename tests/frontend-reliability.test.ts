@@ -30,9 +30,9 @@ describe('frontend reliability regressions', () => {
     expect(app).toMatch(/<AppShell[\s\S]*?<ActiveViewRouter[\s\S]*?<\/AppShell>/)
     expect(router).toContain('<WorkspaceRecoveryView')
     expect(router).toContain('onReset={handleBackupAndReset}')
-    expect(recovery).toContain('导出诊断报告')
-    expect(recovery).toContain('备份并重置')
-    expect(recovery).toContain('重新载入')
+    expect(recovery).toContain("t('common.exportDiagnosticReport')")
+    expect(recovery).toContain("t('common.backupAndReset')")
+    expect(recovery).toContain("t('common.reload')")
     expect(workspace).toContain('resetWorkspaceStore')
 
     // Both entry points and the main view have an ErrorBoundary fallback.
@@ -41,7 +41,7 @@ describe('frontend reliability regressions', () => {
     const errorBoundary = readFileSync(resolve(root, 'src/components/common/ErrorBoundary.tsx'), 'utf8')
     expect(main).toContain('<ErrorBoundary')
     expect(mobileMain).toContain('<ErrorBoundary')
-    expect(errorBoundary).toContain('重新载入应用')
+    expect(errorBoundary).toContain("tr('common.reloadApp')")
     expect(errorBoundary).toContain('closeWindow')
     expect(errorBoundary).toContain('<details')
   })
@@ -203,11 +203,11 @@ describe('frontend reliability regressions', () => {
     expect(swarm).not.toMatch(/预计消耗上限|预计消耗不超过/)
     // R10 起推演走真实模型，不得再出现「未调用模型」的演示口径，但必须保留合成内容标识。
     expect(swarm).not.toContain('未调用模型')
-    expect(swarm).toContain('模拟推演 · 非真实发言')
-    expect(swarm).toContain('条件分叉')
+    expect(swarm).toContain("t('aiDesk.simulationDeductionUnrealSpeech')")
+    expect(swarm).toContain("t('aiDesk.conditionalForkingSinceH'")
 
     const debate = readFileSync(resolve(root, 'src/views/debate/DebateView.tsx'), 'utf8')
-    expect(debate).toContain('[模拟演示]')
+    expect(debate).toContain("t('aiDesk.simulationDemonstration')")
     expect(debate).not.toContain("observerName: '风险审视'")
 
     const sparkline = readFileSync(resolve(root, 'src/components/charts/AreaSparkline.tsx'), 'utf8')
@@ -248,7 +248,7 @@ describe('frontend reliability regressions', () => {
 
     // 校验失败必须 role="alert"，且错误态不得在输入时静默吞掉服务商。
     expect(byok).toContain('role="alert"')
-    expect(byok).toContain('接口地址须以 http:// 或 https:// 开头且为有效 URL')
+    expect(byok).toContain("t('settings.theInterfaceAddressMustStart')")
   })
 
   it('keys probe/save busy state per provider so one IPC failure cannot wedge the buttons', () => {
@@ -262,8 +262,8 @@ describe('frontend reliability regressions', () => {
     expect(byok).toContain('savingKeyProviderId')
     expect(byok).toContain('savingDeepLKey')
     // 空密钥不得静默保存。
-    expect(byok).toContain('请先粘贴 API 密钥，空密钥不会保存')
-    expect(byok).toContain('请先粘贴 DeepL Auth Key，空密钥不会保存')
+    expect(byok).toContain("t('settings.pleasePasteTheApiKey')")
+    expect(byok).toContain("t('settings.pleasePasteTheDeeplAuth')")
     // 删除服务商与清除密钥必须 await 后才提示成功。
     expect(byok).toMatch(/await removeProviderCredential\(/)
   })
@@ -273,7 +273,7 @@ describe('frontend reliability regressions', () => {
     const app = readFileSync(resolve(root, 'src/app/components/WorkspaceModals.tsx'), 'utf8')
     const boundary = readFileSync(resolve(root, 'src/components/common/ErrorBoundary.tsx'), 'utf8')
 
-    expect(app).toContain('<ErrorBoundary scope="浮层窗口"')
+    expect(app).toContain("scope={t('common.floatingWindow')}")
     expect(app).toContain('layout="overlay"')
     expect(boundary).toContain("layout?: 'inline' | 'overlay'")
     // 浮层兜底必须脱离流式布局，否则会被 fixed 浮层容器裁掉。

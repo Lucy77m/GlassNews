@@ -10,6 +10,7 @@ import type { AiDeskTab, VerificationPayload } from '@/lib/workspace-filters'
 import { DebateView } from '@/views/debate/DebateView'
 import { LedgerView, type LedgerQueueFilter } from '@/views/ledger/LedgerView'
 import { SwarmView } from '@/views/swarm/SwarmView'
+import { useI18n } from '@/i18n/useI18n'
 
 type AiDeskViewProps = {
   tab: AiDeskTab
@@ -95,6 +96,7 @@ export function AiDeskView({
   onApplySuggestedSwarmModel,
   onSwarmInterview,
 }: AiDeskViewProps) {
+  const { t } = useI18n()
   return (
     <>
       {tab === 'debate' && activeCluster && (
@@ -126,30 +128,22 @@ export function AiDeskView({
           main={
             <section className="gn-sheet flex h-full items-center justify-center p-8 text-center">
               <div className="max-w-md space-y-3">
-                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                  暂无可研判的热点专题
-                </h1>
-                <p className="gn-body text-[var(--ink-muted)]">
-                  请先在「实时热点」刷新或导入一则热点新闻，再点击「AI 深入研判」发起五方交叉分析。
-                </p>
+                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('aiDesk.thereAreCurrentlyNoHot')}</h1>
+                <p className="gn-body text-[var(--ink-muted)]">{t('aiDesk.pleaseRefreshOrImportA')}</p>
                 <div className="pt-2">
                   <EditorialButton
                     variant="primary"
                     size="md"
                     icon={<Flame size={14} />}
                     onClick={onGoRealtime}
-                  >
-                    前往实时热点
-                  </EditorialButton>
+                  >{t('aiDesk.goToLiveHotspots')}</EditorialButton>
                 </div>
               </div>
             </section>
           }
           rail={
-            <RailColumn ariaLabel="研判列表">
-              <div className="gn-panel p-4 gn-caption text-[var(--ink-subtle)]">
-                同步真实信源后，此处可对任意专题发起多方研判与历史回溯。
-              </div>
+            <RailColumn ariaLabel={t('aiDesk.researchAndJudgmentList')}>
+              <div className="gn-panel p-4 gn-caption text-[var(--ink-subtle)]">{t('aiDesk.afterSynchronizingRealInformationSources')}</div>
             </RailColumn>
           }
         />
@@ -180,30 +174,22 @@ export function AiDeskView({
             main={
               <section className="gn-sheet flex h-full items-center justify-center p-8 text-center">
                 <div className="max-w-md space-y-3">
-                  <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                    暂无可推演的议题
-                  </h1>
-                  <p className="gn-body text-[var(--ink-muted)]">
-                    推演需要一条真实入库的热点议题作为群体底座，请先刷新实时热点。
-                  </p>
+                  <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('aiDesk.thereAreCurrentlyNoDeducible')}</h1>
+                  <p className="gn-body text-[var(--ink-muted)]">{t('aiDesk.theDeductionRequiresAReal')}</p>
                   <div className="pt-2">
                     <EditorialButton
                       variant="primary"
                       size="md"
                       icon={<Flame size={14} />}
                       onClick={onGoRealtime}
-                    >
-                      前往实时热点
-                    </EditorialButton>
+                    >{t('aiDesk.goToLiveHotspots')}</EditorialButton>
                   </div>
                 </div>
               </section>
             }
             rail={
-              <RailColumn ariaLabel="推演设置">
-                <div className="gn-panel p-4 gn-caption text-[var(--ink-subtle)]">
-                  选定议题后即可建立群体画像并推演未来 72 小时。
-                </div>
+              <RailColumn ariaLabel={t('aiDesk.deductionSettings')}>
+                <div className="gn-panel p-4 gn-caption text-[var(--ink-subtle)]">{t('aiDesk.afterSelectingTheTopicYou')}</div>
               </RailColumn>
             }
           />

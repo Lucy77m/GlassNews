@@ -10,6 +10,7 @@ import { MODEL_LABEL_VERSION, normalizeRecordModelLabel } from './model-label-co
 import { createSeedBaselines } from './topic-diff'
 import { resolveReviewBucket, sortCapsulesByUrgency } from './review-queue'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { tr } from '@/i18n/runtime'
 
 const STORAGE_KEY = 'glassnews.workspace.v1'
 
@@ -180,7 +181,7 @@ export function createWorkspaceFromSeeds(seedClusters: TopicCluster[], seedCapsu
 export function sanitizeWorkspace(raw: unknown, seedClusters: TopicCluster[] = defaultClusters, seedCapsules: PredictionCapsule[] = defaultCapsules, now = new Date()): WorkspaceV1 {
   if (raw === null || raw === undefined) return createWorkspaceFromSeeds(seedClusters, seedCapsules, now)
   validateWorkspaceStructure(raw)
-  if (!isRecord(raw)) throw new Error('工作台格式无效')
+  if (!isRecord(raw)) throw new Error(tr('common.invalidWorkbenchFormat'))
   const rawTrackings = isRecord(raw.trackings) ? raw.trackings : {}
   const trackings: Record<string, TopicTracking> = {}
   for (const [key, value] of Object.entries(rawTrackings)) {
@@ -232,7 +233,7 @@ export function sanitizeWorkspace(raw: unknown, seedClusters: TopicCluster[] = d
 }
 
 function validateWorkspaceStructure(raw: unknown): void {
-  const invalid = () => { throw new Error('工作台存档结构损坏，原始数据已保留。请修复存档后重新载入。') }
+  const invalid = () => { throw new Error(tr('common.theWorkbenchArchiveStructureIs')) }
   if (!isRecord(raw) || raw.version !== 1) return invalid()
   for (const key of ['snapshots', 'changes', 'capsules', 'customClusters']) {
     if (!Array.isArray(raw[key])) return invalid()
@@ -388,7 +389,7 @@ export async function hydrateWorkspaceStore(seedClusters = defaultClusters, seed
       if (raw == null || (raw.labelVersion ?? 0) < MODEL_LABEL_VERSION) scheduleSave()
     } catch (error) {
       workspaceState = createWorkspaceFromSeeds([], [])
-      persistence = { status: 'error', recovery: error instanceof Error ? error.message : '读取工作台失败，原始数据已保留' }
+      persistence = { status: 'error', recovery: error instanceof Error ? error.message : tr('common.failedToReadWorkbenchOriginal') }
       workspaceHydrated = true
       emit()
     } finally {

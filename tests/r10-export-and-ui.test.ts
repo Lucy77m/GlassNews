@@ -85,12 +85,12 @@ describe('R10 Wave 4 · 推演界面守卫', () => {
   it('keeps the synthetic-simulation disclosure in the view and the interview drawer', () => {
     const view = readSwarmDir().find((file) => file.name === 'SwarmView.tsx')
     const drawer = readFileSync(join(ROOT, 'src/components/drawers/InterviewDrawer.tsx'), 'utf8')
-    expect(view!.code).toContain('模拟推演 · 非真实发言')
-    expect(drawer).toContain('模拟推演 · 非真实发言')
+    expect(view!.code).toContain("t('aiDesk.simulationDeductionUnrealSpeech')")
+    expect(drawer).toContain("t('modals.simulatedDeductionNotRealSpeech')")
     // 访谈必须走主进程真实模型与引用校验，不允许再返回本地固定话术
     expect(drawer).toContain("getPlatformAdapter().swarm.ask")
     expect(drawer).not.toContain('模拟演示助手')
-    expect(drawer).toContain('清空重问')
+    expect(drawer).toContain("t('modals.clearAndAskAgain')")
   })
 
   it('never renders a fake refresh or demo-only banner in the swarm tabs', () => {
@@ -123,7 +123,7 @@ describe('R10 Wave 4 · 推演界面守卫', () => {
     expect(runner).toContain('getRun(')
     const handlers = readFileSync(join(ROOT, 'src/app/hooks/useWorkspaceHandlers.ts'), 'utf8')
     expect(handlers).not.toContain('趋势推演当前处于冻结状态')
-    expect(handlers).toContain('该预测已在预测复盘中')
+    expect(handlers).toContain("t('common.thisPredictionIsAlreadyIn')")
   })
 })
 

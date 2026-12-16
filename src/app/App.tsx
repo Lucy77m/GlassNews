@@ -14,6 +14,7 @@ import { submitStandaloneCapture } from '@/lib/capture-standalone'
 import { ActiveViewRouter } from './components/ActiveViewRouter'
 import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { WorkspaceModals } from './components/WorkspaceModals'
+import { useI18n } from '@/i18n/useI18n'
 
 export type { ToastPayload } from '@/lib/toast-store'
 
@@ -24,6 +25,8 @@ export default function App() {
 }
 
 function MainDesktopApp() {
+  const { t } = useI18n()
+  
   const workspace = useDesktopWorkspace(false)
   const {
     settings,
@@ -100,23 +103,23 @@ function MainDesktopApp() {
       view={view}
       hideRailToggle={view === 'channels' && channelMode === 'overview'}
       contextLabel={view === 'channels' ? (
-        channelMode === 'overview' ? '报摊总览' : (
+        channelMode === 'overview' ? t('common.newsstandOverview') : (
           <>
             <button type="button" className="app-no-drag cursor-pointer hover:text-[var(--ink)] hover:underline"
-              title="回到该分类的报摊"
+              title={t('common.returnToTheNewsstandOf')}
               onClick={() => {
                 if (activeChannel) setNewsstandFilter(activeChannel.category)
                 setChannelMode('overview')
               }}>
-              {activeChannel ? CATEGORY_LABELS[activeChannel.category] : '全部'}
+              {activeChannel ? CATEGORY_LABELS[activeChannel.category] : t('common.all')}
             </button>
             <span aria-hidden> / </span>
-            <span className="truncate text-[var(--ink)]">{activeChannel?.label ?? '频道'}</span>
+            <span className="truncate text-[var(--ink)]">{activeChannel?.label ?? t('common.channel')}</span>
           </>
         )
       )
         : view === 'ai_desk' ? (
-          activeAiTab === 'debate' ? '多方研判' : activeAiTab === 'swarm' ? '趋势推演' : '预测复盘'
+          activeAiTab === 'debate' ? t('common.multiPartyResearchAndJudgment') : activeAiTab === 'swarm' ? t('common.trendDeduction') : t('common.forecastReview')
         ) : undefined}
       contextNavigation={view === 'channels' ? (
         <ChannelDirectory
@@ -135,15 +138,15 @@ function MainDesktopApp() {
         <GitHubSidebarNav language={githubLanguage} topic={githubTopic}
           onLanguage={setGitHubLanguage} onTopic={setGitHubTopic} />
       ) : view === 'watchlist' ? (
-        <ContextTabs label="关注与收藏切换" value={watchTab} onChange={setWatchTab}
+        <ContextTabs label={t('common.switchBetweenFollowingAndFavorites')} value={watchTab} onChange={setWatchTab}
           items={[
-            ['topics', '关注议题'],
-            ['saved', '收藏文章', savedArticles.length],
-            ['highlights', '高亮摘录', highlightsCount],
+            ['topics', t('common.focusOnIssues')],
+            ['saved', t('common.collectArticles'), savedArticles.length],
+            ['highlights', t('common.highlightExcerpt'), highlightsCount],
           ]} />
       ) : view === 'ai_desk' ? (
-        <ContextTabs label="AI 研判台子功能" value={activeAiTab} onChange={setAiDeskTab}
-          items={[['debate', '多方研判'], ['swarm', '趋势推演'], ['ledger', '预测复盘', dueReviewCapsules.length]]} />
+        <ContextTabs label={t('common.aiResearchAndJudgmentOf')} value={activeAiTab} onChange={setAiDeskTab}
+          items={[['debate', t('common.multiPartyResearchAndJudgment')], ['swarm', t('common.trendDeduction')], ['ledger', t('common.forecastReview'), dueReviewCapsules.length]]} />
       ) : undefined}
       onUtilityMenuOpenChange={setUtilityMenuOpen}
       onViewChange={navigateView}
@@ -217,7 +220,7 @@ function MainDesktopApp() {
       probe={probe}
       mainOverlay={
         settingsPresence.mounted ? (
-          <Suspense fallback={<p role="status">正在加载…</p>}><SettingsOverlay
+          <Suspense fallback={<p role="status">{t('common.loading')}</p>}><SettingsOverlay
             section={settingsSection}
             onSectionChange={setSettingsSection}
             settings={settings}

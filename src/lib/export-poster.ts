@@ -2,6 +2,7 @@ import type { DebateSession, TopicCluster } from '@/contracts/glassnews'
 import { getPaperPalette, type PaperThemeId } from '@/styles/palette'
 import { computeRegionMetrics, formatShare, getDomainTheme } from './cluster-metrics'
 import { formatEditionDateZh } from './format'
+import { tr } from '@/i18n/runtime'
 
 const POSTER_LOGICAL_WIDTH = 800
 const POSTER_LOGICAL_HEIGHT = 590
@@ -113,7 +114,7 @@ export function renderBroadsheetPosterDataUrl(
   // Masthead metadata
   ctx.fillStyle = palette.inkMuted
   ctx.font = '600 12px Inter, "Microsoft YaHei UI", sans-serif'
-  ctx.fillText('GlassNews 专题简报', padX, 48)
+  ctx.fillText(tr('common.glassnewsSpecialBriefing'), padX, 48)
   const dateStr = `${formatEditionDateZh()} · ${theme.label}`
   const dateWidth = ctx.measureText(dateStr).width
   ctx.fillText(dateStr, POSTER_LOGICAL_WIDTH - padX - dateWidth, 48)
@@ -142,9 +143,9 @@ export function renderBroadsheetPosterDataUrl(
   const metricY = bandTop + 26
   ctx.fillStyle = palette.inkSubtle
   ctx.font = '600 12px Inter, "Microsoft YaHei UI", sans-serif'
-  ctx.fillText('中外温差', padX, metricY)
-  ctx.fillText('热度指数', padX + 145, metricY)
-  ctx.fillText(`中英文声量（中文 ${formatShare(metrics.cnSharePct)} / 英文 ${formatShare(metrics.enSharePct)}）`, padX + 275, metricY)
+  ctx.fillText(tr('common.temperatureDifferenceBetweenInsideAnd'), padX, metricY)
+  ctx.fillText(tr('common.heatIndex'), padX + 145, metricY)
+  ctx.fillText(tr('common.chineseAndEnglishVolumeChinese', { v0: formatShare(metrics.cnSharePct), v1: formatShare(metrics.enSharePct) }), padX + 275, metricY)
 
   ctx.fillStyle = palette.accent
   ctx.font = '700 24px Inter, "Microsoft YaHei UI", sans-serif'
@@ -182,34 +183,34 @@ export function renderBroadsheetPosterDataUrl(
   // Left column: CN vs EN quotes
   ctx.fillStyle = palette.accent
   ctx.font = '600 12px Inter, "Microsoft YaHei UI", sans-serif'
-  ctx.fillText(`中文代表观点 ${metrics.leadCnQuote ? `[${metrics.leadCnQuote.sourceId}]` : ''}`, padX, colTop)
+  ctx.fillText(tr('common.chineseRepresentativeSPointOf', { v0: metrics.leadCnQuote ? `[${metrics.leadCnQuote.sourceId}]` : '' }), padX, colTop)
   ctx.fillStyle = palette.ink
   ctx.font = '400 12.5px Inter, "Microsoft YaHei UI", sans-serif'
-  const cnLines = wrapLines(ctx, metrics.leadCnQuote ? `“${metrics.leadCnQuote.text}”` : '暂无可追溯的代表观点', colW, 3)
+  const cnLines = wrapLines(ctx, metrics.leadCnQuote ? `“${metrics.leadCnQuote.text}”` : tr('common.thereIsCurrentlyNoTraceable'), colW, 3)
   let leftY = drawTextBlock(ctx, cnLines, padX, colTop + 20, 19)
 
   ctx.fillStyle = palette.inkMuted
   ctx.font = '600 12px Inter, "Microsoft YaHei UI", sans-serif'
-  ctx.fillText(`英文代表观点 ${metrics.leadEnQuote ? `[${metrics.leadEnQuote.sourceId}]` : ''}`, padX, leftY + 14)
+  ctx.fillText(tr('common.englishRepresentsTheViewpoint', { v0: metrics.leadEnQuote ? `[${metrics.leadEnQuote.sourceId}]` : '' }), padX, leftY + 14)
   ctx.fillStyle = palette.ink
   ctx.font = 'italic 500 12.5px Newsreader, Georgia, serif'
-  const enLines = wrapLines(ctx, metrics.leadEnQuote ? `“${metrics.leadEnQuote.text}”` : '暂无可追溯的代表观点', colW, 3)
+  const enLines = wrapLines(ctx, metrics.leadEnQuote ? `“${metrics.leadEnQuote.text}”` : tr('common.thereIsCurrentlyNoTraceable'), colW, 3)
   drawTextBlock(ctx, enLines, padX, leftY + 34, 19)
 
   // Right column: Debate Consensus & 72h Signal
   ctx.fillStyle = palette.ink
   ctx.font = '600 12px Inter, "Microsoft YaHei UI", sans-serif'
-  ctx.fillText(analysis ? `多方研判共识 · ${analysis.modelUsed}` : '当前议题尚无研判结果', rightX, colTop)
+  ctx.fillText(analysis ? tr('common.consensusBasedOnMultiParty', { modelUsed: analysis.modelUsed }) : tr('common.thereIsNoResearchResult'), rightX, colTop)
   ctx.fillStyle = palette.inkMuted
   ctx.font = '400 12.5px Inter, "Microsoft YaHei UI", sans-serif'
-  const consensusLines = wrapLines(ctx, analysis?.verdict.consensus[0] ?? '已保留议题摘要与参考信源。', colW, 3)
+  const consensusLines = wrapLines(ctx, analysis?.verdict.consensus[0] ?? tr('common.issueSummariesAndReferenceSources'), colW, 3)
   let rightY = drawTextBlock(ctx, consensusLines, rightX, colTop + 20, 19)
 
   const topBranch = analysis?.verdict.branches72h[0]
   if (topBranch) {
     ctx.fillStyle = palette.ink
     ctx.font = '600 12px Inter, "Microsoft YaHei UI", sans-serif'
-    ctx.fillText(`未来 72 小时核心观察信号 (${topBranch.probabilityRange})`, rightX, rightY + 14)
+    ctx.fillText(tr('common.coreObservationSignalForNext', { probabilityRange: topBranch.probabilityRange }), rightX, rightY + 14)
     ctx.fillStyle = palette.inkMuted
     ctx.font = '400 12.5px Inter, "Microsoft YaHei UI", sans-serif'
     const branchLines = wrapLines(
@@ -230,7 +231,7 @@ export function renderBroadsheetPosterDataUrl(
     ctx.fillStyle = palette.inkSubtle
     ctx.font = '500 12px Inter, "Microsoft YaHei UI", sans-serif'
     const sourceLabels = cluster.sources.map((s) => `[${s.id}] ${s.title}`).join(' · ')
-    const footSourceLines = wrapLines(ctx, `参考信源：${sourceLabels}`, contentWidth, 1)
+    const footSourceLines = wrapLines(ctx, tr('common.referenceSource', { sourceLabels }), contentWidth, 1)
     drawTextBlock(ctx, footSourceLines, padX, footY + 18, 16)
   }
 
@@ -238,7 +239,7 @@ export function renderBroadsheetPosterDataUrl(
   // Set the font explicitly: when includeSourceFooter is false the previous
   // fillText may have used a different weight/size (or no font at all).
   ctx.font = '400 12px Inter, "Microsoft YaHei UI", sans-serif'
-  ctx.fillText('由 GlassNews 在本地生成，数据仅保存在本机', padX, POSTER_LOGICAL_HEIGHT - 18)
+  ctx.fillText(tr('common.generatedLocallyByGlassnewsData'), padX, POSTER_LOGICAL_HEIGHT - 18)
 
   return canvas.toDataURL('image/png')
 }

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GitHubRequest, GitHubResponse, GitHubResult } from '@/contracts/github'
 import { getPlatformAdapter } from '@/platform'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 export async function githubRequest<T extends GitHubResponse>(request: GitHubRequest): Promise<T> {
   const invoke = getPlatformAdapter().desktop?.github
-  if (!invoke) throw new Error('GitHub 开源仅在桌面端提供')
+  if (!invoke) throw new Error(tr('github.githubOpenSourceIsOnly'))
   return await invoke(request) as T
 }
 
@@ -12,6 +14,8 @@ type ReadRequest = Extract<GitHubRequest, { cacheOnly?: boolean }>
 type ReadData = NonNullable<Extract<GitHubResponse, { state: string }>['data']>
 
 export function useGitHubData<T extends ReadData>(request: ReadRequest | null, revision: number, cacheRevision = 0) {
+  const { t } = useI18n()
+  
   const lastRequest = useRef<{ request: ReadRequest; revision: number; cacheRevision: number }>(null)
   const [current, setCurrent] = useState<{
     request: ReadRequest
@@ -45,7 +49,7 @@ export function useGitHubData<T extends ReadData>(request: ReadRequest | null, r
     void githubRequest({ ...request, force, ...(cacheOnly ? { cacheOnly: true } : {}) }).then((result) => {
       publish(result as GitHubResult<T>, false)
     }).catch((error: unknown) => {
-      publish({ data: null, state: 'error', message: error instanceof Error ? error.message : 'GitHub 请求失败' }, false)
+      publish({ data: null, state: 'error', message: error instanceof Error ? error.message : t('github.githubRequestFailed') }, false)
     })
     return () => { active = false }
   }, [request, revision, cacheRevision])

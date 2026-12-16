@@ -53,26 +53,21 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
 
   return (
     <div className="space-y-6">
-      <section aria-label="纸面与墨色">
+      <section aria-label={t('modals.paperAndInk')}>
         <div className="flex items-baseline justify-between gap-3 border-b border-[var(--rule-strong)] pb-2">
           <div>
-            <h2 className="gn-caption font-semibold text-[var(--ink)]">纸面与墨色</h2>
-            <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">
-              按住纸样卡片可预览全站与导出底色，点击直接应用
-            </p>
+            <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('modals.paperAndInk')}</h2>
+            <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('settings.pressAndHoldThePattern')}</p>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="gn-meta font-medium text-[var(--accent)]">
-              当前：{activePaper.label} · {activePaper.inkLabel}
+            <span className="gn-meta font-medium text-[var(--accent)]">{t('settings.current')}{activePaper.label} · {activePaper.inkLabel}
             </span>
             {a.paperTheme !== d.paperTheme && (
               <EditorialButton
                 variant="ghost"
                 size="sm"
                 onClick={() => patchAppearance({ paperTheme: d.paperTheme })}
-              >
-                恢复默认
-              </EditorialButton>
+              >{t('common.restoreDefault')}</EditorialButton>
             )}
           </div>
         </div>
@@ -91,14 +86,14 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
         />
         <div className="mt-3 rounded-[var(--r-md)] border border-[var(--rule)] px-3">
           <SettingRow
-            label="跟随系统深浅色自动切换"
-            description="默认关闭。开启后系统暗色时使用「暖炭黑墨」夜间纸面，系统亮色时回到所选亮色纸面；始终无纯黑、无霓虹。"
+            label={t('settings.automaticallySwitchBetweenDarkAnd')}
+            description={t('settings.offByDefaultAfterTurning')}
             modified={a.followSystemDark === true}
             onReset={() => patchAppearance({ followSystemDark: false })}
           >
             <EditorialToggle
               checked={a.followSystemDark === true}
-              ariaLabel="跟随系统深浅色自动切换"
+              ariaLabel={t('settings.automaticallySwitchBetweenDarkAnd')}
               onChange={(checked) => {
                 const preferredLightTheme =
                   a.paperTheme === 'charcoal-ink' ? (a.preferredLightTheme ?? 'studio-white') : a.paperTheme
@@ -113,17 +108,14 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
         </div>
       </section>
 
-      <section aria-label="排版预设">
+      <section aria-label={t('settings.layoutDefaults')}>
         <div className="flex items-baseline justify-between gap-3 border-b border-[var(--rule-strong)] pb-2">
           <div>
-            <h2 className="gn-caption font-semibold text-[var(--ink)]">排版预设</h2>
-            <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">
-              按住可预览效果，点击直接应用
-            </p>
+            <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.layoutDefaults')}</h2>
+            <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('settings.pressAndHoldToPreview')}</p>
           </div>
           {activePreset && (
-            <span className="gn-meta font-medium text-[var(--accent)]">
-              当前：{READING_PRESETS.find((p) => p.id === activePreset)?.label}
+            <span className="gn-meta font-medium text-[var(--accent)]">{t('settings.current')}{READING_PRESETS.find((p) => p.id === activePreset)?.label}
             </span>
           )}
         </div>
@@ -161,54 +153,52 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
         </div>
       </section>
 
-      <section aria-label="字体与排版刻度">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          字体与排版尺度
-        </h2>
+      <section aria-label={t('settings.fontsAndTypographyScales')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.fontAndTypesettingScale')}</h2>
 
         <div>
           <SettingRow
-            label="正文字体"
-            description="仅使用本机字体，不依赖外部网络加载；中英文混排基线对齐。"
+            label={t('settings.bodyFont')}
+            description={t('settings.onlyUseLocalFontsAnd')}
             modified={a.sansFont !== d.sansFont}
             onReset={() => patchAppearance({ sansFont: d.sansFont })}
           >
             <SegmentedControl
-              ariaLabel="正文字体"
+              ariaLabel={t('settings.bodyFont')}
               value={a.sansFont}
               onChange={(sansFont) => patchAppearance({ sansFont })}
               onPreviewStart={(sansFont) => startPreview({ sansFont })}
               onPreviewEnd={stopPreview}
               options={[
-                { value: 'inter', label: 'Inter + 中文' },
-                { value: 'system-sans', label: '系统无衬线' },
+                { value: 'inter', label: t('settings.interChinese') },
+                { value: 'system-sans', label: t('settings.systemSansSerif') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="标题字体"
-            description="用于焦点议题主标题与板块刊头；英文原声引述保留衬线混排。"
+            label={t('settings.titleFont')}
+            description={t('settings.usedForFocusTopicTitles')}
             modified={a.serifFont !== d.serifFont}
             onReset={() => patchAppearance({ serifFont: d.serifFont })}
           >
             <SegmentedControl
-              ariaLabel="标题字体"
+              ariaLabel={t('settings.titleFont')}
               value={a.serifFont}
               onChange={(serifFont) => patchAppearance({ serifFont })}
               onPreviewStart={(serifFont) => startPreview({ serifFont })}
               onPreviewEnd={stopPreview}
               options={[
-                { value: 'same-as-sans', label: '瑞士无衬线' },
-                { value: 'newsreader', label: 'Newsreader 混排' },
-                { value: 'system-serif', label: '系统衬线' },
+                { value: 'same-as-sans', label: t('settings.swissSansSerif') },
+                { value: 'newsreader', label: t('settings.newsreaderShuffle') },
+                { value: 'system-serif', label: t('settings.systemSerif') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="界面字号缩放"
-            description="等比例调整界面文字大小，最小不低于 12px。"
+            label={t('settings.interfaceFontSizeScaling')}
+            description={t('settings.adjustTheInterfaceTextSize')}
             modified={a.fontScale !== d.fontScale}
             onReset={() => patchAppearance({ fontScale: d.fontScale })}
           >
@@ -221,51 +211,49 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
           </SettingRow>
 
           <SettingRow
-            label="正文行高"
-            description="调节正文与讨论内容的行间距。"
+            label={t('settings.textLineHeight')}
+            description={t('settings.adjustTheLineSpacingBetween')}
             modified={a.bodyLeading !== d.bodyLeading}
             onReset={() => patchAppearance({ bodyLeading: d.bodyLeading })}
           >
             <SegmentedControl
-              ariaLabel="正文行高"
+              ariaLabel={t('settings.textLineHeight')}
               value={a.bodyLeading}
               onChange={(bodyLeading) => patchAppearance({ bodyLeading })}
               onPreviewStart={(bodyLeading) => startPreview({ bodyLeading })}
               onPreviewEnd={stopPreview}
               options={[
                 { value: 1.6, label: '1.6' },
-                { value: 1.7, label: '1.7 标准' },
-                { value: 1.85, label: '1.85 舒展' },
+                { value: 1.7, label: t('settings.17Standard') },
+                { value: 1.85, label: t('settings.185Stretch') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="阅读栏最大行宽"
-            description="限制正文单行字符数，减少长文阅读疲劳。"
+            label={t('settings.maximumLineWidthOfReading')}
+            description={t('settings.limitTheNumberOfCharacters')}
             modified={a.measureCh !== d.measureCh}
             onReset={() => patchAppearance({ measureCh: d.measureCh })}
           >
             <SegmentedControl
-              ariaLabel="阅读栏最大行宽"
+              ariaLabel={t('settings.maximumLineWidthOfReading')}
               value={a.measureCh}
               onChange={(measureCh) => patchAppearance({ measureCh })}
               onPreviewStart={(measureCh) => startPreview({ measureCh })}
               onPreviewEnd={stopPreview}
               options={[
-                { value: 60, label: '60ch 窄版' },
-                { value: 66, label: '66ch 标准' },
-                { value: 72, label: '72ch 宽版' },
+                { value: 60, label: t('settings.60chNarrowVersion') },
+                { value: 66, label: t('settings.66chStandard') },
+                { value: 72, label: t('settings.72chWideVersion') },
               ]}
             />
           </SettingRow>
         </div>
       </section>
 
-      <section aria-label="密度与启动行为">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          密度与启动行为
-        </h2>
+      <section aria-label={t('settings.densityAndPrimingBehavior')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.densityAndPrimingBehavior')}</h2>
 
         <div>
           <SettingRow
@@ -286,74 +274,74 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
             </select>
           </SettingRow>
           <SettingRow
-            label="条目密度"
-            description="仅调整列表与段落间距，保持整体布局比例不变。"
+            label={t('settings.itemDensity')}
+            description={t('settings.onlyAdjustTheSpacingBetween')}
             modified={a.density !== d.density}
             onReset={() => patchAppearance({ density: d.density })}
           >
             <SegmentedControl
-              ariaLabel="条目密度"
+              ariaLabel={t('settings.itemDensity')}
               value={a.density}
               onChange={(density) => patchAppearance({ density })}
               onPreviewStart={(density) => startPreview({ density })}
               onPreviewEnd={stopPreview}
               options={[
-                { value: 'compact', label: '紧凑' },
-                { value: 'standard', label: '标准' },
-                { value: 'relaxed', label: '舒展' },
+                { value: 'compact', label: t('settings.compact') },
+                { value: 'standard', label: t('settings.standard') },
+                { value: 'relaxed', label: t('settings.stretch') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="左侧导航栏默认状态"
-            description="决定下次打开应用时左侧导航栏默认展开、收起或延续上次状态。"
+            label={t('settings.defaultStateOfLeftNavigation')}
+            description={t('settings.decideWhetherTheLeftNavigation')}
             modified={a.sidebarDefault !== d.sidebarDefault}
             onReset={() => patchAppearance({ sidebarDefault: d.sidebarDefault })}
           >
             <SegmentedControl
-              ariaLabel="左侧导航栏默认状态"
+              ariaLabel={t('settings.defaultStateOfLeftNavigation')}
               value={a.sidebarDefault}
               onChange={(sidebarDefault) => patchAppearance({ sidebarDefault })}
               options={[
-                { value: 'expanded', label: '展开' },
-                { value: 'collapsed', label: '收起' },
-                { value: 'remember', label: '记住上次' },
+                { value: 'expanded', label: t('shell.expand') },
+                { value: 'collapsed', label: t('shell.collapse') },
+                { value: 'remember', label: t('settings.rememberLastTime') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="右侧辅栏默认状态"
-            description="决定下次打开应用时工作台右侧辅栏默认展开、收起或延续上次状态。"
+            label={t('settings.theDefaultStateOfThe')}
+            description={t('settings.decideWhetherTheAuxiliaryBar')}
             modified={a.rightRailDefault !== d.rightRailDefault}
             onReset={() => patchAppearance({ rightRailDefault: d.rightRailDefault })}
           >
             <SegmentedControl
-              ariaLabel="右侧辅栏默认状态"
+              ariaLabel={t('settings.theDefaultStateOfThe')}
               value={a.rightRailDefault}
               onChange={(rightRailDefault) => patchAppearance({ rightRailDefault })}
               options={[
-                { value: 'expanded', label: '展开' },
-                { value: 'collapsed', label: '收起' },
-                { value: 'remember', label: '记住上次' },
+                { value: 'expanded', label: t('shell.expand') },
+                { value: 'collapsed', label: t('shell.collapse') },
+                { value: 'remember', label: t('settings.rememberLastTime') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="启动默认视图"
-            description="每次打开应用时默认进入「实时热点」或恢复上次离开时的视图。"
+            label={t('settings.startDefaultView')}
+            description={t('settings.eachTimeYouOpenThe')}
             modified={a.startupView !== d.startupView}
             onReset={() => patchAppearance({ startupView: d.startupView })}
           >
             <SegmentedControl
-              ariaLabel="启动默认视图"
+              ariaLabel={t('settings.startDefaultView')}
               value={a.startupView}
               onChange={(startupView) => patchAppearance({ startupView })}
               options={[
-                { value: 'realtime', label: '实时热点' },
-                { value: 'last', label: '记住上次' },
+                { value: 'realtime', label: t('nav.realtime') },
+                { value: 'last', label: t('settings.rememberLastTime') },
               ]}
             />
           </SettingRow>

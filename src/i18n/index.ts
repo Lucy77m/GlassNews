@@ -40,8 +40,10 @@ export function translate(locale: UiLocale, key: keyof Messages, vars?: Translat
 
 export function detectSystemLocale(): string {
   try {
-    if (typeof navigator !== 'undefined' && typeof navigator.language === 'string' && navigator.language) {
-      return navigator.language
+    // 使用 globalThis 弱类型访问，避免主进程/node 工程缺少 DOM 类型时报错。
+    const nav = (globalThis as { navigator?: { language?: unknown } }).navigator
+    if (nav && typeof nav.language === 'string' && nav.language) {
+      return nav.language
     }
   } catch {
     // ignore

@@ -7,6 +7,7 @@ import { getPlatformAdapter } from '@/platform'
 import { updateSettings } from '@/settings/store'
 import { CN_ADAPTER_CATALOG, GLOBAL_ADAPTER_CATALOG, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
+import { tr } from '@/i18n/runtime'
 
 interface ConnectivityRow {
   key: string
@@ -24,7 +25,7 @@ const ROUTE_KEYS: Array<{ value: SourceProxyMode; key: 'connectivity.route.auto'
   { value: 'proxy', key: 'connectivity.route.proxy' },
 ]
 
-const ROUTE_LABELS: Record<string, string> = { direct: '直连', proxy: '代理' }
+const ROUTE_LABELS: Record<string, string> = { get direct() { return tr('settings.directConnection') }, get proxy() { return tr('settings.acting') } }
 
 function buildRows(s: SettingsV1['sources']): ConnectivityRow[] {
   const rows: ConnectivityRow[] = []
@@ -107,10 +108,10 @@ export function SourceConnectivityDialog({
       setSummary(result.summary)
       const failed = result.summary.failed + result.summary.empty
       onToast(failed
-        ? `已检测 ${result.summary.total} 个信源：${result.summary.ok} 正常，${failed} 需关注${result.summary.switched ? `，${result.summary.switched} 个自动切换通路` : ''}`
-        : `已检测 ${result.summary.total} 个信源，全部响应正常`)
+        ? t('settings.sourcesDetectedNormalNeedTo', { total: result.summary.total, ok: result.summary.ok, failed, v3: result.summary.switched ? t('settings.automaticSwitchingChannels', { switched: result.summary.switched }) : '' })
+        : t('settings.sourcesHaveBeenDetectedAnd', { total: result.summary.total }))
     } catch {
-      onToast('连通性体检失败，请稍后重试')
+      onToast(t('settings.connectivityCheckFailedPleaseTry'))
     } finally {
       setBusyAll(false)
     }
@@ -131,11 +132,11 @@ export function SourceConnectivityDialog({
       if (item) {
         setResults((prev) => ({ ...prev, [row.key]: item }))
         onToast(item.status === 'ok'
-          ? `${row.label} 正常 · ${item.elapsedMs} ms · ${item.itemCount} 条`
-          : `${row.label} ${item.status === 'empty' ? '未读到条目' : '连接失败'}${item.error ? `：${item.error}` : ''}`)
+          ? t('settings.normalMsItems', { label: row.label, elapsedMs: item.elapsedMs, itemCount: item.itemCount })
+          : `${row.label} ${item.status === 'empty' ? t('settings.noEntriesRead') : t('settings.connectionFailed')}${item.error ? `：${item.error}` : ''}`)
       }
     } catch {
-      onToast(`${row.label} 单项检测失败`)
+      onToast(t('settings.singleTestFailed', { label: row.label }))
     } finally {
       setTesting((prev) => {
         const next = new Set(prev)
@@ -176,7 +177,7 @@ export function SourceConnectivityDialog({
               {t('connectivity.title')}
             </h2>
           </div>
-          <button type="button" className="gn-icon-btn size-8" aria-label="关闭连通性体检" onClick={onClose}>
+          <button type="button" className="gn-icon-btn size-8" aria-label={t('settings.turnOffConnectivityCheck')} onClick={onClose}>
             <X size={16} />
           </button>
         </div>
@@ -198,12 +199,12 @@ export function SourceConnectivityDialog({
 
         {summary && (
           <div className="gn-caption flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--rule)] bg-[var(--surface-tint)] px-5 py-2 text-[var(--ink-muted)]">
-            <span>共 {summary.total} 个</span>
-            <span className="text-[var(--pine)]">正常 {summary.ok}</span>
-            <span>空内容 {summary.empty}</span>
-            <span className="text-[var(--vermilion)]">失败 {summary.failed}</span>
-            <span>自动切换 {summary.switched}</span>
-            <span>域名拦截 {summary.blockedDomains}</span>
+            <span>{t('modals.common')}{' '}{summary.total}{' '}{t('settings.indivual')}</span>
+            <span className="text-[var(--pine)]">{t('settings.normal')}{' '}{summary.ok}</span>
+            <span>{t('settings.emptyContent')}{' '}{summary.empty}</span>
+            <span className="text-[var(--vermilion)]">{t('common.fail')}{' '}{summary.failed}</span>
+            <span>{t('settings.automaticSwitching')}{' '}{summary.switched}</span>
+            <span>{t('settings.domainNameBlocking')}{' '}{summary.blockedDomains}</span>
           </div>
         )}
 
@@ -218,14 +219,14 @@ export function SourceConnectivityDialog({
                   <div className="min-w-0 flex-1 basis-[220px]">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate font-medium text-[var(--ink)]">{row.label}</span>
-                      {!row.enabled && <span className="gn-meta rounded border border-[var(--rule)] px-1 text-[var(--ink-muted)]">已停用</span>}
+                      {!row.enabled && <span className="gn-meta rounded border border-[var(--rule)] px-1 text-[var(--ink-muted)]">{t('settings.deactivated')}</span>}
                     </div>
                     <div className="gn-meta truncate text-[var(--ink-muted)]">
-                      {row.kind === 'adapter' ? '公开热榜适配器' : row.url ?? row.label}
+                      {row.kind === 'adapter' ? t('settings.publicHotListAdapter') : row.url ?? row.label}
                     </div>
                   </div>
                   <select
-                    aria-label={`${row.label} 路由策略`}
+                    aria-label={t('settings.routingPolicy', { label: row.label })}
                     className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-1.5 text-[12px]"
                     value={route}
                     onChange={(event) => setRoute(row.routeKey, event.target.value as SourceProxyMode)}
@@ -240,7 +241,7 @@ export function SourceConnectivityDialog({
                     onClick={() => void testOne(row)}
                     disabled={isTesting || busyAll || adapter.runtime !== 'electron'}
                   >
-                    {isTesting ? '检测中…' : '测试'}
+                    {isTesting ? t('settings.underDetection') : t('settings.test')}
                   </EditorialButton>
                   <div className="w-full basis-full sm:w-auto sm:basis-[210px]">
                     {result ? (
@@ -252,23 +253,22 @@ export function SourceConnectivityDialog({
                               ? 'font-semibold text-[var(--accent)]'
                               : 'font-semibold text-[var(--vermilion)]'
                         }>
-                          {result.status === 'ok' ? '正常' : result.status === 'empty' ? '空内容' : '失败'}
+                          {result.status === 'ok' ? t('settings.normal') : result.status === 'empty' ? t('settings.emptyContent') : t('common.fail')}
                         </span>
                         <span>{result.elapsedMs} ms</span>
-                        <span>{result.itemCount} 条</span>
+                        <span>{result.itemCount}{' '}{t('common.strip')}</span>
                         {result.routeUsed && <span>{ROUTE_LABELS[result.routeUsed]}</span>}
                         {result.switchedFrom && (
-                          <span className="rounded bg-[var(--accent-soft)] px-1 text-[var(--accent)]">
-                            自动切换（{ROUTE_LABELS[result.switchedFrom]}→{ROUTE_LABELS[result.routeUsed ?? 'direct']}）
+                          <span className="rounded bg-[var(--accent-soft)] px-1 text-[var(--accent)]">{t('settings.automaticallySwitch')}{ROUTE_LABELS[result.switchedFrom]}→{ROUTE_LABELS[result.routeUsed ?? 'direct']}）
                           </span>
                         )}
                         {result.blockedDomainCount > 0 && (
-                          <span className="text-[var(--vermilion)]">拦截域名 {result.blockedDomainCount}</span>
+                          <span className="text-[var(--vermilion)]">{t('settings.blockDomainName')}{' '}{result.blockedDomainCount}</span>
                         )}
                         {result.error && <span className="text-[var(--ink-muted)]">{result.error}</span>}
                       </div>
                     ) : (
-                      <span className="gn-meta text-[var(--ink-muted)]">{route === 'auto' ? '自动选择通路' : route === 'direct' ? '优先直连，传输故障切代理' : '优先代理，传输故障切直连'}</span>
+                      <span className="gn-meta text-[var(--ink-muted)]">{route === 'auto' ? t('settings.automaticPathSelection') : route === 'direct' ? t('settings.prioritizeDirectConnectionAndSwitch') : t('settings.priorityProxyDirectConnectionIf')}</span>
                     )}
                   </div>
                 </li>
@@ -278,7 +278,7 @@ export function SourceConnectivityDialog({
         </div>
 
         <div className="flex justify-end border-t border-[var(--rule)] px-5 py-3">
-          <EditorialButton variant="secondary" size="sm" onClick={onClose}>关闭</EditorialButton>
+          <EditorialButton variant="secondary" size="sm" onClick={onClose}>{t('common.close')}</EditorialButton>
         </div>
       </div>
     </div>

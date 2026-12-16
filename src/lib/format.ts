@@ -2,6 +2,7 @@ import type { CapsuleStatus, SourceItem } from '@/contracts/glassnews'
 import { getPlatformAdapter } from '@/platform'
 import { PALETTE } from '@/styles/palette'
 import { formatRelativeTime as formatI18nRelativeTime, type UiLocale } from '@/i18n'
+import { getRuntimeLocale, tr } from '@/i18n/runtime'
 
 export type PlatformStyleMeta = {
   label: string
@@ -206,15 +207,11 @@ export function platformName(platform: SourceItem['platform']): string {
   return PLATFORM_META[platform]?.label ?? platform
 }
 
+/** 本地化相对时间（沿用历史函数名，渲染时跟随当前界面语言）。 */
 export function formatRelativeTimeZh(isoDate: string): string {
-  const diffMs = Date.now() - new Date(isoDate).getTime()
-  if (!Number.isFinite(diffMs)) return '时间未知'
-  const minutes = Math.max(1, Math.round(diffMs / 60_000))
-  if (minutes < 60) return `${minutes} 分钟前`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours} 小时前`
-  const days = Math.round(hours / 24)
-  return `${days} 天前`
+  const timestamp = Date.parse(isoDate)
+  if (!Number.isFinite(timestamp)) return tr('common.timeUnknown')
+  return formatI18nRelativeTime(isoDate, getRuntimeLocale())
 }
 
 /** 本地化相对时间：按当前界面语言输出「n 分钟前 / n min ago / n 分前 / n분 전」。 */
@@ -223,20 +220,28 @@ export function formatRelativeTime(isoDate: string, locale: UiLocale = 'zh-CN'):
 }
 
 export function formatEditionDateZh(date = new Date()): string {
+  const locale = getRuntimeLocale()
+  if (locale !== 'zh-CN') {
+    return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(date)
+  }
   const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
   return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月 ${date.getDate()} 日 · ${weekdays[date.getDay()]}`
 }
 
-const editionDateFormatter = new Intl.DateTimeFormat('zh-CN', {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
+const editionDateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function getEditionDateFormatter(locale: string): Intl.DateTimeFormat {
+  let formatter = editionDateFormatters.get(locale)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    editionDateFormatters.set(locale, formatter)
+  }
+  return formatter
+}
 
 export function formatDateZh(isoDate: string): string {
   const timestamp = Date.parse(isoDate)
-  return Number.isFinite(timestamp) ? editionDateFormatter.format(timestamp) : '时间未知'
+  return Number.isFinite(timestamp) ? getEditionDateFormatter(getRuntimeLocale()).format(timestamp) : tr('common.timeUnknown')
 }
 
 export function observerInitial(role: string): string {
@@ -251,16 +256,16 @@ export function observerInitial(role: string): string {
   )
 }
 
+const CAPSULE_STATUS_KEYS = {
+  pending: 'common.status.pending',
+  verified_true: 'common.status.verifiedTrue',
+  verified_partial: 'common.status.verifiedPartial',
+  verified_reversed: 'common.status.verifiedReversed',
+  verified_unclear: 'common.status.verifiedUnclear',
+} as const
+
 export function statusLabel(status: CapsuleStatus): string {
-  return (
-    ({
-      pending: '待验证',
-      verified_true: '符合预期',
-      verified_partial: '部分偏差',
-      verified_reversed: '未成立',
-      verified_unclear: '无法判断',
-    })[status]
-  )
+  return tr(CAPSULE_STATUS_KEYS[status])
 }
 
 export function capsuleTone(status: CapsuleStatus): string {

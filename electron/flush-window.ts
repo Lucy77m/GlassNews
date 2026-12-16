@@ -1,5 +1,7 @@
 import { ipcMain, type BrowserWindow, type IpcMainEvent } from 'electron'
 import { randomUUID } from 'node:crypto'
+import { mainT } from './i18n-main'
+import { readStoredSettings } from './settings-service'
 
 export function flushWindow(win: BrowserWindow | null) {
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return Promise.resolve()
@@ -11,7 +13,7 @@ export function flushWindow(win: BrowserWindow | null) {
       clearTimeout(timer)
       ipcMain.removeListener('storage:flushed', listener)
       if (ok) resolve()
-      else reject(Error('保存失败，请重试后再退出或恢复'))
+      else reject(Error(mainT('flush.saveFailed', readStoredSettings())))
     }
     function listener(event: IpcMainEvent, key: string, ok: boolean) {
       if (key === id && event.sender === sender) finish(ok)
@@ -35,7 +37,8 @@ export function closeAfterFlush(win: BrowserWindow) {
     }).catch(async () => {
       saving = false
       const { dialog } = await import('electron')
-      dialog.showErrorBox('无法保存工作台', '请检查存储空间，重试保存后再退出。')
+      const current = readStoredSettings()
+      dialog.showErrorBox(mainT('flush.dialogTitle', current), mainT('flush.dialogBody', current))
     })
   })
 }

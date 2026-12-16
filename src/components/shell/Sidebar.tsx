@@ -30,6 +30,7 @@ import { getPlatformAdapter } from '@/platform'
 import { useAppUpdater } from '@/lib/use-app-updater'
 import { useI18n } from '@/i18n/useI18n'
 import { VIEW_I18N_KEYS } from '@/i18n'
+import { tr } from '@/i18n/runtime'
 
 export type { CategoryFilter, ViewId } from '@/lib/workspace-filters'
 
@@ -69,10 +70,10 @@ const PRIMARY_NAV_ITEMS: Array<{
   shortcut: string
   Icon: typeof Flame
 }> = [
-  { id: 'realtime', label: '实时热点', shortcut: '1', Icon: Flame },
-  { id: 'channels', label: '平台与频道', shortcut: '2', Icon: Radio },
-  { id: 'github', label: 'GitHub 开源', shortcut: '3', Icon: GitFork },
-  { id: 'watchlist', label: '关注与收藏', shortcut: '4', Icon: Bookmark },
+  { id: 'realtime', get label() { return tr('nav.realtime') }, shortcut: '1', Icon: Flame },
+  { id: 'channels', get label() { return tr('nav.channels') }, shortcut: '2', Icon: Radio },
+  { id: 'github', get label() { return tr('nav.github') }, shortcut: '3', Icon: GitFork },
+  { id: 'watchlist', get label() { return tr('nav.watchlist') }, shortcut: '4', Icon: Bookmark },
 ]
 
 const SECONDARY_NAV_ITEMS: Array<{
@@ -80,7 +81,7 @@ const SECONDARY_NAV_ITEMS: Array<{
   label: string
   shortcut: string
   Icon: typeof Scale
-}> = [{ id: 'ai_desk', label: 'AI 研判台', shortcut: '5', Icon: Scale }]
+}> = [{ id: 'ai_desk', get label() { return tr('nav.aiDesk') }, shortcut: '5', Icon: Scale }]
 
 function SidebarPaneIcon({ collapsed }: { collapsed: boolean }) {
   return (
@@ -169,28 +170,28 @@ export const Sidebar = memo(function Sidebar({
   const failedAdapters = enabledAdapters.filter(
     (item) => Boolean(item.lastError) || item.consecutiveFailures > 0,
   )
-  const modeLabel = networkMode === 'global' ? '全球全源' : '国内直连'
+  const modeLabel = networkMode === 'global' ? t('settings.globalSource') : t('common.domesticDirectConnection')
 
-  let sourceHealthSummary = `${enabledAdapters.length} 源待同步`
+  let sourceHealthSummary = t('common.sourceToBeSynchronized', { length: enabledAdapters.length })
   let healthTone: 'healthy' | 'warning' | 'idle' = 'idle'
   if (syncing) {
-    sourceHealthSummary = '同步中'
+    sourceHealthSummary = t('settings.synchronizing')
     healthTone = 'healthy'
   } else if (enabledAdapters.length > 0 && syncedAdapters.length > 0) {
     if (failedAdapters.length === 0) {
-      sourceHealthSummary = `${healthyAdapters.length}/${enabledAdapters.length} 源正常`
+      sourceHealthSummary = t('common.sourceIsNormal', { length: healthyAdapters.length, length_2: enabledAdapters.length })
       healthTone = 'healthy'
     } else {
-      sourceHealthSummary = `${healthyAdapters.length}/${enabledAdapters.length} 正常`
+      sourceHealthSummary = t('common.normal', { length: healthyAdapters.length, length_2: enabledAdapters.length })
       healthTone = 'warning'
     }
   } else if (probe && !probe.webgl2) {
-    sourceHealthSummary = '基础渲染'
+    sourceHealthSummary = t('common.basicRendering')
   }
 
   const commandShortcutLabel = isMac ? '⌘K' : 'Ctrl K'
   const categoryModel = resolveSidebarCategoryModel(navigation)
-  const activeCategoryLabel = categoryModel.labels.get(domainFilter) ?? '全部'
+  const activeCategoryLabel = categoryModel.labels.get(domainFilter) ?? t('common.all')
 
   const renderNavButton = ({
     id,
@@ -214,11 +215,11 @@ export const Sidebar = memo(function Sidebar({
           : 0
     const badgeAria =
       id === 'watchlist' && unreadWatchingCount > 0
-        ? `${label}（${unreadWatchingCount} 条关注更新）`
+        ? t('common.followingUpdates', { label, unreadWatchingCount })
         : id === 'watchlist' && savedArticlesCount > 0
-          ? `${label}（${savedArticlesCount} 篇收藏）`
+          ? t('common.collections', { label, savedArticlesCount })
           : id === 'ai_desk' && dueReviewCount > 0
-            ? `${label}（${dueReviewCount} 条到期预测）`
+            ? t('common.duePredictions', { label, dueReviewCount })
             : `${label} (${shortcut})`
     return (
       <button
@@ -287,7 +288,7 @@ export const Sidebar = memo(function Sidebar({
 
   return (
     <aside
-      aria-label="主工作区导航"
+      aria-label={t('common.mainWorkspaceNavigation')}
       className={cn(
         'flex h-full shrink-0 flex-col border-r border-[var(--rule)] bg-[var(--sidebar)] text-[var(--ink)] select-none overflow-hidden',
         collapsed ? 'w-[56px]' : 'w-[220px]',
@@ -317,13 +318,13 @@ export const Sidebar = memo(function Sidebar({
         </div>
 
         <GlassButtonGroup className="app-no-drag gn-tinted-capsule" material="tinted" size="sm" tint={0.48} tempo="quick"
-          aria-label="导航边栏控制">
+          aria-label={t('common.navigationSidebarControl')}>
           <GlassButtonGroupItem
             type="button"
             onClick={onToggleCollapse}
             aria-expanded={!collapsed}
-            aria-label={collapsed ? '展开导航边栏' : '折叠导航边栏'}
-            title={collapsed ? `展开边栏 (${isMac ? '⌘\\' : 'Ctrl+\\'})` : `折叠边栏 (${isMac ? '⌘\\' : 'Ctrl+\\'})`}
+            aria-label={collapsed ? t('common.expandNavigationSidebar') : t('common.collapseNavigationSidebar')}
+            title={collapsed ? t('common.expandSidebar', { v0: isMac ? '⌘\\' : 'Ctrl+\\' }) : t('common.collapseSidebar', { v0: isMac ? '⌘\\' : 'Ctrl+\\' })}
             className="!px-0 w-7"
           >
             <SidebarPaneIcon collapsed={collapsed} />
@@ -336,8 +337,8 @@ export const Sidebar = memo(function Sidebar({
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            aria-label="打开命令面板"
-            title={`快速跳转与命令 (${commandShortcutLabel})`}
+            aria-label={t('common.openCommandPalette')}
+            title={t('common.quickJumpAndCommand', { commandShortcutLabel })}
             className={cn(
               'gn-sidebar-highlight gn-caption flex h-8 w-full cursor-pointer items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-subtle)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
               collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
@@ -350,9 +351,7 @@ export const Sidebar = memo(function Sidebar({
                   'overflow-hidden whitespace-nowrap',
                   collapsed ? 'max-w-0 opacity-0' : 'max-w-[96px] opacity-100',
                 )}
-              >
-                快速跳转…
-              </span>
+              >{t('common.quickJump')}</span>
             </span>
             {!collapsed && (
               <kbd className="gn-meta shrink-0 rounded-[4px] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-subtle)] tabular-nums">
@@ -368,17 +367,13 @@ export const Sidebar = memo(function Sidebar({
             collapsed ? 'max-h-0 pb-0 opacity-0' : 'max-h-6 pb-1.5 opacity-100',
           )}
           aria-hidden={collapsed || undefined}
-        >
-          信息阅读
-        </div>
+        >{t('common.informationReading')}</div>
 
-        <nav aria-label="核心视图" className="space-y-0.5">
+        <nav aria-label={t('common.coreView')} className="space-y-0.5">
           {PRIMARY_NAV_ITEMS.filter((item) => item.id !== 'github' || getPlatformAdapter().desktop?.github).map(renderNavButton)}
           <div className="my-2 border-t border-[var(--rule)]" />
           {!collapsed && (
-            <div className="gn-meta px-2.5 pt-0.5 pb-1 font-medium text-[var(--ink-subtle)]">
-              可选增强
-            </div>
+            <div className="gn-meta px-2.5 pt-0.5 pb-1 font-medium text-[var(--ink-subtle)]">{t('common.optionalEnhancements')}</div>
           )}
           {SECONDARY_NAV_ITEMS.map(renderNavButton)}
         </nav>
@@ -387,8 +382,8 @@ export const Sidebar = memo(function Sidebar({
           <div className="relative mt-3 flex justify-center">
             <Filter size={14} aria-hidden className="pointer-events-none absolute top-2.5 text-[var(--accent)]" />
             <select
-              aria-label={`内容分类，当前 ${activeCategoryLabel}`}
-              title={`内容分类，当前 ${activeCategoryLabel}`}
+              aria-label={t('common.contentCategoryCurrently', { activeCategoryLabel })}
+              title={t('common.contentCategoryCurrently', { activeCategoryLabel })}
               value={domainFilter}
               onChange={(event) => onDomainFilterChange(event.target.value as ActiveCategoryKey)}
               className="size-9 cursor-pointer appearance-none rounded-[var(--r-sm)] border border-[var(--rule)] bg-transparent text-transparent"
@@ -416,7 +411,7 @@ export const Sidebar = memo(function Sidebar({
         <button
           type="button"
           aria-current={settingsOpen ? 'page' : undefined}
-          title={collapsed ? `设置 (${isMac ? '⌘,' : 'Ctrl+,'})` : undefined}
+          title={collapsed ? t('common.settings', { v0: isMac ? '⌘,' : 'Ctrl+,' }) : undefined}
           onClick={onToggleSettings}
           className={cn(
             'gn-caption relative flex h-[34px] w-full cursor-pointer items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150',
@@ -451,12 +446,12 @@ export const Sidebar = memo(function Sidebar({
           {hasUpdateBadge && (
             <span
               data-update-badge="true"
-              aria-label="发现新版本"
+              aria-label={t('common.newVersionFound')}
               className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[var(--vermilion)]"
             />
           )}
         </button>
-        <button type="button" aria-label="使用说明与术语" title="使用说明与术语"
+        <button type="button" aria-label={t('common.instructionsAndTerminology')} title={t('common.instructionsAndTerminology')}
           onClick={onOpenHelp} className="gn-icon-btn size-8 shrink-0">
           <HelpCircle size={15} aria-hidden />
         </button>
@@ -466,8 +461,8 @@ export const Sidebar = memo(function Sidebar({
         <button
           type="button"
           onClick={onOpenSourcesSettings}
-          aria-label={`信源与网络状态：${modeLabel} · ${sourceHealthSummary}，点击打开信源管理`}
-          title={`${modeLabel} · ${sourceHealthSummary} · 点击管理信源`}
+          aria-label={t('common.sourceAndNetworkStatusClick', { modeLabel, sourceHealthSummary })}
+          title={t('common.clickToManageSources', { modeLabel, sourceHealthSummary })}
           className="gn-meta flex w-full cursor-pointer justify-center border-t border-[var(--rule)] px-2 py-2.5 transition-colors hover:bg-[var(--surface)]/55"
         >
           <span
@@ -486,8 +481,8 @@ export const Sidebar = memo(function Sidebar({
           <button
             type="button"
             onClick={onOpenSourcesSettings}
-            aria-label={`信源健康状态：${modeLabel} · ${sourceHealthSummary}，点击打开信源管理`}
-            title="点击管理信源与订阅"
+            aria-label={t('common.sourceHealthStatusClickTo', { modeLabel, sourceHealthSummary })}
+            title={t('common.clickToManageSourcesAnd')}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] px-1 py-0.5 text-left transition-colors hover:bg-[var(--surface)]/65 hover:text-[var(--ink)]"
           >
             <span
@@ -508,11 +503,11 @@ export const Sidebar = memo(function Sidebar({
               type="button"
               onClick={onToggleNetworkMode}
               disabled={syncing}
-              aria-label={`切换网络模式，当前：${modeLabel}`}
+              aria-label={t('common.switchNetworkModeCurrently', { modeLabel })}
               title={
                 networkMode === 'global'
-                  ? '当前全球全源，点击切回纯国内直连'
-                  : '当前国内直连，点击切换至全球全源'
+                  ? t('common.currentGlobalSourcesClickTo')
+                  : t('common.currentlyDomesticDirectConnectionClick')
               }
               className={cn(
                 'gn-meta shrink-0 cursor-pointer rounded-[var(--r-xs)] border px-1.5 py-0.5 font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60',

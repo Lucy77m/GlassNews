@@ -12,6 +12,7 @@ import { SettingRow } from '../../SettingRow'
 import { ReclusterButton } from './ReclusterButton'
 import { SourceHealthDetails, sourceUrlKey } from './SourceHealthCheckupPanel'
 import { EditorialToggle } from '../../controls/EditorialToggle'
+import { useI18n } from '@/i18n/useI18n'
 
 export function CustomRssAndToolsPanel({
   settings, onSyncFeeds, syncingFeeds, syncStatuses, onToast, onRefresh, onProbe, probing,
@@ -25,6 +26,7 @@ export function CustomRssAndToolsPanel({
   onProbe?: (url: string) => void
   probing: boolean
 }) {
+  const { t } = useI18n()
   const s = settings.sources
   const ds = DEFAULT_SETTINGS.sources
 
@@ -91,7 +93,7 @@ export function CustomRssAndToolsPanel({
       return
     }
     if (!isValidProxyUrl(trimmed)) {
-      setProxyError('请输入有效的 http://、https:// 或 socks5:// 代理地址')
+      setProxyError(t('settings.pleaseEnterAValidHttp'))
       return
     }
     setProxyError(null)
@@ -106,7 +108,7 @@ export function CustomRssAndToolsPanel({
       const xml = await file.text()
       const parsed = parseOpmlUrls(xml)
       if (parsed.length === 0) {
-        setOpmlNotice('未在 OPML 文件中检测到有效的 http/https 订阅链接')
+        setOpmlNotice(t('settings.noValidHttpHttpsSubscription'))
         return
       }
       const existing = new Set([
@@ -116,7 +118,7 @@ export function CustomRssAndToolsPanel({
       ])
       const additions = parsed.map((item) => item.url).filter((url) => !existing.has(url))
       if (additions.length === 0) {
-        setOpmlNotice(`解析到 ${parsed.length} 条订阅，均已在当前列表内`)
+        setOpmlNotice(t('settings.parsedToSubscriptionsAllOf', { length: parsed.length }))
         return
       }
       updateSettings((prev) => ({
@@ -126,9 +128,9 @@ export function CustomRssAndToolsPanel({
           customRssUrls: [...prev.sources.customRssUrls, ...additions],
         },
       }))
-      setOpmlNotice(`已导入 ${additions.length} 条新 RSS 订阅（点击右侧「同步 RSS」即可拉取）`)
+      setOpmlNotice(t('settings.newRssSubscriptionsHaveBeen', { length: additions.length }))
     } catch {
-      setOpmlNotice('读取 OPML 文件失败，请确认编码与格式正确')
+      setOpmlNotice(t('settings.failedToReadOpmlFile'))
     }
   }
 
@@ -147,7 +149,7 @@ export function CustomRssAndToolsPanel({
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
-    setOpmlNotice('已导出 OPML 订阅清单')
+    setOpmlNotice(t('settings.exportedOpmlSubscriptionList'))
   }
 
   const selectedRsshubTemplate =
@@ -157,16 +159,16 @@ export function CustomRssAndToolsPanel({
     const targetParam = (paramOverride ?? rsshubParam).trim()
     const base = rsshubDraft.trim() || s.externalRsshubUrl
     if (!isValidHttpUrl(base)) {
-      setRsshubNotice('请先在上方填写并应用有效的外部 RSSHub 实例地址')
+      setRsshubNotice(t('settings.pleaseFirstFillInAnd'))
       return
     }
     const builtUrl = buildRsshubRouteUrl(base, selectedRsshubTemplate.routeTemplate, targetParam)
     if (!builtUrl) {
-      setRsshubNotice('参数不能为空，且不能包含空格或特殊路径字符')
+      setRsshubNotice(t('settings.parametersCannotBeEmptyAnd'))
       return
     }
     if (s.customRssUrls.includes(builtUrl)) {
-      setRsshubNotice(`该订阅已存在：${builtUrl}`)
+      setRsshubNotice(t('settings.theSubscriptionAlreadyExists', { builtUrl }))
       return
     }
     updateSettings((prev) => ({
@@ -178,7 +180,7 @@ export function CustomRssAndToolsPanel({
       },
     }))
     if (!paramOverride) setRsshubParam('')
-    setRsshubNotice(`已拼装并加入自定义订阅：${builtUrl}`)
+    setRsshubNotice(t('settings.assembledAndAddedToCustom', { builtUrl }))
   }
   const commitRsshub = () => {
     const trimmed = rsshubDraft.trim()
@@ -191,7 +193,7 @@ export function CustomRssAndToolsPanel({
       return
     }
     if (!isValidHttpUrl(trimmed)) {
-      setRsshubError('请输入有效的 http:// 或 https:// 地址')
+      setRsshubError(t('settings.pleaseEnterAValidHttp2'))
       return
     }
     setRsshubError(null)
@@ -204,11 +206,11 @@ export function CustomRssAndToolsPanel({
   const addCustomRss = () => {
     const trimmed = newRssUrl.trim()
     if (!isValidHttpUrl(trimmed)) {
-      setRssError('请输入合法的 http:// 或 https:// RSS 订阅地址')
+      setRssError(t('settings.pleaseEnterALegalHttp'))
       return
     }
     if (s.customRssUrls.includes(trimmed)) {
-      setRssError('该订阅源已存在')
+      setRssError(t('settings.theFeedAlreadyExists'))
       return
     }
     setRssError(null)
@@ -236,38 +238,32 @@ export function CustomRssAndToolsPanel({
 
   return (
     <>
-      <section aria-label="零AI关键词降噪与置顶">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          关键词过滤与置顶（纯本地即时生效）
-        </h2>
+      <section aria-label={t('settings.zeroAiKeywordNoiseReduction')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.keywordFilteringAndPinningOnly')}</h2>
 
         <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="gn-panel space-y-2.5 p-4">
-            <div className="gn-caption font-semibold text-[var(--ink)]">
-              屏蔽词（命中自动隐藏）
-            </div>
+            <div className="gn-caption font-semibold text-[var(--ink)]">{t('settings.blockWordsAutomaticallyHiddenWhen')}</div>
             <div className="flex gap-1.5">
               <input
                 type="text"
-                aria-label="添加屏蔽词"
+                aria-label={t('settings.addBlockingWords')}
                 value={mutedInput}
                 onChange={(e) => setMutedInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') addKeyword('mutedKeywords', mutedInput)
                 }}
-                placeholder="输入关键词回车添加"
+                placeholder={t('settings.enterTheKeywordAndPress')}
                 className="gn-input gn-meta h-8 flex-1"
               />
               <EditorialButton
                 variant="secondary"
                 size="sm"
                 onClick={() => addKeyword('mutedKeywords', mutedInput)}
-              >
-                添加
-              </EditorialButton>
+              >{t('settings.addTo')}</EditorialButton>
             </div>
             {s.mutedKeywords.length === 0 ? (
-              <p className="gn-meta text-[var(--ink-subtle)]">暂无屏蔽词</p>
+              <p className="gn-meta text-[var(--ink-subtle)]">{t('settings.noBlockWordsYet')}</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {s.mutedKeywords.map((kw) => (
@@ -278,7 +274,7 @@ export function CustomRssAndToolsPanel({
                     <span>{kw}</span>
                     <button
                       type="button"
-                      aria-label={`移除屏蔽词 ${kw}`}
+                      aria-label={t('settings.removeBlockWord', { kw })}
                       onClick={() => removeKeyword('mutedKeywords', kw)}
                       className="cursor-pointer text-[var(--ink-subtle)] hover:text-[var(--vermilion)]"
                     >
@@ -291,31 +287,27 @@ export function CustomRssAndToolsPanel({
           </div>
 
           <div className="gn-panel space-y-2.5 p-4">
-            <div className="gn-caption font-semibold text-[var(--ink)]">
-              关心词（命中置顶加亮）
-            </div>
+            <div className="gn-caption font-semibold text-[var(--ink)]">{t('settings.wordsOfConcernHitThe')}</div>
             <div className="flex gap-1.5">
               <input
                 type="text"
-                aria-label="添加关心词"
+                aria-label={t('settings.addWordsOfConcern')}
                 value={boostInput}
                 onChange={(e) => setBoostInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') addKeyword('boostKeywords', boostInput)
                 }}
-                placeholder="如：DeepSeek、芯片、降息"
+                placeholder={t('settings.suchAsDeepseekChipsInterest')}
                 className="gn-input gn-meta h-8 flex-1"
               />
               <EditorialButton
                 variant="secondary"
                 size="sm"
                 onClick={() => addKeyword('boostKeywords', boostInput)}
-              >
-                添加
-              </EditorialButton>
+              >{t('settings.addTo')}</EditorialButton>
             </div>
             {s.boostKeywords.length === 0 ? (
-              <p className="gn-meta text-[var(--ink-subtle)]">暂无关心词</p>
+              <p className="gn-meta text-[var(--ink-subtle)]">{t('settings.noWordsOfInterestYet')}</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
                 {s.boostKeywords.map((kw) => (
@@ -326,7 +318,7 @@ export function CustomRssAndToolsPanel({
                     <span>{kw}</span>
                     <button
                       type="button"
-                      aria-label={`移除关心词 ${kw}`}
+                      aria-label={t('settings.removeWordOfConcern', { kw })}
                       onClick={() => removeKeyword('boostKeywords', kw)}
                       className="cursor-pointer hover:text-[var(--vermilion)]"
                     >
@@ -340,15 +332,13 @@ export function CustomRssAndToolsPanel({
         </div>
       </section>
 
-      <section aria-label="更新频率与话题归并">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          更新频率与话题归并
-        </h2>
+      <section aria-label={t('settings.updateFrequencyAndTopicMerging')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.updateFrequencyAndTopicMerging')}</h2>
 
         <div>
           <SettingRow
-            label="自动更新频率"
-            description="决定后台自动拉取公开榜单与 RSS 订阅的频率。"
+            label={t('settings.automaticUpdateFrequency')}
+            description={t('settings.determineTheFrequencyWithWhich')}
             modified={s.refreshIntervalMin !== ds.refreshIntervalMin}
             onReset={() =>
               updateSettings((prev) => ({
@@ -358,7 +348,7 @@ export function CustomRssAndToolsPanel({
             }
           >
             <SegmentedControl
-              ariaLabel="自动更新频率"
+              ariaLabel={t('settings.automaticUpdateFrequency')}
               value={s.refreshIntervalMin}
               onChange={(refreshIntervalMin) =>
                 updateSettings((prev) => ({
@@ -367,16 +357,16 @@ export function CustomRssAndToolsPanel({
                 }))
               }
               options={[
-                { value: 0, label: '仅手动' },
-                { value: 30, label: '每 30 分钟' },
-                { value: 60, label: '每 1 小时' },
+                { value: 0, label: t('settings.manualOnly') },
+                { value: 30, label: t('settings.every30Minutes') },
+                { value: 60, label: t('settings.every1Hour') },
               ]}
             />
           </SettingRow>
 
           <SettingRow
-            label="同题聚合灵敏度"
-            description="控制跨平台相近热点自动合并为同一专题的宽松程度。"
+            label={t('settings.aggregationSensitivityForTheSame')}
+            description={t('settings.controlHowLooselySimilarHot')}
             modified={s.clusterSensitivity !== ds.clusterSensitivity}
             onReset={() =>
               updateSettings((prev) => ({
@@ -386,7 +376,7 @@ export function CustomRssAndToolsPanel({
             }
           >
             <SegmentedControl
-              ariaLabel="同题聚合灵敏度"
+              ariaLabel={t('settings.aggregationSensitivityForTheSame')}
               value={s.clusterSensitivity}
               onChange={(clusterSensitivity) =>
                 updateSettings((prev) => ({
@@ -395,20 +385,20 @@ export function CustomRssAndToolsPanel({
                 }))
               }
               options={[
-                { value: 'conservative', label: '保守聚合' },
-                { value: 'balanced', label: '平衡' },
-                { value: 'sensitive', label: '敏感捕捉' },
+                { value: 'conservative', label: t('settings.conservativeAggregation') },
+                { value: 'balanced', label: t('settings.balance') },
+                { value: 'sensitive', label: t('settings.sensitiveCapture') },
               ]}
             />
           </SettingRow>
 
-          <SettingRow label="本地热点重算" description="按当前同题聚合灵敏度重新整理近期热点。">
+          <SettingRow label={t('settings.localHotspotRecalculation')} description={t('settings.reorganizeRecentHotTopicsAccording')}>
             <ReclusterButton sensitivity={s.clusterSensitivity} onRefresh={onRefresh} onToast={onToast} />
           </SettingRow>
 
           <SettingRow
-            label="可选本地代理（留空自动跟随系统）"
-            description="默认自动继承系统网络/代理环境；如需指定本地代理（HTTP/HTTPS/SOCKS5），可在此填写，局域网与本地服务自动直连。"
+            label={t('settings.optionalLocalAgentLeaveBlank')}
+            description={t('settings.theSystemNetworkProxyEnvironment')}
             modified={s.customProxyUrl !== ds.customProxyUrl}
             onReset={() => {
               setProxyDraft('')
@@ -423,24 +413,22 @@ export function CustomRssAndToolsPanel({
               <div className="flex gap-1.5">
                 <input
                   type="url"
-                  aria-label="可选本地代理地址"
+                  aria-label={t('settings.optionalLocalProxyAddress')}
                   value={proxyDraft}
                   onChange={(e) => setProxyDraft(e.target.value)}
                   onBlur={commitProxy}
-                  placeholder="http://127.0.0.1:7890 或 socks5://..."
+                  placeholder={t('settings.http127001')}
                   className="gn-input gn-meta h-8 flex-1 font-mono"
                 />
-                <EditorialButton variant="secondary" size="sm" onClick={commitProxy}>
-                  应用
-                </EditorialButton>
+                <EditorialButton variant="secondary" size="sm" onClick={commitProxy}>{t('settings.application')}</EditorialButton>
               </div>
               {proxyError && <div className="gn-meta text-[var(--vermilion)]">{proxyError}</div>}
             </div>
           </SettingRow>
 
           <SettingRow
-            label="外部 RSSHub 地址（可选）"
-            description="如需通过自建或外部 RSSHub 订阅 X 等站点，可在此填写地址；留空即不启用。"
+            label={t('settings.externalRsshubAddressOptional')}
+            description={t('settings.ifYouWantToSubscribe')}
             modified={s.externalRsshubUrl !== ds.externalRsshubUrl}
             onReset={() => {
               setRsshubDraft('')
@@ -455,29 +443,27 @@ export function CustomRssAndToolsPanel({
               <div className="flex gap-1.5">
                 <input
                   type="url"
-                  aria-label="自定义 RSSHub 地址"
+                  aria-label={t('settings.customRsshubAddress')}
                   value={rsshubDraft}
                   onChange={(e) => setRsshubDraft(e.target.value)}
                   onBlur={commitRsshub}
-                  placeholder="https://rsshub.example.com（可选）"
+                  placeholder={t('settings.httpsRsshubExampleComOptional')}
                   className="gn-input gn-meta h-8 flex-1 font-mono"
                 />
-                <EditorialButton variant="secondary" size="sm" onClick={commitRsshub}>
-                  应用
-                </EditorialButton>
+                <EditorialButton variant="secondary" size="sm" onClick={commitRsshub}>{t('settings.application')}</EditorialButton>
               </div>
               {rsshubError && <div className="gn-meta text-[var(--vermilion)]">{rsshubError}</div>}
             </div>
           </SettingRow>
 
           <SettingRow
-            label="RSSHub 常用路由快捷拼装"
+            label={t('settings.rsshubQuickAssemblyOfCommonly')}
             description={selectedRsshubTemplate.hint}
           >
             <div className="w-[340px] max-w-full space-y-2">
               <div className="flex flex-wrap gap-1.5">
                 <select
-                  aria-label="选择 RSSHub 路由模板"
+                  aria-label={t('settings.selectRsshubRoutingTemplate')}
                   value={rsshubTemplateId}
                   onChange={(e) => setRsshubTemplateId(e.target.value)}
                   className="gn-input gn-meta h-8 w-36"
@@ -490,7 +476,7 @@ export function CustomRssAndToolsPanel({
                 </select>
                 <input
                   type="text"
-                  aria-label="RSSHub 路由参数"
+                  aria-label={t('settings.rsshubRoutingParameters')}
                   value={rsshubParam}
                   onChange={(e) => setRsshubParam(e.target.value)}
                   onKeyDown={(e) => {
@@ -504,13 +490,11 @@ export function CustomRssAndToolsPanel({
                   size="sm"
                   icon={<Plus size={12} />}
                   onClick={() => appendRsshubSubscription()}
-                >
-                  加入
-                </EditorialButton>
+                >{t('settings.joinIn')}</EditorialButton>
               </div>
               {selectedRsshubTemplate.quickSamples && (
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="gn-meta text-[var(--ink-subtle)]">快捷：</span>
+                  <span className="gn-meta text-[var(--ink-subtle)]">{t('settings.quick')}</span>
                   {selectedRsshubTemplate.quickSamples.map((sample) => (
                     <button
                       key={sample.param}
@@ -529,12 +513,11 @@ export function CustomRssAndToolsPanel({
         </div>
       </section>
 
-      <section aria-label="自定义 RSS 订阅列表">
+      <section aria-label={t('settings.customRssSubscriptionList')}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule-strong)] pb-1.5">
           <div className="flex items-center gap-2">
             <Globe2 size={14} className="text-[var(--ink-muted)]" aria-hidden />
-            <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">
-              自定义 RSS / Atom 订阅 ({s.customRssUrls.length})
+            <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('settings.customRssAtomSubscription')}{s.customRssUrls.length})
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -553,17 +536,13 @@ export function CustomRssAndToolsPanel({
               size="sm"
               icon={<Upload size={12} />}
               onClick={() => opmlInputRef.current?.click()}
-            >
-              导入 OPML
-            </EditorialButton>
+            >{t('settings.importOpml')}</EditorialButton>
             <EditorialButton
               variant="ghost"
               size="sm"
               icon={<Download size={12} />}
               onClick={handleExportOpml}
-            >
-              导出 OPML
-            </EditorialButton>
+            >{t('settings.exportOpml')}</EditorialButton>
             <EditorialButton
               variant="secondary"
               size="sm"
@@ -571,7 +550,7 @@ export function CustomRssAndToolsPanel({
               onClick={onSyncFeeds}
               disabled={syncingFeeds || s.customRssUrls.length === 0}
             >
-              {syncingFeeds ? '同步中' : '同步 RSS'}
+              {syncingFeeds ? t('settings.synchronizing') : t('settings.syncRss')}
             </EditorialButton>
           </div>
         </div>
@@ -580,7 +559,7 @@ export function CustomRssAndToolsPanel({
         <div className="mt-3 flex items-center gap-2">
           <input
             type="url"
-            aria-label="新增 RSS 订阅地址"
+            aria-label={t('settings.addRssSubscriptionAddress')}
             value={newRssUrl}
             onChange={(e) => setNewRssUrl(e.target.value)}
             onKeyDown={(e) => {
@@ -594,16 +573,12 @@ export function CustomRssAndToolsPanel({
             size="sm"
             icon={<Plus size={13} />}
             onClick={addCustomRss}
-          >
-            添加订阅
-          </EditorialButton>
+          >{t('settings.addSubscription')}</EditorialButton>
         </div>
         {rssError && <div className="gn-meta mt-1.5 text-[var(--vermilion)]">{rssError}</div>}
 
         {s.customRssUrls.length === 0 ? (
-          <p className="gn-caption mt-3 text-[var(--ink-subtle)]">
-            尚未添加自定义 RSS 订阅源。
-          </p>
+          <p className="gn-caption mt-3 text-[var(--ink-subtle)]">{t('settings.noCustomRssFeedHas')}</p>
         ) : (
           <div className="gn-panel mt-3 divide-y divide-[var(--rule)] px-3.5">
             {s.customRssUrls.map((url) => {
@@ -616,20 +591,19 @@ export function CustomRssAndToolsPanel({
                     <SourceHealthDetails status={status} />
                     <span className="gn-meta mt-0.5 block text-[var(--ink-subtle)]">
                       {status?.lastSyncedAt
-                        ? `上次同步 ${new Date(status.lastSyncedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
-                        : '尚未成功同步'}
+                        ? t('settings.lastSync', { v0: new Date(status.lastSyncedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) })
+                        : t('settings.notSyncedSuccessfullyYet')}
                       {status?.lastError ? (
-                        <span className="ml-2 text-[var(--vermilion)]">
-                          失败 · {status.lastError}
+                        <span className="ml-2 text-[var(--vermilion)]">{t('settings.fail')}{' '}{status.lastError}
                         </span>
                       ) : null}
                     </span>
                   </div>
                   {onProbe && (
                     <EditorialButton variant="ghost" size="sm" disabled={probing}
-                      aria-label={'测速 ' + url} onClick={() => onProbe(url)}>测速</EditorialButton>
+                      aria-label={t('settings.speedTest') + url} onClick={() => onProbe(url)}>{t('settings.speedTest2')}</EditorialButton>
                   )}
-                  <EditorialToggle ariaLabel={'启用订阅 ' + url} checked={!s.disabledCustomRssUrls.includes(url)}
+                  <EditorialToggle ariaLabel={t('settings.enableSubscription') + url} checked={!s.disabledCustomRssUrls.includes(url)}
                     onChange={(enabled) => updateSettings((current) => ({
                       ...current,
                       sources: {
@@ -645,28 +619,22 @@ export function CustomRssAndToolsPanel({
                         variant="danger"
                         size="sm"
                         onClick={() => removeCustomRss(url)}
-                      >
-                        确认移除
-                      </EditorialButton>
+                      >{t('settings.confirmRemoval2')}</EditorialButton>
                       <EditorialButton
                         variant="ghost"
                         size="sm"
                         onClick={() => setConfirmRemoveRssUrl(null)}
-                      >
-                        取消
-                      </EditorialButton>
+                      >{t('common.cancel')}</EditorialButton>
                     </div>
                   ) : (
                     <EditorialButton
                       variant="ghost"
                       size="sm"
-                      aria-label={`移除订阅 ${url}`}
+                      aria-label={t('settings.removeSubscription', { url })}
                       icon={<Trash2 size={13} />}
                       onClick={() => setConfirmRemoveRssUrl(url)}
                       className="hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion)]"
-                    >
-                      移除
-                    </EditorialButton>
+                    >{t('settings.remove2')}</EditorialButton>
                   )}
                 </div>
               )

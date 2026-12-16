@@ -6,6 +6,7 @@ import { openExternalWebUrl } from '../external-links'
 import { appImageExecutable, isPortableBuild } from '../release-config'
 import { isInstalledLinuxApp, readLinuxLogin, setLinuxLogin } from '../linux-login'
 import { asRecord, readUpdateSettingsFields } from '../desktop-settings'
+import { mainT } from '../i18n-main'
 import type { MainIpcContext } from './types'
 
 function getLoginCapabilities() {
@@ -180,7 +181,7 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
     if (!Notification.isSupported()) return false
     const notification = new Notification({
       title: payload?.title || 'GlassNews',
-      body: payload?.body || '有到期预测需要复盘',
+      body: payload?.body || mainT('notify.dueReviewBody', readStoredSettings()),
     })
     notification.on('click', () => {
       ctx.showAndFocusMainWindow()

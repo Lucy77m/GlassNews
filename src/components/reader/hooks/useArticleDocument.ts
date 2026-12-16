@@ -7,6 +7,7 @@ import { needsTranslation } from '@/lib/translation-lang'
 import { shouldAutoTranslate, translateUnits, setSessionDisplayMode, useHasFreeTranslation, useTranslationKeySnapshot } from '@/lib/translation-store'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 function formatDurationClock(sec?: number): string | null {
   if (!sec || !Number.isFinite(sec) || sec <= 0) return null
@@ -22,6 +23,8 @@ export function useArticleDocument(
   onToast?: (message: string) => void,
   onOpenTranslationSettings?: () => void,
 ) {
+  const { t } = useI18n()
+  
   const [doc, setDoc] = useState<ArticleDocument | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshToken, setRefreshToken] = useState(0)
@@ -55,7 +58,7 @@ export function useArticleDocument(
           blocks: [],
           plainText: activeSource.excerpt || activeSource.title,
           fallbackExcerpt: activeSource.excerpt || activeSource.title,
-          error: error instanceof Error ? error.message : '正文读取失败',
+          error: error instanceof Error ? error.message : t('common.textReadingFailed'),
           fetchedAt: new Date().toISOString(),
         })
       })
@@ -79,7 +82,7 @@ export function useArticleDocument(
   const handleForceRefresh = () => {
     forceRefresh.current = true
     setRefreshToken((n) => n + 1)
-    onToast?.('正在重新抓取正文…')
+    onToast?.(t('common.reCrawlingTheText'))
   }
   const displayTitle = doc?.title?.trim() || activeSource.title
   const byline = doc?.byline || doc?.richMeta?.author || activeSource.authorHandle
@@ -151,8 +154,8 @@ export function useArticleDocument(
       } else if (res.translatedCount > 0) {
         onToast?.(
           engineOverride === 'byok-llm'
-            ? `已使用 AI 精译更新 ${res.translatedCount} 段正文`
-            : `已完成 ${res.translatedCount} 段正文翻译`,
+            ? t('common.paragraphTextHasBeenUpdated', { translatedCount: res.translatedCount })
+            : t('common.completedTranslationOfParagraphs', { translatedCount: res.translatedCount }),
         )
       }
     } finally {

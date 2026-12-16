@@ -5,6 +5,7 @@ import type {
   TopicCluster,
   TopicDomainTheme,
 } from '@/contracts/glassnews'
+import { tr } from '@/i18n/runtime'
 
 export type CategoryThemeSpec = {
   id: Exclude<TopicCategory, 'all'>
@@ -15,37 +16,37 @@ export type CategoryThemeSpec = {
 export const CATEGORY_THEMES: Record<Exclude<TopicCategory, 'all'>, CategoryThemeSpec> = {
   ai: {
     id: 'ai',
-    label: 'AI 圈',
+    get label() { return tr('settings.aiCircle') },
     accentColor: 'var(--accent)',
   },
   hot: {
     id: 'hot',
-    label: '综合热榜',
+    get label() { return tr('settings.comprehensiveHotList') },
     accentColor: 'var(--accent)',
   },
   tech: {
     id: 'tech',
-    label: '科技与数码',
+    get label() { return tr('settings.technologyAndDigital') },
     accentColor: 'var(--accent)',
   },
   finance: {
     id: 'finance',
-    label: '财经快讯',
+    get label() { return tr('settings.financialNews') },
     accentColor: 'var(--amber)',
   },
   society: {
     id: 'society',
-    label: '社会与民生',
+    get label() { return tr('settings.societyAndPeopleSLivelihood') },
     accentColor: 'var(--ink-muted)',
   },
   sports: {
     id: 'sports',
-    label: '体育',
+    get label() { return tr('settings.physicalEducation') },
     accentColor: 'var(--pine)',
   },
   culture: {
     id: 'culture',
-    label: '文娱与社区',
+    get label() { return tr('settings.entertainmentAndCommunity') },
     accentColor: 'var(--vermilion)',
   },
 }
@@ -62,7 +63,7 @@ export type DomainThemeSpec = {
 export const DOMAIN_THEMES: Record<TopicDomainTheme, DomainThemeSpec> = {
   ai: {
     id: 'ai',
-    label: 'AI 模型',
+    get label() { return tr('common.aiModel') },
     meshClass: '',
     accentColor: 'var(--accent)',
     pillClass: 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]',
@@ -70,7 +71,7 @@ export const DOMAIN_THEMES: Record<TopicDomainTheme, DomainThemeSpec> = {
   },
   finance: {
     id: 'finance',
-    label: '产业链财经',
+    get label() { return tr('common.industrialChainFinance') },
     meshClass: '',
     accentColor: 'var(--amber)',
     pillClass: 'border-[var(--amber-border)] bg-[var(--amber-soft)] text-[var(--amber)]',
@@ -78,7 +79,7 @@ export const DOMAIN_THEMES: Record<TopicDomainTheme, DomainThemeSpec> = {
   },
   governance: {
     id: 'governance',
-    label: '产品与治理',
+    get label() { return tr('common.productsAndGovernance') },
     meshClass: '',
     accentColor: 'var(--ink-muted)',
     pillClass: 'border-[var(--rule)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
@@ -86,7 +87,7 @@ export const DOMAIN_THEMES: Record<TopicDomainTheme, DomainThemeSpec> = {
   },
   creator: {
     id: 'creator',
-    label: '创作者生态',
+    get label() { return tr('common.creatorEcosystem') },
     meshClass: '',
     accentColor: 'var(--vermilion)',
     pillClass: 'border-[var(--vermilion-border)] bg-[var(--vermilion-soft)] text-[var(--vermilion)]',
@@ -98,9 +99,9 @@ export function getDomainTheme(cluster: TopicCluster): DomainThemeSpec {
   if (cluster.domainTheme && cluster.domainTheme in DOMAIN_THEMES) {
     return DOMAIN_THEMES[cluster.domainTheme]
   }
-  if (cluster.tags.includes('财经')) return DOMAIN_THEMES.finance
-  if (cluster.tags.includes('产品') || cluster.tags.includes('治理')) return DOMAIN_THEMES.governance
-  if (cluster.tags.includes('创作')) return DOMAIN_THEMES.creator
+  if (cluster.tags.includes('财经')) return DOMAIN_THEMES.finance // i18n-exempt: stored tag matcher
+  if (cluster.tags.includes('产品') || cluster.tags.includes('治理')) return DOMAIN_THEMES.governance // i18n-exempt: stored tag matcher
+  if (cluster.tags.includes('创作')) return DOMAIN_THEMES.creator // i18n-exempt: stored tag matcher
   return DOMAIN_THEMES.ai
 }
 
@@ -146,11 +147,11 @@ function weightedSentiment(stances: PlatformStance[]): number | null {
 }
 
 function sentimentDescriptor(score: number | null): string {
-  if (score === null) return '暂无情绪数据'
-  if (score >= 0.32) return '偏热烈积极'
-  if (score >= 0.08) return '温和偏正'
-  if (score <= -0.18) return '质疑偏紧'
-  return '分化观望'
+  if (score === null) return tr('common.noSentimentDataYet')
+  if (score >= 0.32) return tr('common.partiallyEnthusiasticAndPositive')
+  if (score >= 0.08) return tr('common.moderateAndBiased')
+  if (score <= -0.18) return tr('common.doubtful')
+  return tr('common.divideWaitAndSee')
 }
 
 function pickLeadQuote(stances: PlatformStance[], sources: SourceItem[]): QuoteSnapshot | null {
@@ -195,20 +196,20 @@ export function getContrastSummary(cluster: TopicCluster): string {
   const enLead = [...cluster.enStances].sort((a, b) => b.heatShare - a.heatShare)[0]
 
   if (cnLead && enLead) {
-    return `中文主声量侧重「${cnLead.stanceSummary.replace(/。$/, '')}」；英文主声量更关注「${enLead.stanceSummary.replace(/。$/, '')}」。`
+    return tr('common.theMainChineseVoiceVolume', { v0: cnLead.stanceSummary.replace(/。$/, ''), v1: enLead.stanceSummary.replace(/。$/, '') })
   }
 
-  if (cnLead) return `中文侧观点为「${cnLead.stanceSummary}」，英文侧暂无可对照观点。`
-  if (enLead) return `英文侧观点为「${enLead.stanceSummary}」，中文侧暂无可对照观点。`
-  return '暂无足够的社区观点用于中外对照。'
+  if (cnLead) return tr('common.theChineseSideViewIs', { stanceSummary: cnLead.stanceSummary })
+  if (enLead) return tr('common.theEnglishSideViewIs', { stanceSummary: enLead.stanceSummary })
+  return tr('common.thereAreCurrentlyNotEnough')
 }
 
 export function formatShare(value: number | null): string {
-  return value === null ? '暂无声量' : `${value}%`
+  return value === null ? tr('common.noVolumeYet') : `${value}%`
 }
 
 export function formatSentiment(value: number | null): string {
-  return value === null ? '暂无数据' : `${value > 0 ? '+' : ''}${value.toFixed(2)}`
+  return value === null ? tr('common.noDataYet') : `${value > 0 ? '+' : ''}${value.toFixed(2)}`
 }
 
 export function uniquePlatforms(sources: SourceItem[]): SourceItem['platform'][] {

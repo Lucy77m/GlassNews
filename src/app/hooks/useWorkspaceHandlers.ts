@@ -13,6 +13,7 @@ import { updateSessionMemory, updateSettings, useDesktopSettings } from '@/setti
 import type { useShellOverlays } from './useShellOverlays'
 import type { useNavigationState } from './useNavigationState'
 import type { useBackendSync } from './useBackendSync'
+import { useI18n } from '@/i18n/useI18n'
 
 type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
 
@@ -36,6 +37,8 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
   navigateView: ReturnType<typeof useNavigationState>['navigateView']
   openTranslationSettings: () => void
 }) {
+  const { t } = useI18n()
+  
   const startupNotifiedRef = useRef(false)
   const saveCapsule = (capsule: Omit<PredictionCapsule, 'id' | 'status' | 'createdAt'>) => {
     if (
@@ -43,7 +46,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
         (item) => item.clusterId === capsule.clusterId && item.claim === capsule.claim,
       )
     ) {
-      showToast('该预测已在预测复盘中，无需重复记录')
+      showToast(t('common.thisPredictionIsAlreadyIn'))
       return
     }
     const created: PredictionCapsule = {
@@ -53,7 +56,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       createdAt: new Date().toISOString(),
     }
     updateWorkspace((current) => ({ ...current, capsules: [created, ...current.capsules] }))
-    showToast('已记入预测复盘')
+    showToast(t('common.alreadyIncludedInTheForecast'))
   }
 
   const handleVerifyCapsule = (id: string, payload: VerificationPayload) => {
@@ -62,7 +65,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       ...current,
       capsules: applyCapsuleVerification(current.capsules, id, payload),
     }))
-    showToast('核验结果已更新至预测复盘')
+    showToast(t('common.theVerificationResultsHaveBeen'))
   }
 
   const handleDeleteCapsule = (id: string) => {
@@ -71,19 +74,19 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       ...current,
       capsules: current.capsules.filter((item) => item.id !== id),
     }))
-    showToast('已删除该预测记录')
+    showToast(t('common.thePredictionRecordHasBeen'))
   }
 
   const handleSnoozeCapsule = (id: string, days: number) => {
     if (!workspace.capsules.some((item) => item.id === id)) return
     updateWorkspace((current) => snoozeWorkspaceCapsule(current, id, days))
-    showToast(`已延后 ${days} 天复盘`)
+    showToast(t('common.theResumptionHasBeenPostponed', { days }))
   }
 
   const handleResumeCapsule = (id: string) => {
     if (!workspace.capsules.some((item) => item.id === id)) return
     updateWorkspace((current) => resumeWorkspaceCapsule(current, id))
-    showToast('已恢复至待验证队列')
+    showToast(t('common.restoredToPendingVerificationQueue'))
   }
 
   const handleMuteReminders7d = () => {
@@ -92,7 +95,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       ...prev,
       reminders: { ...prev.reminders, mutedUntil },
     }))
-    showToast('已暂停到期提醒 7 天')
+    showToast(t('common.expirationRemindersPausedFor7'))
   }
 
   const handleSetTrackingStatus = useCallback((
@@ -101,17 +104,17 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
     options?: { pauseDays?: number },
   ) => {
     updateWorkspace((current) => setTopicTrackingStatus(current, clusterId, status, options))
-    if (status === 'watching') showToast('已设为关注中')
-    else if (status === 'paused') showToast(`已暂停追踪 ${options?.pauseDays ?? 3} 天`)
-    else if (status === 'resolved') showToast('已标记为已处理')
-    else if (status === 'closed') showToast('已关闭该热点')
-    else showToast('已取消关注')
+    if (status === 'watching') showToast(t('common.alreadySetAsFollowing'))
+    else if (status === 'paused') showToast(t('common.trackingPausedForDays', { v0: options?.pauseDays ?? 3 }))
+    else if (status === 'resolved') showToast(t('common.markedAsProcessed'))
+    else if (status === 'closed') showToast(t('common.theHotspotHasBeenClosed'))
+    else showToast(t('common.unfollowed'))
   }, [])
 
   const handleTogglePin = (clusterId: string) => {
     const nextPinned = !effectiveTrackings[clusterId]?.pinned
     updateWorkspace((current) => toggleTopicPinnedState(current, clusterId))
-    showToast(nextPinned ? '已标记为重点关注' : '已取消重点标记')
+    showToast(nextPinned ? t('common.markedForFocus') : t('common.emphasisRemoved'))
   }
 
   const handleSaveSnapshot = (clusterId: string) => {
@@ -124,7 +127,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       return res.workspace
     })
     showToast(
-      diffCount > 0 ? `已保存快照并记录 ${diffCount} 处变化` : '已保存热点快照（暂无指标变动）',
+      diffCount > 0 ? t('common.snapshotSavedWithChangesRecorded', { diffCount }) : t('common.hotspotSnapshotSavedNoIndicator'),
     )
   }
 
@@ -166,10 +169,10 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       })
       if (savedNow) {
         runOfflineSnapshotForArticle(source)
-        showToast('已收藏并开始后台离线快照，可在「关注与收藏」精读')
+        showToast(t('common.alreadyCollectedAndStartedBackground'))
       } else {
         void getPlatformAdapter().offlineMedia.unpinArticle(source.url).catch(() => {})
-        showToast('已移出收藏夹')
+        showToast(t('common.movedOutOfFavorites'))
       }
     },
     [runOfflineSnapshotForArticle],
@@ -209,14 +212,14 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
             title: payload.newTopicHeadline, domainTheme: payload.domainTheme,
             clusterId: createdNew ? undefined : payload.clusterId,
           })
-          if (!result.ok || !result.cluster) throw new Error(result.error || '快捕未保存')
+          if (!result.ok || !result.cluster) throw new Error(result.error || t('common.quickCatchNotSaved'))
           targetId = result.cluster.id
           capturedSource = result.source
           if (createdNew) updateWorkspace(current => setTopicTrackingStatus(current,targetId,'watching'))
           await refreshBackendState()
           await ensureBackendCluster(targetId)
         } catch (error) {
-          const message = error instanceof Error ? error.message : '素材保存失败，请重试'
+          const message = error instanceof Error ? error.message : t('common.failedToSaveMaterialPlease')
           if (!options?.suppressToast) showToast(message)
           throw error instanceof Error ? error : new Error(message)
         }
@@ -240,14 +243,14 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       if (payload.action === 'debate') {
         setAiDeskTab('debate')
         navigateView('ai_desk')
-        showToast(createdNew ? '已新建本地专题并进入多方研判' : '素材已写入并进入多方研判')
+        showToast(createdNew ? t('common.aNewLocalTopicHas') : t('common.theMaterialHasBeenWritten'))
       } else if (payload.action === 'swarm') {
         setAiDeskTab('swarm')
         navigateView('ai_desk')
-        showToast(createdNew ? '已新建本地专题并进入趋势推演' : '素材已写入并进入趋势推演')
+        showToast(createdNew ? t('common.aNewLocalTopicHas2') : t('common.theMaterialHasBeenWritten2'))
       } else {
         navigateView('realtime')
-        showToast(createdNew ? '已新建本地热点专题' : '素材已写入实时热点')
+        showToast(createdNew ? t('common.aNewLocalHotTopic') : t('common.theMaterialHasBeenWritten3'))
       }
 
       if (payload.translateImmediately && capturedSource) {
@@ -268,13 +271,13 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
               res.errorCode === 'missing_credential'
                 ? {
                     message: res.errorMessage,
-                    actionLabel: '前往配置',
+                    actionLabel: t('common.goToConfiguration'),
                     onAction: openTranslationSettings,
                   }
                 : res.errorMessage,
             )
           } else if (res.translatedCount > 0) {
-            showToast('导入的外文素材已完成翻译')
+            showToast(t('common.theImportedForeignLanguageMaterials'))
           }
         })
       }
@@ -313,8 +316,8 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
 
     void getPlatformAdapter()
       .notifications.showDueReview({
-        title: 'GlassNews 到期预测提醒',
-        body: `今日有 ${due.length} 条预测待核验，点击查看详情。`,
+        title: t('common.glassnewsExpirationForecastAlert'),
+        body: t('common.thereArePredictionsToBe', { length: due.length }),
       })
       .then((shown) => {
         if (shown) {

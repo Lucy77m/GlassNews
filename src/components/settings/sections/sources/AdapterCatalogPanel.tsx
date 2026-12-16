@@ -8,6 +8,7 @@ import { CN_ADAPTER_CATALOG, GLOBAL_ADAPTER_CATALOG, type DesktopSettingsV1 as S
 import { updateSettings } from '@/settings/store'
 import { EditorialToggle } from '../../controls/EditorialToggle'
 import { SourceHealthDetails } from './SourceHealthCheckupPanel'
+import { useI18n } from '@/i18n/useI18n'
 
 export function AdapterCatalogPanel({
   s, category, adapterStatuses, syncingAll, syncingAdapterId, onSyncAll, onSyncAdapter, onSwitchNetworkMode, onProbe, probing,
@@ -23,6 +24,7 @@ export function AdapterCatalogPanel({
   onProbe?: (platform: Platform) => void
   probing: boolean
 }) {
+  const { t } = useI18n()
   const enabledCnAdapterCount = CN_ADAPTER_CATALOG.filter(
     (item) => s.enabledAdapters[item.id] ?? item.defaultEnabled,
   ).length
@@ -42,13 +44,11 @@ export function AdapterCatalogPanel({
   }
   return (
     <>
-      <section aria-label="国内直连公开信源" className="overflow-visible">
+      <section aria-label={t('settings.domesticDirectConnectionToPublic')} className="overflow-visible">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--rule-strong)] pb-1.5">
           <div className="flex items-center gap-2">
             <Wifi size={14} className="text-[var(--pine)]" aria-hidden />
-            <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">
-              国内直连免费公开源（{CN_ADAPTER_CATALOG.length} 个已验证 · {enabledCnAdapterCount} 个启用）
-            </h2>
+            <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('settings.domesticDirectConnectionFreeOpen')}{CN_ADAPTER_CATALOG.length}{' '}{t('settings.verified')}{' '}{enabledCnAdapterCount}{' '}{t('settings.enabled')}</h2>
           </div>
           {onSyncAll && (
             <EditorialButton
@@ -58,7 +58,7 @@ export function AdapterCatalogPanel({
               onClick={onSyncAll}
               disabled={syncingAll}
             >
-              {syncingAll ? '同步中…' : '立即同步全部'}
+              {syncingAll ? t('settings.syncing') : t('settings.syncAllNow')}
             </EditorialButton>
           )}
         </div>
@@ -91,28 +91,26 @@ export function AdapterCatalogPanel({
                           : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
                       )}
                     >
-                      {adapter.hasFullText ? '全文精读' : '热榜导语'}
+                      {adapter.hasFullText ? t('settings.fullTextIntensiveReading') : t('settings.hotListIntroduction')}
                     </span>
                     <span className="gn-meta text-[var(--ink-subtle)]">
-                      {adapter.defaultEnabled ? '核心默认' : '扩展可选'}
+                      {adapter.defaultEnabled ? t('settings.coreDefault') : t('settings.extensionOptional')}
                     </span>
                   </div>
                   <SourceHealthDetails status={status} />
                   <div className="gn-meta mt-0.5 text-[var(--ink-subtle)] tabular-nums">
                     {hasError ? (
-                      <span className="text-[var(--vermilion)]">
-                        最近同步失败 · {status?.lastError}
+                      <span className="text-[var(--vermilion)]">{t('settings.recentSyncFailed')}{' '}{status?.lastError}
                       </span>
                     ) : status?.lastSyncedAt ? (
-                      <span>
-                        已入库 {count} 条 · 更新于{' '}
+                      <span>{t('settings.alreadyInStock')}{' '}{count}{' '}{t('settings.articleUpdatedOn')}{' '}
                         {new Date(status.lastSyncedAt).toLocaleTimeString('zh-CN', {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
                       </span>
                     ) : (
-                      <span>等待首次同步</span>
+                      <span>{t('settings.waitingForFirstSync')}</span>
                     )}
                   </div>
                 </div>
@@ -125,17 +123,17 @@ export function AdapterCatalogPanel({
                       disabled={!enabled || isSyncingOne || syncingAll}
                       icon={<RefreshCw size={12} className={isSyncingOne ? 'animate-spin' : undefined} />}
                       onClick={() => onSyncAdapter(adapter.id)}
-                      aria-label={`单源刷新 ${adapter.label}`}
+                      aria-label={t('settings.singleSourceRefresh', { label: adapter.label })}
                     >
-                      {isSyncingOne ? '刷新中' : '刷新'}
+                      {isSyncingOne ? t('settings.refreshing') : t('settings.refresh')}
                     </EditorialButton>
                   )}
                   {onProbe && (
                     <EditorialButton variant="ghost" size="sm" disabled={probing}
-                      aria-label={'测速 ' + adapter.label} onClick={() => onProbe(adapter.id)}>测速</EditorialButton>
+                      aria-label={t('settings.speedTest') + adapter.label} onClick={() => onProbe(adapter.id)}>{t('settings.speedTest2')}</EditorialButton>
                   )}
                   <EditorialToggle
-                    ariaLabel={`启用 ${adapter.label}`}
+                    ariaLabel={t('settings.enable3', { label: adapter.label })}
                     checked={enabled}
                     onChange={(v) => toggleAdapter(adapter.id, v)}
                   />
@@ -146,13 +144,11 @@ export function AdapterCatalogPanel({
         </div>
       </section>
 
-      <section aria-label="海外免费公开源" className="overflow-visible">
+      <section aria-label={t('settings.overseasFreeOpenSource')} className="overflow-visible">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--rule-strong)] pb-1.5">
           <div className="flex items-center gap-2">
             <Globe size={14} className="text-[var(--accent)]" aria-hidden />
-            <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">
-              海外免费公开源（全球全源模式）
-            </h2>
+            <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('settings.overseasFreeOpenSourceGlobal')}</h2>
           </div>
           {s.networkMode !== 'global' ? (
             <EditorialButton
@@ -168,13 +164,9 @@ export function AdapterCatalogPanel({
                   }))
                 }
               }}
-            >
-              切换至全球全源
-            </EditorialButton>
+            >{t('settings.switchToGlobalSource')}</EditorialButton>
           ) : (
-            <span className="gn-meta rounded-[var(--r-xs)] bg-[var(--pine-soft)] px-2 py-0.5 font-medium text-[var(--pine)]">
-              全球全源已激活
-            </span>
+            <span className="gn-meta rounded-[var(--r-xs)] bg-[var(--pine-soft)] px-2 py-0.5 font-medium text-[var(--pine)]">{t('settings.allGlobalSourcesHaveBeen')}</span>
           )}
         </div>
 
@@ -206,27 +198,25 @@ export function AdapterCatalogPanel({
                           : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
                       )}
                     >
-                      {adapter.hasFullText ? '全文精读' : '社区榜单'}
+                      {adapter.hasFullText ? t('settings.fullTextIntensiveReading') : t('settings.communityList')}
                     </span>
                   </div>
                   <SourceHealthDetails status={status} />
                   <div className="gn-meta mt-0.5 text-[var(--ink-subtle)] tabular-nums">
                     {hasError ? (
-                      <span className="text-[var(--vermilion)]">
-                        最近同步失败 · {status?.lastError}
+                      <span className="text-[var(--vermilion)]">{t('settings.recentSyncFailed')}{' '}{status?.lastError}
                       </span>
                     ) : status?.lastSyncedAt ? (
-                      <span>
-                        已入库 {count} 条 · 更新于{' '}
+                      <span>{t('settings.alreadyInStock')}{' '}{count}{' '}{t('settings.articleUpdatedOn')}{' '}
                         {new Date(status.lastSyncedAt).toLocaleTimeString('zh-CN', {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
                       </span>
                     ) : s.networkMode === 'global' ? (
-                      <span>等待首次全球同步</span>
+                      <span>{t('settings.waitingForTheFirstGlobal')}</span>
                     ) : (
-                      <span>当前处于纯国内直连，切换至全球全源后同步</span>
+                      <span>{t('settings.currentlyItIsPurelyDomestic')}</span>
                     )}
                   </div>
                 </div>
@@ -239,17 +229,17 @@ export function AdapterCatalogPanel({
                       disabled={!enabled || isSyncingOne || syncingAll}
                       icon={<RefreshCw size={12} className={isSyncingOne ? 'animate-spin' : undefined} />}
                       onClick={() => onSyncAdapter(adapter.id)}
-                      aria-label={`单源刷新 ${adapter.label}`}
+                      aria-label={t('settings.singleSourceRefresh', { label: adapter.label })}
                     >
-                      {isSyncingOne ? '刷新中' : '刷新'}
+                      {isSyncingOne ? t('settings.refreshing') : t('settings.refresh')}
                     </EditorialButton>
                   )}
                   {onProbe && (
                     <EditorialButton variant="ghost" size="sm" disabled={probing}
-                      aria-label={'测速 ' + adapter.label} onClick={() => onProbe(adapter.id)}>测速</EditorialButton>
+                      aria-label={t('settings.speedTest') + adapter.label} onClick={() => onProbe(adapter.id)}>{t('settings.speedTest2')}</EditorialButton>
                   )}
                   <EditorialToggle
-                    ariaLabel={`启用 ${adapter.label}`}
+                    ariaLabel={t('settings.enable3', { label: adapter.label })}
                     checked={enabled}
                     onChange={(v) => toggleAdapter(adapter.id, v)}
                   />

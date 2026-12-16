@@ -12,6 +12,7 @@ import { openExternalUrl } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 type ContrastDrawerProps = {
   cluster: TopicCluster
@@ -34,6 +35,7 @@ export function ContrastDrawer({
   onOpenTranslationSettings,
   onToast,
 }: ContrastDrawerProps) {
+  const { t } = useI18n()
   const drawerRef = useRef<HTMLElement>(null)
   useDialogFocus(drawerRef, onClose)
 
@@ -50,7 +52,7 @@ export function ContrastDrawer({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`中外温差对照：${cluster.headline}`}
+      aria-label={t('modals.comparisonOfTemperatureDifferencesBetween', { headline: cluster.headline })}
     >
       <aside
         ref={drawerRef}
@@ -67,7 +69,7 @@ export function ContrastDrawer({
                 {theme.label}
               </span>
               <span aria-hidden>·</span>
-              <span>跨平台双语对照</span>
+              <span>{t('modals.crossPlatformBilingualComparison')}</span>
             </div>
             <h2 className="font-editorial gn-section-title mt-1.5 font-semibold tracking-[-0.02em] text-[var(--ink)]">
               {cluster.headline}
@@ -76,7 +78,7 @@ export function ContrastDrawer({
           <button
             type="button"
             data-autofocus
-            aria-label="关闭双语对照"
+            aria-label={t('modals.turnOffBilingualComparison')}
             onClick={onClose}
             className="gn-icon-btn size-8"
           >
@@ -85,7 +87,7 @@ export function ContrastDrawer({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--paper)] px-7 py-2.5">
-          <span className="gn-meta text-[var(--ink-subtle)]">外语阅读与对照控制</span>
+          <span className="gn-meta text-[var(--ink-subtle)]">{t('modals.foreignLanguageReadingAndControl')}</span>
           <TranslationToolbar
             cluster={cluster}
             settings={settings}
@@ -99,7 +101,7 @@ export function ContrastDrawer({
           <section className="gn-panel p-4">
             <div className="flex flex-wrap items-center gap-6">
               <div className="shrink-0">
-                <span className="gn-meta block font-medium text-[var(--ink-subtle)]">中外温差</span>
+                <span className="gn-meta block font-medium text-[var(--ink-subtle)]">{t('common.temperatureDifferenceBetweenInsideAnd')}</span>
                 <div className="mt-1 flex items-baseline gap-1 tabular-nums">
                   <strong className="text-[34px] font-bold leading-none tracking-[-0.03em] text-[var(--accent)]">
                     {cluster.temperatureGapScore}
@@ -118,12 +120,10 @@ export function ContrastDrawer({
 
             <div className="mt-4 border-t border-[var(--rule)] pt-3.5">
               <div className="gn-caption flex items-center justify-between text-[var(--ink-muted)] tabular-nums">
-                <span>
-                  中文声量 <strong className="text-[var(--ink)]">{formatShare(metrics.cnSharePct)}</strong> ·{' '}
+                <span>{t('common.chineseVolume')}{' '}<strong className="text-[var(--ink)]">{formatShare(metrics.cnSharePct)}</strong> ·{' '}
                   {metrics.cnSentimentLabel}
                 </span>
-                <span>
-                  英文声量 <strong className="text-[var(--ink)]">{formatShare(metrics.enSharePct)}</strong> ·{' '}
+                <span>{t('common.englishVolume')}{' '}<strong className="text-[var(--ink)]">{formatShare(metrics.enSharePct)}</strong> ·{' '}
                   {metrics.enSentimentLabel}
                 </span>
               </div>
@@ -147,7 +147,7 @@ export function ContrastDrawer({
             <PlatformColumn
               clusterId={cluster.id}
               clusterHeadline={cluster.headline}
-              title="中文平台"
+              title={t('modals.chinesePlatform')}
               region="cn"
               stances={cluster.cnStances}
               settings={settings}
@@ -157,7 +157,7 @@ export function ContrastDrawer({
             <PlatformColumn
               clusterId={cluster.id}
               clusterHeadline={cluster.headline}
-              title="英文平台"
+              title={t('modals.englishPlatform')}
               region="en"
               stances={cluster.enStances}
               settings={settings}
@@ -168,16 +168,14 @@ export function ContrastDrawer({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-subtle)]/75 px-7 py-4">
-          <span className="gn-meta text-[var(--ink-subtle)]">所有引述均来自编号信源，点击可查看原文</span>
+          <span className="gn-meta text-[var(--ink-subtle)]">{t('modals.allQuotesAreFromNumbered')}</span>
           <div className="flex items-center gap-2.5">
             <EditorialButton
               variant="secondary"
               size="md"
               icon={<Layers3 size={14} />}
               onClick={() => onSwarm(cluster.id)}
-            >
-              进入趋势推演
-            </EditorialButton>
+            >{t('modals.enterTrendDeduction')}</EditorialButton>
             <GlassButton
               size="sm"
               material="tinted"
@@ -186,9 +184,7 @@ export function ContrastDrawer({
               iconPosition="start"
               onClick={() => onDebate(cluster.id)}
               className="bg-[var(--accent)] text-[var(--surface)]"
-            >
-              进入多方研判
-            </GlassButton>
+            >{t('modals.enterIntoMultiPartyResearch')}</GlassButton>
           </div>
         </div>
       </aside>
@@ -215,6 +211,7 @@ function PlatformColumn({
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
 }) {
+  const { t } = useI18n()
   const isCn = region === 'cn'
 
   return (
@@ -237,8 +234,7 @@ function PlatformColumn({
             <article key={`${region}-${stance.sourceLabel ?? stance.platform}`} className="py-3.5 first:pt-0">
               <div className="gn-meta flex items-center justify-between gap-2">
                 <PlatformBadge platform={stance.platform} label={stance.sourceLabel} size="sm" />
-                <span className="text-[var(--ink-subtle)] tabular-nums">
-                  声量 {Math.round(stance.heatShare)}% · 情绪{' '}
+                <span className="text-[var(--ink-subtle)] tabular-nums">{t('modals.volume')}{' '}{Math.round(stance.heatShare)}{t('modals.mood')}{' '}
                   <strong
                     className={cn(
                       clamped >= 0.08
@@ -289,7 +285,7 @@ function PlatformColumn({
                     </div>
                     <button
                       type="button"
-                      aria-label={`查看信源 ${quote.sourceId} 原文`}
+                      aria-label={t('modals.viewSourceOriginalText', { sourceId: quote.sourceId })}
                       onClick={() => void openExternalUrl(quote.url)}
                       className="gn-icon-btn mt-0.5 size-7 shrink-0 text-[var(--ink-subtle)] hover:text-[var(--accent)]"
                     >

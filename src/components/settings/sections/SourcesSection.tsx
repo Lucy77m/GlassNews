@@ -79,10 +79,10 @@ export function SourcesSection({
   ): string | null => {
     const label = rawLabel.trim().slice(0, 48)
     const url = rawUrl.trim()
-    if (s[field].length >= 80) return '每个预设包最多 80 个媒体'
-    if (!label) return '请填写媒体名称'
-    if (!isValidHttpUrl(url)) return '请输入合法的 http:// 或 https:// RSS 地址'
-    if (s[field].some((item) => item.url === url)) return '该官方 RSS 预设已存在'
+    if (s[field].length >= 80) return t('settings.upTo80MediaPer')
+    if (!label) return t('settings.pleaseFillInTheMedia')
+    if (!isValidHttpUrl(url)) return t('settings.pleaseEnterAValidHttp3')
+    if (s[field].some((item) => item.url === url)) return t('settings.thisOfficialRssPresetAlready')
     updateSettings((prev) => ({
       ...prev,
       sources: {
@@ -137,14 +137,12 @@ export function SourcesSection({
       <div className="gn-caption flex items-start gap-2.5 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3 leading-[1.6] text-[var(--ink-muted)]">
         <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
         <div>
-          <strong className="font-semibold text-[var(--ink)]">双网络模式 · 零密钥可用：</strong>
-          默认启用 {enabledCnAdapterCount} 个国内直连核心源（共 {CN_ADAPTER_CATALOG.length} 个已验证）；切换至「全球全源」后自动叠加 Hacker News、GitHub Trending、Anthropic News、Product Hunt 与海外官方 RSS 并自动识别中英同题温差。不内建微博/X 登录墙爬虫，X 可通过下方外部 RSSHub 地址或常用路由模板拼装。
-        </div>
+          <strong className="font-semibold text-[var(--ink)]">{t('settings.dualNetworkModeZeroKeys')}</strong>{t('settings.enabledByDefault')}{' '}{enabledCnAdapterCount}{' '}{t('settings.domesticDirectlyConnectedCoreSources')}{' '}{CN_ADAPTER_CATALOG.length}{' '}{t('settings.verifiedAfterSwitchingToGlobal')}</div>
       </div>
 
       <GitHubPatSettings />
-      <div role="group" aria-label="信源分类分布" className="flex flex-wrap gap-2">
-        <span className="gn-meta py-1">已启用 / 总数</span>
+      <div role="group" aria-label={t('settings.sourceClassificationDistribution')} className="flex flex-wrap gap-2">
+        <span className="gn-meta py-1">{t('settings.enabledTotal')}</span>
         {(Object.keys(CATEGORY_LABELS) as TopicCategory[]).map(id => {
           const rows = distribution.filter(row => id === 'all' || row.category === id)
           return <button key={id} aria-pressed={category === id} onClick={() => setCategory(id)}
@@ -153,18 +151,16 @@ export function SourcesSection({
           </button>
         })}
       </div>
-      <section aria-label="网络模式">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          网络模式与访问策略
-        </h2>
+      <section aria-label={t('settings.networkMode')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.networkModeAndAccessPolicy')}</h2>
 
         <div>
           <SettingRow
-            label="当前网络模式"
+            label={t('settings.currentNetworkMode')}
             description={
               s.networkMode === 'cn-direct'
-                ? `纯国内直连：无需代理，当前启用 ${enabledCnAdapterCount} 个国内公开源，稳定低延迟。`
-                : '全球全源模式：并发拉取国内源、Hacker News / GitHub Trending / Anthropic / Product Hunt 及海外官方公开 RSS，并自动识别中英同题温差。'
+                ? t('settings.pureDomesticDirectConnectionNo', { enabledCnAdapterCount })
+                : t('settings.globalAllSourceModeConcurrently')
             }
             modified={s.networkMode !== ds.networkMode}
             onReset={() => {
@@ -179,7 +175,7 @@ export function SourcesSection({
             }}
           >
             <SegmentedControl<NetworkMode>
-              ariaLabel="网络模式"
+              ariaLabel={t('settings.networkMode')}
               value={s.networkMode}
               onChange={(networkMode) => {
                 if (onSwitchNetworkMode) {
@@ -192,8 +188,8 @@ export function SourcesSection({
                 }
               }}
               options={[
-                { value: 'cn-direct', label: '纯国内直连' },
-                { value: 'global', label: '全球全源' },
+                { value: 'cn-direct', label: t('settings.pureDomesticDirectConnection') },
+                { value: 'global', label: t('settings.globalSource') },
               ]}
             />
           </SettingRow>
@@ -224,10 +220,10 @@ export function SourcesSection({
         onSyncAdapter={onSyncAdapter} onSwitchNetworkMode={onSwitchNetworkMode} probing={probing}
         onProbe={canProbe ? (adapterId) => void runProbe({ scope: 'single', targetType: 'adapter', adapterId }) : undefined} />
       <RssPresetPanel
-        ariaLabel="国内精选与 AI 官方 RSS 预设"
-        title="国内精选与 AI 官方 RSS 预设（国内直连同步）"
-        emptyHint="已清空国内精选 RSS 预设，可随时点击右上角「恢复默认预设」。"
-        namePlaceholder="媒体名称，如：爱范儿"
+        ariaLabel={t('settings.domesticSelectionAndAiOfficial')}
+        title={t('settings.domesticSelectionAndAiOfficial2')}
+        emptyHint={t('settings.theDomesticSelectedRssDefaults')}
+        namePlaceholder={t('settings.mediaNameSuchAsAi')}
         presets={s.cnRssPresets.filter(p => category === 'all' || p.category === category)}
         syncStatuses={syncStatuses}
         onProbe={onProbeFeed}
@@ -239,10 +235,10 @@ export function SourcesSection({
       />
 
       <RssPresetPanel
-        ariaLabel="海外主流官方公开 RSS 预设"
-        title="海外与全球 AI 官方 RSS 预设（全球模式同步）"
-        emptyHint="已清空海外官方 RSS 预设，可随时点击右上角「恢复默认预设」。"
-        namePlaceholder="媒体名称，如：OpenAI News"
+        ariaLabel={t('settings.overseasMainstreamOfficialPublicRss')}
+        title={t('settings.overseasAndGlobalAiOfficial')}
+        emptyHint={t('settings.theOverseasOfficialRssDefaults')}
+        namePlaceholder={t('settings.mediaNameSuchAsOpenai')}
         presets={s.globalRssPresets.filter(p => category === 'all' || p.category === category)}
         syncStatuses={syncStatuses}
         onProbe={onProbeFeed}

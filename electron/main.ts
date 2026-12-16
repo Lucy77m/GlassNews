@@ -20,6 +20,7 @@ import { installRendererCsp } from './renderer-csp'
 import { isPortableBuild } from './release-config'
 import { applyWindowsWindowAppDetails, cleanupStaleTempStartMenuShortcut, resolveWindowsAppUserModelId } from './windows-shell'
 import { installMacApplicationMenu } from './app-menu'
+import { mainT } from './i18n-main'
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
@@ -168,8 +169,8 @@ function createMainWindow(storedSettings?: unknown) {
         void writeStoredSettings(updated).catch(() => {})
         if (Notification.isSupported()) {
           const hint = new Notification({
-            title: 'GlassNews 已最小化到托盘',
-            body: '后台定时同步仍会继续运行，点击托盘图标可随时恢复窗口。',
+            title: mainT('notify.trayHintTitle', current),
+            body: mainT('notify.trayHintBody', current),
           })
           hint.on('click', () => showAndFocusMainWindow())
           hint.show()

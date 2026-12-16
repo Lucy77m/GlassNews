@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Copy, Highlighter, Trash2 } from 'lucide-rea
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
 import { formatRelativeTimeZh } from '@/lib/format'
 import { HIGHLIGHT_COLOR_LABELS } from '@/lib/highlight-anchor'
+import { useI18n } from '@/i18n/useI18n'
 
 const COLORS: HighlightColor[] = ['amber', 'pine', 'vermilion']
 
@@ -21,6 +22,7 @@ export function ArticleNotesPanel({
   onCopyCitation,
   onDelete,
 }: ArticleNotesPanelProps) {
+  const { t } = useI18n()
   const [expanded, setExpanded] = useState(true)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draftNote, setDraftNote] = useState('')
@@ -35,7 +37,7 @@ export function ArticleNotesPanel({
 
   return (
     <section
-      aria-label="本文摘录与笔记"
+      aria-label={t('common.excerptsAndNotesFromThis')}
       data-article-notes-panel=""
       className="mt-8 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] px-4 py-3.5"
     >
@@ -46,12 +48,11 @@ export function ArticleNotesPanel({
         onClick={() => setExpanded((prev) => !prev)}
       >
         <span className="inline-flex items-center gap-1.5 gn-caption font-semibold text-[var(--ink)]">
-          <Highlighter size={14} aria-hidden className="text-[var(--amber)]" />
-          本文摘录与笔记 ({highlights.length})
+          <Highlighter size={14} aria-hidden className="text-[var(--amber)]" />{t('common.excerptsAndNotesFromThis2')}{highlights.length})
         </span>
         <span className="gn-meta inline-flex items-center gap-1 text-[var(--ink-subtle)]">
           {expanded ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
-          {expanded ? '收起' : '展开'}
+          {expanded ? t('shell.collapse') : t('shell.expand')}
         </span>
       </button>
 
@@ -67,7 +68,7 @@ export function ArticleNotesPanel({
                     className="gn-notes-quote text-left"
                     data-color={hl.color}
                     onClick={() => onJumpTo(hl)}
-                    title="定位到原文高亮位置"
+                    title={t('common.locateTheHighlightedPositionOf')}
                   >
                     {hl.quoteText}
                   </button>
@@ -76,8 +77,8 @@ export function ArticleNotesPanel({
                       <button
                         key={color}
                         type="button"
-                        aria-label={`改为${HIGHLIGHT_COLOR_LABELS[color]}`}
-                        title={`改为${HIGHLIGHT_COLOR_LABELS[color]}`}
+                        aria-label={t('common.changeTo', { color: HIGHLIGHT_COLOR_LABELS[color] })}
+                        title={t('common.changeTo', { color: HIGHLIGHT_COLOR_LABELS[color] })}
                         aria-pressed={hl.color === color}
                         className="gn-highlight-swatch gn-highlight-swatch-sm"
                         data-color={color}
@@ -87,8 +88,8 @@ export function ArticleNotesPanel({
                     <button
                       type="button"
                       className="gn-reader-mini-btn"
-                      aria-label="复制引文"
-                      title="复制带出处引文"
+                      aria-label={t('common.copyCitation')}
+                      title={t('common.copyWithCitation')}
                       onClick={() => onCopyCitation(hl)}
                     >
                       <Copy size={12} aria-hidden />
@@ -96,8 +97,8 @@ export function ArticleNotesPanel({
                     <button
                       type="button"
                       className="gn-reader-mini-btn text-[var(--vermilion)]"
-                      aria-label="删除摘录"
-                      title="删除摘录"
+                      aria-label={t('common.deleteExcerpt')}
+                      title={t('common.deleteExcerpt')}
                       onClick={() => onDelete(hl.id)}
                     >
                       <Trash2 size={12} aria-hidden />
@@ -108,12 +109,12 @@ export function ArticleNotesPanel({
                 {isEditing ? (
                   <div className="mt-2 space-y-1.5">
                     <textarea
-                      aria-label="编辑摘录批注"
+                      aria-label={t('common.editExcerptAnnotations')}
                       value={draftNote}
                       onChange={(event) => setDraftNote(event.target.value)}
                       rows={2}
                       maxLength={4000}
-                      placeholder="输入批注…"
+                      placeholder={t('common.enterComment')}
                       className="gn-reader-note-input"
                       autoFocus
                     />
@@ -122,9 +123,7 @@ export function ArticleNotesPanel({
                         type="button"
                         className="gn-reader-mini-btn"
                         onClick={() => setEditingId(null)}
-                      >
-                        取消
-                      </button>
+                      >{t('common.cancel')}</button>
                       <button
                         type="button"
                         className="gn-reader-mini-btn gn-reader-mini-btn-primary"
@@ -132,9 +131,7 @@ export function ArticleNotesPanel({
                           onUpdate(hl.id, { note: draftNote })
                           setEditingId(null)
                         }}
-                      >
-                        保存
-                      </button>
+                      >{t('common.save')}</button>
                     </div>
                   </div>
                 ) : (
@@ -154,7 +151,7 @@ export function ArticleNotesPanel({
                         setDraftNote(hl.note)
                       }}
                     >
-                      {hl.note ? '编辑批注' : '添加批注'}
+                      {hl.note ? t('common.editComments') : t('common.addComments')}
                     </button>
                   </div>
                 )}

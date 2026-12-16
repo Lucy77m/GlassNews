@@ -15,6 +15,8 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { getPlatformAdapter } from '@/platform'
 import { RuleEditorModal } from './RuleEditorModal'
 import { WebhookChannelModal } from './WebhookChannelModal'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 interface AutomationDesktopApi {
   automationListDeliveries?: (limit?: number) => Promise<WebhookDeliveryRecord[]>
@@ -31,29 +33,29 @@ function emptyAutomation(): AutomationSettings {
 function summarizeRule(rule: AutomationRule): string {
   const cond = rule.conditions ?? emptyRuleConditions()
   const parts: string[] = []
-  if (cond.keywords.length) parts.push(`关键词：${cond.keywords.join('、')}`)
-  if (cond.excludeKeywords.length) parts.push(`排除：${cond.excludeKeywords.join('、')}`)
-  if (cond.categories.length) parts.push(`分类：${cond.categories.join('、')}`)
-  if (cond.platforms.length) parts.push(`平台：${cond.platforms.join('、')}`)
-  if (cond.minHeatIndex != null) parts.push(`热度 ≥ ${cond.minHeatIndex}`)
-  if (cond.minPlatformCount != null) parts.push(`平台数 ≥ ${cond.minPlatformCount}`)
-  if (cond.minTempGap != null) parts.push(`温差 ≥ ${cond.minTempGap}`)
-  if (cond.lifecycleStates.length) parts.push(`状态：${cond.lifecycleStates.join('、')}`)
-  return parts.join(' · ') || '无条件（不会命中）'
+  if (cond.keywords.length) parts.push(tr('settings.keywords', { v0: cond.keywords.join('、') }))
+  if (cond.excludeKeywords.length) parts.push(tr('settings.exclude', { v0: cond.excludeKeywords.join('、') }))
+  if (cond.categories.length) parts.push(tr('settings.category', { v0: cond.categories.join('、') }))
+  if (cond.platforms.length) parts.push(tr('settings.platform', { v0: cond.platforms.join('、') }))
+  if (cond.minHeatIndex != null) parts.push(tr('settings.heat', { minHeatIndex: cond.minHeatIndex }))
+  if (cond.minPlatformCount != null) parts.push(tr('settings.numberOfPlatforms', { minPlatformCount: cond.minPlatformCount }))
+  if (cond.minTempGap != null) parts.push(tr('settings.temperatureDifference', { minTempGap: cond.minTempGap }))
+  if (cond.lifecycleStates.length) parts.push(tr('settings.status', { v0: cond.lifecycleStates.join('、') }))
+  return parts.join(' · ') || tr('settings.unconditionalWillNotHit')
 }
 
 function summarizeActions(rule: AutomationRule): string {
   const act = rule.actions ?? emptyRuleActions()
   const parts: string[] = []
-  if (act.routeToChannel) parts.push('智能频道')
-  if (act.promotedToSidebar) parts.push('钉侧栏')
-  if (act.pinBoost) parts.push('置顶加亮')
-  if (act.mute) parts.push('静默屏蔽')
-  if (act.autoBookmark) parts.push('自动收藏')
-  if (act.autoOfflineCache) parts.push('自动离线正文')
-  if (act.desktopNotify) parts.push('桌面提醒')
-  if (act.webhookChannelIds.length) parts.push(`推送 ${act.webhookChannelIds.length} 渠道`)
-  return parts.join(' · ') || '无动作'
+  if (act.routeToChannel) parts.push(tr('settings.smartChannel'))
+  if (act.promotedToSidebar) parts.push(tr('settings.nailSidebar'))
+  if (act.pinBoost) parts.push(tr('settings.highlight'))
+  if (act.mute) parts.push(tr('settings.silentBlocking'))
+  if (act.autoBookmark) parts.push(tr('settings.automaticCollection'))
+  if (act.autoOfflineCache) parts.push(tr('settings.automaticOfflineText'))
+  if (act.desktopNotify) parts.push(tr('settings.desktopReminder'))
+  if (act.webhookChannelIds.length) parts.push(tr('settings.pushChannels', { length: act.webhookChannelIds.length }))
+  return parts.join(' · ') || tr('settings.noAction')
 }
 
 function newRule(): AutomationRule {
@@ -90,6 +92,7 @@ export function AutomationPushSection({
   settings: SettingsV1
   onToast?: (message: string) => void
 }) {
+  const { t } = useI18n()
   const automation = settings.automation ?? emptyAutomation()
   const desktop = getPlatformAdapter().desktop as AutomationDesktopApi | undefined
   const [ruleModal, setRuleModal] = useState<{ rule: AutomationRule; isNew: boolean } | null>(null)
@@ -123,13 +126,13 @@ export function AutomationPushSection({
         rules: current.rules.map((rule) =>
           rule.id === existing.id ? { ...rule, enabled: !rule.enabled, updatedAt: new Date().toISOString() } : rule),
       }))
-      onToast?.(existing.enabled ? '已停用内置模板规则' : '已启用内置模板规则')
+      onToast?.(existing.enabled ? t('settings.builtInTemplateRulesDisabled') : t('settings.builtInTemplateRulesEnabled'))
       return
     }
     const created = createRuleFromTemplate(templateId)
     if (!created) return
     patchAutomation((current) => ({ ...current, rules: [...current.rules, created] }))
-    onToast?.('已添加内置模板规则')
+    onToast?.(t('settings.builtInTemplateRulesAdded'))
   }
 
   const saveRule = (rule: AutomationRule) => {
@@ -139,12 +142,12 @@ export function AutomationPushSection({
       rules: isNew ? [...current.rules, rule] : current.rules.map((item) => item.id === rule.id ? rule : item),
     }))
     setRuleModal(null)
-    onToast?.('规则已保存')
+    onToast?.(t('settings.ruleSaved'))
   }
 
   const deleteRule = (id: string) => {
     patchAutomation((current) => ({ ...current, rules: current.rules.filter((rule) => rule.id !== id) }))
-    onToast?.('规则已删除')
+    onToast?.(t('settings.ruleDeleted'))
   }
 
   const saveChannel = async (meta: WebhookChannelMeta, secret?: WebhookSecretPayload): Promise<boolean> => {
@@ -152,18 +155,18 @@ export function AutomationPushSection({
     if (secret) {
       const api = desktop?.automationSaveWebhookSecret
       if (!api) {
-        onToast?.('仅桌面端支持加密凭据存储')
+        onToast?.(t('settings.encryptedCredentialStorageIsOnly'))
         return false
       }
       try {
         const result = await api(meta.id, secret)
         if (!result?.ok) {
-          onToast?.(result?.error ?? '保存推送凭据失败')
+          onToast?.(result?.error ?? t('settings.failedToSavePushCredentials'))
           return false
         }
         nextMeta = { ...meta, hasSecretConfigured: true, maskedEndpoint: result.maskedEndpoint }
       } catch {
-        onToast?.('保存推送凭据失败')
+        onToast?.(t('settings.failedToSavePushCredentials'))
         return false
       }
     }
@@ -175,7 +178,7 @@ export function AutomationPushSection({
         : current.webhooks.map((item) => item.id === nextMeta.id ? nextMeta : item),
     }))
     setChannelModal(null)
-    onToast?.('推送渠道已保存')
+    onToast?.(t('settings.pushChannelHasBeenSaved'))
     return true
   }
 
@@ -186,21 +189,21 @@ export function AutomationPushSection({
     } catch {
       // 忽略清理失败
     }
-    onToast?.('推送渠道已删除')
+    onToast?.(t('settings.pushChannelHasBeenDeleted'))
     void refreshDeliveries()
   }
 
   const testChannel = async (channel: WebhookChannelMeta) => {
     if (!desktop?.automationTestWebhook) {
-      onToast?.('仅桌面端支持测试推送')
+      onToast?.(t('settings.onlyDesktopVersionSupportsTest'))
       return
     }
     setBusyChannelId(channel.id)
     try {
       const result = await desktop.automationTestWebhook(channel.id)
-      onToast?.(result?.ok ? `测试推送已发送：${channel.name}` : `测试推送失败：${result?.error ?? '未知错误'}`)
+      onToast?.(result?.ok ? t('settings.testPushSent', { name: channel.name }) : t('settings.testPushFailed', { v0: result?.error ?? t('settings.unknownError') }))
     } catch {
-      onToast?.('测试推送失败')
+      onToast?.(t('settings.testPushFailed2'))
     } finally {
       setBusyChannelId(null)
       void refreshDeliveries()
@@ -209,15 +212,15 @@ export function AutomationPushSection({
 
   const runRulesNow = async () => {
     if (!desktop?.automationRunRulesNow) {
-      onToast?.('仅桌面端支持立即运行规则')
+      onToast?.(t('settings.onlyDesktopSupportsRunningRules'))
       return
     }
     setRunning(true)
     try {
       const result = await desktop.automationRunRulesNow()
-      onToast?.(`规则评估完成：新命中 ${result?.newMatchCount ?? 0} 条，命中规则 ${result?.matchedRuleIds?.length ?? 0} 条`)
+      onToast?.(t('settings.ruleEvaluationCompletedNewHits', { v0: result?.newMatchCount ?? 0, v1: result?.matchedRuleIds?.length ?? 0 }))
     } catch {
-      onToast?.('规则评估失败')
+      onToast?.(t('settings.ruleEvaluationFailed'))
     } finally {
       setRunning(false)
       void refreshDeliveries()
@@ -227,16 +230,14 @@ export function AutomationPushSection({
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">规则与推送</h2>
-        <p className="gn-body text-[var(--ink-muted)]">
-          If-Then 自动化规则与 9 通道 Webhook 推送，100% 本地零 API Key 运行；完整地址与签名密钥只存入系统安全存储。
-        </p>
+        <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('section.automation')}</h2>
+        <p className="gn-body text-[var(--ink-muted)]">{t('settings.ifThenAutomatedRulesAnd')}</p>
       </header>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="gn-caption font-semibold text-[var(--ink)]">内置模板</h3>
-          <span className="gn-meta text-[var(--ink-subtle)]">一键启停，可继续编辑条件与动作</span>
+          <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.builtInTemplates')}</h3>
+          <span className="gn-meta text-[var(--ink-subtle)]">{t('settings.startAndStopWithOne')}</span>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           {BUILTIN_RULE_TEMPLATES.map((template) => {
@@ -253,7 +254,7 @@ export function AutomationPushSection({
                     size="sm"
                     onClick={() => toggleTemplate(template.id)}
                   >
-                    {existing ? (existing.enabled ? '已启用 · 停用' : '启用') : '启用模板'}
+                    {existing ? (existing.enabled ? t('settings.enabledDisabled') : t('settings.enable')) : t('settings.enableTemplate')}
                   </EditorialButton>
                 </div>
               </div>
@@ -264,26 +265,22 @@ export function AutomationPushSection({
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="gn-caption font-semibold text-[var(--ink)]">自动化规则</h3>
+          <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.automationRules')}</h3>
           <div className="flex items-center gap-2">
             <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={13} />} onClick={() => void runRulesNow()} disabled={running}>
-              {running ? '评估中…' : '立即运行规则'}
+              {running ? t('settings.underEvaluation') : t('settings.runRulesNow')}
             </EditorialButton>
             <EditorialButton variant="primary" size="sm" icon={<Plus size={13} />}
-              onClick={() => setRuleModal({ rule: newRule(), isNew: true })}>
-              新建规则
-            </EditorialButton>
+              onClick={() => setRuleModal({ rule: newRule(), isNew: true })}>{t('settings.newRule')}</EditorialButton>
           </div>
         </div>
         {automation.rules.length === 0 ? (
-          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">
-            尚未创建自动化规则。可从上方模板一键启用，或新建 If-Then 规则。
-          </p>
+          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.noAutomationRulesHaveBeen')}</p>
         ) : (
           <ul className="divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)]">
             {automation.rules.map((rule) => (
               <li key={rule.id} className="flex items-start gap-3 p-3">
-                <input type="checkbox" checked={rule.enabled} aria-label={`启用 ${rule.name}`}
+                <input type="checkbox" checked={rule.enabled} aria-label={t('settings.enable2', { name: rule.name })}
                   onChange={() => patchAutomation((current) => ({
                     ...current,
                     rules: current.rules.map((item) => item.id === rule.id
@@ -291,12 +288,12 @@ export function AutomationPushSection({
                   }))} className="mt-1" />
                 <div className="min-w-0 flex-1">
                   <div className="gn-caption font-semibold text-[var(--ink)]">{rule.name}</div>
-                  <div className="gn-meta mt-1 text-[var(--ink-muted)]">条件：{summarizeRule(rule)}</div>
-                  <div className="gn-meta mt-0.5 text-[var(--ink-subtle)]">动作：{summarizeActions(rule)}</div>
+                  <div className="gn-meta mt-1 text-[var(--ink-muted)]">{t('settings.condition')}{summarizeRule(rule)}</div>
+                  <div className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('settings.action')}{summarizeActions(rule)}</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <EditorialButton variant="ghost" size="sm" onClick={() => setRuleModal({ rule, isNew: false })}>编辑</EditorialButton>
-                  <EditorialButton variant="ghost" size="sm" onClick={() => deleteRule(rule.id)}>删除</EditorialButton>
+                  <EditorialButton variant="ghost" size="sm" onClick={() => setRuleModal({ rule, isNew: false })}>{t('settings.edit')}</EditorialButton>
+                  <EditorialButton variant="ghost" size="sm" onClick={() => deleteRule(rule.id)}>{t('settings.delete')}</EditorialButton>
                 </div>
               </li>
             ))}
@@ -306,16 +303,12 @@ export function AutomationPushSection({
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="gn-caption font-semibold text-[var(--ink)]">Webhook 推送渠道（9 通道）</h3>
+          <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.webhookPushChannels9Channels')}</h3>
           <EditorialButton variant="primary" size="sm" icon={<Plus size={13} />}
-            onClick={() => setChannelModal({ channel: newChannel(), isNew: true })}>
-            添加推送渠道
-          </EditorialButton>
+            onClick={() => setChannelModal({ channel: newChannel(), isNew: true })}>{t('settings.addPushChannel')}</EditorialButton>
         </div>
         {automation.webhooks.length === 0 ? (
-          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">
-            尚未配置推送渠道。支持飞书、钉钉、企业微信、Telegram、Bark、ntfy、Discord、Slack 与通用 Webhook。
-          </p>
+          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thePushChannelHasNot')}</p>
         ) : (
           <ul className="divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)]">
             {automation.webhooks.map((channel) => (
@@ -324,24 +317,24 @@ export function AutomationPushSection({
                   <div className="gn-caption font-semibold text-[var(--ink)]">
                     {channel.name}
                     <span className="gn-meta ml-2 font-normal text-[var(--ink-subtle)]">{channel.type}</span>
-                    {!channel.enabled && <span className="gn-meta ml-2 text-[var(--ink-subtle)]">已停用</span>}
+                    {!channel.enabled && <span className="gn-meta ml-2 text-[var(--ink-subtle)]">{t('settings.deactivated')}</span>}
                   </div>
                   <div className="gn-meta mt-1 text-[var(--ink-muted)]">
                     {channel.hasSecretConfigured
-                      ? `凭据已加密 · ${channel.maskedEndpoint ?? '已配置'}`
-                      : '尚未配置加密凭据'}
-                    {' · '}静默：{channel.quietHoursMode === 'global' ? '跟随全局' : channel.quietHoursMode === 'custom' ? '自定义' : '关闭'}
+                      ? t('settings.credentialsAreEncrypted', { v0: channel.maskedEndpoint ?? t('settings.configured') })
+                      : t('settings.encryptionCredentialsHaveNotBeen')}
+                    {' · '}{t('settings.silence')}{channel.quietHoursMode === 'global' ? t('settings.followTheBigPicture') : channel.quietHoursMode === 'custom' ? t('common.customize') : t('common.close')}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <EditorialButton variant="ghost" size="sm" icon={<Send size={13} />}
                     disabled={busyChannelId === channel.id}
                     onClick={() => void testChannel(channel)}>
-                    {busyChannelId === channel.id ? '发送中…' : '测试推送'}
+                    {busyChannelId === channel.id ? t('settings.sending') : t('settings.testPush')}
                   </EditorialButton>
                   <EditorialButton variant="ghost" size="sm"
-                    onClick={() => setChannelModal({ channel, isNew: false })}>编辑</EditorialButton>
-                  <EditorialButton variant="ghost" size="sm" onClick={() => void deleteChannel(channel)}>删除</EditorialButton>
+                    onClick={() => setChannelModal({ channel, isNew: false })}>{t('settings.edit')}</EditorialButton>
+                  <EditorialButton variant="ghost" size="sm" onClick={() => void deleteChannel(channel)}>{t('settings.delete')}</EditorialButton>
                 </div>
               </li>
             ))}
@@ -351,25 +344,21 @@ export function AutomationPushSection({
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="gn-caption font-semibold text-[var(--ink)]">最近投递日志（50 条）</h3>
-          <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={13} />} onClick={() => void refreshDeliveries()}>
-            刷新日志
-          </EditorialButton>
+          <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.recentDeliveryLogs50Items')}</h3>
+          <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={13} />} onClick={() => void refreshDeliveries()}>{t('settings.refreshLog')}</EditorialButton>
         </div>
         {deliveries.length === 0 ? (
-          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">
-            暂无投递记录。配置渠道后可点击「测试推送」验证连通性。
-          </p>
+          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thereIsNoDeliveryRecord')}</p>
         ) : (
           <div className="gn-scroll-fade max-h-[280px] overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)]">
             <table className="w-full border-collapse text-left">
               <thead className="sticky top-0 bg-[var(--surface-tint)]">
                 <tr className="gn-meta text-[var(--ink-muted)]">
-                  <th className="px-2 py-1.5 font-medium">时间</th>
-                  <th className="px-2 py-1.5 font-medium">渠道</th>
-                  <th className="px-2 py-1.5 font-medium">事件</th>
-                  <th className="px-2 py-1.5 font-medium">状态</th>
-                  <th className="px-2 py-1.5 font-medium">标题 / 错误</th>
+                  <th className="px-2 py-1.5 font-medium">{t('settings.time')}</th>
+                  <th className="px-2 py-1.5 font-medium">{t('settings.channel')}</th>
+                  <th className="px-2 py-1.5 font-medium">{t('settings.event')}</th>
+                  <th className="px-2 py-1.5 font-medium">{t('settings.state')}</th>
+                  <th className="px-2 py-1.5 font-medium">{t('settings.titleError')}</th>
                 </tr>
               </thead>
               <tbody>

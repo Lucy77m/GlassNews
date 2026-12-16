@@ -3,6 +3,7 @@ import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import type { SwarmBacktestPoint } from '@/contracts/swarm'
 import { computeAverageSentiment, resolveStepSnapshot } from '@/lib/swarm-engine'
 import { useContainerWidth } from '@/lib/use-container-width'
+import { useI18n } from '@/i18n/useI18n'
 
 type DualForkChartProps = {
   baseline: SwarmCohortSnapshot[]
@@ -62,6 +63,8 @@ export function DualForkChart({
   inflections = [],
   backtest = [],
 }: DualForkChartProps) {
+  const { t } = useI18n()
+  
   const gradId = `fork-diff-${useId().replace(/:/g, '')}`
   const { containerRef, width } = useContainerWidth<HTMLDivElement>(580, 300)
   const [hoverHour, setHoverHour] = useState<number | null>(null)
@@ -166,9 +169,9 @@ export function DualForkChart({
     <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)]/75 px-4 py-3.5">
       <div className="gn-meta mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="font-semibold text-[var(--ink)]">未来 72 小时群体情绪变化</h2>
+          <h2 className="font-semibold text-[var(--ink)]">{t('aiDesk.groupSentimentChangesInThe')}</h2>
           <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] tabular-nums">
-            +{currentHour}h · 均值 {formatSigned(currentSentiment)}
+            +{currentHour}{t('aiDesk.hMean')}{' '}{formatSigned(currentSentiment)}
           </span>
         </div>
         {hoverBasePt ? (
@@ -176,11 +179,10 @@ export function DualForkChart({
             data-testid="dualfork-probe-readout"
             className="flex items-center gap-2 text-[var(--ink-muted)] tabular-nums"
           >
-            <span className="font-semibold text-[var(--ink)]">预览 +{hoverBasePt.hour}h</span>
-            <span>基准 {formatSigned(hoverBasePt.val)}</span>
+            <span className="font-semibold text-[var(--ink)]">{t('aiDesk.preview')}{hoverBasePt.hour}h</span>
+            <span>{t('aiDesk.benchmark')}{' '}{formatSigned(hoverBasePt.val)}</span>
             {hoverForkPt && (
-              <span className="font-semibold text-[var(--accent)]">
-                · 新条件 {formatSigned(hoverForkPt.val)} (Δ {formatSigned(hoverForkPt.val - hoverBasePt.val)})
+              <span className="font-semibold text-[var(--accent)]">{t('aiDesk.newConditions')}{' '}{formatSigned(hoverForkPt.val)} (Δ {formatSigned(hoverForkPt.val - hoverBasePt.val)})
               </span>
             )}
           </div>
@@ -188,7 +190,7 @@ export function DualForkChart({
           <div className="flex flex-wrap items-center gap-4 text-[var(--ink-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-[1.5px] w-4 border-t border-dashed border-[var(--ink-muted)]" />
-              <span>基准趋势</span>
+              <span>{t('aiDesk.baseTrend')}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span
@@ -196,13 +198,13 @@ export function DualForkChart({
                 style={{ backgroundColor: forkPts ? 'var(--accent)' : 'var(--rule-strong)' }}
               />
               <span className={forkPts ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink-subtle)]'}>
-                {forkPts ? '新条件推演' : '未添加条件'}
+                {forkPts ? t('aiDesk.newConditionDeduction') : t('aiDesk.noConditionsAdded')}
               </span>
             </span>
             {backtest.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block size-2 rotate-45 border border-[var(--pine)] bg-[var(--pine)]/25" />
-                <span>真实观测 {backtest.length} 点</span>
+                <span>{t('aiDesk.realObservation')}{' '}{backtest.length}{' '}{t('aiDesk.point')}</span>
               </span>
             )}
           </div>
@@ -216,7 +218,7 @@ export function DualForkChart({
           viewBox={`0 0 ${width} ${height}`}
           className="block w-full cursor-crosshair overflow-visible"
           role="group"
-          aria-label="基准趋势与假设条件情绪对比曲线"
+          aria-label={t('aiDesk.baselineTrendVsHypotheticalSentiment')}
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -233,7 +235,7 @@ export function DualForkChart({
             fill="transparent"
             role="button"
             tabIndex={-1}
-            aria-label="选择当前预览时刻"
+            aria-label={t('aiDesk.selectTheCurrentPreviewMoment')}
             onClick={() => {
               if (hoverHour !== null) onSelectHour(hoverHour)
             }}
@@ -247,7 +249,7 @@ export function DualForkChart({
 
           {[
             { val: 0.5, label: '+0.5' },
-            { val: 0, label: '0.0 中性' },
+            { val: 0, label: t('aiDesk.00Neutral') },
             { val: -0.5, label: '-0.5' },
           ].map((tick) => {
             const y = toY(tick.val)
@@ -296,8 +298,7 @@ export function DualForkChart({
                 fontSize="11"
                 fill="var(--accent)"
                 className="tabular-nums"
-              >
-                分叉 +{forkStartHour}h
+              >{t('aiDesk.fork')}{forkStartHour}h
               </text>
             </g>
           )}
@@ -365,9 +366,7 @@ export function DualForkChart({
                   fontSize="10"
                   fill="var(--vermilion)"
                   className="tabular-nums"
-                >
-                  拐点
-                </text>
+                >{t('aiDesk.inflectionPoint')}</text>
               </g>
             )
           })}
@@ -396,8 +395,7 @@ export function DualForkChart({
                     fontSize="11"
                     fill="var(--pine)"
                     className="tabular-nums"
-                  >
-                    真实 +{point.hour.toFixed(1)}h {formatSigned(point.sentiment)}
+                  >{t('aiDesk.real')}{point.hour.toFixed(1)}h {formatSigned(point.sentiment)}
                   </text>
                 )}
               </g>
@@ -415,7 +413,7 @@ export function DualForkChart({
                 key={pt.hour}
                 role="button"
                 tabIndex={0}
-                aria-label={`选择 +${pt.hour} 小时节点，平均情绪 ${activeVal > 0 ? '+' : ''}${activeVal.toFixed(2)}`}
+                aria-label={t('aiDesk.selectHourNodeAverageSentiment', { hour: pt.hour, v1: activeVal > 0 ? '+' : '', v2: activeVal.toFixed(2) })}
                 aria-pressed={isCurrent}
                 onClick={(e) => {
                   e.stopPropagation()

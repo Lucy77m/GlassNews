@@ -5,6 +5,8 @@ import type { SwarmCohortSnapshot, TopicCluster, WhatIfVariable } from '@/contra
 import type { BackendSwarmRun, SwarmForkMeta, SwarmPrediction } from '@/contracts/swarm'
 import { openExternalUrl } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 export type SwarmRailTab = 'assumptions' | 'conclusion' | 'sources'
 
@@ -38,12 +40,12 @@ type SwarmRailProps = {
 const SHOCK_OPTIONS: Array<0 | 12 | 24> = [0, 12, 24]
 
 function forkConditionText(fork?: SwarmForkMeta): string {
-  if (!fork) return '未记录'
+  if (!fork) return tr('aiDesk.notRecorded')
   return (
     [
       ...(fork.conditions ?? []),
-      ...(fork.notes ?? []).map((note) => `突发事件：${note}`),
-    ].join('、') || '未附加额外条件'
+      ...(fork.notes ?? []).map((note) => tr('common.breakingEvents', { note })),
+    ].join('、') || tr('aiDesk.noAdditionalConditionsAttached')
   )
 }
 
@@ -73,17 +75,18 @@ export function SwarmRail({
   predictions,
   isFork,
 }: SwarmRailProps) {
+  const { t } = useI18n()
   return (
     <div className="flex h-full min-h-0 flex-col">
       <GlassTabs
-        aria-label="推演右栏"
+        aria-label={t('aiDesk.deductionRightColumn')}
         size="sm"
         value={tab}
         onValueChange={(value) => onTabChange(value as SwarmRailTab)}
         options={[
-          { value: 'assumptions', label: '假设与发言' },
-          { value: 'conclusion', label: '分支与结论' },
-          { value: 'sources', label: `信源依据 (${cluster.sources.length})` },
+          { value: 'assumptions', label: t('aiDesk.assumptionsAndStatements') },
+          { value: 'conclusion', label: t('aiDesk.branchesAndConclusions') },
+          { value: 'sources', label: t('aiDesk.sourceBasis', { length: cluster.sources.length }) },
         ]}
         className="mb-3 bg-[var(--segment-track)]"
         highlightClassName="bg-[var(--surface)] shadow-[var(--segment-shadow)]"
@@ -94,14 +97,10 @@ export function SwarmRail({
           <div className="space-y-4">
             <section>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">假设条件</h2>
-                <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">
-                  已选 {checkedVarIds.length + notes.length} 项
-                </span>
+                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.assumptions')}</h2>
+                <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{t('aiDesk.selected')}{' '}{checkedVarIds.length + notes.length}{' '}{t('aiDesk.item')}</span>
               </div>
-              <p className="gn-caption mt-1 text-[var(--ink-subtle)]">
-                勾选可能发生的变化或补充自定义事件，然后在底部滑动确认分叉推演。
-              </p>
+              <p className="gn-caption mt-1 text-[var(--ink-subtle)]">{t('aiDesk.checkThePossibleChangesOr')}</p>
 
               <ul className="mt-2.5 space-y-2 border-y border-[var(--rule)] py-2.5">
                 {variables.map((variable) => {
@@ -126,8 +125,7 @@ export function SwarmRail({
                             {variable.label}
                           </span>
                           {variable.impactSummary && (
-                            <span className="gn-meta block text-[var(--ink-subtle)]">
-                              预期影响：{variable.impactSummary}
+                            <span className="gn-meta block text-[var(--ink-subtle)]">{t('aiDesk.expectedImpact')}{variable.impactSummary}
                             </span>
                           )}
                         </span>
@@ -136,16 +134,14 @@ export function SwarmRail({
                   )
                 })}
                 {variables.length === 0 && (
-                  <li className="gn-caption text-[var(--ink-subtle)]">
-                    本次推演未生成预设条件，可直接补充自定义事件。
-                  </li>
+                  <li className="gn-caption text-[var(--ink-subtle)]">{t('aiDesk.thisDeductionDoesNotGenerate')}</li>
                 )}
               </ul>
 
               <div className="mt-2.5 flex items-center gap-2">
                 <input
                   type="text"
-                  aria-label="输入自定义突发事件"
+                  aria-label={t('aiDesk.enterACustomIncident')}
                   value={customInput}
                   onChange={(event) => onCustomInputChange(event.target.value)}
                   onKeyDown={(event) => {
@@ -153,7 +149,7 @@ export function SwarmRail({
                     if (event.key === 'Enter') onAddNote()
                   }}
                   disabled={forkDisabled}
-                  placeholder="输入自定义事件（回车添加）"
+                  placeholder={t('aiDesk.enterACustomEventPress')}
                   className="gn-input gn-caption h-8 flex-1"
                 />
                 <EditorialButton
@@ -162,9 +158,7 @@ export function SwarmRail({
                   icon={<Plus size={12} />}
                   onClick={onAddNote}
                   disabled={forkDisabled || !customInput.trim()}
-                >
-                  添加
-                </EditorialButton>
+                >{t('settings.addTo')}</EditorialButton>
               </div>
               {customError && <p className="gn-meta mt-1 text-[var(--vermilion)]">{customError}</p>}
 
@@ -178,7 +172,7 @@ export function SwarmRail({
                       <span>+ {note}</span>
                       <button
                         type="button"
-                        aria-label={`移除自定义条件：${note}`}
+                        aria-label={t('aiDesk.removeCustomCriteria', { note })}
                         onClick={() => onRemoveNote(note)}
                         className="grid size-4 cursor-pointer place-items-center rounded-[4px] hover:bg-[var(--surface)]/80"
                       >
@@ -190,10 +184,10 @@ export function SwarmRail({
               )}
 
               <div className="mt-3">
-                <span className="gn-meta text-[var(--ink-subtle)]">分叉生效时刻</span>
+                <span className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.forkEffectiveTime')}</span>
                 <div
                   role="group"
-                  aria-label="分叉生效时刻"
+                  aria-label={t('aiDesk.forkEffectiveTime')}
                   className="gn-meta mt-1 flex items-center gap-0.5 rounded-[var(--r-sm)] bg-[var(--segment-track)] p-0.5 tabular-nums"
                 >
                   {SHOCK_OPTIONS.map((hour) => (
@@ -214,18 +208,14 @@ export function SwarmRail({
                     </button>
                   ))}
                 </div>
-                <p className="gn-meta mt-1 text-[var(--ink-subtle)]">
-                  早于该时刻的时间步直接继承基准结果，不重复消耗额度。
-                </p>
+                <p className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('aiDesk.timeStepsEarlierThanThis')}</p>
               </div>
             </section>
 
             <section className="border-t border-[var(--rule)] pt-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">模拟群体发言</h2>
-                <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">
-                  模拟推演 · 非真实发言
-                </span>
+                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.simulateGroupSpeech')}</h2>
+                <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">{t('aiDesk.simulationDeductionUnrealSpeech')}</span>
               </div>
               <div className="mt-2 space-y-2.5">
                 {snapshot.syntheticPosts.map((post) => {
@@ -247,16 +237,13 @@ export function SwarmRail({
                           onClick={() => onInterview(cohort.id)}
                           className="gn-meta mt-1 inline-flex min-h-6 cursor-pointer items-center gap-1 font-medium text-[var(--accent)] hover:underline"
                         >
-                          <MessageSquare size={11} /> 访谈该群体
-                        </button>
+                          <MessageSquare size={11} />{' '}{t('aiDesk.interviewTheGroup')}</button>
                       )}
                     </article>
                   )
                 })}
                 {snapshot.syntheticPosts.length === 0 && (
-                  <p className="gn-caption text-[var(--ink-subtle)]">
-                    该时间步没有生成模拟发言，可在其他时间步查看。
-                  </p>
+                  <p className="gn-caption text-[var(--ink-subtle)]">{t('aiDesk.noSimulationSpeechWasGenerated')}</p>
                 )}
               </div>
             </section>
@@ -266,22 +253,21 @@ export function SwarmRail({
         {tab === 'conclusion' && (
           <div className="space-y-4">
             <section>
-              <h2 className="gn-caption font-semibold text-[var(--ink)]">推演总评</h2>
+              <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.overallReviewOfTheDeduction')}</h2>
               {summaryWarning && (
                 <p
                   role="status"
                   className="gn-meta mt-1.5 rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-1 text-[var(--amber)]"
-                >
-                  总评已降级保留群体演化：{summaryWarning}
+                >{t('aiDesk.theOverallRatingHasBeen')}{summaryWarning}
                 </p>
               )}
               <p className="gn-caption mt-1.5 leading-[1.7] text-[var(--ink)]">
-                {brief || '本次推演尚未生成总评。'}
+                {brief || t('aiDesk.anOverallReviewHasNot')}
               </p>
             </section>
 
             <section className="border-t border-[var(--rule)] pt-3">
-              <h2 className="gn-caption font-semibold text-[var(--ink)]">可核验预测</h2>
+              <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.verifiablePredictions')}</h2>
               <ul className="mt-2 space-y-2">
                 {predictions.map((prediction) => (
                   <li
@@ -291,22 +277,19 @@ export function SwarmRail({
                     <p className="gn-caption font-medium leading-[1.5] text-[var(--ink)]">
                       {prediction.claim}
                     </p>
-                    <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">
-                      核验标准：{prediction.checkCriteria} · 置信度 {prediction.confidence}
+                    <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards')}{prediction.checkCriteria}{' '}{t('aiDesk.confidence')}{' '}{prediction.confidence}
                     </p>
                   </li>
                 ))}
                 {predictions.length === 0 && (
-                  <li className="gn-caption text-[var(--ink-subtle)]">暂无可核验预测。</li>
+                  <li className="gn-caption text-[var(--ink-subtle)]">{t('aiDesk.thereIsNoVerificationPrediction')}</li>
                 )}
               </ul>
             </section>
 
             <section className="border-t border-[var(--rule)] pt-3">
-              <h2 className="gn-caption font-semibold text-[var(--ink)]">推演历史</h2>
-              <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">
-                分叉记录会保留父子关系，可对照基准趋势回看。
-              </p>
+              <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.deducingHistory')}</h2>
+              <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('aiDesk.theBifurcationRecordWillRetain')}</p>
               <ul className="mt-2 space-y-1.5">
                 {runs.map((run) => {
                   const fork = run.fork ?? run.doc?.fork
@@ -325,16 +308,16 @@ export function SwarmRail({
                       >
                         <div className="gn-meta flex items-center justify-between gap-2">
                           <span className="font-semibold text-[var(--ink)]">
-                            {run.parentRunId ? `分叉 +${run.shockHour}h` : '基准趋势'}
+                            {run.parentRunId ? t('aiDesk.forkH', { shockHour: run.shockHour }) : t('aiDesk.baseTrend')}
                           </span>
                           <span className="text-[var(--ink-subtle)] tabular-nums">
                             {run.status === 'completed'
-                              ? '已完成'
+                              ? t('common.completed')
                               : run.status === 'aborted'
-                                ? `已中止 · ${run.tokensUsed} tokens`
+                                ? t('aiDesk.abortedTokens', { tokensUsed: run.tokensUsed })
                                 : run.status === 'running'
-                                  ? '进行中'
-                                  : '失败'}
+                                  ? t('common.inProgress')
+                                  : t('common.fail')}
                           </span>
                         </div>
                         <div className="gn-meta mt-0.5 truncate text-[var(--ink-subtle)] tabular-nums">
@@ -344,10 +327,9 @@ export function SwarmRail({
                           <div
                             className="gn-meta mt-0.5 truncate text-[var(--accent)]"
                             title={
-                              fork ? forkConditionText(fork) : '历史记录未保存分叉条件'
+                              fork ? forkConditionText(fork) : t('aiDesk.historyNotSavingForkCondition')
                             }
-                          >
-                            条件：{forkConditionText(fork)}
+                          >{t('settings.condition')}{forkConditionText(fork)}
                           </div>
                         )}
                       </button>
@@ -355,24 +337,20 @@ export function SwarmRail({
                   )
                 })}
                 {runs.length === 0 && (
-                  <li className="gn-caption text-[var(--ink-subtle)]">还没有推演记录。</li>
+                  <li className="gn-caption text-[var(--ink-subtle)]">{t('aiDesk.thereIsNoRecordOf')}</li>
                 )}
               </ul>
             </section>
 
             {isFork && (
-              <p className="gn-meta rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-1.5 text-[var(--ink-subtle)]">
-                当前展示的是条件分叉结果，基准趋势与真实快照仍叠画在同一张图上用于对照。
-              </p>
+              <p className="gn-meta rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-1.5 text-[var(--ink-subtle)]">{t('aiDesk.whatIsCurrentlyDisplayedIs')}</p>
             )}
           </div>
         )}
 
         {tab === 'sources' && (
           <div className="divide-y divide-[var(--rule)]">
-            <p className="gn-meta pb-2 text-[var(--ink-subtle)]">
-              推演与访谈只能引用下列真实信源；引用不在名单内的 ID 会被拒绝。
-            </p>
+            <p className="gn-meta pb-2 text-[var(--ink-subtle)]">{t('aiDesk.deductionsAndInterviewsCanOnly')}</p>
             {cluster.sources.map((source) => (
               <article key={source.id} className="py-2.5">
                 <div className="gn-meta flex items-center justify-between gap-2">
@@ -381,8 +359,7 @@ export function SwarmRail({
                     type="button"
                     onClick={() => void openExternalUrl(source.url)}
                     className="inline-flex cursor-pointer items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--accent)]"
-                  >
-                    原文 <ExternalLink size={11} />
+                  >{t('common.original')}{' '}<ExternalLink size={11} />
                   </button>
                 </div>
                 <h3 className="gn-caption mt-1 font-semibold leading-[1.5] text-[var(--ink)]">
@@ -392,7 +369,7 @@ export function SwarmRail({
               </article>
             ))}
             {cluster.sources.length === 0 && (
-              <p className="gn-caption py-2 text-[var(--ink-subtle)]">该议题暂无可用信源。</p>
+              <p className="gn-caption py-2 text-[var(--ink-subtle)]">{t('aiDesk.thereAreCurrentlyNoSources')}</p>
             )}
           </div>
         )}

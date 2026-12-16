@@ -1,4 +1,5 @@
 import type { AiEntityTag, TopicCategory } from '../contracts/glassnews'
+import { tr } from '../i18n/runtime'
 
 export const AI_TAG_LABELS: Record<AiEntityTag, string> = {
   openai: 'OpenAI',
@@ -6,26 +7,20 @@ export const AI_TAG_LABELS: Record<AiEntityTag, string> = {
   google: 'Google·DeepMind',
   xai: 'xAI',
   deepseek: 'DeepSeek',
-  kimi: 'Kimi·月之暗面',
-  'cn-labs': '国产大模型',
-  compute: '算力与芯片',
-  science: '科研与数学',
-  voices: '人物与观点',
+  get kimi() { return tr('common.kimiTheDarkSideOf') },
+  get 'cn-labs'() { return tr('common.domesticLargeModel') },
+  get compute() { return tr('common.computingPowerAndChips') },
+  get science() { return tr('common.researchAndMathematics') },
+  get voices() { return tr('common.charactersAndPointsOfView') },
 }
 
-export const AI_SUBFILTER_ITEMS: Array<{ id: 'all' | AiEntityTag; label: string }> = [
-  { id: 'all', label: '全部 AI' },
-  { id: 'openai', label: AI_TAG_LABELS.openai },
-  { id: 'anthropic', label: AI_TAG_LABELS.anthropic },
-  { id: 'google', label: AI_TAG_LABELS.google },
-  { id: 'xai', label: AI_TAG_LABELS.xai },
-  { id: 'deepseek', label: AI_TAG_LABELS.deepseek },
-  { id: 'kimi', label: AI_TAG_LABELS.kimi },
-  { id: 'cn-labs', label: AI_TAG_LABELS['cn-labs'] },
-  { id: 'compute', label: AI_TAG_LABELS.compute },
-  { id: 'science', label: AI_TAG_LABELS.science },
-  { id: 'voices', label: AI_TAG_LABELS.voices },
-]
+/** 子筛选条目需在渲染时按当前界面语言解析标签，不能用模块初始化快照。 */
+export function getAiSubfilterItems(): Array<{ id: 'all' | AiEntityTag; label: string }> {
+  return [
+    { id: 'all', label: tr('common.allAi') },
+    ...(Object.keys(AI_TAG_LABELS) as AiEntityTag[]).map((id) => ({ id, label: AI_TAG_LABELS[id] })),
+  ]
+}
 
 const TAG_RULES: Array<{ tag: Exclude<AiEntityTag, 'science' | 'voices'>; pattern: RegExp }> = [
   {

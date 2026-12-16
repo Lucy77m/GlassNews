@@ -8,6 +8,7 @@ import { useDesktopSettings } from '@/settings/store'
 import type { useShellOverlays } from './useShellOverlays'
 import type { useNavigationState } from './useNavigationState'
 import type { useWorkspaceHandlers } from './useWorkspaceHandlers'
+import { useI18n } from '@/i18n/useI18n'
 
 type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
 
@@ -39,6 +40,8 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
   toggleSidebar: ReturnType<typeof useNavigationState>['toggleSidebar']
   handleCaptureSubmit: ReturnType<typeof useWorkspaceHandlers>['handleCaptureSubmit']
 }) {
+  const { t } = useI18n()
+  
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229 || topicEditor) return
@@ -213,7 +216,7 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
       setLedgerQueueToken((token) => token + 1)
       setAiDeskTab('ledger')
       navigateView('ai_desk')
-      showToast('已定位至今日到期预测队列')
+      showToast(t('common.positionedToTodaySExpiration'))
     })
 
     return () => {

@@ -15,6 +15,7 @@ import { getPlatformAdapter } from '@/platform'
 import { formatExportFilename } from '@/settings/defaults'
 import type { PaperThemeId, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { getExportLightOptics } from '@/styles/palette'
+import { useI18n } from '@/i18n/useI18n'
 
 type ExportPreviewModalProps = {
   cluster: TopicCluster
@@ -42,6 +43,7 @@ export function ExportPreviewModal({
   onClose,
   onToast,
 }: ExportPreviewModalProps) {
+  const { t } = useI18n()
   const cardRef = useRef<HTMLDivElement>(null)
   useDialogFocus(cardRef, onClose, !exiting)
   const translationState = useTranslationState()
@@ -100,7 +102,7 @@ export function ExportPreviewModal({
         })
         if (!cancelled) setPosterDataUrl(nextUrl)
       } catch {
-        if (!cancelled) setPosterError('图片生成失败，请重试或导出文稿。')
+        if (!cancelled) setPosterError(t('modals.imageGenerationFailedPleaseTry'))
       } finally {
         if (!cancelled) setRenderingPoster(false)
       }
@@ -124,9 +126,9 @@ export function ExportPreviewModal({
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
       await navigator.clipboard.writeText(markdown)
-      onToast('Markdown 文稿已复制到剪贴板')
+      onToast(t('modals.markdownDocumentCopiedToClipboard'))
     } catch {
-      onToast('复制失败，请手动选择文稿或下载文件')
+      onToast(t('modals.copyFailedPleaseManuallySelect'))
     }
   }
 
@@ -137,7 +139,7 @@ export function ExportPreviewModal({
       suggestedFilename: mdFilename,
     })
     if (res.ok) {
-      onToast(`已保存 ${res.filePath || mdFilename}`)
+      onToast(t('modals.saved', { v0: res.filePath || mdFilename }))
     } else if (!res.canceled && res.error) {
       onToast(res.error)
     }
@@ -146,7 +148,7 @@ export function ExportPreviewModal({
   const writeToVault = async () => {
     if (exportingVault) return
     if (!settings?.vault.directory) {
-      onToast('请先在「设置 → 阅读与导出」中绑定本地笔记库文件夹')
+      onToast(t('modals.pleaseFirstBindTheLocal'))
       return
     }
     setExportingVault(true)
@@ -161,11 +163,11 @@ export function ExportPreviewModal({
       if (res.ok) {
         const verb =
           res.action === 'updated'
-            ? '已更新'
+            ? t('modals.updated')
             : res.action === 'suffixed'
-              ? '已另存新稿'
-              : '已写入'
-        onToast(`${verb}本地笔记库：${res.relativePath || res.filePath || mdFilename}`)
+              ? t('modals.newArticleSavedAs')
+              : t('modals.hasBeenWritten')
+        onToast(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || mdFilename }))
       } else if (res.error) {
         onToast(res.error)
       }
@@ -180,7 +182,7 @@ export function ExportPreviewModal({
     link.href = posterDataUrl
     link.download = pngFilename
     link.click()
-    onToast(`已发起下载 ${pngFilename}`)
+    onToast(t('modals.downloadInitiated', { pngFilename }))
   }
 
   return (
@@ -192,7 +194,7 @@ export function ExportPreviewModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="导出分析报告"
+      aria-label={t('modals.exportAnalysisReport')}
     >
       <div ref={cardRef} onClick={(event) => event.stopPropagation()}>
         <GlassCard
@@ -206,7 +208,7 @@ export function ExportPreviewModal({
         >
           <div className="flex items-center justify-between border-b border-[var(--rule)] px-6 py-4">
             <div>
-              <div className="gn-meta text-[var(--ink-subtle)]">导出本地分析报告</div>
+              <div className="gn-meta text-[var(--ink-subtle)]">{t('modals.exportLocalAnalysisReport')}</div>
               <h2 className="font-editorial gn-section-title mt-0.5 font-semibold text-[var(--ink)]">
                 {cluster.headline}
               </h2>
@@ -215,7 +217,7 @@ export function ExportPreviewModal({
             <button
               type="button"
               data-autofocus
-              aria-label="关闭导出预览"
+              aria-label={t('modals.turnOffExportPreview')}
               onClick={onClose}
               className="gn-icon-btn size-8"
             >
@@ -225,13 +227,13 @@ export function ExportPreviewModal({
 
           <div className="border-b border-[var(--rule)] px-6 py-2.5">
             <SegmentedControl<ExportTab>
-              ariaLabel="选择导出预览格式"
+              ariaLabel={t('modals.selectExportPreviewFormat')}
               compact
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'poster', label: `专题图片 (PNG · ${posterScale} 倍高清)` },
-                { value: 'markdown', label: 'Markdown 文稿 (.md)' },
+                { value: 'poster', label: t('modals.featuredImagePngXHd', { posterScale }) },
+                { value: 'markdown', label: t('modals.markdownDocumentMd') },
               ]}
             />
           </div>
@@ -239,21 +241,19 @@ export function ExportPreviewModal({
           <div className="flex-1 overflow-y-auto p-6">
             {tab === 'poster' ? (
               renderingPoster ? (
-                <div className="gn-ui flex min-h-[260px] items-center justify-center rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/65 text-[var(--ink-muted)]">
-                  正在生成高清图片…
-                </div>
+                <div className="gn-ui flex min-h-[260px] items-center justify-center rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/65 text-[var(--ink-muted)]">{t('modals.generatingHdPictures')}</div>
               ) : posterDataUrl ? (
                 <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-3">
                   <img
                     src={posterDataUrl}
-                    alt={`GlassNews ${posterScale} 倍高清专题图片预览`}
+                    alt={t('modals.glassnewsTimesHighDefinitionFeature', { posterScale })}
                     className="mx-auto block h-auto w-full max-w-[780px] rounded-[var(--r-sm)] border border-[var(--rule)]"
                   />
                 </div>
               ) : (
                 <div className="gn-ui py-12 text-center text-[var(--ink-subtle)]">
-                  <p role="alert">{posterError || '当前环境暂不支持图片预览。'}</p>
-                  <button type="button" className="gn-input mt-3 px-3 py-2" onClick={() => setRetry((value) => value + 1)}>重新生成</button>
+                  <p role="alert">{posterError || t('modals.theCurrentEnvironmentDoesNot')}</p>
+                  <button type="button" className="gn-input mt-3 px-3 py-2" onClick={() => setRetry((value) => value + 1)}>{t('modals.regenerate')}</button>
                 </div>
               )
             ) : (
@@ -272,19 +272,19 @@ export function ExportPreviewModal({
                           onChange={(e) => setIncludeTranslations(e.target.checked)}
                           className="accent-[var(--accent)]"
                         />
-                        <span>附带信源译文</span>
+                        <span>{t('modals.comesWithSourceTranslation')}</span>
                       </label>
                     )}
                     {swarmDigest && (
                       <label className="gn-meta inline-flex cursor-pointer items-center gap-1.5 text-[var(--ink-muted)]">
                         <input
                           type="checkbox"
-                          aria-label="附带趋势推演摘要"
+                          aria-label={t('modals.comesWithASummaryOf')}
                           checked={includeSwarm}
                           onChange={(e) => setIncludeSwarm(e.target.checked)}
                           className="accent-[var(--accent)]"
                         />
-                        <span>附带趋势推演摘要</span>
+                        <span>{t('modals.comesWithASummaryOf')}</span>
                       </label>
                     )}
                     <EditorialButton
@@ -293,9 +293,7 @@ export function ExportPreviewModal({
                       icon={<Copy size={12} />}
                       onClick={() => void copyMarkdown()}
                       className="text-[var(--accent)]"
-                    >
-                      复制全文
-                    </EditorialButton>
+                    >{t('modals.copyFullText')}</EditorialButton>
                   </div>
                 </div>
                 <pre className="gn-caption max-h-[420px] overflow-auto p-4 font-mono leading-[1.6] text-[var(--ink)] whitespace-pre-wrap">
@@ -306,9 +304,7 @@ export function ExportPreviewModal({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] px-6 py-4">
-            <span className="gn-meta text-[var(--ink-muted)]">
-              在本地生成并导出，不上传任何服务器
-            </span>
+            <span className="gn-meta text-[var(--ink-muted)]">{t('modals.generateAndExportLocallyWithout')}</span>
             <div className="flex flex-wrap items-center gap-2.5">
               <EditorialButton
                 variant="secondary"
@@ -317,7 +313,7 @@ export function ExportPreviewModal({
                 disabled={exportingVault}
                 onClick={() => void writeToVault()}
               >
-                {exportingVault ? '写入中…' : '写入本地笔记库'}
+                {exportingVault ? t('modals.writing') : t('modals.writeToLocalNoteLibrary')}
               </EditorialButton>
 
               <EditorialButton
@@ -325,9 +321,7 @@ export function ExportPreviewModal({
                 size="md"
                 icon={<FileText size={14} />}
                 onClick={() => void downloadMarkdown()}
-              >
-                保存文稿 (.md)
-              </EditorialButton>
+              >{t('modals.saveDocumentMd')}</EditorialButton>
 
               <GlassButton
                 size="sm"
@@ -338,9 +332,7 @@ export function ExportPreviewModal({
                 onClick={downloadPng}
                 disabled={renderingPoster || !posterDataUrl}
                 className="bg-[var(--accent)] text-[var(--surface)]"
-              >
-                保存图片 (PNG)
-              </GlassButton>
+              >{t('modals.saveImagePng')}</GlassButton>
             </div>
           </div>
         </GlassCard>

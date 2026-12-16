@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { computeRegionMetrics } from '@/lib/cluster-metrics'
 import { cn } from '@/lib/utils'
+import { useI18n } from '@/i18n/useI18n'
 
 type TemperatureSpectrumBarProps = {
   cluster: TopicCluster
@@ -15,6 +16,7 @@ export function TemperatureSpectrumBar({
   onOpenContrast,
   variant = 'card',
 }: TemperatureSpectrumBarProps) {
+  const { t } = useI18n()
   const metrics = computeRegionMetrics(cluster)
   const isLead = variant === 'lead'
   const compact = variant === 'compact'
@@ -26,26 +28,26 @@ export function TemperatureSpectrumBar({
         event.stopPropagation()
         onOpenContrast()
       }}
-      aria-label={`打开 ${cluster.headline} 的中外温差对照`}
+      aria-label={t('common.openSTemperatureDifferenceComparison', { headline: cluster.headline })}
       className={cn("group cursor-pointer rounded-[var(--r-sm)] text-left transition-colors hover:bg-[var(--surface-tint)]/75", compact ? "w-full px-1 py-0.5" : "-m-2 w-[calc(100%+1rem)] p-2")}
     >
       <div className="gn-meta flex items-center justify-between gap-2 whitespace-nowrap tabular-nums">
         <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--ink-muted)]">
           <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
-          {isLead ? '中文声量' : '中文'}{' '}
+          {isLead ? t('common.chineseVolume') : t('common.chinese')}{' '}
           <strong className="font-semibold text-[var(--ink)]">{formatShare(metrics.cnSharePct)}</strong>
         </span>
 
         <span className="shrink-0 font-semibold text-[var(--amber)]">
-          {isLead ? '中外温差' : '温差'} {cluster.temperatureGapScore}/100
+          {isLead ? t('common.temperatureDifferenceBetweenInsideAnd') : t('common.temperatureDifference')} {cluster.temperatureGapScore}/100
         </span>
 
         <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--ink-muted)]">
-          {isLead ? '英文声量' : '英文'}{' '}
+          {isLead ? t('common.englishVolume') : t('common.english')}{' '}
           <strong className="font-semibold text-[var(--ink)]">{formatShare(metrics.enSharePct)}</strong>
           <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--ink-subtle)]" />
         </span>
-        {compact && <span className="shrink-0 font-medium text-[var(--accent)] group-hover:underline">全屏对照</span>}
+        {compact && <span className="shrink-0 font-medium text-[var(--accent)] group-hover:underline">{t('common.fullScreenComparison')}</span>}
       </div>
 
       {!compact && <>
@@ -68,7 +70,7 @@ export function TemperatureSpectrumBar({
       <div className="gn-caption mt-2 flex items-center justify-between gap-2">
         <span className="truncate text-[var(--ink-muted)]">{cluster.temperatureGapLabel}</span>
         <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-[var(--accent)] group-hover:underline">
-          <span>{isLead ? '详情' : '对照'}</span>
+          <span>{isLead ? t('common.details') : t('common.control')}</span>
           <ChevronRight size={13} />
         </span>
       </div>

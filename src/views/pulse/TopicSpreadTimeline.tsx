@@ -3,6 +3,7 @@ import type { TopicTimelineResult } from '@/contracts/lifecycle'
 import { getPlatformAdapter } from '@/platform'
 import { cn } from '@/lib/utils'
 import { SourceRankSparkline } from './SourceRankSparkline'
+import { useI18n } from '@/i18n/useI18n'
 
 type TopicSpreadTimelineProps = {
   topicId: string
@@ -11,6 +12,7 @@ type TopicSpreadTimelineProps = {
 
 /** 头版专题内嵌的跨平台扩散路径时间线 + 可展开单源排名微折线（纯 CSS/SVG）。 */
 export function TopicSpreadTimeline({ topicId, className }: TopicSpreadTimelineProps) {
+  const { t } = useI18n()
   const [timeline, setTimeline] = useState<TopicTimelineResult | null>(null)
   const [expandedSourceId, setExpandedSourceId] = useState<string | null>(null)
 
@@ -39,14 +41,13 @@ export function TopicSpreadTimeline({ topicId, className }: TopicSpreadTimelineP
   return (
     <section
       id="topic-spread-timeline"
-      aria-label="跨平台扩散路径"
+      aria-label={t('pulse.crossPlatformDiffusionPath')}
       className={cn('mt-4 border-y border-[var(--rule)] py-3', className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="gn-caption font-semibold text-[var(--ink)]">跨平台扩散路径</h2>
+        <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('pulse.crossPlatformDiffusionPath')}</h2>
         <span className="gn-meta text-[var(--ink-subtle)] tabular-nums">
-          {timeline.hops.length} 个平台节点
-          {lag && ` · ${lag.fromRegion === 'cn' ? '国内' : '海外'}首发领先 ${lag.lagMinutes} 分钟`}
+          {timeline.hops.length}{' '}{t('pulse.platformNodes')}{lag && t('pulse.startsMinutesAhead', { v0: lag.fromRegion === 'cn' ? t('channels.domestic') : t('channels.overseas'), lagMinutes: lag.lagMinutes })}
         </span>
       </div>
       <ol className="mt-2.5 flex flex-wrap items-stretch gap-2">
@@ -68,7 +69,7 @@ export function TopicSpreadTimeline({ topicId, className }: TopicSpreadTimelineP
                 title={hop.title}
               >
                 <span className="font-semibold text-[var(--ink)]">
-                  {index === 0 ? '首发' : `+${hop.offsetMinutes}m`}
+                  {index === 0 ? t('pulse.starter') : `+${hop.offsetMinutes}m`}
                 </span>
                 <span className="max-w-[140px] truncate">{hop.label}</span>
                 {hop.bestRank != null && (
@@ -85,10 +86,7 @@ export function TopicSpreadTimeline({ topicId, className }: TopicSpreadTimelineP
         })}
       </ol>
       {lag && (
-        <p className="gn-meta mt-2 text-[var(--ink-subtle)]">
-          中外首发传导时差：{lag.fromRegion === 'cn' ? '国内平台' : '海外平台'}率先出现，
-          {lag.toRegion === 'cn' ? '国内平台' : '海外平台'}接力偏移 {lag.lagMinutes} 分钟。
-        </p>
+        <p className="gn-meta mt-2 text-[var(--ink-subtle)]">{t('pulse.theFirstTransmissionTimeDifference')}{lag.fromRegion === 'cn' ? t('pulse.domesticPlatform') : t('pulse.overseasPlatform')}{t('pulse.appearFirst')}{lag.toRegion === 'cn' ? t('pulse.domesticPlatform') : t('pulse.overseasPlatform')}{t('pulse.relayOffset')}{' '}{lag.lagMinutes}{' '}{t('pulse.minute')}</p>
       )}
     </section>
   )

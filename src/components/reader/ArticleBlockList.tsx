@@ -8,6 +8,7 @@ import { loadProxiedImage } from '@/lib/image-proxy'
 import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { type LightboxImageItem } from './ImageLightbox'
+import { useI18n } from '@/i18n/useI18n'
 
 export function ProxiedArticleImage({
   proxyUrl,
@@ -24,6 +25,7 @@ export function ProxiedArticleImage({
   onOpenLightbox?: (item: LightboxImageItem) => void
   onImageResolved?: (item: LightboxImageItem) => void
 }) {
+  const { t } = useI18n()
   const [attempt,retry]=useState(0)
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(() =>
     proxyUrl.startsWith('data:image/') ? proxyUrl : null,
@@ -65,8 +67,7 @@ export function ProxiedArticleImage({
   if (failed) {
     return (
       <button type="button" className="gn-meta my-0.5 block max-w-full truncate text-[var(--ink-subtle)]" onClick={()=>retry(n=>n+1)}>
-        {alt || '插图'} · 加载失败，重试
-      </button>
+        {alt || t('common.illustration')}{' '}{t('common.loadingFailedTryAgain')}</button>
     )
   }
 
@@ -88,7 +89,7 @@ export function ProxiedArticleImage({
         type="button"
         onClick={() => onOpenLightbox?.({ src: resolvedUrl, originalUrl, alt })}
         disabled={!onOpenLightbox}
-        aria-label={onOpenLightbox ? `放大查看图片${alt ? `：${alt}` : ''}` : undefined}
+        aria-label={onOpenLightbox ? t('common.enlargeToViewImage', { v0: alt ? `：${alt}` : '' }) : undefined}
         className={cn(
           'block max-w-full rounded-[var(--r-md)] text-left',
           onOpenLightbox ? 'cursor-zoom-in' : 'cursor-default',
@@ -96,7 +97,7 @@ export function ProxiedArticleImage({
       >
         <img
           src={resolvedUrl}
-          alt={alt ?? '新闻正文配图'}
+          alt={alt ?? t('common.newsTextWithPictures')}
           className={cn(
             compact ? 'max-h-[300px]' : 'max-h-[460px]',
             'w-auto max-w-full rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] object-contain',
@@ -123,6 +124,7 @@ function AnnotatedText({
   flashHighlightId: string | null
   onClickHighlight: (hl: ArticleHighlight, rect: DOMRect) => void
 }) {
+  const { t } = useI18n()
   const segments = useMemo(
     () => buildAnnotatedSegments(text, highlights, findSpans),
     [text, highlights, findSpans],
@@ -150,7 +152,7 @@ function AnnotatedText({
               data-color={hl.color}
               data-highlight-id={hl.id}
               data-flash={flashHighlightId === hl.id ? 'true' : undefined}
-              title={hl.note ? `批注：${hl.note}` : '点击编辑高亮或批注'}>
+              title={hl.note ? t('common.note', { note: hl.note }) : t('common.clickToEditTheHighlight')}>
               <button type="button" className="inline text-left"
               onClick={(event) => {
                 event.stopPropagation()

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReaderWebBilingualEngine, ReaderWebBilingualState, ReaderWebState } from '@/contracts/backend'
 import { isReaderBilingualEngine } from '@/lib/reader-bilingual'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 export type ReaderWebApiLike = {
   bilingualToggle?: () => Promise<ReaderWebState>
@@ -34,8 +36,8 @@ const IDLE_BILINGUAL: ReaderWebBilingualState = {
 }
 
 const ENGINE_LABELS: Record<ReaderWebBilingualEngine, string> = {
-  'free-direct': '免费直译',
-  'byok-llm': 'AI 精译',
+  get 'free-direct'() { return tr('engine.free-direct') },
+  get 'byok-llm'() { return tr('engine.byok-llm') },
   deepl: 'DeepL',
 }
 
@@ -49,6 +51,7 @@ export function useReaderWebBilingual({
   inWebMode,
   onToast,
 }: UseReaderWebBilingualOptions) {
+  const { t } = useI18n()
   const [pending, setPending] = useState(false)
   const bilingual = webState?.bilingual ?? IDLE_BILINGUAL
   const audible = Boolean(webState?.audible)
@@ -67,10 +70,10 @@ export function useReaderWebBilingual({
     try {
       const next = await readerWebApi.bilingualToggle()
       if (next?.error) onToast?.(next.error)
-      else if (next?.bilingual?.active) onToast?.('已开启原貌网页双语对照')
-      else onToast?.('已还原原文')
+      else if (next?.bilingual?.active) onToast?.(t('common.bilingualComparisonOfOriginalWebpage'))
+      else onToast?.(t('common.theOriginalTextHasBeen'))
     } catch {
-      onToast?.('双语对照启动失败，请稍后重试')
+      onToast?.(t('common.bilingualComparisonFailedToStart'))
     } finally {
       setPending(false)
     }
@@ -81,9 +84,9 @@ export function useReaderWebBilingual({
     setPending(true)
     try {
       await readerWebApi.restoreBilingual()
-      onToast?.('已还原原文')
+      onToast?.(t('common.theOriginalTextHasBeen'))
     } catch {
-      onToast?.('还原原文失败，请重试')
+      onToast?.(t('common.failedToRestoreOriginalText'))
     } finally {
       setPending(false)
     }
@@ -96,9 +99,9 @@ export function useReaderWebBilingual({
     try {
       const next = await readerWebApi.switchBilingualEngine(engine)
       if (next?.bilingual?.error) onToast?.(next.bilingual.error)
-      else onToast?.(`已切换双语引擎：${ENGINE_LABELS[engine]}`)
+      else onToast?.(t('common.bilingualEngineSwitched', { engine: ENGINE_LABELS[engine] }))
     } catch {
-      onToast?.('切换翻译引擎失败，请稍后重试')
+      onToast?.(t('common.failedToSwitchTranslationEngine'))
     } finally {
       setPending(false)
     }
@@ -109,7 +112,7 @@ export function useReaderWebBilingual({
     try {
       await readerWebApi.toggleMute()
     } catch {
-      onToast?.('切换网页静音失败')
+      onToast?.(t('common.failedToSwitchWebPage'))
     }
   }, [onToast, readerWebApi])
 

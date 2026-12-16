@@ -242,8 +242,8 @@ describe('R6 channels view contract', () => {
   it('drops the repeated platform name from reader rows and keeps the single-source refresh', () => {
     const source = readFileSync(resolve(ROOT_DIR, 'src/views/channels/ChannelsView.tsx'), 'utf8')
     expect(source).not.toContain('displaySourceName(item)')
-    expect(source).toContain("← 返回报摊")
-    expect(source).toContain('频道内关键词快筛')
+    expect(source).toContain("t('channels.backToNewsstand')")
+    expect(source).toContain("t('channels.quickFilterOfKeywordsIn')")
     expect(source).toContain('onRefreshChannel(activeChannel)')
     expect(source).toContain('listChannelPreviews')
     expect(source).not.toContain('liquid-glass')

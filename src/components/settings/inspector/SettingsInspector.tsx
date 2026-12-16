@@ -21,17 +21,18 @@ import {
 } from '@/settings/schema'
 import type { CredentialSummaryView } from '@/settings/store'
 import { getPaperTheme } from '@/styles/palette'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 const SAMPLE_CLUSTER: TopicCluster = {
   id: 'proof-sample',
-  headline: '开源推理引擎吞吐优化引发中外社区基准争议',
-  neutralSummary:
-    '过去 24 小时内，中英文开发者社区围绕多并发下的延迟与显存占用展开密集实测对比，官方仓库已承诺补充可复现脚本。',
+  get headline() { return tr('settings.openSourceInferenceEngineThroughput') },
+  get neutralSummary() { return tr('settings.inThePast24Hours') },
   domainTheme: 'ai',
-  tags: ['开源推理', '基准评测'],
+  get tags() { return [tr('settings.openSourceReasoning'), tr('settings.benchmark')] },
   heatIndex: 88,
   temperatureGapScore: 74,
-  temperatureGapLabel: '中文关注落地性价比，英文审视复现边界',
+  get temperatureGapLabel() { return tr('settings.chineseFocusesOnImplementationCost') },
   sparkline24h: [20, 28, 35, 42, 60, 74, 88],
   cnStances: [
     {
@@ -39,10 +40,10 @@ const SAMPLE_CLUSTER: TopicCluster = {
       region: 'cn',
       sentimentScore: 0.34,
       heatShare: 58,
-      stanceSummary: '关注单卡部署成本显著下降',
+      get stanceSummary() { return tr('settings.payAttentionToTheSignificant') },
       representativeQuotes: [
         {
-          text: '如果在常规消费级显卡上就能跑通高并发，中小团队会立刻跟进迁移。',
+          get text() { return tr('settings.ifHighConcurrencyCanBe') },
           sourceId: 'S1',
           url: 'https://example.com/s1',
         },
@@ -55,7 +56,7 @@ const SAMPLE_CLUSTER: TopicCluster = {
       region: 'en',
       sentimentScore: -0.18,
       heatShare: 42,
-      stanceSummary: '要求公开全参数压测与长尾延迟分位',
+      get stanceSummary() { return tr('settings.requiresTheDisclosureOfFull') },
       representativeQuotes: [
         {
           text: 'Need full p99 tail latency curves before calling it a production win.',
@@ -70,8 +71,8 @@ const SAMPLE_CLUSTER: TopicCluster = {
       id: 'S1',
       platform: 'zhihu',
       region: 'cn',
-      title: '本地实测笔记',
-      excerpt: '单卡吞吐表现摘要。',
+      get title() { return tr('settings.localTestNotes') },
+      get excerpt() { return tr('settings.summaryOfSingleCardThroughput') },
       url: 'https://example.com/s1',
       publishedAt: new Date().toISOString(),
       engagementScore: 84,
@@ -121,6 +122,8 @@ export function SettingsInspector({
   onRefreshProbe,
   onOpenContrast,
 }: SettingsInspectorProps) {
+  const { t } = useI18n()
+  
   const [forceProof, setForceProof] = useState(false)
 
   const hasContextualView =
@@ -131,38 +134,36 @@ export function SettingsInspector({
   const showProof = !hasContextualView || forceProof
 
   const headerTitle = showProof
-    ? '版面实时预览'
+    ? t('settings.layoutRealTimePreview')
     : section === 'byok'
-      ? '模型配置概览'
+      ? t('settings.modelConfigurationOverview')
       : section === 'sources'
-        ? '信源覆盖统计'
+        ? t('settings.sourceCoverageStatistics')
         : section === 'shortcuts'
-          ? '快捷键状态'
-          : '显示性能状态'
+          ? t('settings.shortcutKeyStatus')
+          : t('settings.showPerformanceStatus')
 
   return (
     <RailColumn
-      ariaLabel="右侧预览与状态栏"
+      ariaLabel={t('settings.previewAndStatusBarOn')}
       header={
         <>
           <div className="gn-ui flex items-center gap-2 font-semibold text-[var(--ink)]">
             <h2>{headerTitle}</h2>
             {previewAppearance && showProof && (
-              <span className="gn-meta rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)]">
-                预览中
-              </span>
+              <span className="gn-meta rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)]">{t('settings.previewing2')}</span>
             )}
           </div>
 
           {hasContextualView && (
             <GlassTabs
-              aria-label="右栏视图切换"
+              aria-label={t('settings.rightColumnViewSwitch')}
               size="sm"
               value={forceProof ? 'proof' : 'context'}
               onValueChange={(v) => setForceProof(v === 'proof')}
               options={[
-                { value: 'context', label: '当前概览' },
-                { value: 'proof', label: '版面预览' },
+                { value: 'context', label: t('settings.currentOverview') },
+                { value: 'proof', label: t('settings.layoutPreview') },
               ]}
               className="bg-[var(--segment-track)]"
               highlightClassName="bg-[var(--surface)] shadow-[var(--segment-shadow)]"
@@ -210,6 +211,8 @@ function BroadsheetProofCard({
   liveCluster: TopicCluster | null
   onOpenContrast: () => void
 }) {
+  const { t } = useI18n()
+  
   const [sourceMode, setSourceMode] = useState<'live' | 'sample'>('live')
   const effective = { ...settings.appearance, ...previewAppearance }
   const activePaper = getPaperTheme(effective.paperTheme)
@@ -227,14 +230,14 @@ function BroadsheetProofCard({
           onClick={() => setSourceMode((m) => (m === 'live' ? 'sample' : 'live'))}
           className="text-[var(--accent)]"
         >
-          {sourceMode === 'live' ? '切至示例短文' : '用当前议题预览'}
+          {sourceMode === 'live' ? t('settings.cutToSampleEssay') : t('settings.previewWithCurrentIssue')}
         </EditorialButton>
       </div>
 
       <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--sheet)] p-5 shadow-[var(--shadow-card)]">
         <div className="gn-meta flex items-center justify-between border-b border-[var(--rule)] pb-2 text-[var(--ink-subtle)] tabular-nums">
-          <span className="font-semibold text-[var(--accent)]">{theme.label} · 预览</span>
-          <span>温差 {targetCluster.temperatureGapScore}/100</span>
+          <span className="font-semibold text-[var(--accent)]">{theme.label}{' '}{t('settings.preview')}</span>
+          <span>{t('common.temperatureDifference')}{' '}{targetCluster.temperatureGapScore}/100</span>
         </div>
 
         <h3
@@ -268,17 +271,15 @@ function BroadsheetProofCard({
 
         <div className="mt-3 divide-y divide-[var(--rule)]">
           <div className="gn-row-py first:pt-1">
-            <div className="gn-meta font-semibold text-[var(--accent)]">
-              中文观点 · {formatShare(metrics.cnSharePct)}
+            <div className="gn-meta font-semibold text-[var(--accent)]">{t('settings.chinesePerspective')}{' '}{formatShare(metrics.cnSharePct)}
             </div>
-            <p className="gn-prose mt-1 text-[var(--ink)]">{metrics.leadCnQuote?.text ?? '暂无可追溯的中文代表观点'}</p>
+            <p className="gn-prose mt-1 text-[var(--ink)]">{metrics.leadCnQuote?.text ?? t('settings.thereIsCurrentlyNoTraceable')}</p>
           </div>
           <div className="gn-row-py last:pb-1">
-            <div className="gn-meta font-semibold text-[var(--ink-muted)]">
-              英文观点 · {formatShare(metrics.enSharePct)}
+            <div className="gn-meta font-semibold text-[var(--ink-muted)]">{t('settings.englishPerspective')}{' '}{formatShare(metrics.enSharePct)}
             </div>
             <p className="font-quote gn-prose mt-1 italic text-[var(--ink)]">
-              {metrics.leadEnQuote?.text ?? '暂无可追溯的英文代表观点'}
+              {metrics.leadEnQuote?.text ?? t('settings.thereIsCurrentlyNoTraceable2')}
             </p>
           </div>
         </div>
@@ -286,31 +287,31 @@ function BroadsheetProofCard({
 
       <div className="gn-panel gn-meta grid grid-cols-2 gap-3 p-3.5 tabular-nums">
         <div>
-          <div className="text-[var(--ink-subtle)]">纸面 / 墨色</div>
+          <div className="text-[var(--ink-subtle)]">{t('settings.paperInk')}</div>
           <div className="mt-0.5 font-semibold text-[var(--ink)]">
             {activePaper.label} · {activePaper.inkLabel}
           </div>
         </div>
         <div>
-          <div className="text-[var(--ink-subtle)]">缩放 / 底线</div>
+          <div className="text-[var(--ink-subtle)]">{t('settings.zoomBottomLine')}</div>
           <div className="mt-0.5 font-semibold text-[var(--ink)]">
             {Math.round(effective.fontScale * 100)}% · ≥{minFont.toFixed(1)}px
           </div>
         </div>
         <div>
-          <div className="text-[var(--ink-subtle)]">行高 / 行宽</div>
+          <div className="text-[var(--ink-subtle)]">{t('settings.lineHeightLineWidth')}</div>
           <div className="mt-0.5 font-semibold text-[var(--ink)]">
             {effective.bodyLeading} · {effective.measureCh}ch
           </div>
         </div>
         <div>
-          <div className="text-[var(--ink-subtle)]">界面密度</div>
+          <div className="text-[var(--ink-subtle)]">{t('settings.interfaceDensity')}</div>
           <div className="mt-0.5 font-semibold text-[var(--ink)]">
             {effective.density === 'compact'
-              ? '紧凑'
+              ? t('settings.compact')
               : effective.density === 'relaxed'
-                ? '舒展'
-                : '标准'}
+                ? t('settings.stretch')
+                : t('settings.standard')}
           </div>
         </div>
       </div>
@@ -319,11 +320,11 @@ function BroadsheetProofCard({
 }
 
 const SLOT_LABELS: Array<{ key: SlotKey; label: string }> = [
-  { key: 'clusterModel', label: '热点归类与温差' },
-  { key: 'translateModel', label: '外语新闻翻译' },
-  { key: 'fastDebateModel', label: '多方研判' },
-  { key: 'swarmAgentModel', label: '趋势推演' },
-  { key: 'reportModel', label: '总结与复盘' },
+  { key: 'clusterModel', get label() { return tr('settings.hotSpotClassificationAndTemperature') } },
+  { key: 'translateModel', get label() { return tr('settings.foreignLanguageNewsTranslation') } },
+  { key: 'fastDebateModel', get label() { return tr('common.multiPartyResearchAndJudgment') } },
+  { key: 'swarmAgentModel', get label() { return tr('common.trendDeduction') } },
+  { key: 'reportModel', get label() { return tr('settings.summaryAndReview') } },
 ]
 
 function ByokTopologyCard({
@@ -335,6 +336,8 @@ function ByokTopologyCard({
   credentials: Record<string, CredentialSummaryView>
   storageBackend: PlatformStorageBackend
 }) {
+  const { t } = useI18n()
+  
   const { byok, translation } = settings
   const providerById = new Map(byok.providers.map((p) => [p.id, p]))
   const configuredCount = byok.providers.filter(
@@ -346,10 +349,9 @@ function ByokTopologyCard({
     <div className="space-y-4">
       <div className="gn-panel space-y-3 p-4">
         <div className="gn-caption flex items-center justify-between">
-          <span className="font-semibold text-[var(--ink)]">各环节模型设置</span>
+          <span className="font-semibold text-[var(--ink)]">{t('settings.modelSettingsForEachLink')}</span>
           <span className="rounded-full bg-[var(--pine-soft)] px-2 py-0.5 font-medium text-[var(--pine)] tabular-nums">
-            {configuredCount}/{byok.providers.length} 项可用
-          </span>
+            {configuredCount}/{byok.providers.length}{' '}{t('settings.itemsAvailable')}</span>
         </div>
 
         <div className="divide-y divide-[var(--rule)]">
@@ -368,7 +370,7 @@ function ByokTopologyCard({
                     )}
                   >
                     {hasAuth ? <Lock size={12} /> : <KeyRound size={12} />}
-                    <span>{prov?.kind === 'ollama' ? '本机免密' : hasAuth ? '密钥已保存' : '待填密钥'}</span>
+                    <span>{prov?.kind === 'ollama' ? t('settings.thisMachineIsPasswordFree') : hasAuth ? t('settings.keySaved') : t('settings.keyToBeFilledIn')}</span>
                   </span>
                 </div>
                 <div className="gn-meta mt-1 truncate font-mono text-[var(--ink-muted)]">
@@ -383,30 +385,30 @@ function ByokTopologyCard({
       <div className="gn-panel gn-caption space-y-2 p-4 tabular-nums">
         <div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
           <ShieldCheck size={14} className="text-[var(--pine)]" />
-          <span>费用与安全保护</span>
+          <span>{t('settings.feesAndSecurity')}</span>
         </div>
         <div className="flex justify-between text-[var(--ink-muted)]">
-          <span>密钥保存方式</span>
+          <span>{t('settings.keyStorageMethod')}</span>
           <span className="font-medium text-[var(--ink)]">
-            {storageBackend === 'electron-ipc' ? '系统钥匙串加密' : '仅本次会话'}
+            {storageBackend === 'electron-ipc' ? t('settings.systemKeychainEncryption') : t('settings.thisSessionOnly')}
           </span>
         </div>
         <div className="flex justify-between text-[var(--ink-muted)]">
-          <span>研判默认轮数</span>
-          <span className="font-medium text-[var(--ink)]">{byok.debateMaxRounds} 轮</span>
+          <span>{t('settings.determineTheDefaultNumberOf')}</span>
+          <span className="font-medium text-[var(--ink)]">{byok.debateMaxRounds}{' '}{t('settings.wheel')}</span>
         </div>
         <div className="flex justify-between text-[var(--ink-muted)]">
-          <span>当前翻译通道</span>
+          <span>{t('settings.currentTranslationChannel')}</span>
           <span className="font-medium text-[var(--ink)]">
             {translation.engine === 'free-direct'
-              ? '免费直译（免密钥）'
+              ? t('settings.freeLiteralTranslationKeyless')
               : translation.engine === 'deepl'
-                ? `DeepL (${deeplConfigured ? '已配密钥' : '待填密钥'})`
-                : 'AI 精译（大模型）'}
+                ? `DeepL (${deeplConfigured ? t('settings.keyAssigned') : t('settings.keyToBeFilledIn')})`
+                : t('settings.aiRefinedTranslationLargeModel')}
           </span>
         </div>
         <div className="flex justify-between text-[var(--ink-muted)]">
-          <span>单次推演 Token 上限</span>
+          <span>{t('settings.theUpperLimitOfToken')}</span>
           <span className="font-medium text-[var(--ink)]">
             {byok.swarmTokenBudget.toLocaleString()} tokens
           </span>
@@ -423,6 +425,8 @@ function SourcesCoverageCard({
   settings: SettingsV1
   adapterStatuses: SourceAdapterStatus[]
 }) {
+  const { t } = useI18n()
+  
   const s = settings.sources
   const enabledCnCount = CN_ADAPTER_CATALOG.filter(
     (item) => s.enabledAdapters[item.id] !== false,
@@ -447,42 +451,40 @@ function SourcesCoverageCard({
   return (
     <div className="space-y-4">
       <div className="gn-panel space-y-3 p-4 tabular-nums">
-        <div className="gn-caption font-semibold text-[var(--ink)]">实时信源覆盖统计</div>
+        <div className="gn-caption font-semibold text-[var(--ink)]">{t('settings.realTimeSourceCoverageStatistics')}</div>
         <div className="grid grid-cols-2 gap-3 border-t border-[var(--rule)] pt-3">
           <div>
-            <div className="gn-meta text-[var(--ink-subtle)]">国内 / 海外启用源</div>
+            <div className="gn-meta text-[var(--ink-subtle)]">{t('settings.domesticOverseasActivationSources')}</div>
             <div className="mt-0.5 text-[20px] font-bold text-[var(--accent)]">
               {enabledCnCount}/{CN_ADAPTER_CATALOG.length} · {enabledGlobalCount}+{enabledPresetRssCount}
             </div>
           </div>
           <div>
-            <div className="gn-meta text-[var(--ink-subtle)]">当前健康 / 已入库</div>
+            <div className="gn-meta text-[var(--ink-subtle)]">{t('settings.currentHealthStored')}</div>
             <div className="mt-0.5 text-[20px] font-bold text-[var(--ink)]">
-              {healthyCount} · {totalItems}条
-            </div>
+              {healthyCount} · {totalItems}{t('common.strip')}</div>
           </div>
         </div>
         <div className="gn-caption space-y-1.5 border-t border-[var(--rule)] pt-3 text-[var(--ink-muted)]">
           <div className="flex justify-between">
-            <span>网络模式</span>
+            <span>{t('settings.networkMode')}</span>
             <span className="font-semibold text-[var(--ink)]">
-              {s.networkMode === 'global' ? '全球全源' : '纯国内直连'}
+              {s.networkMode === 'global' ? t('settings.globalSource') : t('settings.pureDomesticDirectConnection')}
             </span>
           </div>
           <div className="flex justify-between">
-            <span>屏蔽词 / 关心词</span>
+            <span>{t('settings.blockingWordsConcernWords')}</span>
             <span className="font-semibold text-[var(--ink)]">
-              {s.mutedKeywords.length} / {s.boostKeywords.length} 个
-            </span>
+              {s.mutedKeywords.length} / {s.boostKeywords.length}{' '}{t('settings.indivual')}</span>
           </div>
           <div className="flex justify-between">
-            <span>自定义 RSS 源</span>
-            <span className="font-semibold text-[var(--ink)]">{s.customRssUrls.length} 条</span>
+            <span>{t('settings.customRssFeed')}</span>
+            <span className="font-semibold text-[var(--ink)]">{s.customRssUrls.length}{' '}{t('common.strip')}</span>
           </div>
           <div className="flex justify-between">
-            <span>更新频率</span>
+            <span>{t('settings.updateFrequency')}</span>
             <span className="font-semibold text-[var(--ink)]">
-              {s.refreshIntervalMin === 0 ? '仅手动' : `每 ${s.refreshIntervalMin} 分钟`}
+              {s.refreshIntervalMin === 0 ? t('settings.manualOnly') : t('settings.everyMinutes', { refreshIntervalMin: s.refreshIntervalMin })}
             </span>
           </div>
         </div>
@@ -491,11 +493,9 @@ function SourcesCoverageCard({
       <div className="gn-panel gn-caption space-y-2 p-4 text-[var(--ink-muted)]">
         <div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
           <CheckCircle2 size={14} className="text-[var(--pine)]" />
-          <span>零密钥隐私说明</span>
+          <span>{t('settings.zeroKeyPrivacyInstructions')}</span>
         </div>
-        <p className="leading-[1.6]">
-          全部国内热点与正文抽取均在本机直连完成，外部图片经本地安全代理中转。
-        </p>
+        <p className="leading-[1.6]">{t('settings.allDomesticHotSpotsAnd')}</p>
       </div>
     </div>
   )
@@ -510,6 +510,8 @@ function ShortcutsOverviewCard({
   shortcutStatus: { activeAccelerator: string; error?: string }
   storageBackend: PlatformStorageBackend
 }) {
+  const { t } = useI18n()
+  
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const modKey = isMac ? '⌘' : 'Ctrl'
   const activeDisplay = formatAcceleratorForDisplay(
@@ -523,7 +525,7 @@ function ShortcutsOverviewCard({
         <div className="flex items-center justify-between gap-2">
           <span className="gn-caption flex items-center gap-1.5 font-semibold text-[var(--ink)]">
             <Keyboard size={14} className="text-[var(--accent)]" />
-            <span>全局快速导入</span>
+            <span>{t('tray.capture')}</span>
           </span>
           <span
             className={cn(
@@ -534,18 +536,18 @@ function ShortcutsOverviewCard({
             )}
           >
             {!shortcutStatus.activeAccelerator
-              ? '仅应用内生效'
+              ? t('settings.onlyWorksWithinTheApp')
               : shortcutStatus.error
-                ? '保留原快捷键'
+                ? t('settings.keepOriginalShortcutKeys')
                 : storageBackend === 'electron-ipc'
-                  ? '系统级已注册'
-                  : '页面内生效'}
+                  ? t('settings.systemLevelRegistered')
+                  : t('settings.validWithinThePage')}
           </span>
         </div>
 
         <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-3.5 py-2.5">
           <div className="gn-meta text-[var(--ink-subtle)]">
-            {shortcutStatus.activeAccelerator ? '当前生效组合键' : '应用内快捷键'}
+            {shortcutStatus.activeAccelerator ? t('settings.currentlyEffectiveKeyCombination') : t('settings.inAppShortcutKeys')}
           </div>
           <div className="mt-1.5">
             <kbd className="gn-kbd">{activeDisplay}</kbd>
@@ -557,26 +559,26 @@ function ShortcutsOverviewCard({
       </div>
 
       <div className="gn-panel gn-caption space-y-2 p-4">
-        <div className="font-semibold text-[var(--ink)]">常用导航快捷键</div>
+        <div className="font-semibold text-[var(--ink)]">{t('settings.commonlyUsedNavigationShortcutKeys')}</div>
         <div className="divide-y divide-[var(--rule)]">
           <div className="flex items-center justify-between py-2 text-[var(--ink-muted)]">
-            <span>切换主视图</span>
+            <span>{t('settings.switchMainView')}</span>
             <kbd className="gn-kbd tabular-nums">1 – 4</kbd>
           </div>
           <div className="flex items-center justify-between py-2 text-[var(--ink-muted)]">
-            <span>打开 / 关闭设置</span>
+            <span>{t('modals.turnSettingsOnOff')}</span>
             <kbd className="gn-kbd tabular-nums">{modKey} + ,</kbd>
           </div>
           <div className="flex items-center justify-between py-2 text-[var(--ink-muted)]">
-            <span>折叠左侧导航栏</span>
+            <span>{t('settings.collapseLeftNavigationBar')}</span>
             <kbd className="gn-kbd tabular-nums">{modKey} + \</kbd>
           </div>
           <div className="flex items-center justify-between py-2 text-[var(--ink-muted)]">
-            <span>折叠右侧辅栏</span>
+            <span>{t('settings.collapseTheRightAuxiliaryColumn')}</span>
             <kbd className="gn-kbd tabular-nums">{isMac ? '⌘ ⇧ \\' : 'Ctrl + Shift + \\'}</kbd>
           </div>
           <div className="flex items-center justify-between pt-2 text-[var(--ink-muted)]">
-            <span>关闭当前浮层</span>
+            <span>{t('settings.closeTheCurrentFloatingLayer')}</span>
             <kbd className="gn-kbd">Esc</kbd>
           </div>
         </div>
@@ -594,6 +596,8 @@ function OpticsLoadCard({
   settings: SettingsV1
   onRefreshProbe: () => void
 }) {
+  const { t } = useI18n()
+  
   const hosts = probe?.activeHosts ?? 0
   const hostPct = Math.min(100, Math.round((hosts / 8) * 100))
 
@@ -601,22 +605,20 @@ function OpticsLoadCard({
     <div className="space-y-4">
       <div className="gn-panel space-y-3.5 p-4 tabular-nums">
         <div className="flex items-center justify-between">
-          <span className="gn-caption font-semibold text-[var(--ink)]">显示性能状态</span>
+          <span className="gn-caption font-semibold text-[var(--ink)]">{t('settings.showPerformanceStatus')}</span>
           <EditorialButton
             variant="secondary"
             size="sm"
             icon={<RefreshCw size={12} />}
             onClick={onRefreshProbe}
             className="text-[var(--accent)]"
-          >
-            刷新
-          </EditorialButton>
+          >{t('settings.refresh')}</EditorialButton>
         </div>
 
         <div>
           <div className="gn-meta flex justify-between text-[var(--ink-muted)]">
-            <span>毛玻璃控件数</span>
-            <span className="font-semibold text-[var(--ink)]">{hosts} / 8 上限</span>
+            <span>{t('settings.numberOfFrostedGlassControls')}</span>
+            <span className="font-semibold text-[var(--ink)]">{hosts}{' '}{t('settings.8UpperLimit')}</span>
           </div>
           <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--track-well)]">
             <div
@@ -631,42 +633,38 @@ function OpticsLoadCard({
 
         <div className="gn-caption divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
           <div className="flex justify-between py-2">
-            <span className="text-[var(--ink-muted)]">图形渲染状态</span>
+            <span className="text-[var(--ink-muted)]">{t('settings.graphicsRenderingStatus')}</span>
             <span
               className={probe?.webgl2 ? 'font-semibold text-[var(--pine)]' : 'font-semibold text-[var(--amber)]'}
-              title={probe?.webgl2 ? 'WebGL2 可由硬件或软件提供，不代表已启用硬件加速' : undefined}
+              title={probe?.webgl2 ? t('settings.webgl2CanBeProvidedBy') : undefined}
             >
-              {!probe ? '检测中…' : probe.webgl2 ? 'WebGL2 可用' : '基础渲染模式'}
+              {!probe ? t('settings.underDetection') : probe.webgl2 ? t('settings.webgl2IsAvailable') : t('settings.basicRenderingMode')}
             </span>
           </div>
           <div className="flex justify-between py-2">
-            <span className="text-[var(--ink-muted)]">交互控件渲染</span>
+            <span className="text-[var(--ink-muted)]">{t('settings.interactiveControlRendering')}</span>
             <span className="font-semibold text-[var(--ink)]">
-              {probe?.controlCanvases ?? 0} 个活跃 · {probe?.avgControlRenderMs ?? 0}ms/帧
-            </span>
+              {probe?.controlCanvases ?? 0}{' '}{t('settings.active')}{' '}{probe?.avgControlRenderMs ?? 0}{t('settings.msFrame')}</span>
           </div>
           <div className="flex justify-between py-2">
-            <span className="text-[var(--ink-muted)]">后台暂停控件</span>
+            <span className="text-[var(--ink-muted)]">{t('settings.backgroundPauseControl')}</span>
             <span className="font-semibold text-[var(--ink)]">
-              {probe?.backgroundHiddenHosts ?? 0} 个（不占用渲染资源）
-            </span>
+              {probe?.backgroundHiddenHosts ?? 0}{' '}{t('settings.doesNotOccupyRenderingResources')}</span>
           </div>
           <div className="flex justify-between py-2">
-            <span className="text-[var(--ink-muted)]">动画策略</span>
+            <span className="text-[var(--ink-muted)]">{t('settings.animationStrategy')}</span>
             <span className="font-semibold text-[var(--ink)]">
               {settings.motion.mode === 'off'
-                ? '已减弱'
+                ? t('settings.weakened')
                 : probe?.reducedMotion
-                  ? '跟随系统（已减弱）'
-                  : '标准动画'}
+                  ? t('settings.followTheSystemWeakened')
+                  : t('settings.standardAnimation')}
             </span>
           </div>
         </div>
       </div>
 
-      <p className="gn-meta px-1 leading-[1.6] text-[var(--ink-subtle)]">
-        界面仅对关键悬浮控件启用毛玻璃效果，并将同屏数量控制在 8 个以内，以保持滚动与阅读流畅。
-      </p>
+      <p className="gn-meta px-1 leading-[1.6] text-[var(--ink-subtle)]">{t('settings.theInterfaceEnablesTheFrosted')}</p>
     </div>
   )
 }

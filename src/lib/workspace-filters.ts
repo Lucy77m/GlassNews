@@ -8,6 +8,7 @@ import type {
 } from '@/contracts/glassnews'
 import { detectAiCircleMetadata } from './ai-circle'
 import { getDomainTheme } from './cluster-metrics'
+import { tr } from '@/i18n/runtime'
 
 export type ViewId = 'realtime' | 'channels' | 'github' | 'watchlist' | 'ai_desk'
 export type AiDeskTab = 'debate' | 'ledger' | 'swarm'
@@ -32,22 +33,22 @@ export const CATEGORY_ORDER: CategoryFilter[] = [
 ]
 
 export const CATEGORY_LABELS: Record<CategoryFilter, string> = {
-  all: '全部',
-  ai: 'AI 圈',
-  hot: '综合热榜',
-  tech: '科技与数码',
-  finance: '财经快讯',
-  society: '社会与民生',
-  culture: '文娱与社区',
-  sports: '体育',
+  get all() { return tr('common.all') },
+  get ai() { return tr('settings.aiCircle') },
+  get hot() { return tr('settings.comprehensiveHotList') },
+  get tech() { return tr('settings.technologyAndDigital') },
+  get finance() { return tr('settings.financialNews') },
+  get society() { return tr('settings.societyAndPeopleSLivelihood') },
+  get culture() { return tr('settings.entertainmentAndCommunity') },
+  get sports() { return tr('settings.physicalEducation') },
 }
 
 export const DOMAIN_LABELS: Record<DomainFilter, string> = {
-  all: '全部领域',
-  ai: 'AI 模型',
-  finance: '产业链财经',
-  governance: '产品与治理',
-  creator: '创作者生态',
+  get all() { return tr('common.allAreas') },
+  get ai() { return tr('common.aiModel') },
+  get finance() { return tr('common.industrialChainFinance') },
+  get governance() { return tr('common.productsAndGovernance') },
+  get creator() { return tr('common.creatorEcosystem') },
 }
 
 export function normalizeViewId(raw: unknown): ViewId {

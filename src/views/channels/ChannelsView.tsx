@@ -24,6 +24,8 @@ import {
   type NewsstandRegion,
 } from '@/lib/channel-directory'
 import { NewsstandOverview } from './NewsstandOverview'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 const getTitle = (item: SourceItem) => item.title
 const getKey = (item: SourceItem) => item.id
@@ -67,7 +69,7 @@ function heatLabel(item: SourceItem): string {
   if (raw) return raw
   if (item.engagementScore <= 0) return ''
   return item.engagementScore >= 10000
-    ? `${(item.engagementScore / 10000).toFixed(1)}万`
+    ? tr('channels.million', { v0: (item.engagementScore / 10000).toFixed(1) })
     : String(Math.round(item.engagementScore))
 }
 
@@ -97,6 +99,8 @@ export function ChannelsView({
   onToast,
   readState,
 }: ChannelsViewProps) {
+  const { t } = useI18n()
+  
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [region, setRegion] = useState<NewsstandRegion>('all')
@@ -167,7 +171,7 @@ export function ChannelsView({
       })
       .catch(() => {
         if (!active) return
-        setPreviewsError('本地数据服务暂不可用，请重启桌面客户端后重试')
+        setPreviewsError(t('channels.theLocalDataServiceIs'))
       })
       .finally(() => {
         if (active) setPreviewsLoading(false)
@@ -220,7 +224,7 @@ export function ChannelsView({
         })
       })
       .catch(() => {
-        if (active) { setLoadError('频道读取失败'); setNextPage(()=>()=>load(offset)) }
+        if (active) { setLoadError(t('channels.channelReadFailed')); setNextPage(()=>()=>load(offset)) }
       })
       .finally(() => {
         if (active) setLoadingItems(false)
@@ -295,7 +299,7 @@ export function ChannelsView({
     const keys = keywordFilteredItems.map((item) => toUrlReadKey(item.url)).filter(Boolean)
     readState.markManyRead(keys)
     setPinnedReadUrl(null)
-    onToast?.('已将当前频道列表标为已读')
+    onToast?.(t('channels.currentChannelListMarkedAs'))
   }, [keywordFilteredItems, onToast, readState])
 
   const handleToggleItemRead = useCallback(
@@ -367,27 +371,21 @@ export function ChannelsView({
       collapsed={rightRailCollapsed}
       main={
         <section
-          aria-label="频道正文阅读区"
+          aria-label={t('channels.channelTextReadingArea')}
           className="gn-sheet flex h-full flex-col overflow-hidden"
         >
           {!activeChannel ? (
             <div className="flex h-full items-center justify-center p-8 text-center">
               <div className="max-w-md space-y-3">
                 <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                  {initialSourceUrl ? '该条目的频道已停用或不可用' : '尚未启用任何公开频道'}
+                  {initialSourceUrl ? t('channels.theEntrySChannelIs') : t('channels.noPublicChannelsHaveBeen')}
                 </h1>
-                <p className="gn-body text-[var(--ink-muted)]">
-                  可在「设置 → 信源管理」中开启国内直连源或添加自定义 RSS 订阅。
-                </p>
+                <p className="gn-body text-[var(--ink-muted)]">{t('channels.youCanTurnOnDomestic')}</p>
                 <div className="flex items-center justify-center gap-2 pt-2">
                   <button type="button" onClick={() => onModeChange('overview')}
-                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]">
-                    ← 返回报摊
-                  </button>
+                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]">{t('channels.backToNewsstand')}</button>
                   <button type="button" onClick={onOpenSourcesSettings}
-                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)]">
-                    打开信源管理
-                  </button>
+                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)]">{t('channels.openSourceManagement')}</button>
                 </div>
               </div>
             </div>
@@ -408,28 +406,26 @@ export function ChannelsView({
               <div className="max-w-md space-y-3">
                 <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
                   {loadingItems
-                    ? `正在载入「${activeChannel.label}」…`
+                    ? t('channels.loading', { label: activeChannel.label })
                     : missingTarget
-                      ? loadError || '该条目不在当前频道列表中'
+                      ? loadError || t('channels.thisEntryIsNotIn')
                       : keyword
-                        ? `「${activeChannel.label}」没有匹配「${query.trim()}」的条目`
-                        : `「${activeChannel.label}」暂无本地缓存条目`}
+                        ? t('channels.hasNoMatchingEntriesFor', { label: activeChannel.label, v1: query.trim() })
+                        : t('channels.thereIsNoLocalCache', { label: activeChannel.label })}
                 </h1>
                 <p className="gn-body text-[var(--ink-muted)]">
                   {missingTarget && !loadingItems && !loadError
-                    ? '可能已下榜或被筛选。可选择其他条目，或通过全站搜索的「正文」查找本机缓存。'
+                    ? t('channels.mayHaveBeenRemovedFrom')
                     : activeStatus?.lastError
-                      ? `最近一次同步失败：${activeStatus.lastError}`
-                      : '可刷新本源以获取最新条目。'}
+                      ? t('channels.theLatestSyncFailed', { lastError: activeStatus.lastError })
+                      : t('channels.youCanRefreshTheSource')}
                 </p>
                 <div className="flex items-center justify-center gap-2 pt-2">
                   <button type="button" onClick={() => onModeChange('overview')}
-                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]">
-                    ← 返回报摊
-                  </button>
+                    className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]">{t('channels.backToNewsstand')}</button>
                   <button type="button" disabled={syncingThis} onClick={() => void onRefreshChannel(activeChannel)}
                     className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-60">
-                    {syncingThis ? '刷新中…' : activeChannel.feedUrl ? '刷新该订阅' : '刷新本源'}
+                    {syncingThis ? t('channels.refreshing') : activeChannel.feedUrl ? t('channels.refreshThisSubscription') : t('channels.refreshTheSource')}
                   </button>
                 </div>
               </div>
@@ -440,17 +436,17 @@ export function ChannelsView({
       rail={
         <RailColumn
           scrollRef={scrollRef}
-          ariaLabel="频道文章列表"
+          ariaLabel={t('channels.channelArticleList')}
           bodyClassName="gn-channel-list"
           header={
             <div className="flex w-full flex-col gap-1.5">
               <div className="flex items-center gap-1.5">
-                <button type="button" aria-label="返回报摊总览" title="返回报摊总览"
+                <button type="button" aria-label={t('channels.returnToNewsstandOverview')} title={t('channels.returnToNewsstandOverview')}
                   onClick={() => onModeChange('overview')} className="gn-icon-btn size-6 shrink-0">
                   <ArrowLeft size={13} aria-hidden />
                 </button>
                 <span className="gn-caption min-w-0 truncate font-semibold text-[var(--ink)]">
-                  {activeChannel?.label ?? '频道'}
+                  {activeChannel?.label ?? t('common.channel')}
                 </span>
                 <span className="gn-meta shrink-0 font-medium tabular-nums text-[var(--ink-subtle)]">
                   ({visibleItems.length})
@@ -458,14 +454,14 @@ export function ChannelsView({
                 {activeChannel && (
                   <span className="ml-auto flex shrink-0 items-center gap-0.5">
                     <button type="button" aria-pressed={pinned}
-                      aria-label={pinned ? `取消置顶 ${activeChannel.label}` : `置顶 ${activeChannel.label}`}
-                      title={pinned ? '取消置顶' : '置顶到常用'}
+                      aria-label={pinned ? t('common.unpin2', { label: activeChannel.label }) : t('channels.pin', { label: activeChannel.label })}
+                      title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
                       onClick={() => onTogglePinChannel(activeChannel)}
                       className={cn('gn-icon-btn size-6', pinned && 'text-[var(--accent)]')}>
                       {pinned ? <Star size={13} /> : <StarOff size={13} />}
                     </button>
-                    <button type="button" aria-label={`刷新 ${activeChannel.label}`}
-                      title={activeChannel.feedUrl ? '刷新该 RSS 订阅' : '刷新本源'}
+                    <button type="button" aria-label={t('channels.refresh', { label: activeChannel.label })}
+                      title={activeChannel.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshTheSource')}
                       disabled={syncingThis} onClick={() => void onRefreshChannel(activeChannel)}
                       className="gn-icon-btn size-6">
                       <RefreshCw size={13} className={syncingThis ? 'animate-spin' : undefined} />
@@ -473,7 +469,7 @@ export function ChannelsView({
                   </span>
                 )}
               </div>
-              <input type="search" aria-label="频道内关键词快筛" placeholder="频道内快筛…" value={query}
+              <input type="search" aria-label={t('channels.quickFilterOfKeywordsIn')} placeholder={t('channels.quickFilterWithinTheChannel')} value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 className="gn-meta h-7 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2" />
               {readState && (
@@ -488,8 +484,7 @@ export function ChannelsView({
                         ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
                         : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
                     )}
-                  >
-                    仅看未读{unreadItemCount > 0 ? ` (${unreadItemCount})` : ''}
+                  >{t('channels.viewOnlyUnread')}{unreadItemCount > 0 ? ` (${unreadItemCount})` : ''}
                   </button>
                   <button
                     type="button"
@@ -497,9 +492,7 @@ export function ChannelsView({
                     onClick={handleMarkAllRead}
                     className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] px-2 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    <CheckCheck size={13} aria-hidden />
-                    全部标已读
-                  </button>
+                    <CheckCheck size={13} aria-hidden />{t('channels.allMarkedAsRead')}</button>
                 </div>
               )}
             </div>
@@ -508,7 +501,7 @@ export function ChannelsView({
             <p className="gn-meta truncate text-[var(--vermilion)]" title={activeStatus.lastError}>{activeStatus.lastError}</p>
           )}
         >
-          {nextPage && <button disabled={loadingItems} onClick={nextPage} aria-live="polite">{loadError ? loadError+'，重试' : '加载更多'}</button>}
+          {nextPage && <button disabled={loadingItems} onClick={nextPage} aria-live="polite">{loadError ? loadError+t('channels.tryAgain') : t('channels.loadMore')}</button>}
           {loadingItems && items.length === 0 ? (
             <div className="space-y-2">
               {[0, 1, 2, 3, 4].map((idx) => (
@@ -521,10 +514,10 @@ export function ChannelsView({
           ) : visibleItems.length === 0 ? (
             <p className="gn-caption p-4 text-center text-[var(--ink-muted)]">
               {unreadOnly
-                ? '当前频道下已全部阅读。'
+                ? t('channels.allMessagesInTheCurrent')
                 : keyword
-                  ? '没有匹配的快筛关键词。'
-                  : '当前频道暂无条目。'}
+                  ? t('channels.thereIsNoMatchingQuick')
+                  : t('channels.thereAreCurrentlyNoEntries')}
             </p>
           ) : (
             <VirtualList items={visibleItems} getKey={getKey} scrollRef={scrollRef}
@@ -558,11 +551,13 @@ const ChannelRow = memo(function ChannelRow({
   onToggleSave: (item: SourceItem) => void
   onToggleRead?: (item: SourceItem) => void
 }) {
+  const { t } = useI18n()
+  
   const rank = item.sourceRank && item.sourceRank > 0 ? item.sourceRank : index + 1
   const heat = heatLabel(item)
   const markers = [
-    item.region === 'en' ? '外文' : '',
-    item.articleCached ? '全文' : '',
+    item.region === 'en' ? t('common.foreignLanguage') : '',
+    item.articleCached ? t('channels.fullText') : '',
   ].filter(Boolean).join(' · ')
   return (
     <div className="group relative" data-read={read ? 'true' : undefined}>
@@ -579,14 +574,14 @@ const ChannelRow = memo(function ChannelRow({
       <div className="absolute top-2 right-2 flex items-center gap-0.5">
         {onToggleRead && (
           <button type="button" aria-pressed={read}
-            title={read ? '标为未读' : '标为已读'}
-            aria-label={(read ? '标为未读 ' : '标为已读 ') + item.title}
+            title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}
+            aria-label={(read ? t('channels.markAsUnread2') : t('channels.markAsRead')) + item.title}
             className={cn('gn-icon-btn gn-row-action size-7', read && 'text-[var(--ink-muted)]')}
             onClick={() => onToggleRead(item)}>
             {read ? <Circle size={13} aria-hidden /> : <Check size={14} aria-hidden />}
           </button>
         )}
-        <button type="button" aria-label={(saved ? '取消收藏 ' : '收藏 ') + item.title}
+        <button type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + item.title}
           className={cn('gn-icon-btn gn-row-action size-7',
             saved && 'opacity-100 text-[var(--accent)]')}
           onClick={() => onToggleSave(item)}>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useSettings } from '@/settings/store'
+import { setRuntimeLocale } from './runtime'
 import {
   detectSystemLocale,
   formatRelativeTime as formatRelativeTimeForLocale,
@@ -35,6 +36,7 @@ export function useI18n(): UseI18nResult {
   const { settings } = useSettings()
   const preference = resolvePreference(settings)
   const locale = resolveUiLocale(preference, detectSystemLocale())
+  setRuntimeLocale(locale)
   const messages = useMemo(() => getMessages(locale), [locale])
   useEffect(() => {
     if (typeof document !== 'undefined' && document.documentElement) {

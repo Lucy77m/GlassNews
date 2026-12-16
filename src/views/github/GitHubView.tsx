@@ -5,13 +5,14 @@ import type { GitHubBoard, GitHubQuery, GitHubRepo, GitHubTrack } from '@/contra
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { GitHubRepoReaderPane } from './GitHubRepoReaderPane'
 import { githubRequest, useGitHubData } from './github-data'
+import { useI18n } from '@/i18n/useI18n'
 
 const boards = [
-  ['trending', '飙升热榜'], ['new', '新星爆款'], ['all', '历史总榜'],
-  ['active', '近期活跃'], ['tracked', '本地追踪'],
+  ['trending', 'github.soaringHotList'], ['new', 'github.risingStarHotStyle'], ['all', 'github.allTimeList'],
+  ['active', 'github.recentlyActive'], ['tracked', 'github.localTracking'],
 ] as const
-const trendPeriods = [['daily', '今日'], ['weekly', '本周'], ['monthly', '本月']] as const
-const starPeriods = [[1, '1天'], [7, '1周'], [30, '1月'], [180, '半年'], [365, '1年']] as const
+const trendPeriods = [['daily', 'github.today'], ['weekly', 'github.thisWeek'], ['monthly', 'github.thisMonth']] as const
+const starPeriods = [[1, 'github.1Day'], [7, 'github.1Week'], [30, 'github.january'], [180, 'github.halfAYear'], [365, 'github.1Year']] as const
 const starFormat = new Intl.NumberFormat('zh-CN')
 const emptyRepos: GitHubRepo[] = []
 
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export function GitHubView({ language, topic, collapsed, suppressed, settings, onSources }: Props) {
+  const { t } = useI18n()
   const [board, setBoard] = useState<GitHubBoard>(()=>sessionStorage.getItem('gn-search-repo')?'tracked':'trending')
   const [period, setPeriod] = useState<GitHubQuery['period']>('daily')
   const [days, setDays] = useState<GitHubQuery['days']>(30)
@@ -62,7 +64,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
     void githubRequest<GitHubTrack[]>({ op: 'tracks' }).then((next) => {
       if (active) setTracks(next)
     }).catch(() => {
-      if (active) setTrackError('无法读取本地追踪。')
+      if (active) setTrackError(t('github.unableToReadLocalTrace'))
     }).finally(() => {
       if (active) setTracksLoading(false)
     })
@@ -92,59 +94,57 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   const listMessage = board === 'tracked' ? trackError : result?.message
   const unread = tracks.reduce((sum, item) => sum + item.unread.length, 0)
   const isStale = result?.state === 'stale' && Boolean(result?.data)
-  const description = board === 'new' ? '按创建日期筛选 · 累计 Star 降序'
-    : board === 'active' ? '近 30 天有推送 · 至少 1,000 Star'
-      : board === 'all' ? '累计 Star 降序' : board === 'search' ? '仓库搜索 · 累计 Star 降序'
-        : board === 'trending' ? (topic ? 'GitHub Trending · 按名称与简介匹配领域' : 'GitHub Trending · 所选时段 Star 增量')
-          : '标签、备注和趋势仅存本机'
+  const description = board === 'new' ? t('github.filterByCreationDateCumulative')
+    : board === 'active' ? t('github.pushedInThePast30')
+      : board === 'all' ? t('github.cumulativeStarDescendingOrder') : board === 'search' ? t('github.warehouseSearchCumulativeStarDescending')
+        : board === 'trending' ? (topic ? t('github.githubTrendingMatchFieldsBy') : t('github.githubTrendingStarIncrementFor'))
+          : t('github.tagsNotesAndTrendsAre')
   return (
-    <SplitWorkspace collapsed={collapsed} mainAriaLabel="GitHub 仓库精读区"
+    <SplitWorkspace collapsed={collapsed} mainAriaLabel={t('github.githubWarehouseIntensiveReadingArea')}
       rail={
-        <aside aria-label="GitHub 仓库列表" className="flex h-full min-h-0 flex-col border-r border-[var(--rule)] px-3 pb-3">
+        <aside aria-label={t('github.githubRepositoryList')} className="flex h-full min-h-0 flex-col border-r border-[var(--rule)] px-3 pb-3">
           <form className="flex gap-1.5 pt-1" onSubmit={submitSearch}>
-            <input aria-label="搜索 GitHub 仓库" placeholder="仓库关键词" maxLength={120}
+            <input aria-label={t('github.searchGithubRepositories')} placeholder={t('github.warehouseKeywords')} maxLength={120}
               value={form.keyword} onChange={(event) => setForm({ ...form, keyword: event.target.value })}
               className="gn-github-input min-w-0 flex-1" />
-            <input aria-label="最低 Star" title="最低 Star" placeholder="最低 Star" type="number" min={0} max={1000000}
+            <input aria-label={t('github.lowestStar')} title={t('github.lowestStar')} placeholder={t('github.lowestStar')} type="number" min={0} max={1000000}
               value={form.minStars} onChange={(event) => setForm({ ...form, minStars: event.target.value })}
               className="gn-github-input w-[78px] min-w-0" />
-            <button type="submit" className="gn-github-button" aria-label="提交 GitHub 搜索"><Search size={15} aria-hidden /></button>
+            <button type="submit" className="gn-github-button" aria-label={t('github.submitGithubSearch')}><Search size={15} aria-hidden /></button>
           </form>
-          <div role="group" aria-label="GitHub 榜单" className="mt-3 flex flex-wrap gap-1">
+          <div role="group" aria-label={t('github.githubList')} className="mt-3 flex flex-wrap gap-1">
             {boards.map(([key, label]) => (
               <button type="button" key={key} className="gn-github-filter px-2 py-1.5" aria-pressed={board === key}
-                onClick={() => changeBoard(key)}>{label}{key === 'tracked' && unread > 0 ? ' · ' + unread : ''}</button>
+                onClick={() => changeBoard(key)}>{t(label)}{key === 'tracked' && unread > 0 ? ' · ' + unread : ''}</button>
             ))}
           </div>
-          <div role="group" aria-label="GitHub 榜单筛选" className="mt-2 flex flex-wrap items-center gap-1">
+          <div role="group" aria-label={t('github.githubListFiltering')} className="mt-2 flex flex-wrap items-center gap-1">
             {board === 'trending' && trendPeriods.map(([key, label]) => (
               <button type="button" key={key} className="gn-github-filter px-2 py-1" aria-pressed={period === key}
-                onClick={() => { setPeriod(key); setRevision(0) }}>{label}</button>
+                onClick={() => { setPeriod(key); setRevision(0) }}>{t(label)}</button>
             ))}
             {board === 'new' && starPeriods.map(([key, label]) => (
               <button type="button" key={key} className="gn-github-filter px-2 py-1" aria-pressed={days === key}
-                onClick={() => { setDays(key); setRevision(0) }}>{label}</button>
+                onClick={() => { setDays(key); setRevision(0) }}>{t(label)}</button>
             ))}
             {board === 'all' && <label className="gn-caption flex items-center gap-2 px-1 py-1">
-              <input type="checkbox" checked={hideGuides} onChange={(event) => { setHideGuides(event.target.checked); setRevision(0) }} />
-              过滤教程/合集库
-            </label>}
+              <input type="checkbox" checked={hideGuides} onChange={(event) => { setHideGuides(event.target.checked); setRevision(0) }} />{t('github.filterTutorialCollectionLibrary')}</label>}
           </div>
           <div className="gn-caption flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] py-2 text-[var(--ink-muted)]">
             <span>{description}</span>
             {board !== 'tracked' && <button type="button" className="gn-github-button" disabled={pending}
-              onClick={() => setRevision((value) => value + 1)}>刷新榜单</button>}
+              onClick={() => setRevision((value) => value + 1)}>{t('github.refreshTheList')}</button>}
           </div>
           <div role="status" className="gn-caption text-[var(--ink-muted)]" data-github-list-state={listPending ? 'pending' : result?.state ?? board}>
-            {listPending && <p className="px-1 py-2">{repos.length ? '正在检查更新…' : '正在读取仓库…'}</p>}
-            {(listMessage || isStale) && <p className="px-1 py-2">{isStale && '正在显示缓存。'}{listMessage}
+            {listPending && <p className="px-1 py-2">{repos.length ? t('github.checkingForUpdates') : t('github.readingRepository')}</p>}
+            {(listMessage || isStale) && <p className="px-1 py-2">{isStale && t('github.showingCache')}{listMessage}
               {board !== 'tracked' && listMessage && <button type="button" onClick={onSources}
-                className="ml-1 cursor-pointer text-[var(--accent)] underline">信源管理</button>}
+                className="ml-1 cursor-pointer text-[var(--accent)] underline">{t('section.sources')}</button>}
             </p>}
           </div>
-          <div aria-label="仓库结果" className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto">
+          <div aria-label={t('github.warehouseResults')} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto">
             {!listPending && !repos.length && !listMessage &&
-              <p className="gn-caption px-1 py-6 text-[var(--ink-muted)]">{board === 'tracked' ? '在仓库精读中添加本地追踪。' : '没有匹配的仓库。'}</p>}
+              <p className="gn-caption px-1 py-6 text-[var(--ink-muted)]">{board === 'tracked' ? t('github.addLocalTrackingInRepository') : t('github.thereIsNoMatchingRepository')}</p>}
             {repos.map((repo, index) => (
               <button type="button" key={repo.name} data-github-repo={repo.name} aria-pressed={selected?.name === repo.name}
                 onClick={() => setSelection(repo.name)} className="gn-github-repo w-full border-b border-[var(--rule)] px-2 py-3 text-left">
@@ -156,7 +156,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
                 <span className="gn-caption mt-1 flex flex-wrap gap-x-2 text-[var(--ink-subtle)]">
                   {repo.language && <span>{repo.language}</span>}<span>★ {starFormat.format(repo.stars)}</span>
                   {board === 'trending' && repo.gain !== undefined && <strong className="text-[var(--accent)]">+{starFormat.format(repo.gain)} stars</strong>}
-                  {board === 'tracked' && (tracks[index]?.unread.length ?? 0) > 0 && <strong className="text-[var(--accent)]">新版本 {tracks[index].unread.length}</strong>}
+                  {board === 'tracked' && (tracks[index]?.unread.length ?? 0) > 0 && <strong className="text-[var(--accent)]">{t('github.newVersion2')}{' '}{tracks[index].unread.length}</strong>}
                 </span>
               </button>
             ))}
@@ -166,7 +166,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
       main={selected ? <GitHubRepoReaderPane key={selected.name} repo={selected} track={track}
         settings={settings} suppressed={suppressed} onTrack={changeTrack} /> :
         <div className="gn-github-paper grid place-items-center p-8">
-          <p className="gn-body text-[var(--ink-muted)]">{listPending ? '正在载入仓库…' : '选择仓库以打开精读。'}</p>
+          <p className="gn-body text-[var(--ink-muted)]">{listPending ? t('github.loadingWarehouse') : t('github.selectARepositoryToOpen')}</p>
         </div>}
     />
   )

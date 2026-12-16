@@ -5,6 +5,7 @@ import { EditorialButton } from './EditorialButton'
 import { TopicSelect } from './TopicSelect'
 import { TopicTabStrip } from './TopicTabStrip'
 import { openExternalUrl } from '@/lib/format'
+import { useI18n } from '@/i18n/useI18n'
 
 type AnalysisUnavailableProps = {
   clusters: TopicCluster[]
@@ -39,13 +40,15 @@ export function AnalysisUnavailable({
   debateRuns = [],
   onRestoreDebateRun,
 }: AnalysisUnavailableProps) {
+  const { t } = useI18n()
+  
   return (
     <div className="gn-sheet h-full overflow-y-auto p-6">
       {kind === 'debate' ? <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} /> : <TopicTabStrip
         clusters={clusters}
         selectedId={cluster.id}
         onSelect={onSelectCluster}
-        ariaLabel="切换议题"
+        ariaLabel={t('common.switchTopic')}
         panelId="unavailable-topic-panel"
       />}
       <div
@@ -54,9 +57,9 @@ export function AnalysisUnavailable({
         aria-labelledby={kind === 'swarm' ? 'unavailable-topic-panel-tab-' + cluster.id : undefined}
         tabIndex={0}
       >
-        <ContentState title={kind === 'debate' ? '该议题暂无研判内容' : '该议题暂无推演结果'}>
+        <ContentState title={kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}>
           <p className="font-semibold text-[var(--ink)]">{cluster.headline}</p>
-          <p className="mt-2">已收录的材料可在下方查看，也可以切换议题继续阅读。</p>
+          <p className="mt-2">{t('common.theCollectedMaterialsCanBe')}</p>
           {error && (
             <p
               role="alert"
@@ -69,25 +72,22 @@ export function AnalysisUnavailable({
             <div className="mt-4 flex flex-wrap gap-2">
               {onAction && (
                 <EditorialButton variant="primary" onClick={onAction} disabled={actionDisabled}>
-                  {actionLabel ?? '开始研判'}
+                  {actionLabel ?? t('common.startStudyingAndJudging')}
                 </EditorialButton>
               )}
               {onOpenModelSettings && (kind === 'swarm' || needsModelSetup || error) && (
-                <EditorialButton variant="secondary" onClick={onOpenModelSettings}>
-                  前往设置 · 模型配置
-                </EditorialButton>
+                <EditorialButton variant="secondary" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
               )}
             </div>
           )}
         </ContentState>
 
         {debateRuns.length > 0 && (
-          <section className="mt-4 border-t border-[var(--rule)] pt-3" aria-label="研判运行历史">
+          <section className="mt-4 border-t border-[var(--rule)] pt-3" aria-label={t('common.studyAndJudgeOperationHistory')}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="gn-caption font-semibold text-[var(--ink)]">最近运行</h2>
+              <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('common.recentlyRun')}</h2>
               <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">
-                {debateRuns.length} 条
-              </span>
+                {debateRuns.length}{' '}{t('common.strip')}</span>
             </div>
             <div className="mt-2 space-y-1.5">
               {debateRuns.slice(0, 6).map((run) => {
@@ -110,7 +110,7 @@ export function AnalysisUnavailable({
                               : 'gn-meta shrink-0 text-[var(--ink-subtle)]'
                         }
                       >
-                        {completed ? '已完成' : run.status === 'failed' ? '失败' : '进行中'}
+                        {completed ? t('common.completed') : run.status === 'failed' ? t('common.fail') : t('common.inProgress')}
                       </span>
                     </div>
                     <div className="gn-meta mt-1 flex items-center justify-between gap-2 text-[var(--ink-subtle)]">
@@ -126,7 +126,7 @@ export function AnalysisUnavailable({
                     </div>
                     {run.status === 'failed' && (
                       <p className="gn-meta mt-1 line-clamp-2 text-[var(--vermilion)]">
-                        {run.errorCode ?? 'provider_request'} · {run.errorMessage ?? '研判失败'}
+                        {run.errorCode ?? 'provider_request'} · {run.errorMessage ?? t('common.researchAndJudgmentFailed')}
                       </p>
                     )}
                     {completed && onRestoreDebateRun && (
@@ -135,9 +135,7 @@ export function AnalysisUnavailable({
                         size="sm"
                         className="mt-1.5 px-1.5"
                         onClick={() => onRestoreDebateRun(run)}
-                      >
-                        恢复此结果
-                      </EditorialButton>
+                      >{t('common.restoreThisResult')}</EditorialButton>
                     )}
                   </div>
                 )
@@ -154,9 +152,7 @@ export function AnalysisUnavailable({
                 <p className="gn-body mt-2 text-[var(--ink-muted)]">{source.excerpt}</p>
               </div>
               {/^https?:\/\//i.test(source.url) && (
-                <EditorialButton onClick={() => void openExternalUrl(source.url)}>
-                  查看信源
-                </EditorialButton>
+                <EditorialButton onClick={() => void openExternalUrl(source.url)}>{t('common.viewSource')}</EditorialButton>
               )}
             </div>
           ))}

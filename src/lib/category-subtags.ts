@@ -1,14 +1,54 @@
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { BuiltInCategoryId } from '@/settings/schema'
-import { AI_SUBFILTER_ITEMS } from './ai-circle'
+import { getAiSubfilterItems } from './ai-circle'
 import { compileKeywordMatcher, normalizeMatchText } from './bilingual-synonyms'
-import { CULTURE_SUBFILTER_ITEMS, detectCultureSubtags, resolveClusterCultureTags } from './culture-subtags'
+import { getCultureSubfilterItems, detectCultureSubtags, resolveClusterCultureTags } from './culture-subtags'
 import { resolveClusterAiTags } from './workspace-filters'
+import { tr } from '@/i18n/runtime'
+import type { I18nKey } from '@/i18n'
 
 type Subtag = { id: string; label: string }
 type KeywordRule = [id: string, label: string, words: string]
 type KeywordCategory = Exclude<BuiltInCategoryId, 'ai' | 'culture' | 'hot'>
 
+const SUBTAG_LABEL_KEYS: Record<string, I18nKey> = {
+  ucl: 'common.subtag.ucl',
+  'top-leagues': 'common.subtag.topLeagues',
+  'cn-football': 'common.subtag.cnFootball',
+  olympics: 'common.subtag.olympics',
+  'racing-fight': 'common.subtag.racingFight',
+  apple: 'common.subtag.apple',
+  huawei: 'common.subtag.huawei',
+  hardware: 'common.subtag.hardware',
+  auto: 'common.subtag.auto',
+  chips: 'common.subtag.chips',
+  'open-source': 'common.subtag.openSource',
+  'big-tech': 'common.subtag.bigTech',
+  'cn-stocks': 'common.subtag.cnStocks',
+  'us-stocks': 'common.subtag.usStocks',
+  macro: 'common.subtag.macro',
+  commodities: 'common.subtag.commodities',
+  earnings: 'common.subtag.earnings',
+  crypto: 'common.subtag.crypto',
+  property: 'common.subtag.property',
+  world: 'common.subtag.world',
+  policy: 'common.subtag.policy',
+  work: 'common.subtag.work',
+  'education-health': 'common.subtag.educationHealth',
+  law: 'common.subtag.law',
+  privacy: 'common.subtag.privacy',
+  'cross-platform': 'common.subtag.crossPlatform',
+  domestic: 'common.subtag.domestic',
+  global: 'common.subtag.global',
+  breaking: 'common.subtag.breaking',
+}
+
+function resolveSubtagLabel(id: string, fallback: string): string {
+  const key = SUBTAG_LABEL_KEYS[id]
+  return key ? tr(key) : fallback
+}
+
+/* i18n-exempt-start: Chinese keyword matching data and taxonomy labels mapped by id */
 const keywords: Record<KeywordCategory, KeywordRule[]> = {
   sports: [
     ['nba', 'NBA', 'nba|湖人|勇士|warriors|celtics|凯尔特人|lebron|詹姆斯|库里'],
@@ -48,22 +88,19 @@ const keywords: Record<KeywordCategory, KeywordRule[]> = {
   ],
 }
 
-const hotItems: Subtag[] = [
-  { id: 'cross-platform', label: '跨平台热议' },
-  { id: 'domestic', label: '国内热榜' },
-  { id: 'global', label: '全球趋势' },
-  { id: 'breaking', label: '2小时突发' },
-]
+/* i18n-exempt-end */
+
+const HOT_ITEM_IDS = ['cross-platform', 'domestic', 'global', 'breaking'] as const
 
 const compiledRules = Object.fromEntries(Object.entries(keywords).map(([category, rules]) => [
   category, rules.map(([id, , words]) => ({ id, match: compileKeywordMatcher(words.split('|')) })),
 ])) as Record<KeywordCategory, { id: string; match: (text: string) => boolean }[]>
 
 export function getBuiltInSubtags(category: BuiltInCategoryId): Subtag[] {
-  if (category === 'ai') return AI_SUBFILTER_ITEMS.filter(({ id }) => id !== 'all')
-  if (category === 'culture') return CULTURE_SUBFILTER_ITEMS.filter(({ id }) => id !== 'all')
-  if (category === 'hot') return hotItems
-  return keywords[category].map(([id, label]) => ({ id, label }))
+  if (category === 'ai') return getAiSubfilterItems().filter(({ id }) => id !== 'all')
+  if (category === 'culture') return getCultureSubfilterItems().filter(({ id }) => id !== 'all')
+  if (category === 'hot') return HOT_ITEM_IDS.map((id) => ({ id, label: resolveSubtagLabel(id, id) }))
+  return keywords[category].map(([id, label]) => ({ id, label: resolveSubtagLabel(id, label) }))
 }
 
 function headlineText(cluster: TopicCluster) {

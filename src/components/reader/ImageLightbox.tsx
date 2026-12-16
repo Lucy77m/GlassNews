@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { openExternalUrl } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
+import { useI18n } from '@/i18n/useI18n'
 
 export interface LightboxImageItem {
   src: string
@@ -22,6 +23,7 @@ export function ImageLightbox({
   exiting = false,
   onClose,
 }: ImageLightboxProps) {
+  const { t } = useI18n()
   const [index, setIndex] = useState(() =>
     Math.min(Math.max(0, initialIndex), Math.max(0, images.length - 1)),
   )
@@ -68,7 +70,7 @@ export function ImageLightbox({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="图片灯箱查看器"
+      aria-label={t('common.imageLightboxViewer')}
       data-image-lightbox=""
       className="gn-lightbox-backdrop"
       onMouseDown={(event) => {
@@ -78,7 +80,7 @@ export function ImageLightbox({
       <div className="gn-lightbox-shell">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-2.5">
           <div className="gn-caption min-w-0 truncate font-medium text-[var(--ink)]">
-            {current.alt || '正文配图'}
+            {current.alt || t('common.picturesAccompanyingTheText')}
             {images.length > 1 && (
               <span className="gn-meta ml-2 tabular-nums text-[var(--ink-subtle)]">
                 {index + 1} / {images.length}
@@ -89,8 +91,8 @@ export function ImageLightbox({
             <button
               type="button"
               className="gn-reader-mini-btn"
-              aria-label="缩小"
-              title="缩小 (-)"
+              aria-label={t('common.zoomOut')}
+              title={t('common.zoomOut2')}
               onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}
             >
               <ZoomOut size={14} aria-hidden />
@@ -101,8 +103,8 @@ export function ImageLightbox({
             <button
               type="button"
               className="gn-reader-mini-btn"
-              aria-label="放大"
-              title="放大 (+)"
+              aria-label={t('common.enlarge')}
+              title={t('common.zoomIn')}
               onClick={() => setZoom((z) => Math.min(3, Math.round((z + 0.25) * 100) / 100))}
             >
               <ZoomIn size={14} aria-hidden />
@@ -110,8 +112,8 @@ export function ImageLightbox({
             <button
               type="button"
               className="gn-reader-mini-btn"
-              aria-label="重置缩放"
-              title="重置 (0)"
+              aria-label={t('common.resetZoom')}
+              title={t('common.reset0')}
               onClick={() => setZoom(1)}
             >
               <RotateCcw size={13} aria-hidden />
@@ -120,19 +122,19 @@ export function ImageLightbox({
               <button
                 type="button"
                 className="gn-reader-mini-btn"
-                title="在浏览器打开原图"
+                title={t('common.openOriginalImageInBrowser')}
                 onClick={() => void openExternalUrl(current.originalUrl!)}
               >
                 <ExternalLink size={13} aria-hidden />
-                <span>原图</span>
+                <span>{t('common.originalPicture')}</span>
               </button>
             )}
             <button
               type="button"
               data-autofocus=""
               className="gn-reader-mini-btn"
-              aria-label="关闭灯箱"
-              title="关闭 (Esc)"
+              aria-label={t('common.turnOffLightbox')}
+              title={t('common.closeEsc')}
               onClick={onClose}
             >
               <X size={15} aria-hidden />
@@ -144,7 +146,7 @@ export function ImageLightbox({
           {images.length > 1 && (
             <button
               type="button"
-              aria-label="上一张"
+              aria-label={t('common.previousPicture')}
               className="gn-lightbox-nav gn-lightbox-nav-prev"
               onClick={() => {
                 setIndex((i) => (i - 1 + images.length) % images.length)
@@ -156,14 +158,14 @@ export function ImageLightbox({
           )}
           <img
             src={current.src}
-            alt={current.alt ?? '正文配图'}
+            alt={current.alt ?? t('common.picturesAccompanyingTheText')}
             className="max-h-full max-w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] object-contain transition-transform duration-150"
             style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
           />
           {images.length > 1 && (
             <button
               type="button"
-              aria-label="下一张"
+              aria-label={t('common.next')}
               className="gn-lightbox-nav gn-lightbox-nav-next"
               onClick={() => {
                 setIndex((i) => (i + 1) % images.length)

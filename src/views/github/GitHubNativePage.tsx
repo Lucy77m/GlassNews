@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReaderWebState } from '@/contracts/backend'
 import { getPlatformAdapter } from '@/platform'
+import { useI18n } from '@/i18n/useI18n'
 
 export function GitHubNativePage({ url, suppressed }: { url: string; suppressed: boolean }) {
+  const { t } = useI18n()
   const api = getPlatformAdapter().desktop?.readerWeb
   const host = useRef<HTMLDivElement>(null)
   const opened = useRef(false)
@@ -38,8 +40,8 @@ export function GitHubNativePage({ url, suppressed }: { url: string; suppressed:
     return () => { observer.disconnect(); cancelAnimationFrame(frame) }
   }, [api, suppressed, url])
 
-  return <div ref={host} data-github-native="" aria-label="GitHub 原貌网页宿主"
+  return <div ref={host} data-github-native="" aria-label={t('github.githubOriginalWebHost')}
     className="gn-caption min-h-0 flex-1 p-5 text-[var(--ink-muted)]">
-    {suppressed ? '原貌网页已暂隐' : state?.error || (api ? '正在载入 GitHub 网页…' : '当前环境无法打开内置网页')}
+    {suppressed ? t('github.theOriginalPageHasBeen') : state?.error || (api ? t('github.loadingGithubPages') : t('github.theBuiltInWebPage'))}
   </div>
 }

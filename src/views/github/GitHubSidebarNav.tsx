@@ -1,4 +1,5 @@
 import { GITHUB_FIELDS, GITHUB_LANGUAGES } from '@/contracts/github'
+import { useI18n } from '@/i18n/useI18n'
 
 export function GitHubSidebarNav({ language, topic, onLanguage, onTopic }: {
   language: string
@@ -6,22 +7,21 @@ export function GitHubSidebarNav({ language, topic, onLanguage, onTopic }: {
   onLanguage: (language: string) => void
   onTopic: (topic: string) => void
 }) {
+  const { t } = useI18n()
   return (
-    <nav aria-label="GitHub 筛选" className="gn-caption space-y-4">
-      <label className="block px-2 font-semibold">
-        常用语言
-        <select value={language} onChange={(event) => onLanguage(event.target.value)}
-          className="gn-github-input mt-2 block w-full" aria-label="GitHub 语言">
-          <option value="">全部语言</option>
+    <nav aria-label={t('github.githubFilter')} className="gn-caption space-y-4">
+      <label className="block px-2 font-semibold">{t('github.commonlyUsedLanguages')}<select value={language} onChange={(event) => onLanguage(event.target.value)}
+          className="gn-github-input mt-2 block w-full" aria-label={t('github.githubLanguage')}>
+          <option value="">{t('github.allLanguages')}</option>
           {GITHUB_LANGUAGES.map((name) => <option key={name}>{name}</option>)}
         </select>
       </label>
-      <div role="group" aria-label="热门领域" className="space-y-1">
-        <h2 className="px-2 pb-1 font-semibold">热门领域</h2>
-        {[['', '全部领域'], ...GITHUB_FIELDS].map(([key, label]) => (
+      <div role="group" aria-label={t('github.popularAreas')} className="space-y-1">
+        <h2 className="px-2 pb-1 font-semibold">{t('github.popularAreas')}</h2>
+        {([['', 'github.field.all'], ...GITHUB_FIELDS] as const).map(([key, label]) => (
           <button type="button" key={key} aria-pressed={topic === key}
             onClick={() => onTopic(key)} className="gn-github-filter block w-full px-2 py-1.5 text-left">
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>

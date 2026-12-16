@@ -14,16 +14,18 @@ import type { TopicChange, TopicChangeKind, TopicSnapshot } from '@/contracts/wo
 import { formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 const CHANGE_KIND_LABEL: Record<TopicChangeKind, string> = {
-  new_sources: '新增信源',
-  source_removed: '移除信源',
-  volume_shift: '热度变化',
-  temperature_shift: '温差变化',
-  sentiment_shift: '情绪变化',
-  narrative_shift: '叙事变化',
-  debate_changed: '研判变化',
-  prediction_affected: '预测关联',
+  get new_sources() { return tr('modals.addNewSource') },
+  get source_removed() { return tr('modals.removeSource') },
+  get volume_shift() { return tr('modals.heatChange') },
+  get temperature_shift() { return tr('modals.temperatureDifferenceChanges') },
+  get sentiment_shift() { return tr('modals.moodChanges') },
+  get narrative_shift() { return tr('modals.narrativeChanges') },
+  get debate_changed() { return tr('modals.studyAndJudgeChanges') },
+  get prediction_affected() { return tr('modals.predictiveCorrelation') },
 }
 
 function DirectionIcon({ direction }: { direction?: TopicChange['direction'] }) {
@@ -56,6 +58,7 @@ export function ChangeLogDrawer({
   onMarkRead: (id: string) => void
   onMarkAllRead: () => void
 }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLElement>(null)
   useDialogFocus(ref, onClose)
 
@@ -86,7 +89,7 @@ export function ChangeLogDrawer({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`议题变化：${cluster.headline}`}
+      aria-label={t('modals.topicChanges', { headline: cluster.headline })}
     >
       <aside
         ref={ref}
@@ -99,24 +102,21 @@ export function ChangeLogDrawer({
         <header className="flex items-start justify-between gap-4 border-b border-[var(--rule)] bg-[var(--surface-tint)]/80 px-7 py-5">
           <div className="min-w-0">
             <div className="gn-meta flex items-center gap-2 text-[var(--ink-subtle)]">
-              <span>变化记录</span>
+              <span>{t('modals.changeHistory')}</span>
               {unreadCount > 0 && (
                 <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-semibold text-[var(--accent)] tabular-nums">
-                  {unreadCount} 条未读
-                </span>
+                  {unreadCount}{' '}{t('modals.unreadItems')}</span>
               )}
             </div>
             <h2 className="font-editorial gn-section-title mt-1.5 font-semibold text-[var(--ink)]">
               {cluster.headline}
             </h2>
-            <p className="gn-meta mt-1 text-[var(--ink-muted)] tabular-nums">
-              共 {visibleChanges.length} 条变化 · {topicSnapshots.length} 次快照
-            </p>
+            <p className="gn-meta mt-1 text-[var(--ink-muted)] tabular-nums">{t('modals.common')}{' '}{visibleChanges.length}{' '}{t('modals.articleChanges')}{' '}{topicSnapshots.length}{' '}{t('modals.snapshot')}</p>
           </div>
           <button
             type="button"
             data-autofocus
-            aria-label="关闭变化记录"
+            aria-label={t('modals.closeChangeLogging')}
             onClick={onClose}
             className="gn-icon-btn size-8 shrink-0"
           >
@@ -125,24 +125,18 @@ export function ChangeLogDrawer({
         </header>
 
         <div className="flex items-center justify-between gap-3 border-b border-[var(--rule)] px-7 py-3">
-          <span className="gn-meta text-[var(--ink-muted)]">
-            未读变化会同步显示在焦点议题角标上
-          </span>
+          <span className="gn-meta text-[var(--ink-muted)]">{t('modals.unreadChangesWillBeDisplayed')}</span>
           <EditorialButton
             variant="secondary"
             size="sm"
             onClick={onMarkAllRead}
             disabled={unreadCount === 0}
-          >
-            全部标为已读
-          </EditorialButton>
+          >{t('modals.markAllAsRead')}</EditorialButton>
         </div>
 
         <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-7 py-6">
           {visibleChanges.length === 0 ? (
-            <div className="gn-panel gn-body p-5 text-center text-[var(--ink-muted)]">
-              当前议题暂无变化记录。
-            </div>
+            <div className="gn-panel gn-body p-5 text-center text-[var(--ink-muted)]">{t('modals.thereIsNoChangeRecord')}</div>
           ) : (
             <div className="space-y-3">
               {visibleChanges.map((change) => {
@@ -169,13 +163,9 @@ export function ChangeLogDrawer({
                             <span>{CHANGE_KIND_LABEL[change.kind]}</span>
                           </span>
                           {isInsufficient ? (
-                            <span className="rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">
-                              [待核实]
-                            </span>
+                            <span className="rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">{t('modals.toBeVerified')}</span>
                           ) : (
-                            <span className="rounded-[var(--r-xs)] border border-[var(--pine-border)] bg-[var(--pine-soft)] px-1.5 py-0.5 font-medium text-[var(--pine)]">
-                              有来源支持
-                            </span>
+                            <span className="rounded-[var(--r-xs)] border border-[var(--pine-border)] bg-[var(--pine-soft)] px-1.5 py-0.5 font-medium text-[var(--pine)]">{t('modals.supportedBySources')}</span>
                           )}
                           <span className="text-[var(--ink-subtle)] tabular-nums">
                             {formatRelativeTimeZh(change.createdAt)} · {formatDateZh(change.createdAt)}
@@ -190,24 +180,24 @@ export function ChangeLogDrawer({
                       <EditorialButton
                         variant={isUnread ? 'secondary' : 'ghost'}
                         size="sm"
-                        aria-label={isUnread ? '标为已读' : '已读'}
+                        aria-label={isUnread ? t('modals.markAsRead') : t('modals.read')}
                         icon={<Check size={13} />}
                         onClick={() => onMarkRead(change.id)}
                         disabled={!isUnread}
                       >
-                        {isUnread ? '标为已读' : '已读'}
+                        {isUnread ? t('modals.markAsRead') : t('modals.read')}
                       </EditorialButton>
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-3 py-2">
-                        <div className="gn-meta text-[var(--ink-subtle)]">变化前</div>
+                        <div className="gn-meta text-[var(--ink-subtle)]">{t('modals.beforeChange')}</div>
                         <div className="gn-caption mt-0.5 text-[var(--ink)] tabular-nums">
                           {change.beforeValue ?? from?.dominantNarrative ?? '—'}
                         </div>
                       </div>
                       <div className="rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2">
-                        <div className="gn-meta text-[var(--ink-subtle)]">变化后</div>
+                        <div className="gn-meta text-[var(--ink-subtle)]">{t('modals.afterChange')}</div>
                         <div className="gn-caption mt-0.5 font-medium text-[var(--ink)] tabular-nums">
                           {change.afterValue ?? to?.dominantNarrative ?? '—'}
                         </div>
@@ -216,7 +206,7 @@ export function ChangeLogDrawer({
 
                     {change.sourceIds.length > 0 && (
                       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                        <span className="gn-meta text-[var(--ink-subtle)]">关联信源：</span>
+                        <span className="gn-meta text-[var(--ink-subtle)]">{t('modals.relatedSources')}</span>
                         {change.sourceIds.map((id) => {
                           const source = sourceMap.get(id) as SourceItem | undefined
                           return (
@@ -245,9 +235,7 @@ export function ChangeLogDrawer({
         </div>
 
         <footer className="flex items-center justify-end border-t border-[var(--rule)] px-7 py-4">
-          <EditorialButton variant="primary" size="sm" onClick={onClose}>
-            完成
-          </EditorialButton>
+          <EditorialButton variant="primary" size="sm" onClick={onClose}>{t('modals.finish')}</EditorialButton>
         </footer>
       </aside>
     </div>

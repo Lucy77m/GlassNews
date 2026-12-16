@@ -5,27 +5,29 @@ import type { SourceErrorKind, SourceHealthLevel, SourceHealthProbeRequest, Sour
 import { getPlatformAdapter } from '@/platform'
 import { ALL_ADAPTER_CATALOG, type DesktopSettingsV1 } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 type Status = SourceAdapterStatus | BackendSyncStatus
 type Sources = DesktopSettingsV1['sources']
 
 const HEALTH_LABELS: Record<SourceHealthLevel, string> = {
-  healthy: '正常',
-  slow: '较慢',
-  cooldown: '冷却中',
-  failing: '异常',
-  idle: '未检测',
+  get healthy() { return tr('settings.normal') },
+  get slow() { return tr('settings.slower') },
+  get cooldown() { return tr('settings.coolingDown') },
+  get failing() { return tr('settings.abnormal') },
+  get idle() { return tr('settings.notDetected') },
 }
 
 const ERROR_LABELS: Partial<Record<SourceErrorKind, string>> = {
-  timeout: '连接超时',
-  http_403: '访问受限 403',
-  http_429: '源站限流 429',
-  http_4xx: '请求被拒',
-  http_5xx: '源站故障',
-  network: '网络错误',
-  parse_empty: '未读到条目',
-  not_modified: '内容未变化',
+  get timeout() { return tr('settings.connectionTimeout') },
+  get http_403() { return tr('settings.accessRestricted403') },
+  get http_429() { return tr('settings.originSiteCurrentLimit429') },
+  get http_4xx() { return tr('settings.requestDenied') },
+  get http_5xx() { return tr('settings.originSiteFailure') },
+  get network() { return tr('settings.networkError') },
+  get parse_empty() { return tr('settings.noEntriesRead') },
+  get not_modified() { return tr('settings.theContentHasNotChanged') },
 }
 
 export function sourceUrlKey(value: string): string {
@@ -53,11 +55,12 @@ function useHealthClock(active: boolean) {
 }
 
 export function SourceHealthDetails({ status }: { status?: Status }) {
+  const { t } = useI18n()
   const now = useHealthClock(Boolean(status?.cooldownUntil))
   const level = healthLevel(status, now)
   if (level === 'idle') return null
   const minutes = status?.cooldownUntil ? Math.ceil((Date.parse(status.cooldownUntil) - now) / 60_000) : 0
-  const detail = level === 'cooldown' ? `剩 ${minutes} 分钟` : ERROR_LABELS[status?.errorKind ?? 'ok']
+  const detail = level === 'cooldown' ? t('settings.minutesLeft', { minutes }) : ERROR_LABELS[status?.errorKind ?? 'ok']
   const latency = status?.lastLatencyMs
   return (
     <span className="gn-source-health-badge gn-meta" data-level={level} title={status?.lastError}>
@@ -77,6 +80,7 @@ export function useSourceHealth({
   onToast: (message: string) => void
   onRefresh?: () => Promise<unknown>
 }) {
+  const { t } = useI18n()
   const [report, setReport] = useState<SourceHealthProbeResult>()
   const [probing, setProbing] = useState(false)
   const inFlight = useRef(false)
@@ -118,10 +122,10 @@ export function useSourceHealth({
       setReport(result)
       await onRefresh?.()
       onToast(result.error ?? (result.summary.total
-        ? `已检测 ${result.summary.total} 个信源，${result.summary.failing} 个异常`
-        : '当前范围没有待检测的信源'))
+        ? t('settings.sourcesDetectedAnomalies', { total: result.summary.total, failing: result.summary.failing })
+        : t('settings.thereIsNoSourceTo')))
     } catch {
-      onToast('信源体检失败，请稍后重试')
+      onToast(t('settings.theSourcePhysicalExaminationFailed'))
     } finally {
       setProbing(false)
       inFlight.current = false
@@ -143,7 +147,7 @@ export function useSourceHealth({
           previous.sources.disabledCustomRssUrls.includes(url) || failedFeeds.has(sourceUrlKey(url))),
       },
     }))
-    onToast('已禁用连续失败的信源，可在下方重新启用')
+    onToast(t('settings.sourcesThatHaveFailedContinuously'))
   }
 
   const failedCount = failedAdapters.length + failedFeeds.size
@@ -160,29 +164,30 @@ export function SourceHealthCheckupPanel({
   onDisableFailures: () => void
   onProbe: (request: ProbeAction) => Promise<void>
 }) {
+  const { t } = useI18n()
   const { counts, report } = health
   const issues = useMemo(() => report?.items.filter((item) => !item.ok || item.latencyMs > 2500) ?? [], [report])
   return (
     <section className="gn-source-health-panel" aria-labelledby="gn-source-health-title" aria-busy={probing}>
-      <h2 id="gn-source-health-title" className="gn-caption font-semibold">信源体检中心</h2>
+      <h2 id="gn-source-health-title" className="gn-caption font-semibold">{t('settings.xinyuanPhysicalExaminationCenter')}</h2>
       <dl className="gn-source-health-summary gn-meta">
         {Object.entries(HEALTH_LABELS).map(([key, label]) => (
           <div key={key} className="gn-source-health-badge" data-level={key}>
             <dt>{label}</dt><dd>{counts[key as SourceHealthLevel]}</dd>
           </div>
         ))}
-        {report && report.summary.total > 0 && <div><dt>平均耗时</dt><dd>{report.summary.avgLatencyMs} ms</dd></div>}
+        {report && report.summary.total > 0 && <div><dt>{t('settings.averageTimeTaken')}</dt><dd>{report.summary.avgLatencyMs} ms</dd></div>}
       </dl>
       <div className="flex flex-wrap gap-2">
         <EditorialButton variant="secondary" size="sm" disabled={!canProbe || probing}
-          onClick={() => void onProbe({ scope: 'enabled' })}>一键体检已启用源</EditorialButton>
+          onClick={() => void onProbe({ scope: 'enabled' })}>{t('settings.oneClickPhysicalExaminationHas')}</EditorialButton>
         <EditorialButton variant="ghost" size="sm" disabled={!canProbe || probing || counts.failing + counts.cooldown === 0}
-          onClick={() => void onProbe({ scope: 'failed-only' })}>仅重试异常源</EditorialButton>
+          onClick={() => void onProbe({ scope: 'failed-only' })}>{t('settings.retryExceptionSourceOnly')}</EditorialButton>
         {failedCount > 0 && <EditorialButton variant="ghost" size="sm" disabled={probing}
-          onClick={onDisableFailures}>禁用连续失败源（≥3次）</EditorialButton>}
+          onClick={onDisableFailures}>{t('settings.disableContinuousFailureSources3')}</EditorialButton>}
       </div>
       <p role="status" className="gn-meta text-[var(--ink-muted)]">
-        {probing ? '正在检测信源…' : report?.error ?? (!canProbe ? '在桌面版中可进行信源体检。' : '')}
+        {probing ? t('settings.detectingSource') : report?.error ?? (!canProbe ? t('settings.sourcePhysicalExaminationIsAvailable') : '')}
       </p>
       {issues.length > 0 && (
         <ul className="gn-source-health-issues gn-meta">

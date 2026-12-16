@@ -5,6 +5,7 @@ import { matchCustomTopic, parseTopicKeywords, type buildCustomTopicIndex } from
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import type { CustomTopicRule } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenChange, onSave }: {
   rule?: CustomTopicRule
@@ -14,6 +15,8 @@ export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenC
   onOpenChange: (open: boolean) => void
   onSave: (rule: CustomTopicRule) => void
 }) {
+  const { t } = useI18n()
+  
   const ref = useRef<HTMLDivElement>(null)
   const close = () => onOpenChange(false)
   useDialogFocus(ref, close)
@@ -44,35 +47,32 @@ export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenC
       <div ref={ref} className="gn-topic-popover w-full max-w-md rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--sheet)] p-5 shadow-[var(--shadow-card)]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-editorial gn-section-title font-semibold" id="custom-topic-heading">
-            {rule ? '编辑自定义专题' : '新建自定义专题'}
+            {rule ? t('modals.editCustomTopics') : t('modals.createANewCustomTopic')}
           </h2>
-          <button type="button" className="gn-icon-btn size-8" aria-label="关闭自定义专题" onClick={close}><X size={16} /></button>
+          <button type="button" className="gn-icon-btn size-8" aria-label={t('modals.closeCustomTopic')} onClick={close}><X size={16} /></button>
         </div>
         <form className="gn-ui grid gap-3" onSubmit={submit}>
-          <label>专题名称<input data-autofocus value={label}
+          <label>{t('modals.topicName')}<input data-autofocus value={label}
             onChange={(event) => setLabel(Array.from(event.target.value).slice(0, 16).join(''))} required /></label>
-          <label>包含关键词<textarea rows={2} value={include} onChange={(event) => setInclude(event.target.value)}
+          <label>{t('modals.containsKeywords')}<textarea rows={2} value={include} onChange={(event) => setInclude(event.target.value)}
             aria-describedby="custom-topic-keyword-help" required /></label>
-          <p id="custom-topic-keyword-help" className="gn-meta -mt-2 text-[var(--ink-muted)]">用逗号或换行分隔，命中任意一词即可；词前加减号可排除。</p>
-          <label>排除关键词 <span className="text-[var(--ink-muted)]">（可选）</span>
+          <p id="custom-topic-keyword-help" className="gn-meta -mt-2 text-[var(--ink-muted)]">{t('modals.separateWithCommasOrNewlines')}</p>
+          <label>{t('modals.excludeKeywords')}{' '}<span className="text-[var(--ink-muted)]">{t('modals.optional')}</span>
             <input value={exclude} onChange={(event) => setExclude(event.target.value)} />
           </label>
-          <label>作用范围
-            <select value={scope} onChange={(event) => setScope(event.target.value as CustomTopicRule['scope'])}>
-              {namedScope !== 'all' && <option value={namedScope}>当前板块 · {CATEGORY_LABELS[namedScope]}</option>}
-              <option value="all">全站跨板块</option>
+          <label>{t('modals.scope')}<select value={scope} onChange={(event) => setScope(event.target.value as CustomTopicRule['scope'])}>
+              {namedScope !== 'all' && <option value={namedScope}>{t('modals.currentSection')}{' '}{CATEGORY_LABELS[namedScope]}</option>}
+              <option value="all">{t('modals.wholeSiteAcrossSections')}</option>
             </select>
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={promoted} onChange={(event) => setPromoted(event.target.checked)} />
-            同时显示在左侧「内容分类」栏
-          </label>
-          <p className="gn-caption text-[var(--accent)]" aria-live="polite">当前本地缓存命中 {matches} 条热点</p>
+            <input type="checkbox" checked={promoted} onChange={(event) => setPromoted(event.target.checked)} />{t('modals.alsoDisplayedInTheContent')}</label>
+          <p className="gn-caption text-[var(--accent)]" aria-live="polite">{t('modals.currentLocalCacheHit')}{' '}{matches}{' '}{t('modals.hotSpots')}</p>
           {(!rule && atLimit || keywords.length > 20 || excludeKeywords.length > 10) &&
-            <p className="gn-meta text-[var(--vermilion)]">{!rule && atLimit ? '最多可保存 30 个自定义专题。' : '最多可填写 20 个包含词和 10 个排除词。'}</p>}
+            <p className="gn-meta text-[var(--vermilion)]">{!rule && atLimit ? t('modals.upTo30CustomThemes') : t('modals.youCanEnterUpTo')}</p>}
           <div className="mt-1 flex justify-end gap-2">
-            <EditorialButton type="button" variant="secondary" onClick={close}>取消</EditorialButton>
-            <EditorialButton type="submit" disabled={invalid}>保存专题</EditorialButton>
+            <EditorialButton type="button" variant="secondary" onClick={close}>{t('common.cancel')}</EditorialButton>
+            <EditorialButton type="submit" disabled={invalid}>{t('modals.saveTopic')}</EditorialButton>
           </div>
         </form>
       </div>

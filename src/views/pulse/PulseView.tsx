@@ -33,6 +33,7 @@ import { OpticalPerspectiveLens, type LensMode } from './OpticalPerspectiveLens'
 import { BurstRadarView } from './BurstRadarView'
 import { TopicSpreadTimeline } from './TopicSpreadTimeline'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
+import { useI18n } from '@/i18n/useI18n'
 
 type PulseViewProps = {
   clusters: TopicCluster[]
@@ -121,6 +122,8 @@ export function PulseView({
   hasMoreClusters = false,
   onLoadMoreClusters,
 }: PulseViewProps) {
+  const { t } = useI18n()
+  
   const [sortMode, setSortMode] = useState<PulseSortMode>(defaultSortMode)
   const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
   const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
@@ -252,7 +255,7 @@ export function PulseView({
     const keys = statusFilteredClusters.flatMap((cluster) => getClusterReadKeys(cluster))
     readState.markManyRead(keys)
     setPinnedReadId(null)
-    onToast?.('已将当前列表标为已读')
+    onToast?.(t('pulse.markedCurrentListAsRead'))
   }, [onToast, statusFilteredClusters, readState])
 
   const handleToggleClusterRead = useCallback(
@@ -318,17 +321,17 @@ export function PulseView({
   const viewToggle = (
     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-1.5">
       <SegmentedControl
-        ariaLabel="实时热点视图切换"
+        ariaLabel={t('pulse.liveHotspotViewSwitching')}
         compact
         value={viewMode}
         onChange={setViewMode}
         options={[
-          { value: 'front', label: '头版精读' },
-          { value: 'radar', label: '24h 爆发热力榜' },
+          { value: 'front', label: t('pulse.intensiveReadingOfTheFront') },
+          { value: 'radar', label: t('pulse.24hExplosiveHotList') },
         ]}
       />
       <span className="gn-meta truncate text-[var(--ink-subtle)]">
-        {viewMode === 'front' ? '65% 头版专题 · 35% 实时流' : '24 小时分时段热力与四类爆发视角'}
+        {viewMode === 'front' ? t('pulse.65FrontPageFeature35') : t('pulse.24HourPeriodByPeriod')}
       </span>
     </div>
   )
@@ -353,7 +356,7 @@ export function PulseView({
 
   if (viewMode === 'radar') {
     return (
-      <section aria-label="24 小时爆发热力榜" className="gn-sheet flex h-full flex-col overflow-hidden">
+      <section aria-label={t('pulse.24HourHotList')} className="gn-sheet flex h-full flex-col overflow-hidden">
         {viewToggle}
         <BurstRadarView category={category ?? 'all'} onSelectTopic={handleSelectFromRadar} />
       </section>
@@ -361,14 +364,14 @@ export function PulseView({
   }
   const subfilters = customTopic ? (
     <div className="gn-caption flex shrink-0 items-center gap-2 border-b border-[var(--rule)] px-4 py-1.5"
-      aria-label="专题规则">
+      aria-label={t('pulse.topicRules')}>
       <strong className="max-w-[35%] shrink-0 truncate">{customTopic.label}</strong>
       <span className="min-w-0 flex-1 truncate text-[var(--ink-muted)]"
         title={customTopic.keywords.join('、')}>
         {CATEGORY_LABELS[customTopic.scope]} · {customTopic.keywords.join('、')}
-        {customTopic.excludeKeywords?.length ? ' · 排除 ' + customTopic.excludeKeywords.join('、') : ''}
+        {customTopic.excludeKeywords?.length ? t('pulse.exclude') + customTopic.excludeKeywords.join('、') : ''}
       </span>
-      <EditorialButton variant="ghost" size="sm" onClick={() => onEditTopic(customTopic.scope, customTopic)}>编辑规则</EditorialButton>
+      <EditorialButton variant="ghost" size="sm" onClick={() => onEditTopic(customTopic.scope, customTopic)}>{t('pulse.editRules')}</EditorialButton>
     </div>
   ) : category && (category !== 'all' || subfiltersModel.topics.length > 0) ? (
     <SubfilterBar category={category} items={subfiltersModel.items} hidden={subfiltersModel.hidden}
@@ -385,7 +388,7 @@ export function PulseView({
         collapsed={rightRailCollapsed}
         main={
           <section
-            aria-label="实时热点主栏"
+            aria-label={t('pulse.realTimeHotspotMainColumn')}
             className="gn-sheet flex h-full flex-col overflow-hidden"
           >
             {viewToggle}
@@ -397,8 +400,8 @@ export function PulseView({
                   <RefreshCw size={13} className="animate-spin text-[var(--accent)]" aria-hidden />
                   <span>
                     {settings.sources.networkMode === 'global'
-                      ? '正在同步全球全源与实时公开热点…'
-                      : '正在直连获取国内公开热榜与实时资讯…'}
+                      ? t('pulse.synchronizingGlobalAllSourceAnd')
+                      : t('pulse.directlyConnectingToObtainDomestic')}
                   </span>
                 </div>
                 <div className="h-9 w-4/5 animate-pulse rounded bg-[var(--surface-subtle)]" />
@@ -411,19 +414,15 @@ export function PulseView({
               </div>
             ) : isFilteredEmpty ? (
               <div className="max-w-md text-center">
-                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                  当前筛选下暂无热点
-                </h1>
-                <p className="gn-body mt-2 text-[var(--ink-muted)]">
-                  可切换筛选条件，或导入链接与文本。
-                </p>
+                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.thereAreCurrentlyNoHot2')}</h1>
+                <p className="gn-body mt-2 text-[var(--ink-muted)]">{t('pulse.youCanSwitchFilterConditions')}</p>
                 <div className="mt-5 flex items-center justify-center gap-3">
                   <EditorialButton variant="secondary" size="md" onClick={() => {
                     if (unreadOnly) { setUnreadOnly(false); setPinnedReadId(null) }
                     else if (subfilter !== 'all') selectSubfilter('all')
                     else if (regionFilter !== 'all') setRegionFilter('all')
                     else onResetDomain()
-                  }}>{unreadOnly ? '查看全部热点' : subfilter !== 'all' || regionFilter !== 'all' ? '清除筛选' : '返回全部内容'}</EditorialButton>
+                  }}>{unreadOnly ? t('pulse.viewAllHotSpots') : subfilter !== 'all' || regionFilter !== 'all' ? t('pulse.clearFilters') : t('pulse.returnToAllContent')}</EditorialButton>
                   <GlassButton
                     size="sm"
                     material="tinted"
@@ -432,19 +431,13 @@ export function PulseView({
                     iconPosition="start"
                     onClick={onCapture}
                     className="bg-[var(--accent)] text-[var(--surface)]"
-                  >
-                    导入素材
-                  </GlassButton>
+                  >{t('modals.importMaterial')}</GlassButton>
                 </div>
               </div>
             ) : (
               <div className="max-w-md text-center">
-                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                  当前离线且暂无本地热点缓存
-                </h1>
-                <p className="gn-body mt-2 text-[var(--ink-muted)]">
-                  请检查网络连接后点击「重新获取热点」，或手动导入文章链接与文本开始阅读。
-                </p>
+                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.currentlyOfflineAndNoLocal')}</h1>
+                <p className="gn-body mt-2 text-[var(--ink-muted)]">{t('pulse.pleaseCheckTheNetworkConnection')}</p>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                   <GlassButton
                     size="sm"
@@ -454,12 +447,8 @@ export function PulseView({
                     iconPosition="start"
                     onClick={onSyncAll}
                     className="bg-[var(--accent)] text-[var(--surface)]"
-                  >
-                    重新获取热点
-                  </GlassButton>
-                  <EditorialButton variant="secondary" size="md" onClick={onCapture}>
-                    导入素材
-                  </EditorialButton>
+                  >{t('pulse.reacquireHotspot')}</GlassButton>
+                  <EditorialButton variant="secondary" size="md" onClick={onCapture}>{t('modals.importMaterial')}</EditorialButton>
                 </div>
               </div>
             )}
@@ -512,18 +501,16 @@ export function PulseView({
   )
   const trackingActions = (
     <>
-      <button type="button" onClick={() => onTogglePin(leadCluster.id)}>{leadPinned ? '取消重点' : '设为重点'}</button>
-      <button type="button" onClick={() => onSaveSnapshot(leadCluster.id)}>保存快照</button>
+      <button type="button" onClick={() => onTogglePin(leadCluster.id)}>{leadPinned ? t('pulse.unemphasis') : t('pulse.setAsFocus')}</button>
+      <button type="button" onClick={() => onSaveSnapshot(leadCluster.id)}>{t('pulse.saveSnapshot')}</button>
       {leadStatus === 'paused' || leadStatus === 'closed' || leadStatus === 'resolved' ? (
-        <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'watching')}>恢复关注</button>
+        <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'watching')}>{t('pulse.restoreAttention')}</button>
       ) : [1, 3, 7].map((days) => (
-        <button key={days} type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'paused', { pauseDays: days })}>
-          暂停 {days} 天
-        </button>
+        <button key={days} type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'paused', { pauseDays: days })}>{t('pulse.pause')}{' '}{days}{' '}{t('aiDesk.sky')}</button>
       ))}
-      {leadStatus !== 'resolved' && <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'resolved')}>标记已处理</button>}
-      {leadStatus !== 'closed' && <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'closed')}>关闭热点</button>}
-      <button type="button" onClick={() => onOpenChangeLog(leadCluster.id)}>查看变化记录</button>
+      {leadStatus !== 'resolved' && <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'resolved')}>{t('pulse.flagProcessed')}</button>}
+      {leadStatus !== 'closed' && <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'closed')}>{t('pulse.turnOffHotspot')}</button>}
+      <button type="button" onClick={() => onOpenChangeLog(leadCluster.id)}>{t('pulse.viewChangeHistory')}</button>
     </>
   )
 
@@ -531,7 +518,7 @@ export function PulseView({
     <SplitWorkspace
       collapsed={rightRailCollapsed}
       main={
-        <section aria-label="实时热点主栏" className="gn-sheet flex h-full flex-col overflow-hidden">
+        <section aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
           {viewToggle}
           {subfilters}
           {article ? (
@@ -542,7 +529,7 @@ export function PulseView({
               settings={settings}
               webViewSuppressed={webViewSuppressed}
               onBack={leadCluster.sources.length > 1 ? () => setReadingSource(null) : undefined}
-              backLabel="返回热点专题"
+              backLabel={t('pulse.returnToHotTopics')}
               isSaved={savedUrls.has(article.url)}
               savedUrls={savedUrls}
               onToggleSave={(source) => onToggleSaveArticle(source, leadCluster.id)}
@@ -551,9 +538,9 @@ export function PulseView({
               onToast={onToast}
               extraActions={leadCluster.sources.length === 1 ? (
                 <>
-                  <button type="button" onClick={toggleWatch}>{leadStatus === 'watching' ? '取消关注' : '关注热点'}</button>
+                  <button type="button" onClick={toggleWatch}>{leadStatus === 'watching' ? t('pulse.unfollow') : t('pulse.payAttentionToHotSpots')}</button>
                   {trackingActions}
-                  <button type="button" onClick={() => onOpenChannels(article.platform, article.url, article.sourceLabel)}>去频道浏览</button>
+                  <button type="button" onClick={() => onOpenChannels(article.platform, article.url, article.sourceLabel)}>{t('pulse.goToChannelBrowsing')}</button>
                 </>
               ) : undefined}
             />
@@ -562,8 +549,7 @@ export function PulseView({
               <div key={leadCluster.id} className="animate-content-fade mx-auto max-w-[760px]">
                 <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
                   <div className="gn-meta truncate text-[var(--ink-muted)] tabular-nums">
-                    {getClusterCategoryTheme(leadCluster).label} · {leadCluster.sources.length} 条信源 · {formatRelativeTimeZh(leadCluster.updatedAt)}更新
-                    {resolveClusterAiTags(leadCluster).slice(0, 2).map((tag) => ' · ' + AI_TAG_LABELS[tag])}
+                    {getClusterCategoryTheme(leadCluster).label} · {leadCluster.sources.length}{' '}{t('pulse.articleSource')}{' '}{formatRelativeTimeZh(leadCluster.updatedAt)}{t('github.renew')}{resolveClusterAiTags(leadCluster).slice(0, 2).map((tag) => ' · ' + AI_TAG_LABELS[tag])}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     {onOpenBriefing && (
@@ -572,15 +558,14 @@ export function PulseView({
                         size="sm"
                         icon={<Newspaper size={13} />}
                         onClick={onOpenBriefing}
-                      >
-                        今日速览{unreadAlertCount > 0 ? ` (${unreadAlertCount})` : ''}
+                      >{t('modals.todaySQuickFacts2')}{unreadAlertCount > 0 ? ` (${unreadAlertCount})` : ''}
                       </EditorialButton>
                     )}
                     <EditorialButton variant="ghost" size="sm" icon={<Eye size={13} />}
                       aria-pressed={leadStatus === 'watching'} onClick={toggleWatch}>
-                      {leadStatus === 'watching' ? '关注中' : '关注'}
+                      {leadStatus === 'watching' ? t('pulse.following') : t('pulse.focusOn2')}
                     </EditorialButton>
-                    <MoreActions label="热点更多">{trackingActions}</MoreActions>
+                    <MoreActions label={t('pulse.moreHotSpots')}>{trackingActions}</MoreActions>
                   </div>
                 </div>
                 <h1 className="font-editorial gn-headline mt-5 font-semibold tracking-[-0.025em] text-[var(--ink)]">
@@ -591,21 +576,18 @@ export function PulseView({
                 </p>}
                 {(leadStatus === 'watching' || leadPinned) && leadUnread > 0 && (
                   <button type="button" onClick={() => onOpenChangeLog(leadCluster.id)}
-                    className="gn-meta mt-3 text-left text-[var(--accent)] hover:underline">
-                    较上次快照新增 {leadUnread} 条更新 · 查看 →
-                  </button>
+                    className="gn-meta mt-3 text-left text-[var(--accent)] hover:underline">{t('pulse.newFromLastSnapshot')}{' '}{leadUnread}{' '}{t('pulse.articleUpdatesView')}</button>
                 )}
                 <div className="mt-4 border-y border-[var(--rule)] py-2">
                   {hasBilingual ? (
                     <TemperatureSpectrumBar cluster={leadCluster} variant="compact" onOpenContrast={() => onContrast(leadCluster.id)} />
                   ) : (
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="gn-meta shrink-0 text-[var(--ink-muted)] tabular-nums">
-                        热度 {leadCluster.heatIndex}{bestRank !== null && ' · 最高 #' + bestRank}
+                      <span className="gn-meta shrink-0 text-[var(--ink-muted)] tabular-nums">{t('modals.heat')}{' '}{leadCluster.heatIndex}{bestRank !== null && t('pulse.highest') + bestRank}
                       </span>
                       <div className="gn-no-scrollbar flex min-w-0 gap-1 overflow-x-auto">
                         {leadPlatforms.map((source) => (
-                          <button key={displaySourceName(source)} type="button" title="查看频道"
+                          <button key={displaySourceName(source)} type="button" title={t('pulse.viewChannel')}
                             onClick={() => onOpenChannels(source.platform, source.url, source.sourceLabel)}
                             className="shrink-0 cursor-pointer hover:opacity-75">
                             <PlatformBadge platform={source.platform} label={displaySourceName(source)} size="sm" />

@@ -7,15 +7,16 @@ import type {
   TranslationTargetLang,
   TranslationUnitInput,
 } from '@/contracts/translation'
+import { tr } from '@/i18n/runtime'
 
 export const TRANSLATION_TARGET_LANG_OPTIONS: Array<{
   value: TranslationTargetLang
   label: string
 }> = [
-  { value: 'zh-CN', label: '简体中文' },
-  { value: 'zh-TW', label: '繁體中文' },
+  { value: 'zh-CN', get label() { return tr('language.zh-CN') } },
+  { value: 'zh-TW', get label() { return tr('common.traditionalChinese') } },
   { value: 'en', label: 'English' },
-  { value: 'ja', label: '日本語' },
+  { value: 'ja', get label() { return tr('language.ja-JP') } },
 ]
 
 export const DEFAULT_PRESERVED_TERMS: string[] = [
@@ -110,15 +111,15 @@ export function needsTranslation(text: string, targetLang: TranslationTargetLang
 export function formatDetectedLanguageLabel(lang: DetectedLanguage): string {
   switch (lang) {
     case 'en':
-      return '英文'
+      return tr('common.english')
     case 'ja':
-      return '日文'
+      return tr('common.japanese')
     case 'ko':
-      return '韩文'
+      return tr('common.korean')
     case 'zh':
-      return '中文'
+      return tr('common.chinese')
     default:
-      return '外文'
+      return tr('common.foreignLanguage')
   }
 }
 
@@ -200,17 +201,17 @@ export function computeTranslationCacheKey(params: {
 function targetLanguageLabelForPrompt(targetLang: TranslationTargetLang): string {
   switch (targetLang) {
     case 'zh-CN':
-      return 'Simplified Chinese (简体中文)'
+      return tr('common.simplifiedChinese')
     case 'zh-TW':
-      return 'Traditional Chinese (繁體中文)'
+      return tr('common.traditionalChinese2')
     case 'en':
       return 'English'
     case 'ja':
-      return 'Japanese (日本語)'
+      return tr('common.japanese2')
     case 'ko':
       return 'Korean (한국어)'
     default:
-      return 'Simplified Chinese (简体中文)'
+      return tr('common.simplifiedChinese')
   }
 }
 

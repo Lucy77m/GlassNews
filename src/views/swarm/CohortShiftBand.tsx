@@ -3,6 +3,7 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import { cn } from '@/lib/utils'
 import { COHORT_PALETTE } from '@/styles/palette'
+import { useI18n } from '@/i18n/useI18n'
 
 type CohortShiftBandProps = {
   snapshot: SwarmCohortSnapshot
@@ -17,22 +18,22 @@ export function CohortShiftBand({
   isForked,
   onInterview,
 }: CohortShiftBandProps) {
+  const { t } = useI18n()
   const baselineMap = new Map(baselineSnapshot.cohorts.map((c) => [c.id, c]))
   const totalShare = snapshot.cohorts.reduce((sum, c) => sum + c.sharePercent, 0)
 
   return (
-    <section aria-label="讨论群体占比分布" className="mt-6">
+    <section aria-label={t('aiDesk.discussGroupProportionDistribution')} className="mt-6">
       <div className="gn-caption flex items-center justify-between">
-        <h2 className="font-semibold text-[var(--ink)]">各群体讨论占比与态度</h2>
-        <span className="text-[var(--ink-subtle)] tabular-nums">
-          占比合计：<strong className="font-semibold text-[var(--ink)]">{totalShare.toFixed(1)}%</strong>
+        <h2 className="font-semibold text-[var(--ink)]">{t('aiDesk.discussionProportionAndAttitudeOf')}</h2>
+        <span className="text-[var(--ink-subtle)] tabular-nums">{t('aiDesk.totalProportion')}<strong className="font-semibold text-[var(--ink)]">{totalShare.toFixed(1)}%</strong>
         </span>
       </div>
 
       <div
         className="mt-2.5 flex h-3 w-full overflow-hidden rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--canvas)]"
         role="img"
-        aria-label={`${snapshot.cohorts.length} 个群体占比分布条`}
+        aria-label={t('aiDesk.groupProportionDistributionBars', { length: snapshot.cohorts.length })}
       >
         {snapshot.cohorts.map((cohort, idx) => (
           <div
@@ -107,9 +108,7 @@ export function CohortShiftBand({
                   icon={<MessageSquare size={12} />}
                   onClick={() => onInterview(cohort)}
                   className="opacity-55 transition-[opacity,background-color,border-color,color] group-hover:border-[var(--rule)] group-hover:bg-[var(--surface)] group-hover:text-[var(--accent)] group-hover:opacity-100 group-focus-within:border-[var(--rule)] group-focus-within:bg-[var(--surface)] group-focus-within:text-[var(--accent)] group-focus-within:opacity-100 focus-visible:opacity-100"
-                >
-                  访谈
-                </EditorialButton>
+                >{t('aiDesk.interview')}</EditorialButton>
               </div>
             </div>
           )

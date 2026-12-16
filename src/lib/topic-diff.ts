@@ -1,5 +1,6 @@
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicChange, TopicSnapshot, TopicSnapshotTrigger, TopicTracking, WorkspaceV1 } from '@/contracts/workspace'
+import { tr } from '@/i18n/runtime'
 
 function average(values: number[]): number {
   return values.length ? Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4)) : 0
@@ -32,8 +33,8 @@ function makeSource(
     id,
     platform: isEnglish ? 'rss' : 'manual',
     region: isEnglish ? 'en' : 'cn',
-    title: `${cluster.headline}：新增跟进信号 ${step}`,
-    excerpt: '演示刷新记录，用于展示本地变化日志与来源关联。',
+    title: tr('common.addFollowUpSignal', { headline: cluster.headline, step }),
+    excerpt: tr('common.demoRefreshRecordUsedTo'),
     url: `https://example.com/glassnews/demo/${cluster.id}/${step}`,
     publishedAt: createdAt,
     capturedAt: createdAt,
@@ -51,7 +52,7 @@ export function buildTopicSnapshot(
   const cnSentimentAvg = average(cluster.cnStances.map((stance) => stance.sentimentScore))
   const enSentimentAvg = average(cluster.enStances.map((stance) => stance.sentimentScore))
   const dominantNarrative =
-    cluster.temperatureGapLabel || cluster.cnStances[0]?.stanceSummary || cluster.enStances[0]?.stanceSummary || '暂无明确叙事'
+    cluster.temperatureGapLabel || cluster.cnStances[0]?.stanceSummary || cluster.enStances[0]?.stanceSummary || tr('common.noClearNarrativeYet')
 
   return {
     id: snapshotId(cluster.id, trigger, createdAt),
@@ -101,9 +102,9 @@ export function computeTopicDiff(
   const changes: TopicChange[] = []
 
   if (addedIds.length) {
-    appendChange(changes, prev, next, 'new_sources', `新增 ${addedIds.length} 条信源`, {
-      beforeValue: `${prev.sourceIds.length} 条`,
-      afterValue: `${next.sourceIds.length} 条`,
+    appendChange(changes, prev, next, 'new_sources', tr('common.addNewSources', { length: addedIds.length }), {
+      beforeValue: tr('common.items', { length: prev.sourceIds.length }),
+      afterValue: tr('common.items', { length: next.sourceIds.length }),
       magnitude: addedIds.length,
       direction: 'up',
       sourceIds: addedIds,
@@ -111,9 +112,9 @@ export function computeTopicDiff(
     })
   }
   if (removedIds.length) {
-    appendChange(changes, prev, next, 'source_removed', `移除 ${removedIds.length} 条信源`, {
-      beforeValue: `${prev.sourceIds.length} 条`,
-      afterValue: `${next.sourceIds.length} 条`,
+    appendChange(changes, prev, next, 'source_removed', tr('common.removeSources', { length: removedIds.length }), {
+      beforeValue: tr('common.items', { length: prev.sourceIds.length }),
+      afterValue: tr('common.items', { length: next.sourceIds.length }),
       magnitude: removedIds.length,
       direction: 'down',
       sourceIds: removedIds,
@@ -123,7 +124,7 @@ export function computeTopicDiff(
 
   const heatDelta = next.heatIndex - prev.heatIndex
   if (Math.abs(heatDelta) >= 3) {
-    appendChange(changes, prev, next, 'volume_shift', `热度${heatDelta > 0 ? '上升' : '下降'} ${Math.abs(heatDelta)} 点`, {
+    appendChange(changes, prev, next, 'volume_shift', tr('common.popularityPoints', { v0: heatDelta > 0 ? tr('common.rise') : tr('common.decline'), v1: Math.abs(heatDelta) }), {
       beforeValue: `${prev.heatIndex}`, afterValue: `${next.heatIndex}`, magnitude: Math.abs(heatDelta),
       direction: direction(heatDelta), sourceIds: addedIds, evidenceQuality: addedIds.length ? 'anchored' : 'insufficient',
     })
@@ -131,7 +132,7 @@ export function computeTopicDiff(
 
   const gapDelta = next.temperatureGapScore - prev.temperatureGapScore
   if (Math.abs(gapDelta) >= 4) {
-    appendChange(changes, prev, next, 'temperature_shift', `温差${gapDelta > 0 ? '扩大' : '收窄'} ${Math.abs(gapDelta)} 点`, {
+    appendChange(changes, prev, next, 'temperature_shift', tr('common.temperatureDifferencePoint', { v0: gapDelta > 0 ? tr('common.expand') : tr('common.narrow'), v1: Math.abs(gapDelta) }), {
       beforeValue: `${prev.temperatureGapScore}`, afterValue: `${next.temperatureGapScore}`, magnitude: Math.abs(gapDelta),
       direction: direction(gapDelta), sourceIds: addedIds, evidenceQuality: addedIds.length ? 'anchored' : 'insufficient',
     })
@@ -141,7 +142,7 @@ export function computeTopicDiff(
   const enDelta = next.enSentimentAvg - prev.enSentimentAvg
   if (Math.abs(cnDelta) >= 0.08 || Math.abs(enDelta) >= 0.08) {
     const strongest = Math.abs(cnDelta) >= Math.abs(enDelta) ? cnDelta : enDelta
-    appendChange(changes, prev, next, 'sentiment_shift', `情绪倾向${strongest > 0 ? '转暖' : '转弱'}`, {
+    appendChange(changes, prev, next, 'sentiment_shift', tr('common.emotionalTendencies', { v0: strongest > 0 ? tr('common.gettingWarmer') : tr('common.weaken') }), {
       beforeValue: `${prev.cnSentimentAvg.toFixed(2)} / ${prev.enSentimentAvg.toFixed(2)}`,
       afterValue: `${next.cnSentimentAvg.toFixed(2)} / ${next.enSentimentAvg.toFixed(2)}`,
       magnitude: Number(Math.max(Math.abs(cnDelta), Math.abs(enDelta)).toFixed(4)),
@@ -157,7 +158,7 @@ export function computeTopicDiff(
       prev,
       next,
       'narrative_shift',
-      addedIds.length ? `叙事重点变化：${evidence.join('、') || next.dominantNarrative}` : `叙事重点变化，待核实：${next.dominantNarrative}`,
+      addedIds.length ? tr('common.narrativeEmphasisChange', { v0: evidence.join('、') || next.dominantNarrative }) : tr('common.changeOfNarrativeFocusTo', { dominantNarrative: next.dominantNarrative }),
       {
         beforeValue: prev.dominantNarrative,
         afterValue: next.dominantNarrative,
@@ -223,7 +224,7 @@ export function applyDemoRefreshStep(cluster: TopicCluster, nextStep: number): T
     sources: [...cluster.sources, newSource],
     heatIndex: Math.min(99, cluster.heatIndex + 3 + (safeStep % 3)),
     temperatureGapScore: Math.min(100, Math.max(0, cluster.temperatureGapScore + gapDelta)),
-    temperatureGapLabel: safeStep % 2 === 0 ? `${cluster.temperatureGapLabel}，分歧扩大` : `${cluster.temperatureGapLabel}，出现新分歧`,
+    temperatureGapLabel: safeStep % 2 === 0 ? tr('common.divergenceWidens', { temperatureGapLabel: cluster.temperatureGapLabel }) : tr('common.newDivergenceOccurs', { temperatureGapLabel: cluster.temperatureGapLabel }),
     sparkline24h: sparkline,
     updatedAt: createdAt,
   }

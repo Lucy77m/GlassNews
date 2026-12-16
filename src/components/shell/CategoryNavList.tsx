@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import type { ActiveCategoryKey } from '@/lib/workspace-filters'
 import type { NavigationSettings } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
+import { useI18n } from '@/i18n/useI18n'
 
 export function CategoryNavList({ navigation, active, counts, onSelect, motionOff, onCreate,
   getTopicActions, onMenuOpenChange }: {
@@ -22,6 +23,8 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
   getTopicActions?: (id: ActiveCategoryKey) => ContextAction[]
   onMenuOpenChange?: (open: boolean) => void
 }) {
+  const { t } = useI18n()
+  
   const { pinned, regular, labels } = resolveSidebarCategoryModel(navigation)
   const [menu, setMenu] = useState<{ anchor: ContextAnchor; id: ActiveCategoryKey } | null>(null)
   const closeMenu = useCallback(() => {
@@ -42,7 +45,7 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
     const count = counts[id] ?? 0
     const selected = id === active
     const isPinned = group === 'pinned'
-    const pinLabel = isPinned ? '取消置顶' : '置顶'
+    const pinLabel = isPinned ? t('common.unpin') : t('common.pinToTop')
     const togglePin = () => update((nav) => toggleNavigationCategoryPin(nav, id))
     return (
       <div key={id} className="gn-category-row group relative" data-reorder-row={group ? id : undefined}
@@ -61,7 +64,7 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
         onPointerMove={drag.move} onPointerUp={drag.finish} onPointerCancel={drag.cancel}
         onLostPointerCapture={drag.cancel}>
         <button type="button" data-category-id={id} aria-pressed={selected}
-          aria-label={`${label}，共 ${count} 条热点`}
+          aria-label={t('common.hotspotsInTotal', { label, count })}
           onClick={() => { if (!drag.consumeClick()) onSelect(id) }}
           onKeyDown={group ? (event) => {
             if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
@@ -96,35 +99,35 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
   return (
     <>
       <div className="gn-meta flex items-center justify-between px-2.5 pb-1 text-[var(--ink-subtle)]">
-        <span>内容分类</span>
+        <span>{t('common.contentClassification')}</span>
         <span className="flex">
-          {canReset && <button type="button" className="gn-icon-btn size-6" aria-label="恢复默认顺序" title="恢复默认顺序"
+          {canReset && <button type="button" className="gn-icon-btn size-6" aria-label={t('common.restoreDefaultOrder')} title={t('common.restoreDefaultOrder')}
             onClick={resetOrder}><RotateCcw size={13} /></button>}
-          {onCreate && <button type="button" className="gn-icon-btn size-6" aria-label="新建自定义专题" title="新建自定义专题"
+          {onCreate && <button type="button" className="gn-icon-btn size-6" aria-label={t('modals.createANewCustomTopic')} title={t('modals.createANewCustomTopic')}
             onClick={onCreate}><Plus size={15} /></button>}
         </span>
       </div>
-      <div ref={drag.root} className="space-y-0.5" role="group" aria-label="内容分类过滤"
+      <div ref={drag.root} className="space-y-0.5" role="group" aria-label={t('common.contentClassificationFiltering')}
         data-motion-off={motionOff || undefined} onPointerMove={(event) => {
           if (!event.buttons && !drag.dragging) drag.cancel()
         }}>
         {row('all')}
-        <div data-category-zone="pinned" aria-label="已置顶分类"
+        <div data-category-zone="pinned" aria-label={t('common.pinnedCategory')}
           className={cn(pinned.length ? 'space-y-0.5 border-b border-[var(--rule)] pb-0.5' : 'relative h-2',
             drag.dragging && !pinned.length && 'rounded bg-[var(--accent-soft)]',
             drag.target?.group === 'pinned' && !drag.target.target && 'ring-1 ring-[var(--accent)]')}>
           {pinned.map((id) => row(id, 'pinned'))}
         </div>
-        <div data-category-zone="regular" aria-label="常规分类" className="min-h-1 space-y-0.5">
+        <div data-category-zone="regular" aria-label={t('common.generalClassification')} className="min-h-1 space-y-0.5">
           {regular.map((id) => row(id, 'regular'))}
         </div>
       </div>
       {menu && <ContextActions anchor={menu.anchor} onClose={closeMenu} actions={[
-        { label: menuGroup === pinned ? '取消置顶' : '置顶', run: () => update((nav) => toggleNavigationCategoryPin(nav, menu.id)) },
-        { label: '上移', disabled: index <= 0, run: () => update((nav) => moveNavigationCategoryByStep(nav, menu.id, -1)) },
-        { label: '下移', disabled: index === (menuGroup?.length ?? 0) - 1, run: () => update((nav) => moveNavigationCategoryByStep(nav, menu.id, 1)) },
+        { label: menuGroup === pinned ? t('common.unpin') : t('common.pinToTop'), run: () => update((nav) => toggleNavigationCategoryPin(nav, menu.id)) },
+        { label: t('common.moveUp'), disabled: index <= 0, run: () => update((nav) => moveNavigationCategoryByStep(nav, menu.id, -1)) },
+        { label: t('common.moveDown'), disabled: index === (menuGroup?.length ?? 0) - 1, run: () => update((nav) => moveNavigationCategoryByStep(nav, menu.id, 1)) },
         ...(getTopicActions?.(menu.id) ?? []),
-        { label: '恢复默认顺序', disabled: !canReset, run: resetOrder },
+        { label: t('common.restoreDefaultOrder'), disabled: !canReset, run: resetOrder },
       ]} />}
     </>
   )

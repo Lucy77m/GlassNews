@@ -1,0 +1,20 @@
+import { common } from './common'
+import { pulse } from './pulse'
+import { channels } from './channels'
+import { watchlist } from './watchlist'
+import { github } from './github'
+import { aiDesk } from './aiDesk'
+import { settings } from './settings'
+import { modals } from './modals'
+import type { Messages } from '../zh-CN'
+
+export const jaJP: Messages = {
+  ...common,
+  ...pulse,
+  ...channels,
+  ...watchlist,
+  ...github,
+  ...aiDesk,
+  ...settings,
+  ...modals,
+}

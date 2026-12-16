@@ -9,21 +9,23 @@ import type { LifecycleBadge } from '@/contracts/lifecycle'
 import { emptyRuleActions, emptyRuleConditions } from '@/contracts/automation'
 import type { TopicCategory } from '@/contracts/glassnews'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 const CATEGORY_OPTIONS: Array<{ id: Exclude<TopicCategory, 'all'>; label: string }> = [
-  { id: 'ai', label: 'AI 圈' },
-  { id: 'hot', label: '综合热榜' },
-  { id: 'tech', label: '科技与数码' },
-  { id: 'finance', label: '财经快讯' },
-  { id: 'society', label: '社会与民生' },
-  { id: 'culture', label: '文娱与社区' },
-  { id: 'sports', label: '体育' },
+  { id: 'ai', get label() { return tr('settings.aiCircle') } },
+  { id: 'hot', get label() { return tr('settings.comprehensiveHotList') } },
+  { id: 'tech', get label() { return tr('settings.technologyAndDigital') } },
+  { id: 'finance', get label() { return tr('settings.financialNews') } },
+  { id: 'society', get label() { return tr('settings.societyAndPeopleSLivelihood') } },
+  { id: 'culture', get label() { return tr('settings.entertainmentAndCommunity') } },
+  { id: 'sports', get label() { return tr('settings.physicalEducation') } },
 ]
 
 const LIFECYCLE_OPTIONS: Array<{ id: LifecycleBadge; label: string }> = [
-  { id: 'new', label: '新上榜' },
-  { id: 'surging', label: '飙升' },
-  { id: 'evergreen', label: '常青连榜' },
+  { id: 'new', get label() { return tr('settings.newToTheList') } },
+  { id: 'surging', get label() { return tr('settings.soar') } },
+  { id: 'evergreen', get label() { return tr('settings.evergreenList') } },
 ]
 
 function splitList(raw: string): string[] {
@@ -43,6 +45,7 @@ export function RuleEditorModal({
   onClose: () => void
   onSave: (rule: AutomationRule) => void
 }) {
+  const { t } = useI18n()
   const initialConditions = rule.conditions ?? emptyRuleConditions()
   const initialActions = rule.actions ?? emptyRuleActions()
   const [name, setName] = useState(rule.name)
@@ -98,52 +101,51 @@ export function RuleEditorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" role="dialog" aria-modal="true" aria-label="规则编辑器">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" role="dialog" aria-modal="true" aria-label={t('settings.ruleEditor')}>
       <div className="gn-scroll-fade max-h-[86vh] w-full max-w-[640px] overflow-y-auto rounded-[18px] border border-[var(--rule)] bg-[var(--surface)] p-5 shadow-[var(--shadow-popover)]">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-            {isNew ? '新建自动化规则' : '编辑自动化规则'}
+            {isNew ? t('settings.createANewAutomationRule') : t('settings.editAutomationRules')}
           </h2>
-          <button type="button" onClick={onClose} className="gn-meta cursor-pointer text-[var(--ink-muted)] hover:text-[var(--ink)]">关闭</button>
+          <button type="button" onClick={onClose} className="gn-meta cursor-pointer text-[var(--ink-muted)] hover:text-[var(--ink)]">{t('common.close')}</button>
         </div>
 
         <div className="mt-4 space-y-3">
           <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">规则名称</span>
+            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.ruleName')}</span>
             <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80}
               className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
           </label>
           <div className="flex flex-wrap items-center gap-4">
             <label className="gn-caption flex items-center gap-2">
-              <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> 启用规则
-            </label>
+              <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />{' '}{t('settings.enableRules')}</label>
             <div className="gn-caption flex items-center gap-2">
-              <span className="text-[var(--ink-muted)]">条件组合</span>
+              <span className="text-[var(--ink-muted)]">{t('settings.conditionCombination')}</span>
               <select value={matchMode} onChange={(event) => setMatchMode(event.target.value === 'any' ? 'any' : 'all')}
                 className="rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1 text-[var(--ink)]">
-                <option value="all">全部满足（AND）</option>
-                <option value="any">任一满足（OR）</option>
+                <option value="all">{t('settings.allSatisfiedAnd')}</option>
+                <option value="any">{t('settings.eitherOneSatisfiesOr')}</option>
               </select>
             </div>
           </div>
           <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">包含关键词（逗号分隔，命中标题/摘要/标签）</span>
+            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.containKeywordsCommaSeparatedHit')}</span>
             <input value={keywords} onChange={(event) => setKeywords(event.target.value)}
               className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
           </label>
           <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">排除关键词（一票否决）</span>
+            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.excludeKeywordsOneVoteTo')}</span>
             <input value={excludeKeywords} onChange={(event) => setExcludeKeywords(event.target.value)}
               className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
           </label>
           <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">限定平台/媒体（逗号分隔，留空不限）</span>
+            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.limitedPlatformsMediaSeparatedBy')}</span>
             <input value={platforms} onChange={(event) => setPlatforms(event.target.value)}
               className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
           </label>
 
           <div>
-            <span className="gn-meta text-[var(--ink-muted)]">限定分类</span>
+            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.limitedClassification')}</span>
             <div className="mt-1 flex flex-wrap gap-2">
               {CATEGORY_OPTIONS.map((item) => (
                 <label key={item.id} className="gn-meta flex items-center gap-1 text-[var(--ink)]">
@@ -154,7 +156,7 @@ export function RuleEditorModal({
             </div>
           </div>
           <div>
-            <span className="gn-meta text-[var(--ink-muted)]">生命周期状态</span>
+            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.lifeCycleStatus')}</span>
             <div className="mt-1 flex flex-wrap gap-2">
               {LIFECYCLE_OPTIONS.map((item) => (
                 <label key={item.id} className="gn-meta flex items-center gap-1 text-[var(--ink)]">
@@ -166,33 +168,33 @@ export function RuleEditorModal({
           </div>
           <div className="grid grid-cols-3 gap-2">
             <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">最低热度</span>
+              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.lowestHeat')}</span>
               <input value={minHeatIndex} onChange={(event) => setMinHeatIndex(event.target.value)} inputMode="decimal"
                 className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
             </label>
             <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">最少平台数</span>
+              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.minimumNumberOfPlatforms')}</span>
               <input value={minPlatformCount} onChange={(event) => setMinPlatformCount(event.target.value)} inputMode="numeric"
                 className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
             </label>
             <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">最低中外温差</span>
+              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.minimumTemperatureDifferenceBetweenInside')}</span>
               <input value={minTempGap} onChange={(event) => setMinTempGap(event.target.value)} inputMode="decimal"
                 className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
             </label>
           </div>
 
           <fieldset className="rounded-[var(--r-md)] border border-[var(--rule)] p-3">
-            <legend className="gn-meta px-1 text-[var(--ink-muted)]">命中后动作</legend>
+            <legend className="gn-meta px-1 text-[var(--ink-muted)]">{t('settings.actionAfterHit')}</legend>
             <div className="grid grid-cols-2 gap-2">
               {([
-                ['routeToChannel', '归入动态智能频道'],
-                ['promotedToSidebar', '钉到左侧导航'],
-                ['pinBoost', '置顶加亮'],
-                ['mute', '静默屏蔽'],
-                ['autoBookmark', '自动收藏'],
-                ['autoOfflineCache', '自动离线正文（≤3 篇）'],
-                ['desktopNotify', '桌面提醒'],
+                ['routeToChannel', t('settings.classifiedAsADynamicSmart')],
+                ['promotedToSidebar', t('settings.pinToLeftNavigation')],
+                ['pinBoost', t('settings.highlight')],
+                ['mute', t('settings.silentBlocking')],
+                ['autoBookmark', t('settings.automaticCollection')],
+                ['autoOfflineCache', t('settings.automaticOfflineText3Articles')],
+                ['desktopNotify', t('settings.desktopReminder')],
               ] as const).map(([key, label]) => (
                 <label key={key} className="gn-meta flex items-center gap-1.5 text-[var(--ink)]">
                   <input type="checkbox" checked={actions[key]} onChange={() => toggleAction(key)} />
@@ -202,7 +204,7 @@ export function RuleEditorModal({
             </div>
             {channels.length > 0 && (
               <div className="mt-3">
-                <span className="gn-meta text-[var(--ink-muted)]">命中后推送到 Webhook 渠道</span>
+                <span className="gn-meta text-[var(--ink-muted)]">{t('settings.pushToWebhookChannelAfter')}</span>
                 <div className="mt-1 flex flex-wrap gap-2">
                   {channels.map((channel) => (
                     <label key={channel.id} className="gn-meta flex items-center gap-1 text-[var(--ink)]">
@@ -218,8 +220,8 @@ export function RuleEditorModal({
         </div>
 
         <div className="mt-5 flex items-center justify-end gap-2">
-          <EditorialButton variant="ghost" size="sm" onClick={onClose}>取消</EditorialButton>
-          <EditorialButton variant="primary" size="sm" onClick={submit} disabled={!name.trim()}>保存规则</EditorialButton>
+          <EditorialButton variant="ghost" size="sm" onClick={onClose}>{t('common.cancel')}</EditorialButton>
+          <EditorialButton variant="primary" size="sm" onClick={submit} disabled={!name.trim()}>{t('settings.saveRule')}</EditorialButton>
         </div>
       </div>
     </div>

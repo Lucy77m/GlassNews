@@ -22,6 +22,7 @@ import { SwarmHeaderBar } from './SwarmHeaderBar'
 import { SwarmKpiStrip } from './SwarmKpiStrip'
 import { SwarmRail, type SwarmRailTab } from './SwarmRail'
 import { SwarmTimelineBar } from './SwarmTimelineBar'
+import { useI18n } from '@/i18n/useI18n'
 
 type SwarmViewProps = {
   clusters: TopicCluster[]
@@ -62,6 +63,8 @@ export function SwarmView({
   onGoRealtime,
   onApplySuggestedModel,
 }: SwarmViewProps) {
+  const { t } = useI18n()
+  
   const [hour, setHour] = useState(24)
   const [playing, setPlaying] = useState(false)
   const [railTab, setRailTab] = useState<SwarmRailTab>('assumptions')
@@ -135,7 +138,7 @@ export function SwarmView({
     const trimmed = customInput.trim()
     if (!trimmed) return
     if (notes.includes(trimmed)) {
-      setCustomError('该自定义事件已添加')
+      setCustomError(t('aiDesk.theCustomEventHasBeen'))
       return
     }
     setCustomError(null)
@@ -151,7 +154,7 @@ export function SwarmView({
     const runConditions = storedFork
       ? [
           ...storedFork.conditions,
-          ...storedFork.notes.map((note) => `突发事件：${note}`),
+          ...storedFork.notes.map((note) => t('common.breakingEvents', { note })),
         ]
       : []
     onInterview({
@@ -188,7 +191,7 @@ export function SwarmView({
       onSelectRun={runner.selectRun}
       onDeleteRun={(runId) => {
         if (running) return
-        if (!window.confirm('删除该推演记录及其全部分叉与访谈？此操作不可恢复。')) return
+        if (!window.confirm(t('aiDesk.deleteThisSimulationRunAnd'))) return
         void runner.removeRun(runId)
       }}
       tokensUsed={running ? runner.tokensUsed : (activeRun?.tokensUsed ?? runner.tokensUsed)}
@@ -227,10 +230,8 @@ export function SwarmView({
           </section>
         }
         rail={
-          <RailColumn ariaLabel="推演设置与历史">
-            <div className="gn-panel p-3 gn-caption text-[var(--ink-subtle)]">
-              完成一次基准推演后，这里会显示假设条件、模拟发言、分叉记录与信源依据。
-            </div>
+          <RailColumn ariaLabel={t('aiDesk.gameSettingsAndHistory')}>
+            <div className="gn-panel p-3 gn-caption text-[var(--ink-subtle)]">{t('aiDesk.afterCompletingABenchmarkDeduction')}</div>
           </RailColumn>
         }
       />
@@ -249,11 +250,9 @@ export function SwarmView({
             <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[960px]')}>
               <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)]">
-                    模拟推演 · 非真实发言
-                  </span>
+                  <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)]">{t('aiDesk.simulationDeductionUnrealSpeech')}</span>
                   <span>
-                    {activeRun?.doc?.seed.cohorts.length ?? 0} 个群体 · {anchors.length} 个锚点 ·{' '}
+                    {activeRun?.doc?.seed.cohorts.length ?? 0}{' '}{t('aiDesk.group')}{' '}{anchors.length}{' '}{t('aiDesk.anchorPoints')}{' '}
                     {activeRun?.model}
                   </span>
                 </span>
@@ -265,7 +264,7 @@ export function SwarmView({
                       : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
                   )}
                 >
-                  {isFork ? `条件分叉 · 自 +${activeRun?.shockHour}h 起` : '基准趋势'}
+                  {isFork ? t('aiDesk.conditionalForkingSinceH', { v0: activeRun?.shockHour }) : t('aiDesk.baseTrend')}
                 </span>
               </div>
 
@@ -301,10 +300,8 @@ export function SwarmView({
               />
 
               {gap.hasBoth && (
-                <p className="gn-meta mt-2 text-[var(--ink-subtle)] tabular-nums">
-                  中外预测温差：{gap.gapScore}/100（国内 {gap.cnAvg.toFixed(2)} · 海外{' '}
-                  {gap.enAvg.toFixed(2)} · 综合情绪 {computeAverageSentiment(currentSnapshot).toFixed(2)}{' '}
-                  · 极化度 {polarization}）
+                <p className="gn-meta mt-2 text-[var(--ink-subtle)] tabular-nums">{t('aiDesk.predictedTemperatureDifferenceBetweenChina2')}{gap.gapScore}{t('aiDesk.100Domestic')}{' '}{gap.cnAvg.toFixed(2)}{' '}{t('aiDesk.overseas')}{' '}
+                  {gap.enAvg.toFixed(2)}{' '}{t('aiDesk.comprehensiveEmotions2')}{' '}{computeAverageSentiment(currentSnapshot).toFixed(2)}{' '}{t('aiDesk.degreeOfPolarization')}{' '}{polarization}）
                 </p>
               )}
             </div>
@@ -336,7 +333,7 @@ export function SwarmView({
         </section>
       }
       rail={
-        <RailColumn ariaLabel="假设条件与推演结论">
+        <RailColumn ariaLabel={t('aiDesk.assumptionsAndConclusions')}>
           <SwarmRail
             tab={railTab}
             onTabChange={setRailTab}

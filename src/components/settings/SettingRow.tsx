@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useI18n } from '@/i18n/useI18n'
 
 type SettingRowProps = {
   label: string
@@ -15,6 +16,8 @@ export function SettingRow({
   onReset,
   children,
 }: SettingRowProps) {
+  const { t } = useI18n()
+  
   return (
     <div className="flex flex-col gap-3 overflow-visible border-b border-[var(--rule)] py-4 last:border-b-0 @min-[540px]/settings:flex-row @min-[540px]/settings:items-center @min-[540px]/settings:justify-between @min-[540px]/settings:gap-6">
       <div className="min-w-0 flex-1">
@@ -23,12 +26,10 @@ export function SettingRow({
           {modified && onReset && (
             <button
               type="button"
-              aria-label={`恢复${label}默认值`}
+              aria-label={t('settings.restoreDefaultValue', { label })}
               onClick={onReset}
               className="gn-meta min-h-6 cursor-pointer rounded-[6px] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
-            >
-              恢复默认
-            </button>
+            >{t('common.restoreDefault')}</button>
           )}
         </div>
         {description && (

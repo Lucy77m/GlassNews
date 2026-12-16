@@ -37,6 +37,8 @@ import { getPlatformAdapter } from '@/platform'
 import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
 import { CachedArticlePreview } from './CachedArticlePreview'
 import { usePaletteSearch } from './usePaletteSearch'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 type CommandPaletteModalProps = {
   clusters: TopicCluster[]
@@ -68,31 +70,31 @@ type CommandPaletteModalProps = {
 }
 
 const SCOPE_OPTIONS: Array<{ value: SearchScope; label: string }> = [
-  { value: 'all', label: '全部' },
-  { value: 'topics', label: '热点' },
-  { value: 'sources', label: '信源' },
-  { value: 'articles', label: '正文' },
-  { value: 'saved', label: '收藏' },
-  { value: 'highlights', label: '摘录' },
+  { value: 'all', get label() { return tr('common.all') } },
+  { value: 'topics', get label() { return tr('modals.hotspot') } },
+  { value: 'sources', get label() { return tr('modals.source') } },
+  { value: 'articles', get label() { return tr('modals.text') } },
+  { value: 'saved', get label() { return tr('modals.collect') } },
+  { value: 'highlights', get label() { return tr('modals.extract') } },
   { value: 'github', label: 'GitHub' },
-  { value: 'debates', label: '辩论' },
+  { value: 'debates', get label() { return tr('modals.debate') } },
 ]
 
 const TIME_RANGE_OPTIONS: Array<{ value: SearchTimeRange; label: string }> = [
-  { value: 'all', label: '不限时间' },
+  { value: 'all', get label() { return tr('modals.noTimeLimit') } },
   { value: '24h', label: '24h' },
-  { value: '7d', label: '7天' },
-  { value: '30d', label: '30天' },
+  { value: '7d', get label() { return tr('modals.7Days') } },
+  { value: '30d', get label() { return tr('modals.30Days') } },
 ]
 
 const KIND_LABELS: Record<SearchDocKind, string> = {
-  topic: '热点专题',
-  source: '信源条目',
-  article: '正文缓存',
-  saved: '收藏文章',
-  highlight: '高亮摘录',
+  get topic() { return tr('modals.hotTopics') },
+  get source() { return tr('modals.sourceEntry') },
+  get article() { return tr('modals.textCache') },
+  get saved() { return tr('common.collectArticles') },
+  get highlight() { return tr('common.highlightExcerpt') },
   github: 'GitHub',
-  debate: '观点碰撞',
+  get debate() { return tr('modals.collisionOfOpinions') },
 }
 
 type CommandGroupId = 'search' | 'topics' | 'views' | 'themes' | 'actions'
@@ -111,11 +113,11 @@ type CommandItem = {
 }
 
 const GROUP_LABELS: Record<CommandGroupId, string> = {
-  search: '本地全文检索',
-  topics: '实时热点专题',
-  views: '导航视图',
-  themes: '纸面与墨色',
-  actions: '常用操作',
+  get search() { return tr('modals.localFullTextSearch') },
+  get topics() { return tr('modals.realTimeHotTopics') },
+  get views() { return tr('modals.navigationView') },
+  get themes() { return tr('modals.paperAndInk') },
+  get actions() { return tr('modals.commonOperations') },
 }
 
 const GROUP_ORDER: CommandGroupId[] = ['search', 'topics', 'views', 'themes', 'actions']
@@ -147,6 +149,8 @@ export function CommandPaletteModal({
   onOpenHelp,
   onClose,
 }: CommandPaletteModalProps) {
+  const { t } = useI18n()
+  
   const cardRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -177,7 +181,7 @@ export function CommandPaletteModal({
             hit.sourceLabel ||
             (hit.platform ? platformName(hit.platform as Platform) : kindLabel)
           const prefix = hit.matchedTranslation
-            ? `${kindLabel} · 命中译文`
+            ? t('modals.hitTranslation', { kindLabel })
             : sourceText !== kindLabel
               ? `${kindLabel} · ${sourceText}`
               : kindLabel
@@ -221,13 +225,14 @@ export function CommandPaletteModal({
         })
       : []
 
+    /* i18n-exempt-start: local full-text search synonym keywords stay Chinese */
     const topicItems: CommandItem[] = clusters.slice(0, 24).map((cluster) => {
       const cat = getClusterCategoryTheme(cluster)
       return {
         id: `topic-${cluster.id}`,
         group: 'topics',
         label: cluster.headline,
-        subtitle: `${cat.label} · 热度 ${cluster.heatIndex} · ${cluster.sources.length} 条信源`,
+        subtitle: t('modals.heatSources', { label: cat.label, heatIndex: cluster.heatIndex, length: cluster.sources.length }),
         keywords: `${cluster.headline} ${cat.label} ${cluster.tags.join(' ')} 热点`,
         active: cluster.id === activeClusterId,
         icon: Flame,
@@ -243,8 +248,8 @@ export function CommandPaletteModal({
       {
         id: 'view-realtime',
         group: 'views',
-        label: '切换到实时热点',
-        subtitle: '查看跨平台聚合热点与多源脉络',
+        label: t('modals.switchToLiveHotspot'),
+        subtitle: t('modals.viewCrossPlatformAggregationHot'),
         keywords: 'realtime 实时热点 首页 视图',
         shortcut: '1',
         active: view === 'realtime',
@@ -257,8 +262,8 @@ export function CommandPaletteModal({
       {
         id: 'view-channels',
         group: 'views',
-        label: '切换到平台与频道',
-        subtitle: '按平台浏览完整热榜与站内正文阅读',
+        label: t('modals.switchToPlatformsAndChannels'),
+        subtitle: t('modals.browseTheCompleteHotList'),
         keywords: 'channels 平台与频道 热榜 正文 视图',
         shortcut: '2',
         active: view === 'channels',
@@ -271,8 +276,8 @@ export function CommandPaletteModal({
       {
         id: 'view-github',
         group: 'views',
-        label: '切换到 GitHub 开源',
-        subtitle: '公开仓库榜单、README、Releases 与本地追踪',
+        label: t('modals.switchToGithubOpenSource'),
+        subtitle: t('modals.publicWarehouseListReadmeReleases'),
         keywords: 'github 仓库 开源 视图',
         shortcut: '3',
         active: view === 'github',
@@ -285,8 +290,8 @@ export function CommandPaletteModal({
       {
         id: 'view-watchlist',
         group: 'views',
-        label: '切换到关注与收藏',
-        subtitle: '追踪重点热点变化并离线精读收藏文章',
+        label: t('modals.switchToFollowAndCollect'),
+        subtitle: t('modals.trackChangesInKeyHot'),
         keywords: '关注 收藏 稍后读 视图',
         shortcut: '4',
         active: view === 'watchlist',
@@ -299,8 +304,8 @@ export function CommandPaletteModal({
       {
         id: 'view-ai-desk',
         group: 'views',
-        label: '切换到 AI 研判台',
-        subtitle: '可选的多方交叉研判与预测复盘记录',
+        label: t('modals.switchToAiResearchAnd'),
+        subtitle: t('modals.optionalMultiPartyCrossResearch'),
         keywords: 'ai_desk 研判 复盘 视图',
         shortcut: '5',
         active: view === 'ai_desk',
@@ -319,7 +324,7 @@ export function CommandPaletteModal({
     const themeItems: CommandItem[] = PAPER_THEMES.map((spec) => ({
       id: `theme-${spec.id}`,
       group: 'themes',
-      label: `纸面：${spec.label} · ${spec.inkLabel}`,
+      label: t('modals.paper', { label: spec.label, inkLabel: spec.inkLabel }),
       subtitle: spec.description,
       keywords: `${spec.label} ${spec.inkLabel} ${spec.id} 纸面 墨色 主题`,
       active: paperTheme === spec.id,
@@ -340,11 +345,11 @@ export function CommandPaletteModal({
             {
               id: 'action-sync-all',
               group: 'actions' as const,
-              label: '立即刷新实时热点',
+              label: t('modals.refreshRealTimeHotspotsImmediately'),
               subtitle:
                 networkMode === 'global'
-                  ? '并发同步国内源、海外公开源与官方 RSS 订阅'
-                  : '并发同步已启用的国内直连源与自定义订阅',
+                  ? t('modals.concurrentlySynchronizeDomesticSourcesOverse')
+                  : t('modals.concurrentSynchronizationOfEnabledDomestic'),
               keywords: 'sync refresh 刷新 同步 热点',
               icon: RefreshCw,
               run: () => {
@@ -361,12 +366,12 @@ export function CommandPaletteModal({
               group: 'actions' as const,
               label:
                 networkMode === 'global'
-                  ? '切换为纯国内直连模式'
-                  : '切换为全球全源模式',
+                  ? t('modals.switchToPureDomesticDirect')
+                  : t('modals.switchToGlobalAllSource'),
               subtitle:
                 networkMode === 'global'
-                  ? '切回仅展示国内 11 个高速直连公开源'
-                  : '叠加 Hacker News / GitHub Trending / 海外官方 RSS 与中外温差',
+                  ? t('modals.switchBackToDisplayingOnly')
+                  : t('modals.overlayHackerNewsGithubTrending'),
               keywords: 'network global cn direct 全球 国内 网络模式 切换',
               icon: Globe,
               run: () => {
@@ -379,8 +384,8 @@ export function CommandPaletteModal({
       {
         id: 'action-focus',
         group: 'actions',
-        label: focusMode ? '退出专注阅读模式' : '进入专注阅读模式',
-        subtitle: focusMode ? '恢复左右侧栏布局' : '收起双侧栏，居中专注阅读当前正文',
+        label: focusMode ? t('shell.exitFocusAria') : t('modals.enterFocusedReadingMode'),
+        subtitle: focusMode ? t('modals.restoreLeftAndRightSidebar') : t('modals.closeTheDoubleSidebarsAnd'),
         keywords: 'focus 专注 阅读 全屏 收起 边栏',
         shortcut: isMac ? '⌘⇧F' : 'Ctrl+Shift+F',
         active: focusMode,
@@ -393,8 +398,8 @@ export function CommandPaletteModal({
       {
         id: 'action-right-rail',
         group: 'actions',
-        label: rightRailCollapsed ? '展开右侧列表栏' : '收起右侧列表栏',
-        subtitle: '切换右侧列表与检视分栏显示状态',
+        label: rightRailCollapsed ? t('modals.expandTheListBarOn') : t('modals.collapseTheRightListBar'),
+        subtitle: t('modals.switchTheRightListAnd'),
         keywords: 'rail 右侧栏 折叠 展开',
         shortcut: isMac ? '⌘⇧\\' : 'Ctrl+Shift+\\',
         icon: PanelRight,
@@ -408,8 +413,8 @@ export function CommandPaletteModal({
             {
               id: 'action-contrast',
               group: 'actions' as const,
-              label: '打开中英文双语对照',
-              subtitle: '并排阅读中文与英文代表性观点及出处',
+              label: t('modals.openChineseAndEnglishBilingual'),
+              subtitle: t('modals.readRepresentativeViewsAndSources'),
               keywords: 'contrast 双语对照 中英 对比',
               icon: ArrowLeftRight,
               run: () => {
@@ -424,8 +429,8 @@ export function CommandPaletteModal({
             {
               id: 'action-briefing',
               group: 'actions' as const,
-              label: '打开今日速览',
-              subtitle: '查看本地聚合的今日热点、提权词命中与 GitHub 新版速览',
+              label: t('modals.openTodaySQuickGlance'),
+              subtitle: t('modals.viewLocallyAggregatedTodayS'),
               keywords: 'briefing 今日速览 晨报 日报 简报',
               icon: Newspaper,
               run: () => {
@@ -438,8 +443,8 @@ export function CommandPaletteModal({
       {
         id: 'action-capture',
         group: 'actions',
-        label: '导入新素材 / 链接',
-        subtitle: '将文章链接或文本导入当前或新建议题',
+        label: t('modals.importNewMaterialLink'),
+        subtitle: t('modals.importArticleLinksOrText'),
         keywords: 'capture 导入 素材 添加 新建',
         icon: Plus,
         run: () => {
@@ -452,8 +457,8 @@ export function CommandPaletteModal({
             {
               id: 'action-export',
               group: 'actions' as const,
-              label: '导出报告与海报',
-              subtitle: '导出 Markdown 文稿或生成出版物长图',
+              label: t('modals.exportReportsAndPosters'),
+              subtitle: t('modals.exportMarkdownDocumentsOrGenerate'),
               keywords: 'export 导出 报告 海报 markdown',
               icon: Download,
               run: () => {
@@ -466,8 +471,8 @@ export function CommandPaletteModal({
       {
         id: 'action-settings',
         group: 'actions',
-        label: '打开工作台设置',
-        subtitle: '管理国内信源、过滤词、纸面墨色、排版尺度与可选模型',
+        label: t('modals.openWorkbenchSettings'),
+        subtitle: t('modals.manageDomesticInformationSourcesFilter'),
         keywords: 'settings 设置 信源 过滤 偏好 字体 密钥',
         shortcut: `${modKey}+,`,
         icon: Settings,
@@ -479,8 +484,8 @@ export function CommandPaletteModal({
       {
         id: 'action-help',
         group: 'actions',
-        label: '使用说明与术语速查',
-        subtitle: '查看零密钥热点获取、正文阅读与快捷键说明',
+        label: t('modals.instructionsForUseAndTerminology'),
+        subtitle: t('modals.viewZeroKeyHotspotAcquisition'),
         keywords: 'help 帮助 术语 说明',
         icon: HelpCircle,
         run: () => {
@@ -489,6 +494,8 @@ export function CommandPaletteModal({
         },
       },
     ]
+
+    /* i18n-exempt-end */
 
     return [...searchItems, ...topicItems, ...viewItems, ...themeItems, ...actionItems]
   }, [
@@ -597,12 +604,12 @@ export function CommandPaletteModal({
               setHighlightedId(null)
               setQuery(event.target.value)
             }}
-            placeholder="搜索本机新闻标题、正文缓存、切换视图或命令…"
-            aria-label="搜索新闻或命令"
+            placeholder={t('modals.searchLocalNewsTitlesText')}
+            aria-label={t('modals.searchForNewsOrOrders')}
             className="gn-ui min-w-0 w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
           />
           {searchingLocal && (
-            <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">检索中…</span>
+            <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('modals.searching')}</span>
           )}
           {searchFailed && (
             <button
@@ -612,21 +619,21 @@ export function CommandPaletteModal({
                 retry()
                 inputRef.current?.focus()
               }}
-            >本地检索失败，重试</button>
+            >{t('modals.localRetrievalFailedTryAgain')}</button>
           )}
           {!searchingLocal && searchResult && query.trim().length > 0 && (
             <span className="gn-meta shrink-0 rounded-[var(--r-pill)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[12px] text-[var(--ink-subtle)]">
-              {searchResult.mode === 'fts5' ? 'FTS5' : '精准'} · {searchResult.tookMs}ms
+              {searchResult.mode === 'fts5' ? 'FTS5' : t('modals.accurate')} · {searchResult.tookMs}ms
             </span>
           )}
           <kbd className="gn-kbd shrink-0">Esc</kbd>
         </div>
 
         <div
-          aria-label="检索范围与时间筛选"
+          aria-label={t('modals.searchScopeAndTimeFilter')}
           className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-4 py-2"
         >
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="检索范围">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('modals.searchScope')}>
             {SCOPE_OPTIONS.map((opt) => {
               const active = scope === opt.value
               return (
@@ -651,7 +658,7 @@ export function CommandPaletteModal({
               )
             })}
           </div>
-          <div className="flex items-center gap-1" role="group" aria-label="时间范围">
+          <div className="flex items-center gap-1" role="group" aria-label={t('modals.timeRange')}>
             {TIME_RANGE_OPTIONS.map((opt) => {
               const active = timeRange === opt.value
               return (
@@ -682,16 +689,16 @@ export function CommandPaletteModal({
           role="listbox"
           id="command-results"
           aria-busy={searchingLocal}
-          aria-label="搜索与命令结果列表"
+          aria-label={t('modals.searchAndCommandResultLists')}
           className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-2 py-2 pb-4"
         >
           {groupedSections.length === 0 ? (
             <div className="gn-caption px-4 py-10 text-center text-[var(--ink-subtle)]">
-              {searchingLocal ? '正在检索本机内容…'
-                : searchFailed ? '暂时无法检索本机内容，请重试。'
-                : !query.trim() ? '输入关键词，在所选范围内搜索。'
-                : filteredSearch ? '所选范围内没有匹配结果，请调整关键词或筛选条件。'
-                : `未找到匹配「${query}」的本机新闻、正文缓存或操作`}
+              {searchingLocal ? t('modals.retrievingLocalContent')
+                : searchFailed ? t('modals.unableToRetrieveLocalContent')
+                : !query.trim() ? t('modals.enterKeywordsToSearchWithin')
+                : filteredSearch ? t('modals.thereAreNoMatchingResults')
+                : t('modals.noLocalNewsBodyCache', { query })}
             </div>
           ) : (
             <div className="space-y-3">
@@ -756,7 +763,7 @@ export function CommandPaletteModal({
                                   <Check
                                     size={13}
                                     className="shrink-0 text-[var(--accent)]"
-                                    aria-label="当前项"
+                                    aria-label={t('modals.currentItem')}
                                   />
                                 )}
                               </div>
@@ -785,17 +792,17 @@ export function CommandPaletteModal({
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <kbd className="gn-kbd">↑↓</kbd>
-              <span>选择</span>
+              <span>{t('modals.choose')}</span>
             </span>
             <span className="inline-flex items-center gap-1">
               <kbd className="gn-kbd">
                 <CornerDownLeft size={11} />
               </kbd>
-              <span>打开</span>
+              <span>{t('modals.open')}</span>
             </span>
           </div>
           <span role="status" className="tabular-nums">
-            {searchingLocal ? '检索中…' : searchFailed ? '本地检索失败' : `${filteredItems.length} 项结果`}
+            {searchingLocal ? t('modals.searching') : searchFailed ? t('modals.localSearchFailed') : t('modals.results', { length: filteredItems.length })}
           </span>
         </div>
     </>
@@ -810,7 +817,7 @@ export function CommandPaletteModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="全站搜索与快速跳转面板"
+      aria-label={t('modals.siteWideSearchAndQuick')}
     >
       <div
         ref={cardRef}

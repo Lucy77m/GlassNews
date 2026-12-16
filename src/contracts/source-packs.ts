@@ -1,4 +1,5 @@
 import type { Platform, RegionTag, TopicCategory } from './glassnews'
+import { tr } from '../i18n/runtime'
 
 export type SourcePackId = 'ai-research' | 'macro-markets' | 'dev-security' | 'east-asia-jp-kr'
 
@@ -35,7 +36,7 @@ export interface SourcePackDefinition {
 
 export const PACK_ADAPTER_SPECS: Record<'hf_papers' | 'polymarket', SourcePackAdapterSpec> = {
   hf_papers: { id: 'hf_papers', label: 'Hugging Face Daily Papers', category: 'ai', hasFullText: false },
-  polymarket: { id: 'polymarket', label: 'Polymarket 预测市场', category: 'finance', hasFullText: false },
+  polymarket: { id: 'polymarket', get label() { return tr('common.polymarketPredictionMarket') }, category: 'finance', hasFullText: false },
 }
 
 /**
@@ -45,8 +46,8 @@ export const PACK_ADAPTER_SPECS: Record<'hf_papers' | 'polymarket', SourcePackAd
 export const SOURCE_PACKS: SourcePackDefinition[] = [
   {
     id: 'ai-research',
-    name: 'AI 与论文前沿',
-    description: 'arXiv 人工智能 / 计算语言 / 机器学习最新论文与 Hugging Face Daily Papers 社区精选。',
+    get name() { return tr('common.aiAndPaperFrontiers') },
+    get description() { return tr('common.arxivArtificialIntelligenceComputationalLang') },
     networkMode: 'global',
     adapters: [PACK_ADAPTER_SPECS.hf_papers],
     feeds: [
@@ -72,8 +73,8 @@ export const SOURCE_PACKS: SourcePackDefinition[] = [
   },
   {
     id: 'macro-markets',
-    name: '宏观央行与预测市场',
-    description: 'Polymarket 热门预测事件隐含概率，以及美联储、SEC、欧洲央行官方新闻稿。',
+    get name() { return tr('common.macroCentralBankAndPrediction') },
+    get description() { return tr('common.polymarketSPopularForecastEvent') },
     networkMode: 'global',
     adapters: [PACK_ADAPTER_SPECS.polymarket],
     feeds: [
@@ -99,8 +100,8 @@ export const SOURCE_PACKS: SourcePackDefinition[] = [
   },
   {
     id: 'dev-security',
-    name: '工程与安全雷达',
-    description: 'Lobsters 工程师社区、Cloudflare Blog 与 CISA 官方安全公告。',
+    get name() { return tr('common.engineeringAndSafetyRadar') },
+    get description() { return tr('common.lobstersEngineeringCommunityCloudflareBlog') },
     networkMode: 'global',
     adapters: [],
     feeds: [
@@ -126,8 +127,8 @@ export const SOURCE_PACKS: SourcePackDefinition[] = [
   },
   {
     id: 'east-asia-jp-kr',
-    name: '日韩科技与热榜',
-    description: 'Hatena Bookmark IT 热榜、NHK News 与 GeekNews（韩国开发者社区）。',
+    get name() { return tr('common.japaneseAndKoreanTechnologyAnd') },
+    get description() { return tr('common.hatenaBookmarkItHotList') },
     networkMode: 'global',
     adapters: [],
     feeds: [

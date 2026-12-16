@@ -1,5 +1,6 @@
 import type { CapsuleStatus, PredictionCapsule } from '@/contracts/glassnews'
 import type { ReviewQueueBucket } from '@/contracts/workspace'
+import { tr } from '@/i18n/runtime'
 
 export type ReviewDuePresetId = '24h' | '72h' | '7d' | '30d' | 'custom'
 
@@ -11,7 +12,7 @@ function asDate(value: string | Date): Date | null {
 export function computeDueAtFromPreset(preset: ReviewDuePresetId, now = new Date(), customValue?: string): string {
   if (preset === 'custom') {
     const custom = customValue ? asDate(customValue) : null
-    if (!custom) throw new Error('请选择有效的到期时间')
+    if (!custom) throw new Error(tr('common.pleaseSelectAValidExpiry'))
     return custom.toISOString()
   }
   const hours: Record<Exclude<ReviewDuePresetId, 'custom'>, number> = { '24h': 24, '72h': 72, '7d': 24 * 7, '30d': 24 * 30 }
@@ -123,7 +124,7 @@ export interface ModelAccuracyStats extends AccuracyStats {
 export function computeModelAccuracyStats(capsules: PredictionCapsule[]): ModelAccuracyStats[] {
   const byModel = new Map<string, PredictionCapsule[]>()
   capsules.forEach((capsule) => {
-    const model = capsule.modelUsed ?? '本地工作台'
+    const model = capsule.modelUsed ?? tr('common.localWorkbench')
     byModel.set(model, [...(byModel.get(model) ?? []), capsule])
   })
   return [...byModel.entries()].map(([modelUsed, items]) => ({ modelUsed, ...computeAccuracyStats(items) }))

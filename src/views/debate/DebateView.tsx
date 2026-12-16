@@ -19,6 +19,8 @@ import { observerInitial, openExternalUrl } from '@/lib/format'
 import type { ReviewDuePresetId } from '@/lib/review-queue'
 import { cn } from '@/lib/utils'
 import { AnalysisUnavailable } from '@/components/common/AnalysisUnavailable'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 type DebateViewProps = {
   clusters: TopicCluster[]
@@ -58,12 +60,13 @@ function renderCitations(text: string, sources: TopicCluster['sources'], onJumpS
 }
 
 const ROUND_TITLES: Record<number, string> = {
-  1: '第一轮 · 各自观点',
-  2: '第二轮 · 补充与质疑',
-  3: '第三轮 · 交叉回应',
+  get 1() { return tr('aiDesk.round1OpinionsFromEach') },
+  get 2() { return tr('aiDesk.round2SupplementsAndQuestions') },
+  get 3() { return tr('aiDesk.round3CrossResponse') },
 }
 
 export function DebateView(props: Omit<DebateViewProps, 'debate'> & { debate?: DebateSession }) {
+  const { t } = useI18n()
   if (!props.debate || props.debate.clusterId !== props.cluster.id) {
     return (
       <SplitWorkspace railPosition="right" collapsed={props.rightRailCollapsed ?? false}
@@ -74,7 +77,7 @@ export function DebateView(props: Omit<DebateViewProps, 'debate'> & { debate?: D
             kind="debate"
             onSelectCluster={props.onSelectCluster}
             onAction={props.onRunDebate}
-            actionLabel={props.debateRunning ? '研判中…' : '开始真实研判'}
+            actionLabel={props.debateRunning ? t('aiDesk.underReview') : t('aiDesk.startRealResearchAndJudgment')}
             actionDisabled={props.debateRunning}
             error={props.debateError}
             onOpenModelSettings={props.onOpenModelSettings}
@@ -109,6 +112,7 @@ function DebateContent({
   needsModelSetup,
   onOpenSwarm,
 }: DebateViewProps) {
+  const { t } = useI18n()
   const [rightTab, setRightTab] = useState<RightPanelTab>('verdict')
   const [highlightedSourceId, setHighlightedSourceId] = useState<string | null>(null)
   const [selectedCapsuleIdx, setSelectedCapsuleIdx] = useState(0)
@@ -130,29 +134,21 @@ function DebateContent({
         collapsed={rightRailCollapsed}
         main={
           <section
-            aria-label="多方研判讨论区"
+            aria-label={t('aiDesk.multiPartyResearchAndJudgment')}
             className="gn-sheet flex h-full items-center justify-center p-8 text-center"
           >
             <div className="max-w-md">
-              <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                当前筛选领域下暂无研判议题
-              </h1>
-              <p className="gn-body mt-2 text-[var(--ink-muted)]">
-                切换回全部领域即可继续查看全部议题的多方研判。
-              </p>
+              <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('aiDesk.thereAreCurrentlyNoResearch')}</h1>
+              <p className="gn-body mt-2 text-[var(--ink-muted)]">{t('aiDesk.switchBackToAllFields')}</p>
               <div className="mt-5 flex justify-center">
-                <EditorialButton variant="primary" size="md" onClick={onResetDomain}>
-                  返回全部领域
-                </EditorialButton>
+                <EditorialButton variant="primary" size="md" onClick={onResetDomain}>{t('aiDesk.returnToAllAreas')}</EditorialButton>
               </div>
             </div>
           </section>
         }
         rail={
-          <RailColumn ariaLabel="结论与信源参考栏">
-            <div className="gn-panel p-4 text-center gn-caption text-[var(--ink-subtle)]">
-              清除领域筛选后恢复结论与信源明细。
-            </div>
+          <RailColumn ariaLabel={t('aiDesk.conclusionAndSourceReferenceColumn')}>
+            <div className="gn-panel p-4 text-center gn-caption text-[var(--ink-subtle)]">{t('aiDesk.clearingTheFieldFilterRestores')}</div>
           </RailColumn>
         }
       />
@@ -184,8 +180,8 @@ function DebateContent({
     const userMsg: DebateMessage = {
       id: `${cluster.id}-ask-${Date.now()}`,
       observerRole: 'public',
-      observerName: '我的追问',
-      stanceTag: '追问',
+      observerName: t('aiDesk.myQuestion'),
+      stanceTag: t('aiDesk.ask'),
       stanceSide: 'neutral',
       content: trimmed,
       citedSourceIds: [],
@@ -196,11 +192,11 @@ function DebateContent({
       observerRole: 'skeptic',
       // Demo follow-ups are locally generated, not a real analyst — never sign
       // them with a real observer persona. D4 requires explicit [模拟演示] marking.
-      observerName: '模拟演示助手',
-      stanceTag: '[模拟演示]',
+      observerName: t('aiDesk.simulationDemonstrationAssistant'),
+      stanceTag: t('aiDesk.simulationDemonstration'),
       stanceSide: 'skeptic',
       replyToMessageId: userMsg.id,
-      content: `[模拟演示] 追问已记录“${trimmed}”。此回复由本地界面生成，未调用模型；请在实际研判完成后再核对结论与信源。`,
+      content: t('aiDesk.simulationDemonstrationTheQueryHas', { trimmed }),
       citedSourceIds: [],
       round: 2,
     }
@@ -229,7 +225,7 @@ function DebateContent({
       collapsed={rightRailCollapsed}
       main={
         <section
-          aria-label="多方研判讨论区"
+          aria-label={t('aiDesk.multiPartyResearchAndJudgment')}
           className="gn-sheet flex h-full flex-col overflow-hidden"
         >
           <div className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-8">
@@ -237,31 +233,25 @@ function DebateContent({
               <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
               {needsModelSetup && onOpenModelSettings && (
                 <p className="gn-meta mb-2 text-[var(--ink-muted)]">
-                  <button type="button" className="text-[var(--accent)] hover:underline" onClick={onOpenModelSettings}>配置模型</button>
-                  {' '}后可运行新的研判。
-                </p>
+                  <button type="button" className="text-[var(--accent)] hover:underline" onClick={onOpenModelSettings}>{t('aiDesk.configureModel')}</button>
+                  {' '}{t('aiDesk.aNewStudyCanThen')}</p>
               )}
               <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
                 <span>
-                  {isDemoDebate ? '演示研判' : '模型研判'} · 模型 <strong className="font-medium text-[var(--ink)]">{debate.modelUsed}</strong> · 耗时{' '}
-                  {(debate.durationMs / 1000).toFixed(1)}s · {observerCount} 个视角 · {totalRounds} 轮讨论
-                </span>
+                  {isDemoDebate ? t('aiDesk.demonstrationResearchAndJudgment') : t('aiDesk.modelResearchAndJudgment')}{' '}{t('aiDesk.model')}{' '}<strong className="font-medium text-[var(--ink)]">{debate.modelUsed}</strong>{' '}{t('aiDesk.timeConsuming')}{' '}
+                  {(debate.durationMs / 1000).toFixed(1)}s · {observerCount}{' '}{t('aiDesk.perspective')}{' '}{totalRounds}{' '}{t('aiDesk.discussionRound')}</span>
                 <div className="flex items-center gap-2">
                   {onOpenSwarm && (
-                    <EditorialButton variant="secondary" size="sm" onClick={onOpenSwarm}>
-                      带入趋势推演
-                    </EditorialButton>
+                    <EditorialButton variant="secondary" size="sm" onClick={onOpenSwarm}>{t('aiDesk.bringingInTrendDeduction')}</EditorialButton>
                   )}
-                  {onRunDebate && <EditorialButton variant="secondary" size="sm" onClick={onRunDebate} disabled={debateRunning}>{debateRunning ? '研判中…' : '重新运行研判'}</EditorialButton>}
+                  {onRunDebate && <EditorialButton variant="secondary" size="sm" onClick={onRunDebate} disabled={debateRunning}>{debateRunning ? t('aiDesk.underReview') : t('aiDesk.rerunTheStudy')}</EditorialButton>}
                 </div>
               </div>
               {debateError && (
                 <div className="mt-2 flex flex-wrap items-center gap-2" role="alert">
                   <p className="gn-caption text-[var(--vermilion)]">{debateError}</p>
                   {onOpenModelSettings && /credential_missing|密钥|未配置|模型/i.test(debateError) && (
-                    <EditorialButton variant="secondary" size="sm" onClick={onOpenModelSettings}>
-                      前往设置 · 模型配置
-                    </EditorialButton>
+                    <EditorialButton variant="secondary" size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
                   )}
                 </div>
               )}
@@ -274,7 +264,7 @@ function DebateContent({
               {roundSections.map((roundNo) => (
                 <DebateRoundSection
                   key={roundNo}
-                  title={ROUND_TITLES[roundNo] ?? `第 ${roundNo} 轮 · 补充讨论`}
+                  title={ROUND_TITLES[roundNo] ?? t('aiDesk.roundAdditionalDiscussion', { roundNo })}
                   messages={allMessages.filter((m) => m.round === roundNo)}
                   nameById={nameById}
                   onJumpSource={jumpToSource}
@@ -293,43 +283,41 @@ function DebateContent({
             >
               <input
                 type="text"
-                aria-label="输入追问内容"
+                aria-label={t('aiDesk.enterTheQuestionContent')}
                 value={followUpInput}
                 onChange={(e) => setFollowUpInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing || e.keyCode === 229) return
                   if (e.key === 'Enter') handleFollowUp()
                 }}
-                placeholder="本地演示，不调用模型。输入追问…"
+                placeholder={t('aiDesk.localDemonstrationNoModelCall')}
                 className="gn-ui w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
               />
               <EditorialButton
                 variant="primary"
                 size="sm"
-                aria-label="提交追问"
+                aria-label={t('aiDesk.submitAFollowUpQuestion')}
                 icon={<Send size={13} />}
                 disabled={!followUpInput.trim()}
                 onClick={handleFollowUp}
-              >
-                演示追问
-              </EditorialButton>
+              >{t('aiDesk.demonstrationAndQuestioning')}</EditorialButton>
             </div>
           </div>
         </section>
       }
       rail={
         <RailColumn
-          ariaLabel="结论与信源参考栏"
+          ariaLabel={t('aiDesk.conclusionAndSourceReferenceColumn')}
           header={
             <>
               <GlassTabs
-                aria-label="右栏模式"
+                aria-label={t('aiDesk.rightColumnMode')}
                 size="sm"
                 value={rightTab}
                 onValueChange={setRightTab}
                 options={[
-                  { value: 'verdict' as const, label: '研判结论' },
-                  { value: 'anchors' as const, label: `信源原文 (${cluster.sources.length})` },
+                  { value: 'verdict' as const, label: t('aiDesk.researchAndJudgmentConclusion') },
+                  { value: 'anchors' as const, label: t('aiDesk.sourceText', { length: cluster.sources.length }) },
                 ]}
                 className="bg-[var(--segment-track)]"
                 highlightClassName="bg-[var(--surface)] shadow-[var(--segment-shadow)]"
@@ -341,15 +329,14 @@ function DebateContent({
             activeSuggested ? (
               <div>
                 <div className="gn-meta flex items-center justify-between gap-2 text-[var(--ink-muted)]">
-                  <span className="font-semibold text-[var(--ink)]">
-                    待记录预测 ({safeCapsuleIdx + 1}/{suggestedTotal})
+                  <span className="font-semibold text-[var(--ink)]">{t('aiDesk.forecastToBeRecorded')}{safeCapsuleIdx + 1}/{suggestedTotal})
                   </span>
                   <div className="flex items-center gap-1">
                     {suggestedTotal > 1 && (
                       <>
                         <button
                           type="button"
-                          aria-label="上一条预测"
+                          aria-label={t('aiDesk.previousPrediction')}
                           onClick={() => selectCapsuleIndex(safeCapsuleIdx - 1)}
                           className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
                         >
@@ -357,7 +344,7 @@ function DebateContent({
                         </button>
                         <button
                           type="button"
-                          aria-label="下一条预测"
+                          aria-label={t('aiDesk.nextPrediction')}
                           onClick={() => selectCapsuleIndex(safeCapsuleIdx + 1)}
                           className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
                         >
@@ -375,8 +362,7 @@ function DebateContent({
                   <p className="gn-caption line-clamp-2 font-medium leading-[1.45] text-[var(--ink)]">
                     {activeSuggested.claim}
                   </p>
-                  <p className="gn-meta mt-0.5 line-clamp-1 text-[var(--ink-subtle)]">
-                    核验标准：{activeSuggested.checkCriteria}
+                  <p className="gn-meta mt-0.5 line-clamp-1 text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards')}{activeSuggested.checkCriteria}
                   </p>
                 </div>
 
@@ -395,11 +381,11 @@ function DebateContent({
                     disabled={!isDuePresetValid(duePreset, customDueAt)}
                     size="md"
                     fillClassName="bg-[var(--accent)] text-[var(--surface)]"
-                    pendingLabel="记录中…"
-                    successLabel="已记入预测复盘"
+                    pendingLabel={t('aiDesk.recording')}
+                    successLabel={t('common.alreadyIncludedInTheForecast')}
                     resetAfter={1600}
                     onConfirm={() => {
-                      if (!isDuePresetValid(duePreset, customDueAt)) throw new Error('请选择有效的到期时间')
+                      if (!isDuePresetValid(duePreset, customDueAt)) throw new Error(t('common.pleaseSelectAValidExpiry'))
                       onSaveCapsule({
                         clusterId: cluster.id,
                         clusterHeadline: cluster.headline,
@@ -407,25 +393,23 @@ function DebateContent({
                         claim: activeSuggested.claim,
                         checkCriteria: activeSuggested.checkCriteria,
                         confidenceLabel: isDemoDebate
-                          ? '演示建议 · 置信度未评估'
-                          : '模型研判建议 · 待核验',
+                          ? t('aiDesk.demoSuggestionsConfidenceNotEvaluated')
+                          : t('aiDesk.modelResearchAndJudgmentSuggestions'),
                         modelUsed: debate.modelUsed,
                         dueAt: resolveDueAt(duePreset, customDueAt),
                       })
                     }}
-                  >
-                    滑动确认 · 记入预测复盘
-                  </GlassSlideToConfirm>
+                  >{t('aiDesk.swipeToConfirmRecordIn')}</GlassSlideToConfirm>
                 </div>
               </div>
             ) : null
           }
         >
           {debateRuns.length > 0 && (
-            <section className="mb-4 border-b border-[var(--rule)] pb-3" aria-label="研判运行历史">
+            <section className="mb-4 border-b border-[var(--rule)] pb-3" aria-label={t('common.studyAndJudgeOperationHistory')}>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">最近运行</h2>
-                <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{debateRuns.length} 条</span>
+                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('common.recentlyRun')}</h2>
+                <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{debateRuns.length}{' '}{t('common.strip')}</span>
               </div>
               <div className="mt-2 space-y-1.5">
                 {debateRuns.slice(0, 6).map((run) => {
@@ -435,18 +419,16 @@ function DebateContent({
                       <div className="flex items-center justify-between gap-2">
                         <span className="gn-meta truncate font-medium text-[var(--ink)]">{run.model}</span>
                         <span className={cn('gn-meta shrink-0', completed ? 'text-[var(--pine)]' : run.status === 'failed' ? 'text-[var(--vermilion)]' : 'text-[var(--ink-subtle)]')}>
-                          {completed ? '已完成' : run.status === 'failed' ? '失败' : '进行中'}
+                          {completed ? t('common.completed') : run.status === 'failed' ? t('common.fail') : t('common.inProgress')}
                         </span>
                       </div>
                       <div className="gn-meta mt-1 flex items-center justify-between gap-2 text-[var(--ink-subtle)]">
                         <span>{new Date(run.completedAt ?? run.startedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                         <span>{run.durationMs == null ? '—' : `${(run.durationMs / 1000).toFixed(1)}s`}</span>
                       </div>
-                      {run.status === 'failed' && <p className="gn-meta mt-1 line-clamp-2 text-[var(--vermilion)]">{run.errorCode ?? 'provider_request'} · {run.errorMessage ?? '研判失败'}</p>}
+                      {run.status === 'failed' && <p className="gn-meta mt-1 line-clamp-2 text-[var(--vermilion)]">{run.errorCode ?? 'provider_request'} · {run.errorMessage ?? t('common.researchAndJudgmentFailed')}</p>}
                       {completed && onRestoreDebateRun && (
-                        <EditorialButton variant="ghost" size="sm" className="mt-1.5 px-1.5" onClick={() => onRestoreDebateRun(run)}>
-                          恢复此结果
-                        </EditorialButton>
+                        <EditorialButton variant="ghost" size="sm" className="mt-1.5 px-1.5" onClick={() => onRestoreDebateRun(run)}>{t('common.restoreThisResult')}</EditorialButton>
                       )}
                     </div>
                   )
@@ -458,7 +440,7 @@ function DebateContent({
           {rightTab === 'verdict' ? (
             <div className="divide-y divide-[var(--rule)]">
               <section className="py-3.5 first:pt-1">
-                <h2 className="gn-caption font-semibold text-[var(--pine)]">基本共识</h2>
+                <h2 className="gn-caption font-semibold text-[var(--pine)]">{t('aiDesk.basicConsensus')}</h2>
                 <ul className="gn-ui mt-2 space-y-1.5 leading-[1.6] text-[var(--ink)]">
                   {debate.verdict.consensus.map((item) => (
                     <li key={item} className="flex gap-2">
@@ -470,7 +452,7 @@ function DebateContent({
               </section>
 
               <section className="py-3.5">
-                <h2 className="gn-caption font-semibold text-[var(--vermilion)]">核心分歧与风险</h2>
+                <h2 className="gn-caption font-semibold text-[var(--vermilion)]">{t('aiDesk.coreDifferencesAndRisks')}</h2>
                 <ul className="gn-ui mt-2 space-y-1.5 leading-[1.6] text-[var(--ink)]">
                   {debate.verdict.coreDivergences.map((item) => (
                     <li key={item} className="flex gap-2">
@@ -482,7 +464,7 @@ function DebateContent({
               </section>
 
               <section className="py-3.5">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">未来 72 小时可能走向</h2>
+                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.whereTheNext72Hours')}</h2>
                 <div className="mt-2 divide-y divide-[var(--rule)]">
                   {debate.verdict.branches72h.map((branch) => (
                     <div key={branch.title} className="py-2.5 first:pt-1 last:pb-0">
@@ -492,8 +474,7 @@ function DebateContent({
                           {branch.probabilityRange}
                         </span>
                       </div>
-                      <p className="gn-caption mt-1 leading-[1.55] text-[var(--ink-muted)]">
-                        观察信号：{renderCitations(branch.triggerSignal, cluster.sources, jumpToSource)}
+                      <p className="gn-caption mt-1 leading-[1.55] text-[var(--ink-muted)]">{t('aiDesk.observeTheSignal')}{renderCitations(branch.triggerSignal, cluster.sources, jumpToSource)}
                       </p>
                     </div>
                   ))}
@@ -501,7 +482,7 @@ function DebateContent({
               </section>
 
               <section className="pt-3.5 pb-1">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">选择要记录的预测</h2>
+                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.selectForecastsToRecord')}</h2>
                 <div className="mt-2 space-y-1.5">
                   {debate.suggestedCapsules.map((cap, idx) => {
                     const checked = idx === safeCapsuleIdx
@@ -532,8 +513,7 @@ function DebateContent({
                             />
                           )}
                         </div>
-                        <div className="gn-meta mt-1 text-[var(--ink-subtle)]">
-                          核验标准：{cap.checkCriteria}
+                        <div className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards')}{cap.checkCriteria}
                         </div>
                       </button>
                     )
@@ -568,7 +548,7 @@ function DebateContent({
                         onClick={() => void openExternalUrl(src.url)}
                         className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-2 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--accent)]"
                       >
-                        <span>原文</span>
+                        <span>{t('common.original')}</span>
                         <ExternalLink size={12} />
                       </button>
                     </div>
@@ -599,6 +579,7 @@ function DebateRoundSection({
   onJumpSource: (id: string) => void
   sources: TopicCluster['sources']
 }) {
+  const { t } = useI18n()
   if (messages.length === 0) return null
 
   return (
@@ -643,7 +624,7 @@ function DebateRoundSection({
                     {msg.stanceTag}
                   </span>
                   {replyTarget && (
-                    <span className="gn-meta text-[var(--ink-subtle)]">↳ 回应 {replyTarget}</span>
+                    <span className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.reply')}{' '}{replyTarget}</span>
                   )}
                 </div>
 

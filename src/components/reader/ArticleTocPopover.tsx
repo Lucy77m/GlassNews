@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ListTree, X } from 'lucide-react'
 import type { ArticleTocItem } from '@/lib/article-toc'
+import { useI18n } from '@/i18n/useI18n'
 
 export interface ArticleTocPopoverProps {
   items: ArticleTocItem[]
@@ -15,6 +16,7 @@ export function ArticleTocPopover({
   onSelect,
   onClose,
 }: ArticleTocPopoverProps) {
+  const { t } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -42,28 +44,27 @@ export function ArticleTocPopover({
     <div
       ref={ref}
       role="dialog"
-      aria-label="文章目录"
+      aria-label={t('common.articleDirectory')}
       data-article-toc-popover=""
       className="gn-toc-popover"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] px-3 py-2">
         <span className="inline-flex items-center gap-1.5 gn-caption font-semibold text-[var(--ink)]">
-          <ListTree size={14} aria-hidden />
-          文章目录 ({items.length})
+          <ListTree size={14} aria-hidden />{t('common.articleDirectory2')}{items.length})
         </span>
         <button
           type="button"
           className="gn-reader-mini-btn"
-          aria-label="关闭目录"
+          aria-label={t('common.closeDirectory')}
           onClick={onClose}
         >
           <X size={13} aria-hidden />
         </button>
       </div>
 
-      <nav aria-label="小节导航" className="max-h-72 overflow-y-auto py-1.5">
+      <nav aria-label={t('common.sectionNavigation')} className="max-h-72 overflow-y-auto py-1.5">
         {items.length === 0 ? (
-          <p className="gn-meta px-3 py-2 text-[var(--ink-subtle)]">本文暂无分节标题。</p>
+          <p className="gn-meta px-3 py-2 text-[var(--ink-subtle)]">{t('common.thisArticleDoesNotHave')}</p>
         ) : (
           <ul>
             {items.map((item) => {

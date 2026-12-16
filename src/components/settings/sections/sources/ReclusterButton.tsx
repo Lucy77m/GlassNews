@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { ReclusterRecentOptions } from '@/contracts/r9'
 import { getPlatformAdapter } from '@/platform'
+import { useI18n } from '@/i18n/useI18n'
 
 export function ReclusterButton({ sensitivity, onRefresh, onToast }: {
   sensitivity: ReclusterRecentOptions['clusterSensitivity']
   onRefresh?: () => Promise<unknown>
   onToast: (message: string) => void
 }) {
+  const { t } = useI18n()
   const [pending, setPending] = useState(false)
   const adapter = getPlatformAdapter()
   async function recluster() {
@@ -16,12 +18,12 @@ export function ReclusterButton({ sensitivity, onRefresh, onToast }: {
       const result = await adapter.backend.reclusterRecent({ windowHours: 72, clusterSensitivity: sensitivity })
       if (result.ok) {
         await onRefresh?.()
-        onToast(`已重算 ${result.scannedSources} 条信源，合并 ${result.mergedTopics} 个热点`)
+        onToast(t('settings.sourcesHaveBeenRecalculatedAnd', { scannedSources: result.scannedSources, mergedTopics: result.mergedTopics }))
       } else {
-        onToast(result.error ?? '重算未完成，请重试')
+        onToast(result.error ?? t('settings.recalculationIsNotCompletedPlease'))
       }
     } catch {
-      onToast('重算未完成，请重试')
+      onToast(t('settings.recalculationIsNotCompletedPlease'))
     } finally {
       setPending(false)
     }
@@ -29,7 +31,7 @@ export function ReclusterButton({ sensitivity, onRefresh, onToast }: {
   return (
     <EditorialButton variant="secondary" size="sm" disabled={pending || adapter.runtime !== 'electron'}
       onClick={() => void recluster()}>
-      {pending ? '正在重算归类…' : '重算近 72 小时热点归类'}
+      {pending ? t('settings.recalculatingAndClassifying') : t('settings.recalculateTheHotspotClassificationIn')}
     </EditorialButton>
   )
 }

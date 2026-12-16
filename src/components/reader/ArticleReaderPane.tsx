@@ -19,6 +19,8 @@ import { useArticleAutoTranslation, useArticleDocument } from './hooks/useArticl
 import { useArticleHighlightsController } from './hooks/useArticleHighlightsController'
 import { useArticleReaderTools, useReaderFindShortcut } from './hooks/useArticleReaderTools'
 import { useReaderWebHost } from './hooks/useReaderWebHost'
+import { useI18n } from '@/i18n/useI18n'
+import { tr } from '@/i18n/runtime'
 
 export type ArticleReaderPaneProps = {
   source: SourceItem
@@ -52,7 +54,7 @@ function ArticleReaderSession({
   extraActions,
   startInPureMode = false,
   onBack,
-  backLabel = '返回',
+  backLabel = tr('common.return'),
   isSaved,
   savedUrls,
   onToggleSave,
@@ -63,6 +65,8 @@ function ArticleReaderSession({
   scrollToHighlightId,
   onHighlightScrolled,
 }: ArticleReaderPaneProps) {
+  const { t } = useI18n()
+  
   const [sourceStack, setSourceStack] = useState<SourceItem[]>([source])
   const bodyScrollRef = useRef<HTMLDivElement | null>(null)
   const articleRootRef = useRef<HTMLElement | null>(null)
@@ -123,14 +127,14 @@ function ArticleReaderSession({
   )
 
   const articleByline = [displaySourceName(activeSource), byline, siteName,
-    formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && `约 ${readingMinutes} 分钟`,
+    formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
     activeSource.sourceRank && '#' + activeSource.sourceRank,
     activeSource.heatRaw].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
 
   return (
     <article
       ref={articleRootRef}
-      aria-label="本地正文阅读器"
+      aria-label={t('common.localTextReader')}
       data-content-source={doc?.contentSource === 'fast_path' ? 'api-direct' : doc?.contentSource ?? ''}
       className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--sheet)]"
     >
@@ -178,7 +182,7 @@ function ArticleReaderSession({
         <div
           className="gn-reading-progress-track"
           role="progressbar"
-          aria-label="阅读进度"
+          aria-label={t('common.readingProgress')}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(scrollRatio * 100)}
@@ -217,37 +221,31 @@ function ArticleReaderSession({
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--paper)]">
           <div
             ref={webHostRef}
-            aria-label="原貌网页宿主容器"
+            aria-label={t('common.originalWebHostingContainer')}
             className="relative min-h-0 flex-1 overflow-hidden bg-[var(--sheet)]"
           >
             {effectiveWebViewSuppressed ? (
-              <div className="flex h-full items-center justify-center p-8 text-center gn-caption text-[var(--ink-muted)]">
-                正在操作浮层面板，原貌网页已自动暂隐，关闭浮层后恢复显示。
-              </div>
+              <div className="flex h-full items-center justify-center p-8 text-center gn-caption text-[var(--ink-muted)]">{t('common.theOverlayPanelIsBeing')}</div>
             ) : webState?.error ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-                <p className="gn-body text-[var(--vermilion)]">页面加载失败：{webState.error}</p>
+                <p className="gn-body text-[var(--vermilion)]">{t('common.pageLoadingFailed')}{webState.error}</p>
                 <div className="flex items-center gap-2">
                   <EditorialButton
                     variant="secondary"
                     size="sm"
                     onClick={() => void readerWebApi.reload()}
-                  >
-                    重新加载
-                  </EditorialButton>
+                  >{t('common.reload2')}</EditorialButton>
                   <EditorialButton
                     variant="ghost"
                     size="sm"
                     icon={<ExternalLink size={13} />}
                     onClick={() => void openExternalUrl(activeSource.url)}
-                  >
-                    在系统浏览器打开
-                  </EditorialButton>
+                  >{t('common.openInSystemBrowser')}</EditorialButton>
                 </div>
               </div>
             ) : (
               <div className="flex h-full items-center justify-center p-8 gn-caption text-[var(--ink-subtle)]">
-                {webState?.loading ? '正在载入原貌网页…' : '原貌网页已在独立沙箱视图中就绪。'}
+                {webState?.loading ? t('common.loadingTheOriginalPage') : t('common.theOriginalPageIsReady')}
               </div>
             )}
           </div>
@@ -261,19 +259,15 @@ function ArticleReaderSession({
           <div className="mx-auto w-full max-w-[var(--measure-body)]">
             {canResume && (
               <div className="gn-resume-banner mb-4" role="status">
-                <span>上次读到 {savedPercent}%</span>
+                <span>{t('common.lastRead')}{' '}{savedPercent}%</span>
                 <div className="flex items-center gap-2">
-                  <button type="button" className="gn-resume-btn" onClick={resumeReading}>
-                    继续阅读
-                  </button>
+                  <button type="button" className="gn-resume-btn" onClick={resumeReading}>{t('common.continueReading')}</button>
                   <button
                     type="button"
                     className="gn-reader-mini-btn"
-                    aria-label="忽略继续阅读提示"
+                    aria-label={t('common.ignoreThePromptToContinue')}
                     onClick={dismissResume}
-                  >
-                    忽略
-                  </button>
+                  >{t('common.neglect')}</button>
                 </div>
               </div>
             )}
@@ -297,7 +291,7 @@ function ArticleReaderSession({
             {doc?.status === 'ok' && doc.error && <p role="status">{doc.error}</p>}
             {doc?.richMeta && (
               <section
-                aria-label="媒体元数据卡片"
+                aria-label={t('common.mediaMetadataCard')}
                 className="mt-5 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] p-4"
               >
                 <div className="flex flex-wrap items-center gap-2 gn-meta text-[var(--ink-subtle)]">
@@ -309,7 +303,7 @@ function ArticleReaderSession({
                   {durationLabel && (
                     <span className="inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-0.5 tabular-nums text-[var(--ink)]">
                       <Clock size={11} aria-hidden />
-                      <span>时长 {durationLabel}</span>
+                      <span>{t('common.duration')}{' '}{durationLabel}</span>
                     </span>
                   )}
                   {doc.richMeta.tags?.map((tag) => (
@@ -347,7 +341,7 @@ function ArticleReaderSession({
             )}
 
             {loading ? (
-              <div className="mt-6 space-y-3" aria-busy="true" aria-label="正在提取正文">
+              <div className="mt-6 space-y-3" aria-busy="true" aria-label={t('common.extractingText')}>
                 <div className="h-4 w-5/6 animate-pulse rounded bg-[var(--surface-subtle)]" />
                 <div className="h-4 w-full animate-pulse rounded bg-[var(--surface-subtle)]" />
                 <div className="h-4 w-11/12 animate-pulse rounded bg-[var(--surface-subtle)]" />
@@ -359,12 +353,8 @@ function ArticleReaderSession({
                 <div className="flex items-start gap-3 rounded-[var(--r-md)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-4 py-3.5 text-[var(--ink)]">
                   <ShieldAlert size={17} className="mt-0.5 shrink-0 text-[var(--amber)]" aria-hidden />
                   <div className="space-y-1">
-                    <div className="gn-caption font-semibold text-[var(--amber)]">
-                      该站点需要登录查看完整内容，已展示公开摘要
-                    </div>
-                    <p className="gn-meta text-[var(--ink-muted)]">
-                      GlassNews 不绕过任何站点登录墙。你可以阅读下方公开摘要与关联全文报道，或点击「原貌网页」在独立沙箱内交互浏览与自行登录。
-                    </p>
+                    <div className="gn-caption font-semibold text-[var(--amber)]">{t('common.thisSiteRequiresLoginTo')}</div>
+                    <p className="gn-meta text-[var(--ink-muted)]">{t('common.glassnewsDoesNotBypassAny')}</p>
                   </div>
                 </div>
 
@@ -378,11 +368,9 @@ function ArticleReaderSession({
             ) : doc?.status === 'failed' || !doc || doc.blocks.length === 0 ? (
               <div className="mt-6 space-y-5">
                 <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3.5">
-                  <div className="gn-caption font-semibold text-[var(--ink)]">
-                    暂未能自动提取该页面正文
-                  </div>
+                  <div className="gn-caption font-semibold text-[var(--ink)]">{t('common.theTextOfThisPage')}</div>
                   <p className="gn-meta mt-1 text-[var(--ink-muted)]">
-                    {doc?.error || '该热榜条目可能仅提供外链聚合页或正文结构过短。'}
+                    {doc?.error || t('common.theHotListEntryMay')}
                   </p>
                 </div>
 
@@ -423,7 +411,7 @@ function ArticleReaderSession({
               onJumpTo={jumpToHighlight}
               onUpdate={(id, patch) => {
                 void updateHighlight({ id, ...patch }).then((updated) => {
-                  if (updated) onToast?.('已更新摘录')
+                  if (updated) onToast?.(t('common.excerptUpdated'))
                 })
               }}
               onCopyCitation={(hl) => handleCopyCitation(hl.quoteText)}
@@ -432,12 +420,11 @@ function ArticleReaderSession({
 
             {relatedSources.length > 0 && (
               <section
-                aria-label="站内同事件关联报道"
+                aria-label={t('common.relatedReportsOnTheSame')}
                 className="mt-8 border-t border-[var(--rule)] pt-4"
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="gn-caption font-semibold text-[var(--ink)]">
-                    站内同事件关联全文报道 ({relatedSources.length})
+                  <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('common.fullTextReportOnThe')}{relatedSources.length})
                   </h2>
                 </div>
                 <div className="divide-y divide-[var(--rule)]">
@@ -452,9 +439,7 @@ function ArticleReaderSession({
                         <PlatformBadge platform={rel.platform} label={rel.sourceLabel} size="sm" />
                         <span>{formatRelativeTimeZh(rel.publishedAt)}</span>
                         {rel.articleCached && (
-                          <span className="rounded-[var(--r-xs)] bg-[var(--pine-soft)] px-1.5 py-0.5 text-[var(--pine)]">
-                            已缓存全文
-                          </span>
+                          <span className="rounded-[var(--r-xs)] bg-[var(--pine-soft)] px-1.5 py-0.5 text-[var(--pine)]">{t('common.fullTextCached')}</span>
                         )}
                       </div>
                       <div className="gn-ui mt-1 font-semibold text-[var(--ink)]">{rel.title}</div>

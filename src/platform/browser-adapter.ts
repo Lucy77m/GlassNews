@@ -48,6 +48,7 @@ import {
 import { migrateSettings } from '@/settings/defaults'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { PlatformAdapter, PlatformCredentialSummary } from './types'
+import { tr } from '@/i18n/runtime'
 
 export type BrowserPlatformOptions = {
   runtime?: 'browser' | 'mobile-web'
@@ -263,7 +264,7 @@ export function createBrowserPlatformAdapter(
           pinned: false,
           mediaCount: 0,
           mediaBytes: 0,
-          error: '浏览器预览环境不支持本地离线配图缓存',
+          error: tr('common.theBrowserPreviewEnvironmentDoes'),
         }
       },
       async cacheBatch(inputs): Promise<OfflineSnapshotResult[]> {
@@ -287,13 +288,13 @@ export function createBrowserPlatformAdapter(
       async pickDirectory(): Promise<VaultDirectoryPickResult> {
         return {
           ok: false,
-          error: '浏览器预览环境不支持绑定本地文件夹，请在桌面端使用',
+          error: tr('common.theBrowserPreviewEnvironmentDoes2'),
         }
       },
       async exportMarkdown(_request: VaultExportRequest): Promise<VaultExportResult> {
         return {
           ok: false,
-          error: '浏览器预览环境不支持直接写入本地文件夹，请使用“另存为 .md”',
+          error: tr('common.theBrowserPreviewEnvironmentDoes3'),
         }
       },
       async saveAsMarkdown(request: {
@@ -302,7 +303,7 @@ export function createBrowserPlatformAdapter(
         suggestedFilename?: string
       }): Promise<VaultExportResult> {
         if (typeof document === 'undefined' || typeof Blob === 'undefined') {
-          return { ok: false, error: '当前环境不支持文件下载' }
+          return { ok: false, error: tr('common.theCurrentEnvironmentDoesNot') }
         }
         const rawName = (request.suggestedFilename || request.title || 'glassnews-note')
           .replace(/\.md$/i, '')
@@ -335,7 +336,7 @@ export function createBrowserPlatformAdapter(
           dateKey,
           generatedAt: now.toISOString(),
           sinceAt: options?.sinceAt,
-          leadSummary: '浏览器预览环境暂未连接本地 SQLite 热点库，请在桌面端查看完整今日速览。',
+          leadSummary: tr('common.theBrowserPreviewEnvironmentIs'),
           topTopics: [],
           keywordHits: [],
           watchedUpdates: [],
@@ -408,14 +409,14 @@ export function createBrowserPlatformAdapter(
           return {
             ok: false,
             errorCode: 'desktop_only',
-            message: '应用内免密钥免费直译需在桌面客户端运行，请在 Electron 桌面端使用或切换为云端大模型。',
+            message: tr('common.theInAppKeyFree'),
           }
         }
         if (request.engine === 'deepl') {
           return {
             ok: false,
             errorCode: 'cors_blocked',
-            message: 'DeepL 官方接口不支持浏览器跨域直连，请在桌面客户端中使用，或切换为支持跨域的模型服务。',
+            message: tr('common.theOfficialInterfaceOfDeepl'),
           }
         }
         const provider = request.provider
@@ -423,14 +424,14 @@ export function createBrowserPlatformAdapter(
           return {
             ok: false,
             errorCode: 'invalid_request',
-            message: '翻译模型配置不完整，请先检查模型配置。',
+            message: tr('common.theTranslationModelConfigurationIs'),
           }
         }
         if (provider.kind === 'ollama') {
           return {
             ok: false,
             errorCode: 'desktop_only',
-            message: '浏览器预览模式无法直连本机 Ollama，请在桌面客户端内使用，或切换为云端模型服务。',
+            message: tr('common.theBrowserPreviewModeCannot'),
           }
         }
 
@@ -439,7 +440,7 @@ export function createBrowserPlatformAdapter(
           return {
             ok: false,
             errorCode: 'missing_credential',
-            message: `尚未配置 ${provider.name} 的会话 API 密钥，请前往模型配置填写。`,
+            message: tr('common.theSessionApiKeyFor', { name: provider.name }),
           }
         }
 
@@ -497,20 +498,20 @@ export function createBrowserPlatformAdapter(
               return {
                 ok: false,
                 errorCode: 'auth_failed',
-                message: `${provider.name} 密钥鉴权失败，请检查密钥是否有效。`,
+                message: tr('common.keyAuthenticationFailedPleaseCheck', { name: provider.name }),
               }
             }
             if (response.status === 429) {
               return {
                 ok: false,
                 errorCode: 'rate_limited',
-                message: `${provider.name} 请求达到速率限制，请稍后再试。`,
+                message: tr('common.theRequestReachedTheRate', { name: provider.name }),
               }
             }
             return {
               ok: false,
               errorCode: 'network_error',
-              message: `${provider.name} 接口返回状态 ${response.status}。`,
+              message: tr('common.theInterfaceReturnsStatus', { name: provider.name, status: response.status }),
             }
           }
           const data = (await response.json()) as unknown
@@ -523,7 +524,7 @@ export function createBrowserPlatformAdapter(
             return {
               ok: false,
               errorCode: 'parse_error',
-              message: `${provider.name} 返回结果格式未能解析，请重试或切换模型。`,
+              message: tr('common.theReturnedResultFormatCould', { name: provider.name }),
             }
           }
           return {
@@ -532,11 +533,11 @@ export function createBrowserPlatformAdapter(
             items,
           }
         } catch (err) {
-          const msg = err instanceof Error ? err.message : '网络或跨域限制'
+          const msg = err instanceof Error ? err.message : tr('common.networkOrCrossDomainRestrictions')
           return {
             ok: false,
             errorCode: 'cors_blocked',
-            message: `浏览器直连 ${provider.name} 失败（可能受跨域策略限制：${msg}），建议使用桌面客户端。`,
+            message: tr('common.directBrowserConnectionToFailed', { name: provider.name, msg }),
           }
         }
       },
@@ -577,7 +578,7 @@ export function createBrowserPlatformAdapter(
       async save(providerId: string, apiKey: string) {
         const trimmed = apiKey.trim()
         if (!trimmed) {
-          return { ok: false as const, error: '密钥不能为空' }
+          return { ok: false as const, error: tr('common.keyCannotBeEmpty') }
         }
         const summary: PlatformCredentialSummary = {
           configured: true,
@@ -623,15 +624,15 @@ export function createBrowserPlatformAdapter(
           imported: 0,
           updated: 0,
           clusters: 0,
-          error: '浏览器预览模式不提供本地 RSS 数据库，请使用桌面客户端同步订阅。',
+          error: tr('common.browserPreviewModeDoesNot'),
         }))
       },
       async capture(_input: BackendCaptureInput): Promise<BackendCaptureResult> {
-        return { ok: false, error: '浏览器预览模式不提供本地 RSS 数据库，请使用桌面客户端。' }
+        return { ok: false, error: tr('common.browserPreviewModeDoesNot2') }
       },
       async listSnapshots(): Promise<never[]> { return [] },
       async listChanges(): Promise<never[]> { return [] },
-      async proxyImage(): Promise<{ ok: false; error: string }> { return { ok: false, error: '浏览器预览模式不提供本地图片代理，请使用桌面客户端。' } },
+      async proxyImage(): Promise<{ ok: false; error: string }> { return { ok: false, error: tr('common.browserPreviewModeDoesNot3') } },
       async getTopicDetail(): Promise<null> { return null },
       async getTopicTimeline(): Promise<null> { return null },
       async getBurstRadar(options?: import('../contracts/lifecycle').BurstRadarOptions) {
@@ -651,12 +652,12 @@ export function createBrowserPlatformAdapter(
           crossRegionLagTopics: [],
         }
       },
-      async refreshTopic(): Promise<{ ok: false; syncResults: never[]; error: string }> { return { ok: false, syncResults: [], error: '浏览器预览模式不提供本地 RSS 数据库，请使用桌面客户端。' } },
-      async runDebate(): Promise<{ ok: false; error: string }> { return { ok: false, error: '浏览器预览模式不提供本地研判服务，请使用桌面客户端。' } },
+      async refreshTopic(): Promise<{ ok: false; syncResults: never[]; error: string }> { return { ok: false, syncResults: [], error: tr('common.browserPreviewModeDoesNot2') } },
+      async runDebate(): Promise<{ ok: false; error: string }> { return { ok: false, error: tr('common.theBrowserPreviewModeDoes') } },
       async getSyncStatus(): Promise<never[]> { return [] },
       async probeSources() { return unavailableSourceProbe() },
       async testConnectivity(request) { return unavailableConnectivity(request) },
-      async setSourceProxyMode() { return { ok: false, error: '浏览器预览模式不保存本地设置，请使用桌面客户端。' } },
+      async setSourceProxyMode() { return { ok: false, error: tr('common.browserPreviewModeDoesNot4') } },
       async reclusterRecent(options) { return unavailableRecluster(options) },
       async listDebateRuns(): Promise<never[]> { return [] },
       async getDebateRun(): Promise<null> { return null },
@@ -679,7 +680,7 @@ export function createBrowserPlatformAdapter(
           updated: 0,
           itemCount: 0,
           durationMs: 0,
-          error: '浏览器预览模式不提供本地数据源采集，请使用桌面客户端。',
+          error: tr('common.theBrowserPreviewModeDoes2'),
         }
       },
       async listAdapterStatuses(): Promise<SourceAdapterStatus[]> { return [] },
@@ -696,7 +697,7 @@ export function createBrowserPlatformAdapter(
           blocks: [],
           plainText: '',
           fallbackExcerpt: input.fallbackExcerpt,
-          error: '浏览器预览模式不提供本地正文提取服务，请使用外部浏览器打开原文或启动桌面客户端。',
+          error: tr('common.theBrowserPreviewModeDoes3'),
           fetchedAt: new Date().toISOString(),
         }
       },
@@ -707,7 +708,7 @@ export function createBrowserPlatformAdapter(
         return {
           ok: false,
           errorCode: 'unsupported',
-          error: '浏览器预览模式不提供趋势推演服务，请使用桌面客户端。',
+          error: tr('common.theBrowserPreviewModeDoes4'),
         }
       },
       async abort(): Promise<boolean> { return false },
@@ -719,7 +720,7 @@ export function createBrowserPlatformAdapter(
         return {
           ok: false,
           errorCode: 'unsupported',
-          error: '浏览器预览模式不提供模拟群体访谈，请使用桌面客户端。',
+          error: tr('common.browserPreviewModeDoesNot5'),
         }
       },
       async abortInterview(): Promise<boolean> { return false },

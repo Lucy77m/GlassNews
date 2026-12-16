@@ -2,6 +2,7 @@ import { Pause, Play, RotateCcw } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassSlideToConfirm } from '@/components/liquid-glass'
 import { cn } from '@/lib/utils'
+import { useI18n } from '@/i18n/useI18n'
 
 type SwarmTimelineBarProps = {
   currentHour: number
@@ -46,6 +47,7 @@ export function SwarmTimelineBar({
   error,
   compact,
 }: SwarmTimelineBarProps) {
+  const { t } = useI18n()
   return (
     <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/70 px-7 py-3">
       <div className={cn(compact && 'mx-auto w-full max-w-[960px]')}>
@@ -54,7 +56,7 @@ export function SwarmTimelineBar({
             variant="secondary"
             size="sm"
             iconOnly
-            aria-label={playing ? '暂停时间轴播放' : '自动播放 72 小时演化'}
+            aria-label={playing ? t('aiDesk.pauseTimelinePlayback') : t('aiDesk.autoplay72HoursOfEvolution')}
             icon={playing ? <Pause size={14} /> : <Play size={14} />}
             onClick={onTogglePlay}
           />
@@ -65,7 +67,7 @@ export function SwarmTimelineBar({
 
           <input
             type="range"
-            aria-label="推演时间轴"
+            aria-label={t('aiDesk.deductionTimeline')}
             min={0}
             max={72}
             step={stepHour}
@@ -77,7 +79,7 @@ export function SwarmTimelineBar({
 
           <div
             role="group"
-            aria-label="时间节点快捷切换"
+            aria-label={t('aiDesk.quickSwitchingOfTimeNodes')}
             className="gn-meta flex shrink-0 items-center gap-0.5 rounded-[var(--r-sm)] bg-[var(--segment-track)] p-0.5 text-[var(--ink-subtle)] tabular-nums"
           >
             {ticks.map((tick) => (
@@ -102,13 +104,9 @@ export function SwarmTimelineBar({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] pt-2.5">
           <div className="gn-meta min-w-0 flex-1 text-[var(--ink-subtle)]">
             {hasConditions ? (
-              <span className="text-[var(--accent)]">
-                待分叉条件 {conditionCount} 项 · 分叉自 +{shockHour}h 起，早于该时刻的时间步继承基准结果
-              </span>
+              <span className="text-[var(--accent)]">{t('aiDesk.conditionsToBeForked')}{' '}{conditionCount}{' '}{t('aiDesk.itemForkedFrom')}{shockHour}{t('aiDesk.startingFromHTimeSteps')}</span>
             ) : (
-              <span>
-                勾选右栏假设条件或补充突发事件即可发起分叉；分叉复用基准群体底座，只对生效时刻之后的时间步计费。
-              </span>
+              <span>{t('aiDesk.checkTheHypotheticalConditionsOr')}</span>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -118,9 +116,7 @@ export function SwarmTimelineBar({
                 size="sm"
                 icon={<RotateCcw size={12} />}
                 onClick={onResetConditions}
-              >
-                清空条件
-              </EditorialButton>
+              >{t('aiDesk.clearConditions')}</EditorialButton>
             )}
             <EditorialButton
               variant="secondary"
@@ -129,16 +125,16 @@ export function SwarmTimelineBar({
               disabled={!predictionReady || predictionSaved}
               title={
                 !predictionReady
-                  ? '本次推演未生成可核验预测（总评可能已降级或推演未完成），无法记入预测复盘'
+                  ? t('aiDesk.thisDerivationDidNotGenerate')
                   : predictionSaved
-                    ? '该预测已在预测复盘中，无需重复记录'
-                    : '把本次推演的可核验预测记入预测复盘'
+                    ? t('common.thisPredictionIsAlreadyIn')
+                    : t('aiDesk.recordTheVerifiablePredictionsOf')
               }
             >
-              {predictionSaved ? '已记入预测复盘' : '记入预测复盘'}
+              {predictionSaved ? t('common.alreadyIncludedInTheForecast') : t('aiDesk.recordedInForecastReview')}
             </EditorialButton>
             {!predictionReady && (
-              <span className="gn-meta text-[var(--ink-subtle)]">未生成可核验预测</span>
+              <span className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.noVerifiablePredictionsGenerated')}</span>
             )}
             <div className="w-[280px] max-w-full">
               <GlassSlideToConfirm
@@ -147,13 +143,11 @@ export function SwarmTimelineBar({
                 size="sm"
                 disabled={!hasConditions || running}
                 fillClassName="bg-[var(--accent)] text-[var(--surface)]"
-                pendingLabel="分叉推演中…"
-                successLabel="分叉推演已启动"
+                pendingLabel={t('aiDesk.bifurcationDeductionInProgress')}
+                successLabel={t('aiDesk.forkDeductionHasBeenStarted')}
                 resetAfter={900}
                 onConfirm={onFork}
-              >
-                滑动确认 · 按新条件分叉
-              </GlassSlideToConfirm>
+              >{t('aiDesk.slideToConfirmForkAccording')}</GlassSlideToConfirm>
             </div>
           </div>
         </div>

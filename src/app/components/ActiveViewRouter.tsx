@@ -15,6 +15,7 @@ import { GitHubView } from '@/views/github/GitHubView'
 import { PulseView } from '@/views/pulse/PulseView'
 import { WatchlistView } from '@/views/watchlist/WatchlistView'
 import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
+import { useI18n } from '@/i18n/useI18n'
 
 export function ActiveViewRouter({
   readState,
@@ -195,8 +196,9 @@ export function ActiveViewRouter({
   | 'applySuggestedSwarmModel'
   | 'openSwarmInterview'
 >) {
+  const { t } = useI18n()
   return (
-      <ErrorBoundary key={view} scope="主界面">
+      <ErrorBoundary key={view} scope={t('common.mainInterface')}>
         {persistence.recovery ? (
           <WorkspaceRecoveryView
             reason={persistence.recovery}
@@ -204,7 +206,7 @@ export function ActiveViewRouter({
             onReset={handleBackupAndReset}
           />
         ) : !workspaceHydrated ? (
-          <ContentState title="正在载入本地工作台" />
+          <ContentState title={t('common.loadingLocalWorkbench')} />
         ) : (
           <div key={view} className="animate-content-fade h-full">
             {view === 'realtime' && (
@@ -343,7 +345,7 @@ export function ActiveViewRouter({
             )}
 
             {view === 'ai_desk' && (
-              <Suspense fallback={<p role="status">正在加载…</p>}><AiDeskView
+              <Suspense fallback={<p role="status">{t('common.loading')}</p>}><AiDeskView
                 tab={activeAiTab}
                 hasAiProvider={hasConfiguredAiProvider}
                 onOpenModelSettings={openTranslationSettings}

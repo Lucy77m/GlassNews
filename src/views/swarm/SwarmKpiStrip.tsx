@@ -1,6 +1,7 @@
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import { computeAverageSentiment, computeBilingualGap, computePolarization } from '@/lib/swarm-engine'
 import { cn } from '@/lib/utils'
+import { useI18n } from '@/i18n/useI18n'
 
 type SwarmKpiStripProps = {
   snapshot: SwarmCohortSnapshot
@@ -21,6 +22,7 @@ export function SwarmKpiStrip({
   inflection,
   currentHour,
 }: SwarmKpiStripProps) {
+  const { t } = useI18n()
   const sentiment = computeAverageSentiment(snapshot)
   const baselineSentiment = computeAverageSentiment(baseline)
   const polarization = computePolarization(snapshot)
@@ -31,11 +33,11 @@ export function SwarmKpiStrip({
 
   const cells = [
     {
-      label: '综合情绪',
+      label: t('aiDesk.comprehensiveEmotions'),
       value: signed(sentiment),
       sub: isForked
-        ? `基准 ${signed(baselineSentiment)} · Δ ${signed(deviation)}`
-        : `+${currentHour}h 加权均值`,
+        ? t('aiDesk.benchmark2', { v0: signed(baselineSentiment), v1: signed(deviation) })
+        : t('aiDesk.hWeightedMean', { currentHour }),
       tone:
         sentiment >= 0.08
           ? 'text-[var(--pine)]'
@@ -44,9 +46,9 @@ export function SwarmKpiStrip({
             : 'text-[var(--ink)]',
     },
     {
-      label: '舆论极化度',
+      label: t('aiDesk.publicOpinionPolarization'),
       value: `${polarization}`,
-      sub: `/ 100${isForked ? ` · 基准 ${baselinePolarization}` : ' · 群体情绪离散度'}`,
+      sub: `/ 100${isForked ? t('aiDesk.baseline', { baselinePolarization }) : t('aiDesk.groupEmotionalDispersion')}`,
       tone:
         polarization >= 66
           ? 'text-[var(--vermilion)]'
@@ -55,23 +57,23 @@ export function SwarmKpiStrip({
             : 'text-[var(--ink)]',
     },
     {
-      label: gap.hasBoth ? '中外预测温差' : '主导群体',
+      label: gap.hasBoth ? t('aiDesk.predictedTemperatureDifferenceBetweenChina') : t('aiDesk.dominantGroup'),
       value: gap.hasBoth ? `${gap.gapScore}` : (dominant?.name.slice(0, 6) ?? '—'),
       sub: gap.hasBoth
-        ? `国内 ${signed(gap.cnAvg)} · 海外 ${signed(gap.enAvg)}`
+        ? t('aiDesk.domesticOverseas', { v0: signed(gap.cnAvg), v1: signed(gap.enAvg) })
         : dominant
-          ? `占比 ${dominant.sharePercent.toFixed(1)}%`
-          : '暂无群体数据',
+          ? t('aiDesk.proportion', { v0: dominant.sharePercent.toFixed(1) })
+          : t('aiDesk.noGroupDataYet'),
       tone: gap.hasBoth && gap.gapScore >= 25 ? 'text-[var(--vermilion)]' : 'text-[var(--ink)]',
     },
     {
-      label: isForked ? '分叉偏离' : '当前拐点',
+      label: isForked ? t('aiDesk.bifurcationDeviation') : t('aiDesk.currentTurningPoint'),
       value: isForked ? signed(deviation) : inflection ? `+${inflection.hour}h` : '—',
       sub: isForked
-        ? '相对基准趋势的情绪偏移'
+        ? t('aiDesk.sentimentShiftRelativeToBaseline')
         : inflection
-          ? `情绪变动 ${signed(inflection.delta)}`
-          : '时间步不足，尚未出现拐点',
+          ? t('aiDesk.moodChanges', { v0: signed(inflection.delta) })
+          : t('aiDesk.insufficientTimeStepsNoTurning'),
       tone: 'text-[var(--ink)]',
     },
   ]

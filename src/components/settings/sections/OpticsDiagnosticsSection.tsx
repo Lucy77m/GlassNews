@@ -38,6 +38,7 @@ import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
 import { DesktopBehaviorSettings } from './DesktopBehaviorSettings'
 import { ReclusterButton } from './sources/ReclusterButton'
+import { useI18n } from '@/i18n/useI18n'
 
 type OpticsDiagnosticsSectionProps = {
   settings: SettingsV1
@@ -56,6 +57,8 @@ export function OpticsDiagnosticsSection({
   onToast,
   onRefreshBackend,
 }: OpticsDiagnosticsSectionProps) {
+  const { t } = useI18n()
+  
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [confirmClearKeys, setConfirmClearKeys] = useState(false)
@@ -115,23 +118,23 @@ export function OpticsDiagnosticsSection({
     link.download = `glassnews-settings-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     URL.revokeObjectURL(url)
-    onToast('配置文件已导出（已自动移除所有密钥）')
+    onToast(t('settings.configurationFileExportedAllKeys'))
   }
 
   const handleImportFile = async (file: File | undefined) => {
     if (!file) return
     setImportError(null)
     try {
-      if (file.size > 5 * 1024 * 1024) throw new Error('设置文件不能超过 5 MiB')
+      if (file.size > 5 * 1024 * 1024) throw new Error(t('settings.settingsFileCannotExceed5'))
       const text = await file.text()
       const res = importSettingsJson(text)
       if (!res.ok) {
         setImportError(res.error)
         return
       }
-      onToast('已校验并导入配置')
+      onToast(t('settings.verifiedAndImportedConfiguration'))
     } catch {
-      setImportError('读取文件失败，当前配置未受影响')
+      setImportError(t('settings.failedToReadFileCurrent'))
     }
   }
 
@@ -153,25 +156,23 @@ export function OpticsDiagnosticsSection({
       },
     }
     await navigator.clipboard?.writeText(JSON.stringify(report, null, 2))
-    onToast('诊断信息已复制到剪贴板')
+    onToast(t('settings.diagnosticInformationCopiedToClipboard'))
   }
 
   return (
     <div className="space-y-7">
       <DesktopBehaviorSettings settings={settings} onToast={onToast} />
 
-      <section aria-label="版本与检查更新">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          版本与检查更新
-        </h2>
+      <section aria-label={t('settings.versionsAndCheckingForUpdates')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.versionsAndCheckingForUpdates')}</h2>
 
         <SettingRow
-          label={`当前版本 v${updater.state.currentVersion || meta?.appVersion || '0.1.0'}${updater.state.portable ? ' · 便携版' : ''}`}
+          label={t('settings.currentVersionV', { v0: updater.state.currentVersion || meta?.appVersion || '0.1.0', v1: updater.state.portable ? t('settings.portableVersion') : '' })}
           description={
             updater.state.message ??
             (updater.state.status === 'available' && updater.state.latestVersion
-              ? `发现新版本 v${updater.state.latestVersion}`
-              : '通过系统代理或自定义代理检查发布通道更新。')
+              ? t('settings.foundNewVersionV', { latestVersion: updater.state.latestVersion })
+              : t('settings.checkForReleaseChannelUpdates'))
           }
         >
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -187,7 +188,7 @@ export function OpticsDiagnosticsSection({
                   })
                 }}
               >
-                {updater.state.status === 'checking' ? '检查中…' : '检查更新'}
+                {updater.state.status === 'checking' ? t('settings.checking') : t('tray.checkUpdates')}
               </EditorialButton>
             )}
 
@@ -199,9 +200,7 @@ export function OpticsDiagnosticsSection({
                 onClick={() => {
                   void updater.downloadUpdate()
                 }}
-              >
-                下载更新
-              </EditorialButton>
+              >{t('settings.downloadUpdates')}</EditorialButton>
             )}
 
             {updater.state.status === 'downloaded' && !updater.state.portable && !updater.state.manualOnly && (
@@ -212,9 +211,7 @@ export function OpticsDiagnosticsSection({
                 onClick={() => {
                   void updater.installUpdate()
                 }}
-              >
-                重启并安装
-              </EditorialButton>
+              >{t('settings.restartAndInstall')}</EditorialButton>
             )}
 
             {(updater.state.manualOnly || updater.state.portable || updater.state.status === 'error') &&
@@ -225,11 +222,11 @@ export function OpticsDiagnosticsSection({
                   icon={<ExternalLink size={13} />}
                   onClick={() => {
                     void updater.openDownloadPage().then((ok) => {
-                      if (!ok) onToast('未能打开发布页，请检查系统默认浏览器。')
+                      if (!ok) onToast(t('settings.unableToOpenThePublishing'))
                     })
                   }}
                 >
-                  {updater.state.manualOnly ? '前往对应发布页' : '前往下载页'}
+                  {updater.state.manualOnly ? t('settings.goToTheCorrespondingRelease') : t('settings.goToDownloadPage')}
                 </EditorialButton>
               )}
           </div>
@@ -239,8 +236,8 @@ export function OpticsDiagnosticsSection({
           <>
             {!updater.state.manualOnly && (
               <SettingRow
-                label="启动时自动检查更新"
-                description="应用启动 15 秒后在后台静默检查一次新版本，不会打断当前阅读。"
+                label={t('settings.automaticallyCheckForUpdatesOn')}
+                description={t('settings.theAppWillSilentlyCheck')}
                 modified={settings.updates.autoCheckOnStartup !== DEFAULT_SETTINGS.updates.autoCheckOnStartup}
                 onReset={() =>
                   updateSettings((prev) => ({
@@ -253,7 +250,7 @@ export function OpticsDiagnosticsSection({
                 }
               >
                 <SegmentedControl
-                  ariaLabel="启动时自动检查更新"
+                  ariaLabel={t('settings.automaticallyCheckForUpdatesOn')}
                   value={settings.updates.autoCheckOnStartup ? 'on' : 'off'}
                   onChange={(next) =>
                     updateSettings((prev) => ({
@@ -262,16 +259,16 @@ export function OpticsDiagnosticsSection({
                     }))
                   }
                   options={[
-                    { value: 'off', label: '关闭' },
-                    { value: 'on', label: '开启' },
+                    { value: 'off', label: t('common.close') },
+                    { value: 'on', label: t('settings.turnOn') },
                   ]}
                 />
               </SettingRow>
             )}
 
             <SettingRow
-              label="接收预览版更新"
-              description="默认仅提示正式稳定版本；开启后同时检查预发布版本。"
+              label={t('settings.receivePreviewUpdates')}
+              description={t('settings.byDefaultOnlyTheOfficial')}
               modified={settings.updates.includePrerelease !== DEFAULT_SETTINGS.updates.includePrerelease}
               onReset={() =>
                 updateSettings((prev) => ({
@@ -284,7 +281,7 @@ export function OpticsDiagnosticsSection({
               }
             >
               <SegmentedControl
-                ariaLabel="接收预览版更新"
+                ariaLabel={t('settings.receivePreviewUpdates')}
                 value={settings.updates.includePrerelease ? 'on' : 'off'}
                 onChange={(next) =>
                   updateSettings((prev) => ({
@@ -293,8 +290,8 @@ export function OpticsDiagnosticsSection({
                   }))
                 }
                 options={[
-                  { value: 'off', label: '仅稳定版' },
-                  { value: 'on', label: '含预览版' },
+                  { value: 'off', label: t('settings.stableVersionOnly') },
+                  { value: 'on', label: t('settings.containsPreviewVersion') },
                 ]}
               />
             </SettingRow>
@@ -302,14 +299,12 @@ export function OpticsDiagnosticsSection({
         )}
       </section>
 
-      <section aria-label="本地存储与保留期">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          本地存储与保留期
-        </h2>
+      <section aria-label={t('settings.localStorageAndRetention')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.localStorageAndRetention')}</h2>
 
         <SettingRow
-          label="新闻与缓存保留期"
-          description="超期的普通热点、正文缓存与未追踪仓库缓存会自动清理；已追踪议题、收藏文章、复盘记录、研判记录与已追踪仓库始终受保护。"
+          label={t('settings.newsAndCacheRetentionPeriod')}
+          description={t('settings.expiredCommonHotspotsTextCaches')}
           modified={settings.storage.retentionDays !== DEFAULT_SETTINGS.storage.retentionDays}
           onReset={() =>
             updateSettings((prev) => ({
@@ -319,7 +314,7 @@ export function OpticsDiagnosticsSection({
           }
         >
           <SegmentedControl
-            ariaLabel="新闻与缓存保留期"
+            ariaLabel={t('settings.newsAndCacheRetentionPeriod')}
             value={String(settings.storage.retentionDays)}
             onChange={(next) => {
               const parsed = Number(next) as 0 | 7 | 14 | 30 | 90
@@ -329,29 +324,29 @@ export function OpticsDiagnosticsSection({
               }))
             }}
             options={[
-              { value: '7', label: '7 天' },
-              { value: '14', label: '14 天' },
-              { value: '30', label: '30 天' },
-              { value: '90', label: '90 天' },
-              { value: '0', label: '永久' },
+              { value: '7', label: t('common.7Days') },
+              { value: '14', label: t('settings.14Days') },
+              { value: '30', label: t('common.30Days') },
+              { value: '90', label: t('settings.90Days') },
+              { value: '0', label: t('settings.permanent') },
             ]}
           />
         </SettingRow>
 
-        {!!storageStats?.pendingDocs && <p role="status">待更新搜索文档 {storageStats.pendingDocs} 条，下次搜索时重试</p>}
+        {!!storageStats?.pendingDocs && <p role="status">{t('settings.searchDocumentToBeUpdated')}{' '}{storageStats.pendingDocs}{' '}{t('settings.barTryAgainNextTime')}</p>}
         {storageStats?.conflicts?.map(item=><div key={item.legacy}>
-          <p>旧快捕「{item.title}」未自动合并，已保留原件。</p>
+          <p>{t('settings.oldQuickArrest')}{item.title}{t('settings.notAutomaticallyMergedTheOriginal')}</p>
           {item.candidates.map(c=><button key={c.id} type="button" onClick={()=>{
-            if(window.confirm('关联至「'+c.title+'」并重载工作台？'))
-              void getPlatformAdapter().desktop?.storage?.resolveTopic?.(item.legacy,c.id).catch(()=>window.alert('关联冲突，已保留原件'))
-          }}>关联至 {c.title} · {c.id}</button>)}
+            if(window.confirm(t('settings.linkedTo')+c.title+t('settings.andReloadTheWorkbench')))
+              void getPlatformAdapter().desktop?.storage?.resolveTopic?.(item.legacy,c.id).catch(()=>window.alert(t('settings.associationConflictOriginalHasBeen')))
+          }}>{t('settings.associatedTo')}{' '}{c.title} · {c.id}</button>)}
         </div>)}
         <SettingRow
-          label="本地数据占用与维护"
+          label={t('settings.localDataOccupationAndMaintenance')}
           description={
             storageStats
-              ? `当前总计 ${(storageStats.totalBytes / (1024 * 1024)).toFixed(2)} MB（数据库 ${(storageStats.dbBytes / (1024 * 1024)).toFixed(2)} MB · 信息源 ${storageStats.counts.sources} 条 · 议题 ${storageStats.counts.topics} 个 · 正文缓存 ${storageStats.counts.articleCache} 篇 · 已读 ${storageStats.counts.readItems} 条）`
-              : '查看本地数据库占用，或手动清理过期缓存并整理数据库空间。'
+              ? t('settings.currentTotalMbDatabaseMb', { v0: (storageStats.totalBytes / (1024 * 1024)).toFixed(2), v1: (storageStats.dbBytes / (1024 * 1024)).toFixed(2), sources: storageStats.counts.sources, topics: storageStats.counts.topics, articleCache: storageStats.counts.articleCache, readItems: storageStats.counts.readItems })
+              : t('settings.checkTheLocalDatabaseUsage')
           }
         >
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -363,7 +358,7 @@ export function OpticsDiagnosticsSection({
               onClick={() => {
                 const storageApi = getPlatformAdapter().desktop?.storage
                 if (!storageApi) {
-                  onToast('当前运行环境暂不支持本地数据库整理')
+                  onToast(t('settings.theCurrentOperatingEnvironmentDoes'))
                   return
                 }
                 setPruningStorage(true)
@@ -379,19 +374,19 @@ export function OpticsDiagnosticsSection({
                       prune.deletedReadItems
                     onToast(
                       totalDeleted > 0
-                        ? `已清理 ${totalDeleted} 条过期记录并整理数据库`
-                        : '数据库已完成整理，暂无过期记录需要清理',
+                        ? t('settings.cleanedExpiredRecordsAndOrganized', { totalDeleted })
+                        : t('settings.theDatabaseHasBeenSorted'),
                     )
                   })
                   .catch(() => {
-                    onToast('整理数据库失败，请稍后重试')
+                    onToast(t('settings.failedToOrganizeTheDatabase'))
                   })
                   .finally(() => {
                     setPruningStorage(false)
                   })
               }}
             >
-              {pruningStorage ? '正在整理…' : '立即清理并整理数据库'}
+              {pruningStorage ? t('settings.organizing') : t('settings.cleanAndOrganizeYourDatabase')}
             </EditorialButton>
 
             <EditorialButton
@@ -403,9 +398,7 @@ export function OpticsDiagnosticsSection({
                 if (!desktop?.openUserDataDir) return
                 void desktop.openUserDataDir()
               }}
-            >
-              打开本地数据目录
-            </EditorialButton>
+            >{t('settings.openLocalDataDirectory')}</EditorialButton>
 
             <EditorialButton
               variant="secondary"
@@ -416,15 +409,13 @@ export function OpticsDiagnosticsSection({
                 if (!desktop?.openLogsDir) return
                 void desktop.openLogsDir()
               }}
-            >
-              打开日志目录
-            </EditorialButton>
+            >{t('settings.openLogDirectory')}</EditorialButton>
           </div>
         </SettingRow>
 
         <SettingRow
-          label="离线配图空间上限"
-          description="收藏文章与专刊离线快照会自动缓存正文与配图（单图 ≤ 2 MB，单篇 ≤ 12 张）；超出上限时按时间淘汰最早图片，不混入 JSON 备份。"
+          label={t('settings.maximumOfflineImageSpace')}
+          description={t('settings.offlineSnapshotsOfCollectedArticles')}
           modified={
             settings.storage.offlineMediaLimitMb !== DEFAULT_SETTINGS.storage.offlineMediaLimitMb
           }
@@ -439,7 +430,7 @@ export function OpticsDiagnosticsSection({
           }
         >
           <SegmentedControl
-            ariaLabel="离线配图空间上限"
+            ariaLabel={t('settings.maximumOfflineImageSpace')}
             value={String(settings.storage.offlineMediaLimitMb)}
             onChange={(next) => {
               const parsed = Number(next) as 100 | 200 | 500
@@ -457,11 +448,11 @@ export function OpticsDiagnosticsSection({
         </SettingRow>
 
         <SettingRow
-          label="离线快照配图缓存"
+          label={t('settings.offlineSnapshotImageCaching')}
           description={
             offlineMediaStats
-              ? `已缓存 ${offlineMediaStats.fileCount} 张配图，占用 ${(offlineMediaStats.totalBytes / (1024 * 1024)).toFixed(2)} MB / ${settings.storage.offlineMediaLimitMb} MB · 已锁存 ${offlineMediaStats.pinnedArticleCount} 篇离线正文。`
-              : '查看本地离线配图体积，或清理配图缓存（保留已锁存的离线正文文字）。'
+              ? t('settings.imagesHaveBeenCachedOccupying', { fileCount: offlineMediaStats.fileCount, v1: (offlineMediaStats.totalBytes / (1024 * 1024)).toFixed(2), offlineMediaLimitMb: settings.storage.offlineMediaLimitMb, pinnedArticleCount: offlineMediaStats.pinnedArticleCount })
+              : t('settings.checkTheLocalOfflineImage')
           }
         >
           <EditorialButton
@@ -477,31 +468,31 @@ export function OpticsDiagnosticsSection({
                   setOfflineMediaStats(stats)
                   onToast(
                     deletedFiles > 0
-                      ? `已清理 ${deletedFiles} 张离线配图，释放 ${(freedBytes / (1024 * 1024)).toFixed(2)} MB`
-                      : '当前暂无离线配图缓存需要清理',
+                      ? t('settings.cleanedOfflinePicturesReleasedMb', { deletedFiles, v1: (freedBytes / (1024 * 1024)).toFixed(2) })
+                      : t('settings.thereIsCurrentlyNoOffline'),
                   )
                 })
                 .catch(() => {
-                  onToast('清理离线配图失败，请稍后重试')
+                  onToast(t('settings.failedToCleanUpOffline'))
                 })
                 .finally(() => {
                   setClearingOfflineMedia(false)
                 })
             }}
           >
-            {clearingOfflineMedia ? '正在清理…' : '清理离线配图'}
+            {clearingOfflineMedia ? t('settings.cleaningUp') : t('settings.cleanUpOfflineImages')}
           </EditorialButton>
         </SettingRow>
 
-        <SettingRow label="本地热点重算" description="按当前同题聚合灵敏度重新整理近期热点。">
+        <SettingRow label={t('settings.localHotspotRecalculation')} description={t('settings.reorganizeRecentHotTopicsAccording')}>
           <ReclusterButton sensitivity={settings.sources.clusterSensitivity} onRefresh={onRefreshBackend} onToast={onToast} />
         </SettingRow>
         <SettingRow
-          label="本地全文检索索引"
+          label={t('settings.localFullTextSearchIndex')}
           description={
             searchIndexStats
-              ? `已索引 ${searchIndexStats.totalDocs} 条记录（热点 ${searchIndexStats.byKind.topic} · 信源 ${searchIndexStats.byKind.source} · 正文 ${searchIndexStats.byKind.article} · 收藏 ${searchIndexStats.byKind.saved} · 摘录 ${searchIndexStats.byKind.highlight} · GitHub ${searchIndexStats.byKind.github} · 辩论 ${searchIndexStats.byKind.debate}）。`
-              : '查看 SQLite FTS5 trigram 全库检索索引条数，或在异常时一键重建索引。'
+              ? t('settings.indexedRecordsHotspotSourceText', { totalDocs: searchIndexStats.totalDocs, topic: searchIndexStats.byKind.topic, source: searchIndexStats.byKind.source, article: searchIndexStats.byKind.article, saved: searchIndexStats.byKind.saved, highlight: searchIndexStats.byKind.highlight, github: searchIndexStats.byKind.github, debate: searchIndexStats.byKind.debate })
+              : t('settings.checkTheNumberOfSqlite')
           }
         >
           <EditorialButton
@@ -515,29 +506,27 @@ export function OpticsDiagnosticsSection({
                 .search.rebuild()
                 .then((stats) => {
                   setSearchIndexStats(stats)
-                  onToast(`检索索引已重建，共收录 ${stats.totalDocs} 条本地记录`)
+                  onToast(t('settings.theSearchIndexHasBeen', { totalDocs: stats.totalDocs }))
                 })
                 .catch(() => {
-                  onToast('重建检索索引失败，请稍后重试')
+                  onToast(t('settings.rebuildingTheSearchIndexFailed'))
                 })
                 .finally(() => {
                   setRebuildingSearchIndex(false)
                 })
             }}
           >
-            {rebuildingSearchIndex ? '正在重建…' : '重建检索索引'}
+            {rebuildingSearchIndex ? t('settings.rebuilding') : t('settings.rebuildSearchIndex')}
           </EditorialButton>
         </SettingRow>
       </section>
 
-      <section aria-label="动画与显示效果">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          动画与显示效果
-        </h2>
+      <section aria-label={t('settings.animationAndDisplayEffects')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.animationAndDisplayEffects')}</h2>
 
         <SettingRow
-          label="减弱界面动画"
-          description="关闭位移与缩放过渡，仅保留轻量的颜色和状态反馈。"
+          label={t('settings.reduceInterfaceAnimation')}
+          description={t('settings.turnOffDisplacementAndScale')}
           modified={settings.motion.mode !== DEFAULT_SETTINGS.motion.mode}
           onReset={() =>
             updateSettings((prev) => ({
@@ -547,7 +536,7 @@ export function OpticsDiagnosticsSection({
           }
         >
           <SegmentedControl
-            ariaLabel="减弱界面动画"
+            ariaLabel={t('settings.reduceInterfaceAnimation')}
             value={settings.motion.mode}
             onChange={(mode) =>
               updateSettings((prev) => ({
@@ -556,37 +545,35 @@ export function OpticsDiagnosticsSection({
               }))
             }
             options={[
-              { value: 'system', label: '跟随系统' },
-              { value: 'off', label: '强制减弱' },
+              { value: 'system', label: t('language.system') },
+              { value: 'off', label: t('settings.forcedWeakening') },
             ]}
           />
         </SettingRow>
       </section>
 
-      <section aria-label="配置备份与恢复">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          配置备份与恢复
-        </h2>
+      <section aria-label={t('settings.configurationBackupAndRecovery')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.configurationBackupAndRecovery')}</h2>
 
         <SettingRow
-          label="导出 / 导入配置"
-          description="导出时会自动移除所有 API 密钥；导入前会校验文件格式，失败不影响当前配置。"
+          label={t('settings.exportImportConfiguration')}
+          description={t('settings.allApiKeysWillBe')}
         >
           <div className="flex flex-col items-end gap-1.5">
             <GlassButtonGroup
-              aria-label="配置导入导出操作"
+              aria-label={t('settings.configureImportAndExportOperations')}
               material="clear"
               size="sm"
               tint={0.55}
             >
               <GlassButtonGroupItem onClick={handleExportConfig}>
                 <Download size={13} />
-                <span>导出配置</span>
+                <span>{t('settings.exportConfiguration')}</span>
               </GlassButtonGroupItem>
               <GlassButtonGroupSeparator />
               <GlassButtonGroupItem onClick={() => fileInputRef.current?.click()}>
                 <Upload size={13} />
-                <span>导入配置</span>
+                <span>{t('settings.importConfiguration')}</span>
               </GlassButtonGroupItem>
             </GlassButtonGroup>
             <input
@@ -604,8 +591,8 @@ export function OpticsDiagnosticsSection({
         </SettingRow>
 
         <SettingRow
-          label="全量工作台备份与恢复"
-          description="将设置、工作台关注与收藏、RSS 订阅、研判记录、GitHub 追踪、已读状态、高亮批注、阅读进度与每日速览打包为单文件（v4 含用户关联证据，兼容 v1–v3；绝不含 API 密钥、网页登录 Cookie 或离线正文和图片）；恢复前会自动创建本地回滚快照并重建检索索引。"
+          label={t('settings.fullWorkbenchBackupAndRecovery')}
+          description={t('settings.packageSettingsWorkbenchFollowsAnd')}
         >
           <div className="flex flex-col items-end gap-2">
             {!confirmFullRestore ? (
@@ -618,7 +605,7 @@ export function OpticsDiagnosticsSection({
                   onClick={() => {
                     const backupApi = getPlatformAdapter().desktop?.backup
                     if (!backupApi) {
-                      onToast('全量工作台备份仅在桌面客户端可用')
+                      onToast(t('settings.fullWorkbenchBackupIsOnly'))
                       return
                     }
                     setFullBackupError(null)
@@ -628,20 +615,20 @@ export function OpticsDiagnosticsSection({
                       .then((res) => {
                         if (res.canceled) return
                         if (!res.ok) {
-                          setFullBackupError(res.error ?? '导出全量备份失败')
+                          setFullBackupError(res.error ?? t('settings.failedToExportFullBackup'))
                           return
                         }
-                        onToast('全量工作台备份已导出（不含任何密钥与登录凭据）')
+                        onToast(t('settings.theFullWorkbenchBackupHas'))
                       })
                       .catch(() => {
-                        setFullBackupError('导出全量备份时发生异常，请稍后重试')
+                        setFullBackupError(t('settings.anExceptionOccurredWhileExporting'))
                       })
                       .finally(() => {
                         setBackupBusy(null)
                       })
                   }}
                 >
-                  {backupBusy === 'export' ? '正在导出…' : '导出全量工作台备份'}
+                  {backupBusy === 'export' ? t('settings.exporting') : t('settings.exportFullWorkbenchBackup')}
                 </EditorialButton>
 
                 <EditorialButton
@@ -653,15 +640,11 @@ export function OpticsDiagnosticsSection({
                     setFullBackupError(null)
                     setConfirmFullRestore(true)
                   }}
-                >
-                  从全量备份恢复
-                </EditorialButton>
+                >{t('settings.restoreFromFullBackup')}</EditorialButton>
               </div>
             ) : (
               <div className="flex flex-col items-end gap-1.5">
-                <span className="gn-meta text-right text-[var(--ink-muted)]">
-                  将校验备份并覆盖当前工作台数据，恢复前会自动保存本地回滚快照（不含密钥）。
-                </span>
+                <span className="gn-meta text-right text-[var(--ink-muted)]">{t('settings.theVerificationBackupWillBe')}</span>
                 <div className="flex items-center gap-2">
                   <EditorialButton
                     variant="danger"
@@ -671,7 +654,7 @@ export function OpticsDiagnosticsSection({
                       const backupApi = getPlatformAdapter().desktop?.backup
                       if (!backupApi) {
                         setConfirmFullRestore(false)
-                        onToast('全量工作台恢复仅在桌面客户端可用')
+                        onToast(t('settings.fullWorkbenchRecoveryIsOnly'))
                         return
                       }
                       setFullBackupError(null)
@@ -685,33 +668,31 @@ export function OpticsDiagnosticsSection({
                             setFullBackupError(
                               res.error ??
                                 (res.rolledBack
-                                  ? '恢复失败，已自动从本地快照回滚'
-                                  : '恢复失败，当前数据未受影响'),
+                                  ? t('settings.recoveryFailedAutomaticallyRolledBack')
+                                  : t('settings.recoveryFailedCurrentDataIs')),
                             )
                             return
                           }
                           setRestoredResult(res)
-                          onToast('全量工作台备份已恢复，请重载应用使新数据生效')
+                          onToast(t('settings.theFullWorkbenchBackupHas2'))
                         })
                         .catch(() => {
                           setConfirmFullRestore(false)
-                          setFullBackupError('恢复备份时发生异常，请稍后重试')
+                          setFullBackupError(t('settings.anExceptionOccurredWhileRestoring'))
                         })
                         .finally(() => {
                           setBackupBusy(null)
                         })
                     }}
                   >
-                    {backupBusy === 'import' ? '正在校验并恢复…' : '确认选择备份文件恢复'}
+                    {backupBusy === 'import' ? t('settings.verifyingAndRestoring') : t('settings.confirmSelectionOfBackupFile')}
                   </EditorialButton>
                   <EditorialButton
                     variant="secondary"
                     size="sm"
                     disabled={backupBusy !== null}
                     onClick={() => setConfirmFullRestore(false)}
-                  >
-                    取消
-                  </EditorialButton>
+                  >{t('common.cancel')}</EditorialButton>
                 </div>
               </div>
             )}
@@ -722,10 +703,9 @@ export function OpticsDiagnosticsSection({
 
             {restoredResult?.ok && (
               <div className="flex flex-wrap items-center justify-end gap-2 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5">
-                <span className="gn-meta text-[var(--accent)]">
-                  已恢复工作台数据（订阅 {restoredResult.counts?.feeds ?? 0} · 研判{' '}
-                  {restoredResult.counts?.debateRuns ?? 0} · 仓库{' '}
-                  {restoredResult.counts?.githubTrackedRepos ?? 0} · 已读{' '}
+                <span className="gn-meta text-[var(--accent)]">{t('settings.workbenchDataRestoredSubscription')}{' '}{restoredResult.counts?.feeds ?? 0}{' '}{t('settings.researchAndJudgment')}{' '}
+                  {restoredResult.counts?.debateRuns ?? 0}{' '}{t('settings.storehouse')}{' '}
+                  {restoredResult.counts?.githubTrackedRepos ?? 0}{' '}{t('settings.read')}{' '}
                   {restoredResult.counts?.readItems ?? 0}）
                 </span>
                 <EditorialButton
@@ -736,47 +716,39 @@ export function OpticsDiagnosticsSection({
                     const desktop = getPlatformAdapter().desktop
                     if (desktop?.relaunchApp) {
                       void desktop.relaunchApp().then((ok) => {
-                        if (!ok) onToast('无法自动重启，请退出后重新打开 GlassNews。')
+                        if (!ok) onToast(t('settings.unableToAutomaticallyRestartPlease'))
                       })
                     } else {
                       window.location.reload()
                     }
                   }}
-                >
-                  立即重载工作台
-                </EditorialButton>
+                >{t('settings.immediatelyReloadTheWorkbench')}</EditorialButton>
               </div>
             )}
           </div>
         </SettingRow>
       </section>
 
-      <section aria-label="运行环境与诊断">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          运行环境与诊断
-        </h2>
+      <section aria-label={t('settings.operatingEnvironmentAndDiagnostics')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.operatingEnvironmentAndDiagnostics')}</h2>
 
         <SettingRow
-          label={`GlassNews v${meta?.appVersion ?? '0.1.0'} · MIT 开源协议`}
-          description={`存储方式：${
-            storageBackend === 'electron-ipc'
-              ? `本机配置已启用（${meta?.safeStorageAvailable ? '系统钥匙串加密可用' : '系统钥匙串加密不可用'}）`
-              : '浏览器预览存储'
-          }`}
+          label={t('settings.glassnewsVMitOpenSource', { v0: meta?.appVersion ?? '0.1.0' })}
+          description={t('settings.storageMethod', { v0: storageBackend === 'electron-ipc'
+              ? t('settings.nativeConfigurationIsEnabled', { v0: meta?.safeStorageAvailable ? t('settings.systemKeychainEncryptionAvailable') : t('settings.systemKeychainEncryptionIsNot') })
+              : t('settings.browserPreviewStorage') })}
         >
           <EditorialButton
             variant="secondary"
             size="sm"
             icon={<Copy size={13} />}
             onClick={() => void handleCopyDiagnostics()}
-          >
-            复制诊断信息
-          </EditorialButton>
+          >{t('settings.copyDiagnosticInformation')}</EditorialButton>
         </SettingRow>
 
         <SettingRow
-          label={`本地翻译缓存（当前 ${cachedTranslationCount} 条）`}
-          description="已翻译的外文新闻条目缓存在本机，二次查看零消耗；清空后不影响已保存密钥与议题数据。"
+          label={t('settings.localTranslationCacheCurrentlyItems', { cachedTranslationCount })}
+          description={t('settings.translatedForeignLanguageNewsItems')}
         >
           <EditorialButton
             variant="secondary"
@@ -785,26 +757,22 @@ export function OpticsDiagnosticsSection({
             icon={<Trash2 size={13} />}
             onClick={() => {
               void clearTranslationCache().then(() => {
-                onToast('已清空本地翻译缓存')
+                onToast(t('settings.localTranslationCacheCleared'))
               })
             }}
-          >
-            清空翻译缓存
-          </EditorialButton>
+          >{t('settings.clearTranslationCache')}</EditorialButton>
         </SettingRow>
       </section>
 
-      <section aria-label="危险操作与重置">
-        <h2 className="gn-caption border-b border-[var(--vermilion-border)] pb-1.5 font-semibold text-[var(--vermilion)]">
-          重置与密钥清理
-        </h2>
+      <section aria-label={t('settings.dangerousOperationsAndReset')}>
+        <h2 className="gn-caption border-b border-[var(--vermilion-border)] pb-1.5 font-semibold text-[var(--vermilion)]">{t('settings.resetAndKeyCleanup')}</h2>
 
         <div>
           <SettingRow
-            label="清除所有已保存密钥"
+            label={t('settings.clearAllSavedKeys')}
             description={unlistedVault
-              ? '检测到密钥文件，但未能列出密钥。可先解锁系统钥匙串并重启。永久清除会删除整个文件，包括暂时无法读取的密钥，无法撤销。'
-              : `本次已读取 ${credentialCount} 组密钥。永久清除会删除全部本地密钥，无法撤销，不影响排版与信源设置。`}
+              ? t('settings.keyFileDetectedButFailed')
+              : t('settings.groupKeysHaveBeenRead', { credentialCount })}
           >
             {!confirmClearKeys ? (
               <EditorialButton
@@ -813,9 +781,7 @@ export function OpticsDiagnosticsSection({
                 disabled={credentialCount === 0 && !unlistedVault}
                 icon={<ShieldOff size={13} />}
                 onClick={() => setConfirmClearKeys(true)}
-              >
-                清除所有密钥
-              </EditorialButton>
+              >{t('settings.clearAllKeys')}</EditorialButton>
             ) : (
               <div className="flex items-center gap-2">
                 <EditorialButton
@@ -827,47 +793,43 @@ export function OpticsDiagnosticsSection({
                     try {
                       await clearAllCredentials()
                       setMeta((prev) => prev && { ...prev, credentialVaultPresent: false })
-                      onToast('已清除所有已保存密钥')
+                      onToast(t('settings.allSavedKeysCleared'))
                     } catch {
-                      onToast('清除失败，请检查本地密钥文件与数据目录权限后重试。')
+                      onToast(t('settings.clearingFailedPleaseCheckThe2'))
                     } finally {
                       setClearingKeys(false)
                       setConfirmClearKeys(false)
                     }
                   }}
                 >
-                  {clearingKeys ? '正在清除…' : '确认永久清除'}
+                  {clearingKeys ? t('settings.clearing') : t('settings.confirmPermanentErasure')}
                 </EditorialButton>
                 <EditorialButton
                   variant="secondary"
                   size="sm"
                   disabled={clearingKeys}
                   onClick={() => setConfirmClearKeys(false)}
-                >
-                  取消
-                </EditorialButton>
+                >{t('common.cancel')}</EditorialButton>
               </div>
             )}
           </SettingRow>
 
           <SettingRow
-            label="恢复全部默认设置"
-            description="将全部外观、阅读、导出、模型配置、信源与快捷键还原为出厂默认（保留本地已保存密钥）。"
+            label={t('settings.restoreAllDefaultSettings')}
+            description={t('settings.restoreAllAppearanceReadingExport')}
           >
             <div className="w-[270px] max-w-full">
               <GlassSlideToConfirm
                 size="sm"
                 fillClassName="bg-[var(--vermilion)] text-[var(--surface)]"
-                pendingLabel="还原中…"
-                successLabel="已恢复默认"
+                pendingLabel={t('settings.restoring')}
+                successLabel={t('settings.restoredToDefault')}
                 resetAfter={1200}
                 onConfirm={async () => {
                   await resetAllSettings()
-                  onToast('已恢复全部默认设置（本地密钥已保留）')
+                  onToast(t('settings.allDefaultSettingsRestoredLocal'))
                 }}
-              >
-                滑动确认 · 恢复全部默认设置
-              </GlassSlideToConfirm>
+              >{t('settings.slideToConfirmRestoreAll')}</GlassSlideToConfirm>
             </div>
           </SettingRow>
         </div>

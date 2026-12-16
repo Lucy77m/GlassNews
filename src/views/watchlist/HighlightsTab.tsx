@@ -25,13 +25,15 @@ import {
 import { cn } from '@/lib/utils'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 
 export type HighlightColorFilter = 'all' | HighlightColor
 
 const COLOR_LABELS: Record<HighlightColor, string> = {
-  amber: '琥珀',
-  pine: '松绿',
-  vermilion: '朱砂',
+  get amber() { return tr('common.amber') },
+  get pine() { return tr('common.pineGreen') },
+  get vermilion() { return tr('common.cinnabar') },
 }
 
 function highlightToSourceItem(hl: ArticleHighlight): SourceItem {
@@ -67,6 +69,7 @@ export interface HighlightsWallState {
 }
 
 export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighlight): HighlightsWallState {
+  const { t } = useI18n()
   const [highlights, setHighlights] = useState<ArticleHighlight[]>([])
   const [loading, setLoading] = useState(false)
   const [colorFilter, setColorFilter] = useState<HighlightColorFilter>('all')
@@ -84,7 +87,7 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
       }
       setHighlights(list)
     } catch {
-      reportHighlightError('批注读取失败，请稍后重试')
+      reportHighlightError(t('watchlist.failedToReadCommentsPlease'))
     } finally {
       setLoading(false)
     }
@@ -163,6 +166,7 @@ export function HighlightsRail({
 }: {
   state: HighlightsWallState
 }) {
+  const { t } = useI18n()
   return (
     <div className="space-y-2.5">
       <div className="gn-watchlist-search">
@@ -171,14 +175,14 @@ export function HighlightsRail({
           type="search"
           value={state.searchQuery}
           onChange={(e) => state.setSearchQuery(e.target.value)}
-          placeholder="搜索摘录、批注或文章标题"
-          aria-label="搜索高亮摘录"
+          placeholder={t('watchlist.searchExcerptsAnnotationsOrArticle')}
+          aria-label={t('watchlist.searchHighlightedExcerpts')}
           className="gn-watchlist-search-input"
         />
         {state.searchQuery && (
           <button
             type="button"
-            aria-label="清空搜索"
+            aria-label={t('watchlist.clearSearch')}
             onClick={() => state.setSearchQuery('')}
             className="gn-icon-btn size-5"
           >
@@ -187,7 +191,7 @@ export function HighlightsRail({
         )}
       </div>
 
-      <div className="gn-pill-strip" role="group" aria-label="按高亮颜色筛选">
+      <div className="gn-pill-strip" role="group" aria-label={t('watchlist.filterByHighlightColor')}>
         {(['all', 'amber', 'pine', 'vermilion'] as const).map((color) => {
           const active = state.colorFilter === color
           return (
@@ -207,21 +211,19 @@ export function HighlightsRail({
                   className={cn('gn-hl-dot', `gn-hl-dot-${color}`)}
                 />
               )}
-              <span>{color === 'all' ? '全部' : COLOR_LABELS[color]}</span>
+              <span>{color === 'all' ? t('common.all') : COLOR_LABELS[color]}</span>
             </button>
           )
         })}
       </div>
 
       {state.loading && state.highlights.length === 0 ? (
-        <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">
-          正在载入高亮摘录…
-        </p>
+        <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.loadingHighlightedExcerpts')}</p>
       ) : state.filteredHighlights.length === 0 ? (
         <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">
           {state.highlights.length === 0
-            ? '暂无高亮摘录。在正文阅读时划选任意句子即可标注。'
-            : '当前筛选条件下暂无匹配的摘录。'}
+            ? t('watchlist.thereAreNoHighlightedExcerpts')
+            : t('watchlist.thereAreCurrentlyNoMatching')}
         </p>
       ) : (
         <div className="space-y-1.5">
@@ -243,8 +245,7 @@ export function HighlightsRail({
               >
                 <p className="gn-caption line-clamp-2 text-[var(--ink)]">{item.quoteText}</p>
                 {item.note && (
-                  <p className="gn-meta mt-1 line-clamp-1 text-[var(--ink-muted)]">
-                    批注：{item.note}
+                  <p className="gn-meta mt-1 line-clamp-1 text-[var(--ink-muted)]">{t('watchlist.annotation')}{item.note}
                   </p>
                 )}
                 <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
@@ -280,6 +281,7 @@ export function HighlightsMainPane({
   onToast?: (message: string) => void
   extraActions?: React.ReactNode
 }) {
+  const { t } = useI18n()
   const [editingNote, setEditingNote] = useState('')
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null)
   const active = state.activeHighlight
@@ -299,7 +301,7 @@ export function HighlightsMainPane({
           state.setReadingHighlight(null)
           setPendingScrollId(null)
         }}
-        backLabel="返回高亮摘录"
+        backLabel={t('watchlist.returnToHighlightedExcerpt')}
         isSaved={savedUrlSet.has(src.url)}
         savedUrls={savedUrlSet}
         onToggleSave={(item) => onToggleSaveArticle(item)}
@@ -318,16 +320,10 @@ export function HighlightsMainPane({
           <div className="mx-auto flex size-10 items-center justify-center rounded-full border border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-subtle)]">
             <Highlighter size={18} />
           </div>
-          <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-            暂无高亮摘录
-          </h1>
-          <p className="gn-body text-[var(--ink-muted)]">
-            在阅读任意正文时，用鼠标划选段落文字即可选择琥珀、松绿或朱砂三色高亮并记录批注，所有摘录将自动汇集于此且受保留期保护。
-          </p>
+          <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('watchlist.noHighlightedExcerptsYet')}</h1>
+          <p className="gn-body text-[var(--ink-muted)]">{t('watchlist.whenReadingAnyTextUse')}</p>
           <div className="pt-2">
-            <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>
-              前往实时热点阅读
-            </EditorialButton>
+            <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.goToRealTimeHot')}</EditorialButton>
           </div>
         </div>
       </div>
@@ -336,7 +332,7 @@ export function HighlightsMainPane({
 
   const handleSaveNote = async () => {
     await state.updateHighlightItem(active.id, { note: editingNote })
-    onToast?.('已更新摘录批注')
+    onToast?.(t('watchlist.excerptCommentsUpdated'))
   }
 
   const handleCopyCitation = async () => {
@@ -348,9 +344,9 @@ export function HighlightsMainPane({
     )
     try {
       await navigator.clipboard?.writeText(text)
-      onToast?.('已复制带出处引文')
+      onToast?.(t('common.copiedWithSourceCitation'))
     } catch {
-      onToast?.('复制失败，请检查剪贴板权限')
+      onToast?.(t('modals.copyFailedPleaseCheckClipboard'))
     }
   }
 
@@ -358,16 +354,16 @@ export function HighlightsMainPane({
     const list = state.filteredHighlights.length > 0 ? state.filteredHighlights : state.highlights
     const built = buildHighlightsDigestMarkdown(list)
     const res = await getPlatformAdapter().vault.saveAsMarkdown({
-      title: `高亮摘录汇总-${new Date().toISOString().slice(0, 10)}`,
+      title: t('watchlist.summaryOfHighlightedExcerpts', { v0: new Date().toISOString().slice(0, 10) }),
       markdown: built.markdown,
     })
-    if (res.ok) onToast?.(`已导出 ${list.length} 条摘录为 Markdown 笔记`)
+    if (res.ok) onToast?.(t('watchlist.exportedExcerptsAsMarkdownNotes', { length: list.length }))
     else if (!res.canceled && res.error) onToast?.(res.error)
   }
 
   const handleWriteAllToVault = async () => {
     if (!settings?.vault.directory) {
-      onToast?.('请先在「设置 → 阅读与导出」中绑定本地笔记库文件夹')
+      onToast?.(t('modals.pleaseFirstBindTheLocal'))
       return
     }
     const list = state.filteredHighlights.length > 0 ? state.filteredHighlights : state.highlights
@@ -376,17 +372,17 @@ export function HighlightsMainPane({
     const res = await getPlatformAdapter().vault.exportMarkdown({
       kind: 'highlights',
       glassnewsId: built.glassnewsId,
-      title: `高亮摘录汇总-${dateKey}`,
+      title: t('watchlist.summaryOfHighlightedExcerpts2', { dateKey }),
       markdown: built.markdown,
     })
     if (res.ok) {
       const verb =
         res.action === 'updated'
-          ? '已更新'
+          ? t('modals.updated')
           : res.action === 'suffixed'
-            ? '已另存新稿'
-            : '已写入'
-      onToast?.(`${verb}本地笔记库：${res.relativePath || res.filePath || ''}`)
+            ? t('modals.newArticleSavedAs')
+            : t('modals.hasBeenWritten')
+      onToast?.(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || '' }))
     } else if (res.error) {
       onToast?.(res.error)
     }
@@ -398,7 +394,7 @@ export function HighlightsMainPane({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] pb-3">
           <div className="gn-caption flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
             <span className={cn('gn-hl-dot', `gn-hl-dot-${active.color}`)} aria-hidden="true" />
-            <span className="font-semibold text-[var(--ink)]">{COLOR_LABELS[active.color]}摘录</span>
+            <span className="font-semibold text-[var(--ink)]">{COLOR_LABELS[active.color]}{t('modals.extract')}</span>
             <span>·</span>
             <span>{formatRelativeTimeZh(active.createdAt)}</span>
             {active.sourceLabel && (
@@ -419,42 +415,32 @@ export function HighlightsMainPane({
                 state.setReadingHighlight(active)
                 setPendingScrollId(active.id)
               }}
-            >
-              定位原文
-            </EditorialButton>
+            >{t('watchlist.locateTheOriginalText')}</EditorialButton>
             <EditorialButton
               variant="secondary"
               size="sm"
               icon={<Copy size={13} />}
               onClick={() => void handleCopyCitation()}
-            >
-              复制引文
-            </EditorialButton>
+            >{t('common.copyCitation')}</EditorialButton>
             <EditorialButton
               variant="secondary"
               size="sm"
               icon={<Download size={13} />}
               onClick={() => void handleSaveAllDigest()}
-            >
-              导出汇总 .md
-            </EditorialButton>
+            >{t('watchlist.exportSummaryMd')}</EditorialButton>
             <EditorialButton
               variant="secondary"
               size="sm"
               icon={<FolderOutput size={13} />}
               onClick={() => void handleWriteAllToVault()}
-            >
-              写入笔记库
-            </EditorialButton>
+            >{t('modals.writeToNoteLibrary')}</EditorialButton>
             {/^https?:\/\//i.test(active.articleUrl) && (
               <EditorialButton
                 variant="ghost"
                 size="sm"
                 icon={<ExternalLink size={13} />}
                 onClick={() => void openExternalUrl(active.articleUrl)}
-              >
-                原网页
-              </EditorialButton>
+              >{t('watchlist.originalWebPage')}</EditorialButton>
             )}
             <EditorialButton
               variant="ghost"
@@ -463,19 +449,17 @@ export function HighlightsMainPane({
               onClick={async () => {
                 try {
                   await state.deleteHighlightItem(active.id)
-                  onToast?.('已删除该条高亮摘录')
+                  onToast?.(t('watchlist.theHighlightedExcerptHasBeen'))
                 } catch {
-                  onToast?.('无法删除高亮摘录，请重试')
+                  onToast?.(t('watchlist.unableToDeleteHighlightedExcerpt'))
                 }
               }}
-            >
-              删除
-            </EditorialButton>
+            >{t('settings.delete')}</EditorialButton>
           </div>
         </div>
 
         <div className="space-y-2">
-          <div className="gn-meta text-[var(--ink-subtle)]">来源文章</div>
+          <div className="gn-meta text-[var(--ink-subtle)]">{t('watchlist.sourceArticle')}</div>
           <h1 className="font-editorial gn-section-title font-semibold tracking-[-0.02em] text-[var(--ink)]">
             {active.articleTitle}
           </h1>
@@ -487,8 +471,8 @@ export function HighlightsMainPane({
 
         <div className="space-y-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="gn-caption font-semibold text-[var(--ink)]">高亮颜色</span>
-            <div className="flex items-center gap-1.5" role="group" aria-label="切换高亮颜色">
+            <span className="gn-caption font-semibold text-[var(--ink)]">{t('watchlist.highlightColor')}</span>
+            <div className="flex items-center gap-1.5" role="group" aria-label={t('watchlist.switchHighlightColor')}>
               {(['amber', 'pine', 'vermilion'] as const).map((color) => (
                 <button
                   key={color}
@@ -497,9 +481,9 @@ export function HighlightsMainPane({
                   onClick={async () => {
                     try {
                       await state.updateHighlightItem(active.id, { color })
-                      onToast?.(`已切换为${COLOR_LABELS[color]}高亮`)
+                      onToast?.(t('watchlist.switchedToHighlighting', { color: COLOR_LABELS[color] }))
                     } catch {
-                      onToast?.('无法更改高亮颜色，请重试')
+                      onToast?.(t('watchlist.unableToChangeHighlightColor'))
                     }
                   }}
                   className={cn(
@@ -515,15 +499,13 @@ export function HighlightsMainPane({
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="gn-hl-wall-note" className="gn-caption block font-semibold text-[var(--ink)]">
-              个人批注
-            </label>
+            <label htmlFor="gn-hl-wall-note" className="gn-caption block font-semibold text-[var(--ink)]">{t('watchlist.personalComments')}</label>
             <textarea
               id="gn-hl-wall-note"
               rows={4}
               value={editingNote}
               onChange={(e) => setEditingNote(e.target.value)}
-              placeholder="补充这段摘录的背景思考、反证或行动项…"
+              placeholder={t('watchlist.supplementThisExcerptWithBackground')}
               className="gn-watchlist-note-textarea"
             />
             <div className="flex justify-end">
@@ -532,9 +514,7 @@ export function HighlightsMainPane({
                 size="sm"
                 disabled={editingNote.trim() === active.note.trim()}
                 onClick={() => void handleSaveNote()}
-              >
-                保存批注
-              </EditorialButton>
+              >{t('common.saveComments')}</EditorialButton>
             </div>
           </div>
         </div>

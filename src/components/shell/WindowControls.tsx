@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getPlatformAdapter } from '@/platform'
 import { cn } from '@/lib/utils'
+import { useI18n } from '@/i18n/useI18n'
 
 type WindowControlsProps = {
   modalBackdropActive?: boolean
@@ -66,6 +67,7 @@ function CloseGlyph() {
 }
 
 export function WindowControls({ modalBackdropActive = false }: WindowControlsProps) {
+  const { t } = useI18n()
   const adapter = getPlatformAdapter()
   const desktop = adapter.desktop
   const shouldRender = Boolean(
@@ -124,7 +126,7 @@ export function WindowControls({ modalBackdropActive = false }: WindowControlsPr
     <div
       data-testid="window-controls"
       role="group"
-      aria-label="窗口控制"
+      aria-label={t('common.windowControl')}
       className="pointer-events-none fixed top-0 right-0 z-[60] flex h-[var(--gn-titlebar-h)] items-center select-none"
     >
       <span
@@ -144,8 +146,8 @@ export function WindowControls({ modalBackdropActive = false }: WindowControlsPr
       >
         <button
           type="button"
-          aria-label="最小化"
-          title="最小化"
+          aria-label={t('common.minimize')}
+          title={t('common.minimize')}
           onClick={() => void desktop.minimizeWindow()}
           className={cn(hitTargetBaseClass, 'w-[38px] justify-center')}
         >
@@ -156,8 +158,8 @@ export function WindowControls({ modalBackdropActive = false }: WindowControlsPr
 
         <button
           type="button"
-          aria-label={maximized ? '向下还原' : '最大化'}
-          title={maximized ? '向下还原' : '最大化'}
+          aria-label={maximized ? t('common.restoreDown') : t('common.maximize')}
+          title={maximized ? t('common.restoreDown') : t('common.maximize')}
           onClick={async () => {
             try {
               setMaximized(Boolean(await desktop.toggleMaximizeWindow()))
@@ -174,8 +176,8 @@ export function WindowControls({ modalBackdropActive = false }: WindowControlsPr
 
         <button
           type="button"
-          aria-label="关闭窗口"
-          title="关闭窗口"
+          aria-label={t('common.closeWindow')}
+          title={t('common.closeWindow')}
           onClick={() => void desktop.closeWindow()}
           className={cn(hitTargetBaseClass, 'w-[44px] justify-start pl-[2px] pr-[8px]')}
         >

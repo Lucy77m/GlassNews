@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { isPortableBuild } from './release-config'
 import { applyWindowsWindowAppDetails } from './windows-shell'
 import { guardDesktopNavigation } from './external-links'
+import { mainT } from './i18n-main'
+import { readStoredSettings } from './settings-service'
 
 const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+G'
 
@@ -66,7 +68,7 @@ export function createCaptureWindowController(
   ): { ok: boolean; activeAccelerator: string; error?: string } {
     const candidate = nextAccelerator.trim()
     if (!candidate) {
-      return { ok: false, activeAccelerator: activeCaptureShortcut, error: '快捷键不能为空' }
+      return { ok: false, activeAccelerator: activeCaptureShortcut, error: mainT('capture.shortcutEmpty', readStoredSettings()) }
     }
     if (candidate === activeCaptureShortcut && globalShortcut.isRegistered(candidate)) {
       return { ok: true, activeAccelerator: activeCaptureShortcut }
@@ -98,8 +100,8 @@ export function createCaptureWindowController(
       ok: false,
       activeAccelerator: activeCaptureShortcut,
       error: restored
-        ? '该快捷键已被系统或其他应用占用，已恢复原快捷键'
-        : '系统未能注册全局快捷键，仍可在应用内使用快速导入。',
+        ? mainT('capture.shortcutOccupied', readStoredSettings())
+        : mainT('capture.shortcutFailed', readStoredSettings()),
     }
   }
 

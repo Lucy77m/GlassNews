@@ -4,6 +4,7 @@ import { resolveChannelAccordion, type ChannelDirectoryModel, type ChannelEntry 
 import { cn } from '@/lib/utils'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { usePointerReorder } from '@/lib/use-pointer-reorder'
+import { useI18n } from '@/i18n/useI18n'
 
 type DirectoryProps = {
   model: ChannelDirectoryModel
@@ -22,6 +23,7 @@ export function ChannelDirectory({
   model, mode, active, globalMode = false, motionOff = false,
   onOpenNewsstand, onSelect, onTogglePin, onReorderPinned, onManage,
 }: DirectoryProps) {
+  const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<Set<string>>(() => new Set())
   const activeRowRef = useRef<HTMLButtonElement | null>(null)
@@ -76,7 +78,7 @@ export function ChannelDirectory({
           }}
           type="button"
           aria-current={selected ? 'true' : undefined}
-          title={entry.hasError ? entry.status?.lastError ?? '同步异常' : entry.label}
+          title={entry.hasError ? entry.status?.lastError ?? t('common.synchronizationException') : entry.label}
           onClick={() => { if (!drag.consumeClick()) onSelect(entry) }}
           className={cn(
             'flex h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--r-sm)] px-2 text-left',
@@ -91,14 +93,14 @@ export function ChannelDirectory({
             : <span aria-hidden className="gn-badge size-[18px] shrink-0">{entry.badgeText}</span>}
           <span className="gn-caption min-w-0 flex-1 truncate">{entry.label}</span>
           {entry.hasError && (
-            <span aria-hidden title={entry.status?.lastError ?? '同步异常'}
+            <span aria-hidden title={entry.status?.lastError ?? t('common.synchronizationException')}
               className="size-1.5 shrink-0 rounded-full bg-[var(--vermilion)]" />
           )}
           <span className="gn-meta shrink-0 tabular-nums text-[var(--ink-subtle)]">{entry.itemCount || ''}</span>
         </button>
         {options.pinnedArea && (
           <button type="button" data-channel-pin=""
-            aria-label={`取消置顶 ${entry.label}`} title={`取消置顶 ${entry.label}`}
+            aria-label={t('common.unpin2', { label: entry.label })} title={t('common.unpin2', { label: entry.label })}
             onClick={() => onTogglePin(entry)}
             className="gn-category-pin gn-icon-btn absolute top-0.5 right-0 size-6 text-[var(--accent)]">
             <Star size={12} />
@@ -111,13 +113,13 @@ export function ChannelDirectory({
   const pinnedVisible = model.pinned.filter(matches)
 
   return (
-    <section aria-label="媒体目录" data-motion-off={motionOff || undefined}>
+    <section aria-label={t('common.mediaDirectory')} data-motion-off={motionOff || undefined}>
       <div className="mb-2 flex items-center gap-2">
-        <input type="search" aria-label="筛选媒体" placeholder="筛选媒体…" value={query}
+        <input type="search" aria-label={t('common.filterMedia')} placeholder={t('common.filterMedia2')} value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="gn-meta h-7 min-w-0 flex-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2" />
         <button type="button" onClick={onManage}
-          className="gn-meta shrink-0 cursor-pointer text-[var(--accent)] hover:underline">管理</button>
+          className="gn-meta shrink-0 cursor-pointer text-[var(--accent)] hover:underline">{t('common.manage')}</button>
       </div>
 
       <button type="button" aria-current={mode === 'overview' ? 'page' : undefined}
@@ -127,18 +129,18 @@ export function ChannelDirectory({
             ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
             : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
         <LayoutGrid size={14} aria-hidden />
-        <span className="truncate">报摊总览</span>
+        <span className="truncate">{t('common.newsstandOverview')}</span>
         <span className="gn-meta ml-auto shrink-0 tabular-nums text-[var(--ink-subtle)]">{model.entries.length}</span>
       </button>
 
       <div className="mt-1.5 mb-1 flex items-center justify-between px-2.5">
-        <span className="gn-meta font-medium text-[var(--ink-subtle)]">常用置顶</span>
+        <span className="gn-meta font-medium text-[var(--ink-subtle)]">{t('common.commonlyUsedPinned')}</span>
         <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{model.pinned.length}</span>
       </div>
-      <div ref={drag.root} className="space-y-0.5" role="group" aria-label="常用置顶频道"
+      <div ref={drag.root} className="space-y-0.5" role="group" aria-label={t('common.frequentlyUsedPinnedChannels')}
         onPointerMove={(event) => { if (!event.buttons && !drag.dragging) drag.cancel() }}>
         <div data-category-zone="pinned"
-          aria-label="已置顶频道"
+          aria-label={t('common.pinnedChannel')}
           className={cn(pinnedVisible.length
             ? 'space-y-0.5 border-b border-[var(--rule)] pb-1.5'
             : 'border-b border-dashed border-[var(--rule)] px-2.5 pb-2',
@@ -147,14 +149,14 @@ export function ChannelDirectory({
             ? pinnedVisible.map((entry) => channelRow(entry, { pinnedArea: true }))
             : (
               <p className="gn-meta text-[var(--ink-subtle)]">
-                {searching ? '没有匹配的置顶媒体' : '在报摊卡片点星标，固定常看媒体'}
+                {searching ? t('common.noMatchingPinnedMedia') : t('common.clickTheStarOnThe')}
               </p>
             )}
         </div>
       </div>
 
       <div className="mt-2 mb-1 px-2.5">
-        <span className="gn-meta font-medium text-[var(--ink-subtle)]">按分类浏览</span>
+        <span className="gn-meta font-medium text-[var(--ink-subtle)]">{t('common.browseByCategory')}</span>
       </div>
       <div className="space-y-0.5">
         {model.groups.map(({ category, channels }) => {
@@ -193,9 +195,9 @@ export function ChannelDirectory({
       {model.customSubscriptions.length > 0 && (
         <>
           <div className="mt-2 mb-1 px-2.5">
-            <span className="gn-meta font-medium text-[var(--ink-subtle)]">我的订阅</span>
+            <span className="gn-meta font-medium text-[var(--ink-subtle)]">{t('common.mySubscription')}</span>
           </div>
-          <div role="group" aria-label="我的订阅" className="space-y-0.5">
+          <div role="group" aria-label={t('common.mySubscription')} className="space-y-0.5">
             {model.customSubscriptions.filter(matches).map((entry) => channelRow(entry))}
           </div>
         </>
@@ -203,14 +205,12 @@ export function ChannelDirectory({
 
       {!pinnedVisible.length && !model.groups.some(({ channels }) => channels.some(matches)) &&
         !model.customSubscriptions.some(matches) && (
-        <p className="gn-meta px-2 py-1 text-[var(--ink-muted)]">没有匹配的媒体</p>
+        <p className="gn-meta px-2 py-1 text-[var(--ink-muted)]">{t('common.noMatchingMedia')}</p>
       )}
 
       {model.pinned.length > 0 && (
         <p className="gn-meta mt-2 flex items-center gap-1 px-2.5 text-[var(--ink-subtle)]">
-          <StarOff size={11} aria-hidden />
-          悬停置顶行可取消星标
-        </p>
+          <StarOff size={11} aria-hidden />{t('common.hoverTheTopRowTo')}</p>
       )}
     </section>
   )

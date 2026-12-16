@@ -4,6 +4,7 @@ import type { NetworkMode } from '@/contracts/glassnews'
 import { SOURCE_PACKS, isPackSourceDisabled, type SourcePackId } from '@/contracts/source-packs'
 import { updateSettings } from '@/settings/store'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 export function SourcePacksPanel({
   settings,
@@ -16,6 +17,7 @@ export function SourcePacksPanel({
   onSwitchNetworkMode?: (mode: NetworkMode) => void
   onToast?: (message: string) => void
 }) {
+  const { t } = useI18n()
   const sources = settings.sources
   const isGlobal = sources.networkMode === 'global'
   const disabledSources = sources.disabledPackSources ?? []
@@ -28,7 +30,7 @@ export function SourcePacksPanel({
         enabledSourcePacks: { ...(prev.sources.enabledSourcePacks ?? {}), [packId]: enabled },
       },
     }))
-    onToast?.(enabled ? '已启用专业源包（全球全源模式生效）' : '已关闭专业源包')
+    onToast?.(enabled ? t('settings.professionalSourcePackageHasBeen') : t('settings.professionalSourcePackageClosed'))
   }
 
   const togglePackSource = (sourceId: string, enabled: boolean) => {
@@ -47,15 +49,15 @@ export function SourcePacksPanel({
   }
 
   return (
-    <section aria-label="专业情报源包" className="space-y-3">
+    <section aria-label={t('settings.professionalInformationSourcePackage')} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule-strong)] pb-1.5">
-        <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">专业情报源包（可选 · 默认全部关闭）</h2>
-        <span className="gn-meta text-[var(--ink-subtle)]">不改动默认 56 源开箱集</span>
+        <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('settings.professionalIntelligenceSourcePackageOptiona')}</h2>
+        <span className="gn-meta text-[var(--ink-subtle)]">{t('settings.doNotChangeTheDefault')}</span>
       </div>
       {!isGlobal && (
         <div className="gn-meta flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2 text-[var(--ink-muted)]">
-          <span>当前为「纯国内直连」：专业源包均属海外公开源，仅切换为「全球全源」后并入同步；不会静默修改你的网络模式。</span>
-          <EditorialButton variant="secondary" size="sm" onClick={switchToGlobal}>切换为全球全源</EditorialButton>
+          <span>{t('settings.currentlyItIsPurelyDomestic2')}</span>
+          <EditorialButton variant="secondary" size="sm" onClick={switchToGlobal}>{t('settings.switchToGlobalSource2')}</EditorialButton>
         </div>
       )}
       <div className="grid gap-3 lg:grid-cols-2">
@@ -67,13 +69,13 @@ export function SourcePacksPanel({
                 <div className="min-w-0">
                   <div className="gn-caption flex items-center gap-2 font-semibold text-[var(--ink)]">
                     {pack.name}
-                    <span className="gn-meta font-normal text-[var(--ink-subtle)]">全球全源</span>
+                    <span className="gn-meta font-normal text-[var(--ink-subtle)]">{t('settings.globalSource')}</span>
                   </div>
                   <p className="gn-meta mt-1 text-[var(--ink-muted)]">{pack.description}</p>
                 </div>
                 <label className="gn-meta flex shrink-0 cursor-pointer items-center gap-1.5 text-[var(--ink)]">
                   <input type="checkbox" checked={enabled} onChange={(event) => togglePack(pack.id, event.target.checked)} />
-                  {enabled ? '已启用' : '未启用'}
+                  {enabled ? t('settings.enabled3') : t('settings.notEnabled')}
                 </label>
               </div>
               <ul className="mt-2.5 space-y-1.5 border-t border-[var(--rule)] pt-2">
@@ -86,10 +88,10 @@ export function SourcePacksPanel({
                         <input type="checkbox" checked={sourceEnabled} disabled={!enabled}
                           onChange={(event) => togglePackSource(adapter.id, event.target.checked)} />
                         <span className="truncate">{adapter.label}</span>
-                        <span className="shrink-0 text-[var(--ink-subtle)]">适配器</span>
+                        <span className="shrink-0 text-[var(--ink-subtle)]">{t('settings.adapter')}</span>
                       </label>
                       <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">
-                        {status?.lastError ? '异常' : status?.lastSyncedAt ? `${status.itemCount} 条` : '待同步'}
+                        {status?.lastError ? t('settings.abnormal') : status?.lastSyncedAt ? t('settings.items', { itemCount: status.itemCount }) : t('settings.toBeSynchronized')}
                       </span>
                     </li>
                   )

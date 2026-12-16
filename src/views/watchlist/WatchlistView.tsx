@@ -38,6 +38,7 @@ import {
 } from './HighlightsTab'
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 const getTopicTitle = (item: TopicCluster) => item.headline
 const getSavedTitle = (item: SavedArticleItem) => item.title
@@ -131,6 +132,7 @@ export function WatchlistView({
   hasMoreClusters = false,
   onLoadMoreClusters,
 }: WatchlistViewProps) {
+  const { t } = useI18n()
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -327,7 +329,7 @@ export function WatchlistView({
   )
 
   const railTitle =
-    tab === 'topics' ? '关注议题' : tab === 'saved' ? '收藏文章' : '高亮摘录'
+    tab === 'topics' ? t('common.focusOnIssues') : tab === 'saved' ? t('common.collectArticles') : t('common.highlightExcerpt')
 
   return (
     <SplitWorkspace
@@ -335,7 +337,7 @@ export function WatchlistView({
       collapsed={rightRailCollapsed}
       main={
         <section
-          aria-label="关注与收藏内容区"
+          aria-label={t('watchlist.followAndCollectContentArea')}
           className="gn-sheet flex h-full flex-col overflow-hidden"
         >
           {tab === 'highlights' ? (
@@ -356,7 +358,7 @@ export function WatchlistView({
                 settings={settings}
                 webViewSuppressed={webViewSuppressed}
                 onBack={() => setReadingTopicSource(null)}
-                backLabel="返回关注详情"
+                backLabel={t('watchlist.returnToFollowDetails')}
                 isSaved={savedUrlSet.has(readingTopicSource.url)}
                 savedUrls={savedUrlSet}
                 onToggleSave={(src) => onToggleSaveArticle(src, activeTopic.id)}
@@ -373,11 +375,10 @@ export function WatchlistView({
                         {getClusterCategoryTheme(activeTopic).label}
                       </span>
                       <span>·</span>
-                      <span className="tabular-nums">{activeTopic.sources.length} 条信源</span>
+                      <span className="tabular-nums">{activeTopic.sources.length}{' '}{t('modals.newsSource')}</span>
                       <span>·</span>
                       <span className="tabular-nums">
-                        {formatRelativeTimeZh(activeTopic.updatedAt)}更新
-                      </span>
+                        {formatRelativeTimeZh(activeTopic.updatedAt)}{t('github.renew')}</span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -395,15 +396,13 @@ export function WatchlistView({
                           )
                         }
                       >
-                        {trackings[activeTopic.id]?.status === 'watching' ? '关注中' : '恢复关注'}
+                        {trackings[activeTopic.id]?.status === 'watching' ? t('pulse.following') : t('pulse.restoreAttention')}
                       </EditorialButton>
-                      <MoreActions label="关注议题更多">
+                      <MoreActions label={t('watchlist.followMoreTopics')}>
                         <button type="button" onClick={() => onTogglePin(activeTopic.id)}>
-                          {trackings[activeTopic.id]?.pinned ? '取消重点' : '设为重点'}
+                          {trackings[activeTopic.id]?.pinned ? t('pulse.unemphasis') : t('pulse.setAsFocus')}
                         </button>
-                        <button type="button" onClick={() => onSaveSnapshot(activeTopic.id)}>
-                          保存快照
-                        </button>
+                        <button type="button" onClick={() => onSaveSnapshot(activeTopic.id)}>{t('pulse.saveSnapshot')}</button>
                         {[1, 3, 7].map((days) => (
                           <button
                             key={days}
@@ -411,31 +410,23 @@ export function WatchlistView({
                             onClick={() =>
                               onSetTrackingStatus(activeTopic.id, 'paused', { pauseDays: days })
                             }
-                          >
-                            暂停 {days} 天
-                          </button>
+                          >{t('pulse.pause')}{' '}{days}{' '}{t('aiDesk.sky')}</button>
                         ))}
                         <button
                           type="button"
                           onClick={() => onSetTrackingStatus(activeTopic.id, 'resolved')}
-                        >
-                          标记已处理
-                        </button>
+                        >{t('pulse.flagProcessed')}</button>
                         <button
                           type="button"
                           onClick={() => onSetTrackingStatus(activeTopic.id, 'closed')}
-                        >
-                          关闭热点
-                        </button>
+                        >{t('pulse.turnOffHotspot')}</button>
                       </MoreActions>
                       <EditorialButton
                         variant="secondary"
                         size="sm"
                         icon={<Scale size={13} />}
                         onClick={() => onOpenDebate(activeTopic.id)}
-                      >
-                        AI 研判
-                      </EditorialButton>
+                      >{t('watchlist.aiResearchAndJudgment')}</EditorialButton>
                     </div>
                   </div>
 
@@ -470,10 +461,9 @@ export function WatchlistView({
                     )}
                   </div>
 
-                  <section aria-label="追踪变化记录" className="space-y-3">
+                  <section aria-label={t('watchlist.trackChanges')} className="space-y-3">
                     <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
-                      <h2 className="gn-caption font-semibold text-[var(--ink)]">
-                        快照变化时间线 ({activeTopicChanges.length})
+                      <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('watchlist.snapshotChangeTimeline')}{activeTopicChanges.length})
                       </h2>
                       {(unreadCountByTopic[activeTopic.id] ?? 0) > 0 && (
                         <EditorialButton
@@ -481,16 +471,12 @@ export function WatchlistView({
                           size="sm"
                           icon={<CheckCheck size={13} />}
                           onClick={() => onMarkAllTopicChangesRead(activeTopic.id)}
-                        >
-                          全部标为已读
-                        </EditorialButton>
+                        >{t('modals.markAllAsRead')}</EditorialButton>
                       )}
                     </div>
 
                     {activeTopicChanges.length === 0 ? (
-                      <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3 text-[var(--ink-subtle)]">
-                        暂无快照变化记录。从更多菜单保存快照或在「实时热点」刷新新来源后，将自动记录增量变化。
-                      </p>
+                      <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3 text-[var(--ink-subtle)]">{t('watchlist.thereIsNoSnapshotChange')}</p>
                     ) : (
                       <div className="divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] px-4">
                         {activeTopicChanges.map((ch) => (
@@ -502,9 +488,7 @@ export function WatchlistView({
                               <div className="gn-meta flex items-center gap-2 text-[var(--ink-subtle)] tabular-nums">
                                 <span>{formatRelativeTimeZh(ch.createdAt)}</span>
                                 {!ch.readAt && (
-                                  <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-semibold text-[var(--accent)]">
-                                    未读
-                                  </span>
+                                  <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-semibold text-[var(--accent)]">{t('watchlist.unread')}</span>
                                 )}
                               </div>
                               <p className="gn-caption text-[var(--ink)]">{ch.summary}</p>
@@ -514,9 +498,7 @@ export function WatchlistView({
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => onMarkChangeRead(ch.id)}
-                              >
-                                已读
-                              </EditorialButton>
+                              >{t('modals.read')}</EditorialButton>
                             )}
                           </div>
                         ))}
@@ -524,18 +506,15 @@ export function WatchlistView({
                     )}
                   </section>
 
-                  <section aria-label="关联信源列表" className="space-y-2.5">
+                  <section aria-label={t('watchlist.listOfAssociatedSources')} className="space-y-2.5">
                     <div className="flex items-center justify-between border-b border-[var(--rule)] pb-2">
-                      <h2 className="gn-caption font-semibold text-[var(--ink)]">
-                        关联信源 ({activeTopic.sources.length})
+                      <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('watchlist.associatedSources')}{activeTopic.sources.length})
                       </h2>
                       <button
                         type="button"
                         onClick={() => onSelectClusterInRealtime(activeTopic.id)}
                         className="gn-meta cursor-pointer font-medium text-[var(--accent)] hover:underline"
-                      >
-                        在实时热点中查看 →
-                      </button>
+                      >{t('watchlist.viewInLiveHotspot')}</button>
                     </div>
                     <div className="divide-y divide-[var(--rule)]">
                       {activeTopic.sources.map((src) => (
@@ -560,13 +539,11 @@ export function WatchlistView({
                               size="sm"
                               icon={<BookOpen size={12} />}
                               onClick={() => setReadingTopicSource(src)}
-                            >
-                              阅读
-                            </EditorialButton>
+                            >{t('watchlist.read')}</EditorialButton>
                             {/^https?:\/\//i.test(src.url) && (
                               <button
                                 type="button"
-                                aria-label={`在浏览器打开 ${src.title}`}
+                                aria-label={t('watchlist.openInYourBrowser', { title: src.title })}
                                 onClick={() => void openExternalUrl(src.url)}
                                 className="gn-icon-btn size-7"
                               >
@@ -583,21 +560,15 @@ export function WatchlistView({
             ) : (
               <div className="flex h-full items-center justify-center p-8 text-center">
                 <div className="max-w-md space-y-3">
-                  <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                    尚未关注任何热点专题
-                  </h1>
-                  <p className="gn-body text-[var(--ink-muted)]">
-                    在「实时热点」中点击任意热点的「关注」或「设为重点」，即可在此追踪后续变化与时间线。
-                  </p>
+                  <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('watchlist.notFollowingAnyHotTopics')}</h1>
+                  <p className="gn-body text-[var(--ink-muted)]">{t('watchlist.clickFollowOrSetAs')}</p>
                   <div className="pt-2">
                     <EditorialButton
                       variant="primary"
                       size="md"
                       icon={<Flame size={14} />}
                       onClick={onGoRealtime}
-                    >
-                      前往实时热点
-                    </EditorialButton>
+                    >{t('aiDesk.goToLiveHotspots')}</EditorialButton>
                   </div>
                 </div>
               </div>
@@ -634,12 +605,12 @@ export function WatchlistView({
             <div className="flex h-full items-center justify-center p-8 text-center">
               <div className="max-w-md space-y-3">
                 <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                  {savedArticles.length === 0 ? '收藏夹暂无文章' : '当前筛选下暂无收藏文章'}
+                  {savedArticles.length === 0 ? t('watchlist.thereAreNoArticlesIn') : t('watchlist.thereAreCurrentlyNoFavorite')}
                 </h1>
                 <p className="gn-body text-[var(--ink-muted)]">
                   {savedArticles.length === 0
-                    ? '在「实时热点」或「平台与频道」阅读正文时点击「收藏」，文章与离线配图将自动保存在本机，随时免网精读。'
-                    : '尝试清空搜索关键词或切换标签与已读筛选条件。'}
+                    ? t('watchlist.clickCollectWhenReadingThe')
+                    : t('watchlist.tryClearingTheSearchKeywords')}
                 </p>
                 {savedArticles.length === 0 && (
                   <div className="flex items-center justify-center gap-2.5 pt-2">
@@ -648,17 +619,13 @@ export function WatchlistView({
                       size="md"
                       icon={<Flame size={14} />}
                       onClick={onGoRealtime}
-                    >
-                      浏览实时热点
-                    </EditorialButton>
+                    >{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
                     <EditorialButton
                       variant="secondary"
                       size="md"
                       icon={<Radio size={14} />}
                       onClick={onGoChannels}
-                    >
-                      逛逛平台与频道
-                    </EditorialButton>
+                    >{t('watchlist.browsePlatformsAndChannels')}</EditorialButton>
                   </div>
                 )}
               </div>
@@ -669,7 +636,7 @@ export function WatchlistView({
       rail={
         <RailColumn
           scrollRef={scrollRef}
-          ariaLabel="关注与收藏列表"
+          ariaLabel={t('watchlist.followAndFavoriteList')}
           header={<span className="gn-caption font-semibold">{railTitle}</span>}
           footer={tab === 'topics' && hasMoreClusters && onLoadMoreClusters ? (
             <button
@@ -682,7 +649,7 @@ export function WatchlistView({
               }}
               className="gn-meta w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50"
             >
-              {loadingMore ? '正在加载更多专题…' : '加载更多专题'}
+              {loadingMore ? t('pulse.loadingMoreTopics') : t('pulse.loadMoreTopics')}
             </button>
           ) : undefined}
         >
@@ -694,23 +661,21 @@ export function WatchlistView({
                 size="xs"
                 className="w-full"
                 itemClassName="flex-1"
-                aria-label="关注议题筛选"
+                aria-label={t('watchlist.filterByTopicsOfConcern')}
                 value={topicFilter}
                 onValueChange={setTopicFilter}
                 options={(
                   [
-                    ['all', '全部'],
-                    ['pinned', '重点'],
-                    ['unread', '有更新'],
-                    ['archived', '已归档'],
+                    ['all', t('common.all')],
+                    ['pinned', t('pulse.focus')],
+                    ['unread', t('watchlist.thereIsAnUpdate')],
+                    ['archived', t('watchlist.archived')],
                   ] as const
                 ).map(([value, label]) => ({ value, label }))}
               />
 
               {filteredTracked.length === 0 ? (
-                <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">
-                  当前筛选下暂无关注专题。
-                </p>
+                <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.thereAreCurrentlyNoTopics')}</p>
               ) : (
                 <VirtualList
                   items={filteredTracked}
@@ -745,14 +710,14 @@ export function WatchlistView({
                   type="search"
                   value={savedSearch}
                   onChange={(e) => setSavedSearch(e.target.value)}
-                  placeholder="搜索收藏标题、标签或备注"
-                  aria-label="搜索收藏文章"
+                  placeholder={t('watchlist.searchForCollectionTitlesTags')}
+                  aria-label={t('watchlist.searchForFavoriteArticles')}
                   className="gn-watchlist-search-input"
                 />
                 {savedSearch && (
                   <button
                     type="button"
-                    aria-label="清空收藏搜索"
+                    aria-label={t('watchlist.clearFavoriteSearch')}
                     onClick={() => setSavedSearch('')}
                     className="gn-icon-btn size-5"
                   >
@@ -765,20 +730,20 @@ export function WatchlistView({
                 size="xs"
                 className="w-full"
                 itemClassName="flex-1"
-                aria-label="收藏文章筛选"
+                aria-label={t('watchlist.filterCollectionArticles')}
                 value={savedFilter}
                 onValueChange={setSavedFilter}
                 options={(
                   [
-                    ['all', '全部'],
-                    ['unread', '未读'],
-                    ['read', '已读'],
+                    ['all', t('common.all')],
+                    ['unread', t('watchlist.unread')],
+                    ['read', t('modals.read')],
                   ] as const
                 ).map(([value, label]) => ({ value, label }))}
               />
 
               {allSavedTags.length > 0 && (
-                <div className="gn-pill-strip" role="group" aria-label="按收藏标签筛选">
+                <div className="gn-pill-strip" role="group" aria-label={t('watchlist.filterByFavoriteTags')}>
                   <button
                     type="button"
                     aria-pressed={selectedTag === 'all'}
@@ -787,9 +752,7 @@ export function WatchlistView({
                       'gn-filter-pill',
                       selectedTag === 'all' && 'gn-filter-pill-active',
                     )}
-                  >
-                    全部标签
-                  </button>
+                  >{t('watchlist.allTags')}</button>
                   {allSavedTags.map((tag) => (
                     <button
                       key={tag}
@@ -808,9 +771,7 @@ export function WatchlistView({
               )}
 
               {filteredSaved.length === 0 ? (
-                <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">
-                  当前筛选下暂无收藏文章。
-                </p>
+                <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.thereAreNoCollectionArticles')}</p>
               ) : (
                 <VirtualList
                   items={filteredSaved}
@@ -859,6 +820,7 @@ const TrackedRow = memo(function TrackedRow({
   unread: number
   onSelect: (id: string) => void
 }) {
+  const { t } = useI18n()
   return (
     <button
       type="button"
@@ -868,8 +830,8 @@ const TrackedRow = memo(function TrackedRow({
     >
       <ListTitleText text={cluster.headline} settings={settings} />
       <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
-        {getClusterCategoryTheme(cluster).label} · {pinned ? '重点 · ' : ''}
-        {unread ? unread + ' 条未读' : formatRelativeTimeZh(cluster.updatedAt)}
+        {getClusterCategoryTheme(cluster).label} · {pinned ? t('watchlist.highlights') : ''}
+        {unread ? unread + t('watchlist.unreadItems') : formatRelativeTimeZh(cluster.updatedAt)}
       </span>
     </button>
   )
@@ -890,13 +852,14 @@ const SavedRow = memo(function SavedRow({
   onSelect: (url: string) => void
   onRemove: (item: SourceItem, clusterId?: string) => void
 }) {
+  const { t } = useI18n()
   const offlineHint =
     item.offlineStatus === 'ready'
-      ? ' · 已离线'
+      ? t('watchlist.offline')
       : item.offlineStatus === 'saving'
-        ? ' · 缓存中'
+        ? t('watchlist.caching')
         : item.offlineStatus === 'failed'
-          ? ' · 离线失败'
+          ? t('watchlist.offlineFailure')
           : ''
 
   return (
@@ -909,8 +872,7 @@ const SavedRow = memo(function SavedRow({
       >
         <ListTitleText text={item.title} settings={settings} />
         <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
-          {displaySourceName(item)} · {formatRelativeTimeZh(item.savedAt)}收藏
-          {!isRead && ' · 未读'}
+          {displaySourceName(item)} · {formatRelativeTimeZh(item.savedAt)}{t('modals.collect')}{!isRead && t('watchlist.unread2')}
           {offlineHint}
         </span>
         {item.tags && item.tags.length > 0 && (
@@ -921,7 +883,7 @@ const SavedRow = memo(function SavedRow({
       </button>
       <button
         type="button"
-        aria-label={'取消收藏 ' + item.title}
+        aria-label={t('channels.cancelFavorites') + item.title}
         className="gn-icon-btn gn-row-action absolute top-2 right-2 size-7"
         onClick={() => onRemove(savedToSourceItem(item), item.clusterId)}
       >

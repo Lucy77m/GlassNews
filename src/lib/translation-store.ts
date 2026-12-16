@@ -25,6 +25,7 @@ import {
   normalizeTranslationText,
   pruneTranslationCacheEntries,
 } from './translation-lang'
+import { tr } from '@/i18n/runtime'
 
 const MAX_CACHE_ENTRIES = 5000
 const WRITE_DEBOUNCE_MS = 800
@@ -71,7 +72,7 @@ export function inferTranslationEngineTier(entry: {
     return entry.engineTier
   }
   if (entry.origin === 'sample') return 'sample'
-  if (entry.engineLabel.startsWith('免费直译')) return 'free'
+  if (entry.engineLabel.startsWith('免费直译')) return 'free' // i18n-exempt: legacy stored Chinese engine label
   if (/^DeepL\b/i.test(entry.engineLabel)) return 'deepl'
   return 'ai'
 }
@@ -509,10 +510,10 @@ export async function translateUnits(units: TranslationUnitInput[], settings: Se
   const engine = opts?.engineOverride ?? settings.translation.engine
   const aborted = () => opts?.signal?.aborted || requestGeneration !== generation
   const result: Result = { translatedCount: 0, skippedCount: units.length }
-  if (aborted()) return { ...result, errorCode: 'aborted', errorMessage: '已取消翻译' }
+  if (aborted()) return { ...result, errorCode: 'aborted', errorMessage: tr('common.translationCanceled') }
   if (low && (engine !== 'free-direct' || Date.now() < lowCooldownUntil)) return result
   await hydrateTranslationStore()
-  if (aborted()) return { ...result, errorCode: 'aborted', errorMessage: '已取消翻译' }
+  if (aborted()) return { ...result, errorCode: 'aborted', errorMessage: tr('common.translationCanceled') }
 
   const { glossary } = getGlossary(settings.translation.customGlossary)
   const slot = settings.byok.slots.translateModel
@@ -600,7 +601,7 @@ export async function translateUnits(units: TranslationUnitInput[], settings: Se
         return false
       } catch (error) {
         if (!low && !aborted()) {
-          const message = error instanceof Error ? error.message : '翻译请求失败，请重试'
+          const message = error instanceof Error ? error.message : tr('common.translationRequestFailedPleaseTry')
           result.errorCode = 'network_error'
           result.errorMessage = message
           for (const key of keys) errors[key] = { code: 'network_error', message }
@@ -617,7 +618,7 @@ export async function translateUnits(units: TranslationUnitInput[], settings: Se
     if (stop) break
   }
 
-  if (aborted()) return { ...result, errorCode: 'aborted', errorMessage: '已取消翻译' }
+  if (aborted()) return { ...result, errorCode: 'aborted', errorMessage: tr('common.translationCanceled') }
   return result
 }
 

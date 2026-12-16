@@ -15,6 +15,7 @@ import { evaluateAutomationRules } from './backend/rule-engine'
 import { dispatchWebhookEvents, type WebhookDispatchEvent } from './backend/webhook-dispatcher'
 import { sanitizeAutomationSettings } from '../src/contracts/automation-settings'
 import { SOURCE_PACKS, isPackSourceDisabled } from '../src/contracts/source-packs'
+import { mainT } from './i18n-main'
 
 export function readStorageSettingsFields(rawSettings: unknown): {
   retentionDays: 0 | 7 | 14 | 30 | 90
@@ -283,7 +284,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
           events.push({
             eventKind: 'daily_briefing',
             dedupeKey: `briefing:${briefing.dateKey}:${briefing.generatedAt}`,
-            title: `今日速览 · ${briefing.dateKey}`,
+            title: `${mainT('notify.briefingTitle', rawSettings)} · ${briefing.dateKey}`,
             summary: briefing.leadSummary,
             items: briefing.topTopics.slice(0, 8).map((topic) => ({
               title: topic.headline,

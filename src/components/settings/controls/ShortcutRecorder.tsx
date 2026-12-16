@@ -4,6 +4,7 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import { cn } from '@/lib/utils'
 import { formatAcceleratorForDisplay, validateAccelerator } from '@/settings/defaults'
 import { DEFAULT_CAPTURE_SHORTCUT } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 type ShortcutRecorderProps = {
   accelerator: string
@@ -31,6 +32,7 @@ function eventToAccelerator(event: KeyboardEvent): string | null {
 }
 
 export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecorderProps) {
+  const { t } = useI18n()
   const [recording, setRecording] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -57,7 +59,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
 
       const check = validateAccelerator(next)
       if (!check.valid) {
-        setLocalError(check.reason ?? '请使用修饰键 + 字母或数字组合')
+        setLocalError(check.reason ?? t('settings.pleaseUseModifierKeyLetter'))
         return
       }
 
@@ -91,7 +93,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
           )}
         >
           {recording ? (
-            <span className="font-medium">请按下新组合键（Esc 取消）…</span>
+            <span className="font-medium">{t('settings.pleasePressTheNewKey')}</span>
           ) : (
             displayTokens.map((token, idx) => (
               <span key={`${token}-${idx}`} className="inline-flex items-center gap-1">
@@ -112,7 +114,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
             setRecording((prev) => !prev)
           }}
         >
-          {recording ? '等待按键' : '录制'}
+          {recording ? t('settings.waitForKeyPress') : t('settings.record')}
         </EditorialButton>
 
         {!isDefault && (
@@ -126,9 +128,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
               setRecording(false)
               void onCommit(DEFAULT_CAPTURE_SHORTCUT)
             }}
-          >
-            恢复默认
-          </EditorialButton>
+          >{t('common.restoreDefault')}</EditorialButton>
         )}
       </div>
 
