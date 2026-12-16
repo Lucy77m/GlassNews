@@ -84,9 +84,9 @@ function ArticleReaderSession({
   const effectiveWebViewSuppressed =
     webViewSuppressed || readerMenuOpen || tocOpen || findOpen || lightboxIndex !== null
   const {
-    inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode,
+    inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode, clearWebSession, clearingWebSession, suppressAutoTranslation,
   } = useReaderWebHost({ activeSource, doc, loading, settings, startInPureMode, effectiveWebViewSuppressed })
-  useArticleAutoTranslation(settings, inWebMode, article)
+  useArticleAutoTranslation(settings, suppressAutoTranslation, article)
   useReaderFindShortcut({
     inWebMode, articleRootRef, setTocOpen, setFindOpen, captureShortcut: settings?.shortcuts.globalCapture,
     blocked: webViewSuppressed || readerMenuOpen || lightboxIndex !== null || !doc?.blocks.length,
@@ -140,7 +140,7 @@ function ArticleReaderSession({
         sourceStack={sourceStack}
         handleBackNavigation={handleBackNavigation}
         inWebMode={inWebMode}
-        readerWebApi={readerWebApi}
+        readerWebApi={readerWebApi} clearWebSession={clearWebSession} clearingWebSession={clearingWebSession}
         webState={webState}
         pageDomain={pageDomain}
         activeSource={activeSource}

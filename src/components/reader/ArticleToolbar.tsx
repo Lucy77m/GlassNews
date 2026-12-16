@@ -25,6 +25,8 @@ interface ArticleToolbarProps {
   handleBackNavigation: () => void
   inWebMode: boolean
   readerWebApi: ReaderWebHost['readerWebApi']
+  clearWebSession: ReaderWebHost['clearWebSession']
+  clearingWebSession: boolean
   webState: ReaderWebHost['webState']
   pageDomain: string | undefined
   activeSource: SourceItem
@@ -59,7 +61,7 @@ interface ArticleToolbarProps {
 }
 
 export function ArticleToolbar({
-  onBack, backLabel, sourceStack, handleBackNavigation, inWebMode, readerWebApi, webState, pageDomain, activeSource, tocItems, tocOpen, setTocOpen, setFindOpen, findOpen, hasValidExternalUrl, switchToMode, isForeignArticle, settings, bilingualActive, translatingArticle, loading, showOriginal, titleTranslation, handleTranslateArticle, activeSaved, onToggleSave, setReaderMenuOpen, displayMode, onOpenAiDesk, hasFreeOrSampleInArticle, handleForceRefresh, doc, highlights, savedNote, savedTags, onToast, extraActions,
+  onBack, backLabel, sourceStack, handleBackNavigation, inWebMode, readerWebApi, clearWebSession, clearingWebSession, webState, pageDomain, activeSource, tocItems, tocOpen, setTocOpen, setFindOpen, findOpen, hasValidExternalUrl, switchToMode, isForeignArticle, settings, bilingualActive, translatingArticle, loading, showOriginal, titleTranslation, handleTranslateArticle, activeSaved, onToggleSave, setReaderMenuOpen, displayMode, onOpenAiDesk, hasFreeOrSampleInArticle, handleForceRefresh, doc, highlights, savedNote, savedTags, onToast, extraActions,
 }: ArticleToolbarProps) {
   return (
       <div role="toolbar" aria-label="正文阅读工具"
@@ -74,13 +76,13 @@ export function ArticleToolbar({
           {inWebMode && readerWebApi && (
             <>
               <button type="button" aria-label="网页后退" title="网页后退" className="gn-icon-btn size-7 shrink-0"
-                disabled={!webState?.canGoBack} onClick={() => void readerWebApi.goBack()}><ArrowLeft size={14} /></button>
+                disabled={clearingWebSession || !webState?.canGoBack} onClick={() => void readerWebApi.goBack()}><ArrowLeft size={14} /></button>
               <button type="button" aria-label="刷新网页" title="刷新网页" className="gn-icon-btn size-7 shrink-0"
-                onClick={() => void readerWebApi.reload()}><RotateCw size={14} className={webState?.loading ? 'animate-spin' : undefined} /></button>
+                disabled={clearingWebSession} onClick={() => void readerWebApi.reload()}><RotateCw size={14} className={webState?.loading ? 'animate-spin' : undefined} /></button>
             </>
           )}
           <span className="min-w-0 truncate" title={inWebMode ? pageDomain : formatDateZh(activeSource.publishedAt)}>
-            {inWebMode ? pageDomain : displaySourceName(activeSource) + ' · ' + formatRelativeTimeZh(activeSource.publishedAt)}
+            {clearingWebSession ? '正在清理网页登录会话…' : inWebMode ? pageDomain : displaySourceName(activeSource) + ' · ' + formatRelativeTimeZh(activeSource.publishedAt)}
           </span>
         </div>
 
@@ -247,7 +249,13 @@ export function ArticleToolbar({
               >
                 写入本地笔记库
               </button>
-              {inWebMode && readerWebApi && <button type="button" onClick={() => void readerWebApi.clearSession()}>清理登录会话</button>}
+              {inWebMode && readerWebApi && (
+                <button type="button" disabled={clearingWebSession} onClick={() => {
+                  void clearWebSession().then((ok) => onToast?.(
+                    ok ? '已清理内嵌网页登录会话与缓存。' : '未能清理内嵌网页登录会话与缓存，请重试。',
+                  ))
+                }}>清理登录会话</button>
+              )}
               {hasValidExternalUrl && <button type="button" onClick={() => void openExternalUrl(activeSource.url)}>在浏览器打开原文</button>}
               {extraActions}
             </MoreActions>
