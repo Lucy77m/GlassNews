@@ -49,7 +49,16 @@ async function measure(view, width, height) {
   }))
   const row = { view, ...check, webglMeasured: check.ready > 0, idle: null, move: null }
   result.checks.push(row)
-  expect([row.width, row.height]).toEqual([width, height])
+  if (compact) {
+    // X11 can report one fewer logical pixel for a frameless window exactly
+    // against the screen edge. Record the actual viewport; no layout gate is relaxed.
+    expect(row.width).toBeGreaterThanOrEqual(width - 1)
+    expect(row.width).toBeLessThanOrEqual(width)
+    expect(row.height).toBeGreaterThanOrEqual(height - 1)
+    expect(row.height).toBeLessThanOrEqual(height)
+  } else {
+    expect([row.width, row.height]).toEqual([width, height])
+  }
   expect(row.hosts).toBeLessThanOrEqual(8)
   expect(row.overflowPx).toBeLessThanOrEqual(1)
   if (!row.webglMeasured) return // Never count the visually static fallback as a measured WebGL result.
@@ -119,7 +128,13 @@ try {
   console.log('WebGL2:', result.webgl2 ? 'available' : 'unavailable; fallback only, no idle score')
   for (const [width, height] of compact ? [[1024, 640]] : [[1440, 900], [1180, 760]]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height])
-    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight]), { timeout }).toEqual([width, height])
+    if (compact) {
+      await expect.poll(() => page.evaluate(([w, h]) =>
+        innerWidth >= w - 1 && innerWidth <= w && innerHeight >= h - 1 && innerHeight <= h,
+      [width, height]), { timeout }).toBe(true)
+    } else {
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight]), { timeout }).toEqual([width, height])
+    }
     for (const [view, selector] of views) {
       const button = nav.getByRole('button', { name: new RegExp(view) })
       await button.click()
