@@ -5,6 +5,7 @@
  * sandbox support. --offline is a separate regression, NOT a live-source pass.
  * --slow-host multiplies waiting budgets by four for CPU-emulated guests.
  * --quick-close runs only an offline shutdown race: close during initial sync.
+ * --verify-shortcuts additionally verifies the second-pass keyboard interactions.
  */
 import { _electron as electron, expect as testExpect } from '@playwright/test'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -16,6 +17,7 @@ import { DatabaseSync } from 'node:sqlite'
 const exe = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
 const fixture = 'artifacts/e2e/fixture-v12.sqlite'
 const quickClose = process.argv.includes('--quick-close')
+const verifyShortcuts = process.argv.includes('--verify-shortcuts')
 const offline = quickClose || process.argv.includes('--offline')
 const scale = process.argv.includes('--slow-host') ? 4 : 1
 const expect = testExpect.configure({ timeout: 5_000 * scale })
@@ -213,11 +215,48 @@ async function captureAndRead() {
   await page.bringToFront()
   await page.keyboard.press('Control+k')
   const palette = page.getByRole('dialog', { name: '全站搜索与快速跳转面板' })
-  await palette.getByRole('button', { name: '热点', exact: true }).click()
+  if (verifyShortcuts) {
+    await expect(palette.getByRole('combobox')).toBeFocused()
+    await page.keyboard.press('Control+f')
+    await expect(palette.getByRole('combobox')).toBeFocused()
+    await expect(page.getByRole('search', { name: '文内查找' })).toBeHidden()
+    await page.keyboard.press('Tab')
+    const allScopes = palette.getByRole('button', { name: '全部', exact: true })
+    await expect(allScopes).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(palette).toBeVisible()
+    await expect(allScopes).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Tab')
+    const topics = palette.getByRole('button', { name: '热点', exact: true })
+    await expect(topics).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(topics).toHaveAttribute('aria-pressed', 'true')
+    pass('Ctrl+K 搜索弹层保留焦点，Tab / Enter 可选检索范围')
+  } else {
+    await palette.getByRole('button', { name: '热点', exact: true }).click()
+  }
   await palette.getByLabel('搜索新闻或命令').fill(keyword)
   await palette.getByRole('option', { name: new RegExp(keyword) }).first().click()
   const reader = page.getByRole('article', { name: '本地正文阅读器' })
   await expect(reader.getByText('R11 离线正文', { exact: true })).toBeVisible({ timeout: 15_000 * scale })
+  if (verifyShortcuts) {
+    const exitFocus = page.getByRole('button', { name: '退出专注阅读模式', exact: true })
+    const findBar = reader.getByRole('search', { name: '文内查找' })
+    await page.keyboard.press('Control+Shift+F')
+    await expect(exitFocus).toBeVisible()
+    await expect(findBar).toBeHidden()
+    await page.keyboard.press('Control+f')
+    const findInput = findBar.getByLabel('在当前正文内查找', { exact: true })
+    await expect(findInput).toBeFocused()
+    await findInput.fill('离线')
+    await expect(findBar.getByText('1 / 1', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(findBar).toBeHidden()
+    await expect(exitFocus).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(exitFocus).toBeHidden()
+    pass('专注阅读与文内查找快捷键不冲突，Esc 逐层退出')
+  }
   await reader.getByRole('button', { name: '收藏', exact: true }).click()
   await expect.poll(favorite).toBeTruthy()
   await screenshot('reader')
