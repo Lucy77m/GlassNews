@@ -24,6 +24,7 @@ import {
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type {
   SearchDocKind,
+  SearchHit,
   SearchScope,
   SearchTimeRange,
 } from '@/contracts/r8'
@@ -33,8 +34,9 @@ import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
 import type { ViewId } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
-import { usePaletteSearch } from './usePaletteSearch'
 import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
+import { CachedArticlePreview } from './CachedArticlePreview'
+import { usePaletteSearch } from './usePaletteSearch'
 
 type CommandPaletteModalProps = {
   clusters: TopicCluster[]
@@ -155,7 +157,12 @@ export function CommandPaletteModal({
   const { searchResult, searchingLocal, searchFailed, retry } = usePaletteSearch(query, scope, timeRange)
   const filteredSearch = scope !== 'all' || timeRange !== 'all'
 
-  useDialogFocus(cardRef, onClose, !exiting)
+  const [preview, setPreview] = useState<SearchHit | null>(null)
+  const returnToResults = () => {
+    setPreview(null)
+    window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
+  }
+  useDialogFocus(cardRef, preview ? returnToResults : onClose, !exiting)
 
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const modKey = isMac ? '⌘' : 'Ctrl'
@@ -182,6 +189,11 @@ export function CommandPaletteModal({
             keywords: `${trimmedQuery} ${hit.title} ${hit.snippet}`,
             icon: FileSearch,
             run: async () => {
+              if (hit.kind === 'article') {
+                setHighlightedId(`search-${hit.docId}`)
+                setPreview(hit)
+                return
+              }
               if (hit.kind === 'topic') {
                 await onSelectCluster(hit.entityId)
                 onSelectView('realtime')
@@ -530,7 +542,7 @@ export function CommandPaletteModal({
     if (target && typeof target.scrollIntoView === 'function') {
       target.scrollIntoView({ block: 'nearest' })
     }
-  }, [highlightedIdx, query, scope, timeRange, searchResult])
+  }, [highlightedIdx, query, scope, timeRange, searchResult, preview])
 
   const groupedSections = useMemo(() => {
     let cursor = 0
@@ -563,25 +575,8 @@ export function CommandPaletteModal({
     }
   }
 
-  return (
-    <div
-      className={cn(
-        'fixed inset-0 z-50 flex items-start justify-center bg-[var(--scrim)] px-4 pt-[max(60px,11vh)] pb-6 backdrop-blur-[3px]',
-        exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
-      )}
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="全站搜索与快速跳转面板"
-    >
-      <div
-        ref={cardRef}
-        onClick={(event) => event.stopPropagation()}
-        className={cn(
-          'flex max-h-[min(72vh,calc(100vh-92px))] w-[min(620px,92vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-popover)]',
-          exiting ? 'animate-modal-out' : 'animate-modal-in',
-        )}
-      >
+  const results = !preview && (
+    <>
         <div className="flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
           <Search size={16} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
           <input
@@ -802,6 +797,33 @@ export function CommandPaletteModal({
             {searchingLocal ? '检索中…' : searchFailed ? '本地检索失败' : `${filteredItems.length} 项结果`}
           </span>
         </div>
+    </>
+  )
+
+  return (
+    <div
+      className={cn(
+        'fixed inset-0 z-50 flex items-start justify-center bg-[var(--scrim)] px-4 pt-[max(60px,11vh)] pb-6 backdrop-blur-[3px]',
+        exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
+      )}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="全站搜索与快速跳转面板"
+    >
+      <div
+        ref={cardRef}
+        onClick={(event) => event.stopPropagation()}
+        className={cn(
+          'flex max-h-[min(72vh,calc(100vh-92px))] w-[min(620px,92vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-popover)]',
+          exiting ? 'animate-modal-out' : 'animate-modal-in',
+        )}
+      >
+        {preview ? (
+          <CachedArticlePreview hit={preview} query={query} onBack={returnToResults} onClose={onClose} />
+        ) : (
+          results
+        )}
       </div>
     </div>
   )

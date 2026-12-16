@@ -66,6 +66,7 @@ async function renderPalette() {
   const adapter = createBrowserPlatformAdapter()
   const query = vi.spyOn(adapter.search, 'query')
   const fallback = vi.spyOn(adapter.backend, 'searchLocal')
+  const readArticle = vi.spyOn(adapter.backend, 'readArticle')
   setPlatformAdapter(adapter)
   const onSelectCluster = vi.fn()
   const onClose = vi.fn()
@@ -77,7 +78,7 @@ async function renderPalette() {
     onToggleRightRail: vi.fn(), onOpenContrast: vi.fn(), onOpenCapture: vi.fn(),
     onOpenExport: vi.fn(), onOpenHelp: vi.fn(), onOpenSettings, onClose, onSelectCluster,
   })))
-  return { input: host.querySelector('input')!, onSelectCluster, onClose, onOpenSettings, query, fallback }
+  return { input: host.querySelector('input')!, onSelectCluster, onClose, onOpenSettings, query, fallback, readArticle }
 }
 
 async function debounce() {
@@ -137,6 +138,45 @@ describe('command palette: keyboard selection and local search', () => {
     expect(input.getAttribute('aria-activedescendant')).toBe(chosen)
     await press(input, 'Enter')
     expect(onOpenSettings).toHaveBeenCalledOnce()
+  })
+
+  it('reads a cached body without a channel or live URL request; both Back and Escape preserve the search', async () => {
+    const { input, query, readArticle, onClose, onSelectCluster } = await renderPalette()
+    const url = 'https://example.org/retired'
+    const term = 'C++'
+    const title = '本机存档'
+    const plainText = '中文 C++ <img src="https://example.org/private.jpg"> 内容'
+    query.mockResolvedValue({
+      ...hit(term),
+      hits: [{ docId: 'article:hash', entityId: 'hash', kind: 'article', url, title, snippet: term, score: 1 }],
+    })
+    readArticle.mockResolvedValueOnce({
+      url, urlHash: 'hash', title, status: 'ok', plainText, blocks: [], fetchedAt: '2026-01-01T00:00:00Z',
+    }).mockRejectedValueOnce(new Error('cache unavailable'))
+    const scope = () => Array.from(host.querySelectorAll('button')).find((b) => b.textContent === '正文')!
+    await act(() => scope().click())
+    await fill(term)
+    await debounce()
+    await press(input, 'Enter')
+    expect(readArticle).toHaveBeenCalledExactlyOnceWith({ url, cacheOnly: true })
+    expect(host.querySelector('article h1')?.textContent).toBe(title)
+    expect(host.querySelector('[data-cached-body]')?.textContent).toBe(plainText)
+    expect(host.querySelector('mark')?.textContent).toBe(term)
+    expect(host.querySelector('img')).toBeNull()
+    await press(window, 'Escape')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(host.querySelector('input')?.value).toBe(term)
+    expect(scope().getAttribute('aria-pressed')).toBe('true')
+    await act(() => host.querySelector<HTMLButtonElement>('[role="option"]')!.click())
+    expect(host.textContent).toContain('未联网重新抓取')
+    expect(host.querySelector('[data-cached-body]')).toBeNull()
+    const back = Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes('返回搜索结果'))!
+    await act(() => back.click())
+    expect(scope().getAttribute('aria-pressed')).toBe('true')
+    expect(query).toHaveBeenCalledOnce()
+    expect(onSelectCluster).not.toHaveBeenCalled()
+    await press(window, 'Escape')
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('distinguishes failure from no matches and retries without losing the query', async () => {
