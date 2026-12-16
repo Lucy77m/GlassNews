@@ -121,5 +121,12 @@ try {
 } finally {
   await app?.close().catch(()=>{})
   writeFileSync(out+'/linux-xfce-recovery.json',JSON.stringify(report,null,2)+'\n')
-  rmSync(dir,{recursive:true,force:true,maxRetries:5})
+  // A throwaway guest can separately check that package removal leaves its
+  // isolated profile intact. Normal runs still clean up the profile here.
+  if (!report.error && process.env.GLASSNEWS_DISPOSABLE_DESKTOP === '1' &&
+      process.env.GLASSNEWS_QA_RETAIN_PROFILE === '1') {
+    writeFileSync(join(tmpdir(),'gn-stock.dbpath'),join(dir,'glassnews.db')+'\n', {mode:0o600})
+  } else {
+    rmSync(dir,{recursive:true,force:true,maxRetries:5})
+  }
 }
