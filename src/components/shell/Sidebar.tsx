@@ -313,7 +313,7 @@ export const Sidebar = memo(function Sidebar({
           <GlassNewsWordmark />
         </div>
 
-        <GlassButtonGroup className="app-no-drag" material="tinted" size="sm" tint={0.48} tempo="quick"
+        <GlassButtonGroup className="app-no-drag gn-tinted-capsule" material="tinted" size="sm" tint={0.48} tempo="quick"
           aria-label="导航边栏控制">
           <GlassButtonGroupItem
             type="button"

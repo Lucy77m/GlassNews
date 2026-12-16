@@ -123,7 +123,7 @@ export function ArticleToolbar({
                 { value: 'pure', label: '纯净阅读' }, { value: 'web', label: '原貌网页' },
               ]} />
           )}
-          <GlassButtonGroup material="tinted" size="sm" tint={0.48} tempo="quick" aria-label="文章操作">
+          <GlassButtonGroup material="tinted" size="sm" tint={0.48} tempo="quick" aria-label="文章操作" className="gn-tinted-capsule">
             {!inWebMode && isForeignArticle && settings && (
               <GlassButtonGroupItem aria-label="翻译" title={bilingualActive ? '显示原文' : '翻译'}
                 aria-pressed={bilingualActive} className="!px-0 w-7"

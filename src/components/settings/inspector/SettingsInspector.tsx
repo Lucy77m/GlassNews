@@ -632,8 +632,11 @@ function OpticsLoadCard({
         <div className="gn-caption divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
           <div className="flex justify-between py-2">
             <span className="text-[var(--ink-muted)]">图形渲染状态</span>
-            <span className={probe?.webgl2 ? 'font-semibold text-[var(--pine)]' : 'font-semibold text-[var(--amber)]'}>
-              {probe?.webgl2 ? '硬件加速已就绪' : '基础渲染模式'}
+            <span
+              className={probe?.webgl2 ? 'font-semibold text-[var(--pine)]' : 'font-semibold text-[var(--amber)]'}
+              title={probe?.webgl2 ? 'WebGL2 可由硬件或软件提供，不代表已启用硬件加速' : undefined}
+            >
+              {!probe ? '检测中…' : probe.webgl2 ? 'WebGL2 可用' : '基础渲染模式'}
             </span>
           </div>
           <div className="flex justify-between py-2">

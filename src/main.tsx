@@ -19,7 +19,10 @@ import { flushWorkspace } from './lib/workspace-store'
 
 import { getPlatformAdapter } from './platform'
 
-getPlatformAdapter().desktop?.onFlush?.(async () => {
+const desktop = getPlatformAdapter().desktop
+if (desktop?.platform === 'linux') document.documentElement.dataset.desktopOs = 'linux'
+
+desktop?.onFlush?.(async () => {
   await Promise.all([flushSettings(), flushTranslations(), flushWorkspace()])
 })
 

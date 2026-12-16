@@ -89,7 +89,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   const syncHint = lastSyncedAt ? '上次更新于 ' + formatRelativeTimeZh(lastSyncedAt) : '刷新热点'
 
   const railToggleControl = (
-    <GlassButtonGroup aria-label="栏位显示控制" tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag">
+    <GlassButtonGroup aria-label="栏位显示控制" tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag gn-tinted-capsule">
       <GlassButtonGroupItem
         onClick={onToggleRightRail}
         aria-expanded={!rightRailCollapsed}
@@ -159,7 +159,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
       </div>
 
       <div className="app-no-drag flex shrink-0 items-center gap-2">
-        <GlassButtonGroup aria-label="顶栏工具" tempo="quick" material="tinted" size="sm" tint={0.48}>
+        <GlassButtonGroup aria-label="顶栏工具" tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
           {settingsOpen && onCloseSettings && (
             <>
               <GlassButtonGroupItem onClick={onCloseSettings}>
