@@ -384,7 +384,10 @@ try {
     ])
     report.optics.push({ view: '趋势推演', ...size, ...(await measureOptics(size.width, size.height)) })
   }
-  passed('双尺寸推演视图 WebGL2 零绘制与宿主预算', report.optics)
+  const opticsLabel = packagedLinux && report.optics.some((entry) => !entry.webglMeasured)
+    ? '双尺寸推演视图布局与宿主预算（回退界面不计为 WebGL2 检测）'
+    : '双尺寸推演视图 WebGL2 零绘制与宿主预算'
+  passed(opticsLabel, report.optics)
 
   // 真实快照回测：运行开始后写入一条同题快照（走真实采集路径），重载后应出现菱形点
   const backtestCapture = await page.evaluate(async (clusterId) => {
