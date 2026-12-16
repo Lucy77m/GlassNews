@@ -1051,22 +1051,8 @@ export async function readAndCacheArticle(
     ...(relatedSources.length > 0 ? { relatedSources } : {}),
   })
 
-  const persist = (next: ArticleDocument) => {
-    // Network results must never reopen a closed database or write into a
-    // workspace restored while the request was pending.
-    if (isCanceled()) return canceled()
-    if (next.status !== 'ok' || !next.blocks.length || !next.plainText.trim()) {
-      const old = database.prepare("SELECT * FROM article_cache WHERE url_hash=? AND status='ok' AND length(plain_text)>0").get(urlHash)
-      if (old) {
-        const error = '刷新失败，正在显示上次保存的正文'
-        database.prepare('UPDATE article_cache SET refresh_error=? WHERE url_hash=?').run(next.error || error, urlHash)
-        return attachEnhancements({ ...documentFromCacheRow(old), error })
-      }
-    }
-    saveArticleCache(database, next)
-    return attachEnhancements(next)
-  }
-  if (!input.forceRefresh) {
+  let refreshOriginal = Boolean(input.forceRefresh)
+  if (!refreshOriginal) {
     const cachedRow = database
       .prepare('SELECT * FROM article_cache WHERE url_hash = ?')
       .get(urlHash) as DbRow | undefined
@@ -1080,26 +1066,48 @@ export async function readAndCacheArticle(
       ) {
         return attachEnhancements(cached)
       }
+      // TTL expiry must not silently downgrade a fetched article to an RSS excerpt.
+      refreshOriginal = cached.status === 'ok' &&
+        cached.contentSource !== 'fast_path' && cached.contentSource !== 'rich_card'
     }
   }
 
   const fastPath = extractFastPathFromSource(sourceRow, canonicalUrl, input.title?.trim() || '')
-  if (fastPath && (!input.forceRefresh || fastPath.contentSource === 'rich_card')) {
-    const doc: ArticleDocument = {
-      urlHash,
-      url: canonicalUrl,
-      status: 'ok',
-      contentSource: fastPath.contentSource,
-      title: fastPath.title,
-      byline: fastPath.byline,
-      siteName: fastPath.siteName,
-      publishedAt: fastPath.publishedAt,
-      blocks: fastPath.blocks,
-      plainText: fastPath.plainText,
-      fallbackExcerpt: fastPath.excerpt ?? input.fallbackExcerpt,
-      fetchedAt,
+  const feedDoc: ArticleDocument | null = fastPath && {
+    urlHash,
+    url: canonicalUrl,
+    status: 'ok',
+    contentSource: fastPath.contentSource,
+    title: fastPath.title,
+    byline: fastPath.byline,
+    siteName: fastPath.siteName,
+    publishedAt: fastPath.publishedAt,
+    blocks: fastPath.blocks,
+    plainText: fastPath.plainText,
+    fallbackExcerpt: fastPath.excerpt ?? input.fallbackExcerpt,
+    fetchedAt,
+  }
+
+  const persist = (next: ArticleDocument) => {
+    // Network results must never reopen a closed database or write into a
+    // workspace restored while the request was pending.
+    if (isCanceled()) return canceled()
+    if (next.status !== 'ok' || !next.blocks.length || !next.plainText.trim()) {
+      // Check at completion time: another read may have saved a good copy
+      // while this request was in flight. Only fall back to the feed if none exists.
+      const old = database.prepare("SELECT * FROM article_cache WHERE url_hash=? AND status='ok' AND length(plain_text)>0").get(urlHash)
+      if (old) {
+        const error = '刷新失败，正在显示上次保存的正文'
+        database.prepare('UPDATE article_cache SET refresh_error=? WHERE url_hash=?').run(next.error || error, urlHash)
+        return attachEnhancements({ ...documentFromCacheRow(old), error })
+      }
+      if (feedDoc) next = feedDoc
     }
-    return persist(doc)
+    saveArticleCache(database, next)
+    return attachEnhancements(next)
+  }
+  if (feedDoc && (!refreshOriginal || feedDoc.contentSource === 'rich_card')) {
+    return persist(feedDoc)
   }
 
   if (isLoginWallHost(parsedUrl.hostname)) {
@@ -1118,25 +1126,6 @@ export async function readAndCacheArticle(
     return persist(doc)
   }
 
-  const fallbackToFastPath = (): ArticleDocument | null => {
-    if (!fastPath) return null
-    const doc: ArticleDocument = {
-      urlHash,
-      url: canonicalUrl,
-      status: 'ok',
-      contentSource: fastPath.contentSource,
-      title: fastPath.title,
-      byline: fastPath.byline,
-      siteName: fastPath.siteName,
-      publishedAt: fastPath.publishedAt,
-      blocks: fastPath.blocks,
-      plainText: fastPath.plainText,
-      fallbackExcerpt: fastPath.excerpt ?? input.fallbackExcerpt,
-      fetchedAt,
-    }
-    return persist(doc)
-  }
-
   try {
     const res = await fetchResponseText(canonicalUrl, {
       fetchImpl: options.fetchImpl,
@@ -1149,8 +1138,6 @@ export async function readAndCacheArticle(
     if (isCanceled()) return canceled()
 
     if (isRedirectedToLoginOrVerify(res.finalUrl) || isWafChallengeHtml(res.text)) {
-      const recovered = fallbackToFastPath()
-      if (recovered) return recovered
       const doc: ArticleDocument = {
         urlHash,
         url: canonicalUrl,
@@ -1231,9 +1218,6 @@ export async function readAndCacheArticle(
       return persist(doc)
     }
 
-    const recovered = fallbackToFastPath()
-    if (recovered) return recovered
-
     const doc: ArticleDocument = {
       urlHash,
       url: canonicalUrl,
@@ -1248,9 +1232,6 @@ export async function readAndCacheArticle(
     }
     return persist(doc)
   } catch (error) {
-    const recovered = fallbackToFastPath()
-    if (recovered) return recovered
-
     if (error instanceof NetHttpError && (error.status === 401 || error.status === 403)) {
       const doc: ArticleDocument = {
         urlHash,

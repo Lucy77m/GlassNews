@@ -14,6 +14,7 @@ vi.mock('electron', () => ({
 const backend = await import('../electron/backend-service')
 const { extractArticleBlocksFromHtml } = await import('../electron/backend/article-reader')
 const { getDatabase } = await import('../electron/backend/database')
+const { cacheArticleOffline } = await import('../electron/backend/offline-media')
 const { buildFullWorkspaceBackup, restoreFullWorkspaceBackupPayload } = await import('../electron/backup-service')
 
 function articleResponse() {
@@ -21,6 +22,19 @@ function articleResponse() {
   return new Response('<html><body><article><p>' + body + '</p></article></body></html>', {
     headers: { 'content-type': 'text/html; charset=utf-8' },
   })
+}
+
+async function syncPartialFeed() {
+  const url = 'https://news.example.test/story'
+  const summary = '这是订阅源提供的节选，完整报道请阅读原文。'.repeat(11)
+  const rss = `<rss><channel><item><title>新闻节选</title><link>${url}</link>
+    <description><![CDATA[<p>${summary}</p>]]></description></item></channel></rss>`
+  const result = await backend.syncBackendFeed('https://news.example.test/rss', undefined, {
+    fetchImpl: async () => new Response(rss),
+    retries: 0,
+  })
+  expect(result.imported).toBe(1)
+  return { url, summary }
 }
 
 function deferred<T>() {
@@ -39,6 +53,55 @@ describe('本地零 AI 正文阅读器（Readability + linkedom + SQLite 缓存�
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('RSS 节选不能在原文刷新失败时覆盖离线正文；重开后仍能读取，成功刷新才清除错误', async () => {
+    const { url, summary } = await syncPartialFeed()
+    const input = { url, forceRefresh: true }
+    const first = await backend.readBackendArticle(input, {
+      fetchImpl: async () => new Response('Forbidden', { status: 403 }), retries: 0,
+    })
+    expect(first).toMatchObject({ status: 'ok', contentSource: 'fast_path', plainText: summary })
+    const original = await backend.readBackendArticle(input, { fetchImpl: async () => articleResponse() })
+    expect(original.contentSource).toBe('readability')
+    expect((await cacheArticleOffline({ url })).pinned).toBe(true)
+
+    const row = () => getDatabase().prepare('SELECT * FROM article_cache WHERE url = ?').get(url)!
+    const { refresh_error, ...before } = row()
+    expect(refresh_error).toBeNull()
+    expect(before.offline_pinned).toBe(1)
+    for (const fetchImpl of [
+      async () => { throw new Error('offline') },
+      async () => new Response('Forbidden', { status: 403 }),
+      async () => new Response('<html><body>请完成安全验证后继续访问</body></html>'),
+      async () => new Response('<html></html>'),
+    ]) {
+      const next = await backend.readBackendArticle(input, { fetchImpl, retries: 0 })
+      expect(next.plainText).toBe(original.plainText)
+      expect(next.error).toContain('刷新失败')
+      expect(row()).toEqual({ ...before, refresh_error: expect.any(String) })
+    }
+    backend.closeBackend()
+    const noNetwork = vi.fn()
+    const reopened = await backend.readBackendArticle({ url }, { fetchImpl: noNetwork, retries: 0 })
+    expect(noNetwork).not.toHaveBeenCalled()
+    expect(reopened.plainText).toBe(original.plainText)
+    const updated = await backend.readBackendArticle(input, { fetchImpl: async () => articleResponse() })
+    expect(updated.error).toBeUndefined()
+    expect(row()).toMatchObject({ refresh_error: null, offline_pinned: 1 })
+  })
+
+  it('超过 24 小时的未固定原文到期重抓，不直接降级成 RSS 节选', async () => {
+    const { url } = await syncPartialFeed()
+    const original = await backend.readBackendArticle(
+      { url, forceRefresh: true }, { fetchImpl: async () => articleResponse() },
+    )
+    const stale = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
+    getDatabase().prepare('UPDATE article_cache SET fetched_at = ? WHERE url = ?').run(stale, url)
+    const fetchImpl = vi.fn(async () => new Response('Bad Gateway', { status: 502 }))
+    const result = await backend.readBackendArticle({ url }, { fetchImpl, retries: 0 })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(result).toMatchObject({ plainText: original.plainText, fetchedAt: stale, error: expect.stringContaining('刷新失败') })
   })
 
   it('提取白名单结构化块，剔除脚本注入并解析相对图片 URL 与过滤追踪像素', () => {
