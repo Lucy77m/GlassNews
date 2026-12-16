@@ -5,7 +5,7 @@
 import { _electron as electron, expect as playwrightExpect } from '@playwright/test'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createReadStream, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -24,6 +24,11 @@ const profile = mkdtempSync(join(realpathSync(tmpdir()), 'gn-parity-'))
 const scale = values['slow-host'] ? 4 : 1
 const expect = playwrightExpect.configure({ timeout: 7_500 * scale })
 const digest = content => createHash('sha256').update(content).digest('hex')
+async function digestFile(path) {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(path)) hash.update(chunk)
+  return hash.digest('hex')
+}
 const title = '排版验收：苏州开源阅读器 GlassNews 发布，街区编辑部共读'
 const body = '江南编辑部的编辑们在平江路举办了一场独立阅读器的体验活动。他们现场演示本地搜索、三色批注、离线收藏、RSS 和 SQLite 导出。测试参与者在主屏上观察了段首、段距、引用、短词换行以及列表和阅读区的关系。'
 const articleUrl = 'https://www.ithome.com/qa-parity/article-0.htm'
@@ -149,7 +154,7 @@ try {
   createInterface({ input: app.process().stderr, crlfDelay: Infinity }).on('line', line => {
     if (/Error occurred in handler for |A JavaScript error occurred in the main process|Uncaught Exception:|UnhandledPromiseRejection|Error: database is not open/i.test(line)) report.errors.push(line.replaceAll(profile, '<profile>'))
   })
-  report.runtime = await app.evaluate(async ({ app, BrowserWindow, session }, f) => {
+  report.runtime = await app.evaluate(async ({ app, session }, f) => {
     await app.whenReady()
     const hits = globalThis.glassNewsQaRequests = {}
     for (const partition of [session.defaultSession, session.fromPartition('glassnews-net'), session.fromPartition('persist:reader-web')]) {
@@ -171,24 +176,26 @@ try {
         return new Response('', { status: 404 })
       })
     }
-    const window = BrowserWindow.getAllWindows()[0]
-    window?.webContents.setZoomFactor(1)
-    window?.setContentSize(...f.viewSize)
     return { platform: process.platform, arch: process.arch, electron: process.versions.electron,
       chrome: process.versions.chrome, packaged: app.isPackaged, locale: app.getLocale(),
-      userDataVerified: app.getPath('userData') === f.profile, sandbox: !app.commandLine.hasSwitch('no-sandbox') }
+      userDataVerified: app.getPath('userData') === f.profile, sandbox: !app.commandLine.hasSwitch('no-sandbox'),
+      appPath: app.getAppPath() }
   }, { ...hosts, viewSize, profile, port: modelFixture.address().port })
   expect(report.runtime.userDataVerified).toBe(true)
   expect(report.runtime.sandbox).toBe(true)
   expect(report.runtime.packaged).toBe(!values['source-app'])
+  if (report.runtime.appPath.endsWith('.asar')) report.asarSha256 = await digestFile(report.runtime.appPath)
+  delete report.runtime.appPath
   page = await app.firstWindow({ timeout: 25_000 * scale })
   page.setDefaultTimeout(7_500 * scale)
   page.on('pageerror', e => report.errors.push(String(e)))
-  await app.evaluate(({ BrowserWindow }, size) => {
+  report.zoom = await app.evaluate(({ BrowserWindow }, size) => {
     const window = BrowserWindow.getAllWindows()[0]
     window.webContents.setZoomFactor(1)
     window.setContentSize(...size)
+    return window.webContents.getZoomFactor()
   }, viewSize)
+  expect(report.zoom).toBe(1)
   await expect(view('实时热点')).toBeVisible()
   const blocked = await page.evaluate(() => typeof process === 'undefined' && typeof require === 'undefined')
   expect(blocked).toBe(true)
@@ -279,8 +286,23 @@ try {
     await settings.getByRole('tab', { name: '版面与排版' }).click()
     await expect(settings.getByRole('radiogroup', { name: '纸面与墨色' }).getByRole('radio')).toHaveCount(4)
     await capture('settings')
-    await settings.getByRole('tab', { name: '模型配置' }).click()
-    await capture('settings-model')
+    const paper = settings.getByRole('radiogroup', { name: '纸面与墨色' }).getByRole('radio')
+    report.themes = []
+    for (let i = 0; i < 4; i++) {
+      await paper.nth(i).click()
+      await expect(paper.nth(i)).toHaveAttribute('aria-checked', 'true')
+      const theme = await page.evaluate(() => document.documentElement.dataset.paper)
+      report.themes.push(theme)
+    }
+    expect(new Set(report.themes).size).toBe(4)
+    await paper.first().click()
+    for (const [tabName, id] of [['阅读与导出', 'reading'], ['模型配置', 'model'], ['信源管理', 'sources'],
+      ['快捷键', 'shortcuts'], ['高级与诊断', 'diagnostics']]) {
+      const tab = settings.getByRole('tab', { name: tabName })
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      await capture('settings-' + id)
+    }
     await page.keyboard.press('Escape')
     await expect(settings).toBeHidden()
   })

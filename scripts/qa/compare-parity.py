@@ -7,7 +7,8 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 VISUAL_STATES = ("realtime", "channels", "reader", "github", "favorites", "search",
-                 "settings", "settings-model", "ai-debate", "ai-predictions", "swarm",
+                 "settings", "settings-reading", "settings-model", "settings-sources", "settings-shortcuts",
+                 "settings-diagnostics", "ai-debate", "ai-predictions", "swarm",
                  "top-menu", "capture", "reader-find", "swarm-empty")
 GEOMETRY = ("shell", "rail", "main", "heading", "reader", "dialog")
 INPUT_MATCH = ("viewport", "dpr", "language", "languageHtml", "paper", "density", "fontScale")
@@ -24,6 +25,8 @@ candidate = json.loads(opt.candidate.read_text(encoding="utf-8"))
 ledger = {"meta": {
     "baseline": base["label"], "baselineRuntime": base.get("runtime"),
     "candidate": candidate["label"], "candidateRuntime": candidate.get("runtime"),
+    "baselineAsarSha256": base.get("asarSha256"), "candidateAsarSha256": candidate.get("asarSha256"),
+    "zoomMatch": base.get("zoom") == candidate.get("zoom"),
     "fixtureMatch": base["fixtureSha256"] == candidate["fixtureSha256"],
     "harnessMatch": base["harnessSha256"] == candidate["harnessSha256"],
     "pixelPolicy": "R, G or B difference >24: marked red. Font/shell and rendering differences are not necessarily bugs.",
@@ -58,7 +61,7 @@ def plate(path, items, img_width=480, img_height=300):
         result.paste(ImageOps.contain(image, (img_width, img_height)), (x, 30))
     result.save(path)
 
-controls = ledger["meta"]["fixtureMatch"] and ledger["meta"]["harnessMatch"]
+controls = all(ledger["meta"][k] for k in ("fixtureMatch", "harnessMatch", "zoomMatch"))
 for name in VISUAL_STATES:
     a, b = base["screens"].get(name), candidate["screens"].get(name)
     if a is None or b is None:
