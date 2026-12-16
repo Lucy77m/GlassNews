@@ -29,13 +29,20 @@ const fonts = entries.filter(p => p.endsWith('.woff2')).length
 const metadata = packed.filter(p => !p.name).map(p => p.path)
 const unknown = packed.filter(p => p.name && !p.license)
 const cjkDir = 'node_modules/@fontsource-variable/noto-sans-sc'
-const cjkAssetPattern = /^noto-sans-sc-(.+)-wght-normal/
-const cjkSubsets = readdirSync(cjkDir + '/files').filter(p => p.endsWith('.woff2'))
-  .map(p => p.match(cjkAssetPattern)?.[1]).filter(Boolean).sort()
-const cjkPacked = entries.filter(p => p.startsWith('out/renderer/assets/') && p.endsWith('.woff2'))
-  .map(p => p.slice(p.lastIndexOf('/') + 1).match(cjkAssetPattern)?.[1]).filter(Boolean).sort()
-deepStrictEqual(cjkPacked, cjkSubsets, 'Missing or duplicated Noto Sans SC WOFF2 subsets from the pinned package')
-if (!cjkSubsets.length) throw new Error('No Noto Sans SC subsets packaged')
+const hashBuffer = content => createHash('sha256').update(content).digest('hex')
+const cjkSubsets = readdirSync(cjkDir + '/files').filter(p => p.startsWith('noto-sans-sc-') && p.endsWith('.woff2'))
+  .map(p => hashBuffer(readFileSync(join(cjkDir, 'files', p)))).sort()
+const actualCjk = entries.filter(p => p.startsWith('out/renderer/assets/noto-sans-sc-') && p.endsWith('.woff2'))
+  .map(p => hashBuffer(asar.extractFile(archive, p)))
+// Vite inlines small subsets in the generated CSS. Check both layouts by
+// exact font bytes; a filename match alone could accept a stale build.
+const cjkSet = new Set(cjkSubsets)
+const inlinedCjk = entries.filter(p => p.startsWith('out/renderer/assets/') && p.endsWith('.css'))
+  .flatMap(p => [...asar.extractFile(archive, p).toString().matchAll(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g)])
+  .map(m => hashBuffer(Buffer.from(m[1], 'base64'))).filter(hash => cjkSet.has(hash))
+const cjkPacked = [...actualCjk, ...inlinedCjk].sort()
+deepStrictEqual(cjkPacked, cjkSubsets, 'Missing or altered Noto Sans SC WOFF2 subsets from the pinned package')
+if (!cjkPacked.length) throw new Error('No Noto Sans SC subsets packaged')
 const ofl = readFileSync(join(resources, 'licenses/NotoSansSC-OFL.txt'))
 deepStrictEqual(ofl, readFileSync(join(cjkDir, 'LICENSE')))
 match(ofl.toString('utf8'), /SIL OPEN FONT LICENSE Version 1\.1/i)
