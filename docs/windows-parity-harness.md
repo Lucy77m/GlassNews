@@ -44,3 +44,5 @@ python3 scripts/qa/compare-parity.py BASE/report.json CANDIDATE/report.json \
 ```
 
 本门禁逐项输出失败及失败时截图，失败不计通过；CLI 退出码也会失败。比较脚本需要 Pillow。它在脚本/夹具摘要、视口、DPR、locale、主题、视觉密度和字号条件相同且核对截图哈希后，才输出由原始像素得出的红色差异图；原始图不重缩放。差异图标的是 RGB 任一分量变化超过 24 的位置，数值帮助定位，不自动断定好坏。应逐一看标题是否被吃掉、书页字体/行宽/断行是否协调、列表和主栏轴线、焦点/遮挡、滚动与玻璃退化。正式 Windows 图只产并排参考，永不出像素分数。实际字体诊断无法读取时保持空缺，不用 CSS font-family 声明冒充最终选用字体。
+
+附加字体验证：可在 Linux 专用测试进程通过 `FONTCONFIG_FILE` 只保留 DejaVu / Liberation（用 `fc-list :lang=zh-cn` 核对无系统中文字形），再跑 `--font-smoke`。它只测读者进入固定中英混排正文，在 CDP 的正文段落中确认实际字形由应用打包的 Noto Sans SC 与 Inter 提供；不改系统字体、不把该场景算进正常主题跨平台像素比较。
