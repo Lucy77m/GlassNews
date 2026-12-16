@@ -2,15 +2,15 @@
 
 2026-12-16。基线：`main` 于 `3566f9f`（Stage R13 收口，`v0.1.0` 已公开发布）。`package.json` 切入 `0.1.1` 开发态；SQLite 保持 schema v13，工作台备份保持 v4（兼容 v1–v3），`src/mobile/` 冻结，MIT 协议防火墙与 Zero-AI First 不动摇。**零发布保护**：本阶段不执行 `git push`、`git tag`、`gh release create`，不改动远端仓库。
 
-> **当前状态**：Wave 0 进行中。后续每个 Wave 合入前先跑通该波自动化测试与 `typecheck` / `build` 再本地提交。
+> **当前状态**：Wave 0、Wave 1 已完成（Windows 全回归绿）；开始 Wave 2。
 
 ## Wave 进度表
 
 | Wave | 内容 | 状态 | 本地提交 |
 |---|---|---|---|
-| 0 | 账本同步与 `0.1.1` 开发态（AGENTS / SPEC / CURRENT / package.json） | 进行中 | 待记 |
-| 1 | 合入独立 Linux 适配工作线（3 个逻辑提交）+ Windows 全回归 | 排队 | 待记 |
-| 2 | 单源智能代理容错回退 + 全源连通性体检弹窗 + 热榜域名防劫持 | 排队 | 待记 |
+| 0 | 账本同步与 `0.1.1` 开发态（AGENTS / SPEC / CURRENT / package.json） | 已完成 | `83e4141` |
+| 1 | 合入独立 Linux 适配工作线（3 个逻辑提交）+ Windows 全回归 | 已完成 | `a40c305` `6a545e9` `eec808e` `45d31c0` |
+| 2 | 单源智能代理容错回退 + 全源连通性体检弹窗 + 热榜域名防劫持 | 进行中 | 待记 |
 | 3 | 原貌网页 `WebContentsView` 滚屏双语免费对照翻译 + 媒体静音 | 排队 | 待记 |
 | 4 | 中 / 英 / 日 / 韩四语 i18n + 韩语免费直译 + 非中文首启网络引导条 | 排队 | 待记 |
 | 5 | 双通道本地零 Key MCP Server + `glassnews` CLI + Agent Skill 包 | 排队 | 待记 |
@@ -42,3 +42,10 @@
 
 - 公开仓库 `https://github.com/Lucy77m/GlassNews`，注记标签 `v0.1.0` 指向 `57e1bcc`，正式 Release `v0.1.0` 上传 5 个资产（Windows 安装包 / Portable / blockmap / `latest.yml` / `SHA256SUMS.txt`）；CI run `49567777369` 成功。
 - 历史细节（脱敏重写、banner 截图、发布脚本）保留在 git 历史与 `CHANGELOG.md`。
+
+## Wave 1 · 实测记录
+
+- 合入 3 个逻辑提交（通用修复 / Linux 发行与字体 / 文档整合），临时 fetch remote 已删除；`package.json` 保持 `0.1.1`，新增 `desktopName` 与 Linux 脚本。
+- `pnpm install --frozen-lockfile` 通过（新增 `@fontsource-variable/noto-sans-sc@5.3.2`，筛选安装 `install-electron` 二进制可用）。
+- `pnpm typecheck` 通过；`pnpm test` 66 文件 / 538 通过 + 13 平台跳过（共 551），修复 `appImageExecutable` 在 Windows 宿主运行 Linux 夹具时的路径分隔符比较（`45d31c0`）；`pnpm build` 通过。
+- `verify:desktop` 23 项 0 失败；`verify:r7` 8/8；`verify:r9` 8/8；`verify:r10` 14/14；`verify:r11` 35 单测 + Playwright E2E 1 passed；`react-doctor@0.9.23` 0 错误（198 条非错误风格告警，Score 61）。
