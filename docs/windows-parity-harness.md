@@ -46,3 +46,15 @@ python3 scripts/qa/compare-parity.py BASE/report.json CANDIDATE/report.json \
 本门禁逐项输出失败及失败时截图，失败不计通过；CLI 退出码也会失败。比较脚本需要 Pillow。它在脚本/夹具摘要、视口、DPR、locale、主题、视觉密度和字号条件相同且核对截图哈希后，才输出由原始像素得出的红色差异图；原始图不重缩放。差异图标的是 RGB 任一分量变化超过 24 的位置，数值帮助定位，不自动断定好坏。应逐一看标题是否被吃掉、书页字体/行宽/断行是否协调、列表和主栏轴线、焦点/遮挡、滚动与玻璃退化。正式 Windows 图只产并排参考，永不出像素分数。实际字体诊断无法读取时保持空缺，不用 CSS font-family 声明冒充最终选用字体。
 
 附加字体验证：可在 Linux 专用测试进程通过 `FONTCONFIG_FILE` 只保留 DejaVu / Liberation（用 `fc-list :lang=zh-cn` 核对无系统中文字形），再跑 `--font-smoke`。它只测读者进入固定中英混排正文，在 CDP 的正文段落中确认实际字形由应用打包的 Noto Sans SC 与 Inter 提供；不改系统字体、不把该场景算进正常主题跨平台像素比较。
+
+## R3 实测记录（2026-12-16）
+
+- **Linux x64 `.deb`**，源码 `9f5d6c9`。包 SHA-256：`114b4662740370b8685fac6735df0bb19519799c234dde63748fb7b6719c9ebd`；安装后 `app.asar`：`06389fd144d4028b58739abd7259c821d3194b7aa52ea92a62f1a3aafb8d9142`。Debian 13.8/Xvfb，普通用户，Electron 45.7.0，保留 Chromium 沙箱，简中、1440×900、DPR 1、缩放 100%。11 项全部通过，19 张画面、主进程 IPC 和渲染器未捕获异常 0，应用退出 0。
+- 流程实际取固定 RSS、渲染正文、文内查找/收藏、全局正文搜索、收藏列表、GitHub 榜单/README、导入、四纸面及六组设置、研判/复盘页签、可选趋势推演的完整单次模型回环。RSS 回放 2 次、GitHub 榜/README 各 1 次、模拟模型回复 6 次；无公网、无真实模型调用。研判台界面检查不等同于类目里的全部原生与业务验收。
+- 实时热点/纯净正文的窗口轴线一致：导航 220 px、顶栏 44 px，侧栏队列 427 px、主区 793 px。最多 6 个玻璃宿主，没有 WebGL-ready；侧栏、列表与顶栏操作三组着色控件的渐变与阴影可见，测试不计硬件 WebGL2 性能。普通 Debian 档案的混合标题用到了系统 Noto Sans CJK SC 和包内 Inter（CDP 实际字形）。
+- 同一输入与视口，Linux 上重建 v0.1.0 标签与 R3 的左上侧栏胶囊实像素 `(189,7)` 为 `#ffffff → #e1e2e3`；`(189,40)` 为 `#f3f4f6 → #e6e7e9`，旁边的背景 `(134,6)` 保持 `#f3f4f6`。Windows 正式截图的参考值分别是 `#d9d9e0`、`#e7e8e9`、`#f3f4f6`，不能认为 GPU 质感完全一致。
+- 对照重建为 v0.1.0 标签源码在同一 Linux Electron 运行时启动（标注 `v010-tagged-linux`，隔离 `app.asar`：`d3fa1b90709aa3d60e5b910e581ee52163167777de9243854342aadd6a9da07d`），不是已发布的 Windows 二进制。正式 Windows 五张图片另做中文并排图，只展示风格和结构，不混入同素材差异测量。真实 Windows 安装包仍未运行。
+
+- 同素材两边各 **11/11**、19 张画面可对照，标题、主区、列表栏、阅读器主体与弹窗在有测量值时的尺寸与位置变化均为 0 px。以任一 RGB 通道差大于 24 作标注：首屏 0.08%、正文 0.12%、GitHub 0.08%、趋势推演 0.10%；快捷键页 2.9%、高级与诊断页 4.25%。查看两张较大差异图，可见主要变化是 Linux 快捷键帮助、恢复默认按钮及桌面、更新等设置的内容，不是版心移动。这些比例不是画面质量分数。
+- 中文参考并排图由 `scripts/qa/montage-parity.py` 生成；需要 Pillow 和 Noto Sans CJK 的 TTC 文件（不改系统字体）。参数：`--candidate CANDIDATE_DIR --tag-linux TAG_DIR --public-assets V010_ASSETS_DIR --out OUT_DIR`；两张图分别标注真实 Windows 历史图、标签源码 Linux 重建与本轮 Linux 实窗。两组原始 1440×900 截图、测试报告和逐屏差异图保留，展示图未取代原始证据。
+- **没有系统中文字体的实际包**：同一 `.deb` 另外以进程专用 Fontconfig 配置启动，`fc-list :lang=zh-cn` 返回空；热点、报摊、纯净正文和混排字形 4/4。CDP 在标题看到 22 个应用内 Noto Sans SC 汉字字形及 11 个 Inter 字形，在抽样正文段落看到 7 个 Noto Sans SC 与 35 个 Inter 字形，二者皆 `isCustomFont=true`。实际读取的页面字体包含 `Noto Sans SC Variable`。这不是 CSS 声明或资源列表的推断；来宾正常关闭与卸载，未修改用户或系统字体。
