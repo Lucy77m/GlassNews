@@ -6,6 +6,7 @@ import { isSourceProxyMode } from '@/contracts/source-routing'
 import { getPlatformAdapter } from '@/platform'
 import { updateSettings } from '@/settings/store'
 import { CN_ADAPTER_CATALOG, GLOBAL_ADAPTER_CATALOG, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
 
 interface ConnectivityRow {
   key: string
@@ -17,10 +18,10 @@ interface ConnectivityRow {
   routeKey: string
 }
 
-const ROUTE_OPTIONS: Array<{ value: SourceProxyMode; label: string }> = [
-  { value: 'auto', label: '自动' },
-  { value: 'direct', label: '优先直连' },
-  { value: 'proxy', label: '优先代理' },
+const ROUTE_KEYS: Array<{ value: SourceProxyMode; key: 'connectivity.route.auto' | 'connectivity.route.direct' | 'connectivity.route.proxy' }> = [
+  { value: 'auto', key: 'connectivity.route.auto' },
+  { value: 'direct', key: 'connectivity.route.direct' },
+  { value: 'proxy', key: 'connectivity.route.proxy' },
 ]
 
 const ROUTE_LABELS: Record<string, string> = { direct: '直连', proxy: '代理' }
@@ -73,6 +74,7 @@ export function SourceConnectivityDialog({
   onClose: () => void
   onToast: (message: string) => void
 }) {
+  const { t } = useI18n()
   const s = settings.sources
   const adapter = getPlatformAdapter()
   const rows = useMemo(() => buildRows(s), [s])
@@ -171,7 +173,7 @@ export function SourceConnectivityDialog({
           <div className="flex items-center gap-2">
             <Activity size={16} className="text-[var(--accent)]" aria-hidden />
             <h2 id="source-connectivity-heading" className="gn-section-title font-semibold">
-              信源连通性体检与单源路由
+              {t('connectivity.title')}
             </h2>
           </div>
           <button type="button" className="gn-icon-btn size-8" aria-label="关闭连通性体检" onClick={onClose}>
@@ -181,7 +183,7 @@ export function SourceConnectivityDialog({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] px-5 py-2.5">
           <p className="gn-caption text-[var(--ink-muted)]">
-            只读诊断：不改动已保存的信源、已读状态或代理配置；仅传输层故障才会自动切换通路一次。
+            {t('connectivity.desc')}
           </p>
           <EditorialButton
             variant="primary"
@@ -190,7 +192,7 @@ export function SourceConnectivityDialog({
             onClick={() => void testAll()}
             disabled={busyAll || adapter.runtime !== 'electron'}
           >
-            {busyAll ? '正在检测全部信源…' : '检测全部信源（含已停用）'}
+            {busyAll ? t('connectivity.testingAll') : t('connectivity.testAll')}
           </EditorialButton>
         </div>
 
@@ -228,8 +230,8 @@ export function SourceConnectivityDialog({
                     value={route}
                     onChange={(event) => setRoute(row.routeKey, event.target.value as SourceProxyMode)}
                   >
-                    {ROUTE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
+                    {ROUTE_KEYS.map((option) => (
+                      <option key={option.value} value={option.value}>{t(option.key)}</option>
                     ))}
                   </select>
                   <EditorialButton

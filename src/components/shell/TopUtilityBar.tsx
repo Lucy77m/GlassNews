@@ -7,7 +7,8 @@ import {
 } from '@/components/liquid-glass'
 import { MoreActions } from '@/components/common/MoreActions'
 import type { TopicCluster } from '@/contracts/glassnews'
-import { formatRelativeTimeZh } from '@/lib/format'
+import { useI18n } from '@/i18n/useI18n'
+import { VIEW_I18N_KEYS } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { CATEGORY_LABELS, isCustomCategoryKey, type ActiveCategoryKey, type ViewId } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
@@ -38,14 +39,6 @@ type TopUtilityBarProps = {
   onMenuOpenChange?: (open: boolean) => void
 }
 
-const VIEW_TITLES: Record<ViewId, string> = {
-  realtime: '实时热点',
-  channels: '平台与频道',
-  github: 'GitHub 开源',
-  watchlist: '关注与收藏',
-  ai_desk: 'AI 研判台',
-}
-
 export const TopUtilityBar = memo(function TopUtilityBar({
   view,
   cluster,
@@ -70,6 +63,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   hideRailToggle = false,
   onMenuOpenChange,
 }: TopUtilityBarProps) {
+  const { t, formatRelativeTime } = useI18n()
   const adapter = getPlatformAdapter()
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const hasWinControls = Boolean(
@@ -80,13 +74,13 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   const categoryLabel = activeCategoryLabel ?? (isCustomCategoryKey(domainFilter) ? '' : CATEGORY_LABELS[domainFilter])
   const showRailToggle = !settingsOpen && !hideRailToggle
   const leftRail = showRailToggle && view !== 'ai_desk'
-  const railLabel = settingsOpen ? '设置预览栏' : leftRail ? '列表栏' : '右侧栏'
+  const railLabel = settingsOpen ? t('shell.settingsPreviewRail') : leftRail ? t('shell.leftRail') : t('shell.rightRail')
   const RailIcon = leftRail ? PanelLeft : PanelRight
   const toggleShortcutHint = isMac ? '⌘⇧\\' : 'Ctrl+Shift+\\'
-  const toggleActionLabel = `${rightRailCollapsed ? '展开' : '收起'}${railLabel}`
+  const toggleActionLabel = `${t(rightRailCollapsed ? 'shell.expand' : 'shell.collapse')}${railLabel}`
   const hasBilingual = Boolean(cluster && cluster.cnStances.length > 0 && cluster.enStances.length > 0)
 
-  const syncHint = lastSyncedAt ? '上次更新于 ' + formatRelativeTimeZh(lastSyncedAt) : '刷新热点'
+  const syncHint = lastSyncedAt ? t('shell.lastSynced', { time: formatRelativeTime(lastSyncedAt) }) : t('shell.refreshHint')
 
   const railToggleControl = (
     <GlassButtonGroup aria-label="栏位显示控制" tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag gn-tinted-capsule">
@@ -119,7 +113,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
       <div className="gn-caption flex min-w-0 flex-1 items-center gap-2 text-[var(--ink-subtle)]">
         {settingsOpen ? (
           <>
-            <span className="shrink-0 font-semibold text-[var(--ink)]">设置</span>
+            <span className="shrink-0 font-semibold text-[var(--ink)]">{t('shell.settings')}</span>
             <span aria-hidden className="text-[var(--rule-strong)]">
               /
             </span>
@@ -127,15 +121,15 @@ export const TopUtilityBar = memo(function TopUtilityBar({
           </>
         ) : (
           <>
-            <span className="shrink-0 font-semibold text-[var(--ink)]">{VIEW_TITLES[view]}</span>
+            <span className="shrink-0 font-semibold text-[var(--ink)]">{t(VIEW_I18N_KEYS[view])}</span>
             {leftRail && railToggleControl}
             {contextLabel ? <span className="truncate">/ {contextLabel}</span> : null}
             {view === 'realtime' && domainFilter !== 'all' && (
               <button
                 type="button"
                 onClick={onResetDomain}
-                aria-label={`清除分类筛选：${categoryLabel}`}
-                title={`清除分类筛选：${categoryLabel}`}
+                aria-label={t('shell.clearFilter', { label: categoryLabel })}
+                title={t('shell.clearFilter', { label: categoryLabel })}
                 className="app-no-drag gn-meta inline-flex min-h-6 min-w-0 max-w-[20ch] cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
               >
                 <span className="truncate">{categoryLabel}</span>
@@ -146,12 +140,12 @@ export const TopUtilityBar = memo(function TopUtilityBar({
               <button
                 type="button"
                 onClick={onExitFocusMode}
-                aria-label="退出专注阅读模式"
-                title={`退出专注阅读 (${isMac ? '⌘⇧F' : 'Ctrl+Shift+F'} 或 Esc)`}
+                aria-label={t('shell.exitFocusAria')}
+                title={t('shell.exitFocusTitle', { shortcut: isMac ? '⌘⇧F' : 'Ctrl+Shift+F' })}
                 className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
               >
                 <Minimize2 size={11} aria-hidden />
-                <span>专注阅读 · 退出</span>
+                <span>{t('shell.exitFocus')}</span>
               </button>
             )}
           </>
@@ -185,9 +179,9 @@ export const TopUtilityBar = memo(function TopUtilityBar({
           )}
           {onSyncAll && (
             <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint}
-              aria-label="立即刷新全网实时热点">
+              aria-label={t('shell.refreshHint')}>
               <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
-              <span className="max-[940px]:sr-only">{syncing ? '刷新中' : '刷新热点'}</span>
+              <span className="max-[940px]:sr-only">{syncing ? '…' : t('shell.refreshHint')}</span>
             </GlassButtonGroupItem>
           )}
           {!settingsOpen && hasBilingual && (view === 'realtime' || view === 'ai_desk') && (

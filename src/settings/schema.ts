@@ -9,6 +9,7 @@ import type {
 import type { CategoryFilter, ViewId } from '@/lib/workspace-filters'
 import type { PaperThemeId } from '@/styles/palette'
 import type { SourceProxyMode } from '@/contracts/source-routing'
+import type { LanguagePreference } from '@/i18n/types'
 
 export type { PaperThemeId } from '@/styles/palette'
 
@@ -139,6 +140,8 @@ export type DesktopSettingsV1 = SettingsV1<'heat' | 'latest' | 'gap'>
 export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'gap'> {
   version: 1
   appearance: {
+    /** 界面语言偏好：system 跟随系统，或显式锁定 zh-CN / en-US / ja-JP / ko-KR。 */
+    language?: LanguagePreference
     paperTheme: PaperThemeId
     sansFont: 'inter' | 'system-sans'
     serifFont: 'newsreader' | 'system-serif' | 'same-as-sans'

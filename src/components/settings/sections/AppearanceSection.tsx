@@ -5,6 +5,9 @@ import { READING_PRESETS, type DesktopSettingsV1 as SettingsV1 } from '@/setting
 import { updateSettings } from '@/settings/store'
 import { getPaperTheme } from '@/styles/palette'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { useI18n } from '@/i18n/useI18n'
+import type { I18nKey } from '@/i18n'
+import type { LanguagePreference } from '@/i18n/types'
 import { FontScaleRuler } from '../controls/FontScaleRuler'
 import { PaperSwatchBook } from '../controls/PaperSwatchBook'
 import { SegmentedControl } from '../controls/SegmentedControl'
@@ -15,7 +18,10 @@ type AppearanceSectionProps = {
   onPreviewChange: (override: Partial<SettingsV1['appearance']> | null) => void
 }
 
+const LANGUAGE_PREFS: LanguagePreference[] = ['system', 'zh-CN', 'en-US', 'ja-JP', 'ko-KR']
+
 export function AppearanceSection({ settings, onPreviewChange }: AppearanceSectionProps) {
+  const { t } = useI18n()
   const a = settings.appearance
   const d = DEFAULT_SETTINGS.appearance
   const activePreset = detectActivePreset(a)
@@ -232,6 +238,23 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
         </h2>
 
         <div>
+          <SettingRow
+            label={t('appearance.language')}
+            description={t('appearance.languageDesc')}
+            modified={(a.language ?? 'system') !== (d.language ?? 'system')}
+            onReset={() => patchAppearance({ language: d.language ?? 'system' })}
+          >
+            <select
+              aria-label={t('appearance.languageAria')}
+              className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-2 text-[13px]"
+              value={a.language ?? 'system'}
+              onChange={(event) => patchAppearance({ language: event.target.value as LanguagePreference })}
+            >
+              {LANGUAGE_PREFS.map((pref) => (
+                <option key={pref} value={pref}>{t(`language.${pref}` as I18nKey)}</option>
+              ))}
+            </select>
+          </SettingRow>
           <SettingRow
             label="条目密度"
             description="仅调整列表与段落间距，保持整体布局比例不变。"

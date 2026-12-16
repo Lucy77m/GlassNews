@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { Sidebar } from './Sidebar'
 import { TopUtilityBar } from './TopUtilityBar'
 import { WindowControls } from './WindowControls'
+import { LocaleNetworkNotice } from './LocaleNetworkNotice'
 
 type AppShellProps = {
   view: ViewId
@@ -202,6 +203,7 @@ export function AppShell({
 
         <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <div ref={topBarWrapRef} className="relative z-20 shrink-0">
+            <LocaleNetworkNotice networkMode={networkMode} onSwitchToGlobal={onToggleNetworkMode} />
             <TopUtilityBar
               view={view}
               cluster={cluster}

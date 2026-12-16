@@ -1284,6 +1284,30 @@ html[data-motion='off'] *::after {
 }
 
 @layer gn-components {
+  /* Japanese / Korean locale font fallback stacks stay inside gn-components and
+     preserve Inter + editorial serif hierarchy on the light mineral paper. */
+  html[lang='ja-JP'] {
+    --font-sans: 'Inter', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', 'Noto Sans CJK JP', 'Noto Sans SC Variable', sans-serif;
+    --font-editorial: 'Newsreader', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP', Georgia, serif;
+  }
+
+  html[lang='ko-KR'] {
+    --font-sans: 'Inter', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', 'Noto Sans SC Variable', sans-serif;
+    --font-editorial: 'Newsreader', 'AppleMyungjo', 'Noto Serif KR', 'Noto Serif CJK KR', Georgia, serif;
+  }
+
+  html[lang='ja-JP'][data-desktop-os='linux'],
+  html[lang='ja-JP'][data-font-sans='system-sans'] {
+    --font-sans: 'Inter', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', 'Noto Sans JP', 'Noto Sans SC Variable', sans-serif;
+  }
+
+  html[lang='ko-KR'][data-desktop-os='linux'],
+  html[lang='ko-KR'][data-font-sans='system-sans'] {
+    --font-sans: 'Inter', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', 'Noto Sans SC Variable', sans-serif;
+  }
+}
+
+@layer gn-components {
   /* R6 · 二级标签筛选条的溢出滑轨与手势（零 WebGL 玻璃，纯纸面细线） */
   .gn-subfilter-arrow {
     display: inline-flex;
@@ -2069,3 +2093,4 @@ html[data-motion='off'] *::after {
     outline: none;
   }
 }
+

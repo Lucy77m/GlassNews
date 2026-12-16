@@ -2,6 +2,8 @@ import { app, Menu, nativeImage, Tray, type BrowserWindow } from 'electron'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { mainT } from './i18n-main'
+import { readStoredSettings } from './settings-service'
 
 export interface TrayServiceCallbacks {
   onShowMainWindow: () => void
@@ -148,28 +150,34 @@ export async function createTrayService(options: {
 
 function attachTrayMenu(tray: Tray, callbacks: TrayServiceCallbacks): void {
   tray.setToolTip('GlassNews')
+  let settings: unknown
+  try {
+    settings = readStoredSettings()
+  } catch {
+    settings = undefined
+  }
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: '显示 GlassNews',
+      label: mainT('tray.show', settings),
       click: callbacks.onShowMainWindow,
     },
     { type: 'separator' },
     {
-      label: '立即刷新热点',
+      label: mainT('tray.refresh', settings),
       click: callbacks.onRefreshNow,
     },
     {
-      label: '全局快速导入',
+      label: mainT('tray.capture', settings),
       click: callbacks.onOpenQuickCapture,
     },
     {
-      label: '检查更新',
+      label: mainT('tray.checkUpdates', settings),
       click: callbacks.onCheckForUpdates,
     },
     { type: 'separator' },
     {
-      label: '退出 GlassNews',
+      label: mainT('tray.quit', settings),
       click: callbacks.onQuit,
     },
   ])

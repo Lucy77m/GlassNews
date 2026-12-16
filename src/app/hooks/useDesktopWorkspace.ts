@@ -1,4 +1,6 @@
 import {useTopicHistory} from './useTopicHistory'
+import { useI18n } from '@/i18n/useI18n'
+import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
 import type { CustomTopicRule } from '@/settings/schema'
@@ -30,6 +32,7 @@ import { useGlobalShortcuts } from './useGlobalShortcuts'
 const EMPTY_SAVED_ARTICLES: NonNullable<ReturnType<typeof useWorkspace>['workspace']['savedArticles']> = []
 
 export function useDesktopWorkspace(isCaptureWindow: boolean) {
+  const { t } = useI18n()
   const readState = useReadState()
   const {
     settings,
@@ -468,8 +471,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   } = useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, workspace, workspaceHydrated, setAiDeskTab, setDomainFilter, domainFilter, setSelectedClusterId, setQuickCaptureOpen, backendClusters, refreshBackendState, ensureBackendCluster, activeCluster, effectiveTrackings, resolveEffectiveCluster, navigateView, openTranslationSettings })
   useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskTab, topicEditor, focusMode, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, setDrawer, setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, setBriefingOpen, setLedgerQueueFilter, setLedgerQueueToken, filteredClusters, activeCluster, hasAnyOverlay, exitFocusMode, toggleFocusMode, navigateView, toggleWorkspaceRightRail, toggleSidebar, handleCaptureSubmit })
 
-  const settingsSectionLabel =
-    SETTINGS_SECTIONS.find((s) => s.id === settingsSection)?.label ?? '版面与排版'
+  const settingsSectionLabel = t(SETTINGS_SECTION_I18N_KEYS[settingsSection])
 
   const handleExportRecoveryReport = useCallback(() => {
     const report = [

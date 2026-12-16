@@ -28,6 +28,8 @@ import { cn } from '@/lib/utils'
 import { GlassNewsMark } from './GlassNewsMark'
 import { getPlatformAdapter } from '@/platform'
 import { useAppUpdater } from '@/lib/use-app-updater'
+import { useI18n } from '@/i18n/useI18n'
+import { VIEW_I18N_KEYS } from '@/i18n'
 
 export type { CategoryFilter, ViewId } from '@/lib/workspace-filters'
 
@@ -156,6 +158,7 @@ export const Sidebar = memo(function Sidebar({
   syncing = false,
   probe,
 }: SidebarProps) {
+  const { t } = useI18n()
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const { hasUpdateBadge } = useAppUpdater()
   const enabledAdapters = adapterStatuses.filter((item) => item.enabled)
@@ -191,7 +194,6 @@ export const Sidebar = memo(function Sidebar({
 
   const renderNavButton = ({
     id,
-    label,
     shortcut,
     Icon,
   }: {
@@ -200,6 +202,7 @@ export const Sidebar = memo(function Sidebar({
     shortcut: string
     Icon: typeof Flame
   }) => {
+    const label = t(VIEW_I18N_KEYS[id])
     const active = !settingsOpen && view === id
     const badgeCount =
       id === 'watchlist'
@@ -437,7 +440,7 @@ export const Sidebar = memo(function Sidebar({
                 collapsed ? 'max-w-0 opacity-0' : 'max-w-[90px] opacity-100',
               )}
             >
-              设置
+              {t('shell.settings')}
             </span>
           </span>
           {!collapsed && (

@@ -16,6 +16,7 @@ import { CustomRssAndToolsPanel } from './sources/CustomRssAndToolsPanel'
 import { RssPresetPanel } from './sources/RssPresetPanel'
 import { SourceHealthCheckupPanel, useSourceHealth } from './sources/SourceHealthCheckupPanel'
 import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
+import { useI18n } from '@/i18n/useI18n'
 
 type PresetTargetField = 'cnRssPresets' | 'globalRssPresets'
 const EMPTY_ADAPTERS: SourceAdapterStatus[] = []
@@ -46,6 +47,7 @@ export function SourcesSection({
   onToast: (message: string) => void
   onRefresh?: () => Promise<unknown>
 }) {
+  const { t } = useI18n()
   const s = settings.sources
   const [category, setCategory] = useState<TopicCategory>('all')
   const [connectivityOpen, setConnectivityOpen] = useState(false)
@@ -203,7 +205,7 @@ export function SourcesSection({
       <div className="flex justify-end">
         <EditorialButton variant="secondary" size="sm" icon={<Activity size={13} />}
           onClick={() => setConnectivityOpen(true)} disabled={!canProbe}>
-          连通性体检与单源路由
+          {t('connectivity.open')}
         </EditorialButton>
       </div>
       {connectivityOpen && (

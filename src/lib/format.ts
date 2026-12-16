@@ -1,6 +1,7 @@
 import type { CapsuleStatus, SourceItem } from '@/contracts/glassnews'
 import { getPlatformAdapter } from '@/platform'
 import { PALETTE } from '@/styles/palette'
+import { formatRelativeTime as formatI18nRelativeTime, type UiLocale } from '@/i18n'
 
 export type PlatformStyleMeta = {
   label: string
@@ -204,6 +205,11 @@ export function formatRelativeTimeZh(isoDate: string): string {
   if (hours < 24) return `${hours} 小时前`
   const days = Math.round(hours / 24)
   return `${days} 天前`
+}
+
+/** 本地化相对时间：按当前界面语言输出「n 分钟前 / n min ago / n 分前 / n분 전」。 */
+export function formatRelativeTime(isoDate: string, locale: UiLocale = 'zh-CN'): string {
+  return formatI18nRelativeTime(isoDate, locale)
 }
 
 export function formatEditionDateZh(date = new Date()): string {

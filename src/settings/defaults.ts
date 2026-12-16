@@ -3,6 +3,7 @@ import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { normalizeCategoryFilter, normalizeViewId } from '@/lib/workspace-filters'
 import { resolvePaperThemeId } from '@/styles/palette'
 import type { SourceProxyMode } from '@/contracts/source-routing'
+import { isLanguagePreference } from '@/i18n/types'
 import {
   ALL_ADAPTER_CATALOG,
   DEFAULT_CAPTURE_SHORTCUT,
@@ -82,6 +83,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
   version: 1,
   navigation: sanitizeNavigationSettings(undefined),
   appearance: {
+    language: 'system',
     paperTheme: 'studio-white',
     sansFont: 'inter',
     serifFont: 'same-as-sans',
@@ -605,6 +607,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
     version: 1,
     navigation,
     appearance: {
+      language: isLanguagePreference(app.language) ? app.language : DEFAULT_SETTINGS.appearance.language,
       paperTheme: resolvePaperThemeId(app.paperTheme),
       sansFont: pickOne(app.sansFont, ['inter', 'system-sans'] as const, DEFAULT_SETTINGS.appearance.sansFont),
       serifFont: pickOne(

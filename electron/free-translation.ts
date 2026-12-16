@@ -54,7 +54,7 @@ function resolveFetch(targetUrl: string, fetchImpl?: FetchLike): FetchLike {
   return getBackendFetch(targetUrl)
 }
 
-function mapMicrosoftTargetLang(targetLang: TranslationTargetLang): string {
+export function mapMicrosoftTargetLang(targetLang: TranslationTargetLang): string {
   switch (targetLang) {
     case 'zh-CN':
       return 'zh-Hans'
@@ -84,7 +84,7 @@ function mapMicrosoftSourceLang(hint?: string): string | undefined {
   }
 }
 
-function mapGoogleTargetLang(targetLang: TranslationTargetLang): string {
+export function mapGoogleTargetLang(targetLang: TranslationTargetLang): string {
   switch (targetLang) {
     case 'zh-CN':
       return 'zh-CN'

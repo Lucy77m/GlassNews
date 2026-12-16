@@ -10,6 +10,8 @@ import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { cn } from '@/lib/utils'
 import type { PlatformStorageBackend } from '@/platform'
 import { SETTINGS_SECTIONS, type SettingsSectionId, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
+import { useI18n } from '@/i18n/useI18n'
 import { type CredentialSummaryView, resetSection, useSettingsSaveStatus } from '@/settings/store'
 import { SettingsInspector } from './inspector/SettingsInspector'
 import { AppearanceSection } from './sections/AppearanceSection'
@@ -72,6 +74,7 @@ export function SettingsOverlay({
   syncStatuses,
   adapterStatuses,
 }: SettingsOverlayProps) {
+  const { t } = useI18n()
   const { saveStatus, saveError } = useSettingsSaveStatus()
   const [previewAppearance, setPreviewAppearance] = useState<
     Partial<SettingsV1['appearance']> | null
@@ -103,8 +106,7 @@ export function SettingsOverlay({
     return () => ro.disconnect()
   }, [section, rightRailCollapsed])
 
-  const currentSectionLabel =
-    SETTINGS_SECTIONS.find((item) => item.id === section)?.label ?? '版面与排版'
+  const currentSectionLabel = t(SETTINGS_SECTION_I18N_KEYS[section])
   const credentialCount = Object.values(credentials).filter((c) => c.configured).length
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -181,7 +183,7 @@ export function SettingsOverlay({
                           : 'font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]',
                       )}
                     >
-                      <span>{item.label}</span>
+                      <span>{t(SETTINGS_SECTION_I18N_KEYS[item.id])}</span>
                       {modified && (
                         <span
                           aria-label="已自定义"
