@@ -263,6 +263,12 @@ interface GlassNewsDesktopApi {
   ) => Promise<import('./contracts/swarm').SwarmFailedInterviewUsage[]>
   swarmClearInterviews?: (runId: string, cohortId?: string) => Promise<boolean>
   onSwarmEvent?: (callback: (event: import('./contracts/swarm').SwarmProgressEvent) => void) => () => void
+  automationListRuleMatches?: (request?: { ruleId?: string; limit?: number }) => Promise<Array<{ ruleId: string; entityKind: string; entityId: string; matchedAt: string; actions: string[] }>>
+  automationSaveWebhookSecret?: (channelId: string, payload: { url: string; signingSecret?: string; authHeader?: string }) => Promise<{ ok: boolean; maskedEndpoint?: string; error?: string }>
+  automationDeleteWebhookSecret?: (channelId: string) => Promise<{ ok: boolean }>
+  automationTestWebhook?: (channelId: string) => Promise<{ ok: boolean; status?: string; httpStatus?: number; error?: string }>
+  automationListDeliveries?: (limit?: number) => Promise<import('./contracts/automation').WebhookDeliveryRecord[]>
+  automationRunRulesNow?: () => Promise<{ ok: boolean; newMatchCount: number; matchedRuleIds: string[]; matchedTopicIds: string[] }>
 }
 
 interface Window {

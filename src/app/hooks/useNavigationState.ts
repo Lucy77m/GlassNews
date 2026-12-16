@@ -1,6 +1,7 @@
 import { customCategoryKey } from '@/lib/category-preferences'
 import { reorderPinnedChannels, seedPinnedChannels, togglePinnedChannel, type ChannelEntry, type NewsstandFilter } from '@/lib/channel-directory'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ruleSidebarTopics } from '@/lib/automation-channels'
 import type { Platform } from '@/contracts/glassnews'
 import { useHighlightsCount } from '@/lib/use-article-highlights'
 import { normalizeCategoryFilter, normalizeViewId, type AiDeskTab, type ActiveCategoryKey, isCustomCategoryKey, type ViewId } from '@/lib/workspace-filters'
@@ -68,7 +69,12 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
   const [selectedCategory, setDomainFilter] = useState<ActiveCategoryKey>(() =>
     resolveInitialCategory(settings),
   )
-  const customTopics = settings.navigation.customTopics
+  const baseCustomTopics = settings.navigation.customTopics
+  const customTopics = useMemo(() => {
+    const dynamicRuleTopics = ruleSidebarTopics(settings.automation)
+      .filter((rule) => !baseCustomTopics.some((item) => item.id === rule.id))
+    return [...baseCustomTopics, ...dynamicRuleTopics]
+  }, [baseCustomTopics, settings.automation])
   const activeCustomTopic = customTopics.find((rule) => rule.promotedToSidebar && customCategoryKey(rule.id) === selectedCategory)
   const domainFilter = isCustomCategoryKey(selectedCategory) && !activeCustomTopic ? 'all' : selectedCategory
   useEffect(() => {

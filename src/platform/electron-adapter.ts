@@ -669,6 +669,27 @@ export function createElectronPlatformAdapter(
         if (!desktopApi.mcpGetClientConfig) return { ok: false, error: '当前运行环境不支持本地 Agent 与 MCP' }
         return desktopApi.mcpGetClientConfig(kind)
       },
+      automationListRuleMatches(request) {
+        return desktopApi.automationListRuleMatches?.(request) ?? Promise.resolve([])
+      },
+      automationSaveWebhookSecret(channelId, payload) {
+        return desktopApi.automationSaveWebhookSecret?.(channelId, payload) ??
+          Promise.resolve({ ok: false, error: '当前运行环境不支持推送凭据存储' })
+      },
+      automationDeleteWebhookSecret(channelId) {
+        return desktopApi.automationDeleteWebhookSecret?.(channelId) ?? Promise.resolve({ ok: false })
+      },
+      automationTestWebhook(channelId) {
+        return desktopApi.automationTestWebhook?.(channelId) ??
+          Promise.resolve({ ok: false, error: '当前运行环境不支持测试推送' })
+      },
+      automationListDeliveries(limit) {
+        return desktopApi.automationListDeliveries?.(limit) ?? Promise.resolve([])
+      },
+      automationRunRulesNow() {
+        return desktopApi.automationRunRulesNow?.() ??
+          Promise.resolve({ ok: false, newMatchCount: 0, matchedRuleIds: [], matchedTopicIds: [] })
+      },
       async getRuntimeCapabilities() {
         if (desktopApi.getRuntimeCapabilities) {
           return desktopApi.getRuntimeCapabilities()

@@ -69,6 +69,7 @@ export const koKR: Messages = {
   'engine.free-direct': '무료 번역',
   'engine.byok-llm': 'AI 번역',
   'engine.deepl': 'DeepL',
+  'section.automation': '규칙 및 푸시',
   'section.agent': 'Agent 및 MCP',
   'agent.title': '로컬 Agent 및 MCP (키 없음 · 로컬 루프백 전용)',
   'agent.desc': '로컬 AI Agent에 GlassNews 데이터와 작업대를 제공합니다. 읽기 도구는 API 키 없이 사용 가능하며, 쓰기와 AI 실행은 기본 꺼짐 상태이고 사용자 확인이 필요합니다. 토큰은 OS 키체인에만 암호화 저장되며 설정, 로그, 백업에 기록되지 않습니다.',

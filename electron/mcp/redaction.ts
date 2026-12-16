@@ -1,9 +1,24 @@
 const SECRET_KEY_PATTERN = /secret|apikey|api_key|token|authorization|cookie|password|passwd|credential|githubpat|github_pat|(^|[^a-z])pat($|[^a-z])/i
 const SAFE_METRIC_KEYS = new Set(['tokenBudget', 'tokensUsed', 'usageEstimated'])
 
+const WEBHOOK_URL_PATTERNS: RegExp[] = [
+  /https?:\/\/open\.(?:feishu|larksuite)\.(?:cn|com)\/open-apis\/bot\/v2\/hook\/[A-Za-z0-9-]+/gi,
+  /https?:\/\/oapi\.dingtalk\.com\/robot\/send\?[^\s"'<>]+/gi,
+  /https?:\/\/qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?[^\s"'<>]+/gi,
+  /https?:\/\/api\.telegram\.org\/bot\d+:[A-Za-z0-9_-]+[^\s"'<>]*/gi,
+  /https?:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/gi,
+  /https?:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/]+/gi,
+  /https?:\/\/api\.day\.app\/[A-Za-z0-9_-]+/gi,
+  /https?:\/\/ntfy\.sh\/[A-Za-z0-9_/-]+/gi,
+]
+
 export function redactSensitiveText(input: string): string {
   let out = String(input ?? '')
   if (!out) return out
+  for (const pattern of WEBHOOK_URL_PATTERNS) {
+    out = out.replace(pattern, '[REDACTED_WEBHOOK_URL]')
+  }
+  out = out.replace(/\bwebhook-secret:[A-Za-z0-9_-]+\b/gi, 'webhook-secret:••••')
   out = out.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer ••••')
   out = out.replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{10,}\b/gi, '••••')
   out = out.replace(/\bgithub_pat_[A-Za-z0-9_]{10,}\b/gi, '••••')

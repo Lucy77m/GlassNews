@@ -67,6 +67,7 @@ export const zhCN = {
   'engine.free-direct': '免费直译',
   'engine.byok-llm': 'AI 精译',
   'engine.deepl': 'DeepL',
+  'section.automation': '规则与推送',
   'section.agent': 'Agent 与 MCP',
   'agent.title': '本地 Agent 与 MCP（零 Key · 仅本机回环）',
   'agent.desc': '向本机 AI Agent 开放 GlassNews 本地数据与工作台。只读工具零 Key 开箱可用；写操作与 AI 执行默认关闭且需用户确认。令牌仅经系统密钥环加密保存，不写入设置、日志或备份。',

@@ -100,6 +100,14 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   mcpSetConfig: (patch: unknown) => ipcRenderer.invoke('mcp:set-config', patch),
   mcpRotateToken: () => ipcRenderer.invoke('mcp:rotate-token'),
   mcpGetClientConfig: (kind: string) => ipcRenderer.invoke('mcp:get-client-config', kind),
+  automationListRuleMatches: (request?: unknown) => ipcRenderer.invoke('automation:list-rule-matches', request),
+  automationSaveWebhookSecret: (channelId: string, payload: unknown) =>
+    ipcRenderer.invoke('automation:save-webhook-secret', channelId, payload),
+  automationDeleteWebhookSecret: (channelId: string) =>
+    ipcRenderer.invoke('automation:delete-webhook-secret', channelId),
+  automationTestWebhook: (channelId: string) => ipcRenderer.invoke('automation:test-webhook', channelId),
+  automationListDeliveries: (limit?: number) => ipcRenderer.invoke('automation:list-deliveries', limit),
+  automationRunRulesNow: () => ipcRenderer.invoke('automation:run-rules-now'),
   backendReclusterRecent: (options: unknown) => ipcRenderer.invoke('backend:recluster-recent', options),
   readerWebOpen: (url: string, bounds: unknown) =>
     ipcRenderer.invoke('reader-web:open', { url, bounds }),

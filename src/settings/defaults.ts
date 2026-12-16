@@ -3,6 +3,7 @@ import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { normalizeCategoryFilter, normalizeViewId } from '@/lib/workspace-filters'
 import { resolvePaperThemeId } from '@/styles/palette'
 import type { SourceProxyMode } from '@/contracts/source-routing'
+import { sanitizeAutomationSettings } from '@/contracts/automation-settings'
 import { isLanguagePreference } from '@/i18n/types'
 import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
 import {
@@ -89,6 +90,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     allowWrites: false,
     allowAiExecution: false,
   },
+  automation: { rules: [], webhooks: [] },
   appearance: {
     language: 'system',
     paperTheme: 'studio-white',
@@ -618,10 +620,12 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       : DEFAULT_SETTINGS.export.filenameTemplate
 
   const navigation = sanitizeNavigationSettings(root.navigation)
+  const automation = sanitizeAutomationSettings(root.automation)
   return {
     version: 1,
     navigation,
     agentApi,
+    automation,
     appearance: {
       language: isLanguagePreference(app.language) ? app.language : DEFAULT_SETTINGS.appearance.language,
       paperTheme: resolvePaperThemeId(app.paperTheme),

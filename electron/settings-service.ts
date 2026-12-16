@@ -5,6 +5,85 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync,
 import { dirname, join } from 'node:path'
 import { getBackendFetch } from './backend/net-client'
 import { readProviderErrorDetail } from './backend/provider'
+import { validateWebhookEndpointUrl } from './backend/webhook-url'
+import type { WebhookSecretPayload } from '../src/contracts/automation'
+
+export const WEBHOOK_SECRET_PREFIX = 'webhook-secret:'
+
+function isProtectedVaultKey(providerId: string): boolean {
+  return providerId === 'local-agent-token' || providerId.startsWith(WEBHOOK_SECRET_PREFIX)
+}
+
+export function maskWebhookUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl.trim())
+    return `${parsed.protocol}//${parsed.host}/…****`
+  } catch {
+    return '••••'
+  }
+}
+
+export function readWebhookSecret(channelId: string): WebhookSecretPayload | null {
+  const cleanId = channelId.trim()
+  if (!cleanId) return null
+  const raw = readDecryptedCredential(`${WEBHOOK_SECRET_PREFIX}${cleanId}`)
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Partial<WebhookSecretPayload>
+    if (!parsed || typeof parsed.url !== 'string' || !parsed.url.trim()) return null
+    return {
+      url: parsed.url.trim(),
+      ...(typeof parsed.signingSecret === 'string' && parsed.signingSecret.trim() ? { signingSecret: parsed.signingSecret.trim() } : {}),
+      ...(typeof parsed.authHeader === 'string' && parsed.authHeader.trim() ? { authHeader: parsed.authHeader.trim() } : {}),
+    }
+  } catch {
+    return null
+  }
+}
+
+export function saveWebhookSecret(
+  channelId: string,
+  payload: WebhookSecretPayload,
+): { ok: true; maskedEndpoint: string } | { ok: false; error: string } {
+  const cleanId = channelId.trim()
+  if (!cleanId || !/^[A-Za-z0-9_-]{1,80}$/.test(cleanId)) return { ok: false, error: '无效的推送渠道标识' }
+  const validation = validateWebhookEndpointUrl(payload?.url ?? '')
+  if (!validation.ok) return { ok: false, error: validation.error }
+  if (!hasSecureStorage()) {
+    return {
+      ok: false,
+      error: process.platform === 'linux'
+        ? '请先启用并解锁系统密钥环（Secret Service 或 KWallet），再保存 Webhook 凭据。'
+        : '当前系统暂不支持钥匙串加密存储',
+    }
+  }
+  const vault = readVault()
+  if (!vault) return { ok: false, error: '无法解锁已有密钥库，请检查系统钥匙串后重试。原文件未修改。' }
+  const normalized: WebhookSecretPayload = {
+    url: validation.url.toString(),
+    ...(typeof payload.signingSecret === 'string' && payload.signingSecret.trim() ? { signingSecret: payload.signingSecret.trim() } : {}),
+    ...(typeof payload.authHeader === 'string' && payload.authHeader.trim() ? { authHeader: payload.authHeader.trim() } : {}),
+  }
+  const updatedAt = new Date().toISOString()
+  const maskedEndpoint = maskWebhookUrl(normalized.url)
+  vault.entries[`${WEBHOOK_SECRET_PREFIX}${cleanId}`] = {
+    secret: JSON.stringify(normalized),
+    masked: maskedEndpoint,
+    updatedAt,
+  }
+  try {
+    writeVault(vault)
+  } catch {
+    return { ok: false, error: 'Webhook 凭据加密或写入失败，请检查系统钥匙串和数据目录。' }
+  }
+  return { ok: true, maskedEndpoint }
+}
+
+export function deleteWebhookSecret(channelId: string): { ok: boolean } {
+  const cleanId = channelId.trim()
+  if (!cleanId) return { ok: false }
+  return deleteCredential(`${WEBHOOK_SECRET_PREFIX}${cleanId}`)
+}
 
 export type CredentialSummary = {
   configured: boolean
@@ -191,8 +270,8 @@ export function listCredentialSummaries(): CredentialSummaryMap {
   if (!vault) return {}
   const result: CredentialSummaryMap = {}
   for (const [providerId, entry] of Object.entries(vault.entries)) {
-    // Agent MCP Bearer Token lives in the same safeStorage vault but is never listed as a model credential.
-    if (providerId === 'local-agent-token') continue
+    // Agent MCP Bearer Token 与 Webhook 凭据共存于同一 safeStorage 密钥库，但绝不作为模型凭据列出。
+    if (isProtectedVaultKey(providerId)) continue
     if (!entry || typeof entry.masked !== 'string') continue
     result[providerId] = {
       configured: true,
@@ -286,13 +365,24 @@ function credentialVaultPresent(): boolean {
 }
 
 export function clearAllCredentialsVault(): { ok: boolean } {
-  // An explicitly confirmed full reset is also the recovery path for a lost
-  // keyring. It must not try to decrypt the old vault or follow a symlink.
+  // 显式清理模型 / DeepL / GitHub PAT 凭据，但绝不误删 local-agent-token 与 webhook-secret:*。
   try {
     const path = getCredentialsPath()
     const stat = lstatSync(path, { throwIfNoEntry: false })
     if (!stat) return { ok: true }
     if (!stat.isFile()) return { ok: false }
+    const vault = readVault()
+    if (vault) {
+      let changed = false
+      for (const key of Object.keys(vault.entries)) {
+        if (isProtectedVaultKey(key)) continue
+        delete vault.entries[key]
+        changed = true
+      }
+      if (changed) writeVault(vault)
+      return { ok: true }
+    }
+    // 密钥库不可解密（钥匙串丢失/锁定）时保留原有整库清除恢复路径。
     unlinkSync(path)
     return { ok: true }
   } catch {

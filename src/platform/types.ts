@@ -195,6 +195,12 @@ export interface GlassNewsDesktopBridge {
   mcpSetConfig?: (patch: AgentApiSettings) => Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
   mcpRotateToken?: () => Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
   mcpGetClientConfig?: (kind: AgentClientKind) => Promise<{ ok: boolean; kind?: AgentClientKind; text?: string; error?: string }>
+  automationListRuleMatches?: (request?: { ruleId?: string; limit?: number }) => Promise<Array<{ ruleId: string; entityKind: string; entityId: string; matchedAt: string; actions: string[] }>>
+  automationSaveWebhookSecret?: (channelId: string, payload: { url: string; signingSecret?: string; authHeader?: string }) => Promise<{ ok: boolean; maskedEndpoint?: string; error?: string }>
+  automationDeleteWebhookSecret?: (channelId: string) => Promise<{ ok: boolean }>
+  automationTestWebhook?: (channelId: string) => Promise<{ ok: boolean; status?: string; httpStatus?: number; error?: string }>
+  automationListDeliveries?: (limit?: number) => Promise<import('../contracts/automation').WebhookDeliveryRecord[]>
+  automationRunRulesNow?: () => Promise<{ ok: boolean; newMatchCount: number; matchedRuleIds: string[]; matchedTopicIds: string[] }>
   backendReclusterRecent?: (options: ReclusterRecentOptions) => Promise<ReclusterRecentResult>
   readerWebOpen?: (url: string, bounds: ReaderWebBounds) => Promise<ReaderWebState>
   readerWebSetBounds?: (bounds: ReaderWebBounds) => Promise<boolean>
@@ -425,6 +431,12 @@ export interface PlatformAdapter {
     mcpSetConfig?(patch: AgentApiSettings): Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
     mcpRotateToken?(): Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
     mcpGetClientConfig?(kind: AgentClientKind): Promise<{ ok: boolean; kind?: AgentClientKind; text?: string; error?: string }>
+    automationListRuleMatches?(request?: { ruleId?: string; limit?: number }): Promise<Array<{ ruleId: string; entityKind: string; entityId: string; matchedAt: string; actions: string[] }>>
+    automationSaveWebhookSecret?(channelId: string, payload: { url: string; signingSecret?: string; authHeader?: string }): Promise<{ ok: boolean; maskedEndpoint?: string; error?: string }>
+    automationDeleteWebhookSecret?(channelId: string): Promise<{ ok: boolean }>
+    automationTestWebhook?(channelId: string): Promise<{ ok: boolean; status?: string; httpStatus?: number; error?: string }>
+    automationListDeliveries?(limit?: number): Promise<import('../contracts/automation').WebhookDeliveryRecord[]>
+    automationRunRulesNow?(): Promise<{ ok: boolean; newMatchCount: number; matchedRuleIds: string[]; matchedTopicIds: string[] }>
     getRuntimeCapabilities?(): Promise<DesktopRuntimeCapabilities>
     setLinuxLogin?(mode: 'off' | 'visible' | 'hidden'): Promise<boolean>
     openUserDataDir?(): Promise<boolean>

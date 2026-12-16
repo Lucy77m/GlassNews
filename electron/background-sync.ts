@@ -1,9 +1,9 @@
 import { BrowserWindow, Notification } from 'electron'
 import { readStoredSettings } from './settings-service'
-import { syncBackendAll } from './backend-service'
+import { listBackendClusters, syncBackendAll } from './backend-service'
 import { cacheArticlesOfflineBatch, DEFAULT_OFFLINE_MEDIA_LIMIT_MB } from './backend/offline-media'
 import { getDailyBriefing } from './backend/briefing'
-import { evaluatePostSyncAlerts, type AlertEvaluationSettings } from './backend/alerts'
+import { evaluatePostSyncAlerts, isWithinQuietHours, type AlertEvaluationSettings } from './backend/alerts'
 import { refreshPendingIndex } from './backend/search-index'
 import { captureDatabaseCancellation } from './backend/database'
 import type { BackendSyncAllOptions } from '../src/contracts/backend'
@@ -11,6 +11,9 @@ import type { NetworkMode, Platform, TopicCategory } from '../src/contracts/glas
 import { type MainLogger } from './logger'
 import { pruneExpiredData } from './backend/storage-maintenance'
 import { asRecord } from './desktop-settings'
+import { evaluateAutomationRules } from './backend/rule-engine'
+import { dispatchWebhookEvents, type WebhookDispatchEvent } from './backend/webhook-dispatcher'
+import { sanitizeAutomationSettings } from '../src/contracts/automation-settings'
 
 export function readStorageSettingsFields(rawSettings: unknown): {
   retentionDays: 0 | 7 | 14 | 30 | 90
@@ -194,8 +197,108 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
           notice.show()
         }
       }
+      void runAutomationAfterSync(rawSettings, evalSettings, outcome)
     } catch (error) {
       ctx.logger?.warn('post-sync alert evaluation failed', error)
+    }
+  }
+
+  async function runAutomationAfterSync(
+    rawSettings: unknown,
+    evalSettings: AlertEvaluationSettings,
+    outcome: Awaited<ReturnType<typeof evaluatePostSyncAlerts>>,
+  ): Promise<void> {
+    if (workspaceUnavailable()) return
+    try {
+      const automation = sanitizeAutomationSettings(asRecord(rawSettings).automation)
+      if (automation.rules.length === 0 && automation.webhooks.length === 0) return
+      const events: WebhookDispatchEvent[] = []
+      if (automation.rules.length > 0) {
+        const clusters = listBackendClusters()
+        const evaluation = evaluateAutomationRules(clusters, automation.rules)
+        for (const hit of evaluation.webhookHits) {
+          for (const channelId of hit.channelIds) {
+            events.push({
+              eventKind: 'rule_match',
+              dedupeKey: `${hit.dedupeBase}:${channelId}`,
+              title: hit.title,
+              summary: hit.summary,
+              items: hit.items,
+              topicId: hit.topicId,
+              channelIds: [channelId],
+            })
+          }
+        }
+        if (evaluation.autoOfflineUrls.length > 0) {
+          const storage = asRecord(asRecord(rawSettings).storage)
+          const limitMb =
+            typeof storage.offlineMediaLimitMb === 'number' && Number.isFinite(storage.offlineMediaLimitMb)
+              ? storage.offlineMediaLimitMb
+              : DEFAULT_OFFLINE_MEDIA_LIMIT_MB
+          void cacheArticlesOfflineBatch(
+            evaluation.autoOfflineUrls.map((url) => ({ url })),
+            { limitMb, shouldCancel: workspaceUnavailable },
+          ).catch(() => {})
+        }
+        if (evaluation.desktopNotifications.length > 0 && Notification.isSupported()) {
+          const rem = evalSettings.reminders
+          const quiet = isWithinQuietHours(new Date(), rem.quietHoursEnabled, rem.quietHoursStart, rem.quietHoursEnd)
+          if (!quiet) {
+            const first = evaluation.desktopNotifications[0]!
+            new Notification({ title: first.title, body: first.body }).show()
+          }
+        }
+      }
+      if (outcome.generatedBriefingDateKey) {
+        const briefing = getDailyBriefing(outcome.generatedBriefingDateKey)
+        if (briefing) {
+          events.push({
+            eventKind: 'daily_briefing',
+            dedupeKey: `briefing:${briefing.dateKey}:${briefing.generatedAt}`,
+            title: `今日速览 · ${briefing.dateKey}`,
+            summary: briefing.leadSummary,
+            items: briefing.topTopics.slice(0, 8).map((topic) => ({
+              title: topic.headline,
+              url: topic.leadUrl,
+              sourceLabel: topic.sourceLabels.join(' / '),
+              heatIndex: topic.heatIndex,
+            })),
+          })
+        }
+      }
+      if (outcome.batch) {
+        for (const item of outcome.batch.items) {
+          if (item.kind === 'watched-topic') {
+            events.push({
+              eventKind: 'watched_topic',
+              dedupeKey: `watched:${item.id}`,
+              title: item.title,
+              summary: item.subtitle,
+              items: [{ title: item.title, summary: item.subtitle }],
+            })
+          } else if (item.kind === 'github-release') {
+            events.push({
+              eventKind: 'github_release',
+              dedupeKey: `release:${item.id}`,
+              title: item.title,
+              summary: item.subtitle,
+              items: [{ title: item.title, url: item.targetUrl, summary: item.subtitle }],
+            })
+          }
+        }
+      }
+      if (events.length > 0 && automation.webhooks.length > 0) {
+        await dispatchWebhookEvents(automation.webhooks, events, {
+          globalSettings: {
+            quietHoursEnabled: evalSettings.reminders.quietHoursEnabled,
+            quietHoursStart: evalSettings.reminders.quietHoursStart,
+            quietHoursEnd: evalSettings.reminders.quietHoursEnd,
+            mutedUntil: evalSettings.reminders.mutedUntil,
+          },
+        })
+      }
+    } catch (error) {
+      ctx.logger?.warn('post-sync automation pipeline failed', error)
     }
   }
 

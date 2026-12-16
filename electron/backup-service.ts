@@ -56,9 +56,28 @@ export function sanitizeBackupUrl(rawUrl: string): string {
   }
 }
 
+const WEBHOOK_URL_REDACTION_PATTERNS: RegExp[] = [
+  /https?:\/\/open\.(?:feishu|larksuite)\.(?:cn|com)\/open-apis\/bot\/v2\/hook\/[A-Za-z0-9-]+/gi,
+  /https?:\/\/oapi\.dingtalk\.com\/robot\/send\?[^\s"'<>]+/gi,
+  /https?:\/\/qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?[^\s"'<>]+/gi,
+  /https?:\/\/api\.telegram\.org\/bot\d+:[A-Za-z0-9_-]+[^\s"'<>]*/gi,
+  /https?:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/gi,
+  /https?:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/]+/gi,
+  /https?:\/\/api\.day\.app\/[A-Za-z0-9_-]+/gi,
+  /https?:\/\/ntfy\.sh\/[A-Za-z0-9_/-]+/gi,
+]
+
+export function redactWebhookUrls(input: string): string {
+  let out = input
+  for (const pattern of WEBHOOK_URL_REDACTION_PATTERNS) {
+    out = out.replace(pattern, '[REDACTED_WEBHOOK_URL]')
+  }
+  return out
+}
+
 function redactNullableSecretText(value: string | null): string | null {
   if (value == null) return null
-  return value
+  return redactWebhookUrls(value)
     .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}\b/gi, '$1[REDACTED]')
     .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, 'sk-[REDACTED]')
     .replace(/\b(ghp_[A-Za-z0-9]{8,})\b/g, 'ghp_[REDACTED]')
@@ -371,6 +390,8 @@ function atomicWriteUtf8(filePath: string, content: string): void {
 
 export function stripSecretsDeep<T>(value: T): T {
   if (typeof value === 'string') {
+    const redacted = redactWebhookUrls(value)
+    if (redacted !== value) return redacted as unknown as T
     if (SECRET_VALUE_PATTERN.test(value)) {
       return '' as unknown as T
     }
@@ -385,11 +406,26 @@ export function stripSecretsDeep<T>(value: T): T {
       if (SECRET_KEY_PATTERN.test(key)) {
         continue
       }
+      if (key === 'automation') {
+        out[key] = sanitizeAutomationForBackup(val)
+        continue
+      }
       out[key] = stripSecretsDeep(val)
     }
     return out as T
   }
   return value
+}
+
+function sanitizeAutomationForBackup(value: unknown): unknown {
+  if (!isPlainObject(value)) return stripSecretsDeep(value)
+  const cleaned = stripSecretsDeep(value) as Record<string, unknown>
+  if (Array.isArray(cleaned.webhooks)) {
+    cleaned.webhooks = cleaned.webhooks.map((item) =>
+      isPlainObject(item) ? { ...item, hasSecretConfigured: false } : item,
+    )
+  }
+  return cleaned
 }
 
 function safeQueryAll<T extends DbRow>(db: DatabaseSync, sql: string): T[] {

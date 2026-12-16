@@ -124,5 +124,8 @@ export function hasSectionModifications(
       return settings.shortcuts.globalCapture !== DEFAULT_SETTINGS.shortcuts.globalCapture
     case 'diagnostics':
       return settings.motion.mode !== DEFAULT_SETTINGS.motion.mode
+    case 'automation':
+      return JSON.stringify(settings.automation ?? { rules: [], webhooks: [] }) !==
+        JSON.stringify(DEFAULT_SETTINGS.automation ?? { rules: [], webhooks: [] })
   }
 }

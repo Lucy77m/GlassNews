@@ -69,6 +69,7 @@ export const jaJP: Messages = {
   'engine.free-direct': '無料翻訳',
   'engine.byok-llm': 'AI 翻訳',
   'engine.deepl': 'DeepL',
+  'section.automation': 'ルールと通知',
   'section.agent': 'Agent と MCP',
   'agent.title': 'ローカル Agent と MCP（キー不要・ローカルループバックのみ）',
   'agent.desc': 'ローカルの AI Agent に GlassNews のデータとワークベンチを公開します。読み取りツールはキー不要、書き込みと AI 実行は既定で無効でユーザー確認が必要です。トークンは OS キーチェーンにのみ暗号化保存され、設定・ログ・バックアップには書き込まれません。',

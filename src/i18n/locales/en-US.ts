@@ -69,6 +69,7 @@ export const enUS: Messages = {
   'engine.free-direct': 'Free translation',
   'engine.byok-llm': 'AI translation',
   'engine.deepl': 'DeepL',
+  'section.automation': 'Rules & Push',
   'section.agent': 'Agent & MCP',
   'agent.title': 'Local Agent & MCP (Zero-Key · loopback only)',
   'agent.desc': 'Expose local GlassNews data and workbench to local AI agents. Read-only tools need no API key; writes and AI execution are off by default and require user confirmation. Tokens are stored only via the OS keychain and never written to settings, logs or backups.',

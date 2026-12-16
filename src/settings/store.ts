@@ -203,6 +203,9 @@ export function resetSection(section: SettingsSectionId): void {
     if (section === 'agent') {
       return { ...prev, agentApi: defaults.agentApi }
     }
+    if (section === 'automation') {
+      return { ...prev, automation: defaults.automation }
+    }
     if (section === 'reading') {
       return {
         ...prev,

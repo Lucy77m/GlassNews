@@ -21,6 +21,7 @@ import { ReadingExportSection } from './sections/ReadingExportSection'
 import { ShortcutsSection } from './sections/ShortcutsSection'
 import { SourcesSection } from './sections/SourcesSection'
 import { AgentAccessSection } from './sections/AgentAccessSection'
+import { AutomationPushSection } from './sections/AutomationPushSection'
 
 type SettingsOverlayProps = {
   section: SettingsSectionId
@@ -217,6 +218,9 @@ export function SettingsOverlay({
 
                 {section === 'agent' && (
                   <AgentAccessSection settings={settings} onToast={onToast} />
+                )}
+                {section === 'automation' && (
+                  <AutomationPushSection settings={settings} onToast={onToast} />
                 )}
                 {section === 'sources' && (
                   <SourcesSection

@@ -3,6 +3,7 @@ import { useI18n } from '@/i18n/useI18n'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
+import { matchRuleConditionsClient } from '@/lib/automation-channels'
 import type { CustomTopicRule } from '@/settings/schema'
 import { buildChannelDirectory, resolveActiveChannel, type ChannelDirectoryModel } from '@/lib/channel-directory'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -124,9 +125,15 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   const translationCacheRevision = useTranslationCacheRevision(shouldIndexTopics)
   const customTopicIndex = useMemo(() => shouldIndexTopics ? buildCustomTopicIndex(keywordFiltered.visible, settings) : [],
     [keywordFiltered.visible, settings, shouldIndexTopics, translationCacheRevision])
-  const customTopicMatches = useMemo(() => new Map(customTopics.map((rule) => [
-    customCategoryKey(rule.id), matchCustomTopic(rule, customTopicIndex),
-  ])), [customTopics, customTopicIndex])
+  const customTopicMatches = useMemo(() => new Map(customTopics.map((rule) => {
+    const automationRule = settings.automation?.rules.find((item) => `rule-${item.id}` === rule.id)
+    return [
+      customCategoryKey(rule.id),
+      automationRule
+        ? keywordFiltered.visible.filter((cluster) => matchRuleConditionsClient(automationRule.conditions, cluster))
+        : matchCustomTopic(rule, customTopicIndex),
+    ]
+  })), [customTopics, customTopicIndex, keywordFiltered.visible, settings.automation?.rules])
 
   const filteredClusters = useMemo(() => isCustomCategoryKey(domainFilter)
     ? customTopicMatches.get(domainFilter) ?? []
