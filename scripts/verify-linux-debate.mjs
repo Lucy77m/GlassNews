@@ -152,7 +152,7 @@ try {
   const discussion = page.getByRole('region', { name: '多方研判讨论区' })
   await expect(discussion.getByText(evidence, { exact: true })).toBeVisible()
   await expect(discussion.getByText('5 个视角', { exact: false })).toBeVisible()
-  const citation = discussion.getByRole('button', { name: '[S1]', exact: true }).first()
+  const citation = discussion.getByRole('button', { name: /^\[S1 · / }).first()
   await expect(citation).toHaveAttribute('data-source-id', sourceId)
   await citation.click()
   const anchor = page.locator('article[data-source-id="' + sourceId + '"]')
