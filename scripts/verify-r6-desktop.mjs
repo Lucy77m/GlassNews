@@ -257,6 +257,54 @@ export async function verifyR6Desktop({
       await capture('r6-view-' + name + '-' + viewport.width + '.png')
     }
   }
+
+  // R15 · 暖炭黑墨纸面抽检：切至 charcoal-ink 后双尺寸宿主 ≤ 8、无溢出、静止/移鼠 0 绘制，再恢复 studio-white
+  {
+    await open('实时热点')
+    await page.evaluate(async () => {
+      const current = await window.glassNewsDesktop.getSettings()
+      await window.glassNewsDesktop.saveSettings({
+        ...current,
+        appearance: { ...(current.appearance ?? {}), paperTheme: 'charcoal-ink', followSystemDark: false },
+      })
+    })
+    await page.reload()
+    await page.waitForLoadState('domcontentloaded')
+    await nav.getByRole('button', { name: /GitHub 开源/ }).waitFor()
+    await page.waitForFunction(() => document.documentElement.dataset.paper === 'charcoal-ink' &&
+      document.documentElement.classList.contains('dark'))
+    report.charcoalInk = []
+    for (const viewport of viewports) {
+      await app.evaluate(({ BrowserWindow }, { width, height }) => {
+        BrowserWindow.getAllWindows()[0].setContentSize(width, height)
+      }, viewport)
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([viewport.width, viewport.height])
+      await open('实时热点')
+      await page.waitForTimeout(450)
+      const hostCount = await glassCount()
+      const overflow = await hOverflow()
+      const optics = await measureGlassIdle(true)
+      report.charcoalInk.push({ ...viewport, activeHosts: hostCount, overflow, ...optics })
+      const detail = JSON.stringify({ hostCount, overflow, idleDraws: optics.idleDraws, mouseDraws: optics.mouseDraws, ready: optics.ready })
+      const ok = hostCount <= 8 && !overflow && optics.settled && optics.idleDraws === 0 && optics.mouseDraws === 0 &&
+        optics.ready === 2 && optics.materials.length === 2 && optics.materials.every((material) => material === 'tinted')
+      if (ok) pass('R15 暖炭黑墨纸面护栏 · ' + viewport.width + '×' + viewport.height, detail)
+      else fail('R15 暖炭黑墨纸面护栏 · ' + viewport.width + '×' + viewport.height, detail + ' · ' + JSON.stringify(optics))
+    }
+    await capture('r15-theme-charcoal-ink.png')
+    await page.evaluate(async () => {
+      const current = await window.glassNewsDesktop.getSettings()
+      await window.glassNewsDesktop.saveSettings({
+        ...current,
+        appearance: { ...(current.appearance ?? {}), paperTheme: 'studio-white' },
+      })
+    })
+    await page.reload()
+    await page.waitForLoadState('domcontentloaded')
+    await nav.getByRole('button', { name: /GitHub 开源/ }).waitFor()
+    await page.waitForFunction(() => document.documentElement.dataset.paper === 'studio-white')
+    pass('R15 纸面恢复 studio-white')
+  }
   await page.evaluate(async (baseUrl) => {
     const bridge = window.glassNewsDesktop
     const settings = await bridge.getSettings()

@@ -1,6 +1,6 @@
 # 系统架构、Electron 单栈与数据契约（System Architecture · v0.1.1 开发态）
 
-> 更新日期：2026-12-16（Stage R15 施工中，暂不发布）  
+> 更新日期：2026-12-16（Stage R15 本地开发完成，暂不发布）  
 > 本文档定义 GlassNews 的 **Zero-AI First + 100% Local-First** 技术架构、Electron 主进程单栈、SQLite v14 契约、双网络模式与可选 BYOK 路由边界。
 
 ---
@@ -180,4 +180,7 @@ flowchart TD
 ### 9.5 四语全视图与 Agent/MCP 扩展
 
 - 四语词典按域拆分（`common / pulse / channels / watchlist / github / aiDesk / settings / modals`），`zh-CN` 仍为键名单一事实源；`scripts/check-i18n-coverage.mjs`（`pnpm verify:i18n`）静态校验词典与活跃桌面 TSX 0 漏译。
-- `McpAccessLevel` 扩展 `'webhook'`；`AgentApiSettings.allowWebhookPush?: boolean`（默认 `false`）；`tools-registry.ts` 扩展至 25 Tools / 4 Resources；`send_webhook_digest` 禁止 URL 参数、仅限已配置启用 `channelId`、强制速率限制与 `webhook_deliveries` 审计。
+- `McpAccessLevel` 扩展 `'webhook'`；`AgentApiSettings.allowWebhookPush?: boolean`（默认 `false`）；`tools-registry.ts` 扩展至 25 Tools / 4 Resources（17 只读 / 5 写门控 / 1 Webhook 门控 / 2 AI 门控）；`send_webhook_digest` 禁止 URL 参数（`src/contracts/webhook-push.ts` 严格白名单 `channelId/title/summary/items`，条目仅 `title/url/summary` 且 URL 仅 `http:`/`https:`，最多 8 条）、仅限已配置启用 `channelId`、每渠道 15s 冷却、强制速率限制与 `webhook_deliveries` 审计（去重键 `agent:<channelId>:<nowMs>:<hex>`）。
+- `electron/mcp/webhook-push.ts` 的 `createAgentWebhookPushController` 在 `callTool` 层与控制器层双重校验 `allowWebhookPush`、渠道凭据与服务端 `validateWebhookEndpointUrl`，复用 `sendManualDigestToChannel`（`force: true, cooldownMs: 0`）发送，返回值仅含渠道名/类型/结果状态/时间/摘要标题与条目数，错误经 `redactSensitiveText` 脱敏；错误码 `WEBHOOK_DISABLED / WEBHOOK_RATE_LIMITED / WEBHOOK_DELIVERY_FAILED / CHANNEL_NOT_FOUND / CHANNEL_DISABLED / CHANNEL_NOT_CONFIGURED / INVALID_ARGUMENT`。
+- `list_webhook_channels` 仅返回渠道非敏元数据、`maskedEndpoint`、安全选项（仅 `barkLevel/ntfyPriority/useProxy`，不含 `telegramChatId/ntfyTopic/barkGroup`）与投递统计；`listCredentialSummaries()` 跳过 `local-agent-token` 与 `webhook-secret:*`，`clearAllCredentials()` 不误删这两类键；`redaction.ts` 将 `hasSecretConfigured` 列为安全布尔指标。
+- CLI 新增 `timeline / burst / rules / packs / webhooks / push` 子命令映射，`skills/glassnews-assistant/` 的 `SKILL.md` 与 `references/tools-and-cli.md` 由 `scripts/generate-skill-docs.mjs` 生成并经 `pnpm verify:skill-sync` 校验（25 tools / 4 resources），Webhook 推送前强制要求先取得用户确认。

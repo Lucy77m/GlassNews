@@ -843,6 +843,33 @@ try {
     } else fail('纸墨主题 · ' + label)
     await capture('r5-theme-' + id + '.png')
   }
+  // R15 · 暖炭黑墨纸面抽检：双尺寸宿主 ≤ 8、无水平溢出、静止与非玻璃区移鼠 WebGL2 绘制 0
+  {
+    await themes.getByRole('radio', { name: /暖炭黑墨/ }).click()
+    await page.waitForFunction(() => document.documentElement.dataset.paper === 'charcoal-ink')
+    await page.evaluate(() => document.fonts.ready)
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: /实时热点/ }).first().click()
+    report.charcoalInk = []
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1180, height: 760 }]) {
+      await page.setViewportSize(viewport)
+      await page.waitForTimeout(450)
+      const count = await glassCount()
+      const overflow = await hOverflow()
+      const optics = await measureGlassIdle(true)
+      report.charcoalInk.push({ ...viewport, activeHosts: count, hOverflow: overflow, ...optics })
+      const detail = 'glass=' + count + ' · hOverflow=' + overflow + ' · idleDraws=' + optics.idleDraws + ' · mouseDraws=' + optics.mouseDraws
+      if (count <= 8 && !overflow && glassIdleOK(optics)) pass('R15 暖炭黑墨纸面护栏 · ' + viewport.width + '×' + viewport.height, detail)
+      else fail('R15 暖炭黑墨纸面护栏 · ' + viewport.width + '×' + viewport.height, detail + ' · ' + JSON.stringify(optics))
+    }
+    await capture('r15-theme-charcoal-ink.png')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.keyboard.press('Control+Comma')
+    const restoreOverlay = page.getByRole('region', { name: '设置', exact: true })
+    await restoreOverlay.getByRole('tab', { name: '版面与排版' }).click()
+    await restoreOverlay.getByRole('radiogroup', { name: '纸面与墨色' }).getByRole('radio', { name: /素白画廊/ }).click()
+    await page.waitForFunction(() => document.documentElement.dataset.paper === 'studio-white')
+  }
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /平台与频道/ }).first().click()
   await page.getByRole('button', { name: '收起列表栏' }).click()

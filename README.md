@@ -123,10 +123,19 @@ GlassNews 的脑回路很简单：**看新闻这件事，零 AI 就该能跑得�
 
 - **Zero-AI First**：不填任何 API Key、不手动贴一条 RSS，开箱即可完成拉取、聚合、分类、阅读、免费直译与搜索。
 - **双网络模式**：默认「纯国内直连」稳定可用；想叠加海外公开源时显式切换到「全球全源」，自动点亮中外温差 / 双语对照。默认源池经实网只读探针锁表（探针 89 / 89 通过），不做空壳开关。
-- **亮色现代编辑大报**：4 套矿石纸面、`220 / 56px` 折叠侧栏、`44px` 无边框融合顶栏、全站统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 只做焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0。
+- **亮色现代编辑大报**：4 套亮色矿石纸面 + 第 5 套可选出版级夜间纸面「暖炭黑墨」（`charcoal-ink`，默认关闭，可跟随系统深浅色）、`220 / 56px` 折叠侧栏、`44px` 无边框融合顶栏、全站统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 只做焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0。
 - **100% 本地优先**：Electron 主进程单栈（TypeScript + `node:sqlite` WAL + Electron `net.fetch`），零 Python / uv 运行时依赖，零遥测，零官方云端账号；API Key 仅通过系统 `safeStorage` 加密存本机。
 
 ---
+
+### Stage R15（`0.1.1` 开发态完整版，暂不发布）新增
+
+- **热点生命周期与 24h 爆发热力榜**：SQLite 纯增量升级至 schema v14，跟踪连榜、排名变化与确定性徽章（新上榜 / 飙升 / 常青）；实时热点顶栏可在「头版精读 65/35」与「24h 爆发热力榜」间切换，议题内嵌跨平台扩散路径时间线、中外时差与单源排名微折线，全部零 API Key 可用。
+- **If-Then 规则引擎 + 9 通道 Webhook 推送**：多条件 all/any、7 动作、4 套模板与动态智能频道；飞书 / 钉钉 / 企业微信 / Telegram / Bark / ntfy / Discord / Slack / 通用 Webhook 零依赖原生负载，含 HMAC 签名、SSRF 护栏、合批去重、静默时段与审计；URL / Token / Secret 仅存系统安全存储。
+- **4 套可选专业源包**：AI 与论文前沿 / 宏观央行与预测市场 / 工程与安全雷达 / 日韩科技热榜，默认全部关闭，默认 56 源开箱集不变；全部源经实网探针 100% 通过后锁表。
+- **暖炭黑墨夜间纸面**：第 5 套出版级纸面 `charcoal-ink` + 「跟随系统深浅色」可选开关，烟熏矿石玻璃光学，无纯黑无霓虹，亮色 4 套零退化。
+- **全视图四语收口**：中 / 英 / 日 / 韩四语词典按域模块化，活跃桌面视图、阅读器、弹窗、设置分节与托盘菜单通知全部走四语，`pnpm verify:i18n` 静态扫描 0 漏译。
+- **MCP / CLI / Agent Skill 扩展**：25 Tools / 4 Resources（17 只读 / 5 写 / 1 Webhook 推送 / 2 AI）；新增时间线、爆发榜、规则、源包、渠道脱敏列表工具，以及独立开关 `allowWebhookPush`（默认关闭）门控的 `send_webhook_digest`。
 
 ### Stage R14（`0.1.1` 开发态，暂不发布）新增
 
@@ -154,7 +163,7 @@ flowchart LR
         NET["双网络模式<br/>纯国内直连 ↔ 全球全源"] --> ADP["公开源适配器<br/>单源隔离 · 冷却 · 健康遥测"]
         ADP --> CLU["零 AI 同题聚合<br/>8 档分类 · 关键词过滤"]
         ADP --> RDR["三层阅读<br/>Readability + linkedom + 沙箱 WebContentsView"]
-        CLU --> DB[("SQLite WAL · schema v13<br/>FTS5 全库检索")]
+        CLU --> DB[("SQLite WAL · schema v14<br/>FTS5 全库检索")]
         RDR --> DB
         AI["按需 BYOK / Ollama<br/>safeStorage 加密"] --> DB
     end
@@ -228,9 +237,9 @@ pnpm dev
 </details>
 
 <details>
-<summary><b>为什么没有暗黑模式？</b></summary>
+<summary><b>为什么没有黑底赛博暗黑模式？</b></summary>
 
-不是忘了，是排期问题。`0.1.0` 先把「亮色现代编辑大报」这一件事做透：4 套矿石纸面、65 / 35 中轴与克制的液态玻璃控件。暗黑模式留给后续版本，不以半成品糊弄。
+不是忘了，是审美选择。`0.1.0` 先把「亮色现代编辑大报」这一件事做透：4 套亮色矿石纸面、65 / 35 中轴与克制的液态玻璃控件。R15 起只新增第 5 套出版级夜间纸面「暖炭黑墨（`charcoal-ink`）」与可选的跟随系统深浅色（默认关闭），仍然拒绝黑底霓虹、发光边框与纯黑暗黑。
 </details>
 
 <details>
@@ -268,7 +277,7 @@ GitHub 上已发布的 `v0.1.0` 正式资产仍只含 Windows x64。Linux x64 �
 - [docs/DESIGN.md](docs/DESIGN.md) — 项目总设计与协议台账
 - [docs/product-spec.md](docs/product-spec.md) — `4+1` 视图交互与功能边界
 - [docs/ui-design-system.md](docs/ui-design-system.md) — 亮色编辑大报视觉规范与 `liquid-glass` 护栏
-- [docs/system-architecture.md](docs/system-architecture.md) — Electron 单栈、SQLite v13 契约与可选 BYOK 路由
+- [docs/system-architecture.md](docs/system-architecture.md) — Electron 单栈、SQLite v14 契约与可选 BYOK 路由
 - [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md) — 上游开源清单与 MIT 协议防火墙
 - [docs/roadmap.md](docs/roadmap.md) — 演进路线与门禁
 - [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md) — R1–R5 原始施工蓝图（历史参考）
