@@ -181,7 +181,8 @@ try {
   await expect(reader().getByText('已更新 Star 快照与 Releases。', { exact: true })).toBeVisible()
   expect(snapshots()).toEqual([250, 273])
   await expect(reader().getByText('追踪详情 · 新版本 1', { exact: true })).toBeVisible()
-  pass('Releases、Star 快照及新版标记', { stars: [250, 273] })
+  const releaseVisibleAfterTrackedRefresh = await releases().getByRole('button', { name: 'Release 2.0.0' }).isVisible()
+  pass('Releases、Star 快照及新版标记', { stars: [250, 273], releaseVisibleAfterTrackedRefresh })
   await close()
   expect(existsSync(join(profile, 'credentials.enc'))).toBe(false)
   expect(Object.values(JSON.parse(readFileSync(join(profile, 'translations.json'), 'utf8')).entries)
@@ -192,7 +193,7 @@ try {
   await search()
   await press('免费双语')
   await expect(readme().locator('[data-github-translation]').filter({ hasText: chinese })).toBeVisible()
-  await list().getByRole('button', { name: '本地追踪', exact: true }).click()
+  await list().getByRole('group', { name: 'GitHub 榜单', exact: true }).getByRole('button', { name: /^本地追踪(?: · \d+)?$/ }).click()
   await row(repo).click()
   const details = reader().locator('details')
   if (!await details.evaluate(element => element.open)) {
