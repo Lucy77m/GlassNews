@@ -58,3 +58,7 @@ python3 scripts/qa/compare-parity.py BASE/report.json CANDIDATE/report.json \
 - 同素材两边各 **11/11**、19 张画面可对照，标题、主区、列表栏、阅读器主体与弹窗在有测量值时的尺寸与位置变化均为 0 px。以任一 RGB 通道差大于 24 作标注：首屏 0.08%、正文 0.12%、GitHub 0.08%、趋势推演 0.10%；快捷键页 2.9%、高级与诊断页 4.25%。查看两张较大差异图，可见主要变化是 Linux 快捷键帮助、恢复默认按钮及桌面、更新等设置的内容，不是版心移动。这些比例不是画面质量分数。
 - 中文参考并排图由 `scripts/qa/montage-parity.py` 生成；需要 Pillow 和 Noto Sans CJK 的 TTC 文件（不改系统字体）。参数：`--candidate CANDIDATE_DIR --tag-linux TAG_DIR --public-assets V010_ASSETS_DIR --out OUT_DIR`；两张图分别标注真实 Windows 历史图、标签源码 Linux 重建与本轮 Linux 实窗。两组原始 1440×900 截图、测试报告和逐屏差异图保留，展示图未取代原始证据。
 - **没有系统中文字体的实际包**：同一 `.deb` 另外以进程专用 Fontconfig 配置启动，`fc-list :lang=zh-cn` 返回空；热点、报摊、纯净正文和混排字形 4/4。CDP 在标题看到 22 个应用内 Noto Sans SC 汉字字形及 11 个 Inter 字形，在抽样正文段落看到 7 个 Noto Sans SC 与 35 个 Inter 字形，二者皆 `isCustomFont=true`。实际读取的页面字体包含 `Noto Sans SC Variable`。这不是 CSS 声明或资源列表的推断；来宾正常关闭与卸载，未修改用户或系统字体。
+
+### 最终包的定向回归
+
+最终包源码 `595606b`，.deb SHA-256 `f2343887c6effe2d54890295798c8d137ce2d1025b6e9ffe7eab094effb891d9`，程序归档 SHA-256 `955cf176047c5fd7e8059825639e58dec08a18c48d91038355d9d9ec040098a7`。保持 Releases 页打开，实点「刷新追踪」，最新版可见且只产生一次发布列表请求；断网退出后重启仍读到更新记录，失败的手动刷新继续显示缓存。此独立 GitHub/免费双语实窗 6/6。对同一最终 .deb 重跑界面门禁 11/11、19 张实窗，无系统中文字体的额外测试 4/4。与初版 R3 同夹具的 19 张配对画面中，所有已测几何尺寸和位置仍无移动。初版与最终包均未重跑 Windows 真机。
