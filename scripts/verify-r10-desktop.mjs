@@ -551,7 +551,8 @@ try {
   const savedCredential = await page.evaluate(() =>
     window.glassNewsDesktop.saveCredential('deepseek', 'sk-verify-r10-000000000000'),
   )
-  expect(savedCredential).toBeTruthy()
+  expect(savedCredential.ok, savedCredential.error || 'The test credential must be saved in the OS keyring').toBe(true)
+  expect(await page.evaluate(async () => (await window.glassNewsDesktop.listCredentials()).deepseek?.configured)).toBe(true)
   await page.reload()
   await page.waitForLoadState('domcontentloaded')
   await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 * scale })
