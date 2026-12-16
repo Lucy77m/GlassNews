@@ -22,6 +22,8 @@
   - R1–R5 免费实时热点引擎原始施工蓝图（历史参考，已被现行实现吸收）→ [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md)
   - R11 备份 v4 / 主题身份 ADR → [docs/adr/r11-backup.md](docs/adr/r11-backup.md) · [docs/adr/r11-identity.md](docs/adr/r11-identity.md)
   - Linux x64 适配与验收（已合入主线，发行目标与实测边界）→ [docs/linux-release.md](docs/linux-release.md) · [docs/linux-parity-r2.md](docs/linux-parity-r2.md) · [docs/linux-windows-parity.md](docs/linux-windows-parity.md) · [docs/linux-distribution-parity.md](docs/linux-distribution-parity.md) · [docs/linux-reading.md](docs/linux-reading.md) · [docs/windows-parity-harness.md](docs/windows-parity-harness.md)
+  - R14 代码签名与分发准备（SignPath / macOS 未签名说明 / Scoop·Homebrew·Winget 模板）→ [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)
+  - R14 官方 Agent Skill 与 Agent/MCP 使用规范 → [skills/glassnews-assistant/SKILL.md](skills/glassnews-assistant/SKILL.md) · [references/tools-and-cli.md](skills/glassnews-assistant/references/tools-and-cli.md)
 
 ## 3. 项目硬红线（不可违背）
 
@@ -71,7 +73,7 @@
 - `pnpm package:win`：构建 Windows NSIS 安装包与 Portable 便携版，产物落在 `release/`
 - `pnpm verify:r11:portable`：便携版隔离运行验收（默认读取 `release/GlassNews-Portable-0.1.1-x64.exe`，需经 `pwsh.exe -NoProfile -File` 运行）
 - `npx --yes react-doctor@0.9.23 . --yes`：活跃桌面端 React Doctor 静态健康检查（0 错误门禁）
-- Stage R14 新增门禁（随各 Wave 落地）：`pnpm verify:skill-sync` / `pnpm package:skill` / `pnpm package:mac`（见 CURRENT.md 的 Wave 进度表）
+- Stage R14 新增门禁：`pnpm verify:skill-sync`（Agent Skill 文档同步）、`pnpm package:skill`（产出 `release/glassnews-skill-0.1.1.zip`）、`pnpm package:linux`（Linux AppImage/deb，需 Linux）、`pnpm package:mac` / `package:mac:dir`（macOS dmg，需 macOS，未发布）；`pnpm build` 同时产出 `out/cli/glassnews.mjs`（`bin.glassnews`）
 
 ## 6. 阶段收口与归档
 

@@ -1,6 +1,6 @@
-# 系统架构、Electron 单栈与数据契约（System Architecture · v0.1.0）
+# 系统架构、Electron 单栈与数据契约（System Architecture · v0.1.1 开发态）
 
-> 更新日期：2026-12-15  
+> 更新日期：2026-12-16（Stage R14 本地开发完成，暂不发布）  
 > 本文档定义 GlassNews 的 **Zero-AI First + 100% Local-First** 技术架构、Electron 主进程单栈、SQLite v13 契约、双网络模式与可选 BYOK 路由边界。
 
 ---
@@ -107,3 +107,44 @@ flowchart TD
 - **主题身份迁移**（[adr/r11-identity.md](adr/r11-identity.md)）：双端各自分配 ID 造成悬空引用；主进程统一分配身份，旧记录只合并唯一匹配，歧义人工处理；验证引用与重复迁移。
 - **核心术语基线**：专题身份由主进程分配；关联证据包括来源、引用和历史；手动快照兼容 `manual_save` 与 `manual`；离线固定由用户主动发起，晨报缓存随最后一份关联晨报到期；成功同步至少有一源成功或确认未变化；合成推演内容必须显式标记「模拟推演 · 非真实发言」。
 - **实测与延后项**：详见 [plans/archive/HISTORY_R0_R11.md](../plans/archive/HISTORY_R0_R11.md)。大模块拆分、非错误风格告警、容量压测、四纸面键盘焦点矩阵、正式签名与升级卸载矩阵延后至 v0.1.x。
+
+
+---
+
+## 8. R14 架构增补（`0.1.1` 开发态）
+
+### 8.1 双网络会话与单源路由（`electron/backend/source-routing.ts` / `net-client.ts` / `source-connectivity.ts`）
+
+- 双 Electron session 分区：`glassnews-net`（自定义代理或系统策略）与 `glassnews-direct`（显式 `setProxy({ mode: 'direct' })`）。
+- `resolveSourceRoutePlan()`：未配置代理或目标为本机回环/私网/局域网 → 仅直连无 fallback；已配置代理时按 `sourceProxyModes[id|url]`（缺省 `auto`，按 `networkTier` 选首选）与另一通路互为唯一备选。
+- `shouldFailoverRoute()`：仅 timeout / network / TLS / 连接重置 / DNS 等传输层错误允许单次切换；`NetHttpError`（4xx/5xx）与 `parse_empty` 恒不切换；开关诊断不改写已保存设置。
+- `domain-guard.ts`：公开热榜适配器 `EXPECTED_SOURCE_DOMAINS` 白名单校验协议（仅 http/https）、拒绝本机私网主机并计数拦截；Hacker News 等合法外链聚合源显式 `allowExternal/openRedirect`。
+
+### 8.2 原貌网页双语与静音（`reader-bilingual-runtime.ts` / `reader-bilingual.ts` / `reader-webview.ts`）
+
+- `persist:reader-web` 沙箱参数不变；脚本仅经 `webContents.executeJavaScriptInIsolatedWorld(1003, …)` 注入，网页主世界无法访问，不暴露任何 IPC/Node/密钥。
+- 运行时以 `createElement('span') + textContent` 写入纯文本译文，跳过 `code/pre/nav/footer/` 自身节点与过短/数字/目标语言文本；视口内块优先，滚屏增量派发；`restore()` 彻底移除注入节点与标记。
+- 调度器以 generation token 作废导航/还原/切换引擎后的在途批次；按 `(engine, model, targetLang, textHash)` 缓存，相同文本在途合并；默认 `free-direct`，`byok-llm` / `deepl` 仅手动切换且需已配置模型。
+- 媒体静音：监听 `media-started-playing` / `media-paused` 维护 `audible`，`toggleMute` 切换用户静音偏好，隐藏窗口时始终强制静音。
+
+### 8.3 四语 i18n（`src/i18n/` / `electron/i18n-main.ts`）
+
+- 强类型 `UiLocale = zh-CN | en-US | ja-JP | ko-KR`；四份词典约束为同一 `I18nKey` 键集，`tests/r14-i18n.test.ts` 强制键集等价、无空串与 `{placeholder}` 一致。
+- `SettingsV1.appearance.language?: 'system' | UiLocale` 可选字段；`applySettingsToDocument` 同步 `<html lang>` 与 `data-locale`；主进程托盘与应用菜单走 `electron/i18n-main.ts`。
+- 免费直译目标语言新增 `ko`（Microsoft `ko` / Google `ko` 映射）。
+
+### 8.4 本地零 Key MCP / CLI / Agent Skill（`electron/mcp/`、`cli/index.ts`、`skills/`）
+
+- `tools-registry.ts` 为单一事实源：4 Resources + 19 工具（12 只读 / 5 写 / 2 AI）；`protocol.ts` 实现 MCP 2025-03-26 JSON-RPC 2.0（stdio 逐行帧与 Streamable HTTP POST）。
+- `core-service.ts` 纯 Node 直读 `node:sqlite`（WAL + `busy_timeout=5000`）与 `settings.json`，提供只读查询、正文清洗读取、免费直译；写/同步/AI 动作受 `SettingsV1.agentApi.allowWrites / allowAiExecution`（默认 false）门控，独立模式返回 `DESKTOP_REQUIRED`，持有令牌时可桥接桌面回环端点。
+- `loopback-server.ts` 默认关闭、仅监听 `127.0.0.1`（拒绝 `0.0.0.0` 等）、拒绝任何 `Origin` 头请求、Bearer Token 经 SHA-256 归一后 `timingSafeEqual` 常量时间比较；`/api/v1/health` 免鉴权且不含敏感信息。
+- Token 以 `safeStorage` 加密写入 `credentials.enc` 键 `local-agent-token`，不进入 `settings.json`、日志、备份 v4 或凭据摘要列表；所有工具输出经 `redaction.ts` 递归硬脱敏。
+- `cli/index.ts` 构建为 `out/cli/glassnews.mjs`（`bin.glassnews`），支持 `glassnews mcp` 与全部子命令、统一 JSON 信封 `{ ok, data, error }`；`skills/glassnews-assistant/` 文档由 `scripts/generate-skill-docs.mjs` 自动生成并以 `pnpm verify:skill-sync` 校验，`scripts/pack-skill.mjs` 产出 `release/glassnews-skill-0.1.1.zip`。
+
+### 8.5 三端打包与分发准备
+
+- `electron/app-menu.ts` 仅 macOS 挂载原生菜单，Win/Linux 保持无原生菜单栏；`electron-builder.yml` 新增 macOS dmg（arm64/x64、`publish: null`、`icon: build/icon.icns`），保留已验证的 win 与 linux 目标；`.github/workflows/ci.yml` 为 Windows/Linux/macOS 三端非发布矩阵；签名策略与分发模板见 [CODE_SIGNING.md](CODE_SIGNING.md)。
+
+### 8.6 持久层零破坏兼容
+
+- SQLite 维持 schema **v13**、备份 **v4**；新增配置仅以可选字段加入 `SettingsV1`（`sources.sourceProxyModes`、`appearance.language`、`agentApi`），旧 `settings.json` 与备份导入自动补默认值。

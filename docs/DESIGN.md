@@ -1,8 +1,10 @@
 # GlassNews 项目总设计文档（Master Design Document）
 
-> **文档状态**：v0.1.0 现行基线（2026-12-15 · R0–R12 已收口，Stage R13 开源公开准备中）  
+> **文档状态**：v0.1.1 开发态 / Stage R14（2026-12-16 · 本地开发完成，暂不发布；公开 `v0.1.0` 资产仍为 Windows x64）  
 > **现行规范入口**：[AGENTS.md](../AGENTS.md) · [plans/SPEC.md](../plans/SPEC.md) · [plans/CURRENT.md](../plans/CURRENT.md)  
-> **开源协议**：[MIT License](../LICENSE) · **应用版本**：`0.1.0`
+> **开源协议**：[MIT License](../LICENSE) · **应用版本**：`0.1.1`（开发态）
+>
+> **R14 补充**：在三端跨平台（Win / Linux x64 / macOS 打包配置）、单源智能路由与连通性体检、原貌网页滚屏双语对照与静音、中英日韩四语界面、本地零 Key MCP/CLI/Agent Skill 六个方向扩展；SQLite 维持 v13、备份 v4、`src/mobile/` 冻结、Zero-AI First 与 MIT 防火墙不变。详见 [CURRENT.md](../plans/CURRENT.md) 与 [CODE_SIGNING.md](CODE_SIGNING.md)。
 
 ---
 

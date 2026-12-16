@@ -10,6 +10,8 @@ const root = process.argv[2] ?? 'release'
 const linux = process.argv.includes('--linux')
 const resources = join(root, linux ? 'linux-unpacked' : 'win-unpacked', 'resources')
 const archive = join(resources, 'app.asar')
+const archiveEntryPath = (p) => (process.platform === 'win32' ? p.replace(/\//g, '\\') : p)
+const extractFromArchive = (p) => asar.extractFile(archive, archiveEntryPath(p))
 const entries = asar.listPackage(archive).map(p => p.replaceAll('\\', '/').replace(/^\//, ''))
 const pkg = JSON.parse(readFileSync('package.json'))
 const direct = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).map(key => {
@@ -17,7 +19,7 @@ const direct = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).map(
   return { name, version, license }
 })
 const packed = entries.filter(p => p.startsWith('node_modules/') && p.endsWith('/package.json')).map(path => {
-  const { name, version, license } = JSON.parse(asar.extractFile(archive, join(...path.split('/'))))
+  const { name, version, license } = JSON.parse(extractFromArchive(path))
   return { name, version, license, path }
 })
 const files = [
@@ -33,12 +35,12 @@ const hashBuffer = content => createHash('sha256').update(content).digest('hex')
 const cjkSubsets = readdirSync(cjkDir + '/files').filter(p => p.startsWith('noto-sans-sc-') && p.endsWith('.woff2'))
   .map(p => hashBuffer(readFileSync(join(cjkDir, 'files', p)))).sort()
 const actualCjk = entries.filter(p => p.startsWith('out/renderer/assets/noto-sans-sc-') && p.endsWith('.woff2'))
-  .map(p => hashBuffer(asar.extractFile(archive, p)))
+  .map(p => hashBuffer(extractFromArchive(p)))
 // Vite inlines small subsets in the generated CSS. Check both layouts by
 // exact font bytes; a filename match alone could accept a stale build.
 const cjkSet = new Set(cjkSubsets)
 const inlinedCjk = entries.filter(p => p.startsWith('out/renderer/assets/') && p.endsWith('.css'))
-  .flatMap(p => [...asar.extractFile(archive, p).toString().matchAll(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g)])
+  .flatMap(p => [...extractFromArchive(p).toString().matchAll(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g)])
   .map(m => hashBuffer(Buffer.from(m[1], 'base64'))).filter(hash => cjkSet.has(hash))
 const cjkPacked = [...actualCjk, ...inlinedCjk].sort()
 deepStrictEqual(cjkPacked, cjkSubsets, 'Missing or altered Noto Sans SC WOFF2 subsets from the pinned package')

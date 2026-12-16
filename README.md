@@ -128,6 +128,15 @@ GlassNews 的脑回路很简单：**看新闻这件事，零 AI 就该能跑得�
 
 ---
 
+### Stage R14（`0.1.1` 开发态，暂不发布）新增
+
+- **三端跨平台**：Windows 既有能力之外，Linux x64（AppImage / deb / 沙箱 AppRun / 离线简体中文回退字体）已合入主线，macOS 原生应用菜单与 dmg 打包配置就绪；CI 升级为 Windows + Linux + macOS 三端并行非发布矩阵。
+- **单源智能路由与安全护栏**：每个信源可选「自动 / 优先直连 / 优先代理」，仅传输层故障自动切换通路一次；设置页新增只读「连通性体检」与热榜域名白名单防劫持。
+- **原貌网页滚屏双语对照 + 静音**：在 `persist:reader-web` 沙箱内以隔离世界脚本实现视口优先、滚屏增量双语直译（默认免 Key 免费直译，可切 AI 精译 / DeepL），纯文本写入防注入，一键还原原文，媒体可一键静音。
+- **四语界面**：简体中文 / English / 日本語 / 한국어 热切换（`设置 → 版面与排版 → 界面语言`），免费直译补齐韩语；非中文界面在「纯国内直连」下显示可关闭的全球全源切换引导条。
+- **本地零 Key MCP / CLI / Agent Skill**：`glassnews mcp`（Stdio）与默认关闭的 `127.0.0.1` 回环 HTTP 端点开放 12 个零 Key 只读工具与受门控的写 / 可选 AI 工具；随仓提供 `skills/glassnews-assistant/`；详见设置页「Agent 与 MCP」。
+- **代码签名与分发准备**：见 [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) 与 `packaging/manifests/` 模板（均待正式发版后补填哈希）。
+
 <a id="architecture"></a>
 ## 🏗️ 架构一眼看懂
 
@@ -165,7 +174,7 @@ flowchart LR
 
 | 前置条件 | 要求 |
 | :--- | :--- |
-| 操作系统 | Windows 10 / 11 x64（`0.1.0` 仅发布 Windows 构建） |
+| 操作系统 | Windows 10 / 11 x64（已发布 `v0.1.0` 仅含 Windows 构建）；Linux x64 与 macOS 打包配置属 `0.1.1` 开发态，暂不发布 |
 | Node.js | `>= 22.14.0`（CI 使用 Node 24） |
 | pnpm | `11.x`（CI 锁定 `11.2.2`，lockfile v9） |
 
@@ -176,7 +185,7 @@ pnpm dev
 ```
 
 <details>
-<summary><b>完整 13 条构建 / 验收脚本（点开）</b></summary>
+<summary><b>完整 17 条构建 / 验收脚本（点开）</b></summary>
 
 <br />
 
@@ -195,6 +204,10 @@ pnpm dev
 | `pnpm probe:sources --json` | 信源实网只读探针 |
 | `pnpm package:win` | 输出 Windows NSIS 安装包与 Portable 便携版到 `release/` |
 | `pnpm package:win:dir` | 只构建未打包目录（调试用） |
+| `pnpm verify:skill-sync` | 校验 Agent Skill 文档与 MCP 工具注册表同步 |
+| `pnpm package:skill` | 打包 `release/glassnews-skill-<version>.zip` |
+| `pnpm package:linux` | 构建 Linux x64 AppImage + deb（需 Linux 环境，非发布） |
+| `pnpm package:mac` | 构建 macOS dmg（需 macOS 环境，非发布；arm64/x64 配置） |
 
 > [!IMPORTANT]
 > 真实 Electron 窗口验收脚本必须**顺序执行**，不要并发开窗抢焦点；若终端继承了 `ELECTRON_RUN_AS_NODE=1`，跑 `pnpm verify:r7` 前请清除该环境变量；`scripts/verify-r11-portable.ps1` 请通过 `pwsh.exe -NoProfile -File` 运行。验收产物落在本地忽略目录 `artifacts/`，发布包输出在 `release/`。

@@ -3,6 +3,13 @@
 GlassNews is licensed under the MIT License (see [LICENSE](./LICENSE)).
 The tables below list direct packages. Bundled font files have separate OFL terms. No GPL or AGPL source code is included in this repository.
 
+## R14 Additions (v0.1.1-dev)
+
+- No new runtime dependencies were added for the local MCP server, `glassnews` CLI, i18n or bilingual reader: they use only Node.js built-ins (`node:sqlite`, `node:http`, `node:crypto`, `node:readline`, `node:zlib`) and existing locked packages.
+- The CLI bundle (`out/cli/glassnews.mjs`) is produced with the already-locked `rolldown` toolchain; skill packaging uses a tiny built-in ZIP writer.
+- Linux builds bundle `@fontsource-variable/noto-sans-sc` (SIL OFL 1.1, license shipped as `licenses/NotoSansSC-OFL.txt`).
+- No GPL / AGPL source code or packages are included.
+
 ## Core Runtime Dependencies
 
 | Package | License | Repository / Homepage |

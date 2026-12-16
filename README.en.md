@@ -128,6 +128,15 @@ Grab the Windows x64 build from **[Releases · Latest](https://github.com/Lucy77
 
 ---
 
+### Stage R14 (`0.1.1` development line, not released yet)
+
+- **Three desktop platforms**: Linux x64 (AppImage / deb / sandboxed AppRun / offline Simplified Chinese fallback font) merged to `main`; macOS native app menu and dmg packaging config prepared; CI runs a non-publishing Windows + Linux + macOS matrix.
+- **Per-source smart routing & guards**: each source can prefer Auto / Direct / Proxy; only transport-level failures switch route once; read-only connectivity diagnostics dialog and expected-domain hotlist hijack guard.
+- **In-reader bilingual comparison & mute**: isolated-world script inside the `persist:reader-web` sandbox, viewport-first incremental translation (free multi-provider default, optional AI/DeepL switch), pure `textContent` output, one-click restore and media mute.
+- **Four UI locales**: Simplified Chinese / English / Japanese / Korean hot switch with Korean free-translation target and a dismissible Global Sources hint bar for non-Chinese UI on China Direct.
+- **Local zero-key MCP / CLI / Agent Skill**: `glassnews mcp` (Stdio) and a default-off `127.0.0.1` loopback HTTP endpoint exposing 12 zero-key read tools plus gated write / optional AI tools; bundled `skills/glassnews-assistant/`; see Settings → Agent & MCP.
+- **Signing & distribution prep**: see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) and the `packaging/manifests/` templates (SHA-256 values to be filled after a formal release).
+
 <a id="architecture"></a>
 ## 🏗️ Architecture at a Glance
 
@@ -165,7 +174,7 @@ flowchart LR
 
 | Requirement | Version |
 | :--- | :--- |
-| OS | Windows 10 / 11 x64 (`0.1.0` ships Windows builds only) |
+| OS | Windows 10 / 11 x64 (published `v0.1.0` assets are Windows-only); Linux x64 and macOS packaging targets are `0.1.1` development work and not released yet |
 | Node.js | `>= 22.14.0` (CI uses Node 24) |
 | pnpm | `11.x` (CI pins `11.2.2`, lockfile v9) |
 
@@ -176,7 +185,7 @@ pnpm dev
 ```
 
 <details>
-<summary><b>All 13 build / verification scripts (click to expand)</b></summary>
+<summary><b>All 17 build / verification scripts (click to expand)</b></summary>
 
 <br />
 
@@ -195,6 +204,10 @@ pnpm dev
 | `pnpm probe:sources --json` | Live read-only source probe |
 | `pnpm package:win` | Build Windows NSIS installer and Portable exe into `release/` |
 | `pnpm package:win:dir` | Build an unpacked directory only (debug) |
+| `pnpm verify:skill-sync` | Verify Agent Skill docs stay in sync with the MCP tool registry |
+| `pnpm package:skill` | Package `release/glassnews-skill-<version>.zip` |
+| `pnpm package:linux` | Build Linux x64 AppImage + deb (requires Linux, never publishes) |
+| `pnpm package:mac` | Build macOS dmg (requires macOS, never publishes; arm64/x64 targets) |
 
 > [!IMPORTANT]
 > Real Electron window checks must run **sequentially** — never open windows in parallel and steal focus. If your terminal inherits `ELECTRON_RUN_AS_NODE=1`, clear it before running `pnpm verify:r7`. Run `scripts/verify-r11-portable.ps1` through `pwsh.exe -NoProfile -File`. Local verification output lives in the gitignored `artifacts/` folder; release artifacts go to `release/`.

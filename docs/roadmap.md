@@ -1,6 +1,6 @@
-# GlassNews 分阶段演进路线图（Roadmap · v0.1.0）
+# GlassNews 分阶段演进路线图（Roadmap · v0.1.1 开发态）
 
-> 更新日期：2026-12-15（Stage R13 开源公开准备）  
+> 更新日期：2026-12-16（Stage R14 本地开发完成，暂不发布）  
 > 坚持 **Zero-AI First**：先让免费实时热点与正文阅读真正好用，再按需增强可选 AI 研判/推演。完整历史证据与探针锁定表见 [R0–R11 历史总归档](../plans/archive/HISTORY_R0_R11.md)，当前阶段见 [CURRENT.md](../plans/CURRENT.md)。
 
 ```mermaid
@@ -13,7 +13,8 @@ flowchart LR
     R9 --> R10["R10\nSwarm 趋势推演\nSQLite v12 / 备份 v3"]
     R10 --> R11["R11\n可靠性收口\nSQLite v13 / 备份 v4"]
     R11 --> R12["R12（已完成）\n发版前收尾、Windows 图标根治、\n全仓清理、文档与开源门面"]
-    R12 --> R13["R13（进行中）\n绑定 GitHub 仓库与更新通道、\nv0.1.0 开源门面与发布套件"]
+    R12 --> R13["R13（已收口）\nv0.1.0 开源公开：GitHub 仓库、\nRelease 与 5 个 Windows 资产"]
+    R13 --> R14["R14（本地开发完成 · 暂不发布）\n三端跨平台 / 四语 i18n /\n原貌双语 / MCP+CLI+Skill / 路由体检"]
 ```
 
 ## 已收口阶段（R0–R12 计划）
@@ -52,3 +53,21 @@ flowchart LR
 - `LedgerView` / `OpticsDiagnosticsSection` / `DailyBriefingModal` 等大文件拆分；清理 React Doctor 剩余非错误风格告警。
 - 30/90 天与永久保留容量实验、跨阶段报告自动对比、四纸面全键盘焦点矩阵。
 - 升级/卸载矩阵、正式签名后的多版本自动更新回归。
+
+
+## Stage R14 · `v0.1.1` 本地开发版（已完成开发与门禁，暂不发布）
+
+- 合入 Linux x64 发行支持（AppImage/deb、沙箱 AppRun、离线简体中文回退字体），Windows 全回归零回归；
+- 单源智能路由（auto/direct/proxy）与传输层单次容错、只读连通性体检弹窗、热榜域名防劫持白名单；
+- 原貌网页 `persist:reader-web` 沙箱内隔离世界双语对照翻译（免费直译默认 + AI/DeepL 切换 + 缓存复用 + 一键还原）与媒体静音；
+- 中 / 英 / 日 / 韩四语 UI、韩语免费直译、非中文首启可关闭全球全源引导条；
+- 双通道本地零 Key MCP（Stdio + 可选回环 HTTP）+ `glassnews` CLI + 官方 Agent Skill 包；
+- macOS 原生菜单与 dmg 配置、三端非发布 CI 矩阵、SignPath 草稿与 Scoop/Homebrew/Winget 模板；
+- 实测记录见 [plans/CURRENT.md](../plans/CURRENT.md)。未验证项：真实 macOS 实体机运行、Linux 实机桌面/GPU、Windows 代码签名流程。
+
+## Stage R15 排队项（尚未开工）
+
+- 热点生命周期 / 扩散轨迹；
+- 暖炭黑墨夜间纸面；
+- 专业源包；
+- 规则引擎与多渠道 Webhook。

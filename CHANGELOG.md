@@ -4,6 +4,32 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] · 0.1.1-dev (Stage R14 · 暂不发布)
+
+> 开发态说明：`package.json` 版本为 `0.1.1`，仅在本地 `main` 开发与验收，**不推送远端、不创建标签、不发布 Release**，无正式发布日期。SQLite 保持 schema **v13**，工作台备份保持 **v4**（兼容 v1–v3），`src/mobile/` 冻结；公开 `v0.1.0` 资产仍只含 Windows x64。
+
+### Added
+
+- **Linux x64 发行支持合入主线**：AppImage + deb 目标（`publish: null`、保留 Chromium 沙箱的 `build/linux/AppRun`、deb 依赖建议）、离线简体中文回退字体 `@fontsource-variable/noto-sans-sc`（OFL-1.1 许可随包）、Linux 登录自启/外链打开/发布发现与 `verify-linux-*` 验收脚本。
+- **单源智能路由与连通性体检**：`SettingsV1.sources.sourceProxyModes`（`auto/direct/proxy`，可选字段）与双会话 `glassnews-net` / `glassnews-direct`；仅传输层故障单次切换通路，HTTP 401/403/404/429/5xx 与空解析结果不切换；本机回环/私网恒直连；设置页新增「连通性体检与单源路由」弹窗支持单项与全量（含已停用源）只读诊断、耗时/条数/实际路径/「自动切换」标记与单源路由编辑。
+- **热榜域名防劫持**：公开适配器 `expectedDomains` 白名单（HTTP/HTTPS 协议校验、拒绝本机私网主机、Hacker News 显式标记合法外链聚合源），被丢弃条目计入 `blockedDomainCount`。
+- **原貌网页双语对照与媒体静音**：在 `persist:reader-web` 沙箱中通过 `executeJavaScriptInIsolatedWorld` 注入零特权运行时，视口优先、滚屏增量收集块级正文，`createElement + textContent` 纯文本插入克制大报译文，一键还原原文；默认复用免 Key 多路免费直译，可切换已配置 AI 精译 / DeepL，按 `(engine, model, targetLang, textHash)` 复用缓存并去重、以 generation token 取消在途批次；工具栏新增静音/取消静音按钮。
+- **中 / 英 / 日 / 韩四语界面与韩语直译**：新增零重型依赖的 `src/i18n/` 四语词典（键集一致、占位符一致）、热切换设置、`html lang` 同步、相对时间本地化、韩/日字体回退栈；非中文界面处于「纯国内直连」时显示可关闭引导条，一键切「全球全源」而不静默改设置；免费直译目标语言补齐 `ko`（Microsoft/Google 映射）。
+- **双通道本地零 Key MCP + `glassnews` CLI + 官方 Agent Skill**：纯 TypeScript MCP 2025-03-26 JSON-RPC 2.0（Stdio / Streamable HTTP）、4 Resources + 19 工具（12 只读 / 5 写门控 / 2 AI 门控）、本机回环 HTTP 服务（默认关闭、仅 `127.0.0.1`、常量时间 Bearer 鉴权、拒绝 `Origin` 跨域、safeStorage 存 Token）、硬脱敏出口、`out/cli/glassnews.mjs`（`bin.glassnews`）及 `skills/glassnews-assistant/` 自动同步文档与打包脚本 `pnpm package:skill`；设置页新增「Agent 与 MCP」区块。
+- **三端跨平台与分发准备**：`electron/app-menu.ts` macOS 原生菜单、`electron-builder.yml` macOS dmg（arm64/x64，`publish: null`）、Windows+Linux+macOS 三端 CI 矩阵、`docs/CODE_SIGNING.md`、SignPath 草稿工作流与 Scoop/Homebrew/Winget 模板。
+
+### Changed
+
+- 版本基线切换为 `0.1.1` 开发态；`SettingsV1` 仅以带默认值的可选字段扩展（`sources.sourceProxyModes`、`appearance.language`、`agentApi`），保持旧设置与备份兼容。
+- `pnpm build` 同时产出 `out/cli/glassnews.mjs`；脚本新增 `build:cli`、`verify:skill-sync`、`package:skill`、`package:linux`、`package:mac`、`package:mac:dir` 等。
+- 桌面通用修复并入：缓存正文离线直开、GitHub Releases 即时刷新、原貌清会话恢复、凭据/密钥环同步、小窗与托盘适配、关闭/恢复生命周期栅栏等。
+
+### Security
+
+- MCP Bearer Token 仅经 `safeStorage` 加密存入 `credentials.enc`（键 `local-agent-token`），不写入 `settings.json`、日志或备份 v4，且不出现在凭据摘要列表。
+- `SKILL.md` 强制要求任何写操作或触发已配置 AI 前先取得用户明确确认；回环 HTTP 拒绝全部带 `Origin` 头请求防跨站访问本机端点。
+- 双语运行时严禁 HTML 注入（只用 `textContent`）、不放宽 `persist:reader-web` 沙箱、不向外部网页暴露任何 IPC/Node/密钥。
+
 ## [0.1.0] - 2026-12-15
 
 > GlassNews 首个公开正式版本（Windows x64 本地构建，未签名；HTTPS + `latest.yml` SHA-512 校验）。公开仓库：<https://github.com/Lucy77m/GlassNews>。

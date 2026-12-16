@@ -1,4 +1,4 @@
-param([string]$Package = 'release/GlassNews-Portable-0.1.0-x64.exe')
+param([string]$Package = 'release/GlassNews-Portable-0.1.1-x64.exe')
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $Package).Path
 $dir = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('gn-portable-'+[guid]::NewGuid()))).FullName
