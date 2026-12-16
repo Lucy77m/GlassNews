@@ -36,6 +36,7 @@ export function resolveSafeWindowState(
   saved: Partial<PersistedWindowState> | null | undefined,
   displays: DisplayWorkAreaLike[],
   primaryDisplay?: DisplayWorkAreaLike,
+  platform: NodeJS.Platform = process.platform,
 ): PersistedWindowState {
   const fallbackDisplay = primaryDisplay ?? displays[0] ?? {
     workArea: { x: 0, y: 0, width: 1920, height: 1080 },
@@ -45,6 +46,12 @@ export function resolveSafeWindowState(
   const rawWidth = isFiniteNumber(saved?.width) ? Math.round(saved.width) : DEFAULT_WINDOW_WIDTH
   const rawHeight = isFiniteNumber(saved?.height) ? Math.round(saved.height) : DEFAULT_WINDOW_HEIGHT
   const isMaximized = Boolean(saved?.isMaximized)
+  // Electron uses logical pixels. On a scaled Linux desktop, or a 720p
+  // laptop with a panel, the normal minimum can exceed the whole work area.
+  const fit = (value: number, minimum: number, available: number) => {
+    const lower = platform === 'linux' && available > 0 ? Math.min(available, minimum) : minimum
+    return Math.max(lower, Math.min(value, available))
+  }
 
   if (isFiniteNumber(saved?.x) && isFiniteNumber(saved?.y) && displays.length > 0) {
     const rawCandidate: Rectangle = {
@@ -69,23 +76,23 @@ export function resolveSafeWindowState(
 
     if (bestDisplay) {
       const targetArea = bestDisplay.workArea
-      const maxW = Math.max(MIN_WINDOW_WIDTH, targetArea.width)
-      const maxH = Math.max(MIN_WINDOW_HEIGHT, targetArea.height)
+      const width = fit(rawWidth, MIN_WINDOW_WIDTH, targetArea.width)
+      const height = fit(rawHeight, MIN_WINDOW_HEIGHT, targetArea.height)
+      const position = (value: number, start: number, end: number) =>
+        platform === 'linux' ? Math.max(start, Math.min(value, end)) : value
       return {
-        x: rawCandidate.x,
-        y: rawCandidate.y,
-        width: Math.max(MIN_WINDOW_WIDTH, Math.min(rawWidth, maxW)),
-        height: Math.max(MIN_WINDOW_HEIGHT, Math.min(rawHeight, maxH)),
+        x: position(rawCandidate.x, targetArea.x, targetArea.x + targetArea.width - width),
+        y: position(rawCandidate.y, targetArea.y, targetArea.y + targetArea.height - height),
+        width,
+        height,
         isMaximized,
       }
     }
   }
 
   // Safe centered fallback on primary display
-  const maxW = Math.max(MIN_WINDOW_WIDTH, primaryArea.width)
-  const maxH = Math.max(MIN_WINDOW_HEIGHT, primaryArea.height)
-  const width = Math.max(MIN_WINDOW_WIDTH, Math.min(rawWidth, maxW))
-  const height = Math.max(MIN_WINDOW_HEIGHT, Math.min(rawHeight, maxH))
+  const width = fit(rawWidth, MIN_WINDOW_WIDTH, primaryArea.width)
+  const height = fit(rawHeight, MIN_WINDOW_HEIGHT, primaryArea.height)
   const centeredX = Math.round(primaryArea.x + Math.max(0, (primaryArea.width - width) / 2))
   const centeredY = Math.round(primaryArea.y + Math.max(0, (primaryArea.height - height) / 2))
 
@@ -95,6 +102,14 @@ export function resolveSafeWindowState(
     width,
     height,
     isMaximized,
+  }
+}
+
+// Use the same minimum for the BrowserWindow and its persistence guard.
+export function windowMinimum(state: PersistedWindowState) {
+  return {
+    minWidth: Math.min(MIN_WINDOW_WIDTH, state.width),
+    minHeight: Math.min(MIN_WINDOW_HEIGHT, state.height),
   }
 }
 
@@ -130,6 +145,7 @@ export function attachWindowStateTracker(
   initialState: PersistedWindowState,
   filePath = getWindowStatePath(),
 ): WindowStateTracker {
+  const { minWidth, minHeight } = windowMinimum(initialState)
   let latestState: PersistedWindowState = { ...initialState }
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   let disposed = false
@@ -139,7 +155,7 @@ export function attachWindowStateTracker(
     const maximized = win.isMaximized() || win.isFullScreen()
     if (!maximized && !win.isMinimized()) {
       const bounds = win.getNormalBounds()
-      if (bounds.width >= MIN_WINDOW_WIDTH && bounds.height >= MIN_WINDOW_HEIGHT) {
+      if (bounds.width >= minWidth && bounds.height >= minHeight) {
         latestState = {
           x: bounds.x,
           y: bounds.y,

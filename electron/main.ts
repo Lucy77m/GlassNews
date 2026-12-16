@@ -9,7 +9,7 @@ import { listBackendClusters, closeBackend, initializeBackend, readBackendWorksp
 import { applyBackendProxyConfig } from './backend/net-client'
 import { createReaderWebController } from './reader-webview'
 import { initMainLogger, type MainLogger } from './logger'
-import { attachWindowStateTracker, loadWindowState, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, type WindowStateTracker } from './window-state'
+import { attachWindowStateTracker, loadWindowState, windowMinimum, type WindowStateTracker } from './window-state'
 import { createTrayService, resolveAppIconPath, type TrayService } from './tray-service'
 import { applyUpdaterProxyConfig, createUpdaterService, type UpdaterService } from './updater-service'
 import { createCaptureWindowController } from './capture-window'
@@ -84,8 +84,7 @@ function createMainWindow(storedSettings?: unknown) {
     y: initialWindowState.y,
     width: initialWindowState.width,
     height: initialWindowState.height,
-    minWidth: MIN_WINDOW_WIDTH,
-    minHeight: MIN_WINDOW_HEIGHT,
+    ...windowMinimum(initialWindowState),
     show: !startHidden,
     backgroundColor: canvas,
     title: 'GlassNews',
