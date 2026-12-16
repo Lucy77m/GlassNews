@@ -54,7 +54,11 @@ async function click(text: string) {
 async function renderReader() {
   const adapter = createBrowserPlatformAdapter()
   const clearSession = vi.fn<() => Promise<boolean>>()
-  const open = vi.fn(async () => ({ visible: true, url: source.url, title: source.title, loading: false, canGoBack: false, canGoForward: false }))
+  const emptyBilingual = { active: false, status: 'idle' as const, engine: 'free-direct' as const, targetLang: 'zh-CN' as const, translated: 0, pending: 0, total: 0 }
+  const open = vi.fn(async () => ({
+    visible: true, url: source.url, title: source.title, loading: false, canGoBack: false, canGoForward: false,
+    audible: false, muted: false, bilingual: { ...emptyBilingual },
+  }))
   const close = vi.fn(async () => true)
   const reload = vi.fn(async () => true)
   const onToast = vi.fn()
@@ -67,7 +71,14 @@ async function renderReader() {
       onWindowMaximizedChange: vi.fn(), onWindowFocusChange: vi.fn(), closeCapture: vi.fn(), submitCapture: vi.fn(),
       onCaptureSubmitted: vi.fn(), onNavigateReviewQueue: vi.fn(), getCaptureShortcut: vi.fn(), updateCaptureShortcut: vi.fn(),
       probeOllama: vi.fn(), getDiagnosticsMeta: vi.fn(),
-      readerWeb: { open, close, reload, clearSession, setBounds: makeNoop, setVisible: makeNoop, goBack: makeNoop, goForward: makeNoop, onState: () => () => {} },
+      readerWeb: {
+        open, close, reload, clearSession, setBounds: makeNoop, setVisible: makeNoop, goBack: makeNoop, goForward: makeNoop,
+        toggleMute: vi.fn(async () => false),
+        bilingualToggle: vi.fn(async () => ({ visible: true, url: source.url, title: source.title, loading: false, canGoBack: false, canGoForward: false, audible: false, muted: false, bilingual: { ...emptyBilingual } })),
+        switchBilingualEngine: vi.fn(async () => ({ visible: true, url: source.url, title: source.title, loading: false, canGoBack: false, canGoForward: false, audible: false, muted: false, bilingual: { ...emptyBilingual } })),
+        restoreBilingual: vi.fn(async () => ({ visible: true, url: source.url, title: source.title, loading: false, canGoBack: false, canGoForward: false, audible: false, muted: false, bilingual: { ...emptyBilingual } })),
+        onState: () => () => {},
+      },
     },
   })
   function Harness() {

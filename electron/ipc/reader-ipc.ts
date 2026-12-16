@@ -127,4 +127,14 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
   ipcMain.handle('reader-web:go-forward', () => ctx.readerWebController.goForward())
 
   ipcMain.handle('reader-web:clear-session', () => ctx.readerWebController.clearSession())
+
+  ipcMain.handle('reader-web:toggle-mute', () => ctx.readerWebController.toggleMute())
+
+  ipcMain.handle('reader-web:bilingual-toggle', () => ctx.readerWebController.bilingualToggle())
+
+  ipcMain.handle('reader-web:bilingual-switch-engine', (_event, engine: unknown) =>
+    ctx.readerWebController.switchBilingualEngine(engine),
+  )
+
+  ipcMain.handle('reader-web:bilingual-restore', () => ctx.readerWebController.restoreBilingual())
 }

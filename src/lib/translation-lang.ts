@@ -207,6 +207,10 @@ function targetLanguageLabelForPrompt(targetLang: TranslationTargetLang): string
       return 'English'
     case 'ja':
       return 'Japanese (日本語)'
+    case 'ko':
+      return 'Korean (한국어)'
+    default:
+      return 'Simplified Chinese (简体中文)'
   }
 }
 

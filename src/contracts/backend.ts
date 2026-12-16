@@ -264,6 +264,22 @@ export interface ReaderWebBounds {
   height: number
 }
 
+export type ReaderWebBilingualEngine = 'free-direct' | 'byok-llm' | 'deepl'
+
+export type ReaderWebBilingualStatus = 'idle' | 'running' | 'complete' | 'error'
+
+export interface ReaderWebBilingualState {
+  active: boolean
+  status: ReaderWebBilingualStatus
+  engine: ReaderWebBilingualEngine
+  targetLang: import('./translation').TranslationTargetLang
+  translated: number
+  pending: number
+  total: number
+  error?: string
+  engineLabel?: string
+}
+
 export interface ReaderWebState {
   visible: boolean
   url: string
@@ -271,6 +287,9 @@ export interface ReaderWebState {
   loading: boolean
   canGoBack: boolean
   canGoForward: boolean
+  audible: boolean
+  muted: boolean
+  bilingual: ReaderWebBilingualState
   error?: string
 }
 

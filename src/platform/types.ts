@@ -36,6 +36,7 @@ import type {
   BackendTopicDetail,
   BackendTopicRefreshResult,
   FeedSubscription,
+  ReaderWebBilingualEngine,
   ReaderWebBounds,
   ReaderWebState,
   SourceAdapterStatus,
@@ -194,6 +195,10 @@ export interface GlassNewsDesktopBridge {
   readerWebGoBack?: () => Promise<boolean>
   readerWebGoForward?: () => Promise<boolean>
   readerWebClearSession?: () => Promise<boolean>
+  readerWebToggleMute?: () => Promise<boolean>
+  readerWebBilingualToggle?: () => Promise<ReaderWebState>
+  readerWebBilingualSwitchEngine?: (engine: ReaderWebBilingualEngine) => Promise<ReaderWebState>
+  readerWebBilingualRestore?: () => Promise<ReaderWebState>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
   setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>
@@ -437,6 +442,10 @@ export interface PlatformAdapter {
       goBack(): Promise<boolean>
       goForward(): Promise<boolean>
       clearSession(): Promise<boolean>
+      toggleMute(): Promise<boolean>
+      bilingualToggle(): Promise<ReaderWebState>
+      switchBilingualEngine(engine: ReaderWebBilingualEngine): Promise<ReaderWebState>
+      restoreBilingual(): Promise<ReaderWebState>
       onState(callback: (state: ReaderWebState) => void): () => void
     }
   }

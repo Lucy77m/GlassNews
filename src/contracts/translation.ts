@@ -1,4 +1,10 @@
-export type TranslationTargetLang = 'zh-CN' | 'zh-TW' | 'en' | 'ja'
+export type TranslationTargetLang = 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko'
+
+export const TRANSLATION_TARGET_LANGS: readonly TranslationTargetLang[] = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko']
+
+export function isTranslationTargetLang(value: unknown): value is TranslationTargetLang {
+  return value === 'zh-CN' || value === 'zh-TW' || value === 'en' || value === 'ja' || value === 'ko'
+}
 
 export type TranslationDisplayMode = 'bilingual' | 'translated' | 'original'
 

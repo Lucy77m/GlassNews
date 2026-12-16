@@ -64,6 +64,8 @@ function mapMicrosoftTargetLang(targetLang: TranslationTargetLang): string {
       return 'en'
     case 'ja':
       return 'ja'
+    case 'ko':
+      return 'ko'
   }
 }
 
@@ -92,6 +94,8 @@ function mapGoogleTargetLang(targetLang: TranslationTargetLang): string {
       return 'en'
     case 'ja':
       return 'ja'
+    case 'ko':
+      return 'ko'
   }
 }
 

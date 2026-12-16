@@ -1,7 +1,7 @@
 import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
-import { ArrowLeft, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search, Volume2, VolumeX } from 'lucide-react'
 import { MoreActions } from '@/components/common/MoreActions'
-import type { ArticleDocument } from '@/contracts/backend'
+import type { ArticleDocument, ReaderWebBilingualEngine } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight } from '@/contracts/r8'
 import { buildArticleMarkdown } from '@/lib/export-markdown'
@@ -13,6 +13,7 @@ import type { ArticleReaderPaneProps } from './ArticleReaderPane'
 import type { useArticleDocument } from './hooks/useArticleDocument'
 import type { useArticleReaderTools } from './hooks/useArticleReaderTools'
 import type { useReaderWebHost } from './hooks/useReaderWebHost'
+import { useReaderWebBilingual } from './hooks/useReaderWebBilingual'
 
 type ArticleData = ReturnType<typeof useArticleDocument>
 type ReaderWebHost = ReturnType<typeof useReaderWebHost>
@@ -63,6 +64,7 @@ interface ArticleToolbarProps {
 export function ArticleToolbar({
   onBack, backLabel, sourceStack, handleBackNavigation, inWebMode, readerWebApi, clearWebSession, clearingWebSession, webState, pageDomain, activeSource, tocItems, tocOpen, setTocOpen, setFindOpen, findOpen, hasValidExternalUrl, switchToMode, isForeignArticle, settings, bilingualActive, translatingArticle, loading, showOriginal, titleTranslation, handleTranslateArticle, activeSaved, onToggleSave, setReaderMenuOpen, displayMode, onOpenAiDesk, hasFreeOrSampleInArticle, handleForceRefresh, doc, highlights, savedNote, savedTags, onToast, extraActions,
 }: ArticleToolbarProps) {
+  const webBilingual = useReaderWebBilingual({ readerWebApi, webState, inWebMode, onToast })
   return (
       <div role="toolbar" aria-label="正文阅读工具"
         className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
@@ -122,6 +124,44 @@ export function ArticleToolbar({
               onValueChange={switchToMode} options={[
                 { value: 'pure', label: '纯净阅读' }, { value: 'web', label: '原貌网页' },
               ]} />
+          )}
+          {webBilingual.visible && webBilingual.hasBilingualApi && (
+            <>
+              <button type="button" className="gn-reader-mini-btn"
+                aria-label={webBilingual.active ? '还原原文' : '双语对照'}
+                aria-pressed={webBilingual.active}
+                title={webBilingual.error ?? (webBilingual.active ? '还原原文' : '原貌网页双语对照翻译')}
+                disabled={clearingWebSession || webBilingual.pending}
+                onClick={() => void webBilingual.toggleBilingual()}>
+                <Languages size={14} aria-hidden className={webBilingual.running ? 'animate-pulse text-[var(--accent)]' : webBilingual.active ? 'text-[var(--accent)]' : undefined} />
+              </button>
+              {webBilingual.active && (
+                <span className="gn-meta hidden items-center gap-1 text-[var(--ink-muted)] lg:inline-flex"
+                  title={`已译 ${webBilingual.progress.translated} / 共 ${webBilingual.progress.total} 段`}>
+                  {webBilingual.running
+                    ? `${webBilingual.progress.translated}/${webBilingual.progress.total || '…'}`
+                    : webBilingual.bilingual.status === 'complete' ? '双语完成' : '双语'}
+                </span>
+              )}
+              <select aria-label="双语翻译引擎"
+                className="gn-select h-7 rounded border border-[var(--rule)] bg-[var(--sheet)] px-1 text-[12px] text-[var(--ink-muted)]"
+                value={webBilingual.engine}
+                disabled={clearingWebSession || webBilingual.pending}
+                onChange={(event) => void webBilingual.switchEngine(event.target.value as ReaderWebBilingualEngine)}>
+                {(Object.keys(webBilingual.engineLabels) as ReaderWebBilingualEngine[]).map((engine) => (
+                  <option key={engine} value={engine}>{webBilingual.engineLabels[engine]}</option>
+                ))}
+              </select>
+              {webBilingual.showMute && webBilingual.hasMuteApi && (
+                <button type="button" className="gn-reader-mini-btn"
+                  aria-label={webBilingual.muted ? '取消静音' : '静音'}
+                  aria-pressed={webBilingual.muted}
+                  title={webBilingual.muted ? '取消静音' : '静音网页媒体'}
+                  onClick={() => void webBilingual.toggleMute()}>
+                  {webBilingual.muted ? <VolumeX size={14} aria-hidden /> : <Volume2 size={14} aria-hidden />}
+                </button>
+              )}
+            </>
           )}
           <GlassButtonGroup material="tinted" size="sm" tint={0.48} tempo="quick" aria-label="文章操作" className="gn-tinted-capsule">
             {!inWebMode && isForeignArticle && settings && (

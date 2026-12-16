@@ -28,6 +28,8 @@ import type {
   BackendTopicDetail,
   BackendTopicRefreshResult,
   FeedSubscription,
+  ReaderWebBilingualEngine,
+  ReaderWebState,
   SourceAdapterStatus,
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
@@ -67,6 +69,23 @@ import type {
   PlatformAdapter,
   PlatformCredentialSummary,
 } from './types'
+
+function readerWebUnavailable(engine: ReaderWebBilingualEngine = 'free-direct'): ReaderWebState {
+  return {
+    visible: false,
+    url: '',
+    title: '',
+    loading: false,
+    canGoBack: false,
+    canGoForward: false,
+    audible: false,
+    muted: false,
+    bilingual: {
+      active: false, status: 'idle', engine, targetLang: 'zh-CN', translated: 0, pending: 0, total: 0,
+    },
+    error: '当前运行环境不支持原貌网页双语翻译',
+  }
+}
 
 export function createElectronPlatformAdapter(
   desktopApi: GlassNewsDesktopBridge,
@@ -705,6 +724,20 @@ export function createElectronPlatformAdapter(
               desktopApi.readerWebClearSession
                 ? desktopApi.readerWebClearSession()
                 : Promise.resolve(false),
+            toggleMute: () =>
+              desktopApi.readerWebToggleMute ? desktopApi.readerWebToggleMute() : Promise.resolve(false),
+            bilingualToggle: () =>
+              desktopApi.readerWebBilingualToggle
+                ? desktopApi.readerWebBilingualToggle()
+                : Promise.resolve(readerWebUnavailable()),
+            switchBilingualEngine: (engine) =>
+              desktopApi.readerWebBilingualSwitchEngine
+                ? desktopApi.readerWebBilingualSwitchEngine(engine)
+                : Promise.resolve(readerWebUnavailable(engine)),
+            restoreBilingual: () =>
+              desktopApi.readerWebBilingualRestore
+                ? desktopApi.readerWebBilingualRestore()
+                : Promise.resolve(readerWebUnavailable()),
             onState: (callback) =>
               desktopApi.onReaderWebState ? desktopApi.onReaderWebState(callback) : () => {},
           }

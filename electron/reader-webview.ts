@@ -1,8 +1,10 @@
 import * as electron from 'electron'
 import type { BrowserWindow, WebContentsView } from 'electron'
-import type { ReaderWebBounds, ReaderWebState } from '../src/contracts/backend'
+import type { ReaderWebBilingualEngine, ReaderWebBilingualState, ReaderWebBounds, ReaderWebState } from '../src/contracts/backend'
 import { safeImageUrl } from './backend/image-proxy'
 import { isValidProxyUrl } from './backend/net-client'
+import { ReaderBilingualScheduler } from './reader-bilingual'
+import { readStoredSettings } from './settings-service'
 
 export const READER_WEB_PARTITION = 'persist:reader-web'
 
@@ -42,6 +44,10 @@ export interface ReaderWebController {
   goForward(): boolean
   applyProxy(customProxyUrl?: string): Promise<void>
   clearSession(): Promise<boolean>
+  toggleMute(): boolean
+  bilingualToggle(): Promise<ReaderWebState>
+  switchBilingualEngine(engine: unknown): Promise<ReaderWebState>
+  restoreBilingual(): Promise<ReaderWebState>
   destroy(): void
 }
 
@@ -58,6 +64,11 @@ export function createReaderWebController(
   let loading = false
   let lastError: string | undefined
   let lastAppliedProxy: string | undefined
+  let audible = false
+  let userMuted = false
+  let bilingualState: ReaderWebBilingualState = {
+    active: false, status: 'idle', engine: 'free-direct', targetLang: 'zh-CN', translated: 0, pending: 0, total: 0,
+  }
 
   // A renderer resize/overlay message must never undo the desktop's tray
   // suspension. A failed native page would also cover the React retry UI.
@@ -66,7 +77,7 @@ export function createReaderWebController(
     if (!view || view.webContents.isDestroyed()) return
     const show = isVisible()
     view.setVisible(show)
-    view.webContents.setAudioMuted(!show)
+    view.webContents.setAudioMuted(!show || userMuted)
   }
 
   const getState = (): ReaderWebState => {
@@ -78,6 +89,9 @@ export function createReaderWebController(
       loading,
       canGoBack: Boolean(wc && wc.navigationHistory.canGoBack()),
       canGoForward: Boolean(wc && wc.navigationHistory.canGoForward()),
+      audible,
+      muted: userMuted,
+      bilingual: { ...bilingualState },
       ...(lastError ? { error: lastError } : {}),
     }
   }
@@ -88,11 +102,23 @@ export function createReaderWebController(
     win.webContents.send('reader-web:state', getState())
   }
 
+  const scheduler = new ReaderBilingualScheduler({
+    getWebContents: () => (view && !view.webContents.isDestroyed() ? view.webContents : null),
+    getSettings: () => readStoredSettings(),
+    onStateChange: (state) => {
+      bilingualState = state
+      emitState()
+    },
+  })
+
   const clearPage = (error?: string) => {
     revision++
+    scheduler.handleNavigation()
     requestedVisible = false
     hasArea = false
     loading = false
+    audible = false
+    userMuted = false
     currentUrl = ''
     currentTitle = ''
     lastError = error
@@ -138,8 +164,22 @@ export function createReaderWebController(
       }
     })
 
+    wc.on('media-started-playing', () => {
+      if (!active()) return
+      audible = true
+      emitState()
+    })
+
+    wc.on('media-paused', () => {
+      if (!audible) return
+      audible = false
+      emitState()
+    })
+
     wc.on('did-start-loading', () => {
       if (!active() || lastError || wc.getURL() === 'about:blank') return
+      scheduler.handleNavigation()
+      audible = false
       loading = true
       emitState()
     })
@@ -157,6 +197,9 @@ export function createReaderWebController(
 
     wc.on('did-navigate', (_event, url) => {
       if (!active() || url === 'about:blank') return
+      scheduler.handleNavigation()
+      audible = false
+      userMuted = false
       if (lastError) {
         lastError = undefined
         syncVisibility()
@@ -210,6 +253,9 @@ export function createReaderWebController(
 
       if (currentUrl !== safeUrl || lastError) {
         const request = ++revision
+        scheduler.handleNavigation()
+        audible = false
+        userMuted = false
         currentUrl = safeUrl
         currentTitle = ''
         lastError = undefined
@@ -317,6 +363,30 @@ export function createReaderWebController(
       }
     },
 
+    toggleMute() {
+      if (!view || view.webContents.isDestroyed()) return userMuted
+      userMuted = !userMuted
+      syncVisibility()
+      emitState()
+      return userMuted
+    },
+
+    async bilingualToggle() {
+      if (bilingualState.active) await scheduler.restore()
+      else await scheduler.start()
+      return getState()
+    },
+
+    async switchBilingualEngine(engine: ReaderWebBilingualEngine | unknown) {
+      await scheduler.switchEngine(engine)
+      return getState()
+    },
+
+    async restoreBilingual() {
+      await scheduler.restore()
+      return getState()
+    },
+
     async clearSession() {
       this.close()
       const sessionMod = electron.session
@@ -332,6 +402,7 @@ export function createReaderWebController(
     },
 
     destroy() {
+      scheduler.dispose()
       const win = getMainWindow()
       if (view) {
         if (win && !win.isDestroyed()) {
@@ -352,6 +423,8 @@ export function createReaderWebController(
       suspendedByHide = false
       lastError = undefined
       loading = false
+      audible = false
+      userMuted = false
       currentUrl = ''
       currentTitle = ''
     },

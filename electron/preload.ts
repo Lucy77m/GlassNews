@@ -99,6 +99,10 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   readerWebGoBack: () => ipcRenderer.invoke('reader-web:go-back'),
   readerWebGoForward: () => ipcRenderer.invoke('reader-web:go-forward'),
   readerWebClearSession: () => ipcRenderer.invoke('reader-web:clear-session'),
+  readerWebToggleMute: () => ipcRenderer.invoke('reader-web:toggle-mute'),
+  readerWebBilingualToggle: () => ipcRenderer.invoke('reader-web:bilingual-toggle'),
+  readerWebBilingualSwitchEngine: (engine: string) => ipcRenderer.invoke('reader-web:bilingual-switch-engine', engine),
+  readerWebBilingualRestore: () => ipcRenderer.invoke('reader-web:bilingual-restore'),
   onReaderWebState: (callback: (state: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: unknown) => callback(state)
     ipcRenderer.on('reader-web:state', listener)
