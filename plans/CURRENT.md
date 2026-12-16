@@ -4,6 +4,8 @@
 
 以公开 Windows `v0.1.0` 为对照，在独立分支开发。已构建 Linux x64 .deb 与 AppImage，实际 Debian 安装与 FUSE 启动各完成主流程离线实窗，类型检查及 484 项单测通过。发布放行仍需真实联网桌面与 GPU 等场景；范围与证据见 [Linux 验收矩阵](../docs/linux-release.md)。本阶段不变更 Windows 正式发布。
 
+第二轮按 [Linux x64 打磨与对照验收](../docs/linux-parity-r2.md) 执行：优先解决真实阅读与桌面差距，最后按源码、生产包与实窗证据分层如实放行。
+
 2026-12-15。基线：R12 收口后 `main`（原 57 条本地历史已重写脱敏）。版本保持 `0.1.0`，SQLite 保持 schema v13，工作台备份保持 v4，`src/mobile/` 冻结，MIT 协议防火墙与 Zero-AI First 不动摇。
 
 > **当前状态**：Stage A 全部门禁已通过，Stage B 已获用户批准并执行完毕。公开仓库 `https://github.com/Lucy77m/GlassNews` 已创建，`main`（61 commits）与注记标签 `v0.1.0` 已推送，正式 Release `v0.1.0`（非 prerelease）已发布并上传 5 个资产，CI run `49567777369` 成功。仅剩 GitHub 网页手工上传 Social preview（详见文末）。
