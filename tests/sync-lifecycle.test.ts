@@ -140,6 +140,18 @@ it('opens an expired Ctrl+K article by URL without a channel, fetching, or updat
   expect(changes()).toBe(baseline)
 })
 
+it('indexes offline batch articles for Ctrl+K without first opening them in the reader', async () => {
+  const db = getDatabase()
+  const url = 'https://example.org/archive'
+  const body = '离线批量保存的新闻也应直接出现在全文搜索中。'.repeat(20)
+  const fetcher = vi.fn(async () => new Response(`<html><body><article><p>${body}</p></article></body></html>`))
+  const [saved] = await cacheArticlesOfflineBatch([{ url }], { fetcher })
+  expect(saved.pinned).toBe(true)
+  expect(querySearchIndex({ query: '离线批量', scope: 'articles' }, db).hits)
+    .toMatchObject([{ kind: 'article', url }])
+  expect(fetcher).toHaveBeenCalledOnce()
+})
+
 it('does not rebuild search or dispatch post-sync alerts from a manual IPC after close', async () => {
   const request = holdFetch(() => rss('退出后收到的内容'))
   vi.spyOn(globalThis, 'fetch').mockImplementation(request.fetch)

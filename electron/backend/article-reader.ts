@@ -20,6 +20,7 @@ import type {
 import type { SourceCategory } from './sources/types'
 import { getDatabase, getDatabaseRevision, type DbRow } from './database'
 import { safeImageUrl } from './image-proxy'
+import { upsertSearchDoc } from './search-index'
 import { fetchResponseText, NetHttpError, type FetchLike } from './net-client'
 
 const ARTICLE_CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -1058,11 +1059,33 @@ export async function readAndCacheArticle(
     input.title?.trim() || '',
   )
 
-  const attachEnhancements = (doc: ArticleDocument): ArticleDocument => ({
-    ...doc,
-    ...(richMeta ? { richMeta } : {}),
-    ...(relatedSources.length > 0 ? { relatedSources } : {}),
-  })
+  const finishRead = (doc: ArticleDocument): ArticleDocument => {
+    // Offline batches bypass the reader IPC. Index the same saved copy here,
+    // before an image download or another refresh can supersede it.
+    if (doc.status === 'ok' && doc.urlHash && !isCanceled()) {
+      try {
+        upsertSearchDoc({
+          docId: `article:${doc.urlHash}`,
+          kind: 'article',
+          entityId: doc.urlHash,
+          title: doc.title || doc.url,
+          body: doc.plainText || doc.fallbackExcerpt || '',
+          tags: doc.siteName || '',
+          sourceLabel: doc.siteName || undefined,
+          url: doc.url,
+          publishedAt: doc.publishedAt || doc.fetchedAt,
+          updatedAt: doc.fetchedAt,
+        }, database)
+      } catch {
+        // ignore incremental search index errors
+      }
+    }
+    return {
+      ...doc,
+      ...(richMeta ? { richMeta } : {}),
+      ...(relatedSources.length > 0 ? { relatedSources } : {}),
+    }
+  }
 
   let refreshOriginal = Boolean(input.forceRefresh)
   if (!refreshOriginal) {
@@ -1077,7 +1100,7 @@ export async function readAndCacheArticle(
         (cached.status === 'ok' || cached.status === 'login_wall') &&
         (isPinned || (Number.isFinite(age) && age < ARTICLE_CACHE_TTL_MS))
       ) {
-        return attachEnhancements(cached)
+        return finishRead(cached)
       }
       // TTL expiry must not silently downgrade a fetched article to an RSS excerpt.
       refreshOriginal = cached.status === 'ok' &&
@@ -1112,12 +1135,12 @@ export async function readAndCacheArticle(
       if (old) {
         const error = '刷新失败，正在显示上次保存的正文'
         database.prepare('UPDATE article_cache SET refresh_error=? WHERE url_hash=?').run(next.error || error, urlHash)
-        return attachEnhancements({ ...documentFromCacheRow(old), error })
+        return finishRead({ ...documentFromCacheRow(old), error })
       }
       if (feedDoc) next = feedDoc
     }
     saveArticleCache(database, next)
-    return attachEnhancements(next)
+    return finishRead(next)
   }
   if (feedDoc && (!refreshOriginal || feedDoc.contentSource === 'rich_card')) {
     return persist(feedDoc)

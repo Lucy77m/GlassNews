@@ -104,6 +104,19 @@ describe('本地零 AI 正文阅读器（Readability + linkedom + SQLite 缓存�
     expect(result).toMatchObject({ plainText: original.plainText, fetchedAt: stale, error: expect.stringContaining('刷新失败') })
   })
 
+  it('并发刷新中先返回的完整正文不会被后到的失败请求覆盖成订阅节选', async () => {
+    const { url } = await syncPartialFeed()
+    const input = { url, forceRefresh: true }
+    const delayed = deferred<Response>()
+    const pending = backend.readBackendArticle(input, { fetchImpl: () => delayed.promise, retries: 0 })
+    const full = await backend.readBackendArticle(input, { fetchImpl: async () => articleResponse() })
+    expect(full.contentSource).toBe('readability')
+    delayed.resolve(new Response('Forbidden', { status: 403 }))
+    const late = await pending
+    expect(late).toMatchObject({ plainText: full.plainText, fetchedAt: full.fetchedAt, contentSource: 'readability' })
+    expect((await backend.readBackendArticle({ url, cacheOnly: true })).plainText).toBe(full.plainText)
+  })
+
   it('提取白名单结构化块，剔除脚本注入并解析相对图片 URL 与过滤追踪像素', () => {
     const html = `<!doctype html>
       <html>

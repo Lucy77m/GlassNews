@@ -7,7 +7,7 @@ function sensitivity() {
 }
 import { readStoredSettings } from '../settings-service'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
-import { indexTranslations, refreshPendingIndex, upsertSearchDoc } from '../backend/search-index'
+import { indexTranslations, refreshPendingIndex } from '../backend/search-index'
 import { captureDatabaseCancellation } from '../backend/database'
 import { handleGitHubRequest } from '../backend/github-explorer'
 import type { GitHubRequest } from '../../src/contracts/github'
@@ -150,26 +150,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     const request = input && typeof input === 'object'
       ? (input as Parameters<typeof readBackendArticle>[0])
       : { url: '' }
-    const doc = await readBackendArticle(request, { shouldCancel })
-    if (!request.cacheOnly && doc.status === 'ok' && doc.urlHash && !shouldCancel()) {
-      try {
-        upsertSearchDoc({
-          docId: `article:${doc.urlHash}`,
-          kind: 'article',
-          entityId: doc.urlHash,
-          title: doc.title || doc.url,
-          body: doc.plainText || doc.fallbackExcerpt || '',
-          tags: doc.siteName || '',
-          sourceLabel: doc.siteName || undefined,
-          url: doc.url,
-          publishedAt: doc.publishedAt || doc.fetchedAt,
-          updatedAt: doc.fetchedAt,
-        })
-      } catch {
-        // ignore incremental search index errors
-      }
-    }
-    return doc
+    return readBackendArticle(request, { shouldCancel })
   })
 
   ipcMain.handle('backend:search-local', (_event, query: unknown) =>
