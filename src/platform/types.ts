@@ -4,6 +4,7 @@ import type {
   SourceConnectivityResult,
   SourceProxyMode,
 } from '../contracts/source-routing'
+import type { AgentApiSettings, AgentApiStatus, AgentClientKind } from '../contracts/agent'
 import type {
   TranslationBatchRequest,
   TranslationBatchResponse,
@@ -186,6 +187,10 @@ export interface GlassNewsDesktopBridge {
   backendProbeSources?: (request: SourceHealthProbeRequest) => Promise<SourceHealthProbeResult>
   backendTestConnectivity?: (request: SourceConnectivityRequest) => Promise<SourceConnectivityResult>
   backendSetSourceProxyMode?: (key: string, mode: SourceProxyMode) => Promise<{ ok: boolean; error?: string; sourceProxyModes?: Record<string, SourceProxyMode> }>
+  mcpGetStatus?: () => Promise<AgentApiStatus>
+  mcpSetConfig?: (patch: AgentApiSettings) => Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
+  mcpRotateToken?: () => Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
+  mcpGetClientConfig?: (kind: AgentClientKind) => Promise<{ ok: boolean; kind?: AgentClientKind; text?: string; error?: string }>
   backendReclusterRecent?: (options: ReclusterRecentOptions) => Promise<ReclusterRecentResult>
   readerWebOpen?: (url: string, bounds: ReaderWebBounds) => Promise<ReaderWebState>
   readerWebSetBounds?: (bounds: ReaderWebBounds) => Promise<boolean>
@@ -409,6 +414,10 @@ export interface PlatformAdapter {
       payload: DesktopModelProbePayload,
     ): Promise<DesktopModelProbeResult>
     getDiagnosticsMeta(): Promise<DesktopDiagnosticsMeta>
+    mcpGetStatus?(): Promise<AgentApiStatus>
+    mcpSetConfig?(patch: AgentApiSettings): Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
+    mcpRotateToken?(): Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
+    mcpGetClientConfig?(kind: AgentClientKind): Promise<{ ok: boolean; kind?: AgentClientKind; text?: string; error?: string }>
     getRuntimeCapabilities?(): Promise<DesktopRuntimeCapabilities>
     setLinuxLogin?(mode: 'off' | 'visible' | 'hidden'): Promise<boolean>
     openUserDataDir?(): Promise<boolean>

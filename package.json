@@ -36,7 +36,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "dev:mobile": "vite --config vite.mobile.config.ts --host",
-    "build": "electron-vite build",
+    "build": "electron-vite build && node scripts/build-cli.mjs",
     "build:mobile": "vite build --config vite.mobile.config.ts",
     "preview": "electron-vite preview",
     "preview:mobile": "vite preview --config vite.mobile.config.ts --host",
@@ -57,7 +57,10 @@
     "package:linux:dir": "install-electron && pnpm build && electron-builder --linux dir --x64 --publish never",
     "package:linux": "install-electron && pnpm build && electron-builder --linux AppImage deb --x64 --publish never && pnpm verify:linux:resources",
     "verify:linux:resources": "node scripts/report-r11-resources.mjs release --linux",
-    "verify:linux": "node scripts/verify-linux-desktop.mjs"
+    "verify:linux": "node scripts/verify-linux-desktop.mjs",
+    "build:cli": "node scripts/build-cli.mjs",
+    "verify:skill-sync": "node --experimental-strip-types scripts/generate-skill-docs.mjs --check",
+    "package:skill": "node scripts/pack-skill.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",
@@ -86,5 +89,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
+  },
+  "bin": {
+    "glassnews": "./out/cli/glassnews.mjs"
   }
 }

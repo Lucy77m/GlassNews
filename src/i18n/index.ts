@@ -94,6 +94,7 @@ export const SETTINGS_SECTION_I18N_KEYS = {
   reading: 'section.reading',
   byok: 'section.byok',
   sources: 'section.sources',
+  agent: 'section.agent',
   shortcuts: 'section.shortcuts',
   diagnostics: 'section.diagnostics',
 } as const satisfies Record<string, keyof Messages>

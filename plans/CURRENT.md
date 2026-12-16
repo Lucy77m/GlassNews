@@ -2,7 +2,7 @@
 
 2026-12-16。基线：`main` 于 `3566f9f`（Stage R13 收口，`v0.1.0` 已公开发布）。`package.json` 切入 `0.1.1` 开发态；SQLite 保持 schema v13，工作台备份保持 v4（兼容 v1–v3），`src/mobile/` 冻结，MIT 协议防火墙与 Zero-AI First 不动摇。**零发布保护**：本阶段不执行 `git push`、`git tag`、`gh release create`，不改动远端仓库。
 
-> **当前状态**：Wave 0、Wave 1 已完成（Windows 全回归绿）；开始 Wave 2。
+> **当前状态**：Wave 0–4 已完成；开始 Wave 5。
 
 ## Wave 进度表
 
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 0 | 账本同步与 `0.1.1` 开发态（AGENTS / SPEC / CURRENT / package.json） | 已完成 | `83e4141` |
 | 1 | 合入独立 Linux 适配工作线（3 个逻辑提交）+ Windows 全回归 | 已完成 | `a40c305` `6a545e9` `eec808e` `45d31c0` |
-| 2 | 单源智能代理容错回退 + 全源连通性体检弹窗 + 热榜域名防劫持 | 进行中 | 待记 |
+| 2 | 单源智能代理容错回退 + 全源连通性体检弹窗 + 热榜域名防劫持 | 已完成 | 见 git log |
 | 3 | 原貌网页 `WebContentsView` 滚屏双语免费对照翻译 + 媒体静音 | 排队 | 待记 |
 | 4 | 中 / 英 / 日 / 韩四语 i18n + 韩语免费直译 + 非中文首启网络引导条 | 排队 | 待记 |
 | 5 | 双通道本地零 Key MCP Server + `glassnews` CLI + Agent Skill 包 | 排队 | 待记 |

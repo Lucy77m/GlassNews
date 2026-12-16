@@ -55,7 +55,7 @@ function extractEnabledRssPresets(raw: unknown): Array<{
   return result
 }
 
-function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSyncAllOptions {
+export function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSyncAllOptions {
   const root = asRecord(rawSettings)
   const sources = asRecord(root.sources)
   const networkMode: NetworkMode = sources.networkMode === 'global' ? 'global' : 'cn-direct'

@@ -1,0 +1,43 @@
+const SECRET_KEY_PATTERN = /secret|apikey|api_key|token|authorization|cookie|password|passwd|credential|githubpat|github_pat|(^|[^a-z])pat($|[^a-z])/i
+const SAFE_METRIC_KEYS = new Set(['tokenBudget', 'tokensUsed', 'usageEstimated'])
+
+export function redactSensitiveText(input: string): string {
+  let out = String(input ?? '')
+  if (!out) return out
+  out = out.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer ••••')
+  out = out.replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{10,}\b/gi, '••••')
+  out = out.replace(/\bgithub_pat_[A-Za-z0-9_]{10,}\b/gi, '••••')
+  out = out.replace(/\b(?:sk|pk|rk|ak|gsk|xai|api|key)[-_][A-Za-z0-9_-]{6,}\b/gi, '••••')
+  out = out.replace(/\b[A-Fa-f0-9]{48,}\b/g, '••••')
+  out = out.replace(/credentials\.enc/gi, '••••(credentials)')
+  out = out.replace(/github-pat/gi, '••••')
+  out = out.replace(/persist:reader-web/gi, '••••(reader-session)')
+  out = out.replace(/(?:Set-Cookie|Cookie)\s*:\s*[^\r\n]+/gi, 'Cookie: ••••')
+  return out
+}
+
+/**
+ * 递归硬脱敏：任何出口载荷都必须经过这里，剥离 API Key / Cookie / Authorization /
+ * credentials.enc / github-pat / MCP Bearer Token 等敏感信息。
+ */
+export function redactSensitivePayload<T>(value: T, depth = 0): T {
+  if (depth > 12) return '••••' as unknown as T
+  if (value === null || value === undefined) return value
+  if (typeof value === 'string') return redactSensitiveText(value) as unknown as T
+  if (typeof value === 'number' || typeof value === 'boolean') return value
+  if (Array.isArray(value)) {
+    return value.map((item) => redactSensitivePayload(item, depth + 1)) as unknown as T
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      if (!SAFE_METRIC_KEYS.has(key) && SECRET_KEY_PATTERN.test(key)) {
+        out[key] = entry === undefined || entry === null ? entry : '••••'
+        continue
+      }
+      out[key] = redactSensitivePayload(entry, depth + 1)
+    }
+    return out as unknown as T
+  }
+  return value
+}

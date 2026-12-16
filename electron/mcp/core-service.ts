@@ -1,0 +1,801 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import type { SourceProxyMode } from '../../src/contracts/source-routing'
+import type { AgentApiSettings } from '../../src/contracts/agent'
+import { AGENT_MCP_SERVER_VERSION, DEFAULT_AGENT_PORT } from '../../src/contracts/agent'
+import type { TranslationTargetLang } from '../../src/contracts/translation'
+import { isTranslationTargetLang } from '../../src/contracts/translation'
+import type { FreeTranslationRequest, FreeTranslationRunResult } from '../free-translation'
+import { runFreeDirectTranslation } from '../free-translation'
+import type { FetchLike } from '../backend/net-client'
+import { redactSensitivePayload, redactSensitiveText } from './redaction'
+import { MCP_RESOURCE_MAP, getMcpToolDefinition } from './tools-registry'
+
+export type ToolErrorCode =
+  | 'INVALID_ARGUMENT'
+  | 'UNKNOWN_TOOL'
+  | 'UNKNOWN_RESOURCE'
+  | 'NOT_FOUND'
+  | 'WRITE_DISABLED'
+  | 'AI_DISABLED'
+  | 'DESKTOP_REQUIRED'
+  | 'DESKTOP_AUTH_FAILED'
+  | 'DESKTOP_ACTION_FAILED'
+  | 'SYNC_COOLDOWN'
+  | 'ARTICLE_NOT_CACHED'
+  | 'TRANSLATION_FAILED'
+  | 'MODEL_REQUIRED'
+  | 'INTERNAL_ERROR'
+
+export interface ToolError {
+  code: ToolErrorCode | string
+  message: string
+}
+
+export type ToolEnvelope<T = unknown> =
+  | { ok: true; data: T }
+  | { ok: false; error: ToolError }
+
+export class ToolFailure extends Error {
+  readonly code: ToolErrorCode
+  constructor(code: ToolErrorCode, message: string) {
+    super(message)
+    this.name = 'ToolFailure'
+    this.code = code
+  }
+}
+
+export type DesktopToolAction = (args: Record<string, unknown>) => Promise<unknown>
+
+export interface CoreServiceOptions {
+  dataDir?: string
+  dbPath?: string
+  settings?: unknown
+  fetchImpl?: FetchLike
+  freeTranslate?: (request: FreeTranslationRequest) => Promise<FreeTranslationRunResult>
+  desktopActions?: Partial<Record<string, DesktopToolAction>>
+  agentToken?: string
+  desktopBaseUrl?: string
+  cooldownMs?: number
+  now?: () => number
+}
+
+type Row = Record<string, unknown>
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+function asString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+function asFiniteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function asStringArray(value: unknown, maxItems = 50): string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .slice(0, maxItems)
+}
+
+function clampInt(value: unknown, fallback: number, min: number, max: number): number {
+  const numeric = Number(value)
+  if (!Number.isFinite(numeric)) return fallback
+  return Math.min(max, Math.max(min, Math.trunc(numeric)))
+}
+
+export function resolveGlassNewsDataDir(explicit?: string): string {
+  if (explicit && explicit.trim()) return resolve(explicit.trim())
+  const fromEnv = process.env.GLASSNEWS_DATA_DIR?.trim()
+  if (fromEnv) return resolve(fromEnv)
+  const home = homedir()
+  const candidates: string[] = []
+  if (process.platform === 'win32') {
+    const base = process.env.APPDATA?.trim() || join(home, 'AppData', 'Roaming')
+    candidates.push(join(base, 'GlassNews'), join(base, 'glassnews'))
+  } else if (process.platform === 'darwin') {
+    const base = join(home, 'Library', 'Application Support')
+    candidates.push(join(base, 'GlassNews'), join(base, 'glassnews'))
+  } else {
+    const base = process.env.XDG_CONFIG_HOME?.trim() || join(home, '.config')
+    candidates.push(join(base, 'GlassNews'), join(base, 'glassnews'))
+  }
+  return candidates.find((dir) => existsSync(join(dir, 'glassnews.db')) || existsSync(join(dir, 'settings.json'))) ?? candidates[0]
+}
+
+const TOPIC_CATEGORIES = new Set(['ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'])
+
+/**
+ * 纯 Node 本地数据服务：直接读取本机 SQLite（WAL + busy_timeout=5000）与 settings.json，
+ * 为 Stdio MCP / CLI / 桌面回环 HTTP 提供只读查询、正文清洗读取与免费直译；
+ * 写 / 同步 / AI 动作受设置门控并桥接桌面端回环服务，出口统一经过硬脱敏。
+ */
+export class GlassNewsCoreService {
+  private readonly options: CoreServiceOptions
+  private readonly dataDir: string
+  private lastSyncAt = 0
+
+  constructor(options: CoreServiceOptions = {}) {
+    this.options = options
+    this.dataDir = resolveGlassNewsDataDir(options.dataDir)
+  }
+
+  getDataDir(): string {
+    return this.dataDir
+  }
+
+  getDbPath(): string {
+    return this.options.dbPath ?? join(this.dataDir, 'glassnews.db')
+  }
+
+  getSettings(): Record<string, unknown> {
+    if (this.options.settings !== undefined) return asRecord(this.options.settings)
+    const path = join(this.dataDir, 'settings.json')
+    if (!existsSync(path)) return {}
+    try {
+      return asRecord(JSON.parse(readFileSync(path, 'utf8')))
+    } catch {
+      return {}
+    }
+  }
+
+  getAgentSettings(): Required<AgentApiSettings> {
+    const raw = asRecord(this.getSettings().agentApi)
+    return {
+      enabled: raw.enabled === true,
+      port: Number.isInteger(Number(raw.port)) && Number(raw.port) >= 1024 && Number(raw.port) <= 65535
+        ? Number(raw.port)
+        : DEFAULT_AGENT_PORT,
+      allowWrites: raw.allowWrites === true,
+      allowAiExecution: raw.allowAiExecution === true,
+    }
+  }
+
+  getSourceProxyModes(): Record<string, SourceProxyMode> {
+    const modes = asRecord(asRecord(this.getSettings().sources).sourceProxyModes)
+    const out: Record<string, SourceProxyMode> = {}
+    for (const [key, value] of Object.entries(modes)) {
+      if (value === 'auto' || value === 'direct' || value === 'proxy') out[key] = value
+    }
+    return out
+  }
+
+  private withDb<T>(handler: (db: DatabaseSync) => T, fallback: T): T {
+    const dbPath = this.getDbPath()
+    if (!existsSync(dbPath)) return fallback
+    let db: DatabaseSync | null = null
+    try {
+      db = new DatabaseSync(dbPath)
+      db.exec('PRAGMA busy_timeout = 5000;')
+      try {
+        db.exec('PRAGMA journal_mode = WAL;')
+      } catch {
+        // read-only media or busy writer — reads still work under WAL.
+      }
+      return handler(db)
+    } catch {
+      return fallback
+    } finally {
+      try {
+        db?.close()
+      } catch {
+        // ignore close failures
+      }
+    }
+  }
+
+  private rows(db: DatabaseSync, sql: string, params: Array<string | number | null> = []): Row[] {
+    try {
+      return db.prepare(sql).all(...params) as Row[]
+    } catch {
+      return []
+    }
+  }
+
+  private row(db: DatabaseSync, sql: string, params: Array<string | number | null> = []): Row | undefined {
+    try {
+      return db.prepare(sql).get(...params) as Row | undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  private nowMs(): number {
+    return this.options.now ? this.options.now() : Date.now()
+  }
+
+  private fail(code: ToolErrorCode, message: string): ToolEnvelope {
+    return { ok: false, error: { code, message } }
+  }
+
+  private success(data: unknown): ToolEnvelope {
+    return { ok: true, data: redactSensitivePayload(data) }
+  }
+
+  private redactEnvelope(envelope: ToolEnvelope): ToolEnvelope {
+    if (envelope.ok) return { ok: true, data: redactSensitivePayload(envelope.data) }
+    return { ok: false, error: { code: envelope.error.code, message: redactSensitiveText(envelope.error.message) } }
+  }
+
+  async callTool(name: string, rawArgs: unknown = {}): Promise<ToolEnvelope> {
+    const definition = getMcpToolDefinition(name)
+    if (!definition) return this.fail('UNKNOWN_TOOL', `未知工具：${name}`)
+    const args = asRecord(rawArgs)
+    try {
+      if (definition.access === 'write') {
+        const agent = this.getAgentSettings()
+        if (!agent.allowWrites) {
+          return this.fail('WRITE_DISABLED', '写操作未授权：请在桌面端「设置 → Agent 与 MCP」开启「允许工作台写操作」，并由用户明确确认后再执行。')
+        }
+        if (name === 'trigger_sync') return await this.triggerSync(args)
+        return await this.dispatchDesktopAction(name, args)
+      }
+      if (definition.access === 'ai') {
+        const agent = this.getAgentSettings()
+        if (!agent.allowAiExecution) {
+          return this.fail('AI_DISABLED', 'AI 执行未授权：请在桌面端「设置 → Agent 与 MCP」开启「允许触发 AI 工具」，并确认已配置 BYOK/Ollama 且已获用户同意。')
+        }
+        return await this.dispatchDesktopAction(name, args)
+      }
+      const data = await this.executeReadTool(name, args)
+      return this.success(data)
+    } catch (error) {
+      if (error instanceof ToolFailure) return this.fail(error.code, error.message)
+      return this.fail('INTERNAL_ERROR', redactSensitiveText(error instanceof Error ? error.message : String(error)))
+    }
+  }
+
+  async readResource(uri: string): Promise<ToolEnvelope> {
+    if (!MCP_RESOURCE_MAP.has(uri)) return this.fail('UNKNOWN_RESOURCE', `未知资源：${uri}`)
+    try {
+      let data: unknown
+      if (uri === 'glassnews://status') data = this.readStatus()
+      else if (uri === 'glassnews://sources') data = await this.executeReadTool('get_source_health', {})
+      else if (uri === 'glassnews://briefing/today') data = await this.executeReadTool('get_daily_briefing', {})
+      else if (uri === 'glassnews://filters') data = this.readFilters()
+      return { ok: true, data: redactSensitivePayload(data) }
+    } catch (error) {
+      if (error instanceof ToolFailure) return this.fail(error.code, error.message)
+      return this.fail('INTERNAL_ERROR', redactSensitiveText(error instanceof Error ? error.message : String(error)))
+    }
+  }
+
+  private readStatus(): Record<string, unknown> {
+    const dbInfo = this.withDb((db) => {
+      const versionRow = this.row(db, "SELECT value FROM schema_meta WHERE key = 'version'")
+      const topics = this.row(db, 'SELECT COUNT(*) AS n FROM topics')
+      const sources = this.row(db, 'SELECT COUNT(*) AS n FROM sources')
+      const feeds = this.row(db, 'SELECT COUNT(*) AS n FROM feeds')
+      return {
+        schemaVersion: Number(versionRow?.value ?? 0) || undefined,
+        topics: Number(topics?.n ?? 0),
+        sources: Number(sources?.n ?? 0),
+        feeds: Number(feeds?.n ?? 0),
+      }
+    }, { schemaVersion: undefined as number | undefined, topics: 0, sources: 0, feeds: 0 })
+    const agent = this.getAgentSettings()
+    return {
+      app: 'GlassNews',
+      version: AGENT_MCP_SERVER_VERSION,
+      dbReady: existsSync(this.getDbPath()),
+      schemaVersion: dbInfo.schemaVersion,
+      counts: { topics: dbInfo.topics, sources: dbInfo.sources, feeds: dbInfo.feeds },
+      permissions: { allowWrites: agent.allowWrites, allowAiExecution: agent.allowAiExecution },
+      mcpEndpointEnabled: agent.enabled,
+      mcpPort: agent.port,
+    }
+  }
+
+  private readFilters(): Record<string, unknown> {
+    const settings = this.getSettings()
+    const sources = asRecord(settings.sources)
+    const navigation = asRecord(settings.navigation)
+    return {
+      mutedKeywords: asStringArray(sources.mutedKeywords, 100),
+      boostKeywords: asStringArray(sources.boostKeywords, 100),
+      customTopics: Array.isArray(navigation.customTopics) ? navigation.customTopics.slice(0, 50) : [],
+    }
+  }
+
+  private async dispatchDesktopAction(name: string, args: Record<string, unknown>): Promise<ToolEnvelope> {
+    const action = this.options.desktopActions?.[name]
+    if (action) {
+      try {
+        const result = await action(args)
+        if (result && typeof result === 'object' && 'ok' in (result as Record<string, unknown>)) {
+          return this.redactEnvelope(result as ToolEnvelope)
+        }
+        return this.success(result)
+      } catch (error) {
+        if (error instanceof ToolFailure) return this.fail(error.code, error.message)
+        return this.fail('DESKTOP_ACTION_FAILED', redactSensitiveText(error instanceof Error ? error.message : String(error)))
+      }
+    }
+    const token = this.options.agentToken ?? process.env.GLASSNEWS_AGENT_TOKEN?.trim()
+    const port = this.getAgentSettings().port || DEFAULT_AGENT_PORT
+    const baseUrl = (this.options.desktopBaseUrl ?? `http://127.0.0.1:${port}`).replace(/\/+$/, '')
+    if (token) {
+      try {
+        const fetcher: FetchLike = this.options.fetchImpl ?? (globalThis.fetch as FetchLike)
+        const response = await fetcher(`${baseUrl}/api/v1/${encodeURIComponent(name)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(args),
+          signal: AbortSignal.timeout(8000),
+        })
+        if (response.ok) {
+          const payload = (await response.json()) as ToolEnvelope
+          if (payload && typeof payload === 'object' && 'ok' in payload) return this.redactEnvelope(payload)
+        }
+        if (response.status === 401 || response.status === 403) {
+          return this.fail('DESKTOP_AUTH_FAILED', '桌面端 Agent 令牌校验失败，请在设置页轮换令牌并重新复制带令牌配置。')
+        }
+      } catch {
+        // fall through to DESKTOP_REQUIRED
+      }
+    }
+    return this.fail(
+      'DESKTOP_REQUIRED',
+      '该操作需要 GlassNews 桌面端正在运行：请开启「设置 → Agent 与 MCP」本地回环端点，并使用设置页复制的带令牌 MCP / CLI 配置调用。',
+    )
+  }
+
+  private async triggerSync(args: Record<string, unknown>): Promise<ToolEnvelope> {
+    const now = this.nowMs()
+    const cooldownMs = this.options.cooldownMs ?? 15_000
+    if (this.lastSyncAt > 0 && now - this.lastSyncAt < cooldownMs) {
+      const waitSeconds = Math.max(1, Math.ceil((cooldownMs - (now - this.lastSyncAt)) / 1000))
+      return this.fail('SYNC_COOLDOWN', `同步冷却中，请等待 ${waitSeconds} 秒后再触发刷新。`)
+    }
+    const mode = args.networkMode === 'global' ? 'global' : args.networkMode === 'cn-direct' ? 'cn-direct' : undefined
+    this.lastSyncAt = now
+    return this.dispatchDesktopAction('trigger_sync', mode ? { ...args, networkMode: mode } : args)
+  }
+
+  private async executeReadTool(name: string, args: Record<string, unknown>): Promise<unknown> {
+    switch (name) {
+      case 'resolve_date_range':
+        return this.resolveDateRange(args)
+      case 'get_trending_topics':
+        return this.getTrendingTopics(args)
+      case 'get_topic_detail':
+        return this.getTopicDetail(args)
+      case 'search_news':
+        return this.searchNews(args)
+      case 'read_article':
+        return this.readArticle(args)
+      case 'translate_text':
+        return this.translateText(args)
+      case 'get_github_trending':
+        return this.getGithubTrending(args)
+      case 'get_daily_briefing':
+        return this.getDailyBriefing(args)
+      case 'list_highlights':
+        return this.listHighlights(args)
+      case 'list_watchlist':
+        return this.listWatchlist(args)
+      case 'get_source_health':
+        return this.getSourceHealth()
+      case 'list_feeds':
+        return this.listFeeds()
+      default:
+        throw new ToolFailure('UNKNOWN_TOOL', `未知工具：${name}`)
+    }
+  }
+
+  private resolveDateRange(args: Record<string, unknown>): Record<string, unknown> {
+    const now = new Date(this.nowMs())
+    const parseDay = (value: unknown, endOfDay: boolean): Date | null => {
+      if (typeof value !== 'string' || !value.trim()) return null
+      const raw = value.trim()
+      const dayOnly = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+      if (dayOnly) {
+        const base = new Date(Date.UTC(Number(dayOnly[1]), Number(dayOnly[2]) - 1, Number(dayOnly[3])))
+        if (endOfDay) base.setUTCHours(23, 59, 59, 999)
+        return Number.isFinite(base.getTime()) ? base : null
+      }
+      const parsed = new Date(raw)
+      return Number.isFinite(parsed.getTime()) ? parsed : null
+    }
+    const customStart = parseDay(args.startDate, false)
+    const customEnd = parseDay(args.endDate, true)
+    if (customStart || customEnd) {
+      const end = customEnd ?? now
+      const start = customStart ?? new Date(end.getTime() - 7 * 86_400_000)
+      if (start.getTime() > end.getTime()) throw new ToolFailure('INVALID_ARGUMENT', 'startDate 不能晚于 endDate。')
+      return { period: 'custom', start: start.toISOString(), end: end.toISOString(), days: Math.max(1, Math.ceil((end.getTime() - start.getTime()) / 86_400_000)) }
+    }
+    const period = args.period === 'today' || args.period === 'yesterday' || args.period === 'last_7_days' || args.period === 'last_30_days'
+      ? args.period
+      : 'last_7_days'
+    const startOfTodayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+    let start: Date
+    let end = now
+    let days = 1
+    if (period === 'today') start = startOfTodayUtc
+    else if (period === 'yesterday') {
+      end = new Date(startOfTodayUtc.getTime() - 1)
+      start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1))
+    } else if (period === 'last_30_days') {
+      days = 30
+      start = new Date(now.getTime() - days * 86_400_000)
+    } else {
+      const customDays = args.days !== undefined ? clampInt(args.days, 7, 1, 365) : 7
+      days = customDays
+      start = new Date(now.getTime() - days * 86_400_000)
+    }
+    return { period, start: start.toISOString(), end: end.toISOString(), days }
+  }
+
+  private getTrendingTopics(args: Record<string, unknown>): Record<string, unknown> {
+    const limit = clampInt(args.limit, 10, 1, 50)
+    const category = typeof args.category === 'string' && TOPIC_CATEGORIES.has(args.category) ? args.category : undefined
+    const hours = args.hours !== undefined ? clampInt(args.hours, 24, 1, 24 * 30) : undefined
+    const sinceIso = hours ? new Date(this.nowMs() - hours * 3_600_000).toISOString() : undefined
+    const where: string[] = []
+    const params: Array<string | number> = []
+    if (category) { where.push('category = ?'); params.push(category) }
+    if (sinceIso) { where.push('updated_at >= ?'); params.push(sinceIso) }
+    const sql = `SELECT id, headline, neutral_summary, category, heat_index, temperature_gap_score, temperature_gap_label, updated_at FROM topics${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY heat_index DESC, updated_at DESC LIMIT ?`
+    params.push(limit)
+    const rows = this.withDb((db) => this.rows(db, sql, params), [])
+    return {
+      topics: rows.map((row) => ({
+        id: asString(row.id),
+        headline: asString(row.headline),
+        summary: asString(row.neutral_summary),
+        category: asString(row.category, 'hot'),
+        heatIndex: asFiniteNumber(row.heat_index) ?? 0,
+        temperatureGapScore: asFiniteNumber(row.temperature_gap_score) ?? 0,
+        temperatureGapLabel: asString(row.temperature_gap_label),
+        updatedAt: asString(row.updated_at),
+      })),
+      count: rows.length,
+    }
+  }
+
+  private getTopicDetail(args: Record<string, unknown>): Record<string, unknown> {
+    const topicId = asString(args.topicId).trim()
+    if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'topicId 必填。')
+    const detail = this.withDb((db) => {
+      const topic = this.row(db, 'SELECT * FROM topics WHERE id = ?', [topicId])
+      if (!topic) return null
+      const sourceRows = this.rows(db,
+        'SELECT s.* FROM topic_sources ts JOIN sources s ON s.id = ts.source_id WHERE ts.topic_id = ? ORDER BY s.published_at DESC LIMIT 60',
+        [topicId])
+      return {
+        topic: {
+          id: asString(topic.id),
+          headline: asString(topic.headline),
+          summary: asString(topic.neutral_summary),
+          category: asString(topic.category, 'hot'),
+          heatIndex: asFiniteNumber(topic.heat_index) ?? 0,
+          temperatureGapScore: asFiniteNumber(topic.temperature_gap_score) ?? 0,
+          temperatureGapLabel: asString(topic.temperature_gap_label),
+          updatedAt: asString(topic.updated_at),
+        },
+        sources: sourceRows.map((source) => ({
+          id: asString(source.id),
+          platform: asString(source.platform),
+          title: asString(source.title),
+          excerpt: asString(source.excerpt),
+          url: asString(source.url),
+          sourceLabel: asString(source.source_label) || undefined,
+          authorHandle: asString(source.author_handle) || undefined,
+          publishedAt: asString(source.published_at),
+          capturedAt: asString(source.captured_at),
+          engagementScore: asFiniteNumber(source.engagement_score) ?? 0,
+          sentiment: asString(source.sentiment),
+          region: asString(source.region),
+        })),
+      }
+    }, null)
+    if (!detail) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
+    return detail as unknown as Record<string, unknown>
+  }
+
+  private searchNews(args: Record<string, unknown>): Record<string, unknown> {
+    const query = asString(args.query).trim()
+    if (!query) throw new ToolFailure('INVALID_ARGUMENT', 'query 必填。')
+    const limit = clampInt(args.limit, 10, 1, 50)
+    const like = `%${query.replace(/[%_]/g, '')}%`
+    const results: Array<Record<string, unknown>> = []
+    const seen = new Set<string>()
+    this.withDb((db) => {
+      for (const doc of this.rows(db,
+        "SELECT doc_id, kind, entity_id, title, body, url, platform, source_label, published_at FROM search_index_docs WHERE title LIKE ? OR body LIKE ? ORDER BY published_at DESC LIMIT ?",
+        [like, like, limit * 2])) {
+        const url = asString(doc.url)
+        const key = url || `${asString(doc.kind)}:${asString(doc.entity_id)}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        results.push({
+          kind: asString(doc.kind),
+          id: asString(doc.entity_id),
+          title: asString(doc.title),
+          snippet: asString(doc.body).slice(0, 260),
+          url: url || undefined,
+          platform: asString(doc.platform) || undefined,
+          sourceLabel: asString(doc.source_label) || undefined,
+          publishedAt: asString(doc.published_at) || undefined,
+        })
+      }
+      for (const source of this.rows(db,
+        'SELECT id, platform, title, excerpt, url, source_label, published_at FROM sources WHERE title LIKE ? OR excerpt LIKE ? ORDER BY published_at DESC LIMIT ?',
+        [like, like, limit])) {
+        const url = asString(source.url)
+        if (url && seen.has(url)) continue
+        if (url) seen.add(url)
+        results.push({
+          kind: 'source',
+          id: asString(source.id),
+          title: asString(source.title),
+          snippet: asString(source.excerpt).slice(0, 260),
+          url: url || undefined,
+          platform: asString(source.platform) || undefined,
+          sourceLabel: asString(source.source_label) || undefined,
+          publishedAt: asString(source.published_at) || undefined,
+        })
+      }
+      return null
+    }, null)
+    return { query, results: results.slice(0, limit), total: results.length }
+  }
+
+  private readArticle(args: Record<string, unknown>): Record<string, unknown> {
+    const url = asString(args.url).trim()
+    if (!url) throw new ToolFailure('INVALID_ARGUMENT', 'url 必填。')
+    const maxChars = clampInt(args.maxChars, 6000, 200, 20_000)
+    const urlHash = createHash('sha256').update(url).digest('hex').slice(0, 20)
+    const doc = this.withDb((db) => {
+      return this.row(db, 'SELECT * FROM article_cache WHERE url = ? OR url_hash = ? LIMIT 1', [url, urlHash])
+    }, undefined)
+    if (!doc) {
+      throw new ToolFailure('ARTICLE_NOT_CACHED', '该文章尚未在本地缓存干净正文；请在桌面端打开一次文章后再读取，或改用 topics/topic 工具查看公开摘要。')
+    }
+    const plainText = asString(doc.plain_text).trim()
+    if (!plainText) {
+      throw new ToolFailure('ARTICLE_NOT_CACHED', '本地正文缓存为空，请刷新文章后重试。')
+    }
+    return {
+      url: asString(doc.url, url),
+      title: asString(doc.title),
+      byline: asString(doc.byline) || undefined,
+      siteName: asString(doc.site_name) || undefined,
+      publishedAt: asString(doc.published_at) || undefined,
+      status: asString(doc.status),
+      fetchedAt: asString(doc.fetched_at),
+      excerpt: asString(doc.excerpt) || undefined,
+      plainText: plainText.slice(0, maxChars),
+      truncated: plainText.length > maxChars,
+      length: plainText.length,
+    }
+  }
+
+  private async translateText(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const text = asString(args.text).trim()
+    if (!text) throw new ToolFailure('INVALID_ARGUMENT', 'text 必填。')
+    if (text.length > 4000) throw new ToolFailure('INVALID_ARGUMENT', 'text 最长 4000 字符。')
+    const targetLang: TranslationTargetLang = isTranslationTargetLang(args.targetLang) ? args.targetLang : 'zh-CN'
+    const request: FreeTranslationRequest = {
+      targetLang,
+      glossary: [],
+      units: [{ unitId: 'text-1', text, fieldKind: 'paragraph' }],
+    }
+    const result: FreeTranslationRunResult = this.options.freeTranslate
+      ? await this.options.freeTranslate(request)
+      : await runFreeDirectTranslation(request, { fetchImpl: this.options.fetchImpl })
+    if (!result.ok) throw new ToolFailure('TRANSLATION_FAILED', result.message || '免费直译通道暂不可用，请稍后重试。')
+    const item = result.items[0]
+    if (!item || !item.translatedText) throw new ToolFailure('TRANSLATION_FAILED', '免费直译未返回译文。')
+    return {
+      targetLang,
+      translatedText: item.translatedText,
+      engineLabel: result.engineLabel,
+      engineTier: 'free',
+    }
+  }
+
+  private getGithubTrending(args: Record<string, unknown>): Record<string, unknown> {
+    const limit = clampInt(args.limit, 10, 1, 50)
+    const language = asString(args.language).trim().toLowerCase()
+    const caches = this.withDb((db) => this.rows(db,
+      "SELECT key, payload, fetched_at, source FROM github_list_cache WHERE key LIKE 'trending%' ORDER BY fetched_at DESC LIMIT 6",
+    ), [])
+    const items: Array<Record<string, unknown>> = []
+    let cachedAt: string | undefined
+    for (const cache of caches) {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(asString(cache.payload, '[]'))
+      } catch {
+        continue
+      }
+      const list = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(asRecord(parsed).items)
+          ? (asRecord(parsed).items as unknown[])
+          : Array.isArray(asRecord(parsed).repos)
+            ? (asRecord(parsed).repos as unknown[])
+            : []
+      for (const entry of list) {
+        const repo = asRecord(entry)
+        const repoLanguage = asString(repo.language)
+        if (language && repoLanguage.toLowerCase() !== language) continue
+        if (!cachedAt) {
+          const fetched = asFiniteNumber(cache.fetched_at)
+          cachedAt = fetched ? new Date(fetched).toISOString() : undefined
+        }
+        items.push({
+          name: asString(repo.fullName) || asString(repo.full_name) || asString(repo.name) || asString(repo.repo),
+          url: asString(repo.url) || asString(repo.html_url) || undefined,
+          description: asString(repo.description) || undefined,
+          language: repoLanguage || undefined,
+          stars: asFiniteNumber(repo.stars) ?? asFiniteNumber(repo.stargazers_count),
+          starsToday: asFiniteNumber(repo.starsToday) ?? asFiniteNumber(repo.stars_today),
+        })
+        if (items.length >= limit) break
+      }
+      if (items.length >= limit) break
+    }
+    return { items, count: items.length, cachedAt, note: items.length === 0 ? '本地尚无 GitHub 榜单缓存；可在桌面端「GitHub 开源」页刷新后重试。' : undefined }
+  }
+
+  private getDailyBriefing(args: Record<string, unknown>): Record<string, unknown> {
+    const date = asString(args.date).trim()
+    const briefing = this.withDb((db) => {
+      if (date) return this.row(db, 'SELECT * FROM daily_briefings WHERE date_key = ? LIMIT 1', [date])
+      return this.row(db, 'SELECT * FROM daily_briefings ORDER BY date_key DESC LIMIT 1')
+    }, undefined)
+    if (!briefing) return { briefing: null, note: date ? `未找到 ${date} 的本地晨报。` : '本地尚未生成晨报，可在桌面端「关注与收藏」生成今日晨报。' }
+    let payload: unknown = null
+    try {
+      payload = JSON.parse(asString(briefing.payload_json, 'null'))
+    } catch {
+      payload = null
+    }
+    return {
+      dateKey: asString(briefing.date_key),
+      generatedAt: asString(briefing.generated_at),
+      sinceAt: asString(briefing.since_at) || undefined,
+      aiLead: asString(briefing.ai_lead) || undefined,
+      payload,
+    }
+  }
+
+  private listHighlights(args: Record<string, unknown>): Record<string, unknown> {
+    const limit = clampInt(args.limit, 20, 1, 100)
+    const url = asString(args.url).trim()
+    const rows = this.withDb((db) => {
+      if (url) {
+        return this.rows(db,
+          'SELECT * FROM article_highlights WHERE article_url = ? OR normalized_url = ? ORDER BY created_at DESC LIMIT ?',
+          [url, url, limit])
+      }
+      return this.rows(db, 'SELECT * FROM article_highlights ORDER BY created_at DESC LIMIT ?', [limit])
+    }, [])
+    return {
+      highlights: rows.map((row) => ({
+        id: asString(row.id),
+        articleUrl: asString(row.article_url),
+        articleTitle: asString(row.article_title),
+        platform: asString(row.platform) || undefined,
+        sourceLabel: asString(row.source_label) || undefined,
+        quoteText: asString(row.quote_text),
+        note: asString(row.note) || undefined,
+        color: asString(row.color) || undefined,
+        createdAt: asString(row.created_at),
+      })),
+      count: rows.length,
+    }
+  }
+
+  private listWatchlist(args: Record<string, unknown>): Record<string, unknown> {
+    const limit = clampInt(args.limit, 20, 1, 100)
+    const payload = this.withDb((db) => {
+      const row = this.row(db, 'SELECT payload FROM workspace_state LIMIT 1')
+      return row ? asRecord(JSON.parse(asString(row.payload, '{}')) as unknown) : {}
+    }, {})
+    const trackingRaw = Array.isArray(payload.topicTracking) ? payload.topicTracking : []
+    const trackedTopics = trackingRaw
+      .map((entry) => asRecord(entry))
+      .filter((entry) => asString(entry.status) && asString(entry.status) !== 'untracked')
+      .slice(0, limit)
+      .map((entry) => ({
+        topicId: asString(entry.topicId),
+        status: asString(entry.status),
+        pinned: entry.pinned === true,
+        lastChangedAt: asString(entry.lastChangedAt) || undefined,
+      }))
+    const savedRaw = Array.isArray(payload.savedArticles) ? payload.savedArticles : []
+    const savedArticles = savedRaw
+      .map((entry) => asRecord(entry))
+      .slice(0, limit)
+      .map((entry) => ({
+        id: asString(entry.id),
+        url: asString(entry.url),
+        title: asString(entry.title),
+        platform: asString(entry.platform) || undefined,
+        sourceLabel: asString(entry.sourceLabel) || undefined,
+        savedAt: asString(entry.savedAt) || undefined,
+        tags: asStringArray(entry.tags, 20),
+        note: asString(entry.note) || undefined,
+      }))
+    return { trackedTopics, savedArticles, counts: { trackedTopics: trackedTopics.length, savedArticles: savedArticles.length } }
+  }
+
+  private getSourceHealth(): Record<string, unknown> {
+    const { adapters, feeds } = this.withDb((db) => {
+      const adapterRows = this.rows(db, 'SELECT * FROM source_adapters_state ORDER BY adapter_id')
+      const feedRows = this.rows(db, 'SELECT * FROM feeds ORDER BY url')
+      return { adapters: adapterRows, feeds: feedRows }
+    }, { adapters: [], feeds: [] })
+    const mapHealth = (row: Row) => ({
+      enabled: row.enabled === undefined ? undefined : Boolean(row.enabled),
+      lastSyncedAt: asString(row.last_synced_at) || undefined,
+      lastSuccessAt: asString(row.last_success_at) || undefined,
+      lastError: asString(row.last_error) || undefined,
+      lastLatencyMs: asFiniteNumber(row.last_latency_ms),
+      avgLatencyMs: asFiniteNumber(row.avg_latency_ms),
+      lastHttpStatus: asFiniteNumber(row.last_http_status),
+      errorKind: asString(row.error_kind) || undefined,
+      consecutiveFailures: asFiniteNumber(row.consecutive_failures) ?? 0,
+      cooldownUntil: asString(row.cooldown_until) || undefined,
+      itemCount: asFiniteNumber(row.item_count),
+    })
+    return {
+      checkedAt: new Date(this.nowMs()).toISOString(),
+      adapters: adapters.map((row) => ({
+        adapterId: asString(row.adapter_id),
+        ...mapHealth(row),
+        networkTier: asString(row.network_tier) || undefined,
+      })),
+      feeds: feeds.map((row) => ({
+        id: asString(row.id),
+        url: asString(row.url),
+        title: asString(row.title) || undefined,
+        ...mapHealth(row),
+      })),
+    }
+  }
+
+  private listFeeds(): Record<string, unknown> {
+    const rows = this.withDb((db) => this.rows(db,
+      'SELECT id, url, title, enabled, last_synced_at, last_success_at, last_error, error_kind, consecutive_failures, cooldown_until FROM feeds ORDER BY url',
+    ), [])
+    return {
+      feeds: rows.map((row) => ({
+        id: asString(row.id),
+        url: asString(row.url),
+        title: asString(row.title) || undefined,
+        enabled: row.enabled === undefined ? true : Boolean(row.enabled),
+        lastSyncedAt: asString(row.last_synced_at) || undefined,
+        lastSuccessAt: asString(row.last_success_at) || undefined,
+        lastError: asString(row.last_error) || undefined,
+        errorKind: asString(row.error_kind) || undefined,
+        consecutiveFailures: asFiniteNumber(row.consecutive_failures) ?? 0,
+        cooldownUntil: asString(row.cooldown_until) || undefined,
+      })),
+      count: rows.length,
+    }
+  }
+
+  /** CLI `glassnews status` 使用的本地诊断摘要（不含密钥）。 */
+  describeCliStatus(): ToolEnvelope {
+    return { ok: true, data: redactSensitivePayload({ ...this.readStatus(), dataDir: this.dataDir }) }
+  }
+}
+
+export function formatToolFailure(code: ToolErrorCode, message: string): ToolEnvelope {
+  return { ok: false, error: { code, message } }
+}

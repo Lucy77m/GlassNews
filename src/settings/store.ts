@@ -200,6 +200,9 @@ export function resetSection(section: SettingsSectionId): void {
     if (section === 'appearance') {
       return { ...prev, appearance: defaults.appearance }
     }
+    if (section === 'agent') {
+      return { ...prev, agentApi: defaults.agentApi }
+    }
     if (section === 'reading') {
       return {
         ...prev,

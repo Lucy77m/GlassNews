@@ -89,6 +89,10 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   backendProbeSources: (request: unknown) => ipcRenderer.invoke('backend:probe-sources', request),
   backendTestConnectivity: (request: unknown) => ipcRenderer.invoke('backend:test-connectivity', request),
   backendSetSourceProxyMode: (key: string, mode: unknown) => ipcRenderer.invoke('backend:set-source-proxy-mode', key, mode),
+  mcpGetStatus: () => ipcRenderer.invoke('mcp:get-status'),
+  mcpSetConfig: (patch: unknown) => ipcRenderer.invoke('mcp:set-config', patch),
+  mcpRotateToken: () => ipcRenderer.invoke('mcp:rotate-token'),
+  mcpGetClientConfig: (kind: string) => ipcRenderer.invoke('mcp:get-client-config', kind),
   backendReclusterRecent: (options: unknown) => ipcRenderer.invoke('backend:recluster-recent', options),
   readerWebOpen: (url: string, bounds: unknown) =>
     ipcRenderer.invoke('reader-web:open', { url, bounds }),

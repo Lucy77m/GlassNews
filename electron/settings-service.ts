@@ -191,6 +191,8 @@ export function listCredentialSummaries(): CredentialSummaryMap {
   if (!vault) return {}
   const result: CredentialSummaryMap = {}
   for (const [providerId, entry] of Object.entries(vault.entries)) {
+    // Agent MCP Bearer Token lives in the same safeStorage vault but is never listed as a model credential.
+    if (providerId === 'local-agent-token') continue
     if (!entry || typeof entry.masked !== 'string') continue
     result[providerId] = {
       configured: true,

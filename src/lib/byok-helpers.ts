@@ -102,6 +102,9 @@ export function hasSectionModifications(
       }
       return JSON.stringify(b.providers) !== JSON.stringify(db.providers)
     }
+    case 'agent': {
+      return JSON.stringify(settings.agentApi ?? {}) !== JSON.stringify(DEFAULT_SETTINGS.agentApi ?? {})
+    }
     case 'sources': {
       const s = settings.sources
       const ds = DEFAULT_SETTINGS.sources

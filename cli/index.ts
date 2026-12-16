@@ -1,0 +1,353 @@
+import { pathToFileURL } from 'node:url'
+import { AGENT_MCP_SERVER_VERSION } from '../src/contracts/agent'
+import { GlassNewsCoreService, type ToolEnvelope } from '../electron/mcp/core-service'
+import { serveMcpStdio } from '../electron/mcp/protocol'
+
+export interface CliIo {
+  stdout: Pick<NodeJS.WriteStream, 'write'>
+  stderr: Pick<NodeJS.WriteStream, 'write'>
+  stdin?: NodeJS.ReadableStream
+}
+
+type OutputFormat = 'json' | 'table' | 'plain'
+
+interface ParsedArgs {
+  command: string
+  positionals: string[]
+  flags: Record<string, string | boolean>
+}
+
+const VALUE_FLAGS = new Set([
+  'format', 'data-dir', 'port', 'token', 'limit', 'category', 'hours', 'max-chars', 'to', 'language',
+  'date', 'url', 'period', 'days', 'start', 'end', 'network-mode', 'keys', 'title', 'note', 'action',
+  'provider', 'depth',
+])
+
+const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
+用法：
+  glassnews mcp                       启动 Stdio MCP 服务（供 Claude Desktop / Cursor / Codex / OpenClaw）
+  glassnews status                    查看本机数据与权限状态
+  glassnews topics [--limit 10] [--category ai] [--hours 24]
+  glassnews topic <topicId>
+  glassnews search <query> [--limit 10]
+  glassnews read <url> [--max-chars 6000]
+  glassnews translate <text> --to ko
+  glassnews github [--language TypeScript] [--limit 10]
+  glassnews briefing [--date YYYY-MM-DD]
+  glassnews highlights [--url <url>]
+  glassnews watchlist
+  glassnews health
+  glassnews feeds
+  glassnews resolve-range --period last_7_days
+  glassnews sync [--network-mode cn-direct|global]        （需桌面端 + allowWrites）
+  glassnews read-state --keys a,b [--unread]              （需桌面端 + allowWrites）
+  glassnews bookmark <url> [--title ...] [--note ...]     （需桌面端 + allowWrites）
+  glassnews feeds-manage --action add|remove|enable|disable --url <url>
+  glassnews filters --muted a,b --boost x,y               （需桌面端 + allowWrites）
+  glassnews debate <topicId> [--provider id]              （需桌面端 + allowAiExecution）
+  glassnews swarm <topicId> [--provider id] [--depth quick|standard|deep]
+全局参数：--format json|table|plain  --data-dir <dir>  --port <port>  --token <bearer>
+`
+
+export function parseCliArgs(argv: string[]): ParsedArgs {
+  const positionals: string[] = []
+  const flags: Record<string, string | boolean> = {}
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index]
+    if (token.startsWith('--')) {
+      const raw = token.slice(2)
+      if (raw.includes('=')) {
+        const eq = raw.indexOf('=')
+        flags[raw.slice(0, eq)] = raw.slice(eq + 1)
+        continue
+      }
+      if (VALUE_FLAGS.has(raw)) {
+        const next = argv[index + 1]
+        if (next !== undefined && !next.startsWith('--')) {
+          flags[raw] = next
+          index += 1
+        } else {
+          flags[raw] = true
+        }
+      } else {
+        flags[raw] = true
+      }
+    } else {
+      positionals.push(token)
+    }
+  }
+  const command = positionals.shift() ?? ''
+  return { command, positionals, flags }
+}
+
+function flagString(flags: Record<string, string | boolean>, name: string): string | undefined {
+  const value = flags[name]
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+function flagNumber(flags: Record<string, string | boolean>, name: string): number | undefined {
+  const raw = flagString(flags, name)
+  if (!raw) return undefined
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function flagList(flags: Record<string, string | boolean>, name: string): string[] | undefined {
+  const raw = flagString(flags, name)
+  if (!raw) return undefined
+  return raw.split(',').map((entry) => entry.trim()).filter(Boolean)
+}
+
+interface CommandSpec {
+  tool: string
+  args: Record<string, unknown>
+}
+
+export function mapCliCommand(parsed: ParsedArgs): CommandSpec | null {
+  const { command, positionals, flags } = parsed
+  const first = positionals[0]
+  switch (command) {
+    case 'resolve-range':
+      return {
+        tool: 'resolve_date_range',
+        args: {
+          ...(flagString(flags, 'period') ? { period: flagString(flags, 'period') } : {}),
+          ...(flagNumber(flags, 'days') !== undefined ? { days: flagNumber(flags, 'days') } : {}),
+          ...(flagString(flags, 'start') ? { startDate: flagString(flags, 'start') } : {}),
+          ...(flagString(flags, 'end') ? { endDate: flagString(flags, 'end') } : {}),
+        },
+      }
+    case 'topics':
+      return {
+        tool: 'get_trending_topics',
+        args: {
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+          ...(flagString(flags, 'category') ? { category: flagString(flags, 'category') } : {}),
+          ...(flagNumber(flags, 'hours') !== undefined ? { hours: flagNumber(flags, 'hours') } : {}),
+        },
+      }
+    case 'topic':
+      return { tool: 'get_topic_detail', args: { topicId: first ?? '' } }
+    case 'search':
+      return {
+        tool: 'search_news',
+        args: {
+          query: positionals.join(' '),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'read':
+      return {
+        tool: 'read_article',
+        args: {
+          url: first ?? '',
+          ...(flagNumber(flags, 'max-chars') !== undefined ? { maxChars: flagNumber(flags, 'max-chars') } : {}),
+        },
+      }
+    case 'translate':
+      return {
+        tool: 'translate_text',
+        args: {
+          text: positionals.join(' '),
+          ...(flagString(flags, 'to') ? { targetLang: flagString(flags, 'to') } : {}),
+        },
+      }
+    case 'github':
+      return {
+        tool: 'get_github_trending',
+        args: {
+          ...(flagString(flags, 'language') ? { language: flagString(flags, 'language') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'briefing':
+      return {
+        tool: 'get_daily_briefing',
+        args: { ...(flagString(flags, 'date') ? { date: flagString(flags, 'date') } : {}) },
+      }
+    case 'highlights':
+      return {
+        tool: 'list_highlights',
+        args: {
+          ...(flagString(flags, 'url') ? { url: flagString(flags, 'url') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'watchlist':
+      return { tool: 'list_watchlist', args: {} }
+    case 'health':
+      return { tool: 'get_source_health', args: {} }
+    case 'feeds':
+      return { tool: 'list_feeds', args: {} }
+    case 'sync':
+      return {
+        tool: 'trigger_sync',
+        args: { ...(flagString(flags, 'network-mode') ? { networkMode: flagString(flags, 'network-mode') } : {}) },
+      }
+    case 'read-state':
+      return {
+        tool: 'set_read_state',
+        args: {
+          keys: flagList(flags, 'keys') ?? [],
+          read: flags.unread !== true,
+        },
+      }
+    case 'bookmark':
+      return {
+        tool: 'toggle_bookmark',
+        args: {
+          url: first ?? flagString(flags, 'url') ?? '',
+          ...(flagString(flags, 'title') ? { title: flagString(flags, 'title') } : {}),
+          ...(flagString(flags, 'note') ? { note: flagString(flags, 'note') } : {}),
+        },
+      }
+    case 'feeds-manage':
+      return {
+        tool: 'manage_rss_feed',
+        args: {
+          action: flagString(flags, 'action') ?? '',
+          url: flagString(flags, 'url') ?? first ?? '',
+          ...(flagString(flags, 'title') ? { label: flagString(flags, 'title') } : {}),
+        },
+      }
+    case 'filters':
+      return {
+        tool: 'update_keyword_filters',
+        args: {
+          ...(flagList(flags, 'muted') ? { mutedKeywords: flagList(flags, 'muted') } : {}),
+          ...(flagList(flags, 'boost') ? { boostKeywords: flagList(flags, 'boost') } : {}),
+        },
+      }
+    case 'debate':
+      return {
+        tool: 'run_debate',
+        args: {
+          topicId: first ?? '',
+          ...(flagString(flags, 'provider') ? { providerId: flagString(flags, 'provider') } : {}),
+        },
+      }
+    case 'swarm':
+      return {
+        tool: 'run_swarm',
+        args: {
+          topicId: first ?? '',
+          ...(flagString(flags, 'provider') ? { providerId: flagString(flags, 'provider') } : {}),
+          ...(flagString(flags, 'depth') ? { depth: flagString(flags, 'depth') } : {}),
+        },
+      }
+    default:
+      return null
+  }
+}
+
+function normalizedEnvelope(envelope: ToolEnvelope): { ok: boolean; data: unknown; error: unknown } {
+  if (envelope.ok) return { ok: true, data: envelope.data, error: null }
+  return { ok: false, data: null, error: envelope.error }
+}
+
+function pickRows(data: unknown): Array<Record<string, unknown>> {
+  if (Array.isArray(data)) return data.map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
+  if (data && typeof data === 'object') {
+    const record = data as Record<string, unknown>
+    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters']) {
+      if (Array.isArray(record[key])) {
+        return (record[key] as unknown[]).map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
+      }
+    }
+  }
+  return []
+}
+
+function formatCell(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'string') return value.replace(/\s+/g, ' ').slice(0, 80)
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return JSON.stringify(value).slice(0, 80)
+}
+
+export function renderTable(data: unknown): string {
+  const rows = pickRows(data)
+  if (rows.length === 0) return renderPlain(data)
+  const keys = Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).slice(0, 8)
+  const widths = keys.map((key) => Math.max(key.length, ...rows.map((row) => formatCell(row[key]).length)))
+  const renderRow = (values: string[]) => values.map((value, index) => value.padEnd(widths[index])).join('  ').trimEnd()
+  return [renderRow(keys), renderRow(widths.map((width) => '-'.repeat(Math.min(width, 24)))), ...rows.map((row) => renderRow(keys.map((key) => formatCell(row[key]))))].join('\n')
+}
+
+export function renderPlain(data: unknown): string {
+  if (data === null || data === undefined) return ''
+  if (typeof data === 'string' || typeof data === 'number' || typeof data === 'boolean') return String(data)
+  if (Array.isArray(data)) {
+    return data.map((item) => (item && typeof item === 'object' ? JSON.stringify(item) : String(item))).join('\n')
+  }
+  return Object.entries(data as Record<string, unknown>)
+    .map(([key, value]) => `${key}: ${typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value)}`)
+    .join('\n')
+}
+
+export async function runCli(argv: string[], io: CliIo = { stdout: process.stdout, stderr: process.stderr, stdin: process.stdin }): Promise<number> {
+  const parsed = parseCliArgs(argv)
+  const { command, flags } = parsed
+  const format = (flagString(flags, 'format') ?? 'table') as OutputFormat
+  const writeOut = (text: string) => { io.stdout.write(text.endsWith('\n') ? text : `${text}\n`) }
+  const writeErr = (text: string) => { io.stderr.write(text.endsWith('\n') ? text : `${text}\n`) }
+
+  if (!command || command === 'help' || command === '--help' || flags.help === true) {
+    writeOut(CLI_HELP.trimEnd())
+    return command ? 0 : 1
+  }
+
+  const coreOptions = {
+    dataDir: flagString(flags, 'data-dir'),
+    agentToken: flagString(flags, 'token'),
+    desktopBaseUrl: flagString(flags, 'port') ? `http://127.0.0.1:${flagNumber(flags, 'port')}` : undefined,
+  }
+  const core = new GlassNewsCoreService(coreOptions)
+
+  if (command === 'mcp') {
+    await serveMcpStdio(core, {
+      input: (io.stdin ?? process.stdin) as NodeJS.ReadableStream as never,
+      output: io.stdout as never,
+    })
+    return 0
+  }
+
+  let envelope: ToolEnvelope
+  if (command === 'status') {
+    envelope = core.describeCliStatus()
+  } else {
+    const spec = mapCliCommand(parsed)
+    if (!spec) {
+      envelope = { ok: false, error: { code: 'UNKNOWN_COMMAND', message: `未知命令：${command}。运行 glassnews --help 查看用法。` } }
+    } else {
+      envelope = await core.callTool(spec.tool, spec.args)
+    }
+  }
+
+  if (format === 'json') {
+    writeOut(JSON.stringify(normalizedEnvelope(envelope), null, 2))
+  } else if (envelope.ok) {
+    writeOut(format === 'plain' ? renderPlain(envelope.data) : renderTable(envelope.data))
+  } else {
+    writeErr(`${envelope.error.code}: ${envelope.error.message}`)
+  }
+  return envelope.ok ? 0 : 1
+}
+
+const isMain = (() => {
+  try {
+    const entry = process.argv[1]
+    return Boolean(entry) && import.meta.url === pathToFileURL(entry).href
+  } catch {
+    return false
+  }
+})()
+
+if (isMain) {
+  void runCli(process.argv.slice(2)).then((code) => {
+    process.exitCode = code
+  }).catch((error) => {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+    process.exitCode = 1
+  })
+}

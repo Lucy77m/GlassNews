@@ -10,6 +10,7 @@ import type { CategoryFilter, ViewId } from '@/lib/workspace-filters'
 import type { PaperThemeId } from '@/styles/palette'
 import type { SourceProxyMode } from '@/contracts/source-routing'
 import type { LanguagePreference } from '@/i18n/types'
+import type { AgentApiSettings } from '@/contracts/agent'
 
 export type { PaperThemeId } from '@/styles/palette'
 
@@ -18,6 +19,7 @@ export type SettingsSectionId =
   | 'reading'
   | 'byok'
   | 'sources'
+  | 'agent'
   | 'shortcuts'
   | 'diagnostics'
 
@@ -139,6 +141,8 @@ export type DesktopSettingsV1 = SettingsV1<'heat' | 'latest' | 'gap'>
 // The frozen mobile view only supports the original two sort modes.
 export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'gap'> {
   version: 1
+  /** 本地 Agent / MCP 回环端点开关与门控（全部带默认值，兼容旧设置与备份 v4）。 */
+  agentApi?: AgentApiSettings
   appearance: {
     /** 界面语言偏好：system 跟随系统，或显式锁定 zh-CN / en-US / ja-JP / ko-KR。 */
     language?: LanguagePreference
@@ -321,6 +325,7 @@ export const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; label: string }> 
   { id: 'reading', label: '阅读与导出' },
   { id: 'byok', label: '模型配置' },
   { id: 'sources', label: '信源管理' },
+  { id: 'agent', label: 'Agent 与 MCP' },
   { id: 'shortcuts', label: '快捷键' },
   { id: 'diagnostics', label: '高级与诊断' },
 ]

@@ -4,6 +4,7 @@ import { normalizeCategoryFilter, normalizeViewId } from '@/lib/workspace-filter
 import { resolvePaperThemeId } from '@/styles/palette'
 import type { SourceProxyMode } from '@/contracts/source-routing'
 import { isLanguagePreference } from '@/i18n/types'
+import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
 import {
   ALL_ADAPTER_CATALOG,
   DEFAULT_CAPTURE_SHORTCUT,
@@ -82,6 +83,12 @@ export const DEFAULT_PROVIDERS: ModelProviderConfig[] = [
 export const DEFAULT_SETTINGS: SettingsV1 = {
   version: 1,
   navigation: sanitizeNavigationSettings(undefined),
+  agentApi: {
+    enabled: false,
+    port: AGENT_DEFAULT_PORT,
+    allowWrites: false,
+    allowAiExecution: false,
+  },
   appearance: {
     language: 'system',
     paperTheme: 'studio-white',
@@ -392,6 +399,14 @@ function sanitizeProviders(raw: unknown): ModelProviderConfig[] {
 export function sanitizeSettings(input: unknown): SettingsV1 {
   const root = asRecord(input)
   const app = asRecord(root.appearance)
+  const rawAgentApi = asRecord(root.agentApi)
+  const rawAgentPort = Number(rawAgentApi.port)
+  const agentApi = {
+    enabled: rawAgentApi.enabled === true,
+    port: Number.isInteger(rawAgentPort) && rawAgentPort >= 1024 && rawAgentPort <= 65535 ? rawAgentPort : AGENT_DEFAULT_PORT,
+    allowWrites: rawAgentApi.allowWrites === true,
+    allowAiExecution: rawAgentApi.allowAiExecution === true,
+  }
   const reading = asRecord(root.reading)
   const translation = asRecord(root.translation)
   const migrateTranslation = !(typeof translation.engineMigrationVersion === 'number' &&
@@ -606,6 +621,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
   return {
     version: 1,
     navigation,
+    agentApi,
     appearance: {
       language: isLanguagePreference(app.language) ? app.language : DEFAULT_SETTINGS.appearance.language,
       paperTheme: resolvePaperThemeId(app.paperTheme),

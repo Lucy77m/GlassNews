@@ -622,6 +622,28 @@ export function createElectronPlatformAdapter(
       async getDiagnosticsMeta() {
         return desktopApi.getDiagnosticsMeta()
       },
+      async mcpGetStatus() {
+        if (!desktopApi.mcpGetStatus) {
+          return { enabled: false, running: false, port: 18421, url: 'http://127.0.0.1:18421', tokenConfigured: false, allowWrites: false, allowAiExecution: false, error: '当前运行环境不支持本地 Agent 与 MCP' }
+        }
+        return desktopApi.mcpGetStatus()
+      },
+      async mcpSetConfig(patch) {
+        if (!desktopApi.mcpSetConfig) {
+          return { ok: false, status: await this.mcpGetStatus!(), error: '当前运行环境不支持本地 Agent 与 MCP' }
+        }
+        return desktopApi.mcpSetConfig(patch)
+      },
+      async mcpRotateToken() {
+        if (!desktopApi.mcpRotateToken) {
+          return { ok: false, status: await this.mcpGetStatus!(), error: '当前运行环境不支持本地 Agent 与 MCP' }
+        }
+        return desktopApi.mcpRotateToken()
+      },
+      async mcpGetClientConfig(kind) {
+        if (!desktopApi.mcpGetClientConfig) return { ok: false, error: '当前运行环境不支持本地 Agent 与 MCP' }
+        return desktopApi.mcpGetClientConfig(kind)
+      },
       async getRuntimeCapabilities() {
         if (desktopApi.getRuntimeCapabilities) {
           return desktopApi.getRuntimeCapabilities()
