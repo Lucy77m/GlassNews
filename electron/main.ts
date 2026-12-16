@@ -102,7 +102,10 @@ function createMainWindow(storedSettings?: unknown) {
   applyWindowsWindowAppDetails(mainWindow, { isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: appIcon })
   guardDesktopNavigation(mainWindow.webContents)
 
-  if (initialWindowState.isMaximized && !startHidden) {
+  if (startHidden && process.platform === 'linux') {
+    readerWebController.suspendForHide()
+    if (initialWindowState.isMaximized) mainWindow.once('show', () => mainWindow?.maximize())
+  } else if (initialWindowState.isMaximized && !startHidden) {
     mainWindow.maximize()
   }
 
