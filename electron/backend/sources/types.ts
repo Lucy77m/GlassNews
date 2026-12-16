@@ -31,5 +31,7 @@ export interface SourceAdapter {
   readonly defaultCategory: SourceCategory
   readonly defaultEnabled: boolean
   readonly hasFullText: boolean
+  /** 可选专业源包标识（默认不参与同步，仅在用户显式启用对应源包与会话为全球全源时并入）。 */
+  readonly packId?: string
   fetchItems(ctx?: AdapterContext): Promise<RawFeedItem[]>
 }

@@ -4,6 +4,8 @@ import { githubAdapter } from './github'
 import { hnAdapter } from './hn'
 import { producthuntAdapter } from './producthunt'
 import { redditAdapter } from './reddit'
+import { hfPapersAdapter } from './hf-papers'
+import { polymarketAdapter } from './polymarket'
 import type { SourceAdapter } from '../types'
 
 export const GLOBAL_ADAPTERS: SourceAdapter[] = [
@@ -12,6 +14,8 @@ export const GLOBAL_ADAPTERS: SourceAdapter[] = [
   githubAdapter,
   producthuntAdapter,
   anthropicAdapter,
+  hfPapersAdapter,
+  polymarketAdapter,
 ]
 
-export { anthropicAdapter, githubAdapter, hnAdapter, producthuntAdapter, redditAdapter }
+export { anthropicAdapter, githubAdapter, hfPapersAdapter, hnAdapter, polymarketAdapter, producthuntAdapter, redditAdapter }

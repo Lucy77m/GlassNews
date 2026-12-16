@@ -14,6 +14,7 @@ import { asRecord } from './desktop-settings'
 import { evaluateAutomationRules } from './backend/rule-engine'
 import { dispatchWebhookEvents, type WebhookDispatchEvent } from './backend/webhook-dispatcher'
 import { sanitizeAutomationSettings } from '../src/contracts/automation-settings'
+import { SOURCE_PACKS, isPackSourceDisabled } from '../src/contracts/source-packs'
 
 export function readStorageSettingsFields(rawSettings: unknown): {
   retentionDays: 0 | 7 | 14 | 30 | 90
@@ -72,10 +73,37 @@ export function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSy
   const customRssUrls = Array.isArray(sources.customRssUrls)
     ? sources.customRssUrls.filter((u): u is string => typeof u === 'string' && Boolean(u.trim()) && !disabledRss.has(u))
     : []
+  // R15 可选专业源包：默认全部关闭，仅用户显式启用且处于全球全源模式时并入；绝不静默改写网络模式。
+  let packAdapterAdded = false
+  if (networkMode === 'global') {
+    const enabledPacks = asRecord(sources.enabledSourcePacks)
+    const disabledPackSources = Array.isArray(sources.disabledPackSources)
+      ? sources.disabledPackSources.filter((id): id is string => typeof id === 'string')
+      : []
+    let addedPackTarget = false
+    for (const pack of SOURCE_PACKS) {
+      if (enabledPacks[pack.id] !== true) continue
+      for (const adapter of pack.adapters) {
+        if (isPackSourceDisabled(disabledPackSources, adapter.id)) continue
+        if (!enabledAdapterIds.includes(adapter.id)) {
+          enabledAdapterIds.push(adapter.id)
+          packAdapterAdded = true
+        }
+      }
+      for (const feed of pack.feeds) {
+        if (isPackSourceDisabled(disabledPackSources, feed.id)) continue
+        if (globalRssFeeds.some((item) => item.url === feed.url)) continue
+        globalRssFeeds.push({ url: feed.url, label: feed.label, category: feed.category })
+        addedPackTarget = true
+      }
+    }
+  }
   return {
     networkMode,
     clusterSensitivity: sources.clusterSensitivity === 'conservative' || sources.clusterSensitivity === 'sensitive' ? sources.clusterSensitivity : 'balanced',
-    ...(sources.enabledAdapters && typeof sources.enabledAdapters === 'object' ? { enabledAdapterIds } : {}),
+    ...((sources.enabledAdapters && typeof sources.enabledAdapters === 'object') || packAdapterAdded
+      ? { enabledAdapterIds }
+      : {}),
     ...(cnRssFeeds.length > 0 ? { cnRssFeeds } : {}),
     ...(globalRssFeeds.length > 0 ? { globalRssFeeds } : {}),
     customRssUrls,

@@ -33,15 +33,25 @@ const { listRegisteredAdapters } = await import('../electron/backend/sources/reg
 const { requestAdapterItems, requestRssFeed } = await import('../electron/backend/source-requests.ts')
 const { classifyNetError } = await import('../electron/backend/net-client.ts')
 const { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } = await import('../src/contracts/rss-catalog.ts')
+const { SOURCE_PACKS } = await import('../src/contracts/source-packs.ts')
 hooks.deregister()
+
+const packTargets = SOURCE_PACKS.flatMap((pack) => pack.feeds.map((feed) => ({
+  ...feed,
+  tier: 'global',
+  enabled: false,
+  packId: pack.id,
+})))
 
 const targets = [
   ...listRegisteredAdapters().map((adapter) => ({
     adapter, id: adapter.id, url: adapter.id, label: adapter.label, tier: adapter.networkTier,
     category: adapter.defaultCategory, enabled: adapter.defaultEnabled,
+    ...(adapter.packId ? { packId: adapter.packId } : {}),
   })),
   ...[...DEFAULT_CN_RSS_PRESETS.map((feed) => ({ ...feed, tier: 'cn-direct' })),
     ...DEFAULT_GLOBAL_RSS_PRESETS.map((feed) => ({ ...feed, tier: 'global' }))],
+  ...packTargets,
 ].filter(({ tier }) => values.tier === 'all' || tier === (values.tier === 'cn' ? 'cn-direct' : 'global'))
 
 async function probe({ adapter, ...target }) {

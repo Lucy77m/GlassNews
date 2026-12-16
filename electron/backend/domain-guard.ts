@@ -57,6 +57,8 @@ export const EXPECTED_SOURCE_DOMAINS: Partial<Record<Platform, ExpectedDomainRul
   producthunt: { domains: ['producthunt.com'] },
   anthropic: { domains: ['anthropic.com'] },
   reddit: { domains: ['reddit.com'] },
+  hf_papers: { domains: ['huggingface.co'] },
+  polymarket: { domains: ['polymarket.com'] },
 }
 
 const DEFAULT_EXTERNAL_RULE: ExpectedDomainRule = {

@@ -54,6 +54,8 @@ export type Platform =
   | 'x'
   | 'rss'
   | 'manual'
+  | 'hf_papers'
+  | 'polymarket'
 export type TopicDomainTheme = 'ai' | 'finance' | 'governance' | 'creator'
 
 export interface SourceItem {

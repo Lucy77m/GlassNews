@@ -16,6 +16,7 @@ import { CustomRssAndToolsPanel } from './sources/CustomRssAndToolsPanel'
 import { RssPresetPanel } from './sources/RssPresetPanel'
 import { SourceHealthCheckupPanel, useSourceHealth } from './sources/SourceHealthCheckupPanel'
 import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
+import { SourcePacksPanel } from './sources/SourcePacksPanel'
 import { useI18n } from '@/i18n/useI18n'
 
 type PresetTargetField = 'cnRssPresets' | 'globalRssPresets'
@@ -199,6 +200,13 @@ export function SourcesSection({
 
         </div>
       </section>
+
+      <SourcePacksPanel
+        settings={settings}
+        adapterStatuses={adapterStatuses}
+        onSwitchNetworkMode={onSwitchNetworkMode}
+        onToast={onToast}
+      />
 
       <SourceHealthCheckupPanel health={health} probing={probing} canProbe={canProbe}
         failedCount={failedCount} onDisableFailures={disableFailures} onProbe={runProbe} />

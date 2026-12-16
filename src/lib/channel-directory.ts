@@ -8,6 +8,7 @@ import {
   type NavigationSettings,
 } from '@/settings/schema'
 import { resolveBuiltInCategoryOrder } from './category-preferences'
+import { SOURCE_PACKS } from '@/contracts/source-packs'
 
 export type ChannelCategory = Exclude<TopicCategory, 'all'>
 export type ChannelRegion = 'cn' | 'global'
@@ -39,6 +40,8 @@ export type ChannelEntry = {
   status?: ChannelEntryStatus
   lastUpdatedAt?: string | null
   itemCount: number
+  /** 来自可选专业源包时的源包 ID。 */
+  packId?: string
 }
 
 export type ChannelGroup = {
@@ -207,7 +210,37 @@ export function buildChannelDirectory(
   const customSubscriptions = [...new Set(sources.customRssUrls.map((url) => url.trim()).filter(Boolean))]
     .map((url) => entryFromCustomRss(url, feeds.find((item) => item.url === url)))
 
-  const entries = [...adapterEntries, ...presetEntries]
+  const enabledPacks = global
+    ? SOURCE_PACKS.filter((pack) => sources.enabledSourcePacks?.[pack.id] === true)
+    : []
+  const disabledPackSources = new Set(sources.disabledPackSources ?? [])
+  const packAdapterEntries: ChannelEntry[] = enabledPacks.flatMap((pack) =>
+    pack.adapters
+      .filter((spec) => !disabledPackSources.has(spec.id))
+      .map((spec) => {
+        const catalogItem: AdapterCatalogItem = {
+          id: spec.id,
+          label: spec.label,
+          networkTier: 'global',
+          defaultCategory: spec.category,
+          defaultEnabled: false,
+          hasFullText: spec.hasFullText,
+        }
+        return {
+          ...entryFromAdapter(catalogItem, adapterStatuses.find((status) => status.adapterId === spec.id)),
+          packId: pack.id,
+        }
+      }))
+  const packPresetEntries: ChannelEntry[] = enabledPacks.flatMap((pack) =>
+    pack.feeds
+      .filter((feed) => !disabledPackSources.has(feed.id))
+      .filter((feed) => !presetEntries.some((entry) => entry.feedUrl === feed.url))
+      .map((feed) => ({
+        ...entryFromPreset(feed, 'global', feeds.find((item) => item.url === feed.url)),
+        packId: pack.id,
+      })))
+
+  const entries = [...adapterEntries, ...packAdapterEntries, ...presetEntries, ...packPresetEntries]
   const keyword = query.trim().toLowerCase()
   const matches = (entry: ChannelEntry) =>
     !keyword || entry.label.toLowerCase().includes(keyword) || entry.id.includes(keyword)

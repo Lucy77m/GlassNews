@@ -12,6 +12,7 @@ import type { SourceProxyMode } from '@/contracts/source-routing'
 import type { LanguagePreference } from '@/i18n/types'
 import type { AgentApiSettings } from '@/contracts/agent'
 import type { AutomationSettings } from '@/contracts/automation'
+import type { SourcePackId } from '@/contracts/source-packs'
 
 export type { PaperThemeId } from '@/styles/palette'
 
@@ -240,6 +241,10 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     customProxyUrl: string
     /** 单源路由偏好：key 为适配器 ID 或规范化 RSS URL，缺省 auto。 */
     sourceProxyModes?: Record<string, SourceProxyMode>
+    /** 4 套可选专业源包开关（默认全部关闭，且仅在全球全源模式并入同步）。 */
+    enabledSourcePacks?: Partial<Record<SourcePackId, boolean>>
+    /** 源包内被用户单独禁用的源 ID（adapter id 或 pack feed id）。 */
+    disabledPackSources?: string[]
     clusterSensitivity: 'conservative' | 'balanced' | 'sensitive'
   }
   shortcuts: {

@@ -8,9 +8,9 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 179,
-    "count": 15,
-    "dated": 15
+    "latencyMs": 168,
+    "count": 14,
+    "dated": 14
   },
   {
     "id": "cls",
@@ -21,7 +21,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 162,
+    "latencyMs": 107,
     "count": 25,
     "dated": 25
   },
@@ -34,7 +34,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 73,
+    "latencyMs": 48,
     "count": 20,
     "dated": 20
   },
@@ -47,9 +47,9 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 238,
-    "count": 30,
-    "dated": 30
+    "latencyMs": 202,
+    "count": 26,
+    "dated": 26
   },
   {
     "id": "weibo",
@@ -60,7 +60,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 167,
+    "latencyMs": 178,
     "count": 50,
     "dated": 50
   },
@@ -73,7 +73,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 114,
+    "latencyMs": 116,
     "count": 51,
     "dated": 51
   },
@@ -86,7 +86,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 125,
+    "latencyMs": 100,
     "count": 50,
     "dated": 50
   },
@@ -99,7 +99,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 68,
+    "latencyMs": 72,
     "count": 25,
     "dated": 25
   },
@@ -112,7 +112,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 82,
+    "latencyMs": 106,
     "count": 50,
     "dated": 50
   },
@@ -125,7 +125,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 46,
+    "latencyMs": 58,
     "count": 40,
     "dated": 40
   },
@@ -138,7 +138,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 906,
+    "latencyMs": 796,
     "count": 20,
     "dated": 20
   },
@@ -151,7 +151,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 73,
+    "latencyMs": 77,
     "count": 30,
     "dated": 30
   },
@@ -164,7 +164,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 60,
+    "latencyMs": 84,
     "count": 10,
     "dated": 10
   },
@@ -177,7 +177,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 315,
+    "latencyMs": 384,
     "count": 20,
     "dated": 20
   },
@@ -190,7 +190,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 145,
+    "latencyMs": 192,
     "count": 25,
     "dated": 25
   },
@@ -203,7 +203,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 234,
+    "latencyMs": 242,
     "count": 30,
     "dated": 30
   },
@@ -216,7 +216,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 61,
+    "latencyMs": 96,
     "count": 35,
     "dated": 35
   },
@@ -229,7 +229,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 315,
+    "latencyMs": 401,
     "count": 25,
     "dated": 25
   },
@@ -242,7 +242,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 178,
+    "latencyMs": 94,
     "count": 40,
     "dated": 40
   },
@@ -255,7 +255,7 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 70,
+    "latencyMs": 68,
     "count": 15,
     "dated": 15
   },
@@ -268,7 +268,7 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 54,
+    "latencyMs": 141,
     "count": 25,
     "dated": 25
   },
@@ -281,7 +281,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 54,
+    "latencyMs": 81,
     "count": 12,
     "dated": 12
   },
@@ -294,7 +294,7 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 48,
+    "latencyMs": 46,
     "count": 30,
     "dated": 30
   },
@@ -307,9 +307,9 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 273,
-    "count": 9,
-    "dated": 9
+    "latencyMs": 487,
+    "count": 8,
+    "dated": 8
   },
   {
     "id": "geekpark",
@@ -320,7 +320,7 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 402,
+    "latencyMs": 297,
     "count": 20,
     "dated": 20
   },
@@ -333,9 +333,9 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 247,
-    "count": 30,
-    "dated": 30
+    "latencyMs": 274,
+    "count": 29,
+    "dated": 29
   },
   {
     "id": "hupu",
@@ -346,7 +346,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 224,
+    "latencyMs": 289,
     "count": 30,
     "dated": 30
   },
@@ -359,7 +359,7 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 148,
+    "latencyMs": 526,
     "count": 30,
     "dated": 30
   },
@@ -372,7 +372,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 803,
+    "latencyMs": 958,
     "count": 10,
     "dated": 10
   },
@@ -385,7 +385,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 569,
+    "latencyMs": 812,
     "count": 30,
     "dated": 30
   },
@@ -398,9 +398,9 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2068,
-    "count": 13,
-    "dated": 13
+    "latencyMs": 711,
+    "count": 12,
+    "dated": 12
   },
   {
     "id": "producthunt",
@@ -411,7 +411,7 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 184,
+    "latencyMs": 601,
     "count": 30,
     "dated": 30
   },
@@ -424,9 +424,37 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 475,
+    "latencyMs": 741,
     "count": 23,
     "dated": 23
+  },
+  {
+    "id": "hf_papers",
+    "url": "hf_papers",
+    "label": "Hugging Face Daily Papers",
+    "tier": "global",
+    "category": "ai",
+    "enabled": false,
+    "packId": "ai-research",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 788,
+    "count": 25,
+    "dated": 25
+  },
+  {
+    "id": "polymarket",
+    "url": "polymarket",
+    "label": "Polymarket 预测市场",
+    "tier": "global",
+    "category": "finance",
+    "enabled": false,
+    "packId": "macro-markets",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 3514,
+    "count": 25,
+    "dated": 25
   },
   {
     "id": "chinanews-sport",
@@ -437,7 +465,7 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 14,
+    "latencyMs": 13,
     "count": 30,
     "dated": 30
   },
@@ -450,7 +478,7 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 238,
+    "latencyMs": 271,
     "count": 20,
     "dated": 20
   },
@@ -463,7 +491,7 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 154,
+    "latencyMs": 168,
     "count": 20,
     "dated": 20
   },
@@ -476,7 +504,7 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 191,
+    "latencyMs": 1189,
     "count": 12,
     "dated": 12
   },
@@ -489,7 +517,7 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 355,
+    "latencyMs": 372,
     "count": 50,
     "dated": 50
   },
@@ -502,7 +530,7 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 236,
+    "latencyMs": 273,
     "count": 20,
     "dated": 20
   },
@@ -515,7 +543,7 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 378,
+    "latencyMs": 309,
     "count": 10,
     "dated": 0
   },
@@ -528,7 +556,7 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 298,
+    "latencyMs": 1896,
     "count": 3,
     "dated": 3
   },
@@ -541,7 +569,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 237,
+    "latencyMs": 1490,
     "count": 30,
     "dated": 30
   },
@@ -554,7 +582,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 153,
+    "latencyMs": 1170,
     "count": 10,
     "dated": 10
   },
@@ -567,7 +595,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 170,
+    "latencyMs": 1888,
     "count": 10,
     "dated": 10
   },
@@ -580,7 +608,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 225,
+    "latencyMs": 1117,
     "count": 16,
     "dated": 16
   },
@@ -593,7 +621,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 300,
+    "latencyMs": 1492,
     "count": 35,
     "dated": 35
   },
@@ -606,7 +634,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 599,
+    "latencyMs": 1910,
     "count": 10,
     "dated": 10
   },
@@ -619,7 +647,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 869,
+    "latencyMs": 2832,
     "count": 40,
     "dated": 40
   },
@@ -632,7 +660,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 236,
+    "latencyMs": 674,
     "count": 15,
     "dated": 15
   },
@@ -645,7 +673,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 252,
+    "latencyMs": 1262,
     "count": 20,
     "dated": 20
   },
@@ -658,7 +686,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 265,
+    "latencyMs": 1082,
     "count": 10,
     "dated": 10
   },
@@ -671,7 +699,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 3411,
+    "latencyMs": 1045,
     "count": 10,
     "dated": 10
   },
@@ -684,7 +712,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 230,
+    "latencyMs": 745,
     "count": 12,
     "dated": 12
   },
@@ -697,7 +725,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 487,
+    "latencyMs": 2088,
     "count": 20,
     "dated": 20
   },
@@ -710,7 +738,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1296,
+    "latencyMs": 2730,
     "count": 20,
     "dated": 20
   },
@@ -723,7 +751,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1844,
+    "latencyMs": 3356,
     "count": 10,
     "dated": 10
   },
@@ -736,7 +764,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 906,
+    "latencyMs": 2319,
     "count": 20,
     "dated": 20
   },
@@ -749,7 +777,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 253,
+    "latencyMs": 1504,
     "count": 60,
     "dated": 60
   },
@@ -762,7 +790,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 396,
+    "latencyMs": 1026,
     "count": 60,
     "dated": 60
   },
@@ -775,7 +803,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 596,
+    "latencyMs": 1372,
     "count": 36,
     "dated": 36
   },
@@ -788,7 +816,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 129,
+    "latencyMs": 1275,
     "count": 60,
     "dated": 60
   },
@@ -801,9 +829,9 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 219,
-    "count": 35,
-    "dated": 35
+    "latencyMs": 1225,
+    "count": 42,
+    "dated": 42
   },
   {
     "id": "yahoo-sports",
@@ -814,7 +842,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1501,
+    "latencyMs": 5708,
     "count": 50,
     "dated": 50
   },
@@ -827,7 +855,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 484,
+    "latencyMs": 806,
     "count": 10,
     "dated": 10
   },
@@ -840,7 +868,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 572,
+    "latencyMs": 2009,
     "count": 60,
     "dated": 60
   },
@@ -853,9 +881,9 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1541,
-    "count": 12,
-    "dated": 12
+    "latencyMs": 2315,
+    "count": 11,
+    "dated": 11
   },
   {
     "id": "nikkei-asia",
@@ -866,7 +894,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 286,
+    "latencyMs": 588,
     "count": 50,
     "dated": 0
   },
@@ -879,7 +907,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 157,
+    "latencyMs": 1880,
     "count": 45,
     "dated": 45
   },
@@ -892,7 +920,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 266,
+    "latencyMs": 1003,
     "count": 25,
     "dated": 25
   },
@@ -905,9 +933,9 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 175,
-    "count": 55,
-    "dated": 55
+    "latencyMs": 1697,
+    "count": 57,
+    "dated": 57
   },
   {
     "id": "dw-world",
@@ -918,9 +946,9 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 148,
-    "count": 11,
-    "dated": 11
+    "latencyMs": 2414,
+    "count": 12,
+    "dated": 12
   },
   {
     "id": "abc-international",
@@ -931,7 +959,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 803,
+    "latencyMs": 2775,
     "count": 25,
     "dated": 25
   },
@@ -944,7 +972,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 180,
+    "latencyMs": 2108,
     "count": 10,
     "dated": 10
   },
@@ -957,7 +985,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 588,
+    "latencyMs": 2019,
     "count": 10,
     "dated": 10
   },
@@ -970,9 +998,9 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 124,
-    "count": 32,
-    "dated": 32
+    "latencyMs": 622,
+    "count": 36,
+    "dated": 36
   },
   {
     "id": "google-news-us",
@@ -983,7 +1011,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 251,
+    "latencyMs": 1811,
     "count": 38,
     "dated": 38
   },
@@ -996,7 +1024,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 231,
+    "latencyMs": 3502,
     "count": 60,
     "dated": 60
   },
@@ -1009,7 +1037,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 267,
+    "latencyMs": 881,
     "count": 60,
     "dated": 60
   },
@@ -1022,7 +1050,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 843,
+    "latencyMs": 2292,
     "count": 20,
     "dated": 20
   },
@@ -1035,7 +1063,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 464,
+    "latencyMs": 2383,
     "count": 60,
     "dated": 60
   },
@@ -1048,7 +1076,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 872,
+    "latencyMs": 2370,
     "count": 10,
     "dated": 10
   },
@@ -1061,7 +1089,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 137,
+    "latencyMs": 2218,
     "count": 10,
     "dated": 10
   },
@@ -1074,7 +1102,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 284,
+    "latencyMs": 1062,
     "count": 30,
     "dated": 30
   },
@@ -1087,9 +1115,9 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 138,
-    "count": 22,
-    "dated": 22
+    "latencyMs": 492,
+    "count": 31,
+    "dated": 31
   },
   {
     "id": "bbc-tech",
@@ -1100,7 +1128,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 205,
+    "latencyMs": 904,
     "count": 21,
     "dated": 21
   },
@@ -1113,7 +1141,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 195,
+    "latencyMs": 847,
     "count": 10,
     "dated": 10
   },
@@ -1126,7 +1154,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 343,
+    "latencyMs": 2659,
     "count": 20,
     "dated": 20
   },
@@ -1139,7 +1167,7 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 151,
+    "latencyMs": 1059,
     "count": 10,
     "dated": 10
   },
@@ -1152,8 +1180,176 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 515,
+    "latencyMs": 603,
     "count": 30,
     "dated": 30
+  },
+  {
+    "id": "pack-arxiv-cs-ai",
+    "label": "arXiv cs.AI",
+    "url": "https://export.arxiv.org/api/query?search_query=cat:cs.AI&sortBy=submittedDate&sortOrder=descending&max_results=20",
+    "category": "ai",
+    "tier": "global",
+    "enabled": false,
+    "packId": "ai-research",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 1963,
+    "count": 20,
+    "dated": 20
+  },
+  {
+    "id": "pack-arxiv-cs-cl",
+    "label": "arXiv cs.CL",
+    "url": "https://export.arxiv.org/api/query?search_query=cat:cs.CL&sortBy=submittedDate&sortOrder=descending&max_results=20",
+    "category": "ai",
+    "tier": "global",
+    "enabled": false,
+    "packId": "ai-research",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 2295,
+    "count": 20,
+    "dated": 20
+  },
+  {
+    "id": "pack-arxiv-cs-lg",
+    "label": "arXiv cs.LG",
+    "url": "https://export.arxiv.org/api/query?search_query=cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=20",
+    "category": "ai",
+    "tier": "global",
+    "enabled": false,
+    "packId": "ai-research",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 2308,
+    "count": 20,
+    "dated": 20
+  },
+  {
+    "id": "pack-fed-press",
+    "label": "Federal Reserve Press Releases",
+    "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+    "category": "finance",
+    "tier": "global",
+    "enabled": false,
+    "packId": "macro-markets",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 820,
+    "count": 20,
+    "dated": 20
+  },
+  {
+    "id": "pack-sec-press",
+    "label": "SEC Press Releases",
+    "url": "https://www.sec.gov/news/pressreleases.rss",
+    "category": "finance",
+    "tier": "global",
+    "enabled": false,
+    "packId": "macro-markets",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 959,
+    "count": 25,
+    "dated": 25
+  },
+  {
+    "id": "pack-ecb-press",
+    "label": "ECB Press Releases",
+    "url": "https://www.ecb.europa.eu/rss/press.html",
+    "category": "finance",
+    "tier": "global",
+    "enabled": false,
+    "packId": "macro-markets",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 714,
+    "count": 15,
+    "dated": 15
+  },
+  {
+    "id": "pack-lobsters",
+    "label": "Lobsters",
+    "url": "https://lobste.rs/rss",
+    "category": "tech",
+    "tier": "global",
+    "enabled": false,
+    "packId": "dev-security",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 1724,
+    "count": 25,
+    "dated": 25
+  },
+  {
+    "id": "pack-cloudflare-blog",
+    "label": "Cloudflare Blog",
+    "url": "https://blog.cloudflare.com/rss/",
+    "category": "tech",
+    "tier": "global",
+    "enabled": false,
+    "packId": "dev-security",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 1882,
+    "count": 20,
+    "dated": 20
+  },
+  {
+    "id": "pack-cisa-news",
+    "label": "CISA News",
+    "url": "https://www.cisa.gov/news.xml",
+    "category": "tech",
+    "tier": "global",
+    "enabled": false,
+    "packId": "dev-security",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 404,
+    "count": 10,
+    "dated": 10
+  },
+  {
+    "id": "pack-hatena-it",
+    "label": "Hatena Bookmark IT",
+    "url": "https://b.hatena.ne.jp/hotentry/it.rss",
+    "category": "tech",
+    "tier": "global",
+    "enabled": false,
+    "packId": "east-asia-jp-kr",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 1436,
+    "count": 30,
+    "dated": 30
+  },
+  {
+    "id": "pack-nhk-news",
+    "label": "NHK News",
+    "url": "https://www3.nhk.or.jp/rss/news/cat0.xml",
+    "category": "hot",
+    "tier": "global",
+    "enabled": false,
+    "packId": "east-asia-jp-kr",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 1093,
+    "count": 7,
+    "dated": 7
+  },
+  {
+    "id": "pack-geeknews",
+    "label": "GeekNews",
+    "url": "https://feeds.feedburner.com/geeknews-feed",
+    "category": "tech",
+    "tier": "global",
+    "enabled": false,
+    "packId": "east-asia-jp-kr",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 2631,
+    "count": 20,
+    "dated": 20
   }
 ]

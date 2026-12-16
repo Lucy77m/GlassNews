@@ -190,6 +190,16 @@ export const PLATFORM_META: Record<SourceItem['platform'], PlatformStyleMeta> = 
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.inkMuted,
   },
+  hf_papers: {
+    label: 'HF Daily Papers',
+    badgeClass: NEUTRAL_PLATFORM_BADGE,
+    dotColor: PALETTE.accent,
+  },
+  polymarket: {
+    label: 'Polymarket',
+    badgeClass: NEUTRAL_PLATFORM_BADGE,
+    dotColor: PALETTE.pine,
+  },
 }
 
 export function platformName(platform: SourceItem['platform']): string {

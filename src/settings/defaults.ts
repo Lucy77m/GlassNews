@@ -4,6 +4,7 @@ import { normalizeCategoryFilter, normalizeViewId } from '@/lib/workspace-filter
 import { resolvePaperThemeId } from '@/styles/palette'
 import type { SourceProxyMode } from '@/contracts/source-routing'
 import { sanitizeAutomationSettings } from '@/contracts/automation-settings'
+import { SOURCE_PACKS, SOURCE_PACK_IDS, allPackSourceIds } from '@/contracts/source-packs'
 import { isLanguagePreference } from '@/i18n/types'
 import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
 import {
@@ -199,6 +200,8 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     boostKeywords: [],
     customProxyUrl: '',
     sourceProxyModes: {},
+    enabledSourcePacks: {},
+    disabledPackSources: [],
     clusterSensitivity: 'balanced',
   },
   shortcuts: {
@@ -508,6 +511,17 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
     const flag = rawAdapters[adapter.id]
     enabledAdapters[adapter.id] = typeof flag === 'boolean' ? flag : adapter.defaultEnabled
   }
+  const rawEnabledPacks = asRecord(sources.enabledSourcePacks)
+  const enabledSourcePacks: Partial<Record<(typeof SOURCE_PACK_IDS)[number], boolean>> = {}
+  for (const pack of SOURCE_PACKS) {
+    enabledSourcePacks[pack.id] = rawEnabledPacks[pack.id] === true
+  }
+  const validPackSourceIds = new Set(allPackSourceIds())
+  const disabledPackSources = Array.isArray(sources.disabledPackSources)
+    ? Array.from(new Set(sources.disabledPackSources.filter(
+        (id): id is string => typeof id === 'string' && validPackSourceIds.has(id.trim()),
+      ).map((id) => id.trim())))
+    : []
 
   const networkMode = pickOne(
     sources.networkMode,
@@ -829,6 +843,8 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       boostKeywords,
       customProxyUrl,
       sourceProxyModes: sanitizeSourceProxyModes(sources.sourceProxyModes),
+      enabledSourcePacks,
+      disabledPackSources,
       clusterSensitivity: pickOne(
         sources.clusterSensitivity,
         ['conservative', 'balanced', 'sensitive'] as const,

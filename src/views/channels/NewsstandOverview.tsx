@@ -49,6 +49,7 @@ export function NewsstandOverview({
   onOpenChannel, onManageSources,
 }: NewsstandOverviewProps) {
   const filters = showMineFilter ? [...FILTER_ORDER, 'mine' as NewsstandFilter] : FILTER_ORDER
+  const enabledPackEntryCount = entries.filter((entry) => Boolean(entry.packId)).length
   return (
     <section aria-label="报摊总览" className="gn-sheet flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex shrink-0 flex-col gap-2 border-b border-[var(--rule)] px-4 py-2.5">
@@ -58,6 +59,11 @@ export function NewsstandOverview({
             报摊总览
           </span>
           <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{entries.length} 个信源</span>
+          {enabledPackEntryCount > 0 && (
+            <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)]">
+              专业源包 {enabledPackEntryCount} 源
+            </span>
+          )}
           <span className="ml-auto flex items-center gap-2">
             {showRegionSwitch && (
               <div role="group" aria-label="按区域筛选信源" className="flex items-center gap-0.5 rounded-[var(--r-xs)] border border-[var(--rule)] p-0.5">
