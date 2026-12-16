@@ -33,6 +33,7 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
   ipcMain.handle('capture:submit', (_event, payload: unknown) => {
     const mainWindow = ctx.mainWindow
     if (!mainWindow || mainWindow.isDestroyed()) return false
+    if (process.platform === 'linux' && mainWindow.isMinimized()) mainWindow.restore()
     mainWindow.show()
     mainWindow.focus()
     mainWindow.webContents.send('capture:submitted', payload)
@@ -136,13 +137,21 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('desktop:relaunch', () => {
+    if (process.platform === 'linux' && ctx.isQuitting) return false
     const portableExe = process.platform === 'linux'
       ? appImageExecutable()
       : isPortableBuild() ? process.env.PORTABLE_EXECUTABLE_FILE?.trim() : undefined
     ctx.windowStateTracker?.flushSync()
     try {
       if (portableExe) accessSync(portableExe, constants.X_OK)
-      app.relaunch(portableExe ? { execPath: portableExe } : undefined)
+      const launcher = portableExe ? { execPath: portableExe } : undefined
+      // XDG login may have started us in the tray. An explicit restart after
+      // a restore must be visible, but keep the profile and display options.
+      if (process.platform === 'linux') {
+        app.relaunch({ ...launcher, args: process.argv.slice(1).filter(arg => arg !== '--hidden') })
+      } else {
+        app.relaunch(launcher)
+      }
     } catch {
       return false
     }
