@@ -17,6 +17,7 @@ import type { ReadStateController } from '@/lib/use-read-state'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import {
   filterNewsstandChannels,
+  resolveChannelArticle,
   type ChannelDirectoryModel,
   type ChannelEntry,
   type NewsstandFilter,
@@ -184,7 +185,7 @@ export function ChannelsView({
     setRange(EMPTY_VISIBLE_RANGE)
     setSelectedSourceUrl(initialSourceUrl ?? null)
     setQuery('')
-    setPinnedReadUrl(null)
+    setPinnedReadUrl(initialSourceUrl ?? null)
     if (scrollRef.current) scrollRef.current.scrollTop = 0
     if (!selectedPlatform) {
       setItems([])
@@ -213,9 +214,7 @@ export function ChannelsView({
         setItems(prev=>offset ? [...new Map([...prev,...rows].map(r=>[r.id,r])).values()] : rows)
         if(offset) return
         setSelectedSourceUrl((current) => {
-          if (initialSourceUrl && rows.some((row) => row.url === initialSourceUrl)) {
-            return initialSourceUrl
-          }
+          if (initialSourceUrl) return initialSourceUrl
           if (current && rows.some((row) => row.url === current)) return current
           return rows[0]?.url ?? null
         })
@@ -270,8 +269,9 @@ export function ChannelsView({
   const activeStatus = activeChannel?.status
   const syncingThis = syncingAdapterId === selectedPlatform ||
     (activeChannel ? syncingChannelKey === activeChannel.key : false)
-  const selectedSource =
-    visibleItems.find((item) => item.url === selectedSourceUrl) ?? visibleItems[0] ?? null
+  const { selectedSource, missingTarget } = resolveChannelArticle(
+    items, visibleItems, selectedSourceUrl, initialSourceUrl,
+  )
   const pinned = activeChannel ? pinnedChannelKeys.includes(activeChannel.key) : false
 
   const handleExplicitSelectItem = useCallback(
@@ -319,7 +319,7 @@ export function ChannelsView({
     : -1
 
   useListKeyboardNav({
-    enabled: mode === 'reader' && !webViewSuppressed,
+    enabled: mode === 'reader' && !webViewSuppressed && !missingTarget,
     items: visibleItems,
     selectedIndex: selectedItemIndex,
     onSelectItem: (item) => handleExplicitSelectItem(item),
@@ -374,7 +374,7 @@ export function ChannelsView({
             <div className="flex h-full items-center justify-center p-8 text-center">
               <div className="max-w-md space-y-3">
                 <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                  尚未启用任何公开频道
+                  {initialSourceUrl ? '该条目的频道已停用或不可用' : '尚未启用任何公开频道'}
                 </h1>
                 <p className="gn-body text-[var(--ink-muted)]">
                   可在「设置 → 信源管理」中开启国内直连源或添加自定义 RSS 订阅。
@@ -409,14 +409,18 @@ export function ChannelsView({
                 <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
                   {loadingItems
                     ? `正在载入「${activeChannel.label}」…`
-                    : keyword
-                      ? `「${activeChannel.label}」没有匹配「${query.trim()}」的条目`
-                      : `「${activeChannel.label}」暂无本地缓存条目`}
+                    : missingTarget
+                      ? loadError || '该条目不在当前频道列表中'
+                      : keyword
+                        ? `「${activeChannel.label}」没有匹配「${query.trim()}」的条目`
+                        : `「${activeChannel.label}」暂无本地缓存条目`}
                 </h1>
                 <p className="gn-body text-[var(--ink-muted)]">
-                  {activeStatus?.lastError
-                    ? `最近一次同步失败：${activeStatus.lastError}`
-                    : '可刷新本源以获取最新条目。'}
+                  {missingTarget && !loadingItems && !loadError
+                    ? '可能已下榜或被筛选。可选择其他条目，或通过全站搜索的「正文」查找本机缓存。'
+                    : activeStatus?.lastError
+                      ? `最近一次同步失败：${activeStatus.lastError}`
+                      : '可刷新本源以获取最新条目。'}
                 </p>
                 <div className="flex items-center justify-center gap-2 pt-2">
                   <button type="button" onClick={() => onModeChange('overview')}

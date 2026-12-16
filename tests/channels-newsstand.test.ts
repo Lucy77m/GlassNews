@@ -25,6 +25,8 @@ import {
   DEFAULT_PINNED_CHANNEL_KEYS,
   filterNewsstandChannels,
   reorderPinnedChannels,
+  resolveActiveChannel,
+  resolveChannelArticle,
   resolveChannelAccordion,
   resolvePinnedChannels,
   seedPinnedChannels,
@@ -253,5 +255,26 @@ describe('R6 channels view contract', () => {
     expect(app).toContain("channelMode === 'overview'")
     expect(router).toMatch(/if \(next === 'overview'\)[\s\S]*?void readerWeb\.close\(\)/)
     expect(app).toContain('hideRailToggle={view === \'channels\' && channelMode === \'overview\'}')
+  })
+})
+
+describe('exact search and newsstand targets', () => {
+  it('does not substitute a different feed when the requested channel has disappeared', () => {
+    const directory = buildChannelDirectory(DEFAULT_SETTINGS, [])
+    const first = directory.entries[0]
+    expect(first).toBeDefined()
+    const sourceUrl = 'https://example.org/item'
+    expect(resolveActiveChannel(directory, { channelKey: first.key, sourceUrl })).toBe(first)
+    expect(resolveActiveChannel(directory, { channelKey: 'rss:removed', sourceUrl })).toBeUndefined()
+    expect(resolveActiveChannel(directory, { platform: 'manual', sourceUrl })).toBeUndefined()
+    expect(resolveActiveChannel(directory, null)).toBeDefined()
+  })
+
+  it('never opens the lead article instead of a filtered anchor, but lets the reader pick another', () => {
+    const [lead, target] = [{ url: 'a' }, { url: 'b' }]
+    expect(resolveChannelArticle([lead], [lead], 'b', 'b')).toEqual({ missingTarget: true, selectedSource: null })
+    expect(resolveChannelArticle([lead], [lead], 'a', 'b').selectedSource).toBe(lead)
+    expect(resolveChannelArticle([lead, target], [lead, target], 'b', 'b').selectedSource).toBe(target)
+    expect(resolveChannelArticle([lead], [lead], null).selectedSource).toBe(lead)
   })
 })

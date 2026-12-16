@@ -2,7 +2,7 @@ import {useTopicHistory} from './useTopicHistory'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
 import type { CustomTopicRule } from '@/settings/schema'
-import { buildChannelDirectory, type ChannelDirectoryModel, type ChannelEntry } from '@/lib/channel-directory'
+import { buildChannelDirectory, resolveActiveChannel, type ChannelDirectoryModel } from '@/lib/channel-directory'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { useReadState } from '@/lib/use-read-state'
@@ -515,10 +515,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       : { groups: [], entries: [], pinned: [], customSubscriptions: [] },
     [view, settings, adapterStatuses, directoryFeeds],
   )
-  const channels = [...channelDirectory.entries, ...channelDirectory.customSubscriptions]
-  const activeChannel: ChannelEntry | undefined = channels.find((entry) => entry.key === channelTarget?.channelKey) ?? channels.find((entry) =>
-    entry.id === (channelTarget?.platform ?? 'cls') && entry.media === channelTarget?.sourceLabel,
-  ) ?? channels.find((entry) => entry.id === channelTarget?.platform && !entry.media) ?? channels[0]
+  const activeChannel = resolveActiveChannel(channelDirectory, channelTarget)
 
   return {
     refreshBackendState,

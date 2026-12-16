@@ -179,6 +179,21 @@ describe('command palette: keyboard selection and local search', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('shows a manual source without routing into an unrelated feed', async () => {
+    const { input, query, readArticle, onClose } = await renderPalette()
+    query.mockResolvedValue({
+      ...hit('手动'),
+      hits: [{ docId: 'source:1', entityId: '1', kind: 'source', platform: 'manual',
+        title: '手动资料', snippet: '仅存本机的摘录', score: 1 }],
+    })
+    await fill('手动')
+    await debounce()
+    await press(input, 'Enter')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(readArticle).not.toHaveBeenCalled()
+    expect(host.querySelector('article')?.textContent).toContain('仅存本机的摘录')
+  })
+
   it('distinguishes failure from no matches and retries without losing the query', async () => {
     const { query, input } = await renderPalette()
     query.mockRejectedValueOnce(new Error('busy')).mockResolvedValueOnce(hit('跨平台检索'))

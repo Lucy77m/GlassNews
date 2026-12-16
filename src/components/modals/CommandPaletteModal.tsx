@@ -189,7 +189,8 @@ export function CommandPaletteModal({
             keywords: `${trimmedQuery} ${hit.title} ${hit.snippet}`,
             icon: FileSearch,
             run: async () => {
-              if (hit.kind === 'article') {
+              const standalone = hit.kind === 'source' && (!hit.url || !hit.platform || hit.platform === 'manual')
+              if (hit.kind === 'article' || standalone) {
                 setHighlightedId(`search-${hit.docId}`)
                 setPreview(hit)
                 return

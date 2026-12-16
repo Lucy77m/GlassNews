@@ -32,6 +32,7 @@ export function CachedArticlePreview({ hit, query, onBack, onClose }: CachedArti
   }, [hit.url])
 
   const source = doc?.siteName || hit.sourceLabel
+  const sourceOnly = hit.kind === 'source' && doc === null
   const text = doc?.plainText ?? ''
   const term = query.trim()
   const match = term && term.length <= 200
@@ -45,13 +46,13 @@ export function CachedArticlePreview({ hit, query, onBack, onClose }: CachedArti
           <ArrowLeft size={14} aria-hidden />返回搜索结果
           <kbd aria-hidden className="gn-kbd ml-1">Esc</kbd>
         </button>
-        <span className="text-[var(--ink-muted)]">本地正文缓存 · 纯文本</span>
+        <span className="text-[var(--ink-muted)]">{sourceOnly ? '本地信源 · 摘要' : '本地正文缓存 · 纯文本'}</span>
         <button type="button" className="gn-icon-btn size-7" aria-label="关闭搜索面板" onClick={onClose}>
           <X size={15} aria-hidden />
         </button>
       </div>
       <article
-        aria-label="本地正文缓存"
+        aria-label={sourceOnly ? '本地信源摘要' : '本地正文缓存'}
         tabIndex={0}
         ref={article}
         className="min-h-0 overflow-y-auto bg-[var(--sheet)] p-6 [overflow-wrap:anywhere] select-text"
@@ -77,6 +78,11 @@ export function CachedArticlePreview({ hit, query, onBack, onClose }: CachedArti
                 {text.slice(match.index + match[0].length)}
               </>
             ) : text}
+          </div>
+        ) : sourceOnly ? (
+          <div className="gn-body mt-4 border-t border-[var(--rule)] pt-4 whitespace-pre-wrap">
+            <p className="gn-caption mb-2 text-[var(--ink-muted)]">没有可用的本地正文，仅显示索引摘要。</p>
+            {hit.snippet || hit.url || '暂无摘要'}
           </div>
         ) : (
           <p role="status" className="gn-caption mt-4 text-[var(--ink-muted)]">

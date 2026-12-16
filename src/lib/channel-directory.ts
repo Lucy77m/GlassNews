@@ -326,3 +326,28 @@ export function filterNewsstandChannels(
   const pool = filter === 'all' ? model.entries : model.entries.filter((entry) => entry.category === filter)
   return pool.filter(byRegion)
 }
+
+// A search or newsstand deep link names a specific article. Never substitute
+// the first available feed or its leading story if the anchor has disappeared.
+export function resolveActiveChannel(
+  directory: ChannelDirectoryModel,
+  target?: { channelKey?: string; platform?: Platform; sourceLabel?: string; sourceUrl?: string } | null,
+) {
+  const channels = [...directory.entries, ...directory.customSubscriptions]
+  const byKey = channels.find((entry) => entry.key === target?.channelKey)
+  if (byKey || (target?.channelKey && target.sourceUrl)) return byKey
+  const match = channels.find((entry) =>
+    entry.id === (target?.platform ?? 'cls') && entry.media === target?.sourceLabel,
+  ) ?? channels.find((entry) => entry.id === target?.platform && !entry.media)
+  return match ?? (target?.sourceUrl ? undefined : channels[0])
+}
+
+export function resolveChannelArticle<T extends { url: string }>(
+  items: T[], visible: T[], selectedUrl: string | null, initialUrl?: string,
+) {
+  const missingTarget = Boolean(initialUrl && selectedUrl === initialUrl &&
+    !items.some((item) => item.url === initialUrl))
+  const selectedSource = missingTarget ? null :
+    visible.find((item) => item.url === selectedUrl) ?? visible[0] ?? null
+  return { selectedSource, missingTarget }
+}
