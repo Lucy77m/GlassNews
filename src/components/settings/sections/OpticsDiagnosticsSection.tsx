@@ -19,7 +19,7 @@ import {
   GlassButtonGroupSeparator,
   GlassSlideToConfirm,
 } from '@/components/liquid-glass'
-import type { BackupImportResult, StorageStats } from '@/env'
+import type { BackupImportResult, DesktopDiagnosticsMeta, StorageStats } from '@/env'
 import type { OfflineMediaStats, SearchIndexStats } from '@/contracts/r8'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
@@ -73,15 +73,8 @@ export function OpticsDiagnosticsSection({
   const [clearingOfflineMedia, setClearingOfflineMedia] = useState(false)
   const [searchIndexStats, setSearchIndexStats] = useState<SearchIndexStats | null>(null)
   const [rebuildingSearchIndex, setRebuildingSearchIndex] = useState(false)
-  const [meta, setMeta] = useState<{
-    appVersion: string
-    electronVersion: string
-    chromeVersion: string
-    nodeVersion: string
-    platform: string
-    safeStorageAvailable: boolean
-    settingsFileReady: boolean
-  } | null>(null)
+  const [meta, setMeta] = useState<DesktopDiagnosticsMeta | null>(null)
+  const unlistedVault = credentialCount === 0 && meta?.credentialVaultPresent === true
 
   useEffect(() => {
     let active = true
@@ -807,13 +800,15 @@ export function OpticsDiagnosticsSection({
         <div>
           <SettingRow
             label="清除所有已保存密钥"
-            description={`本次已读取 ${credentialCount} 组密钥。此操作仅清空本地密钥存储，不影响排版与信源设置。`}
+            description={unlistedVault
+              ? '检测到密钥文件，但未能列出密钥。可先解锁系统钥匙串并重启。永久清除会删除整个文件，包括暂时无法读取的密钥，无法撤销。'
+              : `本次已读取 ${credentialCount} 组密钥。永久清除会删除全部本地密钥，无法撤销，不影响排版与信源设置。`}
           >
             {!confirmClearKeys ? (
               <EditorialButton
                 variant="danger"
                 size="sm"
-                disabled={credentialCount === 0}
+                disabled={credentialCount === 0 && !unlistedVault}
                 icon={<ShieldOff size={13} />}
                 onClick={() => setConfirmClearKeys(true)}
               >
@@ -829,9 +824,10 @@ export function OpticsDiagnosticsSection({
                     setClearingKeys(true)
                     try {
                       await clearAllCredentials()
+                      setMeta((prev) => prev && { ...prev, credentialVaultPresent: false })
                       onToast('已清除所有已保存密钥')
                     } catch {
-                      onToast('清除失败，请检查系统钥匙串与数据目录权限后重试。')
+                      onToast('清除失败，请检查本地密钥文件与数据目录权限后重试。')
                     } finally {
                       setClearingKeys(false)
                       setConfirmClearKeys(false)

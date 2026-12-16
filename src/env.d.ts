@@ -33,6 +33,7 @@ export interface DesktopDiagnosticsMeta {
   platform: string
   safeStorageAvailable: boolean
   settingsFileReady: boolean
+  credentialVaultPresent?: boolean
 }
 
 export interface DesktopRuntimeCapabilities {

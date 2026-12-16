@@ -363,7 +363,7 @@ export function createElectronPlatformAdapter(
       },
       async clearAll(): Promise<void> {
         const result = await desktopApi.clearAllCredentials()
-        if (!result.ok) throw new Error('请解锁系统钥匙串并检查数据目录写入权限。')
+        if (!result.ok) throw new Error('无法删除本地密钥文件，请检查数据目录权限。')
       },
     },
     external: {

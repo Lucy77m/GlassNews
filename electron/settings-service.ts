@@ -43,6 +43,7 @@ export type DiagnosticsMeta = {
   platform: string
   safeStorageAvailable: boolean
   settingsFileReady: boolean
+  credentialVaultPresent: boolean
 }
 
 type StoredVaultEntry = {
@@ -274,13 +275,23 @@ export function deleteCredential(providerId: string): { ok: boolean } {
   }
 }
 
-export function clearAllCredentialsVault(): { ok: boolean } {
-  // Like deleting one entry, never discard a vault we cannot unlock.
-  const vault = readVault()
-  if (!vault) return { ok: false }
-  if (!Object.keys(vault.entries).length) return { ok: true }
+function credentialVaultPresent(): boolean {
   try {
-    unlinkSync(getCredentialsPath())
+    return lstatSync(getCredentialsPath(), { throwIfNoEntry: false })?.isFile() ?? false
+  } catch {
+    return false
+  }
+}
+
+export function clearAllCredentialsVault(): { ok: boolean } {
+  // An explicitly confirmed full reset is also the recovery path for a lost
+  // keyring. It must not try to decrypt the old vault or follow a symlink.
+  try {
+    const path = getCredentialsPath()
+    const stat = lstatSync(path, { throwIfNoEntry: false })
+    if (!stat) return { ok: true }
+    if (!stat.isFile()) return { ok: false }
+    unlinkSync(path)
     return { ok: true }
   } catch {
     return { ok: false }
@@ -498,5 +509,6 @@ export function getDiagnosticsMeta(): DiagnosticsMeta {
     platform: process.platform,
     safeStorageAvailable: hasSecureStorage(),
     settingsFileReady: existsSync(getSettingsPath()),
+    credentialVaultPresent: credentialVaultPresent(),
   }
 }

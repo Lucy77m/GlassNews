@@ -81,7 +81,12 @@ export function registerSettingsIpc(ctx: MainIpcContext): void {
     deleteCredential(providerId),
   )
 
-  ipcMain.handle('credentials:clear', () => clearAllCredentialsVault())
+  ipcMain.handle('credentials:clear', (event) => {
+    if (!ctx.mainWindow || ctx.mainWindow.isDestroyed()) return { ok: false }
+    const contents = ctx.mainWindow.webContents
+    if (event.sender !== contents || event.senderFrame !== contents.mainFrame) return { ok: false }
+    return clearAllCredentialsVault()
+  })
 
   ipcMain.handle('ollama:probe', (_event, baseUrl: string) => probeLocalOllama(baseUrl))
 

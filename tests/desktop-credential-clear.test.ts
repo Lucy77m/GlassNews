@@ -1,12 +1,14 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  clearAllCredentialsVault, deleteCredential, getCredentialsPath, listCredentialSummaries, saveCredential,
+  clearAllCredentialsVault, deleteCredential, getCredentialsPath, getDiagnosticsMeta, listCredentialSummaries, saveCredential,
 } from '../electron/settings-service'
+import { registerSettingsIpc } from '../electron/ipc/settings-ipc'
+import type { MainIpcContext } from '../electron/ipc/types'
 import { GitHubPatSettings } from '@/components/settings/sections/GitHubPatSettings'
 import {
   createElectronPlatformAdapter, resetPlatformAdapter, setPlatformAdapter, type GlassNewsDesktopBridge,
@@ -15,13 +17,18 @@ import { clearAllCredentials, removeProviderCredential, setProviderCredential } 
 
 // No real keyring, account, or network. Only the Electron transport and OS crypto are simulated.
 const stub = vi.hoisted(() => ({
+  handlers: new Map<string, (...args: unknown[]) => unknown>(),
   root: '',
   available: true,
   encrypt: vi.fn((value: string) => Buffer.from(value)),
   decrypt: vi.fn((data: Buffer) => data.toString()),
 }))
+vi.mock('electron-updater', () => ({ default: { autoUpdater: null } }))
 vi.mock('electron', () => ({
-  app: { getPath: () => stub.root },
+  ipcMain: {
+    handle: (name: string, fn: (...args: unknown[]) => unknown) => stub.handlers.set(name, fn),
+  },
+  app: { getPath: () => stub.root, getVersion: () => '0.1.0' },
   safeStorage: {
     isEncryptionAvailable: () => stub.available,
     getSelectedStorageBackend: () => 'gnome_libsecret',
@@ -60,7 +67,6 @@ describe('desktop credential removal', () => {
     vi.clearAllMocks()
     expect(listCredentialSummaries()).toEqual({})
     await expect(removeProviderCredential('github-pat')).rejects.toThrow('系统钥匙串')
-    await expect(clearAllCredentials()).rejects.toThrow('系统钥匙串')
     expect(render()).toContain('清除 PAT')
     expect(readFileSync(getCredentialsPath())).toEqual(original)
     expect(stub.encrypt).not.toHaveBeenCalled()
@@ -79,9 +85,45 @@ describe('desktop credential removal', () => {
     await clearAllCredentials()
   })
 
-  it('leaves an unreadable vault intact on a full clear even when encryption is available', async () => {
+  it('allows an explicit full reset of an unreadable file without keyring access or decryption', async () => {
     writeFileSync(getCredentialsPath(), 'unreadable-fixture')
-    await expect(clearAllCredentials()).rejects.toThrow()
-    expect(readFileSync(getCredentialsPath(), 'utf8')).toBe('unreadable-fixture')
+    stub.available = false
+    vi.clearAllMocks()
+    expect(getDiagnosticsMeta().credentialVaultPresent).toBe(true)
+    await clearAllCredentials()
+    expect(getDiagnosticsMeta().credentialVaultPresent).toBe(false)
+    expect(existsSync(getCredentialsPath())).toBe(false)
+    expect(stub.decrypt).not.toHaveBeenCalled()
+    expect(stub.encrypt).not.toHaveBeenCalled()
+  })
+
+  it('only lets the main settings renderer request a complete reset', () => {
+    const webContents = { mainFrame: {} }
+    const mainWindow = { webContents, isDestroyed: () => false }
+    registerSettingsIpc({ mainWindow } as unknown as MainIpcContext)
+    const clear = stub.handlers.get('credentials:clear')!
+    writeFileSync(getCredentialsPath(), 'unreadable-fixture')
+    expect(clear({ sender: {}, senderFrame: webContents.mainFrame })).toEqual({ ok: false })
+    expect(clear({ sender: webContents, senderFrame: {} })).toEqual({ ok: false })
+    expect(existsSync(getCredentialsPath())).toBe(true)
+    expect(clear({ sender: webContents, senderFrame: webContents.mainFrame })).toEqual({ ok: true })
+    expect(existsSync(getCredentialsPath())).toBe(false)
+  })
+
+  it('reports a full-clear failure instead of treating a directory as a vault', async () => {
+    mkdirSync(getCredentialsPath())
+    expect(getDiagnosticsMeta().credentialVaultPresent).toBe(false)
+    await expect(clearAllCredentials()).rejects.toThrow('密钥文件')
+    expect(existsSync(getCredentialsPath())).toBe(true)
+  })
+
+  it.runIf(process.platform === 'linux')('neither follows nor unlinks a redirected vault', async () => {
+    const original = join(stub.root, 'other-file')
+    writeFileSync(original, 'unrelated-fixture')
+    symlinkSync(original, getCredentialsPath())
+    expect(getDiagnosticsMeta().credentialVaultPresent).toBe(false)
+    await expect(clearAllCredentials()).rejects.toThrow('密钥文件')
+    expect(existsSync(getCredentialsPath())).toBe(true)
+    expect(readFileSync(original, 'utf8')).toBe('unrelated-fixture')
   })
 })
