@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { deepStrictEqual, match } from 'node:assert/strict'
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
@@ -21,14 +22,25 @@ const packed = entries.filter(p => p.startsWith('node_modules/') && p.endsWith('
 })
 const files = [
   'build/icon.ico', 'build/icon.png',
-  ...['THIRD_PARTY_NOTICES.md', 'ui-sdk-core.txt', 'ui-sdk-react.txt', 'inter.txt', 'newsreader.txt'].map(f => 'licenses/' + f),
+  ...['THIRD_PARTY_NOTICES.md', 'ui-sdk-core.txt', 'ui-sdk-react.txt', 'inter.txt', 'newsreader.txt', 'NotoSansSC-OFL.txt'].map(f => 'licenses/' + f),
 ]
 const sizes = Object.fromEntries(files.map(f => [f, statSync(join(resources, f)).size]))
 const fonts = entries.filter(p => p.endsWith('.woff2')).length
 const metadata = packed.filter(p => !p.name).map(p => p.path)
 const unknown = packed.filter(p => p.name && !p.license)
+const cjkDir = 'node_modules/@fontsource-variable/noto-sans-sc'
+const cjkAssetPattern = /^noto-sans-sc-(.+)-wght-normal/
+const cjkSubsets = readdirSync(cjkDir + '/files').filter(p => p.endsWith('.woff2'))
+  .map(p => p.match(cjkAssetPattern)?.[1]).filter(Boolean).sort()
+const cjkPacked = entries.filter(p => p.startsWith('out/renderer/assets/') && p.endsWith('.woff2'))
+  .map(p => p.slice(p.lastIndexOf('/') + 1).match(cjkAssetPattern)?.[1]).filter(Boolean).sort()
+deepStrictEqual(cjkPacked, cjkSubsets, 'Missing or duplicated Noto Sans SC WOFF2 subsets from the pinned package')
+if (!cjkSubsets.length) throw new Error('No Noto Sans SC subsets packaged')
+const ofl = readFileSync(join(resources, 'licenses/NotoSansSC-OFL.txt'))
+deepStrictEqual(ofl, readFileSync(join(cjkDir, 'LICENSE')))
+match(ofl.toString('utf8'), /SIL OPEN FONT LICENSE Version 1\.1/i)
 const summary = {
-  direct: direct.length, packed: packed.length - metadata.length, unknown, fonts,
+  direct: direct.length, packed: packed.length - metadata.length, unknown, fonts, cjkFonts: cjkPacked.length,
   licenses: [...new Set(packed.filter(p => p.name).map(p => p.license))],
 }
 console.log(summary)
@@ -44,4 +56,4 @@ const hashes = linux
     }))
 const report = linux ? 'dependency-notices-linux.json' : 'dependency-notices-report.json'
 mkdirSync('artifacts/reports', { recursive: true })
-writeFileSync(join('artifacts/reports', report), JSON.stringify({ direct, packed, metadata, unknown, fonts, sizes, hashes }, null, 2))
+writeFileSync(join('artifacts/reports', report), JSON.stringify({ direct, packed, metadata, unknown, fonts, cjkFonts: cjkPacked.length, sizes, hashes }, null, 2))

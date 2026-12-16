@@ -17,6 +17,7 @@ The tables below list direct packages. Bundled font files have separate OFL term
 | `lucide-react` | ISC | https://github.com/lucide-icons/lucide |
 | `@fontsource/inter` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
 | `@fontsource/newsreader` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
+| Noto Sans SC Variable (`@fontsource-variable/noto-sans-sc`) | SIL OFL 1.1 | https://github.com/notofonts/noto-cjk · license shipped as `licenses/NotoSansSC-OFL.txt` |
 
 ## Core Build, Styling & Verification Tooling
 

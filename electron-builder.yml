@@ -29,6 +29,8 @@ extraResources:
     to: licenses/inter.txt
   - from: node_modules/@fontsource/newsreader/LICENSE
     to: licenses/newsreader.txt
+  - from: node_modules/@fontsource-variable/noto-sans-sc/LICENSE
+    to: licenses/NotoSansSC-OFL.txt
   - from: build/icon.ico
     to: build/icon.ico
   - from: build/icon.png
@@ -116,6 +118,8 @@ deb:
     # libnotify4 is only the client. Existing desktop daemons (e.g.
     # XFCE, Plasma and GNOME Shell) satisfy this virtual package.
     - notification-daemon
+    # Only optional wider CJK coverage and system serif styles. The app's
+    # Simplified Chinese fallback and its OFL text ship with both formats.
     - fonts-noto-cjk
 
 publish:

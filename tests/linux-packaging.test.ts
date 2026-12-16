@@ -22,6 +22,12 @@ describe('Linux x64 packaging', () => {
     expect(build.deb.depends).toEqual(expect.arrayContaining(['libsecret-1-0', 'xdg-utils']))
     expect(build.deb.recommends).toEqual(expect.arrayContaining(['libglib2.0-bin', 'notification-daemon']))
     expect(build.deb.depends).not.toContain('notification-daemon')
+    expect(build.deb.recommends).toContain('fonts-noto-cjk')
+    expect(build.deb.depends).not.toContain('fonts-noto-cjk')
+    expect(build.extraResources).toContainEqual({
+      from: 'node_modules/@fontsource-variable/noto-sans-sc/LICENSE',
+      to: 'licenses/NotoSansSC-OFL.txt',
+    })
   })
 
   it('requires an explicit nonpublishing build and never inherits the Windows auto-update feed', () => {
