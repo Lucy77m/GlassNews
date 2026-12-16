@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createBackgroundSync } from '../electron/background-sync'
 import { closeDatabase, getDatabase } from '../electron/backend/database'
 import { cacheArticlesOfflineBatch } from '../electron/backend/offline-media'
+import { querySearchIndex } from '../electron/backend/search-index'
 import { syncBackendAdapter, syncBackendAll, syncBackendFeed } from '../electron/backend/sync-engine'
 import { buildFullWorkspaceBackup, restoreFullWorkspaceBackupPayload } from '../electron/backup-service'
 import { registerBackendIpc } from '../electron/ipc/backend-ipc'
@@ -108,6 +109,35 @@ it('keeps reporting unexpected SQLite errors on a live workspace', async () => {
     BEGIN SELECT RAISE(ABORT, 'test sync write error'); END;`)
   await expect(syncBackendFeed(feedUrl, undefined, { fetchImpl: async () => rss('未持久化文章') }))
     .rejects.toThrow('test sync write error')
+})
+
+it('opens an expired Ctrl+K article by URL without a channel, fetching, or updating the cache/index', async () => {
+  const ctx = { isQuitting: false, backupRestoreInFlight: false }
+  registerBackendIpc(ctx as MainIpcContext)
+  const read = mocks.handlers.get('backend:read-article')!
+  const url = 'https://example.org/old-article'
+  const body = '孤立正文测试，即便新闻早已不在榜上，也能通过全文搜索直接打开缓存副本。'.repeat(15)
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    new Response(`<html><body><article><p>${body}</p></article></body></html>`))
+  await expect(read(null, { url })).resolves.toMatchObject({ status: 'ok', plainText: body })
+  const db = getDatabase()
+  const [hit] = querySearchIndex({ query: '孤立正文', scope: 'articles' }, db).hits
+  expect(hit.url).toBe(url)
+  expect(hit.platform).toBeUndefined()
+  fetch.mockClear()
+
+  const stale = new Date(Date.now() - 48 * 3600_000).toISOString()
+  db.prepare('UPDATE article_cache SET fetched_at=? WHERE url=?').run(stale, url)
+  const changes = () => db.prepare('SELECT total_changes() AS n').get()?.n
+  const baseline = changes()
+  await expect(read(null, { url: hit.url, cacheOnly: true, forceRefresh: true })).resolves.toMatchObject({
+    status: 'ok', plainText: body, blocks: [], fetchedAt: stale,
+  })
+  await expect(read(null, { url: 'https://example.org/missing', cacheOnly: true })).resolves.toMatchObject({
+    status: 'failed', plainText: '', error: expect.stringContaining('缓存'),
+  })
+  expect(fetch).not.toHaveBeenCalled()
+  expect(changes()).toBe(baseline)
 })
 
 it('does not rebuild search or dispatch post-sync alerts from a manual IPC after close', async () => {

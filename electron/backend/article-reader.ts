@@ -1013,7 +1013,7 @@ export async function readAndCacheArticle(
   }
 
   const urlHash = hashUrl(canonicalUrl)
-  const canceled = (): ArticleDocument => ({
+  const unavailable = (error: string): ArticleDocument => ({
     urlHash,
     url: canonicalUrl,
     status: 'failed',
@@ -1021,12 +1021,25 @@ export async function readAndCacheArticle(
     title: input.title?.trim() || canonicalUrl,
     blocks: [],
     plainText: '',
-    error: '工作台已关闭或正在恢复，本次正文加载已取消，请重新打开。',
+    error,
     fetchedAt,
   })
+  const canceled = () => unavailable('工作台已关闭或正在恢复，本次正文加载已取消，请重新打开。')
   if (options.shouldCancel?.()) return canceled()
 
   const database = getDatabase()
+  if (input.cacheOnly) {
+    // Search hits can outlive a channel. Read only the stored text; do not
+    // follow the URL, parse image blocks or refresh a stale copy.
+    const row = database.prepare(`
+      SELECT url_hash, url, status, content_source, title, byline, site_name, published_at,
+             '[]' AS blocks_json, plain_text, fetched_at
+      FROM article_cache WHERE url = ? AND status = 'ok'
+    `).get(canonicalUrl)
+    return row && String(row.plain_text).trim()
+      ? documentFromCacheRow(row)
+      : unavailable('本地正文缓存已清理或不可用。')
+  }
   const revision = getDatabaseRevision()
   const isCanceled = () => !database.isOpen || getDatabaseRevision() !== revision || options.shouldCancel?.()
   const sourceRow = lookupSourceRowByUrl(database, canonicalUrl, input.url)

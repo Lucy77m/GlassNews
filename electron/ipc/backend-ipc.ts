@@ -147,13 +147,11 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('backend:read-article', async (_event, input: unknown) => {
     const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
-    const doc = await readBackendArticle(
-      input && typeof input === 'object'
-        ? (input as Parameters<typeof readBackendArticle>[0])
-        : { url: '' },
-      { shouldCancel },
-    )
-    if (doc.status === 'ok' && doc.urlHash && !shouldCancel()) {
+    const request = input && typeof input === 'object'
+      ? (input as Parameters<typeof readBackendArticle>[0])
+      : { url: '' }
+    const doc = await readBackendArticle(request, { shouldCancel })
+    if (!request.cacheOnly && doc.status === 'ok' && doc.urlHash && !shouldCancel()) {
       try {
         upsertSearchDoc({
           docId: `article:${doc.urlHash}`,

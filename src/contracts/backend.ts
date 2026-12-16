@@ -354,6 +354,8 @@ export interface BackendReadArticleInput {
   title?: string
   fallbackExcerpt?: string
   forceRefresh?: boolean
+  /** Read-only plain-text preview, even after expiry. No media blocks, network or re-indexing. Overrides forceRefresh. */
+  cacheOnly?: boolean
 }
 
 export interface BackendSearchQuery {
