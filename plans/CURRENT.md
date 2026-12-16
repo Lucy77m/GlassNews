@@ -1,8 +1,8 @@
 # Stage R13 · `v0.1.0` 开源公开发布（Stage A + Stage B 已收口）
 
-## shalong · Linux x64 第三轮 Windows 对照（进行中）
+## shalong · Linux x64 第三轮 Windows 对照（已验收）
 
-标杆固定为 Windows 官方 `v0.1.0` 源码 `57e1bcc`、发布资产与 README 的五张 1440×900 Windows 实窗截图。第二轮虽已跑通离线主链，但缺少同场景视觉与全功能对照，不算对等。第三轮按 [Windows 对照门禁](../docs/linux-windows-parity.md) 执行：先测量、后修复，逐项区分实际实窗、夹具回放、静态匹配和未测。Windows 发行、`main` 和默认源池均不改。
+标杆固定为 Windows 官方 `v0.1.0` 源码 `57e1bcc`、发布资产与 README 的五张 1440×900 Windows 实窗截图。第二轮虽已跑通离线主链，但缺少同场景视觉与全功能对照，不算对等。第三轮按 [Windows 对照门禁](../docs/linux-windows-parity.md) 执行：先测量、后修复，逐项区分实际实窗、夹具回放、静态匹配和未测。Windows 发行、`main` 和默认源池均不改。 最终候选 `595606b`：551 项单测通过，实装双包核心门禁 20/20，GitHub 追踪修复复验 6/6，界面复验 11/11，空档联网真源入库 744 条；已记录未测的平台边界。
 
 ## shalong · Linux x64 第二轮打磨（试用候选）
 
