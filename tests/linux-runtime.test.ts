@@ -12,7 +12,9 @@ import {
   deleteCredential, getCredentialsPath, getDiagnosticsMeta, hasSecureStorage,
   listCredentialSummaries, readDecryptedCredential, saveCredential,
 } from '../electron/settings-service'
-import { createTrayService, hasTrayHost } from '../electron/tray-service'
+import { ipcMain } from 'electron'
+import { closeAfterFlush } from '../electron/flush-window'
+import { attachTrayCloseHandler, createTrayService, hasTrayHost } from '../electron/tray-service'
 
 const mocks = vi.hoisted(() => ({
   root: '',
@@ -41,6 +43,7 @@ vi.mock('electron', () => ({
     encryptString: mocks.encrypt,
     decryptString: mocks.decrypt,
   },
+  ipcMain: new EventEmitter(),
   shell: { openExternal: mocks.open },
   globalShortcut: { register: mocks.register, isRegistered: () => true, unregister: vi.fn() },
   nativeImage: { createFromPath: mocks.icon },
@@ -234,5 +237,73 @@ describe('Desktop: links, shortcuts and tray availability', () => {
     mocks.icon.mockImplementationOnce(() => { throw Error('bad icon') })
     expect((await createTrayService(options)).enabled).toBe(false)
     expect(options.onError).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Desktop: close after a panel change', () => {
+  function fixture(platform: NodeJS.Platform) {
+    let closed = false
+    const wantsTray = vi.fn(() => true)
+    const hide = vi.fn()
+    const webContents = {
+      isDestroyed: () => closed, isLoadingMainFrame: () => false,
+      send: vi.fn((_channel: string, id: string) => {
+        queueMicrotask(() => ipcMain.emit('storage:flushed', { sender: webContents }, id, true))
+      }),
+    }
+    const events = new EventEmitter()
+    const win = Object.assign(events, {
+      webContents, isDestroyed: () => closed,
+      close() {
+        const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true } }
+        events.emit('close', event)
+        if (!event.defaultPrevented) closed = true
+      },
+    })
+    const desktop = win as unknown as Electron.BrowserWindow
+    attachTrayCloseHandler(desktop, wantsTray, hide, platform)
+    closeAfterFlush(desktop)
+    return { win, hide, wantsTray }
+  }
+
+  it.runIf(process.platform === 'linux')('rechecks on close; if the panel is lost, flushes before quitting', async () => {
+    vi.stubEnv('GLASSNEWS_DISABLE_TRAY', undefined)
+    vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', 'test')
+    mocks.dbus.mockImplementationOnce((_exe, _args, _opts, cb) => cb(null, '(<true>,)'))
+    const { win, hide } = fixture('linux')
+    win.close()
+    win.close()
+    await vi.waitFor(() => expect(hide).toHaveBeenCalledOnce())
+    expect(mocks.dbus).toHaveBeenCalledOnce()
+    expect(win.isDestroyed()).toBe(false)
+    expect(win.webContents.send).not.toHaveBeenCalled()
+    mocks.dbus.mockImplementationOnce((_exe, _args, _opts, cb) => cb(Error('panel stopped')))
+    win.close()
+    await vi.waitFor(() => expect(win.isDestroyed()).toBe(true))
+    expect(win.webContents.send).toHaveBeenCalledExactlyOnceWith('storage:flush', expect.any(String))
+    expect(hide).toHaveBeenCalledOnce()
+    expect(mocks.dbus).toHaveBeenCalledTimes(2)
+  })
+
+  it.runIf(process.platform === 'linux')('an explicit quit wins over a pending tray check', async () => {
+    vi.stubEnv('GLASSNEWS_DISABLE_TRAY', undefined)
+    vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', 'test')
+    mocks.dbus.mockImplementationOnce((_exe, _args, _opts, cb) => cb(null, '(<true>,)'))
+    const { win, hide, wantsTray } = fixture('linux')
+    win.close()
+    wantsTray.mockReturnValue(false)
+    win.close()
+    await vi.waitFor(() => expect(win.isDestroyed()).toBe(true))
+    expect(hide).not.toHaveBeenCalled()
+    expect(win.webContents.send).toHaveBeenCalledOnce()
+  })
+
+  it('continues to hide immediately on Windows without checking a Linux panel', () => {
+    const { win, hide } = fixture('win32')
+    win.close()
+    expect(hide).toHaveBeenCalledOnce()
+    expect(mocks.dbus).not.toHaveBeenCalled()
+    expect(win.webContents.send).not.toHaveBeenCalled()
+    expect(win.isDestroyed()).toBe(false)
   })
 })

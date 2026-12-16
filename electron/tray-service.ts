@@ -1,4 +1,4 @@
-import { app, Menu, nativeImage, Tray } from 'electron'
+import { app, Menu, nativeImage, Tray, type BrowserWindow } from 'electron'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -37,6 +37,36 @@ export function hasTrayHost(): Promise<boolean> {
       'org.kde.StatusNotifierWatcher', 'IsStatusNotifierHostRegistered',
     ], { timeout: 800, maxBuffer: 1024 }, (error, result) => {
       resolve(!error && result.trim() === '(<true>,)')
+    })
+  })
+}
+
+/**
+ * A desktop panel can disappear after startup. Recheck before hiding, never
+ * block the main thread and let a normal close (including storage flush) run
+ * if the host was lost. Register this before closeAfterFlush.
+ */
+export function attachTrayCloseHandler(
+  win: BrowserWindow,
+  wantsTray: () => boolean,
+  hide: () => void,
+  platform: NodeJS.Platform = process.platform,
+) {
+  let checking = false
+  let hostLost = false
+  win.on('close', event => {
+    if (event.defaultPrevented || hostLost || !wantsTray()) return
+    event.preventDefault()
+    if (platform !== 'linux') return hide()
+    if (checking) return
+    checking = true
+    void hasTrayHost().catch(() => false).then(available => {
+      checking = false
+      // An explicit Quit may have superseded the original close.
+      if (win.isDestroyed() || !wantsTray()) return
+      if (available) return hide()
+      hostLost = true
+      win.close()
     })
   })
 }

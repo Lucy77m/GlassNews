@@ -10,7 +10,7 @@ import { applyBackendProxyConfig } from './backend/net-client'
 import { createReaderWebController } from './reader-webview'
 import { initMainLogger, type MainLogger } from './logger'
 import { attachWindowStateTracker, loadWindowState, windowMinimum, type WindowStateTracker } from './window-state'
-import { createTrayService, resolveAppIconPath, type TrayService } from './tray-service'
+import { attachTrayCloseHandler, createTrayService, resolveAppIconPath, type TrayService } from './tray-service'
 import { applyUpdaterProxyConfig, createUpdaterService, type UpdaterService } from './updater-service'
 import { createCaptureWindowController } from './capture-window'
 import { createBackgroundSync } from './background-sync'
@@ -142,9 +142,10 @@ function createMainWindow(storedSettings?: unknown) {
     mainWindow.webContents.send('window:focus-change', false)
   })
 
-  mainWindow.on('close', (event) => {
-    if (!isQuitting && trayService?.enabled && currentCloseBehavior === 'tray') {
-      event.preventDefault()
+  attachTrayCloseHandler(
+    mainWindow,
+    () => !isQuitting && Boolean(trayService?.enabled) && currentCloseBehavior === 'tray',
+    () => {
       windowStateTracker?.flushSync()
       readerWebController.suspendForHide()
       mainWindow?.hide()
@@ -170,10 +171,8 @@ function createMainWindow(storedSettings?: unknown) {
           hint.show()
         }
       }
-      return
-    }
-    windowStateTracker?.flushSync()
-  })
+    },
+  )
 
   closeAfterFlush(mainWindow)
   mainWindow.on('closed', () => {
