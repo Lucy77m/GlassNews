@@ -140,8 +140,8 @@ async function launch({ fresh = false, blockDns = false } = {}) {
   expect((await page.evaluate(() => window.glassNewsDesktop.storageGetStats())).schemaVersion).toBe(13)
   expect(await page.evaluate(() => window.glassNewsDesktop.listCredentials())).toEqual({})
   expect(await page.evaluate(() => window.glassNewsDesktop.updaterGetState())).toMatchObject({
-    currentVersion: '0.1.0', configured: false, status: 'unconfigured', manualOnly: true,
-    downloadUrl: 'https://github.com/Lucy77m/GlassNews/releases',
+    currentVersion: '0.1.0', configured: true,
+    status: caps.isPortable ? 'portable' : 'idle', manualOnly: true, downloadUrl: undefined,
   })
   await app.evaluate(({ dialog }, path) => {
     // Only native pickers/confirmation are automated. File I/O, validation and restore use production IPC.
