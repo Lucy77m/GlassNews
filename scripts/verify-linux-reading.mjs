@@ -15,7 +15,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { parseArgs } from 'node:util'
 
 const { values } = parseArgs({ options: {
-  replay: { type: 'string' }, media: { type: 'string' }, 'slow-host': { type: 'boolean' }, screenshots: { type: 'boolean' },
+  replay: { type: 'string' }, media: { type: 'string' }, 'missing-media': { type: 'boolean' },
+  'slow-host': { type: 'boolean' }, screenshots: { type: 'boolean' },
 } })
 const xml = values.replay === undefined ? null : readFileSync(values.replay, 'utf8')
 if (xml !== null && !/<channel>\s*<title>IT之家<\/title>/.test(xml)) throw new Error('Expected public IT之家 RSS XML')
@@ -25,6 +26,7 @@ if (values.media !== undefined && (!xml || !Array.isArray(media) || !media.lengt
     !/^image\/(jpeg|png|webp|gif|avif)$/.test(m.type) || typeof m.body !== 'string' ||
     !m.body.length || Buffer.byteLength(m.body, 'base64') > 2 * 1024 * 1024)))
   throw new Error('--media requires --replay and 1–12 captured IT之家 images (≤2 MiB each)')
+if (values['missing-media'] && !xml) throw new Error('--missing-media requires a captured RSS replay')
 const mode = xml ? 'replay' : 'live'
 const executablePath = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
 const scale = values['slow-host'] ? 4 : 1
@@ -165,6 +167,42 @@ async function checkBody(row) {
   return doc
 }
 
+async function assertSnapshotLabel() {
+  const badge = page.locator('.gn-saved-meta-bar .gn-offline-badge-ready')
+  await expect(badge).toHaveText('本地快照')
+  await expect(badge).toHaveAttribute('title', /部分内容可能未缓存/)
+}
+
+async function save(url) {
+  await reader().getByRole('button', { name: '收藏', exact: true }).click()
+  await expect(reader().getByRole('button', { name: '取消收藏', exact: true })).toBeVisible()
+  await expect.poll(() => cache(url)?.pin_owner, { timeout: 90_000 * scale }).toBe('user')
+  expect(cache(url).offline_pinned).toBe(1)
+  await expect.poll(() => inspect(db => {
+    const payload = db.prepare('SELECT payload FROM workspace_state WHERE id=1').get()?.payload
+    return payload && JSON.parse(payload).savedArticles?.find(entry => entry.url === url)?.offlineStatus
+  })).toBe('ready')
+}
+
+async function checkMissingMedia(originalUrl) {
+  // New process with no HTTP replay. Read a distinct source's RSS text offline.
+  const rows = inspect(db => db.prepare(`SELECT id, url, title FROM sources WHERE platform='ithome' AND url<>?
+    AND length(excerpt)>=220 AND raw_payload LIKE '%img.ithome.com%' ORDER BY source_rank`).all(originalUrl))
+  const row = rows.find(item => /^https:\/\/www\.ithome\.com\//.test(item.url) && /\p{Script=Han}{4}/u.test(item.title))
+  expect(row, 'Need another article with uncached images').toBeTruthy()
+  const keyword = row.title.match(/\p{Script=Han}{4,8}/u)[0]
+  await choose('信源', keyword, 'source:' + row.id)
+  await checkBody(row)
+  await save(row.url)
+  await choose('收藏', keyword, 'saved:' + row.url)
+  const partial = await checkBody(row)
+  expect(JSON.parse(partial.offline_media_json)).toEqual([])
+  await assertSnapshotLabel()
+  await expect(reader().getByRole('button', { name: /加载失败，重试/ }).first()).toBeVisible()
+  await screenshot('missing-media')
+  pass('另一篇报道断网收藏，正文可读，缺图有重试且不承诺全部离线')
+}
+
 try {
   await launch(false)
   const row = await refresh()
@@ -175,15 +213,13 @@ try {
   pass('Ctrl+K 信源结果进入纯净正文，屏幕段落与缓存一致', { chars: doc.plain_text.length, bodySha256 })
   if (media.length) await expect(reader().locator('[data-reader-body] figure img')).toHaveCount(media.length)
   await screenshot('reader')
-  await reader().getByRole('button', { name: '收藏', exact: true }).click()
-  await expect(reader().getByRole('button', { name: '取消收藏', exact: true })).toBeVisible()
-  await expect.poll(() => cache(row.url)?.pin_owner, { timeout: 90_000 * scale }).toBe('user')
-  expect(cache(row.url).offline_pinned).toBe(1)
+  await save(row.url)
   await close()
   pass('收藏落盘并锁存离线正文、干净退出、SQLite 完整性')
   await launch(true)
   await choose('收藏', keyword, 'saved:' + row.url)
   const offline = await checkBody(row)
+  await assertSnapshotLabel()
   expect([hash(offline.plain_text), offline.fetched_at, offline.offline_pinned]).toEqual([bodySha256, doc.fetched_at, 1])
   pass('阻断网络后重启，按收藏搜索重读，正文哈希和抓取时间未变')
   if (media.length) {
@@ -227,8 +263,9 @@ try {
   await expect(dialog).not.toBeVisible()
   await expect(page.getByRole('navigation', { name: '核心视图' }).getByRole('button', { name: /GitHub/ }))
     .toHaveAttribute('aria-current', 'page')
-  await close()
   pass('从非阅读视图按正文内容搜索并跳回同一篇文章')
+  if (values['missing-media']) await checkMissingMedia(row.url)
+  await close()
   expect(report.errors).toEqual([])
   report.passed = true
 } catch (error) {
