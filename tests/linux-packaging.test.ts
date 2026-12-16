@@ -20,7 +20,8 @@ describe('Linux x64 packaging', () => {
       { target: 'deb', arch: ['x64'] },
     ])
     expect(build.deb.depends).toEqual(expect.arrayContaining(['libsecret-1-0', 'xdg-utils']))
-    expect(build.deb.recommends).toContain('libglib2.0-bin')
+    expect(build.deb.recommends).toEqual(expect.arrayContaining(['libglib2.0-bin', 'notification-daemon']))
+    expect(build.deb.depends).not.toContain('notification-daemon')
   })
 
   it('requires an explicit nonpublishing build and never inherits the Windows auto-update feed', () => {

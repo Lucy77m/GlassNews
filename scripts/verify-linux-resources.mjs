@@ -62,6 +62,11 @@ export async function verifyLinuxResources(root, pkg, entries, files) {
     assert.ok(control.includes(line), 'Invalid DEB metadata: ' + line)
   }
 
+  const recommends = control.find(line => line.startsWith('Recommends: '))?.slice('Recommends: '.length).split(/,\s*/)
+  for (const name of ['libglib2.0-bin', 'notification-daemon']) {
+    assert.ok(recommends?.includes(name), 'Missing DEB desktop recommendation: ' + name)
+  }
+
   // Extract in private, disposable directories. No mounts, sudo, postinst or network.
   const temp = mkdtempSync(resolve(root, '.verify-linux-'))
   try {

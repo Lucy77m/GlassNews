@@ -113,6 +113,9 @@ deb:
   recommends:
     - libayatana-appindicator3-1 | libappindicator3-1
     - libglib2.0-bin
+    # libnotify4 is only the client. Existing desktop daemons (e.g.
+    # XFCE, Plasma and GNOME Shell) satisfy this virtual package.
+    - notification-daemon
     - fonts-noto-cjk
 
 publish:
