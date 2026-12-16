@@ -10,7 +10,7 @@ import { applyBackendProxyConfig } from './backend/net-client'
 import { createReaderWebController } from './reader-webview'
 import { initMainLogger, type MainLogger } from './logger'
 import { attachWindowStateTracker, loadWindowState, windowMinimum, type WindowStateTracker } from './window-state'
-import { attachTrayCloseHandler, createTrayService, resolveAppIconPath, type TrayService } from './tray-service'
+import { attachTrayCloseHandler, createTrayService, resolveAppIconPath, watchHiddenTrayHost, type TrayService } from './tray-service'
 import { applyUpdaterProxyConfig, createUpdaterService, type UpdaterService } from './updater-service'
 import { createCaptureWindowController } from './capture-window'
 import { createBackgroundSync } from './background-sync'
@@ -177,6 +177,7 @@ function createMainWindow(storedSettings?: unknown) {
     },
   )
 
+  watchHiddenTrayHost(mainWindow, Boolean(startHidden), () => !isQuitting && Boolean(trayService?.enabled))
   closeAfterFlush(mainWindow)
   mainWindow.on('closed', () => {
     windowStateTracker?.dispose()

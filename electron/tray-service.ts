@@ -71,6 +71,53 @@ export function attachTrayCloseHandler(
   })
 }
 
+/** Recover a tray-hidden Linux window when the panel disappears. */
+export function watchHiddenTrayHost(
+  win: BrowserWindow,
+  startedHidden: boolean,
+  canRecover: () => boolean,
+  platform: NodeJS.Platform = process.platform,
+  probe = hasTrayHost,
+): void {
+  if (platform !== 'linux') return
+  let generation = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  function stop() {
+    generation++
+    if (timer !== undefined) clearTimeout(timer)
+    timer = undefined
+  }
+
+  const eligible = () => !win.isDestroyed() && !win.isVisible() && canRecover()
+  function start() {
+    stop()
+    const attempt = generation
+    let misses = 0
+    function schedule() {
+      if (!eligible() || attempt !== generation) return
+      timer = setTimeout(check, 4_000)
+      timer.unref()
+    }
+    async function check() {
+      timer = undefined
+      if (!eligible() || attempt !== generation) return
+      misses = await probe().catch(() => false) ? 0 : misses + 1
+      if (!eligible() || attempt !== generation) return
+      if (misses < 2) return schedule()
+      // Wayland compositors may not handle a no-focus show.
+      try { win.showInactive() } catch { /* Try ordinary show below. */ }
+      if (!win.isVisible()) win.show()
+    }
+    schedule()
+  }
+
+  win.on('hide', start)
+  win.on('show', stop)
+  win.once('closed', stop)
+  if (startedHidden) start()
+}
+
 export async function createTrayService(options: {
   resolveIconPath: (filename?: string) => string | undefined
   callbacks: TrayServiceCallbacks

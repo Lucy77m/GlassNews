@@ -14,7 +14,7 @@ import {
 } from '../electron/settings-service'
 import { ipcMain } from 'electron'
 import { closeAfterFlush } from '../electron/flush-window'
-import { attachTrayCloseHandler, createTrayService, hasTrayHost } from '../electron/tray-service'
+import { attachTrayCloseHandler, createTrayService, hasTrayHost, watchHiddenTrayHost } from '../electron/tray-service'
 
 const mocks = vi.hoisted(() => ({
   root: '',
@@ -305,5 +305,66 @@ describe('Desktop: close after a panel change', () => {
     expect(mocks.dbus).not.toHaveBeenCalled()
     expect(win.webContents.send).not.toHaveBeenCalled()
     expect(win.isDestroyed()).toBe(false)
+  })
+})
+
+
+describe('Linux: panel loss while the reader is already hidden', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  function fixture({ initiallyHidden = false, platform = 'linux' as NodeJS.Platform, allowInactive = true } = {}) {
+    vi.useFakeTimers()
+    let visible = !initiallyHidden
+    const events = new EventEmitter()
+    const show = vi.fn(() => { visible = true; events.emit('show') })
+    const showInactive = vi.fn(() => { if (allowInactive) { visible = true; events.emit('show') } })
+    const win = Object.assign(events, {
+      isVisible: () => visible, isDestroyed: () => false, show, showInactive,
+      hide: () => { visible = false; events.emit('hide') },
+    })
+    const canRecover = vi.fn(() => true)
+    const probe = vi.fn<() => Promise<boolean>>().mockResolvedValue(true)
+    watchHiddenTrayHost(win as unknown as Electron.BrowserWindow, initiallyHidden, canRecover, platform, probe)
+    const next = () => vi.advanceTimersByTimeAsync(4_000)
+    return { win, show, showInactive, canRecover, probe, next }
+  }
+
+  it('ignores one missed check but recovers when a hidden panel disappears', async () => {
+    const { win, show, showInactive, probe, next } = fixture()
+    await next()
+    expect(probe).not.toHaveBeenCalled()
+    win.hide()
+    probe.mockRejectedValueOnce(Error('short D-Bus outage'))
+    await next()
+    expect(showInactive).not.toHaveBeenCalled()
+    await next()
+    probe.mockResolvedValue(false)
+    await next()
+    expect(showInactive).not.toHaveBeenCalled()
+    await next()
+    expect(showInactive).toHaveBeenCalledOnce()
+    expect(show).not.toHaveBeenCalled()
+    const checks = probe.mock.calls.length
+    await next()
+    expect(probe).toHaveBeenCalledTimes(checks)
+  })
+
+  it('recovers a hidden login if the compositor ignores showInactive', async () => {
+    const { show, showInactive, probe, next } = fixture({ initiallyHidden: true, allowInactive: false })
+    probe.mockResolvedValue(false)
+    await next()
+    await next()
+    expect(showInactive).toHaveBeenCalledOnce()
+    expect(show).toHaveBeenCalledOnce()
+  })
+
+  it('does not revive on quit or probe on Windows', async () => {
+    const linux = fixture({ initiallyHidden: true })
+    linux.canRecover.mockReturnValue(false)
+    await linux.next()
+    expect(linux.probe).not.toHaveBeenCalled()
+    const windows = fixture({ initiallyHidden: true, platform: 'win32' })
+    await windows.next()
+    expect(windows.probe).not.toHaveBeenCalled()
   })
 })
