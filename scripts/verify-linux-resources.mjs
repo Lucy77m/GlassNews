@@ -82,10 +82,14 @@ export async function verifyLinuxResources(root, pkg, entries, files) {
     // Verify the actual image, not just the launcher staged in linux-unpacked.
     assert.deepEqual(readFileSync(join(appDir, 'AppRun')), readFileSync('build/linux/AppRun'))
     const appHash = await sha256(asar)
+    const extraResourceHashes = new Map()
+    for (const file of files) extraResourceHashes.set(file, await sha256(join(unpacked, 'resources', file)))
     for (const dir of [unpacked, appDir, installed]) {
       accessSync(join(dir, 'glassnews'), constants.X_OK)
       assert.ok(!existsSync(join(dir, 'resources/app-update.yml')), 'Unexpected Linux auto-update metadata')
-      for (const file of files) accessSync(join(dir, 'resources', file))
+      for (const [file, hash] of extraResourceHashes) {
+        assert.equal(await sha256(join(dir, 'resources', file)), hash, 'Resource differs across formats: ' + file)
+      }
       assert.equal(await sha256(join(dir, 'resources/app.asar')), appHash, 'app.asar differs across formats')
     }
     const electron = JSON.parse(readFileSync('node_modules/electron/package.json')).version
