@@ -57,6 +57,7 @@ function CapturePanel({
   onSubmit,
 }: CapturePanelProps) {
   const cardRef = useRef<HTMLDivElement>(null)
+  const compactCapture = isStandalone && getPlatformAdapter().desktop?.platform === 'linux'
   useDialogFocus(cardRef, onClose, !exiting)
 
   const [value, setValue] = useState('')
@@ -149,24 +150,27 @@ function CapturePanel({
     }finally{setSubmitting(false)}
   }
 
+  const clipboardAlert = clipboardError && <p role="alert" className="gn-caption rounded-[var(--r-sm)] bg-[var(--surface)] p-3 text-[var(--vermilion)]">{clipboardError}</p>
   return (
-    <div ref={cardRef}>
-      {clipboardError && <p role="alert" className="gn-caption rounded-[var(--r-sm)] bg-[var(--surface)] p-3 text-[var(--vermilion)]">{clipboardError}</p>}
+    <div ref={cardRef} className={compactCapture ? 'w-full' : undefined}>
+      {!compactCapture && clipboardAlert}
       <GlassCard
         tint={0.72}
         blur={10}
         optics={getLightGlassCardOptics(paperTheme)}
         className={cn(
           exiting ? 'animate-modal-out' : 'animate-modal-in',
-          isStandalone
-            ? 'w-full rounded-[var(--r-xl)] p-5 text-[var(--ink)]'
-            : 'flex max-h-[calc(100vh-84px)] w-[min(660px,92vw)] flex-col rounded-[var(--r-xl)] p-7 text-[var(--ink)]',
+          compactCapture
+            ? 'flex max-h-[calc(100dvh-36px)] w-full flex-col rounded-[var(--r-xl)] p-4 text-[var(--ink)]'
+            : isStandalone
+              ? 'w-full rounded-[var(--r-xl)] p-5 text-[var(--ink)]'
+              : 'flex max-h-[calc(100vh-84px)] w-[min(660px,92vw)] flex-col rounded-[var(--r-xl)] p-7 text-[var(--ink)]',
         )}
       >
         <div
           className={
             isStandalone
-              ? 'app-drag-region flex items-start justify-between gap-4'
+              ? 'app-drag-region flex shrink-0 items-start justify-between gap-4'
               : 'flex items-start justify-between gap-4'
           }
         >
@@ -175,8 +179,8 @@ function CapturePanel({
               <GlassNewsMark size={15} />
               <span>导入素材</span>
             </div>
-            <h2 className="font-editorial gn-section-title mt-2 font-semibold text-[var(--ink)]">
-              粘贴文章链接或讨论摘录，写入议题库并对比分析
+            <h2 className={cn('font-editorial mt-2 font-semibold text-[var(--ink)]', compactCapture ? 'text-lg' : 'gn-section-title')}>
+              {compactCapture ? '粘贴链接或摘录，保存到议题库' : '粘贴文章链接或讨论摘录，写入议题库并对比分析'}
             </h2>
           </div>
 
@@ -192,11 +196,14 @@ function CapturePanel({
 
         <div
           className={
-            isStandalone
-              ? 'mt-4 space-y-3'
-              : 'mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5'
+            compactCapture
+              ? 'mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1'
+              : isStandalone
+                ? 'mt-4 space-y-3'
+                : 'mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5'
           }
         >
+          {compactCapture && clipboardAlert}
           <div className="space-y-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)]/85 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="gn-meta font-medium text-[var(--ink-muted)]">写入目标</span>
@@ -320,25 +327,25 @@ function CapturePanel({
         </div>
 
         {submitError && (
-          <p role="alert" className="gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--vermilion)] bg-[var(--surface)] px-3 py-2 text-[var(--vermilion)]">
+          <p role="alert" className={cn('gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--vermilion)] bg-[var(--surface)] px-3 py-2 text-[var(--vermilion)]', compactCapture && 'max-h-14 shrink-0 overflow-y-auto')}>
             {submitError}（输入已保留，可直接修改后重试）
           </p>
         )}
 
         {submitNotice && (
-          <p role="status" className="gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 text-[var(--ink-muted)]">
+          <p role="status" className={cn('gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 text-[var(--ink-muted)]', compactCapture && 'max-h-14 shrink-0 overflow-y-auto')}>
             {submitNotice}
           </p>
         )}
 
-        <div className="mt-5 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--rule)] pt-4">
-          <EditorialButton variant="ghost" size="md" onClick={closePanel}>
+        <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--rule)]', compactCapture ? 'mt-3 pt-3' : 'mt-5 pt-4')}>
+          <EditorialButton variant="ghost" size={compactCapture ? 'sm' : 'md'} onClick={closePanel}>
             取消
           </EditorialButton>
 
           <EditorialButton
-            variant="secondary"
-            size="md"
+            variant={compactCapture ? 'primary' : 'secondary'}
+            size={compactCapture ? 'sm' : 'md'}
             disabled={submitting||!value.trim()}
             icon={<BookmarkPlus size={14} />}
             onClick={() => submitWithAction('save')}
@@ -347,8 +354,8 @@ function CapturePanel({
           </EditorialButton>
 
           <EditorialButton
-            variant="secondary"
-            size="md"
+            variant={compactCapture ? 'ghost' : 'secondary'}
+            size={compactCapture ? 'sm' : 'md'}
             disabled={submitting||!value.trim()}
             icon={<Layers3 size={14} />}
             onClick={() => submitWithAction('swarm')}
