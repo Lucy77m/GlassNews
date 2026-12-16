@@ -1,7 +1,7 @@
 /**
  * Optional offline Linux viewport gate, separate from the live-source and backup tests.
  * After pnpm test + package:linux: xvfb-run -a -s '-screen 0 1600x1000x24' \
- *   node scripts/verify-linux-visual.mjs [--slow-host] [--screenshots]
+ *   node scripts/verify-linux-visual.mjs [--slow-host] [--screenshots] [--compact]
  * GLASSNEWS_TEST_EXE selects the packaged launcher. Does not run AI or weaken the sandbox.
  */
 import { _electron as electron, expect } from '@playwright/test'
@@ -12,6 +12,7 @@ import { basename, join, resolve } from 'node:path'
 const executablePath = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
 const scale = process.argv.includes('--slow-host') ? 4 : 1
 const timeout = 20_000 * scale
+const compact = process.argv.includes('--compact')
 const title = '排版验收 · 本地离线精读'
 const views = [
   ['实时热点', '[aria-label="本地正文阅读器"]'],
@@ -21,7 +22,7 @@ const views = [
   ['AI 研判台', '#unavailable-topic-panel'],
 ]
 const out = resolve('artifacts/reports')
-const result = { executable: basename(executablePath), offline: true, checks: [], errors: [] }
+const result = { executable: basename(executablePath), offline: true, compact, checks: [], errors: [] }
 const root = mkdtempSync(join(tmpdir(), 'gn-linux-visual-'))
 const profile = join(root, 'profile')
 let app, page
@@ -110,7 +111,7 @@ try {
   result.webgl2 = await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2',
     { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })))
   console.log('WebGL2:', result.webgl2 ? 'available' : 'unavailable; fallback only, no idle score')
-  for (const [width, height] of [[1440, 900], [1180, 760]]) {
+  for (const [width, height] of compact ? [[1024, 640]] : [[1440, 900], [1180, 760]]) {
     await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height])
     await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight]), { timeout }).toEqual([width, height])
     for (const [view, selector] of views) {
@@ -130,6 +131,22 @@ try {
         path: join(out, 'linux-visual-' + width + '-' + result.checks.length + '.png'), timeout,
       })
     }
+    if (compact) {
+      await page.keyboard.press('Control+,')
+      const settings = page.getByRole('region', { name: '设置', exact: true })
+      await expect(settings).toBeVisible()
+      const tab = settings.getByRole('tab', { name: '高级与诊断' })
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      await expect(settings.getByRole('button', { name: '从全量备份恢复' })).toBeVisible()
+      await measure('设置：高级与诊断', width, height)
+      console.log('PASS ·', JSON.stringify(result.checks.at(-1)))
+      if (process.argv.includes('--screenshots')) await page.screenshot({
+        path: join(out, 'linux-visual-1024-settings.png'), timeout,
+      })
+      await page.keyboard.press('Escape')
+      await expect(settings).toBeHidden()
+    }
   }
   expect(result.errors).toEqual([])
 } catch (error) {
@@ -138,6 +155,6 @@ try {
   process.exitCode = 1
 } finally {
   await app?.close().catch(() => {})
-  writeFileSync(join(out, 'linux-visual.json'), JSON.stringify(result, null, 2) + '\n')
+  writeFileSync(join(out, compact ? 'linux-visual-compact.json' : 'linux-visual.json'), JSON.stringify(result, null, 2) + '\n')
   rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 })
 }
