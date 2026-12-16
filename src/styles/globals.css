@@ -247,6 +247,26 @@ html[data-font-serif='same-as-sans'] {
   --font-editorial: var(--font-sans);
 }
 
+/* Prefer the locally bundled simplified Chinese face after host CJK fonts.
+   The same Latin faces and user-selected typography stay first. */
+html[data-desktop-os='linux'] {
+  --font-sans: 'Inter', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', 'Noto Sans SC Variable', sans-serif;
+  --font-editorial: 'Newsreader', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC Variable', Georgia, serif;
+  --font-quote: 'Newsreader', 'Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Noto Sans SC Variable', Georgia, serif;
+}
+
+html[data-desktop-os='linux'][data-font-sans='system-sans'] {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', 'Noto Sans SC Variable', sans-serif;
+}
+
+html[data-desktop-os='linux'][data-font-serif='system-serif'] {
+  --font-editorial: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'Microsoft YaHei UI', 'Noto Serif CJK SC', 'Noto Sans SC Variable', Georgia, serif;
+}
+
+html[data-desktop-os='linux'][data-font-serif='same-as-sans'] {
+  --font-editorial: var(--font-sans);
+}
+
 html[data-density='compact'] {
   --density-row-py: 8px;
   --density-card-py: 9px;
@@ -315,6 +335,37 @@ html[data-density='relaxed'] {
 }
 
 @layer gn-components {
+  /* The existing shell/reader capsules retain a rim on software-only Linux.
+     No border alters their width, and real glass owns the look when it is ready. */
+  :where(html[data-desktop-os='linux']) .gn-tinted-capsule[data-glass-material='tinted']:not([data-glass-ready]) {
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--ink-muted) 17%, var(--glass-surface)),
+      color-mix(in srgb, var(--ink-muted) 8%, var(--glass-surface)) 44%,
+      var(--glass-surface)
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--ink-muted) 21%, transparent),
+      inset 0 -2px 2px color-mix(in srgb, var(--glass-surface) 90%, transparent),
+      0 3px 5px color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+
+  :where(html[data-desktop-os='linux']) .gn-tinted-capsule[data-glass-material='tinted']:not([data-glass-ready])
+    :where(button:not(:disabled, [aria-disabled='true']):hover) {
+    background-color: color-mix(in srgb, var(--glass-surface) 60%, transparent);
+  }
+
+  :where(html[data-desktop-os='linux']) .gn-tinted-capsule[data-glass-material='tinted']:not([data-glass-ready])
+    :where(button:not(:disabled, [aria-disabled='true']):active) {
+    background-color: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+
+  @media (forced-colors: active) {
+    :where(html[data-desktop-os='linux']) .gn-tinted-capsule[data-glass-material='tinted']:not([data-glass-ready]) {
+      outline: 1px solid ButtonText;
+    }
+  }
+
   .gn-source-health-panel {
     display: grid;
     gap: 10px;

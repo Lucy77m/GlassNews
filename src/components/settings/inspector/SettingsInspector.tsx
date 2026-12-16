@@ -533,16 +533,20 @@ function ShortcutsOverviewCard({
                 : 'bg-[var(--pine-soft)] text-[var(--pine)]',
             )}
           >
-            {shortcutStatus.error
-              ? '冲突已回退'
-              : storageBackend === 'electron-ipc'
-                ? '系统级已注册'
-                : '页面内生效'}
+            {!shortcutStatus.activeAccelerator
+              ? '仅应用内生效'
+              : shortcutStatus.error
+                ? '保留原快捷键'
+                : storageBackend === 'electron-ipc'
+                  ? '系统级已注册'
+                  : '页面内生效'}
           </span>
         </div>
 
         <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-3.5 py-2.5">
-          <div className="gn-meta text-[var(--ink-subtle)]">当前生效组合键</div>
+          <div className="gn-meta text-[var(--ink-subtle)]">
+            {shortcutStatus.activeAccelerator ? '当前生效组合键' : '应用内快捷键'}
+          </div>
           <div className="mt-1.5">
             <kbd className="gn-kbd">{activeDisplay}</kbd>
           </div>
@@ -628,8 +632,11 @@ function OpticsLoadCard({
         <div className="gn-caption divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
           <div className="flex justify-between py-2">
             <span className="text-[var(--ink-muted)]">图形渲染状态</span>
-            <span className={probe?.webgl2 ? 'font-semibold text-[var(--pine)]' : 'font-semibold text-[var(--amber)]'}>
-              {probe?.webgl2 ? '硬件加速已就绪' : '基础渲染模式'}
+            <span
+              className={probe?.webgl2 ? 'font-semibold text-[var(--pine)]' : 'font-semibold text-[var(--amber)]'}
+              title={probe?.webgl2 ? 'WebGL2 可由硬件或软件提供，不代表已启用硬件加速' : undefined}
+            >
+              {!probe ? '检测中…' : probe.webgl2 ? 'WebGL2 可用' : '基础渲染模式'}
             </span>
           </div>
           <div className="flex justify-between py-2">

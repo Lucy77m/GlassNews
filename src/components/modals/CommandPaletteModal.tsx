@@ -25,7 +25,6 @@ import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type {
   SearchDocKind,
   SearchHit,
-  SearchQueryResult,
   SearchScope,
   SearchTimeRange,
 } from '@/contracts/r8'
@@ -36,6 +35,8 @@ import { cn } from '@/lib/utils'
 import type { ViewId } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
 import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
+import { CachedArticlePreview } from './CachedArticlePreview'
+import { usePaletteSearch } from './usePaletteSearch'
 
 type CommandPaletteModalProps = {
   clusters: TopicCluster[]
@@ -147,70 +148,24 @@ export function CommandPaletteModal({
   onClose,
 }: CommandPaletteModalProps) {
   const cardRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<SearchScope>('all')
   const [timeRange, setTimeRange] = useState<SearchTimeRange>('all')
-  const [highlightedIdx, setHighlightedIdx] = useState(0)
-  const [searchResult, setSearchResult] = useState<SearchQueryResult | null>(null)
-  const [searchingLocal, setSearchingLocal] = useState(false)
+  const [highlightedId, setHighlightedId] = useState<string | null>(null)
+  const { searchResult, searchingLocal, searchFailed, retry } = usePaletteSearch(query, scope, timeRange)
+  const filteredSearch = scope !== 'all' || timeRange !== 'all'
 
-  useDialogFocus(cardRef, onClose, !exiting)
+  const [preview, setPreview] = useState<SearchHit | null>(null)
+  const returnToResults = () => {
+    setPreview(null)
+    window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
+  }
+  useDialogFocus(cardRef, preview ? returnToResults : onClose, !exiting)
 
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const modKey = isMac ? '⌘' : 'Ctrl'
-
-  useEffect(() => {
-    const trimmed = query.trim()
-    if (!trimmed) {
-      setSearchResult(null)
-      setSearchingLocal(false)
-      return
-    }
-    let active = true
-    setSearchingLocal(true)
-    const timer = window.setTimeout(() => {
-      const adapter = getPlatformAdapter()
-      void adapter.search
-        .query({ query: trimmed, scope, timeRange, limit: 24 })
-        .then(async (res) => {
-          if (res.hits.length === 0 && res.totalIndexed === 0 && scope === 'all' && timeRange === 'all') {
-            const fallbackHits = await adapter.backend.searchLocal({ query: trimmed, limit: 12 })
-            if (!active) return
-            const mapped: SearchHit[] = fallbackHits.map((hit, idx) => ({
-              docId: `${hit.kind}:${hit.id}`,
-              kind: hit.kind === 'topic' ? 'topic' : hit.kind === 'article' ? 'article' : 'source',
-              entityId: hit.topicId ?? hit.id,
-              title: hit.title,
-              snippet: hit.snippet,
-              platform: hit.platform,
-              sourceLabel: hit.sourceLabel,
-              url: hit.url,
-              score: idx,
-            }))
-            setSearchResult({
-              query: trimmed,
-              mode: mapped.length > 0 ? 'like' : 'empty',
-              hits: mapped,
-              totalIndexed: mapped.length,
-              tookMs: res.tookMs,
-            })
-            return
-          }
-          if (active) setSearchResult(res)
-        })
-        .catch(() => {
-          if (active) setSearchResult(null)
-        })
-        .finally(() => {
-          if (active) setSearchingLocal(false)
-        })
-    }, 100)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [query, scope, timeRange])
 
   const allItems = useMemo<CommandItem[]>(() => {
     const trimmedQuery = query.trim()
@@ -234,6 +189,12 @@ export function CommandPaletteModal({
             keywords: `${trimmedQuery} ${hit.title} ${hit.snippet}`,
             icon: FileSearch,
             run: async () => {
+              const standalone = hit.kind === 'source' && (!hit.url || !hit.platform || hit.platform === 'manual')
+              if (hit.kind === 'article' || standalone) {
+                setHighlightedId(`search-${hit.docId}`)
+                setPreview(hit)
+                return
+              }
               if (hit.kind === 'topic') {
                 await onSelectCluster(hit.entityId)
                 onSelectView('realtime')
@@ -562,6 +523,8 @@ export function CommandPaletteModal({
 
   const filteredItems = useMemo(() => {
     const trimmed = query.trim().toLowerCase()
+    // Built-ins and live clusters cannot satisfy scope/time filters.
+    if (filteredSearch) return allItems.filter((item) => item.group === 'search')
     if (!trimmed) return allItems
     const tokens = trimmed.split(/\s+/).filter(Boolean)
     return allItems.filter((item) => {
@@ -569,24 +532,18 @@ export function CommandPaletteModal({
       const haystack = `${item.label} ${item.subtitle ?? ''} ${item.keywords}`.toLowerCase()
       return tokens.every((tok) => haystack.includes(tok))
     })
-  }, [allItems, query])
+  }, [allItems, query, filteredSearch])
 
-  useEffect(() => {
-    setHighlightedIdx(0)
-  }, [query])
-
-  useEffect(() => {
-    if (highlightedIdx >= filteredItems.length) {
-      setHighlightedIdx(Math.max(0, filteredItems.length - 1))
-    }
-  }, [filteredItems.length, highlightedIdx])
+  // Local hits arrive after built-in commands. Preserve a deliberate choice
+  // instead of allowing the insertion to silently retarget the Enter key.
+  const highlightedIdx = Math.max(0, filteredItems.findIndex((item) => item.id === highlightedId))
 
   useEffect(() => {
     const target = itemRefs.current[highlightedIdx]
     if (target && typeof target.scrollIntoView === 'function') {
       target.scrollIntoView({ block: 'nearest' })
     }
-  }, [highlightedIdx])
+  }, [highlightedIdx, query, scope, timeRange, searchResult, preview])
 
   const groupedSections = useMemo(() => {
     let cursor = 0
@@ -597,18 +554,18 @@ export function CommandPaletteModal({
     }).filter((section) => section.entries.length > 0)
   }, [filteredItems])
 
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       if (filteredItems.length === 0) return
-      setHighlightedIdx((prev) => (prev + 1) % filteredItems.length)
+      setHighlightedId(filteredItems[(highlightedIdx + 1) % filteredItems.length].id)
       return
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault()
       if (filteredItems.length === 0) return
-      setHighlightedIdx((prev) => (prev - 1 + filteredItems.length) % filteredItems.length)
+      setHighlightedId(filteredItems[(highlightedIdx - 1 + filteredItems.length) % filteredItems.length].id)
       return
     }
     if (event.key === 'Enter') {
@@ -619,26 +576,8 @@ export function CommandPaletteModal({
     }
   }
 
-  return (
-    <div
-      className={cn(
-        'fixed inset-0 z-50 flex items-start justify-center bg-[var(--scrim)] px-4 pt-[max(60px,11vh)] pb-6 backdrop-blur-[3px]',
-        exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
-      )}
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="全站搜索与快速跳转面板"
-    >
-      <div
-        ref={cardRef}
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={handleKeyDown}
-        className={cn(
-          'flex max-h-[min(72vh,calc(100vh-92px))] w-[min(620px,92vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-popover)]',
-          exiting ? 'animate-modal-out' : 'animate-modal-in',
-        )}
-      >
+  const results = !preview && (
+    <>
         <div className="flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
           <Search size={16} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
           <input
@@ -651,14 +590,29 @@ export function CommandPaletteModal({
               filteredItems[highlightedIdx] ? `command-${filteredItems[highlightedIdx].id}` : undefined
             }
             data-autofocus
+            ref={inputRef}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={handleKeyDown}
+            onChange={(event) => {
+              setHighlightedId(null)
+              setQuery(event.target.value)
+            }}
             placeholder="搜索本机新闻标题、正文缓存、切换视图或命令…"
             aria-label="搜索新闻或命令"
-            className="gn-ui w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
+            className="gn-ui min-w-0 w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
           />
           {searchingLocal && (
             <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">检索中…</span>
+          )}
+          {searchFailed && (
+            <button
+              type="button"
+              className="gn-meta shrink-0 rounded-[var(--r-sm)] px-2 py-1 text-[var(--vermilion)] hover:bg-[var(--vermilion-soft)]"
+              onClick={() => {
+                retry()
+                inputRef.current?.focus()
+              }}
+            >本地检索失败，重试</button>
           )}
           {!searchingLocal && searchResult && query.trim().length > 0 && (
             <span className="gn-meta shrink-0 rounded-[var(--r-pill)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[12px] text-[var(--ink-subtle)]">
@@ -679,7 +633,11 @@ export function CommandPaletteModal({
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setScope(opt.value)}
+                  onClick={() => {
+                    setHighlightedId(null)
+                    setScope(opt.value)
+                    inputRef.current?.focus()
+                  }}
                   aria-pressed={active}
                   className={cn(
                     'cursor-pointer rounded-[var(--r-pill)] px-2.5 py-0.5 text-[12px] font-medium transition-colors',
@@ -700,7 +658,11 @@ export function CommandPaletteModal({
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => setTimeRange(opt.value)}
+                  onClick={() => {
+                    setHighlightedId(null)
+                    setTimeRange(opt.value)
+                    inputRef.current?.focus()
+                  }}
                   aria-pressed={active}
                   className={cn(
                     'cursor-pointer rounded-[var(--r-pill)] px-2 py-0.5 text-[12px] transition-colors',
@@ -719,12 +681,17 @@ export function CommandPaletteModal({
         <div
           role="listbox"
           id="command-results"
+          aria-busy={searchingLocal}
           aria-label="搜索与命令结果列表"
           className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-2 py-2 pb-4"
         >
           {groupedSections.length === 0 ? (
             <div className="gn-caption px-4 py-10 text-center text-[var(--ink-subtle)]">
-              未找到匹配「{query}」的本机新闻、正文缓存或操作
+              {searchingLocal ? '正在检索本机内容…'
+                : searchFailed ? '暂时无法检索本机内容，请重试。'
+                : !query.trim() ? '输入关键词，在所选范围内搜索。'
+                : filteredSearch ? '所选范围内没有匹配结果，请调整关键词或筛选条件。'
+                : `未找到匹配「${query}」的本机新闻、正文缓存或操作`}
             </div>
           ) : (
             <div className="space-y-3">
@@ -748,7 +715,7 @@ export function CommandPaletteModal({
                           id={`command-${item.id}`}
                           tabIndex={-1}
                           aria-selected={highlighted}
-                          onMouseEnter={() => setHighlightedIdx(index)}
+                          onMouseMove={() => setHighlightedId(item.id)}
                           onClick={item.run}
                           className={cn(
                             'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--r-sm)] px-2.5 py-2 text-left transition-colors duration-100',
@@ -827,8 +794,37 @@ export function CommandPaletteModal({
               <span>打开</span>
             </span>
           </div>
-          <span className="tabular-nums">{filteredItems.length} 项结果</span>
+          <span role="status" className="tabular-nums">
+            {searchingLocal ? '检索中…' : searchFailed ? '本地检索失败' : `${filteredItems.length} 项结果`}
+          </span>
         </div>
+    </>
+  )
+
+  return (
+    <div
+      className={cn(
+        'fixed inset-0 z-50 flex items-start justify-center bg-[var(--scrim)] px-4 pt-[max(60px,11vh)] pb-6 backdrop-blur-[3px]',
+        exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
+      )}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="全站搜索与快速跳转面板"
+    >
+      <div
+        ref={cardRef}
+        onClick={(event) => event.stopPropagation()}
+        className={cn(
+          'flex max-h-[min(72vh,calc(100vh-92px))] w-[min(620px,92vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-popover)]',
+          exiting ? 'animate-modal-out' : 'animate-modal-in',
+        )}
+      >
+        {preview ? (
+          <CachedArticlePreview hit={preview} query={query} onBack={returnToResults} onClose={onClose} />
+        ) : (
+          results
+        )}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 /**
- * Stage R7 · Windows 桌面化、更新通道、跨视图已读/键盘刷流、存储/备份与单实例实窗验收
+ * Stage R7 · 桌面化、更新通道、跨视图已读/键盘刷流、存储/备份与单实例实窗验收
  *
  * 前置：`pnpm build`（本脚本直接启动 `out/main/index.js`）。
  * 运行：`pnpm verify:r7`
@@ -12,6 +12,10 @@ import { join } from 'node:path'
 import { _electron as electron, expect } from '@playwright/test'
 
 const userDataDir = mkdtempSync(join(tmpdir(), 'gn-r7-userdata-'))
+const linux = process.platform === 'linux'
+const env = { ...process.env, GLASSNEWS_DISABLE_TRAY: '1', ELECTRON_ENABLE_LOGGING: '0' }
+delete env.ELECTRON_RUN_AS_NODE
+if (linux) env.XDG_CONFIG_HOME = join(userDataDir, 'config')
 const outDir = join(process.cwd(), 'artifacts', 'screenshots')
 mkdirSync(outDir, { recursive: true })
 
@@ -34,14 +38,16 @@ const fail = (name, detail = '') => {
   console.log(`FAIL · ${name}${detail ? ` — ${detail}` : ''}`)
 }
 
-// Local loopback update feed serving latest.yml (v9.9.9)
+// electron-updater uses a platform-specific feed name, even with a generic URL.
+const feedPath = linux ? '/latest-linux.yml' : '/latest.yml'
+const releaseFile = linux ? 'GlassNews-9.9.9-x64.AppImage' : 'GlassNews-Setup-9.9.9-x64.exe'
 const latestYml = [
   'version: 9.9.9',
   'files:',
-  '  - url: GlassNews-Setup-9.9.9-x64.exe',
+  '  - url: ' + releaseFile,
   '    sha512: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==',
   '    size: 1024',
-  'path: GlassNews-Setup-9.9.9-x64.exe',
+  'path: ' + releaseFile,
   'sha512: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==',
   "releaseDate: '2026-12-14T00:00:00.000Z'",
   "releaseNotes: 'R7 loopback update verification release'",
@@ -50,7 +56,7 @@ const latestYml = [
 
 const updateServer = createServer((req, res) => {
   const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
-  if (pathname.endsWith('/latest.yml') || pathname === '/latest.yml') {
+  if (pathname === feedPath) {
     res.writeHead(200, {
       'content-type': 'text/yaml; charset=utf-8',
       'content-length': Buffer.byteLength(latestYml),
@@ -113,13 +119,9 @@ async function measureGlassIdle(page) {
 
 try {
   app = await electron.launch({
+    chromiumSandbox: linux,
     args: ['.', `--user-data-dir=${userDataDir}`],
-    env: {
-      ...process.env,
-      ELECTRON_ENABLE_LOGGING: '0',
-      GLASSNEWS_DISABLE_TRAY: '1',
-      GLASSNEWS_UPDATE_FEED_URL: updateFeedUrl,
-    },
+    env: { ...env, GLASSNEWS_UPDATE_FEED_URL: updateFeedUrl },
   })
 
   const page = await app.firstWindow()
@@ -160,7 +162,7 @@ try {
   expect(typeof storageStats.dbBytes).toBe('number')
   expect(storageStats.dbBytes).toBeGreaterThan(0)
   const caps = await page.evaluate(() => window.glassNewsDesktop.getRuntimeCapabilities())
-  expect(caps.platform).toBe('win32')
+  expect(caps.platform).toBe(linux ? 'linux' : 'win32')
   const hasBackupApis = await page.evaluate(
     () =>
       typeof window.glassNewsDesktop.backupExportFile === 'function' &&
@@ -295,12 +297,9 @@ try {
 
   // Relaunch with same userDataDir and test single-instance lock
   secondLaunchApp = await electron.launch({
+    chromiumSandbox: linux,
     args: ['.', `--user-data-dir=${userDataDir}`],
-    env: {
-      ...process.env,
-      ELECTRON_ENABLE_LOGGING: '0',
-      GLASSNEWS_DISABLE_TRAY: '1',
-    },
+    env,
   })
   const page2 = await secondLaunchApp.firstWindow()
   await page2.waitForLoadState('domcontentloaded')
@@ -316,7 +315,7 @@ try {
     const startedAt = Date.now()
     const child = spawn(electronBinary, ['.', `--user-data-dir=${userDataDir}`], {
       cwd: process.cwd(),
-      env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1' },
+      env,
       stdio: 'ignore',
     })
     const timer = setTimeout(() => {

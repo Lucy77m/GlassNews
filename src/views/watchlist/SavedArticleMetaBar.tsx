@@ -51,9 +51,9 @@ export function SavedArticleMetaBar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {item.offlineStatus === 'ready' && (
-            <span className="gn-offline-badge gn-offline-badge-ready" title="正文与配图已离线锁存">
+            <span className="gn-offline-badge gn-offline-badge-ready" title="离线时只能查看已缓存的正文和配图，部分内容可能未缓存">
               <CloudCheck size={12} aria-hidden="true" />
-              <span>已离线</span>
+              <span>本地快照</span>
             </span>
           )}
           {item.offlineStatus === 'saving' && (

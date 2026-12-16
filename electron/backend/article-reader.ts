@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
 import type {
@@ -17,8 +18,9 @@ import type {
   SourceItem,
 } from '../../src/contracts/glassnews'
 import type { SourceCategory } from './sources/types'
-import { getDatabase, type DbRow } from './database'
+import { getDatabase, getDatabaseRevision, type DbRow } from './database'
 import { safeImageUrl } from './image-proxy'
+import { upsertSearchDoc } from './search-index'
 import { fetchResponseText, NetHttpError, type FetchLike } from './net-client'
 
 const ARTICLE_CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -945,8 +947,7 @@ function documentFromCacheRow(row: DbRow): ArticleDocument {
   }
 }
 
-function saveArticleCache(doc: ArticleDocument): void {
-  const database = getDatabase()
+function saveArticleCache(database: DatabaseSync, doc: ArticleDocument): void {
   database
     .prepare(
       `INSERT INTO article_cache
@@ -989,7 +990,7 @@ function saveArticleCache(doc: ArticleDocument): void {
 
 export async function readAndCacheArticle(
   input: BackendReadArticleInput,
-  options: { fetchImpl?: FetchLike; retries?: number; timeoutMs?: number } = {},
+  options: { fetchImpl?: FetchLike; retries?: number; timeoutMs?: number; shouldCancel?: () => boolean } = {},
 ): Promise<ArticleDocument> {
   const fetchedAt = new Date().toISOString()
   let canonicalUrl: string
@@ -1013,7 +1014,35 @@ export async function readAndCacheArticle(
   }
 
   const urlHash = hashUrl(canonicalUrl)
+  const unavailable = (error: string): ArticleDocument => ({
+    urlHash,
+    url: canonicalUrl,
+    status: 'failed',
+    contentSource: 'fallback',
+    title: input.title?.trim() || canonicalUrl,
+    blocks: [],
+    plainText: '',
+    error,
+    fetchedAt,
+  })
+  const canceled = () => unavailable('工作台已关闭或正在恢复，本次正文加载已取消，请重新打开。')
+  if (options.shouldCancel?.()) return canceled()
+
   const database = getDatabase()
+  if (input.cacheOnly) {
+    // Search hits can outlive a channel. Read only the stored text; do not
+    // follow the URL, parse image blocks or refresh a stale copy.
+    const row = database.prepare(`
+      SELECT url_hash, url, status, content_source, title, byline, site_name, published_at,
+             '[]' AS blocks_json, plain_text, fetched_at
+      FROM article_cache WHERE url = ? AND status = 'ok'
+    `).get(canonicalUrl)
+    return row && String(row.plain_text).trim()
+      ? documentFromCacheRow(row)
+      : unavailable('本地正文缓存已清理或不可用。')
+  }
+  const revision = getDatabaseRevision()
+  const isCanceled = () => !database.isOpen || getDatabaseRevision() !== revision || options.shouldCancel?.()
   const sourceRow = lookupSourceRowByUrl(database, canonicalUrl, input.url)
   const rawPayload = sourceRow ? parseRawPayload(sourceRow.raw_payload) : null
   const richMeta = sourceRow
@@ -1030,25 +1059,36 @@ export async function readAndCacheArticle(
     input.title?.trim() || '',
   )
 
-  const attachEnhancements = (doc: ArticleDocument): ArticleDocument => ({
-    ...doc,
-    ...(richMeta ? { richMeta } : {}),
-    ...(relatedSources.length > 0 ? { relatedSources } : {}),
-  })
-
-  const persist = (next: ArticleDocument) => {
-    if (next.status !== 'ok' || !next.blocks.length || !next.plainText.trim()) {
-      const old = database.prepare("SELECT * FROM article_cache WHERE url_hash=? AND status='ok' AND length(plain_text)>0").get(urlHash)
-      if (old) {
-        const error = '刷新失败，正在显示上次保存的正文'
-        database.prepare('UPDATE article_cache SET refresh_error=? WHERE url_hash=?').run(next.error || error, urlHash)
-        return attachEnhancements({ ...documentFromCacheRow(old), error })
+  const finishRead = (doc: ArticleDocument): ArticleDocument => {
+    // Offline batches bypass the reader IPC. Index the same saved copy here,
+    // before an image download or another refresh can supersede it.
+    if (doc.status === 'ok' && doc.urlHash && !isCanceled()) {
+      try {
+        upsertSearchDoc({
+          docId: `article:${doc.urlHash}`,
+          kind: 'article',
+          entityId: doc.urlHash,
+          title: doc.title || doc.url,
+          body: doc.plainText || doc.fallbackExcerpt || '',
+          tags: doc.siteName || '',
+          sourceLabel: doc.siteName || undefined,
+          url: doc.url,
+          publishedAt: doc.publishedAt || doc.fetchedAt,
+          updatedAt: doc.fetchedAt,
+        }, database)
+      } catch {
+        // ignore incremental search index errors
       }
     }
-    saveArticleCache(next)
-    return attachEnhancements(next)
+    return {
+      ...doc,
+      ...(richMeta ? { richMeta } : {}),
+      ...(relatedSources.length > 0 ? { relatedSources } : {}),
+    }
   }
-  if (!input.forceRefresh) {
+
+  let refreshOriginal = Boolean(input.forceRefresh)
+  if (!refreshOriginal) {
     const cachedRow = database
       .prepare('SELECT * FROM article_cache WHERE url_hash = ?')
       .get(urlHash) as DbRow | undefined
@@ -1060,28 +1100,50 @@ export async function readAndCacheArticle(
         (cached.status === 'ok' || cached.status === 'login_wall') &&
         (isPinned || (Number.isFinite(age) && age < ARTICLE_CACHE_TTL_MS))
       ) {
-        return attachEnhancements(cached)
+        return finishRead(cached)
       }
+      // TTL expiry must not silently downgrade a fetched article to an RSS excerpt.
+      refreshOriginal = cached.status === 'ok' &&
+        cached.contentSource !== 'fast_path' && cached.contentSource !== 'rich_card'
     }
   }
 
   const fastPath = extractFastPathFromSource(sourceRow, canonicalUrl, input.title?.trim() || '')
-  if (fastPath && (!input.forceRefresh || fastPath.contentSource === 'rich_card')) {
-    const doc: ArticleDocument = {
-      urlHash,
-      url: canonicalUrl,
-      status: 'ok',
-      contentSource: fastPath.contentSource,
-      title: fastPath.title,
-      byline: fastPath.byline,
-      siteName: fastPath.siteName,
-      publishedAt: fastPath.publishedAt,
-      blocks: fastPath.blocks,
-      plainText: fastPath.plainText,
-      fallbackExcerpt: fastPath.excerpt ?? input.fallbackExcerpt,
-      fetchedAt,
+  const feedDoc: ArticleDocument | null = fastPath && {
+    urlHash,
+    url: canonicalUrl,
+    status: 'ok',
+    contentSource: fastPath.contentSource,
+    title: fastPath.title,
+    byline: fastPath.byline,
+    siteName: fastPath.siteName,
+    publishedAt: fastPath.publishedAt,
+    blocks: fastPath.blocks,
+    plainText: fastPath.plainText,
+    fallbackExcerpt: fastPath.excerpt ?? input.fallbackExcerpt,
+    fetchedAt,
+  }
+
+  const persist = (next: ArticleDocument) => {
+    // Network results must never reopen a closed database or write into a
+    // workspace restored while the request was pending.
+    if (isCanceled()) return canceled()
+    if (next.status !== 'ok' || !next.blocks.length || !next.plainText.trim()) {
+      // Check at completion time: another read may have saved a good copy
+      // while this request was in flight. Only fall back to the feed if none exists.
+      const old = database.prepare("SELECT * FROM article_cache WHERE url_hash=? AND status='ok' AND length(plain_text)>0").get(urlHash)
+      if (old) {
+        const error = '刷新失败，正在显示上次保存的正文'
+        database.prepare('UPDATE article_cache SET refresh_error=? WHERE url_hash=?').run(next.error || error, urlHash)
+        return finishRead({ ...documentFromCacheRow(old), error })
+      }
+      if (feedDoc) next = feedDoc
     }
-    return persist(doc)
+    saveArticleCache(database, next)
+    return finishRead(next)
+  }
+  if (feedDoc && (!refreshOriginal || feedDoc.contentSource === 'rich_card')) {
+    return persist(feedDoc)
   }
 
   if (isLoginWallHost(parsedUrl.hostname)) {
@@ -1100,25 +1162,6 @@ export async function readAndCacheArticle(
     return persist(doc)
   }
 
-  const fallbackToFastPath = (): ArticleDocument | null => {
-    if (!fastPath) return null
-    const doc: ArticleDocument = {
-      urlHash,
-      url: canonicalUrl,
-      status: 'ok',
-      contentSource: fastPath.contentSource,
-      title: fastPath.title,
-      byline: fastPath.byline,
-      siteName: fastPath.siteName,
-      publishedAt: fastPath.publishedAt,
-      blocks: fastPath.blocks,
-      plainText: fastPath.plainText,
-      fallbackExcerpt: fastPath.excerpt ?? input.fallbackExcerpt,
-      fetchedAt,
-    }
-    return persist(doc)
-  }
-
   try {
     const res = await fetchResponseText(canonicalUrl, {
       fetchImpl: options.fetchImpl,
@@ -1128,10 +1171,9 @@ export async function readAndCacheArticle(
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
     })
+    if (isCanceled()) return canceled()
 
     if (isRedirectedToLoginOrVerify(res.finalUrl) || isWafChallengeHtml(res.text)) {
-      const recovered = fallbackToFastPath()
-      if (recovered) return recovered
       const doc: ArticleDocument = {
         urlHash,
         url: canonicalUrl,
@@ -1212,9 +1254,6 @@ export async function readAndCacheArticle(
       return persist(doc)
     }
 
-    const recovered = fallbackToFastPath()
-    if (recovered) return recovered
-
     const doc: ArticleDocument = {
       urlHash,
       url: canonicalUrl,
@@ -1229,9 +1268,6 @@ export async function readAndCacheArticle(
     }
     return persist(doc)
   } catch (error) {
-    const recovered = fallbackToFastPath()
-    if (recovered) return recovered
-
     if (error instanceof NetHttpError && (error.status === 401 || error.status === 403)) {
       const doc: ArticleDocument = {
         urlHash,

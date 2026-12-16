@@ -128,6 +128,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   const [translating, setTranslating] = useState(false)
   const [revision, setRevision] = useState(0)
   const [releaseRevision, setReleaseRevision] = useState(0)
+  const [releaseCacheRevision, setReleaseCacheRevision] = useState(0)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [brief, setBrief] = useState<GitHubBrief>()
@@ -136,11 +137,14 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   const adapter = getPlatformAdapter()
   const url = githubRepoUrl(repo.name)
   const readmeRequest = useMemo(() => ({ op: 'readme' as const, repo }), [repo])
-  const releasesRequest = useMemo(() => ({ op: 'releases' as const, repo }), [repo])
+  // Releases depend on the repository name, not the refreshed Star metadata.
+  const releasesRequest = useMemo(() => ({
+    op: 'releases' as const, repo: { name: repo.name, stars: 0, description: '' },
+  }), [repo.name])
   const metadataRequest = useMemo(() => repo.forks === undefined || !repo.license
     ? { op: 'metadata' as const, repo } : null, [repo])
   const { result: readme, pending } = useGitHubData<GitHubReadme>(readmeRequest, revision)
-  const { result: releases, pending: releasesPending } = useGitHubData<GitHubRelease[]>(releasesRequest, releaseRevision)
+  const { result: releases, pending: releasesPending } = useGitHubData<GitHubRelease[]>(releasesRequest, releaseRevision, releaseCacheRevision)
   const { result: publicMetadata } = useGitHubData<GitHubRepo>(metadataRequest, 0)
   const metadata = { ...(publicMetadata?.data ?? repo), ...track?.repo,
     forks: track?.repo.forks ?? publicMetadata?.data?.forks ?? repo.forks,
@@ -228,7 +232,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
     void action(async () => {
       const updated = await githubRequest<GitHubResult<GitHubTrack>>({ op: 'refresh-track', name: repo.name })
       if (updated.data) onTrack(updated.data, repo.name)
-      setReleaseRevision(0)
+      setReleaseCacheRevision((n) => n + 1)
       return updated.message || '已更新 Star 快照与 Releases。'
     })
   }

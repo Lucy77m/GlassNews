@@ -6,7 +6,9 @@ import {
   createBrowserPlatformAdapter,
   createElectronPlatformAdapter,
   resetPlatformAdapter,
+  type GlassNewsDesktopBridge,
 } from '@/platform'
+import { dismissToast, getToast } from '@/lib/toast-store'
 import { cloneDefaultSettings } from '@/settings/defaults'
 
 const ROOT_DIR = resolve(__dirname, '..')
@@ -294,6 +296,30 @@ describe('PlatformAdapter isolation, security, and desktop decoupling', () => {
       baseUrl: 'https://api.openai.com/v1',
     })
     expect(getDiagnosticsMeta).toHaveBeenCalledTimes(1)
+  })
+
+  it('surfaces Linux opener failures without leaking the URL or retrying externally', async () => {
+    const openExternal = vi.fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(Error('private detail'))
+    const linux = createElectronPlatformAdapter({ platform: 'linux', openExternal } as unknown as GlassNewsDesktopBridge)
+    const url = 'https://example.com/?q=private'
+    try {
+      await linux.external.openUrl(url)
+      expect(getToast()).toBeNull()
+      for (let i = 0; i < 2; i++) {
+        await linux.external.openUrl(url)
+        expect(getToast()?.message).toContain('默认浏览器')
+        expect(getToast()?.message).not.toContain('private')
+        dismissToast()
+      }
+      await linux.external.openUrl('file:///etc/hosts')
+      expect(openExternal).toHaveBeenCalledTimes(3)
+      expect(getToast()).toBeNull()
+    } finally {
+      dismissToast()
+    }
   })
 
   it('isolates translation cache keys and enforces browser security/CORS guardrails', async () => {

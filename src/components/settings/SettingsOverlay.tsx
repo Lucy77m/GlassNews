@@ -93,6 +93,8 @@ export function SettingsOverlay({
       const btn = tabRefs.current[section]
       if (!btn) return
       setIndicator({ left: btn.offsetLeft, width: btn.offsetWidth })
+      // Keep direct jumps (e.g. to diagnostics) visible on scaled desktops.
+      btn.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     }
     updateIndicator()
     if (typeof ResizeObserver === 'undefined' || !tabListRef.current) return
@@ -192,7 +194,7 @@ export function SettingsOverlay({
               </div>
             </div>
 
-            <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10">
+            <div className="gn-scroll-fade @container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
               <ErrorBoundary key={section}>
               <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
                 {section === 'appearance' && (
@@ -250,12 +252,12 @@ export function SettingsOverlay({
               </ErrorBoundary>
             </div>
 
-            <div className="gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-8 py-3 text-[var(--ink-muted)]">
+            <div className="gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-8 py-3 text-[var(--ink-muted)] max-[1180px]:px-4">
               <span role="status">
                 {saveStatus === 'saving' ? '正在保存设置…' : saveStatus === 'error' ? `保存失败 · ${saveError ?? '请重试'}` : saveStatus === 'saved' ? '设置已保存至本机' : '设置已载入'}
               </span>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {confirmReset ? (
                   <div className="flex items-center gap-1.5">
                     <span className="gn-meta text-[var(--vermilion)]">恢复「{currentSectionLabel}」默认？</span>

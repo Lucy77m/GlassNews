@@ -6,11 +6,42 @@ import { join } from 'node:path'
 const tempRoot = mkdtempSync(join(tmpdir(), 'glassnews-reader-'))
 
 vi.mock('electron', () => ({
-  app: { getPath: () => tempRoot },
+  app: { getPath: () => tempRoot, getVersion: () => '0.1.0' },
+  dialog: {},
+  safeStorage: { isEncryptionAvailable: () => false },
 }))
 
 const backend = await import('../electron/backend-service')
 const { extractArticleBlocksFromHtml } = await import('../electron/backend/article-reader')
+const { getDatabase } = await import('../electron/backend/database')
+const { cacheArticleOffline } = await import('../electron/backend/offline-media')
+const { buildFullWorkspaceBackup, restoreFullWorkspaceBackupPayload } = await import('../electron/backup-service')
+
+function articleResponse() {
+  const body = '这篇文章有足够长的正文，用来检查异步抓取结束时是否会写入已经关闭或恢复的工作台。'.repeat(12)
+  return new Response('<html><body><article><p>' + body + '</p></article></body></html>', {
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  })
+}
+
+async function syncPartialFeed() {
+  const url = 'https://news.example.test/story'
+  const summary = '这是订阅源提供的节选，完整报道请阅读原文。'.repeat(11)
+  const rss = `<rss><channel><item><title>新闻节选</title><link>${url}</link>
+    <description><![CDATA[<p>${summary}</p>]]></description></item></channel></rss>`
+  const result = await backend.syncBackendFeed('https://news.example.test/rss', undefined, {
+    fetchImpl: async () => new Response(rss),
+    retries: 0,
+  })
+  expect(result.imported).toBe(1)
+  return { url, summary }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => { resolve = done })
+  return { promise, resolve }
+}
 
 describe('本地零 AI 正文阅读器（Readability + linkedom + SQLite 缓存）', () => {
   beforeEach(() => {
@@ -22,6 +53,68 @@ describe('本地零 AI 正文阅读器（Readability + linkedom + SQLite 缓存�
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('RSS 节选不能在原文刷新失败时覆盖离线正文；重开后仍能读取，成功刷新才清除错误', async () => {
+    const { url, summary } = await syncPartialFeed()
+    const input = { url, forceRefresh: true }
+    const first = await backend.readBackendArticle(input, {
+      fetchImpl: async () => new Response('Forbidden', { status: 403 }), retries: 0,
+    })
+    expect(first).toMatchObject({ status: 'ok', contentSource: 'fast_path', plainText: summary })
+    const original = await backend.readBackendArticle(input, { fetchImpl: async () => articleResponse() })
+    expect(original.contentSource).toBe('readability')
+    expect((await cacheArticleOffline({ url })).pinned).toBe(true)
+
+    const row = () => getDatabase().prepare('SELECT * FROM article_cache WHERE url = ?').get(url)!
+    const { refresh_error, ...before } = row()
+    expect(refresh_error).toBeNull()
+    expect(before.offline_pinned).toBe(1)
+    for (const fetchImpl of [
+      async () => { throw new Error('offline') },
+      async () => new Response('Forbidden', { status: 403 }),
+      async () => new Response('<html><body>请完成安全验证后继续访问</body></html>'),
+      async () => new Response('<html></html>'),
+    ]) {
+      const next = await backend.readBackendArticle(input, { fetchImpl, retries: 0 })
+      expect(next.plainText).toBe(original.plainText)
+      expect(next.error).toContain('刷新失败')
+      expect(row()).toEqual({ ...before, refresh_error: expect.any(String) })
+    }
+    backend.closeBackend()
+    const noNetwork = vi.fn()
+    const reopened = await backend.readBackendArticle({ url }, { fetchImpl: noNetwork, retries: 0 })
+    expect(noNetwork).not.toHaveBeenCalled()
+    expect(reopened.plainText).toBe(original.plainText)
+    const updated = await backend.readBackendArticle(input, { fetchImpl: async () => articleResponse() })
+    expect(updated.error).toBeUndefined()
+    expect(row()).toMatchObject({ refresh_error: null, offline_pinned: 1 })
+  })
+
+  it('超过 24 小时的未固定原文到期重抓，不直接降级成 RSS 节选', async () => {
+    const { url } = await syncPartialFeed()
+    const original = await backend.readBackendArticle(
+      { url, forceRefresh: true }, { fetchImpl: async () => articleResponse() },
+    )
+    const stale = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
+    getDatabase().prepare('UPDATE article_cache SET fetched_at = ? WHERE url = ?').run(stale, url)
+    const fetchImpl = vi.fn(async () => new Response('Bad Gateway', { status: 502 }))
+    const result = await backend.readBackendArticle({ url }, { fetchImpl, retries: 0 })
+    expect(fetchImpl).toHaveBeenCalledOnce()
+    expect(result).toMatchObject({ plainText: original.plainText, fetchedAt: stale, error: expect.stringContaining('刷新失败') })
+  })
+
+  it('并发刷新中先返回的完整正文不会被后到的失败请求覆盖成订阅节选', async () => {
+    const { url } = await syncPartialFeed()
+    const input = { url, forceRefresh: true }
+    const delayed = deferred<Response>()
+    const pending = backend.readBackendArticle(input, { fetchImpl: () => delayed.promise, retries: 0 })
+    const full = await backend.readBackendArticle(input, { fetchImpl: async () => articleResponse() })
+    expect(full.contentSource).toBe('readability')
+    delayed.resolve(new Response('Forbidden', { status: 403 }))
+    const late = await pending
+    expect(late).toMatchObject({ plainText: full.plainText, fetchedAt: full.fetchedAt, contentSource: 'readability' })
+    expect((await backend.readBackendArticle({ url, cacheOnly: true })).plainText).toBe(full.plainText)
   })
 
   it('提取白名单结构化块，剔除脚本注入并解析相对图片 URL 与过滤追踪像素', () => {
@@ -83,6 +176,47 @@ describe('本地零 AI 正文阅读器（Readability + linkedom + SQLite 缓存�
     )
     expect(xDoc.status).toBe('login_wall')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it.each(['close', 'reopen', 'restore'] as const)('cancels a suspended article fetch after %s', async (action) => {
+    const original = getDatabase()
+    const response = deferred<Response>()
+    const started = deferred<void>()
+    const read = backend.readBackendArticle({ url: 'https://article.example.test/in-flight' }, {
+      fetchImpl: () => {
+        started.resolve()
+        return response.promise
+      },
+      retries: 0,
+    })
+    let replacement = original
+    await started.promise
+    if (action === 'restore') {
+      const result = restoreFullWorkspaceBackupPayload(buildFullWorkspaceBackup())
+      expect(result.ok, result.error).toBe(true)
+      expect(getDatabase()).toBe(original)
+    } else {
+      backend.closeBackend()
+      expect(original.isOpen).toBe(false)
+      if (action === 'reopen') {
+        replacement = getDatabase()
+        expect(replacement === original).toBe(false)
+      }
+    }
+    // Exercise the original stderr error (network failure and closed handle)
+    // and the success branch that otherwise caches into a replacement handle.
+    response.resolve(action === 'close' ? new Response('unavailable', { status: 503 }) : articleResponse())
+    await expect(read).resolves.toMatchObject({ status: 'failed', blocks: [], error: expect.stringContaining('已取消') })
+    expect((action === 'close' ? getDatabase() : replacement).prepare('SELECT * FROM article_cache').all()).toEqual([])
+  })
+
+  it('does not swallow unexpected cache failures on an open database', async () => {
+    getDatabase().exec(`CREATE TRIGGER reject_test_cache BEFORE INSERT ON article_cache
+      BEGIN SELECT RAISE(ABORT, 'test cache failure'); END;`)
+    await expect(backend.readBackendArticle({ url: 'https://article.example.test/cache-error' }, {
+      fetchImpl: async () => articleResponse(),
+      retries: 0,
+    })).rejects.toThrow('test cache failure')
   })
 
   it('拦截 SSRF 地址、识别 HTTP 403/WAF 挑战并缓存已提取正文', async () => {

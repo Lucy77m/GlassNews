@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { closeDatabase, getDatabase, getDatabasePath, type DbRow } from './backend/database'
+import { closeDatabase, getDatabase, getDatabasePath, invalidateDatabaseRevision, type DbRow } from './backend/database'
 import { rebuildSearchIndex } from './backend/search-index'
 import { getSettingsPath, readStoredSettings } from './settings-service'
 import { getWorkspacePath, readStoredWorkspace } from './workspace-service'
@@ -1401,7 +1401,10 @@ export function restoreFullWorkspaceBackupPayload(
     } else atomicWriteUtf8(getWorkspacePath(), "null")
 
 
-    if (usesDefaultDb) rmSync(journalPath())
+    if (usesDefaultDb) {
+      rmSync(journalPath())
+      invalidateDatabaseRevision()
+    }
     return {
       ok: true,
       backupDir: manifest.backupDir,

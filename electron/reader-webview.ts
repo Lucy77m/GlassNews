@@ -49,7 +49,9 @@ export function createReaderWebController(
   getMainWindow: () => BrowserWindow | null,
 ): ReaderWebController {
   let view: WebContentsView | null = null
-  let visible = false
+  let requestedVisible = false
+  let hasArea = false
+  let revision = 0
   let suspendedByHide = false
   let currentUrl = ''
   let currentTitle = ''
@@ -57,10 +59,20 @@ export function createReaderWebController(
   let lastError: string | undefined
   let lastAppliedProxy: string | undefined
 
+  // A renderer resize/overlay message must never undo the desktop's tray
+  // suspension. A failed native page would also cover the React retry UI.
+  const isVisible = () => requestedVisible && hasArea && !suspendedByHide && !lastError && !!currentUrl
+  const syncVisibility = () => {
+    if (!view || view.webContents.isDestroyed()) return
+    const show = isVisible()
+    view.setVisible(show)
+    view.webContents.setAudioMuted(!show)
+  }
+
   const getState = (): ReaderWebState => {
     const wc = view && !view.webContents.isDestroyed() ? view.webContents : null
     return {
-      visible,
+      visible: Boolean(wc && isVisible()),
       url: currentUrl,
       title: currentTitle,
       loading,
@@ -76,6 +88,22 @@ export function createReaderWebController(
     win.webContents.send('reader-web:state', getState())
   }
 
+  const clearPage = (error?: string) => {
+    revision++
+    requestedVisible = false
+    hasArea = false
+    loading = false
+    currentUrl = ''
+    currentTitle = ''
+    lastError = error
+    if (view && !view.webContents.isDestroyed()) {
+      syncVisibility()
+      view.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+      void view.webContents.loadURL('about:blank').catch(() => {})
+    }
+    emitState()
+  }
+
   const ensureView = (): WebContentsView | null => {
     const win = getMainWindow()
     if (!win || win.isDestroyed()) return null
@@ -89,10 +117,12 @@ export function createReaderWebController(
     win.contentView.addChildView(view)
 
     const wc = view.webContents
+    const active = () => view?.webContents === wc && !wc.isDestroyed() && !!currentUrl
     wc.setWindowOpenHandler(({ url }) => {
       try {
         const nextSafeUrl = validateReaderWebUrl(url)
-        void wc.loadURL(nextSafeUrl)
+        // did-fail-load reports any navigation failure, including offline tabs.
+        if (active()) void wc.loadURL(nextSafeUrl).catch(() => {})
       } catch {
         // Ignore unsafe / non-http(s) window.open targets
       }
@@ -109,16 +139,16 @@ export function createReaderWebController(
     })
 
     wc.on('did-start-loading', () => {
-      if (wc.getURL() === 'about:blank') return
+      if (!active() || lastError || wc.getURL() === 'about:blank') return
       loading = true
-      lastError = undefined
       emitState()
     })
 
     wc.on('did-stop-loading', () => {
+      if (!active()) return
       loading = false
       const liveUrl = wc.getURL()
-      if (liveUrl && liveUrl !== 'about:blank') {
+      if (!lastError && liveUrl && liveUrl !== 'about:blank') {
         currentUrl = liveUrl
         currentTitle = wc.getTitle() || currentTitle
       }
@@ -126,29 +156,34 @@ export function createReaderWebController(
     })
 
     wc.on('did-navigate', (_event, url) => {
-      if (url === 'about:blank') return
+      if (!active() || url === 'about:blank') return
+      if (lastError) {
+        lastError = undefined
+        syncVisibility()
+      }
       currentUrl = url
       currentTitle = wc.getTitle() || currentTitle
       emitState()
     })
 
-    wc.on('did-navigate-in-page', (_event, url) => {
-      if (url === 'about:blank') return
+    wc.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (!active() || !isMainFrame || url === 'about:blank') return
       currentUrl = url
       currentTitle = wc.getTitle() || currentTitle
       emitState()
     })
 
     wc.on('page-title-updated', (_event, title) => {
-      if (wc.getURL() === 'about:blank') return
+      if (!active() || wc.getURL() === 'about:blank') return
       currentTitle = title
       emitState()
     })
 
-    wc.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
-      if (errorCode === -3 || validatedURL === 'about:blank') return
+    wc.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      if (!active() || !isMainFrame || errorCode === -3 || validatedURL === 'about:blank') return
       loading = false
       lastError = errorDescription || `页面加载失败 (${errorCode})`
+      syncVisibility()
       emitState()
     })
 
@@ -161,9 +196,7 @@ export function createReaderWebController(
       try {
         safeUrl = validateReaderWebUrl(rawUrl)
       } catch (err) {
-        lastError = err instanceof Error ? err.message : '链接协议受限'
-        visible = false
-        emitState()
+        clearPage(err instanceof Error ? err.message : '链接协议受限')
         return getState()
       }
 
@@ -172,27 +205,31 @@ export function createReaderWebController(
 
       const clamped = clampBounds(bounds)
       instance.setBounds(clamped)
-      instance.setVisible(clamped.width > 0 && clamped.height > 0)
-      instance.webContents.setAudioMuted(false)
-      visible = clamped.width > 0 && clamped.height > 0
+      hasArea = clamped.width > 0 && clamped.height > 0
+      requestedVisible = true
 
-      if (currentUrl !== safeUrl) {
+      if (currentUrl !== safeUrl || lastError) {
+        const request = ++revision
         currentUrl = safeUrl
         currentTitle = ''
         lastError = undefined
         loading = true
+        syncVisibility()
         emitState()
         try {
           await instance.webContents.loadURL(safeUrl)
         } catch (err) {
+          if (request !== revision || !currentUrl) return getState()
           const msg = err instanceof Error ? err.message : '页面加载失败'
           if (!/ERR_ABORTED/i.test(msg)) {
-            lastError = msg
+            lastError ??= msg.match(/ERR_[A-Z_]+/)?.[0] ?? '页面加载失败'
           }
           loading = false
+          syncVisibility()
           emitState()
         }
       } else {
+        syncVisibility()
         emitState()
       }
 
@@ -203,58 +240,39 @@ export function createReaderWebController(
       if (!view || view.webContents.isDestroyed()) return false
       const clamped = clampBounds(bounds)
       view.setBounds(clamped)
-      if (visible) {
-        view.setVisible(clamped.width > 0 && clamped.height > 0)
-      }
+      hasArea = clamped.width > 0 && clamped.height > 0
+      syncVisibility()
       return true
     },
 
     setVisible(nextVisible) {
-      visible = nextVisible
-      suspendedByHide = false
-      if (!view || view.webContents.isDestroyed()) return false
-      view.setVisible(nextVisible)
-      view.webContents.setAudioMuted(!nextVisible)
+      if (!view || view.webContents.isDestroyed() || !currentUrl) return false
+      requestedVisible = nextVisible
+      syncVisibility()
       emitState()
       return true
     },
 
     suspendForHide() {
-      if (!view || view.webContents.isDestroyed()) return
-      if (visible) {
-        suspendedByHide = true
-        view.setVisible(false)
-      }
-      view.webContents.setAudioMuted(true)
+      suspendedByHide = true
+      syncVisibility()
     },
 
     resumeAfterShow() {
-      if (!view || view.webContents.isDestroyed()) return
-      if (suspendedByHide && visible) {
-        suspendedByHide = false
-        view.setVisible(true)
-        view.webContents.setAudioMuted(false)
-      }
+      if (!suspendedByHide) return
+      suspendedByHide = false
+      syncVisibility()
     },
 
     close() {
-      visible = false
-      loading = false
-      currentUrl = ''
-      currentTitle = ''
-      lastError = undefined
-      if (view && !view.webContents.isDestroyed()) {
-        view.setVisible(false)
-        view.setBounds({ x: 0, y: 0, width: 0, height: 0 })
-        view.webContents.setAudioMuted(true)
-        void view.webContents.loadURL('about:blank').catch(() => {})
-      }
-      emitState()
+      clearPage()
     },
 
     reload() {
       if (!view || view.webContents.isDestroyed() || !currentUrl) return false
+      revision++
       lastError = undefined
+      syncVisibility()
       view.webContents.reload()
       return true
     },
@@ -328,7 +346,11 @@ export function createReaderWebController(
         }
         view = null
       }
-      visible = false
+      revision++
+      requestedVisible = false
+      hasArea = false
+      suspendedByHide = false
+      lastError = undefined
       loading = false
       currentUrl = ''
       currentTitle = ''

@@ -1,6 +1,6 @@
 import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
 import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
-import { type DbRow } from './database'
+import { captureDatabaseCancellation, getDatabaseRevision, type DbRow } from './database'
 import { classifyNetError, type FetchLike } from './net-client'
 import { requestAdapterItems, requestRssFeed } from './source-requests'
 import { ensureAdapterState, ensureFeedState, isSourceInCooldown, readSourceHealth, recordSourceHealth, sourceTelemetry } from './source-health'
@@ -13,6 +13,11 @@ import type { CandidateIndex } from './clustering'
 
 const SYNC_CONCURRENCY_LIMIT = 6
 type BatchCandidates = { current?: CandidateIndex }
+type SyncControl = { shouldCancel?: () => boolean }
+const canceledSync = {
+  ok: false as const, imported: 0, updated: 0,
+  error: '工作台正在恢复或关闭，本次同步已取消。',
+}
 
 export function listBackendFeeds(): FeedSubscription[] {
   return (db().prepare("SELECT feeds.*, (SELECT COUNT(*) FROM feed_sources WHERE feed_id=feeds.id) AS item_count FROM feeds ORDER BY url").all() as DbRow[]).map((row) => ({
@@ -37,8 +42,11 @@ export function listBackendSyncStatus(): BackendSyncStatus[] {
 export async function refreshBackendTopic(
   topicId: string,
   urls: string[],
+  control: SyncControl = {},
 ): Promise<BackendTopicRefreshResult> {
-  const syncResults = await syncBackendFeeds(urls)
+  const shouldCancel = captureDatabaseCancellation(control.shouldCancel)
+  const syncResults = await syncBackendFeeds(urls, undefined, undefined, { shouldCancel })
+  if (shouldCancel()) return { ok: false, syncResults, error: canceledSync.error }
   const detail = getBackendTopicDetail(topicId)
   return {
     ok: Boolean(detail) && syncResults.every((result) => result.ok),
@@ -49,7 +57,9 @@ export async function refreshBackendTopic(
 }
 
 const running = new Map<string,Promise<unknown>>()
-function once<T>(key:string, start:()=>Promise<T>):Promise<T> {
+function once<T>(sourceKey: string, start: () => Promise<T>, shouldCancel?: () => boolean): Promise<T> {
+  if (shouldCancel?.()) return start()
+  const key = `${getDatabaseRevision()}:${sourceKey}`
   const existing = running.get(key)
   if (existing) return existing as Promise<T>
   const task = start().finally(()=>running.delete(key))
@@ -59,13 +69,16 @@ function once<T>(key:string, start:()=>Promise<T>):Promise<T> {
 export function hasRunningSync(){ return running.size > 0 }
 
 export function syncBackendFeed(...args:Parameters<typeof fetchFeed>) {
-  return once('rss:'+args[0].trim(),()=>fetchFeed(...args))
+  return once('rss:'+args[0].trim(),()=>fetchFeed(...args),args[2]?.shouldCancel)
 }
 async function fetchFeed(
   url: string,
   meta?: FeedSyncMeta,
-  options: { bypassCooldown?: boolean; fetchImpl?: FetchLike; timeoutMs?: number; retries?: number; batch?: BatchCandidates } = {},
+  options: SyncControl & { bypassCooldown?: boolean; fetchImpl?: FetchLike; timeoutMs?: number; retries?: number; batch?: BatchCandidates } = {},
 ): Promise<BackendSyncResult> {
+  const shouldCancel = captureDatabaseCancellation(options.shouldCancel)
+  const canceled = { ...canceledSync, clusters: 0 }
+  if (shouldCancel()) return canceled
   const normalized = url.trim()
   if (!normalized) {
     return { ok: false, imported: 0, updated: 0, clusters: Number(db().prepare('SELECT COUNT(*) AS n FROM topics').get()?.n ?? 0), error: '订阅地址为空' }
@@ -101,6 +114,7 @@ async function fetchFeed(
     const { response, entries } = await requestRssFeed(canonical, {
       fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
     }, 30)
+    if (shouldCancel() || !database.isOpen) return canceled
     httpStatus = response.status
     const telemetry = {
       ok: true, httpStatus, latencyMs: Date.now() - started,
@@ -145,6 +159,7 @@ async function fetchFeed(
       return { ...empty(), ...telemetry, imported, updated }
     })
   } catch (error) {
+    if (shouldCancel() || !database.isOpen) return canceled
     if (options.batch) options.batch.current = undefined
     const message = error instanceof Error ? error.message : '订阅同步失败'
     const result = { ...empty(), ...classifyNetError(error, httpStatus), ok: false, latencyMs: Date.now() - started, error: message }
@@ -153,7 +168,8 @@ async function fetchFeed(
   }
 }
 
-export async function syncBackendFeeds(urls: string[], singleSource?: BackendFeedSource, sensitivity?: number): Promise<BackendSyncResult[]> {
+export async function syncBackendFeeds(urls: string[], singleSource?: BackendFeedSource, sensitivity?: number, control: SyncControl = {}): Promise<BackendSyncResult[]> {
+  const shouldCancel = captureDatabaseCancellation(control.shouldCancel)
   const targets = [...new Set(urls.map((url) => url.trim()).filter(Boolean))]
   const label = typeof singleSource?.sourceLabel === 'string' ? singleSource.sourceLabel.trim().slice(0, 200) : ''
   const networkTier = singleSource?.networkTier === 'global' ? 'global' : 'cn-direct'
@@ -164,7 +180,7 @@ export async function syncBackendFeeds(urls: string[], singleSource?: BackendFee
     networkTier,
     defaultCategory: category && ['ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'].includes(category) ? category : 'hot',
   } : undefined
-  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, {...meta,sensitivity}, { bypassCooldown: true }))
+  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, {...meta,sensitivity}, { bypassCooldown: true, shouldCancel }))
 }
 
 export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAdapterStatus[] {
@@ -190,13 +206,16 @@ export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAda
 }
 
 export function syncBackendAdapter(...args:Parameters<typeof fetchAdapter>) {
-  return once('adapter:'+args[0],()=>fetchAdapter(...args))
+  return once('adapter:'+args[0],()=>fetchAdapter(...args),args[1]?.shouldCancel)
 }
 async function fetchAdapter(
   adapterId: Platform,
-  options: AdapterContext & { sensitivity?: number; bypassCooldown?: boolean; batch?: BatchCandidates } = {},
+  options: AdapterContext & SyncControl & { sensitivity?: number; bypassCooldown?: boolean; batch?: BatchCandidates } = {},
 ): Promise<BackendAdapterSyncResult> {
+  const shouldCancel = captureDatabaseCancellation(options.shouldCancel)
   const started = Date.now()
+  const canceled = () => ({ ...canceledSync, adapterId, itemCount: 0, durationMs: Date.now() - started })
+  if (shouldCancel()) return canceled()
   const adapter = getAdapterById(adapterId)
   if (!adapter) {
     return {
@@ -223,6 +242,7 @@ async function fetchAdapter(
     const rawItems = await requestAdapterItems(adapter, options, (response) => {
       httpStatus = response.status
     })
+    if (shouldCancel()) return canceled()
     if (rawItems.length === 0) {
       throw new Error(`${adapter.label} 返回 0 条数据`)
     }
@@ -272,6 +292,7 @@ async function fetchAdapter(
       }
     })
   } catch (error) {
+    if (shouldCancel()) return canceled()
     if (options.batch) options.batch.current = undefined
     const message = error instanceof Error ? error.message : `${adapter.label} 同步失败`
     const durationMs = Date.now() - started
@@ -282,9 +303,15 @@ async function fetchAdapter(
 }
 
 export async function syncBackendAll(
-  options: BackendSyncAllOptions & AdapterContext & { sensitivity?: number } = {},
+  options: BackendSyncAllOptions & AdapterContext & SyncControl & { sensitivity?: number } = {},
 ): Promise<BackendSyncAllResult> {
+  const shouldCancel = captureDatabaseCancellation(options.shouldCancel)
   const networkMode: NetworkMode = options.networkMode ?? 'cn-direct'
+  const canceled = (): BackendSyncAllResult => ({
+    ok: false, networkMode, syncedAt: new Date().toISOString(),
+    adapterResults: [], feedResults: [], totalImported: 0, clusters: 0,
+  })
+  if (shouldCancel()) return canceled()
   const sensitivity = options.sensitivity ?? resolveSensitivityThreshold(options.clusterSensitivity)
   const registered = listRegisteredAdapters(networkMode)
   const enabledSet = options.enabledAdapterIds ? new Set(options.enabledAdapterIds) : null
@@ -310,11 +337,12 @@ export async function syncBackendAll(
   const tasks = [
     ...targets.map(adapter => () => syncBackendAdapter(adapter.id, {
       fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs,
-      retries: options.retries, now: options.now, sensitivity, batch,
+      retries: options.retries, now: options.now, sensitivity, batch, shouldCancel,
     })),
-    ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, { ...options, batch })),
+    ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, { ...options, batch, shouldCancel })),
   ]
   const results = await runWithConcurrency(tasks, SYNC_CONCURRENCY_LIMIT, async task => await task())
+  if (shouldCancel()) return canceled()
   const settled = results.filter((r): r is BackendAdapterSyncResult => 'adapterId' in r)
   const feedResults = results.filter((r): r is BackendSyncResult => !('adapterId' in r))
 

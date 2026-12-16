@@ -178,7 +178,7 @@ export function useArticleDocument(
 
 export function useArticleAutoTranslation(
   settings: SettingsV1 | undefined,
-  inWebMode: boolean,
+  suppressed: boolean,
   article: ReturnType<typeof useArticleDocument>,
 ) {
   const { doc, loading, isForeignArticle, handleTranslateArticle, setTranslatingArticle } = article
@@ -186,7 +186,7 @@ export function useArticleAutoTranslation(
   useLayoutEffect(() => {
     translate.current = handleTranslateArticle
   })
-  const enabled = Boolean(settings && shouldAutoTranslate(settings)) && !inWebMode
+  const enabled = Boolean(settings && shouldAutoTranslate(settings)) && !suppressed
   const translationSettings = settings?.translation
   useEffect(() => {
     if (!enabled || !translationSettings || loading || !doc || !isForeignArticle) return

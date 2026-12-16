@@ -5,6 +5,7 @@ import { cacheArticlesOfflineBatch, DEFAULT_OFFLINE_MEDIA_LIMIT_MB } from './bac
 import { getDailyBriefing } from './backend/briefing'
 import { evaluatePostSyncAlerts, type AlertEvaluationSettings } from './backend/alerts'
 import { refreshPendingIndex } from './backend/search-index'
+import { captureDatabaseCancellation } from './backend/database'
 import type { BackendSyncAllOptions } from '../src/contracts/backend'
 import type { NetworkMode, Platform, TopicCategory } from '../src/contracts/glassnews'
 import { type MainLogger } from './logger'
@@ -114,14 +115,18 @@ interface BackgroundSyncContext {
   readonly mainWindow: BrowserWindow | null
   readonly logger: MainLogger | null
   readonly backupRestoreInFlight: boolean
+  readonly isQuitting: boolean
 }
 
 export function createBackgroundSync(ctx: BackgroundSyncContext) {
   let backgroundSyncTimer: ReturnType<typeof setInterval> | null = null
   let startupPruneTimer: ReturnType<typeof setTimeout> | null = null
   let backgroundSyncInFlight = false
+  let disposed = false
+  const workspaceUnavailable = () => disposed || ctx.isQuitting || ctx.backupRestoreInFlight
 
   function runLightweightRetentionPrune(reason: string): void {
+    if (workspaceUnavailable()) return
     try {
       const { retentionDays } = readStorageSettingsFields(readStoredSettings())
       if (retentionDays <= 0) return
@@ -141,6 +146,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
   }
 
   function runPostSyncAlertCheck(rawSettings: unknown): void {
+    if (workspaceUnavailable()) return
     try {
       const evalSettings = extractAlertEvaluationSettings(rawSettings)
       const outcome = evaluatePostSyncAlerts(evalSettings)
@@ -157,7 +163,9 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
             typeof storage.offlineMediaLimitMb === 'number' && Number.isFinite(storage.offlineMediaLimitMb)
               ? storage.offlineMediaLimitMb
               : DEFAULT_OFFLINE_MEDIA_LIMIT_MB
-          void cacheArticlesOfflineBatch(leadInputs, { limitMb, briefingDate: outcome.generatedBriefingDateKey }).catch(() => {})
+          void cacheArticlesOfflineBatch(leadInputs, {
+            limitMb, briefingDate: outcome.generatedBriefingDateKey, shouldCancel: workspaceUnavailable,
+          }).catch(() => {})
         }
       }
       if (outcome.batch) {
@@ -185,12 +193,14 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
   }
 
   async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void> {
-    if (backgroundSyncInFlight || ctx.backupRestoreInFlight) return
+    if (backgroundSyncInFlight || workspaceUnavailable()) return
+    const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
     backgroundSyncInFlight = true
     try {
       const rawSettings = readStoredSettings()
       const options = buildSyncAllOptionsFromSettings(rawSettings)
-      const result = await syncBackendAll(options)
+      const result = await syncBackendAll({ ...options, shouldCancel })
+      if (shouldCancel()) return
       ctx.logger?.info('background sync completed', {
         trigger,
         totalImported: result.totalImported,
@@ -224,14 +234,14 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
       backgroundSyncTimer = null
     }
     const intervalMinutes = readRefreshIntervalMin(rawSettings)
-    if (intervalMinutes <= 0) return
+    if (intervalMinutes <= 0 || disposed || ctx.isQuitting) return
     backgroundSyncTimer = setInterval(() => {
       void triggerBackgroundSync('interval')
     }, intervalMinutes * 60_000)
   }
 
   function scheduleStartupPrune(settings: unknown): void {
-    if (readStorageSettingsFields(settings).retentionDays <= 0) return
+    if (readStorageSettingsFields(settings).retentionDays <= 0 || disposed || ctx.isQuitting) return
     startupPruneTimer = setTimeout(() => {
       startupPruneTimer = null
       runLightweightRetentionPrune('startup')
@@ -239,6 +249,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
   }
 
   function dispose(): void {
+    disposed = true
     if (backgroundSyncTimer) clearInterval(backgroundSyncTimer)
     if (startupPruneTimer) clearTimeout(startupPruneTimer)
     backgroundSyncTimer = null

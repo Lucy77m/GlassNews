@@ -7,7 +7,8 @@ function sensitivity() {
 }
 import { readStoredSettings } from '../settings-service'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
-import { indexTranslations, refreshPendingIndex, upsertSearchDoc } from '../backend/search-index'
+import { indexTranslations, refreshPendingIndex } from '../backend/search-index'
+import { captureDatabaseCancellation } from '../backend/database'
 import { handleGitHubRequest } from '../backend/github-explorer'
 import type { GitHubRequest } from '../../src/contracts/github'
 import type { BackendFeedSource } from '../../src/contracts/backend'
@@ -19,6 +20,7 @@ import { sanitizeReclusterOptions, sanitizeSourceProbe } from './r9-inputs'
 import { reclusterRecentTopics } from '../backend/recluster'
 
 export function registerBackendIpc(ctx: MainIpcContext): void {
+  const workspaceUnavailable = () => ctx.isQuitting || ctx.backupRestoreInFlight
   function ensureWritable(){
     if(ctx.backupRestoreInFlight) throw Error('正在恢复工作台，请稍后重试')
   }
@@ -31,7 +33,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backend:sync-feeds', (_event, urls: unknown, source?: BackendFeedSource) =>
     (ensureWritable(),syncBackendFeeds(
       Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
-      source, sensitivity(),
+      source, sensitivity(), { shouldCancel: workspaceUnavailable },
     )),
   )
 
@@ -68,6 +70,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
       Array.isArray(record.urls)
         ? record.urls.filter((url): url is string => typeof url === 'string')
         : [],
+      { shouldCancel: workspaceUnavailable },
     )
   })
 
@@ -90,11 +93,10 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('backend:sync-all', async (_event, options?: unknown) => {
     ensureWritable()
-    const result = await syncBackendAll(
-      options && typeof options === 'object'
-        ? (options as Parameters<typeof syncBackendAll>[0])
-        : {},
-    )
+    const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
+    const request = options && typeof options === 'object' ? (options as Parameters<typeof syncBackendAll>[0]) : {}
+    const result = await syncBackendAll({ ...request, shouldCancel })
+    if (shouldCancel()) return result
     try {
       refreshPendingIndex()
     } catch (error) {
@@ -106,7 +108,11 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('backend:sync-adapter', async (_event, adapterId: unknown) => {
     ensureWritable()
-    const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform, { bypassCooldown: true, sensitivity:sensitivity() })
+    const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
+    const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform, {
+      bypassCooldown: true, sensitivity: sensitivity(), shouldCancel,
+    })
+    if (shouldCancel()) return result
     try {
       refreshPendingIndex()
     } catch (error) {
@@ -140,30 +146,11 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   )
 
   ipcMain.handle('backend:read-article', async (_event, input: unknown) => {
-    const doc = await readBackendArticle(
-      input && typeof input === 'object'
-        ? (input as Parameters<typeof readBackendArticle>[0])
-        : { url: '' },
-    )
-    if (doc && doc.status === 'ok' && doc.urlHash) {
-      try {
-        upsertSearchDoc({
-          docId: `article:${doc.urlHash}`,
-          kind: 'article',
-          entityId: doc.urlHash,
-          title: doc.title || doc.url,
-          body: doc.plainText || doc.fallbackExcerpt || '',
-          tags: doc.siteName || '',
-          sourceLabel: doc.siteName || undefined,
-          url: doc.url,
-          publishedAt: doc.publishedAt || doc.fetchedAt,
-          updatedAt: doc.fetchedAt,
-        })
-      } catch {
-        // ignore incremental search index errors
-      }
-    }
-    return doc
+    const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
+    const request = input && typeof input === 'object'
+      ? (input as Parameters<typeof readBackendArticle>[0])
+      : { url: '' }
+    return readBackendArticle(request, { shouldCancel })
   })
 
   ipcMain.handle('backend:search-local', (_event, query: unknown) =>

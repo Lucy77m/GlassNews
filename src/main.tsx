@@ -6,6 +6,7 @@ import '@fontsource/newsreader/500.css'
 import '@fontsource/newsreader/600.css'
 import '@fontsource/newsreader/700.css'
 import '@fontsource/newsreader/500-italic.css'
+import '@fontsource-variable/noto-sans-sc'
 import './styles/globals.css'
 
 import { StrictMode } from 'react'
@@ -19,7 +20,10 @@ import { flushWorkspace } from './lib/workspace-store'
 
 import { getPlatformAdapter } from './platform'
 
-getPlatformAdapter().desktop?.onFlush?.(async () => {
+const desktop = getPlatformAdapter().desktop
+if (desktop?.platform === 'linux') document.documentElement.dataset.desktopOs = 'linux'
+
+desktop?.onFlush?.(async () => {
   await Promise.all([flushSettings(), flushTranslations(), flushWorkspace()])
 })
 

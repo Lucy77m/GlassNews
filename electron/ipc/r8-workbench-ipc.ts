@@ -22,6 +22,7 @@ import { extractAlertEvaluationSettings, readStorageSettingsFields } from '../ba
 import type { MainIpcContext } from './types'
 
 export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
+  const shouldCancel = () => ctx.isQuitting || ctx.backupRestoreInFlight
   const resolveOfflineMediaLimitMb = (): number => {
     const settings = asRecord(readStoredSettings())
     const value = Number(asRecord(settings.storage).offlineMediaLimitMb)
@@ -54,7 +55,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
       input && typeof input === 'object'
         ? (input as Parameters<typeof cacheArticleOffline>[0])
         : { url: '' },
-      { limitMb: resolveOfflineMediaLimitMb() },
+      { limitMb: resolveOfflineMediaLimitMb(), shouldCancel },
     ),
   )
 
@@ -65,7 +66,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
             typeof cacheArticlesOfflineBatch
           >[0])
         : [],
-      { limitMb: resolveOfflineMediaLimitMb() },
+      { limitMb: resolveOfflineMediaLimitMb(), shouldCancel },
     ),
   )
 
@@ -132,6 +133,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
   )
 
   ipcMain.handle('briefing:generate', (_event, options: unknown) => {
+    if (shouldCancel()) throw Error('工作台正在恢复或关闭，请稍后生成简报。')
     const evalSettings = extractAlertEvaluationSettings(readStoredSettings())
     const payload = options && typeof options === 'object' ? (options as { dateKey?: string; sinceAt?: string }) : {}
     const generated = generateDailyBriefing({
@@ -146,7 +148,9 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
         .slice(0, 6)
         .map((t) => ({ url: t.leadUrl, title: t.headline }))
       if (leadInputs.length > 0) {
-        void cacheArticlesOfflineBatch(leadInputs, { briefingDate: generated.dateKey, limitMb: resolveOfflineMediaLimitMb() }).catch(() => {})
+        void cacheArticlesOfflineBatch(leadInputs, {
+          briefingDate: generated.dateKey, limitMb: resolveOfflineMediaLimitMb(), shouldCancel,
+        }).catch(() => {})
       }
     }
     return generated

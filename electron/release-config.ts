@@ -1,3 +1,5 @@
+import { isAbsolute, join } from 'node:path'
+
 export interface ReleaseChannelConfig {
   configured: boolean
   provider: 'generic' | 'github' | 'none'
@@ -8,8 +10,15 @@ export interface ReleaseChannelConfig {
   forceDevUpdateConfig: boolean
 }
 
+export function appImageExecutable(env: NodeJS.ProcessEnv = process.env, executable = process.execPath): string | undefined {
+  // A child started by a different AppImage may inherit its APPIMAGE variable.
+  const { APPIMAGE, APPDIR } = env
+  if (!APPDIR || !isAbsolute(APPDIR) || join(APPDIR, 'glassnews') !== executable) return undefined
+  return APPIMAGE && isAbsolute(APPIMAGE) && !APPIMAGE.includes('\0') ? APPIMAGE : undefined
+}
+
 export function isPortableBuild(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(env.PORTABLE_EXECUTABLE_DIR && env.PORTABLE_EXECUTABLE_DIR.trim())
+  return Boolean(env.PORTABLE_EXECUTABLE_DIR?.trim() || (process.platform === 'linux' && appImageExecutable(env)))
 }
 
 function isLoopbackUrl(rawUrl: string): boolean {

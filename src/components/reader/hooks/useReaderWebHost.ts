@@ -16,7 +16,7 @@ export function useReaderWebHost({
 }) {
   const lastBounds = useRef<{ x: number; y: number; width: number; height: number } | null>(null)
   const openedWebUrl = useRef<string | null>(null)
-  const [readerMode, setReaderMode] = useState<'pure' | 'web'>('pure')
+  const [readerMode, setReaderMode] = useState<'pure' | 'web' | 'clearing-session' | 'pure-after-clear'>('pure')
   const [userPickedPure, setUserPickedPure] = useState(false)
   const [webState, setWebState] = useState<ReaderWebState | null>(null)
   const webHostRef = useRef<HTMLDivElement | null>(null)
@@ -143,6 +143,7 @@ export function useReaderWebHost({
     [readerWebApi],
   )
   const switchToMode = (nextMode: 'pure' | 'web') => {
+    if (readerMode === 'clearing-session') return
     if (nextMode === 'pure') {
       setUserPickedPure(true)
       setReaderMode('pure')
@@ -152,12 +153,27 @@ export function useReaderWebHost({
       setReaderMode('web')
     }
   }
-  const inWebMode = readerMode === 'web' && Boolean(readerWebApi) && hasValidExternalUrl
+  const clearWebSession = async (): Promise<boolean> => {
+    if (!readerWebApi || readerMode !== 'web') return false
+    setUserPickedPure(true)
+    setReaderMode('clearing-session')
+    try {
+      return await readerWebApi.clearSession()
+    } catch {
+      return false
+    } finally {
+      // The native view was closed before clearing storage, even when clearing failed.
+      setReaderMode((current) => current === 'clearing-session' ? 'pure-after-clear' : current)
+    }
+  }
+  const clearingWebSession = readerMode === 'clearing-session'
+  const inWebMode = (readerMode === 'web' || clearingWebSession) && Boolean(readerWebApi) && hasValidExternalUrl
+  const suppressAutoTranslation = inWebMode || readerMode === 'pure-after-clear'
   const pageDomain = hasValidExternalUrl ? URL.parse(webState?.url || activeSource.url)?.hostname : undefined
   const resetWebMode = () => {
     setReaderMode('pure')
     setUserPickedPure(false)
     void readerWebApi?.close()
   }
-  return { inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode }
+  return { inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode, clearWebSession, clearingWebSession, suppressAutoTranslation }
 }

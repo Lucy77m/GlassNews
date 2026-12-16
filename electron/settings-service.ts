@@ -1,6 +1,7 @@
 import { writeAtomicFile } from './atomic-file'
 import { app, safeStorage } from 'electron'
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { getBackendFetch } from './backend/net-client'
 import { readProviderErrorDetail } from './backend/provider'
@@ -42,6 +43,7 @@ export type DiagnosticsMeta = {
   platform: string
   safeStorageAvailable: boolean
   settingsFileReady: boolean
+  credentialVaultPresent: boolean
 }
 
 type StoredVaultEntry = {
@@ -102,9 +104,14 @@ function atomicWriteFile(filePath: string, data: string | Uint8Array): void {
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true })
   }
-  const tmpPath = `${filePath}.tmp.${process.pid}`
-  writeFileSync(tmpPath, data)
-  renameSync(tmpPath, filePath)
+  const tmpPath = `${filePath}.tmp.${randomUUID()}`
+  writeFileSync(tmpPath, data, { mode: 0o600, flag: 'wx' })
+  try {
+    renameSync(tmpPath, filePath)
+  } catch (error) {
+    unlinkSync(tmpPath)
+    throw error
+  }
 }
 
 export function readStoredSettings(): unknown {
@@ -135,31 +142,44 @@ export function maskApiKey(raw: string): string {
   return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`
 }
 
-function readVault(): StoredVault {
-  const path = getCredentialsPath()
-  if (!existsSync(path) || !safeStorage.isEncryptionAvailable()) {
-    return { version: 1, entries: {} }
-  }
+// Linux's "basic_text" backend uses a shared fallback password, not a keyring.
+// No backend (or a locked/unavailable one) must never block the news reader.
+export function hasSecureStorage(platform: NodeJS.Platform = process.platform): boolean {
   try {
+    if (!safeStorage.isEncryptionAvailable()) return false
+    if (platform !== 'linux') return true
+    return ['gnome_libsecret', 'kwallet', 'kwallet5', 'kwallet6'].includes(
+      safeStorage.getSelectedStorageBackend(),
+    )
+  } catch {
+    return false
+  }
+}
+
+function readVault(): StoredVault | null {
+  const path = getCredentialsPath()
+  try {
+    // An inaccessible path, symlink or unreadable vault isn't an empty vault.
+    const stat = lstatSync(path, { throwIfNoEntry: false })
+    if (!stat) return { version: 1, entries: {} }
+    if (!stat.isFile() || !hasSecureStorage()) return null
     const buf = readFileSync(path)
     const decrypted = safeStorage.decryptString(buf)
     const parsed = JSON.parse(decrypted) as Partial<StoredVault>
-    if (parsed && parsed.version === 1 && parsed.entries && typeof parsed.entries === 'object') {
+    if (parsed && parsed.version === 1 && parsed.entries && typeof parsed.entries === 'object' && !Array.isArray(parsed.entries)) {
       return { version: 1, entries: parsed.entries }
     }
   } catch {
-    // Corrupted or undecryptable vault falls back to empty
+    // Do not overwrite an existing vault when the keyring is locked or changed.
   }
-  return { version: 1, entries: {} }
+  return null
 }
 
 function writeVault(vault: StoredVault): void {
   const path = getCredentialsPath()
   const keys = Object.keys(vault.entries)
   if (keys.length === 0) {
-    if (existsSync(path)) {
-      unlinkSync(path)
-    }
+    unlinkSync(path)
     return
   }
   const encrypted = safeStorage.encryptString(JSON.stringify(vault))
@@ -167,9 +187,8 @@ function writeVault(vault: StoredVault): void {
 }
 
 export function listCredentialSummaries(): CredentialSummaryMap {
-  const available = safeStorage.isEncryptionAvailable()
-  if (!available) return {}
   const vault = readVault()
+  if (!vault) return {}
   const result: CredentialSummaryMap = {}
   for (const [providerId, entry] of Object.entries(vault.entries)) {
     if (!entry || typeof entry.masked !== 'string') continue
@@ -186,9 +205,9 @@ export function listCredentialSummaries(): CredentialSummaryMap {
 // Main-process internal helper only: never expose plaintext credentials over IPC.
 export function readDecryptedCredential(providerId: string): string | null {
   const cleanId = providerId.trim()
-  if (!cleanId || !safeStorage.isEncryptionAvailable()) return null
+  if (!cleanId) return null
   const vault = readVault()
-  const entry = vault.entries[cleanId]
+  const entry = vault?.entries[cleanId]
   return entry && typeof entry.secret === 'string' && entry.secret.trim()
     ? entry.secret.trim()
     : null
@@ -206,11 +225,17 @@ export function saveCredential(
   if (!cleanKey) {
     return { ok: false, error: '密钥不能为空' }
   }
-  if (!safeStorage.isEncryptionAvailable()) {
-    return { ok: false, error: '当前系统暂不支持钥匙串加密存储' }
+  if (!hasSecureStorage()) {
+    return {
+      ok: false,
+      error: process.platform === 'linux'
+        ? '请先启用并解锁系统密钥环（Secret Service 或 KWallet），再保存密钥。未保存密钥不影响阅读。'
+        : '当前系统暂不支持钥匙串加密存储',
+    }
   }
 
   const vault = readVault()
+  if (!vault) return { ok: false, error: '无法解锁已有密钥库，请检查系统钥匙串后重试。原文件未修改。' }
   const updatedAt = new Date().toISOString()
   const masked = maskApiKey(cleanKey)
   vault.entries[cleanId] = {
@@ -218,7 +243,11 @@ export function saveCredential(
     masked,
     updatedAt,
   }
-  writeVault(vault)
+  try {
+    writeVault(vault)
+  } catch {
+    return { ok: false, error: '密钥加密或写入失败，请检查系统钥匙串和数据目录。' }
+  }
 
   return {
     ok: true,
@@ -234,21 +263,39 @@ export function saveCredential(
 export function deleteCredential(providerId: string): { ok: boolean } {
   const cleanId = providerId.trim()
   if (!cleanId) return { ok: false }
-  if (!safeStorage.isEncryptionAvailable()) return { ok: false }
   const vault = readVault()
-  if (cleanId in vault.entries) {
-    delete vault.entries[cleanId]
+  if (!vault) return { ok: false }
+  if (!Object.hasOwn(vault.entries, cleanId)) return { ok: true }
+  delete vault.entries[cleanId]
+  try {
     writeVault(vault)
+    return { ok: true }
+  } catch {
+    return { ok: false }
   }
-  return { ok: true }
+}
+
+function credentialVaultPresent(): boolean {
+  try {
+    return lstatSync(getCredentialsPath(), { throwIfNoEntry: false })?.isFile() ?? false
+  } catch {
+    return false
+  }
 }
 
 export function clearAllCredentialsVault(): { ok: boolean } {
-  const path = getCredentialsPath()
-  if (existsSync(path)) {
+  // An explicitly confirmed full reset is also the recovery path for a lost
+  // keyring. It must not try to decrypt the old vault or follow a symlink.
+  try {
+    const path = getCredentialsPath()
+    const stat = lstatSync(path, { throwIfNoEntry: false })
+    if (!stat) return { ok: true }
+    if (!stat.isFile()) return { ok: false }
     unlinkSync(path)
+    return { ok: true }
+  } catch {
+    return { ok: false }
   }
-  return { ok: true }
 }
 
 export async function probeLocalOllama(rawBaseUrl: string): Promise<OllamaProbeResult> {
@@ -460,7 +507,8 @@ export function getDiagnosticsMeta(): DiagnosticsMeta {
     chromeVersion: process.versions.chrome ?? 'unknown',
     nodeVersion: process.versions.node ?? 'unknown',
     platform: process.platform,
-    safeStorageAvailable: safeStorage.isEncryptionAvailable(),
+    safeStorageAvailable: hasSecureStorage(),
     settingsFileReady: existsSync(getSettingsPath()),
+    credentialVaultPresent: credentialVaultPresent(),
   }
 }

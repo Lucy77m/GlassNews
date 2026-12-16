@@ -1,8 +1,10 @@
-import { app, shell } from 'electron'
+import { app } from 'electron'
+import { openExternalWebUrl } from './external-links'
 import updaterPkg from 'electron-updater'
 import type { AppUpdater, ProgressInfo, UpdateInfo } from 'electron-updater'
-import { isValidProxyUrl } from './backend/net-client'
-import { isPortableBuild, resolveReleaseConfig, type ReleaseChannelConfig } from './release-config'
+import { isValidProxyUrl, type FetchLike } from './backend/net-client'
+import { checkLinuxRelease } from './linux-release-discovery'
+import { appImageExecutable, isPortableBuild, resolveReleaseConfig } from './release-config'
 import type { MainLogger } from './logger'
 
 export type UpdaterStatus =
@@ -28,6 +30,7 @@ export interface AppUpdaterState {
   downloadUrl?: string
   portable: boolean
   configured: boolean
+  manualOnly?: boolean
   checkedAt?: string
 }
 
@@ -84,6 +87,7 @@ export async function applyUpdaterProxyConfig(
   customProxyUrl?: string,
   updaterOverride?: AutoUpdaterLike,
 ): Promise<void> {
+  if (!updaterOverride && process.platform === 'linux' && !process.env.GLASSNEWS_UPDATE_FEED_URL) return
   const normalized =
     typeof customProxyUrl === 'string' && isValidProxyUrl(customProxyUrl)
       ? customProxyUrl.trim()
@@ -139,14 +143,25 @@ export function createUpdaterService(options: {
   autoUpdater?: AutoUpdaterLike
   env?: NodeJS.ProcessEnv
   isPackaged?: boolean
+  platform?: NodeJS.Platform
+  arch?: NodeJS.Architecture
+  execPath?: string
+  linuxReleaseFetch?: FetchLike
   currentVersion?: string
   startupDelayMs?: number
 }): UpdaterService {
   const env = options.env ?? process.env
   const isPackaged = options.isPackaged ?? app.isPackaged
   const currentVersion = options.currentVersion ?? app.getVersion()
-  const portable = isPortableBuild(env)
-  const releaseConfig: ReleaseChannelConfig = resolveReleaseConfig(env, isPackaged)
+  const linux = (options.platform ?? process.platform) === 'linux'
+  const linuxAppImage = linux ? appImageExecutable(env, options.execPath) : undefined
+  const portable = Boolean(linuxAppImage) || isPortableBuild(env)
+  const releaseConfig = resolveReleaseConfig(env, isPackaged)
+  // Discover only the correct Linux format without involving electron-updater.
+  const linuxDiscovery = linux && isPackaged && releaseConfig.provider === 'github'
+  const unsupportedArch = linuxDiscovery && (options.arch ?? process.arch) !== 'x64'
+  const linuxFormat = linuxAppImage ? 'AppImage' : 'deb'
+  const configured = releaseConfig.configured && !unsupportedArch
   const startupDelayMs = options.startupDelayMs ?? 15_000
 
   let startupTimer: ReturnType<typeof setTimeout> | null = null
@@ -154,8 +169,10 @@ export function createUpdaterService(options: {
   let silentCheckActive = false
   let checkInFlight: Promise<AppUpdaterState> | null = null
   let downloadInFlight: Promise<AppUpdaterState> | null = null
+  let linuxCheckController: AbortController | null = null
+  let disposed = false
 
-  const initialStatus: UpdaterStatus = !releaseConfig.configured
+  const initialStatus: UpdaterStatus = !configured
     ? 'unconfigured'
     : !isPackaged && !releaseConfig.forceDevUpdateConfig
       ? 'dev'
@@ -164,23 +181,28 @@ export function createUpdaterService(options: {
         : 'idle'
 
   const updateChannelDisabled = env.GLASSNEWS_DISABLE_UPDATE_CHANNEL === '1'
-  const unconfiguredMessage = updateChannelDisabled
-    ? '更新通道已关闭（GLASSNEWS_DISABLE_UPDATE_CHANNEL=1），移除该环境变量并重启后即可恢复检查更新'
-    : '当前为本地构建，尚未绑定发布通道'
+  const unconfiguredMessage = unsupportedArch
+    ? '当前架构没有可用的 Linux 更新通道（仅支持 x64）。'
+    : updateChannelDisabled
+      ? '更新通道已关闭（GLASSNEWS_DISABLE_UPDATE_CHANNEL=1），移除该环境变量并重启后即可恢复检查更新'
+      : '当前为本地构建，尚未绑定发布通道'
 
   let state: AppUpdaterState = {
     status: initialStatus,
     currentVersion,
     portable,
-    configured: releaseConfig.configured,
-    downloadUrl: releaseConfig.downloadPageUrl,
-    message: !releaseConfig.configured
+    configured,
+    manualOnly: linux && isPackaged,
+    downloadUrl: linuxDiscovery ? undefined : releaseConfig.downloadPageUrl,
+    message: !configured
       ? unconfiguredMessage
       : !isPackaged && !releaseConfig.forceDevUpdateConfig
         ? '当前为开发模式，打包安装后可启用应用内更新'
-        : portable
-          ? '当前为便携版，仅支持检查新版本并手动下载替换'
-          : undefined,
+        : linuxDiscovery
+          ? '可手动检查官方 Linux 版本。应用内不会自动下载或安装。'
+          : portable
+            ? '当前为便携版，仅支持检查新版本并手动下载替换'
+            : undefined,
   }
 
   const updateState = (patch: Partial<AppUpdaterState>) => {
@@ -198,7 +220,7 @@ export function createUpdaterService(options: {
     }
 
     autoUpdater.autoDownload = false
-    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.autoInstallOnAppQuit = !linux
 
     if (releaseConfig.configured && releaseConfig.provider === 'generic' && releaseConfig.feedUrl) {
       if (releaseConfig.forceDevUpdateConfig) {
@@ -283,16 +305,57 @@ export function createUpdaterService(options: {
     return autoUpdater
   }
 
+  async function runLinuxCheck(includePrerelease: boolean): Promise<AppUpdaterState> {
+    const controller = new AbortController()
+    linuxCheckController = controller
+    updateState({
+      status: 'checking', latestVersion: undefined, downloadUrl: undefined,
+      releaseDate: undefined, message: '正在检查官方 Linux 版本…',
+    })
+    try {
+      const release = await checkLinuxRelease({
+        currentVersion, format: linuxFormat, includePrerelease,
+        signal: controller.signal, fetchImpl: options.linuxReleaseFetch,
+      })
+      if (!controller.signal.aborted) updateState({
+        status: release?.newer ? 'available' : 'not-available',
+        latestVersion: release?.version,
+        releaseDate: release?.releaseDate,
+        downloadUrl: release?.releasePage,
+        checkedAt: new Date().toISOString(),
+        message: !release
+          ? `近期官方发布中没有适用于当前安装方式的 Linux x64 安装包（${linuxFormat === 'deb' ? '.deb' : 'AppImage'}）。`
+          : release.newer
+            ? `发现 Linux v${release.version}。请前往对应发布页核对校验值后手动安装。`
+            : `目前没有更新的 Linux 版本（最新匹配版本 v${release.version}）。`,
+      })
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        options.logger?.warn('Linux release metadata check failed', error)
+        updateState({
+          status: 'error',
+          checkedAt: new Date().toISOString(),
+          message: '未能确认官方 Linux 版本。请检查网络或代理设置，再试一次。',
+        })
+      }
+    } finally {
+      linuxCheckController = null
+      checkInFlight = null
+    }
+    return state
+  }
+
   return {
     getState() {
       return state
     },
 
     async checkForUpdates(checkOptions = {}) {
+      if (disposed) return state
       if (checkInFlight) {
         return checkInFlight
       }
-      if (!releaseConfig.configured) {
+      if (!configured) {
         updateState({
           status: 'unconfigured',
           checkedAt: new Date().toISOString(),
@@ -309,6 +372,10 @@ export function createUpdaterService(options: {
         return state
       }
 
+      if (linuxDiscovery) {
+        checkInFlight = runLinuxCheck(Boolean(checkOptions.includePrerelease))
+        return checkInFlight
+      }
       const updater = ensureUpdaterBound()
       if (!updater) {
         updateState({
@@ -362,6 +429,7 @@ export function createUpdaterService(options: {
       if (downloadInFlight) {
         return downloadInFlight
       }
+      if (linux) return state
       if (portable) {
         updateState({
           status: 'portable',
@@ -407,7 +475,7 @@ export function createUpdaterService(options: {
     },
 
     async installUpdate() {
-      if (portable || state.status !== 'downloaded') return false
+      if (linux || portable || state.status !== 'downloaded') return false
       const updater = ensureUpdaterBound()
       if (!updater) return false
       options.prepareForInstall()
@@ -416,10 +484,8 @@ export function createUpdaterService(options: {
     },
 
     async openDownloadPage() {
-      const targetUrl = state.downloadUrl ?? releaseConfig.downloadPageUrl
-      if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) return false
-      await shell.openExternal(targetUrl)
-      return true
+      const targetUrl = linuxDiscovery ? state.downloadUrl : (state.downloadUrl ?? releaseConfig.downloadPageUrl)
+      return openExternalWebUrl(targetUrl)
     },
 
     scheduleStartupCheck({ autoCheckOnStartup, includePrerelease }) {
@@ -427,7 +493,7 @@ export function createUpdaterService(options: {
         clearTimeout(startupTimer)
         startupTimer = null
       }
-      if (!autoCheckOnStartup || !releaseConfig.configured) return
+      if (!autoCheckOnStartup || !configured || linuxDiscovery || disposed) return
       if (!isPackaged && !releaseConfig.forceDevUpdateConfig) return
 
       startupTimer = setTimeout(() => {
@@ -437,6 +503,8 @@ export function createUpdaterService(options: {
     },
 
     dispose() {
+      disposed = true
+      linuxCheckController?.abort()
       if (startupTimer) {
         clearTimeout(startupTimer)
         startupTimer = null

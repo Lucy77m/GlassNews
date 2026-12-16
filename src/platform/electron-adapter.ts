@@ -1,3 +1,4 @@
+import { showToast } from '@/lib/toast-store'
 import { unavailableRecluster, unavailableSourceProbe } from './source-health-fallback'
 import type {
   TranslationBatchRequest,
@@ -357,16 +358,26 @@ export function createElectronPlatformAdapter(
         return desktopApi.saveCredential(providerId, apiKey)
       },
       async remove(providerId: string): Promise<void> {
-        await desktopApi.deleteCredential(providerId)
+        const result = await desktopApi.deleteCredential(providerId)
+        if (!result.ok) throw new Error('请解锁系统钥匙串并检查数据目录写入权限。')
       },
       async clearAll(): Promise<void> {
-        await desktopApi.clearAllCredentials()
+        const result = await desktopApi.clearAllCredentials()
+        if (!result.ok) throw new Error('无法删除本地密钥文件，请检查数据目录权限。')
       },
     },
     external: {
       async openUrl(url: string): Promise<void> {
         if (!/^https?:\/\//i.test(url)) return
-        await desktopApi.openExternal(url)
+        if (desktopApi.platform !== 'linux') {
+          await desktopApi.openExternal(url)
+          return
+        }
+        // This operation is fire-and-forget in the reader, feeds and GitHub view.
+        // Never echo the link (which can include a token) or open an unsafe fallback.
+        if (!await desktopApi.openExternal(url).catch(() => false)) {
+          showToast('未能打开链接，请检查网址和系统默认浏览器。')
+        }
       },
     },
     notifications: {
@@ -600,6 +611,9 @@ export function createElectronPlatformAdapter(
           userDataDir: '',
           logsDir: '',
         }
+      },
+      async setLinuxLogin(mode) {
+        return desktopApi.setLinuxLogin ? desktopApi.setLinuxLogin(mode) : false
       },
       async openUserDataDir() {
         return desktopApi.openUserDataDir ? desktopApi.openUserDataDir() : false

@@ -47,6 +47,9 @@ export function applyLoginItemFromSettings(rawSettings: unknown, logger: MainLog
   if (isPortableBuild()) {
     return { applied: false, reason: '便携版不支持开机自启，请使用正式安装的桌面版' }
   }
+  if (process.platform === 'linux') {
+    return { applied: false, reason: 'Linux 自启仅在本机启动设置中手动更改' }
+  }
   try {
     app.setLoginItemSettings({
       openAtLogin: desktop.launchAtLogin,
@@ -63,8 +66,8 @@ export function applyLoginItemFromSettings(rawSettings: unknown, logger: MainLog
  * 便携版启动时清理历史版本可能残留的系统开机自启项。
  * 安装版（及开发模式）不执行任何写入，避免影响正式安装版的自启配置。
  */
-export function cleanupPortableLoginItem(logger: MainLogger | null): boolean {
-  if (!app.isPackaged || !isPortableBuild()) return false
+export function cleanupPortableLoginItem(logger: MainLogger | null, platform: NodeJS.Platform = process.platform): boolean {
+  if (platform !== 'win32' || !app.isPackaged || !isPortableBuild()) return false
   try {
     app.setLoginItemSettings({ openAtLogin: false, args: [] })
     logger?.info('portable build cleared stale login item on startup')

@@ -19,7 +19,7 @@ import {
   GlassButtonGroupSeparator,
   GlassSlideToConfirm,
 } from '@/components/liquid-glass'
-import type { BackupImportResult, DesktopRuntimeCapabilities, StorageStats } from '@/env'
+import type { BackupImportResult, DesktopDiagnosticsMeta, StorageStats } from '@/env'
 import type { OfflineMediaStats, SearchIndexStats } from '@/contracts/r8'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
@@ -36,6 +36,7 @@ import {
 } from '@/settings/store'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
+import { DesktopBehaviorSettings } from './DesktopBehaviorSettings'
 import { ReclusterButton } from './sources/ReclusterButton'
 
 type OpticsDiagnosticsSectionProps = {
@@ -58,6 +59,7 @@ export function OpticsDiagnosticsSection({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [confirmClearKeys, setConfirmClearKeys] = useState(false)
+  const [clearingKeys, setClearingKeys] = useState(false)
   const [backupBusy, setBackupBusy] = useState<'export' | 'import' | null>(null)
   const [confirmFullRestore, setConfirmFullRestore] = useState(false)
   const [fullBackupError, setFullBackupError] = useState<string | null>(null)
@@ -65,22 +67,14 @@ export function OpticsDiagnosticsSection({
   const translationState = useTranslationState()
   const cachedTranslationCount = Object.keys(translationState.cache.entries).length
   const updater = useAppUpdater()
-  const [capabilities, setCapabilities] = useState<DesktopRuntimeCapabilities | null>(null)
   const [storageStats, setStorageStats] = useState<StorageStats | null>(null)
   const [pruningStorage, setPruningStorage] = useState(false)
   const [offlineMediaStats, setOfflineMediaStats] = useState<OfflineMediaStats | null>(null)
   const [clearingOfflineMedia, setClearingOfflineMedia] = useState(false)
   const [searchIndexStats, setSearchIndexStats] = useState<SearchIndexStats | null>(null)
   const [rebuildingSearchIndex, setRebuildingSearchIndex] = useState(false)
-  const [meta, setMeta] = useState<{
-    appVersion: string
-    electronVersion: string
-    chromeVersion: string
-    nodeVersion: string
-    platform: string
-    safeStorageAvailable: boolean
-    settingsFileReady: boolean
-  } | null>(null)
+  const [meta, setMeta] = useState<DesktopDiagnosticsMeta | null>(null)
+  const unlistedVault = credentialCount === 0 && meta?.credentialVaultPresent === true
 
   useEffect(() => {
     let active = true
@@ -88,11 +82,6 @@ export function OpticsDiagnosticsSection({
     if (desktop?.getDiagnosticsMeta) {
       void desktop.getDiagnosticsMeta().then((res) => {
         if (active) setMeta(res)
-      })
-    }
-    if (desktop?.getRuntimeCapabilities) {
-      void desktop.getRuntimeCapabilities().then((res) => {
-        if (active) setCapabilities(res)
       })
     }
     if (desktop?.storage?.getStats) {
@@ -169,103 +158,7 @@ export function OpticsDiagnosticsSection({
 
   return (
     <div className="space-y-7">
-      <section aria-label="桌面行为与启动">
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-          桌面行为与启动
-        </h2>
-
-        <SettingRow
-          label="关闭窗口时"
-          description="默认收起至系统托盘继续后台同步；切为直接退出时点击关闭按钮会结束进程。"
-          modified={settings.desktop.closeBehavior !== DEFAULT_SETTINGS.desktop.closeBehavior}
-          onReset={() =>
-            updateSettings((prev) => ({
-              ...prev,
-              desktop: { ...prev.desktop, closeBehavior: DEFAULT_SETTINGS.desktop.closeBehavior },
-            }))
-          }
-        >
-          <SegmentedControl
-            ariaLabel="关闭窗口时行为"
-            value={settings.desktop.closeBehavior}
-            onChange={(closeBehavior) =>
-              updateSettings((prev) => ({
-                ...prev,
-                desktop: { ...prev.desktop, closeBehavior },
-              }))
-            }
-            options={[
-              { value: 'tray', label: '最小化到托盘' },
-              { value: 'quit', label: '直接退出' },
-            ]}
-          />
-        </SettingRow>
-
-        <SettingRow
-          label="开机自动启动"
-          description={
-            capabilities && !capabilities.canSetLoginItem
-              ? capabilities.loginItemHint ?? '仅正式安装的桌面版支持开机自启。'
-              : '随系统登录自动启动 GlassNews，保持热点持续同步。'
-          }
-          modified={settings.desktop.launchAtLogin !== DEFAULT_SETTINGS.desktop.launchAtLogin}
-          onReset={() =>
-            updateSettings((prev) => ({
-              ...prev,
-              desktop: { ...prev.desktop, launchAtLogin: DEFAULT_SETTINGS.desktop.launchAtLogin },
-            }))
-          }
-        >
-          <SegmentedControl
-            ariaLabel="开机自动启动"
-            value={settings.desktop.launchAtLogin ? 'on' : 'off'}
-            onChange={(next) => {
-              if (capabilities && !capabilities.canSetLoginItem) {
-                onToast(capabilities.loginItemHint ?? '仅正式安装的桌面版支持开机自启')
-                return
-              }
-              updateSettings((prev) => ({
-                ...prev,
-                desktop: { ...prev.desktop, launchAtLogin: next === 'on' },
-              }))
-            }}
-            options={[
-              { value: 'off', label: '关闭' },
-              { value: 'on', label: '开启' },
-            ]}
-          />
-        </SettingRow>
-
-        <SettingRow
-          label="开机自启时静默进托盘"
-          description="启用后，随系统自动启动时隐藏主界面，仅在系统托盘常驻。"
-          modified={settings.desktop.startHiddenInTray !== DEFAULT_SETTINGS.desktop.startHiddenInTray}
-          onReset={() =>
-            updateSettings((prev) => ({
-              ...prev,
-              desktop: {
-                ...prev.desktop,
-                startHiddenInTray: DEFAULT_SETTINGS.desktop.startHiddenInTray,
-              },
-            }))
-          }
-        >
-          <SegmentedControl
-            ariaLabel="开机自启时静默进托盘"
-            value={settings.desktop.startHiddenInTray ? 'on' : 'off'}
-            onChange={(next) =>
-              updateSettings((prev) => ({
-                ...prev,
-                desktop: { ...prev.desktop, startHiddenInTray: next === 'on' },
-              }))
-            }
-            options={[
-              { value: 'off', label: '显示主界面' },
-              { value: 'on', label: '静默进托盘' },
-            ]}
-          />
-        </SettingRow>
-      </section>
+      <DesktopBehaviorSettings settings={settings} onToast={onToast} />
 
       <section aria-label="版本与检查更新">
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
@@ -282,21 +175,23 @@ export function OpticsDiagnosticsSection({
           }
         >
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              disabled={updater.state.status === 'checking' || updater.state.status === 'downloading'}
-              icon={<RefreshCw size={13} />}
-              onClick={() => {
-                void updater.checkForUpdates(settings.updates.includePrerelease).then((res) => {
-                  if (res.message) onToast(res.message)
-                })
-              }}
-            >
-              {updater.state.status === 'checking' ? '检查中…' : '检查更新'}
-            </EditorialButton>
+            {updater.state.configured && (
+              <EditorialButton
+                variant="secondary"
+                size="sm"
+                disabled={updater.state.status === 'checking' || updater.state.status === 'downloading'}
+                icon={<RefreshCw size={13} />}
+                onClick={() => {
+                  void updater.checkForUpdates(settings.updates.includePrerelease).then((res) => {
+                    if (res.message) onToast(res.message)
+                  })
+                }}
+              >
+                {updater.state.status === 'checking' ? '检查中…' : '检查更新'}
+              </EditorialButton>
+            )}
 
-            {updater.state.status === 'available' && !updater.state.portable && (
+            {updater.state.status === 'available' && !updater.state.portable && !updater.state.manualOnly && (
               <EditorialButton
                 variant="primary"
                 size="sm"
@@ -309,7 +204,7 @@ export function OpticsDiagnosticsSection({
               </EditorialButton>
             )}
 
-            {updater.state.status === 'downloaded' && !updater.state.portable && (
+            {updater.state.status === 'downloaded' && !updater.state.portable && !updater.state.manualOnly && (
               <EditorialButton
                 variant="primary"
                 size="sm"
@@ -322,81 +217,89 @@ export function OpticsDiagnosticsSection({
               </EditorialButton>
             )}
 
-            {(updater.state.portable || updater.state.status === 'error') &&
+            {(updater.state.manualOnly || updater.state.portable || updater.state.status === 'error') &&
               updater.state.downloadUrl && (
                 <EditorialButton
                   variant="secondary"
                   size="sm"
                   icon={<ExternalLink size={13} />}
                   onClick={() => {
-                    void updater.openDownloadPage()
+                    void updater.openDownloadPage().then((ok) => {
+                      if (!ok) onToast('未能打开发布页，请检查系统默认浏览器。')
+                    })
                   }}
                 >
-                  前往下载页
+                  {updater.state.manualOnly ? '前往对应发布页' : '前往下载页'}
                 </EditorialButton>
               )}
           </div>
         </SettingRow>
 
-        <SettingRow
-          label="启动时自动检查更新"
-          description="应用启动 15 秒后在后台静默检查一次新版本，不会打断当前阅读。"
-          modified={settings.updates.autoCheckOnStartup !== DEFAULT_SETTINGS.updates.autoCheckOnStartup}
-          onReset={() =>
-            updateSettings((prev) => ({
-              ...prev,
-              updates: {
-                ...prev.updates,
-                autoCheckOnStartup: DEFAULT_SETTINGS.updates.autoCheckOnStartup,
-              },
-            }))
-          }
-        >
-          <SegmentedControl
-            ariaLabel="启动时自动检查更新"
-            value={settings.updates.autoCheckOnStartup ? 'on' : 'off'}
-            onChange={(next) =>
-              updateSettings((prev) => ({
-                ...prev,
-                updates: { ...prev.updates, autoCheckOnStartup: next === 'on' },
-              }))
-            }
-            options={[
-              { value: 'off', label: '关闭' },
-              { value: 'on', label: '开启' },
-            ]}
-          />
-        </SettingRow>
+        {updater.state.configured && (
+          <>
+            {!updater.state.manualOnly && (
+              <SettingRow
+                label="启动时自动检查更新"
+                description="应用启动 15 秒后在后台静默检查一次新版本，不会打断当前阅读。"
+                modified={settings.updates.autoCheckOnStartup !== DEFAULT_SETTINGS.updates.autoCheckOnStartup}
+                onReset={() =>
+                  updateSettings((prev) => ({
+                    ...prev,
+                    updates: {
+                      ...prev.updates,
+                      autoCheckOnStartup: DEFAULT_SETTINGS.updates.autoCheckOnStartup,
+                    },
+                  }))
+                }
+              >
+                <SegmentedControl
+                  ariaLabel="启动时自动检查更新"
+                  value={settings.updates.autoCheckOnStartup ? 'on' : 'off'}
+                  onChange={(next) =>
+                    updateSettings((prev) => ({
+                      ...prev,
+                      updates: { ...prev.updates, autoCheckOnStartup: next === 'on' },
+                    }))
+                  }
+                  options={[
+                    { value: 'off', label: '关闭' },
+                    { value: 'on', label: '开启' },
+                  ]}
+                />
+              </SettingRow>
+            )}
 
-        <SettingRow
-          label="接收预览版更新"
-          description="默认仅提示正式稳定版本；开启后同时检查预发布版本。"
-          modified={settings.updates.includePrerelease !== DEFAULT_SETTINGS.updates.includePrerelease}
-          onReset={() =>
-            updateSettings((prev) => ({
-              ...prev,
-              updates: {
-                ...prev.updates,
-                includePrerelease: DEFAULT_SETTINGS.updates.includePrerelease,
-              },
-            }))
-          }
-        >
-          <SegmentedControl
-            ariaLabel="接收预览版更新"
-            value={settings.updates.includePrerelease ? 'on' : 'off'}
-            onChange={(next) =>
-              updateSettings((prev) => ({
-                ...prev,
-                updates: { ...prev.updates, includePrerelease: next === 'on' },
-              }))
-            }
-            options={[
-              { value: 'off', label: '仅稳定版' },
-              { value: 'on', label: '含预览版' },
-            ]}
-          />
-        </SettingRow>
+            <SettingRow
+              label="接收预览版更新"
+              description="默认仅提示正式稳定版本；开启后同时检查预发布版本。"
+              modified={settings.updates.includePrerelease !== DEFAULT_SETTINGS.updates.includePrerelease}
+              onReset={() =>
+                updateSettings((prev) => ({
+                  ...prev,
+                  updates: {
+                    ...prev.updates,
+                    includePrerelease: DEFAULT_SETTINGS.updates.includePrerelease,
+                  },
+                }))
+              }
+            >
+              <SegmentedControl
+                ariaLabel="接收预览版更新"
+                value={settings.updates.includePrerelease ? 'on' : 'off'}
+                onChange={(next) =>
+                  updateSettings((prev) => ({
+                    ...prev,
+                    updates: { ...prev.updates, includePrerelease: next === 'on' },
+                  }))
+                }
+                options={[
+                  { value: 'off', label: '仅稳定版' },
+                  { value: 'on', label: '含预览版' },
+                ]}
+              />
+            </SettingRow>
+          </>
+        )}
       </section>
 
       <section aria-label="本地存储与保留期">
@@ -832,7 +735,9 @@ export function OpticsDiagnosticsSection({
                   onClick={() => {
                     const desktop = getPlatformAdapter().desktop
                     if (desktop?.relaunchApp) {
-                      void desktop.relaunchApp()
+                      void desktop.relaunchApp().then((ok) => {
+                        if (!ok) onToast('无法自动重启，请退出后重新打开 GlassNews。')
+                      })
                     } else {
                       window.location.reload()
                     }
@@ -897,13 +802,15 @@ export function OpticsDiagnosticsSection({
         <div>
           <SettingRow
             label="清除所有已保存密钥"
-            description={`当前已保存 ${credentialCount} 组密钥。此操作仅清空本地密钥存储，不影响排版与信源设置。`}
+            description={unlistedVault
+              ? '检测到密钥文件，但未能列出密钥。可先解锁系统钥匙串并重启。永久清除会删除整个文件，包括暂时无法读取的密钥，无法撤销。'
+              : `本次已读取 ${credentialCount} 组密钥。永久清除会删除全部本地密钥，无法撤销，不影响排版与信源设置。`}
           >
             {!confirmClearKeys ? (
               <EditorialButton
                 variant="danger"
                 size="sm"
-                disabled={credentialCount === 0}
+                disabled={credentialCount === 0 && !unlistedVault}
                 icon={<ShieldOff size={13} />}
                 onClick={() => setConfirmClearKeys(true)}
               >
@@ -914,17 +821,27 @@ export function OpticsDiagnosticsSection({
                 <EditorialButton
                   variant="danger"
                   size="sm"
-                  onClick={() => {
-                    void clearAllCredentials()
-                    setConfirmClearKeys(false)
-                    onToast('已清除所有已保存密钥')
+                  disabled={clearingKeys}
+                  onClick={async () => {
+                    setClearingKeys(true)
+                    try {
+                      await clearAllCredentials()
+                      setMeta((prev) => prev && { ...prev, credentialVaultPresent: false })
+                      onToast('已清除所有已保存密钥')
+                    } catch {
+                      onToast('清除失败，请检查本地密钥文件与数据目录权限后重试。')
+                    } finally {
+                      setClearingKeys(false)
+                      setConfirmClearKeys(false)
+                    }
                   }}
                 >
-                  确认永久清除
+                  {clearingKeys ? '正在清除…' : '确认永久清除'}
                 </EditorialButton>
                 <EditorialButton
                   variant="secondary"
                   size="sm"
+                  disabled={clearingKeys}
                   onClick={() => setConfirmClearKeys(false)}
                 >
                   取消

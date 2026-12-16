@@ -158,18 +158,18 @@ describe('R12 Wave 1A: Windows AUMID identity, app details and stale shortcut cl
     mockState.isPackaged = true
     process.env.PORTABLE_EXECUTABLE_DIR = join(tmpdir(), 'fake-portable')
     setLoginItem.mockClear()
-    expect(cleanupPortableLoginItem(logger)).toBe(true)
+    expect(cleanupPortableLoginItem(logger, 'win32')).toBe(true)
     expect(setLoginItem).toHaveBeenCalledWith({ openAtLogin: false, args: [] })
     expect(info).toHaveBeenCalledTimes(1)
 
     setLoginItem.mockClear()
     delete process.env.PORTABLE_EXECUTABLE_DIR
-    expect(cleanupPortableLoginItem(logger)).toBe(false)
+    expect(cleanupPortableLoginItem(logger, 'win32')).toBe(false)
     expect(setLoginItem).not.toHaveBeenCalled()
 
     mockState.isPackaged = false
     process.env.PORTABLE_EXECUTABLE_DIR = join(tmpdir(), 'fake-portable')
-    expect(cleanupPortableLoginItem(logger)).toBe(false)
+    expect(cleanupPortableLoginItem(logger, 'win32')).toBe(false)
     expect(setLoginItem).not.toHaveBeenCalled()
   })
 

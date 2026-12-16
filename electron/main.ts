@@ -1,7 +1,7 @@
-import { app, BrowserWindow, globalShortcut, Notification, shell } from 'electron'
+import { app, BrowserWindow, globalShortcut, Notification } from 'electron'
 import { closeAfterFlush } from './flush-window'
 import { recoverPendingRestore } from './backup-service'
-import { existsSync } from 'node:fs'
+import { guardDesktopNavigation } from './external-links'
 import { join } from 'node:path'
 import { readStoredSettings, resolveWindowThemeColors, writeStoredSettings } from './settings-service'
 import { readStoredWorkspace } from './workspace-service'
@@ -9,8 +9,8 @@ import { listBackendClusters, closeBackend, initializeBackend, readBackendWorksp
 import { applyBackendProxyConfig } from './backend/net-client'
 import { createReaderWebController } from './reader-webview'
 import { initMainLogger, type MainLogger } from './logger'
-import { attachWindowStateTracker, loadWindowState, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, type WindowStateTracker } from './window-state'
-import { createTrayService, isTrayDisabled, type TrayService } from './tray-service'
+import { attachWindowStateTracker, loadWindowState, windowMinimum, type WindowStateTracker } from './window-state'
+import { attachTrayCloseHandler, createTrayService, resolveAppIconPath, watchHiddenTrayHost, type TrayService } from './tray-service'
 import { applyUpdaterProxyConfig, createUpdaterService, type UpdaterService } from './updater-service'
 import { createCaptureWindowController } from './capture-window'
 import { createBackgroundSync } from './background-sync'
@@ -35,6 +35,7 @@ let trayService: TrayService | null = null
 let updaterService: UpdaterService | null = null
 let logger: MainLogger | null = null
 let isQuitting = false
+let activationRequested = false
 let backupRestoreInFlight = false
 let currentCloseBehavior: 'tray' | 'quit' = 'tray'
 let currentTrayHintShown = false
@@ -46,17 +47,9 @@ const backgroundSync = createBackgroundSync({
   get mainWindow() { return mainWindow },
   get logger() { return logger },
   get backupRestoreInFlight() { return backupRestoreInFlight },
+  get isQuitting() { return isQuitting },
 })
 const { configureBackgroundSyncScheduler, runPostSyncAlertCheck, triggerBackgroundSync } = backgroundSync
-
-function resolveAppIconPath(filename = process.platform === 'win32' ? 'icon.ico' : 'icon.png'): string | undefined {
-  const candidates = [
-    join(app.getAppPath(), 'build', filename),
-    join(__dirname, '../../build', filename),
-    join(process.resourcesPath, 'build', filename),
-  ]
-  return candidates.find((candidate) => existsSync(candidate))
-}
 
 function showAndFocusMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -84,15 +77,14 @@ function createMainWindow(storedSettings?: unknown) {
   const { canvas } = resolveWindowThemeColors(storedSettings)
   const appIcon = !isMac ? resolveAppIconPath() : undefined
   const initialWindowState = loadWindowState()
-  const startHidden = process.argv.includes('--hidden') && !isTrayDisabled()
+  const startHidden = !activationRequested && process.argv.includes('--hidden') && trayService?.enabled
 
   mainWindow = new BrowserWindow({
     x: initialWindowState.x,
     y: initialWindowState.y,
     width: initialWindowState.width,
     height: initialWindowState.height,
-    minWidth: MIN_WINDOW_WIDTH,
-    minHeight: MIN_WINDOW_HEIGHT,
+    ...windowMinimum(initialWindowState),
     show: !startHidden,
     backgroundColor: canvas,
     title: 'GlassNews',
@@ -108,8 +100,12 @@ function createMainWindow(storedSettings?: unknown) {
   })
 
   applyWindowsWindowAppDetails(mainWindow, { isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: appIcon })
+  guardDesktopNavigation(mainWindow.webContents)
 
-  if (initialWindowState.isMaximized && !startHidden) {
+  if (startHidden && process.platform === 'linux') {
+    readerWebController.suspendForHide()
+    if (initialWindowState.isMaximized) mainWindow.once('show', () => mainWindow?.maximize())
+  } else if (initialWindowState.isMaximized && !startHidden) {
     mainWindow.maximize()
   }
 
@@ -121,11 +117,6 @@ function createMainWindow(storedSettings?: unknown) {
   } else {
     void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
-
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
-    return { action: 'deny' }
-  })
 
   const emitMaximizedState = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return
@@ -154,9 +145,10 @@ function createMainWindow(storedSettings?: unknown) {
     mainWindow.webContents.send('window:focus-change', false)
   })
 
-  mainWindow.on('close', (event) => {
-    if (!isQuitting && !isTrayDisabled() && currentCloseBehavior === 'tray') {
-      event.preventDefault()
+  attachTrayCloseHandler(
+    mainWindow,
+    () => !isQuitting && Boolean(trayService?.enabled) && currentCloseBehavior === 'tray',
+    () => {
       windowStateTracker?.flushSync()
       readerWebController.suspendForHide()
       mainWindow?.hide()
@@ -182,22 +174,25 @@ function createMainWindow(storedSettings?: unknown) {
           hint.show()
         }
       }
-      return
-    }
-    windowStateTracker?.flushSync()
-  })
+    },
+  )
 
+  watchHiddenTrayHost(mainWindow, Boolean(startHidden), () => !isQuitting && Boolean(trayService?.enabled))
   closeAfterFlush(mainWindow)
   mainWindow.on('closed', () => {
     windowStateTracker?.dispose()
     windowStateTracker = null
     readerWebController.destroy()
     mainWindow = null
+    // The hidden quick-capture window must not keep a trayless session alive.
+    if (process.platform !== 'darwin' && !isQuitting) capture.window?.close()
   })
 }
 
 if (gotSingleInstanceLock) {
   app.on('second-instance', () => {
+    activationRequested = true
+    if (!trayService) return
     showAndFocusMainWindow()
   })
 
@@ -206,7 +201,7 @@ if (gotSingleInstanceLock) {
     windowStateTracker?.flushSync()
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     logger = initMainLogger()
     logger.info('GlassNews starting', {
       version: app.getVersion(),
@@ -265,14 +260,9 @@ if (gotSingleInstanceLock) {
       initializeBackend()
     }
 
-    createMainWindow(stored)
-    configureBackgroundSyncScheduler(stored)
-
-    backgroundSync.scheduleStartupPrune(stored)
-    if (listBackendClusters({offset:0,limit:1}).length) runPostSyncAlertCheck(stored??{})
-
-    trayService = createTrayService({
+    trayService = await createTrayService({
       resolveIconPath: resolveAppIconPath,
+      onError: (error) => logger?.warn('Tray unavailable; closing the window will quit', error),
       callbacks: {
         onShowMainWindow: () => showAndFocusMainWindow(),
         onRefreshNow: () => {
@@ -294,6 +284,11 @@ if (gotSingleInstanceLock) {
       },
     })
 
+    if (isQuitting) return
+    createMainWindow(stored)
+    configureBackgroundSyncScheduler(stored)
+    backgroundSync.scheduleStartupPrune(stored)
+    if (listBackendClusters({ offset: 0, limit: 1 }).length) runPostSyncAlertCheck(stored ?? {})
     capture.registerInitialShortcut(stored)
 
     registerAllIpcHandlers({

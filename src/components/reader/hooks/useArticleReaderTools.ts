@@ -4,6 +4,7 @@ import { estimateReadingMinutes, extractArticleToc, type ArticleTocItem } from '
 import { findMatchesInBlocks, type FindMatchSpan } from '@/lib/highlight-anchor'
 import { type LightboxImageItem } from '../ImageLightbox'
 import type { RefObject } from 'react'
+import { matchesAcceleratorEvent } from '@/settings/defaults'
 
 export function useArticleReaderTools({
   doc, fallbackSummary, bodyScrollRef,
@@ -96,21 +97,37 @@ export function useArticleReaderTools({
   }
 }
 
-export function useReaderFindShortcut(
-  inWebMode: boolean,
-  setTocOpen: (open: boolean) => void,
-  setFindOpen: (open: boolean) => void,
-) {
+export function useReaderFindShortcut({
+  inWebMode, blocked, articleRootRef, setTocOpen, setFindOpen, captureShortcut,
+}: {
+  inWebMode: boolean
+  blocked: boolean
+  articleRootRef: RefObject<HTMLElement | null>
+  setTocOpen: (open: boolean) => void
+  setFindOpen: (open: boolean) => void
+  captureShortcut?: string
+}) {
   useEffect(() => {
-    if (inWebMode) return
+    if (inWebMode) {
+      // A hidden find bar or TOC would keep the native web view suppressed.
+      setTocOpen(false)
+      setFindOpen(false)
+      return
+    }
+    if (blocked) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault()
-        setTocOpen(false)
-        setFindOpen(true)
-      }
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+      if (!matchesAcceleratorEvent(event, 'CommandOrControl+F') ||
+          (captureShortcut && matchesAcceleratorEvent(event, captureShortcut))) return
+      event.preventDefault()
+      setTocOpen(false)
+      setFindOpen(true)
+      // Repeated Ctrl+F should return from the article to the existing query.
+      const input = articleRootRef.current?.querySelector<HTMLInputElement>('[data-article-find-bar] input')
+      input?.focus()
+      input?.select()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [inWebMode, setTocOpen, setFindOpen])
+  }, [articleRootRef, blocked, captureShortcut, inWebMode, setTocOpen, setFindOpen])
 }

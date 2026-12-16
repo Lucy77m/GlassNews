@@ -157,10 +157,10 @@ export function ByokSection({
     if (byok.providers.length <= 1) return
     try {
       await removeProviderCredential(id)
-    } catch (error) {
-      onToast(
-        `已移除服务配置，但本地密钥清理失败：${error instanceof Error ? error.message : '未知错误'}`,
-      )
+    } catch {
+      setConfirmDeleteProviderId(null)
+      onToast('本地密钥未能清除，已保留服务配置。请检查系统钥匙串与数据目录权限后重试。')
+      return
     }
     updateSettings((prev) => ({
       ...prev,

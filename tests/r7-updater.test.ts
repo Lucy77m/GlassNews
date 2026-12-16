@@ -164,6 +164,7 @@ describe('R7 release config & updater service', () => {
     openExternal.mockClear()
 
     const service = createUpdaterService({
+      platform: 'win32',
       emitState: () => {},
       prepareForInstall: () => {},
       autoUpdater: fake as unknown as AutoUpdaterLike,
@@ -184,6 +185,110 @@ describe('R7 release config & updater service', () => {
     expect(await service.openDownloadPage()).toBe(true)
     expect(openExternal).toHaveBeenCalledWith('https://github.com/Lucy77m/GlassNews/releases/latest')
     service.dispose()
+  })
+
+  it('checks official Linux release metadata only on demand, refusing Windows assets', async () => {
+    vi.useFakeTimers()
+    const fake = new FakeAutoUpdater()
+    const prepare = vi.fn()
+    const linuxReleaseFetch = vi.fn(async () => Response.json([{
+      draft: false, prerelease: false, tag_name: 'v0.2.0', assets: [{
+        name: 'GlassNews-Setup-0.2.0-x64.exe',
+        browser_download_url: 'https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-Setup-0.2.0-x64.exe',
+        size: 120_000_000, state: 'uploaded',
+      }],
+    }]))
+    const service = createUpdaterService({
+      platform: 'linux', isPackaged: true, arch: 'x64',
+      env: { GLASSNEWS_UPDATE_FEED_URL: 'https://example.org/not-allowed' },
+      emitState: vi.fn(), prepareForInstall: prepare, linuxReleaseFetch,
+      autoUpdater: fake as unknown as AutoUpdaterLike,
+    })
+    expect(service.getState()).toMatchObject({
+      status: 'idle', configured: true, manualOnly: true, downloadUrl: undefined,
+    })
+    service.scheduleStartupCheck({ autoCheckOnStartup: true, includePrerelease: true })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(linuxReleaseFetch).not.toHaveBeenCalled()
+    expect((await service.checkForUpdates()).message).toContain('没有适用于当前安装方式')
+    expect(linuxReleaseFetch).toHaveBeenCalledTimes(1)
+    expect((await service.downloadUpdate()).status).toBe('not-available')
+    expect(await service.installUpdate()).toBe(false)
+    expect(fake.feedConfig).toBeNull()
+    expect(fake.checkCount).toBe(0)
+    expect(fake.downloadCount).toBe(0)
+    expect(prepare).not.toHaveBeenCalled()
+    expect(await service.openDownloadPage()).toBe(false)
+    expect(service.getState().downloadUrl).toBeUndefined()
+    service.dispose()
+  })
+
+  it('permits Linux loopback discovery without allowing in-place updates', async () => {
+    const fake = new FakeAutoUpdater()
+    const service = createUpdaterService({
+      platform: 'linux', isPackaged: true,
+      env: { GLASSNEWS_UPDATE_FEED_URL: 'http://127.0.0.1:43123/updates' },
+      emitState: vi.fn(), prepareForInstall: vi.fn(),
+      autoUpdater: fake as unknown as AutoUpdaterLike,
+    })
+    await service.checkForUpdates()
+    expect(fake.feedConfig).toEqual({ provider: 'generic', url: 'http://127.0.0.1:43123/updates' })
+    expect(fake.checkCount).toBe(1)
+    fake.emit('update-available', { version: '9.9.9' })
+    expect(service.getState()).toMatchObject({ status: 'available', latestVersion: '9.9.9' })
+    await service.downloadUpdate()
+    expect(fake.downloadCount).toBe(0)
+    expect(fake.autoInstallOnAppQuit).toBe(false)
+    fake.emit('update-downloaded', { version: '9.9.9' })
+    expect(await service.installUpdate()).toBe(false)
+    expect(fake.quitAndInstallArgs).toBeNull()
+    service.dispose()
+  })
+
+  it('coalesces checks, identifies a portable Linux release and clears a stale link on failure', async () => {
+    const url = 'https://github.com/Lucy77m/GlassNews/releases'
+    const name = 'GlassNews-0.2.0-x86_64.AppImage'
+    const prepareForInstall = vi.fn()
+    const fetchImpl = vi.fn(async () => Response.json([{
+      tag_name: 'v0.2.0', draft: false, prerelease: false,
+      assets: [{ name, browser_download_url: url + '/download/v0.2.0/' + name, state: 'uploaded', size: 1000 }],
+    }]))
+    const service = createUpdaterService({
+      platform: 'linux', arch: 'x64', isPackaged: true, currentVersion: '0.1.0',
+      env: { APPIMAGE: '/tmp/path with spaces/GlassNews.AppImage', APPDIR: '/tmp/.mount_GlassNews' },
+      execPath: '/tmp/.mount_GlassNews/glassnews',
+      linuxReleaseFetch: fetchImpl, prepareForInstall, emitState: vi.fn(),
+    })
+    expect(service.getState().portable).toBe(true)
+    const [result, sameResult] = await Promise.all([service.checkForUpdates(), service.checkForUpdates()])
+    expect(sameResult).toEqual(result)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(result).toMatchObject({ status: 'available', latestVersion: '0.2.0', downloadUrl: url + '/tag/v0.2.0' })
+    expect(await service.installUpdate()).toBe(false)
+    expect(await service.downloadUpdate()).toEqual(result)
+    expect(prepareForInstall).not.toHaveBeenCalled()
+    expect(await service.openDownloadPage()).toBe(true)
+    expect(shell.openExternal).toHaveBeenLastCalledWith(url + '/tag/v0.2.0')
+    fetchImpl.mockRejectedValueOnce(Error('network unavailable'))
+    expect(await service.checkForUpdates()).toMatchObject({ status: 'error', latestVersion: undefined, downloadUrl: undefined })
+    expect(await service.openDownloadPage()).toBe(false)
+    service.dispose()
+  })
+
+  it('does not query any release on unsupported Linux architecture or with the channel disabled', async () => {
+    const fetchImpl = vi.fn()
+    for (const [arch, env] of [
+      ['arm64', {}], ['x64', { GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1' }],
+    ] as const) {
+      const service = createUpdaterService({
+        platform: 'linux', isPackaged: true, arch, env,
+        linuxReleaseFetch: fetchImpl, emitState: vi.fn(), prepareForInstall: vi.fn(),
+      })
+      expect(await service.checkForUpdates()).toMatchObject({ status: 'unconfigured', configured: false })
+      expect(await service.openDownloadPage()).toBe(false)
+      service.dispose()
+    }
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 
   it('keeps dev mode parked without calling GitHub API in unpackaged runs', async () => {
@@ -209,6 +314,7 @@ describe('R7 release config & updater service', () => {
   it('blocks in-place download and install on portable builds while allowing version checks', async () => {
     const fake = new FakeAutoUpdater()
     const service = createUpdaterService({
+      platform: 'win32',
       emitState: () => {},
       prepareForInstall: () => {},
       autoUpdater: fake as unknown as AutoUpdaterLike,
@@ -241,6 +347,7 @@ describe('R7 release config & updater service', () => {
     const states: AppUpdaterState[] = []
 
     const service = createUpdaterService({
+      platform: 'win32',
       emitState: (s) => states.push(s),
       prepareForInstall: () => {
         events.push('prepareForInstall')

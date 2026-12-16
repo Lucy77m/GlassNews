@@ -8,7 +8,11 @@ const temp = realpathSync(tmpdir())
 const userDataDir = mkdtempSync(join(temp, 'gn-r10-userdata-'))
 const out = resolve('artifacts')
 mkdirSync(out, { recursive: true })
-const report = { checks: [], optics: [], consoleErrors: [], pageErrors: [], mockCalls: 0 }
+const packagedLinux = process.platform === 'linux' && process.argv.includes('--packaged-linux')
+const linuxExe = process.env.GLASSNEWS_TEST_EXE
+const scale = packagedLinux && process.argv.includes('--slow-host') ? 3 : 1
+const report = { packagedLinux, guidance: 'AI replies are synthetic local-loopback fixtures', checks: [], optics: [],
+  consoleErrors: [], pageErrors: [], mockCalls: 0 }
 let app
 let page
 let mode = 'normal'
@@ -124,6 +128,16 @@ async function listSwarmRunsWithDoc(topicId) {
 async function measureOptics(width, height) {
   await page.mouse.move(width * 0.42, height * 0.55)
   await frames()
+  const ready = await page.evaluate(() => document.querySelectorAll('[data-glass-host][data-glass-ready]').length)
+  if (packagedLinux && !ready) {
+    const layout = await page.evaluate(() => ({
+      hosts: document.querySelectorAll('[data-glass-host]').length,
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    }))
+    expect(layout.hosts).toBeLessThanOrEqual(8)
+    expect(layout.overflow).toBe(false)
+    return { ...layout, idle: null, move: null, webglMeasured: false }
+  }
   await page.evaluate(() => {
     const proto = WebGL2RenderingContext.prototype
     const methods = ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']
@@ -173,7 +187,7 @@ async function measureOptics(width, height) {
     expect(optics.overflow).toBe(false)
     expect(optics.idle).toBe(0)
     expect(optics.move).toBe(0)
-    return optics
+    return { ...optics, webglMeasured: ready > 0 }
   } finally {
     await page.evaluate(() => window.r10FrameProbe.restore())
   }
@@ -185,7 +199,7 @@ async function openSwarmTab() {
   await page.getByRole('tab', { name: '趋势推演' }).click()
   await expect(
     page.getByRole('button', { name: /基准推演|条件分叉/ }).first(),
-  ).toBeVisible({ timeout: 15_000 })
+  ).toBeVisible({ timeout: 15_000 * scale })
 }
 
 /** 固定到验收自己采集的议题，避免被真实热榜的默认选中项带偏。 */
@@ -214,29 +228,44 @@ async function saveSettingsPatch(patch) {
   await page.reload()
   await page.waitForLoadState('domcontentloaded')
   const nav = page.getByRole('navigation', { name: '核心视图' })
-  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 20_000 })
+  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 20_000 * scale })
 }
 
 try {
+  const env = { ...process.env, GLASSNEWS_DISABLE_TRAY: '1', ELECTRON_ENABLE_LOGGING: '0' }
+  if (packagedLinux) {
+    expect(linuxExe, 'Set GLASSNEWS_TEST_EXE to the build under test').toBeTruthy()
+    env.GLASSNEWS_DISABLE_UPDATE_CHANNEL = '1'
+    delete env.ELECTRON_RUN_AS_NODE
+    delete env.GLASSNEWS_UPDATE_FEED_URL
+  }
   app = await electron.launch({
-    args: ['.', `--user-data-dir=${userDataDir}`],
-    env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1', ELECTRON_ENABLE_LOGGING: '0' },
-    timeout: 30_000,
+    ...(packagedLinux ? { executablePath: resolve(linuxExe), chromiumSandbox: true } : {}),
+    args: packagedLinux
+      ? [`--user-data-dir=${userDataDir}`, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost']
+      : ['.', `--user-data-dir=${userDataDir}`],
+    env,
+    timeout: 30_000 * scale,
   })
+  if (packagedLinux) {
+    expect(await app.evaluate(({ app }) => [app.isPackaged, app.commandLine.hasSwitch('no-sandbox')]))
+      .toEqual([true, false])
+  }
   page = await app.firstWindow()
+  if (packagedLinux) page.setDefaultTimeout(10_000 * scale)
   page.on('console', (message) => {
     if (message.type() === 'error') report.consoleErrors.push(message.text())
   })
   page.on('pageerror', (error) => report.pageErrors.push(String(error)))
   await page.waitForLoadState('domcontentloaded')
   const nav = page.getByRole('navigation', { name: '核心视图' })
-  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 })
+  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 * scale })
   passed('隔离桌面启动')
 
   // 首次冷启动时 settings.json 尚未落盘，等渲染层完成持久化后再打补丁。
   await expect
     .poll(() => page.evaluate(async () => Boolean(await window.glassNewsDesktop.getSettings())), {
-      timeout: 20_000,
+      timeout: 20_000 * scale,
     })
     .toBe(true)
 
@@ -265,7 +294,7 @@ try {
   await captureDialog.getByRole('radio', { name: '新建本地热点' }).click()
   await captureDialog.getByLabel('新议题标题').fill('开源推理框架并发压测争议（R10 验收专题）')
   await captureDialog.getByRole('button', { name: '仅保存到本地并更新变化' }).click()
-  await expect(captureDialog).toBeHidden({ timeout: 25_000 })
+  await expect(captureDialog).toBeHidden({ timeout: 25_000 * scale })
   const capturedCluster = await page.evaluate(async () => {
     const rows = await window.glassNewsDesktop.backendListClusters({ offset: 0, limit: 1000 })
     return rows.find((row) => row.headline.includes('R10 验收专题')) ?? null
@@ -282,8 +311,8 @@ try {
   // 放慢 Mock 单次响应，验证「运行中」就已边算边画且落盘时间步/Token 递增
   mode = 'stream'
   await page.getByRole('button', { name: /开始基准推演/ }).first().click()
-  const streaming = await page.evaluate(async (clusterId) => {
-    const deadline = performance.now() + 8000
+  const streaming = await page.evaluate(async ({ clusterId, scale }) => {
+    const deadline = performance.now() + 8000 * scale
     const seen = { running: false, steps: 0, tokens: 0, liveUi: false }
     while (performance.now() < deadline) {
       const runs = await window.glassNewsDesktop.swarmRuns(clusterId)
@@ -310,14 +339,14 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 60))
     }
     return seen
-  }, captured.cluster.id)
+  }, { clusterId: captured.cluster.id, scale })
   report.streaming = streaming
   expect(streaming.running, '应观测到运行中的推演记录').toBe(true)
   expect(streaming.steps, '运行中应已有真实时间步落盘').toBeGreaterThanOrEqual(1)
   expect(streaming.tokens, '运行中 Token 应递增').toBeGreaterThan(0)
   expect(streaming.liveUi, '主区应在推演进行中边算边画').toBe(true)
   mode = 'normal'
-  await expect(page.getByText('舆论极化度')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText('舆论极化度')).toBeVisible({ timeout: 60_000 * scale })
   await expect
     .poll(
       () =>
@@ -327,12 +356,12 @@ try {
           ),
           captured.cluster.id,
         ),
-      { timeout: 90_000 },
+      { timeout: 90_000 * scale },
     )
     .toBe(true)
-  await expect(page.getByText('各群体讨论占比与态度')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('各群体讨论占比与态度')).toBeVisible({ timeout: 30_000 * scale })
   await page.getByText('分支与结论', { exact: true }).click()
-  await expect(page.getByText('推演总评')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('推演总评')).toBeVisible({ timeout: 20_000 * scale })
   await expect(page.getByText(/主导群体仍是工程内核派/)).toBeVisible()
   await page.getByText('假设与发言', { exact: true }).click()
   await expect(page.getByText(/基准趋势/).first()).toBeVisible()
@@ -355,7 +384,10 @@ try {
     ])
     report.optics.push({ view: '趋势推演', ...size, ...(await measureOptics(size.width, size.height)) })
   }
-  passed('双尺寸推演视图 WebGL2 零绘制与宿主预算', report.optics)
+  const opticsLabel = packagedLinux && report.optics.some((entry) => !entry.webglMeasured)
+    ? '双尺寸推演视图布局与宿主预算（回退界面不计为 WebGL2 检测）'
+    : '双尺寸推演视图 WebGL2 零绘制与宿主预算'
+  passed(opticsLabel, report.optics)
 
   // 真实快照回测：运行开始后写入一条同题快照（走真实采集路径），重载后应出现菱形点
   const backtestCapture = await page.evaluate(async (clusterId) => {
@@ -379,20 +411,20 @@ try {
   report.backtestCapture = backtestCapture
   await page.reload()
   await page.waitForLoadState('domcontentloaded')
-  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 })
+  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 * scale })
   await restoreTrackedTopic()
   await selectSwarmTopic(captured.cluster.id)
   await expect(page.locator('[data-testid="dualfork-backtest"]').first()).toBeVisible({
-    timeout: 20_000,
+    timeout: 20_000 * scale,
   })
   passed('推演 vs 真实走势回测叠画（零额外 Token）')
 
   // 条件分叉：勾选假设条件 → 滑动/键盘确认（控件支持 End 直达终点确认）
   const rail = page.getByRole('complementary', { name: '假设条件与推演结论' })
   await rail.getByRole('checkbox').first().check()
-  await expect(page.getByText(/待分叉条件 1 项/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(/待分叉条件 1 项/)).toBeVisible({ timeout: 15_000 * scale })
   const slider = page.getByRole('slider', { name: /滑动确认/ })
-  await expect(slider).toBeEnabled({ timeout: 15_000 })
+  await expect(slider).toBeEnabled({ timeout: 15_000 * scale })
   await slider.focus()
   const box = await slider.boundingBox()
   expect(box).not.toBeNull()
@@ -434,14 +466,14 @@ try {
       .filter((line) => line.includes('分叉') || line.includes('基准趋势'))
       .slice(0, 10),
   )
-  await expect(page.getByText(/条件分叉 · 自 \+/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/条件分叉 · 自 \+/)).toBeVisible({ timeout: 30_000 * scale })
   await expect(page.getByText('分叉偏离', { exact: true })).toBeVisible()
   passed('反事实条件分叉（+0h 生效）', { mockCalls: report.mockCalls })
 
   // 真实中止：慢响应下发起新推演并立即中止，已完成时间步必须留盘
   mode = 'slow'
   await page.getByRole('button', { name: /重新运行基准推演/ }).first().click()
-  await expect(page.getByRole('button', { name: '中止推演' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: '中止推演' })).toBeVisible({ timeout: 20_000 * scale })
   // 等到 +0h 锚点已落盘再中止：验收「保留已完成时间步」而不是零产物。
   await expect
     .poll(
@@ -453,11 +485,11 @@ try {
           const detail = await window.glassNewsDesktop.swarmRunDetail(running.id)
           return detail?.doc?.timeline?.length ?? 0
         }, captured.cluster.id),
-      { timeout: 30_000 },
+      { timeout: 30_000 * scale },
     )
     .toBeGreaterThanOrEqual(1)
   await page.getByRole('button', { name: '中止推演' }).click()
-  await expect(page.getByRole('button', { name: '中止推演' })).toBeHidden({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: '中止推演' })).toBeHidden({ timeout: 20_000 * scale })
   mode = 'normal'
   const aborted = (await listSwarmRunsWithDoc(captured.cluster.id)).filter(
     (run) => run.status === 'aborted',
@@ -474,7 +506,7 @@ try {
   mode = 'heavy'
   await selectSwarmTopic(captured.cluster.id)
   await page.getByRole('button', { name: /重新运行基准推演|开始基准推演/ }).first().click()
-  await expect(page.getByText(/已达 4000 tokens 预算/)).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText(/已达 4000 tokens 预算/)).toBeVisible({ timeout: 40_000 * scale })
   const truncated = (await listSwarmRunsWithDoc()).find(
     (run) => run.errorCode === 'budget_exhausted',
   )
@@ -492,12 +524,12 @@ try {
   await expect(drawer).toBeVisible()
   await expect(drawer.getByText('模拟推演 · 非真实发言', { exact: false })).toBeVisible()
   await drawer.getByRole('button', { name: '你们此刻最担心的是什么？' }).click()
-  await expect(drawer.getByText(/尾延迟无法复现/)).toBeVisible({ timeout: 40_000 })
+  await expect(drawer.getByText(/尾延迟无法复现/)).toBeVisible({ timeout: 40_000 * scale })
   await drawer.getByRole('button', { name: '关闭访谈' }).click()
   await page.getByRole('button', { name: '访谈' }).first().click()
   await expect(
     page.getByRole('dialog', { name: /模拟群体访谈/ }).getByText(/尾延迟无法复现/),
-  ).toBeVisible({ timeout: 20_000 })
+  ).toBeVisible({ timeout: 20_000 * scale })
   await page.getByRole('dialog', { name: /模拟群体访谈/ }).getByRole('button', { name: '关闭访谈' }).click()
   passed('模拟群体访谈多轮持久化')
 
@@ -505,12 +537,12 @@ try {
   await page.getByRole('button', { name: '顶栏更多' }).click()
   await page.getByRole('button', { name: '导出报告' }).click()
   const exportDialog = page.getByRole('dialog', { name: '导出分析报告' })
-  await expect(exportDialog).toBeVisible({ timeout: 20_000 })
+  await expect(exportDialog).toBeVisible({ timeout: 20_000 * scale })
   await exportDialog.getByText('Markdown 文稿 (.md)').click()
   const includeSwarm = exportDialog.getByLabel('附带趋势推演摘要')
   await expect(includeSwarm).toBeChecked()
   await expect(exportDialog.getByText('## 趋势推演摘要', { exact: false })).toBeVisible({
-    timeout: 20_000,
+    timeout: 20_000 * scale,
   })
   passed('Markdown 导出附带推演摘要')
   await exportDialog.getByRole('button', { name: '关闭导出预览' }).click()
@@ -519,17 +551,18 @@ try {
   const savedCredential = await page.evaluate(() =>
     window.glassNewsDesktop.saveCredential('deepseek', 'sk-verify-r10-000000000000'),
   )
-  expect(savedCredential).toBeTruthy()
+  expect(savedCredential.ok, savedCredential.error || 'The test credential must be saved in the OS keyring').toBe(true)
+  expect(await page.evaluate(async () => (await window.glassNewsDesktop.listCredentials()).deepseek?.configured)).toBe(true)
   await page.reload()
   await page.waitForLoadState('domcontentloaded')
-  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 })
+  await expect(nav.getByRole('button', { name: /实时热点/ })).toBeVisible({ timeout: 25_000 * scale })
   await restoreTrackedTopic()
   await selectSwarmTopic(captured.cluster.id)
-  await expect(page.getByText(/默认推演模型指向本地 Ollama/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/默认推演模型指向本地 Ollama/)).toBeVisible({ timeout: 20_000 * scale })
   const applySlot = page.getByRole('button', { name: /改用已就绪模型/ })
   await expect(applySlot).toBeVisible()
   await applySlot.click()
-  await expect(page.getByText(/默认推演模型指向本地 Ollama/)).toBeHidden({ timeout: 10_000 })
+  await expect(page.getByText(/默认推演模型指向本地 Ollama/)).toBeHidden({ timeout: 10_000 * scale })
   await expect
     .poll(() =>
       page.evaluate(
