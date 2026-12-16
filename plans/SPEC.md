@@ -1,8 +1,8 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R14）
+# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R15）
 
-> 更新日期：2026-12-16（Stage R14 · `v0.1.1` 本地开发态，**暂不发布**）
+> 更新日期：2026-12-16（Stage R15 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
-> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 维持 **schema v13**，工作台备份维持 **v4**（兼容 v1–v3），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
+> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v14**（旧 v13 幂等迁移），工作台备份维持 **v4**（兼容 v1–v4），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
 ## Linux x64 验收补充（已合入主线）
 
@@ -17,10 +17,10 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 
 - **100% Local-First + Electron 主进程单栈**：**TypeScript + `node:sqlite`（WAL）+ Electron `net.fetch`**，零 Python/uv 运行时依赖，零遥测，全量本地缓存与历史落盘本机，API Key 经 `safeStorage` 加密存储，兼容系统代理；`electron/release-config.ts` 已绑定 GitHub 更新通道 `https://github.com/Lucy77m/GlassNews`（默认 `Lucy77m/GlassNews` GitHub Releases，保留最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭，开发态停在 `dev` 不请求 GitHub API）。
 - **方案 B `4+1` 信息架构**：左侧 `220/56px` 导航为信息主区（① **实时热点** · 默认首页、② **平台与频道** 报摊/精读双态、③ **GitHub 开源**、④ **关注与收藏**）＋细线分隔可选增强区（⑤ **AI 研判台**，含 `多方研判` / `趋势推演` / `预测复盘`）。底栏呈现实时网络模式与信源健康状态。
-- **双网络模式**：先打稳 **`纯国内直连`**（默认）开箱 100% 可用，再叠加显式切换的 **`全球全源`**（自动点亮中外温差/双语对照）。默认源以实网只读探针锁表 [tests/fixtures/sources-probe.json](../tests/fixtures/sources-probe.json) 为准，不扩默认源池。
-- **亮色现代编辑大报 × 物理液态玻璃**：4 套矿石纸面、`44px` 无边框融合顶栏、双栏视图统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 仅作焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0。
+- **双网络模式与可选源包**：先打稳 **`纯国内直连`**（默认）开箱 100% 可用，再叠加显式切换的 **`全球全源`**（自动点亮中外温差/双语对照）。默认源以实网只读探针锁表 [tests/fixtures/sources-probe.json](../tests/fixtures/sources-probe.json) 为准，不扩默认源池；新增 4 套**默认全部关闭**的可选专业源包（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr`），任何新增源必须实网探针 100% 通过后再锁表。
+- **编辑大报、暖炭黑墨 × 物理液态玻璃**：4 套亮色矿石纸面 + 第 5 套可选出版级夜间纸面 **「暖炭黑墨（`charcoal-ink`）」**（默认仍为 `studio-white`，`followSystemDark` 默认关闭；永远严禁赛博霓虹与纯黑）、`44px` 无边框融合顶栏、双栏视图统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 仅作焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0（亮色与暖炭纸面均须成立）。
 - **MIT 协议开源保洁**：只整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 源码与登录墙违规爬虫；应用内原貌网页使用 `persist:reader-web` 独立沙箱分区。
-- **持久层**：SQLite **schema v13**，工作台备份 **v4**（兼容读取 v1–v3，绝不导出凭据、离线正文、会话或图片），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
+- **持久层**：SQLite **schema v14**（纯增量：`sources` 生命周期列、`source_rank_history`、`rule_matches`、`webhook_deliveries`），工作台备份 **v4**（兼容读取 v1–v4，绝不导出凭据、Webhook URL/Token/Secret、离线正文、会话或图片），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
 
 ## Stage R14 新增验收样板（`v0.1.1` 开发版）
 
@@ -31,6 +31,17 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 3. **原貌网页滚屏双语对照翻译 + 静音**：`persist:reader-web` `WebContentsView` 内通过隔离世界脚本实现视口优先、滚屏增量、纯 `textContent` 插入、可一键还原的双语对照；默认复用免 Key 多路免费直译并支持切到已配置 AI 精译；按 `(engine, model, targetLang, textHash)` 复用缓存、在途去重、导航/还原以 generation 取消；媒体播放可一键静音。
 4. **四语界面**：`zh-CN / en-US / ja-JP / ko-KR` 词典键集 100% 等价、`{placeholder}` 一致，可在设置热切并同步 `html lang`，全壳层/视图/设置/弹窗/通知/托盘/时间格式化均走四语；非中文界面处于「纯国内直连」仅展示可关闭切换引导条，不静默改网络模式；免费直译目标语言补全韩语 `ko`。
 5. **双通道本地零 Key MCP + CLI + Agent Skill**：纯 TypeScript 零新增重型依赖；Stdio MCP 与 `glassnews` CLI 可离线直读本机 SQLite v13 与清洗正文/免费直译；桌面端可选回环 HTTP（默认关闭、仅 `127.0.0.1`、常量时间 Bearer Token、拒绝跨域 `Origin`）开放 4 Resources + 19 工具（12 只读 / 5 写门控 / 2 AI 门控）；Token 仅经 `safeStorage` 存 `credentials.enc`；出口硬脱敏；随仓 `skills/glassnews-assistant/` 文档与代码同步校验并打包。
+
+## Stage R15 新增验收样板（`v0.1.1` 开发态完整版）
+
+在 R14 全部能力不退化的前提下，新增六条必须自动化可验证的能力底线：
+
+1. **热点生命周期与扩散雷达（SQLite v14）**：`sources` 生命周期列与 `source_rank_history` 落盘，连榜/离榜重置、`prev_rank` / `best_rank` / `rank_delta` 精准维护；零 AI 确定性徽章 `new / surging / evergreen`；跨平台扩散路径时间线（按平台首次出现排序、接力偏移、中外首发传导时差）与 24h 爆发热力榜（分时段矩阵 + 飙升/新上榜/跨平台/中外时差 4 榜）；实时热点内双态切换（`头版精读 65/35` ↔ `24h 爆发热力榜`）守住左侧 `4+1` 导航；内联 SVG 折线零重图库零 WebGL 绘制。
+2. **If-Then 规则引擎 + 动态智能频道 + 9 通道纯 HTTP Webhook**：多条件（all/any）7 动作、4 套内置模板、`rule_matches` 幂等副作用；`feishu / dingtalk / wecom / telegram / bark / ntfy / discord / slack / generic` 9 通道零新增依赖原生格式（含签名）；SSRF 协议白名单；单次同步合批摘要、`webhook_deliveries` 重启不重推、静默时段、速率限制与审计日志；凭据仅存 `safeStorage` 的 `webhook-secret:<channelId>`。
+3. **4 套可选专业源包**：`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr` 默认全部关闭，不改变默认 56 源；`hf_papers` 与 `polymarket` 只读公开 API 适配器；全部登记 `expectedDomains`；新增源先经实网 `pnpm probe:sources --json` 100% 通过后锁表。
+4. **暖炭黑墨第 5 套纸面**：`charcoal-ink` 出版级暖炭象牙墨古铜金（WCAG AA ≥ 4.5:1，无纯黑无霓虹）、烟熏矿石玻璃光学、窗口底色与 `prefers-color-scheme` 跟随系统热切（`followSystemDark` 默认关闭）；亮色 4 套零退化且双纸面 WebGL2 宿主 `≤ 8`、静止/移鼠绘制 0。
+5. **四语全视图收口**：`zh-CN / en-US / ja-JP / ko-KR` 模块化强类型词典；活跃桌面视图/阅读器/弹窗/设置/主进程托盘菜单通知全量四语；`pnpm verify:i18n` 校验键集等价、无空串、`{placeholder}` 一致、非中文词典无漏译简体中文且静态扫描活跃桌面 TSX 核心 UI 0 漏译告警。
+6. **MCP / CLI / Skill 扩展**：25 Tools / 4 Resources；5 个只读工具（`get_topic_timeline` / `get_burst_radar` / `list_rules` / `list_source_packs` / `list_webhook_channels`）+ 1 个独立门控外发工具 `send_webhook_digest`（`agentApi.allowWebhookPush` 默认 `false`、仅已配置启用 `channelId`、无 URL 字段、强制审计与出口脱敏）；`SKILL.md` 强制外发前向用户展示渠道名与正文并获确认。
 
 ## 核心验收样板（零配置桌面闭环）
 
@@ -47,19 +58,19 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 1. **禁止 AI 凌驾于免费实时热点之上**：严禁要求用户填写 API Key 或安装 Ollama 才能获取热点、分类、聚题或阅读正文；严禁把侧栏/主操作区做成以 AI 推演为主、看新闻为辅。
 2. **禁止假开关、生产假数据与伪刷新**：前端不得展示后端未实现的平台开关；生产首次启动或拉取失败不得静默用写死 Mock 假新闻冒充实时热点，不得保留「模拟拉取更新」按钮。
 3. **禁止 GPL/AGPL 源码污染、登录墙侵入式爬虫与沙箱凭据串用**：严禁拷入 `MiroFish`、`BettaFish`、`TrendRadar`、`Folo`、`RSSHub` 源码，严禁引入 `NanmiCoder/MediaCrawler` 或绕过微博/X 登录墙的爬虫；`WebContentsView` 必须 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`、`webSecurity: true` 且绑定 `persist:reader-web`，分区 Cookie 不得被后台采集器读取。
-4. **禁止暗黑赛博风与暗黑模式**：v1 明确亮色现代编辑大报，不做黑底霓虹与主题切换。
+4. **禁止暗黑赛博风与纯黑暗黑**：默认仍为亮色现代编辑大报；唯一允许的夜间纸面是克制出版级「暖炭黑墨（`charcoal-ink`）」（默认关闭、不发光、不霓虹、不使用纯 `#000000`）；严禁黑底霓虹、发光边框、赛博金融屏与额外暗黑主题。
 5. **禁止滥用 WebGL 折射与不安全富文本注入**：滚动新闻卡/列表不得套大量 WebGL2 玻璃；外部图片必须经本地代理转发；本地正文只渲染受控结构化 `ArticleBlock[]`，严禁未清洗 HTML 注入。
 6. **禁止无出处 AI 瞎编与隐私外传**：现实事实锚点必须绑定真实 `SourceItem` ID 与可点原文 URL；合成内容必须显式标记「模拟推演 · 非真实发言」；严禁强制登录、云端托管、遥测或未经触发外传密钥/本地数据；备份 v4 不得包含密钥、密码、Cookie、离线正文或图片。
 7. **禁止放宽性能/行数门禁**：`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 0 次 WebGL2 绘制、`plans/` 顶层严格 2 份、`src/mobile/` 零改动、核心大文件行数上限与 React Doctor 0 错误不可删减或放宽断言。
 8. **禁止 R14 越界与本末倒置**：单源代理切换严禁对 HTTP 4xx/5xx 或空解析结果重试换通路，严禁改写用户已保存路由设置；双语翻译严禁放宽 `persist:reader-web` 沙箱、严禁 `innerHTML` 注入译文、严禁默认走付费 AI；Agent/MCP 严禁默认开启回环服务、严禁监听 `0.0.0.0`、严禁把 Token/密钥/Cookie 写进 `settings.json`、日志、备份 v4 或工具输出；严禁在 Stage R14 执行 `git push` / `git tag` / Release 发布，严禁写入本机私密路径，严禁改动未跟踪文件 `docs/assets/social-preview.miora`。
-9. **R15 范围不进本阶段**：热点生命周期/扩散轨迹、暖炭黑墨夜间纸面、专业源包、规则引擎与多渠道 Webhook 仅登记排队，不在 R14 实现或留空壳开关。
+9. **R15 安全与范围红线**：Webhook URL/Token/Secret/Auth Header 仅存 `safeStorage`（`webhook-secret:<channelId>`），绝不写 `settings.json`、SQLite、备份 v4、日志或 MCP 输出；`listCredentialSummaries()` 跳过 `local-agent-token` 与 `webhook-secret:*`，`clearAllCredentials()` 不误删二者；Webhook URL 仅允许 `https://` 与显式本机 loopback，硬拒绝 `file:`/`javascript:`/`data:`/`169.254.169.254`/`0.0.0.0` 等；`send_webhook_digest` 禁止任意 URL 且受 `agentApi.allowWebhookPush`（默认 `false`）门控；可选源包默认全关且先实网探针后锁表；严禁为 R16 排队项（长期趋势库/看板、协作、移动端重启、云同步）抢跑或留空壳开关。
 
 ## 验收底线（v0.1.1 开发态）
 
-- **静态与单测**：`pnpm typecheck`、`pnpm test`、`pnpm build` 全绿；新增行为必须有自动化回归。
-- **桌面实窗**：`verify:desktop`、`verify:r7`、`verify:r9`、`verify:r10`、`verify:r11` 顺序通过（实窗脚本不得并发），双尺寸五视图+推演活跃宿主 `≤ 8`、稳定后静止与非玻璃区移鼠绘制 = 0、无控制台/页面错误与横向溢出。
-- **信源**：`pnpm probe:sources --json` 实网只读通过；调整默认源必须先探针后锁表。
+- **静态与单测**：`pnpm typecheck`、`pnpm test`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm build` 全绿；新增行为必须有自动化回归。
+- **桌面实窗**：`verify:desktop`（含亮色与暖炭纸面光学抽检）、`verify:r7`、`verify:r9`、`verify:r10`、`verify:r11` 顺序通过（实窗脚本不得并发），双纸面双尺寸五视图+推演活跃宿主 `≤ 8`、稳定后静止与非玻璃区移鼠绘制 = 0、无控制台/页面错误与横向溢出。
+- **信源**：`pnpm probe:sources --json` 实网只读通过（含 4 套可选源包）；调整默认源或新增源包必须先探针后锁表。
 - **代码健康**：`react-doctor@0.9.23` 活跃桌面端 0 错误；非错误风格告警不阻塞 `v0.1.1-dev`（转入后续跟踪）。
-- **持久层 / 打包**：SQLite v13 迁移与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出唯一产物至 `release/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable` 通过；Linux AppImage/deb 打包产物与资源校验通过；`pnpm verify:skill-sync` 通过、`pnpm package:skill` 产出 `release/glassnews-skill-0.1.1.zip`。
+- **持久层 / 打包**：SQLite v14（v13 幂等迁移）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出唯一产物至 `release/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable`（SQLite 14）通过；Linux AppImage/deb 打包产物与资源校验通过；`pnpm verify:skill-sync` 通过、`pnpm package:skill` 产出 `release/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release` 未知许可证 0。
 - **仓库卫生**：全仓 Markdown 相对链接 0 死链；`plans/` 顶层严格 2 份；`sweep-workbench.ps1` 0 告警；`git diff -- src/mobile/` 为空；不推远端、不建 Tag、不发布 Release、不在本机执行系统级 NSIS 安装；未跟踪文件 `docs/assets/social-preview.miora` 保持原样。
-- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键或出现 `{placeholder}` 不一致。
+- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址。

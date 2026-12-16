@@ -15,6 +15,7 @@ flowchart LR
     R11 --> R12["R12（已完成）\n发版前收尾、Windows 图标根治、\n全仓清理、文档与开源门面"]
     R12 --> R13["R13（已收口）\nv0.1.0 开源公开：GitHub 仓库、\nRelease 与 5 个 Windows 资产"]
     R13 --> R14["R14（本地开发完成 · 暂不发布）\n三端跨平台 / 四语 i18n /\n原貌双语 / MCP+CLI+Skill / 路由体检"]
+    R14 --> R15["R15（施工中 · 暂不发布）\nSQLite v14 生命周期与爆发热力榜 /\n规则与 9 通道推送 / 可选源包 /\n暖炭黑墨 / 四语收口 / MCP 25 工具"]
 ```
 
 ## 已收口阶段（R0–R12 计划）
@@ -65,9 +66,18 @@ flowchart LR
 - macOS 原生菜单与 dmg 配置、三端非发布 CI 矩阵、SignPath 草稿与 Scoop/Homebrew/Winget 模板；
 - 实测记录见 [plans/CURRENT.md](../plans/CURRENT.md)。未验证项：真实 macOS 实体机运行、Linux 实机桌面/GPU、Windows 代码签名流程。
 
-## Stage R15 排队项（尚未开工）
+## Stage R15 · `v0.1.1` 本地开发态完整体（施工中，暂不发布）
 
-- 热点生命周期 / 扩散轨迹；
-- 暖炭黑墨夜间纸面；
-- 专业源包；
-- 规则引擎与多渠道 Webhook。
+- SQLite 纯增量升级至 **schema v14**（旧 v13 幂等迁移），备份保持 v4；热点生命周期（连榜/离榜重置、`rank_delta`、确定性徽章）、跨平台扩散路径时间线与 24h 爆发热力榜（实时热点顶栏双态切换，守住 `4+1` 导航）；
+- If-Then 规则引擎 + 动态智能频道 + 9 通道零依赖纯 HTTP Webhook（`safeStorage` 凭据隔离、SSRF 护栏、合批、去重、静默时段、速率限制与审计）；
+- 4 套默认关闭的可选专业源包（先实网探针后锁表，默认 56 源不变）；
+- 第 5 套出版级暖炭黑墨夜间纸面（`charcoal-ink`）+ 可选跟随系统深浅色（默认关闭，严禁赛博霓虹）；
+- 四语（中/英/日/韩）全视图彻底收口 + `pnpm verify:i18n` 静态漏译门禁；
+- MCP / CLI / Agent Skill 扩展至 25 Tools / 4 Resources（5 只读 + `allowWebhookPush` 独立门控的 `send_webhook_digest`）；
+- 实测记录与门禁结果见 [plans/CURRENT.md](../plans/CURRENT.md)。**零发布保护**：不 push、不打 tag、不建 Release。
+
+## Stage R16 排队项（尚未开工）
+
+- 热点长期趋势库与自定义看板；
+- 多用户协作与云同步；
+- 移动端重启（`src/mobile/` 在 R15 仍严格冻结）。

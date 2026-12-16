@@ -1,7 +1,7 @@
 # 系统架构、Electron 单栈与数据契约（System Architecture · v0.1.1 开发态）
 
-> 更新日期：2026-12-16（Stage R14 本地开发完成，暂不发布）  
-> 本文档定义 GlassNews 的 **Zero-AI First + 100% Local-First** 技术架构、Electron 主进程单栈、SQLite v13 契约、双网络模式与可选 BYOK 路由边界。
+> 更新日期：2026-12-16（Stage R15 施工中，暂不发布）  
+> 本文档定义 GlassNews 的 **Zero-AI First + 100% Local-First** 技术架构、Electron 主进程单栈、SQLite v14 契约、双网络模式与可选 BYOK 路由边界。
 
 ---
 
@@ -33,7 +33,7 @@ flowchart TD
     end
 
     subgraph Store["Layer 4 · 本地持久化"]
-        SQL["userData/glassnews.db (SQLite WAL · schema v13)"]
+        SQL["userData/glassnews.db (SQLite WAL · schema v14)"]
         FILES["settings.json / credentials.enc / workspace / offline-media / backups"]
     end
 
@@ -66,15 +66,16 @@ flowchart TD
 
 ---
 
-## 4. SQLite v13 数据契约
+## 4. SQLite v14 数据契约
 
 - **核心新闻**：`sources`（来源、分类、AI 标签、热度、`source_label`、`network_tier`、`culture_tags_json`）、`topics`（专题、摘要、分类、`is_ai_related`、`ai_tags_json`、`has_debate`、`has_swarm`）、`topic_sources`、`topic_snapshots`、`topic_changes`、`article_cache`。
 - **采集与健康**：`feeds`、`feed_sources`（独立订阅归属）、`current_board`（最近成功榜单）、`source_adapters_state`（遥测/条件请求验证值/冷却）。
 - **逐出保护与身份**：`workspace_state`（追踪/置顶/收藏/胶囊等）、`manual_save` 与 `manual` 兼容保护、`topic_identity_map`（主进程分配身份，歧义人工处理）、`briefing_article_refs`（晨报自动缓存引用）。
 - **检索与队列**：`search_index_docs` + FTS5 `trigram`、`index_pending`（触发器事务记录变动，查询前补齐）。
 - **推演与访谈**：`swarm_runs`（`payload_json` 含 seed/timeline/steps/brief/predictions/fork；`parent_run_id`、启动自愈、历史上限）、`swarm_interviews`（按 `(run_id, cohort_id)` 存储）、`interview_failed_usage`（失败/越界 Token 用量，用于回读与透明计费）。
-- **保留期与备份**：自动离线内容至少 90 天且受最后一份关联晨报保护；用户主动固定/批注/历史归属优先。
-- **备份 v4**：单文件 JSON，保留工作台、新闻证据、来源、引用、推演父子与访谈；读取兼容 v1–v3；绝不包含密钥、Cookie、`persist:reader-web` 会话、离线正文或图片；恢复前刷写队列、预检、确认并写 `.bak` 回滚副本。
+- **R15 生命周期与自动化（v14 纯增量）**：`sources` 新增 `first_seen_at / last_seen_at / consecutive_runs / best_rank / prev_rank / rank_delta` 生命周期列；新表 `source_rank_history`（单源排名观测，按 `source_id` 最多保留最近 96 条）、`rule_matches`（`(rule_id, entity_kind, entity_id)` 幂等命中）、`webhook_deliveries`（去重键与投递审计）；旧 v13 库通过 `ensureColumn` + `CREATE TABLE IF NOT EXISTS` 幂等升级并回填存量行，`schema_meta.version = '14'`。
+- **保留期与备份**：自动离线内容至少 90 天且受最后一份关联晨报保护；用户主动固定/批注/历史归属优先。`retentionDays` 同步清理超期排名历史、规则命中与投递日志（投递日志至少保留最近 500 条 / 30 天）。
+- **备份 v4**：单文件 JSON，保留工作台、新闻证据、来源、引用、推演父子与访谈；读取兼容 v1–v4；绝不包含密钥、Webhook URL/Token/Secret、Cookie、`persist:reader-web` 会话、离线正文或图片（导出时 `hasSecretConfigured` 强制 `false`）；恢复前刷写队列、预检、确认并写 `.bak` 回滚副本。
 
 ---
 
@@ -147,4 +148,36 @@ flowchart TD
 
 ### 8.6 持久层零破坏兼容
 
-- SQLite 维持 schema **v13**、备份 **v4**；新增配置仅以可选字段加入 `SettingsV1`（`sources.sourceProxyModes`、`appearance.language`、`agentApi`），旧 `settings.json` 与备份导入自动补默认值。
+- R14 新增配置仅以可选字段加入 `SettingsV1`（`sources.sourceProxyModes`、`appearance.language`、`agentApi`），旧 `settings.json` 与备份导入自动补默认值。SQLite 在 R14 期间保持 v13、备份 v4；R15 起 SQLite 纯增量升级至 **v14**，备份继续 v4。
+
+---
+
+## 9. R15 架构增补（`0.1.1` 开发态）
+
+### 9.1 生命周期与扩散雷达（`src/contracts/lifecycle.ts` / `electron/backend/lifecycle.ts`）
+
+- 同步事务批在写入 `current_board` 前读取上一轮在榜集合，维护 `consecutive_runs`（离榜重登重置为 1）、`prev_rank`、`rank_delta = prev - current`（上升为正）、`best_rank`、`first_seen_at`、`last_seen_at`；`source_rank_history` 仅在排名变化或距上次观测 ≥ 10 分钟时写入并裁剪为每源 96 条。
+- 零 AI 确定性徽章：`new`（首次发现 ≤ 120 分钟或首轮 ≤ 180 分钟）、`surging`（`rankDelta ≥ 5` 或 2h 内新增 ≥ 2 平台）、`evergreen`（`consecutiveRuns ≥ 6`）。
+- `backend:topic-timeline` 返回跨平台扩散跳跃序列（按平台首次出现时间排序、接力偏移分钟、中外首发传导时差）与各源排名折线；`backend:burst-radar` 返回 24h 分时段热力矩阵与飙升/新上榜/跨平台/中外时差 4 榜。实时热点内以双态切换呈现，不增加左侧导航条目。
+
+### 9.2 规则引擎与 9 通道 Webhook（`src/contracts/automation.ts` / `electron/backend/rule-engine.ts` / `webhook-formatters.ts` / `webhook-dispatcher.ts`）
+
+- `SettingsV1.automation?: AutomationSettings` 仅存非敏元数据（规则、渠道类型/名称/触发/静默时段/选项）；Webhook URL、签名密钥、Auth Header 仅经 `safeStorage` 存 `credentials.enc` 键 `webhook-secret:<channelId>`。
+- 规则条件支持 `matchMode: 'all' | 'any'` 与关键词/排除词/平台/分类/最低热度/跨平台数/温差/生命周期状态；动作含动态智能频道（可钉侧栏）、置顶加亮、静默屏蔽、自动收藏、自动离线正文（守卫 `offlineMediaLimitMb`）、桌面提醒、Webhook 推送；`rule_matches` 幂等落盘并对新命中触发副作用。
+- 9 通道原生负载零依赖（`node:crypto`）：飞书卡片/HMAC、钉钉 Markdown/HMAC、企业微信 Markdown、Telegram HTML 转义、Bark、ntfy Headers、Discord Embeds、Slack Blocks、通用 JSON + `X-GlassNews-Signature-256`。
+- `validateWebhookEndpointUrl` 仅放行 `https://` 与显式本机 `http://127.0.0.1 / localhost / [::1]`，硬拒绝 `file:`/`javascript:`/`data:`/`169.254.169.254`/`0.0.0.0` 等；`webhook_deliveries` 持久化去重（重启不重推）、静默时段、单渠道冷却（≥ 30s）、12s 超时传输错误最多重试 1 次；所有输出与错误经 `redaction.ts` 脱敏。
+
+### 9.3 可选专业源包（`src/contracts/source-packs.ts`）
+
+- 4 套默认关闭源包：`ai-research`（arXiv cs.AI/cs.CL/cs.LG + `hf_papers`）、`macro-markets`（`polymarket` + 美联储/SEC/ECB 官方 RSS）、`dev-security`（Lobsters/Cloudflare Blog/CISA）、`east-asia-jp-kr`（Hatena IT/NHK/GeekNews）；`hf_papers` 与 `polymarket` 为只读公开 API 适配器并登记 `expectedDomains`（`huggingface.co` / `polymarket.com`）。
+- `SettingsV1.sources.{enabledSourcePacks, disabledPackSources}` 可选字段；默认 56 源开箱集不变；`probe:sources` 覆盖全部源包，先实网全绿再锁表。
+
+### 9.4 暖炭黑墨纸面与跟随系统（`src/styles/palette.ts` / `globals.css` / `desktop-ipc.ts`）
+
+- 第 5 套纸面 `charcoal-ink`（`isDark: true`，暖炭底 `#131312` / 纸面 `#1E1D1A` / 象牙墨字 `#ECE8E0` / 古铜金 `#C99E61`，WCAG AA ≥ 4.5:1）；`getLightGlassCardOptics` / `getExportLightOptics` 按主题返回烟熏矿石玻璃参数。
+- `SettingsV1.appearance.{followSystemDark?, preferredLightTheme?}` 可选默认 `false` / `studio-white`；`desktop:sync-window-theme` 同步窗口 `setBackgroundColor` 与 `nativeTheme.themeSource`；渲染层监听 `prefers-color-scheme` 热切 `data-paper` 与 `<html class="dark">`；`globals.css` 浅色 inset 阴影统一为 `--inset-highlight` / `--inset-shadow` token。
+
+### 9.5 四语全视图与 Agent/MCP 扩展
+
+- 四语词典按域拆分（`common / pulse / channels / watchlist / github / aiDesk / settings / modals`），`zh-CN` 仍为键名单一事实源；`scripts/check-i18n-coverage.mjs`（`pnpm verify:i18n`）静态校验词典与活跃桌面 TSX 0 漏译。
+- `McpAccessLevel` 扩展 `'webhook'`；`AgentApiSettings.allowWebhookPush?: boolean`（默认 `false`）；`tools-registry.ts` 扩展至 25 Tools / 4 Resources；`send_webhook_digest` 禁止 URL 参数、仅限已配置启用 `channelId`、强制速率限制与 `webhook_deliveries` 审计。
