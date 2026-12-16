@@ -229,7 +229,7 @@ export function OpticsDiagnosticsSection({
                     })
                   }}
                 >
-                  前往下载页
+                  {updater.state.manualOnly ? '前往对应发布页' : '前往下载页'}
                 </EditorialButton>
               )}
           </div>
@@ -237,35 +237,37 @@ export function OpticsDiagnosticsSection({
 
         {updater.state.configured && (
           <>
-            <SettingRow
-              label="启动时自动检查更新"
-              description="应用启动 15 秒后在后台静默检查一次新版本，不会打断当前阅读。"
-              modified={settings.updates.autoCheckOnStartup !== DEFAULT_SETTINGS.updates.autoCheckOnStartup}
-              onReset={() =>
-                updateSettings((prev) => ({
-                  ...prev,
-                  updates: {
-                    ...prev.updates,
-                    autoCheckOnStartup: DEFAULT_SETTINGS.updates.autoCheckOnStartup,
-                  },
-                }))
-              }
-            >
-              <SegmentedControl
-                ariaLabel="启动时自动检查更新"
-                value={settings.updates.autoCheckOnStartup ? 'on' : 'off'}
-                onChange={(next) =>
+            {!updater.state.manualOnly && (
+              <SettingRow
+                label="启动时自动检查更新"
+                description="应用启动 15 秒后在后台静默检查一次新版本，不会打断当前阅读。"
+                modified={settings.updates.autoCheckOnStartup !== DEFAULT_SETTINGS.updates.autoCheckOnStartup}
+                onReset={() =>
                   updateSettings((prev) => ({
                     ...prev,
-                    updates: { ...prev.updates, autoCheckOnStartup: next === 'on' },
+                    updates: {
+                      ...prev.updates,
+                      autoCheckOnStartup: DEFAULT_SETTINGS.updates.autoCheckOnStartup,
+                    },
                   }))
                 }
-                options={[
-                  { value: 'off', label: '关闭' },
-                  { value: 'on', label: '开启' },
-                ]}
-              />
-            </SettingRow>
+              >
+                <SegmentedControl
+                  ariaLabel="启动时自动检查更新"
+                  value={settings.updates.autoCheckOnStartup ? 'on' : 'off'}
+                  onChange={(next) =>
+                    updateSettings((prev) => ({
+                      ...prev,
+                      updates: { ...prev.updates, autoCheckOnStartup: next === 'on' },
+                    }))
+                  }
+                  options={[
+                    { value: 'off', label: '关闭' },
+                    { value: 'on', label: '开启' },
+                  ]}
+                />
+              </SettingRow>
+            )}
 
             <SettingRow
               label="接收预览版更新"
