@@ -3,6 +3,7 @@ export const PAPER_THEME_IDS = [
   'ivory-carbon',
   'newsprint-burgundy',
   'stone-pine',
+  'charcoal-ink',
 ] as const
 
 export type PaperThemeId = (typeof PAPER_THEME_IDS)[number]
@@ -71,6 +72,8 @@ export type PaperThemeSpec = {
   label: string
   inkLabel: string
   description: string
+  /** 是否为出版级夜间纸面（仅 charcoal-ink 为 true，默认仍为亮色纸面）。 */
+  isDark: boolean
   palette: PaperPalette
 }
 
@@ -80,6 +83,7 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
     label: '素白画廊',
     inkLabel: '瑞士蓝',
     description: '纯白画廊纸面 · 瑞士蓝',
+    isDark: false,
     palette: {
       canvas: '#F3F4F6',
       paper: '#FAFAFB',
@@ -129,6 +133,7 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
     label: '精装书页',
     inkLabel: '纯碳墨',
     description: '微暖精装书页 · 纯碳墨',
+    isDark: false,
     palette: {
       canvas: '#F2EFE9',
       paper: '#F8F6F0',
@@ -178,6 +183,7 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
     label: '财经新闻纸',
     inkLabel: '勃艮第',
     description: '轻暖新闻纸面 · 勃艮第墨',
+    isDark: false,
     palette: {
       canvas: '#F3EAE1',
       paper: '#F9F2EA',
@@ -227,6 +233,7 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
     label: '建筑石纸',
     inkLabel: '深松墨',
     description: '中性浅石灰纸 · 深松墨',
+    isDark: false,
     palette: {
       canvas: '#EDEFEC',
       paper: '#F5F7F5',
@@ -271,6 +278,56 @@ export const PAPER_THEMES: readonly PaperThemeSpec[] = [
       accentFadeFill: 'rgba(27, 92, 65, 0.12)',
     },
   },
+  {
+    id: 'charcoal-ink',
+    label: '暖炭黑墨',
+    inkLabel: '象牙墨 · 古铜金',
+    description: '出版级暖炭夜间纸面 · 象牙墨与古铜金（无纯黑、无霓虹）',
+    isDark: true,
+    palette: {
+      canvas: '#131312',
+      paper: '#171614',
+      sheet: '#1E1D1A',
+      sidebar: '#131312',
+      surface: '#242320',
+      surfaceTint: '#1B1A18',
+      surfaceSubtle: '#2C2A26',
+      surfaceElevated: 'rgba(36, 35, 32, 0.92)',
+      surfaceGlassPill: 'rgba(38, 37, 34, 0.86)',
+      surfaceGlassPillHover: 'rgba(48, 46, 42, 0.96)',
+      ink: '#ECE8E0',
+      inkMuted: '#B8B2A7',
+      inkSubtle: '#918B80',
+      accent: '#C99E61',
+      accentHover: '#D8B074',
+      accentSoft: '#2E281F',
+      accentSoftHover: '#393124',
+      accentTint: 'rgba(201, 158, 97, 0.12)',
+      accentBorder: 'rgba(201, 158, 97, 0.36)',
+      accentSelection: 'rgba(201, 158, 97, 0.22)',
+      accentGlow: 'rgba(201, 158, 97, 0.16)',
+      accentFocusRing: 'rgba(201, 158, 97, 0.24)',
+      focusRing: '#C99E61',
+      vermilion: '#E06D5E',
+      vermilionHover: '#EF8374',
+      vermilionSoft: '#3A211D',
+      vermilionBorder: 'rgba(224, 109, 94, 0.34)',
+      pine: '#5EB085',
+      pineSoft: '#1B2C24',
+      pineBorder: 'rgba(94, 176, 133, 0.32)',
+      amber: '#DFA84E',
+      amberSoft: '#33281A',
+      amberBorder: 'rgba(223, 168, 78, 0.32)',
+      ruleStrong: 'rgba(236, 232, 224, 0.18)',
+      rule: 'rgba(236, 232, 224, 0.11)',
+      ruleSubtle: 'rgba(236, 232, 224, 0.07)',
+      ruleDivider: 'rgba(236, 232, 224, 0.13)',
+      inputBorder: 'rgba(236, 232, 224, 0.24)',
+      trackWell: 'rgba(236, 232, 224, 0.08)',
+      segmentTrack: 'rgba(236, 232, 224, 0.06)',
+      accentFadeFill: 'rgba(201, 158, 97, 0.14)',
+    },
+  },
 ] as const
 
 export const PAPER_THEME_MAP: Record<PaperThemeId, PaperThemeSpec> = {
@@ -278,6 +335,7 @@ export const PAPER_THEME_MAP: Record<PaperThemeId, PaperThemeSpec> = {
   'ivory-carbon': PAPER_THEMES[1],
   'newsprint-burgundy': PAPER_THEMES[2],
   'stone-pine': PAPER_THEMES[3],
+  'charcoal-ink': PAPER_THEMES[4],
 }
 
 export function getPaperTheme(id?: PaperThemeId | string): PaperThemeSpec {
@@ -291,7 +349,26 @@ export function getPaperPalette(id?: PaperThemeId | string): PaperPalette {
 export const PALETTE = PAPER_THEME_MAP['studio-white'].palette
 
 export function getLightGlassCardOptics(paperTheme?: PaperThemeId) {
-  const palette = getPaperPalette(paperTheme)
+  const spec = getPaperTheme(paperTheme)
+  const palette = spec.palette
+  if (spec.isDark) {
+    return {
+      tintColor: palette.surface,
+      borderColor: palette.ink,
+      borderAlpha: 0.13,
+      borderWidth: 1,
+      outlineColor: palette.ink,
+      outlineAlpha: 0.05,
+      dark: {
+        tintColor: palette.surface,
+        tint: 0.86,
+        borderColor: palette.ink,
+        borderAlpha: 0.13,
+        outlineColor: palette.ink,
+        outlineAlpha: 0.05,
+      },
+    }
+  }
   return {
     tintColor: palette.surface,
     borderColor: palette.ink,
@@ -311,7 +388,26 @@ export function getLightGlassCardOptics(paperTheme?: PaperThemeId) {
 }
 
 export function getExportLightOptics(paperTheme?: PaperThemeId) {
-  const palette = getPaperPalette(paperTheme)
+  const spec = getPaperTheme(paperTheme)
+  const palette = spec.palette
+  if (spec.isDark) {
+    return {
+      tintColor: palette.surface,
+      borderColor: palette.ink,
+      borderAlpha: 0.13,
+      borderWidth: 1,
+      outlineColor: palette.ink,
+      outlineAlpha: 0.05,
+      dark: {
+        tintColor: palette.surface,
+        tint: 0.9,
+        borderColor: palette.ink,
+        borderAlpha: 0.13,
+        outlineColor: palette.ink,
+        outlineAlpha: 0.05,
+      },
+    }
+  }
   return {
     tintColor: palette.surface,
     borderColor: palette.ink,

@@ -1,4 +1,4 @@
-import { getPaperPalette } from '@/styles/palette'
+import { getPaperPalette, getPaperTheme, PAPER_THEME_IDS, type PaperThemeId } from '@/styles/palette'
 import type { DesktopSettingsV1 as SettingsV1 } from './schema'
 import { resolveUiLocale } from '@/i18n/types'
 import { detectSystemLocale, htmlLangForLocale } from '@/i18n'
@@ -7,6 +7,10 @@ export type DocumentLike = {
   documentElement: {
     dataset: Record<string, string | undefined>
     lang?: string
+    classList?: {
+      toggle: (name: string, force?: boolean) => void
+      contains?: (name: string) => boolean
+    }
     style: {
       getPropertyValue?: (name: string) => string
       setProperty: (name: string, value: string) => void
@@ -14,15 +18,44 @@ export type DocumentLike = {
   }
 }
 
+export function detectSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches === true
+  } catch {
+    return false
+  }
+}
+
+/** 根据 followSystemDark / preferredLightTheme 计算当前生效纸面。 */
+export function resolveEffectivePaperTheme(
+  settings: Pick<SettingsV1, 'appearance'>,
+  prefersDark: boolean = detectSystemPrefersDark(),
+): PaperThemeId {
+  const appearance = settings.appearance
+  if (appearance.followSystemDark === true) {
+    if (prefersDark) return 'charcoal-ink'
+    const preferred = appearance.preferredLightTheme
+    if (preferred && (PAPER_THEME_IDS as readonly string[]).includes(preferred)) {
+      return preferred
+    }
+    return appearance.paperTheme === 'charcoal-ink' ? 'studio-white' : appearance.paperTheme
+  }
+  return appearance.paperTheme
+}
+
 export function applySettingsToDocument(
   settings: SettingsV1,
   doc: DocumentLike | undefined = typeof document !== 'undefined' ? document : undefined,
+  options?: { prefersDark?: boolean },
 ): void {
   if (!doc) return
   const root = doc.documentElement
   const preference = settings.appearance.language
   const locale = resolveUiLocale(preference, detectSystemLocale())
-  const paperTheme = settings.appearance.paperTheme
+  const prefersDark = options?.prefersDark ?? detectSystemPrefersDark()
+  const paperTheme = resolveEffectivePaperTheme(settings, prefersDark)
+  const dark = getPaperTheme(paperTheme).isDark
   const dataset = {
     paper: paperTheme,
     fontSans: settings.appearance.sansFont,
@@ -34,6 +67,7 @@ export function applySettingsToDocument(
   for (const [name, value] of Object.entries(dataset)) {
     if (root.dataset[name] !== value) root.dataset[name] = value
   }
+  if (root.classList?.toggle) root.classList.toggle('dark', dark)
   const htmlLang = htmlLangForLocale(locale)
   if (root.lang !== htmlLang) root.lang = htmlLang
   const styles = {
@@ -51,6 +85,7 @@ export function applyPreviewAppearance(
   base: SettingsV1,
   override: Partial<SettingsV1['appearance']>,
   doc: DocumentLike | undefined = typeof document !== 'undefined' ? document : undefined,
+  options?: { prefersDark?: boolean },
 ): void {
   applySettingsToDocument(
     {
@@ -61,5 +96,6 @@ export function applyPreviewAppearance(
       },
     },
     doc,
+    options,
   )
 }

@@ -12,6 +12,7 @@ import { GitHubSidebarNav } from '@/views/github/GitHubSidebarNav'
 import { useDesktopWorkspace } from './hooks/useDesktopWorkspace'
 import { submitStandaloneCapture } from '@/lib/capture-standalone'
 import { ActiveViewRouter } from './components/ActiveViewRouter'
+import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { WorkspaceModals } from './components/WorkspaceModals'
 
 export type { ToastPayload } from '@/lib/toast-store'
@@ -262,7 +263,7 @@ function CaptureWindowApp() {
   return (
     <CaptureWindowView
       captureShortcutLabel={captureShortcutLabel}
-      paperTheme={settings.appearance.paperTheme}
+      paperTheme={resolveEffectivePaperTheme(settings)}
       targetLang={settings.translation.targetLang}
       translationEngineReady={translationEngineReady}
       clusters={effectiveClusters}

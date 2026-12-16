@@ -94,6 +94,8 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
   automation: { rules: [], webhooks: [] },
   appearance: {
     language: 'system',
+    followSystemDark: false,
+    preferredLightTheme: 'studio-white',
     paperTheme: 'studio-white',
     sansFont: 'inter',
     serifFont: 'same-as-sans',
@@ -642,6 +644,11 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
     automation,
     appearance: {
       language: isLanguagePreference(app.language) ? app.language : DEFAULT_SETTINGS.appearance.language,
+      followSystemDark: app.followSystemDark === true,
+      preferredLightTheme: (() => {
+        const resolved = resolvePaperThemeId(app.preferredLightTheme)
+        return resolved === 'charcoal-ink' ? 'studio-white' : resolved
+      })(),
       paperTheme: resolvePaperThemeId(app.paperTheme),
       sansFont: pickOne(app.sansFont, ['inter', 'system-sans'] as const, DEFAULT_SETTINGS.appearance.sansFont),
       serifFont: pickOne(

@@ -39,6 +39,11 @@
   --shadow-card: 0 1px 2px rgba(17, 18, 20, 0.04);
   --shadow-sheet: 0 1px 2px rgba(17, 18, 20, 0.035), 0 6px 20px rgba(17, 18, 20, 0.035);
   --shadow-popover: 0 10px 30px rgba(17, 18, 20, 0.12), 0 1px 3px rgba(17, 18, 20, 0.06);
+  --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --inset-highlight-strong: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --inset-highlight-soft: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --inset-highlight-tab: inset 0 1px 0 rgb(255 255 255 / 0.75);
+  --inset-shadow: inset 0 1px 2px rgba(17, 18, 20, 0.025);
 
   --accent: #1b54c6;
   --accent-hover: #1544a3;
@@ -233,6 +238,67 @@ html[data-paper='stone-pine'] {
   --amber: #85520d;
   --amber-soft: #f8f0e1;
   --amber-border: rgba(133, 82, 13, 0.28);
+}
+
+html[data-paper='charcoal-ink'] {
+  color-scheme: dark;
+  --canvas: #131312;
+  --paper: #171614;
+  --sheet: #1e1d1a;
+  --sidebar: #131312;
+  --surface: #242320;
+  --surface-tint: #1b1a18;
+  --surface-subtle: #2c2a26;
+  --surface-elevated: rgba(36, 35, 32, 0.92);
+  --surface-glass-pill: rgba(38, 37, 34, 0.86);
+  --surface-glass-pill-hover: rgba(48, 46, 42, 0.96);
+  --glass-surface: #1e1d1a;
+
+  --ink: #ece8e0;
+  --ink-muted: #b8b2a7;
+  --ink-subtle: #918b80;
+
+  --rule-subtle: rgba(236, 232, 224, 0.07);
+  --rule: rgba(236, 232, 224, 0.11);
+  --rule-strong: rgba(236, 232, 224, 0.18);
+  --input-border: rgba(236, 232, 224, 0.24);
+  --track-well: rgba(236, 232, 224, 0.08);
+  --scrim: rgba(0, 0, 0, 0.56);
+  --segment-track: rgba(236, 232, 224, 0.06);
+  --segment-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(236, 232, 224, 0.06);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.32);
+  --shadow-popover: 0 10px 30px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --inset-highlight: inset 0 1px 0 rgba(236, 232, 224, 0.06);
+  --inset-highlight-strong: inset 0 1px 0 rgba(236, 232, 224, 0.08);
+  --inset-highlight-soft: inset 0 1px 0 rgba(236, 232, 224, 0.04);
+  --inset-highlight-tab: inset 0 1px 0 rgba(236, 232, 224, 0.05);
+  --inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+
+  --accent: #c99e61;
+  --accent-hover: #d8b074;
+  --accent-soft: #2e281f;
+  --accent-soft-hover: #393124;
+  --accent-tint: rgba(201, 158, 97, 0.12);
+  --accent-border: rgba(201, 158, 97, 0.36);
+  --accent-selection: rgba(201, 158, 97, 0.22);
+  --accent-glow: rgba(201, 158, 97, 0.16);
+  --accent-focus-ring: rgba(201, 158, 97, 0.24);
+  --focus-ring: #c99e61;
+
+  --vermilion: #e06d5e;
+  --vermilion-hover: #ef8374;
+  --vermilion-soft: #3a211d;
+  --vermilion-border: rgba(224, 109, 94, 0.34);
+
+  --pine: #5eb085;
+  --pine-soft: #1b2c24;
+  --pine-border: rgba(94, 176, 133, 0.32);
+
+  --amber: #dfa84e;
+  --amber-soft: #33281a;
+  --amber-border: rgba(223, 168, 78, 0.32);
 }
 
 html[data-font-sans='system-sans'] {
@@ -532,7 +598,7 @@ html[data-density='relaxed'] {
     border-radius: var(--r-lg);
     border: 1px solid var(--rule);
     background-color: var(--sheet);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--shadow-sheet);
+    box-shadow: var(--inset-highlight), var(--shadow-sheet);
   }
 
   .gn-panel {
@@ -605,7 +671,7 @@ html[data-density='relaxed'] {
     font-size: var(--text-caption);
     font-weight: 500;
     color: var(--ink);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), var(--shadow-card);
+    box-shadow: var(--inset-highlight-strong), var(--shadow-card);
     transition: background-color 150ms, border-color 150ms, color 150ms, box-shadow 150ms, transform 150ms;
   }
 
@@ -664,7 +730,7 @@ html[data-density='relaxed'] {
     font-size: var(--text-caption);
     font-weight: 500;
     color: var(--surface);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), var(--shadow-card);
+    box-shadow: var(--inset-highlight-soft), var(--shadow-card);
     transition: background-color 150ms, transform 150ms;
   }
 
@@ -687,7 +753,7 @@ html[data-density='relaxed'] {
     background-color: var(--surface);
     padding-inline: 0.75rem;
     color: var(--ink);
-    box-shadow: inset 0 1px 2px rgba(17, 18, 20, 0.025);
+    box-shadow: var(--inset-shadow);
     transition: border-color 150ms, background-color 150ms, box-shadow 150ms;
   }
 
@@ -1128,7 +1194,7 @@ html[data-motion='off'] *::after {
   }
 
   .gn-sidebar-highlight {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), var(--shadow-card);
+    box-shadow: var(--inset-highlight-tab), var(--shadow-card);
   }
 
   .gn-wordmark {

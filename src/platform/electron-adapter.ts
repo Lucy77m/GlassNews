@@ -705,6 +705,10 @@ export function createElectronPlatformAdapter(
           logsDir: '',
         }
       },
+      async syncWindowTheme(appearance) {
+        if (!desktopApi.syncWindowTheme) return { ok: false }
+        return desktopApi.syncWindowTheme(appearance)
+      },
       async setLinuxLogin(mode) {
         return desktopApi.setLinuxLogin ? desktopApi.setLinuxLogin(mode) : false
       },

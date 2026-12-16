@@ -128,6 +128,7 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     return () => ipcRenderer.removeListener('reader-web:state', listener)
   },
   getRuntimeCapabilities: () => ipcRenderer.invoke('desktop:get-runtime-capabilities'),
+  syncWindowTheme: (appearance: unknown) => ipcRenderer.invoke('desktop:sync-window-theme', appearance),
   setLinuxLogin: (mode: 'off' | 'visible' | 'hidden') => ipcRenderer.invoke('desktop:set-linux-login', mode),
   openUserDataDir: () => ipcRenderer.invoke('desktop:open-user-data-dir'),
   openLogsDir: () => ipcRenderer.invoke('desktop:open-logs-dir'),

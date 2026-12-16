@@ -1,6 +1,6 @@
-import { app, clipboard, ipcMain, Notification, shell } from 'electron'
+import { app, clipboard, ipcMain, nativeTheme, Notification, shell } from 'electron'
 import { accessSync, constants, mkdirSync } from 'node:fs'
-import { readStoredSettings } from '../settings-service'
+import { readStoredSettings, resolveWindowThemeColors } from '../settings-service'
 import { getLogsDir } from '../logger'
 import { openExternalWebUrl } from '../external-links'
 import { appImageExecutable, isPortableBuild } from '../release-config'
@@ -190,6 +190,21 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
     })
     notification.show()
     return true
+  })
+
+  ipcMain.handle('desktop:sync-window-theme', (_event, appearance: unknown) => {
+    const rec = asRecord(appearance)
+    const followSystemDark = rec.followSystemDark === true
+    try {
+      nativeTheme.themeSource = followSystemDark ? 'system' : 'light'
+    } catch {
+      // 测试或旧运行时无 nativeTheme 时忽略
+    }
+    const colors = resolveWindowThemeColors({ appearance: rec })
+    if (ctx.mainWindow && !ctx.mainWindow.isDestroyed()) {
+      ctx.mainWindow.setBackgroundColor(colors.canvas)
+    }
+    return { ok: true, canvas: colors.canvas, ink: colors.ink, isDark: colors.canvas === '#131312' }
   })
 
   ipcMain.handle('shortcut:get', () => ctx.activeCaptureShortcut)

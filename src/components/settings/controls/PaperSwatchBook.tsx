@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Moon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
 
@@ -49,7 +49,7 @@ export function PaperSwatchBook({
     <div
       role="radiogroup"
       aria-label="纸面与墨色"
-      className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+      className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5"
     >
       {PAPER_THEMES.map((theme, idx) => {
         const active = theme.id === value
@@ -156,8 +156,9 @@ export function PaperSwatchBook({
                   </span>
                 )}
               </div>
-              <div className="gn-meta mt-0.5 truncate text-[var(--ink-subtle)]">
-                {previewing ? '试看中…' : theme.inkLabel}
+              <div className="gn-meta mt-0.5 flex items-center gap-1 truncate text-[var(--ink-subtle)]">
+                {theme.isDark && <Moon size={11} aria-hidden />}
+                <span className="truncate">{previewing ? '试看中…' : theme.inkLabel}</span>
               </div>
             </div>
           </button>

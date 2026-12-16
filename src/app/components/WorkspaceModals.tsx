@@ -1,4 +1,5 @@
 import { getPlatformAdapter } from '@/platform'
+import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { debateSessionFromRun } from '@/lib/debate-session'
 import { CustomTopicPopover } from '@/components/modals/CustomTopicPopover'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
@@ -196,7 +197,7 @@ export function WorkspaceModals({
               clusters={filteredClusters.length > 0 ? filteredClusters : keywordFiltered.visible}
               activeClusterId={activeCluster?.id ?? ''}
               view={view}
-              paperTheme={settings.appearance.paperTheme}
+              paperTheme={resolveEffectivePaperTheme(settings)}
               focusMode={focusMode}
               rightRailCollapsed={rightRailCollapsed}
               canOpenContrast={activeClusterHasBilingual}
@@ -271,7 +272,7 @@ export function WorkspaceModals({
           {capturePresence.mounted && (
             <QuickCaptureModal
               captureShortcutLabel={captureShortcutLabel}
-              paperTheme={settings.appearance.paperTheme}
+              paperTheme={resolveEffectivePaperTheme(settings)}
               targetLang={settings.translation.targetLang}
               translationEngineReady={translationEngineReady}
               clusters={effectiveClusters}
@@ -288,7 +289,7 @@ export function WorkspaceModals({
               debate={activeDebate}
               settings={settings}
               exportSettings={settings.export}
-              paperTheme={settings.appearance.paperTheme}
+              paperTheme={resolveEffectivePaperTheme(settings)}
               exiting={exportPresence.exiting}
               swarmDigest={swarmDigest}
               onClose={() => setExportOpen(false)}
@@ -299,7 +300,7 @@ export function WorkspaceModals({
           {helpPresence.mounted && (
             <HelpGlossaryModal
               captureShortcutLabel={captureShortcutLabel}
-              paperTheme={settings.appearance.paperTheme}
+              paperTheme={resolveEffectivePaperTheme(settings)}
               exiting={helpPresence.exiting}
               onClose={() => setHelpOpen(false)}
             />

@@ -224,6 +224,7 @@ interface GlassNewsDesktopApi {
   readerWebClearSession?: () => Promise<boolean>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
+  syncWindowTheme?: (appearance: unknown) => Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
   setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>
   openUserDataDir?: () => Promise<boolean>
   openLogsDir?: () => Promise<boolean>

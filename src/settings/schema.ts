@@ -151,6 +151,10 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
   appearance: {
     /** 界面语言偏好：system 跟随系统，或显式锁定 zh-CN / en-US / ja-JP / ko-KR。 */
     language?: LanguagePreference
+    /** 跟随系统深浅色自动切换：暗色切到暖炭黑墨，亮色回到 preferredLightTheme（默认关闭）。 */
+    followSystemDark?: boolean
+    /** 跟随系统亮色时使用的亮色纸面（默认 studio-white，不含 charcoal-ink）。 */
+    preferredLightTheme?: Exclude<PaperThemeId, 'charcoal-ink'>
     paperTheme: PaperThemeId
     sansFont: 'inter' | 'system-sans'
     serifFont: 'newsreader' | 'system-serif' | 'same-as-sans'

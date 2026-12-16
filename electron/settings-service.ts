@@ -1,5 +1,5 @@
 import { writeAtomicFile } from './atomic-file'
-import { app, safeStorage } from 'electron'
+import { app, nativeTheme, safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -141,6 +141,7 @@ export const WINDOW_THEME_COLORS = {
   'ivory-carbon': { canvas: '#F2EFE9', ink: '#161513' },
   'newsprint-burgundy': { canvas: '#F3EAE1', ink: '#1A1514' },
   'stone-pine': { canvas: '#EDEFEC', ink: '#141916' },
+  'charcoal-ink': { canvas: '#131312', ink: '#ECE8E0' },
 } as const
 
 const LEGACY_WINDOW_THEME_MAP: Record<string, keyof typeof WINDOW_THEME_COLORS> = {
@@ -150,16 +151,44 @@ const LEGACY_WINDOW_THEME_MAP: Record<string, keyof typeof WINDOW_THEME_COLORS> 
   tourmaline: 'stone-pine',
 }
 
-export function resolveWindowThemeColors(rawSettings: unknown): { canvas: string; ink: string } {
+function systemPrefersDark(override?: boolean): boolean {
+  if (typeof override === 'boolean') return override
+  try {
+    return Boolean(nativeTheme?.shouldUseDarkColors)
+  } catch {
+    return false
+  }
+}
+
+export function resolveWindowThemeColors(
+  rawSettings: unknown,
+  systemDarkOverride?: boolean,
+): { canvas: string; ink: string } {
+  const lightFallback = WINDOW_THEME_COLORS['studio-white']
   if (!rawSettings || typeof rawSettings !== 'object' || Array.isArray(rawSettings)) {
-    return WINDOW_THEME_COLORS['studio-white']
+    return lightFallback
   }
   const appObj = (rawSettings as Record<string, unknown>).appearance
   if (!appObj || typeof appObj !== 'object' || Array.isArray(appObj)) {
-    return WINDOW_THEME_COLORS['studio-white']
+    return lightFallback
   }
-  const paperTheme = (appObj as Record<string, unknown>).paperTheme
-  if (typeof paperTheme === 'string') {
+  const rec = appObj as Record<string, unknown>
+  const followSystemDark = rec.followSystemDark === true
+  if (followSystemDark && systemPrefersDark(systemDarkOverride)) {
+    return WINDOW_THEME_COLORS['charcoal-ink']
+  }
+  const preferredLight =
+    typeof rec.preferredLightTheme === 'string' &&
+    rec.preferredLightTheme in WINDOW_THEME_COLORS &&
+    rec.preferredLightTheme !== 'charcoal-ink'
+      ? rec.preferredLightTheme
+      : undefined
+  if (followSystemDark && preferredLight) {
+    return WINDOW_THEME_COLORS[preferredLight as keyof typeof WINDOW_THEME_COLORS]
+  }
+  const rawPaper = followSystemDark && rec.paperTheme === 'charcoal-ink' ? 'studio-white' : rec.paperTheme
+  const paperTheme = typeof rawPaper === 'string' ? rawPaper : ''
+  if (paperTheme) {
     if (paperTheme in WINDOW_THEME_COLORS) {
       return WINDOW_THEME_COLORS[paperTheme as keyof typeof WINDOW_THEME_COLORS]
     }
@@ -167,7 +196,10 @@ export function resolveWindowThemeColors(rawSettings: unknown): { canvas: string
       return WINDOW_THEME_COLORS[LEGACY_WINDOW_THEME_MAP[paperTheme]]
     }
   }
-  return WINDOW_THEME_COLORS['studio-white']
+  if (preferredLight) {
+    return WINDOW_THEME_COLORS[preferredLight as keyof typeof WINDOW_THEME_COLORS]
+  }
+  return lightFallback
 }
 
 export function getSettingsPath(): string {

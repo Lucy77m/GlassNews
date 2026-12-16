@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { applyPreviewAppearance, applySettingsToDocument } from '@/settings/apply'
+import { applyPreviewAppearance, applySettingsToDocument, resolveEffectivePaperTheme } from '@/settings/apply'
 import { DEFAULT_SETTINGS, detectActivePreset } from '@/settings/defaults'
 import { READING_PRESETS, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n/useI18n'
 import type { I18nKey } from '@/i18n'
 import type { LanguagePreference } from '@/i18n/types'
 import { FontScaleRuler } from '../controls/FontScaleRuler'
+import { EditorialToggle } from '../controls/EditorialToggle'
 import { PaperSwatchBook } from '../controls/PaperSwatchBook'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
@@ -47,7 +48,8 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
     onPreviewChange(null)
   }
 
-  const activePaper = getPaperTheme(a.paperTheme)
+  const effectivePaperTheme = resolveEffectivePaperTheme(settings)
+  const activePaper = getPaperTheme(effectivePaperTheme)
 
   return (
     <div className="space-y-6">
@@ -76,11 +78,39 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
         </div>
 
         <PaperSwatchBook
-          value={a.paperTheme}
-          onChange={(paperTheme) => patchAppearance({ paperTheme })}
-          onPreviewStart={(paperTheme) => startPreview({ paperTheme })}
+          value={effectivePaperTheme}
+          onChange={(paperTheme) =>
+            patchAppearance({
+              paperTheme,
+              ...(paperTheme !== 'charcoal-ink' ? { preferredLightTheme: paperTheme } : {}),
+              ...(a.followSystemDark ? { followSystemDark: false } : {}),
+            })
+          }
+          onPreviewStart={(paperTheme) => startPreview({ paperTheme, ...(a.followSystemDark ? { followSystemDark: false } : {}) })}
           onPreviewEnd={stopPreview}
         />
+        <div className="mt-3 rounded-[var(--r-md)] border border-[var(--rule)] px-3">
+          <SettingRow
+            label="跟随系统深浅色自动切换"
+            description="默认关闭。开启后系统暗色时使用「暖炭黑墨」夜间纸面，系统亮色时回到所选亮色纸面；始终无纯黑、无霓虹。"
+            modified={a.followSystemDark === true}
+            onReset={() => patchAppearance({ followSystemDark: false })}
+          >
+            <EditorialToggle
+              checked={a.followSystemDark === true}
+              ariaLabel="跟随系统深浅色自动切换"
+              onChange={(checked) => {
+                const preferredLightTheme =
+                  a.paperTheme === 'charcoal-ink' ? (a.preferredLightTheme ?? 'studio-white') : a.paperTheme
+                patchAppearance({
+                  followSystemDark: checked,
+                  preferredLightTheme,
+                  paperTheme: a.paperTheme === 'charcoal-ink' ? 'studio-white' : a.paperTheme,
+                })
+              }}
+            />
+          </SettingRow>
+        </div>
       </section>
 
       <section aria-label="排版预设">

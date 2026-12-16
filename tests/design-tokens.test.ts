@@ -88,12 +88,13 @@ describe('Design token consolidation & WCAG contrast invariants', () => {
     expect(violations).toEqual([])
   })
 
-  it('keeps all 4 Paper & Ink themes synchronized across CSS, palette.ts, and Electron, and passes WCAG AA light-mode contrast', () => {
+  it('keeps all 5 Paper & Ink themes synchronized across CSS, palette.ts, and Electron, and passes WCAG AA contrast', () => {
     const css = readFileSync(GLOBALS_CSS, 'utf8')
     const rootTokens = parseCssVarBlock(css, /:root\s*\{([\s\S]*?)\}/)
     const electronSource = readFileSync(ELECTRON_SETTINGS_SERVICE, 'utf8')
 
-    expect(PAPER_THEMES).toHaveLength(4)
+    expect(PAPER_THEMES).toHaveLength(5)
+    expect(PAPER_THEMES.filter((spec) => spec.isDark).map((spec) => spec.id)).toEqual(['charcoal-ink'])
 
     for (const spec of PAPER_THEMES) {
       const p = spec.palette
@@ -127,9 +128,15 @@ describe('Design token consolidation & WCAG contrast invariants', () => {
       )
       expect(electronSource).toMatch(electronPattern)
 
-      // Light editorial brightness floor
-      expect(luminance(p.canvas)).toBeGreaterThanOrEqual(0.72)
-      expect(luminance(p.sheet)).toBeGreaterThanOrEqual(0.88)
+      // 亮色纸面维持编辑大报亮度地板；暖炭黑墨为唯一夜间纸面
+      if (spec.isDark) {
+        expect(luminance(p.canvas)).toBeLessThan(0.05)
+        expect(luminance(p.sheet)).toBeLessThan(0.06)
+        expect(p.canvas.toLowerCase()).not.toBe('#000000')
+      } else {
+        expect(luminance(p.canvas)).toBeGreaterThanOrEqual(0.72)
+        expect(luminance(p.sheet)).toBeGreaterThanOrEqual(0.88)
+      }
 
       // WCAG AA/AAA contrast guarantees for each Paper & Ink theme
       expect(contrastRatio(p.ink, p.sheet)).toBeGreaterThanOrEqual(12)

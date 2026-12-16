@@ -216,6 +216,11 @@ export interface GlassNewsDesktopBridge {
   readerWebBilingualRestore?: () => Promise<ReaderWebState>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
+  syncWindowTheme?: (appearance: {
+    paperTheme?: string
+    followSystemDark?: boolean
+    preferredLightTheme?: string
+  }) => Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
   setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>
   openUserDataDir?: () => Promise<boolean>
   openLogsDir?: () => Promise<boolean>
@@ -438,6 +443,11 @@ export interface PlatformAdapter {
     automationListDeliveries?(limit?: number): Promise<import('../contracts/automation').WebhookDeliveryRecord[]>
     automationRunRulesNow?(): Promise<{ ok: boolean; newMatchCount: number; matchedRuleIds: string[]; matchedTopicIds: string[] }>
     getRuntimeCapabilities?(): Promise<DesktopRuntimeCapabilities>
+    syncWindowTheme?(appearance: {
+      paperTheme?: string
+      followSystemDark?: boolean
+      preferredLightTheme?: string
+    }): Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
     setLinuxLogin?(mode: 'off' | 'visible' | 'hidden'): Promise<boolean>
     openUserDataDir?(): Promise<boolean>
     openLogsDir?(): Promise<boolean>

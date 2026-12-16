@@ -33,6 +33,7 @@ export type SettingsStoreSnapshot = {
 const initialAdapter = getPlatformAdapter()
 const initialSettings = initialAdapter.settings.loadSyncCache() ?? cloneDefaultSettings()
 applySettingsToDocument(initialSettings)
+syncNativeWindowTheme(initialSettings)
 
 let state: SettingsStoreSnapshot = {
   settings: initialSettings,
@@ -95,10 +96,25 @@ export const flushSettings = () => settingsSaver.flush()
 function scheduleDiskPersist(next: SettingsV1): void { settingsSaver.schedule(next) }
 export function retrySettingsSave(): void { settingsSaver.retry() }
 
+function syncNativeWindowTheme(settings: SettingsV1): void {
+  const desktop = getPlatformAdapter().desktop
+  if (!desktop?.syncWindowTheme) return
+  try {
+    void desktop.syncWindowTheme({
+      paperTheme: settings.appearance.paperTheme,
+      followSystemDark: settings.appearance.followSystemDark === true,
+      preferredLightTheme: settings.appearance.preferredLightTheme ?? 'studio-white',
+    }).catch(() => {})
+  } catch {
+    // 忽略窗口底色同步失败，不影响界面主题
+  }
+}
+
 function commitSettings(next: SettingsV1, persist = true): void {
   const clean = migrateSettings(next)
   sessionMemory = clean.sessionMemory
   applySettingsToDocument(clean)
+  syncNativeWindowTheme(clean)
   state = {
     ...state,
     settings: clean,
@@ -163,6 +179,7 @@ export async function hydrateSettingsStore(): Promise<void> {
     }
     sessionMemory = nextSettings.sessionMemory
     applySettingsToDocument(nextSettings)
+    syncNativeWindowTheme(nextSettings)
     state = {
       ...state,
       settings: nextSettings,
@@ -188,6 +205,16 @@ export async function hydrateSettingsStore(): Promise<void> {
 
 if (typeof window !== 'undefined') {
   void hydrateSettingsStore()
+  if (typeof window.matchMedia === 'function') {
+    try {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+        applySettingsToDocument(state.settings)
+        syncNativeWindowTheme(state.settings)
+      })
+    } catch {
+      // 环境不支持 matchMedia 监听时忽略
+    }
+  }
 }
 
 export function updateSettings(updater: (prev: SettingsV1) => SettingsV1): void {
