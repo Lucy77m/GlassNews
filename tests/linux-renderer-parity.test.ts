@@ -36,8 +36,29 @@ describe('Linux renderer parity', () => {
     expect(defaults).toContain("--font-editorial: 'Newsreader'")
     expect(defaults).toContain("'Noto Sans CJK SC'")
     expect(defaults).toContain("'Noto Serif CJK SC'")
+    expect(defaults).toContain("'Noto Sans SC Variable'")
     expect(defaults).not.toContain('url(')
     expect(css.match(/:root\s*\{([^}]+)\}/)?.[1]).not.toContain('Noto Sans CJK SC')
     expect(css).toMatch(/html\[data-desktop-os='linux'\]\[data-font-serif='same-as-sans'\]\s*\{\s*--font-editorial: var\(--font-sans\)/)
+  })
+
+  it('ships real local font subsets for the core Chinese reading UI', () => {
+    const root = new URL('../node_modules/@fontsource-variable/noto-sans-sc/', import.meta.url)
+    const fontCss = readFileSync(new URL('index.css', root), 'utf8')
+    const ranges = Array.from(fontCss.matchAll(/U\+([0-9a-f]+)(?:-([0-9a-f]+))?/gi), ([, low, high]) =>
+      [Number.parseInt(low, 16), Number.parseInt(high || low, 16)],
+    )
+    expect(fontCss).toContain("font-family: 'Noto Sans SC Variable'")
+    for (const character of new Set('实时热点，平台与频道、开源、关注与收藏。研判台，纯净阅读，原貌网页，刷新热点。本地快照。')) {
+      const point = character.codePointAt(0)!
+      expect(ranges.some(([low, high]) => low <= point && point <= high), character).toBe(true)
+    }
+    const sources = Array.from(fontCss.matchAll(/src: url\(([^)]+)\)/g), ([, path]) => path)
+    expect(sources).toHaveLength(101)
+    for (const path of sources) {
+      expect(path).toMatch(/^\.\/files\/noto-sans-sc-[a-z0-9-]+-wght-normal\.woff2$/)
+      expect(readFileSync(new URL(path, root)).subarray(0, 4).toString()).toBe('wOF2')
+    }
+    expect(readFileSync(new URL('LICENSE', root), 'utf8')).toContain('SIL OPEN FONT LICENSE Version 1.1')
   })
 })

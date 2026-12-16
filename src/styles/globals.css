@@ -247,20 +247,20 @@ html[data-font-serif='same-as-sans'] {
   --font-editorial: var(--font-sans);
 }
 
-/* Linux distributions usually install Noto as “CJK SC”, not the webfont name.
-   Keep the Latin faces and any explicit typography preference ahead of those fallbacks. */
+/* Prefer the locally bundled simplified Chinese face after host CJK fonts.
+   The same Latin faces and user-selected typography stay first. */
 html[data-desktop-os='linux'] {
-  --font-sans: 'Inter', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
-  --font-editorial: 'Newsreader', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', Georgia, serif;
-  --font-quote: 'Newsreader', 'Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', Georgia, serif;
+  --font-sans: 'Inter', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', 'Noto Sans SC Variable', sans-serif;
+  --font-editorial: 'Newsreader', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'Microsoft YaHei UI', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC Variable', Georgia, serif;
+  --font-quote: 'Newsreader', 'Noto Serif SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'Noto Sans SC Variable', Georgia, serif;
 }
 
 html[data-desktop-os='linux'][data-font-sans='system-sans'] {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', 'Noto Sans SC Variable', sans-serif;
 }
 
 html[data-desktop-os='linux'][data-font-serif='system-serif'] {
-  --font-editorial: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'Microsoft YaHei UI', 'Noto Serif CJK SC', Georgia, serif;
+  --font-editorial: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'Microsoft YaHei UI', 'Noto Serif CJK SC', 'Noto Sans SC Variable', Georgia, serif;
 }
 
 html[data-desktop-os='linux'][data-font-serif='same-as-sans'] {
