@@ -60,7 +60,9 @@
     "verify:linux": "node scripts/verify-linux-desktop.mjs",
     "build:cli": "node scripts/build-cli.mjs",
     "verify:skill-sync": "node --experimental-strip-types scripts/generate-skill-docs.mjs --check",
-    "package:skill": "node scripts/pack-skill.mjs"
+    "package:skill": "node scripts/pack-skill.mjs",
+    "package:mac": "install-electron && pnpm build && electron-builder --mac dmg --publish never",
+    "package:mac:dir": "install-electron && pnpm build && electron-builder --mac dir --publish never"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

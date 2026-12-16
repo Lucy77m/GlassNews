@@ -1,0 +1,74 @@
+# Draft template only — GitHub Actions does not execute `.example` files.
+# Enable by copying to `signpath-release.yml` AFTER the SignPath Foundation
+# application is approved, the signing policy slug is configured, and the user
+# explicitly approves a release. Never commit signing credentials or tokens.
+name: SignPath Signed Release (example draft)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub Release tag to sign assets for (e.g. v0.1.1)
+        required: true
+        type: string
+      confirm_signed_release:
+        description: Type "YES" after manual approval of the SignPath signing request
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned:
+    if: ${{ inputs.confirm_signed_release == 'YES' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm package:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glassnews-unsigned-installers
+          path: |
+            release/GlassNews-Setup-*.exe
+            release/GlassNews-Portable-*.exe
+
+  sign-windows:
+    needs: build-unsigned
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download unsigned installers
+        uses: actions/download-artifact@v4
+        with:
+          name: glassnews-unsigned-installers
+          path: unsigned
+
+      - name: Submit SignPath signing request (manual approval required)
+        id: signpath
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: glassnews
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: windows-installers
+          github-artifact-id: ${{ github.run_id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Upload signed installers for manual release
+        uses: actions/upload-artifact@v4
+        with:
+          name: glassnews-signed-installers
+          path: signed/**

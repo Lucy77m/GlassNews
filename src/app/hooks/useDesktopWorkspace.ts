@@ -51,6 +51,20 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     userInteractedRef, view, githubLanguage, setGitHubLanguage, githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, channelTarget, channelMode, setChannelMode, newsstandFilter, setNewsstandFilter, selectedCategory, setDomainFilter, customTopics, activeCustomTopic, domainFilter, sidebarCollapsed, rightRailCollapsed, focusMode, selectedClusterId, setSelectedClusterId, ledgerQueueFilter, setLedgerQueueFilter, ledgerQueueToken, setLedgerQueueToken, openChannelEntry, toggleChannelPin, reorderChannelPin, exitFocusMode, toggleFocusMode, navigateView, openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail, toggleSidebar, expandWorkspaceRightRail, activeAiTab,
   } = useNavigationState({ settings, hydrated, setDrawer, setSettingsOpen })
 
+  useEffect(() => {
+    const desktop = getPlatformAdapter().desktop
+    if (!desktop?.onMenuCommand) return
+    return desktop.onMenuCommand((command) => {
+      if (command === 'open-settings') {
+        setDrawer(null)
+        setSettingsOpen(true)
+      } else if (command === 'open-search') {
+        setCommandPaletteOpen(true)
+      } else if (command === 'toggle-sidebar') {
+        toggleSidebar()
+      }
+    })
+  }, [setCommandPaletteOpen, setDrawer, setSettingsOpen, toggleSidebar])
   useEffect(() => { setCategoryMenuOpen(false) }, [view, selectedCategory, setCategoryMenuOpen])
   useEffect(() => {
     const adapter = getPlatformAdapter()

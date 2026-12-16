@@ -1,0 +1,41 @@
+# TEMPLATE ONLY — v0.1.1 is not released yet.
+# When submitting to microsoft/winget-pkgs after the formal v0.1.1 release, split this
+# draft into the standard version / installer / defaultLocale manifests and replace
+# InstallerSha256 with the published SHA-256 of GlassNews-Setup-0.1.1-x64.exe.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: Lucy77m.GlassNews
+PackageVersion: 0.1.1
+PackageLocale: en-US
+Publisher: Lucy77m
+PublisherUrl: https://github.com/Lucy77m
+PublisherSupportUrl: https://github.com/Lucy77m/GlassNews/issues
+Author: Lucy77m
+PackageName: GlassNews
+PackageUrl: https://github.com/Lucy77m/GlassNews
+License: MIT
+LicenseUrl: https://github.com/Lucy77m/GlassNews/blob/main/LICENSE
+ShortDescription: Zero-AI First, 100% Local-First bright broadsheet desktop reader for free real-time trending news.
+Description: |-
+  GlassNews is a Zero-AI First, 100% Local-First bright editorial broadsheet desktop reader.
+  It fetches free public trending sources without registration, API keys or login, clusters
+  same-event coverage, reads clean local article text and keeps highlights, briefings and
+  optional on-demand AI analysis strictly local.
+Moniker: glassnews
+Tags:
+  - news
+  - rss
+  - trending
+  - reader
+  - local-first
+  - electron
+ReleaseNotesUrl: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1
+Installers:
+  - Architecture: x64
+    InstallerType: nullsoft
+    InstallerUrl: https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-Setup-0.1.1-x64.exe
+    InstallerSha256: TO_BE_FILLED_AT_v0.1.1_RELEASE
+    Scope: user
+    InstallerSwitches:
+      Custom: /currentuser
+ManifestType: installer
+ManifestVersion: 1.10.0

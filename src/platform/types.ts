@@ -187,6 +187,7 @@ export interface GlassNewsDesktopBridge {
   backendProbeSources?: (request: SourceHealthProbeRequest) => Promise<SourceHealthProbeResult>
   backendTestConnectivity?: (request: SourceConnectivityRequest) => Promise<SourceConnectivityResult>
   backendSetSourceProxyMode?: (key: string, mode: SourceProxyMode) => Promise<{ ok: boolean; error?: string; sourceProxyModes?: Record<string, SourceProxyMode> }>
+  onMenuCommand?: (callback: (command: string) => void) => () => void
   mcpGetStatus?: () => Promise<AgentApiStatus>
   mcpSetConfig?: (patch: AgentApiSettings) => Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
   mcpRotateToken?: () => Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
@@ -414,6 +415,7 @@ export interface PlatformAdapter {
       payload: DesktopModelProbePayload,
     ): Promise<DesktopModelProbeResult>
     getDiagnosticsMeta(): Promise<DesktopDiagnosticsMeta>
+    onMenuCommand?(callback: (command: string) => void): () => void
     mcpGetStatus?(): Promise<AgentApiStatus>
     mcpSetConfig?(patch: AgentApiSettings): Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>
     mcpRotateToken?(): Promise<{ ok: boolean; status: AgentApiStatus; error?: string }>

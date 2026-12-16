@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Typecheck · Test · Build (Windows)
+  verify-windows:
+    name: Typecheck · Test · Skill Sync · Build (Windows)
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -42,7 +42,10 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
-      - name: Build
+      - name: Verify Agent Skill docs sync
+        run: pnpm verify:skill-sync
+
+      - name: Build (main, preload, renderer, CLI)
         run: pnpm build
 
   verify-linux:
@@ -82,6 +85,9 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      - name: Verify Agent Skill docs sync
+        run: pnpm verify:skill-sync
+
       - name: Package without publishing
         run: pnpm package:linux
 
@@ -94,3 +100,52 @@ jobs:
         run: xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline --quick-close
         env:
           GLASSNEWS_TEST_EXE: release/linux-unpacked/glassnews
+
+  verify-macos:
+    name: Typecheck · Test · Skill Sync · DMG Package (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install locked dependencies and Electron
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec install-electron
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Verify Agent Skill docs sync
+        run: pnpm verify:skill-sync
+
+      - name: Build (main, preload, renderer, CLI)
+        run: pnpm build
+
+      - name: Package unsigned arm64 DMG without publishing
+        run: pnpm exec electron-builder --mac dmg --arm64 --publish never
+
+      - name: Verify DMG and bundled license resources exist
+        run: |
+          ls -lh release/*.dmg
+          test -d release/mac-arm64/GlassNews.app
+          test -f release/mac-arm64/GlassNews.app/Contents/Resources/licenses/NotoSansSC-OFL.txt
+          test -z "${CSC_NAME:-}"

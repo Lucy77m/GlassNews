@@ -1,0 +1,30 @@
+{
+  "##": "TEMPLATE ONLY — do not submit until v0.1.1 is formally released and SHA-256 is filled in.",
+  "version": "0.1.1",
+  "description": "Zero-AI First, 100% Local-First bright broadsheet desktop reader (R14 development line; v0.1.1 not published yet).",
+  "homepage": "https://github.com/Lucy77m/GlassNews",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-Portable-0.1.1-x64.exe",
+      "hash": "TO_BE_FILLED_AT_v0.1.1_RELEASE"
+    }
+  },
+  "bin": "GlassNews-Portable-0.1.1-x64.exe",
+  "shortcuts": [
+    [
+      "GlassNews-Portable-0.1.1-x64.exe",
+      "GlassNews"
+    ]
+  ],
+  "checkver": {
+    "github": "https://github.com/Lucy77m/GlassNews"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/Lucy77m/GlassNews/releases/download/v$version/GlassNews-Portable-$version-x64.exe"
+      }
+    }
+  }
+}

@@ -622,6 +622,9 @@ export function createElectronPlatformAdapter(
       async getDiagnosticsMeta() {
         return desktopApi.getDiagnosticsMeta()
       },
+      onMenuCommand(callback: (command: string) => void) {
+        return desktopApi.onMenuCommand ? desktopApi.onMenuCommand(callback) : () => {}
+      },
       async mcpGetStatus() {
         if (!desktopApi.mcpGetStatus) {
           return { enabled: false, running: false, port: 18421, url: 'http://127.0.0.1:18421', tokenConfigured: false, allowWrites: false, allowAiExecution: false, error: '当前运行环境不支持本地 Agent 与 MCP' }

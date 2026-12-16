@@ -89,6 +89,11 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   backendProbeSources: (request: unknown) => ipcRenderer.invoke('backend:probe-sources', request),
   backendTestConnectivity: (request: unknown) => ipcRenderer.invoke('backend:test-connectivity', request),
   backendSetSourceProxyMode: (key: string, mode: unknown) => ipcRenderer.invoke('backend:set-source-proxy-mode', key, mode),
+  onMenuCommand: (callback: (command: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, command: string) => callback(command)
+    ipcRenderer.on('app:menu-command', listener)
+    return () => ipcRenderer.removeListener('app:menu-command', listener)
+  },
   mcpGetStatus: () => ipcRenderer.invoke('mcp:get-status'),
   mcpSetConfig: (patch: unknown) => ipcRenderer.invoke('mcp:set-config', patch),
   mcpRotateToken: () => ipcRenderer.invoke('mcp:rotate-token'),

@@ -19,6 +19,7 @@ import { registerAllIpcHandlers } from './ipc'
 import { installRendererCsp } from './renderer-csp'
 import { isPortableBuild } from './release-config'
 import { applyWindowsWindowAppDetails, cleanupStaleTempStartMenuShortcut, resolveWindowsAppUserModelId } from './windows-shell'
+import { installMacApplicationMenu } from './app-menu'
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
@@ -209,6 +210,7 @@ if (gotSingleInstanceLock) {
       platform: process.platform,
     })
     installRendererCsp(isDev)
+    if (process.platform === 'darwin') installMacApplicationMenu()
     cleanupStaleTempStartMenuShortcut({ logger })
     cleanupPortableLoginItem(logger)
 

@@ -122,6 +122,26 @@ deb:
     # Simplified Chinese fallback and its OFL text ship with both formats.
     - fonts-noto-cjk
 
+
+# macOS targets are prepared in R14 (not part of the published v0.1.0 assets).
+# Local/CI builds must stay unsigned and never publish from this stage.
+mac:
+  icon: build/icon.icns
+  category: public.app-category.news
+  publish: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  artifactName: GlassNews-${version}-${arch}.${ext}
+
+dmg:
+  title: GlassNews ${version}
+  artifactName: GlassNews-${version}-${arch}.${ext}
+
 publish:
   - provider: github
     owner: Lucy77m
