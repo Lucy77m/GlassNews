@@ -62,3 +62,27 @@ describe('Electron sandboxed preload & window controls invariants', () => {
     expect(winControls).not.toContain('GlassButton')
   })
 })
+
+describe('compact desktop toolbar', () => {
+  it('provides the preview toggle even when settings were opened from the newsstand, without another glass host', async () => {
+    const { createElement } = await import('react')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { parseHTML } = await import('linkedom')
+    const { TopUtilityBar } = await import('@/components/shell/TopUtilityBar')
+    const noop = () => {}
+    const render = (settingsOpen: boolean, rightRailCollapsed: boolean) => {
+      const markup = renderToStaticMarkup(createElement(TopUtilityBar, {
+        view: 'channels', cluster: null, domainFilter: 'all', onResetDomain: noop,
+        hideRailToggle: true, settingsOpen, rightRailCollapsed, onToggleRightRail: noop,
+        onOpenContrast: noop, onOpenCapture: noop, onOpenExport: noop, onCloseSettings: noop, onSyncAll: noop,
+      }))
+      return parseHTML(`<html><body>${markup}</body></html>`).document
+    }
+    const newsstand = render(false, false)
+    expect(newsstand.querySelector('[aria-label="收起设置预览栏"]')).toBeNull()
+    const settings = render(true, false)
+    expect(settings.querySelector('[aria-label="收起设置预览栏"]')?.getAttribute('aria-expanded')).toBe('true')
+    expect(settings.querySelectorAll('[data-glass-host]')).toHaveLength(newsstand.querySelectorAll('[data-glass-host]').length)
+    expect(render(true, true).querySelector('[aria-label="展开设置预览栏"]')?.getAttribute('aria-expanded')).toBe('false')
+  })
+})

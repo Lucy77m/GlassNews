@@ -80,7 +80,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   const categoryLabel = activeCategoryLabel ?? (isCustomCategoryKey(domainFilter) ? '' : CATEGORY_LABELS[domainFilter])
   const showRailToggle = !settingsOpen && !hideRailToggle
   const leftRail = showRailToggle && view !== 'ai_desk'
-  const railLabel = leftRail ? '列表栏' : '右侧栏'
+  const railLabel = settingsOpen ? '设置预览栏' : leftRail ? '列表栏' : '右侧栏'
   const RailIcon = leftRail ? PanelLeft : PanelRight
   const toggleShortcutHint = isMac ? '⌘⇧\\' : 'Ctrl+Shift+\\'
   const toggleActionLabel = `${rightRailCollapsed ? '展开' : '收起'}${railLabel}`
@@ -135,11 +135,11 @@ export const TopUtilityBar = memo(function TopUtilityBar({
                 type="button"
                 onClick={onResetDomain}
                 aria-label={`清除分类筛选：${categoryLabel}`}
-                title="点击清除分类筛选"
-                className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
+                title={`清除分类筛选：${categoryLabel}`}
+                className="app-no-drag gn-meta inline-flex min-h-6 min-w-0 max-w-[20ch] cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
               >
-                <span>{categoryLabel}</span>
-                <X size={12} />
+                <span className="truncate">{categoryLabel}</span>
+                <X size={12} className="shrink-0" aria-hidden />
               </button>
             )}
             {focusMode && onExitFocusMode && (
@@ -169,19 +169,33 @@ export const TopUtilityBar = memo(function TopUtilityBar({
               <GlassButtonGroupSeparator />
             </>
           )}
+          {settingsOpen && (
+            <>
+              <GlassButtonGroupItem
+                aria-expanded={!rightRailCollapsed}
+                aria-label={toggleActionLabel}
+                title={`${toggleActionLabel} (${toggleShortcutHint})`}
+                className="!px-0 w-7"
+                onClick={onToggleRightRail}
+              >
+                <PanelRight size={15} aria-hidden />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+            </>
+          )}
           {onSyncAll && (
             <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint}
               aria-label="立即刷新全网实时热点">
               <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
-              <span>{syncing ? '刷新中' : '刷新热点'}</span>
+              <span className="max-[940px]:sr-only">{syncing ? '刷新中' : '刷新热点'}</span>
             </GlassButtonGroupItem>
           )}
           {!settingsOpen && hasBilingual && (view === 'realtime' || view === 'ai_desk') && (
             <>
               <GlassButtonGroupSeparator />
-              <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast}>
+              <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast} aria-label="双语对照" title="双语对照">
                 <ArrowLeftRight size={13} />
-                双语对照
+                <span className="max-[940px]:hidden">双语对照</span>
               </GlassButtonGroupItem>
             </>
           )}

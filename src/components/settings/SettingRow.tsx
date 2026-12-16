@@ -16,7 +16,7 @@ export function SettingRow({
   children,
 }: SettingRowProps) {
   return (
-    <div className="flex flex-col gap-3 overflow-visible border-b border-[var(--rule)] py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+    <div className="flex flex-col gap-3 overflow-visible border-b border-[var(--rule)] py-4 last:border-b-0 @min-[540px]/settings:flex-row @min-[540px]/settings:items-center @min-[540px]/settings:justify-between @min-[540px]/settings:gap-6">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="gn-ui font-semibold text-[var(--ink)]">{label}</span>
@@ -36,7 +36,7 @@ export function SettingRow({
         )}
       </div>
 
-      <div className="shrink-0 overflow-visible">{children}</div>
+      <div className="max-w-full shrink-0 overflow-visible">{children}</div>
     </div>
   )
 }
