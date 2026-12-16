@@ -207,6 +207,8 @@ interface GlassNewsDesktopApi {
   backendListChanges?: (topicId?: string | string[]) => Promise<import('./contracts/backend').BackendChangeRecord[]>
   backendProxyImage?: (url: string) => Promise<import('./contracts/backend').BackendImageProxyResult>
   backendTopicDetail?: (topicId: string) => Promise<import('./contracts/backend').BackendTopicDetail | null>
+  backendTopicTimeline?: (topicId: string) => Promise<import('./contracts/lifecycle').TopicTimelineResult | null>
+  backendBurstRadar?: (options?: import('./contracts/lifecycle').BurstRadarOptions) => Promise<import('./contracts/lifecycle').BurstRadarSnapshot>
   backendTopicRefresh?: (topicId: string, urls: string[]) => Promise<import('./contracts/backend').BackendTopicRefreshResult>
   backendDebate?: (input: import('./contracts/backend').BackendDebateInput) => Promise<import('./contracts/backend').BackendDebateResult>
   backendSyncStatus?: () => Promise<BackendSyncStatus[]>

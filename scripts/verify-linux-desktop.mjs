@@ -137,7 +137,7 @@ async function launch({ fresh = false, blockDns = false } = {}) {
     pass(installed ? '已安装 .deb 的自启创建、禁用隐藏自启与删除' : '未安装的 Linux 包拒绝写入自启项')
   }
   if (exe.endsWith('.AppImage')) expect(caps).toMatchObject({ isPortable: true, canSetLoginItem: false })
-  expect((await page.evaluate(() => window.glassNewsDesktop.storageGetStats())).schemaVersion).toBe(13)
+  expect((await page.evaluate(() => window.glassNewsDesktop.storageGetStats())).schemaVersion).toBe(14)
   expect(await page.evaluate(() => window.glassNewsDesktop.listCredentials())).toEqual({})
   expect(await page.evaluate(() => window.glassNewsDesktop.updaterGetState())).toMatchObject({
     currentVersion: '0.1.0', configured: true,

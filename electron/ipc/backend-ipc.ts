@@ -8,11 +8,12 @@ function sensitivity() {
 import { readStoredSettings, writeStoredSettings } from '../settings-service'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
 import { indexTranslations, refreshPendingIndex } from '../backend/search-index'
-import { captureDatabaseCancellation } from '../backend/database'
+import { captureDatabaseCancellation, getDatabase } from '../backend/database'
+import { getBurstRadarSnapshot, getTopicSpreadTimeline } from '../backend/lifecycle'
 import { handleGitHubRequest } from '../backend/github-explorer'
 import type { GitHubRequest } from '../../src/contracts/github'
 import type { BackendFeedSource } from '../../src/contracts/backend'
-import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
+import type { NetworkMode, Platform, TopicCategory } from '../../src/contracts/glassnews'
 import { clearStoredTranslationCache, executeTranslationBatch, readStoredTranslationCache, writeStoredTranslationCache } from '../translation-service'
 import type { MainIpcContext } from './types'
 import { probeBackendSources } from '../backend/source-health'
@@ -94,6 +95,24 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backend:topic-detail', (_event, topicId: unknown) =>
     getBackendTopicDetail(typeof topicId === 'string' ? topicId : ''),
   )
+
+  ipcMain.handle('backend:topic-timeline', (_event, topicId: unknown) =>
+    getTopicSpreadTimeline(typeof topicId === 'string' ? topicId : '', getDatabase(), { includeRankSeries: true }),
+  )
+
+  ipcMain.handle('backend:burst-radar', (_event, options: unknown) => {
+    const record = options && typeof options === 'object'
+      ? (options as { windowHours?: unknown; category?: unknown })
+      : {}
+    const windowHours = typeof record.windowHours === 'number' && Number.isFinite(record.windowHours)
+      ? record.windowHours
+      : 24
+    const categories: TopicCategory[] = ['all', 'ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports']
+    const category = typeof record.category === 'string' && categories.includes(record.category as TopicCategory)
+      ? (record.category as TopicCategory)
+      : 'all'
+    return getBurstRadarSnapshot({ windowHours, category }, getDatabase())
+  })
 
   ipcMain.handle('backend:topic-refresh', (_event, payload: unknown) => {
     const record =

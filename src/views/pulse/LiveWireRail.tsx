@@ -12,6 +12,7 @@ import { formatRelativeTimeZh, displaySourceName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export type PulseSortMode = 'heat' | 'latest' | 'gap'
+export type PulseLifecycleFilter = 'all' | 'new' | 'surging' | 'cross'
 
 const SORT_OPTIONS = [
   ['heat', '按热度'],
@@ -28,6 +29,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   mutedCount = 0, onOpenSourcesSettings, onSelectCluster, collapsed = false, translationVisible = true,
   unreadOnly = false, onToggleUnreadOnly, unreadClusterCount = 0, onMarkAllRead,
   isClusterRead, onToggleClusterRead, hasMoreClusters = false, onLoadMoreClusters,
+  lifecycleFilter = 'all', onLifecycleFilterChange,
 }: {
   settings: SettingsV1
   collapsed?: boolean
@@ -54,6 +56,8 @@ export const LiveWireRail = memo(function LiveWireRail({
   onToggleClusterRead?: (cluster: TopicCluster) => void
   hasMoreClusters?: boolean
   onLoadMoreClusters?: () => Promise<boolean>
+  lifecycleFilter?: PulseLifecycleFilter
+  onLifecycleFilterChange?: (filter: PulseLifecycleFilter) => void
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
@@ -91,6 +95,31 @@ export const LiveWireRail = memo(function LiveWireRail({
               className={cn('gn-meta cursor-pointer rounded-[var(--r-sm)] px-3 py-1',
                 regionFilter === region ? 'bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--ink-muted)]')}
               onClick={() => onRegionChange(region)}>{['全部', '国内', '海外'][i]}</button>
+          ))}
+        </div>
+      )}
+      {onLifecycleFilterChange && (
+        <div role="group" aria-label="热点状态筛选" className="mb-2 flex flex-wrap gap-1.5">
+          {([
+            ['all', '全部'],
+            ['new', '新上榜'],
+            ['surging', '飙升'],
+            ['cross', '跨平台'],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={lifecycleFilter === value}
+              onClick={() => onLifecycleFilterChange(value)}
+              className={cn(
+                'gn-meta cursor-pointer rounded-[var(--r-sm)] px-2 py-0.5 transition-colors',
+                lifecycleFilter === value
+                  ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
+              )}
+            >
+              {label}
+            </button>
           ))}
         </div>
       )}
@@ -170,8 +199,14 @@ const LiveWireRow = memo(function LiveWireRow({
 }) {
   const watching = tracking?.status === 'watching'
   const mixed = cluster.cnStances.length > 0 && cluster.enStances.length > 0
+  const streak = Math.max(1, ...cluster.sources.map((source) => source.consecutiveRuns ?? 1))
+  const maxRankDelta = cluster.maxRankDelta ?? Math.max(0, ...cluster.sources.map((source) => source.rankDelta ?? 0))
+  const isNew = (cluster.lifecycleBadges ?? []).includes('new')
   const metadata = [
     String(index + 1).padStart(2, '0'),
+    isNew && 'NEW',
+    maxRankDelta > 0 && '↑' + maxRankDelta,
+    streak >= 2 && '连榜 ' + streak + ' 轮',
     cluster.sources[0] && displaySourceName(cluster.sources[0]),
     formatRelativeTimeZh(cluster.updatedAt),
     cluster.sources.length > 1 && cluster.sources.length + ' 源',

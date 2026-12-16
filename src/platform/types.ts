@@ -43,6 +43,7 @@ import type {
   SourceAdapterStatus,
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type { BurstRadarOptions, BurstRadarSnapshot, TopicTimelineResult } from '@/contracts/lifecycle'
 import type {
   BackendSwarmInput,
   BackendSwarmInterviewInput,
@@ -159,6 +160,8 @@ export interface GlassNewsDesktopBridge {
   backendListChanges?: (topicId?: string | string[]) => Promise<BackendChangeRecord[]>
   backendProxyImage?: (url: string) => Promise<BackendImageProxyResult>
   backendTopicDetail?: (topicId: string) => Promise<BackendTopicDetail | null>
+  backendTopicTimeline?: (topicId: string) => Promise<TopicTimelineResult | null>
+  backendBurstRadar?: (options?: BurstRadarOptions) => Promise<BurstRadarSnapshot>
   backendTopicRefresh?: (topicId: string, urls: string[]) => Promise<BackendTopicRefreshResult>
   backendDebate?: (input: BackendDebateInput) => Promise<BackendDebateResult>
   backendSyncStatus?: () => Promise<BackendSyncStatus[]>
@@ -361,6 +364,8 @@ export interface PlatformAdapter {
     listChanges(topicId?: string | string[]): Promise<BackendChangeRecord[]>
     proxyImage(url: string): Promise<BackendImageProxyResult>
     getTopicDetail(topicId: string): Promise<BackendTopicDetail | null>
+    getTopicTimeline(topicId: string): Promise<TopicTimelineResult | null>
+    getBurstRadar(options?: BurstRadarOptions): Promise<BurstRadarSnapshot>
     refreshTopic(topicId: string, urls: string[]): Promise<BackendTopicRefreshResult>
     runDebate(input: BackendDebateInput): Promise<BackendDebateResult>
     getSyncStatus(): Promise<BackendSyncStatus[]>

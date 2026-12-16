@@ -633,6 +633,24 @@ export function createBrowserPlatformAdapter(
       async listChanges(): Promise<never[]> { return [] },
       async proxyImage(): Promise<{ ok: false; error: string }> { return { ok: false, error: '浏览器预览模式不提供本地图片代理，请使用桌面客户端。' } },
       async getTopicDetail(): Promise<null> { return null },
+      async getTopicTimeline(): Promise<null> { return null },
+      async getBurstRadar(options?: import('../contracts/lifecycle').BurstRadarOptions) {
+        const windowHours = options?.windowHours ?? 24
+        const now = Date.now()
+        const currentHourMs = Math.floor(now / 3_600_000) * 3_600_000
+        return {
+          generatedAt: new Date(now).toISOString(),
+          windowHours,
+          hourlyMatrix: Array.from({ length: windowHours }, (_, i) => {
+            const hourIso = new Date(currentHourMs - (windowHours - 1 - i) * 3_600_000).toISOString()
+            return { hourIso, hourLabel: `${hourIso.slice(11, 13)}:00`, newCount: 0, surgingCount: 0, crossPlatformCount: 0, intensity: 0 }
+          }),
+          surgingTopics: [],
+          newlyAppearedTopics: [],
+          crossPlatformTopics: [],
+          crossRegionLagTopics: [],
+        }
+      },
       async refreshTopic(): Promise<{ ok: false; syncResults: never[]; error: string }> { return { ok: false, syncResults: [], error: '浏览器预览模式不提供本地 RSS 数据库，请使用桌面客户端。' } },
       async runDebate(): Promise<{ ok: false; error: string }> { return { ok: false, error: '浏览器预览模式不提供本地研判服务，请使用桌面客户端。' } },
       async getSyncStatus(): Promise<never[]> { return [] },

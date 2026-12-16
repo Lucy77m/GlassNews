@@ -38,6 +38,9 @@ export interface StoragePruneResult {
   deletedReadItems: number
   deletedDailyBriefings?: number
   deletedReadingProgress?: number
+  deletedRankHistory?: number
+  deletedRuleMatches?: number
+  deletedWebhookDeliveries?: number
   freedBytes: number
   executedAt: string
 }
@@ -389,6 +392,9 @@ export function pruneExpiredData(
       deletedReadItems: 0,
       deletedDailyBriefings: 0,
       deletedReadingProgress: 0,
+      deletedRankHistory: 0,
+      deletedRuleMatches: 0,
+      deletedWebhookDeliveries: 0,
       freedBytes: Math.max(0, beforeBytes - afterBytes),
       executedAt,
     }
@@ -407,6 +413,9 @@ export function pruneExpiredData(
   let deletedReadItems = 0
   let deletedDailyBriefings = 0
   let deletedReadingProgress = 0
+  let deletedRankHistory = 0
+  let deletedRuleMatches = 0
+  let deletedWebhookDeliveries = 0
 
   db.exec('BEGIN')
   try {
@@ -548,6 +557,60 @@ export function pruneExpiredData(
       }
     }
 
+    // 9. R15: 清理/裁剪生命周期与自动化表（遵循 retentionDays）
+    try {
+      deletedRankHistory += Number(
+        db.prepare('DELETE FROM source_rank_history WHERE observed_at < ?').run(cutoffIso).changes,
+      )
+      const overflowSources = db
+        .prepare(
+          `SELECT source_id FROM source_rank_history GROUP BY source_id HAVING COUNT(*) > 96`,
+        )
+        .all() as DbRow[]
+      const trimHistory = db.prepare(
+        `DELETE FROM source_rank_history WHERE source_id = ? AND id NOT IN (
+           SELECT id FROM source_rank_history WHERE source_id = ?
+           ORDER BY observed_at DESC, id DESC LIMIT 96
+         )`,
+      )
+      for (const row of overflowSources) {
+        const sourceId = String(row.source_id ?? '')
+        if (!sourceId) continue
+        deletedRankHistory += Number(trimHistory.run(sourceId, sourceId).changes)
+      }
+    } catch {
+      // source_rank_history may not exist in older test schemas
+    }
+    try {
+      const expiredMatches = db
+        .prepare('SELECT rule_id, entity_kind, entity_id FROM rule_matches WHERE matched_at < ?')
+        .all(cutoffIso) as DbRow[]
+      const deleteMatch = db.prepare(
+        'DELETE FROM rule_matches WHERE rule_id = ? AND entity_kind = ? AND entity_id = ?',
+      )
+      for (const row of expiredMatches) {
+        const entityKind = String(row.entity_kind ?? '')
+        const entityId = String(row.entity_id ?? '')
+        if (entityKind === 'topic' && protectedEntities.topicIds.has(entityId)) continue
+        deletedRuleMatches += Number(
+          deleteMatch.run(String(row.rule_id ?? ''), entityKind, entityId).changes,
+        )
+      }
+    } catch {
+      // rule_matches may not exist in older test schemas
+    }
+    try {
+      deletedWebhookDeliveries += Number(
+        db.prepare(
+          `DELETE FROM webhook_deliveries WHERE delivered_at < ? AND id NOT IN (
+             SELECT id FROM webhook_deliveries ORDER BY delivered_at DESC LIMIT 500
+           )`,
+        ).run(cutoffIso).changes,
+      )
+    } catch {
+      // webhook_deliveries may not exist in older test schemas
+    }
+
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
@@ -575,6 +638,9 @@ export function pruneExpiredData(
     deletedReadItems,
     deletedDailyBriefings,
     deletedReadingProgress,
+    deletedRankHistory,
+    deletedRuleMatches,
+    deletedWebhookDeliveries,
     freedBytes: Math.max(0, beforeBytes - afterBytes),
     executedAt,
   }

@@ -33,6 +33,7 @@ import type {
   SourceAdapterStatus,
 } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type { BurstRadarOptions, BurstRadarSnapshot, TopicTimelineResult } from '@/contracts/lifecycle'
 import type {
   BackendSwarmInput,
   BackendSwarmInterviewInput,
@@ -429,6 +430,27 @@ export function createElectronPlatformAdapter(
       },
       async getTopicDetail(topicId: string): Promise<BackendTopicDetail | null> {
         return desktopApi.backendTopicDetail ? desktopApi.backendTopicDetail(topicId) : null
+      },
+      async getTopicTimeline(topicId: string): Promise<TopicTimelineResult | null> {
+        return desktopApi.backendTopicTimeline ? desktopApi.backendTopicTimeline(topicId) : null
+      },
+      async getBurstRadar(options?: BurstRadarOptions): Promise<BurstRadarSnapshot> {
+        if (desktopApi.backendBurstRadar) return desktopApi.backendBurstRadar(options)
+        const windowHours = options?.windowHours ?? 24
+        const now = Date.now()
+        const currentHourMs = Math.floor(now / 3_600_000) * 3_600_000
+        return {
+          generatedAt: new Date(now).toISOString(),
+          windowHours,
+          hourlyMatrix: Array.from({ length: windowHours }, (_, i) => {
+            const hourIso = new Date(currentHourMs - (windowHours - 1 - i) * 3_600_000).toISOString()
+            return { hourIso, hourLabel: `${hourIso.slice(11, 13)}:00`, newCount: 0, surgingCount: 0, crossPlatformCount: 0, intensity: 0 }
+          }),
+          surgingTopics: [],
+          newlyAppearedTopics: [],
+          crossPlatformTopics: [],
+          crossRegionLagTopics: [],
+        }
       },
       async refreshTopic(topicId: string, urls: string[]): Promise<BackendTopicRefreshResult> {
         return desktopApi.backendTopicRefresh ? desktopApi.backendTopicRefresh(topicId, urls) : { ok: false, syncResults: [], error: '当前运行环境未启用本地数据服务' }

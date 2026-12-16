@@ -1,3 +1,5 @@
+import type { LifecycleBadge } from './lifecycle'
+
 export type RegionTag = 'cn' | 'en' | 'global'
 export type SentimentPolarity = 'positive' | 'neutral' | 'mixed' | 'negative'
 export type NetworkMode = 'cn-direct' | 'global'
@@ -77,6 +79,14 @@ export interface SourceItem {
   heatRaw?: string
   networkTier?: NetworkMode
   articleCached?: boolean
+  /** R15 生命周期字段（由 SQLite v14 维护）。 */
+  firstSeenAt?: string
+  lastSeenAt?: string
+  consecutiveRuns?: number
+  bestRank?: number
+  prevRank?: number
+  rankDelta?: number
+  lifecycleBadges?: LifecycleBadge[]
 }
 
 export interface PlatformStance {
@@ -110,6 +120,11 @@ export interface TopicCluster {
   hasSwarm: boolean
   boosted?: boolean
   muted?: boolean
+  /** R15 轻量聚合指标（完整折线/扩散路径按需经 backend:topic-timeline 读取）。 */
+  firstSeenAt?: string
+  platformCount?: number
+  maxRankDelta?: number
+  lifecycleBadges?: LifecycleBadge[]
   updatedAt: string
 }
 

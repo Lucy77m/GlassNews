@@ -275,6 +275,66 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
         INSERT OR REPLACE INTO schema_meta(key,value) VALUES ('version','13');
       `)
     }
+    const v14Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v14Check < 14) {
+      for (const [name, type] of [
+        ['first_seen_at', 'TEXT'],
+        ['last_seen_at', 'TEXT'],
+        ['consecutive_runs', 'INTEGER NOT NULL DEFAULT 1'],
+        ['best_rank', 'INTEGER'],
+        ['prev_rank', 'INTEGER'],
+        ['rank_delta', 'INTEGER'],
+      ] as const) ensureColumn(databaseInstance, 'sources', name, type)
+      databaseInstance.exec(`
+        UPDATE sources
+        SET first_seen_at = COALESCE(first_seen_at, captured_at, published_at),
+            last_seen_at  = COALESCE(last_seen_at, captured_at, published_at),
+            best_rank     = COALESCE(best_rank, source_rank),
+            consecutive_runs = COALESCE(consecutive_runs, 1)
+        WHERE first_seen_at IS NULL OR last_seen_at IS NULL;
+        CREATE TABLE IF NOT EXISTS source_rank_history (
+          id TEXT PRIMARY KEY,
+          source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+          platform TEXT NOT NULL,
+          rank INTEGER,
+          heat_raw TEXT,
+          engagement_score REAL NOT NULL DEFAULT 0,
+          observed_at TEXT NOT NULL,
+          batch_id TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_source_rank_history_source_time
+          ON source_rank_history(source_id, observed_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_source_rank_history_time
+          ON source_rank_history(observed_at DESC);
+        CREATE TABLE IF NOT EXISTS rule_matches (
+          rule_id TEXT NOT NULL,
+          entity_kind TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          matched_at TEXT NOT NULL,
+          actions_json TEXT NOT NULL DEFAULT '[]',
+          PRIMARY KEY (rule_id, entity_kind, entity_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_rule_matches_rule_time
+          ON rule_matches(rule_id, matched_at DESC);
+        CREATE TABLE IF NOT EXISTS webhook_deliveries (
+          id TEXT PRIMARY KEY,
+          dedupe_key TEXT NOT NULL,
+          channel_id TEXT NOT NULL,
+          channel_type TEXT NOT NULL,
+          event_kind TEXT NOT NULL,
+          title TEXT NOT NULL,
+          status TEXT NOT NULL,
+          http_status INTEGER,
+          error_message TEXT,
+          delivered_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_dedupe
+          ON webhook_deliveries(dedupe_key, delivered_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_time
+          ON webhook_deliveries(delivered_at DESC);
+        INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '14');
+      `)
+    }
     databaseInstance.exec(`
       UPDATE debate_runs SET status='failed', error_code='interrupted',error_message='上次运行意外中断' WHERE status='running';
       UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed');

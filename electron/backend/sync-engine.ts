@@ -11,6 +11,7 @@ import { getAdapterById, listRegisteredAdapters } from './sources/registry'
 import type { AdapterContext } from './sources/types'
 import { normalizeUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
 import { loadMatchCandidates, saveSource, updateMetrics, getBackendTopicDetail } from './topic-store'
+import { captureAdapterBoard, recordAdapterBoardObservation, type BoardObservation } from './lifecycle'
 import { writeSnapshot } from './snapshots'
 import type { CandidateIndex } from './clustering'
 
@@ -153,10 +154,15 @@ async function fetchFeed(
       let updated = 0
       const affected = new Set<string>()
       const nowIso = new Date().toISOString()
+      const boardKey = `feed:${String(state?.id ?? feedId)}`
+      const previousBoard = captureAdapterBoard(database, boardKey)
+      database.prepare('DELETE FROM current_board WHERE platform=?').run(boardKey)
+      const observations: BoardObservation[] = []
       const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
       for (const [idx, entry] of entries.entries()) {
+        const source = sourceFromEntry(entry, canonical, nowIso, meta, idx + 1)
         const result = saveSource(
-          sourceFromEntry(entry, canonical, nowIso, meta, idx + 1),
+          source,
           entry,
           undefined,
           false,
@@ -164,10 +170,13 @@ async function fetchFeed(
           candidates,
         )
         database.prepare('INSERT OR IGNORE INTO feed_sources VALUES (?,?)').run(String(state?.id ?? feedId),result.sourceId)
+        database.prepare('INSERT OR REPLACE INTO current_board VALUES (?,?,?)').run(boardKey, result.sourceId, nowIso)
+        observations.push({ sourceId: result.sourceId, rank: source.sourceRank, heatRaw: source.heatRaw, engagementScore: source.engagementScore })
         if (result.inserted) imported += 1
         else if (result.changed) updated += 1
         if (result.inserted || result.changed) affected.add(result.topicId)
       }
+      recordAdapterBoardObservation(database, boardKey, observations, `${boardKey}:${nowIso}`, nowIso, previousBoard)
       for (const topicId of affected) {
         updateMetrics(topicId)
         writeSnapshot(topicId, 'feed_sync')
@@ -299,7 +308,10 @@ async function fetchAdapter(
       let updated = 0
       const affectedTopics = new Set<string>()
       const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
-      db().prepare('DELETE FROM current_board WHERE platform=?').run(adapter.id)
+      const database = db()
+      const previousBoard = captureAdapterBoard(database, adapter.id)
+      database.prepare('DELETE FROM current_board WHERE platform=?').run(adapter.id)
+      const observations: BoardObservation[] = []
       for (const raw of guarded.items) {
         const source = sourceFromRawItem(
           raw,
@@ -317,11 +329,13 @@ async function fetchAdapter(
           options.sensitivity ?? 0.24,
           candidates,
         )
-        db().prepare('INSERT OR REPLACE INTO current_board VALUES (?,?,?)').run(adapter.id,saved.sourceId,nowIso)
+        database.prepare('INSERT OR REPLACE INTO current_board VALUES (?,?,?)').run(adapter.id,saved.sourceId,nowIso)
+        observations.push({ sourceId: saved.sourceId, rank: source.sourceRank, heatRaw: source.heatRaw, engagementScore: source.engagementScore })
         if (saved.inserted) imported += 1
         else if (saved.changed) updated += 1
         if (saved.inserted || saved.changed) affectedTopics.add(saved.topicId)
       }
+      recordAdapterBoardObservation(database, adapter.id, observations, `adapter:${adapter.id}:${nowIso}`, nowIso, previousBoard)
 
       for (const topicId of affectedTopics) {
         updateMetrics(topicId)

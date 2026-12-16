@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { AiEntityTag, NetworkMode, Platform, RegionTag, SentimentPolarity, SourceItem } from '../../src/contracts/glassnews'
 import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
 import { inferTopicCategory } from './clustering'
+import { computeLifecycleBadges } from './lifecycle'
 import { getDatabase, type DbRow } from './database'
 import { type FeedEntry } from './feed-parser'
 import { safeImageUrl } from './image-proxy'
@@ -141,6 +142,15 @@ export function parseAiTagsJson(raw: unknown): AiEntityTag[] {
 
 export function sourceFromRow(row: DbRow): SourceItem {
   const aiTags = parseAiTagsJson(row.ai_tags_json)
+  const firstSeenAt = row.first_seen_at ? String(row.first_seen_at) : undefined
+  const lastSeenAt = row.last_seen_at ? String(row.last_seen_at) : undefined
+  const consecutiveRuns = row.consecutive_runs == null ? 1 : Number(row.consecutive_runs)
+  const bestRank = row.best_rank == null ? undefined : Number(row.best_rank)
+  const prevRank = row.prev_rank == null ? undefined : Number(row.prev_rank)
+  const rankDelta = row.rank_delta == null ? undefined : Number(row.rank_delta)
+  const lifecycleBadges = firstSeenAt || lastSeenAt
+    ? computeLifecycleBadges({ firstSeenAt, lastSeenAt, consecutiveRuns, rankDelta })
+    : []
   return {
     id: String(row.id),
     sourceLabel: row.source_label ? String(row.source_label) : undefined,
@@ -163,6 +173,13 @@ export function sourceFromRow(row: DbRow): SourceItem {
     heatRaw: row.heat_raw ? String(row.heat_raw) : undefined,
     networkTier: row.network_tier ? (String(row.network_tier) as NetworkMode) : undefined,
     articleCached: Boolean(row.article_cached),
+    ...(firstSeenAt ? { firstSeenAt } : {}),
+    ...(lastSeenAt ? { lastSeenAt } : {}),
+    consecutiveRuns,
+    ...(bestRank != null ? { bestRank } : {}),
+    ...(prevRank != null ? { prevRank } : {}),
+    ...(rankDelta != null ? { rankDelta } : {}),
+    lifecycleBadges,
   }
 }
 

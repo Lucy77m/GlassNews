@@ -9,6 +9,7 @@ import { type DbRow } from './database'
 import { getAdapterById } from './sources/registry'
 import type { SourceCategory } from './sources/types'
 import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, publishedAt, parseAiTagsJson, sourceFromRow, db } from './source-utils'
+import { computeClusterLifecycleBadges, platformKeyOf } from './lifecycle'
 import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
 
 export function clusterMatchSource(source: SourceItem): ClusterMatchSource {
@@ -191,8 +192,8 @@ export function saveSource(
     database
       .prepare(
         `INSERT OR IGNORE INTO sources
-          (id, url, platform, region, detected_lang, title, excerpt, author_handle, published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload, category, is_ai_related, ai_tags_json, source_rank, heat_raw, network_tier, article_cached, source_label, culture_tags_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (id, url, platform, region, detected_lang, title, excerpt, author_handle, published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload, category, is_ai_related, ai_tags_json, source_rank, heat_raw, network_tier, article_cached, source_label, culture_tags_json, first_seen_at, last_seen_at, consecutive_runs, best_rank)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         source.id,
@@ -217,6 +218,10 @@ export function saveSource(
         source.networkTier ?? null,
         source.articleCached ? 1 : 0,
         label ?? null, tagsJson,
+        source.capturedAt ?? new Date().toISOString(),
+        source.capturedAt ?? new Date().toISOString(),
+        1,
+        source.sourceRank ?? null,
       )
   }
 
@@ -357,6 +362,26 @@ function clusterFromRow(row: DbRow, sources = sourcesForTopic(String(row.id))): 
   const isAiRelated = Boolean(
     row.is_ai_related || row.category === 'ai' || sources.some((s) => s.isAiRelated || s.category === 'ai'),
   )
+  const platformCount = new Set(sources.map((source) => platformKeyOf(source.platform, source.sourceLabel))).size
+  const seenTimes = sources
+    .map((source) => Date.parse(source.firstSeenAt ?? source.capturedAt ?? source.publishedAt))
+    .filter((value) => Number.isFinite(value))
+  const firstSeenAt = seenTimes.length > 0 ? new Date(Math.min(...seenTimes)).toISOString() : undefined
+  const maxRankDelta = Math.max(0, ...sources.map((source) => Number(source.rankDelta ?? 0)))
+  const lifecycleBadges = computeClusterLifecycleBadges(
+    {
+      firstSeenAt,
+      sources: sources.map((source) => ({
+        platform: source.platform,
+        sourceLabel: source.sourceLabel,
+        firstSeenAt: source.firstSeenAt,
+        lastSeenAt: source.lastSeenAt,
+        consecutiveRuns: source.consecutiveRuns,
+        rankDelta: source.rankDelta,
+        publishedAt: source.publishedAt,
+      })),
+    },
+  )
   return {
     id: String(row.id),
     headline: String(row.headline),
@@ -376,6 +401,10 @@ function clusterFromRow(row: DbRow, sources = sourcesForTopic(String(row.id))): 
     sources,
     hasDebate: Boolean(row.has_debate),
     hasSwarm: Boolean(row.has_swarm),
+    firstSeenAt,
+    platformCount,
+    maxRankDelta,
+    lifecycleBadges,
     updatedAt: String(row.updated_at),
   }
 }

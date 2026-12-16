@@ -28,8 +28,11 @@ import { filterUnreadWithPinnedActive, getClusterReadKeys } from '@/lib/read-sta
 import { useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
 import type { ReadStateController } from '@/lib/use-read-state'
 import type { CustomTopicRule, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
-import { LiveWireRail, type PulseSortMode } from './LiveWireRail'
+import { LiveWireRail, type PulseLifecycleFilter, type PulseSortMode } from './LiveWireRail'
 import { OpticalPerspectiveLens, type LensMode } from './OpticalPerspectiveLens'
+import { BurstRadarView } from './BurstRadarView'
+import { TopicSpreadTimeline } from './TopicSpreadTimeline'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 
 type PulseViewProps = {
   clusters: TopicCluster[]
@@ -122,6 +125,8 @@ export function PulseView({
   const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
   const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
   const [unreadOnly, setUnreadOnly] = useState(false)
+  const [viewMode, setViewMode] = useState<'front' | 'radar'>('front')
+  const [lifecycleFilter, setLifecycleFilter] = useState<PulseLifecycleFilter>('all')
   const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
   const showRegions = settings.sources.networkMode === 'global' || clusters.some(c => c.sources.some(s => s.region === 'en'))
@@ -188,25 +193,35 @@ export function PulseView({
   const railClusters = useMemo(() => subfilter === 'all' ? regionClusters :
     regionClusters.filter(({ id }) => subfiltersModel.matches.get(subfilter)?.has(id)),
   [regionClusters, subfilter, subfiltersModel])
+  const statusFilteredClusters = useMemo(() => {
+    if (lifecycleFilter === 'all') return railClusters
+    return railClusters.filter((cluster) => {
+      const badges = cluster.lifecycleBadges ?? []
+      if (lifecycleFilter === 'new') return badges.includes('new')
+      if (lifecycleFilter === 'surging') return badges.includes('surging') || (cluster.maxRankDelta ?? 0) >= 5
+      const platformCount = cluster.platformCount ?? new Set(cluster.sources.map((source) => source.platform)).size
+      return platformCount >= 2
+    })
+  }, [railClusters, lifecycleFilter])
 
   const isClusterRead = useCallback(
     (cluster: TopicCluster) => (readState ? readState.isClusterRead(cluster) : false),
     [readState],
   )
   const unreadClusterCount = useMemo(
-    () => railClusters.reduce((count, cluster) => count + (isClusterRead(cluster) ? 0 : 1), 0),
-    [railClusters, isClusterRead],
+    () => statusFilteredClusters.reduce((count, cluster) => count + (isClusterRead(cluster) ? 0 : 1), 0),
+    [statusFilteredClusters, isClusterRead],
   )
   const visibleRailClusters = useMemo(
     () =>
       filterUnreadWithPinnedActive(
-        railClusters,
+        statusFilteredClusters,
         unreadOnly,
         isClusterRead,
         (cluster) => cluster.id,
         pinnedReadId,
       ),
-    [railClusters, unreadOnly, isClusterRead, pinnedReadId],
+    [statusFilteredClusters, unreadOnly, isClusterRead, pinnedReadId],
   )
 
   useEffect(() => {
@@ -234,11 +249,11 @@ export function PulseView({
 
   const handleMarkAllRead = useCallback(() => {
     if (!readState) return
-    const keys = railClusters.flatMap((cluster) => getClusterReadKeys(cluster))
+    const keys = statusFilteredClusters.flatMap((cluster) => getClusterReadKeys(cluster))
     readState.markManyRead(keys)
     setPinnedReadId(null)
     onToast?.('已将当前列表标为已读')
-  }, [onToast, railClusters, readState])
+  }, [onToast, statusFilteredClusters, readState])
 
   const handleToggleClusterRead = useCallback(
     (cluster: TopicCluster) => {
@@ -299,6 +314,51 @@ export function PulseView({
         hiddenBuiltInSubtags: { ...old, [category]: hide ? [...ids, id] : ids.filter((item) => item !== id) } } }
     })
   }
+
+  const viewToggle = (
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-1.5">
+      <SegmentedControl
+        ariaLabel="实时热点视图切换"
+        compact
+        value={viewMode}
+        onChange={setViewMode}
+        options={[
+          { value: 'front', label: '头版精读' },
+          { value: 'radar', label: '24h 爆发热力榜' },
+        ]}
+      />
+      <span className="gn-meta truncate text-[var(--ink-subtle)]">
+        {viewMode === 'front' ? '65% 头版专题 · 35% 实时流' : '24 小时分时段热力与四类爆发视角'}
+      </span>
+    </div>
+  )
+
+  const handleSelectFromRadar = useCallback(
+    (topicId: string) => {
+      setViewMode('front')
+      setLifecycleFilter('all')
+      setRegionFilter('all')
+      setUnreadOnly(false)
+      setPinnedReadId(null)
+      setSelection({ category: domainFilter, id: 'all' })
+      onSelectCluster(topicId)
+      const target = clusters.find((item) => item.id === topicId)
+      if (target) readState?.markClusterRead(target)
+      window.requestAnimationFrame(() => {
+        document.getElementById('topic-spread-timeline')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      })
+    },
+    [clusters, domainFilter, onSelectCluster, readState],
+  )
+
+  if (viewMode === 'radar') {
+    return (
+      <section aria-label="24 小时爆发热力榜" className="gn-sheet flex h-full flex-col overflow-hidden">
+        {viewToggle}
+        <BurstRadarView category={category ?? 'all'} onSelectTopic={handleSelectFromRadar} />
+      </section>
+    )
+  }
   const subfilters = customTopic ? (
     <div className="gn-caption flex shrink-0 items-center gap-2 border-b border-[var(--rule)] px-4 py-1.5"
       aria-label="专题规则">
@@ -328,6 +388,7 @@ export function PulseView({
             aria-label="实时热点主栏"
             className="gn-sheet flex h-full flex-col overflow-hidden"
           >
+            {viewToggle}
             {subfilters}
             <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-8">
             {syncing && clusters.length === 0 ? (
@@ -408,6 +469,8 @@ export function PulseView({
         rail={
           <LiveWireRail collapsed={rightRailCollapsed} translationVisible={!webViewSuppressed} settings={settings} regionFilter={regionFilter} onRegionChange={setRegionFilter} showRegions={showRegions}
             clusters={[]}
+            lifecycleFilter={lifecycleFilter}
+            onLifecycleFilterChange={setLifecycleFilter}
             selectedClusterId=""
             sortMode={sortMode}
             onSortChange={setSortMode}
@@ -469,6 +532,7 @@ export function PulseView({
       collapsed={rightRailCollapsed}
       main={
         <section aria-label="实时热点主栏" className="gn-sheet flex h-full flex-col overflow-hidden">
+          {viewToggle}
           {subfilters}
           {article ? (
             <ArticleReaderPane
@@ -551,6 +615,7 @@ export function PulseView({
                     </div>
                   )}
                 </div>
+                <TopicSpreadTimeline topicId={leadCluster.id} />
                 <OpticalPerspectiveLens
                   cluster={leadCluster}
                   defaultLens={defaultLens}
@@ -576,6 +641,8 @@ export function PulseView({
       rail={
         <LiveWireRail collapsed={rightRailCollapsed} translationVisible={!webViewSuppressed} settings={settings} regionFilter={regionFilter} onRegionChange={setRegionFilter} showRegions={showRegions}
           clusters={visibleRailClusters}
+          lifecycleFilter={lifecycleFilter}
+          onLifecycleFilterChange={setLifecycleFilter}
           selectedClusterId={leadCluster.id}
           sortMode={sortMode}
           onSortChange={setSortMode}

@@ -72,6 +72,8 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   backendListChanges: (topicId?: string | string[]) => ipcRenderer.invoke('backend:changes', topicId),
   backendProxyImage: (url: string) => ipcRenderer.invoke('backend:proxy-image', url),
   backendTopicDetail: (topicId: string) => ipcRenderer.invoke('backend:topic-detail', topicId),
+  backendTopicTimeline: (topicId: string) => ipcRenderer.invoke('backend:topic-timeline', topicId),
+  backendBurstRadar: (options?: unknown) => ipcRenderer.invoke('backend:burst-radar', options),
   backendTopicRefresh: (topicId: string, urls: string[]) => ipcRenderer.invoke('backend:topic-refresh', { topicId, urls }),
   backendDebate: (input: unknown) => ipcRenderer.invoke('backend:debate', input),
   backendSyncStatus: () => ipcRenderer.invoke('backend:sync-status'),
