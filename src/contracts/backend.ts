@@ -1,6 +1,7 @@
 import type { NetworkMode, Platform, SourceItem, TopicCategory, TopicCluster } from './glassnews'
 import type { TopicChangeKind, TopicSnapshotTrigger } from './workspace'
 import type { SourceErrorKind } from './r9'
+import type { SourceRoutingConfig } from './source-routing'
 
 export type {
   BackendSwarmInput,
@@ -59,6 +60,10 @@ export interface BackendSyncResult extends SyncTelemetry {
   updated: number
   clusters: number
   error?: string
+  /** 实际使用的网络通路（direct / proxy），由单源路由容错层写入。 */
+  routeUsed?: 'direct' | 'proxy'
+  /** 首选通路传输层失败后自动切换到备选通路时，记录原首选通路。 */
+  switchedFrom?: 'direct' | 'proxy'
 }
 
 export interface BackendFeedSource {
@@ -277,6 +282,10 @@ export interface BackendAdapterSyncResult extends SyncTelemetry {
   itemCount: number
   durationMs: number
   error?: string
+  routeUsed?: 'direct' | 'proxy'
+  switchedFrom?: 'direct' | 'proxy'
+  /** 被 expectedDomains 白名单拦截并丢弃的异常/劫持链接条数。 */
+  blockedDomainCount?: number
 }
 
 export interface BackendGlobalRssFeedInput {
@@ -294,6 +303,7 @@ export interface BackendSyncAllOptions {
   mutedKeywords?: string[]
   boostKeywords?: string[]
   clusterSensitivity?: 'conservative' | 'balanced' | 'sensitive'
+  sourceRouting?: SourceRoutingConfig
 }
 
 export interface BackendSyncAllResult {

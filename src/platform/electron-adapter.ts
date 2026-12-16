@@ -1,5 +1,5 @@
 import { showToast } from '@/lib/toast-store'
-import { unavailableRecluster, unavailableSourceProbe } from './source-health-fallback'
+import { unavailableConnectivity, unavailableRecluster, unavailableSourceProbe } from './source-health-fallback'
 import type {
   TranslationBatchRequest,
   TranslationBatchResponse,
@@ -420,6 +420,12 @@ export function createElectronPlatformAdapter(
       async getSyncStatus() { return desktopApi.backendSyncStatus ? desktopApi.backendSyncStatus() : [] },
       async probeSources(request) {
         return desktopApi.backendProbeSources?.(request) ?? unavailableSourceProbe()
+      },
+      async testConnectivity(request) {
+        return desktopApi.backendTestConnectivity?.(request) ?? unavailableConnectivity(request)
+      },
+      async setSourceProxyMode(key, mode) {
+        return desktopApi.backendSetSourceProxyMode?.(key, mode) ?? { ok: false, error: '当前运行环境不支持单源路由设置' }
       },
       async reclusterRecent(options) {
         return desktopApi.backendReclusterRecent?.(options) ?? unavailableRecluster(options)

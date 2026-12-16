@@ -76,6 +76,13 @@ function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSyncAllOp
     ...(cnRssFeeds.length > 0 ? { cnRssFeeds } : {}),
     ...(globalRssFeeds.length > 0 ? { globalRssFeeds } : {}),
     customRssUrls,
+    sourceRouting: {
+      customProxyUrl: typeof sources.customProxyUrl === 'string' ? sources.customProxyUrl : '',
+      sourceProxyModes: Object.fromEntries(
+        Object.entries(asRecord(sources.sourceProxyModes)).filter((entry): entry is [string, 'auto' | 'direct' | 'proxy'] =>
+          entry[1] === 'auto' || entry[1] === 'direct' || entry[1] === 'proxy'),
+      ),
+    },
   }
 }
 

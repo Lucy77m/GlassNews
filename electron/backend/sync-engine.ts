@@ -1,7 +1,10 @@
 import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
 import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
 import { captureDatabaseCancellation, getDatabaseRevision, type DbRow } from './database'
-import { classifyNetError, type FetchLike } from './net-client'
+import { classifyNetError, createRouteAwareFetch, type FetchLike } from './net-client'
+import { guardRawItems } from './domain-guard'
+import { isProxyConfigured, resolveProxyMode, resolveSourceRoutePlan } from './source-routing'
+import type { RouteTracker, SourceRoutingConfig } from '../../src/contracts/source-routing'
 import { requestAdapterItems, requestRssFeed } from './source-requests'
 import { ensureAdapterState, ensureFeedState, isSourceInCooldown, readSourceHealth, recordSourceHealth, sourceTelemetry } from './source-health'
 import { getAdapterById, listRegisteredAdapters } from './sources/registry'
@@ -13,7 +16,7 @@ import type { CandidateIndex } from './clustering'
 
 const SYNC_CONCURRENCY_LIMIT = 6
 type BatchCandidates = { current?: CandidateIndex }
-type SyncControl = { shouldCancel?: () => boolean }
+type SyncControl = { shouldCancel?: () => boolean; sourceRouting?: SourceRoutingConfig }
 const canceledSync = {
   ok: false as const, imported: 0, updated: 0,
   error: '工作台正在恢复或关闭，本次同步已取消。',
@@ -108,11 +111,24 @@ async function fetchFeed(
   }
   const started = Date.now()
   let httpStatus: number | undefined
+  const routing = options.sourceRouting ?? {}
+  const tracker: RouteTracker = {}
+  const routeFetch = options.fetchImpl ?? createRouteAwareFetch(
+    resolveSourceRoutePlan(
+      {
+        url: canonical,
+        networkTier: meta?.networkTier ?? 'cn-direct',
+        proxyMode: resolveProxyMode(routing.sourceProxyModes, [canonical, normalized]),
+      },
+      isProxyConfigured(routing.customProxyUrl),
+    ),
+    { tracker, isAborted: () => Boolean(shouldCancel()) },
+  )
   try {
     const etag = typeof state?.etag === 'string' ? state.etag : undefined
     const lastModified = typeof state?.last_modified === 'string' ? state.last_modified : undefined
     const { response, entries } = await requestRssFeed(canonical, {
-      fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
+      fetchImpl: routeFetch, timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
     }, 30)
     if (shouldCancel() || !database.isOpen) return canceled
     httpStatus = response.status
@@ -126,7 +142,10 @@ async function fetchFeed(
         database.prepare('UPDATE feeds SET etag = ?, last_modified = ? WHERE url = ?')
           .run(response.etag ?? etag ?? null, response.lastModified ?? lastModified ?? null, canonical)
       })
-      return { ...empty(), ...telemetry, notModified: true }
+      return {
+        ...empty(), ...telemetry, notModified: true,
+        routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom,
+      }
     }
     if (!entries.length) throw new Error('未解析到 RSS/Atom 条目')
     return savePublisherBatch(() => {
@@ -156,13 +175,20 @@ async function fetchFeed(
       recordSourceHealth(target, telemetry)
       database.prepare('UPDATE feeds SET title = COALESCE(?, title), etag = ?, last_modified = ? WHERE url = ?')
         .run(meta?.sourceLabel ?? null, response.etag ?? null, response.lastModified ?? null, canonical)
-      return { ...empty(), ...telemetry, imported, updated }
+      return {
+        ...empty(), ...telemetry, imported, updated,
+        routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom,
+      }
     })
   } catch (error) {
     if (shouldCancel() || !database.isOpen) return canceled
     if (options.batch) options.batch.current = undefined
     const message = error instanceof Error ? error.message : '订阅同步失败'
-    const result = { ...empty(), ...classifyNetError(error, httpStatus), ok: false, latencyMs: Date.now() - started, error: message }
+    const result = {
+      ...empty(), ...classifyNetError(error, httpStatus), ok: false,
+      latencyMs: Date.now() - started, error: message,
+      routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom,
+    }
     recordSourceHealth(target, result)
     return result
   }
@@ -180,7 +206,9 @@ export async function syncBackendFeeds(urls: string[], singleSource?: BackendFee
     networkTier,
     defaultCategory: category && ['ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'].includes(category) ? category : 'hot',
   } : undefined
-  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, {...meta,sensitivity}, { bypassCooldown: true, shouldCancel }))
+  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, {...meta,sensitivity}, {
+    bypassCooldown: true, shouldCancel, sourceRouting: control.sourceRouting,
+  }))
 }
 
 export function listBackendAdapterStatuses(networkMode?: NetworkMode): SourceAdapterStatus[] {
@@ -238,13 +266,32 @@ async function fetchAdapter(
     return { ...empty, ok: false, durationMs: 0, skipped: true, skippedReason: 'cooldown' }
   }
   let httpStatus: number | undefined
+  let blockedDomainCount = 0
+  const routing = options.sourceRouting ?? {}
+  const tracker: RouteTracker = {}
+  const routeFetch = options.fetchImpl ?? createRouteAwareFetch(
+    resolveSourceRoutePlan(
+      {
+        id: adapter.id,
+        networkTier: adapter.networkTier,
+        proxyMode: resolveProxyMode(routing.sourceProxyModes, [adapter.id]),
+      },
+      isProxyConfigured(routing.customProxyUrl),
+    ),
+    { tracker, isAborted: () => Boolean(shouldCancel()) },
+  )
   try {
-    const rawItems = await requestAdapterItems(adapter, options, (response) => {
+    const rawItems = await requestAdapterItems(adapter, { ...options, fetchImpl: routeFetch }, (response) => {
       httpStatus = response.status
     })
     if (shouldCancel()) return canceled()
     if (rawItems.length === 0) {
       throw new Error(`${adapter.label} 返回 0 条数据`)
+    }
+    const guarded = guardRawItems(adapter.id, rawItems)
+    blockedDomainCount = guarded.blockedDomainCount
+    if (guarded.items.length === 0) {
+      throw new Error(`${adapter.label} 未解析到条目（域名白名单拦截 ${blockedDomainCount} 条异常链接）`)
     }
 
     return savePublisherBatch(() => {
@@ -253,7 +300,7 @@ async function fetchAdapter(
       const affectedTopics = new Set<string>()
       const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
       db().prepare('DELETE FROM current_board WHERE platform=?').run(adapter.id)
-      for (const raw of rawItems) {
+      for (const raw of guarded.items) {
         const source = sourceFromRawItem(
           raw,
           adapter.id,
@@ -285,10 +332,11 @@ async function fetchAdapter(
       const telemetry = { ok: true, httpStatus, errorKind: 'ok' as const, latencyMs: durationMs }
       recordSourceHealth(target, telemetry)
       db().prepare('UPDATE source_adapters_state SET item_count = ? WHERE adapter_id = ?')
-        .run(rawItems.length, adapterId)
+        .run(guarded.items.length, adapterId)
       return {
         ...telemetry, adapterId, imported, updated,
-        itemCount: rawItems.length, durationMs,
+        itemCount: guarded.items.length, durationMs,
+        routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom, blockedDomainCount,
       }
     })
   } catch (error) {
@@ -296,7 +344,10 @@ async function fetchAdapter(
     if (options.batch) options.batch.current = undefined
     const message = error instanceof Error ? error.message : `${adapter.label} 同步失败`
     const durationMs = Date.now() - started
-    const result = { ...empty, ...classifyNetError(error, httpStatus), ok: false, durationMs, latencyMs: durationMs, error: message }
+    const result = {
+      ...empty, ...classifyNetError(error, httpStatus), ok: false, durationMs, latencyMs: durationMs, error: message,
+      routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom, blockedDomainCount,
+    }
     recordSourceHealth(target, result)
     return result
   }
@@ -338,6 +389,7 @@ export async function syncBackendAll(
     ...targets.map(adapter => () => syncBackendAdapter(adapter.id, {
       fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs,
       retries: options.retries, now: options.now, sensitivity, batch, shouldCancel,
+      sourceRouting: options.sourceRouting,
     })),
     ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, { ...options, batch, shouldCancel })),
   ]

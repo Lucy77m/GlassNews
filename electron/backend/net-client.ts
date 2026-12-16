@@ -1,6 +1,8 @@
 import * as electron from 'electron'
 import { safeImageUrl } from './image-proxy'
 import type { SourceErrorKind } from '../../src/contracts/r9'
+import type { RouteKind, RoutePlan, RouteTracker } from '../../src/contracts/source-routing'
+import { shouldFailoverRoute } from './source-routing'
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
@@ -80,6 +82,7 @@ const DEFAULT_TIMEOUT_MS = 12_000
 const DEFAULT_MAX_BYTES = 4 * 1024 * 1024
 const RETRY_BACKOFF_MS = [0, 300, 900]
 const BACKEND_NET_PARTITION = 'glassnews-net'
+const BACKEND_DIRECT_PARTITION = 'glassnews-direct'
 
 type SessionLike = {
   fetch?: FetchLike
@@ -92,6 +95,8 @@ type SessionLike = {
 }
 
 let lastAppliedProxyUrl: string | undefined
+let proxySessionApplied = false
+let directSessionApplied = false
 
 export function isValidProxyUrl(raw: string): boolean {
   const trimmed = raw.trim()
@@ -105,16 +110,33 @@ export function isValidProxyUrl(raw: string): boolean {
   }
 }
 
-function getBackendSession(): SessionLike | null {
+/**
+ * 双分区会话：
+ * - `glassnews-net`：配置代理或系统策略（proxy 通路）；
+ * - `glassnews-direct`：显式 direct、忽略系统与自定义代理（direct 通路与直连回退）。
+ */
+function getBackendSession(route: RouteKind = 'proxy'): SessionLike | null {
   if (process.env.VITEST) return null
   const sessionMod = (
     electron as unknown as { session?: { fromPartition?: (partition: string) => SessionLike } }
   ).session
   if (!sessionMod || typeof sessionMod.fromPartition !== 'function') return null
   try {
-    return sessionMod.fromPartition(BACKEND_NET_PARTITION)
+    return sessionMod.fromPartition(route === 'direct' ? BACKEND_DIRECT_PARTITION : BACKEND_NET_PARTITION)
   } catch {
     return null
+  }
+}
+
+async function onDirectSessionReady(): Promise<void> {
+  if (directSessionApplied) return
+  const ses = getBackendSession('direct')
+  if (!ses || typeof ses.setProxy !== 'function') return
+  try {
+    await ses.setProxy({ mode: 'direct' })
+    directSessionApplied = true
+  } catch (error) {
+    console.warn('初始化直连网络分区失败', error)
   }
 }
 
@@ -122,11 +144,18 @@ export async function applyBackendProxyConfig(customProxyUrl?: string): Promise<
   const normalized = typeof customProxyUrl === 'string' && isValidProxyUrl(customProxyUrl)
     ? customProxyUrl.trim()
     : ''
-  if (lastAppliedProxyUrl === normalized) return
+  if (proxySessionApplied && lastAppliedProxyUrl === normalized) {
+    await onDirectSessionReady()
+    return
+  }
 
-  const ses = getBackendSession()
+  const ses = getBackendSession('proxy')
   lastAppliedProxyUrl = normalized
-  if (!ses || typeof ses.setProxy !== 'function') return
+  if (!ses || typeof ses.setProxy !== 'function') {
+    await onDirectSessionReady()
+    return
+  }
+  proxySessionApplied = true
 
   try {
     if (normalized) {
@@ -144,6 +173,7 @@ export async function applyBackendProxyConfig(customProxyUrl?: string): Promise<
   } catch (error) {
     console.warn('应用后端网络代理配置失败，将回退系统网络策略', error)
   }
+  await onDirectSessionReady()
 }
 
 const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '::1', '[::1]', '0.0.0.0'])
@@ -165,19 +195,121 @@ export function isLoopbackUrl(rawUrl?: string): boolean {
  * 保证本机 Ollama 与本地 Loopback 仿真端点不会被系统代理劫持；
  * Vitest 或非 Electron 运行时回退 `globalThis.fetch`。
  */
-export function getBackendFetch(targetUrl?: string): FetchLike {
+export function getBackendFetch(targetUrl?: string, route: RouteKind = 'proxy'): FetchLike {
   if (process.env.VITEST) return globalThis.fetch
   if (isLoopbackUrl(targetUrl)) return globalThis.fetch
 
-  const ses = getBackendSession()
+  const ses = getBackendSession(route)
   if (ses && typeof ses.fetch === 'function') {
     return ses.fetch.bind(ses)
   }
+  if (route === 'direct') return globalThis.fetch
   const netMod = (electron as unknown as { net?: { fetch?: FetchLike } }).net
   if (netMod && typeof netMod.fetch === 'function') {
     return netMod.fetch.bind(netMod)
   }
   return globalThis.fetch
+}
+
+export interface RouteFetchOptions {
+  tracker?: RouteTracker
+  fetchers?: Partial<Record<RouteKind, FetchLike>>
+  isAborted?: () => boolean
+  targetUrl?: string
+}
+
+/**
+ * 为单源构造路由感知 FetchLike：先用首选通路；仅当抛传输层故障且未中止、存在备选通路时，
+ * 改用备选通路重试一次，并在 tracker 中记录实际 routeUsed / switchedFrom。
+ * 一旦切到备选通路，同一实例的后续重试固定走备选通路，避免来回震荡。
+ */
+export function createRouteAwareFetch(plan: RoutePlan, options: RouteFetchOptions = {}): FetchLike {
+  let active: RouteKind = plan.preferred
+  const { tracker } = options
+  if (tracker && !tracker.routeUsed) tracker.routeUsed = active
+  return async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    const fetcherFor = (route: RouteKind): FetchLike =>
+      options.fetchers?.[route] ?? getBackendFetch(options.targetUrl ?? url, route)
+    try {
+      const response = await fetcherFor(active)(input, init)
+      if (tracker) {
+        tracker.routeUsed = active
+        if (active !== plan.preferred) tracker.switchedFrom = plan.preferred
+      }
+      return response
+    } catch (error) {
+      const aborted = Boolean(init?.signal?.aborted) || Boolean(options.isAborted?.())
+      if (
+        active === plan.preferred &&
+        plan.fallback &&
+        plan.fallback !== active &&
+        !aborted &&
+        shouldFailoverRoute(error)
+      ) {
+        active = plan.fallback
+        if (tracker) tracker.switchedFrom = plan.preferred
+        try {
+          const response = await fetcherFor(active)(input, init)
+          if (tracker) tracker.routeUsed = active
+          return response
+        } catch (fallbackError) {
+          if (tracker) tracker.routeUsed = active
+          throw fallbackError
+        }
+      }
+      throw error
+    }
+  }
+}
+
+export interface RouteFailoverOptions extends NetRequestOptions {
+  routePlan?: RoutePlan
+  routeTracker?: RouteTracker
+  routeFetchers?: Partial<Record<RouteKind, FetchLike>>
+  isAborted?: () => boolean
+}
+
+export interface RouteFailoverResult {
+  response: NetTextResponse
+  routeUsed: RouteKind
+  switchedFrom?: RouteKind
+}
+
+/** 按 RoutePlan 抓取文本，返回实际使用通路与是否发生自动切换。 */
+export async function fetchWithRouteFailover(
+  rawUrl: string,
+  options: RouteFailoverOptions = {},
+): Promise<RouteFailoverResult> {
+  const plan: RoutePlan = options.routePlan ?? { preferred: 'direct' }
+  const tracker: RouteTracker = options.routeTracker ?? {}
+  const {
+    routePlan: _routePlan,
+    routeTracker: _routeTracker,
+    routeFetchers,
+    isAborted,
+    fetchImpl,
+    ...rest
+  } = options
+  const fetchImplToUse =
+    fetchImpl ??
+    createRouteAwareFetch(plan, {
+      tracker,
+      fetchers: routeFetchers,
+      isAborted: isAborted ?? (() => Boolean(options.signal?.aborted)),
+      targetUrl: rawUrl,
+    })
+  if (fetchImpl) tracker.routeUsed = tracker.routeUsed ?? plan.preferred
+  const response = await fetchResponseText(rawUrl, {
+    ...rest,
+    fetchImpl: fetchImplToUse,
+    retries: options.retries ?? 0,
+  })
+  return {
+    response,
+    routeUsed: tracker.routeUsed ?? plan.preferred,
+    switchedFrom: tracker.switchedFrom,
+  }
 }
 
 export function sanitizeChromiumRequestHeaders(

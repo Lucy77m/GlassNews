@@ -1,4 +1,14 @@
 import type { ReclusterRecentOptions, ReclusterRecentResult, SourceHealthProbeResult } from '../contracts/r9'
+import type { SourceConnectivityRequest, SourceConnectivityResult } from '../contracts/source-routing'
+
+export function unavailableConnectivity(request?: SourceConnectivityRequest): SourceConnectivityResult {
+  return {
+    probedAt: new Date().toISOString(),
+    target: request?.target ?? 'all',
+    items: [],
+    summary: { total: 0, ok: 0, empty: 0, failed: 0, switched: 0, blockedDomains: 0 },
+  }
+}
 
 export function unavailableSourceProbe(): SourceHealthProbeResult {
   return {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ShieldAlert, X } from 'lucide-react'
+import { Activity, ShieldAlert, X } from 'lucide-react'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, Platform, TopicCategory } from '@/contracts/glassnews'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
@@ -14,6 +15,7 @@ import { AdapterCatalogPanel } from './sources/AdapterCatalogPanel'
 import { CustomRssAndToolsPanel } from './sources/CustomRssAndToolsPanel'
 import { RssPresetPanel } from './sources/RssPresetPanel'
 import { SourceHealthCheckupPanel, useSourceHealth } from './sources/SourceHealthCheckupPanel'
+import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
 
 type PresetTargetField = 'cnRssPresets' | 'globalRssPresets'
 const EMPTY_ADAPTERS: SourceAdapterStatus[] = []
@@ -46,6 +48,7 @@ export function SourcesSection({
 }) {
   const s = settings.sources
   const [category, setCategory] = useState<TopicCategory>('all')
+  const [connectivityOpen, setConnectivityOpen] = useState(false)
   const distribution = [
     ...[...CN_ADAPTER_CATALOG, ...GLOBAL_ADAPTER_CATALOG].map(a => ({
       category: a.defaultCategory, enabled: s.enabledAdapters[a.id] ?? a.defaultEnabled,
@@ -197,6 +200,15 @@ export function SourcesSection({
 
       <SourceHealthCheckupPanel health={health} probing={probing} canProbe={canProbe}
         failedCount={failedCount} onDisableFailures={disableFailures} onProbe={runProbe} />
+      <div className="flex justify-end">
+        <EditorialButton variant="secondary" size="sm" icon={<Activity size={13} />}
+          onClick={() => setConnectivityOpen(true)} disabled={!canProbe}>
+          连通性体检与单源路由
+        </EditorialButton>
+      </div>
+      {connectivityOpen && (
+        <SourceConnectivityDialog settings={settings} onClose={() => setConnectivityOpen(false)} onToast={onToast} />
+      )}
       <AdapterCatalogPanel s={s} category={category} adapterStatuses={adapterStatuses}
         syncingAll={syncingAll} syncingAdapterId={syncingAdapterId} onSyncAll={onSyncAll}
         onSyncAdapter={onSyncAdapter} onSwitchNetworkMode={onSwitchNetworkMode} probing={probing}

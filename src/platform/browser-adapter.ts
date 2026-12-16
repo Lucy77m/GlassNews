@@ -1,4 +1,4 @@
-import { unavailableRecluster, unavailableSourceProbe } from './source-health-fallback'
+import { unavailableConnectivity, unavailableRecluster, unavailableSourceProbe } from './source-health-fallback'
 import type {
   TranslationBatchRequest,
   TranslationBatchResponse,
@@ -637,6 +637,8 @@ export function createBrowserPlatformAdapter(
       async runDebate(): Promise<{ ok: false; error: string }> { return { ok: false, error: '浏览器预览模式不提供本地研判服务，请使用桌面客户端。' } },
       async getSyncStatus(): Promise<never[]> { return [] },
       async probeSources() { return unavailableSourceProbe() },
+      async testConnectivity(request) { return unavailableConnectivity(request) },
+      async setSourceProxyMode() { return { ok: false, error: '浏览器预览模式不保存本地设置，请使用桌面客户端。' } },
       async reclusterRecent(options) { return unavailableRecluster(options) },
       async listDebateRuns(): Promise<never[]> { return [] },
       async getDebateRun(): Promise<null> { return null },

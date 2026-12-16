@@ -8,6 +8,7 @@ import type {
 } from '@/contracts/translation'
 import type { CategoryFilter, ViewId } from '@/lib/workspace-filters'
 import type { PaperThemeId } from '@/styles/palette'
+import type { SourceProxyMode } from '@/contracts/source-routing'
 
 export type { PaperThemeId } from '@/styles/palette'
 
@@ -226,6 +227,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     mutedKeywords: string[]
     boostKeywords: string[]
     customProxyUrl: string
+    /** 单源路由偏好：key 为适配器 ID 或规范化 RSS URL，缺省 auto。 */
+    sourceProxyModes?: Record<string, SourceProxyMode>
     clusterSensitivity: 'conservative' | 'balanced' | 'sensitive'
   }
   shortcuts: {

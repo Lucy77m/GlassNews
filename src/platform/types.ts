@@ -1,5 +1,10 @@
 import type { ReclusterRecentOptions, ReclusterRecentResult, SourceHealthProbeRequest, SourceHealthProbeResult } from '../contracts/r9'
 import type {
+  SourceConnectivityRequest,
+  SourceConnectivityResult,
+  SourceProxyMode,
+} from '../contracts/source-routing'
+import type {
   TranslationBatchRequest,
   TranslationBatchResponse,
   TranslationCacheStoreV1,
@@ -178,6 +183,8 @@ export interface GlassNewsDesktopBridge {
   backendReadArticle?: (input: BackendReadArticleInput) => Promise<ArticleDocument>
   backendSearchLocal?: (query: BackendSearchQuery) => Promise<BackendSearchHit[]>
   backendProbeSources?: (request: SourceHealthProbeRequest) => Promise<SourceHealthProbeResult>
+  backendTestConnectivity?: (request: SourceConnectivityRequest) => Promise<SourceConnectivityResult>
+  backendSetSourceProxyMode?: (key: string, mode: SourceProxyMode) => Promise<{ ok: boolean; error?: string; sourceProxyModes?: Record<string, SourceProxyMode> }>
   backendReclusterRecent?: (options: ReclusterRecentOptions) => Promise<ReclusterRecentResult>
   readerWebOpen?: (url: string, bounds: ReaderWebBounds) => Promise<ReaderWebState>
   readerWebSetBounds?: (bounds: ReaderWebBounds) => Promise<boolean>
@@ -347,6 +354,8 @@ export interface PlatformAdapter {
     runDebate(input: BackendDebateInput): Promise<BackendDebateResult>
     getSyncStatus(): Promise<BackendSyncStatus[]>
     probeSources(request: SourceHealthProbeRequest): Promise<SourceHealthProbeResult>
+    testConnectivity(request: SourceConnectivityRequest): Promise<SourceConnectivityResult>
+    setSourceProxyMode(key: string, mode: SourceProxyMode): Promise<{ ok: boolean; error?: string }>
     reclusterRecent(options: ReclusterRecentOptions): Promise<ReclusterRecentResult>
     listDebateRuns(topicId?: string): Promise<BackendDebateRun[]>
     getDebateRun(runId: string): Promise<BackendDebateRun | null>

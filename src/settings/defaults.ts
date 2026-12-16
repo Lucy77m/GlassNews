@@ -2,6 +2,7 @@ import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts
 import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { normalizeCategoryFilter, normalizeViewId } from '@/lib/workspace-filters'
 import { resolvePaperThemeId } from '@/styles/palette'
+import type { SourceProxyMode } from '@/contracts/source-routing'
 import {
   ALL_ADAPTER_CATALOG,
   DEFAULT_CAPTURE_SHORTCUT,
@@ -13,6 +14,17 @@ import {
   type SlotKey,
   type SourcePlatformKey,
 } from './schema'
+
+export function sanitizeSourceProxyModes(raw: unknown): Record<string, SourceProxyMode> {
+  const out: Record<string, SourceProxyMode> = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const trimmed = key.trim()
+    if (!trimmed || trimmed.length > 2048) continue
+    if (value === 'auto' || value === 'direct' || value === 'proxy') out[trimmed] = value
+  }
+  return out
+}
 
 export const TRANSLATION_ENGINE_MIGRATION_VERSION = 1
 export const RSS_CATALOG_VERSION = 4
@@ -175,6 +187,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     mutedKeywords: [],
     boostKeywords: [],
     customProxyUrl: '',
+    sourceProxyModes: {},
     clusterSensitivity: 'balanced',
   },
   shortcuts: {
@@ -792,6 +805,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       mutedKeywords,
       boostKeywords,
       customProxyUrl,
+      sourceProxyModes: sanitizeSourceProxyModes(sources.sourceProxyModes),
       clusterSensitivity: pickOne(
         sources.clusterSensitivity,
         ['conservative', 'balanced', 'sensitive'] as const,

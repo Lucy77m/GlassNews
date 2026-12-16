@@ -5,7 +5,7 @@ function sensitivity() {
   const value = (readStoredSettings() as {sources?:{clusterSensitivity?:string}})?.sources?.clusterSensitivity
   return resolveSensitivityThreshold(value === 'sensitive' || value === 'conservative' ? value : 'balanced')
 }
-import { readStoredSettings } from '../settings-service'
+import { readStoredSettings, writeStoredSettings } from '../settings-service'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
 import { indexTranslations, refreshPendingIndex } from '../backend/search-index'
 import { captureDatabaseCancellation } from '../backend/database'
@@ -18,13 +18,46 @@ import type { MainIpcContext } from './types'
 import { probeBackendSources } from '../backend/source-health'
 import { sanitizeReclusterOptions, sanitizeSourceProbe } from './r9-inputs'
 import { reclusterRecentTopics } from '../backend/recluster'
+import { extractConnectivitySettings, sanitizeConnectivityRequest, testSourceConnectivity } from '../backend/source-connectivity'
+import { isSourceProxyMode } from '../../src/contracts/source-routing'
 
 export function registerBackendIpc(ctx: MainIpcContext): void {
   const workspaceUnavailable = () => ctx.isQuitting || ctx.backupRestoreInFlight
+  function sourceRoutingFromStored() {
+    const snapshot = extractConnectivitySettings(readStoredSettings())
+    return { customProxyUrl: snapshot.customProxyUrl, sourceProxyModes: snapshot.sourceProxyModes }
+  }
   function ensureWritable(){
     if(ctx.backupRestoreInFlight) throw Error('正在恢复工作台，请稍后重试')
   }
   ipcMain.handle('backend:probe-sources', (_event, request: unknown) => probeBackendSources(sanitizeSourceProbe(request)))
+  ipcMain.handle('backend:test-connectivity', (_event, request: unknown) => {
+    const snapshot = extractConnectivitySettings(readStoredSettings())
+    const sanitized = sanitizeConnectivityRequest(request)
+    // 持久化的代理与单源路由是诊断依据；请求里的临时覆盖仅影响本次体检，不回写设置。
+    return testSourceConnectivity(
+      { ...sanitized, customProxyUrl: snapshot.customProxyUrl, sourceProxyModes: snapshot.sourceProxyModes },
+      snapshot,
+    )
+  })
+  ipcMain.handle('backend:set-source-proxy-mode', async (_event, key: unknown, mode: unknown) => {
+    if (typeof key !== 'string' || !key.trim() || key.length > 2048) return { ok: false, error: '无效的源标识' }
+    if (!isSourceProxyMode(mode)) return { ok: false, error: '无效的路由模式' }
+    const raw = readStoredSettings()
+    const root = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {}
+    const sources = root.sources && typeof root.sources === 'object' && !Array.isArray(root.sources)
+      ? { ...(root.sources as Record<string, unknown>) }
+      : {}
+    const modes = sources.sourceProxyModes && typeof sources.sourceProxyModes === 'object' && !Array.isArray(sources.sourceProxyModes)
+      ? { ...(sources.sourceProxyModes as Record<string, unknown>) }
+      : {}
+    const normalizedKey = key.trim()
+    if (mode === 'auto') delete modes[normalizedKey]
+    else modes[normalizedKey] = mode
+    sources.sourceProxyModes = modes
+    await writeStoredSettings({ ...root, sources })
+    return { ok: true, sourceProxyModes: modes }
+  })
   ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => reclusterRecentTopics(sanitizeReclusterOptions(input)))
   ipcMain.handle('backend:clusters', (_event,page) => listBackendClusters(page))
 
@@ -33,7 +66,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   ipcMain.handle('backend:sync-feeds', (_event, urls: unknown, source?: BackendFeedSource) =>
     (ensureWritable(),syncBackendFeeds(
       Array.isArray(urls) ? urls.filter((url): url is string => typeof url === 'string') : [],
-      source, sensitivity(), { shouldCancel: workspaceUnavailable },
+      source, sensitivity(), { shouldCancel: workspaceUnavailable, sourceRouting: sourceRoutingFromStored() },
     )),
   )
 
@@ -95,7 +128,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     ensureWritable()
     const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
     const request = options && typeof options === 'object' ? (options as Parameters<typeof syncBackendAll>[0]) : {}
-    const result = await syncBackendAll({ ...request, shouldCancel })
+    const result = await syncBackendAll({ ...request, sourceRouting: sourceRoutingFromStored(), shouldCancel })
     if (shouldCancel()) return result
     try {
       refreshPendingIndex()
@@ -111,6 +144,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
     const result = await syncBackendAdapter((typeof adapterId === 'string' ? adapterId : 'cls') as Platform, {
       bypassCooldown: true, sensitivity: sensitivity(), shouldCancel,
+      sourceRouting: sourceRoutingFromStored(),
     })
     if (shouldCancel()) return result
     try {
