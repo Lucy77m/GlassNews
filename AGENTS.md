@@ -1,4 +1,4 @@
-# GlassNews — Agent Instructions（v0.1.0 现行基线）
+# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R14 现行基线）
 
 ## 1. 冷启动最小读入
 
@@ -32,8 +32,15 @@
 6. **Tailwind v4 `@layer` 隔离与前端模块化边界**：严禁在 `globals.css` 顶层编写未分层的 `* { box-sizing: border-box; }` 或 `button { border: 0; }`（会覆盖 `@layer utilities` 中的 `box-content` 导致 `GlassActionButton` 中文裁字）；新增样式全部落入 `@layer gn-components`；严禁将全站多视图堆入单个 `App.tsx` 或编写压缩单行 CSS。
 7. **100% Local-First + 单栈隐私边界**：锁定 **Electron 主进程单栈（TypeScript + `node:sqlite` + Electron `net.fetch`）**，零 Python/uv 运行时依赖，零注册、零官方云端服务器、零遥测、不上传 API Key 或本地浏览记录；可选 AI 研判/推演的事实论断必须严格回溯至真实 `SourceItem` ID 与原帖链接；合成模拟内容必须显式标记「模拟推演 · 非真实发言」。
 8. **真实信源先于 AI 扩张门禁**：方案 B 为 `4+1`（信息阅读 `实时热点` / `平台与频道` / `GitHub 开源` / `关注与收藏`，可选增强 `AI 研判台` 含 `多方研判` / `趋势推演` / `预测复盘`）。GitHub 专栏仅在具备真实 Electron 桥接的桌面环境显示；`src/mobile/` 移动端迭代持续冻结。
-9. **持久层与发版基线**：SQLite 保持 **schema v13**（`feed_sources` / `current_board` / `briefing_article_refs` / `topic_identity_map` / `index_pending` / `interview_failed_usage` 等），工作台备份保持 **v4**（兼容读取 v1–v3，绝不导出凭据、离线正文、会话或图片），应用版本保持 **`0.1.0`**，保留全部既有 IPC 通道兼容，不扩默认源池，不调用真实付费模型；`electron/release-config.ts` 已绑定 GitHub 更新通道 `https://github.com/Lucy77m/GlassNews`（`electron-builder.yml` publish 指向 `Lucy77m/GlassNews`，保留最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭，开发态停在 `dev` 不请求 GitHub API）。`src/mobile/` 严格冻结，`git diff -- src/mobile/` 必须为空。
-10. **核心文件行数上限**：`electron/main.ts ≤ 350` 行、后端兼容门面 `electron/backend-service.ts ≤ 250` 行、应用壳 `src/app/App.tsx ≤ 450` 行、正文阅读器 `≤ 500` 行、信源设置容器 `≤ 420` 行、`src/views/swarm/SwarmView.tsx ≤ 380` 行；活跃桌面代码通过 React Doctor 的 0 错误门禁。
+9. **持久层与发版基线**：SQLite 保持 **schema v13**（`feed_sources` / `current_board` / `briefing_article_refs` / `topic_identity_map` / `index_pending` / `interview_failed_usage` 等），工作台备份保持 **v4**（兼容读取 v1–v3，绝不导出凭据、离线正文、会话或图片），应用版本进入 **`0.1.1` 开发态（Stage R14，暂不发布：不 push、不打 tag、不建 Release）**，保留全部既有 IPC 通道兼容，不扩默认源池，不调用真实付费模型；`electron/release-config.ts` 已绑定 GitHub 更新通道 `https://github.com/Lucy77m/GlassNews`（`electron-builder.yml` publish 指向 `Lucy77m/GlassNews`，保留最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭，开发态停在 `dev` 不请求 GitHub API）。`src/mobile/` 严格冻结，`git diff -- src/mobile/` 必须为空。既有新配置（`SettingsV1.network.sourceProxyModes`、`SettingsV1.appearance.language`、`SettingsV1.agentApi`）均以**带默认值的可选字段**扩展，旧 `settings.json` 与备份 v4 必须继续可读。
+10. **核心文件行数上限**：`electron/main.ts ≤ 350` 行、后端兼容门面 `electron/backend-service.ts ≤ 250` 行、应用壳 `src/app/App.tsx ≤ 450` 行、正文阅读器 `src/components/reader/ArticleReaderPane.tsx ≤ 500` 行、信源设置容器 `src/components/settings/sections/SourcesSection.tsx ≤ 420` 行、`src/views/swarm/SwarmView.tsx ≤ 380` 行；活跃桌面代码通过 React Doctor 的 0 错误门禁。新增主进程服务必须独立成模块并通过 `electron/ipc/` 或初始化协调器挂载，不得把业务堆入 `main.ts`。
+11. **Stage R14 新增红线（跨平台 × 四语 × 原貌双语 × 本地 Agent 底座）**：
+    - **单源网络路由与域名防劫持**：本机回环与私网/局域网目标恒直连且无 fallback；公网源仅在传输层故障（timeout / network / TLS / 连接重置 / DNS）允许单次切另一通路，HTTP 401/403/404/429/5xx 与 `parse_empty` 严禁切换；诊断与容错过程绝不改写用户已保存的代理模式；公开热榜适配器必须经 `expectedDomains` 白名单校验协议（仅 `http:`/`https:`）与主机，丢弃并计数异常外链。
+    - **原貌网页双语翻译与静音**：`persist:reader-web` 沙箱参数不得放宽；双语脚本只能通过 `executeJavaScriptInIsolatedWorld` 注入，严禁向外部网页暴露 IPC / Node / 密钥，写入译文只能用 `createElement` + `textContent`（严禁 `innerHTML`），一键还原必须彻底移除注入节点；默认复用免 Key 多路免费直译，AI 精译仅作为手动切换的可选引擎；媒体静音只作用于该 `WebContentsView`。
+    - **i18n 与韩语直译**：`zh-CN / en-US / ja-JP / ko-KR` 四语词典键集必须 100% 等价、无空串、`{placeholder}` 一致；非中文界面处于「纯国内直连」时只能以可关闭引导条提示一键切换「全球全源」，严禁静默修改用户网络模式；韩语 `ko` 免费直译走免 Key 通路。
+    - **本地 MCP / CLI / Agent Skill 安全边界**：双通道实现必须零新增重型依赖、纯 TypeScript；回环 HTTP 服务默认关闭、强制仅监听 `127.0.0.1`、拒绝带 `Origin` 头的跨域请求、Bearer Token 使用常量时间比较并由 `safeStorage` 加密存入 `credentials.enc`（键 `local-agent-token`），**绝不写入 `settings.json`、日志或备份 v4**；写操作与触发已配置 AI 分别受 `agentApi.allowWrites` / `agentApi.allowAiExecution`（默认关闭）门控；一切输出必须经硬脱敏，绝不泄露 API Key、`credentials.enc`、`github-pat`、Bearer Token 或 `persist:reader-web` Cookie；`SKILL.md` 强制要求任何写操作或付费 AI 调用前先取得用户确认。
+    - **零发布保护**：Stage R14 仅在本地 `main` 开发与验收，严禁 `git push`、`git tag`、`gh release create` 或修改远端仓库；工作区未跟踪文件 `docs/assets/social-preview.miora` 保持原样（不提交、不删除）；`plans/` 顶层严格仅 `SPEC.md` 与 `CURRENT.md`；所有新增提交作者/提交者统一为 `Lucy77m <271613388+Lucy77m@users.noreply.github.com>`；文档与代码严禁写入本机私密目录或个人隐私字符串。
+12. **R15 排队项（本阶段不施工）**：热点生命周期/扩散轨迹、暖炭黑墨夜间纸面、专业源包、规则引擎与多渠道 Webhook 明确排在 Stage R15；Stage R14 不得顺手抢跑或为它们留下空壳开关。
 
 ## 4. 历史教训与防偏航守则（2026-12-14 复位复盘）
 
@@ -61,8 +68,9 @@
 - `pnpm verify:desktop` / `verify:r7` / `verify:r9` / `verify:r10`：顺序执行的真实 Electron 窗口回归（禁止并发开窗抢焦点）
 - `pnpm probe:sources`：信源实网只读探针（`--json` 输出）
 - `pnpm package:win`：构建 Windows NSIS 安装包与 Portable 便携版，产物落在 `release/`
-- `pnpm verify:r11:portable`：便携版隔离运行验收（默认读取 `release/GlassNews-Portable-0.1.0-x64.exe`）
+- `pnpm verify:r11:portable`：便携版隔离运行验收（默认读取 `release/GlassNews-Portable-0.1.1-x64.exe`，需经 `pwsh.exe -NoProfile -File` 运行）
 - `npx --yes react-doctor@0.9.23 . --yes`：活跃桌面端 React Doctor 静态健康检查（0 错误门禁）
+- Stage R14 新增门禁（随各 Wave 落地）：`pnpm verify:skill-sync` / `pnpm package:skill` / `pnpm package:mac`（见 CURRENT.md 的 Wave 进度表）
 
 ## 6. 阶段收口与归档
 

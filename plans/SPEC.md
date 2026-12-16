@@ -1,7 +1,8 @@
-# 冻结规范与验收底线（SPEC · v0.1.0）
+# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R14）
 
-> 更新日期：2026-12-15（Stage R12 · v0.1.0 开源发布前收尾）
+> 更新日期：2026-12-16（Stage R14 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
+> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 维持 **schema v13**，工作台备份维持 **v4**（兼容 v1–v3），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
 ## 目标受众与产品第一原则
 
@@ -15,7 +16,17 @@
 - **双网络模式**：先打稳 **`纯国内直连`**（默认）开箱 100% 可用，再叠加显式切换的 **`全球全源`**（自动点亮中外温差/双语对照）。默认源以实网只读探针锁表 [tests/fixtures/sources-probe.json](../tests/fixtures/sources-probe.json) 为准，不扩默认源池。
 - **亮色现代编辑大报 × 物理液态玻璃**：4 套矿石纸面、`44px` 无边框融合顶栏、双栏视图统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 仅作焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0。
 - **MIT 协议开源保洁**：只整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 源码与登录墙违规爬虫；应用内原貌网页使用 `persist:reader-web` 独立沙箱分区。
-- **持久层**：SQLite **schema v13**，工作台备份 **v4**（兼容读取 v1–v3，绝不导出凭据、离线正文、会话或图片），应用版本 **`0.1.0`**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
+- **持久层**：SQLite **schema v13**，工作台备份 **v4**（兼容读取 v1–v3，绝不导出凭据、离线正文、会话或图片），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
+
+## Stage R14 新增验收样板（`v0.1.1` 开发版）
+
+在既有「零配置免费热点闭环」不退化的前提下，新增五条必须自动化可验证的能力底线：
+
+1. **三端跨平台**：Windows NSIS/Portable 既有门禁全绿之外，Linux x64 提供 AppImage + deb（含沙箱 AppRun、离线简体中文回退字体与 OFL 许可），macOS 提供 dmg（`arm64` / `x64`）配置与原生应用菜单；CI 为 Windows + Linux + macOS 三端非发布态矩阵。
+2. **单源智能路由与安全护栏**：每个信源可在 `auto / direct / proxy` 间选择（`SettingsV1.network.sourceProxyModes` 可选字段）；仅传输层故障单次容错切换，HTTP 401/403/404/429/5xx 与解析空结果不切换；回环与私网/局域网恒直连；诊断不改写已保存配置；公开热榜经 `expectedDomains` 白名单校验协议与主机并计数拦截。
+3. **原貌网页滚屏双语对照翻译 + 静音**：`persist:reader-web` `WebContentsView` 内通过隔离世界脚本实现视口优先、滚屏增量、纯 `textContent` 插入、可一键还原的双语对照；默认复用免 Key 多路免费直译并支持切到已配置 AI 精译；按 `(engine, model, targetLang, textHash)` 复用缓存、在途去重、导航/还原以 generation 取消；媒体播放可一键静音。
+4. **四语界面**：`zh-CN / en-US / ja-JP / ko-KR` 词典键集 100% 等价、`{placeholder}` 一致，可在设置热切并同步 `html lang`，全壳层/视图/设置/弹窗/通知/托盘/时间格式化均走四语；非中文界面处于「纯国内直连」仅展示可关闭切换引导条，不静默改网络模式；免费直译目标语言补全韩语 `ko`。
+5. **双通道本地零 Key MCP + CLI + Agent Skill**：纯 TypeScript 零新增重型依赖；Stdio MCP 与 `glassnews` CLI 可离线直读本机 SQLite v13 与清洗正文/免费直译；桌面端可选回环 HTTP（默认关闭、仅 `127.0.0.1`、常量时间 Bearer Token、拒绝跨域 `Origin`）开放 4 Resources + 19 工具（12 只读 / 5 写门控 / 2 AI 门控）；Token 仅经 `safeStorage` 存 `credentials.enc`；出口硬脱敏；随仓 `skills/glassnews-assistant/` 文档与代码同步校验并打包。
 
 ## 核心验收样板（零配置桌面闭环）
 
@@ -36,13 +47,15 @@
 5. **禁止滥用 WebGL 折射与不安全富文本注入**：滚动新闻卡/列表不得套大量 WebGL2 玻璃；外部图片必须经本地代理转发；本地正文只渲染受控结构化 `ArticleBlock[]`，严禁未清洗 HTML 注入。
 6. **禁止无出处 AI 瞎编与隐私外传**：现实事实锚点必须绑定真实 `SourceItem` ID 与可点原文 URL；合成内容必须显式标记「模拟推演 · 非真实发言」；严禁强制登录、云端托管、遥测或未经触发外传密钥/本地数据；备份 v4 不得包含密钥、密码、Cookie、离线正文或图片。
 7. **禁止放宽性能/行数门禁**：`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 0 次 WebGL2 绘制、`plans/` 顶层严格 2 份、`src/mobile/` 零改动、核心大文件行数上限与 React Doctor 0 错误不可删减或放宽断言。
+8. **禁止 R14 越界与本末倒置**：单源代理切换严禁对 HTTP 4xx/5xx 或空解析结果重试换通路，严禁改写用户已保存路由设置；双语翻译严禁放宽 `persist:reader-web` 沙箱、严禁 `innerHTML` 注入译文、严禁默认走付费 AI；Agent/MCP 严禁默认开启回环服务、严禁监听 `0.0.0.0`、严禁把 Token/密钥/Cookie 写进 `settings.json`、日志、备份 v4 或工具输出；严禁在 Stage R14 执行 `git push` / `git tag` / Release 发布，严禁写入本机私密路径，严禁改动未跟踪文件 `docs/assets/social-preview.miora`。
+9. **R15 范围不进本阶段**：热点生命周期/扩散轨迹、暖炭黑墨夜间纸面、专业源包、规则引擎与多渠道 Webhook 仅登记排队，不在 R14 实现或留空壳开关。
 
-## 验收底线（v0.1.0 现行）
+## 验收底线（v0.1.1 开发态）
 
 - **静态与单测**：`pnpm typecheck`、`pnpm test`、`pnpm build` 全绿；新增行为必须有自动化回归。
 - **桌面实窗**：`verify:desktop`、`verify:r7`、`verify:r9`、`verify:r10`、`verify:r11` 顺序通过（实窗脚本不得并发），双尺寸五视图+推演活跃宿主 `≤ 8`、稳定后静止与非玻璃区移鼠绘制 = 0、无控制台/页面错误与横向溢出。
 - **信源**：`pnpm probe:sources --json` 实网只读通过；调整默认源必须先探针后锁表。
-- **代码健康**：`react-doctor@0.9.23` 活跃桌面端 0 错误；非错误风格告警不阻塞 v0.1.0（转入 v0.1.x 跟踪）。
-- **持久层 / 打包**：SQLite v13 迁移与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出唯一产物至 `release/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable` 通过。
-- **仓库卫生**：全仓 Markdown 相对链接 0 死链；`plans/` 顶层严格 2 份；`sweep-workbench.ps1` 0 告警；`git diff -- src/mobile/` 为空；不推远端、不建 Tag、不发布 Release、不在本机执行系统级 NSIS 安装。
-- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言。
+- **代码健康**：`react-doctor@0.9.23` 活跃桌面端 0 错误；非错误风格告警不阻塞 `v0.1.1-dev`（转入后续跟踪）。
+- **持久层 / 打包**：SQLite v13 迁移与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出唯一产物至 `release/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable` 通过；Linux AppImage/deb 打包产物与资源校验通过；`pnpm verify:skill-sync` 通过、`pnpm package:skill` 产出 `release/glassnews-skill-0.1.1.zip`。
+- **仓库卫生**：全仓 Markdown 相对链接 0 死链；`plans/` 顶层严格 2 份；`sweep-workbench.ps1` 0 告警；`git diff -- src/mobile/` 为空；不推远端、不建 Tag、不发布 Release、不在本机执行系统级 NSIS 安装；未跟踪文件 `docs/assets/social-preview.miora` 保持原样。
+- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键或出现 `{placeholder}` 不一致。
