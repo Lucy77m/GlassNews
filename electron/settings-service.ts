@@ -1,7 +1,7 @@
 import { writeAtomicFile } from './atomic-file'
 import { app, safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { getBackendFetch } from './backend/net-client'
 import { readProviderErrorDetail } from './backend/provider'
@@ -157,9 +157,11 @@ export function hasSecureStorage(platform: NodeJS.Platform = process.platform): 
 
 function readVault(): StoredVault | null {
   const path = getCredentialsPath()
-  if (!existsSync(path)) return { version: 1, entries: {} }
-  if (!hasSecureStorage()) return null
   try {
+    // An inaccessible path, symlink or unreadable vault isn't an empty vault.
+    const stat = lstatSync(path, { throwIfNoEntry: false })
+    if (!stat) return { version: 1, entries: {} }
+    if (!stat.isFile() || !hasSecureStorage()) return null
     const buf = readFileSync(path)
     const decrypted = safeStorage.decryptString(buf)
     const parsed = JSON.parse(decrypted) as Partial<StoredVault>
@@ -176,9 +178,7 @@ function writeVault(vault: StoredVault): void {
   const path = getCredentialsPath()
   const keys = Object.keys(vault.entries)
   if (keys.length === 0) {
-    if (existsSync(path)) {
-      unlinkSync(path)
-    }
+    unlinkSync(path)
     return
   }
   const encrypted = safeStorage.encryptString(JSON.stringify(vault))
@@ -264,19 +264,27 @@ export function deleteCredential(providerId: string): { ok: boolean } {
   if (!cleanId) return { ok: false }
   const vault = readVault()
   if (!vault) return { ok: false }
-  if (cleanId in vault.entries) {
-    delete vault.entries[cleanId]
+  if (!Object.hasOwn(vault.entries, cleanId)) return { ok: true }
+  delete vault.entries[cleanId]
+  try {
     writeVault(vault)
+    return { ok: true }
+  } catch {
+    return { ok: false }
   }
-  return { ok: true }
 }
 
 export function clearAllCredentialsVault(): { ok: boolean } {
-  const path = getCredentialsPath()
-  if (existsSync(path)) {
-    unlinkSync(path)
+  // Like deleting one entry, never discard a vault we cannot unlock.
+  const vault = readVault()
+  if (!vault) return { ok: false }
+  if (!Object.keys(vault.entries).length) return { ok: true }
+  try {
+    unlinkSync(getCredentialsPath())
+    return { ok: true }
+  } catch {
+    return { ok: false }
   }
-  return { ok: true }
 }
 
 export async function probeLocalOllama(rawBaseUrl: string): Promise<OllamaProbeResult> {

@@ -358,10 +358,12 @@ export function createElectronPlatformAdapter(
         return desktopApi.saveCredential(providerId, apiKey)
       },
       async remove(providerId: string): Promise<void> {
-        await desktopApi.deleteCredential(providerId)
+        const result = await desktopApi.deleteCredential(providerId)
+        if (!result.ok) throw new Error('请解锁系统钥匙串并检查数据目录写入权限。')
       },
       async clearAll(): Promise<void> {
-        await desktopApi.clearAllCredentials()
+        const result = await desktopApi.clearAllCredentials()
+        if (!result.ok) throw new Error('请解锁系统钥匙串并检查数据目录写入权限。')
       },
     },
     external: {

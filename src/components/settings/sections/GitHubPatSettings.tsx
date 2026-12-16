@@ -1,25 +1,15 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { getPlatformAdapter } from '@/platform'
+import { removeProviderCredential, setProviderCredential, useDesktopSettings } from '@/settings/store'
 
 const PAT_KEY = 'github-pat'
 
 export function GitHubPatSettings() {
-  const [masked, setMasked] = useState('')
+  const masked = useDesktopSettings().credentials[PAT_KEY]?.masked
   const [draft, setDraft] = useState('')
   const [status, setStatus] = useState('')
   const [pending, setPending] = useState(false)
   const adapter = getPlatformAdapter()
-
-  useEffect(() => {
-    if (!adapter.desktop?.github) return
-    let active = true
-    void adapter.credentials.list().then((credentials) => {
-      if (active) setMasked(credentials[PAT_KEY]?.masked ?? '')
-    }).catch(() => {
-      if (active) setStatus('无法读取 GitHub PAT 配置。')
-    })
-    return () => { active = false }
-  }, [adapter])
 
   if (!adapter.desktop?.github) return null
 
@@ -27,13 +17,12 @@ export function GitHubPatSettings() {
     event.preventDefault()
     setPending(true)
     try {
-      const result = await adapter.credentials.save(PAT_KEY, draft)
+      const result = await setProviderCredential(PAT_KEY, draft)
       if (!result.ok) {
-        setStatus(result.error)
+        setStatus(result.error ?? '保存失败，请重试。')
         return
       }
       setDraft('')
-      setMasked(result.summary.masked)
       setStatus('已加密保存。')
     } catch {
       setStatus('保存失败，请重试。')
@@ -45,12 +34,11 @@ export function GitHubPatSettings() {
   async function clear() {
     setPending(true)
     try {
-      await adapter.credentials.remove(PAT_KEY)
-      const remaining = (await adapter.credentials.list())[PAT_KEY]
-      setMasked(remaining?.masked ?? '')
-      setStatus(remaining ? '清除失败，请重试。' : '已清除。')
+      await removeProviderCredential(PAT_KEY)
+      setDraft('')
+      setStatus('已清除。')
     } catch {
-      setStatus('清除失败，请重试。')
+      setStatus('清除失败，请检查系统钥匙串与数据目录权限后重试。')
     } finally {
       setPending(false)
     }

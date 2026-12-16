@@ -59,6 +59,7 @@ export function OpticsDiagnosticsSection({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
   const [confirmClearKeys, setConfirmClearKeys] = useState(false)
+  const [clearingKeys, setClearingKeys] = useState(false)
   const [backupBusy, setBackupBusy] = useState<'export' | 'import' | null>(null)
   const [confirmFullRestore, setConfirmFullRestore] = useState(false)
   const [fullBackupError, setFullBackupError] = useState<string | null>(null)
@@ -806,7 +807,7 @@ export function OpticsDiagnosticsSection({
         <div>
           <SettingRow
             label="清除所有已保存密钥"
-            description={`当前已保存 ${credentialCount} 组密钥。此操作仅清空本地密钥存储，不影响排版与信源设置。`}
+            description={`本次已读取 ${credentialCount} 组密钥。此操作仅清空本地密钥存储，不影响排版与信源设置。`}
           >
             {!confirmClearKeys ? (
               <EditorialButton
@@ -823,17 +824,26 @@ export function OpticsDiagnosticsSection({
                 <EditorialButton
                   variant="danger"
                   size="sm"
-                  onClick={() => {
-                    void clearAllCredentials()
-                    setConfirmClearKeys(false)
-                    onToast('已清除所有已保存密钥')
+                  disabled={clearingKeys}
+                  onClick={async () => {
+                    setClearingKeys(true)
+                    try {
+                      await clearAllCredentials()
+                      onToast('已清除所有已保存密钥')
+                    } catch {
+                      onToast('清除失败，请检查系统钥匙串与数据目录权限后重试。')
+                    } finally {
+                      setClearingKeys(false)
+                      setConfirmClearKeys(false)
+                    }
                   }}
                 >
-                  确认永久清除
+                  {clearingKeys ? '正在清除…' : '确认永久清除'}
                 </EditorialButton>
                 <EditorialButton
                   variant="secondary"
                   size="sm"
+                  disabled={clearingKeys}
                   onClick={() => setConfirmClearKeys(false)}
                 >
                   取消
