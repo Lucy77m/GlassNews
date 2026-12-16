@@ -7,10 +7,11 @@ import { refreshPendingIndex } from '../backend/search-index'
 import { resolveStoredSwarmProvider } from '../backend/swarm-provider'
 import { runBackendDebate, runSwarm, syncBackendAll } from '../backend-service'
 import { buildSyncAllOptionsFromSettings } from '../background-sync'
-import { readDecryptedCredential, readStoredSettings, saveCredential, writeStoredSettings } from '../settings-service'
+import { readDecryptedCredential, readStoredSettings, readWebhookSecret, saveCredential, writeStoredSettings } from '../settings-service'
 import { readStoredWorkspace, writeStoredWorkspace } from '../workspace-service'
 import { GlassNewsCoreService, type DesktopToolAction, type ToolEnvelope } from '../mcp/core-service'
 import { startLoopbackAgentServer, type LoopbackServerHandle } from '../mcp/loopback-server'
+import { createAgentWebhookPushController } from '../mcp/webhook-push'
 import type { MainIpcContext } from './types'
 
 type JsonRecord = Record<string, unknown>
@@ -29,6 +30,7 @@ function sanitizeAgentPatch(raw: unknown): AgentApiSettings {
   if (typeof rec.enabled === 'boolean') patch.enabled = rec.enabled
   if (typeof rec.allowWrites === 'boolean') patch.allowWrites = rec.allowWrites
   if (typeof rec.allowAiExecution === 'boolean') patch.allowAiExecution = rec.allowAiExecution
+  if (typeof rec.allowWebhookPush === 'boolean') patch.allowWebhookPush = rec.allowWebhookPush
   if (rec.port !== undefined) {
     const port = Number(rec.port)
     if (!Number.isInteger(port) || port < 1024 || port > 65535) {
@@ -47,6 +49,7 @@ function readNormalizedAgentSettings(rawSettings: unknown): Required<AgentApiSet
     port: Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : DEFAULT_AGENT_PORT,
     allowWrites: raw.allowWrites === true,
     allowAiExecution: raw.allowAiExecution === true,
+    allowWebhookPush: raw.allowWebhookPush === true,
   }
 }
 
@@ -166,7 +169,14 @@ function manageRssFeed(args: JsonRecord): ToolEnvelope {
 }
 
 function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
+  const webhookPush = createAgentWebhookPushController({
+    getSettings: () => asRecord(readStoredSettings()),
+    readSecret: readWebhookSecret,
+  })
   return {
+    async send_webhook_digest(args) {
+      return webhookPush.push(args)
+    },
     async trigger_sync(args) {
       const raw = readStoredSettings()
       const options = buildSyncAllOptionsFromSettings(raw)
@@ -287,6 +297,7 @@ export function registerMcpIpc(ctx: MainIpcContext): void {
       maskedToken: token ? `••••••••${token.slice(-4)}` : undefined,
       allowWrites: settings.allowWrites,
       allowAiExecution: settings.allowAiExecution,
+      allowWebhookPush: settings.allowWebhookPush,
       error: lastError,
     }
   }

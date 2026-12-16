@@ -1,5 +1,5 @@
 const SECRET_KEY_PATTERN = /secret|apikey|api_key|token|authorization|cookie|password|passwd|credential|githubpat|github_pat|(^|[^a-z])pat($|[^a-z])/i
-const SAFE_METRIC_KEYS = new Set(['tokenBudget', 'tokensUsed', 'usageEstimated'])
+const SAFE_METRIC_KEYS = new Set(['tokenBudget', 'tokensUsed', 'usageEstimated', 'hasSecretConfigured'])
 
 const WEBHOOK_URL_PATTERNS: RegExp[] = [
   /https?:\/\/open\.(?:feishu|larksuite)\.(?:cn|com)\/open-apis\/bot\/v2\/hook\/[A-Za-z0-9-]+/gi,

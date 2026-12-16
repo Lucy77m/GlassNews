@@ -20,6 +20,7 @@ function defaultStatus(port: number): AgentApiStatus {
     tokenConfigured: false,
     allowWrites: false,
     allowAiExecution: false,
+    allowWebhookPush: false,
   }
 }
 
@@ -38,6 +39,7 @@ export function AgentAccessSection({
   const enabled = agent.enabled === true
   const allowWrites = agent.allowWrites === true
   const allowAiExecution = agent.allowAiExecution === true
+  const allowWebhookPush = agent.allowWebhookPush === true
   const configuredPort = agent.port ?? 18421
   const [portInput, setPortInput] = useState(String(configuredPort))
   const [status, setStatus] = useState<AgentApiStatus>(() => defaultStatus(configuredPort))
@@ -66,6 +68,7 @@ export function AgentAccessSection({
         port: patch.port ?? prev.agentApi?.port ?? 18421,
         allowWrites: patch.allowWrites ?? prev.agentApi?.allowWrites ?? false,
         allowAiExecution: patch.allowAiExecution ?? prev.agentApi?.allowAiExecution ?? false,
+        allowWebhookPush: patch.allowWebhookPush ?? prev.agentApi?.allowWebhookPush ?? false,
       },
     }))
   }
@@ -176,6 +179,15 @@ export function AgentAccessSection({
             <span className="min-w-0 flex-1 font-medium text-[var(--ink)]">{t('agent.allowAiExecution')}</span>
             <input type="checkbox" checked={allowAiExecution} disabled={!canUse || busy}
               onChange={(event) => void applyPatch({ allowAiExecution: event.target.checked })} />
+          </label>
+
+          <label className="flex items-start justify-between gap-3">
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-[var(--ink)]">{t('agent.allowWebhookPush')}</span>
+              <span className="gn-meta mt-0.5 block text-[var(--ink-muted)]">{t('agent.allowWebhookPushWarning')}</span>
+            </span>
+            <input type="checkbox" checked={allowWebhookPush} disabled={!canUse || busy}
+              onChange={(event) => void applyPatch({ allowWebhookPush: event.target.checked })} />
           </label>
         </div>
 

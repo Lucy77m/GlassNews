@@ -952,4 +952,6 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.invalidJsonConfig': '설정 파일이 올바른 JSON 형식이 아닙니다',
   'settings.invalidConfigShape': '설정 파일 형식이 올바르지 않습니다',
   'settings.noValidSettingsFound': '유효한 GlassNews 설정 항목을 찾을 수 없습니다',
+  'agent.allowWebhookPush': '에이전트가 설정된 Webhook 채널로 요약을 푸시하도록 허용 (기본 꺼짐, 외부로 메시지 전송)',
+  'agent.allowWebhookPushWarning': '켜면 MCP/CLI 에이전트가 사용자 확인 후 설정된 활성 채널로 사용자 지정 요약을 보낼 수 있습니다. 채널 URL, 토큰, 서명 시크릿은 절대 노출되지 않습니다.',
 }

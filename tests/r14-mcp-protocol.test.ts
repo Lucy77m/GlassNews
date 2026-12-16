@@ -11,15 +11,16 @@ function parseToolResponse(response: JsonRpcResponse | null) {
 }
 
 describe('R14 MCP · tools registry single source of truth', () => {
-  it('declares exactly 19 tools (12 read / 5 write / 2 ai) and 4 resources', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(19)
-    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(12)
+  it('declares exactly 25 tools (17 read / 5 write / 1 webhook / 2 ai) and 4 resources', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(25)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(17)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(5)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'webhook')).toHaveLength(1)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'ai')).toHaveLength(2)
     expect(MCP_RESOURCE_DEFINITIONS.map((resource) => resource.uri)).toEqual([
       'glassnews://status', 'glassnews://sources', 'glassnews://briefing/today', 'glassnews://filters',
     ])
-    expect(new Set(MCP_TOOL_DEFINITIONS.map((tool) => tool.name)).size).toBe(19)
+    expect(new Set(MCP_TOOL_DEFINITIONS.map((tool) => tool.name)).size).toBe(25)
   })
 })
 
@@ -57,12 +58,12 @@ describe('R14 MCP · JSON-RPC 2.0 protocol', () => {
     }
   })
 
-  it('lists 19 tools with readOnly annotations and 4 resources', async () => {
+  it('lists 25 tools with readOnly annotations and 4 resources', async () => {
     const { fixture, handler } = setup()
     try {
       const toolsResponse = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
       const tools = (toolsResponse?.result as { tools: Array<{ name: string; annotations: Record<string, unknown>; inputSchema: { type: string } }> }).tools
-      expect(tools).toHaveLength(19)
+      expect(tools).toHaveLength(25)
       expect(tools.find((tool) => tool.name === 'get_trending_topics')?.annotations.readOnlyHint).toBe(true)
       expect(tools.find((tool) => tool.name === 'trigger_sync')?.annotations.readOnlyHint).toBe(false)
       expect(tools.find((tool) => tool.name === 'run_debate')?.annotations.readOnlyHint).toBe(false)

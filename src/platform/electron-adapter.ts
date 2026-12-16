@@ -650,7 +650,7 @@ export function createElectronPlatformAdapter(
       },
       async mcpGetStatus() {
         if (!desktopApi.mcpGetStatus) {
-          return { enabled: false, running: false, port: 18421, url: 'http://127.0.0.1:18421', tokenConfigured: false, allowWrites: false, allowAiExecution: false, error: tr('common.theCurrentOperatingEnvironmentDoes3') }
+          return { enabled: false, running: false, port: 18421, url: 'http://127.0.0.1:18421', tokenConfigured: false, allowWrites: false, allowAiExecution: false, allowWebhookPush: false, error: tr('common.theCurrentOperatingEnvironmentDoes3') }
         }
         return desktopApi.mcpGetStatus()
       },

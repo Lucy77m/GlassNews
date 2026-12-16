@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { SourceProxyMode } from '../../src/contracts/source-routing'
+import type { TopicCategory } from '../../src/contracts/glassnews'
 import type { AgentApiSettings } from '../../src/contracts/agent'
 import { AGENT_MCP_SERVER_VERSION, DEFAULT_AGENT_PORT } from '../../src/contracts/agent'
 import type { TranslationTargetLang } from '../../src/contracts/translation'
@@ -11,6 +12,11 @@ import { isTranslationTargetLang } from '../../src/contracts/translation'
 import type { FreeTranslationRequest, FreeTranslationRunResult } from '../free-translation'
 import { runFreeDirectTranslation } from '../free-translation'
 import type { FetchLike } from '../backend/net-client'
+import { getBurstRadarSnapshot, getTopicSpreadTimeline } from '../backend/lifecycle'
+import type { BurstRadarSnapshot } from '../../src/contracts/lifecycle'
+import { sanitizeAutomationSettings } from '../../src/contracts/automation-settings'
+import { SOURCE_PACKS, isPackSourceDisabled, listPackSourceIds } from '../../src/contracts/source-packs'
+import { AGENT_WEBHOOK_PUSH_COOLDOWN_MS, validateAgentWebhookDigestArgs } from '../../src/contracts/webhook-push'
 import { redactSensitivePayload, redactSensitiveText } from './redaction'
 import { MCP_RESOURCE_MAP, getMcpToolDefinition } from './tools-registry'
 
@@ -20,6 +26,9 @@ export type ToolErrorCode =
   | 'UNKNOWN_RESOURCE'
   | 'NOT_FOUND'
   | 'WRITE_DISABLED'
+  | 'WEBHOOK_DISABLED'
+  | 'WEBHOOK_RATE_LIMITED'
+  | 'WEBHOOK_DELIVERY_FAILED'
   | 'AI_DISABLED'
   | 'DESKTOP_REQUIRED'
   | 'DESKTOP_AUTH_FAILED'
@@ -124,6 +133,7 @@ export class GlassNewsCoreService {
   private readonly options: CoreServiceOptions
   private readonly dataDir: string
   private lastSyncAt = 0
+  private readonly webhookPushAt = new Map<string, number>()
 
   constructor(options: CoreServiceOptions = {}) {
     this.options = options
@@ -158,6 +168,7 @@ export class GlassNewsCoreService {
         : DEFAULT_AGENT_PORT,
       allowWrites: raw.allowWrites === true,
       allowAiExecution: raw.allowAiExecution === true,
+      allowWebhookPush: raw.allowWebhookPush === true,
     }
   }
 
@@ -240,6 +251,14 @@ export class GlassNewsCoreService {
         if (name === 'trigger_sync') return await this.triggerSync(args)
         return await this.dispatchDesktopAction(name, args)
       }
+      if (definition.access === 'webhook') {
+        const agent = this.getAgentSettings()
+        if (!agent.allowWebhookPush) {
+          return this.fail('WEBHOOK_DISABLED', 'Webhook 推送未授权：请在桌面端「设置 → Agent 与 MCP」开启「允许 Agent 向已配置的 Webhook 渠道推送摘要」，并由用户明确确认后再执行。')
+        }
+        if (name === 'send_webhook_digest') return await this.sendWebhookDigest(args)
+        return this.fail('UNKNOWN_TOOL', `未知工具：${name}`)
+      }
       if (definition.access === 'ai') {
         const agent = this.getAgentSettings()
         if (!agent.allowAiExecution) {
@@ -290,7 +309,11 @@ export class GlassNewsCoreService {
       dbReady: existsSync(this.getDbPath()),
       schemaVersion: dbInfo.schemaVersion,
       counts: { topics: dbInfo.topics, sources: dbInfo.sources, feeds: dbInfo.feeds },
-      permissions: { allowWrites: agent.allowWrites, allowAiExecution: agent.allowAiExecution },
+      permissions: {
+        allowWrites: agent.allowWrites,
+        allowAiExecution: agent.allowAiExecution,
+        allowWebhookPush: agent.allowWebhookPush,
+      },
       mcpEndpointEnabled: agent.enabled,
       mcpPort: agent.port,
     }
@@ -388,6 +411,16 @@ export class GlassNewsCoreService {
         return this.getSourceHealth()
       case 'list_feeds':
         return this.listFeeds()
+      case 'get_topic_timeline':
+        return this.getTopicTimeline(args)
+      case 'get_burst_radar':
+        return this.getBurstRadar(args)
+      case 'list_rules':
+        return this.listRules()
+      case 'list_source_packs':
+        return this.listSourcePacks()
+      case 'list_webhook_channels':
+        return this.listWebhookChannels()
       default:
         throw new ToolFailure('UNKNOWN_TOOL', `未知工具：${name}`)
     }
@@ -788,6 +821,311 @@ export class GlassNewsCoreService {
       })),
       count: rows.length,
     }
+  }
+
+  private getTopicTimeline(args: Record<string, unknown>): Record<string, unknown> {
+    const topicId = asString(args.topicId).trim()
+    if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'topicId 必填。')
+    const limit = clampInt(args.limit, 12, 1, 50)
+    const result = this.withDb((db) => {
+      try {
+        const timeline = getTopicSpreadTimeline(topicId, db, { includeRankSeries: true })
+        if (!timeline) return this.buildBasicTopicTimeline(db, topicId)
+        const hops = timeline.hops.slice(0, limit)
+        const rankSeriesBySourceId: Record<string, unknown> = {}
+        for (const [sourceId, series] of Object.entries(timeline.rankSeriesBySourceId)) {
+          rankSeriesBySourceId[sourceId] = series.slice(-Math.max(1, Math.min(limit, 24)))
+        }
+        return { ...timeline, hops, rankSeriesBySourceId }
+      } catch {
+        return this.buildBasicTopicTimeline(db, topicId)
+      }
+    }, null)
+    if (!result) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
+    return result
+  }
+
+  /** v13 旧库缺少 lifecycle 列时的最小可用扩散时间线（按平台聚合首见时间）。 */
+  private buildBasicTopicTimeline(db: DatabaseSync, topicId: string): Record<string, unknown> | null {
+    const rows = this.rows(
+      db,
+      `SELECT s.id, s.platform, s.source_label, s.region, s.detected_lang, s.title, s.url, s.published_at, s.captured_at
+       FROM sources s JOIN topic_sources ts ON ts.source_id = s.id WHERE ts.topic_id = ?
+       ORDER BY COALESCE(s.published_at, s.captured_at) ASC, s.id ASC`,
+      [topicId],
+    )
+    if (rows.length === 0) return null
+    const groups = new Map<string, Row[]>()
+    for (const row of rows) {
+      const platform = asString(row.platform, 'rss')
+      const label = asString(row.source_label).trim()
+      const key = platform === 'rss' ? `rss:${label || 'rss'}` : platform
+      const list = groups.get(key) ?? []
+      list.push(row)
+      groups.set(key, list)
+    }
+    const hops = [...groups.entries()].map(([platformKey, group]) => {
+      const lead = group[0]!
+      const firstSeenAt = asString(lead.published_at) || asString(lead.captured_at) || new Date(this.nowMs()).toISOString()
+      return {
+        platformKey,
+        platform: asString(lead.platform, 'rss'),
+        label: asString(lead.source_label).trim() || asString(lead.platform, 'rss'),
+        region: asString(lead.region, 'global'),
+        firstSeenAt,
+        offsetMinutes: 0,
+        sourceId: asString(lead.id),
+        url: asString(lead.url),
+        title: asString(lead.title),
+      }
+    })
+    hops.sort((a, b) => Date.parse(a.firstSeenAt) - Date.parse(b.firstSeenAt) || a.platformKey.localeCompare(b.platformKey))
+    const originMs = Date.parse(hops[0]!.firstSeenAt)
+    for (const hop of hops) {
+      const ms = Date.parse(hop.firstSeenAt)
+      hop.offsetMinutes = Number.isFinite(ms) && Number.isFinite(originMs)
+        ? Math.max(0, Math.round((ms - originMs) / 60_000))
+        : 0
+    }
+    let cnFirst: number | undefined
+    let enFirst: number | undefined
+    for (const row of rows) {
+      const ms = Date.parse(asString(row.published_at) || asString(row.captured_at))
+      if (!Number.isFinite(ms)) continue
+      const side = asString(row.region)
+      if (side === 'cn') cnFirst = cnFirst === undefined ? ms : Math.min(cnFirst, ms)
+      else if (side === 'en' || side === 'global') enFirst = enFirst === undefined ? ms : Math.min(enFirst, ms)
+    }
+    let crossRegionLag: Record<string, unknown> | undefined
+    if (cnFirst !== undefined && enFirst !== undefined) {
+      const cnLeads = cnFirst <= enFirst
+      crossRegionLag = {
+        fromRegion: cnLeads ? 'cn' : 'en',
+        toRegion: cnLeads ? 'en' : 'cn',
+        lagMinutes: Math.max(0, Math.round(Math.abs(enFirst - cnFirst) / 60_000)),
+        firstOriginAt: new Date(cnLeads ? cnFirst : enFirst).toISOString(),
+        firstEchoAt: new Date(cnLeads ? enFirst : cnFirst).toISOString(),
+      }
+    }
+    return {
+      topicId,
+      firstSeenAt: hops[0]!.firstSeenAt,
+      originPlatform: hops[0]!.platformKey,
+      originRegion: hops[0]!.region,
+      hops,
+      ...(crossRegionLag ? { crossRegionLag } : {}),
+      rankSeriesBySourceId: {},
+    }
+  }
+
+  private getBurstRadar(args: Record<string, unknown>): Record<string, unknown> {
+    const windowHours = clampInt(args.windowHours, 24, 1, 72)
+    const category = typeof args.category === 'string' && TOPIC_CATEGORIES.has(args.category) ? args.category : undefined
+    const limit = clampInt(args.limit, 10, 1, 20)
+    const snapshot = this.withDb((db) => {
+      try {
+        return getBurstRadarSnapshot(
+          { windowHours, ...(category ? { category: category as Exclude<TopicCategory, 'all'> } : {}) },
+          db,
+          this.nowMs(),
+        )
+      } catch {
+        return this.buildFallbackBurstRadar(db, windowHours, category, limit)
+      }
+    }, null) as BurstRadarSnapshot | null
+    if (!snapshot) throw new ToolFailure('INTERNAL_ERROR', '读取爆发热力榜失败。')
+    return {
+      ...snapshot,
+      hourlyMatrix: snapshot.hourlyMatrix.slice(-windowHours),
+      surgingTopics: snapshot.surgingTopics.slice(0, limit),
+      newlyAppearedTopics: snapshot.newlyAppearedTopics.slice(0, limit),
+      crossPlatformTopics: snapshot.crossPlatformTopics.slice(0, limit),
+      crossRegionLagTopics: snapshot.crossRegionLagTopics.slice(0, limit),
+    }
+  }
+
+  /** v13 旧库缺少 lifecycle 列时的降级热力榜（仅按更新时间与热度给出新上榜候选）。 */
+  private buildFallbackBurstRadar(
+    db: DatabaseSync,
+    windowHours: number,
+    category: string | undefined,
+    limit: number,
+  ): BurstRadarSnapshot {
+    const nowMs = this.nowMs()
+    const sinceIso = new Date(nowMs - windowHours * 3_600_000).toISOString()
+    const topicRows = category
+      ? this.rows(db, 'SELECT id, headline, category, heat_index, updated_at FROM topics WHERE updated_at >= ? AND category = ?', [sinceIso, category])
+      : this.rows(db, 'SELECT id, headline, category, heat_index, updated_at FROM topics WHERE updated_at >= ?', [sinceIso])
+    const items = topicRows
+      .map((row) => ({
+        topicId: asString(row.id),
+        headline: asString(row.headline),
+        ...(asString(row.category) ? { category: asString(row.category) as Exclude<TopicCategory, 'all'> } : {}),
+        heatIndex: asFiniteNumber(row.heat_index) ?? 0,
+        sourceCount: 0,
+        platformCount: 0,
+        firstSeenAt: asString(row.updated_at),
+        updatedAt: asString(row.updated_at),
+        lifecycleBadges: [] as BurstRadarSnapshot['newlyAppearedTopics'][number]['lifecycleBadges'],
+        maxRankDelta: 0,
+      }))
+      .sort((a, b) => b.heatIndex - a.heatIndex)
+    const currentHourMs = Math.floor(nowMs / 3_600_000) * 3_600_000
+    const hourlyMatrix: BurstRadarSnapshot['hourlyMatrix'] = []
+    for (let index = windowHours - 1; index >= 0; index -= 1) {
+      const hourStart = currentHourMs - index * 3_600_000
+      hourlyMatrix.push({
+        hourIso: new Date(hourStart).toISOString(),
+        hourLabel: `${new Date(hourStart).toISOString().slice(11, 13)}:00`,
+        newCount: 0,
+        surgingCount: 0,
+        crossPlatformCount: 0,
+        intensity: 0,
+      })
+    }
+    return {
+      generatedAt: new Date(nowMs).toISOString(),
+      windowHours,
+      hourlyMatrix,
+      surgingTopics: [],
+      newlyAppearedTopics: items.slice(0, limit),
+      crossPlatformTopics: [],
+      crossRegionLagTopics: [],
+    }
+  }
+
+  private listRules(): Record<string, unknown> {
+    const automation = sanitizeAutomationSettings(asRecord(this.getSettings().automation))
+    const matchRows = this.withDb(
+      (db) => this.rows(db, 'SELECT rule_id, COUNT(*) AS matches, MAX(matched_at) AS last_matched FROM rule_matches GROUP BY rule_id'),
+      [],
+    )
+    const stats = new Map<string, { matches: number; lastMatchedAt?: string }>()
+    for (const row of matchRows) {
+      const ruleId = asString(row.rule_id)
+      if (!ruleId) continue
+      stats.set(ruleId, {
+        matches: Number(row.matches ?? 0),
+        ...(asString(row.last_matched) ? { lastMatchedAt: asString(row.last_matched) } : {}),
+      })
+    }
+    return {
+      rules: automation.rules.map((rule) => ({
+        id: rule.id,
+        name: rule.name,
+        enabled: rule.enabled,
+        ...(rule.templateId ? { templateId: rule.templateId } : {}),
+        conditions: rule.conditions,
+        actions: rule.actions,
+        matchesCount: stats.get(rule.id)?.matches ?? 0,
+        ...(stats.get(rule.id)?.lastMatchedAt ? { lastMatchedAt: stats.get(rule.id)!.lastMatchedAt } : {}),
+        createdAt: rule.createdAt,
+        updatedAt: rule.updatedAt,
+      })),
+      count: automation.rules.length,
+    }
+  }
+
+  private listSourcePacks(): Record<string, unknown> {
+    const settings = this.getSettings()
+    const sources = asRecord(settings.sources)
+    const networkMode = sources.networkMode === 'global' ? 'global' : 'cn-direct'
+    const enabledPacks = new Set(asStringArray(sources.enabledSourcePacks, 10))
+    const disabledPackSources = asStringArray(sources.disabledPackSources, 200)
+    const packs = SOURCE_PACKS.map((pack) => ({
+      id: pack.id,
+      name: pack.name,
+      description: pack.description,
+      networkMode: pack.networkMode,
+      enabled: enabledPacks.has(pack.id),
+      adapters: pack.adapters.map((adapter) => ({
+        id: adapter.id,
+        label: adapter.label,
+        category: adapter.category,
+        hasFullText: adapter.hasFullText,
+      })),
+      feeds: pack.feeds.map((feed) => ({
+        id: feed.id,
+        label: feed.label,
+        url: feed.url,
+        category: feed.category,
+        disabled: isPackSourceDisabled(disabledPackSources, feed.id),
+      })),
+      sourceCount: listPackSourceIds(pack).length,
+    }))
+    return {
+      currentNetworkMode: networkMode,
+      availableInCurrentNetworkMode: networkMode === 'global',
+      packs,
+      count: packs.length,
+      ...(networkMode === 'global' ? {} : { note: '专业源包仅在「全球全源」网络模式下加入同步；当前为纯国内直连。' }),
+    }
+  }
+
+  private listWebhookChannels(): Record<string, unknown> {
+    const automation = sanitizeAutomationSettings(asRecord(this.getSettings().automation))
+    const statRows = this.withDb(
+      (db) => this.rows(db, 'SELECT channel_id, status, COUNT(*) AS n, MAX(delivered_at) AS last_at FROM webhook_deliveries GROUP BY channel_id, status'),
+      [],
+    )
+    const statsByChannel = new Map<string, { sent: number; failed: number; skipped: number; blocked: number; lastDeliveryAt?: string }>()
+    for (const row of statRows) {
+      const channelId = asString(row.channel_id)
+      if (!channelId) continue
+      const current = statsByChannel.get(channelId) ?? { sent: 0, failed: 0, skipped: 0, blocked: 0 }
+      const count = Number(row.n ?? 0)
+      const status = asString(row.status)
+      if (status === 'sent') current.sent += count
+      else if (status === 'failed') current.failed += count
+      else if (status === 'skipped') current.skipped += count
+      else if (status === 'blocked') current.blocked += count
+      const lastAt = asString(row.last_at)
+      if (lastAt && (!current.lastDeliveryAt || lastAt > current.lastDeliveryAt)) current.lastDeliveryAt = lastAt
+      statsByChannel.set(channelId, current)
+    }
+    return {
+      channels: automation.webhooks.map((channel) => ({
+        id: channel.id,
+        name: channel.name,
+        type: channel.type,
+        enabled: channel.enabled,
+        hasSecretConfigured: channel.hasSecretConfigured === true || Boolean(channel.maskedEndpoint),
+        ...(channel.maskedEndpoint ? { maskedEndpoint: channel.maskedEndpoint } : {}),
+        triggers: channel.triggers,
+        quietHoursMode: channel.quietHoursMode,
+        ...(channel.customQuietStart ? { customQuietStart: channel.customQuietStart } : {}),
+        ...(channel.customQuietEnd ? { customQuietEnd: channel.customQuietEnd } : {}),
+        safeOptions: {
+          ...(channel.options?.barkLevel ? { barkLevel: channel.options.barkLevel } : {}),
+          ...(channel.options?.ntfyPriority !== undefined ? { ntfyPriority: channel.options.ntfyPriority } : {}),
+          ...(channel.options?.useProxy !== undefined ? { useProxy: channel.options.useProxy } : {}),
+        },
+        deliveryStats: statsByChannel.get(channel.id) ?? { sent: 0, failed: 0, skipped: 0, blocked: 0 },
+        createdAt: channel.createdAt,
+        updatedAt: channel.updatedAt,
+      })),
+      count: automation.webhooks.length,
+    }
+  }
+
+  private async sendWebhookDigest(args: Record<string, unknown>): Promise<ToolEnvelope> {
+    const validation = validateAgentWebhookDigestArgs(args)
+    if (!validation.ok) return this.fail('INVALID_ARGUMENT', validation.message)
+    const value = validation.value
+    const now = this.nowMs()
+    const last = this.webhookPushAt.get(value.channelId)
+    if (last !== undefined && now - last < AGENT_WEBHOOK_PUSH_COOLDOWN_MS) {
+      const waitSeconds = Math.max(1, Math.ceil((AGENT_WEBHOOK_PUSH_COOLDOWN_MS - (now - last)) / 1000))
+      return this.fail('WEBHOOK_RATE_LIMITED', `Webhook 推送冷却中，请等待 ${waitSeconds} 秒后再试。`)
+    }
+    const result = await this.dispatchDesktopAction('send_webhook_digest', {
+      channelId: value.channelId,
+      title: value.title,
+      ...(value.summary ? { summary: value.summary } : {}),
+      items: value.items,
+    })
+    if (result.ok) this.webhookPushAt.set(value.channelId, now)
+    return result
   }
 
   /** CLI `glassnews status` 使用的本地诊断摘要（不含密钥）。 */

@@ -952,4 +952,6 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.invalidJsonConfig': '設定ファイルが有効な JSON 形式ではありません',
   'settings.invalidConfigShape': '設定ファイルの形式が正しくありません',
   'settings.noValidSettingsFound': '有効な GlassNews 設定項目が見つかりません',
+  'agent.allowWebhookPush': 'Agent が設定済み Webhook チャネルへダイジェストを送信することを許可（既定は無効、外部へ送信されます）',
+  'agent.allowWebhookPushWarning': '有効にすると、MCP / CLI から設定済みで有効なチャネルへカスタムダイジェストを送信できます。毎回ユーザーの明示的な確認が必要で、チャネル URL・トークン・署名シークレットは決して公開されません。',
 }

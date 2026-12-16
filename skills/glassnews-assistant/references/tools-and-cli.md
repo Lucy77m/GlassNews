@@ -2,7 +2,7 @@
 
 # GlassNews 工具与 CLI 参考（v0.1.1）
 
-> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 19 个 MCP 工具（只读 12 / 写 5 / AI 2）与 4 个 MCP Resource。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
+> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 25 个 MCP 工具（只读 17 / 写 5 / Webhook 推送 1 / AI 2）与 4 个 MCP Resource。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
 
 ## MCP Resources（4 个）
 
@@ -13,7 +13,7 @@
 | `glassnews://briefing/today` | 今日晨报 | 最新一期本地晨报内容（无晨报时返回 null 与说明）。 |
 | `glassnews://filters` | 关键词过滤与专题 | 当前本地屏蔽词、关心词与自定义专题规则。 |
 
-## 只读工具（零 Key 开箱可用）（12 个）
+## 只读工具（零 Key 开箱可用）（17 个）
 
 不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走免 Key 多路免费直译。
 
@@ -31,6 +31,11 @@
 | `list_watchlist` | `glassnews watchlist` | 读取本地关注追踪议题与已收藏文章摘要。 | `limit`: number |
 | `get_source_health` | `glassnews health` | 读取本地记录的适配器与 RSS 信源健康遥测（延迟、错误类型、连续失败次数）。 | （无参数） |
 | `list_feeds` | `glassnews feeds` | 列出本地已登记的 RSS/Atom 订阅源及启用状态与最近同步结果。 | （无参数） |
+| `get_topic_timeline` | `glassnews timeline` | 读取本机 SQLite 中议题的跨平台扩散时间线：各平台首见时间、扩散顺序、中外时差与来源排名变化序列（零 Key 只读）。 | `topicId`（必填）: string；`limit`: number |
+| `get_burst_radar` | `glassnews burst` | 读取热点爆发热力榜：逐小时新增/飙升/跨平台强度矩阵，以及飙升、新上榜、跨平台扩散、中外时差四类榜单（零 Key 只读）。 | `windowHours`: number；`category`: string · 枚举 ai/hot/tech/finance/society/culture/sports；`limit`: number |
+| `list_rules` | `glassnews rules` | 列出本地配置的 If-Then 自动化规则（条件、动作、启用状态与本地命中计数；绝不含 Webhook Secret）。 | （无参数） |
+| `list_source_packs` | `glassnews packs` | 列出 4 套默认关闭的可选专业源包（AI 论文、宏观与预测市场、工程安全、日韩热榜）的启用状态、适配器与订阅清单。 | （无参数） |
+| `list_webhook_channels` | `glassnews webhooks` | 列出本地已配置的 Webhook 推送渠道元数据（名称、类型、启用状态、触发开关、掩码地址与最近投递统计；绝不返回 URL、Token 或签名密钥）。 | （无参数） |
 
 ## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（5 个）
 
@@ -43,6 +48,14 @@
 | `toggle_bookmark` | `glassnews bookmark` | 按 URL 切换本地收藏文章（已收藏则移除，未收藏则添加；需桌面运行且 allowWrites 开启）。 | `url`（必填）: string；`title`: string；`note`: string |
 | `manage_rss_feed` | `glassnews feeds-manage` | 新增、移除、启用或停用自定义 RSS 订阅地址（需桌面运行且 allowWrites 开启）。 | `action`（必填）: string · 枚举 add/remove/enable/disable；`url`（必填）: string；`label`: string |
 | `update_keyword_filters` | `glassnews filters` | 更新本地屏蔽词与关心词列表（需桌面运行且 allowWrites 开启）。 | `mutedKeywords`: array；`boostKeywords`: array |
+
+## Webhook 推送工具（受 `agentApi.allowWebhookPush` 门控，默认关闭）（1 个）
+
+调用前必须向用户展示目标渠道名称与将发送的摘要正文并获得明确同意；仅接受已配置且启用的 `channelId` 与 `title/summary/items`，禁止传入 URL/Token/签名密钥；需要桌面端运行、受 15 秒速率限制，并写入本地 `webhook_deliveries` 审计表。
+
+| 工具 | CLI | 说明 | 参数 |
+| --- | --- | --- | --- |
+| `send_webhook_digest` | `glassnews push` | 经用户明确确认后，向已配置且启用的 Webhook 渠道发送一条自定义摘要（仅接受 channelId/title/summary/items，不接受 URL/Token/Secret）。受 agentApi.allowWebhookPush 门控（默认关闭），需要桌面端运行，受 15 秒速率限制并写入本地 webhook_deliveries 审计。 | `channelId`（必填）: string；`title`（必填）: string；`summary`: string；`items`: array |
 
 ## 可选 AI 工具（受 `agentApi.allowAiExecution` 门控且需已配置 BYOK/Ollama，默认关闭）（2 个）
 
@@ -65,6 +78,9 @@
 | 错误码 | 含义与处理 |
 | --- | --- |
 | `WRITE_DISABLED` | 写工具未授权：请用户在桌面端「设置 → Agent 与 MCP」开启开关并确认。 |
+| `WEBHOOK_DISABLED` | Webhook 推送未授权：请用户开启 `allowWebhookPush` 并确认；不得重试或改用其他渠道。 |
+| `WEBHOOK_RATE_LIMITED` | 同一渠道 15 秒冷却中，等待后重试。 |
+| `CHANNEL_NOT_FOUND` / `CHANNEL_DISABLED` / `CHANNEL_NOT_CONFIGURED` | 渠道不存在、未启用或缺少凭据；提示用户在桌面端推送设置中检查。 |
 | `AI_DISABLED` | AI 工具未授权：请用户在设置中开启并确认已配置 BYOK/Ollama。 |
 | `DESKTOP_REQUIRED` | 该动作需要桌面端运行并开启本地回环端点；使用设置页复制的带令牌配置。 |
 | `SYNC_COOLDOWN` | `trigger_sync` 处于冷却期，等待后重试。 |

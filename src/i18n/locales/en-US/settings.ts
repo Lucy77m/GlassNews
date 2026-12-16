@@ -952,4 +952,6 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.invalidJsonConfig': 'The configuration file is not valid JSON',
   'settings.invalidConfigShape': 'The configuration file format is invalid',
   'settings.noValidSettingsFound': 'No valid GlassNews settings found',
+  'agent.allowWebhookPush': 'Allow agents to push digests to configured webhook channels (off by default; sends external messages)',
+  'agent.allowWebhookPushWarning': 'When enabled, MCP/CLI agents may send custom digests to configured enabled channels after explicit user confirmation; channel URLs, tokens and signing secrets are never exposed.',
 }

@@ -20,7 +20,7 @@ interface ParsedArgs {
 const VALUE_FLAGS = new Set([
   'format', 'data-dir', 'port', 'token', 'limit', 'category', 'hours', 'max-chars', 'to', 'language',
   'date', 'url', 'period', 'days', 'start', 'end', 'network-mode', 'keys', 'title', 'note', 'action',
-  'provider', 'depth',
+  'provider', 'depth', 'window-hours', 'channel', 'summary', 'items',
 ])
 
 const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
@@ -38,6 +38,12 @@ const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
   glassnews watchlist
   glassnews health
   glassnews feeds
+  glassnews timeline <topicId> [--limit 12]
+  glassnews burst [--window-hours 24] [--category ai] [--limit 10]
+  glassnews rules
+  glassnews packs
+  glassnews webhooks
+  glassnews push --channel <id> --title <text> [--summary <text>] [--items '<json>'] （需 allowWebhookPush + 用户确认）
   glassnews resolve-range --period last_7_days
   glassnews sync [--network-mode cn-direct|global]        （需桌面端 + allowWrites）
   glassnews read-state --keys a,b [--unread]              （需桌面端 + allowWrites）
@@ -179,6 +185,50 @@ export function mapCliCommand(parsed: ParsedArgs): CommandSpec | null {
       return { tool: 'get_source_health', args: {} }
     case 'feeds':
       return { tool: 'list_feeds', args: {} }
+    case 'timeline':
+      return {
+        tool: 'get_topic_timeline',
+        args: {
+          topicId: first ?? '',
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'burst':
+      return {
+        tool: 'get_burst_radar',
+        args: {
+          ...(flagNumber(flags, 'window-hours') !== undefined ? { windowHours: flagNumber(flags, 'window-hours') } : {}),
+          ...(flagString(flags, 'category') ? { category: flagString(flags, 'category') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'rules':
+      return { tool: 'list_rules', args: {} }
+    case 'packs':
+      return { tool: 'list_source_packs', args: {} }
+    case 'webhooks':
+      return { tool: 'list_webhook_channels', args: {} }
+    case 'push': {
+      let items: unknown[] | undefined
+      const rawItems = flagString(flags, 'items')
+      if (rawItems) {
+        try {
+          const parsed = JSON.parse(rawItems) as unknown
+          if (Array.isArray(parsed)) items = parsed
+        } catch {
+          items = undefined
+        }
+      }
+      return {
+        tool: 'send_webhook_digest',
+        args: {
+          channelId: flagString(flags, 'channel') ?? first ?? '',
+          title: flagString(flags, 'title') ?? '',
+          ...(flagString(flags, 'summary') ? { summary: flagString(flags, 'summary') } : {}),
+          ...(items ? { items } : {}),
+        },
+      }
+    }
     case 'sync':
       return {
         tool: 'trigger_sync',
@@ -249,7 +299,7 @@ function pickRows(data: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(data)) return data.map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
   if (data && typeof data === 'object') {
     const record = data as Record<string, unknown>
-    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters']) {
+    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix']) {
       if (Array.isArray(record[key])) {
         return (record[key] as unknown[]).map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
       }

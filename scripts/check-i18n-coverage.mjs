@@ -25,6 +25,7 @@ const ALLOWED_FILES = new Map([
   ['src/lib/format.ts', 'Chinese media proper names and legacy zh-CN date helpers'],
   ['src/lib/export-markdown.ts', 'Markdown export document templates'],
   ['src/settings/defaults.ts', 'default local Ollama provider display name'],
+  ['src/contracts/webhook-push.ts', 'Agent/MCP webhook push validation messages (API layer, not desktop UI)'],
 ])
 
 function isAllowed(rel) {

@@ -951,4 +951,6 @@ export const settings = {
   'settings.invalidJsonConfig': '配置文件不是有效的 JSON 格式',
   'settings.invalidConfigShape': '配置文件格式不正确',
   'settings.noValidSettingsFound': '未识别到有效的 GlassNews 设置项',
+  'agent.allowWebhookPush': '允许 Agent 向已配置的 Webhook 渠道推送摘要（默认关闭，可能对外发送消息）',
+  'agent.allowWebhookPushWarning': '开启后，经 MCP / CLI 可向已配置且启用的渠道发送自定义摘要；每次调用前仍须用户明确确认，且绝不暴露渠道地址、Token 或签名密钥。',
 } as const

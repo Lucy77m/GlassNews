@@ -12,6 +12,8 @@ export interface AgentApiSettings {
   allowWrites?: boolean
   /** 是否允许 Agent 触发已配置的 BYOK/Ollama AI 工具（默认关闭）。 */
   allowAiExecution?: boolean
+  /** 是否允许 Agent 向已配置且启用的 Webhook 渠道推送摘要（默认关闭，对外发消息）。 */
+  allowWebhookPush?: boolean
 }
 
 export interface AgentApiStatus {
@@ -23,6 +25,7 @@ export interface AgentApiStatus {
   maskedToken?: string
   allowWrites: boolean
   allowAiExecution: boolean
+  allowWebhookPush: boolean
   error?: string
 }
 

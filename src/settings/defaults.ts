@@ -91,6 +91,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     port: AGENT_DEFAULT_PORT,
     allowWrites: false,
     allowAiExecution: false,
+    allowWebhookPush: false,
   },
   automation: { rules: [], webhooks: [] },
   appearance: {
@@ -414,6 +415,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
     port: Number.isInteger(rawAgentPort) && rawAgentPort >= 1024 && rawAgentPort <= 65535 ? rawAgentPort : AGENT_DEFAULT_PORT,
     allowWrites: rawAgentApi.allowWrites === true,
     allowAiExecution: rawAgentApi.allowAiExecution === true,
+    allowWebhookPush: rawAgentApi.allowWebhookPush === true,
   }
   const reading = asRecord(root.reading)
   const translation = asRecord(root.translation)

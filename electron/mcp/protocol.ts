@@ -91,8 +91,8 @@ export function createMcpProtocolHandler(options: McpProtocolOptions) {
             inputSchema: tool.inputSchema,
             annotations: {
               readOnlyHint: tool.access === 'read',
-              destructiveHint: tool.access === 'write',
-              openWorldHint: tool.access === 'ai' || tool.name === 'translate_text',
+              destructiveHint: tool.access === 'write' || tool.access === 'webhook',
+              openWorldHint: tool.access === 'ai' || tool.access === 'webhook' || tool.name === 'translate_text',
               'glassnews/access': tool.access,
             },
           })),
