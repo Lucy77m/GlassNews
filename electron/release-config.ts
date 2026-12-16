@@ -13,7 +13,10 @@ export interface ReleaseChannelConfig {
 export function appImageExecutable(env: NodeJS.ProcessEnv = process.env, executable = process.execPath): string | undefined {
   // A child started by a different AppImage may inherit its APPIMAGE variable.
   const { APPIMAGE, APPDIR } = env
-  if (!APPDIR || !isAbsolute(APPDIR) || join(APPDIR, 'glassnews') !== executable) return undefined
+  // AppImage paths are POSIX on Linux; normalize separators so the same check
+  // also works when simulated Linux fixtures run on Windows.
+  const slash = (value: string): string => value.replace(/\\/g, '/')
+  if (!APPDIR || !isAbsolute(APPDIR) || slash(join(APPDIR, 'glassnews')) !== slash(executable)) return undefined
   return APPIMAGE && isAbsolute(APPIMAGE) && !APPIMAGE.includes('\0') ? APPIMAGE : undefined
 }
 
