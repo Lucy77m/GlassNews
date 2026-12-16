@@ -4,6 +4,10 @@
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
 > 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 维持 **schema v13**，工作台备份维持 **v4**（兼容 v1–v3），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
+## Linux x64 验收补充（已合入主线）
+
+Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；新增 Linux 桌面集成（登录自启、托盘与外链打开）、干净用户启动、Linux 发行包（AppImage / deb、沙箱 AppRun、离线简体中文回退字体）、实际打包态回归与环境覆盖记录。Linux 版更新设置只在用户主动点击后查询官方 Release 记录并匹配本机发行格式（`amd64.deb` 或 `x86_64.AppImage`），不自动下载安装，也绝不误装 Windows 资产；未实测的发行版、GPU 与桌面环境明确列为限制。详见 [Linux 验收矩阵](../docs/linux-release.md)。
+
 ## 目标受众与产品第一原则
 
 - **给谁看 / 给谁用**：面向中文及全球受众（中英双语 README），服务希望**零门槛免费刷全网实时热点、清爽精读事件脉络与正文、并按需借助 AI 做多角度深挖**的日常资讯读者、开发者、创作者与研究者。

@@ -21,6 +21,7 @@
   - R0–R12 里程碑路线与门禁 → [docs/roadmap.md](docs/roadmap.md)
   - R1–R5 免费实时热点引擎原始施工蓝图（历史参考，已被现行实现吸收）→ [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md)
   - R11 备份 v4 / 主题身份 ADR → [docs/adr/r11-backup.md](docs/adr/r11-backup.md) · [docs/adr/r11-identity.md](docs/adr/r11-identity.md)
+  - Linux x64 适配与验收（已合入主线，发行目标与实测边界）→ [docs/linux-release.md](docs/linux-release.md) · [docs/linux-parity-r2.md](docs/linux-parity-r2.md) · [docs/linux-windows-parity.md](docs/linux-windows-parity.md) · [docs/linux-distribution-parity.md](docs/linux-distribution-parity.md) · [docs/linux-reading.md](docs/linux-reading.md) · [docs/windows-parity-harness.md](docs/windows-parity-harness.md)
 
 ## 3. 项目硬红线（不可违背）
 
