@@ -1,3 +1,4 @@
+import { showToast } from '@/lib/toast-store'
 import { unavailableRecluster, unavailableSourceProbe } from './source-health-fallback'
 import type {
   TranslationBatchRequest,
@@ -366,7 +367,15 @@ export function createElectronPlatformAdapter(
     external: {
       async openUrl(url: string): Promise<void> {
         if (!/^https?:\/\//i.test(url)) return
-        await desktopApi.openExternal(url)
+        if (desktopApi.platform !== 'linux') {
+          await desktopApi.openExternal(url)
+          return
+        }
+        // This operation is fire-and-forget in the reader, feeds and GitHub view.
+        // Never echo the link (which can include a token) or open an unsafe fallback.
+        if (!await desktopApi.openExternal(url).catch(() => false)) {
+          showToast('未能打开链接，请检查网址和系统默认浏览器。')
+        }
       },
     },
     notifications: {
