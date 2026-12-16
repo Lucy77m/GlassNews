@@ -176,13 +176,18 @@ try {
   await reader().getByLabel('本地备注').fill('重启后保留的本地备注')
   await press('保存追踪信息')
   await expect(reader().getByText('已保存追踪信息。', { exact: true })).toBeVisible()
+  const releaseRequests = async () => (await calls()).filter(request =>
+    request.domain === 'github.com' && request.path === '/' + repo + '/releases.atom').length
+  const requestsBefore = await releaseRequests()
   await app.evaluate(() => { globalThis.__gnGitHubGate.bumped = true })
   await press('刷新追踪')
   await expect(reader().getByText('已更新 Star 快照与 Releases。', { exact: true })).toBeVisible()
   expect(snapshots()).toEqual([250, 273])
   await expect(reader().getByText('追踪详情 · 新版本 1', { exact: true })).toBeVisible()
-  const releaseVisibleAfterTrackedRefresh = await releases().getByRole('button', { name: 'Release 2.0.0' }).isVisible()
-  pass('Releases、Star 快照及新版标记', { stars: [250, 273], releaseVisibleAfterTrackedRefresh })
+  await expect(releases().getByRole('button', { name: 'Release 2.0.0' })).toBeVisible()
+  const releaseRequestsOnRefresh = await releaseRequests() - requestsBefore
+  expect(releaseRequestsOnRefresh).toBe(1)
+  pass('Releases 立即更新、Star 快照及新版标记', { stars: [250, 273], releaseRequestsOnRefresh })
   await close()
   expect(existsSync(join(profile, 'credentials.enc'))).toBe(false)
   expect(Object.values(JSON.parse(readFileSync(join(profile, 'translations.json'), 'utf8')).entries)
