@@ -29,6 +29,8 @@ export function ShortcutsSection({
       keys: isMac ? '⌘ ⇧ F' : 'Ctrl + Shift + F',
       scope: '一键收起双侧栏居中精读',
     },
+    { action: '文内查找', keys: `${modKey} + F`, scope: '纯净阅读，按 Enter 到下一处，Shift + Enter 到上一处' },
+    { action: '打开 / 关闭今日速览', keys: isMac ? '⌘ ⇧ B' : 'Ctrl + Shift + B', scope: '主窗口全局' },
     { action: '打开 / 关闭设置', keys: `${modKey} + ,`, scope: '主窗口全局' },
     { action: '折叠 / 展开左侧导航栏', keys: `${modKey} + \\`, scope: '主窗口全局' },
     {
@@ -36,8 +38,9 @@ export function ShortcutsSection({
       keys: isMac ? '⌘ ⇧ \\' : 'Ctrl + Shift + \\',
       scope: '工作区与设置页',
     },
-    { action: '切换主视图', keys: '1  2  3  4', scope: '非输入焦点' },
-    { action: '切换上一条 / 下一条议题', keys: 'K / J', scope: '非输入焦点（焦点/研判/推演）' },
+    { action: '切换主视图', keys: getPlatformAdapter().desktop?.github ? '1 2 3 4 5' : '1 2 4 5', scope: '非输入焦点' },
+    { action: '上一条 / 下一条', keys: 'K / J', scope: '支持快捷键的新闻列表，非输入焦点' },
+    { action: '打开原文 / 切换收藏', keys: 'O / S', scope: '支持相应操作的新闻列表，非输入焦点' },
     { action: '逐层关闭抽屉、弹窗与设置页', keys: 'Esc', scope: '优先关闭顶层浮层' },
   ]
 
@@ -89,7 +92,7 @@ export function ShortcutsSection({
                 <div className="font-medium text-[var(--ink)]">{item.action}</div>
                 <div className="gn-meta text-[var(--ink-subtle)]">{item.scope}</div>
               </div>
-              <kbd className="gn-kbd tabular-nums">{item.keys}</kbd>
+              <kbd className="gn-kbd shrink-0 tabular-nums">{item.keys}</kbd>
             </div>
           ))}
         </div>

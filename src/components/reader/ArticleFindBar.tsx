@@ -33,6 +33,14 @@ export function ArticleFindBar({
       aria-label="文内查找"
       data-article-find-bar=""
       className="gn-find-bar"
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          onClose()
+        }
+      }}
     >
       <Search size={14} aria-hidden className="shrink-0 text-[var(--ink-subtle)]" />
       <input
@@ -44,18 +52,15 @@ export function ArticleFindBar({
         aria-label="在当前正文内查找"
         className="gn-find-input"
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            onClose()
-          } else if (event.key === 'Enter') {
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+          if (event.key === 'Enter' && matchCount > 0) {
             event.preventDefault()
             if (event.shiftKey) onPrev()
             else onNext()
           }
         }}
       />
-      <span className="gn-meta shrink-0 tabular-nums text-[var(--ink-subtle)]">
+      <span role="status" className="gn-meta shrink-0 tabular-nums text-[var(--ink-subtle)]">
         {query.trim()
           ? matchCount > 0
             ? `${activeIndex + 1} / ${matchCount}`

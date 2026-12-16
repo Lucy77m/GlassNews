@@ -1,7 +1,6 @@
-import { decodeDisplayEntities } from '@/lib/editorial-display'
 import { useRef, useState, type ReactNode } from 'react'
 import { Clock, ExternalLink, ShieldAlert } from 'lucide-react'
-import { resolveDistinctSummary } from '@/lib/editorial-display'
+import { decodeDisplayEntities, resolveDistinctSummary } from '@/lib/editorial-display'
 import { BilingualText } from '@/components/common/BilingualText'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
@@ -48,8 +47,7 @@ export function ArticleReaderPane(props: ArticleReaderPaneProps) {
 }
 
 function ArticleReaderSession({
-  source,
-  settings,
+  source, settings,
   webViewSuppressed = false,
   extraActions,
   startInPureMode = false,
@@ -61,8 +59,7 @@ function ArticleReaderSession({
   onOpenAiDesk,
   onOpenTranslationSettings,
   onToast,
-  savedNote,
-  savedTags,
+  savedNote, savedTags,
   scrollToHighlightId,
   onHighlightScrolled,
 }: ArticleReaderPaneProps) {
@@ -90,7 +87,10 @@ function ArticleReaderSession({
     inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode,
   } = useReaderWebHost({ activeSource, doc, loading, settings, startInPureMode, effectiveWebViewSuppressed })
   useArticleAutoTranslation(settings, inWebMode, article)
-  useReaderFindShortcut(inWebMode, setTocOpen, setFindOpen)
+  useReaderFindShortcut({
+    inWebMode, articleRootRef, setTocOpen, setFindOpen, captureShortcut: settings?.shortcuts.globalCapture,
+    blocked: webViewSuppressed || readerMenuOpen || lightboxIndex !== null || !doc?.blocks.length,
+  })
   const {
     highlights, highlightsByBlock, flashHighlightId, toolbarState, setToolbarState, updateHighlight,
     jumpToHighlight, handleCopyCitation, handleClickHighlight, handleBodyMouseUp, handleCommitHighlight, handleDeleteHighlight,
