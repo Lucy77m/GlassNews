@@ -29,7 +29,7 @@ describe('Stage R8 Wave 0 · SQLite v10 migration & settings compatibility', () 
     const versionRow = db
       .prepare("SELECT value FROM schema_meta WHERE key = 'version'")
       .get() as { value: string } | undefined
-    expect(Number(versionRow?.value)).toBe(17)
+    expect(Number(versionRow?.value)).toBe(18)
 
     const tables = (
       db

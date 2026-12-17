@@ -12,7 +12,7 @@ describe('R18 SQLite v17 · migration, idempotency and cascade cleanup', () => {
     try {
       migrateDatabase(db)
       const version1 = (db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value
-      expect(version1).toBe('17')
+      expect(version1).toBe('18')
 
       const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>)
         .map((r) => r.name)
@@ -28,7 +28,7 @@ describe('R18 SQLite v17 · migration, idempotency and cascade cleanup', () => {
       // Repeated migration must be idempotent
       migrateDatabase(db)
       const version2 = (db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value
-      expect(version2).toBe('17')
+      expect(version2).toBe('18')
     } finally {
       db.close()
     }
@@ -48,7 +48,7 @@ describe('R18 SQLite v17 · migration, idempotency and cascade cleanup', () => {
 
       migrateDatabase(db)
       const version = (db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value
-      expect(version).toBe('17')
+      expect(version).toBe('18')
       const topic = db.prepare('SELECT headline FROM topics WHERE id = ?').get('t-legacy') as { headline: string }
       expect(topic.headline).toBe('Legacy v16 headline')
       const hasRumorTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'topic_rumor_state'").get()

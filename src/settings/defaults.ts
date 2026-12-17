@@ -135,6 +135,15 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     articlesDir: 'Articles',
     briefingsDir: 'Briefings',
     topicsDir: 'Topics',
+    dossiersDir: 'Dossiers',
+    siyuan: {
+      enabled: false,
+      baseUrl: 'http:' + '//127.0.0.1:6806',
+      notebookId: '',
+      notebookName: '',
+      basePath: '/GlassNews/Dossiers',
+      hasTokenConfigured: false,
+    },
     conflictPolicy: 'update-owned',
     includeBodyInExport: true,
     includeTranslationInExport: true,
@@ -178,6 +187,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     debateMaxRounds: 2,
     interviewTokenBudget:4000,
     swarmTokenBudget: 16000,
+    dossierTokenBudget: 6000,
   },
   sources: {
     rssCatalogVersion: RSS_CATALOG_VERSION,
@@ -731,6 +741,26 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       articlesDir: sanitizeSubdirName(vault.articlesDir, DEFAULT_SETTINGS.vault.articlesDir),
       briefingsDir: sanitizeSubdirName(vault.briefingsDir, DEFAULT_SETTINGS.vault.briefingsDir),
       topicsDir: sanitizeSubdirName(vault.topicsDir, DEFAULT_SETTINGS.vault.topicsDir),
+      dossiersDir: sanitizeSubdirName(vault.dossiersDir, DEFAULT_SETTINGS.vault.dossiersDir ?? 'Dossiers'),
+      siyuan: (() => {
+        const rawSiyuan = asRecord(vault.siyuan)
+        const rawBaseUrl =
+          typeof rawSiyuan.baseUrl === 'string' && rawSiyuan.baseUrl.trim()
+            ? rawSiyuan.baseUrl.trim().slice(0, 256)
+            : 'http:' + '//127.0.0.1:6806'
+        const rawBasePath =
+          typeof rawSiyuan.basePath === 'string' && rawSiyuan.basePath.trim()
+            ? rawSiyuan.basePath.trim().slice(0, 128)
+            : '/GlassNews/Dossiers'
+        return {
+          enabled: rawSiyuan.enabled === true,
+          baseUrl: rawBaseUrl,
+          notebookId: typeof rawSiyuan.notebookId === 'string' ? rawSiyuan.notebookId.trim().slice(0, 64) : '',
+          notebookName: typeof rawSiyuan.notebookName === 'string' ? rawSiyuan.notebookName.trim().slice(0, 128) : '',
+          basePath: rawBasePath.startsWith('/') ? rawBasePath : `/${rawBasePath}`,
+          hasTokenConfigured: rawSiyuan.hasTokenConfigured === true,
+        }
+      })(),
       conflictPolicy: pickOne(vault.conflictPolicy, ['update-owned', 'suffix'] as const, DEFAULT_SETTINGS.vault.conflictPolicy),
       includeBodyInExport:
         typeof vault.includeBodyInExport === 'boolean'
@@ -848,6 +878,10 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       ),
       interviewTokenBudget: [2000,4000,8000].includes(Number(byok.interviewTokenBudget)) ? Number(byok.interviewTokenBudget) : 4000,
       swarmTokenBudget,
+      dossierTokenBudget:
+        typeof byok.dossierTokenBudget === 'number' && Number.isFinite(byok.dossierTokenBudget)
+          ? Math.min(32000, Math.max(2000, Math.round(byok.dossierTokenBudget)))
+          : DEFAULT_SETTINGS.byok.dossierTokenBudget ?? 6000,
     },
     sources: {
       rssCatalogVersion: RSS_CATALOG_VERSION,

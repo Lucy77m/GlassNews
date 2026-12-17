@@ -13,6 +13,7 @@ import type { LanguagePreference } from '@/i18n/types'
 import type { AgentApiSettings } from '@/contracts/agent'
 import type { AutomationSettings } from '@/contracts/automation'
 import type { SourcePackId } from '@/contracts/source-packs'
+import type { SiyuanVaultSettings } from '@/contracts/dossier'
 
 export type { PaperThemeId } from '@/styles/palette'
 
@@ -142,6 +143,10 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     articlesDir: string
     briefingsDir: string
     topicsDir: string
+    /** R19：选题单导出子目录名（默认 Dossiers）。 */
+    dossiersDir?: string
+    /** R19：思源笔记可选本机回环直推配置（默认关闭，Token 独立存 safeStorage）。 */
+    siyuan?: SiyuanVaultSettings
     conflictPolicy: 'update-owned' | 'suffix'
     includeBodyInExport: boolean
     includeTranslationInExport: boolean
@@ -186,6 +191,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     debateMaxRounds: 2 | 3
     swarmTokenBudget: number
     interviewTokenBudget: number
+    /** R19：选题单可选 AI 起纲/事实核查 Token 硬预算（默认 6000）。 */
+    dossierTokenBudget?: number
   }
   sources: {
     rssCatalogVersion?: number

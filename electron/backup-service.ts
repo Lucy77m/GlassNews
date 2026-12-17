@@ -319,10 +319,61 @@ export interface GlassNewsBackupV3 {
   }
 }
 
+export interface BackupTopicDossierRow {
+  id: string
+  title: string
+  angle_note: string
+  target_platform: string
+  status: string
+  tags_json: string
+  draft_markdown: string
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupDossierItemRow {
+  id: string
+  dossier_id: string
+  item_kind: string
+  entity_id: string
+  title: string
+  url: string | null
+  excerpt: string
+  user_note: string
+  sort_order: number
+  added_at: string
+}
+
+export interface BackupDossierDraftRow {
+  id: string
+  dossier_id: string
+  mode: string
+  target_platform: string
+  provider_id: string
+  provider_kind: string
+  model: string
+  status: string
+  token_budget: number
+  tokens_used: number
+  usage_estimated: number
+  payload_json: string | null
+  error_code: string | null
+  error_message: string | null
+  started_at: string
+  completed_at: string | null
+  duration_ms: number | null
+}
+
+export interface BackupDossiersBlock {
+  topicDossiers: BackupTopicDossierRow[]
+  dossierItems: BackupDossierItemRow[]
+  dossierDrafts: BackupDossierDraftRow[]
+}
+
 export interface GlassNewsBackupV4 extends Omit<GlassNewsBackupV3,'schemaVersion'|'data'> {
   schemaVersion: 4
   manifest: ReturnType<typeof inventory>
-  data: GlassNewsBackupV3['data'] & { evidence?: Evidence }
+  data: GlassNewsBackupV3['data'] & { evidence?: Evidence; dossiers?: BackupDossiersBlock }
 }
 
 export interface BackupCounts {
@@ -410,11 +461,28 @@ export function stripSecretsDeep<T>(value: T): T {
         out[key] = sanitizeAutomationForBackup(val)
         continue
       }
+      if (key === 'vault') {
+        out[key] = sanitizeVaultForBackup(val)
+        continue
+      }
       out[key] = stripSecretsDeep(val)
     }
     return out as T
   }
   return value
+}
+
+function sanitizeVaultForBackup(value: unknown): unknown {
+  if (!isPlainObject(value)) return stripSecretsDeep(value)
+  const cleaned = stripSecretsDeep(value) as Record<string, unknown>
+  if (isPlainObject(cleaned.siyuan)) {
+    const siyuan = { ...cleaned.siyuan }
+    delete siyuan.token
+    delete siyuan.apiToken
+    siyuan.hasTokenConfigured = false
+    cleaned.siyuan = siyuan
+  }
+  return cleaned
 }
 
 function sanitizeAutomationForBackup(value: unknown): unknown {
@@ -638,6 +706,67 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     created_at: String(row.created_at ?? ''),
   }))
 
+  let dossiers: BackupDossiersBlock | undefined
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'topic_dossiers'").get()) {
+    const topicDossiers = safeQueryAll(
+      db,
+      `SELECT id, title, angle_note, target_platform, status, tags_json, draft_markdown, created_at, updated_at
+       FROM topic_dossiers ORDER BY updated_at DESC`,
+    ).map((row) => ({
+      id: String(row.id ?? ''),
+      title: String(row.title ?? ''),
+      angle_note: redactNullableSecretText(String(row.angle_note ?? '')) ?? '',
+      target_platform: String(row.target_platform ?? 'wechat'),
+      status: String(row.status ?? 'inbox'),
+      tags_json: String(row.tags_json ?? '[]'),
+      draft_markdown: redactNullableSecretText(String(row.draft_markdown ?? '')) ?? '',
+      created_at: String(row.created_at ?? ''),
+      updated_at: String(row.updated_at ?? ''),
+    }))
+    const dossierItems = safeQueryAll(
+      db,
+      `SELECT id, dossier_id, item_kind, entity_id, title, url, excerpt, user_note, sort_order, added_at
+       FROM dossier_items ORDER BY dossier_id ASC, sort_order ASC`,
+    ).map((row) => ({
+      id: String(row.id ?? ''),
+      dossier_id: String(row.dossier_id ?? ''),
+      item_kind: String(row.item_kind ?? 'note'),
+      entity_id: String(row.entity_id ?? ''),
+      title: String(row.title ?? ''),
+      url: row.url == null ? null : sanitizeBackupUrl(String(row.url)),
+      excerpt: redactNullableSecretText(String(row.excerpt ?? '')) ?? '',
+      user_note: redactNullableSecretText(String(row.user_note ?? '')) ?? '',
+      sort_order: Number(row.sort_order ?? 0),
+      added_at: String(row.added_at ?? ''),
+    }))
+    const dossierDrafts = safeQueryAll(
+      db,
+      `SELECT id, dossier_id, mode, target_platform, provider_id, provider_kind, model, status,
+              token_budget, tokens_used, usage_estimated, payload_json, error_code, error_message,
+              started_at, completed_at, duration_ms
+       FROM dossier_drafts ORDER BY started_at DESC`,
+    ).map((row) => ({
+      id: String(row.id ?? ''),
+      dossier_id: String(row.dossier_id ?? ''),
+      mode: String(row.mode ?? 'ai_outline'),
+      target_platform: String(row.target_platform ?? 'wechat'),
+      provider_id: String(row.provider_id ?? ''),
+      provider_kind: String(row.provider_kind ?? ''),
+      model: String(row.model ?? ''),
+      status: String(row.status ?? 'completed'),
+      token_budget: Number(row.token_budget ?? 0),
+      tokens_used: Number(row.tokens_used ?? 0),
+      usage_estimated: Number(row.usage_estimated ?? 0) ? 1 : 0,
+      payload_json: row.payload_json == null ? null : redactNullableSecretText(String(row.payload_json)),
+      error_code: row.error_code == null ? null : String(row.error_code),
+      error_message: row.error_message == null ? null : redactNullableSecretText(String(row.error_message)),
+      started_at: String(row.started_at ?? ''),
+      completed_at: row.completed_at == null ? null : String(row.completed_at),
+      duration_ms: row.duration_ms == null ? null : Number(row.duration_ms),
+    }))
+    dossiers = { topicDossiers, dossierItems, dossierDrafts }
+  }
+
   const output: GlassNewsBackupV4 = {
     manifest: {},
     format: BACKUP_FORMAT,
@@ -659,6 +788,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       swarmRuns,
       swarmInterviews,
       evidence: stripSecretsDeep(exportEvidence(db,sanitizeBackupUrl)),
+      ...(dossiers ? { dossiers } : {}),
     },
   }
   output.manifest = inventory(output.data)
@@ -1007,6 +1137,93 @@ export function validateBackupPayload(
     }
   }
 
+  let dossiers: BackupDossiersBlock | undefined
+  if (data.dossiers !== undefined) {
+    if (!isPlainObject(data.dossiers)) {
+      return { ok: false, error: '备份中的 dossiers 字段格式无效' }
+    }
+    const rawD = data.dossiers
+    if (
+      !Array.isArray(rawD.topicDossiers) ||
+      !Array.isArray(rawD.dossierItems) ||
+      !Array.isArray(rawD.dossierDrafts)
+    ) {
+      return { ok: false, error: '备份中的 dossiers 缺少必要数组字段' }
+    }
+    const topicDossiers: BackupTopicDossierRow[] = []
+    for (const row of rawD.topicDossiers as unknown[]) {
+      if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.title !== 'string') {
+        return { ok: false, error: '备份中的 topicDossiers 记录字段不完整' }
+      }
+      topicDossiers.push({
+        id: row.id,
+        title: row.title,
+        angle_note: typeof row.angle_note === 'string' ? (redactNullableSecretText(row.angle_note) ?? '') : '',
+        target_platform: typeof row.target_platform === 'string' ? row.target_platform : 'wechat',
+        status: typeof row.status === 'string' ? row.status : 'inbox',
+        tags_json: typeof row.tags_json === 'string' ? row.tags_json : '[]',
+        draft_markdown: typeof row.draft_markdown === 'string' ? (redactNullableSecretText(row.draft_markdown) ?? '') : '',
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+    const dossierItems: BackupDossierItemRow[] = []
+    for (const row of rawD.dossierItems as unknown[]) {
+      if (
+        !isPlainObject(row) ||
+        typeof row.id !== 'string' ||
+        typeof row.dossier_id !== 'string' ||
+        typeof row.item_kind !== 'string' ||
+        typeof row.entity_id !== 'string'
+      ) {
+        return { ok: false, error: '备份中的 dossierItems 记录字段不完整' }
+      }
+      dossierItems.push({
+        id: row.id,
+        dossier_id: row.dossier_id,
+        item_kind: row.item_kind,
+        entity_id: row.entity_id,
+        title: typeof row.title === 'string' ? row.title : '',
+        url: typeof row.url === 'string' ? sanitizeBackupUrl(row.url) : null,
+        excerpt: typeof row.excerpt === 'string' ? (redactNullableSecretText(row.excerpt) ?? '') : '',
+        user_note: typeof row.user_note === 'string' ? (redactNullableSecretText(row.user_note) ?? '') : '',
+        sort_order: typeof row.sort_order === 'number' ? row.sort_order : 0,
+        added_at: typeof row.added_at === 'string' ? row.added_at : new Date().toISOString(),
+      })
+    }
+    const dossierDrafts: BackupDossierDraftRow[] = []
+    for (const row of rawD.dossierDrafts as unknown[]) {
+      if (
+        !isPlainObject(row) ||
+        typeof row.id !== 'string' ||
+        typeof row.dossier_id !== 'string' ||
+        typeof row.mode !== 'string'
+      ) {
+        return { ok: false, error: '备份中的 dossierDrafts 记录字段不完整' }
+      }
+      dossierDrafts.push({
+        id: row.id,
+        dossier_id: row.dossier_id,
+        mode: row.mode,
+        target_platform: typeof row.target_platform === 'string' ? row.target_platform : 'wechat',
+        provider_id: typeof row.provider_id === 'string' ? row.provider_id : '',
+        provider_kind: typeof row.provider_kind === 'string' ? row.provider_kind : '',
+        model: typeof row.model === 'string' ? row.model : '',
+        status: typeof row.status === 'string' ? row.status : 'completed',
+        token_budget: typeof row.token_budget === 'number' ? row.token_budget : 0,
+        tokens_used: typeof row.tokens_used === 'number' ? row.tokens_used : 0,
+        usage_estimated: Number(row.usage_estimated ?? 0) ? 1 : 0,
+        payload_json: typeof row.payload_json === 'string' ? redactNullableSecretText(row.payload_json) : null,
+        error_code: typeof row.error_code === 'string' ? row.error_code : null,
+        error_message: typeof row.error_message === 'string' ? redactNullableSecretText(row.error_message) : null,
+        started_at: typeof row.started_at === 'string' ? row.started_at : new Date().toISOString(),
+        completed_at: typeof row.completed_at === 'string' ? row.completed_at : null,
+        duration_ms: typeof row.duration_ms === 'number' ? row.duration_ms : null,
+      })
+    }
+    dossiers = { topicDossiers, dossierItems, dossierDrafts }
+  }
+
   return {
     ok: true,
     sourceSchemaVersion,
@@ -1031,6 +1248,7 @@ export function validateBackupPayload(
         swarmRuns,
         swarmInterviews,
         evidence: sourceSchemaVersion === 4 ? data.evidence as Evidence : undefined,
+        ...(dossiers ? { dossiers } : {}),
       },
     },
   }
@@ -1423,6 +1641,83 @@ export function restoreFullWorkspaceBackupPayload(
                  OR (run.status = 'failed' AND run.payload_json IS NOT NULL AND run.payload_json <> ''))
         ) THEN 1 ELSE 0 END
     `)
+
+    // R19：恢复选题单（可选块，兼容不含 dossiers 的旧版 v1-v4 备份）
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'topic_dossiers'").get()) {
+      db.exec('DELETE FROM dossier_drafts; DELETE FROM dossier_items; DELETE FROM topic_dossiers')
+      if (backup.data.dossiers) {
+        const insertDossier = db.prepare(
+          `INSERT INTO topic_dossiers (
+            id, title, angle_note, target_platform, status, tags_json, draft_markdown, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        const restoredDossierIds = new Set<string>()
+        for (const d of backup.data.dossiers.topicDossiers) {
+          if (!d.id.trim()) continue
+          insertDossier.run(
+            d.id,
+            d.title,
+            d.angle_note,
+            d.target_platform,
+            d.status,
+            d.tags_json,
+            d.draft_markdown,
+            d.created_at,
+            d.updated_at,
+          )
+          restoredDossierIds.add(d.id)
+        }
+        const insertDossierItem = db.prepare(
+          `INSERT OR IGNORE INTO dossier_items (
+            id, dossier_id, item_kind, entity_id, title, url, excerpt, user_note, sort_order, added_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const item of backup.data.dossiers.dossierItems) {
+          if (!item.id.trim() || !restoredDossierIds.has(item.dossier_id)) continue
+          insertDossierItem.run(
+            item.id,
+            item.dossier_id,
+            item.item_kind,
+            item.entity_id,
+            item.title,
+            item.url,
+            item.excerpt,
+            item.user_note,
+            item.sort_order,
+            item.added_at,
+          )
+        }
+        const insertDossierDraft = db.prepare(
+          `INSERT OR REPLACE INTO dossier_drafts (
+            id, dossier_id, mode, target_platform, provider_id, provider_kind, model, status,
+            token_budget, tokens_used, usage_estimated, payload_json, error_code, error_message,
+            started_at, completed_at, duration_ms
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const dr of backup.data.dossiers.dossierDrafts) {
+          if (!dr.id.trim() || !restoredDossierIds.has(dr.dossier_id)) continue
+          insertDossierDraft.run(
+            dr.id,
+            dr.dossier_id,
+            dr.mode,
+            dr.target_platform,
+            dr.provider_id,
+            dr.provider_kind,
+            dr.model,
+            dr.status,
+            dr.token_budget,
+            dr.tokens_used,
+            dr.usage_estimated,
+            dr.payload_json,
+            dr.error_code,
+            dr.error_message,
+            dr.started_at,
+            dr.completed_at,
+            dr.duration_ms,
+          )
+        }
+      }
+    }
 
     db.exec("UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed')")
     rebuildSearchIndex(db)

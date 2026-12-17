@@ -291,6 +291,25 @@ export function collectProtectedEntities(
   } catch {
     // 兼容未迁移到 v17 的最小测试库
   }
+
+  // R19: 选题单内引用的议题、收藏文章与关联 URL 受留存保护
+  try {
+    const dossierRows = db
+      .prepare('SELECT item_kind, entity_id, url FROM dossier_items')
+      .all() as DbRow[]
+    for (const row of dossierRows) {
+      const kind = typeof row.item_kind === 'string' ? row.item_kind : ''
+      const entityId = typeof row.entity_id === 'string' ? row.entity_id : ''
+      if (kind === 'topic' && entityId) {
+        result.topicIds.add(entityId)
+      } else if (kind === 'saved' && entityId) {
+        result.sourceIds.add(entityId)
+      }
+      addProtectedUrl(result.urls, row.url)
+    }
+  } catch {
+    // 兼容未迁移到 v18 的最小测试库
+  }
   // Expand protected topics -> their linked sources and source URLs
   if (result.topicIds.size > 0) {
     try {

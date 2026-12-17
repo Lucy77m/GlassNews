@@ -11,6 +11,7 @@ function protectedTopics(database: DatabaseSync) {
     SELECT topic_id FROM progress_receipts
     UNION SELECT topic_id FROM evidence_exclusions
     UNION SELECT topic_id FROM topic_rumor_state WHERE user_override_state IS NOT NULL
+    UNION SELECT entity_id AS topic_id FROM dossier_items WHERE item_kind = 'topic'
   `).all()) {
     topicIds.add(String(row.topic_id))
   }
