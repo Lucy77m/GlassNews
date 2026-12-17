@@ -3,7 +3,7 @@ import { asArray, asNumber, asRecord, asString, normalizeRankEngagement, toIsoTi
 import type { RawFeedItem, SourceAdapter } from '../types'
 
 export const POLYMARKET_EVENTS_URL =
-  'https://gamma-api.polymarket.com/events?active=true&closed=false&limit=25&order=volume24hr&ascending=false'
+  'https://gamma-api.polymarket.com/events?active=true&closed=false&archived=false&limit=10&order=volume24hr&ascending=false'
 
 function parseStringifiedArray(raw: unknown): string[] {
   if (Array.isArray(raw)) return raw.map((item) => String(item ?? ''))
@@ -98,6 +98,7 @@ export const polymarketAdapter: SourceAdapter = {
       fetchImpl: ctx?.fetchImpl,
       timeoutMs: ctx?.timeoutMs,
       retries: ctx?.retries,
+      maxBytes: 6 * 1024 * 1024,
       headers: { Accept: 'application/json' },
     })
     return parsePolymarketEvents(payload, ctx?.now)
