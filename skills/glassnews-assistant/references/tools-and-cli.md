@@ -2,9 +2,9 @@
 
 # GlassNews 工具与 CLI 参考（v0.1.1）
 
-> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 43 个 MCP 工具（只读 30 / 写 10 / Webhook 推送 1 / AI 2）、7 个 MCP Resource 与 6 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
+> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 46 个 MCP 工具（只读 33 / 写 10 / Webhook 推送 1 / AI 2）、8 个 MCP Resource 与 6 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
 
-## MCP Resources（7 个）
+## MCP Resources（8 个）
 
 | URI | 名称 | 说明 |
 | --- | --- | --- |
@@ -15,6 +15,7 @@
 | `glassnews://dossiers` | 选题单工作台概览 | 当前本机保存的创作与研究选题单列表及素材统计。 |
 | `glassnews://watches` | 网页监测与主题搜索源概览 | 本机配置的声明式无脚本网页监测源与主题搜索追踪源清单、配额与健康状态（不含任何密钥）。 |
 | `glassnews://reading-stats` | 本地阅读统计概览 | 本机最近 7 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地统计，不含任何凭据）。 |
+| `glassnews://source-directory` | 精选报刊目录 | 本地静态只读精选报刊目录（99 条经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属；零网络、不含任何凭据）。 |
 
 ## MCP Prompts（6 个）
 
@@ -27,7 +28,7 @@
 | `blindspot_analysis` | 信源覆盖盲点分析提示词 | 基于议题的五维信源覆盖结构（去重相似转载后的独立来源）与中性盲点提示，生成进一步交叉核对与补源的编辑建议指令；不评价任何立场、倾向或真实性结论。 | `topicId`（必填）: 议题 ID |
 | `weekly_intelligence_review` | 一周情报复盘与选题规划提示词 | 基于本地周报（本周热点、重要变化、阅读统计、选题单进展与信源健康）生成周度情报复盘与下周选题规划的编辑指令；所有事实必须回溯到周报中的真实议题与来源，不编造数据。 | `weekKey`: ISO 周键（YYYY-Www，如 2026-W51）；省略时为本周 |
 
-## 只读工具（零 Key 开箱可用）（30 个）
+## 只读工具（零 Key 开箱可用）（33 个）
 
 不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走免 Key 多路免费直译。
 
@@ -63,6 +64,9 @@
 | `list_feed_sync_accounts` | `glassnews feed-sync-accounts` | 只读列出本机配置的 FreshRSS / Miniflux 双向同步账号（服务地址、用户名、启用状态、最近同步与错误摘要、冷却时间、条目计数）；绝不返回密码、API Token 或任何凭据。 | `enabledOnly`: boolean；`limit`: number |
 | `get_reading_stats` | `glassnews reading-stats` | 只读计算本机 7 天或 30 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地 SQLite，零网络、零 AI）。 | `days`: number · 枚举 7/30 |
 | `generate_weekly_review` | `glassnews weekly-review` | 只读生成指定 ISO 周（YYYY-Www，默认本周）的本地情报周报：本周热点、重要变化、阅读统计、选题单进展与信源健康；不落库、不调用任何 AI 模型。 | `weekKey`: string；`maxTopics`: number |
+| `get_article_comments` | `glassnews comments-article` | 只读读取指定文章的外部真实网友公开评论：默认只读本地评论缓存（allowLiveFetch 默认 false，零网络）；显式传 allowLiveFetch=true 时才按需向公开评论接口实时拉取（SSRF 护栏、≤8s、≤1.5MB，不读取 Cookie、不绕过登录墙）。返回脱敏后的评论、来源健康摘要、登录墙/限流等诚实提示与免责声明。 | `url`（必填）: string；`allowLiveFetch`: boolean；`searchHackerNews`: boolean；`platform`: string；`limit`: number |
+| `get_topic_discussions` | `glassnews comments-topic` | 只读读取本地议题关联来源的外部真实网友公开讨论：默认只读本地评论缓存（allowLiveFetch 默认 false，零网络）；显式传 allowLiveFetch=true 时才按需实时拉取公开评论。返回评论、来源健康摘要、登录墙/限流提示与免责声明，绝不读取 Cookie 或绕过登录墙。 | `topicId`（必填）: string；`allowLiveFetch`: boolean；`searchHackerNews`: boolean；`platform`: string；`limit`: number |
+| `browse_source_directory` | `glassnews source-directory` | 只读浏览/过滤本地静态精选报刊目录（经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属）；纯本地零网络、零 Key。 | `query`: string；`tier`: string · 枚举 all/cn-direct/global；`category`: string · 枚举 all/ai/hot/tech/finance/society/culture/sports；`capability`: string · 枚举 all/comments/podcast/fulltext/official；`language`: string · 枚举 all/zh/en/ja/ko；`packId`: string；`limit`: number |
 
 ## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（10 个）
 

@@ -11,16 +11,16 @@ function parseToolResponse(response: JsonRpcResponse | null) {
 }
 
 describe('R14 MCP · tools registry single source of truth', () => {
-  it('declares exactly 38 tools (27 read / 8 write / 1 webhook / 2 ai) and 6 resources', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(43)
-    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(30)
+  it('declares exactly 46 tools (33 read / 10 write / 1 webhook / 2 ai) and 8 resources', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(46)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(33)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(10)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'webhook')).toHaveLength(1)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'ai')).toHaveLength(2)
     expect(MCP_RESOURCE_DEFINITIONS.map((resource) => resource.uri)).toEqual([
-      'glassnews://status', 'glassnews://sources', 'glassnews://briefing/today', 'glassnews://filters', 'glassnews://dossiers', 'glassnews://watches', 'glassnews://reading-stats',
+      'glassnews://status', 'glassnews://sources', 'glassnews://briefing/today', 'glassnews://filters', 'glassnews://dossiers', 'glassnews://watches', 'glassnews://reading-stats', 'glassnews://source-directory',
     ])
-    expect(new Set(MCP_TOOL_DEFINITIONS.map((tool) => tool.name)).size).toBe(43)
+    expect(new Set(MCP_TOOL_DEFINITIONS.map((tool) => tool.name)).size).toBe(46)
   })
 })
 
@@ -58,12 +58,12 @@ describe('R14 MCP · JSON-RPC 2.0 protocol', () => {
     }
   })
 
-  it('lists 38 tools with readOnly annotations and 6 resources', async () => {
+  it('lists 46 tools with readOnly annotations and 8 resources', async () => {
     const { fixture, handler } = setup()
     try {
       const toolsResponse = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
       const tools = (toolsResponse?.result as { tools: Array<{ name: string; annotations: Record<string, unknown>; inputSchema: { type: string } }> }).tools
-      expect(tools).toHaveLength(43)
+      expect(tools).toHaveLength(46)
       expect(tools.find((tool) => tool.name === 'get_trending_topics')?.annotations.readOnlyHint).toBe(true)
       expect(tools.find((tool) => tool.name === 'trigger_sync')?.annotations.readOnlyHint).toBe(false)
       expect(tools.find((tool) => tool.name === 'run_debate')?.annotations.readOnlyHint).toBe(false)
@@ -71,7 +71,7 @@ describe('R14 MCP · JSON-RPC 2.0 protocol', () => {
       const resourcesResponse = await handler.handleRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' })
       const resources = (resourcesResponse?.result as { resources: Array<{ uri: string; mimeType: string }> }).resources
       expect(resources.map((resource) => resource.uri)).toEqual([
-        'glassnews://status', 'glassnews://sources', 'glassnews://briefing/today', 'glassnews://filters', 'glassnews://dossiers', 'glassnews://watches', 'glassnews://reading-stats',
+        'glassnews://status', 'glassnews://sources', 'glassnews://briefing/today', 'glassnews://filters', 'glassnews://dossiers', 'glassnews://watches', 'glassnews://reading-stats', 'glassnews://source-directory',
       ])
       expect(resources.every((resource) => resource.mimeType === 'application/json')).toBe(true)
     } finally {

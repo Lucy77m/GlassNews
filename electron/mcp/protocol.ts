@@ -93,7 +93,12 @@ export function createMcpProtocolHandler(options: McpProtocolOptions) {
             annotations: {
               readOnlyHint: tool.access === 'read',
               destructiveHint: tool.access === 'write' || tool.access === 'webhook',
-              openWorldHint: tool.access === 'ai' || tool.access === 'webhook' || tool.name === 'translate_text',
+              openWorldHint:
+                tool.access === 'ai' ||
+                tool.access === 'webhook' ||
+                tool.name === 'translate_text' ||
+                tool.name === 'get_article_comments' ||
+                tool.name === 'get_topic_discussions',
               'glassnews/access': tool.access,
             },
           })),

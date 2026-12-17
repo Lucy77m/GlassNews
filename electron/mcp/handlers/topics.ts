@@ -54,6 +54,7 @@ import { listRules, listSourcePacks, listWebhookChannels } from './automation'
 import { listDossiersRead, getDossierPacketRead, buildCreatorBriefRead } from './dossiers'
 import { listFeedSyncAccountsRead } from './sync'
 import { listWebWatchesRead, listSearchWatchesRead } from './watches'
+import { browseSourceDirectoryRead, getArticleCommentsRead, getTopicDiscussionsRead } from './discussions'
 import { TOPIC_CATEGORIES, ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, type HandlerHost, type Row, type ToolEnvelope } from './shared'
 
 /**
@@ -836,6 +837,12 @@ export async function executeReadTool(host: HandlerHost, name: string, args: Rec
       return getReadingStatsRead(host, args)
     case 'generate_weekly_review':
       return generateWeeklyReviewRead(host, args)
+    case 'get_article_comments':
+      return getArticleCommentsRead(host, args)
+    case 'get_topic_discussions':
+      return getTopicDiscussionsRead(host, args)
+    case 'browse_source_directory':
+      return browseSourceDirectoryRead(host, args)
     default:
       throw new ToolFailure('UNKNOWN_TOOL', `未知工具：${name}`)
   }

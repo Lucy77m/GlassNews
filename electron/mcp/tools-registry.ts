@@ -747,6 +747,64 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'get_article_comments',
+    title: '文章外部公开评论',
+    description: '只读读取指定文章的外部真实网友公开评论：默认只读本地评论缓存（allowLiveFetch 默认 false，零网络）；显式传 allowLiveFetch=true 时才按需向公开评论接口实时拉取（SSRF 护栏、≤8s、≤1.5MB，不读取 Cookie、不绕过登录墙）。返回脱敏后的评论、来源健康摘要、登录墙/限流等诚实提示与免责声明。',
+    access: 'read',
+    cli: 'comments-article',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: '文章公网 http/https URL' },
+        allowLiveFetch: { type: 'boolean', description: '是否允许实时拉取公网公开评论（默认 false，仅读本地缓存）' },
+        searchHackerNews: { type: 'boolean', description: '是否额外按需检索 Hacker News 公开讨论（默认 false）' },
+        platform: { type: 'string', description: '按评论来源平台过滤返回评论（如 v2ex / hackernews / github，非目标来源平台提示）' },
+        limit: { type: 'number', description: '返回评论条数上限（1-120，默认 50）' },
+      },
+      required: ['url'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_topic_discussions',
+    title: '话题外部公开讨论',
+    description: '只读读取本地议题关联来源的外部真实网友公开讨论：默认只读本地评论缓存（allowLiveFetch 默认 false，零网络）；显式传 allowLiveFetch=true 时才按需实时拉取公开评论。返回评论、来源健康摘要、登录墙/限流提示与免责声明，绝不读取 Cookie 或绕过登录墙。',
+    access: 'read',
+    cli: 'comments-topic',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topicId: { type: 'string', description: '本地议题 ID' },
+        allowLiveFetch: { type: 'boolean', description: '是否允许实时拉取公网公开评论（默认 false，仅读本地缓存）' },
+        searchHackerNews: { type: 'boolean', description: '是否额外按需检索 Hacker News 公开讨论（默认 false）' },
+        platform: { type: 'string', description: '按评论来源平台过滤返回评论（如 v2ex / hackernews / github）' },
+        limit: { type: 'number', description: '返回评论条数上限（1-120，默认 50）' },
+      },
+      required: ['topicId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'browse_source_directory',
+    title: '精选报刊目录',
+    description: '只读浏览/过滤本地静态精选报刊目录（经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属）；纯本地零网络、零 Key。',
+    access: 'read',
+    cli: 'source-directory',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '关键词（匹配名称、描述、URL、分类、语言、源包与 ID）' },
+        tier: { type: 'string', enum: ['all', 'cn-direct', 'global'], description: '网络层级过滤（默认 all）' },
+        category: { type: 'string', enum: ['all', 'ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'], description: '分类过滤（默认 all）' },
+        capability: { type: 'string', enum: ['all', 'comments', 'podcast', 'fulltext', 'official'], description: '能力标签过滤（默认 all）' },
+        language: { type: 'string', enum: ['all', 'zh', 'en', 'ja', 'ko'], description: '语言过滤（默认 all）' },
+        packId: { type: 'string', description: '可选专业源包 ID 精确过滤' },
+        limit: { type: 'number', description: '返回条数上限（1-200，默认 100）' },
+      },
+      additionalProperties: false,
+    },
+  },
 ]
 
 export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
@@ -797,6 +855,13 @@ export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
     name: 'reading-stats',
     title: '本地阅读统计概览',
     description: '本机最近 7 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地统计，不含任何凭据）。',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'glassnews://source-directory',
+    name: 'source-directory',
+    title: '精选报刊目录',
+    description: '本地静态只读精选报刊目录（99 条经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属；零网络、不含任何凭据）。',
     mimeType: 'application/json',
   },
 ]

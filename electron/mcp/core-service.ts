@@ -223,6 +223,7 @@ export class GlassNewsCoreService implements HandlerHost {
       else if (uri === 'glassnews://dossiers') data = await executeReadTool(this, 'list_dossiers', { limit: 50 })
       else if (uri === 'glassnews://watches') data = readWatchesOverview(this)
       else if (uri === 'glassnews://reading-stats') data = await executeReadTool(this, 'get_reading_stats', { days: 7 })
+      else if (uri === 'glassnews://source-directory') data = await executeReadTool(this, 'browse_source_directory', {})
       return { ok: true, data: redactSensitivePayload(data) }
     } catch (error) {
       if (error instanceof ToolFailure) return this.fail(error.code, error.message)

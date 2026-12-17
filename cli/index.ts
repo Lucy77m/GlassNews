@@ -24,6 +24,7 @@ const VALUE_FLAGS = new Set([
   'dossier', 'platform', 'tags', 'angle', 'draft', 'topics', 'topic', 'brief-format',
   'name', 'query', 'exclude', 'scope', 'selection', 'freshness-days', 'quota', 'region', 'feed', 'template',
   'week', 'kind', 'theme', 'filename', 'language',
+  'tier', 'capability', 'pack', 'pack-id',
 ])
 
 const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
@@ -34,6 +35,9 @@ const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
   glassnews topic <topicId>
   glassnews search <query> [--limit 10]
   glassnews read <url> [--max-chars 6000]
+  glassnews comments-article <url> [--live] [--search-hn] [--platform v2ex] [--limit 50] （默认只读本地缓存；--live 才实时拉取公开评论）
+  glassnews comments-topic <topicId> [--live] [--search-hn] [--platform v2ex] [--limit 50] （默认只读本地缓存；--live 才实时拉取公开评论）
+  glassnews source-directory [query] [--tier all|cn-direct|global] [--category ai] [--capability comments] [--language zh] [--pack <packId>] [--limit 100]
   glassnews translate <text> --to ko
   glassnews github [--language TypeScript] [--limit 10]
   glassnews briefing [--date YYYY-MM-DD]
@@ -171,6 +175,44 @@ export function mapCliCommand(parsed: ParsedArgs): CommandSpec | null {
           ...(flagNumber(flags, 'max-chars') !== undefined ? { maxChars: flagNumber(flags, 'max-chars') } : {}),
         },
       }
+    case 'comments-article':
+      return {
+        tool: 'get_article_comments',
+        args: {
+          url: first ?? '',
+          ...(flags.live === true || flags['allow-live-fetch'] === true ? { allowLiveFetch: true } : {}),
+          ...(flags['search-hn'] === true ? { searchHackerNews: true } : {}),
+          ...(flagString(flags, 'platform') ? { platform: flagString(flags, 'platform') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'comments-topic':
+      return {
+        tool: 'get_topic_discussions',
+        args: {
+          topicId: first ?? '',
+          ...(flags.live === true || flags['allow-live-fetch'] === true ? { allowLiveFetch: true } : {}),
+          ...(flags['search-hn'] === true ? { searchHackerNews: true } : {}),
+          ...(flagString(flags, 'platform') ? { platform: flagString(flags, 'platform') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'source-directory': {
+      const query = flagString(flags, 'query') ?? positionals.join(' ').trim()
+      const packId = flagString(flags, 'pack') ?? flagString(flags, 'pack-id')
+      return {
+        tool: 'browse_source_directory',
+        args: {
+          ...(query ? { query } : {}),
+          ...(flagString(flags, 'tier') ? { tier: flagString(flags, 'tier') } : {}),
+          ...(flagString(flags, 'category') ? { category: flagString(flags, 'category') } : {}),
+          ...(flagString(flags, 'capability') ? { capability: flagString(flags, 'capability') } : {}),
+          ...(flagString(flags, 'language') ? { language: flagString(flags, 'language') } : {}),
+          ...(packId ? { packId } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    }
     case 'translate':
       return {
         tool: 'translate_text',
@@ -483,7 +525,7 @@ function pickRows(data: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(data)) return data.map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
   if (data && typeof data === 'object') {
     const record = data as Record<string, unknown>
-    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'dossiers', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix', 'citations', 'webWatches', 'searchWatches', 'accounts']) {
+    for (const key of ['comments', 'entries', 'topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'dossiers', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix', 'citations', 'webWatches', 'searchWatches', 'accounts']) {
       if (Array.isArray(record[key])) {
         return (record[key] as unknown[]).map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
       }

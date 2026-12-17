@@ -59,10 +59,10 @@ function createV17Fixture() {
 }
 
 describe('R18 MCP / CLI · 38 tools registry and 3 R18 read-only tools', () => {
-  it('registers 38 tools (27 read / 8 write / 1 webhook / 2 ai) and 6 resources', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(43)
-    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'read')).toHaveLength(30)
-    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(7)
+  it('registers 46 tools (33 read / 10 write / 1 webhook / 2 ai) and 8 resources', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(46)
+    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'read')).toHaveLength(33)
+    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(8)
     for (const name of ['list_rumors', 'get_topic_provenance', 'get_source_quality']) {
       const def = getMcpToolDefinition(name)
       expect(def, name).toBeDefined()
