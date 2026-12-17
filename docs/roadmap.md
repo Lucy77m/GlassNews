@@ -1,6 +1,6 @@
 # GlassNews 分阶段演进路线图（Roadmap · v0.1.1 开发态）
 
-> 更新日期：2026-12-16（Stage R15 本地开发完成，暂不发布）  
+> 更新日期：2026-12-18（Stage R22 本地开发与验收完成，严格零发布）
 > 坚持 **Zero-AI First**：先让免费实时热点与正文阅读真正好用，再按需增强可选 AI 研判/推演。完整历史证据与探针锁定表见 [R0–R11 历史总归档](../plans/archive/HISTORY_R0_R11.md)，当前阶段见 [CURRENT.md](../plans/CURRENT.md)。
 
 ```mermaid
@@ -113,3 +113,13 @@ flowchart LR
 - 聚类双轨如实门禁（Zero-AI `WARN_NOT_MET`，变化验证集 315 对 P/R 100%，可选 Embedding 重排默认关闭并如实记录真实提供方 `NOT_RUN`）；
 - 9 个超长非玻璃核心文件拆分；React Doctor 0 errors / 0 security / 0 accessibility / Score 86/100；MCP 43 Tools / 7 Resources / 6 Prompts；
 - 5 纸面 × 4 语 × 双尺寸视觉矩阵 40/40、全量 E2E 7/7、`release/r21/` 隔离打包与双轮便携实窗通过；详见 [design/r21/acceptance.md](design/r21/acceptance.md)。
+
+## Stage R22（本地开发与验收完成 · 零发布）
+
+- SQLite v21：`sources` 追加 `external_item_id` / `comment_rss_url`、`<wfw:commentRss>` 解析与 `external_comment_cache` TTL 缓存；幂等兼容 v13–v20 迁移，Backup 保持 v4 且绝不导出评论缓存；
+- 全站统一回顶 `ScrollToTopButton`（撤销胶囊 + 进度环）、`RailColumn` 内置回顶、原貌网页隔离世界 `scrollToTop` 与 `useEditorialNavigationKeys` 键盘速览流；
+- 双轨 `cn-direct` / `global` 源包与 6 套默认关闭新专业源包、`zhihu_daily` 零登录适配器、99 条精选报刊目录、报摊 `feed_groups` 文件夹树与能力微标，实网探针 244/244 后锁表；
+- 合规外部真实热议：12 路公开只读评论 Provider、L2 聚合与 HN URL 反查、L3 登录墙诚实降级、逐跳 SSRF 护栏、XSS 净化、TTL 缓存、限流与 singleflight、可选 AI 观点提炼；评论面板接入精读器与话题视图，支持免 Key 直译与摘录至选题单；
+- MCP 46 Tools / 8 Resources / 6 Prompts、CLI 与 Agent Skill 同步；
+- React Doctor 0 errors / 0 security / 0 accessibility / Score 86/100；`benchmark:r22` 19 项预算达标、视觉矩阵 40/40、全量 E2E 8/8、`release/r22/` 隔离打包与打包态/双轮便携实窗 SQLite 21 通过；详见 [design/r22/acceptance.md](design/r22/acceptance.md)。
+- 未验证项如实标记 `NOT_RUN`：R17 独立真实样本与真人对照、可选 Embedding 重排真实外部提供方、12 路评论 Provider 逐一真实线上人工抽检、Linux/macOS 实机与代码签名。

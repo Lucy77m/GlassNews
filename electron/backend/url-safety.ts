@@ -1,8 +1,92 @@
 /**
  * 纯 Node 网络安全判定（零 Electron 依赖），供主进程引擎与离线 CLI/MCP 核心服务共用。
  */
+type IPv4Octets = [number, number, number, number]
+
+function normalizeHost(rawHost: string): string {
+  return String(rawHost ?? '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+}
+
+function parseIPv4(host: string): IPv4Octets | null {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  if (!match) return null
+  const parts = match.slice(1).map(Number)
+  if (parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null
+  return parts as IPv4Octets
+}
+
+function isPrivateIPv4(octets: IPv4Octets): boolean {
+  const [a, b] = octets
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    a >= 224
+  )
+}
+
+function parseIPv6(rawHost: string): number[] | null {
+  let host = rawHost.split('%')[0] ?? ''
+  if (!host.includes(':')) return null
+  const lastColon = host.lastIndexOf(':')
+  const tail = host.slice(lastColon + 1)
+  if (tail.includes('.')) {
+    const v4 = parseIPv4(tail)
+    if (!v4) return null
+    const high = ((v4[0] << 8) | v4[1]).toString(16)
+    const low = ((v4[2] << 8) | v4[3]).toString(16)
+    host = `${host.slice(0, lastColon + 1)}${high}:${low}`
+  }
+  const doubleColon = host.indexOf('::')
+  if (doubleColon !== host.lastIndexOf('::')) return null
+  const [headRaw, tailRaw] =
+    doubleColon >= 0 ? [host.slice(0, doubleColon), host.slice(doubleColon + 2)] : [host, '']
+  const head = headRaw ? headRaw.split(':') : []
+  const tailParts = doubleColon >= 0 && tailRaw ? tailRaw.split(':') : []
+  if (doubleColon < 0 && head.length !== 8) return null
+  if (doubleColon >= 0 && head.length + tailParts.length > 7) return null
+  const groups =
+    doubleColon >= 0
+      ? [...head, ...Array<string>(8 - head.length - tailParts.length).fill('0'), ...tailParts]
+      : head
+  if (groups.length !== 8) return null
+  const bytes: number[] = []
+  for (const group of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(group)) return null
+    const value = parseInt(group, 16)
+    bytes.push((value >> 8) & 0xff, value & 0xff)
+  }
+  return bytes.length === 16 ? bytes : null
+}
+
+function isLoopbackIPv6(bytes: number[]): boolean {
+  return bytes.slice(0, 15).every((byte) => byte === 0) && bytes[15] === 1
+}
+
+function embeddedIPv4(bytes: number[]): IPv4Octets | null {
+  const mapped = bytes.slice(0, 10).every((byte) => byte === 0) && bytes[10] === 0xff && bytes[11] === 0xff
+  const compatible = bytes.slice(0, 12).every((byte) => byte === 0)
+  if (!mapped && !compatible) return null
+  return [bytes[12], bytes[13], bytes[14], bytes[15]]
+}
+
+function isPrivateIPv6(bytes: number[]): boolean {
+  if (bytes.every((byte) => byte === 0)) return true
+  if (isLoopbackIPv6(bytes)) return true
+  const v4 = embeddedIPv4(bytes)
+  if (v4) return isPrivateIPv4(v4)
+  if ((bytes[0] & 0xfe) === 0xfc) return true
+  if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0x80) return true
+  if (bytes[0] === 0xff) return true
+  return false
+}
+
 export function isPrivateOrReservedHost(rawHost: string): boolean {
-  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  const host = normalizeHost(rawHost)
   if (!host) return true
   if (
     host === 'localhost' ||
@@ -16,11 +100,10 @@ export function isPrivateOrReservedHost(rawHost: string): boolean {
   ) {
     return true
   }
-  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) return true
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true
-  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)) return true
-  if (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return true
-  if (/^(?:::ffff:)?(?:127\.|10\.|192\.168\.|169\.254\.)/.test(host)) return true
+  const v4 = parseIPv4(host)
+  if (v4) return isPrivateIPv4(v4)
+  const v6 = parseIPv6(host)
+  if (v6) return isPrivateIPv6(v6)
   return false
 }
 
@@ -40,7 +123,7 @@ const ALWAYS_BLOCKED_HOSTS = new Set([
 ])
 
 function stripBrackets(host: string): string {
-  return host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  return normalizeHost(host)
 }
 
 function isLoopbackHost(host: string): boolean {
@@ -50,19 +133,27 @@ function isLoopbackHost(host: string): boolean {
 function isAlwaysBlockedHost(host: string): boolean {
   if (!host) return true
   if (ALWAYS_BLOCKED_HOSTS.has(host)) return true
-  if (host.startsWith('fe80:') || host.startsWith('fe80::')) return true
-  if (host.startsWith('fc') || host.startsWith('fd')) return true
-  if (/^169\.254\./.test(host)) return true
   if (host.endsWith('.internal') || host.endsWith('.local') || host.endsWith('.localhost')) return true
+  const v4 = parseIPv4(host)
+  if (v4) return v4[0] === 0 || (v4[0] === 169 && v4[1] === 254) || v4[0] >= 224
+  const v6 = parseIPv6(host)
+  if (v6) {
+    if (isLoopbackIPv6(v6)) return false
+    return isPrivateIPv6(v6)
+  }
   return false
 }
 
 function isRfc1918Host(host: string): boolean {
-  if (/^10\./.test(host)) return true
-  if (/^192\.168\./.test(host)) return true
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true
-  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)) return true
-  return false
+  const v4 = parseIPv4(host)
+  if (!v4) return false
+  const [a, b] = v4
+  return (
+    a === 10 ||
+    (a === 192 && b === 168) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 100 && b >= 64 && b <= 127)
+  )
 }
 
 /**

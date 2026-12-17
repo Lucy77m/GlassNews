@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { parseFeedXml } from '../feed-parser'
 import { isSafePublicCommentRssUrl } from '../url-safety'
 import { CommentHttpError } from './fetcher'
@@ -445,6 +446,10 @@ export const GITHUB_COMMENT_PROVIDER: CommentProvider = {
   },
 }
 
+function commentRssFeedKey(feedUrl: string): string {
+  return createHash('sha1').update(feedUrl.trim()).digest('hex').slice(0, 12)
+}
+
 export const COMMENT_RSS_PROVIDER: CommentProvider = {
   id: 'commentrss',
   label: '评论 RSS',
@@ -452,10 +457,11 @@ export const COMMENT_RSS_PROVIDER: CommentProvider = {
   match(target) {
     const feedUrl = String(target.commentRssUrl ?? '').trim()
     if (!feedUrl || !isSafePublicCommentRssUrl(feedUrl)) return null
-    return { externalId: 'commentrss', baseUrl: feedUrl }
+    return { externalId: `commentrss:${commentRssFeedKey(feedUrl)}`, baseUrl: feedUrl }
   },
   async fetchComments(match, runtime, target) {
     const feedUrl = match.baseUrl || String(target.commentRssUrl ?? '').trim()
+    const feedKey = commentRssFeedKey(feedUrl)
     const response = await runtime.http.requestText(feedUrl, {
       headers: {
         accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8',
@@ -468,16 +474,19 @@ export const COMMENT_RSS_PROVIDER: CommentProvider = {
       throw new Error('评论 RSS 解析失败')
     }
     const nowMs = runtime.now()
-    const raw: RawExternalCommentInput[] = entries.map((entry) => ({
-      externalId: entry.id || undefined,
-      author: entry.author,
-      body: entry.contentHtml || entry.excerpt || entry.title,
-      publishedAt: parseCommentTimestamp(entry.publishedAt, nowMs) ?? null,
-      likeCount: 0,
-      replyCount: 0,
-      depth: 0,
-      url: sanitizeHttpUrl(entry.url),
-    }))
+    const raw: RawExternalCommentInput[] = entries.map((entry) => {
+      const fallbackKey = entry.url || `${entry.title}|${entry.publishedAt ?? ''}`
+      return {
+        externalId: entry.id ? `${feedKey}:${entry.id}` : fallbackKey ? `${feedKey}:${fallbackKey}` : undefined,
+        author: entry.author,
+        body: entry.contentHtml || entry.excerpt || entry.title,
+        publishedAt: parseCommentTimestamp(entry.publishedAt, nowMs) ?? null,
+        likeCount: 0,
+        replyCount: 0,
+        depth: 0,
+        url: sanitizeHttpUrl(entry.url),
+      }
+    })
     const result = finalizeCommentSource({
       provider: COMMENT_RSS_PROVIDER,
       raw,

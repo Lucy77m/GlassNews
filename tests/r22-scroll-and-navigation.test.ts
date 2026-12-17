@@ -143,6 +143,10 @@ describe('R22 W2 · ScrollToTopButton hysteresis, progress and behavior', () => 
     expect(source).toContain('showProgressRing')
     expect(source).toContain('RotateCcw')
     expect(source).toContain('-rotate-90')
+    const resetBranch = source.match(/if \(undoKeyState !== resetKey\) \{[\s\S]*?\}/)
+    expect(resetBranch?.[0]).toContain('setUndoMeta(null)')
+    const cleanupEffect = source.match(/useEffect\(\(\) => \(\) => \{[\s\S]*?\}, \[resetKey\]\)/)
+    expect(cleanupEffect?.[0]).toContain('undoActiveRef.current = false')
   })
 
   it('reserves audio dock offset token and keeps duplicate blindspot strip removed', () => {

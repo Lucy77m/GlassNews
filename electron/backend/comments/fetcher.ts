@@ -100,6 +100,7 @@ export function createCommentHttpClient(options: CommentHttpClientOptions = {}):
         timeoutMs: limitTimeout,
         maxBytes: limitBytes,
         method,
+        validateUrl: assertSafePublicCommentUrl,
         ...(requestOptions.body !== undefined ? { body: requestOptions.body } : {}),
         headers: {
           accept: 'application/json, application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8',

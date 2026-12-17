@@ -137,6 +137,8 @@ describe('R20 Wave W3 · selector inference, visual web watch and topic search f
       'http://192.168.1.1/',
       'http://172.16.0.1/',
       'http://[::1]/',
+      'https://example.com:8443/',
+      'https://[::ffff:127.0.0.1]/',
       'https://user:pass@example.com/',
       'file:///etc/passwd',
       'javascript:alert(1)',
@@ -145,6 +147,7 @@ describe('R20 Wave W3 · selector inference, visual web watch and topic search f
       expect(() => assertSafeWatchUrl(bad), bad).toThrow()
     }
     expect(assertSafeWatchUrl('https://news.example.com/list').toString()).toBe('https://news.example.com/list')
+    expect(assertSafeWatchUrl('https://fda.gov/list').toString()).toBe('https://fda.gov/list')
     expect(parseSafePublishedDate('2099-01-01T00:00:00.000Z', NOW.getTime())).toBeUndefined()
     expect(parseSafePublishedDate('not-a-date', NOW.getTime())).toBeUndefined()
     expect(parseSafePublishedDate('2026-12-16T08:00:00.000Z', NOW.getTime())).toBe('2026-12-16T08:00:00.000Z')

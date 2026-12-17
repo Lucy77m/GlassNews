@@ -17,13 +17,14 @@ export function assertSafeWatchUrl(raw: string): URL {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('仅允许 http/https 公网地址')
   }
-  if (isPrivateOrReservedHost(parsed.hostname)) {
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  if (!host) throw new Error('缺少主机名')
+  if (host.includes(':')) throw new Error('禁止访问 IPv6 字面量地址')
+  if (isPrivateOrReservedHost(host)) {
     throw new Error('为保护本机安全，不能访问回环、私网或云元数据地址')
   }
   if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
-    // 明确拒绝常见内网管理端口，避免 DNS rebinding 之外的明显滥用
-    const blockedPorts = new Set(['22', '23', '25', '3306', '5432', '6379', '11211', '27017'])
-    if (blockedPorts.has(parsed.port)) throw new Error('不允许访问该网络端口')
+    throw new Error('公网抓取仅允许标准 HTTP(S) 端口（80/443）')
   }
   return parsed
 }
@@ -76,6 +77,8 @@ export interface SafeFetchTextOptions {
   method?: 'GET' | 'POST'
   body?: string
   requireHttps?: boolean
+  /** 自定义逐跳 URL 校验器（初始地址与每一跳重定向均调用），供评论等更严格的 SSRF 护栏使用。 */
+  validateUrl?: (raw: string) => URL
 }
 
 export interface SafeFetchTextResult {
@@ -90,7 +93,7 @@ export async function fetchWatchText(
   rawUrl: string,
   options: SafeFetchTextOptions = {},
 ): Promise<SafeFetchTextResult> {
-  const validator = options.requireHttps ? assertSafeHttpsPublicUrl : assertSafeWatchUrl
+  const validator = options.validateUrl ?? (options.requireHttps ? assertSafeHttpsPublicUrl : assertSafeWatchUrl)
   let current = validator(rawUrl)
   let fetchImpl = options.fetchImpl
   if (!fetchImpl) {

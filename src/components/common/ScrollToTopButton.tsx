@@ -35,6 +35,7 @@ export function ScrollToTopButton({
   const [visible, setVisible] = useState(false)
   const [progress, setProgress] = useState(0)
   const [undoMeta, setUndoMeta] = useState<{ key: ScrollToTopButtonProps['resetKey']; origin: number } | null>(null)
+  const [undoKeyState, setUndoKeyState] = useState(resetKey)
   const undoOrigin = undoMeta !== null && undoMeta.key === resetKey ? undoMeta.origin : null
   const undoActiveRef = useRef(false)
   const undoArmedRef = useRef(false)
@@ -53,16 +54,14 @@ export function ScrollToTopButton({
   useEffect(() => () => {
     if (undoTimerRef.current !== null) window.clearTimeout(undoTimerRef.current)
     undoTimerRef.current = null
-  }, [])
-
-  useEffect(() => {
-    if (undoTimerRef.current !== null) {
-      window.clearTimeout(undoTimerRef.current)
-      undoTimerRef.current = null
-    }
     undoActiveRef.current = false
     undoArmedRef.current = false
   }, [resetKey])
+
+  if (undoKeyState !== resetKey) {
+    setUndoKeyState(resetKey)
+    setUndoMeta(null)
+  }
 
   useEffect(() => {
     const el = scrollRef.current

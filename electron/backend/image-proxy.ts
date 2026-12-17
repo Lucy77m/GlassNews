@@ -1,14 +1,7 @@
-import { isIP } from 'node:net'
+import { isPrivateOrReservedHost } from './url-safety'
 
 function blockedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/[\[\]]/g, '')
-  if (host === 'localhost' || host.endsWith('.local') || host === 'metadata.google.internal') return true
-  const version = isIP(host)
-  if (version === 4) {
-    const p = host.split('.').map(Number)
-    return p[0] === 0 || p[0] === 10 || p[0] === 127 || (p[0] === 169 && p[1] === 254) || (p[0] === 192 && p[1] === 168) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31)
-  }
-  return version === 6 && (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:'))
+  return isPrivateOrReservedHost(hostname)
 }
 
 export function safeImageUrl(raw: string): URL {

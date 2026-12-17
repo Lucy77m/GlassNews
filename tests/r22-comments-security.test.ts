@@ -23,6 +23,12 @@ import {
 } from '../electron/backend/comments/sanitize'
 import { LOGIN_WALL_MESSAGE } from '../electron/backend/comments/types'
 import { migrateDatabase } from '../electron/backend/database'
+import { safeImageUrl } from '../electron/backend/image-proxy'
+import {
+  checkSafeSelfHostedUrl,
+  isPrivateOrReservedHost,
+  isSafePublicCommentRssUrl,
+} from '../electron/backend/url-safety'
 
 const root = pathToFileURL(`${process.cwd()}/`)
 const read = (relative: string) => readFileSync(new URL(relative, root), 'utf8')
@@ -199,6 +205,55 @@ describe('R22 W4 · comments security', () => {
     expect(assertSafePublicCommentUrl('https://www.v2ex.com/t/1').hostname).toBe('www.v2ex.com')
     expect(assertSafePublicCommentUrl('https://api.github.com/repos/a/b').hostname).toBe('api.github.com')
     expect(assertSafePublicCommentUrl('https://example.com/path?x=1').protocol).toBe('https:')
+  })
+
+  it('hardens host range checks without fc/fd domain false positives or mapped IPv6 bypasses', () => {
+    expect(isPrivateOrReservedHost('fc2.com')).toBe(false)
+    expect(isPrivateOrReservedHost('fda.gov')).toBe(false)
+    expect(isPrivateOrReservedHost('fdic.gov')).toBe(false)
+    expect(isPrivateOrReservedHost('8.8.8.8')).toBe(false)
+    for (const host of [
+      '127.0.0.1',
+      '::1',
+      '::',
+      '169.254.169.254',
+      '100.64.0.1',
+      'fc00::1',
+      'fd12:3456::1',
+      'fe80::1',
+      '::ffff:7f00:1',
+      '::ffff:a9fe:a9fe',
+      '::ffff:c0a8:101',
+    ]) {
+      expect(isPrivateOrReservedHost(host), host).toBe(true)
+    }
+    expect(isSafePublicCommentRssUrl('https://fda.gov/post/comments/feed')).toBe(true)
+    expect(isSafePublicCommentRssUrl('https://fc2.com/comments.xml')).toBe(true)
+    expect(isSafePublicCommentRssUrl('http://[::ffff:127.0.0.1]/feed')).toBe(false)
+    expect(isSafePublicCommentRssUrl('http://[::ffff:a9fe:a9fe]/latest/meta-data/')).toBe(false)
+    expect(checkSafeSelfHostedUrl('https://fc2.com').ok).toBe(true)
+    expect(checkSafeSelfHostedUrl('https://fdic.gov').ok).toBe(true)
+    expect(checkSafeSelfHostedUrl('https://[fc00::1]').ok).toBe(false)
+    expect(checkSafeSelfHostedUrl('https://[::ffff:127.0.0.1]').ok).toBe(false)
+    expect(() => safeImageUrl('https://[::ffff:127.0.0.1]/a.png')).toThrow()
+    expect(() => safeImageUrl('https://[::ffff:a9fe:a9fe]/a.png')).toThrow()
+    expect(safeImageUrl('https://fda.gov/a.png').toString()).toBe('https://fda.gov/a.png')
+  })
+
+  it('revalidates every redirect hop with strict comment rules', async () => {
+    for (const location of [
+      'http://[::ffff:127.0.0.1]/secret',
+      'http://[::ffff:a9fe:a9fe]/latest/meta-data/',
+      'https://example.com:8443/internal',
+      'http://localhost:8080/admin',
+    ]) {
+      const hopMock = createMockFetch(
+        () => new Response(null, { status: 302, headers: { location } }),
+      )
+      const hopClient = createCommentHttpClient({ fetchImpl: hopMock.fetchImpl })
+      await expect(hopClient.requestText('https://example.com/start'), location).rejects.toThrow()
+      expect(hopMock.calls, location).toHaveLength(1)
+    }
   })
 
   it('uses manual redirects, blocks redirects to metadata, caps hops and response size, and strips auth cross-origin', async () => {

@@ -1,8 +1,8 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R21）
+# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R22）
 
-> 更新日期：2026-12-18（Stage R21 · `v0.1.1` 本地开发态，**暂不发布**）
+> 更新日期：2026-12-18（Stage R22 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
-> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v20**（旧 v13–v19 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r21`），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
+> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v21**（旧 v13–v20 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r21`，绝不导出 `external_comment_cache` 评论缓存），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
 ## Linux x64 验收补充（已合入主线）
 
@@ -11,16 +11,16 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 ## 目标受众与产品第一原则
 
 - **给谁看 / 给谁用**：面向中文及全球受众（中英双语 README），服务希望**零门槛免费刷全网实时热点、清爽精读事件脉络与正文、并按需借助 AI 做多角度深挖**的日常资讯读者、开发者、创作者与研究者。
-- **Zero-AI First**：零注册、零登录、零 API Key 开箱即用。不依赖任何大模型即可完成实时热点拉取、本地同题聚合、**8 档分类（含独立「AI 圈」跨板块聚合 + 独立体育 + 顶部公司/主题快捷筛选）**、三层递进式站内阅读（纯净增强 / 富媒体卡片与热搜同事件关联全文报道 / 受控单实例 `WebContentsView` 原貌网页模式）+ 外部浏览器打开原文、**应用内免 Key 免费直译（多路降级）**、`Ctrl+K` 全库 FTS 检索与关键词屏蔽/关心词置顶、今日晨报与离线精读、**多标签精读舱（≤6 标签）与可拖拽/双击复位/折叠的 65/35 分栏、大报语音听读（系统语音开箱可用）、Zero-AI 本地证据副驾驶、信源覆盖盲点条、Spotlight 关心词轻标、24h 排名微折线、原生 `Ctrl+F` 查找（含原貌网页）、声明式无脚本网页监测源与零 Key 主题搜索源**。AI 研判、趋势推演、模拟群体访谈、AI 精译/摘要与副驾驶 BYOK/Ollama 证据绑定追问严格是按需触发的可选增强层。
+- **Zero-AI First**：零注册、零登录、零 API Key 开箱即用。不依赖任何大模型即可完成实时热点拉取、本地同题聚合、**8 档分类（含独立「AI 圈」跨板块聚合 + 独立体育 + 顶部公司/主题快捷筛选）**、三层递进式站内阅读（纯净增强 / 富媒体卡片与热搜同事件关联全文报道 / 受控单实例 `WebContentsView` 原貌网页模式）+ 外部浏览器打开原文、**应用内免 Key 免费直译（多路降级）**、`Ctrl+K` 全库 FTS 检索与关键词屏蔽/关心词置顶、今日晨报与离线精读、**多标签精读舱（≤6 标签）与可拖拽/双击复位/折叠的 65/35 分栏、大报语音听读（系统语音开箱可用）、Zero-AI 本地证据副驾驶、信源覆盖盲点条、Spotlight 关心词轻标、24h 排名微折线、原生 `Ctrl+F` 查找（含原貌网页）、声明式无脚本网页监测源与零 Key 主题搜索源、全站统一回顶与键盘速览流、双轨专业源包与 99 条精选报刊目录、合规外部真实网友评论聚合（12 路公开只读，登录墙诚实降级）**。AI 研判、趋势推演、模拟群体访谈、AI 精译/摘要、副驾驶自备模型证据绑定追问与外部评论观点提炼严格是按需触发的可选增强层。
 
 ## 锁定技术基线
 
 - **100% Local-First + Electron 主进程单栈**：**TypeScript + `node:sqlite`（WAL）+ Electron `net.fetch`**，零 Python/uv 运行时依赖，零遥测，全量本地缓存与历史落盘本机，API Key 经 `safeStorage` 加密存储，兼容系统代理；`electron/release-config.ts` 已绑定 GitHub 更新通道 `https://github.com/Lucy77m/GlassNews`（默认 `Lucy77m/GlassNews` GitHub Releases，保留最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭，开发态停在 `dev` 不请求 GitHub API）。
 - **方案 B `4+1` 信息架构**：左侧 `220/56px` 导航为信息主区（① **实时热点** · 默认首页、② **平台与频道** 报摊/精读双态、③ **GitHub 开源**、④ **关注与收藏**）＋细线分隔可选增强区（⑤ **AI 研判台**，含 `多方研判` / `趋势推演` / `预测复盘`）。底栏呈现实时网络模式与信源健康状态。
-- **双网络模式与可选源包**：先打稳 **`纯国内直连`**（默认）开箱 100% 可用，再叠加显式切换的 **`全球全源`**（自动点亮中外温差/双语对照）。默认源以实网只读探针锁表 [tests/fixtures/sources-probe.json](../tests/fixtures/sources-probe.json) 为准，不扩默认源池；新增 4 套**默认全部关闭**的可选专业源包（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr`），任何新增源必须实网探针 100% 通过后再锁表。
+- **双网络模式与可选源包**：先打稳 **`纯国内直连`**（默认）开箱 100% 可用，再叠加显式切换的 **`全球全源`**（自动点亮中外温差/双语对照）。默认源以实网只读探针锁表 [tests/fixtures/sources-probe.json](../tests/fixtures/sources-probe.json) 为准，不扩默认源池（纯国内 27 源 / 全球 56 源）；源包定义支持 `cn-direct` / `global` 双轨，共 11 套**默认全部关闭**的可选专业源包（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr` / `rumors-signals` + R22 新增 `cn-tech-indie` / `cn-business-macro` / `cn-culture-community` / `global-tech-engineering` / `global-security-infra` / `global-world-design-gaming`），并内置 99 条精选报刊目录（静态只读验证 HTTPS 源，不改变开箱源集）；任何新增源必须实网探针 100% 通过后再锁表。
 - **编辑大报、暖炭黑墨 × 物理液态玻璃**：4 套亮色矿石纸面 + 第 5 套可选出版级夜间纸面 **「暖炭黑墨（`charcoal-ink`）」**（默认仍为 `studio-white`，`followSystemDark` 默认关闭；永远严禁赛博霓虹与纯黑）、`44px` 无边框融合顶栏、双栏视图统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 仅作焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0（亮色与暖炭纸面均须成立）。
 - **MIT 协议开源保洁**：只整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 源码与登录墙违规爬虫；应用内原貌网页使用 `persist:reader-web` 独立沙箱分区。
-- **持久层**：SQLite **schema v20**（含 R17 报道版本历史、R18 溯源与传闻状态、R19 多素材选题单、R20 网页监测/搜索源与副驾驶、R21 `feed_groups` / `feed_sync_accounts` / `feed_sync_outbox` / `audio_playback_state` / `weekly_reviews` / `local_sync_tombstones` / `local_sync_runs` / `text_embeddings_cache`），工作台备份 **v4**（兼容读取 v1–v4，可选 `data.r21`，绝不导出凭据、Webhook URL/Token/Secret、思源 Token、TTS/Search/同步/SMTP/口令凭据、离线正文、会话或图片），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
+- **持久层**：SQLite **schema v21**（含 R17 报道版本历史、R18 溯源与传闻状态、R19 多素材选题单、R20 网页监测/搜索源与副驾驶、R21 `feed_groups` / `feed_sync_accounts` / `feed_sync_outbox` / `audio_playback_state` / `weekly_reviews` / `local_sync_tombstones` / `local_sync_runs` / `text_embeddings_cache`、R22 `sources.external_item_id` / `sources.comment_rss_url` 与 `external_comment_cache`），工作台备份 **v4**（兼容读取 v1–v4，可选 `data.r21`，绝不导出凭据、Webhook URL/Token/Secret、思源 Token、TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片或 `external_comment_cache` 评论缓存），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
 
 ## Stage R14 新增验收样板（`v0.1.1` 开发版）
 
@@ -97,6 +97,18 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 6. **MCP 43 Tools / 7 Resources / 6 Prompts + 性能与隔离打包**：新增只读 `list_feed_sync_accounts` / `get_reading_stats` / `generate_weekly_review`，写门控 `export_briefing_html` / `trigger_local_sync`，Resource `glassnews://reading-stats`，Prompt `weekly_intelligence_review`；`pnpm verify:skill-sync` 通过；`benchmark:r21` 达标（weekly ≤180ms、reading stats ≤80ms、sync merge ≤60ms、broadsheet HTML ≤40ms，R18/R19/R20 既有 11 项零回归）；`verify:r21` 与 `e2e/r21-ecosystem-and-polish.spec.ts` 通过；5 纸面 × 4 语 × 双尺寸 `visual-matrix` 40/40 通过；R21 产物仅隔离输出至 `release/r21/` 并过打包态与双轮便携实窗（SQLite 20）。
 7. **工程清债与行数/光学护栏**：9 个超长非玻璃核心文件拆分保留既有导出与测试兼容；`react-doctor@0.9.23` 0 errors / 0 security / 0 accessibility / Score ≥85/100；`electron/main.ts ≤ 350` 保持 0 增长（R21 IPC 全走 `electron/ipc/r21-ecosystem-ipc.ts`）；新增 `[data-glass-host]` 严格为 0（总 ≤8）；严禁修改 `src/components/liquid-glass/`；四语 `r21.ts` 键集 100% 等价；严格零发布（不 push/tag/Release，`docs/assets/social-preview.miora` 原样，`plans/` 顶层仅 2 份）。
 
+## Stage R22 新增验收样板（`v0.1.1` 开发态）
+
+在 R21 全部能力不退化的前提下，新增七条可自动化验证的能力底线（Zero-Key Default + 严格零发布）：
+
+1. **SQLite v21 与持久层边界**：v13–v20 幂等迁移至 v21；`sources` 追加 `external_item_id` / `comment_rss_url`，`<wfw:commentRss>` 解析与 `dongqiudi` `externalId` 落库；新增 `external_comment_cache` TTL 缓存表；存储体检、重算与清理保护同步；Backup 保持 v4（可选 `data.r21`）且绝不导出评论缓存。
+2. **全站统一回顶与键盘速览流**：全局 `ScrollToTopButton`（撤销胶囊 + 进度环）、`RailColumn` 内置回顶、原貌网页隔离世界 `scrollToTop` 与 `useEditorialNavigationKeys` 键盘速览流；移除重复盲点条；新增 `[data-glass-host]` 严格为 0，双尺寸静止/非玻璃区移鼠 WebGL2 绘制 = 0。
+3. **双轨源包扩容与 99 条精选报刊目录**：`SourcePackDefinition` 支持 `cn-direct` / `global` 双轨；新增 6 套默认全部关闭的专业源包（`cn-tech-indie` / `cn-business-macro` / `cn-culture-community` / `global-tech-engineering` / `global-security-infra` / `global-world-design-gaming`）；`zhihu_daily` 为零登录 JSON 适配器（`expectedDomains: ['zhihu.com']`）；内置 99 条静态只读精选报刊目录、报摊 `feed_groups` 文件夹树与能力微标；实网探针 244/244 通过后锁表，默认 27 源（纯国内）/ 56 源（全球）不变。
+4. **合规外部真实热议（三层公开只读）**：12 路公开只读评论 Provider、L2 聚合与 HN URL 反查、L3 登录墙诚实降级；严格禁止读取 `persist:reader-web` Cookie、绕过登录墙或后台静默拉取；每跳重定向 SSRF 严格校验（仅公网 http/https、禁凭据/IPv6 字面量/私网/回环/元数据、仅 80/443、≤3 跳）；评论内容经 XSS 净化，评论组件与后端 0 处 `dangerouslySetInnerHTML`；SQLite TTL 缓存、单域限流、singleflight 与可选 AI 观点提炼（默认关闭、按需触发）。
+5. **前端评论工作区与四语**：`ExternalCommentsPanel` 等评论组件接入精读器与话题视图，支持免 Key 直译与摘录至 R19 选题单；四语 `r22.ts` 词典键集 100% 等价、无空串、`{placeholder}` 一致且通过静态漏译扫描。
+6. **MCP / CLI / Skill 46 Tools / 8 Resources / 6 Prompts**：新增只读 `get_article_comments` / `get_topic_discussions` / `browse_source_directory` 与 Resource `glassnews://source-directory`，出口硬脱敏并过 `pnpm verify:skill-sync`；`pnpm verify:r22` 与 `pnpm benchmark:r22`（4 项新增 + R18–R21 15 项零回归）、`e2e/r22-navigation-sources-comments.spec.ts` 通过。
+7. **工程护栏与隔离打包**：`react-doctor@0.9.23` 0 errors / 0 security / 0 accessibility / Score ≥85/100（实测 86/100）；核心文件行数 ≤ 上限且 `electron/main.ts` 0 增长（347/350）；5 纸面 × 4 语 × 双尺寸视觉矩阵 40/40、全量 E2E 8/8；React Doctor 最终状态以 `artifacts/r22/react-doctor-final.json` 为准；`release/r22/` 隔离打包（NSIS + Portable + Skill，资源未知许可证 0），打包态与双轮便携实窗 SQLite 21 通过；严格零发布。
+
 ## 核心验收样板（零配置桌面闭环）
 
 在完全不配置 API Key、不手动填写 RSS 地址的前提下，冷启动桌面端自动从「纯国内直连」默认公开源拉取实时热点并落盘本地 SQLite，完整跑通：
@@ -120,16 +132,18 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 9. **R15 安全与范围红线**：Webhook URL/Token/Secret/Auth Header 仅存 `safeStorage`（`webhook-secret:<channelId>`），绝不写 `settings.json`、SQLite、备份 v4、日志或 MCP 输出；`listCredentialSummaries()` 跳过 `local-agent-token` 与 `webhook-secret:*`，`clearAllCredentials()` 不误删二者；Webhook URL 仅允许 `https://` 与显式本机 loopback，硬拒绝 `file:`/`javascript:`/`data:`/`169.254.169.254`/`0.0.0.0` 等；`send_webhook_digest` 禁止任意 URL 且受 `agentApi.allowWebhookPush`（默认 `false`）门控；可选源包默认全关且先实网探针后锁表；R16 只扩展桌面回访、长期趋势与个人主线。协作、移动端重启和云同步继续冻结。
 10. **R17 时间、差异与头版红线**：严禁将榜单/排行类来源的采集时刻伪装为来源发布时间；未知时间不得显示“报道于”；严禁把转载通稿或跨型号/年份/地区的相似数字当作确认或可核对变化；严禁 AI 参与头版排序、变化判定或证据生成；首屏最多五条且同一事件不得重复占位，不足不凑数；严禁只从渲染层已加载列表选取头版；部分失败/离线/无缓存必须如实标注覆盖与空态；独立真实样本、真人体验与竞品对照未实测时必须标记 `NOT_RUN`。
 11. **R20 体验与第三数据源红线**：多标签精读舱、65/35 分栏拖拽/折叠、大报语音听读（系统语音）、Zero-AI 本地证据副驾驶、覆盖盲点条、Spotlight 关心词轻标、排名微折线、原生查找、网页监测源与零 Key 主题搜索源一律严禁绑定任何付费或 BYOK Key；网页监测零 JS 执行、不得读取 `persist:reader-web` Cookie、不得借 `dateSelector` 伪造发布时间；`tts-api-key:*` / `search-api-key:*` 仅存 `safeStorage`（`credentials.enc`），绝不写入 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出；副驾驶默认本地证据合成，BYOK 仅按需触发且必须硬 Token 预算与引用白名单；`save_search_watch` 禁止传入任何 Key 字段与私网 URL；新增 `[data-glass-host]` 严格为 0（总 ≤ 8），`ArticleReaderPane.tsx` 不得超 500 行，`electron/main.ts` 保持 0 增长。
+12. **R22 外部热议与导航红线**：外部评论仅限公开只读通路，严禁绕过登录墙、严禁读取 `persist:reader-web` Cookie 或后台静默拉取；评论与译文渲染严禁使用 `dangerouslySetInnerHTML`；所有抓取与重定向每一跳必须执行严格 SSRF 校验（仅公网 http/https，硬拒私网、回环、云元数据、IPv6 字面量与 IPv4-mapped 私网、非 80/443 端口，≤3 跳）；新增 6 套源包默认全部关闭、先实网探针 100% 通过后锁表，不得改变默认 27 源 / 56 源开箱集；严禁把回顶、键盘速览流、双轨源包、精选报刊目录或外部评论绑定到付费 Key；备份 v4 绝不导出 `external_comment_cache`；严格零发布（不 push/tag/Release、不动 `docs/assets/social-preview.miora`、`plans/` 顶层仅 2 份）。
 
 ## 验收底线（v0.1.1 开发态）
 
-- **静态与单测**：`pnpm typecheck`、`pnpm test`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm verify:r17`、`pnpm verify:r18`、`pnpm verify:r18:quality`、`pnpm verify:r19`、`pnpm verify:r20`、`pnpm verify:r21`、`pnpm build` 全绿；新增行为必须有自动化回归。
+- **静态与单测**：`pnpm typecheck`、`pnpm test`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm verify:r17`、`pnpm verify:r18`、`pnpm verify:r18:quality`、`pnpm verify:r19`、`pnpm verify:r20`、`pnpm verify:r21`、`pnpm verify:r22`、`pnpm build` 全绿；新增行为必须有自动化回归。
 - **R17 数据质量**：`pnpm benchmark:r17` 达到头版 P95 ≤ 150ms、差异 P95 ≤ 100ms、回访 P95 ≤ 150ms、30 天趋势 P95 ≤ 300ms；独立真实新闻验证集与真人对照在未执行时保持 `NOT_RUN`。
 - **R20 体验与数据源**：`pnpm benchmark:r20` 达标（`askLocalLibrary` P95 ≤ 120ms、`getTopicCoverage` P95 ≤ 15ms、`inferWebWatchSelectors` P95 ≤ 30ms，且 R18/R19 八项预算零回归）；`e2e/r20-experience-and-watches.spec.ts` 通过（多标签/分栏拖拽与复位/听读条/本地证据副驾驶/盲点条/网页监测配方导入与保存/搜索追踪写入 SQLite v19/`[data-glass-host] ≤ 8`）。
 - **桌面实窗**：`verify:desktop`（含亮色与暖炭纸面光学抽检）、`verify:r7`、`verify:r9`、`verify:r10`、`verify:r11` 顺序通过（实窗脚本不得并发），双纸面双尺寸五视图+推演活跃宿主 `≤ 8`、稳定后静止与非玻璃区移鼠绘制 = 0、无控制台/页面错误与横向溢出。
-- **信源**：`pnpm probe:sources --json` 实网只读通过（含 4 套可选源包）；调整默认源或新增源包必须先探针后锁表。
+- **信源**：`pnpm probe:sources --json` 实网只读通过（R22 实测 244/244，含 11 套可选源包与 99 条目录源）；调整默认源或新增源包必须先探针后锁表。
 - **代码健康**：`react-doctor@0.9.23` 活跃桌面端 0 errors / 0 security / 0 accessibility 且 Score ≥ 85/100；非错误风格复杂度告警继续跟踪。
-- **持久层 / 打包**：SQLite v20（v13–v19 幂等迁移）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出产物至 `release/r21/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable`（SQLite 20）通过；`pnpm verify:skill-sync` 通过、`GLASSNEWS_SKILL_OUTPUT_DIR=release/r21 pnpm package:skill` 产出 `release/r21/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release/r21` 未知许可证 0。
+- **持久层 / 打包**：SQLite v21（v13–v20 幂等迁移）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出产物至 `release/r22/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable`（SQLite 21）通过；`pnpm verify:skill-sync` 通过、`GLASSNEWS_SKILL_OUTPUT_DIR=release/r22 pnpm package:skill` 产出 `release/r22/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release/r22` 未知许可证 0。
 - **仓库卫生**：全仓 Markdown 相对链接 0 死链；`plans/` 顶层严格 2 份；`sweep-workbench.ps1` 0 告警；`git diff -- src/mobile/` 为空；不推远端、不建 Tag、不发布 Release、不在本机执行系统级 NSIS 安装；未跟踪文件 `docs/assets/social-preview.miora` 保持原样。
 - **R21 生态与同步**：`pnpm benchmark:r21` 达标且 5×4×2 视觉矩阵 40/40 通过；`e2e/r21-ecosystem-and-polish.spec.ts` 通过；同步凭据仅存 `safeStorage` 且纳入 `isProtectedVaultKey()`/脱敏/Backup 剥离，绝不写入 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出；SMTP/WebDAV/Embedding/自托管同步严守 SSRF、TLS、CRLF 与超时限制；聚类冻结验证集哈希不符或放宽阈值即失败。
-- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址；任何零 Key 精读/听读/本地证据副驾驶/覆盖盲点/网页监测/零 Key 搜索源必须填写付费 Key 才可用；`tts-api-key:*` 或 `search-api-key:*` 出现在 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出中；网页监测执行目标网页脚本、读取原貌网页 Cookie、绕过 SSRF/大小/超时护栏或伪造来源发布时间。
+- **R22 导航、源包与外部热议**：`pnpm benchmark:r22` 19 项预算全达标（R22 新增 4 项 + R18–R21 15 项零回归）；`e2e/r22-navigation-sources-comments.spec.ts` 通过；视觉矩阵 40/40 且每组合 `[data-glass-host]=4 ≤ 8`、静止与移鼠绘制均为 0；12 路评论 Provider 全部公开只读、逐跳 SSRF 护栏、`external_comment_cache` 不导出、四语 `r22.ts` 等价；未实测项（R17 独立真实样本与真人对照、可选 Embedding 重排真实提供方、12 路评论 Provider 逐一真实线上人工抽检、Linux/macOS 实机与签名）必须标记 `NOT_RUN`，不得夸大。
+- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址；任何零 Key 精读/听读/本地证据副驾驶/覆盖盲点/网页监测/零 Key 搜索源/回顶/键盘速览/源包目录/外部评论必须填写付费 Key 才可用；`tts-api-key:*` 或 `search-api-key:*` 出现在 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出中；网页监测执行目标网页脚本、读取原貌网页 Cookie、绕过 SSRF/大小/超时护栏或伪造来源发布时间；外部评论读取 `persist:reader-web` Cookie、绕过登录墙、后台静默拉取、跳过逐跳 SSRF 校验或使用 `dangerouslySetInnerHTML` 渲染；备份 v4 导出 `external_comment_cache`。

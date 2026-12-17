@@ -574,6 +574,49 @@ describe('R22 W4 · comments engine', () => {
     expect(mock.calls.some((c) => c.url.includes('blog.example.com'))).toBe(false)
   })
 
+  it('keeps multiple commentRss feeds isolated by feed URL without swallowing identical entry ids', async () => {
+    const clock = makeClock()
+    const feedOne = 'https://blog.example.com/post-9/comments.xml'
+    const feedTwo = 'https://sibling.example.com/post-9/comments.xml'
+    const feedXml = (body: string) =>
+      `<?xml version="1.0"?><rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Comments</title><item><title>c</title><guid>same-id</guid><link>${body === 'feed one' ? 'https://blog.example.com/post-9#c1' : 'https://sibling.example.com/post-9#c1'}</link><description>${body}</description><dc:creator>reader</dc:creator><pubDate>Thu, 18 Dec 2026 08:00:00 GMT</pubDate></item></channel></rss>`
+    const mock = createMockFetch((url) => {
+      if (url === feedOne) return textResponse(feedXml('feed one'))
+      if (url === feedTwo) return textResponse(feedXml('feed two'))
+      throw new Error(`unexpected fetch ${url}`)
+    })
+    const db = createDb()
+    insertSource(db, {
+      id: 's-rss-main',
+      url: 'https://blog.example.com/post-9',
+      platform: 'rss',
+      commentRssUrl: feedOne,
+    })
+    insertSource(db, {
+      id: 's-rss-sibling',
+      url: 'https://sibling.example.com/post-9',
+      platform: 'rss',
+      commentRssUrl: feedTwo,
+    })
+    insertTopic(db, 'topic-rss-feeds', 'RSS 多源评论', ['s-rss-main', 's-rss-sibling'])
+
+    const result = await fetchArticleComments(
+      db,
+      {
+        url: 'https://blog.example.com/post-9',
+        platform: 'rss',
+        sourceId: 's-rss-main',
+        commentRssUrl: feedOne,
+      },
+      { fetchImpl: mock.fetchImpl, now: clock.now },
+    )
+    expect(result.ok).toBe(true)
+    expect(result.totalCount).toBe(2)
+    expect(result.comments.map((c) => c.body).sort()).toEqual(['feed one', 'feed two'])
+    expect(new Set(result.comments.map((c) => c.id)).size).toBe(2)
+    expect(mock.calls.map((c) => c.url).sort()).toEqual([feedOne, feedTwo].sort())
+  })
+
   it('aggregates topic discussions with L3 login-wall honesty and truthful empty states', async () => {
     const clock = makeClock()
     const mock = createMockFetch((url) => {
