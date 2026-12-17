@@ -42,6 +42,7 @@ import { FrontPageOverview } from './FrontPageOverview'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { DifferenceEvidence } from './DifferenceEvidence'
 import { RumorDeskWorkspace } from './RumorDeskWorkspace'
+import { ExternalCommentsPanel } from '@/components/comments/ExternalCommentsPanel'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import type { ReportDifference } from '@/contracts/front-page'
@@ -813,6 +814,7 @@ export function PulseView({
                   onToast={onToast}
                   onDebate={() => onDebate(leadCluster.id)}
                 />
+                <ExternalCommentsPanel scope="topic" topicId={leadCluster.id} headline={leadCluster.headline} onToast={onToast} />
               </div>
             </div>
             <ScrollToTopButton scrollRef={detailScrollRef} resetKey={leadCluster.id} />

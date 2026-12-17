@@ -18,6 +18,7 @@ import { ArticleToolbar } from './ArticleToolbar'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { FeedDiscoveryButton } from './FeedDiscoveryButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
+import { ExternalCommentsPanel } from '@/components/comments/ExternalCommentsPanel'
 import { useArticleAutoTranslation, useArticleDocument } from './hooks/useArticleDocument'
 import { useArticleHighlightsController } from './hooks/useArticleHighlightsController'
 import { useArticleReaderTools, useReaderFindShortcut } from './hooks/useArticleReaderTools'
@@ -425,6 +426,9 @@ function ArticleReaderSession({
               onCopyCitation={(hl) => handleCopyCitation(hl.quoteText)}
               onDelete={(id) => void handleDeleteHighlight(id)}
             />
+            <ExternalCommentsPanel
+              scope="article" onToast={onToast} onOpenWebMode={hasValidExternalUrl ? () => switchToMode('web') : undefined}
+              article={{ url: activeSource.url, title: activeSource.title, sourceId: activeSource.id, platform: activeSource.platform, externalItemId: activeSource.externalItemId, commentRssUrl: activeSource.commentRssUrl, sourceLabel: activeSource.sourceLabel }} />
 
             {relatedSources.length > 0 && (
               <section
