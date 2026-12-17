@@ -248,7 +248,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   {
     name: 'list_source_packs',
     title: '可选专业情报源包',
-    description: '列出 4 套默认关闭的可选专业源包（AI 论文、宏观与预测市场、工程安全、日韩热榜）的启用状态、适配器与订阅清单。',
+    description: '列出 5 套默认关闭的可选专业源包（AI 论文、宏观与预测市场、工程安全、日韩热榜、传闻与核查信号）的启用状态、适配器与订阅清单。',
     access: 'read',
     cli: 'packs',
     inputSchema: {
@@ -266,6 +266,61 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_rumors',
+    title: '风声与传闻观察室',
+    description: '按领域（6 档）与证实状态（5 态）列出本地传闻与信号议题、来源链接及传闻→实锤/辟谣状态跃迁摘要（零 Key 只读，附中立免责声明）。',
+    access: 'read',
+    cli: 'rumors',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        domain: {
+          type: 'string',
+          enum: ['all', 'tech-ai', 'finance-biz', 'society', 'ent-gossip', 'sports', 'general'],
+          description: '领域过滤（默认 all）',
+        },
+        status: {
+          type: 'string',
+          enum: ['all', 'unverified', 'confirmed', 'debunked', 'disputed', 'market_signal'],
+          description: '证实状态过滤（默认 all）',
+        },
+        hours: { type: 'number', description: '回看窗口小时数（1-720，默认 168）' },
+        search: { type: 'string', description: '标题或摘要关键词过滤' },
+        limit: { type: 'number', description: '返回条数上限（1-100，默认 30）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_topic_provenance',
+    title: '议题溯源与创作证据包',
+    description: '返回指定议题的结构化证据包：一手出处线索与可信时间线、相似转载折叠组、可核对原句/多方观点对照与传闻证实证据链（零 Key 只读）。',
+    access: 'read',
+    cli: 'provenance',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topicId: { type: 'string', description: '议题 ID' },
+      },
+      required: ['topicId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_source_quality',
+    title: '信源信噪比体检报告',
+    description: '基于本地最近 N 天数据统计各信源的相似转载率、一手线索率、传闻实锤/辟谣数、故障率与未订阅高频一手域名建议（零 Key 只读）。',
+    access: 'read',
+    cli: 'source-quality',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        days: { type: 'number', description: '统计天数窗口（1-90，默认 30）' },
+      },
       additionalProperties: false,
     },
   },

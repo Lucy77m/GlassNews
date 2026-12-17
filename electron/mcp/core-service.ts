@@ -20,6 +20,10 @@ import { SOURCE_PACKS, isPackSourceDisabled, listPackSourceIds } from '../../src
 import { AGENT_WEBHOOK_PUSH_COOLDOWN_MS, validateAgentWebhookDigestArgs } from '../../src/contracts/webhook-push'
 import { redactSensitivePayload, redactSensitiveText } from './redaction'
 import { MCP_RESOURCE_MAP, getMcpToolDefinition } from './tools-registry'
+import { buildTopicProvenancePacket } from '../backend/provenance'
+import { listRumorTopics } from '../backend/rumor-engine'
+import { buildSourceQualityReport } from '../backend/source-quality'
+import type { RumorDomain, RumorState } from '../../src/contracts/provenance'
 
 export type ToolErrorCode =
   | 'INVALID_ARGUMENT'
@@ -422,6 +426,12 @@ export class GlassNewsCoreService {
         return this.listSourcePacks()
       case 'list_webhook_channels':
         return this.listWebhookChannels()
+      case 'list_rumors':
+        return this.listRumors(args)
+      case 'get_topic_provenance':
+        return this.getTopicProvenance(args)
+      case 'get_source_quality':
+        return this.getSourceQuality(args)
       default:
         throw new ToolFailure('UNKNOWN_TOOL', `未知工具：${name}`)
     }
@@ -1114,6 +1124,63 @@ export class GlassNewsCoreService {
       })),
       count: automation.webhooks.length,
     }
+  }
+
+  private listRumors(args: Record<string, unknown>): Record<string, unknown> {
+    const validDomains = new Set<string>(['all', 'tech-ai', 'finance-biz', 'society', 'ent-gossip', 'sports', 'general'])
+    const validStates = new Set<string>(['all', 'unverified', 'confirmed', 'debunked', 'disputed', 'market_signal'])
+    const domain = typeof args.domain === 'string' && validDomains.has(args.domain)
+      ? (args.domain as RumorDomain | 'all')
+      : 'all'
+    const status = typeof args.status === 'string' && validStates.has(args.status)
+      ? (args.status as Exclude<RumorState, 'none'> | 'all')
+      : 'all'
+    const hours = clampInt(args.hours, 168, 1, 720)
+    const limit = clampInt(args.limit, 30, 1, 100)
+    const search = typeof args.search === 'string' && args.search.trim() ? args.search.trim().slice(0, 120) : undefined
+    return this.withDb((db) => {
+      const hasTable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'topic_rumor_state'").get())
+      if (!hasTable) {
+        return {
+          generatedAt: new Date(this.nowMs()).toISOString(),
+          disclaimer: '公开线索汇总 · 未经本应用独立核实',
+          total: 0,
+          countsByStatus: { unverified: 0, confirmed: 0, debunked: 0, disputed: 0, market_signal: 0 },
+          countsByDomain: { 'tech-ai': 0, 'finance-biz': 0, society: 0, 'ent-gossip': 0, sports: 0, general: 0 },
+          items: [],
+        }
+      }
+      return listRumorTopics(db, { domain, status, hours, limit, search }, new Date(this.nowMs())) as unknown as Record<string, unknown>
+    }, {
+      generatedAt: new Date(this.nowMs()).toISOString(),
+      disclaimer: '公开线索汇总 · 未经本应用独立核实',
+      total: 0,
+      countsByStatus: { unverified: 0, confirmed: 0, debunked: 0, disputed: 0, market_signal: 0 },
+      countsByDomain: { 'tech-ai': 0, 'finance-biz': 0, society: 0, 'ent-gossip': 0, sports: 0, general: 0 },
+      items: [],
+    })
+  }
+
+  private getTopicProvenance(args: Record<string, unknown>): Record<string, unknown> {
+    const topicId = asString(args.topicId).trim()
+    if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'topicId 不能为空。')
+    const packet = this.withDb((db) => buildTopicProvenancePacket(db, topicId), null)
+    if (!packet) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
+    return packet as unknown as Record<string, unknown>
+  }
+
+  private getSourceQuality(args: Record<string, unknown>): Record<string, unknown> {
+    const days = clampInt(args.days, 30, 1, 90)
+    const settings = this.getSettings()
+    return this.withDb(
+      (db) => buildSourceQualityReport(db, settings, { days }, new Date(this.nowMs())) as unknown as Record<string, unknown>,
+      {
+        generatedAt: new Date(this.nowMs()).toISOString(),
+        windowDays: days,
+        sources: [],
+        suggestedPrimaryDomains: [],
+      },
+    )
   }
 
   private async sendWebhookDigest(args: Record<string, unknown>): Promise<ToolEnvelope> {

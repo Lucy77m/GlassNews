@@ -135,7 +135,7 @@ describe('R14 CLI · offline read commands with unified JSON envelope', () => {
       const lines = stdout.text.trim().split(/\r?\n/).map((line) => JSON.parse(line) as Record<string, unknown>)
       expect(lines).toHaveLength(3)
       expect((lines[0].result as { serverInfo: { name: string } }).serverInfo.name).toBe('glassnews')
-      expect((lines[1].result as { tools: unknown[] }).tools).toHaveLength(25)
+      expect((lines[1].result as { tools: unknown[] }).tools).toHaveLength(28)
       const callResult = lines[2].result as { structuredContent: { ok: boolean; data: { topics: Array<{ id: string }> } } }
       expect(callResult.structuredContent.ok).toBe(true)
       expect(callResult.structuredContent.data.topics[0].id).toBe('topic-1')

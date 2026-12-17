@@ -20,7 +20,7 @@ interface ParsedArgs {
 const VALUE_FLAGS = new Set([
   'format', 'data-dir', 'port', 'token', 'limit', 'category', 'hours', 'max-chars', 'to', 'language',
   'date', 'url', 'period', 'days', 'start', 'end', 'network-mode', 'keys', 'title', 'note', 'action',
-  'provider', 'depth', 'window-hours', 'channel', 'summary', 'items',
+  'provider', 'depth', 'window-hours', 'channel', 'summary', 'items', 'domain', 'status', 'search',
 ])
 
 const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
@@ -43,6 +43,9 @@ const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
   glassnews rules
   glassnews packs
   glassnews webhooks
+  glassnews rumors [--domain all|tech-ai|finance-biz|society|ent-gossip|sports|general] [--status all|unverified|confirmed|debunked|disputed|market_signal] [--hours 168] [--limit 30]
+  glassnews provenance <topicId>
+  glassnews source-quality [--days 30]
   glassnews push --channel <id> --title <text> [--summary <text>] [--items '<json>'] （需 allowWebhookPush + 用户确认）
   glassnews resolve-range --period last_7_days
   glassnews sync [--network-mode cn-direct|global]        （需桌面端 + allowWrites）
@@ -208,6 +211,29 @@ export function mapCliCommand(parsed: ParsedArgs): CommandSpec | null {
       return { tool: 'list_source_packs', args: {} }
     case 'webhooks':
       return { tool: 'list_webhook_channels', args: {} }
+    case 'rumors':
+      return {
+        tool: 'list_rumors',
+        args: {
+          ...(flagString(flags, 'domain') ? { domain: flagString(flags, 'domain') } : {}),
+          ...(flagString(flags, 'status') ? { status: flagString(flags, 'status') } : {}),
+          ...(flagNumber(flags, 'hours') !== undefined ? { hours: flagNumber(flags, 'hours') } : {}),
+          ...(flagString(flags, 'search') ? { search: flagString(flags, 'search') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'provenance':
+      return {
+        tool: 'get_topic_provenance',
+        args: { topicId: first ?? '' },
+      }
+    case 'source-quality':
+      return {
+        tool: 'get_source_quality',
+        args: {
+          ...(flagNumber(flags, 'days') !== undefined ? { days: flagNumber(flags, 'days') } : {}),
+        },
+      }
     case 'push': {
       let items: unknown[] | undefined
       const rawItems = flagString(flags, 'items')

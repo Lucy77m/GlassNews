@@ -14,7 +14,7 @@ description: GlassNews 本地零 Key 实时热点、多源对照、干净正文�
 
 ## 铁律（任何情况下不得违反）
 
-1. **只读优先**：先使用 17 个只读工具回答；只读工具零 Key 可用，不依赖桌面窗口。
+1. **只读优先**：先使用 20 个只读工具回答；只读工具零 Key 可用，不依赖桌面窗口。
 2. **写操作必须先征得用户明确确认**：调用 `trigger_sync`、`set_read_state`、`toggle_bookmark`、`manage_rss_feed`、`update_keyword_filters` 前，必须逐项说明将修改的本地数据（同步/已读/收藏/订阅/关键词）并取得用户明确同意；不得静默批量修改，不得因用户一句模糊请求就连续执行多次写操作。
 3. **AI 工具必须先征得用户明确确认**：调用 `run_debate`、`run_swarm` 前必须告知用户这将触发其已配置的 BYOK 付费模型或本机 Ollama 调用（可能产生费用/耗时），获得确认后才执行；若返回 `MODEL_REQUIRED` 或 `AI_DISABLED`，只提示配置路径，不反复重试、不自行改用其他模型。
 4. **Webhook 推送必须先征得用户明确确认**：调用 `send_webhook_digest` 前，必须向用户展示目标渠道名称与将发送的标题、摘要与条目正文并取得明确同意；只能传入 `list_webhook_channels` 中已配置且启用的 `channelId` 与纯文本摘要，严禁传入、猜测或索要渠道 URL、Token、签名密钥；若返回 `WEBHOOK_DISABLED`，只提示用户在桌面端「设置 → Agent 与 MCP」开启「允许 Agent 向已配置的 Webhook 渠道推送摘要」，不得重试或改用其他渠道；遇到 `WEBHOOK_RATE_LIMITED` 应如实告知冷却时间。
@@ -28,7 +28,7 @@ description: GlassNews 本地零 Key 实时热点、多源对照、干净正文�
 1. **确认时间范围**：用户说「今天 / 昨天 / 最近一周 / 本月」时，先调用 `resolve_date_range` 得到明确 ISO 起止时间，再用于后续查询。
 2. **发现议题**：`get_trending_topics` 按热度返回本地聚题；用 `category`（`ai/hot/tech/finance/society/culture/sports`）与 `limit` 收敛范围。
 3. **深读与对照**：对关心的议题调用 `get_topic_detail` 获取多源真实报道；需要精读正文时调用 `read_article`（只读本地干净正文缓存，不联网；未缓存返回 `ARTICLE_NOT_CACHED` 时提示用户在桌面端打开一次该文章）。
-4. **搜索与辅助**：`search_news` 搜索本地全库；`translate_text` 使用免 Key 免费直译（支持 `zh-CN / zh-TW / en / ja / ko`）；`get_topic_timeline` 读取议题跨平台扩散时间线与中外时差，`get_burst_radar` 读取爆发热力榜；`get_github_trending`、`get_daily_briefing`、`list_highlights`、`list_watchlist`、`get_source_health`、`list_feeds`、`list_rules`、`list_source_packs`、`list_webhook_channels` 按需读取本地工作台状态。
+4. **搜索与辅助**：`search_news` 搜索本地全库；`translate_text` 使用免 Key 免费直译（支持 `zh-CN / zh-TW / en / ja / ko`）；`get_topic_timeline` 读取议题跨平台扩散时间线与中外时差，`get_burst_radar` 读取爆发热力榜；`list_rumors`、`get_topic_provenance`、`get_source_quality` 按需读取风声传闻观察室、议题溯源与创作证据包（一手线索、相似转载折叠、可核对原句）及信源信噪比体检；`get_github_trending`、`get_daily_briefing`、`list_highlights`、`list_watchlist`、`get_source_health`、`list_feeds`、`list_rules`、`list_source_packs`、`list_webhook_channels` 按需读取本地工作台状态。
 5. **需写操作/Webhook 推送/AI 时**：先复述动作与影响（推送还需展示渠道名称与完整摘要正文）→ 取得用户明确确认 → 再调用对应写工具 / `send_webhook_digest` / AI 工具 → 如实汇报结果或门控错误码。
 
 ## 回答风格
@@ -55,6 +55,9 @@ glassnews burst --window-hours 24               # 24h 爆发热力榜
 glassnews rules                                  # If-Then 自动化规则
 glassnews packs                                  # 可选专业源包状态
 glassnews webhooks                               # Webhook 渠道元数据（掩码）
+glassnews rumors --domain tech-ai --limit 20     # 风声与传闻观察室（6 领域 / 5 状态）
+glassnews provenance <topicId> --format json     # 议题溯源与可核对证据包
+glassnews source-quality --days 30               # 近 30 天信源信噪比体检
 glassnews push --channel <id> --title "..."     # 经确认后推送摘要（需 allowWebhookPush）
 glassnews --help                                # 全部子命令与全局参数
 ```

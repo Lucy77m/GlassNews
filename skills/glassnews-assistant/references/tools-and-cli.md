@@ -2,7 +2,7 @@
 
 # GlassNews 工具与 CLI 参考（v0.1.1）
 
-> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 25 个 MCP 工具（只读 17 / 写 5 / Webhook 推送 1 / AI 2）与 4 个 MCP Resource。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
+> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 28 个 MCP 工具（只读 20 / 写 5 / Webhook 推送 1 / AI 2）与 4 个 MCP Resource。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
 
 ## MCP Resources（4 个）
 
@@ -13,7 +13,7 @@
 | `glassnews://briefing/today` | 今日晨报 | 最新一期本地晨报内容（无晨报时返回 null 与说明）。 |
 | `glassnews://filters` | 关键词过滤与专题 | 当前本地屏蔽词、关心词与自定义专题规则。 |
 
-## 只读工具（零 Key 开箱可用）（17 个）
+## 只读工具（零 Key 开箱可用）（20 个）
 
 不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走免 Key 多路免费直译。
 
@@ -34,8 +34,11 @@
 | `get_topic_timeline` | `glassnews timeline` | 读取本机 SQLite 中议题的跨平台扩散时间线：各平台首见时间、扩散顺序、中外时差与来源排名变化序列（零 Key 只读）。 | `topicId`（必填）: string；`limit`: number |
 | `get_burst_radar` | `glassnews burst` | 读取热点爆发热力榜：逐小时新增/飙升/跨平台强度矩阵，以及飙升、新上榜、跨平台扩散、中外时差四类榜单（零 Key 只读）。 | `windowHours`: number；`category`: string · 枚举 ai/hot/tech/finance/society/culture/sports；`limit`: number |
 | `list_rules` | `glassnews rules` | 列出本地配置的 If-Then 自动化规则（条件、动作、启用状态与本地命中计数；绝不含 Webhook Secret）。 | （无参数） |
-| `list_source_packs` | `glassnews packs` | 列出 4 套默认关闭的可选专业源包（AI 论文、宏观与预测市场、工程安全、日韩热榜）的启用状态、适配器与订阅清单。 | （无参数） |
+| `list_source_packs` | `glassnews packs` | 列出 5 套默认关闭的可选专业源包（AI 论文、宏观与预测市场、工程安全、日韩热榜、传闻与核查信号）的启用状态、适配器与订阅清单。 | （无参数） |
 | `list_webhook_channels` | `glassnews webhooks` | 列出本地已配置的 Webhook 推送渠道元数据（名称、类型、启用状态、触发开关、掩码地址与最近投递统计；绝不返回 URL、Token 或签名密钥）。 | （无参数） |
+| `list_rumors` | `glassnews rumors` | 按领域（6 档）与证实状态（5 态）列出本地传闻与信号议题、来源链接及传闻→实锤/辟谣状态跃迁摘要（零 Key 只读，附中立免责声明）。 | `domain`: string · 枚举 all/tech-ai/finance-biz/society/ent-gossip/sports/general；`status`: string · 枚举 all/unverified/confirmed/debunked/disputed/market_signal；`hours`: number；`search`: string；`limit`: number |
+| `get_topic_provenance` | `glassnews provenance` | 返回指定议题的结构化证据包：一手出处线索与可信时间线、相似转载折叠组、可核对原句/多方观点对照与传闻证实证据链（零 Key 只读）。 | `topicId`（必填）: string |
+| `get_source_quality` | `glassnews source-quality` | 基于本地最近 N 天数据统计各信源的相似转载率、一手线索率、传闻实锤/辟谣数、故障率与未订阅高频一手域名建议（零 Key 只读）。 | `days`: number |
 
 ## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（5 个）
 
