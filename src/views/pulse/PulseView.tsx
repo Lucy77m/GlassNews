@@ -1,6 +1,6 @@
 import { getProgressBridge } from '@/platform/progress-bridge'
 import { AI_TAG_LABELS } from '@/lib/ai-circle'
-import { useCallback } from 'react'
+import { useCallback, useEffectEvent } from 'react'
 import { displaySourceName } from '@/lib/format'
 import { BilingualText } from '@/components/common/BilingualText'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -148,11 +148,14 @@ export function PulseView({
   const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
   const showRegions = settings.sources.networkMode === 'global' || clusters.some(c => c.sources.some(s => s.region === 'en'))
-  useEffect(() => {
+  const domainSyncKey = `${domainFilter}\n${settings.sources.networkMode}`
+  const [prevDomainSyncKey, setPrevDomainSyncKey] = useState(domainSyncKey)
+  if (prevDomainSyncKey !== domainSyncKey) {
+    setPrevDomainSyncKey(domainSyncKey)
     setSelection({ category: domainFilter, id: 'all' })
     setRegionFilter('all')
     setPinnedReadId(null)
-  }, [domainFilter, settings.sources.networkMode])
+  }
   useEffect(() => {
     if (domainFilter !== 'hot') return
     setNow(Date.now())
@@ -167,14 +170,16 @@ export function PulseView({
   const [frontPageTick, setFrontPageTick] = useState(0)
   const overviewScrollRef = useRef<HTMLDivElement | null>(null)
   const savedOverviewScroll = useRef(0)
-  const lastSelectedRef = useRef(selectedClusterId)
-  useEffect(() => {
-    const previous = lastSelectedRef.current
-    lastSelectedRef.current = selectedClusterId
-    if (!previous || !selectedClusterId || previous === selectedClusterId) return
-    setFrontMode('reading')
-    setDifferenceTarget(null)
-  }, [selectedClusterId])
+  const [prevSelectedClusterId, setPrevSelectedClusterId] = useState(selectedClusterId)
+  if (prevSelectedClusterId !== selectedClusterId) {
+    const previous = prevSelectedClusterId
+    setPrevSelectedClusterId(selectedClusterId)
+    if (previous && selectedClusterId) {
+      setFrontMode('reading')
+      setDifferenceTarget(null)
+    }
+    setReadingSource(null)
+  }
   const leaveOverview = useCallback(() => {
     if (frontMode === 'overview') savedOverviewScroll.current = overviewScrollRef.current?.scrollTop ?? 0
   }, [frontMode])
@@ -210,13 +215,11 @@ export function PulseView({
     setFrontMode('difference')
   }, [leaveOverview])
 
-  useEffect(() => {
+  const [prevDefaultSortMode, setPrevDefaultSortMode] = useState(defaultSortMode)
+  if (prevDefaultSortMode !== defaultSortMode) {
+    setPrevDefaultSortMode(defaultSortMode)
     setSortMode(defaultSortMode)
-  }, [defaultSortMode])
-
-  useEffect(() => {
-    setReadingSource(null)
-  }, [selectedClusterId])
+  }
 
   const baseCategoryClusters = useMemo(() => {
     return [...clusters].sort((a, b) => {
@@ -255,12 +258,16 @@ export function PulseView({
     })
     const hiddenIds = category ? settings.navigation.hiddenBuiltInSubtags[category] ?? [] : []
     const items = orderSubfilterItems(builtIns.map((item) => ({ ...item, count: matches.get(item.id)?.size ?? 0 })), hiddenIds)
-    return { matches, items, topics, hidden: builtIns.filter(({ id }) => hiddenIds.includes(id)) }
+    const hiddenIdSet = new Set(hiddenIds)
+    return { matches, items, topics, hidden: builtIns.filter(({ id }) => hiddenIdSet.has(id)) }
   }, [category, settings.navigation, customTopicMatches, regionClusters, now])
   const selectedId = selection.category === domainFilter ? selection.id : 'all'
   const subfilter = subfiltersModel.hidden.some(({ id }) => id === selectedId) ||
     !subfiltersModel.matches.has(selectedId) ? 'all' : selectedId
-  const selectSubfilter = (id: string) => setSelection({ category: domainFilter, id })
+  const selectSubfilter = (id: string) => {
+    setSelection({ category: domainFilter, id })
+    setPinnedReadId(null)
+  }
   const railClusters = useMemo(() => subfilter === 'all' ? regionClusters :
     regionClusters.filter(({ id }) => subfiltersModel.matches.get(subfilter)?.has(id)),
   [regionClusters, subfilter, subfiltersModel])
@@ -294,10 +301,6 @@ export function PulseView({
       ),
     [statusFilteredClusters, unreadOnly, isClusterRead, pinnedReadId],
   )
-
-  useEffect(() => {
-    setPinnedReadId(null)
-  }, [regionFilter, subfilter])
 
   const handleExplicitSelectCluster = useCallback(
     (id: string) => {
@@ -344,7 +347,7 @@ export function PulseView({
     readState.markManyRead(keys)
     setPinnedReadId(null)
     onToast?.(t('pulse.markedCurrentListAsRead'))
-  }, [onToast, statusFilteredClusters, readState])
+  }, [onToast, statusFilteredClusters, readState, t])
 
   const handleToggleClusterRead = useCallback(
     (cluster: TopicCluster) => {
@@ -368,10 +371,14 @@ export function PulseView({
   }, [onSetTrackingStatus, trackings])
 
   const visibleCluster = visibleRailClusters.find((cluster) => cluster.id === selectedClusterId) ?? visibleRailClusters[0]
+  const selectClusterEvent = useEffectEvent((id: string) => onSelectCluster(id))
 
   useEffect(() => {
-    if (visibleCluster && visibleCluster.id !== selectedClusterId) onSelectCluster(visibleCluster.id)
-  }, [onSelectCluster, selectedClusterId, visibleCluster])
+    if (visibleCluster && visibleCluster.id !== selectedClusterId) {
+      const nextId = visibleCluster.id
+      queueMicrotask(() => selectClusterEvent(nextId))
+    }
+  }, [selectedClusterId, visibleCluster])
 
   const selectedRailIndex = visibleCluster
     ? visibleRailClusters.findIndex((item) => item.id === visibleCluster.id)
@@ -581,7 +588,7 @@ export function PulseView({
           </section>
         }
         rail={
-          <LiveWireRail collapsed={rightRailCollapsed} translationVisible={!webViewSuppressed} settings={settings} regionFilter={regionFilter} onRegionChange={setRegionFilter} showRegions={showRegions}
+          <LiveWireRail collapsed={rightRailCollapsed} translationVisible={!webViewSuppressed} settings={settings} regionFilter={regionFilter} onRegionChange={(value) => { setRegionFilter(value); setPinnedReadId(null) }} showRegions={showRegions}
             clusters={[]}
             lifecycleFilter={lifecycleFilter}
             onLifecycleFilterChange={setLifecycleFilter}
@@ -795,7 +802,7 @@ export function PulseView({
         </section>
       }
       rail={
-        <LiveWireRail collapsed={rightRailCollapsed} translationVisible={!webViewSuppressed} settings={settings} regionFilter={regionFilter} onRegionChange={setRegionFilter} showRegions={showRegions}
+        <LiveWireRail collapsed={rightRailCollapsed} translationVisible={!webViewSuppressed} settings={settings} regionFilter={regionFilter} onRegionChange={(value) => { setRegionFilter(value); setPinnedReadId(null) }} showRegions={showRegions}
           clusters={visibleRailClusters}
           lifecycleFilter={lifecycleFilter}
           onLifecycleFilterChange={setLifecycleFilter}

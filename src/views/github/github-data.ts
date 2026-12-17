@@ -52,7 +52,7 @@ export function useGitHubData<T extends ReadData>(request: ReadRequest | null, r
       publish({ data: null, state: 'error', message: error instanceof Error ? error.message : t('github.githubRequestFailed') }, false)
     })
     return () => { active = false }
-  }, [request, revision, cacheRevision])
+  }, [request, revision, cacheRevision, t])
 
   return {
     result: request && request === current?.request ? current.result : undefined,

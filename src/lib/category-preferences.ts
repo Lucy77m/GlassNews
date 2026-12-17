@@ -22,6 +22,7 @@ export function sanitizeNavigationSettings(raw: unknown): NavigationSettings {
   const input = record(raw)
   const customTopics: CustomTopicRule[] = []
   const ids = new Set<string>()
+  const builtInSet = new Set<string>(builtIns)
   for (const value of Array.isArray(input.customTopics) ? input.customTopics : []) {
     const rule = record(value)
     const id = typeof rule.id === 'string' ? rule.id.trim() : ''
@@ -33,7 +34,7 @@ export function sanitizeNavigationSettings(raw: unknown): NavigationSettings {
     ids.add(id)
     customTopics.push({
       id, label, keywords, excludeKeywords: strings(rule.excludeKeywords).slice(0, 10),
-      scope: builtIns.includes(rule.scope as BuiltInCategoryId) ? rule.scope as BuiltInCategoryId : 'all',
+      scope: builtInSet.has(rule.scope as string) ? rule.scope as BuiltInCategoryId : 'all',
       createdAt: new Date(Number.isFinite(created) ? created : 0).toISOString(),
       promotedToSidebar: rule.promotedToSidebar === true,
     })

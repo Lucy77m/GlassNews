@@ -103,14 +103,18 @@ export function WebhookChannelModal({
       : undefined
     setSaving(true)
     setError('')
-    const ok = await onSave(meta, secret)
-    setSaving(false)
-    if (!ok) setError(t('settings.savingFailedPleaseCheckWhether'))
+    try {
+      const ok = await onSave(meta, secret)
+      if (!ok) setError(t('settings.savingFailedPleaseCheckWhether'))
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" role="dialog" aria-modal="true" aria-label={t('settings.pushChannelConfiguration')}>
-      <div className="gn-scroll-fade max-h-[86vh] w-full max-w-[600px] overflow-y-auto rounded-[18px] border border-[var(--rule)] bg-[var(--surface)] p-5 shadow-[var(--shadow-popover)]">
+    <dialog open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-black/35 p-4" aria-modal="true" aria-label={t('settings.pushChannelConfiguration')}>
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
+      <div className="gn-scroll-fade relative max-h-[86vh] w-full max-w-[600px] overflow-y-auto rounded-[18px] border border-[var(--rule)] bg-[var(--surface)] p-5 shadow-[var(--shadow-popover)]">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
             {isNew ? t('settings.addPushChannel') : t('settings.editPushChannel')}
@@ -255,6 +259,6 @@ export function WebhookChannelModal({
           </EditorialButton>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

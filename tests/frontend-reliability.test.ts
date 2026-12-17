@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { capsules, clusters, debates, swarms } from '@/data/mock'
@@ -13,6 +13,15 @@ import { createBrowserPlatformAdapter } from '@/platform'
 import { createWorkspaceFromSeeds, sanitizeWorkspace } from '@/lib/workspace-store'
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+function readByokSectionSources(root: string): string {
+  const sectionDir = resolve(root, 'src/components/settings/sections')
+  const byokDir = resolve(sectionDir, 'byok')
+  return [
+    readFileSync(resolve(sectionDir, 'ByokSection.tsx'), 'utf8'),
+    ...readdirSync(byokDir).map((name) => readFileSync(resolve(byokDir, name), 'utf8')),
+  ].join('\n')
+}
 
 describe('frontend reliability regressions', () => {
   it('keeps the recovery panel inside AppShell with all three recovery actions', () => {
@@ -237,7 +246,7 @@ describe('frontend reliability regressions', () => {
 
   it('edits BYOK baseUrl through a blur-committed draft instead of writing on every keystroke', () => {
     const root = resolve(__dirname, '..')
-    const byok = readFileSync(resolve(root, 'src/components/settings/sections/ByokSection.tsx'), 'utf8')
+    const byok = readByokSectionSources(root)
 
     // 输入半截 URL 不得直接落库（曾导致服务商被误删/地址被截断）。
     expect(byok).toContain('baseUrlDraftById')
@@ -253,7 +262,7 @@ describe('frontend reliability regressions', () => {
 
   it('keys probe/save busy state per provider so one IPC failure cannot wedge the buttons', () => {
     const root = resolve(__dirname, '..')
-    const byok = readFileSync(resolve(root, 'src/components/settings/sections/ByokSection.tsx'), 'utf8')
+    const byok = readByokSectionSources(root)
 
     // 单锁 probeBusyId 会让任一 provider 的调用卡死全部按钮；必须按 id 记录。
     expect(byok).toContain('probeBusyById')

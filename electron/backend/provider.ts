@@ -238,8 +238,10 @@ export async function callStructuredProvider(
   options: StructuredCallOptions = {},
 ): Promise<StructuredCallResult> {
   const request = buildStructuredProviderPayload(input, prompt, secret)
-  if(options.maxOutputTokens) Object.assign(request.body,input.kind==='ollama'
-    ? {options:{num_predict:options.maxOutputTokens}} : {max_tokens:options.maxOutputTokens})
+  if (options.maxOutputTokens) {
+    if (input.kind === 'ollama') request.body.options = { num_predict: options.maxOutputTokens }
+    else request.body.max_tokens = options.maxOutputTokens
+  }
   if (options.signal?.aborted) {
     return { ok: false, errorCode: 'provider_timeout', error: '推演已中止', aborted: true }
   }
@@ -268,8 +270,11 @@ export async function callStructuredProvider(
       input.kind === 'openai-compatible' &&
       'response_format' in request.body
     ) {
-      const retryBody = { ...request.body }
-      delete retryBody.response_format
+      // Explicit allowlist: never spread the request body into the retry payload.
+      const retryBody: Record<string, unknown> = {}
+      for (const key of ['model', 'messages', 'max_tokens', 'stream', 'format', 'temperature']) {
+        if (key in request.body) retryBody[key] = request.body[key]
+      }
       response = await send(retryBody)
     }
     if (!response.ok) {

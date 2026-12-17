@@ -51,8 +51,8 @@ export function SwarmView({
   clusters,
   cluster,
   runner,
-  backtest = [],
-  paperTheme = 'studio-white',
+  backtest,
+  paperTheme,
   rightRailCollapsed = false,
   playbackStep = 12,
   capsules = [],
@@ -82,7 +82,10 @@ export function SwarmView({
   const anchors = doc?.anchors?.length ? doc.anchors : SWARM_DEPTH_ANCHORS.standard
   const ticks = useMemo(() => [...anchors].sort((a, b) => a - b), [anchors])
 
-  useEffect(() => {
+  const runResetKey = `${cluster.id}\n${activeRun?.id ?? ''}`
+  const [prevRunResetKey, setPrevRunResetKey] = useState(runResetKey)
+  if (prevRunResetKey !== runResetKey) {
+    setPrevRunResetKey(runResetKey)
     setCheckedVarIds([])
     setNotes([])
     setCustomInput('')
@@ -90,7 +93,7 @@ export function SwarmView({
     setHour(24)
     setPlaying(false)
     setRailTab('assumptions')
-  }, [cluster.id, activeRun?.id])
+  }
 
   useEffect(() => {
     if (!playing) return
@@ -120,11 +123,12 @@ export function SwarmView({
   const gap = computeBilingualGap(currentSnapshot.cohorts)
   const inflection = findInflectionPoint(timeline)
   const variables = doc?.seed.variables ?? []
+  const checkedVarIdSet = new Set(checkedVarIds)
   const activeLabels = variables
-    .filter((variable) => checkedVarIds.includes(variable.id))
+    .filter((variable) => checkedVarIdSet.has(variable.id))
     .map((variable) => variable.label)
   const hasConditions = checkedVarIds.length > 0 || notes.length > 0
-  const accentHex = getPaperPalette(paperTheme).accent
+  const accentHex = getPaperPalette(paperTheme ?? 'studio-white').accent
 
   const resetConditions = () => {
     setCheckedVarIds([])
@@ -288,7 +292,7 @@ export function SwarmView({
                   onSelectHour={setHour}
                   forkStartHour={isFork ? activeRun?.shockHour : undefined}
                   inflections={inflection ? [inflection.hour] : []}
-                  backtest={backtest}
+                  backtest={backtest ?? []}
                 />
               </div>
 

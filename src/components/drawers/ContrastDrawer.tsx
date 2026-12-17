@@ -44,23 +44,21 @@ export function ContrastDrawer({
   const synthesis = getContrastSummary(cluster)
 
   return (
-    <div
+    <dialog open
       className={cn(
-        'fixed inset-x-0 top-[44px] bottom-0 z-40 flex justify-end bg-[var(--scrim)] pt-1 pr-2.5 pb-3 pl-4 backdrop-blur-[2px]',
+        'fixed inset-x-0 top-[44px] bottom-0 z-40 m-0 flex h-auto w-auto max-h-none max-w-none justify-end border-0 bg-[var(--scrim)] pt-1 pr-2.5 pb-3 pl-4 backdrop-blur-[2px]',
         exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
       )}
-      onClick={onClose}
-      role="dialog"
       aria-modal="true"
       aria-label={t('modals.comparisonOfTemperatureDifferencesBetween', { headline: cluster.headline })}
     >
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
       <aside
         ref={drawerRef}
         className={cn(
-          'flex h-full w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--paper)]/98 shadow-[var(--shadow-popover)] backdrop-blur-xl',
+          'relative flex h-full w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--paper)]/98 shadow-[var(--shadow-popover)] backdrop-blur-xl',
           exiting ? 'animate-drawer-out' : 'animate-drawer-in',
         )}
-        onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--rule)] bg-[var(--surface-tint)]/80 px-7 py-5">
           <div className="min-w-0">
@@ -188,7 +186,7 @@ export function ContrastDrawer({
           </div>
         </div>
       </aside>
-    </div>
+    </dialog>
   )
 }
 

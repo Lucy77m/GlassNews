@@ -358,16 +358,21 @@ function contradictoryEvents(left: TextFeatures, right: TextFeatures): boolean {
   ]
   for (const group of ENTITY_ROLES) {
     const leftActors = [...left.concepts.entities].filter((id) => group.has(id))
-    const rightActors = [...right.concepts.entities].filter((id) => group.has(id))
-    if (leftActors.length && rightActors.length && !leftActors.some((id) => rightActors.includes(id))) return true
+    const rightActors = new Set([...right.concepts.entities].filter((id) => group.has(id)))
+    if (leftActors.length && rightActors.size && !leftActors.some((id) => rightActors.has(id))) return true
   }
   if (a.includes('summit') && b.includes('summit') &&
       a.includes('traffic-advisory') !== b.includes('traffic-advisory')) return true
+  const leftHasGameTitle = GAME_TITLES.some((key) => left.concepts.entities.has(key))
+  const rightHasGameTitle = GAME_TITLES.some((key) => right.concepts.entities.has(key))
   if (CONSOLE_ENTITIES.some((key) => left.concepts.entities.has(key) && right.concepts.entities.has(key)) &&
-    GAME_TITLES.some((key) => left.concepts.entities.has(key)) !== GAME_TITLES.some((key) => right.concepts.entities.has(key))) return true
-  if (a.some((facet) => b.includes(facet))) return false
-  return incompatible.some((group) => a.some((facet) => group.includes(facet)) &&
-    b.some((facet) => group.includes(facet)))
+    leftHasGameTitle !== rightHasGameTitle) return true
+  const bFacetSet = new Set(b)
+  if (a.some((facet) => bFacetSet.has(facet))) return false
+  return incompatible.some((group) => {
+    const groupSet = new Set(group)
+    return a.some((facet) => groupSet.has(facet)) && b.some((facet) => groupSet.has(facet))
+  })
 }
 
 function semanticSimilarity(

@@ -43,11 +43,17 @@ export function createSerializedSave<T>(
     return settled
   }
 
+  const flushUntilIdle = async (): Promise<void> => {
+    await flush()
+    if (pending || running) {
+      await flushUntilIdle()
+      return
+    }
+    if (failure) throw failure
+  }
+
   return {
-    async flush() {
-      do { await flush() } while (pending || running)
-      if (failure) throw failure
-    },
+    flush: flushUntilIdle,
     schedule(value: T) {
       latest = { value }
       pending = latest

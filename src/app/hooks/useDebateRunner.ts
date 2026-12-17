@@ -105,6 +105,7 @@ export function useDebateRunner({ settings, activeCluster }: {
     settings.byok.debateMaxRounds,
     settings.byok.providers,
     settings.byok.slots.fastDebateModel,
+    t,
   ])
 
   useEffect(() => {

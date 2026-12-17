@@ -109,7 +109,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
         cnStances: localStances(cluster.cnStances), enStances: localStances(cluster.enStances),
         temperatureGapScore: 0, temperatureGapLabel: t('common.waitingForMoreSignalsIn') }]
     })
-  }, [effectiveClusters, settings.sources.networkMode])
+  }, [effectiveClusters, settings.sources.networkMode, t])
 
   const keywordFiltered = useMemo(() => {
     const filtered = applyKeywordFilterToClustersClient(
@@ -233,7 +233,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       },
     }))
     showToast(t('common.theDeductionModelHasBeen', { label: suggestion.label }))
-  }, [swarmRunner.slot.suggestion])
+  }, [swarmRunner.slot.suggestion, t])
 
   const openSwarmInterview = useCallback(
     (payload: {
@@ -524,13 +524,13 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     } catch {
       showToast(t('common.exportFailedPleaseManuallyRecord'))
     }
-  }, [persistence.recovery])
+  }, [persistence.recovery, t])
 
   const handleBackupAndReset = useCallback(() => {
     void resetWorkspaceStore([], [])
       .then(() => window.location.reload())
       .catch(() => showToast(t('common.resetFailedOriginalArchiveIs')))
-  }, [])
+  }, [t])
 
   const activeClusterHasBilingual = Boolean(
     activeCluster && activeCluster.cnStances.length > 0 && activeCluster.enStances.length > 0,

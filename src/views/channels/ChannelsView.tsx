@@ -1,4 +1,5 @@
-import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT, VirtualList } from '@/components/common/VirtualList'
+import { VirtualList } from '@/components/common/VirtualList'
+import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
 import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
 import { ListTitleText } from '@/components/common/BilingualText'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -185,6 +186,7 @@ export function ChannelsView({
   }, [
     mode, overviewEntries, entryKeyByTarget, adapterStatuses,
     settings.sources.networkMode, settings.sources.mutedKeywords, settings.sources.boostKeywords,
+    t,
   ])
 
   useVisibleTitleTranslation(previewItems, { start: 0, end: previewItems.length }, settings, getTitle,
@@ -245,6 +247,7 @@ export function ChannelsView({
     selectedPlatform, media, activeChannel?.feedId, activeChannel?.kind, settings.sources.networkMode,
     settings.sources.boostKeywords,
     settings.sources.mutedKeywords,
+    t,
   ])
 
   const keyword = query.trim().toLowerCase()
@@ -313,7 +316,7 @@ export function ChannelsView({
     readState.markManyRead(keys)
     setPinnedReadUrl(null)
     onToast?.(t('channels.currentChannelListMarkedAs'))
-  }, [keywordFilteredItems, onToast, readState])
+  }, [keywordFilteredItems, onToast, readState, t])
 
   const toggleSelectedUrl = useCallback((url: string) => {
     setSelectedUrls((prev) => {

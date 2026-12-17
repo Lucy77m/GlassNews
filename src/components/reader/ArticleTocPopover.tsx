@@ -17,7 +17,7 @@ export function ArticleTocPopover({
   onClose,
 }: ArticleTocPopoverProps) {
   const { t } = useI18n()
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     const onMouseDown = (event: MouseEvent) => {
@@ -41,12 +41,12 @@ export function ArticleTocPopover({
   }, [onClose])
 
   return (
-    <div
+    <dialog
+      open
       ref={ref}
-      role="dialog"
       aria-label={t('common.articleDirectory')}
       data-article-toc-popover=""
-      className="gn-toc-popover"
+      className="gn-toc-popover m-0 max-w-none"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] px-3 py-2">
         <span className="inline-flex items-center gap-1.5 gn-caption font-semibold text-[var(--ink)]">
@@ -90,6 +90,6 @@ export function ArticleTocPopover({
           </ul>
         )}
       </nav>
-    </div>
+    </dialog>
   )
 }

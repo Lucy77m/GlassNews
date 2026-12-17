@@ -81,21 +81,19 @@ export function ChangeLogDrawer({
   const unreadCount = visibleChanges.filter((item) => !item.readAt).length
 
   return (
-    <div
+    <dialog open
       className={cn(
-        'fixed inset-x-0 top-[44px] bottom-0 z-40 flex justify-end bg-[var(--scrim)] pt-1 pr-2.5 pb-3 pl-4 backdrop-blur-[2px]',
+        'fixed inset-x-0 top-[44px] bottom-0 z-40 m-0 flex h-auto w-auto max-h-none max-w-none justify-end border-0 bg-[var(--scrim)] pt-1 pr-2.5 pb-3 pl-4 backdrop-blur-[2px]',
         exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
       )}
-      onClick={onClose}
-      role="dialog"
       aria-modal="true"
       aria-label={t('modals.topicChanges', { headline: cluster.headline })}
     >
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
       <aside
         ref={ref}
-        onClick={(event) => event.stopPropagation()}
         className={cn(
-          'flex h-full w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--paper)]/98 shadow-[var(--shadow-popover)] backdrop-blur-xl',
+          'relative flex h-full w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--paper)]/98 shadow-[var(--shadow-popover)] backdrop-blur-xl',
           exiting ? 'animate-drawer-out' : 'animate-drawer-in',
         )}
       >
@@ -238,6 +236,6 @@ export function ChangeLogDrawer({
           <EditorialButton variant="primary" size="sm" onClick={onClose}>{t('modals.finish')}</EditorialButton>
         </footer>
       </aside>
-    </div>
+    </dialog>
   )
 }

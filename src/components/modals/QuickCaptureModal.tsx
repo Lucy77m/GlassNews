@@ -85,14 +85,13 @@ function CapturePanel({
     return detectTextLanguage(value)
   }, [value, targetLang])
 
-  useEffect(() => {
-    if (clusters.length === 0 && targetMode === 'existing') {
-      setTargetMode('new')
-    }
-    if (!clusters.some((item) => item.id === selectedClusterId)) {
-      setSelectedClusterId(defaultClusterId || clusters[0]?.id || '')
-    }
-  }, [clusters, defaultClusterId, selectedClusterId, targetMode])
+  if (clusters.length === 0 && targetMode === 'existing') {
+    setTargetMode('new')
+  }
+  if (!clusters.some((item) => item.id === selectedClusterId)) {
+    const fallbackId = defaultClusterId || clusters[0]?.id || ''
+    if (fallbackId !== selectedClusterId) setSelectedClusterId(fallbackId)
+  }
 
   const handlePasteClipboard = async () => {
     setClipboardError('')
@@ -461,17 +460,16 @@ export function QuickCaptureModal({
   const { t } = useI18n()
   
   return (
-    <div
+    <dialog open
       className={cn(
-        'fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-6 pt-[56px] pb-6 backdrop-blur-[4px]',
+        'fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] px-6 pt-[56px] pb-6 backdrop-blur-[4px]',
         exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
       )}
-      onClick={onClose}
-      role="dialog"
       aria-modal="true"
       aria-label={t('modals.importMaterial')}
     >
-      <div onClick={(event) => event.stopPropagation()}>
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
+      <div className="relative">
         <CapturePanel
           captureShortcutLabel={captureShortcutLabel}
           paperTheme={paperTheme}
@@ -484,7 +482,7 @@ export function QuickCaptureModal({
           onSubmit={onSubmit}
         />
       </div>
-    </div>
+    </dialog>
   )
 }
 

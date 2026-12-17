@@ -144,7 +144,7 @@ export function filterAiClustersBySubtag(
   subtag: 'all' | AiEntityTag,
 ): TopicCluster[] {
   if (subtag === 'all') return clusters
-  return clusters.filter((c) => resolveClusterAiTags(c).includes(subtag))
+  return clusters.filter((c) => new Set(resolveClusterAiTags(c)).has(subtag))
 }
 
 export function filterCapsulesByCategory(

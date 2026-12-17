@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -13,6 +13,7 @@ export function ContextActions({ anchor, actions, onClose }: {
   const { t } = useI18n()
   
   const root = useRef<HTMLDivElement>(null)
+  const closeMenu = useEffectEvent(() => onClose())
   useLayoutEffect(() => {
     const menu = root.current!
     const bounds = menu.getBoundingClientRect()
@@ -20,12 +21,12 @@ export function ContextActions({ anchor, actions, onClose }: {
     menu.style.top = `${Math.max(4, Math.min(anchor.y, window.innerHeight - bounds.height - 4))}px`
     menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
     function outside(event: PointerEvent) {
-      if (!menu.contains(event.target as Node)) onClose()
+      if (!menu.contains(event.target as Node)) closeMenu()
     }
     function key(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.stopPropagation()
-      onClose()
+      closeMenu()
       anchor.opener.focus()
     }
     document.addEventListener('pointerdown', outside)
@@ -34,7 +35,7 @@ export function ContextActions({ anchor, actions, onClose }: {
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('keydown', key, true)
     }
-  }, [anchor, onClose])
+  }, [anchor])
 
   return createPortal(
     <div ref={root} role="group" aria-label={t('common.moreActions')}

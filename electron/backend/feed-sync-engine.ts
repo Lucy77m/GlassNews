@@ -218,11 +218,13 @@ async function flushOutbox(
     )
     .all(accountId) as DbRow[]
   let flushed = 0
-  for (const row of rows) {
+  const flushRow = async (index: number): Promise<{ flushed: number; error?: string } | null> => {
+    if (index >= rows.length) return null
+    const row = rows[index]
     const id = String(row.id ?? '')
     const remoteId = String(row.remote_id ?? '')
     const action = String(row.action ?? '')
-    if (!id || !remoteId) continue
+    if (!id || !remoteId) return flushRow(index + 1)
     try {
       if (action === 'mark_read') await client.markRead(remoteId, true)
       else if (action === 'mark_unread') await client.markRead(remoteId, false)
@@ -238,8 +240,10 @@ async function flushOutbox(
       )
       return { flushed, error: `同步出站队列失败：${message}` }
     }
+    return flushRow(index + 1)
   }
-  return { flushed }
+  const failed = await flushRow(0)
+  return failed ?? { flushed }
 }
 
 function localSourceIdForItem(db: DatabaseSync, item: RemoteItem): string | null {

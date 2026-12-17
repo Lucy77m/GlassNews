@@ -34,13 +34,16 @@ export function DossierCheckPanel({
   const [aiFactCheck, setAiFactCheck] = useState<DossierAiFactCheckPayload | null>(null)
   const [aiError, setAiError] = useState('')
 
-  useEffect(() => {
+  const dossierResetKey = `${packet.dossier.id}\n${packet.dossier.draftMarkdown}`
+  const [prevDossierResetKey, setPrevDossierResetKey] = useState(dossierResetKey)
+  if (prevDossierResetKey !== dossierResetKey) {
+    setPrevDossierResetKey(dossierResetKey)
     setDraft(packet.dossier.draftMarkdown)
     setReport(null)
     setAiOutline(null)
     setAiFactCheck(null)
     setAiError('')
-  }, [packet.dossier.id, packet.dossier.draftMarkdown])
+  }
 
   const handleFillFromBrief = () => {
     const brief = buildCreatorBrief(packet, platform)
@@ -222,9 +225,9 @@ export function DossierCheckPanel({
               {aiFactCheck.aiNotice} · {aiFactCheck.summary}
             </div>
             <div className="space-y-1.5">
-              {aiFactCheck.claims.map((c, idx) => (
+              {aiFactCheck.claims.map((c) => (
                 <div
-                  key={`${idx}-${c.verdict}`}
+                  key={`${c.claim}-${c.verdict}-${c.reason}`}
                   className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] p-2 text-xs"
                 >
                   <div className="font-medium text-[var(--ink)]">

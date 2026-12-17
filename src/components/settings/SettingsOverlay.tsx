@@ -89,9 +89,11 @@ export function SettingsOverlay({
     width: 0,
   })
 
-  useEffect(() => {
+  const [prevSection, setPrevSection] = useState(section)
+  if (prevSection !== section) {
+    setPrevSection(section)
     setConfirmReset(false)
-  }, [section])
+  }
 
   useLayoutEffect(() => {
     const updateIndicator = () => {

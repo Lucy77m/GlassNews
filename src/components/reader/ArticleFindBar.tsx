@@ -31,8 +31,7 @@ export function ArticleFindBar({
   }, [])
 
   return (
-    <div
-      role="search"
+    <search
       aria-label={t('common.searchWithinTheText')}
       data-article-find-bar=""
       className="gn-find-bar"
@@ -99,6 +98,6 @@ export function ArticleFindBar({
       >
         <X size={14} aria-hidden />
       </button>
-    </div>
+    </search>
   )
 }

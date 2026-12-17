@@ -14,27 +14,32 @@ type TopicSpreadTimelineProps = {
 /** 头版专题内嵌的跨平台扩散路径时间线 + 可展开单源排名微折线（纯 CSS/SVG）。 */
 export function TopicSpreadTimeline({ topicId, className, revision }: TopicSpreadTimelineProps) {
   const { t } = useI18n()
-  const [timeline, setTimeline] = useState<TopicTimelineResult | null>(null)
-  const [expandedSourceId, setExpandedSourceId] = useState<string | null>(null)
+  const requestKey = `${topicId}:${revision ?? 0}`
+  const [timelineState, setTimelineState] = useState<{ key: string; timeline: TopicTimelineResult | null }>({
+    key: requestKey,
+    timeline: null,
+  })
+  const [expandedState, setExpandedState] = useState<{ key: string; id: string | null }>({ key: requestKey, id: null })
+  const timeline = timelineState.key === requestKey ? timelineState.timeline : null
+  const expandedSourceId = expandedState.key === requestKey ? expandedState.id : null
+  const setExpandedSourceId = (id: string | null) => setExpandedState({ key: requestKey, id })
 
   useEffect(() => {
     let cancelled = false
-    setTimeline(null)
-    setExpandedSourceId(null)
     const backend = getPlatformAdapter().backend
     if (!backend.getTopicTimeline) return
     void backend
       .getTopicTimeline(topicId)
       .then((result) => {
-        if (!cancelled) setTimeline(result)
+        if (!cancelled) setTimelineState({ key: requestKey, timeline: result })
       })
       .catch(() => {
-        if (!cancelled) setTimeline(null)
+        if (!cancelled) setTimelineState({ key: requestKey, timeline: null })
       })
     return () => {
       cancelled = true
     }
-  }, [topicId, revision])
+  }, [requestKey, topicId])
 
   if (!timeline || timeline.hops.length === 0) return null
 

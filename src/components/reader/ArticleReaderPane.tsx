@@ -254,7 +254,7 @@ function ArticleReaderSession({
           </div>
         </div>
       ) : (
-        <div data-reader-body=""
+        <div data-reader-body="" role="document" aria-label={displayTitle}
           ref={bodyScrollRef}
           onMouseUp={handleBodyMouseUp}
           className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 py-7 pb-12 lg:px-10"
@@ -388,7 +388,7 @@ function ArticleReaderSession({
               <div className="mt-5 border-t border-[var(--rule)] pt-4">
                 {doc.blocks.map((block, index) => (
                   <ArticleBlockRenderer
-                    key={`${index}-${block.type}`}
+                    key={`${block.type}:${block.type === 'image' ? block.proxyUrl : block.type === 'list' ? block.items.join('|') : block.text}`}
                     block={block}
                     blockIndex={index}
                     unitIdPrefix={`article:${activeSource.id}:block:${index}`}

@@ -103,8 +103,11 @@ async function executeDebate(input: BackendDebateInput): Promise<BackendDebateRe
     let response = await send(request.body)
     // 部分 OpenAI 兼容网关不认 response_format，返回 400 时自动去掉该字段重试一次。
     if (response.status === 400 && input.kind === 'openai-compatible' && 'response_format' in request.body) {
-      const retryBody = { ...request.body }
-      delete retryBody.response_format
+      // Explicit allowlist: never spread the request body into the retry payload.
+      const retryBody: Record<string, unknown> = {}
+      for (const key of ['model', 'messages', 'max_tokens', 'stream', 'format', 'temperature']) {
+        if (key in request.body) retryBody[key] = request.body[key]
+      }
       response = await send(retryBody)
     }
     if (!response.ok) {

@@ -165,7 +165,8 @@ export const edgeTranslateProvider: FreeTranslationProvider = {
     }))
 
     const results: TranslationBatchResultItem[] = []
-    for (let offset = 0; offset < prepared.length; offset += 10) {
+    const translateChunk = async (offset: number): Promise<void> => {
+      if (offset >= prepared.length) return
       const slice = prepared.slice(offset, offset + 10)
       const hints = new Set(slice.map((item) => mapMicrosoftSourceLang(item.unit.sourceLangHint)).filter(Boolean))
       const from = hints.size === 1 ? Array.from(hints)[0] : undefined
@@ -209,7 +210,9 @@ export const edgeTranslateProvider: FreeTranslationProvider = {
           })
         }
       }
+      await translateChunk(offset + 10)
     }
+    await translateChunk(0)
 
     if (results.length === 0) {
       throw new Error('Edge 免费翻译未解析出有效译文')
@@ -390,7 +393,9 @@ export const googleGtxProvider: FreeTranslationProvider = {
     const tl = mapGoogleTargetLang(req.targetLang)
     const items: TranslationBatchResultItem[] = []
 
-    for (const unit of req.units) {
+    const translateUnit = async (index: number): Promise<void> => {
+      if (index >= req.units.length) return
+      const unit = req.units[index]
       const prepared = prepareGlossaryPlaceholders(unit.text, req.glossary)
       const endpoint = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(prepared.text)}`
       const res = await resolveFetch(endpoint, fetchImpl)(endpoint, {
@@ -416,7 +421,9 @@ export const googleGtxProvider: FreeTranslationProvider = {
         unitId: unit.unitId,
         translatedText: restoreGlossaryPlaceholders(translated, prepared.replacements),
       })
+      await translateUnit(index + 1)
     }
+    await translateUnit(0)
 
     return items
   },

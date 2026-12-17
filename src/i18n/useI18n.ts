@@ -1,10 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useSettings } from '@/settings/store'
 import { setRuntimeLocale } from './runtime'
 import {
   detectSystemLocale,
   formatRelativeTime as formatRelativeTimeForLocale,
-  getMessages,
   htmlLangForLocale,
   resolveUiLocale,
   translate,
@@ -31,13 +30,13 @@ function resolvePreference(settings: { appearance?: { language?: unknown } } | n
 /**
  * 全局 i18n hook：从设置读取语言偏好，结合系统语言解析出实际 UiLocale；
  * 语言热切换时同步更新 <html lang>，并返回四语翻译函数与本地化相对时间格式器。
+ * 返回的 t / formatRelativeTime / setDocumentLang 均为随 locale 稳定的引用。
  */
 export function useI18n(): UseI18nResult {
   const { settings } = useSettings()
   const preference = resolvePreference(settings)
   const locale = resolveUiLocale(preference, detectSystemLocale())
   setRuntimeLocale(locale)
-  const messages = useMemo(() => getMessages(locale), [locale])
   useEffect(() => {
     if (typeof document !== 'undefined' && document.documentElement) {
       const lang = htmlLangForLocale(locale)
@@ -45,16 +44,16 @@ export function useI18n(): UseI18nResult {
       if (document.documentElement.dataset.locale !== locale) document.documentElement.dataset.locale = locale
     }
   }, [locale])
-  return {
-    locale,
-    preference,
-    t: (key, vars) => translate(locale, key, vars),
-    formatRelativeTime: (isoDate, nowMs) => formatRelativeTimeForLocale(isoDate, locale, nowMs),
-    setDocumentLang: () => {
-      if (typeof document !== 'undefined' && document.documentElement) {
-        document.documentElement.lang = htmlLangForLocale(locale)
-        document.documentElement.dataset.locale = locale
-      }
-    },
-  }
+  const t = useCallback((key: I18nKey, vars?: TranslateVars) => translate(locale, key, vars), [locale])
+  const formatRelativeTime = useCallback(
+    (isoDate: string, nowMs?: number) => formatRelativeTimeForLocale(isoDate, locale, nowMs),
+    [locale],
+  )
+  const setDocumentLang = useCallback(() => {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.lang = htmlLangForLocale(locale)
+      document.documentElement.dataset.locale = locale
+    }
+  }, [locale])
+  return { locale, preference, t, formatRelativeTime, setDocumentLang }
 }

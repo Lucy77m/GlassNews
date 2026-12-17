@@ -87,8 +87,8 @@ function PreviewNodeTree({
         {node.text ? ` · ${node.text.slice(0, 80)}` : ''}
         {node.href ? ` → ${node.href.slice(0, 60)}` : ''}
       </button>
-      {node.children.map((child, index) => (
-        <PreviewNodeTree key={child.pickerPath ?? `${path}-${index}`} node={child} depth={depth + 1} selected={selected} onPick={onPick} />
+      {node.children.map((child) => (
+        <PreviewNodeTree key={child.pickerPath ?? `${path}-${child.tag}-${child.text ?? ''}-${child.href ?? ''}`} node={child} depth={depth + 1} selected={selected} onPick={onPick} />
       ))}
     </div>
   )
@@ -123,13 +123,21 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
     }
   }, [bridge])
 
+  const sessionKey = `${open}:${initialUrl ?? ''}`
+  const [prevSessionKey, setPrevSessionKey] = useState(sessionKey)
+  if (prevSessionKey !== sessionKey) {
+    setPrevSessionKey(sessionKey)
+    if (open) {
+      if (initialUrl) setPageUrl(initialUrl)
+      setError(null)
+      setNotice(null)
+    }
+  }
+
   useEffect(() => {
     if (!open) return
-    if (initialUrl) setPageUrl(initialUrl)
-    setError(null)
-    setNotice(null)
     void refreshWatches()
-  }, [initialUrl, open, refreshWatches])
+  }, [open, refreshWatches])
 
   if (!open) return null
 
@@ -301,8 +309,9 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] p-4" role="dialog" aria-modal="true" aria-label={t('r20.webWatch.editingTitle')}>
-      <div className="flex max-h-[92vh] w-[min(980px,96vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-popover)]">
+    <dialog open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] p-4" aria-modal="true" aria-label={t('r20.webWatch.editingTitle')}>
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
+      <div className="relative flex max-h-[92vh] w-[min(980px,96vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-popover)]">
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-3">
           <div>
             <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('r20.webWatch.editingTitle')}</h2>
@@ -343,9 +352,9 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
                 <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.clickNodeHint')}</p>
                 <p className="gn-meta text-[var(--ink-muted)]">{t('r20.webWatch.selectedPoints', { count: selectedPaths.length })}</p>
                 <div className="max-h-72 overflow-y-auto rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-1.5">
-                  {preview.nodes.map((node, index) => (
+                  {preview.nodes.map((node) => (
                     <PreviewNodeTree
-                      key={node.pickerPath ?? `root-${index}`}
+                      key={node.pickerPath ?? `root-${node.tag}-${node.text ?? ''}-${node.href ?? ''}`}
                       node={node}
                       depth={0}
                       selected={new Set(selectedPaths)}
@@ -494,6 +503,6 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
           </section>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

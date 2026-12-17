@@ -219,29 +219,40 @@ export function formatRelativeTime(isoDate: string, locale: UiLocale = 'zh-CN'):
   return formatI18nRelativeTime(isoDate, locale)
 }
 
-export function formatEditionDateZh(date = new Date()): string {
-  const locale = getRuntimeLocale()
-  if (locale !== 'zh-CN') {
-    return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(date)
-  }
-  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-  return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月 ${date.getDate()} 日 · ${weekdays[date.getDay()]}`
-}
-
 const editionDateFormatters = new Map<string, Intl.DateTimeFormat>()
 
 function getEditionDateFormatter(locale: string): Intl.DateTimeFormat {
   let formatter = editionDateFormatters.get(locale)
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    formatter = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
     editionDateFormatters.set(locale, formatter)
+  }
+  return formatter
+}
+
+export function formatEditionDateZh(date = new Date()): string {
+  const locale = getRuntimeLocale()
+  if (locale !== 'zh-CN') {
+    return getEditionDateFormatter(locale).format(date)
+  }
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+  return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月 ${date.getDate()} 日 · ${weekdays[date.getDay()]}`
+}
+
+const shortDateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function getShortDateFormatter(locale: string): Intl.DateTimeFormat {
+  let formatter = shortDateFormatters.get(locale)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    shortDateFormatters.set(locale, formatter)
   }
   return formatter
 }
 
 export function formatDateZh(isoDate: string): string {
   const timestamp = Date.parse(isoDate)
-  return Number.isFinite(timestamp) ? getEditionDateFormatter(getRuntimeLocale()).format(timestamp) : tr('common.timeUnknown')
+  return Number.isFinite(timestamp) ? getShortDateFormatter(getRuntimeLocale()).format(timestamp) : tr('common.timeUnknown')
 }
 
 export function observerInitial(role: string): string {

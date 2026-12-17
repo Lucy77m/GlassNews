@@ -92,7 +92,7 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
     } finally {
       setLoading(false)
     }
-  }, [initial])
+  }, [initial, t])
 
   useEffect(() => {
     if (!enabled) return

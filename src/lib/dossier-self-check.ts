@@ -13,6 +13,10 @@ const PUB_TIME_ASSERTION_REGEX =
   /(?:发布于\s*\d{4}|于\s*\d{4}年\d{1,2}月.{0,8}发布|published\s+(?:on|at)\s+\d{4})/i
 const UNKNOWN_TIME_CAVEAT_REGEX = /观测于|首次观测|发布时间未知|时间未知|unknown|observed/i
 
+function corpusContains(corpus: string, token: string): boolean {
+  return token.length > 0 && corpus.indexOf(token) >= 0
+}
+
 function normalizeTokenForCorpus(token: string): string {
   return token.replace(/[\s,]/g, '').toLowerCase()
 }
@@ -167,7 +171,7 @@ export function runDossierSelfCheck(
         const rawToken = numMatch[0].trim()
         const normalized = normalizeTokenForCorpus(rawToken)
         if (!normalized || flaggedNumbers.has(normalized)) continue
-        if (!corpus.includes(normalized)) {
+        if (!corpusContains(corpus, normalized)) {
           flaggedNumbers.add(normalized)
           issues.push({
             id: nextId(),

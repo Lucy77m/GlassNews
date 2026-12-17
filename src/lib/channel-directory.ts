@@ -197,13 +197,14 @@ export function buildChannelDirectory(
       : []),
   ].filter((preset) => preset.enabled)
 
+  const feedByUrl = new Map(feeds.map((item) => [item.url, item]))
   const presetEntries: ChannelEntry[] = []
   for (const preset of presets) {
     if (presetEntries.some((entry) => entry.media === preset.label)) continue
     presetEntries.push(entryFromPreset(
       preset,
       preset.region,
-      feeds.find((item) => item.url === preset.url),
+      feedByUrl.get(preset.url),
     ))
   }
 

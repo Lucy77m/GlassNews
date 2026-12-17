@@ -47,11 +47,11 @@ export function CollapsedPeekRail({ position = 'left', items, onOpen, onOpenInNe
         )}
       />
       {open && (
-        <div
-          role="dialog"
+        <dialog
+          open
           aria-label={t('r20.peek.title')}
           className={cn(
-            'absolute top-2 z-40 w-72 max-w-[80vw] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] p-2 shadow-[var(--shadow-popover)]',
+            'absolute top-2 z-40 m-0 w-72 max-w-[80vw] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] p-2 shadow-[var(--shadow-popover)]',
             isLeft ? 'left-3' : 'right-3',
           )}
         >
@@ -89,7 +89,7 @@ export function CollapsedPeekRail({ position = 'left', items, onOpen, onOpenInNe
               </li>
             ))}
           </ul>
-        </div>
+        </dialog>
       )}
     </div>
   )

@@ -76,6 +76,7 @@ export function SwarmRail({
   isFork,
 }: SwarmRailProps) {
   const { t } = useI18n()
+  const checkedVarIdSet = new Set(checkedVarIds)
   return (
     <div className="flex h-full min-h-0 flex-col">
       <GlassTabs
@@ -104,7 +105,7 @@ export function SwarmRail({
 
               <ul className="mt-2.5 space-y-2 border-y border-[var(--rule)] py-2.5">
                 {variables.map((variable) => {
-                  const checked = checkedVarIds.includes(variable.id)
+                  const checked = checkedVarIdSet.has(variable.id)
                   return (
                     <li key={variable.id}>
                       <label

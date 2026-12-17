@@ -1,5 +1,5 @@
 import { GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { Ellipsis } from 'lucide-react'
 
 type MoreActionsProps = {
@@ -13,17 +13,18 @@ export function MoreActions({ label, children, onOpenChange, triggerVariant = 'i
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const notifyOpenChange = useEffectEvent((next: boolean) => onOpenChange?.(next))
 
   useEffect(() => {
     if (!open) return
     const dismiss = (event: PointerEvent) => {
       if (root.current?.contains(event.target as Node)) return
       setOpen(false)
-      onOpenChange?.(false)
+      notifyOpenChange(false)
     }
     document.addEventListener('pointerdown', dismiss)
     return () => document.removeEventListener('pointerdown', dismiss)
-  }, [open, onOpenChange])
+  }, [open])
 
   function changeOpen(next: boolean) {
     setOpen(next)
@@ -49,7 +50,12 @@ export function MoreActions({ label, children, onOpenChange, triggerVariant = 'i
         ? <GlassButtonGroupItem asChild className="!px-0 w-7">{button}</GlassButtonGroupItem>
         : button}
       {open && (
-        <div className="gn-more-actions absolute top-full right-0 z-30 mt-1 min-w-max rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] p-1 shadow-[var(--shadow-card)]"
+        <div role="menu" className="gn-more-actions absolute top-full right-0 z-30 mt-1 min-w-max rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] p-1 shadow-[var(--shadow-card)]"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            changeOpen(false)
+            trigger.current?.focus()
+          }}
           onClick={(event) => {
             if (!(event.target as Element).closest('button:not(:disabled), a')) return
             changeOpen(false)

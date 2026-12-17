@@ -6,7 +6,8 @@ import type { TopicCategory } from '@/contracts/glassnews'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { type RssPreset } from '@/settings/schema'
 import { EditorialToggle } from '../../controls/EditorialToggle'
-import { SourceHealthDetails, sourceUrlKey } from './SourceHealthCheckupPanel'
+import { SourceHealthDetails } from './SourceHealthCheckupPanel'
+import { sourceUrlKey } from '@/lib/source-url-key'
 import { useI18n } from '@/i18n/useI18n'
 
 export function RssPresetPanel({

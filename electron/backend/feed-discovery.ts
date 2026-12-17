@@ -199,29 +199,35 @@ export async function discoverFeedsForUrl(
     }
 
     const altLinks = extractAlternateLinks(initial.text, finalUrl).slice(0, 4)
-    for (const alt of altLinks) {
-      if (seenCandidateUrls.has(normalizeUrl(alt.url))) continue
-      try {
-        const res = await safeFetchText(alt.url, fetchImpl, timeoutMs, maxBytes)
-        pushVerifiedCandidate(res.finalUrl, res.text, res.contentType || alt.type, alt.title)
-      } catch {
-        // ignore failed alternate candidate
+    const probeAltLink = async (index: number): Promise<void> => {
+      if (index >= altLinks.length) return
+      const alt = altLinks[index]
+      if (!seenCandidateUrls.has(normalizeUrl(alt.url))) {
+        try {
+          const res = await safeFetchText(alt.url, fetchImpl, timeoutMs, maxBytes)
+          pushVerifiedCandidate(res.finalUrl, res.text, res.contentType || alt.type, alt.title)
+        } catch {
+          // ignore failed alternate candidate
+        }
       }
+      await probeAltLink(index + 1)
     }
+    await probeAltLink(0)
 
     if (candidates.length === 0) {
       const origin = new URL(finalUrl).origin
-      for (const path of FALLBACK_PATHS) {
-        const probeUrl = `${origin}${path}`
+      const probeFallbackPath = async (index: number): Promise<void> => {
+        if (index >= FALLBACK_PATHS.length) return
+        const probeUrl = `${origin}${FALLBACK_PATHS[index]}`
         try {
           const res = await safeFetchText(probeUrl, fetchImpl, Math.min(timeoutMs, 5_000), maxBytes)
-          if (pushVerifiedCandidate(res.finalUrl, res.text, res.contentType)) {
-            break
-          }
+          if (pushVerifiedCandidate(res.finalUrl, res.text, res.contentType)) return
         } catch {
           // continue next path probe
         }
+        await probeFallbackPath(index + 1)
       }
+      await probeFallbackPath(0)
     }
 
     return { ok: candidates.length > 0, targetUrl: finalUrl, candidates }

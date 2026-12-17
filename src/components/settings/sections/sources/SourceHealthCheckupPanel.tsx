@@ -6,6 +6,7 @@ import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { buildSyncAllOptionsFromSettings } from '@/contracts/sync-options'
 import { updateSettings } from '@/settings/store'
+import { sourceUrlKey } from '@/lib/source-url-key'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -29,13 +30,6 @@ const ERROR_LABELS: Partial<Record<SourceErrorKind, string>> = {
   get network() { return tr('settings.networkError') },
   get parse_empty() { return tr('settings.noEntriesRead') },
   get not_modified() { return tr('settings.theContentHasNotChanged') },
-}
-
-export function sourceUrlKey(value: string): string {
-  const url = URL.parse(value)
-  if (!url) return value.trim()
-  url.hash = ''
-  return url.href
 }
 
 function healthLevel(status: Status | undefined, now: number): SourceHealthLevel {
@@ -140,7 +134,7 @@ export function useSourceHealth({
         cnRssPresets: mute(previous.sources.cnRssPresets),
         globalRssPresets: global ? mute(previous.sources.globalRssPresets) : previous.sources.globalRssPresets,
         disabledCustomRssUrls: previous.sources.customRssUrls.filter((url) =>
-          previous.sources.disabledCustomRssUrls.includes(url) || failedFeeds.has(sourceUrlKey(url))),
+          new Set(previous.sources.disabledCustomRssUrls).has(url) || failedFeeds.has(sourceUrlKey(url))),
       },
     }))
     onToast(t('settings.sourcesThatHaveFailedContinuously'))

@@ -77,7 +77,7 @@ export function useArticleHighlightsController({
     flashTimerRef.current = window.setTimeout(() => {
       setFlashHighlightId(null)
     }, 1600)
-  }, [])
+  }, [bodyScrollRef])
 
   useEffect(() => {
     if (!scrollToHighlightId || loading || !doc || highlights.length === 0) return
@@ -104,7 +104,7 @@ export function useArticleHighlightsController({
           () => onToast?.(t('common.clipboardIsNotAvailable')),
         )
     },
-    [activeSource, displayTitle, onToast],
+    [activeSource, displayTitle, onToast, t],
   )
 
   const handleClickHighlight = useCallback((hl: ArticleHighlight, rect: DOMRect) => {
@@ -123,7 +123,7 @@ export function useArticleHighlightsController({
       suffixText: hl.suffixText,
       existing: hl,
     })
-  }, [])
+  }, [articleRootRef])
 
   const handleBodyMouseUp = useCallback(() => {
     if (inWebMode || loading || !doc) return
@@ -209,7 +209,7 @@ export function useArticleHighlightsController({
       suffixText,
       existing: null,
     })
-  }, [doc, inWebMode, loading])
+  }, [doc, inWebMode, loading, articleRootRef])
 
   const handleCommitHighlight = useCallback(
     async (color: HighlightColor, note?: string) => {
@@ -241,7 +241,7 @@ export function useArticleHighlightsController({
       window.getSelection()?.removeAllRanges()
       setToolbarState(null)
     },
-    [activeSource, createHighlight, displayTitle, onToast, toolbarState, updateHighlight],
+    [activeSource, createHighlight, displayTitle, onToast, toolbarState, updateHighlight, t],
   )
 
   const handleDeleteHighlight = useCallback(
@@ -250,7 +250,7 @@ export function useArticleHighlightsController({
       if (ok) onToast?.(t('common.excerptRemoved'))
       setToolbarState(null)
     },
-    [onToast, removeHighlight],
+    [onToast, removeHighlight, t],
   )
   return {
     highlights, highlightsByBlock, flashHighlightId, toolbarState, setToolbarState,

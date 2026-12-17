@@ -14,6 +14,12 @@ import { useSettings, updateSettings } from '@/settings/store'
 const CATEGORIES: Array<Exclude<TopicCategory, 'all'>> = ['hot', 'ai', 'tech', 'finance', 'society', 'culture', 'sports']
 const BYOK_KEYS: SearchKeyProvider[] = ['tavily', 'brave', 'deepseek-web', 'custom-search-api']
 
+function clampIntInput(raw: string, min: number, max: number, fallback: number): number {
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, Math.floor(parsed)))
+}
+
 export function SearchWatchPanel() {
   const { t } = useI18n()
   const { settings } = useSettings()
@@ -212,11 +218,11 @@ export function SearchWatchPanel() {
         )}
         <label className="gn-meta block text-[var(--ink-muted)]">
           <span>{t('r20.searchWatch.freshnessDays')}</span>
-          <input type="number" min={1} max={30} value={freshnessDays} onChange={(event) => setFreshnessDays(Number(event.target.value))} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
+          <input type="number" min={1} max={30} value={freshnessDays} onChange={(event) => setFreshnessDays(clampIntInput(event.target.value, 1, 30, freshnessDays))} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
         </label>
         <label className="gn-meta block text-[var(--ink-muted)]">
           <span>{t('r20.searchWatch.dailyQuota')}</span>
-          <input type="number" min={1} max={200} value={quota} onChange={(event) => setQuota(Number(event.target.value))} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
+          <input type="number" min={1} max={200} value={quota} onChange={(event) => setQuota(clampIntInput(event.target.value, 1, 200, quota))} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
         </label>
         <label className="gn-meta block text-[var(--ink-muted)]">
           <span>{t('r20.searchWatch.category')}</span>

@@ -113,7 +113,8 @@ export function computeForkedSwarm(
   forkedTimeline: SwarmCohortSnapshot[]
   executiveBrief: string
 } {
-  const activeVars = simulation.variables.filter((v) => activeVariableIds.includes(v.id))
+  const activeVariableIdSet = new Set(activeVariableIds)
+  const activeVars = simulation.variables.filter((v) => activeVariableIdSet.has(v.id))
   const notes = [...new Set((Array.isArray(customNote) ? customNote : [customNote ?? '']).map(note => note.trim()).filter(Boolean))]
   if (activeVars.length === 0 && notes.length === 0) {
     return {
@@ -380,14 +381,15 @@ export function resolveSwarmSlot(
   credentials: Record<string, { configured: boolean } | undefined>,
 ): SwarmSlotResolution {
   const providers = settings.byok.providers
+  const providerById = new Map(providers.map((item) => [item.id, item]))
   const slots = settings.byok.slots
   const usable = (providerId: string): boolean => {
-    const provider = providers.find((item) => item.id === providerId)
+    const provider = providerById.get(providerId)
     if (!provider || !provider.enabled) return false
     return provider.kind === 'ollama' || Boolean(credentials[provider.id]?.configured)
   }
   const build = (providerId: string, model: string): SwarmSlotResolution | null => {
-    const provider = providers.find((item) => item.id === providerId)
+    const provider = providerById.get(providerId)
     if (!provider) return null
     return {
       ready: true,
@@ -399,7 +401,7 @@ export function resolveSwarmSlot(
   }
 
   const primary = slots.swarmAgentModel
-  const primaryProvider = primary ? providers.find((item) => item.id === primary.providerId) : undefined
+  const primaryProvider = primary ? providerById.get(primary.providerId) : undefined
 
   const pickFallback = (
     excludeProviderId?: string,
@@ -409,7 +411,7 @@ export function resolveSwarmSlot(
       if (!slot || !usable(slot.providerId)) continue
       if (excludeProviderId && slot.providerId === excludeProviderId) continue
       if (primary && slot.providerId === primary.providerId && slot.model === primary.model) continue
-      const provider = providers.find((item) => item.id === slot.providerId)
+      const provider = providerById.get(slot.providerId)
       if (provider) {
         return { providerId: provider.id, model: slot.model, label: provider.label ?? provider.name ?? provider.id }
       }
@@ -459,7 +461,7 @@ export function resolveSwarmSlot(
         suggestion: {
           providerId: resolved.providerId,
           model: resolved.model,
-          label: providers.find((item) => item.id === resolved.providerId)?.label ?? resolved.providerId,
+          label: providerById.get(resolved.providerId)?.label ?? resolved.providerId,
         },
       }
     }

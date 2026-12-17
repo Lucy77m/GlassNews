@@ -41,10 +41,10 @@ export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenC
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4 pt-11"
-      onClick={(event) => { if (event.target === event.currentTarget) close() }}
-      role="dialog" aria-modal="true" aria-labelledby="custom-topic-heading">
-      <div ref={ref} className="gn-topic-popover w-full max-w-md rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--sheet)] p-5 shadow-[var(--shadow-card)]">
+    <dialog open className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-[var(--scrim)] px-4 pt-11"
+      aria-modal="true" aria-labelledby="custom-topic-heading">
+      <button type="button" tabIndex={-1} aria-label={t('modals.closeCustomTopic')} onClick={close} className="absolute inset-0 cursor-default" />
+      <div ref={ref} className="relative gn-topic-popover w-full max-w-md rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--sheet)] p-5 shadow-[var(--shadow-card)]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-editorial gn-section-title font-semibold" id="custom-topic-heading">
             {rule ? t('modals.editCustomTopics') : t('modals.createANewCustomTopic')}
@@ -76,6 +76,6 @@ export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenC
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   )
 }

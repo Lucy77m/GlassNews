@@ -115,6 +115,8 @@ export function evaluateAutomationRules(
   }
   const clusterById = new Map(clusters.map((cluster) => [cluster.id, cluster]))
   const offlineCandidates: string[] = []
+  const offlineCandidateSet = new Set<string>()
+  const matchedTopicIdSet = new Set<string>()
   const bookmarkClusters: TopicCluster[] = []
   const insertMatch = db.prepare(
     'INSERT OR IGNORE INTO rule_matches (rule_id, entity_kind, entity_id, matched_at, actions_json) VALUES (?, ?, ?, ?, ?)',
@@ -134,7 +136,10 @@ export function evaluateAutomationRules(
     for (const cluster of clusters) {
       if (!matchRuleConditions(rule.conditions ?? emptyRuleConditions(), cluster)) continue
       matchedForRule.push(cluster)
-      if (!result.matchedTopicIds.includes(cluster.id)) result.matchedTopicIds.push(cluster.id)
+      if (!matchedTopicIdSet.has(cluster.id)) {
+        matchedTopicIdSet.add(cluster.id)
+        result.matchedTopicIds.push(cluster.id)
+      }
       const existing = findMatch.get(rule.id, cluster.id)
       if (existing) continue
       const actionLabels = (Object.entries(actions) as Array<[keyof AutomationRuleActions, unknown]>)
@@ -151,7 +156,8 @@ export function evaluateAutomationRules(
       }
       if (actions.autoOfflineCache) {
         const leadUrl = cluster.sources[0]?.url
-        if (leadUrl && /^https?:\/\//i.test(leadUrl) && !offlineCandidates.includes(leadUrl)) {
+        if (leadUrl && /^https?:\/\//i.test(leadUrl) && !offlineCandidateSet.has(leadUrl)) {
+          offlineCandidateSet.add(leadUrl)
           offlineCandidates.push(leadUrl)
         }
       }

@@ -37,8 +37,16 @@ export interface WebdavPutResult {
 
 const defaultFetchImpl: WebdavFetchImpl = async (url, init) => {
   const response = await fetch(url, init as RequestInit)
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      text: await response.text(),
+      etag: response.headers.get('etag'),
+    }
+  }
   return {
-    ok: response.ok,
+    ok: true,
     status: response.status,
     text: await response.text(),
     etag: response.headers.get('etag'),

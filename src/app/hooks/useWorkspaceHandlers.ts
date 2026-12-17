@@ -109,7 +109,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
     else if (status === 'resolved') showToast(t('common.markedAsProcessed'))
     else if (status === 'closed') showToast(t('common.theHotspotHasBeenClosed'))
     else showToast(t('common.unfollowed'))
-  }, [])
+  }, [t])
 
   const handleTogglePin = (clusterId: string) => {
     const nextPinned = !effectiveTrackings[clusterId]?.pinned
@@ -175,7 +175,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
         showToast(t('common.movedOutOfFavorites'))
       }
     },
-    [runOfflineSnapshotForArticle],
+    [runOfflineSnapshotForArticle, t],
   )
 
   const handleUpdateSavedArticleMeta = useCallback(
@@ -283,7 +283,6 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       }
     },
     [
-      activeCluster?.id,
       backendClusters,
       domainFilter,
       ensureBackendCluster,
@@ -295,6 +294,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       setDomainFilter,
       setQuickCaptureOpen,
       setSelectedClusterId,
+      t,
     ],
   )
 
@@ -327,7 +327,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
           }))
         }
       })
-  }, [hydrated, isCaptureWindow, settings, workspace, workspaceHydrated])
+  }, [hydrated, isCaptureWindow, settings, workspace, workspaceHydrated, t])
 
   return {
     saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus,

@@ -94,21 +94,26 @@ export async function runDueScheduleSlots(
   const dateKey = formatLocalDateKey(now)
   const slots = options.slots ? normalizeScheduleSlots(options.slots) : slotsFromSettings(options.settings)
   const results: ScheduleRunResult[] = []
-  for (const slot of slots) {
+  const runSlot = async (index: number): Promise<void> => {
+    if (index >= slots.length) return
+    const slot = slots[index]
     const base: ScheduleRunResult = { slotId: slot.id, dateKey, kind: slot.kind, ok: true, executed: false }
     if (!slot.enabled) {
       results.push({ ...base, skippedReason: 'disabled' })
-      continue
+      await runSlot(index + 1)
+      return
     }
     if (!isScheduleSlotDue(slot, now)) {
       results.push({ ...base, skippedReason: 'not_due' })
-      continue
+      await runSlot(index + 1)
+      return
     }
     const dedupeKey = scheduleDedupeKey(slot.id, dateKey)
     const existing = db.prepare('SELECT value FROM schema_meta WHERE key = ?').get(dedupeKey) as DbRow | undefined
     if (existing) {
       results.push({ ...base, skippedReason: 'duplicate' })
-      continue
+      await runSlot(index + 1)
+      return
     }
     try {
       if (slot.kind === 'weekly') {
@@ -139,7 +144,9 @@ export async function runDueScheduleSlots(
     } catch (error) {
       results.push({ ...base, ok: false, error: error instanceof Error ? error.message : String(error) })
     }
+    await runSlot(index + 1)
   }
+  await runSlot(0)
   return results
 }
 

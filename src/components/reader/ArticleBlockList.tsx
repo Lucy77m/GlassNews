@@ -37,7 +37,6 @@ export function ProxiedArticleImage({
     if (proxyUrl.startsWith('data:image/')) {
       setResolvedUrl(proxyUrl)
       setFailed(false)
-      onImageResolved?.({ src: proxyUrl, originalUrl, alt })
       return
     }
     if (!/^https?:\/\//i.test(originalUrl)) {
@@ -52,7 +51,6 @@ export function ProxiedArticleImage({
         if (!active) return
         if (dataUrl && dataUrl.startsWith('data:image/')) {
           setResolvedUrl(dataUrl)
-          onImageResolved?.({ src: dataUrl, originalUrl, alt })
         } else {
           setFailed(true)
         }
@@ -63,7 +61,7 @@ export function ProxiedArticleImage({
     return () => {
       active = false
     }
-  }, [alt, onImageResolved, originalUrl, proxyUrl, attempt])
+  }, [originalUrl, proxyUrl, attempt])
 
   if (failed) {
     return (
@@ -99,6 +97,7 @@ export function ProxiedArticleImage({
         <img
           src={resolvedUrl}
           alt={alt ?? t('common.newsTextWithPictures')}
+          onLoad={() => onImageResolved?.({ src: resolvedUrl, originalUrl, alt })}
           className={cn(
             compact ? 'max-h-[300px]' : 'max-h-[460px]',
             'w-auto max-w-full rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] object-contain',
@@ -110,6 +109,10 @@ export function ProxiedArticleImage({
       )}
     </figure>
   )
+}
+
+function textContains(haystack: string, needle: string): boolean {
+  return needle.length > 0 && haystack.indexOf(needle) >= 0
 }
 
 function AnnotatedText({
@@ -410,13 +413,13 @@ export function ArticleBlockRenderer({
               const matchedAnyBound = itemBounds.some(
                 (b) => hl.startOffset >= b.start && hl.endOffset <= b.end,
               )
-              if (!matchedAnyBound && bound.decoded.includes(hl.quoteText)) {
+              if (!matchedAnyBound && textContains(bound.decoded, hl.quoteText)) {
                 scopedHighlights.push(hl)
               }
             }
           }
           return (
-            <li key={`${idx}-${item.slice(0, 16)}`} data-list-item-index={idx}>
+            <li key={`${bound.start}-${item.slice(0, 16)}`} data-list-item-index={idx}>
               {renderText(item, listFindSpans?.get(idx) ?? [], scopedHighlights)}
             </li>
           )

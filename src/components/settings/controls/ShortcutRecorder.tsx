@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { Keyboard, RotateCcw } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { cn } from '@/lib/utils'
@@ -42,6 +42,8 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
     .split(isMac ? ' ' : ' + ')
     .filter(Boolean)
 
+  const commitShortcut = useEffectEvent((next: string) => onCommit(next))
+
   useEffect(() => {
     if (!recording) return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -66,7 +68,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
       setRecording(false)
       setLocalError(null)
       setSaving(true)
-      void onCommit(next).then((res) => {
+      void commitShortcut(next).then((res) => {
         setSaving(false)
         if (!res.ok && res.error) {
           setLocalError(res.error)
@@ -76,7 +78,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
 
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [recording, onCommit])
+  }, [recording, t])
 
   const activeError = localError ?? error
   const isDefault = accelerator === DEFAULT_CAPTURE_SHORTCUT

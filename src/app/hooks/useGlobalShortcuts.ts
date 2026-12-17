@@ -223,7 +223,7 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
       unsubCapture()
       unsubNavigate()
     }
-  }, [handleCaptureSubmit, isCaptureWindow, navigateView, setAiDeskTab, setDrawer, setExportOpen, setHelpOpen, setLedgerQueueFilter, setLedgerQueueToken, setQuickCaptureOpen])
+  }, [handleCaptureSubmit, isCaptureWindow, navigateView, setAiDeskTab, setDrawer, setExportOpen, setHelpOpen, setLedgerQueueFilter, setLedgerQueueToken, setQuickCaptureOpen, t])
 
   return {
 

@@ -53,6 +53,7 @@ export function NewsstandOverview({
   const { t } = useI18n()
   const filters = showMineFilter ? [...FILTER_ORDER, 'mine' as NewsstandFilter] : FILTER_ORDER
   const enabledPackEntryCount = entries.filter((entry) => Boolean(entry.packId)).length
+  const pinnedKeySet = new Set(pinnedKeys)
   return (
     <section aria-label={t('common.newsstandOverview')} className="gn-sheet flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex shrink-0 flex-col gap-2 border-b border-[var(--rule)] px-4 py-2.5">
@@ -112,7 +113,7 @@ export function NewsstandOverview({
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
             {entries.map((entry) => (
               <NewsstandCard key={entry.key} entry={entry} preview={previews[entry.key]}
-                settings={settings} pinned={pinnedKeys.includes(entry.key)}
+                settings={settings} pinned={pinnedKeySet.has(entry.key)}
                 syncing={syncingKey === entry.key} onTogglePin={onTogglePin}
                 onRefresh={onRefresh} onOpenChannel={onOpenChannel} />
             ))}

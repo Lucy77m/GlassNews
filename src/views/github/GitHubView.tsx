@@ -69,7 +69,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
       if (active) setTracksLoading(false)
     })
     return () => { active = false }
-  }, [])
+  }, [t])
 
   const repos = board === 'tracked' ? tracks.map((track) => track.repo) : result?.data ?? emptyRepos
   const selected = repos.find((repo) => repo.name.toLowerCase() === selection.toLowerCase()) ?? repos[0]

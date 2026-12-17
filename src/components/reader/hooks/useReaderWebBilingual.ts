@@ -60,9 +60,11 @@ export function useReaderWebBilingual({
   const running = bilingual.active && bilingual.status === 'running'
   const error = bilingual.error
 
-  useEffect(() => {
+  const [prevInWebMode, setPrevInWebMode] = useState(inWebMode)
+  if (prevInWebMode !== inWebMode) {
+    setPrevInWebMode(inWebMode)
     if (!inWebMode) setPending(false)
-  }, [inWebMode])
+  }
 
   const toggleBilingual = useCallback(async () => {
     if (!readerWebApi?.bilingualToggle || pending) return
@@ -77,7 +79,7 @@ export function useReaderWebBilingual({
     } finally {
       setPending(false)
     }
-  }, [onToast, pending, readerWebApi])
+  }, [onToast, pending, readerWebApi, t])
 
   const restore = useCallback(async () => {
     if (!readerWebApi?.restoreBilingual || pending) return
@@ -90,7 +92,7 @@ export function useReaderWebBilingual({
     } finally {
       setPending(false)
     }
-  }, [onToast, pending, readerWebApi])
+  }, [onToast, pending, readerWebApi, t])
 
   const switchEngine = useCallback(async (engine: ReaderWebBilingualEngine) => {
     if (!readerWebApi?.switchBilingualEngine || pending) return
@@ -105,7 +107,7 @@ export function useReaderWebBilingual({
     } finally {
       setPending(false)
     }
-  }, [onToast, pending, readerWebApi])
+  }, [onToast, pending, readerWebApi, t])
 
   const toggleMute = useCallback(async () => {
     if (!readerWebApi?.toggleMute) return
@@ -114,7 +116,7 @@ export function useReaderWebBilingual({
     } catch {
       onToast?.(t('common.failedToSwitchWebPage'))
     }
-  }, [onToast, readerWebApi])
+  }, [onToast, readerWebApi, t])
 
   const progress: ReaderBilingualProgress = useMemo(() => {
     const total = Math.max(0, bilingual.total)

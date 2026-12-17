@@ -78,6 +78,7 @@ export function useArticleDocument(
     activeSource.title,
     activeSource.url,
     refreshToken,
+    t,
   ])
   const handleForceRefresh = () => {
     forceRefresh.current = true

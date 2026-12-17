@@ -131,7 +131,8 @@ describe('R6 subfilter component contract', () => {
     expect(SUBFILTER_SOURCE).toContain('data-can-scroll-right')
     // 展开态隐藏滑轨与箭头，切回单行才恢复。
     expect(SUBFILTER_SOURCE).toContain('const showRail = !expanded && scrollState.hasOverflow')
-    expect(SUBFILTER_SOURCE).toContain('setExpanded(false)')
+    expect(SUBFILTER_SOURCE).toContain('const expanded = expandedCategory === category')
+    expect(SUBFILTER_SOURCE).toContain('setExpandedCategory')
     expect(SUBFILTER_SOURCE).not.toContain('dangerouslySetInnerHTML')
     expect(SUBFILTER_SOURCE).not.toContain('liquid-glass')
   })

@@ -146,8 +146,12 @@ export function createMcpProtocolHandler(options: McpProtocolOptions) {
         const name = typeof params.name === 'string' ? params.name : ''
         if (!name) return notification ? null : errorResponse(id, -32602, 'Invalid params: tool name is required')
         const args = params.arguments === undefined ? {} : params.arguments
-        const envelope = await options.core.callTool(name, args)
-        if (notification) return null
+        const pendingEnvelope = options.core.callTool(name, args)
+        if (notification) {
+          await pendingEnvelope
+          return null
+        }
+        const envelope = await pendingEnvelope
         return {
           jsonrpc: '2.0',
           id,
@@ -169,10 +173,13 @@ export function createMcpProtocolHandler(options: McpProtocolOptions) {
     if (Array.isArray(payload)) {
       if (payload.length === 0) return errorResponse(null, -32600, 'Invalid Request')
       const responses: JsonRpcResponse[] = []
-      for (const entry of payload) {
-        const response = await handleOne(entry)
+      const handleEntry = async (index: number): Promise<void> => {
+        if (index >= payload.length) return
+        const response = await handleOne(payload[index])
         if (response) responses.push(response)
+        await handleEntry(index + 1)
       }
+      await handleEntry(0)
       return responses.length > 0 ? responses : null
     }
     return handleOne(payload)

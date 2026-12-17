@@ -8,7 +8,9 @@ import type { DebateSession, PredictionCapsule, SwarmCohortSnapshot, TopicCluste
 import type { SwarmBacktestPoint } from '@/contracts/swarm'
 import type { AiDeskTab, VerificationPayload } from '@/lib/workspace-filters'
 import { DebateView } from '@/views/debate/DebateView'
-import { LedgerView, type LedgerQueueFilter } from '@/views/ledger/LedgerView'
+import { EmptyHotspotState } from '@/components/common/EmptyHotspotState'
+import { LedgerView } from '@/views/ledger/LedgerView'
+import type { LedgerQueueFilter } from '@/views/ledger/LedgerModel'
 import { SwarmView } from '@/views/swarm/SwarmView'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -126,20 +128,11 @@ export function AiDeskView({
           railPosition="right"
           collapsed={rightRailCollapsed}
           main={
-            <section className="gn-sheet flex h-full items-center justify-center p-8 text-center">
-              <div className="max-w-md space-y-3">
-                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('aiDesk.thereAreCurrentlyNoHot')}</h1>
-                <p className="gn-body text-[var(--ink-muted)]">{t('aiDesk.pleaseRefreshOrImportA')}</p>
-                <div className="pt-2">
-                  <EditorialButton
-                    variant="primary"
-                    size="md"
-                    icon={<Flame size={14} />}
-                    onClick={onGoRealtime}
-                  >{t('aiDesk.goToLiveHotspots')}</EditorialButton>
-                </div>
-              </div>
-            </section>
+            <EmptyHotspotState
+              title={t('aiDesk.thereAreCurrentlyNoHot')}
+              description={t('aiDesk.pleaseRefreshOrImportA')}
+              onGoRealtime={onGoRealtime}
+            />
           }
           rail={
             <RailColumn ariaLabel={t('aiDesk.researchAndJudgmentList')}>
@@ -172,20 +165,11 @@ export function AiDeskView({
             railPosition="right"
             collapsed={rightRailCollapsed}
             main={
-              <section className="gn-sheet flex h-full items-center justify-center p-8 text-center">
-                <div className="max-w-md space-y-3">
-                  <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('aiDesk.thereAreCurrentlyNoDeducible')}</h1>
-                  <p className="gn-body text-[var(--ink-muted)]">{t('aiDesk.theDeductionRequiresAReal')}</p>
-                  <div className="pt-2">
-                    <EditorialButton
-                      variant="primary"
-                      size="md"
-                      icon={<Flame size={14} />}
-                      onClick={onGoRealtime}
-                    >{t('aiDesk.goToLiveHotspots')}</EditorialButton>
-                  </div>
-                </div>
-              </section>
+              <EmptyHotspotState
+                title={t('aiDesk.thereAreCurrentlyNoDeducible')}
+                description={t('aiDesk.theDeductionRequiresAReal')}
+                onGoRealtime={onGoRealtime}
+              />
             }
             rail={
               <RailColumn ariaLabel={t('aiDesk.deductionSettings')}>

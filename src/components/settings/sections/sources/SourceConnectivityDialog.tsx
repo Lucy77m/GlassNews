@@ -162,14 +162,13 @@ export function SourceConnectivityDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4 py-6 backdrop-blur-[3px]"
-      role="dialog"
+    <dialog open
+      className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] px-4 py-6 backdrop-blur-[3px]"
       aria-modal="true"
       aria-labelledby="source-connectivity-heading"
-      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
     >
-      <div className="flex max-h-[86vh] w-full max-w-3xl flex-col rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--sheet)] shadow-[var(--shadow-card)]">
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
+      <div className="relative flex max-h-[86vh] w-full max-w-3xl flex-col rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--sheet)] shadow-[var(--shadow-card)]">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--rule)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <Activity size={16} className="text-[var(--accent)]" aria-hidden />
@@ -281,6 +280,6 @@ export function SourceConnectivityDialog({
           <EditorialButton variant="secondary" size="sm" onClick={onClose}>{t('common.close')}</EditorialButton>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

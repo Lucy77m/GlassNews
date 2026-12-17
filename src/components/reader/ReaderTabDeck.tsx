@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
 import { X } from 'lucide-react'
 import type { SourceItem } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
@@ -32,6 +32,7 @@ export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
   const { onToast } = readerProps
   const activeEntry = snapshot.tabs.find((tab) => tab.id === snapshot.activeId) ?? null
   const effectiveSource = activeEntry?.source ?? source
+  const notifyToast = useEffectEvent((message: string) => onToast?.(message))
 
   useEffect(() => {
     if (!source) return
@@ -39,8 +40,8 @@ export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
     if (lastPropKeyRef.current === key) return
     lastPropKeyRef.current = key
     const result = openReaderTabInDeck(source)
-    if (result.replacedId) onToast?.(t('r20.tabs.maxReached'))
-  }, [source, onToast, t])
+    if (result.replacedId) queueMicrotask(() => notifyToast(t('r20.tabs.maxReached')))
+  }, [source, t])
 
   const closeActiveTab = useCallback(() => {
     const current = getReaderTabsSnapshot()

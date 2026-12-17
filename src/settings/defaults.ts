@@ -1137,7 +1137,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       globalRssPresets,
       customRssUrls,
       disabledCustomRssUrls: Array.isArray(sources.disabledCustomRssUrls)
-        ? customRssUrls.filter((url) => (sources.disabledCustomRssUrls as unknown[]).includes(url))
+        ? customRssUrls.filter((url) => new Set(sources.disabledCustomRssUrls as unknown[]).has(url))
         : [],
       mutedKeywords,
       boostKeywords,

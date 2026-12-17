@@ -23,12 +23,15 @@ export function SavedArticleMetaBar({
   const [noteOpen, setNoteOpen] = useState(Boolean(item.note))
   const [noteDraft, setNoteDraft] = useState(item.note ?? '')
 
-  useEffect(() => {
+  const noteResetKey = `${item.url}\n${item.note ?? ''}`
+  const [prevNoteResetKey, setPrevNoteResetKey] = useState(noteResetKey)
+  if (prevNoteResetKey !== noteResetKey) {
+    setPrevNoteResetKey(noteResetKey)
     setNoteDraft(item.note ?? '')
     setNoteOpen(Boolean(item.note))
     setAddingTag(false)
     setTagDraft('')
-  }, [item.url, item.note])
+  }
 
   const tags = item.tags ?? []
 

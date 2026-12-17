@@ -131,6 +131,7 @@ export function resolveCategorySubtags(category: BuiltInCategoryId, cluster: Top
 }
 
 export function orderSubfilterItems<T extends Subtag & { count: number }>(items: T[], hidden: readonly string[] = []): T[] {
-  const shown = items.filter(({ id }) => !hidden.includes(id))
+  const hiddenSet = new Set(hidden)
+  const shown = items.filter(({ id }) => !hiddenSet.has(id))
   return [...shown.filter(({ count }) => count > 0), ...shown.filter(({ count }) => count === 0)]
 }

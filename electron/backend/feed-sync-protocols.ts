@@ -82,8 +82,16 @@ export class FeedSyncHttpError extends Error {
 
 const defaultFetchImpl: FeedSyncFetchImpl = async (url, init) => {
   const response = await fetch(url, init as RequestInit)
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      text: await response.text(),
+      headers: response.headers,
+    }
+  }
   return {
-    ok: response.ok,
+    ok: true,
     status: response.status,
     text: await response.text(),
     headers: response.headers,

@@ -54,7 +54,7 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className, rev
     return () => {
       cancelled = true
     }
-  }, [category, reloadToken, revision])
+  }, [category, reloadToken, revision, t])
 
   const items: BurstRadarItem[] = useMemo(() => {
     if (!snapshot) return []
@@ -108,19 +108,17 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className, rev
                 <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('pulse.outbreakDistributionByTimePeriod')}</h2>
                 <span className="gn-meta text-[var(--ink-subtle)]">{t('pulse.1HourPerGridColor')}</span>
               </div>
-              <div
-                className="mt-2 grid gap-1.5"
+              <ul
+                className="mt-2 grid list-none gap-1.5 pl-0"
                 style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}
-                role="list"
               >
                 {snapshot.hourlyMatrix.map((bucket, index) => {
                   const ratio = maxIntensity > 0 ? bucket.intensity / maxIntensity : 0
                   const emphasized = index % 6 === 0 || bucket.intensity === maxIntensity && maxIntensity > 0
                   const title = t('pulse.newSurgingCrossPlatform', { hourLabel: bucket.hourLabel, newCount: bucket.newCount, surgingCount: bucket.surgingCount, crossPlatformCount: bucket.crossPlatformCount })
                   return (
-                    <div
+                    <li
                       key={bucket.hourIso}
-                      role="listitem"
                       title={title}
                       className="flex h-14 flex-col items-center justify-end rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-0.5 py-1"
                     >
@@ -137,10 +135,10 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className, rev
                       <span className="gn-meta mt-1 text-[12px] tabular-nums text-[var(--ink-subtle)]">
                         {emphasized ? bucket.hourLabel.slice(0, 2) : ''}
                       </span>
-                    </div>
+                    </li>
                   )
                 })}
-              </div>
+              </ul>
             </section>
 
             <section aria-label={t('pulse.outbreakPerspectiveList')} className="mt-5">

@@ -23,27 +23,24 @@ export function useReaderWebHost({
   const readerWebApi = getPlatformAdapter().desktop?.readerWeb
   const hasValidExternalUrl = /^https?:\/\//i.test(activeSource.url)
 
-  useEffect(() => {
-    if (startInPureMode || !settings?.reading.autoWebViewOnFallback || !readerWebApi || !hasValidExternalUrl) return
-    if (userPickedPure || loading || !doc) return
-    const isVideoOrFailed =
-      doc.status === 'login_wall' ||
-      doc.status === 'failed' ||
-      activeSource.platform === 'bilibili' ||
-      activeSource.platform === 'douyin'
-    if (isVideoOrFailed) {
-      setReaderMode('web')
-    }
-  }, [
-    activeSource.platform,
-    doc,
-    hasValidExternalUrl,
-    loading,
-    readerWebApi,
-    settings?.reading.autoWebViewOnFallback,
-    userPickedPure,
-    startInPureMode,
-  ])
+  const isVideoOrFailed =
+    doc?.status === 'login_wall' ||
+    doc?.status === 'failed' ||
+    activeSource.platform === 'bilibili' ||
+    activeSource.platform === 'douyin'
+  const shouldAutoOpenWeb = !startInPureMode &&
+    Boolean(settings?.reading.autoWebViewOnFallback) &&
+    Boolean(readerWebApi) &&
+    hasValidExternalUrl &&
+    !userPickedPure &&
+    !loading &&
+    Boolean(doc) &&
+    isVideoOrFailed
+  const [prevAutoOpenWeb, setPrevAutoOpenWeb] = useState(shouldAutoOpenWeb)
+  if (prevAutoOpenWeb !== shouldAutoOpenWeb) {
+    setPrevAutoOpenWeb(shouldAutoOpenWeb)
+    if (shouldAutoOpenWeb) setReaderMode('web')
+  }
 
   const measureWebBounds = useCallback(() => {
     const el = webHostRef.current

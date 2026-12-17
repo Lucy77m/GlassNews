@@ -174,7 +174,8 @@ function manageRssFeed(args: JsonRecord): ToolEnvelope {
     disabled.add(url)
   }
   sources.customRssUrls = nextUrls
-  sources.disabledCustomRssUrls = Array.from(disabled).filter((item) => nextUrls.includes(item))
+  const nextUrlSet = new Set(nextUrls)
+  sources.disabledCustomRssUrls = Array.from(disabled).filter((item) => nextUrlSet.has(item))
   void writeStoredSettings({ ...root, sources })
   return { ok: true, data: { action, url, customRssUrls: nextUrls, disabledCustomRssUrls: sources.disabledCustomRssUrls, enabled: !disabled.has(url) } }
 }

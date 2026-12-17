@@ -7,21 +7,7 @@ import { getPlatformAdapter } from '@/platform'
 import { getR20Bridge } from '@/platform/r20-bridge'
 import { useSettings } from '@/settings/store'
 import { findShortcutActionForEvent } from '@/lib/keymap'
-
-export interface CopilotOpenContext {
-  query?: string
-  selectionText?: string
-  scopeKind?: 'query' | 'selection' | 'topic' | 'article'
-  scopeEntityId?: string
-  scopeUrl?: string
-}
-
-export const COPILOT_OPEN_EVENT = 'gn:open-copilot'
-
-export function openCopilotDrawer(context: CopilotOpenContext = {}): void {
-  if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent<CopilotOpenContext>(COPILOT_OPEN_EVENT, { detail: context }))
-}
+import { COPILOT_OPEN_EVENT, type CopilotOpenContext } from './copilot-open'
 
 /**
  * 本地情报副驾驶抽屉：默认 Zero-AI 本地证据即时展示，可选 ByOK 证据绑定追问；

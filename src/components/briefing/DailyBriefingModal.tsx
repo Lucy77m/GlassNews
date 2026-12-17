@@ -226,17 +226,15 @@ export function DailyBriefingModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-4 py-6 backdrop-blur-[3px]"
-      onClick={onClose}
-      role="dialog"
+    <dialog open
+      className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] px-4 py-6 backdrop-blur-[3px]"
       aria-modal="true"
       aria-label={t('modals.todaySQuickFacts2')}
     >
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
       <div
         ref={panelRef}
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[calc(100vh-64px)] w-[min(860px,95vw)] flex-col overflow-hidden rounded-[var(--r-xl)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-xl"
+        className="relative flex max-h-[calc(100vh-64px)] w-[min(860px,95vw)] flex-col overflow-hidden rounded-[var(--r-xl)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-xl"
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] px-6 py-4">
@@ -388,8 +386,8 @@ export function DailyBriefingModal({
                   <section className="space-y-2">
                     <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyChanges')}</h2>
                     <ul className="space-y-1">
-                      {weekly.payload.changes.map((change, index) => (
-                        <li key={`${change.label}-${index}`} className="gn-caption rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink)]">{change.detail}</li>
+                      {weekly.payload.changes.map((change) => (
+                        <li key={`${change.label}-${change.detail}`} className="gn-caption rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink)]">{change.detail}</li>
                       ))}
                     </ul>
                   </section>
@@ -400,8 +398,8 @@ export function DailyBriefingModal({
                 </section>
                 <section className="space-y-1.5">
                   <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyCaveats')}</h2>
-                  {weekly.payload.caveats.map((caveat, index) => (
-                    <p key={index} className="gn-meta text-[var(--ink-muted)]">{caveat}</p>
+                  {weekly.payload.caveats.map((caveat) => (
+                    <p key={caveat} className="gn-meta text-[var(--ink-muted)]">{caveat}</p>
                   ))}
                 </section>
               </div>
@@ -616,6 +614,6 @@ export function DailyBriefingModal({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

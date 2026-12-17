@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, MessageSquarePlus, Trash2, X } from 'lucide-react'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
 import { HIGHLIGHT_COLOR_LABELS } from '@/lib/highlight-anchor'
-import { openCopilotDrawer } from '@/components/drawers/CopilotDrawer'
+import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import { useI18n } from '@/i18n/useI18n'
 
 const COLORS: HighlightColor[] = ['amber', 'pine', 'vermilion']

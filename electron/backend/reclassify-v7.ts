@@ -13,6 +13,7 @@ function host(url: unknown) {
 export function reclassifyV7(db: DatabaseSync) {
   if (db.prepare("SELECT 1 FROM schema_meta WHERE key='v7_reclassified'").get()) return
   const feeds = db.prepare('SELECT url,title FROM feeds WHERE title IS NOT NULL').all()
+  const feedByTitle = new Map(feeds.map((f) => [String(f.title), f]))
   const ranks = new Map<string, number>()
   const update = db.prepare('UPDATE sources SET source_label=?,source_rank=?,category=?,culture_tags_json=? WHERE id=?')
   for (const row of db.prepare('SELECT id,title,excerpt,url,platform,category,author_handle,source_rank,source_label FROM sources ORDER BY published_at DESC, rowid').all()) {
@@ -22,7 +23,7 @@ export function reclassifyV7(db: DatabaseSync) {
     if (row.platform === 'rss') {
       const domain = host(row.url)
       const matches = feeds.filter(f => domain && host(f.url) === domain)
-      const feed = feeds.find(f => f.title === row.author_handle) ?? (matches.length === 1 ? matches[0] : undefined)
+      const feed = feedByTitle.get(String(row.author_handle ?? '')) ?? (matches.length === 1 ? matches[0] : undefined)
       label ||= String(feed?.title || domain || 'RSS')
       const position = (ranks.get(label) ?? 0) + 1
       ranks.set(label, position)

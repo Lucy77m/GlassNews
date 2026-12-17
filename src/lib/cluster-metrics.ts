@@ -156,9 +156,10 @@ function sentimentDescriptor(score: number | null): string {
 
 function pickLeadQuote(stances: PlatformStance[], sources: SourceItem[]): QuoteSnapshot | null {
   const sorted = [...stances].sort((a, b) => b.heatShare - a.heatShare)
+  const sourceById = new Map(sources.map((item) => [item.id, item]))
   for (const stance of sorted) {
     for (const quote of stance.representativeQuotes) {
-      const source = sources.find((item) => item.id === quote.sourceId)
+      const source = sourceById.get(quote.sourceId)
       if (source && quote.text.trim() && /^https?:\/\//i.test(source.url)) {
         return { platform: stance.platform, text: quote.text, sourceId: source.id, url: source.url, stanceSummary: stance.stanceSummary }
       }

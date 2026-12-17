@@ -275,7 +275,7 @@ export function useSwarmRunner({
         void reload()
       }
     })
-  }, [clusterId, reload])
+  }, [clusterId, reload, t])
 
   const execute = useCallback(
     async (options: {
@@ -367,7 +367,7 @@ export function useSwarmRunner({
         }
       }
     },
-    [cluster, depth, reload, running, settings.byok.swarmTokenBudget, slot],
+    [cluster, depth, reload, running, settings.byok.swarmTokenBudget, slot, t],
   )
 
   const startBaseline = useCallback(async () => {
@@ -392,7 +392,7 @@ export function useSwarmRunner({
         depthOverride: parent.depth,
       })
     },
-    [execute, runs],
+    [execute, runs, t],
   )
 
   const abort = useCallback(async () => {
@@ -414,7 +414,7 @@ export function useSwarmRunner({
     pendingMetaRef.current = null
     setRunning(false)
     setStageLabel('')
-  }, [runs])
+  }, [runs, t])
 
   const selectRun = useCallback(
     (runId: string) => {
@@ -461,7 +461,7 @@ export function useSwarmRunner({
       setDetailDocs(next)
       await reload()
     },
-    [reload],
+    [reload, t],
   )
 
   const runsWithDocs = useMemo(

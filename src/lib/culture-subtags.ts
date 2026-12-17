@@ -34,5 +34,5 @@ export function resolveClusterCultureTags(cluster: TopicCluster): CultureSubTag[
 }
 
 export function filterCultureClustersBySubtag(clusters: TopicCluster[], tag: CultureSubTag | 'all') {
-  return tag === 'all' ? clusters : clusters.filter(c => resolveClusterCultureTags(c).includes(tag))
+  return tag === 'all' ? clusters : clusters.filter(c => new Set(resolveClusterCultureTags(c)).has(tag))
 }

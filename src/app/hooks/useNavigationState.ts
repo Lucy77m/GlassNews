@@ -8,7 +8,7 @@ import { normalizeCategoryFilter, normalizeViewId, type AiDeskTab, type ActiveCa
 import { getPlatformAdapter } from '@/platform'
 import { ALL_ADAPTER_CATALOG } from '@/settings/schema'
 import { updateSessionMemory, updateSettings, useDesktopSettings } from '@/settings/store'
-import type { LedgerQueueFilter } from '@/views/ledger/LedgerView'
+import type { LedgerQueueFilter } from '@/views/ledger/LedgerModel'
 import type { useShellOverlays } from './useShellOverlays'
 
 function resolveInitialView(s: ReturnType<typeof useDesktopSettings>['settings']): ViewId {
@@ -77,19 +77,19 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
   }, [baseCustomTopics, settings.automation])
   const activeCustomTopic = customTopics.find((rule) => rule.promotedToSidebar && customCategoryKey(rule.id) === selectedCategory)
   const domainFilter = isCustomCategoryKey(selectedCategory) && !activeCustomTopic ? 'all' : selectedCategory
-  useEffect(() => {
+  const [prevDomainFilterSync, setPrevDomainFilterSync] = useState({ selectedCategory, domainFilter })
+  if (prevDomainFilterSync.selectedCategory !== selectedCategory || prevDomainFilterSync.domainFilter !== domainFilter) {
+    setPrevDomainFilterSync({ selectedCategory, domainFilter })
     if (selectedCategory !== domainFilter) {
       setDomainFilter('all')
       updateSessionMemory({ lastCustomTopicId: undefined, lastDomain: 'all' })
     }
-  }, [selectedCategory, domainFilter])
+  }
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
-    resolveInitialCollapsed(settings),
-  )
-  const [rightRailCollapsed, setRightRailCollapsed] = useState(() =>
-    resolveInitialRightRailCollapsed(settings),
-  )
+  const [sidebarOverride, setSidebarOverride] = useState<boolean | null>(null)
+  const sidebarCollapsed = sidebarOverride ?? resolveInitialCollapsed(settings)
+  const [rightRailOverride, setRightRailOverride] = useState<boolean | null>(null)
+  const rightRailCollapsed = rightRailOverride ?? resolveInitialRightRailCollapsed(settings)
   const [focusMode, setFocusMode] = useState(false)
   const [selectedClusterId, setSelectedClusterId] = useState('')
   const [ledgerQueueFilter, setLedgerQueueFilter] = useState<LedgerQueueFilter>('all')
@@ -120,8 +120,6 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
     if (userInteractedRef.current) return
     setView(resolveInitialView(settings))
     setDomainFilter(resolveInitialCategory(settings))
-    setSidebarCollapsed(resolveInitialCollapsed(settings))
-    setRightRailCollapsed(resolveInitialRightRailCollapsed(settings))
   }, [hydrated, settings])
 
   const exitFocusMode = useCallback(() => {
@@ -129,11 +127,11 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
     focusSnapshotRef.current = null
     setFocusMode(false)
     if (snap) {
-      setSidebarCollapsed(snap.sidebar)
-      setRightRailCollapsed(snap.rightRail)
+      setSidebarOverride(snap.sidebar)
+      setRightRailOverride(snap.rightRail)
     } else {
-      setSidebarCollapsed(false)
-      setRightRailCollapsed(false)
+      setSidebarOverride(false)
+      setRightRailOverride(false)
     }
   }, [])
 
@@ -148,8 +146,8 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
         rightRail: rightRailCollapsed,
       }
       setFocusMode(true)
-      setSidebarCollapsed(true)
-      setRightRailCollapsed(true)
+      setSidebarOverride(true)
+      setRightRailOverride(true)
     }
   }, [exitFocusMode, focusMode, rightRailCollapsed, setSettingsOpen, sidebarCollapsed])
 
@@ -189,7 +187,7 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
       focusSnapshotRef.current = null
       setFocusMode(false)
     }
-    setRightRailCollapsed(next)
+    setRightRailOverride(next)
     updateSessionMemory({ lastRightRailCollapsed: next })
   }, [focusMode, rightRailCollapsed])
 
@@ -200,7 +198,7 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
       focusSnapshotRef.current = null
       setFocusMode(false)
     }
-    setSidebarCollapsed(next)
+    setSidebarOverride(next)
     updateSessionMemory({ lastSidebarCollapsed: next })
   }, [focusMode, sidebarCollapsed])
 
@@ -211,7 +209,7 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
       setFocusMode(false)
     }
     if (rightRailCollapsed) {
-      setRightRailCollapsed(false)
+      setRightRailOverride(false)
       updateSessionMemory({ lastRightRailCollapsed: false })
     }
   }

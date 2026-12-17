@@ -85,10 +85,10 @@ export function RankSparklinePopover({ points, className, width = 180, height = 
         </svg>
       </button>
       {open && (
-        <span
-          role="dialog"
+        <dialog
+          open
           aria-label={t('r20.sparkline.popoverLabel')}
-          className="absolute right-0 top-full z-40 mt-1 block w-[220px] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] p-2 shadow-[var(--shadow-popover)]"
+          className="absolute right-0 top-full z-40 mt-1 m-0 block w-[220px] max-w-none rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] p-2 shadow-[var(--shadow-popover)]"
         >
           <span className="gn-meta mb-1 block font-semibold text-[var(--ink-muted)]">
             {t('r20.sparkline.popoverLabel')}
@@ -104,7 +104,7 @@ export function RankSparklinePopover({ points, className, width = 180, height = 
             />
             <circle cx={last.x} cy={last.y} r="2.4" fill="var(--accent)" />
           </svg>
-        </span>
+        </dialog>
       )}
     </span>
   )

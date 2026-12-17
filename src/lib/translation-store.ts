@@ -199,7 +199,7 @@ export function useTranslationDisplayMode(settings?: SettingsV1): TranslationDis
 
 export function useTranslationKeySnapshot(text: string, settings?: SettingsV1, allowSample = true, observeStatus = true, cacheScope?: string) {
   const key = useMemo(() => settings ? computeKeyForSettings(text, settings, cacheScope) : '', [
-    text, settings?.translation.targetLang, settings?.translation.style, settings?.translation.customGlossary, cacheScope,
+    text, settings, cacheScope,
   ])
   const subscribe = useCallback((listener: () => void) => key ? subscribeKeys([key], listener) : () => {}, [key])
   const cached = useSyncExternalStore(subscribe, () => state.cache.entries[key])

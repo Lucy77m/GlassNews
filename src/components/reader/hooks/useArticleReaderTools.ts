@@ -71,7 +71,7 @@ export function useArticleReaderTools({
     if (!findOpen || findMatches.length === 0) return
     const activeMark = bodyScrollRef.current?.querySelector<HTMLElement>('[data-find-active="true"]')
     activeMark?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [findOpen, findMatches.length, safeFindActiveIndex])
+  }, [findOpen, findMatches.length, safeFindActiveIndex, bodyScrollRef])
   const handleImageResolved = useCallback((item: LightboxImageItem) => {
     const key = item.originalUrl || item.src
     setResolvedImages((prev) => {
@@ -88,7 +88,7 @@ export function useArticleReaderTools({
   const handleJumpToc = useCallback((item: ArticleTocItem) => {
     const target = bodyScrollRef.current?.querySelector<HTMLElement>(`#${item.id}`)
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [])
+  }, [bodyScrollRef])
   return {
     readerMenuOpen, setReaderMenuOpen, tocOpen, setTocOpen, findOpen, setFindOpen, findQuery,
     setFindQuery, setFindActiveIndex, lightboxIndex, closeLightbox, resolvedImages, tocItems,

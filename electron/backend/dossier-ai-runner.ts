@@ -308,18 +308,26 @@ export function sanitizeAiOutlinePayload(
         : []
 
       const citedSourceIds: string[] = []
+      const citedSourceIdSet = new Set<string>()
       for (const id of rawCitedSources) {
         if (validSourceMap.has(id)) {
-          if (!citedSourceIds.includes(id)) citedSourceIds.push(id)
+          if (!citedSourceIdSet.has(id)) {
+            citedSourceIdSet.add(id)
+            citedSourceIds.push(id)
+          }
         } else {
           strippedHallucinatedIds.push(id)
         }
       }
 
       const citedHighlightIds: string[] = []
+      const citedHighlightIdSet = new Set<string>()
       for (const id of rawCitedHighlights) {
         if (validHighlightIds.has(id)) {
-          if (!citedHighlightIds.includes(id)) citedHighlightIds.push(id)
+          if (!citedHighlightIdSet.has(id)) {
+            citedHighlightIdSet.add(id)
+            citedHighlightIds.push(id)
+          }
         } else {
           strippedHallucinatedIds.push(id)
         }

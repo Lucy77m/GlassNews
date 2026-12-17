@@ -130,6 +130,7 @@ export function parseSwarmSeed(
     })
   }
 
+  const cohortByName = new Map(cohorts.map((cohort) => [cohort.name, cohort]))
   const posts: SwarmCohortSnapshot['syntheticPosts'] = []
   for (const [index, row] of (Array.isArray(record.posts) ? record.posts : []).slice(0, 5).entries()) {
     const item = asRecord(row)
@@ -138,7 +139,7 @@ export function parseSwarmSeed(
     if (!content) continue
     const cohortName = text(item.cohortName)
     const matched =
-      cohorts.find((cohort) => cohort.name === cohortName) ?? cohorts[index % cohorts.length]
+      cohortByName.get(cohortName) ?? cohorts[index % cohorts.length]
     posts.push({
       id: `seed-post-${index + 1}`,
       personaId: `seed-persona-${index + 1}`,
@@ -252,6 +253,7 @@ export function parseSwarmStep(
     }))
     .sort((a, b) => a.id.localeCompare(b.id))
 
+  const cohortById = new Map(cohorts.map((cohort) => [cohort.id, cohort]))
   const posts: SwarmCohortSnapshot['syntheticPosts'] = []
   for (const [index, row] of (Array.isArray(record.posts) ? record.posts : []).slice(0, 5).entries()) {
     const item = asRecord(row)
@@ -261,7 +263,7 @@ export function parseSwarmStep(
     const cohortId = text(item.cohortId)
     if (cohorts.length === 0) continue
     const matched =
-      cohorts.find((cohort) => cohort.id === cohortId) ?? cohorts[index % cohorts.length]
+      cohortById.get(cohortId) ?? cohorts[index % cohorts.length]
     posts.push({
       id: `step-${context.stepHour}-post-${index + 1}`,
       personaId: `step-${context.stepHour}-persona-${index + 1}`,

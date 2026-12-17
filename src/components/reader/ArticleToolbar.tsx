@@ -11,7 +11,7 @@ import { getPlatformAdapter } from '@/platform'
 import { startArticleListening } from '@/lib/audio-queues'
 import { PodcastListenButton } from '@/components/audio/PodcastListenButton'
 import { getR21Bridge } from '@/platform/r21-bridge'
-import { openCopilotDrawer } from '@/components/drawers/CopilotDrawer'
+import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { ArticleReaderPaneProps } from './ArticleReaderPane'
 import type { useArticleDocument } from './hooks/useArticleDocument'
@@ -343,9 +343,11 @@ export function ArticleToolbar({
               >{t('modals.writeToLocalNoteLibrary')}</button>
               {inWebMode && readerWebApi && (
                 <button type="button" disabled={clearingWebSession} onClick={() => {
-                  void clearWebSession().then((ok) => onToast?.(
-                    ok ? t('common.theEmbeddedWebLoginSession') : t('common.failedToClearEmbeddedWeb'),
-                  ))
+                  void clearWebSession()
+                    .then((ok) => onToast?.(
+                      ok ? t('common.theEmbeddedWebLoginSession') : t('common.failedToClearEmbeddedWeb'),
+                    ))
+                    .catch(() => onToast?.(t('common.failedToClearEmbeddedWeb')))
                 }}>{t('common.cleanLoginSession')}</button>
               )}
               {hasValidExternalUrl && <button type="button" onClick={() => void openExternalUrl(activeSource.url)}>{t('common.openOriginalTextInBrowser')}</button>}

@@ -28,14 +28,17 @@ export function ImageLightbox({
     Math.min(Math.max(0, initialIndex), Math.max(0, images.length - 1)),
   )
   const [zoom, setZoom] = useState(1)
-  const dialogRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
-  useDialogFocus(dialogRef, onClose, !exiting)
-
-  useEffect(() => {
+  const resetKey = `${initialIndex}:${images.length}`
+  const [prevResetKey, setPrevResetKey] = useState(resetKey)
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey)
     setIndex(Math.min(Math.max(0, initialIndex), Math.max(0, images.length - 1)))
     setZoom(1)
-  }, [initialIndex, images.length])
+  }
+
+  useDialogFocus(dialogRef, onClose, !exiting)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -66,18 +69,16 @@ export function ImageLightbox({
   if (!current) return null
 
   return (
-    <div
+    <dialog
+      open
       ref={dialogRef}
-      role="dialog"
       aria-modal="true"
       aria-label={t('common.imageLightboxViewer')}
       data-image-lightbox=""
-      className="gn-lightbox-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
-      }}
+      className="gn-lightbox-backdrop m-0 h-full w-full max-h-none max-w-none border-0"
     >
-      <div className="gn-lightbox-shell">
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
+      <div className="gn-lightbox-shell relative">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-2.5">
           <div className="gn-caption min-w-0 truncate font-medium text-[var(--ink)]">
             {current.alt || t('common.picturesAccompanyingTheText')}
@@ -177,6 +178,6 @@ export function ImageLightbox({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

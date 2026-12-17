@@ -30,6 +30,12 @@ type ReaderProps = {
   onTrack: (track: GitHubTrack | null, name: string) => void
 }
 
+function articleBlockKey(block: ArticleBlock): string {
+  if (block.type === 'image') return `image:${block.proxyUrl}`
+  if (block.type === 'list') return `list:${block.items.join('|')}`
+  return `${block.type}:${block.text}`
+}
+
 function ReaderText({ text, bilingual, settings }: { text: string; bilingual: boolean; settings: DesktopSettingsV1 }) {
   const { entry } = useTranslationKeySnapshot(text, settings, false, false, README_CACHE_SCOPE)
   return <>{text}{bilingual && entry?.engineTier === 'free' &&
@@ -70,7 +76,7 @@ function ReadmeBlock({
     case 'list': {
       const List = block.ordered ? 'ol' : 'ul'
       return <List data-block-index={blockIndex} className={'my-3 space-y-1 pl-6 ' + (block.ordered ? 'list-decimal' : 'list-disc')}>
-        {block.items.map((text, index) => <li key={index}>{read(text)}</li>)}
+        {block.items.map((text) => <li key={text}>{read(text)}</li>)}
       </List>
     }
     case 'image':
@@ -156,11 +162,13 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   const activeBrief = brief ?? readme?.data?.brief
   const tocItems = useMemo(() => extractArticleToc(readme?.data?.blocks ?? []), [readme?.data?.blocks])
 
-  useEffect(() => {
+  const [prevRepoName, setPrevRepoName] = useState(repo.name)
+  if (prevRepoName !== repo.name) {
+    setPrevRepoName(repo.name)
     setTocOpen(false)
     setLightboxImageKey(null)
     setResolvedImages([])
-  }, [repo.name])
+  }
 
   const handleImageResolved = useCallback((item: LightboxImageItem) => {
     const key = item.originalUrl || item.src
@@ -361,7 +369,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
               </p>}
               {readme?.data?.blocks.map((block, index) => (
                 <ReadmeBlock
-                  key={index}
+                  key={articleBlockKey(block)}
                   block={block}
                   blockIndex={index}
                   bilingual={bilingual}

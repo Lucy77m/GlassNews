@@ -51,8 +51,8 @@ function conditionChecks(conditions: AutomationRuleConditions, cluster: TopicClu
     checks.push(cluster.temperatureGapScore >= conditions.minTempGap)
   }
   if (conditions.lifecycleStates.length > 0) {
-    const badges = cluster.lifecycleBadges ?? []
-    checks.push(conditions.lifecycleStates.some((state) => badges.includes(state)))
+    const badges = new Set(cluster.lifecycleBadges ?? [])
+    checks.push(conditions.lifecycleStates.some((state) => badges.has(state)))
   }
   return checks
 }

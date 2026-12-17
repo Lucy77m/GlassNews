@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { VisibleRange } from '@/components/common/VirtualList'
+import type { VisibleRange } from '@/components/common/virtual-list-model'
 import type { TranslationUnitInput } from '@/contracts/translation'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { decodeDisplayEntities } from './editorial-display'

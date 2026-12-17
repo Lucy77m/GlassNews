@@ -69,6 +69,10 @@
     "electron/ipc/r9-inputs.ts",
     "electron/background-sync.ts",
     "electron/ipc/r21-ecosystem-ipc.ts",
-    "electron/schedule-runtime.ts"
+    "electron/schedule-runtime.ts",
+    "electron/backup-types.ts",
+    "electron/backup-sanitize.ts",
+    "electron/backup-export.ts",
+    "electron/backup-import.ts"
   ]
 }

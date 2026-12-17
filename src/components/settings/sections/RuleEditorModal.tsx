@@ -51,9 +51,9 @@ export function RuleEditorModal({
   const [name, setName] = useState(rule.name)
   const [enabled, setEnabled] = useState(rule.enabled)
   const [matchMode, setMatchMode] = useState<'all' | 'any'>(initialConditions.matchMode)
-  const [keywords, setKeywords] = useState(initialConditions.keywords.join('，'))
-  const [excludeKeywords, setExcludeKeywords] = useState(initialConditions.excludeKeywords.join('，'))
-  const [platforms, setPlatforms] = useState(initialConditions.platforms.join('，'))
+  const [keywords, setKeywords] = useState(() => initialConditions.keywords.join('，'))
+  const [excludeKeywords, setExcludeKeywords] = useState(() => initialConditions.excludeKeywords.join('，'))
+  const [platforms, setPlatforms] = useState(() => initialConditions.platforms.join('，'))
   const [categories, setCategories] = useState<Array<Exclude<TopicCategory, 'all'>>>(initialConditions.categories)
   const [lifecycleStates, setLifecycleStates] = useState<LifecycleBadge[]>(initialConditions.lifecycleStates)
   const [minHeatIndex, setMinHeatIndex] = useState(initialConditions.minHeatIndex == null ? '' : String(initialConditions.minHeatIndex))
@@ -100,9 +100,12 @@ export function RuleEditorModal({
     onSave({ ...rule, name: trimmed, enabled, conditions, actions, updatedAt: new Date().toISOString() })
   }
 
+  const webhookChannelIdSet = new Set(actions.webhookChannelIds)
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" role="dialog" aria-modal="true" aria-label={t('settings.ruleEditor')}>
-      <div className="gn-scroll-fade max-h-[86vh] w-full max-w-[640px] overflow-y-auto rounded-[18px] border border-[var(--rule)] bg-[var(--surface)] p-5 shadow-[var(--shadow-popover)]">
+    <dialog open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-black/35 p-4" aria-modal="true" aria-label={t('settings.ruleEditor')}>
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
+      <div className="gn-scroll-fade relative max-h-[86vh] w-full max-w-[640px] overflow-y-auto rounded-[18px] border border-[var(--rule)] bg-[var(--surface)] p-5 shadow-[var(--shadow-popover)]">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
             {isNew ? t('settings.createANewAutomationRule') : t('settings.editAutomationRules')}
@@ -121,7 +124,7 @@ export function RuleEditorModal({
               <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />{' '}{t('settings.enableRules')}</label>
             <div className="gn-caption flex items-center gap-2">
               <span className="text-[var(--ink-muted)]">{t('settings.conditionCombination')}</span>
-              <select value={matchMode} onChange={(event) => setMatchMode(event.target.value === 'any' ? 'any' : 'all')}
+              <select value={matchMode} aria-label={t('settings.conditionCombination')} onChange={(event) => setMatchMode(event.target.value === 'any' ? 'any' : 'all')}
                 className="rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1 text-[var(--ink)]">
                 <option value="all">{t('settings.allSatisfiedAnd')}</option>
                 <option value="any">{t('settings.eitherOneSatisfiesOr')}</option>
@@ -208,7 +211,7 @@ export function RuleEditorModal({
                 <div className="mt-1 flex flex-wrap gap-2">
                   {channels.map((channel) => (
                     <label key={channel.id} className="gn-meta flex items-center gap-1 text-[var(--ink)]">
-                      <input type="checkbox" checked={actions.webhookChannelIds.includes(channel.id)}
+                      <input type="checkbox" checked={webhookChannelIdSet.has(channel.id)}
                         onChange={() => toggleChannelId(channel.id)} />
                       {channel.name}
                     </label>
@@ -224,6 +227,6 @@ export function RuleEditorModal({
           <EditorialButton variant="primary" size="sm" onClick={submit} disabled={!name.trim()}>{t('settings.saveRule')}</EditorialButton>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

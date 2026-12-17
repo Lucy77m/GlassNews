@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink, Send } from 'lucide-react'
-import {
-  DuePresetPicker,
-  defaultCustomDueLocalValue,
-  resolveDueAt,
-  isDuePresetValid,
-} from '@/components/common/DuePresetPicker'
+import { DuePresetPicker } from '@/components/common/DuePresetPicker'
+import { defaultCustomDueLocalValue, resolveDueAt, isDuePresetValid } from '@/lib/due-preset'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
 import { RailColumn } from '@/components/common/RailColumn'
@@ -48,12 +44,16 @@ type DebateViewProps = {
 type RightPanelTab = 'verdict' | 'anchors'
 
 function renderCitations(text: string, sources: TopicCluster['sources'], onJumpSource: (id: string) => void) {
-  return text.split(/(\[src_[\w-]+\])/g).map((part, index) => {
-    if (index % 2 === 0) return part
+  const seen = new Map<string, number>()
+  return text.split(/(\[src_[\w-]+\])/g).map((part) => {
+    if (!/^\[src_[\w-]+\]$/.test(part)) return part
     const id = part.slice(1, -1)
     const label = formatCitationLabel(id, sources)
-    return label === '[S#]' ? label : (
-      <button key={index} type="button" data-source-id={id}
+    if (label === '[S#]') return label
+    const occurrence = seen.get(id) ?? 0
+    seen.set(id, occurrence + 1)
+    return (
+      <button key={`${id}-${occurrence}`} type="button" data-source-id={id}
         onClick={() => onJumpSource(id)} className="gn-meta text-[var(--accent)] hover:underline">{label}</button>
     )
   })
@@ -123,10 +123,12 @@ function DebateContent({
   const anchorRefs = useRef<Record<string, HTMLElement | null>>({})
   const capsuleOptionRefs = useRef<Array<HTMLButtonElement | null>>([])
 
-  useEffect(() => {
+  const [prevClusterId, setPrevClusterId] = useState(cluster.id)
+  if (prevClusterId !== cluster.id) {
+    setPrevClusterId(cluster.id)
     setSelectedCapsuleIdx(0)
     setHighlightedSourceId(null)
-  }, [cluster.id])
+  }
 
   if (clusters.length === 0) {
     return (

@@ -53,11 +53,13 @@ export function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSy
     const disabledPackSources = Array.isArray(sources.disabledPackSources)
       ? sources.disabledPackSources.filter((id): id is string => typeof id === 'string')
       : []
+    const enabledAdapterIdSet = new Set(enabledAdapterIds)
     for (const pack of SOURCE_PACKS) {
       if (enabledPacks[pack.id] !== true) continue
       for (const adapter of pack.adapters) {
         if (isPackSourceDisabled(disabledPackSources, adapter.id)) continue
-        if (!enabledAdapterIds.includes(adapter.id)) {
+        if (!enabledAdapterIdSet.has(adapter.id)) {
+          enabledAdapterIdSet.add(adapter.id)
           enabledAdapterIds.push(adapter.id)
         }
       }

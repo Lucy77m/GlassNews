@@ -71,10 +71,10 @@ export function FeedDiscoveryButton({
       </EditorialButton>
 
       {open && (
-        <div
-          role="dialog"
+        <dialog
+          open
           aria-label={t('r18.discovery.dialogTitle')}
-          className="absolute top-full right-0 z-30 mt-1.5 w-80 rounded-[var(--r-md)] border border-[var(--rule-strong)] bg-[var(--sheet)] p-3 shadow-lg"
+          className="absolute top-full right-0 z-30 mt-1.5 m-0 w-80 max-w-none rounded-[var(--r-md)] border border-[var(--rule-strong)] bg-[var(--sheet)] p-3 shadow-lg"
         >
           <div className="flex items-center justify-between gap-2 pb-2">
             <span className="gn-caption font-semibold text-[var(--ink)]">{t('r18.discovery.dialogTitle')}</span>
@@ -114,7 +114,7 @@ export function FeedDiscoveryButton({
               })}
             </ul>
           )}
-        </div>
+        </dialog>
       )}
     </div>
   )

@@ -47,15 +47,25 @@ export function BilingualText({
   
   const { entry, pending, error, mode } = useTranslationKeySnapshot(text, settings)
   const original = decodeDisplayEntities(text)
-  const [revealOriginalInline, setRevealOriginalInline] = useState(false)
-  const [revealTranslationInline, setRevealTranslationInline] = useState(false)
+  const [revealState, setRevealState] = useState<{ mode: string; original: boolean; translation: boolean }>({
+    mode,
+    original: false,
+    translation: false,
+  })
+  const revealOriginalInline = revealState.mode === mode && revealState.original
+  const revealTranslationInline = revealState.mode === mode && revealState.translation
+  const setRevealOriginalInline = (updater: boolean | ((prev: boolean) => boolean)) =>
+    setRevealState((prev) => {
+      const current = prev.mode === mode ? prev.original : false
+      return { mode, original: typeof updater === 'function' ? updater(current) : updater, translation: prev.mode === mode ? prev.translation : false }
+    })
+  const setRevealTranslationInline = (updater: boolean | ((prev: boolean) => boolean)) =>
+    setRevealState((prev) => {
+      const current = prev.mode === mode ? prev.translation : false
+      return { mode, original: prev.mode === mode ? prev.original : false, translation: typeof updater === 'function' ? updater(current) : updater }
+    })
   const controllerRef = useRef<AbortController | null>(null)
   useEffect(() => () => controllerRef.current?.abort(), [text, settings.translation, settings.byok])
-
-  useEffect(() => {
-    setRevealOriginalInline(false)
-    setRevealTranslationInline(false)
-  }, [mode])
 
   const translatable = needsTranslation(original, settings.translation.targetLang)
   const formattedOriginal = quoteWrap ? `“${original}”` : original

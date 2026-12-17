@@ -85,7 +85,9 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   const { t } = useI18n()
   
   const [menu, setMenu] = useState<{ anchor: ContextAnchor; actions: ContextAction[] } | null>(null)
-  const [expanded, setExpanded] = useState(false)
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null)
+  const expanded = expandedCategory === category
+  const toggleExpanded = () => setExpandedCategory((prev) => (prev === category ? null : category))
   const [scrollState, setScrollState] = useState<SubfilterScrollState>(EMPTY_SCROLL_STATE)
   const [thumb, setThumb] = useState<SubfilterThumbGeometry>(EMPTY_THUMB)
   const [scrollLeftPx, setScrollLeftPx] = useState(0)
@@ -137,9 +139,6 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
     setThumb((prev) => (sameThumb(prev, geometry) ? prev : geometry))
   }, [])
 
-  // 切换分类回到单行，避免上一类的展开态在另一类里空撑高度。
-  useEffect(() => { setExpanded(false) }, [category])
-
   // 监听器只挂一次：scroll / resize / ResizeObserver 都走 rAF 合并的 measure。
   useEffect(() => {
     const scroller = scrollerRef.current
@@ -173,11 +172,14 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   }, [measure, expanded, items, topics, hidden, category, scrollState.hasOverflow])
 
   // 展开多行后滑轨与箭头让位，这里同步收起几何态。
-  useEffect(() => {
-    if (!expanded) return
-    setThumb(EMPTY_THUMB)
-    setScrollState((prev) => (prev.hasOverflow ? { ...prev, hasOverflow: false, canScrollLeft: false, canScrollRight: false } : prev))
-  }, [expanded])
+  const [prevExpanded, setPrevExpanded] = useState(expanded)
+  if (prevExpanded !== expanded) {
+    setPrevExpanded(expanded)
+    if (expanded) {
+      setThumb(EMPTY_THUMB)
+      setScrollState((prev) => (prev.hasOverflow ? { ...prev, hasOverflow: false, canScrollLeft: false, canScrollRight: false } : prev))
+    }
+  }
 
   // 竖向滚轮转横向：React 的 onWheel 在根节点是 passive，改用原生监听才能 preventDefault。
   useEffect(() => {
@@ -396,7 +398,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
           <button type="button" aria-expanded={expanded} title={expanded ? t('common.collapseToSingleLine') : t('common.expandAllTabs')}
             aria-label={expanded ? t('common.collapseToSingleLine') : t('common.expandAllTabs')}
             className={cn('gn-subfilter-arrow', expanded && 'text-[var(--accent)]')}
-            onClick={() => setExpanded((prev) => !prev)}>
+            onClick={toggleExpanded}>
             {expanded ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
           </button>
         )}

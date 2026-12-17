@@ -186,6 +186,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     [
       refreshBackendState,
       settings.sources,
+      t,
     ],
   )
 
@@ -204,7 +205,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         void syncAllSources({ networkModeOverride:'cn-direct' })
       }
     },
-    [settings.sources.networkMode, syncAllSources],
+    [settings.sources.networkMode, syncAllSources, t],
   )
 
   const syncSingleAdapter = useCallback(
@@ -226,7 +227,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         setSyncingAdapterId(null)
       }
     },
-    [refreshBackendState, syncingAdapterId],
+    [refreshBackendState, syncingAdapterId, t],
   )
 
   const refreshChannel = useCallback(async (entry: ChannelEntry) => {
@@ -252,7 +253,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     } finally {
       setSyncingChannelKey(null)
     }
-  }, [refreshBackendState, syncSingleAdapter, syncingChannelKey])
+  }, [refreshBackendState, syncSingleAdapter, syncingChannelKey, t])
 
   const syncConfiguredFeeds = useCallback(async () => {
     const urls = enabledUrls(settings.sources)
@@ -279,7 +280,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       setBackendSyncing(false)
       backendRefreshInFlightRef.current = false
     }
-  }, [refreshBackendState, settings.sources])
+  }, [refreshBackendState, settings.sources, t])
 
   useEffect(() => {
     syncAllSourcesRef.current = syncAllSources
@@ -318,7 +319,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     return () => {
       active = false
     }
-  }, [commitClusters, isCaptureWindow, settings.sources.networkMode])
+  }, [commitClusters, isCaptureWindow, settings.sources.networkMode, t])
 
   useEffect(() => {
     const adapter = getPlatformAdapter()
@@ -346,7 +347,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       if (active) showToast(t('common.subscriptionReadFailedLastList'))
     })
     return () => { active = false }
-  }, [view, adapterStatuses,isCaptureWindow])
+  }, [view, adapterStatuses, isCaptureWindow, t])
 
   return {
     directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses,

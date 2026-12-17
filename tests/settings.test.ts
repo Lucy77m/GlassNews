@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { hasSectionModifications } from '@/lib/byok-helpers'
@@ -50,7 +50,14 @@ describe('GlassNews settings schema, safety, and invariants', () => {
       'src/components/settings/sections/ByokSection.tsx',
       'src/mobile/views/MobileSettingsTab.tsx',
     ]) {
-      const source = readFileSync(resolve(root, file), 'utf8')
+      const source = file.endsWith('ByokSection.tsx')
+        ? [
+            readFileSync(resolve(root, file), 'utf8'),
+            ...readdirSync(resolve(root, 'src/components/settings/sections/byok')).map((name) =>
+              readFileSync(resolve(root, 'src/components/settings/sections/byok', name), 'utf8'),
+            ),
+          ].join('\n')
+        : readFileSync(resolve(root, file), 'utf8')
       // The old destructive pattern wrote each keystroke straight into settings,
       // and sanitizeProviders dropped any provider whose baseUrl was mid-edit.
       expect(source).not.toMatch(/onChange=\{\(e\) => patchProvider\([^)]*baseUrl/)

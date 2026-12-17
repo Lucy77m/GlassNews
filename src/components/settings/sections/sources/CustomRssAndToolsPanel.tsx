@@ -10,7 +10,8 @@ import { updateSettings } from '@/settings/store'
 import { SegmentedControl } from '../../controls/SegmentedControl'
 import { SettingRow } from '../../SettingRow'
 import { ReclusterButton } from './ReclusterButton'
-import { SourceHealthDetails, sourceUrlKey } from './SourceHealthCheckupPanel'
+import { SourceHealthDetails } from './SourceHealthCheckupPanel'
+import { sourceUrlKey } from '@/lib/source-url-key'
 import { EditorialToggle } from '../../controls/EditorialToggle'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -235,6 +236,8 @@ export function CustomRssAndToolsPanel({
       },
     }))
   }
+
+  const disabledCustomRssUrlSet = new Set(s.disabledCustomRssUrls)
 
   return (
     <>
@@ -603,7 +606,7 @@ export function CustomRssAndToolsPanel({
                     <EditorialButton variant="ghost" size="sm" disabled={probing}
                       aria-label={t('settings.speedTest') + url} onClick={() => onProbe(url)}>{t('settings.speedTest2')}</EditorialButton>
                   )}
-                  <EditorialToggle ariaLabel={t('settings.enableSubscription') + url} checked={!s.disabledCustomRssUrls.includes(url)}
+                  <EditorialToggle ariaLabel={t('settings.enableSubscription') + url} checked={!disabledCustomRssUrlSet.has(url)}
                     onChange={(enabled) => updateSettings((current) => ({
                       ...current,
                       sources: {

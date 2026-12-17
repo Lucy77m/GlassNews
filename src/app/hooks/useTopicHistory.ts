@@ -51,7 +51,7 @@ export function useTopicHistory(
     return () => {
       active = false
     }
-  }, [id, watchlist, watchedIdsKey, syncRevision])
+  }, [id, watchlist, watchedIdsKey, syncRevision, t])
 
   return { backendSnapshots, backendChanges }
 }

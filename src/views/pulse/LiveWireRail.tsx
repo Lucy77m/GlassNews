@@ -1,6 +1,7 @@
 import { GlassTabs } from '@/components/liquid-glass'
-import { memo, useRef, useState } from 'react'
-import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT, VirtualList } from '@/components/common/VirtualList'
+import { memo, useCallback, useRef, useState } from 'react'
+import { VirtualList } from '@/components/common/VirtualList'
+import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
 import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ListTitleText } from '@/components/common/BilingualText'
@@ -96,7 +97,7 @@ export const LiveWireRail = memo(function LiveWireRail({
       },
     }))
   }
-  const hideSimilarTopic = (topicId: string) => {
+  const hideSimilarTopic = useCallback((topicId: string) => {
     updateSettings((prev) => {
       const current = prev.reading.hiddenTopicIds ?? []
       if (current.includes(topicId)) return prev
@@ -108,7 +109,7 @@ export const LiveWireRail = memo(function LiveWireRail({
         },
       }
     })
-  }
+  }, [])
   const loadMoreFooter = hasMoreClusters && onLoadMoreClusters ? (
     <button
       type="button"
@@ -123,6 +124,17 @@ export const LiveWireRail = memo(function LiveWireRail({
       {loadingMore ? t('pulse.loadingMoreTopics') : t('pulse.loadMoreTopics')}
     </button>
   ) : undefined
+  const renderLiveWireRow = useCallback((cluster: TopicCluster, index: number) => (
+    <LiveWireRow cluster={cluster} index={index} settings={settings}
+      active={cluster.id === selectedClusterId} tracking={trackings[cluster.id]}
+      unread={unreadCountByTopic[cluster.id] ?? 0} onToggleWatch={onToggleWatch}
+      onSelectCluster={onSelectCluster}
+      onOpenInNewTab={onOpenClusterInNewTab}
+      onHideTopic={hideSimilarTopic}
+      read={isClusterRead ? isClusterRead(cluster) : false}
+      onToggleRead={onToggleClusterRead} />
+  ), [settings, selectedClusterId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideSimilarTopic, isClusterRead, onToggleClusterRead])
+
   return (
     <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter} header={
       <div className="flex w-full min-w-0 flex-col gap-1.5">
@@ -235,16 +247,7 @@ export const LiveWireRail = memo(function LiveWireRail({
       <VirtualList items={visibleClusters} getKey={getKey} scrollRef={scrollRef}
         estimateItemHeight={RAIL_ROW_HEIGHT} enabled={!collapsed} onVisibleRangeChange={setRange}
         selectedIndex={visibleClusters.findIndex((item) => item.id === selectedClusterId)}
-        renderRow={(cluster, index) => (
-          <LiveWireRow cluster={cluster} index={index} settings={settings}
-            active={cluster.id === selectedClusterId} tracking={trackings[cluster.id]}
-            unread={unreadCountByTopic[cluster.id] ?? 0} onToggleWatch={onToggleWatch}
-            onSelectCluster={onSelectCluster}
-            onOpenInNewTab={onOpenClusterInNewTab}
-            onHideTopic={hideSimilarTopic}
-            read={isClusterRead ? isClusterRead(cluster) : false}
-            onToggleRead={onToggleClusterRead} />
-        )}
+        renderRow={renderLiveWireRow}
       />
     </RailColumn>
   )

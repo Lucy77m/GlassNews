@@ -1,0 +1,85 @@
+import { Copy, Trash2 } from 'lucide-react'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import type { DesktopDiagnosticsMeta } from '@/env'
+import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
+import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
+import type { PlatformStorageBackend } from '@/platform'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
+import { SettingRow } from '../../SettingRow'
+
+export function DiagnosticsInfoSection({
+  settings,
+  meta,
+  probe,
+  storageBackend,
+  onToast,
+}: {
+  settings: SettingsV1
+  meta: DesktopDiagnosticsMeta | null
+  probe: LiquidGlassProbe | null
+  storageBackend: PlatformStorageBackend
+  onToast: (message: string) => void
+}) {
+  const { t } = useI18n()
+  const translationState = useTranslationState()
+  const cachedTranslationCount = Object.keys(translationState.cache.entries).length
+
+  const handleCopyDiagnostics = async () => {
+    const report = {
+      app: 'GlassNews',
+      version: meta?.appVersion ?? '0.1.0',
+      license: 'MIT',
+      storageBackend,
+      safeStorageAvailable: meta?.safeStorageAvailable ?? false,
+      electron: meta?.electronVersion ?? 'browser-preview',
+      chrome: meta?.chromeVersion ?? navigator.userAgent,
+      platform: meta?.platform ?? navigator.platform,
+      liquidGlass: probe ?? 'unavailable',
+      typography: {
+        fontScale: settings.appearance.fontScale,
+        density: settings.appearance.density,
+        motion: settings.motion.mode,
+      },
+    }
+    await navigator.clipboard?.writeText(JSON.stringify(report, null, 2))
+    onToast(t('settings.diagnosticInformationCopiedToClipboard'))
+  }
+
+  return (
+      <section aria-label={t('settings.operatingEnvironmentAndDiagnostics')}>
+        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.operatingEnvironmentAndDiagnostics')}</h2>
+
+        <SettingRow
+          label={t('settings.glassnewsVMitOpenSource', { v0: meta?.appVersion ?? '0.1.0' })}
+          description={t('settings.storageMethod', { v0: storageBackend === 'electron-ipc'
+              ? t('settings.nativeConfigurationIsEnabled', { v0: meta?.safeStorageAvailable ? t('settings.systemKeychainEncryptionAvailable') : t('settings.systemKeychainEncryptionIsNot') })
+              : t('settings.browserPreviewStorage') })}
+        >
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            icon={<Copy size={13} />}
+            onClick={() => void handleCopyDiagnostics()}
+          >{t('settings.copyDiagnosticInformation')}</EditorialButton>
+        </SettingRow>
+
+        <SettingRow
+          label={t('settings.localTranslationCacheCurrentlyItems', { cachedTranslationCount })}
+          description={t('settings.translatedForeignLanguageNewsItems')}
+        >
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            disabled={cachedTranslationCount === 0}
+            icon={<Trash2 size={13} />}
+            onClick={() => {
+              void clearTranslationCache().then(() => {
+                onToast(t('settings.localTranslationCacheCleared'))
+              })
+            }}
+          >{t('settings.clearTranslationCache')}</EditorialButton>
+        </SettingRow>
+      </section>
+  )
+}

@@ -111,7 +111,7 @@ export function ExportPreviewModal({
       cancelled = true
       window.cancelAnimationFrame(rafId)
     }
-  }, [cluster, debate, posterScale, includeSourceFooter, paperTheme, retry])
+  }, [cluster, debate, posterScale, includeSourceFooter, paperTheme, retry, t])
 
   const mdFilename = useMemo(
     () => formatExportFilename(filenameTemplate, { id: cluster.id, domain: domainId, ext: 'md' }),
@@ -186,17 +186,16 @@ export function ExportPreviewModal({
   }
 
   return (
-    <div
+    <dialog open
       className={cn(
-        'fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] px-6 pt-[56px] pb-6 backdrop-blur-[4px]',
+        'fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] px-6 pt-[56px] pb-6 backdrop-blur-[4px]',
         exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
       )}
-      onClick={onClose}
-      role="dialog"
       aria-modal="true"
       aria-label={t('modals.exportAnalysisReport')}
     >
-      <div ref={cardRef} onClick={(event) => event.stopPropagation()}>
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
+      <div ref={cardRef} className="relative">
         <GlassCard
           tint={0.78}
           blur={10}
@@ -337,6 +336,6 @@ export function ExportPreviewModal({
           </div>
         </GlassCard>
       </div>
-    </div>
+    </dialog>
   )
 }
