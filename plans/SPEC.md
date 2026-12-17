@@ -1,8 +1,8 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R18）
+# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R19）
 
-> 更新日期：2026-12-17（Stage R18 · `v0.1.1` 本地开发态，**暂不发布**）
+> 更新日期：2026-12-17（Stage R19 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
-> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v17**（旧 v13/v14/v15/v16 增量迁移），工作台备份维持 **v4**（兼容 v1–v4），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
+> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v18**（旧 v13/v14/v15/v16/v17 增量迁移），工作台备份维持 **v4**（兼容 v1–v4），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
 ## Linux x64 验收补充（已合入主线）
 
@@ -20,7 +20,7 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 - **双网络模式与可选源包**：先打稳 **`纯国内直连`**（默认）开箱 100% 可用，再叠加显式切换的 **`全球全源`**（自动点亮中外温差/双语对照）。默认源以实网只读探针锁表 [tests/fixtures/sources-probe.json](../tests/fixtures/sources-probe.json) 为准，不扩默认源池；新增 4 套**默认全部关闭**的可选专业源包（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr`），任何新增源必须实网探针 100% 通过后再锁表。
 - **编辑大报、暖炭黑墨 × 物理液态玻璃**：4 套亮色矿石纸面 + 第 5 套可选出版级夜间纸面 **「暖炭黑墨（`charcoal-ink`）」**（默认仍为 `studio-white`，`followSystemDark` 默认关闭；永远严禁赛博霓虹与纯黑）、`44px` 无边框融合顶栏、双栏视图统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 仅作焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0（亮色与暖炭纸面均须成立）。
 - **MIT 协议开源保洁**：只整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 源码与登录墙违规爬虫；应用内原貌网页使用 `persist:reader-web` 独立沙箱分区。
-- **持久层**：SQLite **schema v16**（新增报道版本历史 `report_revisions` 与 `report_revision_stats`，时间依据列 `sources.time_basis` / `source_updated_at`、观测 `excerpt` / `time_basis`），工作台备份 **v4**（兼容读取 v1–v4，绝不导出凭据、Webhook URL/Token/Secret、离线正文、会话或图片），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
+- **持久层**：SQLite **schema v18**（含 R17 报道版本历史、R18 溯源与传闻状态、R19 多素材选题单 `topic_dossiers` / `dossier_items` / `dossier_drafts`），工作台备份 **v4**（兼容读取 v1–v4，绝不导出凭据、Webhook URL/Token/Secret、思源 Token、离线正文、会话或图片），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
 
 ## Stage R14 新增验收样板（`v0.1.1` 开发版）
 
@@ -64,6 +64,16 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 4. **R17/R18 零作弊质量门禁**：冻结 600 对聚合集哈希锁定只读，严禁特化规则或放宽 97%/90% 阈值（未达标须如实记为 `FAIL/WARN`）；新增 ≥300 对真实公开变化验证集（含 `传闻→实锤/辟谣`），实测变化 P≥95% / R≥75%。
 5. **MCP / CLI / Skill 只读扩展（28 Tools / 4 Resources）**：新增零 Key 只读工具 `list_rumors`、`get_topic_provenance`（按 Q8 优先级服务 R19 证据包）、`get_source_quality`，经硬脱敏并过 `pnpm verify:skill-sync`；`benchmark:r18` 满足头版 ≤150ms、传闻列表 ≤150ms、溯源包 ≤100ms、差异 ≤100ms、30 天趋势 ≤300ms。
 
+## Stage R19 新增验收样板（`v0.1.1` 开发态）
+
+在 R18 全部能力不退化的前提下，新增五条可自动化验证的能力底线：
+
+1. **多素材选题单与持久保护（SQLite v18 + Backup v4）**：v13–v17 幂等迁移至 v18；「关注与收藏」新增第 4 个标签「选题单（`dossiers`）」渲染 65/35 `DossierWorkspace`，全站提供无玻璃 `<AddToDossierButton />`；选题单内素材受 `storage-maintenance.ts` 与 `recluster.ts` 保护；Backup v4 可选扩展 `data.dossiers` 并向后兼容旧 v1–v4 备份。
+2. **Zero-AI 三平台创作流与 3:4 Canvas 图卡**：公众号大纲 + 安全内联 HTML（严禁 `<a>` 外链、外链转上标 `[n]` 与文末出处、React DOM 禁 `dangerouslySetInnerHTML`、经 `clipboard:write-rich` 复制）、B 站分镜与时间戳、小红书短文案与 3:4（`1080×1440`）5 纸面多页 PNG 图卡；含 `unverified`/`debunked` 议题必带中性风险/辟谣标注。
+3. **学术引用、Vault 与思源回环直推**：CSL-JSON / BibTeX / RIS / GB/T 7714-2015 / APA 7 严守 R17 时间诚实（`unknown` 不伪造出版日期）；Vault 支持 `'dossier'` 落盘 `Dossiers/`；思源笔记直推默认关闭、仅本机回环、Token 经 `safeStorage` `siyuan-api-token` 独立隔离并受 `isProtectedVaultKey()` 与脱敏保护。
+4. **零 AI 确定性自检 + 可选证据绑定 AI**：确定性自检校验引用标号、无依据数字/日期、传闻未标注与未知时间断言；可选 BYOK/Ollama 起纲与事实核查按需触发、支持 `AbortSignal` 与 `dossierTokenBudget` 硬上限、白名单校验引用 ID 并落库 `dossier_drafts`（单测全程 Mock）。
+5. **MCP 33 Tools / 5 Resources / 4 Prompts + 性能与隔离打包**：新增 `list_dossiers` / `get_dossier_packet` / `build_creator_brief` / `save_dossier` / `export_dossier_to_vault`、`glassnews://dossiers` 与 4 个标准 MCP Prompts（`prompts/list` & `prompts/get`）；`pnpm verify:skill-sync` 通过；`benchmark:r19` 达标（`listDossiers` P95 ≤ 100ms、`buildDossierPacket` P95 ≤ 120ms、`buildCreatorBrief+citations` P95 ≤ 50ms）；R19 打包产物全部隔离输出至 `release/r19/` 并过双轮便携实窗验收。
+
 ## 核心验收样板（零配置桌面闭环）
 
 在完全不配置 API Key、不手动填写 RSS 地址的前提下，冷启动桌面端自动从「纯国内直连」默认公开源拉取实时热点并落盘本地 SQLite，完整跑通：
@@ -94,6 +104,6 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 - **桌面实窗**：`verify:desktop`（含亮色与暖炭纸面光学抽检）、`verify:r7`、`verify:r9`、`verify:r10`、`verify:r11` 顺序通过（实窗脚本不得并发），双纸面双尺寸五视图+推演活跃宿主 `≤ 8`、稳定后静止与非玻璃区移鼠绘制 = 0、无控制台/页面错误与横向溢出。
 - **信源**：`pnpm probe:sources --json` 实网只读通过（含 4 套可选源包）；调整默认源或新增源包必须先探针后锁表。
 - **代码健康**：`react-doctor@0.9.23` 活跃桌面端 0 错误；非错误风格告警不阻塞 `v0.1.1-dev`（转入后续跟踪）。
-- **持久层 / 打包**：SQLite v16（v13/v14/v15 幂等迁移）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出唯一产物至 `release/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable`（SQLite 16）通过；Linux AppImage/deb 打包产物与资源校验通过；`pnpm verify:skill-sync` 通过、`pnpm package:skill` 产出 `release/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release` 未知许可证 0。
+- **持久层 / 打包**：SQLite v18（v13/v14/v15/v16/v17 幂等迁移）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出产物至 `release/r19/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable`（SQLite 18）通过；`pnpm verify:skill-sync` 通过、`GLASSNEWS_SKILL_OUTPUT_DIR=release/r19 pnpm package:skill` 产出 `release/r19/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release/r19` 未知许可证 0。
 - **仓库卫生**：全仓 Markdown 相对链接 0 死链；`plans/` 顶层严格 2 份；`sweep-workbench.ps1` 0 告警；`git diff -- src/mobile/` 为空；不推远端、不建 Tag、不发布 Release、不在本机执行系统级 NSIS 安装；未跟踪文件 `docs/assets/social-preview.miora` 保持原样。
 - **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址。

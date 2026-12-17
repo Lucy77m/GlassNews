@@ -1,4 +1,4 @@
-# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R18 现行基线）
+# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R19 现行基线）
 
 ## 1. 冷启动最小读入
 
@@ -26,6 +26,7 @@
   - R14 官方 Agent Skill 与 Agent/MCP 使用规范 → [skills/glassnews-assistant/SKILL.md](skills/glassnews-assistant/SKILL.md) · [references/tools-and-cli.md](skills/glassnews-assistant/references/tools-and-cli.md)
   - R16 回访 / R17 每日头版与重要变化 → [docs/design/r16/spec-handoff.md](docs/design/r16/spec-handoff.md) · [docs/design/r17/spec-handoff.md](docs/design/r17/spec-handoff.md) · [R17 报告历史 ADR](docs/adr/r17-report-history.md) · [R17 头版 ADR](docs/adr/r17-front-page.md) · [R17 验收](docs/design/r17/acceptance.md)
   - R18 信息溯源与风声传闻观察室 → [docs/design/r18/spec-handoff.md](docs/design/r18/spec-handoff.md) · [docs/design/r18/brief.md](docs/design/r18/brief.md) · [docs/design/r18/implementation-plan.md](docs/design/r18/implementation-plan.md) · [R18 溯源与传闻 ADR](docs/adr/r18-provenance-and-rumors.md) · [R18 质量门禁 ADR](docs/adr/r18-quality-gate.md) · [R18 验收](docs/design/r18/acceptance.md)
+  - R19 创作者与研究者工作台 → [docs/design/r19/spec-handoff.md](docs/design/r19/spec-handoff.md) · [docs/design/r19/brief.md](docs/design/r19/brief.md) · [docs/design/r19/implementation-plan.md](docs/design/r19/implementation-plan.md) · [R19 选题单与导出 ADR](docs/adr/r19-dossiers-and-exports.md) · [R19 MCP Prompts 与证据绑定 AI ADR](docs/adr/r19-mcp-prompts-and-grounded-ai.md) · [R19 验收](docs/design/r19/acceptance.md)
   - 术语表（要闻、报道差异、相似转载、一手出处线索、风声与传闻、传闻待证/已实锤/已辟谣）→ [GLOSSARY.md](GLOSSARY.md)
 
 ## 3. 项目硬红线（不可违背）
@@ -66,6 +67,11 @@
     - **入口与头版隔离**：传闻观察室作为「实时热点」顶栏右侧独立工作区按钮「风声与传闻」切入 65/35 `RumorDeskWorkspace`，不新增一级导航与玻璃宿主；R17 头版要闻默认排除纯未证实传闻（`unverified`），仅允许 24h 内发生 `传闻→已实锤/已辟谣` 且双向原句未被排除的事件竞争「重要变化」位；35% 实时流保留条目但挂 `传闻待证` 角标并提供一键隐藏开关；观察室常驻「公开线索汇总 · 未经本应用独立核实」并支持本地手动覆写状态。
     - **溯源诚实与按需发现**：SQLite v17 新增 `source_provenance` 与 `topic_rumor_state`（兼容 v13–v16 迁移，备份保持 v4）；多源列表默认折叠相似转载且头版/传闻佐证数扣除转载重复；仅展示中性溯源标签（`一手出处线索 / 最早观测 / 二级转述 / 相似转载`）；站内 RSS/Atom/JSON 嗅探仅按需点击触发、严禁后台静默扫描、严格执行 SSRF 防护与 2 MB / 8s 上限；新增可选源包 `rumors-signals` 默认关闭且先探针 100% 通过后锁表。
     - **零作弊质量门禁与只读 MCP 扩展**：冻结 600 对聚合集只读且哈希锁定，严禁特化规则或放宽 97%/90% 阈值，未达标须如实交账；补齐 ≥300 对真实公开变化验证集（目标 P≥95% / R≥75%）；新增 3 个零 Key 只读 MCP/CLI 工具（`list_rumors` / `get_topic_provenance` / `get_source_quality`，共 28 Tools / 4 Resources）经硬脱敏并过 `verify:skill-sync`；所有新 IPC 通过 `electron/ipc/r18-provenance-ipc.ts` 挂载，`electron/main.ts` 严禁超 350 行。
+16. **Stage R19 红线（创作者与研究者工作台 × SQLite v18 × 33 MCP Tools / 5 Resources / 4 Prompts，继续零发布）**：
+    - **入口与光学红线**：在「关注与收藏（`watchlist`）」新增第 4 个 `ContextTab`「选题单（`dossiers`）」渲染 65/35 `DossierWorkspace`，全站提供无玻璃 `<AddToDossierButton />`；严守 `4+1` 导航、`[data-glass-host] ≤ 8` 与静止/移鼠 0 WebGL2 绘制，`electron/main.ts` 保持 0 行增长（新 IPC 全走 `electron/ipc/r19-dossier-ipc.ts`）。
+    - **持久层与保护**：SQLite v18 新增 `topic_dossiers` / `dossier_items` / `dossier_drafts`（幂等兼容 v13–v17，启动自愈残留 `running` → `aborted`），纳入 `storage-maintenance.ts` 与 `recluster.ts` 保护；Backup 保持 v4 并以可选 `data.dossiers` 向后兼容，导出剥离思源 Token 并置 `hasTokenConfigured = false`。
+    - **Zero-AI 创作流、安全 HTML 与时间诚实**：公众号安全 HTML 严禁 `<a>` 外链且 React DOM 严禁 `dangerouslySetInnerHTML`；含 `unverified`/`debunked` 议题的所有导出/图卡/引用/Prompt 强制带中性风险/辟谣标注；学术引用（CSL-JSON / BibTeX / RIS / GB/T 7714 / APA 7）严守 R17 时间诚实，未知时间绝不伪造出版年份；3:4 Canvas 图卡纯 2D Canvas 零新依赖。
+    - **思源回环隔离、MCP Prompts 与可选 AI**：思源笔记直推默认关闭且仅放行本机回环（`127.0.0.1` / `localhost` / `[::1]`，`http:`，`redirect: 'error'`，8s），Token 存 `safeStorage` `siyuan-api-token` 并加入 `isProtectedVaultKey()` 与 `redaction.ts`；MCP 扩展至 33 Tools / 5 Resources / 4 Prompts（`prompts/list` & `prompts/get`），写工具禁任意路径；零 AI 确定性自检开箱可用，可选 BYOK/Ollama 仅按需触发且强制白名单引用校验与 Mock 单测；R19 打包产物全部隔离输出至 `release/r19/`，严守零发布。
 
 ## 4. 历史教训与防偏航守则（2026-12-14 复位复盘）
 
