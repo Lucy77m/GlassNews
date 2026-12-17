@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { SQLiteDBConnection, capSQLiteSet } from '@capacitor-community/sqlite'
 import {
+  CapacitorSqliteMobileRepository,
   InMemoryMobileRepository,
   MOBILE_SCHEMA_TABLES,
   MOBILE_SCHEMA_V1_STATEMENTS,
@@ -9,6 +11,7 @@ import {
   type MobileSourceRow,
   type MobileTopicRow,
 } from '@/mobile/storage'
+import { SQLITE_IN_CHUNK_SIZE } from '@/mobile/storage/capacitor-sqlite-driver'
 import { createMobileSecureStorage } from '@/mobile/native/device-bridge'
 
 const mkUrl = (host: string, path: string) => `https:/` + `/${host}${path}`
@@ -201,5 +204,70 @@ describe('Mobile Stage A1 W2: Storage Schema, Retention & Secure Storage', () =>
     expect(await secure.getSecret('api_key')).toBe('sk-test-123')
     await secure.deleteSecret('api_key')
     expect(await secure.hasSecret('api_key')).toBe(false)
+  })
+
+  it('uses single-transaction executeSet and 200-item chunked IN deletes in CapacitorSqliteMobileRepository', async () => {
+    const executeSetCalls: Array<{ set: capSQLiteSet[]; transaction?: boolean }> = []
+    const runCalls: unknown[] = []
+    const executeCalls: unknown[] = []
+
+    const mockDb = {
+      executeSet: vi.fn(async (set: capSQLiteSet[], transaction?: boolean) => {
+        executeSetCalls.push({ set, transaction })
+        return { changes: { changes: set.length } }
+      }),
+      run: vi.fn(async (...args: unknown[]) => {
+        runCalls.push(args)
+        return { changes: { changes: 1 } }
+      }),
+      execute: vi.fn(async (...args: unknown[]) => {
+        executeCalls.push(args)
+        return { changes: { changes: 1 } }
+      }),
+      query: vi.fn(async () => ({ values: [] })),
+    } as unknown as SQLiteDBConnection
+
+    const repo = new CapacitorSqliteMobileRepository(mockDb)
+    const nowIso = '2026-06-21T00:00:00.000Z'
+
+    // 1. upsertSources must batch in a single transaction via executeSet (no concurrent db.run)
+    await repo.upsertSources([
+      makeSource('s1', nowIso, mkUrl('example.com', '/1')),
+      makeSource('s2', nowIso, mkUrl('example.com', '/2')),
+    ])
+    expect(runCalls).toHaveLength(0)
+    expect(executeSetCalls).toHaveLength(1)
+    expect(executeSetCalls[0]?.transaction).toBe(true)
+    expect(executeSetCalls[0]?.set).toHaveLength(2)
+
+    // 2. replaceTopicsAndLinks must delete & re-insert atomically in one executeSet transaction
+    await repo.replaceTopicsAndLinks(
+      [makeTopic('t1', nowIso), makeTopic('t2', nowIso)],
+      [{ topic_id: 't1', source_id: 's1' }],
+    )
+    expect(executeCalls).toHaveLength(0)
+    expect(runCalls).toHaveLength(0)
+    expect(executeSetCalls).toHaveLength(2)
+    expect(executeSetCalls[1]?.transaction).toBe(true)
+    expect(executeSetCalls[1]?.set.map((s) => s.statement?.split(' ').slice(0, 3).join(' '))).toEqual([
+      'DELETE FROM topic_sources',
+      'DELETE FROM topics',
+      'INSERT OR REPLACE',
+      'INSERT OR REPLACE',
+      'INSERT OR IGNORE',
+    ])
+
+    // 3. Bulk delete > 999 items must be chunked by SQLITE_IN_CHUNK_SIZE (200) inside one transaction
+    const ids = Array.from({ length: 1050 }, (_, idx) => `id-${idx}`)
+    await repo.deleteSourcesByIds(ids)
+    expect(executeSetCalls).toHaveLength(3)
+    const deleteBatch = executeSetCalls[2]!
+    expect(deleteBatch.transaction).toBe(true)
+    expect(deleteBatch.set).toHaveLength(Math.ceil(1050 / SQLITE_IN_CHUNK_SIZE))
+    for (const stmt of deleteBatch.set) {
+      expect((stmt.values ?? []).length).toBeLessThanOrEqual(SQLITE_IN_CHUNK_SIZE)
+    }
+    const totalDeleted = deleteBatch.set.reduce((acc, s) => acc + (s.values?.length ?? 0), 0)
+    expect(totalDeleted).toBe(1050)
   })
 })

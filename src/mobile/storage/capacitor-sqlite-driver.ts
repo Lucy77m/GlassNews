@@ -1,4 +1,9 @@
-import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@capacitor-community/sqlite'
+import {
+  CapacitorSQLite,
+  SQLiteConnection,
+  type SQLiteDBConnection,
+  type capSQLiteSet,
+} from '@capacitor-community/sqlite'
 import { mergeMobileSettings, type MobileRepository } from './driver'
 import {
   MOBILE_SCHEMA_V1_STATEMENTS,
@@ -19,6 +24,7 @@ import {
 } from './schema'
 
 const DB_NAME = 'glassnews_mobile'
+export const SQLITE_IN_CHUNK_SIZE = 200
 
 function generateDeviceId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -32,11 +38,32 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
   private sqlite = new SQLiteConnection(CapacitorSQLite)
   private db: SQLiteDBConnection | null = null
 
+  constructor(injectedDb?: SQLiteDBConnection) {
+    if (injectedDb) {
+      this.db = injectedDb
+    }
+  }
+
   private requireDb(): SQLiteDBConnection {
     if (!this.db) {
       throw new Error('CapacitorSqliteMobileRepository not initialized. Call init() first.')
     }
     return this.db
+  }
+
+  private async deleteInChunks(table: string, column: string, keys: string[]): Promise<void> {
+    if (keys.length === 0) return
+    const db = this.requireDb()
+    const statements: capSQLiteSet[] = []
+    for (let i = 0; i < keys.length; i += SQLITE_IN_CHUNK_SIZE) {
+      const chunk = keys.slice(i, i + SQLITE_IN_CHUNK_SIZE)
+      const placeholders = chunk.map(() => '?').join(', ')
+      statements.push({
+        statement: `DELETE FROM ${table} WHERE ${column} IN (${placeholders})`,
+        values: chunk,
+      })
+    }
+    await db.executeSet(statements, true)
   }
 
   async init(): Promise<void> {
@@ -83,16 +110,16 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
       category, source_rank, heat_raw, network_tier, engagement_score,
       is_ai_related, ai_tags_json, culture_tags_json, source_label, content_hash, raw_payload
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    await Promise.all(
-      rows.map((r) =>
-        db.run(sql, [
-          r.id, r.url, r.normalized_url, r.platform, r.region, r.detected_lang, r.title, r.excerpt,
-          r.author_handle, r.published_at, r.source_updated_at, r.captured_at, r.time_basis,
-          r.category, r.source_rank, r.heat_raw, r.network_tier, r.engagement_score,
-          r.is_ai_related, r.ai_tags_json, r.culture_tags_json, r.source_label, r.content_hash, r.raw_payload,
-        ]),
-      ),
-    )
+    const statements: capSQLiteSet[] = rows.map((r) => ({
+      statement: sql,
+      values: [
+        r.id, r.url, r.normalized_url, r.platform, r.region, r.detected_lang, r.title, r.excerpt,
+        r.author_handle, r.published_at, r.source_updated_at, r.captured_at, r.time_basis,
+        r.category, r.source_rank, r.heat_raw, r.network_tier, r.engagement_score,
+        r.is_ai_related, r.ai_tags_json, r.culture_tags_json, r.source_label, r.content_hash, r.raw_payload,
+      ],
+    }))
+    await db.executeSet(statements, true)
   }
 
   async listSources(filter?: { platform?: string; limit?: number }): Promise<MobileSourceRow[]> {
@@ -113,32 +140,34 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
   }
 
   async deleteSourcesByIds(ids: string[]): Promise<void> {
-    if (ids.length === 0) return
-    const db = this.requireDb()
-    const placeholders = ids.map(() => '?').join(', ')
-    await db.run(`DELETE FROM sources WHERE id IN (${placeholders})`, ids)
+    await this.deleteInChunks('sources', 'id', ids)
   }
 
   async replaceTopicsAndLinks(topics: MobileTopicRow[], links: MobileTopicSourceRow[]): Promise<void> {
     const db = this.requireDb()
-    await db.execute('DELETE FROM topic_sources;')
-    await db.execute('DELETE FROM topics;')
     const topicSql = `INSERT OR REPLACE INTO topics (
       id, headline, neutral_summary, category, tags_json, heat_index,
       temperature_gap_score, temperature_gap_label, is_ai_related,
       ai_tags_json, culture_tags_json, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    await Promise.all(
-      topics.map((t) =>
-        db.run(topicSql, [
+    const linkSql = `INSERT OR IGNORE INTO topic_sources (topic_id, source_id) VALUES (?, ?)`
+    const statements: capSQLiteSet[] = [
+      { statement: 'DELETE FROM topic_sources', values: [] },
+      { statement: 'DELETE FROM topics', values: [] },
+      ...topics.map((t) => ({
+        statement: topicSql,
+        values: [
           t.id, t.headline, t.neutral_summary, t.category, t.tags_json, t.heat_index,
           t.temperature_gap_score, t.temperature_gap_label, t.is_ai_related,
           t.ai_tags_json, t.culture_tags_json, t.updated_at,
-        ]),
-      ),
-    )
-    const linkSql = `INSERT OR IGNORE INTO topic_sources (topic_id, source_id) VALUES (?, ?)`
-    await Promise.all(links.map((l) => db.run(linkSql, [l.topic_id, l.source_id])))
+        ],
+      })),
+      ...links.map((l) => ({
+        statement: linkSql,
+        values: [l.topic_id, l.source_id],
+      })),
+    ]
+    await db.executeSet(statements, true)
   }
 
   async listTopics(): Promise<MobileTopicRow[]> {
@@ -156,10 +185,7 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
   }
 
   async deleteTopicsByIds(ids: string[]): Promise<void> {
-    if (ids.length === 0) return
-    const db = this.requireDb()
-    const placeholders = ids.map(() => '?').join(', ')
-    await db.run(`DELETE FROM topics WHERE id IN (${placeholders})`, ids)
+    await this.deleteInChunks('topics', 'id', ids)
   }
 
   async upsertAdapterState(row: MobileAdapterStateRow): Promise<void> {
@@ -237,10 +263,7 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
   }
 
   async deleteArticleCacheByHashes(urlHashes: string[]): Promise<void> {
-    if (urlHashes.length === 0) return
-    const db = this.requireDb()
-    const placeholders = urlHashes.map(() => '?').join(', ')
-    await db.run(`DELETE FROM article_cache WHERE url_hash IN (${placeholders})`, urlHashes)
+    await this.deleteInChunks('article_cache', 'url_hash', urlHashes)
   }
 
   async markRead(itemKey: string, readAt = new Date().toISOString()): Promise<void> {
@@ -351,10 +374,7 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
   }
 
   async deleteTranslationCacheByKeys(keys: string[]): Promise<void> {
-    if (keys.length === 0) return
-    const db = this.requireDb()
-    const placeholders = keys.map(() => '?').join(', ')
-    await db.run(`DELETE FROM translation_cache WHERE cache_key IN (${placeholders})`, keys)
+    await this.deleteInChunks('translation_cache', 'cache_key', keys)
   }
 
   async getKv(key: string): Promise<string | null> {

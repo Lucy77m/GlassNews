@@ -154,6 +154,110 @@ export async function shareMobileArticle(
   return 'failed'
 }
 
+export interface MobileExportFilePayload {
+  filename: string
+  content: string
+  mime: string
+  title?: string
+}
+
+export type MobileExportOutcome = 'shared' | 'downloaded' | 'copied' | 'failed'
+
+const MAX_NATIVE_SHARE_TEXT_BYTES = 512 * 1024
+
+/**
+ * Export a text file (OPML / Backup v4 JSON) safely across Android WebView & desktop browsers:
+ * - Native Capacitor: prefers Web Share Level 2 file attachment when supported,
+ *   then Android Share Sheet text (<= 512 KB to avoid Binder TransactionTooLargeException),
+ *   then clipboard fallback. Never relies on `<a download>` which silently fails in Android WebView.
+ * - Web browser: standard Blob `<a download>` with clipboard fallback.
+ */
+export async function exportMobileTextFile(
+  payload: MobileExportFilePayload,
+): Promise<MobileExportOutcome> {
+  const shareTitle = payload.title ?? payload.filename
+
+  if (Capacitor.isNativePlatform()) {
+    // 1. Web Share Level 2 file share (supported on modern Android System WebView)
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof File !== 'undefined'
+    ) {
+      try {
+        const file = new File([payload.content], payload.filename, { type: payload.mime })
+        const canShareFiles =
+          typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : false
+        if (canShareFiles) {
+          await navigator.share({
+            title: shareTitle,
+            files: [file],
+          })
+          return 'shared'
+        }
+      } catch {
+        // Fall through to Capacitor Share or clipboard
+      }
+    }
+
+    // 2. Native Android Share Sheet text (guarded against Binder IPC 1 MB limit)
+    const byteLength =
+      typeof TextEncoder !== 'undefined'
+        ? new TextEncoder().encode(payload.content).byteLength
+        : payload.content.length * 2
+    if (byteLength <= MAX_NATIVE_SHARE_TEXT_BYTES) {
+      try {
+        await Share.share({
+          title: shareTitle,
+          text: payload.content,
+          dialogTitle: shareTitle,
+        })
+        return 'shared'
+      } catch {
+        // Fall through to clipboard
+      }
+    }
+
+    // 3. Clipboard fallback
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(payload.content)
+        return 'copied'
+      } catch {
+        return 'failed'
+      }
+    }
+    return 'failed'
+  }
+
+  // Browser / Playwright path: Blob download
+  if (typeof document !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    try {
+      const blob = new Blob([payload.content], { type: payload.mime })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = payload.filename
+      a.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      return 'downloaded'
+    } catch {
+      // Fall through to clipboard
+    }
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(payload.content)
+      return 'copied'
+    } catch {
+      return 'failed'
+    }
+  }
+
+  return 'failed'
+}
+
 /**
  * Secure storage abstraction reserved for Stage A2+ (WebDAV / BYOK credentials).
  * Stage A1 strictly forbids writing any credentials to localStorage or plaintext SQLite:

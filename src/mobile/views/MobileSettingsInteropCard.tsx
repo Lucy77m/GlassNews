@@ -7,6 +7,7 @@ import {
   importMobileBackupV4,
   importMobileOpml,
 } from '@/mobile/engine'
+import { exportMobileTextFile } from '@/mobile/native/device-bridge'
 import {
   runMobileRetentionCleanup,
   type MobileRepository,
@@ -24,17 +25,6 @@ interface MobileSettingsInteropCardProps {
   onUpdateSettings: (patch: Partial<MobileSettings>) => Promise<void>
   onReloadSnapshot: () => Promise<void>
   onShowToast: (msg: string) => void
-}
-
-function triggerTextDownload(filename: string, content: string, mime: string): void {
-  if (typeof document === 'undefined') return
-  const blob = new Blob([content], { type: mime })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function MobileSettingsInteropCard({
@@ -64,19 +54,37 @@ export function MobileSettingsInteropCard({
   const handleExportOpml = async () => {
     if (!repo) return
     const xml = await exportMobileOpml(repo)
-    triggerTextDownload('glassnews-mobile-subscriptions.opml', xml, 'application/xml')
-    onShowToast(t('mobile.settings.opmlExported'))
+    const outcome = await exportMobileTextFile({
+      filename: 'glassnews-mobile-subscriptions.opml',
+      content: xml,
+      mime: 'application/xml',
+      title: t('mobile.settings.exportOpml'),
+    })
+    if (outcome === 'failed') {
+      onShowToast(t('mobile.settings.exportFailed'))
+    } else if (outcome === 'copied') {
+      onShowToast(t('mobile.settings.exportCopied'))
+    } else {
+      onShowToast(t('mobile.settings.opmlExported'))
+    }
   }
 
   const handleExportBackup = async () => {
     if (!repo) return
     const payload = await exportMobileBackupV4(repo)
-    triggerTextDownload(
-      'glassnews-mobile-backup-v4.json',
-      JSON.stringify(payload, null, 2),
-      'application/json',
-    )
-    onShowToast(t('mobile.settings.backupExported'))
+    const outcome = await exportMobileTextFile({
+      filename: 'glassnews-mobile-backup-v4.json',
+      content: JSON.stringify(payload, null, 2),
+      mime: 'application/json',
+      title: t('mobile.settings.exportBackup'),
+    })
+    if (outcome === 'failed') {
+      onShowToast(t('mobile.settings.exportFailed'))
+    } else if (outcome === 'copied') {
+      onShowToast(t('mobile.settings.exportCopied'))
+    } else {
+      onShowToast(t('mobile.settings.backupExported'))
+    }
   }
 
   const handleImportOpmlFile = async (file: File | undefined) => {

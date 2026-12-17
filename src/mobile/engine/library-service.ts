@@ -27,23 +27,31 @@ export async function toggleBookmark(
   repo: MobileRepository,
   input: ToggleBookmarkInput,
 ): Promise<{ bookmarked: boolean }> {
-  const existing = (await repo.listBookmarks()).find((b) => b.item_key === input.itemKey)
+  let normalizedUrl = input.url
+  try {
+    normalizedUrl = normalizeArticleUrl(input.url)
+  } catch {
+    normalizedUrl = input.url.trim()
+  }
+  const existing = (await repo.listBookmarks()).find(
+    (b) => b.item_key === input.itemKey || (normalizedUrl && b.normalized_url === normalizedUrl),
+  )
   const nowIso = new Date().toISOString()
   if (existing) {
     const deviceId = await repo.getOrCreateDeviceId()
-    await repo.deleteBookmark(input.itemKey)
+    await repo.deleteBookmark(existing.item_key)
     await repo.recordTombstone({
       entity_kind: 'bookmark',
-      entity_id: input.itemKey,
+      entity_id: existing.item_key,
       deleted_at: nowIso,
       device_id: deviceId,
     })
     return { bookmarked: false }
   }
 
-  const normalizedUrl = normalizeArticleUrl(input.url)
+  const canonicalKey = input.itemKey || normalizedUrl
   const row: MobileBookmarkRow = {
-    item_key: input.itemKey,
+    item_key: canonicalKey,
     url: input.url,
     normalized_url: normalizedUrl,
     title: input.title,
@@ -54,7 +62,7 @@ export async function toggleBookmark(
     updated_at: nowIso,
   }
   await repo.upsertBookmark(row)
-  await repo.clearTombstone('bookmark', input.itemKey)
+  await repo.clearTombstone('bookmark', canonicalKey)
   return { bookmarked: true }
 }
 

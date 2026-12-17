@@ -109,6 +109,8 @@ export const mobile = {
   'mobile.settings.opmlExported': 'Exported OPML 2.0 subscriptions',
   'mobile.settings.opmlImported': 'Imported {imported} feeds (skipped {dup} duplicate / {unsafe} unsafe)',
   'mobile.settings.backupExported': 'Exported sanitized Backup v4',
+  'mobile.settings.exportCopied': 'Export content copied to clipboard',
+  'mobile.settings.exportFailed': 'Export failed — please try again',
   'mobile.settings.backupImported': 'Imported {feeds} feeds · {bookmarks} bookmarks · {trackings} trackings',
   'mobile.settings.importFailed': 'Import failed — please check file format',
   'mobile.settings.aboutSection': 'About & Privacy',

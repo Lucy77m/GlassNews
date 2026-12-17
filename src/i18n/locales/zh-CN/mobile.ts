@@ -109,6 +109,8 @@ export const mobile = {
   'mobile.settings.opmlExported': '已导出 OPML 2.0 订阅文件',
   'mobile.settings.opmlImported': '已导入 {imported} 条订阅（跳过重复 {dup} / 不安全 {unsafe}）',
   'mobile.settings.backupExported': '已导出脱敏 Backup v4 文件',
+  'mobile.settings.exportCopied': '导出内容已复制到剪贴板',
+  'mobile.settings.exportFailed': '导出失败，请重试',
   'mobile.settings.backupImported': '已导入 {feeds} 订阅 · {bookmarks} 收藏 · {trackings} 追踪',
   'mobile.settings.importFailed': '导入失败，请检查文件格式',
   'mobile.settings.aboutSection': '关于与隐私',

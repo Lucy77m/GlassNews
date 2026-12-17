@@ -109,6 +109,8 @@ export const mobile = {
   'mobile.settings.opmlExported': 'OPML 2.0 購読ファイルを書き出しました',
   'mobile.settings.opmlImported': '{imported}件を読み込み（重複 {dup} / 安全外 {unsafe} を除外）',
   'mobile.settings.backupExported': '機密除外 Backup v4 を書き出しました',
+  'mobile.settings.exportCopied': '書き出し内容をクリップボードにコピーしました',
+  'mobile.settings.exportFailed': '書き出しに失敗しました。もう一度お試しください',
   'mobile.settings.backupImported': '購読 {feeds} · 保存 {bookmarks} · 追跡 {trackings} を読み込み',
   'mobile.settings.importFailed': '読み込みに失敗しました。ファイル形式を確認してください',
   'mobile.settings.aboutSection': 'このアプリとプライバシー',

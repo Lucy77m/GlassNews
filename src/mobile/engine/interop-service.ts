@@ -1,4 +1,6 @@
 import { assertSafePublicUrl, normalizeArticleUrl, sha256Hex } from '@/core'
+import { isTranslationTargetLang } from '@/contracts/translation'
+import { isUiLocale } from '@/i18n'
 import { buildOpmlDocumentV2, parseOpmlTree } from '@/lib/opml-tree'
 import type { OpmlFeedNode, OpmlFolderNode, OpmlTreeNode } from '@/contracts/r21'
 import { resolvePaperThemeId } from '@/styles/palette'
@@ -112,14 +114,27 @@ export async function importMobileOpml(
  * Sanitized Backup v4 subset compatible with GlassNews Desktop Backup v4.
  * Strictly excludes credentials, API keys, cookies, offline article bodies, and translation cache.
  */
+export const MOBILE_BACKUP_FORMAT = 'glassnews-backup' as const
+
 export interface MobileBackupV4 {
+  format: typeof MOBILE_BACKUP_FORMAT
+  schemaVersion: 4
   version: 4
   source: 'glassnews-mobile'
+  secretFree: true
   exportedAt: string
   data: {
     settings: Pick<
       MobileSettings,
-      'networkMode' | 'paperTheme' | 'locale' | 'fontScale' | 'retentionDays' | 'enabledSourcePacks' | 'disabledAdapters' | 'defaultTranslationTarget'
+      | 'networkMode'
+      | 'paperTheme'
+      | 'locale'
+      | 'fontScale'
+      | 'retentionDays'
+      | 'enabledSourcePacks'
+      | 'disabledAdapters'
+      | 'defaultTranslationTarget'
+      | 'followSystemDark'
     >
     bookmarks: MobileBookmarkRow[]
     trackings: MobileTopicTrackingRow[]
@@ -138,8 +153,11 @@ export async function exportMobileBackupV4(repo: MobileRepository): Promise<Mobi
   ])
 
   return {
+    format: MOBILE_BACKUP_FORMAT,
+    schemaVersion: 4,
     version: 4,
     source: 'glassnews-mobile',
+    secretFree: true,
     exportedAt: new Date().toISOString(),
     data: {
       settings: {
@@ -151,6 +169,7 @@ export async function exportMobileBackupV4(repo: MobileRepository): Promise<Mobi
         enabledSourcePacks: [...settings.enabledSourcePacks],
         disabledAdapters: [...settings.disabledAdapters],
         defaultTranslationTarget: settings.defaultTranslationTarget,
+        followSystemDark: settings.followSystemDark,
       },
       bookmarks,
       trackings,
@@ -169,33 +188,165 @@ export interface BackupImportSummary {
   error?: string
 }
 
-const FORBIDDEN_SECRET_KEYS = [
-  'apiKey',
-  'api_key',
-  'password',
-  'secret',
-  'token',
-  'cookie',
-  'authorization',
-  'webdavPassword',
-  'byokKey',
-]
+const FORBIDDEN_SECRET_KEY_PATTERN =
+  /api[_-]?key|secret|token|password|passwd|credential|authorization|cookie|private[_-]?key|access[_-]?key|github[_-]?pat|byokkey/i
+
+const FORBIDDEN_SECRET_VALUE_PATTERN =
+  /(?:^|[\s=:"'?&])(?:Bearer\s+[A-Za-z0-9._\-+/=]{8,}|sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z\-_]{20,})/
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
 
 function stripSecretsDeep(obj: unknown): void {
   if (!obj || typeof obj !== 'object') return
   if (Array.isArray(obj)) {
-    for (const item of obj) stripSecretsDeep(item)
+    for (let i = 0; i < obj.length; i += 1) {
+      const item = obj[i]
+      if (typeof item === 'string' && FORBIDDEN_SECRET_VALUE_PATTERN.test(item)) {
+        obj[i] = ''
+      } else {
+        stripSecretsDeep(item)
+      }
+    }
     return
   }
   const rec = obj as Record<string, unknown>
   for (const key of Object.keys(rec)) {
-    const lower = key.toLowerCase()
-    if (FORBIDDEN_SECRET_KEYS.some((k) => lower.includes(k.toLowerCase()))) {
+    if (FORBIDDEN_SECRET_KEY_PATTERN.test(key)) {
       delete rec[key]
       continue
     }
-    stripSecretsDeep(rec[key])
+    const val = rec[key]
+    if (typeof val === 'string' && FORBIDDEN_SECRET_VALUE_PATTERN.test(val)) {
+      rec[key] = ''
+      continue
+    }
+    stripSecretsDeep(val)
   }
+}
+
+function resolveBackupVersion(rec: Record<string, unknown>): number {
+  if (rec.format !== undefined && rec.format !== MOBILE_BACKUP_FORMAT) {
+    return NaN
+  }
+  const schemaVersion = rec.schemaVersion !== undefined ? Number(rec.schemaVersion) : NaN
+  if (Number.isFinite(schemaVersion)) return schemaVersion
+  return rec.version !== undefined ? Number(rec.version) : NaN
+}
+
+function extractSettingsPatch(rawSettings: Record<string, unknown>): Partial<MobileSettings> {
+  const appObj = asRecord(rawSettings.app)
+  const appearance = asRecord(rawSettings.appearance)
+  const sources = asRecord(rawSettings.sources)
+  const storage = asRecord(rawSettings.storage)
+  const translation = asRecord(rawSettings.translation)
+
+  const patch: Partial<MobileSettings> = {}
+
+  const rawPaperTheme = appearance?.paperTheme ?? appObj?.paperTheme ?? rawSettings.paperTheme
+  if (rawPaperTheme) {
+    patch.paperTheme = resolvePaperThemeId(rawPaperTheme)
+  }
+
+  const rawLocale = appearance?.language ?? appObj?.locale ?? rawSettings.locale
+  if (isUiLocale(rawLocale)) {
+    patch.locale = rawLocale
+  }
+
+  const rawFollowDark =
+    appearance?.followSystemDark ?? appObj?.followSystemDark ?? rawSettings.followSystemDark
+  if (typeof rawFollowDark === 'boolean') {
+    patch.followSystemDark = rawFollowDark
+  }
+
+  const rawFontScale = appearance?.fontScale ?? appObj?.fontScale ?? rawSettings.fontScale
+  if (typeof rawFontScale === 'number' && rawFontScale >= 0.8 && rawFontScale <= 1.5) {
+    patch.fontScale = rawFontScale
+  }
+
+  const rawNetworkMode = sources?.networkMode ?? appObj?.networkMode ?? rawSettings.networkMode
+  if (rawNetworkMode === 'cn-direct' || rawNetworkMode === 'global') {
+    patch.networkMode = rawNetworkMode
+  }
+
+  const rawPacks =
+    sources?.enabledSourcePacks ?? appObj?.enabledSourcePacks ?? rawSettings.enabledSourcePacks
+  if (Array.isArray(rawPacks)) {
+    patch.enabledSourcePacks = rawPacks.filter((v): v is string => typeof v === 'string')
+  } else {
+    const packMap = asRecord(rawPacks)
+    if (packMap) {
+      patch.enabledSourcePacks = Object.entries(packMap)
+        .filter(([, enabled]) => enabled === true)
+        .map(([packId]) => packId)
+    }
+  }
+
+  const rawDisabled = appObj?.disabledAdapters ?? rawSettings.disabledAdapters
+  if (Array.isArray(rawDisabled)) {
+    patch.disabledAdapters = rawDisabled.filter((v): v is string => typeof v === 'string')
+  } else {
+    const enabledAdaptersMap = asRecord(sources?.enabledAdapters)
+    if (enabledAdaptersMap) {
+      patch.disabledAdapters = Object.entries(enabledAdaptersMap)
+        .filter(([, enabled]) => enabled === false)
+        .map(([adapterId]) => adapterId)
+    }
+  }
+
+  const rawRetention = storage?.retentionDays ?? appObj?.retentionDays ?? rawSettings.retentionDays
+  if (rawRetention === 7 || rawRetention === 14 || rawRetention === 30) {
+    patch.retentionDays = rawRetention
+  }
+
+  const rawTargetLang =
+    translation?.targetLang ??
+    appObj?.defaultTranslationTarget ??
+    rawSettings.defaultTranslationTarget
+  if (isTranslationTargetLang(rawTargetLang)) {
+    patch.defaultTranslationTarget = rawTargetLang
+  }
+
+  return patch
+}
+
+function buildDesktopTopicHeadlineMap(
+  data: Record<string, unknown>,
+  workspace: Record<string, unknown> | null,
+): Map<string, string> {
+  const headlines = new Map<string, string>()
+
+  const evidence = asRecord(data.evidence)
+  const evidenceTopics = Array.isArray(evidence?.topics) ? evidence.topics : []
+  for (const item of evidenceTopics) {
+    const t = asRecord(item)
+    if (t && typeof t.id === 'string' && typeof t.headline === 'string' && t.headline) {
+      headlines.set(t.id, t.headline)
+    }
+  }
+
+  const customClusters = Array.isArray(workspace?.customClusters) ? workspace.customClusters : []
+  for (const item of customClusters) {
+    const c = asRecord(item)
+    if (c && typeof c.id === 'string' && typeof c.headline === 'string' && c.headline) {
+      headlines.set(c.id, c.headline)
+    }
+  }
+
+  const overrides = asRecord(workspace?.clusterOverrides)
+  if (overrides) {
+    for (const [topicId, value] of Object.entries(overrides)) {
+      const ov = asRecord(value)
+      if (ov && typeof ov.headline === 'string' && ov.headline) {
+        headlines.set(topicId, ov.headline)
+      }
+    }
+  }
+
+  return headlines
 }
 
 export async function importMobileBackupV4(
@@ -229,7 +380,7 @@ export async function importMobileBackupV4(
 
   stripSecretsDeep(parsed)
   const rec = parsed as Record<string, unknown>
-  const version = Number(rec.version)
+  const version = resolveBackupVersion(rec)
   if (!Number.isFinite(version) || version < 1 || version > 4) {
     return {
       ok: false,
@@ -241,41 +392,25 @@ export async function importMobileBackupV4(
     }
   }
 
-  const data = (rec.data && typeof rec.data === 'object' ? rec.data : rec) as Record<string, unknown>
+  const data = asRecord(rec.data) ?? rec
+  const workspace = asRecord(data.workspace)
   const nowIso = new Date().toISOString()
 
-  // 1. Safe settings subset (supports both mobile backup & desktop backup v4)
-  const rawSettings = (data.settings && typeof data.settings === 'object' ? data.settings : null) as Record<string, unknown> | null
+  // 1. Safe settings subset (supports both mobile backup & desktop backup v1-v4)
+  const rawSettings = asRecord(data.settings)
   if (rawSettings) {
-    const appObj = (rawSettings.app && typeof rawSettings.app === 'object' ? rawSettings.app : rawSettings) as Record<string, unknown>
-    const patch: Partial<MobileSettings> = {}
-    if (appObj.paperTheme) {
-      patch.paperTheme = resolvePaperThemeId(appObj.paperTheme)
+    const patch = extractSettingsPatch(rawSettings)
+    if (Object.keys(patch).length > 0) {
+      await repo.saveSettings(patch)
     }
-    if (appObj.networkMode === 'cn-direct' || appObj.networkMode === 'global') {
-      patch.networkMode = appObj.networkMode
-    }
-    if (Array.isArray(appObj.enabledSourcePacks)) {
-      patch.enabledSourcePacks = appObj.enabledSourcePacks.filter((v): v is string => typeof v === 'string')
-    }
-    if (Array.isArray(appObj.disabledAdapters)) {
-      patch.disabledAdapters = appObj.disabledAdapters.filter((v): v is string => typeof v === 'string')
-    }
-    if (appObj.retentionDays === 7 || appObj.retentionDays === 14 || appObj.retentionDays === 30) {
-      patch.retentionDays = appObj.retentionDays
-    }
-    if (typeof appObj.fontScale === 'number' && appObj.fontScale >= 0.8 && appObj.fontScale <= 1.5) {
-      patch.fontScale = appObj.fontScale
-    }
-    await repo.saveSettings(patch)
   }
 
   // 2. Feeds (SSRF-validated)
   const rawFeeds = Array.isArray(data.feeds) ? data.feeds : []
   const feedsToUpsert: MobileFeedRow[] = []
   for (const item of rawFeeds) {
-    if (!item || typeof item !== 'object') continue
-    const f = item as Record<string, unknown>
+    const f = asRecord(item)
+    if (!f) continue
     const rawUrl = typeof f.url === 'string' ? f.url : ''
     try {
       const safe = assertSafePublicUrl(rawUrl)
@@ -294,52 +429,89 @@ export async function importMobileBackupV4(
       // Skip unsafe feed URLs
     }
   }
-  await Promise.all(feedsToUpsert.map((row) => repo.upsertFeed(row)))
+  for (const row of feedsToUpsert) {
+    await repo.upsertFeed(row)
+  }
   const importedFeeds = feedsToUpsert.length
 
-  // 3. Bookmarks
-  const rawBookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : []
-  const bookmarksToUpsert: MobileBookmarkRow[] = []
-  for (const item of rawBookmarks) {
-    if (!item || typeof item !== 'object') continue
-    const b = item as Record<string, unknown>
+  // 3. Bookmarks (supports mobile data.bookmarks & desktop data.workspace.savedArticles)
+  const rawBookmarkCandidates: unknown[] = [
+    ...(Array.isArray(data.bookmarks) ? data.bookmarks : []),
+    ...(Array.isArray(workspace?.savedArticles) ? workspace.savedArticles : []),
+  ]
+  const bookmarksByNormUrl = new Map<string, MobileBookmarkRow>()
+  for (const item of rawBookmarkCandidates) {
+    const b = asRecord(item)
+    if (!b) continue
     const rawUrl = typeof b.url === 'string' ? b.url : ''
     try {
       const safe = assertSafePublicUrl(rawUrl)
       const normalized = normalizeArticleUrl(safe.toString())
-      const itemKey = typeof b.item_key === 'string' && b.item_key ? b.item_key : sha256Hex(normalized).slice(0, 24)
-      bookmarksToUpsert.push({
+      // Canonical item_key matches UI convention (normalized_url) so imported bookmarks can be unbookmarked cleanly.
+      const itemKey = normalized
+      const createdAt =
+        typeof b.created_at === 'string'
+          ? b.created_at
+          : typeof b.savedAt === 'string'
+            ? b.savedAt
+            : nowIso
+      const updatedAt = typeof b.updated_at === 'string' ? b.updated_at : createdAt
+      const topicId =
+        typeof b.topic_id === 'string'
+          ? b.topic_id
+          : typeof b.clusterId === 'string'
+            ? b.clusterId
+            : null
+      const platform =
+        typeof b.sourceLabel === 'string' && b.sourceLabel
+          ? b.sourceLabel
+          : typeof b.platform === 'string' && b.platform
+            ? b.platform
+            : 'rss'
+      bookmarksByNormUrl.set(normalized, {
         item_key: itemKey,
         url: safe.toString(),
         normalized_url: normalized,
         title: typeof b.title === 'string' && b.title ? b.title : safe.toString(),
-        platform: typeof b.platform === 'string' && b.platform ? b.platform : 'rss',
-        topic_id: typeof b.topic_id === 'string' ? b.topic_id : null,
+        platform,
+        topic_id: topicId,
         excerpt: typeof b.excerpt === 'string' ? b.excerpt : '',
-        created_at: typeof b.created_at === 'string' ? b.created_at : nowIso,
-        updated_at: typeof b.updated_at === 'string' ? b.updated_at : nowIso,
+        created_at: createdAt,
+        updated_at: updatedAt,
       })
     } catch {
       // Skip unsafe bookmark URLs
     }
   }
-  await Promise.all(bookmarksToUpsert.map((row) => repo.upsertBookmark(row)))
+  const bookmarksToUpsert = Array.from(bookmarksByNormUrl.values())
+  for (const row of bookmarksToUpsert) {
+    await repo.upsertBookmark(row)
+  }
   const importedBookmarks = bookmarksToUpsert.length
 
-  // 4. Trackings
-  const rawTrackings = Array.isArray(data.trackings)
+  // 4. Trackings (supports mobile array & desktop data.workspace.trackings record)
+  const headlineMap = buildDesktopTopicHeadlineMap(data, workspace)
+  const trackingsById = new Map<string, MobileTopicTrackingRow>()
+
+  const rawTrackingList = Array.isArray(data.trackings)
     ? data.trackings
     : Array.isArray(data.topicTrackings)
       ? data.topicTrackings
       : []
-  const trackingsToUpsert: MobileTopicTrackingRow[] = []
-  for (const item of rawTrackings) {
-    if (!item || typeof item !== 'object') continue
-    const t = item as Record<string, unknown>
-    const topicId = typeof t.topic_id === 'string' ? t.topic_id : typeof t.topicId === 'string' ? t.topicId : ''
-    const headline = typeof t.headline === 'string' ? t.headline : ''
-    if (!topicId || !headline) continue
-    trackingsToUpsert.push({
+  for (const item of rawTrackingList) {
+    const t = asRecord(item)
+    if (!t) continue
+    const topicId =
+      typeof t.topic_id === 'string'
+        ? t.topic_id
+        : typeof t.topicId === 'string'
+          ? t.topicId
+          : ''
+    if (!topicId) continue
+    const headline =
+      (typeof t.headline === 'string' && t.headline) || headlineMap.get(topicId) || ''
+    if (!headline) continue
+    trackingsById.set(topicId, {
       topic_id: topicId,
       headline,
       status: t.status === 'archived' ? 'archived' : 'tracking',
@@ -347,7 +519,46 @@ export async function importMobileBackupV4(
       updated_at: typeof t.updated_at === 'string' ? t.updated_at : nowIso,
     })
   }
-  await Promise.all(trackingsToUpsert.map((row) => repo.upsertTopicTracking(row)))
+
+  const workspaceTrackings = asRecord(workspace?.trackings)
+  if (workspaceTrackings) {
+    for (const [key, value] of Object.entries(workspaceTrackings)) {
+      const t = asRecord(value)
+      if (!t) continue
+      const topicId = typeof t.topicId === 'string' && t.topicId ? t.topicId : key
+      if (!topicId) continue
+      if (t.status === 'untracked') continue
+      const headline =
+        (typeof t.headline === 'string' && t.headline) || headlineMap.get(topicId) || topicId
+      const status =
+        t.status === 'archived' ||
+        t.status === 'resolved' ||
+        t.status === 'closed' ||
+        t.status === 'paused'
+          ? 'archived'
+          : 'tracking'
+      const updatedAt =
+        typeof t.lastChangedAt === 'string'
+          ? t.lastChangedAt
+          : typeof t.updated_at === 'string'
+            ? t.updated_at
+            : typeof t.createdAt === 'string'
+              ? t.createdAt
+              : nowIso
+      trackingsById.set(topicId, {
+        topic_id: topicId,
+        headline,
+        status,
+        pinned: t.pinned === 1 || t.pinned === true ? 1 : 0,
+        updated_at: updatedAt,
+      })
+    }
+  }
+
+  const trackingsToUpsert = Array.from(trackingsById.values())
+  for (const row of trackingsToUpsert) {
+    await repo.upsertTopicTracking(row)
+  }
   const importedTrackings = trackingsToUpsert.length
 
   // 5. Read items
@@ -356,14 +567,22 @@ export async function importMobileBackupV4(
   for (const item of rawReadItems) {
     if (typeof item === 'string' && item) {
       readsToMark.push({ key: item, at: nowIso })
-    } else if (item && typeof item === 'object') {
-      const r = item as Record<string, unknown>
-      const key = typeof r.item_key === 'string' ? r.item_key : typeof r.itemKey === 'string' ? r.itemKey : ''
+    } else {
+      const r = asRecord(item)
+      if (!r) continue
+      const key =
+        typeof r.item_key === 'string'
+          ? r.item_key
+          : typeof r.itemKey === 'string'
+            ? r.itemKey
+            : ''
       if (!key) continue
       readsToMark.push({ key, at: typeof r.read_at === 'string' ? r.read_at : nowIso })
     }
   }
-  await Promise.all(readsToMark.map((r) => repo.markRead(r.key, r.at)))
+  for (const r of readsToMark) {
+    await repo.markRead(r.key, r.at)
+  }
   const importedReadItems = readsToMark.length
 
   return {

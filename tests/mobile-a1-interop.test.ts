@@ -70,8 +70,12 @@ describe('Mobile Stage A1 W3: OPML 2.0, Sanitized Backup v4 & Library Tombstones
     await toggleTopicTracking(repo, 'topic-linux', 'Linux Kernel 7.0')
 
     const backup = await exportMobileBackupV4(repo)
+    expect(backup.format).toBe('glassnews-backup')
+    expect(backup.schemaVersion).toBe(4)
     expect(backup.version).toBe(4)
+    expect(backup.secretFree).toBe(true)
     expect(backup.source).toBe('glassnews-mobile')
+    expect(backup.data.settings.followSystemDark).toBe(false)
     const rawBackup = JSON.stringify(backup)
     expect(rawBackup).not.toContain('apiKey')
     expect(rawBackup).not.toContain('password')
@@ -161,5 +165,147 @@ describe('Mobile Stage A1 W3: OPML 2.0, Sanitized Backup v4 & Library Tombstones
     const hits = await searchMobileLocal(repo, 'Tokio')
     expect(hits.articles).toHaveLength(1)
     expect(hits.articles[0]?.url_hash).toBe('h-rust')
+  })
+
+  it('imports real Desktop Backup v4 (format + schemaVersion + data.workspace) and allows unbookmarking via normalized_url', async () => {
+    const repo = new InMemoryMobileRepository()
+    await repo.init()
+
+    const feedUrl = mkUrl('https', 'feeds.arstechnica.com', '/arstechnica/index')
+    const savedArticleUrl = mkUrl('https', 'arstechnica.com', '/tech/2026/06/kernel/?utm_source=rss#top')
+    const expectedNormUrl = mkUrl('https', 'arstechnica.com', '/tech/2026/06/kernel/?utm_source=rss')
+
+    // Exact shape produced by electron/backup-export.ts (GlassNewsBackupV4)
+    const realDesktopBackup = JSON.stringify({
+      format: 'glassnews-backup',
+      schemaVersion: 4,
+      exportedAt: '2026-06-21T08:00:00.000Z',
+      appVersion: '0.1.1',
+      secretFree: true,
+      manifest: { feeds: 1 },
+      data: {
+        settings: {
+          version: 1,
+          appearance: {
+            paperTheme: 'ivory-carbon',
+            language: 'en-US',
+            followSystemDark: true,
+            fontScale: 1.08,
+          },
+          sources: {
+            networkMode: 'global',
+            enabledSourcePacks: { 'ai-frontier': true, 'cn-tech-indie': false },
+            enabledAdapters: { weibo: false, hn: true, bilibili: false },
+          },
+          storage: {
+            retentionDays: 30,
+          },
+          translation: {
+            targetLang: 'ja',
+          },
+          byok: {
+            apiKey: 'sk-must-be-stripped-1234567890',
+            bearerNote: 'Bearer secret_token_should_be_removed',
+          },
+        },
+        workspace: {
+          version: 1,
+          updatedAt: '2026-06-21T07:55:00.000Z',
+          savedArticles: [
+            {
+              id: 'desktop-saved-uuid-1',
+              url: savedArticleUrl,
+              title: 'Kernel 7.0 Benchmarks',
+              excerpt: 'Detailed scheduler measurements',
+              sourceLabel: 'Ars Technica',
+              platform: 'rss',
+              publishedAt: '2026-06-20T10:00:00.000Z',
+              savedAt: '2026-06-20T12:00:00.000Z',
+              clusterId: 'topic-kernel-7',
+            },
+          ],
+          trackings: {
+            'topic-kernel-7': {
+              topicId: 'topic-kernel-7',
+              status: 'watching',
+              pinned: true,
+              createdAt: '2026-06-20T09:00:00.000Z',
+              lastChangedAt: '2026-06-21T07:00:00.000Z',
+            },
+            'topic-closed-1': {
+              topicId: 'topic-closed-1',
+              status: 'resolved',
+              pinned: false,
+              createdAt: '2026-06-18T09:00:00.000Z',
+            },
+            'topic-ignored-1': {
+              topicId: 'topic-ignored-1',
+              status: 'untracked',
+              pinned: false,
+              createdAt: '2026-06-17T09:00:00.000Z',
+            },
+          },
+          clusterOverrides: {
+            'topic-closed-1': { headline: 'Resolved Topic Headline' },
+          },
+        },
+        evidence: {
+          topics: [{ id: 'topic-kernel-7', headline: 'Linux Kernel 7.0 Release' }],
+        },
+        feeds: [
+          { id: 'feed-ars', url: feedUrl, title: 'Ars Technica', category: 'tech', enabled: 1 },
+        ],
+        readItems: [{ item_key: expectedNormUrl, read_at: '2026-06-20T13:00:00.000Z' }],
+      },
+    })
+
+    const res = await importMobileBackupV4(repo, realDesktopBackup)
+    expect(res.ok).toBe(true)
+    expect(res.importedFeeds).toBe(1)
+    expect(res.importedBookmarks).toBe(1)
+    expect(res.importedTrackings).toBe(2) // untracked skipped
+    expect(res.importedReadItems).toBe(1)
+
+    const settings = await repo.getSettings()
+    expect(settings.paperTheme).toBe('ivory-carbon')
+    expect(settings.locale).toBe('en-US')
+    expect(settings.followSystemDark).toBe(true)
+    expect(settings.fontScale).toBe(1.08)
+    expect(settings.networkMode).toBe('global')
+    expect(settings.enabledSourcePacks).toEqual(['ai-frontier'])
+    expect(settings.disabledAdapters.sort()).toEqual(['bilibili', 'weibo'])
+    expect(settings.retentionDays).toBe(30)
+    expect(settings.defaultTranslationTarget).toBe('ja')
+
+    const bookmarks = await repo.listBookmarks()
+    expect(bookmarks).toHaveLength(1)
+    expect(bookmarks[0]?.item_key).toBe(expectedNormUrl)
+    expect(bookmarks[0]?.normalized_url).toBe(expectedNormUrl)
+
+    // Unbookmark via UI convention (itemKey = normalized_url) must cleanly delete & tombstone
+    const unbookmarked = await toggleBookmark(repo, {
+      itemKey: expectedNormUrl,
+      url: savedArticleUrl,
+      title: 'Kernel 7.0 Benchmarks',
+      platform: 'Ars Technica',
+    })
+    expect(unbookmarked.bookmarked).toBe(false)
+    expect(await repo.listBookmarks()).toHaveLength(0)
+
+    const trackings = await repo.listTopicTrackings()
+    const activeTracking = trackings.find((t) => t.topic_id === 'topic-kernel-7')
+    const archivedTracking = trackings.find((t) => t.topic_id === 'topic-closed-1')
+    expect(activeTracking?.headline).toBe('Linux Kernel 7.0 Release')
+    expect(activeTracking?.status).toBe('tracking')
+    expect(activeTracking?.pinned).toBe(1)
+    expect(archivedTracking?.headline).toBe('Resolved Topic Headline')
+    expect(archivedTracking?.status).toBe('archived')
+
+    // Reject unknown format
+    const badFormat = await importMobileBackupV4(
+      repo,
+      JSON.stringify({ format: 'other-app', schemaVersion: 4, data: {} }),
+    )
+    expect(badFormat.ok).toBe(false)
   })
 })
