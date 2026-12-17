@@ -5,7 +5,7 @@ const DEFAULT_TIMEOUT_MS = 8000
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 const MAX_REDIRECTS = 3
 
-function isPrivateOrReservedHost(rawHost: string): boolean {
+export function isPrivateOrReservedHost(rawHost: string): boolean {
   const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
   if (!host) return true
   if (

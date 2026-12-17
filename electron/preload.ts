@@ -3,6 +3,7 @@ import type { ProgressBridge } from '../src/contracts/progress'
 import type { FrontPageBridge } from '../src/contracts/front-page'
 import type { ProvenanceBridge } from '../src/contracts/provenance'
 import type { DossierBridge } from '../src/contracts/dossier'
+import type { R20Bridge } from '../src/contracts/r20'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
@@ -55,6 +56,44 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     siyuanListNotebooks: (baseUrl) => ipcRenderer.invoke('siyuan:list-notebooks', baseUrl),
     siyuanExportDossier: (req) => ipcRenderer.invoke('siyuan:export-dossier', req),
   } satisfies DossierBridge,
+  r20: {
+    webWatch: {
+      list: () => ipcRenderer.invoke('r20:web-watch-list'),
+      create: (input) => ipcRenderer.invoke('r20:web-watch-create', input),
+      update: (id, patch) => ipcRenderer.invoke('r20:web-watch-update', id, patch),
+      remove: (id) => ipcRenderer.invoke('r20:web-watch-delete', id),
+      preview: (pageUrl) => ipcRenderer.invoke('r20:web-watch-preview', pageUrl),
+      testSelectors: (input) => ipcRenderer.invoke('r20:web-watch-test', input),
+      inferSelectors: (input) => ipcRenderer.invoke('r20:web-watch-infer', input),
+      syncNow: (id) => ipcRenderer.invoke('r20:web-watch-sync', id),
+    },
+    searchWatch: {
+      list: () => ipcRenderer.invoke('r20:search-watch-list'),
+      create: (input) => ipcRenderer.invoke('r20:search-watch-create', input),
+      update: (id, patch) => ipcRenderer.invoke('r20:search-watch-update', id, patch),
+      remove: (id) => ipcRenderer.invoke('r20:search-watch-delete', id),
+      syncNow: (id) => ipcRenderer.invoke('r20:search-watch-sync', id),
+      saveApiKey: (provider, apiKey) => ipcRenderer.invoke('r20:search-watch-save-key', provider, apiKey),
+      deleteApiKey: (provider) => ipcRenderer.invoke('r20:search-watch-delete-key', provider),
+      listApiKeyStatus: () => ipcRenderer.invoke('r20:search-watch-key-status'),
+    },
+    copilot: {
+      listSessions: () => ipcRenderer.invoke('r20:copilot-sessions'),
+      listMessages: (sessionId) => ipcRenderer.invoke('r20:copilot-messages', sessionId),
+      deleteSession: (sessionId) => ipcRenderer.invoke('r20:copilot-delete-session', sessionId),
+      askLocal: (input) => ipcRenderer.invoke('r20:copilot-ask-local', input),
+      askGrounded: (input) => ipcRenderer.invoke('r20:copilot-ask-grounded', input),
+      abort: (sessionId) => ipcRenderer.invoke('r20:copilot-abort', sessionId),
+      getTopicCoverage: (topicId) => ipcRenderer.invoke('r20:copilot-topic-coverage', topicId),
+    },
+    tts: {
+      synthesize: (request) => ipcRenderer.invoke('r20:tts-synthesize', request),
+      testConnection: (request) => ipcRenderer.invoke('r20:tts-test', request),
+      saveApiKey: (scope, apiKey) => ipcRenderer.invoke('r20:tts-save-key', scope, apiKey),
+      deleteApiKey: (scope) => ipcRenderer.invoke('r20:tts-delete-key', scope),
+      getStatus: () => ipcRenderer.invoke('r20:tts-status'),
+    },
+  } satisfies R20Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),
@@ -174,6 +213,14 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   readerWebBilingualToggle: () => ipcRenderer.invoke('reader-web:bilingual-toggle'),
   readerWebBilingualSwitchEngine: (engine: string) => ipcRenderer.invoke('reader-web:bilingual-switch-engine', engine),
   readerWebBilingualRestore: () => ipcRenderer.invoke('reader-web:bilingual-restore'),
+  readerWebFindInPage: (query: string, options?: unknown) =>
+    ipcRenderer.invoke('reader-web:find-in-page', { query, options }),
+  readerWebStopFind: (action?: string) => ipcRenderer.invoke('reader-web:stop-find', action),
+  onReaderWebFindResult: (callback: (result: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, result: unknown) => callback(result)
+    ipcRenderer.on('reader-web:find-result', listener)
+    return () => ipcRenderer.removeListener('reader-web:find-result', listener)
+  },
   onReaderWebState: (callback: (state: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: unknown) => callback(state)
     ipcRenderer.on('reader-web:state', listener)

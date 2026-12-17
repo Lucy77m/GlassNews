@@ -137,4 +137,22 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
   )
 
   ipcMain.handle('reader-web:bilingual-restore', () => ctx.readerWebController.restoreBilingual())
+
+  ipcMain.handle('reader-web:find-in-page', (_event, payload: { query?: unknown; options?: unknown }) => {
+    const query = typeof payload?.query === 'string' ? payload.query : ''
+    const rawOptions = payload?.options
+    const options =
+      rawOptions && typeof rawOptions === 'object'
+        ? {
+            forward: (rawOptions as { forward?: unknown }).forward !== false,
+            findNext: (rawOptions as { findNext?: unknown }).findNext === true,
+          }
+        : undefined
+    return ctx.readerWebController.findInPage(query, options)
+  })
+
+  ipcMain.handle('reader-web:stop-find', (_event, action: unknown) => {
+    const allowed = action === 'keepSelection' || action === 'activateSelection' ? action : 'clearSelection'
+    return ctx.readerWebController.stopFindInPage(allowed)
+  })
 }

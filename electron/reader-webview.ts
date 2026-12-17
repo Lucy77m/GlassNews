@@ -1,6 +1,7 @@
 import * as electron from 'electron'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import type { ReaderWebBilingualEngine, ReaderWebBilingualState, ReaderWebBounds, ReaderWebState } from '../src/contracts/backend'
+import type { ReaderWebFindOptions } from '../src/contracts/r20'
 import { safeImageUrl } from './backend/image-proxy'
 import { isValidProxyUrl } from './backend/net-client'
 import { ReaderBilingualScheduler } from './reader-bilingual'
@@ -48,6 +49,8 @@ export interface ReaderWebController {
   bilingualToggle(): Promise<ReaderWebState>
   switchBilingualEngine(engine: unknown): Promise<ReaderWebState>
   restoreBilingual(): Promise<ReaderWebState>
+  findInPage(query: string, options?: ReaderWebFindOptions): number
+  stopFindInPage(action?: 'clearSelection' | 'keepSelection' | 'activateSelection'): boolean
   destroy(): void
 }
 
@@ -113,6 +116,13 @@ export function createReaderWebController(
 
   const clearPage = (error?: string) => {
     revision++
+    if (view && !view.webContents.isDestroyed()) {
+      try {
+        view.webContents.stopFindInPage('clearSelection')
+      } catch {
+        // ignore find clear failures
+      }
+    }
     scheduler.handleNavigation()
     requestedVisible = false
     hasArea = false
@@ -195,8 +205,24 @@ export function createReaderWebController(
       emitState()
     })
 
+    wc.on('found-in-page', (_event, result) => {
+      const win = getMainWindow()
+      if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return
+      win.webContents.send('reader-web:find-result', {
+        requestId: Number(result?.requestId ?? 0),
+        activeMatchOrdinal: Number(result?.activeMatchOrdinal ?? 0),
+        matches: Number(result?.matches ?? 0),
+        finalUpdate: Boolean(result?.finalUpdate),
+      })
+    })
+
     wc.on('did-navigate', (_event, url) => {
       if (!active() || url === 'about:blank') return
+      try {
+        wc.stopFindInPage('clearSelection')
+      } catch {
+        // ignore find clear failures
+      }
       scheduler.handleNavigation()
       audible = false
       userMuted = false
@@ -294,6 +320,13 @@ export function createReaderWebController(
     setVisible(nextVisible) {
       if (!view || view.webContents.isDestroyed() || !currentUrl) return false
       requestedVisible = nextVisible
+      if (!nextVisible) {
+        try {
+          view.webContents.stopFindInPage('clearSelection')
+        } catch {
+          // ignore find clear failures
+        }
+      }
       syncVisibility()
       emitState()
       return true
@@ -301,6 +334,13 @@ export function createReaderWebController(
 
     suspendForHide() {
       suspendedByHide = true
+      if (view && !view.webContents.isDestroyed()) {
+        try {
+          view.webContents.stopFindInPage('clearSelection')
+        } catch {
+          // ignore find clear failures
+        }
+      }
       syncVisibility()
     },
 
@@ -385,6 +425,30 @@ export function createReaderWebController(
     async restoreBilingual() {
       await scheduler.restore()
       return getState()
+    },
+
+    findInPage(query, options) {
+      if (!view || view.webContents.isDestroyed() || !currentUrl) return 0
+      const text = typeof query === 'string' ? query.trim().slice(0, 200) : ''
+      if (!text) return 0
+      try {
+        return view.webContents.findInPage(text, {
+          forward: options?.forward !== false,
+          findNext: Boolean(options?.findNext),
+        })
+      } catch {
+        return 0
+      }
+    },
+
+    stopFindInPage(action) {
+      if (!view || view.webContents.isDestroyed()) return false
+      try {
+        view.webContents.stopFindInPage(action ?? 'clearSelection')
+        return true
+      } catch {
+        return false
+      }
     },
 
     async clearSession() {

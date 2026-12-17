@@ -84,6 +84,7 @@ export function sanitizeTtsSettings(raw: unknown): BroadsheetTtsSettings {
     cloudVoice: cleanText(rec.cloudVoice),
     cloudModel: cleanText(rec.cloudModel),
     edgeVoice: cleanText(rec.edgeVoice),
+    edgeOnlineEnabled: rec.edgeOnlineEnabled === true,
     autoHighlight: rec.autoHighlight !== false,
     hasLocalKeyConfigured: rec.hasLocalKeyConfigured === true,
     hasCloudKeyConfigured: rec.hasCloudKeyConfigured === true,

@@ -226,6 +226,10 @@ interface GlassNewsDesktopApi {
   readerWebGoForward?: () => Promise<boolean>
   readerWebClearSession?: () => Promise<boolean>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
+  readerWebFindInPage?: (query: string, options?: unknown) => Promise<number>
+  readerWebStopFind?: (action?: string) => Promise<boolean>
+  onReaderWebFindResult?: (callback: (result: import('./contracts/r20').ReaderWebFindResult) => void) => () => void
+  r20?: import('./contracts/r20').R20Bridge
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
   syncWindowTheme?: (appearance: unknown) => Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
   setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>

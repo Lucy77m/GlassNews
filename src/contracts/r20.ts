@@ -308,6 +308,8 @@ export interface BroadsheetTtsSettings {
   cloudVoice?: string
   cloudModel?: string
   edgeVoice?: string
+  /** Edge 在线语音默认关闭；仅显式开启时才尝试，失败自动回退系统语音。 */
+  edgeOnlineEnabled?: boolean
   autoHighlight?: boolean
   hasLocalKeyConfigured?: boolean
   hasCloudKeyConfigured?: boolean
@@ -452,6 +454,18 @@ export interface R20TtsBridge {
   saveApiKey: (scope: TtsKeyScope, apiKey: string) => Promise<SecretSaveResult>
   deleteApiKey: (scope: TtsKeyScope) => Promise<{ ok: boolean }>
   getStatus: () => Promise<{ hasLocalKeyConfigured: boolean; hasCloudKeyConfigured: boolean }>
+}
+
+export interface ReaderWebFindOptions {
+  forward?: boolean
+  findNext?: boolean
+}
+
+export interface ReaderWebFindResult {
+  requestId: number
+  activeMatchOrdinal: number
+  matches: number
+  finalUpdate: boolean
 }
 
 export interface R20Bridge {
