@@ -19,6 +19,7 @@ export interface MobileSettings {
   disabledAdapters: string[]
   defaultTranslationTarget: 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko'
   dismissedGlobalHint: boolean
+  followSystemDark: boolean
 }
 
 export const DEFAULT_MOBILE_SETTINGS: MobileSettings = {
@@ -31,6 +32,7 @@ export const DEFAULT_MOBILE_SETTINGS: MobileSettings = {
   disabledAdapters: [],
   defaultTranslationTarget: 'zh-CN',
   dismissedGlobalHint: false,
+  followSystemDark: false,
 }
 
 export interface MobileSourceRow {

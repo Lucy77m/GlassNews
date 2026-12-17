@@ -271,8 +271,8 @@ export async function importMobileBackupV4(
   }
 
   // 2. Feeds (SSRF-validated)
-  let importedFeeds = 0
   const rawFeeds = Array.isArray(data.feeds) ? data.feeds : []
+  const feedsToUpsert: MobileFeedRow[] = []
   for (const item of rawFeeds) {
     if (!item || typeof item !== 'object') continue
     const f = item as Record<string, unknown>
@@ -280,7 +280,7 @@ export async function importMobileBackupV4(
     try {
       const safe = assertSafePublicUrl(rawUrl)
       const normalized = normalizeArticleUrl(safe.toString())
-      await repo.upsertFeed({
+      feedsToUpsert.push({
         id: typeof f.id === 'string' && f.id ? f.id : `feed-${sha256Hex(normalized).slice(0, 16)}`,
         url: safe.toString(),
         title: typeof f.title === 'string' && f.title ? f.title : safe.hostname,
@@ -290,15 +290,16 @@ export async function importMobileBackupV4(
         last_error: null,
         created_at: typeof f.created_at === 'string' ? f.created_at : nowIso,
       })
-      importedFeeds += 1
     } catch {
       // Skip unsafe feed URLs
     }
   }
+  await Promise.all(feedsToUpsert.map((row) => repo.upsertFeed(row)))
+  const importedFeeds = feedsToUpsert.length
 
   // 3. Bookmarks
-  let importedBookmarks = 0
   const rawBookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : []
+  const bookmarksToUpsert: MobileBookmarkRow[] = []
   for (const item of rawBookmarks) {
     if (!item || typeof item !== 'object') continue
     const b = item as Record<string, unknown>
@@ -307,7 +308,7 @@ export async function importMobileBackupV4(
       const safe = assertSafePublicUrl(rawUrl)
       const normalized = normalizeArticleUrl(safe.toString())
       const itemKey = typeof b.item_key === 'string' && b.item_key ? b.item_key : sha256Hex(normalized).slice(0, 24)
-      await repo.upsertBookmark({
+      bookmarksToUpsert.push({
         item_key: itemKey,
         url: safe.toString(),
         normalized_url: normalized,
@@ -318,50 +319,52 @@ export async function importMobileBackupV4(
         created_at: typeof b.created_at === 'string' ? b.created_at : nowIso,
         updated_at: typeof b.updated_at === 'string' ? b.updated_at : nowIso,
       })
-      importedBookmarks += 1
     } catch {
       // Skip unsafe bookmark URLs
     }
   }
+  await Promise.all(bookmarksToUpsert.map((row) => repo.upsertBookmark(row)))
+  const importedBookmarks = bookmarksToUpsert.length
 
   // 4. Trackings
-  let importedTrackings = 0
   const rawTrackings = Array.isArray(data.trackings)
     ? data.trackings
     : Array.isArray(data.topicTrackings)
       ? data.topicTrackings
       : []
+  const trackingsToUpsert: MobileTopicTrackingRow[] = []
   for (const item of rawTrackings) {
     if (!item || typeof item !== 'object') continue
     const t = item as Record<string, unknown>
     const topicId = typeof t.topic_id === 'string' ? t.topic_id : typeof t.topicId === 'string' ? t.topicId : ''
     const headline = typeof t.headline === 'string' ? t.headline : ''
     if (!topicId || !headline) continue
-    await repo.upsertTopicTracking({
+    trackingsToUpsert.push({
       topic_id: topicId,
       headline,
       status: t.status === 'archived' ? 'archived' : 'tracking',
       pinned: t.pinned === 1 || t.pinned === true ? 1 : 0,
       updated_at: typeof t.updated_at === 'string' ? t.updated_at : nowIso,
     })
-    importedTrackings += 1
   }
+  await Promise.all(trackingsToUpsert.map((row) => repo.upsertTopicTracking(row)))
+  const importedTrackings = trackingsToUpsert.length
 
   // 5. Read items
-  let importedReadItems = 0
   const rawReadItems = Array.isArray(data.readItems) ? data.readItems : []
+  const readsToMark: Array<{ key: string; at: string }> = []
   for (const item of rawReadItems) {
     if (typeof item === 'string' && item) {
-      await repo.markRead(item, nowIso)
-      importedReadItems += 1
+      readsToMark.push({ key: item, at: nowIso })
     } else if (item && typeof item === 'object') {
       const r = item as Record<string, unknown>
       const key = typeof r.item_key === 'string' ? r.item_key : typeof r.itemKey === 'string' ? r.itemKey : ''
       if (!key) continue
-      await repo.markRead(key, typeof r.read_at === 'string' ? r.read_at : nowIso)
-      importedReadItems += 1
+      readsToMark.push({ key, at: typeof r.read_at === 'string' ? r.read_at : nowIso })
     }
   }
+  await Promise.all(readsToMark.map((r) => repo.markRead(r.key, r.at)))
+  const importedReadItems = readsToMark.length
 
   return {
     ok: true,

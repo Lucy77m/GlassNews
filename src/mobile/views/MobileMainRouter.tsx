@@ -1,0 +1,189 @@
+import type { MobileStackRoute, MobileTabId } from '@/mobile/MobileApp'
+import type { useMobileWorkspace } from '@/mobile/hooks/useMobileWorkspace'
+import { MobileHotTab } from './MobileHotTab'
+import { MobileTopicDetailView } from './MobileTopicDetailView'
+import { MobileChannelsTab } from './MobileChannelsTab'
+import { MobileChannelFeedView } from './MobileChannelFeedView'
+import { MobileDirectorySheet } from './MobileDirectorySheet'
+import { MobileLibraryTab } from './MobileLibraryTab'
+import { MobileSettingsTab } from './MobileSettingsTab'
+import { MobileDiagnosticsSheet } from './MobileDiagnosticsSheet'
+import { MobileReaderView } from './MobileReaderView'
+
+type WorkspaceState = ReturnType<typeof useMobileWorkspace>
+
+interface MobileMainRouterProps {
+  ws: WorkspaceState
+  activeTab: MobileTabId
+  activeRoute: MobileStackRoute | null
+  onPushRoute: (route: MobileStackRoute) => void
+  onTogglePack: (packId: string, requiresGlobal: boolean) => void
+}
+
+export function MobileMainRouter({
+  ws,
+  activeTab,
+  activeRoute,
+  onPushRoute,
+  onTogglePack,
+}: MobileMainRouterProps) {
+  if (activeRoute?.kind === 'topic') {
+    return (
+      <MobileTopicDetailView
+        topic={ws.topics.find((item) => item.id === activeRoute.topicId) ?? null}
+        linkedSources={ws.sources.filter((s) =>
+          ws.topicSources.some((l) => l.topic_id === activeRoute.topicId && l.source_id === s.id),
+        )}
+        tracking={ws.trackings.find((tr) => tr.topic_id === activeRoute.topicId) ?? null}
+        bookmarks={ws.bookmarks}
+        readKeys={ws.readKeys}
+        t={ws.t}
+        onToggleTracking={(topic) => void ws.actions.toggleTracking(topic)}
+        onTogglePin={(topicId) => void ws.actions.togglePin(topicId)}
+        onToggleBookmark={(src, tid) => void ws.actions.toggleSourceBookmark(src, tid)}
+        onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
+      />
+    )
+  }
+
+  if (activeRoute?.kind === 'channel') {
+    return (
+      <MobileChannelFeedView
+        repo={ws.repo}
+        channelId={activeRoute.channelId}
+        title={activeRoute.title}
+        sources={ws.sources.filter(
+          (s) => s.platform === activeRoute.channelId || s.source_label === activeRoute.title,
+        )}
+        readKeys={ws.readKeys}
+        t={ws.t}
+        onSynced={ws.reloadSnapshot}
+        onMarkAllRead={ws.actions.markAllRead}
+        onOpenReader={(url, title) => onPushRoute({ kind: 'reader', url, title })}
+        onShowToast={ws.showToast}
+      />
+    )
+  }
+
+  if (activeRoute?.kind === 'reader') {
+    return (
+      <MobileReaderView
+        repo={ws.repo}
+        url={activeRoute.url}
+        title={activeRoute.title}
+        topicId={activeRoute.topicId}
+        settings={ws.settings}
+        bookmarks={ws.bookmarks}
+        t={ws.t}
+        onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
+        onChanged={ws.reloadSnapshot}
+        onShowToast={ws.showToast}
+      />
+    )
+  }
+
+  if (activeRoute?.kind === 'directory') {
+    return (
+      <MobileDirectorySheet
+        feeds={ws.feeds}
+        t={ws.t}
+        onSubscribeEntry={async (feed) => {
+          await ws.actions.upsertFeed(feed)
+          ws.showToast(ws.t('mobile.channels.rssAdded'))
+        }}
+      />
+    )
+  }
+
+  if (activeRoute?.kind === 'diagnostics') {
+    return (
+      <MobileDiagnosticsSheet
+        repo={ws.repo}
+        adapterStates={ws.adapterStates}
+        t={ws.t}
+        onSynced={ws.reloadSnapshot}
+        onShowToast={ws.showToast}
+      />
+    )
+  }
+
+  if (activeTab === 'hot') {
+    return (
+      <MobileHotTab
+        repo={ws.repo}
+        settings={ws.settings}
+        topics={ws.topics}
+        sources={ws.sources}
+        topicSources={ws.topicSources}
+        adapterStates={ws.adapterStates}
+        bookmarks={ws.bookmarks}
+        readKeys={ws.readKeys}
+        syncing={ws.syncing}
+        t={ws.t}
+        onRefresh={() => void ws.handleRefresh()}
+        onSwitchToGlobal={() => void ws.updateSettings({ networkMode: 'global' })}
+        onDismissGlobalHint={() => void ws.updateSettings({ dismissedGlobalHint: true })}
+        onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
+        onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
+        onOpenDiagnostics={() => onPushRoute({ kind: 'diagnostics' })}
+        onToggleBookmark={(src, tid) => void ws.actions.toggleSourceBookmark(src, tid)}
+      />
+    )
+  }
+
+  if (activeTab === 'channels') {
+    return (
+      <MobileChannelsTab
+        settings={ws.settings}
+        adapterStates={ws.adapterStates}
+        feeds={ws.feeds}
+        t={ws.t}
+        onOpenChannel={(channelId, title) => onPushRoute({ kind: 'channel', channelId, title })}
+        onOpenDirectory={() => onPushRoute({ kind: 'directory' })}
+        onToggleSourcePack={onTogglePack}
+        onAddCustomRss={ws.actions.upsertFeed}
+        onDeleteCustomRss={ws.actions.deleteFeed}
+        onShowToast={ws.showToast}
+      />
+    )
+  }
+
+  if (activeTab === 'library') {
+    return (
+      <MobileLibraryTab
+        bookmarks={ws.bookmarks}
+        trackings={ws.trackings}
+        articles={ws.articles}
+        readItems={ws.readItems}
+        sources={ws.sources}
+        t={ws.t}
+        onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
+        onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
+        onRemoveBookmark={ws.actions.removeBookmark}
+        onRemoveTracking={ws.actions.removeTracking}
+        onUnpinOffline={ws.actions.unpinOffline}
+        onUnmarkRead={ws.actions.unmarkRead}
+      />
+    )
+  }
+
+  return (
+    <MobileSettingsTab
+      repo={ws.repo}
+      driverName={ws.driverName}
+      settings={ws.settings}
+      adapterStates={ws.adapterStates}
+      counts={{
+        sources: ws.sources.length,
+        topics: ws.topics.length,
+        offline: ws.articles.filter((a) => a.pinned_offline === 1).length,
+        bookmarks: ws.bookmarks.length,
+      }}
+      t={ws.t}
+      onUpdateSettings={ws.updateSettings}
+      onOpenDiagnostics={() => onPushRoute({ kind: 'diagnostics' })}
+      onReloadSnapshot={ws.reloadSnapshot}
+      onShowToast={ws.showToast}
+    />
+  )
+}

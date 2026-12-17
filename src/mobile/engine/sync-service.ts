@@ -468,9 +468,12 @@ export async function syncMobileAll(
   options: MobileSyncOptions = {},
 ): Promise<MobileSyncResult> {
   const syncedAt = new Date().toISOString()
-  const settings = await repo.getSettings()
-  const customFeeds = await repo.listFeeds()
-  const existingStates = new Map((await repo.listAdapterStates()).map((s) => [s.adapter_id, s]))
+  const [settings, customFeeds, adapterStateList] = await Promise.all([
+    repo.getSettings(),
+    repo.listFeeds(),
+    repo.listAdapterStates(),
+  ])
+  const existingStates = new Map(adapterStateList.map((s) => [s.adapter_id, s]))
   const tasks = options.tasksOverride ?? buildMobileSyncPlan(settings, customFeeds)
   const fetchImpl = options.fetchImpl ?? createMobileFetch()
   const concurrency = Math.min(options.concurrency ?? MOBILE_DEFAULT_CONCURRENCY, MOBILE_MAX_CONCURRENCY)
@@ -560,8 +563,7 @@ export async function syncSingleChannel(
   channelId: string,
   options: Pick<MobileSyncOptions, 'fetchImpl' | 'signal'> = {},
 ): Promise<{ ok: boolean; itemCount: number; error?: string }> {
-  const settings = await repo.getSettings()
-  const customFeeds = await repo.listFeeds()
+  const [settings, customFeeds] = await Promise.all([repo.getSettings(), repo.listFeeds()])
   const plan = buildMobileSyncPlan(settings, customFeeds)
   const task = plan.find((t) => t.id === channelId || (t.kind === 'adapter' && t.adapter?.id === channelId))
   if (!task) {

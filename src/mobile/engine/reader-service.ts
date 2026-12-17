@@ -316,21 +316,30 @@ export async function translateArticleBlocks(
   let cacheHits = 0
   const engineKey = 'free-direct'
 
-  for (let i = 0; i < blocks.length; i += 1) {
-    if (options.signal?.aborted) {
-      return { ok: false, translations, cacheHits, fetchedCount: 0, errorMessage: 'aborted' }
-    }
-    const text = extractBlockText(blocks[i]!)
-    if (!text) continue
-    const cacheKey = `${engineKey}:${options.targetLang}:${sha256Hex(text).slice(0, 32)}`
-    const cached = await repo.getTranslationCache(cacheKey)
+  if (options.signal?.aborted) {
+    return { ok: false, translations, cacheHits, fetchedCount: 0, errorMessage: 'aborted' }
+  }
+  const candidates = blocks
+    .map((block, index) => {
+      const text = extractBlockText(block)
+      if (!text) return null
+      const cacheKey = `${engineKey}:${options.targetLang}:${sha256Hex(text).slice(0, 32)}`
+      return { index, text, cacheKey }
+    })
+    .filter((c): c is { index: number; text: string; cacheKey: string } => c !== null)
+
+  const cachedList = await Promise.all(
+    candidates.map((c) => repo.getTranslationCache(c.cacheKey)),
+  )
+  candidates.forEach((c, idx) => {
+    const cached = cachedList[idx]
     if (cached && cached.translated_text) {
-      translations[i] = cached.translated_text
+      translations[c.index] = cached.translated_text
       cacheHits += 1
     } else {
-      pending.push({ index: i, text, cacheKey })
+      pending.push(c)
     }
-  }
+  })
 
   if (pending.length === 0) {
     return { ok: true, translations, cacheHits, fetchedCount: 0, engineLabel: 'cache' }
@@ -378,20 +387,24 @@ export async function translateArticleBlocks(
     engineLabel = runResult.engineLabel
     const nowIso = new Date().toISOString()
     const itemMap = new Map(runResult.items.map((it) => [it.unitId, it.translatedText]))
+    const writes: Promise<void>[] = []
     for (const entry of chunk) {
       const translated = itemMap.get(String(entry.index))
       if (translated) {
         translations[entry.index] = translated
         fetchedCount += 1
-        await repo.upsertTranslationCache({
-          cache_key: entry.cacheKey,
-          target_lang: options.targetLang,
-          engine: engineKey,
-          translated_text: translated,
-          updated_at: nowIso,
-        })
+        writes.push(
+          repo.upsertTranslationCache({
+            cache_key: entry.cacheKey,
+            target_lang: options.targetLang,
+            engine: engineKey,
+            translated_text: translated,
+            updated_at: nowIso,
+          }),
+        )
       }
     }
+    await Promise.all(writes)
   }
 
   return { ok: true, translations, cacheHits, fetchedCount, engineLabel }

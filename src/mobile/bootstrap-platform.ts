@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { createBrowserPlatformAdapter, setPlatformAdapter } from '@/platform'
-import { getPaperPalette, getPaperTheme } from '@/styles/palette'
+import { getPaperPalette, getPaperTheme, type PaperThemeId } from '@/styles/palette'
 import { htmlLangForLocale } from '@/i18n'
 import { syncMobileStatusBar } from '@/mobile/native/device-bridge'
 import type { MobileSettings } from '@/mobile/storage'
@@ -23,11 +23,24 @@ setPlatformAdapter(
  * Apply mobile paper theme, font scale, locale html[lang], and dark class (charcoal-ink only)
  * to documentElement and sync Android native StatusBar.
  */
+export function resolveEffectiveMobilePaperTheme(settings: MobileSettings): PaperThemeId {
+  if (
+    settings.followSystemDark &&
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'charcoal-ink'
+  }
+  return settings.paperTheme
+}
+
 export function applyMobileAppearanceToDocument(settings: MobileSettings): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
-  const theme = getPaperTheme(settings.paperTheme)
-  const palette = getPaperPalette(settings.paperTheme)
+  const effectiveThemeId = resolveEffectiveMobilePaperTheme(settings)
+  const theme = getPaperTheme(effectiveThemeId)
+  const palette = getPaperPalette(effectiveThemeId)
 
   root.dataset.paper = theme.id
   root.lang = htmlLangForLocale(settings.locale)
