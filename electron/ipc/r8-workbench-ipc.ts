@@ -11,6 +11,7 @@ import { applyBackendProxyConfig } from '../backend/net-client'
 import { cacheArticleOffline, cacheArticlesOfflineBatch, clearOfflineMedia, DEFAULT_OFFLINE_MEDIA_LIMIT_MB, getOfflineMediaStats, unpinArticleOffline } from '../backend/offline-media'
 import type { VaultExportRequest } from '../../src/contracts/r8'
 import { exportMarkdownToVault, pickVaultDirectoryWithDialog, saveMarkdownWithDialog, type VaultExportConfig } from '../vault-export-service'
+import { isExportDeepLinkEnabled } from '../deep-link-format'
 import { generateDailyBriefing, getDailyBriefing, listDailyBriefings } from '../backend/briefing'
 import { clearAllAlerts, dismissAlertItem, listRecentAlerts } from '../backend/alerts'
 import { getSearchIndexStats, querySearchIndex, rebuildSearchIndex } from '../backend/search-index'
@@ -101,6 +102,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
       includeBodyInExport: false,
       includeTranslationInExport: false,
       ...(storedVault ?? {}),
+      includeDeepLink: isExportDeepLinkEnabled(stored) && storedVault?.includeDeepLink !== false,
     }
     if (!request || typeof request !== 'object') {
       return { ok: false, error: '导出参数无效' }

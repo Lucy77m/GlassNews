@@ -45,6 +45,8 @@ export interface WebhookDispatchOptions {
   force?: boolean
   secrets?: Record<string, WebhookSecretPayload>
   globalSettings?: WebhookDispatchGlobalSettings
+  /** R23：是否附带 glassnews:// 回跳链（默认 true，调用方应传入 reading.includeDeepLinkInExports）。 */
+  includeDeepLink?: boolean
   cooldownMs?: number
   timeoutMs?: number
   maxRetries?: number
@@ -334,7 +336,9 @@ export async function dispatchWebhookEvents(
     const digest = mergeEvents(pending, now)
     let request
     try {
-      request = buildWebhookRequest(channel, normalizedSecret, digest, now)
+      request = buildWebhookRequest(channel, normalizedSecret, digest, now, {
+        includeDeepLink: options.includeDeepLink,
+      })
     } catch (error) {
       skip('blocked', error instanceof Error ? error.message : 'Webhook 负载构建失败')
       continue

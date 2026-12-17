@@ -21,6 +21,7 @@ import { cleanupStaleTempStartMenuShortcut, resolveWindowsAppUserModelId } from 
 import { installMacApplicationMenu } from './app-menu'
 import { mainT } from './i18n-main'
 import { attachMainWindowEvents, createMainBrowserWindow } from './main-window-lifecycle'
+import { initializeDeepLinkRuntime } from './deep-link-service'
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
@@ -52,6 +53,19 @@ const backgroundSync = createBackgroundSync({
   get isQuitting() { return isQuitting },
 })
 const { configureBackgroundSyncScheduler, runPostSyncAlertCheck, triggerBackgroundSync } = backgroundSync
+
+const deepLinks = initializeDeepLinkRuntime({
+  appLike: app,
+  getSettings: () => readStoredSettings(),
+  isAppReady: () => app.isReady(),
+  focusMainWindow: () => showAndFocusMainWindow(),
+  sendToRenderer: (payload) => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('r23:deep-link', payload)
+    }
+  },
+  logger: (message, error) => logger?.warn(message, error),
+})
 
 function showAndFocusMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -143,8 +157,9 @@ function createMainWindow(storedSettings?: unknown) {
 }
 
 if (gotSingleInstanceLock) {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     activationRequested = true
+    deepLinks.handleSecondInstance(argv)
     if (!trayService) return
     showAndFocusMainWindow()
   })
@@ -183,6 +198,7 @@ if (gotSingleInstanceLock) {
       sources?: { customProxyUrl?: unknown }
     } | null
     syncDesktopBehaviorFlags(stored)
+    deepLinks.configureRegistration(stored)
 
     const initialProxyUrl =
       typeof stored?.sources?.customProxyUrl === 'string' ? stored.sources.customProxyUrl : undefined

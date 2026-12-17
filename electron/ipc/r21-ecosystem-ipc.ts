@@ -13,6 +13,7 @@ import type {
 import { sanitizeLocalSyncSettings, sanitizeScheduleSlots, sanitizeSmtpSettings } from '../../src/contracts/r21-settings'
 import { getDatabase, getDatabasePath, type DbRow } from '../backend/database'
 import { asRecord } from '../desktop-settings'
+import { isExportDeepLinkEnabled } from '../deep-link-format'
 import {
   deleteFeedSyncAccount,
   exportOpmlTreeFromDb,
@@ -299,9 +300,11 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
     }
   })
 
-  ipcMain.handle('r21:briefing-export-html', (_event, request: unknown) =>
-    buildBroadsheetHtml(getDatabase(), asRecord(request) as unknown as BroadsheetHtmlRequest, { now: new Date() }),
-  )
+  ipcMain.handle('r21:briefing-export-html', (_event, request: unknown) => {
+    const rec = asRecord(request) as unknown as BroadsheetHtmlRequest
+    const includeDeepLink = isExportDeepLinkEnabled(readStoredSettings()) && rec.includeDeepLink !== false
+    return buildBroadsheetHtml(getDatabase(), { ...rec, includeDeepLink }, { now: new Date() })
+  })
 
   ipcMain.handle('r21:briefing-export-pdf', async (_event, request: unknown) => {
     const rec = asRecord(request) as unknown as BroadsheetPdfRequest
@@ -318,7 +321,8 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
       if (result.canceled || !result.filePath) return { ok: false, error: '已取消导出' }
       filePath = result.filePath
     }
-    return exportBroadsheetPdf(getDatabase(), { ...rec, filePath }, {})
+    const includeDeepLink = isExportDeepLinkEnabled(readStoredSettings()) && rec.includeDeepLink !== false
+    return exportBroadsheetPdf(getDatabase(), { ...rec, filePath, includeDeepLink }, {})
   })
 
   ipcMain.handle('r21:briefing-schedule-get', () => {

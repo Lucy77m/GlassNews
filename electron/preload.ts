@@ -6,7 +6,7 @@ import type { DossierBridge } from '../src/contracts/dossier'
 import type { R20Bridge } from '../src/contracts/r20'
 import type { R21Bridge } from '../src/contracts/r21'
 import type { R22Bridge } from '../src/contracts/r22'
-import type { R23Bridge } from '../src/contracts/r23'
+import type { DeepLinkEventPayload, R23Bridge } from '../src/contracts/r23'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
@@ -164,6 +164,22 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       save: (input) => ipcRenderer.invoke('r23:saved-searches-save', input),
       remove: (id) => ipcRenderer.invoke('r23:saved-searches-remove', id),
       setPinned: (id, pinned) => ipcRenderer.invoke('r23:saved-searches-pin', id, pinned),
+    },
+    deepLink: {
+      getStatus: () => ipcRenderer.invoke('r23:deep-link-status'),
+      setEnabled: (enabled) => ipcRenderer.invoke('r23:deep-link-set-enabled', enabled),
+      consumePending: () => ipcRenderer.invoke('r23:deep-link-consume-pending'),
+      onOpen: (listener) => {
+        const wrapped = (_event: Electron.IpcRendererEvent, payload: DeepLinkEventPayload) => listener(payload)
+        ipcRenderer.on('r23:deep-link', wrapped)
+        return () => ipcRenderer.removeListener('r23:deep-link', wrapped)
+      },
+    },
+    localDocs: {
+      import: (input) => ipcRenderer.invoke('r23:local-docs-import', input),
+      list: () => ipcRenderer.invoke('r23:local-docs-list'),
+      get: (id) => ipcRenderer.invoke('r23:local-docs-get', id),
+      remove: (id) => ipcRenderer.invoke('r23:local-docs-remove', id),
     },
   } satisfies R23Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),

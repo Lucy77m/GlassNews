@@ -283,6 +283,8 @@ export interface BroadsheetHtmlRequest {
   articleUrl?: string
   paperTheme?: 'studio-white' | 'ivory-carbon' | 'newsprint-burgundy' | 'stone-pine' | 'charcoal-ink'
   language?: 'zh-CN' | 'en-US' | 'ja-JP' | 'ko-KR'
+  /** R23：是否在页脚附带 glassnews:// 回跳链（默认 true；设置项关闭时强制 false）。 */
+  includeDeepLink?: boolean
 }
 
 export interface BroadsheetHtmlResult {

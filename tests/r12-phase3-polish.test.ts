@@ -48,7 +48,7 @@ async function fillDemoAndSubmit(host: HTMLElement, window: Window & typeof glob
     demo!.dispatchEvent(new window.Event('click', { bubbles: true }))
     await Promise.resolve()
   })
-  const save = buttonByText(host, '仅保存到本地并更新变化')
+  const save = buttonByText(host, '存入稍后读')
   expect(save).toBeTruthy()
   await act(async () => {
     save!.dispatchEvent(new window.Event('click', { bubbles: true }))

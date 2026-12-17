@@ -25,6 +25,8 @@ export interface CapturePayload {
   domainTheme?: TopicDomainTheme
   rawInput: string
   translateImmediately?: boolean
+  /** 「存入稍后读」：保存后同时加入收藏文章列表。 */
+  readLater?: boolean
 }
 
 function getLatestSnapshotForTopic(workspace: WorkspaceV1, topicId: string) {

@@ -1,11 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, BookmarkPlus, Clipboard, Languages, Layers3, Link2, X } from 'lucide-react'
+import {
+  ArrowUpRight,
+  BookOpen,
+  BookmarkPlus,
+  ChevronDown,
+  Clipboard,
+  FileText,
+  FolderPlus,
+  Languages,
+  Layers3,
+  Link2,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { GlassButton, GlassCard } from '@/components/liquid-glass'
+import { GlassCard } from '@/components/liquid-glass'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { GlassNewsMark } from '@/components/shell/GlassNewsMark'
+import type { DossierSummary } from '@/contracts/dossier'
 import type { TopicCluster, TopicDomainTheme } from '@/contracts/glassnews'
 import type { TranslationTargetLang } from '@/contracts/translation'
+import { consumeCaptureIntent } from '@/lib/capture-intent'
 import {
   detectTextLanguage,
   formatDetectedLanguageLabel,
@@ -18,6 +33,7 @@ import { DOMAIN_LABELS } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
 import { getDossierBridge } from '@/platform/dossier-bridge'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
+import { getR23Bridge } from '@/platform/r23-bridge'
 import { WebWatchPickerModal } from '@/components/settings/sections/sources/WebWatchPickerModal'
 import { getLightGlassCardOptics, type PaperThemeId } from '@/styles/palette'
 import { useI18n } from '@/i18n/useI18n'
@@ -34,6 +50,8 @@ export type CaptureSubmitOutcome = {
 export type CaptureSubmitHandler = (
   payload: CaptureSubmitPayload,
 ) => void | Promise<void | CaptureSubmitOutcome>
+
+const MAX_LOCAL_DOC_BYTES = 5 * 1024 * 1024
 
 type CapturePanelProps = {
   isStandalone?: boolean
@@ -61,12 +79,14 @@ function CapturePanel({
   onSubmit,
 }: CapturePanelProps) {
   const { t } = useI18n()
-  
+
   const cardRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const compactCapture = isStandalone && getPlatformAdapter().desktop?.platform === 'linux'
   useDialogFocus(cardRef, onClose, !exiting)
 
-  const [value, setValue] = useState('')
+  const [initialIntent] = useState(() => consumeCaptureIntent())
+  const [value, setValue] = useState(initialIntent?.input ?? '')
   const [clipboardError, setClipboardError] = useState('')
   const [webWatchOpen, setWebWatchOpen] = useState(false)
   const isHttpUrl = /^https?:\/\//i.test(value.trim())
@@ -76,9 +96,15 @@ function CapturePanel({
   const [selectedClusterId, setSelectedClusterId] = useState(
     defaultClusterId || clusters[0]?.id || '',
   )
-  const [newHeadline, setNewHeadline] = useState('')
+  const [newHeadline, setNewHeadline] = useState(initialIntent?.title ?? '')
   const [domainTheme, setDomainTheme] = useState<TopicDomainTheme>('ai')
   const [translateImmediately, setTranslateImmediately] = useState(translationEngineReady)
+  const [dossiers, setDossiers] = useState<DossierSummary[]>([])
+  const [dossierId, setDossierId] = useState('')
+  const [newDossierTitle, setNewDossierTitle] = useState('')
+  const [hasDossierBridge, setHasDossierBridge] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [localDocNotice, setLocalDocNotice] = useState('')
 
   const detectedForeignLang = useMemo(() => {
     if (!needsTranslation(value, targetLang)) return null
@@ -92,6 +118,24 @@ function CapturePanel({
     const fallbackId = defaultClusterId || clusters[0]?.id || ''
     if (fallbackId !== selectedClusterId) setSelectedClusterId(fallbackId)
   }
+  const selectedDossierId = dossierId || dossiers[0]?.id || ''
+
+  useEffect(() => {
+    const bridge = getDossierBridge()
+    setHasDossierBridge(Boolean(bridge))
+    if (!bridge) return
+    let active = true
+    bridge
+      .list()
+      .then((list) => {
+        if (!active || !Array.isArray(list)) return
+        setDossiers(list)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handlePasteClipboard = async () => {
     setClipboardError('')
@@ -108,9 +152,9 @@ function CapturePanel({
     }
   }
 
-  const [submitting,setSubmitting]=useState(false)
-  const [submitError,setSubmitError]=useState('')
-  const [submitNotice,setSubmitNotice]=useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const [submitNotice, setSubmitNotice] = useState('')
 
   // 独立快捕窗隐藏后复用同一窗口实例：重新聚焦时清掉上一轮残留的错误与提示
   useEffect(() => {
@@ -121,6 +165,7 @@ function CapturePanel({
       setClipboardError('')
       setSubmitError('')
       setSubmitNotice('')
+      setLocalDocNotice('')
     })
   }, [isStandalone])
 
@@ -128,38 +173,150 @@ function CapturePanel({
     setClipboardError('')
     setSubmitError('')
     setSubmitNotice('')
+    setLocalDocNotice('')
     onClose()
   }
 
-  const submitWithAction = async (action: CapturePayload['action']) => {
+  const performSubmit = async (
+    action: CapturePayload['action'],
+    options?: { readLater?: boolean },
+  ) => {
+    const trimmed = value.trim()
+    if (!trimmed) return
+    const outcome = await onSubmit({
+      action,
+      targetMode,
+      clusterId: targetMode === 'existing' ? selectedClusterId || clusters[0]?.id : undefined,
+      newTopicHeadline: targetMode === 'new' ? newHeadline.trim() || undefined : undefined,
+      domainTheme: targetMode === 'new' ? domainTheme : undefined,
+      rawInput: trimmed,
+      translateImmediately: Boolean(detectedForeignLang && translateImmediately),
+      ...(options?.readLater ? { readLater: true } : {}),
+    })
+    setValue('')
+    setNewHeadline('')
+    if (outcome && outcome.notified === false) {
+      setSubmitNotice(t('modals.theMaterialHasBeenSaved'))
+    }
+  }
+
+  const submitWithAction = async (
+    action: CapturePayload['action'],
+    options?: { readLater?: boolean },
+  ) => {
     const trimmed = value.trim()
     if (!trimmed || submitting) return
     setSubmitting(true)
     setSubmitError('')
     setSubmitNotice('')
-    try{
-      const outcome = await onSubmit({
-        action,
-        targetMode,
-        clusterId: targetMode === 'existing' ? selectedClusterId || clusters[0]?.id : undefined,
-        newTopicHeadline: targetMode === 'new' ? newHeadline.trim() || undefined : undefined,
-        domainTheme: targetMode === 'new' ? domainTheme : undefined,
-        rawInput: trimmed,
-        translateImmediately: Boolean(detectedForeignLang && translateImmediately),
-      })
-      setValue('')
-      setNewHeadline('')
-      if (outcome && outcome.notified === false) {
-        setSubmitNotice(t('modals.theMaterialHasBeenSaved'))
-      }
-    }catch(error){
+    try {
+      await performSubmit(action, options)
+    } catch (error) {
       setSubmitError(error instanceof Error ? error.message : t('modals.submissionFailedPleaseCheckAnd'))
-    }finally{setSubmitting(false)}
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleAddToDossier = async () => {
+    const trimmed = value.trim()
+    if (!trimmed || submitting) return
+    const bridge = getDossierBridge()
+    if (!bridge) {
+      setSubmitNotice(t('r23.capture.dossierUnavailable'))
+      return
+    }
+    const newTitle = newDossierTitle.trim()
+    const targetId = selectedDossierId
+    if (!newTitle && !targetId) {
+      setSubmitNotice(t('r23.capture.chooseOrNameDossier'))
+      return
+    }
+    setSubmitting(true)
+    setSubmitError('')
+    setSubmitNotice('')
+    try {
+      let finalId = targetId
+      let finalTitle = dossiers.find((item) => item.id === targetId)?.title ?? ''
+      if (newTitle) {
+        const created = await bridge.create({
+          title: newTitle.slice(0, 80),
+          targetPlatform: 'research',
+          status: 'inbox',
+        })
+        finalId = created.id
+        finalTitle = created.title
+        setDossiers((prev) => [
+          {
+            ...created,
+            itemCount: 0,
+            topicCount: 0,
+            savedCount: 0,
+            highlightCount: 0,
+            noteCount: 0,
+            draftCount: 0,
+          },
+          ...prev,
+        ])
+        setDossierId(created.id)
+      }
+      const url = /^https?:\/\//i.test(trimmed) ? trimmed : undefined
+      const itemTitle = url ? url : trimmed.slice(0, 120)
+      await bridge.addItem(finalId, {
+        itemKind: url ? 'saved' : 'note',
+        entityId: url ?? `capture-${Date.now()}`,
+        title: itemTitle,
+        ...(url ? { url } : { excerpt: trimmed.slice(0, 500) }),
+      })
+      setNewDossierTitle('')
+      await performSubmit('save')
+      setSubmitNotice(t('r23.capture.dossierAddedNamed', { title: finalTitle || itemTitle }))
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : t('modals.submissionFailedPleaseCheckAnd'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const importLocalFile = async (file: File) => {
+    setLocalDocNotice('')
+    if (!file) return
+    if (file.size > MAX_LOCAL_DOC_BYTES) {
+      setLocalDocNotice(t('r23.capture.localDocTooLarge'))
+      return
+    }
+    const bridge = getR23Bridge()
+    if (!bridge?.localDocs) {
+      setLocalDocNotice(t('r23.capture.localDocUnavailable'))
+      return
+    }
+    try {
+      const content = await file.text()
+      const result = await bridge.localDocs.import({ fileName: file.name, content })
+      if (result.ok && result.doc) {
+        setLocalDocNotice(t('r23.capture.localDocImported', { title: result.doc.title }))
+      } else {
+        setLocalDocNotice(result.error || t('r23.capture.localDocFailed'))
+      }
+    } catch {
+      setLocalDocNotice(t('r23.capture.localDocFailed'))
+    }
   }
 
   const clipboardAlert = clipboardError && <p role="alert" className="gn-caption rounded-[var(--r-sm)] bg-[var(--surface)] p-3 text-[var(--vermilion)]">{clipboardError}</p>
   return (
-    <div ref={cardRef} className={compactCapture ? 'w-full' : undefined}>
+    <div
+      ref={cardRef}
+      className={compactCapture ? 'w-full' : undefined}
+      onDragOver={(event) => {
+        event.preventDefault()
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        const dropped = event.dataTransfer?.files?.[0]
+        if (dropped) void importLocalFile(dropped)
+      }}
+    >
       {!compactCapture && clipboardAlert}
       <GlassCard
         tint={0.72}
@@ -305,6 +462,61 @@ function CapturePanel({
           </span>
         </div>
 
+        <div className="gn-caption mt-3 flex flex-wrap items-center gap-2.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".md,.markdown,.html,.htm,.txt,text/markdown,text/html,text/plain"
+            aria-label={t('r23.capture.importLocalDoc')}
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void importLocalFile(file)
+            }}
+          />
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            icon={<FileText size={13} />}
+            onClick={() => fileInputRef.current?.click()}
+          >{t('r23.capture.importLocalDoc')}</EditorialButton>
+          <span className="gn-meta text-[var(--ink-muted)]">{t('r23.capture.importLocalDocHint')}</span>
+        </div>
+
+        {localDocNotice && (
+          <p role="status" className="gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 text-[var(--ink-muted)]">
+            {localDocNotice}
+          </p>
+        )}
+
+        {hasDossierBridge && (
+          <div className="mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)]/85 p-3">
+            <p className="gn-meta mb-2 font-medium text-[var(--ink-muted)]">{t('r23.capture.dossierSection')}</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <select
+                aria-label={t('r23.capture.dossierPick')}
+                value={selectedDossierId}
+                onChange={(event) => setDossierId(event.target.value)}
+                className="gn-input gn-caption h-9 w-full cursor-pointer"
+              >
+                {dossiers.length === 0 && <option value="">{t('r23.capture.dossierPick')}</option>}
+                {dossiers.map((item) => (
+                  <option key={item.id} value={item.id}>{item.title}</option>
+                ))}
+              </select>
+              <input
+                type="text"
+                aria-label={t('r23.capture.dossierNew')}
+                value={newDossierTitle}
+                onChange={(event) => setNewDossierTitle(event.target.value)}
+                placeholder={t('r23.capture.dossierNewPlaceholder')}
+                className="gn-input gn-caption h-9 w-full"
+              />
+            </div>
+          </div>
+        )}
+
         {detectedForeignLang && (
           <div className="gn-caption mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-[var(--ink)]">
             <span className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)]">
@@ -350,29 +562,7 @@ function CapturePanel({
               <button
                 type="button"
                 className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
-                onClick={() => {
-                  const dossierBridge = getDossierBridge()
-                  const url = value.trim()
-                  if (!dossierBridge) {
-                    setSubmitNotice(t('r20.capture.dossierFailed'))
-                    return
-                  }
-                  void (async () => {
-                    try {
-                      let host = 'URL'
-                      try {
-                        host = new URL(url).hostname
-                      } catch {
-                        host = 'URL'
-                      }
-                      const dossier = await dossierBridge.create({ title: host, targetPlatform: 'research', status: 'inbox' })
-                      await dossierBridge.addItem(dossier.id, { itemKind: 'saved', entityId: url, title: url, url })
-                      setSubmitNotice(t('r20.capture.dossierAdded'))
-                    } catch {
-                      setSubmitNotice(t('r20.capture.dossierFailed'))
-                    }
-                  })()
-                }}
+                onClick={() => void handleAddToDossier()}
               >{t('r20.capture.addDossier')}</button>
               <button
                 type="button"
@@ -401,35 +591,63 @@ function CapturePanel({
           </div>
         )}
 
-        <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--rule)]', compactCapture ? 'mt-3 pt-3' : 'mt-5 pt-4')}>
+        <div className={cn('flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--rule)]', compactCapture ? 'mt-3 pt-3' : 'mt-5 pt-4')}>
           <EditorialButton variant="ghost" size={compactCapture ? 'sm' : 'md'} onClick={closePanel}>{t('common.cancel')}</EditorialButton>
-
+          <button
+            type="button"
+            aria-expanded={aiOpen}
+            onClick={() => setAiOpen((prev) => !prev)}
+            className="gn-meta inline-flex cursor-pointer items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          >
+            <Sparkles size={13} />
+            <span>{t('r23.capture.aiOptional')}</span>
+            <ChevronDown size={13} className={cn('transition-transform', aiOpen && 'rotate-180')} />
+          </button>
+          <span className="ml-auto" />
           <EditorialButton
-            variant={compactCapture ? 'primary' : 'secondary'}
+            variant="primary"
             size={compactCapture ? 'sm' : 'md'}
-            disabled={submitting||!value.trim()}
+            disabled={submitting || !value.trim()}
+            icon={<BookOpen size={14} />}
+            onClick={() => void submitWithAction('save')}
+          >{t('r23.capture.readNow')}</EditorialButton>
+          <EditorialButton
+            variant="secondary"
+            size={compactCapture ? 'sm' : 'md'}
+            disabled={submitting || !value.trim()}
             icon={<BookmarkPlus size={14} />}
-            onClick={() => submitWithAction('save')}
-          >{t('modals.onlySaveLocallyAndUpdate')}</EditorialButton>
-
+            onClick={() => void submitWithAction('save', { readLater: true })}
+          >{t('r23.capture.saveToReadLater')}</EditorialButton>
           <EditorialButton
-            variant={compactCapture ? 'ghost' : 'secondary'}
+            variant="secondary"
             size={compactCapture ? 'sm' : 'md'}
-            disabled={submitting||!value.trim()}
-            icon={<Layers3 size={14} />}
-            onClick={() => submitWithAction('swarm')}
-          >{t('modals.directlyDeduceTrends')}</EditorialButton>
-
-          <GlassButton
-            size="sm"
-            material="tinted"
-            pull={false}
-            icon={<ArrowUpRight size={15} />}
-            onClick={() => submitWithAction('debate')}
-            disabled={submitting||!value.trim()}
-            className="bg-[var(--accent)] text-[var(--surface)]"
-          >{t('modals.beginToStudyAndJudge')}</GlassButton>
+            disabled={submitting || !value.trim()}
+            icon={<FolderPlus size={14} />}
+            onClick={() => void handleAddToDossier()}
+          >{t('r20.capture.addDossier')}</EditorialButton>
         </div>
+
+        {aiOpen && (
+          <div className="mt-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
+            <p className="gn-meta text-[var(--ink-muted)]">{t('r23.capture.aiOptionalHint')}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <EditorialButton
+                variant="ghost"
+                size={compactCapture ? 'sm' : 'md'}
+                disabled={submitting || !value.trim()}
+                icon={<Layers3 size={14} />}
+                onClick={() => void submitWithAction('swarm')}
+              >{t('modals.directlyDeduceTrends')}</EditorialButton>
+              <EditorialButton
+                variant="ghost"
+                size={compactCapture ? 'sm' : 'md'}
+                disabled={submitting || !value.trim()}
+                icon={<ArrowUpRight size={14} />}
+                onClick={() => void submitWithAction('debate')}
+              >{t('modals.beginToStudyAndJudge')}</EditorialButton>
+            </div>
+          </div>
+        )}
         <WebWatchPickerModal open={webWatchOpen} initialUrl={value.trim()} onClose={() => setWebWatchOpen(false)} />
       </GlassCard>
     </div>
@@ -458,7 +676,7 @@ export function QuickCaptureModal({
   onSubmit: CaptureSubmitHandler
 }) {
   const { t } = useI18n()
-  
+
   return (
     <dialog open
       className={cn(

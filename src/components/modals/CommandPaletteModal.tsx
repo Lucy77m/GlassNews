@@ -12,6 +12,7 @@ import { getR23Bridge } from '@/platform/r23-bridge'
 import { showToast } from '@/lib/toast-store'
 import { CachedArticlePreview } from './CachedArticlePreview'
 import { PaletteResultsList } from './PaletteResultsList'
+import { consumePaletteIntent } from '@/lib/palette-intent'
 import { usePaletteCommandItems, type CommandGroupId } from './usePaletteCommandItems'
 import { usePaletteSearch } from './usePaletteSearch'
 import { tr } from '@/i18n/runtime'
@@ -128,7 +129,7 @@ export function CommandPaletteModal({
   const cardRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(() => consumePaletteIntent() ?? '')
   const [scope, setScope] = useState<SearchScope>('all')
   const [timeRange, setTimeRange] = useState<SearchTimeRange>('all')
   const [highlightedId, setHighlightedId] = useState<string | null>(null)

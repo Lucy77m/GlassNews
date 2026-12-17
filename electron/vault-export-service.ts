@@ -16,6 +16,7 @@ import type {
   VaultExportRequest,
   VaultExportResult,
 } from '../src/contracts/r8'
+import { appendDeepLinkToMarkdown, buildExportDeepLink } from './deep-link-format'
 
 export interface VaultExportConfig {
   directory: string
@@ -27,6 +28,8 @@ export interface VaultExportConfig {
   conflictPolicy: VaultConflictPolicy
   includeBodyInExport?: boolean
   includeTranslationInExport?: boolean
+  /** R23：导出 Markdown 是否附带 glassnews:// 回跳链（默认 true，对应 reading.includeDeepLinkInExports）。 */
+  includeDeepLink?: boolean
 }
 
 const WINDOWS_RESERVED_NAMES = new Set([
@@ -281,7 +284,10 @@ export function exportMarkdownToVault(
   }
 
   try {
-    writeFileAtomically(finalPath, request.markdown)
+    const deepLink = vault.includeDeepLink === false
+      ? undefined
+      : buildExportDeepLink({ kind: request.kind, glassnewsId: request.glassnewsId })
+    writeFileAtomically(finalPath, appendDeepLinkToMarkdown(request.markdown, deepLink))
     return {
       ok: true,
       filePath: finalPath,

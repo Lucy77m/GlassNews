@@ -13,6 +13,7 @@ import { pruneExpiredData } from './backend/storage-maintenance'
 import { asRecord } from './desktop-settings'
 import { evaluateAutomationRules } from './backend/rule-engine'
 import { dispatchWebhookEvents, type WebhookDispatchEvent } from './backend/webhook-dispatcher'
+import { isExportDeepLinkEnabled } from './deep-link-format'
 import { sanitizeAutomationSettings } from '../src/contracts/automation-settings'
 import { buildSyncAllOptionsFromSettings } from '../src/contracts/sync-options'
 export { buildSyncAllOptionsFromSettings } from '../src/contracts/sync-options'
@@ -235,6 +236,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
       }
       if (events.length > 0 && automation.webhooks.length > 0) {
         await dispatchWebhookEvents(automation.webhooks, events, {
+          includeDeepLink: isExportDeepLinkEnabled(evalSettings),
           globalSettings: {
             quietHoursEnabled: evalSettings.reminders.quietHoursEnabled,
             quietHoursStart: evalSettings.reminders.quietHoursStart,

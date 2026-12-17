@@ -18,6 +18,7 @@ import type { DossierPlatform, DossierStatus } from '../../src/contracts/dossier
 import type { BroadsheetHtmlRequest } from '../../src/contracts/r21'
 import { sanitizeLocalSyncSettings } from '../../src/contracts/r21-settings'
 import { buildBroadsheetHtml, saveBroadsheetHtmlToVault } from '../backend/broadsheet-html-exporter'
+import { isExportDeepLinkEnabled } from '../deep-link-format'
 import { syncLocalFolderSync, syncLocalWebdav } from '../backend/local-sync-engine'
 import { readStoredWorkspace, writeStoredWorkspace } from '../workspace-service'
 import { GlassNewsCoreService, type DesktopToolAction, type ToolEnvelope } from '../mcp/core-service'
@@ -358,6 +359,7 @@ function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
         includeBodyInExport: false,
         includeTranslationInExport: false,
         ...storedVault,
+        includeDeepLink: isExportDeepLinkEnabled(stored) && storedVault.includeDeepLink !== false,
       }
       if (!vaultConfig.directory || !vaultConfig.directory.trim()) {
         return fail('INVALID_ARGUMENT', '尚未在桌面端「设置 → 阅读与导出」绑定本地笔记库目录。')
@@ -408,6 +410,7 @@ function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
         ...(typeof args.articleUrl === 'string' && args.articleUrl ? { articleUrl: args.articleUrl } : {}),
         ...(typeof args.paperTheme === 'string' ? { paperTheme: args.paperTheme as BroadsheetHtmlRequest['paperTheme'] } : {}),
         ...(typeof args.language === 'string' ? { language: args.language as BroadsheetHtmlRequest['language'] } : {}),
+        includeDeepLink: isExportDeepLinkEnabled(readStoredSettings()),
       }
       const built = buildBroadsheetHtml(db, request, { now: new Date() })
       if (!built.ok || !built.html) return fail('NOT_FOUND', built.error || '无法生成大报 HTML（该日期可能尚无本地晨报）')

@@ -1,13 +1,25 @@
 import { ipcMain } from 'electron'
 import type { SearchScope, SearchTimeRange } from '../../src/contracts/r8'
-import type { SavedSearchFilters, SavedSearchInput } from '../../src/contracts/r23'
+import type {
+  LocalDocImportInput,
+  SavedSearchFilters,
+  SavedSearchInput,
+} from '../../src/contracts/r23'
 import { getDatabase } from '../backend/database'
+import {
+  getLocalDoc,
+  importLocalDoc,
+  listLocalDocs,
+  removeLocalDoc,
+} from '../backend/local-doc-importer'
 import {
   listSavedSearches,
   removeSavedSearch,
   saveSavedSearch,
   setSavedSearchPinned,
 } from '../backend/saved-searches'
+import { getDeepLinkRuntime, getDefaultDeepLinkStatus } from '../deep-link-service'
+import { readStoredSettings, writeStoredSettings } from '../settings-service'
 import type { MainIpcContext } from './types'
 
 const SCOPES: readonly SearchScope[] = [
@@ -73,6 +85,14 @@ export function parseR23SavedSearchInput(input: unknown): SavedSearchInput {
   }
 }
 
+export function parseLocalDocImportInput(input: unknown): LocalDocImportInput {
+  const rec = asRecord(input)
+  return {
+    fileName: bounded(rec.fileName, 260),
+    content: typeof rec.content === 'string' ? rec.content : '',
+  }
+}
+
 export function registerR23ExperienceIpc(_ctx: MainIpcContext): void {
   ipcMain.handle('r23:saved-searches-list', () => listSavedSearches(getDatabase()))
 
@@ -86,5 +106,41 @@ export function registerR23ExperienceIpc(_ctx: MainIpcContext): void {
 
   ipcMain.handle('r23:saved-searches-pin', (_event, id: unknown, pinned: unknown) =>
     setSavedSearchPinned(bounded(id, 64), pinned === true, getDatabase()),
+  )
+
+  ipcMain.handle('r23:deep-link-status', () => {
+    const runtime = getDeepLinkRuntime()
+    if (runtime) return runtime.getStatus()
+    return getDefaultDeepLinkStatus(readStoredSettings())
+  })
+
+  ipcMain.handle('r23:deep-link-set-enabled', async (_event, enabled: unknown) => {
+    const next = enabled === true
+    const current = asRecord(readStoredSettings())
+    const desktop = asRecord(current.desktop)
+    const updated = { ...current, desktop: { ...desktop, enableProtocolHandler: next } }
+    await writeStoredSettings(updated)
+    const runtime = getDeepLinkRuntime()
+    if (runtime) return runtime.configureRegistration(updated)
+    return getDefaultDeepLinkStatus(updated)
+  })
+
+  ipcMain.handle('r23:deep-link-consume-pending', () => {
+    const runtime = getDeepLinkRuntime()
+    return runtime ? runtime.consumePending() : []
+  })
+
+  ipcMain.handle('r23:local-docs-import', (_event, input: unknown) =>
+    importLocalDoc(parseLocalDocImportInput(input), getDatabase()),
+  )
+
+  ipcMain.handle('r23:local-docs-list', () => listLocalDocs(getDatabase()))
+
+  ipcMain.handle('r23:local-docs-get', (_event, id: unknown) =>
+    getLocalDoc(bounded(id, 160), getDatabase()),
+  )
+
+  ipcMain.handle('r23:local-docs-remove', (_event, id: unknown) =>
+    removeLocalDoc(bounded(id, 160), getDatabase()),
   )
 }

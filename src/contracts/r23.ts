@@ -247,7 +247,34 @@ export interface DbDiagnosticsR23Summary {
 }
 
 /* ------------------------------------------------------------------ */
-/* R23 IPC bridge (grows across waves; W2 exposes savedSearches)       */
+/* Deep links (glassnews://) & bookmarklet                             */
+/* ------------------------------------------------------------------ */
+
+export type DeepLinkRoute =
+  | { kind: 'topic'; id: string }
+  | { kind: 'dossier'; id: string }
+  | { kind: 'entity'; name: string }
+  | { kind: 'rumors' }
+  | { kind: 'radar' }
+  | { kind: 'search'; q: string }
+  | { kind: 'article'; url: string; title?: string }
+  | { kind: 'clip'; url: string; title?: string }
+
+export interface DeepLinkEventPayload {
+  route: DeepLinkRoute
+  rawUrl: string
+  receivedAt: string
+}
+
+export interface DeepLinkProtocolStatus {
+  portable: boolean
+  supported: boolean
+  enabled: boolean
+  registered: boolean
+}
+
+/* ------------------------------------------------------------------ */
+/* R23 IPC bridge                                                      */
 /* ------------------------------------------------------------------ */
 
 export interface R23Bridge {
@@ -256,5 +283,17 @@ export interface R23Bridge {
     save: (input: SavedSearchInput) => Promise<SavedSearchMutationResult>
     remove: (id: string) => Promise<{ ok: boolean }>
     setPinned: (id: string, pinned: boolean) => Promise<{ ok: boolean }>
+  }
+  deepLink: {
+    getStatus: () => Promise<DeepLinkProtocolStatus>
+    setEnabled: (enabled: boolean) => Promise<DeepLinkProtocolStatus>
+    consumePending: () => Promise<DeepLinkEventPayload[]>
+    onOpen: (listener: (payload: DeepLinkEventPayload) => void) => () => void
+  }
+  localDocs: {
+    import: (input: LocalDocImportInput) => Promise<LocalDocImportResult>
+    list: () => Promise<LocalImportedDocMeta[]>
+    get: (id: string) => Promise<LocalImportedDoc | null>
+    remove: (id: string) => Promise<{ ok: boolean }>
   }
 }

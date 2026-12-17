@@ -240,6 +240,10 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
         updateSessionMemory({ lastDomain: 'all', lastCustomTopicId: undefined })
       }
 
+      if (payload.readLater && capturedSource) {
+        handleToggleSaveArticle(capturedSource, targetId || undefined)
+      }
+
       if (payload.action === 'debate') {
         setAiDeskTab('debate')
         navigateView('ai_desk')
@@ -286,6 +290,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       backendClusters,
       domainFilter,
       ensureBackendCluster,
+      handleToggleSaveArticle,
       navigateView,
       openTranslationSettings,
       refreshBackendState,

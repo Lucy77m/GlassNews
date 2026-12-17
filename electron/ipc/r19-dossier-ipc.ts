@@ -37,6 +37,7 @@ import {
 } from '../backend/siyuan-exporter'
 import { buildResearchBrief } from '../../src/lib/creator-briefs'
 import { asRecord } from '../desktop-settings'
+import { isExportDeepLinkEnabled } from '../deep-link-format'
 import {
   deleteSiyuanToken,
   readDecryptedCredential,
@@ -142,6 +143,7 @@ function resolveVaultConfig(): VaultExportConfig {
     includeBodyInExport: false,
     includeTranslationInExport: false,
     ...(storedVault ?? {}),
+    includeDeepLink: isExportDeepLinkEnabled(stored) && storedVault?.includeDeepLink !== false,
   }
 }
 
@@ -448,6 +450,8 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
       basePath: bounded(rec.basePath, 200) || cfg.basePath,
       title: packet.dossier.title,
       markdown,
+      glassnewsId: `dossier:${packet.dossier.id}`,
+      includeDeepLink: isExportDeepLinkEnabled(readStoredSettings()),
     })
   })
 }

@@ -20,6 +20,7 @@ import { updateWorkspace } from '@/lib/workspace-store'
 import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
 import { PersistenceAlert } from './WorkspaceRecoveryView'
 import { useI18n } from '@/i18n/useI18n'
+import { useDeepLinkRouting } from '../hooks/useDeepLinkRouting'
 
 export function WorkspaceModals({
   settings,
@@ -135,6 +136,15 @@ export function WorkspaceModals({
   | 'swarmRunner'
 >) {
   const { t } = useI18n()
+  useDeepLinkRouting({
+    navigateView,
+    openChannelsAt,
+    setSelectedClusterId,
+    setDomainFilter,
+    setWatchTab,
+    setQuickCaptureOpen,
+    setCommandPaletteOpen,
+  })
   
   return (
         <ErrorBoundary scope={t('common.floatingWindow')} layout="overlay">

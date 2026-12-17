@@ -76,6 +76,8 @@
     "electron/backup-export.ts",
     "electron/backup-import.ts",
     "electron/backup-import-r16-r20.ts",
-    "electron/backup-import-r21-r23.ts"
+    "electron/backup-import-r21-r23.ts",
+    "electron/deep-link-format.ts",
+    "electron/deep-link-service.ts"
   ]
 }
