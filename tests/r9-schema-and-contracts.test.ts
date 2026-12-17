@@ -34,7 +34,7 @@ it('migrates v10 source state in place and tolerates repeated startup', () => {
   db.exec("UPDATE feeds SET etag = 'first-etag' WHERE id = 'legacy'")
   migrateDatabase(db)
 
-  expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '21' })
+  expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '22' })
   for (const [table, expected] of [
     ['source_adapters_state', telemetry],
     ['feeds', [...telemetry, ...feedOnly]],

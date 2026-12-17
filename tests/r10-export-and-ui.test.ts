@@ -104,11 +104,14 @@ describe('R10 Wave 4 · 推演界面守卫', () => {
   it('wires timeline step settings, dynamic ticks and real-prediction-only capsule saves', () => {
     const files = new Map(readSwarmDir().map((file) => [file.name, file.code]))
     const view = files.get('SwarmView.tsx')!
+    const strip = files.get('SwarmActionStrip.tsx') ?? ''
+    const swarmCode = `${view}\n${strip}`
     expect(view).toContain('playbackStep')
-    expect(view).toContain('SWARM_DEPTH_ANCHORS')
+    expect(view).toContain('useSwarmViewControls')
+    expect(swarmCode).toContain('SWARM_DEPTH_ANCHORS')
     expect(view).not.toContain('const TICKS')
     expect(view).not.toContain('群体情绪将沿当前轨迹继续演化。')
-    expect(view).toContain('buildSwarmCapsulePayload')
+    expect(swarmCode).toContain('buildSwarmCapsulePayload')
     const band = files.get('CohortShiftBand.tsx')!
     expect(band).not.toContain('5 个群体占比分布条')
     expect(band).toContain('snapshot.cohorts.length')

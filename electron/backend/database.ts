@@ -5,6 +5,7 @@ import { healInterruptedDossierDrafts, migrateDossiers } from './r19-schema'
 import { healInterruptedCopilotMessages, migrateR20Experience } from './r20-schema'
 import { healInterruptedR21Jobs, migrateR21Ecosystem } from './r21-schema'
 import { migrateR22Discussions } from './r22-schema'
+import { migrateR23PolishAndCuration } from './r23-schema'
 import { reclassifyV7 } from './reclassify-v7'
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
@@ -355,6 +356,8 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
     if (v19Check < 20) migrateR21Ecosystem(databaseInstance)
     const v20Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
     if (v20Check < 21) migrateR22Discussions(databaseInstance)
+    const v21Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v21Check < 22) migrateR23PolishAndCuration(databaseInstance)
     databaseInstance.exec(`
       UPDATE debate_runs SET status='failed', error_code='interrupted',error_message='上次运行意外中断' WHERE status='running';
       UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed');

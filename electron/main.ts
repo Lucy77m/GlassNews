@@ -1,15 +1,14 @@
 import { app, BrowserWindow, globalShortcut, Notification } from 'electron'
 import { closeAfterFlush } from './flush-window'
 import { recoverPendingRestore } from './backup-service'
-import { guardDesktopNavigation } from './external-links'
 import { join } from 'node:path'
-import { readStoredSettings, resolveWindowThemeColors, writeStoredSettings } from './settings-service'
+import { readStoredSettings, writeStoredSettings } from './settings-service'
 import { readStoredWorkspace } from './workspace-service'
 import { listBackendClusters, closeBackend, initializeBackend, readBackendWorkspace } from './backend-service'
 import { applyBackendProxyConfig } from './backend/net-client'
 import { createReaderWebController } from './reader-webview'
 import { initMainLogger, type MainLogger } from './logger'
-import { attachWindowStateTracker, loadWindowState, windowMinimum, type WindowStateTracker } from './window-state'
+import { attachWindowStateTracker, type WindowStateTracker } from './window-state'
 import { attachTrayCloseHandler, createTrayService, resolveAppIconPath, watchHiddenTrayHost, type TrayService } from './tray-service'
 import { applyUpdaterProxyConfig, createUpdaterService, type UpdaterService } from './updater-service'
 import { createCaptureWindowController } from './capture-window'
@@ -18,9 +17,10 @@ import { asRecord, cleanupPortableLoginItem, readDesktopSettingsFields, readUpda
 import { registerAllIpcHandlers } from './ipc'
 import { installRendererCsp } from './renderer-csp'
 import { isPortableBuild } from './release-config'
-import { applyWindowsWindowAppDetails, cleanupStaleTempStartMenuShortcut, resolveWindowsAppUserModelId } from './windows-shell'
+import { cleanupStaleTempStartMenuShortcut, resolveWindowsAppUserModelId } from './windows-shell'
 import { installMacApplicationMenu } from './app-menu'
 import { mainT } from './i18n-main'
+import { attachMainWindowEvents, createMainBrowserWindow } from './main-window-lifecycle'
 
 if (process.platform === 'win32') {
   app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
@@ -75,34 +75,10 @@ function syncDesktopBehaviorFlags(rawSettings: unknown): void {
 }
 
 function createMainWindow(storedSettings?: unknown) {
-  const isMac = process.platform === 'darwin'
-  const { canvas } = resolveWindowThemeColors(storedSettings)
-  const appIcon = !isMac ? resolveAppIconPath() : undefined
-  const initialWindowState = loadWindowState()
-  const startHidden = !activationRequested && process.argv.includes('--hidden') && trayService?.enabled
-
-  mainWindow = new BrowserWindow({
-    x: initialWindowState.x,
-    y: initialWindowState.y,
-    width: initialWindowState.width,
-    height: initialWindowState.height,
-    ...windowMinimum(initialWindowState),
-    show: !startHidden,
-    backgroundColor: canvas,
-    title: 'GlassNews',
-    ...(appIcon ? { icon: appIcon } : {}),
-    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-    ...(isMac ? { trafficLightPosition: { x: 16, y: 14 } } : {}),
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  })
-
-  applyWindowsWindowAppDetails(mainWindow, { isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: appIcon })
-  guardDesktopNavigation(mainWindow.webContents)
+  const startHidden = !activationRequested && process.argv.includes('--hidden') && Boolean(trayService?.enabled)
+  const created = createMainBrowserWindow({ storedSettings, startHidden })
+  mainWindow = created.window
+  const initialWindowState = created.initialWindowState
 
   if (startHidden && process.platform === 'linux') {
     readerWebController.suspendForHide()
@@ -120,32 +96,7 @@ function createMainWindow(storedSettings?: unknown) {
     void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
-  const emitMaximizedState = () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-    mainWindow.webContents.send(
-      'window:maximized-change',
-      mainWindow.isMaximized() || mainWindow.isFullScreen(),
-    )
-  }
-
-  mainWindow.on('maximize', emitMaximizedState)
-  mainWindow.on('unmaximize', emitMaximizedState)
-  mainWindow.on('enter-full-screen', emitMaximizedState)
-  mainWindow.on('leave-full-screen', emitMaximizedState)
-
-  mainWindow.on('show', () => {
-    readerWebController.resumeAfterShow()
-  })
-
-  mainWindow.on('focus', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-    mainWindow.webContents.send('window:focus-change', true)
-  })
-
-  mainWindow.on('blur', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-    mainWindow.webContents.send('window:focus-change', false)
-  })
+  attachMainWindowEvents(mainWindow, () => readerWebController.resumeAfterShow())
 
   attachTrayCloseHandler(
     mainWindow,

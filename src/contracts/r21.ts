@@ -389,6 +389,8 @@ export interface DbDiagnosticsReport {
   syncQueue: { outbox: number; outboxFailed: number; runningRuns: number; tombstones: number }
   /** R22：外部评论 TTL 缓存（可再生公网缓存，不进 Backup v4）。 */
   commentCache?: { rows: number; expired: number }
+  /** R23：SQLite v22 新增本地表统计。 */
+  r23?: import('./r23').DbDiagnosticsR23Summary
   lastVacuumAt?: string
 }
 

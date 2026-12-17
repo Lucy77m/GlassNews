@@ -1,0 +1,260 @@
+import type { ArticleBlock } from './backend'
+import type { SearchScope, SearchTimeRange } from './r8'
+
+/* ------------------------------------------------------------------ */
+/* SettingsV1 optional extensions (defaults live in settings/defaults) */
+/* ------------------------------------------------------------------ */
+
+export type ReaderFontFamily = 'serif' | 'sans' | 'mono'
+export type ReaderMeasure = 'narrow' | 'standard' | 'wide'
+export type AutoBackupCadence = 'daily' | 'weekly'
+
+export interface AutoBackupSettings {
+  enabled: boolean
+  cadence: AutoBackupCadence
+  /** 保留最近副本数量，范围 3–20，默认 5。 */
+  keepCount: number
+  lastRunAt?: string
+}
+
+export interface BackupSettings {
+  autoBackup: AutoBackupSettings
+}
+
+/* ------------------------------------------------------------------ */
+/* Reading history (local-only, never exported in Backup v4)           */
+/* ------------------------------------------------------------------ */
+
+export interface ReadingHistoryEntry {
+  normalizedUrl: string
+  url: string
+  title: string
+  platform: string
+  sourceLabel?: string
+  topicId?: string
+  progressRatio: number
+  visitCount: number
+  firstReadAt: string
+  lastReadAt: string
+}
+
+export interface RecordReadingHistoryInput {
+  url: string
+  title: string
+  platform?: string
+  sourceLabel?: string
+  topicId?: string
+  progressRatio?: number
+}
+
+export interface ReadingHistoryQuery {
+  query?: string
+  limit?: number
+  offset?: number
+}
+
+export interface ReadingHistoryListResult {
+  ok: boolean
+  items: ReadingHistoryEntry[]
+  total: number
+  error?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Saved searches (Backup v4 data.r23)                                 */
+/* ------------------------------------------------------------------ */
+
+export interface SavedSearchFilters {
+  timeRange?: SearchTimeRange
+  [key: string]: unknown
+}
+
+export interface SavedSearch {
+  id: string
+  name: string
+  query: string
+  scope: SearchScope
+  filters: SavedSearchFilters
+  pinned: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SavedSearchInput {
+  id?: string
+  name: string
+  query: string
+  scope?: SearchScope
+  filters?: SavedSearchFilters
+  pinned?: boolean
+}
+
+export interface SavedSearchMutationResult {
+  ok: boolean
+  item?: SavedSearch
+  error?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Highlight semantic categories                                       */
+/* ------------------------------------------------------------------ */
+
+export type HighlightCategory = 'fact' | 'insight' | 'quote' | 'verify'
+
+export const HIGHLIGHT_CATEGORIES: readonly HighlightCategory[] = ['fact', 'insight', 'quote', 'verify']
+
+/* ------------------------------------------------------------------ */
+/* Topic curation overrides (merge / split, reversible)                */
+/* ------------------------------------------------------------------ */
+
+export type TopicCurationKind = 'merge' | 'split'
+
+export interface TopicCurationOverride {
+  id: string
+  kind: TopicCurationKind
+  sourceId?: string
+  fromTopicId: string
+  toTopicId: string
+  reason: string
+  active: boolean
+  createdAt: string
+  revertedAt?: string
+}
+
+export interface MergeTopicsInput {
+  sourceTopicId: string
+  targetTopicId: string
+  reason?: string
+}
+
+export interface SplitTopicSourceInput {
+  topicId: string
+  sourceId: string
+  newHeadline?: string
+}
+
+export interface TopicCurationResult {
+  ok: boolean
+  override?: TopicCurationOverride
+  topicId?: string
+  createdTopicId?: string
+  error?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Local imported documents (.md / .html / .txt, <= 5 MB)              */
+/* ------------------------------------------------------------------ */
+
+export type LocalDocFormat = 'md' | 'html' | 'txt'
+
+export interface LocalImportedDocMeta {
+  id: string
+  docUrl: string
+  fileName: string
+  format: LocalDocFormat
+  title: string
+  byteSize: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LocalImportedDoc extends LocalImportedDocMeta {
+  blocks: ArticleBlock[]
+  plainText: string
+}
+
+export interface LocalDocImportInput {
+  fileName: string
+  content: string
+}
+
+export interface LocalDocImportResult {
+  ok: boolean
+  doc?: LocalImportedDocMeta
+  error?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Entity 30-day profile (Zero-AI deterministic)                       */
+/* ------------------------------------------------------------------ */
+
+export interface EntityProfileDailyPoint {
+  day: string
+  topicCount: number
+  sourceCount: number
+  heat: number
+}
+
+export interface EntityProfileTopicRef {
+  topicId: string
+  headline: string
+  category?: string
+  heatIndex: number
+  updatedAt: string
+  sourceCount: number
+}
+
+export interface EntityProfileRumorSummary {
+  unverified: number
+  confirmed: number
+  debunked: number
+  disputed: number
+  marketSignal: number
+  items: Array<{ topicId: string; headline: string; state: string }>
+}
+
+export interface EntityProfileDifferenceSummary {
+  total: number
+  numeric: number
+  date: number
+  status: number
+  samples: Array<{ topicId: string; headline: string; kind: string; summary: string }>
+}
+
+export interface EntityProfileCoverage {
+  averageBlindspotCount: number
+  averageTemperatureGap: number
+  cnSentimentAvg: number
+  enSentimentAvg: number
+}
+
+export interface EntityProfileResult {
+  entity: string
+  aliases: string[]
+  days: 7 | 30
+  generatedAt: string
+  topicCount: number
+  sourceCount: number
+  daily: EntityProfileDailyPoint[]
+  topics: EntityProfileTopicRef[]
+  rumors: EntityProfileRumorSummary
+  differences: EntityProfileDifferenceSummary
+  coverage: EntityProfileCoverage
+  githubRepos: Array<{ key: string; fullName: string; url?: string }>
+  dossierIds: string[]
+}
+
+/* ------------------------------------------------------------------ */
+/* Diagnostics summary (R23)                                           */
+/* ------------------------------------------------------------------ */
+
+export interface DbDiagnosticsR23Summary {
+  readingHistory: number
+  savedSearches: number
+  topicCurationOverrides: number
+  activeTopicCurationOverrides: number
+  localImportedDocs: number
+}
+
+/* ------------------------------------------------------------------ */
+/* R23 IPC bridge (grows across waves; W2 exposes savedSearches)       */
+/* ------------------------------------------------------------------ */
+
+export interface R23Bridge {
+  savedSearches: {
+    list: () => Promise<SavedSearch[]>
+    save: (input: SavedSearchInput) => Promise<SavedSearchMutationResult>
+    remove: (id: string) => Promise<{ ok: boolean }>
+    setPinned: (id: string, pinned: boolean) => Promise<{ ok: boolean }>
+  }
+}

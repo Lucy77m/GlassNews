@@ -22,6 +22,7 @@ vi.mock('electron', () => ({
 
 import { closeDatabase, getDatabase, migrateDatabase } from '../electron/backend/database'
 import { migrateR22Discussions } from '../electron/backend/r22-schema'
+import { migrateR23PolishAndCuration } from '../electron/backend/r23-schema'
 import { isSafePublicCommentRssUrl } from '../electron/backend/url-safety'
 import { parseFeedXml } from '../electron/backend/feed-parser'
 import { dongqiudiAdapter } from '../electron/backend/sources/cn/dongqiudi'
@@ -60,7 +61,7 @@ describe('R22 Wave W1 · SQLite v21 migration, external comment cache, provenanc
 
         migrateDatabase(db)
         const version = (db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value
-        expect(version, `legacy v${legacyVersion}`).toBe('21')
+        expect(version, `legacy v${legacyVersion}`).toBe('22')
         const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((r) => r.name)
         expect(tables).toContain('external_comment_cache')
         const sourceColumns = (db.prepare('PRAGMA table_info(sources)').all() as Array<{ name: string }>).map((r) => r.name)
@@ -71,7 +72,8 @@ describe('R22 Wave W1 · SQLite v21 migration, external comment cache, provenanc
         // Idempotent re-run
         migrateDatabase(db)
         migrateR22Discussions(db)
-        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('21')
+        migrateR23PolishAndCuration(db)
+        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('22')
       } finally {
         db.close()
       }
@@ -94,7 +96,7 @@ describe('R22 Wave W1 · SQLite v21 migration, external comment cache, provenanc
       insert.run('article:example', 'article', 'https://example.com/a', '{"comments":[]}', 0, nowIso, '2099-01-01T00:00:00.000Z')
       insert.run('topic:t-1', 'topic', 't-1', '{"comments":[]}', 0, nowIso, '2020-01-01T00:00:00.000Z')
       const report = runDbDiagnostics(db)
-      expect(report.schemaVersion).toBe(21)
+      expect(report.schemaVersion).toBe(22)
       expect(report.commentCache).toEqual({ rows: 2, expired: 1 })
     } finally {
       db.close()

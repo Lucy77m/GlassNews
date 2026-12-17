@@ -1,28 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
 import { RailColumn } from '@/components/common/RailColumn'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { PredictionCapsule, SwarmCohortSnapshot, TopicCluster } from '@/contracts/glassnews'
-import { SWARM_DEPTH_ANCHORS, type SwarmBacktestPoint } from '@/contracts/swarm'
+import type { SwarmBacktestPoint } from '@/contracts/swarm'
 import type { SwarmRunnerState } from '@/app/hooks/useSwarmRunner'
-import {
-  buildSwarmCapsulePayload,
-  computeAverageSentiment,
-  computeBilingualGap,
-  computePolarization,
-  findInflectionPoint,
-  resolveAnchorHour,
-  resolveStepSnapshot,
-} from '@/lib/swarm-engine'
+import { computeAverageSentiment } from '@/lib/swarm-engine'
 import { cn } from '@/lib/utils'
-import { getPaperPalette, type PaperThemeId } from '@/styles/palette'
+import type { PaperThemeId } from '@/styles/palette'
 import { CohortShiftBand } from './CohortShiftBand'
 import { DualForkChart } from './DualForkChart'
 import { SwarmEmptyState } from './SwarmEmptyState'
-import { SwarmHeaderBar } from './SwarmHeaderBar'
 import { SwarmKpiStrip } from './SwarmKpiStrip'
-import { SwarmRail, type SwarmRailTab } from './SwarmRail'
+import { SwarmRail } from './SwarmRail'
 import { SwarmTimelineBar } from './SwarmTimelineBar'
+import { SwarmActionStrip, useSwarmViewControls } from './SwarmActionStrip'
 import { useI18n } from '@/i18n/useI18n'
 
 type SwarmViewProps = {
@@ -65,149 +56,31 @@ export function SwarmView({
   onApplySuggestedModel,
 }: SwarmViewProps) {
   const { t } = useI18n()
-  const mainScrollRef = useRef<HTMLDivElement | null>(null)
-  const [hour, setHour] = useState(24)
-  const [playing, setPlaying] = useState(false)
-  const [railTab, setRailTab] = useState<SwarmRailTab>('assumptions')
-  const [checkedVarIds, setCheckedVarIds] = useState<string[]>([])
-  const [notes, setNotes] = useState<string[]>([])
-  const [customInput, setCustomInput] = useState('')
-  const [customError, setCustomError] = useState<string | null>(null)
-  const [shockHour, setShockHour] = useState<0 | 12 | 24>(0)
-
-  const { activeRun, baselineRun, running, slot } = runner
-  const doc = activeRun?.doc
-  const baselineDoc = activeRun?.parentRunId ? (baselineRun?.doc ?? doc) : doc
-  const timeline = useMemo(() => doc?.timeline ?? [], [doc])
-  const forkedTimeline = activeRun?.parentRunId ? timeline : undefined
-  const anchors = doc?.anchors?.length ? doc.anchors : SWARM_DEPTH_ANCHORS.standard
-  const ticks = useMemo(() => [...anchors].sort((a, b) => a - b), [anchors])
-
-  const runResetKey = `${cluster.id}\n${activeRun?.id ?? ''}`
-  const [prevRunResetKey, setPrevRunResetKey] = useState(runResetKey)
-  if (prevRunResetKey !== runResetKey) {
-    setPrevRunResetKey(runResetKey)
-    setCheckedVarIds([])
-    setNotes([])
-    setCustomInput('')
-    setCustomError(null)
-    setHour(24)
-    setPlaying(false)
-    setRailTab('assumptions')
-  }
-
-  useEffect(() => {
-    if (!playing) return
-    const id = window.setInterval(() => {
-      setHour((prev) => (prev >= 72 ? 0 : Math.min(72, prev + playbackStep)))
-    }, 950)
-    return () => window.clearInterval(id)
-  }, [playing, playbackStep])
-
-  const currentSnapshot = useMemo(
-    () =>
-      timeline.length > 0
-        ? resolveStepSnapshot(timeline, hour)
-        : { stepHour: hour, cohorts: [], syntheticPosts: [] },
-    [hour, timeline],
-  )
-  const baselineSnapshot = useMemo(
-    () =>
-      baselineDoc && baselineDoc.timeline.length > 0
-        ? resolveStepSnapshot(baselineDoc.timeline, hour)
-        : currentSnapshot,
-    [baselineDoc, currentSnapshot, hour],
-  )
-
-  const isFork = Boolean(activeRun?.parentRunId)
-  const polarization = computePolarization(currentSnapshot)
-  const gap = computeBilingualGap(currentSnapshot.cohorts)
-  const inflection = findInflectionPoint(timeline)
-  const variables = doc?.seed.variables ?? []
-  const checkedVarIdSet = new Set(checkedVarIds)
-  const activeLabels = variables
-    .filter((variable) => checkedVarIdSet.has(variable.id))
-    .map((variable) => variable.label)
-  const hasConditions = checkedVarIds.length > 0 || notes.length > 0
-  const accentHex = getPaperPalette(paperTheme ?? 'studio-white').accent
-
-  const resetConditions = () => {
-    setCheckedVarIds([])
-    setNotes([])
-    setCustomInput('')
-    setCustomError(null)
-    setShockHour(0)
-  }
-
-  const addNote = () => {
-    const trimmed = customInput.trim()
-    if (!trimmed) return
-    if (notes.includes(trimmed)) {
-      setCustomError(t('aiDesk.theCustomEventHasBeen'))
-      return
-    }
-    setCustomError(null)
-    setNotes((prev) => [...prev, trimmed])
-    setCustomInput('')
-  }
-
-  const handleInterview = (cohortId: string) => {
-    if (!activeRun) return
-    const cohort = currentSnapshot.cohorts.find((item) => item.id === cohortId)
-    if (!cohort) return
-    const storedFork = activeRun.doc?.fork
-    const runConditions = storedFork
-      ? [
-          ...storedFork.conditions,
-          ...storedFork.notes.map((note) => t('common.breakingEvents', { note })),
-        ]
-      : []
-    onInterview({
-      runId: activeRun.id,
-      cohort,
-      stepHour: resolveAnchorHour(timeline, currentSnapshot.stepHour),
-      activeVariables: runConditions,
-    })
-  }
-
-  const prediction = activeRun?.doc?.predictions[0] ?? null
-  const predictionSaved = Boolean(
-    prediction && capsules.some((c) => c.clusterId === cluster.id && c.claim === prediction.claim && c.modelUsed === activeRun?.model),
-  )
-
-  const handleSavePrediction = () => {
-    if (!activeRun?.doc || !prediction || predictionSaved) return
-    onSaveCapsule(buildSwarmCapsulePayload({ clusterId: cluster.id, clusterHeadline: cluster.headline, modelUsed: activeRun.model, prediction }))
-  }
+  const {
+    mainScrollRef, hour, setHour, playing, setPlaying, railTab, setRailTab,
+    checkedVarIds, setCheckedVarIds, notes, setNotes, customInput, setCustomInput,
+    customError, setCustomError, shockHour, setShockHour,
+    activeRun, running, slot, doc, baselineDoc, timeline, forkedTimeline, anchors, ticks,
+    currentSnapshot, baselineSnapshot, isFork, polarization, gap, inflection, variables,
+    hasConditions, accentHex, resetConditions, addNote, handleInterview,
+    prediction, predictionSaved, handleSavePrediction,
+  } = useSwarmViewControls({
+    cluster, runner, capsules, playbackStep, paperTheme, onInterview, onSaveCapsule,
+  })
 
   const header = (
-    <SwarmHeaderBar
+    <SwarmActionStrip
       clusters={clusters}
       cluster={cluster}
-      onSelectCluster={onSelectCluster}
-      depth={runner.depth}
-      onDepthChange={runner.setDepth}
+      runner={runner}
       running={running}
-      stageLabel={runner.stageLabel}
-      onRun={() => void runner.startBaseline()}
-      onAbort={() => void runner.abort()}
-      runs={runner.runs}
-      activeRunId={runner.selectedRunId}
-      onSelectRun={runner.selectRun}
-      onDeleteRun={(runId) => {
-        if (running) return
-        if (!window.confirm(t('aiDesk.deleteThisSimulationRunAnd'))) return
-        void runner.removeRun(runId)
-      }}
+      activeRun={activeRun}
+      slot={slot}
       tokensUsed={running ? runner.tokensUsed : (activeRun?.tokensUsed ?? runner.tokensUsed)}
       tokenBudget={running ? runner.tokenBudget : (activeRun?.tokenBudget ?? runner.tokenBudget)}
-      usageEstimated={
-        running ? runner.usageEstimated : (activeRun?.usageEstimated ?? runner.usageEstimated)
-      }
-      modelReady={slot.ready}
-      modelReason={slot.reason}
-      suggestionLabel={slot.suggestion?.label}
-      onApplySuggestion={onApplySuggestedModel}
+      usageEstimated={running ? runner.usageEstimated : (activeRun?.usageEstimated ?? runner.usageEstimated)}
+      onSelectCluster={onSelectCluster}
+      onApplySuggestedModel={onApplySuggestedModel}
       onOpenModelSettings={onOpenModelSettings}
     />
   )

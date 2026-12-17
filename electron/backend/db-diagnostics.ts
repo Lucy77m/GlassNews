@@ -83,6 +83,15 @@ export function runDbDiagnostics(
     new Date(generatedAt).toISOString(),
   )
   const lastVacuumRow = safeGet<{ value?: string }>(db, "SELECT value FROM schema_meta WHERE key = 'r21:last_vacuum_at'")
+  const r23Summary = {
+    readingHistory: tableCount(db, 'reading_history'),
+    savedSearches: tableCount(db, 'saved_searches'),
+    topicCurationOverrides: tableCount(db, 'topic_curation_overrides'),
+    activeTopicCurationOverrides: Number(
+      safeGet<{ n?: number }>(db, 'SELECT COUNT(*) AS n FROM topic_curation_overrides WHERE active = 1')?.n ?? 0,
+    ),
+    localImportedDocs: tableCount(db, 'local_imported_docs'),
+  }
 
   return {
     ok: integrity === 'ok',
@@ -105,6 +114,7 @@ export function runDbDiagnostics(
       rows: commentCacheRows,
       expired: Number(commentCacheExpiredRow?.n ?? 0),
     },
+    r23: r23Summary,
     ...(lastVacuumRow?.value ? { lastVacuumAt: String(lastVacuumRow.value) } : {}),
   }
 }

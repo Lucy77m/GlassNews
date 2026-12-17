@@ -569,6 +569,7 @@ describe('GlassNews settings schema, safety, and invariants', () => {
       trayHintShown: false,
       launchAtLogin: false,
       startHiddenInTray: false,
+      enableProtocolHandler: true,
     })
     expect(DEFAULT_SETTINGS.updates).toEqual({
       autoCheckOnStartup: true,
@@ -607,6 +608,7 @@ describe('GlassNews settings schema, safety, and invariants', () => {
       trayHintShown: true,
       launchAtLogin: true,
       startHiddenInTray: false,
+      enableProtocolHandler: true,
     })
     expect(mixed.updates).toEqual({
       autoCheckOnStartup: false,

@@ -15,7 +15,7 @@ describe('Electron sandboxed preload & window controls invariants', () => {
   })
 
   it('loads ../preload/index.cjs in both mainWindow and captureWindow with sandbox security preserved', () => {
-    for (const filename of ['main.ts', 'capture-window.ts']) {
+    for (const filename of ['main-window-lifecycle.ts', 'capture-window.ts']) {
       const source = readFileSync(join(ROOT_DIR, 'electron', filename), 'utf8')
       expect(source).not.toContain('../preload/index.mjs')
       expect(source).toContain('../preload/index.cjs')

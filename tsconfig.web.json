@@ -74,6 +74,8 @@
     "electron/backup-types.ts",
     "electron/backup-sanitize.ts",
     "electron/backup-export.ts",
-    "electron/backup-import.ts"
+    "electron/backup-import.ts",
+    "electron/backup-import-r16-r20.ts",
+    "electron/backup-import-r21-r23.ts"
   ]
 }

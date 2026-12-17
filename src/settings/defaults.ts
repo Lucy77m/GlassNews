@@ -23,6 +23,7 @@ import type {
   SmtpSettings,
   WebdavSyncConfig,
 } from '@/contracts/r21'
+import type { AutoBackupCadence, AutoBackupSettings } from '@/contracts/r23'
 import {
   ALL_ADAPTER_CATALOG,
   DEFAULT_CAPTURE_SHORTCUT,
@@ -96,6 +97,29 @@ export function sanitizeTtsSettings(raw: unknown): BroadsheetTtsSettings {
     autoHighlight: rec.autoHighlight !== false,
     hasLocalKeyConfigured: rec.hasLocalKeyConfigured === true,
     hasCloudKeyConfigured: rec.hasCloudKeyConfigured === true,
+  }
+}
+
+const AUTO_BACKUP_CADENCES: readonly AutoBackupCadence[] = ['daily', 'weekly']
+
+export function sanitizeAutoBackupSettings(raw: unknown): AutoBackupSettings {
+  const rec = asRecord(raw)
+  const keepNum = Number(rec.keepCount)
+  const keepCount = Number.isFinite(keepNum)
+    ? Math.min(20, Math.max(3, Math.round(keepNum)))
+    : 5
+  const cadence = AUTO_BACKUP_CADENCES.includes(rec.cadence as AutoBackupCadence)
+    ? (rec.cadence as AutoBackupCadence)
+    : 'daily'
+  const lastRunAt =
+    typeof rec.lastRunAt === 'string' && rec.lastRunAt.trim() && !Number.isNaN(Date.parse(rec.lastRunAt))
+      ? rec.lastRunAt
+      : undefined
+  return {
+    enabled: rec.enabled === true,
+    cadence,
+    keepCount,
+    ...(lastRunAt ? { lastRunAt } : {}),
   }
 }
 
@@ -408,6 +432,11 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     frontPageDefault: 'overview',
     spotlightKeywords: [],
     tts: sanitizeTtsSettings(undefined),
+    recordHistory: true,
+    includeDeepLinkInExports: true,
+    onboardingDismissed: false,
+    readerFontFamily: 'serif',
+    readerMeasure: 'standard',
   },
   translation: {
     engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,
@@ -488,6 +517,10 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     trayHintShown: false,
     launchAtLogin: false,
     startHiddenInTray: false,
+    enableProtocolHandler: true,
+  },
+  backup: {
+    autoBackup: sanitizeAutoBackupSettings(undefined),
   },
   updates: {
     autoCheckOnStartup: true,
@@ -1078,6 +1111,28 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         : [],
       spotlightKeywords: sanitizeSpotlightKeywords(reading.spotlightKeywords),
       tts: sanitizeTtsSettings(reading.tts),
+      recordHistory:
+        typeof reading.recordHistory === 'boolean'
+          ? reading.recordHistory
+          : DEFAULT_SETTINGS.reading.recordHistory ?? true,
+      includeDeepLinkInExports:
+        typeof reading.includeDeepLinkInExports === 'boolean'
+          ? reading.includeDeepLinkInExports
+          : DEFAULT_SETTINGS.reading.includeDeepLinkInExports ?? true,
+      onboardingDismissed:
+        typeof reading.onboardingDismissed === 'boolean'
+          ? reading.onboardingDismissed
+          : DEFAULT_SETTINGS.reading.onboardingDismissed ?? false,
+      readerFontFamily: pickOne(
+        reading.readerFontFamily,
+        ['serif', 'sans', 'mono'] as const,
+        DEFAULT_SETTINGS.reading.readerFontFamily ?? 'serif',
+      ),
+      readerMeasure: pickOne(
+        reading.readerMeasure,
+        ['narrow', 'standard', 'wide'] as const,
+        DEFAULT_SETTINGS.reading.readerMeasure ?? 'standard',
+      ),
     },
     translation: {
       engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,
@@ -1217,6 +1272,13 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof desktop.startHiddenInTray === 'boolean'
           ? desktop.startHiddenInTray
           : DEFAULT_SETTINGS.desktop.startHiddenInTray,
+      enableProtocolHandler:
+        typeof desktop.enableProtocolHandler === 'boolean'
+          ? desktop.enableProtocolHandler
+          : DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true,
+    },
+    backup: {
+      autoBackup: sanitizeAutoBackupSettings(asRecord(root.backup).autoBackup),
     },
     updates: {
       autoCheckOnStartup:
