@@ -15,6 +15,7 @@ import type { PlatformCredentialSummary } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
+import { ProvenanceBadge, ReprintSummaryBanner, useTopicProvenance } from './ProvenanceSourceRow'
 
 export type LensMode = 'dual' | 'cn' | 'en' | 'facts'
 
@@ -103,12 +104,21 @@ export function OpticalPerspectiveLens({
 
   const metrics = computeRegionMetrics(cluster)
   const options = hasBilingual ? BILINGUAL_LENS_OPTIONS : DOMESTIC_LENS_OPTIONS
-  const sortedSources = [...cluster.sources].sort((a, b) => {
-    const rankA = typeof a.sourceRank === 'number' && a.sourceRank > 0 ? a.sourceRank : 999
-    const rankB = typeof b.sourceRank === 'number' && b.sourceRank > 0 ? b.sourceRank : 999
-    if (rankA !== rankB) return rankA - rankB
-    return Date.parse(b.publishedAt) - Date.parse(a.publishedAt)
-  })
+  const provenancePacket = useTopicProvenance(cluster.id)
+  const [collapseReprints, setCollapseReprints] = useState(
+    () => settings.reading.collapseSyndicatedReprints ?? true,
+  )
+  const provBySourceId = new Map(
+    (provenancePacket?.primaryAndTimeline.timeline ?? []).map((entry) => [entry.sourceId, entry]),
+  )
+  const sortedSources = [...cluster.sources]
+    .filter((src) => !(collapseReprints && provBySourceId.get(src.id)?.isReprint))
+    .sort((a, b) => {
+      const rankA = typeof a.sourceRank === 'number' && a.sourceRank > 0 ? a.sourceRank : 999
+      const rankB = typeof b.sourceRank === 'number' && b.sourceRank > 0 ? b.sourceRank : 999
+      if (rankA !== rankB) return rankA - rankB
+      return Date.parse(b.publishedAt) - Date.parse(a.publishedAt)
+    })
 
   return (
     <section aria-label={hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')} className="pt-6">
@@ -226,10 +236,19 @@ export function OpticalPerspectiveLens({
         )}
 
         {(mode === 'facts' || mode === 'dual') && (
-          <div className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" aria-label={t('pulse.specialReport')}>
+          <div>
+            {provenancePacket && (
+              <ReprintSummaryBanner
+                packet={provenancePacket}
+                collapsed={collapseReprints}
+                onToggleCollapse={() => setCollapseReprints((v) => !v)}
+              />
+            )}
+            <div className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" aria-label={t('pulse.specialReport')}>
             {sortedSources.map((source) => {
               const saved = savedUrls?.has(source.url) ?? false
               const excerpt = resolveDistinctSummary(source.title, source.excerpt)
+              const provEntry = provBySourceId.get(source.id)
               return (
                 <div key={source.id} className="group relative">
                   <button type="button" data-report-source-id={source.id}
@@ -240,8 +259,9 @@ export function OpticalPerspectiveLens({
                     {excerpt && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">
                       <BilingualText inline text={excerpt} settings={settings} unitId={'excerpt:' + source.id} fieldKind="excerpt" />
                     </span>}
-                    <span className="gn-meta mt-1 flex items-center gap-2 text-[var(--ink-subtle)]">
+                    <span className="gn-meta mt-1 flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
                       <PlatformBadge platform={source.platform} label={source.sourceLabel} size="sm" />
+                      <ProvenanceBadge kind={provEntry?.provenanceKind} />
                       {formatRelativeTimeZh(source.publishedAt)}
                     </span>
                   </button>
@@ -263,6 +283,7 @@ export function OpticalPerspectiveLens({
                 </div>
               )
             })}
+            </div>
           </div>
         )}
       </div>

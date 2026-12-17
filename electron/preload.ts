@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { ProgressBridge } from '../src/contracts/progress'
 import type { FrontPageBridge } from '../src/contracts/front-page'
+import type { ProvenanceBridge } from '../src/contracts/provenance'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
@@ -18,6 +19,13 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     getFrontPageOverview: (input) => ipcRenderer.invoke('backend:get-front-page-overview', input),
     getReportDifference: (topicId, differenceId) => ipcRenderer.invoke('backend:get-report-difference', topicId, differenceId),
   } satisfies FrontPageBridge,
+  provenance: {
+    getTopicProvenance: (topicId) => ipcRenderer.invoke('backend:get-topic-provenance', topicId),
+    listRumors: (query) => ipcRenderer.invoke('backend:list-rumors', query),
+    setRumorOverride: (input) => ipcRenderer.invoke('backend:set-rumor-override', input),
+    discoverFeeds: (url) => ipcRenderer.invoke('backend:discover-feeds', url),
+    getSourceQuality: (days) => ipcRenderer.invoke('backend:get-source-quality', days),
+  } satisfies ProvenanceBridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

@@ -17,6 +17,8 @@ import { RssPresetPanel } from './sources/RssPresetPanel'
 import { SourceHealthCheckupPanel, useSourceHealth } from './sources/SourceHealthCheckupPanel'
 import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
 import { SourcePacksPanel } from './sources/SourcePacksPanel'
+import { FeedDiscoveryPanel } from './sources/FeedDiscoveryPanel'
+import { SourceQualityPanel } from './sources/SourceQualityPanel'
 import { useI18n } from '@/i18n/useI18n'
 
 type PresetTargetField = 'cnRssPresets' | 'globalRssPresets'
@@ -52,6 +54,7 @@ export function SourcesSection({
   const s = settings.sources
   const [category, setCategory] = useState<TopicCategory>('all')
   const [connectivityOpen, setConnectivityOpen] = useState(false)
+  const [discoverSeedUrl, setDiscoverSeedUrl] = useState('')
   const distribution = [
     ...[...CN_ADAPTER_CATALOG, ...GLOBAL_ADAPTER_CATALOG].map(a => ({
       category: a.defaultCategory, enabled: s.enabledAdapters[a.id] ?? a.defaultEnabled,
@@ -201,6 +204,19 @@ export function SourcesSection({
         settings={settings}
         adapterStatuses={adapterStatuses}
         onSwitchNetworkMode={onSwitchNetworkMode}
+        onToast={onToast}
+      />
+
+      <FeedDiscoveryPanel
+        key={discoverSeedUrl || 'default'}
+        settings={settings}
+        initialUrl={discoverSeedUrl}
+        onToast={onToast}
+      />
+
+      <SourceQualityPanel
+        settings={settings}
+        onDiscoverDomain={(url) => setDiscoverSeedUrl(url)}
         onToast={onToast}
       />
 

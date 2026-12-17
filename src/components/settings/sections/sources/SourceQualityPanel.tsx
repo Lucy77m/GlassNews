@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useState } from 'react'
+import { BarChart3, RefreshCw, RotateCcw, Search } from 'lucide-react'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import type { SourceQualityReport } from '@/contracts/provenance'
+import { getProvenanceBridge } from '@/platform/provenance-bridge'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { updateSettings } from '@/settings/store'
+import { useI18n } from '@/i18n/useI18n'
+
+export function SourceQualityPanel({
+  settings,
+  onDiscoverDomain,
+  onToast,
+}: {
+  settings: SettingsV1
+  onDiscoverDomain?: (url: string) => void
+  onToast?: (message: string) => void
+}) {
+  const { t } = useI18n()
+  const bridge = getProvenanceBridge()
+  const [report, setReport] = useState<SourceQualityReport | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!bridge) return
+    setLoading(true)
+    try {
+      setReport(await bridge.getSourceQuality(30))
+    } finally {
+      setLoading(false)
+    }
+  }, [bridge])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  if (!bridge) return null
+
+  const downweighted = new Set(settings.sources.downweightedSources ?? [])
+  const hiddenTopics = settings.reading.hiddenTopicIds ?? []
+
+  const toggleDownweight = (key: string) => {
+    updateSettings((prev) => {
+      const current = prev.sources.downweightedSources ?? []
+      const next = current.includes(key) ? current.filter((x) => x !== key) : [...current, key]
+      return { ...prev, sources: { ...prev.sources, downweightedSources: next } }
+    })
+    onToast?.(t('r18.quality.downweightUpdated'))
+  }
+
+  const restoreHiddenTopic = (topicId: string) => {
+    updateSettings((prev) => ({
+      ...prev,
+      reading: {
+        ...prev.reading,
+        hiddenTopicIds: (prev.reading.hiddenTopicIds ?? []).filter((id) => id !== topicId),
+      },
+    }))
+    onToast?.(t('r18.quality.hiddenRestored'))
+  }
+
+  return (
+    <section aria-label={t('r18.quality.panelTitle')} className="space-y-4" data-testid="source-quality-panel">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--rule-strong)] pb-1.5">
+        <div className="flex items-center gap-2">
+          <BarChart3 size={14} className="text-[var(--accent)]" />
+          <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r18.quality.panelTitle')}</h2>
+        </div>
+        <EditorialButton size="sm" variant="ghost" icon={<RefreshCw size={12} className={loading ? 'animate-spin' : ''} />} onClick={() => void load()}>
+          {t('r18.common.refresh')}
+        </EditorialButton>
+      </div>
+
+      {report && report.sources.length > 0 ? (
+        <div className="overflow-x-auto rounded-[var(--r-sm)] border border-[var(--rule)]">
+          <table className="w-full text-left gn-meta">
+            <thead className="border-b border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]">
+              <tr>
+                <th className="px-2.5 py-1.5 font-medium">{t('r18.quality.colSource')}</th>
+                <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r18.quality.colItems')}</th>
+                <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r18.quality.colReprint')}</th>
+                <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r18.quality.colPrimary')}</th>
+                <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r18.quality.colRumor')}</th>
+                <th className="px-2.5 py-1.5 font-medium">{t('r18.quality.colAction')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--rule)]">
+              {report.sources.slice(0, 15).map((row) => {
+                const key = row.sourceLabel || row.platform
+                const isDown = downweighted.has(key) || downweighted.has(row.platform)
+                return (
+                  <tr key={`${row.platform}:${row.sourceLabel}`} className="bg-[var(--sheet)]">
+                    <td className="px-2.5 py-1.5 font-medium text-[var(--ink)]">{row.sourceLabel}</td>
+                    <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{row.totalItems}</td>
+                    <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{Math.round(row.reprintRatio * 100)}%</td>
+                    <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{Math.round(row.primaryClueRatio * 100)}%</td>
+                    <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{row.rumorItems}/{row.debunkedCount}</td>
+                    <td className="px-2.5 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleDownweight(key)}
+                        className="cursor-pointer rounded border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      >
+                        {isDown ? t('r18.quality.restoreWeight') : t('r18.quality.downweight')}
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="gn-caption text-[var(--ink-muted)]">{t('r18.quality.empty')}</div>
+      )}
+
+      {report && report.suggestedPrimaryDomains.length > 0 && (
+        <div className="space-y-2">
+          <div className="gn-caption font-medium text-[var(--ink-muted)]">{t('r18.quality.suggestedDomainsTitle')}</div>
+          <div className="flex flex-wrap gap-2">
+            {report.suggestedPrimaryDomains.map((d) => (
+              <div key={d.domain} className="gn-meta inline-flex items-center gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2.5 py-1">
+                <span className="font-medium text-[var(--ink)]">{d.domain}</span>
+                <span className="text-[var(--ink-subtle)]">×{d.citedCount}</span>
+                {onDiscoverDomain && (
+                  <button
+                    type="button"
+                    onClick={() => onDiscoverDomain(`https://${d.domain}`)}
+                    className="inline-flex cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+                  >
+                    <Search size={11} />
+                    <span>{t('r18.discovery.discoverAction')}</span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {hiddenTopics.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="gn-caption font-medium text-[var(--ink-muted)]">
+            {t('r18.quality.hiddenTopicsTitle')} ({hiddenTopics.length})
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {hiddenTopics.map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => restoreHiddenTopic(id)}
+                className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              >
+                <RotateCcw size={11} />
+                <span className="max-w-[140px] truncate">{id}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

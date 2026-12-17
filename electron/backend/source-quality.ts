@@ -70,7 +70,7 @@ export function buildSourceQualityReport(
         COALESCE(NULLIF(s.source_label, ''), s.platform) AS source_label,
         COUNT(*) AS total_items,
         SUM(CASE WHEN sp.is_reprint = 1 THEN 1 ELSE 0 END) AS reprint_count,
-        SUM(CASE WHEN sp.provenance_kind IN ('earliest_seen', 'official_domain') THEN 1 ELSE 0 END) AS primary_clue_count,
+        SUM(CASE WHEN sp.provenance_kind IN ('primary_clue', 'earliest_observed') THEN 1 ELSE 0 END) AS primary_clue_count,
         SUM(CASE WHEN sp.rumor_signal IN ('rumor', 'disputed', 'market_signal') THEN 1 ELSE 0 END) AS rumor_items,
         SUM(CASE WHEN sp.rumor_signal = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,
         SUM(CASE WHEN sp.rumor_signal = 'debunked' THEN 1 ELSE 0 END) AS debunked_count

@@ -10,7 +10,15 @@ import type { TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking } from '@/contracts/workspace'
 import { formatRelativeTimeZh, displaySourceName } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
+
+const WIRE_RUMOR_CUE = /网传|据传|传闻|爆料|疑似|小道消息|知情人士透露|消息人士称|rumou?r|leak(?:ed|s)?|allegedly|unconfirmed/i
+const WIRE_RESOLVED_CUE = /官宣|官方确认|正式宣布|辟谣|官方否认|不实消息|debunked|officially\s+confirmed/i
+function isWireUnverifiedRumor(cluster: TopicCluster): boolean {
+  const text = `${cluster.headline} ${cluster.neutralSummary ?? ''}`
+  return WIRE_RUMOR_CUE.test(text) && !WIRE_RESOLVED_CUE.test(text)
+}
 
 export type PulseSortMode = 'heat' | 'latest' | 'gap'
 export type PulseLifecycleFilter = 'all' | 'new' | 'surging' | 'cross'
@@ -67,6 +75,35 @@ export const LiveWireRail = memo(function LiveWireRail({
   const [loadingMore, setLoadingMore] = useState(false)
   useVisibleTitleTranslation(clusters, range, settings, getTitle, !collapsed && translationVisible)
   const { mutedKeywords, boostKeywords } = settings.sources
+  const hideUnverified = settings.reading.hideUnverifiedRumorsInWire === true
+  const hiddenTopicSet = new Set(settings.reading.hiddenTopicIds ?? [])
+  const visibleClusters = clusters.filter((c) => {
+    if (hiddenTopicSet.has(c.id)) return false
+    if (hideUnverified && isWireUnverifiedRumor(c)) return false
+    return true
+  })
+  const toggleHideUnverified = () => {
+    updateSettings((prev) => ({
+      ...prev,
+      reading: {
+        ...prev.reading,
+        hideUnverifiedRumorsInWire: !prev.reading.hideUnverifiedRumorsInWire,
+      },
+    }))
+  }
+  const hideSimilarTopic = (topicId: string) => {
+    updateSettings((prev) => {
+      const current = prev.reading.hiddenTopicIds ?? []
+      if (current.includes(topicId)) return prev
+      return {
+        ...prev,
+        reading: {
+          ...prev.reading,
+          hiddenTopicIds: [...current, topicId],
+        },
+      }
+    })
+  }
   const loadMoreFooter = hasMoreClusters && onLoadMoreClusters ? (
     <button
       type="button"
@@ -126,21 +163,34 @@ export const LiveWireRail = memo(function LiveWireRail({
         </div>
       )}
       {(onToggleUnreadOnly || onMarkAllRead) && (
-        <div className="mb-2 flex items-center justify-between gap-2">
-          {onToggleUnreadOnly && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onToggleUnreadOnly && (
+              <button
+                type="button"
+                aria-pressed={unreadOnly}
+                onClick={onToggleUnreadOnly}
+                className={cn(
+                  'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1 transition-colors',
+                  unreadOnly
+                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                    : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+                )}
+              >{t('channels.viewOnlyUnread')}{unreadClusterCount > 0 ? ` (${unreadClusterCount})` : ''}
+              </button>
+            )}
             <button
               type="button"
-              aria-pressed={unreadOnly}
-              onClick={onToggleUnreadOnly}
+              aria-pressed={hideUnverified}
+              onClick={toggleHideUnverified}
               className={cn(
-                'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1 transition-colors',
-                unreadOnly
+                'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-1 transition-colors',
+                hideUnverified
                   ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
                   : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
               )}
-            >{t('channels.viewOnlyUnread')}{unreadClusterCount > 0 ? ` (${unreadClusterCount})` : ''}
-            </button>
-          )}
+            >{t('r18.rumor.hideUnverified')}</button>
+          </div>
           {onMarkAllRead && (
             <button
               type="button"
@@ -165,14 +215,15 @@ export const LiveWireRail = memo(function LiveWireRail({
           {syncing ? t('pulse.obtainingRealTimeHotSpots') : unreadOnly ? t('pulse.allHaveBeenReadUnder') : t('pulse.thereAreCurrentlyNoHot')}
         </p>
       )}
-      <VirtualList items={clusters} getKey={getKey} scrollRef={scrollRef}
+      <VirtualList items={visibleClusters} getKey={getKey} scrollRef={scrollRef}
         estimateItemHeight={RAIL_ROW_HEIGHT} enabled={!collapsed} onVisibleRangeChange={setRange}
-        selectedIndex={clusters.findIndex((item) => item.id === selectedClusterId)}
+        selectedIndex={visibleClusters.findIndex((item) => item.id === selectedClusterId)}
         renderRow={(cluster, index) => (
           <LiveWireRow cluster={cluster} index={index} settings={settings}
             active={cluster.id === selectedClusterId} tracking={trackings[cluster.id]}
             unread={unreadCountByTopic[cluster.id] ?? 0} onToggleWatch={onToggleWatch}
             onSelectCluster={onSelectCluster}
+            onHideTopic={hideSimilarTopic}
             read={isClusterRead ? isClusterRead(cluster) : false}
             onToggleRead={onToggleClusterRead} />
         )}
@@ -183,7 +234,7 @@ export const LiveWireRail = memo(function LiveWireRail({
 
 const LiveWireRow = memo(function LiveWireRow({
   cluster, index, settings, active, tracking, unread, onToggleWatch, onSelectCluster,
-  read = false, onToggleRead,
+  onHideTopic, read = false, onToggleRead,
 }: {
   cluster: TopicCluster
   index: number
@@ -193,18 +244,21 @@ const LiveWireRow = memo(function LiveWireRow({
   unread: number
   onToggleWatch: (id: string) => void
   onSelectCluster: (id: string) => void
+  onHideTopic?: (id: string) => void
   read?: boolean
   onToggleRead?: (cluster: TopicCluster) => void
 }) {
   const { t } = useI18n()
   
   const watching = tracking?.status === 'watching'
+  const unverifiedRumor = isWireUnverifiedRumor(cluster)
   const mixed = cluster.cnStances.length > 0 && cluster.enStances.length > 0
   const streak = Math.max(1, ...cluster.sources.map((source) => source.consecutiveRuns ?? 1))
   const maxRankDelta = cluster.maxRankDelta ?? Math.max(0, ...cluster.sources.map((source) => source.rankDelta ?? 0))
   const isNew = (cluster.lifecycleBadges ?? []).includes('new')
   const metadata = [
     String(index + 1).padStart(2, '0'),
+    unverifiedRumor && t('r18.rumor.wireBadge'),
     isNew && 'NEW',
     maxRankDelta > 0 && '↑' + maxRankDelta,
     streak >= 2 && t('pulse.continuousList') + streak + t('pulse.wheel'),
@@ -243,6 +297,15 @@ const LiveWireRow = memo(function LiveWireRow({
           onClick={() => onToggleWatch(cluster.id)}>
           {watching ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />}
         </button>
+        {onHideTopic && (
+          <button type="button"
+            title={t('r18.rumor.hideTopic')}
+            aria-label={t('r18.rumor.hideTopic') + cluster.headline}
+            className="gn-icon-btn gn-row-action size-7 text-[var(--ink-subtle)]"
+            onClick={() => onHideTopic(cluster.id)}>
+            <Filter size={13} aria-hidden />
+          </button>
+        )}
       </div>
     </article>
   )

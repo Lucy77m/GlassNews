@@ -36,7 +36,9 @@ import { RadarWorkspace } from './RadarWorkspace'
 import { TopicSpreadTimeline } from './TopicSpreadTimeline'
 import { FrontPageOverview } from './FrontPageOverview'
 import { DifferenceEvidence } from './DifferenceEvidence'
+import { RumorDeskWorkspace } from './RumorDeskWorkspace'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
+import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import type { ReportDifference } from '@/contracts/front-page'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { useI18n } from '@/i18n/useI18n'
@@ -138,7 +140,7 @@ export function PulseView({
   const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
   const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up'>('front')
+  const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up' | 'rumors'>('front')
   const [lifecycleFilter, setLifecycleFilter] = useState<PulseLifecycleFilter>('all')
   const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
@@ -389,21 +391,29 @@ export function PulseView({
       <SegmentedControl
         ariaLabel={t('pulse.liveHotspotViewSwitching')}
         compact
-        value={viewMode === 'catch-up' ? 'front' : viewMode}
+        value={viewMode === 'catch-up' || viewMode === 'rumors' ? 'front' : viewMode}
         onChange={setViewMode}
         options={[
           { value: 'front', label: t('pulse.intensiveReadingOfTheFront') },
           { value: 'radar', label: t('pulse.r16.trends') },
         ]}
       />
-      {viewMode !== 'radar' && getProgressBridge() ? (
-        <EditorialButton size="sm" variant="ghost" aria-pressed={viewMode === 'catch-up'}
-          onClick={() => setViewMode(viewMode === 'catch-up' ? 'front' : 'catch-up')}>
-          {t('pulse.r16.catchUp')}
-        </EditorialButton>
-      ) : <span className="gn-meta truncate text-[var(--ink-subtle)]">
-        {viewMode === 'front' ? t('pulse.65FrontPageFeature35') : t('pulse.24HourPeriodByPeriod')}
-      </span>}
+      <div className="flex items-center gap-1.5">
+        {getProvenanceBridge() && (
+          <EditorialButton size="sm" variant="ghost" data-testid="open-rumor-desk-btn" aria-pressed={viewMode === 'rumors'}
+            onClick={() => setViewMode(viewMode === 'rumors' ? 'front' : 'rumors')}>
+            {t('r18.rumor.deskButton')}
+          </EditorialButton>
+        )}
+        {viewMode !== 'radar' && getProgressBridge() ? (
+          <EditorialButton size="sm" variant="ghost" aria-pressed={viewMode === 'catch-up'}
+            onClick={() => setViewMode(viewMode === 'catch-up' ? 'front' : 'catch-up')}>
+            {t('pulse.r16.catchUp')}
+          </EditorialButton>
+        ) : <span className="gn-meta truncate text-[var(--ink-subtle)]">
+          {viewMode === 'front' ? t('pulse.65FrontPageFeature35') : t('pulse.24HourPeriodByPeriod')}
+        </span>}
+      </div>
     </div>
   )
 
@@ -431,6 +441,13 @@ export function PulseView({
     },
     [clusters, domainFilter, onEnsureTopic, onResetDomain, onSelectCluster, readState, onToast, t],
   )
+
+  if (viewMode === 'rumors') {
+    return <section className="gn-sheet flex h-full min-h-0 flex-col">
+      {viewToggle}
+      <RumorDeskWorkspace revision={revision} onSelectTopic={handleSelectFromRadar} onToast={onToast} />
+    </section>
+  }
 
   if (viewMode === 'catch-up') {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">

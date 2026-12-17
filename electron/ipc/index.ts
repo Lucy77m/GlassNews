@@ -7,6 +7,7 @@ import { registerSwarmIpc } from './swarm-ipc'
 import { registerMcpIpc } from './mcp-ipc'
 import { registerAutomationIpc } from './automation-ipc'
 import { registerFrontPageIpc } from './front-page-ipc'
+import { registerR18ProvenanceIpc } from './r18-provenance-ipc'
 import type { MainIpcContext } from './types'
 
 export function registerAllIpcHandlers(ctx: MainIpcContext): void {
@@ -18,5 +19,6 @@ export function registerAllIpcHandlers(ctx: MainIpcContext): void {
   registerSwarmIpc(ctx)
   registerAutomationIpc(ctx)
   registerFrontPageIpc(ctx)
+  registerR18ProvenanceIpc(ctx)
   registerMcpIpc(ctx)
 }

@@ -15,6 +15,7 @@ import { HighlightToolbar } from './HighlightToolbar'
 import { ImageLightbox } from './ImageLightbox'
 import { ArticleBlockRenderer, ProxiedArticleImage } from './ArticleBlockList'
 import { ArticleToolbar } from './ArticleToolbar'
+import { FeedDiscoveryButton } from './FeedDiscoveryButton'
 import { useArticleAutoTranslation, useArticleDocument } from './hooks/useArticleDocument'
 import { useArticleHighlightsController } from './hooks/useArticleHighlightsController'
 import { useArticleReaderTools, useReaderFindShortcut } from './hooks/useArticleReaderTools'
@@ -175,7 +176,7 @@ function ArticleReaderSession({
         savedNote={savedNote}
         savedTags={savedTags}
         onToast={onToast}
-        extraActions={extraActions}
+        extraActions={<>{extraActions}<FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
       />
 
       {!inWebMode && !loading && doc && doc.blocks.length > 0 && (

@@ -161,6 +161,7 @@ import type { TopicCluster } from './contracts/glassnews'
 interface GlassNewsDesktopApi {
   progress?: import('./contracts/progress').ProgressBridge
   frontPage?: import('./contracts/front-page').FrontPageBridge
+  provenance?: import('./contracts/provenance').ProvenanceBridge
   onFlush?: (fn: () => Promise<void>) => void
   platform: string
   openCapture: () => Promise<void>
