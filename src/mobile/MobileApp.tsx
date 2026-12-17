@@ -1,71 +1,97 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, ClipboardCheck, Newspaper, Plus, Scale, Settings } from 'lucide-react'
-import type { TopicCluster } from '@/contracts/glassnews'
-import { capsules as initialCapsules, clusters as baseClusters, getDebate } from '@/data/mock'
-import { resumeCapsule, snoozeCapsule } from '@/lib/review-queue'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowUp,
+  Bookmark,
+  Compass,
+  Flame,
+  RefreshCw,
+  Settings,
+  WifiOff,
+} from 'lucide-react'
+import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
+import { translate, type I18nKey, type TranslateVars, type UiLocale } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { applyCapsuleVerification, type VerificationPayload } from '@/lib/workspace-filters'
+import { applyMobileAppearanceToDocument, getMobileRuntimeKind } from './bootstrap-platform'
+import { registerMobileBackButton } from './native/device-bridge'
 import {
-  getDueReviewCapsules,
-  getEffectiveClusters,
-  getTotalUnreadWatchingChanges,
-  hydrateWorkspaceStore,
-  resetWorkspaceStore,
-  updateWorkspace,
-  useWorkspace,
-} from '@/lib/workspace-store'
-import { hydrateTranslationStore } from '@/lib/translation-store'
-import { resetAllSettings, useSettings } from '@/settings/store'
-import { MobileQuickCaptureSheet } from './components/MobileQuickCaptureSheet'
-import {
-  capturePredictionToWorkspace,
-  captureSourceToWorkspace,
-  markTopicChangesRead,
-  refreshTopicDemo,
-  toggleTopicPinned,
-  toggleTopicTracking,
-  type CapturePredictionInput,
-  type CaptureSourceInput,
-} from './lib/mobile-actions'
-import { MobileDebateTab } from './views/MobileDebateTab'
-import { MobilePulseTab } from './views/MobilePulseTab'
-import { MobileReviewTab } from './views/MobileReviewTab'
-import { MobileSettingsTab } from './views/MobileSettingsTab'
+  createMobileRepository,
+  DEFAULT_MOBILE_SETTINGS,
+  type MobileBookmarkRow,
+  type MobileRepository,
+  type MobileSettings,
+  type MobileSourceRow,
+  type MobileTopicRow,
+  type MobileTopicTrackingRow,
+} from './storage'
+import { syncMobileAll, type MobileSyncProgress } from './engine'
 
-type MobileTabId = 'pulse' | 'debate' | 'review' | 'settings'
+export type MobileTabId = 'hot' | 'channels' | 'library' | 'settings'
 
-const TAB_ITEMS: Array<{ id: MobileTabId; label: string }> = [
-  { id: 'pulse', label: '脉冲' },
-  { id: 'debate', label: '辩论' },
-  { id: 'review', label: '复盘' },
-  { id: 'settings', label: '设置' },
-]
+export type MobileStackRoute =
+  | { kind: 'topic'; topicId: string }
+  | { kind: 'channel'; channelId: string; title: string }
+  | { kind: 'reader'; url: string; title: string; topicId?: string | null }
+  | { kind: 'directory' }
 
-const TAB_TITLES: Record<MobileTabId, string> = {
-  pulse: '今日脉动',
-  debate: '多方研判',
-  review: '预测复盘',
-  settings: '手机端设置',
-}
+const SUPPORTED_LOCALES: UiLocale[] = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
 
 export default function MobileApp() {
-  const { settings, credentials } = useSettings()
-  const { workspace } = useWorkspace()
-
-  const [activeTab, setActiveTab] = useState<MobileTabId>('pulse')
-  const [selectedClusterId, setSelectedClusterId] = useState(baseClusters[0].id)
-  const [captureOpen, setCaptureOpen] = useState(false)
-  const [captureMode, setCaptureMode] = useState<'source' | 'prediction'>('source')
+  const repoRef = useRef<MobileRepository | null>(null)
+  const [driverName, setDriverName] = useState<string>('loading')
+  const [settings, setSettings] = useState<MobileSettings>(DEFAULT_MOBILE_SETTINGS)
+  const [activeTab, setActiveTab] = useState<MobileTabId>('hot')
+  const [routeStack, setRouteStack] = useState<MobileStackRoute[]>([])
+  const [topics, setTopics] = useState<MobileTopicRow[]>([])
+  const [sources, setSources] = useState<MobileSourceRow[]>([])
+  const [bookmarks, setBookmarks] = useState<MobileBookmarkRow[]>([])
+  const [trackings, setTrackings] = useState<MobileTopicTrackingRow[]>([])
+  const [syncing, setSyncing] = useState(false)
+  const [syncProgress, setSyncProgress] = useState<MobileSyncProgress | null>(null)
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  )
+  const [showScrollTop, setShowScrollTop] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+
+  const t = useCallback(
+    (key: I18nKey, vars?: TranslateVars) => translate(settings.locale, key, vars),
+    [settings.locale],
+  )
 
   const showToast = useCallback((message: string) => {
     setToast(message)
   }, [])
 
-  useEffect(() => {
-    void hydrateWorkspaceStore(baseClusters, initialCapsules)
-    void hydrateTranslationStore()
+  const loadSnapshot = useCallback(async (repo: MobileRepository) => {
+    const [loadedSettings, loadedTopics, loadedSources, loadedBookmarks, loadedTrackings] =
+      await Promise.all([
+        repo.getSettings(),
+        repo.listTopics(),
+        repo.listSources({ limit: 200 }),
+        repo.listBookmarks(),
+        repo.listTopicTrackings(),
+      ])
+    setSettings(loadedSettings)
+    setTopics(loadedTopics)
+    setSources(loadedSources)
+    setBookmarks(loadedBookmarks)
+    setTrackings(loadedTrackings)
+    applyMobileAppearanceToDocument(loadedSettings)
   }, [])
+
+  useEffect(() => {
+    let active = true
+    void createMobileRepository().then(async (repo) => {
+      if (!active) return
+      repoRef.current = repo
+      setDriverName(repo.driverName)
+      await loadSnapshot(repo)
+    })
+    return () => {
+      active = false
+    }
+  }, [loadSnapshot])
 
   useEffect(() => {
     if (!toast) return
@@ -73,265 +99,299 @@ export default function MobileApp() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
-  const effectiveClusters = useMemo(
-    () => getEffectiveClusters(workspace, baseClusters),
-    [workspace],
-  )
-
-  const activeCluster = useMemo(
-    () =>
-      effectiveClusters.find((item) => item.id === selectedClusterId) ??
-      effectiveClusters[0] ??
-      baseClusters[0],
-    [effectiveClusters, selectedClusterId],
-  )
-
-  const activeDebate = getDebate(activeCluster.id)
-  const totalUnreadWatching = useMemo(
-    () => getTotalUnreadWatchingChanges(workspace),
-    [workspace],
-  )
-  const dueReviewCount = useMemo(
-    () => getDueReviewCapsules(workspace, settings).length,
-    [workspace, settings],
-  )
-
-  const openQuickCapture = (mode: 'source' | 'prediction', targetClusterId?: string) => {
-    if (targetClusterId) {
-      setSelectedClusterId(targetClusterId)
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true)
+    const onOffline = () => setIsOnline(false)
+    const onScroll = () => setShowScrollTop(window.scrollY > 360)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('scroll', onScroll)
     }
-    setCaptureMode(mode)
-    setCaptureOpen(true)
-  }
+  }, [])
 
-  const handleToggleTrack = (topicId: string) => {
-    updateWorkspace((current) => toggleTopicTracking(current, topicId))
-    const nextWatching = workspace.trackings[topicId]?.status !== 'watching'
-    showToast(nextWatching ? '已开始关注该议题' : '已暂停关注')
-  }
+  const handleBack = useCallback((): boolean => {
+    if (routeStack.length > 0) {
+      setRouteStack((prev) => prev.slice(0, -1))
+      return true
+    }
+    if (activeTab !== 'hot') {
+      setActiveTab('hot')
+      return true
+    }
+    return false
+  }, [routeStack.length, activeTab])
 
-  const handleTogglePin = (topicId: string) => {
-    updateWorkspace((current) => toggleTopicPinned(current, topicId))
-    const nextPinned = !(workspace.trackings[topicId]?.pinned ?? false)
-    showToast(nextPinned ? '已置顶议题' : '已取消置顶')
-  }
-
-  const handleDemoRefresh = (cluster: TopicCluster) => {
-    updateWorkspace((current) => refreshTopicDemo(current, cluster))
-    showToast('已模拟抓取 1 条新信源并生成变化摘要')
-  }
-
-  const handleMarkRead = (topicId: string) => {
-    updateWorkspace((current) => markTopicChangesRead(current, topicId))
-    showToast('已将本议题变化标为已读')
-  }
-
-  const handleCaptureSource = (input: CaptureSourceInput) => {
-    let resolvedId = input.clusterId
-    updateWorkspace((current) => {
-      const next = captureSourceToWorkspace(current, baseClusters, input)
-      resolvedId = next.targetClusterId
-      return next.workspace
+  useEffect(() => {
+    return registerMobileBackButton(handleBack, () => {
+      showToast(t('mobile.nav.exitHint'))
     })
-    setSelectedClusterId(resolvedId)
-    showToast('已收录素材并生成最新变化')
-  }
+  }, [handleBack, showToast, t])
 
-  const handleCapturePrediction = (input: CapturePredictionInput) => {
-    updateWorkspace((current) => capturePredictionToWorkspace(current, input).workspace)
-    showToast('已记入预测复盘')
-  }
+  const updateSettings = useCallback(async (patch: Partial<MobileSettings>) => {
+    const repo = repoRef.current
+    if (!repo) return
+    const next = await repo.saveSettings(patch)
+    setSettings(next)
+    applyMobileAppearanceToDocument(next)
+  }, [])
 
-  const handleVerifyCapsule = (id: string, payload: VerificationPayload) => {
-    updateWorkspace((current) => ({
-      ...current,
-      capsules: applyCapsuleVerification(current.capsules, id, payload),
-    }))
-    showToast('核验结果已更新')
-  }
+  const handleRefresh = useCallback(async () => {
+    const repo = repoRef.current
+    if (!repo || syncing) return
+    setSyncing(true)
+    setSyncProgress({ completed: 0, total: 1, currentLabel: '' })
+    try {
+      const result = await syncMobileAll(repo, {
+        onProgress: (p) => setSyncProgress(p),
+      })
+      await loadSnapshot(repo)
+      if (result.failedTasks > 0 && result.succeededTasks === 0) {
+        showToast(t('mobile.sync.partialError', { failed: result.failedTasks }))
+      } else {
+        showToast(
+          t('mobile.sync.syncedSummary', {
+            sources: result.sourceCount,
+            topics: result.topicCount,
+          }),
+        )
+      }
+    } catch {
+      showToast(t('mobile.sync.partialError', { failed: 1 }))
+    } finally {
+      setSyncing(false)
+      setSyncProgress(null)
+    }
+  }, [loadSnapshot, showToast, syncing, t])
 
-  const handleSnoozeCapsule = (id: string, days: number) => {
-    updateWorkspace((current) => ({
-      ...current,
-      capsules: current.capsules.map((item) =>
-        item.id === id ? snoozeCapsule(item, days) : item,
-      ),
-    }))
-    showToast(`已延后 ${days} 天复盘`)
-  }
+  const activeRoute = routeStack[routeStack.length - 1] ?? null
 
-  const handleResumeCapsule = (id: string) => {
-    updateWorkspace((current) => ({
-      ...current,
-      capsules: current.capsules.map((item) => (item.id === id ? resumeCapsule(item) : item)),
-    }))
-    showToast('已恢复至待验证队列')
-  }
-
-  const handleDeleteCapsule = (id: string) => {
-    updateWorkspace((current) => ({
-      ...current,
-      capsules: current.capsules.filter((item) => item.id !== id),
-    }))
-    showToast('已删除该预测记录')
-  }
-
-  const handleResetSettings = async () => {
-    await resetAllSettings()
-    showToast('已恢复手机默认设置')
-  }
-
-  const handleResetWorkspace = async () => {
-    await resetWorkspaceStore(baseClusters, initialCapsules)
-    setSelectedClusterId(baseClusters[0].id)
-    showToast('已重置手机本地研究数据')
-  }
+  const tabItems = useMemo(
+    () => [
+      { id: 'hot' as const, label: t('mobile.nav.hot'), icon: Flame },
+      { id: 'channels' as const, label: t('mobile.nav.channels'), icon: Compass },
+      { id: 'library' as const, label: t('mobile.nav.library'), icon: Bookmark },
+      { id: 'settings' as const, label: t('mobile.nav.settings'), icon: Settings },
+    ],
+    [t],
+  )
 
   return (
-    <div className="gn-mobile-shell">
+    <div className="gn-mobile-shell flex flex-col">
       <header className="gn-mobile-header px-4 pb-3">
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="gn-meta text-[var(--ink-subtle)]">GlassNews · 独立移动端</div>
-            <h1 className="font-editorial gn-section-title truncate font-semibold text-[var(--ink)]">
-              {TAB_TITLES[activeTab]}
-            </h1>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {activeRoute ? (
+              <button
+                type="button"
+                onClick={handleBack}
+                className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] px-2.5 text-[var(--ink)]"
+                aria-label={t('mobile.nav.back')}
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+            ) : null}
+            <div className="min-w-0">
+              <h1 className="gn-mobile-masthead-title truncate text-xl font-semibold">
+                {activeRoute ? t('mobile.topic.detailTitle') : t('mobile.appName')}
+              </h1>
+              <span className="text-xs text-[var(--muted)]">
+                {settings.networkMode === 'cn-direct'
+                  ? t('mobile.mode.cnDirect')
+                  : t('mobile.mode.global')}
+              </span>
+            </div>
           </div>
 
           <button
             type="button"
-            onClick={() => openQuickCapture('source')}
-            className="gn-mobile-touch gn-caption inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 font-medium text-[var(--surface)] shadow-[var(--shadow-card)]"
+            disabled={syncing}
+            onClick={() => void handleRefresh()}
+            className="gn-mobile-touch gn-mobile-capsule font-medium disabled:opacity-60"
+            aria-label={t('mobile.sync.refresh')}
           >
-            <Plus size={15} />
-            <span>速记</span>
+            <RefreshCw className={cn('h-4 w-4', syncing && 'animate-spin')} />
+            <span>
+              {syncing && syncProgress
+                ? t('mobile.sync.syncing', {
+                    completed: syncProgress.completed,
+                    total: syncProgress.total,
+                  })
+                : t('mobile.sync.refresh')}
+            </span>
           </button>
         </div>
+
+        {!isOnline ? (
+          <div className="mt-2 flex items-center gap-2 rounded-lg border border-[var(--rule)] bg-[var(--sheet)] px-3 py-1.5 text-xs text-[var(--muted)]">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('mobile.sync.offline')}</span>
+          </div>
+        ) : null}
       </header>
 
-      <main className="gn-mobile-main mx-auto w-full max-w-lg px-4 pt-4">
-        {activeTab === 'pulse' && (
-          <MobilePulseTab
-            clusters={effectiveClusters}
-            workspace={workspace}
-            settings={settings}
-            selectedClusterId={activeCluster.id}
-            dueReviewCount={dueReviewCount}
-            onSelectCluster={setSelectedClusterId}
-            onOpenDebate={(clusterId) => {
-              setSelectedClusterId(clusterId)
-              setActiveTab('debate')
-            }}
-            onOpenReview={() => setActiveTab('review')}
-            onQuickCapturePrediction={(clusterId) => openQuickCapture('prediction', clusterId)}
-            onToggleTrack={handleToggleTrack}
-            onTogglePin={handleTogglePin}
-            onDemoRefresh={handleDemoRefresh}
-            onMarkRead={handleMarkRead}
-            onOpenSettings={() => setActiveTab('settings')}
-            onToast={showToast}
-          />
-        )}
+      <main className="gn-mobile-main flex-1 px-4 pt-4">
+        {activeTab === 'hot' ? (
+          <section className="space-y-3" aria-label={t('mobile.nav.hot')}>
+            {topics.length === 0 ? (
+              <div className="gn-mobile-card p-6 text-center">
+                <p className="font-medium text-[var(--ink)]">{t('mobile.sync.emptyTitle')}</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">{t('mobile.sync.emptyDesc')}</p>
+                <button
+                  type="button"
+                  onClick={() => void handleRefresh()}
+                  className="gn-mobile-touch mt-4 rounded-full border border-[var(--rule-strong)] px-5 text-sm font-medium"
+                >
+                  {t('mobile.sync.refresh')}
+                </button>
+              </div>
+            ) : (
+              topics.slice(0, 30).map((topic) => (
+                <article
+                  key={topic.id}
+                  className="gn-mobile-card p-4"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setRouteStack((prev) => [...prev, { kind: 'topic', topicId: topic.id }])}
+                    className="w-full text-left"
+                  >
+                    <h2 className="gn-mobile-masthead-title text-base font-semibold leading-snug">
+                      {topic.headline}
+                    </h2>
+                    {topic.neutral_summary ? (
+                      <p className="mt-1.5 line-clamp-2 text-sm text-[var(--muted)]">
+                        {topic.neutral_summary}
+                      </p>
+                    ) : null}
+                  </button>
+                </article>
+              ))
+            )}
+          </section>
+        ) : null}
 
-        {activeTab === 'debate' && (
-          <MobileDebateTab
-            clusters={effectiveClusters}
-            activeCluster={activeCluster}
-            debate={activeDebate}
-            onSelectCluster={setSelectedClusterId}
-            onSavePrediction={handleCapturePrediction}
-          />
-        )}
+        {activeTab === 'channels' ? (
+          <section className="gn-mobile-card p-4" aria-label={t('mobile.nav.channels')}>
+            <h2 className="gn-mobile-masthead-title text-lg font-semibold">
+              {t('mobile.channels.title')}
+            </h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              {t('mobile.channels.itemsCount', { count: sources.length })}
+            </p>
+          </section>
+        ) : null}
 
-        {activeTab === 'review' && (
-          <MobileReviewTab
-            capsules={workspace.capsules}
-            onVerify={handleVerifyCapsule}
-            onSnooze={handleSnoozeCapsule}
-            onResume={handleResumeCapsule}
-            onDelete={handleDeleteCapsule}
-            onOpenCapturePrediction={() => openQuickCapture('prediction')}
-          />
-        )}
+        {activeTab === 'library' ? (
+          <section className="gn-mobile-card space-y-2 p-4" aria-label={t('mobile.nav.library')}>
+            <h2 className="gn-mobile-masthead-title text-lg font-semibold">
+              {t('mobile.library.title')}
+            </h2>
+            <p className="text-sm text-[var(--muted)]">
+              {t('mobile.library.bookmarks', { count: bookmarks.length })} ·{' '}
+              {t('mobile.library.trackings', { count: trackings.length })}
+            </p>
+          </section>
+        ) : null}
 
-        {activeTab === 'settings' && (
-          <MobileSettingsTab
-            settings={settings}
-            credentials={credentials}
-            onResetSettings={handleResetSettings}
-            onResetWorkspace={handleResetWorkspace}
-            onToast={showToast}
-          />
-        )}
+        {activeTab === 'settings' ? (
+          <section className="space-y-4" aria-label={t('mobile.nav.settings')}>
+            <div className="gn-mobile-card space-y-3 p-4">
+              <h2 className="text-sm font-semibold">{t('mobile.settings.paperTheme')}</h2>
+              <div className="flex flex-wrap gap-2">
+                {PAPER_THEMES.map((theme) => (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    onClick={() => void updateSettings({ paperTheme: theme.id as PaperThemeId })}
+                    className={cn(
+                      'gn-mobile-touch rounded-lg border px-3 text-xs font-medium',
+                      settings.paperTheme === theme.id
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                        : 'border-[var(--rule)] bg-[var(--canvas)] text-[var(--ink)]',
+                    )}
+                  >
+                    {theme.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="gn-mobile-card space-y-3 p-4">
+              <h2 className="text-sm font-semibold">{t('mobile.settings.language')}</h2>
+              <div className="flex flex-wrap gap-2">
+                {SUPPORTED_LOCALES.map((loc) => (
+                  <button
+                    key={loc}
+                    type="button"
+                    onClick={() => void updateSettings({ locale: loc })}
+                    className={cn(
+                      'gn-mobile-touch rounded-lg border px-3 text-xs font-medium',
+                      settings.locale === loc
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                        : 'border-[var(--rule)] bg-[var(--canvas)] text-[var(--ink)]',
+                    )}
+                  >
+                    {loc}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-[var(--muted)]">
+                {t('mobile.settings.runtimeInfo', {
+                  runtime: getMobileRuntimeKind(),
+                  driver: driverName,
+                })}
+              </p>
+            </div>
+          </section>
+        ) : null}
       </main>
 
-      <nav aria-label="手机端底部导航" className="gn-mobile-tabbar px-2 pt-1.5">
-        <div className="mx-auto grid max-w-lg grid-cols-4 gap-1">
-          {TAB_ITEMS.map((tab) => {
-            const active = activeTab === tab.id
-            const badgeCount =
-              tab.id === 'pulse'
-                ? totalUnreadWatching
-                : tab.id === 'review'
-                  ? dueReviewCount
-                  : 0
-            const Icon =
-              tab.id === 'pulse'
-                ? Newspaper
-                : tab.id === 'debate'
-                  ? Scale
-                  : tab.id === 'review'
-                    ? ClipboardCheck
-                    : Settings
+      {showScrollTop ? (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          className="gn-mobile-scroll-top"
+          aria-label={t('mobile.nav.scrollToTop')}
+        >
+          <ArrowUp className="h-5 w-5" />
+        </button>
+      ) : null}
 
+      {toast ? (
+        <div role="status" aria-live="polite" className="gn-mobile-toast">
+          {toast}
+        </div>
+      ) : null}
+
+      <nav className="gn-mobile-tabbar" aria-label={t('mobile.appName')}>
+        <div className="grid grid-cols-4">
+          {tabItems.map((tab) => {
+            const Icon = tab.icon
+            const active = activeTab === tab.id && !activeRoute
             return (
               <button
                 key={tab.id}
                 type="button"
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  setRouteStack([])
+                  setActiveTab(tab.id)
+                }}
                 className={cn(
-                  'gn-mobile-touch relative flex flex-col items-center justify-center gap-0.5 rounded-[var(--r-sm)] py-1 transition-colors',
-                  active ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]',
+                  'gn-mobile-touch flex flex-col items-center justify-center gap-0.5 py-2 text-xs font-medium',
+                  active ? 'text-[var(--ink)]' : 'text-[var(--muted)]',
                 )}
               >
-                <span className="relative inline-flex items-center justify-center">
-                  <Icon size={18} />
-                  {badgeCount > 0 && (
-                    <span className="gn-meta absolute -top-1.5 -right-3.5 min-w-[18px] rounded-full bg-[var(--vermilion)] px-1 text-center leading-[16px] font-semibold text-[var(--surface)] tabular-nums">
-                      {badgeCount > 99 ? '99+' : badgeCount}
-                    </span>
-                  )}
-                </span>
-                <span className={cn('gn-meta', active ? 'font-semibold' : 'font-medium')}>
-                  {tab.label}
-                </span>
+                <Icon className="h-5 w-5" />
+                <span>{tab.label}</span>
               </button>
             )
           })}
         </div>
       </nav>
-
-      <MobileQuickCaptureSheet
-        open={captureOpen}
-        initialMode={captureMode}
-        clusters={effectiveClusters}
-        defaultClusterId={activeCluster.id}
-        onClose={() => setCaptureOpen(false)}
-        onSubmitSource={handleCaptureSource}
-        onSubmitPrediction={handleCapturePrediction}
-      />
-
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="animate-toast-in gn-caption fixed bottom-24 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-4 py-2 font-medium text-[var(--ink)] shadow-[var(--shadow-popover)]"
-        >
-          <Check size={14} className="shrink-0 text-[var(--pine)]" />
-          <span className="truncate">{toast}</span>
-        </div>
-      )}
     </div>
   )
 }

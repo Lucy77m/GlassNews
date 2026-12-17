@@ -129,7 +129,7 @@ function buildResponseFromCapacitor(res: HttpResponse, finalUrl: string, maxByte
   }
   const bodyStr = encodeBodyToString(res.data)
   if (utf8ByteLength(bodyStr) > maxBytes) {
-    throw new Error(`响应内容超过 ${Math.round(maxBytes / (1024 * 1024))} MB 限制`)
+    throw new Error(`Response body exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit`)
   }
   const status = typeof res.status === 'number' && res.status >= 100 && res.status <= 599 ? res.status : 500
   const response = new Response(status === 204 || status === 304 ? null : bodyStr, {
@@ -142,15 +142,15 @@ function buildResponseFromCapacitor(res: HttpResponse, finalUrl: string, maxByte
 
 async function runWithTimeout<T>(promise: Promise<T>, timeoutMs: number, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) {
-    throw new Error('请求已取消')
+    throw new Error('Request aborted')
   }
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error(`请求超时 (${timeoutMs}ms)`))
+      reject(new Error(`Request timed out (${timeoutMs}ms)`))
     }, timeoutMs)
     const onAbort = () => {
       clearTimeout(timer)
-      reject(new Error('请求已取消'))
+      reject(new Error('Request aborted'))
     }
     signal?.addEventListener('abort', onAbort, { once: true })
     promise.then(
@@ -195,7 +195,7 @@ export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
       let hops = 0
       while (true) {
         if (init?.signal?.aborted) {
-          throw new Error('请求已取消')
+          throw new Error('Request aborted')
         }
         const httpOpts: HttpOptions = {
           url: currentUrl.toString(),
@@ -214,7 +214,7 @@ export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
             return buildResponseFromCapacitor(res, currentUrl.toString(), maxBytes)
           }
           if (hops >= maxRedirects) {
-            throw new Error(`重定向超过 ${maxRedirects} 跳限制`)
+            throw new Error(`Exceeded max redirect limit (${maxRedirects} hops)`)
           }
           currentUrl = assertSafePublicUrl(new URL(location, currentUrl).toString(), {
             requireHttps: options.requireHttps,
@@ -247,7 +247,7 @@ export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
       })
     }
 
-    throw new Error('当前为静态浏览器预览环境，请在 Android 客户端或 dev 模式中联网刷新。')
+    throw new Error('Static browser preview cannot fetch remote feeds directly. Run in Android App or pnpm dev:mobile.')
   }
 }
 

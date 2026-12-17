@@ -1,4 +1,15 @@
+import { Capacitor } from '@capacitor/core'
 import { createBrowserPlatformAdapter, setPlatformAdapter } from '@/platform'
+import { getPaperPalette, getPaperTheme } from '@/styles/palette'
+import { htmlLangForLocale } from '@/i18n'
+import { syncMobileStatusBar } from '@/mobile/native/device-bridge'
+import type { MobileSettings } from '@/mobile/storage'
+
+export type MobileRuntimeKind = 'capacitor-android' | 'mobile-web'
+
+export function getMobileRuntimeKind(): MobileRuntimeKind {
+  return Capacitor.isNativePlatform() ? 'capacitor-android' : 'mobile-web'
+}
 
 // Initialize the isolated mobile platform adapter before any store module evaluates.
 setPlatformAdapter(
@@ -7,3 +18,27 @@ setPlatformAdapter(
     storagePrefix: 'glassnews.mobile',
   }),
 )
+
+/**
+ * Apply mobile paper theme, font scale, locale html[lang], and dark class (charcoal-ink only)
+ * to documentElement and sync Android native StatusBar.
+ */
+export function applyMobileAppearanceToDocument(settings: MobileSettings): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  const theme = getPaperTheme(settings.paperTheme)
+  const palette = getPaperPalette(settings.paperTheme)
+
+  root.dataset.paper = theme.id
+  root.lang = htmlLangForLocale(settings.locale)
+  root.classList.toggle('dark', theme.isDark)
+  root.style.setProperty('--font-scale', String(settings.fontScale))
+  root.style.setProperty('--canvas', palette.canvas)
+  root.style.setProperty('--sheet', palette.sheet)
+  root.style.setProperty('--ink', palette.ink)
+  root.style.setProperty('--muted', palette.inkMuted)
+  root.style.setProperty('--rule', palette.rule)
+  root.style.setProperty('--rule-strong', palette.ruleStrong)
+
+  void syncMobileStatusBar(theme.id)
+}

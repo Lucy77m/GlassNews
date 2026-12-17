@@ -17,7 +17,7 @@ import MobileApp from './MobileApp'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ErrorBoundary scope="移动工作台">
+    <ErrorBoundary scope="GlassNews Mobile">
       <MobileApp />
     </ErrorBoundary>
   </StrictMode>,

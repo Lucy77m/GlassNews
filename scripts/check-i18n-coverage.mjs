@@ -17,7 +17,7 @@ const CJK = /[\u4e00-\u9fff]/
 const ALLOWED_FILES = new Map([
   ['src/i18n/', 'i18n dictionary and runtime'],
   ['src/data/', 'bundled demo fixtures'],
-  ['src/mobile/', 'frozen mobile target (not part of desktop UI)'],
+  ['src/core/', 'shared runtime-agnostic backend core (extracted from electron/backend)'],
   ['src/components/liquid-glass/', 'vendored liquid-glass optics primitives'],
   ['src/lib/bilingual-synonyms.ts', 'bilingual synonym matching data'],
   ['src/contracts/rss-catalog.ts', 'RSS preset source names and endpoints'],
