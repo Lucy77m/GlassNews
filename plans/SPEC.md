@@ -1,8 +1,8 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R19）
+# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R20）
 
-> 更新日期：2026-12-17（Stage R19 · `v0.1.1` 本地开发态，**暂不发布**）
+> 更新日期：2026-12-17（Stage R20 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
-> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v18**（旧 v13/v14/v15/v16/v17 增量迁移），工作台备份维持 **v4**（兼容 v1–v4），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
+> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v19**（旧 v13/v14/v15/v16/v17/v18 增量迁移），工作台备份维持 **v4**（兼容 v1–v4），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
 ## Linux x64 验收补充（已合入主线）
 
@@ -11,7 +11,7 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 ## 目标受众与产品第一原则
 
 - **给谁看 / 给谁用**：面向中文及全球受众（中英双语 README），服务希望**零门槛免费刷全网实时热点、清爽精读事件脉络与正文、并按需借助 AI 做多角度深挖**的日常资讯读者、开发者、创作者与研究者。
-- **Zero-AI First**：零注册、零登录、零 API Key 开箱即用。不依赖任何大模型即可完成实时热点拉取、本地同题聚合、**8 档分类（含独立「AI 圈」跨板块聚合 + 独立体育 + 顶部公司/主题快捷筛选）**、三层递进式站内阅读（纯净增强 / 富媒体卡片与热搜同事件关联全文报道 / 受控单实例 `WebContentsView` 原貌网页模式）+ 外部浏览器打开原文、**应用内免 Key 免费直译（多路降级）**、`Ctrl+K` 全库 FTS 检索与关键词屏蔽/关心词置顶、今日晨报与离线精读。AI 研判、趋势推演、模拟群体访谈与 AI 精译/摘要严格是按需触发的可选增强层。
+- **Zero-AI First**：零注册、零登录、零 API Key 开箱即用。不依赖任何大模型即可完成实时热点拉取、本地同题聚合、**8 档分类（含独立「AI 圈」跨板块聚合 + 独立体育 + 顶部公司/主题快捷筛选）**、三层递进式站内阅读（纯净增强 / 富媒体卡片与热搜同事件关联全文报道 / 受控单实例 `WebContentsView` 原貌网页模式）+ 外部浏览器打开原文、**应用内免 Key 免费直译（多路降级）**、`Ctrl+K` 全库 FTS 检索与关键词屏蔽/关心词置顶、今日晨报与离线精读、**多标签精读舱（≤6 标签）与可拖拽/双击复位/折叠的 65/35 分栏、大报语音听读（系统语音开箱可用）、Zero-AI 本地证据副驾驶、信源覆盖盲点条、Spotlight 关心词轻标、24h 排名微折线、原生 `Ctrl+F` 查找（含原貌网页）、声明式无脚本网页监测源与零 Key 主题搜索源**。AI 研判、趋势推演、模拟群体访谈、AI 精译/摘要与副驾驶 BYOK/Ollama 证据绑定追问严格是按需触发的可选增强层。
 
 ## 锁定技术基线
 
@@ -20,7 +20,7 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 - **双网络模式与可选源包**：先打稳 **`纯国内直连`**（默认）开箱 100% 可用，再叠加显式切换的 **`全球全源`**（自动点亮中外温差/双语对照）。默认源以实网只读探针锁表 [tests/fixtures/sources-probe.json](../tests/fixtures/sources-probe.json) 为准，不扩默认源池；新增 4 套**默认全部关闭**的可选专业源包（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr`），任何新增源必须实网探针 100% 通过后再锁表。
 - **编辑大报、暖炭黑墨 × 物理液态玻璃**：4 套亮色矿石纸面 + 第 5 套可选出版级夜间纸面 **「暖炭黑墨（`charcoal-ink`）」**（默认仍为 `studio-white`，`followSystemDark` 默认关闭；永远严禁赛博霓虹与纯黑）、`44px` 无边框融合顶栏、双栏视图统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 仅作焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0（亮色与暖炭纸面均须成立）。
 - **MIT 协议开源保洁**：只整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 源码与登录墙违规爬虫；应用内原貌网页使用 `persist:reader-web` 独立沙箱分区。
-- **持久层**：SQLite **schema v18**（含 R17 报道版本历史、R18 溯源与传闻状态、R19 多素材选题单 `topic_dossiers` / `dossier_items` / `dossier_drafts`），工作台备份 **v4**（兼容读取 v1–v4，绝不导出凭据、Webhook URL/Token/Secret、思源 Token、离线正文、会话或图片），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
+- **持久层**：SQLite **schema v19**（含 R17 报道版本历史、R18 溯源与传闻状态、R19 多素材选题单 `topic_dossiers` / `dossier_items` / `dossier_drafts`、R20 网页监测源 `web_watch_sources` / 主题搜索源 `search_watch_feeds` / 副驾驶 `copilot_sessions` / `copilot_messages`），工作台备份 **v4**（兼容读取 v1–v4，绝不导出凭据、Webhook URL/Token/Secret、思源 Token、TTS/Search Key、离线正文、会话或图片），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
 
 ## Stage R14 新增验收样板（`v0.1.1` 开发版）
 
@@ -74,6 +74,17 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 4. **零 AI 确定性自检 + 可选证据绑定 AI**：确定性自检校验引用标号、无依据数字/日期、传闻未标注与未知时间断言；可选 BYOK/Ollama 起纲与事实核查按需触发、支持 `AbortSignal` 与 `dossierTokenBudget` 硬上限、白名单校验引用 ID 并落库 `dossier_drafts`（单测全程 Mock）。
 5. **MCP 33 Tools / 5 Resources / 4 Prompts + 性能与隔离打包**：新增 `list_dossiers` / `get_dossier_packet` / `build_creator_brief` / `save_dossier` / `export_dossier_to_vault`、`glassnews://dossiers` 与 4 个标准 MCP Prompts（`prompts/list` & `prompts/get`）；`pnpm verify:skill-sync` 通过；`benchmark:r19` 达标（`listDossiers` P95 ≤ 100ms、`buildDossierPacket` P95 ≤ 120ms、`buildCreatorBrief+citations` P95 ≤ 50ms）；R19 打包产物全部隔离输出至 `release/r19/` 并过双轮便携实窗验收。
 
+## Stage R20 新增验收样板（`v0.1.1` 开发态）
+
+在 R19 全部能力不退化的前提下，新增六条可自动化验证的能力底线（Zero-Key Default + 可插拔 BYOK/本地服务增强）：
+
+1. **Zero-Key 精读体验（默认免 Key 免费可用）**：多标签精读舱 `ReaderTabDeck`（上限 6 标签，中键/`Ctrl+Click` 新标签、`Ctrl+W` 关闭、切换同步原貌网页视图 URL）；`SplitWorkspace` 可拖拽 65/35 分栏（持久化 `appearance.splitRailPercent` 26–45、默认 35 → `minmax(0,35%)`）、双击复位、折叠态 `[data-workspace-rail]` 宽 0px 与悬浮预览；`CoverageBlindspotStrip` 五维独立信源覆盖盲点条（`primary/cn_mainstream/cn_social/tech_dev/global_media`，中性提示、无立场标签）；`spotlight-match` 纯视觉关心词轻标（不改变划词偏移）；24h 排名微折线；原生 `Ctrl+F` 查找（`ReaderFindLayer` 统一本地与 `reader-web:find-result`）。
+2. **多引擎大报语音听读**：`tts-service` 支持 `local-tts`（仅 loopback，显式 `allowLanLocalTts` 才放行私网，`redirect:'error'`，15s / 15 MB）、`openai-tts`（公网 https）、`edge-online`（默认关闭、纯 TS 客户端、失败明确降级）与系统 Web Speech 声线匹配；`broadsheet-audio` 统一调度逐段高亮、队列连播、0.8x–2.0x、跨视图不中断、无系统声线诚实提示；Key 仅存 `safeStorage` `tts-api-key:<scope>`。
+3. **双层级本地情报副驾驶**：默认 Zero-AI `askLocalLibrary` 聚合 FTS5 搜索索引、报道版本、溯源与传闻状态、划词摘录并输出 `[S1]..[Sn]` 可回溯引用与时间诚实提示；可选 BYOK/Ollama `copilot-runner` 按需触发、严格锚定本地证据、`copilotTokenBudget`（默认 6000）硬预算、引用 ID 白名单、支持 `AbortSignal`、异常终态 `failed`/`aborted` 落库；`copilot_sessions` / `copilot_messages` 经 v19 幂等迁移并启动自愈残留 `running`。
+4. **第三数据源（网页监测 + 主题搜索源）**：网页监测源（`web_watch_sources`）由纯 TS `selector-infer`（1 点推导 + 可选第 2 点 LCA 校准 + 覆盖率 + 配方校验）生成 CSS Selector，主进程 `linkedom` 静态解析 HTML，剥离 `script/iframe/object/embed/form/meta-refresh`、`on*` 与 `javascript:`，零 JS 执行面、不读取 `persist:reader-web` Cookie，SSRF 护栏 + `redirect:'manual'` ≤3 跳 + ≤2 MB / ≤8s，仅 `dateSelector` 解析出合法日期才写 `source-published` 否则 `unknown`；主题搜索源（`search_watch_feeds`）内置零 Key `bing-news-rss` / `google-news-rss` / `custom-rss-template`（含 `{query}` 且过 SSRF），可选 BYOK `tavily` / `brave` / `custom-search-api` 默认关闭、强制 `https://` 公网、Key 仅存 `safeStorage` `search-api-key:<provider>`、单日配额硬上限按自然日复位；启用中的两类源并入 `syncBackendAll` 与存储保护。
+5. **持久层 v19、凭据隔离与设置兼容**：SQLite v13–v18 幂等迁移至 v19；Backup 保持 v4 并以可选 `data.r20` 向后兼容，导出剥离全部 TTS/Search Key 状态并清洗文本、导入将残留 `running` 归一化为 `aborted`；`tts-api-key:` / `search-api-key:` 纳入 `isProtectedVaultKey()`、脱敏规则与备份剥离；新增设置全部为带默认值的可选字段（`appearance.splitRailPercent`、`reading.spotlightKeywords`、`reading.tts`、`sources.searchProviders`、`byok.copilotTokenBudget`、`shortcuts.keymap`）。
+6. **MCP 38 Tools / 6 Resources / 5 Prompts + 性能与隔离打包**：新增只读 `ask_local_library` / `get_topic_coverage` / `list_web_watches` / `list_search_watches`、写门控 `save_search_watch`（受 `agentApi.allowWrites` 门控、拒绝任何 Key 字段与私网/回环/元数据 URL）、Resource `glassnews://watches`、Prompt `blindspot_analysis`；`pnpm verify:skill-sync` 通过；`benchmark:r20` 达标（`askLocalLibrary` P95 ≤ 120ms、`getTopicCoverage` P95 ≤ 15ms、`inferWebWatchSelectors` P95 ≤ 30ms，且 R18/R19 八项零回归）；`e2e/r20-experience-and-watches.spec.ts` 覆盖多标签/分栏/听读/副驾驶/盲点条/监测源/搜索源；R20 产物全部隔离输出至 `release/r20/` 并过打包态与双轮便携实窗（SQLite 19）。
+
 ## 核心验收样板（零配置桌面闭环）
 
 在完全不配置 API Key、不手动填写 RSS 地址的前提下，冷启动桌面端自动从「纯国内直连」默认公开源拉取实时热点并落盘本地 SQLite，完整跑通：
@@ -96,14 +107,16 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 8. **禁止 R14 越界与本末倒置**：单源代理切换严禁对 HTTP 4xx/5xx 或空解析结果重试换通路，严禁改写用户已保存路由设置；双语翻译严禁放宽 `persist:reader-web` 沙箱、严禁 `innerHTML` 注入译文、严禁默认走付费 AI；Agent/MCP 严禁默认开启回环服务、严禁监听 `0.0.0.0`、严禁把 Token/密钥/Cookie 写进 `settings.json`、日志、备份 v4 或工具输出；严禁在 Stage R14 执行 `git push` / `git tag` / Release 发布，严禁写入本机私密路径，严禁改动未跟踪文件 `docs/assets/social-preview.miora`。
 9. **R15 安全与范围红线**：Webhook URL/Token/Secret/Auth Header 仅存 `safeStorage`（`webhook-secret:<channelId>`），绝不写 `settings.json`、SQLite、备份 v4、日志或 MCP 输出；`listCredentialSummaries()` 跳过 `local-agent-token` 与 `webhook-secret:*`，`clearAllCredentials()` 不误删二者；Webhook URL 仅允许 `https://` 与显式本机 loopback，硬拒绝 `file:`/`javascript:`/`data:`/`169.254.169.254`/`0.0.0.0` 等；`send_webhook_digest` 禁止任意 URL 且受 `agentApi.allowWebhookPush`（默认 `false`）门控；可选源包默认全关且先实网探针后锁表；R16 只扩展桌面回访、长期趋势与个人主线。协作、移动端重启和云同步继续冻结。
 10. **R17 时间、差异与头版红线**：严禁将榜单/排行类来源的采集时刻伪装为来源发布时间；未知时间不得显示“报道于”；严禁把转载通稿或跨型号/年份/地区的相似数字当作确认或可核对变化；严禁 AI 参与头版排序、变化判定或证据生成；首屏最多五条且同一事件不得重复占位，不足不凑数；严禁只从渲染层已加载列表选取头版；部分失败/离线/无缓存必须如实标注覆盖与空态；独立真实样本、真人体验与竞品对照未实测时必须标记 `NOT_RUN`。
+11. **R20 体验与第三数据源红线**：多标签精读舱、65/35 分栏拖拽/折叠、大报语音听读（系统语音）、Zero-AI 本地证据副驾驶、覆盖盲点条、Spotlight 关心词轻标、排名微折线、原生查找、网页监测源与零 Key 主题搜索源一律严禁绑定任何付费或 BYOK Key；网页监测零 JS 执行、不得读取 `persist:reader-web` Cookie、不得借 `dateSelector` 伪造发布时间；`tts-api-key:*` / `search-api-key:*` 仅存 `safeStorage`（`credentials.enc`），绝不写入 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出；副驾驶默认本地证据合成，BYOK 仅按需触发且必须硬 Token 预算与引用白名单；`save_search_watch` 禁止传入任何 Key 字段与私网 URL；新增 `[data-glass-host]` 严格为 0（总 ≤ 8），`ArticleReaderPane.tsx` 不得超 500 行，`electron/main.ts` 保持 0 增长。
 
 ## 验收底线（v0.1.1 开发态）
 
-- **静态与单测**：`pnpm typecheck`、`pnpm test`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm verify:r17`、`pnpm build` 全绿；新增行为必须有自动化回归。
+- **静态与单测**：`pnpm typecheck`、`pnpm test`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm verify:r17`、`pnpm verify:r18`、`pnpm verify:r19`、`pnpm verify:r20`、`pnpm build` 全绿；新增行为必须有自动化回归。
 - **R17 数据质量**：`pnpm benchmark:r17` 达到头版 P95 ≤ 150ms、差异 P95 ≤ 100ms、回访 P95 ≤ 150ms、30 天趋势 P95 ≤ 300ms；独立真实新闻验证集与真人对照在未执行时保持 `NOT_RUN`。
+- **R20 体验与数据源**：`pnpm benchmark:r20` 达标（`askLocalLibrary` P95 ≤ 120ms、`getTopicCoverage` P95 ≤ 15ms、`inferWebWatchSelectors` P95 ≤ 30ms，且 R18/R19 八项预算零回归）；`e2e/r20-experience-and-watches.spec.ts` 通过（多标签/分栏拖拽与复位/听读条/本地证据副驾驶/盲点条/网页监测配方导入与保存/搜索追踪写入 SQLite v19/`[data-glass-host] ≤ 8`）。
 - **桌面实窗**：`verify:desktop`（含亮色与暖炭纸面光学抽检）、`verify:r7`、`verify:r9`、`verify:r10`、`verify:r11` 顺序通过（实窗脚本不得并发），双纸面双尺寸五视图+推演活跃宿主 `≤ 8`、稳定后静止与非玻璃区移鼠绘制 = 0、无控制台/页面错误与横向溢出。
 - **信源**：`pnpm probe:sources --json` 实网只读通过（含 4 套可选源包）；调整默认源或新增源包必须先探针后锁表。
 - **代码健康**：`react-doctor@0.9.23` 活跃桌面端 0 错误；非错误风格告警不阻塞 `v0.1.1-dev`（转入后续跟踪）。
-- **持久层 / 打包**：SQLite v18（v13/v14/v15/v16/v17 幂等迁移）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出产物至 `release/r19/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable`（SQLite 18）通过；`pnpm verify:skill-sync` 通过、`GLASSNEWS_SKILL_OUTPUT_DIR=release/r19 pnpm package:skill` 产出 `release/r19/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release/r19` 未知许可证 0。
+- **持久层 / 打包**：SQLite v19（v13–v18 幂等迁移）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出产物至 `release/r20/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable`（SQLite 19）通过；`pnpm verify:skill-sync` 通过、`GLASSNEWS_SKILL_OUTPUT_DIR=release/r20 pnpm package:skill` 产出 `release/r20/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release/r20` 未知许可证 0。
 - **仓库卫生**：全仓 Markdown 相对链接 0 死链；`plans/` 顶层严格 2 份；`sweep-workbench.ps1` 0 告警；`git diff -- src/mobile/` 为空；不推远端、不建 Tag、不发布 Release、不在本机执行系统级 NSIS 安装；未跟踪文件 `docs/assets/social-preview.miora` 保持原样。
-- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址。
+- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址；任何零 Key 精读/听读/本地证据副驾驶/覆盖盲点/网页监测/零 Key 搜索源必须填写付费 Key 才可用；`tts-api-key:*` 或 `search-api-key:*` 出现在 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出中；网页监测执行目标网页脚本、读取原貌网页 Cookie、绕过 SSRF/大小/超时护栏或伪造来源发布时间。
