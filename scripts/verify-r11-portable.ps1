@@ -13,7 +13,7 @@ const integrity=db.prepare('PRAGMA integrity_check').get().integrity_check
 const item=db.prepare('SELECT id FROM sources ORDER BY rowid LIMIT 1').get()?.id
 const retained=!process.argv[3]||!!db.prepare('SELECT id FROM sources WHERE id=?').get(process.argv[3])
 db.close()
-if(version!=='18'||!count||!retained||integrity!=='ok')process.exit(1)
+if(version!=='19'||!count||!retained||integrity!=='ok')process.exit(1)
 console.log(JSON.stringify({version,count,integrity,item,retained}))
 '@
 $checkFile = Join-Path $dir 'portable-check.cjs'

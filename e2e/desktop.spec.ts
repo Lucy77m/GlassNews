@@ -3,7 +3,7 @@ import {copyFileSync,readFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
-test('desktop bridge, v18, capture, immediate search and relaunch',async()=>{
+test('desktop bridge, v19, capture, immediate search and relaunch',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'gn-r11-e2e-'))
   const executablePath=process.env.GLASSNEWS_TEST_EXE
   if(executablePath) copyFileSync('artifacts/e2e/fixture-v12.sqlite',join(dir,'glassnews.db'))
@@ -17,7 +17,7 @@ test('desktop bridge, v18, capture, immediate search and relaunch',async()=>{
         expect(await app.evaluate(({app})=>app.getPath('userData'))).toBe(dir)
         const page=await app.firstWindow()
         await expect(page.getByRole('navigation',{name:'核心视图'})).toBeVisible({timeout:20000})
-        expect(await page.evaluate(async()=> (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(18)
+        expect(await page.evaluate(async()=> (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(19)
         if(first && executablePath){
           const article = await page.evaluate(()=>window.glassNewsDesktop.backendReadArticle({url:'https://example.org/r11-fixture'}))
           expect(article.plainText).toBe('R11 离线正文')

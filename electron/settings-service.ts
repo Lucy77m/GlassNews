@@ -10,13 +10,95 @@ import type { WebhookSecretPayload } from '../src/contracts/automation'
 
 export const WEBHOOK_SECRET_PREFIX = 'webhook-secret:'
 export const SIYUAN_TOKEN_KEY = 'siyuan-api-token'
+/** R20：大报听读可选 API Key（`local` / `cloud`），与模型凭据隔离。 */
+export const TTS_API_KEY_PREFIX = 'tts-api-key:'
+/** R20：搜索源可选 BYOK API Key（`<provider>`），与模型凭据隔离。 */
+export const SEARCH_API_KEY_PREFIX = 'search-api-key:'
+export const TTS_KEY_SCOPES = ['local', 'cloud'] as const
+export const SEARCH_KEY_PROVIDERS = ['tavily', 'brave', 'deepseek-web', 'custom-search-api'] as const
+export type TtsKeyScopeId = (typeof TTS_KEY_SCOPES)[number]
+export type SearchKeyProviderId = (typeof SEARCH_KEY_PROVIDERS)[number]
 
-function isProtectedVaultKey(providerId: string): boolean {
+export function isProtectedVaultKey(providerId: string): boolean {
   return (
     providerId === 'local-agent-token' ||
     providerId === SIYUAN_TOKEN_KEY ||
-    providerId.startsWith(WEBHOOK_SECRET_PREFIX)
+    providerId.startsWith(WEBHOOK_SECRET_PREFIX) ||
+    providerId.startsWith(TTS_API_KEY_PREFIX) ||
+    providerId.startsWith(SEARCH_API_KEY_PREFIX)
   )
+}
+
+function saveScopedSecret(
+  vaultKey: string,
+  rawKey: string,
+  label: string,
+): { ok: true; masked: string } | { ok: false; error: string } {
+  const clean = String(rawKey ?? '').trim()
+  if (!clean) return { ok: false, error: `请输入有效的${label}` }
+  if (clean.length > 512) return { ok: false, error: `${label}长度超出限制` }
+  if (!hasSecureStorage()) {
+    return {
+      ok: false,
+      error: process.platform === 'linux'
+        ? '请先启用并解锁系统密钥环（Secret Service 或 KWallet），再保存密钥。'
+        : '当前系统暂不支持钥匙串加密存储',
+    }
+  }
+  const vault = readVault()
+  if (!vault) {
+    return { ok: false, error: '无法解锁已有密钥库，请检查系统钥匙串后重试。原文件未修改。' }
+  }
+  const masked = maskApiKey(clean)
+  vault.entries[vaultKey] = {
+    secret: clean,
+    masked,
+    updatedAt: new Date().toISOString(),
+  }
+  try {
+    writeVault(vault)
+  } catch {
+    return { ok: false, error: '密钥加密或写入失败，请检查系统钥匙串和数据目录。' }
+  }
+  return { ok: true, masked }
+}
+
+export function readTtsApiKey(scope: TtsKeyScopeId): string | null {
+  if (!(TTS_KEY_SCOPES as readonly string[]).includes(scope)) return null
+  return readDecryptedCredential(`${TTS_API_KEY_PREFIX}${scope}`)
+}
+
+export function saveTtsApiKey(
+  scope: TtsKeyScopeId,
+  rawKey: string,
+): { ok: true; masked: string } | { ok: false; error: string } {
+  if (!(TTS_KEY_SCOPES as readonly string[]).includes(scope)) return { ok: false, error: '无效的听读密钥作用域' }
+  return saveScopedSecret(`${TTS_API_KEY_PREFIX}${scope}`, rawKey, '听读 API Key')
+}
+
+export function deleteTtsApiKey(scope: TtsKeyScopeId): { ok: boolean } {
+  if (!(TTS_KEY_SCOPES as readonly string[]).includes(scope)) return { ok: false }
+  return deleteCredential(`${TTS_API_KEY_PREFIX}${scope}`)
+}
+
+export function readSearchApiKey(provider: SearchKeyProviderId): string | null {
+  if (!(SEARCH_KEY_PROVIDERS as readonly string[]).includes(provider)) return null
+  return readDecryptedCredential(`${SEARCH_API_KEY_PREFIX}${provider}`)
+}
+
+export function saveSearchApiKey(
+  provider: SearchKeyProviderId,
+  rawKey: string,
+): { ok: true; masked: string } | { ok: false; error: string } {
+  if (!(SEARCH_KEY_PROVIDERS as readonly string[]).includes(provider)) {
+    return { ok: false, error: '无效的搜索提供方' }
+  }
+  return saveScopedSecret(`${SEARCH_API_KEY_PREFIX}${provider}`, rawKey, '搜索 API Key')
+}
+
+export function deleteSearchApiKey(provider: SearchKeyProviderId): { ok: boolean } {
+  if (!(SEARCH_KEY_PROVIDERS as readonly string[]).includes(provider)) return { ok: false }
+  return deleteCredential(`${SEARCH_API_KEY_PREFIX}${provider}`)
 }
 
 export function readSiyuanToken(): string | null {

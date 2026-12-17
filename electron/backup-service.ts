@@ -370,10 +370,96 @@ export interface BackupDossiersBlock {
   dossierDrafts: BackupDossierDraftRow[]
 }
 
+export interface BackupWebWatchSourceRow {
+  id: string
+  name: string
+  page_url: string
+  item_selector: string
+  title_selector: string
+  link_selector: string
+  summary_selector: string
+  date_selector: string
+  category: string
+  region: string
+  enabled: number
+  last_synced_at: string | null
+  last_success_at: string | null
+  last_error: string | null
+  consecutive_failures: number
+  cooldown_until: string | null
+  item_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupSearchWatchFeedRow {
+  id: string
+  name: string
+  query: string
+  exclude_terms_json: string
+  provider: string
+  custom_template_url: string
+  language: string
+  freshness_days: number
+  category: string
+  region: string
+  enabled: number
+  daily_quota_limit: number
+  daily_requests_used: number
+  quota_date: string
+  last_synced_at: string | null
+  last_success_at: string | null
+  last_error: string | null
+  consecutive_failures: number
+  cooldown_until: string | null
+  item_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupCopilotSessionRow {
+  id: string
+  title: string
+  scope_kind: string
+  scope_entity_id: string | null
+  scope_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupCopilotMessageRow {
+  id: string
+  session_id: string
+  role: string
+  mode: string
+  content: string
+  citations_json: string
+  provider_id: string
+  model: string
+  status: string
+  token_budget: number
+  tokens_used: number
+  usage_estimated: number
+  error_code: string | null
+  error_message: string | null
+  created_at: string
+}
+
+export interface BackupR20Block {
+  webWatchSources: BackupWebWatchSourceRow[]
+  searchWatchFeeds: BackupSearchWatchFeedRow[]
+  copilotSessions: BackupCopilotSessionRow[]
+  copilotMessages: BackupCopilotMessageRow[]
+}
+
 export interface GlassNewsBackupV4 extends Omit<GlassNewsBackupV3,'schemaVersion'|'data'> {
   schemaVersion: 4
   manifest: ReturnType<typeof inventory>
-  data: GlassNewsBackupV3['data'] & { evidence?: Evidence; dossiers?: BackupDossiersBlock }
+  data: GlassNewsBackupV3['data'] & {
+    evidence?: Evidence
+    dossiers?: BackupDossiersBlock
+    r20?: BackupR20Block
+  }
 }
 
 export interface BackupCounts {
@@ -465,6 +551,20 @@ export function stripSecretsDeep<T>(value: T): T {
         out[key] = sanitizeVaultForBackup(val)
         continue
       }
+      if (key === 'tts' && isPlainObject(val)) {
+        const cleanTts = stripSecretsDeep(val) as Record<string, unknown>
+        delete cleanTts.apiKey
+        cleanTts.hasLocalKeyConfigured = false
+        cleanTts.hasCloudKeyConfigured = false
+        out[key] = cleanTts
+        continue
+      }
+      if (key === 'searchProviders' && isPlainObject(val)) {
+        const cleanProviders = stripSecretsDeep(val) as Record<string, unknown>
+        delete cleanProviders.apiKey
+        out[key] = cleanProviders
+        continue
+      }
       out[key] = stripSecretsDeep(val)
     }
     return out as T
@@ -523,6 +623,109 @@ function summarizeBackupCounts(backup: GlassNewsBackupV4): BackupCounts {
     hasSettings: backup.data.settings !== null,
     hasWorkspace: backup.data.workspace !== null,
   }
+}
+
+function exportR20Block(db: DatabaseSync): BackupR20Block | undefined {
+  const hasTable = (name: string) =>
+    Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name))
+  if (!hasTable('web_watch_sources') || !hasTable('search_watch_feeds')) return undefined
+  const webWatchSources = safeQueryAll(
+    db,
+    `SELECT id, name, page_url, item_selector, title_selector, link_selector, summary_selector,
+            date_selector, category, region, enabled, last_synced_at, last_success_at, last_error,
+            consecutive_failures, cooldown_until, item_count, created_at, updated_at
+     FROM web_watch_sources ORDER BY updated_at DESC`,
+  ).map((row): BackupWebWatchSourceRow => ({
+    id: String(row.id ?? ''),
+    name: redactNullableSecretText(String(row.name ?? '')) ?? '',
+    page_url: sanitizeBackupUrl(String(row.page_url ?? '')),
+    item_selector: String(row.item_selector ?? ''),
+    title_selector: String(row.title_selector ?? ''),
+    link_selector: String(row.link_selector ?? ''),
+    summary_selector: String(row.summary_selector ?? ''),
+    date_selector: String(row.date_selector ?? ''),
+    category: String(row.category ?? 'hot'),
+    region: String(row.region ?? 'cn'),
+    enabled: Number(row.enabled ?? 1) ? 1 : 0,
+    last_synced_at: row.last_synced_at == null ? null : String(row.last_synced_at),
+    last_success_at: row.last_success_at == null ? null : String(row.last_success_at),
+    last_error: row.last_error == null ? null : redactNullableSecretText(String(row.last_error)),
+    consecutive_failures: Number(row.consecutive_failures ?? 0),
+    cooldown_until: row.cooldown_until == null ? null : String(row.cooldown_until),
+    item_count: Number(row.item_count ?? 0),
+    created_at: String(row.created_at ?? ''),
+    updated_at: String(row.updated_at ?? ''),
+  }))
+  const searchWatchFeeds = safeQueryAll(
+    db,
+    `SELECT id, name, query, exclude_terms_json, provider, custom_template_url, language,
+            freshness_days, category, region, enabled, daily_quota_limit, daily_requests_used,
+            quota_date, last_synced_at, last_success_at, last_error, consecutive_failures,
+            cooldown_until, item_count, created_at, updated_at
+     FROM search_watch_feeds ORDER BY updated_at DESC`,
+  ).map((row): BackupSearchWatchFeedRow => ({
+    id: String(row.id ?? ''),
+    name: redactNullableSecretText(String(row.name ?? '')) ?? '',
+    query: redactNullableSecretText(String(row.query ?? '')) ?? '',
+    exclude_terms_json: String(row.exclude_terms_json ?? '[]'),
+    provider: String(row.provider ?? 'bing-news-rss'),
+    custom_template_url: sanitizeBackupUrl(String(row.custom_template_url ?? '')),
+    language: String(row.language ?? 'zh-CN'),
+    freshness_days: Number(row.freshness_days ?? 7),
+    category: String(row.category ?? 'hot'),
+    region: String(row.region ?? 'cn'),
+    enabled: Number(row.enabled ?? 1) ? 1 : 0,
+    daily_quota_limit: Number(row.daily_quota_limit ?? 20),
+    daily_requests_used: Number(row.daily_requests_used ?? 0),
+    quota_date: String(row.quota_date ?? ''),
+    last_synced_at: row.last_synced_at == null ? null : String(row.last_synced_at),
+    last_success_at: row.last_success_at == null ? null : String(row.last_success_at),
+    last_error: row.last_error == null ? null : redactNullableSecretText(String(row.last_error)),
+    consecutive_failures: Number(row.consecutive_failures ?? 0),
+    cooldown_until: row.cooldown_until == null ? null : String(row.cooldown_until),
+    item_count: Number(row.item_count ?? 0),
+    created_at: String(row.created_at ?? ''),
+    updated_at: String(row.updated_at ?? ''),
+  }))
+  const copilotSessions = hasTable('copilot_sessions')
+    ? safeQueryAll(
+        db,
+        'SELECT id, title, scope_kind, scope_entity_id, scope_url, created_at, updated_at FROM copilot_sessions ORDER BY updated_at DESC',
+      ).map((row): BackupCopilotSessionRow => ({
+        id: String(row.id ?? ''),
+        title: redactNullableSecretText(String(row.title ?? '')) ?? '',
+        scope_kind: String(row.scope_kind ?? 'query'),
+        scope_entity_id: row.scope_entity_id == null ? null : String(row.scope_entity_id),
+        scope_url: row.scope_url == null ? null : sanitizeBackupUrl(String(row.scope_url)),
+        created_at: String(row.created_at ?? ''),
+        updated_at: String(row.updated_at ?? ''),
+      }))
+    : []
+  const copilotMessages = hasTable('copilot_messages')
+    ? safeQueryAll(
+        db,
+        `SELECT id, session_id, role, mode, content, citations_json, provider_id, model, status,
+                token_budget, tokens_used, usage_estimated, error_code, error_message, created_at
+         FROM copilot_messages ORDER BY created_at ASC`,
+      ).map((row): BackupCopilotMessageRow => ({
+        id: String(row.id ?? ''),
+        session_id: String(row.session_id ?? ''),
+        role: String(row.role ?? 'assistant'),
+        mode: String(row.mode ?? 'local_evidence'),
+        content: redactNullableSecretText(String(row.content ?? '')) ?? '',
+        citations_json: redactNullableSecretText(String(row.citations_json ?? '[]')) ?? '[]',
+        provider_id: String(row.provider_id ?? ''),
+        model: String(row.model ?? ''),
+        status: String(row.status ?? 'completed'),
+        token_budget: Number(row.token_budget ?? 0),
+        tokens_used: Number(row.tokens_used ?? 0),
+        usage_estimated: Number(row.usage_estimated ?? 0) ? 1 : 0,
+        error_code: row.error_code == null ? null : String(row.error_code),
+        error_message: row.error_message == null ? null : redactNullableSecretText(String(row.error_message)),
+        created_at: String(row.created_at ?? ''),
+      }))
+    : []
+  return { webWatchSources, searchWatchFeeds, copilotSessions, copilotMessages }
 }
 
 export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV4 {
@@ -767,6 +970,8 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     dossiers = { topicDossiers, dossierItems, dossierDrafts }
   }
 
+  const r20 = exportR20Block(db)
+
   const output: GlassNewsBackupV4 = {
     manifest: {},
     format: BACKUP_FORMAT,
@@ -789,6 +994,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       swarmInterviews,
       evidence: stripSecretsDeep(exportEvidence(db,sanitizeBackupUrl)),
       ...(dossiers ? { dossiers } : {}),
+      ...(r20 ? { r20 } : {}),
     },
   }
   output.manifest = inventory(output.data)
@@ -1224,6 +1430,121 @@ export function validateBackupPayload(
     dossiers = { topicDossiers, dossierItems, dossierDrafts }
   }
 
+  let r20: BackupR20Block | undefined
+  if (data.r20 !== undefined) {
+    if (!isPlainObject(data.r20)) {
+      return { ok: false, error: '备份中的 r20 字段格式无效' }
+    }
+    const rawR20 = data.r20
+    if (
+      !Array.isArray(rawR20.webWatchSources) ||
+      !Array.isArray(rawR20.searchWatchFeeds) ||
+      !Array.isArray(rawR20.copilotSessions) ||
+      !Array.isArray(rawR20.copilotMessages)
+    ) {
+      return { ok: false, error: '备份中的 r20 缺少必要数组字段' }
+    }
+    const webWatchSources: BackupWebWatchSourceRow[] = []
+    for (const row of rawR20.webWatchSources as unknown[]) {
+      if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.name !== 'string' || typeof row.page_url !== 'string') {
+        return { ok: false, error: '备份中的 webWatchSources 记录字段不完整' }
+      }
+      webWatchSources.push({
+        id: row.id,
+        name: redactNullableSecretText(row.name) ?? '',
+        page_url: sanitizeBackupUrl(row.page_url),
+        item_selector: typeof row.item_selector === 'string' ? row.item_selector : '',
+        title_selector: typeof row.title_selector === 'string' ? row.title_selector : '',
+        link_selector: typeof row.link_selector === 'string' ? row.link_selector : '',
+        summary_selector: typeof row.summary_selector === 'string' ? row.summary_selector : '',
+        date_selector: typeof row.date_selector === 'string' ? row.date_selector : '',
+        category: typeof row.category === 'string' ? row.category : 'hot',
+        region: typeof row.region === 'string' ? row.region : 'cn',
+        enabled: row.enabled === 0 || row.enabled === false ? 0 : 1,
+        last_synced_at: typeof row.last_synced_at === 'string' ? row.last_synced_at : null,
+        last_success_at: typeof row.last_success_at === 'string' ? row.last_success_at : null,
+        last_error: typeof row.last_error === 'string' ? redactNullableSecretText(row.last_error) : null,
+        consecutive_failures: Number(row.consecutive_failures ?? 0) || 0,
+        cooldown_until: typeof row.cooldown_until === 'string' ? row.cooldown_until : null,
+        item_count: Number(row.item_count ?? 0) || 0,
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+    const searchWatchFeeds: BackupSearchWatchFeedRow[] = []
+    for (const row of rawR20.searchWatchFeeds as unknown[]) {
+      if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.name !== 'string' || typeof row.query !== 'string') {
+        return { ok: false, error: '备份中的 searchWatchFeeds 记录字段不完整' }
+      }
+      searchWatchFeeds.push({
+        id: row.id,
+        name: redactNullableSecretText(row.name) ?? '',
+        query: redactNullableSecretText(row.query) ?? '',
+        exclude_terms_json: typeof row.exclude_terms_json === 'string' ? row.exclude_terms_json : '[]',
+        provider: typeof row.provider === 'string' ? row.provider : 'bing-news-rss',
+        custom_template_url: typeof row.custom_template_url === 'string' ? sanitizeBackupUrl(row.custom_template_url) : '',
+        language: typeof row.language === 'string' ? row.language : 'zh-CN',
+        freshness_days: Number(row.freshness_days ?? 7) || 7,
+        category: typeof row.category === 'string' ? row.category : 'hot',
+        region: typeof row.region === 'string' ? row.region : 'cn',
+        enabled: row.enabled === 0 || row.enabled === false ? 0 : 1,
+        daily_quota_limit: Number(row.daily_quota_limit ?? 20) || 20,
+        daily_requests_used: Number(row.daily_requests_used ?? 0) || 0,
+        quota_date: typeof row.quota_date === 'string' ? row.quota_date : '',
+        last_synced_at: typeof row.last_synced_at === 'string' ? row.last_synced_at : null,
+        last_success_at: typeof row.last_success_at === 'string' ? row.last_success_at : null,
+        last_error: typeof row.last_error === 'string' ? redactNullableSecretText(row.last_error) : null,
+        consecutive_failures: Number(row.consecutive_failures ?? 0) || 0,
+        cooldown_until: typeof row.cooldown_until === 'string' ? row.cooldown_until : null,
+        item_count: Number(row.item_count ?? 0) || 0,
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+    const copilotSessions: BackupCopilotSessionRow[] = []
+    for (const row of rawR20.copilotSessions as unknown[]) {
+      if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.title !== 'string') {
+        return { ok: false, error: '备份中的 copilotSessions 记录字段不完整' }
+      }
+      copilotSessions.push({
+        id: row.id,
+        title: redactNullableSecretText(row.title) ?? '',
+        scope_kind: typeof row.scope_kind === 'string' ? row.scope_kind : 'query',
+        scope_entity_id: typeof row.scope_entity_id === 'string' ? row.scope_entity_id : null,
+        scope_url: typeof row.scope_url === 'string' ? sanitizeBackupUrl(row.scope_url) : null,
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+    const copilotMessages: BackupCopilotMessageRow[] = []
+    for (const row of rawR20.copilotMessages as unknown[]) {
+      if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.session_id !== 'string') {
+        return { ok: false, error: '备份中的 copilotMessages 记录字段不完整' }
+      }
+      const rawStatus = typeof row.status === 'string' ? row.status : 'completed'
+      // 导入时残留 running 一律归一化为 aborted，避免导入后永远显示“生成中”。
+      const safeStatus = rawStatus === 'running' ? 'aborted' : rawStatus
+      copilotMessages.push({
+        id: row.id,
+        session_id: row.session_id,
+        role: typeof row.role === 'string' ? row.role : 'assistant',
+        mode: typeof row.mode === 'string' ? row.mode : 'local_evidence',
+        content: typeof row.content === 'string' ? (redactNullableSecretText(row.content) ?? '') : '',
+        citations_json: typeof row.citations_json === 'string' ? (redactNullableSecretText(row.citations_json) ?? '[]') : '[]',
+        provider_id: typeof row.provider_id === 'string' ? row.provider_id : '',
+        model: typeof row.model === 'string' ? row.model : '',
+        status: safeStatus,
+        token_budget: Number(row.token_budget ?? 0) || 0,
+        tokens_used: Number(row.tokens_used ?? 0) || 0,
+        usage_estimated: Number(row.usage_estimated ?? 0) ? 1 : 0,
+        error_code: typeof row.error_code === 'string' ? row.error_code : (safeStatus === 'aborted' && rawStatus === 'running' ? 'aborted' : null),
+        error_message: typeof row.error_message === 'string' ? redactNullableSecretText(row.error_message) : null,
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+      })
+    }
+    r20 = { webWatchSources, searchWatchFeeds, copilotSessions, copilotMessages }
+  }
+
   return {
     ok: true,
     sourceSchemaVersion,
@@ -1249,6 +1570,7 @@ export function validateBackupPayload(
         swarmInterviews,
         evidence: sourceSchemaVersion === 4 ? data.evidence as Evidence : undefined,
         ...(dossiers ? { dossiers } : {}),
+        ...(r20 ? { r20 } : {}),
       },
     },
   }
@@ -1715,6 +2037,73 @@ export function restoreFullWorkspaceBackupPayload(
             dr.started_at,
             dr.completed_at,
             dr.duration_ms,
+          )
+        }
+      }
+    }
+
+    // R20：恢复网页监测、搜索源与副驾驶会话/消息（可选块，兼容不含 r20 的旧版 v1-v4 备份）
+    if (
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'web_watch_sources'").get() &&
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_watch_feeds'").get() &&
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'copilot_sessions'").get() &&
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'copilot_messages'").get()
+    ) {
+      db.exec('DELETE FROM copilot_messages; DELETE FROM copilot_sessions; DELETE FROM search_watch_feeds; DELETE FROM web_watch_sources')
+      if (backup.data.r20) {
+        const insertWebWatch = db.prepare(
+          `INSERT OR IGNORE INTO web_watch_sources (
+            id, name, page_url, item_selector, title_selector, link_selector, summary_selector, date_selector,
+            category, region, enabled, last_synced_at, last_success_at, last_error, consecutive_failures,
+            cooldown_until, item_count, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const w of backup.data.r20.webWatchSources) {
+          if (!w.id.trim() || !w.page_url.trim()) continue
+          insertWebWatch.run(
+            w.id, w.name, w.page_url, w.item_selector, w.title_selector, w.link_selector, w.summary_selector,
+            w.date_selector, w.category, w.region, w.enabled, w.last_synced_at, w.last_success_at, w.last_error,
+            w.consecutive_failures, w.cooldown_until, w.item_count, w.created_at, w.updated_at,
+          )
+        }
+        const insertSearchWatch = db.prepare(
+          `INSERT OR IGNORE INTO search_watch_feeds (
+            id, name, query, exclude_terms_json, provider, custom_template_url, language, freshness_days,
+            category, region, enabled, daily_quota_limit, daily_requests_used, quota_date, last_synced_at,
+            last_success_at, last_error, consecutive_failures, cooldown_until, item_count, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const s of backup.data.r20.searchWatchFeeds) {
+          if (!s.id.trim()) continue
+          insertSearchWatch.run(
+            s.id, s.name, s.query, s.exclude_terms_json, s.provider, s.custom_template_url, s.language,
+            s.freshness_days, s.category, s.region, s.enabled, s.daily_quota_limit, s.daily_requests_used,
+            s.quota_date, s.last_synced_at, s.last_success_at, s.last_error, s.consecutive_failures,
+            s.cooldown_until, s.item_count, s.created_at, s.updated_at,
+          )
+        }
+        const restoredSessionIds = new Set<string>()
+        const insertSession = db.prepare(
+          `INSERT OR IGNORE INTO copilot_sessions (id, title, scope_kind, scope_entity_id, scope_url, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const s of backup.data.r20.copilotSessions) {
+          if (!s.id.trim()) continue
+          insertSession.run(s.id, s.title, s.scope_kind, s.scope_entity_id, s.scope_url, s.created_at, s.updated_at)
+          restoredSessionIds.add(s.id)
+        }
+        const insertMessage = db.prepare(
+          `INSERT OR REPLACE INTO copilot_messages (
+            id, session_id, role, mode, content, citations_json, provider_id, model, status,
+            token_budget, tokens_used, usage_estimated, error_code, error_message, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const m of backup.data.r20.copilotMessages) {
+          if (!m.id.trim() || !restoredSessionIds.has(m.session_id)) continue
+          insertMessage.run(
+            m.id, m.session_id, m.role, m.mode, m.content, m.citations_json, m.provider_id, m.model,
+            m.status === 'running' ? 'aborted' : m.status, m.token_budget, m.tokens_used, m.usage_estimated,
+            m.error_code, m.error_message, m.created_at,
           )
         }
       }

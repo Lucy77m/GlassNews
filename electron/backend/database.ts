@@ -2,6 +2,7 @@ import { migrateObservationHistory } from './r16-schema'
 import { migrateReportHistory } from './r17-schema'
 import { migrateProvenanceAndRumors } from './r18-schema'
 import { healInterruptedDossierDrafts, migrateDossiers } from './r19-schema'
+import { healInterruptedCopilotMessages, migrateR20Experience } from './r20-schema'
 import { reclassifyV7 } from './reclassify-v7'
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
@@ -346,6 +347,8 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
     if (v16Check < 17) migrateProvenanceAndRumors(databaseInstance)
     const v17Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
     if (v17Check < 18) migrateDossiers(databaseInstance)
+    const v18Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v18Check < 19) migrateR20Experience(databaseInstance)
     databaseInstance.exec(`
       UPDATE debate_runs SET status='failed', error_code='interrupted',error_message='上次运行意外中断' WHERE status='running';
       UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed');
@@ -354,6 +357,7 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
     // 同时把有可回溯推演的议题 has_swarm 对齐（幂等，不受版本门禁限制）。
     databaseInstance.exec("UPDATE swarm_runs SET status = 'aborted', error_code = COALESCE(error_code, 'aborted') WHERE status = 'running'")
     healInterruptedDossierDrafts(databaseInstance)
+    healInterruptedCopilotMessages(databaseInstance)
     databaseInstance.exec(`
       UPDATE topics SET has_swarm = CASE
         WHEN EXISTS (

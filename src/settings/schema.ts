@@ -14,6 +14,7 @@ import type { AgentApiSettings } from '@/contracts/agent'
 import type { AutomationSettings } from '@/contracts/automation'
 import type { SourcePackId } from '@/contracts/source-packs'
 import type { SiyuanVaultSettings } from '@/contracts/dossier'
+import type { BroadsheetTtsSettings, KeymapSettings, SearchProviderSettings } from '@/contracts/r20'
 
 export type { PaperThemeId } from '@/styles/palette'
 
@@ -116,6 +117,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     sidebarDefault: 'expanded' | 'collapsed' | 'remember'
     rightRailDefault: 'expanded' | 'collapsed' | 'remember'
     startupView: 'realtime' | 'last'
+    /** R20：65/35 分栏比例（26–45，默认 35）；未设置时严格按 35% 渲染。 */
+    splitRailPercent?: number
   }
   reminders: {
     inAppDueBanner: boolean
@@ -165,6 +168,10 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     collapseSyndicatedReprints?: boolean
     /** R18：用户一键“不再显示类似”隐藏的事件 ID 列表（本地可恢复）。 */
     hiddenTopicIds?: string[]
+    /** R20：Spotlight 关心词列表（纯视觉轻标，不改变高亮偏移）。 */
+    spotlightKeywords?: string[]
+    /** R20：大报语音听读设置（默认 system 本机语音，云端/本地 TTS 需显式配置）。 */
+    tts?: BroadsheetTtsSettings
   }
   translation: {
     engineMigrationVersion?: number
@@ -193,6 +200,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     interviewTokenBudget: number
     /** R19：选题单可选 AI 起纲/事实核查 Token 硬预算（默认 6000）。 */
     dossierTokenBudget?: number
+    /** R20：情报副驾驶可选 BYOK/Ollama 追问 Token 硬预算（默认 6000）。 */
+    copilotTokenBudget?: number
   }
   sources: {
     rssCatalogVersion?: number
@@ -216,10 +225,14 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     disabledPackSources?: string[]
     /** R18：用户手动降权的高转载/低质信息源 key 列表（本地可恢复）。 */
     downweightedSources?: string[]
+    /** R20：主题搜索源提供方设置（API Key 仅存 safeStorage，不在此处）。 */
+    searchProviders?: SearchProviderSettings
     clusterSensitivity: 'conservative' | 'balanced' | 'sensitive'
   }
   shortcuts: {
     globalCapture: string
+    /** R20：9 项高频热键自定义映射（未设置项使用默认键位）。 */
+    keymap?: KeymapSettings
   }
   motion: {
     mode: 'system' | 'off'

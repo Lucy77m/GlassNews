@@ -5,6 +5,9 @@ const SAFE_METRIC_KEYS = new Set([
   'usageEstimated',
   'hasSecretConfigured',
   'hasTokenConfigured',
+  'hasCloudKeyConfigured',
+  'hasLocalKeyConfigured',
+  'hasApiKeyConfigured',
 ])
 
 const WEBHOOK_URL_PATTERNS: RegExp[] = [
@@ -25,6 +28,10 @@ export function redactSensitiveText(input: string): string {
     out = out.replace(pattern, '[REDACTED_WEBHOOK_URL]')
   }
   out = out.replace(/\bwebhook-secret:[A-Za-z0-9_-]+\b/gi, 'webhook-secret:••••')
+  out = out.replace(/\btts-api-key:[A-Za-z0-9_-]+\b/gi, 'tts-api-key:••••')
+  out = out.replace(/\bsearch-api-key:[A-Za-z0-9_-]+\b/gi, 'search-api-key:••••')
+  out = out.replace(/\btvly-[A-Za-z0-9_-]{6,}\b/gi, '••••')
+  out = out.replace(/\bBSA[A-Za-z0-9_-]{8,}\b/g, '••••')
   out = out.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer ••••')
   out = out.replace(/Authorization\s*:\s*Token\s+[A-Za-z0-9._~+/=-]+/gi, 'Authorization: Token ••••')
   out = out.replace(/\bsiyuan-api-token\b/gi, '••••')

@@ -8,6 +8,13 @@ import { SOURCE_PACKS, SOURCE_PACK_IDS, allPackSourceIds } from '@/contracts/sou
 import { isLanguagePreference } from '@/i18n/types'
 import { tr } from '@/i18n/runtime'
 import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
+import type {
+  BroadsheetTtsEngine,
+  BroadsheetTtsSettings,
+  KeymapSettings,
+  SearchProviderSettings,
+  ShortcutActionId,
+} from '@/contracts/r20'
 import {
   ALL_ADAPTER_CATALOG,
   DEFAULT_CAPTURE_SHORTCUT,
@@ -27,6 +34,109 @@ export function sanitizeSourceProxyModes(raw: unknown): Record<string, SourcePro
     const trimmed = key.trim()
     if (!trimmed || trimmed.length > 2048) continue
     if (value === 'auto' || value === 'direct' || value === 'proxy') out[trimmed] = value
+  }
+  return out
+}
+
+export const DEFAULT_SPLIT_RAIL_PERCENT = 35
+export const SPLIT_RAIL_PERCENT_MIN = 26
+export const SPLIT_RAIL_PERCENT_MAX = 45
+
+export function sanitizeSplitRailPercent(raw: unknown): number {
+  const numeric = Number(raw)
+  if (!Number.isFinite(numeric)) return DEFAULT_SPLIT_RAIL_PERCENT
+  return Math.min(SPLIT_RAIL_PERCENT_MAX, Math.max(SPLIT_RAIL_PERCENT_MIN, Math.round(numeric)))
+}
+
+export function sanitizeSpotlightKeywords(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return Array.from(
+    new Set(
+      raw
+        .filter((entry): entry is string => typeof entry === 'string')
+        .map((entry) => entry.trim().slice(0, 40))
+        .filter(Boolean),
+    ),
+  ).slice(0, 100)
+}
+
+const TTS_ENGINES: readonly BroadsheetTtsEngine[] = ['system', 'local-tts', 'openai-tts', 'edge-online']
+
+export function sanitizeTtsSettings(raw: unknown): BroadsheetTtsSettings {
+  const rec = asRecord(raw)
+  const rateNum = Number(rec.rate)
+  const rate = Number.isFinite(rateNum)
+    ? Math.min(2, Math.max(0.8, Math.round(rateNum * 10) / 10))
+    : 1
+  const cleanUrl = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 256) : '')
+  const cleanText = (value: unknown, max = 80) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+  return {
+    enabled: rec.enabled === true,
+    engine: TTS_ENGINES.includes(rec.engine as BroadsheetTtsEngine)
+      ? (rec.engine as BroadsheetTtsEngine)
+      : 'system',
+    rate,
+    localBaseUrl: cleanUrl(rec.localBaseUrl),
+    localVoice: cleanText(rec.localVoice),
+    localModel: cleanText(rec.localModel),
+    allowLanLocalTts: rec.allowLanLocalTts === true,
+    cloudBaseUrl: cleanUrl(rec.cloudBaseUrl),
+    cloudVoice: cleanText(rec.cloudVoice),
+    cloudModel: cleanText(rec.cloudModel),
+    edgeVoice: cleanText(rec.edgeVoice),
+    autoHighlight: rec.autoHighlight !== false,
+    hasLocalKeyConfigured: rec.hasLocalKeyConfigured === true,
+    hasCloudKeyConfigured: rec.hasCloudKeyConfigured === true,
+  }
+}
+
+const SEARCH_PROVIDER_IDS = [
+  'bing-news-rss',
+  'google-news-rss',
+  'custom-rss-template',
+  'tavily',
+  'brave',
+  'deepseek-web',
+  'custom-search-api',
+] as const
+
+export function sanitizeSearchProviderSettings(raw: unknown): SearchProviderSettings {
+  const rec = asRecord(raw)
+  const defaultProvider = SEARCH_PROVIDER_IDS.includes(rec.defaultProvider as (typeof SEARCH_PROVIDER_IDS)[number])
+    ? (rec.defaultProvider as SearchProviderSettings['defaultProvider'])
+    : 'bing-news-rss'
+  return {
+    defaultProvider,
+    customTemplateUrl: typeof rec.customTemplateUrl === 'string' ? rec.customTemplateUrl.trim().slice(0, 512) : '',
+    tavilyEnabled: rec.tavilyEnabled === true,
+    braveEnabled: rec.braveEnabled === true,
+    deepseekWebEnabled: rec.deepseekWebEnabled === true,
+    customSearchEnabled: rec.customSearchEnabled === true,
+    customSearchEndpoint: typeof rec.customSearchEndpoint === 'string' ? rec.customSearchEndpoint.trim().slice(0, 512) : '',
+  }
+}
+
+const SHORTCUT_ACTION_IDS: readonly ShortcutActionId[] = [
+  'openCopilot',
+  'openPalette',
+  'toggleTts',
+  'nextTab',
+  'closeTab',
+  'toggleFind',
+  'toggleSpotlight',
+  'openQuickCapture',
+  'cycleSplit',
+]
+
+export function sanitizeKeymap(raw: unknown): KeymapSettings {
+  const rec = asRecord(raw)
+  const out: KeymapSettings = {}
+  for (const id of SHORTCUT_ACTION_IDS) {
+    const value = rec[id]
+    if (typeof value === 'string' && value.trim()) {
+      const trimmed = value.trim().slice(0, 80)
+      if (validateAccelerator(trimmed).valid) out[id] = trimmed
+    }
   }
   return out
 }
@@ -108,6 +218,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     sidebarDefault: 'expanded',
     rightRailDefault: 'expanded',
     startupView: 'realtime',
+    splitRailPercent: DEFAULT_SPLIT_RAIL_PERCENT,
   },
   reminders: {
     inAppDueBanner: true,
@@ -155,6 +266,8 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     swarmStepHour: 6,
     autoWebViewOnFallback: false,
     frontPageDefault: 'overview',
+    spotlightKeywords: [],
+    tts: sanitizeTtsSettings(undefined),
   },
   translation: {
     engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,
@@ -188,6 +301,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     interviewTokenBudget:4000,
     swarmTokenBudget: 16000,
     dossierTokenBudget: 6000,
+    copilotTokenBudget: 6000,
   },
   sources: {
     rssCatalogVersion: RSS_CATALOG_VERSION,
@@ -217,10 +331,12 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     sourceProxyModes: {},
     enabledSourcePacks: {},
     disabledPackSources: [],
+    searchProviders: sanitizeSearchProviderSettings(undefined),
     clusterSensitivity: 'balanced',
   },
   shortcuts: {
     globalCapture: DEFAULT_CAPTURE_SHORTCUT,
+    keymap: {},
   },
   motion: {
     mode: 'system',
@@ -704,8 +820,12 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         app.startupView === 'last'
           ? 'last'
           : app.startupView === 'pulse' || app.startupView === 'realtime'
-            ? 'realtime'
+              ? 'realtime'
             : DEFAULT_SETTINGS.appearance.startupView,
+      splitRailPercent:
+        app.splitRailPercent === undefined
+          ? DEFAULT_SPLIT_RAIL_PERCENT
+          : sanitizeSplitRailPercent(app.splitRailPercent),
     },
     reminders: {
       inAppDueBanner: typeof reminders.inAppDueBanner === 'boolean' ? reminders.inAppDueBanner : DEFAULT_SETTINGS.reminders.inAppDueBanner,
@@ -811,6 +931,8 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       hiddenTopicIds: Array.isArray(reading.hiddenTopicIds)
         ? Array.from(new Set(reading.hiddenTopicIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim()))).slice(0, 500)
         : [],
+      spotlightKeywords: sanitizeSpotlightKeywords(reading.spotlightKeywords),
+      tts: sanitizeTtsSettings(reading.tts),
     },
     translation: {
       engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,
@@ -882,6 +1004,10 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof byok.dossierTokenBudget === 'number' && Number.isFinite(byok.dossierTokenBudget)
           ? Math.min(32000, Math.max(2000, Math.round(byok.dossierTokenBudget)))
           : DEFAULT_SETTINGS.byok.dossierTokenBudget ?? 6000,
+      copilotTokenBudget:
+        typeof byok.copilotTokenBudget === 'number' && Number.isFinite(byok.copilotTokenBudget)
+          ? Math.min(32000, Math.max(1000, Math.round(byok.copilotTokenBudget)))
+          : DEFAULT_SETTINGS.byok.copilotTokenBudget ?? 6000,
     },
     sources: {
       rssCatalogVersion: RSS_CATALOG_VERSION,
@@ -909,6 +1035,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       downweightedSources: Array.isArray(sources.downweightedSources)
         ? Array.from(new Set(sources.downweightedSources.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim()))).slice(0, 200)
         : [],
+      searchProviders: sanitizeSearchProviderSettings(sources.searchProviders),
       clusterSensitivity: pickOne(
         sources.clusterSensitivity,
         ['conservative', 'balanced', 'sensitive'] as const,
@@ -917,6 +1044,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
     },
     shortcuts: {
       globalCapture,
+      keymap: sanitizeKeymap(shortcuts.keymap),
     },
     motion: {
       mode: pickOne(motion.mode, ['system', 'off'] as const, DEFAULT_SETTINGS.motion.mode),
