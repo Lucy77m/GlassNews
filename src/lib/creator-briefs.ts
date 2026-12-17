@@ -128,11 +128,11 @@ export function buildWeChatSafeHtml(
     // Restore whitelisted inline formatting only
     escaped = escaped.replace(
       /\*\*([^*]+)\*\*/g,
-      '<strong style="font-weight:700;color:#111214;">$1</strong>',
+      '<strong style="font-weight:700;color:rgb(17, 18, 20);">$1</strong>',
     )
     escaped = escaped.replace(
       /\[\[SUP:(\d{1,3})\]\]/g,
-      '<sup style="color:#1B54C6;font-size:11px;font-weight:600;margin-left:1px;">[$1]</sup>',
+      '<sup style="color:rgb(27, 84, 198);font-size:12px;font-weight:600;margin-left:1px;">[$1]</sup>',
     )
     return escaped
   }
@@ -151,7 +151,7 @@ export function buildWeChatSafeHtml(
   const rumorNotice = buildRumorNoticeText(packet)
   if (rumorNotice) {
     htmlParts.push(
-      `<blockquote style="margin:0 0 18px;padding:12px 14px;background:#FDF0EE;border-left:3px solid #B8382B;color:#7A241B;font-size:14px;line-height:1.7;">${escapeHtml(rumorNotice)}</blockquote>`,
+      `<blockquote style="margin:0 0 18px;padding:12px 14px;background:rgb(253, 240, 238);border-left:3px solid rgb(184, 56, 43);color:rgb(122, 36, 27);font-size:14px;line-height:1.7;">${escapeHtml(rumorNotice)}</blockquote>`,
     )
   }
 
@@ -170,40 +170,40 @@ export function buildWeChatSafeHtml(
     }
     if (/^---+$/.test(trimmed)) {
       closeList()
-      htmlParts.push('<hr style="border:none;border-top:1px solid #E2E4E9;margin:18px 0;" />')
+      htmlParts.push('<hr style="border:none;border-top:1px solid rgb(226, 228, 233);margin:18px 0;" />')
       continue
     }
     if (trimmed.startsWith('### ')) {
       closeList()
       htmlParts.push(
-        `<h3 style="margin:18px 0 8px;font-size:16px;font-weight:700;color:#111214;line-height:1.45;">${formatInlineText(trimmed.slice(4))}</h3>`,
+        `<h3 style="margin:18px 0 8px;font-size:16px;font-weight:700;color:rgb(17, 18, 20);line-height:1.45;">${formatInlineText(trimmed.slice(4))}</h3>`,
       )
       continue
     }
     if (trimmed.startsWith('## ')) {
       closeList()
       htmlParts.push(
-        `<h2 style="margin:24px 0 10px;padding-bottom:6px;border-bottom:1px solid #D8DCE3;font-size:18px;font-weight:700;color:#111214;line-height:1.4;">${formatInlineText(trimmed.slice(3))}</h2>`,
+        `<h2 style="margin:24px 0 10px;padding-bottom:6px;border-bottom:1px solid rgb(216, 220, 227);font-size:18px;font-weight:700;color:rgb(17, 18, 20);line-height:1.4;">${formatInlineText(trimmed.slice(3))}</h2>`,
       )
       continue
     }
     if (trimmed.startsWith('# ')) {
       closeList()
       htmlParts.push(
-        `<h1 style="margin:0 0 14px;font-size:22px;font-weight:700;color:#111214;line-height:1.35;">${formatInlineText(trimmed.slice(2))}</h1>`,
+        `<h1 style="margin:0 0 14px;font-size:22px;font-weight:700;color:rgb(17, 18, 20);line-height:1.35;">${formatInlineText(trimmed.slice(2))}</h1>`,
       )
       continue
     }
     if (trimmed.startsWith('> ')) {
       closeList()
       htmlParts.push(
-        `<blockquote style="margin:12px 0;padding:10px 14px;background:#F7F8FA;border-left:3px solid #1B54C6;color:#3A3E47;font-size:14px;line-height:1.75;">${formatInlineText(trimmed.slice(2))}</blockquote>`,
+        `<blockquote style="margin:12px 0;padding:10px 14px;background:rgb(247, 248, 250);border-left:3px solid rgb(27, 84, 198);color:rgb(58, 62, 71);font-size:14px;line-height:1.75;">${formatInlineText(trimmed.slice(2))}</blockquote>`,
       )
       continue
     }
     if (/^[-*]\s+/.test(trimmed)) {
       if (!inList) {
-        htmlParts.push('<ul style="margin:10px 0 14px;padding-left:20px;color:#22242A;font-size:15px;line-height:1.8;">')
+        htmlParts.push('<ul style="margin:10px 0 14px;padding-left:20px;color:rgb(34, 36, 42);font-size:15px;line-height:1.8;">')
         inList = true
       }
       htmlParts.push(`<li style="margin:4px 0;">${formatInlineText(trimmed.replace(/^[-*]\s+/, ''))}</li>`)
@@ -211,7 +211,7 @@ export function buildWeChatSafeHtml(
     }
     closeList()
     htmlParts.push(
-      `<p style="margin:0 0 14px;font-size:15px;color:#22242A;line-height:1.85;letter-spacing:0.01em;">${formatInlineText(trimmed)}</p>`,
+      `<p style="margin:0 0 14px;font-size:15px;color:rgb(34, 36, 42);line-height:1.85;letter-spacing:0.01em;">${formatInlineText(trimmed)}</p>`,
     )
   }
   closeList()
@@ -219,9 +219,9 @@ export function buildWeChatSafeHtml(
   // 文末统一生成「参考来源与可核对出处」（纯文本展示，零 <a> 外链）
   if (extraRefs.length > 0) {
     htmlParts.push(
-      '<h2 style="margin:26px 0 10px;padding-top:12px;border-top:2px solid #111214;font-size:16px;font-weight:700;color:#111214;">参考来源与可核对出处</h2>',
+      '<h2 style="margin:26px 0 10px;padding-top:12px;border-top:2px solid rgb(17, 18, 20);font-size:16px;font-weight:700;color:rgb(17, 18, 20);">参考来源与可核对出处</h2>',
     )
-    htmlParts.push('<ol style="margin:0;padding-left:20px;font-size:13px;color:#4B4F58;line-height:1.75;">')
+    htmlParts.push('<ol style="margin:0;padding-left:20px;font-size:13px;color:rgb(75, 79, 88);line-height:1.75;">')
     for (const ref of extraRefs) {
       const urlText = ref.url ? ` · ${escapeHtml(ref.url)}` : ''
       htmlParts.push(
@@ -231,7 +231,7 @@ export function buildWeChatSafeHtml(
     htmlParts.push('</ol>')
   }
 
-  return `<section style="font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;color:#111214;background:#FFFFFF;padding:20px 18px;max-width:680px;margin:0 auto;">${htmlParts.join('')}</section>`
+  return `<section style="font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;color:rgb(17, 18, 20);background:rgb(255, 255, 255);padding:20px 18px;max-width:680px;margin:0 auto;">${htmlParts.join('')}</section>`
 }
 
 function buildWeChatMarkdown(packet: DossierEvidencePacket): string {

@@ -52,6 +52,8 @@
     "benchmark:r18": "node scripts/benchmark-r18.mjs",
     "verify:r18": "vitest run tests/r18-migration-v17.test.ts tests/r18-clustering-upgrade.test.ts tests/r18-provenance-reprint.test.ts tests/r18-rumor-engine.test.ts tests/r18-feed-discovery.test.ts tests/r18-mcp-tools.test.ts",
     "verify:r18:quality": "vitest run --config vitest.r18-quality.config.ts",
+    "benchmark:r19": "node scripts/benchmark-r19.mjs",
+    "verify:r19": "vitest run tests/r19-migration-v18.test.ts tests/r19-creator-briefs.test.ts tests/r19-citations-and-siyuan.test.ts tests/r19-dossier-check-and-ai.test.ts tests/r19-mcp-creator-flow.test.ts",
     "verify:desktop": "node scripts/verify-desktop-acceptance.mjs",
     "verify:r7": "node scripts/verify-r7-desktop.mjs",
     "verify:r9": "node scripts/verify-r9-desktop.mjs",

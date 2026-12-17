@@ -57,7 +57,7 @@ export const dossier = {
   'dossier.runSelfCheck': 'ゼロAI公開前チェックを実行',
   'dossier.selfCheckPassed': 'チェック通過：重大なエラーはありません',
   'dossier.selfCheckFailed': '確認が必要な項目があります',
-  'dossier.aiAssistTitle': '任意 BYOK 証拠制約AIアシスト',
+  'dossier.aiAssistTitle': '任意 証拠制約AIアシスト',
   'dossier.aiAssistNotice': '自動実行はしません。クリック時のみ設定済みモデルを呼び出し、ソースIDホワイトリストで検証します。',
   'dossier.runAiOutline': 'AI 証拠付き構成案を生成',
   'dossier.runAiFactCheck': 'AI 下書きファクトチェック',

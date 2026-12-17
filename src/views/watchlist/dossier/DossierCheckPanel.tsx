@@ -136,9 +136,9 @@ export function DossierCheckPanel({
         <div className="rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-3">
           <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink)]">
             {report.passed ? (
-              <CheckCircle2 className="h-4 w-4 text-[var(--tone-positive,#15803d)]" />
+              <CheckCircle2 className="h-4 w-4 text-[var(--tone-positive)]" />
             ) : (
-              <AlertTriangle className="h-4 w-4 text-[var(--tone-warning,#b45309)]" />
+              <AlertTriangle className="h-4 w-4 text-[var(--tone-warning)]" />
             )}
             <span>
               {report.passed ? t('dossier.selfCheckPassed') : t('dossier.selfCheckFailed')}
@@ -152,7 +152,7 @@ export function DossierCheckPanel({
                   key={issue.id}
                   className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5"
                 >
-                  <span className="mr-1.5 font-mono text-[10px] uppercase text-[var(--ink-muted)]">
+                  <span className="mr-1.5 font-mono text-xs uppercase text-[var(--ink-muted)]">
                     [{issue.severity}]
                     {issue.lineNumber ? ` L${issue.lineNumber}` : ''}
                   </span>
@@ -168,7 +168,7 @@ export function DossierCheckPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-xs font-medium text-[var(--ink)]">{t('dossier.aiAssistTitle')}</div>
-            <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
               {t('dossier.aiAssistNotice')}
             </p>
           </div>
@@ -194,13 +194,13 @@ export function DossierCheckPanel({
         </div>
 
         {aiError && (
-          <p className="mt-2 text-xs text-[var(--tone-danger,#b91c1c)]">{aiError}</p>
+          <p className="mt-2 text-xs text-[var(--tone-danger)]">{aiError}</p>
         )}
 
         {aiOutline && (
           <div className="mt-3 space-y-2 border-t border-[var(--hairline)] pt-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[var(--ink-muted)]">
+              <span className="text-xs font-medium text-[var(--ink-muted)]">
                 {aiOutline.aiNotice}
               </span>
               <EditorialButton
@@ -218,7 +218,7 @@ export function DossierCheckPanel({
 
         {aiFactCheck && (
           <div className="mt-3 space-y-2 border-t border-[var(--hairline)] pt-2.5">
-            <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+            <div className="text-xs font-medium text-[var(--ink-muted)]">
               {aiFactCheck.aiNotice} · {aiFactCheck.summary}
             </div>
             <div className="space-y-1.5">
@@ -228,12 +228,12 @@ export function DossierCheckPanel({
                   className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] p-2 text-xs"
                 >
                   <div className="font-medium text-[var(--ink)]">
-                    <span className="mr-1.5 font-mono text-[10px] uppercase text-[var(--accent)]">
+                    <span className="mr-1.5 font-mono text-xs uppercase text-[var(--accent)]">
                       [{c.verdict}]
                     </span>
                     {c.claim}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[var(--ink-muted)]">{c.reason}</div>
+                  <div className="mt-0.5 text-xs text-[var(--ink-muted)]">{c.reason}</div>
                 </div>
               ))}
             </div>

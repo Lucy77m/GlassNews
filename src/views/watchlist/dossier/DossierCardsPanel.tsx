@@ -84,7 +84,7 @@ export function DossierCardsPanel({
               alt={card.title}
               className="aspect-[3/4] w-full object-cover"
             />
-            <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]">
+            <div className="flex items-center justify-between px-2.5 py-1.5 text-xs text-[var(--ink-muted)]">
               <span className="truncate">{card.filename}</span>
               <span>
                 {card.index}/{card.total}

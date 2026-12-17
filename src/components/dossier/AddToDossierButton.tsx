@@ -111,7 +111,7 @@ export function AddToDossierButton({
         title={t('dossier.addToDossier')}
         className={cn(
           'gn-dossier-add-btn inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink-muted)] hover:text-[var(--ink)]',
-          compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-xs',
+          compact ? 'px-2 py-1 text-xs' : 'px-2.5 py-1 text-xs',
         )}
       >
         <FolderPlus className="h-3.5 w-3.5 shrink-0" />
@@ -124,7 +124,7 @@ export function AddToDossierButton({
           onClick={(e) => e.stopPropagation()}
           className="gn-dossier-popover absolute right-0 top-full z-40 mt-1.5 w-64 rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper)] p-2 shadow-lg"
         >
-          <div className="mb-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
+          <div className="mb-1.5 text-xs font-medium text-[var(--ink-muted)]">
             {t('dossier.addToDossier')}
           </div>
           {dossiers.length > 0 && (
@@ -138,7 +138,7 @@ export function AddToDossierButton({
                   className="flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)]"
                 >
                   <span className="truncate">{d.title}</span>
-                  <span className="ml-2 shrink-0 text-[10px] text-[var(--ink-muted)]">
+                  <span className="ml-2 shrink-0 text-xs text-[var(--ink-muted)]">
                     {d.itemCount}
                   </span>
                 </button>
@@ -163,7 +163,7 @@ export function AddToDossierButton({
               type="button"
               disabled={busy}
               onClick={() => void handleQuickCreate()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent)] px-2 py-1 text-[11px] font-medium text-white hover:opacity-90"
+              className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent)] px-2 py-1 text-xs font-medium text-white hover:opacity-90"
             >
               <Plus className="h-3 w-3" />
               <span>{t('dossier.quickCreateAndAdd')}</span>

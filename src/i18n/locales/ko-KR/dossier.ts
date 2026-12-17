@@ -57,7 +57,7 @@ export const dossier = {
   'dossier.runSelfCheck': '제로-AI 발행 전 점검 실행',
   'dossier.selfCheckPassed': '점검 통과: 차단 오류 없음',
   'dossier.selfCheckFailed': '확인이 필요한 항목이 있습니다',
-  'dossier.aiAssistTitle': '선택적 BYOK 근거 기반 AI 보조',
+  'dossier.aiAssistTitle': '선택적 근거 기반 AI 보조',
   'dossier.aiAssistNotice': '자동 실행되지 않으며, 클릭 시에만 설정된 모델을 호출하고 출처 ID 화이트리스트를 검증합니다.',
   'dossier.runAiOutline': 'AI 근거 기반 개요 생성',
   'dossier.runAiFactCheck': 'AI 초안 팩트체크',

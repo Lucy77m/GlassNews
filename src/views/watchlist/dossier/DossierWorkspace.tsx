@@ -240,8 +240,8 @@ export function DossierWorkspace({
       </div>
 
       {packet.hasUnverifiedOrDebunked && (
-        <div className="mt-3 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--tone-warning,#d97706)]/40 bg-[var(--tone-warning,#d97706)]/10 px-3 py-2 text-xs text-[var(--ink)]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tone-warning,#b45309)]" />
+        <div className="mt-3 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--tone-warning)]/40 bg-[var(--tone-warning)]/10 px-3 py-2 text-xs text-[var(--ink)]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tone-warning)]" />
           <div>
             <div className="font-medium">{t('dossier.rumorWarningTitle')}</div>
             <div className="mt-0.5 text-[var(--ink-secondary)]">{packet.disclaimer}</div>
@@ -330,7 +330,7 @@ export function DossierWorkspace({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <span className="mr-1.5 rounded bg-[var(--paper)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--ink-muted)]">
+                        <span className="mr-1.5 rounded bg-[var(--paper)] px-1.5 py-0.5 font-mono text-xs uppercase text-[var(--ink-muted)]">
                           {item.itemKind}
                         </span>
                         <span className="text-xs font-medium text-[var(--ink)]">{item.title}</span>
@@ -356,7 +356,7 @@ export function DossierWorkspace({
                           type="button"
                           title={t('dossier.removeItem')}
                           onClick={() => void handleRemoveItem(item.id)}
-                          className="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--paper)] hover:text-[var(--tone-danger,#b91c1c)]"
+                          className="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--paper)] hover:text-[var(--tone-danger)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -487,7 +487,7 @@ export function DossierWorkspace({
                 )}
               >
                 <div className="truncate text-xs font-medium text-[var(--ink)]">{d.title}</div>
-                <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+                <div className="mt-1 flex items-center justify-between text-xs text-[var(--ink-muted)]">
                   <span>{statusLabel(d.status)}</span>
                   <span>{d.itemCount}</span>
                 </div>

@@ -57,7 +57,7 @@ export const dossier = {
   'dossier.runSelfCheck': 'Run Zero-AI Pre-Publish Check',
   'dossier.selfCheckPassed': 'Self-check passed with zero blocking errors',
   'dossier.selfCheckFailed': 'Self-check found issues to review',
-  'dossier.aiAssistTitle': 'Optional BYOK Evidence-Bound AI',
+  'dossier.aiAssistTitle': 'Optional Evidence-Bound AI',
   'dossier.aiAssistNotice': 'Never runs automatically. Invokes your configured report model only on click, with strict source-ID whitelist checks.',
   'dossier.runAiOutline': 'AI Grounded Outline',
   'dossier.runAiFactCheck': 'AI Draft Fact-Check',

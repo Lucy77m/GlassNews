@@ -57,7 +57,7 @@ export const dossier = {
   'dossier.runSelfCheck': '运行零 AI 发布前自检',
   'dossier.selfCheckPassed': '自检通过：未发现阻断性错误',
   'dossier.selfCheckFailed': '自检发现待修复问题',
-  'dossier.aiAssistTitle': '可选 BYOK AI 证据约束辅助',
+  'dossier.aiAssistTitle': '可选 AI 证据约束辅助',
   'dossier.aiAssistNotice': '默认不自动调用；仅在您主动点击后调用已配置的报告模型，结果将严格校验信源白名单。',
   'dossier.runAiOutline': 'AI 生成证据约束大纲',
   'dossier.runAiFactCheck': 'AI 逐句核查草稿',
