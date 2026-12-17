@@ -1,0 +1,109 @@
+import type { MobileRepository } from './driver'
+
+export const DEFAULT_RETENTION_DAYS = 14
+export const MAX_TRANSLATION_CACHE_ENTRIES = 1_000
+
+export interface MobileRetentionReport {
+  deletedSources: number
+  deletedTopics: number
+  deletedArticles: number
+  deletedTranslations: number
+}
+
+/**
+ * Clean up expired mobile records while strictly protecting:
+ * - bookmarked articles & their source rows
+ * - tracked topics & their linked source rows
+ * - articles marked pinned_offline = 1
+ */
+export async function runMobileRetentionCleanup(
+  repo: MobileRepository,
+  retentionDays: number = DEFAULT_RETENTION_DAYS,
+  nowMs: number = Date.now(),
+): Promise<MobileRetentionReport> {
+  const safeDays = Math.max(1, Math.floor(retentionDays))
+  const cutoffIso = new Date(nowMs - safeDays * 86_400_000).toISOString()
+
+  const [bookmarks, trackings, topicLinks, sources, topics, articles, translations] = await Promise.all([
+    repo.listBookmarks(),
+    repo.listTopicTrackings(),
+    repo.listTopicSources(),
+    repo.listSources(),
+    repo.listTopics(),
+    repo.listArticleCache(),
+    repo.listTranslationCache(),
+  ])
+
+  const protectedUrls = new Set<string>()
+  const protectedItemKeys = new Set<string>()
+  for (const b of bookmarks) {
+    protectedUrls.add(b.normalized_url)
+    protectedUrls.add(b.url)
+    protectedItemKeys.add(b.item_key)
+  }
+
+  const protectedTopicIds = new Set<string>(trackings.map((t) => t.topic_id))
+  for (const b of bookmarks) {
+    if (b.topic_id) protectedTopicIds.add(b.topic_id)
+  }
+
+  const protectedSourceIds = new Set<string>()
+  for (const link of topicLinks) {
+    if (protectedTopicIds.has(link.topic_id)) {
+      protectedSourceIds.add(link.source_id)
+    }
+  }
+
+  const expiredSourceIds: string[] = []
+  for (const src of sources) {
+    if (src.captured_at >= cutoffIso) continue
+    if (protectedSourceIds.has(src.id)) continue
+    if (protectedUrls.has(src.normalized_url) || protectedUrls.has(src.url) || protectedItemKeys.has(src.id)) {
+      continue
+    }
+    expiredSourceIds.push(src.id)
+  }
+
+  const expiredTopicIds: string[] = []
+  for (const topic of topics) {
+    if (topic.updated_at >= cutoffIso) continue
+    if (protectedTopicIds.has(topic.id)) continue
+    expiredTopicIds.push(topic.id)
+  }
+
+  const expiredArticleHashes: string[] = []
+  for (const art of articles) {
+    if (art.pinned_offline === 1) continue
+    if (art.fetched_at >= cutoffIso) continue
+    if (protectedUrls.has(art.normalized_url) || protectedUrls.has(art.url)) continue
+    expiredArticleHashes.push(art.url_hash)
+  }
+
+  const expiredTranslationKeys: string[] = []
+  if (translations.length > MAX_TRANSLATION_CACHE_ENTRIES) {
+    const sorted = [...translations].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    for (const row of sorted.slice(MAX_TRANSLATION_CACHE_ENTRIES)) {
+      expiredTranslationKeys.push(row.cache_key)
+    }
+  }
+
+  if (expiredSourceIds.length > 0) {
+    await repo.deleteSourcesByIds(expiredSourceIds)
+  }
+  if (expiredTopicIds.length > 0) {
+    await repo.deleteTopicsByIds(expiredTopicIds)
+  }
+  if (expiredArticleHashes.length > 0) {
+    await repo.deleteArticleCacheByHashes(expiredArticleHashes)
+  }
+  if (expiredTranslationKeys.length > 0) {
+    await repo.deleteTranslationCacheByKeys(expiredTranslationKeys)
+  }
+
+  return {
+    deletedSources: expiredSourceIds.length,
+    deletedTopics: expiredTopicIds.length,
+    deletedArticles: expiredArticleHashes.length,
+    deletedTranslations: expiredTranslationKeys.length,
+  }
+}

@@ -1,0 +1,310 @@
+import { Capacitor, CapacitorHttp, type HttpOptions, type HttpResponse } from '@capacitor/core'
+import { assertSafePublicUrl, type FetchLike } from '@/core/http-fetch'
+
+declare global {
+  interface Window {
+    __GN_MOBILE_TEST_FETCH_BASE__?: string
+  }
+}
+
+declare const __GN_MOBILE_DEV_PROXY__: boolean | undefined
+
+const DEFAULT_TIMEOUT_MS = 12_000
+const DEFAULT_MAX_BYTES = 4 * 1024 * 1024
+const IMAGE_MAX_BYTES = 3 * 1024 * 1024
+const MAX_REDIRECTS = 3
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
+const ALLOWED_IMAGE_MIMES = new Set([
+  'image/avif',
+  'image/webp',
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+])
+
+export type CapacitorHttpRequester = (options: HttpOptions) => Promise<HttpResponse>
+
+export interface MobileFetchOptions {
+  /** Override native detection (for unit tests). */
+  isNative?: boolean
+  /** Override CapacitorHttp.request (for unit tests). */
+  nativeRequest?: CapacitorHttpRequester
+  /** Override web fetch (for unit tests). */
+  webFetch?: FetchLike
+  /** Require https:// only (default false; built-in feeds use https). */
+  requireHttps?: boolean
+  /** Hard byte ceiling (default 4 MB). */
+  maxBytes?: number
+  /** Hard timeout ceiling in ms (default 12s). */
+  timeoutMs?: number
+  /** Max manual redirect hops (default 3). */
+  maxRedirects?: number
+  /** Override dev proxy flag (for unit tests). */
+  devProxyEnabled?: boolean
+}
+
+function normalizeHeaders(input?: HeadersInit): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!input) return out
+  if (input instanceof Headers) {
+    input.forEach((value, key) => {
+      out[key] = value
+    })
+    return out
+  }
+  if (Array.isArray(input)) {
+    for (const [k, v] of input) {
+      out[k] = v
+    }
+    return out
+  }
+  for (const [k, v] of Object.entries(input)) {
+    if (v !== undefined) out[k] = String(v)
+  }
+  return out
+}
+
+function getHeaderCaseInsensitive(headers: Record<string, string> | undefined, target: string): string | undefined {
+  if (!headers) return undefined
+  const lower = target.toLowerCase()
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === lower) return v
+  }
+  return undefined
+}
+
+function stripSensitiveRequestHeaders(headers: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(headers)) {
+    const lower = k.toLowerCase()
+    if (lower === 'cookie' || lower === 'authorization' || lower === 'proxy-authorization') {
+      continue
+    }
+    out[k] = v
+  }
+  return out
+}
+
+function getValidTestFetchBase(): string | null {
+  if (typeof window === 'undefined') return null
+  const raw = window.__GN_MOBILE_TEST_FETCH_BASE__
+  if (typeof raw !== 'string' || !raw.trim()) return null
+  try {
+    const parsed = new URL(raw.trim())
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') return null
+    return parsed.origin
+  } catch {
+    return null
+  }
+}
+
+function isDevProxyActive(override?: boolean): boolean {
+  if (typeof override === 'boolean') return override
+  try {
+    return typeof __GN_MOBILE_DEV_PROXY__ !== 'undefined' && __GN_MOBILE_DEV_PROXY__ === true
+  } catch {
+    return false
+  }
+}
+
+function encodeBodyToString(data: unknown): string {
+  if (typeof data === 'string') return data
+  if (data === null || data === undefined) return ''
+  try {
+    return JSON.stringify(data)
+  } catch {
+    return String(data)
+  }
+}
+
+function utf8ByteLength(text: string): number {
+  return new TextEncoder().encode(text).byteLength
+}
+
+function buildResponseFromCapacitor(res: HttpResponse, finalUrl: string, maxBytes: number): Response {
+  const headers = new Headers()
+  for (const [k, v] of Object.entries(res.headers ?? {})) {
+    if (v !== undefined) headers.set(k, String(v))
+  }
+  const bodyStr = encodeBodyToString(res.data)
+  if (utf8ByteLength(bodyStr) > maxBytes) {
+    throw new Error(`响应内容超过 ${Math.round(maxBytes / (1024 * 1024))} MB 限制`)
+  }
+  const status = typeof res.status === 'number' && res.status >= 100 && res.status <= 599 ? res.status : 500
+  const response = new Response(status === 204 || status === 304 ? null : bodyStr, {
+    status,
+    headers,
+  })
+  Object.defineProperty(response, 'url', { value: finalUrl, configurable: true })
+  return response
+}
+
+async function runWithTimeout<T>(promise: Promise<T>, timeoutMs: number, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) {
+    throw new Error('请求已取消')
+  }
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`请求超时 (${timeoutMs}ms)`))
+    }, timeoutMs)
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new Error('请求已取消'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      (val) => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+        resolve(val)
+      },
+      (err) => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+        reject(err)
+      },
+    )
+  })
+}
+
+/**
+ * Create a strict hop-by-hop SSRF-guarded FetchLike for GlassNews Mobile.
+ * - Android native: uses explicit CapacitorHttp.request with disableRedirects: true.
+ * - Dev browser: forwards to /__gn_dev_fetch (dev-only loopback middleware).
+ * - E2E test browser: forwards to window.__GN_MOBILE_TEST_FETCH_BASE__ (127.0.0.1 only).
+ * - Static non-native browser: refuses silently faking network and returns a controlled error.
+ */
+export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
+  const maxBytes = Math.min(options.maxBytes ?? DEFAULT_MAX_BYTES, DEFAULT_MAX_BYTES)
+  const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
+  const maxRedirects = Math.min(options.maxRedirects ?? MAX_REDIRECTS, MAX_REDIRECTS)
+  const native = options.isNative ?? Capacitor.isNativePlatform()
+  const requester: CapacitorHttpRequester =
+    options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
+  const webFetch: FetchLike = options.webFetch ?? globalThis.fetch
+
+  return async (input, init) => {
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    let currentUrl = assertSafePublicUrl(rawUrl, { requireHttps: options.requireHttps })
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const cleanHeaders = stripSensitiveRequestHeaders(normalizeHeaders(init?.headers))
+    const body = typeof init?.body === 'string' ? init.body : undefined
+
+    if (native) {
+      let hops = 0
+      while (true) {
+        if (init?.signal?.aborted) {
+          throw new Error('请求已取消')
+        }
+        const httpOpts: HttpOptions = {
+          url: currentUrl.toString(),
+          method: hops === 0 ? method : 'GET',
+          headers: cleanHeaders,
+          ...(hops === 0 && body !== undefined ? { data: body } : {}),
+          connectTimeout: timeoutMs,
+          readTimeout: timeoutMs,
+          disableRedirects: true,
+          responseType: 'text',
+        }
+        const res = await runWithTimeout(requester(httpOpts), timeoutMs, init?.signal ?? undefined)
+        if (REDIRECT_STATUSES.has(res.status)) {
+          const location = getHeaderCaseInsensitive(res.headers, 'location')
+          if (!location) {
+            return buildResponseFromCapacitor(res, currentUrl.toString(), maxBytes)
+          }
+          if (hops >= maxRedirects) {
+            throw new Error(`重定向超过 ${maxRedirects} 跳限制`)
+          }
+          currentUrl = assertSafePublicUrl(new URL(location, currentUrl).toString(), {
+            requireHttps: options.requireHttps,
+          })
+          hops += 1
+          continue
+        }
+        return buildResponseFromCapacitor(res, res.url || currentUrl.toString(), maxBytes)
+      }
+    }
+
+    const testBase = getValidTestFetchBase()
+    if (testBase) {
+      const proxyUrl = `${testBase}/__gn_test_fetch?url=${encodeURIComponent(currentUrl.toString())}`
+      return webFetch(proxyUrl, {
+        method,
+        headers: cleanHeaders,
+        body,
+        signal: init?.signal,
+      })
+    }
+
+    if (isDevProxyActive(options.devProxyEnabled)) {
+      const proxyUrl = `/__gn_dev_fetch?url=${encodeURIComponent(currentUrl.toString())}`
+      return webFetch(proxyUrl, {
+        method,
+        headers: cleanHeaders,
+        body,
+        signal: init?.signal,
+      })
+    }
+
+    throw new Error('当前为静态浏览器预览环境，请在 Android 客户端或 dev 模式中联网刷新。')
+  }
+}
+
+/**
+ * Fallback image fetcher for hotlink-protected article images on mobile.
+ * Enforces hop-by-hop SSRF, image MIME allowlist, and 3 MB cap.
+ */
+export async function fetchSafeMobileImage(
+  rawUrl: string,
+  options: MobileFetchOptions = {},
+): Promise<string | null> {
+  try {
+    let currentUrl = assertSafePublicUrl(rawUrl)
+    const native = options.isNative ?? Capacitor.isNativePlatform()
+    if (!native) return null
+
+    const requester: CapacitorHttpRequester =
+      options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
+    const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
+    const maxRedirects = Math.min(options.maxRedirects ?? MAX_REDIRECTS, MAX_REDIRECTS)
+
+    let hops = 0
+    while (true) {
+      const res = await runWithTimeout(
+        requester({
+          url: currentUrl.toString(),
+          method: 'GET',
+          headers: {
+            Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif;q=0.9,*/*;q=0.1',
+          },
+          connectTimeout: timeoutMs,
+          readTimeout: timeoutMs,
+          disableRedirects: true,
+          responseType: 'blob',
+        }),
+        timeoutMs,
+      )
+      if (REDIRECT_STATUSES.has(res.status)) {
+        const location = getHeaderCaseInsensitive(res.headers, 'location')
+        if (!location || hops >= maxRedirects) return null
+        currentUrl = assertSafePublicUrl(new URL(location, currentUrl).toString())
+        hops += 1
+        continue
+      }
+      if (res.status < 200 || res.status >= 300) return null
+      const contentType = (getHeaderCaseInsensitive(res.headers, 'content-type') ?? '')
+        .split(';')[0]
+        ?.trim()
+        .toLowerCase() ?? ''
+      if (!ALLOWED_IMAGE_MIMES.has(contentType)) return null
+      if (typeof res.data !== 'string' || !res.data.trim()) return null
+      // Base64 size estimation: 3/4 of base64 length
+      const estimatedBytes = Math.floor((res.data.length * 3) / 4)
+      if (estimatedBytes > IMAGE_MAX_BYTES) return null
+      return `data:${contentType};base64,${res.data}`
+    }
+  } catch {
+    return null
+  }
+}
