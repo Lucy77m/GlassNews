@@ -19,6 +19,8 @@ import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
 import { SourcePacksPanel } from './sources/SourcePacksPanel'
 import { FeedDiscoveryPanel } from './sources/FeedDiscoveryPanel'
 import { SourceQualityPanel } from './sources/SourceQualityPanel'
+import { FeedSyncOpmlPanel } from './r21/R21SourcesPanels'
+import { getR21Bridge } from '@/platform/r21-bridge'
 import { SearchWatchPanel } from './sources/SearchWatchPanel'
 import { WebWatchPickerModal } from './sources/WebWatchPickerModal'
 import { useI18n } from '@/i18n/useI18n'
@@ -226,6 +228,14 @@ export function SourcesSection({
       <SourceHealthCheckupPanel health={health} probing={probing} canProbe={canProbe}
         failedCount={failedCount} onDisableFailures={disableFailures} onProbe={runProbe} />
       <div className="flex justify-end">
+        <EditorialButton variant="secondary" size="sm"
+          onClick={async () => {
+            const res = await getR21Bridge()?.stats.disableDeadSources()
+            if (!res) return
+            onToast(res.disabled.length > 0 ? t('r21.sources.disableDeadDone', { count: res.disabled.length }) : t('r21.sources.disableDeadNone'))
+          }}>{t('r21.sources.disableDead')}</EditorialButton>
+      </div>
+      <div className="flex justify-end">
         <EditorialButton variant="secondary" size="sm" icon={<Activity size={13} />}
           onClick={() => setConnectivityOpen(true)} disabled={!canProbe}>
           {t('connectivity.open')}
@@ -282,6 +292,7 @@ export function SourcesSection({
           </EditorialButton>
         </div>
       </section>
+      <FeedSyncOpmlPanel />
       <WebWatchPickerModal open={webWatchOpen} onClose={() => setWebWatchOpen(false)} onToast={onToast} />
       <SearchWatchPanel />
     </div>

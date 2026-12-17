@@ -38,6 +38,7 @@ import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
 import { DesktopBehaviorSettings } from './DesktopBehaviorSettings'
 import { ReclusterButton } from './sources/ReclusterButton'
+import { DbDiagnosticsPanel, LocalSyncPanel } from './r21/R21DiagnosticsPanels'
 import { useI18n } from '@/i18n/useI18n'
 
 type OpticsDiagnosticsSectionProps = {
@@ -834,6 +835,8 @@ export function OpticsDiagnosticsSection({
           </SettingRow>
         </div>
       </section>
+      <LocalSyncPanel />
+      <DbDiagnosticsPanel />
     </div>
   )
 }

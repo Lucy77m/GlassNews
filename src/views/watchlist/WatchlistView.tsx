@@ -39,6 +39,7 @@ import {
   useHighlightsWallState,
 } from './HighlightsTab'
 import { DossierWorkspace } from './dossier/DossierWorkspace'
+import { ReadingStatsCard } from '@/components/watchlist/ReadingStatsCard'
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -728,6 +729,7 @@ export function WatchlistView({
             </div>
           ) : (
             <div className="space-y-2.5">
+              <ReadingStatsCard />
               <div className="gn-watchlist-search">
                 <Search
                   size={13}

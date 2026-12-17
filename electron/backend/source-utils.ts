@@ -189,6 +189,9 @@ export function sourceFromRow(row: DbRow): SourceItem {
     ...(prevRank != null ? { prevRank } : {}),
     ...(rankDelta != null ? { rankDelta } : {}),
     lifecycleBadges,
+    ...(row.audio_url ? { audioUrl: String(row.audio_url) } : {}),
+    ...(row.audio_mime ? { audioMime: String(row.audio_mime) } : {}),
+    ...(row.audio_duration_sec != null ? { audioDurationSec: Number(row.audio_duration_sec) } : {}),
   }
 }
 

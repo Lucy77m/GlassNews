@@ -15,6 +15,7 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { getPlatformAdapter } from '@/platform'
 import { RuleEditorModal } from './RuleEditorModal'
 import { WebhookChannelModal } from './WebhookChannelModal'
+import { ScheduleTimelineEditor, SmtpDeliveryCard } from './r21/R21AutomationPanels'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -381,6 +382,9 @@ export function AutomationPushSection({
           </div>
         )}
       </section>
+
+      <ScheduleTimelineEditor />
+      <SmtpDeliveryCard />
 
       {ruleModal && (
         <RuleEditorModal

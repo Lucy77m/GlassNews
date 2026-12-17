@@ -8,6 +8,7 @@ import { settings } from './settings'
 import { modals } from './modals'
 import { dossier } from './dossier'
 import { r20 } from './r20'
+import { r21 } from './r21'
 
 export const zhCN = {
   ...common,
@@ -20,6 +21,7 @@ export const zhCN = {
   ...modals,
   ...dossier,
   ...r20,
+  ...r21,
 } as const
 
 export type I18nKey = keyof typeof zhCN

@@ -14,6 +14,7 @@ import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
 import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
+import { BatchReadButtons } from '@/components/common/BatchTriageBar'
 
 const WIRE_RUMOR_CUE = /网传|据传|传闻|爆料|疑似|小道消息|知情人士透露|消息人士称|rumou?r|leak(?:ed|s)?|allegedly|unconfirmed/i
 const WIRE_RESOLVED_CUE = /官宣|官方确认|正式宣布|辟谣|官方否认|不实消息|debunked|officially\s+confirmed/i
@@ -212,6 +213,10 @@ export const LiveWireRail = memo(function LiveWireRail({
             >
               <CheckCheck size={13} aria-hidden />{t('channels.allMarkedAsRead')}</button>
           )}
+          <BatchReadButtons
+            keys={clusters.map((cluster) => `topic:${cluster.id}`)}
+            onDone={() => onMarkAllRead?.()}
+          />
         </div>
       )}
       {Boolean(mutedKeywords.length || boostKeywords.length || mutedCount) && (

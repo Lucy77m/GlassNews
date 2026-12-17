@@ -92,7 +92,7 @@ export function parseOpmlTree(xml: string): OpmlParseTreeResult {
     }
     const folder: OpmlFolderNode = {
       kind: 'folder',
-      title: title || '未命名分组',
+      title: title || '未命名分组', // i18n-exempt: opml data layer // i18n-exempt: opml data layer
       children: [],
     }
     if (parent) parent.children.push(folder)
@@ -189,18 +189,18 @@ export function parseOpmlMigrationPack(
   try {
     parsed = JSON.parse(rawJson)
   } catch {
-    return { ok: false, error: '迁移包不是有效的 JSON' }
+    return { ok: false, error: '迁移包不是有效的 JSON' } // i18n-exempt: opml data layer // i18n-exempt: opml data layer
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: '迁移包格式无效' }
+    return { ok: false, error: '迁移包格式无效' } // i18n-exempt: opml data layer // i18n-exempt: opml data layer
   }
   const rec = parsed as Record<string, unknown>
   if (rec.format !== 'glassnews-opml-pack' || rec.version !== 1 || typeof rec.opml !== 'string') {
-    return { ok: false, error: '不支持的 OPML 迁移包版本或格式' }
+    return { ok: false, error: '不支持的 OPML 迁移包版本或格式' } // i18n-exempt: opml data layer // i18n-exempt: opml data layer
   }
   const tree = parseOpmlTree(rec.opml)
   if (tree.totalFeeds === 0) {
-    return { ok: false, error: '迁移包内没有可导入的有效订阅源' }
+    return { ok: false, error: '迁移包内没有可导入的有效订阅源' } // i18n-exempt: opml data layer // i18n-exempt: opml data layer
   }
   return {
     ok: true,

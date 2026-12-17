@@ -9,6 +9,8 @@ import { displaySourceName, formatDateZh, formatRelativeTimeZh, openExternalUrl 
 import { resolveTranslationEntry, setSessionDisplayMode } from '@/lib/translation-store'
 import { getPlatformAdapter } from '@/platform'
 import { startArticleListening } from '@/lib/audio-queues'
+import { PodcastListenButton } from '@/components/audio/PodcastListenButton'
+import { getR21Bridge } from '@/platform/r21-bridge'
 import { openCopilotDrawer } from '@/components/drawers/CopilotDrawer'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { ArticleReaderPaneProps } from './ArticleReaderPane'
@@ -70,6 +72,44 @@ export function ArticleToolbar({
 }: ArticleToolbarProps) {
   const { t } = useI18n()
   const webBilingual = useReaderWebBilingual({ readerWebApi, webState, inWebMode, onToast })
+  const exportBroadsheetHtml = async () => {
+    const bridge = getR21Bridge()
+    if (!bridge) return
+    const res = await bridge.briefing.exportBroadsheetHtml({
+      kind: 'article',
+      articleUrl: activeSource.url,
+      ...(settings?.appearance.paperTheme ? { paperTheme: settings.appearance.paperTheme } : {}),
+    })
+    if (!res.ok || !res.html) {
+      onToast?.(res.error ?? t('r21.export.failed'))
+      return
+    }
+    try {
+      const blob = new Blob([res.html], { type: 'text/html;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `${(res.title ?? 'glassnews-article').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) || 'glassnews-article'}.html`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      onToast?.(t('r21.export.htmlSaved'))
+    } catch {
+      onToast?.(t('r21.export.failed'))
+    }
+  }
+  const exportBroadsheetPdf = async () => {
+    const bridge = getR21Bridge()
+    if (!bridge) return
+    const res = await bridge.briefing.exportArticlePdf({
+      kind: 'article',
+      articleUrl: activeSource.url,
+      ...(settings?.appearance.paperTheme ? { paperTheme: settings.appearance.paperTheme } : {}),
+    })
+    if (res.ok) onToast?.(t('r21.export.pdfSaved'))
+    else if (res.error) onToast?.(res.error)
+  }
   return (
       <div role="toolbar" aria-label={t('common.textReadingTools')}
         className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
@@ -168,6 +208,13 @@ export function ArticleToolbar({
               )}
             </>
           )}
+          {activeSource.audioUrl && (
+            <PodcastListenButton
+              audioUrl={activeSource.audioUrl}
+              title={activeSource.title}
+              durationSec={activeSource.audioDurationSec}
+            />
+          )}
           <GlassButtonGroup material="tinted" size="sm" tint={0.48} tempo="quick" aria-label={t('common.articleOperation')} className="gn-tinted-capsule">
             {!inWebMode && isForeignArticle && settings && (
               <GlassButtonGroupItem aria-label={t('common.translate2')} title={bilingualActive ? t('common.showOriginalText') : t('common.translate2')}
@@ -248,6 +295,12 @@ export function ArticleToolbar({
                     .catch(() => onToast?.(t('common.failedToSaveMarkdownPlease')))
                 }}
               >{t('common.saveAsMd')}</button>
+              {getR21Bridge() && (
+                <>
+                  <button type="button" onClick={() => void exportBroadsheetHtml()}>{t('r21.export.broadsheetHtml')}</button>
+                  <button type="button" onClick={() => void exportBroadsheetPdf()}>{t('r21.export.broadsheetPdf')}</button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => {

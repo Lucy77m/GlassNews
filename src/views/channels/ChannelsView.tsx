@@ -25,6 +25,8 @@ import {
   type NewsstandRegion,
 } from '@/lib/channel-directory'
 import { NewsstandOverview } from './NewsstandOverview'
+import { BatchReadButtons, OrganizeActionBar } from '@/components/common/BatchTriageBar'
+import { PodcastListenButton } from '@/components/audio/PodcastListenButton'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -110,6 +112,8 @@ export function ChannelsView({
   const [previewsError, setPreviewsError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [unreadOnly, setUnreadOnly] = useState(false)
+  const [organize, setOrganize] = useState(false)
+  const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set())
   const [pinnedReadUrl, setPinnedReadUrl] = useState<string | null>(null)
   const selectedPlatform = activeChannel?.id
   const media = activeChannel?.media
@@ -311,8 +315,21 @@ export function ChannelsView({
     onToast?.(t('channels.currentChannelListMarkedAs'))
   }, [keywordFilteredItems, onToast, readState])
 
-  const handleToggleItemRead = useCallback(
-    (item: SourceItem) => {
+  const toggleSelectedUrl = useCallback((url: string) => {
+    setSelectedUrls((prev) => {
+      const next = new Set(prev)
+      if (next.has(url)) next.delete(url)
+      else next.add(url)
+      return next
+    })
+  }, [])
+
+  const selectedKeys = useMemo(
+    () => Array.from(selectedUrls).map((url) => toUrlReadKey(url)).filter(Boolean),
+    [selectedUrls],
+  )
+
+  const handleToggleItemRead = useCallback(    (item: SourceItem) => {
       if (!readState) return
       if (readState.isSourceRead(item)) {
         readState.markSourceUnread(item)
@@ -504,6 +521,34 @@ export function ChannelsView({
                     <CheckCheck size={13} aria-hidden />{t('channels.allMarkedAsRead')}</button>
                 </div>
               )}
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <BatchReadButtons
+                  keys={keywordFilteredItems.map((item) => toUrlReadKey(item.url)).filter(Boolean)}
+                  onToast={onToast}
+                  onDone={() => setPinnedReadUrl(null)}
+                />
+                <button
+                  type="button"
+                  aria-pressed={organize}
+                  onClick={() => {
+                    setOrganize((prev) => !prev)
+                    setSelectedUrls(new Set())
+                  }}
+                  className={cn(
+                    'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-0.5 transition-colors',
+                    organize
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                      : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+                  )}
+                >{organize ? t('r21.batch.exitOrganize') : t('r21.batch.organize')}</button>
+              </div>
+              {organize && (
+                <OrganizeActionBar
+                  selectedKeys={selectedKeys}
+                  onToast={onToast}
+                  onDone={() => setSelectedUrls(new Set())}
+                />
+              )}
             </div>
           }
           footer={activeStatus?.lastError && (
@@ -536,6 +581,8 @@ export function ChannelsView({
                 <ChannelRow item={item} index={index} settings={settings}
                   active={selectedSource?.url === item.url} saved={savedUrls.has(item.url)}
                   read={isItemRead(item)}
+                  organize={organize} selected={selectedUrls.has(item.url)}
+                  onToggleSelect={() => toggleSelectedUrl(item.url)}
                   onSelect={handleExplicitSelectItem} onOpenInNewTab={handleOpenItemInNewTab} onToggleSave={onToggleSaveArticle}
                   onToggleRead={readState ? handleToggleItemRead : undefined} />
               )}
@@ -548,7 +595,7 @@ export function ChannelsView({
 }
 
 const ChannelRow = memo(function ChannelRow({
-  item, index, settings, active, saved, read = false, onSelect, onOpenInNewTab, onToggleSave, onToggleRead,
+  item, index, settings, active, saved, read = false, organize = false, selected = false, onToggleSelect, onSelect, onOpenInNewTab, onToggleSave, onToggleRead,
 }: {
   item: SourceItem
   index: number
@@ -556,6 +603,9 @@ const ChannelRow = memo(function ChannelRow({
   active: boolean
   saved: boolean
   read?: boolean
+  organize?: boolean
+  selected?: boolean
+  onToggleSelect?: () => void
   onSelect: (item: SourceItem) => void
   onOpenInNewTab?: (item: SourceItem) => void
   onToggleSave: (item: SourceItem) => void
@@ -595,6 +645,24 @@ const ChannelRow = memo(function ChannelRow({
         </span>
       </button>
       <div className="absolute top-2 right-2 flex items-center gap-0.5">
+        {organize && (
+          <input
+            type="checkbox"
+            checked={selected}
+            aria-label={`${t('r21.batch.selected', { count: 1 })} ${item.title}`}
+            onChange={() => onToggleSelect?.()}
+            className="mr-0.5 cursor-pointer"
+          />
+        )}
+        {item.audioUrl && !organize && (
+          <PodcastListenButton
+            audioUrl={item.audioUrl}
+            title={item.title}
+            durationSec={item.audioDurationSec}
+            iconOnly
+            className="size-7 justify-center px-0"
+          />
+        )}
         {onOpenInNewTab && (
           <button type="button"
             title={t('r20.tabs.openNew')}

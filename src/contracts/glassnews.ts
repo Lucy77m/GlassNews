@@ -96,6 +96,10 @@ export interface SourceItem {
   prevRank?: number
   rankDelta?: number
   lifecycleBadges?: LifecycleBadge[]
+  /** R21：经白名单校验的播客音频附件。 */
+  audioUrl?: string
+  audioMime?: string
+  audioDurationSec?: number
 }
 
 export interface PlatformStance {

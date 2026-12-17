@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { AlertItem, DailyBriefing, DailyBriefingSummary } from '@/contracts/r8'
+import type { WeeklyReview } from '@/contracts/r21'
+import { getR21Bridge } from '@/platform/r21-bridge'
 import { buildBriefingMarkdown } from '@/lib/export-markdown'
 import { startBriefingListening } from '@/lib/audio-queues'
 import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
@@ -53,6 +55,9 @@ export function DailyBriefingModal({
   const [selectedDate, setSelectedDate] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
+  const [tab, setTab] = useState<'daily' | 'weekly'>('daily')
+  const [weekly, setWeekly] = useState<WeeklyReview | null>(null)
+  const [weeklyLoading, setWeeklyLoading] = useState(false)
 
   const today = () => new Date().toLocaleDateString('sv-SE')
   const loadBriefing = useCallback(async (dateKey?: string) => {
@@ -84,6 +89,75 @@ export function DailyBriefingModal({
   useEffect(() => {
     void loadBriefing()
   }, [loadBriefing])
+
+  const loadWeekly = useCallback(async (generate = false) => {
+    const bridge = getR21Bridge()
+    if (!bridge) return
+    setWeeklyLoading(true)
+    try {
+      if (generate) {
+        const res = await bridge.briefing.generateWeeklyReview()
+        if (res.ok && res.review) setWeekly(res.review)
+      } else {
+        const existing = await bridge.briefing.getWeeklyReview()
+        setWeekly(existing)
+      }
+    } finally {
+      setWeeklyLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (tab === 'weekly' && !weekly) void loadWeekly(false)
+  }, [tab, weekly, loadWeekly])
+
+  const handleExportHtml = async () => {
+    const bridge = getR21Bridge()
+    if (!bridge) return
+    const request = tab === 'weekly'
+      ? { kind: 'weekly' as const, weekKey: weekly?.weekKey, paperTheme: settings.appearance.paperTheme }
+      : { kind: 'daily' as const, dateKey: selectedDate || briefing?.dateKey, paperTheme: settings.appearance.paperTheme }
+    const res = await bridge.briefing.exportBroadsheetHtml(request)
+    if (!res.ok || !res.html) {
+      onToast(res.error ?? t('r21.export.failed'))
+      return
+    }
+    try {
+      const blob = new Blob([res.html], { type: 'text/html;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `${(res.title ?? 'glassnews-broadsheet').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) || 'glassnews-broadsheet'}.html`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      onToast(t('r21.export.htmlSaved'))
+    } catch {
+      onToast(t('r21.export.failed'))
+    }
+  }
+
+  const handleExportPdf = async () => {
+    const bridge = getR21Bridge()
+    if (!bridge) return
+    const request = tab === 'weekly'
+      ? { kind: 'weekly' as const, weekKey: weekly?.weekKey, paperTheme: settings.appearance.paperTheme }
+      : { kind: 'daily' as const, dateKey: selectedDate || briefing?.dateKey, paperTheme: settings.appearance.paperTheme }
+    const res = await bridge.briefing.exportArticlePdf(request)
+    if (res.ok) onToast(t('r21.export.pdfSaved'))
+    else if (res.error) onToast(res.error)
+  }
+
+  const handleSendEmail = async () => {
+    const bridge = getR21Bridge()
+    if (!bridge) return
+    const subject = tab === 'weekly'
+      ? `${t('r21.export.emailSubjectWeekly')} ${weekly?.weekKey ?? ''}`.trim()
+      : `${t('r21.export.emailSubjectDaily')} ${selectedDate || briefing?.dateKey || ''}`.trim()
+    const res = await bridge.briefing.sendEmail({ subject, text: t('r21.export.emailBody') })
+    onToast(res.ok ? t('r21.export.emailSent') : (res.error ?? res.skippedReason ?? t('r21.export.emailFailed')))
+  }
 
   const handleRefresh = async () => {
     if (generating) return
@@ -217,6 +291,19 @@ export function DailyBriefingModal({
               disabled={!briefing}
               onClick={() => void handleWriteToVault()}
             >{t('modals.writeToNoteLibrary')}</EditorialButton>
+            {getR21Bridge() && (
+              <>
+                <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportHtml()}>
+                  {t('r21.export.exportHtml')}
+                </EditorialButton>
+                <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportPdf()}>
+                  {t('r21.export.printPdf')}
+                </EditorialButton>
+                <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleSendEmail()}>
+                  {t('r21.export.sendEmail')}
+                </EditorialButton>
+              </>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -226,6 +313,22 @@ export function DailyBriefingModal({
               <X size={15} />
             </button>
           </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex items-center gap-1.5 border-b border-[var(--rule)] px-6 py-2">
+          <button
+            type="button"
+            aria-pressed={tab === 'daily'}
+            className={cn('gn-filter-pill', tab === 'daily' && 'gn-filter-pill-active')}
+            onClick={() => setTab('daily')}
+          >{t('r21.export.dailyTab')}</button>
+          <button
+            type="button"
+            aria-pressed={tab === 'weekly'}
+            className={cn('gn-filter-pill', tab === 'weekly' && 'gn-filter-pill-active')}
+            onClick={() => setTab('weekly')}
+          >{t('r21.export.weeklyTab')}</button>
         </div>
 
         {/* Date pills */}
@@ -253,6 +356,58 @@ export function DailyBriefingModal({
 
         {/* Body */}
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          {tab === 'weekly' ? (
+            weeklyLoading ? (
+              <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.loading')}</p>
+            ) : !weekly ? (
+              <div className="space-y-3 py-12 text-center">
+                <p className="gn-body text-[var(--ink-subtle)]">{t('r21.export.weeklyEmpty')}</p>
+                <EditorialButton variant="primary" size="sm" onClick={() => void loadWeekly(true)}>
+                  {t('r21.export.generateWeekly')}
+                </EditorialButton>
+              </div>
+            ) : (
+              <div className="space-y-4" data-weekly-review="">
+                <blockquote className="rounded-[var(--r-md)] border-l-2 border-[var(--accent)] bg-[var(--surface-tint)]/75 px-4 py-3">
+                  <p className="gn-body leading-relaxed text-[var(--ink)]">{weekly.payload.overview}</p>
+                </blockquote>
+                <section className="space-y-2">
+                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyTopics')}</h2>
+                  <ol className="space-y-1.5">
+                    {weekly.payload.topTopics.map((topic, index) => (
+                      <li key={topic.topicId} className="rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2">
+                        <button type="button" className="w-full text-left" onClick={() => { onJumpTopic(topic.topicId); onClose() }}>
+                          <span className="gn-body font-medium text-[var(--ink)]">{index + 1}. {topic.headline}</span>
+                        </button>
+                        <p className="gn-meta mt-0.5 text-[var(--ink-muted)]">{topic.category} · {topic.sourceCount} · {topic.heatIndex}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+                {weekly.payload.changes.length > 0 && (
+                  <section className="space-y-2">
+                    <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyChanges')}</h2>
+                    <ul className="space-y-1">
+                      {weekly.payload.changes.map((change, index) => (
+                        <li key={`${change.label}-${index}`} className="gn-caption rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink)]">{change.detail}</li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                <section className="space-y-2">
+                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyReading')}</h2>
+                  <p className="gn-caption text-[var(--ink)]">{t('r21.stats.read7d')} {weekly.payload.reading.readLast7d} · {t('r21.stats.streak')} {weekly.payload.reading.streakDays}</p>
+                </section>
+                <section className="space-y-1.5">
+                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyCaveats')}</h2>
+                  {weekly.payload.caveats.map((caveat, index) => (
+                    <p key={index} className="gn-meta text-[var(--ink-muted)]">{caveat}</p>
+                  ))}
+                </section>
+              </div>
+            )
+          ) : (
+          <>
           {/* Active alerts strip */}
           {alerts.length > 0 && (
             <section className="space-y-2 rounded-[var(--r-md)] border border-[var(--amber-ring)] bg-[var(--amber-soft)]/50 p-3.5">
@@ -456,6 +611,8 @@ export function DailyBriefingModal({
                 </section>
               )}
             </>
+          )}
+          </>
           )}
         </div>
       </div>

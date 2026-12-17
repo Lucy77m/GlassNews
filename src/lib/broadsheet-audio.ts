@@ -5,6 +5,7 @@ import type {
   TtsSynthesizeResult,
 } from '../../src/contracts/r20'
 import { getR20Bridge } from '../platform/r20-bridge'
+import { getR21Bridge } from '../platform/r21-bridge'
 
 export interface BroadsheetAudioSegment {
   id: string
@@ -26,6 +27,26 @@ export interface BroadsheetAudioSnapshot {
   total: number
   notice?: string
   error?: string
+  /** R21：`tts` 为正文/晨报语音合成队列；`podcast` 为 RSS 播客音频直通流。 */
+  kind: 'tts' | 'podcast'
+  audioUrl?: string
+  positionSec: number
+  durationSec: number
+}
+
+export interface PodcastPlaybackHandlers {
+  onTime: (positionSec: number, durationSec: number) => void
+  onEnd: () => void
+  onError: (message: string) => void
+}
+
+export interface PodcastPlaybackPort {
+  play(url: string, rate: number, startSec: number, handlers: PodcastPlaybackHandlers): () => void
+  pause(): void
+  resume(): void
+  seek(sec: number): void
+  setRate(rate: number): void
+  stop(): void
 }
 
 export interface SpeechHandlers {
@@ -60,6 +81,7 @@ export interface BroadsheetAudioPorts {
   speech?: SpeechPort
   playback?: AudioPlaybackPort
   synthesize?: BroadsheetSynthesizePort
+  podcast?: PodcastPlaybackPort
 }
 
 export const BROADSHEET_RATE_MIN = 0.8
@@ -244,6 +266,7 @@ export class BroadsheetAudioController {
   private readonly speech: SpeechPort
   private readonly playback: AudioPlaybackPort
   private readonly synthesize: BroadsheetSynthesizePort
+  private readonly podcast: PodcastPlaybackPort
   private listeners = new Set<(snapshot: BroadsheetAudioSnapshot) => void>()
   private snapshot: BroadsheetAudioSnapshot = {
     active: false,
@@ -254,14 +277,19 @@ export class BroadsheetAudioController {
     segments: [],
     currentIndex: -1,
     total: 0,
+    kind: 'tts',
+    positionSec: 0,
+    durationSec: 0,
   }
   private cancelCurrent: (() => void) | null = null
   private token = 0
+  private lastPodcastSaveAt = 0
 
   constructor(ports: BroadsheetAudioPorts = {}) {
     this.speech = ports.speech ?? createBrowserSpeechPort()
     this.playback = ports.playback ?? createBrowserAudioPort()
     this.synthesize = ports.synthesize ?? createDefaultSynthesizePort()
+    this.podcast = ports.podcast ?? createBrowserPodcastPort()
   }
 
   subscribe(listener: (snapshot: BroadsheetAudioSnapshot) => void): () => void {
@@ -292,6 +320,7 @@ export class BroadsheetAudioController {
   setRate(rawRate: number): void {
     const rate = clampAudioRate(rawRate)
     this.playback.setRate?.(rate)
+    if (this.snapshot.kind === 'podcast') this.podcast.setRate(rate)
     this.emit({ rate })
   }
 
@@ -334,6 +363,107 @@ export class BroadsheetAudioController {
     this.cancelCurrent = null
     this.speech.cancel()
     this.playback.stop()
+    if (this.snapshot.kind === 'podcast') this.podcast.stop()
+  }
+
+  private savePodcastState(force = false): void {
+    if (this.snapshot.kind !== 'podcast' || !this.snapshot.audioUrl) return
+    const now = Date.now()
+    if (!force && now - this.lastPodcastSaveAt < 4500) return
+    this.lastPodcastSaveAt = now
+    if (typeof window === 'undefined') return
+    const bridge = getR21Bridge()
+    if (!bridge?.audio?.saveState) return
+    void bridge.audio
+      .saveState({
+        audioUrl: this.snapshot.audioUrl,
+        kind: 'podcast',
+        positionSec: Math.max(0, Math.round(this.snapshot.positionSec)),
+        durationSec: Math.max(0, Math.round(this.snapshot.durationSec)),
+        rate: this.snapshot.rate,
+      })
+      .catch(() => {})
+  }
+
+  /** R21：直通播客音频流（RSS enclosure），支持断点续播、倍速与 -15s/+30s 快进退。 */
+  playPodcast(
+    audioUrl: string,
+    title: string,
+    options: { startPositionSec?: number; durationSec?: number; rate?: number } = {},
+  ): void {
+    if (!audioUrl) return
+    const myToken = ++this.token
+    this.cancelPlayback()
+    const rate = options.rate !== undefined ? clampAudioRate(options.rate) : this.snapshot.rate
+    this.emit({
+      active: true,
+      state: 'playing',
+      kind: 'podcast',
+      queueTitle: title || audioUrl,
+      segments: [],
+      total: 0,
+      currentIndex: -1,
+      audioUrl,
+      positionSec: Math.max(0, options.startPositionSec ?? 0),
+      durationSec: Math.max(0, options.durationSec ?? 0),
+      rate,
+      notice: undefined,
+      error: undefined,
+    })
+    const begin = (startSec: number) => {
+      if (myToken !== this.token) return
+      this.cancelCurrent = this.podcast.play(audioUrl, rate, startSec, {
+        onTime: (positionSec, durationSec) => {
+          if (myToken !== this.token) return
+          this.emit({ positionSec, durationSec: durationSec > 0 ? durationSec : this.snapshot.durationSec })
+          this.savePodcastState(false)
+        },
+        onEnd: () => {
+          if (myToken !== this.token) return
+          this.savePodcastState(true)
+          this.emit({ active: false, state: 'stopped', positionSec: 0 })
+        },
+        onError: (message) => {
+          if (myToken !== this.token) return
+          this.emit({ state: 'paused', error: message })
+        },
+      })
+    }
+    if (options.startPositionSec !== undefined || typeof window === 'undefined') {
+      begin(options.startPositionSec ?? 0)
+      return
+    }
+    const bridge = getR21Bridge()
+    if (bridge?.audio?.getState) {
+      void bridge.audio
+        .getState(audioUrl)
+        .then((saved) => {
+          if (myToken !== this.token) return
+          const resumeAt =
+            saved && Number.isFinite(saved.positionSec) && saved.positionSec > 5
+              ? saved.positionSec
+              : options.startPositionSec ?? 0
+          if (saved?.durationSec && !this.snapshot.durationSec) this.emit({ durationSec: saved.durationSec })
+          begin(resumeAt)
+        })
+        .catch(() => begin(options.startPositionSec ?? 0))
+    } else {
+      begin(options.startPositionSec ?? 0)
+    }
+  }
+
+  seekPodcast(positionSec: number): void {
+    if (this.snapshot.kind !== 'podcast' || !this.snapshot.active) return
+    const max = this.snapshot.durationSec > 0 ? this.snapshot.durationSec : Number.MAX_SAFE_INTEGER
+    const target = Math.min(max, Math.max(0, positionSec))
+    this.podcast.seek(target)
+    this.emit({ positionSec: target })
+    this.savePodcastState(true)
+  }
+
+  skipPodcast(deltaSec: number): void {
+    if (this.snapshot.kind !== 'podcast' || !this.snapshot.active) return
+    this.seekPodcast(this.snapshot.positionSec + deltaSec)
   }
 
   private startCurrent(): void {
@@ -424,6 +554,12 @@ export class BroadsheetAudioController {
 
   pause(): void {
     if (!this.snapshot.active || this.snapshot.state !== 'playing') return
+    if (this.snapshot.kind === 'podcast') {
+      this.podcast.pause()
+      this.emit({ state: 'paused' })
+      this.savePodcastState(true)
+      return
+    }
     this.token += 1
     this.cancelCurrent?.()
     this.cancelCurrent = null
@@ -433,6 +569,11 @@ export class BroadsheetAudioController {
   resume(): void {
     if (!this.snapshot.active) return
     if (this.snapshot.state === 'playing') return
+    if (this.snapshot.kind === 'podcast') {
+      this.podcast.resume()
+      this.emit({ state: 'playing', error: undefined })
+      return
+    }
     this.emit({ state: 'playing', error: undefined })
     this.startCurrent()
   }
@@ -465,6 +606,10 @@ export class BroadsheetAudioController {
   }
 
   stop(): void {
+    if (this.snapshot.kind === 'podcast') {
+      this.savePodcastState(true)
+      this.podcast.stop()
+    }
     this.token += 1
     this.cancelPlayback()
     this.emit({
@@ -476,7 +621,82 @@ export class BroadsheetAudioController {
       currentIndex: -1,
       notice: undefined,
       error: undefined,
+      kind: 'tts',
+      audioUrl: undefined,
+      positionSec: 0,
+      durationSec: 0,
     })
+  }
+}
+
+function createBrowserPodcastPort(): PodcastPlaybackPort {
+  let audio: HTMLAudioElement | null = null
+  const ensure = () => {
+    if (typeof Audio === 'undefined') return null
+    if (!audio) audio = new Audio()
+    return audio
+  }
+  return {
+    play(url, rate, startSec, handlers) {
+      const element = ensure()
+      if (!element) {
+        handlers.onError('podcast_playback_unavailable')
+        return () => {}
+      }
+      element.pause()
+      element.src = url
+      element.preload = 'metadata'
+      element.playbackRate = clampAudioRate(rate)
+      const applyStart = () => {
+        try {
+          if (startSec > 0) element.currentTime = startSec
+        } catch {
+          // ignore seek failure
+        }
+      }
+      element.onloadedmetadata = applyStart
+      element.ontimeupdate = () => {
+        handlers.onTime(element.currentTime || 0, Number.isFinite(element.duration) ? element.duration : 0)
+      }
+      element.onended = () => handlers.onEnd()
+      element.onerror = () => handlers.onError('podcast_playback_failed')
+      void element.play().catch(() => {
+        applyStart()
+        void element.play().catch(() => handlers.onError('podcast_playback_blocked'))
+      })
+      return () => {
+        element.pause()
+        element.onloadedmetadata = null
+        element.ontimeupdate = null
+        element.onended = null
+        element.onerror = null
+      }
+    },
+    pause() {
+      audio?.pause()
+    },
+    resume() {
+      if (audio) void audio.play().catch(() => {})
+    },
+    seek(sec) {
+      if (audio) {
+        try {
+          audio.currentTime = sec
+        } catch {
+          // ignore
+        }
+      }
+    },
+    setRate(rate) {
+      if (audio) audio.playbackRate = clampAudioRate(rate)
+    },
+    stop() {
+      if (audio) {
+        audio.pause()
+        audio.removeAttribute('src')
+        audio.load?.()
+      }
+    },
   }
 }
 
