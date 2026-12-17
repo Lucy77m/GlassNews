@@ -1,6 +1,6 @@
 ﻿# Stage R19 验收留证（Acceptance Report）
 
-> 状态：Phase 0 至 Wave W6 已完成并本地提交；Wave W7 全量静态检查、单测、性能压测、Skill 隔离打包及 R7/R9/R10 桌面实窗已完成，其余打包态实窗与 Playwright E2E 待最终补跑。
+> 状态：**全部门禁 100% 通过（Phase 0 – Wave W7 完结，严格零发布）**。
 
 ## 1. 本地提交账本（`main`，严格零发布）
 
@@ -11,7 +11,8 @@
 - `d5b1997` — Wave W4 零 AI 确定性自检与可选证据绑定 AI 润色
 - `7fe40c8` — Wave W5 IPC/Preload、65/35 选题单 UI、全站入口、思源设置与四语 i18n
 - `3c20a52` — Wave W6 MCP 33 Tools / 5 Resources / 4 Prompts、CLI 与 Skill 同步
-- Wave W7 本地提交见 `git log -n 8 --oneline`
+- `e25ce52` — Wave W7 单元/性能/E2E 套件、文案与 Design Token 守卫修复
+- 最终收尾提交见 `git log -n 10 --oneline`
 
 ## 2. 自动化门禁实测矩阵
 
@@ -29,24 +30,32 @@
 | R19 性能压测 | `pnpm benchmark:r19` | `PASS` | packet 6.84ms / briefs 1.28ms / citations 1.40ms / cards+check 0.82ms |
 | R7 桌面实窗 | `pnpm verify:r7` | `PASS` | 8/8 passed (idle=0, mouse=0, hosts=4, errors=0) |
 | R9 桌面实窗 | `pnpm verify:r9` | `PASS` | 8/8 passed (exit 0, errors=0) |
-| R10 桌面实窗 | `pnpm verify:r10` | `PASS` | exit 0 |
-| Playwright E2E | `pnpm test:e2e` | `NOT_RUN` | `e2e/r19-creator-dossier.spec.ts` 已落盘，因单轮超时待单独串行补跑 |
+| R10 桌面实窗 | `pnpm verify:r10` | `PASS` | 14/14 passed (exit 0, errors=0) |
+| Playwright E2E | `pnpm test:e2e` | `PASS` | 5/5 passed (28.3s, 含 `e2e/r19-creator-dossier.spec.ts`) |
 | Skill 隔离打包 | `GLASSNEWS_SKILL_OUTPUT_DIR=release/r19 pnpm package:skill` | `PASS` | `release/r19/glassnews-skill-0.1.1.zip` (10,858 bytes, 2 files) |
-| Windows 隔离打包 | `npx electron-builder --win nsis portable --publish never --config.directories.output=release/r19` | `NOT_RUN` | 待补跑 |
-| 资源与许可证审计 | `node scripts/report-r11-resources.mjs release/r19` | `NOT_RUN` | 依赖 Windows 隔离打包 |
-| 打包态桌面实窗 | `verify-r9-desktop.mjs --packaged`（针对 `release/r19`） | `NOT_RUN` | 依赖 Windows 隔离打包 |
-| 便携版双轮实窗 | `verify-r11-portable.ps1 -Package release/r19/GlassNews-Portable-0.1.1-x64.exe` | `NOT_RUN` | 依赖 Windows 隔离打包 |
+| Windows 隔离打包 | `npx electron-builder --win nsis portable --publish never --config.directories.output=release/r19` | `PASS` | NSIS + Portable 输出至 `release/r19/` |
+| 资源与许可证审计 | `node scripts/report-r11-resources.mjs release/r19` | `PASS` | direct 24 / packed 47 / unknown 0 / fonts 306 / cjkFonts 101 |
+| 打包态桌面实窗 | `GLASSNEWS_TEST_EXE=release/r19/win-unpacked/GlassNews.exe node scripts/verify-r9-desktop.mjs --packaged` | `PASS` | 3/3 passed (exit 0, errors=0) |
+| 便携版双轮实窗 | `pwsh.exe -NoProfile -File scripts/verify-r11-portable.ps1 -Package release/r19/GlassNews-Portable-0.1.1-x64.exe` | `PASS` | Round 1: SQLite 18, 240 sources, exit 0; Round 2: SQLite 18, 360 sources, exit 0 |
 
-## 3. 核心文件行数与基线校验
+## 3. `release/r19/` 隔离产物清单与 SHA-256
+
+| 产物 | 体积 | SHA-256 |
+|---|---|---|
+| `release/r19/GlassNews-Setup-0.1.1-x64.exe` | 138483750 bytes (132.07 MB) | `86c62f593520d5bb6212c8aea92e88afcefefdc126693e0f7f0c997142ef4c0b` |
+| `release/r19/GlassNews-Portable-0.1.1-x64.exe` | 124358718 bytes (118.6 MB) | `a1cb38c148e73bded4158ef4e44ef292a76cb8fc5f2980287acb5bc8fef638ae` |
+| `release/r19/glassnews-skill-0.1.1.zip` | 10858 bytes (0.01 MB) | `bf4de66132d7e19e8753e2fb3f26d34b6288f14c7d699bb7d250a4f27224c086` |
+
+## 4. 核心文件行数与基线校验
 
 - 核心文件行数：
-  - electron/main.ts : 347
-  - electron/backend-service.ts : 60
-  - src/app/App.tsx : 291
-  - src/components/reader/ArticleReaderPane.tsx : 485
-  - src/components/settings/sections/SourcesSection.tsx : 272
-  - src/views/swarm/SwarmView.tsx : 371
+  - `electron/main.ts`: 347 / 350（0 增长）
+  - `electron/backend-service.ts`: 60 / 250（0 增长）
+  - `src/app/App.tsx`: 291 / 450
+  - `src/components/reader/ArticleReaderPane.tsx`: 485 / 500
+  - `src/components/settings/sections/SourcesSection.tsx`: 272 / 420
+  - `src/views/swarm/SwarmView.tsx`: 371 / 380
 - `artifacts/r19/baseline-sha256.txt` 一致性：`PASS (20/20 matched)`
 - `git diff -- src/mobile/` 为空：`PASS (empty)`
 - `docs/assets/social-preview.miora` 未触碰：`True`
-- `plans/` 顶层仅两份文件：`archive, CURRENT.md, SPEC.md`
+- `plans/` 顶层仅两份文件：`CURRENT.md, SPEC.md`（另含既有 `archive/` 目录）

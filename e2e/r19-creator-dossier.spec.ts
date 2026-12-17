@@ -24,7 +24,7 @@ test('R19 creator dossier workbench: 4th watchlist tab, glass budget <= 8, creat
 
       // Click the 4th ContextTab: 选题单
       await page.getByRole('tab', { name: /选题单|Dossiers/ }).click()
-      await expect(page.getByTestId('dossier-workspace')).toBeVisible({ timeout: 15000 })
+      await expect(page.getByRole('complementary', { name: /创作与研究选题单|Creator & Research Dossiers/ })).toBeVisible({ timeout: 15000 })
 
       // Verify glass host count <= 8
       const glassHostCount = await page.locator('[data-glass-host]').count()
@@ -33,7 +33,7 @@ test('R19 creator dossier workbench: 4th watchlist tab, glass budget <= 8, creat
       // Create a dossier via IPC and reload list in UI
       const created = await page.evaluate(async () => {
         const api = (window as any).glassNewsDesktop
-        return await api.dossierCreate({
+        return await api.dossier.create({
           title: 'R19 E2E 实测选题单',
           angleNote: '验证零 AI 创作工作台与发前自检',
           targetPlatform: 'wechat',
@@ -50,12 +50,11 @@ test('R19 creator dossier workbench: 4th watchlist tab, glass budget <= 8, creat
       await expect(page.getByText('R19 E2E 实测选题单').first()).toBeVisible({ timeout: 10000 })
       await page.getByText('R19 E2E 实测选题单').first().click()
 
-      // Switch through right-pane studio subtabs
-      const studio = page.getByTestId('dossier-workspace')
-      await studio.getByRole('button', { name: /学术引文|Citations/ }).click()
-      await studio.getByRole('button', { name: /发前自检|Pre-flight/ }).click()
-      await studio.getByRole('button', { name: /信息图卡|Info Cards/ }).click()
-      await studio.getByRole('button', { name: /平台创作包|Creator Brief/ }).click()
+      // Switch through studio subtabs
+      await page.getByTestId('dossier-subtab-citations').click()
+      await page.getByTestId('dossier-subtab-check').click()
+      await page.getByTestId('dossier-subtab-cards').click()
+      await page.getByTestId('dossier-subtab-creator').click()
 
       const finalGlassHosts = await page.locator('[data-glass-host]').count()
       expect(finalGlassHosts).toBeLessThanOrEqual(8)
