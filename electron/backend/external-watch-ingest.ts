@@ -7,6 +7,7 @@ import { captureAdapterBoard, recordAdapterBoardObservation, type BoardObservati
 import { recordTopicObservations, type ObservedSource } from './observation-history'
 import { writeSnapshot } from './snapshots'
 import { refreshProvenanceForTopics } from './rumor-engine'
+import { applySourceAudioColumns, validatePodcastAudio } from './podcast-audio'
 
 export interface WatchIngestItem {
   id?: string
@@ -14,6 +15,10 @@ export interface WatchIngestItem {
   url: string
   excerpt?: string
   publishedAt?: string
+  /** R21：播客音频附件（仅 https 公网 + 音频 MIME/扩展名白名单入库）。 */
+  audioUrl?: string
+  audioMime?: string
+  audioDurationSec?: number
 }
 
 export interface IngestWatchItemsOptions {
@@ -104,6 +109,14 @@ export function ingestWatchItems(options: IngestWatchItemsOptions): IngestWatchI
         options.sensitivity ?? 0.24,
         candidates,
       )
+      if (item.audioUrl) {
+        const audio = validatePodcastAudio({
+          url: item.audioUrl,
+          mime: item.audioMime,
+          durationSec: item.audioDurationSec,
+        })
+        if (audio) applySourceAudioColumns(database, saved.sourceId, audio)
+      }
       database
         .prepare('INSERT OR REPLACE INTO current_board VALUES (?, ?, ?)')
         .run(options.boardKey, saved.sourceId, nowIso)

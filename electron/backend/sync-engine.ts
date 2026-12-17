@@ -18,6 +18,7 @@ import { refreshProvenanceForTopics } from './rumor-engine'
 import type { CandidateIndex } from './clustering'
 import { listEnabledWebWatchIds, syncWebWatchSource } from './web-watch-engine'
 import { listEnabledSearchWatchIds, syncSearchWatchFeed } from './search-watch-engine'
+import { syncFeedSyncAccount } from './feed-sync-engine'
 
 const SYNC_CONCURRENCY_LIMIT = 6
 type BatchCandidates = { current?: CandidateIndex }
@@ -394,7 +395,10 @@ async function fetchAdapter(
 }
 
 export async function syncBackendAll(
-  options: BackendSyncAllOptions & AdapterContext & SyncControl & { sensitivity?: number } = {},
+  options: BackendSyncAllOptions & AdapterContext & SyncControl & {
+    sensitivity?: number
+    feedSyncSecretLookup?: (accountId: string) => string | null
+  } = {},
 ): Promise<BackendSyncAllResult> {
   const shouldCancel = captureDatabaseCancellation(options.shouldCancel)
   const networkMode: NetworkMode = options.networkMode ?? 'cn-direct'
@@ -429,8 +433,16 @@ export async function syncBackendAll(
   const webWatchIds = listEnabledWebWatchIds(watchDatabase)
   const searchWatchIds = listEnabledSearchWatchIds(watchDatabase)
   type WatchEnvelope = {
-    __watchKind: 'web_watch' | 'search_watch'
-    result: import('../../src/contracts/r20').WebWatchSyncResult | import('../../src/contracts/r20').SearchWatchSyncResult
+    __watchKind: 'web_watch' | 'search_watch' | 'feed_sync'
+    result: import('../../src/contracts/r20').WebWatchSyncResult | import('../../src/contracts/r20').SearchWatchSyncResult | import('../../src/contracts/r21').FeedSyncSyncResult
+  }
+  let feedSyncAccountIds: string[] = []
+  try {
+    feedSyncAccountIds = (watchDatabase.prepare('SELECT id FROM feed_sync_accounts WHERE enabled = 1').all() as DbRow[])
+      .map((row) => String(row.id ?? ''))
+      .filter(Boolean)
+  } catch {
+    feedSyncAccountIds = []
   }
   const tasks: Array<() => Promise<BackendAdapterSyncResult | BackendSyncResult | WatchEnvelope>> = [
     ...targets.map(adapter => () => syncBackendAdapter(adapter.id, {
@@ -453,6 +465,15 @@ export async function syncBackendAll(
         shouldCancel, sensitivity, sourceRouting: options.sourceRouting, batch,
       }),
     })),
+    ...feedSyncAccountIds.map(id => async (): Promise<WatchEnvelope> => ({
+      __watchKind: 'feed_sync',
+      result: await syncFeedSyncAccount(watchDatabase, id, {
+        readSecret: options.feedSyncSecretLookup,
+        fetchImpl: options.fetchImpl as unknown as import('./feed-sync-protocols').FeedSyncFetchImpl | undefined,
+        now: options.now,
+        timeoutMs: options.timeoutMs,
+      }),
+    })),
   ]
   const results = await runWithConcurrency(tasks, SYNC_CONCURRENCY_LIMIT, async task => await task())
   if (shouldCancel()) return canceled()
@@ -462,7 +483,19 @@ export async function syncBackendAll(
 
   const clientsCount = Number((db().prepare('SELECT COUNT(*) as cnt FROM topics').get() as DbRow | undefined)?.cnt ?? 0)
   for (const envelope of watchEnvelopes) {
-    const result = envelope.result
+    if (envelope.__watchKind === 'feed_sync') {
+      const fsResult = envelope.result as import('../../src/contracts/r21').FeedSyncSyncResult
+      feedResults.push({
+        ok: fsResult.ok,
+        feedId: fsResult.accountId,
+        imported: fsResult.imported,
+        updated: fsResult.updated,
+        clusters: clientsCount,
+        ...(fsResult.error ? { error: fsResult.error } : {}),
+      })
+      continue
+    }
+    const result = envelope.result as import('../../src/contracts/r20').WebWatchSyncResult | import('../../src/contracts/r20').SearchWatchSyncResult
     feedResults.push({
       ok: result.ok,
       feedId: result.feedId,

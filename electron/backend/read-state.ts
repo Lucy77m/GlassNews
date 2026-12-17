@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { normalizeReadItemKey, normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { getDatabase, type DbRow } from './database'
+import { enqueueOutboxForReadKeys } from './feed-sync-outbox'
 
 export { normalizeReadUrl }
 
@@ -23,6 +24,7 @@ export function markReadItems(
   items: Array<string | ReadItemInput>,
   dbInstance?: DatabaseSync,
   nowIso: string = new Date().toISOString(),
+  options?: { skipFeedSyncOutbox?: boolean },
 ): string[] {
   if (!Array.isArray(items) || items.length === 0) return []
   const normalized: Array<{ key: string; kind: 'topic' | 'url' }> = []
@@ -57,12 +59,21 @@ export function markReadItems(
     throw error
   }
 
-  return normalized.map((item) => item.key)
+  const keys = normalized.map((item) => item.key)
+  if (!options?.skipFeedSyncOutbox) {
+    try {
+      enqueueOutboxForReadKeys(db, keys, true, nowIso)
+    } catch {
+      // 自托管同步队列写入失败不得影响本地已读状态
+    }
+  }
+  return keys
 }
 
 export function markUnreadItems(
   keys: string[],
   dbInstance?: DatabaseSync,
+  options?: { skipFeedSyncOutbox?: boolean },
 ): string[] {
   if (!Array.isArray(keys) || keys.length === 0) return []
   const normalized: string[] = []
@@ -92,5 +103,12 @@ export function markUnreadItems(
     throw error
   }
 
+  if (!options?.skipFeedSyncOutbox) {
+    try {
+      enqueueOutboxForReadKeys(db, normalized, false)
+    } catch {
+      // ignore
+    }
+  }
   return normalized
 }
