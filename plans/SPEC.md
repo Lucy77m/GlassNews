@@ -2,7 +2,7 @@
 
 > 更新日期：2026-12-18（Stage R22 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
-> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v21**（旧 v13–v20 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r21`，绝不导出 `external_comment_cache` 评论缓存），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
+> 版本边界：`package.json` 为 `0.1.1` 开发态，桌面端 SQLite 升级至 **schema v21**（旧 v13–v20 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r21`，绝不导出 `external_comment_cache` 评论缓存），`mobile` 分支已正式解冻 `src/mobile/` 进入 **Mobile Stage A1**（零 Node/Electron 纯 TS 共享核心 + Capacitor 9 Android 4 Tab 真实阅读闭环，桌面端零退化）；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
 ## Linux x64 验收补充（已合入主线）
 

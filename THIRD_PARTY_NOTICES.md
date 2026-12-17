@@ -25,11 +25,14 @@ The tables below list direct packages. Bundled font files have separate OFL term
 | `@fontsource/inter` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
 | `@fontsource/newsreader` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
 | Noto Sans SC Variable (`@fontsource-variable/noto-sans-sc`) | SIL OFL 1.1 | https://github.com/notofonts/noto-cjk · license shipped as `licenses/NotoSansSC-OFL.txt` |
+| `@capacitor/core` / `@capacitor/app` / `@capacitor/browser` / `@capacitor/status-bar` / `@capacitor/share` | MIT | https://github.com/ionic-team/capacitor |
+| `@capacitor-community/sqlite` | MIT | https://github.com/capacitor-community/sqlite |
 
 ## Core Build, Styling & Verification Tooling
 
 | Package | License | Repository / Homepage |
 | :--- | :--- | :--- |
+| `@capacitor/cli` / `@capacitor/android` | MIT | https://github.com/ionic-team/capacitor |
 | `tailwindcss` / `@tailwindcss/vite` | MIT | https://github.com/tailwindlabs/tailwindcss |
 | `vite` / `@vitejs/plugin-react` | MIT | https://github.com/vitejs/vite |
 | `electron-vite` | MIT | https://github.com/alex8088/electron-vite |

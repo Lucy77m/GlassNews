@@ -79,9 +79,18 @@
     "verify:r21": "vitest run tests/r21-migration-v20.test.ts tests/r21-feed-sync-and-opml.test.ts tests/r21-local-sync.test.ts tests/r21-briefing-smtp-audio.test.ts tests/r21-clustering-and-mcp.test.ts tests/r21-performance.test.ts",
     "benchmark:r21": "node scripts/benchmark-r21.mjs",
     "verify:r22": "vitest run tests/r22-migration-v21.test.ts tests/r22-scroll-and-navigation.test.ts tests/r22-sources-and-directory.test.ts tests/r22-comments-engine.test.ts tests/r22-comments-security.test.ts tests/r22-mcp-and-skill.test.ts tests/r22-performance.test.ts",
-    "benchmark:r22": "node scripts/benchmark-r22.mjs"
+    "benchmark:r22": "node scripts/benchmark-r22.mjs",
+    "mobile:sync": "pnpm build:mobile && npx cap sync android",
+    "verify:mobile:a1": "vitest run tests/mobile-a1-core-portability.test.ts tests/mobile-a1-storage-and-retention.test.ts tests/mobile-a1-http-ssrf.test.ts tests/mobile-a1-sync-and-reader.test.ts tests/mobile-a1-interop.test.ts",
+    "test:e2e:mobile": "playwright test --config playwright.mobile.config.ts"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
     "@fontsource/inter": "^5.3.1",
     "@fontsource/newsreader": "^5.3.1",
     "@mozilla/readability": "^0.6.0",
@@ -94,6 +103,8 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
     "@fontsource-variable/noto-sans-sc": "5.3.2",
     "@playwright/test": "^1.58.2",
     "@tailwindcss/vite": "^4.3.5",
