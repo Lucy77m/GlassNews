@@ -1,4 +1,4 @@
-# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R15 现行基线）
+# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R17 现行基线）
 
 ## 1. 冷启动最小读入
 
@@ -16,7 +16,7 @@
   - 项目总设计（定位、方案 B 架构、路线与协议台账）→ [docs/DESIGN.md](docs/DESIGN.md)
   - 产品需求与 `4+1` 视图交互、本地正文阅读、功能边界 → [docs/product-spec.md](docs/product-spec.md)
   - 亮色编辑大报视觉规范、本地正文排版、`liquid-glass` 使用矩阵与 CORS/掉帧护栏 → [docs/ui-design-system.md](docs/ui-design-system.md)
-  - Electron TS 单栈架构、SQLite v14 契约、双网络模式与可选 BYOK 路由 → [docs/system-architecture.md](docs/system-architecture.md)
+  - Electron TS 单栈架构、SQLite v16 契约、双网络模式与可选 BYOK 路由 → [docs/system-architecture.md](docs/system-architecture.md)
   - 上游开源清单与 MIT 协议防火墙 → [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md)
   - R0–R12 里程碑路线与门禁 → [docs/roadmap.md](docs/roadmap.md)
   - R1–R5 免费实时热点引擎原始施工蓝图（历史参考，已被现行实现吸收）→ [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md)
@@ -24,6 +24,8 @@
   - Linux x64 适配与验收（已合入主线，发行目标与实测边界）→ [docs/linux-release.md](docs/linux-release.md) · [docs/linux-parity-r2.md](docs/linux-parity-r2.md) · [docs/linux-windows-parity.md](docs/linux-windows-parity.md) · [docs/linux-distribution-parity.md](docs/linux-distribution-parity.md) · [docs/linux-reading.md](docs/linux-reading.md) · [docs/windows-parity-harness.md](docs/windows-parity-harness.md)
   - R14 代码签名与分发准备（SignPath / macOS 未签名说明 / Scoop·Homebrew·Winget 模板）→ [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)
   - R14 官方 Agent Skill 与 Agent/MCP 使用规范 → [skills/glassnews-assistant/SKILL.md](skills/glassnews-assistant/SKILL.md) · [references/tools-and-cli.md](skills/glassnews-assistant/references/tools-and-cli.md)
+  - R16 回访 / R17 每日头版与重要变化 → [docs/design/r16/spec-handoff.md](docs/design/r16/spec-handoff.md) · [docs/design/r17/spec-handoff.md](docs/design/r17/spec-handoff.md) · [R17 报告历史 ADR](docs/adr/r17-report-history.md) · [R17 头版 ADR](docs/adr/r17-front-page.md) · [R17 验收](docs/design/r17/acceptance.md)
+  - 术语表（要闻、报道差异、有效变化、观测/发布时间、确认版本）→ [GLOSSARY.md](GLOSSARY.md)
 
 ## 3. 项目硬红线（不可违背）
 
@@ -35,7 +37,7 @@
 6. **Tailwind v4 `@layer` 隔离与前端模块化边界**：严禁在 `globals.css` 顶层编写未分层的 `* { box-sizing: border-box; }` 或 `button { border: 0; }`（会覆盖 `@layer utilities` 中的 `box-content` 导致 `GlassActionButton` 中文裁字）；新增样式全部落入 `@layer gn-components`；严禁将全站多视图堆入单个 `App.tsx` 或编写压缩单行 CSS。
 7. **100% Local-First + 单栈隐私边界**：锁定 **Electron 主进程单栈（TypeScript + `node:sqlite` + Electron `net.fetch`）**，零 Python/uv 运行时依赖，零注册、零官方云端服务器、零遥测、不上传 API Key 或本地浏览记录；可选 AI 研判/推演的事实论断必须严格回溯至真实 `SourceItem` ID 与原帖链接；合成模拟内容必须显式标记「模拟推演 · 非真实发言」。
 8. **真实信源先于 AI 扩张门禁**：方案 B 为 `4+1`（信息阅读 `实时热点` / `平台与频道` / `GitHub 开源` / `关注与收藏`，可选增强 `AI 研判台` 含 `多方研判` / `趋势推演` / `预测复盘`）。GitHub 专栏仅在具备真实 Electron 桥接的桌面环境显示；`src/mobile/` 移动端迭代持续冻结。
-9. **持久层与发版基线**：SQLite 保持 **schema v14**（在 v13 基础上纯增量加列/建表：`sources` 生命周期列、`source_rank_history`、`rule_matches`、`webhook_deliveries`；旧 v13 库幂等迁移），工作台备份保持 **v4**（兼容读取 v1–v4，绝不导出凭据、Webhook URL/Token/Secret、离线正文、会话或图片），应用版本进入 **`0.1.1` 开发态（Stage R15，暂不发布：不 push、不打 tag、不建 Release）**。默认 `cn-direct` 56 源池不扩，新增 4 套默认全部关闭的可选专业源包（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr`，严格先实网探针后锁表）；保留全部既有 IPC 通道兼容，不调用真实付费模型；`electron/release-config.ts` 已绑定 GitHub 更新通道 `https://github.com/Lucy77m/GlassNews`（`electron-builder.yml` publish 指向 `Lucy77m/GlassNews`，保留最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭，开发态停在 `dev` 不请求 GitHub API）。`src/mobile/` 严格冻结，`git diff -- src/mobile/` 必须为空。既有新配置（`SettingsV1.network.sourceProxyModes`、`SettingsV1.appearance.language`、`SettingsV1.appearance.followSystemDark`、`SettingsV1.agentApi`、`SettingsV1.automation`、`SettingsV1.sources.enabledSourcePacks`）均以**带默认值的可选字段**扩展，旧 `settings.json` 与备份 v4 必须继续可读。
+9. **持久层与发版基线**：SQLite 采用增量 **schema v16**，兼容 v13/v14/v15 迁移，工作台备份保持 **v4**（兼容读取 v1–v4，绝不导出凭据、Webhook URL/Token/Secret、离线正文、会话或图片），应用版本进入 **`0.1.1` 开发态（Stage R15，暂不发布：不 push、不打 tag、不建 Release）**。纯国内默认 27 源，全球默认共 56 源，新增 4 套默认全部关闭的可选专业源包（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr`，严格先实网探针后锁表）；保留全部既有 IPC 通道兼容，不调用真实付费模型；`electron/release-config.ts` 已绑定 GitHub 更新通道 `https://github.com/Lucy77m/GlassNews`（`electron-builder.yml` publish 指向 `Lucy77m/GlassNews`，保留最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 显式关闭，开发态停在 `dev` 不请求 GitHub API）。`src/mobile/` 严格冻结，`git diff -- src/mobile/` 必须为空。既有新配置（`SettingsV1.network.sourceProxyModes`、`SettingsV1.appearance.language`、`SettingsV1.appearance.followSystemDark`、`SettingsV1.agentApi`、`SettingsV1.automation`、`SettingsV1.sources.enabledSourcePacks`）均以**带默认值的可选字段**扩展，旧 `settings.json` 与备份 v4 必须继续可读。
 10. **核心文件行数上限**：`electron/main.ts ≤ 350` 行、后端兼容门面 `electron/backend-service.ts ≤ 250` 行、应用壳 `src/app/App.tsx ≤ 450` 行、正文阅读器 `src/components/reader/ArticleReaderPane.tsx ≤ 500` 行、信源设置容器 `src/components/settings/sections/SourcesSection.tsx ≤ 420` 行、`src/views/swarm/SwarmView.tsx ≤ 380` 行；活跃桌面代码通过 React Doctor 的 0 错误门禁。新增主进程服务必须独立成模块并通过 `electron/ipc/` 或初始化协调器挂载，不得把业务堆入 `main.ts`。
 11. **Stage R14 红线（跨平台 × 四语 × 原貌双语 × 本地 Agent 底座，继续生效）**：
     - **单源网络路由与域名防劫持**：本机回环与私网/局域网目标恒直连且无 fallback；公网源仅在传输层故障（timeout / network / TLS / 连接重置 / DNS）允许单次切另一通路，HTTP 401/403/404/429/5xx 与 `parse_empty` 严禁切换；诊断与容错过程绝不改写用户已保存的代理模式；公开热榜适配器必须经 `expectedDomains` 白名单校验协议（仅 `http:`/`https:`）与主机，丢弃并计数异常外链。
@@ -51,7 +53,14 @@
     - **暖炭黑墨与光学护栏**：`charcoal-ink` 为第 5 套且唯一夜间纸面（默认仍 `studio-white`，WCAG AA ≥ 4.5:1，无纯黑无霓虹）；`followSystemDark` 默认关闭；`globals.css` 硬编码浅色 inset 阴影迁移为 `--inset-highlight` / `--inset-shadow` token；1440×900 与 1180×760 在亮色与暖炭纸面下宿主 `≤ 8` 且静止/移鼠 WebGL2 绘制严格为 0。
     - **四语全视图与静态门禁**：`zh-CN / en-US / ja-JP / ko-KR` 四语词典键集 100% 等价、无空串、`{placeholder}` 一致、非中文词典无漏译简体中文；活跃桌面视图/阅读器/弹窗/设置分节/主进程托盘菜单通知全部四语，`pnpm verify:i18n` 静态扫描核心 UI 0 漏译告警（中文抓取新闻原文与中文媒体名白名单除外）。
     - **零发布保护（同 R14）**：严禁 `git push`、`git tag`、`gh release create` 或修改远端仓库；`docs/assets/social-preview.miora` 保持原样；`plans/` 顶层严格仅 `SPEC.md` 与 `CURRENT.md`；作者/提交者统一 `Lucy77m <271613388+Lucy77m@users.noreply.github.com>`；严禁写入本机私密目录或真实密钥。
-13. **R16 排队项（本阶段不施工）**：热点长期趋势库与自定义看板、多用户协作、移动端重启、云端同步明确排在 Stage R16；Stage R15 不得顺手抢跑或留空壳开关。
+13. **R16 范围**：桌面回访、证据核对、可撤销排除、7/30 天本地趋势与个人主线。移动端、云同步和多用户协作继续冻结。交接见 [R16](docs/design/r16/spec-handoff.md)。
+14. **Stage R17 红线（每日头版 × 重要变化 × 时间可信 × SQLite v16，继续零发布）**：
+    - **首屏与导航**：实时热点内默认「头版概览」（最多三要闻 + 两变化、空位互补、同一事件不重复占位），可经 `SettingsV1.reading.frontPageDefault`（`overview` 默认 / `article`）切回直接精读；不新增一级导航或第三个顶栏主模式；点击条目仍在 65% 主栏进入精读或差异证据；返回概览保持选择与滚动位置。
+    - **Zero-AI 确定性**：头版排序、要闻理由、变化识别、差异证据全部本地确定性实现，不调用任何 AI/付费模型、不新增网络外发；排序权重固定为去重报道覆盖 35% / 当前榜单位置 30% / 新鲜度 20% / 近期排名上升 15%，同分按最近有效观测时间与事件 ID 稳定排序。
+    - **时间语义**：观测时间、来源发布时间、来源更新时间、本机首次发现分开存储；`baidu / weibo / toutiao / douyin / hupu / github / googletrends / reddit / manual` 等观察型适配器一律 `unknown`，缺失/非法/超 24h 未来时间按未知处理；`publishedAt` 仅为兼容列，未知时界面不得显示“报道于”。
+    - **报道版本与差异**：SQLite v16 新增 `report_revisions` 与 `report_revision_stats`（触发器维护，清理同步）；仅标题、公开导语或可信时间变化时追加版本，旧记录按未知处理、不补造历史；差异仅限数字+单位（需上下文对象与单位一致）、明确日期（单日期）、有限状态词（需共享对象词）；不同型号/年份、纯转载、标点变化、同文本双状态与语义模糊一律不自动判定；每条差异必须可回溯前后侧版本与原文句子，排除任一侧来源后立即失效、撤销后恢复。
+    - **头版覆盖与诚实状态**：候选来自主进程 SQLite 完整窗口查询（不依赖渲染层前 200 条），覆盖网络模式、分类、个人主线、屏蔽词、规则与证据排除；部分失败/过期/无历史/空态/失败均如实展示并可重试；主进程桥接 `getFrontPageOverview` / `getReportDifference` 只读，沿用 `acknowledgeProgress` / `setEvidenceExclusion` 写接口；旧请求迟到不得覆盖新结果。
+    - **门禁与零发布**：`pnpm verify:r17`、`pnpm benchmark:r17` 与 `e2e/r17-front-page.spec.ts` 保留；`src/mobile/` 零改动、`plans/` 顶层仅两份文件、不新增重型依赖、不调用真实付费模型、不发布不上推；独立真实新闻样本门禁、真人体验与竞品对照未完成前必须标记 `NOT_RUN`，不得宣称 30 秒目标已达成。
 
 ## 4. 历史教训与防偏航守则（2026-12-14 复位复盘）
 

@@ -1,0 +1,510 @@
+import type { DatabaseSync } from 'node:sqlite'
+import type { TimeBasis, TopicCategory } from '../../src/contracts/glassnews'
+import type {
+  DifferenceKind,
+  FrontPageCoverage,
+  FrontPageEntry,
+  FrontPageQuery,
+  FrontPageReason,
+  FrontPageOverview,
+  ReportDifference,
+} from '../../src/contracts/front-page'
+import { readTrackedTopicIdsFromWorkspace } from './briefing'
+import { progressScope } from './progress'
+import { parseTimeBasis } from './report-history'
+import { buildReportDifference, diffRevisionPair, parseDifferenceId, type RevisionInput } from './report-diff'
+
+const WINDOW_HOURS = 24
+const DAY_MS = 24 * 3_600_000
+const STALE_AFTER_MS = 6 * 3_600_000
+const MAX_ENTRIES = 5
+const MAX_HEADLINES = 3
+const MAX_CHANGES = 2
+const CATEGORY_CAP = 2
+
+function clamp01(value: number): number {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
+}
+
+type ObservationRow = {
+  topicId: string
+  sourceId: string
+  kind: string
+  title: string
+  excerpt: string
+  publishedAt?: string
+  timeBasis: TimeBasis
+  rank?: number
+  observedAt: string
+  onBoard: boolean
+  platform: string
+  label: string
+}
+
+type TopicMetrics = {
+  version: number
+  hasDiscovered: boolean
+  hasTitle: boolean
+  surgeDelta: number
+  latestObservedAt: string
+}
+
+type TopicAggregate = {
+  topicId: string
+  headline: string
+  category?: TopicCategory
+  rows: ObservationRow[]
+  metrics: TopicMetrics
+}
+
+function topicVersion(aggregate: TopicAggregate): number {
+  return aggregate.metrics.version
+}
+
+function loadCoverage(db: DatabaseSync, windowStart: string, nowMs: number): FrontPageCoverage {
+  const rows = db.prepare(`
+    SELECT board,
+      MAX(CASE WHEN status <> 'failed' THEN 1 ELSE 0 END) AS ok,
+      MAX(CASE WHEN status <> 'failed' THEN observed_at END) AS last_ok,
+      MAX(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
+    FROM observation_runs WHERE observed_at >= ? GROUP BY board
+  `).all(windowStart) as Array<Record<string, unknown>>
+  let successfulBoards = 0
+  let failedBoards = 0
+  let lastSuccessfulAt: string | undefined
+  for (const row of rows) {
+    if (Number(row.ok) === 1) {
+      successfulBoards += 1
+      const at = row.last_ok ? String(row.last_ok) : undefined
+      if (at && (!lastSuccessfulAt || at > lastSuccessfulAt)) lastSuccessfulAt = at
+    } else if (Number(row.failed) === 1) {
+      failedBoards += 1
+    }
+  }
+  const stale = !lastSuccessfulAt || nowMs - Date.parse(lastSuccessfulAt) > STALE_AFTER_MS
+  return {
+    windowHours: WINDOW_HOURS,
+    successfulBoards,
+    failedBoards,
+    lastSuccessfulAt,
+    partial: successfulBoards > 0 && failedBoards > 0,
+    stale,
+  }
+}
+
+function mapLatestRow(row: Record<string, unknown>): ObservationRow {
+  return {
+    topicId: String(row.topic_id),
+    sourceId: String(row.source_id),
+    kind: String(row.kind),
+    title: String(row.title),
+    excerpt: String(row.excerpt ?? ''),
+    publishedAt: row.published_at ? String(row.published_at) : undefined,
+    timeBasis: parseTimeBasis(row.time_basis),
+    rank: row.rank == null ? undefined : Number(row.rank),
+    observedAt: String(row.observed_at),
+    onBoard: Number(row.on_board) === 1,
+    platform: String(row.platform ?? ''),
+    label: String(row.label ?? row.platform ?? ''),
+  }
+}
+
+/**
+ * 候选全集：从 SQLite 时间索引窗口内聚合，不依赖渲染层已加载的列表。
+ * 只把每个 (事件, 来源) 的最新观测和每事件指标带入 JS，避免 24h 全量行转换开销。
+ */
+function loadTopicAggregates(
+  db: DatabaseSync, scope: ReturnType<typeof progressScope>, windowStart: string, nowIso: string, nowMs: number,
+): Map<string, TopicAggregate> {
+  const needsTopics = /(?:^|[^\w])t\./.test(scope.sql)
+  const topicJoin = needsTopics ? 'JOIN topics t ON t.id = o.topic_id' : ''
+  const surgeFloor = new Date(nowMs - 3_600_000).toISOString()
+
+  const dispatch = db.prepare(`
+    SELECT o.topic_id,
+      COALESCE(MAX(CASE WHEN o.eligible = 1 THEN o.seq END), MAX(o.seq)) AS version,
+      MAX(CASE WHEN o.kind = 'discovered' THEN 1 ELSE 0 END) AS has_discovered,
+      MAX(CASE WHEN o.kind = 'title' THEN 1 ELSE 0 END) AS has_title,
+      MAX(CASE WHEN o.observed_at >= ? AND o.rank_delta > 0 THEN o.rank_delta END) AS surge_delta,
+      MAX(o.observed_at) AS latest_observed_at
+    FROM topic_observations o
+    ${topicJoin}
+    WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql})
+    GROUP BY o.topic_id
+  `).all(surgeFloor, windowStart, nowIso, ...scope.values) as Array<Record<string, unknown>>
+
+  const map = new Map<string, TopicAggregate>()
+  for (const row of dispatch) {
+    const topicId = String(row.topic_id)
+    map.set(topicId, {
+      topicId,
+      headline: '',
+      category: undefined,
+      rows: [],
+      metrics: {
+        version: Number(row.version ?? 0),
+        hasDiscovered: Number(row.has_discovered) === 1,
+        hasTitle: Number(row.has_title) === 1,
+        surgeDelta: Number(row.surge_delta ?? 0),
+        latestObservedAt: row.latest_observed_at ? String(row.latest_observed_at) : windowStart,
+      },
+    })
+  }
+  if (!map.size) return map
+
+  // SQLite bare-column aggregate: unqualified columns come from the row holding MAX(seq).
+  const latestRows = db.prepare(`
+    SELECT o.topic_id, o.source_id, o.kind, o.title, o.excerpt, o.published_at, o.time_basis,
+           o.rank, o.observed_at, MAX(o.seq) AS latest_seq,
+           EXISTS(SELECT 1 FROM current_board cb WHERE cb.platform = o.board AND cb.source_id = o.source_id) AS on_board,
+           COALESCE((SELECT s.source_label FROM sources s WHERE s.id = o.source_id), (SELECT s.platform FROM sources s WHERE s.id = o.source_id)) AS label,
+           (SELECT s.platform FROM sources s WHERE s.id = o.source_id) AS platform,
+           ${needsTopics ? 't.category, MAX(t.headline) AS topic_headline' : '(SELECT t.category FROM topics t WHERE t.id = o.topic_id) AS category, (SELECT t.headline FROM topics t WHERE t.id = o.topic_id) AS topic_headline'}
+    FROM topic_observations o
+    ${topicJoin}
+    WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql})
+    GROUP BY o.topic_id, o.source_id
+  `).all(windowStart, nowIso, ...scope.values) as Array<Record<string, unknown>>
+
+  for (const raw of latestRows) {
+    const aggregate = map.get(String(raw.topic_id))
+    if (!aggregate) continue
+    if (!aggregate.headline) {
+      aggregate.headline = String(raw.topic_headline ?? raw.title)
+      aggregate.category = raw.category ? String(raw.category) as TopicCategory : undefined
+    }
+    aggregate.rows.push(mapLatestRow(raw))
+  }
+  for (const aggregate of map.values()) {
+    if (!aggregate.headline) aggregate.headline = aggregate.rows[0]?.title ?? aggregate.topicId
+  }
+  return map
+}
+
+type HeadlineCandidate = {
+  entry: FrontPageEntry
+  score: number
+  latestAt: string
+}
+
+type RevisionStat = { revisionCount: number; lastRevisionAt?: string }
+
+function loadRevisionStats(db: DatabaseSync): Map<string, RevisionStat> {
+  const map = new Map<string, RevisionStat>()
+  const rows = db.prepare('SELECT topic_id, revision_count, last_revision_at FROM report_revision_stats').all() as Array<Record<string, unknown>>
+  for (const row of rows) {
+    map.set(String(row.topic_id), {
+      revisionCount: Number(row.revision_count ?? 0),
+      ...(row.last_revision_at ? { lastRevisionAt: String(row.last_revision_at) } : {}),
+    })
+  }
+  return map
+}
+
+function headlineContentKey(title: string, excerpt: string): string {
+  return `${title.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]+/gu, '')}|${excerpt.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]+/gu, '')}`
+}
+
+function headlineScore(
+  aggregate: TopicAggregate, windowStart: string, nowMs: number, stats: RevisionStat | undefined,
+): HeadlineCandidate {
+  const onBoard = aggregate.rows.filter((row) => row.onBoard)
+  const selected = onBoard.length ? onBoard : aggregate.rows
+  const contentKeys = new Set<string>()
+  const platforms = new Set<string>()
+  let bestRank: number | undefined
+  let latestObservedAt = ''
+  for (const row of selected) {
+    platforms.add(row.platform)
+    contentKeys.add(headlineContentKey(row.title, row.excerpt || row.title))
+    if (row.rank != null && row.rank > 0 && (bestRank === undefined || row.rank < bestRank)) bestRank = row.rank
+    if (row.observedAt > latestObservedAt) latestObservedAt = row.observedAt
+  }
+  const { version, hasDiscovered: newEvent, hasTitle: contentUpdated, surgeDelta, latestObservedAt: topicLatest } = aggregate.metrics
+  if (topicLatest > latestObservedAt) latestObservedAt = topicLatest
+
+  const revisionCount = stats?.revisionCount ?? 0
+  const latestRevisionAt = stats?.lastRevisionAt ?? latestObservedAt
+  const effectiveUpdate = newEvent || (revisionCount > 1 && contentUpdated)
+
+  const coverageScore = clamp01(contentKeys.size / 3)
+  const rankScore = bestRank != null ? clamp01((51 - bestRank) / 50) : 0
+  const freshness = effectiveUpdate ? 1 : clamp01(1 - (nowMs - Date.parse(latestRevisionAt)) / DAY_MS)
+  const surgeScore = clamp01(surgeDelta / 20)
+  const score = coverageScore * 0.35 + rankScore * 0.30 + freshness * 0.20 + surgeScore * 0.15
+
+  const reasons: FrontPageReason[] = []
+  if (platforms.size >= 2) reasons.push({ kind: 'platforms', count: platforms.size })
+  if (bestRank != null && bestRank <= 10) reasons.push({ kind: 'topRank', rank: bestRank })
+  if (surgeDelta >= 3) reasons.push({ kind: 'rankRise', delta: surgeDelta })
+  if (effectiveUpdate && reasons.length < 2) reasons.push({ kind: 'newEvent' })
+  if (!reasons.length) reasons.push({ kind: 'updated' })
+
+  return {
+    score: Number(score.toFixed(6)),
+    latestAt: latestObservedAt || windowStart,
+    entry: {
+      kind: 'headline',
+      topicId: aggregate.topicId,
+      headline: aggregate.headline,
+      category: aggregate.category,
+      version,
+      latestObservedAt: latestObservedAt || windowStart,
+      reasons,
+    },
+  }
+}
+
+type ChangeCandidate = {
+  entry: FrontPageEntry
+  focused: boolean
+  observedAt: string
+}
+
+function mapRevision(row: Record<string, unknown>): RevisionInput {
+  return {
+    id: Number(row.id),
+    topicId: String(row.topic_id),
+    sourceId: String(row.source_id),
+    label: String(row.label ?? row.source_id),
+    observedAt: String(row.observed_at),
+    title: String(row.title),
+    excerpt: String(row.excerpt ?? ''),
+    url: String(row.url),
+    publishedAt: row.published_at ? String(row.published_at) : undefined,
+    timeBasis: parseTimeBasis(row.time_basis),
+  }
+}
+
+const KIND_PRIORITY: Record<DifferenceKind, number> = { number: 0, date: 1, status: 2 }
+
+function topicChangeCandidate(
+  aggregate: TopicAggregate, allRevisions: RevisionInput[], excluded: ReadonlySet<string>, windowStart: string,
+  focused: boolean, labelFor: (sourceId: string) => string,
+): ChangeCandidate[] {
+  const revisions = allRevisions.filter((revision) => !excluded.has(revision.sourceId))
+  if (revisions.length < 2) return []
+
+  const found = new Map<string, { diff: ReportDifference; observedAt: string }>()
+  const record = (before: RevisionInput, after: RevisionInput) => {
+    if (after.observedAt < windowStart) return
+    if (Date.parse(after.observedAt) < Date.parse(before.observedAt)) return
+    const pairs = diffRevisionPair(before, after)
+    if (!pairs.length) return
+    const labelledBefore = { ...before, label: labelFor(before.sourceId) }
+    const labelledAfter = { ...after, label: labelFor(after.sourceId) }
+    for (const pair of pairs) {
+      const difference = buildReportDifference(labelledBefore, labelledAfter, pair)
+      const dedupeKey = `${difference.kind}|${difference.key}|${pair.beforeValue}|${pair.afterValue}`
+      const existing = found.get(dedupeKey)
+      if (!existing || difference.observedAt > existing.observedAt) found.set(dedupeKey, { diff: difference, observedAt: difference.observedAt })
+    }
+  }
+
+  const bySource = new Map<string, RevisionInput[]>()
+  for (const revision of revisions) {
+    const list = bySource.get(revision.sourceId) ?? []
+    list.push(revision)
+    bySource.set(revision.sourceId, list)
+  }
+  const latestPerSource: RevisionInput[] = []
+  for (const list of bySource.values()) {
+    for (let i = 1; i < list.length; i += 1) record(list[i - 1], list[i])
+    latestPerSource.push(list[list.length - 1])
+  }
+  // 同题新稿：仅比较不同来源的最近版本（限制组合数量，避免 O(n²) 放大）。
+  const recentLatest = latestPerSource.slice(0, 8)
+  for (let i = 0; i < recentLatest.length; i += 1) {
+    for (let j = i + 1; j < recentLatest.length; j += 1) {
+      const a = recentLatest[i]
+      const b = recentLatest[j]
+      const earlier = Date.parse(a.observedAt) <= Date.parse(b.observedAt) ? a : b
+      const later = earlier === a ? b : a
+      record(earlier, later)
+    }
+  }
+
+  const best = [...found.values()]
+    .sort((a, b) => KIND_PRIORITY[a.diff.kind] - KIND_PRIORITY[b.diff.kind] || b.observedAt.localeCompare(a.observedAt) || a.diff.id.localeCompare(b.diff.id))[0]
+  if (!best) return []
+  const reasonKind = best.diff.kind === 'number' ? 'numberChange' : best.diff.kind === 'date' ? 'dateChange' : 'statusChange'
+  return [{
+    focused,
+    observedAt: best.observedAt,
+    entry: {
+      kind: 'change',
+      topicId: aggregate.topicId,
+      headline: aggregate.headline,
+      category: aggregate.category,
+      version: topicVersion(aggregate),
+      latestObservedAt: best.observedAt,
+      reasons: [{ kind: reasonKind }],
+      difference: best.diff,
+    },
+  }]
+}
+
+function readTopicIds(db: DatabaseSync): Set<string> {
+  const ids = new Set<string>()
+  try {
+    const rows = db.prepare("SELECT item_key FROM read_items WHERE item_key LIKE 'topic:%'").all() as Array<Record<string, unknown>>
+    for (const row of rows) ids.add(String(row.item_key).slice('topic:'.length))
+  } catch {
+    // read_items may be absent in minimal test schemas
+  }
+  return ids
+}
+
+export function buildFrontPageOverview(
+  db: DatabaseSync,
+  settings: unknown,
+  query: FrontPageQuery = {},
+  now = new Date(),
+): FrontPageOverview {
+  const nowMs = now.getTime()
+  const windowStart = new Date(nowMs - WINDOW_HOURS * 3_600_000).toISOString()
+  const nowIso = now.toISOString()
+  const scope = progressScope(settings, { category: query.category, track: query.track }, false, db)
+  const coverage = loadCoverage(db, windowStart, nowMs)
+  const hasHistory = Boolean(db.prepare(
+    "SELECT 1 FROM observation_runs WHERE status IN ('success', 'unchanged') AND observed_at < ? LIMIT 1",
+  ).get(windowStart))
+  const aggregates = loadTopicAggregates(db, scope, windowStart, nowIso, nowMs)
+  const stats = loadRevisionStats(db)
+  const headlines: HeadlineCandidate[] = []
+  for (const aggregate of aggregates.values()) headlines.push(headlineScore(aggregate, windowStart, nowMs, stats.get(aggregate.topicId)))
+  headlines.sort((a, b) => b.score - a.score || b.latestAt.localeCompare(a.latestAt) || a.entry.topicId.localeCompare(b.entry.topicId))
+
+  const changes: ChangeCandidate[] = []
+  if (hasHistory) {
+    const tracked = new Set(readTrackedTopicIdsFromWorkspace(db))
+    const readTopics = readTopicIds(db)
+    const lookupStart = new Date(nowMs - (WINDOW_HOURS * 3_600_000 + 2 * DAY_MS)).toISOString()
+    const revisionRows = db.prepare(`
+      SELECT r.* FROM report_revisions r
+      WHERE r.observed_at >= ? AND r.observed_at <= ?
+      ORDER BY r.id ASC
+    `).all(lookupStart, nowIso) as Array<Record<string, unknown>>
+    const labelCache = new Map<string, string>()
+    const labelStatement = db.prepare('SELECT COALESCE(source_label, platform) AS label FROM sources WHERE id = ?')
+    const labelFor = (sourceId: string): string => {
+      let label = labelCache.get(sourceId)
+      if (label === undefined) {
+        label = String((labelStatement.get(sourceId) as { label?: unknown } | undefined)?.label ?? sourceId)
+        labelCache.set(sourceId, label)
+      }
+      return label
+    }
+    const revisionsByTopic = new Map<string, RevisionInput[]>()
+    for (const row of revisionRows) {
+      const topicId = String(row.topic_id)
+      if (!aggregates.has(topicId)) continue
+      const list = revisionsByTopic.get(topicId) ?? []
+      list.push(mapRevision(row))
+      revisionsByTopic.set(topicId, list)
+    }
+    const excludedByTopic = new Map<string, Set<string>>()
+    for (const row of db.prepare('SELECT topic_id, source_id FROM evidence_exclusions').all() as Array<Record<string, unknown>>) {
+      const topicId = String(row.topic_id)
+      const set = excludedByTopic.get(topicId) ?? new Set<string>()
+      set.add(String(row.source_id))
+      excludedByTopic.set(topicId, set)
+    }
+    const pending: Array<{ aggregate: TopicAggregate; revisions: RevisionInput[]; excluded: Set<string>; focused: boolean; latestAt: string }> = []
+    for (const aggregate of aggregates.values()) {
+      const revisions = revisionsByTopic.get(aggregate.topicId)
+      if (!revisions || revisions.length < 2) continue
+      const focused = Boolean(query.track) || tracked.has(aggregate.topicId) || readTopics.has(aggregate.topicId)
+      pending.push({
+        aggregate, revisions, excluded: excludedByTopic.get(aggregate.topicId) ?? new Set<string>(),
+        focused, latestAt: revisions[revisions.length - 1]?.observedAt ?? '',
+      })
+    }
+    pending.sort((a, b) => Number(b.focused) - Number(a.focused) || b.latestAt.localeCompare(a.latestAt) || a.aggregate.topicId.localeCompare(b.aggregate.topicId))
+    for (const item of pending) {
+      if (changes.length >= MAX_ENTRIES) break
+      changes.push(...topicChangeCandidate(item.aggregate, item.revisions, item.excluded, windowStart, item.focused, labelFor))
+    }
+  }
+
+  const pickedHeadlines: FrontPageEntry[] = []
+  const pickedChanges: FrontPageEntry[] = []
+  const used = new Set<string>()
+  const categoryCount = new Map<string, number>()
+
+  const takeHeadline = (candidate: HeadlineCandidate, enforceCap: boolean): boolean => {
+    if (used.has(candidate.entry.topicId)) return false
+    const category = candidate.entry.category
+    if (enforceCap && category && (categoryCount.get(category) ?? 0) >= CATEGORY_CAP) return false
+    used.add(candidate.entry.topicId)
+    if (category) categoryCount.set(category, (categoryCount.get(category) ?? 0) + 1)
+    pickedHeadlines.push(candidate.entry)
+    return true
+  }
+  const takeChange = (candidate: ChangeCandidate): boolean => {
+    if (used.has(candidate.entry.topicId)) return false
+    used.add(candidate.entry.topicId)
+    pickedChanges.push(candidate.entry)
+    return true
+  }
+
+  if (!hasHistory) {
+    for (const candidate of headlines) {
+      if (pickedHeadlines.length >= MAX_ENTRIES) break
+      takeHeadline(candidate, false)
+    }
+  } else {
+    for (const candidate of changes) {
+      if (pickedChanges.length >= MAX_CHANGES) break
+      takeChange(candidate)
+    }
+    for (const candidate of headlines) {
+      if (pickedHeadlines.length >= MAX_HEADLINES) break
+      takeHeadline(candidate, true)
+    }
+    for (const candidate of headlines) {
+      if (pickedHeadlines.length + pickedChanges.length >= MAX_ENTRIES) break
+      takeHeadline(candidate, true)
+    }
+    for (const candidate of headlines) {
+      if (pickedHeadlines.length + pickedChanges.length >= MAX_ENTRIES) break
+      takeHeadline(candidate, false)
+    }
+    for (const candidate of changes) {
+      if (pickedHeadlines.length + pickedChanges.length >= MAX_ENTRIES) break
+      takeChange(candidate)
+    }
+  }
+
+  return {
+    generatedAt: nowIso,
+    hasHistory,
+    headlines: pickedHeadlines,
+    changes: pickedChanges,
+    coverage,
+  }
+}
+
+export function getReportDifferenceById(
+  db: DatabaseSync, topicId: string, differenceId: string,
+): ReportDifference | null {
+  const parsed = parseDifferenceId(differenceId)
+  if (!parsed || parsed.topicId !== topicId) return null
+  const load = (id: number): RevisionInput | undefined => {
+    const row = db.prepare(`
+      SELECT r.*, COALESCE(s.source_label, s.platform) AS label
+      FROM report_revisions r JOIN sources s ON s.id = r.source_id WHERE r.id = ?
+    `).get(id) as Record<string, unknown> | undefined
+    if (!row || String(row.topic_id) !== topicId) return undefined
+    return mapRevision(row)
+  }
+  const before = load(parsed.beforeId)
+  const after = load(parsed.afterId)
+  if (!before || !after) return null
+  const excluded = db.prepare('SELECT 1 FROM evidence_exclusions WHERE topic_id = ? AND source_id IN (?, ?) LIMIT 1')
+    .get(topicId, before.sourceId, after.sourceId)
+  if (excluded) return null
+  const pair = diffRevisionPair(before, after).find((item) => item.kind === parsed.kind && item.key === parsed.key)
+  if (!pair) return null
+  return buildReportDifference(before, after, pair)
+}

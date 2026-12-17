@@ -33,7 +33,7 @@ flowchart TD
     end
 
     subgraph Store["Layer 4 · 本地持久化"]
-        SQL["userData/glassnews.db (SQLite WAL · schema v14)"]
+        SQL["userData/glassnews.db (SQLite WAL · schema v15)"]
         FILES["settings.json / credentials.enc / workspace / offline-media / backups"]
     end
 
@@ -170,7 +170,7 @@ flowchart TD
 ### 9.3 可选专业源包（`src/contracts/source-packs.ts`）
 
 - 4 套默认关闭源包：`ai-research`（arXiv cs.AI/cs.CL/cs.LG + `hf_papers`）、`macro-markets`（`polymarket` + 美联储/SEC/ECB 官方 RSS）、`dev-security`（Lobsters/Cloudflare Blog/CISA）、`east-asia-jp-kr`（Hatena IT/NHK/GeekNews）；`hf_papers` 与 `polymarket` 为只读公开 API 适配器并登记 `expectedDomains`（`huggingface.co` / `polymarket.com`）。
-- `SettingsV1.sources.{enabledSourcePacks, disabledPackSources}` 可选字段；默认 56 源开箱集不变；`probe:sources` 覆盖全部源包，先实网全绿再锁表。
+- `SettingsV1.sources.{enabledSourcePacks, disabledPackSources}` 可选字段；纯国内默认 27 源，全球默认共 56 源；`probe:sources` 覆盖全部源包，先实网全绿再锁表。
 
 ### 9.4 暖炭黑墨纸面与跟随系统（`src/styles/palette.ts` / `globals.css` / `desktop-ipc.ts`）
 
@@ -184,3 +184,11 @@ flowchart TD
 - `electron/mcp/webhook-push.ts` 的 `createAgentWebhookPushController` 在 `callTool` 层与控制器层双重校验 `allowWebhookPush`、渠道凭据与服务端 `validateWebhookEndpointUrl`，复用 `sendManualDigestToChannel`（`force: true, cooldownMs: 0`）发送，返回值仅含渠道名/类型/结果状态/时间/摘要标题与条目数，错误经 `redactSensitiveText` 脱敏；错误码 `WEBHOOK_DISABLED / WEBHOOK_RATE_LIMITED / WEBHOOK_DELIVERY_FAILED / CHANNEL_NOT_FOUND / CHANNEL_DISABLED / CHANNEL_NOT_CONFIGURED / INVALID_ARGUMENT`。
 - `list_webhook_channels` 仅返回渠道非敏元数据、`maskedEndpoint`、安全选项（仅 `barkLevel/ntfyPriority/useProxy`，不含 `telegramChatId/ntfyTopic/barkGroup`）与投递统计；`listCredentialSummaries()` 跳过 `local-agent-token` 与 `webhook-secret:*`，`clearAllCredentials()` 不误删这两类键；`redaction.ts` 将 `hasSecretConfigured` 列为安全布尔指标。
 - CLI 新增 `timeline / burst / rules / packs / webhooks / push` 子命令映射，`skills/glassnews-assistant/` 的 `SKILL.md` 与 `references/tools-and-cli.md` 由 `scripts/generate-skill-docs.mjs` 生成并经 `pnpm verify:skill-sync` 校验（25 tools / 4 resources），Webhook 推送前强制要求先取得用户确认。
+
+## Stage R16 持久层
+
+SQLite v15 增量记录来源观测、事件进展、确认与排除。备份 v4 保存主线设置。
+
+## Stage R17 持久层与头版服务
+
+SQLite v16 增量新增 `report_revisions`（事件/来源/观测序号/标题/公开导语/时间依据/内容键）与 `report_revision_stats` 触发器汇总，并为 `sources` 增加 `time_basis` / `source_updated_at`、为 `topic_observations` 增加 `excerpt` / `time_basis`。适配器时间策略集中在 `electron/backend/time-provenance.ts`；版本写入见 `report-history.ts`；确定性差异引擎见 `report-diff.ts`；主进程头版服务 `front-page.ts` 经 `electron/ipc/front-page-ipc.ts` 暴露只读 `backend:get-front-page-overview` / `backend:get-report-difference`，preload 挂载 `frontPage` 桥。不新增 AI 调用与外部网络请求，备份保持 v4。

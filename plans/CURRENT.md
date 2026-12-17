@@ -1,84 +1,67 @@
-# Stage R15 · `v0.1.1` 本地开发态完整体（已完成 · 暂不发布）
+# Stage R17 · v0.1.1 本地开发态（工程与打包完成 · 真实语料质量门禁未达标）
 
-2026-12-16。基线：`main` 于 `877bcd3`（Stage R14 收口，本地开发态，`v0.1.0` 已公开发布且资产仅含 Windows x64）。`package.json` 保持 `0.1.1` 开发态；SQLite 纯增量升级至 **schema v14**（兼容旧 v13 幂等迁移），工作台备份保持 **v4**（兼容 v1–v4），`src/mobile/` 冻结；MIT 协议防火墙与 Zero-AI First 不动摇。**零发布保护**：本阶段所有提交仅在本地 `main`，未 `git push` / 未 `git tag` / 未 `gh release create`，远端仓库与已发布 `v0.1.0` 资产未改动。
+当前实现：实时热点默认「头版概览」（最多三条要闻 + 两条可核对变化，空位互补）、SQLite v16 报道版本历史、适配器时间可信登记与未知时间处理、确定性报道差异引擎、主进程头版查询与只读 IPC、四语交互与设置项 `reading.frontPageDefault`。应用版本仍为 `0.1.1` 开发态，**零发布保留**（未 push / 未 tag / 未发布），`src/mobile/` 零改动，备份保持 v4。
 
-> **当前状态**：Wave 0–7 全部完成，各 Wave 门禁与 Wave 7 全量顺序门禁已在本机 Windows 宿主实测通过；等待后续阶段决定是否发布。
+- 规格与交接：[docs/design/r17/spec-handoff.md](../docs/design/r17/spec-handoff.md) · [brief](../docs/design/r17/brief.md) · [implementation-plan](../docs/design/r17/implementation-plan.md) · [benchmark-protocol](../docs/design/r17/benchmark-protocol.md)
+- ADR：[r17-report-history](../docs/adr/r17-report-history.md) · [r17-front-page](../docs/adr/r17-front-page.md)
+- 验收记录（含未达标项）：[docs/design/r17/acceptance.md](../docs/design/r17/acceptance.md)
+- 术语：[GLOSSARY.md](../GLOSSARY.md)
 
-## Wave 进度表（本地提交）
+## 本轮已落地
 
-| Wave | 内容 | 状态 | 本地提交 |
-|---|---|---|---|
-| 0 | 账本修订：SQLite v14 + 备份 v4、暖炭黑墨例外、源包/规则/Webhook/四语/MCP 红线 | 完成 | `2b6c4c9` `docs(r15): open Stage R15 ledger and amend v0.1.1 specs` |
-| 1 | SQLite v14 + 热点生命周期 + 跨平台扩散时间线 + 24h 爆发热力榜 | 完成 | `22c7172` `feat(r15): SQLite v14 lifecycle tracking, cross-platform spread timeline and 24h burst radar` |
-| 2 | If-Then 规则引擎 + 动态智能频道 + 9 通道纯 HTTP Webhook 推送 | 完成 | `ec62ba2` `feat(r15): If-Then rule engine, dynamic smart channels and 9-channel zero-dep webhook push` |
-| 3 | 4 套默认关闭的可选专业情报源包（先实网探针后锁表） | 完成 | `eef34ca` `feat(r15): opt-in specialist source packs with probe verification and domain guard` |
-| 4 | 暖炭黑墨（`charcoal-ink`）第 5 套纸面 + 跟随系统深浅色 | 完成 | `87899c0` `feat(r15): editorial Charcoal Ink 5th paper theme, smoked glass optics and system dark sync` |
-| 5 | 全视图四语 i18n 彻底收口 + 静态漏译门禁 | 完成 | `b88c287` `feat(r15): complete four-locale i18n coverage across all desktop views with static coverage gate` |
-| 6 | R15 能力接入 MCP / `glassnews` CLI / 官方 Agent Skill（25 Tools / 4 Resources） | 完成 | `e937c7c` `feat(r15): expose lifecycle, rules, source packs and gated webhook push to MCP, CLI and skill` |
-| 7 | 全量顺序门禁、打包态验收、文档收口与零发布终审 | 完成 | `docs(r15): finalize Stage R15 v0.1.1-dev ledger, docs and verification results`（本提交） |
-
-## 账本冻结范围（Stage R15，均已落地）
-
-1. **持久层**：SQLite `v13 → v14` 幂等增量迁移（`sources` 新增 `first_seen_at / last_seen_at / consecutive_runs / best_rank / prev_rank / rank_delta`，新表 `source_rank_history`、`rule_matches`、`webhook_deliveries`；`schema_meta.version = '14'`）；备份 v4 保持并剥离 Webhook 密钥。
-2. **热点双态**：`PulseView` 顶栏「头版精读 65/35」↔「24h 爆发热力榜」，左侧严格守住 `4+1` 导航，不新增一级菜单；动态智能频道复用自定义主题侧栏槽位。
-3. **规则与推送**：If-Then 规则（`all/any`、7 动作、4 套模板、`rule_matches` 幂等）；9 通道（`feishu / dingtalk / wecom / telegram / bark / ntfy / discord / slack / generic`）纯 TypeScript + `node:crypto` 零依赖；Webhook URL/Token/Secret/Auth Header 仅存 `safeStorage` 的 `webhook-secret:<channelId>`；SSRF 护栏、合批摘要、持久化去重、静默时段、速率限制、审计日志。
-4. **可选源包**：`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr` 默认全关，不改变默认 56 源集；先实网探针 100% 绿后 `--write-lock`。
-5. **纸面**：第 5 套出版级夜间纸面 `charcoal-ink`（默认仍 `studio-white`，`followSystemDark` 默认关闭；无纯黑无霓虹；烟熏矿石玻璃光学；亮色 4 套与暖炭均满足宿主 `≤ 8`、静止/移鼠 0 绘制）。
-6. **四语收口**：四语词典模块化（`common / pulse / channels / watchlist / github / aiDesk / settings / modals`），全视图硬编码中文清零，`pnpm verify:i18n` 静态漏译门禁。
-7. **MCP/CLI/Skill**：25 Tools / 4 Resources；新增 5 只读 + 1 门控 `send_webhook_digest`（`agentApi.allowWebhookPush` 默认 `false`，禁用任意 URL，强制确认与审计）。
-8. **零发布与仓库卫生**：作者/提交者唯一 `Lucy77m <271613388+Lucy77m@users.noreply.github.com>`；`docs/assets/social-preview.miora` 保持未跟踪原样；`plans/` 顶层严格仅 2 份；`src/mobile/` 零改动；核心 6 文件行数上限未突破。
-
-## 核心文件行数基线（Wave 7 收口实测）
-
-| 文件 | 当前 / 上限 |
-|---|---:|
-| `electron/main.ts` | 347 / 350 |
-| `electron/backend-service.ts` | 60 / 250 |
-| `src/app/App.tsx` | 290 / 450 |
-| `src/components/reader/ArticleReaderPane.tsx` | 483 / 500 |
-| `src/components/settings/sections/SourcesSection.tsx` | 256 / 420 |
-| `src/views/swarm/SwarmView.tsx` | 371 / 380 |
-
-## Wave 7 全量门禁实测（Windows 23H2 本机 · 严格串行）
-
-| # | 门禁 | 实测结果 |
+| Wave | 内容 | 状态 |
 |---|---|---|
-| 1 | `pnpm typecheck` | 通过（web + node 双工程 0 错误） |
-| 2 | `pnpm test` | 79 test files · 654 passed / 13 skipped（667） |
-| 3 | `pnpm verify:i18n` | 0 hardcoded Chinese UI strings across 197 active desktop files |
-| 4 | `pnpm verify:skill-sync` | skill docs in sync（25 tools / 4 resources） |
-| 5 | `pnpm build` | 通过（main / preload / renderer + `out/cli/glassnews.mjs`） |
-| 6 | `pnpm verify:r11` | `tests/r11` 35 passed；Playwright e2e 1 passed（3.8s） |
-| 7 | `pnpm verify:desktop` | 26 项 · 0 失败；含 R15 暖炭黑墨纸面护栏 1440×900 与 1180×760（hostCount 5 · idleDraws 0 · mouseDraws 0 · ready 2）及恢复 `studio-white` |
-| 8 | `pnpm verify:r7` | 8/8 passed |
-| 9 | `pnpm verify:r9` | 8 项 PASS（隔离桌面、五视图光学、信源体检、重算、Ctrl+K、目录高亮、晨报、0 错误） |
-| 10 | `pnpm verify:r10` | 14 项 PASS（推演流式、回测叠画、反事实、中止、预算、访谈、导出、提示、0 错误） |
-| 11 | `npx --yes react-doctor@0.9.23 . --yes` | **0 errors**（266 warnings，Score 62/100 Needs work，全部为 warning） |
-| 12 | `pnpm probe:sources --json` | **103 / 103 通过**（`cn-direct` 36 + `global` 67，0 失败） |
-| 13 | `pnpm package:win` + `pnpm package:skill` + `node scripts/report-r11-resources.mjs release` | 打包通过；Skill 包 8,744 bytes / 2 files；许可证 `direct 24 / packed 47 / fonts 306 / cjkFonts 101 / unknown []`（未知许可证 0） |
-| 14 | 打包态验收 | `verify-r9-desktop --packaged` 3 项 PASS（SQLite v14）；`GLASSNEWS_TEST_EXE=release/win-unpacked/GlassNews.exe pnpm test:e2e` 1 passed（6.2s）；`verify-r11-portable.ps1` 两轮 PASS（SQLite 14，exit 0） |
+| W0 | R16 基线保护（三个产物哈希复核）、R17 交接文档/ADR/术语与现行规范修订 | 完成 |
+| W1 | 时间策略登记 `time-provenance.ts`、五个榜单适配器去除采集时刻伪装、SQLite v16（`report_revisions` + `report_revision_stats` 触发器、时间/导语列）、版本历史 `report-history.ts`、清理纳入留存、`ProgressEvidence` 可信时间 | 完成 |
+| W2 | 确定性差异引擎 `report-diff.ts`（数字+单位、日期、有限状态词；型号/年份/单位/错位/纯转载/双状态拒绝） | 完成 |
+| W3 | 主进程 `front-page.ts`（完整 24h 候选、去重加权排序、要点/变化分配、覆盖与部分失败/过期/无历史）、`front-page-ipc.ts`、preload `frontPage` 桥、回访精确计数 | 完成 |
+| W4 | `FrontPageOverview` / `DifferenceEvidence`、PulseView 默认概览与返回保持、设置开关与四语词典、`ProgressWorkspace` 导语展示 | 完成（源码 + 打包态 E2E 通过） |
+| W5 | 真实语料验证集（90 源 / 2070 条 / 9 自然日 / 7 领域；600 冻结聚合对 + 128 调优对）、质量门禁脚本 | 数据集与门禁脚本完成；**聚合门禁 NOT_MET（P 79.22% / R 58.10%）**；变化样本 **NOT_RUN** |
+| W6 | 真人体验与竞品对照 | **用户取消，不执行** |
+| W7 | 全量回归、实窗脚本、性能基准、隔离打包 `release/r17/`、打包态与便携版验收 | 完成（唯一未过：`polymarket` 可选源探针 >4MB；质量门禁见 W5） |
 
-Markdown 死链校验：Git 跟踪 Markdown 29 份 / 相对链接 155 条 / 缺失 0。
+## 已执行门禁实测（Windows 23H2 · Ryzen 7 9700X · 2026-12-17）
 
-## Wave 7 产物路径与 SHA-256（`release/`，git 忽略）
+| 门禁 | 结果 |
+|---|---|
+| `pnpm typecheck` | 通过 |
+| `pnpm test` | 85 文件通过 / 2 跳过；687 通过 / 15 跳过 |
+| `pnpm verify:i18n` | 0 硬编码中文，209 活跃文件 |
+| `pnpm verify:skill-sync` | in sync（25 tools / 4 resources） |
+| `pnpm build` | 通过（含 CLI） |
+| `pnpm verify:r16` | 7 文件 39 用例通过 |
+| `pnpm verify:r17` | 6 文件 33 用例通过 |
+| `pnpm verify:r17:quality` | **失败（预期）**：P 79.22% < 97%、R 58.10% < 90%；change-pairs NOT_RUN |
+| `pnpm benchmark:r16` | inbox P95 8.47ms、趋势 P95 0.62ms、冷启动 1822ms |
+| `pnpm benchmark:r17` | 头版 P95 132.44ms、差异 0.07ms、回访 0.04ms、30 天趋势 0.96ms；冷启动头版 141.4ms / 首次趋势 1110.15ms |
+| `pnpm verify:desktop` | 26 项通过 |
+| `pnpm verify:r7 / r10 / r11` | 8/8 · 14 项 · 35 用例 + 3 E2E 通过 |
+| `pnpm verify:r9`（源码 + 打包态） | 通过（打包态 SQLite v16、0 错误） |
+| 打包态 Playwright E2E | 3 passed |
+| 便携版两轮重启 | 通过（SQLite 16，sources 45 → 234，同一 source 保留） |
+| `npx react-doctor@0.9.23 . --yes` | 0 errors / 269 warnings / Score 63 |
+| `probe:sources --json` | 102/103（默认启用源全过；可选 `polymarket` >4MB 失败）；条目 2669，可解析时间 2378，可信来源时间 2355 |
+| 许可证资源 `release/r17` | unknown 0（direct 24 / packed 47 / fonts 306 / cjkFonts 101） |
+
+## 下一步（数据质量收口）
+
+1. 改进真实语料上的聚合质量（先处理汇总/快讯文章误合并、同实体不同事件区分、跨语言同事件），在调优集上迭代、冻结验证集只最终复测，目标回到 P ≥ 97% / R ≥ 90%。
+2. 在更长观察窗或更多源上采集同事件跨时间变化，补足 ≥300 对（≥100 有效变化 + ≥150 困难负例）变更验证集并跑变化 P / R 门禁。
+3. 如后续重新需要真人体验，再按 `benchmark-protocol.md` 另起试验；本轮已取消，不影响工程收口。
+4. Linux / macOS 实机与签名环境补齐后分别记录。
+
+## R17 本地产物（`release/r17/`）
 
 | 产物 | SHA-256 |
 |---|---|
-| `release/GlassNews-Setup-0.1.1-x64.exe` | `b3d03c574a552f713251c0383711601ca99506f63d1ac9335c6bc140fa554937` |
-| `release/GlassNews-Portable-0.1.1-x64.exe` | `cf09cd8ef8fda2c0970af351c7412d8279070fde0c70820d4f1494f6759b1411` |
-| `release/GlassNews-Setup-0.1.1-x64.exe.blockmap` | `0207838095ae86f7ccb9547c78410cb2a608073875e551e8e6cf1e95cf89f530` |
-| `release/latest.yml` | `af8f83fe7d2491c9e63b4690c524d3212bfe699b56922044128f4e4d54cd9f7a` |
-| `release/glassnews-skill-0.1.1.zip` | `d0b236e13da7659d93903d03e9a0486212c22f1b91cc4db294c20225eb3e1f93` |
+| GlassNews-Setup-0.1.1-x64.exe | `bd30293f033f41e4ff715b5730afc8a93ae475a2234d7294403b134307e45ef2` |
+| GlassNews-Portable-0.1.1-x64.exe | `6c1a019c9a084ccc5b42ee04a64f2c069b59ff64cb21eef052585f9fa152ef82` |
+| glassnews-skill-0.1.1.zip | `fdfdd66481951d629d1f7a24ca5cbfb9a47439666897c6eb07a62d548920e283` |
 
-## 未验证项（Windows 宿主未复跑）
+## R16 本地产物（保留，哈希复核一致）
 
-- 真实 macOS 实体机运行与 dmg 打包（配置与菜单代码已入库，仅静态/单测覆盖）。
-- Linux 实机桌面 / GPU 与 AppImage / deb 实窗回归（`verify:linux*` 需 Linux 宿主；本轮仅同步更新了 schema v13 → v14 断言并保持脚本可运行）。
-- Windows 代码签名流程（SignPath 草稿与模板已入库，本机无签名证书，产物未签名）。
-
-## 零发布与仓库卫生终审
-
-- 零发布：未执行 `git push`、`git tag`、`gh release create`，远端仓库未改动。
-- `git diff -- src/mobile/` 为空；`plans/` 顶层仅 `SPEC.md` 与 `CURRENT.md`；`plans/archive/` 仅 `.gitkeep` 与 `HISTORY_R0_R11.md`。
-- 未跟踪文件 `docs/assets/social-preview.miora` 保持原样（未提交、未删除）。
-- 全部提交（含 Wave 7 收口提交）作者与提交者统一为 `Lucy77m <271613388+Lucy77m@users.noreply.github.com>`；工作区无本机私密路径、个人隐私信息、真实 API Key 或真实 Webhook URL。
+| R16 本地产物 | SHA-256 |
+|---|---|
+| GlassNews-Setup-0.1.1-x64.exe | `98f81c9f063aa5b5e75f6a9728dfbbcdaa0c63ca6b09a2a774721894d02c4060` |
+| GlassNews-Portable-0.1.1-x64.exe | `a2e3efa1625170bff575ffb4ee3036a6be30e96fdeb98f0a402fee650fdc0650` |
+| glassnews-skill-0.1.1.zip | `0504b789da02f5e1fd7bf75d79da67d914531019c2c926f1af9951547fcf7fe3` |

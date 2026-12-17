@@ -77,8 +77,15 @@ flowchart LR
 - 实测记录与门禁结果见 [plans/CURRENT.md](../plans/CURRENT.md)。**零发布保护**：不 push、不打 tag、不建 Release。
 - 未验证项：真实 macOS 实体机、Linux 实机桌面/GPU、Windows 代码签名流程（与 R14 相同，仍待后续发版阶段）。
 
-## Stage R16 排队项（尚未开工）
+## Stage R16（Windows 本地开发与验收完成）
 
 - 热点长期趋势库与自定义看板；
-- 多用户协作与云同步；
-- 移动端重启（`src/mobile/` 在 R15 仍严格冻结）。
+- 桌面回访、证据对照和本机可撤销排除；
+- 移动端、协作与云同步继续冻结。
+
+## Stage R17（本地开发与工程验收 · 待独立样本与真人验证）
+
+- 每日头版概览（≤3 要闻 + ≤2 可核对变化）与 SQLite v16 报道版本历史；
+- 时间来源区分与保守报道差异引擎、只读头版 IPC 与概览/证据桌面交互；
+- 工程门禁 `verify:r17` / `benchmark:r17` 与 R17 桌面 E2E；
+- 待完成：独立真实新闻验证集（≥600 聚合 + ≥300 变化）、真人 30 秒任务与竞品对照、实窗/打包复核。详见 [design/r17/implementation-plan.md](design/r17/implementation-plan.md) 与 [design/r17/acceptance.md](design/r17/acceptance.md)。

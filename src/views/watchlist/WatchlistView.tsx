@@ -1,3 +1,5 @@
+import { getProgressBridge } from '@/platform/progress-bridge'
+import { PersonalTracks } from './PersonalTracks'
 import {SavedArticleMetaBar} from './SavedArticleMetaBar'
 import { GlassTabs } from '@/components/liquid-glass'
 import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT, VirtualList } from '@/components/common/VirtualList'
@@ -80,6 +82,7 @@ type WatchlistViewProps = {
   onRetryOfflineSnapshot?: (item: SavedArticleItem) => void
   onOpenDebate: (clusterId: string) => void
   onOpenTranslationSettings?: () => void
+  revision?: number
   onGoRealtime: () => void
   onGoChannels: () => void
   onToast?: (message: string) => void
@@ -126,7 +129,7 @@ export function WatchlistView({
   onRetryOfflineSnapshot,
   onOpenDebate,
   onOpenTranslationSettings,
-  onGoRealtime,
+  onGoRealtime, revision,
   onGoChannels,
   onToast,
   hasMoreClusters = false,
@@ -134,6 +137,7 @@ export function WatchlistView({
 }: WatchlistViewProps) {
   const { t } = useI18n()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [showTracks, setShowTracks] = useState(false)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [loadingMore, setLoadingMore] = useState(false)
   const [topicFilter, setTopicFilter] = useState<TopicFilter>('all')
@@ -331,6 +335,15 @@ export function WatchlistView({
   const railTitle =
     tab === 'topics' ? t('common.focusOnIssues') : tab === 'saved' ? t('common.collectArticles') : t('common.highlightExcerpt')
 
+  if (showTracks && settings) {
+    return <section className="gn-sheet flex h-full min-h-0 flex-col">
+      <div className="shrink-0 border-b border-[var(--rule)] px-4 py-1">
+        <EditorialButton size="sm" aria-pressed onClick={() => setShowTracks(false)}>{t('pulse.r16.tracks')}</EditorialButton>
+      </div>
+      <PersonalTracks settings={settings} revision={revision} savedUrls={savedUrlSet}
+        onSave={onToggleSaveArticle} webViewSuppressed={webViewSuppressed} />
+    </section>
+  }
   return (
     <SplitWorkspace
       railPosition="left"
@@ -340,6 +353,11 @@ export function WatchlistView({
           aria-label={t('watchlist.followAndCollectContentArea')}
           className="gn-sheet flex h-full flex-col overflow-hidden"
         >
+          {getProgressBridge() && (
+            <div className="shrink-0 border-b border-[var(--rule)] px-4 py-1">
+              <EditorialButton size="sm" aria-pressed={showTracks} onClick={() => setShowTracks((value) => !value)}>{t('pulse.r16.tracks')}</EditorialButton>
+            </div>
+          )}
           {tab === 'highlights' ? (
             <HighlightsMainPane
               state={highlightsState}

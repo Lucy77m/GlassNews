@@ -122,7 +122,7 @@ Grab the Windows x64 build from **[Releases · Latest](https://github.com/Lucy77
 **Rules we refuse to bend:**
 
 - **Zero-AI First**: with no API key and no manual RSS URL, you can still fetch, cluster, classify, read, translate and search out of the box.
-- **Dual network modes**: "China-direct" works reliably by default; switch explicitly to "Global all-sources" to add overseas public sources and surface CN/EN temperature gaps. The default pool is locked by live read-only probes (89 / 89 passing) — no fake switches.
+- **Dual network modes**: "China-direct" works reliably by default; switch explicitly to "Global all-sources" to add overseas public sources and surface CN/EN temperature gaps. The regular catalog contains 89 sources. The read-only probe covers 103 targets including specialist packs.
 - **Bright modern editorial broadsheet**: 4 light mineral paper themes plus the optional 5th editorial night paper "Charcoal Ink" (`charcoal-ink`, off by default, optional follow-system dark mode), a `220 / 56px` collapsible sidebar, a `44px` borderless top bar, and one unified vertical rule at `65% / 35%`; `liquid-glass` is reserved for focal controls, with at most 8 active `[data-glass-host]` per viewport and exactly 0 WebGL2 draws when settled at rest or moving over non-glass regions at 1440×900 and 1180×760.
 - **100% local-first**: one Electron main-process stack (TypeScript + `node:sqlite` WAL + Electron `net.fetch`), zero Python / uv runtime dependency, zero telemetry, zero official cloud account; API keys are encrypted locally with OS `safeStorage`.
 
@@ -130,9 +130,10 @@ Grab the Windows x64 build from **[Releases · Latest](https://github.com/Lucy77
 
 ### Stage R15 (`0.1.1` development full build, not released yet)
 
+- **Desktop catch-up and personal topics (v0.1.1 development)**: Review important changes, compare headlines and sources, and explore 7 or 30 days of locally observed trends.
 - **Topic lifecycle & 24h burst radar**: SQLite advances incrementally to schema v14, tracking streak runs, rank deltas and deterministic badges (new / surging / evergreen); the Live Top Stories top bar toggles between the 65/35 front page and a 24h burst radar, with cross-platform spread timelines, CN/EN lag and per-source rank sparklines — all zero-key.
 - **If-Then rule engine + 9-channel webhooks**: all/any conditions, 7 actions, 4 built-in templates and dynamic smart channels; zero-dependency native payloads for Feishu / DingTalk / WeCom / Telegram / Bark / ntfy / Discord / Slack / generic webhook with HMAC signing, SSRF guard, digest batching/dedupe, quiet hours and audit logs; URLs, tokens and secrets stay in OS secure storage only.
-- **4 opt-in specialist source packs**: AI & papers, macro & prediction markets, engineering & security, East Asia tech — all off by default, keeping the default 56-source set unchanged; every source is locked only after live probes pass 100%.
+- **4 opt-in specialist source packs**: AI & papers, macro & prediction markets, engineering & security, East Asia tech — all off by default, keeping the 27 China-direct defaults and the 56 global defaults; every source is locked only after live probes pass 100%.
 - **Charcoal Ink night paper**: the 5th editorial paper `charcoal-ink` plus an optional follow-system dark mode, smoked-glass optics, no pure black or neon, zero regressions on the 4 light papers.
 - **Complete four-locale desktop UI**: Simplified Chinese / English / Japanese / Korean dictionaries split by domain; every active desktop view, reader, modal, settings section and tray/menu/notification goes through i18n, guarded by `pnpm verify:i18n` with zero warnings.
 - **MCP / CLI / Agent Skill expansion**: 25 tools / 4 resources (17 read / 5 write / 1 webhook push / 2 AI), adding timeline, burst radar, rules, source packs, sanitized webhook channel listing and `send_webhook_digest` gated by the separate default-off `allowWebhookPush` switch.
@@ -163,7 +164,7 @@ flowchart LR
         NET["Dual network modes<br/>China-direct ↔ Global all-sources"] --> ADP["Public source adapters<br/>per-source isolation · cooldown · health"]
         ADP --> CLU["Zero-AI clustering<br/>8 categories · keyword filters"]
         ADP --> RDR["Three reading layers<br/>Readability + linkedom + sandboxed WebContentsView"]
-        CLU --> DB[("SQLite WAL · schema v14<br/>FTS5 global search")]
+        CLU --> DB[("SQLite WAL · schema v15<br/>FTS5 global search")]
         RDR --> DB
         AI["Optional BYOK / Ollama<br/>safeStorage encrypted"] --> DB
     end

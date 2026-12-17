@@ -32,6 +32,7 @@ const hooks = registerHooks({
 const { listRegisteredAdapters } = await import('../electron/backend/sources/registry.ts')
 const { requestAdapterItems, requestRssFeed } = await import('../electron/backend/source-requests.ts')
 const { classifyNetError } = await import('../electron/backend/net-client.ts')
+const { resolveReportTime } = await import('../electron/backend/time-provenance.ts')
 const { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } = await import('../src/contracts/rss-catalog.ts')
 const { SOURCE_PACKS } = await import('../src/contracts/source-packs.ts')
 hooks.deregister()
@@ -71,13 +72,19 @@ async function probe({ adapter, ...target }) {
     if (!valid.length) throw new Error('未解析到有标题和有效链接的条目')
     return {
       ...target, pass: true, httpStatus, latencyMs: Math.round(performance.now() - start),
-      count: valid.length, dated: valid.filter((item) => item.publishedAt && Number.isFinite(Date.parse(item.publishedAt))).length,
+      count: valid.length,
+      parseableTime: valid.filter((item) => item.publishedAt && Number.isFinite(Date.parse(item.publishedAt))).length,
+      sourceTimeKnown: valid.filter((item) => {
+        const resolved = resolveReportTime({ platform: adapter ? adapter.id : 'rss', declaredPublishedAt: item.publishedAt, capturedAt: new Date().toISOString() })
+        return resolved.timeBasis === 'source-published' || resolved.timeBasis === 'source-updated'
+      }).length,
+      dated: valid.filter((item) => item.publishedAt && Number.isFinite(Date.parse(item.publishedAt))).length,
     }
   } catch (error) {
     const classified = classifyNetError(error, httpStatus)
     return {
       ...target, pass: false, httpStatus: classified.httpStatus, latencyMs: Math.round(performance.now() - start),
-      count: 0, dated: 0, errorKind: classified.errorKind,
+      count: 0, parseableTime: 0, sourceTimeKnown: 0, dated: 0, errorKind: classified.errorKind,
       error: error instanceof Error ? error.message : String(error),
     }
   }
@@ -94,8 +101,8 @@ await Promise.all(Array.from({ length: 6 }, async () => {
 
 if (values.json) console.log(JSON.stringify(rows, null, 2))
 else {
-  console.table(rows.map(({ id, tier, enabled, pass, httpStatus, latencyMs, count, dated, errorKind }) =>
-    ({ id, tier, enabled, pass, httpStatus, latencyMs, count, dated, errorKind })))
+  console.table(rows.map(({ id, tier, enabled, pass, httpStatus, latencyMs, count, parseableTime, sourceTimeKnown, errorKind }) =>
+    ({ id, tier, enabled, pass, httpStatus, latencyMs, count, parseableTime, sourceTimeKnown, errorKind })))
   console.log(`${rows.filter((row) => row.pass).length}/${rows.length} sources passed`)
 }
 if (rows.some((row) => row.enabled && !row.pass)) process.exitCode = 1

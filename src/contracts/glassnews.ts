@@ -58,6 +58,9 @@ export type Platform =
   | 'polymarket'
 export type TopicDomainTheme = 'ai' | 'finance' | 'governance' | 'creator'
 
+/** R17 时间依据：来源声明的发布时间、来源声明更新时间，或无法证明（未知）。 */
+export type TimeBasis = 'source-published' | 'source-updated' | 'unknown'
+
 export interface SourceItem {
   sourceLabel?: string
   cultureTags?: CultureSubTag[]
@@ -71,6 +74,10 @@ export interface SourceItem {
   authorHandle?: string
   avatarProxyUrl?: string
   publishedAt: string
+  /** R17 发布时间可信依据；缺省表示旧记录（按 unknown 处理）。 */
+  timeBasis?: TimeBasis
+  /** 来源声明的更新时间（仅当来源明确提供时）。 */
+  sourceUpdatedAt?: string
   capturedAt?: string
   engagementScore: number
   sentiment: SentimentPolarity
@@ -102,6 +109,7 @@ export interface PlatformStance {
 }
 
 export interface TopicCluster {
+  ruleBoosted?: boolean
   cultureTags?: CultureSubTag[]
   id: string
   headline: string

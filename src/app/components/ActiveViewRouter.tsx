@@ -18,7 +18,7 @@ import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
 import { useI18n } from '@/i18n/useI18n'
 
 export function ActiveViewRouter({
-  readState,
+  readState, clustersRevision, ensureBackendCluster,
   settings,
   credentials,
   workspaceHydrated,
@@ -116,7 +116,7 @@ export function ActiveViewRouter({
   | 'githubLanguage'
   | 'githubTopic'
   | 'setAiDeskTab'
-  | 'watchTab' | 'readingTarget'
+  | 'watchTab' | 'readingTarget' | 'clustersRevision' | 'ensureBackendCluster'
   | 'channelTarget'
   | 'channelMode'
   | 'setChannelMode'
@@ -211,6 +211,8 @@ export function ActiveViewRouter({
           <div key={view} className="animate-content-fade h-full">
             {view === 'realtime' && (
               <PulseView
+                revision={clustersRevision}
+                onEnsureTopic={ensureBackendCluster}
                 clusters={filteredClusters}
                 domainFilter={domainFilter}
                 customTopic={activeCustomTopic}
@@ -306,6 +308,7 @@ export function ActiveViewRouter({
             )}
             {view === 'watchlist' && (
               <WatchlistView
+                revision={clustersRevision}
                 key={readingTarget?.id} initialTarget={readingTarget}
                 tab={watchTab}
                 clusters={effectiveClusters}

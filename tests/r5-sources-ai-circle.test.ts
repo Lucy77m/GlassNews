@@ -119,7 +119,7 @@ describe('Stage R5 AI 圈跨板块识别、OPML/RSSHub 与 SQLite v5 持久化',
     const schemaVersion = getDatabase()
       .prepare("SELECT value FROM schema_meta WHERE key = 'version'")
       .get() as { value: string }
-    expect(schemaVersion.value).toBe('14')
+    expect(schemaVersion.value).toBe('16')
 
     // 重载数据库验证 is_ai_related 与 ai_tags_json 已持久化
     backend.closeBackend()

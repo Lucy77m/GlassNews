@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { detectCultureSubtags } from '../../src/lib/culture-subtags'
 import type { BackendCaptureInput, BackendCaptureResult, BackendTopicDetail } from '../../src/contracts/backend'
 import type { SourceItem, TopicCluster, TopicDomainTheme } from '../../src/contracts/glassnews'
@@ -8,7 +9,7 @@ import { loadLocalTranslationIndex } from '../translation-service'
 import { type DbRow } from './database'
 import { getAdapterById } from './sources/registry'
 import type { SourceCategory } from './sources/types'
-import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, publishedAt, parseAiTagsJson, sourceFromRow, db } from './source-utils'
+import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, parseAiTagsJson, sourceFromRow, db } from './source-utils'
 import { computeClusterLifecycleBadges, platformKeyOf } from './lifecycle'
 import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
 
@@ -109,7 +110,7 @@ export function saveSource(
   stableDedupe = false,
   sensitivity = 0.24,
   batch?: MatchCandidates,
-): { inserted: boolean; changed: boolean; topicId: string; sourceId: string } {
+): { inserted: boolean; changed: boolean; topicId: string; sourceId: string; priorTitle?: string } {
   const database = db()
   const label = source.sourceLabel || getAdapterById(source.platform)?.label
   const tagsJson = JSON.stringify(detectCultureSubtags(source.title + ' ' + source.excerpt, label))
@@ -120,7 +121,7 @@ export function saveSource(
   const contentHash = stableDedupe
     ? hash(`${source.platform}|${source.id}|${source.url}|${source.title}`)
     : hash(`${source.url}|${source.title}|${source.publishedAt}|${source.excerpt}`)
-  const existingColumns = 'id, source_label, culture_tags_json, excerpt, engagement_score, source_rank, heat_raw, category, is_ai_related, ai_tags_json, network_tier, published_at'
+  const existingColumns = 'id, title, url, source_label, culture_tags_json, excerpt, engagement_score, source_rank, heat_raw, category, is_ai_related, ai_tags_json, network_tier, published_at, time_basis, source_updated_at'
   const existing =
     (database.prepare(`SELECT ${existingColumns} FROM sources WHERE content_hash = ?`).get(contentHash) as DbRow | undefined) ??
     (database.prepare(`SELECT ${existingColumns} FROM sources WHERE id = ?`).get(source.id) as DbRow | undefined)
@@ -131,11 +132,15 @@ export function saveSource(
   const nextCategory = source.category ?? (existing?.category == null ? null : String(existing.category))
   const nextNetworkTier = source.networkTier ?? (existing?.network_tier == null ? null : String(existing.network_tier))
   const nextPublishedAt = rssPublished ?? (existing?.published_at == null ? null : String(existing.published_at))
+  const nextTimeBasis = source.timeBasis ?? (existing?.time_basis == null ? 'unknown' : String(existing.time_basis))
+  const nextSourceUpdatedAt = source.sourceUpdatedAt ?? (existing?.source_updated_at == null ? null : String(existing.source_updated_at))
   const nullishText = (value: unknown) => (value == null ? null : String(value))
   const nullableNumber = (value: unknown) => (value == null ? null : Number(value))
   const changed = Boolean(existing) && (
     nullishText(existing?.source_label) !== nextLabel ||
     nullishText(existing?.culture_tags_json) !== tagsJson ||
+    String(existing?.title ?? '') !== source.title ||
+    String(existing?.url ?? '') !== source.url ||
     String(existing?.excerpt ?? '') !== String(source.excerpt ?? '') ||
     Number(existing?.engagement_score ?? 0) !== Number(source.engagementScore ?? 0) ||
     nullableNumber(existing?.source_rank) !== (source.sourceRank ?? null) ||
@@ -144,7 +149,9 @@ export function saveSource(
     Number(existing?.is_ai_related ?? 0) !== (source.isAiRelated ? 1 : 0) ||
     nullishText(existing?.ai_tags_json) !== JSON.stringify(source.aiTags ?? []) ||
     nullishText(existing?.network_tier) !== nextNetworkTier ||
-    nullishText(existing?.published_at) !== nextPublishedAt
+    nullishText(existing?.published_at) !== nextPublishedAt ||
+    nullishText(existing?.time_basis) !== nextTimeBasis ||
+    nullishText(existing?.source_updated_at) !== nextSourceUpdatedAt
   )
 
   const existingTopicLink = existingId
@@ -165,11 +172,11 @@ export function saveSource(
       database
         .prepare(
           `UPDATE sources
-           SET source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?, published_at = COALESCE(?, published_at)
+           SET title = ?, url = ?, source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?, published_at = COALESCE(?, published_at), time_basis = ?, source_updated_at = COALESCE(?, source_updated_at)
            WHERE id = ?`,
         )
         .run(
-          nextLabel, tagsJson,
+          source.title, source.url, nextLabel, tagsJson,
           source.excerpt,
           source.capturedAt ?? new Date().toISOString(),
           source.engagementScore,
@@ -181,6 +188,8 @@ export function saveSource(
           source.networkTier ?? null,
           JSON.stringify(rawPayload),
           rssPublished,
+          nextTimeBasis,
+          source.sourceUpdatedAt ?? null,
           existingId,
         )
     } else {
@@ -192,8 +201,8 @@ export function saveSource(
     database
       .prepare(
         `INSERT OR IGNORE INTO sources
-          (id, url, platform, region, detected_lang, title, excerpt, author_handle, published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload, category, is_ai_related, ai_tags_json, source_rank, heat_raw, network_tier, article_cached, source_label, culture_tags_json, first_seen_at, last_seen_at, consecutive_runs, best_rank)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (id, url, platform, region, detected_lang, title, excerpt, author_handle, published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload, category, is_ai_related, ai_tags_json, source_rank, heat_raw, network_tier, article_cached, source_label, culture_tags_json, first_seen_at, last_seen_at, consecutive_runs, best_rank, time_basis, source_updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         source.id,
@@ -222,6 +231,8 @@ export function saveSource(
         source.capturedAt ?? new Date().toISOString(),
         1,
         source.sourceRank ?? null,
+        nextTimeBasis,
+        source.sourceUpdatedAt ?? null,
       )
   }
 
@@ -230,7 +241,7 @@ export function saveSource(
     .run(topicId, effectiveSourceId)
 
   batch?.appendSource(topicId, clusterMatchSource(source))
-  return { inserted: !existingId, changed, topicId, sourceId: effectiveSourceId }
+  return { inserted: !existingId, changed, topicId, sourceId: effectiveSourceId, priorTitle: existing ? String(existing.title) : undefined }
 }
 
 const SHORT_HEADLINE_PLATFORMS = new Set(['weibo', 'douyin', 'baidu', 'googletrends'])
@@ -434,12 +445,12 @@ export function writeBackendWorkspace(payload: unknown): void {
     .run(JSON.stringify(payload), new Date().toISOString())
 }
 
-export function listBackendClusters(page?:{offset:number;limit:number}): TopicCluster[] {
-  const rows=db().prepare(`SELECT t.* FROM topics t
+export function listBackendClusters(page?:{offset:number;limit:number}, database: DatabaseSync = db()): TopicCluster[] {
+  const rows=database.prepare(`SELECT t.* FROM topics t
     WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id=t.id)
     ORDER BY t.heat_index DESC,t.updated_at DESC,t.id LIMIT ? OFFSET ?`).all(page?.limit??-1,page?.offset??0)
   const grouped=new Map<string,SourceItem[]>()
-  for(const row of db().prepare(`SELECT ts.topic_id,s.* FROM topic_sources ts JOIN sources s ON s.id=ts.source_id
+  for(const row of database.prepare(`SELECT ts.topic_id,s.* FROM topic_sources ts JOIN sources s ON s.id=ts.source_id
       WHERE ts.topic_id IN (SELECT value FROM json_each(?)) ORDER BY s.published_at DESC,s.id`).all(JSON.stringify(rows.map(r=>r.id)))) {
     const key=String(row.topic_id)
     const items=grouped.get(key)??[]

@@ -1,4 +1,7 @@
+import { asRecord } from '../desktop-settings'
+import { getObservedRadar } from '../backend/observed-radar'
 import { ipcMain } from 'electron'
+import { registerProgressIpc } from './progress-ipc'
 import { resolveStoredSwarmProvider } from '../backend/swarm-provider'
 import { resolveSensitivityThreshold } from '../backend/source-utils'
 function sensitivity() {
@@ -9,7 +12,7 @@ import { readStoredSettings, writeStoredSettings } from '../settings-service'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
 import { indexTranslations, refreshPendingIndex } from '../backend/search-index'
 import { captureDatabaseCancellation, getDatabase } from '../backend/database'
-import { getBurstRadarSnapshot, getTopicSpreadTimeline } from '../backend/lifecycle'
+import { getTopicSpreadTimeline } from '../backend/lifecycle'
 import { handleGitHubRequest } from '../backend/github-explorer'
 import type { GitHubRequest } from '../../src/contracts/github'
 import type { BackendFeedSource } from '../../src/contracts/backend'
@@ -23,6 +26,7 @@ import { extractConnectivitySettings, sanitizeConnectivityRequest, testSourceCon
 import { isSourceProxyMode } from '../../src/contracts/source-routing'
 
 export function registerBackendIpc(ctx: MainIpcContext): void {
+  registerProgressIpc(ctx)
   const workspaceUnavailable = () => ctx.isQuitting || ctx.backupRestoreInFlight
   function sourceRoutingFromStored() {
     const snapshot = extractConnectivitySettings(readStoredSettings())
@@ -97,7 +101,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   )
 
   ipcMain.handle('backend:topic-timeline', (_event, topicId: unknown) =>
-    getTopicSpreadTimeline(typeof topicId === 'string' ? topicId : '', getDatabase(), { includeRankSeries: true }),
+    getTopicSpreadTimeline(typeof topicId === 'string' ? topicId : '', getDatabase(), { includeRankSeries: true, exclude: true, domesticOnly: asRecord(asRecord(readStoredSettings()).sources).networkMode !== 'global' }),
   )
 
   ipcMain.handle('backend:burst-radar', (_event, options: unknown) => {
@@ -111,7 +115,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     const category = typeof record.category === 'string' && categories.includes(record.category as TopicCategory)
       ? (record.category as TopicCategory)
       : 'all'
-    return getBurstRadarSnapshot({ windowHours, category }, getDatabase())
+    return getObservedRadar(getDatabase(), readStoredSettings(), { windowHours, category })
   })
 
   ipcMain.handle('backend:topic-refresh', (_event, payload: unknown) => {

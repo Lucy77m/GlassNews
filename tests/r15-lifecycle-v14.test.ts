@@ -139,7 +139,7 @@ describe('SQLite v13 → v14 增量迁移', () => {
       .all()
       .map((row) => String(row.name))
     expect(tables).toEqual(expect.arrayContaining(['source_rank_history', 'rule_matches', 'webhook_deliveries']))
-    expect(legacy.prepare("SELECT value FROM schema_meta WHERE key='version'").get()).toEqual({ value: '14' })
+    expect(legacy.prepare("SELECT value FROM schema_meta WHERE key='version'").get()).toEqual({ value: '16' })
     const row = legacy.prepare("SELECT first_seen_at, last_seen_at, best_rank, consecutive_runs FROM sources WHERE id='legacy-1'").get() as Record<string, unknown>
     expect(row.first_seen_at).toBe('2026-12-10T00:00:00.000Z')
     expect(row.last_seen_at).toBe('2026-12-10T00:00:00.000Z')
@@ -148,7 +148,7 @@ describe('SQLite v13 → v14 增量迁移', () => {
 
     // 幂等：再次运行不损毁数据
     migrateDatabase(legacy)
-    expect(legacy.prepare("SELECT value FROM schema_meta WHERE key='version'").get()).toEqual({ value: '14' })
+    expect(legacy.prepare("SELECT value FROM schema_meta WHERE key='version'").get()).toEqual({ value: '16' })
     expect(legacy.prepare("SELECT COUNT(*) AS n FROM sources WHERE id='legacy-1'").get()).toEqual({ n: 1 })
     legacy.close()
   })

@@ -57,6 +57,7 @@ export function hasSectionModifications(
         r.defaultDomain !== dr.defaultDomain ||
         r.swarmStepHour !== dr.swarmStepHour ||
         r.autoWebViewOnFallback !== dr.autoWebViewOnFallback ||
+        (r.frontPageDefault ?? dr.frontPageDefault) !== dr.frontPageDefault ||
         t.engine !== dt.engine ||
         t.targetLang !== dt.targetLang ||
         t.displayMode !== dt.displayMode ||

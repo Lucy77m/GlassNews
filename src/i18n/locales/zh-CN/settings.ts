@@ -953,4 +953,8 @@ export const settings = {
   'settings.noValidSettingsFound': '未识别到有效的 GlassNews 设置项',
   'agent.allowWebhookPush': '允许 Agent 向已配置的 Webhook 渠道推送摘要（默认关闭，可能对外发送消息）',
   'agent.allowWebhookPushWarning': '开启后，经 MCP / CLI 可向已配置且启用的渠道发送自定义摘要；每次调用前仍须用户明确确认，且绝不暴露渠道地址、Token 或签名密钥。',
+  'settings.frontPageTitle': '实时热点默认首屏',
+  'settings.frontPageDescription': '选择进入实时热点时先看最多五件事的头版概览，或直接进入精读。',
+  'settings.frontPageOverview': '头版概览',
+  'settings.frontPageArticle': '直接精读',
 } as const

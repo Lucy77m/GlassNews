@@ -13,14 +13,13 @@ import {
 const BAIDU_BOARD_HTML_URL = 'https://top.baidu.com/board?tab=realtime'
 const BAIDU_WISE_API_URL = 'https://top.baidu.com/api/board?platform=wise&tab=realtime'
 
-function parseBaiduCards(cards: unknown[], fallbackNow?: Date): RawFeedItem[] {
+function parseBaiduCards(cards: unknown[]): RawFeedItem[] {
   const first = asRecord(cards[0])
   const content = asArray(first.content)
   const nested =
     content.length > 0 && Array.isArray(asRecord(content[0]).content)
       ? asArray(asRecord(content[0]).content)
       : content
-  const nowIso = (fallbackNow ?? new Date()).toISOString()
   const items: RawFeedItem[] = []
 
   nested.forEach((raw, idx) => {
@@ -43,7 +42,6 @@ function parseBaiduCards(cards: unknown[], fallbackNow?: Date): RawFeedItem[] {
       title: word,
       excerpt: desc || heatRaw || '百度实时热搜',
       url,
-      publishedAt: nowIso,
       sourceRank: idx + 1,
       heatRaw,
       engagementScore: normalizeRankEngagement(idx + 1, hotScore),
@@ -68,7 +66,7 @@ export const baiduAdapter: SourceAdapter = {
       const match = html.match(/<!--s-data:([\s\S]*?)-->/)
       if (match?.[1]) {
         const parsed = JSON.parse(match[1]) as unknown
-        const items = parseBaiduCards(asArray(asRecord(asRecord(parsed).data).cards), ctx?.now)
+        const items = parseBaiduCards(asArray(asRecord(asRecord(parsed).data).cards))
         if (items.length > 0) return items
       }
     } catch {
@@ -78,6 +76,6 @@ export const baiduAdapter: SourceAdapter = {
     const payload = await getJson(BAIDU_WISE_API_URL, ctx, {
       Referer: 'https://top.baidu.com/board?tab=realtime',
     })
-    return parseBaiduCards(asArray(asRecord(asRecord(payload).data).cards), ctx?.now)
+    return parseBaiduCards(asArray(asRecord(asRecord(payload).data).cards))
   },
 }

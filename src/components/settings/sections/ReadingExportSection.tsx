@@ -229,6 +229,23 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
             />
           </SettingRow>
 
+          <SettingRow
+            label={t('settings.frontPageTitle')}
+            description={t('settings.frontPageDescription')}
+            modified={(r.frontPageDefault ?? 'overview') !== dr.frontPageDefault}
+            onReset={() => patchReading({ frontPageDefault: dr.frontPageDefault })}
+          >
+            <SegmentedControl
+              ariaLabel={t('settings.frontPageTitle')}
+              value={r.frontPageDefault ?? 'overview'}
+              onChange={(frontPageDefault) => patchReading({ frontPageDefault })}
+              options={[
+                { value: 'overview', label: t('settings.frontPageOverview') },
+                { value: 'article', label: t('settings.frontPageArticle') },
+              ]}
+            />
+          </SettingRow>
+
           {readerWebApi && (
             <SettingRow
               label={t('settings.embeddedWebPageLoginStatus')}

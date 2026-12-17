@@ -1,3 +1,4 @@
+import { recordObservationRun, recordTopicObservations, type ObservedSource } from './observation-history'
 import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
 import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
 import { captureDatabaseCancellation, getDatabaseRevision, type DbRow } from './database'
@@ -125,6 +126,8 @@ async function fetchFeed(
     ),
     { tracker, isAborted: () => Boolean(shouldCancel()) },
   )
+  const feedBoard = `feed:${String(state?.id ?? feedId)}`
+  const feedTier = meta?.networkTier ?? 'cn-direct'
   try {
     const etag = typeof state?.etag === 'string' ? state.etag : undefined
     const lastModified = typeof state?.last_modified === 'string' ? state.last_modified : undefined
@@ -140,6 +143,7 @@ async function fetchFeed(
     if (response.notModified) {
       savePublisherBatch(() => {
         recordSourceHealth(target, telemetry)
+        recordObservationRun(database, feedBoard, new Date().toISOString(), feedTier, 'unchanged')
         database.prepare('UPDATE feeds SET etag = ?, last_modified = ? WHERE url = ?')
           .run(response.etag ?? etag ?? null, response.lastModified ?? lastModified ?? null, canonical)
       })
@@ -154,13 +158,23 @@ async function fetchFeed(
       let updated = 0
       const affected = new Set<string>()
       const nowIso = new Date().toISOString()
-      const boardKey = `feed:${String(state?.id ?? feedId)}`
+      const boardKey = feedBoard
       const previousBoard = captureAdapterBoard(database, boardKey)
       database.prepare('DELETE FROM current_board WHERE platform=?').run(boardKey)
       const observations: BoardObservation[] = []
+      const history: ObservedSource[] = []
       const candidates = options.batch ? options.batch.current ??= loadMatchCandidates() : loadMatchCandidates()
+      const previousEntry = database.prepare(`
+        SELECT s.id FROM sources s JOIN feed_sources fs ON fs.source_id = s.id
+        WHERE fs.feed_id = ? AND s.url = ? AND json_valid(s.raw_payload)
+          AND json_extract(s.raw_payload, '$.id') = ? LIMIT 2
+      `)
       for (const [idx, entry] of entries.entries()) {
         const source = sourceFromEntry(entry, canonical, nowIso, meta, idx + 1)
+        if (entry.id && entry.url) {
+          const matches = previousEntry.all(String(state?.id ?? feedId), source.url, entry.id)
+          if (matches.length === 1) source.id = String(matches[0].id)
+        }
         const result = saveSource(
           source,
           entry,
@@ -171,12 +185,14 @@ async function fetchFeed(
         )
         database.prepare('INSERT OR IGNORE INTO feed_sources VALUES (?,?)').run(String(state?.id ?? feedId),result.sourceId)
         database.prepare('INSERT OR REPLACE INTO current_board VALUES (?,?,?)').run(boardKey, result.sourceId, nowIso)
+        history.push({ ...result, source, publishedAt: entry.publishedAt })
         observations.push({ sourceId: result.sourceId, rank: source.sourceRank, heatRaw: source.heatRaw, engagementScore: source.engagementScore })
         if (result.inserted) imported += 1
         else if (result.changed) updated += 1
         if (result.inserted || result.changed) affected.add(result.topicId)
       }
       recordAdapterBoardObservation(database, boardKey, observations, `${boardKey}:${nowIso}`, nowIso, previousBoard)
+      recordTopicObservations(database, boardKey, nowIso, feedTier, history, previousBoard)
       for (const topicId of affected) {
         updateMetrics(topicId)
         writeSnapshot(topicId, 'feed_sync')
@@ -199,6 +215,7 @@ async function fetchFeed(
       routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom,
     }
     recordSourceHealth(target, result)
+    recordObservationRun(database, feedBoard, new Date().toISOString(), feedTier, 'failed')
     return result
   }
 }
@@ -266,7 +283,6 @@ async function fetchAdapter(
     }
   }
 
-  const nowIso = (options.now ?? new Date()).toISOString()
   const target = { table: 'source_adapters_state', key: adapter.id } as const
   ensureAdapterState(adapter.id, adapter.defaultEnabled, adapter.networkTier)
   const state = readSourceHealth(target)
@@ -304,6 +320,7 @@ async function fetchAdapter(
     }
 
     return savePublisherBatch(() => {
+      const nowIso = (options.now ?? new Date()).toISOString()
       let imported = 0
       let updated = 0
       const affectedTopics = new Set<string>()
@@ -312,6 +329,7 @@ async function fetchAdapter(
       const previousBoard = captureAdapterBoard(database, adapter.id)
       database.prepare('DELETE FROM current_board WHERE platform=?').run(adapter.id)
       const observations: BoardObservation[] = []
+      const history: ObservedSource[] = []
       for (const raw of guarded.items) {
         const source = sourceFromRawItem(
           raw,
@@ -330,6 +348,7 @@ async function fetchAdapter(
           candidates,
         )
         database.prepare('INSERT OR REPLACE INTO current_board VALUES (?,?,?)').run(adapter.id,saved.sourceId,nowIso)
+        history.push({ ...saved, source, publishedAt: raw.publishedAt })
         observations.push({ sourceId: saved.sourceId, rank: source.sourceRank, heatRaw: source.heatRaw, engagementScore: source.engagementScore })
         if (saved.inserted) imported += 1
         else if (saved.changed) updated += 1
@@ -337,6 +356,7 @@ async function fetchAdapter(
       }
       recordAdapterBoardObservation(database, adapter.id, observations, `adapter:${adapter.id}:${nowIso}`, nowIso, previousBoard)
 
+      recordTopicObservations(database, adapter.id, nowIso, adapter.networkTier, history, previousBoard)
       for (const topicId of affectedTopics) {
         updateMetrics(topicId)
         writeSnapshot(topicId, 'feed_sync')
@@ -363,6 +383,7 @@ async function fetchAdapter(
       routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom, blockedDomainCount,
     }
     recordSourceHealth(target, result)
+    recordObservationRun(db(), adapter.id, (options.now ?? new Date()).toISOString(), adapter.networkTier, 'failed')
     return result
   }
 }

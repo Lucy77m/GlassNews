@@ -141,6 +141,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
       sinceAt: typeof payload.sinceAt === 'string' ? payload.sinceAt : undefined,
       maxTopics: evalSettings.briefing.maxTopics,
       boostKeywords: evalSettings.boostKeywords,
+      domesticOnly: evalSettings.domesticOnly,
     })
     if (evalSettings.briefing.autoOfflineOnGenerate) {
       const leadInputs = generated.topTopics

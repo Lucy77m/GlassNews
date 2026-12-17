@@ -9,7 +9,10 @@ export interface RawFeedItem {
   excerpt?: string
   url: string
   authorHandle?: string
+  /** 来源声明的发布时间；不提供时按时间依据登记表处理，绝不把采集时刻伪装成发布时间。 */
   publishedAt?: string
+  /** 来源声明的更新时间（可选）。 */
+  sourceUpdatedAt?: string
   sourceRank?: number
   heatRaw?: string
   engagementScore?: number

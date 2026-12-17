@@ -19,7 +19,6 @@ export const hupuAdapter: SourceAdapter = {
     const { document } = parseHTML(html)
     const seen = new Set<string>()
     const items: RawFeedItem[] = []
-    const nowIso = (ctx?.now ?? new Date()).toISOString()
 
     for (const anchor of document.querySelectorAll('a[href*=".html"]')) {
       const href = anchor.getAttribute('href')?.trim() ?? ''
@@ -41,7 +40,6 @@ export const hupuAdapter: SourceAdapter = {
         title,
         excerpt: `虎扑步行街 · ${title}`,
         url: resolvedUrl,
-        publishedAt: nowIso,
         sourceRank: rank,
         engagementScore: normalizeRankEngagement(rank),
       })

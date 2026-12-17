@@ -3,7 +3,8 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
 import type { SourceErrorKind, SourceHealthLevel, SourceHealthProbeRequest, SourceHealthProbeResult } from '@/contracts/r9'
 import { getPlatformAdapter } from '@/platform'
-import { ALL_ADAPTER_CATALOG, type DesktopSettingsV1 } from '@/settings/schema'
+import type { DesktopSettingsV1 } from '@/settings/schema'
+import { buildSyncAllOptionsFromSettings } from '@/contracts/sync-options'
 import { updateSettings } from '@/settings/store'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
@@ -86,15 +87,10 @@ export function useSourceHealth({
   const inFlight = useRef(false)
   const adapter = getPlatformAdapter()
   const canProbe = adapter.runtime === 'electron'
-  const global = sources.networkMode === 'global'
-  const enabledAdapterIds = ALL_ADAPTER_CATALOG.filter((item) =>
-    (global || item.networkTier === 'cn-direct') && (sources.enabledAdapters[item.id] ?? item.defaultEnabled),
-  ).map((item) => item.id)
-  const cnRssFeeds = sources.cnRssPresets.filter((feed) => feed.enabled)
-  const globalRssFeeds = global ? sources.globalRssPresets.filter((feed) => feed.enabled) : []
+  const { enabledAdapterIds = [], cnRssFeeds = [], globalRssFeeds = [], customRssUrls: enabledCustomUrls = [] } =
+    buildSyncAllOptionsFromSettings({ sources })
   const adapterMap = new Map(adapterStatuses.map((status) => [status.adapterId, status]))
   const rssMap = new Map(syncStatuses.map((status) => [sourceUrlKey(status.url), status]))
-  const enabledCustomUrls = sources.customRssUrls.filter((url) => !sources.disabledCustomRssUrls.includes(url))
   const feedKeys = new Set([...cnRssFeeds.map((feed) => feed.url), ...globalRssFeeds.map((feed) => feed.url),
     ...enabledCustomUrls].map(sourceUrlKey))
   const enabledStatuses = [

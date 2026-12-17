@@ -6,7 +6,7 @@ import { deflateRawSync } from 'node:zlib'
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
 const skillDir = resolve(root, 'skills/glassnews-assistant')
-const zipPath = resolve(root, `release/glassnews-skill-${pkg.version}.zip`)
+const zipPath = resolve(root, process.env.GLASSNEWS_SKILL_OUTPUT_DIR || 'release', `glassnews-skill-${pkg.version}.zip`)
 
 const files = [
   ['glassnews-assistant/SKILL.md', join(skillDir, 'SKILL.md')],

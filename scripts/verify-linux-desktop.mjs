@@ -137,7 +137,7 @@ async function launch({ fresh = false, blockDns = false } = {}) {
     pass(installed ? '已安装 .deb 的自启创建、禁用隐藏自启与删除' : '未安装的 Linux 包拒绝写入自启项')
   }
   if (exe.endsWith('.AppImage')) expect(caps).toMatchObject({ isPortable: true, canSetLoginItem: false })
-  expect((await page.evaluate(() => window.glassNewsDesktop.storageGetStats())).schemaVersion).toBe(14)
+  expect((await page.evaluate(() => window.glassNewsDesktop.storageGetStats())).schemaVersion).toBe(16)
   expect(await page.evaluate(() => window.glassNewsDesktop.listCredentials())).toEqual({})
   expect(await page.evaluate(() => window.glassNewsDesktop.updaterGetState())).toMatchObject({
     currentVersion: '0.1.0', configured: true,
@@ -296,7 +296,7 @@ async function closeDuringInitialSync() {
     errorLogLines: log.split('\n').filter(line => line.includes('[ERROR]')).length,
   })
   expect(report.shutdown).toMatchObject({ fdsReleased: true, cleanExitLog: true, errorLogLines: 0 })
-  expect(inspect(original).schema).toBe(14)
+  expect(inspect(original).schema).toBe(16)
   pass('首轮同步中关闭：主进程无 IPC 异常，已退出并释放文件，数据库完整', report.shutdown)
 }
 
@@ -336,7 +336,7 @@ async function desktopSuite() {
   expect(cached.plainText).toBe('R11 离线正文')
   await closeWindow()
   const next = inspect(original)
-  expect(next.schema).toBe(14)
+  expect(next.schema).toBe(16)
   for (const id of initial.ids) expect(next.ids.has(id)).toBe(true)
   pass('重启保留原有新闻、收藏、索引与离线正文，完整性与外键检查通过', { retained: initial.count })
 
@@ -355,7 +355,7 @@ async function desktopSuite() {
   await expect.poll(favorite).toBe(savedId)
   await expect.poll(search).toContain(topicId)
   await closeWindow()
-  expect(inspect(target).schema).toBe(14)
+  expect(inspect(target).schema).toBe(16)
   pass('全新 XDG 目录：无托盘可见启动、断网空态、还原、自动重载、收藏和索引，正常退出')
 }
 

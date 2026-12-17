@@ -178,10 +178,10 @@ function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
       return webhookPush.push(args)
     },
     async trigger_sync(args) {
-      const raw = readStoredSettings()
-      const options = buildSyncAllOptionsFromSettings(raw)
-      const networkMode = args.networkMode === 'global' || args.networkMode === 'cn-direct' ? args.networkMode : options.networkMode
-      const result = await syncBackendAll({ ...options, networkMode })
+      const raw = asRecord(readStoredSettings())
+      const sources = asRecord(raw.sources)
+      const networkMode = args.networkMode === 'global' || args.networkMode === 'cn-direct' ? args.networkMode : sources.networkMode
+      const result = await syncBackendAll(buildSyncAllOptionsFromSettings({ sources: { ...sources, networkMode } }))
       try { refreshPendingIndex() } catch { /* ignore index refresh */ }
       return { ok: true, data: { ...result } }
     },

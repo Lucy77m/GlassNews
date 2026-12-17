@@ -16,12 +16,13 @@ const BOARDS: ReadonlyArray<{ key: RadarBoardKey; label: string; hint: string }>
 ]
 
 type BurstRadarViewProps = {
+  revision?: number
   category?: TopicCategory
   onSelectTopic: (topicId: string) => void
   className?: string
 }
 
-export function BurstRadarView({ category = 'all', onSelectTopic, className }: BurstRadarViewProps) {
+export function BurstRadarView({ category = 'all', onSelectTopic, className, revision }: BurstRadarViewProps) {
   const { t } = useI18n()
   const [snapshot, setSnapshot] = useState<BurstRadarSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
@@ -53,7 +54,7 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className }: B
     return () => {
       cancelled = true
     }
-  }, [category, reloadToken])
+  }, [category, reloadToken, revision])
 
   const items: BurstRadarItem[] = useMemo(() => {
     if (!snapshot) return []

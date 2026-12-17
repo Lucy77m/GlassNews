@@ -6,12 +6,13 @@ import { SourceRankSparkline } from './SourceRankSparkline'
 import { useI18n } from '@/i18n/useI18n'
 
 type TopicSpreadTimelineProps = {
+  revision?: number
   topicId: string
   className?: string
 }
 
 /** 头版专题内嵌的跨平台扩散路径时间线 + 可展开单源排名微折线（纯 CSS/SVG）。 */
-export function TopicSpreadTimeline({ topicId, className }: TopicSpreadTimelineProps) {
+export function TopicSpreadTimeline({ topicId, className, revision }: TopicSpreadTimelineProps) {
   const { t } = useI18n()
   const [timeline, setTimeline] = useState<TopicTimelineResult | null>(null)
   const [expandedSourceId, setExpandedSourceId] = useState<string | null>(null)
@@ -33,7 +34,7 @@ export function TopicSpreadTimeline({ topicId, className }: TopicSpreadTimelineP
     return () => {
       cancelled = true
     }
-  }, [topicId])
+  }, [topicId, revision])
 
   if (!timeline || timeline.hops.length === 0) return null
 

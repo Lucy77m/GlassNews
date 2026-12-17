@@ -24,7 +24,6 @@ export const toutiaoAdapter: SourceAdapter = {
       Referer: 'https://www.toutiao.com/',
     })
     const list = asArray(asRecord(payload).data)
-    const nowIso = (ctx?.now ?? new Date()).toISOString()
     const items: RawFeedItem[] = []
 
     list.forEach((raw, idx) => {
@@ -42,7 +41,6 @@ export const toutiaoAdapter: SourceAdapter = {
         title,
         excerpt: [labelDesc, heatRaw].filter(Boolean).join(' · ') || '今日头条热榜',
         url,
-        publishedAt: nowIso,
         sourceRank: idx + 1,
         heatRaw,
         engagementScore: normalizeRankEngagement(idx + 1, hotValue),

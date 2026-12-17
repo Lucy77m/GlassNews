@@ -8,6 +8,8 @@ import {
   toUrlReadKey,
 } from '@/lib/read-state-keys'
 import { getPlatformAdapter } from '@/platform'
+import { showToast } from './toast-store'
+import { tr } from '@/i18n/runtime'
 
 export interface ReadStateController {
   readKeys: ReadonlySet<string>
@@ -72,8 +74,11 @@ export function useReadState(): ReadStateController {
       for (const k of normalized) next.add(k)
       return next
     })
-    void getPlatformAdapter().readState.markRead(normalized).catch(() => {})
-  }, [])
+    void getPlatformAdapter().readState.markRead(normalized).catch(() => {
+      showToast(tr('pulse.r16.failure'))
+      void reload()
+    })
+  }, [reload])
 
   const markManyUnread = useCallback((keys: string[]) => {
     const normalized = normalizeKeys(keys)
@@ -91,8 +96,11 @@ export function useReadState(): ReadStateController {
       for (const k of normalized) next.delete(k)
       return next
     })
-    void getPlatformAdapter().readState.markUnread(normalized).catch(() => {})
-  }, [])
+    void getPlatformAdapter().readState.markUnread(normalized).catch(() => {
+      showToast(tr('pulse.r16.failure'))
+      void reload()
+    })
+  }, [reload])
 
   const isClusterRead = useCallback(
     (cluster: TopicCluster) => isClusterReadInSet(cluster, readKeys),

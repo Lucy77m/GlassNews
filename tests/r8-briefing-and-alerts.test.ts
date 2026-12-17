@@ -202,6 +202,7 @@ describe('R8 Wave 4: Quiet hours & post-sync lightweight alerts', () => {
   it('merges multi-rule hits into one batch, deduplicates repeated runs, and respects quiet hours', () => {
     const db = createSeededDb()
     const morning = new Date(2026, 3, 17, 9, 0)
+    db.prepare('UPDATE topic_changes SET created_at = ?').run(new Date(morning.getTime() - 60_000).toISOString())
     const first = evaluatePostSyncAlerts(baseSettings, {
       sinceAt: '2026-04-16T08:00:00.000Z',
       now: morning,

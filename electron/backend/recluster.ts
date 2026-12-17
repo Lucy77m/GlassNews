@@ -7,6 +7,9 @@ import { rebuildSearchIndex } from './search-index'
 
 function protectedTopics(database: DatabaseSync) {
   const { topicIds } = collectProtectedEntities(database)
+  for (const row of database.prepare('SELECT topic_id FROM progress_receipts UNION SELECT topic_id FROM evidence_exclusions').all()) {
+    topicIds.add(String(row.topic_id))
+  }
   return topicIds
 }
 

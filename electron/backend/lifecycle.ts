@@ -242,7 +242,7 @@ export function computeClusterLifecycleBadges(
   )
 }
 
-interface TimelineSourceRow extends DbRow {
+export interface TimelineSourceRow extends DbRow {
   id: string
   platform: string
   source_label?: string | null
@@ -261,7 +261,7 @@ function loadTopicSources(db: DatabaseSync, topicId: string): TimelineSourceRow[
   return db
     .prepare(
       `SELECT s.id, s.platform, s.source_label, s.region, s.detected_lang, s.title, s.url,
-              s.source_rank, s.best_rank, s.first_seen_at, s.last_seen_at, s.captured_at, s.published_at,
+              s.source_rank, s.best_rank, s.first_seen_at, s.last_seen_at, s.captured_at, s.published_at, s.network_tier,
               s.consecutive_runs, s.prev_rank, s.rank_delta
        FROM sources s JOIN topic_sources ts ON ts.source_id = s.id
        WHERE ts.topic_id = ?
@@ -360,10 +360,10 @@ export function getSourceRankHistory(
   const rows = db
     .prepare(
       `SELECT observed_at, rank, engagement_score, heat_raw FROM source_rank_history
-       WHERE source_id = ? ORDER BY observed_at ASC, id ASC LIMIT ?`,
+       WHERE source_id = ? ORDER BY observed_at DESC, id DESC LIMIT ?`,
     )
     .all(sourceId, Math.max(1, Math.min(RANK_HISTORY_LIMIT, Math.round(limit)))) as DbRow[]
-  return rows.map((row) => ({
+  return rows.reverse().map((row) => ({
     observedAt: String(row.observed_at),
     ...(row.rank == null ? {} : { rank: Number(row.rank) }),
     engagementScore: Number(row.engagement_score ?? 0),
@@ -374,9 +374,13 @@ export function getSourceRankHistory(
 export function getTopicSpreadTimeline(
   topicId: string,
   db: DatabaseSync,
-  options: { includeRankSeries?: boolean } = {},
+  options: { includeRankSeries?: boolean; domesticOnly?: boolean; exclude?: boolean } = {},
 ): TopicTimelineResult | null {
-  const rows = loadTopicSources(db, topicId)
+  const excluded = options.exclude
+    ? new Set(db.prepare('SELECT source_id FROM evidence_exclusions WHERE topic_id = ?').all(topicId).map((row) => row.source_id))
+    : new Set()
+  const rows = loadTopicSources(db, topicId).filter((row) =>
+    !excluded.has(row.id) && (!options.domesticOnly || row.network_tier !== 'global'))
   const timeline = buildTimelineFromRows(topicId, rows)
   if (!timeline) return null
   const rankSeriesBySourceId: Record<string, SourceRankPoint[]> = {}
@@ -398,7 +402,7 @@ function topicDisplay(row: DbRow): { headline: string; category?: Exclude<TopicC
   }
 }
 
-function buildRadarItem(row: DbRow, sources: TimelineSourceRow[], nowMs: number): BurstRadarItem | null {
+export function buildRadarItem(row: DbRow, sources: TimelineSourceRow[], nowMs: number): BurstRadarItem | null {
   const timeline = buildTimelineFromRows(String(row.id), sources)
   if (!timeline) return null
   const display = topicDisplay(row)

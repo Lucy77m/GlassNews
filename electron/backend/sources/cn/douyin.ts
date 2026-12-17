@@ -12,8 +12,7 @@ import {
 const DOUYIN_IES_URL = 'https://www.iesdouyin.com/web/api/v2/hotsearch/billboard/word/'
 const DOUYIN_SNSSDK_URL = 'https://aweme.snssdk.com/aweme/v1/hot/search/list/'
 
-function parseWordList(list: unknown[], fallbackNow?: Date): RawFeedItem[] {
-  const nowIso = (fallbackNow ?? new Date()).toISOString()
+function parseWordList(list: unknown[]): RawFeedItem[] {
   const items: RawFeedItem[] = []
 
   list.forEach((raw, idx) => {
@@ -32,7 +31,6 @@ function parseWordList(list: unknown[], fallbackNow?: Date): RawFeedItem[] {
       title: word,
       excerpt: heatRaw ? `抖音热点 · ${heatRaw}` : '抖音实时热点',
       url,
-      publishedAt: nowIso,
       sourceRank: idx + 1,
       heatRaw,
       engagementScore: normalizeRankEngagement(idx + 1, hotValue),
@@ -56,13 +54,13 @@ export const douyinAdapter: SourceAdapter = {
       const payload = await getJson(DOUYIN_IES_URL, ctx, {
         Referer: 'https://www.douyin.com/hot',
       })
-      const items = parseWordList(asArray(asRecord(payload).word_list), ctx?.now)
+      const items = parseWordList(asArray(asRecord(payload).word_list))
       if (items.length > 0) return items
     } catch {
       // Fall back to snssdk hot search endpoint
     }
 
     const fallback = await getJson(DOUYIN_SNSSDK_URL, ctx)
-    return parseWordList(asArray(asRecord(asRecord(fallback).data).word_list), ctx?.now)
+    return parseWordList(asArray(asRecord(asRecord(fallback).data).word_list))
   },
 }

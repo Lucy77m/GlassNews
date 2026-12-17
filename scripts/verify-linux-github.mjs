@@ -39,7 +39,7 @@ function verifySqlite() {
   inspect(db => {
     expect(db.prepare('PRAGMA integrity_check').get().integrity_check).toBe('ok')
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
-    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get().value).toBe('14')
+    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get().value).toBe('16')
   })
 }
 

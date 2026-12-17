@@ -557,6 +557,15 @@ export function pruneExpiredData(
       }
     }
 
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'observation_runs'").get()) {
+      db.prepare('DELETE FROM topic_observations WHERE observed_at < ?').run(cutoffIso)
+      db.prepare('DELETE FROM observation_runs WHERE observed_at < ?').run(cutoffIso)
+      db.prepare('DELETE FROM trend_daily_cache WHERE day_end <= ?').run(cutoffIso)
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'report_revisions'").get()) {
+        db.prepare('DELETE FROM report_revisions WHERE observed_at < ?').run(cutoffIso)
+      }
+    }
+
     // 9. R15: 清理/裁剪生命周期与自动化表（遵循 retentionDays）
     try {
       deletedRankHistory += Number(

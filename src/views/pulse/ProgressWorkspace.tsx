@@ -1,0 +1,198 @@
+import { getProgressBridge } from '@/platform/progress-bridge'
+import { useEffect, useMemo, useState } from 'react'
+import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import type { SourceItem, TopicCategory } from '@/contracts/glassnews'
+import type { PersonalTrack, ProgressEvidence, TopicProgress, TrendSeries } from '@/contracts/progress'
+import { useI18n } from '@/i18n/useI18n'
+import { getPlatformAdapter } from '@/platform'
+import type { DesktopSettingsV1 } from '@/settings/schema'
+
+type Props = {
+  settings: DesktopSettingsV1
+  mode: 'catch-up' | 'trend'
+  category?: TopicCategory
+  track?: PersonalTrack
+  revision?: number
+  savedUrls: Set<string>
+  onSave: (source: SourceItem, topicId: string) => void
+  webViewSuppressed?: boolean
+  onProgressChanged?: () => void
+}
+
+export function ProgressWorkspace({ settings, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onProgressChanged }: Props) {
+  const { t, locale } = useI18n()
+  const api = getProgressBridge()
+  const date = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [locale])
+  const [topics, setTopics] = useState<TopicProgress[]>([])
+  const [trend, setTrend] = useState<TrendSeries>()
+  const [days, setDays] = useState<7 | 30>(7)
+  const [day, setDay] = useState('')
+  const [selected, setSelected] = useState<TopicProgress>()
+  const [evidence, setEvidence] = useState<ProgressEvidence[]>([])
+  const [article, setArticle] = useState<SourceItem>()
+  const [refresh, setRefresh] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [before, setBefore] = useState<number>()
+  const [excludedOnly, setExcludedOnly] = useState(false)
+  const selectedId = selected?.topicId
+  const { networkMode, mutedKeywords } = settings.sources
+  const rules = settings.automation
+  useEffect(() => {
+    if (!api) return
+    let active = true
+    setLoading(true)
+    setFailed(false)
+    const input = { category, track, days, before, excludedOnly }
+    const request = mode === 'catch-up'
+      ? api.listCatchUp(input).then((result) => { if (active) setTopics(result) })
+      : api.getTrendSeries(input).then((result) => { if (active) setTrend(result) })
+    void request.catch(() => { if (active) setFailed(true) }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [api, mode, category, track, revision, days, refresh, before, excludedOnly, networkMode, mutedKeywords, rules])
+
+  useEffect(() => {
+    if (!api || !selectedId) return
+    let active = true
+    void api.getProgressEvidence(selectedId).then((rows) => {
+      if (active) setEvidence(rows)
+    }).catch(() => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [api, selectedId, refresh, revision, networkMode, mutedKeywords, rules])
+
+  if (!api) return null
+  const comparable = evidence.filter((item) => !item.excluded)
+  const leadPair = [...new Map(comparable.slice().reverse().map((item) => [item.label, item])).values()].slice(-2).reverse()
+  const excluded = [...new Map(evidence.filter((item) => item.excluded).map((item) => [item.sourceId, item])).values()]
+  const trendMax = Math.max(1, ...(trend?.buckets.map(({ active }) => active) ?? []))
+  const visible = mode === 'catch-up' ? topics : (trend?.buckets.find((bucket) => bucket.start === day)?.topics ?? [])
+  const dateLabel = (value: string) => Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : value
+  const reload = () => setRefresh((value) => value + 1)
+  const select = (topic: TopicProgress) => {
+    setSelected(topic)
+    setEvidence([])
+    setArticle(undefined)
+  }
+  const acknowledge = async (batch: TopicProgress[]) => {
+    setBusy(true)
+    try {
+      await api.acknowledgeProgress(batch.map(({ topicId, version }) => ({ topicId, version })))
+      if (batch.some((topic) => topic.topicId === selectedId)) {
+        setSelected(undefined)
+        setArticle(undefined)
+      }
+      reload()
+      onProgressChanged?.()
+    } catch { setFailed(true) }
+    finally { setBusy(false) }
+  }
+  const open = async (item: ProgressEvidence) => {
+    if (!selectedId) return
+    setBusy(true)
+    try {
+      const detail = await getPlatformAdapter().backend.getTopicDetail(selectedId)
+      const source = detail?.cluster.sources.find(({ id }) => id === item.sourceId)
+      if (source) setArticle(source)
+      else if (/^https?:\/\//i.test(item.url)) await getPlatformAdapter().external.openUrl(item.url)
+      else setFailed(true)
+    } catch { setFailed(true) }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
+      <section className="gn-scroll-fade min-h-0 min-w-0 overflow-auto px-6 py-4" aria-label={t('pulse.r16.select')}>
+        {failed && <p role="alert">{t('pulse.r16.failure')}</p>}
+        {article && selectedId ? (
+          <ArticleReaderPane source={article} settings={settings} webViewSuppressed={webViewSuppressed}
+            onBack={() => setArticle(undefined)} savedUrls={savedUrls} isSaved={savedUrls.has(article.url)}
+            onToggleSave={(source) => onSave(source, selectedId)} />
+        ) : selected ? (
+          <>
+            <h2 className="gn-headline mb-4">{selected.headline}</h2>
+            {mode === 'catch-up' && !excludedOnly && <EditorialButton disabled={busy || !topics.some((row) => row.topicId === selectedId)} onClick={() => void acknowledge([selected])}>{t('pulse.r16.ack')}</EditorialButton>}
+            {!comparable.length && <p>{t('pulse.r16.missing')}</p>}
+            {leadPair.length > 1 && <div className="my-4 grid grid-cols-2 gap-3">
+              {leadPair.map((item) => <div className="min-w-0 break-words border border-[var(--rule)] p-2" key={item.sourceId}>
+                <p className="gn-meta">{item.label} · {dateLabel(item.observedAt)}</p>
+                <button type="button" className="text-start underline" disabled={busy} onClick={() => void open(item)}>{item.title}</button>
+              </div>)}
+            </div>}
+            {comparable.map((item) => (
+              <article className="my-4 border-t border-[var(--rule)] py-3" key={item.seq}>
+                <div className="gn-meta">{item.label} · {t(`pulse.r16.${item.kind}`)} · {t('pulse.r16.observed', { time: dateLabel(item.observedAt) })}</div>
+                {item.publishedAt && <div className="gn-meta">{t('pulse.r16.published', { time: dateLabel(item.publishedAt) })}</div>}
+                <div className={item.priorTitle ? 'my-2 grid grid-cols-2 gap-3 break-words' : 'my-2 break-words'}>
+                  {item.priorTitle && <p><del>{item.priorTitle}</del></p>}
+                  <p>{item.priorTitle ? <ins>{item.title}</ins> : item.title}{item.rank != null ? ` · #${item.rank}` : ''}</p>
+                </div>
+                {item.excerpt && item.excerpt !== item.title && (
+                  <p className="gn-meta mb-2 break-words text-[var(--ink-muted)]">{item.excerpt}</p>
+                )}
+                <EditorialButton size="sm" disabled={busy} onClick={() => void open(item)}>{t('pulse.r16.open')}</EditorialButton>
+                <EditorialButton size="sm" variant="ghost" disabled={busy} onClick={() => {
+                  void api.setEvidenceExclusion(selected.topicId, item.sourceId, !item.excluded)
+                    .then(reload).catch(() => setFailed(true))
+                }}>{t('pulse.r16.exclude')}</EditorialButton>
+              </article>
+            ))}
+            {excluded.map((item) => <div className="my-2 flex items-center gap-2 border-t border-[var(--rule)] py-2" key={item.sourceId}>
+              <span className="gn-meta">{item.label}</span>
+              <EditorialButton size="sm" variant="ghost" onClick={() => {
+                void api.setEvidenceExclusion(selected.topicId, item.sourceId, false).then(reload).catch(() => setFailed(true))
+              }}>{t('pulse.r16.undo')}</EditorialButton>
+            </div>)}
+          </>
+        ) : <p>{t('pulse.r16.select')}</p>}
+      </section>
+      <aside className="gn-scroll-fade min-h-0 min-w-0 overflow-auto border-l border-[var(--rule)] px-4 py-4" aria-busy={loading}>
+        {mode === 'trend' ? (
+          <>
+            <div className="mb-3 flex gap-1">
+              {([7, 30] as const).map((count) => <EditorialButton size="sm" key={count} aria-pressed={count === days} onClick={() => { setDays(count); setDay('') }}>
+                {t('pulse.r16.days', { days: count })}
+              </EditorialButton>)}
+            </div>
+            {trend?.historyStart && <p className="gn-meta">{t('pulse.r16.history', { time: dateLabel(trend.historyStart) })}</p>}
+            <div className="my-3 grid grid-cols-2 gap-1">
+              {trend?.buckets.map((bucket) => {
+                const label = bucket.observed
+                  ? t('pulse.r16.daily', { active: bucket.active, sources: bucket.sources, ok: bucket.successful, failed: bucket.failed })
+                  : t('pulse.r16.noCoverage')
+                return <button key={bucket.start} type="button" title={label} aria-label={`${dateLabel(bucket.start)} · ${label}`}
+                  aria-pressed={day === bucket.start} onClick={() => setDay(bucket.start)}
+                  className="min-w-0 border border-[var(--rule)] px-1 py-1 text-start aria-pressed:border-[var(--accent)]">
+                  <span className="gn-meta block">{new Date(bucket.start).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}</span>
+                  <span className="gn-meta">{bucket.observed ? bucket.active : '—'}</span>
+                  {bucket.observed && <meter className="block w-full" aria-label={label} min={0} max={trendMax} value={bucket.active} />}
+                </button>
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="mb-3 flex flex-wrap gap-1">
+            {!excludedOnly && <EditorialButton size="sm" disabled={busy || loading || !topics.length} onClick={() => void acknowledge(topics)}>{t('pulse.r16.ackBatch')}</EditorialButton>}
+            <EditorialButton size="sm" aria-pressed={excludedOnly} onClick={() => {
+              setExcludedOnly((value) => !value)
+              setBefore(undefined)
+              setSelected(undefined)
+              setArticle(undefined)
+            }}>{t('pulse.r16.exclusions')}</EditorialButton>
+            {before && <EditorialButton size="sm" onClick={() => setBefore(undefined)}>↑</EditorialButton>}
+            {topics.length === 50 && <EditorialButton size="sm" onClick={() => setBefore(topics.at(-1)?.version)}>↓</EditorialButton>}
+          </div>
+        )}
+        {!loading && mode === 'catch-up' && !visible.length && <p>{t(excludedOnly ? 'pulse.r16.noExclusions' : 'pulse.r16.empty')}</p>}
+        <ul>{visible.map((topic) => <li key={topic.topicId}>
+          <button type="button" className="w-full break-words border-t border-[var(--rule)] py-2 text-start aria-pressed:font-semibold"
+            aria-pressed={topic.topicId === selectedId} disabled={busy} onClick={() => select(topic)}>
+            {topic.headline}<span className="gn-meta block">{dateLabel(topic.latestAt)}</span>
+          </button>
+        </li>)}</ul>
+      </aside>
+    </div>
+  )
+}
+

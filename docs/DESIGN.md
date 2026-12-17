@@ -1,8 +1,10 @@
 # GlassNews 项目总设计文档（Master Design Document）
 
-> **文档状态**：v0.1.1 开发态 / Stage R15（2026-12-16 · 本地开发完成，暂不发布；公开 `v0.1.0` 资产仍为 Windows x64）  
+> **文档状态**：v0.1.1 开发态 / Stage R16（本地开发，暂不发布；公开 `v0.1.0` 资产仍为 Windows x64）
 > **现行规范入口**：[AGENTS.md](../AGENTS.md) · [plans/SPEC.md](../plans/SPEC.md) · [plans/CURRENT.md](../plans/CURRENT.md)  
 > **开源协议**：[MIT License](../LICENSE) · **应用版本**：`0.1.1`（开发态）
+>
+> **R16 范围**：本机观测、回访确认、可撤销证据排除、7/30 天趋势和个人主线。见 [阶段交接](design/r16/spec-handoff.md)。
 >
 > **R15 补充**：热点生命周期（连榜/离榜重置、`rank_delta`、确定性徽章）、跨平台扩散时间线与 24h 爆发热力榜（实时热点顶栏双态，守住 `4+1` 导航）；If-Then 规则引擎、动态智能频道与 9 通道零依赖 Webhook 推送；4 套默认关闭的可选专业源包；第 5 套出版级夜间纸面「暖炭黑墨（`charcoal-ink`）」与可选跟随系统深浅色；四语全视图彻底收口与 `pnpm verify:i18n` 静态门禁；MCP / CLI / Agent Skill 扩展至 25 Tools / 4 Resources。SQLite 纯增量升级至 **v14**，备份保持 v4，`src/mobile/` 冻结，Zero-AI First 与 MIT 防火墙不变。详见 [CURRENT.md](../plans/CURRENT.md) 与 [roadmap.md](roadmap.md)。
 >
@@ -93,3 +95,4 @@ GlassNews 本身采用 **MIT License**。只允许整合 MIT / Apache-2.0 / ISC 
 - R1–R5 原始施工蓝图（历史参考）：[realtime-news-reset-plan.md](realtime-news-reset-plan.md)
 - R11 ADR：[adr/r11-backup.md](adr/r11-backup.md) · [adr/r11-identity.md](adr/r11-identity.md)
 - 中英双语首页：[../README.md](../README.md) · [../README.en.md](../README.en.md)
+- R17 每日头版与重要变化：[design/r17/brief.md](design/r17/brief.md) · [design/r17/spec-handoff.md](design/r17/spec-handoff.md) · [adr/r17-report-history.md](adr/r17-report-history.md) · [adr/r17-front-page.md](adr/r17-front-page.md) · [GLOSSARY](../GLOSSARY.md)

@@ -111,15 +111,19 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     })
   }, [effectiveClusters, settings.sources.networkMode])
 
-  const keywordFiltered = useMemo(
-    () =>
-      applyKeywordFilterToClustersClient(
-        networkScopedClusters,
-        settings.sources.mutedKeywords,
-        settings.sources.boostKeywords,
-      ),
-    [networkScopedClusters, settings.sources.boostKeywords, settings.sources.mutedKeywords],
-  )
+  const keywordFiltered = useMemo(() => {
+    const filtered = applyKeywordFilterToClustersClient(
+      networkScopedClusters, settings.sources.mutedKeywords, settings.sources.boostKeywords,
+    )
+    const rules = settings.automation?.rules.filter((rule) => rule.enabled && (rule.actions.mute || rule.actions.pinBoost)) ?? []
+    let muted = 0
+    const visible = filtered.visible.flatMap((cluster) => {
+      const matched = rules.filter((rule) => matchRuleConditionsClient(rule.conditions, cluster))
+      if (matched.some((rule) => rule.actions.mute)) { muted++; return [] }
+      return [{ ...cluster, ruleBoosted: matched.some((rule) => rule.actions.pinBoost) }]
+    })
+    return { ...filtered, visible, mutedCount: filtered.mutedCount + muted }
+  }, [networkScopedClusters, settings.sources.boostKeywords, settings.sources.mutedKeywords, settings.automation?.rules])
 
   const shouldIndexTopics = customTopics.length > 0 || Boolean(topicEditor)
   const translationCacheRevision = useTranslationCacheRevision(shouldIndexTopics)
@@ -554,7 +558,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     categoryCounts, refreshProbe, hasDrawer, hasBlockingModal, settingsPresence, exitFocusMode, navigateView,
     toggleSidebar, handleDomainSelect, createTopicFromSidebar, getTopicActions, effectiveRightRailCollapsed, handleToggleRightRail, openSourcesSettings,
     settingsSectionLabel, channelDirectory, activeChannel, activeAiTab, effectiveClusters, captureShortcutLabel, translationEngineReady,
-    ensureBackendCluster, handleCaptureSubmit, persistence, topicEditor, customTopics, rightRailCollapsed, setSelectedClusterId, briefingOpen,
+    clustersRevision, ensureBackendCluster, handleCaptureSubmit, persistence, topicEditor, customTopics, rightRailCollapsed, setSelectedClusterId, briefingOpen,
     setBriefingOpen, alerts, dismissAlert, clearAlerts, visibleSnapshots, visibleChanges, keywordFiltered,
     customTopicIndex, filteredClusters, activeDebate, resolveEffectiveCluster, drawerPresence, commandPalettePresence, capturePresence,
     exportPresence, helpPresence, activeDrawerPayload, toggleFocusMode, openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail,

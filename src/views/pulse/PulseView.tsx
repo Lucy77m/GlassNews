@@ -1,8 +1,9 @@
+import { getProgressBridge } from '@/platform/progress-bridge'
 import { AI_TAG_LABELS } from '@/lib/ai-circle'
 import { useCallback } from 'react'
 import { displaySourceName } from '@/lib/format'
 import { BilingualText } from '@/components/common/BilingualText'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, Newspaper, Plus, RefreshCw } from 'lucide-react'
 import { MoreActions } from '@/components/common/MoreActions'
 import { resolveDistinctSummary } from '@/lib/editorial-display'
@@ -30,12 +31,18 @@ import type { ReadStateController } from '@/lib/use-read-state'
 import type { CustomTopicRule, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { LiveWireRail, type PulseLifecycleFilter, type PulseSortMode } from './LiveWireRail'
 import { OpticalPerspectiveLens, type LensMode } from './OpticalPerspectiveLens'
-import { BurstRadarView } from './BurstRadarView'
+import { ProgressWorkspace } from './ProgressWorkspace'
+import { RadarWorkspace } from './RadarWorkspace'
 import { TopicSpreadTimeline } from './TopicSpreadTimeline'
+import { FrontPageOverview } from './FrontPageOverview'
+import { DifferenceEvidence } from './DifferenceEvidence'
+import { getFrontPageBridge } from '@/platform/front-page-bridge'
+import type { ReportDifference } from '@/contracts/front-page'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { useI18n } from '@/i18n/useI18n'
 
 type PulseViewProps = {
+  revision?: number
   clusters: TopicCluster[]
   domainFilter: ActiveCategoryKey
   customTopic?: CustomTopicRule
@@ -74,6 +81,7 @@ type PulseViewProps = {
   onCapture: () => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
+  onEnsureTopic?: (topicId: string) => Promise<string>
   onOpenBriefing?: () => void
   unreadAlertCount?: number
   readState?: ReadStateController
@@ -99,6 +107,8 @@ export function PulseView({
   unreadCountByTopic,
   savedUrls,
   syncing = false,
+  revision,
+  onEnsureTopic,
   mutedCount = 0,
   onResetDomain,
   selectedClusterId,
@@ -128,7 +138,7 @@ export function PulseView({
   const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
   const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const [viewMode, setViewMode] = useState<'front' | 'radar'>('front')
+  const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up'>('front')
   const [lifecycleFilter, setLifecycleFilter] = useState<PulseLifecycleFilter>('all')
   const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
@@ -145,6 +155,55 @@ export function PulseView({
     return () => window.clearInterval(timer)
   }, [domainFilter])
   const [readingSource, setReadingSource] = useState<{ clusterId: string; source: SourceItem } | null>(null)
+  const frontPageBridge = getFrontPageBridge()
+  const overviewDefault = Boolean(frontPageBridge) && (settings.reading.frontPageDefault ?? 'overview') === 'overview'
+  const [frontMode, setFrontMode] = useState<'overview' | 'reading' | 'difference'>(overviewDefault ? 'overview' : 'reading')
+  const [differenceTarget, setDifferenceTarget] = useState<{ topicId: string; difference: ReportDifference } | null>(null)
+  const [frontPageTick, setFrontPageTick] = useState(0)
+  const overviewScrollRef = useRef<HTMLDivElement | null>(null)
+  const savedOverviewScroll = useRef(0)
+  const lastSelectedRef = useRef(selectedClusterId)
+  useEffect(() => {
+    const previous = lastSelectedRef.current
+    lastSelectedRef.current = selectedClusterId
+    if (!previous || !selectedClusterId || previous === selectedClusterId) return
+    setFrontMode('reading')
+    setDifferenceTarget(null)
+  }, [selectedClusterId])
+  const leaveOverview = useCallback(() => {
+    if (frontMode === 'overview') savedOverviewScroll.current = overviewScrollRef.current?.scrollTop ?? 0
+  }, [frontMode])
+  const backToOverview = useCallback(() => {
+    setFrontMode('overview')
+    setDifferenceTarget(null)
+    window.requestAnimationFrame(() => {
+      const el = overviewScrollRef.current
+      if (el) el.scrollTop = savedOverviewScroll.current
+    })
+  }, [])
+  const handleOpenTopicFromFrontPage = useCallback(async (topicId: string) => {
+    leaveOverview()
+    if (!clusters.some(({ id }) => id === topicId)) {
+      const status = await onEnsureTopic?.(topicId)
+      if (status !== 'already' && status !== 'added') { onToast?.(t('pulse.r16.missing')); return }
+      onResetDomain()
+    }
+    setLifecycleFilter('all')
+    setRegionFilter('all')
+    setUnreadOnly(false)
+    setPinnedReadId(null)
+    setSelection({ category: domainFilter, id: 'all' })
+    onSelectCluster(topicId)
+    const target = clusters.find((item) => item.id === topicId)
+    if (target) readState?.markClusterRead(target)
+    setDifferenceTarget(null)
+    setFrontMode('reading')
+  }, [clusters, domainFilter, leaveOverview, onEnsureTopic, onResetDomain, onSelectCluster, onToast, readState, t])
+  const handleOpenDifference = useCallback((topicId: string, difference: ReportDifference) => {
+    leaveOverview()
+    setDifferenceTarget({ topicId, difference })
+    setFrontMode('difference')
+  }, [leaveOverview])
 
   useEffect(() => {
     setSortMode(defaultSortMode)
@@ -156,6 +215,10 @@ export function PulseView({
 
   const baseCategoryClusters = useMemo(() => {
     return [...clusters].sort((a, b) => {
+      const pinnedOrder = Number(Boolean(trackings[b.id]?.pinned)) - Number(Boolean(trackings[a.id]?.pinned))
+      if (pinnedOrder) return pinnedOrder
+      const ruleOrder = Number(Boolean(b.ruleBoosted)) - Number(Boolean(a.ruleBoosted))
+      if (ruleOrder) return ruleOrder
       if (sortMode === 'latest') return Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
       if (Boolean(a.boosted) !== Boolean(b.boosted)) {
         return a.boosted ? -1 : 1
@@ -164,7 +227,7 @@ export function PulseView({
         ? b.temperatureGapScore - a.temperatureGapScore
         : b.heatIndex - a.heatIndex
     })
-  }, [clusters, sortMode])
+  }, [clusters, sortMode, trackings])
 
   const category = isCustomCategoryKey(domainFilter) ? null : domainFilter
   const regionClusters = useMemo(() => !showRegions || regionFilter === 'all' ? baseCategoryClusters :
@@ -233,6 +296,9 @@ export function PulseView({
 
   const handleExplicitSelectCluster = useCallback(
     (id: string) => {
+      leaveOverview()
+      setFrontMode('reading')
+      setDifferenceTarget(null)
       onSelectCluster(id)
       const target = railClusters.find((item) => item.id === id)
       if (target) {
@@ -240,7 +306,7 @@ export function PulseView({
         if (unreadOnly) setPinnedReadId(target.id)
       }
     },
-    [onSelectCluster, railClusters, readState, unreadOnly],
+    [leaveOverview, onSelectCluster, railClusters, readState, unreadOnly],
   )
 
   const handleToggleUnreadOnly = useCallback(() => {
@@ -323,22 +389,34 @@ export function PulseView({
       <SegmentedControl
         ariaLabel={t('pulse.liveHotspotViewSwitching')}
         compact
-        value={viewMode}
+        value={viewMode === 'catch-up' ? 'front' : viewMode}
         onChange={setViewMode}
         options={[
           { value: 'front', label: t('pulse.intensiveReadingOfTheFront') },
-          { value: 'radar', label: t('pulse.24hExplosiveHotList') },
+          { value: 'radar', label: t('pulse.r16.trends') },
         ]}
       />
-      <span className="gn-meta truncate text-[var(--ink-subtle)]">
+      {viewMode !== 'radar' && getProgressBridge() ? (
+        <EditorialButton size="sm" variant="ghost" aria-pressed={viewMode === 'catch-up'}
+          onClick={() => setViewMode(viewMode === 'catch-up' ? 'front' : 'catch-up')}>
+          {t('pulse.r16.catchUp')}
+        </EditorialButton>
+      ) : <span className="gn-meta truncate text-[var(--ink-subtle)]">
         {viewMode === 'front' ? t('pulse.65FrontPageFeature35') : t('pulse.24HourPeriodByPeriod')}
-      </span>
+      </span>}
     </div>
   )
 
   const handleSelectFromRadar = useCallback(
-    (topicId: string) => {
+    async (topicId: string) => {
+      if (!clusters.some(({ id }) => id === topicId)) {
+        const status = await onEnsureTopic?.(topicId)
+        if (status !== 'already' && status !== 'added') { onToast?.(t('pulse.r16.missing')); return }
+        onResetDomain()
+      }
       setViewMode('front')
+      setFrontMode('reading')
+      setDifferenceTarget(null)
       setLifecycleFilter('all')
       setRegionFilter('all')
       setUnreadOnly(false)
@@ -351,14 +429,24 @@ export function PulseView({
         document.getElementById('topic-spread-timeline')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
       })
     },
-    [clusters, domainFilter, onSelectCluster, readState],
+    [clusters, domainFilter, onEnsureTopic, onResetDomain, onSelectCluster, readState, onToast, t],
   )
+
+  if (viewMode === 'catch-up') {
+    return <section className="gn-sheet flex h-full min-h-0 flex-col">
+      {viewToggle}
+      <ProgressWorkspace settings={settings} mode="catch-up" category={category ?? 'all'} revision={revision}
+        savedUrls={savedUrls} onSave={onToggleSaveArticle} webViewSuppressed={webViewSuppressed} />
+    </section>
+  }
 
   if (viewMode === 'radar') {
     return (
       <section aria-label={t('pulse.24HourHotList')} className="gn-sheet flex h-full flex-col overflow-hidden">
         {viewToggle}
-        <BurstRadarView category={category ?? 'all'} onSelectTopic={handleSelectFromRadar} />
+        <RadarWorkspace settings={settings} category={category ?? 'all'} revision={revision}
+          savedUrls={savedUrls} onSave={onToggleSaveArticle} onSelectTopic={handleSelectFromRadar}
+          webViewSuppressed={webViewSuppressed} />
       </section>
     )
   }
@@ -521,7 +609,37 @@ export function PulseView({
         <section aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
           {viewToggle}
           {subfilters}
-          {article ? (
+          {frontPageBridge ? (
+            <div className={frontMode === 'overview' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
+              <FrontPageOverview
+                settings={settings}
+                category={category ?? undefined}
+                revision={revision}
+                refreshToken={frontPageTick}
+                scrollRef={overviewScrollRef}
+                onOpenTopic={(topicId) => void handleOpenTopicFromFrontPage(topicId)}
+                onOpenDifference={handleOpenDifference}
+              />
+            </div>
+          ) : null}
+          {frontPageBridge ? frontMode !== 'overview' && (
+            <div className="flex shrink-0 items-center border-b border-[var(--rule)] px-4 py-1.5">
+              <EditorialButton size="sm" variant="ghost" onClick={backToOverview}>{t('pulse.r17.backToOverview')}</EditorialButton>
+            </div>
+          ) : null}
+          {frontMode === 'overview' && frontPageBridge ? null : frontMode === 'difference' && differenceTarget ? (
+            <DifferenceEvidence
+              key={differenceTarget.difference.id}
+              settings={settings}
+              topicId={differenceTarget.topicId}
+              differenceId={differenceTarget.difference.id}
+              fallback={differenceTarget.difference}
+              savedUrls={savedUrls}
+              onToggleSave={onToggleSaveArticle}
+              webViewSuppressed={webViewSuppressed}
+              onChanged={() => setFrontPageTick((value) => value + 1)}
+            />
+          ) : article ? (
             <ArticleReaderPane
               key={article.url}
               source={article}
@@ -597,7 +715,7 @@ export function PulseView({
                     </div>
                   )}
                 </div>
-                <TopicSpreadTimeline topicId={leadCluster.id} />
+                <TopicSpreadTimeline topicId={leadCluster.id} revision={revision} />
                 <OpticalPerspectiveLens
                   cluster={leadCluster}
                   defaultLens={defaultLens}

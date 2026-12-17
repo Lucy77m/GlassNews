@@ -26,7 +26,6 @@ export const weiboAdapter: SourceAdapter = {
       Referer: 'https://weibo.com/',
     })
     const list = asArray(asRecord(asRecord(payload).data).realtime)
-    const nowIso = (ctx?.now ?? new Date()).toISOString()
     const items: RawFeedItem[] = []
 
     list.forEach((raw, idx) => {
@@ -45,7 +44,6 @@ export const weiboAdapter: SourceAdapter = {
         title: word,
         excerpt: [category, labelName, heatRaw].filter(Boolean).join(' · ') || '微博实时热搜词',
         url: `https://s.weibo.com/weibo?q=${encodeURIComponent(`#${word}#`)}`,
-        publishedAt: nowIso,
         sourceRank: idx + 1,
         heatRaw,
         engagementScore: normalizeRankEngagement(idx + 1, num),

@@ -954,4 +954,8 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.noValidSettingsFound': 'No valid GlassNews settings found',
   'agent.allowWebhookPush': 'Allow agents to push digests to configured webhook channels (off by default; sends external messages)',
   'agent.allowWebhookPushWarning': 'When enabled, MCP/CLI agents may send custom digests to configured enabled channels after explicit user confirmation; channel URLs, tokens and signing secrets are never exposed.',
+  'settings.frontPageTitle': 'Default realtime hot topics screen',
+  'settings.frontPageDescription': 'Choose whether realtime hot topics opens with the five-story front page overview or goes straight to close reading.',
+  'settings.frontPageOverview': 'Front page overview',
+  'settings.frontPageArticle': 'Direct reading',
 }

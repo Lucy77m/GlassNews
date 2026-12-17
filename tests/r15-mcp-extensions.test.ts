@@ -61,6 +61,15 @@ function createV14Fixture(settings?: Record<string, unknown>) {
   db.prepare('INSERT INTO topic_sources (topic_id, source_id) VALUES (?, ?)').run('topic-1', 's-cn1')
   db.prepare('INSERT INTO topic_sources (topic_id, source_id) VALUES (?, ?)').run('topic-1', 's-en1')
   db.prepare('INSERT INTO topic_sources (topic_id, source_id) VALUES (?, ?)').run('topic-2', 's-fin1')
+  db.exec(`
+    INSERT INTO topic_observations
+      (topic_id, source_id, board, tier, observed_at, kind, title, rank, rank_delta, eligible)
+    VALUES
+      ('topic-1', 's-cn1', 'weibo', 'cn-direct', '2026-12-16T06:00:00.000Z', 'discovered', 'AI policy', 16, NULL, 1),
+      ('topic-1', 's-cn1', 'weibo', 'cn-direct', '2026-12-16T08:00:00.000Z', 'surge', 'AI policy', 10, 6, 0),
+      ('topic-1', 's-en1', 'rss:example', 'global', '2026-12-16T07:00:00.000Z', 'platform', 'EU AI policy', 2, NULL, 1),
+      ('topic-2', 's-fin1', 'cls', 'cn-direct', '2026-12-16T05:00:00.000Z', 'discovered', 'Chip supply', 3, NULL, 1)
+  `)
   const insertRank = db.prepare(
     `INSERT INTO source_rank_history (id, source_id, platform, rank, heat_raw, engagement_score, observed_at, batch_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -153,7 +162,7 @@ function baseSettings(): Record<string, unknown> {
     },
     sources: {
       networkMode: 'global',
-      enabledSourcePacks: ['ai-research'],
+      enabledSourcePacks: { 'ai-research': true },
       disabledPackSources: ['pack-lobsters'],
     },
   }

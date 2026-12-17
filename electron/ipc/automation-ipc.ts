@@ -1,4 +1,6 @@
 import { ipcMain } from 'electron'
+import { showRuleNotification } from '../backend/rule-notifications'
+import { extractAlertEvaluationSettings } from '../background-sync'
 import { getDatabase } from '../backend/database'
 import {
   deleteWebhookSecret,
@@ -168,7 +170,7 @@ export function registerAutomationIpc(ctx: MainIpcContext): void {
       mutedTopicIds: evaluation.mutedTopicIds,
       autoBookmarkTopicIds: evaluation.autoBookmarkTopicIds,
       autoOfflineUrls: evaluation.autoOfflineUrls,
-      desktopNotificationCount: evaluation.desktopNotifications.length,
+      desktopNotificationCount: showRuleNotification(evaluation.desktopNotifications, extractAlertEvaluationSettings(settings).reminders),
       webhookResult,
     }
   })

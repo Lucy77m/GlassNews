@@ -9,7 +9,7 @@ import { type ViewId } from '@/lib/workspace-filters'
 import { hydrateWorkspaceStore } from '@/lib/workspace-store'
 import { applyKeywordFilterToClustersClient } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
-import { ALL_ADAPTER_CATALOG } from '@/settings/schema'
+import { buildSyncAllOptionsFromSettings } from '@/contracts/sync-options'
 import { updateSettings, useDesktopSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -157,41 +157,9 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       setBackendSyncing(true)
       const targetMode = options?.networkModeOverride ?? settings.sources.networkMode
       try {
-        const enabledAdapterIds = ALL_ADAPTER_CATALOG.filter(
-          (item) =>
-            (targetMode === 'global' || item.networkTier === 'cn-direct') &&
-            (settings.sources.enabledAdapters[item.id] ?? item.defaultEnabled),
-        ).map((item) => item.id)
-
-        const cnRssFeeds = settings.sources.cnRssPresets
-          .filter((preset) => preset.enabled)
-          .map((preset) => ({
-            url: preset.url,
-            label: preset.label,
-            category: preset.category,
-          }))
-
-        const globalRssFeeds =
-          targetMode === 'global'
-            ? settings.sources.globalRssPresets
-                .filter((preset) => preset.enabled)
-                .map((preset) => ({
-                  url: preset.url,
-                  label: preset.label,
-                  category: preset.category,
-                }))
-            : []
-
-        const result = await getPlatformAdapter().backend.syncAll({
-          networkMode: targetMode,
-          enabledAdapterIds,
-          cnRssFeeds,
-          globalRssFeeds,
-          customRssUrls: enabledUrls(settings.sources),
-          mutedKeywords: settings.sources.mutedKeywords,
-          boostKeywords: settings.sources.boostKeywords,
-          clusterSensitivity: settings.sources.clusterSensitivity,
-        })
+        const result = await getPlatformAdapter().backend.syncAll(buildSyncAllOptionsFromSettings({
+          sources: { ...settings.sources, networkMode: targetMode },
+        }))
         if (request !== generation.current) return
         await refreshBackendState(targetMode)
         if (request !== generation.current) return

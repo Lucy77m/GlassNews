@@ -6,6 +6,7 @@ import { computeLifecycleBadges } from './lifecycle'
 import { getDatabase, type DbRow } from './database'
 import { type FeedEntry } from './feed-parser'
 import { safeImageUrl } from './image-proxy'
+import { resolveReportTime } from './time-provenance'
 import type { RawFeedItem, SourceCategory } from './sources/types'
 
 export function hash(value: string): string {
@@ -45,11 +46,6 @@ export function inferSentiment(text: string): SentimentPolarity {
   return positive && negative ? 'mixed' : positive ? 'positive' : negative ? 'negative' : 'neutral'
 }
 
-export function publishedAt(value: string | undefined, fallback: string): string {
-  const parsed = value ? Date.parse(value) : NaN
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : fallback
-}
-
 export interface FeedSyncMeta {
   region?: RegionTag
   networkTier?: NetworkMode
@@ -71,6 +67,7 @@ export function sourceFromEntry(
   const defaultCat = meta?.defaultCategory ?? 'hot'
   const category = inferTopicCategory(text, defaultCat)
   const aiMeta = detectAiCircleMetadata(text, defaultCat)
+  const time = resolveReportTime({ platform: 'rss', declaredPublishedAt: entry.publishedAt, capturedAt })
   return {
     id: `src_${hash(`${entry.id ?? ''}|${url}|${entry.title}|${entry.publishedAt ?? ''}`)}`,
     platform: 'rss',
@@ -82,7 +79,9 @@ export function sourceFromEntry(
     authorHandle: entry.author || undefined,
     sourceRank,
     sourceLabel: meta?.sourceLabel || new URL(feedUrl).hostname,
-    publishedAt: publishedAt(entry.publishedAt, capturedAt),
+    publishedAt: time.publishedAt,
+    timeBasis: time.timeBasis,
+    ...(time.sourceUpdatedAt ? { sourceUpdatedAt: time.sourceUpdatedAt } : {}),
     capturedAt,
     engagementScore: 0,
     sentiment: inferSentiment(text),
@@ -108,6 +107,12 @@ export function sourceFromRawItem(
   const category = inferTopicCategory(text, defaultCategory)
   const aiMeta = detectAiCircleMetadata(text, defaultCategory)
   const stableKey = raw.externalId ? `${platform}|${raw.externalId}` : `${platform}|${url}|${raw.title}`
+  const time = resolveReportTime({
+    platform,
+    declaredPublishedAt: raw.publishedAt,
+    declaredUpdatedAt: raw.sourceUpdatedAt,
+    capturedAt,
+  })
   return {
     id: `src_${hash(stableKey)}`,
     platform,
@@ -117,7 +122,9 @@ export function sourceFromRawItem(
     excerpt,
     url,
     authorHandle: raw.authorHandle,
-    publishedAt: publishedAt(raw.publishedAt, capturedAt),
+    publishedAt: time.publishedAt,
+    timeBasis: time.timeBasis,
+    ...(time.sourceUpdatedAt ? { sourceUpdatedAt: time.sourceUpdatedAt } : {}),
     capturedAt,
     engagementScore: raw.engagementScore ?? 0,
     sentiment: inferSentiment(text),
@@ -162,6 +169,8 @@ export function sourceFromRow(row: DbRow): SourceItem {
     url: String(row.url),
     authorHandle: row.author_handle ? String(row.author_handle) : undefined,
     publishedAt: String(row.published_at),
+    timeBasis: (row.time_basis === 'source-published' || row.time_basis === 'source-updated' ? row.time_basis : 'unknown'),
+    ...(row.source_updated_at ? { sourceUpdatedAt: String(row.source_updated_at) } : {}),
     capturedAt: String(row.captured_at),
     engagementScore: Number(row.engagement_score),
     sentiment: row.sentiment as SentimentPolarity,

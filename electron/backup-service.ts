@@ -1163,6 +1163,11 @@ export function restoreFullWorkspaceBackupPayload(
     if (usesDefaultDb) atomicWriteUtf8(journalPath(),JSON.stringify(manifest))
     db.exec('BEGIN')
     inTransaction = true
+    db.exec('DELETE FROM progress_receipts; DELETE FROM evidence_exclusions; DELETE FROM topic_observations; DELETE FROM observation_runs; DELETE FROM trend_daily_cache')
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'report_revisions'").get()) {
+      // R17：本机报道版本历史不随备份 v4 迁移，恢复时随本机观测一并清空。
+      db.exec('DELETE FROM report_revisions; DELETE FROM report_revision_stats')
+    }
 
     // 1. feeds
     db.exec('DELETE FROM feeds')

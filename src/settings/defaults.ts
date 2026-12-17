@@ -145,6 +145,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     defaultDomain: 'all',
     swarmStepHour: 6,
     autoWebViewOnFallback: false,
+    frontPageDefault: 'overview',
   },
   translation: {
     engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,
@@ -764,6 +765,11 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof reading.autoWebViewOnFallback === 'boolean'
           ? reading.autoWebViewOnFallback
           : DEFAULT_SETTINGS.reading.autoWebViewOnFallback,
+      frontPageDefault: pickOne(
+        reading.frontPageDefault,
+        ['overview', 'article'] as const,
+        DEFAULT_SETTINGS.reading.frontPageDefault ?? 'overview',
+      ),
     },
     translation: {
       engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,

@@ -10,6 +10,7 @@ import { getDatabase } from './database'
 
 export interface AlertEvaluationSettings {
   boostKeywords: string[]
+  domesticOnly?: boolean
   trackedTopicIds?: string[]
   reminders: {
     desktopNotifications: boolean
@@ -166,6 +167,7 @@ export function evaluatePostSyncAlerts(
         sinceAt: options.sinceAt,
         maxTopics: settings.briefing.maxTopics,
         boostKeywords: settings.boostKeywords,
+        domesticOnly: settings.domesticOnly,
         trackedTopicIds: settings.trackedTopicIds,
         now,
       },
@@ -184,6 +186,7 @@ export function evaluatePostSyncAlerts(
           sinceAt: options.sinceAt,
           maxTopics: settings.briefing.maxTopics,
           boostKeywords: settings.boostKeywords,
+        domesticOnly: settings.domesticOnly,
           trackedTopicIds: settings.trackedTopicIds,
           now,
           persist: false,

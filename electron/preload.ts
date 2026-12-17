@@ -1,8 +1,23 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { ProgressBridge } from '../src/contracts/progress'
+import type { FrontPageBridge } from '../src/contracts/front-page'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
 contextBridge.exposeInMainWorld('glassNewsDesktop', {
+  progress: {
+    listCatchUp: (input) => ipcRenderer.invoke('backend:list-catch-up', input),
+    acknowledgeProgress: (input) => ipcRenderer.invoke('backend:acknowledge-progress', input),
+    getProgressEvidence: (topicId) => ipcRenderer.invoke('backend:get-progress-evidence', topicId),
+    getTrendSeries: (input) => ipcRenderer.invoke('backend:get-trend-series', input),
+    getTrackOverview: (tracks) => ipcRenderer.invoke('backend:get-track-overview', tracks),
+    setEvidenceExclusion: (topicId, sourceId, excluded) =>
+      ipcRenderer.invoke('backend:set-evidence-exclusion', topicId, sourceId, excluded),
+  } satisfies ProgressBridge,
+  frontPage: {
+    getFrontPageOverview: (input) => ipcRenderer.invoke('backend:get-front-page-overview', input),
+    getReportDifference: (topicId, differenceId) => ipcRenderer.invoke('backend:get-report-difference', topicId, differenceId),
+  } satisfies FrontPageBridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

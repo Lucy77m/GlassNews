@@ -954,4 +954,8 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.noValidSettingsFound': '有効な GlassNews 設定項目が見つかりません',
   'agent.allowWebhookPush': 'Agent が設定済み Webhook チャネルへダイジェストを送信することを許可（既定は無効、外部へ送信されます）',
   'agent.allowWebhookPushWarning': '有効にすると、MCP / CLI から設定済みで有効なチャネルへカスタムダイジェストを送信できます。毎回ユーザーの明示的な確認が必要で、チャネル URL・トークン・署名シークレットは決して公開されません。',
+  'settings.frontPageTitle': 'リアルタイム注目の既定の初期画面',
+  'settings.frontPageDescription': 'リアルタイム注目を開いたとき、最大5件の一面概要を先に表示するか、直接精読するかを選択します。',
+  'settings.frontPageOverview': '一面概要',
+  'settings.frontPageArticle': '直接精読',
 }

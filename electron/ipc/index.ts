@@ -6,6 +6,7 @@ import { registerR8WorkbenchIpc } from './r8-workbench-ipc'
 import { registerSwarmIpc } from './swarm-ipc'
 import { registerMcpIpc } from './mcp-ipc'
 import { registerAutomationIpc } from './automation-ipc'
+import { registerFrontPageIpc } from './front-page-ipc'
 import type { MainIpcContext } from './types'
 
 export function registerAllIpcHandlers(ctx: MainIpcContext): void {
@@ -16,5 +17,6 @@ export function registerAllIpcHandlers(ctx: MainIpcContext): void {
   registerR8WorkbenchIpc(ctx)
   registerSwarmIpc(ctx)
   registerAutomationIpc(ctx)
+  registerFrontPageIpc(ctx)
   registerMcpIpc(ctx)
 }

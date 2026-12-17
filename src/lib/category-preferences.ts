@@ -48,6 +48,15 @@ export function sanitizeNavigationSettings(raw: unknown): NavigationSettings {
     categoryOrder: [...new Set([...order, ...valid])],
     pinnedCategories: strings(input.pinnedCategories).filter((id) => allowed.has(id)),
     customTopics,
+    personalTracks: (Array.isArray(input.personalTracks) ? input.personalTracks : []).slice(0, 12).flatMap((value) => {
+      const row = record(value)
+      const field = (key: string) => typeof row[key] === 'string' ? row[key].slice(0, 120).trim() : undefined
+      const id = field('id')
+      if (!id) return []
+      return [{ id, name: field('name') ?? '', keyword: field('keyword'), excludeKeyword: field('excludeKeyword'),
+        category: CATEGORY_ORDER.find((item) => item === row.category),
+        ruleId: field('ruleId'), customTopicId: field('customTopicId') }]
+    }),
     hiddenBuiltInSubtags: Object.fromEntries(builtIns.flatMap((category) => {
       const known = new Set(getBuiltInSubtags(category).map(({ id }) => id))
       const ids = strings(hidden[category]).filter((id) => known.has(id))

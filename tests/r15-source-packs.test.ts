@@ -143,14 +143,14 @@ describe('源包与同步选项组合逻辑', () => {
 
   it('does not add any pack source when packs are disabled or mode is cn-direct', () => {
     const off = buildSyncAllOptionsFromSettings(buildRawSettings())
-    expect(off.enabledAdapterIds).toEqual(['hn', 'weibo'])
+    expect(off.enabledAdapterIds).toEqual(['weibo', 'hn'])
     expect(off.globalRssFeeds ?? []).toHaveLength(0)
 
     const cnDirect = buildSyncAllOptionsFromSettings(buildRawSettings({
       networkMode: 'cn-direct',
       enabledSourcePacks: { 'ai-research': true, 'macro-markets': true },
     }))
-    expect(cnDirect.enabledAdapterIds).toEqual(['hn', 'weibo'])
+    expect(cnDirect.enabledAdapterIds).toEqual(['weibo'])
     expect(cnDirect.globalRssFeeds ?? []).toHaveLength(0)
   })
 

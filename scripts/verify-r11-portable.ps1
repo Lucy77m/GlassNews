@@ -1,4 +1,4 @@
-param([string]$Package = 'release/GlassNews-Portable-0.1.1-x64.exe')
+param([string]$Package = 'release/r17/GlassNews-Portable-0.1.1-x64.exe')
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $Package).Path
 $dir = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('gn-portable-'+[guid]::NewGuid()))).FullName
@@ -6,16 +6,18 @@ $database = Join-Path $dir 'glassnews.db'
 $env:GLASSNEWS_DISABLE_TRAY = '1'
 $check = @'
 const {DatabaseSync}=require('node:sqlite')
-const db=new DatabaseSync(process.argv[1],{readOnly:true})
+const db=new DatabaseSync(process.argv[2],{readOnly:true})
 const version=db.prepare("SELECT value FROM schema_meta WHERE key='version'").get().value
 const count=db.prepare("SELECT count(*) n FROM sources WHERE platform!='manual'").get().n
 const integrity=db.prepare('PRAGMA integrity_check').get().integrity_check
 const item=db.prepare('SELECT id FROM sources ORDER BY rowid LIMIT 1').get()?.id
-const retained=!process.argv[2]||!!db.prepare('SELECT id FROM sources WHERE id=?').get(process.argv[2])
+const retained=!process.argv[3]||!!db.prepare('SELECT id FROM sources WHERE id=?').get(process.argv[3])
 db.close()
-if(version!=='14'||!count||!retained||integrity!=='ok')process.exit(1)
+if(version!=='16'||!count||!retained||integrity!=='ok')process.exit(1)
 console.log(JSON.stringify({version,count,integrity,item,retained}))
 '@
+$checkFile = Join-Path $dir 'portable-check.cjs'
+Set-Content -LiteralPath $checkFile -Value $check -Encoding UTF8
 $sample=''
 $report=@()
 foreach($round in 1,2){
@@ -34,8 +36,13 @@ foreach($round in 1,2){
       }
     }
     if($window -and (Test-Path -LiteralPath $database)){
-      $json = node --disable-warning=ExperimentalWarning -e $check $database $sample 2>$null
-      if($LASTEXITCODE -eq 0){$result=$json|ConvertFrom-Json;break}
+      $prevErrorAction=$ErrorActionPreference
+      $ErrorActionPreference='Continue'
+      try{
+        $json = & node --disable-warning=ExperimentalWarning $checkFile $database $sample 2>$null
+        $nodeExit=$LASTEXITCODE
+      } finally { $ErrorActionPreference=$prevErrorAction }
+      if($nodeExit -eq 0 -and $json){$result=$json|ConvertFrom-Json;break}
     }
   }while((Get-Date) -lt $deadline)
   if(!$window){throw 'No isolated portable window identified'}

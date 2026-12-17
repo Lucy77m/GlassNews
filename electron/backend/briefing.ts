@@ -16,6 +16,7 @@ export interface GenerateBriefingOptions {
   sinceAt?: string
   maxTopics?: number
   boostKeywords?: string[]
+  domesticOnly?: boolean
   trackedTopicIds?: string[]
   now?: Date
   persist?: boolean
@@ -37,7 +38,7 @@ function parseJsonSafe<T>(raw: unknown, fallback: T): T {
   }
 }
 
-function readTrackedTopicIdsFromWorkspace(db: DatabaseSync): string[] {
+export function readTrackedTopicIdsFromWorkspace(db: DatabaseSync): string[] {
   const row = db
     .prepare('SELECT payload FROM workspace_state WHERE id = 1')
     .get() as DbRow | undefined
@@ -111,24 +112,30 @@ export function generateDailyBriefing(
     options.sinceAt?.trim() || new Date(now.getTime() - 24 * 3_600_000).toISOString()
   const maxTopics = Math.min(20, Math.max(3, Math.floor(options.maxTopics ?? 8)))
 
+  const tierFilter = options.domesticOnly ? "AND COALESCE(s.network_tier, 'cn-direct') <> 'global'" : ''
+
   // 1. Top topics by heat_index
   const topicRows = db
     .prepare(
       `SELECT id, headline, category, heat_index
        FROM topics
+       WHERE EXISTS (
+         SELECT 1 FROM topic_sources ts JOIN sources s ON s.id = ts.source_id
+         WHERE ts.topic_id = topics.id AND COALESCE(s.last_seen_at, s.captured_at, s.published_at) BETWEEN ? AND ? ${tierFilter}
+       )
        ORDER BY heat_index DESC, updated_at DESC
        LIMIT ?`,
     )
-    .all(maxTopics) as DbRow[]
+    .all(sinceAt, generatedAt, maxTopics) as DbRow[]
 
   const topTopics: DailyBriefingTopicEntry[] = topicRows.map((row) => {
     const topicId = String(row.id)
     const srcRows = db
       .prepare(
-        `SELECT s.url, s.source_label, s.platform
+        `SELECT s.url, s.source_label, s.platform, s.title
          FROM topic_sources ts
          JOIN sources s ON s.id = ts.source_id
-         WHERE ts.topic_id = ?
+         WHERE ts.topic_id = ? ${tierFilter}
          ORDER BY s.engagement_score DESC, s.published_at DESC
          LIMIT 6`,
       )
@@ -144,7 +151,7 @@ export function generateDailyBriefing(
 
     return {
       topicId,
-      headline: String(row.headline ?? ''),
+      headline: String((options.domesticOnly ? srcRows[0]?.title : row.headline) ?? ''),
       category: String(row.category ?? 'hot'),
       sourceCount: srcRows.length,
       heatIndex: Math.round(Number(row.heat_index ?? 0)),
@@ -168,7 +175,7 @@ export function generateDailyBriefing(
         `SELECT s.id, s.title, s.excerpt, s.url, s.platform, s.source_label, s.published_at,
                 (SELECT ts.topic_id FROM topic_sources ts WHERE ts.source_id = s.id LIMIT 1) AS topic_id
          FROM sources s
-         WHERE s.published_at >= ? OR s.captured_at >= ?
+         WHERE (s.published_at >= ? OR s.captured_at >= ?) ${tierFilter}
          ORDER BY s.published_at DESC
          LIMIT 250`,
       )
@@ -211,11 +218,15 @@ export function generateDailyBriefing(
          FROM topic_changes c
          JOIN topics t ON t.id = c.topic_id
          WHERE c.topic_id IN (${placeholders})
-           AND c.created_at >= ?
+           AND c.created_at BETWEEN ? AND ?
+           ${options.domesticOnly ? `AND EXISTS (
+             SELECT 1 FROM json_each(c.source_ids_json) j JOIN sources s ON s.id = j.value
+             WHERE COALESCE(s.network_tier, 'cn-direct') <> 'global'
+           )` : ''}
          ORDER BY c.created_at DESC
          LIMIT 10`,
       )
-      .all(...trackedIds, sinceAt) as DbRow[]
+      .all(...trackedIds, sinceAt, generatedAt) as DbRow[]
 
     for (const row of changeRows) {
       watchedUpdates.push({

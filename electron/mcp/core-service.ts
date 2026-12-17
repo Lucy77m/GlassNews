@@ -1,3 +1,4 @@
+import { getObservedRadar } from '../backend/observed-radar'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -829,7 +830,11 @@ export class GlassNewsCoreService {
     const limit = clampInt(args.limit, 12, 1, 50)
     const result = this.withDb((db) => {
       try {
-        const timeline = getTopicSpreadTimeline(topicId, db, { includeRankSeries: true })
+        const timeline = getTopicSpreadTimeline(topicId, db, {
+          includeRankSeries: true,
+          exclude: Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'evidence_exclusions'").get()),
+          domesticOnly: asRecord(this.getSettings().sources).networkMode === 'cn-direct',
+        })
         if (!timeline) return this.buildBasicTopicTimeline(db, topicId)
         const hops = timeline.hops.slice(0, limit)
         const rankSeriesBySourceId: Record<string, unknown> = {}
@@ -923,6 +928,9 @@ export class GlassNewsCoreService {
     const category = typeof args.category === 'string' && TOPIC_CATEGORIES.has(args.category) ? args.category : undefined
     const limit = clampInt(args.limit, 10, 1, 20)
     const snapshot = this.withDb((db) => {
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'topic_observations'").get()) {
+        return getObservedRadar(db, this.getSettings(), { windowHours, category: category as TopicCategory | undefined }, this.nowMs())
+      }
       try {
         return getBurstRadarSnapshot(
           { windowHours, ...(category ? { category: category as Exclude<TopicCategory, 'all'> } : {}) },
@@ -1030,14 +1038,14 @@ export class GlassNewsCoreService {
     const settings = this.getSettings()
     const sources = asRecord(settings.sources)
     const networkMode = sources.networkMode === 'global' ? 'global' : 'cn-direct'
-    const enabledPacks = new Set(asStringArray(sources.enabledSourcePacks, 10))
+    const enabledPacks = asRecord(sources.enabledSourcePacks)
     const disabledPackSources = asStringArray(sources.disabledPackSources, 200)
     const packs = SOURCE_PACKS.map((pack) => ({
       id: pack.id,
       name: pack.name,
       description: pack.description,
       networkMode: pack.networkMode,
-      enabled: enabledPacks.has(pack.id),
+      enabled: enabledPacks[pack.id] === true,
       adapters: pack.adapters.map((adapter) => ({
         id: adapter.id,
         label: adapter.label,
