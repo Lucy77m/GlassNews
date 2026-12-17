@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import {
   AlertTriangle,
   ArrowDown,
@@ -42,6 +43,7 @@ export function DossierWorkspace({
   onToast,
 }: DossierWorkspaceProps) {
   const { t } = useI18n()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   const [list, setList] = useState<DossierSummary[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [packet, setPacket] = useState<DossierEvidencePacket | null>(null)
@@ -179,7 +181,8 @@ export function DossierWorkspace({
       </div>
     </div>
   ) : (
-    <div className="gn-dossier-main h-full overflow-y-auto px-6 py-5" data-testid="dossier-workspace">
+    <div className="relative flex h-full min-h-0 flex-col">
+    <div ref={scrollRef} className="gn-dossier-main h-full overflow-y-auto px-6 py-5" data-testid="dossier-workspace">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--hairline)] pb-4">
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-serif text-xl font-semibold text-[var(--ink)]">
@@ -401,6 +404,8 @@ export function DossierWorkspace({
           />
         )}
       </div>
+    </div>
+    <ScrollToTopButton scrollRef={scrollRef} resetKey={packet.dossier.id} />
     </div>
   )
 

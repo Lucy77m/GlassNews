@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import {
   Bell,
   Copy,
@@ -48,6 +49,7 @@ export function DailyBriefingModal({
 }: DailyBriefingModalProps) {
   const { t } = useI18n()
   const panelRef = useRef<HTMLDivElement>(null)
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null)
   useDialogFocus(panelRef, onClose)
 
   const [summaries, setSummaries] = useState<DailyBriefingSummary[]>([])
@@ -353,7 +355,8 @@ export function DailyBriefingModal({
         )}
 
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={bodyScrollRef} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
           {tab === 'weekly' ? (
             weeklyLoading ? (
               <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.loading')}</p>
@@ -612,6 +615,8 @@ export function DailyBriefingModal({
           )}
           </>
           )}
+        </div>
+        <ScrollToTopButton scrollRef={bodyScrollRef} resetKey={tab} />
         </div>
       </div>
     </dialog>

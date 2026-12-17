@@ -381,6 +381,18 @@ export function buildBilingualApplyScript(items: BilingualApplyItem[]): string {
 })()`
 }
 
+/** 受控只读回顶脚本：仅在隔离世界调用 window.scrollTo，不触碰 DOM 内容或 IPC。 */
+export function buildReaderWebScrollToTopScript(smooth = true): string {
+  return `(function () {
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: ${JSON.stringify(smooth ? 'smooth' : 'auto')} });
+    return true;
+  } catch (error) {
+    return false;
+  }
+})()`
+}
+
 export function buildBilingualRestoreScript(): string {
   return `(function () {
   try {

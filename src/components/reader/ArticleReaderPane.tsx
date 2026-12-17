@@ -15,6 +15,7 @@ import { HighlightToolbar } from './HighlightToolbar'
 import { ImageLightbox } from './ImageLightbox'
 import { ArticleBlockRenderer, ProxiedArticleImage } from './ArticleBlockList'
 import { ArticleToolbar } from './ArticleToolbar'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { FeedDiscoveryButton } from './FeedDiscoveryButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { useArticleAutoTranslation, useArticleDocument } from './hooks/useArticleDocument'
@@ -184,6 +185,8 @@ function ArticleReaderSession({
         onToast={onToast}
         extraActions={<>{extraActions}<AddToDossierButton itemKind="saved" entityId={activeSource.url} title={activeSource.title} url={activeSource.url} excerpt={activeSource.excerpt} compact /><FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
       />
+
+      {!inWebMode && <ScrollToTopButton scrollRef={bodyScrollRef} showProgressRing resetKey={activeSource.id} />}
 
       {!inWebMode && !loading && doc && doc.blocks.length > 0 && (
         <div

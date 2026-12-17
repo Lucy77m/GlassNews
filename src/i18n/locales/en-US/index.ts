@@ -9,6 +9,7 @@ import { modals } from './modals'
 import { dossier } from './dossier'
 import { r20 } from './r20'
 import { r21 } from './r21'
+import { r22 } from './r22'
 import type { Messages } from '../zh-CN'
 
 export const enUS: Messages = {
@@ -23,4 +24,5 @@ export const enUS: Messages = {
   ...dossier,
   ...r20,
   ...r21,
+  ...r22,
 }

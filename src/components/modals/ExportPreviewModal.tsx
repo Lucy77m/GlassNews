@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { Copy, Download, FileText, FolderOutput, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassButton, GlassCard } from '@/components/liquid-glass'
@@ -45,6 +46,7 @@ export function ExportPreviewModal({
 }: ExportPreviewModalProps) {
   const { t } = useI18n()
   const cardRef = useRef<HTMLDivElement>(null)
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null)
   useDialogFocus(cardRef, onClose, !exiting)
   const translationState = useTranslationState()
 
@@ -237,7 +239,8 @@ export function ExportPreviewModal({
             />
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={bodyScrollRef} className="min-h-0 flex-1 overflow-y-auto p-6">
             {tab === 'poster' ? (
               renderingPoster ? (
                 <div className="gn-ui flex min-h-[260px] items-center justify-center rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/65 text-[var(--ink-muted)]">{t('modals.generatingHdPictures')}</div>
@@ -300,6 +303,8 @@ export function ExportPreviewModal({
                 </pre>
               </div>
             )}
+          </div>
+          <ScrollToTopButton scrollRef={bodyScrollRef} resetKey={tab} />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] px-6 py-4">

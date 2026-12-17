@@ -1,5 +1,6 @@
-import type { ReactNode, RefObject } from 'react'
+import { useRef, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/utils'
+import { ScrollToTopButton } from './ScrollToTopButton'
 
 type RailColumnProps = {
   ariaLabel: string
@@ -20,6 +21,8 @@ export function RailColumn({
   bodyClassName,
   className,
 }: RailColumnProps) {
+  const internalRef = useRef<HTMLDivElement | null>(null)
+  const bodyRef = scrollRef ?? internalRef
   return (
     <aside
       aria-label={ariaLabel}
@@ -34,14 +37,17 @@ export function RailColumn({
         </div>
       )}
 
-      <div
-        ref={scrollRef}
-        className={cn(
-          'min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-8',
-          bodyClassName,
-        )}
-      >
-        {children}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={bodyRef}
+          className={cn(
+            'min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-8',
+            bodyClassName,
+          )}
+        >
+          {children}
+        </div>
+        <ScrollToTopButton scrollRef={bodyRef} />
       </div>
 
       {footer && (

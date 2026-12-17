@@ -396,7 +396,9 @@ export type ShortcutActionId =
   | 'openQuickCapture'
   | 'cycleSplit'
 
-export type KeymapSettings = Partial<Record<ShortcutActionId, string>>
+export type EditorialShortcutActionId = 'scrollToTop' | 'toggleDiscussions'
+
+export type KeymapSettings = Partial<Record<ShortcutActionId | EditorialShortcutActionId, string>>
 
 export interface ReaderTabState {
   id: string

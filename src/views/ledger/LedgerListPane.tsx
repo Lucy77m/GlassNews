@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { GlassTabs } from '@/components/liquid-glass'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { PredictionCapsule } from '@/contracts/glassnews'
@@ -40,6 +42,7 @@ export function LedgerListPane({
   setSelectedId: (id: string) => void
 }) {
   const { t } = useI18n()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   return (
           <section
             aria-label={t('aiDesk.predictionRecordList')}
@@ -95,7 +98,8 @@ export function LedgerListPane({
               )}
             </div>
 
-            <div className="gn-scroll-fade min-h-0 flex-1 space-y-1 overflow-y-auto p-3 pb-6">
+            <div className="relative flex min-h-0 flex-1 flex-col">
+            <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 space-y-1 overflow-y-auto p-3 pb-6">
               {filtered.length === 0 ? (
                 <div className="flex h-full min-h-[180px] flex-col items-center justify-center px-6 text-center">
                   <p className="gn-body text-[var(--ink-muted)]">
@@ -179,6 +183,8 @@ export function LedgerListPane({
                   )
                 })
               )}
+            </div>
+            <ScrollToTopButton scrollRef={scrollRef} resetKey={queueFilter + ':' + verifiedSubFilter} />
             </div>
           </section>
   )

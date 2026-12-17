@@ -72,7 +72,7 @@ async function renderReader() {
       onCaptureSubmitted: vi.fn(), onNavigateReviewQueue: vi.fn(), getCaptureShortcut: vi.fn(), updateCaptureShortcut: vi.fn(),
       probeOllama: vi.fn(), getDiagnosticsMeta: vi.fn(),
       readerWeb: {
-        open, close, reload, clearSession, setBounds: makeNoop, setVisible: makeNoop, goBack: makeNoop, goForward: makeNoop,
+        open, close, reload, clearSession, scrollToTop: makeNoop, setBounds: makeNoop, setVisible: makeNoop, goBack: makeNoop, goForward: makeNoop,
         toggleMute: vi.fn(async () => false),
         bilingualToggle: vi.fn(async () => ({ visible: true, url: source.url, title: source.title, loading: false, canGoBack: false, canGoForward: false, audible: false, muted: false, bilingual: { ...emptyBilingual } })),
         switchBilingualEngine: vi.fn(async () => ({ visible: true, url: source.url, title: source.title, loading: false, canGoBack: false, canGoForward: false, audible: false, muted: false, bilingual: { ...emptyBilingual } })),

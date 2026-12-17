@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import type { EvidenceReference, ReportDifference } from '@/contracts/front-page'
 import type { SourceItem } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
@@ -26,6 +27,7 @@ function differenceKindKey(kind: ReportDifference['kind']): 'pulse.r17.diffNumbe
 
 export function DifferenceEvidence({ settings, topicId, differenceId, fallback, savedUrls, onToggleSave, webViewSuppressed, onChanged }: Props) {
   const { t, locale } = useI18n()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   const bridge = getFrontPageBridge()
   const progress = getProgressBridge()
   const date = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [locale])
@@ -124,7 +126,8 @@ export function DifferenceEvidence({ settings, topicId, differenceId, fallback, 
   }
 
   return (
-    <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10" aria-busy={loading}>
+    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10" aria-busy={loading}>
       <div className="mx-auto max-w-[760px]">
         {failed && <p className="gn-meta text-[var(--accent)]" role="alert">{t('pulse.r16.failure')}</p>}
         {loading && !difference && !missing && <p className="gn-body text-[var(--ink-muted)]" role="status">{t('pulse.r17.loading')}</p>}
@@ -151,6 +154,8 @@ export function DifferenceEvidence({ settings, topicId, differenceId, fallback, 
           </>
         )}
       </div>
+    </div>
+    <ScrollToTopButton scrollRef={scrollRef} resetKey={differenceId} />
     </div>
   )
 }

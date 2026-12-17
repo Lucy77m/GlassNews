@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { BookOpen, CheckCheck, ExternalLink, Eye, Scale } from 'lucide-react'
 import { BilingualText } from '@/components/common/BilingualText'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -46,8 +48,10 @@ export function TrackedTopicDetail({
   onReadSource: (source: SourceItem) => void
 }) {
   const { t } = useI18n()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   return (
-              <div className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
+              <div className="relative flex min-h-0 flex-1 flex-col">
+              <div ref={scrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
                 <div className="mx-auto max-w-[760px] space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] pb-3">
                     <div className="gn-caption flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
@@ -236,6 +240,8 @@ export function TrackedTopicDetail({
                     </div>
                   </section>
                 </div>
+              </div>
+              <ScrollToTopButton scrollRef={scrollRef} resetKey={activeTopic.id} />
               </div>
   )
 }

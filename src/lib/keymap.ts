@@ -1,5 +1,5 @@
-import type { KeymapSettings, ShortcutActionId } from '../contracts/r20'
-import { matchesAcceleratorEvent, validateAccelerator } from '../settings/defaults'
+import type { EditorialShortcutActionId, KeymapSettings, ShortcutActionId } from '../contracts/r20'
+import { matchesAcceleratorEvent, validateAccelerator, validateEditorialKey } from '../settings/defaults'
 
 export interface ShortcutActionDefinition {
   id: ShortcutActionId
@@ -23,6 +23,36 @@ export const SHORTCUT_ACTION_IDS: readonly ShortcutActionId[] = SHORTCUT_ACTION_
 export const DEFAULT_KEYMAP: Record<ShortcutActionId, string> = Object.fromEntries(
   SHORTCUT_ACTION_DEFINITIONS.map((item) => [item.id, item.defaultAccelerator]),
 ) as Record<ShortcutActionId, string>
+
+export interface EditorialShortcutActionDefinition {
+  id: EditorialShortcutActionId
+  defaultKey: string
+}
+
+export const EDITORIAL_SHORTCUT_DEFINITIONS: readonly EditorialShortcutActionDefinition[] = [
+  { id: 'scrollToTop', defaultKey: 'Home' },
+  { id: 'toggleDiscussions', defaultKey: 'C' },
+]
+
+export const EDITORIAL_SHORTCUT_ACTION_IDS: readonly EditorialShortcutActionId[] = EDITORIAL_SHORTCUT_DEFINITIONS.map((item) => item.id)
+
+export const DEFAULT_EDITORIAL_KEYMAP: Record<EditorialShortcutActionId, string> = Object.fromEntries(
+  EDITORIAL_SHORTCUT_DEFINITIONS.map((item) => [item.id, item.defaultKey]),
+) as Record<EditorialShortcutActionId, string>
+
+export function resolveEditorialKeymap(overrides?: KeymapSettings | null): Record<EditorialShortcutActionId, string> {
+  const resolved = { ...DEFAULT_EDITORIAL_KEYMAP }
+  if (overrides && typeof overrides === 'object') {
+    for (const id of EDITORIAL_SHORTCUT_ACTION_IDS) {
+      const value = overrides[id]
+      if (typeof value === 'string') {
+        const normalized = validateEditorialKey(value)
+        if (normalized) resolved[id] = normalized
+      }
+    }
+  }
+  return resolved
+}
 
 export interface KeymapConflict {
   accelerator: string

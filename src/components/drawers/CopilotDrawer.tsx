@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { BookmarkPlus, Send, Square, Trash2, X } from 'lucide-react'
 import type { CopilotCitation, CopilotMessage, CopilotSession } from '@/contracts/r20'
 import { useI18n } from '@/i18n/useI18n'
@@ -28,6 +29,7 @@ export function CopilotDrawer() {
   const [error, setError] = useState<string | null>(null)
   const [statusNote, setStatusNote] = useState<string | null>(null)
   const abortRef = useRef(false)
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null)
 
   const refreshSessions = useCallback(async () => {
     if (!bridge) return
@@ -260,7 +262,8 @@ export function CopilotDrawer() {
             )}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={bodyScrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
             {messages.length === 0 ? (
               <p className="gn-body text-[var(--ink-muted)]">{t('r20.copilot.empty')}</p>
             ) : (
@@ -299,6 +302,8 @@ export function CopilotDrawer() {
             )}
             {error && <p className="gn-meta mt-3 text-[var(--accent)]" role="alert">{error}</p>}
             {statusNote && <p className="gn-meta mt-2 text-[var(--ink-muted)]" role="status">{statusNote}</p>}
+          </div>
+          <ScrollToTopButton scrollRef={bodyScrollRef} resetKey={activeSessionId ?? 'new'} />
           </div>
 
           <div className="shrink-0 border-t border-[var(--rule)] px-4 py-3">

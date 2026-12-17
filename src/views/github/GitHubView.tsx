@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Search } from 'lucide-react'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { GitHubBoard, GitHubQuery, GitHubRepo, GitHubTrack } from '@/contracts/github'
@@ -6,6 +6,7 @@ import type { DesktopSettingsV1 } from '@/settings/schema'
 import { GitHubRepoReaderPane } from './GitHubRepoReaderPane'
 import { githubRequest, useGitHubData } from './github-data'
 import { useI18n } from '@/i18n/useI18n'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 
 const boards = [
   ['trending', 'github.soaringHotList'], ['new', 'github.risingStarHotStyle'], ['all', 'github.allTimeList'],
@@ -27,6 +28,7 @@ interface Props {
 
 export function GitHubView({ language, topic, collapsed, suppressed, settings, onSources }: Props) {
   const { t } = useI18n()
+  const listScrollRef = useRef<HTMLDivElement | null>(null)
   const [board, setBoard] = useState<GitHubBoard>(()=>sessionStorage.getItem('gn-search-repo')?'tracked':'trending')
   const [period, setPeriod] = useState<GitHubQuery['period']>('daily')
   const [days, setDays] = useState<GitHubQuery['days']>(30)
@@ -142,7 +144,8 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
                 className="ml-1 cursor-pointer text-[var(--accent)] underline">{t('section.sources')}</button>}
             </p>}
           </div>
-          <div aria-label={t('github.warehouseResults')} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={listScrollRef} aria-label={t('github.warehouseResults')} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto">
             {!listPending && !repos.length && !listMessage &&
               <p className="gn-caption px-1 py-6 text-[var(--ink-muted)]">{board === 'tracked' ? t('github.addLocalTrackingInRepository') : t('github.thereIsNoMatchingRepository')}</p>}
             {repos.map((repo, index) => (
@@ -160,6 +163,8 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
                 </span>
               </button>
             ))}
+          </div>
+          <ScrollToTopButton scrollRef={listScrollRef} resetKey={board + ':' + selection} />
           </div>
         </aside>
       }

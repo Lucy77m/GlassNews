@@ -819,6 +819,10 @@ export function createElectronPlatformAdapter(
               desktopApi.readerWebStopFind
                 ? desktopApi.readerWebStopFind(action)
                 : Promise.resolve(false),
+            scrollToTop: (smooth) =>
+              desktopApi.readerWebScrollToTop
+                ? desktopApi.readerWebScrollToTop(smooth)
+                : Promise.resolve(false),
             onFindResult: (callback) =>
               desktopApi.onReaderWebFindResult ? desktopApi.onReaderWebFindResult(callback) : () => {},
             onState: (callback) =>

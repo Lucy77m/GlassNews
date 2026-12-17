@@ -267,6 +267,7 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   readerWebFindInPage: (query: string, options?: unknown) =>
     ipcRenderer.invoke('reader-web:find-in-page', { query, options }),
   readerWebStopFind: (action?: string) => ipcRenderer.invoke('reader-web:stop-find', action),
+  readerWebScrollToTop: (smooth?: boolean) => ipcRenderer.invoke('reader-web:scroll-to-top', smooth),
   onReaderWebFindResult: (callback: (result: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, result: unknown) => callback(result)
     ipcRenderer.on('reader-web:find-result', listener)

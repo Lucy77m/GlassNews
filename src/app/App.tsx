@@ -159,6 +159,7 @@ function MainDesktopApp() {
       getTopicActions={getTopicActions}
       onCategoryMenuOpenChange={setCategoryMenuOpen}
       motionOff={settings.motion.mode === 'off'}
+      keymap={settings.shortcuts.keymap}
       sidebarCollapsed={sidebarCollapsed}
       onToggleSidebar={toggleSidebar}
       rightRailCollapsed={effectiveRightRailCollapsed}

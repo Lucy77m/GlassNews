@@ -218,6 +218,7 @@ export interface GlassNewsDesktopBridge {
   readerWebBilingualRestore?: () => Promise<ReaderWebState>
   readerWebFindInPage?: (query: string, options?: { forward?: boolean; findNext?: boolean }) => Promise<number>
   readerWebStopFind?: (action?: string) => Promise<boolean>
+  readerWebScrollToTop?: (smooth?: boolean) => Promise<boolean>
   onReaderWebFindResult?: (callback: (result: import('../contracts/r20').ReaderWebFindResult) => void) => () => void
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
@@ -491,6 +492,7 @@ export interface PlatformAdapter {
       restoreBilingual(): Promise<ReaderWebState>
       findInPage(query: string, options?: { forward?: boolean; findNext?: boolean }): Promise<number>
       stopFind(action?: 'clearSelection' | 'keepSelection' | 'activateSelection'): Promise<boolean>
+      scrollToTop(smooth?: boolean): Promise<boolean>
       onFindResult(callback: (result: import('../contracts/r20').ReaderWebFindResult) => void): () => void
       onState(callback: (state: ReaderWebState) => void): () => void
     }

@@ -1,4 +1,5 @@
-import { memo } from 'react'
+import { memo, useRef } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { LayoutGrid, RefreshCw, Star, StarOff } from 'lucide-react'
 import type { BackendChannelPreview } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
@@ -54,6 +55,7 @@ export function NewsstandOverview({
   const filters = showMineFilter ? [...FILTER_ORDER, 'mine' as NewsstandFilter] : FILTER_ORDER
   const enabledPackEntryCount = entries.filter((entry) => Boolean(entry.packId)).length
   const pinnedKeySet = new Set(pinnedKeys)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   return (
     <section aria-label={t('common.newsstandOverview')} className="gn-sheet flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex shrink-0 flex-col gap-2 border-b border-[var(--rule)] px-4 py-2.5">
@@ -95,7 +97,8 @@ export function NewsstandOverview({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {loading && entries.length > 0 ? (
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
             {entries.slice(0, 6).map((entry) => (
@@ -119,6 +122,8 @@ export function NewsstandOverview({
             ))}
           </div>
         )}
+      </div>
+      <ScrollToTopButton scrollRef={scrollRef} resetKey={filter + ':' + region} />
       </div>
     </section>
   )

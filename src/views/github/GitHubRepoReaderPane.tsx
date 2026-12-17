@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Copy, ExternalLink, Languages, ListTree, RefreshCw, Star, StarOff } from 'lucide-react'
 import { AreaSparkline } from '@/components/charts/AreaSparkline'
 import { MoreActions } from '@/components/common/MoreActions'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ArticleTocPopover } from '@/components/reader/ArticleTocPopover'
 import { ProxiedArticleImage } from '@/components/reader/ArticleReaderPane'
 import { ImageLightbox, type LightboxImageItem } from '@/components/reader/ImageLightbox'
@@ -397,6 +398,8 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
             </section>
           )}
         </div>}
+      {tab !== 'web' && <ScrollToTopButton scrollRef={scrollRef} showProgressRing resetKey={repo.name + ':' + tab} />}
+
       {lightboxIndex >= 0 && (
         <ImageLightbox
           images={resolvedImages}

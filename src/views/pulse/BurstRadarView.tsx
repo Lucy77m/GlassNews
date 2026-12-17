@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BurstRadarItem, BurstRadarSnapshot } from '@/contracts/lifecycle'
 import type { TopicCategory } from '@/contracts/glassnews'
 import { getPlatformAdapter } from '@/platform'
 import { cn } from '@/lib/utils'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -24,6 +25,7 @@ type BurstRadarViewProps = {
 
 export function BurstRadarView({ category = 'all', onSelectTopic, className, revision }: BurstRadarViewProps) {
   const { t } = useI18n()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   const [snapshot, setSnapshot] = useState<BurstRadarSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -72,7 +74,8 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className, rev
   const activeBoard = BOARDS.find((entry) => entry.key === board) ?? BOARDS[0]
 
   return (
-    <div className={cn('gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10', className)}>
+    <div className={cn('relative flex min-h-0 flex-1 flex-col', className)}>
+    <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10">
       <div className="mx-auto max-w-[900px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--rule)] pb-2">
           <div>
@@ -207,6 +210,8 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className, rev
           </>
         ) : null}
       </div>
+    </div>
+    <ScrollToTopButton scrollRef={scrollRef} resetKey={category + ':' + board + ':' + (revision ?? reloadToken)} />
     </div>
   )
 }

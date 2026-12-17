@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { RailColumn } from '@/components/common/RailColumn'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { PredictionCapsule, SwarmCohortSnapshot, TopicCluster } from '@/contracts/glassnews'
 import { SWARM_DEPTH_ANCHORS, type SwarmBacktestPoint } from '@/contracts/swarm'
@@ -64,7 +65,7 @@ export function SwarmView({
   onApplySuggestedModel,
 }: SwarmViewProps) {
   const { t } = useI18n()
-  
+  const mainScrollRef = useRef<HTMLDivElement | null>(null)
   const [hour, setHour] = useState(24)
   const [playing, setPlaying] = useState(false)
   const [railTab, setRailTab] = useState<SwarmRailTab>('assumptions')
@@ -250,7 +251,8 @@ export function SwarmView({
         <section className="gn-sheet flex h-full flex-col overflow-hidden">
           {header}
 
-          <div className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-6">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={mainScrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-6">
             <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[960px]')}>
               <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
                 <span className="inline-flex items-center gap-1.5">
@@ -309,6 +311,8 @@ export function SwarmView({
                 </p>
               )}
             </div>
+          </div>
+          <ScrollToTopButton scrollRef={mainScrollRef} resetKey={activeRun?.id ?? cluster.id} />
           </div>
 
           <SwarmTimelineBar

@@ -13,7 +13,6 @@ import { formatRelativeTimeZh, displaySourceName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
-import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
 import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
 import { BatchReadButtons } from '@/components/common/BatchTriageBar'
 
@@ -147,9 +146,6 @@ export const LiveWireRail = memo(function LiveWireRail({
         </div>
         <GlassTabs size="xs" aria-label={t('pulse.sortBy')} value={sortMode} onValueChange={onSortChange}
           options={SORT_OPTIONS.map(([value, label]) => ({ value, label: t(label) }))} />
-        {selectedCluster && (
-          <CoverageBlindspotStrip topicId={selectedCluster.id} compact className="w-full" />
-        )}
       </div>
     }>
       {showRegions && (

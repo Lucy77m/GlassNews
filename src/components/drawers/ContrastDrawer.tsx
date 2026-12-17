@@ -1,5 +1,6 @@
 import { formatShare } from '@/lib/cluster-metrics'
 import { useRef } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ExternalLink, Layers3, MessageSquareText, X } from 'lucide-react'
 import { BilingualText } from '@/components/common/BilingualText'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -37,6 +38,7 @@ export function ContrastDrawer({
 }: ContrastDrawerProps) {
   const { t } = useI18n()
   const drawerRef = useRef<HTMLElement>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   useDialogFocus(drawerRef, onClose)
 
   const theme = getDomainTheme(cluster)
@@ -95,7 +97,8 @@ export function ContrastDrawer({
           />
         </div>
 
-        <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-7 py-6">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-7 py-6">
           <section className="gn-panel p-4">
             <div className="flex flex-wrap items-center gap-6">
               <div className="shrink-0">
@@ -163,6 +166,8 @@ export function ContrastDrawer({
               onToast={onToast}
             />
           </section>
+        </div>
+        <ScrollToTopButton scrollRef={scrollRef} resetKey={cluster.id} />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-subtle)]/75 px-7 py-4">

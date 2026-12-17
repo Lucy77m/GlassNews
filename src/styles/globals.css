@@ -91,6 +91,7 @@
   --gn-win-controls-w: 120px;
   --gn-win-controls-gap: 32px;
   --gn-win-controls-safe: 152px;
+  --gn-audio-dock-offset: 0px;
 }
 
 html[data-paper='ivory-carbon'] {

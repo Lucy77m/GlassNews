@@ -155,4 +155,8 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
     const allowed = action === 'keepSelection' || action === 'activateSelection' ? action : 'clearSelection'
     return ctx.readerWebController.stopFindInPage(allowed)
   })
+
+  ipcMain.handle('reader-web:scroll-to-top', (_event, smooth: unknown) => {
+    return ctx.readerWebController.scrollToTop(typeof smooth === 'boolean' ? smooth : undefined)
+  })
 }

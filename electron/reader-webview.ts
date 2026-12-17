@@ -5,6 +5,7 @@ import type { ReaderWebFindOptions } from '../src/contracts/r20'
 import { safeImageUrl } from './backend/image-proxy'
 import { isValidProxyUrl } from './backend/net-client'
 import { ReaderBilingualScheduler } from './reader-bilingual'
+import { GLASSNEWS_BILINGUAL_WORLD_ID, buildReaderWebScrollToTopScript } from './reader-bilingual-runtime'
 import { readStoredSettings } from './settings-service'
 
 export const READER_WEB_PARTITION = 'persist:reader-web'
@@ -51,6 +52,7 @@ export interface ReaderWebController {
   restoreBilingual(): Promise<ReaderWebState>
   findInPage(query: string, options?: ReaderWebFindOptions): number
   stopFindInPage(action?: 'clearSelection' | 'keepSelection' | 'activateSelection'): boolean
+  scrollToTop(smooth?: boolean): Promise<boolean>
   destroy(): void
 }
 
@@ -446,6 +448,19 @@ export function createReaderWebController(
       try {
         view.webContents.stopFindInPage(action ?? 'clearSelection')
         return true
+      } catch {
+        return false
+      }
+    },
+
+    async scrollToTop(smooth) {
+      const wc = view && !view.webContents.isDestroyed() ? view.webContents : null
+      if (!wc || !isVisible()) return false
+      try {
+        const result = await wc.executeJavaScriptInIsolatedWorld(GLASSNEWS_BILINGUAL_WORLD_ID, [
+          { code: buildReaderWebScrollToTopScript(smooth !== false) },
+        ])
+        return result === true
       } catch {
         return false
       }

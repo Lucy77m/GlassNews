@@ -228,6 +228,7 @@ interface GlassNewsDesktopApi {
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
   readerWebFindInPage?: (query: string, options?: unknown) => Promise<number>
   readerWebStopFind?: (action?: string) => Promise<boolean>
+  readerWebScrollToTop?: (smooth?: boolean) => Promise<boolean>
   onReaderWebFindResult?: (callback: (result: import('./contracts/r20').ReaderWebFindResult) => void) => () => void
   r20?: import('./contracts/r20').R20Bridge
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>

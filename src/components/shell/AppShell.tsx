@@ -12,6 +12,8 @@ import { WindowControls } from './WindowControls'
 import { LocaleNetworkNotice } from './LocaleNetworkNotice'
 import { BroadsheetAudioBar } from '@/components/reader/BroadsheetAudioBar'
 import { CopilotDrawer } from '@/components/drawers/CopilotDrawer'
+import type { KeymapSettings } from '@/contracts/r20'
+import { useEditorialNavigationKeys } from '@/lib/use-editorial-navigation-keys'
 
 type AppShellProps = {
   view: ViewId
@@ -25,6 +27,7 @@ type AppShellProps = {
   domainCounts: Partial<Record<ActiveCategoryKey, number>>
   navigation: NavigationSettings
   motionOff: boolean
+  keymap?: KeymapSettings
   onCreateTopic: () => void
   getTopicActions: (id: ActiveCategoryKey) => ContextAction[]
   onCategoryMenuOpenChange: (open: boolean) => void
@@ -78,6 +81,7 @@ export function AppShell({
   domainCounts,
   navigation,
   motionOff,
+  keymap,
   onCreateTopic,
   getTopicActions,
   onCategoryMenuOpenChange,
@@ -164,6 +168,14 @@ export function AppShell({
   }, [settingsOpen])
 
   const anyOverlay = Boolean(hasDrawer || hasBlockingModal)
+  useEditorialNavigationKeys({
+    enabled: true,
+    blocked: settingsOpen || anyOverlay || contrastOpen,
+    rootRef: mainRef,
+    keymap,
+    motionOff,
+    actions: { scrollTop: true, scrollBottom: true, toggleDiscussions: true },
+  })
   const resetDomain = useCallback(() => onDomainFilterChange('all'), [onDomainFilterChange])
 
   return (

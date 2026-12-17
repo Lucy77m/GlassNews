@@ -29,7 +29,8 @@ import type { ContextAction } from '@/components/common/ContextActions'
 import { updateSettings } from '@/settings/store'
 import { getPlatformAdapter, type PlatformCredentialSummary } from '@/platform'
 import { filterUnreadWithPinnedActive, getClusterReadKeys } from '@/lib/read-state-keys'
-import { useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
+import { computeNextListIndex, useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
+import { useEditorialNavigationKeys } from '@/lib/use-editorial-navigation-keys'
 import type { ReadStateController } from '@/lib/use-read-state'
 import type { CustomTopicRule, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { LiveWireRail, type PulseLifecycleFilter, type PulseSortMode } from './LiveWireRail'
@@ -38,6 +39,7 @@ import { ProgressWorkspace } from './ProgressWorkspace'
 import { RadarWorkspace } from './RadarWorkspace'
 import { TopicSpreadTimeline } from './TopicSpreadTimeline'
 import { FrontPageOverview } from './FrontPageOverview'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { DifferenceEvidence } from './DifferenceEvidence'
 import { RumorDeskWorkspace } from './RumorDeskWorkspace'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
@@ -169,6 +171,7 @@ export function PulseView({
   const [differenceTarget, setDifferenceTarget] = useState<{ topicId: string; difference: ReportDifference } | null>(null)
   const [frontPageTick, setFrontPageTick] = useState(0)
   const overviewScrollRef = useRef<HTMLDivElement | null>(null)
+  const detailScrollRef = useRef<HTMLDivElement | null>(null)
   const savedOverviewScroll = useRef(0)
   const [prevSelectedClusterId, setPrevSelectedClusterId] = useState(selectedClusterId)
   if (prevSelectedClusterId !== selectedClusterId) {
@@ -383,6 +386,19 @@ export function PulseView({
   const selectedRailIndex = visibleCluster
     ? visibleRailClusters.findIndex((item) => item.id === visibleCluster.id)
     : -1
+
+  useEditorialNavigationKeys({
+    enabled: !webViewSuppressed && viewMode === 'front',
+    actions: { moveNext: true, movePrev: true, toggleRead: true },
+    onMove: (direction) => {
+      const next = computeNextListIndex(selectedRailIndex, visibleRailClusters.length, direction)
+      const target = visibleRailClusters[next]
+      if (target && next !== selectedRailIndex) handleExplicitSelectCluster(target.id)
+    },
+    onToggleRead: () => {
+      if (visibleCluster) handleToggleClusterRead(visibleCluster)
+    },
+  })
 
   useListKeyboardNav({
     enabled: !webViewSuppressed,
@@ -719,8 +735,9 @@ export function PulseView({
               ) : undefined}
             />
           ) : (
-            <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10">
-              <div key={leadCluster.id} className="animate-content-fade mx-auto max-w-[760px]">
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <div ref={detailScrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10">
+                <div key={leadCluster.id} className="animate-content-fade mx-auto max-w-[760px]">
                 <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
                   <div className="gn-meta truncate text-[var(--ink-muted)] tabular-nums">
                     {getClusterCategoryTheme(leadCluster).label} · {leadCluster.sources.length}{' '}{t('pulse.articleSource')}{' '}{formatRelativeTimeZh(leadCluster.updatedAt)}{t('github.renew')}{resolveClusterAiTags(leadCluster).slice(0, 2).map((tag) => ' · ' + AI_TAG_LABELS[tag])}
@@ -797,6 +814,8 @@ export function PulseView({
                   onDebate={() => onDebate(leadCluster.id)}
                 />
               </div>
+            </div>
+            <ScrollToTopButton scrollRef={detailScrollRef} resetKey={leadCluster.id} />
             </div>
           )}
         </section>

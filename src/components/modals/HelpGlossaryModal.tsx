@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { X } from 'lucide-react'
 import { GlassCard } from '@/components/liquid-glass'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
@@ -50,6 +51,7 @@ export function HelpGlossaryModal({
 }: HelpGlossaryModalProps) {
   const { t } = useI18n()
   const cardRef = useRef<HTMLDivElement>(null)
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null)
   useDialogFocus(cardRef, onClose, !exiting)
 
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
@@ -92,7 +94,8 @@ export function HelpGlossaryModal({
             </button>
           </div>
 
-          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={bodyScrollRef} className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
             <section aria-label={t('modals.coreConcepts')}>
               <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('modals.coreConcepts')}</h3>
               <div className="mt-2.5 divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] px-4">
@@ -148,6 +151,8 @@ export function HelpGlossaryModal({
                 </div>
               </div>
             </section>
+          </div>
+          <ScrollToTopButton scrollRef={bodyScrollRef} resetKey="glossary" />
           </div>
 
           <div className="flex items-center justify-between border-t border-[var(--rule)] px-6 py-3.5">

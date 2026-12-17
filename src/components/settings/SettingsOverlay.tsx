@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { RotateCcw } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
@@ -83,6 +84,7 @@ export function SettingsOverlay({
   >(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const tabListRef = useRef<HTMLDivElement | null>(null)
+  const settingsScrollRef = useRef<HTMLDivElement | null>(null)
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const [indicator, setIndicator] = useState<{ left: number; width: number }>({
     left: 0,
@@ -200,7 +202,8 @@ export function SettingsOverlay({
               </div>
             </div>
 
-            <div className="gn-scroll-fade @container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
+            <div className="relative flex min-h-0 flex-1 flex-col">
+            <div ref={settingsScrollRef} className="gn-scroll-fade @container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
               <ErrorBoundary key={section}>
               <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
                 {section === 'appearance' && (
@@ -262,6 +265,8 @@ export function SettingsOverlay({
                 )}
               </div>
               </ErrorBoundary>
+            </div>
+            <ScrollToTopButton scrollRef={settingsScrollRef} resetKey={section} />
             </div>
 
             <div className="gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-8 py-3 text-[var(--ink-muted)] max-[1180px]:px-4">

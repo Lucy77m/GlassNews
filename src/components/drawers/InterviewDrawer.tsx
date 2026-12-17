@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { Send, Trash2, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SwarmCohortSnapshot, TopicCluster } from '@/contracts/glassnews'
@@ -64,6 +65,7 @@ export function InterviewDrawer({
   const [canceling, setCanceling] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const askSeqRef = useRef(0)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const reload = useCallback(async () => {
     if (!runId) {
@@ -201,7 +203,8 @@ export function InterviewDrawer({
 
         <div className="gn-meta mx-6 mt-3 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3.5 py-2 font-semibold text-[var(--amber)]">{t('modals.simulatedDeductionNotRealSpeech')}</div>
 
-        <div className="gn-scroll-fade min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
           <div className="gn-panel gn-caption grid grid-cols-2 gap-4 p-4 tabular-nums">
             <div>
               <div className="gn-meta text-[var(--ink-subtle)]">{t('modals.currentSoundVolumeRatio')}</div>
@@ -303,6 +306,8 @@ export function InterviewDrawer({
               {error}
             </p>
           )}
+        </div>
+        <ScrollToTopButton scrollRef={scrollRef} resetKey={cohort.id + ':' + (stepHour ?? 0)} />
         </div>
 
         {failedUsage.length > 0 && (

@@ -31,6 +31,14 @@ export function BroadsheetAudioBar() {
     () => audio.getSnapshot(),
     () => audio.getSnapshot(),
   )
+  useEffect(() => {
+    const root = document.documentElement
+    if (snapshot.active) root.style.setProperty('--gn-audio-dock-offset', '72px')
+    else root.style.removeProperty('--gn-audio-dock-offset')
+    return () => {
+      root.style.removeProperty('--gn-audio-dock-offset')
+    }
+  }, [snapshot.active])
   if (!snapshot.active) return null
   const current = snapshot.segments[snapshot.currentIndex]
   const isPlaying = snapshot.state === 'playing'

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw, Search, ShieldAlert } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import type { RumorDomain, RumorState, TopicRumorItem } from '@/contracts/provenance'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import { RumorEvidencePanel } from './RumorEvidencePanel'
@@ -23,6 +24,8 @@ export function RumorDeskWorkspace({
   onToast?: (message: string) => void
 }) {
   const { t } = useI18n()
+  const listScrollRef = useRef<HTMLDivElement | null>(null)
+  const detailScrollRef = useRef<HTMLDivElement | null>(null)
   const bridge = getProvenanceBridge()
   const [domain, setDomain] = useState<RumorDomain | 'all'>('all')
   const [stateFilter, setStateFilter] = useState<Exclude<RumorState, 'none'> | 'all'>('all')
@@ -147,7 +150,8 @@ export function RumorDeskWorkspace({
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-[var(--rule)] overflow-hidden lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-        <div className="min-h-0 overflow-y-auto p-3 lg:col-span-5">
+        <div className="relative flex min-h-0 min-w-0 flex-col lg:col-span-5">
+        <div ref={listScrollRef} className="min-h-0 flex-1 overflow-y-auto p-3">
           {items.length === 0 ? (
             <div className="gn-body py-12 text-center text-[var(--ink-muted)]">
               {t('r18.rumor.empty')}
@@ -173,8 +177,11 @@ export function RumorDeskWorkspace({
             </ul>
           )}
         </div>
+        <ScrollToTopButton scrollRef={listScrollRef} />
+        </div>
 
-        <div className="min-h-0 overflow-y-auto p-4 lg:col-span-7">
+        <div className="relative flex min-h-0 min-w-0 flex-col lg:col-span-7">
+        <div ref={detailScrollRef} className="min-h-0 flex-1 overflow-y-auto p-4">
           {selected ? (
             <RumorEvidencePanel
               key={selected.topicId}
@@ -188,6 +195,8 @@ export function RumorDeskWorkspace({
               {t('r18.rumor.selectPrompt')}
             </div>
           )}
+        </div>
+        <ScrollToTopButton scrollRef={detailScrollRef} resetKey={selected?.topicId ?? ''} />
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
-import { ArrowLeft, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search, Volume2, VolumeX } from 'lucide-react'
 import { MoreActions } from '@/components/common/MoreActions'
 import type { ArticleDocument, ReaderWebBilingualEngine } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
@@ -126,6 +126,8 @@ export function ArticleToolbar({
                 disabled={clearingWebSession || !webState?.canGoBack} onClick={() => void readerWebApi.goBack()}><ArrowLeft size={14} /></button>
               <button type="button" aria-label={t('common.refreshWebPage')} title={t('common.refreshWebPage')} className="gn-icon-btn size-7 shrink-0"
                 disabled={clearingWebSession} onClick={() => void readerWebApi.reload()}><RotateCw size={14} className={webState?.loading ? 'animate-spin' : undefined} /></button>
+              <button type="button" aria-label={t('r22.scroll.webTop')} title={t('r22.scroll.webTop')} className="gn-icon-btn size-7 shrink-0"
+                disabled={clearingWebSession} onClick={() => void readerWebApi.scrollToTop()}><ArrowUp size={14} aria-hidden /></button>
             </>
           )}
           <span className="min-w-0 truncate" title={inWebMode ? pageDomain : formatDateZh(activeSource.publishedAt)}>

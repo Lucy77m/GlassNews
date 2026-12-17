@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import type { ReportDifference, FrontPageEntry, FrontPageOverview } from '@/contracts/front-page'
@@ -40,6 +41,8 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
   const [busyTopic, setBusyTopic] = useState<string>()
   const [tick, setTick] = useState(0)
   const requestRef = useRef(0)
+  const internalScrollRef = useRef<HTMLDivElement | null>(null)
+  const bodyScrollRef = scrollRef ?? internalScrollRef
   const { networkMode, mutedKeywords } = settings.sources
   const automation = settings.automation
 
@@ -133,7 +136,8 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
   const showLoading = loading && !overview
 
   return (
-    <div ref={scrollRef} data-front-page-scroll
+    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={bodyScrollRef} data-front-page-scroll
       className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10"
       aria-busy={loading} aria-label={t('pulse.r17.headlines')}>
       <div className="mx-auto max-w-[760px]">
@@ -212,6 +216,8 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
           </>
         )}
       </div>
+    </div>
+    <ScrollToTopButton scrollRef={bodyScrollRef} resetKey={category ?? 'all'} />
     </div>
   )
 }

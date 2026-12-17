@@ -11,6 +11,7 @@ import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
 import type {
   BroadsheetTtsEngine,
   BroadsheetTtsSettings,
+  EditorialShortcutActionId,
   KeymapSettings,
   SearchProviderSettings,
   ShortcutActionId,
@@ -233,6 +234,30 @@ const SHORTCUT_ACTION_IDS: readonly ShortcutActionId[] = [
   'cycleSplit',
 ]
 
+const EDITORIAL_SHORTCUT_ACTION_IDS: readonly EditorialShortcutActionId[] = [
+  'scrollToTop',
+  'toggleDiscussions',
+]
+
+const EDITORIAL_NAMED_KEYS: Record<string, string> = {
+  home: 'Home',
+  end: 'End',
+  pageup: 'PageUp',
+  pagedown: 'PageDown',
+  arrowup: 'ArrowUp',
+  arrowdown: 'ArrowDown',
+  arrowleft: 'ArrowLeft',
+  arrowright: 'ArrowRight',
+  space: 'Space',
+}
+
+export function validateEditorialKey(raw: string): string | null {
+  const trimmed = String(raw ?? '').trim().slice(0, 24)
+  if (!trimmed) return null
+  if (/^[a-zA-Z0-9]$/.test(trimmed)) return trimmed.toUpperCase()
+  return EDITORIAL_NAMED_KEYS[trimmed.toLowerCase()] ?? null
+}
+
 export function sanitizeKeymap(raw: unknown): KeymapSettings {
   const rec = asRecord(raw)
   const out: KeymapSettings = {}
@@ -241,6 +266,13 @@ export function sanitizeKeymap(raw: unknown): KeymapSettings {
     if (typeof value === 'string' && value.trim()) {
       const trimmed = value.trim().slice(0, 80)
       if (validateAccelerator(trimmed).valid) out[id] = trimmed
+    }
+  }
+  for (const id of EDITORIAL_SHORTCUT_ACTION_IDS) {
+    const value = rec[id]
+    if (typeof value === 'string' && value.trim()) {
+      const normalized = validateEditorialKey(value)
+      if (normalized) out[id] = normalized
     }
   }
   return out

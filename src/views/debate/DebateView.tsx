@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ChevronLeft, ChevronRight, ExternalLink, Send } from 'lucide-react'
 import { DuePresetPicker } from '@/components/common/DuePresetPicker'
 import { defaultCustomDueLocalValue, resolveDueAt, isDuePresetValid } from '@/lib/due-preset'
@@ -113,6 +114,7 @@ function DebateContent({
   onOpenSwarm,
 }: DebateViewProps) {
   const { t } = useI18n()
+  const mainScrollRef = useRef<HTMLDivElement | null>(null)
   const [rightTab, setRightTab] = useState<RightPanelTab>('verdict')
   const [highlightedSourceId, setHighlightedSourceId] = useState<string | null>(null)
   const [selectedCapsuleIdx, setSelectedCapsuleIdx] = useState(0)
@@ -230,7 +232,8 @@ function DebateContent({
           aria-label={t('aiDesk.multiPartyResearchAndJudgment')}
           className="gn-sheet flex h-full flex-col overflow-hidden"
         >
-          <div className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-8">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={mainScrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-8">
             <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[840px]')}>
               <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
               {needsModelSetup && onOpenModelSettings && (
@@ -274,6 +277,8 @@ function DebateContent({
                 />
               ))}
             </div>
+          </div>
+          <ScrollToTopButton scrollRef={mainScrollRef} resetKey={cluster.id} />
           </div>
 
           <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/65 px-8 py-3">

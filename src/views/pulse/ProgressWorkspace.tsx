@@ -1,7 +1,8 @@
 import { getProgressBridge } from '@/platform/progress-bridge'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import type { SourceItem, TopicCategory } from '@/contracts/glassnews'
 import type { PersonalTrack, ProgressEvidence, TopicProgress, TrendSeries } from '@/contracts/progress'
 import { useI18n } from '@/i18n/useI18n'
@@ -22,6 +23,8 @@ type Props = {
 
 export function ProgressWorkspace({ settings, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onProgressChanged }: Props) {
   const { t, locale } = useI18n()
+  const leftScrollRef = useRef<HTMLDivElement | null>(null)
+  const rightScrollRef = useRef<HTMLDivElement | null>(null)
   const api = getProgressBridge()
   const date = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [locale])
   const [topics, setTopics] = useState<TopicProgress[]>([])
@@ -103,7 +106,8 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
-      <section className="gn-scroll-fade min-h-0 min-w-0 overflow-auto px-6 py-4" aria-label={t('pulse.r16.select')}>
+      <div className="relative flex min-h-0 min-w-0 flex-col">
+      <section ref={leftScrollRef} className="gn-scroll-fade min-h-0 min-w-0 flex-1 overflow-auto px-6 py-4" aria-label={t('pulse.r16.select')}>
         {failed && <p role="alert">{t('pulse.r16.failure')}</p>}
         {article && selectedId ? (
           <ArticleReaderPane source={article} settings={settings} webViewSuppressed={webViewSuppressed}
@@ -147,7 +151,10 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
           </>
         ) : <p>{t('pulse.r16.select')}</p>}
       </section>
-      <aside className="gn-scroll-fade min-h-0 min-w-0 overflow-auto border-l border-[var(--rule)] px-4 py-4" aria-busy={loading}>
+      <ScrollToTopButton scrollRef={leftScrollRef} resetKey={selectedId ?? mode} />
+      </div>
+      <div className="relative flex min-h-0 min-w-0 flex-col">
+      <aside ref={rightScrollRef} className="gn-scroll-fade min-h-0 min-w-0 flex-1 overflow-auto border-l border-[var(--rule)] px-4 py-4" aria-busy={loading}>
         {mode === 'trend' ? (
           <>
             <div className="mb-3 flex gap-1">
@@ -192,6 +199,8 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
           </button>
         </li>)}</ul>
       </aside>
+      <ScrollToTopButton scrollRef={rightScrollRef} resetKey={mode + ':' + (selectedId ?? '') + ':' + days + ':' + day} />
+      </div>
     </div>
   )
 }

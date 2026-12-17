@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -60,6 +61,7 @@ export function ChangeLogDrawer({
 }) {
   const { t } = useI18n()
   const ref = useRef<HTMLElement>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
   useDialogFocus(ref, onClose)
 
   const topicSnapshots = useMemo(
@@ -132,7 +134,8 @@ export function ChangeLogDrawer({
           >{t('modals.markAllAsRead')}</EditorialButton>
         </div>
 
-        <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-7 py-6">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-7 py-6">
           {visibleChanges.length === 0 ? (
             <div className="gn-panel gn-body p-5 text-center text-[var(--ink-muted)]">{t('modals.thereIsNoChangeRecord')}</div>
           ) : (
@@ -230,6 +233,8 @@ export function ChangeLogDrawer({
               })}
             </div>
           )}
+        </div>
+        <ScrollToTopButton scrollRef={scrollRef} resetKey={cluster.id} />
         </div>
 
         <footer className="flex items-center justify-end border-t border-[var(--rule)] px-7 py-4">
