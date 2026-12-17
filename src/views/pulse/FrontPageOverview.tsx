@@ -5,6 +5,8 @@ import type { ReportDifference, FrontPageEntry, FrontPageOverview } from '@/cont
 import type { TopicCategory } from '@/contracts/glassnews'
 import type { PersonalTrack } from '@/contracts/progress'
 import { useI18n } from '@/i18n/useI18n'
+import { startFrontPageListening } from '@/lib/audio-queues'
+import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
 import { getProgressBridge } from '@/platform/progress-bridge'
 import type { DesktopSettingsV1 } from '@/settings/schema'
@@ -18,13 +20,15 @@ type Props = {
   scrollRef?: RefObject<HTMLDivElement | null>
   onOpenTopic: (topicId: string) => void
   onOpenDifference: (topicId: string, difference: ReportDifference) => void
+  coverageTopicId?: string | null
+  onToast?: (message: string) => void
 }
 
 function differenceKindKey(kind: ReportDifference['kind']): 'pulse.r17.diffNumber' | 'pulse.r17.diffDate' | 'pulse.r17.diffStatus' {
   return kind === 'number' ? 'pulse.r17.diffNumber' : kind === 'date' ? 'pulse.r17.diffDate' : 'pulse.r17.diffStatus'
 }
 
-export function FrontPageOverview({ settings, category, track, revision, refreshToken, scrollRef, onOpenTopic, onOpenDifference }: Props) {
+export function FrontPageOverview({ settings, category, track, revision, refreshToken, scrollRef, onOpenTopic, onOpenDifference, coverageTopicId, onToast }: Props) {
   const { t, locale } = useI18n()
   const bridge = getFrontPageBridge()
   const progress = getProgressBridge()
@@ -135,8 +139,21 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
       <div className="mx-auto max-w-[760px]">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.r17.headlines')}</h2>
-          <EditorialButton size="sm" variant="ghost" onClick={refresh}>{t('pulse.r17.refresh')}</EditorialButton>
+          <div className="flex shrink-0 items-center gap-1">
+            <EditorialButton
+              size="sm"
+              variant="ghost"
+              disabled={!overview || overview.headlines.length + overview.changes.length === 0}
+              onClick={() => {
+                if (!overview) return
+                const started = startFrontPageListening([...overview.headlines, ...overview.changes], t('r20.audio.queueFrontPage'))
+                if (!started) onToast?.(t('r20.audio.noSegments'))
+              }}
+            >{t('r20.audio.listenFrontPage')}</EditorialButton>
+            <EditorialButton size="sm" variant="ghost" onClick={refresh}>{t('pulse.r17.refresh')}</EditorialButton>
+          </div>
         </div>
+        {coverageTopicId && <CoverageBlindspotStrip topicId={coverageTopicId} compact className="mt-2" />}
 
         {showLoading && <p className="gn-body mt-4 text-[var(--ink-muted)]" role="status">{t('pulse.r17.loading')}</p>}
 

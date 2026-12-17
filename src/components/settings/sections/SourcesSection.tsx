@@ -19,6 +19,8 @@ import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
 import { SourcePacksPanel } from './sources/SourcePacksPanel'
 import { FeedDiscoveryPanel } from './sources/FeedDiscoveryPanel'
 import { SourceQualityPanel } from './sources/SourceQualityPanel'
+import { SearchWatchPanel } from './sources/SearchWatchPanel'
+import { WebWatchPickerModal } from './sources/WebWatchPickerModal'
 import { useI18n } from '@/i18n/useI18n'
 
 type PresetTargetField = 'cnRssPresets' | 'globalRssPresets'
@@ -54,6 +56,7 @@ export function SourcesSection({
   const s = settings.sources
   const [category, setCategory] = useState<TopicCategory>('all')
   const [connectivityOpen, setConnectivityOpen] = useState(false)
+  const [webWatchOpen, setWebWatchOpen] = useState(false)
   const [discoverSeedUrl, setDiscoverSeedUrl] = useState('')
   const distribution = [
     ...[...CN_ADAPTER_CATALOG, ...GLOBAL_ADAPTER_CATALOG].map(a => ({
@@ -267,6 +270,20 @@ export function SourcesSection({
 
       <CustomRssAndToolsPanel settings={settings} onSyncFeeds={onSyncFeeds} syncingFeeds={syncingFeeds}
         syncStatuses={syncStatuses} onToast={onToast} onRefresh={onRefresh} probing={probing} onProbe={onProbeFeed} />
+
+      <section aria-label={t('r20.webWatch.title')} className="space-y-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('r20.webWatch.title')}</h3>
+            <p className="gn-meta mt-0.5 text-[var(--ink-muted)]">{t('r20.webWatch.description')}</p>
+          </div>
+          <EditorialButton variant="secondary" size="sm" onClick={() => setWebWatchOpen(true)}>
+            {t('r20.webWatch.openWizard')}
+          </EditorialButton>
+        </div>
+      </section>
+      <WebWatchPickerModal open={webWatchOpen} onClose={() => setWebWatchOpen(false)} onToast={onToast} />
+      <SearchWatchPanel />
     </div>
   )
 }

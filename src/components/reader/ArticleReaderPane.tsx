@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Clock, ExternalLink, ShieldAlert } from 'lucide-react'
 import { decodeDisplayEntities, resolveDistinctSummary } from '@/lib/editorial-display'
 import { BilingualText } from '@/components/common/BilingualText'
@@ -23,6 +23,8 @@ import { useArticleReaderTools, useReaderFindShortcut } from './hooks/useArticle
 import { useReaderWebHost } from './hooks/useReaderWebHost'
 import { useI18n } from '@/i18n/useI18n'
 import { tr } from '@/i18n/runtime'
+import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
+import { collectSpotlightKeywords } from '@/lib/spotlight-match'
 
 export type ArticleReaderPaneProps = {
   source: SourceItem
@@ -68,7 +70,11 @@ function ArticleReaderSession({
   onHighlightScrolled,
 }: ArticleReaderPaneProps) {
   const { t } = useI18n()
-  
+  const audioSnapshot = useSyncExternalStore((listener) => getBroadsheetAudio().subscribe(listener), () => getBroadsheetAudio().getSnapshot(), () => getBroadsheetAudio().getSnapshot())
+  const activeReadSegmentId = audioSnapshot.active ? audioSnapshot.segments[audioSnapshot.currentIndex]?.id : undefined
+  const activeReadBlockIndex = activeReadSegmentId && activeReadSegmentId.startsWith('article-') ? Number(activeReadSegmentId.split('-')[1]) : null
+  const spotlightKeywords = collectSpotlightKeywords(settings?.sources.boostKeywords, settings?.navigation.personalTracks, settings?.reading.spotlightKeywords)
+
   const [sourceStack, setSourceStack] = useState<SourceItem[]>([source])
   const bodyScrollRef = useRef<HTMLDivElement | null>(null)
   const articleRootRef = useRef<HTMLElement | null>(null)
@@ -403,6 +409,8 @@ function ArticleReaderSession({
                     onImageResolved={handleImageResolved}
                     onOpenTranslationSettings={onOpenTranslationSettings}
                     onToast={onToast}
+                    spotlightKeywords={spotlightKeywords}
+                    activeReadBlockIndex={Number.isFinite(activeReadBlockIndex) ? activeReadBlockIndex : null}
                   />
                 ))}
               </div>

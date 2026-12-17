@@ -2,7 +2,16 @@ import type { PlatformStorageBackend } from '@/platform'
 import { getPlatformAdapter } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
-import { applyGlobalCaptureShortcut } from '@/settings/store'
+import { applyGlobalCaptureShortcut, updateSettings } from '@/settings/store'
+import {
+  DEFAULT_KEYMAP,
+  SHORTCUT_ACTION_DEFINITIONS,
+  assignKeymapAccelerator,
+  resetAllKeymap,
+  resetKeymapAccelerator,
+  resolveKeymap,
+} from '@/lib/keymap'
+import type { I18nKey } from '@/i18n'
 import { ShortcutRecorder } from '../controls/ShortcutRecorder'
 import { SettingRow } from '../SettingRow'
 import { useI18n } from '@/i18n/useI18n'
@@ -76,6 +85,72 @@ export function ShortcutsSection({
             }}
           />
         </SettingRow>
+      </section>
+
+      <section aria-label={t('r20.shortcuts.title')}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule-strong)] pb-1.5">
+          <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r20.shortcuts.title')}</h2>
+          <button
+            type="button"
+            className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+            onClick={() => {
+              updateSettings((prev) => ({ ...prev, shortcuts: { ...prev.shortcuts, keymap: resetAllKeymap() } }))
+              onToast(t('r20.shortcuts.saved'))
+            }}
+          >
+            {t('r20.shortcuts.resetAll')}
+          </button>
+        </div>
+        <p className="gn-meta mt-2 text-[var(--ink-muted)]">{t('r20.shortcuts.description')}</p>
+        <div className="divide-y divide-[var(--rule)]">
+          {SHORTCUT_ACTION_DEFINITIONS.map((action) => {
+            const resolved = resolveKeymap(settings.shortcuts.keymap)
+            const current = resolved[action.id]
+            const isDefault = current === DEFAULT_KEYMAP[action.id]
+            return (
+              <div key={action.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0">
+                  <div className="gn-caption font-medium text-[var(--ink)]">
+                    {t(`r20.shortcuts.action.${action.id}` as I18nKey)}
+                  </div>
+                  {!isDefault && (
+                    <button
+                      type="button"
+                      className="gn-meta mt-0.5 cursor-pointer text-[var(--accent)] underline-offset-2 hover:underline"
+                      onClick={() => {
+                        updateSettings((prev) => ({
+                          ...prev,
+                          shortcuts: {
+                            ...prev.shortcuts,
+                            keymap: resetKeymapAccelerator(prev.shortcuts.keymap, action.id),
+                          },
+                        }))
+                        onToast(t('r20.shortcuts.saved'))
+                      }}
+                    >
+                      {t('r20.shortcuts.reset')}
+                    </button>
+                  )}
+                </div>
+                <ShortcutRecorder
+                  accelerator={current}
+                  onCommit={async (accelerator) => {
+                    const result = assignKeymapAccelerator(settings.shortcuts.keymap, action.id, accelerator)
+                    if (!result.ok) {
+                      return { ok: false, error: result.error ?? t('r20.shortcuts.invalid', { reason: '' }) }
+                    }
+                    updateSettings((prev) => ({
+                      ...prev,
+                      shortcuts: { ...prev.shortcuts, keymap: result.keymap },
+                    }))
+                    onToast(t('r20.shortcuts.saved'))
+                    return { ok: true }
+                  }}
+                />
+              </div>
+            )
+          })}
+        </div>
       </section>
 
       <section aria-label={t('settings.builtInShortcutKeys')}>

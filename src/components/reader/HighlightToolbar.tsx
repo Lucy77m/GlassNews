@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, MessageSquarePlus, Trash2, X } from 'lucide-react'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
 import { HIGHLIGHT_COLOR_LABELS } from '@/lib/highlight-anchor'
+import { openCopilotDrawer } from '@/components/drawers/CopilotDrawer'
 import { useI18n } from '@/i18n/useI18n'
 
 const COLORS: HighlightColor[] = ['amber', 'pine', 'vermilion']
@@ -112,6 +113,18 @@ export function HighlightToolbar({
         >
           <MessageSquarePlus size={13} aria-hidden />
           <span>{t('common.annotation')}</span>
+        </button>
+
+        <button
+          type="button"
+          className="gn-reader-mini-btn"
+          title={t('r20.copilot.askLocal')}
+          onClick={() => {
+            openCopilotDrawer({ query: quoteText, selectionText: quoteText, scopeKind: 'selection' })
+            onClose()
+          }}
+        >
+          <span>{t('r20.copilot.askLocal')}</span>
         </button>
 
         <button

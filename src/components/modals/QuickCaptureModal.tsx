@@ -16,6 +16,9 @@ import { cn } from '@/lib/utils'
 import type { CapturePayload, CaptureTargetMode } from '@/lib/workspace-actions'
 import { DOMAIN_LABELS } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
+import { getDossierBridge } from '@/platform/dossier-bridge'
+import { getProvenanceBridge } from '@/platform/provenance-bridge'
+import { WebWatchPickerModal } from '@/components/settings/sections/sources/WebWatchPickerModal'
 import { getLightGlassCardOptics, type PaperThemeId } from '@/styles/palette'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -65,6 +68,8 @@ function CapturePanel({
 
   const [value, setValue] = useState('')
   const [clipboardError, setClipboardError] = useState('')
+  const [webWatchOpen, setWebWatchOpen] = useState(false)
+  const isHttpUrl = /^https?:\/\//i.test(value.trim())
   const [targetMode, setTargetMode] = useState<CaptureTargetMode>(
     clusters.length > 0 ? 'existing' : 'new',
   )
@@ -334,6 +339,69 @@ function CapturePanel({
           </p>
         )}
 
+        {isHttpUrl && (
+          <div className="mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
+            <p className="gn-meta mb-1.5 font-medium text-[var(--ink-muted)]">{t('r20.capture.smartRoute')}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
+                onClick={() => void submitWithAction('save')}
+              >{t('r20.capture.openReader')}</button>
+              <button
+                type="button"
+                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
+                onClick={() => {
+                  const dossierBridge = getDossierBridge()
+                  const url = value.trim()
+                  if (!dossierBridge) {
+                    setSubmitNotice(t('r20.capture.dossierFailed'))
+                    return
+                  }
+                  void (async () => {
+                    try {
+                      let host = 'URL'
+                      try {
+                        host = new URL(url).hostname
+                      } catch {
+                        host = 'URL'
+                      }
+                      const dossier = await dossierBridge.create({ title: host, targetPlatform: 'research', status: 'inbox' })
+                      await dossierBridge.addItem(dossier.id, { itemKind: 'saved', entityId: url, title: url, url })
+                      setSubmitNotice(t('r20.capture.dossierAdded'))
+                    } catch {
+                      setSubmitNotice(t('r20.capture.dossierFailed'))
+                    }
+                  })()
+                }}
+              >{t('r20.capture.addDossier')}</button>
+              <button
+                type="button"
+                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
+                onClick={() => {
+                  const provenance = getProvenanceBridge()
+                  if (!provenance) {
+                    setSubmitNotice(t('r20.capture.feedNone'))
+                    return
+                  }
+                  void provenance
+                    .discoverFeeds(value.trim())
+                    .then((result) => {
+                      const count = Array.isArray(result?.candidates) ? result.candidates.length : 0
+                      setSubmitNotice(count > 0 ? t('r20.capture.feedFound', { count }) : t('r20.capture.feedNone'))
+                    })
+                    .catch(() => setSubmitNotice(t('r20.capture.feedNone')))
+                }}
+              >{t('r20.capture.discoverFeed')}</button>
+              <button
+                type="button"
+                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
+                onClick={() => setWebWatchOpen(true)}
+              >{t('r20.capture.newWebWatch')}</button>
+            </div>
+          </div>
+        )}
+
         <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--rule)]', compactCapture ? 'mt-3 pt-3' : 'mt-5 pt-4')}>
           <EditorialButton variant="ghost" size={compactCapture ? 'sm' : 'md'} onClick={closePanel}>{t('common.cancel')}</EditorialButton>
 
@@ -363,6 +431,7 @@ function CapturePanel({
             className="bg-[var(--accent)] text-[var(--surface)]"
           >{t('modals.beginToStudyAndJudge')}</GlassButton>
         </div>
+        <WebWatchPickerModal open={webWatchOpen} initialUrl={value.trim()} onClose={() => setWebWatchOpen(false)} />
       </GlassCard>
     </div>
   )

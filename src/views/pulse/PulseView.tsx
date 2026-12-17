@@ -11,7 +11,9 @@ import { TemperatureSpectrumBar } from '@/components/charts/TemperatureSpectrumB
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
-import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
+import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
+import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
+import { openReaderTabInDeck } from '@/lib/reader-tabs'
 import { GlassButton } from '@/components/liquid-glass'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
@@ -623,10 +625,24 @@ export function PulseView({
   return (
     <SplitWorkspace
       collapsed={rightRailCollapsed}
+      peekItems={railClusters.slice(0, 8).map((cluster) => ({
+        id: cluster.id,
+        title: cluster.headline,
+        ...(cluster.category ? { subtitle: cluster.category } : {}),
+      }))}
+      onPeekOpen={(item) => handleExplicitSelectCluster(item.id)}
+      onPeekOpenInNewTab={(item) => {
+        const target = railClusters.find((cluster) => cluster.id === item.id)?.sources[0]
+        if (target) openReaderTabInDeck(target)
+        handleExplicitSelectCluster(item.id)
+      }}
       main={
         <section aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
           {viewToggle}
           {subfilters}
+          <div className="px-4 pt-2">
+            <CoverageBlindspotStrip topicId={leadCluster.id} compact />
+          </div>
           {frontPageBridge ? (
             <div className={frontMode === 'overview' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
               <FrontPageOverview
@@ -637,6 +653,8 @@ export function PulseView({
                 scrollRef={overviewScrollRef}
                 onOpenTopic={(topicId) => void handleOpenTopicFromFrontPage(topicId)}
                 onOpenDifference={handleOpenDifference}
+                coverageTopicId={leadCluster.id}
+                onToast={onToast}
               />
             </div>
           ) : null}
@@ -658,8 +676,7 @@ export function PulseView({
               onChanged={() => setFrontPageTick((value) => value + 1)}
             />
           ) : article ? (
-            <ArticleReaderPane
-              key={article.url}
+            <ReaderTabDeck
               source={article}
               startInPureMode={leadCluster.sources.length === 1}
               settings={settings}

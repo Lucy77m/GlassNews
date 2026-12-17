@@ -10,6 +10,8 @@ import { Sidebar } from './Sidebar'
 import { TopUtilityBar } from './TopUtilityBar'
 import { WindowControls } from './WindowControls'
 import { LocaleNetworkNotice } from './LocaleNetworkNotice'
+import { BroadsheetAudioBar } from '@/components/reader/BroadsheetAudioBar'
+import { CopilotDrawer } from '@/components/drawers/CopilotDrawer'
 
 type AppShellProps = {
   view: ViewId
@@ -256,6 +258,8 @@ export function AppShell({
 
       {overlays}
 
+      <BroadsheetAudioBar />
+      <CopilotDrawer />
       <WindowControls modalBackdropActive={hasBlockingModal} />
     </div>
   )

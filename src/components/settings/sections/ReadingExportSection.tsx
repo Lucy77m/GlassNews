@@ -19,6 +19,7 @@ import { EditorialToggle } from '../controls/EditorialToggle'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
 import { SiyuanExportSettings } from './SiyuanExportSettings'
+import { TtsAudioSettings } from './TtsAudioSettings'
 import { useI18n } from '@/i18n/useI18n'
 
 const TEMPLATE_TOKENS = ['{id}', '{date}', '{domain}', '{format}']
@@ -133,6 +134,7 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
 
   return (
     <div className="space-y-7">
+      <TtsAudioSettings />
       <section aria-label={t('settings.readingAndViewDefault')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.readingAndViewDefaults')}</h2>
 

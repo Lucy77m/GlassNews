@@ -1,9 +1,10 @@
 import { decodeDisplayEntities } from '@/lib/editorial-display'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BilingualText } from '@/components/common/BilingualText'
 import type { ArticleBlock } from '@/contracts/backend'
 import type { ArticleHighlight } from '@/contracts/r8'
 import { buildAnnotatedSegments, type FindMatchSpan } from '@/lib/highlight-anchor'
+import { buildSpotlightSpans } from '@/lib/spotlight-match'
 import { loadProxiedImage } from '@/lib/image-proxy'
 import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -117,21 +118,39 @@ function AnnotatedText({
   findSpans,
   flashHighlightId,
   onClickHighlight,
+  spotlightKeywords,
+  activeReading = false,
 }: {
   text: string
   highlights: ArticleHighlight[]
   findSpans: FindMatchSpan[]
   flashHighlightId: string | null
   onClickHighlight: (hl: ArticleHighlight, rect: DOMRect) => void
+  spotlightKeywords?: string[]
+  activeReading?: boolean
 }) {
   const { t } = useI18n()
-  const segments = useMemo(
-    () => buildAnnotatedSegments(text, highlights, findSpans),
-    [text, highlights, findSpans],
+  const activeRef = useRef<HTMLSpanElement | null>(null)
+  const spotlightSpans = useMemo(
+    () => buildSpotlightSpans(text, spotlightKeywords ?? []),
+    [text, spotlightKeywords],
   )
+  const segments = useMemo(
+    () => buildAnnotatedSegments(text, highlights, findSpans, spotlightSpans),
+    [text, highlights, findSpans, spotlightSpans],
+  )
+  useEffect(() => {
+    if (activeReading) {
+      activeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }
+  }, [activeReading])
 
   return (
-    <>
+    <span
+      ref={activeRef}
+      data-reading-active={activeReading ? 'true' : undefined}
+      className={activeReading ? 'rounded-[2px] bg-[var(--accent-soft)]/45' : undefined}
+    >
       {segments.map((seg, i) => {
         if (seg.highlight) {
           const hl = seg.highlight
@@ -176,9 +195,20 @@ function AnnotatedText({
             </mark>
           )
         }
+        if (seg.spotlight) {
+          return (
+            <mark
+              key={`${seg.start}-${seg.end}-spot-${i}`}
+              data-spotlight="true"
+              className="bg-transparent text-inherit underline decoration-dotted decoration-[var(--amber)] underline-offset-[3px]"
+            >
+              {seg.text}
+            </mark>
+          )
+        }
         return <span key={`${seg.start}-${seg.end}-${i}`}>{seg.text}</span>
       })}
-    </>
+    </span>
   )
 }
 
@@ -198,6 +228,8 @@ export function ArticleBlockRenderer({
   onImageResolved,
   onOpenTranslationSettings,
   onToast,
+  spotlightKeywords,
+  activeReadBlockIndex = null,
 }: {
   block: ArticleBlock
   blockIndex: number
@@ -214,7 +246,10 @@ export function ArticleBlockRenderer({
   onImageResolved: (item: LightboxImageItem) => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
+  spotlightKeywords?: string[]
+  activeReadBlockIndex?: number | null
 }) {
+  const blockIsActive = activeReadBlockIndex === blockIndex
   const renderText = (
     raw: string,
     spans: FindMatchSpan[] = findSpans,
@@ -226,6 +261,8 @@ export function ArticleBlockRenderer({
       findSpans={spans}
       flashHighlightId={flashHighlightId}
       onClickHighlight={onClickHighlight}
+      spotlightKeywords={spotlightKeywords}
+      activeReading={blockIsActive}
     />
   )
 

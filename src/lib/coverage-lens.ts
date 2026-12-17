@@ -28,7 +28,7 @@ export const COVERAGE_DIMENSIONS: readonly CoverageLensDimension[] = [
   'global_media',
 ]
 
-// i18n-exempt: neutral structural dimension labels returned as data; UI maps by key for localization
+/* i18n-exempt-start: neutral structural coverage labels returned as data; UI localizes by dimension key */
 const DIMENSION_LABELS: Record<CoverageLensDimension, string> = {
   primary: '一手 / 官方',
   cn_mainstream: '国内主流 / 财经',
@@ -37,7 +37,6 @@ const DIMENSION_LABELS: Record<CoverageLensDimension, string> = {
   global_media: '海外媒体',
 }
 
-// i18n-exempt: neutral blindspot suggestions; never expresses any political stance
 const BLINDSPOT_HINTS: Record<CoverageLensDimension, string> = {
   primary: '暂缺一手或官方来源，可等待官方公告、财报或原始文件核对。',
   cn_mainstream: '暂缺国内主流或财经媒体来源，可补充主流媒体交叉核对。',
@@ -47,6 +46,7 @@ const BLINDSPOT_HINTS: Record<CoverageLensDimension, string> = {
 }
 
 const NEUTRALITY_NOTE = '仅基于独立来源的结构性覆盖提示，不评价任何立场、倾向或真实性结论。'
+/* i18n-exempt-end */
 
 const CN_SOCIAL_PLATFORMS = new Set([
   'weibo', 'zhihu', 'bilibili', 'douyin', 'toutiao', 'hupu', 'xiaohongshu', 'baidu', 'kuaishou', 'tieba', 'wechat',

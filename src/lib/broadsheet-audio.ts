@@ -223,7 +223,7 @@ function createDefaultSynthesizePort(): BroadsheetSynthesizePort {
         engine: request.engine ?? 'system',
         fallbackEngine: 'system',
         fallbackReason: 'bridge_unavailable',
-        error: '主进程听读服务不可用，已回退系统本机语音',
+        error: '主进程听读服务不可用，已回退系统本机语音', // i18n-exempt: bridge error surface mapped to i18n key in UI bar
       }
     }
     try {
@@ -234,7 +234,7 @@ function createDefaultSynthesizePort(): BroadsheetSynthesizePort {
         engine: request.engine ?? 'system',
         fallbackEngine: 'system',
         fallbackReason: 'bridge_error',
-        error: error instanceof Error ? error.message : '主进程听读服务调用失败',
+        error: error instanceof Error ? error.message : '主进程听读服务调用失败', // i18n-exempt: bridge error surface mapped to i18n key in UI bar
       }
     }
   }
@@ -273,10 +273,7 @@ export class BroadsheetAudioController {
   }
 
   getSnapshot(): BroadsheetAudioSnapshot {
-    return {
-      ...this.snapshot,
-      segments: this.snapshot.segments,
-    }
+    return this.snapshot
   }
 
   private emit(patch: Partial<BroadsheetAudioSnapshot>): void {

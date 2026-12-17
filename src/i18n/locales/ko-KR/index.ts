@@ -7,6 +7,7 @@ import { aiDesk } from './aiDesk'
 import { settings } from './settings'
 import { modals } from './modals'
 import { dossier } from './dossier'
+import { r20 } from './r20'
 import type { Messages } from '../zh-CN'
 
 export const koKR: Messages = {
@@ -19,4 +20,5 @@ export const koKR: Messages = {
   ...settings,
   ...modals,
   ...dossier,
+  ...r20,
 }

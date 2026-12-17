@@ -8,6 +8,8 @@ import { buildArticleMarkdown } from '@/lib/export-markdown'
 import { displaySourceName, formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { resolveTranslationEntry, setSessionDisplayMode } from '@/lib/translation-store'
 import { getPlatformAdapter } from '@/platform'
+import { startArticleListening } from '@/lib/audio-queues'
+import { openCopilotDrawer } from '@/components/drawers/CopilotDrawer'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { ArticleReaderPaneProps } from './ArticleReaderPane'
 import type { useArticleDocument } from './hooks/useArticleDocument'
@@ -294,6 +296,19 @@ export function ArticleToolbar({
                 }}>{t('common.cleanLoginSession')}</button>
               )}
               {hasValidExternalUrl && <button type="button" onClick={() => void openExternalUrl(activeSource.url)}>{t('common.openOriginalTextInBrowser')}</button>}
+              {!inWebMode && doc && doc.blocks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const started = startArticleListening(activeSource.title || activeSource.sourceLabel || activeSource.url, doc.blocks)
+                    if (!started) onToast?.(t('r20.audio.noSegments'))
+                  }}
+                >{t('r20.audio.listenArticle')}</button>
+              )}
+              <button
+                type="button"
+                onClick={() => openCopilotDrawer({ query: activeSource.title, scopeKind: 'article', scopeUrl: activeSource.url })}
+              >{t('r20.copilot.title')}</button>
               {extraActions}
             </MoreActions>
           </GlassButtonGroup>

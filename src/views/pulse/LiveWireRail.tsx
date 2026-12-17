@@ -12,6 +12,8 @@ import { formatRelativeTimeZh, displaySourceName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
+import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
+import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
 
 const WIRE_RUMOR_CUE = /网传|据传|传闻|爆料|疑似|小道消息|知情人士透露|消息人士称|rumou?r|leak(?:ed|s)?|allegedly|unconfirmed/i
 const WIRE_RESOLVED_CUE = /官宣|官方确认|正式宣布|辟谣|官方否认|不实消息|debunked|officially\s+confirmed/i
@@ -75,6 +77,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   const [loadingMore, setLoadingMore] = useState(false)
   useVisibleTitleTranslation(clusters, range, settings, getTitle, !collapsed && translationVisible)
   const { mutedKeywords, boostKeywords } = settings.sources
+  const selectedCluster = clusters.find((cluster) => cluster.id === selectedClusterId) ?? null
   const hideUnverified = settings.reading.hideUnverifiedRumorsInWire === true
   const hiddenTopicSet = new Set(settings.reading.hiddenTopicIds ?? [])
   const visibleClusters = clusters.filter((c) => {
@@ -123,8 +126,14 @@ export const LiveWireRail = memo(function LiveWireRail({
       <>
         <div className="gn-caption whitespace-nowrap font-semibold">{t('modals.hotspot')}{' '}<span className="gn-meta font-normal text-[var(--ink-subtle)]">{clusters.length}</span>
         </div>
+        {selectedCluster && selectedCluster.sparkline24h.length > 0 && (
+          <RankSparklinePopover points={selectedCluster.sparkline24h.map((heat) => ({ heat }))} />
+        )}
         <GlassTabs size="xs" aria-label={t('pulse.sortBy')} value={sortMode} onValueChange={onSortChange}
           options={SORT_OPTIONS.map(([value, label]) => ({ value, label: t(label) }))} />
+        {selectedCluster && (
+          <CoverageBlindspotStrip topicId={selectedCluster.id} compact className="mt-1 w-full" />
+        )}
       </>
     }>
       {showRegions && (

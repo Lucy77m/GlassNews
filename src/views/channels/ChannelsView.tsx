@@ -4,7 +4,7 @@ import { ListTitleText } from '@/components/common/BilingualText'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Bookmark, BookmarkCheck, Check, CheckCheck, Circle, RefreshCw, Star, StarOff } from 'lucide-react'
 import { RailColumn } from '@/components/common/RailColumn'
-import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
+import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { BackendChannelPreview, SourceAdapterStatus } from '@/contracts/backend'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
@@ -390,7 +390,7 @@ export function ChannelsView({
               </div>
             </div>
           ) : selectedSource ? (
-            <ArticleReaderPane
+            <ReaderTabDeck
               source={selectedSource}
               settings={settings}
               webViewSuppressed={webViewSuppressed}

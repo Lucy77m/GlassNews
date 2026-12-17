@@ -15,6 +15,7 @@ import {
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { AlertItem, DailyBriefing, DailyBriefingSummary } from '@/contracts/r8'
 import { buildBriefingMarkdown } from '@/lib/export-markdown'
+import { startBriefingListening } from '@/lib/audio-queues'
 import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
@@ -185,6 +186,16 @@ export function DailyBriefingModal({
             >
               {selectedDate && selectedDate !== today() ? t('modals.returnToToday') : t('modals.refreshOverview')}
             </EditorialButton>
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              disabled={!briefing}
+              onClick={() => {
+                if (!briefing) return
+                const started = startBriefingListening(briefing, t('r20.audio.queueBriefing'))
+                if (!started) onToast(t('r20.audio.noSegments'))
+              }}
+            >{t('r20.audio.listenBriefing')}</EditorialButton>
             <EditorialButton
               variant="secondary"
               size="sm"
