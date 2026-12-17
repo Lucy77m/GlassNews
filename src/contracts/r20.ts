@@ -47,6 +47,8 @@ export interface SanitizedPreviewNode {
   src?: string
   classNameHint?: string
   candidateIndex?: number
+  /** 稳定 CSS 路径，供可视化点选 1/2 点校准回传主进程。 */
+  pickerPath?: string
   children: SanitizedPreviewNode[]
 }
 
@@ -170,10 +172,24 @@ export interface SearchWatchSyncResult {
   provider: SearchWatchProviderId
   imported: number
   updated: number
+  itemCount?: number
   skippedReason?: 'disabled' | 'cooldown' | 'quota_exceeded' | 'missing_api_key'
   error?: string
   quotaRemaining?: number
 }
+
+export interface WebWatchSyncResult {
+  ok: boolean
+  feedId: string
+  provider: 'web-watch'
+  imported: number
+  updated: number
+  itemCount?: number
+  skippedReason?: 'disabled' | 'cooldown'
+  error?: string
+}
+
+export type WebWatchSelectorInferResult = WebWatchSelectorTestResult & { recipe?: SelectorRecipe }
 
 export interface SearchApiKeyStatus {
   provider: SearchWatchProviderId
@@ -405,7 +421,8 @@ export interface R20WebWatchBridge {
     summarySelector?: string
     dateSelector?: string
   }) => Promise<WebWatchSelectorTestResult>
-  syncNow: (id: string) => Promise<SearchWatchSyncResult>
+  inferSelectors: (input: { pageUrl: string; pointPaths: string[] }) => Promise<WebWatchSelectorInferResult>
+  syncNow: (id: string) => Promise<WebWatchSyncResult>
 }
 
 export interface R20SearchWatchBridge {

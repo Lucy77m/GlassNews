@@ -16,6 +16,8 @@ import { captureAdapterBoard, recordAdapterBoardObservation, type BoardObservati
 import { writeSnapshot } from './snapshots'
 import { refreshProvenanceForTopics } from './rumor-engine'
 import type { CandidateIndex } from './clustering'
+import { listEnabledWebWatchIds, syncWebWatchSource } from './web-watch-engine'
+import { listEnabledSearchWatchIds, syncSearchWatchFeed } from './search-watch-engine'
 
 const SYNC_CONCURRENCY_LIMIT = 6
 type BatchCandidates = { current?: CandidateIndex }
@@ -423,18 +425,53 @@ export async function syncBackendAll(
   }
   // Share one six-slot queue. Slow adapters must not block the first RSS request.
   const batch: BatchCandidates = {}
-  const tasks = [
+  const watchDatabase = db()
+  const webWatchIds = listEnabledWebWatchIds(watchDatabase)
+  const searchWatchIds = listEnabledSearchWatchIds(watchDatabase)
+  type WatchEnvelope = {
+    __watchKind: 'web_watch' | 'search_watch'
+    result: import('../../src/contracts/r20').WebWatchSyncResult | import('../../src/contracts/r20').SearchWatchSyncResult
+  }
+  const tasks: Array<() => Promise<BackendAdapterSyncResult | BackendSyncResult | WatchEnvelope>> = [
     ...targets.map(adapter => () => syncBackendAdapter(adapter.id, {
       fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs,
       retries: options.retries, now: options.now, sensitivity, batch, shouldCancel,
       sourceRouting: options.sourceRouting,
     })),
     ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, { ...options, batch, shouldCancel })),
+    ...webWatchIds.map(id => async (): Promise<WatchEnvelope> => ({
+      __watchKind: 'web_watch',
+      result: await syncWebWatchSource(watchDatabase, id, {
+        fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs, now: options.now,
+        shouldCancel, sensitivity, sourceRouting: options.sourceRouting, batch,
+      }),
+    })),
+    ...searchWatchIds.map(id => async (): Promise<WatchEnvelope> => ({
+      __watchKind: 'search_watch',
+      result: await syncSearchWatchFeed(watchDatabase, id, {
+        fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs, now: options.now,
+        shouldCancel, sensitivity, sourceRouting: options.sourceRouting, batch,
+      }),
+    })),
   ]
   const results = await runWithConcurrency(tasks, SYNC_CONCURRENCY_LIMIT, async task => await task())
   if (shouldCancel()) return canceled()
+  const watchEnvelopes = results.filter((r): r is WatchEnvelope => '__watchKind' in r)
   const settled = results.filter((r): r is BackendAdapterSyncResult => 'adapterId' in r)
-  const feedResults = results.filter((r): r is BackendSyncResult => !('adapterId' in r))
+  const feedResults = results.filter((r): r is BackendSyncResult => !('adapterId' in r) && !('__watchKind' in r))
+
+  const clientsCount = Number((db().prepare('SELECT COUNT(*) as cnt FROM topics').get() as DbRow | undefined)?.cnt ?? 0)
+  for (const envelope of watchEnvelopes) {
+    const result = envelope.result
+    feedResults.push({
+      ok: result.ok,
+      feedId: result.feedId,
+      imported: result.imported,
+      updated: result.updated,
+      clusters: clientsCount,
+      ...(result.error ? { error: result.error } : {}),
+    })
+  }
 
   const totalImported =
     settled.reduce((sum, item) => sum + item.imported, 0) +

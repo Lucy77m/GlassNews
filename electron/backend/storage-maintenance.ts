@@ -310,6 +310,24 @@ export function collectProtectedEntities(
   } catch {
     // 兼容未迁移到 v18 的最小测试库
   }
+  // R20: 副驾驶会话引用的议题与文章受留存保护
+  try {
+    const sessionRows = db
+      .prepare('SELECT scope_kind, scope_entity_id, scope_url FROM copilot_sessions')
+      .all() as DbRow[]
+    for (const row of sessionRows) {
+      const scopeKind = typeof row.scope_kind === 'string' ? row.scope_kind : ''
+      if (scopeKind === 'topic' && typeof row.scope_entity_id === 'string' && row.scope_entity_id) {
+        result.topicIds.add(row.scope_entity_id)
+      }
+      if (typeof row.scope_url === 'string' && row.scope_url) {
+        addProtectedUrl(result.urls, row.scope_url)
+      }
+    }
+  } catch {
+    // 兼容未迁移到 v19 的最小测试库
+  }
+
   // Expand protected topics -> their linked sources and source URLs
   if (result.topicIds.size > 0) {
     try {
