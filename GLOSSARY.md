@@ -35,3 +35,9 @@
 - 信源覆盖盲点条（Coverage Blindspot Strip）。基于去重转载后的独立信源，以零 AI 确定性规则评估一手/官方、国内主流、中文社交、科技开发、海外媒体五维覆盖并给出中性缺口提示的界面条带。
 - 网页监测源（Web Watch Source）。声明式无脚本网页列表监测源：由可视化点选推导 CSS Selector，主进程静态解析 HTML 并剥离脚本/表单/内联事件，严守 SSRF 护栏与 R17 时间诚实，不执行目标网页 JS、不读取原貌网页会话 Cookie。
 - 主题搜索源（Search Watch Feed）。按关键词追踪公开新闻的第三数据源；内置 Bing News RSS、Google News RSS 与自定义 RSS 模板三个零 Key 提供方，并可显式开启 Tavily / Brave / 自定义搜索 API 等 BYOK 提供方，Key 仅存 `safeStorage` 且受单日配额硬上限约束。
+- 自托管同步。可选的第三方阅读生态双向同步通路（FreshRSS 的 Google Reader API 与 Miniflux v1 REST），凭据仅经 `safeStorage` 存入 `credentials.enc`，未配置账号时全部既有功能零影响可用。
+- 本地跨设备同步。不依赖任何官方云端服务器的 Local-First 同步机制：通过用户自持的本地同步文件夹或 RFC 4918 WebDAV，仅交换个人知识资产（书签、高亮、已读、选题单、监测源、分组、音频断点与脱敏设置子集），严格排除密钥、Cookie、离线正文与缓存大表。
+- 端到端口令加密。本地跨设备同步包的可选加密保护：使用 `scrypt` 派生密钥与 AES-256-GCM（12 字节 IV + 16 字节认证标签）加密同步载荷，口令仅存本机 `safeStorage`，错误口令或密文篡改一律硬拒。
+- 播客附件。RSS/Atom 条目中经白名单校验的音频附件（`<enclosure type="audio/*">`、`media:content` 与 `<itunes:duration>`），仅允许 `https://` 与合法音频 MIME/扩展名，可与正文听读共用播控条并保存断点续播。
+- 本地周报。Zero-AI 确定性生成的 7 天本地情报复盘（热点、要闻、重要变化、阅读统计与选题进展），落库 `weekly_reviews` 并支持导出单文件大报 HTML 或经用户配置的 SMTP 投递。
+- 语义向量重排。默认关闭的可选聚类增强层：仅对词法分处于边界的候选对调用本地 Ollama 或用户自带 OpenAI 兼容 Embedding 接口重排，结果按文本哈希缓存于 `text_embeddings_cache`，超时自动回退词法分，不参与默认 Zero-AI 聚类门禁。
