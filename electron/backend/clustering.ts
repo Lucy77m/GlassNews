@@ -6,6 +6,13 @@ import type {
 import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
 import type { SourceCategory } from './sources/types'
 import { EN_STOP_WORDS, ZH_STOP_BIGRAMS, ENTITY_MATCHERS, FACET_MATCHERS, normalizeClusteringText } from './clustering-ontology'
+import {
+  computeSalientOverlap,
+  extractHeadlineSalientTokens,
+  hasContradictoryEventFrame,
+  isDigestOrRoundup,
+  normalizeEnglishToken,
+} from './clustering-features'
 
 const CLUSTER_WINDOW_MS = 48 * 60 * 60 * 1000
 const DEFAULT_SIMILARITY_THRESHOLD = 0.24
@@ -196,10 +203,11 @@ function extractBilingualConcepts(text: string): {
 const CJK_SIGNAL_TERMS = [...HIGH_SIGNAL_TERMS].filter((term) => /[\u3400-\u9fff]/.test(term))
 
 function addWeightedSegment(weights: Map<string, number>, normalized: string, baseWeight: number, entities?: Set<string>): void {
-  const enTokens = normalized.match(/[a-z0-9][a-z0-9._-]{1,}/g) ?? []
-  for (const token of enTokens) {
-    if (EN_STOP_WORDS.has(token)) continue
-    const boost = HIGH_SIGNAL_TERMS.has(token) ? 2.2 : 1
+  const enTokens = normalized.match(/[a-z0-9][a-z0-9._'-]{1,}/g) ?? []
+  for (const rawToken of enTokens) {
+    const token = normalizeEnglishToken(rawToken)
+    if (!token || token.length < 2 || EN_STOP_WORDS.has(token) || EN_STOP_WORDS.has(rawToken)) continue
+    const boost = HIGH_SIGNAL_TERMS.has(token) || HIGH_SIGNAL_TERMS.has(rawToken) ? 2.2 : 1
     weights.set(token, (weights.get(token) ?? 0) + baseWeight * boost)
   }
 
@@ -271,12 +279,16 @@ function features(title: string, excerpt: string) {
   const headline = normalizeClusteringText(title)
   const normalized = excerpt ? normalizeClusteringText(text) : headline
   const concepts = extractBilingualConcepts(normalized)
-  const weights = new Map<string, number>()
-  addWeightedSegment(weights, headline, 2, excerpt ? undefined : concepts.entities)
+  const titleWeights = new Map<string, number>()
+  addWeightedSegment(titleWeights, headline, 2, excerpt ? undefined : concepts.entities)
+  const weights = new Map<string, number>(titleWeights)
   if (excerpt && excerpt !== title) addWeightedSegment(weights, normalizeClusteringText(excerpt), 1)
   const value = {
     concepts,
     weights,
+    titleWeights,
+    salient: extractHeadlineSalientTokens(title),
+    isDigest: isDigestOrRoundup(title, excerpt),
     cjk: isPredominantlyCjk(text),
     urls: extractCanonicalUrls(undefined, text),
     events: extractNormalizedEventNumbers(normalized),
@@ -292,6 +304,9 @@ type TextFeatures = ReturnType<typeof features>
 const featureCache = new Map<string, {
   concepts: ReturnType<typeof extractBilingualConcepts>
   weights: Map<string, number>
+  titleWeights: Map<string, number>
+  salient: Set<string>
+  isDigest: boolean
   cjk: boolean
   urls: Set<string>
   events: Set<string>
@@ -311,6 +326,7 @@ function contradictsVersion(left: TextFeatures, right: TextFeatures): boolean {
 }
 
 function contradictoryEvents(left: TextFeatures, right: TextFeatures): boolean {
+  if (hasContradictoryEventFrame(left.headline, right.headline)) return true
   const a = [...left.concepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
   const b = [...right.concepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
   const incompatible = [
@@ -340,21 +356,44 @@ function semanticSimilarity(
 ): number {
   if (contradictsVersion(left, right) || contradictoryEvents(left, right)) return 0
   if (left.headline && left.headline === right.headline) return 1
+  const titleLex = computeWeightedSimilarity(left.titleWeights, right.titleWeights, weight)
+  // 早报/汇总/多事件合集黑洞拦截：禁止靠导语实体顺带吸附单事件或其他早报
+  if (left.isDigest || right.isDigest) {
+    const minDigestTitleLex = left.isDigest && right.isDigest ? 0.5 : 0.45
+    return titleLex >= minDigestTitleLex ? titleLex : 0
+  }
   const entities = [...left.concepts.entities].filter((entity) => right.concepts.entities.has(entity))
   const facets = [...left.concepts.facets].filter((facet) => right.concepts.facets.has(facet))
   const models = intersectCount(left.concepts.specificTokens, right.concepts.specificTokens)
   const dates = intersectCount(left.events, right.events)
   const notable = entities.filter((entity) => !GENERIC_ENTITIES.has(entity)).length
   const strongFacets = facets.filter((facet) => !GENERIC_FACETS.has(facet)).length
-  const lexical = computeWeightedSimilarity(left.weights, right.weights, weight)
-  if (entities.length === 1 && notable === 0 && !models && !dates && !facets.length && lexical < 0.38) return 0
+  const fullLexical = computeWeightedSimilarity(left.weights, right.weights, weight)
+  const lexical = Math.max(fullLexical, titleLex * 0.94)
+  const salientStats = computeSalientOverlap(left.salient, right.salient)
+  if (
+    entities.length === 1 &&
+    notable === 0 &&
+    !models &&
+    !dates &&
+    !facets.length &&
+    lexical < 0.34 &&
+    titleLex < 0.28 &&
+    salientStats.shared < 2
+  ) {
+    return 0
+  }
   const corroborated = models > 0 || dates > 0 || (notable > 0 && (entities.length > 1 || strongFacets > 0)) ||
     (entities.length > 0 && strongFacets > 1)
   const semantic = corroborated ? Math.min(0.84,
     0.12 + notable * 0.09 + Math.min(entities.length, 3) * 0.035 + Math.min(facets.length, 3) * 0.05 +
     Math.min(models, 2) * 0.18 + Math.min(dates, 2) * 0.13,
   ) : 0
-  let score = Math.max(lexical, semantic)
+  const salientBoost =
+    salientStats.shared >= 2 && salientStats.overlapCoeff >= 0.5 && titleLex >= 0.14
+      ? Math.min(0.42, 0.18 + salientStats.jaccard * 0.35 + titleLex * 0.3)
+      : 0
+  let score = Math.max(lexical, semantic, salientBoost)
   if (left.cjk !== right.cjk && translated) {
     const leftTranslation = translated(left.headline)
     const rightTranslation = translated(right.headline)

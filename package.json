@@ -49,6 +49,7 @@
     "benchmark:r17": "node scripts/benchmark-r17.mjs",
     "verify:r17": "vitest run tests/r17-time-and-history.test.ts tests/r17-report-diff.test.ts tests/r17-front-page.test.ts tests/r17-real-corpus.test.ts tests/r16-progress.test.ts tests/r16-clustering-regression.test.ts",
     "verify:r17:quality": "vitest run --config vitest.r17-quality.config.ts",
+    "verify:r18:quality": "vitest run --config vitest.r18-quality.config.ts",
     "verify:desktop": "node scripts/verify-desktop-acceptance.mjs",
     "verify:r7": "node scripts/verify-r7-desktop.mjs",
     "verify:r9": "node scripts/verify-r9-desktop.mjs",

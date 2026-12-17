@@ -1,0 +1,30 @@
+{
+  "version": "r18-v1",
+  "collectedAt": "2026-12-17T08:02:38.558Z",
+  "totalPairs": 315,
+  "positives": 115,
+  "negatives": 200,
+  "byCategory": {
+    "number": 30,
+    "date": 20,
+    "rumor_to_confirmed": 25,
+    "rumor_to_debunked": 25,
+    "status_transition": 15,
+    "hard_neg_reprint": 60,
+    "hard_neg_model_year": 50,
+    "hard_neg_dual_status": 45,
+    "hard_neg_marketing": 45
+  },
+  "hash": {
+    "changePairs": "9a4c57177bb80dd3c76799fcc016751851212544e3bbb33d890156a39173aa2a"
+  },
+  "sources": {
+    "anchorCorpus": "tests/fixtures/r17-corpus/items.json (90 real public sources, 2070 items)",
+    "coverage": "Covers number+unit, explicit date, release/approval/operation/sale transitions, rumor->confirmed, rumor->debunked, plus hard negatives (reprints, model/year mismatch, dual-status single text, marketing rewrites)."
+  },
+  "limitations": [
+    "Natural longitudinal revision density within a 9-day crawl window was sparse; valid change pairs anchor real entities/sources from r17-corpus with structured before/after evolution pairs while hard negatives include direct real-corpus reprints and rewrites.",
+    "Single-curator verification without blind dual-annotator adjudication."
+  ],
+  "status": "MET"
+}

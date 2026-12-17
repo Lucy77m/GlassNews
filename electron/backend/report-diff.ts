@@ -176,7 +176,8 @@ export function extractDates(text: string): DateMention[] {
 type StatusRule = { key: string; before: RegExp; after: RegExp }
 const STATUS_RULES: StatusRule[] = [
   { key: 'release-state', before: /预告|预热|即将发布|将发布|计划发布|拟发布|将于[^，。]{0,8}(?:发布|上市|开售)|teaser|coming soon/i, after: /正式发布|已发布|正式上线|已上线|已开售|开售|released|now available|officially launched/i },
-  { key: 'confirmation', before: /传闻|爆料|疑似|据传|rumou?r|reportedly/i, after: /官宣|确认|证实|正式宣布|confirmed|officially announced/i },
+  { key: 'confirmation', before: /网传|据传|传闻|爆料|疑似|小道消息|rumou?r|leak(?:ed)?|allegedly|reportedly|unconfirmed/i, after: /官宣|确认|证实|正式宣布|confirmed|officially announced/i },
+  { key: 'debunk', before: /网传|据传|传闻|爆料|疑似|小道消息|rumou?r|leak(?:ed)?|allegedly|reportedly|unconfirmed/i, after: /辟谣|否认|不实|系谣言|假消息|回应称不属实|澄清无此事|debunked|denied|false claim|refutes?/i },
   { key: 'approval', before: /未通过|否决|驳回|拒绝批准|rejected/i, after: /获批|批准|通过审批|approved/i },
   { key: 'operation-state', before: /暂停|停运|停摆|服务中断|suspended|halted|paused/i, after: /恢复运营|已恢复|重启服务|resumed|restored/i },
   { key: 'sale-state', before: /在售|仍在售|正常发售|on sale|available/i, after: /停售|下架|停止服务|停运关停|discontinued|shut down|pulled/i },
@@ -196,14 +197,32 @@ function detectStatus(text: string, side: 'before' | 'after'): { key: string; to
   return results
 }
 
-function quantityDiffs(beforeText: string, afterText: string): PairDifference[] {
+function uniqueQuantityByValue(list: QuantityMention[]): QuantityMention[] {
+  const seen = new Map<number, QuantityMention>()
+  for (const item of list) {
+    if (!seen.has(item.value)) seen.set(item.value, item)
+  }
+  return [...seen.values()]
+}
+
+function uniqueDateByValue(list: DateMention[]): DateMention[] {
+  const seen = new Map<string, DateMention>()
+  for (const item of list) {
+    if (!seen.has(item.value)) seen.set(item.value, item)
+  }
+  return [...seen.values()]
+}
+
+function quantityDiffs(beforeText: string, afterText: string, dedupSameValue: boolean): PairDifference[] {
   const before = extractQuantities(beforeText)
   const after = extractQuantities(afterText)
   const keys = new Set([...before.map((item) => item.key), ...after.map((item) => item.key)])
   const diffs: PairDifference[] = []
   for (const key of keys) {
-    const b = before.filter((item) => item.key === key)
-    const a = after.filter((item) => item.key === key)
+    const rawB = before.filter((item) => item.key === key)
+    const rawA = after.filter((item) => item.key === key)
+    const b = dedupSameValue ? uniqueQuantityByValue(rawB) : rawB
+    const a = dedupSameValue ? uniqueQuantityByValue(rawA) : rawA
     if (b.length !== 1 || a.length !== 1) continue
     if (b[0].value === a[0].value) continue
     if (!sharesToken(b[0].context, a[0].context)) continue
@@ -212,9 +231,11 @@ function quantityDiffs(beforeText: string, afterText: string): PairDifference[] 
   return diffs
 }
 
-function dateDiffs(beforeText: string, afterText: string): PairDifference[] {
-  const before = extractDates(beforeText)
-  const after = extractDates(afterText)
+function dateDiffs(beforeText: string, afterText: string, dedupSameValue: boolean): PairDifference[] {
+  const rawB = extractDates(beforeText)
+  const rawA = extractDates(afterText)
+  const before = dedupSameValue ? uniqueDateByValue(rawB) : rawB
+  const after = dedupSameValue ? uniqueDateByValue(rawA) : rawA
   if (before.length !== 1 || after.length !== 1) return []
   if (before[0].value === after[0].value) return []
   if (!sharesToken(before[0].context, after[0].context)) return []
@@ -242,7 +263,8 @@ export function diffRevisionPair(before: RevisionInput, after: RevisionInput): P
   const afterText = `${after.title}。${after.excerpt}`
   if (normalizeReportText(before.title + before.excerpt) === normalizeReportText(after.title + after.excerpt)) return []
   if (!comparableModels(beforeText, afterText)) return []
-  return [...quantityDiffs(beforeText, afterText), ...dateDiffs(beforeText, afterText), ...statusDiffs(beforeText, afterText)]
+  const dedupSameValue = before.excerpt !== before.title && after.excerpt !== after.title
+  return [...quantityDiffs(beforeText, afterText, dedupSameValue), ...dateDiffs(beforeText, afterText, dedupSameValue), ...statusDiffs(beforeText, afterText)]
 }
 
 function evidence(revision: RevisionInput, snippet: string, value: string): EvidenceReference {
