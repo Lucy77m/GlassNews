@@ -1,38 +1,15 @@
-# Stage R18 · v0.1.1 本地开发态（启动施工：信息质量与溯源底座 × 风声与传闻观察室）
+# GlassNews 当前开发状态（Stage R18）
 
-当前阶段：在 Stage R17（SQLite v16）基线上推进 **Stage R18（SQLite v17）**——打穿同题聚合升级、相似转载折叠与一手出处线索、风声与传闻观察室（6 档领域 × 5 态证实状态 × 头版隔离 × 双向原句证据卡）、按需站内 RSS 嗅探与信源信噪比体检、以及 3 个零 Key 只读 MCP/CLI 工具（25 → 28 Tools，锁定 R19 创作流证据包契约）。应用版本维持 `0.1.1` 开发态，**零发布保留**（不 push / 不 tag / 不发布），`src/mobile/` 零改动，备份保持 v4。
-
-- 规格与交接：[docs/design/r18/spec-handoff.md](../docs/design/r18/spec-handoff.md) · [brief](../docs/design/r18/brief.md) · [implementation-plan](../docs/design/r18/implementation-plan.md)
-- ADR：[r18-provenance-and-rumors](../docs/adr/r18-provenance-and-rumors.md) · [r18-quality-gate](../docs/adr/r18-quality-gate.md)
-- 验收记录：[docs/design/r18/acceptance.md](../docs/design/r18/acceptance.md)（R17 基线验收见 [R17 acceptance](../docs/design/r17/acceptance.md)）
-- 术语：[GLOSSARY.md](../GLOSSARY.md)
-
-## Stage R18 波次进度
-
-| Wave | 内容 | 状态 |
-|---|---|---|
-| Phase 0 | R16/R17 干净本地提交；R18 规格/ADR/术语/现行账本落盘锁定 | 完成 |
-| W0 | `polymarket` 4MB 修复（103/103 探针）；R16/R17 产物与冻结 600 对聚合集只读 SHA-256 基线 | 进行中 |
-| W1 | 通用化聚合引擎升级 + 采集冻结 ≥300 对真实公开变化集 + `verify:r18:quality`（零作弊门禁） | 待执行 |
-| W2 | SQLite v17（`source_provenance`, `topic_rumor_state`）+ Shingle/SimHash 转载折叠与一手出处线索 + 头版覆盖去重 | 待执行 |
-| W3 | `report-diff` `debunk` 规则 + `rumor-engine` 6 档/5 态/双向证据/手动覆写 + 头版隔离 + `rumors-signals` 源包 | 待执行 |
-| W4 | 按需点击站内 RSS/Atom/JSON 嗅探（SSRF 硬防护）+ 本地 30 天信源信噪比体检 + 隐藏话题/降权源设置 | 待执行 |
-| W5 | `r18-provenance-ipc.ts` + `RumorDeskWorkspace` + `FeedDiscoveryButton` + 实时流传闻角标/开关 + 多源转载折叠 + 四语收口 | 待执行 |
-| W6 | MCP / CLI / Skill 扩展至 28 Tools / 4 Resources（`list_rumors`, `get_topic_provenance`, `get_source_quality`）+ `verify:skill-sync` | 待执行 |
-| W7 | `verify:r18` + `benchmark:r18` + 桌面 E2E + 串行实窗回归 + 隔离打包 `release/r18/` 与验收收口 | 待执行 |
-
-## R17 本地产物（保留，只读基线）
-
-| 产物 | SHA-256 |
-|---|---|
-| GlassNews-Setup-0.1.1-x64.exe | `bd30293f033f41e4ff715b5730afc8a93ae475a2234d7294403b134307e45ef2` |
-| GlassNews-Portable-0.1.1-x64.exe | `6c1a019c9a084ccc5b42ee04a64f2c069b59ff64cb21eef052585f9fa152ef82` |
-| glassnews-skill-0.1.1.zip | `fdfdd66481951d629d1f7a24ca5cbfb9a47439666897c6eb07a62d548920e283` |
-
-## R16 本地产物（保留，只读基线）
-
-| R16 本地产物 | SHA-256 |
-|---|---|
-| GlassNews-Setup-0.1.1-x64.exe | `98f81c9f063aa5b5e75f6a9728dfbbcdaa0c63ca6b09a2a774721894d02c4060` |
-| GlassNews-Portable-0.1.1-x64.exe | `a2e3efa1625170bff575ffb4ee3036a6be30e96fdeb98f0a402fee650fdc0650` |
-| glassnews-skill-0.1.1.zip | `0504b789da02f5e1fd7bf75d79da67d914531019c2c926f1af9951547fcf7fe3` |
+- **当前阶段**：Stage R18（确定性同题聚合升级、一手溯源与相似转载折叠、泛领域 6 档风声与传闻观察室、按需站内 RSS 发现与信源信噪比体检、MCP/CLI 28 Tools 证据包扩展）
+- **数据库版本**：SQLite v17（`source_provenance`、`topic_rumor_state`；备份格式保持 v4 兼容）
+- **MCP / CLI 工具面**：28 Tools（20 read / 5 write / 1 webhook / 2 ai） / 4 Resources；Agent Skill 文档已同步（`release/r18/glassnews-skill-0.1.1.zip`）
+- **已完成波次**：
+  - Phase 0（规格锁、ADR、术语表）
+  - Wave W0（`polymarket` >4MB 修复，基线 SHA-256 冻结）
+  - Wave W1（通用聚题特征升级、`debunk` 差异规则、315 对真实变化验证集与 `verify:r18:quality`）
+  - Wave W2 & W3（SQLite v17、SimHash/Shingle 转载折叠与中性溯源标签、6 领域 5 状态传闻引擎、头版隔离与变化位联动、第 5 套默认关闭源包 `rumors-signals` 107/107 实网探针全通过）
+  - Wave W4（按需 SSRF 防护站内 RSS 发现、30 天本地信源信噪比体检、4 项 R18 设置字段）
+  - Wave W5（5 个 R18 IPC、Preload/Bridge、传闻观察室 65/35 工作区、双向证据卡、转载折叠 UI、发现订阅源与信源质量面板、四语 i18n 0 硬编码）
+  - Wave W6（`list_rumors` / `get_topic_provenance` / `get_source_quality` 3 个只读 MCP/CLI 工具与 Skill 同步）
+  - Wave W7（6 份 R18 单测全通过、`benchmark:r18` 5 项指标全达标、`react-doctor` 0 errors、基线 SHA-256 零破坏；详见 `docs/design/r18/acceptance.md` 中诚实记录的待补跑串行桌面实窗与 Windows 隔离打包清单）
+- **发布状态**：仅本地 `main` 分支提交，严格零 `git push` / 零 `git tag` / 零 GitHub Release。
