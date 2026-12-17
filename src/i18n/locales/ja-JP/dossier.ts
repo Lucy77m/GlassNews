@@ -47,6 +47,7 @@ export const dossier = {
   'dossier.wechatPreviewNote': '外部<a>リンクを[n]脚注に変換済みです。そのままエディタへ貼り付けられます。',
   'dossier.renderCards': '3:4 情報カードを生成',
   'dossier.saveAllCards': 'PNGカードをすべて保存',
+  'dossier.downloadSingleCard': '単体保存',
   'dossier.cardCountLabel': '枚の 1080×1440 情報カード',
   'dossier.copyCitation': '引用をコピー',
   'dossier.saveCitation': '引用ファイルを保存',

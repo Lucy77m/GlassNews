@@ -47,6 +47,7 @@ export const dossier = {
   'dossier.wechatPreviewNote': '已自动剥离外链 <a> 标签并转为 [n] 尾注编号，可直接粘贴至微信公众号后台。',
   'dossier.renderCards': '生成 3:4 信息图卡',
   'dossier.saveAllCards': '导出全部 PNG 图卡',
+  'dossier.downloadSingleCard': '下载单张',
   'dossier.cardCountLabel': '张 1080×1440 信息图卡',
   'dossier.copyCitation': '复制引文',
   'dossier.saveCitation': '另存为引文文件',

@@ -132,6 +132,25 @@ describe('R19 Wave W2 · Zero-AI 3-platform creator briefs & 3:4 XHS info cards'
     const customHtml = buildWeChatSafeHtml(packet, '标题 [1](https://example.com) <img src=x onerror=alert(1)>')
     expect(customHtml).not.toMatch(/<a\b/i)
     expect(customHtml).not.toContain('<img')
+
+    // Rumor banner should appear exactly once (not duplicated between markdown & safeHtml)
+    const rumorNoticeMatches = wx.safeHtml.match(/风险与辟谣提示：/g) ?? []
+    expect(rumorNoticeMatches).toHaveLength(1)
+
+    // Custom section placed after `## 参考来源` must not be silently truncated
+    const tailResumeHtml = buildWeChatSafeHtml(
+      packet,
+      [
+        '# 标题',
+        '正文段落 [1]',
+        '## 参考来源与可核对出处',
+        '- [1] 旧尾注',
+        '## 附记与后续观察',
+        '保留下来的后置章节内容。',
+      ].join('\n'),
+    )
+    expect(tailResumeHtml).toContain('附记与后续观察')
+    expect(tailResumeHtml).toContain('保留下来的后置章节内容。')
   })
 
   it('builds Bilibili script (hooks, 2-col storyboard, 00:00 chapters, pinned sources) & XHS brief', () => {

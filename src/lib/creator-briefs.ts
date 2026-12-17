@@ -156,13 +156,30 @@ export function buildWeChatSafeHtml(
   }
 
   let skippingSourceTail = false
+  let emittedRumorBanner = Boolean(rumorNotice)
   for (const rawLine of lines) {
     const trimmed = rawLine.trim()
     if (/^##\s*参考来源/.test(trimmed)) {
+      closeList()
       skippingSourceTail = true
       continue
     }
-    if (skippingSourceTail) continue
+    if (skippingSourceTail) {
+      if (/^##\s+/.test(trimmed)) {
+        skippingSourceTail = false
+      } else {
+        continue
+      }
+    }
+
+    if (
+      emittedRumorBanner &&
+      trimmed.startsWith('> ') &&
+      (trimmed.slice(2).trim() === rumorNotice || trimmed.slice(2).trim().startsWith('风险与辟谣提示：'))
+    ) {
+      emittedRumorBanner = false
+      continue
+    }
 
     if (!trimmed) {
       closeList()

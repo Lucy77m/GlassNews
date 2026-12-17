@@ -23,10 +23,10 @@ import { MCP_RESOURCE_MAP, getMcpPromptDefinition, getMcpToolDefinition } from '
 import { buildTopicProvenancePacket, RUMOR_NEUTRAL_DISCLAIMER } from '../backend/provenance'
 import { listRumorTopics } from '../backend/rumor-engine'
 import { buildSourceQualityReport } from '../backend/source-quality'
-import { buildDossierPacket, listDossiers } from '../backend/dossier-store'
+import { buildDossierPacket, buildDossierPacketForTopic, listDossiers } from '../backend/dossier-store'
 import { buildCreatorBrief, buildResearchBrief } from '../../src/lib/creator-briefs'
 import { buildCitationExport } from '../../src/lib/citation-export'
-import type { CitationFormat, DossierEvidencePacket, DossierPacketSource, DossierPlatform, DossierStatus } from '../../src/contracts/dossier'
+import type { CitationFormat, DossierEvidencePacket, DossierPlatform, DossierStatus } from '../../src/contracts/dossier'
 import type { RumorDomain, RumorState } from '../../src/contracts/provenance'
 
 export type ToolErrorCode =
@@ -1222,67 +1222,7 @@ export class GlassNewsCoreService {
     }
     const packet = this.withDb((db) => {
       if (dossierId) return buildDossierPacket(db, dossierId)
-      const prov = buildTopicProvenancePacket(db, topicId)
-      if (!prov) return null
-      const nowIso = new Date(this.nowMs()).toISOString()
-      const sources: DossierPacketSource[] = prov.primaryAndTimeline.timeline.map((entry, idx) => ({
-        refIndex: idx + 1,
-        sourceId: entry.sourceId,
-        platform: entry.platform,
-        sourceLabel: entry.sourceLabel,
-        region: entry.region,
-        title: entry.title,
-        url: entry.url,
-        excerpt: '',
-        observedAt: entry.observedAt,
-        publishedAt: entry.publishedAt,
-        timeBasis: entry.timeBasis,
-        provenanceKind: entry.provenanceKind,
-        isReprint: entry.isReprint,
-        citedOutlet: entry.citedOutlet,
-        citedDomain: entry.citedDomain,
-        rumorSignal: entry.rumorSignal,
-      }))
-      const effectiveState = prov.rumorVerification.effectiveState
-      const rumorAlerts = effectiveState !== 'none'
-        ? [{
-          topicId: prov.topicId,
-          headline: prov.headline,
-          rumorDomain: prov.rumorVerification.rumorDomain,
-          effectiveState,
-          beforeEvidence: prov.rumorVerification.beforeEvidence,
-          afterEvidence: prov.rumorVerification.afterEvidence,
-          disclaimer: RUMOR_NEUTRAL_DISCLAIMER,
-        }]
-        : []
-      const hasUnverifiedOrDebunked = rumorAlerts.some((r) => r.effectiveState === 'unverified' || r.effectiveState === 'debunked')
-      const syntheticPacket: DossierEvidencePacket = {
-        dossier: {
-          id: `topic:${prov.topicId}`,
-          title: prov.headline,
-          angleNote: '',
-          targetPlatform: 'research',
-          status: 'researching',
-          tags: [],
-          draftMarkdown: '',
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        },
-        items: [],
-        sources,
-        reprintCollapsedCount: prov.primaryAndTimeline.reprintCollapsedCount,
-        timeline: sources,
-        verifiableDifferences: prov.verifiableQuotesAndContrast.verifiableDifferences,
-        multiPerspectiveQuotes: prov.verifiableQuotesAndContrast.multiPerspectiveQuotes,
-        highlights: [],
-        notes: [],
-        rumorAlerts,
-        hasUnverifiedOrDebunked,
-        drafts: [],
-        generatedAt: nowIso,
-        disclaimer: RUMOR_NEUTRAL_DISCLAIMER,
-      }
-      return syntheticPacket
+      return buildDossierPacketForTopic(db, topicId, 'research')
     }, null)
     if (!packet) {
       throw new ToolFailure('NOT_FOUND', dossierId ? `未找到选题单：${dossierId}` : `未找到议题：${topicId}`)
@@ -1382,7 +1322,11 @@ export class GlassNewsCoreService {
       } else if (name === 'xiaohongshu_cards') {
         instruction = `请基于以下 GlassNews 真实证据包撰写小红书图文与 3:4 信息图卡文案：\n- 提供 3 个备选标题、短段正文（适合移动端扫读）、话题标签与透明来源尾注。\n- 严禁夸大未证实消息；如涉及未知发布时间，仅标注观察/收录时间。${rumorRule}\n\n${briefContext}`
       } else {
-        instruction = `请作为审稿编辑，逐条核查以下 GlassNews 选题单草稿与真实证据包：\n1. 检查所有 [n] 引用编号是否在证据包来源范围内；\n2. 检查数字、金额、百分比与日期是否有对应来源支撑；\n3. 检查未知发布时间的来源是否被误写成具体发布时间；\n4. 检查未证实/已辟谣议题是否已附带显著中性风险提示。${rumorRule}\n\n${briefContext}`
+        const savedDraft = packet?.dossier.draftMarkdown?.trim()
+        const draftSection = savedDraft
+          ? `\n\n### 待核查草稿\n\n${savedDraft}`
+          : '\n\n### 待核查草稿\n\n（当前选题单尚未保存草稿正文，请先向用户索取待核查文本，或基于下方证据包指出关键核查点。）'
+        instruction = `请作为审稿编辑，逐条核查以下 GlassNews 选题单草稿与真实证据包：\n1. 检查所有 [n] 引用编号是否在证据包来源范围内；\n2. 检查数字、金额、百分比与日期是否有对应来源支撑；\n3. 检查未知发布时间的来源是否被误写成具体发布时间；\n4. 检查未证实/已辟谣议题是否已附带显著中性风险提示。${rumorRule}${draftSection}\n\n### 证据包参考\n\n${briefContext}`
       }
       return {
         ok: true,

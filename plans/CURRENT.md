@@ -13,4 +13,5 @@
   - [x] Wave W5（IPC/Preload + 65/35 选题单 UI + 全站入口 + 思源设置 + 四语 i18n）
   - [x] Wave W6（MCP 33 Tools / 5 Resources / 4 Prompts + CLI + Skill 同步）
   - [x] Wave W7（全量测试 + 压测 + 串行 R7/R9/R10/E2E + `release/r19/` 隔离打包 + 打包态与便携版双轮实窗 + 验收留证）
+  - [x] R19 全面审查修复（Phase 1–4：2 P0 + 6 P1 + 4 P2 闭环修复 + 全门禁/全量 10k/100k/1M 压测/串行实窗与 E2E/`release/r19/` 重打包与双轮实窗复验全部通过）
 - **发布状态**：仅本地 `main` 分支按波次提交，严格零 `git push` / 零 `git tag` / 零 GitHub Release。

@@ -47,6 +47,7 @@ export const dossier = {
   'dossier.wechatPreviewNote': 'External <a> links are stripped into [n] footnotes for clean WeChat editor pasting.',
   'dossier.renderCards': 'Render 3:4 Info Cards',
   'dossier.saveAllCards': 'Export All PNG Cards',
+  'dossier.downloadSingleCard': 'Download',
   'dossier.cardCountLabel': '1080×1440 info cards',
   'dossier.copyCitation': 'Copy Citations',
   'dossier.saveCitation': 'Save Citation File',

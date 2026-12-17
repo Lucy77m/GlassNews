@@ -114,6 +114,22 @@ describe('R19 Wave W4 · Zero-AI deterministic self-check & evidence-bound mock 
     expect(kinds.has('unverified_number_or_date')).toBe(true)
     expect(kinds.has('unknown_time_assertion')).toBe(true)
     expect(report.passed).toBe(false)
+
+    // observed-only & feed-fallback must also trigger unknown_time_assertion, and platform reference headings must be skipped
+    const observedPacket = makePacket()
+    observedPacket.sources[1] = {
+      ...observedPacket.sources[1],
+      timeBasis: 'observed-only' as DossierEvidencePacket['sources'][number]['timeBasis'],
+    }
+    const observedDraft = [
+      '⚠️ 风险提示：含未证实传闻。',
+      '据报道，[2] 发布于 2026-12-10 指出车企已退出联盟。',
+      '## 参考来源与可核对出处',
+      '- [1] 2026-12-17 收录：工信部发布电池回收新规，预算 777 亿元。',
+    ].join('\n')
+    const observedReport = runDossierSelfCheck(observedDraft, observedPacket)
+    expect(observedReport.issues.some((i) => i.kind === 'unknown_time_assertion')).toBe(true)
+    expect(observedReport.issues.some((i) => i.kind === 'unverified_number_or_date' && i.message.includes('777'))).toBe(false)
   })
 
   it('runs AI outline & fact-check via 100% local Mock, strips hallucinated IDs and supports abort', async () => {
@@ -202,8 +218,49 @@ describe('R19 Wave W4 · Zero-AI deterministic self-check & evidence-bound mock 
       expect(aborted.ok).toBe(false)
       expect(aborted.status).toBe('aborted')
 
+      // Unexpected throw in provider caller must finalize draft row as 'failed' (never stuck 'running')
+      const throwingCaller: StructuredProviderCaller = async () => {
+        throw new Error('ECONNRESET secret=sk-leak-999')
+      }
+      const failedRes = await runDossierAiOutline(
+        db,
+        packet,
+        'wechat',
+        { ...provider, secret: 'sk-leak-999' },
+        throwingCaller,
+      )
+      expect(failedRes.ok).toBe(false)
+      expect(failedRes.status).toBe('failed')
+      expect(failedRes.errorCode).toBe('unexpected_error')
+      expect(failedRes.errorMessage).not.toContain('sk-leak-999')
+
+      // Token budget hard cap trims oversized prompt and caps maxOutputTokens
+      let capturedPrompt = ''
+      let capturedMaxOutput = 0
+      const budgetCaller: StructuredProviderCaller = async (_in, prompt, _s, options) => {
+        capturedPrompt = prompt
+        capturedMaxOutput = options?.maxOutputTokens ?? 0
+        return {
+          ok: true,
+          text: JSON.stringify({ summary: 'ok', claims: [] }),
+          usage: { promptTokens: 500, completionTokens: 100, totalTokens: 600, estimated: false },
+        }
+      }
+      const hugeDraft = '这是一段超长调研草稿内容，用于测试硬预算截断机制。'.repeat(600)
+      const budgetRes = await runDossierAiFactCheck(
+        db,
+        packet,
+        hugeDraft,
+        { ...provider, tokenBudget: 2048 },
+        budgetCaller,
+      )
+      expect(budgetRes.ok).toBe(true)
+      expect(capturedPrompt).toContain('dossierTokenBudget 硬上限截断')
+      expect(capturedMaxOutput).toBeLessThanOrEqual(2048)
+
       const drafts = listDossierDrafts(db, created.id)
-      expect(drafts.length).toBeGreaterThanOrEqual(3)
+      expect(drafts.length).toBeGreaterThanOrEqual(5)
+      expect(drafts.some((d) => d.status === 'running')).toBe(false)
     } finally {
       db.close()
       rmSync(dir, { recursive: true, force: true })

@@ -60,17 +60,26 @@ function bounded(value: unknown, maxLen = 200): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLen) : ''
 }
 
-function resolveDossierAiProvider(): DossierAiProviderConfig | null {
+type ResolvedDossierAiProvider =
+  | { ok: true; provider: DossierAiProviderConfig }
+  | { ok: false; errorCode: 'no_provider' | 'no_api_key'; errorMessage: string }
+
+function resolveDossierAiProvider(): ResolvedDossierAiProvider {
+  const noProvider: ResolvedDossierAiProvider = {
+    ok: false,
+    errorCode: 'no_provider',
+    errorMessage: '请先在设置 → AI 模型中启用并配置 BYOK 模型服务商',
+  }
   const stored = asRecord(readStoredSettings())
   const byok = asRecord(stored.byok)
-  if (!byok || byok.enabled !== true) return null
+  if (!byok || byok.enabled !== true) return noProvider
   const slots = asRecord(byok.slots)
   const reportModel = String(slots.reportModel ?? '').trim()
   const providers = Array.isArray(byok.providers) ? byok.providers : []
   const enabledProviders = providers.filter(
     (p): p is Record<string, unknown> => Boolean(p) && typeof p === 'object' && (p as Record<string, unknown>).enabled === true,
   )
-  if (enabledProviders.length === 0) return null
+  if (enabledProviders.length === 0) return noProvider
 
   const activeProviderId = String(byok.activeProviderId ?? '').trim()
   let chosen = enabledProviders.find((p) => String(p.id ?? '') === activeProviderId) ?? enabledProviders[0]
@@ -90,7 +99,7 @@ function resolveDossierAiProvider(): DossierAiProviderConfig | null {
   const kind = String(chosen.kind ?? 'openai-compatible') as DossierAiProviderConfig['kind']
   const baseUrl = String(chosen.baseUrl ?? '').trim()
   const finalModel = model || String(chosen.defaultModel ?? chosen.model ?? '').trim()
-  if (!providerId || !baseUrl || !finalModel) return null
+  if (!providerId || !baseUrl || !finalModel) return noProvider
 
   const rawBudget = Number(byok.dossierTokenBudget)
   const tokenBudget =
@@ -99,13 +108,23 @@ function resolveDossierAiProvider(): DossierAiProviderConfig | null {
       : 12_000
 
   const secret = kind === 'ollama' ? undefined : readDecryptedCredential(providerId) ?? undefined
+  if (kind !== 'ollama' && !secret?.trim()) {
+    return {
+      ok: false,
+      errorCode: 'no_api_key',
+      errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → AI 模型中填入密钥后再重试',
+    }
+  }
   return {
-    providerId,
-    kind,
-    baseUrl,
-    model: finalModel,
-    secret,
-    tokenBudget,
+    ok: true,
+    provider: {
+      providerId,
+      kind,
+      baseUrl,
+      model: finalModel,
+      secret,
+      tokenBudget,
+    },
   }
 }
 
@@ -126,11 +145,12 @@ function resolveVaultConfig(): VaultExportConfig {
   }
 }
 
-function resolveSiyuanSettings(): { baseUrl: string; notebookId: string; basePath: string } {
+function resolveSiyuanSettings(): { enabled: boolean; baseUrl: string; notebookId: string; basePath: string } {
   const stored = asRecord(readStoredSettings())
   const vault = asRecord(stored.vault)
   const siyuan = asRecord(vault.siyuan)
   return {
+    enabled: siyuan.enabled === true,
     baseUrl: String(siyuan.baseUrl ?? '').trim() || DEFAULT_SIYUAN_BASE_URL,
     notebookId: String(siyuan.notebookId ?? '').trim(),
     basePath: String(siyuan.basePath ?? '').trim() || '/GlassNews/Dossiers',
@@ -230,7 +250,7 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
       excerpt: bounded(rec.excerpt, 1000),
       userNote: bounded(rec.userNote, 1000),
     }
-    if (!id || !input.entityId) return null
+    if (!id || (itemKind !== 'note' && !input.entityId)) return null
     return addDossierItem(database(), id, input)
   })
 
@@ -274,19 +294,19 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
     if (!packet) {
       return { ok: false, status: 'failed', errorCode: 'not_found', errorMessage: '选题单不存在' }
     }
-    const provider = resolveDossierAiProvider()
-    if (!provider) {
+    const resolved = resolveDossierAiProvider()
+    if (!resolved.ok) {
       return {
         ok: false,
         status: 'failed',
-        errorCode: 'no_provider',
-        errorMessage: '请先在设置 → AI 模型中启用并配置 BYOK 模型服务商',
+        errorCode: resolved.errorCode,
+        errorMessage: resolved.errorMessage,
       }
     }
     const platform = PLATFORMS.includes(platformRaw as DossierPlatform)
       ? (platformRaw as DossierPlatform)
       : packet.dossier.targetPlatform
-    return runDossierAiOutline(database(), packet, platform, provider)
+    return runDossierAiOutline(database(), packet, platform, resolved.provider)
   })
 
   ipcMain.handle('dossier:run-ai-fact-check', async (_event, dossierId: unknown, draftMarkdownRaw: unknown) => {
@@ -295,20 +315,20 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
     if (!packet) {
       return { ok: false, status: 'failed', errorCode: 'not_found', errorMessage: '选题单不存在' }
     }
-    const provider = resolveDossierAiProvider()
-    if (!provider) {
+    const resolved = resolveDossierAiProvider()
+    if (!resolved.ok) {
       return {
         ok: false,
         status: 'failed',
-        errorCode: 'no_provider',
-        errorMessage: '请先在设置 → AI 模型中启用并配置 BYOK 模型服务商',
+        errorCode: resolved.errorCode,
+        errorMessage: resolved.errorMessage,
       }
     }
     const draftMarkdown =
       typeof draftMarkdownRaw === 'string' && draftMarkdownRaw.trim()
         ? draftMarkdownRaw
         : packet.dossier.draftMarkdown
-    return runDossierAiFactCheck(database(), packet, draftMarkdown, provider)
+    return runDossierAiFactCheck(database(), packet, draftMarkdown, resolved.provider)
   })
 
   ipcMain.handle('dossier:abort-ai', (_event, dossierId: unknown) => {
@@ -412,6 +432,9 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
   ipcMain.handle('siyuan:export-dossier', (_event, rawReq: unknown) => {
     const rec = asRecord(rawReq)
     const cfg = resolveSiyuanSettings()
+    if (!cfg.enabled) {
+      return { ok: false, errorCode: 'SIYUAN_DISABLED', error: '思源笔记导出尚未在设置中启用' }
+    }
     const dossierId = bounded(rec.dossierId, 160)
     const packet = dossierId ? buildDossierPacket(database(), dossierId) : null
     if (!packet) return { ok: false, error: '选题单不存在' }

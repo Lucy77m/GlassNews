@@ -1696,6 +1696,7 @@ export function restoreFullWorkspaceBackupPayload(
         )
         for (const dr of backup.data.dossiers.dossierDrafts) {
           if (!dr.id.trim() || !restoredDossierIds.has(dr.dossier_id)) continue
+          const safeStatus = dr.status === 'running' ? 'aborted' : dr.status
           insertDossierDraft.run(
             dr.id,
             dr.dossier_id,
@@ -1704,7 +1705,7 @@ export function restoreFullWorkspaceBackupPayload(
             dr.provider_id,
             dr.provider_kind,
             dr.model,
-            dr.status,
+            safeStatus,
             dr.token_budget,
             dr.tokens_used,
             dr.usage_estimated,

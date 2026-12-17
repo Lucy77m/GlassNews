@@ -364,10 +364,26 @@ export async function saveTextFileWithDialog(
   parentWindow?: BrowserWindow,
 ): Promise<VaultExportResult> {
   try {
-    const ext = request.extensions[0] || 'txt'
-    const rawBase = request.suggestedFilename.replace(/\.[^.]+$/, '')
+    const ext = (request.extensions[0] || 'txt').replace(/^\.+/, '')
+    const sortedExts = [...request.extensions]
+      .map((e) => e.replace(/^\.+/, '').trim())
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length)
+    let rawBase = request.suggestedFilename.trim()
+    let matchedExt = false
+    for (const candidateExt of sortedExts) {
+      const suffix = `.${candidateExt}`
+      if (rawBase.toLowerCase().endsWith(suffix.toLowerCase())) {
+        rawBase = rawBase.slice(0, -suffix.length)
+        matchedExt = true
+        break
+      }
+    }
+    if (!matchedExt) {
+      rawBase = rawBase.replace(/\.[^.]+$/, '')
+    }
     const base = sanitizeWindowsFilename(rawBase || request.title || 'glassnews-export', 'glassnews-export')
-    const defaultName = request.suggestedFilename.includes('.') ? `${base}.${ext}` : `${base}.${ext}`
+    const defaultName = `${base}.${ext}`
     const options: Electron.SaveDialogOptions = {
       title: request.title || '另存为文件',
       defaultPath: defaultName,
@@ -417,6 +433,8 @@ export async function savePngCardsToDirectoryWithDialog(
     if (!existsSync(outDir)) {
       mkdirSync(outDir, { recursive: true })
     }
+    const resolvedOutDir = resolve(outDir)
+    const dirPrefix = resolvedOutDir.endsWith(sep) ? resolvedOutDir : `${resolvedOutDir}${sep}`
     const savedFiles: string[] = []
     for (let i = 0; i < request.cards.length; i += 1) {
       const card = request.cards[i]
@@ -426,8 +444,22 @@ export async function savePngCardsToDirectoryWithDialog(
         card.filename.replace(/\.png$/i, ''),
         `card-${i + 1}`,
       )
-      const fullPath = join(outDir, `${baseName}.png`)
-      writeFileSync(fullPath, buf)
+      const fullPath = resolve(resolvedOutDir, `${baseName}.png`)
+      if (!fullPath.startsWith(dirPrefix)) {
+        throw new Error(`非法目标路径：${card.filename}`)
+      }
+      const tmpPath = `${fullPath}.tmp-${process.pid}-${Date.now()}-${i}`
+      try {
+        writeFileSync(tmpPath, buf)
+        renameSync(tmpPath, fullPath)
+      } catch (writeErr) {
+        try {
+          if (existsSync(tmpPath)) rmSync(tmpPath, { force: true })
+        } catch {
+          // ignore cleanup failure
+        }
+        throw writeErr
+      }
       savedFiles.push(fullPath)
     }
     return {

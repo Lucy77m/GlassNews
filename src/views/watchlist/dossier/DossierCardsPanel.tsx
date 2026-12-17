@@ -31,6 +31,16 @@ export function DossierCardsPanel({
     setCards(renderAllXhsCards(packet, paperTheme))
   }, [packet, paperTheme])
 
+  const handleDownloadSingle = (card: RenderedXhsCard) => {
+    const link = document.createElement('a')
+    link.href = card.dataUrl
+    link.download = card.filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    onToast?.(`${t('dossier.savedSuccess')} (${card.filename})`)
+  }
+
   const handleSaveAll = async () => {
     const bridge = getDossierBridge()
     if (!bridge || cards.length === 0 || saving) return
@@ -84,11 +94,23 @@ export function DossierCardsPanel({
               alt={card.title}
               className="aspect-[3/4] w-full object-cover"
             />
-            <div className="flex items-center justify-between px-2.5 py-1.5 text-xs text-[var(--ink-muted)]">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-[var(--ink-muted)]">
               <span className="truncate">{card.filename}</span>
-              <span>
-                {card.index}/{card.total}
-              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span>
+                  {card.index}/{card.total}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadSingle(card)}
+                  title={t('dossier.downloadSingleCard')}
+                  aria-label={`${t('dossier.downloadSingleCard')} ${card.filename}`}
+                  className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] px-1.5 py-0.5 text-xs text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--ink)]"
+                >
+                  <Download className="h-3 w-3" />
+                  <span>{t('dossier.downloadSingleCard')}</span>
+                </button>
+              </div>
             </div>
           </div>
         ))}

@@ -53,10 +53,13 @@ function buildEvidenceCorpus(packet: DossierEvidencePacket): string {
   return normalizeTokenForCorpus(parts.join('\n'))
 }
 
+const REFERENCE_HEADING_REGEX =
+  /^#{1,4}\s*(?:\d+\.\s*)?(?:参考来源|参考信源|引用来源|信源列表|透明来源尾注|简介\s*\/\s*置顶评论参考来源清单|References|Sources|置顶评论)/i
+
 function isReferenceSectionHeading(line: string): boolean {
   const trimmed = line.trim()
   return (
-    /^#{1,4}\s*(?:参考信源|引用来源|信源列表|References|Sources|置顶评论)/i.test(trimmed) ||
+    REFERENCE_HEADING_REGEX.test(trimmed) ||
     /^[-*]\s*\[\d+\]/.test(trimmed) ||
     /^\[\d+\]\s+\S/.test(trimmed)
   )
@@ -68,7 +71,7 @@ function isReferenceSectionHeading(line: string): boolean {
  * 1. `[n]` citation bounds against `packet.sources.length`
  * 2. Concrete numbers/percentages/dates not found in the evidence corpus
  * 3. Missing rumor/debunk notice when `packet.hasUnverifiedOrDebunked` is true
- * 4. Asserting a publication date on a source whose `timeBasis === 'unknown'` or `'observed-only'`
+ * 4. Asserting a publication date on a source whose `timeBasis` is neither `'source-published'` nor `'source-updated'`
  */
 export function runDossierSelfCheck(
   draftMarkdown: string,
@@ -83,7 +86,7 @@ export function runDossierSelfCheck(
   const maxRef = packet.sources.length
   const unknownTimeRefs = new Set(
     packet.sources
-      .filter((s) => s.timeBasis === 'unknown')
+      .filter((s) => s.timeBasis !== 'source-published' && s.timeBasis !== 'source-updated')
       .map((s) => s.refIndex),
   )
 
@@ -105,7 +108,7 @@ export function runDossierSelfCheck(
     }
     if (inCodeFence || !trimmed) continue
 
-    if (/^#{1,4}\s*(?:参考信源|引用来源|信源列表|References|Sources)/i.test(trimmed)) {
+    if (REFERENCE_HEADING_REGEX.test(trimmed)) {
       inReferenceSection = true
       continue
     }

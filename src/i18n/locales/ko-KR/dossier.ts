@@ -47,6 +47,7 @@ export const dossier = {
   'dossier.wechatPreviewNote': '외부 <a> 링크를 [n] 각주로 변환하여 위챗 편집기에 바로 붙여넣을 수 있습니다.',
   'dossier.renderCards': '3:4 정보 카드 생성',
   'dossier.saveAllCards': '모든 PNG 카드 저장',
+  'dossier.downloadSingleCard': '개별 저장',
   'dossier.cardCountLabel': '장의 1080×1440 정보 카드',
   'dossier.copyCitation': '인용 복사',
   'dossier.saveCitation': '인용 파일 저장',

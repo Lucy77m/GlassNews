@@ -1,6 +1,7 @@
 import {CloudCheck,Loader2,CloudOff,RotateCw,Tag,X,Plus,StickyNote} from 'lucide-react'
 import {cn} from '@/lib/utils'
 import {EditorialButton} from '@/components/common/EditorialButton'
+import {AddToDossierButton} from '@/components/dossier/AddToDossierButton'
 import {useState,useEffect} from 'react'
 import type {SavedArticleItem} from '@/contracts/workspace'
 import { useI18n } from '@/i18n/useI18n'
@@ -147,17 +148,27 @@ export function SavedArticleMetaBar({
             ))}
         </div>
 
-        {onUpdateMeta && (
-          <button
-            type="button"
-            aria-expanded={noteOpen}
-            onClick={() => setNoteOpen((prev) => !prev)}
-            className={cn('gn-filter-pill', noteOpen && 'gn-filter-pill-active')}
-          >
-            <StickyNote size={12} aria-hidden="true" />
-            <span>{item.note ? t('watchlist.remarksHaveBeenFilledIn') : t('watchlist.addNotes')}</span>
-          </button>
-        )}
+        <div className="flex items-center gap-1.5">
+          <AddToDossierButton
+            itemKind="saved"
+            entityId={item.url}
+            title={item.title}
+            url={item.url}
+            excerpt={item.excerpt}
+            compact
+          />
+          {onUpdateMeta && (
+            <button
+              type="button"
+              aria-expanded={noteOpen}
+              onClick={() => setNoteOpen((prev) => !prev)}
+              className={cn('gn-filter-pill', noteOpen && 'gn-filter-pill-active')}
+            >
+              <StickyNote size={12} aria-hidden="true" />
+              <span>{item.note ? t('watchlist.remarksHaveBeenFilledIn') : t('watchlist.addNotes')}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {noteOpen && onUpdateMeta && (

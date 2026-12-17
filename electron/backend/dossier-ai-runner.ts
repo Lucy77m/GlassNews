@@ -21,6 +21,44 @@ import {
 
 export const DOSSIER_AI_NOTICE = 'AI 辅助草稿 · 请人工复核'
 const DEFAULT_DOSSIER_TOKEN_BUDGET = 12_000
+const MIN_OUTPUT_TOKENS = 256
+const MAX_OUTPUT_TOKENS = 4096
+
+function estimatePromptTokens(text: string): number {
+  if (!text) return 0
+  // Conservative mixed CJK/ASCII estimate: ~1.5 chars per token for CJK, ~3.5 for ASCII
+  let cjk = 0
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) > 0x2e7f) cjk += 1
+  }
+  const ascii = text.length - cjk
+  return Math.ceil(cjk / 1.4 + ascii / 3.5)
+}
+
+function enforceTokenBudget(
+  prompt: string,
+  tokenBudget: number,
+): { prompt: string; maxOutputTokens: number; estimatedInputTokens: number; trimmed: boolean } {
+  const safeBudget = Math.max(1024, Math.floor(tokenBudget))
+  const reservedOutput = Math.min(MAX_OUTPUT_TOKENS, Math.max(MIN_OUTPUT_TOKENS, Math.floor(safeBudget * 0.35)))
+  const maxInputTokens = Math.max(512, safeBudget - reservedOutput)
+  const initialTokens = estimatePromptTokens(prompt)
+
+  let finalPrompt = prompt
+  let trimmed = false
+  if (initialTokens > maxInputTokens) {
+    const ratio = maxInputTokens / initialTokens
+    const targetChars = Math.max(400, Math.floor(prompt.length * ratio * 0.92))
+    const notice = '\n\n[注：输入证据已按 dossierTokenBudget 硬上限截断，请仅基于上方保留内容输出。]'
+    finalPrompt = `${prompt.slice(0, Math.max(200, targetChars - notice.length))}${notice}`
+    trimmed = true
+  }
+
+  const estimatedInputTokens = estimatePromptTokens(finalPrompt)
+  const remainingForOutput = Math.max(MIN_OUTPUT_TOKENS, safeBudget - estimatedInputTokens)
+  const maxOutputTokens = Math.min(MAX_OUTPUT_TOKENS, remainingForOutput)
+  return { prompt: finalPrompt, maxOutputTokens, estimatedInputTokens, trimmed }
+}
 const VALID_VERDICTS = new Set<FactCheckVerdict>([
   'supported',
   'conflict',
@@ -430,14 +468,15 @@ export async function runDossierAiOutline(
   })
 
   try {
-    const prompt = buildDossierOutlinePrompt(packet, platform)
+    const rawPrompt = buildDossierOutlinePrompt(packet, platform)
+    const budgeted = enforceTokenBudget(rawPrompt, tokenBudget)
     const callRes = await callProviderImpl(
       { kind: provider.kind, baseUrl: provider.baseUrl, model: provider.model },
-      prompt,
+      budgeted.prompt,
       provider.secret,
       {
         signal: controller.signal,
-        maxOutputTokens: Math.min(4096, Math.floor(tokenBudget * 0.5)),
+        maxOutputTokens: budgeted.maxOutputTokens,
       },
     )
     const durationMs = Date.now() - startedMs
@@ -517,6 +556,38 @@ export async function runDossierAiOutline(
       durationMs,
       payload: sanitized,
     }
+  } catch (err) {
+    const durationMs = Date.now() - startedMs
+    const completedAt = new Date().toISOString()
+    const aborted = controller.signal.aborted
+    const status = aborted ? 'aborted' : 'failed'
+    const errorCode = aborted ? 'aborted' : 'unexpected_error'
+    const rawMsg = err instanceof Error ? err.message : String(err)
+    const safeError = redactSecretText(rawMsg || 'AI 调用出现未预期异常', provider.secret)
+    try {
+      finalizeDraftRow(db, {
+        id: draftId,
+        status,
+        tokensUsed: 0,
+        usageEstimated: true,
+        errorCode,
+        errorMessage: safeError,
+        completedAt,
+        durationMs,
+      })
+    } catch {
+      // Ignore secondary DB write failure when recovering from error
+    }
+    return {
+      ok: false,
+      draftId,
+      status,
+      providerId: provider.providerId,
+      model: provider.model,
+      durationMs,
+      errorCode,
+      errorMessage: safeError,
+    }
   } finally {
     if (activeRuns.get(packet.dossier.id) === controller) {
       activeRuns.delete(packet.dossier.id)
@@ -553,14 +624,15 @@ export async function runDossierAiFactCheck(
   })
 
   try {
-    const prompt = buildDossierFactCheckPrompt(packet, draftMarkdown)
+    const rawPrompt = buildDossierFactCheckPrompt(packet, draftMarkdown)
+    const budgeted = enforceTokenBudget(rawPrompt, tokenBudget)
     const callRes = await callProviderImpl(
       { kind: provider.kind, baseUrl: provider.baseUrl, model: provider.model },
-      prompt,
+      budgeted.prompt,
       provider.secret,
       {
         signal: controller.signal,
-        maxOutputTokens: Math.min(4096, Math.floor(tokenBudget * 0.5)),
+        maxOutputTokens: budgeted.maxOutputTokens,
       },
     )
     const durationMs = Date.now() - startedMs
@@ -639,6 +711,38 @@ export async function runDossierAiFactCheck(
       usageEstimated: callRes.usage.estimated,
       durationMs,
       payload: sanitized,
+    }
+  } catch (err) {
+    const durationMs = Date.now() - startedMs
+    const completedAt = new Date().toISOString()
+    const aborted = controller.signal.aborted
+    const status = aborted ? 'aborted' : 'failed'
+    const errorCode = aborted ? 'aborted' : 'unexpected_error'
+    const rawMsg = err instanceof Error ? err.message : String(err)
+    const safeError = redactSecretText(rawMsg || 'AI 核查出现未预期异常', provider.secret)
+    try {
+      finalizeDraftRow(db, {
+        id: draftId,
+        status,
+        tokensUsed: 0,
+        usageEstimated: true,
+        errorCode,
+        errorMessage: safeError,
+        completedAt,
+        durationMs,
+      })
+    } catch {
+      // Ignore secondary DB write failure when recovering from error
+    }
+    return {
+      ok: false,
+      draftId,
+      status,
+      providerId: provider.providerId,
+      model: provider.model,
+      durationMs,
+      errorCode,
+      errorMessage: safeError,
     }
   } finally {
     if (activeRuns.get(packet.dossier.id) === controller) {

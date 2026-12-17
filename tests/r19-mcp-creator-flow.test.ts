@@ -101,6 +101,26 @@ describe('R19 Wave W6 · MCP 33 tools / 5 resources / 4 prompts, write-gating & 
       expect(messages).toHaveLength(1)
       expect(messages[0].content?.text).toContain('开源推理模型深度选题')
 
+      // fact_check_dossier must include saved draftMarkdown when present
+      const dbUpdate = new DatabaseSync(join(fixture.dir, 'glassnews.db'))
+      try {
+        dbUpdate
+          .prepare('UPDATE topic_dossiers SET draft_markdown = ? WHERE id = ?')
+          .run('草稿声明：该开源模型吞吐提升了 2.4 倍 [1]。', fixture.dossierId)
+      } finally {
+        dbUpdate.close()
+      }
+      const fcPrompt = await handler.handleRequest({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'prompts/get',
+        params: { name: 'fact_check_dossier', arguments: { dossierId: fixture.dossierId } },
+      })
+      const fcMessages = (fcPrompt?.result as { messages?: Array<{ content?: { text?: string } }> })?.messages ?? []
+      expect(fcMessages).toHaveLength(1)
+      expect(fcMessages[0].content?.text).toContain('### 待核查草稿')
+      expect(fcMessages[0].content?.text).toContain('该开源模型吞吐提升了 2.4 倍 [1]')
+
       const resRead = await core.readResource('glassnews://dossiers')
       expect(resRead.ok).toBe(true)
 
@@ -141,6 +161,69 @@ describe('R19 Wave W6 · MCP 33 tools / 5 resources / 4 prompts, write-gating & 
       if (!exportBlocked.ok) expect(exportBlocked.error.code).toBe('WRITE_DISABLED')
     } finally {
       fixture.cleanup()
+    }
+  })
+
+  it('delegates topicId lookup to buildDossierPacketForTopic (filters reprints and preserves excerpts/authors/angleNote)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gn-r19-mcp-topic-'))
+    const dbPath = join(dir, 'glassnews.db')
+    const db = new DatabaseSync(dbPath)
+    const nowIso = '2026-12-17T12:00:00.000Z'
+    try {
+      migrateDatabase(db)
+      db.prepare(`
+        INSERT INTO topics(id, headline, neutral_summary, tags_json, category, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, updated_at)
+        VALUES ('topic-t1', '芯片良率最新进展', '多源实测良率达到 72%，官方尚未发布季度财报', '[]', 'tech', 88, 0, '', '[]', ?)
+      `).run(nowIso)
+      db.prepare(`
+        INSERT INTO sources(id, url, platform, region, title, excerpt, published_at, captured_at, content_hash, raw_payload, sentiment, time_basis, source_label, author_handle)
+        VALUES ('src-orig', ?, 'reuters', 'global', 'Primary fab yield report', '第一手产线良率实测摘要 72%', ?, ?, 'h-orig', '{}', 'neutral', 'source-published', 'Reuters', '@reuters_tech')
+      `).run(makeUrl('reuters.com', 'tech/fab-yield'), nowIso, nowIso)
+      db.prepare(`
+        INSERT INTO sources(id, url, platform, region, title, excerpt, published_at, captured_at, content_hash, raw_payload, sentiment, time_basis, source_label)
+        VALUES ('src-reprint', ?, 'weibo', 'cn', '转发：芯片良率消息', '二手搬运内容', ?, ?, 'h-reprint', '{}', 'neutral', 'observed-only', '微博热搜')
+      `).run(makeUrl('weibo.com', 'reprint/fab-yield'), nowIso, nowIso)
+      db.prepare('INSERT INTO topic_sources(topic_id, source_id) VALUES (?, ?)').run('topic-t1', 'src-orig')
+      db.prepare('INSERT INTO topic_sources(topic_id, source_id) VALUES (?, ?)').run('topic-t1', 'src-reprint')
+      db.prepare(`
+        INSERT INTO source_provenance(source_id, shingle_sig, reprint_group_key, is_reprint, provenance_kind, rumor_signal, computed_at)
+        VALUES
+          ('src-orig', '0000000000000001', 'rg-fab', 0, 'earliest_observed', 'none', ?),
+          ('src-reprint', '0000000000000001', 'rg-fab', 1, 'syndicated_reprint', 'none', ?)
+      `).run(nowIso, nowIso)
+      db.close()
+
+      writeFileSync(join(dir, 'settings.json'), JSON.stringify({ agentApi: { allowWrites: false } }), 'utf8')
+      const core = new GlassNewsCoreService({ dataDir: dir })
+
+      const packetRes = await core.callTool('get_dossier_packet', { topicId: 'topic-t1' })
+      expect(packetRes.ok).toBe(true)
+      if (packetRes.ok) {
+        const packet = packetRes.data as {
+          dossier: { angleNote: string }
+          sources: Array<{ sourceId: string; excerpt: string; authorHandle?: string; isReprint: boolean }>
+          reprintCollapsedCount: number
+        }
+        expect(packet.dossier.angleNote).toBe('多源实测良率达到 72%，官方尚未发布季度财报')
+        expect(packet.reprintCollapsedCount).toBe(1)
+        expect(packet.sources.map((s) => s.sourceId)).toEqual(['src-orig'])
+        expect(packet.sources[0].excerpt).toContain('72%')
+        expect(packet.sources[0].authorHandle).toBe('@reuters_tech')
+      }
+
+      const briefRes = await core.callTool('build_creator_brief', {
+        topicId: 'topic-t1',
+        platform: 'wechat',
+        format: 'markdown',
+      })
+      expect(briefRes.ok).toBe(true)
+      if (briefRes.ok) {
+        const brief = briefRes.data as { content: string }
+        expect(brief.content).toContain('Primary fab yield report')
+        expect(brief.content).not.toContain('转发：芯片良率消息')
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 

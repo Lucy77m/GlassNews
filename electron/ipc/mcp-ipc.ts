@@ -271,8 +271,17 @@ function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
           ...(draftMarkdown !== undefined ? { draftMarkdown } : {}),
         }) ?? saved
       }
+      const topicLookupStmt = db.prepare('SELECT headline, neutral_summary FROM topics WHERE id = ?')
       for (const topicId of addTopicIds) {
-        addDossierItem(db, saved.id, { itemKind: 'topic', entityId: topicId, title: topicId })
+        const row = topicLookupStmt.get(topicId) as { headline?: string; neutral_summary?: string } | undefined
+        const resolvedTitle = typeof row?.headline === 'string' && row.headline.trim() ? row.headline.trim() : topicId
+        const resolvedExcerpt = typeof row?.neutral_summary === 'string' ? row.neutral_summary.trim() : ''
+        addDossierItem(db, saved.id, {
+          itemKind: 'topic',
+          entityId: topicId,
+          title: resolvedTitle,
+          excerpt: resolvedExcerpt,
+        })
       }
       return { ok: true, data: { dossier: saved, addedTopics: addTopicIds.length } }
     },
