@@ -1,4 +1,4 @@
-# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R17 现行基线）
+# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R18 现行基线）
 
 ## 1. 冷启动最小读入
 
@@ -25,7 +25,8 @@
   - R14 代码签名与分发准备（SignPath / macOS 未签名说明 / Scoop·Homebrew·Winget 模板）→ [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)
   - R14 官方 Agent Skill 与 Agent/MCP 使用规范 → [skills/glassnews-assistant/SKILL.md](skills/glassnews-assistant/SKILL.md) · [references/tools-and-cli.md](skills/glassnews-assistant/references/tools-and-cli.md)
   - R16 回访 / R17 每日头版与重要变化 → [docs/design/r16/spec-handoff.md](docs/design/r16/spec-handoff.md) · [docs/design/r17/spec-handoff.md](docs/design/r17/spec-handoff.md) · [R17 报告历史 ADR](docs/adr/r17-report-history.md) · [R17 头版 ADR](docs/adr/r17-front-page.md) · [R17 验收](docs/design/r17/acceptance.md)
-  - 术语表（要闻、报道差异、有效变化、观测/发布时间、确认版本）→ [GLOSSARY.md](GLOSSARY.md)
+  - R18 信息溯源与风声传闻观察室 → [docs/design/r18/spec-handoff.md](docs/design/r18/spec-handoff.md) · [docs/design/r18/brief.md](docs/design/r18/brief.md) · [docs/design/r18/implementation-plan.md](docs/design/r18/implementation-plan.md) · [R18 溯源与传闻 ADR](docs/adr/r18-provenance-and-rumors.md) · [R18 质量门禁 ADR](docs/adr/r18-quality-gate.md) · [R18 验收](docs/design/r18/acceptance.md)
+  - 术语表（要闻、报道差异、相似转载、一手出处线索、风声与传闻、传闻待证/已实锤/已辟谣）→ [GLOSSARY.md](GLOSSARY.md)
 
 ## 3. 项目硬红线（不可违背）
 
@@ -61,6 +62,10 @@
     - **报道版本与差异**：SQLite v16 新增 `report_revisions` 与 `report_revision_stats`（触发器维护，清理同步）；仅标题、公开导语或可信时间变化时追加版本，旧记录按未知处理、不补造历史；差异仅限数字+单位（需上下文对象与单位一致）、明确日期（单日期）、有限状态词（需共享对象词）；不同型号/年份、纯转载、标点变化、同文本双状态与语义模糊一律不自动判定；每条差异必须可回溯前后侧版本与原文句子，排除任一侧来源后立即失效、撤销后恢复。
     - **头版覆盖与诚实状态**：候选来自主进程 SQLite 完整窗口查询（不依赖渲染层前 200 条），覆盖网络模式、分类、个人主线、屏蔽词、规则与证据排除；部分失败/过期/无历史/空态/失败均如实展示并可重试；主进程桥接 `getFrontPageOverview` / `getReportDifference` 只读，沿用 `acknowledgeProgress` / `setEvidenceExclusion` 写接口；旧请求迟到不得覆盖新结果。
     - **门禁与零发布**：`pnpm verify:r17`、`pnpm benchmark:r17` 与 `e2e/r17-front-page.spec.ts` 保留；`src/mobile/` 零改动、`plans/` 顶层仅两份文件、不新增重型依赖、不调用真实付费模型、不发布不上推；独立真实新闻样本门禁、真人体验与竞品对照未完成前必须标记 `NOT_RUN`，不得宣称 30 秒目标已达成。
+15. **Stage R18 红线（信息溯源 × 转载去噪 × 风声传闻观察室 × SQLite v17 × 28 MCP Tools，继续零发布）**：
+    - **入口与头版隔离**：传闻观察室作为「实时热点」顶栏右侧独立工作区按钮「风声与传闻」切入 65/35 `RumorDeskWorkspace`，不新增一级导航与玻璃宿主；R17 头版要闻默认排除纯未证实传闻（`unverified`），仅允许 24h 内发生 `传闻→已实锤/已辟谣` 且双向原句未被排除的事件竞争「重要变化」位；35% 实时流保留条目但挂 `传闻待证` 角标并提供一键隐藏开关；观察室常驻「公开线索汇总 · 未经本应用独立核实」并支持本地手动覆写状态。
+    - **溯源诚实与按需发现**：SQLite v17 新增 `source_provenance` 与 `topic_rumor_state`（兼容 v13–v16 迁移，备份保持 v4）；多源列表默认折叠相似转载且头版/传闻佐证数扣除转载重复；仅展示中性溯源标签（`一手出处线索 / 最早观测 / 二级转述 / 相似转载`）；站内 RSS/Atom/JSON 嗅探仅按需点击触发、严禁后台静默扫描、严格执行 SSRF 防护与 2 MB / 8s 上限；新增可选源包 `rumors-signals` 默认关闭且先探针 100% 通过后锁表。
+    - **零作弊质量门禁与只读 MCP 扩展**：冻结 600 对聚合集只读且哈希锁定，严禁特化规则或放宽 97%/90% 阈值，未达标须如实交账；补齐 ≥300 对真实公开变化验证集（目标 P≥95% / R≥75%）；新增 3 个零 Key 只读 MCP/CLI 工具（`list_rumors` / `get_topic_provenance` / `get_source_quality`，共 28 Tools / 4 Resources）经硬脱敏并过 `verify:skill-sync`；所有新 IPC 通过 `electron/ipc/r18-provenance-ipc.ts` 挂载，`electron/main.ts` 严禁超 350 行。
 
 ## 4. 历史教训与防偏航守则（2026-12-14 复位复盘）
 
