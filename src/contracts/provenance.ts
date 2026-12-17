@@ -229,3 +229,11 @@ export interface SourceQualityReport {
   sources: SourceQualityMetric[]
   suggestedPrimaryDomains: SuggestedPrimaryDomain[]
 }
+
+export interface ProvenanceBridge {
+  getTopicProvenance: (topicId: string) => Promise<TopicProvenancePacket | null>
+  listRumors: (query?: RumorListQuery) => Promise<RumorListResult>
+  setRumorOverride: (input: RumorOverrideInput) => Promise<{ ok: boolean }>
+  discoverFeeds: (url: string) => Promise<FeedDiscoveryResult>
+  getSourceQuality: (days?: number) => Promise<SourceQualityReport>
+}

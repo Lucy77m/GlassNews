@@ -154,6 +154,12 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     autoWebViewOnFallback: boolean
     /** R17 实时热点头版默认：概览（五件事，默认）或直接精读。旧设置缺省按 overview 处理。 */
     frontPageDefault?: 'overview' | 'article'
+    /** R18：在实时信息流中隐藏未证实传闻（默认 false，标徽仍可见）。 */
+    hideUnverifiedRumorsInWire?: boolean
+    /** R18：在来源比较中自动折叠转载稿（默认 true）。 */
+    collapseSyndicatedReprints?: boolean
+    /** R18：用户一键“不再显示类似”隐藏的事件 ID 列表（本地可恢复）。 */
+    hiddenTopicIds?: string[]
   }
   translation: {
     engineMigrationVersion?: number
@@ -201,6 +207,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     enabledSourcePacks?: Partial<Record<SourcePackId, boolean>>
     /** 源包内被用户单独禁用的源 ID（adapter id 或 pack feed id）。 */
     disabledPackSources?: string[]
+    /** R18：用户手动降权的高转载/低质信息源 key 列表（本地可恢复）。 */
+    downweightedSources?: string[]
     clusterSensitivity: 'conservative' | 'balanced' | 'sensitive'
   }
   shortcuts: {

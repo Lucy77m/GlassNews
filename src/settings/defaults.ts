@@ -770,6 +770,17 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         ['overview', 'article'] as const,
         DEFAULT_SETTINGS.reading.frontPageDefault ?? 'overview',
       ),
+      hideUnverifiedRumorsInWire:
+        typeof reading.hideUnverifiedRumorsInWire === 'boolean'
+          ? reading.hideUnverifiedRumorsInWire
+          : false,
+      collapseSyndicatedReprints:
+        typeof reading.collapseSyndicatedReprints === 'boolean'
+          ? reading.collapseSyndicatedReprints
+          : true,
+      hiddenTopicIds: Array.isArray(reading.hiddenTopicIds)
+        ? Array.from(new Set(reading.hiddenTopicIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim()))).slice(0, 500)
+        : [],
     },
     translation: {
       engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,
@@ -861,6 +872,9 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       sourceProxyModes: sanitizeSourceProxyModes(sources.sourceProxyModes),
       enabledSourcePacks,
       disabledPackSources,
+      downweightedSources: Array.isArray(sources.downweightedSources)
+        ? Array.from(new Set(sources.downweightedSources.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim()))).slice(0, 200)
+        : [],
       clusterSensitivity: pickOne(
         sources.clusterSensitivity,
         ['conservative', 'balanced', 'sensitive'] as const,
