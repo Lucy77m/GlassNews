@@ -23,6 +23,7 @@ export interface VaultExportConfig {
   articlesDir: string
   briefingsDir: string
   topicsDir: string
+  dossiersDir?: string
   conflictPolicy: VaultConflictPolicy
   includeBodyInExport?: boolean
   includeTranslationInExport?: boolean
@@ -192,6 +193,8 @@ function resolveKindSubdir(kind: VaultExportKind, vault: VaultExportConfig): str
       return vault.briefingsDir || 'Briefings'
     case 'topic':
       return vault.topicsDir || 'Topics'
+    case 'dossier':
+      return vault.dossiersDir || 'Dossiers'
     case 'highlights':
       return 'Highlights'
     default:
@@ -346,6 +349,97 @@ export async function saveMarkdownWithDialog(
     return {
       ok: false,
       error: error instanceof Error ? error.message : '保存 Markdown 文件失败',
+    }
+  }
+}
+
+export async function saveTextFileWithDialog(
+  request: {
+    title: string
+    content: string
+    suggestedFilename: string
+    filterName: string
+    extensions: string[]
+  },
+  parentWindow?: BrowserWindow,
+): Promise<VaultExportResult> {
+  try {
+    const ext = request.extensions[0] || 'txt'
+    const rawBase = request.suggestedFilename.replace(/\.[^.]+$/, '')
+    const base = sanitizeWindowsFilename(rawBase || request.title || 'glassnews-export', 'glassnews-export')
+    const defaultName = request.suggestedFilename.includes('.') ? `${base}.${ext}` : `${base}.${ext}`
+    const options: Electron.SaveDialogOptions = {
+      title: request.title || '另存为文件',
+      defaultPath: defaultName,
+      filters: [{ name: request.filterName || 'Text', extensions: request.extensions }],
+    }
+    const result = parentWindow
+      ? await dialog.showSaveDialog(parentWindow, options)
+      : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) {
+      return { ok: false, canceled: true }
+    }
+    writeFileAtomically(result.filePath, request.content)
+    return {
+      ok: true,
+      filePath: result.filePath,
+      action: 'saved-as',
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : '保存文件失败',
+    }
+  }
+}
+
+export async function savePngCardsToDirectoryWithDialog(
+  request: {
+    folderHint: string
+    cards: Array<{ filename: string; dataUrl: string }>
+  },
+  parentWindow?: BrowserWindow,
+): Promise<{ ok: boolean; canceled?: boolean; directory?: string; savedCount?: number; files?: string[]; error?: string }> {
+  try {
+    const options: Electron.OpenDialogOptions = {
+      title: '选择保存信息图卡的目录',
+      properties: ['openDirectory', 'createDirectory'],
+    }
+    const result = parentWindow
+      ? await dialog.showOpenDialog(parentWindow, options)
+      : await dialog.showOpenDialog(options)
+    if (result.canceled || result.filePaths.length === 0) {
+      return { ok: false, canceled: true }
+    }
+    const targetRoot = result.filePaths[0]
+    const safeFolder = sanitizeWindowsFilename(request.folderHint || 'xhs-cards', 'xhs-cards')
+    const outDir = join(targetRoot, safeFolder)
+    if (!existsSync(outDir)) {
+      mkdirSync(outDir, { recursive: true })
+    }
+    const savedFiles: string[] = []
+    for (let i = 0; i < request.cards.length; i += 1) {
+      const card = request.cards[i]
+      const base64 = card.dataUrl.replace(/^data:image\/png;base64,/, '')
+      const buf = Buffer.from(base64, 'base64')
+      const baseName = sanitizeWindowsFilename(
+        card.filename.replace(/\.png$/i, ''),
+        `card-${i + 1}`,
+      )
+      const fullPath = join(outDir, `${baseName}.png`)
+      writeFileSync(fullPath, buf)
+      savedFiles.push(fullPath)
+    }
+    return {
+      ok: true,
+      directory: outDir,
+      savedCount: savedFiles.length,
+      files: savedFiles,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : '保存信息图卡失败',
     }
   }
 }

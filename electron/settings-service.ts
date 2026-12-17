@@ -9,9 +9,55 @@ import { validateWebhookEndpointUrl } from './backend/webhook-url'
 import type { WebhookSecretPayload } from '../src/contracts/automation'
 
 export const WEBHOOK_SECRET_PREFIX = 'webhook-secret:'
+export const SIYUAN_TOKEN_KEY = 'siyuan-api-token'
 
 function isProtectedVaultKey(providerId: string): boolean {
-  return providerId === 'local-agent-token' || providerId.startsWith(WEBHOOK_SECRET_PREFIX)
+  return (
+    providerId === 'local-agent-token' ||
+    providerId === SIYUAN_TOKEN_KEY ||
+    providerId.startsWith(WEBHOOK_SECRET_PREFIX)
+  )
+}
+
+export function readSiyuanToken(): string | null {
+  return readDecryptedCredential(SIYUAN_TOKEN_KEY)
+}
+
+export function saveSiyuanToken(
+  rawToken: string,
+): { ok: true; masked: string } | { ok: false; error: string } {
+  const clean = String(rawToken ?? '').trim()
+  if (!clean) {
+    return { ok: false, error: '请输入有效的思源笔记 API Token' }
+  }
+  if (!hasSecureStorage()) {
+    return {
+      ok: false,
+      error: process.platform === 'linux'
+        ? '请先启用并解锁系统密钥环（Secret Service 或 KWallet），再保存思源 Token。'
+        : '当前系统暂不支持钥匙串加密存储',
+    }
+  }
+  const vault = readVault()
+  if (!vault) {
+    return { ok: false, error: '无法解锁已有密钥库，请检查系统钥匙串后重试。原文件未修改。' }
+  }
+  const masked = maskApiKey(clean)
+  vault.entries[SIYUAN_TOKEN_KEY] = {
+    secret: clean,
+    masked,
+    updatedAt: new Date().toISOString(),
+  }
+  try {
+    writeVault(vault)
+  } catch {
+    return { ok: false, error: '思源 Token 加密或写入失败，请检查系统钥匙串和数据目录。' }
+  }
+  return { ok: true, masked }
+}
+
+export function deleteSiyuanToken(): { ok: boolean } {
+  return deleteCredential(SIYUAN_TOKEN_KEY)
 }
 
 export function maskWebhookUrl(rawUrl: string): string {

@@ -1,5 +1,11 @@
 const SECRET_KEY_PATTERN = /secret|apikey|api_key|token|authorization|cookie|password|passwd|credential|githubpat|github_pat|(^|[^a-z])pat($|[^a-z])/i
-const SAFE_METRIC_KEYS = new Set(['tokenBudget', 'tokensUsed', 'usageEstimated', 'hasSecretConfigured'])
+const SAFE_METRIC_KEYS = new Set([
+  'tokenBudget',
+  'tokensUsed',
+  'usageEstimated',
+  'hasSecretConfigured',
+  'hasTokenConfigured',
+])
 
 const WEBHOOK_URL_PATTERNS: RegExp[] = [
   /https?:\/\/open\.(?:feishu|larksuite)\.(?:cn|com)\/open-apis\/bot\/v2\/hook\/[A-Za-z0-9-]+/gi,
@@ -20,6 +26,8 @@ export function redactSensitiveText(input: string): string {
   }
   out = out.replace(/\bwebhook-secret:[A-Za-z0-9_-]+\b/gi, 'webhook-secret:••••')
   out = out.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer ••••')
+  out = out.replace(/Authorization\s*:\s*Token\s+[A-Za-z0-9._~+/=-]+/gi, 'Authorization: Token ••••')
+  out = out.replace(/\bsiyuan-api-token\b/gi, '••••')
   out = out.replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{10,}\b/gi, '••••')
   out = out.replace(/\bgithub_pat_[A-Za-z0-9_]{10,}\b/gi, '••••')
   out = out.replace(/\b(?:sk|pk|rk|ak|gsk|xai|api|key)[-_][A-Za-z0-9_-]{6,}\b/gi, '••••')

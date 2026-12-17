@@ -85,7 +85,7 @@ export interface OfflineMediaStats {
   pinnedArticleCount: number
 }
 
-export type VaultExportKind = 'article' | 'briefing' | 'highlights' | 'topic'
+export type VaultExportKind = 'article' | 'briefing' | 'highlights' | 'topic' | 'dossier'
 export type VaultConflictPolicy = 'update-owned' | 'suffix'
 
 export interface VaultExportRequest {
