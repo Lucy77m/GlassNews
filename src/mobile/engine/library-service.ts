@@ -1,0 +1,161 @@
+import { hashUrl, normalizeArticleUrl } from '@/core'
+import type {
+  MobileArticleCacheRow,
+  MobileBookmarkRow,
+  MobileRepository,
+  MobileSourceRow,
+  MobileTopicRow,
+  MobileTopicTrackingRow,
+} from '@/mobile/storage'
+
+export interface ToggleBookmarkInput {
+  itemKey: string
+  url: string
+  title: string
+  platform: string
+  topicId?: string | null
+  excerpt?: string
+}
+
+export interface MobileSearchResults {
+  topics: MobileTopicRow[]
+  sources: MobileSourceRow[]
+  articles: MobileArticleCacheRow[]
+}
+
+export async function toggleBookmark(
+  repo: MobileRepository,
+  input: ToggleBookmarkInput,
+): Promise<{ bookmarked: boolean }> {
+  const existing = (await repo.listBookmarks()).find((b) => b.item_key === input.itemKey)
+  const nowIso = new Date().toISOString()
+  if (existing) {
+    const deviceId = await repo.getOrCreateDeviceId()
+    await repo.deleteBookmark(input.itemKey)
+    await repo.recordTombstone({
+      entity_kind: 'bookmark',
+      entity_id: input.itemKey,
+      deleted_at: nowIso,
+      device_id: deviceId,
+    })
+    return { bookmarked: false }
+  }
+
+  const normalizedUrl = normalizeArticleUrl(input.url)
+  const row: MobileBookmarkRow = {
+    item_key: input.itemKey,
+    url: input.url,
+    normalized_url: normalizedUrl,
+    title: input.title,
+    platform: input.platform,
+    topic_id: input.topicId ?? null,
+    excerpt: input.excerpt ?? '',
+    created_at: nowIso,
+    updated_at: nowIso,
+  }
+  await repo.upsertBookmark(row)
+  await repo.clearTombstone('bookmark', input.itemKey)
+  return { bookmarked: true }
+}
+
+export async function toggleTopicTracking(
+  repo: MobileRepository,
+  topicId: string,
+  headline: string,
+): Promise<{ tracked: boolean }> {
+  const existing = (await repo.listTopicTrackings()).find((t) => t.topic_id === topicId)
+  const nowIso = new Date().toISOString()
+  if (existing) {
+    const deviceId = await repo.getOrCreateDeviceId()
+    await repo.deleteTopicTracking(topicId)
+    await repo.recordTombstone({
+      entity_kind: 'tracking',
+      entity_id: topicId,
+      deleted_at: nowIso,
+      device_id: deviceId,
+    })
+    return { tracked: false }
+  }
+
+  const row: MobileTopicTrackingRow = {
+    topic_id: topicId,
+    headline,
+    status: 'tracking',
+    pinned: 0,
+    updated_at: nowIso,
+  }
+  await repo.upsertTopicTracking(row)
+  await repo.clearTombstone('tracking', topicId)
+  return { tracked: true }
+}
+
+export async function toggleTopicPin(
+  repo: MobileRepository,
+  topicId: string,
+): Promise<{ pinned: boolean }> {
+  const existing = (await repo.listTopicTrackings()).find((t) => t.topic_id === topicId)
+  if (!existing) return { pinned: false }
+  const nextPinned = existing.pinned === 1 ? 0 : 1
+  await repo.upsertTopicTracking({
+    ...existing,
+    pinned: nextPinned,
+    updated_at: new Date().toISOString(),
+  })
+  return { pinned: nextPinned === 1 }
+}
+
+export async function markItemRead(repo: MobileRepository, itemKey: string): Promise<void> {
+  await repo.markRead(itemKey, new Date().toISOString())
+  await repo.clearTombstone('read_item', itemKey)
+}
+
+export async function unmarkItemRead(repo: MobileRepository, itemKey: string): Promise<void> {
+  const deviceId = await repo.getOrCreateDeviceId()
+  await repo.unmarkRead(itemKey)
+  await repo.recordTombstone({
+    entity_kind: 'read_item',
+    entity_id: itemKey,
+    deleted_at: new Date().toISOString(),
+    device_id: deviceId,
+  })
+}
+
+export async function toggleOfflinePin(repo: MobileRepository, url: string): Promise<{ pinned: boolean }> {
+  const urlHash = hashUrl(normalizeArticleUrl(url))
+  const existing = await repo.getArticleCache(urlHash)
+  if (!existing) return { pinned: false }
+  const nextPinned = existing.pinned_offline !== 1
+  await repo.setArticlePinnedOffline(urlHash, nextPinned)
+  return { pinned: nextPinned }
+}
+
+export async function searchMobileLocal(
+  repo: MobileRepository,
+  rawQuery: string,
+  limit = 30,
+): Promise<MobileSearchResults> {
+  const query = rawQuery.trim().toLowerCase()
+  if (!query) {
+    return { topics: [], sources: [], articles: [] }
+  }
+
+  const [allTopics, allSources, allArticles] = await Promise.all([
+    repo.listTopics(),
+    repo.listSources(),
+    repo.listArticleCache(),
+  ])
+
+  const topics = allTopics
+    .filter((t) => `${t.headline} ${t.neutral_summary}`.toLowerCase().includes(query))
+    .slice(0, limit)
+
+  const sources = allSources
+    .filter((s) => `${s.title} ${s.excerpt} ${s.source_label}`.toLowerCase().includes(query))
+    .slice(0, limit)
+
+  const articles = allArticles
+    .filter((a) => `${a.title} ${a.plain_text} ${a.excerpt}`.toLowerCase().includes(query))
+    .slice(0, limit)
+
+  return { topics, sources, articles }
+}
