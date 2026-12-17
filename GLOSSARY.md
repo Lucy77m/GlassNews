@@ -29,3 +29,9 @@
 - 公众号安全 HTML。零外部脚本、零 `<a>` 外链的微信后台粘贴友好内联样式 HTML，正文引用自动转为上标 `[n]` 并在文末列出参考来源，严禁在应用 React DOM 中用 `dangerouslySetInnerHTML` 渲染。
 - 零 AI 确定性自检。无需任何大模型即可本地执行的草稿核查，检查引用标号越界、未在证据包中出现的数字/日期、涉及未证实或已辟谣传闻未附提示以及对未知时间来源断言发布日期的风险。
 - 思源回环直推。默认关闭的可选本地导出能力，仅允许连接本机回环地址（`127.0.0.1` / `localhost` / `[::1]`）的思源笔记内核，Token 独立经 `safeStorage` 存 `credentials.enc`。
+- 多标签精读舱（Reader Tab Deck）。在实时热点与平台与频道精读区提供的多标签容器（上限 6 个），支持中键/`Ctrl+Click` 新标签打开、`Ctrl+W` 关闭与切换时同步单实例原貌网页视图 URL。
+- 大报语音听读（Broadsheet Audio）。停靠于主工作区底部的极简纸面播控条，支持系统语音、本地 OpenAI 兼容 TTS、云端 OpenAI 兼容 TTS 与显式开启的 Edge 在线语音，可听读正文、头版五件事与今日晨报，跨视图不中断。
+- 本地情报副驾驶（Local Intelligence Copilot）。默认零 AI 零 Key 的本地证据合成问答，聚合本地搜索索引、报道版本差异、溯源与传闻状态及划词摘录；可选按需切换 BYOK/Ollama 证据绑定追问，受硬 Token 预算与引用白名单约束。
+- 信源覆盖盲点条（Coverage Blindspot Strip）。基于去重转载后的独立信源，以零 AI 确定性规则评估一手/官方、国内主流、中文社交、科技开发、海外媒体五维覆盖并给出中性缺口提示的界面条带。
+- 网页监测源（Web Watch Source）。声明式无脚本网页列表监测源：由可视化点选推导 CSS Selector，主进程静态解析 HTML 并剥离脚本/表单/内联事件，严守 SSRF 护栏与 R17 时间诚实，不执行目标网页 JS、不读取原貌网页会话 Cookie。
+- 主题搜索源（Search Watch Feed）。按关键词追踪公开新闻的第三数据源；内置 Bing News RSS、Google News RSS 与自定义 RSS 模板三个零 Key 提供方，并可显式开启 Tavily / Brave / 自定义搜索 API 等 BYOK 提供方，Key 仅存 `safeStorage` 且受单日配额硬上限约束。
