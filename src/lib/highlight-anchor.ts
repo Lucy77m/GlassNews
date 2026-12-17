@@ -23,6 +23,8 @@ export interface AnnotatedSegment {
   findMatch?: boolean
   findActive?: boolean
   findMatchIndex?: number
+  /** R20：纯视觉 Spotlight 关心词轻标层，不改变划词高亮偏移。 */
+  spotlight?: boolean
 }
 
 export interface ArticleFindMatch {
@@ -112,6 +114,7 @@ export function buildAnnotatedSegments(
   text: string,
   highlights: ArticleHighlight[],
   findSpans: FindMatchSpan[] = [],
+  spotlightSpans: Array<{ start: number; end: number }> = [],
 ): AnnotatedSegment[] {
   if (!text) return []
 
@@ -124,8 +127,11 @@ export function buildAnnotatedSegments(
   const validFindSpans = findSpans.filter(
     (span) => span.start >= 0 && span.end > span.start && span.end <= text.length,
   )
+  const validSpotlightSpans = Array.isArray(spotlightSpans)
+    ? spotlightSpans.filter((span) => span.start >= 0 && span.end > span.start && span.end <= text.length)
+    : []
 
-  if (resolvedHighlights.length === 0 && validFindSpans.length === 0) {
+  if (resolvedHighlights.length === 0 && validFindSpans.length === 0 && validSpotlightSpans.length === 0) {
     return [{ text, start: 0, end: text.length }]
   }
 
@@ -135,6 +141,10 @@ export function buildAnnotatedSegments(
     points.add(item.range.end)
   }
   for (const span of validFindSpans) {
+    points.add(span.start)
+    points.add(span.end)
+  }
+  for (const span of validSpotlightSpans) {
     points.add(span.start)
     points.add(span.end)
   }
@@ -164,6 +174,8 @@ export function buildAnnotatedSegments(
       }
     }
 
+    const matchedSpotlight = validSpotlightSpans.some((span) => span.start <= start && span.end >= end)
+
     segments.push({
       text: text.slice(start, end),
       start,
@@ -172,6 +184,7 @@ export function buildAnnotatedSegments(
       findMatch: Boolean(matchedFind),
       findActive: Boolean(matchedFind?.active),
       findMatchIndex: matchedFind?.matchIndex,
+      ...(matchedSpotlight ? { spotlight: true } : {}),
     })
   }
 
