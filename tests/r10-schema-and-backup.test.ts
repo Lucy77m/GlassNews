@@ -81,11 +81,11 @@ describe('R10 Wave 0 · SQLite v12 推演持久层', () => {
     }
   })
 
-  it('creates swarm tables with indexes and reports schema version 16', () => {
+  it('creates swarm tables with indexes and reports schema version 17', () => {
     const { dir, db } = setupUserData('glassnews-r10-schema-')
     dirs.push(dir)
     expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({
-      value: '16',
+      value: '17',
     })
     const tables = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -124,7 +124,7 @@ describe('R10 Wave 0 · SQLite v12 推演持久层', () => {
       has_swarm: 1,
     })
     const stats = getStorageStats()
-    expect(stats.schemaVersion).toBe(16)
+    expect(stats.schemaVersion).toBe(17)
     expect(stats.counts.swarmRuns).toBe(1)
     expect(stats.counts.swarmInterviews).toBe(0)
     db.close()

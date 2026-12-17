@@ -69,14 +69,20 @@ test('R18 rumor desk filters, evidence quotes, manual override persistence and r
       }
 
       // Open Rumor Desk from Pulse topbar button
-      await page.getByRole('button', { name: '风声与传闻', exact: true }).click()
-      await expect(page.getByText('公开线索汇总 · 未经本应用独立核实')).toBeVisible({ timeout: 15000 })
+      await page.getByTestId('open-rumor-desk-btn').click()
+      await expect(page.getByTestId('rumor-desk-workspace')).toBeVisible({ timeout: 15000 })
       await expect(page.getByText('R18 芯片出货传闻已获官方辟谣').first()).toBeVisible({ timeout: 15000 })
 
-      // Select the rumor item and verify bidirectional evidence quotes
+      // Select the rumor item and verify neutral disclaimer + bidirectional evidence quotes
       await page.getByText('R18 芯片出货传闻已获官方辟谣').first().click()
+      await expect(page.getByText('以下状态依据公开报道文本自动整理，仅供信息核对参考，不构成官方事实裁决。')).toBeVisible({ timeout: 10000 })
       await expect(page.getByText('网传某芯片厂下月起暂停出货').first()).toBeVisible({ timeout: 10000 })
       await expect(page.getByText('官方辟谣：芯片停产消息不实，回应称不属实').first()).toBeVisible({ timeout: 10000 })
+
+      // Manual override persistence check
+      const workspace = page.getByTestId('rumor-desk-workspace')
+      await workspace.getByRole('button', { name: '存在争议', exact: true }).last().click()
+      await expect(page.getByText('已手动标注')).toBeVisible({ timeout: 10000 })
 
       // Return to Pulse and confirm smooth close
       const backBtn = page.getByRole('button', { name: /返回|关闭/ }).first()

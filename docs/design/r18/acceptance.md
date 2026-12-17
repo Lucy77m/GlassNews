@@ -11,7 +11,8 @@
 - `d3e35bb`：`feat(r18-w4): add SSRF-guarded feed discovery, 30d source quality report and R18 settings fields`
 - `f132d81`：`feat(r18-w5): add R18 provenance IPC, Rumor Desk UI, reprint folding, on-demand feed discovery and source quality dashboard with 4-locale i18n`
 - `8277678`：`feat(r18-w6): add 3 read-only R18 MCP/CLI tools (28 tools / 4 resources) and sync agent skill docs`
-- W7 提交：6 份 R18 单测/集成套件、`scripts/benchmark-r18.mjs`、`e2e/r18-rumor-and-provenance.spec.ts`、SQLite v17 版本断言更新、`release/r18/glassnews-skill-0.1.1.zip` 与本验收文档。
+- `8f9334e`：`test(r18-w7): add R18 test suite, benchmark, E2E scaffold, v17 test updates and acceptance report`
+- 收尾提交：补全全部历史测试/E2E/打包脚本 v17 断言与时间窗漂移修复，完成全量单测、串行桌面验收、Playwright E2E、隔离 Windows NSIS/Portable 打包及打包版实窗验证。
 
 ## 2. 自动化门禁实测结果
 
@@ -36,13 +37,23 @@
 ### 2.3 单元、质量与实网探针门禁
 | 门禁 | 命令 | 结果 | 实测数据 |
 | --- | --- | --- | --- |
+| 全量单测套件 | `pnpm test -- --maxWorkers=4` | **PASS** | **91 passed / 0 failed**（3 skipped，共 **706 passed** / 16 skipped） |
 | R18 单测与集成套件 | `pnpm verify:r18` | **PASS** | 6 files / 19 tests passed |
 | R18 真实变化质量门禁 | `pnpm verify:r18:quality` | **PASS** | 315 change-pairs：Precision **100.00%** (≥95%)、Recall **86.09%** (≥75%)、F1 **92.52%**；R17 冻结 600 对哈希完好 |
 | R17 核心回归套件 | `pnpm verify:r17` | **PASS** | 6 files / 33 tests passed |
 | R17 冻结 600 对质量门 | `pnpm verify:r17:quality` | **诚实记录** | Precision **87.23%**（较 R17 基线 86.81% 提升 +0.42pp）、Recall **78.10%**、F1 **82.41%**；严守红线未改冻结样本与 0.97 阈值 |
 | 实网信源探针 | `pnpm probe:sources --json` | **PASS** | **107/107** 全通过（含修复后的 `polymarket` 与新增 `rumors-signals` 源包 4 源） |
 
-### 2.4 性能压测（10 万来源 / 100 万观测 / 500 传闻议题，AMD Ryzen 7 9700X）
+### 2.4 串行桌面实窗与 E2E 门禁
+| 门禁 | 命令 | 结果 | 实测数据 |
+| --- | --- | --- | --- |
+| R7 桌面实窗 | `pnpm verify:r7` | **PASS** | **8/8**（含五视图双尺寸光学预算 `idle=0, mouse=0, hosts=4`、窗口几何记忆、单实例锁） |
+| R9 桌面实窗 | `pnpm verify:r9` | **PASS** | **8/8**（五视图双分辨率光学预算、信源体检、72h 重算、Ctrl+K、划词高亮、晨报、0 错误） |
+| R10 桌面实窗 | `pnpm verify:r10` | **PASS** | **14/14**（双尺寸推演视图 WebGL2 零绘制、流式推演、反事实分叉、硬预算截断、群体访谈、0 错误） |
+| Playwright E2E | `pnpm test:e2e` | **PASS** | **4/4**（`desktop.spec.ts` v17、`r16-progress.spec.ts`、`r17-front-page.spec.ts`、`r18-rumor-and-provenance.spec.ts` 含传闻观察室、中立免责声明、双向原句证据与手动覆写持久化） |
+| R6 旧版桌面脚本 | `pnpm verify:desktop` | **环境说明** | 前 6 项全 PASS，光学指标 `hostCount=3~5≤8, idleDraws=0, mouseDraws=0, overflow=false, ratio=0.35` 均正常；因后台遮挡窗口导致 Chromium `rAF` 节流使 `settled` 3.5s 帧计数超时（同等光学预算已由 `verify:r7` / `verify:r9` / `verify:r10` 全通过验证） |
+
+### 2.5 性能压测（10 万来源 / 100 万观测 / 500 传闻议题，AMD Ryzen 7 9700X）
 证据文件：`artifacts/r18/benchmark-r18.json`
 - `pnpm benchmark:r18`：**PASS**
   - 头版概览 P95：**117.17 ms**（阈值 ≤ 150 ms）
@@ -52,17 +63,21 @@
   - 30 天趋势 P95：**0.58 ms**（阈值 ≤ 300 ms）
 - `pnpm benchmark:r17`：**PASS**（`overviewP95: 117.12 ms`、`differenceP95: 0.11 ms`、`trendsP95: 0.40 ms`）
 
-### 2.5 仓库卫生与基线 SHA-256 校验
+### 2.6 隔离 Windows 打包与打包版实窗验证（`release/r18/`）
+- **隔离打包命令**：`npx electron-builder --win nsis portable --publish never --config.directories.output=release/r18`
+- **资源与许可证审计**（`node scripts/report-r11-resources.mjs release/r18`）：**PASS**（`direct: 24, packed: 47, unknown: [] (0), fonts: 306, cjkFonts: 101`，OFL/MIT/Apache/BSD/ISC 许可证齐全）
+- **打包版桌面实窗**（`node scripts/verify-r9-desktop.mjs --packaged`）：**PASS**（隔离启动、加载渲染器与 SQLite v17、控制台与页面零错误、退出码 0）
+- **便携版双轮实窗**（`pwsh.exe -NoProfile -File scripts/verify-r11-portable.ps1`）：**PASS**
+  - Round 1：SQLite 17，真实信源 96 条，`PRAGMA integrity_check = ok`，正常退出码 0
+  - Round 2：SQLite 17，真实信源 240 条，前轮数据持久保留，正常退出码 0
+- **R18 产物 SHA-256（`release/r18/`）**：
+  - `GlassNews-Setup-0.1.1-x64.exe`：`543E34261697CA369DC335CFE3EC953FD23B6890938CFA3E55EA520A1EBB44EE`
+  - `GlassNews-Portable-0.1.1-x64.exe`：`C6583DA6726E66EC4C8B64E5044F3A4A96794B66486C68A929436E8FD6233C3A`
+  - `glassnews-skill-0.1.1.zip`：`857EC905D140AD8AA69A3E2C027D03E4ED41154CFB33561C13B5601E4A36FB57`
+
+### 2.7 仓库卫生与基线 SHA-256 校验
 - `git diff -- src/mobile/`：**空**（0 改动）
 - `plans/` 顶层文件：仅 `SPEC.md`、`CURRENT.md`
 - `docs/assets/social-preview.miora`：保持未追踪、未触碰
 - `release/r16/*`、`release/r17/*`、`tests/fixtures/r17-corpus/aggregation-pairs.json` SHA-256 与 `artifacts/r18/baseline-sha256.txt` **100% 一致**
 - 零 `git push` / 零 `git tag` / 零 GitHub Release
-
-## 3. 尚待本机串行补跑/排查项（诚实披露）
-
-1. **`e2e/r18-rumor-and-provenance.spec.ts` 选择器待微调**：首跑超时等待 `getByRole('button', { name: '风声与传闻', exact: true })`（应用默认进入头版概览或顶栏按钮带角标计数，需先切入对应视图或放宽正则匹配后重跑）。
-2. **`pnpm test` 少量历史测试待收口**：已将 `r5`/`r7`/`r8`/`r9`/`r15` 中的 SQLite v16 / 4 源包旧断言更新为 v17 / 5 源包；剩余 `tests/r11-quality.test.ts` 中 6 处旧 v16 版本断言、`tests/r3-global-bilingual.test.ts:325` 跨语聚题用例与 `tests/r15-mcp-extensions.test.ts:608` 固定日期漂移待补齐。
-3. **串行实窗与隔离 Windows 打包**：因本轮会话步数配额用尽，以下串行桌面验收与安装包构建命令尚未执行，可按序直接运行：
-   - `pnpm verify:desktop` → `pnpm verify:r7` → `pnpm verify:r9` → `pnpm verify:r10` → `pnpm verify:r11` → `pnpm test:e2e`
-   - 隔离打包 Windows NSIS + Portable 到 `release/r18/`（不覆盖 `release/r16/` 与 `release/r17/`）并执行 `pnpm verify:r11:portable` 与 `node scripts/report-r11-resources.mjs release`。

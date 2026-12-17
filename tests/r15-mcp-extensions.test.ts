@@ -588,6 +588,8 @@ describe('R15 CLI · timeline / burst / rules / packs / webhooks / push', () => 
   })
 
   it('serves the new read tools offline through CLI and gates push by default', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
     const fixture = createV14Fixture(baseSettings())
     try {
       const run = async (args: string[]) => {
@@ -613,7 +615,7 @@ describe('R15 CLI · timeline / burst / rules / packs / webhooks / push', () => 
 
       const packs = await run(['packs', '--format', 'json', '--data-dir', fixture.dir])
       expect(packs.code).toBe(0)
-      expect(JSON.parse(packs.stdout).data.count).toBe(4)
+      expect(JSON.parse(packs.stdout).data.count).toBe(5)
 
       const webhooks = await run(['webhooks', '--format', 'json', '--data-dir', fixture.dir])
       expect(webhooks.code).toBe(0)
@@ -634,6 +636,7 @@ describe('R15 CLI · timeline / burst / rules / packs / webhooks / push', () => 
         noWebhookSettings.cleanup()
       }
     } finally {
+      vi.useRealTimers()
       fixture.cleanup()
     }
   })
