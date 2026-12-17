@@ -151,6 +151,11 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       list: () => ipcRenderer.invoke('r22:feed-groups-list'),
       assign: (input) => ipcRenderer.invoke('r22:feed-groups-assign', input),
     },
+    comments: {
+      fetchArticle: (request) => ipcRenderer.invoke('r22:comments-fetch-article', request),
+      fetchTopic: (request) => ipcRenderer.invoke('r22:comments-fetch-topic', request),
+      synthesize: (request) => ipcRenderer.invoke('r22:comments-synthesize', request),
+    },
   } satisfies R22Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
