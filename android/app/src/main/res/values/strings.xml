@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GlassNews</string>
+    <string name="title_activity_main">GlassNews</string>
+    <string name="package_name">com.glassnews.app.mobile</string>
+    <string name="custom_url_scheme">com.glassnews.app.mobile</string>
+</resources>
