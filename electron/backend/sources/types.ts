@@ -13,6 +13,8 @@ export interface RawFeedItem {
   publishedAt?: string
   /** 来源声明的更新时间（可选）。 */
   sourceUpdatedAt?: string
+  /** R22：经校验的评论源地址（可选，通常由 RSS `<wfw:commentRss>` 提供）。 */
+  commentRssUrl?: string
   sourceRank?: number
   heatRaw?: string
   engagementScore?: number

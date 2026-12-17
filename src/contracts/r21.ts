@@ -385,6 +385,8 @@ export interface DbDiagnosticsReport {
   tables: Array<{ name: string; rows: number }>
   fts: { docs: number; ftsRows: number; healthy: boolean }
   syncQueue: { outbox: number; outboxFailed: number; runningRuns: number; tombstones: number }
+  /** R22：外部评论 TTL 缓存（可再生公网缓存，不进 Backup v4）。 */
+  commentCache?: { rows: number; expired: number }
   lastVacuumAt?: string
 }
 

@@ -214,6 +214,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     dossierTokenBudget?: number
     /** R20：情报副驾驶可选 BYOK/Ollama 追问 Token 硬预算（默认 6000）。 */
     copilotTokenBudget?: number
+    /** R22：外部评论观点提炼可选 AI Token 硬预算（默认 4000）。 */
+    commentSynthesisTokenBudget?: number
     /** R21：可选语义向量重排（默认关闭，仅边界对触发）。 */
     embeddingRerank?: EmbeddingRerankSettings
   }

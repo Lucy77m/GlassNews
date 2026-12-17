@@ -121,7 +121,7 @@ export function saveSource(
   const contentHash = stableDedupe
     ? hash(`${source.platform}|${source.id}|${source.url}|${source.title}`)
     : hash(`${source.url}|${source.title}|${source.publishedAt}|${source.excerpt}`)
-  const existingColumns = 'id, title, url, source_label, culture_tags_json, excerpt, engagement_score, source_rank, heat_raw, category, is_ai_related, ai_tags_json, network_tier, published_at, time_basis, source_updated_at'
+  const existingColumns = 'id, title, url, source_label, culture_tags_json, excerpt, engagement_score, source_rank, heat_raw, category, is_ai_related, ai_tags_json, network_tier, published_at, time_basis, source_updated_at, external_item_id, comment_rss_url'
   const existing =
     (database.prepare(`SELECT ${existingColumns} FROM sources WHERE content_hash = ?`).get(contentHash) as DbRow | undefined) ??
     (database.prepare(`SELECT ${existingColumns} FROM sources WHERE id = ?`).get(source.id) as DbRow | undefined)
@@ -134,6 +134,8 @@ export function saveSource(
   const nextPublishedAt = rssPublished ?? (existing?.published_at == null ? null : String(existing.published_at))
   const nextTimeBasis = source.timeBasis ?? (existing?.time_basis == null ? 'unknown' : String(existing.time_basis))
   const nextSourceUpdatedAt = source.sourceUpdatedAt ?? (existing?.source_updated_at == null ? null : String(existing.source_updated_at))
+  const nextExternalItemId = source.externalItemId ?? (existing?.external_item_id == null ? null : String(existing.external_item_id))
+  const nextCommentRssUrl = source.commentRssUrl ?? (existing?.comment_rss_url == null ? null : String(existing.comment_rss_url))
   const nullishText = (value: unknown) => (value == null ? null : String(value))
   const nullableNumber = (value: unknown) => (value == null ? null : Number(value))
   const changed = Boolean(existing) && (
@@ -151,7 +153,9 @@ export function saveSource(
     nullishText(existing?.network_tier) !== nextNetworkTier ||
     nullishText(existing?.published_at) !== nextPublishedAt ||
     nullishText(existing?.time_basis) !== nextTimeBasis ||
-    nullishText(existing?.source_updated_at) !== nextSourceUpdatedAt
+    nullishText(existing?.source_updated_at) !== nextSourceUpdatedAt ||
+    nullishText(existing?.external_item_id) !== nextExternalItemId ||
+    nullishText(existing?.comment_rss_url) !== nextCommentRssUrl
   )
 
   const existingTopicLink = existingId
@@ -172,7 +176,7 @@ export function saveSource(
       database
         .prepare(
           `UPDATE sources
-           SET title = ?, url = ?, source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?, published_at = COALESCE(?, published_at), time_basis = ?, source_updated_at = COALESCE(?, source_updated_at)
+           SET title = ?, url = ?, source_label = ?, culture_tags_json = ?, excerpt = ?, captured_at = ?, engagement_score = ?, source_rank = ?, heat_raw = ?, category = COALESCE(?, category), is_ai_related = ?, ai_tags_json = ?, network_tier = COALESCE(?, network_tier), raw_payload = ?, published_at = COALESCE(?, published_at), time_basis = ?, source_updated_at = COALESCE(?, source_updated_at), external_item_id = COALESCE(?, external_item_id), comment_rss_url = COALESCE(?, comment_rss_url)
            WHERE id = ?`,
         )
         .run(
@@ -190,6 +194,8 @@ export function saveSource(
           rssPublished,
           nextTimeBasis,
           source.sourceUpdatedAt ?? null,
+          source.externalItemId ?? null,
+          source.commentRssUrl ?? null,
           existingId,
         )
     } else {
@@ -201,8 +207,8 @@ export function saveSource(
     database
       .prepare(
         `INSERT OR IGNORE INTO sources
-          (id, url, platform, region, detected_lang, title, excerpt, author_handle, published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload, category, is_ai_related, ai_tags_json, source_rank, heat_raw, network_tier, article_cached, source_label, culture_tags_json, first_seen_at, last_seen_at, consecutive_runs, best_rank, time_basis, source_updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (id, url, platform, region, detected_lang, title, excerpt, author_handle, published_at, captured_at, engagement_score, sentiment, content_hash, raw_payload, category, is_ai_related, ai_tags_json, source_rank, heat_raw, network_tier, article_cached, source_label, culture_tags_json, first_seen_at, last_seen_at, consecutive_runs, best_rank, time_basis, source_updated_at, external_item_id, comment_rss_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         source.id,
@@ -233,6 +239,8 @@ export function saveSource(
         source.sourceRank ?? null,
         nextTimeBasis,
         source.sourceUpdatedAt ?? null,
+        source.externalItemId ?? null,
+        source.commentRssUrl ?? null,
       )
   }
 

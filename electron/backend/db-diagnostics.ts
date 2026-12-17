@@ -76,6 +76,12 @@ export function runDbDiagnostics(
     "SELECT COUNT(*) AS n FROM local_sync_runs WHERE status = 'running'",
   )
   const tombstones = tableCount(db, 'local_sync_tombstones')
+  const commentCacheRows = tableCount(db, 'external_comment_cache')
+  const commentCacheExpiredRow = safeGet<{ n?: number }>(
+    db,
+    'SELECT COUNT(*) AS n FROM external_comment_cache WHERE expires_at <= ?',
+    new Date(generatedAt).toISOString(),
+  )
   const lastVacuumRow = safeGet<{ value?: string }>(db, "SELECT value FROM schema_meta WHERE key = 'r21:last_vacuum_at'")
 
   return {
@@ -94,6 +100,10 @@ export function runDbDiagnostics(
       outboxFailed: Number(outboxFailedRow?.n ?? 0),
       runningRuns: Number(runningRunsRow?.n ?? 0),
       tombstones,
+    },
+    commentCache: {
+      rows: commentCacheRows,
+      expired: Number(commentCacheExpiredRow?.n ?? 0),
     },
     ...(lastVacuumRow?.value ? { lastVacuumAt: String(lastVacuumRow.value) } : {}),
   }

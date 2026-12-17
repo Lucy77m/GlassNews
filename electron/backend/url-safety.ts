@@ -132,3 +132,20 @@ export function isSafePodcastAudioUrl(rawUrl: string): boolean {
     return false
   }
 }
+
+/**
+ * R22 评论源地址校验（标准 RSS `<wfw:commentRss>` / `<comments>`）：
+ * 仅允许 `http:`/`https:` 公网地址，禁止凭据、回环、私网与元数据保留地址。
+ */
+export function isSafePublicCommentRssUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(String(rawUrl ?? '').trim())
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false
+    if (parsed.username || parsed.password) return false
+    const host = stripBrackets(parsed.hostname)
+    if (!host || isLoopbackHost(host) || isAlwaysBlockedHost(host) || isPrivateOrReservedHost(host)) return false
+    return true
+  } catch {
+    return false
+  }
+}

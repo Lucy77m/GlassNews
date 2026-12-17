@@ -1,5 +1,6 @@
 import { decodeHtmlEntities } from '../../src/lib/html-entities'
 import { parseItunesDuration, validatePodcastAudio } from './podcast-audio'
+import { isSafePublicCommentRssUrl } from './url-safety'
 
 export type FeedEntry = {
   id?: string
@@ -13,6 +14,8 @@ export type FeedEntry = {
   audioUrl?: string
   audioMime?: string
   audioDurationSec?: number
+  /** R22：经公网 SSRF 校验的 `<wfw:commentRss>` / `<comments>` 评论源地址。 */
+  commentRssUrl?: string
 }
 
 function readTagAttr(attrs: string, name: string): string {
@@ -49,6 +52,16 @@ function extractEntryAudio(block: string): { audioUrl: string; audioMime: string
     if (validated) return validated
   }
   return null
+}
+
+function extractCommentRss(block: string): string | undefined {
+  const candidate = (rawTagValue(block, 'commentRss') || rawTagValue(block, 'comments')).trim()
+  if (!candidate || !isSafePublicCommentRssUrl(candidate)) return undefined
+  try {
+    return new URL(candidate).toString()
+  } catch {
+    return undefined
+  }
 }
 
 function cleanText(value: string): string {
@@ -108,6 +121,7 @@ export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: nu
     const id = tagValue(block, 'guid') || tagValue(block, 'id') || url
     if (title && (url || id)) {
       const audio = extractEntryAudio(block)
+      const commentRssUrl = extractCommentRss(block)
       entries.push({
         id,
         title,
@@ -118,6 +132,7 @@ export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: nu
         publishedAt: tagValue(block, 'pubDate') || tagValue(block, 'published') || tagValue(block, 'updated') ||
           tagValue(block, 'date') || tagValue(block, 'created'),
         ...(audio ? audio : {}),
+        ...(commentRssUrl ? { commentRssUrl } : {}),
       })
       if (entries.length >= maxEntries) break
     }

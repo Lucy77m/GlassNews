@@ -19,7 +19,8 @@ vi.mock('electron', () => ({
 }))
 
 import { migrateDatabase } from '../electron/backend/database'
-import { healInterruptedR21Jobs, migrateR21Ecosystem } from '../electron/backend/r21-schema'
+import { healInterruptedR21Jobs } from '../electron/backend/r21-schema'
+import { migrateR22Discussions } from '../electron/backend/r22-schema'
 import {
   clearAllCredentialsVault,
   deleteFeedSyncSecret,
@@ -94,7 +95,7 @@ describe('R21 Wave W1 · SQLite v20 migration, self-heal, vault isolation, redac
 
         migrateDatabase(db)
         const version = (db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value
-        expect(version, `legacy v${legacyVersion}`).toBe('20')
+        expect(version, `legacy v${legacyVersion}`).toBe('21')
         const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((r) => r.name)
         expect(tables).toEqual(expect.arrayContaining(R21_TABLES))
         const sourceColumns = (db.prepare('PRAGMA table_info(sources)').all() as Array<{ name: string }>).map((r) => r.name)
@@ -104,8 +105,8 @@ describe('R21 Wave W1 · SQLite v20 migration, self-heal, vault isolation, redac
 
         // Idempotent re-run
         migrateDatabase(db)
-        migrateR21Ecosystem(db)
-        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('20')
+        migrateR22Discussions(db)
+        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('21')
       } finally {
         db.close()
       }

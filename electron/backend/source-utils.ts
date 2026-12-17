@@ -89,6 +89,7 @@ export function sourceFromEntry(
     isAiRelated: aiMeta.isAiRelated || category === 'ai',
     aiTags: aiMeta.aiTags,
     networkTier: meta?.networkTier ?? (lang === 'zh' ? 'cn-direct' : 'global'),
+    ...(entry.commentRssUrl ? { commentRssUrl: entry.commentRssUrl } : {}),
   }
 }
 
@@ -134,6 +135,8 @@ export function sourceFromRawItem(
     sourceRank: raw.sourceRank,
     heatRaw: raw.heatRaw,
     networkTier,
+    ...(raw.externalId ? { externalItemId: raw.externalId } : {}),
+    ...(raw.commentRssUrl ? { commentRssUrl: raw.commentRssUrl } : {}),
   }
 }
 
@@ -192,6 +195,8 @@ export function sourceFromRow(row: DbRow): SourceItem {
     ...(row.audio_url ? { audioUrl: String(row.audio_url) } : {}),
     ...(row.audio_mime ? { audioMime: String(row.audio_mime) } : {}),
     ...(row.audio_duration_sec != null ? { audioDurationSec: Number(row.audio_duration_sec) } : {}),
+    ...(row.external_item_id ? { externalItemId: String(row.external_item_id) } : {}),
+    ...(row.comment_rss_url ? { commentRssUrl: String(row.comment_rss_url) } : {}),
   }
 }
 

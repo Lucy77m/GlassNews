@@ -44,6 +44,7 @@ export interface StoragePruneResult {
   deletedTextEmbeddings?: number
   deletedLocalSyncRuns?: number
   deletedLocalSyncTombstones?: number
+  deletedExternalCommentCache?: number
   freedBytes: number
   executedAt: string
 }
@@ -494,6 +495,7 @@ export function pruneExpiredData(
   let deletedTextEmbeddings = 0
   let deletedLocalSyncRuns = 0
   let deletedLocalSyncTombstones = 0
+  let deletedExternalCommentCache = 0
 
   db.exec('BEGIN')
   try {
@@ -701,6 +703,7 @@ export function pruneExpiredData(
     deletedTextEmbeddings = capStats.deletedTextEmbeddings ?? 0
     deletedLocalSyncRuns = capStats.deletedLocalSyncRuns ?? 0
     deletedLocalSyncTombstones = capStats.deletedLocalSyncTombstones ?? 0
+    deletedExternalCommentCache = capStats.deletedExternalCommentCache ?? 0
 
     db.exec('COMMIT')
   } catch (error) {
@@ -735,13 +738,14 @@ export function pruneExpiredData(
     deletedTextEmbeddings,
     deletedLocalSyncRuns,
     deletedLocalSyncTombstones,
+    deletedExternalCommentCache,
     freedBytes: Math.max(0, beforeBytes - afterBytes),
     executedAt,
   }
 }
 
 /**
- * R21 容量护栏：向量缓存 LRU ≤ 20,000、同步运行记录 ≤ 100、删除墓碑保留 90 天。
+ * R21 容量护栏：向量缓存 LRU ≤ 20,000、同步运行记录 ≤ 100、删除墓碑保留 90 天、评论缓存 TTL 与 LRU ≤ 1,500。
  * 表不存在（旧测试库）时静默跳过。
  */
 function enforceR21Caps(
@@ -751,10 +755,12 @@ function enforceR21Caps(
   deletedTextEmbeddings?: number
   deletedLocalSyncRuns?: number
   deletedLocalSyncTombstones?: number
+  deletedExternalCommentCache?: number
 } {
   let deletedTextEmbeddings = 0
   let deletedLocalSyncRuns = 0
   let deletedLocalSyncTombstones = 0
+  let deletedExternalCommentCache = 0
   try {
     const total = Number(
       (db.prepare('SELECT COUNT(*) AS cnt FROM text_embeddings_cache').get() as DbRow | undefined)?.cnt ?? 0,
@@ -799,5 +805,32 @@ function enforceR21Caps(
   } catch {
     // ignore
   }
-  return { deletedTextEmbeddings, deletedLocalSyncRuns, deletedLocalSyncTombstones }
+  try {
+    const nowIso = new Date(nowMs).toISOString()
+    deletedExternalCommentCache = Number(
+      db.prepare('DELETE FROM external_comment_cache WHERE expires_at <= ?').run(nowIso).changes,
+    )
+    const total = Number(
+      (db.prepare('SELECT COUNT(*) AS cnt FROM external_comment_cache').get() as DbRow | undefined)?.cnt ?? 0,
+    )
+    if (total > 1500) {
+      deletedExternalCommentCache += Number(
+        db
+          .prepare(
+            `DELETE FROM external_comment_cache WHERE cache_key NOT IN (
+               SELECT cache_key FROM external_comment_cache ORDER BY fetched_at DESC, cache_key DESC LIMIT 1500
+             )`,
+          )
+          .run().changes,
+      )
+    }
+  } catch {
+    // 旧测试库可能尚未创建该表
+  }
+  return {
+    deletedTextEmbeddings,
+    deletedLocalSyncRuns,
+    deletedLocalSyncTombstones,
+    deletedExternalCommentCache,
+  }
 }

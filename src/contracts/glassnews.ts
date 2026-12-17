@@ -100,6 +100,10 @@ export interface SourceItem {
   audioUrl?: string
   audioMime?: string
   audioDurationSec?: number
+  /** R22：来源平台稳定外部 ID（公开评论按需查询键，例如 B站 aid / 懂球帝 / HN item id）。 */
+  externalItemId?: string
+  /** R22：经公网 SSRF 校验的标准 RSS `<wfw:commentRss>` 评论源地址。 */
+  commentRssUrl?: string
 }
 
 export interface PlatformStance {

@@ -136,7 +136,7 @@ try {
   if (packaged) {
     expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true)
     const stats = await page.evaluate(() => window.glassNewsDesktop.storageGetStats())
-    expect(stats.schemaVersion).toBe(20)
+    expect(stats.schemaVersion).toBe(21)
     passed('打包应用加载渲染器与 SQLite v20')
   } else {
     await expect.poll(() => page.evaluate(async () =>

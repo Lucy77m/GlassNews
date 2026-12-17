@@ -410,6 +410,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     swarmTokenBudget: 16000,
     dossierTokenBudget: 6000,
     copilotTokenBudget: 6000,
+    commentSynthesisTokenBudget: 4000,
     embeddingRerank: sanitizeEmbeddingRerankSettings(undefined),
   },
   sources: {
@@ -1120,6 +1121,10 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof byok.copilotTokenBudget === 'number' && Number.isFinite(byok.copilotTokenBudget)
           ? Math.min(32000, Math.max(1000, Math.round(byok.copilotTokenBudget)))
           : DEFAULT_SETTINGS.byok.copilotTokenBudget ?? 6000,
+      commentSynthesisTokenBudget:
+        typeof byok.commentSynthesisTokenBudget === 'number' && Number.isFinite(byok.commentSynthesisTokenBudget)
+          ? Math.min(32000, Math.max(1000, Math.round(byok.commentSynthesisTokenBudget)))
+          : DEFAULT_SETTINGS.byok.commentSynthesisTokenBudget ?? 4000,
       embeddingRerank: sanitizeEmbeddingRerankSettings(byok.embeddingRerank),
     },
     sources: {
