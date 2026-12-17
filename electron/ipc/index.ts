@@ -8,6 +8,7 @@ import { registerMcpIpc } from './mcp-ipc'
 import { registerAutomationIpc } from './automation-ipc'
 import { registerFrontPageIpc } from './front-page-ipc'
 import { registerR18ProvenanceIpc } from './r18-provenance-ipc'
+import { registerR19DossierIpc } from './r19-dossier-ipc'
 import type { MainIpcContext } from './types'
 
 export function registerAllIpcHandlers(ctx: MainIpcContext): void {
@@ -20,5 +21,6 @@ export function registerAllIpcHandlers(ctx: MainIpcContext): void {
   registerAutomationIpc(ctx)
   registerFrontPageIpc(ctx)
   registerR18ProvenanceIpc(ctx)
+  registerR19DossierIpc(ctx)
   registerMcpIpc(ctx)
 }

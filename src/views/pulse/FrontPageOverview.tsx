@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import type { ReportDifference, FrontPageEntry, FrontPageOverview } from '@/contracts/front-page'
 import type { TopicCategory } from '@/contracts/glassnews'
 import type { PersonalTrack } from '@/contracts/progress'
@@ -113,6 +114,7 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <AddToDossierButton itemKind="topic" entityId={entry.topicId} title={entry.headline} compact />
           {entry.kind === 'change' && (
             <EditorialButton size="sm" variant="ghost" onClick={() => openEntry(entry)}>{t('pulse.r17.open')}</EditorialButton>
           )}

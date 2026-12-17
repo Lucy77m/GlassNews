@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
@@ -407,6 +408,14 @@ export function HighlightsMainPane({
 
           <div className="flex flex-wrap items-center gap-1.5">
             {extraActions}
+            <AddToDossierButton
+              itemKind="highlight"
+              entityId={active.id}
+              title={active.articleTitle}
+              url={active.articleUrl}
+              excerpt={active.quoteText}
+              compact
+            />
             <EditorialButton
               variant="primary"
               size="sm"

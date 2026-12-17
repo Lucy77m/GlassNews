@@ -9,6 +9,7 @@ import { MoreActions } from '@/components/common/MoreActions'
 import { resolveDistinctSummary } from '@/lib/editorial-display'
 import { TemperatureSpectrumBar } from '@/components/charts/TemperatureSpectrumBar'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import { GlassButton } from '@/components/liquid-glass'
@@ -696,6 +697,13 @@ export function PulseView({
                       >{t('modals.todaySQuickFacts2')}{unreadAlertCount > 0 ? ` (${unreadAlertCount})` : ''}
                       </EditorialButton>
                     )}
+                    <AddToDossierButton
+                      itemKind="topic"
+                      entityId={leadCluster.id}
+                      title={leadCluster.headline}
+                      excerpt={leadCluster.neutralSummary}
+                      compact
+                    />
                     <EditorialButton variant="ghost" size="sm" icon={<Eye size={13} />}
                       aria-pressed={leadStatus === 'watching'} onClick={toggleWatch}>
                       {leadStatus === 'watching' ? t('pulse.following') : t('pulse.focusOn2')}

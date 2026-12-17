@@ -38,6 +38,7 @@ import {
   HighlightsRail,
   useHighlightsWallState,
 } from './HighlightsTab'
+import { DossierWorkspace } from './dossier/DossierWorkspace'
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -47,7 +48,7 @@ const getSavedTitle = (item: SavedArticleItem) => item.title
 const getTopicKey = (item: TopicCluster) => item.id
 const getSavedKey = (item: SavedArticleItem) => item.id
 
-export type WatchTab = 'topics' | 'saved' | 'highlights'
+export type WatchTab = 'topics' | 'saved' | 'highlights' | 'dossiers'
 type TopicFilter = 'all' | 'pinned' | 'unread' | 'archived'
 type SavedFilter = 'all' | 'unread' | 'read'
 
@@ -343,6 +344,15 @@ export function WatchlistView({
       <PersonalTracks settings={settings} revision={revision} savedUrls={savedUrlSet}
         onSave={onToggleSaveArticle} webViewSuppressed={webViewSuppressed} />
     </section>
+  }
+  if (tab === 'dossiers') {
+    return (
+      <DossierWorkspace
+        settings={settings}
+        rightRailCollapsed={rightRailCollapsed}
+        onToast={onToast}
+      />
+    )
   }
   return (
     <SplitWorkspace

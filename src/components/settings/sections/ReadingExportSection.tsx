@@ -18,6 +18,7 @@ import { updateSettings } from '@/settings/store'
 import { EditorialToggle } from '../controls/EditorialToggle'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
+import { SiyuanExportSettings } from './SiyuanExportSettings'
 import { useI18n } from '@/i18n/useI18n'
 
 const TEMPLATE_TOKENS = ['{id}', '{date}', '{domain}', '{format}']
@@ -683,6 +684,7 @@ export function ReadingExportSection({ settings }: { settings: SettingsV1 }) {
               onChange={(includeTranslationInExport) => patchVault({ includeTranslationInExport })}
             />
           </SettingRow>
+          <SiyuanExportSettings settings={settings} onPatchVault={patchVault} />
         </div>
       </section>
 

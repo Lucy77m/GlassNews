@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ExternalLink, RotateCcw, ShieldAlert } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import type { RumorState, TopicRumorItem } from '@/contracts/provenance'
 import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { useI18n } from '@/i18n/useI18n'
@@ -55,11 +56,20 @@ export function RumorEvidencePanel({
             {item.headline}
           </h3>
         </div>
-        {onOpenTopic && (
-          <EditorialButton size="sm" variant="secondary" onClick={() => onOpenTopic(item.topicId)}>
-            {t('r18.rumor.openTopic')}
-          </EditorialButton>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <AddToDossierButton
+            itemKind="topic"
+            entityId={item.topicId}
+            title={item.headline}
+            excerpt={item.summary}
+            compact
+          />
+          {onOpenTopic && (
+            <EditorialButton size="sm" variant="secondary" onClick={() => onOpenTopic(item.topicId)}>
+              {t('r18.rumor.openTopic')}
+            </EditorialButton>
+          )}
+        </div>
       </div>
 
       <div className="gn-caption flex items-start gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2 text-[var(--ink-muted)]">

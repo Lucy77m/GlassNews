@@ -55,7 +55,7 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
   const [githubLanguage, setGitHubLanguage] = useState('')
   const [githubTopic, setGitHubTopic] = useState('')
   const [aiDeskTab, setAiDeskTab] = useState<AiDeskTab>('debate')
-  const [watchTab, setWatchTab] = useState<'topics' | 'saved' | 'highlights'>('topics')
+  const [watchTab, setWatchTab] = useState<'topics' | 'saved' | 'highlights' | 'dossiers'>('topics')
   const highlightsCount = useHighlightsCount()
   const [channelTarget, setChannelTarget] = useState<{
     channelKey?: string

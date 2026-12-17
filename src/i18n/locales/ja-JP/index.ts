@@ -6,6 +6,7 @@ import { github } from './github'
 import { aiDesk } from './aiDesk'
 import { settings } from './settings'
 import { modals } from './modals'
+import { dossier } from './dossier'
 import type { Messages } from '../zh-CN'
 
 export const jaJP: Messages = {
@@ -17,4 +18,5 @@ export const jaJP: Messages = {
   ...aiDesk,
   ...settings,
   ...modals,
+  ...dossier,
 }

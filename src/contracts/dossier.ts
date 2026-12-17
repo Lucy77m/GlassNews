@@ -282,3 +282,44 @@ export interface SiyuanExportResult {
   notebookId?: string
   error?: string
 }
+
+export interface DossierBridge {
+  list: (filter?: DossierListFilter) => Promise<DossierSummary[]>
+  get: (dossierId: string) => Promise<TopicDossier | null>
+  create: (input: CreateDossierInput) => Promise<TopicDossier>
+  update: (dossierId: string, patch: UpdateDossierInput) => Promise<TopicDossier | null>
+  delete: (dossierId: string) => Promise<{ ok: boolean }>
+  addItem: (dossierId: string, input: AddDossierItemInput) => Promise<DossierItem | null>
+  removeItem: (dossierId: string, itemId: string) => Promise<{ ok: boolean }>
+  reorderItems: (dossierId: string, itemIds: string[]) => Promise<{ ok: boolean }>
+  updateItemNote: (dossierId: string, itemId: string, userNote: string) => Promise<DossierItem | null>
+  getPacket: (dossierId: string) => Promise<DossierEvidencePacket | null>
+  listDrafts: (dossierId: string) => Promise<DossierDraftRecord[]>
+  runAiOutline: (dossierId: string, platform?: DossierPlatform) => Promise<DossierAiRunResult<DossierAiOutlinePayload>>
+  runAiFactCheck: (dossierId: string, draftMarkdown?: string) => Promise<DossierAiRunResult<DossierAiFactCheckPayload>>
+  abortAi: (dossierId: string) => Promise<{ ok: boolean }>
+  exportVault: (dossierId: string, customMarkdown?: string) => Promise<import('./r8').VaultExportResult>
+  saveTextFile: (req: {
+    title: string
+    content: string
+    suggestedFilename: string
+    filterName: string
+    extensions: string[]
+  }) => Promise<import('./r8').VaultExportResult>
+  savePngCards: (req: {
+    folderHint: string
+    cards: Array<{ filename: string; dataUrl: string }>
+  }) => Promise<{ ok: boolean; canceled?: boolean; directory?: string; savedCount?: number; files?: string[]; error?: string }>
+  writeRichClipboard: (payload: { html: string; text: string }) => Promise<{ ok: boolean; error?: string }>
+  siyuanSaveToken: (token: string) => Promise<{ ok: boolean; masked?: string; error?: string }>
+  siyuanDeleteToken: () => Promise<{ ok: boolean }>
+  siyuanTestConnection: (baseUrl?: string) => Promise<SiyuanTestResult>
+  siyuanListNotebooks: (baseUrl?: string) => Promise<{ ok: boolean; notebooks: SiyuanNotebook[]; error?: string }>
+  siyuanExportDossier: (req: {
+    dossierId: string
+    markdown?: string
+    baseUrl?: string
+    notebookId?: string
+    basePath?: string
+  }) => Promise<SiyuanExportResult>
+}

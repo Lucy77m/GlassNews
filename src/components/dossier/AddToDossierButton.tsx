@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from 'react'
+import { FolderPlus, Plus } from 'lucide-react'
+import type { DossierItemKind, DossierSummary } from '@/contracts/dossier'
+import { useI18n } from '@/i18n/useI18n'
+import { showToast } from '@/lib/toast-store'
+import { getDossierBridge } from '@/platform/dossier-bridge'
+import { cn } from '@/lib/utils'
+
+export interface AddToDossierButtonProps {
+  itemKind: DossierItemKind
+  entityId: string
+  title: string
+  url?: string
+  excerpt?: string
+  compact?: boolean
+  className?: string
+  onAdded?: (dossierId: string) => void
+}
+
+export function AddToDossierButton({
+  itemKind,
+  entityId,
+  title,
+  url,
+  excerpt = '',
+  compact = false,
+  className,
+  onAdded,
+}: AddToDossierButtonProps) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const [dossiers, setDossiers] = useState<DossierSummary[]>([])
+  const [newTitle, setNewTitle] = useState('')
+  const [busy, setBusy] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const bridge = getDossierBridge()
+    if (!bridge) return
+    let alive = true
+    void bridge.list({ limit: 30 }).then((rows) => {
+      if (alive) setDossiers(rows)
+    })
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    return () => {
+      alive = false
+      window.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [open])
+
+  const handleAddToExisting = async (dossierId: string, dossierTitle: string) => {
+    const bridge = getDossierBridge()
+    if (!bridge || busy) return
+    setBusy(true)
+    try {
+      const added = await bridge.addItem(dossierId, {
+        itemKind,
+        entityId,
+        title,
+        url,
+        excerpt,
+      })
+      if (added) {
+        showToast(`${t('dossier.addedToDossier')}：${dossierTitle}`)
+        onAdded?.(dossierId)
+        setOpen(false)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleQuickCreate = async () => {
+    const bridge = getDossierBridge()
+    if (!bridge || busy) return
+    const cleanTitle = newTitle.trim() || title.slice(0, 48)
+    setBusy(true)
+    try {
+      const created = await bridge.create({ title: cleanTitle, targetPlatform: 'wechat' })
+      await bridge.addItem(created.id, {
+        itemKind,
+        entityId,
+        title,
+        url,
+        excerpt,
+      })
+      showToast(`${t('dossier.addedToDossier')}：${created.title}`)
+      onAdded?.(created.id)
+      setNewTitle('')
+      setOpen(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div ref={rootRef} className={cn('relative inline-flex', className)}>
+      <button
+        type="button"
+        data-testid="add-to-dossier-btn"
+        onClick={(e) => {
+          e.stopPropagation()
+          setOpen((prev) => !prev)
+        }}
+        title={t('dossier.addToDossier')}
+        className={cn(
+          'gn-dossier-add-btn inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink-muted)] hover:text-[var(--ink)]',
+          compact ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-xs',
+        )}
+      >
+        <FolderPlus className="h-3.5 w-3.5 shrink-0" />
+        {!compact && <span>{t('dossier.addToDossier')}</span>}
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          onClick={(e) => e.stopPropagation()}
+          className="gn-dossier-popover absolute right-0 top-full z-40 mt-1.5 w-64 rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper)] p-2 shadow-lg"
+        >
+          <div className="mb-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
+            {t('dossier.addToDossier')}
+          </div>
+          {dossiers.length > 0 && (
+            <div className="mb-2 max-h-40 space-y-1 overflow-y-auto">
+              {dossiers.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleAddToExisting(d.id, d.title)}
+                  className="flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+                >
+                  <span className="truncate">{d.title}</span>
+                  <span className="ml-2 shrink-0 text-[10px] text-[var(--ink-muted)]">
+                    {d.itemCount}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-1 border-t border-[var(--hairline)] pt-2">
+            <input
+              type="text"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void handleQuickCreate()
+                }
+              }}
+              placeholder={t('dossier.createPrompt')}
+              className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleQuickCreate()}
+              className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent)] px-2 py-1 text-[11px] font-medium text-white hover:opacity-90"
+            >
+              <Plus className="h-3 w-3" />
+              <span>{t('dossier.quickCreateAndAdd')}</span>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

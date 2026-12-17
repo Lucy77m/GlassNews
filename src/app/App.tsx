@@ -143,6 +143,7 @@ function MainDesktopApp() {
             ['topics', t('common.focusOnIssues')],
             ['saved', t('common.collectArticles'), savedArticles.length],
             ['highlights', t('common.highlightExcerpt'), highlightsCount],
+            ['dossiers', t('dossier.tabLabel')],
           ]} />
       ) : view === 'ai_desk' ? (
         <ContextTabs label={t('common.aiResearchAndJudgmentOf')} value={activeAiTab} onChange={setAiDeskTab}

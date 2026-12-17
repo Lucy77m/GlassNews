@@ -6,6 +6,7 @@ import { github } from './github'
 import { aiDesk } from './aiDesk'
 import { settings } from './settings'
 import { modals } from './modals'
+import { dossier } from './dossier'
 
 export const zhCN = {
   ...common,
@@ -16,6 +17,7 @@ export const zhCN = {
   ...aiDesk,
   ...settings,
   ...modals,
+  ...dossier,
 } as const
 
 export type I18nKey = keyof typeof zhCN

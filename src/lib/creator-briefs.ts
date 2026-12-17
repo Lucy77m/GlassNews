@@ -2,7 +2,7 @@ import type {
   DossierEvidencePacket,
   DossierPacketSource,
   DossierPlatform,
-} from '@/contracts/dossier'
+} from '../contracts/dossier'
 
 export interface WeChatBriefResult {
   markdown: string

@@ -2158,5 +2158,17 @@ html[data-motion='off'] *::after {
     line-height: 1.3;
     outline: none;
   }
+
+  .gn-dossier-popover {
+    background: var(--paper);
+    border-color: var(--rule-strong, var(--hairline));
+    color: var(--ink);
+  }
+
+  .gn-dossier-code-preview {
+    background: var(--surface, var(--paper-soft));
+    border-color: var(--rule, var(--hairline));
+    color: var(--ink);
+  }
 }
 

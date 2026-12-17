@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { ProgressBridge } from '../src/contracts/progress'
 import type { FrontPageBridge } from '../src/contracts/front-page'
 import type { ProvenanceBridge } from '../src/contracts/provenance'
+import type { DossierBridge } from '../src/contracts/dossier'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
@@ -26,6 +27,34 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     discoverFeeds: (url) => ipcRenderer.invoke('backend:discover-feeds', url),
     getSourceQuality: (days) => ipcRenderer.invoke('backend:get-source-quality', days),
   } satisfies ProvenanceBridge,
+  dossier: {
+    list: (filter) => ipcRenderer.invoke('dossier:list', filter),
+    get: (dossierId) => ipcRenderer.invoke('dossier:get', dossierId),
+    create: (input) => ipcRenderer.invoke('dossier:create', input),
+    update: (dossierId, patch) => ipcRenderer.invoke('dossier:update', dossierId, patch),
+    delete: (dossierId) => ipcRenderer.invoke('dossier:delete', dossierId),
+    addItem: (dossierId, input) => ipcRenderer.invoke('dossier:add-item', dossierId, input),
+    removeItem: (dossierId, itemId) => ipcRenderer.invoke('dossier:remove-item', dossierId, itemId),
+    reorderItems: (dossierId, itemIds) => ipcRenderer.invoke('dossier:reorder-items', dossierId, itemIds),
+    updateItemNote: (dossierId, itemId, userNote) =>
+      ipcRenderer.invoke('dossier:update-item-note', dossierId, itemId, userNote),
+    getPacket: (dossierId) => ipcRenderer.invoke('dossier:get-packet', dossierId),
+    listDrafts: (dossierId) => ipcRenderer.invoke('dossier:list-drafts', dossierId),
+    runAiOutline: (dossierId, platform) => ipcRenderer.invoke('dossier:run-ai-outline', dossierId, platform),
+    runAiFactCheck: (dossierId, draftMarkdown) =>
+      ipcRenderer.invoke('dossier:run-ai-fact-check', dossierId, draftMarkdown),
+    abortAi: (dossierId) => ipcRenderer.invoke('dossier:abort-ai', dossierId),
+    exportVault: (dossierId, customMarkdown) =>
+      ipcRenderer.invoke('dossier:export-vault', dossierId, customMarkdown),
+    saveTextFile: (req) => ipcRenderer.invoke('dossier:save-text-file', req),
+    savePngCards: (req) => ipcRenderer.invoke('dossier:save-png-cards', req),
+    writeRichClipboard: (payload) => ipcRenderer.invoke('clipboard:write-rich', payload),
+    siyuanSaveToken: (token) => ipcRenderer.invoke('siyuan:save-token', token),
+    siyuanDeleteToken: () => ipcRenderer.invoke('siyuan:delete-token'),
+    siyuanTestConnection: (baseUrl) => ipcRenderer.invoke('siyuan:test-connection', baseUrl),
+    siyuanListNotebooks: (baseUrl) => ipcRenderer.invoke('siyuan:list-notebooks', baseUrl),
+    siyuanExportDossier: (req) => ipcRenderer.invoke('siyuan:export-dossier', req),
+  } satisfies DossierBridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

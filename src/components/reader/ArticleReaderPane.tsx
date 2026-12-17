@@ -16,6 +16,7 @@ import { ImageLightbox } from './ImageLightbox'
 import { ArticleBlockRenderer, ProxiedArticleImage } from './ArticleBlockList'
 import { ArticleToolbar } from './ArticleToolbar'
 import { FeedDiscoveryButton } from './FeedDiscoveryButton'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { useArticleAutoTranslation, useArticleDocument } from './hooks/useArticleDocument'
 import { useArticleHighlightsController } from './hooks/useArticleHighlightsController'
 import { useArticleReaderTools, useReaderFindShortcut } from './hooks/useArticleReaderTools'
@@ -176,7 +177,7 @@ function ArticleReaderSession({
         savedNote={savedNote}
         savedTags={savedTags}
         onToast={onToast}
-        extraActions={<>{extraActions}<FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
+        extraActions={<>{extraActions}<AddToDossierButton itemKind="saved" entityId={activeSource.url} title={activeSource.title} url={activeSource.url} excerpt={activeSource.excerpt} compact /><FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
       />
 
       {!inWebMode && !loading && doc && doc.blocks.length > 0 && (
