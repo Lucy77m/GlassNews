@@ -14,8 +14,8 @@ description: GlassNews 本地零 Key 实时热点、多源对照、干净正文�
 
 ## 铁律（任何情况下不得违反）
 
-1. **只读优先**：先使用 20 个只读工具回答；只读工具零 Key 可用，不依赖桌面窗口。
-2. **写操作必须先征得用户明确确认**：调用 `trigger_sync`、`set_read_state`、`toggle_bookmark`、`manage_rss_feed`、`update_keyword_filters` 前，必须逐项说明将修改的本地数据（同步/已读/收藏/订阅/关键词）并取得用户明确同意；不得静默批量修改，不得因用户一句模糊请求就连续执行多次写操作。
+1. **只读优先**：先使用 23 个只读工具（含选题单证据包 `list_dossiers` / `get_dossier_packet` / `build_creator_brief`）与 4 个创作 Prompts 回答；只读工具零 Key 可用，不依赖桌面窗口。
+2. **写操作必须先征得用户明确确认**：调用 `trigger_sync`、`set_read_state`、`toggle_bookmark`、`manage_rss_feed`、`update_keyword_filters`、`save_dossier`、`export_dossier_to_vault` 前，必须逐项说明将修改的本地数据（同步/已读/收藏/订阅/关键词/选题单/已绑定笔记库导出）并取得用户明确同意；`export_dossier_to_vault` 仅允许写入桌面端已绑定笔记库的 `Dossiers/` 子目录，严禁传入任意文件路径；不得静默批量修改，不得因用户一句模糊请求就连续执行多次写操作。
 3. **AI 工具必须先征得用户明确确认**：调用 `run_debate`、`run_swarm` 前必须告知用户这将触发其已配置的 BYOK 付费模型或本机 Ollama 调用（可能产生费用/耗时），获得确认后才执行；若返回 `MODEL_REQUIRED` 或 `AI_DISABLED`，只提示配置路径，不反复重试、不自行改用其他模型。
 4. **Webhook 推送必须先征得用户明确确认**：调用 `send_webhook_digest` 前，必须向用户展示目标渠道名称与将发送的标题、摘要与条目正文并取得明确同意；只能传入 `list_webhook_channels` 中已配置且启用的 `channelId` 与纯文本摘要，严禁传入、猜测或索要渠道 URL、Token、签名密钥；若返回 `WEBHOOK_DISABLED`，只提示用户在桌面端「设置 → Agent 与 MCP」开启「允许 Agent 向已配置的 Webhook 渠道推送摘要」，不得重试或改用其他渠道；遇到 `WEBHOOK_RATE_LIMITED` 应如实告知冷却时间。
 5. **不编造事实、不伪造来源**：所有现实事实论断必须回溯到工具返回的真实 `SourceItem` / 议题 / 原文链接；`run_swarm` 属模拟推演，引用时必须保留「模拟推演 · 非真实发言」标注；不得把模拟结果说成真实新闻或投资建议。
@@ -58,6 +58,11 @@ glassnews webhooks                               # Webhook 渠道元数据（掩
 glassnews rumors --domain tech-ai --limit 20     # 风声与传闻观察室（6 领域 / 5 状态）
 glassnews provenance <topicId> --format json     # 议题溯源与可核对证据包
 glassnews source-quality --days 30               # 近 30 天信源信噪比体检
+glassnews dossiers --status researching          # 选题单工作台列表
+glassnews dossier <dossierId> --format json      # 选题单真实证据包
+glassnews brief <dossierId> --platform wechat    # 零 AI 多平台创作包 / 5 种学术引文
+glassnews dossier-save --title "..."             # 经确认后创建/更新选题单（需 allowWrites）
+glassnews dossier-export <dossierId>             # 经确认后导出到已绑定笔记库（需 allowWrites）
 glassnews push --channel <id> --title "..."     # 经确认后推送摘要（需 allowWebhookPush）
 glassnews --help                                # 全部子命令与全局参数
 ```

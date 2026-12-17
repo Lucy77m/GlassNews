@@ -8,6 +8,11 @@ import { resolveStoredSwarmProvider } from '../backend/swarm-provider'
 import { runBackendDebate, runSwarm, syncBackendAll } from '../backend-service'
 import { buildSyncAllOptionsFromSettings } from '../background-sync'
 import { readDecryptedCredential, readStoredSettings, readWebhookSecret, saveCredential, writeStoredSettings } from '../settings-service'
+import { getDatabase } from '../backend/database'
+import { addDossierItem, buildDossierPacket, createDossier, getDossier, updateDossier } from '../backend/dossier-store'
+import { buildCreatorBrief, buildResearchBrief } from '../../src/lib/creator-briefs'
+import { exportMarkdownToVault, type VaultExportConfig } from '../vault-export-service'
+import type { DossierPlatform, DossierStatus } from '../../src/contracts/dossier'
 import { readStoredWorkspace, writeStoredWorkspace } from '../workspace-service'
 import { GlassNewsCoreService, type DesktopToolAction, type ToolEnvelope } from '../mcp/core-service'
 import { startLoopbackAgentServer, type LoopbackServerHandle } from '../mcp/loopback-server'
@@ -228,6 +233,103 @@ function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
       return result.ok
         ? { ok: true, data: { ...result, disclaimer: '模拟推演 · 非真实发言；不构成事实预测或投资建议。' } }
         : fail(result.errorCode ?? 'AI_FAILED', result.error ?? '趋势推演失败')
+    },
+    async save_dossier(args) {
+      const db = getDatabase()
+      const dossierId = typeof args.dossierId === 'string' ? args.dossierId.trim() : ''
+      const title = typeof args.title === 'string' ? args.title.trim() : ''
+      const angleNote = typeof args.angleNote === 'string' ? args.angleNote : undefined
+      const targetPlatform = args.targetPlatform === 'wechat' || args.targetPlatform === 'bilibili' || args.targetPlatform === 'xiaohongshu' || args.targetPlatform === 'research'
+        ? (args.targetPlatform as DossierPlatform)
+        : undefined
+      const status = args.status === 'inbox' || args.status === 'researching' || args.status === 'drafting' || args.status === 'published'
+        ? (args.status as DossierStatus)
+        : undefined
+      const tags = Array.isArray(args.tags) ? args.tags.filter((t): t is string => typeof t === 'string') : undefined
+      const draftMarkdown = typeof args.draftMarkdown === 'string' ? args.draftMarkdown : undefined
+      const addTopicIds = Array.isArray(args.addTopicIds)
+        ? args.addTopicIds.filter((t): t is string => typeof t === 'string' && Boolean(t.trim())).map((t) => t.trim())
+        : []
+
+      let saved = dossierId ? getDossier(db, dossierId) : null
+      if (dossierId && !saved) {
+        return fail('NOT_FOUND', `未找到选题单：${dossierId}`)
+      }
+      if (!saved) {
+        if (!title) return fail('INVALID_ARGUMENT', '创建新选题单时 title 必填')
+        saved = createDossier(db, { title, angleNote, targetPlatform, status, tags })
+        if (draftMarkdown !== undefined) {
+          saved = updateDossier(db, saved.id, { draftMarkdown }) ?? saved
+        }
+      } else {
+        saved = updateDossier(db, saved.id, {
+          ...(title ? { title } : {}),
+          ...(angleNote !== undefined ? { angleNote } : {}),
+          ...(targetPlatform ? { targetPlatform } : {}),
+          ...(status ? { status } : {}),
+          ...(tags ? { tags } : {}),
+          ...(draftMarkdown !== undefined ? { draftMarkdown } : {}),
+        }) ?? saved
+      }
+      for (const topicId of addTopicIds) {
+        addDossierItem(db, saved.id, { itemKind: 'topic', entityId: topicId, title: topicId })
+      }
+      return { ok: true, data: { dossier: saved, addedTopics: addTopicIds.length } }
+    },
+    async export_dossier_to_vault(args) {
+      const dossierId = typeof args.dossierId === 'string' ? args.dossierId.trim() : ''
+      if (!dossierId) return fail('INVALID_ARGUMENT', 'dossierId 必填')
+      const db = getDatabase()
+      const packet = buildDossierPacket(db, dossierId)
+      if (!packet) return fail('NOT_FOUND', `未找到选题单：${dossierId}`)
+      const stored = asRecord(readStoredSettings())
+      const storedVault = asRecord(stored.vault) as Partial<VaultExportConfig>
+      const vaultConfig: VaultExportConfig = {
+        directory: '',
+        layout: 'subfolders',
+        articlesDir: 'Articles',
+        briefingsDir: 'Briefings',
+        topicsDir: 'Topics',
+        dossiersDir: 'Dossiers',
+        conflictPolicy: 'update-owned',
+        includeBodyInExport: false,
+        includeTranslationInExport: false,
+        ...storedVault,
+      }
+      if (!vaultConfig.directory || !vaultConfig.directory.trim()) {
+        return fail('INVALID_ARGUMENT', '尚未在桌面端「设置 → 阅读与导出」绑定本地笔记库目录。')
+      }
+      const rawPlatform = typeof args.platform === 'string' ? args.platform : 'research'
+      const platform: DossierPlatform = rawPlatform === 'wechat' || rawPlatform === 'bilibili' || rawPlatform === 'xiaohongshu' || rawPlatform === 'research'
+        ? rawPlatform
+        : 'research'
+      const body = platform === 'research'
+        ? buildResearchBrief(packet)
+        : buildCreatorBrief(packet, platform, 'markdown').content
+      const frontmatter = [
+        '---',
+        `glassnews_id: "dossier:${packet.dossier.id}"`,
+        `title: "${packet.dossier.title.replace(/"/g, '\\"')}"`,
+        `status: "${packet.dossier.status}"`,
+        `target_platform: "${packet.dossier.targetPlatform}"`,
+        `updated_at: "${packet.dossier.updatedAt}"`,
+        '---',
+        '',
+      ].join('\n')
+      const exported = exportMarkdownToVault(
+        {
+          kind: 'dossier',
+          glassnewsId: `dossier:${packet.dossier.id}`,
+          title: packet.dossier.title,
+          markdown: `${frontmatter}${body}`,
+          suggestedFilename: packet.dossier.title,
+        },
+        vaultConfig,
+      )
+      if (!exported.ok) {
+        return fail('DESKTOP_ACTION_FAILED', exported.error ?? '导出选题单到本地笔记库失败')
+      }
+      return { ok: true, data: { dossierId: packet.dossier.id, platform, relativePath: exported.relativePath, action: exported.action } }
     },
   }
 }

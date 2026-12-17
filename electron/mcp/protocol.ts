@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
 import { AGENT_MCP_SERVER_NAME, AGENT_MCP_SERVER_VERSION } from '../../src/contracts/agent'
 import type { GlassNewsCoreService } from './core-service'
-import { MCP_RESOURCE_DEFINITIONS, MCP_TOOL_DEFINITIONS } from './tools-registry'
+import { MCP_PROMPT_DEFINITIONS, MCP_RESOURCE_DEFINITIONS, MCP_TOOL_DEFINITIONS } from './tools-registry'
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26'
 
@@ -27,7 +27,7 @@ export interface JsonRpcResponse {
 }
 
 export interface McpProtocolOptions {
-  core: Pick<GlassNewsCoreService, 'callTool' | 'readResource'>
+  core: Pick<GlassNewsCoreService, 'callTool' | 'readResource'> & Partial<Pick<GlassNewsCoreService, 'getPrompt'>>
   serverName?: string
   serverVersion?: string
 }
@@ -73,6 +73,7 @@ export function createMcpProtocolHandler(options: McpProtocolOptions) {
           capabilities: {
             tools: { listChanged: false },
             resources: { listChanged: false },
+            prompts: { listChanged: false },
           },
           serverInfo: { name: serverName, version: serverVersion },
           instructions: 'GlassNews 本地零 Key 新闻情报服务：只读工具无需任何 API Key；写操作与 AI 工具受桌面端设置门控并需用户确认。',
@@ -118,6 +119,28 @@ export function createMcpProtocolHandler(options: McpProtocolOptions) {
             text: JSON.stringify(envelope),
           }],
         })
+      }
+      case 'prompts/list':
+        return respond({
+          prompts: MCP_PROMPT_DEFINITIONS.map((prompt) => ({
+            name: prompt.name,
+            title: prompt.title,
+            description: prompt.description,
+            arguments: prompt.arguments,
+          })),
+        })
+      case 'prompts/get': {
+        const name = typeof params.name === 'string' ? params.name : ''
+        if (!name) return notification ? null : errorResponse(id, -32602, 'Invalid params: prompt name is required')
+        if (!options.core.getPrompt) {
+          return notification ? null : errorResponse(id, -32601, 'Prompts not supported by core service')
+        }
+        const args = params.arguments === undefined ? {} : params.arguments
+        const envelope = await options.core.getPrompt(name, args)
+        if (!envelope.ok) {
+          return notification ? null : errorResponse(id, -32602, envelope.error.message)
+        }
+        return respond(envelope.data)
       }
       case 'tools/call': {
         const name = typeof params.name === 'string' ? params.name : ''
@@ -168,7 +191,7 @@ export function parseJsonRpcLine(line: string): { ok: true; value: unknown } | {
 
 /** Stdio MCP 传输：逐行读取 JSON-RPC 请求并逐行写回响应（通知不输出）。 */
 export async function serveMcpStdio(
-  core: Pick<GlassNewsCoreService, 'callTool' | 'readResource'>,
+  core: Pick<GlassNewsCoreService, 'callTool' | 'readResource'> & Partial<Pick<GlassNewsCoreService, 'getPrompt'>>,
   streams: { input?: Readable; output?: Writable } = {},
 ): Promise<void> {
   const input = streams.input ?? process.stdin

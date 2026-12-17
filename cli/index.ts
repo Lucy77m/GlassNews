@@ -21,6 +21,7 @@ const VALUE_FLAGS = new Set([
   'format', 'data-dir', 'port', 'token', 'limit', 'category', 'hours', 'max-chars', 'to', 'language',
   'date', 'url', 'period', 'days', 'start', 'end', 'network-mode', 'keys', 'title', 'note', 'action',
   'provider', 'depth', 'window-hours', 'channel', 'summary', 'items', 'domain', 'status', 'search',
+  'dossier', 'platform', 'tags', 'angle', 'draft', 'topics', 'topic', 'brief-format',
 ])
 
 const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
@@ -46,6 +47,11 @@ const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
   glassnews rumors [--domain all|tech-ai|finance-biz|society|ent-gossip|sports|general] [--status all|unverified|confirmed|debunked|disputed|market_signal] [--hours 168] [--limit 30]
   glassnews provenance <topicId>
   glassnews source-quality [--days 30]
+  glassnews dossiers [--status all|inbox|researching|drafting|published] [--platform all|wechat|bilibili|xiaohongshu|research] [--limit 30]
+  glassnews dossier <dossierId> [--topic <topicId>]
+  glassnews brief <dossierId> [--topic <topicId>] [--platform wechat|bilibili|xiaohongshu|research] [--brief-format markdown|wechat-html|csl-json|bibtex|ris|gbt7714|apa7]
+  glassnews dossier-save [--dossier <id>] --title <text> [--platform wechat] [--topics id1,id2] （需桌面端 + allowWrites）
+  glassnews dossier-export <dossierId> [--platform research]                                    （需桌面端 + allowWrites）
   glassnews push --channel <id> --title <text> [--summary <text>] [--items '<json>'] （需 allowWebhookPush + 用户确认）
   glassnews resolve-range --period last_7_days
   glassnews sync [--network-mode cn-direct|global]        （需桌面端 + allowWrites）
@@ -234,6 +240,56 @@ export function mapCliCommand(parsed: ParsedArgs): CommandSpec | null {
           ...(flagNumber(flags, 'days') !== undefined ? { days: flagNumber(flags, 'days') } : {}),
         },
       }
+    case 'dossiers':
+      return {
+        tool: 'list_dossiers',
+        args: {
+          ...(flagString(flags, 'status') ? { status: flagString(flags, 'status') } : {}),
+          ...(flagString(flags, 'platform') ? { targetPlatform: flagString(flags, 'platform') } : {}),
+          ...(flagString(flags, 'search') ? { query: flagString(flags, 'search') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'dossier':
+      return {
+        tool: 'get_dossier_packet',
+        args: {
+          ...(first || flagString(flags, 'dossier') ? { dossierId: first ?? flagString(flags, 'dossier') } : {}),
+          ...(flagString(flags, 'topic') ? { topicId: flagString(flags, 'topic') } : {}),
+        },
+      }
+    case 'brief':
+      return {
+        tool: 'build_creator_brief',
+        args: {
+          ...(first || flagString(flags, 'dossier') ? { dossierId: first ?? flagString(flags, 'dossier') } : {}),
+          ...(flagString(flags, 'topic') ? { topicId: flagString(flags, 'topic') } : {}),
+          ...(flagString(flags, 'platform') ? { platform: flagString(flags, 'platform') } : {}),
+          ...(flagString(flags, 'brief-format') ? { format: flagString(flags, 'brief-format') } : {}),
+        },
+      }
+    case 'dossier-save':
+      return {
+        tool: 'save_dossier',
+        args: {
+          ...(flagString(flags, 'dossier') ? { dossierId: flagString(flags, 'dossier') } : {}),
+          ...(flagString(flags, 'title') ?? first ? { title: flagString(flags, 'title') ?? first } : {}),
+          ...(flagString(flags, 'angle') ? { angleNote: flagString(flags, 'angle') } : {}),
+          ...(flagString(flags, 'platform') ? { targetPlatform: flagString(flags, 'platform') } : {}),
+          ...(flagString(flags, 'status') ? { status: flagString(flags, 'status') } : {}),
+          ...(flagList(flags, 'tags') ? { tags: flagList(flags, 'tags') } : {}),
+          ...(flagString(flags, 'draft') ? { draftMarkdown: flagString(flags, 'draft') } : {}),
+          ...(flagList(flags, 'topics') ? { addTopicIds: flagList(flags, 'topics') } : {}),
+        },
+      }
+    case 'dossier-export':
+      return {
+        tool: 'export_dossier_to_vault',
+        args: {
+          dossierId: first ?? flagString(flags, 'dossier') ?? '',
+          ...(flagString(flags, 'platform') ? { platform: flagString(flags, 'platform') } : {}),
+        },
+      }
     case 'push': {
       let items: unknown[] | undefined
       const rawItems = flagString(flags, 'items')
@@ -325,7 +381,7 @@ function pickRows(data: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(data)) return data.map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
   if (data && typeof data === 'object') {
     const record = data as Record<string, unknown>
-    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix']) {
+    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'dossiers', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix']) {
       if (Array.isArray(record[key])) {
         return (record[key] as unknown[]).map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
       }

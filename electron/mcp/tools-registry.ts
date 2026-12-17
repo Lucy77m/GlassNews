@@ -22,6 +22,19 @@ export interface McpResourceDefinition {
   mimeType: string
 }
 
+export interface McpPromptArgumentDefinition {
+  name: string
+  description: string
+  required?: boolean
+}
+
+export interface McpPromptDefinition {
+  name: string
+  title: string
+  description: string
+  arguments: McpPromptArgumentDefinition[]
+}
+
 export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   {
     name: 'resolve_date_range',
@@ -467,6 +480,96 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'list_dossiers',
+    title: '选题单列表',
+    description: '读取本机 SQLite 中的创作与研究选题单列表，可按状态、目标平台与关键词过滤。',
+    access: 'read',
+    cli: 'dossiers',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['all', 'inbox', 'researching', 'drafting', 'published'], description: '选题状态过滤' },
+        targetPlatform: { type: 'string', enum: ['all', 'wechat', 'bilibili', 'xiaohongshu', 'research'], description: '目标平台过滤' },
+        query: { type: 'string', description: '按标题或标签过滤' },
+        limit: { type: 'number', description: '返回条数（1-100，默认 30）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_dossier_packet',
+    title: '选题单证据包',
+    description: '读取选题单（或单个议题临时聚合）的一手线索时间线、折叠转述统计、可核对数字与原句、划词摘录、笔记及传闻/辟谣风险警示。',
+    access: 'read',
+    cli: 'dossier',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dossierId: { type: 'string', description: '选题单 ID（与 topicId 二选一）' },
+        topicId: { type: 'string', description: '议题 ID（未建选题单时直接临时拼装证据包）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'build_creator_brief',
+    title: '生成多平台创作包或学术引文',
+    description: '零 AI 确定性生成公众号（Markdown / 无外链富文本 HTML）、B站脚本、小红书图文、研究简报或 5 种标准学术引文（CSL-JSON/BibTeX/RIS/GB/T 7714/APA 7）。',
+    access: 'read',
+    cli: 'brief',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dossierId: { type: 'string', description: '选题单 ID（与 topicId 二选一）' },
+        topicId: { type: 'string', description: '议题 ID（临时生成创作包）' },
+        platform: { type: 'string', enum: ['wechat', 'bilibili', 'xiaohongshu', 'research'], description: '目标创作平台，默认取选题单配置或 research' },
+        format: {
+          type: 'string',
+          enum: ['markdown', 'wechat-html', 'csl-json', 'bibtex', 'ris', 'gbt7714', 'apa7'],
+          description: '输出格式，默认 markdown',
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'save_dossier',
+    title: '创建或更新选题单',
+    description: '受 allowWrites 门控：创建新选题单或更新已有选题单的标题、角度笔记、状态、目标平台、草稿正文或追加素材条目。',
+    access: 'write',
+    cli: 'dossier-save',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dossierId: { type: 'string', description: '已有选题单 ID；省略时创建新选题单' },
+        title: { type: 'string', description: '选题单标题（创建时必填）' },
+        angleNote: { type: 'string', description: '切入角度与编辑笔记' },
+        targetPlatform: { type: 'string', enum: ['wechat', 'bilibili', 'xiaohongshu', 'research'], description: '目标平台' },
+        status: { type: 'string', enum: ['inbox', 'researching', 'drafting', 'published'], description: '状态' },
+        tags: { type: 'array', items: { type: 'string' }, description: '标签列表' },
+        draftMarkdown: { type: 'string', description: '草稿正文 Markdown' },
+        addTopicIds: { type: 'array', items: { type: 'string' }, description: '要追加关联的议题 ID 列表' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'export_dossier_to_vault',
+    title: '导出选题单到本地笔记库',
+    description: '受 allowWrites 门控：将指定选题单导出到用户在桌面端已绑定的本地笔记库（Obsidian/Logseq/Vault）Dossiers 子目录；禁止传入任意文件系统路径。',
+    access: 'write',
+    cli: 'dossier-export',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dossierId: { type: 'string', description: '选题单 ID' },
+        platform: { type: 'string', enum: ['wechat', 'bilibili', 'xiaohongshu', 'research'], description: '导出所用模板平台，默认 research' },
+      },
+      required: ['dossierId'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
@@ -498,6 +601,52 @@ export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
     description: '当前本地屏蔽词、关心词与自定义专题规则。',
     mimeType: 'application/json',
   },
+  {
+    uri: 'glassnews://dossiers',
+    name: 'dossiers',
+    title: '选题单工作台概览',
+    description: '当前本机保存的创作与研究选题单列表及素材统计。',
+    mimeType: 'application/json',
+  },
+]
+
+export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
+  {
+    name: 'wechat_article',
+    title: '微信公众号深度长文创作提示词',
+    description: '基于选题单或议题真实证据包，生成遵循 [n] 尾注编号、无外链 <a> 标签、严守时间诚实与传闻提示的公众号长文写作指令。',
+    arguments: [
+      { name: 'dossierId', description: '选题单 ID（与 topicId 二选一）', required: false },
+      { name: 'topicId', description: '议题 ID（与 dossierId 二选一）', required: false },
+    ],
+  },
+  {
+    name: 'bilibili_script',
+    title: 'B站视频脚本与分镜创作提示词',
+    description: '基于真实证据包，生成含 15 秒 Hook、两栏口播/画面分镜表、00:00 章节时间戳与置顶评论出处清单的 B 站视频脚本指令。',
+    arguments: [
+      { name: 'dossierId', description: '选题单 ID（与 topicId 二选一）', required: false },
+      { name: 'topicId', description: '议题 ID（与 dossierId 二选一）', required: false },
+    ],
+  },
+  {
+    name: 'xiaohongshu_cards',
+    title: '小红书图文与信息图卡创作提示词',
+    description: '基于真实证据包，生成 3 个备选标题、短段正文、话题标签与透明来源尾注的小红书图文写作指令。',
+    arguments: [
+      { name: 'dossierId', description: '选题单 ID（与 topicId 二选一）', required: false },
+      { name: 'topicId', description: '议题 ID（与 dossierId 二选一）', required: false },
+    ],
+  },
+  {
+    name: 'fact_check_dossier',
+    title: '选题单事实核查与发布前审稿提示词',
+    description: '逐条对照选题单证据包核查草稿中的数字、日期、引用编号、未知发布时间与未证实/已辟谣风险提示。',
+    arguments: [
+      { name: 'dossierId', description: '选题单 ID（与 topicId 二选一）', required: false },
+      { name: 'topicId', description: '议题 ID（与 dossierId 二选一）', required: false },
+    ],
+  },
 ]
 
 export const MCP_TOOL_MAP: ReadonlyMap<string, McpToolDefinition> = new Map(
@@ -508,8 +657,16 @@ export const MCP_RESOURCE_MAP: ReadonlyMap<string, McpResourceDefinition> = new 
   MCP_RESOURCE_DEFINITIONS.map((resource) => [resource.uri, resource]),
 )
 
+export const MCP_PROMPT_MAP: ReadonlyMap<string, McpPromptDefinition> = new Map(
+  MCP_PROMPT_DEFINITIONS.map((prompt) => [prompt.name, prompt]),
+)
+
 export function getMcpToolDefinition(name: string): McpToolDefinition | undefined {
   return MCP_TOOL_MAP.get(name)
+}
+
+export function getMcpPromptDefinition(name: string): McpPromptDefinition | undefined {
+  return MCP_PROMPT_MAP.get(name)
 }
 
 export function listMcpToolsByAccess(access: McpAccessLevel): McpToolDefinition[] {

@@ -19,10 +19,14 @@ import { sanitizeAutomationSettings } from '../../src/contracts/automation-setti
 import { SOURCE_PACKS, isPackSourceDisabled, listPackSourceIds } from '../../src/contracts/source-packs'
 import { AGENT_WEBHOOK_PUSH_COOLDOWN_MS, validateAgentWebhookDigestArgs } from '../../src/contracts/webhook-push'
 import { redactSensitivePayload, redactSensitiveText } from './redaction'
-import { MCP_RESOURCE_MAP, getMcpToolDefinition } from './tools-registry'
-import { buildTopicProvenancePacket } from '../backend/provenance'
+import { MCP_RESOURCE_MAP, getMcpPromptDefinition, getMcpToolDefinition } from './tools-registry'
+import { buildTopicProvenancePacket, RUMOR_NEUTRAL_DISCLAIMER } from '../backend/provenance'
 import { listRumorTopics } from '../backend/rumor-engine'
 import { buildSourceQualityReport } from '../backend/source-quality'
+import { buildDossierPacket, listDossiers } from '../backend/dossier-store'
+import { buildCreatorBrief, buildResearchBrief } from '../../src/lib/creator-briefs'
+import { buildCitationExport } from '../../src/lib/citation-export'
+import type { CitationFormat, DossierEvidencePacket, DossierPacketSource, DossierPlatform, DossierStatus } from '../../src/contracts/dossier'
 import type { RumorDomain, RumorState } from '../../src/contracts/provenance'
 
 export type ToolErrorCode =
@@ -287,6 +291,7 @@ export class GlassNewsCoreService {
       else if (uri === 'glassnews://sources') data = await this.executeReadTool('get_source_health', {})
       else if (uri === 'glassnews://briefing/today') data = await this.executeReadTool('get_daily_briefing', {})
       else if (uri === 'glassnews://filters') data = this.readFilters()
+      else if (uri === 'glassnews://dossiers') data = await this.executeReadTool('list_dossiers', { limit: 50 })
       return { ok: true, data: redactSensitivePayload(data) }
     } catch (error) {
       if (error instanceof ToolFailure) return this.fail(error.code, error.message)
@@ -432,6 +437,12 @@ export class GlassNewsCoreService {
         return this.getTopicProvenance(args)
       case 'get_source_quality':
         return this.getSourceQuality(args)
+      case 'list_dossiers':
+        return this.listDossiersRead(args)
+      case 'get_dossier_packet':
+        return this.getDossierPacketRead(args)
+      case 'build_creator_brief':
+        return this.buildCreatorBriefRead(args)
       default:
         throw new ToolFailure('UNKNOWN_TOOL', `未知工具：${name}`)
     }
@@ -1201,6 +1212,194 @@ export class GlassNewsCoreService {
     })
     if (result.ok) this.webhookPushAt.set(value.channelId, now)
     return result
+  }
+
+  private resolvePacketForMcp(args: Record<string, unknown>): DossierEvidencePacket {
+    const dossierId = typeof args.dossierId === 'string' ? args.dossierId.trim() : ''
+    const topicId = typeof args.topicId === 'string' ? args.topicId.trim() : ''
+    if (!dossierId && !topicId) {
+      throw new ToolFailure('INVALID_ARGUMENT', 'dossierId 与 topicId 至少提供一个。')
+    }
+    const packet = this.withDb((db) => {
+      if (dossierId) return buildDossierPacket(db, dossierId)
+      const prov = buildTopicProvenancePacket(db, topicId)
+      if (!prov) return null
+      const nowIso = new Date(this.nowMs()).toISOString()
+      const sources: DossierPacketSource[] = prov.primaryAndTimeline.timeline.map((entry, idx) => ({
+        refIndex: idx + 1,
+        sourceId: entry.sourceId,
+        platform: entry.platform,
+        sourceLabel: entry.sourceLabel,
+        region: entry.region,
+        title: entry.title,
+        url: entry.url,
+        excerpt: '',
+        observedAt: entry.observedAt,
+        publishedAt: entry.publishedAt,
+        timeBasis: entry.timeBasis,
+        provenanceKind: entry.provenanceKind,
+        isReprint: entry.isReprint,
+        citedOutlet: entry.citedOutlet,
+        citedDomain: entry.citedDomain,
+        rumorSignal: entry.rumorSignal,
+      }))
+      const effectiveState = prov.rumorVerification.effectiveState
+      const rumorAlerts = effectiveState !== 'none'
+        ? [{
+          topicId: prov.topicId,
+          headline: prov.headline,
+          rumorDomain: prov.rumorVerification.rumorDomain,
+          effectiveState,
+          beforeEvidence: prov.rumorVerification.beforeEvidence,
+          afterEvidence: prov.rumorVerification.afterEvidence,
+          disclaimer: RUMOR_NEUTRAL_DISCLAIMER,
+        }]
+        : []
+      const hasUnverifiedOrDebunked = rumorAlerts.some((r) => r.effectiveState === 'unverified' || r.effectiveState === 'debunked')
+      const syntheticPacket: DossierEvidencePacket = {
+        dossier: {
+          id: `topic:${prov.topicId}`,
+          title: prov.headline,
+          angleNote: '',
+          targetPlatform: 'research',
+          status: 'researching',
+          tags: [],
+          draftMarkdown: '',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        items: [],
+        sources,
+        reprintCollapsedCount: prov.primaryAndTimeline.reprintCollapsedCount,
+        timeline: sources,
+        verifiableDifferences: prov.verifiableQuotesAndContrast.verifiableDifferences,
+        multiPerspectiveQuotes: prov.verifiableQuotesAndContrast.multiPerspectiveQuotes,
+        highlights: [],
+        notes: [],
+        rumorAlerts,
+        hasUnverifiedOrDebunked,
+        drafts: [],
+        generatedAt: nowIso,
+        disclaimer: RUMOR_NEUTRAL_DISCLAIMER,
+      }
+      return syntheticPacket
+    }, null)
+    if (!packet) {
+      throw new ToolFailure('NOT_FOUND', dossierId ? `未找到选题单：${dossierId}` : `未找到议题：${topicId}`)
+    }
+    return packet
+  }
+
+  private listDossiersRead(args: Record<string, unknown>): Record<string, unknown> {
+    const status = typeof args.status === 'string' ? args.status : 'all'
+    const targetPlatform = typeof args.targetPlatform === 'string' ? args.targetPlatform : 'all'
+    const query = typeof args.query === 'string' ? args.query.trim() : undefined
+    const limit = typeof args.limit === 'number' && Number.isFinite(args.limit)
+      ? Math.min(100, Math.max(1, Math.round(args.limit)))
+      : 30
+    const dossiers = this.withDb(
+      (db) => listDossiers(db, {
+        status: status as DossierStatus | 'all',
+        targetPlatform: targetPlatform as DossierPlatform | 'all',
+        query,
+        limit,
+      }),
+      [],
+    )
+    return { total: dossiers.length, dossiers }
+  }
+
+  private getDossierPacketRead(args: Record<string, unknown>): DossierEvidencePacket {
+    return this.resolvePacketForMcp(args)
+  }
+
+  private buildCreatorBriefRead(args: Record<string, unknown>): Record<string, unknown> {
+    const packet = this.resolvePacketForMcp(args)
+    const rawPlatform = typeof args.platform === 'string' ? args.platform : packet.dossier.targetPlatform || 'research'
+    const platform: DossierPlatform = rawPlatform === 'wechat' || rawPlatform === 'bilibili' || rawPlatform === 'xiaohongshu' || rawPlatform === 'research'
+      ? rawPlatform
+      : 'research'
+    const rawFormat = typeof args.format === 'string' ? args.format : 'markdown'
+    if (rawFormat === 'csl-json' || rawFormat === 'bibtex' || rawFormat === 'ris' || rawFormat === 'gbt7714' || rawFormat === 'apa7') {
+      const citation = buildCitationExport(packet, rawFormat as CitationFormat)
+      return {
+        dossierId: packet.dossier.id,
+        title: packet.dossier.title,
+        platform,
+        format: rawFormat,
+        content: citation.content,
+        filename: citation.filename,
+        hasUnverifiedOrDebunked: packet.hasUnverifiedOrDebunked,
+        disclaimer: packet.disclaimer,
+      }
+    }
+    if (platform === 'research') {
+      return {
+        dossierId: packet.dossier.id,
+        title: packet.dossier.title,
+        platform,
+        format: 'markdown',
+        content: buildResearchBrief(packet),
+        hasUnverifiedOrDebunked: packet.hasUnverifiedOrDebunked,
+        disclaimer: packet.disclaimer,
+      }
+    }
+    const briefFormat = rawFormat === 'wechat-html' && platform === 'wechat' ? 'wechat-html' : 'markdown'
+    const brief = buildCreatorBrief(packet, platform, briefFormat)
+    return {
+      dossierId: packet.dossier.id,
+      title: packet.dossier.title,
+      platform: brief.platform,
+      format: brief.format,
+      content: brief.content,
+      ...(brief.safeHtml ? { safeHtml: brief.safeHtml } : {}),
+      hasUnverifiedOrDebunked: packet.hasUnverifiedOrDebunked,
+      disclaimer: packet.disclaimer,
+    }
+  }
+
+  async getPrompt(name: string, rawArgs: unknown = {}): Promise<ToolEnvelope> {
+    const def = getMcpPromptDefinition(name)
+    if (!def) return this.fail('UNKNOWN_TOOL', `未知提示词：${name}`)
+    try {
+      const args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
+        ? (rawArgs as Record<string, unknown>)
+        : {}
+      const hasTarget = Boolean(
+        (typeof args.dossierId === 'string' && args.dossierId.trim())
+        || (typeof args.topicId === 'string' && args.topicId.trim()),
+      )
+      const packet = hasTarget ? this.resolvePacketForMcp(args) : null
+      const briefContext = packet ? buildResearchBrief(packet) : '（未传入 dossierId/topicId：请先调用 list_dossiers 或 get_dossier_packet 获取真实证据包后再开始写作。）'
+      const rumorRule = packet?.hasUnverifiedOrDebunked
+        ? `\n- 强制风险声明：本选题包含未证实或已辟谣线索，必须在正文显著位置保留中性提示：「${packet.disclaimer || RUMOR_NEUTRAL_DISCLAIMER}」。`
+        : ''
+      let instruction = ''
+      if (name === 'wechat_article') {
+        instruction = `请基于以下 GlassNews 真实证据包撰写微信公众号深度长文：\n- 严禁编造任何数据、日期或原话；所有事实引用必须使用 [n] 编号并与文末参考来源一一对应。\n- 正文不得包含外链 <a> 标签（仅允许纯文本与 [n] 上标尾注）。\n- 严守时间诚实原则：未知发布时间的来源仅可标注“收录/观察时间”，不得推断或声称其原始发布时间。${rumorRule}\n\n${briefContext}`
+      } else if (name === 'bilibili_script') {
+        instruction = `请基于以下 GlassNews 真实证据包撰写 B 站视频脚本：\n- 包含 15 秒开场 Hook、两栏口播/画面分镜表、00:00 章节时间戳与置顶评论出处清单。\n- 所有数据与原句必须可回溯到证据包中的 [n] 编号，不得编造来源或未知发布时间。${rumorRule}\n\n${briefContext}`
+      } else if (name === 'xiaohongshu_cards') {
+        instruction = `请基于以下 GlassNews 真实证据包撰写小红书图文与 3:4 信息图卡文案：\n- 提供 3 个备选标题、短段正文（适合移动端扫读）、话题标签与透明来源尾注。\n- 严禁夸大未证实消息；如涉及未知发布时间，仅标注观察/收录时间。${rumorRule}\n\n${briefContext}`
+      } else {
+        instruction = `请作为审稿编辑，逐条核查以下 GlassNews 选题单草稿与真实证据包：\n1. 检查所有 [n] 引用编号是否在证据包来源范围内；\n2. 检查数字、金额、百分比与日期是否有对应来源支撑；\n3. 检查未知发布时间的来源是否被误写成具体发布时间；\n4. 检查未证实/已辟谣议题是否已附带显著中性风险提示。${rumorRule}\n\n${briefContext}`
+      }
+      return {
+        ok: true,
+        data: {
+          description: def.description,
+          messages: [
+            {
+              role: 'user',
+              content: { type: 'text', text: redactSensitiveText(instruction) },
+            },
+          ],
+        },
+      }
+    } catch (error) {
+      if (error instanceof ToolFailure) return this.fail(error.code, error.message)
+      return this.fail('INTERNAL_ERROR', redactSensitiveText(error instanceof Error ? error.message : String(error)))
+    }
   }
 
   /** CLI `glassnews status` 使用的本地诊断摘要（不含密钥）。 */

@@ -2,9 +2,9 @@
 
 # GlassNews 工具与 CLI 参考（v0.1.1）
 
-> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 28 个 MCP 工具（只读 20 / 写 5 / Webhook 推送 1 / AI 2）与 4 个 MCP Resource。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
+> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 33 个 MCP 工具（只读 23 / 写 7 / Webhook 推送 1 / AI 2）、5 个 MCP Resource 与 4 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
 
-## MCP Resources（4 个）
+## MCP Resources（5 个）
 
 | URI | 名称 | 说明 |
 | --- | --- | --- |
@@ -12,8 +12,18 @@
 | `glassnews://sources` | 信源与订阅概览 | 适配器与 RSS 订阅的健康状态与清单。 |
 | `glassnews://briefing/today` | 今日晨报 | 最新一期本地晨报内容（无晨报时返回 null 与说明）。 |
 | `glassnews://filters` | 关键词过滤与专题 | 当前本地屏蔽词、关心词与自定义专题规则。 |
+| `glassnews://dossiers` | 选题单工作台概览 | 当前本机保存的创作与研究选题单列表及素材统计。 |
 
-## 只读工具（零 Key 开箱可用）（20 个）
+## MCP Prompts（4 个）
+
+| Prompt | 名称 | 说明 | 参数 |
+| --- | --- | --- | --- |
+| `wechat_article` | 微信公众号深度长文创作提示词 | 基于选题单或议题真实证据包，生成遵循 [n] 尾注编号、无外链 <a> 标签、严守时间诚实与传闻提示的公众号长文写作指令。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
+| `bilibili_script` | B站视频脚本与分镜创作提示词 | 基于真实证据包，生成含 15 秒 Hook、两栏口播/画面分镜表、00:00 章节时间戳与置顶评论出处清单的 B 站视频脚本指令。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
+| `xiaohongshu_cards` | 小红书图文与信息图卡创作提示词 | 基于真实证据包，生成 3 个备选标题、短段正文、话题标签与透明来源尾注的小红书图文写作指令。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
+| `fact_check_dossier` | 选题单事实核查与发布前审稿提示词 | 逐条对照选题单证据包核查草稿中的数字、日期、引用编号、未知发布时间与未证实/已辟谣风险提示。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
+
+## 只读工具（零 Key 开箱可用）（23 个）
 
 不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走免 Key 多路免费直译。
 
@@ -39,8 +49,11 @@
 | `list_rumors` | `glassnews rumors` | 按领域（6 档）与证实状态（5 态）列出本地传闻与信号议题、来源链接及传闻→实锤/辟谣状态跃迁摘要（零 Key 只读，附中立免责声明）。 | `domain`: string · 枚举 all/tech-ai/finance-biz/society/ent-gossip/sports/general；`status`: string · 枚举 all/unverified/confirmed/debunked/disputed/market_signal；`hours`: number；`search`: string；`limit`: number |
 | `get_topic_provenance` | `glassnews provenance` | 返回指定议题的结构化证据包：一手出处线索与可信时间线、相似转载折叠组、可核对原句/多方观点对照与传闻证实证据链（零 Key 只读）。 | `topicId`（必填）: string |
 | `get_source_quality` | `glassnews source-quality` | 基于本地最近 N 天数据统计各信源的相似转载率、一手线索率、传闻实锤/辟谣数、故障率与未订阅高频一手域名建议（零 Key 只读）。 | `days`: number |
+| `list_dossiers` | `glassnews dossiers` | 读取本机 SQLite 中的创作与研究选题单列表，可按状态、目标平台与关键词过滤。 | `status`: string · 枚举 all/inbox/researching/drafting/published；`targetPlatform`: string · 枚举 all/wechat/bilibili/xiaohongshu/research；`query`: string；`limit`: number |
+| `get_dossier_packet` | `glassnews dossier` | 读取选题单（或单个议题临时聚合）的一手线索时间线、折叠转述统计、可核对数字与原句、划词摘录、笔记及传闻/辟谣风险警示。 | `dossierId`: string；`topicId`: string |
+| `build_creator_brief` | `glassnews brief` | 零 AI 确定性生成公众号（Markdown / 无外链富文本 HTML）、B站脚本、小红书图文、研究简报或 5 种标准学术引文（CSL-JSON/BibTeX/RIS/GB/T 7714/APA 7）。 | `dossierId`: string；`topicId`: string；`platform`: string · 枚举 wechat/bilibili/xiaohongshu/research；`format`: string · 枚举 markdown/wechat-html/csl-json/bibtex/ris/gbt7714/apa7 |
 
-## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（5 个）
+## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（7 个）
 
 执行前必须向用户复述将要修改的本地数据并获得明确同意；未开启开关返回 `WRITE_DISABLED`，桌面端未运行/未桥接返回 `DESKTOP_REQUIRED`。
 
@@ -51,6 +64,8 @@
 | `toggle_bookmark` | `glassnews bookmark` | 按 URL 切换本地收藏文章（已收藏则移除，未收藏则添加；需桌面运行且 allowWrites 开启）。 | `url`（必填）: string；`title`: string；`note`: string |
 | `manage_rss_feed` | `glassnews feeds-manage` | 新增、移除、启用或停用自定义 RSS 订阅地址（需桌面运行且 allowWrites 开启）。 | `action`（必填）: string · 枚举 add/remove/enable/disable；`url`（必填）: string；`label`: string |
 | `update_keyword_filters` | `glassnews filters` | 更新本地屏蔽词与关心词列表（需桌面运行且 allowWrites 开启）。 | `mutedKeywords`: array；`boostKeywords`: array |
+| `save_dossier` | `glassnews dossier-save` | 受 allowWrites 门控：创建新选题单或更新已有选题单的标题、角度笔记、状态、目标平台、草稿正文或追加素材条目。 | `dossierId`: string；`title`: string；`angleNote`: string；`targetPlatform`: string · 枚举 wechat/bilibili/xiaohongshu/research；`status`: string · 枚举 inbox/researching/drafting/published；`tags`: array；`draftMarkdown`: string；`addTopicIds`: array |
+| `export_dossier_to_vault` | `glassnews dossier-export` | 受 allowWrites 门控：将指定选题单导出到用户在桌面端已绑定的本地笔记库（Obsidian/Logseq/Vault）Dossiers 子目录；禁止传入任意文件系统路径。 | `dossierId`（必填）: string；`platform`: string · 枚举 wechat/bilibili/xiaohongshu/research |
 
 ## Webhook 推送工具（受 `agentApi.allowWebhookPush` 门控，默认关闭）（1 个）
 
