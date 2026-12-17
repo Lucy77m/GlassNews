@@ -9,8 +9,8 @@ import { ALL_ADAPTER_CATALOG } from '../src/settings/schema'
 import { SOURCE_PACKS, SOURCE_PACK_IDS, allPackSourceIds } from '../src/contracts/source-packs'
 
 describe('R15 可选专业源包契约', () => {
-  it('defines 4 packs that are all disabled by default and never pollute the default catalog', () => {
-    expect(SOURCE_PACKS).toHaveLength(4)
+  it('defines 5 packs that are all disabled by default and never pollute the default catalog', () => {
+    expect(SOURCE_PACKS).toHaveLength(5)
     expect(SOURCE_PACKS.map((pack) => pack.id)).toEqual(SOURCE_PACK_IDS)
     const settings = sanitizeSettings({})
     for (const pack of SOURCE_PACKS) {

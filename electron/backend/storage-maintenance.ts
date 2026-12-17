@@ -277,6 +277,20 @@ export function collectProtectedEntities(
     UNION SELECT topic_id FROM topic_sources JOIN sources ON sources.id=source_id WHERE platform='manual'
     UNION SELECT value FROM daily_briefings,json_tree(payload_json) WHERE key='topicId' AND type='text'
   `).iterate()) result.topicIds.add(String(row.id))
+
+  // R18: 用户手动覆写过传闻状态的事件受留存保护
+  try {
+    const rumorOverrideRows = db
+      .prepare('SELECT topic_id FROM topic_rumor_state WHERE user_override_state IS NOT NULL')
+      .all() as DbRow[]
+    for (const row of rumorOverrideRows) {
+      if (typeof row.topic_id === 'string' && row.topic_id) {
+        result.topicIds.add(row.topic_id)
+      }
+    }
+  } catch {
+    // 兼容未迁移到 v17 的最小测试库
+  }
   // Expand protected topics -> their linked sources and source URLs
   if (result.topicIds.size > 0) {
     try {

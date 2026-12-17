@@ -1,5 +1,6 @@
 import { migrateObservationHistory } from './r16-schema'
 import { migrateReportHistory } from './r17-schema'
+import { migrateProvenanceAndRumors } from './r18-schema'
 import { reclassifyV7 } from './reclassify-v7'
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
@@ -340,6 +341,8 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
     if (v14Check < 15) migrateObservationHistory(databaseInstance)
     const v15Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
     if (v15Check < 16) migrateReportHistory(databaseInstance)
+    const v16Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v16Check < 17) migrateProvenanceAndRumors(databaseInstance)
     databaseInstance.exec(`
       UPDATE debate_runs SET status='failed', error_code='interrupted',error_message='上次运行意外中断' WHERE status='running';
       UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed');

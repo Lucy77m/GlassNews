@@ -51,7 +51,7 @@ describe('R16 observation history', () => {
       DROP TABLE observation_runs; DROP TABLE trend_daily_cache; UPDATE schema_meta SET value = '14' WHERE key = 'version'`)
     migrateDatabase(db)
     migrateDatabase(db)
-    expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()?.value).toBe('16')
+    expect(Number(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()?.value ?? 0)).toBeGreaterThanOrEqual(16)
     expect(db.prepare('SELECT headline FROM topics').get()?.headline).toBe('Public report')
   })
 

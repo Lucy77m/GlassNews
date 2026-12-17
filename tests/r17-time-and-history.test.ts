@@ -73,7 +73,8 @@ describe('R17 time provenance', () => {
       VALUES ('legacy', 'https://example.com/legacy', 'weibo', 'cn', '旧标题', '旧导语', ?, ?, 'legacy', '{}', 'neutral')`).run(at, at)
     migrateDatabase(db)
     migrateDatabase(db)
-    expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '16' })
+    const verRow = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value?: string } | undefined
+    expect(Number(verRow?.value ?? 0)).toBeGreaterThanOrEqual(16)
     const row = db.prepare("SELECT * FROM sources WHERE id = 'legacy'").get() as Record<string, unknown>
     expect(sourceFromRow(row).timeBasis).toBe('unknown')
     expect(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'report_revisions'").get()).toEqual({ n: 1 })

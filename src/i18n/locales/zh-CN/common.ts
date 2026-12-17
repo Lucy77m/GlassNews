@@ -271,6 +271,8 @@ export const common = {
   'common.japanese': '日文',
   'common.japanese2': 'Japanese (日本語)',
   'common.japaneseAndKoreanTechnologyAnd': '日韩科技与热榜',
+  'common.rumorsAndSignalsPack': '传闻与核查信号',
+  'common.rumorsAndSignalsPackDesc': 'Snopes、PolitiFact、MacRumors 与 9to5Mac 等公开核查与传闻线索源（默认关闭）。',
   'common.keyAuthenticationFailedPleaseCheck': '{name} 密钥鉴权失败，请检查密钥是否有效。',
   'common.keyCannotBeEmpty': '密钥不能为空',
   'common.kimiTheDarkSideOf': 'Kimi·月之暗面',

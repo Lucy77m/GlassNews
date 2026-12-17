@@ -8,8 +8,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 168,
+    "latencyMs": 170,
     "count": 14,
+    "parseableTime": 14,
+    "sourceTimeKnown": 14,
     "dated": 14
   },
   {
@@ -21,8 +23,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 107,
+    "latencyMs": 102,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -34,8 +38,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 48,
+    "latencyMs": 52,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -47,9 +53,11 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 202,
-    "count": 26,
-    "dated": 26
+    "latencyMs": 193,
+    "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
+    "dated": 30
   },
   {
     "id": "weibo",
@@ -60,9 +68,11 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 178,
+    "latencyMs": 127,
     "count": 50,
-    "dated": 50
+    "parseableTime": 0,
+    "sourceTimeKnown": 0,
+    "dated": 0
   },
   {
     "id": "baidu",
@@ -73,9 +83,11 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 116,
+    "latencyMs": 131,
     "count": 51,
-    "dated": 51
+    "parseableTime": 0,
+    "sourceTimeKnown": 0,
+    "dated": 0
   },
   {
     "id": "toutiao",
@@ -86,9 +98,11 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 100,
+    "latencyMs": 198,
     "count": 50,
-    "dated": 50
+    "parseableTime": 0,
+    "sourceTimeKnown": 0,
+    "dated": 0
   },
   {
     "id": "bilibili",
@@ -99,8 +113,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 72,
+    "latencyMs": 112,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -112,9 +128,11 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 106,
+    "latencyMs": 121,
     "count": 50,
-    "dated": 50
+    "parseableTime": 0,
+    "sourceTimeKnown": 0,
+    "dated": 0
   },
   {
     "id": "ithome",
@@ -125,8 +143,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 58,
+    "latencyMs": 54,
     "count": 40,
+    "parseableTime": 40,
+    "sourceTimeKnown": 40,
     "dated": 40
   },
   {
@@ -138,8 +158,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 796,
+    "latencyMs": 851,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -151,8 +173,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 77,
+    "latencyMs": 67,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -164,8 +188,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 84,
+    "latencyMs": 83,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -177,8 +203,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 384,
+    "latencyMs": 339,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -190,8 +218,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 192,
+    "latencyMs": 1967,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -203,8 +233,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 242,
+    "latencyMs": 253,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -216,8 +248,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 96,
+    "latencyMs": 97,
     "count": 35,
+    "parseableTime": 35,
+    "sourceTimeKnown": 35,
     "dated": 35
   },
   {
@@ -229,8 +263,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 401,
+    "latencyMs": 279,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -242,9 +278,11 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 94,
-    "count": 40,
-    "dated": 40
+    "latencyMs": 96,
+    "count": 38,
+    "parseableTime": 38,
+    "sourceTimeKnown": 38,
+    "dated": 38
   },
   {
     "id": "gelonghui",
@@ -255,8 +293,10 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 68,
+    "latencyMs": 70,
     "count": 15,
+    "parseableTime": 15,
+    "sourceTimeKnown": 15,
     "dated": 15
   },
   {
@@ -268,8 +308,10 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 141,
+    "latencyMs": 116,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -281,8 +323,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 81,
+    "latencyMs": 108,
     "count": 12,
+    "parseableTime": 12,
+    "sourceTimeKnown": 12,
     "dated": 12
   },
   {
@@ -294,8 +338,10 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 46,
+    "latencyMs": 42,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -307,9 +353,11 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 487,
-    "count": 8,
-    "dated": 8
+    "latencyMs": 269,
+    "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
+    "dated": 10
   },
   {
     "id": "geekpark",
@@ -320,8 +368,10 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 297,
+    "latencyMs": 304,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -333,8 +383,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 274,
+    "latencyMs": 298,
     "count": 29,
+    "parseableTime": 29,
+    "sourceTimeKnown": 29,
     "dated": 29
   },
   {
@@ -346,9 +398,11 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 289,
+    "latencyMs": 272,
     "count": 30,
-    "dated": 30
+    "parseableTime": 0,
+    "sourceTimeKnown": 0,
+    "dated": 0
   },
   {
     "id": "smzdm",
@@ -359,8 +413,10 @@
     "enabled": false,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 526,
+    "latencyMs": 589,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -372,8 +428,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 958,
+    "latencyMs": 706,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 0,
     "dated": 10
   },
   {
@@ -385,8 +443,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 812,
+    "latencyMs": 771,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -398,8 +458,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 711,
+    "latencyMs": 1450,
     "count": 12,
+    "parseableTime": 12,
+    "sourceTimeKnown": 0,
     "dated": 12
   },
   {
@@ -411,8 +473,10 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 601,
+    "latencyMs": 598,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -424,9 +488,11 @@
     "enabled": true,
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 741,
-    "count": 23,
-    "dated": 23
+    "latencyMs": 496,
+    "count": 24,
+    "parseableTime": 24,
+    "sourceTimeKnown": 24,
+    "dated": 24
   },
   {
     "id": "hf_papers",
@@ -438,8 +504,10 @@
     "packId": "ai-research",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 788,
+    "latencyMs": 453,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -452,9 +520,11 @@
     "packId": "macro-markets",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 3514,
-    "count": 25,
-    "dated": 25
+    "latencyMs": 1022,
+    "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
+    "dated": 10
   },
   {
     "id": "chinanews-sport",
@@ -467,6 +537,8 @@
     "httpStatus": 200,
     "latencyMs": 13,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -478,8 +550,10 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 271,
+    "latencyMs": 238,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -491,8 +565,10 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 168,
+    "latencyMs": 136,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -504,8 +580,10 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1189,
+    "latencyMs": 226,
     "count": 12,
+    "parseableTime": 12,
+    "sourceTimeKnown": 12,
     "dated": 12
   },
   {
@@ -517,8 +595,10 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 372,
+    "latencyMs": 350,
     "count": 50,
+    "parseableTime": 50,
+    "sourceTimeKnown": 50,
     "dated": 50
   },
   {
@@ -530,8 +610,10 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 273,
+    "latencyMs": 231,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -543,8 +625,10 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 309,
+    "latencyMs": 313,
     "count": 10,
+    "parseableTime": 0,
+    "sourceTimeKnown": 0,
     "dated": 0
   },
   {
@@ -556,8 +640,10 @@
     "tier": "cn-direct",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1896,
+    "latencyMs": 412,
     "count": 3,
+    "parseableTime": 3,
+    "sourceTimeKnown": 3,
     "dated": 3
   },
   {
@@ -569,8 +655,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1490,
+    "latencyMs": 374,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -582,8 +670,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1170,
+    "latencyMs": 290,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -595,8 +685,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1888,
+    "latencyMs": 439,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -608,8 +700,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1117,
+    "latencyMs": 319,
     "count": 16,
+    "parseableTime": 16,
+    "sourceTimeKnown": 16,
     "dated": 16
   },
   {
@@ -621,8 +715,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1492,
+    "latencyMs": 443,
     "count": 35,
+    "parseableTime": 35,
+    "sourceTimeKnown": 35,
     "dated": 35
   },
   {
@@ -634,8 +730,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1910,
+    "latencyMs": 677,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -647,8 +745,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2832,
+    "latencyMs": 740,
     "count": 40,
+    "parseableTime": 40,
+    "sourceTimeKnown": 40,
     "dated": 40
   },
   {
@@ -660,8 +760,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 674,
+    "latencyMs": 280,
     "count": 15,
+    "parseableTime": 15,
+    "sourceTimeKnown": 15,
     "dated": 15
   },
   {
@@ -673,8 +775,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1262,
+    "latencyMs": 501,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -686,8 +790,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1082,
+    "latencyMs": 187,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -699,8 +805,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1045,
+    "latencyMs": 378,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -712,8 +820,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 745,
+    "latencyMs": 357,
     "count": 12,
+    "parseableTime": 12,
+    "sourceTimeKnown": 12,
     "dated": 12
   },
   {
@@ -725,8 +835,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2088,
+    "latencyMs": 569,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -738,8 +850,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2730,
+    "latencyMs": 1291,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -751,8 +865,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 3356,
+    "latencyMs": 2022,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -764,8 +880,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2319,
+    "latencyMs": 1056,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -777,8 +895,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1504,
+    "latencyMs": 614,
     "count": 60,
+    "parseableTime": 60,
+    "sourceTimeKnown": 60,
     "dated": 60
   },
   {
@@ -790,9 +910,11 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1026,
-    "count": 60,
-    "dated": 60
+    "latencyMs": 530,
+    "count": 58,
+    "parseableTime": 58,
+    "sourceTimeKnown": 58,
+    "dated": 58
   },
   {
     "id": "cbs-sports",
@@ -803,8 +925,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1372,
+    "latencyMs": 645,
     "count": 36,
+    "parseableTime": 36,
+    "sourceTimeKnown": 36,
     "dated": 36
   },
   {
@@ -816,8 +940,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1275,
+    "latencyMs": 363,
     "count": 60,
+    "parseableTime": 60,
+    "sourceTimeKnown": 60,
     "dated": 60
   },
   {
@@ -829,9 +955,11 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1225,
-    "count": 42,
-    "dated": 42
+    "latencyMs": 930,
+    "count": 52,
+    "parseableTime": 52,
+    "sourceTimeKnown": 52,
+    "dated": 52
   },
   {
     "id": "yahoo-sports",
@@ -842,8 +970,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 5708,
+    "latencyMs": 1741,
     "count": 50,
+    "parseableTime": 50,
+    "sourceTimeKnown": 50,
     "dated": 50
   },
   {
@@ -855,8 +985,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 806,
+    "latencyMs": 461,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -868,8 +1000,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2009,
+    "latencyMs": 453,
     "count": 60,
+    "parseableTime": 60,
+    "sourceTimeKnown": 60,
     "dated": 60
   },
   {
@@ -881,9 +1015,11 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2315,
-    "count": 11,
-    "dated": 11
+    "latencyMs": 2110,
+    "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
+    "dated": 10
   },
   {
     "id": "nikkei-asia",
@@ -894,8 +1030,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 588,
+    "latencyMs": 180,
     "count": 50,
+    "parseableTime": 0,
+    "sourceTimeKnown": 0,
     "dated": 0
   },
   {
@@ -907,8 +1045,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1880,
+    "latencyMs": 257,
     "count": 45,
+    "parseableTime": 45,
+    "sourceTimeKnown": 45,
     "dated": 45
   },
   {
@@ -920,8 +1060,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1003,
+    "latencyMs": 551,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -933,8 +1075,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1697,
+    "latencyMs": 521,
     "count": 57,
+    "parseableTime": 57,
+    "sourceTimeKnown": 57,
     "dated": 57
   },
   {
@@ -946,8 +1090,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2414,
+    "latencyMs": 1362,
     "count": 12,
+    "parseableTime": 12,
+    "sourceTimeKnown": 12,
     "dated": 12
   },
   {
@@ -959,8 +1105,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2775,
+    "latencyMs": 1161,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -972,8 +1120,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2108,
+    "latencyMs": 466,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -985,8 +1135,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2019,
+    "latencyMs": 356,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -998,9 +1150,11 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 622,
-    "count": 36,
-    "dated": 36
+    "latencyMs": 231,
+    "count": 37,
+    "parseableTime": 37,
+    "sourceTimeKnown": 36,
+    "dated": 37
   },
   {
     "id": "google-news-us",
@@ -1011,8 +1165,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1811,
+    "latencyMs": 270,
     "count": 38,
+    "parseableTime": 38,
+    "sourceTimeKnown": 38,
     "dated": 38
   },
   {
@@ -1024,8 +1180,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 3502,
+    "latencyMs": 459,
     "count": 60,
+    "parseableTime": 60,
+    "sourceTimeKnown": 60,
     "dated": 60
   },
   {
@@ -1037,8 +1195,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 881,
+    "latencyMs": 458,
     "count": 60,
+    "parseableTime": 60,
+    "sourceTimeKnown": 60,
     "dated": 60
   },
   {
@@ -1050,8 +1210,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2292,
+    "latencyMs": 1151,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -1063,8 +1225,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2383,
+    "latencyMs": 640,
     "count": 60,
+    "parseableTime": 60,
+    "sourceTimeKnown": 60,
     "dated": 60
   },
   {
@@ -1076,8 +1240,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2370,
+    "latencyMs": 910,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -1089,8 +1255,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2218,
+    "latencyMs": 402,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -1102,8 +1270,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1062,
+    "latencyMs": 449,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -1115,9 +1285,11 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 492,
-    "count": 31,
-    "dated": 31
+    "latencyMs": 284,
+    "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
+    "dated": 30
   },
   {
     "id": "bbc-tech",
@@ -1128,8 +1300,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 904,
+    "latencyMs": 430,
     "count": 21,
+    "parseableTime": 21,
+    "sourceTimeKnown": 21,
     "dated": 21
   },
   {
@@ -1141,8 +1315,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 847,
+    "latencyMs": 344,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -1154,8 +1330,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2659,
+    "latencyMs": 308,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -1167,8 +1345,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1059,
+    "latencyMs": 312,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -1180,8 +1360,10 @@
     "tier": "global",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 603,
+    "latencyMs": 565,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -1194,8 +1376,10 @@
     "packId": "ai-research",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1963,
+    "latencyMs": 530,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -1208,8 +1392,10 @@
     "packId": "ai-research",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2295,
+    "latencyMs": 615,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -1222,8 +1408,10 @@
     "packId": "ai-research",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2308,
+    "latencyMs": 587,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -1236,8 +1424,10 @@
     "packId": "macro-markets",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 820,
+    "latencyMs": 320,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -1250,8 +1440,10 @@
     "packId": "macro-markets",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 959,
+    "latencyMs": 393,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -1264,8 +1456,10 @@
     "packId": "macro-markets",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 714,
+    "latencyMs": 1198,
     "count": 15,
+    "parseableTime": 15,
+    "sourceTimeKnown": 15,
     "dated": 15
   },
   {
@@ -1278,8 +1472,10 @@
     "packId": "dev-security",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1724,
+    "latencyMs": 1063,
     "count": 25,
+    "parseableTime": 25,
+    "sourceTimeKnown": 25,
     "dated": 25
   },
   {
@@ -1292,8 +1488,10 @@
     "packId": "dev-security",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1882,
+    "latencyMs": 284,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
   },
   {
@@ -1306,8 +1504,10 @@
     "packId": "dev-security",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 404,
+    "latencyMs": 284,
     "count": 10,
+    "parseableTime": 10,
+    "sourceTimeKnown": 10,
     "dated": 10
   },
   {
@@ -1320,8 +1520,10 @@
     "packId": "east-asia-jp-kr",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1436,
+    "latencyMs": 232,
     "count": 30,
+    "parseableTime": 30,
+    "sourceTimeKnown": 30,
     "dated": 30
   },
   {
@@ -1334,8 +1536,10 @@
     "packId": "east-asia-jp-kr",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 1093,
+    "latencyMs": 254,
     "count": 7,
+    "parseableTime": 7,
+    "sourceTimeKnown": 7,
     "dated": 7
   },
   {
@@ -1348,8 +1552,74 @@
     "packId": "east-asia-jp-kr",
     "pass": true,
     "httpStatus": 200,
-    "latencyMs": 2631,
+    "latencyMs": 1601,
     "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
     "dated": 20
+  },
+  {
+    "id": "pack-snopes",
+    "label": "Snopes Fact Checks",
+    "url": "https://www.snopes.com/feed/",
+    "category": "society",
+    "tier": "global",
+    "enabled": false,
+    "packId": "rumors-signals",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 386,
+    "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
+    "dated": 20
+  },
+  {
+    "id": "pack-politifact",
+    "label": "PolitiFact",
+    "url": "https://www.politifact.com/rss/factchecks/",
+    "category": "society",
+    "tier": "global",
+    "enabled": false,
+    "packId": "rumors-signals",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 1197,
+    "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
+    "dated": 20
+  },
+  {
+    "id": "pack-macrumors",
+    "label": "MacRumors",
+    "url": "https://feeds.macrumors.com/MacRumors-All",
+    "category": "tech",
+    "tier": "global",
+    "enabled": false,
+    "packId": "rumors-signals",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 305,
+    "count": 20,
+    "parseableTime": 20,
+    "sourceTimeKnown": 20,
+    "dated": 20
+  },
+  {
+    "id": "pack-9to5mac",
+    "label": "9to5Mac",
+    "url": "https://9to5mac.com/feed/",
+    "category": "tech",
+    "tier": "global",
+    "enabled": false,
+    "packId": "rumors-signals",
+    "pass": true,
+    "httpStatus": 200,
+    "latencyMs": 238,
+    "count": 60,
+    "parseableTime": 60,
+    "sourceTimeKnown": 60,
+    "dated": 60
   }
 ]

@@ -14,6 +14,7 @@ import { normalizeUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, 
 import { loadMatchCandidates, saveSource, updateMetrics, getBackendTopicDetail } from './topic-store'
 import { captureAdapterBoard, recordAdapterBoardObservation, type BoardObservation } from './lifecycle'
 import { writeSnapshot } from './snapshots'
+import { refreshProvenanceForTopics } from './rumor-engine'
 import type { CandidateIndex } from './clustering'
 
 const SYNC_CONCURRENCY_LIMIT = 6
@@ -197,6 +198,7 @@ async function fetchFeed(
         updateMetrics(topicId)
         writeSnapshot(topicId, 'feed_sync')
       }
+      refreshProvenanceForTopics(database, affected, nowIso)
       recordSourceHealth(target, telemetry)
       database.prepare('UPDATE feeds SET title = COALESCE(?, title), etag = ?, last_modified = ? WHERE url = ?')
         .run(meta?.sourceLabel ?? null, response.etag ?? null, response.lastModified ?? null, canonical)
@@ -361,6 +363,7 @@ async function fetchAdapter(
         updateMetrics(topicId)
         writeSnapshot(topicId, 'feed_sync')
       }
+      refreshProvenanceForTopics(database, affectedTopics, nowIso)
 
       const durationMs = Date.now() - started
       const telemetry = { ok: true, httpStatus, errorKind: 'ok' as const, latencyMs: durationMs }

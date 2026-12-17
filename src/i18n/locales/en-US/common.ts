@@ -272,6 +272,8 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.japanese': 'Japanese',
   'common.japanese2': 'Japanese',
   'common.japaneseAndKoreanTechnologyAnd': 'Japanese and Korean Technology and Hot List',
+  'common.rumorsAndSignalsPack': 'Rumors & Fact-Check Signals',
+  'common.rumorsAndSignalsPackDesc': 'Public fact-checking and rumor clue feeds including Snopes, PolitiFact, MacRumors, and 9to5Mac (disabled by default).',
   'common.keyAuthenticationFailedPleaseCheck': '{name} key authentication failed, please check whether the key is valid.',
   'common.keyCannotBeEmpty': 'Key cannot be empty',
   'common.kimiTheDarkSideOf': 'Kimi·The Dark Side of the Moon',

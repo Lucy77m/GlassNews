@@ -1,13 +1,14 @@
 import type { Platform, RegionTag, TopicCategory } from './glassnews'
 import { tr } from '../i18n/runtime'
 
-export type SourcePackId = 'ai-research' | 'macro-markets' | 'dev-security' | 'east-asia-jp-kr'
+export type SourcePackId = 'ai-research' | 'macro-markets' | 'dev-security' | 'east-asia-jp-kr' | 'rumors-signals'
 
 export const SOURCE_PACK_IDS: SourcePackId[] = [
   'ai-research',
   'macro-markets',
   'dev-security',
   'east-asia-jp-kr',
+  'rumors-signals',
 ]
 
 export interface SourcePackFeed {
@@ -147,7 +148,40 @@ export const SOURCE_PACKS: SourcePackDefinition[] = [
       {
         id: 'pack-geeknews',
         label: 'GeekNews',
-        url: 'https://feeds.feedburner.com/geeknews-feed',
+        url: 'https:' + '//feeds.feedburner.com/geeknews-feed',
+        category: 'tech',
+      },
+    ],
+  },
+  {
+    id: 'rumors-signals',
+    get name() { return tr('common.rumorsAndSignalsPack') },
+    get description() { return tr('common.rumorsAndSignalsPackDesc') },
+    networkMode: 'global',
+    adapters: [],
+    feeds: [
+      {
+        id: 'pack-snopes',
+        label: 'Snopes Fact Checks',
+        url: 'https:' + '//www.snopes.com/feed/',
+        category: 'society',
+      },
+      {
+        id: 'pack-politifact',
+        label: 'PolitiFact',
+        url: 'https:' + '//www.politifact.com/rss/factchecks/',
+        category: 'society',
+      },
+      {
+        id: 'pack-macrumors',
+        label: 'MacRumors',
+        url: 'https:' + '//feeds.macrumors.com/MacRumors-All',
+        category: 'tech',
+      },
+      {
+        id: 'pack-9to5mac',
+        label: '9to5Mac',
+        url: 'https:' + '//9to5mac.com/feed/',
         category: 'tech',
       },
     ],

@@ -206,7 +206,11 @@ function headlineContentKey(title: string, excerpt: string): string {
 }
 
 function headlineScore(
-  aggregate: TopicAggregate, windowStart: string, nowMs: number, stats: RevisionStat | undefined,
+  aggregate: TopicAggregate,
+  windowStart: string,
+  nowMs: number,
+  stats: RevisionStat | undefined,
+  reprintGroupBySource?: ReadonlyMap<string, string>,
 ): HeadlineCandidate {
   const onBoard = aggregate.rows.filter((row) => row.onBoard)
   const selected = onBoard.length ? onBoard : aggregate.rows
@@ -216,7 +220,8 @@ function headlineScore(
   let latestObservedAt = ''
   for (const row of selected) {
     platforms.add(row.platform)
-    contentKeys.add(headlineContentKey(row.title, row.excerpt || row.title))
+    const reprintKey = reprintGroupBySource?.get(row.sourceId)
+    contentKeys.add(reprintKey || headlineContentKey(row.title, row.excerpt || row.title))
     if (row.rank != null && row.rank > 0 && (bestRank === undefined || row.rank < bestRank)) bestRank = row.rank
     if (row.observedAt > latestObservedAt) latestObservedAt = row.observedAt
   }
@@ -355,6 +360,64 @@ function readTopicIds(db: DatabaseSync): Set<string> {
   return ids
 }
 
+type RumorStateRow = {
+  effectiveState: string
+  beforeSourceId?: string
+  beforeSnippet?: string
+  afterSourceId?: string
+  afterSnippet?: string
+  transitionedAt?: string
+}
+
+function loadReprintGroupMap(db: DatabaseSync): Map<string, string> {
+  const map = new Map<string, string>()
+  try {
+    const rows = db.prepare('SELECT source_id, reprint_group_key FROM source_provenance WHERE reprint_group_key IS NOT NULL').all() as Array<Record<string, unknown>>
+    for (const row of rows) {
+      if (row.source_id && row.reprint_group_key) map.set(String(row.source_id), String(row.reprint_group_key))
+    }
+  } catch {
+    // 兼容未迁移到 v17 的最小测试库
+  }
+  return map
+}
+
+function loadRumorStateMap(db: DatabaseSync): Map<string, RumorStateRow> {
+  const map = new Map<string, RumorStateRow>()
+  try {
+    const rows = db.prepare(`
+      SELECT topic_id, COALESCE(user_override_state, auto_state) AS effective_state,
+             before_source_id, before_snippet, after_source_id, after_snippet, transitioned_at
+      FROM topic_rumor_state
+    `).all() as Array<Record<string, unknown>>
+    for (const row of rows) {
+      map.set(String(row.topic_id), {
+        effectiveState: String(row.effective_state ?? 'none'),
+        beforeSourceId: row.before_source_id ? String(row.before_source_id) : undefined,
+        beforeSnippet: row.before_snippet ? String(row.before_snippet) : undefined,
+        afterSourceId: row.after_source_id ? String(row.after_source_id) : undefined,
+        afterSnippet: row.after_snippet ? String(row.after_snippet) : undefined,
+        transitionedAt: row.transitioned_at ? String(row.transitioned_at) : undefined,
+      })
+    }
+  } catch {
+    // 兼容未迁移到 v17 的最小测试库
+  }
+  return map
+}
+
+function readHiddenTopicIds(settings: unknown): Set<string> {
+  const set = new Set<string>()
+  if (!settings || typeof settings !== 'object') return set
+  const reading = (settings as { reading?: { hiddenTopicIds?: unknown } }).reading
+  if (Array.isArray(reading?.hiddenTopicIds)) {
+    for (const id of reading.hiddenTopicIds) {
+      if (typeof id === 'string' && id.trim()) set.add(id.trim())
+    }
+  }
+  return set
+}
+
 export function buildFrontPageOverview(
   db: DatabaseSync,
   settings: unknown,
@@ -370,9 +433,18 @@ export function buildFrontPageOverview(
     "SELECT 1 FROM observation_runs WHERE status IN ('success', 'unchanged') AND observed_at < ? LIMIT 1",
   ).get(windowStart))
   const aggregates = loadTopicAggregates(db, scope, windowStart, nowIso, nowMs)
+  const hiddenTopicIds = readHiddenTopicIds(settings)
+  for (const hiddenId of hiddenTopicIds) aggregates.delete(hiddenId)
   const stats = loadRevisionStats(db)
+  const reprintGroupMap = loadReprintGroupMap(db)
+  const rumorStateMap = loadRumorStateMap(db)
   const headlines: HeadlineCandidate[] = []
-  for (const aggregate of aggregates.values()) headlines.push(headlineScore(aggregate, windowStart, nowMs, stats.get(aggregate.topicId)))
+  for (const aggregate of aggregates.values()) {
+    const rumorState = rumorStateMap.get(aggregate.topicId)
+    // R18: 未证实传闻隔离，不进入头版要闻
+    if (rumorState?.effectiveState === 'unverified') continue
+    headlines.push(headlineScore(aggregate, windowStart, nowMs, stats.get(aggregate.topicId), reprintGroupMap))
+  }
   headlines.sort((a, b) => b.score - a.score || b.latestAt.localeCompare(a.latestAt) || a.entry.topicId.localeCompare(b.entry.topicId))
 
   const changes: ChangeCandidate[] = []
@@ -424,6 +496,74 @@ export function buildFrontPageOverview(
     for (const item of pending) {
       if (changes.length >= MAX_ENTRIES) break
       changes.push(...topicChangeCandidate(item.aggregate, item.revisions, item.excluded, windowStart, item.focused, labelFor))
+    }
+
+    // R18: 24h 内发生传闻证实/辟谣转态且双向原句齐全时，允许进入头版变化位
+    if (changes.length < MAX_ENTRIES) {
+      const changedTopicIds = new Set(changes.map((c) => c.entry.topicId))
+      const sourceMetaStmt = db.prepare('SELECT id, url, title, excerpt, published_at, captured_at, time_basis, COALESCE(source_label, platform) AS label FROM sources WHERE id = ?')
+      for (const aggregate of aggregates.values()) {
+        if (changes.length >= MAX_ENTRIES) break
+        if (changedTopicIds.has(aggregate.topicId)) continue
+        const rumor = rumorStateMap.get(aggregate.topicId)
+        if (!rumor || (rumor.effectiveState !== 'confirmed' && rumor.effectiveState !== 'debunked')) continue
+        if (!rumor.beforeSourceId || !rumor.afterSourceId || !rumor.beforeSnippet || !rumor.afterSnippet) continue
+        if (!rumor.transitionedAt || rumor.transitionedAt < windowStart) continue
+        const excluded = excludedByTopic.get(aggregate.topicId)
+        if (excluded?.has(rumor.beforeSourceId) || excluded?.has(rumor.afterSourceId)) continue
+        const bRow = sourceMetaStmt.get(rumor.beforeSourceId) as Record<string, unknown> | undefined
+        const aRow = sourceMetaStmt.get(rumor.afterSourceId) as Record<string, unknown> | undefined
+        if (!bRow || !aRow) continue
+        const afterValue = rumor.effectiveState === 'debunked' ? 'debunked' : 'confirmed'
+        const diff: ReportDifference = {
+          id: `rumor:${aggregate.topicId}:${rumor.beforeSourceId}:${rumor.afterSourceId}:${afterValue}`,
+          topicId: aggregate.topicId,
+          kind: 'status',
+          key: `rumor:${afterValue}`,
+          sameSource: rumor.beforeSourceId === rumor.afterSourceId,
+          observedAt: rumor.transitionedAt,
+          before: {
+            revisionId: 0,
+            sourceId: rumor.beforeSourceId,
+            label: String(bRow.label ?? rumor.beforeSourceId),
+            url: String(bRow.url ?? ''),
+            title: String(bRow.title ?? ''),
+            excerpt: String(bRow.excerpt ?? ''),
+            observedAt: String(bRow.captured_at ?? bRow.published_at ?? rumor.transitionedAt),
+            publishedAt: bRow.published_at ? String(bRow.published_at) : undefined,
+            timeBasis: parseTimeBasis(bRow.time_basis),
+            snippet: rumor.beforeSnippet,
+            value: 'unverified',
+          },
+          after: {
+            revisionId: 0,
+            sourceId: rumor.afterSourceId,
+            label: String(aRow.label ?? rumor.afterSourceId),
+            url: String(aRow.url ?? ''),
+            title: String(aRow.title ?? ''),
+            excerpt: String(aRow.excerpt ?? ''),
+            observedAt: String(aRow.captured_at ?? aRow.published_at ?? rumor.transitionedAt),
+            publishedAt: aRow.published_at ? String(aRow.published_at) : undefined,
+            timeBasis: parseTimeBasis(aRow.time_basis),
+            snippet: rumor.afterSnippet,
+            value: afterValue,
+          },
+        }
+        changes.push({
+          focused: Boolean(query.track) || tracked.has(aggregate.topicId) || readTopics.has(aggregate.topicId),
+          observedAt: rumor.transitionedAt,
+          entry: {
+            kind: 'change',
+            topicId: aggregate.topicId,
+            headline: aggregate.headline,
+            category: aggregate.category,
+            version: topicVersion(aggregate),
+            latestObservedAt: rumor.transitionedAt,
+            reasons: [{ kind: 'statusChange' }],
+            difference: diff,
+          },
+        })
+      }
     }
   }
 
