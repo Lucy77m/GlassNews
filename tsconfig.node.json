@@ -21,6 +21,7 @@
     "electron/**/*.ts",
     "cli/**/*.ts",
     "src/contracts/**/*.ts",
+    "src/core/**/*.ts",
     "src/lib/ai-circle.ts",
     "src/lib/html-entities.ts",
     "src/lib/culture-subtags.ts",

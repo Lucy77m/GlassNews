@@ -1,5 +1,5 @@
 import type { NetworkMode, Platform, RegionTag, TopicCategory } from '../../../src/contracts/glassnews'
-import type { FetchLike } from '../net-client'
+import type { FetchLike } from '../../../src/core/http-fetch'
 
 export type SourceCategory = Exclude<TopicCategory, 'all'>
 

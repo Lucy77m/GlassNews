@@ -1,3 +1,4 @@
+import './dom-parser-node'
 import { recordObservationRun, recordTopicObservations, type ObservedSource } from './observation-history'
 import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
 import type { NetworkMode, Platform } from '../../src/contracts/glassnews'

@@ -1,5 +1,5 @@
 import { parseFeedXml } from '../../feed-parser'
-import { NetHttpError } from '../../net-client'
+import { NetHttpError } from '../../../../src/core/http-fetch'
 import { getText, normalizeRankEngagement, toIsoTimestamp } from '../cn/helpers'
 import type { RawFeedItem, SourceAdapter } from '../types'
 

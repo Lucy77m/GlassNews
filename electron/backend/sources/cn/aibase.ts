@@ -1,4 +1,4 @@
-import { parseHTML } from 'linkedom'
+import { parseHtmlDocument } from '../../../../src/core/dom-parser'
 import type { RawFeedItem, SourceAdapter } from '../types'
 import { decodeHtmlText, getText, normalizeRankEngagement, toIsoTimestamp } from './helpers'
 
@@ -36,7 +36,7 @@ export const aibaseAdapter: SourceAdapter = {
     const html = await getText(AIBASE_NEWS_URL, ctx, {
       Referer: 'https://www.aibase.com/zh',
     })
-    const { document } = parseHTML(html)
+    const document = parseHtmlDocument(html, AIBASE_NEWS_URL)
     const seen = new Set<string>()
     const items: RawFeedItem[] = []
     const now = ctx?.now ?? new Date()

@@ -1,4 +1,4 @@
-import { fetchJson } from '../../net-client'
+import { fetchJson } from '../../../../src/core/http-fetch'
 import { asArray, asNumber, asRecord, asString, normalizeRankEngagement, toIsoTimestamp } from '../cn/helpers'
 import type { RawFeedItem, SourceAdapter } from '../types'
 
