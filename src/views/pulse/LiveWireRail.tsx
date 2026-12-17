@@ -4,7 +4,7 @@ import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT, VirtualList } from '@/components/
 import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ListTitleText } from '@/components/common/BilingualText'
-import { Check, CheckCheck, Circle, Eye, EyeOff, Filter } from 'lucide-react'
+import { Check, CheckCheck, Circle, ExternalLink, Eye, EyeOff, Filter } from 'lucide-react'
 import { RailColumn } from '@/components/common/RailColumn'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking } from '@/contracts/workspace'
@@ -37,7 +37,7 @@ const getKey = (item: TopicCluster) => item.id
 export const LiveWireRail = memo(function LiveWireRail({
   settings, regionFilter, onRegionChange, showRegions, clusters, selectedClusterId,
   sortMode, onSortChange, trackings, unreadCountByTopic, onToggleWatch, syncing,
-  mutedCount = 0, onOpenSourcesSettings, onSelectCluster, collapsed = false, translationVisible = true,
+  mutedCount = 0, onOpenSourcesSettings, onSelectCluster, onOpenClusterInNewTab, collapsed = false, translationVisible = true,
   unreadOnly = false, onToggleUnreadOnly, unreadClusterCount = 0, onMarkAllRead,
   isClusterRead, onToggleClusterRead, hasMoreClusters = false, onLoadMoreClusters,
   lifecycleFilter = 'all', onLifecycleFilterChange,
@@ -59,6 +59,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   mutedCount?: number
   onOpenSourcesSettings: () => void
   onSelectCluster: (id: string) => void
+  onOpenClusterInNewTab?: (id: string) => void
   unreadOnly?: boolean
   onToggleUnreadOnly?: () => void
   unreadClusterCount?: number
@@ -123,18 +124,20 @@ export const LiveWireRail = memo(function LiveWireRail({
   ) : undefined
   return (
     <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter} header={
-      <>
-        <div className="gn-caption whitespace-nowrap font-semibold">{t('modals.hotspot')}{' '}<span className="gn-meta font-normal text-[var(--ink-subtle)]">{clusters.length}</span>
+      <div className="flex w-full min-w-0 flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="gn-caption whitespace-nowrap font-semibold">{t('modals.hotspot')}{' '}<span className="gn-meta font-normal text-[var(--ink-subtle)]">{clusters.length}</span>
+          </div>
+          {selectedCluster && selectedCluster.sparkline24h.length > 0 && (
+            <RankSparklinePopover points={selectedCluster.sparkline24h.map((heat) => ({ heat }))} />
+          )}
         </div>
-        {selectedCluster && selectedCluster.sparkline24h.length > 0 && (
-          <RankSparklinePopover points={selectedCluster.sparkline24h.map((heat) => ({ heat }))} />
-        )}
         <GlassTabs size="xs" aria-label={t('pulse.sortBy')} value={sortMode} onValueChange={onSortChange}
           options={SORT_OPTIONS.map(([value, label]) => ({ value, label: t(label) }))} />
         {selectedCluster && (
-          <CoverageBlindspotStrip topicId={selectedCluster.id} compact className="mt-1 w-full" />
+          <CoverageBlindspotStrip topicId={selectedCluster.id} compact className="w-full" />
         )}
-      </>
+      </div>
     }>
       {showRegions && (
         <div role="group" aria-label={t('pulse.regionFilter')} className="mb-2 flex gap-2">
@@ -232,6 +235,7 @@ export const LiveWireRail = memo(function LiveWireRail({
             active={cluster.id === selectedClusterId} tracking={trackings[cluster.id]}
             unread={unreadCountByTopic[cluster.id] ?? 0} onToggleWatch={onToggleWatch}
             onSelectCluster={onSelectCluster}
+            onOpenInNewTab={onOpenClusterInNewTab}
             onHideTopic={hideSimilarTopic}
             read={isClusterRead ? isClusterRead(cluster) : false}
             onToggleRead={onToggleClusterRead} />
@@ -243,7 +247,7 @@ export const LiveWireRail = memo(function LiveWireRail({
 
 const LiveWireRow = memo(function LiveWireRow({
   cluster, index, settings, active, tracking, unread, onToggleWatch, onSelectCluster,
-  onHideTopic, read = false, onToggleRead,
+  onOpenInNewTab, onHideTopic, read = false, onToggleRead,
 }: {
   cluster: TopicCluster
   index: number
@@ -253,6 +257,7 @@ const LiveWireRow = memo(function LiveWireRow({
   unread: number
   onToggleWatch: (id: string) => void
   onSelectCluster: (id: string) => void
+  onOpenInNewTab?: (id: string) => void
   onHideTopic?: (id: string) => void
   read?: boolean
   onToggleRead?: (cluster: TopicCluster) => void
@@ -284,12 +289,34 @@ const LiveWireRow = memo(function LiveWireRow({
       data-read={read ? 'true' : undefined}
       className="group relative">
       <button type="button" aria-current={active ? 'true' : undefined}
-        onClick={() => onSelectCluster(cluster.id)}
-        className={cn('gn-feed-row', onToggleRead ? 'pr-16' : 'pr-10', read && 'gn-feed-row-read')}>
+        onClick={(event) => {
+          if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault()
+            onOpenInNewTab(cluster.id)
+            return
+          }
+          onSelectCluster(cluster.id)
+        }}
+        onAuxClick={(event) => {
+          if (event.button === 1 && onOpenInNewTab) {
+            event.preventDefault()
+            onOpenInNewTab(cluster.id)
+          }
+        }}
+        className={cn('gn-feed-row', onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}>
         <ListTitleText text={cluster.headline} settings={settings} />
         <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]" title={metadata}>{metadata}</span>
       </button>
       <div className="absolute top-2 right-2 flex items-center gap-0.5">
+        {onOpenInNewTab && (
+          <button type="button"
+            title={t('r20.tabs.openNew')}
+            aria-label={`${t('r20.tabs.openNew')} ${cluster.headline}`}
+            className="gn-icon-btn gn-row-action size-7 text-[var(--ink-subtle)]"
+            onClick={() => onOpenInNewTab(cluster.id)}>
+            <ExternalLink size={13} aria-hidden />
+          </button>
+        )}
         {onToggleRead && (
           <button type="button" aria-pressed={read}
             title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}

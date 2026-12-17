@@ -314,6 +314,23 @@ export function PulseView({
     [leaveOverview, onSelectCluster, railClusters, readState, unreadOnly],
   )
 
+  const openClusterInNewTab = useCallback(
+    (id: string) => {
+      const targetCluster = railClusters.find((item) => item.id === id)
+      const targetSource = targetCluster?.sources[0]
+      if (!targetCluster || !targetSource) return
+      openReaderTabInDeck(targetSource)
+      leaveOverview()
+      setFrontMode('reading')
+      setDifferenceTarget(null)
+      onSelectCluster(id)
+      setReadingSource({ clusterId: id, source: targetSource })
+      readState?.markClusterRead(targetCluster)
+      if (unreadOnly) setPinnedReadId(id)
+    },
+    [leaveOverview, onSelectCluster, railClusters, readState, unreadOnly],
+  )
+
   const handleToggleUnreadOnly = useCallback(() => {
     const next = !unreadOnly
     const current = railClusters.find((item) => item.id === selectedClusterId) ?? railClusters[0]
@@ -578,6 +595,7 @@ export function PulseView({
             mutedCount={mutedCount}
             onOpenSourcesSettings={onOpenSourcesSettings}
             onSelectCluster={handleExplicitSelectCluster}
+            onOpenClusterInNewTab={openClusterInNewTab}
             unreadOnly={unreadOnly}
             onToggleUnreadOnly={readState ? handleToggleUnreadOnly : undefined}
             unreadClusterCount={unreadClusterCount}
@@ -631,11 +649,7 @@ export function PulseView({
         ...(cluster.category ? { subtitle: cluster.category } : {}),
       }))}
       onPeekOpen={(item) => handleExplicitSelectCluster(item.id)}
-      onPeekOpenInNewTab={(item) => {
-        const target = railClusters.find((cluster) => cluster.id === item.id)?.sources[0]
-        if (target) openReaderTabInDeck(target)
-        handleExplicitSelectCluster(item.id)
-      }}
+      onPeekOpenInNewTab={(item) => openClusterInNewTab(item.id)}
       main={
         <section aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
           {viewToggle}
@@ -795,6 +809,7 @@ export function PulseView({
           mutedCount={mutedCount}
           onOpenSourcesSettings={onOpenSourcesSettings}
           onSelectCluster={handleExplicitSelectCluster}
+          onOpenClusterInNewTab={openClusterInNewTab}
           unreadOnly={unreadOnly}
           onToggleUnreadOnly={readState ? handleToggleUnreadOnly : undefined}
           unreadClusterCount={unreadClusterCount}

@@ -87,10 +87,8 @@ export function CopilotDrawer() {
       const action = findShortcutActionForEvent(event, settings.shortcuts.keymap)
       if (action === 'openCopilot') {
         event.preventDefault()
-        setOpen((prev) => {
-          if (!prev) void refreshSessions()
-          return !prev
-        })
+        if (!open) void refreshSessions()
+        setOpen((prev) => !prev)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -219,7 +217,7 @@ export function CopilotDrawer() {
     <aside
       aria-label={t('r20.copilot.title')}
       data-copilot-drawer=""
-      className="fixed inset-y-0 right-0 z-50 flex w-[min(460px,92vw)] flex-col border-l border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-popover)]"
+      className="fixed inset-y-0 right-0 z-50 flex w-[min(460px,92vw)] flex-col border-l border-[var(--rule-strong)] bg-[var(--paper)] pt-[var(--gn-titlebar-h)] shadow-[var(--shadow-popover)]"
     >
       <header className="flex shrink-0 items-start justify-between gap-2 border-b border-[var(--rule)] px-4 py-3">
         <div className="min-w-0">

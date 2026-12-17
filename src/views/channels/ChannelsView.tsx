@@ -2,9 +2,10 @@ import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT, VirtualList } from '@/components/
 import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
 import { ListTitleText } from '@/components/common/BilingualText'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Bookmark, BookmarkCheck, Check, CheckCheck, Circle, RefreshCw, Star, StarOff } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Check, CheckCheck, Circle, ExternalLink, RefreshCw, Star, StarOff } from 'lucide-react'
 import { RailColumn } from '@/components/common/RailColumn'
 import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
+import { openReaderTabInDeck } from '@/lib/reader-tabs'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { BackendChannelPreview, SourceAdapterStatus } from '@/contracts/backend'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
@@ -287,6 +288,14 @@ export function ChannelsView({
     [readState, unreadOnly],
   )
 
+  const handleOpenItemInNewTab = useCallback(
+    (item: SourceItem) => {
+      openReaderTabInDeck(item)
+      handleExplicitSelectItem(item)
+    },
+    [handleExplicitSelectItem],
+  )
+
   const handleToggleUnreadOnly = useCallback(() => {
     const next = !unreadOnly
     const current = keywordFilteredItems.find((item) => item.url === selectedSourceUrl) ?? keywordFilteredItems[0]
@@ -527,7 +536,7 @@ export function ChannelsView({
                 <ChannelRow item={item} index={index} settings={settings}
                   active={selectedSource?.url === item.url} saved={savedUrls.has(item.url)}
                   read={isItemRead(item)}
-                  onSelect={handleExplicitSelectItem} onToggleSave={onToggleSaveArticle}
+                  onSelect={handleExplicitSelectItem} onOpenInNewTab={handleOpenItemInNewTab} onToggleSave={onToggleSaveArticle}
                   onToggleRead={readState ? handleToggleItemRead : undefined} />
               )}
             />
@@ -539,7 +548,7 @@ export function ChannelsView({
 }
 
 const ChannelRow = memo(function ChannelRow({
-  item, index, settings, active, saved, read = false, onSelect, onToggleSave, onToggleRead,
+  item, index, settings, active, saved, read = false, onSelect, onOpenInNewTab, onToggleSave, onToggleRead,
 }: {
   item: SourceItem
   index: number
@@ -548,6 +557,7 @@ const ChannelRow = memo(function ChannelRow({
   saved: boolean
   read?: boolean
   onSelect: (item: SourceItem) => void
+  onOpenInNewTab?: (item: SourceItem) => void
   onToggleSave: (item: SourceItem) => void
   onToggleRead?: (item: SourceItem) => void
 }) {
@@ -562,8 +572,21 @@ const ChannelRow = memo(function ChannelRow({
   return (
     <div className="group relative" data-read={read ? 'true' : undefined}>
       <button type="button" aria-current={active ? 'true' : undefined}
-        className={cn('gn-feed-row', onToggleRead ? 'pr-16' : 'pr-10', read && 'gn-feed-row-read')}
-        onClick={() => onSelect(item)}>
+        className={cn('gn-feed-row', onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}
+        onClick={(event) => {
+          if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault()
+            onOpenInNewTab(item)
+            return
+          }
+          onSelect(item)
+        }}
+        onAuxClick={(event) => {
+          if (event.button === 1 && onOpenInNewTab) {
+            event.preventDefault()
+            onOpenInNewTab(item)
+          }
+        }}>
         <ListTitleText text={item.title} settings={settings} />
         <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
           {String(rank).padStart(2, '0')} · {formatRelativeTimeZh(item.publishedAt)}
@@ -572,6 +595,15 @@ const ChannelRow = memo(function ChannelRow({
         </span>
       </button>
       <div className="absolute top-2 right-2 flex items-center gap-0.5">
+        {onOpenInNewTab && (
+          <button type="button"
+            title={t('r20.tabs.openNew')}
+            aria-label={`${t('r20.tabs.openNew')} ${item.title}`}
+            className="gn-icon-btn gn-row-action size-7 text-[var(--ink-subtle)]"
+            onClick={() => onOpenInNewTab(item)}>
+            <ExternalLink size={13} aria-hidden />
+          </button>
+        )}
         {onToggleRead && (
           <button type="button" aria-pressed={read}
             title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}

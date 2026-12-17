@@ -7,8 +7,9 @@ const FALLBACK_ROWS = 20
 
 export function getVisibleRange(count: number, height: number, top: number, rowHeight: number): VisibleRange {
   if (height <= 0) return { start: 0, end: Math.min(count, FALLBACK_ROWS) - 1 }
-  const start = Math.min(count, Math.max(0, Math.floor(top / rowHeight)))
-  const end = Math.min(count - 1, Math.ceil((top + height) / rowHeight) - 1)
+  const safeTop = Math.max(0, top)
+  const start = Math.min(count, Math.max(0, Math.floor(safeTop / rowHeight)))
+  const end = Math.min(count - 1, Math.ceil((safeTop + height) / rowHeight) - 1)
   return end >= start ? { start, end } : EMPTY_VISIBLE_RANGE
 }
 

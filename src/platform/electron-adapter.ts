@@ -811,6 +811,16 @@ export function createElectronPlatformAdapter(
               desktopApi.readerWebBilingualRestore
                 ? desktopApi.readerWebBilingualRestore()
                 : Promise.resolve(readerWebUnavailable()),
+            findInPage: (query, options) =>
+              desktopApi.readerWebFindInPage
+                ? desktopApi.readerWebFindInPage(query, options)
+                : Promise.resolve(0),
+            stopFind: (action) =>
+              desktopApi.readerWebStopFind
+                ? desktopApi.readerWebStopFind(action)
+                : Promise.resolve(false),
+            onFindResult: (callback) =>
+              desktopApi.onReaderWebFindResult ? desktopApi.onReaderWebFindResult(callback) : () => {},
             onState: (callback) =>
               desktopApi.onReaderWebState ? desktopApi.onReaderWebState(callback) : () => {},
           }

@@ -8,7 +8,7 @@ import type { SourceItem } from '@/contracts/glassnews'
 import { displaySourceName, formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { useReadingProgress } from '@/lib/use-reading-progress'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
-import { ArticleFindBar } from './ArticleFindBar'
+import { ReaderFindLayer } from './ReaderFindLayer'
 import { ArticleNotesPanel } from './ArticleNotesPanel'
 import { ArticleTocPopover } from './ArticleTocPopover'
 import { HighlightToolbar } from './HighlightToolbar'
@@ -93,15 +93,14 @@ function ArticleReaderSession({
     readingMinutes, findMatches, safeFindActiveIndex, findSpansByBlock, listFindSpansByBlock,
     handleImageResolved, handleOpenLightbox, handleJumpToc,
   } = useArticleReaderTools({ doc, fallbackSummary, bodyScrollRef })
-  const effectiveWebViewSuppressed =
-    webViewSuppressed || readerMenuOpen || tocOpen || findOpen || lightboxIndex !== null
+  const effectiveWebViewSuppressed = webViewSuppressed || readerMenuOpen || tocOpen || lightboxIndex !== null
   const {
     inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode, clearWebSession, clearingWebSession, suppressAutoTranslation,
   } = useReaderWebHost({ activeSource, doc, loading, settings, startInPureMode, effectiveWebViewSuppressed })
   useArticleAutoTranslation(settings, suppressAutoTranslation, article)
   useReaderFindShortcut({
     inWebMode, articleRootRef, setTocOpen, setFindOpen, captureShortcut: settings?.shortcuts.globalCapture,
-    blocked: webViewSuppressed || readerMenuOpen || lightboxIndex !== null || !doc?.blocks.length,
+    blocked: webViewSuppressed || readerMenuOpen || lightboxIndex !== null || (!inWebMode && !doc?.blocks.length),
   })
   const {
     highlights, highlightsByBlock, flashHighlightId, toolbarState, setToolbarState, updateHighlight,
@@ -210,18 +209,14 @@ function ArticleReaderSession({
         />
       )}
 
-      {findOpen && !inWebMode && (
-        <ArticleFindBar
-          query={findQuery}
-          matchCount={findMatches.length}
-          activeIndex={safeFindActiveIndex}
+      {findOpen && (
+        <ReaderFindLayer
+          open={findOpen} inWebMode={inWebMode} webApi={readerWebApi}
+          query={findQuery} matchCount={findMatches.length} activeIndex={safeFindActiveIndex}
           onQueryChange={setFindQuery}
           onNext={() => setFindActiveIndex((i) => i + 1)}
           onPrev={() => setFindActiveIndex((i) => i - 1)}
-          onClose={() => {
-            setFindOpen(false)
-            setFindQuery('')
-          }}
+          onClose={() => { setFindOpen(false); setFindQuery('') }}
         />
       )}
 

@@ -109,10 +109,8 @@ export function useReaderFindShortcut({
 }) {
   useEffect(() => {
     if (inWebMode) {
-      // A hidden find bar or TOC would keep the native web view suppressed.
+      // TOC remains pure-mode only; web mode supports native find-in-page via Ctrl+F.
       setTocOpen(false)
-      setFindOpen(false)
-      return
     }
     if (blocked) return
     const onKeyDown = (event: KeyboardEvent) => {

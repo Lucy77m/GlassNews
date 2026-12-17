@@ -109,7 +109,7 @@ export function ArticleToolbar({
               <ListTree size={14} aria-hidden />
             </button>
           )}
-          {!inWebMode && doc && doc.blocks.length > 0 && (
+          {(inWebMode || (doc && doc.blocks.length > 0)) && (
             <button
               type="button"
               className="gn-reader-mini-btn"

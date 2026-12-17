@@ -1,7 +1,8 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
+import { useSettings } from '@/settings/store'
 
 const RATE_OPTIONS = [0.8, 1, 1.2, 1.5, 1.75, 2] as const
 
@@ -10,7 +11,11 @@ const RATE_OPTIONS = [0.8, 1, 1.2, 1.5, 1.75, 2] as const
  */
 export function BroadsheetAudioBar() {
   const { t } = useI18n()
+  const { settings } = useSettings()
   const audio = useMemo(() => getBroadsheetAudio(), [])
+  useEffect(() => {
+    audio.configure(settings.reading.tts ?? {})
+  }, [audio, settings.reading.tts])
   const snapshot = useSyncExternalStore(
     (listener) => audio.subscribe(listener),
     () => audio.getSnapshot(),

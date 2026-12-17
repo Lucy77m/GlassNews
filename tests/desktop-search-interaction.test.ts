@@ -233,9 +233,13 @@ describe('local article find', () => {
     await act(() => root.render(createElement(Reader, { ...available, captureShortcut: 'CommandOrControl+F' })))
     await press(window, 'f', { ctrlKey: true })
     expect(setFindOpen).not.toHaveBeenCalled()
+    setFindOpen.mockClear()
+    setTocOpen.mockClear()
     await act(() => root.render(createElement(Reader, { ...available, inWebMode: true })))
     await press(window, 'f', { ctrlKey: true })
-    expect(setFindOpen).toHaveBeenCalledExactlyOnceWith(false)
+    // R20: web mode keeps the same Ctrl+F entry and drives native findInPage via ReaderFindLayer.
+    expect(setFindOpen).toHaveBeenCalledExactlyOnceWith(true)
+    expect(setTocOpen).toHaveBeenCalledWith(false)
   })
 
   it('does not let IME confirmation or cancellation navigate results or close the find bar', async () => {

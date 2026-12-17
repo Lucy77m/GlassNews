@@ -533,11 +533,6 @@ export async function syncSearchWatchFeed(
   // 单日请求配额硬上限（所有提供方统一执行，按自然日复位）
   const usedToday = feed.quotaDate === today ? feed.dailyRequestsUsed : 0
   if (usedToday >= feed.dailyQuotaLimit) {
-    try {
-      db.prepare('UPDATE search_watch_feeds SET daily_requests_used = 0, quota_date = ? WHERE id = ?').run(today, id)
-    } catch {
-      // ignore
-    }
     return {
       ...baseWithProvider,
       ok: false,

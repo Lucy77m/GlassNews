@@ -9,15 +9,18 @@ import { SEARCH_WATCH_BYOK_PROVIDERS, SEARCH_WATCH_ZERO_KEY_PROVIDERS } from '@/
 import type { TopicCategory } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
 import { getR20Bridge } from '@/platform/r20-bridge'
+import { useSettings, updateSettings } from '@/settings/store'
 
 const CATEGORIES: Array<Exclude<TopicCategory, 'all'>> = ['hot', 'ai', 'tech', 'finance', 'society', 'culture', 'sports']
 const BYOK_KEYS: SearchKeyProvider[] = ['tavily', 'brave', 'deepseek-web', 'custom-search-api']
 
 export function SearchWatchPanel() {
   const { t } = useI18n()
+  const { settings } = useSettings()
   const bridge = useMemo(() => getR20Bridge(), [])
   const [feeds, setFeeds] = useState<SearchWatchFeed[]>([])
   const [keyStatus, setKeyStatus] = useState<SearchApiKeyStatus[]>([])
+  const [customEndpoint, setCustomEndpoint] = useState(settings.sources.searchProviders?.customSearchEndpoint ?? '')
   const [name, setName] = useState('')
   const [query, setQuery] = useState('')
   const [excludeText, setExcludeText] = useState('')
@@ -109,6 +112,23 @@ export function SearchWatchPanel() {
     if (!bridge) return
     await bridge.searchWatch.deleteApiKey(keyProvider)
     await refresh()
+  }
+
+  const saveCustomEndpoint = () => {
+    const endpoint = customEndpoint.trim().slice(0, 512)
+    updateSettings((prev) => ({
+      ...prev,
+      sources: {
+        ...prev.sources,
+        searchProviders: {
+          ...prev.sources.searchProviders,
+          customSearchEndpoint: endpoint,
+          customSearchEnabled: Boolean(endpoint),
+        },
+      },
+    }))
+    setCustomEndpoint(endpoint)
+    setMessage(t('r20.searchWatch.endpointSaved'))
   }
 
   if (!bridge) return null
@@ -253,6 +273,21 @@ export function SearchWatchPanel() {
             </div>
           )
         })}
+        <div className="space-y-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] p-2">
+          <span className="gn-caption font-medium text-[var(--ink)]">{t('r20.searchWatch.customSearchEndpoint')}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label={t('r20.searchWatch.customSearchEndpoint')}
+              placeholder="https://..."
+              value={customEndpoint}
+              onChange={(event) => setCustomEndpoint(event.target.value)}
+              className="gn-caption min-w-0 flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
+            />
+            <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]" onClick={saveCustomEndpoint}>
+              {t('r20.searchWatch.saveEndpoint')}
+            </button>
+          </div>
+        </div>
       </div>
       {message && <p className="gn-meta text-[var(--accent)]" role="status">{message}</p>}
     </section>
