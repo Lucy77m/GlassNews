@@ -7,11 +7,16 @@ import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
 import type { SourceCategory } from './sources/types'
 import { EN_STOP_WORDS, ZH_STOP_BIGRAMS, ENTITY_MATCHERS, FACET_MATCHERS, normalizeClusteringText } from './clustering-ontology'
 import {
+  CORROBORATING_ACTION_FAMILIES,
   computeSalientOverlap,
+  detectSportGender,
+  extractEventActionFamilies,
   extractHeadlineSalientTokens,
   hasContradictoryEventFrame,
+  hasGenderCompetitionMismatch,
   isDigestOrRoundup,
   normalizeEnglishToken,
+  staticNewsTermWeight,
 } from './clustering-features'
 
 const CLUSTER_WINDOW_MS = 48 * 60 * 60 * 1000
@@ -247,7 +252,7 @@ export function tokenizeWeighted(title: string, excerpt = ''): Map<string, numbe
 export function computeWeightedSimilarity(
   left: Map<string, number>,
   right: Map<string, number>,
-  weightFor: (key: string) => number = () => 1,
+  weightFor: (key: string) => number = staticNewsTermWeight,
 ): number {
   if (left.size === 0 || right.size === 0) return 0
   let intersection = 0
@@ -279,12 +284,19 @@ function features(title: string, excerpt: string) {
   const headline = normalizeClusteringText(title)
   const normalized = excerpt ? normalizeClusteringText(text) : headline
   const concepts = extractBilingualConcepts(normalized)
+  const titleConcepts = extractBilingualConcepts(headline)
+  const actions = extractEventActionFamilies(normalized)
+  const titleActions = extractEventActionFamilies(headline)
   const titleWeights = new Map<string, number>()
   addWeightedSegment(titleWeights, headline, 2, excerpt ? undefined : concepts.entities)
   const weights = new Map<string, number>(titleWeights)
   if (excerpt && excerpt !== title) addWeightedSegment(weights, normalizeClusteringText(excerpt), 1)
+  const gender = detectSportGender(normalized)
   const value = {
     concepts,
+    titleConcepts,
+    actions,
+    titleActions,
     weights,
     titleWeights,
     salient: extractHeadlineSalientTokens(title),
@@ -292,9 +304,12 @@ function features(title: string, excerpt: string) {
     cjk: isPredominantlyCjk(text),
     urls: extractCanonicalUrls(undefined, text),
     events: extractNormalizedEventNumbers(normalized),
+    titleEvents: extractNormalizedEventNumbers(headline),
     headline,
     category: inferNormalizedCategory(headline, 'hot'),
     versions: Array.from(headline.matchAll(VERSION_PATTERN), (match) => [match[1].split(/\s+/)[0]!, match[2]] as const),
+    womensSport: gender.womens,
+    mensSport: gender.mens,
   }
   if (featureCache.size >= 4096) featureCache.delete(featureCache.keys().next().value!)
   featureCache.set(key, value)
@@ -303,6 +318,9 @@ function features(title: string, excerpt: string) {
 type TextFeatures = ReturnType<typeof features>
 const featureCache = new Map<string, {
   concepts: ReturnType<typeof extractBilingualConcepts>
+  titleConcepts: ReturnType<typeof extractBilingualConcepts>
+  actions: Set<string>
+  titleActions: Set<string>
   weights: Map<string, number>
   titleWeights: Map<string, number>
   salient: Set<string>
@@ -310,9 +328,12 @@ const featureCache = new Map<string, {
   cjk: boolean
   urls: Set<string>
   events: Set<string>
+  titleEvents: Set<string>
   headline: string
   category: SourceCategory
   versions: Array<readonly [string, string]>
+  womensSport: boolean
+  mensSport: boolean
 }>()
 
 function contradictsVersion(left: TextFeatures, right: TextFeatures): boolean {
@@ -327,6 +348,7 @@ function contradictsVersion(left: TextFeatures, right: TextFeatures): boolean {
 
 function contradictoryEvents(left: TextFeatures, right: TextFeatures): boolean {
   if (hasContradictoryEventFrame(left.headline, right.headline)) return true
+  if (hasGenderCompetitionMismatch(left, right)) return true
   const a = [...left.concepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
   const b = [...right.concepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
   const incompatible = [
@@ -362,31 +384,56 @@ function semanticSimilarity(
     const minDigestTitleLex = left.isDigest && right.isDigest ? 0.5 : 0.45
     return titleLex >= minDigestTitleLex ? titleLex : 0
   }
-  const entities = [...left.concepts.entities].filter((entity) => right.concepts.entities.has(entity))
-  const facets = [...left.concepts.facets].filter((facet) => right.concepts.facets.has(facet))
-  const models = intersectCount(left.concepts.specificTokens, right.concepts.specificTokens)
-  const dates = intersectCount(left.events, right.events)
+  const salientStats = computeSalientOverlap(left.salient, right.salient)
+  const titleEntitiesShared = [...left.titleConcepts.entities].filter((entity) => right.titleConcepts.entities.has(entity))
+  const titleFacetsShared = [...left.titleConcepts.facets].filter((facet) => right.titleConcepts.facets.has(facet))
+  const titleModels = intersectCount(left.titleConcepts.specificTokens, right.titleConcepts.specificTokens)
+  const titleDates = intersectCount(left.titleEvents, right.titleEvents)
+  const titleActionsShared = [...left.titleActions].filter((action) => right.titleActions.has(action))
+  // 主题锚定：导语实体/事件证据必须在标题层面有最小锚点（共享词/显著专名/标题概念）才可参与语义佐证，
+  // 避免长导语中顺带提及某公司或模型名就把无关文章吸并。
+  const anchored = titleLex >= 0.05 || salientStats.shared >= 1 ||
+    titleEntitiesShared.length > 0 || titleFacetsShared.length > 0 || titleModels > 0 || titleDates > 0 || titleActionsShared.length > 0
+  const entities = anchored
+    ? [...left.concepts.entities].filter((entity) => right.concepts.entities.has(entity))
+    : []
+  const facets = anchored
+    ? [...left.concepts.facets].filter((facet) => right.concepts.facets.has(facet))
+    : []
+  const models = anchored ? intersectCount(left.concepts.specificTokens, right.concepts.specificTokens) : 0
+  const dates = anchored ? intersectCount(left.events, right.events) : 0
+  const actions = anchored
+    ? [...left.actions].filter((action) => right.actions.has(action) && CORROBORATING_ACTION_FAMILIES.has(action))
+    : []
   const notable = entities.filter((entity) => !GENERIC_ENTITIES.has(entity)).length
   const strongFacets = facets.filter((facet) => !GENERIC_FACETS.has(facet)).length
+  const sharedWorks = anchored
+    ? [...left.salient].filter((token) => token.startsWith('q:') && right.salient.has(token)).length
+    : 0
   const fullLexical = computeWeightedSimilarity(left.weights, right.weights, weight)
   const lexical = Math.max(fullLexical, titleLex * 0.94)
-  const salientStats = computeSalientOverlap(left.salient, right.salient)
+  // 单一实体（含泛实体）且缺少型号/事件数字/动作谓词/强特征/共享作品名时收紧防误合并。
   if (
     entities.length === 1 &&
-    notable === 0 &&
     !models &&
     !dates &&
-    !facets.length &&
-    lexical < 0.34 &&
-    titleLex < 0.28 &&
+    !actions.length &&
+    strongFacets === 0 &&
+    sharedWorks === 0 &&
+    lexical < 0.32 &&
+    titleLex < 0.26 &&
     salientStats.shared < 2
   ) {
     return 0
   }
-  const corroborated = models > 0 || dates > 0 || (notable > 0 && (entities.length > 1 || strongFacets > 0)) ||
-    (entities.length > 0 && strongFacets > 1)
+  const corroborated = models > 0 || dates > 0 ||
+    (notable > 0 && (entities.length > 1 || strongFacets > 0 || sharedWorks > 0)) ||
+    (entities.length > 0 && strongFacets > 1) ||
+    (strongFacets > 0 && actions.length > 0) ||
+    (entities.length > 1 && actions.length > 0)
   const semantic = corroborated ? Math.min(0.84,
     0.12 + notable * 0.09 + Math.min(entities.length, 3) * 0.035 + Math.min(facets.length, 3) * 0.05 +
+    Math.min(sharedWorks, 2) * 0.05 + Math.min(actions.length, 2) * 0.08 +
     Math.min(models, 2) * 0.18 + Math.min(dates, 2) * 0.13,
   ) : 0
   const salientBoost =

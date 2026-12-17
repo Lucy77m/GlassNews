@@ -11,11 +11,18 @@ const DIGEST_TITLE_PATTERNS: RegExp[] = [
   /\.\s+And,\s+/i,
 ]
 
+/** 中文资讯站常见的「聚合栏目品牌」后缀（如「极客早知道」「科技速览」）。 */
+const DIGEST_BRAND_PATTERN = /(?:早知道|速览|速递|简报|必读|要闻|盘点|汇总|一览|早点|夜读|周末版)/u
+
 /** 检测是否为早报/汇总/多事件合集类条目（防止把无关单事件吸进合集黑洞）。 */
 export function isDigestOrRoundup(title: string, excerpt = ''): boolean {
   const cleanTitle = title.trim()
   if (!cleanTitle) return false
   if (DIGEST_TITLE_PATTERNS.some((pattern) => pattern.test(cleanTitle))) return true
+  // 多栏拼接标题：以「；」「｜」分隔的多条独立要闻（如「A发布；B曝光；C获奖｜极客早知道」）
+  const segments = cleanTitle.split(/[；;｜|]/u).map((part) => part.trim()).filter((part) => part.length >= 4)
+  if (segments.length >= 3) return true
+  if (segments.length >= 2 && DIGEST_BRAND_PATTERN.test(cleanTitle)) return true
   // 多句拼接标题（如 "A happens. B happens. And, C happens"）
   const sentenceBreaks = cleanTitle.split(/[.。；;]\s+(?=[A-Z\u4e00-\u9fff])/).filter((s) => s.trim().length > 10)
   if (sentenceBreaks.length >= 3) return true
@@ -66,6 +73,14 @@ export function normalizeEnglishToken(raw: string): string {
   if (EN_ABBREV_CANONICAL[token]) return EN_ABBREV_CANONICAL[token]
   if (/\d/.test(token) || token.includes('/') || token.includes('.')) return token
 
+  // 派生词缀归一：-ize/-ization 共享词干（finalizes/finalization/final → final），
+  // 放在英美拼写归一之前，避免 optimise → optimize 被二次截断。
+  if (token.length >= 9 && (token.endsWith('izations') || token.endsWith('isations'))) token = token.slice(0, -8)
+  else if (token.length >= 8 && (token.endsWith('ization') || token.endsWith('isation'))) token = token.slice(0, -7)
+  else if (token.length >= 7 && (token.endsWith('izes') || token.endsWith('ized'))) token = token.slice(0, -4)
+  else if (token.length >= 7 && token.endsWith('izing')) token = token.slice(0, -5)
+  else if (token.length >= 7 && token.endsWith('ize')) token = token.slice(0, -3)
+
   // 英美拼写归一
   if (token.length >= 6 && token.endsWith('ised')) token = `${token.slice(0, -4)}ized`
   else if (token.length >= 6 && token.endsWith('ising')) token = `${token.slice(0, -5)}izing`
@@ -92,12 +107,22 @@ const CAP_STOP_WORDS = new Set([
   'what', 'when', 'where', 'who', 'new', 'top', 'best', 'live', 'watch', 'update', 'breaking',
   'exclusive', 'report', 'reports', 'says', 'said', 'over', 'under', 'into', 'amid', 'first',
   'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
-  'january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  // 标题体（Title Case）中频繁首字母大写的通用动词/形容词，不应被当作专名
+  'bring', 'brings', 'attempt', 'attempts', 'play', 'plays', 'win', 'wins', 'won', 'score', 'scores',
+  'hold', 'held', 'punish', 'punishes', 'cost', 'costs', 'extend', 'extends', 'defeat', 'defeats',
+  'beat', 'beats', 'die', 'dies', 'died', 'dead', 'tell', 'tells', 'reveal', 'reveals', 'show', 'shows',
+  'get', 'gets', 'make', 'makes', 'take', 'takes', 'give', 'gives', 'set', 'sets', 'call', 'calls',
+  'ask', 'asks', 'urge', 'urges', 'warn', 'warns', 'face', 'faces', 'join', 'joins', 'leave', 'leaves',
+  'return', 'returns', 'open', 'opens', 'close', 'closes', 'cut', 'cuts', 'raise', 'raises', 'buy', 'buys',
+  'sell', 'sells', 'plan', 'plans', 'seek', 'seeks', 'hit', 'hits', 'lead', 'leads', 'rise', 'rises',
+  'fall', 'falls', 'drop', 'drops', 'gain', 'gains', 'launch', 'launches', 'unveil', 'unveils',
 ])
 
 /**
  * 从原始标题（保留大小写与引号）提取显著专名、引号作品/项目名和稀有核心词，
  * 用于标题级专用相似度计算，不受长导语噪声稀释。
+ * 连续多词专名合并为单个 `np:` 单元（不再拆成多个 `p:` 重复计数）。
  */
 export function extractHeadlineSalientTokens(rawTitle: string): Set<string> {
   const salient = new Set<string>()
@@ -120,10 +145,15 @@ export function extractHeadlineSalientTokens(rawTitle: string): Set<string> {
 
   // 2. 英文非句首首字母大写专名及连续专名短语（如 "OpenAI", "Federal Reserve", "Taylor Swift"）
   const words = trimmed.split(/\s+/)
-  let phraseBuf: string[] = []
+  let phraseBuf: Array<{ norm: string; eligible: boolean }> = []
   const flushPhrase = () => {
-    if (phraseBuf.length >= 2) {
-      salient.add(`np:${phraseBuf.join(' ')}`)
+    if (phraseBuf.length >= 2 && phraseBuf.length <= 3) {
+      salient.add(`np:${phraseBuf.map((item) => item.norm).join(' ')}`)
+    } else {
+      // 超过 3 个连续首字母大写词通常不是单一机构名（标题体里夹带普通名词），拆回单token
+      for (const item of phraseBuf) {
+        if (item.eligible) salient.add(`p:${item.norm}`)
+      }
     }
     phraseBuf = []
   }
@@ -137,10 +167,8 @@ export function extractHeadlineSalientTokens(rawTitle: string): Set<string> {
     const isProper = /^[A-Z][a-zA-Z0-9'-]{1,}$/.test(clean) || /^[A-Z]{2,6}$/.test(clean)
     if (isProper && !CAP_STOP_WORDS.has(lower)) {
       const norm = normalizeEnglishToken(clean)
-      if (i > 0 || /^[A-Z]{2,}$/.test(clean) || /[A-Z].*[A-Z]/.test(clean)) {
-        salient.add(`p:${norm}`)
-      }
-      phraseBuf.push(norm)
+      const eligible = i > 0 || /^[A-Z]{2,}$/.test(clean) || /[A-Z].*[A-Z]/.test(clean)
+      phraseBuf.push({ norm, eligible })
     } else {
       flushPhrase()
     }
@@ -158,6 +186,11 @@ export function extractHeadlineSalientTokens(rawTitle: string): Set<string> {
   return salient
 }
 
+function salientTokenWeight(token: string): number {
+  if (token.startsWith('np:')) return 2
+  return 1
+}
+
 export function computeSalientOverlap(left: Set<string>, right: Set<string>): {
   shared: number
   jaccard: number
@@ -165,12 +198,16 @@ export function computeSalientOverlap(left: Set<string>, right: Set<string>): {
 } {
   if (left.size === 0 || right.size === 0) return { shared: 0, jaccard: 0, overlapCoeff: 0 }
   let shared = 0
+  let leftWeight = 0
+  let rightWeight = 0
+  for (const token of left) leftWeight += salientTokenWeight(token)
+  for (const token of right) rightWeight += salientTokenWeight(token)
   for (const token of left) {
-    if (right.has(token)) shared += 1
+    if (right.has(token)) shared += salientTokenWeight(token)
   }
   if (shared === 0) return { shared: 0, jaccard: 0, overlapCoeff: 0 }
-  const union = left.size + right.size - shared
-  const minSize = Math.min(left.size, right.size)
+  const union = leftWeight + rightWeight - shared
+  const minSize = Math.min(leftWeight, rightWeight)
   return {
     shared,
     jaccard: shared / union,
@@ -216,4 +253,95 @@ export function hasContradictoryEventFrame(leftHeadline: string, rightHeadline: 
   return MUTUALLY_EXCLUSIVE_FRAME_PAIRS.some(
     ([a, b]) => (left.has(a) && right.has(b)) || (left.has(b) && right.has(a)),
   )
+}
+
+/**
+ * 静态新闻词频先验（IR 稀有度先验，不依赖候选池动态统计）：
+ * 高频新闻套话降权，含数字/版本/长专名等稀有词升权。
+ */
+const COMMON_NEWS_TERMS = new Set([
+  'year', 'years', 'week', 'weeks', 'month', 'months', 'day', 'days', 'time', 'times',
+  'today', 'yesterday', 'tomorrow', 'recent', 'recently', 'latest', 'earlier', 'later',
+  'first', 'second', 'third', 'last', 'next', 'past', 'future', 'many', 'some', 'more', 'most',
+  'other', 'others', 'several', 'various', 'including', 'according', 'reportedly', 'expected',
+  'likely', 'possible', 'still', 'even', 'back', 'way', 'ways', 'part', 'parts', 'number', 'numbers',
+  'group', 'groups', 'member', 'members', 'leader', 'leaders', 'people', 'person', 'official', 'officials',
+  'company', 'companies', 'country', 'countries', 'city', 'cities', 'state', 'states', 'government',
+  'million', 'billion', 'percent', 'deal', 'deals', 'plan', 'plans', 'report', 'reports', 'news',
+  'said', 'says', 'told', 'made', 'make', 'makes', 'take', 'takes', 'took', 'give', 'gives', 'gave',
+  'come', 'comes', 'came', 'going', 'went', 'know', 'think', 'want', 'need', 'needs', 'use', 'uses',
+  'used', 'work', 'works', 'help', 'helps', 'start', 'starts', 'started', 'end', 'ends', 'ended',
+  'show', 'shows', 'showed', 'called', 'named', 'set', 'sets', 'put', 'puts', 'keep', 'keeps',
+])
+
+export function staticNewsTermWeight(token: string): number {
+  if (!token) return 1
+  if (token.startsWith('ent:') || token.startsWith('act:')) return 1.25
+  if (/^\d/.test(token) || /\d/.test(token)) return 1.15
+  if (COMMON_NEWS_TERMS.has(token)) return 0.55
+  if (token.length >= 10) return 1.12
+  if (token.length <= 3) return 0.9
+  return 1
+}
+
+type ActionFamilyRule = { id: string; pattern: RegExp }
+
+/**
+ * 通用中英文事件动作谓词家族（动作谓词规范化）：
+ * 把同一语义动作的不同表述（finalizes / final rules / issue final rules）归入同一家族。
+ */
+const EVENT_ACTION_FAMILIES: ActionFamilyRule[] = [
+  { id: 'finalize-rule', pattern: /\b(?:finali[sz](?:e|es|ed|ing|ation)|final\s+rules?|issue[sd]?\s+(?:the\s+)?final\s+rules?|rules?\s+(?:finali[sz]ed|issued|approved|moderni[sz]ed))\b|(?:最终规则|定稿规则|正式规则|敲定规则|规则落地)/i },
+  { id: 'approve', pattern: /\b(?:approv(?:e|es|ed|al)|greenlights?|greenlit|clears?|cleared)\b|(?:批准|获批|核准|放行)/i },
+  { id: 'reject', pattern: /\b(?:reject(?:s|ed|ion)?|den(?:y|ies|ied)|blocks?|blocked|veto(?:es|ed)?|turns?\s+down)\b|(?:否决|驳回|拒绝|叫停)/i },
+  { id: 'acquire', pattern: /\b(?:acquir(?:e|es|ed|ing)|acquisitions?|merg(?:e|es|ed|er)|buyouts?|takeovers?)\b|(?:收购|并购|合并|买断)/i },
+  { id: 'launch', pattern: /\b(?:launch(?:es|ed|ing)?|unveil(?:s|ed)?|introduc(?:e|es|ed|ing)|debut(?:s|ed)?|rolls?\s+out)\b|(?:发布|推出|上线|首发|亮相)/i },
+  { id: 'release', pattern: /\b(?:releas(?:e|es|ed|ing)|ships?\s+(?:a|the|new))\b|(?:发售|上市|开售)/i },
+  { id: 'defeat', pattern: /\b(?:defeat(?:s|ed)?|beat(?:s|en)?|loss\s+to|lose\s+to|lost\s+to|beaten\s+by|held\s+by|draw(?:s|n)?|punish(?:es|ed)?)\b|(?:击败|战胜|负于|不敌|战平|逼平)/i },
+  { id: 'die', pattern: /\b(?:dies?|died|death|dead|passes?\s+away|passed\s+away|obituary)\b|(?:去世|逝世|离世|身亡|讣告)/i },
+  { id: 'win-award', pattern: /\b(?:wins?|won|crowned|named|awarded|honou?red|scoops?|takes?\s+home)\b|(?:获得|荣获|当选|夺得|加冕|获奖)/i },
+  { id: 'sue', pattern: /\b(?:sue[sd]?|suing|lawsuit|legal\s+action)\b|(?:起诉|诉讼|控告)/i },
+  { id: 'resign', pattern: /\b(?:resign(?:s|ed|ation)?|steps?\s+down|stepped\s+down|quits?|leaves?\s+role)\b|(?:辞职|卸任|下台|离任)/i },
+  { id: 'appoint', pattern: /\b(?:appoint(?:s|ed|ment)?|names?\s+(?:as|to)|hires?|hired)\b|(?:任命|提名|聘请)/i },
+  { id: 'transfer', pattern: /\b(?:transfers?|transferring|signing|joins?|joined)\b|(?:转会|加盟|签约)/i },
+  { id: 'rescue', pattern: /\b(?:rescu(?:e|es|ed|ing|ers?)|search\s+and\s+rescue|survivors?)\b|(?:救援|搜救|幸存者)/i },
+  { id: 'quake', pattern: /\b(?:earthquakes?|quakes?|tremors?|magnitude)\b|(?:地震|震级|余震)/i },
+  { id: 'ban', pattern: /\b(?:bans?|banned|banning|prohibit(?:s|ed)?|restrict(?:s|ed|ion)?)\b|(?:禁令|禁止|封禁|限制)/i },
+  { id: 'investigate', pattern: /\b(?:probe[sd]?|investigat(?:e|es|ed|ion|ing)|inquiry|inquiries)\b|(?:调查|审查|问询)/i },
+  { id: 'recall', pattern: /\b(?:recall(?:s|ed|ing)?)\b|(?:召回)/i },
+  { id: 'layoff', pattern: /\b(?:layoffs?|lays?\s+off|job\s+cuts?|cuts?\s+jobs?|redundanc(?:y|ies))\b|(?:裁员|岗位削减)/i },
+  { id: 'delay', pattern: /\b(?:delay(?:s|ed|ing)?|postpon(?:e|es|ed|ing)|pushes?\s+back|pushed\s+back)\b|(?:推迟|延期|延后)/i },
+  { id: 'partner', pattern: /\b(?:partners?\s+with|partnership|teams?\s+up|tie-?up)\b|(?:合作|联手|达成合作)/i },
+]
+
+/** 仅语义较具体的动作家族参与语义佐证；launch/defeat/win-award 等宽口径动词只做弱特征。 */
+export const CORROBORATING_ACTION_FAMILIES = new Set([
+  'finalize-rule', 'reject', 'acquire', 'die', 'sue', 'resign', 'appoint', 'transfer',
+  'rescue', 'quake', 'ban', 'investigate', 'recall', 'layoff', 'delay', 'partner',
+])
+
+export function extractEventActionFamilies(text: string): Set<string> {
+  const families = new Set<string>()
+  if (!text) return families
+  for (const rule of EVENT_ACTION_FAMILIES) {
+    if (rule.pattern.test(text)) families.add(rule.id)
+  }
+  return families
+}
+
+const WOMENS_SPORT_PATTERN = /women['’]s\s+(?:super league|football|soccer|team|national team|singles|doubles|title|game|match)|\bwsl\b|女足|女子足球|女子单打|女子双打|女单|女双/i
+const MENS_SPORT_PATTERN = /\bpremier league\b|\bchampions league\b|\bla liga\b|\bserie a\b|\bbundesliga\b|\bligue 1\b|men['’]s\s+(?:football|soccer|team|national team|singles|doubles|title|game|match)|男足|男子足球|男子单打|男子双打|男单|男双/i
+
+export function detectSportGender(text: string): { womens: boolean; mens: boolean } {
+  return { womens: WOMENS_SPORT_PATTERN.test(text), mens: MENS_SPORT_PATTERN.test(text) }
+}
+
+/** 女子赛事与男子赛事报道不可互并为同一事件（如女足英超 vs 男足英超）。 */
+export function hasGenderCompetitionMismatch(
+  left: { womensSport: boolean; mensSport: boolean },
+  right: { womensSport: boolean; mensSport: boolean },
+): boolean {
+  if (left.womensSport === right.womensSport) return false
+  // 仅一侧明确指向女子赛事时，另一侧要么明确是男子赛事、要么完全未提女子赛事，均视为不同赛事语境。
+  return true
 }

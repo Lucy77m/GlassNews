@@ -36,6 +36,8 @@ import {
   webWatchRowToSource,
 } from '../backend/r20-watch-rows'
 import { isPrivateOrReservedHost } from '../backend/url-safety'
+import { computeLocalReadingStats } from '../backend/reading-stats'
+import { generateWeeklyReview } from '../backend/weekly-review'
 import type { CopilotScopeKind, LibraryQaResult, SearchWatchProviderId } from '../../src/contracts/r20'
 import { isSearchWatchProviderId } from '../../src/contracts/r20'
 
@@ -269,6 +271,8 @@ export class GlassNewsCoreService {
         }
         if (name === 'trigger_sync') return await this.triggerSync(args)
         if (name === 'save_search_watch') return await this.saveSearchWatch(args)
+        if (name === 'export_briefing_html') return await this.exportBriefingHtml(args)
+        if (name === 'trigger_local_sync') return await this.triggerLocalSync(args)
         return await this.dispatchDesktopAction(name, args)
       }
       if (definition.access === 'webhook') {
@@ -304,6 +308,7 @@ export class GlassNewsCoreService {
       else if (uri === 'glassnews://filters') data = this.readFilters()
       else if (uri === 'glassnews://dossiers') data = await this.executeReadTool('list_dossiers', { limit: 50 })
       else if (uri === 'glassnews://watches') data = this.readWatchesOverview()
+      else if (uri === 'glassnews://reading-stats') data = await this.executeReadTool('get_reading_stats', { days: 7 })
       return { ok: true, data: redactSensitivePayload(data) }
     } catch (error) {
       if (error instanceof ToolFailure) return this.fail(error.code, error.message)
@@ -482,6 +487,162 @@ export class GlassNewsCoreService {
     return this.dispatchDesktopAction('save_search_watch', payload)
   }
 
+  /**
+   * 写门控工具 export_briefing_html：本地硬校验白名单参数（拒绝任何路径/凭据字段），
+   * 仅允许桌面端写入已绑定 Vault 的 Briefings 子目录。
+   */
+  private async exportBriefingHtml(rawArgs: Record<string, unknown>): Promise<ToolEnvelope> {
+    const allowed = new Set(['kind', 'dateKey', 'weekKey', 'topicId', 'articleUrl', 'paperTheme', 'language', 'filename'])
+    for (const key of Object.keys(rawArgs)) {
+      if (!allowed.has(key)) {
+        return this.fail('INVALID_ARGUMENT', `export_briefing_html 不支持参数 ${key}；禁止传入任意文件系统路径、目录或凭据字段。`)
+      }
+    }
+    const kind = rawArgs.kind
+    if (kind !== 'daily' && kind !== 'weekly' && kind !== 'article') {
+      return this.fail('INVALID_ARGUMENT', 'kind 必须为 daily、weekly 或 article。')
+    }
+    const payload: Record<string, unknown> = { kind }
+    if (rawArgs.dateKey !== undefined) {
+      if (typeof rawArgs.dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rawArgs.dateKey.trim())) {
+        return this.fail('INVALID_ARGUMENT', 'dateKey 格式应为 YYYY-MM-DD。')
+      }
+      payload.dateKey = rawArgs.dateKey.trim()
+    }
+    if (rawArgs.weekKey !== undefined) {
+      if (typeof rawArgs.weekKey !== 'string' || !/^\d{4}-W\d{2}$/.test(rawArgs.weekKey.trim())) {
+        return this.fail('INVALID_ARGUMENT', 'weekKey 格式应为 YYYY-Www。')
+      }
+      payload.weekKey = rawArgs.weekKey.trim()
+    }
+    if (rawArgs.topicId !== undefined) {
+      if (typeof rawArgs.topicId !== 'string' || !rawArgs.topicId.trim() || rawArgs.topicId.trim().length > 160) {
+        return this.fail('INVALID_ARGUMENT', 'topicId 无效。')
+      }
+      payload.topicId = rawArgs.topicId.trim()
+    }
+    if (rawArgs.articleUrl !== undefined) {
+      if (typeof rawArgs.articleUrl !== 'string') return this.fail('INVALID_ARGUMENT', 'articleUrl 无效。')
+      let parsed: URL
+      try {
+        parsed = new URL(rawArgs.articleUrl.trim())
+      } catch {
+        return this.fail('INVALID_ARGUMENT', 'articleUrl 必须是合法的 http/https 地址。')
+      }
+      if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
+        return this.fail('INVALID_ARGUMENT', 'articleUrl 仅支持不含内嵌凭据的 http/https 地址。')
+      }
+      payload.articleUrl = parsed.toString().slice(0, 1024)
+    }
+    if (rawArgs.paperTheme !== undefined) {
+      const themes = ['studio-white', 'ivory-carbon', 'newsprint-burgundy', 'stone-pine', 'charcoal-ink']
+      if (typeof rawArgs.paperTheme !== 'string' || !themes.includes(rawArgs.paperTheme)) {
+        return this.fail('INVALID_ARGUMENT', 'paperTheme 不受支持。')
+      }
+      payload.paperTheme = rawArgs.paperTheme
+    }
+    if (rawArgs.language !== undefined) {
+      const langs = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
+      if (typeof rawArgs.language !== 'string' || !langs.includes(rawArgs.language)) {
+        return this.fail('INVALID_ARGUMENT', 'language 仅支持 zh-CN / en-US / ja-JP / ko-KR。')
+      }
+      payload.language = rawArgs.language
+    }
+    if (rawArgs.filename !== undefined) {
+      if (typeof rawArgs.filename !== 'string' || /[\\/]/.test(rawArgs.filename) || rawArgs.filename.includes('..')) {
+        return this.fail('INVALID_ARGUMENT', 'filename 仅允许纯文件名，禁止包含路径分隔符或 ..。')
+      }
+      const clean = rawArgs.filename.trim().replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80)
+      if (!clean) return this.fail('INVALID_ARGUMENT', 'filename 清洗后为空。')
+      payload.filename = clean
+    }
+    return this.dispatchDesktopAction('export_briefing_html', payload)
+  }
+
+  /** 写门控工具 trigger_local_sync：仅触发已预配置同步，不接受任何参数（路径/URL/口令必须由桌面端预先配置）。 */
+  private async triggerLocalSync(rawArgs: Record<string, unknown>): Promise<ToolEnvelope> {
+    if (Object.keys(rawArgs).length > 0) {
+      return this.fail(
+        'INVALID_ARGUMENT',
+        'trigger_local_sync 不接受任何参数；同步文件夹、WebDAV 地址与端到端口令必须由用户在桌面端「设置 → 诊断与维护」预先配置。',
+      )
+    }
+    return this.dispatchDesktopAction('trigger_local_sync', {})
+  }
+
+  private listFeedSyncAccountsRead(args: Record<string, unknown>): Record<string, unknown> {
+    const enabledOnly = args.enabledOnly === true
+    const limit = clampInt(args.limit, 50, 1, 100)
+    const accounts = this.withDb((db) => {
+      const rows = this.rows(
+        db,
+        `SELECT id, provider, name, base_url, username, enabled, allow_lan_self_hosted,
+                last_synced_at, last_success_at, last_error, consecutive_failures, cooldown_until,
+                item_count, created_at, updated_at
+         FROM feed_sync_accounts${enabledOnly ? ' WHERE enabled = 1' : ''}
+         ORDER BY updated_at DESC, id ASC LIMIT ?`,
+        [limit],
+      )
+      return rows.map((row) => ({
+        id: asString(row.id),
+        provider: asString(row.provider),
+        name: asString(row.name),
+        baseUrl: asString(row.base_url),
+        username: asString(row.username),
+        enabled: Number(row.enabled ?? 0) === 1,
+        allowLanSelfHosted: Number(row.allow_lan_self_hosted ?? 0) === 1,
+        lastSyncedAt: asString(row.last_synced_at) || undefined,
+        lastSuccessAt: asString(row.last_success_at) || undefined,
+        lastError: asString(row.last_error) || undefined,
+        consecutiveFailures: Number(row.consecutive_failures ?? 0),
+        cooldownUntil: asString(row.cooldown_until) || undefined,
+        itemCount: Number(row.item_count ?? 0),
+        createdAt: asString(row.created_at),
+        updatedAt: asString(row.updated_at),
+      }))
+    }, [] as Array<Record<string, unknown>>)
+    return {
+      accounts,
+      count: accounts.length,
+      ...(accounts.length === 0
+        ? { note: '本机尚未配置 FreshRSS / Miniflux 同步账号；可在桌面端「设置 → 信源与网络」添加（未配置不影响免费阅读）。' }
+        : {}),
+    }
+  }
+
+  private getReadingStatsRead(args: Record<string, unknown>): Record<string, unknown> {
+    const days = args.days === 30 ? 30 : 7
+    const stats = this.withDb(
+      (db) => computeLocalReadingStats(db, { days, now: new Date(this.nowMs()), dbInfo: db }),
+      null,
+    )
+    if (!stats) {
+      return { stats: null, note: '本机尚未初始化 GlassNews 本地数据库；请先运行桌面端完成一次同步。' }
+    }
+    return { stats }
+  }
+
+  private generateWeeklyReviewRead(args: Record<string, unknown>): Record<string, unknown> {
+    const weekKeyRaw = asString(args.weekKey).trim()
+    if (weekKeyRaw && !/^\d{4}-W\d{2}$/.test(weekKeyRaw)) {
+      throw new ToolFailure('INVALID_ARGUMENT', 'weekKey 格式应为 YYYY-Www（如 2026-W51）。')
+    }
+    const maxTopics = clampInt(args.maxTopics, 10, 3, 20)
+    const review = this.withDb(
+      (db) => generateWeeklyReview(db, {
+        ...(weekKeyRaw ? { weekKey: weekKeyRaw } : {}),
+        now: new Date(this.nowMs()),
+        persist: false,
+        maxTopics,
+      }),
+      null,
+    )
+    if (!review) {
+      return { review: null, note: '本机尚未初始化 GlassNews 本地数据库；请先运行桌面端完成一次同步。' }
+    }
+    return { review, persisted: false, note: '只读生成：未写入 weekly_reviews 表。' }
+  }
+
   private askLocalLibraryRead(args: Record<string, unknown>): Record<string, unknown> {
     const selectionText = asString(args.selectionText).trim().slice(0, 2000)
     const query = asString(args.query).trim() || selectionText.slice(0, 120)
@@ -632,6 +793,12 @@ export class GlassNewsCoreService {
         return this.listWebWatchesRead(args)
       case 'list_search_watches':
         return this.listSearchWatchesRead(args)
+      case 'list_feed_sync_accounts':
+        return this.listFeedSyncAccountsRead(args)
+      case 'get_reading_stats':
+        return this.getReadingStatsRead(args)
+      case 'generate_weekly_review':
+        return this.generateWeeklyReviewRead(args)
       default:
         throw new ToolFailure('UNKNOWN_TOOL', `未知工具：${name}`)
     }
@@ -1535,6 +1702,46 @@ ${coverage.neutralityNote}`
     }
   }
 
+  private buildWeeklyIntelligencePrompt(
+    def: McpPromptDefinition,
+    args: Record<string, unknown>,
+  ): { description: string; messages: Array<{ role: string; content: { type: string; text: string } }> } {
+    const weekKeyRaw = asString(args.weekKey).trim()
+    if (weekKeyRaw && !/^\d{4}-W\d{2}$/.test(weekKeyRaw)) {
+      throw new ToolFailure('INVALID_ARGUMENT', 'weekKey 格式应为 YYYY-Www（如 2026-W51）。')
+    }
+    const review = this.withDb(
+      (db) => generateWeeklyReview(db, {
+        ...(weekKeyRaw ? { weekKey: weekKeyRaw } : {}),
+        now: new Date(this.nowMs()),
+        persist: false,
+        maxTopics: 10,
+      }),
+      null,
+    )
+    const dataText = review
+      ? JSON.stringify(review.payload, null, 2).slice(0, 14_000)
+      : '（本机尚未生成周报数据：请先运行 GlassNews 桌面端完成一次同步后重试。）'
+    const instruction = [
+      '请基于以下 GlassNews 本地周报数据撰写「一周情报复盘与下周选题规划」：',
+      '- 严格只使用周报中的真实议题、来源计数、阅读统计、变化记录与信源健康数据，不得编造任何数据、日期或来源。',
+      '- 结构：1) 本周三条主线（引用周报中的 topicId 与标题）；2) 值得继续追踪的重要变化；3) 阅读行为与信源健康观察；4) 下周 3-5 个可执行选题建议（说明切入角度与所需补源）。',
+      '- 如包含未证实或已辟谣议题，必须保留中性风险提示，不得把传闻写成事实。',
+      '',
+      '### 本地周报数据',
+      dataText,
+    ].join('\n')
+    return {
+      description: def.description,
+      messages: [
+        {
+          role: 'user',
+          content: { type: 'text', text: redactSensitiveText(instruction) },
+        },
+      ],
+    }
+  }
+
   async getPrompt(name: string, rawArgs: unknown = {}): Promise<ToolEnvelope> {
     const def = getMcpPromptDefinition(name)
     if (!def) return this.fail('UNKNOWN_TOOL', `未知提示词：${name}`)
@@ -1544,6 +1751,9 @@ ${coverage.neutralityNote}`
         : {}
       if (name === 'blindspot_analysis') {
         return { ok: true, data: this.buildBlindspotPrompt(def, args) }
+      }
+      if (name === 'weekly_intelligence_review') {
+        return { ok: true, data: this.buildWeeklyIntelligencePrompt(def, args) }
       }
       const hasTarget = Boolean(
         (typeof args.dossierId === 'string' && args.dossierId.trim())

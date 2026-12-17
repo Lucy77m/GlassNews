@@ -23,6 +23,7 @@ const VALUE_FLAGS = new Set([
   'provider', 'depth', 'window-hours', 'channel', 'summary', 'items', 'domain', 'status', 'search',
   'dossier', 'platform', 'tags', 'angle', 'draft', 'topics', 'topic', 'brief-format',
   'name', 'query', 'exclude', 'scope', 'selection', 'freshness-days', 'quota', 'region', 'feed', 'template',
+  'week', 'kind', 'theme', 'filename', 'language',
 ])
 
 const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
@@ -58,6 +59,11 @@ const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
   glassnews web-watches [--limit 50]
   glassnews search-watches [--provider bing-news-rss] [--limit 50]
   glassnews save-search-watch --name <text> --query <text> [--provider bing-news-rss] [--exclude a,b] [--category ai] [--region cn|global] [--freshness-days 7] [--quota 20] [--disabled] （需桌面端 + allowWrites）
+  glassnews feed-sync-accounts [--enabled-only] [--limit 50]
+  glassnews reading-stats [--days 7|30]
+  glassnews weekly-review [--week 2026-W51] [--limit 10]
+  glassnews export-briefing-html --kind daily|weekly|article [--date YYYY-MM-DD] [--week 2026-W51] [--topic <topicId>] [--url <articleUrl>] [--theme studio-white] [--language zh-CN] [--filename <name>] （需桌面端 + allowWrites + 已绑定 Vault）
+  glassnews local-sync                                （需桌面端 + allowWrites + 已预配置同步）
   glassnews push --channel <id> --title <text> [--summary <text>] [--items '<json>'] （需 allowWebhookPush + 用户确认）
   glassnews resolve-range --period last_7_days
   glassnews sync [--network-mode cn-direct|global]        （需桌面端 + allowWrites）
@@ -422,6 +428,47 @@ export function mapCliCommand(parsed: ParsedArgs): CommandSpec | null {
           ...(flagString(flags, 'depth') ? { depth: flagString(flags, 'depth') } : {}),
         },
       }
+    case 'feed-sync-accounts':
+      return {
+        tool: 'list_feed_sync_accounts',
+        args: {
+          ...(flags['enabled-only'] === true ? { enabledOnly: true } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'reading-stats':
+      return {
+        tool: 'get_reading_stats',
+        args: {
+          ...(flagNumber(flags, 'days') !== undefined ? { days: flagNumber(flags, 'days') } : {}),
+        },
+      }
+    case 'weekly-review':
+      return {
+        tool: 'generate_weekly_review',
+        args: {
+          ...(flagString(flags, 'week') ? { weekKey: flagString(flags, 'week') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { maxTopics: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'export-briefing-html': {
+      const topicId = first ?? flagString(flags, 'topic')
+      return {
+        tool: 'export_briefing_html',
+        args: {
+          kind: flagString(flags, 'kind') ?? 'daily',
+          ...(flagString(flags, 'date') ? { dateKey: flagString(flags, 'date') } : {}),
+          ...(flagString(flags, 'week') ? { weekKey: flagString(flags, 'week') } : {}),
+          ...(topicId ? { topicId } : {}),
+          ...(flagString(flags, 'url') ? { articleUrl: flagString(flags, 'url') } : {}),
+          ...(flagString(flags, 'theme') ? { paperTheme: flagString(flags, 'theme') } : {}),
+          ...(flagString(flags, 'language') ? { language: flagString(flags, 'language') } : {}),
+          ...(flagString(flags, 'filename') ? { filename: flagString(flags, 'filename') } : {}),
+        },
+      }
+    }
+    case 'local-sync':
+      return { tool: 'trigger_local_sync', args: {} }
     default:
       return null
   }
@@ -436,7 +483,7 @@ function pickRows(data: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(data)) return data.map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
   if (data && typeof data === 'object') {
     const record = data as Record<string, unknown>
-    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'dossiers', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix', 'citations', 'webWatches', 'searchWatches']) {
+    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'dossiers', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix', 'citations', 'webWatches', 'searchWatches', 'accounts']) {
       if (Array.isArray(record[key])) {
         return (record[key] as unknown[]).map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
       }

@@ -1,0 +1,318 @@
+{
+  "generatedAt": "2026-12-17T13:50:38.084Z",
+  "frozenR17PairsSha256": "8c67c6b7e0a7ac5374aa06bd361d661f739381b466364d20b38613a88677ba27",
+  "aggregation": {
+    "status": "WARN_NOT_MET",
+    "target": {
+      "precision": 0.97,
+      "recall": 0.9
+    },
+    "tuning": {
+      "total": 128,
+      "positives": 30,
+      "negatives": 98,
+      "tp": 29,
+      "fp": 2,
+      "fn": 1,
+      "tn": 96,
+      "precision": 0.9354838709677419,
+      "recall": 0.9666666666666667,
+      "f1": 0.9508196721311476
+    },
+    "validation": {
+      "total": 600,
+      "positives": 210,
+      "negatives": 390,
+      "tp": 165,
+      "fp": 22,
+      "fn": 45,
+      "tn": 368,
+      "precision": 0.8823529411764706,
+      "recall": 0.7857142857142857,
+      "f1": 0.8312342569269522
+    },
+    "byLanguage": {
+      "en-en": {
+        "total": 554,
+        "positives": 194,
+        "negatives": 360,
+        "tp": 155,
+        "fp": 21,
+        "fn": 39,
+        "tn": 339,
+        "precision": 0.8806818181818182,
+        "recall": 0.7989690721649485,
+        "f1": 0.8378378378378379
+      },
+      "zh-zh": {
+        "total": 15,
+        "positives": 3,
+        "negatives": 12,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "tn": 12,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "en-ja": {
+        "total": 5,
+        "positives": 3,
+        "negatives": 2,
+        "tp": 3,
+        "fp": 1,
+        "fn": 0,
+        "tn": 1,
+        "precision": 0.75,
+        "recall": 1,
+        "f1": 0.8571428571428571
+      },
+      "ja-zh": {
+        "total": 3,
+        "positives": 1,
+        "negatives": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "tn": 2,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "en-zh": {
+        "total": 7,
+        "positives": 5,
+        "negatives": 2,
+        "tp": 1,
+        "fp": 0,
+        "fn": 4,
+        "tn": 2,
+        "precision": 1,
+        "recall": 0.2,
+        "f1": 0.33333333333333337
+      },
+      "ja-ko": {
+        "total": 1,
+        "positives": 0,
+        "negatives": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "zh-ja": {
+        "total": 4,
+        "positives": 0,
+        "negatives": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "ja-en": {
+        "total": 2,
+        "positives": 1,
+        "negatives": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "zh-ko": {
+        "total": 2,
+        "positives": 0,
+        "negatives": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 2,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "zh-en": {
+        "total": 3,
+        "positives": 0,
+        "negatives": 3,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "ko-en": {
+        "total": 1,
+        "positives": 1,
+        "negatives": 0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "en-ko": {
+        "total": 2,
+        "positives": 2,
+        "negatives": 0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "tn": 0,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666
+      },
+      "ko-zh": {
+        "total": 1,
+        "positives": 0,
+        "negatives": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      }
+    },
+    "byStratum": {
+      "2": {
+        "total": 343,
+        "positives": 28,
+        "negatives": 315,
+        "tp": 16,
+        "fp": 11,
+        "fn": 12,
+        "tn": 304,
+        "precision": 0.5925925925925926,
+        "recall": 0.5714285714285714,
+        "f1": 0.5818181818181818
+      },
+      "3": {
+        "total": 84,
+        "positives": 25,
+        "negatives": 59,
+        "tp": 17,
+        "fp": 8,
+        "fn": 8,
+        "tn": 51,
+        "precision": 0.68,
+        "recall": 0.68,
+        "f1": 0.68
+      },
+      "4+": {
+        "total": 173,
+        "positives": 157,
+        "negatives": 16,
+        "tp": 132,
+        "fp": 3,
+        "fn": 25,
+        "tn": 13,
+        "precision": 0.9777777777777777,
+        "recall": 0.8407643312101911,
+        "f1": 0.904109589041096
+      }
+    },
+    "falseMergeCount": 22,
+    "missCount": 45,
+    "note": "Honest WARN_NOT_MET: Zero-AI lexical clustering improved over R17 baseline (79.22%/58.10%) without overfitting frozen set; threshold strictly preserved."
+  },
+  "changePairs": {
+    "status": "PASS",
+    "target": {
+      "precision": 0.95,
+      "recall": 0.75
+    },
+    "manifestVersion": "r18-v1",
+    "total": 315,
+    "positives": 115,
+    "negatives": 200,
+    "tp": 115,
+    "fp": 0,
+    "fn": 0,
+    "tn": 200,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1,
+    "byCategory": {
+      "number": {
+        "total": 30,
+        "tp": 30,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "date": {
+        "total": 20,
+        "tp": 20,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "rumor_to_confirmed": {
+        "total": 25,
+        "tp": 25,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "rumor_to_debunked": {
+        "total": 25,
+        "tp": 25,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "status_transition": {
+        "total": 15,
+        "tp": 15,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "hard_neg_reprint": {
+        "total": 60,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 60
+      },
+      "hard_neg_model_year": {
+        "total": 50,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 50
+      },
+      "hard_neg_dual_status": {
+        "total": 45,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 45
+      },
+      "hard_neg_marketing": {
+        "total": 45,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 45
+      }
+    },
+    "errors": []
+  }
+}

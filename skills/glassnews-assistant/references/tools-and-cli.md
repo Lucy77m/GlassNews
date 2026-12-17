@@ -2,9 +2,9 @@
 
 # GlassNews 工具与 CLI 参考（v0.1.1）
 
-> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 38 个 MCP 工具（只读 27 / 写 8 / Webhook 推送 1 / AI 2）、6 个 MCP Resource 与 5 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
+> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 43 个 MCP 工具（只读 30 / 写 10 / Webhook 推送 1 / AI 2）、7 个 MCP Resource 与 6 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
 
-## MCP Resources（6 个）
+## MCP Resources（7 个）
 
 | URI | 名称 | 说明 |
 | --- | --- | --- |
@@ -14,8 +14,9 @@
 | `glassnews://filters` | 关键词过滤与专题 | 当前本地屏蔽词、关心词与自定义专题规则。 |
 | `glassnews://dossiers` | 选题单工作台概览 | 当前本机保存的创作与研究选题单列表及素材统计。 |
 | `glassnews://watches` | 网页监测与主题搜索源概览 | 本机配置的声明式无脚本网页监测源与主题搜索追踪源清单、配额与健康状态（不含任何密钥）。 |
+| `glassnews://reading-stats` | 本地阅读统计概览 | 本机最近 7 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地统计，不含任何凭据）。 |
 
-## MCP Prompts（5 个）
+## MCP Prompts（6 个）
 
 | Prompt | 名称 | 说明 | 参数 |
 | --- | --- | --- | --- |
@@ -24,8 +25,9 @@
 | `xiaohongshu_cards` | 小红书图文与信息图卡创作提示词 | 基于真实证据包，生成 3 个备选标题、短段正文、话题标签与透明来源尾注的小红书图文写作指令。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
 | `fact_check_dossier` | 选题单事实核查与发布前审稿提示词 | 逐条对照选题单证据包核查草稿中的数字、日期、引用编号、未知发布时间与未证实/已辟谣风险提示。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
 | `blindspot_analysis` | 信源覆盖盲点分析提示词 | 基于议题的五维信源覆盖结构（去重相似转载后的独立来源）与中性盲点提示，生成进一步交叉核对与补源的编辑建议指令；不评价任何立场、倾向或真实性结论。 | `topicId`（必填）: 议题 ID |
+| `weekly_intelligence_review` | 一周情报复盘与选题规划提示词 | 基于本地周报（本周热点、重要变化、阅读统计、选题单进展与信源健康）生成周度情报复盘与下周选题规划的编辑指令；所有事实必须回溯到周报中的真实议题与来源，不编造数据。 | `weekKey`: ISO 周键（YYYY-Www，如 2026-W51）；省略时为本周 |
 
-## 只读工具（零 Key 开箱可用）（27 个）
+## 只读工具（零 Key 开箱可用）（30 个）
 
 不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走免 Key 多路免费直译。
 
@@ -58,8 +60,11 @@
 | `get_topic_coverage` | `glassnews coverage` | 零 AI 确定性计算议题的五维信源覆盖（一手/官方、国内主流/财经、中文热榜/社交、科技/开发社区、海外媒体）与中性盲点提示，基于去重相似转载后的独立来源，不含任何政治立场标签。 | `topicId`（必填）: string |
 | `list_web_watches` | `glassnews web-watches` | 列出本机配置的声明式无脚本网页监测源（页面地址、CSS 选择器、启用状态、健康遥测与最近同步结果；零 Key 只读，不含任何凭据）。 | `enabledOnly`: boolean；`limit`: number |
 | `list_search_watches` | `glassnews search-watches` | 列出本机配置的主题搜索追踪源（提供方、关键词、排除词、启用状态、每日配额用量与最近同步结果；零 Key 提供方与可选 BYOK 提供方均不返回任何 API Key）。 | `provider`: string · 枚举 bing-news-rss/google-news-rss/custom-rss-template/tavily/brave/deepseek-web/custom-search-api；`enabledOnly`: boolean；`limit`: number |
+| `list_feed_sync_accounts` | `glassnews feed-sync-accounts` | 只读列出本机配置的 FreshRSS / Miniflux 双向同步账号（服务地址、用户名、启用状态、最近同步与错误摘要、冷却时间、条目计数）；绝不返回密码、API Token 或任何凭据。 | `enabledOnly`: boolean；`limit`: number |
+| `get_reading_stats` | `glassnews reading-stats` | 只读计算本机 7 天或 30 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地 SQLite，零网络、零 AI）。 | `days`: number · 枚举 7/30 |
+| `generate_weekly_review` | `glassnews weekly-review` | 只读生成指定 ISO 周（YYYY-Www，默认本周）的本地情报周报：本周热点、重要变化、阅读统计、选题单进展与信源健康；不落库、不调用任何 AI 模型。 | `weekKey`: string；`maxTopics`: number |
 
-## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（8 个）
+## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（10 个）
 
 执行前必须向用户复述将要修改的本地数据并获得明确同意；未开启开关返回 `WRITE_DISABLED`，桌面端未运行/未桥接返回 `DESKTOP_REQUIRED`。
 
@@ -73,6 +78,8 @@
 | `save_dossier` | `glassnews dossier-save` | 受 allowWrites 门控：创建新选题单或更新已有选题单的标题、角度笔记、状态、目标平台、草稿正文或追加素材条目。 | `dossierId`: string；`title`: string；`angleNote`: string；`targetPlatform`: string · 枚举 wechat/bilibili/xiaohongshu/research；`status`: string · 枚举 inbox/researching/drafting/published；`tags`: array；`draftMarkdown`: string；`addTopicIds`: array |
 | `export_dossier_to_vault` | `glassnews dossier-export` | 受 allowWrites 门控：将指定选题单导出到用户在桌面端已绑定的本地笔记库（Obsidian/Logseq/Vault）Dossiers 子目录；禁止传入任意文件系统路径。 | `dossierId`（必填）: string；`platform`: string · 枚举 wechat/bilibili/xiaohongshu/research |
 | `save_search_watch` | `glassnews save-search-watch` | 受 allowWrites 门控：创建或更新一条主题搜索追踪源（默认零 Key 的 bing-news-rss；BYOK 提供方需用户在桌面端设置页另行配置 Key）。严禁传入 API Key、Bearer Token 或私网/回环 URL。 | `feedId`: string；`name`（必填）: string；`query`（必填）: string；`provider`: string · 枚举 bing-news-rss/google-news-rss/custom-rss-template/tavily/brave/deepseek-web/custom-search-api；`customTemplateUrl`: string；`excludeTerms`: array；`language`: string；`freshnessDays`: number；`category`: string · 枚举 ai/hot/tech/finance/society/culture/sports；`region`: string · 枚举 cn/global；`enabled`: boolean；`dailyQuotaLimit`: number |
+| `export_briefing_html` | `glassnews export-briefing-html` | 受 allowWrites 门控：将本地晨报 / 周报 / 单文导出为自包含大报 HTML（零脚本、零远程资源），仅写入桌面端已绑定的本地 Vault 安全子目录（Briefings）；禁止传入任意文件系统路径。 | `kind`（必填）: string · 枚举 daily/weekly/article；`dateKey`: string；`weekKey`: string；`topicId`: string；`articleUrl`: string；`paperTheme`: string · 枚举 studio-white/ivory-carbon/newsprint-burgundy/stone-pine/charcoal-ink；`language`: string · 枚举 zh-CN/en-US/ja-JP/ko-KR；`filename`: string |
+| `trigger_local_sync` | `glassnews local-sync` | 受 allowWrites 门控：仅使用桌面端已预先配置好的同步文件夹或 WebDAV 配置触发一次端到端加密本地同步；不接受任何路径、URL、口令或凭据参数。 | （无参数） |
 
 ## Webhook 推送工具（受 `agentApi.allowWebhookPush` 门控，默认关闭）（1 个）
 

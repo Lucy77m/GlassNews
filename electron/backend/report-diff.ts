@@ -183,16 +183,81 @@ const STATUS_RULES: StatusRule[] = [
   { key: 'sale-state', before: /在售|仍在售|正常发售|on sale|available/i, after: /停售|下架|停止服务|停运关停|discontinued|shut down|pulled/i },
 ]
 
+type TextSpan = { index: number; text: string }
+
+const SENTENCE_BREAK = /[。！？!?；;\n]/
+const CLAUSE_BREAK = /[，,。！？!?；;\n]/
+/** 将来时/计划语境标记：其后出现的“已达成状态词”只是预告，不构成反向状态断言。 */
+const PROSPECTIVE_MARKER = /(?:将于|将在|即将|计划|拟于?|预计|有望|稍后|明年|年底|月底|下月|下周|will|plans?\s+to|expected\s+to|scheduled\s+to|upcoming)\s*[^，。；;]{0,8}$/i
+const NEGATED_OBJECT_WINDOW = 80
+
+function collectSpans(pattern: RegExp, text: string): TextSpan[] {
+  const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`
+  const re = new RegExp(pattern.source, flags)
+  const spans: TextSpan[] = []
+  let match: RegExpExecArray | null
+  while ((match = re.exec(text))) {
+    if (!match[0]) { re.lastIndex += 1; continue }
+    spans.push({ index: match.index, text: match[0] })
+  }
+  return spans
+}
+
+function sentenceStart(text: string, index: number): number {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (SENTENCE_BREAK.test(text[i])) return i + 1
+  }
+  return 0
+}
+
+function clauseStart(text: string, index: number): number {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (CLAUSE_BREAK.test(text[i])) return i + 1
+  }
+  return 0
+}
+
+function spanContains(outer: TextSpan, inner: TextSpan): boolean {
+  return inner.index >= outer.index && inner.index + inner.text.length <= outer.index + outer.text.length
+}
+
+/** 计划语境中的反向状态词（如“将于下周开售”）尚未落地，不视作同文本自相矛盾。 */
+function isProspectiveMention(text: string, mention: TextSpan): boolean {
+  const prefix = text.slice(clauseStart(text, mention.index), mention.index).slice(-24)
+  return PROSPECTIVE_MARKER.test(prefix)
+}
+
+/**
+ * 辟谣方合法引用“网传/传闻/rumor/leak”作为被否定对象：
+ * 辟谣词必须先于传闻词出现且处于同一句的宾语窗口内（如“官方辟谣：网传……系不实消息”）。
+ * 若传闻词先出现（如“传闻与官方辟谣完整时间线”），则视为同文本双状态并存，放弃自动判断。
+ */
+function isNegatedRumorObject(text: string, ownSpans: TextSpan[], mention: TextSpan): boolean {
+  const start = sentenceStart(text, mention.index)
+  return ownSpans.some((own) => own.index >= start && own.index <= mention.index && mention.index - own.index <= NEGATED_OBJECT_WINDOW)
+}
+
 function detectStatus(text: string, side: 'before' | 'after'): { key: string; token: string; snippet: string }[] {
   const results: { key: string; token: string; snippet: string }[] = []
   for (const rule of STATUS_RULES) {
     const own = side === 'before' ? rule.before : rule.after
     const opposite = side === 'before' ? rule.after : rule.before
-    const match = own.exec(text)
-    if (!match) continue
-    // 同一文本同时出现两侧词（如同时写“预告”和“已发布”）时放弃自动判断。
-    if (opposite.test(text)) continue
-    results.push({ key: `status:${rule.key}`, token: match[0], snippet: snippetFor(text, match.index, match[0].length) })
+    const ownSpans = collectSpans(own, text)
+    if (!ownSpans.length) continue
+    const oppositeSpans = collectSpans(opposite, text)
+    let contradictory = false
+    for (const mention of oppositeSpans) {
+      // 反向词被自身短语包含（如“拒绝批准”中的“批准”、“将于下周开售”中的“开售”）。
+      if (ownSpans.some((span) => spanContains(span, mention))) continue
+      if (side === 'before' && isProspectiveMention(text, mention)) continue
+      if (side === 'after' && rule.key === 'debunk' && isNegatedRumorObject(text, ownSpans, mention)) continue
+      contradictory = true
+      break
+    }
+    // 同一文本同时独立断言两侧状态（如同时写“预告”和“已发布”）时放弃自动判断。
+    if (contradictory) continue
+    const first = ownSpans[0]
+    results.push({ key: `status:${rule.key}`, token: first.text, snippet: snippetFor(text, first.index, first.text.length) })
   }
   return results
 }

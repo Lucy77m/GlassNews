@@ -669,6 +669,84 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'list_feed_sync_accounts',
+    title: '自托管阅读同步账号列表',
+    description: '只读列出本机配置的 FreshRSS / Miniflux 双向同步账号（服务地址、用户名、启用状态、最近同步与错误摘要、冷却时间、条目计数）；绝不返回密码、API Token 或任何凭据。',
+    access: 'read',
+    cli: 'feed-sync-accounts',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        enabledOnly: { type: 'boolean', description: '仅返回已启用的账号' },
+        limit: { type: 'number', description: '返回条数（1-100，默认 50）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_reading_stats',
+    title: '本地阅读统计',
+    description: '只读计算本机 7 天或 30 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地 SQLite，零网络、零 AI）。',
+    access: 'read',
+    cli: 'reading-stats',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        days: { type: 'number', enum: [7, 30], description: '统计窗口天数（7 或 30，默认 7）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'generate_weekly_review',
+    title: '本地周报复盘',
+    description: '只读生成指定 ISO 周（YYYY-Www，默认本周）的本地情报周报：本周热点、重要变化、阅读统计、选题单进展与信源健康；不落库、不调用任何 AI 模型。',
+    access: 'read',
+    cli: 'weekly-review',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        weekKey: { type: 'string', description: 'ISO 周键（YYYY-Www，如 2026-W51）；省略时为本周' },
+        maxTopics: { type: 'number', description: '重点议题条数（3-20，默认 10）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'export_briefing_html',
+    title: '导出大报 HTML 到本地 Vault',
+    description: '受 allowWrites 门控：将本地晨报 / 周报 / 单文导出为自包含大报 HTML（零脚本、零远程资源），仅写入桌面端已绑定的本地 Vault 安全子目录（Briefings）；禁止传入任意文件系统路径。',
+    access: 'write',
+    cli: 'export-briefing-html',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['daily', 'weekly', 'article'], description: '导出类型：daily 晨报 / weekly 周报 / article 单文' },
+        dateKey: { type: 'string', description: '晨报日期 YYYY-MM-DD（kind=daily 可选）' },
+        weekKey: { type: 'string', description: '周报 ISO 周键 YYYY-Www（kind=weekly 可选）' },
+        topicId: { type: 'string', description: '议题 ID（kind=article 可选）' },
+        articleUrl: { type: 'string', description: '本地已缓存文章 URL（kind=article 可选）' },
+        paperTheme: { type: 'string', enum: ['studio-white', 'ivory-carbon', 'newsprint-burgundy', 'stone-pine', 'charcoal-ink'], description: '大报纸面主题' },
+        language: { type: 'string', enum: ['zh-CN', 'en-US', 'ja-JP', 'ko-KR'], description: '导出语言' },
+        filename: { type: 'string', description: '可选文件名（仅文件名，不含路径分隔符，自动清洗）' },
+      },
+      required: ['kind'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'trigger_local_sync',
+    title: '触发 Local-First 跨设备同步',
+    description: '受 allowWrites 门控：仅使用桌面端已预先配置好的同步文件夹或 WebDAV 配置触发一次端到端加密本地同步；不接受任何路径、URL、口令或凭据参数。',
+    access: 'write',
+    cli: 'local-sync',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
 ]
 
 export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
@@ -712,6 +790,13 @@ export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
     name: 'watches',
     title: '网页监测与主题搜索源概览',
     description: '本机配置的声明式无脚本网页监测源与主题搜索追踪源清单、配额与健康状态（不含任何密钥）。',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'glassnews://reading-stats',
+    name: 'reading-stats',
+    title: '本地阅读统计概览',
+    description: '本机最近 7 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地统计，不含任何凭据）。',
     mimeType: 'application/json',
   },
 ]
@@ -759,6 +844,14 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
     description: '基于议题的五维信源覆盖结构（去重相似转载后的独立来源）与中性盲点提示，生成进一步交叉核对与补源的编辑建议指令；不评价任何立场、倾向或真实性结论。',
     arguments: [
       { name: 'topicId', description: '议题 ID', required: true },
+    ],
+  },
+  {
+    name: 'weekly_intelligence_review',
+    title: '一周情报复盘与选题规划提示词',
+    description: '基于本地周报（本周热点、重要变化、阅读统计、选题单进展与信源健康）生成周度情报复盘与下周选题规划的编辑指令；所有事实必须回溯到周报中的真实议题与来源，不编造数据。',
+    arguments: [
+      { name: 'weekKey', description: 'ISO 周键（YYYY-Www，如 2026-W51）；省略时为本周', required: false },
     ],
   },
 ]

@@ -1,13 +1,13 @@
 import { app, ipcMain } from 'electron'
 import { randomBytes } from 'node:crypto'
-import { isAbsolute } from 'node:path'
+import { basename, isAbsolute } from 'node:path'
 import { AGENT_TOKEN_CREDENTIAL_KEY, DEFAULT_AGENT_PORT, type AgentApiSettings, type AgentApiStatus, type AgentClientKind } from '../../src/contracts/agent'
 import { markReadItems, markUnreadItems } from '../backend/read-state'
 import { refreshPendingIndex } from '../backend/search-index'
 import { resolveStoredSwarmProvider } from '../backend/swarm-provider'
 import { runBackendDebate, runSwarm, syncBackendAll } from '../backend-service'
 import { buildSyncAllOptionsFromSettings } from '../background-sync'
-import { readDecryptedCredential, readStoredSettings, readWebhookSecret, saveCredential, writeStoredSettings } from '../settings-service'
+import { readDecryptedCredential, readStoredSettings, readSyncPassphrase, readWebdavSyncSecret, readWebhookSecret, saveCredential, writeStoredSettings } from '../settings-service'
 import { getDatabase } from '../backend/database'
 import { addDossierItem, buildDossierPacket, createDossier, getDossier, updateDossier } from '../backend/dossier-store'
 import { buildCreatorBrief, buildResearchBrief } from '../../src/lib/creator-briefs'
@@ -15,6 +15,10 @@ import { exportMarkdownToVault, type VaultExportConfig } from '../vault-export-s
 import { createSearchWatchFeed, getSearchWatchFeed, updateSearchWatchFeed } from '../backend/search-watch-engine'
 import { isSearchWatchProviderId, type SearchWatchFeedInput } from '../../src/contracts/r20'
 import type { DossierPlatform, DossierStatus } from '../../src/contracts/dossier'
+import type { BroadsheetHtmlRequest } from '../../src/contracts/r21'
+import { sanitizeLocalSyncSettings } from '../../src/contracts/r21-settings'
+import { buildBroadsheetHtml, saveBroadsheetHtmlToVault } from '../backend/broadsheet-html-exporter'
+import { syncLocalFolderSync, syncLocalWebdav } from '../backend/local-sync-engine'
 import { readStoredWorkspace, writeStoredWorkspace } from '../workspace-service'
 import { GlassNewsCoreService, type DesktopToolAction, type ToolEnvelope } from '../mcp/core-service'
 import { startLoopbackAgentServer, type LoopbackServerHandle } from '../mcp/loopback-server'
@@ -391,6 +395,82 @@ function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
     },
     async save_search_watch(args) {
       return saveSearchWatchFeed(args)
+    },
+    async export_briefing_html(args) {
+      const db = getDatabase()
+      const kind = args.kind === 'weekly' || args.kind === 'article' ? args.kind : 'daily'
+      const request: BroadsheetHtmlRequest = {
+        kind,
+        ...(typeof args.dateKey === 'string' && args.dateKey ? { dateKey: args.dateKey } : {}),
+        ...(typeof args.weekKey === 'string' && args.weekKey ? { weekKey: args.weekKey } : {}),
+        ...(typeof args.topicId === 'string' && args.topicId ? { topicId: args.topicId } : {}),
+        ...(typeof args.articleUrl === 'string' && args.articleUrl ? { articleUrl: args.articleUrl } : {}),
+        ...(typeof args.paperTheme === 'string' ? { paperTheme: args.paperTheme as BroadsheetHtmlRequest['paperTheme'] } : {}),
+        ...(typeof args.language === 'string' ? { language: args.language as BroadsheetHtmlRequest['language'] } : {}),
+      }
+      const built = buildBroadsheetHtml(db, request, { now: new Date() })
+      if (!built.ok || !built.html) return fail('NOT_FOUND', built.error || '无法生成大报 HTML（该日期可能尚无本地晨报）')
+      const fallbackName = `glassnews-briefing-${kind}-${request.dateKey || request.weekKey || new Date().toISOString().slice(0, 10)}`
+      const rawName = typeof args.filename === 'string' && args.filename.trim() ? args.filename.trim() : fallbackName
+      const safeName = rawName.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || fallbackName
+      const saved = saveBroadsheetHtmlToVault(readStoredSettings(), safeName, built.html)
+      if (!saved.ok || !saved.filePath) return fail('DESKTOP_ACTION_FAILED', saved.error || '写入本地 Vault 失败')
+      return {
+        ok: true,
+        data: {
+          kind,
+          title: built.title,
+          bytes: built.bytes ?? built.html.length,
+          fileName: basename(saved.filePath),
+          vaultSubdir: 'Briefings',
+          paperTheme: request.paperTheme ?? 'studio-white',
+          language: request.language ?? 'zh-CN',
+        },
+      }
+    },
+    async trigger_local_sync() {
+      const root = asRecord(readStoredSettings())
+      const settings = sanitizeLocalSyncSettings(root.sync)
+      if (!settings.enabled) {
+        return fail('INVALID_ARGUMENT', '本地跨设备同步尚未启用：请先在桌面端「设置 → 诊断与维护」开启并保存配置。')
+      }
+      const db = getDatabase()
+      const passphrase = settings.passphraseProtected ? readSyncPassphrase() : null
+      if (settings.passphraseProtected && !passphrase) {
+        return fail('INVALID_ARGUMENT', '未配置同步口令：请先在桌面端保存端到端口令。')
+      }
+      const deviceId = settings.deviceName || 'local-device'
+      let result
+      if (settings.mode === 'webdav') {
+        const webdav = settings.webdav
+        const secret = readWebdavSyncSecret()
+        if (!webdav?.url || !secret) {
+          return fail('INVALID_ARGUMENT', 'WebDAV 配置或凭据不完整：请先在桌面端完成配置。')
+        }
+        result = await syncLocalWebdav(db, {
+          webdav: {
+            url: webdav.url,
+            username: webdav.username,
+            password: secret,
+            remotePath: webdav.remotePath,
+            allowLanSelfHosted: webdav.allowLanSelfHosted,
+          },
+          deviceId,
+          passphrase,
+          now: new Date(),
+        })
+      } else {
+        result = syncLocalFolderSync(db, {
+          folderPath: settings.folderPath,
+          deviceId,
+          passphrase,
+          now: new Date(),
+        })
+      }
+      if (!result.ok) {
+        return fail('DESKTOP_ACTION_FAILED', result.error || result.skippedReason || '本地同步失败')
+      }
+      return { ok: true, data: result }
     },
   }
 }
