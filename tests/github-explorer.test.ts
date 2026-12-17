@@ -38,7 +38,7 @@ describe('R6 GitHub v8 local storage', () => {
     `)
     old.close()
     const db = getDatabase()
-    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('19')
+    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('20')
     expect(db.prepare("SELECT title FROM feeds WHERE id='owned'").get()?.title).toBe('已有订阅')
     expect(db.prepare('SELECT payload FROM workspace_state WHERE id=1').get()?.payload).toBe('{"savedArticles":[{"id":"old"}]}')
     expect(db.prepare("SELECT plain_text FROM article_cache WHERE url_hash='hash'").get()?.plain_text).toBe('旧正文')

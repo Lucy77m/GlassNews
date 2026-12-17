@@ -1,4 +1,4 @@
-const SECRET_KEY_PATTERN = /secret|apikey|api_key|token|authorization|cookie|password|passwd|credential|githubpat|github_pat|(^|[^a-z])pat($|[^a-z])/i
+const SECRET_KEY_PATTERN = /secret|apikey|api_key|token|authorization|cookie|password|passwd|passphrase|credential|githubpat|github_pat|(^|[^a-z])pat($|[^a-z])/i
 const SAFE_METRIC_KEYS = new Set([
   'tokenBudget',
   'tokensUsed',
@@ -8,6 +8,12 @@ const SAFE_METRIC_KEYS = new Set([
   'hasCloudKeyConfigured',
   'hasLocalKeyConfigured',
   'hasApiKeyConfigured',
+  'hasPasswordConfigured',
+  'hasPassphraseConfigured',
+  'hasFeedSyncSecretConfigured',
+  'hasWebdavSecretConfigured',
+  'hasSmtpSecretConfigured',
+  'passphraseProtected',
 ])
 
 const WEBHOOK_URL_PATTERNS: RegExp[] = [
@@ -30,9 +36,16 @@ export function redactSensitiveText(input: string): string {
   out = out.replace(/\bwebhook-secret:[A-Za-z0-9_-]+\b/gi, 'webhook-secret:••••')
   out = out.replace(/\btts-api-key:[A-Za-z0-9_-]+\b/gi, 'tts-api-key:••••')
   out = out.replace(/\bsearch-api-key:[A-Za-z0-9_-]+\b/gi, 'search-api-key:••••')
+  out = out.replace(/\bfeed-sync-secret:[A-Za-z0-9_-]+\b/gi, 'feed-sync-secret:••••')
+  out = out.replace(/\bwebdav-sync-secret:[A-Za-z0-9_-]+\b/gi, 'webdav-sync-secret:••••')
+  out = out.replace(/\bsmtp-secret:[A-Za-z0-9_-]+\b/gi, 'smtp-secret:••••')
+  out = out.replace(/\bsync-passphrase:[A-Za-z0-9_-]+\b/gi, 'sync-passphrase:••••')
   out = out.replace(/\btvly-[A-Za-z0-9_-]{6,}\b/gi, '••••')
   out = out.replace(/\bBSA[A-Za-z0-9_-]{8,}\b/g, '••••')
   out = out.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer ••••')
+  out = out.replace(/\bBasic\s+[A-Za-z0-9+/=]{6,}/gi, 'Basic ••••')
+  out = out.replace(/GoogleLogin\s+auth=[A-Za-z0-9._~+/=-]+/gi, 'GoogleLogin auth=••••')
+  out = out.replace(/(X-Auth-Token\s*[:=]\s*)[^\s"',;]+/gi, '$1••••')
   out = out.replace(/Authorization\s*:\s*Token\s+[A-Za-z0-9._~+/=-]+/gi, 'Authorization: Token ••••')
   out = out.replace(/\bsiyuan-api-token\b/gi, '••••')
   out = out.replace(/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{10,}\b/gi, '••••')

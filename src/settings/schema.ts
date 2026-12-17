@@ -15,6 +15,12 @@ import type { AutomationSettings } from '@/contracts/automation'
 import type { SourcePackId } from '@/contracts/source-packs'
 import type { SiyuanVaultSettings } from '@/contracts/dossier'
 import type { BroadsheetTtsSettings, KeymapSettings, SearchProviderSettings } from '@/contracts/r20'
+import type {
+  BriefingScheduleSlot,
+  EmbeddingRerankSettings,
+  LocalSyncSettings,
+  SmtpSettings,
+} from '@/contracts/r21'
 
 export type { PaperThemeId } from '@/styles/palette'
 
@@ -139,7 +145,13 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     scheduleTime: string
     maxTopics: number
     autoOfflineOnGenerate: boolean
+    /** R21：24h 多时段出版档位（晨报 / 周报，默认空数组 = 仅沿用 scheduleTime 单点）。 */
+    scheduleSlots?: BriefingScheduleSlot[]
+    /** R21：可选 SMTP 邮件投递配置（密码仅存 safeStorage `smtp-secret:default`）。 */
+    smtp?: SmtpSettings
   }
+  /** R21：Local-First 跨设备同步设置（凭据/口令仅存 safeStorage）。 */
+  sync?: LocalSyncSettings
   vault: {
     directory: string
     layout: 'subfolders' | 'flat'
@@ -202,6 +214,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     dossierTokenBudget?: number
     /** R20：情报副驾驶可选 BYOK/Ollama 追问 Token 硬预算（默认 6000）。 */
     copilotTokenBudget?: number
+    /** R21：可选语义向量重排（默认关闭，仅边界对触发）。 */
+    embeddingRerank?: EmbeddingRerankSettings
   }
   sources: {
     rssCatalogVersion?: number

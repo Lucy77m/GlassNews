@@ -3,6 +3,7 @@ import { migrateReportHistory } from './r17-schema'
 import { migrateProvenanceAndRumors } from './r18-schema'
 import { healInterruptedDossierDrafts, migrateDossiers } from './r19-schema'
 import { healInterruptedCopilotMessages, migrateR20Experience } from './r20-schema'
+import { healInterruptedR21Jobs, migrateR21Ecosystem } from './r21-schema'
 import { reclassifyV7 } from './reclassify-v7'
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
@@ -349,6 +350,8 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
     if (v17Check < 18) migrateDossiers(databaseInstance)
     const v18Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
     if (v18Check < 19) migrateR20Experience(databaseInstance)
+    const v19Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
+    if (v19Check < 20) migrateR21Ecosystem(databaseInstance)
     databaseInstance.exec(`
       UPDATE debate_runs SET status='failed', error_code='interrupted',error_message='上次运行意外中断' WHERE status='running';
       UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed');
@@ -358,6 +361,7 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
     databaseInstance.exec("UPDATE swarm_runs SET status = 'aborted', error_code = COALESCE(error_code, 'aborted') WHERE status = 'running'")
     healInterruptedDossierDrafts(databaseInstance)
     healInterruptedCopilotMessages(databaseInstance)
+    healInterruptedR21Jobs(databaseInstance)
     databaseInstance.exec(`
       UPDATE topics SET has_swarm = CASE
         WHEN EXISTS (

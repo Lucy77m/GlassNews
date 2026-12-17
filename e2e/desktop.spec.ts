@@ -3,7 +3,7 @@ import {copyFileSync,readFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
-test('desktop bridge, v19, capture, immediate search and relaunch',async()=>{
+test('desktop bridge, v20, capture, immediate search and relaunch',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'gn-r11-e2e-'))
   const executablePath=process.env.GLASSNEWS_TEST_EXE
   if(executablePath) copyFileSync('artifacts/e2e/fixture-v12.sqlite',join(dir,'glassnews.db'))

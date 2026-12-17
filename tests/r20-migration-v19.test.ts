@@ -71,7 +71,7 @@ describe('R20 Wave W1 · SQLite v19 migration, self-heal, vault isolation, redac
 
         migrateDatabase(db)
         const version = (db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value
-        expect(version, `legacy v${legacyVersion}`).toBe('19')
+        expect(version, `legacy v${legacyVersion}`).toBe('20')
         const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((r) => r.name)
         expect(tables).toEqual(expect.arrayContaining(['web_watch_sources', 'search_watch_feeds', 'copilot_sessions', 'copilot_messages']))
         const topic = db.prepare('SELECT headline FROM topics WHERE id = ?').get('t-legacy') as { headline: string }
@@ -79,8 +79,7 @@ describe('R20 Wave W1 · SQLite v19 migration, self-heal, vault isolation, redac
 
         // Idempotent re-run
         migrateDatabase(db)
-        migrateR20Experience(db)
-        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('19')
+        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('20')
       } finally {
         db.close()
       }

@@ -452,6 +452,87 @@ export interface BackupR20Block {
   copilotMessages: BackupCopilotMessageRow[]
 }
 
+export interface BackupFeedGroupRow {
+  id: string
+  name: string
+  parent_id: string | null
+  sort_order: number
+  source: string
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupFeedGroupMemberRow {
+  group_id: string
+  feed_url: string
+  feed_title: string
+  created_at: string
+}
+
+export interface BackupFeedSyncAccountRow {
+  id: string
+  provider: string
+  name: string
+  base_url: string
+  username: string
+  enabled: number
+  allow_lan_self_hosted: number
+  last_synced_at: string | null
+  last_success_at: string | null
+  last_error: string | null
+  consecutive_failures: number
+  cooldown_until: string | null
+  item_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupAudioPlaybackStateRow {
+  audio_url: string
+  kind: string
+  position_sec: number
+  duration_sec: number
+  rate: number
+  updated_at: string
+}
+
+export interface BackupWeeklyReviewRow {
+  id: string
+  week_key: string
+  range_start: string
+  range_end: string
+  generated_at: string
+  payload_json: string
+  topic_ids_json: string
+}
+
+export interface BackupLocalSyncTombstoneRow {
+  entity_kind: string
+  entity_id: string
+  deleted_at: string
+  device_id: string
+}
+
+export interface BackupLocalSyncRunRow {
+  id: string
+  mode: string
+  status: string
+  started_at: string
+  completed_at: string | null
+  stats_json: string
+  error_message: string | null
+}
+
+export interface BackupR21Block {
+  feedGroups: BackupFeedGroupRow[]
+  feedGroupMembers: BackupFeedGroupMemberRow[]
+  feedSyncAccounts: BackupFeedSyncAccountRow[]
+  audioPlaybackState: BackupAudioPlaybackStateRow[]
+  weeklyReviews: BackupWeeklyReviewRow[]
+  localSyncTombstones: BackupLocalSyncTombstoneRow[]
+  localSyncRuns: BackupLocalSyncRunRow[]
+}
+
 export interface GlassNewsBackupV4 extends Omit<GlassNewsBackupV3,'schemaVersion'|'data'> {
   schemaVersion: 4
   manifest: ReturnType<typeof inventory>
@@ -459,6 +540,7 @@ export interface GlassNewsBackupV4 extends Omit<GlassNewsBackupV3,'schemaVersion
     evidence?: Evidence
     dossiers?: BackupDossiersBlock
     r20?: BackupR20Block
+    r21?: BackupR21Block
   }
 }
 
@@ -563,6 +645,27 @@ export function stripSecretsDeep<T>(value: T): T {
         const cleanProviders = stripSecretsDeep(val) as Record<string, unknown>
         delete cleanProviders.apiKey
         out[key] = cleanProviders
+        continue
+      }
+      if (key === 'smtp' && isPlainObject(val)) {
+        const cleanSmtp = stripSecretsDeep(val) as Record<string, unknown>
+        delete cleanSmtp.password
+        delete cleanSmtp.pass
+        cleanSmtp.hasPasswordConfigured = false
+        out[key] = cleanSmtp
+        continue
+      }
+      if (key === 'sync' && isPlainObject(val)) {
+        const cleanSync = stripSecretsDeep(val) as Record<string, unknown>
+        cleanSync.hasPassphraseConfigured = false
+        if (isPlainObject(cleanSync.webdav)) {
+          const webdav = { ...cleanSync.webdav }
+          delete webdav.password
+          delete webdav.secret
+          webdav.hasSecretConfigured = false
+          cleanSync.webdav = webdav
+        }
+        out[key] = cleanSync
         continue
       }
       out[key] = stripSecretsDeep(val)
@@ -726,6 +829,118 @@ function exportR20Block(db: DatabaseSync): BackupR20Block | undefined {
       }))
     : []
   return { webWatchSources, searchWatchFeeds, copilotSessions, copilotMessages }
+}
+
+function exportR21Block(db: DatabaseSync): BackupR21Block | undefined {
+  const hasTable = (name: string) =>
+    Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name))
+  if (!hasTable('feed_groups') || !hasTable('weekly_reviews')) return undefined
+  const feedGroups = safeQueryAll(
+    db,
+    'SELECT id, name, parent_id, sort_order, source, created_at, updated_at FROM feed_groups ORDER BY sort_order ASC, id ASC',
+  ).map((row): BackupFeedGroupRow => ({
+    id: String(row.id ?? ''),
+    name: redactNullableSecretText(String(row.name ?? '')) ?? '',
+    parent_id: row.parent_id == null ? null : String(row.parent_id),
+    sort_order: Number(row.sort_order ?? 0),
+    source: String(row.source ?? 'manual'),
+    created_at: String(row.created_at ?? ''),
+    updated_at: String(row.updated_at ?? ''),
+  }))
+  const feedGroupMembers = hasTable('feed_group_members')
+    ? safeQueryAll(
+        db,
+        'SELECT group_id, feed_url, feed_title, created_at FROM feed_group_members ORDER BY created_at ASC',
+      ).map((row): BackupFeedGroupMemberRow => ({
+        group_id: String(row.group_id ?? ''),
+        feed_url: sanitizeBackupUrl(String(row.feed_url ?? '')),
+        feed_title: redactNullableSecretText(String(row.feed_title ?? '')) ?? '',
+        created_at: String(row.created_at ?? ''),
+      }))
+    : []
+  const feedSyncAccounts = hasTable('feed_sync_accounts')
+    ? safeQueryAll(
+        db,
+        `SELECT id, provider, name, base_url, username, enabled, allow_lan_self_hosted, last_synced_at,
+                last_success_at, last_error, consecutive_failures, cooldown_until, item_count, created_at, updated_at
+         FROM feed_sync_accounts ORDER BY updated_at DESC`,
+      ).map((row): BackupFeedSyncAccountRow => ({
+        id: String(row.id ?? ''),
+        provider: String(row.provider ?? 'freshrss'),
+        name: redactNullableSecretText(String(row.name ?? '')) ?? '',
+        base_url: sanitizeBackupUrl(String(row.base_url ?? '')),
+        username: String(row.username ?? ''),
+        enabled: Number(row.enabled ?? 1) ? 1 : 0,
+        allow_lan_self_hosted: Number(row.allow_lan_self_hosted ?? 0) ? 1 : 0,
+        last_synced_at: row.last_synced_at == null ? null : String(row.last_synced_at),
+        last_success_at: row.last_success_at == null ? null : String(row.last_success_at),
+        last_error: row.last_error == null ? null : redactNullableSecretText(String(row.last_error)),
+        consecutive_failures: Number(row.consecutive_failures ?? 0),
+        cooldown_until: row.cooldown_until == null ? null : String(row.cooldown_until),
+        item_count: Number(row.item_count ?? 0),
+        created_at: String(row.created_at ?? ''),
+        updated_at: String(row.updated_at ?? ''),
+      }))
+    : []
+  const audioPlaybackState = hasTable('audio_playback_state')
+    ? safeQueryAll(
+        db,
+        'SELECT audio_url, kind, position_sec, duration_sec, rate, updated_at FROM audio_playback_state ORDER BY updated_at DESC',
+      ).map((row): BackupAudioPlaybackStateRow => ({
+        audio_url: sanitizeBackupUrl(String(row.audio_url ?? '')),
+        kind: String(row.kind ?? 'article'),
+        position_sec: Number(row.position_sec ?? 0),
+        duration_sec: Number(row.duration_sec ?? 0),
+        rate: Number(row.rate ?? 1),
+        updated_at: String(row.updated_at ?? ''),
+      }))
+    : []
+  const weeklyReviews = safeQueryAll(
+    db,
+    'SELECT id, week_key, range_start, range_end, generated_at, payload_json, topic_ids_json FROM weekly_reviews ORDER BY generated_at DESC',
+  ).map((row): BackupWeeklyReviewRow => ({
+    id: String(row.id ?? ''),
+    week_key: String(row.week_key ?? ''),
+    range_start: String(row.range_start ?? ''),
+    range_end: String(row.range_end ?? ''),
+    generated_at: String(row.generated_at ?? ''),
+    payload_json: redactNullableSecretText(String(row.payload_json ?? '{}')) ?? '{}',
+    topic_ids_json: String(row.topic_ids_json ?? '[]'),
+  }))
+  const localSyncTombstones = hasTable('local_sync_tombstones')
+    ? safeQueryAll(
+        db,
+        'SELECT entity_kind, entity_id, deleted_at, device_id FROM local_sync_tombstones ORDER BY deleted_at DESC',
+      ).map((row): BackupLocalSyncTombstoneRow => ({
+        entity_kind: String(row.entity_kind ?? ''),
+        entity_id: String(row.entity_id ?? ''),
+        deleted_at: String(row.deleted_at ?? ''),
+        device_id: String(row.device_id ?? ''),
+      }))
+    : []
+  const localSyncRuns = hasTable('local_sync_runs')
+    ? safeQueryAll(
+        db,
+        'SELECT id, mode, status, started_at, completed_at, stats_json, error_message FROM local_sync_runs ORDER BY started_at DESC LIMIT 100',
+      ).map((row): BackupLocalSyncRunRow => ({
+        id: String(row.id ?? ''),
+        mode: String(row.mode ?? 'folder'),
+        status: String(row.status ?? 'completed'),
+        started_at: String(row.started_at ?? ''),
+        completed_at: row.completed_at == null ? null : String(row.completed_at),
+        stats_json: String(row.stats_json ?? '{}'),
+        error_message: row.error_message == null ? null : redactNullableSecretText(String(row.error_message)),
+      }))
+    : []
+  return {
+    feedGroups,
+    feedGroupMembers,
+    feedSyncAccounts,
+    audioPlaybackState,
+    weeklyReviews,
+    localSyncTombstones,
+    localSyncRuns,
+  }
 }
 
 export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV4 {
@@ -971,6 +1186,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
   }
 
   const r20 = exportR20Block(db)
+  const r21 = exportR21Block(db)
 
   const output: GlassNewsBackupV4 = {
     manifest: {},
@@ -995,6 +1211,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       evidence: stripSecretsDeep(exportEvidence(db,sanitizeBackupUrl)),
       ...(dossiers ? { dossiers } : {}),
       ...(r20 ? { r20 } : {}),
+      ...(r21 ? { r21 } : {}),
     },
   }
   output.manifest = inventory(output.data)
@@ -1545,6 +1762,147 @@ export function validateBackupPayload(
     r20 = { webWatchSources, searchWatchFeeds, copilotSessions, copilotMessages }
   }
 
+  let r21: BackupR21Block | undefined
+  if (data.r21 !== undefined) {
+    if (!isPlainObject(data.r21)) {
+      return { ok: false, error: '备份中的 r21 字段格式无效' }
+    }
+    const rawR21 = data.r21
+    if (
+      !Array.isArray(rawR21.feedGroups) ||
+      !Array.isArray(rawR21.feedGroupMembers) ||
+      !Array.isArray(rawR21.feedSyncAccounts) ||
+      !Array.isArray(rawR21.audioPlaybackState) ||
+      !Array.isArray(rawR21.weeklyReviews) ||
+      !Array.isArray(rawR21.localSyncTombstones)
+    ) {
+      return { ok: false, error: '备份中的 r21 缺少必要数组字段' }
+    }
+    const feedGroups: BackupFeedGroupRow[] = []
+    for (const row of rawR21.feedGroups as unknown[]) {
+      if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.name !== 'string') {
+        return { ok: false, error: '备份中的 feedGroups 记录字段不完整' }
+      }
+      feedGroups.push({
+        id: row.id,
+        name: redactNullableSecretText(row.name) ?? '',
+        parent_id: typeof row.parent_id === 'string' ? row.parent_id : null,
+        sort_order: Number(row.sort_order ?? 0) || 0,
+        source: typeof row.source === 'string' ? row.source : 'manual',
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+    const feedGroupMembers: BackupFeedGroupMemberRow[] = []
+    for (const row of rawR21.feedGroupMembers as unknown[]) {
+      if (!isPlainObject(row) || typeof row.group_id !== 'string' || typeof row.feed_url !== 'string') {
+        return { ok: false, error: '备份中的 feedGroupMembers 记录字段不完整' }
+      }
+      feedGroupMembers.push({
+        group_id: row.group_id,
+        feed_url: sanitizeBackupUrl(row.feed_url),
+        feed_title: typeof row.feed_title === 'string' ? (redactNullableSecretText(row.feed_title) ?? '') : '',
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+      })
+    }
+    const feedSyncAccounts: BackupFeedSyncAccountRow[] = []
+    for (const row of rawR21.feedSyncAccounts as unknown[]) {
+      if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.base_url !== 'string') {
+        return { ok: false, error: '备份中的 feedSyncAccounts 记录字段不完整' }
+      }
+      feedSyncAccounts.push({
+        id: row.id,
+        provider: typeof row.provider === 'string' ? row.provider : 'freshrss',
+        name: typeof row.name === 'string' ? (redactNullableSecretText(row.name) ?? '') : '',
+        base_url: sanitizeBackupUrl(row.base_url),
+        username: typeof row.username === 'string' ? row.username : '',
+        enabled: row.enabled === 0 || row.enabled === false ? 0 : 1,
+        allow_lan_self_hosted: row.allow_lan_self_hosted === 1 || row.allow_lan_self_hosted === true ? 1 : 0,
+        last_synced_at: typeof row.last_synced_at === 'string' ? row.last_synced_at : null,
+        last_success_at: typeof row.last_success_at === 'string' ? row.last_success_at : null,
+        last_error: typeof row.last_error === 'string' ? redactNullableSecretText(row.last_error) : null,
+        consecutive_failures: Number(row.consecutive_failures ?? 0) || 0,
+        cooldown_until: typeof row.cooldown_until === 'string' ? row.cooldown_until : null,
+        item_count: Number(row.item_count ?? 0) || 0,
+        created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+    const audioPlaybackState: BackupAudioPlaybackStateRow[] = []
+    for (const row of rawR21.audioPlaybackState as unknown[]) {
+      if (!isPlainObject(row) || typeof row.audio_url !== 'string') {
+        return { ok: false, error: '备份中的 audioPlaybackState 记录字段不完整' }
+      }
+      audioPlaybackState.push({
+        audio_url: sanitizeBackupUrl(row.audio_url),
+        kind: typeof row.kind === 'string' ? row.kind : 'article',
+        position_sec: Number(row.position_sec ?? 0) || 0,
+        duration_sec: Number(row.duration_sec ?? 0) || 0,
+        rate: Number(row.rate ?? 1) || 1,
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      })
+    }
+    const weeklyReviews: BackupWeeklyReviewRow[] = []
+    for (const row of rawR21.weeklyReviews as unknown[]) {
+      if (!isPlainObject(row) || typeof row.id !== 'string' || typeof row.week_key !== 'string') {
+        return { ok: false, error: '备份中的 weeklyReviews 记录字段不完整' }
+      }
+      weeklyReviews.push({
+        id: row.id,
+        week_key: row.week_key,
+        range_start: typeof row.range_start === 'string' ? row.range_start : '',
+        range_end: typeof row.range_end === 'string' ? row.range_end : '',
+        generated_at: typeof row.generated_at === 'string' ? row.generated_at : new Date().toISOString(),
+        payload_json: typeof row.payload_json === 'string' ? (redactNullableSecretText(row.payload_json) ?? '{}') : '{}',
+        topic_ids_json: typeof row.topic_ids_json === 'string' ? row.topic_ids_json : '[]',
+      })
+    }
+    const localSyncTombstones: BackupLocalSyncTombstoneRow[] = []
+    for (const row of rawR21.localSyncTombstones as unknown[]) {
+      if (!isPlainObject(row) || typeof row.entity_kind !== 'string' || typeof row.entity_id !== 'string') {
+        return { ok: false, error: '备份中的 localSyncTombstones 记录字段不完整' }
+      }
+      localSyncTombstones.push({
+        entity_kind: row.entity_kind,
+        entity_id: row.entity_id,
+        deleted_at: typeof row.deleted_at === 'string' ? row.deleted_at : new Date().toISOString(),
+        device_id: typeof row.device_id === 'string' ? row.device_id : 'unknown',
+      })
+    }
+    const localSyncRuns: BackupLocalSyncRunRow[] = []
+    if (Array.isArray(rawR21.localSyncRuns)) {
+      for (const row of rawR21.localSyncRuns as unknown[]) {
+        if (!isPlainObject(row) || typeof row.id !== 'string') continue
+        const rawStatus = typeof row.status === 'string' ? row.status : 'completed'
+        // 导入时残留 running 一律归一化为 aborted，避免永远停留在运行中。
+        const safeStatus = rawStatus === 'running' ? 'aborted' : rawStatus
+        localSyncRuns.push({
+          id: row.id,
+          mode: typeof row.mode === 'string' ? row.mode : 'folder',
+          status: safeStatus,
+          started_at: typeof row.started_at === 'string' ? row.started_at : new Date().toISOString(),
+          completed_at: typeof row.completed_at === 'string' ? row.completed_at : null,
+          stats_json: typeof row.stats_json === 'string' ? row.stats_json : '{}',
+          error_message:
+            typeof row.error_message === 'string'
+              ? redactNullableSecretText(row.error_message)
+              : safeStatus === 'aborted' && rawStatus === 'running'
+                ? 'aborted'
+                : null,
+        })
+      }
+    }
+    r21 = {
+      feedGroups,
+      feedGroupMembers,
+      feedSyncAccounts,
+      audioPlaybackState,
+      weeklyReviews,
+      localSyncTombstones,
+      localSyncRuns,
+    }
+  }
+
   return {
     ok: true,
     sourceSchemaVersion,
@@ -1571,6 +1929,7 @@ export function validateBackupPayload(
         evidence: sourceSchemaVersion === 4 ? data.evidence as Evidence : undefined,
         ...(dossiers ? { dossiers } : {}),
         ...(r20 ? { r20 } : {}),
+        ...(r21 ? { r21 } : {}),
       },
     },
   }
@@ -2104,6 +2463,88 @@ export function restoreFullWorkspaceBackupPayload(
             m.id, m.session_id, m.role, m.mode, m.content, m.citations_json, m.provider_id, m.model,
             m.status === 'running' ? 'aborted' : m.status, m.token_budget, m.tokens_used, m.usage_estimated,
             m.error_code, m.error_message, m.created_at,
+          )
+        }
+      }
+    }
+
+    // R21：恢复分组、自托管同步账号（不含密钥）、音频断点、本地周报、删除墓碑与同步运行记录
+    if (
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'feed_groups'").get() &&
+      db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'weekly_reviews'").get()
+    ) {
+      db.exec(
+        'DELETE FROM local_sync_runs; DELETE FROM local_sync_tombstones; DELETE FROM weekly_reviews; DELETE FROM audio_playback_state; DELETE FROM feed_group_members; DELETE FROM feed_groups; DELETE FROM feed_sync_accounts;',
+      )
+      if (backup.data.r21) {
+        const insertGroup = db.prepare(
+          `INSERT OR IGNORE INTO feed_groups (id, name, parent_id, sort_order, source, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const g of backup.data.r21.feedGroups) {
+          if (!g.id.trim()) continue
+          insertGroup.run(g.id, g.name, g.parent_id, g.sort_order, g.source, g.created_at, g.updated_at)
+        }
+        const insertMember = db.prepare(
+          `INSERT OR IGNORE INTO feed_group_members (group_id, feed_url, feed_title, created_at)
+           VALUES (?, ?, ?, ?)`,
+        )
+        for (const m of backup.data.r21.feedGroupMembers) {
+          if (!m.group_id.trim() || !m.feed_url.trim()) continue
+          insertMember.run(m.group_id, m.feed_url, m.feed_title, m.created_at)
+        }
+        const insertAccount = db.prepare(
+          `INSERT OR IGNORE INTO feed_sync_accounts (
+             id, provider, name, base_url, username, enabled, allow_lan_self_hosted, last_synced_at,
+             last_success_at, last_error, consecutive_failures, cooldown_until, item_count, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const a of backup.data.r21.feedSyncAccounts) {
+          if (!a.id.trim() || !a.base_url.trim()) continue
+          insertAccount.run(
+            a.id, a.provider, a.name, a.base_url, a.username, a.enabled, a.allow_lan_self_hosted,
+            a.last_synced_at, a.last_success_at, a.last_error, a.consecutive_failures, a.cooldown_until,
+            a.item_count, a.created_at, a.updated_at,
+          )
+        }
+        const insertAudio = db.prepare(
+          `INSERT OR REPLACE INTO audio_playback_state (audio_url, kind, position_sec, duration_sec, rate, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        for (const s of backup.data.r21.audioPlaybackState) {
+          if (!s.audio_url.trim()) continue
+          insertAudio.run(s.audio_url, s.kind, s.position_sec, s.duration_sec, s.rate, s.updated_at)
+        }
+        const insertReview = db.prepare(
+          `INSERT OR IGNORE INTO weekly_reviews (id, week_key, range_start, range_end, generated_at, payload_json, topic_ids_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const r of backup.data.r21.weeklyReviews) {
+          if (!r.id.trim() || !r.week_key.trim()) continue
+          insertReview.run(r.id, r.week_key, r.range_start, r.range_end, r.generated_at, r.payload_json, r.topic_ids_json)
+        }
+        const insertTombstone = db.prepare(
+          `INSERT OR REPLACE INTO local_sync_tombstones (entity_kind, entity_id, deleted_at, device_id)
+           VALUES (?, ?, ?, ?)`,
+        )
+        for (const t of backup.data.r21.localSyncTombstones) {
+          if (!t.entity_kind.trim() || !t.entity_id.trim()) continue
+          insertTombstone.run(t.entity_kind, t.entity_id, t.deleted_at, t.device_id)
+        }
+        const insertRun = db.prepare(
+          `INSERT OR REPLACE INTO local_sync_runs (id, mode, status, started_at, completed_at, stats_json, error_message)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        for (const run of backup.data.r21.localSyncRuns) {
+          if (!run.id.trim()) continue
+          insertRun.run(
+            run.id,
+            run.mode,
+            run.status === 'running' ? 'aborted' : run.status,
+            run.started_at,
+            run.completed_at,
+            run.stats_json,
+            run.error_message,
           )
         }
       }

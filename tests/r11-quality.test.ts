@@ -136,7 +136,7 @@ it.each([7,8,9,10,11,12])('upgrades a v%i checkpoint twice without losing worksp
   try{
     migrateDatabase(db)
     migrateDatabase(db)
-    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('19')
+    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('20')
     expect(db.prepare("SELECT updated_at FROM workspace_state").get()?.updated_at).toBe('old')
     expect(db.prepare('PRAGMA integrity_check').get()?.integrity_check).toBe('ok')
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])

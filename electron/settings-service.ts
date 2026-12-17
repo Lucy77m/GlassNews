@@ -14,6 +14,14 @@ export const SIYUAN_TOKEN_KEY = 'siyuan-api-token'
 export const TTS_API_KEY_PREFIX = 'tts-api-key:'
 /** R20：搜索源可选 BYOK API Key（`<provider>`），与模型凭据隔离。 */
 export const SEARCH_API_KEY_PREFIX = 'search-api-key:'
+/** R21：自托管阅读生态（FreshRSS / Miniflux）账号凭据，与模型凭据隔离。 */
+export const FEED_SYNC_SECRET_PREFIX = 'feed-sync-secret:'
+/** R21：Local-First WebDAV 同步凭据（`<profileId>`，默认 default）。 */
+export const WEBDAV_SYNC_SECRET_PREFIX = 'webdav-sync-secret:'
+/** R21：SMTP 邮件投递密码（固定默认配置）。 */
+export const SMTP_SECRET_KEY = 'smtp-secret:default'
+/** R21：Local-First 端到端同步口令（固定默认配置）。 */
+export const SYNC_PASSPHRASE_KEY = 'sync-passphrase:default'
 export const TTS_KEY_SCOPES = ['local', 'cloud'] as const
 export const SEARCH_KEY_PROVIDERS = ['tavily', 'brave', 'deepseek-web', 'custom-search-api'] as const
 export type TtsKeyScopeId = (typeof TTS_KEY_SCOPES)[number]
@@ -23,9 +31,13 @@ export function isProtectedVaultKey(providerId: string): boolean {
   return (
     providerId === 'local-agent-token' ||
     providerId === SIYUAN_TOKEN_KEY ||
+    providerId === SMTP_SECRET_KEY ||
+    providerId === SYNC_PASSPHRASE_KEY ||
     providerId.startsWith(WEBHOOK_SECRET_PREFIX) ||
     providerId.startsWith(TTS_API_KEY_PREFIX) ||
-    providerId.startsWith(SEARCH_API_KEY_PREFIX)
+    providerId.startsWith(SEARCH_API_KEY_PREFIX) ||
+    providerId.startsWith(FEED_SYNC_SECRET_PREFIX) ||
+    providerId.startsWith(WEBDAV_SYNC_SECRET_PREFIX)
   )
 }
 
@@ -99,6 +111,83 @@ export function saveSearchApiKey(
 export function deleteSearchApiKey(provider: SearchKeyProviderId): { ok: boolean } {
   if (!(SEARCH_KEY_PROVIDERS as readonly string[]).includes(provider)) return { ok: false }
   return deleteCredential(`${SEARCH_API_KEY_PREFIX}${provider}`)
+}
+
+/* ------------------------- R21 vault helpers ------------------------- */
+
+function cleanScopedId(raw: string): string {
+  const clean = String(raw ?? '').trim()
+  return /^[A-Za-z0-9_-]{1,80}$/.test(clean) ? clean : ''
+}
+
+export function readFeedSyncSecret(accountId: string): string | null {
+  const clean = cleanScopedId(accountId)
+  if (!clean) return null
+  return readDecryptedCredential(`${FEED_SYNC_SECRET_PREFIX}${clean}`)
+}
+
+export function saveFeedSyncSecret(
+  accountId: string,
+  payload: string | Record<string, unknown>,
+): { ok: true; masked: string } | { ok: false; error: string } {
+  const clean = cleanScopedId(accountId)
+  if (!clean) return { ok: false, error: '无效的同步账号标识' }
+  const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload ?? {})
+  return saveScopedSecret(`${FEED_SYNC_SECRET_PREFIX}${clean}`, serialized, '自托管同步凭据')
+}
+
+export function deleteFeedSyncSecret(accountId: string): { ok: boolean } {
+  const clean = cleanScopedId(accountId)
+  if (!clean) return { ok: false }
+  return deleteCredential(`${FEED_SYNC_SECRET_PREFIX}${clean}`)
+}
+
+export function readWebdavSyncSecret(profileId = 'default'): string | null {
+  const clean = cleanScopedId(profileId) || 'default'
+  return readDecryptedCredential(`${WEBDAV_SYNC_SECRET_PREFIX}${clean}`)
+}
+
+export function saveWebdavSyncSecret(
+  secret: string,
+  profileId = 'default',
+): { ok: true; masked: string } | { ok: false; error: string } {
+  const clean = cleanScopedId(profileId) || 'default'
+  return saveScopedSecret(`${WEBDAV_SYNC_SECRET_PREFIX}${clean}`, secret, 'WebDAV 同步凭据')
+}
+
+export function deleteWebdavSyncSecret(profileId = 'default'): { ok: boolean } {
+  const clean = cleanScopedId(profileId) || 'default'
+  return deleteCredential(`${WEBDAV_SYNC_SECRET_PREFIX}${clean}`)
+}
+
+export function readSmtpSecret(): string | null {
+  return readDecryptedCredential(SMTP_SECRET_KEY)
+}
+
+export function saveSmtpSecret(
+  password: string,
+): { ok: true; masked: string } | { ok: false; error: string } {
+  return saveScopedSecret(SMTP_SECRET_KEY, password, 'SMTP 邮箱密码')
+}
+
+export function deleteSmtpSecret(): { ok: boolean } {
+  return deleteCredential(SMTP_SECRET_KEY)
+}
+
+export function readSyncPassphrase(): string | null {
+  return readDecryptedCredential(SYNC_PASSPHRASE_KEY)
+}
+
+export function saveSyncPassphrase(
+  passphrase: string,
+): { ok: true; masked: string } | { ok: false; error: string } {
+  const clean = String(passphrase ?? '').trim()
+  if (clean.length < 8) return { ok: false, error: '同步口令至少需要 8 个字符' }
+  return saveScopedSecret(SYNC_PASSPHRASE_KEY, clean, '同步口令')
+}
+
+export function deleteSyncPassphrase(): { ok: boolean } {
+  return deleteCredential(SYNC_PASSPHRASE_KEY)
 }
 
 export function readSiyuanToken(): string | null {

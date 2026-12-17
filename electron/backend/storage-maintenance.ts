@@ -41,6 +41,9 @@ export interface StoragePruneResult {
   deletedRankHistory?: number
   deletedRuleMatches?: number
   deletedWebhookDeliveries?: number
+  deletedTextEmbeddings?: number
+  deletedLocalSyncRuns?: number
+  deletedLocalSyncTombstones?: number
   freedBytes: number
   executedAt: string
 }
@@ -327,6 +330,25 @@ export function collectProtectedEntities(
   } catch {
     // 兼容未迁移到 v19 的最小测试库
   }
+  // R21: 本地周报关联议题受留存保护
+  try {
+    const reviewRows = db.prepare('SELECT topic_ids_json FROM weekly_reviews').all() as DbRow[]
+    for (const row of reviewRows) {
+      const raw = typeof row.topic_ids_json === 'string' ? row.topic_ids_json : '[]'
+      try {
+        const parsed = JSON.parse(raw) as unknown
+        if (Array.isArray(parsed)) {
+          for (const id of parsed) {
+            if (typeof id === 'string' && id) result.topicIds.add(id)
+          }
+        }
+      } catch {
+        // 忽略损坏的 topic_ids_json
+      }
+    }
+  } catch {
+    // 兼容未迁移到 v20 的最小测试库
+  }
 
   // Expand protected topics -> their linked sources and source URLs
   if (result.topicIds.size > 0) {
@@ -426,6 +448,7 @@ export function pruneExpiredData(
 
   // Retention = 0 means "永久" (never delete expired rows)
   if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
+    const capStats = enforceR21Caps(db, nowMs)
     if (compact) {
       db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
       db.exec('VACUUM;')
@@ -446,6 +469,7 @@ export function pruneExpiredData(
       deletedRankHistory: 0,
       deletedRuleMatches: 0,
       deletedWebhookDeliveries: 0,
+      ...capStats,
       freedBytes: Math.max(0, beforeBytes - afterBytes),
       executedAt,
     }
@@ -467,6 +491,9 @@ export function pruneExpiredData(
   let deletedRankHistory = 0
   let deletedRuleMatches = 0
   let deletedWebhookDeliveries = 0
+  let deletedTextEmbeddings = 0
+  let deletedLocalSyncRuns = 0
+  let deletedLocalSyncTombstones = 0
 
   db.exec('BEGIN')
   try {
@@ -670,6 +697,10 @@ export function pruneExpiredData(
     } catch {
       // webhook_deliveries may not exist in older test schemas
     }
+    const capStats = enforceR21Caps(db, nowMs)
+    deletedTextEmbeddings = capStats.deletedTextEmbeddings ?? 0
+    deletedLocalSyncRuns = capStats.deletedLocalSyncRuns ?? 0
+    deletedLocalSyncTombstones = capStats.deletedLocalSyncTombstones ?? 0
 
     db.exec('COMMIT')
   } catch (error) {
@@ -701,7 +732,72 @@ export function pruneExpiredData(
     deletedRankHistory,
     deletedRuleMatches,
     deletedWebhookDeliveries,
+    deletedTextEmbeddings,
+    deletedLocalSyncRuns,
+    deletedLocalSyncTombstones,
     freedBytes: Math.max(0, beforeBytes - afterBytes),
     executedAt,
   }
+}
+
+/**
+ * R21 容量护栏：向量缓存 LRU ≤ 20,000、同步运行记录 ≤ 100、删除墓碑保留 90 天。
+ * 表不存在（旧测试库）时静默跳过。
+ */
+function enforceR21Caps(
+  db: DatabaseSync,
+  nowMs: number,
+): {
+  deletedTextEmbeddings?: number
+  deletedLocalSyncRuns?: number
+  deletedLocalSyncTombstones?: number
+} {
+  let deletedTextEmbeddings = 0
+  let deletedLocalSyncRuns = 0
+  let deletedLocalSyncTombstones = 0
+  try {
+    const total = Number(
+      (db.prepare('SELECT COUNT(*) AS cnt FROM text_embeddings_cache').get() as DbRow | undefined)?.cnt ?? 0,
+    )
+    if (total > 20_000) {
+      deletedTextEmbeddings = Number(
+        db
+          .prepare(
+            `DELETE FROM text_embeddings_cache WHERE text_hash NOT IN (
+               SELECT text_hash FROM text_embeddings_cache ORDER BY last_used_at DESC, text_hash DESC LIMIT 20000
+             )`,
+          )
+          .run().changes,
+      )
+    }
+  } catch {
+    // 旧测试库可能尚未创建该表
+  }
+  try {
+    const total = Number(
+      (db.prepare('SELECT COUNT(*) AS cnt FROM local_sync_runs').get() as DbRow | undefined)?.cnt ?? 0,
+    )
+    if (total > 100) {
+      deletedLocalSyncRuns = Number(
+        db
+          .prepare(
+            `DELETE FROM local_sync_runs WHERE id NOT IN (
+               SELECT id FROM local_sync_runs ORDER BY started_at DESC, id DESC LIMIT 100
+             )`,
+          )
+          .run().changes,
+      )
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const cutoffIso = new Date(nowMs - 90 * 86_400_000).toISOString()
+    deletedLocalSyncTombstones = Number(
+      db.prepare('DELETE FROM local_sync_tombstones WHERE deleted_at < ?').run(cutoffIso).changes,
+    )
+  } catch {
+    // ignore
+  }
+  return { deletedTextEmbeddings, deletedLocalSyncRuns, deletedLocalSyncTombstones }
 }
