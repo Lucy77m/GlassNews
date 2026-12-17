@@ -127,6 +127,6 @@
   }
 
   :root[data-paper='charcoal-ink'] .gn-mobile-muted {
-    color: #c9c1b2;
+    color: var(--muted);
   }
 }

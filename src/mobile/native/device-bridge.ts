@@ -21,7 +21,7 @@ export async function openOriginalUrl(rawUrl: string, toolbarColor?: string): Pr
   if (Capacitor.isNativePlatform()) {
     await Browser.open({
       url: safeUrl.toString(),
-      toolbarColor: toolbarColor ?? '#F3F4F6',
+      toolbarColor: toolbarColor ?? getPaperTheme('studio-white').palette.canvas,
       presentationStyle: 'popover',
     })
     return true

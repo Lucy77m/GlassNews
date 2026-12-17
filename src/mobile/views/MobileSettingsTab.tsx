@@ -125,7 +125,7 @@ export function MobileSettingsTab({
             <p className="text-xs font-medium text-[var(--ink)]">
               {t('mobile.settings.followSystemDark')}
             </p>
-            <p className="text-[11px] text-[var(--muted)]">
+            <p className="text-xs text-[var(--muted)]">
               {t('mobile.settings.followSystemDarkDesc')}
             </p>
           </div>

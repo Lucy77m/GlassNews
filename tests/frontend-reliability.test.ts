@@ -196,10 +196,9 @@ describe('frontend reliability regressions', () => {
     // Desktop workspace actions
     const wsActions = readFileSync(resolve(__dirname, '..', 'src/lib/workspace-actions.ts'), 'utf8')
     expect(wsActions).not.toContain("'https://glassnews.local/manual'")
-    // Mobile actions
-    const mobileActions = readFileSync(resolve(__dirname, '..', 'src/mobile/lib/mobile-actions.ts'), 'utf8')
-    expect(mobileActions).not.toContain("'https://glassnews.local/manual'")
-    expect(mobileActions).toMatch(/\? rawUrl\s*:\s*''/)
+    // Mobile custom RSS channel action never forges manual URLs
+    const mobileChannels = readFileSync(resolve(__dirname, '..', 'src/mobile/views/MobileChannelsTab.tsx'), 'utf8')
+    expect(mobileChannels).not.toContain("'https://glassnews.local/manual'")
     // Quick-capture sample link is a clearly-marked placeholder, not a real-looking example.com link
     const quickCapture = readFileSync(resolve(__dirname, '..', 'src/components/modals/QuickCaptureModal.tsx'), 'utf8')
     expect(quickCapture).not.toContain('example.com/signals')

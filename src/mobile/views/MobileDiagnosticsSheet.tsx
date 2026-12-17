@@ -86,7 +86,7 @@ export function MobileDiagnosticsSheet({
                       )}
                     />
                     <p className="truncate text-sm font-medium text-[var(--ink)]">{st.adapter_id}</p>
-                    <span className="text-[11px] text-[var(--muted)]">{statusLabel}</span>
+                    <span className="text-xs text-[var(--muted)]">{statusLabel}</span>
                   </div>
                   <p className="mt-1 text-xs text-[var(--muted)]">
                     {t('mobile.channels.itemsCount', { count: st.item_count })}

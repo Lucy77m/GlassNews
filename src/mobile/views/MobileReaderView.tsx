@@ -245,7 +245,7 @@ export function MobileReaderView({
                   type="button"
                   onClick={() => void handleTranslate(lang.id)}
                   className={cn(
-                    'gn-mobile-touch rounded border px-2 text-[11px]',
+                    'gn-mobile-touch rounded border px-2 text-xs',
                     targetLang === lang.id
                       ? 'border-[var(--ink)] font-semibold text-[var(--ink)]'
                       : 'border-[var(--rule)] text-[var(--muted)]',

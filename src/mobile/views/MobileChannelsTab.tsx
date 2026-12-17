@@ -197,7 +197,7 @@ export function MobileChannelsTab({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="text-sm font-semibold text-[var(--ink)]">{pack.name}</p>
-                    <span className="rounded-full border border-[var(--rule)] px-2 py-0.5 text-[11px] text-[var(--muted)]">
+                    <span className="rounded-full border border-[var(--rule)] px-2 py-0.5 text-xs text-[var(--muted)]">
                       {requiresGlobal
                         ? t('mobile.channels.packGlobalOnly')
                         : t('mobile.channels.packCnReady')}

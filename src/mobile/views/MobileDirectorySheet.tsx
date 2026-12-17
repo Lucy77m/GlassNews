@@ -116,7 +116,7 @@ export function MobileDirectorySheet({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <p className="text-sm font-semibold text-[var(--ink)]">{entry.label}</p>
-                  <span className="rounded-full border border-[var(--rule)] px-2 py-0.5 text-[10px] text-[var(--muted)]">
+                  <span className="rounded-full border border-[var(--rule)] px-2 py-0.5 text-xs text-[var(--muted)]">
                     {entry.networkTier === 'cn-direct'
                       ? t('mobile.channels.packCnReady')
                       : t('mobile.channels.packGlobalOnly')}
@@ -128,7 +128,7 @@ export function MobileDirectorySheet({
                     {entry.capabilities.map((cap) => (
                       <span
                         key={cap}
-                        className="rounded border border-[var(--rule)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--muted)]"
+                        className="rounded border border-[var(--rule)] px-1.5 py-0.5 text-xs uppercase text-[var(--muted)]"
                       >
                         {cap}
                       </span>

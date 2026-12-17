@@ -99,7 +99,7 @@ export const mobile = {
   'mobile.settings.exportBackup': '機密除外Backup v4を書き出す',
   'mobile.settings.importBackup': 'Backup v4を読み込む',
   'mobile.settings.diagnosticsSection': 'ソース健全性診断',
-  'mobile.settings.healthyCount': '{ok}/{total} 正常',
+  'mobile.settings.healthyCount': '{ok}/{total} 正常稼働',
   'mobile.settings.runtimeInfo': '実行環境：{runtime} · ドライバ：{driver}',
   'mobile.settings.followSystemDark': 'システム外観に連動',
   'mobile.settings.followSystemDarkDesc': 'システムがダークモード時に暖炭インクへ自動切替（既定オフ）',

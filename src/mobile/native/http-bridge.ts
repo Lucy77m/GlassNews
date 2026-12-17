@@ -182,7 +182,8 @@ export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
   const native = options.isNative ?? Capacitor.isNativePlatform()
   const requester: CapacitorHttpRequester =
     options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
-  const webFetch: FetchLike = options.webFetch ?? globalThis.fetch
+  const webFetch: FetchLike =
+    options.webFetch ?? ((fetchInput, fetchInit) => globalThis.fetch(fetchInput, fetchInit))
 
   return async (input, init) => {
     const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
@@ -229,22 +230,28 @@ export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
     const testBase = getValidTestFetchBase()
     if (testBase) {
       const proxyUrl = `${testBase}/__gn_test_fetch?url=${encodeURIComponent(currentUrl.toString())}`
-      return webFetch(proxyUrl, {
+      const res = await webFetch(proxyUrl, {
         method,
         headers: cleanHeaders,
         body,
         signal: init?.signal,
       })
+      const effectiveUrl = res.headers.get('x-gn-final-url') || currentUrl.toString()
+      Object.defineProperty(res, 'url', { value: effectiveUrl, configurable: true })
+      return res
     }
 
     if (isDevProxyActive(options.devProxyEnabled)) {
       const proxyUrl = `/__gn_dev_fetch?url=${encodeURIComponent(currentUrl.toString())}`
-      return webFetch(proxyUrl, {
+      const res = await webFetch(proxyUrl, {
         method,
         headers: cleanHeaders,
         body,
         signal: init?.signal,
       })
+      const effectiveUrl = res.headers.get('x-gn-final-url') || currentUrl.toString()
+      Object.defineProperty(res, 'url', { value: effectiveUrl, configurable: true })
+      return res
     }
 
     throw new Error('Static browser preview cannot fetch remote feeds directly. Run in Android App or pnpm dev:mobile.')

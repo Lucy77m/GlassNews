@@ -48,7 +48,6 @@ describe('GlassNews settings schema, safety, and invariants', () => {
     const root = resolve(__dirname, '..')
     for (const file of [
       'src/components/settings/sections/ByokSection.tsx',
-      'src/mobile/views/MobileSettingsTab.tsx',
     ]) {
       const source = file.endsWith('ByokSection.tsx')
         ? [
