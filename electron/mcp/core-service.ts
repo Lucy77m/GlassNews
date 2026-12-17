@@ -19,7 +19,7 @@ import { sanitizeAutomationSettings } from '../../src/contracts/automation-setti
 import { SOURCE_PACKS, isPackSourceDisabled, listPackSourceIds } from '../../src/contracts/source-packs'
 import { AGENT_WEBHOOK_PUSH_COOLDOWN_MS, validateAgentWebhookDigestArgs } from '../../src/contracts/webhook-push'
 import { redactSensitivePayload, redactSensitiveText } from './redaction'
-import { MCP_RESOURCE_MAP, getMcpPromptDefinition, getMcpToolDefinition } from './tools-registry'
+import { MCP_RESOURCE_MAP, getMcpPromptDefinition, getMcpToolDefinition, type McpPromptDefinition } from './tools-registry'
 import { buildTopicProvenancePacket, RUMOR_NEUTRAL_DISCLAIMER } from '../backend/provenance'
 import { listRumorTopics } from '../backend/rumor-engine'
 import { buildSourceQualityReport } from '../backend/source-quality'
@@ -28,6 +28,16 @@ import { buildCreatorBrief, buildResearchBrief } from '../../src/lib/creator-bri
 import { buildCitationExport } from '../../src/lib/citation-export'
 import type { CitationFormat, DossierEvidencePacket, DossierPlatform, DossierStatus } from '../../src/contracts/dossier'
 import type { RumorDomain, RumorState } from '../../src/contracts/provenance'
+import { askLocalLibrary, getTopicCoverage, type LibraryQaInput } from '../backend/library-qa'
+import {
+  SEARCH_PROVIDER_META,
+  providerRequiresApiKey,
+  searchWatchRowToFeed,
+  webWatchRowToSource,
+} from '../backend/r20-watch-rows'
+import { isPrivateOrReservedHost } from '../backend/url-safety'
+import type { CopilotScopeKind, LibraryQaResult, SearchWatchProviderId } from '../../src/contracts/r20'
+import { isSearchWatchProviderId } from '../../src/contracts/r20'
 
 export type ToolErrorCode =
   | 'INVALID_ARGUMENT'
@@ -258,6 +268,7 @@ export class GlassNewsCoreService {
           return this.fail('WRITE_DISABLED', '写操作未授权：请在桌面端「设置 → Agent 与 MCP」开启「允许工作台写操作」，并由用户明确确认后再执行。')
         }
         if (name === 'trigger_sync') return await this.triggerSync(args)
+        if (name === 'save_search_watch') return await this.saveSearchWatch(args)
         return await this.dispatchDesktopAction(name, args)
       }
       if (definition.access === 'webhook') {
@@ -292,6 +303,7 @@ export class GlassNewsCoreService {
       else if (uri === 'glassnews://briefing/today') data = await this.executeReadTool('get_daily_briefing', {})
       else if (uri === 'glassnews://filters') data = this.readFilters()
       else if (uri === 'glassnews://dossiers') data = await this.executeReadTool('list_dossiers', { limit: 50 })
+      else if (uri === 'glassnews://watches') data = this.readWatchesOverview()
       return { ok: true, data: redactSensitivePayload(data) }
     } catch (error) {
       if (error instanceof ToolFailure) return this.fail(error.code, error.message)
@@ -395,6 +407,175 @@ export class GlassNewsCoreService {
     return this.dispatchDesktopAction('trigger_sync', mode ? { ...args, networkMode: mode } : args)
   }
 
+  /**
+   * 写门控工具 save_search_watch：在转发桌面端前先做本地硬校验——
+   * 拒绝任何凭据字段与私网/回环/元数据模板地址，仅白名单透传安全参数。
+   */
+  private async saveSearchWatch(rawArgs: Record<string, unknown>): Promise<ToolEnvelope> {
+    for (const key of Object.keys(rawArgs)) {
+      if (/(api[-_]?key|secret|token|password|credential|authorization)/i.test(key)) {
+        return this.fail(
+          'INVALID_ARGUMENT',
+          'save_search_watch 不接受任何 API Key、令牌或凭据字段；BYOK 搜索源密钥请由用户在桌面端设置页通过系统密钥环保存。',
+        )
+      }
+    }
+    const name = asString(rawArgs.name).trim().slice(0, 80)
+    const query = asString(rawArgs.query).trim().slice(0, 200)
+    if (!name) return this.fail('INVALID_ARGUMENT', 'name 必填。')
+    if (!query) return this.fail('INVALID_ARGUMENT', 'query 必填。')
+    const payload: Record<string, unknown> = { name, query }
+    const feedId = asString(rawArgs.feedId).trim().slice(0, 120)
+    if (feedId) payload.feedId = feedId
+    if (rawArgs.provider !== undefined) {
+      if (!isSearchWatchProviderId(rawArgs.provider)) {
+        return this.fail('INVALID_ARGUMENT', 'provider 不受支持。')
+      }
+      payload.provider = rawArgs.provider
+    }
+    if (rawArgs.customTemplateUrl !== undefined) {
+      const template = asString(rawArgs.customTemplateUrl).trim().slice(0, 512)
+      if (template) {
+        if (!template.includes('{query}')) {
+          return this.fail('INVALID_ARGUMENT', 'customTemplateUrl 必须包含 {query} 占位符。')
+        }
+        try {
+          const parsed = new URL(template.replaceAll('{query}', 'test'))
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('unsafe protocol')
+          if (parsed.username || parsed.password) throw new Error('credentials not allowed')
+          if (!parsed.hostname || isPrivateOrReservedHost(parsed.hostname)) throw new Error('private host')
+          const blockedPorts = new Set(['22', '23', '25', '3306', '5432', '6379', '11211', '27017'])
+          if (parsed.port && blockedPorts.has(parsed.port)) throw new Error('blocked port')
+        } catch {
+          return this.fail('INVALID_ARGUMENT', 'customTemplateUrl 仅允许公网 http/https 地址，禁止回环、私网或云元数据地址。')
+        }
+        payload.customTemplateUrl = template
+      } else {
+        payload.customTemplateUrl = ''
+      }
+    }
+    if (Array.isArray(rawArgs.excludeTerms)) {
+      payload.excludeTerms = asStringArray(rawArgs.excludeTerms, 20).map((term) => term.slice(0, 40))
+    }
+    if (rawArgs.language !== undefined) {
+      payload.language = asString(rawArgs.language).trim().slice(0, 16) || 'zh-CN'
+    }
+    if (rawArgs.freshnessDays !== undefined) {
+      payload.freshnessDays = clampInt(rawArgs.freshnessDays, 7, 1, 30)
+    }
+    if (rawArgs.category !== undefined) {
+      if (typeof rawArgs.category !== 'string' || !TOPIC_CATEGORIES.has(rawArgs.category)) {
+        return this.fail('INVALID_ARGUMENT', 'category 不受支持。')
+      }
+      payload.category = rawArgs.category
+    }
+    if (rawArgs.region !== undefined) {
+      if (rawArgs.region !== 'cn' && rawArgs.region !== 'global') {
+        return this.fail('INVALID_ARGUMENT', 'region 仅支持 cn 或 global。')
+      }
+      payload.region = rawArgs.region
+    }
+    if (rawArgs.enabled !== undefined) payload.enabled = rawArgs.enabled === true
+    if (rawArgs.dailyQuotaLimit !== undefined) {
+      payload.dailyQuotaLimit = clampInt(rawArgs.dailyQuotaLimit, 20, 1, 200)
+    }
+    return this.dispatchDesktopAction('save_search_watch', payload)
+  }
+
+  private askLocalLibraryRead(args: Record<string, unknown>): Record<string, unknown> {
+    const selectionText = asString(args.selectionText).trim().slice(0, 2000)
+    const query = asString(args.query).trim() || selectionText.slice(0, 120)
+    if (!query) throw new ToolFailure('INVALID_ARGUMENT', 'query 必填。')
+    const scopeEntityId = asString(args.scopeEntityId).trim().slice(0, 200)
+    const scopeUrl = asString(args.scopeUrl).trim().slice(0, 1000)
+    const rawScope = asString(args.scopeKind)
+    const scopeKind: CopilotScopeKind =
+      rawScope === 'query' || rawScope === 'selection' || rawScope === 'topic' || rawScope === 'article'
+        ? rawScope
+        : scopeEntityId
+          ? 'topic'
+          : scopeUrl
+            ? 'article'
+            : selectionText
+              ? 'selection'
+              : 'query'
+    const nowIso = new Date(this.nowMs()).toISOString()
+    const input: LibraryQaInput = {
+      query,
+      scopeKind,
+      ...(scopeEntityId ? { scopeEntityId } : {}),
+      ...(scopeUrl ? { scopeUrl } : {}),
+      ...(selectionText ? { selectionText } : {}),
+    }
+    const fallback: LibraryQaResult = {
+      query,
+      answer: '本机尚未初始化资料库，暂无可用证据；请在桌面端完成一次同步后重试。',
+      citations: [],
+      timeline: [],
+      caveats: ['本回答由本地规则确定性合成，不调用任何生成式模型。'],
+      hasRumorRisk: false,
+      hasUnknownTime: false,
+      generatedAt: nowIso,
+    }
+    return this.withDb((db) => askLocalLibrary(db, input, nowIso), fallback) as unknown as Record<string, unknown>
+  }
+
+  private getTopicCoverageRead(args: Record<string, unknown>): Record<string, unknown> {
+    const topicId = asString(args.topicId).trim()
+    if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'topicId 必填。')
+    const coverage = this.withDb((db) => getTopicCoverage(db, topicId), null)
+    if (!coverage) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
+    return coverage as unknown as Record<string, unknown>
+  }
+
+  private listWebWatchesRead(args: Record<string, unknown>): Record<string, unknown> {
+    const enabledOnly = args.enabledOnly === true
+    const limit = clampInt(args.limit, 50, 1, 100)
+    const rows = this.withDb((db) => this.rows(db, 'SELECT * FROM web_watch_sources ORDER BY updated_at DESC'), [])
+    const all = rows.map((row) => webWatchRowToSource(row))
+    const webWatches = (enabledOnly ? all.filter((item) => item.enabled) : all).slice(0, limit)
+    return {
+      total: webWatches.length,
+      webWatches,
+      ...(webWatches.length === 0
+        ? { note: '本机尚未配置无脚本网页监测源；可在桌面端「设置 → 信源」用可视化点选向导创建。' }
+        : {}),
+    }
+  }
+
+  private listSearchWatchesRead(args: Record<string, unknown>): Record<string, unknown> {
+    const enabledOnly = args.enabledOnly === true
+    const provider = isSearchWatchProviderId(args.provider) ? (args.provider as SearchWatchProviderId) : undefined
+    const limit = clampInt(args.limit, 50, 1, 100)
+    const rows = this.withDb((db) => this.rows(db, 'SELECT * FROM search_watch_feeds ORDER BY updated_at DESC'), [])
+    const all = rows.map((row) => searchWatchRowToFeed(row))
+    const searchWatches = all
+      .filter((feed) => (!enabledOnly || feed.enabled) && (!provider || feed.provider === provider))
+      .slice(0, limit)
+      .map((feed) => ({ ...feed, requiresUserKey: providerRequiresApiKey(feed.provider) }))
+    return {
+      total: searchWatches.length,
+      searchWatches,
+      providers: SEARCH_PROVIDER_META.map((meta) => ({ id: meta.id, kind: meta.kind, requiresUserKey: meta.requiresApiKey })),
+      ...(searchWatches.length === 0
+        ? { note: '本机尚未配置主题搜索追踪源；可在桌面端「设置 → 信源」创建（默认 bing-news-rss 零 Key 可用）。' }
+        : {}),
+    }
+  }
+
+  private readWatchesOverview(): Record<string, unknown> {
+    const web = this.listWebWatchesRead({ limit: 100 })
+    const search = this.listSearchWatchesRead({ limit: 100 })
+    const webWatches = Array.isArray(web.webWatches) ? (web.webWatches as unknown[]) : []
+    const searchWatches = Array.isArray(search.searchWatches) ? (search.searchWatches as unknown[]) : []
+    return {
+      webWatches,
+      searchWatches,
+      providers: Array.isArray(search.providers) ? search.providers : [],
+      counts: { webWatches: webWatches.length, searchWatches: searchWatches.length },
+    }
+  }
+
   private async executeReadTool(name: string, args: Record<string, unknown>): Promise<unknown> {
     switch (name) {
       case 'resolve_date_range':
@@ -443,6 +624,14 @@ export class GlassNewsCoreService {
         return this.getDossierPacketRead(args)
       case 'build_creator_brief':
         return this.buildCreatorBriefRead(args)
+      case 'ask_local_library':
+        return this.askLocalLibraryRead(args)
+      case 'get_topic_coverage':
+        return this.getTopicCoverageRead(args)
+      case 'list_web_watches':
+        return this.listWebWatchesRead(args)
+      case 'list_search_watches':
+        return this.listSearchWatchesRead(args)
       default:
         throw new ToolFailure('UNKNOWN_TOOL', `未知工具：${name}`)
     }
@@ -1298,6 +1487,54 @@ export class GlassNewsCoreService {
     }
   }
 
+  private buildBlindspotPrompt(definition: McpPromptDefinition, args: Record<string, unknown>): Record<string, unknown> {
+    const topicId = typeof args.topicId === 'string' ? args.topicId.trim() : ''
+    if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'blindspot_analysis 需要 topicId。')
+    const coverage = this.withDb((db) => getTopicCoverage(db, topicId), null)
+    if (!coverage) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
+    const detail = this.withDb((db) => {
+      const topic = this.row(db, 'SELECT id, headline, neutral_summary FROM topics WHERE id = ?', [topicId])
+      return topic ? { headline: asString(topic.headline), summary: asString(topic.neutral_summary) } : null
+    }, null)
+    const bucketLines = coverage.buckets.map(
+      (bucket) =>
+        `- ${bucket.dimension}（${bucket.label}）：${bucket.count} 个独立来源，占比 ${(bucket.share * 100).toFixed(0)}%${bucket.outlets.length ? `；代表来源：${bucket.outlets.join('、')}` : ''}`,
+    )
+    const blindspotLines = coverage.blindspots.length > 0
+      ? coverage.blindspots.map((hint) => `- ${hint}`).join('\n')
+      : '- 五维均有独立来源覆盖；仍请核对一手原文与可核验时间戳。'
+    const instruction = `请基于以下 GlassNews 本地确定性计算的信源覆盖结构，做一次「信源覆盖盲点分析」：
+- 仅基于覆盖结构给出中性的补源、交叉核对与查阅建议，不得评价任何立场、倾向或真实性结论。
+- 严禁编造未在覆盖结构中出现的来源、数字或发布时间；未知发布时间只能标注本机观测时间。
+- 如议题涉及未证实或已辟谣线索，请保留中性风险提示。
+- 不要调用任何付费工具；本提示词仅用于文本分析。
+
+### 议题
+${detail?.headline ?? topicId}
+${detail?.summary ?? ''}
+
+### 五维覆盖（独立来源 ${coverage.independentSourceCount} 个，已折叠相似转载 ${coverage.collapsedReprintCount} 条）
+${bucketLines.join('\n')}
+
+已覆盖维度：${coverage.coveredDimensions.join(', ') || '（暂无）'}
+缺失维度：${coverage.missingDimensions.join(', ') || '（无）'}
+
+### 中性盲点提示
+${blindspotLines}
+
+### 中性声明
+${coverage.neutralityNote}`
+    return {
+      description: definition.description,
+      messages: [
+        {
+          role: 'user',
+          content: { type: 'text', text: redactSensitiveText(instruction) },
+        },
+      ],
+    }
+  }
+
   async getPrompt(name: string, rawArgs: unknown = {}): Promise<ToolEnvelope> {
     const def = getMcpPromptDefinition(name)
     if (!def) return this.fail('UNKNOWN_TOOL', `未知提示词：${name}`)
@@ -1305,6 +1542,9 @@ export class GlassNewsCoreService {
       const args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
         ? (rawArgs as Record<string, unknown>)
         : {}
+      if (name === 'blindspot_analysis') {
+        return { ok: true, data: this.buildBlindspotPrompt(def, args) }
+      }
       const hasTarget = Boolean(
         (typeof args.dossierId === 'string' && args.dossierId.trim())
         || (typeof args.topicId === 'string' && args.topicId.trim()),

@@ -1,32 +1,12 @@
 import type { FetchLike } from './net-client'
 import { assertSafeDiscoveryUrl } from './feed-discovery'
+import { isPrivateOrReservedHost } from './url-safety'
+
+export { isPrivateOrReservedHost }
 
 const DEFAULT_TIMEOUT_MS = 8000
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 const MAX_REDIRECTS = 3
-
-export function isPrivateOrReservedHost(rawHost: string): boolean {
-  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
-  if (!host) return true
-  if (
-    host === 'localhost' ||
-    host === '0.0.0.0' ||
-    host === '::' ||
-    host === '::1' ||
-    host === 'metadata.google.internal' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.internal') ||
-    host.endsWith('.local')
-  ) {
-    return true
-  }
-  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) return true
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true
-  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)) return true
-  if (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return true
-  if (/^(?:::ffff:)?(?:127\.|10\.|192\.168\.|169\.254\.)/.test(host)) return true
-  return false
-}
 
 /**
  * 第三数据源统一 SSRF 护栏：复用 assertSafeDiscoveryUrl（仅 http/https、无凭据），

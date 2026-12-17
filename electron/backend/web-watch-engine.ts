@@ -28,6 +28,7 @@ import { assertSafeWatchUrl, fetchWatchText, parseSafePublishedDate } from './wa
 import { ingestWatchItems } from './external-watch-ingest'
 import { createRouteAwareFetch } from './net-client'
 import { isProxyConfigured, resolveProxyMode, resolveSourceRoutePlan } from './source-routing'
+import { webWatchRowToSource } from './r20-watch-rows'
 
 type Row = Record<string, unknown>
 
@@ -468,35 +469,10 @@ export async function inferWebWatchSelectors(
 // CRUD
 // ---------------------------------------------------------------------------
 
-function rowToSource(row: Row): WebWatchSource {
-  const source: WebWatchSource = {
-    id: String(row.id ?? ''),
-    name: String(row.name ?? ''),
-    pageUrl: String(row.page_url ?? ''),
-    itemSelector: String(row.item_selector ?? ''),
-    titleSelector: String(row.title_selector ?? ''),
-    linkSelector: String(row.link_selector ?? ''),
-    summarySelector: String(row.summary_selector ?? ''),
-    dateSelector: String(row.date_selector ?? ''),
-    category: (ALLOWED_CATEGORIES.has(String(row.category)) ? String(row.category) : 'hot') as WebWatchSource['category'],
-    region: String(row.region) === 'global' ? 'global' : 'cn',
-    enabled: Number(row.enabled ?? 1) === 1,
-    consecutiveFailures: Number(row.consecutive_failures ?? 0),
-    itemCount: Number(row.item_count ?? 0),
-    createdAt: String(row.created_at ?? ''),
-    updatedAt: String(row.updated_at ?? ''),
-  }
-  if (row.last_synced_at != null) source.lastSyncedAt = String(row.last_synced_at)
-  if (row.last_success_at != null) source.lastSuccessAt = String(row.last_success_at)
-  if (row.last_error != null) source.lastError = String(row.last_error)
-  if (row.cooldown_until != null) source.cooldownUntil = String(row.cooldown_until)
-  return source
-}
-
 export function listWebWatchSources(db: DatabaseSync): WebWatchSource[] {
   try {
     const rows = db.prepare('SELECT * FROM web_watch_sources ORDER BY updated_at DESC').all() as Row[]
-    return rows.map(rowToSource)
+    return rows.map(webWatchRowToSource)
   } catch {
     return []
   }
@@ -505,7 +481,7 @@ export function listWebWatchSources(db: DatabaseSync): WebWatchSource[] {
 export function getWebWatchSource(db: DatabaseSync, id: string): WebWatchSource | null {
   try {
     const row = db.prepare('SELECT * FROM web_watch_sources WHERE id = ?').get(id) as Row | undefined
-    return row ? rowToSource(row) : null
+    return row ? webWatchRowToSource(row) : null
   } catch {
     return null
   }

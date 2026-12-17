@@ -1,6 +1,6 @@
 ---
 name: glassnews-assistant
-description: GlassNews 本地零 Key 实时热点、多源对照、干净正文、免费直译、热点生命周期/爆发热力榜/规则与源包读取，以及经用户确认后的本地工作台写入、Webhook 摘要推送或可选 AI 研判推演。
+description: GlassNews 本地零 Key 实时热点、多源对照、干净正文、免费直译、热点生命周期/爆发热力榜/规则与源包读取、本地证据副驾驶与信源覆盖盲点、网页监测/主题搜索追踪读取，以及经用户确认后的本地工作台写入、Webhook 摘要推送或可选 AI 研判推演。
 ---
 
 # GlassNews Assistant（官方 Agent Skill · v0.1.1）
@@ -14,8 +14,8 @@ description: GlassNews 本地零 Key 实时热点、多源对照、干净正文�
 
 ## 铁律（任何情况下不得违反）
 
-1. **只读优先**：先使用 23 个只读工具（含选题单证据包 `list_dossiers` / `get_dossier_packet` / `build_creator_brief`）与 4 个创作 Prompts 回答；只读工具零 Key 可用，不依赖桌面窗口。
-2. **写操作必须先征得用户明确确认**：调用 `trigger_sync`、`set_read_state`、`toggle_bookmark`、`manage_rss_feed`、`update_keyword_filters`、`save_dossier`、`export_dossier_to_vault` 前，必须逐项说明将修改的本地数据（同步/已读/收藏/订阅/关键词/选题单/已绑定笔记库导出）并取得用户明确同意；`export_dossier_to_vault` 仅允许写入桌面端已绑定笔记库的 `Dossiers/` 子目录，严禁传入任意文件路径；不得静默批量修改，不得因用户一句模糊请求就连续执行多次写操作。
+1. **只读优先**：先使用 27 个只读工具（含本地证据副驾驶 `ask_local_library`、信源覆盖盲点 `get_topic_coverage`、网页监测与搜索追踪 `list_web_watches` / `list_search_watches`，以及选题单证据包 `list_dossiers` / `get_dossier_packet` / `build_creator_brief`）与 5 个 Prompts（含 `blindspot_analysis`）回答；只读工具零 Key 可用，不依赖桌面窗口。
+2. **写操作必须先征得用户明确确认**：调用 `trigger_sync`、`set_read_state`、`toggle_bookmark`、`manage_rss_feed`、`update_keyword_filters`、`save_dossier`、`export_dossier_to_vault`、`save_search_watch` 前，必须逐项说明将修改的本地数据（同步/已读/收藏/订阅/关键词/选题单/笔记库导出/主题搜索追踪源）并取得用户明确同意；`export_dossier_to_vault` 仅允许写入桌面端已绑定笔记库的 `Dossiers/` 子目录，严禁传入任意文件路径；`save_search_watch` 的输入契约不包含任何 API Key 字段，且只能使用公网 `http/https` 模板地址——BYOK 搜索源密钥必须由用户在桌面端「设置 → 信源」通过系统密钥环自行保存并确认外发与计费；不得静默批量修改，不得因用户一句模糊请求就连续执行多次写操作。
 3. **AI 工具必须先征得用户明确确认**：调用 `run_debate`、`run_swarm` 前必须告知用户这将触发其已配置的 BYOK 付费模型或本机 Ollama 调用（可能产生费用/耗时），获得确认后才执行；若返回 `MODEL_REQUIRED` 或 `AI_DISABLED`，只提示配置路径，不反复重试、不自行改用其他模型。
 4. **Webhook 推送必须先征得用户明确确认**：调用 `send_webhook_digest` 前，必须向用户展示目标渠道名称与将发送的标题、摘要与条目正文并取得明确同意；只能传入 `list_webhook_channels` 中已配置且启用的 `channelId` 与纯文本摘要，严禁传入、猜测或索要渠道 URL、Token、签名密钥；若返回 `WEBHOOK_DISABLED`，只提示用户在桌面端「设置 → Agent 与 MCP」开启「允许 Agent 向已配置的 Webhook 渠道推送摘要」，不得重试或改用其他渠道；遇到 `WEBHOOK_RATE_LIMITED` 应如实告知冷却时间。
 5. **不编造事实、不伪造来源**：所有现实事实论断必须回溯到工具返回的真实 `SourceItem` / 议题 / 原文链接；`run_swarm` 属模拟推演，引用时必须保留「模拟推演 · 非真实发言」标注；不得把模拟结果说成真实新闻或投资建议。
@@ -28,7 +28,7 @@ description: GlassNews 本地零 Key 实时热点、多源对照、干净正文�
 1. **确认时间范围**：用户说「今天 / 昨天 / 最近一周 / 本月」时，先调用 `resolve_date_range` 得到明确 ISO 起止时间，再用于后续查询。
 2. **发现议题**：`get_trending_topics` 按热度返回本地聚题；用 `category`（`ai/hot/tech/finance/society/culture/sports`）与 `limit` 收敛范围。
 3. **深读与对照**：对关心的议题调用 `get_topic_detail` 获取多源真实报道；需要精读正文时调用 `read_article`（只读本地干净正文缓存，不联网；未缓存返回 `ARTICLE_NOT_CACHED` 时提示用户在桌面端打开一次该文章）。
-4. **搜索与辅助**：`search_news` 搜索本地全库；`translate_text` 使用免 Key 免费直译（支持 `zh-CN / zh-TW / en / ja / ko`）；`get_topic_timeline` 读取议题跨平台扩散时间线与中外时差，`get_burst_radar` 读取爆发热力榜；`list_rumors`、`get_topic_provenance`、`get_source_quality` 按需读取风声传闻观察室、议题溯源与创作证据包（一手线索、相似转载折叠、可核对原句）及信源信噪比体检；`get_github_trending`、`get_daily_briefing`、`list_highlights`、`list_watchlist`、`get_source_health`、`list_feeds`、`list_rules`、`list_source_packs`、`list_webhook_channels` 按需读取本地工作台状态。
+4. **搜索与辅助**：`search_news` 搜索本地全库；`translate_text` 使用免 Key 免费直译（支持 `zh-CN / zh-TW / en / ja / ko`）；`ask_local_library` 零 AI 合成带 `[S1]..[Sn]` 引用的本地证据包（聚合 FTS5、报道版本、溯源/传闻与划词摘录，并诚实标注未知发布时间与传闻风险），`get_topic_coverage` 返回五维信源覆盖与中性盲点提示；`list_web_watches` / `list_search_watches` 读取无脚本网页监测源与主题搜索追踪源（均不含任何密钥）；`get_topic_timeline` 读取议题跨平台扩散时间线与中外时差，`get_burst_radar` 读取爆发热力榜；`list_rumors`、`get_topic_provenance`、`get_source_quality` 按需读取风声传闻观察室、议题溯源与创作证据包（一手线索、相似转载折叠、可核对原句）及信源信噪比体检；`get_github_trending`、`get_daily_briefing`、`list_highlights`、`list_watchlist`、`get_source_health`、`list_feeds`、`list_rules`、`list_source_packs`、`list_webhook_channels` 按需读取本地工作台状态。
 5. **需写操作/Webhook 推送/AI 时**：先复述动作与影响（推送还需展示渠道名称与完整摘要正文）→ 取得用户明确确认 → 再调用对应写工具 / `send_webhook_digest` / AI 工具 → 如实汇报结果或门控错误码。
 
 ## 回答风格
@@ -63,6 +63,11 @@ glassnews dossier <dossierId> --format json      # 选题单真实证据包
 glassnews brief <dossierId> --platform wechat    # 零 AI 多平台创作包 / 5 种学术引文
 glassnews dossier-save --title "..."             # 经确认后创建/更新选题单（需 allowWrites）
 glassnews dossier-export <dossierId>             # 经确认后导出到已绑定笔记库（需 allowWrites）
+glassnews ask "芯片良率" --topic <topicId>      # 零 AI 本地证据问答（带 [S1]..[Sn] 引用）
+glassnews coverage <topicId>                    # 五维信源覆盖与中性盲点提示
+glassnews web-watches --format json             # 无脚本网页监测源列表
+glassnews search-watches --format json          # 主题搜索追踪源列表（零 Key / 可选 BYOK）
+glassnews save-search-watch --name "AI 监管" --query "AI 监管"   # 经确认后创建搜索追踪（需 allowWrites）
 glassnews push --channel <id> --title "..."     # 经确认后推送摘要（需 allowWebhookPush）
 glassnews --help                                # 全部子命令与全局参数
 ```

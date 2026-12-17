@@ -7,7 +7,6 @@ import type {
   SearchWatchProviderId,
   SearchWatchSyncResult,
 } from '../../src/contracts/r20'
-import { SEARCH_WATCH_BYOK_PROVIDERS, SEARCH_WATCH_ZERO_KEY_PROVIDERS } from '../../src/contracts/r20'
 import type { FetchLike } from './net-client'
 import type { RouteTracker, SourceRoutingConfig } from '../../src/contracts/source-routing'
 import type { CandidateIndex } from './clustering'
@@ -16,6 +15,14 @@ import { ingestWatchItems } from './external-watch-ingest'
 import { createRouteAwareFetch } from './net-client'
 import { isProxyConfigured, resolveProxyMode, resolveSourceRoutePlan } from './source-routing'
 import { assertSafeHttpsPublicUrl, assertSafeWatchUrl, fetchWatchText, parseSafePublishedDate } from './watch-net'
+import {
+  isSearchWatchProviderValue as isProvider,
+  providerRequiresApiKey,
+  searchWatchRowToFeed,
+} from './r20-watch-rows'
+
+export { SEARCH_PROVIDER_META, providerRequiresApiKey } from './r20-watch-rows'
+export type { SearchProviderMeta } from './r20-watch-rows'
 
 type Row = Record<string, unknown>
 
@@ -25,78 +32,10 @@ const MAX_QUOTA = 200
 const TAVILY_ENDPOINT = 'https://api.tavily.com/search'
 const BRAVE_ENDPOINT = 'https://api.search.brave.com/res/v1/news/search'
 
-export interface SearchProviderMeta {
-  id: SearchWatchProviderId
-  kind: 'zero-key' | 'byok'
-  requiresApiKey: boolean
-}
-
-export const SEARCH_PROVIDER_META: readonly SearchProviderMeta[] = [
-  { id: 'bing-news-rss', kind: 'zero-key', requiresApiKey: false },
-  { id: 'google-news-rss', kind: 'zero-key', requiresApiKey: false },
-  { id: 'custom-rss-template', kind: 'zero-key', requiresApiKey: false },
-  { id: 'tavily', kind: 'byok', requiresApiKey: true },
-  { id: 'brave', kind: 'byok', requiresApiKey: true },
-  { id: 'deepseek-web', kind: 'byok', requiresApiKey: true },
-  { id: 'custom-search-api', kind: 'byok', requiresApiKey: true },
-]
-
-export function providerRequiresApiKey(provider: SearchWatchProviderId): boolean {
-  return (SEARCH_WATCH_BYOK_PROVIDERS as readonly string[]).includes(provider)
-}
-
-function isProvider(value: unknown): value is SearchWatchProviderId {
-  return (
-    typeof value === 'string' &&
-    ((SEARCH_WATCH_ZERO_KEY_PROVIDERS as readonly string[]).includes(value) ||
-      (SEARCH_WATCH_BYOK_PROVIDERS as readonly string[]).includes(value))
-  )
-}
-
-function parseExcluded(raw: unknown): string[] {
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw) as unknown
-      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
-    } catch {
-      return []
-    }
-  }
-  return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : []
-}
-
-function rowToFeed(row: Row): SearchWatchFeed {
-  const feed: SearchWatchFeed = {
-    id: String(row.id ?? ''),
-    name: String(row.name ?? ''),
-    query: String(row.query ?? ''),
-    excludeTerms: parseExcluded(row.exclude_terms_json),
-    provider: isProvider(row.provider) ? row.provider : 'bing-news-rss',
-    customTemplateUrl: String(row.custom_template_url ?? ''),
-    language: String(row.language ?? 'zh-CN'),
-    freshnessDays: Number(row.freshness_days ?? 7),
-    category: (ALLOWED_CATEGORIES.has(String(row.category)) ? String(row.category) : 'hot') as SearchWatchFeed['category'],
-    region: String(row.region) === 'global' ? 'global' : 'cn',
-    enabled: Number(row.enabled ?? 1) === 1,
-    dailyQuotaLimit: Number(row.daily_quota_limit ?? DEFAULT_QUOTA),
-    dailyRequestsUsed: Number(row.daily_requests_used ?? 0),
-    quotaDate: String(row.quota_date ?? ''),
-    consecutiveFailures: Number(row.consecutive_failures ?? 0),
-    itemCount: Number(row.item_count ?? 0),
-    createdAt: String(row.created_at ?? ''),
-    updatedAt: String(row.updated_at ?? ''),
-  }
-  if (row.last_synced_at != null) feed.lastSyncedAt = String(row.last_synced_at)
-  if (row.last_success_at != null) feed.lastSuccessAt = String(row.last_success_at)
-  if (row.last_error != null) feed.lastError = String(row.last_error)
-  if (row.cooldown_until != null) feed.cooldownUntil = String(row.cooldown_until)
-  return feed
-}
-
 export function listSearchWatchFeeds(db: DatabaseSync): SearchWatchFeed[] {
   try {
     const rows = db.prepare('SELECT * FROM search_watch_feeds ORDER BY updated_at DESC').all() as Row[]
-    return rows.map(rowToFeed)
+    return rows.map(searchWatchRowToFeed)
   } catch {
     return []
   }
@@ -114,7 +53,7 @@ export function listEnabledSearchWatchIds(db: DatabaseSync): string[] {
 export function getSearchWatchFeed(db: DatabaseSync, id: string): SearchWatchFeed | null {
   try {
     const row = db.prepare('SELECT * FROM search_watch_feeds WHERE id = ?').get(id) as Row | undefined
-    return row ? rowToFeed(row) : null
+    return row ? searchWatchRowToFeed(row) : null
   } catch {
     return null
   }

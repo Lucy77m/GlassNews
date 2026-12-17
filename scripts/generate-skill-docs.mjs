@@ -108,6 +108,8 @@ lines.push('| `AI_DISABLED` | AI 工具未授权：请用户在设置中开启�
 lines.push('| `DESKTOP_REQUIRED` | 该动作需要桌面端运行并开启本地回环端点；使用设置页复制的带令牌配置。 |')
 lines.push('| `SYNC_COOLDOWN` | `trigger_sync` 处于冷却期，等待后重试。 |')
 lines.push('| `ARTICLE_NOT_CACHED` | 本地尚无该文章干净正文，提示用户在桌面端打开一次文章。 |')
+lines.push('| `INVALID_ARGUMENT` | 参数缺失或非法（例如 `save_search_watch` 传入 API Key/令牌/私网 URL，或 `blindspot_analysis` 缺少 `topicId`）。 |')
+lines.push('| `NOT_FOUND` | 指定的议题、选题单或搜索追踪源不存在。 |')
 lines.push('| `MODEL_REQUIRED` | 未配置可用 AI 模型，提示用户先在「设置 → 模型配置」完成配置。 |')
 lines.push('| `UNAUTHORIZED` | HTTP 端点 Bearer Token 无效或缺失。 |')
 lines.push('')

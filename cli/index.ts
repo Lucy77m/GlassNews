@@ -22,6 +22,7 @@ const VALUE_FLAGS = new Set([
   'date', 'url', 'period', 'days', 'start', 'end', 'network-mode', 'keys', 'title', 'note', 'action',
   'provider', 'depth', 'window-hours', 'channel', 'summary', 'items', 'domain', 'status', 'search',
   'dossier', 'platform', 'tags', 'angle', 'draft', 'topics', 'topic', 'brief-format',
+  'name', 'query', 'exclude', 'scope', 'selection', 'freshness-days', 'quota', 'region', 'feed', 'template',
 ])
 
 const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
@@ -52,6 +53,11 @@ const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
   glassnews brief <dossierId> [--topic <topicId>] [--platform wechat|bilibili|xiaohongshu|research] [--brief-format markdown|wechat-html|csl-json|bibtex|ris|gbt7714|apa7]
   glassnews dossier-save [--dossier <id>] --title <text> [--platform wechat] [--topics id1,id2] （需桌面端 + allowWrites）
   glassnews dossier-export <dossierId> [--platform research]                                    （需桌面端 + allowWrites）
+  glassnews ask <query> [--scope query|selection|topic|article] [--topic <topicId>] [--url <url>] [--selection <text>]
+  glassnews coverage <topicId>
+  glassnews web-watches [--limit 50]
+  glassnews search-watches [--provider bing-news-rss] [--limit 50]
+  glassnews save-search-watch --name <text> --query <text> [--provider bing-news-rss] [--exclude a,b] [--category ai] [--region cn|global] [--freshness-days 7] [--quota 20] [--disabled] （需桌面端 + allowWrites）
   glassnews push --channel <id> --title <text> [--summary <text>] [--items '<json>'] （需 allowWebhookPush + 用户确认）
   glassnews resolve-range --period last_7_days
   glassnews sync [--network-mode cn-direct|global]        （需桌面端 + allowWrites）
@@ -290,6 +296,55 @@ export function mapCliCommand(parsed: ParsedArgs): CommandSpec | null {
           ...(flagString(flags, 'platform') ? { platform: flagString(flags, 'platform') } : {}),
         },
       }
+    case 'ask':
+      return {
+        tool: 'ask_local_library',
+        args: {
+          query: positionals.join(' ').trim(),
+          ...(flagString(flags, 'scope') ? { scopeKind: flagString(flags, 'scope') } : {}),
+          ...(flagString(flags, 'topic') ? { scopeEntityId: flagString(flags, 'topic') } : {}),
+          ...(flagString(flags, 'url') ? { scopeUrl: flagString(flags, 'url') } : {}),
+          ...(flagString(flags, 'selection') ? { selectionText: flagString(flags, 'selection') } : {}),
+        },
+      }
+    case 'coverage':
+      return {
+        tool: 'get_topic_coverage',
+        args: { topicId: first ?? '' },
+      }
+    case 'web-watches':
+      return {
+        tool: 'list_web_watches',
+        args: {
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'search-watches':
+      return {
+        tool: 'list_search_watches',
+        args: {
+          ...(flagString(flags, 'provider') ? { provider: flagString(flags, 'provider') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    case 'save-search-watch':
+      return {
+        tool: 'save_search_watch',
+        args: {
+          ...(flagString(flags, 'feed') ? { feedId: flagString(flags, 'feed') } : {}),
+          ...(flagString(flags, 'name') ?? first ? { name: flagString(flags, 'name') ?? first } : {}),
+          ...(flagString(flags, 'query') ? { query: flagString(flags, 'query') } : {}),
+          ...(flagString(flags, 'provider') ? { provider: flagString(flags, 'provider') } : {}),
+          ...(flagString(flags, 'template') ? { customTemplateUrl: flagString(flags, 'template') } : {}),
+          ...(flagList(flags, 'exclude') ? { excludeTerms: flagList(flags, 'exclude') } : {}),
+          ...(flagString(flags, 'language') ? { language: flagString(flags, 'language') } : {}),
+          ...(flagNumber(flags, 'freshness-days') !== undefined ? { freshnessDays: flagNumber(flags, 'freshness-days') } : {}),
+          ...(flagString(flags, 'category') ? { category: flagString(flags, 'category') } : {}),
+          ...(flagString(flags, 'region') ? { region: flagString(flags, 'region') } : {}),
+          ...(flagNumber(flags, 'quota') !== undefined ? { dailyQuotaLimit: flagNumber(flags, 'quota') } : {}),
+          ...(flags.disabled === true ? { enabled: false } : {}),
+        },
+      }
     case 'push': {
       let items: unknown[] | undefined
       const rawItems = flagString(flags, 'items')
@@ -381,7 +436,7 @@ function pickRows(data: unknown): Array<Record<string, unknown>> {
   if (Array.isArray(data)) return data.map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
   if (data && typeof data === 'object') {
     const record = data as Record<string, unknown>
-    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'dossiers', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix']) {
+    for (const key of ['topics', 'results', 'items', 'sources', 'feeds', 'highlights', 'briefings', 'trackedTopics', 'savedArticles', 'adapters', 'packs', 'rules', 'channels', 'dossiers', 'surgingTopics', 'newlyAppearedTopics', 'crossPlatformTopics', 'crossRegionLagTopics', 'hourlyMatrix', 'citations', 'webWatches', 'searchWatches']) {
       if (Array.isArray(record[key])) {
         return (record[key] as unknown[]).map((item) => (item && typeof item === 'object' ? item as Record<string, unknown> : { value: item }))
       }

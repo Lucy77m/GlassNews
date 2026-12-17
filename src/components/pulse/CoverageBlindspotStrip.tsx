@@ -58,7 +58,7 @@ export function CoverageBlindspotStrip({ topicId, className, compact = false }: 
       data-coverage-blindspot-strip=""
       className={cn(
         'rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5',
-        compact ? 'text-[11px]' : 'text-[12px]',
+        'text-[12px]',
         className,
       )}
     >

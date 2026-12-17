@@ -12,6 +12,8 @@ import { getDatabase } from '../backend/database'
 import { addDossierItem, buildDossierPacket, createDossier, getDossier, updateDossier } from '../backend/dossier-store'
 import { buildCreatorBrief, buildResearchBrief } from '../../src/lib/creator-briefs'
 import { exportMarkdownToVault, type VaultExportConfig } from '../vault-export-service'
+import { createSearchWatchFeed, getSearchWatchFeed, updateSearchWatchFeed } from '../backend/search-watch-engine'
+import { isSearchWatchProviderId, type SearchWatchFeedInput } from '../../src/contracts/r20'
 import type { DossierPlatform, DossierStatus } from '../../src/contracts/dossier'
 import { readStoredWorkspace, writeStoredWorkspace } from '../workspace-service'
 import { GlassNewsCoreService, type DesktopToolAction, type ToolEnvelope } from '../mcp/core-service'
@@ -171,6 +173,53 @@ function manageRssFeed(args: JsonRecord): ToolEnvelope {
   sources.disabledCustomRssUrls = Array.from(disabled).filter((item) => nextUrls.includes(item))
   void writeStoredSettings({ ...root, sources })
   return { ok: true, data: { action, url, customRssUrls: nextUrls, disabledCustomRssUrls: sources.disabledCustomRssUrls, enabled: !disabled.has(url) } }
+}
+
+function saveSearchWatchFeed(args: JsonRecord): ToolEnvelope {
+  for (const key of Object.keys(args)) {
+    if (/(api[-_]?key|secret|token|password|credential|authorization)/i.test(key)) {
+      return fail('INVALID_ARGUMENT', 'save_search_watch 不接受任何 API Key、令牌或凭据字段。')
+    }
+  }
+  const feedId = typeof args.feedId === 'string' ? args.feedId.trim().slice(0, 120) : ''
+  const name = typeof args.name === 'string' ? args.name.trim().slice(0, 80) : ''
+  const query = typeof args.query === 'string' ? args.query.trim().slice(0, 200) : ''
+  const patch: SearchWatchFeedInput = { name, query }
+  if (args.provider !== undefined) {
+    if (!isSearchWatchProviderId(args.provider)) return fail('INVALID_ARGUMENT', 'provider 不受支持')
+    patch.provider = args.provider
+  }
+  if (typeof args.customTemplateUrl === 'string') patch.customTemplateUrl = args.customTemplateUrl.trim().slice(0, 512)
+  if (Array.isArray(args.excludeTerms)) {
+    patch.excludeTerms = args.excludeTerms
+      .filter((term): term is string => typeof term === 'string')
+      .map((term) => term.trim().slice(0, 40))
+      .filter(Boolean)
+      .slice(0, 20)
+  }
+  if (typeof args.language === 'string') patch.language = args.language.trim().slice(0, 16)
+  if (typeof args.freshnessDays === 'number' && Number.isFinite(args.freshnessDays)) patch.freshnessDays = args.freshnessDays
+  if (typeof args.category === 'string') patch.category = args.category as SearchWatchFeedInput['category']
+  if (args.region === 'cn' || args.region === 'global') patch.region = args.region
+  if (typeof args.enabled === 'boolean') patch.enabled = args.enabled
+  if (typeof args.dailyQuotaLimit === 'number' && Number.isFinite(args.dailyQuotaLimit)) {
+    patch.dailyQuotaLimit = args.dailyQuotaLimit
+  }
+  const db = getDatabase()
+  if (feedId) {
+    const existing = getSearchWatchFeed(db, feedId)
+    if (!existing) return fail('NOT_FOUND', `未找到搜索追踪源：${feedId}`)
+    if (!name) patch.name = existing.name
+    if (!query) patch.query = existing.query
+    const result = updateSearchWatchFeed(db, feedId, patch)
+    if (!result.ok) return fail('INVALID_ARGUMENT', result.error)
+    return { ok: true, data: { feed: result.feed, created: false } }
+  }
+  if (!name) return fail('INVALID_ARGUMENT', '创建搜索追踪源时 name 必填')
+  if (!query) return fail('INVALID_ARGUMENT', '创建搜索追踪源时 query 必填')
+  const result = createSearchWatchFeed(db, patch)
+  if (!result.ok) return fail('INVALID_ARGUMENT', result.error)
+  return { ok: true, data: { feed: result.feed, created: true } }
 }
 
 function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
@@ -339,6 +388,9 @@ function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
         return fail('DESKTOP_ACTION_FAILED', exported.error ?? '导出选题单到本地笔记库失败')
       }
       return { ok: true, data: { dossierId: packet.dossier.id, platform, relativePath: exported.relativePath, action: exported.action } }
+    },
+    async save_search_watch(args) {
+      return saveSearchWatchFeed(args)
     },
   }
 }

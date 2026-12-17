@@ -59,18 +59,19 @@ function createR19McpFixture() {
   }
 }
 
-describe('R19 Wave W6 · MCP 33 tools / 5 resources / 4 prompts, write-gating & CLI', () => {
-  it('declares 33 tools (23 read / 7 write / 1 webhook / 2 ai), 5 resources and 4 creator prompts', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(33)
-    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'read')).toHaveLength(23)
-    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'write')).toHaveLength(7)
+describe('R19 Wave W6 · MCP 38 tools / 6 resources / 5 prompts, write-gating & CLI', () => {
+  it('declares 38 tools (27 read / 8 write / 1 webhook / 2 ai), 6 resources and 5 prompts', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(38)
+    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'read')).toHaveLength(27)
+    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'write')).toHaveLength(8)
     expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'webhook')).toHaveLength(1)
     expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'ai')).toHaveLength(2)
-    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(5)
+    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(6)
     expect(MCP_RESOURCE_DEFINITIONS.some((r) => r.uri === 'glassnews://dossiers')).toBe(true)
-    expect(MCP_PROMPT_DEFINITIONS).toHaveLength(4)
+    expect(MCP_RESOURCE_DEFINITIONS.some((r) => r.uri === 'glassnews://watches')).toBe(true)
+    expect(MCP_PROMPT_DEFINITIONS).toHaveLength(5)
 
-    for (const p of ['wechat_article', 'bilibili_script', 'xiaohongshu_cards', 'fact_check_dossier']) {
+    for (const p of ['wechat_article', 'bilibili_script', 'xiaohongshu_cards', 'fact_check_dossier', 'blindspot_analysis']) {
       expect(getMcpPromptDefinition(p), p).toBeDefined()
     }
     const expDef = getMcpToolDefinition('export_dossier_to_vault')
@@ -89,7 +90,7 @@ describe('R19 Wave W6 · MCP 33 tools / 5 resources / 4 prompts, write-gating & 
       expect((initRes?.result as { capabilities?: { prompts?: unknown } })?.capabilities?.prompts).toEqual({ listChanged: false })
 
       const listPrompts = await handler.handleRequest({ jsonrpc: '2.0', id: 2, method: 'prompts/list', params: {} })
-      expect(((listPrompts?.result as { prompts: unknown[] })?.prompts)).toHaveLength(4)
+      expect(((listPrompts?.result as { prompts: unknown[] })?.prompts)).toHaveLength(5)
 
       const gotPrompt = await handler.handleRequest({
         jsonrpc: '2.0',

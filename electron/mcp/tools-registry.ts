@@ -534,6 +534,75 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
     },
   },
   {
+    name: 'ask_local_library',
+    title: '本地证据副驾驶（零 AI 问答）',
+    description: '零 AI、零 Key、零网络的本地资料库证据合成：聚合 FTS5 搜索索引、报道版本差异、溯源/传闻状态与划词摘录，返回带 [S1]..[Sn] 可跳转引用的结构化证据包、时间线摘要与传闻/未知时间诚实提示。',
+    access: 'read',
+    cli: 'ask',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '要查证的问题或关键词' },
+        scopeKind: { type: 'string', enum: ['query', 'selection', 'topic', 'article'], description: '问答范围（缺省按 scopeEntityId/scopeUrl/selectionText 推断）' },
+        scopeEntityId: { type: 'string', description: 'scopeKind=topic 时的议题 ID' },
+        scopeUrl: { type: 'string', description: 'scopeKind=article 时的文章 URL' },
+        selectionText: { type: 'string', description: '当前选中的正文片段（最多 2000 字符）' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_topic_coverage',
+    title: '议题信源覆盖与盲点条',
+    description: '零 AI 确定性计算议题的五维信源覆盖（一手/官方、国内主流/财经、中文热榜/社交、科技/开发社区、海外媒体）与中性盲点提示，基于去重相似转载后的独立来源，不含任何政治立场标签。',
+    access: 'read',
+    cli: 'coverage',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        topicId: { type: 'string', description: '议题 ID' },
+      },
+      required: ['topicId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_web_watches',
+    title: '无脚本网页监测源列表',
+    description: '列出本机配置的声明式无脚本网页监测源（页面地址、CSS 选择器、启用状态、健康遥测与最近同步结果；零 Key 只读，不含任何凭据）。',
+    access: 'read',
+    cli: 'web-watches',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        enabledOnly: { type: 'boolean', description: '仅返回已启用的监测源' },
+        limit: { type: 'number', description: '返回条数（1-100，默认 50）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_search_watches',
+    title: '主题搜索追踪源列表',
+    description: '列出本机配置的主题搜索追踪源（提供方、关键词、排除词、启用状态、每日配额用量与最近同步结果；零 Key 提供方与可选 BYOK 提供方均不返回任何 API Key）。',
+    access: 'read',
+    cli: 'search-watches',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        provider: {
+          type: 'string',
+          enum: ['bing-news-rss', 'google-news-rss', 'custom-rss-template', 'tavily', 'brave', 'deepseek-web', 'custom-search-api'],
+          description: '按搜索提供方过滤',
+        },
+        enabledOnly: { type: 'boolean', description: '仅返回已启用的搜索追踪源' },
+        limit: { type: 'number', description: '返回条数（1-100，默认 50）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'save_dossier',
     title: '创建或更新选题单',
     description: '受 allowWrites 门控：创建新选题单或更新已有选题单的标题、角度笔记、状态、目标平台、草稿正文或追加素材条目。',
@@ -567,6 +636,36 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
         platform: { type: 'string', enum: ['wechat', 'bilibili', 'xiaohongshu', 'research'], description: '导出所用模板平台，默认 research' },
       },
       required: ['dossierId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'save_search_watch',
+    title: '创建或更新主题搜索追踪源',
+    description: '受 allowWrites 门控：创建或更新一条主题搜索追踪源（默认零 Key 的 bing-news-rss；BYOK 提供方需用户在桌面端设置页另行配置 Key）。严禁传入 API Key、Bearer Token 或私网/回环 URL。',
+    access: 'write',
+    cli: 'save-search-watch',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        feedId: { type: 'string', description: '已有搜索追踪源 ID；省略时创建新源' },
+        name: { type: 'string', description: '追踪源名称' },
+        query: { type: 'string', description: '搜索关键词' },
+        provider: {
+          type: 'string',
+          enum: ['bing-news-rss', 'google-news-rss', 'custom-rss-template', 'tavily', 'brave', 'deepseek-web', 'custom-search-api'],
+          description: '搜索提供方，默认 bing-news-rss',
+        },
+        customTemplateUrl: { type: 'string', description: '仅 custom-rss-template 使用的公网 http/https 模板地址，必须包含 {query}' },
+        excludeTerms: { type: 'array', items: { type: 'string' }, description: '排除词列表' },
+        language: { type: 'string', description: '语言代码（如 zh-CN / en）' },
+        freshnessDays: { type: 'number', description: '回看新鲜度天数（1-30，默认 7）' },
+        category: { type: 'string', enum: ['ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'], description: '分类' },
+        region: { type: 'string', enum: ['cn', 'global'], description: '区域（cn 或 global）' },
+        enabled: { type: 'boolean', description: '是否启用' },
+        dailyQuotaLimit: { type: 'number', description: '每日请求配额硬上限（1-200）' },
+      },
+      required: ['name', 'query'],
       additionalProperties: false,
     },
   },
@@ -608,6 +707,13 @@ export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
     description: '当前本机保存的创作与研究选题单列表及素材统计。',
     mimeType: 'application/json',
   },
+  {
+    uri: 'glassnews://watches',
+    name: 'watches',
+    title: '网页监测与主题搜索源概览',
+    description: '本机配置的声明式无脚本网页监测源与主题搜索追踪源清单、配额与健康状态（不含任何密钥）。',
+    mimeType: 'application/json',
+  },
 ]
 
 export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
@@ -645,6 +751,14 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
     arguments: [
       { name: 'dossierId', description: '选题单 ID（与 topicId 二选一）', required: false },
       { name: 'topicId', description: '议题 ID（与 dossierId 二选一）', required: false },
+    ],
+  },
+  {
+    name: 'blindspot_analysis',
+    title: '信源覆盖盲点分析提示词',
+    description: '基于议题的五维信源覆盖结构（去重相似转载后的独立来源）与中性盲点提示，生成进一步交叉核对与补源的编辑建议指令；不评价任何立场、倾向或真实性结论。',
+    arguments: [
+      { name: 'topicId', description: '议题 ID', required: true },
     ],
   },
 ]

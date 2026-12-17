@@ -2,9 +2,9 @@
 
 # GlassNews 工具与 CLI 参考（v0.1.1）
 
-> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 33 个 MCP 工具（只读 23 / 写 7 / Webhook 推送 1 / AI 2）、5 个 MCP Resource 与 4 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
+> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 38 个 MCP 工具（只读 27 / 写 8 / Webhook 推送 1 / AI 2）、6 个 MCP Resource 与 5 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
 
-## MCP Resources（5 个）
+## MCP Resources（6 个）
 
 | URI | 名称 | 说明 |
 | --- | --- | --- |
@@ -13,8 +13,9 @@
 | `glassnews://briefing/today` | 今日晨报 | 最新一期本地晨报内容（无晨报时返回 null 与说明）。 |
 | `glassnews://filters` | 关键词过滤与专题 | 当前本地屏蔽词、关心词与自定义专题规则。 |
 | `glassnews://dossiers` | 选题单工作台概览 | 当前本机保存的创作与研究选题单列表及素材统计。 |
+| `glassnews://watches` | 网页监测与主题搜索源概览 | 本机配置的声明式无脚本网页监测源与主题搜索追踪源清单、配额与健康状态（不含任何密钥）。 |
 
-## MCP Prompts（4 个）
+## MCP Prompts（5 个）
 
 | Prompt | 名称 | 说明 | 参数 |
 | --- | --- | --- | --- |
@@ -22,8 +23,9 @@
 | `bilibili_script` | B站视频脚本与分镜创作提示词 | 基于真实证据包，生成含 15 秒 Hook、两栏口播/画面分镜表、00:00 章节时间戳与置顶评论出处清单的 B 站视频脚本指令。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
 | `xiaohongshu_cards` | 小红书图文与信息图卡创作提示词 | 基于真实证据包，生成 3 个备选标题、短段正文、话题标签与透明来源尾注的小红书图文写作指令。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
 | `fact_check_dossier` | 选题单事实核查与发布前审稿提示词 | 逐条对照选题单证据包核查草稿中的数字、日期、引用编号、未知发布时间与未证实/已辟谣风险提示。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
+| `blindspot_analysis` | 信源覆盖盲点分析提示词 | 基于议题的五维信源覆盖结构（去重相似转载后的独立来源）与中性盲点提示，生成进一步交叉核对与补源的编辑建议指令；不评价任何立场、倾向或真实性结论。 | `topicId`（必填）: 议题 ID |
 
-## 只读工具（零 Key 开箱可用）（23 个）
+## 只读工具（零 Key 开箱可用）（27 个）
 
 不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走免 Key 多路免费直译。
 
@@ -52,8 +54,12 @@
 | `list_dossiers` | `glassnews dossiers` | 读取本机 SQLite 中的创作与研究选题单列表，可按状态、目标平台与关键词过滤。 | `status`: string · 枚举 all/inbox/researching/drafting/published；`targetPlatform`: string · 枚举 all/wechat/bilibili/xiaohongshu/research；`query`: string；`limit`: number |
 | `get_dossier_packet` | `glassnews dossier` | 读取选题单（或单个议题临时聚合）的一手线索时间线、折叠转述统计、可核对数字与原句、划词摘录、笔记及传闻/辟谣风险警示。 | `dossierId`: string；`topicId`: string |
 | `build_creator_brief` | `glassnews brief` | 零 AI 确定性生成公众号（Markdown / 无外链富文本 HTML）、B站脚本、小红书图文、研究简报或 5 种标准学术引文（CSL-JSON/BibTeX/RIS/GB/T 7714/APA 7）。 | `dossierId`: string；`topicId`: string；`platform`: string · 枚举 wechat/bilibili/xiaohongshu/research；`format`: string · 枚举 markdown/wechat-html/csl-json/bibtex/ris/gbt7714/apa7 |
+| `ask_local_library` | `glassnews ask` | 零 AI、零 Key、零网络的本地资料库证据合成：聚合 FTS5 搜索索引、报道版本差异、溯源/传闻状态与划词摘录，返回带 [S1]..[Sn] 可跳转引用的结构化证据包、时间线摘要与传闻/未知时间诚实提示。 | `query`（必填）: string；`scopeKind`: string · 枚举 query/selection/topic/article；`scopeEntityId`: string；`scopeUrl`: string；`selectionText`: string |
+| `get_topic_coverage` | `glassnews coverage` | 零 AI 确定性计算议题的五维信源覆盖（一手/官方、国内主流/财经、中文热榜/社交、科技/开发社区、海外媒体）与中性盲点提示，基于去重相似转载后的独立来源，不含任何政治立场标签。 | `topicId`（必填）: string |
+| `list_web_watches` | `glassnews web-watches` | 列出本机配置的声明式无脚本网页监测源（页面地址、CSS 选择器、启用状态、健康遥测与最近同步结果；零 Key 只读，不含任何凭据）。 | `enabledOnly`: boolean；`limit`: number |
+| `list_search_watches` | `glassnews search-watches` | 列出本机配置的主题搜索追踪源（提供方、关键词、排除词、启用状态、每日配额用量与最近同步结果；零 Key 提供方与可选 BYOK 提供方均不返回任何 API Key）。 | `provider`: string · 枚举 bing-news-rss/google-news-rss/custom-rss-template/tavily/brave/deepseek-web/custom-search-api；`enabledOnly`: boolean；`limit`: number |
 
-## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（7 个）
+## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（8 个）
 
 执行前必须向用户复述将要修改的本地数据并获得明确同意；未开启开关返回 `WRITE_DISABLED`，桌面端未运行/未桥接返回 `DESKTOP_REQUIRED`。
 
@@ -66,6 +72,7 @@
 | `update_keyword_filters` | `glassnews filters` | 更新本地屏蔽词与关心词列表（需桌面运行且 allowWrites 开启）。 | `mutedKeywords`: array；`boostKeywords`: array |
 | `save_dossier` | `glassnews dossier-save` | 受 allowWrites 门控：创建新选题单或更新已有选题单的标题、角度笔记、状态、目标平台、草稿正文或追加素材条目。 | `dossierId`: string；`title`: string；`angleNote`: string；`targetPlatform`: string · 枚举 wechat/bilibili/xiaohongshu/research；`status`: string · 枚举 inbox/researching/drafting/published；`tags`: array；`draftMarkdown`: string；`addTopicIds`: array |
 | `export_dossier_to_vault` | `glassnews dossier-export` | 受 allowWrites 门控：将指定选题单导出到用户在桌面端已绑定的本地笔记库（Obsidian/Logseq/Vault）Dossiers 子目录；禁止传入任意文件系统路径。 | `dossierId`（必填）: string；`platform`: string · 枚举 wechat/bilibili/xiaohongshu/research |
+| `save_search_watch` | `glassnews save-search-watch` | 受 allowWrites 门控：创建或更新一条主题搜索追踪源（默认零 Key 的 bing-news-rss；BYOK 提供方需用户在桌面端设置页另行配置 Key）。严禁传入 API Key、Bearer Token 或私网/回环 URL。 | `feedId`: string；`name`（必填）: string；`query`（必填）: string；`provider`: string · 枚举 bing-news-rss/google-news-rss/custom-rss-template/tavily/brave/deepseek-web/custom-search-api；`customTemplateUrl`: string；`excludeTerms`: array；`language`: string；`freshnessDays`: number；`category`: string · 枚举 ai/hot/tech/finance/society/culture/sports；`region`: string · 枚举 cn/global；`enabled`: boolean；`dailyQuotaLimit`: number |
 
 ## Webhook 推送工具（受 `agentApi.allowWebhookPush` 门控，默认关闭）（1 个）
 
@@ -103,5 +110,7 @@
 | `DESKTOP_REQUIRED` | 该动作需要桌面端运行并开启本地回环端点；使用设置页复制的带令牌配置。 |
 | `SYNC_COOLDOWN` | `trigger_sync` 处于冷却期，等待后重试。 |
 | `ARTICLE_NOT_CACHED` | 本地尚无该文章干净正文，提示用户在桌面端打开一次文章。 |
+| `INVALID_ARGUMENT` | 参数缺失或非法（例如 `save_search_watch` 传入 API Key/令牌/私网 URL，或 `blindspot_analysis` 缺少 `topicId`）。 |
+| `NOT_FOUND` | 指定的议题、选题单或搜索追踪源不存在。 |
 | `MODEL_REQUIRED` | 未配置可用 AI 模型，提示用户先在「设置 → 模型配置」完成配置。 |
 | `UNAUTHORIZED` | HTTP 端点 Bearer Token 无效或缺失。 |
