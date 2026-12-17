@@ -13,9 +13,22 @@ export function progressScope(settings: unknown, query: ProgressQuery = {}, incl
   const conditions: string[] = []
   const values: SQLInputValue[] = []
   if (sources.networkMode !== 'global') conditions.push("o.tier <> 'global'")
-  if (!includeExcluded) conditions.push(`NOT EXISTS (
+  if (!includeExcluded) {
+    // 空排除表时跳过逐行相关子查询（仍由调用方传入 db 检查；有排除记录时保持原 SQL 语义）。
+    let hasExclusionRows = true
+    if (db) {
+      try {
+        hasExclusionRows = Boolean(db.prepare('SELECT 1 FROM evidence_exclusions LIMIT 1').get())
+      } catch {
+        hasExclusionRows = false
+      }
+    }
+    if (hasExclusionRows) {
+      conditions.push(`NOT EXISTS (
     SELECT 1 FROM evidence_exclusions e WHERE e.topic_id = o.topic_id AND e.source_id = o.source_id
   )`)
+    }
+  }
   const navigation = asRecord(root.navigation)
   const custom = query.track?.customTopicId && Array.isArray(navigation.customTopics)
     ? navigation.customTopics.map(asRecord).find((item) => item.id === query.track?.customTopicId)

@@ -152,21 +152,37 @@ function loadTopicAggregates(
   }
   if (!map.size) return map
 
+  // 当前榜单键集合提前一次载入，避免对每个分组执行相关 EXISTS 子查询。
+  const boardKeys = new Set<string>()
+  try {
+    for (const row of db.prepare('SELECT platform, source_id FROM current_board').all() as Array<Record<string, unknown>>) {
+      boardKeys.add(`${String(row.platform ?? '')}\u0000${String(row.source_id ?? '')}`)
+    }
+  } catch {
+    // 旧测试库可能没有 current_board 视图
+  }
+
   // SQLite bare-column aggregate: unqualified columns come from the row holding MAX(seq).
+  // 先在仅观测表上按 (topic, source) 聚合，再对 1 万分组做元数据 JOIN，避免对 4 万原始行逐一 JOIN。
   const latestRows = db.prepare(`
-    SELECT o.topic_id, o.source_id, o.kind, o.title, o.excerpt, o.published_at, o.time_basis,
-           o.rank, o.observed_at, MAX(o.seq) AS latest_seq,
-           EXISTS(SELECT 1 FROM current_board cb WHERE cb.platform = o.board AND cb.source_id = o.source_id) AS on_board,
-           COALESCE((SELECT s.source_label FROM sources s WHERE s.id = o.source_id), (SELECT s.platform FROM sources s WHERE s.id = o.source_id)) AS label,
-           (SELECT s.platform FROM sources s WHERE s.id = o.source_id) AS platform,
-           ${needsTopics ? 't.category, MAX(t.headline) AS topic_headline' : '(SELECT t.category FROM topics t WHERE t.id = o.topic_id) AS category, (SELECT t.headline FROM topics t WHERE t.id = o.topic_id) AS topic_headline'}
-    FROM topic_observations o
-    ${topicJoin}
-    WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql})
-    GROUP BY o.topic_id, o.source_id
+    SELECT g.topic_id, g.source_id, g.board, g.kind, g.title, g.excerpt, g.published_at, g.time_basis,
+           g.rank, g.observed_at, g.latest_seq,
+           s.source_label AS label, s.platform AS platform,
+           tp.category AS category, tp.headline AS topic_headline
+    FROM (
+      SELECT o.topic_id, o.source_id, o.board, o.kind, o.title, o.excerpt, o.published_at, o.time_basis,
+             o.rank, o.observed_at, MAX(o.seq) AS latest_seq
+      FROM topic_observations o
+      ${topicJoin}
+      WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql})
+      GROUP BY o.topic_id, o.source_id
+    ) g
+    LEFT JOIN sources s ON s.id = g.source_id
+    LEFT JOIN topics tp ON tp.id = g.topic_id
   `).all(windowStart, nowIso, ...scope.values) as Array<Record<string, unknown>>
 
   for (const raw of latestRows) {
+    raw.on_board = boardKeys.has(`${String(raw.board ?? '')}\u0000${String(raw.source_id ?? '')}`) ? 1 : 0
     const aggregate = map.get(String(raw.topic_id))
     if (!aggregate) continue
     if (!aggregate.headline) {

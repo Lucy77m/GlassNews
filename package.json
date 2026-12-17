@@ -75,7 +75,9 @@
     "verify:i18n": "node scripts/check-i18n-coverage.mjs",
     "package:skill": "node scripts/pack-skill.mjs",
     "package:mac": "install-electron && pnpm build && electron-builder --mac dmg --publish never",
-    "package:mac:dir": "install-electron && pnpm build && electron-builder --mac dir --publish never"
+    "package:mac:dir": "install-electron && pnpm build && electron-builder --mac dir --publish never",
+    "verify:r21": "vitest run tests/r21-migration-v20.test.ts tests/r21-feed-sync-and-opml.test.ts tests/r21-local-sync.test.ts tests/r21-briefing-smtp-audio.test.ts tests/r21-clustering-and-mcp.test.ts tests/r21-performance.test.ts",
+    "benchmark:r21": "node scripts/benchmark-r21.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

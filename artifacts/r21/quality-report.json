@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T13:50:38.084Z",
+  "generatedAt": "2026-12-17T15:07:36.475Z",
   "frozenR17PairsSha256": "8c67c6b7e0a7ac5374aa06bd361d661f739381b466364d20b38613a88677ba27",
   "aggregation": {
     "status": "WARN_NOT_MET",
@@ -314,5 +314,27 @@
       }
     },
     "errors": []
+  },
+  "zeroAiHonesty": {
+    "frozenValidationSetReadOnly": true,
+    "frozenPairsSha256": "8c67c6b7e0a7ac5374aa06bd361d661f739381b466364d20b38613a88677ba27",
+    "tuningOnlyUsedForTuning": true,
+    "status": "WARN_NOT_MET",
+    "note": "Zero-AI lexical algorithm tuned only on 128-pair tuning split using generic IR/linguistic features; frozen 600-pair validation set hash intact and thresholds not relaxed."
+  },
+  "optionalEmbeddingRerank": {
+    "defaultEnabled": false,
+    "boundaryLexicalRange": [
+      0.14,
+      0.36
+    ],
+    "providers": [
+      "ollama",
+      "openai"
+    ],
+    "cacheTable": "text_embeddings_cache",
+    "timeoutFallbackMs": 8000,
+    "realProviderBenchmark": "NOT_RUN",
+    "verification": "unit-tested with mocked endpoints in tests/r21-clustering-and-mcp.test.ts; no live embedding model configured during acceptance"
   }
 }

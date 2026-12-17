@@ -86,6 +86,11 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   
   const [menu, setMenu] = useState<{ anchor: ContextAnchor; actions: ContextAction[] } | null>(null)
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null)
+  const [prevCategory, setPrevCategory] = useState(category)
+  if (prevCategory !== category) {
+    setPrevCategory(category)
+    if (expandedCategory !== null) setExpandedCategory(null)
+  }
   const expanded = expandedCategory === category
   const toggleExpanded = () => setExpandedCategory((prev) => (prev === category ? null : category))
   const [scrollState, setScrollState] = useState<SubfilterScrollState>(EMPTY_SCROLL_STATE)

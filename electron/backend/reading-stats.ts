@@ -48,6 +48,7 @@ export function computeLocalReadingStats(
   const nowMs = now.getTime()
   const todayKey = formatLocalDateKey(now)
   const readCountByUrl = new Map<string, number>()
+  const recentReadUrls = new Set<string>()
   for (const row of readRows) {
     const readAt = String(row.read_at ?? '')
     const ms = Date.parse(readAt)
@@ -56,7 +57,11 @@ export function computeLocalReadingStats(
     const key = dayKey(readAt)
     if (key) countsByDay.set(key, (countsByDay.get(key) ?? 0) + 1)
     if (ms >= nowMs - 7 * 86_400_000) readLast7d += 1
-    if (ms >= nowMs - 30 * 86_400_000) readLast30d += 1
+    if (ms >= nowMs - 30 * 86_400_000) {
+      readLast30d += 1
+      const itemKey = String(row.item_key ?? '')
+      if (itemKey.startsWith('url:')) recentReadUrls.add(itemKey.slice('url:'.length))
+    }
     const itemKey = String(row.item_key ?? '')
     if (itemKey.startsWith('url:')) {
       const normalized = itemKey.slice('url:'.length)
@@ -98,22 +103,27 @@ export function computeLocalReadingStats(
     .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain))
     .slice(0, 8)
 
-  // 信源映射：规范化 URL → 分类 / 来源标签
-  const sourceRows = safeAll<{ url: string; category: string | null; source_label: string | null; platform: string | null }>(
-    db,
-    'SELECT url, category, source_label, platform FROM sources',
-  )
+  // 信源映射：仅批量查询与已读 URL 相关的源，避免全表 10 万行 URL 归一化的性能开销。
   const sourceByNormUrl = new Map<string, { category: string; sourceLabel: string }>()
-  for (const row of sourceRows) {
-    const url = String(row.url ?? '')
-    if (!url) continue
-    const normalized = normalizeReadUrl(url)
-    if (!normalized) continue
-    if (!sourceByNormUrl.has(normalized)) {
-      sourceByNormUrl.set(normalized, {
-        category: String(row.category ?? 'hot'),
-        sourceLabel: String(row.source_label || row.platform || '未知来源'),
-      })
+  const labelByNormUrl = new Map<string, string>()
+  const readUrlKeys = Array.from(new Set([...readCountByUrl.keys(), ...recentReadUrls]))
+  for (let offset = 0; offset < readUrlKeys.length; offset += 400) {
+    const chunk = readUrlKeys.slice(offset, offset + 400)
+    if (chunk.length === 0) break
+    const placeholders = chunk.map(() => '?').join(',')
+    const rows = safeAll<{ url: string; category: string | null; source_label: string | null; platform: string | null }>(
+      db,
+      `SELECT url, category, source_label, platform FROM sources WHERE url IN (${placeholders})`,
+      ...chunk,
+    )
+    for (const row of rows) {
+      const normalized = normalizeReadUrl(String(row.url ?? ''))
+      if (!normalized) continue
+      const sourceLabel = String(row.source_label || row.platform || '未知来源')
+      if (!sourceByNormUrl.has(normalized)) {
+        sourceByNormUrl.set(normalized, { category: String(row.category ?? 'hot'), sourceLabel })
+      }
+      if (!labelByNormUrl.has(normalized)) labelByNormUrl.set(normalized, sourceLabel)
     }
   }
   const categoryCounts = new Map<string, number>()
@@ -134,39 +144,47 @@ export function computeLocalReadingStats(
     .sort((a, b) => b.count - a.count || a.sourceLabel.localeCompare(b.sourceLabel))
     .slice(0, 5)
 
-  // 高噪零点击源：近 30 天入库量较高但本地点击率极低
-  const volumeByLabel = new Map<string, { total: number; normalizedUrls: string[] }>()
-  const since30 = new Date(nowMs - 30 * 86_400_000).toISOString()
-  for (const row of sourceRows) {
-    const url = String(row.url ?? '')
-    const normalized = normalizeReadUrl(url)
-    if (!normalized) continue
-    const label = String(row.source_label || row.platform || '未知来源')
-    const bucket = volumeByLabel.get(label) ?? { total: 0, normalizedUrls: [] }
-    bucket.total += 1
-    bucket.normalizedUrls.push(normalized)
-    volumeByLabel.set(label, bucket)
+  // 高噪零点击源：近 30 天入库量较高但本地点击率极低。
+  // 聚合只按原始列分组统计入库量，避免全表 10 万 URL 归一化与昂贵的 COUNT(DISTINCT)。
+  const labelRows = safeAll<{ source_label: string | null; platform: string | null; total: number }>(
+    db,
+    'SELECT source_label, platform, COUNT(*) AS total FROM sources GROUP BY source_label, platform',
+  )
+  const totalByLabel = new Map<string, number>()
+  for (const row of labelRows) {
+    const sourceLabel = String(row.source_label || row.platform || '未知来源')
+    totalByLabel.set(sourceLabel, (totalByLabel.get(sourceLabel) ?? 0) + Number(row.total ?? 0))
   }
-  const recentReadUrls = new Set<string>()
-  for (const row of readRows) {
-    const ms = Date.parse(String(row.read_at ?? ''))
-    if (!Number.isFinite(ms) || ms < nowMs - 30 * 86_400_000) continue
-    const itemKey = String(row.item_key ?? '')
-    if (itemKey.startsWith('url:')) recentReadUrls.add(itemKey.slice('url:'.length))
+  const clickedByLabel = new Map<string, Set<string>>()
+  for (const readUrl of recentReadUrls) {
+    const label = labelByNormUrl.get(readUrl)
+    if (!label) continue
+    let clickedSet = clickedByLabel.get(label)
+    if (!clickedSet) {
+      clickedSet = new Set<string>()
+      clickedByLabel.set(label, clickedSet)
+    }
+    clickedSet.add(readUrl)
   }
   const noisySources: ReadingStats['noisySources'] = []
-  for (const [sourceLabel, bucket] of volumeByLabel) {
-    if (bucket.total < 5) continue
-    const uniqueUrls = new Set(bucket.normalizedUrls)
-    let clicked = 0
-    for (const url of uniqueUrls) {
-      if (recentReadUrls.has(url)) clicked += 1
+  for (const [sourceLabel, total] of totalByLabel) {
+    if (total < 5) continue
+    const clicked = clickedByLabel.get(sourceLabel)?.size ?? 0
+    let uniqueCount = Math.max(1, total)
+    if (clicked > 0) {
+      const uniqueRow = safeAll<{ n: number }>(
+        db,
+        `SELECT COUNT(DISTINCT url) AS n FROM sources
+         WHERE COALESCE(NULLIF(source_label,''), NULLIF(platform,''), '未知来源') = ?`,
+        sourceLabel,
+      )[0]
+      uniqueCount = Math.max(1, Number(uniqueRow?.n ?? total))
     }
-    const clickRate = uniqueUrls.size > 0 ? clicked / uniqueUrls.size : 0
+    const clickRate = clicked / uniqueCount
     if (clickRate < 0.05) {
       noisySources.push({
         sourceLabel,
-        total: bucket.total,
+        total,
         clicked,
         clickRate: Math.round(clickRate * 1000) / 1000,
       })
@@ -174,7 +192,6 @@ export function computeLocalReadingStats(
   }
   noisySources.sort((a, b) => b.total - a.total || a.sourceLabel.localeCompare(b.sourceLabel))
 
-  void since30
   return {
     generatedAt,
     windowDays,

@@ -89,3 +89,27 @@ flowchart LR
 - 时间来源区分与保守报道差异引擎、只读头版 IPC 与概览/证据桌面交互；
 - 工程门禁 `verify:r17` / `benchmark:r17` 与 R17 桌面 E2E；
 - 待完成：独立真实新闻验证集（≥600 聚合 + ≥300 变化）、真人 30 秒任务与竞品对照、实窗/打包复核。详见 [design/r17/implementation-plan.md](design/r17/implementation-plan.md) 与 [design/r17/acceptance.md](design/r17/acceptance.md)。
+
+## Stage R18（本地开发与验收完成 · 零发布）
+
+- SQLite v17：信息溯源与转载折叠（4-gram Shingle + SimHash）、风声与传闻观察室（6 领域 + 5 态 + 双向原句证据 + 手动覆写）、RSS/Atom 按需订阅发现与 30 天信源体检；
+- 零作弊质量门禁与 28 MCP Tools / 4 Resources；详见 [design/r18/acceptance.md](design/r18/acceptance.md)。
+
+## Stage R19（本地开发与验收完成 · 零发布）
+
+- SQLite v18：多素材选题单（`topic_dossiers` / `dossier_items` / `dossier_drafts`）、持久保护、65/35 `DossierWorkspace`；
+- Zero-AI 三平台创作流（公众号安全 HTML / B 站分镜 / 小红书 3:4 图卡）、CSL-JSON/BibTeX/RIS/GB/T 7714/APA 7 引用导出、思源回环直推、确定性自检与可选证据绑定 AI；
+- MCP 33 Tools / 5 Resources / 4 Prompts；详见 [design/r19/acceptance.md](design/r19/acceptance.md)。
+
+## Stage R20（本地开发与验收完成 · 零发布）
+
+- SQLite v19：多标签精读舱（≤6 标签）、65/35 可拖拽/双击复位/折叠分栏、系统语音听读、Zero-AI 本地证据副驾驶、覆盖盲点条、Spotlight 关心词轻标、24h 排名微折线、原生 `Ctrl+F` 查找（含原貌网页）；
+- 第三数据源：声明式无脚本网页监测源（Selector 推导）与零 Key / 可选 BYOK 主题搜索源；MCP 38 Tools / 6 Resources / 5 Prompts；
+- React Doctor 0 errors；详见 [design/r20/acceptance.md](design/r20/acceptance.md)。
+
+## Stage R21（本地开发与验收完成 · 零发布）
+
+- SQLite v20：FreshRSS / Miniflux 双向同步、OPML 2.0 嵌套文件夹树、Local-First 跨设备同步（同步文件夹 / 纯 TS WebDAV / 可选 AES-256-GCM 端到端口令加密、LWW + 删除墓碑）、7 天本地周报、大报 HTML/PDF 导出、24h 定时调度、纯 TS SMTP、播客附件与直通听读条、批量整理、本地阅读统计与 SQLite 体检；
+- 聚类双轨如实门禁（Zero-AI `WARN_NOT_MET`，变化验证集 315 对 P/R 100%，可选 Embedding 重排默认关闭并如实记录真实提供方 `NOT_RUN`）；
+- 9 个超长非玻璃核心文件拆分；React Doctor 0 errors / 0 security / 0 accessibility / Score 86/100；MCP 43 Tools / 7 Resources / 6 Prompts；
+- 5 纸面 × 4 语 × 双尺寸视觉矩阵 40/40、全量 E2E 7/7、`release/r21/` 隔离打包与双轮便携实窗通过；详见 [design/r21/acceptance.md](design/r21/acceptance.md)。
