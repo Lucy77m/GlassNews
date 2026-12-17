@@ -59,6 +59,7 @@ export const EXPECTED_SOURCE_DOMAINS: Partial<Record<Platform, ExpectedDomainRul
   reddit: { domains: ['reddit.com'] },
   hf_papers: { domains: ['huggingface.co'] },
   polymarket: { domains: ['polymarket.com'] },
+  zhihu_daily: { domains: ['zhihu.com'] },
 }
 
 const DEFAULT_EXTERNAL_RULE: ExpectedDomainRule = {

@@ -9,6 +9,7 @@ import {
 } from '@/settings/schema'
 import { resolveBuiltInCategoryOrder } from './category-preferences'
 import { SOURCE_PACKS } from '@/contracts/source-packs'
+import { getSourceCapabilitiesByUrl, type SourceCapability } from '@/contracts/source-directory'
 
 export type ChannelCategory = Exclude<TopicCategory, 'all'>
 export type ChannelRegion = 'cn' | 'global'
@@ -42,6 +43,8 @@ export type ChannelEntry = {
   itemCount: number
   /** 来自可选专业源包时的源包 ID。 */
   packId?: string
+  /** R22 能力微标：公开评论 / 播客音频 / 纯净全文 / 官方发布。 */
+  capabilities?: SourceCapability[]
 }
 
 export type ChannelGroup = {
@@ -98,6 +101,7 @@ function entryFromAdapter(adapter: AdapterCatalogItem, status?: SourceAdapterSta
     status,
     lastUpdatedAt: status?.lastSuccessAt ?? status?.lastSyncedAt ?? null,
     itemCount: status?.itemCount ?? 0,
+    ...(adapter.hasFullText ? { capabilities: ['fulltext' as SourceCapability] } : {}),
   }
 }
 
@@ -112,6 +116,7 @@ function entryFromPreset(
     lastSuccessAt: feed.lastSuccessAt,
     lastSyncedAt: feed.lastSyncedAt,
   }
+  const capabilityList = getSourceCapabilitiesByUrl(preset.url)
   return {
     key: rssChannelKey(preset.label),
     id: 'rss',
@@ -127,6 +132,7 @@ function entryFromPreset(
     status,
     lastUpdatedAt: feed?.lastSyncedAt ?? null,
     itemCount: feed?.itemCount ?? 0,
+    ...(capabilityList.length > 0 ? { capabilities: capabilityList } : {}),
   }
 }
 
@@ -144,6 +150,7 @@ function entryFromCustomRss(url: string, feed: FeedSubscription | undefined): Ch
     lastSuccessAt: feed.lastSuccessAt,
     lastSyncedAt: feed.lastSyncedAt,
   }
+  const capabilityList = getSourceCapabilitiesByUrl(url)
   return {
     key: rssChannelKey(url),
     id: 'rss',
@@ -159,6 +166,7 @@ function entryFromCustomRss(url: string, feed: FeedSubscription | undefined): Ch
     status,
     lastUpdatedAt: feed?.lastSyncedAt ?? null,
     itemCount: feed?.itemCount ?? 0,
+    ...(capabilityList.length > 0 ? { capabilities: capabilityList } : {}),
   }
 }
 
@@ -211,9 +219,9 @@ export function buildChannelDirectory(
   const customSubscriptions = [...new Set(sources.customRssUrls.map((url) => url.trim()).filter(Boolean))]
     .map((url) => entryFromCustomRss(url, feeds.find((item) => item.url === url)))
 
-  const enabledPacks = global
-    ? SOURCE_PACKS.filter((pack) => sources.enabledSourcePacks?.[pack.id] === true)
-    : []
+  const enabledPacks = SOURCE_PACKS.filter(
+    (pack) => sources.enabledSourcePacks?.[pack.id] === true && (global || pack.networkMode === 'cn-direct'),
+  )
   const disabledPackSources = new Set(sources.disabledPackSources ?? [])
   const packAdapterEntries: ChannelEntry[] = enabledPacks.flatMap((pack) =>
     pack.adapters
@@ -222,7 +230,7 @@ export function buildChannelDirectory(
         const catalogItem: AdapterCatalogItem = {
           id: spec.id,
           label: spec.label,
-          networkTier: 'global',
+          networkTier: pack.networkMode,
           defaultCategory: spec.category,
           defaultEnabled: false,
           hasFullText: spec.hasFullText,
@@ -237,7 +245,7 @@ export function buildChannelDirectory(
       .filter((feed) => !disabledPackSources.has(feed.id))
       .filter((feed) => !presetEntries.some((entry) => entry.feedUrl === feed.url))
       .map((feed) => ({
-        ...entryFromPreset(feed, 'global', feeds.find((item) => item.url === feed.url)),
+        ...entryFromPreset(feed, pack.networkMode === 'global' ? 'global' : 'cn', feeds.find((item) => item.url === feed.url)),
         packId: pack.id,
       })))
 

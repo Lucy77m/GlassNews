@@ -17,6 +17,7 @@ import { RssPresetPanel } from './sources/RssPresetPanel'
 import { SourceHealthCheckupPanel, useSourceHealth } from './sources/SourceHealthCheckupPanel'
 import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
 import { SourcePacksPanel } from './sources/SourcePacksPanel'
+import { SourceDirectoryPanel } from './sources/SourceDirectoryPanel'
 import { FeedDiscoveryPanel } from './sources/FeedDiscoveryPanel'
 import { SourceQualityPanel } from './sources/SourceQualityPanel'
 import { FeedSyncOpmlPanel } from './r21/R21SourcesPanels'
@@ -211,6 +212,8 @@ export function SourcesSection({
         onSwitchNetworkMode={onSwitchNetworkMode}
         onToast={onToast}
       />
+
+      <SourceDirectoryPanel settings={settings} onToast={onToast} />
 
       <FeedDiscoveryPanel
         key={discoverSeedUrl || 'default'}

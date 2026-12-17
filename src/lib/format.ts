@@ -201,6 +201,11 @@ export const PLATFORM_META: Record<SourceItem['platform'], PlatformStyleMeta> = 
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.pine,
   },
+  zhihu_daily: {
+    label: '知乎日报',
+    badgeClass: NEUTRAL_PLATFORM_BADGE,
+    dotColor: PALETTE.accent,
+  },
 }
 
 export function platformName(platform: SourceItem['platform']): string {

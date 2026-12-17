@@ -9,9 +9,11 @@ import { ALL_ADAPTER_CATALOG } from '../src/settings/schema'
 import { SOURCE_PACKS, SOURCE_PACK_IDS, allPackSourceIds } from '../src/contracts/source-packs'
 
 describe('R15 可选专业源包契约', () => {
-  it('defines 5 packs that are all disabled by default and never pollute the default catalog', () => {
-    expect(SOURCE_PACKS).toHaveLength(5)
+  it('defines 11 packs that are all disabled by default and never pollute the default catalog', () => {
+    expect(SOURCE_PACKS).toHaveLength(11)
     expect(SOURCE_PACKS.map((pack) => pack.id)).toEqual(SOURCE_PACK_IDS)
+    expect(SOURCE_PACKS.filter((pack) => pack.networkMode === 'cn-direct')).toHaveLength(3)
+    expect(SOURCE_PACKS.filter((pack) => pack.networkMode === 'global')).toHaveLength(8)
     const settings = sanitizeSettings({})
     for (const pack of SOURCE_PACKS) {
       expect(settings.sources.enabledSourcePacks?.[pack.id]).toBe(false)
@@ -20,19 +22,24 @@ describe('R15 可选专业源包契约', () => {
     const catalogIds = ALL_ADAPTER_CATALOG.map((item) => item.id as string)
     expect(catalogIds).not.toContain('hf_papers')
     expect(catalogIds).not.toContain('polymarket')
+    expect(catalogIds).not.toContain('zhihu_daily')
     expect(settings.sources.enabledAdapters.hf_papers).toBeUndefined()
     expect(settings.sources.enabledAdapters.polymarket).toBeUndefined()
+    expect(settings.sources.enabledAdapters.zhihu_daily).toBeUndefined()
   })
 
-  it('registers pack adapters as global, disabled by default and excluded from cn-direct', () => {
+  it('registers pack adapters by pack network mode, disabled by default and isolated by mode', () => {
     const globalAdapters = listRegisteredAdapters('global')
     const hf = globalAdapters.find((adapter) => adapter.id === 'hf_papers')
     const pm = globalAdapters.find((adapter) => adapter.id === 'polymarket')
+    const zhihuDaily = globalAdapters.find((adapter) => adapter.id === 'zhihu_daily')
     expect(hf).toMatchObject({ defaultEnabled: false, networkTier: 'global', packId: 'ai-research' })
     expect(pm).toMatchObject({ defaultEnabled: false, networkTier: 'global', packId: 'macro-markets' })
+    expect(zhihuDaily).toMatchObject({ defaultEnabled: false, networkTier: 'cn-direct', packId: 'cn-culture-community' })
     const cnIds = listRegisteredAdapters('cn-direct').map((adapter) => adapter.id as string)
     expect(cnIds).not.toContain('hf_papers')
     expect(cnIds).not.toContain('polymarket')
+    expect(cnIds).toContain('zhihu_daily')
   })
 
   it('parses Hugging Face Daily Papers into normalized items', () => {
@@ -176,6 +183,9 @@ describe('源包与同步选项组合逻辑', () => {
   it('tracks every pack source id uniquely', () => {
     const ids = allPackSourceIds()
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids).toEqual(expect.arrayContaining(['hf_papers', 'polymarket', 'pack-arxiv-cs-ai', 'pack-geeknews']))
+    expect(ids).toEqual(expect.arrayContaining(['hf_papers', 'polymarket', 'pack-arxiv-cs-ai', 'pack-geeknews', 'zhihu_daily']))
+    for (const pack of SOURCE_PACKS) {
+      for (const feed of pack.feeds) expect(feed.url.startsWith('https://'), feed.url).toBe(true)
+    }
   })
 })

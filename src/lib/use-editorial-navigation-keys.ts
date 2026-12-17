@@ -223,9 +223,12 @@ export interface EditorialNavigationOptions {
 
 export function useEditorialNavigationKeys(options: EditorialNavigationOptions): void {
   const optionsRef = useRef(options)
-  optionsRef.current = options
   const sequenceRef = useRef<EditorialKeySequenceState>({ lastKey: null, lastTime: 0 })
   const enabled = options.enabled !== false
+
+  useEffect(() => {
+    optionsRef.current = options
+  })
 
   useEffect(() => {
     if (!enabled) return

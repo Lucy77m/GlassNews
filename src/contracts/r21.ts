@@ -360,6 +360,8 @@ export interface BatchMarkReadRequest {
   channel?: string
   category?: TopicCategory
   itemKeys?: string[]
+  /** R22：仅标记这些 RSS 源地址关联的条目（报摊文件夹批量已读）。 */
+  feedUrls?: string[]
 }
 
 export interface BatchTriageResult {

@@ -23,6 +23,7 @@ export function SourcePacksPanel({
   const disabledSources = sources.disabledPackSources ?? []
 
   const togglePack = (packId: SourcePackId, enabled: boolean) => {
+    const pack = SOURCE_PACKS.find((item) => item.id === packId)
     updateSettings((prev) => ({
       ...prev,
       sources: {
@@ -30,7 +31,11 @@ export function SourcePacksPanel({
         enabledSourcePacks: { ...(prev.sources.enabledSourcePacks ?? {}), [packId]: enabled },
       },
     }))
-    onToast?.(enabled ? t('settings.professionalSourcePackageHasBeen') : t('settings.professionalSourcePackageClosed'))
+    if (!enabled) {
+      onToast?.(t('settings.professionalSourcePackageClosed'))
+    } else {
+      onToast?.(pack?.networkMode === 'cn-direct' ? t('r22.packs.enabledCnToast') : t('r22.packs.enabledGlobalToast'))
+    }
   }
 
   const togglePackSource = (sourceId: string, enabled: boolean) => {
@@ -56,20 +61,27 @@ export function SourcePacksPanel({
       </div>
       {!isGlobal && (
         <div className="gn-meta flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2 text-[var(--ink-muted)]">
-          <span>{t('settings.currentlyItIsPurelyDomestic2')}</span>
+          <span>{t('r22.packs.globalNeedsSwitchNote')}</span>
           <EditorialButton variant="secondary" size="sm" onClick={switchToGlobal}>{t('settings.switchToGlobalSource2')}</EditorialButton>
         </div>
       )}
+      <p className="gn-meta text-[var(--ink-subtle)]">
+        <span data-pack-mode="cn-direct">{t('r22.packs.cnModeHint')}</span>
+        {' '}
+        <span data-pack-mode="global">{t('r22.packs.globalModeHint')}</span>
+      </p>
       <div className="grid gap-3 lg:grid-cols-2">
         {SOURCE_PACKS.map((pack) => {
           const enabled = sources.enabledSourcePacks?.[pack.id] === true
           return (
-            <div key={pack.id} className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3">
+            <div key={pack.id} className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3" data-pack-id={pack.id} data-pack-mode={pack.networkMode}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="gn-caption flex items-center gap-2 font-semibold text-[var(--ink)]">
                     {pack.name}
-                    <span className="gn-meta font-normal text-[var(--ink-subtle)]">{t('settings.globalSource')}</span>
+                    <span className="gn-meta font-normal text-[var(--ink-subtle)]">
+                      {pack.networkMode === 'cn-direct' ? t('r22.packs.modeCn') : t('r22.packs.modeGlobal')}
+                    </span>
                   </div>
                   <p className="gn-meta mt-1 text-[var(--ink-muted)]">{pack.description}</p>
                 </div>

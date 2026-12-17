@@ -88,6 +88,7 @@ import type {
 } from '@/env'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { R20Bridge } from '@/contracts/r20'
+import type { R22Bridge } from '@/contracts/r22'
 
 export type PlatformRuntime = 'electron' | 'browser' | 'mobile-web' | 'capacitor-android'
 export type PlatformStorageBackend = 'electron-ipc' | 'local-storage' | 'capacitor-storage'
@@ -112,6 +113,7 @@ export interface PlatformCapabilities {
 export interface GlassNewsDesktopBridge {
   github?: (request: GitHubRequest) => Promise<GitHubResponse>
   r20?: R20Bridge
+  r22?: R22Bridge
   platform: string
   openCapture: () => Promise<void>
   closeCapture: () => Promise<void>

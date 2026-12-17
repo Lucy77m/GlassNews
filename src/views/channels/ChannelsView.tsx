@@ -10,9 +10,13 @@ import { openReaderTabInDeck } from '@/lib/reader-tabs'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { BackendChannelPreview, SourceAdapterStatus } from '@/contracts/backend'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
+import type { FeedGroupNode } from '@/contracts/r22'
 import { formatRelativeTimeZh } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { getPlatformAdapter } from '@/platform'
+import { getR21Bridge } from '@/platform/r21-bridge'
+import { getR22Bridge } from '@/platform/r22-bridge'
+import { SourceDirectoryPanel } from '@/components/settings/sections/sources/SourceDirectoryPanel'
 import { filterUnreadWithPinnedActive, toUrlReadKey } from '@/lib/read-state-keys'
 import { useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
 import type { ReadStateController } from '@/lib/use-read-state'
@@ -52,7 +56,9 @@ type ChannelsViewProps = {
   savedUrls: Set<string>
   syncingAdapterId: Platform | null
   syncingChannelKey?: string | null
+  backendSyncing?: boolean
   onSyncAdapter: (adapterId: Platform) => Promise<void> | void
+  onSyncFeedUrls?: (feedUrls: string[], label?: string) => Promise<{ ok: boolean; imported?: number; failed?: number }> | void
   onRefreshChannel: (entry: ChannelEntry) => Promise<void> | void
   onTogglePinChannel: (entry: ChannelEntry) => void
   onSelectChannel: (entry: ChannelEntry, sourceUrl?: string) => void
@@ -93,6 +99,8 @@ export function ChannelsView({
   savedUrls,
   syncingAdapterId,
   syncingChannelKey = null,
+  backendSyncing = false,
+  onSyncFeedUrls,
   onRefreshChannel,
   onTogglePinChannel,
   onSelectChannel,
@@ -123,10 +131,77 @@ export function ChannelsView({
   const [items, setItems] = useState<SourceItem[]>([])
   const [loadingItems, setLoadingItems] = useState(false)
   const [selectedSourceUrl, setSelectedSourceUrl] = useState<string | null>(initialSourceUrl ?? null)
+  const [feedGroups, setFeedGroups] = useState<FeedGroupNode[]>([])
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null)
+  const [directoryOpen, setDirectoryOpen] = useState(false)
+  const [folderSyncing, setFolderSyncing] = useState(false)
+  const [folderReading, setFolderReading] = useState(false)
 
   const overviewEntries = useMemo(
     () => filterNewsstandChannels(directory, newsstandFilter, region),
     [directory, newsstandFilter, region],
+  )
+
+  useEffect(() => {
+    if (mode !== 'overview') return
+    const bridge = getR22Bridge()
+    if (!bridge) return
+    let active = true
+    void bridge.feedGroups.list()
+      .then((result) => {
+        if (active && result && Array.isArray(result.groups)) setFeedGroups(result.groups)
+      })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [mode])
+
+  useEffect(() => {
+    if (selectedFolderId && !feedGroups.some((group) => group.id === selectedFolderId)) {
+      setSelectedFolderId(null)
+    }
+  }, [feedGroups, selectedFolderId])
+
+  const folderMemberMap = useMemo(() => {
+    const byId = new Map(feedGroups.map((group) => [group.id, group]))
+    const children = new Map<string, string[]>()
+    for (const group of feedGroups) {
+      if (group.parentId && byId.has(group.parentId)) {
+        const list = children.get(group.parentId) ?? []
+        list.push(group.id)
+        children.set(group.parentId, list)
+      }
+    }
+    const collect = (id: string, seen: Set<string>): Set<string> => {
+      if (seen.has(id)) return new Set()
+      seen.add(id)
+      const urls = new Set<string>()
+      for (const member of byId.get(id)?.members ?? []) {
+        if (member.feedUrl) urls.add(member.feedUrl)
+      }
+      for (const childId of children.get(id) ?? []) {
+        for (const url of collect(childId, seen)) urls.add(url)
+      }
+      return urls
+    }
+    const map = new Map<string, Set<string>>()
+    for (const group of feedGroups) map.set(group.id, collect(group.id, new Set()))
+    return map
+  }, [feedGroups])
+
+  const folderScopedEntries = useMemo(() => {
+    if (!selectedFolderId) return overviewEntries
+    const urls = folderMemberMap.get(selectedFolderId)
+    if (!urls || urls.size === 0) return []
+    return overviewEntries.filter((entry) => Boolean(entry.feedUrl && urls.has(entry.feedUrl)))
+  }, [overviewEntries, selectedFolderId, folderMemberMap])
+
+  const selectedFolder = useMemo(
+    () => (selectedFolderId ? feedGroups.find((group) => group.id === selectedFolderId) ?? null : null),
+    [feedGroups, selectedFolderId],
+  )
+  const selectedFolderUrls = useMemo(
+    () => (selectedFolderId ? Array.from(folderMemberMap.get(selectedFolderId) ?? []) : []),
+    [folderMemberMap, selectedFolderId],
   )
   const entryKeyByTarget = useMemo(() => {
     const map = new Map<string, string>()
@@ -139,14 +214,14 @@ export function ChannelsView({
     return map
   }, [directory])
   const previewItems = useMemo(
-    () => overviewEntries.flatMap((entry) => previews[entry.key]?.items ?? []).slice(0, 60),
-    [overviewEntries, previews],
+    () => folderScopedEntries.flatMap((entry) => previews[entry.key]?.items ?? []).slice(0, 60),
+    [folderScopedEntries, previews],
   )
 
   // 报摊总览：单次批量 IPC 取各频道 Top 5，禁止逐源瀑布。
   useEffect(() => {
     if (mode !== 'overview') return
-    const channels = overviewEntries.map((entry) => ({
+    const channels = folderScopedEntries.map((entry) => ({
       platform: entry.id,
       feedId: entry.feedId,
       sourceLabel: entry.media,
@@ -184,7 +259,7 @@ export function ChannelsView({
       })
     return () => { active = false }
   }, [
-    mode, overviewEntries, entryKeyByTarget, adapterStatuses,
+    mode, folderScopedEntries, entryKeyByTarget, adapterStatuses,
     settings.sources.networkMode, settings.sources.mutedKeywords, settings.sources.boostKeywords,
     t,
   ])
@@ -318,6 +393,41 @@ export function ChannelsView({
     onToast?.(t('channels.currentChannelListMarkedAs'))
   }, [keywordFilteredItems, onToast, readState, t])
 
+  const handleSyncFolder = useCallback(async () => {
+    if (!selectedFolder || selectedFolderUrls.length === 0 || folderSyncing) return
+    setFolderSyncing(true)
+    try {
+      await onSyncFeedUrls?.(selectedFolderUrls, selectedFolder.name)
+    } finally {
+      setFolderSyncing(false)
+    }
+  }, [folderSyncing, onSyncFeedUrls, selectedFolder, selectedFolderUrls])
+
+  const handleMarkFolderRead = useCallback(async () => {
+    if (!selectedFolder || folderReading) return
+    const bridge = getR21Bridge()
+    if (!bridge) {
+      onToast?.(t('r22.newsstand.folderReadFailed'))
+      return
+    }
+    setFolderReading(true)
+    try {
+      const res = await bridge.stats.batchMarkRead({ scope: 'channel', feedUrls: selectedFolderUrls })
+      if (!res.ok) {
+        onToast?.(t('r22.newsstand.folderReadFailed'))
+      } else if (res.affected === 0) {
+        onToast?.(t('r22.newsstand.folderReadNone', { name: selectedFolder.name }))
+      } else {
+        onToast?.(t('r22.newsstand.folderMarkedRead', { name: selectedFolder.name, count: res.affected }))
+        await readState?.reload()
+      }
+    } catch {
+      onToast?.(t('r22.newsstand.folderReadFailed'))
+    } finally {
+      setFolderReading(false)
+    }
+  }, [folderReading, onToast, readState, selectedFolder, selectedFolderUrls, t])
+
   const toggleSelectedUrl = useCallback((url: string) => {
     setSelectedUrls((prev) => {
       const next = new Set(prev)
@@ -373,24 +483,46 @@ export function ChannelsView({
             {previewsError}
           </p>
         )}
-        <NewsstandOverview
-          entries={overviewEntries}
-          previews={previews}
-          loading={previewsLoading}
-          settings={settings}
-          filter={newsstandFilter}
-          onFilterChange={onNewsstandFilterChange}
-          region={region}
-          onRegionChange={setRegion}
-          showRegionSwitch={settings.sources.networkMode === 'global'}
-          showMineFilter={directory.customSubscriptions.length > 0}
-          pinnedKeys={pinnedChannelKeys}
-          syncingKey={syncingChannelKey}
-          onTogglePin={onTogglePinChannel}
-          onRefresh={(entry) => void onRefreshChannel(entry)}
-          onOpenChannel={onSelectChannel}
-          onManageSources={onOpenSourcesSettings}
-        />
+        {directoryOpen && (
+          <div className="gn-scroll-fade mb-2 max-h-[52%] shrink-0 overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
+            <div className="mb-1.5 flex justify-end">
+              <button type="button" onClick={() => setDirectoryOpen(false)}
+                className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">
+                {t('r22.directory.close')}
+              </button>
+            </div>
+            <SourceDirectoryPanel settings={settings} onToast={onToast} />
+          </div>
+        )}
+        <div className="min-h-0 flex-1">
+          <NewsstandOverview
+            entries={folderScopedEntries}
+            previews={previews}
+            loading={previewsLoading}
+            settings={settings}
+            filter={newsstandFilter}
+            onFilterChange={onNewsstandFilterChange}
+            region={region}
+            onRegionChange={setRegion}
+            showRegionSwitch={settings.sources.networkMode === 'global'}
+            showMineFilter={directory.customSubscriptions.length > 0}
+            pinnedKeys={pinnedChannelKeys}
+            syncingKey={syncingChannelKey}
+            onTogglePin={onTogglePinChannel}
+            onRefresh={(entry) => void onRefreshChannel(entry)}
+            onOpenChannel={onSelectChannel}
+            onManageSources={onOpenSourcesSettings}
+            folders={feedGroups}
+            selectedFolderId={selectedFolderId}
+            onSelectFolder={setSelectedFolderId}
+            syncingFolder={folderSyncing || backendSyncing}
+            onSyncFolder={handleSyncFolder}
+            markingFolderRead={folderReading}
+            onMarkFolderRead={handleMarkFolderRead}
+            directoryOpen={directoryOpen}
+            onToggleDirectory={() => setDirectoryOpen((prev) => !prev)}
+          />
+        </div>
       </div>
     )
   }

@@ -84,7 +84,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   }, [settingsOpen, setSettingsRailCollapsed])
 
   const {
-    directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses, backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds,
+    directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses, backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds, syncFolderFeeds,
   } = useBackendSync({ settings, isCaptureWindow, view })
 
   const [readingTarget,setReadingTarget]=useState<{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}>()
@@ -554,7 +554,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses, directoryFeeds,
     backendSyncing, syncingAdapterId, lastSyncedAt, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, openChannelEntry,
     hasMoreClusters, loadMoreBackendClusters,
-    toggleChannelPin, reorderChannelPin, syncConfiguredFeeds, activeCluster, unreadWatchingCount, savedArticles, dueReviewCapsules,
+    toggleChannelPin, reorderChannelPin, syncConfiguredFeeds, syncFolderFeeds, activeCluster, unreadWatchingCount, savedArticles, dueReviewCapsules,
     categoryCounts, refreshProbe, hasDrawer, hasBlockingModal, settingsPresence, exitFocusMode, navigateView,
     toggleSidebar, handleDomainSelect, createTopicFromSidebar, getTopicActions, effectiveRightRailCollapsed, handleToggleRightRail, openSourcesSettings,
     settingsSectionLabel, channelDirectory, activeChannel, activeAiTab, effectiveClusters, captureShortcutLabel, translationEngineReady,

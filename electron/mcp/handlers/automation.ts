@@ -145,6 +145,7 @@ export function listSourcePacks(host: HandlerHost): Record<string, unknown> {
       description: pack.description,
       networkMode: pack.networkMode,
       enabled: enabledPacks[pack.id] === true,
+      availableInCurrentNetworkMode: pack.networkMode === 'cn-direct' || networkMode === 'global',
       adapters: pack.adapters.map((adapter) => ({
         id: adapter.id,
         label: adapter.label,
@@ -162,10 +163,10 @@ export function listSourcePacks(host: HandlerHost): Record<string, unknown> {
     }))
     return {
       currentNetworkMode: networkMode,
-      availableInCurrentNetworkMode: networkMode === 'global',
+      availableInCurrentNetworkMode: networkMode === 'global' || packs.some((pack) => pack.networkMode === 'cn-direct'),
       packs,
       count: packs.length,
-      ...(networkMode === 'global' ? {} : { note: '专业源包仅在「全球全源」网络模式下加入同步；当前为纯国内直连。' }),
+      ...(networkMode === 'global' ? {} : { note: '纯国内直连模式下，cn-direct 源包启用即生效；global 源包仅在你显式切换为「全球全源」后并入同步，绝不静默修改网络模式。' }),
     }
   }
 

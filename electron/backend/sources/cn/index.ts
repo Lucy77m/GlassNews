@@ -27,6 +27,7 @@ import { v2exAdapter } from './v2ex'
 import { wallstreetcnAdapter } from './wallstreetcn'
 import { weiboAdapter } from './weibo'
 import { zhihuAdapter } from './zhihu'
+import { zhihuDailyAdapter } from './zhihu-daily'
 
 export const CN_DIRECT_ADAPTERS: SourceAdapter[] = [
   dongqiudiAdapter,
@@ -57,6 +58,7 @@ export const CN_DIRECT_ADAPTERS: SourceAdapter[] = [
   tiebaAdapter,
   hupuAdapter,
   smzdmAdapter,
+  zhihuDailyAdapter,
 ]
 
 export {
@@ -87,4 +89,5 @@ export {
   wallstreetcnAdapter,
   weiboAdapter,
   zhihuAdapter,
+  zhihuDailyAdapter,
 }

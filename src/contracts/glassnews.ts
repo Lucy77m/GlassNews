@@ -56,6 +56,7 @@ export type Platform =
   | 'manual'
   | 'hf_papers'
   | 'polymarket'
+  | 'zhihu_daily'
 export type TopicDomainTheme = 'ai' | 'finance' | 'governance' | 'creator'
 
 /** R17 时间依据：来源声明的发布时间、来源声明更新时间，或无法证明（未知）。 */

@@ -8,7 +8,7 @@ import type { Platform, TimeBasis } from '../../src/contracts/glassnews'
  */
 export type TimePolicy = 'source-declared' | 'observation-only' | 'source-modified'
 
-const OBSERVATION_ONLY: Platform[] = ['baidu', 'weibo', 'toutiao', 'douyin', 'hupu', 'github', 'googletrends', 'reddit']
+const OBSERVATION_ONLY: Platform[] = ['baidu', 'weibo', 'toutiao', 'douyin', 'hupu', 'github', 'googletrends', 'reddit', 'zhihu_daily']
 
 export const ADAPTER_TIME_POLICIES: Readonly<Record<Platform, TimePolicy>> = Object.freeze({
   cls: 'source-declared',
@@ -50,6 +50,7 @@ export const ADAPTER_TIME_POLICIES: Readonly<Record<Platform, TimePolicy>> = Obj
   manual: 'observation-only',
   hf_papers: 'source-declared',
   polymarket: 'source-declared',
+  zhihu_daily: 'observation-only',
 } as Record<Platform, TimePolicy>)
 
 /** 允许的时钟偏移：来源时间超过采集时刻 24 小时视为异常，不当作可信发布时间。 */

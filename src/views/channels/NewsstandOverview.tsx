@@ -3,6 +3,8 @@ import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { LayoutGrid, RefreshCw, Star, StarOff } from 'lucide-react'
 import type { BackendChannelPreview } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
+import type { FeedGroupNode } from '@/contracts/r22'
+import type { SourceCapability } from '@/contracts/source-directory'
 import type { ChannelEntry, ChannelKind, NewsstandFilter, NewsstandRegion } from '@/lib/channel-directory'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -44,18 +46,38 @@ export type NewsstandOverviewProps = {
   onRefresh: (entry: ChannelEntry) => void
   onOpenChannel: (entry: ChannelEntry, sourceUrl?: string) => void
   onManageSources: () => void
+  folders?: FeedGroupNode[]
+  selectedFolderId?: string | null
+  onSelectFolder?: (folderId: string | null) => void
+  syncingFolder?: boolean
+  onSyncFolder?: () => void
+  markingFolderRead?: boolean
+  onMarkFolderRead?: () => void
+  directoryOpen?: boolean
+  onToggleDirectory?: () => void
 }
 
 export function NewsstandOverview({
   entries, previews, loading, settings, filter, onFilterChange, region, onRegionChange,
   showRegionSwitch, showMineFilter, pinnedKeys, syncingKey, onTogglePin, onRefresh,
   onOpenChannel, onManageSources,
+  folders = [], selectedFolderId = null, onSelectFolder, syncingFolder = false,
+  onSyncFolder, markingFolderRead = false, onMarkFolderRead, directoryOpen = false,
+  onToggleDirectory,
 }: NewsstandOverviewProps) {
   const { t } = useI18n()
   const filters = showMineFilter ? [...FILTER_ORDER, 'mine' as NewsstandFilter] : FILTER_ORDER
   const enabledPackEntryCount = entries.filter((entry) => Boolean(entry.packId)).length
   const pinnedKeySet = new Set(pinnedKeys)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const selectedFolder = selectedFolderId ? folders.find((folder) => folder.id === selectedFolderId) ?? null : null
+  const folderActive = Boolean(selectedFolderId)
+  const capLabel = (cap: SourceCapability) => {
+    if (cap === 'comments') return t('r22.newsstand.capComments')
+    if (cap === 'podcast') return t('r22.newsstand.capPodcast')
+    if (cap === 'fulltext') return t('r22.newsstand.capFulltext')
+    return t('r22.newsstand.capOfficial')
+  }
   return (
     <section aria-label={t('common.newsstandOverview')} className="gn-sheet flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex shrink-0 flex-col gap-2 border-b border-[var(--rule)] px-4 py-2.5">
@@ -80,10 +102,69 @@ export function NewsstandOverview({
                 ))}
               </div>
             )}
+            {onToggleDirectory && (
+              <button type="button" aria-pressed={directoryOpen} onClick={onToggleDirectory}
+                className={cn('gn-meta cursor-pointer rounded-[var(--r-xs)] border px-1.5 py-0.5 transition-colors',
+                  directoryOpen
+                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                    : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]')}>
+                {t('r22.newsstand.openDirectory')}
+              </button>
+            )}
             <button type="button" onClick={onManageSources}
               className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">{t('channels.manageSources')}</button>
           </span>
         </div>
+        {folders.length > 0 && onSelectFolder && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('r22.newsstand.folderFilterAria')}>
+            <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('r22.newsstand.folders')}</span>
+            <div className="gn-no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto pb-0.5">
+              <button type="button" aria-pressed={!folderActive} data-feed-folder="all"
+                onClick={() => onSelectFolder(null)}
+                className={cn('gn-meta shrink-0 cursor-pointer whitespace-nowrap rounded-[var(--r-xs)] border px-1.5 py-0.5 transition-colors',
+                  !folderActive
+                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                    : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]')}>
+                {t('r22.newsstand.allFolders')}
+              </button>
+              {folders.map((folder) => (
+                <button key={folder.id} type="button" aria-pressed={selectedFolderId === folder.id}
+                  data-feed-folder={folder.id} data-feed-folder-path={folder.path} title={folder.path}
+                  onClick={() => onSelectFolder(selectedFolderId === folder.id ? null : folder.id)}
+                  className={cn('gn-meta max-w-[220px] shrink-0 cursor-pointer truncate whitespace-nowrap rounded-[var(--r-xs)] border px-1.5 py-0.5 transition-colors',
+                    selectedFolderId === folder.id
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+                      : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]')}>
+                  {folder.path}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {folderActive && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {selectedFolder && <span className="gn-meta truncate text-[var(--ink-muted)]">{selectedFolder.path}</span>}
+            {onSyncFolder && (
+              <button type="button" disabled={syncingFolder} onClick={onSyncFolder}
+                className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50">
+                <RefreshCw size={11} aria-hidden className={syncingFolder ? 'animate-spin' : undefined} />
+                {syncingFolder ? t('r22.newsstand.syncing') : t('r22.newsstand.syncFolder')}
+              </button>
+            )}
+            {onMarkFolderRead && (
+              <button type="button" disabled={markingFolderRead} onClick={onMarkFolderRead}
+                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50">
+                {t('r22.newsstand.markFolderRead')}
+              </button>
+            )}
+            {onSelectFolder && (
+              <button type="button" onClick={() => onSelectFolder(null)}
+                className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">
+                {t('r22.newsstand.clearFolder')}
+              </button>
+            )}
+          </div>
+        )}
         <div role="tablist" aria-label={t('channels.newsstandClassification')} className="gn-no-scrollbar flex gap-1 overflow-x-auto pb-0.5">
           {filters.map((item) => (
             <button key={item} type="button" role="tab" aria-selected={filter === item}
@@ -108,8 +189,12 @@ export function NewsstandOverview({
         ) : entries.length === 0 ? (
           <div className="flex h-full items-center justify-center p-8 text-center">
             <div className="max-w-md space-y-2">
-              <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('channels.thereAreCurrentlyNoActivated')}</h1>
-              <p className="gn-body text-[var(--ink-muted)]">{t('channels.youCanTurnOnPublic')}</p>
+              <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
+                {folderActive ? t('r22.newsstand.folderEmpty') : t('channels.thereAreCurrentlyNoActivated')}
+              </h1>
+              {!folderActive && (
+                <p className="gn-body text-[var(--ink-muted)]">{t('channels.youCanTurnOnPublic')}</p>
+              )}
             </div>
           </div>
         ) : (
@@ -123,7 +208,7 @@ export function NewsstandOverview({
           </div>
         )}
       </div>
-      <ScrollToTopButton scrollRef={scrollRef} resetKey={filter + ':' + region} />
+      <ScrollToTopButton scrollRef={scrollRef} resetKey={filter + ':' + region + ':' + (selectedFolderId ?? '')} />
       </div>
     </section>
   )
@@ -145,6 +230,12 @@ const NewsstandCard = memo(function NewsstandCard({
   const items: SourceItem[] = preview?.items ?? []
   const error = preview?.error ?? (entry.hasError ? entry.status?.lastError ?? t('channels.theLatestSyncFailed2') : undefined)
   const updatedAt = preview?.lastUpdatedAt ?? entry.lastUpdatedAt
+  const capLabel = (cap: SourceCapability) => {
+    if (cap === 'comments') return t('r22.newsstand.capComments')
+    if (cap === 'podcast') return t('r22.newsstand.capPodcast')
+    if (cap === 'fulltext') return t('r22.newsstand.capFulltext')
+    return t('r22.newsstand.capOfficial')
+  }
   return (
     <article className="flex h-full min-h-[11rem] flex-col gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
       <header className="flex items-start gap-2">
@@ -163,6 +254,16 @@ const NewsstandCard = memo(function NewsstandCard({
             {entry.kind === 'custom_rss' ? t('channels.mySubscription') : ''}
             {updatedAt ? ` · ${formatRelativeTimeZh(updatedAt)}` : ''}
           </p>
+          {entry.capabilities && entry.capabilities.length > 0 && (
+            <div className="mt-0.5 flex flex-wrap gap-1">
+              {entry.capabilities.map((cap) => (
+                <span key={cap} data-source-capability={cap}
+                  className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] px-1 py-0.5 text-[var(--ink-subtle)]">
+                  {capLabel(cap)}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <button type="button" aria-pressed={pinned}
           aria-label={pinned ? t('common.unpin2', { label: entry.label }) : t('channels.pin', { label: entry.label })}

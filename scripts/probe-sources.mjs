@@ -35,14 +35,26 @@ const { classifyNetError } = await import('../electron/backend/net-client.ts')
 const { resolveReportTime } = await import('../electron/backend/time-provenance.ts')
 const { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } = await import('../src/contracts/rss-catalog.ts')
 const { SOURCE_PACKS } = await import('../src/contracts/source-packs.ts')
+const { SOURCE_DIRECTORY } = await import('../src/contracts/source-directory.ts')
 hooks.deregister()
 
 const packTargets = SOURCE_PACKS.flatMap((pack) => pack.feeds.map((feed) => ({
   ...feed,
-  tier: 'global',
+  tier: pack.networkMode,
   enabled: false,
   packId: pack.id,
 })))
+
+const directoryTargets = SOURCE_DIRECTORY.map((entry) => ({
+  id: `dir:${entry.id}`,
+  directoryId: entry.id,
+  url: entry.url,
+  label: entry.label,
+  tier: entry.networkTier,
+  category: entry.category,
+  enabled: false,
+  ...(entry.packId ? { packId: entry.packId } : {}),
+}))
 
 const targets = [
   ...listRegisteredAdapters().map((adapter) => ({
@@ -53,6 +65,7 @@ const targets = [
   ...[...DEFAULT_CN_RSS_PRESETS.map((feed) => ({ ...feed, tier: 'cn-direct' })),
     ...DEFAULT_GLOBAL_RSS_PRESETS.map((feed) => ({ ...feed, tier: 'global' }))],
   ...packTargets,
+  ...directoryTargets,
 ].filter(({ tier }) => values.tier === 'all' || tier === (values.tier === 'cn' ? 'cn-direct' : 'global'))
 
 async function probe({ adapter, ...target }) {

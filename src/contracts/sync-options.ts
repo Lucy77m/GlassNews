@@ -47,27 +47,27 @@ export function buildSyncAllOptionsFromSettings(rawSettings: unknown): BackendSy
   const customRssUrls = Array.isArray(sources.customRssUrls)
     ? sources.customRssUrls.filter((u): u is string => typeof u === 'string' && Boolean(u.trim()) && !disabledRss.has(u))
     : []
-  // R15 可选专业源包：默认全部关闭，仅用户显式启用且处于全球全源模式时并入；绝不静默改写网络模式。
-  if (networkMode === 'global') {
-    const enabledPacks = asRecord(sources.enabledSourcePacks)
-    const disabledPackSources = Array.isArray(sources.disabledPackSources)
-      ? sources.disabledPackSources.filter((id): id is string => typeof id === 'string')
-      : []
-    const enabledAdapterIdSet = new Set(enabledAdapterIds)
-    for (const pack of SOURCE_PACKS) {
-      if (enabledPacks[pack.id] !== true) continue
-      for (const adapter of pack.adapters) {
-        if (isPackSourceDisabled(disabledPackSources, adapter.id)) continue
-        if (!enabledAdapterIdSet.has(adapter.id)) {
-          enabledAdapterIdSet.add(adapter.id)
-          enabledAdapterIds.push(adapter.id)
-        }
+  // R15/R22 可选专业源包：默认全部关闭；cn-direct 源包两种网络模式下启用即生效，global 源包仅全球全源模式并入；绝不静默改写网络模式。
+  const enabledPacks = asRecord(sources.enabledSourcePacks)
+  const disabledPackSources = Array.isArray(sources.disabledPackSources)
+    ? sources.disabledPackSources.filter((id): id is string => typeof id === 'string')
+    : []
+  const enabledAdapterIdSet = new Set(enabledAdapterIds)
+  for (const pack of SOURCE_PACKS) {
+    if (enabledPacks[pack.id] !== true) continue
+    if (pack.networkMode === 'global' && networkMode !== 'global') continue
+    for (const adapter of pack.adapters) {
+      if (isPackSourceDisabled(disabledPackSources, adapter.id)) continue
+      if (!enabledAdapterIdSet.has(adapter.id)) {
+        enabledAdapterIdSet.add(adapter.id)
+        enabledAdapterIds.push(adapter.id)
       }
-      for (const feed of pack.feeds) {
-        if (isPackSourceDisabled(disabledPackSources, feed.id)) continue
-        if (globalRssFeeds.some((item) => item.url === feed.url)) continue
-        globalRssFeeds.push({ url: feed.url, label: feed.label, category: feed.category })
-      }
+    }
+    const targetFeeds = pack.networkMode === 'cn-direct' ? cnRssFeeds : globalRssFeeds
+    for (const feed of pack.feeds) {
+      if (isPackSourceDisabled(disabledPackSources, feed.id)) continue
+      if (targetFeeds.some((item) => item.url === feed.url)) continue
+      targetFeeds.push({ url: feed.url, label: feed.label, category: feed.category })
     }
   }
   return {

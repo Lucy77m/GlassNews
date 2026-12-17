@@ -255,6 +255,39 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     }
   }, [refreshBackendState, syncSingleAdapter, syncingChannelKey, t])
 
+  const syncFolderFeeds = useCallback(async (feedUrls: string[], label?: string) => {
+    const urls = Array.from(new Set(feedUrls.filter((url) => /^https?:\/\//i.test(url))))
+    const name = label ?? `${urls.length}`
+    if (urls.length === 0) return { ok: false, imported: 0, failed: 0 }
+    if (backendRefreshInFlightRef.current) return { ok: false, imported: 0, failed: 0 }
+    backendRefreshInFlightRef.current = true
+    setBackendSyncing(true)
+    try {
+      const results = await getPlatformAdapter().backend.syncFeeds(urls)
+      await refreshBackendState()
+      const imported = results.reduce((sum, item) => sum + item.imported, 0)
+      const failedList = results.filter((item) => !item.ok)
+      const failed = failedList.length
+      if (results.some((item) => item.ok)) setLastSyncedAt(new Date().toISOString())
+      if (results.length > 0 && failed === 0) {
+        showToast(t('r22.newsstand.folderSynced', { name, count: urls.length }))
+      } else {
+        const error = failedList[0]?.error ?? t('common.theSourceIsTemporarilyUnreachable')
+        showToast(t('r22.newsstand.folderSyncFailed', { name, error }))
+      }
+      return { ok: results.length > 0 && failed === 0, imported, failed }
+    } catch (error) {
+      showToast(t('r22.newsstand.folderSyncFailed', {
+        name,
+        error: error instanceof Error ? error.message : String(error),
+      }))
+      return { ok: false, imported: 0, failed: urls.length }
+    } finally {
+      setBackendSyncing(false)
+      backendRefreshInFlightRef.current = false
+    }
+  }, [refreshBackendState, t])
+
   const syncConfiguredFeeds = useCallback(async () => {
     const urls = enabledUrls(settings.sources)
     if (!urls.length) {
@@ -352,6 +385,6 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   return {
     directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses,
     backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
-    refreshChannel, syncConfiguredFeeds,
+    refreshChannel, syncConfiguredFeeds, syncFolderFeeds,
   }
 }

@@ -29,6 +29,26 @@ export function collectBatchReadKeys(
   if (Array.isArray(request.itemKeys) && request.itemKeys.length > 0) {
     return request.itemKeys.filter((k): k is string => typeof k === 'string' && Boolean(k.trim()))
   }
+  const feedUrls = Array.isArray(request.feedUrls)
+    ? Array.from(new Set(request.feedUrls.filter((u): u is string => typeof u === 'string' && Boolean(u.trim())).map((u) => u.trim())))
+    : []
+  if (feedUrls.length > 0) {
+    const keys = new Set<string>()
+    const placeholders = feedUrls.map(() => '?').join(', ')
+    const rows = safeAll<{ url: string }>(
+      db,
+      `SELECT DISTINCT s.url FROM sources s
+       JOIN feed_sources fs ON fs.source_id = s.id
+       JOIN feeds f ON f.id = fs.feed_id
+       WHERE f.url IN (${placeholders})`,
+      ...feedUrls,
+    )
+    for (const row of rows) {
+      const key = toUrlReadKey(String(row.url ?? ''))
+      if (key) keys.add(key)
+    }
+    return Array.from(keys)
+  }
   const keys = new Set<string>()
   const addSources = (where: string, params: Array<string | number>) => {
     for (const row of safeAll<{ url: string }>(db, `SELECT url FROM sources WHERE ${where}`, ...params)) {

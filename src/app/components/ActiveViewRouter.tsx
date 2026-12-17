@@ -56,6 +56,7 @@ export function ActiveViewRouter({
   debateError,
   syncAllSources,
   syncSingleAdapter,
+  syncFolderFeeds,
   openChannelEntry,
   toggleChannelPin,
   refreshChannel,
@@ -145,6 +146,7 @@ export function ActiveViewRouter({
   | 'debateError'
   | 'syncAllSources'
   | 'syncSingleAdapter'
+  | 'syncFolderFeeds'
   | 'openChannelEntry'
   | 'toggleChannelPin'
   | 'refreshChannel'
@@ -278,7 +280,9 @@ export function ActiveViewRouter({
                 savedUrls={savedUrlSet}
                 syncingAdapterId={syncingAdapterId}
                 syncingChannelKey={syncingChannelKey}
+                backendSyncing={backendSyncing}
                 onSyncAdapter={syncSingleAdapter}
+                onSyncFeedUrls={syncFolderFeeds}
                 onRefreshChannel={refreshChannel}
                 onTogglePinChannel={toggleChannelPin}
                 onSelectChannel={openChannelEntry}

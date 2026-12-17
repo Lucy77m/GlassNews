@@ -12,7 +12,7 @@ import {
   computeScrollProgress,
   nextScrollTopVisible,
   resolveScrollBehavior,
-} from '../src/components/common/ScrollToTopButton'
+} from '../src/lib/scroll-top'
 import {
   DEFAULT_EDITORIAL_KEYMAP,
   EDITORIAL_SHORTCUT_ACTION_IDS,
@@ -139,7 +139,7 @@ describe('R22 W2 · ScrollToTopButton hysteresis, progress and behavior', () => 
     expect(source).toContain('gn-scroll-top')
     expect(source).toContain('gn-scroll-undo')
     expect(source).toContain('--gn-audio-dock-offset')
-    expect(source).toContain('prefers-reduced-motion: reduce')
+    expect(read('src/lib/scroll-top.ts')).toContain('prefers-reduced-motion: reduce')
     expect(source).toContain('showProgressRing')
     expect(source).toContain('RotateCcw')
     expect(source).toContain('-rotate-90')

@@ -231,6 +231,7 @@ interface GlassNewsDesktopApi {
   readerWebScrollToTop?: (smooth?: boolean) => Promise<boolean>
   onReaderWebFindResult?: (callback: (result: import('./contracts/r20').ReaderWebFindResult) => void) => () => void
   r20?: import('./contracts/r20').R20Bridge
+  r22?: import('./contracts/r22').R22Bridge
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
   syncWindowTheme?: (appearance: unknown) => Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
   setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>

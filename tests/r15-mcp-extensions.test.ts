@@ -314,7 +314,7 @@ describe('R15 MCP · zero-key lifecycle, rules, source packs and webhook metadat
       const packsData = envelopeOf(await core.callTool('list_source_packs', {}))
       expect(packsData.currentNetworkMode).toBe('global')
       expect(packsData.availableInCurrentNetworkMode).toBe(true)
-      expect(packsData.count).toBe(5)
+      expect(packsData.count).toBe(11)
       const packs = packsData.packs as Array<{ id: string; enabled: boolean; sourceCount: number; feeds: Array<{ id: string; disabled: boolean }> }>
       expect(packs.find((pack) => pack.id === 'ai-research')?.enabled).toBe(true)
       expect(packs.find((pack) => pack.id === 'dev-security')?.enabled).toBe(false)
@@ -615,7 +615,7 @@ describe('R15 CLI · timeline / burst / rules / packs / webhooks / push', () => 
 
       const packs = await run(['packs', '--format', 'json', '--data-dir', fixture.dir])
       expect(packs.code).toBe(0)
-      expect(JSON.parse(packs.stdout).data.count).toBe(5)
+      expect(JSON.parse(packs.stdout).data.count).toBe(11)
 
       const webhooks = await run(['webhooks', '--format', 'json', '--data-dir', fixture.dir])
       expect(webhooks.code).toBe(0)

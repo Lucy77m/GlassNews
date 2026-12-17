@@ -21,6 +21,8 @@ const ALLOWED_FILES = new Map([
   ['src/components/liquid-glass/', 'vendored liquid-glass optics primitives'],
   ['src/lib/bilingual-synonyms.ts', 'bilingual synonym matching data'],
   ['src/contracts/rss-catalog.ts', 'RSS preset source names and endpoints'],
+  ['src/contracts/source-packs.ts', 'R22 source pack definitions with Chinese outlet names'],
+  ['src/contracts/source-directory.ts', 'R22 curated source directory with Chinese outlet names and descriptions'],
   ['src/lib/model-label-compat.ts', 'legacy model label compatibility map'],
   ['src/lib/format.ts', 'Chinese media proper names and legacy zh-CN date helpers'],
   ['src/lib/export-markdown.ts', 'Markdown export document templates'],

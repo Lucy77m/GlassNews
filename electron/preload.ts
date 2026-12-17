@@ -5,6 +5,7 @@ import type { ProvenanceBridge } from '../src/contracts/provenance'
 import type { DossierBridge } from '../src/contracts/dossier'
 import type { R20Bridge } from '../src/contracts/r20'
 import type { R21Bridge } from '../src/contracts/r21'
+import type { R22Bridge } from '../src/contracts/r22'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
@@ -145,6 +146,12 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       rebuildFts: () => ipcRenderer.invoke('r21:diagnostics-rebuild-fts'),
     },
   } satisfies R21Bridge,
+  r22: {
+    feedGroups: {
+      list: () => ipcRenderer.invoke('r22:feed-groups-list'),
+      assign: (input) => ipcRenderer.invoke('r22:feed-groups-assign', input),
+    },
+  } satisfies R22Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

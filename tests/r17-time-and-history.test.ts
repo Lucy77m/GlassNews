@@ -39,7 +39,7 @@ describe('R17 time provenance', () => {
     for (const adapter of listRegisteredAdapters()) {
       expect(adapterTimePolicy(adapter.id)).toBe(ADAPTER_TIME_POLICIES[adapter.id])
     }
-    for (const id of ['baidu', 'weibo', 'toutiao', 'douyin', 'hupu'] as const) {
+    for (const id of ['baidu', 'weibo', 'toutiao', 'douyin', 'hupu', 'zhihu_daily'] as const) {
       expect(ADAPTER_TIME_POLICIES[id]).toBe('observation-only')
     }
   })

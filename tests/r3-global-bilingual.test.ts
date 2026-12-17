@@ -65,11 +65,12 @@ describe('Stage R3 global adapters, proxy validation, and zero-AI cross-lingual 
     const globalAll = listRegisteredAdapters('global')
 
     expect(cnOnly.every((a) => a.networkTier === 'cn-direct')).toBe(true)
-    expect(cnOnly).toHaveLength(28)
-    // R15 新增 2 个默认关闭的可选源包适配器（hf_papers / polymarket），默认开箱集保持不变
-    expect(globalAll).toHaveLength(35)
+    expect(cnOnly).toHaveLength(29)
+    // R15/R22 新增默认关闭的可选源包适配器（hf_papers / polymarket / zhihu_daily），默认开箱集保持不变
+    expect(globalAll).toHaveLength(36)
     expect(globalAll.find((a) => a.id === 'hf_papers')).toMatchObject({ defaultEnabled: false, packId: 'ai-research' })
     expect(globalAll.find((a) => a.id === 'polymarket')).toMatchObject({ defaultEnabled: false, packId: 'macro-markets' })
+    expect(globalAll.find((a) => a.id === 'zhihu_daily')).toMatchObject({ defaultEnabled: false, packId: 'cn-culture-community' })
     expect(globalAll.find((a) => a.id === 'hn')?.defaultEnabled).toBe(true)
     expect(globalAll.find((a) => a.id === 'github')?.defaultEnabled).toBe(true)
     expect(globalAll.find((a) => a.id === 'producthunt')?.defaultEnabled).toBe(true)

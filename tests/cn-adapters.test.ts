@@ -65,6 +65,19 @@ function createFixtureFetch(options: { failZhihu?: boolean } = {}) {
       })
     }
 
+    if (url.includes('news-at.zhihu.com/api/4/news/latest')) {
+      return jsonResponse({
+        date: '20261217',
+        top_stories: [
+          { id: 9794710, title: '今日头图：深海探测器', hint: '头图推荐', url: 'https://daily.zhihu.com/story/9794710' },
+        ],
+        stories: [
+          { id: 9794710, title: '今日头图：深海探测器', hint: '头图推荐', url: 'https://daily.zhihu.com/story/9794710' },
+          { id: 9794711, title: '知乎日报测试标题', hint: '2 分钟阅读', url: 'https://daily.zhihu.com/story/9794711' },
+        ],
+      })
+    }
+
     if (url.includes('api.zhihu.com/topstory/hot-list')) {
       if (options.failZhihu) {
         return new Response('upstream error', { status: 500 })
@@ -422,12 +435,12 @@ describe('net-client 与 27 个国内直连适配器', () => {
     expect(await fetchText('https://example.test/gbk', { fetchImpl: fetchGbk, retries: 0 })).toBe('中文')
   })
 
-  it('cls 签名算法与 27 个国内直连适配器全部按 R5.0 契约稳定解析（含备用降级与过滤规则）', async () => {
+  it('cls 签名算法与 28 个国内直连适配器全部按 R5.0 契约稳定解析（含备用降级与过滤规则）', async () => {
     expect(buildClsSign({ b: 2, a: 1 })).toHaveLength(32)
     expect(buildClsRollUrl(20)).toContain('sign=')
 
     const adapters = listRegisteredAdapters('cn-direct')
-    expect(adapters).toHaveLength(28)
+    expect(adapters).toHaveLength(29)
     expect(adapters.filter((a) => a.defaultEnabled)).toHaveLength(22)
 
     const fixtureFetch = createFixtureFetch()
@@ -448,6 +461,17 @@ describe('net-client 与 27 个国内直连适配器', () => {
 
     const jin10Items = await adapters.find((a) => a.id === 'jin10')!.fetchItems({ fetchImpl: fixtureFetch, retries: 0 })
     expect(jin10Items[0]?.title).toBe('微软总裁呼吁加快 AI 安全监管')
+
+    // 验证知乎日报零登录 JSON 适配器：头图与列表去重、不伪造发布时间
+    const zhihuDailyItems = await adapters.find((a) => a.id === 'zhihu_daily')!.fetchItems({ fetchImpl: fixtureFetch, retries: 0 })
+    expect(zhihuDailyItems).toHaveLength(2)
+    expect(zhihuDailyItems[0]).toMatchObject({
+      externalId: '9794710',
+      title: '今日头图：深海探测器',
+      url: 'https://daily.zhihu.com/story/9794710',
+      sourceRank: 1,
+    })
+    expect(zhihuDailyItems[0]?.publishedAt).toBeFalsy()
 
     // 验证微博过滤广告条目
     const weiboAdapter = adapters.find((a) => a.id === 'weibo')!

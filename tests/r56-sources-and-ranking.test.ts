@@ -23,7 +23,7 @@ it('matches every adapter and keeps 3–5 tested default sources per region and 
   const adapters = listRegisteredAdapters()
   const defaultAdapters = adapters.filter((adapter) => !(adapter as { packId?: string }).packId)
   expect(defaultAdapters).toHaveLength(ALL_ADAPTER_CATALOG.length)
-  expect(adapters.length).toBe(ALL_ADAPTER_CATALOG.length + 2)
+  expect(adapters.length).toBe(ALL_ADAPTER_CATALOG.length + 3)
   for (const {id, networkTier, defaultEnabled, defaultCategory, hasFullText} of ALL_ADAPTER_CATALOG) {
     expect(adapters.find(a => a.id === id), id).toMatchObject({id, networkTier, defaultEnabled, defaultCategory, hasFullText})
   }

@@ -11,6 +11,7 @@ import { registerR18ProvenanceIpc } from './r18-provenance-ipc'
 import { registerR19DossierIpc } from './r19-dossier-ipc'
 import { registerR20ExperienceIpc } from './r20-experience-ipc'
 import { registerR21EcosystemIpc } from './r21-ecosystem-ipc'
+import { registerR22DiscussionsIpc } from './r22-discussions-ipc'
 import type { MainIpcContext } from './types'
 
 export function registerAllIpcHandlers(ctx: MainIpcContext): void {
@@ -26,5 +27,6 @@ export function registerAllIpcHandlers(ctx: MainIpcContext): void {
   registerR19DossierIpc(ctx)
   registerR20ExperienceIpc(ctx)
   registerR21EcosystemIpc(ctx)
+  registerR22DiscussionsIpc(ctx)
   registerMcpIpc(ctx)
 }
