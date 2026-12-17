@@ -1,4 +1,5 @@
 import { decodeHtmlEntities } from '../../src/lib/html-entities'
+import { parseItunesDuration, validatePodcastAudio } from './podcast-audio'
 
 export type FeedEntry = {
   id?: string
@@ -8,6 +9,46 @@ export type FeedEntry = {
   url: string
   author?: string
   publishedAt?: string
+  /** R21：经白名单校验的播客音频附件。 */
+  audioUrl?: string
+  audioMime?: string
+  audioDurationSec?: number
+}
+
+function readTagAttr(attrs: string, name: string): string {
+  const match = attrs.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))
+  return decodeHtmlEntities((match?.[1] ?? match?.[2] ?? '').trim())
+}
+
+function extractEntryAudio(block: string): { audioUrl: string; audioMime: string; audioDurationSec: number } | null {
+  const durationSec = parseItunesDuration(rawTagValue(block, 'duration'))
+  const candidates: Array<{ url: string; mime: string }> = []
+  for (const match of block.matchAll(/<enclosure\b([^>]*)>/gi)) {
+    const attrs = match[1] ?? ''
+    candidates.push({ url: readTagAttr(attrs, 'url'), mime: readTagAttr(attrs, 'type') })
+  }
+  for (const match of block.matchAll(/<link\b([^>]*)>/gi)) {
+    const attrs = match[1] ?? ''
+    if (readTagAttr(attrs, 'rel').toLowerCase() === 'enclosure') {
+      candidates.push({ url: readTagAttr(attrs, 'href') || readTagAttr(attrs, 'url'), mime: readTagAttr(attrs, 'type') })
+    }
+  }
+  for (const match of block.matchAll(/<media:content\b([^>]*)>/gi)) {
+    const attrs = match[1] ?? ''
+    const mime = readTagAttr(attrs, 'type')
+    if (readTagAttr(attrs, 'medium').toLowerCase() === 'audio' || mime.toLowerCase().startsWith('audio/') || /\.(mp3|m4a|ogg|opus|wav|aac)(\?|$)/i.test(readTagAttr(attrs, 'url'))) {
+      candidates.push({ url: readTagAttr(attrs, 'url'), mime })
+    }
+  }
+  for (const candidate of candidates) {
+    const validated = validatePodcastAudio({
+      url: candidate.url,
+      mime: candidate.mime,
+      durationSec,
+    })
+    if (validated) return validated
+  }
+  return null
 }
 
 function cleanText(value: string): string {
@@ -66,6 +107,7 @@ export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: nu
     const url = atomLink(block)
     const id = tagValue(block, 'guid') || tagValue(block, 'id') || url
     if (title && (url || id)) {
+      const audio = extractEntryAudio(block)
       entries.push({
         id,
         title,
@@ -75,6 +117,7 @@ export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: nu
         author: tagValue(block, 'creator') || tagValue(block, 'author'),
         publishedAt: tagValue(block, 'pubDate') || tagValue(block, 'published') || tagValue(block, 'updated') ||
           tagValue(block, 'date') || tagValue(block, 'created'),
+        ...(audio ? audio : {}),
       })
       if (entries.length >= maxEntries) break
     }

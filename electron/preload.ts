@@ -4,6 +4,7 @@ import type { FrontPageBridge } from '../src/contracts/front-page'
 import type { ProvenanceBridge } from '../src/contracts/provenance'
 import type { DossierBridge } from '../src/contracts/dossier'
 import type { R20Bridge } from '../src/contracts/r20'
+import type { R21Bridge } from '../src/contracts/r21'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
@@ -94,6 +95,56 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       getStatus: () => ipcRenderer.invoke('r20:tts-status'),
     },
   } satisfies R20Bridge,
+  r21: {
+    feedSync: {
+      listAccounts: () => ipcRenderer.invoke('r21:feed-sync-list-accounts'),
+      saveAccount: (input) => ipcRenderer.invoke('r21:feed-sync-save-account', input),
+      deleteAccount: (id) => ipcRenderer.invoke('r21:feed-sync-delete-account', id),
+      saveSecret: (accountId, payload) => ipcRenderer.invoke('r21:feed-sync-save-secret', accountId, payload),
+      deleteSecret: (accountId) => ipcRenderer.invoke('r21:feed-sync-delete-secret', accountId),
+      syncNow: (id) => ipcRenderer.invoke('r21:feed-sync-sync-now', id),
+    },
+    opml: {
+      importTree: (xml) => ipcRenderer.invoke('r21:opml-import-tree', xml),
+      exportTree: () => ipcRenderer.invoke('r21:opml-export-tree'),
+    },
+    localSync: {
+      getSettings: () => ipcRenderer.invoke('r21:local-sync-get-settings'),
+      saveSettings: (patch) => ipcRenderer.invoke('r21:local-sync-save-settings', patch),
+      savePassphrase: (passphrase) => ipcRenderer.invoke('r21:local-sync-save-passphrase', passphrase),
+      deletePassphrase: () => ipcRenderer.invoke('r21:local-sync-delete-passphrase'),
+      saveWebdavSecret: (secret) => ipcRenderer.invoke('r21:local-sync-save-webdav-secret', secret),
+      syncNow: () => ipcRenderer.invoke('r21:local-sync-sync-now'),
+      listRuns: (limit) => ipcRenderer.invoke('r21:local-sync-list-runs', limit),
+    },
+    audio: {
+      getState: (audioUrl) => ipcRenderer.invoke('r21:audio-get-state', audioUrl),
+      saveState: (state) => ipcRenderer.invoke('r21:audio-save-state', state),
+    },
+    briefing: {
+      getWeeklyReview: (weekKey) => ipcRenderer.invoke('r21:briefing-weekly-get', weekKey),
+      generateWeeklyReview: (weekKey) => ipcRenderer.invoke('r21:briefing-weekly-generate', weekKey),
+      exportBroadsheetHtml: (request) => ipcRenderer.invoke('r21:briefing-export-html', request),
+      exportArticlePdf: (request) => ipcRenderer.invoke('r21:briefing-export-pdf', request),
+      getScheduleSlots: () => ipcRenderer.invoke('r21:briefing-schedule-get'),
+      saveScheduleSlots: (slots) => ipcRenderer.invoke('r21:briefing-schedule-save', slots),
+      saveSmtpSecret: (password) => ipcRenderer.invoke('r21:briefing-smtp-save-secret', password),
+      deleteSmtpSecret: () => ipcRenderer.invoke('r21:briefing-smtp-delete-secret'),
+      sendEmail: (request) => ipcRenderer.invoke('r21:briefing-send-email', request),
+    },
+    stats: {
+      getReadingStats: (days) => ipcRenderer.invoke('r21:stats-reading', days),
+      batchMarkRead: (request) => ipcRenderer.invoke('r21:stats-batch-mark-read', request),
+      batchAddToDossier: (request) => ipcRenderer.invoke('r21:stats-batch-add-dossier', request),
+      batchOfflineCache: (request) => ipcRenderer.invoke('r21:stats-batch-offline', request),
+      disableDeadSources: () => ipcRenderer.invoke('r21:stats-disable-dead-sources'),
+    },
+    diagnostics: {
+      runCheck: () => ipcRenderer.invoke('r21:diagnostics-run'),
+      vacuum: () => ipcRenderer.invoke('r21:diagnostics-vacuum'),
+      rebuildFts: () => ipcRenderer.invoke('r21:diagnostics-rebuild-fts'),
+    },
+  } satisfies R21Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

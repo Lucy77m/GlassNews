@@ -6,6 +6,10 @@ import type {
   FeedSyncProvider,
   FeedSyncSecretPayload,
   FeedSyncSyncResult,
+  OpmlFeedNode,
+  OpmlFolderNode,
+  OpmlParseTreeResult,
+  OpmlTreeNode,
 } from '../../src/contracts/r21'
 import { FEED_SYNC_PROVIDERS } from '../../src/contracts/r21'
 import { toUrlReadKey } from '../../src/lib/read-state-keys'
@@ -420,4 +424,110 @@ export async function syncAllEnabledFeedSyncAccounts(
     }
   }
   return results
+}
+
+/* ------------------------------------------------------------------ */
+/* OPML 2.0 tree ↔ SQLite feed_groups                                  */
+/* ------------------------------------------------------------------ */
+
+function opmlGroupId(parentId: string | null, name: string, index: number): string {
+  return `opml:${hash(`${parentId ?? 'root'}|${name}|${index}`)}`
+}
+
+function insertOpmlNodes(
+  db: DatabaseSync,
+  nodes: OpmlTreeNode[],
+  parentId: string | null,
+  source: string,
+  nowIso: string,
+  counters: { folders: number; feeds: number },
+): void {
+  let index = 0
+  for (const node of nodes) {
+    if (node.kind === 'folder') {
+      const groupId = opmlGroupId(parentId, node.title, index)
+      db.prepare(
+        `INSERT INTO feed_groups (id, name, parent_id, sort_order, source, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, parent_id = excluded.parent_id,
+           sort_order = excluded.sort_order, source = excluded.source, updated_at = excluded.updated_at`,
+      ).run(groupId, node.title.slice(0, 120), parentId, index, source, nowIso, nowIso)
+      counters.folders += 1
+      insertOpmlNodes(db, node.children, groupId, source, nowIso, counters)
+    } else {
+      if (parentId) {
+        db.prepare(
+          `INSERT OR IGNORE INTO feed_group_members (group_id, feed_url, feed_title, created_at)
+           VALUES (?, ?, ?, ?)`,
+        ).run(parentId, node.url, node.title.slice(0, 160), nowIso)
+      }
+      counters.feeds += 1
+    }
+    index += 1
+  }
+}
+
+export function importOpmlTreeToDb(
+  db: DatabaseSync,
+  tree: OpmlParseTreeResult,
+  nowIso: string = new Date().toISOString(),
+): { folders: number; feeds: number } {
+  const counters = { folders: 0, feeds: 0 }
+  insertOpmlNodes(db, [...tree.folders, ...tree.feeds], null, 'opml', nowIso, counters)
+  return counters
+}
+
+export function exportOpmlTreeFromDb(
+  db: DatabaseSync,
+  extraRootFeeds: OpmlFeedNode[] = [],
+): { groups: Array<{ name: string; children: OpmlTreeNode[] }>; feeds: OpmlFeedNode[] } {
+  const groupRows = db
+    .prepare('SELECT id, name, parent_id, sort_order FROM feed_groups ORDER BY sort_order ASC, id ASC')
+    .all() as DbRow[]
+  const memberRows = db
+    .prepare('SELECT group_id, feed_url, feed_title FROM feed_group_members ORDER BY created_at ASC, feed_url ASC')
+    .all() as DbRow[]
+  const membersByGroup = new Map<string, OpmlFeedNode[]>()
+  for (const row of memberRows) {
+    const groupId = String(row.group_id ?? '')
+    if (!groupId) continue
+    const list = membersByGroup.get(groupId) ?? []
+    list.push({
+      kind: 'feed',
+      title: String(row.feed_title || row.feed_url || '').slice(0, 120),
+      url: String(row.feed_url ?? ''),
+    })
+    membersByGroup.set(groupId, list)
+  }
+  const childrenByParent = new Map<string, DbRow[]>()
+  for (const row of groupRows) {
+    const parentId = row.parent_id == null ? '__root__' : String(row.parent_id)
+    const list = childrenByParent.get(parentId) ?? []
+    list.push(row)
+    childrenByParent.set(parentId, list)
+  }
+  const buildNodes = (parentKey: string): OpmlTreeNode[] => {
+    const out: OpmlTreeNode[] = []
+    for (const row of childrenByParent.get(parentKey) ?? []) {
+      const id = String(row.id ?? '')
+      const folder: OpmlFolderNode = {
+        kind: 'folder',
+        title: String(row.name ?? '未命名分组'),
+        children: [...(membersByGroup.get(id) ?? []), ...buildNodes(id)],
+      }
+      out.push(folder)
+    }
+    return out
+  }
+  const rootNodes = buildNodes('__root__')
+  const groups: Array<{ name: string; children: OpmlTreeNode[] }> = []
+  const feeds: OpmlFeedNode[] = []
+  for (const node of rootNodes) {
+    if (node.kind === 'folder') groups.push({ name: node.title, children: node.children })
+    else feeds.push(node)
+  }
+  for (const feed of extraRootFeeds) {
+    if (feed.url && !feeds.some((f) => f.url === feed.url)) feeds.push(feed)
+  }
+  return { groups, feeds }
 }

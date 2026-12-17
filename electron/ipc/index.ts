@@ -10,6 +10,7 @@ import { registerFrontPageIpc } from './front-page-ipc'
 import { registerR18ProvenanceIpc } from './r18-provenance-ipc'
 import { registerR19DossierIpc } from './r19-dossier-ipc'
 import { registerR20ExperienceIpc } from './r20-experience-ipc'
+import { registerR21EcosystemIpc } from './r21-ecosystem-ipc'
 import type { MainIpcContext } from './types'
 
 export function registerAllIpcHandlers(ctx: MainIpcContext): void {
@@ -24,5 +25,6 @@ export function registerAllIpcHandlers(ctx: MainIpcContext): void {
   registerR18ProvenanceIpc(ctx)
   registerR19DossierIpc(ctx)
   registerR20ExperienceIpc(ctx)
+  registerR21EcosystemIpc(ctx)
   registerMcpIpc(ctx)
 }

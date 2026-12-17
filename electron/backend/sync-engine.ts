@@ -19,6 +19,7 @@ import type { CandidateIndex } from './clustering'
 import { listEnabledWebWatchIds, syncWebWatchSource } from './web-watch-engine'
 import { listEnabledSearchWatchIds, syncSearchWatchFeed } from './search-watch-engine'
 import { syncFeedSyncAccount } from './feed-sync-engine'
+import { applySourceAudioColumns, validatePodcastAudio } from './podcast-audio'
 
 const SYNC_CONCURRENCY_LIMIT = 6
 type BatchCandidates = { current?: CandidateIndex }
@@ -187,6 +188,14 @@ async function fetchFeed(
           meta?.sensitivity ?? 0.24,
           candidates,
         )
+        if (entry.audioUrl) {
+          const audio = validatePodcastAudio({
+            url: entry.audioUrl,
+            mime: entry.audioMime,
+            durationSec: entry.audioDurationSec,
+          })
+          if (audio) applySourceAudioColumns(database, result.sourceId, audio)
+        }
         database.prepare('INSERT OR IGNORE INTO feed_sources VALUES (?,?)').run(String(state?.id ?? feedId),result.sourceId)
         database.prepare('INSERT OR REPLACE INTO current_board VALUES (?,?,?)').run(boardKey, result.sourceId, nowIso)
         history.push({ ...result, source, publishedAt: entry.publishedAt })

@@ -1,6 +1,7 @@
 import { showRuleNotification } from './backend/rule-notifications'
 import { BrowserWindow, Notification } from 'electron'
-import { readStoredSettings } from './settings-service'
+import { readStoredSettings, readFeedSyncSecret } from './settings-service'
+import { runScheduleTick } from './schedule-runtime'
 import { listBackendClusters, syncBackendAll } from './backend-service'
 import { cacheArticlesOfflineBatch, DEFAULT_OFFLINE_MEDIA_LIMIT_MB } from './backend/offline-media'
 import { getDailyBriefing } from './backend/briefing'
@@ -81,6 +82,7 @@ interface BackgroundSyncContext {
 
 export function createBackgroundSync(ctx: BackgroundSyncContext) {
   let backgroundSyncTimer: ReturnType<typeof setInterval> | null = null
+  let scheduleSlotTimer: ReturnType<typeof setInterval> | null = null
   let startupPruneTimer: ReturnType<typeof setTimeout> | null = null
   let backgroundSyncInFlight = false
   let disposed = false
@@ -253,7 +255,11 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
     try {
       const rawSettings = readStoredSettings()
       const options = buildSyncAllOptionsFromSettings(rawSettings)
-      const result = await syncBackendAll({ ...options, shouldCancel })
+      const result = await syncBackendAll({
+        ...options,
+        shouldCancel,
+        feedSyncSecretLookup: (accountId) => readFeedSyncSecret(accountId),
+      })
       if (shouldCancel()) return
       ctx.logger?.info('background sync completed', {
         trigger,
@@ -267,6 +273,9 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
         ctx.logger?.warn('post-sync search index rebuild failed', error)
       }
       runPostSyncAlertCheck(rawSettings)
+      void runScheduleTick(new Date()).catch((error) => {
+        ctx.logger?.warn('schedule slot tick failed', error)
+      })
       if (ctx.mainWindow && !ctx.mainWindow.isDestroyed() && !ctx.mainWindow.webContents.isDestroyed()) {
         ctx.mainWindow.webContents.send('backend:background-synced', {
           syncedAt: result.ok ? result.syncedAt : undefined,
@@ -287,8 +296,19 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
       clearInterval(backgroundSyncTimer)
       backgroundSyncTimer = null
     }
+    if (scheduleSlotTimer) {
+      clearInterval(scheduleSlotTimer)
+      scheduleSlotTimer = null
+    }
+    if (disposed || ctx.isQuitting) return
+    scheduleSlotTimer = setInterval(() => {
+      if (workspaceUnavailable()) return
+      void runScheduleTick(new Date()).catch((error) => {
+        ctx.logger?.warn('schedule slot tick failed', error)
+      })
+    }, 60_000)
     const intervalMinutes = readRefreshIntervalMin(rawSettings)
-    if (intervalMinutes <= 0 || disposed || ctx.isQuitting) return
+    if (intervalMinutes <= 0) return
     backgroundSyncTimer = setInterval(() => {
       void triggerBackgroundSync('interval')
     }, intervalMinutes * 60_000)
@@ -305,8 +325,10 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
   function dispose(): void {
     disposed = true
     if (backgroundSyncTimer) clearInterval(backgroundSyncTimer)
+    if (scheduleSlotTimer) clearInterval(scheduleSlotTimer)
     if (startupPruneTimer) clearTimeout(startupPruneTimer)
     backgroundSyncTimer = null
+    scheduleSlotTimer = null
     startupPruneTimer = null
   }
 
