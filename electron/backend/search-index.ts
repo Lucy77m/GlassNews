@@ -6,10 +6,14 @@ import type {
   SearchQueryInput,
   SearchQueryResult,
   SearchScope,
-  SearchTimeRange,
 } from '../../src/contracts/r8'
 import { getDatabase, type DbRow } from './database'
 import { loadTranslationsByTextMap } from '../translation-service'
+import { parseSearchOperators, resolveOperatorCutoff } from './search-operators'
+import { SOURCE_DIRECTORY } from '../../src/contracts/source-directory'
+
+/** 静态目录无发布时间：固定时间戳，避免出现在 since: 时间窗结果中。 */
+const DIRECTORY_INDEXED_AT = '2026-01-01T00:00:00.000Z'
 
 export interface SearchIndexDocInput {
   docId: string
@@ -44,6 +48,12 @@ const ALL_KINDS: SearchDocKind[] = [
   'highlight',
   'github',
   'debate',
+  'dossier',
+  'rumor',
+  'weekly_review',
+  'directory',
+  'comment',
+  'local_doc',
 ]
 
 function parseJsonSafe<T>(raw: unknown, fallback: T): T {
@@ -66,12 +76,6 @@ function tokenizeQuery(raw: string): string[] {
     .map((t) => t.trim())
     .filter(Boolean)
     .slice(0, 8)
-}
-
-function resolveTimeRangeCutoff(timeRange: SearchTimeRange | undefined, now: Date): string | null {
-  if (!timeRange || timeRange === 'all') return null
-  const hours = timeRange === '24h' ? 24 : timeRange === '7d' ? 24 * 7 : 24 * 30
-  return new Date(now.getTime() - hours * 3_600_000).toISOString()
 }
 
 function extractSnippet(text: string, tokens: string[], maxLen = 140): string {
@@ -97,6 +101,24 @@ function extractSnippet(text: string, tokens: string[], maxLen = 140): string {
 
 function escapeLikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, '\\$&')
+}
+
+function collectJsonText(value: unknown, out: string[], budget = 8_000): void {
+  if (out.join('\n').length >= budget) return
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (trimmed) out.push(trimmed.slice(0, 1_000))
+    return
+  }
+  if (Array.isArray(value)) {
+    for (const item of value.slice(0, 60)) collectJsonText(item, out, budget)
+    return
+  }
+  if (value && typeof value === 'object') {
+    for (const item of Object.values(value as Record<string, unknown>)) {
+      collectJsonText(item, out, budget)
+    }
+  }
 }
 
 export function upsertSearchDoc(
@@ -424,6 +446,143 @@ function writeIndex(
       })
     }
 
+    // 5b. R23 extended local sources: dossier / rumor / weekly_review / directory / comment / local_doc
+    try {
+      const dossierRows = db
+        .prepare('SELECT id, title, angle_note, status, target_platform, tags_json, draft_markdown, updated_at FROM topic_dossiers')
+        .all() as DbRow[]
+      for (const row of dossierRows) {
+        const id = String(row.id)
+        const tags = parseJsonSafe<string[]>(row.tags_json, []).join(' ')
+        push({
+          docId: `dossier:${id}`,
+          kind: 'dossier',
+          entityId: id,
+          title: String(row.title ?? ''),
+          body: [String(row.angle_note ?? ''), String(row.draft_markdown ?? '').slice(0, 4000)].filter(Boolean).join('\n'),
+          tags: `${tags} ${String(row.status ?? '')} ${String(row.target_platform ?? '')}`.trim(),
+          publishedAt: String(row.updated_at ?? nowIso),
+          updatedAt: String(row.updated_at ?? nowIso),
+        })
+      }
+    } catch { /* optional table in legacy fixtures */ }
+
+    try {
+      const rumorRows = db
+        .prepare(
+          `SELECT r.topic_id, r.rumor_domain, r.auto_state, r.user_override_state, r.updated_at,
+                  t.headline, t.neutral_summary
+           FROM topic_rumor_state r LEFT JOIN topics t ON t.id = r.topic_id`,
+        )
+        .all() as DbRow[]
+      for (const row of rumorRows) {
+        const topicId = String(row.topic_id)
+        const state = String(row.user_override_state ?? row.auto_state ?? 'none')
+        push({
+          docId: `rumor:${topicId}`,
+          kind: 'rumor',
+          entityId: topicId,
+          title: String(row.headline ?? topicId),
+          body: [state, String(row.rumor_domain ?? ''), String(row.neutral_summary ?? '')].filter(Boolean).join(' '),
+          tags: `rumor 传闻 ${state} ${String(row.rumor_domain ?? '')}`.trim(),
+          publishedAt: String(row.updated_at ?? nowIso),
+          updatedAt: String(row.updated_at ?? nowIso),
+        })
+      }
+    } catch { /* optional table */ }
+
+    try {
+      const weeklyRows = db
+        .prepare('SELECT id, week_key, range_start, range_end, payload_json, generated_at FROM weekly_reviews')
+        .all() as DbRow[]
+      for (const row of weeklyRows) {
+        const id = String(row.id)
+        const weekKey = String(row.week_key ?? '')
+        const textParts: string[] = []
+        collectJsonText(parseJsonSafe<unknown>(row.payload_json, {}), textParts)
+        push({
+          docId: `weekly_review:${id}`,
+          kind: 'weekly_review',
+          entityId: weekKey || id,
+          title: `周报 ${weekKey} (${String(row.range_start ?? '')} ~ ${String(row.range_end ?? '')})`,
+          body: textParts.join('\n').slice(0, 12_000),
+          tags: `weekly_review 周报 weekly ${weekKey}`,
+          publishedAt: String(row.generated_at ?? nowIso),
+          updatedAt: String(row.generated_at ?? nowIso),
+        })
+      }
+    } catch { /* optional table */ }
+
+    try {
+      for (const entry of SOURCE_DIRECTORY) {
+        push({
+          docId: `directory:${entry.id}`,
+          kind: 'directory',
+          entityId: entry.id,
+          title: entry.label,
+          body: entry.description,
+          tags: `${entry.category} ${entry.language} ${entry.networkTier} ${entry.packId ?? ''} ${entry.capabilities.join(' ')}`.trim(),
+          sourceLabel: '精选报刊目录',
+          url: entry.url,
+          updatedAt: DIRECTORY_INDEXED_AT,
+        })
+      }
+    } catch { /* static directory unavailable */ }
+
+    try {
+      const commentRows = db
+        .prepare('SELECT cache_key, scope_kind, target_id, payload_json, fetched_at FROM external_comment_cache')
+        .all() as DbRow[]
+      for (const row of commentRows) {
+        const cacheKey = String(row.cache_key)
+        const payload = parseJsonSafe<{
+          title?: string
+          headline?: string
+          comments?: Array<{ body?: string; author?: string; platformLabel?: string }>
+        }>(row.payload_json, {})
+        const comments = Array.isArray(payload.comments) ? payload.comments : []
+        const body = comments
+          .map((comment) => [comment.author, comment.body].filter(Boolean).join(': '))
+          .join('\n')
+          .slice(0, 8_000)
+        const scopeKind = String(row.scope_kind ?? '')
+        push({
+          docId: `comment:${cacheKey}`,
+          kind: 'comment',
+          entityId: String(row.target_id ?? ''),
+          title: payload.title || payload.headline || `评论 ${String(row.target_id ?? '')}`,
+          body,
+          tags: `comment 评论 ${scopeKind}`,
+          sourceLabel: '外部评论缓存',
+          url: scopeKind === 'article' ? String(row.target_id ?? '') : undefined,
+          publishedAt: String(row.fetched_at ?? nowIso),
+          updatedAt: String(row.fetched_at ?? nowIso),
+        })
+      }
+    } catch { /* optional table */ }
+
+    try {
+      const docRows = db
+        .prepare('SELECT id, doc_url, file_name, format, title, plain_text, created_at, updated_at FROM local_imported_docs')
+        .all() as DbRow[]
+      for (const row of docRows) {
+        const id = String(row.id)
+        push({
+          docId: `local_doc:${id}`,
+          kind: 'local_doc',
+          entityId: id,
+          title: String(row.title ?? row.file_name ?? ''),
+          body: String(row.plain_text ?? ''),
+          tags: `${String(row.format ?? '')} ${String(row.file_name ?? '')} local_doc`.trim(),
+          platform: 'local',
+          sourceLabel: String(row.file_name ?? ''),
+          url: String(row.doc_url ?? ''),
+          publishedAt: String(row.created_at ?? nowIso),
+          updatedAt: String(row.updated_at ?? nowIso),
+        })
+      }
+    } catch { /* optional table */ }
+
     }
     // 6. github_tracked_repos
     try {
@@ -547,6 +706,12 @@ export function getSearchIndexStats(db: DatabaseSync = getDatabase()): SearchInd
     highlight: 0,
     github: 0,
     debate: 0,
+    dossier: 0,
+    rumor: 0,
+    weekly_review: 0,
+    directory: 0,
+    comment: 0,
+    local_doc: 0,
   }
   const rows = db
     .prepare('SELECT kind, COUNT(*) AS cnt FROM search_index_docs GROUP BY kind')
@@ -603,8 +768,11 @@ export function querySearchIndex(
     }
   }
 
-  const tokens = tokenizeQuery(rawQuery)
-  if (tokens.length === 0) {
+  const parsed = parseSearchOperators(rawQuery)
+  const tokens = parsed.tokens
+  const operators = parsed.operators
+  const hasOperators = parsed.operatorCount > 0
+  if (tokens.length === 0 && !hasOperators) {
     return {
       query: rawQuery,
       mode: 'empty',
@@ -616,8 +784,8 @@ export function querySearchIndex(
 
   const kindFilter =
     input.scope && input.scope !== 'all' ? SCOPE_TO_KIND[input.scope] : null
-  const cutoffIso = resolveTimeRangeCutoff(input.timeRange, now)
-  const canUseFts5 = tokens.every((tok) => tok.length >= 3)
+  const cutoffIso = resolveOperatorCutoff(input.timeRange, operators.since, now)
+  const canUseFts5 = tokens.length > 0 && tokens.every((tok) => tok.length >= 3)
 
   const whereClauses: string[] = []
   const filterParams: Array<string | number> = []
@@ -628,6 +796,35 @@ export function querySearchIndex(
   if (cutoffIso) {
     whereClauses.push('COALESCE(d.published_at, d.updated_at) >= ?')
     filterParams.push(cutoffIso)
+  }
+  if (operators.platform) {
+    whereClauses.push("LOWER(COALESCE(d.platform, '')) = ?")
+    filterParams.push(operators.platform)
+  }
+  if (operators.domain) {
+    whereClauses.push("LOWER(COALESCE(d.url, '')) LIKE ? ESCAPE '\\'")
+    filterParams.push(`%://%${escapeLikePattern(operators.domain)}%`)
+  }
+  if (operators.tag) {
+    whereClauses.push("LOWER(COALESCE(d.tags, '')) LIKE ? ESCAPE '\\'")
+    filterParams.push(`%${escapeLikePattern(operators.tag.toLowerCase())}%`)
+  }
+  if (operators.entity) {
+    const pattern = `%${escapeLikePattern(operators.entity.toLowerCase())}%`
+    whereClauses.push(
+      "(LOWER(COALESCE(d.entity_id, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(d.title, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(d.tags, '')) LIKE ? ESCAPE '\\')",
+    )
+    filterParams.push(pattern, pattern, pattern)
+  }
+  if (operators.unread) {
+    whereClauses.push(
+      "NOT EXISTS (SELECT 1 FROM read_items r WHERE r.item_key = ('topic:' || d.entity_id) OR r.item_key = ('url:' || COALESCE(d.url, '')))",
+    )
+  }
+  if (operators.has === 'comment') {
+    whereClauses.push(
+      "(d.kind = 'comment' OR EXISTS (SELECT 1 FROM external_comment_cache c WHERE (d.url IS NOT NULL AND c.target_id = d.url) OR c.target_id = d.entity_id))",
+    )
   }
 
   let rows: DbRow[] = []

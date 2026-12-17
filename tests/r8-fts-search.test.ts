@@ -11,6 +11,7 @@ vi.mock('electron', () => ({
 }))
 
 import { migrateDatabase } from '../electron/backend/database'
+import { SOURCE_DIRECTORY } from '../src/contracts/source-directory'
 import {
   deleteSearchDoc,
   getSearchIndexStats,
@@ -161,7 +162,7 @@ describe('R8 Wave 5: SQLite FTS5 trigram hybrid search', () => {
     const db = createSeededSearchDb()
     const stats = rebuildSearchIndex(db)
 
-    expect(stats.totalDocs).toBe(7)
+    expect(stats.totalDocs).toBe(7 + SOURCE_DIRECTORY.length)
     expect(stats.byKind.topic).toBe(1)
     expect(stats.byKind.source).toBe(1)
     expect(stats.byKind.article).toBe(1)
@@ -169,10 +170,11 @@ describe('R8 Wave 5: SQLite FTS5 trigram hybrid search', () => {
     expect(stats.byKind.highlight).toBe(1)
     expect(stats.byKind.github).toBe(1)
     expect(stats.byKind.debate).toBe(1)
+    expect(stats.byKind.directory).toBe(SOURCE_DIRECTORY.length)
     expect(stats.lastRebuiltAt).toBeTruthy()
 
     const queriedStats = getSearchIndexStats(db)
-    expect(queriedStats.totalDocs).toBe(7)
+    expect(queriedStats.totalDocs).toBe(7 + SOURCE_DIRECTORY.length)
   })
 
   it('uses FTS5 trigram mode for >=3 char Chinese and English queries', () => {
@@ -359,7 +361,9 @@ describe('R8 Wave 5: SQLite FTS5 trigram hybrid search', () => {
       // LIKE wildcard characters (% and _) must be escaped literally
       const pctRes = querySearchIndex({ query: '%' }, db)
       expect(pctRes.mode).toBe('like')
-      expect(pctRes.hits).toHaveLength(0)
+      // R23 精选报刊目录含「99% Invisible」：只应命中含字面 % 的文档，而非全库通配
+      expect(pctRes.hits).toHaveLength(1)
+      expect(pctRes.hits[0]?.title).toContain('%')
 
       const underRes = querySearchIndex({ query: '_' }, db)
       expect(underRes.mode).toBe('like')

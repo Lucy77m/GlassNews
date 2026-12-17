@@ -55,6 +55,7 @@ export function ActiveViewRouter({
   debateRunning,
   debateError,
   syncAllSources,
+  handleSwitchNetworkMode,
   syncSingleAdapter,
   syncFolderFeeds,
   openChannelEntry,
@@ -145,6 +146,7 @@ export function ActiveViewRouter({
   | 'debateRunning'
   | 'debateError'
   | 'syncAllSources'
+  | 'handleSwitchNetworkMode'
   | 'syncSingleAdapter'
   | 'syncFolderFeeds'
   | 'openChannelEntry'
@@ -243,6 +245,7 @@ export function ActiveViewRouter({
                 onSaveSnapshot={handleSaveSnapshot}
                 onToggleSaveArticle={handleToggleSaveArticle}
                 onSyncAll={() => void syncAllSources()}
+                onSwitchNetworkMode={handleSwitchNetworkMode}
                 onOpenChangeLog={(id) => setDrawer({ kind: 'changelog', clusterId: id })}
                 onContrast={(id) => setDrawer({ kind: 'contrast', clusterId: id })}
                 onDebate={openAiDeskDebate}

@@ -13,10 +13,12 @@ import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
 import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
+import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
+import { isPulseViewModeIntent, PULSE_VIEW_MODE_EVENT, PULSE_VIEW_MODE_STORAGE } from '@/lib/pulse-view-intent'
 import { openReaderTabInDeck } from '@/lib/reader-tabs'
 import { GlassButton } from '@/components/liquid-glass'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
-import type { Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
 import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
 import { formatRelativeTimeZh } from '@/lib/format'
@@ -86,6 +88,7 @@ type PulseViewProps = {
   onDebate: (clusterId: string) => void
   onOpenChannels: (platform: Platform, sourceUrl?: string, sourceLabel?: string) => void
   onOpenSourcesSettings: () => void
+  onSwitchNetworkMode?: (mode: NetworkMode) => void
   onCapture: () => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
@@ -131,6 +134,7 @@ export function PulseView({
   onDebate,
   onOpenChannels,
   onOpenSourcesSettings,
+  onSwitchNetworkMode,
   onCapture,
   onOpenTranslationSettings,
   onToast,
@@ -147,6 +151,26 @@ export function PulseView({
   const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up' | 'rumors'>('front')
+  useEffect(() => {
+    const applyMode = (raw: unknown) => {
+      if (isPulseViewModeIntent(raw)) setViewMode(raw)
+    }
+    const onModeEvent = (event: Event) => {
+      applyMode((event as CustomEvent<unknown>).detail)
+      try {
+        sessionStorage.removeItem(PULSE_VIEW_MODE_STORAGE)
+      } catch { /* storage unavailable */ }
+    }
+    window.addEventListener(PULSE_VIEW_MODE_EVENT, onModeEvent)
+    try {
+      const pending = sessionStorage.getItem(PULSE_VIEW_MODE_STORAGE)
+      if (pending) {
+        applyMode(pending)
+        sessionStorage.removeItem(PULSE_VIEW_MODE_STORAGE)
+      }
+    } catch { /* storage unavailable */ }
+    return () => window.removeEventListener(PULSE_VIEW_MODE_EVENT, onModeEvent)
+  }, [])
   const [lifecycleFilter, setLifecycleFilter] = useState<PulseLifecycleFilter>('all')
   const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
@@ -542,6 +566,7 @@ export function PulseView({
           >
             {viewToggle}
             {subfilters}
+            <QuickSetupStrip settings={settings} onSwitchNetworkMode={onSwitchNetworkMode} />
             <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-8">
             {syncing && clusters.length === 0 ? (
               <div className="mx-auto w-full max-w-[680px] space-y-5" aria-busy="true">
@@ -678,6 +703,7 @@ export function PulseView({
         <section aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
           {viewToggle}
           {subfilters}
+          <QuickSetupStrip settings={settings} onSwitchNetworkMode={onSwitchNetworkMode} />
           <div className="px-4 pt-2">
             <CoverageBlindspotStrip topicId={leadCluster.id} compact />
           </div>

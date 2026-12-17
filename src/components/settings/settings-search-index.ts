@@ -1,0 +1,314 @@
+import type { I18nKey } from '@/i18n'
+import { SETTINGS_SECTIONS, type SettingsSectionId } from '@/settings/schema'
+
+export interface SettingsSearchEntry {
+  id: string
+  section: SettingsSectionId
+  /** 可选：目标分节内 `[data-settings-anchor]` 锚点，命中时自动展开折叠分组并滚动高亮。 */
+  anchor?: string
+  titleKey: I18nKey
+  /** 中 / 英 / 日 / 韩 与常见缩写同义词。 */
+  aliases: string
+}
+
+/* i18n-exempt-start: settings search synonyms across zh-CN, en-US, ja-JP and ko-KR */
+const ENTRIES: SettingsSearchEntry[] = [
+  {
+    id: 'appearance-paper',
+    section: 'appearance',
+    titleKey: 'settings.paperInk',
+    aliases: '纸面 墨色 主题 暖炭黑墨 charcoal ink paper theme テーマ 紙面 테마 지면',
+  },
+  {
+    id: 'appearance-typography',
+    section: 'appearance',
+    titleKey: 'settings.fontsAndTypographyScales',
+    aliases: '字体 排版 字号 行距 缩放 font typography scale フォント 글꼴',
+  },
+  {
+    id: 'appearance-language',
+    section: 'appearance',
+    titleKey: 'appearance.language',
+    aliases: '界面语言 中文 英文 日文 韩文 language locale 言語 언어',
+  },
+  {
+    id: 'appearance-sidebar',
+    section: 'appearance',
+    titleKey: 'r23.settingSearch.sidebarFocus',
+    aliases: '侧栏 侧边栏 折叠 右栏 专注模式 focus sidebar サイドバー 집중',
+  },
+  {
+    id: 'reading-defaults',
+    section: 'reading',
+    titleKey: 'r23.settingSearch.readingDefaults',
+    aliases: '默认视图 头版 速览 首页 front page default view 既定 ホーム 첫 면',
+  },
+  {
+    id: 'reading-translation',
+    section: 'reading',
+    titleKey: 'r23.settingSearch.translation',
+    aliases: '翻译 免费直译 双语 目标语言 translate bilingual 翻訳 번역',
+  },
+  {
+    id: 'reading-history',
+    section: 'reading',
+    titleKey: 'r23.settingSearch.historyDeepLink',
+    aliases: '阅读历史 深度链接 glassnews 记录 deeplink history 履歴 기록',
+  },
+  {
+    id: 'reading-typography',
+    section: 'reading',
+    titleKey: 'r23.settingSearch.readerTypography',
+    aliases: '衬线 无衬线 等宽 栏宽 serif mono measure 段組み 글꼴 폭',
+  },
+  {
+    id: 'reading-export',
+    section: 'reading',
+    titleKey: 'settings.defaultExportFormat',
+    aliases: '导出 markdown html pdf 格式 export 書き出し 내보내기',
+  },
+  {
+    id: 'reading-tts',
+    section: 'reading',
+    titleKey: 'r20.tts.title',
+    aliases: 'TTS 听读 语音 朗读 系统语音 edge 在线语音 audio speech 読み上げ 음성',
+  },
+  {
+    id: 'reading-vault-export',
+    section: 'reading',
+    titleKey: 'dossier.siyuanTitle',
+    aliases: '思源 笔记 siyuan 导出 obsidian vault 本机 回环 markdown 知识库',
+  },
+  {
+    id: 'byok-providers',
+    section: 'byok',
+    titleKey: 'r23.settingSearch.byokProviders',
+    aliases: 'API Key 密钥 模型 自备 provider キー 모델',
+  },
+  {
+    id: 'byok-budgets',
+    section: 'byok',
+    titleKey: 'r23.settingSearch.byokBudgets',
+    aliases: 'token 预算 轮次 推演 研判 budget 予算 예산',
+  },
+  {
+    id: 'byok-embedding',
+    section: 'byok',
+    titleKey: 'r23.settingSearch.embedding',
+    aliases: 'embedding 向量 重排 rerank vector 埋め込み 임베딩',
+  },
+  {
+    id: 'byok-comments',
+    section: 'byok',
+    titleKey: 'r23.settingSearch.commentSynthesis',
+    aliases: '评论 观点 提炼 synthesis comments コメント 댓글',
+  },
+  {
+    id: 'automation-rules',
+    section: 'automation',
+    titleKey: 'settings.automationRules',
+    aliases: '规则 自动化 if-then 触发 rules ルール 자동화',
+  },
+  {
+    id: 'automation-webhooks',
+    section: 'automation',
+    titleKey: 'settings.addPushChannel',
+    aliases: 'webhook 推送 渠道 飞书 钉钉 telegram bark ntfy discord slack チャンネル 채널',
+  },
+  {
+    id: 'automation-smtp',
+    section: 'automation',
+    titleKey: 'r21.smtp.title',
+    aliases: 'SMTP 邮件 投递 邮箱 email 465 587 密钥 限流 晨报 周报 メール 메일',
+  },
+  {
+    id: 'agent-mcp',
+    section: 'agent',
+    titleKey: 'settings.agentAndMcpControl',
+    aliases: 'MCP 回环 Agent 令牌 token 服务 智能体 エージェント 에이전트',
+  },
+  {
+    id: 'agent-gates',
+    section: 'agent',
+    titleKey: 'r23.settingSearch.agentGates',
+    aliases: '写操作 门控 权限 allowWrites allowAiExecution 書き込み 권한',
+  },
+  {
+    id: 'agent-clients',
+    section: 'agent',
+    titleKey: 'r23.settingSearch.agentClients',
+    aliases: 'codex cursor openclaw 客户端 配置 client クライアント 클라이언트',
+  },
+  {
+    id: 'sources-network',
+    section: 'sources',
+    titleKey: 'settings.currentNetworkMode',
+    aliases: '网络模式 纯国内直连 全球全源 network global cn-direct ネットワーク 네트워크',
+  },
+  {
+    id: 'sources-packs',
+    section: 'sources',
+    anchor: 'sources-packs',
+    titleKey: 'settings.professionalInformationSourcePackage',
+    aliases: '源包 专业源包 科技 AI 安全 文化 pack パック 팩',
+  },
+  {
+    id: 'sources-directory',
+    section: 'sources',
+    anchor: 'sources-directory',
+    titleKey: 'r23.settingSearch.sourceDirectory',
+    aliases: '报刊 目录 精选 订阅 99 directory outlet ディレクトリ 디렉터리',
+  },
+  {
+    id: 'sources-discovery',
+    section: 'sources',
+    anchor: 'sources-discovery',
+    titleKey: 'r23.settingSearch.feedDiscovery',
+    aliases: '嗅探 发现 feed discovery rss atom 発見 발견',
+  },
+  {
+    id: 'sources-catalog',
+    section: 'sources',
+    anchor: 'sources-platforms',
+    titleKey: 'settings.realTimeSourceCoverageStatistics',
+    aliases: '平台 热榜 适配器 官方 RSS 预设 覆盖 statistics プラットフォーム 플랫폼',
+  },
+  {
+    id: 'sources-custom',
+    section: 'sources',
+    anchor: 'sources-platforms',
+    titleKey: 'settings.customRssSubscriptionList',
+    aliases: '自定义 RSS RSSHub atom 订阅 custom カスタム 사용자 정의',
+  },
+  {
+    id: 'sources-webwatch',
+    section: 'sources',
+    anchor: 'sources-web-watch',
+    titleKey: 'r23.settingSearch.webWatch',
+    aliases: '网页监测 选择器 selector 监测 web watch 監視 웹 감시',
+  },
+  {
+    id: 'sources-searchwatch',
+    section: 'sources',
+    anchor: 'sources-search-watch',
+    titleKey: 'r23.settingSearch.searchWatch',
+    aliases: '主题搜索源 搜索 Tavily Brave Bing Google search 検索 소스 검색',
+  },
+  {
+    id: 'sources-sync',
+    section: 'sources',
+    anchor: 'sources-sync',
+    titleKey: 'settings.importOpml',
+    aliases: 'FreshRSS Miniflux OPML 同步 自托管 RSS sync 同期 동기화',
+  },
+  {
+    id: 'sources-github',
+    section: 'sources',
+    anchor: 'sources-github-pat',
+    titleKey: 'r23.settingSearch.githubPat',
+    aliases: 'GitHub PAT token 令牌 仓库 速率 トークン 깃허브',
+  },
+  {
+    id: 'sources-health',
+    section: 'sources',
+    anchor: 'sources-health',
+    titleKey: 'r23.settingSearch.sourceHealth',
+    aliases: '体检 连通性 死链 重算 信源质量 health probe recluster 検査 검사',
+  },
+  {
+    id: 'sources-keywords',
+    section: 'sources',
+    titleKey: 'r23.settingSearch.keywords',
+    aliases: '屏蔽词 关心词 置顶 关键词 过滤 降权 muted boost フィルター 차단어',
+  },
+  {
+    id: 'shortcuts-capture',
+    section: 'shortcuts',
+    titleKey: 'r23.settingSearch.globalCapture',
+    aliases: '全局剪藏 快捷键 capture shortcut ショートカット 단축키',
+  },
+  {
+    id: 'shortcuts-keymap',
+    section: 'shortcuts',
+    titleKey: 'r23.settingSearch.editorialKeymap',
+    aliases: '键盘 速览流 home gg 阅读快捷键 keymap キーボード 키보드',
+  },
+  {
+    id: 'diagnostics-motion',
+    section: 'diagnostics',
+    titleKey: 'settings.animationStrategy',
+    aliases: '动画 动效 减弱 motion reduced アニメーション 애니메이션',
+  },
+  {
+    id: 'diagnostics-autobackup',
+    section: 'diagnostics',
+    titleKey: 'r23.settingSearch.autoBackup',
+    aliases: '自动备份 定时 滚动 备份 backup auto バックアップ 자동 백업',
+  },
+  {
+    id: 'diagnostics-bundle',
+    section: 'diagnostics',
+    titleKey: 'r23.settingSearch.diagnosticBundle',
+    aliases: '诊断包 日志 脱敏 排障 diagnostics bundle 診断ログ 진단',
+  },
+  {
+    id: 'diagnostics-protocol',
+    section: 'diagnostics',
+    titleKey: 'r23.settingSearch.protocolHandler',
+    aliases: '深度链接 协议 protocol deeplink deep link glassnews 剪藏 bookmarklet ディープリンク 딥 링크',
+  },
+  {
+    id: 'diagnostics-db',
+    section: 'diagnostics',
+    titleKey: 'settings.localDataOccupationAndMaintenance',
+    aliases: '数据库 缓存 清理 空间 sqlite storage データ베이스 정리',
+  },
+  {
+    id: 'diagnostics-fullbackup',
+    section: 'diagnostics',
+    titleKey: 'settings.fullWorkbenchBackupAndRecovery',
+    aliases: '备份 恢复 backup restore バックアップ 복원',
+  },
+]
+/* i18n-exempt-end */
+
+export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = ENTRIES
+
+const SECTION_ORDER: Record<SettingsSectionId, number> = Object.fromEntries(
+  SETTINGS_SECTIONS.map((item, index) => [item.id, index]),
+) as Record<SettingsSectionId, number>
+
+export function searchSettings(
+  query: string,
+  resolveTitle?: (key: I18nKey) => string,
+  entries: readonly SettingsSearchEntry[] = SETTINGS_SEARCH_ENTRIES,
+): SettingsSearchEntry[] {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return []
+  const scored: Array<{ entry: SettingsSearchEntry; score: number }> = []
+  for (const entry of entries) {
+    const title = (resolveTitle?.(entry.titleKey) ?? '').toLowerCase()
+    const meta = `${entry.id} ${entry.section} ${entry.anchor ?? ''}`.toLowerCase()
+    const aliases = entry.aliases.toLowerCase()
+    let score = 0
+    let matchesAll = true
+    for (const token of tokens) {
+      let tokenScore = 0
+      if (title.includes(token)) tokenScore += 4
+      if (meta.includes(token)) tokenScore += 2
+      if (aliases.includes(token)) tokenScore += 1
+      if (tokenScore === 0) {
+        matchesAll = false
+        break
+      }
+      score += tokenScore
+    }
+    if (matchesAll) scored.push({ entry, score })
+  }
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    const sectionDelta = SECTION_ORDER[a.entry.section] - SECTION_ORDER[b.entry.section]
+    return sectionDelta !== 0 ? sectionDelta : a.entry.id.localeCompare(b.entry.id)
+  })
+  return scored.map((item) => item.entry)
+}

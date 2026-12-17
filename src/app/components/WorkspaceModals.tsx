@@ -31,6 +31,8 @@ export function WorkspaceModals({
   rightRailCollapsed,
   focusMode,
   setSettingsOpen,
+  setSettingsSection,
+  openSourcesSettings,
   setSelectedClusterId,
   setDrawer,
   setCommandPaletteOpen,
@@ -85,6 +87,8 @@ export function WorkspaceModals({
   | 'rightRailCollapsed'
   | 'focusMode'
   | 'setSettingsOpen'
+  | 'setSettingsSection'
+  | 'openSourcesSettings'
   | 'setSelectedClusterId'
   | 'setDrawer'
   | 'setCommandPaletteOpen'
@@ -267,6 +271,17 @@ export function WorkspaceModals({
                 if (activeCluster) setExportOpen(true)
               }}
               onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettingsSection={(section) => {
+                if (section === 'sources') openSourcesSettings()
+                else {
+                  setSettingsSection(section)
+                  setSettingsOpen(true)
+                }
+              }}
+              onSelectDossier={() => {
+                setWatchTab('dossiers')
+                navigateView('watchlist')
+              }}
               onOpenHelp={() => setHelpOpen(true)}
               onClose={() => setCommandPaletteOpen(false)}
             />

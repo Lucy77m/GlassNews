@@ -132,6 +132,24 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
         target?.tagName === 'SELECT' ||
         target?.isContentEditable
       if (
+        event.key === '?' &&
+        !inInput &&
+        !settingsOpen &&
+        !hasAnyOverlay &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault()
+        setDrawer(null)
+        setCommandPaletteOpen(false)
+        setQuickCaptureOpen(false)
+        setExportOpen(false)
+        setBriefingOpen(false)
+        setHelpOpen(true)
+        return
+      }
+      if (
         !inInput &&
         !settingsOpen &&
         !hasAnyOverlay &&

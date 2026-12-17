@@ -205,6 +205,12 @@ export type SearchDocKind =
   | 'highlight'
   | 'github'
   | 'debate'
+  | 'dossier'
+  | 'rumor'
+  | 'weekly_review'
+  | 'directory'
+  | 'comment'
+  | 'local_doc'
 
 export type SearchScope =
   | 'all'

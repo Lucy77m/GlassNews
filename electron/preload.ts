@@ -6,6 +6,7 @@ import type { DossierBridge } from '../src/contracts/dossier'
 import type { R20Bridge } from '../src/contracts/r20'
 import type { R21Bridge } from '../src/contracts/r21'
 import type { R22Bridge } from '../src/contracts/r22'
+import type { R23Bridge } from '../src/contracts/r23'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
@@ -157,6 +158,14 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       synthesize: (request) => ipcRenderer.invoke('r22:comments-synthesize', request),
     },
   } satisfies R22Bridge,
+  r23: {
+    savedSearches: {
+      list: () => ipcRenderer.invoke('r23:saved-searches-list'),
+      save: (input) => ipcRenderer.invoke('r23:saved-searches-save', input),
+      remove: (id) => ipcRenderer.invoke('r23:saved-searches-remove', id),
+      setPinned: (id, pinned) => ipcRenderer.invoke('r23:saved-searches-pin', id, pinned),
+    },
+  } satisfies R23Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

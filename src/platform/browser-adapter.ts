@@ -378,6 +378,12 @@ export function createBrowserPlatformAdapter(
             highlight: 0,
             github: 0,
             debate: 0,
+            dossier: 0,
+            rumor: 0,
+            weekly_review: 0,
+            directory: 0,
+            comment: 0,
+            local_doc: 0,
           },
         }
       },
