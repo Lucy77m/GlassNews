@@ -1,13 +1,23 @@
+import type { LocalSyncEntityKind } from '@/contracts/r21'
 import { mergeMobileSettings, type MobileRepository } from './driver'
 import {
   MOBILE_SCHEMA_VERSION,
+  normalizeMobileTombstoneKind,
   type MobileAdapterStateRow,
   type MobileArticleCacheRow,
+  type MobileAudioStateRow,
   type MobileBookmarkRow,
+  type MobileCommentCacheRow,
+  type MobileFeedGroupMemberRow,
+  type MobileFeedGroupRow,
   type MobileFeedRow,
+  type MobileHighlightRow,
+  type MobileLocalSyncRunRow,
   type MobileReadItemRow,
+  type MobileReadingProgressRow,
   type MobileSettings,
   type MobileSourceRow,
+  type MobileSyncPassthroughRow,
   type MobileTombstoneKind,
   type MobileTombstoneRow,
   type MobileTopicRow,
@@ -17,7 +27,7 @@ import {
 } from './schema'
 
 const IDB_NAME = 'glassnews_mobile_v1'
-const IDB_VERSION = 1
+const IDB_VERSION = 2
 
 const STORE_CONFIGS: Array<{ name: string; keyPath: string | string[] }> = [
   { name: 'mobile_schema_meta', keyPath: 'key' },
@@ -33,6 +43,15 @@ const STORE_CONFIGS: Array<{ name: string; keyPath: string | string[] }> = [
   { name: 'mobile_sync_tombstones', keyPath: ['entity_kind', 'entity_id'] },
   { name: 'translation_cache', keyPath: 'cache_key' },
   { name: 'mobile_kv', keyPath: 'key' },
+  // Stage A2 Schema v2 object stores
+  { name: 'article_highlights', keyPath: 'id' },
+  { name: 'reading_progress', keyPath: 'url_hash' },
+  { name: 'audio_playback_state', keyPath: 'audio_url' },
+  { name: 'feed_groups', keyPath: 'id' },
+  { name: 'feed_group_members', keyPath: ['group_id', 'feed_url'] },
+  { name: 'external_comment_cache', keyPath: 'cache_key' },
+  { name: 'sync_passthrough_entities', keyPath: ['entity_kind', 'entity_id'] },
+  { name: 'local_sync_runs', keyPath: 'id' },
 ]
 
 function generateDeviceId(): string {
@@ -92,6 +111,26 @@ export class IndexedDbMobileRepository implements MobileRepository {
   async init(): Promise<void> {
     if (this.db) return
     this.db = await openIdb(this.dbName, IDB_VERSION)
+    // Idempotently migrate legacy 'read_item' tombstones to 'read_state'
+    const allTombstones = await this.getAll<MobileTombstoneRow>('mobile_sync_tombstones')
+    const legacy = allTombstones.filter((t) => t.entity_kind === 'read_item')
+    if (legacy.length > 0) {
+      const existingById = new Map<string, MobileTombstoneRow>()
+      for (const t of allTombstones) {
+        if (t.entity_kind === 'read_state') existingById.set(t.entity_id, t)
+      }
+      const nextRows: MobileTombstoneRow[] = []
+      const deleteKeys: IDBValidKey[] = []
+      for (const row of legacy) {
+        deleteKeys.push(['read_item', row.entity_id])
+        const existing = existingById.get(row.entity_id)
+        if (!existing || row.deleted_at > existing.deleted_at) {
+          nextRows.push({ ...row, entity_kind: 'read_state' })
+        }
+      }
+      if (nextRows.length > 0) await this.putMany('mobile_sync_tombstones', nextRows)
+      await this.deleteKeys('mobile_sync_tombstones', deleteKeys)
+    }
     await this.putOne('mobile_schema_meta', { key: 'schema_version', value: String(MOBILE_SCHEMA_VERSION) })
   }
 
@@ -146,7 +185,17 @@ export class IndexedDbMobileRepository implements MobileRepository {
   }
 
   async upsertSources(rows: MobileSourceRow[]): Promise<void> {
-    await this.putMany('sources', rows)
+    await this.putMany(
+      'sources',
+      rows.map((row) => ({
+        ...row,
+        external_item_id: row.external_item_id ?? null,
+        comment_rss_url: row.comment_rss_url ?? null,
+        audio_url: row.audio_url ?? null,
+        audio_mime: row.audio_mime ?? null,
+        audio_duration_sec: row.audio_duration_sec ?? null,
+      })),
+    )
   }
 
   async listSources(filter?: { platform?: string; limit?: number }): Promise<MobileSourceRow[]> {
@@ -253,6 +302,13 @@ export class IndexedDbMobileRepository implements MobileRepository {
     await this.putOne('read_items', { item_key: itemKey, read_at: readAt })
   }
 
+  async markReadBatch(items: MobileReadItemRow[]): Promise<void> {
+    await this.putMany(
+      'read_items',
+      items.filter((i) => Boolean(i.item_key)),
+    )
+  }
+
   async unmarkRead(itemKey: string): Promise<void> {
     await this.deleteKeys('read_items', [itemKey])
   }
@@ -289,11 +345,15 @@ export class IndexedDbMobileRepository implements MobileRepository {
   }
 
   async recordTombstone(row: MobileTombstoneRow): Promise<void> {
-    await this.putOne('mobile_sync_tombstones', row)
+    const kind = normalizeMobileTombstoneKind(row.entity_kind)
+    await this.putOne('mobile_sync_tombstones', { ...row, entity_kind: kind })
   }
 
   async clearTombstone(entityKind: MobileTombstoneKind, entityId: string): Promise<void> {
-    await this.deleteKeys('mobile_sync_tombstones', [[entityKind, entityId]])
+    const kind = normalizeMobileTombstoneKind(entityKind)
+    const keys: IDBValidKey[] = [[kind, entityId]]
+    if (kind === 'read_state') keys.push(['read_item', entityId])
+    await this.deleteKeys('mobile_sync_tombstones', keys)
   }
 
   async listTombstones(): Promise<MobileTombstoneRow[]> {
@@ -316,6 +376,130 @@ export class IndexedDbMobileRepository implements MobileRepository {
 
   async deleteTranslationCacheByKeys(keys: string[]): Promise<void> {
     await this.deleteKeys('translation_cache', keys)
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Stage A2 Schema v2 Object Stores                                  */
+  /* ---------------------------------------------------------------- */
+
+  async upsertHighlight(row: MobileHighlightRow): Promise<void> {
+    await this.putOne('article_highlights', row)
+  }
+
+  async deleteHighlight(id: string): Promise<void> {
+    await this.deleteKeys('article_highlights', [id])
+  }
+
+  async listHighlights(normalizedUrl?: string): Promise<MobileHighlightRow[]> {
+    let items = await this.getAll<MobileHighlightRow>('article_highlights')
+    if (normalizedUrl) {
+      items = items.filter((h) => h.normalized_url === normalizedUrl)
+    }
+    return items.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  }
+
+  async upsertReadingProgress(row: MobileReadingProgressRow): Promise<void> {
+    await this.putOne('reading_progress', row)
+  }
+
+  async getReadingProgress(urlHash: string): Promise<MobileReadingProgressRow | null> {
+    return this.getOne<MobileReadingProgressRow>('reading_progress', urlHash)
+  }
+
+  async listReadingProgress(): Promise<MobileReadingProgressRow[]> {
+    const items = await this.getAll<MobileReadingProgressRow>('reading_progress')
+    return items.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  }
+
+  async upsertAudioState(row: MobileAudioStateRow): Promise<void> {
+    await this.putOne('audio_playback_state', row)
+  }
+
+  async getAudioState(audioUrl: string): Promise<MobileAudioStateRow | null> {
+    return this.getOne<MobileAudioStateRow>('audio_playback_state', audioUrl)
+  }
+
+  async listAudioStates(): Promise<MobileAudioStateRow[]> {
+    const items = await this.getAll<MobileAudioStateRow>('audio_playback_state')
+    return items.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  }
+
+  async deleteAudioState(audioUrl: string): Promise<void> {
+    await this.deleteKeys('audio_playback_state', [audioUrl])
+  }
+
+  async upsertFeedGroup(row: MobileFeedGroupRow): Promise<void> {
+    await this.putOne('feed_groups', row)
+  }
+
+  async deleteFeedGroup(id: string): Promise<void> {
+    await this.deleteKeys('feed_groups', [id])
+    const members = await this.getAll<MobileFeedGroupMemberRow>('feed_group_members')
+    const orphanKeys = members
+      .filter((m) => m.group_id === id)
+      .map((m) => [m.group_id, m.feed_url] as IDBValidKey)
+    await this.deleteKeys('feed_group_members', orphanKeys)
+  }
+
+  async listFeedGroups(): Promise<MobileFeedGroupRow[]> {
+    const items = await this.getAll<MobileFeedGroupRow>('feed_groups')
+    return items.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+  }
+
+  async upsertFeedGroupMember(row: MobileFeedGroupMemberRow): Promise<void> {
+    await this.putOne('feed_group_members', row)
+  }
+
+  async deleteFeedGroupMember(groupId: string, feedUrl: string): Promise<void> {
+    await this.deleteKeys('feed_group_members', [[groupId, feedUrl]])
+  }
+
+  async listFeedGroupMembers(groupId?: string): Promise<MobileFeedGroupMemberRow[]> {
+    let items = await this.getAll<MobileFeedGroupMemberRow>('feed_group_members')
+    if (groupId) {
+      items = items.filter((m) => m.group_id === groupId)
+    }
+    return items
+  }
+
+  async getExternalCommentCache(cacheKey: string): Promise<MobileCommentCacheRow | null> {
+    return this.getOne<MobileCommentCacheRow>('external_comment_cache', cacheKey)
+  }
+
+  async upsertExternalCommentCache(row: MobileCommentCacheRow): Promise<void> {
+    await this.putOne('external_comment_cache', row)
+  }
+
+  async listExternalCommentCache(): Promise<MobileCommentCacheRow[]> {
+    const items = await this.getAll<MobileCommentCacheRow>('external_comment_cache')
+    return items.sort((a, b) => b.fetched_at.localeCompare(a.fetched_at))
+  }
+
+  async deleteExternalCommentCacheByKeys(keys: string[]): Promise<void> {
+    await this.deleteKeys('external_comment_cache', keys)
+  }
+
+  async upsertSyncPassthroughEntity(row: MobileSyncPassthroughRow): Promise<void> {
+    await this.putOne('sync_passthrough_entities', row)
+  }
+
+  async deleteSyncPassthroughEntity(entityKind: LocalSyncEntityKind, entityId: string): Promise<void> {
+    await this.deleteKeys('sync_passthrough_entities', [[entityKind, entityId]])
+  }
+
+  async listSyncPassthroughEntities(): Promise<MobileSyncPassthroughRow[]> {
+    return this.getAll<MobileSyncPassthroughRow>('sync_passthrough_entities')
+  }
+
+  async upsertLocalSyncRun(row: MobileLocalSyncRunRow): Promise<void> {
+    await this.putOne('local_sync_runs', row)
+  }
+
+  async listLocalSyncRuns(limit = 30): Promise<MobileLocalSyncRunRow[]> {
+    const items = await this.getAll<MobileLocalSyncRunRow>('local_sync_runs')
+    return items
+      .sort((a, b) => b.started_at.localeCompare(a.started_at))
+      .slice(0, Math.max(1, limit))
   }
 
   async getKv(key: string): Promise<string | null> {

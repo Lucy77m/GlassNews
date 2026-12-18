@@ -1,13 +1,42 @@
 import type { PaperThemeId } from '@/styles/palette'
 import type { UiLocale } from '@/i18n'
+import type { LocalSyncEntityKind } from '@/contracts/r21'
 
-export const MOBILE_SCHEMA_VERSION = 1
+export const MOBILE_SCHEMA_VERSION = 2
 
 export type MobileTimeBasis = 'published' | 'source_updated' | 'unknown'
 export type MobileNetworkTier = 'cn-direct' | 'global'
 export type MobileTrackingStatus = 'tracking' | 'archived'
-export type MobileTombstoneKind = 'bookmark' | 'tracking' | 'read_item' | 'feed'
+export type MobileTombstoneKind =
+  | 'bookmark'
+  | 'tracking'
+  | 'read_item'
+  | 'read_state'
+  | 'feed'
+  | 'highlight'
+  | 'audio_state'
+  | 'feed_group'
+  | 'feed_group_member'
+  | 'settings_subset'
+  | 'dossier'
+  | 'dossier_item'
+  | 'dossier_draft'
+  | 'web_watch'
+  | 'search_watch'
+
 export type MobileArticleStatus = 'ready' | 'login_wall' | 'error' | 'offline_missing'
+export type MobileHighlightColor = 'amber' | 'sage' | 'rose'
+export type MobileAudioKind = 'article' | 'podcast'
+export type MobileCommentScopeKind = 'article' | 'topic'
+export type MobileLocalSyncRunStatus = 'running' | 'completed' | 'failed' | 'aborted'
+
+/**
+ * Normalize legacy A1 `'read_item'` tombstone kind to R21 canonical `'read_state'`.
+ */
+export function normalizeMobileTombstoneKind(kind: MobileTombstoneKind | string): MobileTombstoneKind {
+  if (kind === 'read_item') return 'read_state'
+  return kind as MobileTombstoneKind
+}
 
 export interface MobileSettings {
   networkMode: MobileNetworkTier
@@ -20,6 +49,20 @@ export interface MobileSettings {
   defaultTranslationTarget: 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko'
   dismissedGlobalHint: boolean
   followSystemDark: boolean
+  // Stage A2 additions (non-secret preferences only)
+  mutedKeywords: string[]
+  spotlightKeywords: string[]
+  wifiOnlyImages: boolean
+  wifiAutoRefreshOnLaunch: boolean
+  hapticsEnabled: boolean
+  ttsRate: number
+  podcastRate: number
+  webdavEnabled: boolean
+  webdavUrl: string
+  webdavUsername: string
+  webdavRemotePath: string
+  webdavAllowLanSelfHosted: boolean
+  webdavPassphraseProtected: boolean
 }
 
 export const DEFAULT_MOBILE_SETTINGS: MobileSettings = {
@@ -33,6 +76,19 @@ export const DEFAULT_MOBILE_SETTINGS: MobileSettings = {
   defaultTranslationTarget: 'zh-CN',
   dismissedGlobalHint: false,
   followSystemDark: false,
+  mutedKeywords: [],
+  spotlightKeywords: [],
+  wifiOnlyImages: false,
+  wifiAutoRefreshOnLaunch: true,
+  hapticsEnabled: true,
+  ttsRate: 1.0,
+  podcastRate: 1.0,
+  webdavEnabled: false,
+  webdavUrl: '',
+  webdavUsername: '',
+  webdavRemotePath: '/glassnews-sync',
+  webdavAllowLanSelfHosted: false,
+  webdavPassphraseProtected: false,
 }
 
 export interface MobileSourceRow {
@@ -60,6 +116,12 @@ export interface MobileSourceRow {
   source_label: string
   content_hash: string
   raw_payload: string
+  // Stage A2 schema v2 incremental columns (optional for backward compatibility)
+  external_item_id?: string | null
+  comment_rss_url?: string | null
+  audio_url?: string | null
+  audio_mime?: string | null
+  audio_duration_sec?: number | null
 }
 
 export interface MobileTopicRow {
@@ -169,6 +231,93 @@ export interface MobileKvRow {
   updated_at: string
 }
 
+/* ------------------------------------------------------------------ */
+/* Stage A2 Schema v2 Tables                                           */
+/* ------------------------------------------------------------------ */
+
+export interface MobileHighlightRow {
+  id: string
+  article_url: string
+  normalized_url: string
+  article_title: string
+  platform: string
+  source_label: string | null
+  block_index: number
+  start_offset: number
+  end_offset: number
+  quote_text: string
+  prefix_text: string
+  suffix_text: string
+  color: MobileHighlightColor
+  note: string
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileReadingProgressRow {
+  url_hash: string
+  normalized_url: string
+  scroll_ratio: number
+  block_index: number
+  updated_at: string
+}
+
+export interface MobileAudioStateRow {
+  audio_url: string
+  kind: MobileAudioKind
+  title: string
+  position_sec: number
+  duration_sec: number
+  rate: number
+  updated_at: string
+}
+
+export interface MobileFeedGroupRow {
+  id: string
+  name: string
+  parent_id: string | null
+  sort_order: number
+  source: 'opml' | 'sync' | 'manual'
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileFeedGroupMemberRow {
+  group_id: string
+  feed_url: string
+  feed_title: string
+  created_at: string
+}
+
+export interface MobileCommentCacheRow {
+  cache_key: string
+  scope_kind: MobileCommentScopeKind
+  target_id: string
+  payload_json: string
+  comment_count: number
+  fetched_at: string
+  expires_at: string
+}
+
+export interface MobileSyncPassthroughRow {
+  entity_kind: LocalSyncEntityKind
+  entity_id: string
+  updated_at: string
+  device_id: string
+  payload_json: string
+}
+
+export interface MobileLocalSyncRunRow {
+  id: string
+  mode: 'webdav'
+  status: MobileLocalSyncRunStatus
+  started_at: string
+  completed_at: string | null
+  stats_json: string
+  error_message: string | null
+}
+
+/** Schema v1 core tables (13 tables, preserved for A1 gate compatibility). */
 export const MOBILE_SCHEMA_TABLES = [
   'mobile_schema_meta',
   'sources',
@@ -184,6 +333,31 @@ export const MOBILE_SCHEMA_TABLES = [
   'translation_cache',
   'mobile_kv',
 ] as const
+
+/** Schema v2 incremental tables (8 tables). */
+export const MOBILE_SCHEMA_V2_TABLES = [
+  'article_highlights',
+  'reading_progress',
+  'audio_playback_state',
+  'feed_groups',
+  'feed_group_members',
+  'external_comment_cache',
+  'sync_passthrough_entities',
+  'local_sync_runs',
+] as const
+
+export const MOBILE_SCHEMA_ALL_TABLES = [
+  ...MOBILE_SCHEMA_TABLES,
+  ...MOBILE_SCHEMA_V2_TABLES,
+] as const
+
+export const MOBILE_SOURCE_V2_COLUMNS: ReadonlyArray<{ name: string; ddl: string }> = [
+  { name: 'external_item_id', ddl: 'ALTER TABLE sources ADD COLUMN external_item_id TEXT' },
+  { name: 'comment_rss_url', ddl: 'ALTER TABLE sources ADD COLUMN comment_rss_url TEXT' },
+  { name: 'audio_url', ddl: 'ALTER TABLE sources ADD COLUMN audio_url TEXT' },
+  { name: 'audio_mime', ddl: 'ALTER TABLE sources ADD COLUMN audio_mime TEXT' },
+  { name: 'audio_duration_sec', ddl: 'ALTER TABLE sources ADD COLUMN audio_duration_sec INTEGER' },
+]
 
 export const MOBILE_SCHEMA_V1_STATEMENTS: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS mobile_schema_meta (
@@ -322,4 +496,88 @@ export const MOBILE_SCHEMA_V1_STATEMENTS: readonly string[] = [
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+]
+
+export const MOBILE_SCHEMA_V2_STATEMENTS: readonly string[] = [
+  `CREATE TABLE IF NOT EXISTS article_highlights (
+    id TEXT PRIMARY KEY,
+    article_url TEXT NOT NULL,
+    normalized_url TEXT NOT NULL,
+    article_title TEXT NOT NULL DEFAULT '',
+    platform TEXT NOT NULL DEFAULT '',
+    source_label TEXT,
+    block_index INTEGER NOT NULL DEFAULT 0,
+    start_offset INTEGER NOT NULL DEFAULT 0,
+    end_offset INTEGER NOT NULL DEFAULT 0,
+    quote_text TEXT NOT NULL,
+    prefix_text TEXT NOT NULL DEFAULT '',
+    suffix_text TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT 'amber',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_highlights_normalized_url ON article_highlights(normalized_url)`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_highlights_updated_at ON article_highlights(updated_at)`,
+  `CREATE TABLE IF NOT EXISTS reading_progress (
+    url_hash TEXT PRIMARY KEY,
+    normalized_url TEXT NOT NULL,
+    scroll_ratio REAL NOT NULL DEFAULT 0,
+    block_index INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS audio_playback_state (
+    audio_url TEXT PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT 'article',
+    title TEXT NOT NULL DEFAULT '',
+    position_sec REAL NOT NULL DEFAULT 0,
+    duration_sec REAL NOT NULL DEFAULT 0,
+    rate REAL NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS feed_groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    parent_id TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'manual',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS feed_group_members (
+    group_id TEXT NOT NULL,
+    feed_url TEXT NOT NULL,
+    feed_title TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(group_id, feed_url)
+  )`,
+  `CREATE TABLE IF NOT EXISTS external_comment_cache (
+    cache_key TEXT PRIMARY KEY,
+    scope_kind TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    comment_count INTEGER NOT NULL DEFAULT 0,
+    fetched_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_comment_cache_expires_at ON external_comment_cache(expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_comment_cache_fetched_at ON external_comment_cache(fetched_at)`,
+  `CREATE TABLE IF NOT EXISTS sync_passthrough_entities (
+    entity_kind TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    device_id TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    PRIMARY KEY(entity_kind, entity_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS local_sync_runs (
+    id TEXT PRIMARY KEY,
+    mode TEXT NOT NULL DEFAULT 'webdav',
+    status TEXT NOT NULL DEFAULT 'running',
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    stats_json TEXT NOT NULL DEFAULT '{}',
+    error_message TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_local_sync_runs_started_at ON local_sync_runs(started_at)`,
 ]

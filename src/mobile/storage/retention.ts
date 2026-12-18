@@ -2,12 +2,15 @@ import type { MobileRepository } from './driver'
 
 export const DEFAULT_RETENTION_DAYS = 14
 export const MAX_TRANSLATION_CACHE_ENTRIES = 1_000
+export const MAX_EXTERNAL_COMMENT_CACHE_ENTRIES = 500
+export const MOBILE_COMMENT_CACHE_TTL_MS = 15 * 60 * 1000
 
 export interface MobileRetentionReport {
   deletedSources: number
   deletedTopics: number
   deletedArticles: number
   deletedTranslations: number
+  deletedCommentCaches: number
 }
 
 /**
@@ -15,6 +18,8 @@ export interface MobileRetentionReport {
  * - bookmarked articles & their source rows
  * - tracked topics & their linked source rows
  * - articles marked pinned_offline = 1
+ * - articles that have user highlights/annotations
+ * Also prunes expired external_comment_cache entries (15m TTL, LRU <= 500).
  */
 export async function runMobileRetentionCleanup(
   repo: MobileRepository,
@@ -23,16 +28,20 @@ export async function runMobileRetentionCleanup(
 ): Promise<MobileRetentionReport> {
   const safeDays = Math.max(1, Math.floor(retentionDays))
   const cutoffIso = new Date(nowMs - safeDays * 86_400_000).toISOString()
+  const nowIso = new Date(nowMs).toISOString()
 
-  const [bookmarks, trackings, topicLinks, sources, topics, articles, translations] = await Promise.all([
-    repo.listBookmarks(),
-    repo.listTopicTrackings(),
-    repo.listTopicSources(),
-    repo.listSources(),
-    repo.listTopics(),
-    repo.listArticleCache(),
-    repo.listTranslationCache(),
-  ])
+  const [bookmarks, trackings, topicLinks, sources, topics, articles, translations, highlights, commentCaches] =
+    await Promise.all([
+      repo.listBookmarks(),
+      repo.listTopicTrackings(),
+      repo.listTopicSources(),
+      repo.listSources(),
+      repo.listTopics(),
+      repo.listArticleCache(),
+      repo.listTranslationCache(),
+      repo.listHighlights(),
+      repo.listExternalCommentCache(),
+    ])
 
   const protectedUrls = new Set<string>()
   const protectedItemKeys = new Set<string>()
@@ -40,6 +49,10 @@ export async function runMobileRetentionCleanup(
     protectedUrls.add(b.normalized_url)
     protectedUrls.add(b.url)
     protectedItemKeys.add(b.item_key)
+  }
+  for (const h of highlights) {
+    if (h.normalized_url) protectedUrls.add(h.normalized_url)
+    if (h.article_url) protectedUrls.add(h.article_url)
   }
 
   const protectedTopicIds = new Set<string>(trackings.map((t) => t.topic_id))
@@ -87,6 +100,22 @@ export async function runMobileRetentionCleanup(
     }
   }
 
+  const expiredCommentKeys = new Set<string>()
+  const survivingComments = []
+  for (const row of commentCaches) {
+    if (!row.expires_at || row.expires_at <= nowIso) {
+      expiredCommentKeys.add(row.cache_key)
+    } else {
+      survivingComments.push(row)
+    }
+  }
+  if (survivingComments.length > MAX_EXTERNAL_COMMENT_CACHE_ENTRIES) {
+    survivingComments.sort((a, b) => b.fetched_at.localeCompare(a.fetched_at))
+    for (const row of survivingComments.slice(MAX_EXTERNAL_COMMENT_CACHE_ENTRIES)) {
+      expiredCommentKeys.add(row.cache_key)
+    }
+  }
+
   if (expiredSourceIds.length > 0) {
     await repo.deleteSourcesByIds(expiredSourceIds)
   }
@@ -99,11 +128,15 @@ export async function runMobileRetentionCleanup(
   if (expiredTranslationKeys.length > 0) {
     await repo.deleteTranslationCacheByKeys(expiredTranslationKeys)
   }
+  if (expiredCommentKeys.size > 0) {
+    await repo.deleteExternalCommentCacheByKeys(Array.from(expiredCommentKeys))
+  }
 
   return {
     deletedSources: expiredSourceIds.length,
     deletedTopics: expiredTopicIds.length,
     deletedArticles: expiredArticleHashes.length,
     deletedTranslations: expiredTranslationKeys.length,
+    deletedCommentCaches: expiredCommentKeys.size,
   }
 }

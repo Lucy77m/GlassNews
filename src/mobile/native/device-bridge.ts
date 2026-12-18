@@ -1,7 +1,11 @@
 import { Capacitor } from '@capacitor/core'
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
+import { Network, type ConnectionStatus } from '@capacitor/network'
 import { Share } from '@capacitor/share'
+import { SplashScreen } from '@capacitor/splash-screen'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { getPaperTheme, type PaperThemeId } from '@/styles/palette'
 import { safePublicHttpUrl } from '@/core/url-safety'
@@ -59,6 +63,112 @@ export async function syncMobileStatusBar(themeId: PaperThemeId): Promise<void> 
     } catch {
       // Ignore status bar sync failures on unsupported environments
     }
+  }
+}
+
+/**
+ * Hide Android native splash screen cleanly once initial broadsheet shell mounts.
+ */
+export async function hideMobileSplashScreen(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  try {
+    await SplashScreen.hide()
+  } catch {
+    // Ignore when splash screen plugin is not available
+  }
+}
+
+export type MobileHapticKind = 'light' | 'medium' | 'selection' | 'success'
+
+/**
+ * Trigger subtle native haptic feedback when enabled in user preferences.
+ */
+export async function triggerMobileHaptic(
+  kind: MobileHapticKind = 'light',
+  enabled = true,
+): Promise<void> {
+  if (!enabled || !Capacitor.isNativePlatform()) return
+  try {
+    if (kind === 'selection') {
+      await Haptics.selectionChanged()
+    } else if (kind === 'success') {
+      await Haptics.notification({ type: NotificationType.Success })
+    } else if (kind === 'medium') {
+      await Haptics.impact({ style: ImpactStyle.Medium })
+    } else {
+      await Haptics.impact({ style: ImpactStyle.Light })
+    }
+  } catch {
+    // Ignore haptic failures on devices without vibrator
+  }
+}
+
+export interface MobileNetworkInfo {
+  connected: boolean
+  connectionType: 'wifi' | 'cellular' | 'none' | 'unknown'
+  isWifi: boolean
+  isCellular: boolean
+}
+
+function mapConnectionStatus(status: ConnectionStatus): MobileNetworkInfo {
+  const type = status.connectionType === 'wifi' || status.connectionType === 'cellular' || status.connectionType === 'none'
+    ? status.connectionType
+    : 'unknown'
+  return {
+    connected: Boolean(status.connected),
+    connectionType: type,
+    isWifi: status.connected && type === 'wifi',
+    isCellular: status.connected && type === 'cellular',
+  }
+}
+
+export async function getMobileNetworkStatus(): Promise<MobileNetworkInfo> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const status = await Network.getStatus()
+      return mapConnectionStatus(status)
+    } catch {
+      // Fall through to browser detection
+    }
+  }
+  const online = typeof navigator !== 'undefined' ? navigator.onLine !== false : true
+  return {
+    connected: online,
+    connectionType: online ? 'wifi' : 'none',
+    isWifi: online,
+    isCellular: false,
+  }
+}
+
+export function subscribeMobileNetwork(onChange: (info: MobileNetworkInfo) => void): () => void {
+  if (Capacitor.isNativePlatform()) {
+    let disposed = false
+    let removeFn: (() => Promise<void>) | null = null
+    void Network.addListener('networkStatusChange', (status) => {
+      onChange(mapConnectionStatus(status))
+    }).then((handle) => {
+      if (disposed) {
+        void handle.remove()
+      } else {
+        removeFn = () => handle.remove()
+      }
+    })
+    return () => {
+      disposed = true
+      if (removeFn) void removeFn()
+    }
+  }
+
+  if (typeof window === 'undefined') return () => {}
+  const handleOnline = () =>
+    onChange({ connected: true, connectionType: 'wifi', isWifi: true, isCellular: false })
+  const handleOffline = () =>
+    onChange({ connected: false, connectionType: 'none', isWifi: false, isCellular: false })
+  window.addEventListener('online', handleOnline)
+  window.addEventListener('offline', handleOffline)
+  return () => {
+    window.removeEventListener('online', handleOnline)
+    window.removeEventListener('offline', handleOffline)
   }
 }
 
@@ -163,22 +273,75 @@ export interface MobileExportFilePayload {
 
 export type MobileExportOutcome = 'shared' | 'downloaded' | 'copied' | 'failed'
 
+export interface ExportMobileTextFileOptions {
+  /** Override native detection (for unit tests). */
+  isNative?: boolean
+  /** Override Capacitor Filesystem (for unit tests). */
+  filesystem?: Pick<typeof Filesystem, 'writeFile' | 'getUri' | 'deleteFile'>
+  /** Override Capacitor Share (for unit tests). */
+  share?: Pick<typeof Share, 'share'>
+}
+
 const MAX_NATIVE_SHARE_TEXT_BYTES = 512 * 1024
+
+function sanitizeExportFilename(raw: string): string {
+  const base = raw.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '')
+  return base || `glassnews-export-${Date.now()}.txt`
+}
 
 /**
  * Export a text file (OPML / Backup v4 JSON) safely across Android WebView & desktop browsers:
- * - Native Capacitor: prefers Web Share Level 2 file attachment when supported,
- *   then Android Share Sheet text (<= 512 KB to avoid Binder TransactionTooLargeException),
- *   then clipboard fallback. Never relies on `<a download>` which silently fails in Android WebView.
+ * - Native Capacitor (Stage A2 D8): writes a temp file into Cache via @capacitor/filesystem,
+ *   obtains its FileProvider URI via getUri, shares it cleanly via @capacitor/share (bypassing
+ *   the 512 KB Binder IPC limit), and always deletes the temporary cache file in `finally`.
+ * - Fallback on native if Filesystem fails: Web Share Level 2 file attachment, <= 512 KB text share, clipboard.
  * - Web browser: standard Blob `<a download>` with clipboard fallback.
  */
 export async function exportMobileTextFile(
   payload: MobileExportFilePayload,
+  options: ExportMobileTextFileOptions = {},
 ): Promise<MobileExportOutcome> {
   const shareTitle = payload.title ?? payload.filename
+  const native = options.isNative ?? Capacitor.isNativePlatform()
+  const fsApi = options.filesystem ?? Filesystem
+  const shareApi = options.share ?? Share
 
-  if (Capacitor.isNativePlatform()) {
-    // 1. Web Share Level 2 file share (supported on modern Android System WebView)
+  if (native) {
+    // 1. Native Cache temp file + FileProvider URI via @capacitor/filesystem + @capacitor/share
+    const safeName = sanitizeExportFilename(payload.filename)
+    const tempPath = `exports/${Date.now()}-${safeName}`
+    let written = false
+    try {
+      await fsApi.writeFile({
+        path: tempPath,
+        data: payload.content,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+        recursive: true,
+      })
+      written = true
+      const { uri } = await fsApi.getUri({
+        path: tempPath,
+        directory: Directory.Cache,
+      })
+      if (uri) {
+        await shareApi.share({
+          title: shareTitle,
+          url: uri,
+          files: [uri],
+          dialogTitle: shareTitle,
+        })
+        return 'shared'
+      }
+    } catch {
+      // Fall through to Web Share Level 2 / text share / clipboard
+    } finally {
+      if (written) {
+        await fsApi.deleteFile({ path: tempPath, directory: Directory.Cache }).catch(() => {})
+      }
+    }
+
+    // 2. Web Share Level 2 file share (supported on modern Android System WebView)
     if (
       typeof navigator !== 'undefined' &&
       typeof navigator.share === 'function' &&
@@ -196,18 +359,18 @@ export async function exportMobileTextFile(
           return 'shared'
         }
       } catch {
-        // Fall through to Capacitor Share or clipboard
+        // Fall through to Capacitor Share text or clipboard
       }
     }
 
-    // 2. Native Android Share Sheet text (guarded against Binder IPC 1 MB limit)
+    // 3. Native Android Share Sheet text (guarded against Binder IPC 1 MB limit)
     const byteLength =
       typeof TextEncoder !== 'undefined'
         ? new TextEncoder().encode(payload.content).byteLength
         : payload.content.length * 2
     if (byteLength <= MAX_NATIVE_SHARE_TEXT_BYTES) {
       try {
-        await Share.share({
+        await shareApi.share({
           title: shareTitle,
           text: payload.content,
           dialogTitle: shareTitle,
@@ -218,7 +381,7 @@ export async function exportMobileTextFile(
       }
     }
 
-    // 3. Clipboard fallback
+    // 4. Clipboard fallback
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(payload.content)
@@ -259,9 +422,9 @@ export async function exportMobileTextFile(
 }
 
 /**
- * Secure storage abstraction reserved for Stage A2+ (WebDAV / BYOK credentials).
- * Stage A1 strictly forbids writing any credentials to localStorage or plaintext SQLite:
- * this implementation keeps secrets strictly in volatile process memory only.
+ * Legacy A1 volatile memory storage abstraction.
+ * Stage A2 WebDAV & sync passphrase storage uses `createMobileVault()` in `vault-bridge.ts`
+ * (Android Keystore AES-256-GCM with key allowlist, zero localStorage).
  */
 export interface MobileSecureStorage {
   getSecret(key: string): Promise<string | null>

@@ -1,5 +1,7 @@
 import { Capacitor, CapacitorHttp, type HttpOptions, type HttpResponse } from '@capacitor/core'
 import { assertSafePublicUrl, type FetchLike } from '@/core/http-fetch'
+import { assertSafeSelfHostedUrl } from '@/core/url-safety'
+import type { WebdavFetchImpl } from '@/core/webdav-client-pure'
 
 declare global {
   interface Window {
@@ -323,5 +325,112 @@ export async function fetchSafeMobileImage(
     }
   } catch {
     return null
+  }
+}
+
+export interface SelfHostedMobileFetchOptions {
+  /** Explicitly allow https:// RFC1918 LAN self-hosted endpoints (default false). */
+  allowLanSelfHosted?: boolean
+  /** Override native detection (for unit tests). */
+  isNative?: boolean
+  /** Override CapacitorHttp.request (for unit tests). */
+  nativeRequest?: CapacitorHttpRequester
+  /** Override web fetch (for unit tests). */
+  webFetch?: FetchLike
+  /** Hard byte ceiling (default 4 MB). */
+  maxBytes?: number
+  /** Hard timeout ceiling in ms (default 15s). */
+  timeoutMs?: number
+}
+
+const SELF_HOSTED_MAX_BYTES = 4 * 1024 * 1024
+const SELF_HOSTED_TIMEOUT_MS = 15_000
+
+/**
+ * Dedicated self-hosted WebDAV FetchLike for GlassNews Mobile (Stage A2 D3):
+ * - Validates every request URL with `assertSafeSelfHostedUrl({ allowLan: allowLanSelfHosted })`.
+ * - Preserves `Authorization` header (Basic Auth) for WebDAV servers.
+ * - Strictly sets `disableRedirects: true` / `redirect: 'error'` and hard-throws on ANY HTTP 3xx
+ *   response so credentials can never leak across redirected hosts.
+ */
+export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOptions = {}): FetchLike {
+  const allowLan = options.allowLanSelfHosted === true
+  const maxBytes = Math.min(options.maxBytes ?? SELF_HOSTED_MAX_BYTES, SELF_HOSTED_MAX_BYTES)
+  const timeoutMs = Math.min(options.timeoutMs ?? SELF_HOSTED_TIMEOUT_MS, SELF_HOSTED_TIMEOUT_MS)
+  const native = options.isNative ?? Capacitor.isNativePlatform()
+  const requester: CapacitorHttpRequester =
+    options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
+  const webFetch: FetchLike =
+    options.webFetch ?? ((fetchInput, fetchInit) => globalThis.fetch(fetchInput, fetchInit))
+
+  return async (input, init) => {
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    const safeUrl = assertSafeSelfHostedUrl(rawUrl, { allowLan })
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const headers = normalizeHeaders(init?.headers)
+    const body = typeof init?.body === 'string' ? init.body : undefined
+
+    if (native) {
+      if (init?.signal?.aborted) {
+        throw new Error('Request aborted')
+      }
+      const httpOpts: HttpOptions = {
+        url: safeUrl.toString(),
+        method,
+        headers,
+        ...(body !== undefined ? { data: body } : {}),
+        connectTimeout: timeoutMs,
+        readTimeout: timeoutMs,
+        disableRedirects: true,
+        responseType: 'text',
+      }
+      const res = await runWithTimeout(requester(httpOpts), timeoutMs, init?.signal ?? undefined)
+      if (res.status >= 300 && res.status < 400) {
+        throw new Error(`WebDAV 请求拒绝 HTTP ${res.status} 重定向以保护凭据安全`)
+      }
+      return buildResponseFromCapacitor(res, safeUrl.toString(), maxBytes)
+    }
+
+    const res = await runWithTimeout(
+      webFetch(safeUrl.toString(), {
+        method,
+        headers,
+        ...(body !== undefined ? { body } : {}),
+        redirect: 'error',
+        signal: init?.signal,
+      }),
+      timeoutMs,
+      init?.signal ?? undefined,
+    )
+    if (res.status >= 300 && res.status < 400) {
+      throw new Error(`WebDAV 请求拒绝 HTTP ${res.status} 重定向以保护凭据安全`)
+    }
+    const contentLength = Number(res.headers.get('content-length'))
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw new Error(`Response body exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit`)
+    }
+    return res
+  }
+}
+
+/**
+ * Adapter turning `createSelfHostedMobileFetch` into a `WebdavFetchImpl` for `WebdavClient`.
+ */
+export function createMobileWebdavFetchImpl(options: SelfHostedMobileFetchOptions = {}): WebdavFetchImpl {
+  const selfHostedFetch = createSelfHostedMobileFetch(options)
+  return async (url, init) => {
+    const res = await selfHostedFetch(url, {
+      method: init.method,
+      headers: init.headers,
+      ...(init.body !== undefined ? { body: init.body } : {}),
+      redirect: 'error',
+      signal: init.signal,
+    })
+    return {
+      ok: res.ok,
+      status: res.status,
+      text: await res.text(),
+      etag: res.headers.get('etag'),
+    }
   }
 }
