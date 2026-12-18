@@ -294,8 +294,21 @@ async function verifyR6DesktopSteps({
     for (const [title, name] of views) {
       mark('visual matrix ' + name + ' ' + size)
       await open(title)
-      if (name === 'channels' && await overview.isVisible()) await overview.locator('article ol button').first().click()
-      await workspace.waitFor()
+      if (name === 'channels') {
+        // isVisible() is a snapshot. Wait for either actual channels layout before deciding whether to drill in.
+        const deadline = performance.now() + 30000
+        const remaining = () => {
+          const ms = Math.floor(deadline - performance.now())
+          if (ms <= 0) throw new Error('Channels layout did not become ready within the original 30 second budget')
+          return ms
+        }
+        const channelReader = page.getByRole('region', { name: '频道正文阅读区' })
+        await overview.or(channelReader).first().waitFor({ timeout: remaining() })
+        if (await overview.isVisible()) await overview.locator('article ol button').first().click({ timeout: remaining() })
+        await workspace.waitFor({ timeout: remaining() })
+      } else {
+        await workspace.waitFor()
+      }
       if (name === 'github') await expect(rows.first()).toBeVisible()
       if (name === 'channels') {
         await expect(page.getByRole('article',{name:'本地正文阅读器'})).toBeVisible()
@@ -397,8 +410,21 @@ async function verifyR6DesktopSteps({
   await expect(readmeRegion.getByText('回环验收 · 仓库速览', { exact: true })).toBeVisible({ timeout: 15000 })
   pass('手动 AI 速览使用本机回环模型，重载后读取缓存')
 
+  mark('synthetic PAT Settings disclosure')
   await page.getByRole('button', { name: /信源健康状态/ }).click()
-  await page.getByText('GitHub 搜索配额（可选）', { exact: true }).click()
+  // The R23 Sources settings keep folded panels mounted but hidden.
+  const patDeadline = performance.now() + 30000
+  const remainingPatBudget = () => {
+    const milliseconds = Math.ceil(patDeadline - performance.now())
+    if (milliseconds <= 0) throw new Error('GitHub quota disclosure did not open within the original 30 s budget')
+    return milliseconds
+  }
+  const patGroup = page.getByRole('region', { name: '第三方同步与监测源', exact: true })
+  const patGroupToggle = patGroup.getByRole('button', { name: /^第三方同步与监测源/ })
+  if (await patGroupToggle.getAttribute('aria-expanded', { timeout: remainingPatBudget() }) !== 'true') {
+    await patGroupToggle.click({ timeout: remainingPatBudget() })
+  }
+  await patGroup.getByText('GitHub 搜索配额（可选）', { exact: true }).click({ timeout: remainingPatBudget() })
   const pat = page.getByLabel('GitHub PAT', { exact: true })
   await pat.fill('github_pat_local_acceptance_placeholder')
   await page.getByRole('button', { name: '保存 PAT', exact: true }).click()
