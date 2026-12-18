@@ -316,4 +316,6 @@ export const r23 = {
   'r23.palette.action.entityArchive': 'エンティティ30日アーカイブを開く',
   'r23.palette.action.entityArchiveSub': '関連トピック・噂・差異・温度差を集約',
   'r23.pulse.entityArchive': 'エンティティ録',
+  'r23.github.releaseStrip': '追跡リポジトリの新リリース',
+  'r23.github.relatedTopics': '関連するローカル話題',
 }

@@ -129,6 +129,8 @@ export interface BackendDebateInput {
   model: string
   kind: 'openai-compatible' | 'anthropic' | 'ollama'
   maxRounds: 2 | 3
+  /** 默认关闭：显式勾选后才附带已缓存真实公开评论摘要（≤15 条，与模拟推演隔离）。 */
+  includeCachedComments?: boolean
 }
 
 export interface BackendDebateResult {

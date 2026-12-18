@@ -316,4 +316,6 @@ export const r23 = {
   'r23.palette.action.entityArchive': 'Open entity 30-day archive',
   'r23.palette.action.entityArchiveSub': 'Related topics, rumors, differences and cross-lingual gap',
   'r23.pulse.entityArchive': 'Entity archive',
+  'r23.github.releaseStrip': 'New releases in tracked repos',
+  'r23.github.relatedTopics': 'Related local live topics',
 }

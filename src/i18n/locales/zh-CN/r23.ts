@@ -316,4 +316,6 @@ export const r23 = {
   'r23.palette.action.entityArchive': '打开实体 30 天档案',
   'r23.palette.action.entityArchiveSub': '聚合关联议题、传闻、差异与中外温差',
   'r23.pulse.entityArchive': '实体档案',
+  'r23.github.releaseStrip': '追踪仓库新 Release',
+  'r23.github.relatedTopics': '本地相关实时热点',
 } as const

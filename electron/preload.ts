@@ -203,6 +203,10 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       split: (input) => ipcRenderer.invoke('r23:curation-split', input),
       revert: (id) => ipcRenderer.invoke('r23:curation-revert', id),
     },
+    github: {
+      releaseHighlights: () => ipcRenderer.invoke('r23:github-release-highlights'),
+      relatedTopics: (key) => ipcRenderer.invoke('r23:github-related-topics', key),
+    },
   } satisfies R23Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,

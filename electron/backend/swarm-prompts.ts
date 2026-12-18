@@ -1,6 +1,7 @@
 import type { TopicCluster } from '../../src/contracts/glassnews'
 import type { SwarmCohortSnapshot } from '../../src/contracts/glassnews'
 import type { SwarmDepth, SwarmSeed } from '../../src/contracts/swarm'
+import { buildEvidenceGuardrails, type PromptGuardrailOptions } from './prompt-guardrails'
 
 const SOURCE_LIMIT: Record<SwarmDepth, number> = { quick: 8, standard: 10, deep: 12 }
 
@@ -73,6 +74,7 @@ export function buildSwarmSeedPrompt(input: {
   debateSeed?: { coreDivergences: string[]; triggerSignals: string[] }
   activeVariables: string[]
   notes: string[]
+  guardrails?: PromptGuardrailOptions
 }): string {
   const { cluster, depth, debateSeed, activeVariables, notes } = input
   const bilingual = hasBilingualStances(cluster)
@@ -118,6 +120,7 @@ export function buildSwarmSeedPrompt(input: {
     '',
     debateBlock,
     conditionBlock ? `## 本次推演的额外条件\n${conditionBlock}\n` : '',
+    buildEvidenceGuardrails(input.guardrails ?? {}),
     `## 议题\n${cluster.headline}`,
     cluster.neutralSummary,
     '## 立场摘要',

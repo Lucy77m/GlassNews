@@ -37,6 +37,10 @@ import {
 import { getDeepLinkRuntime, getDefaultDeepLinkStatus } from '../deep-link-service'
 import { buildEntityProfile } from '../backend/entity-profile'
 import {
+  listRelatedTopicsForRepo,
+  listTrackedReleaseHighlights,
+} from '../backend/github-topic-links'
+import {
   listTopicCurationOverrides,
   mergeTopics,
   revertTopicCuration,
@@ -292,4 +296,10 @@ export function registerR23ExperienceIpc(ctx: MainIpcContext): void {
     }
     return result
   })
+
+  ipcMain.handle('r23:github-release-highlights', () => listTrackedReleaseHighlights(getDatabase()))
+
+  ipcMain.handle('r23:github-related-topics', (_event, key: unknown) =>
+    listRelatedTopicsForRepo(bounded(key, 160), getDatabase()),
+  )
 }

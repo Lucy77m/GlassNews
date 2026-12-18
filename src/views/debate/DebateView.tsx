@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { AnalysisUnavailable } from '@/components/common/AnalysisUnavailable'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 
 type DebateViewProps = {
   clusters: TopicCluster[]
@@ -236,6 +237,9 @@ function DebateContent({
           <div ref={mainScrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-8">
             <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[840px]')}>
               <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
+              <div className="mb-2 flex justify-end">
+                <AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />
+              </div>
               {needsModelSetup && onOpenModelSettings && (
                 <p className="gn-meta mb-2 text-[var(--ink-muted)]">
                   <button type="button" className="text-[var(--accent)] hover:underline" onClick={onOpenModelSettings}>{t('aiDesk.configureModel')}</button>

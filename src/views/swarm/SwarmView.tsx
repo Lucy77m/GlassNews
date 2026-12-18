@@ -14,6 +14,7 @@ import { SwarmKpiStrip } from './SwarmKpiStrip'
 import { SwarmRail } from './SwarmRail'
 import { SwarmTimelineBar } from './SwarmTimelineBar'
 import { SwarmActionStrip, useSwarmViewControls } from './SwarmActionStrip'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { useI18n } from '@/i18n/useI18n'
 
 type SwarmViewProps = {
@@ -69,6 +70,7 @@ export function SwarmView({
   })
 
   const header = (
+    <div>
     <SwarmActionStrip
       clusters={clusters}
       cluster={cluster}
@@ -83,6 +85,10 @@ export function SwarmView({
       onApplySuggestedModel={onApplySuggestedModel}
       onOpenModelSettings={onOpenModelSettings}
     />
+    <div className="flex justify-end px-4 pb-1">
+      <AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />
+    </div>
+    </div>
   )
 
   if (!doc || timeline.length === 0) {

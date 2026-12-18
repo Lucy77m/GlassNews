@@ -311,7 +311,8 @@ export function ActiveViewRouter({
             {view === 'github' && (
               <GitHubView language={githubLanguage} topic={githubTopic}
                 collapsed={rightRailCollapsed} suppressed={webViewSuppressed}
-                settings={settings} onSources={openSourcesSettings} />
+                settings={settings} onSources={openSourcesSettings}
+                onSelectTopic={(id) => { setSelectedClusterId(id); navigateView('realtime') }} />
             )}
             {view === 'watchlist' && (
               <WatchlistView

@@ -252,13 +252,31 @@ export interface EntityProfileResult {
 /* ------------------------------------------------------------------ */
 /* Diagnostics summary (R23)                                           */
 /* ------------------------------------------------------------------ */
-
 export interface DbDiagnosticsR23Summary {
   readingHistory: number
   savedSearches: number
   topicCurationOverrides: number
   activeTopicCurationOverrides: number
   localImportedDocs: number
+}
+
+/* ------------------------------------------------------------------ */
+/* GitHub tracked-repo release highlights & related local topics       */
+/* ------------------------------------------------------------------ */
+
+export interface GitHubReleaseHighlight {
+  key: string
+  fullName: string
+  tag: string
+  url?: string
+  publishedAt?: string
+}
+
+export interface RepoRelatedTopic {
+  topicId: string
+  headline: string
+  heatIndex: number
+  category?: string
 }
 
 /* ------------------------------------------------------------------ */
@@ -338,5 +356,9 @@ export interface R23Bridge {
     merge: (input: MergeTopicsInput) => Promise<TopicCurationResult>
     split: (input: SplitTopicSourceInput) => Promise<TopicCurationResult>
     revert: (id: string) => Promise<TopicCurationResult>
+  }
+  github: {
+    releaseHighlights: () => Promise<GitHubReleaseHighlight[]>
+    relatedTopics: (key: string) => Promise<RepoRelatedTopic[]>
   }
 }

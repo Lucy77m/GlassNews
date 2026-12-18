@@ -8,6 +8,68 @@ import { getBackendFetch } from './net-client'
 import { buildDebateProviderPayload, classifyProviderError, extractProviderText, readProviderErrorDetail } from './provider'
 import { hash, db } from './source-utils'
 import { getBackendTopicDetail } from './topic-store'
+import type { PromptGuardrailOptions } from './prompt-guardrails'
+
+/**
+ * 从本地库汇总研判证据护栏：待证/已辟谣传闻计数，以及（显式勾选时）已缓存真实公开评论摘要。
+ * 全部只读、绝不外发未脱敏内容；cachedComments 默认不附带。
+ */
+function readDebateGuardrails(clusterId: string, includeCachedComments: boolean): PromptGuardrailOptions {
+  const database = db()
+  let unverifiedCount = 0
+  let debunkedCount = 0
+  try {
+    const row = database.prepare(
+      `SELECT
+         SUM(CASE WHEN COALESCE(user_override_state, auto_state) = 'unverified' THEN 1 ELSE 0 END) AS u,
+         SUM(CASE WHEN COALESCE(user_override_state, auto_state) = 'debunked' THEN 1 ELSE 0 END) AS d
+       FROM topic_rumor_state WHERE topic_id = ?`,
+    ).get(clusterId) as DbRow | undefined
+    unverifiedCount = Number(row?.u ?? 0) || 0
+    debunkedCount = Number(row?.d ?? 0) || 0
+  } catch {
+    // 无传闻表时按 0 处理
+  }
+  const guardrails: PromptGuardrailOptions = { unverifiedCount, debunkedCount }
+  if (includeCachedComments) {
+    try {
+      const rows = database
+        .prepare('SELECT payload_json FROM external_comment_cache ORDER BY fetched_at DESC LIMIT 8')
+        .all() as DbRow[]
+      const digest: Array<{ author?: string; body?: string; likeCount?: number }> = []
+      for (const row of rows) {
+        let payload: unknown
+        try {
+          payload = JSON.parse(String(row.payload_json ?? '{}'))
+        } catch {
+          continue
+        }
+        const list = Array.isArray(payload)
+          ? payload
+          : (payload && typeof payload === 'object' && Array.isArray((payload as { comments?: unknown }).comments))
+            ? (payload as { comments: unknown[] }).comments
+            : []
+        for (const item of list) {
+          if (!item || typeof item !== 'object') continue
+          const comment = item as Record<string, unknown>
+          const body = typeof comment.body === 'string' ? comment.body : ''
+          if (!body.trim()) continue
+          digest.push({
+            ...(typeof comment.author === 'string' ? { author: comment.author } : {}),
+            body,
+            ...(Number.isFinite(Number(comment.likeCount)) ? { likeCount: Number(comment.likeCount) } : {}),
+          })
+          if (digest.length >= 15) break
+        }
+        if (digest.length >= 15) break
+      }
+      if (digest.length > 0) guardrails.cachedComments = digest
+    } catch {
+      // 无评论缓存表时跳过
+    }
+  }
+  return guardrails
+}
 
 function debateRunFromRow(row: DbRow): BackendDebateRun {
   return {
@@ -90,7 +152,12 @@ async function executeDebate(input: BackendDebateInput): Promise<BackendDebateRe
     )
   }
 
-  const request = buildDebateProviderPayload(input, detail.cluster, secret ?? undefined)
+  const request = buildDebateProviderPayload(
+    input,
+    detail.cluster,
+    secret ?? undefined,
+    readDebateGuardrails(input.clusterId, input.includeCachedComments === true),
+  )
   const timeoutMs = input.kind === 'ollama' ? 120_000 : 90_000
   const send = (body: Record<string, unknown>) =>
     getBackendFetch(request.endpoint)(request.endpoint, {

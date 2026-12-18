@@ -1,6 +1,7 @@
 import type { BackendDebateInput, BackendDebateResult } from '../../src/contracts/backend'
 import type { TopicCluster } from '../../src/contracts/glassnews'
 import { getBackendFetch } from './net-client'
+import { buildEvidenceGuardrails, type PromptGuardrailOptions } from './prompt-guardrails'
 
 export type DebateProviderPayload = {
   endpoint: string
@@ -28,7 +29,7 @@ const INPUT_SCHEMA = `{
   ]
 }`
 
-export function buildDebatePrompt(cluster: TopicCluster, maxRounds: number): string {
+export function buildDebatePrompt(cluster: TopicCluster, maxRounds: number, guardrails?: PromptGuardrailOptions): string {
   const sources = cluster.sources
     .map((source) => `[${source.id}] ${source.title}\n${source.excerpt}\n${source.url}`)
     .join('\n\n')
@@ -50,6 +51,7 @@ export function buildDebatePrompt(cluster: TopicCluster, maxRounds: number): str
     '- citedSourceIds 必须填原始信源 ID 字符串本身（例如 "src-1"），不要加方括号、不要加引号外的修饰、不要编造议题之外的新 ID。',
     '- consensus / coreDivergences 为字符串数组。',
     '',
+    buildEvidenceGuardrails(guardrails ?? {}),
     `## 议题\n${cluster.headline}`,
     cluster.neutralSummary,
     '## 信源',
@@ -86,8 +88,9 @@ export function buildDebateProviderPayload(
   input: BackendDebateInput,
   cluster: TopicCluster,
   secret?: string,
+  guardrails?: PromptGuardrailOptions,
 ): DebateProviderPayload {
-  return buildStructuredProviderPayload(input, buildDebatePrompt(cluster, input.maxRounds), secret)
+  return buildStructuredProviderPayload(input, buildDebatePrompt(cluster, input.maxRounds, guardrails), secret)
 }
 
 export function buildStructuredProviderPayload(

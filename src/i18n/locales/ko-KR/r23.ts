@@ -316,4 +316,6 @@ export const r23 = {
   'r23.palette.action.entityArchive': '엔터티 30일 아카이브 열기',
   'r23.palette.action.entityArchiveSub': '관련 토픽·소문·차이·온도차 집계',
   'r23.pulse.entityArchive': '엔터티 아카이브',
+  'r23.github.releaseStrip': '추적 저장소 새 릴리스',
+  'r23.github.relatedTopics': '관련 로컬 실시간 토픽',
 }

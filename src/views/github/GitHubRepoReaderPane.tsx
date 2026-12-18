@@ -19,6 +19,9 @@ import type { DesktopSettingsV1 } from '@/settings/schema'
 import { githubRequest, useGitHubData } from './github-data'
 import { GitHubNativePage } from './GitHubNativePage'
 import { useI18n } from '@/i18n/useI18n'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
+import { getR23Bridge } from '@/platform/r23-bridge'
+import type { RepoRelatedTopic } from '@/contracts/r23'
 
 const stats = new Intl.NumberFormat('zh-CN')
 const README_CACHE_SCOPE = 'github-readme'
@@ -29,6 +32,38 @@ type ReaderProps = {
   settings: DesktopSettingsV1
   suppressed: boolean
   onTrack: (track: GitHubTrack | null, name: string) => void
+  onSelectTopic?: (topicId: string) => void
+}
+
+/** Zero-AI 匹配的本地相关实时热点（在仓库阅读器底部展示，可跳转）。 */
+function RepoRelatedTopics({ repoName, onSelectTopic }: { repoName: string; onSelectTopic?: (topicId: string) => void }) {
+  const { t } = useI18n()
+  const [topics, setTopics] = useState<RepoRelatedTopic[]>([])
+  useEffect(() => {
+    const bridge = getR23Bridge()
+    if (!bridge?.github?.relatedTopics) return
+    let active = true
+    bridge.github.relatedTopics(repoName).then((list) => {
+      if (active) setTopics(Array.isArray(list) ? list : [])
+    }).catch(() => { if (active) setTopics([]) })
+    return () => { active = false }
+  }, [repoName])
+  if (topics.length === 0) return null
+  return (
+    <section aria-label={t('r23.github.relatedTopics')} data-repo-related-topics className="mt-6 border-t border-[var(--rule)] pt-4">
+      <h2 className="gn-caption mb-2 font-semibold text-[var(--ink)]">{t('r23.github.relatedTopics')}</h2>
+      <ul className="flex flex-wrap gap-1.5">
+        {topics.map((topic) => (
+          <li key={topic.topicId}>
+            <button type="button" className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-left text-[var(--accent)] hover:underline"
+              onClick={() => onSelectTopic?.(topic.topicId)}>
+              {topic.headline}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 function articleBlockKey(block: ArticleBlock): string {
@@ -124,7 +159,7 @@ function TrackNotes({ track, disabled, onSave }: {
   )
 }
 
-export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrack }: ReaderProps) {
+export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrack, onSelectTopic }: ReaderProps) {
   const { t } = useI18n()
   
   const [tab, setTab] = useState<Tab>('readme')
@@ -266,6 +301,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
             onClick={() => switchTab('web')}>{t('reader.webMode')}</button>}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          <AddToDossierButton itemKind="note" entityId={repo.name} title={repo.name} url={githubRepoUrl(repo.name)} compact />
           {tab === 'readme' && tocItems.length > 0 && (
             <button
               type="button"
@@ -398,6 +434,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
             </section>
           )}
         </div>}
+      {tab !== 'web' && <RepoRelatedTopics repoName={repo.name} onSelectTopic={onSelectTopic} />}
       {tab !== 'web' && <ScrollToTopButton scrollRef={scrollRef} showProgressRing resetKey={repo.name + ':' + tab} />}
 
       {lightboxIndex >= 0 && (
