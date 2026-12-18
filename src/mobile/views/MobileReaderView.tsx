@@ -1,6 +1,8 @@
-import { ChevronLeft, ChevronRight, FolderPlus, Languages, List, Search, Sparkles, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FolderPlus, Languages, List, ListMusic, Search, Sparkles, X } from 'lucide-react'
 import type { MobileNetworkInfo } from '@/mobile/native/device-bridge'
 import { openOriginalUrl } from '@/mobile/native/device-bridge'
+import { resolveEffectiveMobilePaperTheme } from '@/mobile/bootstrap-platform'
+import { enqueueMobileArticleInQueue } from '@/mobile/engine'
 import { useMobileReaderController } from '@/mobile/hooks/useMobileReaderController'
 import { MobileCommentsPanel } from './MobileCommentsPanel'
 import { MobileReaderBlocks } from './MobileReaderBlocks'
@@ -71,6 +73,19 @@ export function MobileReaderView(props: MobileReaderViewProps) {
   })
   const isBookmarked = bookmarks.some((b) => b.normalized_url === c.normUrl)
   const article = c.article
+
+  const handleEnqueue = async () => {
+    if (!repo) return
+    const res = await enqueueMobileArticleInQueue(repo, {
+      articleUrl: url,
+      title: article?.title || title,
+    })
+    props.onShowToast(
+      res.ok
+        ? t('mobile.a4.audioQueue.enqueueDone')
+        : (res.error ?? t('mobile.a4.audioQueue.enqueueFail')),
+    )
+  }
 
   return (
     <article className="space-y-4" aria-label={t('mobile.reader.title')} data-testid="mobile-reader">
@@ -149,6 +164,16 @@ export function MobileReaderView(props: MobileReaderViewProps) {
         >
           <FolderPlus className="h-3.5 w-3.5" />
           <span>{t('mobile.a3.reader.addDossier')}</span>
+        </button>
+        <button
+          type="button"
+          disabled={!article || article.status !== 'ready'}
+          onClick={() => void handleEnqueue()}
+          className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
+          data-testid="reader-enqueue-btn"
+        >
+          <ListMusic className="h-3.5 w-3.5" />
+          <span>{t('mobile.a4.audioQueue.enqueue')}</span>
         </button>
         <div className="ml-auto flex items-center gap-1">
           <button
@@ -243,6 +268,7 @@ export function MobileReaderView(props: MobileReaderViewProps) {
           isCellular={networkInfo.isCellular}
           readerFontFamily={settings.readerFontFamily}
           readerLineHeight={settings.readerLineHeight}
+          paperTheme={resolveEffectiveMobilePaperTheme(settings)}
           findQuery={c.findQuery}
           activeMatchIndex={c.findActive}
           t={t}

@@ -145,6 +145,17 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => fixtureServer.close(() => resolve()))
 })
 
+async function dismissOnboardingIfShown(page: Page): Promise<void> {
+  const skip = page.getByTestId('onboarding-skip')
+  try {
+    await skip.waitFor({ state: 'visible', timeout: 4000 })
+    await skip.click()
+    await expect(page.getByTestId('mobile-onboarding-modal')).toHaveCount(0)
+  } catch {
+    // First-run onboarding is not shown when the library already completed it.
+  }
+}
+
 async function assertCleanA2Layout(page: Page) {
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -181,6 +192,7 @@ test('Stage A2 E2E: Settings A2 cards -> RSS sync -> keyword filter & spotlight 
   }, fixtureBaseUrl)
 
   await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await dismissOnboardingIfShown(page)
   await expect(page.getByTestId('mobile-tab-hot')).toBeVisible()
   await assertCleanA2Layout(page)
 

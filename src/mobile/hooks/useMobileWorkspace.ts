@@ -341,6 +341,12 @@ export function useMobileWorkspace() {
         await unmarkItemRead(repoRef.current, itemKey)
         await reloadSnapshot()
       },
+      markRead: async (src: MobileSourceRow) => {
+        if (!repoRef.current) return
+        void triggerMobileHaptic('light', settings.hapticsEnabled)
+        await markItemRead(repoRef.current, src.normalized_url)
+        await reloadSnapshot()
+      },
       markAllRead: async (items: MobileSourceRow[]) => {
         if (!repoRef.current) return
         const repo = repoRef.current

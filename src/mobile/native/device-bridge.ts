@@ -46,6 +46,9 @@ export async function syncMobileStatusBar(themeId: PaperThemeId): Promise<void> 
   const bg = theme.palette.canvas
 
   if (typeof document !== 'undefined') {
+    const root = document.documentElement
+    root.style.colorScheme = theme.isDark ? 'dark' : 'light'
+    root.dataset.systemBarTone = theme.isDark ? 'light-content' : 'dark-content'
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if (!meta) {
       meta = document.createElement('meta')
@@ -53,6 +56,13 @@ export async function syncMobileStatusBar(themeId: PaperThemeId): Promise<void> 
       document.head.appendChild(meta)
     }
     meta.content = bg
+    let schemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
+    if (!schemeMeta) {
+      schemeMeta = document.createElement('meta')
+      schemeMeta.name = 'color-scheme'
+      document.head.appendChild(schemeMeta)
+    }
+    schemeMeta.content = theme.isDark ? 'dark' : 'light'
   }
 
   if (Capacitor.isNativePlatform()) {

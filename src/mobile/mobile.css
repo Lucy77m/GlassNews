@@ -245,4 +245,116 @@
   .gn-mobile-tabbar {
     transition: transform 180ms ease, opacity 180ms ease;
   }
+
+  .gn-mobile-header {
+    flex-shrink: 0;
+  }
+
+  /* Stage A4 W5 — phone route push keeps the tab root mounted but CSS-hidden */
+  .gn-adaptive-phone-root[data-hidden='true'] {
+    display: none;
+  }
+
+  /* Stage A4 W5 — edge-guarded horizontal swipe rows + 3s undo bar */
+  .gn-swipe-row {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--r-md, 10px);
+    touch-action: pan-y;
+  }
+
+  .gn-swipe-row-track {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    background-color: var(--canvas);
+  }
+
+  .gn-swipe-row-hint {
+    padding: 0 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .gn-swipe-row-content {
+    position: relative;
+    z-index: 1;
+    will-change: transform;
+  }
+
+  .gn-mobile-undo-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(128px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100vw - 32px);
+    border-radius: 9999px;
+    border: 1px solid var(--rule-strong);
+    background-color: var(--ink);
+    color: var(--canvas);
+    padding: 6px 10px 6px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  }
+
+  /* Stage A4 W5 — pinch-zoom lightbox stage */
+  .gn-pinch-stage {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .gn-pinch-image {
+    will-change: transform;
+  }
+
+  /* Stage A4 W5 — tablet panes scroll independently, never the document */
+  @media (min-width: 768px) {
+    .gn-mobile-shell {
+      height: 100dvh;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .gn-mobile-main,
+    .gn-mobile-main-with-audio {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      padding-bottom: 0;
+    }
+
+    .gn-adaptive-grid {
+      flex: 1;
+      min-height: 0;
+      height: auto;
+      width: 100%;
+      align-items: stretch;
+      overflow: hidden;
+    }
+
+    .gn-adaptive-list,
+    .gn-adaptive-detail {
+      height: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: calc(108px + env(safe-area-inset-bottom));
+    }
+
+    .gn-adaptive-detail-inner {
+      padding-bottom: 16px;
+    }
+  }
 }

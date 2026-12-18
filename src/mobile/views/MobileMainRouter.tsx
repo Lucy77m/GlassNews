@@ -15,6 +15,8 @@ import { MobileCopilotView } from './MobileCopilotView'
 import { MobileDossierView } from './MobileDossierView'
 import { MobileBriefingView } from './MobileBriefingView'
 import { MobileSearchView } from './MobileSearchView'
+import { MobileSmartChannelsView } from './MobileSmartChannelsView'
+import { MobileRulesView } from './MobileRulesView'
 
 type WorkspaceState = ReturnType<typeof useMobileWorkspace>
 type AudioControllerState = ReturnType<typeof useMobileAudio>
@@ -230,6 +232,28 @@ export function MobileMainRouter({
     )
   }
 
+  if (activeRoute?.kind === 'smart-channels') {
+    return (
+      <MobileSmartChannelsView
+        repo={ws.repo}
+        t={ws.t}
+        onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
+        onShowToast={ws.showToast}
+      />
+    )
+  }
+
+  if (activeRoute?.kind === 'rules') {
+    return (
+      <MobileRulesView
+        repo={ws.repo}
+        t={ws.t}
+        onShowToast={ws.showToast}
+        onReloadSnapshot={ws.reloadSnapshot}
+      />
+    )
+  }
+
   if (activeTab === 'hot') {
     return (
       <MobileHotTab
@@ -257,6 +281,8 @@ export function MobileMainRouter({
           })
         }
         onToggleBookmark={(src, tid) => void ws.actions.toggleSourceBookmark(src, tid)}
+        onMarkRead={ws.actions.markRead}
+        onUnmarkRead={ws.actions.unmarkRead}
         onMarkReadByScope={(scope) => void ws.actions.markReadByScope(scope)}
         onRunOfflinePack={(items) => void ws.actions.runOfflinePack(items)}
       />
@@ -273,6 +299,8 @@ export function MobileMainRouter({
         t={ws.t}
         onOpenChannel={(channelId, title) => onPushRoute({ kind: 'channel', channelId, title })}
         onOpenDirectory={() => onPushRoute({ kind: 'directory' })}
+        onOpenSmartChannels={() => onPushRoute({ kind: 'smart-channels' })}
+        onOpenRules={() => onPushRoute({ kind: 'rules' })}
         onToggleSourcePack={onTogglePack}
         onAddCustomRss={ws.actions.upsertFeed}
         onDeleteCustomRss={ws.actions.deleteFeed}
@@ -325,6 +353,7 @@ export function MobileMainRouter({
       t={ws.t}
       onUpdateSettings={ws.updateSettings}
       onOpenDiagnostics={() => onPushRoute({ kind: 'diagnostics' })}
+      onOpenRules={() => onPushRoute({ kind: 'rules' })}
       onReloadSnapshot={ws.reloadSnapshot}
       onShowToast={ws.showToast}
     />

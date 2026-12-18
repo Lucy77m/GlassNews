@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   MobileAudioController,
+  startMobileAudioQueue,
+  type MobileAudioQueuePlaybackOptions,
   type MobileAudioStateSnapshot,
   type StartPodcastInput,
   type StartTtsInput,
@@ -66,6 +68,24 @@ export function useMobileAudio(repo: MobileRepository | null) {
     await controllerRef.current?.stop()
   }, [])
 
+  const startQueue = useCallback(
+    async (options?: MobileAudioQueuePlaybackOptions) => {
+      if (!repo || !controllerRef.current) {
+        return { ok: false, error: 'Audio queue is unavailable' }
+      }
+      return startMobileAudioQueue(repo, controllerRef.current, options)
+    },
+    [repo],
+  )
+
+  const setSleepTimer = useCallback((minutes: number) => {
+    controllerRef.current?.setSleepTimer(minutes)
+  }, [])
+
+  const cancelSleepTimer = useCallback(() => {
+    controllerRef.current?.cancelSleepTimer()
+  }, [])
+
   return useMemo(
     () => ({
       state,
@@ -76,7 +96,22 @@ export function useMobileAudio(repo: MobileRepository | null) {
       seekRelative,
       stepParagraph,
       stop,
+      startQueue,
+      setSleepTimer,
+      cancelSleepTimer,
     }),
-    [state, startTts, startPodcast, togglePlayPause, setRate, seekRelative, stepParagraph, stop],
+    [
+      state,
+      startTts,
+      startPodcast,
+      togglePlayPause,
+      setRate,
+      seekRelative,
+      stepParagraph,
+      stop,
+      startQueue,
+      setSleepTimer,
+      cancelSleepTimer,
+    ],
   )
 }

@@ -153,6 +153,17 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => fixtureServer.close(() => resolve()))
 })
 
+async function dismissOnboardingIfShown(page: Page): Promise<void> {
+  const skip = page.getByTestId('onboarding-skip')
+  try {
+    await skip.waitFor({ state: 'visible', timeout: 4000 })
+    await skip.click()
+    await expect(page.getByTestId('mobile-onboarding-modal')).toHaveCount(0)
+  } catch {
+    // First-run onboarding is not shown when the library already completed it.
+  }
+}
+
 async function assertCleanMobileLayout(page: Page) {
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -206,6 +217,7 @@ for (const vp of VIEWPORTS) {
     }, fixtureBaseUrl)
 
     await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await dismissOnboardingIfShown(page)
     await expect(page.getByTestId('mobile-tab-hot')).toBeVisible()
     await assertCleanMobileLayout(page)
 
@@ -256,6 +268,7 @@ test('full mobile A1 reading loop: empty state -> directory -> custom RSS -> syn
 
   // 1. Fresh honest empty state (zero mock news)
   await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await dismissOnboardingIfShown(page)
   await expect(page.getByTestId('mobile-tab-hot')).toBeVisible()
   await assertCleanMobileLayout(page)
   await expect(page.locator('main')).not.toContainText(FIXTURE_ARTICLE_TITLE)
@@ -289,7 +302,7 @@ test('full mobile A1 reading loop: empty state -> directory -> custom RSS -> syn
   // 5. Open topic detail -> open full-screen clean Reader
   await page.locator('main').getByText(FIXTURE_ARTICLE_TITLE).first().click()
   await expect(page.locator('header h1')).toContainText('议题详情')
-  await page.locator('main button', { hasText: FIXTURE_ARTICLE_TITLE }).first().click()
+  await page.locator('main button:visible', { hasText: FIXTURE_ARTICLE_TITLE }).first().click()
 
   const reader = page.getByTestId('mobile-reader')
   await expect(reader).toBeVisible()

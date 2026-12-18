@@ -26,22 +26,39 @@ export interface MobileAdaptiveShellProps {
 }
 
 /**
- * Stage A3 D6 — tablet / foldable adaptive shell.
- * < 768px keeps the single-column 4-Tab phone layout; ≥ 768px switches to the
- * broadsheet two-pane layout: 35% list + 65% detail with a 1px vertical rule and
- * a `max-w-[740px]` reading column. Zero WebGL glass hosts anywhere.
+ * Stage A4 W5 — adaptive shell.
+ * - Phone < 768px: pushing a route keeps the tab root mounted (CSS-hidden, never unmounted)
+ *   so category/sort/unread filters survive the back gesture; the root scroll map restores scroll.
+ * - Tablet / foldable >= 768px: broadsheet 35% / 65% two-pane layout where both panes scroll
+ *   independently (`overflow-y: auto` in mobile.css). Zero WebGL glass hosts anywhere.
  */
 export function MobileAdaptiveShell({ list, detail, placeholder }: MobileAdaptiveShellProps) {
   const isWide = useIsWide()
   if (!isWide) {
-    return <>{detail ?? list}</>
+    return (
+      <>
+        <div
+          className="gn-adaptive-phone-root"
+          data-testid="mobile-tab-root"
+          data-hidden={detail ? 'true' : 'false'}
+          aria-hidden={detail ? true : undefined}
+        >
+          {list}
+        </div>
+        {detail ? (
+          <div className="gn-adaptive-phone-detail" data-testid="mobile-route-detail">
+            {detail}
+          </div>
+        ) : null}
+      </>
+    )
   }
   return (
     <div className="gn-adaptive-grid" data-testid="mobile-adaptive-wide">
-      <aside className="gn-adaptive-list" aria-label="list">
+      <aside className="gn-adaptive-list" aria-label="list" data-testid="adaptive-list-pane">
         {list}
       </aside>
-      <section className="gn-adaptive-detail" aria-label="detail">
+      <section className="gn-adaptive-detail" aria-label="detail" data-testid="adaptive-detail-pane">
         <div className="gn-adaptive-detail-inner">{detail ?? placeholder}</div>
       </section>
     </div>

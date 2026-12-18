@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { createBrowserPlatformAdapter, setPlatformAdapter } from '@/platform'
 import { getPaperPalette, getPaperTheme, type PaperThemeId } from '@/styles/palette'
 import { htmlLangForLocale } from '@/i18n'
+import { setRuntimeLocale } from '@/i18n/runtime'
 import { syncMobileStatusBar } from '@/mobile/native/device-bridge'
 import type { MobileSettings } from '@/mobile/storage'
 
@@ -35,6 +36,36 @@ export function resolveEffectiveMobilePaperTheme(settings: MobileSettings): Pape
   return settings.paperTheme
 }
 
+function ensureDocumentMeta(name: string): HTMLMetaElement | null {
+  if (typeof document === 'undefined') return null
+  let meta = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.name = name
+    document.head.appendChild(meta)
+  }
+  return meta
+}
+
+/**
+ * Dynamically synchronize `<meta name="theme-color">`, `color-scheme`, the root paper dataset
+ * and the native StatusBar / NavBar icon contrast (light icons on dark paper, dark on light).
+ */
+export function syncMobileSystemChrome(themeId: PaperThemeId): void {
+  if (typeof document === 'undefined') return
+  const theme = getPaperTheme(themeId)
+  const palette = getPaperPalette(themeId)
+  const root = document.documentElement
+  root.style.colorScheme = theme.isDark ? 'dark' : 'light'
+  root.dataset.themeScheme = theme.isDark ? 'dark' : 'light'
+  root.dataset.systemBarTone = theme.isDark ? 'light-content' : 'dark-content'
+  const themeMeta = ensureDocumentMeta('theme-color')
+  if (themeMeta) themeMeta.content = palette.canvas
+  const schemeMeta = ensureDocumentMeta('color-scheme')
+  if (schemeMeta) schemeMeta.content = theme.isDark ? 'dark' : 'light'
+  void syncMobileStatusBar(theme.id)
+}
+
 export function applyMobileAppearanceToDocument(settings: MobileSettings): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
@@ -42,6 +73,7 @@ export function applyMobileAppearanceToDocument(settings: MobileSettings): void 
   const theme = getPaperTheme(effectiveThemeId)
   const palette = getPaperPalette(effectiveThemeId)
 
+  setRuntimeLocale(settings.locale)
   root.dataset.paper = theme.id
   root.lang = htmlLangForLocale(settings.locale)
   root.classList.toggle('dark', theme.isDark)
@@ -53,7 +85,7 @@ export function applyMobileAppearanceToDocument(settings: MobileSettings): void 
   root.style.setProperty('--rule', palette.rule)
   root.style.setProperty('--rule-strong', palette.ruleStrong)
 
-  void syncMobileStatusBar(theme.id)
+  syncMobileSystemChrome(effectiveThemeId)
 }
 
 /**

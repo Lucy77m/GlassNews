@@ -22,6 +22,7 @@ import type {
 } from '@/mobile/storage'
 import { MobileHotFrontPage } from './MobileHotFrontPage'
 import { SpotlightText } from './SpotlightText'
+import { SwipeableMobileRow } from './SwipeableMobileRow'
 import { formatHonestMobileTime, type MobileTranslateFn } from './time-format'
 
 export type MobileHotCategory =
@@ -59,6 +60,8 @@ interface MobileHotTabProps {
   onOpenRumorDesk: () => void
   onToggleHideRumors: () => void
   onToggleBookmark: (source: MobileSourceRow, topicId?: string | null) => void
+  onMarkRead?: (source: MobileSourceRow) => void | Promise<void>
+  onUnmarkRead?: (itemKey: string) => void | Promise<void>
   onMarkReadByScope: (scope: 'older-24h' | 'all') => void
   onRunOfflinePack: (items: ReadMobileArticleInput[]) => void
 }
@@ -95,6 +98,8 @@ export function MobileHotTab({
   onOpenRumorDesk,
   onToggleHideRumors,
   onToggleBookmark,
+  onMarkRead,
+  onUnmarkRead,
   onMarkReadByScope,
   onRunOfflinePack,
 }: MobileHotTabProps) {
@@ -578,8 +583,23 @@ export function MobileHotTab({
               const isRead = lead ? readKeys.has(lead.normalized_url) : false
               const isBookmarked = lead ? bookmarkedUrls.has(lead.normalized_url) : false
               return (
-                <article
+                <SwipeableMobileRow
                   key={topic.id}
+                  enabled={settings.swipeGesturesEnabled && Boolean(lead)}
+                  t={t}
+                  onSwipeLeft={lead && !isRead ? () => onMarkRead?.(lead) : undefined}
+                  leftMessage={t('mobile.a4.swipe.markRead')}
+                  onUndoLeft={lead ? () => onUnmarkRead?.(lead.normalized_url) : undefined}
+                  onSwipeRight={lead ? () => onToggleBookmark(lead, topic.id) : undefined}
+                  rightMessage={
+                    isBookmarked
+                      ? t('mobile.a4.swipe.unbookmark')
+                      : t('mobile.a4.swipe.bookmark')
+                  }
+                  onUndoRight={lead ? () => onToggleBookmark(lead, topic.id) : undefined}
+                  testId="hot-swipeable-row"
+                >
+                <article
                   className={cn('gn-mobile-card p-3.5', isRead && 'opacity-70')}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -625,6 +645,7 @@ export function MobileHotTab({
                     ) : null}
                   </div>
                 </article>
+                </SwipeableMobileRow>
               )
             })}
           </div>

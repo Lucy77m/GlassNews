@@ -9,6 +9,8 @@ import type {
   MobileRepository,
   MobileSettings,
 } from '@/mobile/storage'
+import { MobileA4PrefsCard } from './MobileA4PrefsCard'
+import { MobileBackgroundSyncCard } from './MobileBackgroundSyncCard'
 import { MobileByokCard } from './MobileByokCard'
 import { MobileKeywordsCard } from './MobileKeywordsCard'
 import { MobileReadingAudioCard } from './MobileReadingAudioCard'
@@ -43,6 +45,7 @@ interface MobileSettingsTabProps {
   t: MobileTranslateFn
   onUpdateSettings: (patch: Partial<MobileSettings>) => Promise<void>
   onOpenDiagnostics: () => void
+  onOpenRules: () => void
   onReloadSnapshot: () => Promise<void>
   onShowToast: (msg: string) => void
 }
@@ -57,6 +60,7 @@ export function MobileSettingsTab({
   t,
   onUpdateSettings,
   onOpenDiagnostics,
+  onOpenRules,
   onReloadSnapshot,
   onShowToast,
 }: MobileSettingsTabProps) {
@@ -202,6 +206,25 @@ export function MobileSettingsTab({
       </div>
 
       <MobileReadingAudioCard settings={settings} t={t} onUpdateSettings={onUpdateSettings} />
+
+      <MobileBackgroundSyncCard
+        repo={repo}
+        settings={settings}
+        t={t}
+        onUpdateSettings={onUpdateSettings}
+        onOpenRules={onOpenRules}
+        onReloadSnapshot={onReloadSnapshot}
+        onShowToast={onShowToast}
+      />
+
+      <MobileA4PrefsCard
+        repo={repo}
+        settings={settings}
+        t={t}
+        onUpdateSettings={onUpdateSettings}
+        onReloadSnapshot={onReloadSnapshot}
+        onShowToast={onShowToast}
+      />
 
       <MobileKeywordsCard settings={settings} t={t} onUpdateSettings={onUpdateSettings} />
 

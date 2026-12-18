@@ -2,6 +2,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Headphones,
+  ListMusic,
   Pause,
   Play,
   RotateCcw,
@@ -30,6 +31,7 @@ interface MobileAudioMiniBarProps {
   onSetRate: (rate: number) => void
   onStop: () => void
   onOpenArticle?: (url: string, title: string) => void
+  onOpenQueue?: () => void
 }
 
 export function MobileAudioMiniBar({
@@ -41,6 +43,7 @@ export function MobileAudioMiniBar({
   onSetRate,
   onStop,
   onOpenArticle,
+  onOpenQueue,
 }: MobileAudioMiniBarProps) {
   if (audio.mode === 'idle') return null
 
@@ -143,6 +146,18 @@ export function MobileAudioMiniBar({
             <ChevronRight className="h-4 w-4" />
           </button>
         )}
+
+        {onOpenQueue ? (
+          <button
+            type="button"
+            onClick={onOpenQueue}
+            className="gn-mobile-touch inline-flex items-center justify-center rounded-full px-2 text-[var(--ink)]"
+            aria-label={t('mobile.a4.audioQueue.open')}
+            data-testid="mobile-audio-queue-open"
+          >
+            <ListMusic className="h-4 w-4" />
+          </button>
+        ) : null}
 
         <button
           type="button"

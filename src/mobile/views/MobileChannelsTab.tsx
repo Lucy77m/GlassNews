@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BookOpen, ChevronRight, Plus, Rss, Trash2 } from 'lucide-react'
+import { BookOpen, ChevronRight, Plus, Rss, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import {
   DEFAULT_CN_RSS_PRESETS,
   DEFAULT_GLOBAL_RSS_PRESETS,
@@ -29,6 +29,8 @@ interface MobileChannelsTabProps {
   t: MobileTranslateFn
   onOpenChannel: (channelId: string, title: string) => void
   onOpenDirectory: () => void
+  onOpenSmartChannels: () => void
+  onOpenRules: () => void
   onToggleSourcePack: (packId: string, requiresGlobal: boolean) => void
   onAddCustomRss: (feed: MobileFeedRow) => Promise<void>
   onDeleteCustomRss: (feedId: string) => Promise<void>
@@ -44,6 +46,8 @@ export function MobileChannelsTab({
   t,
   onOpenChannel,
   onOpenDirectory,
+  onOpenSmartChannels,
+  onOpenRules,
   onToggleSourcePack,
   onAddCustomRss,
   onDeleteCustomRss,
@@ -122,6 +126,37 @@ export function MobileChannelsTab({
 
   return (
     <section className="space-y-5" aria-label={t('mobile.nav.channels')}>
+      <div className="grid grid-cols-2 gap-2" data-testid="channels-a4-entries">
+        <button
+          type="button"
+          onClick={onOpenSmartChannels}
+          className="gn-mobile-touch flex flex-col items-start gap-1 rounded-xl border border-[var(--rule)] bg-[var(--sheet)] p-3 text-left"
+          data-testid="mobile-open-smart-channels"
+        >
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+            <Sparkles className="h-4 w-4 shrink-0" />
+            <span>{t('mobile.a4.smartChannels.title')}</span>
+          </span>
+          <span className="text-xs leading-relaxed text-[var(--muted)]">
+            {t('mobile.a4.smartChannels.desc')}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenRules}
+          className="gn-mobile-touch flex flex-col items-start gap-1 rounded-xl border border-[var(--rule)] bg-[var(--sheet)] p-3 text-left"
+          data-testid="mobile-open-rules"
+        >
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+            <SlidersHorizontal className="h-4 w-4 shrink-0" />
+            <span>{t('mobile.a4.rules.title')}</span>
+          </span>
+          <span className="text-xs leading-relaxed text-[var(--muted)]">
+            {t('mobile.a4.rules.desc')}
+          </span>
+        </button>
+      </div>
+
       <MobileEcosystemCard
         repo={repo}
         t={t}

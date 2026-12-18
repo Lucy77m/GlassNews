@@ -1,10 +1,12 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Copy, FolderPlus, Highlighter, Image as ImageIcon, Sparkles, Trash2, Volume2, X } from 'lucide-react'
+import { Copy, FolderPlus, Highlighter, Image as ImageIcon, Sparkles, Trash2, Volume2 } from 'lucide-react'
 import type { ArticleBlock } from '@/contracts/backend'
 import { assertSafePublicUrl, sha256Hex } from '@/core'
 import { cn } from '@/lib/utils'
 import { fetchSafeMobileImage } from '@/mobile/native/http-bridge'
 import type { MobileHighlightColor, MobileHighlightRow } from '@/mobile/storage'
+import type { PaperThemeId } from '@/styles/palette'
+import { MobilePinchLightbox } from './MobilePinchLightbox'
 import type { MobileTranslateFn } from './time-format'
 
 export type TranslationDisplayMode = 'original' | 'bilingual' | 'translated'
@@ -94,6 +96,7 @@ interface MobileReaderBlocksProps {
   isCellular?: boolean
   readerFontFamily?: 'serif' | 'sans'
   readerLineHeight?: number
+  paperTheme?: PaperThemeId
   findQuery?: string
   activeMatchIndex?: number
   t: MobileTranslateFn
@@ -352,6 +355,7 @@ export function MobileReaderBlocks({
   isCellular = false,
   readerFontFamily = 'serif',
   readerLineHeight = 1.7,
+  paperTheme = 'studio-white',
   findQuery = '',
   activeMatchIndex = -1,
   t,
@@ -555,28 +559,13 @@ export function MobileReaderBlocks({
       </div>
 
       {lightbox ? (
-        <dialog
-          open
-          className="gn-mobile-lightbox m-0 h-screen w-screen max-h-none max-w-none border-0"
-          aria-label={lightbox.alt || t('mobile.reader.title')}
-          data-testid="reader-image-lightbox"
-        >
-          <button
-            type="button"
-            onClick={() => setLightbox(null)}
-            className="gn-mobile-touch fixed right-4 top-4 inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-3.5 text-xs font-medium text-[var(--ink)]"
-            aria-label={t('mobile.a2.reader.closeLightbox')}
-          >
-            <X className="h-4 w-4" />
-            <span>{t('mobile.a2.reader.closeLightbox')}</span>
-          </button>
-          <img
-            src={lightbox.src}
-            alt={lightbox.alt}
-            referrerPolicy="no-referrer"
-            className="max-h-[85vh] max-w-full rounded-lg object-contain"
-          />
-        </dialog>
+        <MobilePinchLightbox
+          src={lightbox.src}
+          alt={lightbox.alt}
+          paperTheme={paperTheme}
+          t={t}
+          onClose={() => setLightbox(null)}
+        />
       ) : null}
     </>
   )

@@ -8,8 +8,9 @@ import { useMobileShortcuts } from './hooks/useMobileShortcuts'
 import { useMobileSharedTarget } from './hooks/useMobileSharedTarget'
 import { useMobileWidgetTopic } from './hooks/useMobileWidgetTopic'
 import { useMobileWorkspace } from './hooks/useMobileWorkspace'
-import { MobileAudioMiniBar } from './views/MobileAudioMiniBar'
+import { MobileAudioDock } from './views/MobileAudioDock'
 import { MobileAdaptiveShell } from './views/MobileAdaptiveShell'
+import { MobileOnboardingModal } from './views/MobileOnboardingModal'
 import { viewScrollKey } from './views/view-scroll-key'
 import { MobileMainRouter } from './views/MobileMainRouter'
 import { MobileAppHeader } from './views/MobileAppHeader'
@@ -27,6 +28,8 @@ export type MobileStackRoute =
   | { kind: 'dossier'; dossierId: string }
   | { kind: 'briefing' }
   | { kind: 'search' }
+  | { kind: 'smart-channels' }
+  | { kind: 'rules' }
 
 export default function MobileApp() {
   const ws = useMobileWorkspace()
@@ -197,6 +200,10 @@ export default function MobileApp() {
         return ws.t('mobile.a3.briefing.title')
       case 'search':
         return ws.t('mobile.a3.search.title')
+      case 'smart-channels':
+        return ws.t('mobile.a4.smartChannels.title')
+      case 'rules':
+        return ws.t('mobile.a4.rules.title')
       default:
         return ws.t('mobile.settings.diagnosticsSection')
     }
@@ -291,15 +298,12 @@ export default function MobileApp() {
         </div>
       ) : null}
 
-      <MobileAudioMiniBar
-        audio={audio.state}
+      <MobileAudioDock
+        repo={ws.repo}
+        audio={audio}
         t={ws.t}
-        onTogglePlayPause={() => void audio.togglePlayPause()}
-        onSeekRelative={(d) => void audio.seekRelative(d)}
-        onStepParagraph={(d) => void audio.stepParagraph(d)}
-        onSetRate={(r) => void audio.setRate(r)}
-        onStop={() => void audio.stop()}
         onOpenArticle={(url, title) => pushRoute({ kind: 'reader', url, title, topicId: null })}
+        onShowToast={ws.showToast}
       />
 
       <nav className="gn-mobile-tabbar" aria-label={ws.t('mobile.appName')}>
@@ -331,6 +335,10 @@ export default function MobileApp() {
           })}
         </div>
       </nav>
+
+      {ws.repo && !ws.settings.onboardingCompleted ? (
+        <MobileOnboardingModal settings={ws.settings} t={ws.t} onUpdateSettings={ws.updateSettings} />
+      ) : null}
     </div>
   )
 }
