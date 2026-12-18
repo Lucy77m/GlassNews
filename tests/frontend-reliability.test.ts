@@ -38,7 +38,7 @@ describe('frontend reliability regressions', () => {
     const workspace = readFileSync(resolve(root, 'src/app/hooks/useDesktopWorkspace.ts'), 'utf8')
     expect(app).toMatch(/<AppShell[\s\S]*?<ActiveViewRouter[\s\S]*?<\/AppShell>/)
     expect(router).toContain('<WorkspaceRecoveryView')
-    expect(router).toContain('onReset={handleBackupAndReset}')
+    expect(router).toContain('onReset={props.handleBackupAndReset}')
     expect(recovery).toContain("t('common.exportDiagnosticReport')")
     expect(recovery).toContain("t('common.backupAndReset')")
     expect(recovery).toContain("t('common.reload')")

@@ -22,63 +22,7 @@ import { PersistenceAlert } from './WorkspaceRecoveryView'
 import { useI18n } from '@/i18n/useI18n'
 import { useDeepLinkRouting } from '../hooks/useDeepLinkRouting'
 
-export function WorkspaceModals({
-  settings,
-  persistence,
-  view,
-  setAiDeskTab, setBackendDebates,setWatchTab,setReadingTarget,setDomainFilter,savedArticles,
-  topicEditor,
-  customTopics,
-  rightRailCollapsed,
-  focusMode,
-  setSettingsOpen,
-  setSettingsSection,
-  openSourcesSettings,
-  setSelectedClusterId,
-  setDrawer,
-  setCommandPaletteOpen,
-  setQuickCaptureOpen,
-  setExportOpen,
-  setHelpOpen,
-  briefingOpen,
-  setBriefingOpen,
-  alerts,
-  dismissAlert,
-  clearAlerts,
-  syncAllSources,
-  ensureBackendCluster,
-  handleSwitchNetworkMode,
-  visibleSnapshots,
-  visibleChanges,
-  effectiveClusters,
-  keywordFiltered,
-  customTopicIndex,
-  filteredClusters,
-  activeCluster,
-  activeDebate,
-  resolveEffectiveCluster,
-  captureShortcutLabel,
-  drawerPresence,
-  commandPalettePresence,
-  capturePresence,
-  exportPresence,
-  helpPresence,
-  activeDrawerPayload,
-  toggleFocusMode,
-  navigateView,
-  openAiDeskDebate,
-  openChannelsAt,
-  toggleWorkspaceRightRail,
-  closeTopicEditor,
-  saveCustomTopic,
-  handleSelectPaperTheme,
-  translationEngineReady,
-  openTranslationSettings,
-  handleCaptureSubmit,
-  activeClusterHasBilingual,
-  swarmDigest,
-  swarmRunner,
-}: Pick<DesktopWorkspace,
+type WorkspaceModalsProps = Pick<DesktopWorkspace,
   | 'settings'
   | 'persistence'
   | 'view'
@@ -134,247 +78,274 @@ export function WorkspaceModals({
   | 'activeClusterHasBilingual'
   | 'swarmDigest'
   | 'swarmRunner'
->) {
+>
+
+export function WorkspaceModals(props: WorkspaceModalsProps) {
   const { t } = useI18n()
   useDeepLinkRouting({
-    navigateView,
-    openChannelsAt,
-    setSelectedClusterId,
-    setDomainFilter,
-    setWatchTab,
-    setQuickCaptureOpen,
-    setCommandPaletteOpen,
+    navigateView: props.navigateView,
+    openChannelsAt: props.openChannelsAt,
+    setSelectedClusterId: props.setSelectedClusterId,
+    setDomainFilter: props.setDomainFilter,
+    setWatchTab: props.setWatchTab,
+    setQuickCaptureOpen: props.setQuickCaptureOpen,
+    setCommandPaletteOpen: props.setCommandPaletteOpen,
   })
-  
+
   return (
-        <ErrorBoundary scope={t('common.floatingWindow')} layout="overlay">
-          <Suspense fallback={null}>
-          {topicEditor && <CustomTopicPopover rule={topicEditor.rule} currentScope={topicEditor.scope}
-            index={customTopicIndex} atLimit={customTopics.length >= 30}
-            onOpenChange={(open) => { if (!open) closeTopicEditor() }} onSave={saveCustomTopic} />}
-          {!persistence.recovery && (
-            <PersistenceAlert workspaceError={persistence.status === 'error' ? persistence.error ?? t('common.localSaveFailed') : undefined} />
-          )}
+    <ErrorBoundary scope={t('common.floatingWindow')} layout="overlay">
+      <Suspense fallback={null}>
+        <PopoverLayer {...props} />
+        <DrawerLayer {...props} />
+        <PaletteLayer {...props} />
+        <CaptureExportHelpLayer {...props} />
+        <BriefingLayer {...props} />
+      </Suspense>
+      <ToastViewport />
+    </ErrorBoundary>
+  )
+}
 
-          {drawerPresence.mounted &&
-            activeDrawerPayload?.kind === 'contrast' &&
-            resolveEffectiveCluster(activeDrawerPayload.clusterId) && (
-              <ContrastDrawer
-                cluster={resolveEffectiveCluster(activeDrawerPayload.clusterId)!}
-                settings={settings}
-                exiting={drawerPresence.exiting}
-                onClose={() => setDrawer(null)}
-                onDebate={openAiDeskDebate}
-                onSwarm={(clusterId) => {
-                  setSelectedClusterId(clusterId)
-                  setDrawer(null)
-                  setAiDeskTab('swarm')
-                  navigateView('ai_desk')
-                }}
-                onOpenTranslationSettings={openTranslationSettings}
-                onToast={showToast}
-              />
-            )}
+function PopoverLayer(props: WorkspaceModalsProps) {
+  const { t } = useI18n()
+  return (
+    <>
+      {props.topicEditor && <CustomTopicPopover rule={props.topicEditor.rule} currentScope={props.topicEditor.scope}
+        index={props.customTopicIndex} atLimit={props.customTopics.length >= 30}
+        onOpenChange={(open) => { if (!open) props.closeTopicEditor() }} onSave={props.saveCustomTopic} />}
+      {!props.persistence.recovery && (
+        <PersistenceAlert workspaceError={props.persistence.status === 'error' ? props.persistence.error ?? t('common.localSaveFailed') : undefined} />
+      )}
+    </>
+  )
+}
 
-          {drawerPresence.mounted &&
-            activeDrawerPayload?.kind === 'changelog' &&
-            resolveEffectiveCluster(activeDrawerPayload.clusterId) && (
-              <ChangeLogDrawer
-                cluster={resolveEffectiveCluster(activeDrawerPayload.clusterId)!}
-                changes={visibleChanges}
-                snapshots={visibleSnapshots}
-                exiting={drawerPresence.exiting}
-                onClose={() => setDrawer(null)}
-                onMarkRead={(changeId) =>
-                  updateWorkspace((current) => markSingleChangeRead(current, changeId))
-                }
-                onMarkAllRead={() =>
-                  updateWorkspace((current) =>
-                    markAllTopicChangesRead(current, activeDrawerPayload.clusterId),
-                  )
-                }
-              />
-            )}
+function DrawerLayer(props: WorkspaceModalsProps) {
+  const { drawerPresence, activeDrawerPayload, resolveEffectiveCluster } = props
+  if (!drawerPresence.mounted || !activeDrawerPayload) return null
+  const cluster = resolveEffectiveCluster(activeDrawerPayload.clusterId)
+  if (!cluster) return null
+  if (activeDrawerPayload.kind === 'contrast') {
+    return (
+      <ContrastDrawer
+        cluster={cluster}
+        settings={props.settings}
+        exiting={drawerPresence.exiting}
+        onClose={() => props.setDrawer(null)}
+        onDebate={props.openAiDeskDebate}
+        onSwarm={(clusterId) => {
+          props.setSelectedClusterId(clusterId)
+          props.setDrawer(null)
+          props.setAiDeskTab('swarm')
+          props.navigateView('ai_desk')
+        }}
+        onOpenTranslationSettings={props.openTranslationSettings}
+        onToast={showToast}
+      />
+    )
+  }
+  if (activeDrawerPayload.kind === 'changelog') {
+    return (
+      <ChangeLogDrawer
+        cluster={cluster}
+        changes={props.visibleChanges}
+        snapshots={props.visibleSnapshots}
+        exiting={drawerPresence.exiting}
+        onClose={() => props.setDrawer(null)}
+        onMarkRead={(changeId) =>
+          updateWorkspace((current) => markSingleChangeRead(current, changeId))
+        }
+        onMarkAllRead={() =>
+          updateWorkspace((current) =>
+            markAllTopicChangesRead(current, activeDrawerPayload.clusterId),
+          )
+        }
+      />
+    )
+  }
+  return (
+    <InterviewDrawer
+      cluster={cluster}
+      cohort={activeDrawerPayload.cohort}
+      stepHour={activeDrawerPayload.stepHour}
+      activeVariables={activeDrawerPayload.activeVariables}
+      runId={activeDrawerPayload.runId}
+      exiting={drawerPresence.exiting}
+      onClose={() => props.setDrawer(null)}
+    />
+  )
+}
 
-          {drawerPresence.mounted &&
-            activeDrawerPayload?.kind === 'interview' &&
-            resolveEffectiveCluster(activeDrawerPayload.clusterId) && (
-              <InterviewDrawer
-                cluster={resolveEffectiveCluster(activeDrawerPayload.clusterId)!}
-                cohort={activeDrawerPayload.cohort}
-                stepHour={activeDrawerPayload.stepHour}
-                activeVariables={activeDrawerPayload.activeVariables}
-                runId={activeDrawerPayload.runId}
-                exiting={drawerPresence.exiting}
-                onClose={() => setDrawer(null)}
-              />
-            )}
+function PaletteLayer(props: WorkspaceModalsProps) {
+  const { t } = useI18n()
+  if (!props.commandPalettePresence.mounted) return null
+  return (
+    <CommandPaletteModal
+      clusters={props.filteredClusters.length > 0 ? props.filteredClusters : props.keywordFiltered.visible}
+      activeClusterId={props.activeCluster?.id ?? ''}
+      view={props.view}
+      paperTheme={resolveEffectivePaperTheme(props.settings)}
+      focusMode={props.focusMode}
+      rightRailCollapsed={props.rightRailCollapsed}
+      canOpenContrast={props.activeClusterHasBilingual}
+      networkMode={props.settings.sources.networkMode}
+      exiting={props.commandPalettePresence.exiting}
+      onSelectReading={async (tab,id,url)=>{
+        try{
+          if(tab==='saved'&&!props.savedArticles.some(a=>a.url===id)) return showToast(t('common.collectionRemoved'))
+          const highlight=tab==='highlights' ? (await getPlatformAdapter().highlights.list({articleUrl:url,limit:500})).find(h=>h.id===id) : undefined
+          if(tab==='highlights'&&!highlight) return showToast(t('common.thisCommentCannotBeFound'))
+          props.setReadingTarget({id,highlight})
+          props.setWatchTab(tab)
+          props.navigateView('watchlist')
+        }catch{showToast(t('common.unableToReadFavoritesAnd'))}
+      }}
+      onSelectDebate={async id=>{
+        try{
+          const run=await getPlatformAdapter().backend.getDebateRun(id)
+          const session=run && debateSessionFromRun(run)
+          if(!session || !run) return showToast(t('common.researchAndJudgmentRecordsAre'))
+          if(!props.keywordFiltered.visible.some(c=>c.id===run.topicId)) return showToast(t('common.theTopicIsNotVisible'))
+          props.setDomainFilter('all')
+          props.setSelectedClusterId(run.topicId)
+          props.setBackendDebates(prev=>({...prev,[run.topicId]:session}))
+          props.setAiDeskTab('debate')
+          props.navigateView('ai_desk')
+        }catch{showToast(t('common.failedToReadJudgmentRecord'))}
+      }}
+      onSelectCluster={async id=>{
+        if(!props.keywordFiltered.visible.some(c=>c.id===id)){
+          const status=await props.ensureBackendCluster(id)
+          if(status==='missing') return showToast(t('common.topicHasBeenCleared'))
+          if(status==='filtered') return showToast(t('common.topicsHaveBeenFiltered'))
+        }
+        props.setDomainFilter('all')
+        props.setSelectedClusterId(id)
+      }}
+      onSelectSource={(hit) => {
+        if (hit.platform) {
+          props.openChannelsAt(hit.platform, hit.url, hit.sourceLabel)
+        } else if (hit.topicId) {
+          props.setSelectedClusterId(hit.topicId)
+          props.navigateView('realtime')
+        }
+      }}
+      onSelectView={props.navigateView}
+      onSelectPaperTheme={props.handleSelectPaperTheme}
+      onSyncAll={() => void props.syncAllSources()}
+      onToggleNetworkMode={() =>
+        props.handleSwitchNetworkMode(
+          props.settings.sources.networkMode === 'global' ? 'cn-direct' : 'global',
+        )
+      }
+      onToggleFocusMode={props.toggleFocusMode}
+      onToggleRightRail={props.toggleWorkspaceRightRail}
+      onOpenContrast={() => {
+        if (props.activeCluster) {
+          props.setDrawer({ kind: 'contrast', clusterId: props.activeCluster.id })
+        }
+      }}
+      onOpenBriefing={() => props.setBriefingOpen(true)}
+      onOpenCapture={() => props.setQuickCaptureOpen(true)}
+      onOpenExport={() => {
+        if (props.activeCluster) props.setExportOpen(true)
+      }}
+      onOpenSettings={() => props.setSettingsOpen(true)}
+      onOpenSettingsSection={(section) => {
+        if (section === 'sources') props.openSourcesSettings()
+        else {
+          props.setSettingsSection(section)
+          props.setSettingsOpen(true)
+        }
+      }}
+      onSelectDossier={() => {
+        props.setWatchTab('dossiers')
+        props.navigateView('watchlist')
+      }}
+      onOpenHelp={() => props.setHelpOpen(true)}
+      onClose={() => props.setCommandPaletteOpen(false)}
+    />
+  )
+}
 
-          {commandPalettePresence.mounted && (
-            <CommandPaletteModal
-              clusters={filteredClusters.length > 0 ? filteredClusters : keywordFiltered.visible}
-              activeClusterId={activeCluster?.id ?? ''}
-              view={view}
-              paperTheme={resolveEffectivePaperTheme(settings)}
-              focusMode={focusMode}
-              rightRailCollapsed={rightRailCollapsed}
-              canOpenContrast={activeClusterHasBilingual}
-              networkMode={settings.sources.networkMode}
-              exiting={commandPalettePresence.exiting}
-              onSelectReading={async (tab,id,url)=>{
-                try{
-                  if(tab==='saved'&&!savedArticles.some(a=>a.url===id)) return showToast(t('common.collectionRemoved'))
-                  const highlight=tab==='highlights' ? (await getPlatformAdapter().highlights.list({articleUrl:url,limit:500})).find(h=>h.id===id) : undefined
-                  if(tab==='highlights'&&!highlight) return showToast(t('common.thisCommentCannotBeFound'))
-                  setReadingTarget({id,highlight})
-                  setWatchTab(tab)
-                  navigateView('watchlist')
-                }catch{showToast(t('common.unableToReadFavoritesAnd'))}
-              }}
-              onSelectDebate={async id=>{
-                try{
-                  const run=await getPlatformAdapter().backend.getDebateRun(id)
-                  const session=run && debateSessionFromRun(run)
-                  if(!session || !run) return showToast(t('common.researchAndJudgmentRecordsAre'))
-                  if(!keywordFiltered.visible.some(c=>c.id===run.topicId)) return showToast(t('common.theTopicIsNotVisible'))
-                  setDomainFilter('all')
-                  setSelectedClusterId(run.topicId)
-                  setBackendDebates(prev=>({...prev,[run.topicId]:session}))
-                  setAiDeskTab('debate')
-                  navigateView('ai_desk')
-                }catch{showToast(t('common.failedToReadJudgmentRecord'))}
-              }}
-              onSelectCluster={async id=>{
-                if(!keywordFiltered.visible.some(c=>c.id===id)){
-                  const status=await ensureBackendCluster(id)
-                  if(status==='missing') return showToast(t('common.topicHasBeenCleared'))
-                  if(status==='filtered') return showToast(t('common.topicsHaveBeenFiltered'))
-                }
-                setDomainFilter('all')
-                setSelectedClusterId(id)
-              }}
-              onSelectSource={(hit) => {
-                if (hit.platform) {
-                  openChannelsAt(hit.platform, hit.url, hit.sourceLabel)
-                } else if (hit.topicId) {
-                  setSelectedClusterId(hit.topicId)
-                  navigateView('realtime')
-                }
-              }}
-              onSelectView={navigateView}
-              onSelectPaperTheme={handleSelectPaperTheme}
-              onSyncAll={() => void syncAllSources()}
-              onToggleNetworkMode={() =>
-                handleSwitchNetworkMode(
-                  settings.sources.networkMode === 'global' ? 'cn-direct' : 'global',
-                )
-              }
-              onToggleFocusMode={toggleFocusMode}
-              onToggleRightRail={toggleWorkspaceRightRail}
-              onOpenContrast={() => {
-                if (activeCluster) {
-                  setDrawer({ kind: 'contrast', clusterId: activeCluster.id })
-                }
-              }}
-              onOpenBriefing={() => setBriefingOpen(true)}
-              onOpenCapture={() => setQuickCaptureOpen(true)}
-              onOpenExport={() => {
-                if (activeCluster) setExportOpen(true)
-              }}
-              onOpenSettings={() => setSettingsOpen(true)}
-              onOpenSettingsSection={(section) => {
-                if (section === 'sources') openSourcesSettings()
-                else {
-                  setSettingsSection(section)
-                  setSettingsOpen(true)
-                }
-              }}
-              onSelectDossier={() => {
-                setWatchTab('dossiers')
-                navigateView('watchlist')
-              }}
-              onOpenHelp={() => setHelpOpen(true)}
-              onClose={() => setCommandPaletteOpen(false)}
-            />
-          )}
+function CaptureExportHelpLayer(props: WorkspaceModalsProps) {
+  const { t } = useI18n()
+  return (
+    <>
+      {props.capturePresence.mounted && (
+        <QuickCaptureModal
+          captureShortcutLabel={props.captureShortcutLabel}
+          paperTheme={resolveEffectivePaperTheme(props.settings)}
+          targetLang={props.settings.translation.targetLang}
+          translationEngineReady={props.translationEngineReady}
+          clusters={props.effectiveClusters}
+          defaultClusterId={props.activeCluster?.id ?? ''}
+          exiting={props.capturePresence.exiting}
+          onClose={() => props.setQuickCaptureOpen(false)}
+          onSubmit={(payload) => props.handleCaptureSubmit(payload, undefined, { suppressToast: true })}
+        />
+      )}
+      {props.exportPresence.mounted && props.activeCluster && (
+        <Suspense fallback={<p role="status">{t('common.loading')}</p>}><ExportPreviewModal
+          cluster={props.activeCluster}
+          debate={props.activeDebate}
+          settings={props.settings}
+          exportSettings={props.settings.export}
+          paperTheme={resolveEffectivePaperTheme(props.settings)}
+          exiting={props.exportPresence.exiting}
+          swarmDigest={props.swarmDigest}
+          onClose={() => props.setExportOpen(false)}
+          onToast={showToast}
+        /></Suspense>
+      )}
+      {props.helpPresence.mounted && (
+        <HelpGlossaryModal
+          captureShortcutLabel={props.captureShortcutLabel}
+          paperTheme={resolveEffectivePaperTheme(props.settings)}
+          exiting={props.helpPresence.exiting}
+          onClose={() => props.setHelpOpen(false)}
+        />
+      )}
+    </>
+  )
+}
 
-          {capturePresence.mounted && (
-            <QuickCaptureModal
-              captureShortcutLabel={captureShortcutLabel}
-              paperTheme={resolveEffectivePaperTheme(settings)}
-              targetLang={settings.translation.targetLang}
-              translationEngineReady={translationEngineReady}
-              clusters={effectiveClusters}
-              defaultClusterId={activeCluster?.id ?? ''}
-              exiting={capturePresence.exiting}
-              onClose={() => setQuickCaptureOpen(false)}
-              onSubmit={(payload) => handleCaptureSubmit(payload, undefined, { suppressToast: true })}
-            />
-          )}
-
-          {exportPresence.mounted && activeCluster && (
-            <Suspense fallback={<p role="status">{t('common.loading')}</p>}><ExportPreviewModal
-              cluster={activeCluster}
-              debate={activeDebate}
-              settings={settings}
-              exportSettings={settings.export}
-              paperTheme={resolveEffectivePaperTheme(settings)}
-              exiting={exportPresence.exiting}
-              swarmDigest={swarmDigest}
-              onClose={() => setExportOpen(false)}
-              onToast={showToast}
-            /></Suspense>
-          )}
-
-          {helpPresence.mounted && (
-            <HelpGlossaryModal
-              captureShortcutLabel={captureShortcutLabel}
-              paperTheme={resolveEffectivePaperTheme(settings)}
-              exiting={helpPresence.exiting}
-              onClose={() => setHelpOpen(false)}
-            />
-          )}
-
-          {briefingOpen && (
-            <DailyBriefingModal
-              settings={settings}
-              alerts={alerts}
-              onDismissAlert={dismissAlert}
-              onClearAlerts={clearAlerts}
-              onJumpTopic={(topicId) => {
-                setSelectedClusterId(topicId)
-                navigateView('realtime')
-              }}
-              onJumpAlert={(alert) => {
-                if (alert.targetView === 'briefing') return
-                if (alert.targetView === 'watchlist') {
-                  if (alert.targetId) setSelectedClusterId(alert.targetId)
-                  navigateView('watchlist')
-                } else if (alert.targetView === 'github') {
-                  navigateView('github')
-                } else if (alert.targetView === 'channels') {
-                  if (alert.targetUrl) {
-                    openChannelsAt(
-                      alert.targetPlatform as Platform | undefined,
-                      alert.targetUrl,
-                      alert.targetSourceLabel,
-                    )
-                  } else {
-                    navigateView('channels')
-                  }
-                } else if (alert.targetId) {
-                  setSelectedClusterId(alert.targetId)
-                  navigateView('realtime')
-                }
-              }}
-              onToast={showToast}
-              onClose={() => setBriefingOpen(false)}
-            />
-          )}
-
-          </Suspense>
-
-          <ToastViewport />
-        </ErrorBoundary>
+function BriefingLayer(props: WorkspaceModalsProps) {
+  if (!props.briefingOpen) return null
+  return (
+    <DailyBriefingModal
+      settings={props.settings}
+      alerts={props.alerts}
+      onDismissAlert={props.dismissAlert}
+      onClearAlerts={props.clearAlerts}
+      onJumpTopic={(topicId) => {
+        props.setSelectedClusterId(topicId)
+        props.navigateView('realtime')
+      }}
+      onJumpAlert={(alert) => {
+        if (alert.targetView === 'briefing') return
+        if (alert.targetView === 'watchlist') {
+          if (alert.targetId) props.setSelectedClusterId(alert.targetId)
+          props.navigateView('watchlist')
+        } else if (alert.targetView === 'github') {
+          props.navigateView('github')
+        } else if (alert.targetView === 'channels') {
+          if (alert.targetUrl) {
+            props.openChannelsAt(
+              alert.targetPlatform as Platform | undefined,
+              alert.targetUrl,
+              alert.targetSourceLabel,
+            )
+          } else {
+            props.navigateView('channels')
+          }
+        } else if (alert.targetId) {
+          props.setSelectedClusterId(alert.targetId)
+          props.navigateView('realtime')
+        }
+      }}
+      onToast={showToast}
+      onClose={() => props.setBriefingOpen(false)}
+    />
   )
 }
