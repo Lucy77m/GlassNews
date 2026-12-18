@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TimeBasis } from '../../src/contracts/glassnews'
+import { normalizeReportText } from '../../src/core/report-diff-pure'
 
-/** 报道文本标准化：全半角统一、小写、去除标点与空白，用于判断内容是否真正变化。 */
-export function normalizeReportText(value: string): string {
-  return value.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]+/gu, '')
-}
+/** 报道文本标准化：由 `src/core/report-diff-pure` 统一提供，桌面端复用。 */
+export { normalizeReportText }
 
 export function revisionContentKey(input: {
   title: string

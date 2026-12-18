@@ -14,6 +14,14 @@ import type {
 } from '../../src/contracts/lifecycle'
 import type { Platform, RegionTag, TopicCategory } from '../../src/contracts/glassnews'
 import type { DbRow } from './database'
+import {
+  computeClusterLifecycleBadges,
+  computeLifecycleBadges,
+  platformKeyOf,
+} from '../../src/core/report-diff-pure'
+
+export { computeClusterLifecycleBadges, computeLifecycleBadges, platformKeyOf }
+export type { ClusterLifecycleInput } from '../../src/core/report-diff-pure'
 
 const RANK_HISTORY_LIMIT = 96
 const RANK_HISTORY_THROTTLE_MS = 10 * 60_000
@@ -31,11 +39,6 @@ const toNumber = (value: unknown): number | undefined => {
   if (value == null) return undefined
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : undefined
-}
-
-export function platformKeyOf(platform: string, sourceLabel?: string | null): string {
-  if (platform === 'rss') return `rss:${sourceLabel?.trim() || 'rss'}`
-  return platform
 }
 
 function normalizeRegion(region: unknown, detectedLang?: unknown): 'cn' | 'en' {
@@ -175,72 +178,7 @@ export function recordAdapterBoardObservation(
 /** 兼容别名：RSS 订阅同样按 current_board 记录生命周期。 */
 export const recordFeedBoardObservation = recordAdapterBoardObservation
 
-export function computeLifecycleBadges(
-  input: {
-    firstSeenAt?: string
-    lastSeenAt?: string
-    consecutiveRuns?: number
-    rankDelta?: number
-    recentPlatformCount?: number
-  },
-  nowMs = Date.now(),
-): LifecycleBadge[] {
-  const badges: LifecycleBadge[] = []
-  const consecutive = Math.max(1, Number(input.consecutiveRuns ?? 1))
-  const seenRaw = input.firstSeenAt ?? input.lastSeenAt
-  const seenMs = seenRaw ? Date.parse(seenRaw) : NaN
-  const age = Number.isFinite(seenMs) ? nowMs - seenMs : Number.POSITIVE_INFINITY
-  const isNew = age <= 120 * 60_000 || (consecutive <= 1 && age <= 180 * 60_000)
-  if (isNew) badges.push('new')
-  const isSurging = Number(input.rankDelta ?? 0) >= 5 || Number(input.recentPlatformCount ?? 0) >= 2
-  if (isSurging) badges.push('surging')
-  if (consecutive >= 6) badges.push('evergreen')
-  return badges
-}
-
-export interface ClusterLifecycleInput {
-  firstSeenAt?: string
-  sources: Array<{
-    id?: string
-    platform?: string
-    sourceLabel?: string | null
-    firstSeenAt?: string
-    lastSeenAt?: string
-    consecutiveRuns?: number
-    rankDelta?: number
-    publishedAt?: string
-  }>
-}
-
-export function computeClusterLifecycleBadges(
-  input: ClusterLifecycleInput,
-  nowMs = Date.now(),
-): LifecycleBadge[] {
-  const seenTimes = input.sources
-    .map((source) => Date.parse(source.firstSeenAt ?? source.lastSeenAt ?? source.publishedAt ?? ''))
-    .filter((value) => Number.isFinite(value))
-  const firstSeenMs = input.firstSeenAt ? Date.parse(input.firstSeenAt) : Math.min(...seenTimes)
-  const firstSeenAt = Number.isFinite(firstSeenMs) ? new Date(firstSeenMs).toISOString() : undefined
-  const consecutive = Math.max(1, ...input.sources.map((source) => Number(source.consecutiveRuns ?? 1)))
-  const maxRankDelta = Math.max(0, ...input.sources.map((source) => Number(source.rankDelta ?? 0)))
-  const recentPlatformKeys = new Set<string>()
-  for (const source of input.sources) {
-    const seen = Date.parse(source.firstSeenAt ?? '')
-    if (Number.isFinite(seen) && nowMs - seen <= 120 * 60_000) {
-      recentPlatformKeys.add(platformKeyOf(source.platform ?? 'rss', source.sourceLabel))
-    }
-  }
-  return computeLifecycleBadges(
-    {
-      firstSeenAt,
-      lastSeenAt: input.sources[0]?.lastSeenAt,
-      consecutiveRuns: consecutive,
-      rankDelta: maxRankDelta,
-      recentPlatformCount: recentPlatformKeys.size,
-    },
-    nowMs,
-  )
-}
+/** R15 lifecycle badge computation moved to `src/core/report-diff-pure` and re-exported above. */
 
 export interface TimelineSourceRow extends DbRow {
   id: string

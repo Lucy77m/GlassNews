@@ -3,6 +3,7 @@ import type { ReadingStats } from '../../src/contracts/r21'
 import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import type { DbRow } from './database'
 import { formatLocalDateKey } from './briefing'
+import { buildDailyBuckets, computeDomainBreakdown, computeStreakDays } from '../../src/core/briefing-stats-pure'
 
 export interface ReadingStatsOptions {
   /** 统计窗口（7 或 30 天，默认 7）。 */
@@ -70,38 +71,11 @@ export function computeLocalReadingStats(
   }
   const readToday = countsByDay.get(todayKey) ?? 0
 
-  // 连续阅读天数：从今天（若今天尚未阅读则从昨天）向前连续计数
-  let streakDays = 0
-  let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  if (!countsByDay.has(formatLocalDateKey(cursor))) {
-    cursor = new Date(cursor.getTime() - 86_400_000)
-  }
-  while (countsByDay.has(formatLocalDateKey(cursor))) {
-    streakDays += 1
-    cursor = new Date(cursor.getTime() - 86_400_000)
-  }
+  const streakDays = computeStreakDays(countsByDay, now)
 
-  const daily: Array<{ date: string; count: number }> = []
-  for (let i = windowDays - 1; i >= 0; i -= 1) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
-    const key = formatLocalDateKey(d)
-    daily.push({ date: key, count: countsByDay.get(key) ?? 0 })
-  }
+  const daily = buildDailyBuckets(countsByDay, windowDays, now)
 
-  // 域名分布
-  const domainCounts = new Map<string, number>()
-  for (const [normalized, count] of readCountByUrl) {
-    try {
-      const host = new URL(normalized).hostname.replace(/^www\./, '').toLowerCase()
-      if (host) domainCounts.set(host, (domainCounts.get(host) ?? 0) + count)
-    } catch {
-      // ignore malformed URL
-    }
-  }
-  const byDomain = Array.from(domainCounts.entries())
-    .map(([domain, count]) => ({ domain, count }))
-    .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain))
-    .slice(0, 8)
+  const byDomain = computeDomainBreakdown(readCountByUrl)
 
   // 信源映射：仅批量查询与已读 URL 相关的源，避免全表 10 万行 URL 归一化的性能开销。
   const sourceByNormUrl = new Map<string, { category: string; sourceLabel: string }>()

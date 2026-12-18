@@ -11,74 +11,21 @@ import type {
   TopicRumorItem,
 } from '../../src/contracts/provenance'
 import {
-  RUMOR_NEUTRAL_DISCLAIMER,
   computeTopicProvenanceRecords,
   saveSourceProvenanceRecords,
   type ProvenanceSourceInput,
 } from './provenance'
+import {
+  RUMOR_NEUTRAL_DISCLAIMER,
+  classifyRumorDomain,
+  classifySourceRumorSignal,
+  resolveRumorTransition,
+  type RumorSignalItem,
+} from '../../src/core/rumor-pure'
 
-const RUMOR_CUE_PATTERN = /网传|据传|传闻|爆料|疑似|小道消息|知情人士透露|消息人士称|传言|瓜田|被曝|或将|rumou?r|leak(?:ed|s)?|allegedly|reportedly|unconfirmed|insider\s+(?:says|claims|reports)|speculation/i
-const CONFIRMED_CUE_PATTERN = /官宣|官方确认|官方证实|正式宣布|已证实|实锤|确认属实|officially\s+announced|officially\s+confirmed|confirmed\s+by|is\s+official/i
-const DEBUNKED_CUE_PATTERN = /辟谣|官方否认|否认称|不实消息|系谣言|假消息|回应称不属实|澄清无此事|纯属谣言|已辟谣|debunked|false\s+claim|denied\s+rumou?r|refutes?\s+claim|hoax|fake\s+news|not\s+true/i
+export { RUMOR_NEUTRAL_DISCLAIMER, classifyRumorDomain, classifySourceRumorSignal }
 
-function extractMatchingSnippet(title: string, excerpt: string, pattern: RegExp): string {
-  const parts = `${title}。${excerpt}`.split(/[。！？!?；;\n]+/).map((s) => s.trim()).filter(Boolean)
-  for (const part of parts) {
-    if (pattern.test(part)) return part.slice(0, 180)
-  }
-  return title.slice(0, 180)
-}
-
-/** 确定性单条来源传闻信号识别（Zero-AI）。 */
-export function classifySourceRumorSignal(source: ProvenanceSourceInput): {
-  signal: RumorSignal
-  snippet?: string
-} {
-  if (source.platform === 'polymarket') {
-    return { signal: 'market_signal', snippet: (source.excerpt || source.title).slice(0, 180) }
-  }
-  const text = `${source.title} ${source.excerpt}`
-  const hasDebunk = DEBUNKED_CUE_PATTERN.test(text)
-  const hasConfirm = CONFIRMED_CUE_PATTERN.test(text)
-  const hasRumor = RUMOR_CUE_PATTERN.test(text)
-
-  if (hasDebunk && hasConfirm) {
-    return { signal: 'disputed', snippet: extractMatchingSnippet(source.title, source.excerpt, DEBUNKED_CUE_PATTERN) }
-  }
-  if (hasDebunk) {
-    return { signal: 'debunked', snippet: extractMatchingSnippet(source.title, source.excerpt, DEBUNKED_CUE_PATTERN) }
-  }
-  if (hasConfirm) {
-    return { signal: 'confirmed', snippet: extractMatchingSnippet(source.title, source.excerpt, CONFIRMED_CUE_PATTERN) }
-  }
-  if (hasRumor) {
-    return { signal: 'rumor', snippet: extractMatchingSnippet(source.title, source.excerpt, RUMOR_CUE_PATTERN) }
-  }
-  return { signal: 'none' }
-}
-
-const DOMAIN_RULES: Array<{ domain: RumorDomain; pattern: RegExp }> = [
-  { domain: 'sports', pattern: /转会|伤病|换帅|季后赛|英超|西甲|欧冠|国足|主帅|球员|nba|nfl|mlb|ufc|f1|transfer|injury|coach|playoff/i },
-  { domain: 'ent-gossip', pattern: /明星|演员|歌手|导演|塌房|恋情|离婚|撤档|综艺|剧集|票房|游戏|主机|手游|吃瓜|瓜田|celebrity|box office|movie|album|casting|console|gaming/i },
-  { domain: 'tech-ai', pattern: /ai|大模型|芯片|手机|苹果|华为|小米|英伟达|开源|算力|机器人|自动驾驶|openai|anthropic|claude|gpt|gemini|nvidia|iphone|macbook|semiconductor|gpu/i },
-  { domain: 'finance-biz', pattern: /融资|估值|并购|收购|裁员|财报|营收|降息|加息|利率|上市|ipo|股价|银行|房贷|merger|acquisition|layoff|valuation|funding|earnings|fed|stock/i },
-  { domain: 'society', pattern: /地铁|高校|社保|医保|票价|政策|停运|停服|交通|食品安全|警方|通报|官方回应|subway|university|policy|police|public/i },
-]
-
-/** 泛领域 6 档传闻分类（tech-ai / finance-biz / society / ent-gossip / sports / general）。 */
-export function classifyRumorDomain(category: string, title: string, excerpt = ''): RumorDomain {
-  const cat = category.toLowerCase()
-  const text = `${title} ${excerpt}`
-  if (cat === 'sports') return 'sports'
-  if (cat === 'ai' || cat === 'tech') return 'tech-ai'
-  if (cat === 'finance') return 'finance-biz'
-  if (cat === 'culture') return 'ent-gossip'
-  for (const rule of DOMAIN_RULES) {
-    if (rule.pattern.test(text)) return rule.domain
-  }
-  if (cat === 'society') return 'society'
-  return 'general'
-}
+/* 传闻信号识别、领域分类与事件级状态聚合已移至 `src/core/rumor-pure` 并在此复用。 */
 
 /**
  * 计算并落盘单个事件的 `source_provenance` 与 `topic_rumor_state`（幂等且保留用户手动覆写）。
@@ -133,53 +80,17 @@ export function computeAndStoreTopicProvenanceAndRumor(
   const debunkItems = active.filter((x) => x.rec.rumorSignal === 'debunked')
   const disputedItems = active.filter((x) => x.rec.rumorSignal === 'disputed')
 
-  let autoState: RumorState = 'none'
-  let beforeSourceId: string | null = null
-  let beforeSnippet: string | null = null
-  let afterSourceId: string | null = null
-  let afterSnippet: string | null = null
-  let transitionedAt: string | null = null
+  const signalItems: RumorSignalItem[] = active.map(({ rec, src }) => ({
+    sourceId: src.id,
+    title: src.title,
+    signal: rec.rumorSignal,
+    ...(rec.rumorSnippet ? { rumorSnippet: rec.rumorSnippet } : {}),
+    ...(src.capturedAt ? { capturedAt: src.capturedAt } : {}),
+    ...(src.publishedAt ? { publishedAt: src.publishedAt } : {}),
+  }))
 
-  if (marketItems.length > 0 && rumorItems.length === 0 && confirmItems.length === 0 && debunkItems.length === 0) {
-    autoState = 'market_signal'
-    beforeSourceId = marketItems[0].src.id
-    beforeSnippet = marketItems[0].rec.rumorSnippet ?? marketItems[0].src.title
-  } else if (disputedItems.length > 0 || (confirmItems.length > 0 && debunkItems.length > 0)) {
-    autoState = 'disputed'
-    beforeSourceId = (rumorItems[0] ?? confirmItems[0] ?? disputedItems[0])?.src.id ?? null
-    beforeSnippet = (rumorItems[0] ?? confirmItems[0] ?? disputedItems[0])?.rec.rumorSnippet ?? null
-    afterSourceId = (debunkItems[debunkItems.length - 1] ?? disputedItems[disputedItems.length - 1])?.src.id ?? null
-    afterSnippet = (debunkItems[debunkItems.length - 1] ?? disputedItems[debunkItems.length - 1])?.rec.rumorSnippet ?? null
-    transitionedAt = (debunkItems[debunkItems.length - 1] ?? disputedItems[0])?.src.capturedAt ?? nowIso
-  } else if (rumorItems.length > 0 && debunkItems.length > 0) {
-    autoState = 'debunked'
-    const before = rumorItems[0]
-    const after = debunkItems[debunkItems.length - 1]
-    beforeSourceId = before.src.id
-    beforeSnippet = before.rec.rumorSnippet ?? before.src.title
-    afterSourceId = after.src.id
-    afterSnippet = after.rec.rumorSnippet ?? after.src.title
-    transitionedAt = after.src.capturedAt ?? after.src.publishedAt ?? nowIso
-  } else if (rumorItems.length > 0 && confirmItems.length > 0) {
-    autoState = 'confirmed'
-    const before = rumorItems[0]
-    const after = confirmItems[confirmItems.length - 1]
-    beforeSourceId = before.src.id
-    beforeSnippet = before.rec.rumorSnippet ?? before.src.title
-    afterSourceId = after.src.id
-    afterSnippet = after.rec.rumorSnippet ?? after.src.title
-    transitionedAt = after.src.capturedAt ?? after.src.publishedAt ?? nowIso
-  } else if (rumorItems.length > 0) {
-    autoState = 'unverified'
-    beforeSourceId = rumorItems[0].src.id
-    beforeSnippet = rumorItems[0].rec.rumorSnippet ?? rumorItems[0].src.title
-  } else if (debunkItems.length > 0) {
-    // 单条辟谣报道（无先前入库传闻，但明确辟谣）归为 debunked 以便观察室可检索，无 beforeSourceId 故不进头版双向变化位
-    autoState = 'debunked'
-    afterSourceId = debunkItems[debunkItems.length - 1].src.id
-    afterSnippet = debunkItems[debunkItems.length - 1].rec.rumorSnippet ?? debunkItems[debunkItems.length - 1].src.title
-    transitionedAt = debunkItems[debunkItems.length - 1].src.capturedAt ?? nowIso
-  }
+  const { autoState, beforeSourceId, beforeSnippet, afterSourceId, afterSnippet, transitionedAt } =
+    resolveRumorTransition(signalItems, nowIso)
 
   const rumorDomain = classifyRumorDomain(
     String(topicRow.category ?? 'hot'),

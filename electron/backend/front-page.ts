@@ -13,6 +13,7 @@ import { readTrackedTopicIdsFromWorkspace } from './briefing'
 import { progressScope } from './progress'
 import { parseTimeBasis } from './report-history'
 import { buildReportDifference, diffRevisionPair, parseDifferenceId, type RevisionInput } from './report-diff'
+import { scoreFrontPageHeadline } from '../../src/core/report-diff-pure'
 
 const WINDOW_HOURS = 24
 const DAY_MS = 24 * 3_600_000
@@ -248,11 +249,14 @@ function headlineScore(
   const latestRevisionAt = stats?.lastRevisionAt ?? latestObservedAt
   const effectiveUpdate = newEvent || (revisionCount > 1 && contentUpdated)
 
-  const coverageScore = clamp01(contentKeys.size / 3)
-  const rankScore = bestRank != null ? clamp01((51 - bestRank) / 50) : 0
-  const freshness = effectiveUpdate ? 1 : clamp01(1 - (nowMs - Date.parse(latestRevisionAt)) / DAY_MS)
-  const surgeScore = clamp01(surgeDelta / 20)
-  const score = coverageScore * 0.35 + rankScore * 0.30 + freshness * 0.20 + surgeScore * 0.15
+  const score = scoreFrontPageHeadline({
+    coverageCount: contentKeys.size,
+    bestRank,
+    nowMs,
+    latestRevisionMs: Date.parse(latestRevisionAt),
+    effectiveUpdate,
+    surgeDelta,
+  })
 
   const reasons: FrontPageReason[] = []
   if (platforms.size >= 2) reasons.push({ kind: 'platforms', count: platforms.size })

@@ -10,6 +10,8 @@ import type {
 import type { GitHubRelease, GitHubRepo } from '../../src/contracts/github'
 import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { getDatabase, type DbRow } from './database'
+import { buildDeterministicLeadSummary, formatLocalDateKey, parseJsonSafe } from '../../src/core/briefing-stats-pure'
+export { formatLocalDateKey }
 
 export interface GenerateBriefingOptions {
   dateKey?: string
@@ -20,22 +22,6 @@ export interface GenerateBriefingOptions {
   trackedTopicIds?: string[]
   now?: Date
   persist?: boolean
-}
-
-export function formatLocalDateKey(date: Date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function parseJsonSafe<T>(raw: unknown, fallback: T): T {
-  if (typeof raw !== 'string' || !raw.trim()) return fallback
-  try {
-    return JSON.parse(raw) as T
-  } catch {
-    return fallback
-  }
 }
 
 export function readTrackedTopicIdsFromWorkspace(db: DatabaseSync): string[] {
@@ -69,35 +55,6 @@ export function readTrackedTopicIdsFromWorkspace(db: DatabaseSync): string[] {
     }
   }
   return Array.from(ids)
-}
-
-function buildDeterministicLeadSummary(params: {
-  dateKey: string
-  topTopics: DailyBriefingTopicEntry[]
-  keywordHits: DailyBriefingKeywordEntry[]
-  watchedUpdates: DailyBriefingWatchedEntry[]
-  githubReleases: DailyBriefingReleaseEntry[]
-}): string {
-  const parts: string[] = []
-  if (params.topTopics.length > 0) {
-    const leadHeadlines = params.topTopics
-      .slice(0, 2)
-      .map((t) => `「${t.headline}」`)
-      .join('、')
-    parts.push(`今日收录 ${params.topTopics.length} 条头版热点，焦点集中在${leadHeadlines}等议题`)
-  } else {
-    parts.push('当前本地尚无最新热点聚类，建议先同步一次信源')
-  }
-
-  const extras: string[] = []
-  if (params.keywordHits.length > 0) extras.push(`命中 ${params.keywordHits.length} 条关注关键词`)
-  if (params.watchedUpdates.length > 0) extras.push(`${params.watchedUpdates.length} 条关注议题有新变化`)
-  if (params.githubReleases.length > 0) extras.push(`${params.githubReleases.length} 个追踪仓库发布新版`)
-  if (extras.length > 0) {
-    parts.push(`此外，${extras.join('，')}`)
-  }
-
-  return `${parts.join('；')}。`
 }
 
 export function generateDailyBriefing(

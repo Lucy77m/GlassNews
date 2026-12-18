@@ -15,3 +15,9 @@
 - **Mobile Stage A1 验收留证**：[docs/design/mobile-a1/acceptance.md](../docs/design/mobile-a1/acceptance.md)
 - **桌面端基线验收**：[docs/design/r22/acceptance.md](../docs/design/r22/acceptance.md)
 - **发布状态**：仅本地 `mobile` 分支按波次提交，严格零 `git push` / 零 `git tag` / 零 GitHub Release。
+
+## Mobile Stage A3 波次进度（进行中）
+
+- [x] Wave W1（抽离 8 个纯 TS 共享核心至 `src/core/`：`report-diff-pure` / `rumor-pure` / `feed-sync-protocols-pure` / `feed-discovery-pure` / `web-watch-pure` / `search-watch-pure` / `byok-provider-pure` / `briefing-stats-pure`；桌面 `electron/backend/` 相应模块改为薄壳复用。门禁：`core-portability` 3/3、`typecheck` PASS、`verify:r17/r18/r20/r21/r22` 全绿零退化、`build` PASS；`electron/main.ts` 0 diff（314 行）、`src/components/liquid-glass/` 与 `src/mobile/` 0 diff）
+- [ ] Wave W0（A3 设计文档/ADR/`verify:mobile:a3` 脚本/AGENTS 索引，本轮按指令暂缓）
+- [ ] Wave W2–W7（存储 v3、业务引擎、Android 原生、四语 UI、单测/E2E、D 盘真实构建与收官验收，待续）
