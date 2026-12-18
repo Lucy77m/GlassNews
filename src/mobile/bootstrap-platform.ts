@@ -55,3 +55,31 @@ export function applyMobileAppearanceToDocument(settings: MobileSettings): void 
 
   void syncMobileStatusBar(theme.id)
 }
+
+/**
+ * Subscribe to OS prefers-color-scheme changes when followSystemDark is enabled,
+ * re-applying paper theme and native status bar live without restarting the app.
+ */
+export function subscribeMobileSystemDark(settings: MobileSettings): () => void {
+  if (
+    !settings.followSystemDark ||
+    typeof window === 'undefined' ||
+    typeof window.matchMedia !== 'function'
+  ) {
+    return () => {}
+  }
+  const mql = window.matchMedia('(prefers-color-scheme: dark)')
+  const handleChange = () => {
+    applyMobileAppearanceToDocument(settings)
+  }
+  if (typeof mql.addEventListener === 'function') {
+    mql.addEventListener('change', handleChange)
+    return () => mql.removeEventListener('change', handleChange)
+  }
+  // Legacy Safari/WebView fallback
+  if (typeof mql.addListener === 'function') {
+    mql.addListener(handleChange)
+    return () => mql.removeListener(handleChange)
+  }
+  return () => {}
+}

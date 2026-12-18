@@ -84,6 +84,18 @@ export interface MobileSyncOptions {
   tasksOverride?: MobileSyncTask[]
   /** Skip background retention cleanup when false. */
   runRetention?: boolean
+  /** Skip full topic rebuild when a targeted sync collected 0 new rows. */
+  skipTopicsIfEmpty?: boolean
+}
+
+function safeNormalizeUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return null
+  try {
+    return normalizeArticleUrl(trimmed)
+  } catch {
+    return null
+  }
 }
 
 function toMobileTimeBasis(basis: TimeBasis): MobileTimeBasis {
@@ -123,7 +135,8 @@ export function buildMobileSyncPlan(
   const pushTask = (task: MobileSyncTask) => {
     if (seenIds.has(task.id)) return
     if (task.rssUrl) {
-      const norm = normalizeArticleUrl(task.rssUrl)
+      const norm = safeNormalizeUrl(task.rssUrl)
+      if (!norm) return
       if (seenRssUrls.has(norm)) return
       seenRssUrls.add(norm)
     }
@@ -226,9 +239,10 @@ function rawItemToMobileSourceRow(
   item: RawFeedItem,
   task: MobileSyncTask,
   capturedAt: string,
-): MobileSourceRow {
+): MobileSourceRow | null {
   const platform: Platform = task.kind === 'adapter' && task.adapter ? task.adapter.id : 'rss'
-  const normalizedUrl = normalizeArticleUrl(item.url)
+  const normalizedUrl = safeNormalizeUrl(item.url ?? '')
+  if (!normalizedUrl) return null
   const id = sha256Hex(`${platform}:${normalizedUrl}`).slice(0, 24)
   const resolved = resolveReportTime({
     platform,
@@ -268,7 +282,7 @@ function rawItemToMobileSourceRow(
     culture_tags_json: '[]',
     source_label: task.label,
     content_hash: contentHash,
-    raw_payload: '',
+    raw_payload: JSON.stringify({ channelId: task.id }),
   }
 }
 
@@ -417,6 +431,7 @@ async function runSingleTask(
     const rows = guarded.items
       .filter((i) => i.title?.trim() && i.url?.trim())
       .map((item) => rawItemToMobileSourceRow(item, task, capturedAt))
+      .filter((row): row is MobileSourceRow => row !== null)
     return { rows, blockedDomainCount: guarded.blockedDomainCount }
   }
 
@@ -440,6 +455,7 @@ async function runSingleTask(
     const rows = guarded.items
       .filter((i) => i.title?.trim() && i.url?.trim())
       .map((item) => rawItemToMobileSourceRow(item, task, capturedAt))
+      .filter((row): row is MobileSourceRow => row !== null)
     return { rows, blockedDomainCount: guarded.blockedDomainCount }
   }
 
@@ -537,12 +553,24 @@ export async function syncMobileAll(
     await repo.upsertSources(collectedRows)
   }
 
-  const allSources = await repo.listSources({ limit: 400 })
-  const { topics, links, frontPage } = buildMobileTopicsFromSources(allSources, syncedAt)
-  await repo.replaceTopicsAndLinks(topics, links)
+  let topics: MobileTopicRow[] = []
+  let frontPage: MobileFrontPageStory[] = []
+  if (options.skipTopicsIfEmpty && collectedRows.length === 0) {
+    topics = await repo.listTopics()
+  } else {
+    const allSources = await repo.listSources()
+    const built = buildMobileTopicsFromSources(allSources, syncedAt)
+    topics = built.topics
+    frontPage = built.frontPage
+    await repo.replaceTopicsAndLinks(built.topics, built.links)
+  }
 
   if (options.runRetention !== false) {
-    void runMobileRetentionCleanup(repo, settings.retentionDays).catch(() => {})
+    try {
+      await runMobileRetentionCleanup(repo, settings.retentionDays)
+    } catch {
+      // Non-fatal: retention cleanup failure must not fail sync
+    }
   }
 
   return {
@@ -575,6 +603,7 @@ export async function syncSingleChannel(
     tasksOverride: [task],
     concurrency: 1,
     runRetention: false,
+    skipTopicsIfEmpty: true,
   })
   if (result.failedTasks > 0) {
     return { ok: false, itemCount: 0, error: result.errors[0]?.message ?? 'Sync failed' }

@@ -60,7 +60,12 @@ export function MobileReaderView({
   const [translations, setTranslations] = useState<Record<number, string>>({})
   const translateAbortRef = useRef<AbortController | null>(null)
 
-  const normUrl = normalizeArticleUrl(url)
+  let normUrl = url
+  try {
+    normUrl = normalizeArticleUrl(url)
+  } catch {
+    normUrl = url.trim()
+  }
   const isBookmarked = bookmarks.some((b) => b.normalized_url === normUrl)
 
   const loadArticle = useCallback(

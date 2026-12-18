@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Bookmark, Globe, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
+import { AlertTriangle, Bookmark, Globe, RefreshCw, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { searchMobileLocal, type MobileSearchResults } from '@/mobile/engine'
 import type {
@@ -81,6 +81,35 @@ export function MobileHotTab({
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<MobileSearchResults | null>(null)
+  const [pullDistance, setPullDistance] = useState(0)
+  const pullStartYRef = useRef<number | null>(null)
+
+  const handleTouchStart = (e: TouchEvent<HTMLElement>) => {
+    if (syncing || e.touches.length !== 1) return
+    if (typeof window !== 'undefined' && window.scrollY > 2) return
+    pullStartYRef.current = e.touches[0]?.clientY ?? null
+  }
+
+  const handleTouchMove = (e: TouchEvent<HTMLElement>) => {
+    if (pullStartYRef.current === null || syncing) return
+    const currentY = e.touches[0]?.clientY ?? 0
+    const delta = currentY - pullStartYRef.current
+    if (delta <= 0) {
+      setPullDistance(0)
+      return
+    }
+    setPullDistance(Math.min(96, Math.round(delta * 0.5)))
+  }
+
+  const handleTouchEnd = () => {
+    if (pullStartYRef.current === null) return
+    const shouldRefresh = pullDistance >= 64 && !syncing
+    pullStartYRef.current = null
+    setPullDistance(0)
+    if (shouldRefresh) {
+      onRefresh()
+    }
+  }
 
   const showNonZhBanner =
     settings.locale !== 'zh-CN' &&
@@ -159,7 +188,26 @@ export function MobileHotTab({
   const hasSearchQuery = searchOpen && searchQuery.trim().length > 0
 
   return (
-    <section className="space-y-4" aria-label={t('mobile.nav.hot')}>
+    <section
+      className="space-y-4"
+      aria-label={t('mobile.nav.hot')}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
+    >
+      {pullDistance > 12 ? (
+        <div
+          className="flex items-center justify-center gap-1.5 py-1 text-xs text-[var(--muted)]"
+          style={{ height: `${Math.min(44, Math.round(pullDistance * 0.55))}px` }}
+          data-testid="mobile-pull-to-refresh-indicator"
+        >
+          <RefreshCw
+            className={cn('h-3.5 w-3.5 transition-transform', pullDistance >= 64 && 'rotate-180 text-[var(--ink)]')}
+          />
+          <span>{t('mobile.sync.refresh')}</span>
+        </div>
+      ) : null}
       {showNonZhBanner ? (
         <div
           className="gn-mobile-card flex flex-col gap-2 border-[var(--rule-strong)] p-3 text-xs"

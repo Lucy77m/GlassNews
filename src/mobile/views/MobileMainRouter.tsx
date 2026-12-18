@@ -20,6 +20,31 @@ interface MobileMainRouterProps {
   onTogglePack: (packId: string, requiresGlobal: boolean) => void
 }
 
+function extractSourceChannelId(rawPayload: string): string | null {
+  if (!rawPayload) return null
+  try {
+    const parsed = JSON.parse(rawPayload) as { channelId?: unknown }
+    return typeof parsed.channelId === 'string' && parsed.channelId ? parsed.channelId : null
+  } catch {
+    return null
+  }
+}
+
+function matchesChannelSource(
+  source: { platform: string; source_label: string; raw_payload: string },
+  channelId: string,
+  title: string,
+): boolean {
+  const taggedChannelId = extractSourceChannelId(source.raw_payload)
+  if (taggedChannelId) {
+    return taggedChannelId === channelId
+  }
+  if (channelId.startsWith('rss-preset:') || channelId.startsWith('custom-feed:')) {
+    return source.platform === 'rss' && source.source_label === title
+  }
+  return source.platform === channelId
+}
+
 export function MobileMainRouter({
   ws,
   activeTab,
@@ -52,8 +77,8 @@ export function MobileMainRouter({
         repo={ws.repo}
         channelId={activeRoute.channelId}
         title={activeRoute.title}
-        sources={ws.sources.filter(
-          (s) => s.platform === activeRoute.channelId || s.source_label === activeRoute.title,
+        sources={ws.sources.filter((s) =>
+          matchesChannelSource(s, activeRoute.channelId, activeRoute.title),
         )}
         readKeys={ws.readKeys}
         t={ws.t}

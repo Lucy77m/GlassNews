@@ -116,12 +116,45 @@ function cacheRowToResult(
   }
 }
 
+async function resolveSourceMetadataFallback(
+  repo: MobileRepository,
+  normalizedUrl: string,
+  input: ReadMobileArticleInput,
+): Promise<{ title: string; excerpt: string; siteName: string }> {
+  let title = input.title ?? ''
+  let excerpt = input.excerpt ?? ''
+  let siteName = input.siteName ?? ''
+  if (!excerpt || !siteName || !title) {
+    try {
+      const allSources = await repo.listSources()
+      const matched = allSources.find((s) => s.normalized_url === normalizedUrl)
+      if (matched) {
+        if (!title) title = matched.title
+        if (!excerpt) excerpt = matched.excerpt
+        if (!siteName) siteName = matched.source_label || matched.platform
+      }
+    } catch {
+      // Ignore fallback lookup errors
+    }
+  }
+  return {
+    title: title || input.url,
+    excerpt,
+    siteName,
+  }
+}
+
 export async function readMobileArticle(
   repo: MobileRepository,
   input: ReadMobileArticleInput,
   options: { fetchImpl?: FetchLike; signal?: AbortSignal; nowMs?: number } = {},
 ): Promise<MobileArticleResult> {
-  const normalizedUrl = normalizeArticleUrl(input.url)
+  let normalizedUrl: string
+  try {
+    normalizedUrl = normalizeArticleUrl(input.url)
+  } catch {
+    normalizedUrl = input.url.trim()
+  }
   const urlHash = hashUrl(normalizedUrl)
   const nowMs = options.nowMs ?? Date.now()
   const nowIso = new Date(nowMs).toISOString()
@@ -138,18 +171,21 @@ export async function readMobileArticle(
 
   // 2. Honest downgrade on login-wall domains (Weibo / X / Douyin etc.)
   if (isLoginWallHost(extractHostname(input.url))) {
-    const related = await findRelatedFullTextSources(repo, input.topicId, normalizedUrl)
+    const [related, fallbackMeta] = await Promise.all([
+      findRelatedFullTextSources(repo, input.topicId, normalizedUrl),
+      resolveSourceMetadataFallback(repo, normalizedUrl, input),
+    ])
     const row: MobileArticleCacheRow = {
       url_hash: urlHash,
       url: input.url,
       normalized_url: normalizedUrl,
-      title: input.title ?? input.url,
+      title: fallbackMeta.title,
       byline: '',
-      site_name: input.siteName ?? '',
+      site_name: fallbackMeta.siteName,
       published_at: null,
       blocks_json: '[]',
-      plain_text: input.excerpt ?? '',
-      excerpt: input.excerpt ?? '',
+      plain_text: fallbackMeta.excerpt,
+      excerpt: fallbackMeta.excerpt,
       content_source: 'login_wall_excerpt',
       status: 'login_wall',
       error_message: null,
@@ -170,18 +206,21 @@ export async function readMobileArticle(
     })
 
     if (isRedirectedToLoginOrVerify(response.finalUrl) || isWafChallengeHtml(response.text)) {
-      const related = await findRelatedFullTextSources(repo, input.topicId, normalizedUrl)
+      const [related, fallbackMeta] = await Promise.all([
+        findRelatedFullTextSources(repo, input.topicId, normalizedUrl),
+        resolveSourceMetadataFallback(repo, normalizedUrl, input),
+      ])
       const row: MobileArticleCacheRow = {
         url_hash: urlHash,
         url: input.url,
         normalized_url: normalizedUrl,
-        title: input.title ?? input.url,
+        title: fallbackMeta.title,
         byline: '',
-        site_name: input.siteName ?? '',
+        site_name: fallbackMeta.siteName,
         published_at: null,
         blocks_json: '[]',
-        plain_text: input.excerpt ?? '',
-        excerpt: input.excerpt ?? '',
+        plain_text: fallbackMeta.excerpt,
+        excerpt: fallbackMeta.excerpt,
         content_source: 'login_wall_redirect',
         status: 'login_wall',
         error_message: null,

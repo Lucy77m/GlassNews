@@ -227,28 +227,38 @@ export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
       }
     }
 
-    const testBase = getValidTestFetchBase()
-    if (testBase) {
-      const proxyUrl = `${testBase}/__gn_test_fetch?url=${encodeURIComponent(currentUrl.toString())}`
+    if (
+      ((typeof __GN_MOBILE_DEV_PROXY__ !== 'undefined' && __GN_MOBILE_DEV_PROXY__ === true) ||
+        import.meta.env.MODE === 'test') &&
+      isDevProxyActive(options.devProxyEnabled)
+    ) {
+      const testBase = getValidTestFetchBase()
+      const proxyUrl = testBase
+        ? `${testBase}/__gn_test_fetch?url=${encodeURIComponent(currentUrl.toString())}`
+        : `/__gn_dev_fetch?url=${encodeURIComponent(currentUrl.toString())}`
       const res = await webFetch(proxyUrl, {
         method,
         headers: cleanHeaders,
         body,
         signal: init?.signal,
       })
-      const effectiveUrl = res.headers.get('x-gn-final-url') || currentUrl.toString()
-      Object.defineProperty(res, 'url', { value: effectiveUrl, configurable: true })
-      return res
-    }
-
-    if (isDevProxyActive(options.devProxyEnabled)) {
-      const proxyUrl = `/__gn_dev_fetch?url=${encodeURIComponent(currentUrl.toString())}`
-      const res = await webFetch(proxyUrl, {
-        method,
-        headers: cleanHeaders,
-        body,
-        signal: init?.signal,
-      })
+      const contentLength = Number(res.headers.get('content-length'))
+      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+        throw new Error(`Response body exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit`)
+      }
+      if (testBase) {
+        const bodyText = await res.text()
+        if (utf8ByteLength(bodyText) > maxBytes) {
+          throw new Error(`Response body exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit`)
+        }
+        const effectiveUrl = res.headers.get('x-gn-final-url') || currentUrl.toString()
+        const wrapped = new Response(res.status === 204 || res.status === 304 ? null : bodyText, {
+          status: res.status,
+          headers: res.headers,
+        })
+        Object.defineProperty(wrapped, 'url', { value: effectiveUrl, configurable: true })
+        return wrapped
+      }
       const effectiveUrl = res.headers.get('x-gn-final-url') || currentUrl.toString()
       Object.defineProperty(res, 'url', { value: effectiveUrl, configurable: true })
       return res

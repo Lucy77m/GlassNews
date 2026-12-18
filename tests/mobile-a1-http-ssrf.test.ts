@@ -132,12 +132,39 @@ describe('Mobile Stage A1 W2: SSRF & CapacitorHttp Bridge', () => {
       nativeRequest: goodPng,
     })
     expect(resGood).toBe('data:image/png;base64,iVBORw0KGgo=')
+
+    // Exceeding 3MB image limit must return null
+    const oversizedBase64 = 'A'.repeat(4 * 1024 * 1024 + 128) // ~3MB+ decoded
+    const bigPng = vi.fn(async (opts: HttpOptions): Promise<HttpResponse> => ({
+      status: 200,
+      headers: { 'content-type': 'image/png' },
+      data: oversizedBase64,
+      url: opts.url,
+    }))
+    const resTooBig = await fetchSafeMobileImage(mkUrl('https', 'img.example.com', '/huge.png'), {
+      isNative: true,
+      nativeRequest: bigPng,
+    })
+    expect(resTooBig).toBeNull()
   })
 
-  it('returns controlled error in non-native browser when dev proxy is disabled', async () => {
-    const mobileFetch = createMobileFetch({ isNative: false, devProxyEnabled: false })
-    await expect(mobileFetch(mkUrl('https', 'example.com', '/feed.xml'))).rejects.toThrow(
-      /Android|dev|Capacitor|静态浏览器/i,
-    )
+  it('returns controlled error in non-native browser when dev proxy is disabled even if test fetch base is set', async () => {
+    const g = globalThis as unknown as { window?: Record<string, unknown> }
+    const prevWin = g.window
+    g.window = {
+      __GN_MOBILE_TEST_FETCH_BASE__: 'http://127.0.0.1:19999',
+    }
+    try {
+      const mobileFetch = createMobileFetch({ isNative: false, devProxyEnabled: false })
+      await expect(mobileFetch(mkUrl('https', 'example.com', '/feed.xml'))).rejects.toThrow(
+        /Android|dev|Capacitor|静态浏览器/i,
+      )
+    } finally {
+      if (prevWin === undefined) {
+        delete g.window
+      } else {
+        g.window = prevWin
+      }
+    }
   })
 })

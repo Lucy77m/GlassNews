@@ -184,12 +184,12 @@ describe('Mobile Stage A1 W3: Sync Engine, Readability Reader & Free Translation
     )
 
     const fetchSpy = vi.fn()
+    // Omit excerpt/siteName in input to verify automatic fallback from sources table (P2-5)
     const res = await readMobileArticle(
       repo,
       {
         url: weiboUrl,
         title: 'Weibo hot topic',
-        excerpt: 'Public excerpt on Weibo',
         topicId: 'topic-1',
       },
       { fetchImpl: fetchSpy as never },
@@ -198,6 +198,7 @@ describe('Mobile Stage A1 W3: Sync Engine, Readability Reader & Free Translation
     expect(res.status).toBe('login_wall')
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(res.excerpt).toBe('Public excerpt on Weibo')
+    expect(res.siteName).toBe('Weibo')
     expect(res.relatedFullTextSources).toHaveLength(1)
     expect(res.relatedFullTextSources[0]?.url).toBe(clsUrl)
   })
@@ -270,5 +271,48 @@ describe('Mobile Stage A1 W3: Sync Engine, Readability Reader & Free Translation
       },
     )
     expect(tAborted.ok).toBe(false)
+  })
+
+  it('isolates malformed URLs during sync and tags raw_payload with exact channelId', async () => {
+    const repo = new InMemoryMobileRepository()
+    await repo.init()
+
+    const goodUrl = mkUrl('https', 'www.cls.cn', '/detail/123456')
+    const mockAdapter = {
+      id: 'cls' as const,
+      label: 'CLS',
+      region: 'cn' as const,
+      networkTier: 'cn-direct' as const,
+      defaultCategory: 'finance' as const,
+      defaultEnabled: true,
+      fetchItems: vi.fn(async () => [
+        { title: 'Broken URL Item', excerpt: 'Should be skipped safely', url: 'not-a-valid-url::://' },
+        { title: 'Valid Article Item', excerpt: 'Clean excerpt', url: goodUrl },
+      ]),
+    }
+
+    const res = await syncMobileAll(repo, {
+      tasksOverride: [
+        {
+          kind: 'adapter',
+          id: 'cls',
+          label: 'CLS',
+          category: 'finance',
+          networkTier: 'cn-direct',
+          adapter: mockAdapter as never,
+          region: 'cn',
+        },
+      ],
+      runRetention: false,
+    })
+
+    expect(res.succeededTasks).toBe(1)
+    expect(res.failedTasks).toBe(0)
+    expect(res.sourceCount).toBe(1)
+
+    const saved = await repo.listSources()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.url).toBe(goodUrl)
+    expect(JSON.parse(saved[0]?.raw_payload || '{}')).toEqual({ channelId: 'cls' })
   })
 })

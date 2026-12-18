@@ -82,9 +82,9 @@ export function MobileChannelsTab({
     if (!trimmed) return
     let parsed: URL
     try {
-      parsed = assertSafePublicUrl(trimmed)
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        throw new Error('invalid')
+      parsed = assertSafePublicUrl(trimmed, { requireHttps: true })
+      if (parsed.protocol !== 'https:') {
+        throw new Error('https-required')
       }
     } catch {
       onShowToast(t('mobile.channels.rssInvalid'))

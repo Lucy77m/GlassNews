@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { translate, type I18nKey, type TranslateVars } from '@/i18n'
-import { applyMobileAppearanceToDocument } from '@/mobile/bootstrap-platform'
+import {
+  applyMobileAppearanceToDocument,
+  subscribeMobileSystemDark,
+} from '@/mobile/bootstrap-platform'
 import {
   markItemRead,
   syncMobileAll,
@@ -29,6 +32,7 @@ import {
 
 export function useMobileWorkspace() {
   const repoRef = useRef<MobileRepository | null>(null)
+  const syncingRef = useRef(false)
   const [driverName, setDriverName] = useState('loading')
   const [settings, setSettings] = useState<MobileSettings>(DEFAULT_MOBILE_SETTINGS)
   const [topics, setTopics] = useState<MobileTopicRow[]>([])
@@ -66,7 +70,7 @@ export function useMobileWorkspace() {
     ] = await Promise.all([
       repo.getSettings(),
       repo.listTopics(),
-      repo.listSources({ limit: 400 }),
+      repo.listSources(),
       repo.listTopicSources(),
       repo.listAdapterStates(),
       repo.listFeeds(),
@@ -111,6 +115,10 @@ export function useMobileWorkspace() {
     return () => window.clearTimeout(timer)
   }, [toast])
 
+  useEffect(() => {
+    return subscribeMobileSystemDark(settings)
+  }, [settings])
+
   const updateSettings = useCallback(async (patch: Partial<MobileSettings>) => {
     const repo = repoRef.current
     if (!repo) return
@@ -121,7 +129,8 @@ export function useMobileWorkspace() {
 
   const handleRefresh = useCallback(async () => {
     const repo = repoRef.current
-    if (!repo || syncing) return
+    if (!repo || syncingRef.current) return
+    syncingRef.current = true
     setSyncing(true)
     setSyncProgress({ completed: 0, total: 1, currentLabel: '' })
     try {
@@ -140,10 +149,11 @@ export function useMobileWorkspace() {
     } catch {
       showToast(t('mobile.sync.partialError', { failed: 1 }))
     } finally {
+      syncingRef.current = false
       setSyncing(false)
       setSyncProgress(null)
     }
-  }, [loadSnapshot, showToast, syncing, t])
+  }, [loadSnapshot, showToast, t])
 
   const readKeys = useMemo(() => new Set(readItems.map((r) => r.item_key)), [readItems])
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowUp,
@@ -63,9 +63,17 @@ export default function MobileApp() {
     return false
   }, [routeStack.length, activeTab])
 
+  const backHandlerRef = useRef(handleBack)
+  backHandlerRef.current = handleBack
+  const exitHintRef = useRef(() => ws.showToast(ws.t('mobile.nav.exitHint')))
+  exitHintRef.current = () => ws.showToast(ws.t('mobile.nav.exitHint'))
+
   useEffect(() => {
-    return registerMobileBackButton(handleBack, () => ws.showToast(ws.t('mobile.nav.exitHint')))
-  }, [handleBack, ws])
+    return registerMobileBackButton(
+      () => backHandlerRef.current(),
+      () => exitHintRef.current(),
+    )
+  }, [])
 
   const activeRoute = routeStack[routeStack.length - 1] ?? null
 

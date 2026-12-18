@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import type { ArticleBlock } from '@/contracts/backend'
-import { sha256Hex } from '@/core'
+import { assertSafePublicUrl, sha256Hex } from '@/core'
 import { cn } from '@/lib/utils'
+import { fetchSafeMobileImage } from '@/mobile/native/http-bridge'
 
 export type TranslationDisplayMode = 'original' | 'bilingual' | 'translated'
 
@@ -68,8 +70,8 @@ function ReaderBlockItem({
           block.ordered ? 'list-decimal' : 'list-disc',
         )}
       >
-        {block.items.map((item) => (
-          <li key={sha256Hex(item).slice(0, 12)}>{item}</li>
+        {block.items.map((item, itemIdx) => (
+          <li key={`${itemIdx}-${sha256Hex(item).slice(0, 12)}`}>{item}</li>
         ))}
       </ListTag>
     )
@@ -84,20 +86,15 @@ function ReaderBlockItem({
   }
 
   if (block.type === 'image') {
-    const src = block.originalUrl || block.proxyUrl
-    if (!src || !/^https?:\/\//i.test(src)) return null
-    return (
-      <figure className="space-y-1">
-        <img
-          src={src}
-          alt={block.alt ?? ''}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="max-h-80 w-full rounded-lg border border-[var(--rule)] object-contain"
-        />
-        {block.alt ? <figcaption className="text-xs text-[var(--muted)]">{block.alt}</figcaption> : null}
-      </figure>
-    )
+    const rawSrc = block.originalUrl || block.proxyUrl
+    if (!rawSrc) return null
+    let safeHttpsSrc: string
+    try {
+      safeHttpsSrc = assertSafePublicUrl(rawSrc, { requireHttps: true }).toString()
+    } catch {
+      return null
+    }
+    return <SafeReaderImage src={safeHttpsSrc} alt={block.alt ?? ''} />
   }
 
   return (
@@ -109,6 +106,49 @@ function ReaderBlockItem({
         </p>
       ) : null}
     </div>
+  )
+}
+
+function SafeReaderImage({ src, alt }: { src: string; alt: string }) {
+  const [resolvedSrc, setResolvedSrc] = useState<string>(src)
+  const [fallbackTried, setFallbackTried] = useState(false)
+  const [hidden, setHidden] = useState(false)
+
+  useEffect(() => {
+    setResolvedSrc(src)
+    setFallbackTried(false)
+    setHidden(false)
+  }, [src])
+
+  if (hidden) return null
+
+  const handleImageError = () => {
+    if (fallbackTried) {
+      setHidden(true)
+      return
+    }
+    setFallbackTried(true)
+    void fetchSafeMobileImage(src).then((dataUrl) => {
+      if (dataUrl) {
+        setResolvedSrc(dataUrl)
+      } else {
+        setHidden(true)
+      }
+    })
+  }
+
+  return (
+    <figure className="space-y-1">
+      <img
+        src={resolvedSrc}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={handleImageError}
+        className="max-h-80 w-full rounded-lg border border-[var(--rule)] object-contain"
+      />
+      {alt ? <figcaption className="text-xs text-[var(--muted)]">{alt}</figcaption> : null}
+    </figure>
   )
 }
 
