@@ -17,7 +17,7 @@ Stage A4 先清零 A3 实代码中已核实的缺陷与未接线引擎，再扩�
 | W4 | Android 原生层（6 权限） | BgSync JobScheduler / LAN Pinning / Widget / MainActivity 8 插件 / 预测返回 / Edge-to-Edge / JUnit | 待办 |
 | W5 | 四语词典 + 全量新 UI | `mobile-a4.ts`、智能频道/规则/局域网迁移/连播队列/引导/滑动手势/灯箱、双栏独立滚动 | 待办 |
 | W6 | 瘦身 / 字体 / CSP / Doctor / Release | 词典懒加载、latin woff2、`manualChunks`、CSP、拆瘦、react-doctor ≥ 90、`build-android-release.ps1` | 完成 |
-| W7 | 单测 / E2E / androidTest / 设备脚本 | 8 份单测、`e2e/mobile-a4.spec.ts`、Espresso 冒烟、`verify-android-device.ps1`、自审 | 待办 |
+| W7 | 单测 / E2E / androidTest / 设备脚本 | 8 份单测、`e2e/mobile-a4.spec.ts`、Espresso 冒烟、`verify-android-device.ps1`、自审 | 完成 |
 | W8 | 18 项门禁全量实测 + 验收 | 串行留证 `artifacts/mobile-a4/` + `docs/design/mobile-a4/acceptance.md` | 待办 |
 
 ## 2. W0 交付明细（本轮）
