@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'GlassNews',
   webDir: 'dist-mobile',
   backgroundColor: '#F3F4F6',
-  loggingBehavior: 'debug',
+  loggingBehavior: 'none',
   android: {
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,

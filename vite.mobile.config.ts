@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { assertSafePublicUrl } from './src/core/url-safety'
+import { assertSafePublicUrl } from './src/core/url-safety.ts'
 
 const LOOPBACK_BASE = ['http:', '', '127.0.0.1'].join('/')
 const MAX_DEV_PROXY_BYTES = 4 * 1024 * 1024
@@ -161,26 +161,26 @@ function mobilePortabilityGuardPlugin(): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
-  root: resolve(__dirname, 'mobile'),
-  publicDir: resolve(__dirname, 'public'),
+  root: resolve(import.meta.dirname, 'mobile'),
+  publicDir: resolve(import.meta.dirname, 'public'),
   base: './',
   define: {
     __GN_MOBILE_DEV_PROXY__: JSON.stringify(command === 'serve'),
   },
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src'),
+      '@': resolve(import.meta.dirname, 'src'),
     },
   },
   server: {
     host: '127.0.0.1',
     port: 5174,
     fs: {
-      allow: [resolve(__dirname)],
+      allow: [resolve(import.meta.dirname)],
     },
   },
   build: {
-    outDir: resolve(__dirname, 'dist-mobile'),
+    outDir: resolve(import.meta.dirname, 'dist-mobile'),
     emptyOutDir: true,
   },
   plugins: [
