@@ -260,6 +260,24 @@ describe('Mobile Stage A3 W6 — Core portability + R17 front page / diff + R15 
     expect(confirmed.autoState).toBe('confirmed')
   })
 
+  it('separates observed time from publication corrections and ignores repeated captures', async () => {
+    const repo = new InMemoryMobileRepository()
+    await repo.init()
+    const source = makeSource({
+      id: 'report', title: 'Report', excerpt: 'Same content', time_basis: 'published',
+      published_at: '2026-06-19T12:00:00.000Z',
+    })
+    await repo.upsertSources([source])
+    await repo.replaceTopicsAndLinks([makeTopic('topic', 'Report')], [{ topic_id: 'topic', source_id: source.id }])
+    await recordMobileReportRevisions(repo)
+    await repo.upsertSources([{ ...source, published_at: '2026-06-19T13:00:00.000Z' }])
+    expect(await recordMobileReportRevisions(repo)).toEqual({ revisions: 1, rankSnapshots: 0 })
+    expect(await recordMobileReportRevisions(repo)).toEqual({ revisions: 0, rankSnapshots: 0 })
+    expect((await repo.listReportRevisions('topic'))[1]).toMatchObject({
+      observed_at: source.captured_at, published_at: '2026-06-19T13:00:00.000Z',
+    })
+  })
+
   it('records report revisions only on genuine change and builds the deterministic front page (unverified excluded)', async () => {
     const repo = new InMemoryMobileRepository()
     await repo.init()

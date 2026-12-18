@@ -119,9 +119,9 @@ export function MobileCopilotView({ repo, t, onShowToast }: MobileCopilotViewPro
         <p className="py-10 text-center text-sm text-[var(--muted)]">{t('mobile.a3.copilot.empty')}</p>
       ) : (
         <ul className="space-y-3">
-          {turns.map((turn, idx) => (
+          {turns.map((turn) => (
             <li
-              key={idx}
+              key={`${turn.role}:${turn.content}`}
               className={cn(
                 'gn-mobile-card p-3 text-sm',
                 turn.role === 'user' ? 'border-[var(--ink)]' : '',

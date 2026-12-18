@@ -53,6 +53,34 @@ function contentHashOf(title: string, excerpt: string): string {
   return sha256Hex(`${title}\n${excerpt}`).slice(0, 24)
 }
 
+function groupByTopic<T extends { topic_id: string }>(rows: T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>()
+  for (const row of rows) {
+    const group = groups.get(row.topic_id)
+    if (group) group.push(row)
+    else groups.set(row.topic_id, [row])
+  }
+  return groups
+}
+
+// IndexedDB implements topic lookups by reading the entire store. Read each table once.
+async function readFrontPageData(repo: MobileRepository) {
+  const [topics, links, sources, revisions, ranks] = await Promise.all([
+    repo.listTopics(),
+    repo.listTopicSources(),
+    repo.listSources(),
+    repo.listReportRevisions(),
+    repo.listSourceRankHistory(),
+  ])
+  return {
+    topics,
+    links: groupByTopic(links),
+    sourceById: new Map(sources.map((s) => [s.id, s])),
+    revisionsByTopic: groupByTopic(revisions),
+    ranksByTopic: groupByTopic(ranks),
+  }
+}
+
 /**
  * Append `report_revisions` for genuinely-changed reports and `source_rank_history` rank snapshots
  * after each `syncMobileAll`. Conservative: a revision is appended only when title/excerpt hash or
@@ -62,31 +90,21 @@ export async function recordMobileReportRevisions(
   repo: MobileRepository,
   nowIso: string = new Date().toISOString(),
 ): Promise<{ revisions: number; rankSnapshots: number }> {
-  const [topics, links, sources] = await Promise.all([
-    repo.listTopics(),
-    repo.listTopicSources(),
-    repo.listSources(),
-  ])
-  const sourceById = new Map(sources.map((s) => [s.id, s]))
+  const { topics, links, sourceById, revisionsByTopic, ranksByTopic } = await readFrontPageData(repo)
   let revisions = 0
   let rankSnapshots = 0
 
+  // Keep insertion order deterministic across SQLite, IndexedDB and the memory driver.
   for (const topic of topics) {
-    const revs = await repo.listReportRevisions(topic.id)
-    const bySource = new Map<string, MobileReportRevisionRow[]>()
-    for (const rev of revs) {
-      const list = bySource.get(rev.source_id) ?? []
-      list.push(rev)
-      bySource.set(rev.source_id, list)
-    }
-    const topicLinks = links.filter((l) => l.topic_id === topic.id)
-    for (const link of topicLinks) {
+    const previous = new Map((revisionsByTopic.get(topic.id) ?? []).map((r) => [r.source_id, r]))
+    const ranks = new Map((ranksByTopic.get(topic.id) ?? []).map((r) => [r.source_id, r]))
+    for (const link of links.get(topic.id) ?? []) {
       const source = sourceById.get(link.source_id)
       if (!source) continue
       const hash = contentHashOf(source.title, source.excerpt)
-      const prior = bySource.get(source.id)
-      const last = prior && prior.length > 0 ? prior[prior.length - 1] : null
-      if (!last || last.content_hash !== hash) {
+      const last = previous.get(source.id)
+      const published = source.time_basis === 'unknown' ? null : source.published_at
+      if (!last || last.content_hash !== hash || last.time_basis !== source.time_basis || last.published_at !== published) {
         await repo.insertReportRevision({
           topic_id: topic.id,
           source_id: source.id,
@@ -94,35 +112,28 @@ export async function recordMobileReportRevisions(
           url: source.url,
           title: source.title,
           excerpt: source.excerpt,
-          observed_at: source.published_at ?? source.captured_at,
-          published_at: source.published_at,
+          observed_at: source.captured_at,
+          published_at: published,
           time_basis: source.time_basis,
           content_hash: hash,
           created_at: nowIso,
         })
         revisions += 1
       }
-      await recordRankSnapshot(repo, topic.id, source)
-      if (source.source_rank != null) rankSnapshots += 1
+      const prior = ranks.get(source.id)
+      if (source.source_rank == null || prior?.captured_at === source.captured_at) continue
+      await repo.upsertSourceRankHistory({
+        topic_id: topic.id,
+        source_id: source.id,
+        platform: source.platform,
+        rank: source.source_rank,
+        rank_delta: prior?.rank == null ? 0 : prior.rank - source.source_rank,
+        captured_at: source.captured_at,
+      })
+      rankSnapshots += 1
     }
   }
   return { revisions, rankSnapshots }
-}
-
-async function recordRankSnapshot(repo: MobileRepository, topicId: string, source: MobileSourceRow): Promise<void> {
-  if (source.source_rank == null) return
-  const history = await repo.listSourceRankHistory(topicId)
-  const sameSource = history.filter((h) => h.source_id === source.id)
-  const prev = sameSource.length > 0 ? sameSource[sameSource.length - 1] : null
-  const delta = prev && prev.rank != null && source.source_rank != null ? prev.rank - source.source_rank : 0
-  await repo.upsertSourceRankHistory({
-    topic_id: topicId,
-    source_id: source.id,
-    platform: source.platform,
-    rank: source.source_rank,
-    rank_delta: delta,
-    captured_at: source.captured_at,
-  })
 }
 
 interface TopicAggregate {
@@ -141,28 +152,24 @@ interface TopicAggregate {
 }
 
 async function aggregateTopics(repo: MobileRepository, nowMs: number): Promise<TopicAggregate[]> {
-  const [topics, links, sources, rumorStates] = await Promise.all([
-    repo.listTopics(),
-    repo.listTopicSources(),
-    repo.listSources(),
+  const [{ topics, links, sourceById, revisionsByTopic, ranksByTopic }, rumorStates] = await Promise.all([
+    readFrontPageData(repo),
     repo.listTopicRumorStates(),
   ])
-  const sourceById = new Map(sources.map((s) => [s.id, s]))
   const rumorByTopic = new Map(rumorStates.map((r) => [r.topic_id, r]))
   const result: TopicAggregate[] = []
 
   for (const topic of topics) {
-    const topicSources = links
-      .filter((l) => l.topic_id === topic.id)
+    const topicSources = (links.get(topic.id) ?? [])
       .map((l) => sourceById.get(l.source_id))
       .filter((s): s is MobileSourceRow => Boolean(s))
     if (topicSources.length === 0) continue
-    const revisions = await repo.listReportRevisions(topic.id)
+    const revisions = revisionsByTopic.get(topic.id) ?? []
     const bestRank = topicSources.reduce<number | null>((min, s) => {
       if (s.source_rank == null) return min
       return min == null ? s.source_rank : Math.min(min, s.source_rank)
     }, null)
-    const rankHistory = await repo.listSourceRankHistory(topic.id)
+    const rankHistory = ranksByTopic.get(topic.id) ?? []
     const surgeDelta = rankHistory.reduce((max, h) => Math.max(max, h.rank_delta), 0)
     const latestRevisionMs = revisions.reduce((max, r) => {
       const t = Date.parse(r.observed_at)

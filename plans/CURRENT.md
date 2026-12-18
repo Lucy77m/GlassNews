@@ -1,8 +1,8 @@
-# GlassNews 当前开发状态（`mobile` 分支 · Mobile Stage A2 已收官 · 严格零发布）
+# GlassNews 当前开发状态（`mobile` 分支 · Mobile Stage A3 W7 自动化验收完成 · 严格零发布）
 
-- **当前阶段**：**Mobile Stage A2 已收官（Wave W0–W6 全部完成）**（基于 Mobile Stage A1 `3530eda` 与桌面 Stage R22 `dd19aa2`；`v0.1.1` 开发态；桌面端 R1–R22 零退化；`mobile` 分支严格零发布）
+- **当前阶段**：**Mobile Stage A3 W7 自动化验收完成（W0–W7 已完成，真机待验）**（基于 Mobile Stage A1 `3530eda` 与桌面 Stage R22 `dd19aa2`；`v0.1.1` 开发态；桌面端 R1–R22 零退化；`mobile` 分支严格零发布）
 - **基线提交**：A1 收官 `3530eda` / 桌面 R22 收官 `dd19aa2`（SQLite v21，46 MCP Tools / 8 Resources / 6 Prompts）
-- **当前数据库版本**：桌面端 SQLite **v21**（零破坏）；移动端 SQLite / IndexedDB **schema v2**（幂等升级完成，兼容旧 `'read_item'` 墓碑）
+- **当前数据库版本**：桌面端 SQLite **v21**（零破坏）；移动端 SQLite / IndexedDB **schema v3**（幂等升级完成，兼容旧 `'read_item'` 墓碑）
 - **Mobile Stage A2 波次进度（Wave W0–W6）**：
   - [x] Wave W0（安装 5 个 MIT 依赖 `@noble/hashes` / `@capacitor/network` / `@capacitor/haptics` / `@capacitor/filesystem` / `@capacitor/splash-screen`，更新 `THIRD_PARTY_NOTICES.md`、`package.json` `verify:mobile:a2`，撰写 A2 设计文档与 2 篇 ADR，创建 D 盘可控工具链脚本 `scripts/setup-android-toolchain-d.ps1` 与升级 `scripts/build-android-debug.ps1`，更新 `AGENTS.md` 与 `plans/CURRENT.md`）
   - [x] Wave W1（抽离零 Node/Electron/linkedom/Buffer 纯 TS 核心至 `src/core/` + 桌面 R21 `bookmark`/`tracking` 可选参数零破坏互通）
@@ -16,7 +16,7 @@
 - **桌面端基线验收**：[docs/design/r22/acceptance.md](../docs/design/r22/acceptance.md)
 - **发布状态**：仅本地 `mobile` 分支按波次提交，严格零 `git push` / 零 `git tag` / 零 GitHub Release。
 
-## Mobile Stage A3 波次进度（进行中）
+## Mobile Stage A3 波次进度（自动化验收完成）
 
 - [x] Wave W1（抽离 8 个纯 TS 共享核心至 `src/core/`：`report-diff-pure` / `rumor-pure` / `feed-sync-protocols-pure` / `feed-discovery-pure` / `web-watch-pure` / `search-watch-pure` / `byok-provider-pure` / `briefing-stats-pure`；桌面 `electron/backend/` 相应模块改为薄壳复用。门禁：`core-portability` 3/3、`typecheck` PASS、`verify:r17/r18/r20/r21/r22` 全绿零退化、`build` PASS；`electron/main.ts` 0 diff（314 行）、`src/components/liquid-glass/` 与 `src/mobile/` 0 diff）
 - [x] Wave W0（3 篇设计文档 `docs/design/mobile-a3/{brief,spec-handoff,implementation-plan}.md` + 2 篇 ADR（BYOK/选题单与情报、生态/平板/Android 生产）+ `package.json` 新增 `verify:mobile:a3` + `AGENTS.md` 目录索引与 `plans/CURRENT.md` 更新，已完成）
@@ -25,4 +25,4 @@
 - [x] Wave W4（Android 原生与工程加固：`VaultCryptoCodec` 4 前缀白名单（`webdav-sync-secret` / `sync-passphrase` / `byok-api-key` / `feed-sync-secret`，与 `vault-bridge.ts` 完全一致）、新增 `MediaPlaybackStateCodec` + `GlassNewsMediaService`（原生 `MediaSession` + `Notification.MediaStyle` + `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`，`START_NOT_STICKY` 绝不常驻）+ `GlassNewsMediaPlugin`、`ShortcutActionParser` + `GlassNewsAppShortcutsPlugin` + `res/xml/shortcuts.xml`（4 快捷方式零权限）、`MainActivity` 注册 5 插件并分发快捷方式 Intent、`AndroidManifest.xml` 严守 4 权限（`INTERNET` / `ACCESS_NETWORK_STATE` / `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK`）并注册 MediaService、`build.gradle` `versionCode 101` / `versionName "0.1.1"` + 无密钥 Release 签名脚手架（gitignored `keystore.properties` 或 `GLASSNEWS_*` 环境变量）、`proguard-rules.pro` R8 保活、删除 `ExampleUnitTest.java` 并补齐 `MediaPlaybackStateCodecTest` / `ShortcutActionParserTest` / `VaultCryptoCodecTest` 4 前缀、四语 `values{,-zh-rCN,-ja,-ko}/strings.xml` 媒体与快捷方式标签、`.github/workflows/android-debug.yml` 升级 A3 门禁 + R8 Release 校验 + 4 权限核验；A2 静态护栏测试同步演进至 4 权限/5 插件基线。门禁：`typecheck` PASS、`verify:mobile:a1` 23/23、`verify:mobile:a2` 26/26；真实 Gradle JUnit/APK/R8 构建留待 W7 D 盘工具链实测）
 - [x] Wave W5（四语 `mobile-a3.ts` 词典（zh-CN/en-US/ja-JP/ko-KR 键集 100% 等价）全量接入；`MobileAdaptiveShell` 平板/折叠屏 ≥768px 35%/65% 双栏；`MobileApp` 路由扩展 `rumor-desk`/`copilot`/`dossier`/`briefing`/`search` + 零权限快捷方式消费；新视图 `MobileRumorDeskView`（6 领域×5 态+双向原句+本地覆写）·`MobileCopilotView`（零配置本地证据+BYOK）·`MobileDossierView`（自检/引用/3:4 图卡 FileProvider 分享/风险横幅）·`MobileBriefingView`（晨报/周报/统计+高噪源停用）·`MobileSearchView`（历史8+范围筛选）；`MobileHotFrontPage` R17 头版（≤3 要闻+≤2 变化+微标+覆盖状态）、`MobileHotTab` 观察室入口+传闻隐藏；`MobileTopicDetailView` 入单+差异块+研判卡；`MobileCommentsPanel` AI 观点提炼；`MobileSettingsTab` 新增 `MobileByokCard`（Key 仅入硬件保险箱）+`MobileStorageHealthCard`（分类清理/integrity/VACUUM）；`MobileChannelsTab` 新增 `MobileEcosystemCard`（FreshRSS/Miniflux+RSS 嗅探）；`MobileReaderView` 拆出 `MobileReaderToolsBar`/`MobileReaderHeader`/`MobileReaderLoginWall`（AI 摘要+字族/行距+阅读时长，448 行≤450）。门禁：`typecheck` PASS、`verify:mobile:a1` 23/23、`verify:mobile:a2` 26/26、`verify:i18n` PASS（352 文件 0 硬编码中文；引擎层按 `src/core/` 同策略豁免 AI prompt/内部诊断）、`verify:skill-sync` PASS、`build:mobile` PASS、`MobileApp.tsx` 319 行 / `MobileReaderView.tsx` 448 行 / `electron/main.ts` 314 行 0 diff / `liquid-glass` 0 diff）
 - [x] Wave W6（7 份 `tests/mobile-a3-*.test.ts`（33 tests：core-front-page / storage-v3-maintenance / dossiers-cards / feed-sync-watches / byok-copilot / briefing-stats / native-vault-media-shortcuts）+ `e2e/mobile-a3.spec.ts`（390×844 手机与 820×1180 平板 × 5 纸面 × 4 语言矩阵，0 横向溢出 / 0 `data-glass-host` / 0 XSS / 0 console·page errors）；独立安全/互通/质量自审：0 `dangerouslySetInnerHTML`、0 可执行 `localStorage`（仅 3 处注释）、0 `liquid-glass`、0 裸 hex、`src/mobile` 零 diff、`plans/` 顶层 2 份。门禁：`verify:mobile:a3` 33/33、`typecheck` PASS、`test:e2e:mobile` mobile-a3 PASS、`verify:i18n` PASS（352 文件 0 硬编码中文）
-- [ ] Wave W7（D 盘真实 Android 构建 JUnit/Debug/R8 + 15 项门禁 + 收官验收，待续）
+- [x] Wave W7（[验收记录](../docs/design/mobile-a3/acceptance.md)）。A1/A2/A3 单测 23/26/35 项通过，移动端 E2E 5/5，React Doctor 85/100，全仓 938 项通过、20 项跳过。Android JUnit 18/18，Debug 签名有效、未签名 Release R8 成功，两份 APK 均只申请约定的 4 项权限。模块引用扫描无 Node 依赖，字面子串差异及真机 NOT_RUN 见验收记录。

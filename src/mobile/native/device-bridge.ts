@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { GlassNewsAppShortcuts } from './app-shortcut-bridge'
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
@@ -89,6 +90,10 @@ export async function triggerMobileHaptic(
 ): Promise<void> {
   if (!enabled || !Capacitor.isNativePlatform()) return
   try {
+    if (Capacitor.getPlatform() === 'android') {
+      await GlassNewsAppShortcuts.feedback?.({ kind })
+      return
+    }
     if (kind === 'selection') {
       await Haptics.selectionChanged()
     } else if (kind === 'success') {

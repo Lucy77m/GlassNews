@@ -268,13 +268,13 @@ test('full mobile A1 reading loop: empty state -> directory -> custom RSS -> syn
   await page.getByRole('button', { name: '返回' }).click()
 
   // 3. Reject insecure HTTP custom RSS, then add HTTPS custom RSS fixture & trigger real sync
-  const rssInput = page.locator('input[type="url"]')
+  const rssInput = page.getByTestId('mobile-custom-rss-input')
   await rssInput.fill('http://fixture.glassnews.test/insecure.xml')
-  await page.getByRole('button', { name: '添加' }).click()
+  await page.getByTestId('mobile-custom-rss-add').click()
   await expect(page.locator('main')).not.toContainText('insecure.xml')
 
   await rssInput.fill(FIXTURE_FEED_URL)
-  await page.getByRole('button', { name: '添加' }).click()
+  await page.getByTestId('mobile-custom-rss-add').click()
   await expect(page.locator('main')).toContainText('fixture.glassnews.test')
 
   // Trigger sync from header refresh button

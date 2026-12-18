@@ -5,7 +5,7 @@
 - **Stage A3 交付（全能力收口与生产就绪）**：
   - **W0（设计账本与门禁脚手架）**：`docs/design/mobile-a3/{brief,spec-handoff,implementation-plan}.md` + 2 篇 ADR（`mobile-a3-byok-dossiers-and-intelligence.md`、`mobile-a3-ecosystem-tablet-and-android-production.md`）；`package.json` 新增 `verify:mobile:a3`（指向 7 份 `tests/mobile-a3-*.test.ts`，W6 落地实体）；更新 `AGENTS.md` 目录索引与 `plans/CURRENT.md`。**不新增任何 `dependencies`**。
   - **W1（纯 TS 共享核心抽离 + 桌面零退化复用）**：抽离 `src/core/{report-diff-pure,rumor-pure,feed-sync-protocols-pure,feed-discovery-pure,web-watch-pure,search-watch-pure,byok-provider-pure,briefing-stats-pure}.ts`（零 `node:*` / `electron` / `linkedom` / `Buffer` / `process`），桌面 `electron/backend/` 对应文件改为薄壳复用；`core-portability` + `verify:r17/r18/r20/r21/r22` + `typecheck` + `build` 全绿零退化。**（已完成：提交 `feb8730`）**
-  - **W2（移动端存储 schema v2 → v3 + 原生桥接）**：新增 12 张表、三驱动（SQLite / IndexedDB / InMemory）幂等迁移、启动自愈残留 `running` → `aborted`、留存保护与体检 API；扩展 `vault-bridge.ts`（4 前缀白名单）、`http-bridge.ts`（`createMobileByokFetch` / `createMobileFeedSyncFetchImpl`）、新增 `media-service-bridge.ts`、`app-shortcut-bridge.ts`。
+  - **W2（移动端存储 schema v2 → v3 + 原生桥接）**：新增 13 张表、三驱动（SQLite / IndexedDB / InMemory）幂等迁移、启动自愈残留 `running` → `aborted`、留存保护与体检 API；扩展 `vault-bridge.ts`（4 前缀白名单）、`http-bridge.ts`（`createMobileByokFetch` / `createMobileFeedSyncFetchImpl`）、新增 `media-service-bridge.ts`、`app-shortcut-bridge.ts`。
   - **W3（移动端业务引擎）**：`front-page-diff-service` / `rumor-desk-service` / `dossier-service` / `feed-sync-service` / `watches-and-discovery-service` / `ai-assistant-service` / `briefing-and-stats-service` / `storage-maintenance-service`；升级 `webdav-sync-service`（dossier/dossier_item/web_watch/search_watch 原生双向合并、412 恢复、自动同步守卫）、`interop-service`（Backup v4 脱敏扩展）、`sync-service`、`audio-controller`。
   - **W4（Android 原生与工程加固）**：扩展 `VaultCryptoCodec.java` 4 前缀白名单；新增 `MediaPlaybackStateCodec` / `GlassNewsMediaService` / `GlassNewsMediaPlugin` / `ShortcutActionParser` / `GlassNewsAppShortcutsPlugin` / `res/xml/shortcuts.xml`；更新 `MainActivity` 与 `AndroidManifest`（严守 4 权限）；`build.gradle` 版本与无密钥 Release 签名脚手架；`proguard-rules.pro` R8 保活；清理 `ExampleUnitTest.java` 并补 JUnit 4；升级 `.github/workflows/android-debug.yml`。
   - **W5（四语词典 + 全量移动 UI + 平板自适应）**：`src/i18n/locales/{zh-CN,en-US,ja-JP,ko-KR}/mobile-a3.ts`；`MobileAdaptiveShell.tsx` 平板/折叠屏 65/35 双栏；R17 头版差异、风声观察室、副驾驶、精读微工具与按需 AI、选题单与 3:4 图卡、频道文件夹树/RSS 嗅探/FreshRSS & Miniflux/Search & Web Watch、晨报周报统计、设置 BYOK/WebDAV 自动同步 + 412 恢复/存储体检。
@@ -26,7 +26,7 @@
 
 ## 3. 移动端 SQLite Schema v3 契约（W2 落地）
 
-`MOBILE_SCHEMA_VERSION` 由 `2` 升至 `3`，三驱动（`capacitor-sqlite-driver.ts`、`indexeddb-driver.ts`、`driver.ts` InMemory）同步幂等迁移，v1/v2 旧库无损升级。`sources` 幂等追加 `external_item_id` / `comment_rss_url`；新增 12 张表：
+`MOBILE_SCHEMA_VERSION` 由 `2` 升至 `3`，三驱动（`capacitor-sqlite-driver.ts`、`indexeddb-driver.ts`、`driver.ts` InMemory）同步幂等迁移，v1/v2 旧库无损升级。`sources` 幂等追加 `external_item_id` / `comment_rss_url`；新增 13 张表：
 
 | 新表 | 用途 | WebDAV 同步 | Backup v4 |
 | --- | --- | --- | --- |

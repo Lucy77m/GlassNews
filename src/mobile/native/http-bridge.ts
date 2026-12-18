@@ -473,7 +473,7 @@ function createStrictHttpsFetch(options: StrictHttpsFetchOptions = {}): FetchLik
     const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
     const safeUrl = assertSafeSelfHostedUrl(rawUrl, { allowLan })
     if (isLoopbackHost(safeUrl.hostname)) {
-      throw new Error('Mobile BYOK / feed-sync rejects loopback addresses; use a public or opted-in LAN https:// endpoint')
+      throw new Error('Mobile own-key / feed-sync rejects loopback addresses; use a public or opted-in LAN https:// endpoint')
     }
     const method = (init?.method ?? 'GET').toUpperCase()
     const headers = normalizeHeaders(init?.headers)

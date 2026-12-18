@@ -1,6 +1,7 @@
 package com.glassnews.app.mobile;
 
 import android.content.Intent;
+import android.view.HapticFeedbackConstants;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -43,6 +44,23 @@ public class GlassNewsAppShortcutsPlugin extends Plugin {
     public void load() {
         super.load();
         activeInstance = this;
+    }
+
+    /** Use view feedback to respect system preferences without requesting VIBRATE. */
+    @PluginMethod
+    public void feedback(PluginCall call) {
+        String kind = call.getString("kind", "light");
+        int effect = switch (kind) {
+            case "medium" -> HapticFeedbackConstants.LONG_PRESS;
+            case "success" -> android.os.Build.VERSION.SDK_INT >= 30
+                ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY;
+            case "selection" -> HapticFeedbackConstants.CLOCK_TICK;
+            default -> HapticFeedbackConstants.KEYBOARD_TAP;
+        };
+        getActivity().runOnUiThread(() -> {
+            getBridge().getWebView().performHapticFeedback(effect);
+            call.resolve();
+        });
     }
 
     @PluginMethod

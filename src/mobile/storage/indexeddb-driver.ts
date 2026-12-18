@@ -766,15 +766,12 @@ export class IndexedDbMobileRepository implements MobileRepository {
 
   async getStorageStats(): Promise<MobileStorageStats> {
     const tableNames = ['sources', 'topics', 'article_cache', 'bookmarks', 'article_highlights', 'translation_cache', 'external_comment_cache', 'report_revisions', 'source_rank_history', 'topic_dossiers', 'dossier_items', 'feed_sync_accounts', 'web_watch_sources', 'search_watch_feeds', 'copilot_messages', 'weekly_reviews']
-    const tables: Array<{ name: string; rows: number }> = []
-    for (const name of tableNames) {
-      try {
-        const items = await this.getAll(name)
-        tables.push({ name, rows: items.length })
-      } catch {
-        tables.push({ name, rows: 0 })
-      }
-    }
+    const db = this.requireDb()
+    const tx = db.transaction(tableNames, 'readonly')
+    const tables = await Promise.all(tableNames.map(async (name) => ({
+      name,
+      rows: await idbRequest(tx.objectStore(name).count()),
+    })))
     const totalRows = tables.reduce((sum, t) => sum + t.rows, 0)
     return { driver: 'indexeddb', generatedAt: new Date().toISOString(), tables, totalRows }
   }

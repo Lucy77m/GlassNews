@@ -169,6 +169,16 @@ describe('Mobile Stage A3 W6 — FreshRSS/Miniflux sync, feed discovery & Watch 
     await expect(redirectClient.listSubscriptions()).rejects.toBeInstanceOf(FeedSyncHttpError)
   })
 
+  it('rejects unsafe account URLs before persisting or displaying them', async () => {
+    const repo = new InMemoryMobileRepository()
+    await repo.init()
+    for (const host of ['user:pass@example.com', 'localhost', '192.168.0.1', 'example.com/?token=test', 'example.com/#secret']) {
+      const result = await saveMobileFeedSyncAccount(repo, { provider: 'miniflux', baseUrl: mkUrl(host, '') })
+      expect(result.ok).toBe(false)
+    }
+    expect(await repo.listFeedSyncAccounts()).toEqual([])
+  })
+
   it('stores feed-sync accounts/secrets in the vault, dedupes outbox and reports honest skip states', async () => {
     resetMemoryVaultForTests()
     const repo = new InMemoryMobileRepository()

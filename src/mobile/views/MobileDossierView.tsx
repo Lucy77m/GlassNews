@@ -45,7 +45,9 @@ async function shareRenderedCard(dataUrl: string, filename: string, title: strin
   }
   try {
     if (typeof fetch === 'function' && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      const blob = await (await fetch(dataUrl)).blob()
+      const resp = await fetch(dataUrl)
+      if (!resp.ok) return false
+      const blob = await resp.blob()
       const file = new File([blob], filename, { type: 'image/png' })
       if (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] })) {
         await navigator.share({ title, files: [file] })

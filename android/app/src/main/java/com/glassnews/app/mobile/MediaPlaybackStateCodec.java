@@ -9,7 +9,7 @@ import org.json.JSONObject;
  *
  * Core validation/clamping helpers have zero Android framework dependencies so
  * JUnit 4 can verify them directly on JVM. The JSON (de)serialization helpers use
- * org.json, which is only exercised at Android runtime (stubbed on JVM tests).
+ * org.json from Android, with the Android JSON implementation on the local test classpath.
  */
 public final class MediaPlaybackStateCodec {
 
@@ -63,7 +63,7 @@ public final class MediaPlaybackStateCodec {
     }
 
     public static double clampSeconds(double value, double max) {
-        if (Double.isNaN(value) || Double.isInfinite(value)) {
+        if (Double.isNaN(value)) {
             return 0.0d;
         }
         return Math.min(max, Math.max(0.0d, value));

@@ -334,8 +334,8 @@ export function MobileTopicDetailView({
             <div>
               <p className="text-xs font-semibold">{t('mobile.a3.debate.consensus')}</p>
               <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs">
-                {debateCard.consensus.map((line, i) => (
-                  <li key={i}>{line}</li>
+                {debateCard.consensus.map((line) => (
+                  <li key={line}>{line}</li>
                 ))}
               </ul>
             </div>
@@ -344,8 +344,8 @@ export function MobileTopicDetailView({
             <div>
               <p className="text-xs font-semibold">{t('mobile.a3.debate.divergences')}</p>
               <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs">
-                {debateCard.coreDivergences.map((line, i) => (
-                  <li key={i}>{line}</li>
+                {debateCard.coreDivergences.map((line) => (
+                  <li key={line}>{line}</li>
                 ))}
               </ul>
             </div>
@@ -354,8 +354,8 @@ export function MobileTopicDetailView({
             <div>
               <p className="text-xs font-semibold">{t('mobile.a3.debate.branches')}</p>
               <ul className="mt-1 space-y-1 text-xs">
-                {debateCard.branches72h.map((branch, i) => (
-                  <li key={i} className="rounded-md bg-[var(--canvas)] p-2">
+                {debateCard.branches72h.map((branch) => (
+                  <li key={branch.title} className="rounded-md bg-[var(--canvas)] p-2">
                     <p className="font-medium">{branch.title}</p>
                     <p className="text-[var(--muted)]">
                       {t('mobile.a3.debate.probability', { range: branch.probabilityRange })} ·{' '}

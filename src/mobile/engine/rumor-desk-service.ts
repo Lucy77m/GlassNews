@@ -3,6 +3,7 @@
  * Deterministic Zero-AI event-level rumor state aggregation with local manual override that
  * survives recomputation. Always ships the neutral disclaimer.
  */
+import { mapWithConcurrency } from '@/core/map-with-concurrency'
 import {
   RUMOR_NEUTRAL_DISCLAIMER,
   classifyRumorDomain,
@@ -66,17 +67,17 @@ export async function recomputeMobileRumorStates(
     repo.listSources(),
   ])
   const sourceById = new Map(sources.map((s) => [s.id, s]))
-  let written = 0
+  const byTopic = new Map<string, MobileSourceRow[]>()
+  for (const link of links) {
+    const source = sourceById.get(link.source_id)
+    if (!source) continue
+    const group = byTopic.get(link.topic_id)
+    if (group) group.push(source)
+    else byTopic.set(link.topic_id, [source])
+  }
 
-  for (const topic of topics) {
-    const topicSources = links
-      .filter((l) => l.topic_id === topic.id)
-      .map((l) => sourceById.get(l.source_id))
-      .filter((s): s is MobileSourceRow => Boolean(s))
-    if (topicSources.length === 0) {
-      const existingEmpty = await repo.getTopicRumorState(topic.id)
-      if (!existingEmpty) continue
-    }
+  const written = await mapWithConcurrency(topics, 4, async (topic) => {
+    const topicSources = byTopic.get(topic.id) ?? []
     const items: RumorSignalItem[] = topicSources.map((s) => {
       const classified = classifySourceRumorSignal({
         id: s.id,
@@ -98,6 +99,7 @@ export async function recomputeMobileRumorStates(
     const transition = resolveRumorTransition(items, nowIso)
     const domain = classifyRumorDomain(topic.category, topic.headline, topic.neutral_summary)
     const existing = await repo.getTopicRumorState(topic.id)
+    if (!topicSources.length && !existing) return false
     const overrideState = existing?.user_override_state ?? null
     const effective = overrideState ?? transition.autoState
     await repo.upsertTopicRumorState({
@@ -115,9 +117,9 @@ export async function recomputeMobileRumorStates(
       transitioned_at: transition.transitionedAt,
       updated_at: nowIso,
     })
-    written += 1
-  }
-  return written
+    return true
+  })
+  return written.filter(Boolean).length
 }
 
 /** Apply or clear a local manual rumor override for a topic (recompute preserves it). */

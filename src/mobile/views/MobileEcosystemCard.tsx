@@ -3,10 +3,9 @@ import { RefreshCw, Rss, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
   discoverMobileFeeds,
-  listMobileFeedSyncAccounts,
   saveMobileFeedSyncAccount,
   saveMobileFeedSyncSecret,
-  syncMobileFeedSyncAccount,
+  syncAllMobileFeedSyncAccounts,
 } from '@/mobile/engine'
 import type { MobileRepository } from '@/mobile/storage'
 import type { MobileTranslateFn } from './time-format'
@@ -51,13 +50,19 @@ export function MobileEcosystemCard({ repo, t, onShowToast }: MobileEcosystemCar
         return
       }
       if (secret.trim()) {
-        await saveMobileFeedSyncSecret(repo, res.account.id, { apiToken: secret.trim() })
+        const saved = await saveMobileFeedSyncSecret(repo, res.account.id, { apiToken: secret.trim() })
+        if (!saved.ok) {
+          onShowToast(t('mobile.a3.channels.syncFailed'))
+          return
+        }
       }
       setServerUrl('')
       setUsername('')
-      setSecret('')
       onShowToast(t('mobile.a3.channels.addAccount'))
+    } catch {
+      onShowToast(t('mobile.a3.channels.syncFailed'))
     } finally {
+      setSecret('')
       setBusy(false)
     }
   }
@@ -66,14 +71,13 @@ export function MobileEcosystemCard({ repo, t, onShowToast }: MobileEcosystemCar
     if (!repo || busy) return
     setBusy(true)
     try {
-      const accounts = await listMobileFeedSyncAccounts(repo)
-      let pulled = 0
-      let pushed = 0
-      for (const account of accounts) {
-        const res = await syncMobileFeedSyncAccount(repo, account.id)
-        pulled += res.imported
-        pushed += res.flushedOutbox
+      const results = await syncAllMobileFeedSyncAccounts(repo)
+      if (!results.length || results.some((result) => !result.ok)) {
+        onShowToast(t('mobile.a3.channels.syncFailed'))
+        return
       }
+      const pulled = results.reduce((total, result) => total + result.imported, 0)
+      const pushed = results.reduce((total, result) => total + result.flushedOutbox, 0)
       onShowToast(t('mobile.a3.channels.syncDone', { pulled, pushed }))
     } catch {
       onShowToast(t('mobile.a3.channels.syncFailed'))

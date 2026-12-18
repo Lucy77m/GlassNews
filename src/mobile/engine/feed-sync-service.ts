@@ -4,7 +4,9 @@
  * flushed BEFORE pulling. Remote categories map to the local `feed_groups` folder tree. Single-account
  * isolated failure tolerance; never mutates the user's network mode.
  */
+import { mapWithConcurrency } from '@/core/map-with-concurrency'
 import { createFeedSyncClient, normalizeArticleUrl, sha256Hex } from '@/core'
+import { checkSafeSelfHostedUrl, isLoopbackHost } from '@/core/url-safety'
 import type {
   FeedSyncAccount,
   FeedSyncAccountInput,
@@ -59,12 +61,10 @@ export async function listMobileFeedSyncAccounts(
   vault: MobileVaultClient = createMobileVault(),
 ): Promise<FeedSyncAccount[]> {
   const rows = await repo.listFeedSyncAccounts()
-  const out: FeedSyncAccount[] = []
-  for (const row of rows) {
+  return mapWithConcurrency(rows, 4, async (row) => {
     const hasSecret = await vault.hasSecret(feedSyncSecretVaultKey(row.id)).catch(() => row.has_secret_configured === 1)
-    out.push({ ...rowToAccount(row), hasSecretConfigured: hasSecret })
-  }
-  return out
+    return { ...rowToAccount(row), hasSecretConfigured: hasSecret }
+  })
 }
 
 export async function saveMobileFeedSyncAccount(
@@ -77,6 +77,14 @@ export async function saveMobileFeedSyncAccount(
   if (!baseUrl) return { ok: false, error: '自托管服务地址不能为空' }
   if (!/^https:\/\//i.test(baseUrl)) return { ok: false, error: '仅允许 https:// 自托管地址（拒绝明文 HTTP）' }
   const priorRow = input.id ? (await repo.listFeedSyncAccounts()).find((a) => a.id === input.id) ?? null : null
+  const allowLan = input.allowLanSelfHosted ?? (priorRow?.allow_lan_self_hosted === 1)
+  const checked = checkSafeSelfHostedUrl(baseUrl, { allowLan })
+  if (!checked.ok || isLoopbackHost(checked.url.hostname) || checked.url.search || checked.url.hash || baseUrl.length > 500) {
+    return { ok: false, error: '请使用不含凭据、查询参数或片段的安全服务地址' }
+  }
+  if (priorRow?.has_secret_configured && priorRow.base_url !== baseUrl) {
+    return { ok: false, error: '更换服务地址前请先清除旧凭据' }
+  }
   const id = input.id || newId('feed-sync')
   const row: MobileFeedSyncAccountRow = {
     id,
@@ -84,8 +92,8 @@ export async function saveMobileFeedSyncAccount(
     name: (input.name ?? '').trim().slice(0, 120) || baseUrl.replace(/^https:\/\//, '').slice(0, 120),
     base_url: baseUrl.slice(0, 500),
     username: (input.username ?? '').trim().slice(0, 200),
-    enabled: input.enabled === false ? 0 : (priorRow?.enabled ?? 1),
-    allow_lan_self_hosted: input.allowLanSelfHosted ? 1 : (priorRow?.allow_lan_self_hosted ?? 0),
+    enabled: input.enabled == null ? (priorRow?.enabled ?? 1) : input.enabled ? 1 : 0,
+    allow_lan_self_hosted: allowLan ? 1 : 0,
     has_secret_configured: priorRow?.has_secret_configured ?? 0,
     last_synced_at: priorRow?.last_synced_at ?? null,
     last_success_at: priorRow?.last_success_at ?? null,
@@ -111,7 +119,7 @@ export async function saveMobileFeedSyncSecret(
   await vault.setSecret(feedSyncSecretVaultKey(accountId), secretText)
   const has = await vault.hasSecret(feedSyncSecretVaultKey(accountId))
   await repo.upsertFeedSyncAccount({ ...account, has_secret_configured: has ? 1 : 0, updated_at: new Date().toISOString() })
-  return { ok: true, masked: '••••' }
+  return has ? { ok: true, masked: '••••' } : { ok: false, error: '凭据未保存' }
 }
 
 export async function deleteMobileFeedSyncSecret(
@@ -211,20 +219,6 @@ function itemToSourceRow(
   }
 }
 
-async function upsertGroup(repo: MobileRepository, groupId: string, name: string, nowIso: string): Promise<void> {
-  const existing = (await repo.listFeedGroups()).find((g) => g.id === groupId)
-  const row: MobileFeedGroupRow = {
-    id: groupId,
-    name,
-    parent_id: null,
-    sort_order: existing?.sort_order ?? 0,
-    source: 'sync',
-    created_at: existing?.created_at ?? nowIso,
-    updated_at: nowIso,
-  }
-  await repo.upsertFeedGroup(row)
-}
-
 /** Flush outbox, then pull subscriptions + items for a single account (isolated failure tolerance). */
 export async function syncMobileFeedSyncAccount(
   repo: MobileRepository,
@@ -237,7 +231,7 @@ export async function syncMobileFeedSyncAccount(
   if (!account) return { ok: false, accountId, provider: 'freshrss', flushedOutbox: 0, imported: 0, updated: 0, markedRead: 0, markedStarred: 0, groups: 0, error: '账号不存在' }
   const provider = account.provider
   if (account.enabled !== 1) return { ok: false, accountId, provider, flushedOutbox: 0, imported: 0, updated: 0, markedRead: 0, markedStarred: 0, groups: 0, skippedReason: 'disabled' }
-  const secret = await readSecret(vault, accountId)
+  const secret = await readSecret(vault, accountId).catch(() => null)
   if (!secret) {
     await repo.upsertFeedSyncAccount({ ...account, last_error: '缺少凭据', updated_at: nowIso })
     return { ok: false, accountId, provider, flushedOutbox: 0, imported: 0, updated: 0, markedRead: 0, markedStarred: 0, groups: 0, skippedReason: 'missing_secret' }
@@ -261,7 +255,8 @@ export async function syncMobileFeedSyncAccount(
     // 1. Flush offline outbox BEFORE pulling.
     const outbox = await repo.listFeedSyncOutbox(accountId)
     const flushedIds: string[] = []
-    for (const entry of outbox) {
+    // FreshRSS reuses a per-client login and write token. Keep mutations in queue order.
+    await mapWithConcurrency(outbox, 1, async (entry) => {
       try {
         if (entry.action === 'read') {
           await client.markRead(entry.remote_item_id, entry.value === 1)
@@ -275,58 +270,62 @@ export async function syncMobileFeedSyncAccount(
       } catch {
         // retain failed outbox entries for retry
       }
-    }
+    })
     if (flushedIds.length > 0) await repo.deleteFeedSyncOutbox(flushedIds)
 
     // 2. Pull subscriptions -> feed_groups tree + members.
     const { feeds, categories } = await client.listSubscriptions()
-    const groupIdByName = new Map<string, string>()
-    for (const category of categories) {
-      const groupId = `sync-group:${accountId}:${sha256Hex(category.name).slice(0, 12)}`
-      groupIdByName.set(category.name, groupId)
-      await upsertGroup(repo, groupId, category.name, nowIso)
-      groups += 1
-    }
-    const existingMembers = new Map(
-      (await repo.listFeedGroupMembers()).map((m) => [`${m.group_id}\u0000${m.feed_url}`, m]),
-    )
-    for (const feed of feeds) {
-      const targetGroups = feed.categoryNames.length > 0 ? feed.categoryNames : ['未分类']
-      for (const name of targetGroups) {
-        const groupId = groupIdByName.get(name) ?? `sync-group:${accountId}:${sha256Hex(name).slice(0, 12)}`
-        if (!groupIdByName.has(name)) {
-          await upsertGroup(repo, groupId, name, nowIso)
-          groupIdByName.set(name, groupId)
-          groups += 1
-        }
+    const [priorGroups, priorMembers] = await Promise.all([repo.listFeedGroups(), repo.listFeedGroupMembers()])
+    const groupById = new Map(priorGroups.map((group) => [group.id, group]))
+    const existingMembers = new Set(priorMembers.map((m) => `${m.group_id}\u0000${m.feed_url}`))
+    const names = new Set(categories.map((category) => category.name))
+    const targets = feeds.map((feed) => {
+      const labels = feed.categoryNames.length ? feed.categoryNames : ['未分类']
+      for (const name of labels) names.add(name)
+      return { feed, labels }
+    })
+    const groupIdByName = new Map([...names].map((name) => [name, `sync-group:${accountId}:${sha256Hex(name).slice(0, 12)}`]))
+    const groupRows: MobileFeedGroupRow[] = Array.from(groupIdByName, ([name, id]) => {
+      const prior = groupById.get(id)
+      return {
+        id, name, parent_id: prior?.parent_id ?? null, sort_order: prior?.sort_order ?? 0,
+        source: 'sync', created_at: prior?.created_at ?? nowIso, updated_at: nowIso,
+      }
+    })
+    await mapWithConcurrency(groupRows, 4, (row) => repo.upsertFeedGroup(row))
+    groups = groupRows.length
+    const members: MobileFeedGroupMemberRow[] = []
+    for (const { feed, labels } of targets) {
+      for (const name of labels) {
+        const groupId = groupIdByName.get(name)
+        if (!groupId) continue
         const key = `${groupId}\u0000${feed.url}`
-        if (!existingMembers.has(key)) {
-          const member: MobileFeedGroupMemberRow = {
-            group_id: groupId,
-            feed_url: feed.url,
-            feed_title: feed.title,
-            created_at: nowIso,
-          }
-          await repo.upsertFeedGroupMember(member)
-        }
+        if (existingMembers.has(key)) continue
+        existingMembers.add(key)
+        members.push({ group_id: groupId, feed_url: feed.url, feed_title: feed.title, created_at: nowIso })
       }
     }
+    await mapWithConcurrency(members, 4, (member) => repo.upsertFeedGroupMember(member))
 
     // 3. Pull items -> feed_sync_item_map + local source rows.
-    const items = await client.listItems({ limit: 100 })
+    const [items, mappings] = await Promise.all([
+      client.listItems({ limit: 100 }),
+      repo.listFeedSyncItemMaps(accountId),
+    ])
+    const known = new Set(mappings.map((row) => row.remote_item_id))
     const sourceRows: MobileSourceRow[] = []
-    for (const item of items) {
-      const mapped = await repo.getFeedSyncItemMap(accountId, item.remoteId)
-      if (mapped) updated += 1
+    const uniqueItems = [...new Map(items.map((item) => [item.remoteId, item])).values()]
+    await mapWithConcurrency(uniqueItems, 4, (item) => repo.upsertFeedSyncItemMap({
+      account_id: accountId,
+      remote_item_id: item.remoteId,
+      local_normalized_url: safeNorm(item.url),
+      title: item.title.slice(0, 300),
+      published_at: item.publishedAt ?? null,
+      mapped_at: nowIso,
+    }))
+    for (const item of uniqueItems) {
+      if (known.has(item.remoteId)) updated += 1
       else imported += 1
-      await repo.upsertFeedSyncItemMap({
-        account_id: accountId,
-        remote_item_id: item.remoteId,
-        local_normalized_url: safeNorm(item.url),
-        title: item.title.slice(0, 300),
-        published_at: item.publishedAt ?? null,
-        mapped_at: nowIso,
-      })
       const row = itemToSourceRow(account, item, nowIso)
       if (row) sourceRows.push(row)
     }
@@ -343,8 +342,9 @@ export async function syncMobileFeedSyncAccount(
     })
 
     return { ok: true, accountId, provider, flushedOutbox, imported, updated, markedRead, markedStarred, groups }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+  } catch {
+    // Never persist server responses or transport errors which can echo credentials.
+    const message = '订阅同步失败，请检查服务地址、网络与凭据'
     await repo.upsertFeedSyncAccount({
       ...account,
       last_synced_at: nowIso,

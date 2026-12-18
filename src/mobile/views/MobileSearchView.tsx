@@ -108,6 +108,7 @@ export function MobileSearchView({ repo, t, onOpenTopic, onOpenReader }: MobileS
             <button
               type="button"
               onClick={() => void clearHistory()}
+              aria-label={t('mobile.a3.search.clearHistory')}
               className="inline-flex items-center gap-1 text-xs text-[var(--muted)]"
             >
               <X className="h-3 w-3" />

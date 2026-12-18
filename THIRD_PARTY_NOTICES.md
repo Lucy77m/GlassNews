@@ -42,6 +42,10 @@ The tables below list direct packages. Bundled font files have separate OFL term
 | `vitest` | MIT | https://github.com/vitest-dev/vitest |
 | `@playwright/test` | Apache-2.0 | https://github.com/microsoft/playwright |
 
+## Android local JVM tests
+
+- [Android JSON 0.0.20131108.vaadin1](https://repo.maven.apache.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.pom) (Apache-2.0) provides the Android JSON implementation for local media codec tests. It is scoped to Gradle testImplementation and excluded from app runtime dependencies.
+
 ## Architectural & Protocol Credits
 
 - Public hot-feed adapter conventions draw conceptual inspiration from open MIT feed aggregators (`newsnow`) while remaining independently implemented on Electron `net.fetch` and local `node:sqlite`.

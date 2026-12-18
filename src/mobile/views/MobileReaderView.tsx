@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bookmark,
-  ExternalLink,
   Headphones,
   Languages,
   Lock,
   Pin,
-  RefreshCw,
   Share2,
   Sparkles,
   Type,
   Volume2,
 } from 'lucide-react'
+import { MobileReaderErrorState, MobileReaderProgress } from './MobileReaderStates'
 import type { TranslationTargetLang } from '@/contracts/translation'
 import { normalizeArticleUrl, validatePodcastAudio } from '@/core'
 import { estimateReadingMinutes } from '@/lib/article-toc'
@@ -371,19 +370,7 @@ export function MobileReaderView({
 
   return (
     <article className="space-y-4" aria-label={t('mobile.reader.title')} data-testid="mobile-reader">
-      {article?.status === 'ready' ? (
-        <div
-          className="gn-mobile-progress-track"
-          role="progressbar"
-          aria-valuenow={scrollPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label={t('mobile.a2.reader.progressLabel', { percent: scrollPercent })}
-          data-testid="reader-progress-bar"
-        >
-          <div className="gn-mobile-progress-fill" style={{ width: `${scrollPercent}%` }} />
-        </div>
-      ) : null}
+      <MobileReaderProgress show={article?.status === 'ready'} percent={scrollPercent} t={t} />
 
         <MobileReaderHeader
           article={article}
@@ -434,31 +421,12 @@ export function MobileReaderView({
           onCopyQuote={handleCopyQuote}
         />
       ) : (
-        <div className="gn-mobile-card space-y-3 p-6 text-center">
-          <p className="text-sm text-[var(--muted)]">
-            {article?.status === 'offline_missing'
-              ? t('mobile.reader.offlineMissing')
-              : t('mobile.reader.loadError')}
-          </p>
-          <div className="flex justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => void loadArticle(true)}
-              className="gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border border-[var(--rule-strong)] px-4 text-xs font-medium"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>{t('mobile.reader.retry')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void openOriginalUrl(url)}
-              className="gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--ink)] px-4 text-xs font-medium text-[var(--canvas)]"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span>{t('mobile.reader.openOriginal')}</span>
-            </button>
-          </div>
-        </div>
+        <MobileReaderErrorState
+          offlineMissing={article?.status === 'offline_missing'}
+          t={t}
+          onRetry={() => void loadArticle(true)}
+          onOpenOriginal={() => void openOriginalUrl(url)}
+        />
       )}
 
       <MobileCommentsPanel

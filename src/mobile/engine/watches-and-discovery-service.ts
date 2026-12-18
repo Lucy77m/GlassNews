@@ -408,7 +408,7 @@ export async function syncMobileSearchWatch(
   const provider = row.provider as SearchWatchProviderId
   if (row.enabled !== 1) return { ok: false, feedId: id, provider, imported: 0, updated: 0, skippedReason: 'disabled' }
   if (!ZERO_KEY_PROVIDERS.includes(provider)) {
-    return { ok: false, feedId: id, provider, imported: 0, updated: 0, skippedReason: 'missing_api_key', error: 'BYOK 搜索源需在设置中配置并提供密钥，移动端此处仅支持零 Key 源' }
+    return { ok: false, feedId: id, provider, imported: 0, updated: 0, skippedReason: 'missing_api_key', error: '自备密钥搜索源需在设置中配置并提供密钥，移动端此处仅支持零 Key 源' }
   }
   const quotaDate = todayKey(nowIso)
   let used = row.daily_requests_used

@@ -148,12 +148,14 @@ export function MobileChannelsTab({
             value={rssUrl}
             onChange={(e) => setRssUrl(e.target.value)}
             placeholder={t('mobile.channels.addRssPlaceholder')}
+            data-testid="mobile-custom-rss-input"
             className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
           <button
             type="button"
             disabled={addingRss}
             onClick={() => void handleAddRss()}
+            data-testid="mobile-custom-rss-add"
             className="gn-mobile-touch inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3.5 text-xs font-medium text-[var(--canvas)] disabled:opacity-60"
           >
             <Plus className="h-4 w-4" />

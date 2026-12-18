@@ -13,7 +13,7 @@ function Test-CompatibleJavaExe {
     return @{ Ok = $false; Version = '' }
   }
   $out = & cmd /c "`"$JavaExe`" -version 2>&1"
-  $firstLine = ($out | Select-Object -First 1) -as [string]
+  $firstLine = ($out | Where-Object { $_ -match '^(openjdk|java) version "' } | Select-Object -First 1) -as [string]
   if ($firstLine -and ($firstLine -match '"(17|21)\.')) {
     return @{ Ok = $true; Version = $firstLine }
   }
@@ -170,6 +170,22 @@ try {
     throw "Expected debug APK was not produced at $apkPath"
   }
 
+  # Library manifests may request extra permissions even when the app manifest looks clean.
+  $manifestPath = Join-Path $androidDir 'app\build\intermediates\merged_manifests\debug\processDebugManifest\AndroidManifest.xml'
+  $manifest = [xml](Get-Content -LiteralPath $manifestPath -Raw)
+  $expected = @(
+    'android.permission.INTERNET'
+    'android.permission.ACCESS_NETWORK_STATE'
+    'android.permission.FOREGROUND_SERVICE'
+    'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'
+  )
+  $permissions = @($manifest.manifest.ChildNodes |
+    Where-Object { $_.LocalName -like 'uses-permission*' } |
+    ForEach-Object { $_.GetAttribute('name', 'http://schemas.android.com/apk/res/android') })
+  if ($permissions.Count -ne $expected.Count -or (Compare-Object $expected $permissions -CaseSensitive)) {
+    throw "Unexpected merged Android permissions: $permissions"
+  }
+  Write-Host "[GlassNews Mobile] Verified merged permissions: $permissions"
   Write-Host "[GlassNews Mobile] Debug APK ready: $apkPath" -ForegroundColor Green
 } finally {
   Pop-Location

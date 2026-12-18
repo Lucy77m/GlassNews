@@ -203,9 +203,9 @@ test('Stage A2 E2E: Settings A2 cards -> RSS sync -> keyword filter & spotlight 
 
   // 2. Add custom HTTPS RSS feed in Channels tab and trigger real sync
   await page.getByTestId('mobile-tab-channels').click()
-  const rssInput = page.locator('input[type="url"]')
+  const rssInput = page.getByTestId('mobile-custom-rss-input')
   await rssInput.fill(A2_FEED_URL)
-  await page.getByRole('button', { name: '添加' }).click()
+  await page.getByTestId('mobile-custom-rss-add').click()
   await expect(page.locator('main')).toContainText('fixture-a2.glassnews.test')
   await page.getByRole('button', { name: '刷新' }).click()
   await expect(page.getByRole('button', { name: '刷新' })).toBeEnabled({ timeout: 30_000 })

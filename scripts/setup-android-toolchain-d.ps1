@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 
 $sdkDir = Join-Path $AndroidRoot 'Sdk'
 $androidUserHome = Join-Path $AndroidRoot '.android'
@@ -24,7 +25,9 @@ function Get-ProjectCompileSdkVersion {
 }
 
 $compileSdk = Get-ProjectCompileSdkVersion
-$targetPlatformPkg = "platforms;android-$compileSdk"
+# API 37 is published with an explicit minor version in sdkmanager --list.
+$platformVersion = if ($compileSdk -eq 37) { '37.0' } else { "$compileSdk" }
+$targetPlatformPkg = "platforms;android-$platformVersion"
 $targetBuildToolsPkg = "build-tools;$compileSdk.0.0"
 
 function Test-CompatibleJavaExe {
@@ -33,7 +36,7 @@ function Test-CompatibleJavaExe {
     return @{ Ok = $false; Version = '' }
   }
   $out = & cmd /c "`"$JavaExe`" -version 2>&1"
-  $firstLine = ($out | Select-Object -First 1) -as [string]
+  $firstLine = ($out | Where-Object { $_ -match '^(openjdk|java) version "' } | Select-Object -First 1) -as [string]
   if ($firstLine -and ($firstLine -match '"(17|21)\.')) {
     return @{ Ok = $true; Version = $firstLine }
   }
@@ -77,7 +80,12 @@ Write-Host '[GlassNews Mobile] D-drive Android toolchain probe (zero C-drive / z
 $jdkProbe = Find-DDriveJdk -PreferredDir $JdkDir
 $sdkManagerBat = Join-Path $sdkDir 'cmdline-tools\latest\bin\sdkmanager.bat'
 $sdkPlatformTools = Join-Path $sdkDir 'platform-tools\adb.exe'
-$sdkExists = (Test-Path $sdkDir) -and ((Test-Path $sdkManagerBat) -or (Test-Path $sdkPlatformTools))
+$platformJar = Join-Path $sdkDir "platforms\android-$platformVersion\android.jar"
+$buildTool = Join-Path $sdkDir "build-tools\$compileSdk.0.0\aapt2.exe"
+# AGP 9.4.1 also selects Build Tools 36.0.0 for the current project.
+$agpBuildTool = Join-Path $sdkDir 'build-tools\36.0.0\aapt2.exe'
+$sdkExists = (Test-Path $agpBuildTool) -and (Test-Path $sdkManagerBat) -and (Test-Path $sdkPlatformTools) -and
+  (Test-Path $platformJar) -and (Test-Path $buildTool)
 
 $currentJavaHome = if ($env:JAVA_HOME) { $env:JAVA_HOME } else { '<unset>' }
 $currentAndroidHome = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { '<unset>' }
@@ -87,7 +95,7 @@ if ($jdkProbe.Found) {
   Write-Host ("    Detected JDK    : {0} ({1})" -f $jdkProbe.Path, $jdkProbe.Version)
 }
 Write-Host ("  Target Android SDK: {0} (ready={1})" -f $sdkDir, $sdkExists)
-Write-Host ("  Target SDK API    : android-{0} ({1})" -f $compileSdk, $targetBuildToolsPkg)
+Write-Host ("  Target SDK API    : android-{0} ({1})" -f $platformVersion, $targetBuildToolsPkg)
 Write-Host ("  ANDROID_USER_HOME : {0} (exists={1})" -f $androidUserHome, (Test-Path $androidUserHome))
 Write-Host ("  GRADLE_USER_HOME  : {0} (exists={1})" -f $gradleUserHome, (Test-Path $gradleUserHome))
 Write-Host ("  Env helper script : {0} (exists={1})" -f $envHelperPath, (Test-Path $envHelperPath))
@@ -112,6 +120,11 @@ if (-not (Test-Path 'D:\')) {
   exit 1
 }
 
+foreach ($target in @($JdkDir, $AndroidRoot)) {
+  if (-not [IO.Path]::IsPathFullyQualified($target) -or [IO.Path]::GetPathRoot($target) -ne 'D:\') {
+    throw 'Only absolute D-drive toolchain paths are supported.'
+  }
+}
 $downloadDir = Join-Path $AndroidRoot '_downloads'
 foreach ($dir in @('D:\tools', $AndroidRoot, $sdkDir, $androidUserHome, $gradleUserHome, $downloadDir)) {
   if (-not (Test-Path $dir)) {
@@ -119,24 +132,27 @@ foreach ($dir in @('D:\tools', $AndroidRoot, $sdkDir, $androidUserHome, $gradleU
   }
 }
 
+$env:TEMP = $downloadDir
+$env:TMP = $downloadDir
+
 # 1. Install Eclipse Temurin JDK 21 to D:\tools\jdk-21 if missing
 if (-not $jdkProbe.Found) {
   Write-Host '[GlassNews Mobile] Downloading Eclipse Temurin JDK 21 (Windows x64 ZIP) to D:\...' -ForegroundColor Cyan
   $jdkZip = Join-Path $downloadDir 'temurin-jdk-21-win-x64.zip'
   $jdkUrl = 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk'
-  Invoke-WebRequest -Uri $jdkUrl -OutFile $jdkZip -UseBasicParsing
+  & curl.exe -fL --retry 3 --retry-delay 2 -o $jdkZip $jdkUrl
+  if ($LASTEXITCODE -ne 0) { throw "curl JDK download failed with exit code $LASTEXITCODE" }
 
-  $jdkExtractTmp = Join-Path $downloadDir 'jdk-extract'
-  if (Test-Path $jdkExtractTmp) { Remove-Item -Recurse -Force $jdkExtractTmp }
+  $jdkExtractTmp = Join-Path $downloadDir "jdk-extract-$([guid]::NewGuid())"
   Expand-Archive -Path $jdkZip -DestinationPath $jdkExtractTmp -Force
 
   $innerDir = Get-ChildItem -Path $jdkExtractTmp -Directory | Select-Object -First 1
   if (-not $innerDir) {
     throw 'Failed to locate extracted JDK directory.'
   }
-  if (Test-Path $JdkDir) { Remove-Item -Recurse -Force $JdkDir }
+  if (Test-Path $JdkDir) { throw "Refusing to overwrite an existing toolchain at $JdkDir" }
   Move-Item -Path $innerDir.FullName -Destination $JdkDir -Force
-  Remove-Item -Recurse -Force $jdkExtractTmp
+  Remove-Item -LiteralPath $jdkExtractTmp
   Write-Host "[GlassNews Mobile] Installed JDK 21 at $JdkDir" -ForegroundColor Green
   $jdkProbe = Find-DDriveJdk -PreferredDir $JdkDir
 }
@@ -146,18 +162,18 @@ if (-not (Test-Path $sdkManagerBat)) {
   Write-Host '[GlassNews Mobile] Downloading Android Command-Line Tools (Windows ZIP) to D:\...' -ForegroundColor Cyan
   $cliZip = Join-Path $downloadDir 'android-commandlinetools-win.zip'
   $cliUrl = 'https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip'
-  Invoke-WebRequest -Uri $cliUrl -OutFile $cliZip -UseBasicParsing
+  & curl.exe -fL --retry 3 --retry-delay 2 -o $cliZip $cliUrl
+  if ($LASTEXITCODE -ne 0) { throw "curl cmdline-tools download failed with exit code $LASTEXITCODE" }
 
-  $cliExtractTmp = Join-Path $downloadDir 'cmdline-extract'
-  if (Test-Path $cliExtractTmp) { Remove-Item -Recurse -Force $cliExtractTmp }
+  $cliExtractTmp = Join-Path $downloadDir "cmdline-extract-$([guid]::NewGuid())"
   Expand-Archive -Path $cliZip -DestinationPath $cliExtractTmp -Force
 
   $cmdlineParent = Join-Path $sdkDir 'cmdline-tools'
   $cmdlineLatest = Join-Path $cmdlineParent 'latest'
   if (-not (Test-Path $cmdlineParent)) { New-Item -ItemType Directory -Path $cmdlineParent -Force | Out-Null }
-  if (Test-Path $cmdlineLatest) { Remove-Item -Recurse -Force $cmdlineLatest }
+  if (Test-Path $cmdlineLatest) { throw "Refusing to overwrite an existing toolchain at $cmdlineLatest" }
   Move-Item -Path (Join-Path $cliExtractTmp 'cmdline-tools') -Destination $cmdlineLatest -Force
-  Remove-Item -Recurse -Force $cliExtractTmp
+  Remove-Item -LiteralPath $cliExtractTmp
   Write-Host "[GlassNews Mobile] Installed Android cmdline-tools at $cmdlineLatest" -ForegroundColor Green
 }
 
@@ -170,12 +186,19 @@ $env:ANDROID_USER_HOME = $androidUserHome
 $env:GRADLE_USER_HOME = $gradleUserHome
 $env:PATH = "$resolvedJdk\bin;$sdkDir\cmdline-tools\latest\bin;$sdkDir\platform-tools;$env:PATH"
 
-Write-Host ("[GlassNews Mobile] Installing platform-tools, android-{0}, {1} into {2}..." -f $compileSdk, $targetBuildToolsPkg, $sdkDir) -ForegroundColor Cyan
-$yesLines = (@('y') * 20) -join "`n"
-$yesLines | & $sdkManagerBat "--sdk_root=$sdkDir" --licenses | Out-Null
-& $sdkManagerBat "--sdk_root=$sdkDir" 'platform-tools' $targetPlatformPkg $targetBuildToolsPkg
-if ($LASTEXITCODE -ne 0) {
-  throw "sdkmanager exited with code $LASTEXITCODE"
+if (-not $sdkExists) {
+  $packages = @('platform-tools', $targetPlatformPkg, $targetBuildToolsPkg, 'build-tools;36.0.0') | Select-Object -Unique
+  Write-Host "[GlassNews Mobile] Installing $packages into $sdkDir..." -ForegroundColor Cyan
+  # Accept only the terms prompted for the requested packages.
+  $yesLines = (@('y') * 20) -join "`n"
+  $yesLines | & $sdkManagerBat "--sdk_root=$sdkDir" @packages
+  if ($LASTEXITCODE -ne 0) {
+    throw "sdkmanager exited with code $LASTEXITCODE"
+  }
+}
+
+foreach ($required in @($sdkPlatformTools, $platformJar, $buildTool, $agpBuildTool)) {
+  if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing SDK component: $required" }
 }
 
 # 4. Generate process-scoped environment helper script (zero registry modification)

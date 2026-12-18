@@ -133,7 +133,8 @@ function buildTopicEntry(
   sources: Array<{ id: string; url: string; source_label: string }>,
 ): DailyBriefingTopicEntry {
   const sourceIds = links.filter((l) => l.topic_id === topicId).map((l) => l.source_id)
-  const related = sources.filter((s) => sourceIds.includes(s.id))
+  const sourceIdSet = new Set(sourceIds)
+  const related = sources.filter((s) => sourceIdSet.has(s.id))
   return {
     topicId,
     headline,

@@ -39,8 +39,7 @@ const DEAD_SOURCE_FAILURE_THRESHOLD = 3
 export async function disableMobileDeadSources(
   repo: MobileRepository,
 ): Promise<{ ok: boolean; disabled: string[] }> {
-  const states = await repo.listAdapterStates()
-  const settings = await repo.getSettings()
+  const [states, settings] = await Promise.all([repo.listAdapterStates(), repo.getSettings()])
   const already = new Set(settings.disabledAdapters)
   const dead = states
     .filter((s) => s.consecutive_failures >= DEAD_SOURCE_FAILURE_THRESHOLD && !already.has(s.adapter_id))

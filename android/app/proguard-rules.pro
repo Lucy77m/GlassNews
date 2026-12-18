@@ -14,7 +14,7 @@
 # Capacitor annotations drive runtime reflection — never let R8 strip them.
 -keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
 -keepclassmembers class * {
-    @com.getcapacitor.annotation.PluginMethod <methods>;
+    @com.getcapacitor.PluginMethod <methods>;
 }
 -keep class com.glassnews.app.mobile.GlassNewsMediaService { *; }
 

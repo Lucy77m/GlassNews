@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from '../map-with-concurrency'
 import type {
   ArticleCommentsRequest,
   ArticleCommentsResult,
@@ -183,24 +184,6 @@ function buildSourceErrorResult(
     noticeMessage: '评论拉取失败，已诚实降级，请稍后重试',
     error: sanitizeCommentErrorMessage(error, secrets),
   }
-}
-
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length)
-  let cursor = 0
-  const runners = Array.from({ length: Math.min(Math.max(1, limit), items.length) }, async () => {
-    while (cursor < items.length) {
-      const index = cursor
-      cursor += 1
-      results[index] = await worker(items[index])
-    }
-  })
-  await Promise.all(runners)
-  return results
 }
 
 function collectComments(sources: CommentSourceResult[], extra: CommentSourceResult[]): ExternalComment[] {

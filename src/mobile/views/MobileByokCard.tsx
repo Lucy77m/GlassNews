@@ -152,6 +152,7 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
                       type="password"
                       value={apiKey}
                       onChange={(e) => setApiKey(e.target.value)}
+                      aria-label={t('mobile.a3.settings.byokApiKey')}
                       className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
                       data-testid="byok-api-key"
                     />

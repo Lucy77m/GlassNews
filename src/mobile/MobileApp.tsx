@@ -8,7 +8,8 @@ import { useMobileShortcuts } from './hooks/useMobileShortcuts'
 import { useMobileSharedTarget } from './hooks/useMobileSharedTarget'
 import { useMobileWorkspace } from './hooks/useMobileWorkspace'
 import { MobileAudioMiniBar } from './views/MobileAudioMiniBar'
-import { MobileAdaptiveShell, viewScrollKey } from './views/MobileAdaptiveShell'
+import { MobileAdaptiveShell } from './views/MobileAdaptiveShell'
+import { viewScrollKey } from './views/view-scroll-key'
 import { MobileMainRouter } from './views/MobileMainRouter'
 
 export type MobileTabId = 'hot' | 'channels' | 'library' | 'settings'
@@ -120,7 +121,7 @@ export default function MobileApp() {
     currentKeyRef.current = currentKey
     backHandlerRef.current = handleBack
     exitHintRef.current = () => ws.showToast(ws.t('mobile.nav.exitHint'))
-  }, [currentKey, openSharedTarget, handleBack, ws])
+  }, [currentKey, handleBack, ws])
 
   useEffect(() => {
     return registerMobileBackButton(

@@ -16,6 +16,7 @@ export const MOBILE_SHORTCUT_ACTIONS: readonly MobileShortcutActionId[] = [
 ]
 
 export interface GlassNewsAppShortcutsPluginInterface {
+  feedback?(options: { kind: string }): Promise<void>
   /** Returns and clears the pending shortcut action (cold-start consumed once). */
   consumePendingAction(): Promise<{ action: string | null }>
   addListener(
@@ -24,7 +25,7 @@ export interface GlassNewsAppShortcutsPluginInterface {
   ): Promise<PluginListenerHandle>
 }
 
-const GlassNewsAppShortcuts = registerPlugin<GlassNewsAppShortcutsPluginInterface>('GlassNewsAppShortcuts')
+export const GlassNewsAppShortcuts = registerPlugin<GlassNewsAppShortcutsPluginInterface>('GlassNewsAppShortcuts')
 
 export type MobileAppShortcutBackend = 'android-shortcuts' | 'unavailable'
 

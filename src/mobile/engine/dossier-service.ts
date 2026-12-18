@@ -2,6 +2,7 @@
  * Stage A3 D3 — R19 cross-device dossiers + zero-AI self-check + academic citations + 3:4 cards
  * for GlassNews Mobile. Reuses `src/lib/` pure modules; no AI required for any path here.
  */
+import { mapWithConcurrency } from '@/core/map-with-concurrency'
 import { RUMOR_NEUTRAL_DISCLAIMER } from '@/core'
 import type {
   AddDossierItemInput,
@@ -214,8 +215,8 @@ export async function buildMobileDossierPacket(
 ): Promise<DossierEvidencePacket | null> {
   const dossier = await repo.getTopicDossier(dossierId)
   if (!dossier) return null
-  const items = await repo.listDossierItems(dossierId)
-  const [sources, topicLinks, rumorStates, highlights] = await Promise.all([
+  const [items, sources, topicLinks, rumorStates, highlights] = await Promise.all([
+    repo.listDossierItems(dossierId),
     repo.listSources(),
     repo.listTopicSources(),
     repo.listTopicRumorStates(),
@@ -279,8 +280,8 @@ export async function buildMobileDossierPacket(
   timeline.sort((a, b) => a.observedAt.localeCompare(b.observedAt))
 
   const verifiableDifferences: VerifiableQuoteItem[] = []
-  for (const topicId of topicIds) {
-    const diffs = await getMobileTopicDifferences(repo, topicId)
+  const differences = await mapWithConcurrency(topicIds, 4, (id) => getMobileTopicDifferences(repo, id))
+  for (const diffs of differences) {
     for (const d of diffs) {
       verifiableDifferences.push({
         kind: d.kind,

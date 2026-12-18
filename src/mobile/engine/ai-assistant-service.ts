@@ -258,8 +258,10 @@ export async function askMobileCopilotLocal(
   input: CopilotAskInput,
   nowIso: string = new Date().toISOString(),
 ): Promise<CopilotLocalAskResult> {
-  const session = await ensureSession(repo, input, nowIso)
-  const result = await askMobileLocalLibrary(repo, input.query, input.selectionText ?? '')
+  const [session, result] = await Promise.all([
+    ensureSession(repo, input, nowIso),
+    askMobileLocalLibrary(repo, input.query, input.selectionText ?? ''),
+  ])
   const userRow = await persistCopilotMessage(repo, {
     session_id: session.id,
     role: 'user',
@@ -277,20 +279,12 @@ export async function askMobileCopilotLocal(
     created_at: nowIso,
   })
   const assistantRow = await persistCopilotMessage(repo, {
-    session_id: session.id,
+    ...userRow,
     role: 'assistant',
-    mode: 'local_evidence',
     content: result.answer,
     citations_json: JSON.stringify(result.citations),
-    provider_id: null,
-    model: null,
-    status: 'completed',
-    token_budget: 0,
     tokens_used: estimateTokensFromText(result.answer),
     usage_estimated: 1,
-    error_code: null,
-    error_message: null,
-    created_at: nowIso,
   })
   await repo.upsertCopilotSession({ ...session, updated_at: nowIso })
   return {
@@ -304,7 +298,7 @@ export async function askMobileCopilotLocal(
 async function resolveActiveProvider(
   repo: MobileRepository,
   vault: MobileVaultClient,
-): Promise<{ provider: MobileByokProviderConfig; secret: string | undefined } | null> {
+): Promise<{ provider: MobileByokProviderConfig; secret: string | undefined; budget: number } | null> {
   const settings = await repo.getSettings()
   if (!settings.byokEnabled) return null
   const provider =
@@ -315,7 +309,7 @@ async function resolveActiveProvider(
       ? undefined
       : (await vault.getSecret(byokApiKeyVaultKey(provider.id)).catch(() => null)) ?? undefined
   if (provider.kind !== 'ollama' && !secret) return null
-  return { provider, secret }
+  return { provider, secret, budget: settings.byokCopilotTokenBudget }
 }
 
 export interface MobileByokProviderResult {
@@ -333,7 +327,7 @@ function byokUnavailable(): MobileByokProviderResult {
   return {
     ok: false,
     errorCode: 'byok_not_configured',
-    errorMessage: '未配置可选 BYOK 模型；主流程与本地证据能力不受影响，继续免费可用。',
+    errorMessage: '未配置可选的自备模型；主流程与本地证据能力不受影响，继续免费可用。',
   }
 }
 
@@ -347,13 +341,14 @@ export async function askMobileCopilotByok(
   const vault = options.vault ?? createMobileVault()
   const active = await resolveActiveProvider(repo, vault)
   if (!active) return { ok: false, errorCode: 'byok_not_configured', errorMessage: byokUnavailable().errorMessage }
-  const settings = await repo.getSettings()
-  const session = await ensureSession(repo, input, nowIso)
-  const local = await askMobileLocalLibrary(repo, input.query, input.selectionText ?? '')
-  const budget = settings.byokCopilotTokenBudget
+  const { budget } = active
+  const [session, local] = await Promise.all([
+    ensureSession(repo, input, nowIso),
+    askMobileLocalLibrary(repo, input.query, input.selectionText ?? ''),
+  ])
   const built = buildGroundedPrompt(local, input.query, input.selectionText ?? '', budget)
 
-  await persistCopilotMessage(repo, {
+  const userRow = await persistCopilotMessage(repo, {
     session_id: session.id,
     role: 'user',
     mode: 'byok_grounded',
@@ -371,24 +366,15 @@ export async function askMobileCopilotByok(
   })
 
   const runningRow = await persistCopilotMessage(repo, {
-    session_id: session.id,
+    ...userRow,
     role: 'assistant',
-    mode: 'byok_grounded',
     content: '',
-    citations_json: '[]',
-    provider_id: active.provider.id,
-    model: active.provider.model,
     status: 'running',
-    token_budget: budget,
-    tokens_used: 0,
-    usage_estimated: 0,
-    error_code: null,
-    error_message: null,
-    created_at: nowIso,
   })
 
+  // Only dispatch after the pending reply has been durably recorded.
   const call = await callStructuredProvider(
-    { kind: active.provider.kind, baseUrl: active.provider.baseUrl, model: active.provider.model },
+    { kind: active.provider.kind, baseUrl: active.provider.baseUrl, model: runningRow.model ?? active.provider.model },
     built.prompt,
     active.secret,
     { maxOutputTokens: built.maxOutputTokens, signal: options.signal, fetchImpl: createMobileByokFetch() },
@@ -519,8 +505,7 @@ export async function runMobileTopicDebateCardByok(
   const topics = await repo.listTopics()
   const topic = topics.find((t) => t.id === topicId)
   if (!topic) return { ok: false, errorCode: 'topic_not_found', errorMessage: '议题不存在' }
-  const links = await repo.listTopicSources(topicId)
-  const sources = await repo.listSources()
+  const [links, sources] = await Promise.all([repo.listTopicSources(topicId), repo.listSources()])
   const sourceById = new Map(sources.map((s) => [s.id, s]))
   const topicSources = links.map((l) => sourceById.get(l.source_id)).filter((s): s is NonNullable<typeof s> => Boolean(s))
   const allowedIds = new Set(topicSources.map((s) => s.id))

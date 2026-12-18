@@ -126,7 +126,13 @@ describe('Mobile Stage A2: Sanitized Backup v4 Extension & Static Security Guard
   it('enforces AndroidManifest, MainActivity plugin registration order, Capacitor security flags, and src/mobile guardrails', () => {
     // 1. AndroidManifest.xml — Stage A3: strictly 4 permissions (media foreground service added)
     const manifest = fs.readFileSync(path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
-    const permissions = [...manifest.matchAll(/android:name="(android\.permission\.[^"]+)"/g)].map((m) => m[1])
+    const permissions = [...manifest.matchAll(/<uses-permission\b[^>]*>/g)]
+      .map(([tag]) => tag)
+      .filter((tag) => !tag.includes('tools:node="remove"'))
+      .map((tag) => tag.match(/android:name="([^"]+)"/)?.[1])
+    for (const name of ['VIBRATE', 'USE_BIOMETRIC', 'USE_FINGERPRINT', 'DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION']) {
+      expect(manifest).toContain(`.${name}" tools:node="remove"`)
+    }
     expect(permissions.sort()).toEqual([
       'android.permission.ACCESS_NETWORK_STATE',
       'android.permission.FOREGROUND_SERVICE',
