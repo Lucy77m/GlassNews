@@ -19,5 +19,5 @@
 ## Mobile Stage A3 波次进度（进行中）
 
 - [x] Wave W1（抽离 8 个纯 TS 共享核心至 `src/core/`：`report-diff-pure` / `rumor-pure` / `feed-sync-protocols-pure` / `feed-discovery-pure` / `web-watch-pure` / `search-watch-pure` / `byok-provider-pure` / `briefing-stats-pure`；桌面 `electron/backend/` 相应模块改为薄壳复用。门禁：`core-portability` 3/3、`typecheck` PASS、`verify:r17/r18/r20/r21/r22` 全绿零退化、`build` PASS；`electron/main.ts` 0 diff（314 行）、`src/components/liquid-glass/` 与 `src/mobile/` 0 diff）
-- [ ] Wave W0（A3 设计文档/ADR/`verify:mobile:a3` 脚本/AGENTS 索引，本轮按指令暂缓）
+- [x] Wave W0（3 篇设计文档 `docs/design/mobile-a3/{brief,spec-handoff,implementation-plan}.md` + 2 篇 ADR（BYOK/选题单与情报、生态/平板/Android 生产）+ `package.json` 新增 `verify:mobile:a3` + `AGENTS.md` 目录索引与 `plans/CURRENT.md` 更新，已完成）
 - [ ] Wave W2–W7（存储 v3、业务引擎、Android 原生、四语 UI、单测/E2E、D 盘真实构建与收官验收，待续）

@@ -1,0 +1,23 @@
+# GlassNews Mobile Stage A3 — Brief
+
+- **分支与工作树**：`D:\GlassNews-mobile`（分支 `mobile`，严格独立于 `D:\GlassNews` 的 `main`）
+- **基线**：桌面 Stage R22（SQLite v21）+ Mobile Stage A1 `3530eda` + Mobile Stage A2 `8b5ab0c`；A2 Phase 1–3 审查修复已收口为 Pre-Wave 提交 `6e568d0`；W1 纯核心抽离提交 `feb8730`
+- **版本与发布**：`v0.1.1` 开发态，**严格零发布**（不 `git push` / 不 `git tag` / 不建 GitHub Release）
+- **定位**：**全能力收口与生产就绪版**——在不打破 Zero-AI First、不新增第 5 个底栏 Tab、不引入任何新第三方 npm/Gradle 运行时依赖、不破坏桌面端 R1–R22 零退化与全站零明文 HTTPS 红线的前提下，将桌面高价值情报与创作能力按手机/平板场景重构落位，并首次在本地 D 盘隔离工具链上跑通真实 Android Gradle JUnit 4 单测与 Debug/R8 编译闭环。
+
+## 1. 八项锁定决策（D1–D8）
+
+1. **D1 整体定位**：全能力收口与生产就绪；严守 **Zero-AI First**（零 Key 零登录开箱免费使用全部阅读、头版差异、传闻观察、选题单、图卡、晨报统计、FreshRSS/Miniflux、搜索与网页监测、本地证据副驾驶）与**底部 4 Tab（热点 / 频道 / 收藏 / 设置）不新增第 5 个 Tab**。
+2. **D2 严格可选 BYOK AI 移动实用四件套**：① Zero-AI 本地证据副驾驶（默认免费）+ 可选 BYOK 证据追问（`[S1]..[Sn]` 白名单 / 硬 Token 预算默认 6000 / `AbortSignal` / 异常终态 `failed`|`aborted` 落库）；② 精读器按需 AI 摘要与 AI 精译（与免 Key 免费直译并存切换）；③ 外部评论区 R22 AI 观点提炼（`[C1]..[Cn]` 白名单 / 硬预算默认 4000 / 强制「基于真实公开评论提炼 · 非模拟推演」四语等价声明）；④ 话题页轻量多视角研判卡（共识 / 核心分歧 / 72h 关键信号 + 真实 `citedSourceIds` 白名单）。**不搬运**桌面重型多轮 Swarm 群聊推演；未配 Key 绝不阻断任何主流程；测试全程 Mock，**严禁调用真实付费模型**。
+3. **D3 R19 跨端选题单与轻创作闭环**：`dossier` / `dossier_item` 从 `sync_passthrough_entities` 升级为移动端 SQLite v3 一等表并与桌面 R21 WebDAV **双向字段精确对齐**（以 `electron/backend/local-sync-merge.ts` 为准）；`dossier_draft` 继续 `sync_passthrough_entities` 无损透传。收藏页新增「选题单」分段；全站（话题、精读文章、外部评论、划线批注）提供无玻璃「加入选题单」入口。复用 `src/lib/` 做 Zero-AI 确定性自检、Markdown/学术引用（CSL-JSON / BibTeX / RIS / GB/T 7714 / APA 7，严守 R17 时间诚实）、3:4（1080×1440）5 纸面大报选题图卡 & 划线金句图卡 PNG（经 `FileProvider` 系统分享，含 `unverified`/`debunked` 议题强制风险/辟谣横幅）。不做手机端公众号复杂排版器与思源回环直推。
+4. **D4 Zero-AI 深度情报三件套（融入现有 4 Tab）**：① R17 真实头版（去重覆盖 35% / 排名 30% / 新鲜度 20% / 排名上升 15%，默认排除纯 `unverified`，≤3 要闻 + ≤2 可核对变化，同事件不重复占位）+ R15 微标（`新上榜 / 飙升 / 常青`）；② R18 独立「风声与传闻观察室」（6 领域 × 5 态 + 常驻中性免责 + 双向原句证据卡 + 本地手动覆写且重算保留；热点流挂「传闻待证」角标并提供一键隐藏开关）；③ R21 晨报/周报与 7/30 天阅读统计（连续阅读天数、分类/平台分布、高噪零点击源诊断与一键停用）。
+5. **D5 生态订阅、第三数据源与全站 HTTPS 红线**：FreshRSS（Google Reader API）与 Miniflux v1 REST 双向同步（纯 TS 抽入 `src/core/`，离线 `feed_sync_outbox` 先 flush 后 pull，凭据仅存 Keystore `feed-sync-secret:<accountId>`，远端分类同步至 `feed_groups`）；频道 Tab 补齐 `feed_groups` 文件夹树 + R18 按需站内 RSS/Atom/JSON 嗅探（SSRF、≤2 MB、≤8s、≤3 跳）；R20 零 Key 主题搜索源（`bing-news-rss` / `google-news-rss` / `custom-rss-template` 必含 `{query}`）；`web_watch` 与桌面 WebDAV 双向同步 + 移动端纯 `DOMParser` 静态无脚本抓取（剥离 `script/noscript/template/iframe/object/embed/form/meta-refresh`、`on*`、`javascript:`，honest `dateSelector`）+ 手动/JSON 配方编辑与静态预览。**全站零明文 HTTPS 红线**：WebDAV、FreshRSS/Miniflux、BYOK 与 Ollama 全部只允许 `https://`（公网默认放行，显式开启局域网开关才放行 `https://` RFC1918/Tailscale），硬拒 loopback 与一切 HTTP 3xx（`disableRedirects: true` / `redirect: 'error'`）；**绝不放宽 `cleartextTrafficPermitted="false"`**。
+6. **D6 高频体验、平板/折叠屏自适应与存储体检**：大屏（`≥ 768px`）35% 列表 + 65% 精读/详情双栏（纵向 `1px solid var(--rule-strong)` 细线中轴 + 正文最大行宽 `max-w-[740px]`），手机竖屏（`< 768px`）保持单栏 4 Tab，全程 0 `[data-glass-host]`；精读器微工具（安全 `<mark>` 页内查找、目录跳段、衬线/无衬线与行距、阅读时长、上/下篇连读、沉浸式收起顶栏）；搜索最近 8 条历史 + 分范围筛选；WebDAV 切前台防抖自动同步 + 仅 Wi-Fi + HTTP 412 冲突显式提示与一键「拉取合并后重试」；设置页存储占用可视化清理（严格保护已固定离线与选题单素材）+ `PRAGMA integrity_check` / `VACUUM`。
+7. **D7 Android 锁屏听读 + 零权限 App Shortcuts（严控权限）**：`AndroidManifest.xml` 权限严格限定为 **4 个**：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`（**严禁引入 `POST_NOTIFICATIONS` 与 `WorkManager`**）；自研零第三方依赖 `GlassNewsMediaService.java` + `GlassNewsMediaPlugin.java`（原生 `MediaSession` + `Notification.MediaStyle` + `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK`），仅在播放 TTS/播客时启动前台服务，停止或播完立即 `stopForeground(STOP_FOREGROUND_REMOVE)` + `stopSelf()`，绝不常驻；零权限 `shortcuts.xml` + `GlassNewsAppShortcutsPlugin.java`（`front-page` / `rumor-desk` / `search` / `library`）。
+8. **D8 基线收口、Release/R8 加固与显式授权 D 盘工具链**：对齐 `versionName "0.1.1"` / `versionCode 101`；无密钥 Release 签名脚手架（仅读环境变量或 gitignored `android/keystore.properties`，严禁提交任何 keystore/密码）；`proguard-rules.pro` 补全 `com.glassnews.app.mobile.**` 及 `@CapacitorPlugin`/`@PluginMethod`/`GlassNewsMediaService` 保活规则；删除残留 `ExampleUnitTest.java`；**已获用户明确授权**在 W7 执行 `scripts/setup-android-toolchain-d.ps1 -Apply`（严格仅写 `D:\tools\jdk-21`、`D:\Android\Sdk`、`D:\Android\.android`、`D:\Android\.gradle`，严禁写 C 盘缓存、严禁改系统环境变量/注册表）。
+
+## 2. 明确边界
+
+- **本轮（Stage A3）只做移动端**：桌面端 R1–R22 仅被动复用 `src/core/` 纯模块，`electron/main.ts` 0 行改动、`src/components/liquid-glass/` 0 改动、桌面 SQLite 仍为 v21。
+- **不做**：桌面重型多轮 Swarm 群聊推演、手机端公众号复杂富文本排版器、思源回环直推、任何绕过登录墙/风控的侵入式爬虫、任何 GPL/AGPL 源码、任何新第三方 npm/Gradle 运行时依赖。
+- **波次顺序**：Pre-Wave → W0（本文件所属：设计账本/ADR/门禁脚手架）→ W1（纯核心抽离，已完成）→ W2（存储 v3 + 原生桥接）→ W3（业务引擎）→ W4（Android 原生与 R8/Release）→ W5（四语 + 全量 UI + 平板自适应）→ W6（单测/E2E/自审）→ W7（D 盘真实构建 + 全量门禁 + 收官验收）。
