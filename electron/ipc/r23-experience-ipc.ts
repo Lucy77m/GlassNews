@@ -35,6 +35,14 @@ import {
   normalizeSingleArticlePdfInput,
 } from '../backend/single-article-exporter'
 import { getDeepLinkRuntime, getDefaultDeepLinkStatus } from '../deep-link-service'
+import { buildEntityProfile } from '../backend/entity-profile'
+import {
+  listTopicCurationOverrides,
+  mergeTopics,
+  revertTopicCuration,
+  splitTopicSource,
+} from '../backend/topic-curation'
+import { updateMetrics } from '../backend/topic-store'
 import { readStoredSettings, writeStoredSettings } from '../settings-service'
 import type { MainIpcContext } from './types'
 
@@ -235,5 +243,53 @@ export function registerR23ExperienceIpc(ctx: MainIpcContext): void {
       filePath = result.filePath
     }
     return exportSingleArticlePdf({ ...normalized, filePath })
+  })
+
+  ipcMain.handle('r23:entity-profile', (_event, input: unknown) => {
+    const rec = asRecord(input)
+    const days = rec.days === 7 ? 7 : 30
+    return buildEntityProfile({ entity: bounded(rec.entity, 120), days }, getDatabase())
+  })
+
+  ipcMain.handle('r23:curation-list', () => listTopicCurationOverrides(getDatabase()))
+
+  ipcMain.handle('r23:curation-merge', (_event, input: unknown) => {
+    const rec = asRecord(input)
+    const result = mergeTopics(getDatabase(), {
+      sourceTopicId: bounded(rec.sourceTopicId, 120),
+      targetTopicId: bounded(rec.targetTopicId, 120),
+      ...(rec.reason ? { reason: bounded(rec.reason, 300) } : {}),
+    })
+    if (result.ok && result.topicId) {
+      try { updateMetrics(result.topicId) } catch { /* ignore metrics failure */ }
+    }
+    return result
+  })
+
+  ipcMain.handle('r23:curation-split', (_event, input: unknown) => {
+    const rec = asRecord(input)
+    const result = splitTopicSource(getDatabase(), {
+      topicId: bounded(rec.topicId, 120),
+      sourceId: bounded(rec.sourceId, 120),
+      ...(rec.newHeadline ? { newHeadline: bounded(rec.newHeadline, 300) } : {}),
+    })
+    if (result.ok) {
+      try {
+        if (result.createdTopicId) updateMetrics(result.createdTopicId)
+        updateMetrics(bounded(rec.topicId, 120))
+      } catch { /* ignore metrics failure */ }
+    }
+    return result
+  })
+
+  ipcMain.handle('r23:curation-revert', (_event, id: unknown) => {
+    const result = revertTopicCuration(getDatabase(), bounded(id, 120))
+    if (result.ok && result.override) {
+      try {
+        updateMetrics(result.override.fromTopicId)
+        updateMetrics(result.override.toTopicId)
+      } catch { /* ignore metrics failure */ }
+    }
+    return result
   })
 }

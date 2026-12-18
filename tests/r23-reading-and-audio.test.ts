@@ -264,7 +264,7 @@ describe('R23 Wave W4 · reading history, audio queue, single-article export and
   it('exports a sandboxed PDF through injected window and writer deps', async () => {
     const loaded: string[] = []
     let destroyed = false
-    let written: { path: string; bytes: number } | null = null
+    const written: { path?: string; bytes?: number } = {}
     const result = await exportSingleArticlePdf(
       {
         title: 'PDF 标题',
@@ -279,14 +279,14 @@ describe('R23 Wave W4 · reading history, audio queue, single-article export and
           },
           destroy: () => { destroyed = true },
         }),
-        writeFile: (filePath, data) => { written = { path: filePath, bytes: data.length } },
+        writeFile: (filePath, data) => { written.path = filePath; written.bytes = data.length },
       },
     )
     expect(result.ok).toBe(true)
     expect(result.bytes).toBeGreaterThan(0)
     expect(loaded[0]?.startsWith('data:text/html')).toBe(true)
     expect(destroyed).toBe(true)
-    expect(written?.path).toBe(join(stub.root, 'out.pdf'))
+    expect(written.path).toBe(join(stub.root, 'out.pdf'))
 
     const missing = await exportSingleArticlePdf({ title: 'x', blocks: [] })
     expect(missing.ok).toBe(false)
@@ -300,6 +300,7 @@ describe('R23 Wave W4 · reading history, audio queue, single-article export and
           id: 'h1',
           articleTitle: 'A',
           articleUrl: 'https://example.com/a',
+          normalizedUrl: 'https://example.com/a',
           platform: 'web',
           sourceLabel: 'Src',
           blockIndex: 1,
@@ -318,6 +319,7 @@ describe('R23 Wave W4 · reading history, audio queue, single-article export and
           id: 'h2',
           articleTitle: 'B',
           articleUrl: 'https://example.com/b',
+          normalizedUrl: 'https://example.com/b',
           platform: 'web',
           blockIndex: 0,
           startOffset: 0,

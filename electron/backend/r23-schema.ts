@@ -45,7 +45,8 @@ export function migrateR23PolishAndCuration(db: DatabaseSync): void {
       reason TEXT NOT NULL DEFAULT '',
       active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
-      reverted_at TEXT
+      reverted_at TEXT,
+      payload_json TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_topic_curation_active
       ON topic_curation_overrides(active, created_at DESC);
@@ -69,6 +70,9 @@ export function migrateR23PolishAndCuration(db: DatabaseSync): void {
 
     INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '22');
   `)
+
+  // v22 增量：人工纠偏 payload（记录被合并迁移的 source，用于可撤销还原）。
+  ensureColumn(db, 'topic_curation_overrides', 'payload_json', 'TEXT')
 }
 
 function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {

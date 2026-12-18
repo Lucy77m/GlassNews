@@ -194,6 +194,15 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     articleExport: {
       exportPdf: (input) => ipcRenderer.invoke('r23:article-export-pdf', input),
     },
+    entityProfile: {
+      get: (input) => ipcRenderer.invoke('r23:entity-profile', input),
+    },
+    curation: {
+      list: () => ipcRenderer.invoke('r23:curation-list'),
+      merge: (input) => ipcRenderer.invoke('r23:curation-merge', input),
+      split: (input) => ipcRenderer.invoke('r23:curation-split', input),
+      revert: (id) => ipcRenderer.invoke('r23:curation-revert', id),
+    },
   } satisfies R23Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,

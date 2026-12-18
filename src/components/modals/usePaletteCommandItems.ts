@@ -419,6 +419,18 @@ export function usePaletteCommandItems(options: PaletteCommandItemOptions): Comm
         },
       },
       {
+        id: 'action-entity-archive',
+        group: 'actions',
+        label: t('r23.palette.action.entityArchive'),
+        subtitle: t('r23.palette.action.entityArchiveSub'),
+        keywords: 'entity 实体 30天 档案 全景 时间线 温差',
+        icon: Sparkles,
+        run: () => {
+          onClose()
+          requestPulseViewMode('entity-archive', onSelectView)
+        },
+      },
+      {
         id: 'action-dossiers',
         group: 'actions',
         label: t('r23.palette.action.dossiers'),

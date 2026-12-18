@@ -1,6 +1,6 @@
 import type { ViewId } from '@/lib/workspace-filters'
 
-export type PulseViewModeIntent = 'front' | 'radar' | 'catch-up' | 'rumors'
+export type PulseViewModeIntent = 'front' | 'radar' | 'catch-up' | 'rumors' | 'entity-archive'
 
 /** 跨视图脉冲模式跳转事件名（与 PulseView 监听约定一致）。 */
 export const PULSE_VIEW_MODE_EVENT = 'gn-pulse-view-mode'
@@ -27,5 +27,5 @@ export function requestWeeklyReview(openBriefing: () => void): void {
 }
 
 export function isPulseViewModeIntent(raw: unknown): raw is PulseViewModeIntent {
-  return raw === 'front' || raw === 'radar' || raw === 'catch-up' || raw === 'rumors'
+  return raw === 'front' || raw === 'radar' || raw === 'catch-up' || raw === 'rumors' || raw === 'entity-archive'
 }

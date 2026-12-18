@@ -154,22 +154,22 @@ function blockToHtml(block: ArticleBlock): string {
 
 const SINGLE_ARTICLE_CSS = [
   ':root{color-scheme:light}',
-  'html,body{margin:0;padding:0;background:#f7f4ee;color:#1d1a16}',
+  'html,body{margin:0;padding:0;background:rgb(247,244,238);color:rgb(29,26,22)}',
   'body{font-family:"Newsreader","Noto Serif SC","Songti SC",Georgia,serif;line-height:1.75}',
   '.single-article{max-width:66ch;margin:0 auto;padding:48px 28px 64px}',
   '.single-article h1{font-size:2.1rem;line-height:1.25;margin:0 0 12px;letter-spacing:-0.02em}',
-  '.single-article .single-subtitle{color:#5c554b;font-size:0.95rem;margin:0 0 28px}',
-  '.single-article .single-body{border-top:1px solid #d9d2c5;padding-top:24px}',
+  '.single-article .single-subtitle{color:rgb(92,85,75);font-size:0.95rem;margin:0 0 28px}',
+  '.single-article .single-body{border-top:1px solid rgb(217,210,197);padding-top:24px}',
   '.single-article h2{font-size:1.45rem;margin:32px 0 12px}',
   '.single-article h3{font-size:1.2rem;margin:26px 0 10px}',
   '.single-article p{margin:0 0 18px}',
-  '.single-article blockquote{margin:20px 0;padding:8px 18px;border-left:3px solid #9a6b3a;color:#4a4339}',
+  '.single-article blockquote{margin:20px 0;padding:8px 18px;border-left:3px solid rgb(154,107,58);color:rgb(74,67,57)}',
   '.single-article ul,.single-article ol{margin:0 0 18px;padding-left:24px}',
-  '.single-article pre{background:#efe9dd;padding:14px 16px;overflow-x:auto;border-radius:4px}',
+  '.single-article pre{background:rgb(239,233,221);padding:14px 16px;overflow-x:auto;border-radius:4px}',
   '.single-article code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:0.9em}',
   '.single-article figure{margin:22px 0}',
   '.single-article img{max-width:100%;height:auto;display:block}',
-  '.single-article .single-footer{margin-top:40px;padding-top:14px;border-top:1px solid #d9d2c5;color:#7a7266;font-size:0.8rem}',
+  '.single-article .single-footer{margin-top:40px;padding-top:14px;border-top:1px solid rgb(217,210,197);color:rgb(122,114,102);font-size:0.8rem}',
 ].join('')
 
 export function buildSingleArticleHtml(input: SingleArticleExportInput): string {

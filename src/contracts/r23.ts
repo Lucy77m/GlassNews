@@ -330,4 +330,13 @@ export interface R23Bridge {
       filePath?: string
     }) => Promise<{ ok: boolean; filePath?: string; bytes?: number; error?: string }>
   }
+  entityProfile: {
+    get: (input: { entity: string; days?: 7 | 30 }) => Promise<EntityProfileResult>
+  }
+  curation: {
+    list: () => Promise<TopicCurationOverride[]>
+    merge: (input: MergeTopicsInput) => Promise<TopicCurationResult>
+    split: (input: SplitTopicSourceInput) => Promise<TopicCurationResult>
+    revert: (id: string) => Promise<TopicCurationResult>
+  }
 }

@@ -18,9 +18,15 @@ import { cn } from '@/lib/utils'
 import { getR22Bridge } from '@/platform/r22-bridge'
 import { CommentSynthesisBar } from './CommentSynthesisBar'
 import { CommentThreadItem, type CommentThreadNode } from './CommentThreadItem'
+import {
+  compareExternalComments,
+  filterExternalComments,
+  EXTERNAL_COMMENT_SORT_MODES,
+  type ExternalCommentSortMode,
+} from '@/lib/comment-sort'
 
 type CommentsResult = ArticleCommentsResult | TopicDiscussionsResult
-type SortMode = 'hot' | 'latest'
+type SortMode = ExternalCommentSortMode
 type PlatformFilter = 'all' | CommentPlatformId
 
 interface PlatformTab {
@@ -83,24 +89,6 @@ function loginPlatformKey(platform: CommentPlatformId): I18nKey | undefined {
   return LOGIN_PLATFORM_KEYS[platform]
 }
 
-function commentTimestamp(comment: ExternalComment): number {
-  const ms = comment.publishedAt ? Date.parse(comment.publishedAt) : Number.NaN
-  return Number.isFinite(ms) ? ms : 0
-}
-
-function compareComments(sort: SortMode) {
-  return (a: ExternalComment, b: ExternalComment): number => {
-    if (sort === 'hot') {
-      if (b.likeCount !== a.likeCount) return b.likeCount - a.likeCount
-      if (b.replyCount !== a.replyCount) return b.replyCount - a.replyCount
-      return commentTimestamp(b) - commentTimestamp(a)
-    }
-    const timeDiff = commentTimestamp(b) - commentTimestamp(a)
-    if (timeDiff !== 0) return timeDiff
-    return b.likeCount - a.likeCount
-  }
-}
-
 function buildThreads(comments: ExternalComment[], sort: SortMode): CommentThreadNode[] {
   const nodes = new Map<string, CommentThreadNode>()
   for (const comment of comments) nodes.set(comment.id, { comment, replies: [] })
@@ -110,9 +98,8 @@ function buildThreads(comments: ExternalComment[], sort: SortMode): CommentThrea
     if (parent && parent.comment.depth < 2) parent.replies.push(node)
     else roots.push(node)
   }
-  const compare = compareComments(sort)
   const sortLevel = (level: CommentThreadNode[]): void => {
-    level.sort((a, b) => compare(a.comment, b.comment))
+    level.sort((a, b) => compareExternalComments(a.comment, b.comment, sort))
     for (const node of level) sortLevel(node.replies)
   }
   sortLevel(roots)
@@ -335,20 +322,35 @@ function LoginWallCard({
   )
 }
 
+const SORT_LABEL_KEYS: Record<ExternalCommentSortMode, I18nKey> = {
+  default: 'r23.comments.sort.default',
+  'most-liked': 'r23.comments.sort.mostLiked',
+  latest: 'r23.comments.sort.latest',
+  'most-replies': 'r23.comments.sort.mostReplies',
+}
+
 function CommentsFilters({
   total,
   tabs,
   activeFilter,
   sort,
+  keyword,
+  onlyHighLikes,
   onFilterChange,
   onSortChange,
+  onKeywordChange,
+  onToggleHighLikes,
 }: {
   total: number
   tabs: PlatformTab[]
   activeFilter: PlatformFilter
   sort: SortMode
+  keyword: string
+  onlyHighLikes: boolean
   onFilterChange: (filter: PlatformFilter) => void
   onSortChange: (sort: SortMode) => void
+  onKeywordChange: (value: string) => void
+  onToggleHighLikes: (value: boolean) => void
 }) {
   const { t } = useI18n()
   return (
@@ -375,24 +377,38 @@ function CommentsFilters({
             <span className="tabular-nums">{tab.count}</span>
           </button>
         ))}
+        <label className="gn-meta ml-1 inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-[var(--ink-muted)]">
+          <Search size={11} aria-hidden />
+          <input
+            type="search"
+            value={keyword}
+            onChange={(event) => onKeywordChange(event.target.value)}
+            placeholder={t('r23.comments.keywordPlaceholder')}
+            aria-label={t('r23.comments.keywordPlaceholder')}
+            className="w-28 bg-transparent text-[var(--ink)] outline-none placeholder:text-[var(--ink-subtle)]"
+          />
+        </label>
+        <button
+          type="button"
+          aria-pressed={onlyHighLikes}
+          onClick={() => onToggleHighLikes(!onlyHighLikes)}
+          className={chipClass(onlyHighLikes)}
+        >
+          {t('r23.comments.onlyHighLikes')}
+        </button>
       </div>
       <div className="flex items-center gap-1" role="group" aria-label={t('r22.comments.sortAria')}>
-        <button
-          type="button"
-          aria-pressed={sort === 'hot'}
-          onClick={() => onSortChange('hot')}
-          className={chipClass(sort === 'hot')}
-        >
-          {t('r22.comments.sortHot')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={sort === 'latest'}
-          onClick={() => onSortChange('latest')}
-          className={chipClass(sort === 'latest')}
-        >
-          {t('r22.comments.sortLatest')}
-        </button>
+        {EXTERNAL_COMMENT_SORT_MODES.map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            aria-pressed={sort === mode}
+            onClick={() => onSortChange(mode)}
+            className={chipClass(sort === mode)}
+          >
+            {t(SORT_LABEL_KEYS[mode])}
+          </button>
+        ))}
       </div>
     </div>
   )
@@ -539,7 +555,9 @@ function ExternalCommentsPanelSession({
   const [result, setResult] = useState<CommentsResult | null>(null)
   const [error, setError] = useState('')
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('all')
-  const [sort, setSort] = useState<SortMode>('hot')
+  const [sort, setSort] = useState<SortMode>('default')
+  const [keyword, setKeyword] = useState('')
+  const [onlyHighLikes, setOnlyHighLikes] = useState(false)
   const rootRef = useRef<HTMLElement | null>(null)
   const inFlightRef = useRef(false)
   const mountedRef = useRef(true)
@@ -617,8 +635,13 @@ function ExternalCommentsPanelSession({
       ? platformFilter
       : 'all'
   const visibleComments = useMemo(
-    () => (activeFilter === 'all' ? comments : comments.filter((comment) => comment.platform === activeFilter)),
-    [comments, activeFilter],
+    () =>
+      filterExternalComments(comments, {
+        platform: activeFilter,
+        keyword,
+        onlyHighLikes,
+      }),
+    [comments, activeFilter, keyword, onlyHighLikes],
   )
   const threads = useMemo(() => buildThreads(visibleComments, sort), [visibleComments, sort])
   const targetId = scope === 'topic' ? topic : articleSourceId || articleUrl
@@ -662,8 +685,12 @@ function ExternalCommentsPanelSession({
                 tabs={platformTabs}
                 activeFilter={activeFilter}
                 sort={sort}
+                keyword={keyword}
+                onlyHighLikes={onlyHighLikes}
                 onFilterChange={setPlatformFilter}
                 onSortChange={setSort}
+                onKeywordChange={setKeyword}
+                onToggleHighLikes={setOnlyHighLikes}
               />
               <CommentThreadList
                 threads={threads}

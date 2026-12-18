@@ -44,6 +44,7 @@ import { FrontPageOverview } from './FrontPageOverview'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { DifferenceEvidence } from './DifferenceEvidence'
 import { RumorDeskWorkspace } from './RumorDeskWorkspace'
+import { EntityArchiveWorkspace } from './EntityArchiveWorkspace'
 import { ExternalCommentsPanel } from '@/components/comments/ExternalCommentsPanel'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
@@ -150,7 +151,8 @@ export function PulseView({
   const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
   const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up' | 'rumors'>('front')
+  const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up' | 'rumors' | 'entity-archive'>('front')
+  const [archiveEntity, setArchiveEntity] = useState('')
   useEffect(() => {
     const applyMode = (raw: unknown) => {
       if (isPulseViewModeIntent(raw)) setViewMode(raw)
@@ -459,7 +461,7 @@ export function PulseView({
       <SegmentedControl
         ariaLabel={t('pulse.liveHotspotViewSwitching')}
         compact
-        value={viewMode === 'catch-up' || viewMode === 'rumors' ? 'front' : viewMode}
+        value={viewMode === 'catch-up' || viewMode === 'rumors' || viewMode === 'entity-archive' ? 'front' : viewMode}
         onChange={setViewMode}
         options={[
           { value: 'front', label: t('pulse.intensiveReadingOfTheFront') },
@@ -473,6 +475,15 @@ export function PulseView({
             {t('r18.rumor.deskButton')}
           </EditorialButton>
         )}
+        <EditorialButton size="sm" variant="ghost" data-testid="open-entity-archive-btn" aria-pressed={viewMode === 'entity-archive'}
+          onClick={() => {
+            if (viewMode === 'entity-archive') { setViewMode('front'); return }
+            const current = clusters.find((cluster) => cluster.id === selectedClusterId)
+            setArchiveEntity(current?.headline ?? '')
+            setViewMode('entity-archive')
+          }}>
+          {t('r23.pulse.entityArchive')}
+        </EditorialButton>
         {viewMode !== 'radar' && getProgressBridge() ? (
           <EditorialButton size="sm" variant="ghost" aria-pressed={viewMode === 'catch-up'}
             onClick={() => setViewMode(viewMode === 'catch-up' ? 'front' : 'catch-up')}>
@@ -514,6 +525,19 @@ export function PulseView({
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
       {viewToggle}
       <RumorDeskWorkspace revision={revision} onSelectTopic={handleSelectFromRadar} onToast={onToast} />
+    </section>
+  }
+
+  if (viewMode === 'entity-archive') {
+    return <section className="gn-sheet flex h-full min-h-0 flex-col">
+      {viewToggle}
+      <EntityArchiveWorkspace
+        initialEntity={archiveEntity}
+        revision={revision}
+        rightRailCollapsed={rightRailCollapsed}
+        onSelectTopic={handleSelectFromRadar}
+        onToast={onToast}
+      />
     </section>
   }
 

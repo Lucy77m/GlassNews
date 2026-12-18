@@ -17,6 +17,8 @@ import {
   isDigestOrRoundup,
   normalizeEnglishToken,
   staticNewsTermWeight,
+  generalizationPenaltyFactor,
+  timeSpanDecayFactor,
 } from './clustering-features'
 
 const CLUSTER_WINDOW_MS = 48 * 60 * 60 * 1000
@@ -446,6 +448,17 @@ function semanticSimilarity(
       ? Math.min(0.42, 0.18 + salientStats.jaccard * 0.35 + titleLex * 0.3)
       : 0
   let score = Math.max(lexical, semantic, salientBoost)
+  // Stratum 2 低重叠泛化实体惩罚：抑制仅凭泛实体共现的误合并。
+  score *= generalizationPenaltyFactor({
+    entities: entities.length,
+    notable,
+    strongFacets,
+    models,
+    dates,
+    actions: actions.length,
+    salientShared: salientStats.shared,
+    lexical,
+  })
   if (left.cjk !== right.cjk && translated) {
     const leftTranslation = translated(left.headline)
     const rightTranslation = translated(right.headline)
@@ -682,7 +695,9 @@ export class CandidateIndex {
         const core = Math.max(...entry.titles.map((title) => semanticSimilarity(query, title, this.weightFor, this.translate)))
         if (core < threshold * 0.82) continue
         const centroidFit = computeWeightedSimilarity(query.weights, entry.centroid, this.weightFor)
-        const score = Math.max(core, core * 0.65 + centroidFit * 0.35)
+        // 时间跨度衰减（运行时增量匹配）：窗口内相距越远可信度越低。
+        const decay = timeSpanDecayFactor(Math.abs(time - entry.updatedMs), windowMs)
+        const score = Math.max(core, core * 0.65 + centroidFit * 0.35) * decay
         if (score >= threshold && (!best || score > best.score)) best = { id, score }
       }
       return best
