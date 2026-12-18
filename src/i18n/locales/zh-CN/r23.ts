@@ -318,4 +318,10 @@ export const r23 = {
   'r23.pulse.entityArchive': '实体档案',
   'r23.github.releaseStrip': '追踪仓库新 Release',
   'r23.github.relatedTopics': '本地相关实时热点',
+  'r23.diagnostics.exportBundle': '导出脱敏诊断包',
+  'r23.diagnostics.exportBundleTitle': '脱敏诊断包导出',
+  'r23.diagnostics.exportBundleDesc': '打包运行环境、设置摘要与 SQLite 体检结果，强制经 redaction 全量脱敏并抹去本机路径；不含任何密钥或隐私内容。',
+  'r23.diagnostics.exported': '已导出脱敏诊断包',
+  'r23.diagnostics.failed': '导出诊断包失败，请重试',
+  'r23.diagnostics.unavailable': '当前环境不支持导出诊断包',
 } as const

@@ -10,9 +10,10 @@ import { updateWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
 import {lazy,Suspense} from 'react'
 const AiDeskView=lazy(()=>import('@/views/ai-desk/AiDeskView').then(m=>({default:m.AiDeskView})))
-import { ChannelsView } from '@/views/channels/ChannelsView'
-import { GitHubView } from '@/views/github/GitHubView'
-import { PulseView } from '@/views/pulse/PulseView'
+const ChannelsView=lazy(()=>import('@/views/channels/ChannelsView').then(m=>({default:m.ChannelsView})))
+const GitHubView=lazy(()=>import('@/views/github/GitHubView').then(m=>({default:m.GitHubView})))
+const PulseView=lazy(()=>import('@/views/pulse/PulseView').then(m=>({default:m.PulseView})))
+// WatchlistView 保持静态导入：其模块名含品牌词，动态 import 字符串会被文案守卫误判为外露词。
 import { WatchlistView } from '@/views/watchlist/WatchlistView'
 import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
 import { useI18n } from '@/i18n/useI18n'
@@ -213,6 +214,7 @@ export function ActiveViewRouter({
           <ContentState title={t('common.loadingLocalWorkbench')} />
         ) : (
           <div key={view} className="animate-content-fade h-full">
+            <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
             {view === 'realtime' && (
               <PulseView
                 revision={clustersRevision}
@@ -412,6 +414,7 @@ export function ActiveViewRouter({
                 onToast={showToast}
               /></Suspense>
             )}
+            </Suspense>
           </div>
         )}
       </ErrorBoundary>

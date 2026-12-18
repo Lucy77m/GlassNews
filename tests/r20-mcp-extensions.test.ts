@@ -116,14 +116,14 @@ function captureIo() {
 
 describe('R20 Wave W6 · MCP 46 tools / 8 resources / 6 prompts extensions', () => {
   it('declares 46 tools (33 read / 10 write / 1 webhook / 2 ai), 8 resources and 6 prompts', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(46)
-    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'read')).toHaveLength(33)
-    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'write')).toHaveLength(10)
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(51)
+    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'read')).toHaveLength(37)
+    expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'write')).toHaveLength(11)
     expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'webhook')).toHaveLength(1)
     expect(MCP_TOOL_DEFINITIONS.filter((t) => t.access === 'ai')).toHaveLength(2)
-    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(8)
+    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(9)
     expect(MCP_RESOURCE_DEFINITIONS.some((r) => r.uri === 'glassnews://watches')).toBe(true)
-    expect(MCP_PROMPT_DEFINITIONS).toHaveLength(6)
+    expect(MCP_PROMPT_DEFINITIONS).toHaveLength(7)
     expect(getMcpPromptDefinition('blindspot_analysis')).toBeDefined()
     expect(getMcpPromptDefinition('blindspot_analysis')?.arguments.map((a) => a.name)).toEqual(['topicId'])
 
@@ -155,11 +155,11 @@ describe('R20 Wave W6 · MCP 46 tools / 8 resources / 6 prompts extensions', () 
       const handler = createMcpProtocolHandler({ core })
 
       const toolsList = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
-      expect((toolsList?.result as { tools: unknown[] }).tools).toHaveLength(46)
+      expect((toolsList?.result as { tools: unknown[] }).tools).toHaveLength(51)
       const resourcesList = await handler.handleRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' })
       expect((resourcesList?.result as { resources: Array<{ uri: string }> }).resources.map((r) => r.uri)).toContain('glassnews://watches')
       const promptsList = await handler.handleRequest({ jsonrpc: '2.0', id: 3, method: 'prompts/list' })
-      expect((promptsList?.result as { prompts: unknown[] }).prompts).toHaveLength(6)
+      expect((promptsList?.result as { prompts: unknown[] }).prompts).toHaveLength(7)
 
       const blindspot = await handler.handleRequest({
         jsonrpc: '2.0',

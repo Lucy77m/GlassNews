@@ -55,6 +55,7 @@ import { listDossiersRead, getDossierPacketRead, buildCreatorBriefRead } from '.
 import { listFeedSyncAccountsRead } from './sync'
 import { listWebWatchesRead, listSearchWatchesRead } from './watches'
 import { browseSourceDirectoryRead, getArticleCommentsRead, getTopicDiscussionsRead } from './discussions'
+import { getDiagnosticSummaryRead, getEntityProfileRead, listReadingHistoryRead, listSavedSearchesRead } from './r23-curation'
 import { TOPIC_CATEGORIES, ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, type HandlerHost, type Row, type ToolEnvelope } from './shared'
 
 /**
@@ -843,6 +844,14 @@ export async function executeReadTool(host: HandlerHost, name: string, args: Rec
       return getTopicDiscussionsRead(host, args)
     case 'browse_source_directory':
       return browseSourceDirectoryRead(host, args)
+    case 'get_entity_profile':
+      return getEntityProfileRead(host, args)
+    case 'list_reading_history':
+      return listReadingHistoryRead(host, args)
+    case 'list_saved_searches':
+      return listSavedSearchesRead(host, args)
+    case 'get_diagnostic_summary':
+      return getDiagnosticSummaryRead(host, args)
     default:
       throw new ToolFailure('UNKNOWN_TOOL', `未知工具：${name}`)
   }

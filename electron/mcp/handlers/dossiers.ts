@@ -19,6 +19,7 @@ import { sanitizeAutomationSettings } from '../../../src/contracts/automation-se
 import { SOURCE_PACKS, isPackSourceDisabled, listPackSourceIds } from '../../../src/contracts/source-packs'
 import { AGENT_WEBHOOK_PUSH_COOLDOWN_MS, validateAgentWebhookDigestArgs } from '../../../src/contracts/webhook-push'
 import { redactSensitivePayload, redactSensitiveText } from '../redaction'
+import { buildEntityBriefPrompt } from './r23-curation'
 import { MCP_RESOURCE_MAP, getMcpPromptDefinition, getMcpToolDefinition, type McpPromptDefinition } from '../tools-registry'
 import { buildTopicProvenancePacket, RUMOR_NEUTRAL_DISCLAIMER } from '../../backend/provenance'
 import { listRumorTopics } from '../../backend/rumor-engine'
@@ -241,6 +242,9 @@ export async function handleGetPrompt(host: HandlerHost, name: string, rawArgs: 
       }
       if (name === 'weekly_intelligence_review') {
         return { ok: true, data: buildWeeklyIntelligencePrompt(host, def, args) }
+      }
+      if (name === 'entity_30d_brief') {
+        return { ok: true, data: buildEntityBriefPrompt(host, def, args) }
       }
       const hasTarget = Boolean(
         (typeof args.dossierId === 'string' && args.dossierId.trim())

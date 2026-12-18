@@ -296,17 +296,17 @@ describe('R21 embedding reranker · opt-in boundary-only semantic rerank', () =>
 
 describe('R21 MCP 46 tools / 8 resources / 6 prompts and pure-Node CLI', () => {
   it('registers 46 tools (33 read / 10 write / 1 webhook / 2 ai), 8 resources and 6 prompts', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(46)
-    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(33)
-    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(10)
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(51)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(37)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(11)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'webhook')).toHaveLength(1)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'ai')).toHaveLength(2)
-    expect(new Set(MCP_TOOL_DEFINITIONS.map((tool) => tool.name)).size).toBe(46)
+    expect(new Set(MCP_TOOL_DEFINITIONS.map((tool) => tool.name)).size).toBe(51)
     expect(MCP_RESOURCE_DEFINITIONS.map((resource) => resource.uri)).toContain('glassnews://reading-stats')
     expect(MCP_RESOURCE_DEFINITIONS.map((resource) => resource.uri)).toContain('glassnews://source-directory')
-    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(8)
+    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(9)
     expect(MCP_PROMPT_DEFINITIONS.map((prompt) => prompt.name)).toContain('weekly_intelligence_review')
-    expect(MCP_PROMPT_DEFINITIONS).toHaveLength(6)
+    expect(MCP_PROMPT_DEFINITIONS).toHaveLength(7)
     for (const name of ['list_feed_sync_accounts', 'get_reading_stats', 'generate_weekly_review']) {
       expect(getMcpToolDefinition(name)?.access).toBe('read')
     }
@@ -435,10 +435,10 @@ describe('R21 MCP 46 tools / 8 resources / 6 prompts and pure-Node CLI', () => {
 
     const protocol = createMcpProtocolHandler({ core: new GlassNewsCoreService({ dataDir: join(tmpdir(), 'gn-r21-empty') }) })
     const toolsList = await protocol.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
-    expect((toolsList?.result as { tools: unknown[] }).tools).toHaveLength(46)
+    expect((toolsList?.result as { tools: unknown[] }).tools).toHaveLength(51)
     const promptsList = await protocol.handleRequest({ jsonrpc: '2.0', id: 2, method: 'prompts/list' })
-    expect((promptsList?.result as { prompts: unknown[] }).prompts).toHaveLength(6)
+    expect((promptsList?.result as { prompts: unknown[] }).prompts).toHaveLength(7)
     const resourcesList = await protocol.handleRequest({ jsonrpc: '2.0', id: 3, method: 'resources/list' })
-    expect((resourcesList?.result as { resources: unknown[] }).resources).toHaveLength(8)
+    expect((resourcesList?.result as { resources: unknown[] }).resources).toHaveLength(9)
   })
 })

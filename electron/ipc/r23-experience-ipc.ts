@@ -1,4 +1,7 @@
-import { dialog, ipcMain } from 'electron'
+import { app, dialog, ipcMain, safeStorage } from 'electron'
+import { writeAtomicFile } from '../atomic-file'
+import { buildDiagnosticBundle } from '../diagnostic-bundle'
+import { runDbDiagnostics } from '../backend/db-diagnostics'
 import type { SearchScope, SearchTimeRange } from '../../src/contracts/r8'
 import type {
   LocalDocImportInput,
@@ -11,7 +14,7 @@ import {
   listRecentAudioPlaybackStates,
   removeAudioPlaybackState,
 } from '../backend/audio-resume'
-import { getDatabase } from '../backend/database'
+import { getDatabase, getDatabasePath } from '../backend/database'
 import {
   getLocalDoc,
   importLocalDoc,
@@ -302,4 +305,64 @@ export function registerR23ExperienceIpc(ctx: MainIpcContext): void {
   ipcMain.handle('r23:github-related-topics', (_event, key: unknown) =>
     listRelatedTopicsForRepo(bounded(key, 160), getDatabase()),
   )
+
+  ipcMain.handle('r23:diagnostics-export-bundle', async () => {
+    let safeStorageAvailable = false
+    try {
+      safeStorageAvailable = safeStorage.isEncryptionAvailable()
+    } catch {
+      safeStorageAvailable = false
+    }
+    const db = getDatabase()
+    let dbReport: unknown = null
+    try {
+      dbReport = runDbDiagnostics(db, { dbPath: getDatabasePath() })
+    } catch {
+      dbReport = null
+    }
+    const settings = asRecord(readStoredSettings())
+    const appearance = asRecord(settings.appearance)
+    const sources = asRecord(settings.sources)
+    const motion = asRecord(settings.motion)
+    const backup = asRecord(asRecord(settings.backup).autoBackup)
+    const bundle = buildDiagnosticBundle({
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      electronVersion: process.versions.electron,
+      chromeVersion: process.versions.chrome,
+      safeStorageAvailable,
+      storageBackend: 'electron-ipc',
+      glassProbe: null,
+      settings: {
+        language: typeof appearance.language === 'string' ? appearance.language : undefined,
+        paperTheme: typeof appearance.paperTheme === 'string' ? appearance.paperTheme : undefined,
+        networkMode: typeof sources.networkMode === 'string' ? sources.networkMode : undefined,
+        motion: typeof motion.mode === 'string' ? motion.mode : undefined,
+        fontScale: typeof appearance.fontScale === 'number' ? appearance.fontScale : undefined,
+        density: typeof appearance.density === 'string' ? appearance.density : undefined,
+        autoBackup: { enabled: backup.enabled === true, cadence: String(backup.cadence ?? 'daily') },
+      },
+      dbReport,
+    })
+    const options = {
+      title: '导出脱敏诊断包',
+      defaultPath: `glassnews-diagnostics-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [
+        { name: 'JSON', extensions: ['json'] },
+        { name: 'Markdown', extensions: ['md'] },
+      ],
+    }
+    const result = ctx.mainWindow
+      ? await dialog.showSaveDialog(ctx.mainWindow, options)
+      : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return { ok: false, error: 'canceled' }
+    const filePath = result.filePath
+    const isMarkdown = filePath.toLowerCase().endsWith('.md')
+    try {
+      await writeAtomicFile(filePath, () => (isMarkdown ? bundle.markdown : bundle.json))
+      return { ok: true, filePath }
+    } catch {
+      return { ok: false, error: 'write_failed' }
+    }
+  })
 }

@@ -24,7 +24,9 @@ function isRecordableUrl(raw: string): boolean {
  */
 export function useReadingHistoryRecorder(input: ReadingHistoryRecorderInput): void {
   const latestRef = useRef(input)
-  latestRef.current = input
+  useEffect(() => {
+    latestRef.current = input
+  })
   const timerRef = useRef<number | null>(null)
   const lastKeyRef = useRef('')
   const visitedRef = useRef<Set<string>>(new Set())

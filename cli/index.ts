@@ -25,6 +25,7 @@ const VALUE_FLAGS = new Set([
   'name', 'query', 'exclude', 'scope', 'selection', 'freshness-days', 'quota', 'region', 'feed', 'template',
   'week', 'kind', 'theme', 'filename', 'language',
   'tier', 'capability', 'pack', 'pack-id',
+  'offset', 'source', 'source-topic', 'target-topic', 'reason', 'headline', 'override',
 ])
 
 const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
@@ -65,6 +66,11 @@ const CLI_HELP = `GlassNews CLI ${AGENT_MCP_SERVER_VERSION}
   glassnews save-search-watch --name <text> --query <text> [--provider bing-news-rss] [--exclude a,b] [--category ai] [--region cn|global] [--freshness-days 7] [--quota 20] [--disabled] （需桌面端 + allowWrites）
   glassnews feed-sync-accounts [--enabled-only] [--limit 50]
   glassnews reading-stats [--days 7|30]
+  glassnews entity-profile <entity> [--days 7|30]
+  glassnews reading-history [--query <kw>] [--limit 30] [--offset 0]
+  glassnews saved-searches
+  glassnews diagnostics
+  glassnews curate --action merge|split|revert [--source-topic <id>] [--target-topic <id>] [--topic <id>] [--source <id>] [--headline <text>] [--reason <text>] [--override <id>] （需桌面端 + allowWrites）
   glassnews weekly-review [--week 2026-W51] [--limit 10]
   glassnews export-briefing-html --kind daily|weekly|article [--date YYYY-MM-DD] [--week 2026-W51] [--topic <topicId>] [--url <articleUrl>] [--theme studio-white] [--language zh-CN] [--filename <name>] （需桌面端 + allowWrites + 已绑定 Vault）
   glassnews local-sync                                （需桌面端 + allowWrites + 已预配置同步）
@@ -210,6 +216,43 @@ export function mapCliCommand(parsed: ParsedArgs): CommandSpec | null {
           ...(flagString(flags, 'language') ? { language: flagString(flags, 'language') } : {}),
           ...(packId ? { packId } : {}),
           ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+        },
+      }
+    }
+    case 'entity-profile':
+      return {
+        tool: 'get_entity_profile',
+        args: {
+          entity: first ?? positionals.join(' ').trim(),
+          ...(flagNumber(flags, 'days') !== undefined ? { days: flagNumber(flags, 'days') } : {}),
+        },
+      }
+    case 'reading-history':
+      return {
+        tool: 'list_reading_history',
+        args: {
+          ...(flagString(flags, 'query') ? { query: flagString(flags, 'query') } : {}),
+          ...(flagNumber(flags, 'limit') !== undefined ? { limit: flagNumber(flags, 'limit') } : {}),
+          ...(flagNumber(flags, 'offset') !== undefined ? { offset: flagNumber(flags, 'offset') } : {}),
+        },
+      }
+    case 'saved-searches':
+      return { tool: 'list_saved_searches', args: {} }
+    case 'diagnostics':
+      return { tool: 'get_diagnostic_summary', args: {} }
+    case 'curate': {
+      const action = flagString(flags, 'action') ?? first ?? ''
+      return {
+        tool: 'curate_topic_cluster',
+        args: {
+          action,
+          ...(flagString(flags, 'source-topic') ? { sourceTopicId: flagString(flags, 'source-topic') } : {}),
+          ...(flagString(flags, 'target-topic') ? { targetTopicId: flagString(flags, 'target-topic') } : {}),
+          ...(flagString(flags, 'reason') ? { reason: flagString(flags, 'reason') } : {}),
+          ...(flagString(flags, 'topic') ? { topicId: flagString(flags, 'topic') } : {}),
+          ...(flagString(flags, 'source') ? { sourceId: flagString(flags, 'source') } : {}),
+          ...(flagString(flags, 'headline') ? { newHeadline: flagString(flags, 'headline') } : {}),
+          ...(flagString(flags, 'override') ? { overrideId: flagString(flags, 'override') } : {}),
         },
       }
     }

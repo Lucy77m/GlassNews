@@ -339,8 +339,8 @@ export function EntityArchiveWorkspace({
             <p className="gn-caption text-[var(--ink-muted)]">
               {t('r23.entity.diffSummary', { total: profile.differences.total, numeric: profile.differences.numeric, date: profile.differences.date, status: profile.differences.status })}
             </p>
-            {profile.differences.samples.slice(0, 6).map((sample, index) => (
-              <p key={`${sample.topicId}-${index}`} className="gn-meta rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
+            {profile.differences.samples.slice(0, 6).map((sample) => (
+              <p key={`${sample.topicId}|${sample.summary}`} className="gn-meta rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
                 {sample.headline}：{sample.summary}
               </p>
             ))}

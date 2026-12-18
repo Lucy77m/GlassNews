@@ -318,4 +318,10 @@ export const r23 = {
   'r23.pulse.entityArchive': '엔터티 아카이브',
   'r23.github.releaseStrip': '추적 저장소 새 릴리스',
   'r23.github.relatedTopics': '관련 로컬 실시간 토픽',
+  'r23.diagnostics.exportBundle': '마스킹된 진단 번들 내보내기',
+  'r23.diagnostics.exportBundleTitle': '마스킹된 진단 번들',
+  'r23.diagnostics.exportBundleDesc': '실행 환경, 설정 요약, SQLite 상태를 묶어 redaction 으로 완전히 마스킹하고 로컬 경로를 제거합니다. 비밀 정보나 개인정보는 포함하지 않습니다.',
+  'r23.diagnostics.exported': '마스킹된 진단 번들을 내보냈습니다',
+  'r23.diagnostics.failed': '진단 번들 내보내기에 실패했습니다. 다시 시도하세요',
+  'r23.diagnostics.unavailable': '이 환경에서는 진단 번들 내보내기를 지원하지 않습니다',
 }

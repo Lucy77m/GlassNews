@@ -37,6 +37,8 @@
     "electron/backend/**/*.ts",
     "electron/settings-service.ts",
     "electron/atomic-file.ts",
+    "electron/auto-backup-service.ts",
+    "electron/diagnostic-bundle.ts",
     "electron/translation-service.ts",
     "electron/free-translation.ts",
     "electron/reader-webview.ts",

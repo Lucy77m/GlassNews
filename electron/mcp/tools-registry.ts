@@ -805,6 +805,84 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'get_entity_profile',
+    title: '实体 30 天全景档案',
+    description: '为零 AI 的任一实体（中/英/日/韩别名对齐）聚合 7/30 天关联议题时间轴、每日热度、传闻核验账本、报道数值/日期/状态差异汇总、覆盖盲点与中外温差、关联 GitHub 仓库与选题单（纯本地 SQLite，零网络、零 AI）。',
+    access: 'read',
+    cli: 'entity-profile',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        entity: { type: 'string', description: '实体名称（中/英/日/韩）' },
+        days: { type: 'number', enum: [7, 30], description: '统计窗口天数（7 或 30，默认 30）' },
+      },
+      required: ['entity'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_reading_history',
+    title: '最近阅读历史',
+    description: '只读列出本机最近阅读历史（标题、来源、阅读进度、访问次数与最近阅读时间，上限 2000 条，绝不进入备份），可按标题/链接/来源关键词过滤（纯本地，零网络、零 AI）。',
+    access: 'read',
+    cli: 'reading-history',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '按标题、链接或来源关键词过滤' },
+        limit: { type: 'number', description: '返回条数（1-200，默认 30）' },
+        offset: { type: 'number', description: '分页偏移（默认 0）' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_saved_searches',
+    title: '已保存检索列表',
+    description: '只读列出本机已保存的检索条件（名称、关键词、范围、过滤条件、置顶状态与时间戳；含操作符语法的检索可一键复用）。',
+    access: 'read',
+    cli: 'saved-searches',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'get_diagnostic_summary',
+    title: '本机脱敏诊断摘要',
+    description: '只读汇总本机 SQLite 健康状态：schema 版本、完整性校验、页统计、表行数、FTS5 健康、同步队列状态与 R23 数据量（最近阅读/已保存检索/人工纠偏/本地文档）；不含任何密钥、路径或隐私内容。',
+    access: 'read',
+    cli: 'diagnostics',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'curate_topic_cluster',
+    title: '人工合并/拆分/撤销议题聚类',
+    description: '受 allowWrites 门控：人工纠正同题聚合——merge（把来源议题并入目标议题）、split（把单条来源拆分为新议题）、revert（撤销既有纠偏）。写入 topic_curation_overrides 并在重算与后续同步中保真，需用户明确确认。',
+    access: 'write',
+    cli: 'curate',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['merge', 'split', 'revert'], description: '纠偏动作' },
+        sourceTopicId: { type: 'string', description: 'merge：被并入的来源议题 ID' },
+        targetTopicId: { type: 'string', description: 'merge：合并到的目标议题 ID' },
+        reason: { type: 'string', description: 'merge：可选纠偏原因' },
+        topicId: { type: 'string', description: 'split：待拆分议题 ID' },
+        sourceId: { type: 'string', description: 'split：要拆出的来源 ID' },
+        newHeadline: { type: 'string', description: 'split：可选新议题标题' },
+        overrideId: { type: 'string', description: 'revert：要撤销的纠偏记录 ID' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
@@ -864,6 +942,13 @@ export const MCP_RESOURCE_DEFINITIONS: McpResourceDefinition[] = [
     description: '本地静态只读精选报刊目录（99 条经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属；零网络、不含任何凭据）。',
     mimeType: 'application/json',
   },
+  {
+    uri: 'glassnews://entities',
+    name: 'entities',
+    title: '实体本体候选索引',
+    description: '本机 Zero-AI 双语句实体本体候选（中/英/日/韩别名对齐）索引；配合 get_entity_profile 查询任意实体的 7/30 天全景档案。',
+    mimeType: 'application/json',
+  },
 ]
 
 export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
@@ -917,6 +1002,15 @@ export const MCP_PROMPT_DEFINITIONS: McpPromptDefinition[] = [
     description: '基于本地周报（本周热点、重要变化、阅读统计、选题单进展与信源健康）生成周度情报复盘与下周选题规划的编辑指令；所有事实必须回溯到周报中的真实议题与来源，不编造数据。',
     arguments: [
       { name: 'weekKey', description: 'ISO 周键（YYYY-Www，如 2026-W51）；省略时为本周', required: false },
+    ],
+  },
+  {
+    name: 'entity_30d_brief',
+    title: '实体 30 天全景简报提示词',
+    description: '基于实体 30 天全景档案（关联议题时间轴、热度折线、传闻核验账本、报道差异、覆盖盲点与中外温差）生成实体情报简报的编辑指令；所有事实必须回溯到档案中的真实议题与来源，不编造数据。',
+    arguments: [
+      { name: 'entity', description: '实体名称（中/英/日/韩）', required: true },
+      { name: 'days', description: '统计窗口天数（7 或 30，默认 30）', required: false },
     ],
   },
 ]

@@ -118,8 +118,8 @@ export function AudioQueueDrawer() {
   }
 
   return (
-    <aside
-      role="dialog"
+    <dialog
+      open
       aria-label={t('r23.audio.queueTitle')}
       data-audio-queue-drawer=""
       className="fixed right-4 top-20 z-50 flex max-h-[calc(100vh-140px)] w-[min(360px,calc(100vw-32px))] flex-col overflow-hidden rounded-[var(--r-md)] border border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-popover)]"
@@ -192,7 +192,7 @@ export function AudioQueueDrawer() {
                 const isCurrent = index === snapshot.currentIndex
                 return (
                   <li
-                    key={`${segment.id}-${index}`}
+                    key={segment.id}
                     className="flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-1"
                   >
                     <button
@@ -316,6 +316,6 @@ export function AudioQueueDrawer() {
           )}
         </section>
       </div>
-    </aside>
+    </dialog>
   )
 }

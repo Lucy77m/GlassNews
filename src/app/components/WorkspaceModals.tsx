@@ -1,19 +1,19 @@
 import { getPlatformAdapter } from '@/platform'
 import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { debateSessionFromRun } from '@/lib/debate-session'
-import { CustomTopicPopover } from '@/components/modals/CustomTopicPopover'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
-import { ChangeLogDrawer } from '@/components/drawers/ChangeLogDrawer'
-import { ContrastDrawer } from '@/components/drawers/ContrastDrawer'
-import { InterviewDrawer } from '@/components/drawers/InterviewDrawer'
 import { ToastViewport } from '@/components/common/ToastViewport'
-import { DailyBriefingModal } from '@/components/briefing/DailyBriefingModal'
 import { showToast } from '@/lib/toast-store'
-import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal'
 import {lazy,Suspense} from 'react'
+const CustomTopicPopover=lazy(()=>import('@/components/modals/CustomTopicPopover').then(m=>({default:m.CustomTopicPopover})))
+const ChangeLogDrawer=lazy(()=>import('@/components/drawers/ChangeLogDrawer').then(m=>({default:m.ChangeLogDrawer})))
+const ContrastDrawer=lazy(()=>import('@/components/drawers/ContrastDrawer').then(m=>({default:m.ContrastDrawer})))
+const InterviewDrawer=lazy(()=>import('@/components/drawers/InterviewDrawer').then(m=>({default:m.InterviewDrawer})))
+const DailyBriefingModal=lazy(()=>import('@/components/briefing/DailyBriefingModal').then(m=>({default:m.DailyBriefingModal})))
+const CommandPaletteModal=lazy(()=>import('@/components/modals/CommandPaletteModal').then(m=>({default:m.CommandPaletteModal})))
 const ExportPreviewModal=lazy(()=>import('@/components/modals/ExportPreviewModal').then(m=>({default:m.ExportPreviewModal})))
-import { HelpGlossaryModal } from '@/components/modals/HelpGlossaryModal'
-import { QuickCaptureModal } from '@/components/modals/QuickCaptureModal'
+const HelpGlossaryModal=lazy(()=>import('@/components/modals/HelpGlossaryModal').then(m=>({default:m.HelpGlossaryModal})))
+const QuickCaptureModal=lazy(()=>import('@/components/modals/QuickCaptureModal').then(m=>({default:m.QuickCaptureModal})))
 import type { Platform } from '@/contracts/glassnews'
 import { markAllTopicChangesRead, markSingleChangeRead } from '@/lib/workspace-actions'
 import { updateWorkspace } from '@/lib/workspace-store'
@@ -148,6 +148,7 @@ export function WorkspaceModals({
   
   return (
         <ErrorBoundary scope={t('common.floatingWindow')} layout="overlay">
+          <Suspense fallback={null}>
           {topicEditor && <CustomTopicPopover rule={topicEditor.rule} currentScope={topicEditor.scope}
             index={customTopicIndex} atLimit={customTopics.length >= 30}
             onOpenChange={(open) => { if (!open) closeTopicEditor() }} onSave={saveCustomTopic} />}
@@ -370,6 +371,8 @@ export function WorkspaceModals({
               onClose={() => setBriefingOpen(false)}
             />
           )}
+
+          </Suspense>
 
           <ToastViewport />
         </ErrorBoundary>

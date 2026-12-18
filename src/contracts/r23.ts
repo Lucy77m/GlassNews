@@ -361,4 +361,7 @@ export interface R23Bridge {
     releaseHighlights: () => Promise<GitHubReleaseHighlight[]>
     relatedTopics: (key: string) => Promise<RepoRelatedTopic[]>
   }
+  diagnostics: {
+    exportBundle: () => Promise<{ ok: boolean; filePath?: string; error?: string }>
+  }
 }

@@ -318,4 +318,10 @@ export const r23 = {
   'r23.pulse.entityArchive': 'Entity archive',
   'r23.github.releaseStrip': 'New releases in tracked repos',
   'r23.github.relatedTopics': 'Related local live topics',
+  'r23.diagnostics.exportBundle': 'Export redacted diagnostic bundle',
+  'r23.diagnostics.exportBundleTitle': 'Redacted diagnostic bundle',
+  'r23.diagnostics.exportBundleDesc': 'Bundles environment, settings summary and SQLite health, fully redacted via redaction with local paths scrubbed; contains no secrets or private data.',
+  'r23.diagnostics.exported': 'Redacted diagnostic bundle exported',
+  'r23.diagnostics.failed': 'Failed to export diagnostic bundle, please retry',
+  'r23.diagnostics.unavailable': 'Diagnostic bundle export is unavailable in this environment',
 }

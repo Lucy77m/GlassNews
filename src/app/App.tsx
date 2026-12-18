@@ -2,8 +2,8 @@ import {sidebarHealth} from '@/lib/sidebar-health'
 import { ChannelDirectory } from '@/components/shell/ChannelDirectory'
 import { ContextTabs } from '@/components/shell/ContextTabs'
 import { showToast } from '@/lib/toast-store'
-import { CaptureWindowView } from '@/components/modals/QuickCaptureModal'
 import {lazy,Suspense} from 'react'
+const CaptureWindowView=lazy(()=>import('@/components/modals/QuickCaptureModal').then(m=>({default:m.CaptureWindowView})))
 const SettingsOverlay=lazy(()=>import('@/components/settings/SettingsOverlay').then(m=>({default:m.SettingsOverlay})))
 import { AppShell } from '@/components/shell/AppShell'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
@@ -266,7 +266,7 @@ function MainDesktopApp() {
 function CaptureWindowApp() {
   const { settings, setQuickCaptureOpen, effectiveClusters, activeCluster, captureShortcutLabel, translationEngineReady, handleCaptureSubmit } = useDesktopWorkspace(true)
   return (
-    <CaptureWindowView
+    <Suspense fallback={null}><CaptureWindowView
       captureShortcutLabel={captureShortcutLabel}
       paperTheme={resolveEffectivePaperTheme(settings)}
       targetLang={settings.translation.targetLang}
@@ -287,6 +287,6 @@ function CaptureWindowApp() {
         setQuickCaptureOpen(false)
         await handleCaptureSubmit(payload, undefined, { suppressToast: true })
       }}
-    />
+    /></Suspense>
   )
 }

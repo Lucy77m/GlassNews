@@ -23,7 +23,9 @@ export interface DeepLinkRoutingHandlers {
  */
 export function useDeepLinkRouting(handlers: DeepLinkRoutingHandlers): void {
   const handlersRef = useRef(handlers)
-  handlersRef.current = handlers
+  useEffect(() => {
+    handlersRef.current = handlers
+  })
 
   useEffect(() => {
     const deepLink = getR23Bridge()?.deepLink

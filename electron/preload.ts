@@ -207,6 +207,9 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       releaseHighlights: () => ipcRenderer.invoke('r23:github-release-highlights'),
       relatedTopics: (key) => ipcRenderer.invoke('r23:github-related-topics', key),
     },
+    diagnostics: {
+      exportBundle: () => ipcRenderer.invoke('r23:diagnostics-export-bundle'),
+    },
   } satisfies R23Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,

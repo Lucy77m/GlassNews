@@ -318,4 +318,10 @@ export const r23 = {
   'r23.pulse.entityArchive': 'エンティティ録',
   'r23.github.releaseStrip': '追跡リポジトリの新リリース',
   'r23.github.relatedTopics': '関連するローカル話題',
+  'r23.diagnostics.exportBundle': 'マスク済み診断バンドルを書き出す',
+  'r23.diagnostics.exportBundleTitle': 'マスク済み診断バンドル',
+  'r23.diagnostics.exportBundleDesc': '実行環境・設定サマリー・SQLite ヘルスをまとめ、redaction で完全マスクしローカルパスを除去します。秘密情報や個人情報は含みません。',
+  'r23.diagnostics.exported': 'マスク済み診断バンドルを書き出しました',
+  'r23.diagnostics.failed': '診断バンドルの書き出しに失敗しました。再試行してください',
+  'r23.diagnostics.unavailable': 'この環境では診断バンドルの書き出しに対応していません',
 }
