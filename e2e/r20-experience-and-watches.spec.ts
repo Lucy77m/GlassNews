@@ -202,6 +202,7 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
       // 6) Settings: visual web watch wizard (SSRF guard + recipe import + save) and search watch creation persist.
       await page.keyboard.press('Control+,')
       await page.getByRole('tab', { name: '信源管理' }).click()
+      await page.getByRole('button', { name: /第三方同步与监测源/ }).click()
       const webSection = page.getByRole('region', { name: '可视化网页监测（无脚本）' })
       await webSection.scrollIntoViewIfNeeded()
       await webSection.getByRole('button', { name: '新建网页监测' }).click()
@@ -250,7 +251,7 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
         const search = db.prepare("SELECT name, query, region FROM search_watch_feeds WHERE name = 'R20 E2E 搜索追踪'").get() as { name?: string; query?: string; region?: string } | undefined
         expect(search).toMatchObject({ query: 'R20 国产 GPU', region: 'global' })
         const version = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value?: string }
-        expect(version.value).toBe('21')
+        expect(version.value).toBe('22')
       } finally {
         db.close()
       }

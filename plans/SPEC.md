@@ -1,8 +1,8 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R22）
+# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R23）
 
-> 更新日期：2026-12-18（Stage R22 · `v0.1.1` 本地开发态，**暂不发布**）
+> 更新日期：2026-12-18（Stage R23 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
-> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v21**（旧 v13–v20 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r21`，绝不导出 `external_comment_cache` 评论缓存），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
+> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v22**（旧 v13–v21 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r23`，绝不导出 `reading_history` / `external_comment_cache` / `text_embeddings_cache` 等隐私缓存），`src/mobile/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
 ## Linux x64 验收补充（已合入主线）
 
@@ -108,6 +108,17 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 5. **前端评论工作区与四语**：`ExternalCommentsPanel` 等评论组件接入精读器与话题视图，支持免 Key 直译与摘录至 R19 选题单；四语 `r22.ts` 词典键集 100% 等价、无空串、`{placeholder}` 一致且通过静态漏译扫描。
 6. **MCP / CLI / Skill 46 Tools / 8 Resources / 6 Prompts**：新增只读 `get_article_comments` / `get_topic_discussions` / `browse_source_directory` 与 Resource `glassnews://source-directory`，出口硬脱敏并过 `pnpm verify:skill-sync`；`pnpm verify:r22` 与 `pnpm benchmark:r22`（4 项新增 + R18–R21 15 项零回归）、`e2e/r22-navigation-sources-comments.spec.ts` 通过。
 7. **工程护栏与隔离打包**：`react-doctor@0.9.23` 0 errors / 0 security / 0 accessibility / Score ≥85/100（实测 86/100）；核心文件行数 ≤ 上限且 `electron/main.ts` 0 增长（347/350）；5 纸面 × 4 语 × 双尺寸视觉矩阵 40/40、全量 E2E 8/8；React Doctor 最终状态以 `artifacts/r22/react-doctor-final.json` 为准；`release/r22/` 隔离打包（NSIS + Portable + Skill，资源未知许可证 0），打包态与双轮便携实窗 SQLite 21 通过；严格零发布。
+
+## Stage R23 新增验收样板（`v0.1.1` 开发态）
+
+在 R22 全部能力不退化的前提下，新增必须自动化可验证的能力底线（Zero-AI First + 严格零发布；未实测项标记 `NOT_RUN`）：
+
+1. **发现性与冷启动**：设置中心跨 8 分节实时搜索 +「仅看已修改项」+ 信源手风琴折叠；`Ctrl+K` 确定性高级检索语法（`platform:`/`domain:`/`tag:`/`unread:true`/`since:24h|7d|30d`/`has:comment`/`entity:`）与 `saved_searches` 保存/置顶/调用；零阻塞、无玻璃首页「场景快配条」（切「全球科技与 AI」须显式确认、绝不静默改网络模式）；`?` 帮助速查表。
+2. **外部闭环与安全**：`glassnews://` 只读路由（`topic|dossier|entity|rumors|radar|search|article|clip`），`article`/`clip` 严格公网 `http/https` SSRF 白名单，`clip` 绝不静默写库/抓网、仅预填 `QuickCaptureModal`；便携版禁 `setAsDefaultProtocolClient`/写注册表；`QuickCaptureModal` Zero-AI 主动作；本地 `.md/.html/.txt`（≤5 MB）主进程清洗为受控 `ArticleBlock[]`、零 `dangerouslySetInnerHTML`；公众号安全 HTML 0 个 `<a>`、0 处 `glassnews://`（回归单测）。
+3. **每日精读闭环**：最近阅读历史（防抖去重、≤2000 条、暂停/清空，绝不进备份）；播客/听读队列与睡眠定时；单篇纯净 Markdown / 零 JS HTML / 离屏沙箱 PDF 导出与字体栏宽热切；4 类批注（`fact`/`insight`/`quote`/`verify`）筛选与 Markdown/JSON 导出。
+4. **信号升维与零作弊**：实体 30 天全景档案（确定性、内联 SVG、传闻账本、差异汇总、盲区差值）；人工合并/拆分可撤销纠偏且 `recluster`/`sync-engine` 保真；冻结 600 对验证集只读、97%/90% 不放宽、未达标如实 `WARN_NOT_MET`；12 路公开只读评论实网探针（`pnpm probe:comments`）与客户端排序/过滤/高赞。
+5. **持久层、备份与安全**：SQLite 幂等迁移 v13–v21 → **v22**（`reading_history`/`saved_searches`/`topic_curation_overrides`/`local_imported_docs` + `article_highlights.category`）；Backup 保持 v4、可选 `data.r23`，绝不导出 `reading_history`/`external_comment_cache`/`text_embeddings_cache`/离线正文/Cookie/密钥；自动备份默认关闭、脱敏诊断包 0 凭据/路径泄露。
+6. **工程与门禁**：首包 `index-*.js` ≤ 1.8 MB（保留完整 Noto Sans SC 子集）；核心文件行数 `main.ts ≤315`/`ArticleReaderPane ≤430`/`SwarmView ≤330`/`App ≤450`/`SourcesSection ≤420`/`backend-service ≤250`；MCP 51 Tools / 9 Resources / 7 Prompts 经 `verify:skill-sync`；`benchmark:r23` 24 项（新增 5 + 既有 19 零回归）；`verify:r23` 与 `e2e/r23-polish-deeplink-curation.spec.ts`；**React Doctor 实测 82/100（0 errors/0 security/0 a11y），低于 ≥92 目标，如实记 `WARN_NOT_MET` 待跟进**；严格零发布、`release/r23/` 隔离打包、`release/r16..r22/` 哈希零变动。
 
 ## 核心验收样板（零配置桌面闭环）
 

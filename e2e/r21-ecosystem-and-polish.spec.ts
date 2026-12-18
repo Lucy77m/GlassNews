@@ -276,6 +276,7 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       // 7) Settings R21 panels: feed sync/OPML, local sync, DB diagnostics.
       await page.keyboard.press('Control+,')
       await page.getByRole('tab', { name: '信源管理' }).click()
+      await page.getByRole('button', { name: /第三方同步与监测源/ }).click()
       await expect(page.getByRole('region', { name: '自托管阅读同步（FreshRSS / Miniflux）' })).toBeVisible({ timeout: 15000 })
       await page.getByRole('tab', { name: '高级与诊断' }).click()
       await expect(page.getByRole('region', { name: 'Local-First 跨设备同步' })).toBeVisible({ timeout: 15000 })
@@ -284,7 +285,7 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       await dbPanel.getByRole('button', { name: '运行体检' }).click()
       await expect(dbPanel.getByText('正常').first()).toBeVisible({ timeout: 15000 })
       const diag = await page.evaluate(async () => (window as any).glassNewsDesktop.r21.diagnostics.runCheck())
-      expect(diag.schemaVersion).toBe(21)
+      expect(diag.schemaVersion).toBe(22)
       expect(diag.integrity).toBe('ok')
       expect(diag.syncQueue.runningRuns).toBe(0)
 

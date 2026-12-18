@@ -4,11 +4,25 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] · 0.1.1-dev (Stage R14 + R15 · 暂不发布)
+## [Unreleased] · 0.1.1-dev (Stage R14–R23 · 暂不发布)
 
-> 开发态说明：`package.json` 版本为 `0.1.1`，仅在本地 `main` 开发与验收，**不推送远端、不创建标签、不发布 Release**，无正式发布日期。SQLite 纯增量升级至 schema **v14**（旧 v13 幂等迁移），工作台备份保持 **v4**（兼容 v1–v4），`src/mobile/` 冻结；公开 `v0.1.0` 资产仍只含 Windows x64。
+> 开发态说明：`package.json` 版本为 `0.1.1`，仅在本地 `main` 开发与验收，**不推送远端、不创建标签、不发布 Release**，无正式发布日期。SQLite 纯增量升级至 schema **v22**（旧 v13–v21 幂等迁移），工作台备份保持 **v4**（兼容 v1–v4，可选 `data.r23`），`src/mobile/` 冻结；公开 `v0.1.0` 资产仍只含 Windows x64。
 
 ### Added
+
+- **R23 · 体验收口与闭环打通（体验收口 × 闭环打通 × 工程拆弹，SQLite v22，仍严格零发布）**：
+  - **发现性收口**：设置中心跨 8 分节实时搜索（四语同义词、切分节并高亮）+「仅看已修改项」；`SourcesSection` 13 面板整合为 4 组可折叠手风琴；`Ctrl+K` 确定性高级检索语法（`platform:` / `domain:` / `tag:` / `unread:true` / `since:24h|7d|30d` / `has:comment` / `entity:`）与 `saved_searches` 保存/置顶/一键调用；零阻塞、无玻璃的「场景快配条」（切「全球科技与 AI」须显式确认，绝不静默改网络模式）；全面翻新 `?` 帮助与快捷键速查表。
+  - **外部闭环**：`glassnews://` 深度链接（只读路由 + `clip` / `article` 严格公网 SSRF，`clip` 绝不静默写库/抓网，便携版禁写注册表）、零安装浏览器剪藏书签；`QuickCaptureModal` Zero-AI 主动作重构（立即干净精读 / 存入稍后读 / 加入选题单，修复硬建域名同名 Dossier 缺陷）；主进程安全导入本地 `.md/.html/.txt`（≤5 MB，剥脚本、零 `dangerouslySetInnerHTML`）；Obsidian/思源/大报 HTML/Webhook 导出可选附带 `glassnews://` 回跳链，公众号安全 HTML 仍严守 0 个 `<a>`。
+  - **每日精读闭环**：最近阅读历史（防抖去重、≤2000 条、暂停/清空）、播客/听读待播队列与睡眠定时（15/30/60 分钟/本篇结束）、单篇纯净 Markdown / 零 JS HTML / 离屏沙箱 PDF 导出与字体栏宽热切、4 类批注（`fact`/`insight`/`quote`/`verify`）筛选与 Markdown/JSON 导出。
+  - **信号升维**：实体 30 天全景档案（7/30 天时间轴、内联 SVG 热度折线、传闻核验账本、差异汇总、覆盖盲区差值、关联 GitHub 与选题单）；人工合并/拆分可撤销纠偏（`topic_curation_overrides` + `recluster`/`sync-engine` 保真）；12 路公开评论实网只读探针（`pnpm probe:comments`）与客户端排序/关键词过滤/只看高赞。
+  - **工程拆弹与打包**：首包 `index-*.js` 由 3.46 MB 降至 ≈1.26 MB（`React.lazy` + `manualChunks`，保留完整 Noto Sans SC 离线字体子集）；核心文件行数拆弹（`main.ts ≤315` / `ArticleReaderPane ≤430` / `SwarmView ≤330` / `backend-service ≤250`）；定时滚动自动备份（默认关闭、保留近 5 份零密钥 v4）与脱敏诊断包；MCP 扩至 **51 Tools / 9 Resources / 7 Prompts**。React Doctor 实测 82/100（0 errors / 0 security / 0 a11y；未达 ≥92 目标，如实记为待跟进专项）。
+- **R22 · 全站回顶 × 双轨源包 × 合规外部热议（SQLite v21）**：全站 `ScrollToTopButton`（滞回 360/220、rAF 节流、6 秒撤销胶囊、纯 SVG 进度环）+ `RailColumn` 20+ 容器回顶 + 键盘速览流（`Home`/`g g`/`G`/`J`/`K`/`M`/`C`）+ 原貌网页隔离世界 `scrollToTop`；`SourcePackDefinition` 双轨（`cn-direct`/`global`）+ 6 套默认关闭新源包 + 零登录 `zhihu_daily` + 99 条精选报刊目录与报摊文件夹树/能力微标；12 路公开只读评论 Provider（L2 聚合 + HN URL 反查、L3 登录墙诚实降级、逐跳 SSRF、XSS 净化、TTL 20 分钟 LRU ≤1500 缓存、singleflight、可选 AI 观点提炼默认关闭）；`external_comment_cache` 绝不导出；MCP 46 Tools / 8 Resources / 6 Prompts。
+- **R21 · 生态互联 × Local-First 同步 × 出版自动化（SQLite v20）**：FreshRSS / Miniflux 双向同步 + OPML 2.0；本地文件夹与 WebDAV 跨设备同步（字段级 LWW + 墓碑、可选 AES-256-GCM，凭据仅 `safeStorage`）；24h 多档调度、7 天本地周报、单文件大报 HTML / 离屏 PDF、纯 TS SMTP（TLS/STARTTLS、≤2 MB、静默限流）；播客音频、批量整理、阅读统计、SQLite 体检；聚类双轨如实门禁与可选 Embedding 重排；MCP 43 Tools / 7 Resources / 6 Prompts。
+- **R20 · 精读舱 × 听读 × 副驾驶 × 第三数据源（SQLite v19）**：多标签精读舱（≤6）、65/35 可拖拽/复位/折叠分栏、系统语音听读与队列、Zero-AI 本地证据副驾驶（`[S1]..[Sn]`）、覆盖盲点条、Spotlight 关心词、原生 `Ctrl+F`、声明式无脚本网页监测源与零 Key 主题搜索源（BYOK 提供方默认关闭、自然日配额）；全部 TTS / Search Key 仅 `safeStorage`；MCP 38 Tools / 6 Resources / 5 Prompts。
+- **R19 · 创作者与研究者工作台（SQLite v18）**：多素材选题单（65/35 `DossierWorkspace`）、公众号安全 HTML（零 `<a>` 外链）、B 站分镜、小红书 3:4 图卡、学术引用（CSL-JSON/BibTeX/RIS/GB-T 7714/APA 7，时间诚实）、思源回环直推（`siyuan-api-token` 隔离）、确定性自检与可选证据绑定 AI；MCP 33 Tools / 5 Resources / 4 Prompts。
+- **R18 · 信息溯源 × 转载去噪 × 风声传闻观察室（SQLite v17）**：4-gram Shingle + SimHash 相似转载折叠、中性溯源标签、`RumorDeskWorkspace`（6 域 5 态、双向原句证据、本地覆写）、按需站内订阅嗅探（SSRF/2 MB/8s）；新增默认关闭 `rumors-signals` 源包；MCP 28 Tools / 4 Resources；600 对冻结集只读、97%/90% 不放宽。
+- **R17 · 每日头版 × 重要变化 × 时间可信（SQLite v16）**：头版概览（≤3 要闻 + ≤2 变化、空位互补、同事件不重复），确定性排序（覆盖 35%/榜位 30%/新鲜度 20%/上升 15%）；`report_revisions` / `report_revision_stats` 与可核对差异（数字+单位、明确日期、有限状态词）；观察型适配器时间记 `unknown`；`benchmark:r17` 与 `e2e/r17-front-page.spec.ts`。
+- **R16 · 桌面回访与个人主线（SQLite v15）**：确认重要进展、证据核对、可撤销排除、7/30 天本地趋势与个人主线；移动端 / 云同步 / 多用户协作继续冻结。
 
 - **R15 · 热点生命周期与 24h 爆发热力榜**：SQLite v14 新增 `sources` 生命周期列与 `source_rank_history / rule_matches / webhook_deliveries`；连榜去重、离榜重置、`rank_delta`、`best_rank`、确定性徽章（`new / surging / evergreen`）；跨平台扩散路径时间线、中外时差与单源排名微折线；实时热点顶栏「头版精读 65/35 ↔ 24h 爆发热力榜」双态（24 格热力条带 + 飙升 / 新上榜 / 跨平台 / 中外时差 4 榜），实时流新增状态筛选；全部零 API Key 可用。
 - **R15 · If-Then 规则引擎与 9 通道 Webhook 推送**：多条件 `all/any`、7 动作、4 套内置模板与 `rule_matches` 幂等；动态智能频道复用自定义主题侧栏槽位；飞书 / 钉钉 / 企业微信 / Telegram / Bark / ntfy / Discord / Slack / 通用 Webhook 零新增依赖原生负载（HMAC/签名/HTML 转义/UTF-8 截断）、SSRF 协议与主机护栏、合批摘要、持久化去重、静默时段、冷却与投递审计；设置页新增「规则与推送」。

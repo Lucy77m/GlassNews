@@ -128,6 +128,19 @@ Grab the Windows x64 build from **[Releases · Latest](https://github.com/Lucy77
 
 ---
 
+### Stage R16–R23 (`0.1.1` development build, not released yet)
+
+> 2026-12-18 baseline: SQLite advanced incrementally to **schema v22** (idempotent migration from v13–v21), workspace backup stays **v4** (optional `data.r23`), **51 MCP Tools / 9 Resources / 7 Prompts**, **244 live-probed sources** (27 China-direct / 56 global defaults, 11 default-off specialist packs + 99 curated newsstand entries), 12 public read-only comment providers; React Doctor 82/100 (0 errors / 0 security / 0 a11y, below the R23 ≥92 target and honestly flagged as follow-up).
+
+- **R16 · desktop catch-up & personal topics**: confirm key progress, evidence check, revocable exclusions, local 7/30-day trends and personal topics (SQLite v15).
+- **R17 · daily front page & important changes**: default front-page overview (≤3 headlines + ≤2 changes, complementary slots), Zero-AI deterministic ranking (coverage 35% / rank 30% / freshness 20% / rank-rise 15%), time honesty (observation/publish/update/first-seen stored separately; ranking sources marked `unknown`), report revisions and verifiable differences (SQLite v16).
+- **R18 · provenance & rumor desk**: 4-gram Shingle + SimHash reprint folding, neutral provenance labels, rumor watchroom (6 domains, 5 states, two-sided quote evidence, local overrides), on-demand feed discovery (SQLite v17).
+- **R19 · creator & researcher workbench**: multi-asset dossiers (65/35 `DossierWorkspace`), WeChat outline / safe inline HTML (zero `<a>` external links), Bilibili storyboards, Xiaohongshu 3:4 cards, academic citations (CSL-JSON/BibTeX/RIS/GB-T 7714/APA 7), SiYuan loopback push, MCP Prompts (SQLite v18).
+- **R20 · reading deck · TTS · copilot · third data source**: multi-tab reading deck (≤6), draggable/resettable/collapsible 65/35 split, system-voice TTS with queue, Zero-AI local-evidence copilot with `[S1]..[Sn]` citations, coverage blindspot strip, Spotlight keyword highlight, native `Ctrl+F`, declarative script-free web-watch sources and zero-key topic search feeds (SQLite v19).
+- **R21 · ecosystem · Local-First sync · publishing automation**: FreshRSS / Miniflux / OPML 2.0 bi-directional sync, local-folder and WebDAV cross-device sync (field-level LWW + tombstones + optional AES-256-GCM), 24h scheduled weekly reviews and broadsheet HTML/PDF/SMTP export, podcast attachments and reading stats, honest clustering quality gate (SQLite v20).
+- **R22 · scroll-to-top · dual-track packs · compliant public discussions**: site-wide `ScrollToTopButton` (undo capsule + progress ring) and keyboard quick-browse, `cn-direct`/`global` dual-track packs expanded to 11 + 99 curated newsstand entries, 12 public read-only external comment providers (honest login-wall fallback, hop-by-hop SSRF guard, XSS sanitization, TTL cache) (SQLite v21).
+- **R23 · experience polish & closed loops (current)**: cross-section settings search + source accordion, `Ctrl+K` deterministic operators (`platform:`/`domain:`/`tag:`/`unread:`/`since:`/`has:comment`/`entity:`) and saved searches, non-blocking quick-setup strip, `?` help/glossary; `glassnews://` deep links (strict public SSRF, `clip` never silently writes/fetches, portable build never writes registry) and zero-install bookmarklet; Zero-AI `QuickCaptureModal` primary actions (clean read / read-later / dossier) + safe in-main-process `.md/.html/.txt` import; reading history, podcast/TTS queue with sleep timer, single-article clean Markdown/HTML/PDF export, 4-class highlight export; 30-day entity archive, revocable manual merge/split curation (recluster-preserving); comment sorting/filtering/high-signal toggle; rolling auto-backup and redacted diagnostic bundle; first-load chunk reduced to ≈1.26 MB (SQLite v22).
+
 ### Stage R15 (`0.1.1` development full build, not released yet)
 
 - **Desktop catch-up and personal topics (v0.1.1 development)**: Review important changes, compare headlines and sources, and explore 7 or 30 days of locally observed trends.
@@ -164,7 +177,7 @@ flowchart LR
         NET["Dual network modes<br/>China-direct ↔ Global all-sources"] --> ADP["Public source adapters<br/>per-source isolation · cooldown · health"]
         ADP --> CLU["Zero-AI clustering<br/>8 categories · keyword filters"]
         ADP --> RDR["Three reading layers<br/>Readability + linkedom + sandboxed WebContentsView"]
-        CLU --> DB[("SQLite WAL · schema v15<br/>FTS5 global search")]
+        CLU --> DB[("SQLite WAL · schema v22<br/>FTS5 global search")]
         RDR --> DB
         AI["Optional BYOK / Ollama<br/>safeStorage encrypted"] --> DB
     end
@@ -278,7 +291,7 @@ Nowhere. All headlines, article caches, watchlists and notes live in your local 
 - [docs/DESIGN.md](docs/DESIGN.md) — overall design and compliance ledger
 - [docs/product-spec.md](docs/product-spec.md) — `4+1` view interactions and product boundaries
 - [docs/ui-design-system.md](docs/ui-design-system.md) — bright broadsheet visual system and `liquid-glass` guardrails
-- [docs/system-architecture.md](docs/system-architecture.md) — Electron stack, SQLite v14 contract and optional BYOK routing
+- [docs/system-architecture.md](docs/system-architecture.md) — Electron stack, SQLite v22 contract and optional BYOK routing
 - [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md) — upstream projects and MIT protocol firewall
 - [docs/roadmap.md](docs/roadmap.md) — roadmap and gates
 - [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md) — original R1–R5 blueprint (historical reference)

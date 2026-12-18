@@ -1,4 +1,4 @@
-# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R22 现行基线）
+# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R23 现行基线）
 
 ## 1. 冷启动最小读入
 
@@ -30,6 +30,7 @@
   - R20 精读舱 / 听读 / 副驾驶 / 网页监测与搜索源 → [docs/design/r20/spec-handoff.md](docs/design/r20/spec-handoff.md) · [docs/design/r20/brief.md](docs/design/r20/brief.md) · [docs/design/r20/implementation-plan.md](docs/design/r20/implementation-plan.md) · [R20 精读/听读/副驾驶 ADR](docs/adr/r20-reader-tts-copilot.md) · [R20 网页监测与搜索源 ADR](docs/adr/r20-web-watch-and-search-feeds.md) · [R20 验收](docs/design/r20/acceptance.md)
   - R21 生态互联 / Local-First 同步 / 大报出版自动化 / 播客整理统计 / 聚类双轨 / 工程清债 → [docs/design/r21/spec-handoff.md](docs/design/r21/spec-handoff.md) · [docs/design/r21/brief.md](docs/design/r21/brief.md) · [docs/design/r21/implementation-plan.md](docs/design/r21/implementation-plan.md) · [R21 生态与本地同步 ADR](docs/adr/r21-ecosystem-and-local-sync.md) · [R21 出版/聚类/清债 ADR](docs/adr/r21-briefing-clustering-and-hardening.md) · [R21 验收](docs/design/r21/acceptance.md)
   - R22 全站回顶与键盘速览流 / 双轨源包扩容与报刊目录 / 合规外部真实热议 / SQLite v21 → [docs/design/r22/spec-handoff.md](docs/design/r22/spec-handoff.md) · [docs/design/r22/brief.md](docs/design/r22/brief.md) · [docs/design/r22/implementation-plan.md](docs/design/r22/implementation-plan.md) · [R22 外部评论 ADR](docs/adr/r22-external-discussions.md) · [R22 导航与源包 ADR](docs/adr/r22-navigation-and-sources.md) · [R22 验收](docs/design/r22/acceptance.md)
+  - R23 体验收口 × 闭环打通 × 工程拆弹（设置搜索/`Ctrl+K` 高级语法/场景快配条、`glassnews://` 深链与浏览器剪藏、`QuickCapture` Zero-AI 与本地文档导入、阅读历史/听读队列/单篇导出、实体 30 天档案与合并拆分、12 路评论探针、自动备份与脱敏诊断包、首包拆包、SQLite v22）→ [docs/design/r23/spec-handoff.md](docs/design/r23/spec-handoff.md) · [brief](docs/design/r23/brief.md) · [implementation-plan](docs/design/r23/implementation-plan.md) · [R23 深链与采集 ADR](docs/adr/r23-deeplink-capture-and-reading.md) · [R23 实体纠偏与拆弹 ADR](docs/adr/r23-entity-curation-and-hardening.md) · [R23 验收](docs/design/r23/acceptance.md)
   - 术语表（要闻、报道差异、相似转载、一手出处线索、风声与传闻、传闻待证/已实锤/已辟谣；自托管同步、本地跨设备同步、端到端口令加密、播客附件、本地周报、语义向量重排；回到顶部/回到原位、键盘速览流、双轨专业源包、精选报刊目录、能力微标、外部真实网友评论、登录墙诚实降级、评论观点提炼、评论缓存）→ [GLOSSARY.md](GLOSSARY.md)
 
 ## 3. 项目硬红线（不可违背）
@@ -92,6 +93,18 @@
     - **双轨源包与报刊目录**：`SourcePackDefinition.networkMode` 支持 `cn-direct` 与 `global`（纯国内源包两种模式启用即生效，全球源包仅「全球全源」生效；严禁静默修改用户网络模式）；新增 6 套默认关闭可选源包（全部 `https://`）与零登录 `zhihu_daily`（`expectedDomains: ['zhihu.com']`），默认 27 / 56 开箱集不变；任何新源先实网 `pnpm probe:sources --json` 100% 通过后 `--write-lock`；99 条精选报刊目录静态只读、支持搜索/过滤/一键订阅与加入本地 `feed_groups` 文件夹；报摊文件夹树与能力微标（公开评论/播客音频/纯净全文/官方）零新增玻璃宿主。
     - **合规外部真实热议**：L1 12 路公开免登录只读 Provider（国内 6 + 全球/标准 6，含标准 RSS `<wfw:commentRss>`）、L2 同事件跨平台聚合 + 按需 HN Algolia URL 反查、L3 登录墙 `login_wall` 诚实降级；100% 按需触发，严禁后台静默批量拉取，严禁读取 `persist:reader-web` Cookie 或绕过任何登录墙/风控（严禁破解 WBI）；评论正文经纯文本净化且仅 React 文本节点渲染，评论组件零 `dangerouslySetInnerHTML`，嵌套 ≤3 层、单线程 ≤120 条、单条 ≤2000 字；全部评论请求与 `<wfw:commentRss>` 走逐跳 SSRF 护栏（仅公网 http/https、禁凭据/IPv6 字面量/私网/回环/元数据、`redirect: 'manual'` ≤3 跳、≤1.5 MB / ≤8s、单域 800ms 限流、同 key singleflight）；可选 AI 观点提炼仅手动触发、需已配置 BYOK/Ollama、硬 Token 预算（默认 4000）、`[C1]..[Cn]` 白名单与 `AbortSignal`，强制标注「基于真实公开评论提炼 · 非模拟推演」。
     - **门禁、行数与零发布**：`electron/main.ts` 不超 350 行（保持 347，新 IPC 全走 `electron/ipc/r22-discussions-ipc.ts`）；核心文件行数上限不变；React Doctor 0 errors / 0 security / 0 accessibility 且 Score ≥85/100；5 纸面 × 4 语 × 双尺寸视觉矩阵 40/40、`[data-glass-host]` 同视口 ≤8 且双尺寸静止/移鼠 WebGL2 绘制 0；MCP 扩至 46 Tools / 8 Resources / 6 Prompts 并经 `pnpm verify:skill-sync`；`release/r22/` 隔离打包（NSIS + Portable + Skill），打包态与双轮便携实窗 SQLite 21、许可证审计 unknown 0；`release/r16..r21/` 哈希零变动；严守零发布保护（不 push/tag/Release、`docs/assets/social-preview.miora` 原样、`plans/` 顶层仅两份、作者统一 `Lucy77m <271613388+Lucy77m@users.noreply.github.com>`）。
+
+20. **Stage R23 红线（体验收口 × 闭环打通 × 工程拆弹，继续零发布）**：
+    - **Zero-AI First 不可动摇**：设置检索/折叠、`Ctrl+K` 高级语法与已保存搜索、无弹窗场景快配条、`glassnews://` 深链、浏览器剪藏书签、`QuickCaptureModal`（主动作=干净精读/稍后读/选题单，AI 退居次级）、本地 `.md/.html/.txt` 导入、最近阅读历史、播客/听读队列与睡眠定时、单篇导出、批注分类导出、实体 30 天全景档案、人工合并/拆分纠偏、12 路评论探针与前端排序筛选、定时滚动自动备份与脱敏诊断包一律 100% 免 Key 开箱可用。
+    - **零阻塞冷启动与场景快配条**：首次冷启动严禁居中/全屏阻塞模态；仅允许首页顶部可跳过/永久关闭的无玻璃轻量「场景快配条」，切「全球科技与 AI」须显式确认，严禁静默改网络模式。
+    - **`glassnews://` 安全与便携边界**：只读路由 `topic|dossier|entity|rumors|radar|search|article|clip`；`article`/`clip` 的 `url` 必经严格公网 `http/https` SSRF 白名单；`clip` 严禁静默写库或抓网，仅拉起预填 `QuickCaptureModal`；便携版（`isPortableBuild()`）禁 `setAsDefaultProtocolClient` 与写注册表；Obsidian/思源/大报 HTML/Webhook 导出在 `reading.includeDeepLinkInExports !== false` 时可附回跳链，但公众号安全 HTML（`creator-briefs.ts`）绝对 0 个 `<a>`、0 处 `glassnews://`（须回归单测）。
+    - **零 `dangerouslySetInnerHTML` 与零 Cookie 串用**：本地文档（≤5 MB）全部主进程清洗为受控 `ArticleBlock[]`；评论/批注/本地文档渲染 0 处 `dangerouslySetInnerHTML`；`probe:comments` 与全部抓取严禁读取 `persist:reader-web` Cookie 或绕过登录墙。
+    - **持久层与备份边界**：SQLite 幂等迁移至 **v22**（新表 `reading_history` / `saved_searches` / `topic_curation_overrides` / `local_imported_docs`，`article_highlights.category`）；Backup 保持 **v4** 并可带可选 `data.r23`，**绝不导出 `reading_history` / `external_comment_cache` / `text_embeddings_cache` / 离线正文/媒体 / Cookie / 保险库密钥**；新增设置均为带默认值可选字段。
+    - **聚类零作弊铁律（同 R18/R21）**：冻结 600 对验证集只读、97% P / 90% R 不放宽；仅基于 tuning 与通用原理改进，未达标如实记 `WARN_NOT_MET`。
+    - **自动备份与诊断包安全**：自动滚动备份默认关闭（`backup.autoBackup.enabled=false`，便携版/测试态跳过），脱敏诊断包强制过 `redaction.ts` 并由单测验证 0 凭据/Token/私密路径泄露。
+    - **首包与离线字体**：`React.lazy`+分包将 `index-*.js` 压至 ≤ 1.8 MB），**严禁删减 `@fontsource-variable/noto-sans-sc` 离线字体子集**，`report-r11-resources.mjs` 100% 通过。
+    - **光学/导航/行数**：严守左侧 `4+1` 导航，严禁改 `src/components/liquid-glass/`，新增 `[data-glass-host]` 严格为 0（同视口 ≤8），双尺寸 × 5 纸面 × 4 语视觉矩阵 40/40 且静止/移鼠 WebGL2 绘制 0；拆弹后 `electron/main.ts ≤315`、`ArticleReaderPane ≤430`、`SwarmView ≤330`、`App ≤450`、`SourcesSection ≤420`、`backend-service ≤250`；新增 IPC 全走 `electron/ipc/r23-experience-ipc.ts`。
+    - **门禁与零发布**：`pnpm verify:r23` / `benchmark:r23` / `e2e/r23-polish-deeplink-curation.spec.ts` 保留；`git diff -- src/mobile/` 为空；不引重型依赖、零 GPL/AGPL、AI 单测 100% Mock；严格零 `git push` / `git tag` / Release，产物仅隔离输出至 `release/r23/`，`release/r16..r22/` 哈希零变动，`docs/assets/social-preview.miora` 原样，`plans/` 顶层仅 2 份，作者统一 `Lucy77m <271613388+Lucy77m@users.noreply.github.com>`；未实测项（R17 真人 30 秒/竞品、外部 Embedding 真 API、Linux/macOS 实机与签名）如实记 `NOT_RUN`；**React Doctor 实测 82/100（0 errors/0 security/0 a11y）未达 ≥92，如实记为待跟进专项，不得虚报达标**。
 
 ## 4. 历史教训与防偏航守则（2026-12-14 复位复盘）
 
