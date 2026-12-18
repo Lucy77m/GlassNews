@@ -1,6 +1,6 @@
 # GlassNews 当前开发状态（mobile 分支 · Stage A5 · 严格零发布）
 
-- **当前阶段**：**Mobile Stage A5 W0 基线与账本已记录**。年龄策略、旧 R22 受保护素材以及设备/外部评分缺口见验收；W1 尚未开始。未合并、未发布。
+- **当前阶段**：**Mobile Stage A5 W1 合并准备，尚未验收**。W0 基线已记录。仅在 mobile 合并经用户确认的 main，先核对 [W1 语义审计](../docs/design/mobile-a5/merge-audit.md)，再跑合并门禁；W2 尚未开始。
 - **输入**：`mobile` A4 收官 `513b2ce`，`main` 使用用户确认的 `c17fed5`，两端公共祖先 `dd19aa2`；保留原计划 `91f514f` 的独立本地备份。
 - **波次**：W0 基线与账本 → W1 合并及语义复核 → W2 缺陷账本 → W3 修复 → W4 四个设置页入口 → W5 模拟器与互通 → W6 双端完整验收与交接 → W7 合入本地 main。每波先落账，遇停止条件先问。
 - **打开这里接手**：[简报](../docs/design/mobile-a5/brief.md) · [交接](../docs/design/mobile-a5/spec-handoff.md) · [波次与门禁](../docs/design/mobile-a5/implementation-plan.md) · [验收台账](../docs/design/mobile-a5/acceptance.md)
