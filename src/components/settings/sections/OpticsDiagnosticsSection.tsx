@@ -6,6 +6,7 @@ import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { DesktopBehaviorSettings } from './DesktopBehaviorSettings'
 import { DbDiagnosticsPanel, LocalSyncPanel } from './r21/R21DiagnosticsPanels'
+import { LanMobileTransferCard } from './LanMobileTransferCard'
 import { UpdatesSettingsSection } from './optics/UpdatesSettingsSection'
 import { StorageMaintenanceSection } from './optics/StorageMaintenanceSection'
 import { MotionSettingsSection } from './optics/MotionSettingsSection'
@@ -61,6 +62,7 @@ export function OpticsDiagnosticsSection({
         onToast={onToast}
       />
       <LocalSyncPanel />
+      <LanMobileTransferCard />
       <DbDiagnosticsPanel />
     </div>
   )

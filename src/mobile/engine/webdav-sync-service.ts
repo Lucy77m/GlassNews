@@ -11,6 +11,7 @@ import {
   decodeRemoteSyncFileAsync,
   mergeManyLocalSyncEnvelopes,
   normalizeArticleUrl,
+  normalizeSmartChannelRumorFilter,
   normalizeSyncEntity,
   normalizeSyncTombstone,
   sanitizeSyncPayload,
@@ -89,6 +90,43 @@ function safeNormUrl(raw: string): string {
   }
 }
 
+function safeJsonParseArray(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function safeJsonParseObject(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function asStringArray(value: unknown, maxItems = 30, maxLen = 80): string[] {
+  if (!Array.isArray(value)) return []
+  const out: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string') continue
+    const clean = item.trim().slice(0, maxLen)
+    if (!clean) continue
+    out.push(clean)
+    if (out.length >= maxItems) break
+  }
+  return out
+}
+
+function asClockString(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value.trim())
+  return match ? `${match[1]!.padStart(2, '0')}:${match[2]}` : ''
+}
+
 function buildSanitizedSettingsSubset(settings: MobileSettings): Record<string, unknown> {
   return sanitizeSyncPayload({
     paperTheme: settings.paperTheme,
@@ -135,8 +173,7 @@ async function loadTrackingSyncMeta(repo: MobileRepository): Promise<Record<stri
 export async function buildMobileSyncEnvelope(
   repo: MobileRepository,
   options: { deviceId?: string; nowIso?: string } = {},
-): Promise<LocalSyncEnvelope> {
-  const nowIso = options.nowIso ?? new Date().toISOString()
+): Promise<LocalSyncEnvelope> {  const nowIso = options.nowIso ?? new Date().toISOString()
   const deviceId = options.deviceId || (await repo.getOrCreateDeviceId())
 
   const [
@@ -155,6 +192,8 @@ export async function buildMobileSyncEnvelope(
     dossierItems,
     webWatches,
     searchWatches,
+    smartChannels,
+    automationRules,
   ] = await Promise.all([
     repo.getSettings(),
     repo.listBookmarks(),
@@ -171,6 +210,8 @@ export async function buildMobileSyncEnvelope(
     repo.listDossierItems(),
     repo.listWebWatchSources(),
     repo.listSearchWatchFeeds(),
+    repo.listSmartChannels(),
+    repo.listLocalAutomationRules(),
   ])
 
   const entities: LocalSyncEntityRecord[] = []
@@ -331,6 +372,36 @@ export async function buildMobileSyncEnvelope(
     })
   }
 
+  for (const c of smartChannels) {
+    push('smart_channel', c.id, c.updated_at || c.created_at || nowIso, {
+      name: c.name,
+      includeKeywords: safeJsonParseArray(c.include_keywords_json),
+      excludeKeywords: safeJsonParseArray(c.exclude_keywords_json),
+      categories: safeJsonParseArray(c.categories_json),
+      platforms: safeJsonParseArray(c.platforms_json),
+      minHeatIndex: c.min_heat_index,
+      rumorFilter: c.rumor_filter,
+      sortOrder: c.sort_order,
+      enabled: c.enabled === 1,
+      createdAt: c.created_at,
+    })
+  }
+
+  for (const r of automationRules) {
+    push('automation_rule', r.id, r.updated_at || r.created_at || nowIso, {
+      name: r.name,
+      enabled: r.enabled === 1,
+      templateId: r.template_id,
+      conditions: safeJsonParseObject(r.conditions_json),
+      actions: safeJsonParseObject(r.actions_json),
+      quietHoursStart: r.quiet_hours_start,
+      quietHoursEnd: r.quiet_hours_end,
+      cooldownMinutes: r.cooldown_minutes,
+      dailyLimit: r.daily_limit,
+      createdAt: r.created_at,
+    })
+  }
+
   push('settings_subset', 'default', nowIso, buildSanitizedSettingsSubset(settings))
 
   // Losslessly re-attach desktop-only entities stored in sync_passthrough_entities
@@ -441,6 +512,13 @@ export async function applyMobileSyncEnvelope(
         break
       case 'search_watch':
         await repo.deleteSearchWatchFeed(t.id)
+        break
+      case 'smart_channel':
+        await repo.deleteSmartChannel(t.id)
+        break
+      case 'automation_rule':
+        await repo.deleteLocalAutomationRule(t.id)
+        await repo.deleteRuleMatchLogsByRule(t.id)
         break
       default:
         break
@@ -711,6 +789,69 @@ export async function applyMobileSyncEnvelope(
           last_error: null,
           consecutive_failures: 0,
           item_count: 0,
+          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'smart_channel': {
+        const name = String(p.name ?? '').trim()
+        if (!name) break
+        const minHeatRaw = Number(p.minHeatIndex ?? 0)
+        await repo.upsertSmartChannel({
+          id: e.id,
+          name: name.slice(0, 80),
+          include_keywords_json: JSON.stringify(asStringArray(p.includeKeywords)),
+          exclude_keywords_json: JSON.stringify(asStringArray(p.excludeKeywords)),
+          categories_json: JSON.stringify(asStringArray(p.categories).map((c) => c.toLowerCase())),
+          platforms_json: JSON.stringify(asStringArray(p.platforms).map((c) => c.toLowerCase())),
+          min_heat_index: Number.isFinite(minHeatRaw) ? Math.max(0, Math.min(100, Math.round(minHeatRaw))) : 0,
+          rumor_filter: normalizeSmartChannelRumorFilter(p.rumorFilter),
+          sort_order: Number.isFinite(Number(p.sortOrder)) ? Math.round(Number(p.sortOrder)) : 0,
+          enabled: p.enabled === true || p.enabled === 1 ? 1 : 0,
+          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'automation_rule': {
+        const name = String(p.name ?? '').trim()
+        if (!name) break
+        const conditionsRaw = p.conditions && typeof p.conditions === 'object' ? (p.conditions as Record<string, unknown>) : {}
+        const actionsRaw = p.actions && typeof p.actions === 'object' ? (p.actions as Record<string, unknown>) : {}
+        const conditions = {
+          matchMode: conditionsRaw.matchMode === 'any' ? 'any' : 'all',
+          keywords: asStringArray(conditionsRaw.keywords),
+          excludeKeywords: asStringArray(conditionsRaw.excludeKeywords),
+          platforms: asStringArray(conditionsRaw.platforms, 20, 40),
+          categories: asStringArray(conditionsRaw.categories).map((c) => c.toLowerCase()),
+          lifecycleStates: asStringArray(conditionsRaw.lifecycleStates),
+          ...(Number.isFinite(Number(conditionsRaw.minHeatIndex)) ? { minHeatIndex: Number(conditionsRaw.minHeatIndex) } : {}),
+          ...(Number.isFinite(Number(conditionsRaw.minPlatformCount)) ? { minPlatformCount: Number(conditionsRaw.minPlatformCount) } : {}),
+          ...(Number.isFinite(Number(conditionsRaw.minTempGap)) ? { minTempGap: Number(conditionsRaw.minTempGap) } : {}),
+        }
+        const actions = {
+          routeToChannel: actionsRaw.routeToChannel === true,
+          promotedToSidebar: actionsRaw.promotedToSidebar === true,
+          pinBoost: actionsRaw.pinBoost === true,
+          mute: actionsRaw.mute === true,
+          autoBookmark: actionsRaw.autoBookmark === true,
+          autoOfflineCache: actionsRaw.autoOfflineCache === true,
+          desktopNotify: actionsRaw.desktopNotify === true,
+          webhookChannelIds: asStringArray(actionsRaw.webhookChannelIds, 10, 120),
+          autoAddToDossier: actionsRaw.autoAddToDossier === true,
+        }
+        await repo.upsertLocalAutomationRule({
+          id: e.id,
+          name: name.slice(0, 100),
+          enabled: p.enabled === true || p.enabled === 1 ? 1 : 0,
+          template_id: typeof p.templateId === 'string' && p.templateId.trim() ? p.templateId.trim().slice(0, 80) : null,
+          conditions_json: JSON.stringify(conditions),
+          actions_json: JSON.stringify(actions),
+          quiet_hours_start: asClockString(p.quietHoursStart),
+          quiet_hours_end: asClockString(p.quietHoursEnd),
+          cooldown_minutes: Number.isFinite(Number(p.cooldownMinutes)) ? Math.max(0, Math.min(1440, Math.round(Number(p.cooldownMinutes)))) : 0,
+          daily_limit: Number.isFinite(Number(p.dailyLimit)) ? Math.max(0, Math.min(100, Math.round(Number(p.dailyLimit)))) : 0,
           created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
           updated_at: e.updatedAt || nowIso,
         })

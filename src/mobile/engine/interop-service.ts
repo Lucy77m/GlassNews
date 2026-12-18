@@ -177,11 +177,16 @@ export interface MobileBackupV4 {
     r21?: {
       weeklyReviews: import('@/mobile/storage').MobileWeeklyReviewRow[]
     }
+    /** Stage A4 smart channels & local automation rules (non-secret; rule logs never exported). */
+    a4?: {
+      smartChannels: import('@/mobile/storage').MobileSmartChannelRow[]
+      automationRules: import('@/mobile/storage').MobileLocalAutomationRuleRow[]
+    }
   }
 }
 
 export async function exportMobileBackupV4(repo: MobileRepository): Promise<MobileBackupV4> {
-  const [settings, bookmarks, trackings, feeds, readItems, highlights, audioStates, feedGroups, feedGroupMembers, dossiers, dossierItems, webWatchSources, searchWatchFeeds, weeklyReviews] =
+  const [settings, bookmarks, trackings, feeds, readItems, highlights, audioStates, feedGroups, feedGroupMembers, dossiers, dossierItems, webWatchSources, searchWatchFeeds, weeklyReviews, smartChannels, automationRules] =
     await Promise.all([
       repo.getSettings(),
       repo.listBookmarks(),
@@ -197,12 +202,15 @@ export async function exportMobileBackupV4(repo: MobileRepository): Promise<Mobi
       repo.listWebWatchSources(),
       repo.listSearchWatchFeeds(),
       repo.listWeeklyReviews(),
+      repo.listSmartChannels(),
+      repo.listLocalAutomationRules(),
     ])
 
   const stageA3 = {
     dossiers: { dossiers, items: dossierItems },
     r20: { webWatchSources, searchWatchFeeds },
     r21: { weeklyReviews },
+    a4: { smartChannels, automationRules },
   }
   stripSecretsDeep(stageA3)
 
@@ -264,6 +272,8 @@ export interface BackupImportSummary {
   importedDossierItems?: number
   importedWebWatches?: number
   importedSearchWatches?: number
+  importedSmartChannels?: number
+  importedAutomationRules?: number
   error?: string
 }
 
@@ -965,6 +975,87 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     importedSearchWatches = searchRows.length
   }
 
+  // 11. Stage A4: smart channels & local automation rules (data.a4)
+  const dataA4 = asRecord(data.a4)
+  let importedSmartChannels = 0
+  let importedAutomationRules = 0
+  if (dataA4) {
+    const channelList = Array.isArray(dataA4.smartChannels) ? dataA4.smartChannels : []
+    const channelRows: Parameters<MobileRepository['upsertSmartChannel']>[0][] = []
+    const stringList = (value: unknown): string[] =>
+      Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter(Boolean).slice(0, 40) : []
+    const parseListField = (value: unknown): string[] => {
+      if (typeof value === 'string') {
+        try {
+          return stringList(JSON.parse(value))
+        } catch {
+          return []
+        }
+      }
+      return stringList(value)
+    }
+    for (const item of channelList.slice(0, 100)) {
+      const c = asRecord(item)
+      if (!c) continue
+      const id = typeof c.id === 'string' ? c.id.trim() : ''
+      const name = typeof c.name === 'string' ? c.name.trim() : ''
+      if (!id || !name) continue
+      const rumorRaw = typeof c.rumor_filter === 'string' ? c.rumor_filter : typeof c.rumorFilter === 'string' ? c.rumorFilter : 'any'
+      const rumorFilter = rumorRaw === 'exclude_unverified' || rumorRaw === 'only_unverified' ? rumorRaw : 'any'
+      const minHeat = Number(c.min_heat_index ?? c.minHeatIndex ?? 0)
+      channelRows.push({
+        id: id.slice(0, 120),
+        name: name.slice(0, 80),
+        include_keywords_json: JSON.stringify(parseListField(c.include_keywords_json ?? c.includeKeywords)),
+        exclude_keywords_json: JSON.stringify(parseListField(c.exclude_keywords_json ?? c.excludeKeywords)),
+        categories_json: JSON.stringify(parseListField(c.categories_json ?? c.categories)),
+        platforms_json: JSON.stringify(parseListField(c.platforms_json ?? c.platforms)),
+        min_heat_index: Number.isFinite(minHeat) ? Math.max(0, Math.min(100, Math.round(minHeat))) : 0,
+        rumor_filter: rumorFilter,
+        sort_order: Number.isFinite(Number(c.sort_order ?? c.sortOrder)) ? Math.round(Number(c.sort_order ?? c.sortOrder)) : 0,
+        enabled: c.enabled === false || c.enabled === 0 ? 0 : 1,
+        created_at: typeof c.created_at === 'string' ? c.created_at : typeof c.createdAt === 'string' ? c.createdAt : nowIso,
+        updated_at: typeof c.updated_at === 'string' ? c.updated_at : nowIso,
+      })
+    }
+    await runSequentially(channelRows, (row) => repo.upsertSmartChannel(row))
+    importedSmartChannels = channelRows.length
+
+    const ruleList = Array.isArray(dataA4.automationRules) ? dataA4.automationRules : []
+    const ruleRows: Parameters<MobileRepository['upsertLocalAutomationRule']>[0][] = []
+    for (const item of ruleList.slice(0, 100)) {
+      const r = asRecord(item)
+      if (!r) continue
+      const id = typeof r.id === 'string' ? r.id.trim() : ''
+      const name = typeof r.name === 'string' ? r.name.trim() : ''
+      if (!id || !name) continue
+      const conditionsJson =
+        typeof r.conditions_json === 'string'
+          ? r.conditions_json
+          : JSON.stringify(r.conditions && typeof r.conditions === 'object' ? r.conditions : {})
+      const actionsJson =
+        typeof r.actions_json === 'string'
+          ? r.actions_json
+          : JSON.stringify(r.actions && typeof r.actions === 'object' ? r.actions : {})
+      ruleRows.push({
+        id: id.slice(0, 120),
+        name: name.slice(0, 100),
+        enabled: r.enabled === false || r.enabled === 0 ? 0 : 1,
+        template_id: typeof r.template_id === 'string' ? r.template_id : typeof r.templateId === 'string' ? r.templateId : null,
+        conditions_json: conditionsJson,
+        actions_json: actionsJson,
+        quiet_hours_start: typeof r.quiet_hours_start === 'string' ? r.quiet_hours_start : typeof r.quietHoursStart === 'string' ? r.quietHoursStart : '',
+        quiet_hours_end: typeof r.quiet_hours_end === 'string' ? r.quiet_hours_end : typeof r.quietHoursEnd === 'string' ? r.quietHoursEnd : '',
+        cooldown_minutes: Number.isFinite(Number(r.cooldown_minutes ?? r.cooldownMinutes)) ? Math.max(0, Math.min(1440, Math.round(Number(r.cooldown_minutes ?? r.cooldownMinutes)))) : 0,
+        daily_limit: Number.isFinite(Number(r.daily_limit ?? r.dailyLimit)) ? Math.max(0, Math.min(100, Math.round(Number(r.daily_limit ?? r.dailyLimit)))) : 0,
+        created_at: typeof r.created_at === 'string' ? r.created_at : typeof r.createdAt === 'string' ? r.createdAt : nowIso,
+        updated_at: typeof r.updated_at === 'string' ? r.updated_at : nowIso,
+      })
+    }
+    await runSequentially(ruleRows, (row) => repo.upsertLocalAutomationRule(row))
+    importedAutomationRules = ruleRows.length
+  }
+
   // Self-heal any residual 'running' copilot messages carried over (never persist them as running).
   await repo.abortRunningCopilotMessages().catch(() => 0)
 
@@ -981,5 +1072,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     importedDossierItems,
     importedWebWatches,
     importedSearchWatches,
+    importedSmartChannels,
+    importedAutomationRules,
   }
 }

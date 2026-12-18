@@ -6,6 +6,7 @@ import type { DossierBridge } from '../src/contracts/dossier'
 import type { R20Bridge } from '../src/contracts/r20'
 import type { R21Bridge } from '../src/contracts/r21'
 import type { R22Bridge } from '../src/contracts/r22'
+import type { LanTransferBridge } from '../src/contracts/lan-transfer'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
 
@@ -157,6 +158,13 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       synthesize: (request) => ipcRenderer.invoke('r22:comments-synthesize', request),
     },
   } satisfies R22Bridge,
+  lanTransfer: {
+    startSession: () => ipcRenderer.invoke('lan-transfer:start-session'),
+    stopSession: () => ipcRenderer.invoke('lan-transfer:stop-session'),
+    status: () => ipcRenderer.invoke('lan-transfer:status'),
+    exportGnxfer: (input) => ipcRenderer.invoke('lan-transfer:export-gnxfer', input),
+    importGnxfer: (input) => ipcRenderer.invoke('lan-transfer:import-gnxfer', input),
+  } satisfies LanTransferBridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

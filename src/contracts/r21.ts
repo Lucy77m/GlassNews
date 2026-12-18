@@ -135,6 +135,8 @@ export type LocalSyncEntityKind =
   | 'feed_group'
   | 'feed_group_member'
   | 'audio_state'
+  | 'smart_channel'
+  | 'automation_rule'
   | 'settings_subset'
 
 export interface LocalSyncEntityRecord {

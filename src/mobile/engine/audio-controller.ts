@@ -24,6 +24,8 @@ export interface MobileAudioStateSnapshot {
   rate: number
   ttsBackend: MobileTtsBridge['backend']
   errorMessage: string | null
+  /** Wall-clock expiry (ms since epoch) of the active sleep timer, or null when inactive. */
+  sleepTimerEndsAtMs: number | null
 }
 
 export interface StartTtsInput {
@@ -60,6 +62,8 @@ export interface MobileAudioControllerOptions {
   ttsBridge?: MobileTtsBridge
   createAudioElement?: () => MobileAudioPlayerAdapter
   mediaBridge?: MobileMediaServiceBridge
+  /** Invoked once when the current TTS article or podcast episode finishes naturally. */
+  onPlaybackComplete?: () => void | Promise<void>
 }
 
 function clampRate(rate: number): number {
@@ -89,6 +93,10 @@ export class MobileAudioController {
   private ttsLang = 'zh-CN'
   private currentUtteranceId: string | null = null
   private lastPersistAtMs = 0
+  private playbackCompleteHandler: (() => void | Promise<void>) | null = null
+  private sleepTimerHandle: ReturnType<typeof setTimeout> | null = null
+  private sleepTimerEndsAtMs: number | null = null
+  private sleepFadeHandle: ReturnType<typeof setTimeout> | null = null
 
   private state: MobileAudioStateSnapshot
 
@@ -99,6 +107,7 @@ export class MobileAudioController {
     this.createAudioElement =
       options.createAudioElement ??
       (typeof Audio !== 'undefined' ? () => new Audio() as unknown as MobileAudioPlayerAdapter : null)
+    this.playbackCompleteHandler = options.onPlaybackComplete ?? null
 
     this.state = {
       mode: 'idle',
@@ -113,6 +122,7 @@ export class MobileAudioController {
       rate: 1.0,
       ttsBackend: this.tts.backend,
       errorMessage: null,
+      sleepTimerEndsAtMs: null,
     }
 
     this.unsubTts = this.tts.subscribe((ev) => {
@@ -135,6 +145,7 @@ export class MobileAudioController {
           // Final paragraph done: immediately stop the native foreground media service.
           void this.media.stop()
           void this.persistCurrentState(true)
+          this.notifyPlaybackComplete()
         }
       } else if (ev.type === 'error') {
         this.setState({
@@ -441,7 +452,9 @@ export class MobileAudioController {
     })
     audio.addEventListener('ended', () => {
       this.setState({ status: 'paused', positionSec: this.state.durationSec })
+      void this.media.stop()
       void this.persistCurrentState(true)
+      this.notifyPlaybackComplete()
     })
     audio.addEventListener('error', () => {
       this.setState({ status: 'error', errorMessage: 'Podcast audio failed to load or play' })
@@ -568,7 +581,113 @@ export class MobileAudioController {
     })
   }
 
+  /** Replace the natural-completion handler (used by the mixed TTS/podcast play queue). */
+  setPlaybackCompleteHandler(handler: (() => void | Promise<void>) | null): void {
+    this.playbackCompleteHandler = handler
+  }
+
+  private notifyPlaybackComplete(): void {
+    const handler = this.playbackCompleteHandler
+    if (!handler) return
+    try {
+      void Promise.resolve(handler()).catch(() => {})
+    } catch {
+      // Isolate subscriber completion handlers
+    }
+  }
+
+  getSleepTimerRemainingMs(nowMs: number = Date.now()): number | null {
+    if (this.sleepTimerEndsAtMs === null) return null
+    return Math.max(0, this.sleepTimerEndsAtMs - nowMs)
+  }
+
+  /**
+   * Arm a 15/30/45/60-minute sleep timer. On expiry the controller gently fades (when supported)
+   * and pauses playback, then stops the native foreground media service.
+   */
+  setSleepTimer(minutes: number, options: { persist?: boolean; nowMs?: number } = {}): { endsAtMs: number | null } {
+    const clean = Number.isFinite(Number(minutes)) ? Math.max(0, Math.min(180, Math.round(Number(minutes)))) : 0
+    this.clearSleepTimerHandle()
+    if (clean <= 0) {
+      this.sleepTimerEndsAtMs = null
+      this.setState({ sleepTimerEndsAtMs: null })
+      if (options.persist !== false) void this.persistSleepTimerPreference(0)
+      return { endsAtMs: null }
+    }
+    const nowMs = options.nowMs ?? Date.now()
+    const endsAtMs = nowMs + clean * 60_000
+    this.sleepTimerEndsAtMs = endsAtMs
+    this.setState({ sleepTimerEndsAtMs: endsAtMs })
+    this.sleepTimerHandle = setTimeout(() => {
+      this.sleepTimerHandle = null
+      this.sleepTimerEndsAtMs = null
+      void this.handleSleepTimerExpired()
+    }, clean * 60_000)
+    if (options.persist !== false) void this.persistSleepTimerPreference(clean)
+    return { endsAtMs }
+  }
+
+  cancelSleepTimer(options: { persist?: boolean } = {}): void {
+    this.clearSleepTimerHandle()
+    this.sleepTimerEndsAtMs = null
+    this.setState({ sleepTimerEndsAtMs: null })
+    if (options.persist !== false) void this.persistSleepTimerPreference(0)
+  }
+
+  private clearSleepTimerHandle(): void {
+    if (this.sleepTimerHandle !== null) {
+      clearTimeout(this.sleepTimerHandle)
+      this.sleepTimerHandle = null
+    }
+    if (this.sleepFadeHandle !== null) {
+      clearTimeout(this.sleepFadeHandle)
+      this.sleepFadeHandle = null
+    }
+  }
+
+  private async handleSleepTimerExpired(): Promise<void> {
+    // Gentle volume fade for podcast elements that expose a writable volume property.
+    const el = this.audioEl as (MobileAudioPlayerAdapter & { volume?: number }) | null
+    if (this.state.mode === 'podcast' && el && this.state.status === 'playing' && typeof el.volume === 'number') {
+      try {
+        el.volume = 0.5
+        await new Promise<void>((resolve) => {
+          this.sleepFadeHandle = setTimeout(() => {
+            this.sleepFadeHandle = null
+            resolve()
+          }, 150)
+        })
+        el.volume = 0.2
+        await new Promise<void>((resolve) => {
+          this.sleepFadeHandle = setTimeout(() => {
+            this.sleepFadeHandle = null
+            resolve()
+          }, 150)
+        })
+        el.volume = 1
+      } catch {
+        // ignore unsupported volume control
+      }
+    }
+    if (this.state.status === 'playing') {
+      await this.pause().catch(() => {})
+    }
+    await this.tts.stop().catch(() => {})
+    await this.media.stop().catch(() => {})
+    this.setState({ sleepTimerEndsAtMs: null })
+  }
+
+  private async persistSleepTimerPreference(minutes: number): Promise<void> {
+    if (!this.repo) return
+    try {
+      await this.repo.saveSettings({ sleepTimerMinutes: minutes })
+    } catch {
+      // ignore non-fatal preference persistence errors
+    }
+  }
+
   dispose(): void {
+    this.clearSleepTimerHandle()
     this.unsubTts?.()
     this.unsubTts = null
     this.unsubMedia?.()

@@ -27,6 +27,12 @@ import { recomputeMobileRumorStates } from './rumor-desk-service'
 import { queueFeedSyncOutboxForLocalUrl, syncAllMobileFeedSyncAccounts } from './feed-sync-service'
 import { syncAllMobileWatches } from './watches-and-discovery-service'
 import {
+  consumeMobileBackgroundSyncInbox,
+  evaluateMobileAutomationRulesAfterSync,
+  saveMobileBackgroundSyncConfig,
+} from './automation-rules-service'
+import { refreshMobileWidgetSnapshot } from './widget-snapshot-service'
+import {
   runMobileRetentionCleanup,
   type MobileAdapterStateRow,
   type MobileFeedRow,
@@ -96,6 +102,8 @@ export interface MobileSyncOptions {
   runDerived?: boolean
   /** Skip ecosystem (FreshRSS/Miniflux + Web/Search Watch) sync when false. */
   runEcosystem?: boolean
+  /** Skip A4 local automation (background inbox, rule evaluation, widget snapshot) when false. */
+  runAutomation?: boolean
 }
 
 function safeNormalizeUrl(rawUrl: string): string | null {
@@ -625,6 +633,36 @@ export async function syncMobileAll(
       await syncAllMobileWatches(repo, syncedAt)
     } catch {
       // Non-fatal: watch sync isolated
+    }
+  }
+
+  if (options.runAutomation !== false) {
+    try {
+      const inbox = await consumeMobileBackgroundSyncInbox(repo, { now: new Date(syncedAt) })
+      if (inbox.insertedSources > 0) {
+        const allSources = await repo.listSources()
+        const rebuilt = buildMobileTopicsFromSources(allSources, syncedAt)
+        topics = rebuilt.topics
+        frontPage = rebuilt.frontPage
+        await repo.replaceTopicsAndLinks(rebuilt.topics, rebuilt.links)
+      }
+    } catch {
+      // Non-fatal: background inbox validation/merge must never fail base sync
+    }
+    try {
+      await evaluateMobileAutomationRulesAfterSync(repo, { now: new Date(syncedAt) })
+    } catch {
+      // Non-fatal: local rule evaluation is isolated
+    }
+    try {
+      await saveMobileBackgroundSyncConfig(repo, { now: new Date(syncedAt) })
+    } catch {
+      // Non-fatal: native background probe config refresh
+    }
+    try {
+      await refreshMobileWidgetSnapshot(repo, { now: new Date(syncedAt) })
+    } catch {
+      // Non-fatal: widget snapshot refresh
     }
   }
 

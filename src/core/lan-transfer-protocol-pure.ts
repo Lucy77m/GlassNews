@@ -1145,3 +1145,139 @@ export function renderQrMatrixSvg(matrix: QrMatrix, options: QrSvgOptions = {}):
 export function renderQrSvg(text: string, options: QrSvgOptions = {}): string {
   return renderQrMatrixSvg(encodeQrMatrix(text), options)
 }
+
+/* ------------------------------------------------------------------ */
+/* LAN session application-layer encryption (AES-256-GCM)              */
+/* ------------------------------------------------------------------ */
+
+export const LAN_SESSION_PROTOCOL_VERSION = 1
+export const LAN_SESSION_PBKDF2_ITERATIONS = 120_000
+export const LAN_SESSION_MAX_BODY_CHARS = 8 * 1024 * 1024
+
+export interface LanSessionCipherEnvelope {
+  v: 1
+  iv: string
+  ciphertext: string
+}
+
+export interface LanSessionKeyMaterial {
+  code: string
+  certFp: string
+}
+
+function normalizeSessionMaterial(material: LanSessionKeyMaterial): {
+  code: string
+  certFp: string
+  salt: Uint8Array
+  aad: Uint8Array
+} {
+  const code = typeof material?.code === 'string' ? material.code.trim() : ''
+  if (!validatePairingCode(code)) {
+    throw new LanTransferProtocolError('INVALID_CODE', '配对码无效')
+  }
+  const certFp = typeof material?.certFp === 'string' ? material.certFp.trim().toLowerCase() : ''
+  if (!/^[0-9a-f]{64}$/.test(certFp)) {
+    throw new LanTransferProtocolError('INVALID_FINGERPRINT', '证书指纹无效')
+  }
+  const salt = hexToBytesStrict(certFp.slice(0, 32), 16, 'certFp')
+  const aad = textEncoder.encode(`gnlan/v${LAN_SESSION_PROTOCOL_VERSION}|${certFp}`)
+  return { code, certFp, salt, aad }
+}
+
+async function deriveLanSessionKey(material: LanSessionKeyMaterial): Promise<CryptoKey> {
+  const { code, salt } = normalizeSessionMaterial(material)
+  const subtle = getWebCrypto().subtle
+  const baseKey = await subtle.importKey('raw', toArrayBuffer(textEncoder.encode(code)), 'PBKDF2', false, ['deriveKey'])
+  return subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: toArrayBuffer(salt),
+      iterations: LAN_SESSION_PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  )
+}
+
+/** Encrypts a LAN sync JSON body with a key derived from the one-time pairing code + cert fingerprint. */
+export async function encryptLanSessionBody(
+  plaintext: string,
+  material: LanSessionKeyMaterial,
+): Promise<LanSessionCipherEnvelope> {
+  const text = typeof plaintext === 'string' ? plaintext : ''
+  if (!text || text.length > LAN_SESSION_MAX_BODY_CHARS) {
+    throw new LanTransferProtocolError('INVALID_BODY', '局域网同步请求体无效或过大')
+  }
+  const { aad } = normalizeSessionMaterial(material)
+  const key = await deriveLanSessionKey(material)
+  const webCrypto = getWebCrypto()
+  const iv = new Uint8Array(12)
+  webCrypto.getRandomValues(iv)
+  const encrypted = await webCrypto.subtle.encrypt(
+    {
+      name: 'AES-GCM',
+      iv: toArrayBuffer(iv),
+      additionalData: toArrayBuffer(aad),
+      tagLength: 128,
+    },
+    key,
+    toArrayBuffer(textEncoder.encode(text)),
+  )
+  return {
+    v: LAN_SESSION_PROTOCOL_VERSION,
+    iv: bytesToHex(iv),
+    ciphertext: bytesToBase64(new Uint8Array(encrypted)),
+  }
+}
+
+/** Decrypts a LAN sync cipher envelope; any tampering or wrong code raises `DECRYPT_FAILED`. */
+export async function decryptLanSessionBody(
+  envelope: unknown,
+  material: LanSessionKeyMaterial,
+): Promise<string> {
+  if (!envelope || typeof envelope !== 'object') {
+    throw new LanTransferProtocolError('INVALID_BODY', '局域网同步密文格式无效')
+  }
+  const rec = envelope as Record<string, unknown>
+  if (rec.v !== LAN_SESSION_PROTOCOL_VERSION) {
+    throw new LanTransferProtocolError('UNSUPPORTED_VERSION', '局域网同步协议版本不受支持')
+  }
+  const ivHex = typeof rec.iv === 'string' ? rec.iv : ''
+  const ciphertextB64 = typeof rec.ciphertext === 'string' ? rec.ciphertext : ''
+  if (!/^[0-9a-f]{24}$/.test(ivHex)) {
+    throw new LanTransferProtocolError('INVALID_BODY', '局域网同步 IV 无效')
+  }
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(ciphertextB64) || ciphertextB64.length > LAN_SESSION_MAX_BODY_CHARS) {
+    throw new LanTransferProtocolError('INVALID_BODY', '局域网同步密文无效')
+  }
+  const { aad } = normalizeSessionMaterial(material)
+  let ciphertext: Uint8Array
+  try {
+    ciphertext = base64ToBytes(ciphertextB64)
+  } catch {
+    throw new LanTransferProtocolError('INVALID_BODY', '局域网同步密文编码无效')
+  }
+  if (ciphertext.byteLength < 17) {
+    throw new LanTransferProtocolError('INVALID_BODY', '局域网同步密文长度不足')
+  }
+  const key = await deriveLanSessionKey(material)
+  const iv = hexToBytesStrict(ivHex, 12, 'iv')
+  try {
+    const plainBuf = await getWebCrypto().subtle.decrypt(
+      {
+        name: 'AES-GCM',
+        iv: toArrayBuffer(iv),
+        additionalData: toArrayBuffer(aad),
+        tagLength: 128,
+      },
+      key,
+      toArrayBuffer(ciphertext),
+    )
+    return textDecoder.decode(new Uint8Array(plainBuf))
+  } catch {
+    throw new LanTransferProtocolError('DECRYPT_FAILED', '局域网同步密文解密失败：配对码错误或数据被篡改')
+  }
+}
