@@ -24,7 +24,7 @@ import { getMobileNetworkStatus, type MobileNetworkInfo } from '@/mobile/native/
 import { createMobileFetch } from '@/mobile/native/http-bridge'
 import { recordMobileReportRevisions } from './front-page-diff-service'
 import { recomputeMobileRumorStates } from './rumor-desk-service'
-import { syncAllMobileFeedSyncAccounts } from './feed-sync-service'
+import { queueFeedSyncOutboxForLocalUrl, syncAllMobileFeedSyncAccounts } from './feed-sync-service'
 import { syncAllMobileWatches } from './watches-and-discovery-service'
 import {
   runMobileRetentionCleanup,
@@ -722,6 +722,7 @@ export async function markSourcesReadBatch(
   if (uniqueKeys.length === 0) return 0
   await repo.markReadBatch(uniqueKeys.map((item_key) => ({ item_key, read_at: readAt })))
   await Promise.all(uniqueKeys.map((key) => repo.clearTombstone('read_state', key)))
+  await Promise.all(uniqueKeys.map((key) => queueFeedSyncOutboxForLocalUrl(repo, key, 'read', true).catch(() => 0)))
   return uniqueKeys.length
 }
 

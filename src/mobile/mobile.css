@@ -231,4 +231,18 @@
   :root[data-paper='charcoal-ink'] .gn-mobile-muted {
     color: var(--muted);
   }
+
+  /* Stage A4 W1 — immersive reader scroll hides header and tab bar */
+  html[data-reader-immersive='true'] .gn-mobile-header,
+  html[data-reader-immersive='true'] .gn-mobile-tabbar {
+    transform: translateY(-120%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 180ms ease, opacity 180ms ease;
+  }
+
+  .gn-mobile-header,
+  .gn-mobile-tabbar {
+    transition: transform 180ms ease, opacity 180ms ease;
+  }
 }

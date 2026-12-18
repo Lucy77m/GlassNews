@@ -21,7 +21,7 @@ import type {
 import type { CitationExportOutput } from '@/lib/citation-export'
 import { buildCitationExport } from '@/lib/citation-export'
 import { runDossierSelfCheck } from '@/lib/dossier-self-check'
-import { buildXhsCardSpecs, renderAllXhsCards, type RenderedXhsCard } from '@/lib/export-xhs-cards'
+import { buildXhsCardSpecs, renderAllXhsCards, renderXhsCardDataUrl, type RenderedXhsCard } from '@/lib/export-xhs-cards'
 import type { VerifiableQuoteItem } from '@/contracts/provenance'
 import { getMobileTopicDifferences } from './front-page-diff-service'
 import type {
@@ -426,6 +426,60 @@ export async function renderMobileDossierCards(
 export async function buildMobileDossierCardSpecs(repo: MobileRepository, dossierId: string) {
   const packet = await buildMobileDossierPacket(repo, dossierId)
   return packet ? buildXhsCardSpecs(packet) : []
+}
+
+/** Render a single 3:4 quote card from a reader highlight / selected quote (zero-AI, 2D Canvas). */
+export async function renderMobileQuoteCard(input: {
+  title?: string
+  quote: string
+  attribution?: string
+  paperTheme?: Parameters<typeof renderAllXhsCards>[1]
+}): Promise<RenderedXhsCard | null> {
+  const quote = input.quote.trim()
+  if (!quote) return null
+  const spec = {
+    index: 1,
+    total: 1,
+    kind: 'contrast' as const,
+    kicker: 'GLASSNEWS · 金句图卡',
+    title: (input.title ?? '金句摘录').slice(0, 120),
+    subtitle: input.attribution?.slice(0, 160),
+    sections: [
+      {
+        eyebrow: input.attribution?.slice(0, 80) ?? '',
+        heading: '「原文摘录」',
+        body: quote.slice(0, 320),
+        accent: 'default' as const,
+      },
+    ],
+    footerLeft: '基于原文摘录 · 零 AI 生成',
+    footerRight: 'GlassNews',
+    filename: `quote-card-${newId('q')}.png`,
+  }
+  const dataUrl = renderXhsCardDataUrl(spec, input.paperTheme ?? 'studio-white')
+  if (!dataUrl) return null
+  return { index: 1, total: 1, kind: 'contrast', title: spec.title, filename: spec.filename, dataUrl }
+}
+
+/** Build a plain Markdown export of a dossier (title/angle/items), zero AI. */
+export async function buildMobileDossierMarkdown(
+  repo: MobileRepository,
+  dossierId: string,
+): Promise<string | null> {
+  const dossier = await repo.getTopicDossier(dossierId)
+  if (!dossier) return null
+  const items = (await repo.listDossierItems(dossierId)).sort((a, b) => a.sort_order - b.sort_order)
+  const lines: string[] = [`# ${dossier.title}`]
+  if (dossier.angle) lines.push('', dossier.angle)
+  lines.push('', `## 素材（${items.length}）`)
+  items.forEach((item, i) => {
+    lines.push('', `### ${i + 1}. ${item.title || item.entity_id}`)
+    if (item.url) lines.push(`- 链接：${item.url}`)
+    if (item.excerpt) lines.push(`- 摘录：${item.excerpt}`)
+    if (item.user_note) lines.push(`- 批注：${item.user_note}`)
+  })
+  lines.push('', '---', '由 GlassNews Mobile 本地生成 · 零 AI')
+  return lines.join('\n')
 }
 
 /** Convenience: create a dossier and immediately collect a topic into it. */

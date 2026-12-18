@@ -19,10 +19,12 @@ import type {
   FrontPageReason,
   ReportDifference,
 } from '@/contracts/front-page'
+import { mapWithConcurrency } from '@/core/map-with-concurrency'
 import type {
   MobileReportRevisionRow,
   MobileRepository,
   MobileSourceRow,
+  MobileSourceRankHistoryRow,
   MobileTimeBasis,
 } from '@/mobile/storage'
 
@@ -91,8 +93,8 @@ export async function recordMobileReportRevisions(
   nowIso: string = new Date().toISOString(),
 ): Promise<{ revisions: number; rankSnapshots: number }> {
   const { topics, links, sourceById, revisionsByTopic, ranksByTopic } = await readFrontPageData(repo)
-  let revisions = 0
-  let rankSnapshots = 0
+  const pendingRevisions: Array<Omit<MobileReportRevisionRow, 'id'>> = []
+  const pendingRanks: Array<Omit<MobileSourceRankHistoryRow, 'id'>> = []
 
   // Keep insertion order deterministic across SQLite, IndexedDB and the memory driver.
   for (const topic of topics) {
@@ -105,7 +107,7 @@ export async function recordMobileReportRevisions(
       const last = previous.get(source.id)
       const published = source.time_basis === 'unknown' ? null : source.published_at
       if (!last || last.content_hash !== hash || last.time_basis !== source.time_basis || last.published_at !== published) {
-        await repo.insertReportRevision({
+        pendingRevisions.push({
           topic_id: topic.id,
           source_id: source.id,
           label: source.source_label,
@@ -118,11 +120,10 @@ export async function recordMobileReportRevisions(
           content_hash: hash,
           created_at: nowIso,
         })
-        revisions += 1
       }
       const prior = ranks.get(source.id)
       if (source.source_rank == null || prior?.captured_at === source.captured_at) continue
-      await repo.upsertSourceRankHistory({
+      pendingRanks.push({
         topic_id: topic.id,
         source_id: source.id,
         platform: source.platform,
@@ -130,10 +131,12 @@ export async function recordMobileReportRevisions(
         rank_delta: prior?.rank == null ? 0 : prior.rank - source.source_rank,
         captured_at: source.captured_at,
       })
-      rankSnapshots += 1
     }
   }
-  return { revisions, rankSnapshots }
+
+  await mapWithConcurrency(pendingRevisions, 1, (row) => repo.insertReportRevision(row))
+  await mapWithConcurrency(pendingRanks, 1, (row) => repo.upsertSourceRankHistory(row))
+  return { revisions: pendingRevisions.length, rankSnapshots: pendingRanks.length }
 }
 
 interface TopicAggregate {

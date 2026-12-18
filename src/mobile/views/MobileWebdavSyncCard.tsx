@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Cloud, Lock, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { runMobileWebdavSync, testMobileWebdavConnection } from '@/mobile/engine'
+import { resolveConflictAndRetryWebdavSync, runMobileWebdavSync, testMobileWebdavConnection } from '@/mobile/engine'
 import {
   createMobileVault,
   getMobileVaultInfo,
@@ -154,6 +154,35 @@ export function MobileWebdavSyncCard({
   }
 
   const latestRun = syncRuns[0]
+  const hasConflict = Boolean(
+    latestRun &&
+      latestRun.status === 'failed' &&
+      /ETag|412|conflict|冲突/i.test(latestRun.error_message ?? ''),
+  )
+
+  const handleResolveConflict = async () => {
+    if (!repo) return
+    setBusy(true)
+    try {
+      const res = await resolveConflictAndRetryWebdavSync(repo, {
+        vault,
+        url: url.trim(),
+        username: username.trim(),
+        remotePath: remotePath.trim() || '/glassnews-sync',
+        allowLanSelfHosted: settings.webdavAllowLanSelfHosted,
+        ...(passwordInput.trim() ? { password: passwordInput.trim() } : {}),
+        ...(passphraseInput.trim() ? { passphrase: passphraseInput.trim() } : {}),
+      })
+      await onReloadSnapshot()
+      onShowToast(
+        res.ok
+          ? t('mobile.a3.settings.webdavConflictSuccess')
+          : t('mobile.a3.settings.webdavConflictFail'),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="gn-mobile-card space-y-3 p-4" data-testid="mobile-webdav-sync-card">
@@ -293,6 +322,67 @@ export function MobileWebdavSyncCard({
           <Trash2 className="h-3.5 w-3.5" />
           <span>{t('mobile.a2.webdav.clearSecrets')}</span>
         </button>
+      </div>
+
+      {hasConflict ? (
+        <div
+          className="space-y-2 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] p-3 text-xs"
+          role="alert"
+          data-testid="webdav-conflict-banner"
+        >
+          <p className="font-semibold text-[var(--ink)]">{t('mobile.a3.settings.webdavConflictTitle')}</p>
+          <p className="text-[var(--muted)]">{t('mobile.a3.settings.webdavConflictBody')}</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleResolveConflict()}
+            className="gn-mobile-touch rounded-full border border-[var(--ink)] bg-[var(--ink)] px-3.5 text-xs font-medium text-[var(--canvas)] disabled:opacity-50"
+            data-testid="webdav-conflict-resolve"
+          >
+            {t('mobile.a3.settings.webdavConflictAction')}
+          </button>
+        </div>
+      ) : null}
+
+      <div className="flex items-center justify-between gap-3 border-t border-[var(--rule)] pt-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-[var(--ink)]">{t('mobile.a3.settings.webdavAutoSyncLabel')}</p>
+          <p className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.webdavWifiOnlyLabel')}</p>
+        </div>
+        <div className="flex shrink-0 gap-1.5">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.webdavAutoSync}
+            onClick={() => void onUpdateSettings({ webdavAutoSync: !settings.webdavAutoSync })}
+            className={cn(
+              'gn-mobile-touch rounded-full border px-3 text-xs font-medium',
+              settings.webdavAutoSync
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
+            )}
+            data-testid="webdav-auto-sync-toggle"
+          >
+            {settings.webdavAutoSync ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.webdavAutoSyncWifiOnly}
+            onClick={() =>
+              void onUpdateSettings({ webdavAutoSyncWifiOnly: !settings.webdavAutoSyncWifiOnly })
+            }
+            className={cn(
+              'gn-mobile-touch rounded-full border px-3 text-xs font-medium',
+              settings.webdavAutoSyncWifiOnly
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
+            )}
+            data-testid="webdav-auto-sync-wifi-toggle"
+          >
+            {settings.webdavAutoSyncWifiOnly ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
+          </button>
+        </div>
       </div>
 
       {latestRun ? (

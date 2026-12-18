@@ -75,11 +75,17 @@ export function MobileLibraryTab({
   useEffect(() => {
     if (!repo) return
     let active = true
-    void listMobileDossiers(repo).then((rows) => {
-      if (active) setDossiers(rows)
-    })
+    const load = () => {
+      void listMobileDossiers(repo).then((rows) => {
+        if (active) setDossiers(rows)
+      })
+    }
+    load()
+    const onChanged = () => load()
+    window.addEventListener('mobile:dossiers-changed', onChanged)
     return () => {
       active = false
+      window.removeEventListener('mobile:dossiers-changed', onChanged)
     }
   }, [repo])
 

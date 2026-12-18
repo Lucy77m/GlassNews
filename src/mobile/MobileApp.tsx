@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, Bookmark, Compass, Flame, RefreshCw, Settings, WifiOff } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bookmark, Compass, Flame, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { registerMobileBackButton, triggerMobileHaptic } from './native/device-bridge'
 import type { MobileShortcutActionId } from './native/app-shortcut-bridge'
@@ -11,6 +11,7 @@ import { MobileAudioMiniBar } from './views/MobileAudioMiniBar'
 import { MobileAdaptiveShell } from './views/MobileAdaptiveShell'
 import { viewScrollKey } from './views/view-scroll-key'
 import { MobileMainRouter } from './views/MobileMainRouter'
+import { MobileAppHeader } from './views/MobileAppHeader'
 
 export type MobileTabId = 'hot' | 'channels' | 'library' | 'settings'
 
@@ -86,6 +87,11 @@ export default function MobileApp() {
   )
 
   useMobileSharedTarget(openSharedTarget)
+
+  const popRoute = useCallback(() => {
+    setScrollReturnY(null)
+    setRouteStack((prev) => prev.slice(0, -1))
+  }, [])
 
   const handleBack = useCallback((): boolean => {
     setScrollReturnY(null)
@@ -180,7 +186,7 @@ export default function MobileApp() {
       case 'briefing':
         return ws.t('mobile.a3.briefing.title')
       case 'search':
-        return ws.t('mobile.a3.reader.find')
+        return ws.t('mobile.a3.search.title')
       default:
         return ws.t('mobile.settings.diagnosticsSection')
     }
@@ -201,63 +207,34 @@ export default function MobileApp() {
     audio,
     activeTab,
     onPushRoute: pushRoute,
+    onPopRoute: popRoute,
     onTogglePack: (packId: string, requiresGlobal: boolean) =>
       void ws.actions.toggleSourcePack(packId, requiresGlobal),
   }
 
   return (
     <div className="gn-mobile-shell flex flex-col">
-      <header className="gn-mobile-header px-4 pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {activeRoute ? (
-              <button
-                type="button"
-                onClick={handleBack}
-                className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] px-2.5 text-[var(--ink)]"
-                aria-label={ws.t('mobile.nav.back')}
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </button>
-            ) : null}
-            <div className="min-w-0">
-              <h1 className="gn-mobile-masthead-title truncate text-xl font-semibold">
-                {headerTitle}
-              </h1>
-              <span className="text-xs text-[var(--muted)]">
-                {ws.settings.networkMode === 'cn-direct'
-                  ? ws.t('mobile.mode.cnDirect')
-                  : ws.t('mobile.mode.global')}
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={ws.syncing}
-            onClick={() => void ws.handleRefresh()}
-            className="gn-mobile-touch gn-mobile-capsule font-medium disabled:opacity-60"
-            aria-label={ws.t('mobile.sync.refresh')}
-          >
-            <RefreshCw className={cn('h-4 w-4', ws.syncing && 'animate-spin')} />
-            <span>
-              {ws.syncing && ws.syncProgress
-                ? ws.t('mobile.sync.syncing', {
-                    completed: ws.syncProgress.completed,
-                    total: ws.syncProgress.total,
-                  })
-                : ws.t('mobile.sync.refresh')}
-            </span>
-          </button>
-        </div>
-
-        {!isOnline ? (
-          <div className="mt-2 flex items-center gap-2 rounded-lg border border-[var(--rule)] bg-[var(--sheet)] px-3 py-1.5 text-xs text-[var(--muted)]">
-            <WifiOff className="h-3.5 w-3.5 shrink-0" />
-            <span>{ws.t('mobile.sync.offline')}</span>
-          </div>
-        ) : null}
-      </header>
+      <MobileAppHeader
+        title={headerTitle}
+        modeLabel={ws.settings.networkMode === 'cn-direct' ? ws.t('mobile.mode.cnDirect') : ws.t('mobile.mode.global')}
+        offlineLabel={ws.t('mobile.sync.offline')}
+        refreshLabel={
+          ws.syncing && ws.syncProgress
+            ? ws.t('mobile.sync.syncing', {
+                completed: ws.syncProgress.completed,
+                total: ws.syncProgress.total,
+              })
+            : ws.t('mobile.sync.refresh')
+        }
+        syncing={ws.syncing}
+        showBack={Boolean(activeRoute)}
+        backLabel={ws.t('mobile.nav.back')}
+        searchLabel={ws.t('mobile.a3.search.title')}
+        isOnline={isOnline}
+        onBack={handleBack}
+        onRefresh={() => void ws.handleRefresh()}
+        onOpenSearch={() => pushRoute({ kind: 'search' })}
+      />
 
       <main className={cn('gn-mobile-main flex-1 px-4 pt-4', hasAudioBar && 'gn-mobile-main-with-audio')}>
         <MobileAdaptiveShell

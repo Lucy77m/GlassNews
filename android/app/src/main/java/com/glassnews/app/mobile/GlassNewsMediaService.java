@@ -5,10 +5,13 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.drawable.Icon;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -48,6 +51,8 @@ public final class GlassNewsMediaService extends Service {
     }
 
     private MediaSession mediaSession;
+    private BroadcastReceiver becomingNoisyReceiver;
+    private boolean noisyReceiverRegistered = false;
 
     /** Start (or update) the foreground service with a sanitized playback state. */
     public static void startOrUpdate(Context context, MediaPlaybackStateCodec.State state) {
@@ -113,9 +118,55 @@ public final class GlassNewsMediaService extends Service {
                 public void onStop() {
                     dispatchAction(MediaPlaybackStateCodec.ACTION_STOP);
                 }
+
+                @Override
+                public void onSeekTo(long posMs) {
+                    if (posMs >= 0L) {
+                        dispatchAction(MediaPlaybackStateCodec.buildSeekToAction(posMs));
+                    }
+                }
             }
         );
         mediaSession.setActive(true);
+        registerBecomingNoisyReceiver();
+    }
+
+    /** Pause promptly when headphones are unplugged or Bluetooth audio disconnects. */
+    private void registerBecomingNoisyReceiver() {
+        if (noisyReceiverRegistered) {
+            return;
+        }
+        becomingNoisyReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent != null && AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
+                    dispatchAction(MediaPlaybackStateCodec.ACTION_PAUSE);
+                }
+            }
+        };
+        try {
+            IntentFilter filter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(becomingNoisyReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(becomingNoisyReceiver, filter);
+            }
+            noisyReceiverRegistered = true;
+        } catch (Exception ignored) {
+            // Receiver registration is best-effort; playback still works without noisy handling.
+        }
+    }
+
+    private void unregisterBecomingNoisyReceiver() {
+        if (!noisyReceiverRegistered || becomingNoisyReceiver == null) {
+            return;
+        }
+        try {
+            unregisterReceiver(becomingNoisyReceiver);
+        } catch (Exception ignored) {
+            // no-op
+        }
+        noisyReceiverRegistered = false;
     }
 
     @Override
@@ -154,6 +205,7 @@ public final class GlassNewsMediaService extends Service {
 
     @Override
     public void onDestroy() {
+        unregisterBecomingNoisyReceiver();
         if (mediaSession != null) {
             try {
                 mediaSession.setActive(false);
@@ -216,14 +268,14 @@ public final class GlassNewsMediaService extends Service {
             )
             .setState(
                 state.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                (long) state.positionSec,
+                state.positionMs(),
                 (float) state.rate
             );
         mediaSession.setPlaybackState(playback.build());
         MediaMetadata.Builder metadata = new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, state.title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, state.subtitle)
-            .putLong(MediaMetadata.METADATA_KEY_DURATION, (long) state.durationSec);
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, state.durationMs());
         mediaSession.setMetadata(metadata.build());
     }
 
@@ -284,6 +336,7 @@ public final class GlassNewsMediaService extends Service {
 
     private Notification.Action buildMediaAction(String mediaAction, int iconRes, int labelRes) {
         Intent intent = new Intent(this, GlassNewsMediaService.class);
+        intent.setPackage(getPackageName());
         intent.setAction(ACTION_SERVICE_MEDIA_BUTTON);
         intent.putExtra(EXTRA_MEDIA_ACTION, mediaAction);
         PendingIntent pendingIntent = PendingIntent.getService(

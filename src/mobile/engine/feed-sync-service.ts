@@ -174,6 +174,25 @@ export async function queueMobileFeedSyncOutbox(
   await repo.upsertFeedSyncOutbox(row)
 }
 
+/**
+ * Map a local normalized URL to its synced remote item and queue an outbox action so the
+ * next FreshRSS/Miniflux sync pushes local read/star changes back (two-way sync).
+ */
+export async function queueFeedSyncOutboxForLocalUrl(
+  repo: MobileRepository,
+  normalizedUrl: string,
+  action: 'read' | 'star',
+  value: boolean,
+): Promise<number> {
+  if (!normalizedUrl) return 0
+  const maps = await repo.listFeedSyncItemMaps()
+  const matched = maps.filter((m) => m.local_normalized_url === normalizedUrl)
+  for (const m of matched) {
+    await queueMobileFeedSyncOutbox(repo, m.account_id, m.remote_item_id, action, value)
+  }
+  return matched.length
+}
+
 function itemToSourceRow(
   account: MobileFeedSyncAccountRow,
   item: { remoteId: string; title: string; url: string; summary: string; publishedAt?: string; feedTitle?: string; audioUrl?: string; audioMime?: string; audioDurationSec?: number },

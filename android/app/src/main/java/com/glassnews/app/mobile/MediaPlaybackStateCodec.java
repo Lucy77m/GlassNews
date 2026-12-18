@@ -18,6 +18,8 @@ public final class MediaPlaybackStateCodec {
     public static final String ACTION_PREV = "prev";
     public static final String ACTION_NEXT = "next";
     public static final String ACTION_STOP = "stop";
+    /** Seek is delivered via MediaSession.Callback#onSeekTo as `seekTo:<milliseconds>`. */
+    public static final String ACTION_SEEK_TO = "seekTo";
 
     public static final String KIND_ARTICLE = "article";
     public static final String KIND_PODCAST = "podcast";
@@ -37,6 +39,40 @@ public final class MediaPlaybackStateCodec {
             || ACTION_PREV.equals(action)
             || ACTION_NEXT.equals(action)
             || ACTION_STOP.equals(action);
+    }
+
+    /** Encode a validated seek position (milliseconds, clamped to [0, 86_400_000]) for JS transport. */
+    public static String buildSeekToAction(long positionMs) {
+        long clamped = Math.max(0L, Math.min((long) (MAX_POSITION_SEC * 1000d), positionMs));
+        return ACTION_SEEK_TO + ":" + clamped;
+    }
+
+    /** Parse a `seekTo:<ms>` action; returns -1 when malformed or negative. */
+    public static long parseSeekToPositionMs(String action) {
+        if (action == null || !action.startsWith(ACTION_SEEK_TO + ":")) {
+            return -1L;
+        }
+        String raw = action.substring(ACTION_SEEK_TO.length() + 1);
+        if (raw.isEmpty() || raw.length() > 12) {
+            return -1L;
+        }
+        for (int i = 0; i < raw.length(); i++) {
+            if (!Character.isDigit(raw.charAt(i))) {
+                return -1L;
+            }
+        }
+        try {
+            long ms = Long.parseLong(raw);
+            long maxMs = (long) (MAX_POSITION_SEC * 1000d);
+            return Math.min(ms, maxMs);
+        } catch (NumberFormatException ex) {
+            return -1L;
+        }
+    }
+
+    /** Whitelists the five transport actions plus a well-formed `seekTo:<ms>` payload. */
+    public static boolean isAllowedMediaAction(String action) {
+        return isAllowedAction(action) || parseSeekToPositionMs(action) >= 0L;
     }
 
     public static boolean isAllowedKind(String kind) {
@@ -101,6 +137,15 @@ public final class MediaPlaybackStateCodec {
         /** A state is only renderable when it carries a non-empty title. */
         public boolean isValid() {
             return !title.isEmpty();
+        }
+
+        /** Android MediaSession / PlaybackState / MediaMetadata all use milliseconds. */
+        public long positionMs() {
+            return Math.round(positionSec * 1000d);
+        }
+
+        public long durationMs() {
+            return Math.round(durationSec * 1000d);
         }
 
         /** Runtime-only JSON helpers (org.json is stubbed on JVM unit tests). */

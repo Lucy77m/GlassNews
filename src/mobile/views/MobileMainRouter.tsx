@@ -25,6 +25,7 @@ interface MobileMainRouterProps {
   activeTab: MobileTabId
   activeRoute: MobileStackRoute | null
   onPushRoute: (route: MobileStackRoute) => void
+  onPopRoute: () => void
   onTogglePack: (packId: string, requiresGlobal: boolean) => void
 }
 
@@ -59,6 +60,7 @@ export function MobileMainRouter({
   activeTab,
   activeRoute,
   onPushRoute,
+  onPopRoute,
   onTogglePack,
 }: MobileMainRouterProps) {
   if (activeRoute?.kind === 'topic') {
@@ -104,6 +106,22 @@ export function MobileMainRouter({
   }
 
   if (activeRoute?.kind === 'reader') {
+    const currentNorm = activeRoute.url
+    const candidates = [
+      ...ws.sources.filter((s) => !s.audio_url).map((s) => ({ url: s.url, title: s.title })),
+      ...ws.articles.map((a) => ({ url: a.url, title: a.title })),
+    ]
+    const seen = new Set<string>()
+    const ordered = candidates.filter((c) => {
+      if (seen.has(c.url)) return false
+      seen.add(c.url)
+      return true
+    })
+    const idx = ordered.findIndex((c) => c.url === currentNorm)
+    const articleNav = {
+      prev: idx > 0 ? ordered[idx - 1] : null,
+      next: idx >= 0 && idx < ordered.length - 1 ? ordered[idx + 1] : null,
+    }
     return (
       <MobileReaderView
         repo={ws.repo}
@@ -116,6 +134,7 @@ export function MobileMainRouter({
         sources={ws.sources}
         networkInfo={ws.networkInfo}
         audio={audio}
+        articleNav={articleNav}
         t={ws.t}
         onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
         onCreateHighlight={ws.actions.createHighlight}
@@ -159,13 +178,21 @@ export function MobileMainRouter({
         repo={ws.repo}
         t={ws.t}
         onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
+        onOpenReader={(url, title) => onPushRoute({ kind: 'reader', url, title })}
         onShowToast={ws.showToast}
       />
     )
   }
 
   if (activeRoute?.kind === 'copilot') {
-    return <MobileCopilotView repo={ws.repo} t={ws.t} onShowToast={ws.showToast} />
+    return (
+      <MobileCopilotView
+        repo={ws.repo}
+        t={ws.t}
+        onOpenReader={(url, title) => onPushRoute({ kind: 'reader', url, title })}
+        onShowToast={ws.showToast}
+      />
+    )
   }
 
   if (activeRoute?.kind === 'dossier') {
@@ -174,7 +201,8 @@ export function MobileMainRouter({
         repo={ws.repo}
         dossierId={activeRoute.dossierId}
         t={ws.t}
-        onDeleted={() => onPushRoute({ kind: 'briefing' })}
+        onDeleted={onPopRoute}
+        onOpenReader={(url, title) => onPushRoute({ kind: 'reader', url, title })}
         onShowToast={ws.showToast}
       />
     )
@@ -248,6 +276,7 @@ export function MobileMainRouter({
         onToggleSourcePack={onTogglePack}
         onAddCustomRss={ws.actions.upsertFeed}
         onDeleteCustomRss={ws.actions.deleteFeed}
+        onReloadSnapshot={ws.reloadSnapshot}
         onShowToast={ws.showToast}
       />
     )

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Copy, Highlighter, Image as ImageIcon, Trash2, Volume2, X } from 'lucide-react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Copy, FolderPlus, Highlighter, Image as ImageIcon, Sparkles, Trash2, Volume2, X } from 'lucide-react'
 import type { ArticleBlock } from '@/contracts/backend'
 import { assertSafePublicUrl, sha256Hex } from '@/core'
 import { cn } from '@/lib/utils'
@@ -25,6 +25,65 @@ function highlightClassFor(color: MobileHighlightColor): string {
   return 'gn-mobile-hl-amber'
 }
 
+/** Count case-insensitive substring matches for the in-page find bar. */
+export function countTextMatches(text: string, query: string): number {
+  const q = query.trim().toLowerCase()
+  if (!q) return 0
+  let count = 0
+  let from = 0
+  const lower = text.toLowerCase()
+  while (from <= lower.length - q.length) {
+    const idx = lower.indexOf(q, from)
+    if (idx < 0) break
+    count += 1
+    from = idx + q.length
+  }
+  return count
+}
+
+/** Pure React text splitter — renders safe `<mark>` hits without dangerouslySetInnerHTML. */
+function renderMarkedText(
+  text: string,
+  query: string,
+  startIndex: number,
+  activeIndex: number,
+): { nodes: ReactNode; nextIndex: number } {
+  const q = query.trim()
+  if (!q) return { nodes: text, nextIndex: startIndex }
+  const lower = text.toLowerCase()
+  const needle = q.toLowerCase()
+  const parts: ReactNode[] = []
+  let cursor = 0
+  let absolute = startIndex
+  let key = 0
+  while (cursor < text.length) {
+    const idx = lower.indexOf(needle, cursor)
+    if (idx < 0) {
+      parts.push(text.slice(cursor))
+      break
+    }
+    if (idx > cursor) parts.push(text.slice(cursor, idx))
+    const matched = text.slice(idx, idx + q.length)
+    const isActive = absolute === activeIndex
+    parts.push(
+      <mark
+        key={`m-${absolute}-${key}`}
+        id={`reader-match-${absolute}`}
+        className={cn(
+          'rounded-sm px-0.5',
+          isActive ? 'bg-[var(--ink)] text-[var(--canvas)]' : 'gn-mobile-hl-amber text-[var(--ink)]',
+        )}
+      >
+        {matched}
+      </mark>,
+    )
+    key += 1
+    absolute += 1
+    cursor = idx + q.length
+  }
+  return { nodes: parts, nextIndex: absolute }
+}
+
 interface MobileReaderBlocksProps {
   blocks: ArticleBlock[]
   translations: Record<number, string>
@@ -33,6 +92,10 @@ interface MobileReaderBlocksProps {
   activeTtsBlockIndex?: number | null
   wifiOnlyImages?: boolean
   isCellular?: boolean
+  readerFontFamily?: 'serif' | 'sans'
+  readerLineHeight?: number
+  findQuery?: string
+  activeMatchIndex?: number
   t: MobileTranslateFn
   onSaveHighlight?: (
     blockIndex: number,
@@ -44,6 +107,8 @@ interface MobileReaderBlocksProps {
   onDeleteHighlight?: (id: string) => Promise<void>
   onListenFromBlock?: (blockIndex: number) => void
   onCopyQuote?: (text: string) => void
+  onGenerateQuoteCard?: (text: string) => void
+  onAddToDossier?: (text: string) => void
 }
 
 function buildBlockKey(block: ArticleBlock, index: number): string {
@@ -142,6 +207,10 @@ function ReaderBlockItem({
   isTtsActive,
   isSelected,
   deferImages,
+  readerStyle,
+  findQuery,
+  activeMatchIndex,
+  matchStartIndex,
   t,
   onSelectBlock,
   onOpenLightbox,
@@ -154,6 +223,10 @@ function ReaderBlockItem({
   isTtsActive: boolean
   isSelected: boolean
   deferImages: boolean
+  readerStyle: CSSProperties
+  findQuery: string
+  activeMatchIndex: number
+  matchStartIndex: number
   t: MobileTranslateFn
   onSelectBlock: (index: number) => void
   onOpenLightbox: (src: string, alt: string) => void
@@ -198,17 +271,21 @@ function ReaderBlockItem({
 
   if (block.type === 'list') {
     const ListTag = block.ordered ? 'ol' : 'ul'
+    let offset = matchStartIndex
     return (
       <div className={wrapperCls}>
         <ListTag
           className={cn(
-            'space-y-1 pl-5 text-sm leading-relaxed',
+            'space-y-1 pl-5 text-sm',
             block.ordered ? 'list-decimal' : 'list-disc',
           )}
+          style={readerStyle}
         >
-          {block.items.map((item, itemIdx) => (
-            <li key={`${itemIdx}-${sha256Hex(item).slice(0, 12)}`}>{item}</li>
-          ))}
+          {block.items.map((item, itemIdx) => {
+            const rendered = renderMarkedText(item, findQuery, offset, activeMatchIndex)
+            offset = rendered.nextIndex
+            return <li key={`${itemIdx}-${sha256Hex(item).slice(0, 12)}`}>{rendered.nodes}</li>
+          })}
         </ListTag>
       </div>
     )
@@ -222,10 +299,10 @@ function ReaderBlockItem({
       data-testid={`reader-block-${index}`}
     >
       {block.type === 'heading' ? (
-        <div className="space-y-1 pt-1">
+        <div className="space-y-1 pt-1" style={readerStyle}>
           {showOrig ? (
             <p className="gn-mobile-masthead-title text-lg font-semibold leading-snug">
-              {block.text}
+              {renderMarkedText(block.text, findQuery, matchStartIndex, activeMatchIndex).nodes}
             </p>
           ) : null}
           {showTrans ? (
@@ -235,17 +312,22 @@ function ReaderBlockItem({
           ) : null}
         </div>
       ) : block.type === 'blockquote' ? (
-        <blockquote className="space-y-1 border-l-2 border-[var(--rule-strong)] pl-3 text-sm italic text-[var(--muted)]">
-          {showOrig ? <p>{block.text}</p> : null}
+        <blockquote
+          className="space-y-1 border-l-2 border-[var(--rule-strong)] pl-3 text-sm italic text-[var(--muted)]"
+          style={readerStyle}
+        >
+          {showOrig ? <p>{renderMarkedText(block.text, findQuery, matchStartIndex, activeMatchIndex).nodes}</p> : null}
           {showTrans ? <p className="not-italic text-[var(--ink)]">{translatedText}</p> : null}
         </blockquote>
       ) : (
-        <div className="space-y-1.5">
+        <div className="space-y-1.5" style={readerStyle}>
           {showOrig ? (
-            <p className="text-base leading-relaxed text-[var(--ink)]">{block.text}</p>
+            <p className="text-base text-[var(--ink)]">
+              {renderMarkedText(block.text, findQuery, matchStartIndex, activeMatchIndex).nodes}
+            </p>
           ) : null}
           {showTrans ? (
-            <p className="rounded-md bg-[var(--canvas)] px-2.5 py-1.5 text-sm leading-relaxed text-[var(--ink)]">
+            <p className="rounded-md bg-[var(--canvas)] px-2.5 py-1.5 text-sm text-[var(--ink)]">
               {translatedText}
             </p>
           ) : null}
@@ -268,11 +350,17 @@ export function MobileReaderBlocks({
   activeTtsBlockIndex = null,
   wifiOnlyImages = false,
   isCellular = false,
+  readerFontFamily = 'serif',
+  readerLineHeight = 1.7,
+  findQuery = '',
+  activeMatchIndex = -1,
   t,
   onSaveHighlight,
   onDeleteHighlight,
   onListenFromBlock,
   onCopyQuote,
+  onGenerateQuoteCard,
+  onAddToDossier,
 }: MobileReaderBlocksProps) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const [selectedColor, setSelectedColor] = useState<MobileHighlightColor>('amber')
@@ -296,7 +384,15 @@ export function MobileReaderBlocks({
   }
 
   const deferImages = wifiOnlyImages && isCellular
+  const readerStyle: CSSProperties = {
+    fontFamily:
+      readerFontFamily === 'sans'
+        ? 'Inter, "Noto Sans SC", system-ui, -apple-system, sans-serif'
+        : 'Georgia, "Noto Serif SC", "Songti SC", "SimSun", serif',
+    lineHeight: String(readerLineHeight),
+  }
 
+  let matchOffset = 0
   return (
     <>
       <div className="gn-mobile-card space-y-2.5 p-4" data-testid="reader-blocks">
@@ -304,6 +400,8 @@ export function MobileReaderBlocks({
           const existing = highlightByBlock.get(idx)
           const isSelected = selectedIndex === idx
           const plain = getBlockPlainText(block)
+          const startMatch = matchOffset
+          matchOffset += countTextMatches(plain, findQuery)
           return (
             <div key={buildBlockKey(block, idx)} className="space-y-2">
               <ReaderBlockItem
@@ -315,6 +413,10 @@ export function MobileReaderBlocks({
                 isTtsActive={activeTtsBlockIndex === idx}
                 isSelected={isSelected}
                 deferImages={deferImages}
+                readerStyle={readerStyle}
+                findQuery={findQuery}
+                activeMatchIndex={activeMatchIndex}
+                matchStartIndex={startMatch}
                 t={t}
                 onSelectBlock={handleSelectBlock}
                 onOpenLightbox={(src, alt) => setLightbox({ src, alt })}
@@ -412,6 +514,36 @@ export function MobileReaderBlocks({
                       >
                         <Copy className="h-3.5 w-3.5" />
                         <span>{t('mobile.a2.reader.copyQuote')}</span>
+                      </button>
+                    ) : null}
+
+                    {onAddToDossier ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onAddToDossier(plain)
+                          setSelectedIndex(null)
+                        }}
+                        className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs text-[var(--ink)]"
+                        data-testid="reader-add-dossier-btn"
+                      >
+                        <FolderPlus className="h-3.5 w-3.5" />
+                        <span>{t('mobile.a3.reader.addDossier')}</span>
+                      </button>
+                    ) : null}
+
+                    {onGenerateQuoteCard ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onGenerateQuoteCard(plain)
+                          setSelectedIndex(null)
+                        }}
+                        className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs text-[var(--ink)]"
+                        data-testid="reader-quote-card-btn"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>{t('mobile.a3.dossier.quoteCard')}</span>
                       </button>
                     ) : null}
                   </div>

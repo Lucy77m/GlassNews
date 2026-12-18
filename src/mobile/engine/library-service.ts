@@ -1,4 +1,5 @@
 import { hashUrl, normalizeArticleUrl } from '@/core'
+import { queueFeedSyncOutboxForLocalUrl } from './feed-sync-service'
 import type {
   MobileArticleCacheRow,
   MobileBookmarkRow,
@@ -46,6 +47,7 @@ export async function toggleBookmark(
       deleted_at: nowIso,
       device_id: deviceId,
     })
+    await queueFeedSyncOutboxForLocalUrl(repo, existing.normalized_url || normalizedUrl, 'star', false).catch(() => {})
     return { bookmarked: false }
   }
 
@@ -63,6 +65,7 @@ export async function toggleBookmark(
   }
   await repo.upsertBookmark(row)
   await repo.clearTombstone('bookmark', canonicalKey)
+  await queueFeedSyncOutboxForLocalUrl(repo, normalizedUrl, 'star', true).catch(() => {})
   return { bookmarked: true }
 }
 
@@ -115,11 +118,13 @@ export async function toggleTopicPin(
 export async function markItemRead(repo: MobileRepository, itemKey: string): Promise<void> {
   await repo.markRead(itemKey, new Date().toISOString())
   await repo.clearTombstone('read_item', itemKey)
+  await queueFeedSyncOutboxForLocalUrl(repo, itemKey, 'read', true).catch(() => {})
 }
 
 export async function unmarkItemRead(repo: MobileRepository, itemKey: string): Promise<void> {
   const deviceId = await repo.getOrCreateDeviceId()
   await repo.unmarkRead(itemKey)
+  await queueFeedSyncOutboxForLocalUrl(repo, itemKey, 'read', false).catch(() => {})
   await repo.recordTombstone({
     entity_kind: 'read_item',
     entity_id: itemKey,

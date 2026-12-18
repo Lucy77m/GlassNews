@@ -27,6 +27,7 @@ interface MobileRumorDeskViewProps {
   repo: MobileRepository | null
   t: MobileTranslateFn
   onOpenTopic: (topicId: string) => void
+  onOpenReader: (url: string, title: string) => void
   onShowToast: (message: string) => void
 }
 
@@ -35,7 +36,7 @@ interface MobileRumorDeskViewProps {
  * disclaimer, before/after original-quote evidence cards, and a local manual override
  * that survives recomputation. Zero-AI, fully local.
  */
-export function MobileRumorDeskView({ repo, t, onOpenTopic, onShowToast }: MobileRumorDeskViewProps) {
+export function MobileRumorDeskView({ repo, t, onOpenTopic, onOpenReader, onShowToast }: MobileRumorDeskViewProps) {
   const [result, setResult] = useState<RumorListResult | null>(null)
   const [domain, setDomain] = useState<RumorDomain | 'all'>('all')
   const [status, setStatus] = useState<Exclude<RumorState, 'none'> | 'all'>('all')
@@ -137,6 +138,7 @@ export function MobileRumorDeskView({ repo, t, onOpenTopic, onShowToast }: Mobil
               item={item}
               t={t}
               onOpenTopic={onOpenTopic}
+              onOpenReader={onOpenReader}
               onOverride={applyOverride}
             />
           ))}
@@ -150,11 +152,13 @@ function RumorItemCard({
   item,
   t,
   onOpenTopic,
+  onOpenReader,
   onOverride,
 }: {
   item: TopicRumorItem
   t: MobileTranslateFn
   onOpenTopic: (topicId: string) => void
+  onOpenReader: (url: string, title: string) => void
   onOverride: (topicId: string, state: RumorState | null) => Promise<void>
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -206,28 +210,26 @@ function RumorItemCard({
             <blockquote className="rounded-md bg-[var(--canvas)] p-2 text-xs">
               <p className="mb-1 font-semibold text-[var(--muted)]">{t('mobile.a3.rumorDesk.before')}</p>
               <p className="line-clamp-4">{item.beforeEvidence.snippet}</p>
-              <a
-                href={item.beforeEvidence.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="mt-1 inline-block text-xs underline"
+              <button
+                type="button"
+                onClick={() => onOpenReader(item.beforeEvidence!.url, item.beforeEvidence!.label)}
+                className="gn-mobile-touch mt-1 inline-block text-left text-xs underline"
               >
                 {item.beforeEvidence.label}
-              </a>
+              </button>
             </blockquote>
           ) : null}
           {item.afterEvidence ? (
             <blockquote className="rounded-md bg-[var(--canvas)] p-2 text-xs">
               <p className="mb-1 font-semibold text-[var(--muted)]">{t('mobile.a3.rumorDesk.after')}</p>
               <p className="line-clamp-4">{item.afterEvidence.snippet}</p>
-              <a
-                href={item.afterEvidence.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="mt-1 inline-block text-xs underline"
+              <button
+                type="button"
+                onClick={() => onOpenReader(item.afterEvidence!.url, item.afterEvidence!.label)}
+                className="gn-mobile-touch mt-1 inline-block text-left text-xs underline"
               >
                 {item.afterEvidence.label}
-              </a>
+              </button>
             </blockquote>
           ) : null}
 

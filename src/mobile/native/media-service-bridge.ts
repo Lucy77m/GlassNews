@@ -7,7 +7,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
  * stop/finish (`stopForeground(STOP_FOREGROUND_REMOVE)` + `stopSelf()`), never resident in background.
  */
 
-export type MobileMediaActionKind = 'play' | 'pause' | 'prev' | 'next' | 'stop'
+export type MobileMediaActionKind = 'play' | 'pause' | 'prev' | 'next' | 'stop' | 'seekTo'
 
 export interface MobileMediaPlaybackState {
   title: string
@@ -26,7 +26,7 @@ export interface GlassNewsMediaPluginInterface {
   stop(): Promise<void>
   addListener(
     eventName: 'mediaAction',
-    listenerFunc: (event: { action: MobileMediaActionKind }) => void,
+    listenerFunc: (event: { action: string; positionSec?: number }) => void,
   ): Promise<PluginListenerHandle>
 }
 
@@ -38,7 +38,7 @@ export interface MobileMediaServiceBridge {
   readonly backend: MobileMediaServiceBackend
   updateState(state: MobileMediaPlaybackState): Promise<void>
   stop(): Promise<void>
-  subscribe(listener: (action: MobileMediaActionKind) => void): () => void
+  subscribe(listener: (action: MobileMediaActionKind, positionSec?: number) => void): () => void
 }
 
 export interface CreateMobileMediaServiceOptions {
@@ -46,8 +46,17 @@ export interface CreateMobileMediaServiceOptions {
   plugin?: GlassNewsMediaPluginInterface
 }
 
-function isMediaActionKind(value: unknown): value is MobileMediaActionKind {
-  return value === 'play' || value === 'pause' || value === 'prev' || value === 'next' || value === 'stop'
+function parseMediaAction(raw: unknown): { action: MobileMediaActionKind; positionSec?: number } | null {
+  if (raw === 'play' || raw === 'pause' || raw === 'prev' || raw === 'next' || raw === 'stop') {
+    return { action: raw }
+  }
+  if (typeof raw === 'string' && raw.startsWith('seekTo:')) {
+    const ms = Number(raw.slice('seekTo:'.length))
+    if (Number.isFinite(ms) && ms >= 0) {
+      return { action: 'seekTo', positionSec: ms / 1000 }
+    }
+  }
+  return null
 }
 
 /**
@@ -78,12 +87,15 @@ export function createMobileMediaServiceBridge(
           // no-op
         }
       },
-      subscribe(listener: (action: MobileMediaActionKind) => void): () => void {
+      subscribe(listener: (action: MobileMediaActionKind, positionSec?: number) => void): () => void {
         let disposed = false
         let removeFn: (() => Promise<void>) | null = null
         void plugin
           .addListener('mediaAction', (event) => {
-            if (event && isMediaActionKind(event.action)) listener(event.action)
+            const parsed = event ? parseMediaAction(event.action) : null
+            if (!parsed) return
+            if (parsed.positionSec !== undefined) listener(parsed.action, parsed.positionSec)
+            else listener(parsed.action)
           })
           .then((handle) => {
             if (disposed) void handle.remove()

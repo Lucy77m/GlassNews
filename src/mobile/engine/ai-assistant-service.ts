@@ -377,7 +377,13 @@ export async function askMobileCopilotByok(
     { kind: active.provider.kind, baseUrl: active.provider.baseUrl, model: runningRow.model ?? active.provider.model },
     built.prompt,
     active.secret,
-    { maxOutputTokens: built.maxOutputTokens, signal: options.signal, fetchImpl: createMobileByokFetch() },
+    {
+      maxOutputTokens: built.maxOutputTokens,
+      signal: options.signal,
+      fetchImpl: createMobileByokFetch({
+        allowLanSelfHosted: active.provider.kind === 'ollama' && active.provider.allowLanSelfHosted === true,
+      }),
+    },
   )
 
   if (!call.ok) {
@@ -423,7 +429,13 @@ async function runByokPrompt(
     { kind: active.provider.kind, baseUrl: active.provider.baseUrl, model: active.provider.model },
     prompt,
     active.secret,
-    { maxOutputTokens: Math.max(256, Math.floor(budget * 0.4)), signal: options.signal, fetchImpl: createMobileByokFetch() },
+    {
+      maxOutputTokens: Math.max(256, Math.floor(budget * 0.4)),
+      signal: options.signal,
+      fetchImpl: createMobileByokFetch({
+        allowLanSelfHosted: active.provider.kind === 'ollama' && active.provider.allowLanSelfHosted === true,
+      }),
+    },
   )
   if (!call.ok) {
     return { ok: false, errorCode: call.errorCode, errorMessage: redactSecretText(call.error, active.secret), providerId: active.provider.id, model: active.provider.model }
@@ -436,6 +448,38 @@ async function runByokPrompt(
     providerId: active.provider.id,
     model: active.provider.model,
   }
+}
+
+/** Manual-only BYOK connectivity probe (tiny prompt, never automatic). */
+export async function testMobileByokProvider(
+  repo: MobileRepository,
+  options: { vault?: MobileVaultClient; signal?: AbortSignal } = {},
+): Promise<MobileByokProviderResult> {
+  const vault = options.vault ?? createMobileVault()
+  const active = await resolveActiveProvider(repo, vault)
+  if (!active) return byokUnavailable()
+  const call = await callStructuredProvider(
+    { kind: active.provider.kind, baseUrl: active.provider.baseUrl, model: active.provider.model },
+    'Reply with the single word: pong',
+    active.secret,
+    {
+      maxOutputTokens: 16,
+      signal: options.signal,
+      fetchImpl: createMobileByokFetch({
+        allowLanSelfHosted: active.provider.kind === 'ollama' && active.provider.allowLanSelfHosted === true,
+      }),
+    },
+  )
+  if (!call.ok) {
+    return {
+      ok: false,
+      errorCode: call.errorCode,
+      errorMessage: redactSecretText(call.error, active.secret),
+      providerId: active.provider.id,
+      model: active.provider.model,
+    }
+  }
+  return { ok: true, content: call.text, tokensUsed: call.usage.totalTokens, providerId: active.provider.id, model: active.provider.model }
 }
 
 /** Optional BYOK reader AI summary (manual, coexists with free key-less translation). */

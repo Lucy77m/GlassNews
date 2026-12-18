@@ -120,4 +120,38 @@ public class MediaPlaybackStateCodecTest {
         assertNull(MediaPlaybackStateCodec.State.fromJsonString(""));
         assertNull(MediaPlaybackStateCodec.State.fromJsonString("not-json{"));
     }
+
+    @Test
+    public void convertsSecondsToMillisecondsForMediaSessionAndMetadata() {
+        MediaPlaybackStateCodec.State state = new MediaPlaybackStateCodec.State(
+            "Milliseconds",
+            "GlassNews Podcast",
+            true,
+            12.5d,
+            3610.25d,
+            1.5d,
+            "podcast"
+        );
+        assertEquals(12500L, state.positionMs());
+        assertEquals(3610250L, state.durationMs());
+    }
+
+    @Test
+    public void encodesAndParsesSeekToActionWithStrictBounds() {
+        assertEquals("seekTo:0", MediaPlaybackStateCodec.buildSeekToAction(-10L));
+        assertEquals("seekTo:42500", MediaPlaybackStateCodec.buildSeekToAction(42500L));
+        long capped = MediaPlaybackStateCodec.parseSeekToPositionMs(
+            MediaPlaybackStateCodec.buildSeekToAction(Long.MAX_VALUE)
+        );
+        assertEquals((long) (MediaPlaybackStateCodec.MAX_POSITION_SEC * 1000d), capped);
+        assertEquals(42500L, MediaPlaybackStateCodec.parseSeekToPositionMs("seekTo:42500"));
+        assertEquals(-1L, MediaPlaybackStateCodec.parseSeekToPositionMs("seekTo:-1"));
+        assertEquals(-1L, MediaPlaybackStateCodec.parseSeekToPositionMs("seekTo:abc"));
+        assertEquals(-1L, MediaPlaybackStateCodec.parseSeekToPositionMs("seekTo:"));
+        assertEquals(-1L, MediaPlaybackStateCodec.parseSeekToPositionMs(null));
+        assertTrue(MediaPlaybackStateCodec.isAllowedMediaAction("seekTo:1000"));
+        assertTrue(MediaPlaybackStateCodec.isAllowedMediaAction("play"));
+        assertFalse(MediaPlaybackStateCodec.isAllowedMediaAction("seekTo:oops"));
+        assertFalse(MediaPlaybackStateCodec.isAllowedMediaAction("seek"));
+    }
 }

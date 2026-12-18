@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, RefreshCw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { testMobileByokProvider } from '@/mobile/engine'
 import { byokApiKeyVaultKey, createMobileVault } from '@/mobile/native/vault-bridge'
 import type { MobileRepository, MobileSettings } from '@/mobile/storage'
 import type { MobileTranslateFn } from './time-format'
 
 const PROVIDER_KINDS = ['openai-compatible', 'anthropic', 'ollama'] as const
+
+const KIND_LABEL_KEY: Record<(typeof PROVIDER_KINDS)[number], Parameters<MobileTranslateFn>[0]> = {
+  'openai-compatible': 'mobile.a3.settings.byokKinds.openai',
+  anthropic: 'mobile.a3.settings.byokKinds.anthropic',
+  ollama: 'mobile.a3.settings.byokKinds.ollama',
+}
 
 interface MobileByokCardProps {
   repo: MobileRepository | null
@@ -16,18 +23,22 @@ interface MobileByokCardProps {
 }
 
 /**
- * Stage A3 D2 — strictly optional BYOK AI card. The API key is stored ONLY in the
- * hardware-backed vault (`byok-api-key:<providerId>`), never in settings/SQLite/backup.
- * BYOK is fully optional — every free capability works without it.
+ * Stage A4 W1 — strictly optional BYOK AI card. Keys live ONLY in the hardware vault
+ * (`byok-api-key:<providerId>`); adds connectivity test, clear-key, Ollama LAN HTTPS
+ * opt-in and copilot/comment token budgets. Free capabilities never require it.
  */
 export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToast }: MobileByokCardProps) {
   const [apiKey, setApiKey] = useState('')
   const [keySaved, setKeySaved] = useState(false)
+  const [testing, setTesting] = useState(false)
   const activeProviderId = settings.byokActiveProviderId ?? settings.byokProviders[0]?.id ?? ''
   const activeProvider = settings.byokProviders.find((p) => p.id === activeProviderId)
 
   useEffect(() => {
-    if (!activeProviderId) return
+    if (!activeProviderId) {
+      setKeySaved(false)
+      return
+    }
     void createMobileVault()
       .hasSecret(byokApiKeyVaultKey(activeProviderId))
       .then(setKeySaved)
@@ -42,6 +53,24 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
     onShowToast(t('mobile.a3.settings.byokKeySaved'))
   }
 
+  const clearKey = async () => {
+    if (!activeProviderId) return
+    await createMobileVault().deleteSecret(byokApiKeyVaultKey(activeProviderId))
+    setKeySaved(false)
+    onShowToast(t('mobile.a3.settings.byokKeyCleared'))
+  }
+
+  const runTest = async () => {
+    if (!repo || testing) return
+    setTesting(true)
+    try {
+      const res = await testMobileByokProvider(repo)
+      onShowToast(res.ok ? t('mobile.a3.settings.byokTestOk') : t('mobile.a3.settings.byokTestFail'))
+    } finally {
+      setTesting(false)
+    }
+  }
+
   const updateProvider = (patch: Partial<NonNullable<typeof activeProvider>>) => {
     if (!activeProvider) return
     const next = [...settings.byokProviders]
@@ -50,6 +79,9 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
     next[idx] = { ...activeProvider, ...patch }
     void onUpdateSettings({ byokProviders: next })
   }
+
+  const clampBudget = (value: number, fallback: number) =>
+    Number.isFinite(value) ? Math.min(32000, Math.max(512, Math.round(value))) : fallback
 
   return (
     <div className="gn-mobile-card space-y-3 p-4" data-testid="mobile-byok-card">
@@ -67,7 +99,7 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
               : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
           )}
         >
-          {settings.byokEnabled ? 'ON' : 'OFF'}
+          {settings.byokEnabled ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
         </button>
       </div>
       <p className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokHint')}</p>
@@ -95,6 +127,7 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
                             label: kind,
                             baseUrl: kind === 'ollama' ? 'https://ollama.example.com' : '',
                             model: '',
+                            allowLanSelfHosted: false,
                           },
                         ],
                         byokActiveProviderId: id,
@@ -102,13 +135,13 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
                     }
                   }}
                   className={cn(
-                    'gn-mobile-touch rounded-lg border text-xs font-medium capitalize',
+                    'gn-mobile-touch rounded-lg border text-xs font-medium',
                     activeProvider?.kind === kind
                       ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
                       : 'border-[var(--rule)] bg-[var(--canvas)] text-[var(--ink)]',
                   )}
                 >
-                  {kind}
+                  {t(KIND_LABEL_KEY[kind])}
                 </button>
               )
             })}
@@ -117,9 +150,7 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
           {activeProvider ? (
             <>
               <label className="block space-y-1">
-                <span className="text-xs text-[var(--muted)]">
-                  {t('mobile.a3.settings.byokBaseUrl')}
-                </span>
+                <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokBaseUrl')}</span>
                 <input
                   type="url"
                   value={activeProvider.baseUrl}
@@ -130,9 +161,7 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-xs text-[var(--muted)]">
-                  {t('mobile.a3.settings.byokModel')}
-                </span>
+                <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokModel')}</span>
                 <input
                   type="text"
                   value={activeProvider.model}
@@ -142,11 +171,24 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
                   data-testid="byok-model"
                 />
               </label>
-              {activeProvider.kind !== 'ollama' ? (
-                <div className="space-y-1">
-                  <span className="text-xs text-[var(--muted)]">
-                    {t('mobile.a3.settings.byokApiKey')}
+
+              {activeProvider.kind === 'ollama' ? (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={activeProvider.allowLanSelfHosted === true}
+                  onClick={() => updateProvider({ allowLanSelfHosted: !(activeProvider.allowLanSelfHosted === true) })}
+                  className="gn-mobile-touch flex w-full items-center justify-between rounded-lg border border-[var(--rule)] px-3 py-2 text-xs text-[var(--ink)]"
+                  data-testid="byok-ollama-lan"
+                >
+                  <span>{t('mobile.a3.settings.byokOllamaLan')}</span>
+                  <span className="font-semibold">
+                    {activeProvider.allowLanSelfHosted ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
                   </span>
+                </button>
+              ) : (
+                <div className="space-y-1">
+                  <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokApiKey')}</span>
                   <div className="flex gap-2">
                     <input
                       type="password"
@@ -166,15 +208,79 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
                       <KeyRound className="h-4 w-4" />
                     </button>
                   </div>
-                  {keySaved ? (
-                    <p className="text-xs font-medium text-[var(--muted)]">
-                      {t('mobile.a3.settings.byokKeySaved')}
-                    </p>
-                  ) : null}
+                  <div className="flex items-center gap-2">
+                    {keySaved ? (
+                      <p className="text-xs font-medium text-[var(--muted)]">
+                        {t('mobile.a3.settings.byokKeySaved')}
+                      </p>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={!keySaved}
+                      onClick={() => void clearKey()}
+                      className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-40"
+                      data-testid="byok-clear-key"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {t('mobile.a3.settings.byokClearKey')}
+                    </button>
+                  </div>
                 </div>
-              ) : null}
+              )}
+
+              <button
+                type="button"
+                disabled={testing}
+                onClick={() => void runTest()}
+                className="gn-mobile-capsule gap-1.5"
+                data-testid="byok-test-btn"
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', testing && 'animate-spin')} />
+                {t('mobile.a3.settings.byokTest')}
+              </button>
             </>
           ) : null}
+
+          <div className="space-y-2 border-t border-[var(--rule)] pt-2">
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--muted)]">
+                {t('mobile.a3.settings.byokCopilotBudget')} · {settings.byokCopilotTokenBudget}
+              </span>
+              <input
+                type="range"
+                min={512}
+                max={16000}
+                step={256}
+                value={settings.byokCopilotTokenBudget}
+                onChange={(e) =>
+                  void onUpdateSettings({
+                    byokCopilotTokenBudget: clampBudget(Number(e.target.value), settings.byokCopilotTokenBudget),
+                  })
+                }
+                className="gn-mobile-touch w-full"
+                data-testid="byok-copilot-budget"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs text-[var(--muted)]">
+                {t('mobile.a3.settings.byokCommentBudget')} · {settings.byokCommentTokenBudget}
+              </span>
+              <input
+                type="range"
+                min={512}
+                max={12000}
+                step={256}
+                value={settings.byokCommentTokenBudget}
+                onChange={(e) =>
+                  void onUpdateSettings({
+                    byokCommentTokenBudget: clampBudget(Number(e.target.value), settings.byokCommentTokenBudget),
+                  })
+                }
+                className="gn-mobile-touch w-full"
+                data-testid="byok-comment-budget"
+              />
+            </label>
+          </div>
         </div>
       ) : null}
     </div>

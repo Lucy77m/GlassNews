@@ -7,7 +7,6 @@ import { computeTopicProvenanceRecords, validatePodcastAudio } from '@/core'
 import { computeCoverageLens } from '@/lib/coverage-lens'
 import { cn } from '@/lib/utils'
 import {
-  collectTopicIntoNewDossier,
   getMobileTopicDifferences,
   runMobileTopicDebateCardByok,
   type MobileTopicDebateCard,
@@ -22,6 +21,7 @@ import type {
   MobileTopicTrackingRow,
 } from '@/mobile/storage'
 import { MobileCommentsPanel } from './MobileCommentsPanel'
+import { MobileAddToDossierSheet } from './MobileAddToDossierSheet'
 import { SpotlightText } from './SpotlightText'
 import { formatHonestMobileTime, type MobileTranslateFn } from './time-format'
 
@@ -78,6 +78,7 @@ export function MobileTopicDetailView({
   const [differences, setDifferences] = useState<ReportDifference[]>([])
   const [debateCard, setDebateCard] = useState<MobileTopicDebateCard | null>(null)
   const [debateBusy, setDebateBusy] = useState(false)
+  const [dossierSheetOpen, setDossierSheetOpen] = useState(false)
 
   useEffect(() => {
     if (!repo || !topic) return
@@ -90,10 +91,9 @@ export function MobileTopicDetailView({
     }
   }, [repo, topic])
 
-  const handleAddToDossier = async () => {
+  const handleAddToDossier = () => {
     if (!repo || !topic) return
-    await collectTopicIntoNewDossier(repo, topic.id, topic.headline, topic.neutral_summary)
-    onShowToast(t('mobile.a3.dossier.added'))
+    setDossierSheetOpen(true)
   }
 
   const handleRunDebate = async () => {
@@ -389,14 +389,13 @@ export function MobileTopicDetailView({
                 <p className="text-[var(--muted)]">
                   {t('mobile.a3.diff.after')}: {diff.after.excerpt.slice(0, 120)}
                 </p>
-                <a
-                  href={diff.after.url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="mt-1 inline-block text-xs underline"
-                >
-                  {t('mobile.a3.diff.viewSource')}
-                </a>
+          <button
+            type="button"
+            onClick={() => onOpenReader(diff.after.url, diff.key, topic.id)}
+            className="gn-mobile-touch mt-1 inline-block text-xs underline"
+          >
+            {t('mobile.a3.diff.viewSource')}
+          </button>
               </li>
             ))}
           </ul>
@@ -474,6 +473,21 @@ export function MobileTopicDetailView({
         topicId={topic.id}
         targetLang={settings.defaultTranslationTarget}
         t={t}
+        onShowToast={onShowToast}
+      />
+
+      <MobileAddToDossierSheet
+        repo={repo}
+        open={dossierSheetOpen}
+        item={{
+          itemKind: 'topic',
+          entityId: topic.id,
+          title: topic.headline,
+          excerpt: topic.neutral_summary,
+        }}
+        t={t}
+        onClose={() => setDossierSheetOpen(false)}
+        onAdded={() => onShowToast(t('mobile.a3.dossier.added'))}
         onShowToast={onShowToast}
       />
     </section>

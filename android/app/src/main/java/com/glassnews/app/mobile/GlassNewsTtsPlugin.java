@@ -280,7 +280,7 @@ public class GlassNewsTtsPlugin extends Plugin implements TextToSpeech.OnInitLis
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build();
         AudioFocusRequest request = new AudioFocusRequest.Builder(
-            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+            AudioManager.AUDIOFOCUS_GAIN
         )
             .setAudioAttributes(attrs)
             .setOnAudioFocusChangeListener(focusChangeListener)

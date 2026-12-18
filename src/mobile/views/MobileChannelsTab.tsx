@@ -18,6 +18,8 @@ import type {
 } from '@/mobile/storage'
 import type { MobileTranslateFn } from './time-format'
 import { MobileEcosystemCard } from './MobileEcosystemCard'
+import { MobileFeedFoldersCard } from './MobileFeedFoldersCard'
+import { MobileWatchesSheet } from './MobileWatchesSheet'
 
 interface MobileChannelsTabProps {
   repo: MobileRepository | null
@@ -30,6 +32,7 @@ interface MobileChannelsTabProps {
   onToggleSourcePack: (packId: string, requiresGlobal: boolean) => void
   onAddCustomRss: (feed: MobileFeedRow) => Promise<void>
   onDeleteCustomRss: (feedId: string) => Promise<void>
+  onReloadSnapshot?: () => Promise<void>
   onShowToast: (msg: string) => void
 }
 
@@ -44,10 +47,12 @@ export function MobileChannelsTab({
   onToggleSourcePack,
   onAddCustomRss,
   onDeleteCustomRss,
+  onReloadSnapshot,
   onShowToast,
 }: MobileChannelsTabProps) {
   const [rssUrl, setRssUrl] = useState('')
   const [addingRss, setAddingRss] = useState(false)
+  const [watchesOpen, setWatchesOpen] = useState(false)
 
   const stateMap = useMemo(
     () => new Map(adapterStates.map((s) => [s.adapter_id, s])),
@@ -117,7 +122,27 @@ export function MobileChannelsTab({
 
   return (
     <section className="space-y-5" aria-label={t('mobile.nav.channels')}>
-      <MobileEcosystemCard repo={repo} t={t} onShowToast={onShowToast} />
+      <MobileEcosystemCard
+        repo={repo}
+        t={t}
+        onReloadSnapshot={onReloadSnapshot}
+        onShowToast={onShowToast}
+      />
+
+      <MobileFeedFoldersCard repo={repo} feeds={feeds} t={t} onShowToast={onShowToast} />
+
+      <button
+        type="button"
+        onClick={() => setWatchesOpen(true)}
+        className="gn-mobile-card gn-mobile-touch flex w-full items-center justify-between gap-3 p-4 text-left"
+        data-testid="mobile-open-watches"
+      >
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[var(--ink)]">{t('mobile.a3.channels.watchesTitle')}</p>
+          <p className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.openWatches')}</p>
+        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+      </button>
 
       <button
         type="button"
@@ -272,6 +297,14 @@ export function MobileChannelsTab({
           })}
         </div>
       </div>
+
+      <MobileWatchesSheet
+        repo={repo}
+        open={watchesOpen}
+        t={t}
+        onClose={() => setWatchesOpen(false)}
+        onShowToast={onShowToast}
+      />
     </section>
   )
 }

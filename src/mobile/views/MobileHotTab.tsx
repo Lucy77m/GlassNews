@@ -17,6 +17,7 @@ import type {
   MobileSettings,
   MobileSourceRow,
   MobileTopicRow,
+  MobileTopicRumorStateRow,
   MobileTopicSourceRow,
 } from '@/mobile/storage'
 import { MobileHotFrontPage } from './MobileHotFrontPage'
@@ -106,6 +107,7 @@ export function MobileHotTab({
   const [searchResults, setSearchResults] = useState<MobileSearchResults | null>(null)
   const [pullDistance, setPullDistance] = useState(0)
   const [frontPageOverview, setFrontPageOverview] = useState<FrontPageOverview | null>(null)
+  const [rumorStates, setRumorStates] = useState<MobileTopicRumorStateRow[]>([])
   const pullStartYRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -117,7 +119,18 @@ export function MobileHotTab({
     return () => {
       active = false
     }
-  }, [repo, topics.length, sources.length])
+  }, [repo, topics, sources])
+
+  useEffect(() => {
+    if (!repo) return
+    let active = true
+    void repo.listTopicRumorStates().then((rows) => {
+      if (active) setRumorStates(rows)
+    })
+    return () => {
+      active = false
+    }
+  }, [repo, topics])
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
@@ -205,8 +218,26 @@ export function MobileHotTab({
 
   const mutedCount = Math.max(0, topics.length - unmutedTopics.length)
 
+  const rumorByTopic = useMemo(
+    () => new Map(rumorStates.map((r) => [r.topic_id, r.effective_state])),
+    [rumorStates],
+  )
+
+  const feedTopics = useMemo(() => {
+    if (!settings.hideUnverifiedRumorsInFeed) return unmutedTopics
+    return unmutedTopics.filter((topic) => rumorByTopic.get(topic.id) !== 'unverified')
+  }, [unmutedTopics, settings.hideUnverifiedRumorsInFeed, rumorByTopic])
+
+  const rumorBadgeKey = (topicId: string): Parameters<MobileTranslateFn>[0] | null => {
+    const state = rumorByTopic.get(topicId)
+    if (state === 'unverified') return 'mobile.a3.rumor.badge'
+    if (state === 'debunked') return 'mobile.a3.rumorDesk.status.debunked'
+    if (state === 'confirmed') return 'mobile.a3.rumorDesk.status.confirmed'
+    return null
+  }
+
   const frontPageStories = useMemo(() => {
-    return [...unmutedTopics]
+    return [...feedTopics]
       .map((topic) => {
         const linked = topicSourceMap.get(topic.id) ?? []
         const distinctPlatforms = new Set(linked.map((s) => s.source_label || s.platform)).size
@@ -221,10 +252,10 @@ export function MobileHotTab({
           b.distinctPlatforms - a.distinctPlatforms || b.topic.heat_index - a.topic.heat_index,
       )
       .slice(0, 3)
-  }, [unmutedTopics, topicSourceMap])
+  }, [feedTopics, topicSourceMap])
 
   const filteredTopics = useMemo(() => {
-    const list = unmutedTopics.filter((topic) => {
+    const list = feedTopics.filter((topic) => {
       if (category === 'ai') {
         if (topic.is_ai_related !== 1 && topic.category !== 'ai') return false
       } else if (category !== 'all' && topic.category !== category) {
@@ -242,7 +273,7 @@ export function MobileHotTab({
       if (sortBy === 'gap') return b.temperature_gap_score - a.temperature_gap_score
       return b.heat_index - a.heat_index
     })
-  }, [unmutedTopics, category, unreadOnly, topicSourceMap, readKeys, sortBy])
+  }, [feedTopics, category, unreadOnly, topicSourceMap, readKeys, sortBy])
 
   const handleFrontPageOfflinePack = () => {
     const targets: ReadMobileArticleInput[] = []
@@ -567,6 +598,14 @@ export function MobileHotTab({
                       ) : null}
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
                         <span>{t('mobile.hot.sourceCountBadge', { count: linked.length })}</span>
+                        {rumorBadgeKey(topic.id) ? (
+                          <span
+                            className="rounded-full border border-[var(--rule-strong)] bg-[var(--canvas)] px-2 py-0.5 text-xs text-[var(--ink)]"
+                            data-testid="topic-rumor-badge"
+                          >
+                            {t(rumorBadgeKey(topic.id)!)}
+                          </span>
+                        ) : null}
                         {lead ? <span>· {formatHonestMobileTime(lead, t)}</span> : null}
                       </div>
                     </button>

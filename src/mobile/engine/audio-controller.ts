@@ -132,6 +132,8 @@ export class MobileAudioController {
         } else {
           this.setState({ status: 'paused', paragraphIndex: Math.max(0, this.paragraphs.length - 1) })
           void this.tts.stop().catch(() => {})
+          // Final paragraph done: immediately stop the native foreground media service.
+          void this.media.stop()
           void this.persistCurrentState(true)
         }
       } else if (ev.type === 'error') {
@@ -142,12 +144,18 @@ export class MobileAudioController {
       }
     })
 
-    this.unsubMedia = this.media.subscribe((action) => {
-      if (action === 'play') void this.resume()
+    this.unsubMedia = this.media.subscribe((action, positionSec) => {
+      if (action === 'seekTo') {
+        if (positionSec !== undefined) void this.seekTo(positionSec)
+      } else if (action === 'play') void this.resume()
       else if (action === 'pause') void this.pause()
-      else if (action === 'prev') void this.stepParagraph(-1)
-      else if (action === 'next') void this.stepParagraph(1)
-      else if (action === 'stop') void this.stop()
+      else if (action === 'prev') {
+        if (this.state.mode === 'podcast') void this.seekRelative(-15)
+        else void this.stepParagraph(-1)
+      } else if (action === 'next') {
+        if (this.state.mode === 'podcast') void this.seekRelative(30)
+        else void this.stepParagraph(1)
+      } else if (action === 'stop') void this.stop()
     })
   }
 
@@ -225,8 +233,8 @@ export class MobileAudioController {
       title: this.state.title,
       subtitle: this.state.mode === 'podcast' ? 'GlassNews Podcast' : 'GlassNews TTS',
       playing: this.state.status === 'playing',
-      positionSec: this.state.positionSec,
-      durationSec: this.state.durationSec,
+      positionSec: this.state.mode === 'tts' ? this.state.paragraphIndex : this.state.positionSec,
+      durationSec: this.state.mode === 'tts' ? this.state.paragraphCount : this.state.durationSec,
       rate: this.state.rate,
       kind: this.state.mode === 'podcast' ? 'podcast' : 'article',
     })
@@ -504,13 +512,28 @@ export class MobileAudioController {
 
   async seekRelative(deltaSec: number): Promise<void> {
     if (this.state.mode !== 'podcast') return
-    const maxDur = this.state.durationSec > 0 ? this.state.durationSec : Number.MAX_SAFE_INTEGER
-    const nextPos = Math.max(0, Math.min(maxDur, this.state.positionSec + deltaSec))
-    if (this.audioEl) {
-      this.audioEl.currentTime = nextPos
+    await this.seekTo(this.state.positionSec + deltaSec)
+  }
+
+  /** Lock-screen seek handler (podcast seconds; TTS paragraph index). */
+  async seekTo(seconds: number): Promise<void> {
+    if (!Number.isFinite(seconds) || seconds < 0) return
+    if (this.state.mode === 'podcast') {
+      const maxDur = this.state.durationSec > 0 ? this.state.durationSec : Number.MAX_SAFE_INTEGER
+      const nextPos = Math.max(0, Math.min(maxDur, seconds))
+      if (this.audioEl) this.audioEl.currentTime = nextPos
+      this.setState({ positionSec: nextPos })
+      await this.persistCurrentState(true)
+    } else if (this.state.mode === 'tts' && this.paragraphs.length > 0) {
+      const idx = Math.max(0, Math.min(this.paragraphs.length - 1, Math.floor(seconds)))
+      await this.tts.stop().catch(() => {})
+      if (this.state.status === 'playing') {
+        await this.speakParagraph(idx)
+      } else {
+        this.setState({ paragraphIndex: idx })
+        await this.persistCurrentState(true)
+      }
     }
-    this.setState({ positionSec: nextPos })
-    await this.persistCurrentState(true)
   }
 
   async stepParagraph(delta: number): Promise<void> {

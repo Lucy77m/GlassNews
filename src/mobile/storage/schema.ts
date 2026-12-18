@@ -84,6 +84,7 @@ export interface MobileByokProviderConfig {
   label: string
   baseUrl: string
   model: string
+  allowLanSelfHosted?: boolean
 }
 
 export const DEFAULT_MOBILE_SETTINGS: MobileSettings = {

@@ -11,7 +11,11 @@ import {
   markMobileSourcesReadByScope,
   recordAutoRefreshTimestamp,
   runMobileOfflinePack,
+  runMobileWebdavSync,
   shouldAutoRefreshOnLaunch,
+  shouldRunAutoWebdavSync,
+  recordAutoWebdavSyncTimestamp,
+  syncAllMobileFeedSyncAccounts,
   syncMobileAll,
   toggleBookmark,
   toggleOfflinePin,
@@ -28,10 +32,12 @@ import {
 import {
   getMobileNetworkStatus,
   hideMobileSplashScreen,
+  subscribeMobileAppStateChange,
   subscribeMobileNetwork,
   triggerMobileHaptic,
   type MobileNetworkInfo,
 } from '@/mobile/native/device-bridge'
+import { createMobileVault } from '@/mobile/native/vault-bridge'
 import {
   createMobileRepository,
   DEFAULT_MOBILE_SETTINGS,
@@ -227,6 +233,52 @@ export function useMobileWorkspace() {
   useEffect(() => {
     return subscribeMobileSystemDark(settings)
   }, [settings])
+
+  const networkRef = useRef(networkInfo)
+  useEffect(() => {
+    networkRef.current = networkInfo
+  }, [networkInfo])
+  const autoWebdavBusyRef = useRef(false)
+
+  const runAutoWebdavSync = useCallback(async () => {
+    const repo = repoRef.current
+    if (!repo || autoWebdavBusyRef.current) return
+    autoWebdavBusyRef.current = true
+    try {
+      const decision = await shouldRunAutoWebdavSync(repo, { networkInfo: networkRef.current })
+      if (!decision.shouldSync) return
+      const vault = createMobileVault()
+      const res = await runMobileWebdavSync(repo, { vault })
+      if (res.ok) await recordAutoWebdavSyncTimestamp(repo)
+      await syncAllMobileFeedSyncAccounts(repo, { vault }).catch(() => [])
+      await reloadSnapshot()
+    } catch {
+      // Non-fatal: auto-sync failures must never block reading
+    } finally {
+      autoWebdavBusyRef.current = false
+    }
+  }, [reloadSnapshot])
+
+  useEffect(() => {
+    if (!settings.webdavAutoSync || !settings.webdavEnabled || !settings.webdavUrl.trim()) return
+    const timer = window.setTimeout(() => {
+      void runAutoWebdavSync()
+    }, 1800)
+    return () => window.clearTimeout(timer)
+  }, [
+    settings.webdavAutoSync,
+    settings.webdavEnabled,
+    settings.webdavUrl,
+    settings.webdavUsername,
+    settings.webdavRemotePath,
+    runAutoWebdavSync,
+  ])
+
+  useEffect(() => {
+    return subscribeMobileAppStateChange((isActive) => {
+      if (isActive) void runAutoWebdavSync()
+    })
+  }, [runAutoWebdavSync])
 
   const updateSettings = useCallback(async (patch: Partial<MobileSettings>) => {
     const repo = repoRef.current

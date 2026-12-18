@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { HardDrive, ShieldCheck, Trash2 } from 'lucide-react'
 import {
   cleanupMobileStorage,
@@ -17,19 +17,59 @@ const CLEANUP_CATEGORIES = [
   'copilot-messages',
 ] as const
 
+const CLEANUP_KEY: Record<(typeof CLEANUP_CATEGORIES)[number], Parameters<MobileTranslateFn>[0]> = {
+  'offline-articles': 'mobile.a3.settings.cleanup.offlineArticles',
+  'comment-cache': 'mobile.a3.settings.cleanup.commentCache',
+  'translation-cache': 'mobile.a3.settings.cleanup.translationCache',
+  'sync-runs': 'mobile.a3.settings.cleanup.syncRuns',
+  'copilot-messages': 'mobile.a3.settings.cleanup.copilotMessages',
+}
+
+const TABLE_KEYS: Record<string, Parameters<MobileTranslateFn>[0]> = {
+  sources: 'mobile.a3.settings.table.sources',
+  topics: 'mobile.a3.settings.table.topics',
+  article_cache: 'mobile.a3.settings.table.article_cache',
+  bookmarks: 'mobile.a3.settings.table.bookmarks',
+  article_highlights: 'mobile.a3.settings.table.article_highlights',
+  translation_cache: 'mobile.a3.settings.table.translation_cache',
+  external_comment_cache: 'mobile.a3.settings.table.external_comment_cache',
+  report_revisions: 'mobile.a3.settings.table.report_revisions',
+  source_rank_history: 'mobile.a3.settings.table.source_rank_history',
+  topic_dossiers: 'mobile.a3.settings.table.topic_dossiers',
+  dossier_items: 'mobile.a3.settings.table.dossier_items',
+  feed_sync_accounts: 'mobile.a3.settings.table.feed_sync_accounts',
+  web_watch_sources: 'mobile.a3.settings.table.web_watch_sources',
+  search_watch_feeds: 'mobile.a3.settings.table.search_watch_feeds',
+  copilot_messages: 'mobile.a3.settings.table.copilot_messages',
+  weekly_reviews: 'mobile.a3.settings.table.weekly_reviews',
+}
+
+/** Rough per-row byte estimate purely for local occupancy visualization (no storage API needed). */
+const ROW_ESTIMATE_BYTES: Record<string, number> = {
+  article_cache: 4096,
+  external_comment_cache: 1024,
+  translation_cache: 512,
+  report_revisions: 640,
+  sources: 420,
+  topics: 320,
+  copilot_messages: 512,
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
 interface MobileStorageHealthCardProps {
   repo: MobileRepository | null
   t: MobileTranslateFn
   onShowToast: (msg: string) => void
 }
 
-function formatRows(rows: number): string {
-  return String(rows)
-}
-
 /**
- * Stage A3 D6 — local storage health card: occupancy visualization, per-category safe
- * cleanup (pinned offline + dossier assets never removed), SQLite integrity_check / VACUUM.
+ * Stage A4 W1 — localized storage health card: readable table/category names,
+ * approximate byte size with occupancy bars, safe cleanup, integrity_check & VACUUM.
  */
 export function MobileStorageHealthCard({ repo, t, onShowToast }: MobileStorageHealthCardProps) {
   const [stats, setStats] = useState<MobileStorageStats | null>(null)
@@ -44,12 +84,34 @@ export function MobileStorageHealthCard({ repo, t, onShowToast }: MobileStorageH
     void reload()
   }, [reload])
 
+  const tableRows = useMemo(() => {
+    if (!stats) return []
+    const rowsWithBytes = stats.tables.map((row) => {
+      const perRow = ROW_ESTIMATE_BYTES[row.name] ?? 256
+      return { ...row, bytes: row.rows * perRow }
+    })
+    const totalBytes = rowsWithBytes.reduce((sum, r) => sum + r.bytes, 0)
+    return rowsWithBytes
+      .sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name))
+      .map((r) => ({
+        ...r,
+        percent: totalBytes > 0 ? Math.round((r.bytes / totalBytes) * 100) : 0,
+      }))
+  }, [stats])
+
+  const totalBytes = useMemo(() => tableRows.reduce((sum, r) => sum + r.bytes, 0), [tableRows])
+
+  const labelForTable = (name: string): string => {
+    const key = TABLE_KEYS[name]
+    return key ? t(key) : name
+  }
+
   const handleCleanup = async (category: (typeof CLEANUP_CATEGORIES)[number]) => {
     if (!repo || busy) return
     setBusy(true)
     try {
       const report = await cleanupMobileStorage(repo, category)
-      onShowToast(t('mobile.a3.settings.cleanupDone', { freed: formatRows(report.deleted) }))
+      onShowToast(t('mobile.a3.settings.cleanupDone', { freed: String(report.deleted) }))
       await reload()
     } finally {
       setBusy(false)
@@ -86,17 +148,29 @@ export function MobileStorageHealthCard({ repo, t, onShowToast }: MobileStorageH
         <h2 className="text-sm font-semibold">{t('mobile.a3.settings.storageHealth')}</h2>
         {stats ? (
           <span className="text-xs text-[var(--muted)]">
-            {t('mobile.a3.settings.storageTotal', { size: formatRows(stats.totalRows) })}
+            {t('mobile.a3.settings.storageTotal', {
+              size: t('mobile.a3.settings.storageSize', { size: formatBytes(totalBytes) }),
+            })}
           </span>
         ) : null}
       </div>
 
-      {stats && stats.tables.length > 0 ? (
-        <ul className="space-y-1">
-          {stats.tables.slice(0, 6).map((row) => (
-            <li key={row.name} className="flex items-center justify-between gap-2 text-xs">
-              <span className="capitalize">{row.name}</span>
-              <span className="text-[var(--muted)]">{formatRows(row.rows)}</span>
+      {tableRows.length > 0 ? (
+        <ul className="space-y-2">
+          {tableRows.slice(0, 8).map((row) => (
+            <li key={row.name} className="space-y-1 text-xs" data-testid={`storage-table-${row.name}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[var(--ink)]">{labelForTable(row.name)}</span>
+                <span className="shrink-0 text-[var(--muted)]">
+                  {row.rows} · {formatBytes(row.bytes)} · {row.percent}%
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--canvas)]">
+                <div
+                  className="h-full rounded-full bg-[var(--ink)]"
+                  style={{ width: `${Math.max(2, row.percent)}%` }}
+                />
+              </div>
             </li>
           ))}
         </ul>
@@ -110,9 +184,10 @@ export function MobileStorageHealthCard({ repo, t, onShowToast }: MobileStorageH
             disabled={busy}
             onClick={() => void handleCleanup(category)}
             className="gn-mobile-capsule shrink-0 gap-1.5 text-xs"
+            data-testid={`storage-cleanup-${category}`}
           >
             <Trash2 className="h-3 w-3" />
-            {t('mobile.a3.settings.cleanup')} · {category}
+            {t('mobile.a3.settings.storageCleanupCategory', { name: t(CLEANUP_KEY[category]) })}
           </button>
         ))}
       </div>

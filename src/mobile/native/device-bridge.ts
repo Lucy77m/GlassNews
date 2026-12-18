@@ -218,6 +218,25 @@ export function registerMobileBackButton(
   }
 }
 
+/** Stage A4 W1 — subscribe to foreground/background transitions on native (no-op on web). */
+export function subscribeMobileAppStateChange(listener: (isActive: boolean) => void): () => void {
+  if (!Capacitor.isNativePlatform()) {
+    return () => {}
+  }
+  let disposed = false
+  let removeHandle: (() => Promise<void>) | null = null
+  void App.addListener('appStateChange', (state) => {
+    listener(Boolean(state.isActive))
+  }).then((handle) => {
+    if (disposed) void handle.remove()
+    else removeHandle = () => handle.remove()
+  })
+  return () => {
+    disposed = true
+    if (removeHandle) void removeHandle()
+  }
+}
+
 export interface MobileSharePayload {
   title: string
   text?: string
