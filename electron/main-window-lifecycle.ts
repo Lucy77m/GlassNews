@@ -77,3 +77,17 @@ export function attachMainWindowEvents(window: BrowserWindow, onShow?: () => voi
     window.webContents.send('window:focus-change', false)
   })
 }
+
+export function configureMacDockIcon(isDev: boolean): void {
+  if (!isDev || process.platform !== 'darwin' || !app.dock) return
+  const iconPath = resolveAppIconPath('icon.png')
+  if (!iconPath) return
+  try { app.dock.setIcon(iconPath) } catch { /* A development dock icon must not block startup. */ }
+}
+
+export function attachMainAppActivation(createWindow: () => void, focusWindow: () => void): void {
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    else focusWindow()
+  })
+}

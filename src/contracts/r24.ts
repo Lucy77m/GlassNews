@@ -18,6 +18,7 @@ export interface StabilityBridge {
   state():StabilityState
   subscribe(fn:()=>void):()=>void
   getHealth():Promise<HealthSummary>
+  probeStorage(): Promise<boolean>
   preview(days:number):Promise<{rows:Record<string,number>;bytes:number}>
   run(days:number):Promise<boolean>
   list():Promise<string[]>

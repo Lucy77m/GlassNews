@@ -7,6 +7,7 @@ import { readStoredSettings } from '../settings-service'
 import { messages } from './recovery'
 import { runtime } from './runtime'
 import { storage, reportFault } from './storage-fault'
+import { relaunchGlassNews, type RelaunchOptions } from '../relaunch'
 
 export function crashCounter() {
   let times:number[]=[]
@@ -25,16 +26,36 @@ export function startSentinel(dir:string) {
   const path=join(dir,'.session-running')
   const unclean=existsSync(path)
   writeFileSync(path,String(Date.now()))
-  return {unclean,close:()=>unlinkSync(path)}
+  return { unclean, close: () => unlinkSync(path), reopen: () => writeFileSync(path, String(Date.now()), { flag: 'wx' }) }
 }
 
-export function installCrashGuard(window:()=>BrowserWindow|null,quitting:()=>boolean) {
+let activeSentinel: ReturnType<typeof startSentinel> | undefined
+
+export function clearActiveSentinel(): void | (() => void) {
+  const sentinel = activeSentinel
+  if (!sentinel) return
+  try { sentinel.close() } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    throw error
+  }
+  return () => { if (sentinel === activeSentinel) sentinel.reopen() }
+}
+
+export function installCrashGuard(
+  window: () => BrowserWindow | null,
+  quitting: () => boolean,
+  restartOptions: Pick<RelaunchOptions, 'flushWindowState' | 'onBeforeQuit' | 'onFailure'> = {},
+) {
   const loop=crashCounter()
   try {
     const sentinel=startSentinel(app.getPath('userData'))
+    activeSentinel = sentinel
     runtime.unclean=sentinel.unclean
     if (runtime.unclean) logEvent('unclean-exit')
-    app.once('quit',()=>{ try {sentinel.close()} catch { /* preserve sentinel */ } })
+    app.once('quit', () => {
+      try { sentinel.close() } catch { /* The relaunch helper may have cleared it already. */ }
+      finally { if (activeSentinel === sentinel) activeSentinel = undefined }
+    })
   } catch(error) { reportFault(error) }
   app.on('child-process-gone',(_event,details)=>{
     if (!quitting() && details.reason!=='clean-exit') logEvent('child-gone')
@@ -42,7 +63,7 @@ export function installCrashGuard(window:()=>BrowserWindow|null,quitting:()=>boo
   app.on('render-process-gone',(_event,contents,details)=>{
     if (quitting() || details.reason==='clean-exit' || contents.isDestroyed()) return
     const win=window()
-    if (!win || contents!==win.webContents) {
+    if (!win || win.isDestroyed() || contents!==win.webContents) {
       if (contents.session===session.fromPartition('persist:reader-web')) logEvent('reader-view-crash')
       return
     }
@@ -53,7 +74,9 @@ export function installCrashGuard(window:()=>BrowserWindow|null,quitting:()=>boo
       const choice=dialog.showMessageBoxSync(win,{type:'warning',message:t['r24.failed'],
         buttons:[t['r24.cancel'],t['r24.retry'],t['r24.restart']],cancelId:0,defaultId:1})
       if (choice===1) contents.reload()
-      if (choice===2) {app.relaunch();app.exit(0)}
+      if (choice === 2 && !relaunchGlassNews({
+        ...restartOptions, clearSentinel: clearActiveSentinel, useExitAfterRelaunch: true,
+      })) dialog.showErrorBox(t['r24.restart'], t['r24.failed'])
       return
     }
     if (loop(Date.now())) {
@@ -64,8 +87,11 @@ export function installCrashGuard(window:()=>BrowserWindow|null,quitting:()=>boo
   })
   storage.notify=()=>{
     const win=window()
-    if (win && !win.isDestroyed()) win.webContents.send('stability:changed')
-    logEvent('io-fault','error')
+    if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send('stability:changed')
+    if (storage.fault) {
+      // Diagnostics cannot replace the original fault with one from a failed diagnostic write.
+      try { recordEvent(getDatabase(), 'io-fault', 'error') } catch { /* Fault reporting remains available without a log. */ }
+    }
   }
 }
 

@@ -1,7 +1,8 @@
-import { app, BrowserWindow, globalShortcut } from 'electron'
+import { app, globalShortcut, type BrowserWindow } from 'electron'
 import { installCrashGuard, observeWindow } from './stability/crash-guard'
 import { prepareDatabase } from './stability/recovery'
 import { monitorPower } from './stability/power-network'
+import { handleSecondInstanceActivation } from './stability/second-instance'
 import { closeAfterFlush } from './flush-window'
 import { recoverPendingRestore } from './backup-service'
 import { join } from 'node:path'
@@ -23,7 +24,7 @@ import { isPortableBuild } from './release-config'
 import { isIsolatedTestUserData, resolveWindowsAppUserModelId, syncWindowsShellIdentity } from './windows-shell'
 import { installMacApplicationMenu } from './app-menu'
 import { mainT } from './i18n-main'
-import { attachMainWindowEvents, createMainBrowserWindow } from './main-window-lifecycle'
+import { attachMainAppActivation, attachMainWindowEvents, configureMacDockIcon, createMainBrowserWindow } from './main-window-lifecycle'
 import { initializeDeepLinkRuntime } from './deep-link-service'
 import { configureDesktopNotice, disposeDesktopNotices, showDesktopNotice } from './desktop-notice'
 if (process.platform === 'win32') {
@@ -56,7 +57,7 @@ const { configureBackgroundSyncScheduler, runPostSyncAlertCheck, triggerBackgrou
 const deepLinks = initializeDeepLinkRuntime({
   appLike: app,
   getSettings: () => readStoredSettings(),
-  isAppReady: () => app.isReady(),
+  isAppReady: () => app.isReady() && !isQuitting,
   focusMainWindow: () => showAndFocusMainWindow(),
   sendToRenderer: (payload) => {
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
@@ -146,18 +147,20 @@ function createMainWindow(storedSettings?: unknown) {
     windowStateTracker?.dispose()
     windowStateTracker = null
     readerWebController.destroy()
+    deepLinks.markRendererUnavailable()
     mainWindow = null
     // The hidden quick-capture window must not keep a trayless session alive.
     if (process.platform !== 'darwin' && !isQuitting) capture.window?.close()
   })
 }
 if (gotSingleInstanceLock) {
-  app.on('second-instance', (_event, argv) => {
-    activationRequested = true
-    deepLinks.handleSecondInstance(argv)
-    if (!trayService) return
-    showAndFocusMainWindow()
-  })
+  app.on('second-instance', (_event, argv) => handleSecondInstanceActivation(argv, {
+    markActivation: () => { activationRequested = true },
+    handleDeepLink: args => deepLinks.handleSecondInstance(args),
+    isReady: () => app.isReady(),
+    isQuitting: () => isQuitting,
+    focusMainWindow: showAndFocusMainWindow,
+  }))
 
   app.on('before-quit', () => {
     isQuitting = true
@@ -180,20 +183,15 @@ if (gotSingleInstanceLock) {
     configureDesktopNotice({ onFocusMainWindow: showAndFocusMainWindow, getSettings: readStoredSettings,
       localeT: mainT, enabled: allowWindowsShellWrites })
 
-    if (process.platform === 'darwin' && isDev && app.dock) {
-      const macIconPath = resolveAppIconPath('icon.png')
-      if (macIconPath) {
-        try {
-          app.dock.setIcon(macIconPath)
-        } catch {
-          // Ignore dev dock icon failure
-        }
-      }
-    }
+    configureMacDockIcon(isDev)
 
     recoverPendingRestore()
     if (!prepareDatabase()) { app.quit(); return }
-    installCrashGuard(()=>mainWindow,()=>isQuitting)
+    installCrashGuard(() => mainWindow, () => isQuitting, {
+      flushWindowState: () => windowStateTracker?.flushSync(),
+      onBeforeQuit: () => { isQuitting = true; return () => { isQuitting = false } },
+      onFailure: error => logger?.warn('After-crash relaunch failed', error),
+    })
     monitorPower(()=>mainWindow,()=>triggerBackgroundSync('interval'))
     const stored = readStoredSettings() as {
       shortcuts?: { globalCapture?: unknown }
@@ -257,7 +255,7 @@ if (gotSingleInstanceLock) {
     })
 
     if (isQuitting) return
-    createMainWindow(stored)
+    if (!mainWindow || mainWindow.isDestroyed()) createMainWindow(stored)
     configureBackgroundSyncScheduler(stored)
     backgroundSync.scheduleStartupPrune(stored)
     if (listBackendClusters({ offset: 0, limit: 1 }).length) runPostSyncAlertCheck(stored ?? {})
@@ -286,13 +284,7 @@ if (gotSingleInstanceLock) {
       set backupRestoreInFlight(value) { backupRestoreInFlight = value },
     })
 
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createMainWindow(readStoredSettings())
-      } else {
-        showAndFocusMainWindow()
-      }
-    })
+    attachMainAppActivation(() => createMainWindow(readStoredSettings()), showAndFocusMainWindow)
   })
 
   app.on('will-quit', () => {

@@ -6,6 +6,11 @@ import { readStoredSettings } from '../settings-service'
 
 export function stale(last:number,now:number) { return now-last>900000 }
 
+export function notifyStabilityChanged(getWindow: () => BrowserWindow | null): void {
+  const win = getWindow()
+  if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send('stability:changed')
+}
+
 export function monitorPower(window:()=>BrowserWindow|null,refresh:()=>Promise<void>) {
   let timer:ReturnType<typeof setTimeout>|undefined
   const schedule=(network:boolean)=>{
@@ -24,11 +29,11 @@ export function monitorPower(window:()=>BrowserWindow|null,refresh:()=>Promise<v
     runtime.suspended=true
     clearTimeout(timer)
     timer=undefined
-    window()?.webContents.send('stability:changed')
+    notifyStabilityChanged(window)
   })
   powerMonitor.on('resume',()=>{
     runtime.suspended=false
-    window()?.webContents.send('stability:changed')
+    notifyStabilityChanged(window)
     schedule(false)
   })
   const row = getDatabase().prepare(`SELECT MAX(last_success_at) AS last FROM (

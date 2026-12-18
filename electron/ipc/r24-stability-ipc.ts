@@ -6,7 +6,9 @@ import { pruneExpiredData } from '../backend/storage-maintenance'
 import { listSnapshots, restoreSnapshot } from '../db-snapshot'
 import { runtime } from '../stability/runtime'
 import { flushWindow } from '../flush-window'
-import { storage, reportFault } from '../stability/storage-fault'
+import { storage, reportFault, probeStorageWritable } from '../stability/storage-fault'
+import { clearActiveSentinel } from '../stability/crash-guard'
+import { relaunchContextOptions, relaunchGlassNews } from '../relaunch'
 import { confirmRestore, messages, markRecovery } from '../stability/recovery'
 import type { MainIpcContext } from './types'
 
@@ -14,14 +16,32 @@ export function registerStability(ctx:MainIpcContext) {
   ipcMain.on('stability:state',event=>{
     event.returnValue={safe:runtime.safe,unclean:runtime.unclean,suspended:runtime.suspended,fault:storage.fault}
   })
-  const sample=()=>getHealthSummary(getDatabase(),getDatabasePath(),runtime.startupMs,runtime.lastSyncMs)
-  const timer=setInterval(()=>{
-    if (!runtime.safe && !ctx.isQuitting && !storage.fault) {
-      try {sample()} catch (error) {reportFault(error)}
+  const canWrite = () => !runtime.safe && !ctx.isQuitting && !ctx.backupRestoreInFlight
+  const sample = () => {
+    const db = getDatabase()
+    const path = getDatabasePath()
+    if (canWrite() && storage.fault) probeStorageWritable(db, path)
+    try {
+      return getHealthSummary(db, path, runtime.startupMs, runtime.lastSyncMs, canWrite() && !storage.fault)
+    } catch (error) {
+      reportFault(error)
+      throw error
     }
-  },900000)
+  }
+  const timer = setInterval(() => {
+    if (canWrite()) {
+      try { sample() } catch (error) { reportFault(error) }
+    }
+  }, 900000)
+  timer.unref?.()
   app.once('will-quit',()=>clearInterval(timer))
   ipcMain.handle('stability:get-health',sample)
+  ipcMain.handle('stability:probe-storage', event => {
+    const win = ctx.mainWindow
+    if (!canWrite() || !win || win.isDestroyed() || win.webContents.isDestroyed() ||
+      event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame) return false
+    return probeStorageWritable(getDatabase(), getDatabasePath())
+  })
   ipcMain.handle('stability:preview-retention',(_,days)=>previewRetention(days))
   ipcMain.handle('stability:run-retention',(event,days)=>{
     if (event.sender!==ctx.mainWindow?.webContents || runtime.safe || ctx.backupRestoreInFlight) return false
@@ -37,23 +57,25 @@ export function registerStability(ctx:MainIpcContext) {
   ipcMain.handle('stability:list-snapshots',()=>listSnapshots(getDatabasePath()))
   ipcMain.handle('stability:restore-snapshot',async (event,name)=>{
     const file=getDatabasePath()
-    if (event.sender!==ctx.mainWindow?.webContents || ctx.backgroundSyncInFlight || ctx.backupRestoreInFlight ||
+    if (event.sender!==ctx.mainWindow?.webContents || ctx.isQuitting || ctx.backgroundSyncInFlight || ctx.backupRestoreInFlight ||
       !listSnapshots(file).includes(name) || !confirmRestore(name)) return false
     ctx.backupRestoreInFlight=true
     try {
       await flushWindow(ctx.mainWindow)
-      closeDatabase()
-      restoreSnapshot(file,name)
-      markRecovery(file,'snapshot-restored')
-      app.relaunch()
-      app.exit(0)
-      return true
+      return relaunchGlassNews({
+        ...relaunchContextOptions(ctx, clearActiveSentinel),
+        beforeRelaunch: () => {
+          closeDatabase()
+          restoreSnapshot(file, name)
+          markRecovery(file, 'snapshot-restored')
+        },
+        useExitAfterRelaunch: true,
+      })
     } finally { ctx.backupRestoreInFlight=false }
   })
   ipcMain.handle('stability:enter-normal-mode',event=>{
-    if (event.sender===ctx.mainWindow?.webContents && !ctx.backupRestoreInFlight) {
-      app.relaunch()
-      app.quit()
+    if (event.sender === ctx.mainWindow?.webContents && !ctx.isQuitting && !ctx.backupRestoreInFlight) {
+      relaunchGlassNews(relaunchContextOptions(ctx, clearActiveSentinel))
     }
   })
 }

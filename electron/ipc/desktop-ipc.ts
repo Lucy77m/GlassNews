@@ -1,10 +1,12 @@
 import { app, clipboard, ipcMain, nativeTheme, shell } from 'electron'
 import { showDesktopNotice } from '../desktop-notice'
-import { accessSync, constants, mkdirSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { readStoredSettings, resolveWindowThemeColors } from '../settings-service'
 import { getLogsDir } from '../logger'
 import { openExternalWebUrl } from '../external-links'
-import { appImageExecutable, isPortableBuild } from '../release-config'
+import { isPortableBuild } from '../release-config'
+import { relaunchContextOptions, relaunchGlassNews } from '../relaunch'
+import { clearActiveSentinel } from '../stability/crash-guard'
 import { isInstalledLinuxApp, readLinuxLogin, setLinuxLogin } from '../linux-login'
 import { asRecord, readUpdateSettingsFields } from '../desktop-settings'
 import { mainT } from '../i18n-main'
@@ -139,27 +141,8 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('desktop:relaunch', () => {
-    if (process.platform === 'linux' && ctx.isQuitting) return false
-    const portableExe = process.platform === 'linux'
-      ? appImageExecutable()
-      : isPortableBuild() ? process.env.PORTABLE_EXECUTABLE_FILE?.trim() : undefined
-    ctx.windowStateTracker?.flushSync()
-    try {
-      if (portableExe) accessSync(portableExe, constants.X_OK)
-      const launcher = portableExe ? { execPath: portableExe } : undefined
-      // XDG login may have started us in the tray. An explicit restart after
-      // a restore must be visible, but keep the profile and display options.
-      if (process.platform === 'linux') {
-        app.relaunch({ ...launcher, args: process.argv.slice(1).filter(arg => arg !== '--hidden') })
-      } else {
-        app.relaunch(launcher)
-      }
-    } catch {
-      return false
-    }
-    ctx.isQuitting = true
-    app.quit()
-    return true
+    if (ctx.isQuitting) return false
+    return relaunchGlassNews(relaunchContextOptions(ctx, clearActiveSentinel))
   })
 
   ipcMain.handle('updater:get-state', () => ctx.updaterService?.getState() ?? null)

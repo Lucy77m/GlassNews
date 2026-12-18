@@ -334,6 +334,10 @@ export class DeepLinkRuntime {
     return parsed
   }
 
+  markRendererUnavailable(): void {
+    this.rendererReady = false
+  }
+
   consumePending(): DeepLinkEventPayload[] {
     this.rendererReady = true
     return this.pending.splice(0, this.pending.length)

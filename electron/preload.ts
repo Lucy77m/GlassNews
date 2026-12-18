@@ -166,6 +166,7 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       return ()=>{ipcRenderer.removeListener('stability:changed',listener)}
     },
     getHealth:()=>ipcRenderer.invoke('stability:get-health'),
+    probeStorage: () => ipcRenderer.invoke('stability:probe-storage'),
     preview:days=>ipcRenderer.invoke('stability:preview-retention',days),
     run:days=>ipcRenderer.invoke('stability:run-retention',days),
     list:()=>ipcRenderer.invoke('stability:list-snapshots'),

@@ -19,7 +19,7 @@ export function recordEvent(db: DatabaseSync, kind: string, severity = 'info') {
   trimDiagnostics(db)
 }
 
-export function getHealthSummary(db: DatabaseSync, path: string, startupMs?: number, lastSyncMs?: number) {
+export function getHealthSummary(db: DatabaseSync, path: string, startupMs?: number, lastSyncMs?: number, recordSnapshot = true) {
   const bytes = (file: string) => statSync(file,{throwIfNoEntry:false})?.size ?? 0
   const dbBytes = bytes(path)
   const walBytes = bytes(path+'-wal')
@@ -34,10 +34,12 @@ export function getHealthSummary(db: DatabaseSync, path: string, startupMs?: num
   }
   const {rss,heapUsed} = process.memoryUsage()
   const rssMb = Math.round(rss/1048576)
-  statement(db,'INSERT INTO health_snapshots VALUES (?,?,?,?,?,?,?,?,?)').run(
-    randomUUID(),new Date().toISOString(),dbBytes,walBytes,JSON.stringify(counts),
-    rssMb,heapUsed/1048576,startupMs ?? null,lastSyncMs ?? null)
-  trimDiagnostics(db)
+  if (recordSnapshot) {
+    statement(db,'INSERT INTO health_snapshots VALUES (?,?,?,?,?,?,?,?,?)').run(
+      randomUUID(),new Date().toISOString(),dbBytes,walBytes,JSON.stringify(counts),
+      rssMb,heapUsed/1048576,startupMs ?? null,lastSyncMs ?? null)
+    trimDiagnostics(db)
+  }
   const trend = statement(db,'SELECT db_bytes+wal_bytes AS size FROM health_snapshots ORDER BY taken_at DESC,rowid DESC LIMIT 40')
     .all().reverse().map(row=>Number(row.size))
   const events = statement(db,'SELECT kind,severity,created_at FROM stability_events ORDER BY created_at DESC,rowid DESC LIMIT 12')
