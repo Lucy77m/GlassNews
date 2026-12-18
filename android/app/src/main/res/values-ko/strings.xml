@@ -15,4 +15,15 @@
     <string name="shortcut_search_long">토픽과 기사 검색</string>
     <string name="shortcut_library_short">라이브러리</string>
     <string name="shortcut_library_long">라이브러리 열기</string>
+
+    <string name="bg_sync_channel_name">백그라운드 요약</string>
+    <string name="bg_sync_notification_title">GlassNews 백그라운드 요약</string>
+    <string name="bg_sync_notification_body">팔로우한 피드에서 %1$d개의 새 일치</string>
+
+    <string name="widget_description">1면 헤드라인 한눈에 보기</string>
+    <string name="widget_masthead">GlassNews</string>
+    <string name="widget_updated_at">%1$s 업데이트</string>
+    <string name="widget_empty_title">아직 1면 기사가 없습니다</string>
+    <string name="widget_empty_hint">GlassNews를 열어 동기화</string>
+    <string name="widget_heat_format">열기 %1$d</string>
 </resources>

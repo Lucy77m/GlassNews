@@ -15,4 +15,15 @@
     <string name="shortcut_search_long">トピックと記事を検索</string>
     <string name="shortcut_library_short">ライブラリ</string>
     <string name="shortcut_library_long">ライブラリを開く</string>
+
+    <string name="bg_sync_channel_name">バックグラウンド要約</string>
+    <string name="bg_sync_notification_title">GlassNews バックグラウンド要約</string>
+    <string name="bg_sync_notification_body">フォロー中のフィードで %1$d 件の新着一致</string>
+
+    <string name="widget_description">トップページの見出しをひと目で</string>
+    <string name="widget_masthead">GlassNews</string>
+    <string name="widget_updated_at">%1$s 更新</string>
+    <string name="widget_empty_title">トップの見出しはまだありません</string>
+    <string name="widget_empty_hint">GlassNews を開いて同期</string>
+    <string name="widget_heat_format">注目度 %1$d</string>
 </resources>

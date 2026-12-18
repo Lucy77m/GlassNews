@@ -154,4 +154,14 @@ public class MediaPlaybackStateCodecTest {
         assertFalse(MediaPlaybackStateCodec.isAllowedMediaAction("seekTo:oops"));
         assertFalse(MediaPlaybackStateCodec.isAllowedMediaAction("seek"));
     }
+
+    @Test
+    public void seekToUsesMillisecondsAndRejectsOversizedOrNonAsciiPayloads() {
+        assertEquals(86_400_000L, MediaPlaybackStateCodec.parseSeekToPositionMs("seekTo:999999999999"));
+        assertEquals(-1L, MediaPlaybackStateCodec.parseSeekToPositionMs("seekTo:+1000"));
+        assertEquals(-1L, MediaPlaybackStateCodec.parseSeekToPositionMs("seekTo:12.5"));
+        assertEquals(-1L, MediaPlaybackStateCodec.parseSeekToPositionMs("seekTo:1234567890123"));
+        assertFalse(MediaPlaybackStateCodec.isAllowedMediaAction("seekTo:-100"));
+        assertEquals("seekTo:6050", MediaPlaybackStateCodec.buildSeekToAction(6_050L));
+    }
 }

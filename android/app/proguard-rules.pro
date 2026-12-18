@@ -17,6 +17,21 @@
     @com.getcapacitor.PluginMethod <methods>;
 }
 -keep class com.glassnews.app.mobile.GlassNewsMediaService { *; }
+-keep class com.glassnews.app.mobile.GlassNewsBgSyncJobService { *; }
+-keep class com.glassnews.app.mobile.GlassNewsFrontPageWidgetProvider { *; }
+-keep class com.glassnews.app.mobile.GlassNewsBgSyncPlugin { *; }
+-keep class com.glassnews.app.mobile.GlassNewsLanTransferPlugin { *; }
+-keep class com.glassnews.app.mobile.GlassNewsWidgetPlugin { *; }
+-keep class com.glassnews.app.mobile.BackgroundSyncConfigCodec { *; }
+-keep class com.glassnews.app.mobile.BackgroundSyncConfigCodec$** { *; }
+-keep class com.glassnews.app.mobile.WidgetSnapshotCodec { *; }
+-keep class com.glassnews.app.mobile.WidgetSnapshotCodec$** { *; }
+-keep class com.glassnews.app.mobile.LanPinningVerifier { *; }
+-keep class com.glassnews.app.mobile.MediaPlaybackStateCodec { *; }
+-keep class com.glassnews.app.mobile.MediaPlaybackStateCodec$** { *; }
+-keep class com.glassnews.app.mobile.ShortcutActionParser { *; }
+-keep class com.glassnews.app.mobile.ShareUrlExtractor { *; }
+-keep class com.glassnews.app.mobile.VaultCryptoCodec { *; }
 
 # Preserve line numbers for readable release stack traces.
 -keepattributes SourceFile,LineNumberTable

@@ -6,6 +6,7 @@ import type { MobileShortcutActionId } from './native/app-shortcut-bridge'
 import { useMobileAudio } from './hooks/useMobileAudio'
 import { useMobileShortcuts } from './hooks/useMobileShortcuts'
 import { useMobileSharedTarget } from './hooks/useMobileSharedTarget'
+import { useMobileWidgetTopic } from './hooks/useMobileWidgetTopic'
 import { useMobileWorkspace } from './hooks/useMobileWorkspace'
 import { MobileAudioMiniBar } from './views/MobileAudioMiniBar'
 import { MobileAdaptiveShell } from './views/MobileAdaptiveShell'
@@ -137,6 +138,15 @@ export default function MobileApp() {
   }, [])
 
   useMobileShortcuts(handleShortcutAction)
+
+  const handleWidgetTopic = useCallback(
+    (topicId: string) => {
+      setActiveTab('hot')
+      setRouteStack([{ kind: 'topic', topicId }])
+    },
+    [],
+  )
+  useMobileWidgetTopic(handleWidgetTopic)
 
   const handleScrollTopOrReturn = () => {
     if (scrollReturnY !== null) {

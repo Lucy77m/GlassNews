@@ -124,13 +124,22 @@ describe('Mobile Stage A2: Sanitized Backup v4 Extension & Static Security Guard
   })
 
   it('enforces AndroidManifest, MainActivity plugin registration order, Capacitor security flags, and src/mobile guardrails', () => {
-    // 1. AndroidManifest.xml — Stage A3: strictly 4 permissions (media foreground service added)
+    // 1. AndroidManifest.xml — Stage A4 W4: strictly 6 permissions (bg sync + widget)
     const manifest = fs.readFileSync(path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
     const permissions = [...manifest.matchAll(/<uses-permission\b[^>]*>/g)]
       .map(([tag]) => tag)
       .filter((tag) => !tag.includes('tools:node="remove"'))
       .map((tag) => tag.match(/android:name="([^"]+)"/)?.[1])
-    for (const name of ['VIBRATE', 'USE_BIOMETRIC', 'USE_FINGERPRINT', 'DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION']) {
+    for (const name of [
+      'VIBRATE',
+      'USE_BIOMETRIC',
+      'USE_FINGERPRINT',
+      'DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+      'CAMERA',
+      'WAKE_LOCK',
+      'READ_EXTERNAL_STORAGE',
+      'REQUEST_INSTALL_PACKAGES',
+    ]) {
       expect(manifest).toContain(`.${name}" tools:node="remove"`)
     }
     expect(permissions.sort()).toEqual([
@@ -138,18 +147,25 @@ describe('Mobile Stage A2: Sanitized Backup v4 Extension & Static Security Guard
       'android.permission.FOREGROUND_SERVICE',
       'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
       'android.permission.INTERNET',
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.RECEIVE_BOOT_COMPLETED',
     ])
-    expect(manifest).not.toContain('POST_NOTIFICATIONS')
-    expect(manifest).not.toContain('WAKE_LOCK')
-    expect(manifest).not.toContain('RECEIVE_BOOT_COMPLETED')
+    expect(manifest).not.toContain('android.permission.CAMERA" />')
+    expect(manifest).not.toContain('android.permission.WAKE_LOCK" />')
     expect(manifest).toContain('android:allowBackup="false"')
     expect(manifest).toContain('android:usesCleartextTraffic="false"')
+    expect(manifest).toContain('android:enableOnBackInvokedCallback="true"')
     expect(manifest).toContain('android.intent.action.SEND')
     expect(manifest).toContain('android:mimeType="text/plain"')
     expect(manifest).toContain('android:foregroundServiceType="mediaPlayback"')
     expect(manifest).toContain('android.app.shortcuts')
+    expect(manifest).toContain('.GlassNewsBgSyncJobService')
+    expect(manifest).toContain('android.permission.BIND_JOB_SERVICE')
+    expect(manifest).toContain('.GlassNewsFrontPageWidgetProvider')
+    expect(manifest).toContain('android.appwidget.action.APPWIDGET_UPDATE')
+    expect(manifest).toContain('@xml/front_page_widget_info')
 
-    // 2. MainActivity.java: registerPlugin MUST happen before super.onCreate (5 plugins in A3)
+    // 2. MainActivity.java: registerPlugin MUST happen before super.onCreate (8 plugins in A4)
     const mainActivity = fs.readFileSync(
       path.join(ROOT, 'android/app/src/main/java/com/glassnews/app/mobile/MainActivity.java'),
       'utf8',
@@ -162,12 +178,17 @@ describe('Mobile Stage A2: Sanitized Backup v4 Extension & Static Security Guard
       'GlassNewsShareTargetPlugin',
       'GlassNewsMediaPlugin',
       'GlassNewsAppShortcutsPlugin',
+      'GlassNewsBgSyncPlugin',
+      'GlassNewsLanTransferPlugin',
+      'GlassNewsWidgetPlugin',
     ]) {
       const idx = mainActivity.indexOf(`registerPlugin(${plugin}.class)`)
       expect(idx).toBeGreaterThan(0)
       expect(idx).toBeLessThan(superIdx)
     }
     expect(mainActivity).toContain('onNewIntent')
+    expect(mainActivity).toContain('OnBackPressedCallback')
+    expect(mainActivity).toContain('setOnApplyWindowInsetsListener')
 
     // 3. capacitor.config.ts security baseline
     const capConfig = fs.readFileSync(path.join(ROOT, 'capacitor.config.ts'), 'utf8')

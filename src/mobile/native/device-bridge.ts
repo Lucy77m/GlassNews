@@ -190,19 +190,26 @@ export function registerMobileBackButton(
     return () => {}
   }
   let lastBackAt = 0
+  let lastHandledAt = 0
   let disposed = false
   let removeHandle: (() => Promise<void>) | null = null
 
-  void App.addListener('backButton', () => {
-    if (onBack()) return
+  const handleNativeBack = () => {
     const now = Date.now()
+    // MainActivity forwards back via the `backbutton` document event; guard against any
+    // duplicate Capacitor App listener delivery on the same gesture.
+    if (now - lastHandledAt < 120) return
+    lastHandledAt = now
+    if (onBack()) return
     if (now - lastBackAt < 2_000) {
       void App.exitApp()
       return
     }
     lastBackAt = now
     onExitHint?.()
-  }).then((handle) => {
+  }
+
+  void App.addListener('backButton', handleNativeBack).then((handle) => {
     if (disposed) {
       void handle.remove()
     } else {
@@ -210,10 +217,18 @@ export function registerMobileBackButton(
     }
   })
 
+  const onDocumentBack = () => handleNativeBack()
+  if (typeof document !== 'undefined') {
+    document.addEventListener('backbutton', onDocumentBack)
+  }
+
   return () => {
     disposed = true
     if (removeHandle) {
       void removeHandle()
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('backbutton', onDocumentBack)
     }
   }
 }
