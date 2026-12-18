@@ -1,7 +1,7 @@
 # GlassNews 当前开发状态（桌面 R25 / 移动 A5 合并态 · 严格零发布）
 
 - **当前阶段**：**Mobile Stage A5 W2 只读审查完成，W3 未开始**（快照 bd6c0ca）。覆盖 13 个视角：[缺陷账本](../docs/design/mobile-a5/audit-ledger.md) 汇总 4 P0 / 16 P1 / 19 P2 / 4 P3。W2 没改业务、没运行用例或设备；W1 实测见 [A5 验收](../docs/design/mobile-a5/acceptance.md)，设备与外部评分仍 NOT_RUN。
-- **W2 用户决定**：只批准 ACCESS_LOCAL_NETWORK 作为第七项，只限明确发起的 LAN 配对或私有 WebDAV 连接，不启动/后台弹权限、不绕系统限制，拒绝要如实提示。W2 未改清单；墓碑冲突策略 S15 仍需用户决定，其他 §4 条件不变。
+- **W2 用户决定**：只批准 ACCESS_LOCAL_NETWORK 作为第七项，只限明确发起的 LAN 配对或私有 WebDAV 连接，不启动/后台弹权限、不绕系统限制，拒绝要如实提示。W2 未改清单；用户也已批准 S15：仅有可证明的较晚主动重建可覆盖较旧墓碑，陈旧导入或顺序/意图未知仍按原保护处理，不改数据格式/schema。其余 §4 条件不变。
 - **输入**：`mobile` A4 收官 `513b2ce`，`main` 使用用户确认的 `c17fed5`，两端公共祖先 `dd19aa2`；保留原计划 `91f514f` 的独立本地备份。
 - **波次**：W0 基线与账本 → W1 合并及语义复核 → W2 缺陷账本 → W3 修复 → W4 四个设置页入口 → W5 模拟器与互通 → W6 双端完整验收与交接 → W7 合入本地 main。每波先落账，遇停止条件先问。
 - **打开这里接手**：[简报](../docs/design/mobile-a5/brief.md) · [交接](../docs/design/mobile-a5/spec-handoff.md) · [波次与门禁](../docs/design/mobile-a5/implementation-plan.md) · [验收台账](../docs/design/mobile-a5/acceptance.md)
