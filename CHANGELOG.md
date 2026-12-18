@@ -4,12 +4,21 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] · 0.1.1-dev (Stage R14–R23 · 暂不发布)
+## [Unreleased] · 0.1.1-dev (Stage R14–R24 · 暂不发布)
 
-> 开发态说明：`package.json` 版本为 `0.1.1`，仅在本地 `main` 开发与验收，**不推送远端、不创建标签、不发布 Release**，无正式发布日期。SQLite 纯增量升级至 schema **v22**（旧 v13–v21 幂等迁移），工作台备份保持 **v4**（兼容 v1–v4，可选 `data.r23`），`src/mobile/` 冻结；公开 `v0.1.0` 资产仍只含 Windows x64。
+> 开发态说明：`package.json` 版本为 `0.1.1`，仅在本地 `main` 开发与验收，**不推送远端、不创建标签、不发布 Release**，无正式发布日期。SQLite 纯增量升级至 schema **v23**（旧 v13–v22 幂等迁移），工作台备份保持 **v4**（兼容 v1–v4，可选 `data.r23`；绝不导出稳定性事件/健康采样/阅读历史/评论缓存/向量缓存/离线正文/Cookie/密钥），`src/mobile/` 与 `src/components/liquid-glass/` 冻结；公开 `v0.1.0` 资产仍只含 Windows x64。
 
 ### Added
 
+- **R24 · 稳态自愈与数据健康（SQLite v23，Backup v4，仍严格零发布）**：
+  - **崩溃自愈与安全模式**：监听渲染/子进程崩溃与无响应、精读原貌视图崩溃并记 `stability_events`；自动重载并恢复上次视图（≤3 秒）；5 分钟内 ≥3 次崩溃进入「安全模式」（只关停同步/听读/网页监测/外部评论等重负载能力，不删除任何数据，顶部常驻可关闭横幅与正常重启入口）；异常退出哨兵文件提示并支持一键脱敏诊断包；视图级 `ErrorBoundary` 含重试/复制诊断/回到实时热点。
+  - **迁移与完整性保护**：升级 SQLite v23 前自动 `VACUUM INTO` 快照（滚动保留 2 份、可确认回退）；启动 `PRAGMA quick_check` 失败时列出最近自动备份，经用户确认并先留当前库副本后恢复，绝不静默覆盖；无备份则只读打开并引导导出。
+  - **数据健康与留存**：新增 `stability_events`（≤500）与 `health_snapshots`（≤400，设备本地诊断数据，不进 Backup v4/MCP 输出）；设置 → 高级与诊断 →「本地数据占用与维护」展示 DB/WAL 体积、表行数、内联 SVG 趋势与最近事件；留存预览默认只建议，`maintenance.autoRetention` 默认关闭，永远保护选题单/收藏/批注/实体纠偏/离线快照/本地导入文档；`powerMonitor` 睡眠/唤醒错峰补刷与网络切换；I/O 异常（磁盘满/只读/DB 锁）暂停缓存写入并优先保护用户资产；采集器遵守 `Retry-After` + 指数退避 + 抖动 + 同域限流，失败展示缓存并标「限流中」，429/4xx/5xx 绝不切换直连/代理通路。
+  - **备份恢复演练**：Backup v1–v4 与 `data.r16`…`data.r23` 逐表行哈希往返；v13–v22 → v23 升级行保真；ENOSPC 迁移失败注入可回退；R21 本地同步与 R23 自动备份生产调度在 v23 回归。
+  - **跨语同题聚合（Zero-AI、离线）**：新增静态双语实体词典（3328 条、≈298 KiB，Wikidata CC0 + 项目实体抽取，运行时零网络/零外发标题）与 `clustering-xlingual.ts`；仅中英跨语标题组合进入新特征分支，`zh-zh`/`en-en` 路径逐比特不变；数字/型号/年份冲突强否决；独立 R24 跨语调优集与冻结 600 对零重叠并附校验脚本；冻结集只读、97%/90% 阈值不放宽，未达指标如实记 `WARN_NOT_MET`。
+  - **无障碍与键盘**：零新增依赖自研 a11y 检查器（不引入 MPL-2.0 axe-core，含正反例自测）；`e2e/r24-accessibility.spec.ts` 5 纸面 × 双尺寸及关键浮层实测 critical/serious = 0；全局焦点环 token、弹窗焦点陷阱/还原、`appearance.motion`（system/reduce/full）、`forced-colors` 系统色、`appearance.uiScale` 90–130%（按窗口宽度动态钳制）与 `Ctrl+=`/`Ctrl+-`/`Ctrl+0` 缩放；四语 `r24.ts` 与静态漏译 0。
+  - **依赖、许可证与 CI**：`pnpm audit --prod` 0 漏洞；补丁级处置 `semver`→7.8.6、`ejs`→3.1.10（dev 打包工具链余项需大版本跳跃，如实记 `WARN_NOT_MET`）；许可证扫描 unknown=0 / GPL·AGPL=0；CI 追加 `verify:r23`/`verify:r24`/i18n/行数/冻结哈希/跨语零重叠与独立 a11y job（仅配置、未推送）；React Doctor 最终实测 86/100（0 errors / 0 security / 0 a11y，因冻结 `liquid-glass/` 内 2 条 P2 封顶，低于 ≥88 目标记 `WARN_NOT_MET`）。
+  - **文档瘦身**：`AGENTS.md` 的 R14–R23 红线重组为索引表，原句逐字下沉至 `docs/redlines/r14..r23.md`，附 `docs/redlines/COVERAGE.md` 与 `scripts/check-redline-coverage.mjs` 守恒校验；全仓 Markdown 相对链接死链检查 `scripts/check-markdown-links.mjs`；README 中英文同步 R24 与「安装→首次启动→主要功能」快速上手。
 - **R23 · 体验收口与闭环打通（体验收口 × 闭环打通 × 工程拆弹，SQLite v22，仍严格零发布）**：
   - **发现性收口**：设置中心跨 8 分节实时搜索（四语同义词、切分节并高亮）+「仅看已修改项」；`SourcesSection` 13 面板整合为 4 组可折叠手风琴；`Ctrl+K` 确定性高级检索语法（`platform:` / `domain:` / `tag:` / `unread:true` / `since:24h|7d|30d` / `has:comment` / `entity:`）与 `saved_searches` 保存/置顶/一键调用；零阻塞、无玻璃的「场景快配条」（切「全球科技与 AI」须显式确认，绝不静默改网络模式）；全面翻新 `?` 帮助与快捷键速查表。
   - **外部闭环**：`glassnews://` 深度链接（只读路由 + `clip` / `article` 严格公网 SSRF，`clip` 绝不静默写库/抓网，便携版禁写注册表）、零安装浏览器剪藏书签；`QuickCaptureModal` Zero-AI 主动作重构（立即干净精读 / 存入稍后读 / 加入选题单，修复硬建域名同名 Dossier 缺陷）；主进程安全导入本地 `.md/.html/.txt`（≤5 MB，剥脚本、零 `dangerouslySetInnerHTML`）；Obsidian/思源/大报 HTML/Webhook 导出可选附带 `glassnews://` 回跳链，公众号安全 HTML 仍严守 0 个 `<a>`。

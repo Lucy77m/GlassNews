@@ -58,6 +58,13 @@ GlassNews 的脑回路很简单：**看新闻这件事，零 AI 就该能跑得�
 > 
 > 将输出与 `SHA256SUMS.txt` 中对应行比对；应用内更新同样走 GitHub Releases + `latest.yml` 的 SHA-512 校验。
 
+### 🧭 三步快速上手（安装 → 首次启动 → 主要功能）
+
+1. **安装或启动**：日常使用下载上方 `0.1.0` 正式版（当前唯一已发布版本）；想体验 `0.1.1` 开发态（含 R14–R24）请按[开发者源码跑起](#dev)执行 `pnpm install --frozen-lockfile && pnpm dev`。`0.1.1` 仅在本地 main 开发验证，**暂不发布**。
+2. **首次启动**：双击打开即可，无需注册、登录或填写 API Key。默认「纯国内直连」自动拉取公开热榜并落盘本地 SQLite；需要海外公开源时在设置或底栏显式切换「全球全源」，11 套专业源包默认全部关闭。首次冷启动没有阻塞式弹窗。
+3. **主要功能**：左侧 `4+1` 导航（实时热点 / 平台与频道 / GitHub 开源 / 关注与收藏 / 可选 AI 研判台）；点击任意要闻进入 65/35 精读，`Ctrl+K` 全库检索，`?` 打开快捷键帮助，`Ctrl+,` 打开设置。AI 研判、趋势推演与 AI 精译只在主动触发时调用已配置模型，不配 Key 不影响看新闻。
+4. **数据与恢复**：设置 → 高级与诊断 →「本地数据占用与维护」查看 DB/WAL 体积、健康趋势、稳定性事件与可回收留存预览（默认只建议、不自动删除）；工作台备份为单文件 **v4**，升级 SQLite 前自动保留可回退快照。
+
 * * *
 
 ## 📸 实机颜值（1440×900 真实窗口）
@@ -75,19 +82,30 @@ GlassNews 的脑回路很简单：**看新闻这件事，零 AI 就该能跑得�
 | **① 实时热点** *(默认首页)* | 每天打开的第一屏 | 零 AI 同题聚合、自适应多源对照、8 档分类（含独立「AI 圈」跨板块聚合与独立体育）、一键真刷新、柔和骨架屏与离线诚实空态、关键词屏蔽 / 关心词置顶 |
 | **② 平台与频道** | 把频道摆成报摊 | 报摊总览卡片墙 ↔ 单源列表 + 65% 内置干净正文阅读器；三层阅读：受控正文块 → 富媒体卡片与热搜关联全文 → 受控单实例原貌网页模式（`persist:reader-web` 独立沙箱） |
 | **③ GitHub 开源** | 开发者专属摸鱼区 | 零登录、零 Key 的 Trending 榜单、仓库搜索、README 精读、Releases 与本地 Star 快照追踪 |
-| **④ 关注与收藏** | 你的私人剪报本 | 关注生命周期与变化日志、今日晨报、三色高亮批注、离线快照、本地笔记库直写、`Ctrl+K` FTS5 全库检索、`J/K/O/S` 键盘刷流、独立快捕窗 `Ctrl/Cmd+Shift+G`、2×/3× 海报与 Markdown 导出、单文件工作台备份 **v4** |
+| **④ 关注与收藏** | 你的私人剪报本 | 关注生命周期与变化日志、今日晨报、高亮批注与 4 类分类、离线快照、本地笔记库直写、`Ctrl+K` FTS5 全库检索、`J/K/O/S` 键盘刷流、独立快捕窗 `Ctrl/Cmd+Shift+G`、2×/3× 海报与 Markdown 导出、单文件工作台备份 **v4**、实体 30 天档案与选题单 |
 | **⑤ AI 研判台** *(按需可选)* | 想深挖时再叫醒它 | 多方研判（5 视角带 `[S#]` 可点原帖引用）、趋势推演 Swarm（3 档深度、真实 Token 预算与中止、反事实分叉、模拟群体访谈）、预测复盘 45° 校准曲线；所有模拟内容永久标注「模拟推演 · 非真实发言」 |
 
 **几条一直守着的规矩：**
 
 -   **Zero-AI First**：不填任何 API Key、不手动贴一条 RSS，开箱即可完成拉取、聚合、分类、阅读、免费直译与搜索。
--   **双网络模式**：默认「纯国内直连」稳定可用；想叠加海外公开源时显式切换到「全球全源」，自动点亮中外温差 / 双语对照。常规目录有 89 个来源，加上可选包后探针共 103 项。来源经实网只读探针锁表。
+-   **双网络模式**：默认「纯国内直连」稳定可用（27 个默认源）；想叠加海外公开源时显式切换到「全球全源」（56 个默认源），自动点亮中外温差 / 双语对照。另有 11 套默认全部关闭的可选专业源包与 99 条精选报刊目录；当前实网只读探针 243/244（唯一失败为非默认目录源解析为空，未伪造通过）。
 -   **亮色现代编辑大报**：4 套亮色矿石纸面 + 第 5 套可选出版级夜间纸面「暖炭黑墨」（`charcoal-ink`，默认关闭，可跟随系统深浅色）、`220 / 56px` 折叠侧栏、`44px` 无边框融合顶栏、全站统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 只做焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0。
--   **100% 本地优先**：Electron 主进程单栈（TypeScript + `node:sqlite` WAL + Electron `net.fetch`），零 Python / uv 运行时依赖，零遥测，零官方云端账号；API Key 仅通过系统 `safeStorage` 加密存本机。
+-   **100% 本地优先与稳态自愈**：Electron 主进程单栈（TypeScript + `node:sqlite` WAL + Electron `net.fetch`），零 Python / uv 运行时依赖，零遥测，零官方云端账号；API Key 仅通过系统 `safeStorage` 加密存本机。SQLite v23 支持迁移前快照、崩溃自动恢复与安全模式、异常退出哨兵、完整性检查、限流退避与留存预览；界面支持键盘焦点环、减少动态效果、高对比与 90–130% 缩放。
 
 * * *
 
-### Stage R16–R23（`0.1.1` 开发态，暂不发布）新增
+### Stage R24（`0.1.1` 开发态，暂不发布）新增
+
+> 当前开发基线：SQLite 纯增量升级至 **schema v23**（旧 v13–v22 幂等迁移），工作台备份保持 **v4**（绝不导出 `reading_history` / `external_comment_cache` / `text_embeddings_cache` / `stability_events` / `health_snapshots` / 离线正文 / Cookie / 密钥），**51 MCP Tools / 9 Resources / 7 Prompts**（本阶段不新增工具），React Doctor **86/100**（0 errors / 0 security / 0 a11y；因严禁改动的 `liquid-glass/` 内 2 条 P2 结构性封顶，未达 ≥88 目标，如实记为 `WARN_NOT_MET`）。
+
+-   **稳态自愈与数据健康（SQLite v23）**：新增 `stability_events` 与 `health_snapshots`（滚动上限 500 / 400，不进备份与 MCP 输出）；崩溃自动重载并恢复视图（≤3 秒），5 分钟内 ≥3 次崩溃进入「安全模式」（只关停高负载功能、不删数据，顶部常驻横幅可恢复）；异常退出哨兵与一键脱敏诊断包；启动 `PRAGMA quick_check` 失败时经用户确认从最近自动备份恢复并先留当前库副本；迁移前自动快照滚动保留 2 份、可确认回退；视图级 ErrorBoundary；睡眠唤醒错峰补刷与网络切换；磁盘满/只读/DB 锁等 I/O 异常诚实降级；采集器遵守 `Retry-After` + 指数退避 + 抖动 + 同域限流，429/4xx/5xx 绝不切换直连/代理通路；设置 →「本地数据占用与维护」提供健康面板、体检快照趋势（内联 SVG）与留存预览（默认只建议，自动留存默认关闭）。
+-   **备份恢复演练**：Backup v1–v4 与 `data.r16`…`data.r23` 逐表行哈希往返；v13–v22 → v23 升级行保真；迁移失败注入可回退；R21 本地同步与 R23 自动备份在 v23 回归。
+-   **跨语同题聚合（Zero-AI、离线）**：3328 条静态双语实体词典（Wikidata CC0 + 项目实体抽取，运行时零网络、零外发标题、不调模型）；仅中英跨语标题组合进入新特征分支，`zh-zh` / `en-en` 路径保持不变；数字/型号/年份冲突强否决；独立 R24 跨语调优集与冻结 600 对零重叠，冻结集只读、97%/90% 阈值不放宽；未达指标如实记账 `WARN_NOT_MET`。
+-   **无障碍与键盘**：零新增依赖自研 a11y 检查器（不引入 MPL-2.0 的 axe-core）；5 纸面 × 双尺寸与关键浮层实测 critical/serious = 0；实际焦点环 token、弹窗焦点陷阱与还原、`appearance.motion`（跟随系统 / 减少 / 完整）、`forced-colors` 高对比系统色、`appearance.uiScale` 90–130%（按窗口宽度动态钳制）与 `Ctrl+=` / `Ctrl+-` / `Ctrl+0`。
+-   **依赖、许可证与工程门禁**：生产依赖审计 0 漏洞（全量 dev 打包工具链余项需大版本跳跃，如实记 `WARN_NOT_MET`）；许可证扫描 unknown=0、GPL/AGPL=0；CI 追加 R23/R24、i18n、行数、冻结哈希、零重叠与独立 a11y job（仅配置、未推送）；R14–R23 红线原句逐字下沉至 `docs/redlines/` 并配自动守恒校验；首包维持 ≤1.8 MB，核心行数门禁不退化。
+-   **如实记账边界**：React Doctor 86 < 88 记 `WARN_NOT_MET`；跨语聚类质量按 `pnpm verify:r24:quality` 实测如实记账；真实设备睡眠/物理断网/磁盘写满、R17 真人任务、Linux/macOS 实机与签名等未实测项继续记 `NOT_RUN`。详见 [R24 验收记录](docs/design/r24/acceptance.md)。
+
+### Stage R16–R23（`0.1.1` 开发态，暂不发布）历史新增
 
 > 2026-12-18 基线：SQLite 纯增量升级至 **schema v22**（旧 v13–v21 幂等迁移），工作台备份保持 **v4**（可选 `data.r23`），**51 MCP Tools / 9 Resources / 7 Prompts**，**244 源实网探针**（纯国内默认 27 / 全球默认 56，11 套默认关闭专业源包 + 99 条精选报刊目录），12 路公开只读评论，React Doctor 实测 82/100（0 errors / 0 security / 0 a11y，低于 R23 目标 ≥92，如实记为待跟进）。
 
@@ -98,7 +116,7 @@ GlassNews 的脑回路很简单：**看新闻这件事，零 AI 就该能跑得�
 -   **R20 · 精读舱 · 听读 · 副驾驶 · 第三数据源**：多标签精读舱（≤6）、65/35 可拖拽/双击复位/折叠分栏、系统语音听读与队列连播、Zero-AI 本地证据副驾驶（`[S1]..[Sn]` 可回溯引用）、覆盖盲点条、Spotlight 关心词轻标、原生 `Ctrl+F`、声明式无脚本网页监测源与零 Key 主题搜索源（SQLite v19）。
 -   **R21 · 生态互联 · Local-First 同步 · 出版自动化**：FreshRSS / Miniflux / OPML 2.0 双向同步、本地文件夹与 WebDAV 跨设备同步（字段级 LWW + 墓碑 + 可选 AES-256-GCM）、24h 调度周报与大报 HTML/PDF/SMTP 导出、播客附件与阅读统计、聚类双轨如实门禁（SQLite v20）。
 -   **R22 · 全站回顶 · 双轨源包 · 合规外部热议**：全站统一 `ScrollToTopButton`（撤销胶囊 + 进度环）与键盘速览流、`cn-direct`/`global` 双轨源包扩容至 11 套 + 99 条精选报刊目录、12 路公开只读外部真实评论（登录墙诚实降级、逐跳 SSRF 护栏、XSS 净化、TTL 缓存）（SQLite v21）。
--   **R23 · 体验收口与闭环打通（本轮）**：设置中心跨 8 分节实时搜索 + 信源手风琴折叠、`Ctrl+K` 确定性高级检索语法（`platform:`/`domain:`/`tag:`/`unread:`/`since:`/`has:comment`/`entity:`）与已保存搜索、零阻塞「场景快配条」、`?` 帮助速查表；`glassnews://` 深度链接（严格公网 SSRF，`clip` 绝不静默写库/抓网，便携版禁写注册表）与零安装浏览器剪藏；`QuickCaptureModal` Zero-AI 主动作重构（干净精读 / 稍后读 / 选题单）+ 本地 `.md/.html/.txt` 主进程安全导入；最近阅读历史、播客/听读队列与睡眠定时、单篇纯净 Markdown/HTML/PDF 导出、4 类批注分类导出；实体 30 天全景档案、人工合并/拆分可撤销纠偏（`recluster` 保真）；评论区排序/关键词过滤/只看高赞；定时滚动自动备份与脱敏诊断包；首包拆包至 ≈1.26 MB（SQLite v22）。
+-   **R23 · 体验收口与闭环打通**：设置中心跨 8 分节实时搜索 + 信源手风琴折叠、`Ctrl+K` 确定性高级检索语法（`platform:`/`domain:`/`tag:`/`unread:`/`since:`/`has:comment`/`entity:`）与已保存搜索、零阻塞「场景快配条」、`?` 帮助速查表；`glassnews://` 深度链接（严格公网 SSRF，`clip` 绝不静默写库/抓网，便携版禁写注册表）与零安装浏览器剪藏；`QuickCaptureModal` Zero-AI 主动作重构（干净精读 / 稍后读 / 选题单）+ 本地 `.md/.html/.txt` 主进程安全导入；最近阅读历史、播客/听读队列与睡眠定时、单篇纯净 Markdown/HTML/PDF 导出、4 类批注分类导出；实体 30 天全景档案、人工合并/拆分可撤销纠偏（`recluster` 保真）；评论区排序/关键词过滤/只看高赞；定时滚动自动备份与脱敏诊断包；首包拆包至 ≈1.26 MB（SQLite v22）。
 
 ### Stage R15（`0.1.1` 开发态完整版，暂不发布）新增
 
@@ -135,7 +153,7 @@ flowchart LR
         NET["双网络模式<br/>纯国内直连 ↔ 全球全源"] --> ADP["公开源适配器<br/>单源隔离 · 冷却 · 健康遥测"]
         ADP --> CLU["零 AI 同题聚合<br/>8 档分类 · 关键词过滤"]
         ADP --> RDR["三层阅读<br/>Readability + linkedom + 沙箱 WebContentsView"]
-        CLU --> DB[("SQLite WAL · schema v22<br/>FTS5 全库检索")]
+        CLU --> DB[("SQLite WAL · schema v23<br/>FTS5 全库检索")]
         RDR --> DB
         AI["按需 BYOK / Ollama<br/>safeStorage 加密"] --> DB
     end
@@ -166,7 +184,7 @@ pnpm dev
 
 ```
 
-**完整 17 条构建 / 验收脚本（点开）**  
+**常用构建 / 验收脚本（点开）**  
 
 | 命令 | 作用 |
 | --- | --- |
@@ -187,6 +205,10 @@ pnpm dev
 | `pnpm package:skill` | 打包 `release/glassnews-skill-<version>.zip` |
 | `pnpm package:linux` | 构建 Linux x64 AppImage + deb（需 Linux 环境，非发布） |
 | `pnpm package:mac` | 构建 macOS dmg（需 macOS 环境，非发布；arm64/x64 配置） |
+| `pnpm verify:r24` / `verify:r24:quality` / `verify:r24:manual` | R24 稳定性/备份/跨语/a11y 单元与质量审计、顺序实窗回填 |
+| `pnpm benchmark:r24` | R24 性能/长跑基准（含既有 24 项预算回归） |
+| `node scripts/check-redline-coverage.mjs` | R14–R23 红线逐句守恒校验 |
+| `node scripts/check-markdown-links.mjs` | 全仓 Markdown 相对链接死链检查 |
 
 > \[!IMPORTANT\]  
 > 真实 Electron 窗口验收脚本必须**顺序执行**，不要并发开窗抢焦点；若终端继承了 `ELECTRON_RUN_AS_NODE=1`，跑 `pnpm verify:r7` 前请清除该环境变量；`scripts/verify-r11-portable.ps1` 请通过 `pwsh.exe -NoProfile -File` 运行。验收产物落在本地忽略目录 `artifacts/`，发布包输出在 `release/`。
@@ -232,12 +254,15 @@ GitHub 上已发布的 `v0.1.0` 正式资产仍只含 Windows x64。Linux x64 �
 -   [docs/DESIGN.md](docs/DESIGN.md) — 项目总设计与协议台账
 -   [docs/product-spec.md](docs/product-spec.md) — `4+1` 视图交互与功能边界
 -   [docs/ui-design-system.md](docs/ui-design-system.md) — 亮色编辑大报视觉规范与 `liquid-glass` 护栏
--   [docs/system-architecture.md](docs/system-architecture.md) — Electron 单栈、SQLite v22 契约与可选 BYOK 路由
+-   [docs/system-architecture.md](docs/system-architecture.md) — Electron 单栈、SQLite v23 契约与可选 BYOK 路由
 -   [docs/upstream-ecosystem.md](docs/upstream-ecosystem.md) — 上游开源清单与 MIT 协议防火墙
 -   [docs/roadmap.md](docs/roadmap.md) — 演进路线与门禁
 -   [docs/realtime-news-reset-plan.md](docs/realtime-news-reset-plan.md) — R1–R5 原始施工蓝图（历史参考）
 -   [docs/adr/r11-backup.md](docs/adr/r11-backup.md) — 工作台备份 v4 设计决策
 -   [docs/adr/r11-identity.md](docs/adr/r11-identity.md) — 主题身份与关联决策
+-   [docs/design/r24/acceptance.md](docs/design/r24/acceptance.md) — R24 验收记录与如实账本
+-   [docs/adr/r24-stability-and-recovery.md](docs/adr/r24-stability-and-recovery.md) · [docs/adr/r24-xlingual-clustering.md](docs/adr/r24-xlingual-clustering.md) · [docs/adr/r24-a11y-and-motion.md](docs/adr/r24-a11y-and-motion.md) — R24 决策记录
+-   [docs/redlines/COVERAGE.md](docs/redlines/COVERAGE.md) — R14–R23 红线逐句归档与覆盖对照
 -   [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [THIRD\_PARTY\_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 **《信息 Is All You Need》** — 先把新闻好好读完，再决定要不要叫 AI。
