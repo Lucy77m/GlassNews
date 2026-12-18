@@ -4,7 +4,7 @@ const MOBILE_DEV_ORIGIN = ['http:', '', '127.0.0.1:5174'].join('/')
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['mobile-a1.spec.ts', 'mobile-a2.spec.ts'],
+  testMatch: ['mobile-a1.spec.ts', 'mobile-a2.spec.ts', 'mobile-a3.spec.ts'],
   timeout: 40_000,
   outputDir: 'artifacts/playwright-mobile',
   workers: 1,
