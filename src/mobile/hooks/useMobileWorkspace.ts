@@ -5,15 +5,33 @@ import {
   subscribeMobileSystemDark,
 } from '@/mobile/bootstrap-platform'
 import {
+  createMobileHighlight,
+  deleteMobileHighlight,
   markItemRead,
+  markMobileSourcesReadByScope,
+  recordAutoRefreshTimestamp,
+  runMobileOfflinePack,
+  shouldAutoRefreshOnLaunch,
   syncMobileAll,
   toggleBookmark,
   toggleOfflinePin,
   toggleTopicPin,
   toggleTopicTracking,
   unmarkItemRead,
+  updateMobileHighlight,
+  type CreateMobileHighlightInput,
   type MobileSyncProgress,
+  type OfflinePackProgress,
+  type ReadMobileArticleInput,
+  type UpdateMobileHighlightInput,
 } from '@/mobile/engine'
+import {
+  getMobileNetworkStatus,
+  hideMobileSplashScreen,
+  subscribeMobileNetwork,
+  triggerMobileHaptic,
+  type MobileNetworkInfo,
+} from '@/mobile/native/device-bridge'
 import {
   createMobileRepository,
   DEFAULT_MOBILE_SETTINGS,
@@ -21,6 +39,8 @@ import {
   type MobileArticleCacheRow,
   type MobileBookmarkRow,
   type MobileFeedRow,
+  type MobileHighlightRow,
+  type MobileLocalSyncRunRow,
   type MobileReadItemRow,
   type MobileRepository,
   type MobileSettings,
@@ -32,7 +52,10 @@ import {
 
 export function useMobileWorkspace() {
   const repoRef = useRef<MobileRepository | null>(null)
+  const [repoInstance, setRepoInstance] = useState<MobileRepository | null>(null)
   const syncingRef = useRef(false)
+  const autoRefreshCheckedRef = useRef(false)
+
   const [driverName, setDriverName] = useState('loading')
   const [settings, setSettings] = useState<MobileSettings>(DEFAULT_MOBILE_SETTINGS)
   const [topics, setTopics] = useState<MobileTopicRow[]>([])
@@ -44,9 +67,18 @@ export function useMobileWorkspace() {
   const [trackings, setTrackings] = useState<MobileTopicTrackingRow[]>([])
   const [articles, setArticles] = useState<MobileArticleCacheRow[]>([])
   const [readItems, setReadItems] = useState<MobileReadItemRow[]>([])
+  const [highlights, setHighlights] = useState<MobileHighlightRow[]>([])
+  const [syncRuns, setSyncRuns] = useState<MobileLocalSyncRunRow[]>([])
   const [syncing, setSyncing] = useState(false)
   const [syncProgress, setSyncProgress] = useState<MobileSyncProgress | null>(null)
+  const [offlinePackProgress, setOfflinePackProgress] = useState<OfflinePackProgress | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [networkInfo, setNetworkInfo] = useState<MobileNetworkInfo>(() => ({
+    connected: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+    connectionType: typeof navigator === 'undefined' || navigator.onLine !== false ? 'wifi' : 'none',
+    isWifi: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+    isCellular: false,
+  }))
 
   const t = useCallback(
     (key: I18nKey, vars?: TranslateVars) => translate(settings.locale, key, vars),
@@ -67,6 +99,8 @@ export function useMobileWorkspace() {
       loadedTrackings,
       loadedArticles,
       loadedReads,
+      loadedHighlights,
+      loadedRuns,
     ] = await Promise.all([
       repo.getSettings(),
       repo.listTopics(),
@@ -78,6 +112,8 @@ export function useMobileWorkspace() {
       repo.listTopicTrackings(),
       repo.listArticleCache(),
       repo.listReadItems(),
+      repo.listHighlights(),
+      repo.listLocalSyncRuns(10),
     ])
     setSettings(loadedSettings)
     setTopics(loadedTopics)
@@ -89,6 +125,8 @@ export function useMobileWorkspace() {
     setTrackings(loadedTrackings)
     setArticles(loadedArticles)
     setReadItems(loadedReads)
+    setHighlights(loadedHighlights)
+    setSyncRuns(loadedRuns)
     applyMobileAppearanceToDocument(loadedSettings)
   }, [])
 
@@ -98,11 +136,75 @@ export function useMobileWorkspace() {
 
   useEffect(() => {
     let active = true
+    void getMobileNetworkStatus().then((info) => {
+      if (active) setNetworkInfo(info)
+    })
+    const unsubNet = subscribeMobileNetwork((info) => {
+      if (active) setNetworkInfo(info)
+    })
+    return () => {
+      active = false
+      unsubNet()
+    }
+  }, [])
+
+  const handleRefresh = useCallback(
+    async (silent = false) => {
+      const repo = repoRef.current
+      if (!repo || syncingRef.current) return
+      syncingRef.current = true
+      setSyncing(true)
+      setSyncProgress({ completed: 0, total: 1, currentLabel: '' })
+      try {
+        const result = await syncMobileAll(repo, { onProgress: (p) => setSyncProgress(p) })
+        await recordAutoRefreshTimestamp(repo)
+        await loadSnapshot(repo)
+        if (!silent) {
+          void triggerMobileHaptic('success', settings.hapticsEnabled)
+          if (result.failedTasks > 0 && result.succeededTasks === 0) {
+            showToast(t('mobile.sync.partialError', { failed: result.failedTasks }))
+          } else {
+            showToast(
+              t('mobile.sync.syncedSummary', {
+                sources: result.sourceCount,
+                topics: result.topicCount,
+              }),
+            )
+          }
+        }
+      } catch {
+        if (!silent) {
+          showToast(t('mobile.sync.partialError', { failed: 1 }))
+        }
+      } finally {
+        syncingRef.current = false
+        setSyncing(false)
+        setSyncProgress(null)
+      }
+    },
+    [loadSnapshot, settings.hapticsEnabled, showToast, t],
+  )
+
+  const refreshRef = useRef(handleRefresh)
+  refreshRef.current = handleRefresh
+
+  useEffect(() => {
+    let active = true
     void createMobileRepository().then(async (repo) => {
       if (!active) return
       repoRef.current = repo
+      setRepoInstance(repo)
       setDriverName(repo.driverName)
       await loadSnapshot(repo)
+      void hideMobileSplashScreen()
+
+      if (!autoRefreshCheckedRef.current) {
+        autoRefreshCheckedRef.current = true
+        const gate = await shouldAutoRefreshOnLaunch(repo)
+        if (active && gate.shouldRefresh) {
+          void refreshRef.current(true)
+        }
+      }
     })
     return () => {
       active = false
@@ -127,40 +229,13 @@ export function useMobileWorkspace() {
     applyMobileAppearanceToDocument(next)
   }, [])
 
-  const handleRefresh = useCallback(async () => {
-    const repo = repoRef.current
-    if (!repo || syncingRef.current) return
-    syncingRef.current = true
-    setSyncing(true)
-    setSyncProgress({ completed: 0, total: 1, currentLabel: '' })
-    try {
-      const result = await syncMobileAll(repo, { onProgress: (p) => setSyncProgress(p) })
-      await loadSnapshot(repo)
-      if (result.failedTasks > 0 && result.succeededTasks === 0) {
-        showToast(t('mobile.sync.partialError', { failed: result.failedTasks }))
-      } else {
-        showToast(
-          t('mobile.sync.syncedSummary', {
-            sources: result.sourceCount,
-            topics: result.topicCount,
-          }),
-        )
-      }
-    } catch {
-      showToast(t('mobile.sync.partialError', { failed: 1 }))
-    } finally {
-      syncingRef.current = false
-      setSyncing(false)
-      setSyncProgress(null)
-    }
-  }, [loadSnapshot, showToast, t])
-
   const readKeys = useMemo(() => new Set(readItems.map((r) => r.item_key)), [readItems])
 
   const actions = useMemo(
     () => ({
       toggleSourceBookmark: async (src: MobileSourceRow, topicId?: string | null) => {
         if (!repoRef.current) return
+        void triggerMobileHaptic('light', settings.hapticsEnabled)
         await toggleBookmark(repoRef.current, {
           itemKey: src.normalized_url,
           url: src.url,
@@ -183,6 +258,7 @@ export function useMobileWorkspace() {
       },
       toggleTracking: async (topic: MobileTopicRow) => {
         if (!repoRef.current) return
+        void triggerMobileHaptic('light', settings.hapticsEnabled)
         await toggleTopicTracking(repoRef.current, topic.id, topic.headline)
         await reloadSnapshot()
       },
@@ -212,6 +288,12 @@ export function useMobileWorkspace() {
         await Promise.all(items.map((item) => markItemRead(repo, item.normalized_url)))
         await reloadSnapshot()
       },
+      markReadByScope: async (scope: 'older-24h' | 'all') => {
+        if (!repoRef.current) return
+        const count = await markMobileSourcesReadByScope(repoRef.current, scope)
+        await reloadSnapshot()
+        showToast(t('mobile.a2.hot.markedCount', { count }))
+      },
       upsertFeed: async (feed: MobileFeedRow) => {
         if (!repoRef.current) return
         await repoRef.current.upsertFeed(feed)
@@ -229,12 +311,59 @@ export function useMobileWorkspace() {
         })
         await reloadSnapshot()
       },
+      createHighlight: async (input: CreateMobileHighlightInput) => {
+        if (!repoRef.current) return null
+        const row = await createMobileHighlight(repoRef.current, input)
+        void triggerMobileHaptic('light', settings.hapticsEnabled)
+        await reloadSnapshot()
+        return row
+      },
+      updateHighlight: async (id: string, patch: UpdateMobileHighlightInput) => {
+        if (!repoRef.current) return null
+        const row = await updateMobileHighlight(repoRef.current, id, patch)
+        await reloadSnapshot()
+        return row
+      },
+      deleteHighlight: async (id: string) => {
+        if (!repoRef.current) return false
+        const removed = await deleteMobileHighlight(repoRef.current, id)
+        await reloadSnapshot()
+        return removed
+      },
+      runOfflinePack: async (items: ReadMobileArticleInput[]) => {
+        if (!repoRef.current || offlinePackProgress) return
+        if (items.length === 0) return
+        setOfflinePackProgress({
+          completed: 0,
+          total: items.length,
+          cached: 0,
+          skippedCached: 0,
+          loginWall: 0,
+          failed: 0,
+          currentTitle: items[0]?.title ?? '',
+        })
+        try {
+          const res = await runMobileOfflinePack(repoRef.current, items, {
+            onProgress: (p) => setOfflinePackProgress(p),
+          })
+          await reloadSnapshot()
+          void triggerMobileHaptic('success', settings.hapticsEnabled)
+          showToast(
+            t('mobile.a2.hot.offlinePackDone', {
+              cached: res.cached,
+              skipped: res.skippedCached,
+            }),
+          )
+        } finally {
+          setOfflinePackProgress(null)
+        }
+      },
     }),
-    [reloadSnapshot],
+    [offlinePackProgress, reloadSnapshot, settings.hapticsEnabled, showToast, t],
   )
 
   return {
-    repo: repoRef.current,
+    repo: repoInstance,
     driverName,
     settings,
     topics,
@@ -246,9 +375,13 @@ export function useMobileWorkspace() {
     trackings,
     articles,
     readItems,
+    highlights,
+    syncRuns,
     readKeys,
+    networkInfo,
     syncing,
     syncProgress,
+    offlinePackProgress,
     toast,
     t,
     showToast,

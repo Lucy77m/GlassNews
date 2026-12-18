@@ -386,7 +386,7 @@ export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOption
       }
       const res = await runWithTimeout(requester(httpOpts), timeoutMs, init?.signal ?? undefined)
       if (res.status >= 300 && res.status < 400) {
-        throw new Error(`WebDAV 请求拒绝 HTTP ${res.status} 重定向以保护凭据安全`)
+        throw new Error(`WebDAV request rejected HTTP ${res.status} redirect to protect credentials`)
       }
       return buildResponseFromCapacitor(res, safeUrl.toString(), maxBytes)
     }
@@ -403,7 +403,7 @@ export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOption
       init?.signal ?? undefined,
     )
     if (res.status >= 300 && res.status < 400) {
-      throw new Error(`WebDAV 请求拒绝 HTTP ${res.status} 重定向以保护凭据安全`)
+      throw new Error(`WebDAV request rejected HTTP ${res.status} redirect to protect credentials`)
     }
     const contentLength = Number(res.headers.get('content-length'))
     if (Number.isFinite(contentLength) && contentLength > maxBytes) {

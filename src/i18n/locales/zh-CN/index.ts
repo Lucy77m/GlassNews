@@ -11,6 +11,7 @@ import { r20 } from './r20'
 import { r21 } from './r21'
 import { r22 } from './r22'
 import { mobile } from './mobile'
+import { mobileA2 } from './mobile-a2'
 
 export const zhCN = {
   ...common,
@@ -26,6 +27,7 @@ export const zhCN = {
   ...r21,
   ...r22,
   ...mobile,
+  ...mobileA2,
 } as const
 
 export type I18nKey = keyof typeof zhCN

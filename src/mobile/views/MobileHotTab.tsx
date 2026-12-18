@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
-import { AlertTriangle, Bookmark, Globe, RefreshCw, Search, X } from 'lucide-react'
+import { AlertTriangle, Bookmark, CheckCheck, Globe, RefreshCw, Search, X } from 'lucide-react'
+import { filterByKeywordBlocklist } from '@/core'
 import { cn } from '@/lib/utils'
-import { searchMobileLocal, type MobileSearchResults } from '@/mobile/engine'
+import {
+  searchMobileLocal,
+  type MobileSearchResults,
+  type OfflinePackProgress,
+  type ReadMobileArticleInput,
+} from '@/mobile/engine'
 import type {
   MobileAdapterStateRow,
   MobileBookmarkRow,
@@ -11,8 +17,9 @@ import type {
   MobileTopicRow,
   MobileTopicSourceRow,
 } from '@/mobile/storage'
-import { formatHonestMobileTime, type MobileTranslateFn } from './time-format'
 import { MobileHotFrontPage } from './MobileHotFrontPage'
+import { SpotlightText } from './SpotlightText'
+import { formatHonestMobileTime, type MobileTranslateFn } from './time-format'
 
 export type MobileHotCategory =
   | 'all'
@@ -26,6 +33,8 @@ export type MobileHotCategory =
 
 export type MobileHotSort = 'heat' | 'latest' | 'gap'
 
+const PAGE_SIZE = 40
+
 interface MobileHotTabProps {
   repo: MobileRepository | null
   settings: MobileSettings
@@ -36,6 +45,7 @@ interface MobileHotTabProps {
   bookmarks: MobileBookmarkRow[]
   readKeys: Set<string>
   syncing: boolean
+  offlinePackProgress: OfflinePackProgress | null
   t: MobileTranslateFn
   onRefresh: () => void
   onSwitchToGlobal: () => void
@@ -44,6 +54,8 @@ interface MobileHotTabProps {
   onOpenReader: (url: string, title: string, topicId?: string | null) => void
   onOpenDiagnostics: () => void
   onToggleBookmark: (source: MobileSourceRow, topicId?: string | null) => void
+  onMarkReadByScope: (scope: 'older-24h' | 'all') => void
+  onRunOfflinePack: (items: ReadMobileArticleInput[]) => void
 }
 
 const CATEGORIES: Array<{ id: MobileHotCategory; labelKey: Parameters<MobileTranslateFn>[0] }> = [
@@ -67,6 +79,7 @@ export function MobileHotTab({
   bookmarks,
   readKeys,
   syncing,
+  offlinePackProgress,
   t,
   onRefresh,
   onSwitchToGlobal,
@@ -75,14 +88,22 @@ export function MobileHotTab({
   onOpenReader,
   onOpenDiagnostics,
   onToggleBookmark,
+  onMarkReadByScope,
+  onRunOfflinePack,
 }: MobileHotTabProps) {
   const [category, setCategory] = useState<MobileHotCategory>('all')
   const [sortBy, setSortBy] = useState<MobileHotSort>('heat')
+  const [unreadOnly, setUnreadOnly] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<MobileSearchResults | null>(null)
   const [pullDistance, setPullDistance] = useState(0)
   const pullStartYRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE)
+  }, [category, sortBy, unreadOnly])
 
   const handleTouchStart = (e: TouchEvent<HTMLElement>) => {
     if (syncing || e.touches.length !== 1) return
@@ -154,8 +175,20 @@ export function MobileHotTab({
     }
   }, [repo, searchOpen, searchQuery])
 
+  const unmutedTopics = useMemo(
+    () =>
+      filterByKeywordBlocklist(
+        topics,
+        settings.mutedKeywords,
+        (topic) => `${topic.headline} ${topic.neutral_summary}`,
+      ),
+    [topics, settings.mutedKeywords],
+  )
+
+  const mutedCount = Math.max(0, topics.length - unmutedTopics.length)
+
   const frontPageStories = useMemo(() => {
-    return [...topics]
+    return [...unmutedTopics]
       .map((topic) => {
         const linked = topicSourceMap.get(topic.id) ?? []
         const distinctPlatforms = new Set(linked.map((s) => s.source_label || s.platform)).size
@@ -170,21 +203,48 @@ export function MobileHotTab({
           b.distinctPlatforms - a.distinctPlatforms || b.topic.heat_index - a.topic.heat_index,
       )
       .slice(0, 3)
-  }, [topics, topicSourceMap])
+  }, [unmutedTopics, topicSourceMap])
 
   const filteredTopics = useMemo(() => {
-    const list = topics.filter((topic) => {
-      if (category === 'all') return true
-      if (category === 'ai') return topic.is_ai_related === 1 || topic.category === 'ai'
-      return topic.category === category
+    const list = unmutedTopics.filter((topic) => {
+      if (category === 'ai') {
+        if (topic.is_ai_related !== 1 && topic.category !== 'ai') return false
+      } else if (category !== 'all' && topic.category !== category) {
+        return false
+      }
+      if (unreadOnly) {
+        const linked = topicSourceMap.get(topic.id) ?? []
+        const lead = linked[0]
+        if (lead && readKeys.has(lead.normalized_url)) return false
+      }
+      return true
     })
     return [...list].sort((a, b) => {
       if (sortBy === 'latest') return b.updated_at.localeCompare(a.updated_at)
       if (sortBy === 'gap') return b.temperature_gap_score - a.temperature_gap_score
       return b.heat_index - a.heat_index
     })
-  }, [topics, category, sortBy])
+  }, [unmutedTopics, category, unreadOnly, topicSourceMap, readKeys, sortBy])
 
+  const handleFrontPageOfflinePack = () => {
+    const targets: ReadMobileArticleInput[] = []
+    const seen = new Set<string>()
+    const candidates = [
+      ...frontPageStories.map((e) => e.topic),
+      ...filteredTopics.slice(0, 15),
+    ]
+    for (const topic of candidates) {
+      const lead = (topicSourceMap.get(topic.id) ?? [])[0]
+      if (!lead || seen.has(lead.normalized_url)) continue
+      seen.add(lead.normalized_url)
+      targets.push({ url: lead.url, title: lead.title, topicId: topic.id })
+      if (targets.length >= 15) break
+    }
+    onRunOfflinePack(targets)
+  }
+
+  const visibleTopics = filteredTopics.slice(0, visibleCount)
+  const remainingCount = Math.max(0, filteredTopics.length - visibleTopics.length)
   const hasSearchQuery = searchOpen && searchQuery.trim().length > 0
 
   return (
@@ -203,11 +263,15 @@ export function MobileHotTab({
           data-testid="mobile-pull-to-refresh-indicator"
         >
           <RefreshCw
-            className={cn('h-3.5 w-3.5 transition-transform', pullDistance >= 64 && 'rotate-180 text-[var(--ink)]')}
+            className={cn(
+              'h-3.5 w-3.5 transition-transform',
+              pullDistance >= 64 && 'rotate-180 text-[var(--ink)]',
+            )}
           />
           <span>{t('mobile.sync.refresh')}</span>
         </div>
       ) : null}
+
       {showNonZhBanner ? (
         <div
           className="gn-mobile-card flex flex-col gap-2 border-[var(--rule-strong)] p-3 text-xs"
@@ -314,7 +378,7 @@ export function MobileHotTab({
                     className="w-full text-left"
                   >
                     <h3 className="gn-mobile-masthead-title text-base font-semibold">
-                      {topic.headline}
+                      <SpotlightText text={topic.headline} keywords={settings.spotlightKeywords} />
                     </h3>
                     {topic.neutral_summary ? (
                       <p className="mt-1 line-clamp-2 text-xs text-[var(--muted)]">
@@ -332,7 +396,9 @@ export function MobileHotTab({
                     className="w-full text-left"
                   >
                     <p className="text-xs text-[var(--muted)]">{src.source_label || src.platform}</p>
-                    <h3 className="mt-0.5 text-sm font-medium text-[var(--ink)]">{src.title}</h3>
+                    <h3 className="mt-0.5 text-sm font-medium text-[var(--ink)]">
+                      <SpotlightText text={src.title} keywords={settings.spotlightKeywords} />
+                    </h3>
                   </button>
                 </article>
               ))}
@@ -355,40 +421,87 @@ export function MobileHotTab({
       ) : (
         <>
           {category === 'all' ? (
-            <MobileHotFrontPage stories={frontPageStories} t={t} onOpenTopic={onOpenTopic} />
+            <MobileHotFrontPage
+              stories={frontPageStories}
+              spotlightKeywords={settings.spotlightKeywords}
+              offlinePackProgress={offlinePackProgress}
+              t={t}
+              onOpenTopic={onOpenTopic}
+              onRunOfflinePack={handleFrontPageOfflinePack}
+            />
           ) : null}
 
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-[var(--muted)]">
-              {t('mobile.channels.itemsCount', { count: filteredTopics.length })}
-            </span>
-            <div className="flex gap-1">
-              {(
-                [
-                  { id: 'heat', key: 'mobile.hot.sortHeat' },
-                  { id: 'latest', key: 'mobile.hot.sortLatest' },
-                  { id: 'gap', key: 'mobile.hot.sortGap' },
-                ] as const
-              ).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSortBy(s.id)}
-                  className={cn(
-                    'gn-mobile-touch rounded-full border px-3 text-xs',
-                    sortBy === s.id
-                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                      : 'border-[var(--rule)] bg-[var(--sheet)] text-[var(--muted)]',
-                  )}
-                >
-                  {t(s.key)}
-                </button>
-              ))}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
+                <span>{t('mobile.channels.itemsCount', { count: filteredTopics.length })}</span>
+                {mutedCount > 0 ? (
+                  <span data-testid="mobile-muted-count">
+                    · {t('mobile.a2.hot.mutedCount', { count: mutedCount })}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex gap-1">
+                {(
+                  [
+                    { id: 'heat', key: 'mobile.hot.sortHeat' },
+                    { id: 'latest', key: 'mobile.hot.sortLatest' },
+                    { id: 'gap', key: 'mobile.hot.sortGap' },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSortBy(s.id)}
+                    className={cn(
+                      'gn-mobile-touch rounded-full border px-3 text-xs',
+                      sortBy === s.id
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                        : 'border-[var(--rule)] bg-[var(--sheet)] text-[var(--muted)]',
+                    )}
+                  >
+                    {t(s.key)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="gn-mobile-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <button
+                type="button"
+                aria-pressed={unreadOnly}
+                onClick={() => setUnreadOnly((prev) => !prev)}
+                className={cn(
+                  'gn-mobile-touch shrink-0 rounded-full border px-3 text-xs font-medium',
+                  unreadOnly
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                    : 'border-[var(--rule)] bg-[var(--sheet)] text-[var(--ink)]',
+                )}
+                data-testid="mobile-unread-only-btn"
+              >
+                {t('mobile.a2.hot.unreadOnly')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onMarkReadByScope('older-24h')}
+                className="gn-mobile-touch inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--rule)] bg-[var(--sheet)] px-3 text-xs text-[var(--muted)]"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                <span>{t('mobile.a2.hot.markOlder24h')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onMarkReadByScope('all')}
+                className="gn-mobile-touch inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--rule)] bg-[var(--sheet)] px-3 text-xs text-[var(--muted)]"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                <span>{t('mobile.a2.hot.markAllRead')}</span>
+              </button>
             </div>
           </div>
 
           <div className="space-y-3">
-            {filteredTopics.slice(0, 60).map((topic) => {
+            {visibleTopics.map((topic) => {
               const linked = topicSourceMap.get(topic.id) ?? []
               const lead = linked[0]
               const isRead = lead ? readKeys.has(lead.normalized_url) : false
@@ -405,7 +518,7 @@ export function MobileHotTab({
                       className="min-w-0 flex-1 text-left"
                     >
                       <h3 className="gn-mobile-masthead-title text-base font-semibold leading-snug">
-                        {topic.headline}
+                        <SpotlightText text={topic.headline} keywords={settings.spotlightKeywords} />
                       </h3>
                       {topic.neutral_summary ? (
                         <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">
@@ -427,10 +540,7 @@ export function MobileHotTab({
                         }
                       >
                         <Bookmark
-                          className={cn(
-                            'h-4 w-4',
-                            isBookmarked && 'fill-current text-[var(--ink)]',
-                          )}
+                          className={cn('h-4 w-4', isBookmarked && 'fill-current text-[var(--ink)]')}
                         />
                       </button>
                     ) : null}
@@ -439,6 +549,17 @@ export function MobileHotTab({
               )
             })}
           </div>
+
+          {remainingCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+              className="gn-mobile-touch w-full rounded-xl border border-[var(--rule-strong)] bg-[var(--sheet)] text-xs font-medium text-[var(--ink)]"
+              data-testid="mobile-hot-load-more"
+            >
+              {t('mobile.a2.hot.loadMore', { remaining: remainingCount })}
+            </button>
+          ) : null}
         </>
       )}
     </section>

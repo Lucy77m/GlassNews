@@ -523,8 +523,8 @@ export async function testMobileWebdavConnection(
   const remotePath = (options.remotePath ?? settings.webdavRemotePath) || '/glassnews-sync'
   const allowLan = options.allowLanSelfHosted ?? settings.webdavAllowLanSelfHosted
 
-  if (!url) return { ok: false, error: '未配置 WebDAV 服务地址' }
-  if (!password) return { ok: false, error: '未配置 WebDAV 密码（请先保存至加密保险箱）' }
+  if (!url) return { ok: false, error: 'WebDAV server URL is not configured' }
+  if (!password) return { ok: false, error: 'WebDAV password is not configured in secure vault' }
 
   try {
     const fetchImpl = options.fetchImpl ?? createMobileWebdavFetchImpl({ allowLanSelfHosted: allowLan })
@@ -572,7 +572,7 @@ export async function runMobileWebdavSync(
         : await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY)
 
   if (!url || !password) {
-    return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV 地址或密码未配置' }
+    return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV URL or password is not configured' }
   }
 
   const deviceId = await repo.getOrCreateDeviceId()

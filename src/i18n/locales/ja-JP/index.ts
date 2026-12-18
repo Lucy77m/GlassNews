@@ -11,6 +11,7 @@ import { r20 } from './r20'
 import { r21 } from './r21'
 import { r22 } from './r22'
 import { mobile } from './mobile'
+import { mobileA2 } from './mobile-a2'
 import type { Messages } from '../zh-CN'
 
 export const jaJP: Messages = {
@@ -27,4 +28,5 @@ export const jaJP: Messages = {
   ...r21,
   ...r22,
   ...mobile,
+  ...mobileA2,
 }

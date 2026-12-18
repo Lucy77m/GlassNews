@@ -1,4 +1,5 @@
 import type { MobileStackRoute, MobileTabId } from '@/mobile/MobileApp'
+import type { useMobileAudio } from '@/mobile/hooks/useMobileAudio'
 import type { useMobileWorkspace } from '@/mobile/hooks/useMobileWorkspace'
 import { MobileHotTab } from './MobileHotTab'
 import { MobileTopicDetailView } from './MobileTopicDetailView'
@@ -11,9 +12,11 @@ import { MobileDiagnosticsSheet } from './MobileDiagnosticsSheet'
 import { MobileReaderView } from './MobileReaderView'
 
 type WorkspaceState = ReturnType<typeof useMobileWorkspace>
+type AudioControllerState = ReturnType<typeof useMobileAudio>
 
 interface MobileMainRouterProps {
   ws: WorkspaceState
+  audio: AudioControllerState
   activeTab: MobileTabId
   activeRoute: MobileStackRoute | null
   onPushRoute: (route: MobileStackRoute) => void
@@ -47,6 +50,7 @@ function matchesChannelSource(
 
 export function MobileMainRouter({
   ws,
+  audio,
   activeTab,
   activeRoute,
   onPushRoute,
@@ -55,6 +59,8 @@ export function MobileMainRouter({
   if (activeRoute?.kind === 'topic') {
     return (
       <MobileTopicDetailView
+        repo={ws.repo}
+        settings={ws.settings}
         topic={ws.topics.find((item) => item.id === activeRoute.topicId) ?? null}
         linkedSources={ws.sources.filter((s) =>
           ws.topicSources.some((l) => l.topic_id === activeRoute.topicId && l.source_id === s.id),
@@ -67,6 +73,8 @@ export function MobileMainRouter({
         onTogglePin={(topicId) => void ws.actions.togglePin(topicId)}
         onToggleBookmark={(src, tid) => void ws.actions.toggleSourceBookmark(src, tid)}
         onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
+        onPlayPodcast={(input) => void audio.startPodcast(input)}
+        onShowToast={ws.showToast}
       />
     )
   }
@@ -99,8 +107,15 @@ export function MobileMainRouter({
         topicId={activeRoute.topicId}
         settings={ws.settings}
         bookmarks={ws.bookmarks}
+        highlights={ws.highlights}
+        sources={ws.sources}
+        networkInfo={ws.networkInfo}
+        audio={audio}
         t={ws.t}
         onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
+        onCreateHighlight={ws.actions.createHighlight}
+        onUpdateHighlight={ws.actions.updateHighlight}
+        onDeleteHighlight={ws.actions.deleteHighlight}
         onChanged={ws.reloadSnapshot}
         onShowToast={ws.showToast}
       />
@@ -144,6 +159,7 @@ export function MobileMainRouter({
         bookmarks={ws.bookmarks}
         readKeys={ws.readKeys}
         syncing={ws.syncing}
+        offlinePackProgress={ws.offlinePackProgress}
         t={ws.t}
         onRefresh={() => void ws.handleRefresh()}
         onSwitchToGlobal={() => void ws.updateSettings({ networkMode: 'global' })}
@@ -152,6 +168,8 @@ export function MobileMainRouter({
         onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
         onOpenDiagnostics={() => onPushRoute({ kind: 'diagnostics' })}
         onToggleBookmark={(src, tid) => void ws.actions.toggleSourceBookmark(src, tid)}
+        onMarkReadByScope={(scope) => void ws.actions.markReadByScope(scope)}
+        onRunOfflinePack={(items) => void ws.actions.runOfflinePack(items)}
       />
     )
   }
@@ -180,7 +198,9 @@ export function MobileMainRouter({
         trackings={ws.trackings}
         articles={ws.articles}
         readItems={ws.readItems}
+        highlights={ws.highlights}
         sources={ws.sources}
+        offlinePackProgress={ws.offlinePackProgress}
         t={ws.t}
         onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
         onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
@@ -188,6 +208,8 @@ export function MobileMainRouter({
         onRemoveTracking={ws.actions.removeTracking}
         onUnpinOffline={ws.actions.unpinOffline}
         onUnmarkRead={ws.actions.unmarkRead}
+        onDeleteHighlight={ws.actions.deleteHighlight}
+        onRunOfflinePack={ws.actions.runOfflinePack}
       />
     )
   }
@@ -198,6 +220,7 @@ export function MobileMainRouter({
       driverName={ws.driverName}
       settings={ws.settings}
       adapterStates={ws.adapterStates}
+      syncRuns={ws.syncRuns}
       counts={{
         sources: ws.sources.length,
         topics: ws.topics.length,

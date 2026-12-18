@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowUp,
   Bookmark,
@@ -10,8 +11,11 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { registerMobileBackButton } from './native/device-bridge'
+import { registerMobileBackButton, triggerMobileHaptic } from './native/device-bridge'
+import { consumePendingSharedTarget, subscribeSharedTarget } from './native/share-target-bridge'
+import { useMobileAudio } from './hooks/useMobileAudio'
 import { useMobileWorkspace } from './hooks/useMobileWorkspace'
+import { MobileAudioMiniBar } from './views/MobileAudioMiniBar'
 import { MobileMainRouter } from './views/MobileMainRouter'
 
 export type MobileTabId = 'hot' | 'channels' | 'library' | 'settings'
@@ -23,40 +27,101 @@ export type MobileStackRoute =
   | { kind: 'directory' }
   | { kind: 'diagnostics' }
 
+function viewScrollKey(tab: MobileTabId, stack: MobileStackRoute[]): string {
+  const top = stack[stack.length - 1]
+  if (!top) return `tab:${tab}`
+  if (top.kind === 'topic') return `route:${stack.length}:topic:${top.topicId}`
+  if (top.kind === 'channel') return `route:${stack.length}:channel:${top.channelId}`
+  if (top.kind === 'reader') return `route:${stack.length}:reader:${top.url}`
+  return `route:${stack.length}:${top.kind}`
+}
+
 export default function MobileApp() {
   const ws = useMobileWorkspace()
+  const audio = useMobileAudio(ws.repo)
   const [activeTab, setActiveTab] = useState<MobileTabId>('hot')
   const [routeStack, setRouteStack] = useState<MobileStackRoute[]>([])
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine,
-  )
   const [showScrollTop, setShowScrollTop] = useState(false)
+  const [scrollReturnY, setScrollReturnY] = useState<number | null>(null)
+  const scrollMapRef = useRef<Map<string, number>>(new Map())
+  const returnTimerRef = useRef<number | null>(null)
+
+  const currentKey = viewScrollKey(activeTab, routeStack)
+  const currentKeyRef = useRef(currentKey)
+  currentKeyRef.current = currentKey
 
   useEffect(() => {
-    const onOnline = () => setIsOnline(true)
-    const onOffline = () => setIsOnline(false)
-    const onScroll = () => setShowScrollTop(window.scrollY > 360)
-    window.addEventListener('online', onOnline)
-    window.addEventListener('offline', onOffline)
+    const onScroll = () => {
+      const y = window.scrollY
+      scrollMapRef.current.set(currentKeyRef.current, y)
+      setShowScrollTop(y > 360)
+      if (y > 240 && scrollReturnY !== null) {
+        setScrollReturnY(null)
+      }
+    }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('offline', onOffline)
       window.removeEventListener('scroll', onScroll)
+    }
+  }, [scrollReturnY])
+
+  useEffect(() => {
+    const saved = scrollMapRef.current.get(currentKey) ?? 0
+    const frame = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: saved })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [currentKey])
+
+  useEffect(() => {
+    return () => {
+      if (returnTimerRef.current !== null) {
+        window.clearTimeout(returnTimerRef.current)
+      }
     }
   }, [])
 
   const pushRoute = useCallback((route: MobileStackRoute) => {
+    scrollMapRef.current.set(currentKeyRef.current, window.scrollY)
+    setScrollReturnY(null)
     setRouteStack((prev) => [...prev, route])
-    window.scrollTo({ top: 0 })
+  }, [])
+
+  const openSharedTarget = useCallback(
+    (url: string, title?: string) => {
+      pushRoute({ kind: 'reader', url, title: title || url, topicId: null })
+      ws.showToast(ws.t('mobile.a2.shareOpened'))
+    },
+    [pushRoute, ws],
+  )
+
+  const openSharedRef = useRef(openSharedTarget)
+  openSharedRef.current = openSharedTarget
+
+  useEffect(() => {
+    let active = true
+    void consumePendingSharedTarget().then((payload) => {
+      if (active && payload) {
+        openSharedRef.current(payload.url, payload.title)
+      }
+    })
+    const unsub = subscribeSharedTarget((payload) => {
+      openSharedRef.current(payload.url, payload.title)
+    })
+    return () => {
+      active = false
+      unsub()
+    }
   }, [])
 
   const handleBack = useCallback((): boolean => {
+    setScrollReturnY(null)
     if (routeStack.length > 0) {
       setRouteStack((prev) => prev.slice(0, -1))
       return true
     }
     if (activeTab !== 'hot') {
+      scrollMapRef.current.set(currentKeyRef.current, window.scrollY)
       setActiveTab('hot')
       return true
     }
@@ -75,7 +140,32 @@ export default function MobileApp() {
     )
   }, [])
 
+  const handleScrollTopOrReturn = () => {
+    if (scrollReturnY !== null) {
+      const target = scrollReturnY
+      setScrollReturnY(null)
+      if (returnTimerRef.current !== null) {
+        window.clearTimeout(returnTimerRef.current)
+        returnTimerRef.current = null
+      }
+      window.scrollTo({ top: target, behavior: 'smooth' })
+      return
+    }
+    const prevY = window.scrollY
+    setScrollReturnY(prevY)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (returnTimerRef.current !== null) {
+      window.clearTimeout(returnTimerRef.current)
+    }
+    returnTimerRef.current = window.setTimeout(() => {
+      setScrollReturnY(null)
+      returnTimerRef.current = null
+    }, 6000)
+  }
+
   const activeRoute = routeStack[routeStack.length - 1] ?? null
+  const hasAudioBar = audio.state.mode !== 'idle'
+  const isOnline = ws.networkInfo.connected
 
   const headerTitle = useMemo(() => {
     if (!activeRoute) return ws.t('mobile.appName')
@@ -165,9 +255,10 @@ export default function MobileApp() {
         ) : null}
       </header>
 
-      <main className="gn-mobile-main flex-1 px-4 pt-4">
+      <main className={cn('gn-mobile-main flex-1 px-4 pt-4', hasAudioBar && 'gn-mobile-main-with-audio')}>
         <MobileMainRouter
           ws={ws}
+          audio={audio}
           activeTab={activeTab}
           activeRoute={activeRoute}
           onPushRoute={pushRoute}
@@ -175,14 +266,28 @@ export default function MobileApp() {
         />
       </main>
 
-      {showScrollTop ? (
+      {showScrollTop || scrollReturnY !== null ? (
         <button
           type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="gn-mobile-scroll-top"
-          aria-label={ws.t('mobile.nav.scrollToTop')}
+          onClick={handleScrollTopOrReturn}
+          className={cn(
+            'gn-mobile-scroll-top',
+            hasAudioBar && 'gn-mobile-scroll-top-lifted',
+            scrollReturnY !== null && 'w-auto gap-1.5 px-3.5 text-xs font-medium',
+          )}
+          aria-label={
+            scrollReturnY !== null ? ws.t('mobile.a2.scrollReturn') : ws.t('mobile.nav.scrollToTop')
+          }
+          data-testid={scrollReturnY !== null ? 'mobile-scroll-return' : 'mobile-scroll-top'}
         >
-          <ArrowUp className="h-5 w-5" />
+          {scrollReturnY !== null ? (
+            <>
+              <ArrowDown className="h-4 w-4" />
+              <span>{ws.t('mobile.a2.scrollReturn')}</span>
+            </>
+          ) : (
+            <ArrowUp className="h-5 w-5" />
+          )}
         </button>
       ) : null}
 
@@ -191,6 +296,17 @@ export default function MobileApp() {
           {ws.toast}
         </div>
       ) : null}
+
+      <MobileAudioMiniBar
+        audio={audio.state}
+        t={ws.t}
+        onTogglePlayPause={() => void audio.togglePlayPause()}
+        onSeekRelative={(d) => void audio.seekRelative(d)}
+        onStepParagraph={(d) => void audio.stepParagraph(d)}
+        onSetRate={(r) => void audio.setRate(r)}
+        onStop={() => void audio.stop()}
+        onOpenArticle={(url, title) => pushRoute({ kind: 'reader', url, title, topicId: null })}
+      />
 
       <nav className="gn-mobile-tabbar" aria-label={ws.t('mobile.appName')}>
         <div className="grid grid-cols-4">
@@ -203,6 +319,9 @@ export default function MobileApp() {
                 type="button"
                 data-testid={`mobile-tab-${tab.id}`}
                 onClick={() => {
+                  void triggerMobileHaptic('selection', ws.settings.hapticsEnabled)
+                  scrollMapRef.current.set(currentKeyRef.current, window.scrollY)
+                  setScrollReturnY(null)
                   setRouteStack([])
                   setActiveTab(tab.id)
                 }}

@@ -128,7 +128,7 @@ export class MobileAudioController {
       } else if (ev.type === 'error') {
         this.setState({
           status: 'error',
-          errorMessage: ev.message || '语音朗读发生错误',
+          errorMessage: ev.message || 'TTS playback error',
         })
       }
     })
@@ -256,7 +256,7 @@ export class MobileAudioController {
     } catch (error) {
       this.setState({
         status: 'error',
-        errorMessage: error instanceof Error ? error.message : '当前设备不支持语音朗读',
+        errorMessage: error instanceof Error ? error.message : 'TTS is not supported on this device',
       })
     }
   }
@@ -264,7 +264,7 @@ export class MobileAudioController {
   async startTts(input: StartTtsInput): Promise<boolean> {
     const cleanParagraphs = input.paragraphs.map((p) => p.trim()).filter(Boolean)
     if (cleanParagraphs.length === 0) {
-      this.setState({ status: 'error', errorMessage: '暂无可朗读的正文段落' })
+      this.setState({ status: 'error', errorMessage: 'No readable paragraphs available' })
       return false
     }
 
@@ -281,7 +281,7 @@ export class MobileAudioController {
         audioUrl: null,
         paragraphIndex: 0,
         paragraphCount: cleanParagraphs.length,
-        errorMessage: '当前预览环境不支持系统语音朗读（TTS）',
+        errorMessage: 'System TTS is not available in this environment',
       })
       return false
     }
@@ -328,7 +328,7 @@ export class MobileAudioController {
         status: 'error',
         title: input.title,
         audioUrl: null,
-        errorMessage: '播客音频地址未通过安全与格式白名单校验',
+        errorMessage: 'Podcast audio URL failed safety and MIME allowlist validation',
       })
       return false
     }
@@ -362,7 +362,7 @@ export class MobileAudioController {
     })
 
     if (!this.createAudioElement) {
-      this.setState({ status: 'error', errorMessage: '当前环境不支持音频播放器' })
+      this.setState({ status: 'error', errorMessage: 'Audio player is not available in this environment' })
       return false
     }
 
@@ -402,7 +402,7 @@ export class MobileAudioController {
       void this.persistCurrentState(true)
     })
     audio.addEventListener('error', () => {
-      this.setState({ status: 'error', errorMessage: '播客音频加载或播放失败' })
+      this.setState({ status: 'error', errorMessage: 'Podcast audio failed to load or play' })
     })
 
     try {
@@ -412,7 +412,7 @@ export class MobileAudioController {
     } catch (error) {
       this.setState({
         status: 'error',
-        errorMessage: error instanceof Error ? error.message : '播客播放启动失败',
+        errorMessage: error instanceof Error ? error.message : 'Failed to start podcast playback',
       })
       return false
     }
@@ -442,7 +442,7 @@ export class MobileAudioController {
       } catch (error) {
         this.setState({
           status: 'error',
-          errorMessage: error instanceof Error ? error.message : '播客继续播放失败',
+          errorMessage: error instanceof Error ? error.message : 'Failed to resume podcast playback',
         })
       }
     }

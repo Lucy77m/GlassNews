@@ -115,7 +115,7 @@ export function createMobileTtsBridge(options: CreateMobileTtsBridgeOptions = {}
         return false
       },
       async speak(): Promise<{ utteranceId: string }> {
-        throw new Error('当前环境不支持语音朗读（TTS）')
+        throw new Error('Text-to-speech (TTS) is not supported in this environment')
       },
       async stop(): Promise<void> {
         // no-op

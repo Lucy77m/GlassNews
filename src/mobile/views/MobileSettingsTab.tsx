@@ -3,8 +3,16 @@ import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
 import type { UiLocale } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { getMobileRuntimeKind } from '@/mobile/bootstrap-platform'
-import type { MobileAdapterStateRow, MobileRepository, MobileSettings } from '@/mobile/storage'
+import type {
+  MobileAdapterStateRow,
+  MobileLocalSyncRunRow,
+  MobileRepository,
+  MobileSettings,
+} from '@/mobile/storage'
+import { MobileKeywordsCard } from './MobileKeywordsCard'
+import { MobileReadingAudioCard } from './MobileReadingAudioCard'
 import { MobileSettingsInteropCard } from './MobileSettingsInteropCard'
+import { MobileWebdavSyncCard } from './MobileWebdavSyncCard'
 import type { MobileTranslateFn } from './time-format'
 
 /* i18n-exempt-start: native language endonyms for locale switcher */
@@ -28,6 +36,7 @@ interface MobileSettingsTabProps {
   driverName: string
   settings: MobileSettings
   adapterStates: MobileAdapterStateRow[]
+  syncRuns: MobileLocalSyncRunRow[]
   counts: { sources: number; topics: number; offline: number; bookmarks: number }
   t: MobileTranslateFn
   onUpdateSettings: (patch: Partial<MobileSettings>) => Promise<void>
@@ -41,6 +50,7 @@ export function MobileSettingsTab({
   driverName,
   settings,
   adapterStates,
+  syncRuns,
   counts,
   t,
   onUpdateSettings,
@@ -188,6 +198,20 @@ export function MobileSettingsTab({
           </div>
         </div>
       </div>
+
+      <MobileReadingAudioCard settings={settings} t={t} onUpdateSettings={onUpdateSettings} />
+
+      <MobileKeywordsCard settings={settings} t={t} onUpdateSettings={onUpdateSettings} />
+
+      <MobileWebdavSyncCard
+        repo={repo}
+        settings={settings}
+        syncRuns={syncRuns}
+        t={t}
+        onUpdateSettings={onUpdateSettings}
+        onReloadSnapshot={onReloadSnapshot}
+        onShowToast={onShowToast}
+      />
 
       <MobileSettingsInteropCard
         repo={repo}
