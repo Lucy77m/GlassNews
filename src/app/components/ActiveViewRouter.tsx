@@ -116,7 +116,7 @@ export function ActiveViewRouter(props: ActiveViewRouterProps) {
   const { persistence, workspaceHydrated, view } = props
   const View = VIEW_ROUTES[view]
   return (
-    <ErrorBoundary key={view} scope={t('common.mainInterface')}>
+    <ErrorBoundary onHome={()=>props.navigateView('realtime')} key={view} scope={t('common.mainInterface')}>
       {persistence.recovery ? (
         <WorkspaceRecoveryView
           reason={persistence.recovery}

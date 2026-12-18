@@ -1,0 +1,113 @@
+import { app, dialog } from 'electron'
+import { existsSync, copyFileSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { closeDatabase, getDatabase, getDatabasePath } from '../backend/database'
+import { checkDatabase, listSnapshots, preserveCurrent, restoreSnapshot } from '../db-snapshot'
+import { AUTO_BACKUP_DIR_NAME, listAutoBackupFiles } from '../auto-backup-service'
+import { restoreFullWorkspaceBackupFromFile } from '../backup-service'
+import { mainLocaleFromSettings } from '../i18n-main'
+import { readStoredSettings } from '../settings-service'
+import { r24 as zh } from '../../src/i18n/locales/zh-CN/r24'
+import { r24 as en } from '../../src/i18n/locales/en-US/r24'
+import { r24 as ja } from '../../src/i18n/locales/ja-JP/r24'
+import { r24 as ko } from '../../src/i18n/locales/ko-KR/r24'
+import { recordEvent } from '../backend/health-snapshot'
+
+export function messages() {
+  return {'zh-CN':zh,'en-US':en,'ja-JP':ja,'ko-KR':ko}[mainLocaleFromSettings(readStoredSettings())]
+}
+
+export function confirmRestore(name:string) {
+  const t=messages()
+  return dialog.showMessageBoxSync({type:'warning',message:t['r24.restore'],detail:name,
+    buttons:[t['r24.cancel'],t['r24.restore']],defaultId:0,cancelId:0})===1
+}
+
+function exportClosed(file:string) {
+  const selected=dialog.showOpenDialogSync({properties:['openDirectory']})?.[0]
+  if (!selected) return
+  const dir=join(selected,'GlassNews-'+randomUUID())
+  mkdirSync(dir)
+  for (const ext of ['','-wal','-shm','-journal']) {
+    if (existsSync(file+ext)) copyFileSync(file+ext,join(dir,'glassnews.db'+ext))
+  }
+}
+
+function recoverCorrupt(file:string,backup:string) {
+  const dir=preserveCurrent(file)
+  const moved:string[]=[]
+  let originalMoved=false
+  try {
+    for (const ext of ['-wal','-shm','-journal','']) {
+      if (!existsSync(file+ext)) continue
+      renameSync(file+ext,join(dir,'original.db'+ext))
+      moved.push(ext)
+    }
+    originalMoved=true
+    getDatabase()
+    if (!restoreFullWorkspaceBackupFromFile(backup).ok) throw Error('Restore failed')
+  } catch (error) {
+    closeDatabase()
+    for (const ext of ['','-wal','-shm','-journal']) {
+      if (originalMoved) {
+        if (existsSync(file+ext)) renameSync(file+ext,join(dir,'failed.db'+ext))
+      }
+    }
+    for (const ext of moved) renameSync(join(dir,'original.db'+ext),file+ext)
+    throw error
+  }
+  recordEvent(getDatabase(),'integrity-failed','error')
+}
+
+function marker(file:string,kind:string) { return file+'.'+kind }
+
+export function markRecovery(file:string,kind:'migration-failed'|'snapshot-restored') {
+  try { writeFileSync(marker(file,kind),'1') } catch { /* Disk may be full. */ }
+}
+
+export function prepareDatabase() {
+  const file=getDatabasePath()
+  let valid=!existsSync(file)
+  try {
+    if (!valid) {
+      const db=new DatabaseSync(file,{readOnly:true})
+      try { valid=checkDatabase(db) } finally { db.close() }
+    }
+    if (valid) {
+      const db=getDatabase()
+      for (const kind of ['migration-failed','snapshot-restored']) {
+        const path=marker(file,kind)
+        if (existsSync(path)) {
+          try {
+            recordEvent(db,kind,kind==='migration-failed'?'error':'info')
+            unlinkSync(path)
+          } catch { /* retry on next launch */ }
+        }
+      }
+      return true
+    }
+  } catch {
+    closeDatabase()
+    if (valid) markRecovery(file,'migration-failed')
+  }
+  const t=messages()
+  try {
+    const dir=join(app.getPath('userData'),AUTO_BACKUP_DIR_NAME)
+    const options=valid ? listSnapshots(file) : listAutoBackupFiles(dir)
+    const name=options[0]
+    const choice=dialog.showMessageBoxSync({type:'error',message:valid?t['r24.migration']:t['r24.integrity'],
+      detail:options.slice(0,5).join('\n'),defaultId:0,cancelId:0,
+      buttons:[t['r24.cancel'],t['r24.save'],...(name?[t['r24.restore']]:[])]})
+    if (choice===1) exportClosed(file)
+    if (choice===2 && name && confirmRestore(name)) {
+      if (valid) {
+        restoreSnapshot(file,name)
+        markRecovery(file,'snapshot-restored')
+      }
+      else recoverCorrupt(file,join(dir,name))
+    }
+  } catch { dialog.showErrorBox('GlassNews',t['r24.failed']) }
+  return false
+}

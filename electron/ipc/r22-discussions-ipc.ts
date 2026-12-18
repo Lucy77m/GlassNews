@@ -23,6 +23,7 @@ import { assignFeedUrlToGroup, listFeedGroups } from '../backend/feed-groups'
 import { readDecryptedCredential, readStoredSettings } from '../settings-service'
 import type { MainIpcContext } from './types'
 
+import { runtime } from '../stability/runtime'
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
@@ -135,6 +136,7 @@ export function registerR22DiscussionsIpc(_ctx: MainIpcContext): void {
   ipcMain.handle('r22:comments-fetch-article', async (_event, input: unknown) => {
     const request = parseR22ArticleCommentsRequest(input)
     try {
+      if (runtime.safe) throw Error('safe-mode')
       return await fetchArticleComments(getDatabase(), request, {
         getGithubToken: () => readDecryptedCredential('github-pat') ?? undefined,
       })
@@ -160,6 +162,7 @@ export function registerR22DiscussionsIpc(_ctx: MainIpcContext): void {
   ipcMain.handle('r22:comments-fetch-topic', async (_event, input: unknown) => {
     const request = parseR22TopicDiscussionsRequest(input)
     try {
+      if (runtime.safe) throw Error('safe-mode')
       return await fetchTopicDiscussions(getDatabase(), request, {
         getGithubToken: () => readDecryptedCredential('github-pat') ?? undefined,
       })

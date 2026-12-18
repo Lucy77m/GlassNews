@@ -96,7 +96,7 @@ describe('R21 Wave W1 · SQLite v20 migration, self-heal, vault isolation, redac
 
         migrateDatabase(db)
         const version = (db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value
-        expect(version, `legacy v${legacyVersion}`).toBe('22')
+        expect(version, `legacy v${legacyVersion}`).toBe('23')
         const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((r) => r.name)
         expect(tables).toEqual(expect.arrayContaining(R21_TABLES))
         const sourceColumns = (db.prepare('PRAGMA table_info(sources)').all() as Array<{ name: string }>).map((r) => r.name)
@@ -108,7 +108,8 @@ describe('R21 Wave W1 · SQLite v20 migration, self-heal, vault isolation, redac
         migrateDatabase(db)
         migrateR22Discussions(db)
         migrateR23PolishAndCuration(db)
-        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('22')
+        migrateDatabase(db)
+        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('23')
       } finally {
         db.close()
       }

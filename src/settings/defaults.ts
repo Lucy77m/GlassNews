@@ -526,6 +526,8 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     autoCheckOnStartup: true,
     includePrerelease: false,
   },
+  maintenance: { autoRetention: { enabled: false, keepDays: 90 } },
+  stability: { crashRecovery: true },
   storage: {
     retentionDays: 30,
     offlineMediaLimitMb: 200,
@@ -730,6 +732,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
   const motion = asRecord(root.motion)
   const desktop = asRecord(root.desktop)
   const updates = asRecord(root.updates)
+  const auto = asRecord(asRecord(root.maintenance).autoRetention)
   const storage = asRecord(root.storage)
   const reminders = asRecord(root.reminders)
   const briefing = asRecord(root.briefing)
@@ -1290,6 +1293,11 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
           ? updates.includePrerelease
           : DEFAULT_SETTINGS.updates.includePrerelease,
     },
+    maintenance: { autoRetention: {
+      enabled: auto.enabled === true,
+      keepDays: typeof auto.keepDays === 'number' && Number.isInteger(auto.keepDays) && auto.keepDays >= 1 && auto.keepDays <= 3650 ? auto.keepDays : 90,
+    } },
+    stability: { crashRecovery: asRecord(root.stability).crashRecovery !== false },
     storage: {
       retentionDays: pickOne(
         storage.retentionDays,

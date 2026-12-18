@@ -163,6 +163,7 @@ export function stripSecretsDeep<T>(value: T): T {
   if (isPlainObject(value)) {
     const out: Record<string, unknown> = {}
     for (const [key, val] of Object.entries(value)) {
+      if (key === 'stability_events' || key === 'health_snapshots') continue
       if (SECRET_KEY_PATTERN.test(key)) {
         continue
       }

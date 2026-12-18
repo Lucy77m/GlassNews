@@ -1,3 +1,4 @@
+import { handleAsset } from '../stability/storage-fault'
 import {getDatabase} from '../backend/database'
 import { app, ipcMain } from 'electron'
 import { clearAllCredentialsVault, deleteCredential, getDiagnosticsMeta, listCredentialSummaries, probeLocalOllama, probeProviderModels, readStoredSettings, resolveWindowThemeColors, saveCredential, writeStoredSettings } from '../settings-service'
@@ -15,7 +16,7 @@ export function registerSettingsIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('workspace:get', () => migrateLegacyTopics(readBackendWorkspace() ?? readStoredWorkspace()))
 
-  ipcMain.handle('workspace:set', (_event, payload: unknown) => {
+  handleAsset(ipcMain, 'workspace:set', (_event, payload: unknown) => {
     writeBackendWorkspace(payload)
     writeStoredWorkspace(payload)
     if (payload && typeof payload === 'object' && Array.isArray((payload as { savedArticles?: unknown }).savedArticles)) {

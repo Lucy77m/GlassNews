@@ -98,6 +98,7 @@ async function probe({ adapter, ...target }) {
     return {
       ...target, pass: false, httpStatus: classified.httpStatus, latencyMs: Math.round(performance.now() - start),
       count: 0, parseableTime: 0, sourceTimeKnown: 0, dated: 0, errorKind: classified.errorKind,
+      failureClass: classified.httpStatus === 429 || classified.errorKind === 'timeout' || (classified.httpStatus ?? 0) >= 500 ? 'transient' : 'structural',
       error: error instanceof Error ? error.message : String(error),
     }
   }

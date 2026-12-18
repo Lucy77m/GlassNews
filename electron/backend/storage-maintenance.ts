@@ -1,3 +1,4 @@
+import { trimDiagnostics } from './r24-schema'
 import { app } from 'electron'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -459,6 +460,7 @@ export function pruneExpiredData(
   retentionDays: number,
   options?: {
     compact?: boolean
+    preview?: boolean
     nowMs?: number
     db?: DatabaseSync
     userDataDir?: string
@@ -477,6 +479,7 @@ export function pruneExpiredData(
 
   // Retention = 0 means "永久" (never delete expired rows)
   if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
+    if (options?.preview) throw new RangeError('Invalid retention')
     const capStats = enforceR21Caps(db, nowMs)
     if (compact) {
       db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
@@ -526,6 +529,10 @@ export function pruneExpiredData(
   let deletedExternalCommentCache = 0
   let deletedReadingHistory = 0
 
+  const freeBytes = () => Number(db.prepare('PRAGMA freelist_count').get()?.freelist_count) *
+    Number(db.prepare('PRAGMA page_size').get()?.page_size)
+  const freeBefore = freeBytes()
+  let estimate = 0
   db.exec('BEGIN')
   try {
     deletedDailyBriefings = Number(db.prepare('DELETE FROM daily_briefings WHERE generated_at < ?').run(readCutoffIso).changes)
@@ -565,14 +572,25 @@ export function pruneExpiredData(
 
     // 3. Delete expired unprotected article_cache not referenced by surviving sources
     const survivingSourceUrls = new Set<string>()
-    for (const r of db.prepare('SELECT DISTINCT url FROM sources').all() as DbRow[]) {
-      addProtectedUrl(survivingSourceUrls, r.url)
-    }
     const expiredCache = db
       .prepare(
         'SELECT url_hash, url FROM article_cache WHERE fetched_at < ? AND COALESCE(offline_pinned, 0) = 0',
       )
       .all(cutoffIso) as DbRow[]
+    const candidates = new Set<string>()
+    for (const row of expiredCache) addProtectedUrl(candidates,row.url)
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='reading_progress'").get()) {
+      for (const row of db.prepare('SELECT normalized_url FROM reading_progress WHERE updated_at < ?').iterate(readCutoffIso)) {
+        addProtectedUrl(candidates,row.normalized_url)
+      }
+    }
+    if (candidates.size) {
+      for (const row of db.prepare('SELECT url FROM sources').iterate()) {
+        if (typeof row.url === 'string' && hasProtectedUrl(candidates,row.url)) {
+          addProtectedUrl(survivingSourceUrls,row.url)
+        }
+      }
+    }
     const deleteCacheStmt = db.prepare('DELETE FROM article_cache WHERE url_hash = ?')
     for (const row of expiredCache) {
       const urlHash = String(row.url_hash ?? '')
@@ -735,21 +753,22 @@ export function pruneExpiredData(
     deletedExternalCommentCache = capStats.deletedExternalCommentCache ?? 0
     deletedReadingHistory = capStats.deletedReadingHistory ?? 0
 
-    db.exec('COMMIT')
+    estimate = Math.max(0,freeBytes()-freeBefore)
+    db.exec(options?.preview ? 'ROLLBACK' : 'COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
     throw error
   }
 
-  if (compact) {
+  if (!options?.preview && compact) {
     db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
     db.exec('VACUUM;')
-  } else {
+  } else if (!options?.preview) {
     db.exec('PRAGMA optimize;')
   }
 
   const afterBytes = getDbFileBytes(dbPath)
-  lastPrunedAtMemo = executedAt
+  if (!options?.preview) lastPrunedAtMemo = executedAt
 
   return {
     retentionDays,
@@ -770,7 +789,7 @@ export function pruneExpiredData(
     deletedLocalSyncTombstones,
     deletedExternalCommentCache,
     deletedReadingHistory,
-    freedBytes: Math.max(0, beforeBytes - afterBytes),
+    freedBytes: options?.preview ? estimate : Math.max(0, beforeBytes - afterBytes),
     executedAt,
   }
 }
@@ -794,6 +813,7 @@ function enforceR21Caps(
   let deletedLocalSyncTombstones = 0
   let deletedExternalCommentCache = 0
   let deletedReadingHistory = 0
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='stability_events'").get()) trimDiagnostics(db)
   try {
     const total = Number(
       (db.prepare('SELECT COUNT(*) AS cnt FROM text_embeddings_cache').get() as DbRow | undefined)?.cnt ?? 0,

@@ -38,6 +38,7 @@ import type { CustomTopicRule, DesktopSettingsV1 as SettingsV1 } from '@/setting
 import { LiveWireRail, type PulseLifecycleFilter, type PulseSortMode } from './LiveWireRail'
 import { OpticalPerspectiveLens, type LensMode } from './OpticalPerspectiveLens'
 import { ProgressWorkspace } from './ProgressWorkspace'
+import { inSafeMode } from '@/platform/stability'
 import { RadarWorkspace } from './RadarWorkspace'
 import { TopicSpreadTimeline } from './TopicSpreadTimeline'
 import { FrontPageOverview } from './FrontPageOverview'
@@ -521,6 +522,9 @@ export function PulseView({
     [clusters, domainFilter, onEnsureTopic, onResetDomain, onSelectCluster, readState, onToast, t],
   )
 
+  if (inSafeMode && (viewMode === 'radar'||viewMode === 'entity-archive')) {
+    return <EditorialButton onClick={()=>setViewMode('front')}>{t('r24.safe')} · {t('r24.home')}</EditorialButton>
+  }
   if (viewMode === 'rumors') {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
       {viewToggle}

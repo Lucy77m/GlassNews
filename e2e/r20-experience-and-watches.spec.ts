@@ -251,7 +251,7 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
         const search = db.prepare("SELECT name, query, region FROM search_watch_feeds WHERE name = 'R20 E2E 搜索追踪'").get() as { name?: string; query?: string; region?: string } | undefined
         expect(search).toMatchObject({ query: 'R20 国产 GPU', region: 'global' })
         const version = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value?: string }
-        expect(version.value).toBe('22')
+        expect(version.value).toBe('23')
       } finally {
         db.close()
       }

@@ -85,7 +85,9 @@ export interface WriteCommentCacheInput<T = unknown> {
   nowMs?: number
 }
 
+import { storage, reportFault } from '../../stability/storage-fault'
 export function writeCommentCache<T = unknown>(db: DatabaseSync, input: WriteCommentCacheInput<T>): boolean {
+  if (storage.fault) return false
   const nowMs = input.nowMs ?? Date.now()
   try {
     const fetchedAt = new Date(nowMs).toISOString()
@@ -112,7 +114,8 @@ export function writeCommentCache<T = unknown>(db: DatabaseSync, input: WriteCom
     )
     pruneCommentCache(db, nowMs)
     return true
-  } catch {
+  } catch (error) {
+    reportFault(error)
     return false
   }
 }

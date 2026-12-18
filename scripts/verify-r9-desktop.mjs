@@ -117,7 +117,7 @@ function seedReaderFixture() {
 
 try {
   app = await electron.launch({
-    ...(packaged ? { executablePath: resolve(process.env.GLASSNEWS_TEST_EXE || 'release/r18/win-unpacked/GlassNews.exe') } : {}),
+    ...(packaged ? { executablePath: resolve(process.env.GLASSNEWS_TEST_EXE || 'release/r24/win-unpacked/GlassNews.exe') } : {}),
     args: [...(packaged ? [] : ['.']), `--user-data-dir=${userDataDir}`],
     env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1', ELECTRON_ENABLE_LOGGING: '0' },
     timeout: 25_000,
@@ -136,8 +136,8 @@ try {
   if (packaged) {
     expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true)
     const stats = await page.evaluate(() => window.glassNewsDesktop.storageGetStats())
-    expect(stats.schemaVersion).toBe(22)
-    passed('打包应用加载渲染器与 SQLite v22')
+    expect(stats.schemaVersion).toBe(23)
+    passed('打包应用加载渲染器与 SQLite v23')
   } else {
     await expect.poll(() => page.evaluate(async () =>
       (await window.glassNewsDesktop.backendListClusters()).length), { timeout: 60_000 }).toBeGreaterThan(0)

@@ -82,7 +82,10 @@
     "verify:r22": "vitest run tests/r22-migration-v21.test.ts tests/r22-scroll-and-navigation.test.ts tests/r22-sources-and-directory.test.ts tests/r22-comments-engine.test.ts tests/r22-comments-security.test.ts tests/r22-mcp-and-skill.test.ts tests/r22-performance.test.ts",
     "benchmark:r22": "node scripts/benchmark-r22.mjs",
     "verify:r23": "vitest run tests/r23-migration-v22.test.ts tests/r23-settings-and-search.test.ts tests/r23-deeplink-and-local-doc.test.ts tests/r23-reading-and-audio.test.ts tests/r23-entity-curation-clustering.test.ts tests/r23-cross-module.test.ts tests/r23-backup-diagnostics-mcp.test.ts tests/r23-performance.test.ts",
-    "benchmark:r23": "node scripts/benchmark-r23.mjs"
+    "benchmark:r23": "node scripts/benchmark-r23.mjs",
+    "verify:r24": "vitest run tests/r24",
+    "benchmark:r24": "node scripts/benchmark-r24.mjs",
+    "verify:r24:manual": "node scripts/verify-r24-manual.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",

@@ -158,6 +158,20 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       synthesize: (request) => ipcRenderer.invoke('r22:comments-synthesize', request),
     },
   } satisfies R22Bridge,
+  stability: {
+    state:()=>ipcRenderer.sendSync('stability:state'),
+    subscribe(fn) {
+      const listener=()=>fn()
+      ipcRenderer.on('stability:changed',listener)
+      return ()=>{ipcRenderer.removeListener('stability:changed',listener)}
+    },
+    getHealth:()=>ipcRenderer.invoke('stability:get-health'),
+    preview:days=>ipcRenderer.invoke('stability:preview-retention',days),
+    run:days=>ipcRenderer.invoke('stability:run-retention',days),
+    list:()=>ipcRenderer.invoke('stability:list-snapshots'),
+    restore:name=>ipcRenderer.invoke('stability:restore-snapshot',name),
+    restart:()=>ipcRenderer.invoke('stability:enter-normal-mode'),
+  } satisfies import('../src/contracts/r24').StabilityBridge,
   r23: {
     savedSearches: {
       list: () => ipcRenderer.invoke('r23:saved-searches-list'),

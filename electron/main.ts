@@ -1,4 +1,7 @@
 import { app, BrowserWindow, globalShortcut, Notification } from 'electron'
+import { installCrashGuard, observeWindow } from './stability/crash-guard'
+import { prepareDatabase } from './stability/recovery'
+import { monitorPower } from './stability/power-network'
 import { closeAfterFlush } from './flush-window'
 import { recoverPendingRestore } from './backup-service'
 import { join } from 'node:path'
@@ -22,16 +25,13 @@ import { installMacApplicationMenu } from './app-menu'
 import { mainT } from './i18n-main'
 import { attachMainWindowEvents, createMainBrowserWindow } from './main-window-lifecycle'
 import { initializeDeepLinkRuntime } from './deep-link-service'
-
 if (process.platform === 'win32') {
   app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
 }
-
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
 if (!gotSingleInstanceLock) {
   app.quit()
 }
-
 let mainWindow: BrowserWindow | null = null
 let windowStateTracker: WindowStateTracker | null = null
 let trayService: TrayService | null = null
@@ -43,7 +43,6 @@ let backupRestoreInFlight = false
 let currentCloseBehavior: 'tray' | 'quit' = 'tray'
 let currentTrayHintShown = false
 const readerWebController = createReaderWebController(() => mainWindow)
-
 const isDev = !app.isPackaged
 const capture = createCaptureWindowController(isDev, resolveAppIconPath)
 const backgroundSync = createBackgroundSync({
@@ -53,7 +52,6 @@ const backgroundSync = createBackgroundSync({
   get isQuitting() { return isQuitting },
 })
 const { configureBackgroundSyncScheduler, runPostSyncAlertCheck, triggerBackgroundSync } = backgroundSync
-
 const deepLinks = initializeDeepLinkRuntime({
   appLike: app,
   getSettings: () => readStoredSettings(),
@@ -66,7 +64,6 @@ const deepLinks = initializeDeepLinkRuntime({
   },
   logger: (message, error) => logger?.warn(message, error),
 })
-
 function showAndFocusMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createMainWindow(readStoredSettings())
@@ -81,17 +78,16 @@ function showAndFocusMainWindow(): void {
   readerWebController.resumeAfterShow()
   mainWindow.focus()
 }
-
 function syncDesktopBehaviorFlags(rawSettings: unknown): void {
   const desktop = readDesktopSettingsFields(rawSettings)
   currentCloseBehavior = desktop.closeBehavior
   currentTrayHintShown = desktop.trayHintShown
 }
-
 function createMainWindow(storedSettings?: unknown) {
   const startHidden = !activationRequested && process.argv.includes('--hidden') && Boolean(trayService?.enabled)
   const created = createMainBrowserWindow({ storedSettings, startHidden })
   mainWindow = created.window
+  observeWindow(mainWindow)
   const initialWindowState = created.initialWindowState
 
   if (startHidden && process.platform === 'linux') {
@@ -155,7 +151,6 @@ function createMainWindow(storedSettings?: unknown) {
     if (process.platform !== 'darwin' && !isQuitting) capture.window?.close()
   })
 }
-
 if (gotSingleInstanceLock) {
   app.on('second-instance', (_event, argv) => {
     activationRequested = true
@@ -193,6 +188,9 @@ if (gotSingleInstanceLock) {
     }
 
     recoverPendingRestore()
+    if (!prepareDatabase()) { app.quit(); return }
+    installCrashGuard(()=>mainWindow,()=>isQuitting)
+    monitorPower(()=>mainWindow,()=>triggerBackgroundSync('interval'))
     const stored = readStoredSettings() as {
       shortcuts?: { globalCapture?: unknown }
       sources?: { customProxyUrl?: unknown }

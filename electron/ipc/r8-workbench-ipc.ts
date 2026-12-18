@@ -17,6 +17,7 @@ import { clearAllAlerts, dismissAlertItem, listRecentAlerts } from '../backend/a
 import { getSearchIndexStats, querySearchIndex, rebuildSearchIndex } from '../backend/search-index'
 import { exportBackupWithDialog, importBackupWithDialog } from '../backup-service'
 import { applyUpdaterProxyConfig } from '../updater-service'
+import { runtime } from '../stability/runtime'
 import { getStorageStats, pruneExpiredData } from '../backend/storage-maintenance'
 import { asRecord, applyLoginItemFromSettings } from '../desktop-settings'
 import { extractAlertEvaluationSettings, readStorageSettingsFields } from '../background-sync'
@@ -40,6 +41,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('storage:prune-now', (_event, retentionDaysOverride?: unknown) => {
+    if (runtime.safe) throw Error('safe-mode')
     if(ctx.backupRestoreInFlight) throw Error('恢复中')
     const configured = readStorageSettingsFields(readStoredSettings()).retentionDays
     const retentionDays =

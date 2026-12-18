@@ -9,6 +9,9 @@ import { evaluatePostSyncAlerts, type AlertEvaluationSettings } from './backend/
 import { refreshPendingIndex } from './backend/search-index'
 import { captureDatabaseCancellation } from './backend/database'
 import { type MainLogger } from './logger'
+import { paused, runtime } from './stability/runtime'
+import { recordEvent } from './backend/health-snapshot'
+import { getDatabase } from './backend/database'
 import { pruneExpiredData } from './backend/storage-maintenance'
 import { asRecord } from './desktop-settings'
 import { evaluateAutomationRules } from './backend/rule-engine'
@@ -81,20 +84,27 @@ interface BackgroundSyncContext {
   readonly isQuitting: boolean
 }
 
+function automaticDays(settings: unknown) {
+  const auto = asRecord(asRecord(asRecord(settings).maintenance).autoRetention)
+  const days = auto.keepDays
+  return auto.enabled === true && typeof days === 'number' && Number.isInteger(days) && days >= 1 && days <= 3650 ? days : 0
+}
+
 export function createBackgroundSync(ctx: BackgroundSyncContext) {
   let backgroundSyncTimer: ReturnType<typeof setInterval> | null = null
   let scheduleSlotTimer: ReturnType<typeof setInterval> | null = null
   let startupPruneTimer: ReturnType<typeof setTimeout> | null = null
   let backgroundSyncInFlight = false
   let disposed = false
-  const workspaceUnavailable = () => disposed || ctx.isQuitting || ctx.backupRestoreInFlight
+  const workspaceUnavailable = () => disposed || ctx.isQuitting || ctx.backupRestoreInFlight || paused()
 
   function runLightweightRetentionPrune(reason: string): void {
     if (workspaceUnavailable()) return
     try {
-      const { retentionDays } = readStorageSettingsFields(readStoredSettings())
+      const retentionDays = automaticDays(readStoredSettings())
       if (retentionDays <= 0) return
       const result = pruneExpiredData(retentionDays, { compact: false })
+      recordEvent(getDatabase(),'retention-run')
       if (
         result.deletedSources > 0 ||
         result.deletedTopics > 0 ||
@@ -252,6 +262,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
 
   async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void> {
     if (backgroundSyncInFlight || workspaceUnavailable()) return
+    const start = Date.now()
     const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
     backgroundSyncInFlight = true
     try {
@@ -268,6 +279,8 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
         totalImported: result.totalImported,
         clusters: result.clusters,
       })
+      if (result.ok) runtime.lastSync = Date.now()
+      runtime.lastSyncMs = Date.now()-start
       runLightweightRetentionPrune('post-sync')
       try {
         refreshPendingIndex()
@@ -317,7 +330,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
   }
 
   function scheduleStartupPrune(settings: unknown): void {
-    if (readStorageSettingsFields(settings).retentionDays <= 0 || disposed || ctx.isQuitting) return
+    if (automaticDays(settings) <= 0 || disposed || ctx.isQuitting) return
     startupPruneTimer = setTimeout(() => {
       startupPruneTimer = null
       runLightweightRetentionPrune('startup')

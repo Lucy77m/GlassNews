@@ -269,6 +269,7 @@ function createDefaultSynthesizePort(): BroadsheetSynthesizePort {
   }
 }
 
+import { inSafeMode } from '@/platform/stability'
 export class BroadsheetAudioController {
   private readonly speech: SpeechPort
   private readonly playback: AudioPlaybackPort
@@ -563,6 +564,7 @@ export class BroadsheetAudioController {
   }
 
   private startCurrent(): void {
+    if (inSafeMode) { this.stop(); return }
     const myToken = ++this.token
     this.cancelPlayback()
     const { segments, currentIndex, engine, rate } = this.snapshot
@@ -670,6 +672,7 @@ export class BroadsheetAudioController {
   }
 
   resume(): void {
+    if (inSafeMode) return
     if (!this.snapshot.active) return
     if (this.snapshot.state === 'playing') return
     if (this.snapshot.kind === 'podcast') {

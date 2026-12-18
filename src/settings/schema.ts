@@ -282,6 +282,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     autoCheckOnStartup: boolean
     includePrerelease: boolean
   }
+  maintenance?: { autoRetention?: { enabled: boolean; keepDays: number } }
+  stability?: { crashRecovery?: boolean }
   storage: {
     retentionDays: 0 | 7 | 14 | 30 | 90
     offlineMediaLimitMb: 100 | 200 | 500

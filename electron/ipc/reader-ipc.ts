@@ -1,3 +1,4 @@
+import { handleAsset } from '../stability/storage-fault'
 import { ipcMain, session } from 'electron'
 import { join } from 'node:path'
 import { listReadItemKeys, markReadItems, markUnreadItems } from '../backend/read-state'
@@ -26,7 +27,7 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
       listHighlights(filter),
   )
 
-  ipcMain.handle('highlights:create', (_event, input: CreateHighlightInput) => {
+  handleAsset(ipcMain, 'highlights:create', (_event, input: CreateHighlightInput) => {
     const created = createHighlight(input)
     try {
       upsertSearchDoc({
@@ -48,7 +49,7 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
     return created
   })
 
-  ipcMain.handle('highlights:update', (_event, input: UpdateHighlightInput) => {
+  handleAsset(ipcMain, 'highlights:update', (_event, input: UpdateHighlightInput) => {
     const updated = updateHighlight(input)
     if (updated) {
       try {
@@ -72,7 +73,7 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
     return updated
   })
 
-  ipcMain.handle('highlights:delete', (_event, id: unknown) => {
+  handleAsset(ipcMain, 'highlights:delete', (_event, id: unknown) => {
     const targetId = typeof id === 'string' ? id : ''
     const deleted = deleteHighlight(targetId)
     if (deleted && targetId) {

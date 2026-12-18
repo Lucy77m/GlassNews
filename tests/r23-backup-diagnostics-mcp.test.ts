@@ -193,7 +193,7 @@ describe('R23 W7 · redacted diagnostic bundle', () => {
       storageBackend: 'electron-ipc',
       glassProbe: { ok: true, path: join(home, 'AppData', 'GlassNews') },
       settings: { networkMode: 'cn-direct' },
-      dbReport: { schemaVersion: 22, integrity: 'ok', dbPath: join(home, 'GlassNews', 'glassnews.db') },
+      dbReport: { schemaVersion: 23, integrity: 'ok', dbPath: join(home, 'GlassNews', 'glassnews.db') },
       logLines: [`token=${token}`, `home=${home}`],
       generatedAt: '2026-12-18T00:00:00.000Z',
     })
@@ -203,7 +203,7 @@ describe('R23 W7 · redacted diagnostic bundle', () => {
       expect(output.toLowerCase()).not.toContain('ghp_')
     }
     expect(bundle.markdown).toContain('# GlassNews 脱敏诊断包')
-    expect(bundle.markdown).toContain('Schema 版本：22')
+    expect(bundle.markdown).toContain('Schema 版本：23')
   })
 
   it('sanitizeUserPaths replaces Windows and POSIX home paths', () => {

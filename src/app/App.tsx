@@ -11,6 +11,7 @@ import { getPlatformAdapter } from '@/platform'
 import { GitHubSidebarNav } from '@/views/github/GitHubSidebarNav'
 import { useDesktopWorkspace } from './hooks/useDesktopWorkspace'
 import { submitStandaloneCapture } from '@/lib/capture-standalone'
+import { StabilityBanner } from './components/StabilityBanner'
 import { ActiveViewRouter } from './components/ActiveViewRouter'
 import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { WorkspaceModals } from './components/WorkspaceModals'
@@ -258,6 +259,7 @@ function MainDesktopApp() {
         <WorkspaceModals {...workspace} />
       }
     >
+      <StabilityBanner />
       <ActiveViewRouter {...workspace} />
     </AppShell>
   )

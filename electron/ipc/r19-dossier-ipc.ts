@@ -1,3 +1,4 @@
+import { handleAsset } from '../stability/storage-fault'
 import { clipboard as electronClipboard, ipcMain } from 'electron'
 import type {
   AddDossierItemInput,
@@ -191,7 +192,7 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
     return getDossier(database(), id)
   })
 
-  ipcMain.handle('dossier:create', (_event, rawInput: unknown) => {
+  handleAsset(ipcMain, 'dossier:create', (_event, rawInput: unknown) => {
     const rec = asRecord(rawInput)
     const input: CreateDossierInput = {
       title: bounded(rec.title, 160) || '未命名选题单',
@@ -210,7 +211,7 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
     return createDossier(database(), input)
   })
 
-  ipcMain.handle('dossier:update', (_event, dossierId: unknown, rawPatch: unknown) => {
+  handleAsset(ipcMain, 'dossier:update', (_event, dossierId: unknown, rawPatch: unknown) => {
     const id = bounded(dossierId, 160)
     if (!id) return null
     const rec = asRecord(rawPatch)
@@ -232,13 +233,13 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
     return updateDossier(database(), id, patch)
   })
 
-  ipcMain.handle('dossier:delete', (_event, dossierId: unknown) => {
+  handleAsset(ipcMain, 'dossier:delete', (_event, dossierId: unknown) => {
     const id = bounded(dossierId, 160)
     if (!id) return { ok: false }
     return { ok: deleteDossier(database(), id) }
   })
 
-  ipcMain.handle('dossier:add-item', (_event, dossierId: unknown, rawInput: unknown) => {
+  handleAsset(ipcMain, 'dossier:add-item', (_event, dossierId: unknown, rawInput: unknown) => {
     const id = bounded(dossierId, 160)
     const rec = asRecord(rawInput)
     const itemKind = ITEM_KINDS.includes(rec.itemKind as DossierItemKind)
@@ -256,14 +257,14 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
     return addDossierItem(database(), id, input)
   })
 
-  ipcMain.handle('dossier:remove-item', (_event, dossierId: unknown, itemId: unknown) => {
+  handleAsset(ipcMain, 'dossier:remove-item', (_event, dossierId: unknown, itemId: unknown) => {
     const dId = bounded(dossierId, 160)
     const iId = bounded(itemId, 160)
     if (!dId || !iId) return { ok: false }
     return { ok: removeDossierItem(database(), dId, iId) }
   })
 
-  ipcMain.handle('dossier:reorder-items', (_event, dossierId: unknown, itemIds: unknown) => {
+  handleAsset(ipcMain, 'dossier:reorder-items', (_event, dossierId: unknown, itemIds: unknown) => {
     const dId = bounded(dossierId, 160)
     if (!dId || !Array.isArray(itemIds)) return { ok: false }
     const ids = itemIds.map((x) => bounded(x, 160)).filter(Boolean)
@@ -271,7 +272,7 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
     return { ok: true }
   })
 
-  ipcMain.handle('dossier:update-item-note', (_event, dossierId: unknown, itemId: unknown, userNote: unknown) => {
+  handleAsset(ipcMain, 'dossier:update-item-note', (_event, dossierId: unknown, itemId: unknown, userNote: unknown) => {
     const dId = bounded(dossierId, 160)
     const iId = bounded(itemId, 160)
     if (!dId || !iId) return null

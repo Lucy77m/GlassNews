@@ -1,3 +1,4 @@
+import { r24 } from './r24'
 import { common } from './common'
 import { pulse } from './pulse'
 import { channels } from './channels'
@@ -27,4 +28,5 @@ export const enUS: Messages = {
   ...r21,
   ...r22,
   ...r23,
+  ...r24,
 }

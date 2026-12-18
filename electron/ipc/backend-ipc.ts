@@ -9,6 +9,7 @@ function sensitivity() {
   return resolveSensitivityThreshold(value === 'sensitive' || value === 'conservative' ? value : 'balanced')
 }
 import { readStoredSettings, writeStoredSettings } from '../settings-service'
+import { runtime } from '../stability/runtime'
 import { captureBackendSource, getBackendDebateRun, listBackendAdapterStatuses, listBackendChannelItems, listBackendChannelPreviews, listBackendClusters, listBackendChanges, listBackendDebateRuns, listBackendFeeds, listBackendSnapshots, listBackendSyncStatus, getBackendTopicDetail, readBackendArticle, refreshBackendTopic, runBackendDebate, proxyBackendImage, searchBackendLocal, syncBackendAdapter, syncBackendAll, syncBackendFeeds } from '../backend-service'
 import { indexTranslations, refreshPendingIndex } from '../backend/search-index'
 import { captureDatabaseCancellation, getDatabase } from '../backend/database'
@@ -151,7 +152,10 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     ensureWritable()
     const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
     const request = options && typeof options === 'object' ? (options as Parameters<typeof syncBackendAll>[0]) : {}
+    const start=Date.now()
     const result = await syncBackendAll({ ...request, sourceRouting: sourceRoutingFromStored(), shouldCancel })
+    if (result.ok) runtime.lastSync=Date.now()
+    runtime.lastSyncMs=Date.now()-start
     if (shouldCancel()) return result
     try {
       refreshPendingIndex()

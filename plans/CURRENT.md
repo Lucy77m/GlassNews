@@ -30,3 +30,6 @@
 6. **门面行数与零发布**：`main.ts ≤350`；零 push/tag/Release；`plans/` 顶层 2 份；`src/mobile/` 零改动；MCP 保持 **51 Tools / 9 Resources / 7 Prompts**（本阶段不新增 MCP 工具，避免 skill-sync 抖动）。
 
 - [x] R24 W0 已锁定 c514065 基线，见 [验收记录](../docs/design/r24/acceptance.md)。实窗遗留四项失败，R7 通过。
+- [x] R24 W1 稳定性与数据健康完成。W0 提交 219980f。SQLite v23，Backup v4，MCP 51/9/7，零发布。pnpm test 950 通过，W1 专项 25 通过，4 项新预算与 24 项旧预算通过，三次崩溃恢复实窗通过。探针 243/244，经济观察网解析为空。
+- [ ] W2–W8 本轮未启动。下次先看 [W1 验收与遗留](../docs/design/r24/acceptance.md)，W2 核对 R23 自动备份生产调度缺口和备份恢复演练。旧实窗四项失败留存。
+- 默认并发全测末轮 R20 选择器 P95 波动超标，双 worker 完整复测 950 通过、22 跳过，原阈值不变。

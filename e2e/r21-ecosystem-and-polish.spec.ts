@@ -285,7 +285,7 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       await dbPanel.getByRole('button', { name: '运行体检' }).click()
       await expect(dbPanel.getByText('正常').first()).toBeVisible({ timeout: 15000 })
       const diag = await page.evaluate(async () => (window as any).glassNewsDesktop.r21.diagnostics.runCheck())
-      expect(diag.schemaVersion).toBe(22)
+      expect(diag.schemaVersion).toBe(23)
       expect(diag.integrity).toBe('ok')
       expect(diag.syncQueue.runningRuns).toBe(0)
 

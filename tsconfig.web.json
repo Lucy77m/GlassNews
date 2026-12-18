@@ -35,6 +35,8 @@
     "tests/**/*.tsx",
     "electron/backend-service.ts",
     "electron/backend/**/*.ts",
+    "electron/stability/**/*.ts",
+    "electron/db-snapshot.ts",
     "electron/settings-service.ts",
     "electron/atomic-file.ts",
     "electron/auto-backup-service.ts",
