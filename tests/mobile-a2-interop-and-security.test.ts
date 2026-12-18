@@ -124,28 +124,39 @@ describe('Mobile Stage A2: Sanitized Backup v4 Extension & Static Security Guard
   })
 
   it('enforces AndroidManifest, MainActivity plugin registration order, Capacitor security flags, and src/mobile guardrails', () => {
-    // 1. AndroidManifest.xml
+    // 1. AndroidManifest.xml — Stage A3: strictly 4 permissions (media foreground service added)
     const manifest = fs.readFileSync(path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
     const permissions = [...manifest.matchAll(/android:name="(android\.permission\.[^"]+)"/g)].map((m) => m[1])
     expect(permissions.sort()).toEqual([
       'android.permission.ACCESS_NETWORK_STATE',
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
       'android.permission.INTERNET',
     ])
     expect(manifest).not.toContain('POST_NOTIFICATIONS')
-    expect(manifest).not.toContain('FOREGROUND_SERVICE')
+    expect(manifest).not.toContain('WAKE_LOCK')
+    expect(manifest).not.toContain('RECEIVE_BOOT_COMPLETED')
     expect(manifest).toContain('android:allowBackup="false"')
     expect(manifest).toContain('android:usesCleartextTraffic="false"')
     expect(manifest).toContain('android.intent.action.SEND')
     expect(manifest).toContain('android:mimeType="text/plain"')
+    expect(manifest).toContain('android:foregroundServiceType="mediaPlayback"')
+    expect(manifest).toContain('android.app.shortcuts')
 
-    // 2. MainActivity.java: registerPlugin MUST happen before super.onCreate
+    // 2. MainActivity.java: registerPlugin MUST happen before super.onCreate (5 plugins in A3)
     const mainActivity = fs.readFileSync(
       path.join(ROOT, 'android/app/src/main/java/com/glassnews/app/mobile/MainActivity.java'),
       'utf8',
     )
     const superIdx = mainActivity.indexOf('super.onCreate(savedInstanceState)')
     expect(superIdx).toBeGreaterThan(0)
-    for (const plugin of ['GlassNewsVaultPlugin', 'GlassNewsTtsPlugin', 'GlassNewsShareTargetPlugin']) {
+    for (const plugin of [
+      'GlassNewsVaultPlugin',
+      'GlassNewsTtsPlugin',
+      'GlassNewsShareTargetPlugin',
+      'GlassNewsMediaPlugin',
+      'GlassNewsAppShortcutsPlugin',
+    ]) {
       const idx = mainActivity.indexOf(`registerPlugin(${plugin}.class)`)
       expect(idx).toBeGreaterThan(0)
       expect(idx).toBeLessThan(superIdx)

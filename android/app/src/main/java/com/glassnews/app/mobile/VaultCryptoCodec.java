@@ -20,8 +20,13 @@ public final class VaultCryptoCodec {
     public static final String PAYLOAD_VERSION = "v1";
     private static final String CIPHER_TRANSFORMATION = "AES/GCM/NoPadding";
     private static final String AAD_PREFIX = "glassnews-vault-v1:";
-    private static final Pattern ALLOWED_KEY_PATTERN =
-        Pattern.compile("^(?:webdav-sync-secret|sync-passphrase):[A-Za-z0-9._-]{1,80}$");
+    /**
+     * Stage A3 allowlist — must stay byte-identical to `src/mobile/native/vault-bridge.ts`:
+     * webdav-sync-secret / sync-passphrase / byok-api-key / feed-sync-secret prefixes.
+     */
+    private static final Pattern ALLOWED_KEY_PATTERN = Pattern.compile(
+        "^(?:webdav-sync-secret|sync-passphrase|byok-api-key|feed-sync-secret):[A-Za-z0-9._-]{1,80}$"
+    );
 
     private VaultCryptoCodec() {}
 

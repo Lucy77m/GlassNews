@@ -7,14 +7,28 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Stage A3 D8 — keyless Release signing scaffold.
+// Credentials are read ONLY from a gitignored `android/keystore.properties` file or
+// GLASSNEWS_* environment variables. Never commit any keystore or password to the repo.
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+def hasKeystoreProperties = false
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { stream ->
+        keystoreProperties.load(stream)
+    }
+    hasKeystoreProperties = keystoreProperties.getProperty('storeFile') != null
+}
+def hasKeystoreEnv = System.getenv('GLASSNEWS_KEYSTORE_PATH') != null
+
 android {
     namespace = "com.glassnews.app.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.glassnews.app.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 101
+        versionName "0.1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +36,30 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (hasKeystoreProperties) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            } else if (hasKeystoreEnv) {
+                storeFile file(System.getenv('GLASSNEWS_KEYSTORE_PATH'))
+                storePassword System.getenv('GLASSNEWS_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('GLASSNEWS_KEY_ALIAS')
+                keyPassword System.getenv('GLASSNEWS_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Unsigned (or debug-signed) Release build when no keystore is provided —
+            // R8 shrinking/obfuscation still compiles and is verified in CI.
+            if (hasKeystoreProperties || hasKeystoreEnv) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="media_channel_name">재생</string>
+    <string name="media_action_prev">이전 단락</string>
+    <string name="media_action_play">재생</string>
+    <string name="media_action_pause">일시정지</string>
+    <string name="media_action_next">다음 단락</string>
+    <string name="media_action_stop">정지</string>
+
+    <string name="shortcut_front_page_short">1면</string>
+    <string name="shortcut_front_page_long">오늘의 1면 열기</string>
+    <string name="shortcut_rumor_desk_short">소문 데스크</string>
+    <string name="shortcut_rumor_desk_long">소문과 풍문 관찰실 열기</string>
+    <string name="shortcut_search_short">검색</string>
+    <string name="shortcut_search_long">토픽과 기사 검색</string>
+    <string name="shortcut_library_short">라이브러리</string>
+    <string name="shortcut_library_long">라이브러리 열기</string>
+</resources>

@@ -1,4 +1,4 @@
-name: Android Debug APK (Stage A2)
+name: Android Debug APK (Stage A3)
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   build-android-debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,11 +35,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck and run Mobile A1 & A2 unit gates
+      - name: Typecheck and run Mobile A1 & A2 & A3 unit gates
         run: |
           pnpm typecheck
           pnpm verify:mobile:a1
           pnpm verify:mobile:a2
+          pnpm verify:mobile:a3
 
       - name: Build mobile web bundle and sync Capacitor Android
         run: pnpm mobile:sync
@@ -49,6 +50,19 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Verify R8 Release compile (unsigned, keyless scaffold)
+        working-directory: android
+        run: ./gradlew assembleRelease
+
+      - name: Verify merged manifest keeps exactly 4 permissions
+        working-directory: android
+        run: |
+          MANIFEST=app/build/intermediates/merged_manifests/release/AndroidManifest.xml
+          test -f "$MANIFEST" || MANIFEST=app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+          PERMS=$(grep -c 'uses-permission' "$MANIFEST")
+          echo "Merged manifest permission count: $PERMS"
+          test "$PERMS" -eq 4
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

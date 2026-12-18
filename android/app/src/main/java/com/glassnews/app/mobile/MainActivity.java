@@ -12,9 +12,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GlassNewsVaultPlugin.class);
         registerPlugin(GlassNewsTtsPlugin.class);
         registerPlugin(GlassNewsShareTargetPlugin.class);
+        registerPlugin(GlassNewsMediaPlugin.class);
+        registerPlugin(GlassNewsAppShortcutsPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         GlassNewsShareTargetPlugin.dispatchIntent(getBridge(), getIntent());
+        GlassNewsAppShortcutsPlugin.dispatchIntent(getIntent());
     }
 
     @Override
@@ -22,5 +25,6 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         GlassNewsShareTargetPlugin.dispatchIntent(getBridge(), intent);
+        GlassNewsAppShortcutsPlugin.dispatchIntent(intent);
     }
 }

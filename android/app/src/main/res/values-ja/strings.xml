@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="media_channel_name">再生</string>
+    <string name="media_action_prev">前の段落</string>
+    <string name="media_action_play">再生</string>
+    <string name="media_action_pause">一時停止</string>
+    <string name="media_action_next">次の段落</string>
+    <string name="media_action_stop">停止</string>
+
+    <string name="shortcut_front_page_short">トップ</string>
+    <string name="shortcut_front_page_long">今日のトップを開く</string>
+    <string name="shortcut_rumor_desk_short">噂デスク</string>
+    <string name="shortcut_rumor_desk_long">噂と伝聞の観察室を開く</string>
+    <string name="shortcut_search_short">検索</string>
+    <string name="shortcut_search_long">トピックと記事を検索</string>
+    <string name="shortcut_library_short">ライブラリ</string>
+    <string name="shortcut_library_long">ライブラリを開く</string>
+</resources>

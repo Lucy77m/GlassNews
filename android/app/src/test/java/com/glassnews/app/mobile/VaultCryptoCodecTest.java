@@ -24,9 +24,16 @@ public class VaultCryptoCodecTest {
     public void enforcesKeyAllowlistStrictly() {
         assertTrue(VaultCryptoCodec.isAllowedKey("webdav-sync-secret:default"));
         assertTrue(VaultCryptoCodec.isAllowedKey("sync-passphrase:profile_1.a-b"));
+        // Stage A3: BYOK provider keys and FreshRSS/Miniflux account secrets.
+        assertTrue(VaultCryptoCodec.isAllowedKey("byok-api-key:openai.gpt-4o"));
+        assertTrue(VaultCryptoCodec.isAllowedKey("feed-sync-secret:miniflux_prod"));
         assertFalse(VaultCryptoCodec.isAllowedKey("api-key:openai"));
+        assertFalse(VaultCryptoCodec.isAllowedKey("byok-api-key:"));
+        assertFalse(VaultCryptoCodec.isAllowedKey("feed-sync-secret:bad/slash"));
         assertFalse(VaultCryptoCodec.isAllowedKey("webdav-sync-secret:"));
         assertFalse(VaultCryptoCodec.isAllowedKey("webdav-sync-secret:bad/slash"));
+        assertFalse(VaultCryptoCodec.isAllowedKey("tts-api-key:default"));
+        assertFalse(VaultCryptoCodec.isAllowedKey("search-api-key:tavily"));
         assertFalse(VaultCryptoCodec.isAllowedKey(null));
     }
 

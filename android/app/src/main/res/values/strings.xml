@@ -4,4 +4,22 @@
     <string name="title_activity_main">GlassNews</string>
     <string name="package_name">com.glassnews.app.mobile</string>
     <string name="custom_url_scheme">com.glassnews.app.mobile</string>
+
+    <!-- Stage A3 D7: media notification channel + transport actions -->
+    <string name="media_channel_name">Playback</string>
+    <string name="media_action_prev">Previous paragraph</string>
+    <string name="media_action_play">Play</string>
+    <string name="media_action_pause">Pause</string>
+    <string name="media_action_next">Next paragraph</string>
+    <string name="media_action_stop">Stop</string>
+
+    <!-- Stage A3 D7: zero-permission App Shortcuts -->
+    <string name="shortcut_front_page_short">Front page</string>
+    <string name="shortcut_front_page_long">Open front page</string>
+    <string name="shortcut_rumor_desk_short">Rumor desk</string>
+    <string name="shortcut_rumor_desk_long">Open rumor desk</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search topics and articles</string>
+    <string name="shortcut_library_short">Library</string>
+    <string name="shortcut_library_long">Open library</string>
 </resources>
