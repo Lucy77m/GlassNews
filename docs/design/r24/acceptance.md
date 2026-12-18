@@ -100,3 +100,25 @@ pnpm benchmark:r24 通过，包括既有 24 项。下表单位 ms。五次采样
 **≥88 结构性不可达**：用与 CLI 同源的 `react.doctor/api/score` 删减实验证明——仅 `liquid-glass/` 18 条时分数即 85，去其 2 条 P2 才到 88。这 2 条为 `src/components/liquid-glass/controls/shared.ts:12`（no-derived-state，P2）与 `glass-button-group.tsx:196`（jsx-no-constructed-context-values，P2）；该目录受「`git diff -- src/components/liquid-glass/ 必须为空`、严禁修改」硬红线冻结。非玻璃 `no-giant-component`(22)/高复杂度(59) 对分数零影响。
 
 **NOT_DONE（有意不做）**：22 个 non-glass giant + 59 处高复杂度的批量拆分对分数零提升且属「为凑分拆碎代码」，按计划不执行；如需以可维护性为目标可另立工作项。未改 `liquid-glass/`、未改 `src/mobile/`、未放宽任何阈值、未发布。
+
+## W6 · 依赖/安全体检与 CI 对齐
+
+- `pnpm audit`（官方 registry）：**生产依赖 0 漏洞**；全量（含 dev 构建工具链）剩 25 项（21 high / 4 moderate），全部仅存在于 electron-builder 打包工具链（tar / glob / minimatch），其修复均需 **major 跳跃**（tar ≥8.0.0、glob ≥14.0.6、minimatch ≥11.0.8），按 R24「仅补丁级升级、大版本跳跃不做」政策不强制升级，且不随应用产物分发，如实记 `WARN_NOT_MET`（dev-only）。
+- 本轮按补丁级处置：`semver` 7.7.4 → 7.8.6（electron-updater 生产链 + app-builder-lib，GHSA-rfgr-cjwv-66j6）；`ejs` 3.1.8 → 3.1.10（electron-builder 构建链）。经 `pnpm-workspace.yaml` overrides 落地，锁文件仅小幅变更；重装后生产审计归零。附带 `electron-winstaller` 的 `@electron/asar` 由 3.2.1 重解到 3.4.1（3.x 内）。
+- Electron 补丁核对：装机 45.7.0，官方 45.x 最新 **45.8.2**（45.8.0 含 ANGLE/Chromium/Dawn/PDFium/Skia/V8 安全回补，Chromium 156.0.8078.149/157/159）；现有 `^45.7.0` 范围已允许 45.8.2，建议 W8 隔离打包前升级，本轮不重复下载二进制，记 `RECORDED_NOT_APPLIED`。
+- 许可证再扫描（`scripts/check-licenses.mjs`，零新增依赖）：扫描 408 个已安装包，**unknown=0、GPL/AGPL=0**；离线双语词典 CC0/Wikidata 归属已在 `THIRD_PARTY_NOTICES.md` 声明。MPL-2.0（lightningcss）为既有 Tailwind 构建期依赖，不随产物分发。
+- CI 对齐（`.github/workflows/ci.yml`，**仅配置、未推送未触发**）：verify-windows 追加 `verify:r23` / `verify:r24` / `verify:i18n` / 行数上限 / 冻结哈希 / 跨语零重叠；新增独立 `verify-a11y` job（Windows）跑 `e2e/r24-accessibility.spec.ts` 并上传 `artifacts/r24/a11y-report.json`。YAML 静态解析通过（4 jobs）。
+
+| 检查 | 实测 |
+| --- | --- |
+| `pnpm audit --prod` | 0 漏洞 |
+| `pnpm audit`（全量） | 25（21 high tar / 4 moderate glob·minimatch·tar，全为 dev 构建链，需 major 跳跃，`WARN_NOT_MET`） |
+| `scripts/check-licenses.mjs` | unknown=0 / forbidden=0 / CC0=true，408 包 |
+| `scripts/check-core-line-limits.mjs` | 全部达标（main.ts 312/350、backend-service 60/250、App 294/450、ArticleReaderPane 309/500、SourcesSection 292/420、SwarmView 258/380） |
+| `scripts/check-frozen-clustering-hash.mjs` | 3 项冻结哈希一致 |
+| `scripts/check-r24-xlingual-overlap.mjs` | 377 R24 条目 vs 冻结集零重叠 |
+| CI YAML | js-yaml 解析通过，verify-windows 14 步 + verify-a11y job |
+| `pnpm typecheck` | 通过 |
+| `pnpm test` | 1004 通过 / 22 跳过；唯一失败 r9 聚类基准为 135 并发争抢已知抖动，隔离复跑 115.98 ms < 250 ms 通过 |
+
+未推送、未打 tag、未触发 CI；未改 `src/mobile/`、`src/components/liquid-glass/`。审计原始 JSON 见 `artifacts/r24/audit-prod-after.json`、`audit-full-after.json`、`dependency-audit-summary.json`、`electron-patch-check.json`、`license-scan.json`。
