@@ -1,4 +1,5 @@
 import type { ArticleBlock } from './backend'
+import type { AudioPlaybackState } from './r21'
 import type { SearchScope, SearchTimeRange } from './r8'
 
 /* ------------------------------------------------------------------ */
@@ -45,6 +46,20 @@ export interface RecordReadingHistoryInput {
   sourceLabel?: string
   topicId?: string
   progressRatio?: number
+  /** 同一篇后续进度刷新传 `false`，仅更新进度与时间而不累加访问次数。 */
+  countVisit?: boolean
+}
+
+export interface ReadingHistoryRecordResult {
+  ok: boolean
+  item?: ReadingHistoryEntry
+  error?: string
+}
+
+export interface ReadingHistoryMutationResult {
+  ok: boolean
+  removed?: number
+  error?: string
 }
 
 export interface ReadingHistoryQuery {
@@ -295,5 +310,24 @@ export interface R23Bridge {
     list: () => Promise<LocalImportedDocMeta[]>
     get: (id: string) => Promise<LocalImportedDoc | null>
     remove: (id: string) => Promise<{ ok: boolean }>
+  }
+  readingHistory: {
+    record: (input: RecordReadingHistoryInput) => Promise<ReadingHistoryRecordResult>
+    list: (query?: ReadingHistoryQuery) => Promise<ReadingHistoryListResult>
+    remove: (url: string) => Promise<ReadingHistoryMutationResult>
+    clear: () => Promise<ReadingHistoryMutationResult>
+  }
+  audio: {
+    recentStates: (options?: { kind?: 'podcast' | 'article' | 'all'; limit?: number }) => Promise<AudioPlaybackState[]>
+    removeState: (audioUrl: string) => Promise<{ ok: boolean }>
+  }
+  articleExport: {
+    exportPdf: (input: {
+      title: string
+      subtitle?: string
+      blocks: ArticleBlock[]
+      sourceUrl?: string
+      filePath?: string
+    }) => Promise<{ ok: boolean; filePath?: string; bytes?: number; error?: string }>
   }
 }

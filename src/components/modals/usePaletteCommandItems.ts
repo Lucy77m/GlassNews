@@ -14,6 +14,7 @@ import {
   GitFork,
   Globe,
   HelpCircle,
+  History,
   Keyboard,
   Maximize2,
   MessageSquare,
@@ -42,6 +43,7 @@ import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
 import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { requestPulseViewMode, requestWeeklyReview } from '@/lib/pulse-view-intent'
+import { requestWatchlistSavedView } from '@/lib/watchlist-intent'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -59,6 +61,7 @@ const KIND_LABELS: Record<SearchDocKind, string> = {
   get directory() { return tr('r23.kind.directory') },
   get comment() { return tr('r23.kind.comment') },
   get local_doc() { return tr('r23.kind.localDoc') },
+  get reading_history() { return tr('r23.kind.readingHistory') },
 }
 
 /* i18n-exempt-start: local search synonyms stay Chinese */
@@ -243,6 +246,18 @@ export function usePaletteCommandItems(options: PaletteCommandItemOptions): Comm
                     sourceLabel: hit.sourceLabel,
                     platform: hit.platform as Platform | undefined,
                   })
+                }
+              } else if (hit.kind === 'reading_history') {
+                if (hit.url && onSelectSource) {
+                  onSelectSource({
+                    url: hit.url,
+                    title: hit.title,
+                    sourceLabel: hit.sourceLabel,
+                    platform: hit.platform as Platform | undefined,
+                  })
+                } else {
+                  requestWatchlistSavedView('history')
+                  onSelectView('watchlist')
                 }
               } else if (hit.url && onSelectSource) {
                 onSelectSource({
@@ -452,6 +467,19 @@ export function usePaletteCommandItems(options: PaletteCommandItemOptions): Comm
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('gn:open-audio-queue'))
           }
+        },
+      },
+      {
+        id: 'action-reading-history',
+        group: 'actions',
+        label: t('r23.palette.action.readingHistory'),
+        subtitle: t('r23.palette.action.readingHistorySub'),
+        keywords: 'history reading 最近阅读 阅读历史 收藏 稍后读',
+        icon: History,
+        run: () => {
+          onClose()
+          requestWatchlistSavedView('history')
+          onSelectView('watchlist')
         },
       },
       ...(getR21Bridge()?.localSync

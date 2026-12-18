@@ -4,6 +4,7 @@ import { listReadItemKeys, markReadItems, markUnreadItems } from '../backend/rea
 import { createHighlight, deleteHighlight, listHighlights, updateHighlight } from '../backend/highlights'
 import { getReadingProgress, listReadingProgress, saveReadingProgress } from '../backend/reading-progress'
 import type { CreateHighlightInput, HighlightColor, SaveReadingProgressInput, UpdateHighlightInput } from '../../src/contracts/r8'
+import type { HighlightCategory } from '../../src/contracts/r23'
 import { deleteSearchDoc, upsertSearchDoc } from '../backend/search-index'
 import type { ReaderWebBounds } from '../../src/contracts/backend'
 import type { MainIpcContext } from './types'
@@ -21,7 +22,7 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle(
     'highlights:list',
-    (_event, filter?: { articleUrl?: string; color?: HighlightColor; query?: string; limit?: number }) =>
+    (_event, filter?: { articleUrl?: string; color?: HighlightColor; category?: HighlightCategory; query?: string; limit?: number }) =>
       listHighlights(filter),
   )
 
@@ -34,7 +35,7 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
         entityId: created.id,
         title: created.articleTitle || created.quoteText.slice(0, 60),
         body: [created.quoteText, created.note].filter(Boolean).join('\n'),
-        tags: created.color,
+        tags: `${created.color} ${created.category ?? 'quote'}`,
         platform: created.platform,
         sourceLabel: created.sourceLabel || created.articleTitle || '高亮摘录',
         url: created.articleUrl,
@@ -57,7 +58,7 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
           entityId: updated.id,
           title: updated.articleTitle || updated.quoteText.slice(0, 60),
           body: [updated.quoteText, updated.note].filter(Boolean).join('\n'),
-          tags: updated.color,
+          tags: `${updated.color} ${updated.category ?? 'quote'}`,
           platform: updated.platform,
           sourceLabel: updated.sourceLabel || updated.articleTitle || '高亮摘录',
           url: updated.articleUrl,

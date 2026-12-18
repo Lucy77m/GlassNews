@@ -1,10 +1,16 @@
-import { ipcMain } from 'electron'
+import { dialog, ipcMain } from 'electron'
 import type { SearchScope, SearchTimeRange } from '../../src/contracts/r8'
 import type {
   LocalDocImportInput,
+  ReadingHistoryQuery,
+  RecordReadingHistoryInput,
   SavedSearchFilters,
   SavedSearchInput,
 } from '../../src/contracts/r23'
+import {
+  listRecentAudioPlaybackStates,
+  removeAudioPlaybackState,
+} from '../backend/audio-resume'
 import { getDatabase } from '../backend/database'
 import {
   getLocalDoc,
@@ -13,11 +19,21 @@ import {
   removeLocalDoc,
 } from '../backend/local-doc-importer'
 import {
+  clearReadingHistory,
+  listReadingHistory,
+  recordReadingHistory,
+  removeReadingHistoryEntry,
+} from '../backend/reading-history'
+import {
   listSavedSearches,
   removeSavedSearch,
   saveSavedSearch,
   setSavedSearchPinned,
 } from '../backend/saved-searches'
+import {
+  exportSingleArticlePdf,
+  normalizeSingleArticlePdfInput,
+} from '../backend/single-article-exporter'
 import { getDeepLinkRuntime, getDefaultDeepLinkStatus } from '../deep-link-service'
 import { readStoredSettings, writeStoredSettings } from '../settings-service'
 import type { MainIpcContext } from './types'
@@ -93,7 +109,32 @@ export function parseLocalDocImportInput(input: unknown): LocalDocImportInput {
   }
 }
 
-export function registerR23ExperienceIpc(_ctx: MainIpcContext): void {
+export function parseReadingHistoryInput(input: unknown): RecordReadingHistoryInput {
+  const rec = asRecord(input)
+  const ratio = Number(rec.progressRatio)
+  return {
+    url: bounded(rec.url, 2048),
+    title: bounded(rec.title, 300),
+    platform: bounded(rec.platform, 64) || 'manual',
+    ...(rec.sourceLabel ? { sourceLabel: bounded(rec.sourceLabel, 80) } : {}),
+    ...(rec.topicId ? { topicId: bounded(rec.topicId, 80) } : {}),
+    ...(Number.isFinite(ratio) ? { progressRatio: ratio } : {}),
+    ...(typeof rec.countVisit === 'boolean' ? { countVisit: rec.countVisit } : {}),
+  }
+}
+
+export function parseReadingHistoryQuery(input: unknown): ReadingHistoryQuery {
+  const rec = asRecord(input)
+  const query: ReadingHistoryQuery = {}
+  if (typeof rec.query === 'string' && rec.query.trim()) query.query = bounded(rec.query, 200)
+  const limit = Number(rec.limit)
+  if (Number.isFinite(limit)) query.limit = limit
+  const offset = Number(rec.offset)
+  if (Number.isFinite(offset)) query.offset = offset
+  return query
+}
+
+export function registerR23ExperienceIpc(ctx: MainIpcContext): void {
   ipcMain.handle('r23:saved-searches-list', () => listSavedSearches(getDatabase()))
 
   ipcMain.handle('r23:saved-searches-save', (_event, input: unknown) =>
@@ -143,4 +184,56 @@ export function registerR23ExperienceIpc(_ctx: MainIpcContext): void {
   ipcMain.handle('r23:local-docs-remove', (_event, id: unknown) =>
     removeLocalDoc(bounded(id, 160), getDatabase()),
   )
+
+  ipcMain.handle('r23:reading-history-record', (_event, input: unknown) => {
+    const settings = asRecord(readStoredSettings())
+    const reading = asRecord(settings.reading)
+    if (reading.recordHistory === false) {
+      return { ok: false, error: 'reading_history_disabled' }
+    }
+    return recordReadingHistory(parseReadingHistoryInput(input), getDatabase())
+  })
+
+  ipcMain.handle('r23:reading-history-list', (_event, query: unknown) =>
+    listReadingHistory(parseReadingHistoryQuery(query), getDatabase()),
+  )
+
+  ipcMain.handle('r23:reading-history-remove', (_event, url: unknown) =>
+    removeReadingHistoryEntry(bounded(url, 2048), getDatabase()),
+  )
+
+  ipcMain.handle('r23:reading-history-clear', () => clearReadingHistory(getDatabase()))
+
+  ipcMain.handle('r23:audio-recent-states', (_event, options: unknown) => {
+    const rec = asRecord(options)
+    const kind =
+      rec.kind === 'podcast' || rec.kind === 'article' || rec.kind === 'all'
+        ? rec.kind
+        : 'all'
+    return listRecentAudioPlaybackStates({ kind, limit: Number(rec.limit) || 8 }, getDatabase())
+  })
+
+  ipcMain.handle('r23:audio-remove-state', (_event, audioUrl: unknown) =>
+    removeAudioPlaybackState(bounded(audioUrl, 1024), getDatabase()),
+  )
+
+  ipcMain.handle('r23:article-export-pdf', async (_event, input: unknown) => {
+    const normalized = normalizeSingleArticlePdfInput(input)
+    let filePath = normalized.filePath ?? ''
+    if (!filePath) {
+      const options = {
+        title: '导出纯净 PDF',
+        defaultPath: `glassnews-article-${new Date().toISOString().slice(0, 10)}.pdf`,
+        filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      }
+      const result = ctx.mainWindow
+        ? await dialog.showSaveDialog(ctx.mainWindow, options)
+        : await dialog.showSaveDialog(options)
+      if (result.canceled || !result.filePath) {
+        return { ok: false, error: 'canceled' }
+      }
+      filePath = result.filePath
+    }
+    return exportSingleArticlePdf({ ...normalized, filePath })
+  })
 }

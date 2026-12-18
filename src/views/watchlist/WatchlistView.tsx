@@ -44,7 +44,9 @@ import {
   HighlightsRail,
   useHighlightsWallState,
 } from './HighlightsTab'
+import { ReadingHistoryPane } from './ReadingHistoryPane'
 import { DossierWorkspace } from './dossier/DossierWorkspace'
+import { consumeWatchlistSavedView, subscribeWatchlistSavedView } from '@/lib/watchlist-intent'
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -129,6 +131,10 @@ export function WatchlistView({
   onLoadMoreClusters,
 }: WatchlistViewProps) {
   const { t } = useI18n()
+  const [savedSubView, setSavedSubView] = useState<'saved' | 'history'>(
+    () => consumeWatchlistSavedView() ?? 'saved',
+  )
+  useEffect(() => subscribeWatchlistSavedView((view) => setSavedSubView(view)), [])
   const {
     scrollRef, showTracks, setShowTracks, range, setRange, loadingMore, setLoadingMore,
     topicFilter, setTopicFilter, savedFilter, setSavedFilter, savedSearch, setSavedSearch,
@@ -225,6 +231,15 @@ export function WatchlistView({
                 onGoRealtime={onGoRealtime}
               />
             )
+          ) : tab === 'saved' && savedSubView === 'history' ? (
+            <ReadingHistoryPane
+              settings={settings}
+              savedUrlSet={savedUrlSet}
+              webViewSuppressed={webViewSuppressed}
+              onToggleSaveArticle={onToggleSaveArticle}
+              onOpenTranslationSettings={onOpenTranslationSettings}
+              onToast={onToast}
+            />
           ) : activeSaved ? (
             <SavedArticlePane
               activeSaved={activeSaved}
@@ -294,6 +309,8 @@ export function WatchlistView({
           setSavedSearch={setSavedSearch}
           savedFilter={savedFilter}
           setSavedFilter={setSavedFilter}
+          savedSubView={savedSubView}
+          setSavedSubView={setSavedSubView}
           allSavedTags={allSavedTags}
           selectedTag={selectedTag}
           setSelectedTag={setSelectedTag}

@@ -250,6 +250,7 @@ export interface GlassNewsDesktopBridge {
   highlightsList?: (filter?: {
     articleUrl?: string
     color?: HighlightColor
+    category?: import('@/contracts/r23').HighlightCategory
     query?: string
     limit?: number
   }) => Promise<ArticleHighlight[]>
@@ -303,6 +304,7 @@ export interface PlatformAdapter {
     list(filter?: {
       articleUrl?: string
       color?: HighlightColor
+      category?: import('@/contracts/r23').HighlightCategory
       query?: string
       limit?: number
     }): Promise<ArticleHighlight[]>

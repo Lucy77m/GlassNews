@@ -1,3 +1,5 @@
+import type { HighlightCategory } from './r23'
+
 export type HighlightColor = 'amber' | 'pine' | 'vermilion'
 
 export interface ArticleHighlight {
@@ -14,6 +16,8 @@ export interface ArticleHighlight {
   prefixText: string
   suffixText: string
   color: HighlightColor
+  /** 批注语义分类：事实 / 洞见 / 引述 / 待核；默认 `quote`。 */
+  category?: HighlightCategory
   note: string
   createdAt: string
   updatedAt: string
@@ -31,12 +35,14 @@ export interface CreateHighlightInput {
   prefixText?: string
   suffixText?: string
   color?: HighlightColor
+  category?: HighlightCategory
   note?: string
 }
 
 export interface UpdateHighlightInput {
   id: string
   color?: HighlightColor
+  category?: HighlightCategory
   note?: string
 }
 
@@ -211,6 +217,7 @@ export type SearchDocKind =
   | 'directory'
   | 'comment'
   | 'local_doc'
+  | 'reading_history'
 
 export type SearchScope =
   | 'all'

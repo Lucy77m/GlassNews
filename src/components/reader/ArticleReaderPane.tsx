@@ -22,6 +22,7 @@ import { useI18n } from '@/i18n/useI18n'
 import { tr } from '@/i18n/runtime'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { collectSpotlightKeywords } from '@/lib/spotlight-match'
+import { useReadingHistoryRecorder } from '@/lib/use-reading-history-recorder'
 
 export type ArticleReaderPaneProps = {
   source: SourceItem
@@ -129,6 +130,15 @@ function ArticleReaderSession({
     bodyScrollRef,
     !inWebMode && !loading && Boolean(doc && doc.blocks.length > 0),
   )
+
+  useReadingHistoryRecorder({
+    url: activeSource.url,
+    title: displayTitle || activeSource.title,
+    platform: activeSource.platform,
+    sourceLabel: displaySourceName(activeSource),
+    progressRatio: scrollRatio,
+    enabled: settings?.reading.recordHistory !== false && !inWebMode && !loading,
+  })
 
   const articleByline = [displaySourceName(activeSource), byline, siteName,
     formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
@@ -272,8 +282,15 @@ function ArticleReaderSession({
           left={toolbarState.left}
           quoteText={toolbarState.quoteText}
           existing={toolbarState.existing}
-          onSelectColor={(color, note) => void handleCommitHighlight(color, note)}
-          onSaveNote={(color, note) => void handleCommitHighlight(color, note)}
+          onSelectColor={(color, note, category) => void handleCommitHighlight(color, note, category)}
+          onSaveNote={(color, note, category) => void handleCommitHighlight(color, note, category)}
+          onSelectCategory={toolbarState.existing ? (category) => {
+            const existing = toolbarState.existing
+            if (!existing) return
+            void updateHighlight({ id: existing.id, category }).then((updated) => {
+              if (updated) onToast?.(t('r23.highlight.categoryUpdated'))
+            })
+          } : undefined}
           onCopyCitation={() => handleCopyCitation(toolbarState.quoteText)}
           onDelete={toolbarState.existing ? (id) => void handleDeleteHighlight(id) : undefined}
           onClose={() => setToolbarState(null)}

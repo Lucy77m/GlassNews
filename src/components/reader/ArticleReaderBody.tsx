@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { Clock, ShieldAlert } from 'lucide-react'
 import { decodeDisplayEntities, resolveDistinctSummary } from '@/lib/editorial-display'
+import { resolveReaderTypography } from '@/lib/reader-typography'
 import { BilingualText } from '@/components/common/BilingualText'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
 import type { SourceItem } from '@/contracts/glassnews'
@@ -73,10 +74,12 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
     updateHighlight, handleCopyCitation, handleDeleteHighlight, hasValidExternalUrl, switchToMode,
     relatedSources, openRelatedArticle,
   } = model
+  const readerTypography = resolveReaderTypography(settings)
 
   return (
     <div data-reader-body="" role="document" aria-label={displayTitle}
       ref={bodyScrollRef}
+      style={readerTypography.style}
       onMouseUp={handleBodyMouseUp}
       className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 py-7 pb-12 lg:px-10"
     >

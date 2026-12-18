@@ -181,6 +181,19 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       get: (id) => ipcRenderer.invoke('r23:local-docs-get', id),
       remove: (id) => ipcRenderer.invoke('r23:local-docs-remove', id),
     },
+    readingHistory: {
+      record: (input) => ipcRenderer.invoke('r23:reading-history-record', input),
+      list: (query) => ipcRenderer.invoke('r23:reading-history-list', query),
+      remove: (url) => ipcRenderer.invoke('r23:reading-history-remove', url),
+      clear: () => ipcRenderer.invoke('r23:reading-history-clear'),
+    },
+    audio: {
+      recentStates: (options) => ipcRenderer.invoke('r23:audio-recent-states', options),
+      removeState: (audioUrl) => ipcRenderer.invoke('r23:audio-remove-state', audioUrl),
+    },
+    articleExport: {
+      exportPdf: (input) => ipcRenderer.invoke('r23:article-export-pdf', input),
+    },
   } satisfies R23Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,

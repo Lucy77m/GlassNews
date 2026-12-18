@@ -54,6 +54,7 @@ const ALL_KINDS: SearchDocKind[] = [
   'directory',
   'comment',
   'local_doc',
+  'reading_history',
 ]
 
 function parseJsonSafe<T>(raw: unknown, fallback: T): T {
@@ -583,6 +584,29 @@ function writeIndex(
       }
     } catch { /* optional table */ }
 
+    try {
+      const historyRows = db
+        .prepare('SELECT normalized_url, url, title, platform, source_label, first_read_at, last_read_at FROM reading_history ORDER BY last_read_at DESC LIMIT 2000')
+        .all() as DbRow[]
+      for (const row of historyRows) {
+        const normalized = String(row.normalized_url ?? '').trim()
+        if (!normalized) continue
+        push({
+          docId: `reading_history:${normalized}`,
+          kind: 'reading_history',
+          entityId: normalized,
+          title: String(row.title ?? ''),
+          body: [String(row.url ?? ''), String(row.source_label ?? '')].filter(Boolean).join('\n'),
+          tags: `reading history 最近阅读 ${String(row.platform ?? '')}`.trim(),
+          platform: String(row.platform ?? 'manual') || 'manual',
+          sourceLabel: String(row.source_label ?? '') || String(row.platform ?? ''),
+          url: String(row.url ?? ''),
+          publishedAt: String(row.first_read_at ?? row.last_read_at ?? nowIso),
+          updatedAt: String(row.last_read_at ?? nowIso),
+        })
+      }
+    } catch { /* optional table */ }
+
     }
     // 6. github_tracked_repos
     try {
@@ -712,6 +736,7 @@ export function getSearchIndexStats(db: DatabaseSync = getDatabase()): SearchInd
     directory: 0,
     comment: 0,
     local_doc: 0,
+    reading_history: 0,
   }
   const rows = db
     .prepare('SELECT kind, COUNT(*) AS cnt FROM search_index_docs GROUP BY kind')
