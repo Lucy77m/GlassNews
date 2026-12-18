@@ -38,6 +38,7 @@
     "dev:mobile": "vite --config vite.mobile.config.ts --host",
     "build": "electron-vite build && node scripts/build-cli.mjs",
     "build:mobile": "vite build --config vite.mobile.config.ts",
+    "build:mobile:release": "pwsh.exe -NoProfile -File scripts/build-android-release.ps1",
     "preview": "electron-vite preview",
     "preview:mobile": "vite preview --config vite.mobile.config.ts --host",
     "typecheck": "tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.node.json --noEmit",
@@ -84,6 +85,7 @@
     "verify:mobile:a1": "vitest run tests/mobile-a1-core-portability.test.ts tests/mobile-a1-storage-and-retention.test.ts tests/mobile-a1-http-ssrf.test.ts tests/mobile-a1-sync-and-reader.test.ts tests/mobile-a1-interop.test.ts",
     "verify:mobile:a2": "vitest run tests/mobile-a2-sync-crypto-and-merge.test.ts tests/mobile-a2-comments-and-provenance.test.ts tests/mobile-a2-storage-v2-and-vault.test.ts tests/mobile-a2-audio-and-highlights.test.ts tests/mobile-a2-native-and-share.test.ts tests/mobile-a2-interop-and-security.test.ts",
     "verify:mobile:a3": "vitest run tests/mobile-a3-core-and-front-page.test.ts tests/mobile-a3-storage-v3-and-maintenance.test.ts tests/mobile-a3-dossiers-and-cards.test.ts tests/mobile-a3-feed-sync-and-watches.test.ts tests/mobile-a3-byok-and-copilot.test.ts tests/mobile-a3-briefing-and-stats.test.ts tests/mobile-a3-native-vault-media-shortcuts.test.ts",
+    "verify:mobile:a4": "vitest run tests/mobile-a4-a3-bugfixes-and-wiring.test.ts tests/mobile-a4-smart-channels-and-rules.test.ts tests/mobile-a4-lan-transfer-and-migration.test.ts tests/mobile-a4-storage-v4-and-offline-images.test.ts tests/mobile-a4-audio-queue-and-sleep-timer.test.ts tests/mobile-a4-native-6perm-and-widget.test.ts tests/mobile-a4-bundle-csp-and-i18n.test.ts tests/mobile-a4-desktop-lan-server.test.ts",
     "test:e2e:mobile": "playwright test --config playwright.mobile.config.ts"
   },
   "dependencies": {
