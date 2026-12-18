@@ -92,13 +92,13 @@
 - `pnpm verify:desktop` / `verify:r7` / `verify:r9` / `verify:r10`：顺序执行的真实 Electron 窗口回归（禁止并发开窗抢焦点）
 - `pnpm probe:sources`：信源实网只读探针（`--json` 输出）
 - `pnpm package:win`：构建 Windows NSIS 安装包与 Portable 便携版，产物落在 `release/`
-- `pnpm verify:r11:portable`：便携版隔离运行验收（默认读取 `release/GlassNews-Portable-0.1.1-x64.exe`，需经 `pwsh.exe -NoProfile -File` 运行）
-- `npx --yes react-doctor@0.9.23 . --yes`：活跃桌面端 React Doctor 静态健康检查（0 错误门禁）
+- `pnpm verify:r11:portable`：便携版隔离运行验收（默认读取 `release/r24/GlassNews-Portable-0.1.1-x64.exe`；验收 R25 时用 `pwsh.exe -NoProfile -File scripts/verify-r11-portable.ps1 -Package release/r25/GlassNews-Portable-0.1.1-x64.exe`）
+- `npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain`：本地 React Doctor 静态诊断。官方分数需要向外部服务发送诊断，未经授权不启用，只记本地结果，官方分数记 NOT_RUN。
 - Stage R14 新增门禁：`pnpm verify:skill-sync`（Agent Skill 文档同步）、`pnpm package:skill`（产出 `release/glassnews-skill-0.1.1.zip`）、`pnpm package:linux`（Linux AppImage/deb，需 Linux）、`pnpm package:mac` / `package:mac:dir`（macOS dmg，需 macOS，未发布）；`pnpm build` 同时产出 `out/cli/glassnews.mjs`（`bin.glassnews`）
 - Stage R15 新增门禁：`pnpm verify:i18n`（四语词典等价 + 活跃桌面视图静态漏译扫描）、`pnpm verify:desktop` 扩展暖炭黑墨纸面零绘制抽检；实窗回归仍须严格串行
 - Stage R17–R24 新增门禁：`pnpm verify:r17` / `verify:r18` / `verify:r19` / `verify:r20` / `verify:r21` / `verify:r22` / `verify:r23` / `verify:r24`、`pnpm benchmark:r17` / `benchmark:r18` / `benchmark:r19` / `benchmark:r20` / `benchmark:r21` / `benchmark:r22` / `benchmark:r23` / `benchmark:r24`（压测结果落盘 `artifacts/r17..r24/`）、`pnpm verify:r18:quality` / `pnpm verify:r24:quality`、`node scripts/verify-r21-visual-matrix.mjs`（5 纸面 × 4 语 × 双尺寸 40 组合）、`pnpm probe:sources --json`、`pnpm verify:r24:manual`（顺序实窗 + 便携双轮）；文档门禁 `node scripts/check-redline-coverage.mjs` / `node scripts/check-markdown-links.mjs` / `pwsh.exe -NoProfile -File sweep-workbench.ps1`；隔离打包输出目录用 `--config.directories.output=release/r24`、`GLASSNEWS_SKILL_OUTPUT_DIR=release/r24 pnpm package:skill`；便携版验收前须清除 `ELECTRON_RUN_AS_NODE` 环境变量
 
-- Stage R25：Electron 固定 45.8.2；`pnpm verify:r25` 与 `node scripts/check-r25-xlingual-overlap.mjs` 可重复验证，`pnpm verify:r25:quality` 仅在算法冻结后对留出集执行一次；`verify:r25:shell`、`verify:r25:drill` 和既有实窗序列禁止并发，隔离输出 `release/r25/`。
+- Stage R25：Electron 固定 45.8.2；`pnpm verify:r25`、R24 生产质量门禁和 R25 语料完整性检查可验证；原 `verify:r25:quality` 为已封存的历史审计，稳定版不运行，不重新计分。`verify:r25:shell`、`verify:r25:drill` 和既有实窗序列禁止并发，隔离输出 `release/r25/`。
 
 ## 6. 阶段收口与归档
 
@@ -115,8 +115,8 @@
 
 ## R25 开发态补充（Windows 桌面精修，严格零发布）
 
-1. 开工读[锁定计划](docs/design/r25/implementation-plan.md)，按 [D1–D13 与波次](docs/design/r25/spec-handoff.md)执行。先记账后改代码；只在本地 main 分波提交。
+1. 开工读[锁定计划](docs/design/r25/implementation-plan.md)、[D1–D13 与波次](docs/design/r25/spec-handoff.md)及[用户确认的稳定版范围](docs/adr/r25-windows-stability-scope.md)。先记账后改代码；只在本地 main 分波提交。
 2. R14–R23 归档和 COVERAGE 对应既有行逐字保持不变，守恒门禁以基线 51229c8 校验；R24 的自愈、备份、光学、离线跨语与数据边界继续适用。
 3. Windows 快捷方式只操作确属本应用的目标，自动测试隔离；所有实窗验证串行。故障演练不改真实用户库，不用物理满盘或系统断网冒充受控注入。
-4. R25 只用开发集调参，保留冻结集、R24 数据和测试断言；独立留出集先冻结、后一次审计。结果据实记 PASS / WARN_NOT_MET / NOT_RUN。物理动作未经实测不记通过。
+4. R25 生产沿用 R24 跨语逻辑和原门禁，保留冻结集、R24 数据和测试断言。仅实验可用开发集调参；已审计留出集永远不作为调参输入或重跑对象。实验对稳定版生产门禁为 NOT_APPLICABLE；未实测记 NOT_RUN，不能记 PASS。
 5. 保留 SQLite v23、Backup v4、MCP 51/9/7；主入口不超过 350 行。签名、发布、改远端、改设置结构和新增 MCP 工具均不在本轮范围。

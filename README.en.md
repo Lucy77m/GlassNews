@@ -129,7 +129,7 @@ Grab the Windows x64 build from **[Releases · Latest](https://github.com/Lucy77
 **Rules we refuse to bend:**
 
 - **Zero-AI First**: with no API key and no manual RSS URL, you can still fetch, cluster, classify, read, translate and search out of the box.
-- **Dual network modes**: "China-direct" works reliably by default (27 default sources); switch explicitly to "Global all-sources" (56 default sources) to add overseas public sources and surface CN/EN temperature gaps. There are also 11 default-off specialist packs and 99 curated newsstand entries; the current live read-only probe passes 244/244 (re-tested all green on 2026-12-18).
+- **Dual network modes**: "China-direct" works reliably by default (27 default sources); switch explicitly to "Global all-sources" (56 default sources) to add overseas public sources and surface CN/EN temperature gaps. There are also 11 default-off specialist packs and 99 curated newsstand entries; the R25 read-only probe reached all 56 defaults for Global all-sources and 239 of 244 entries overall. The five unreachable optional entries had timeouts or network errors; the catalog was not changed.
 - **Bright modern editorial broadsheet**: 4 light mineral paper themes plus the optional 5th editorial night paper "Charcoal Ink" (`charcoal-ink`, off by default, optional follow-system dark mode), a `220 / 56px` collapsible sidebar, a `44px` borderless top bar, and one unified vertical rule at `65% / 35%`; `liquid-glass` is reserved for focal controls, with at most 8 active `[data-glass-host]` per viewport and exactly 0 WebGL2 draws when settled at rest or moving over non-glass regions at 1440×900 and 1180×760.
 - **100% local-first with steady-state self-healing**: one Electron main-process stack (TypeScript + `node:sqlite` WAL + Electron `net.fetch`), zero Python / uv runtime dependency, zero telemetry, zero official cloud account; API keys are encrypted locally with OS `safeStorage`. SQLite v23 adds pre-migration snapshots, crash auto-recovery and safe mode, an unclean-exit sentinel, integrity checks, rate-limit backoff and retention previews; the UI supports focus rings, reduced motion, high contrast and 90–130% zoom.
 
@@ -139,7 +139,8 @@ Grab the Windows x64 build from **[Releases · Latest](https://github.com/Lucy77
 
 - **Windows shell identity**: the main and quick-capture windows use the GlassNews icon and native taskbar metadata. Development shortcuts are scoped to this checkout; automated checks do not write to the Start menu.
 - **Notices and recovery**: tray, change, rule and due-review notices close after three seconds, respect quiet hours and muting, and deduplicate or summarize bursts. Relaunch clears the session sentinel, recovered storage can dismiss the fault banner, and a second launch can refocus without a tray.
-- **Local verification**: the isolated fault drill and soak command leave the real profile alone. Physical sleep, network loss and a two-hour soak have separate evidence. Bilingual clustering uses a separate dev set and a once-only frozen holdout audit.
+- **Local verification**: the isolated fault drill and soak command leave the real profile alone. Physical sleep, network loss and a two-hour soak have separate evidence.
+- **Bilingual clustering**: the stability build retains the R24 offline Chinese–English matcher. The R25 experiment is [archived separately](docs/adr/r25-windows-stability-scope.md) and is not enabled in the stability build.
 - **Patch and scope**: Electron is pinned to 45.8.2. SQLite v23, Backup v4, MCP 51/9/7 and the published 0.1.0 assets are unchanged. See the [R25 acceptance record](docs/design/r25/acceptance.md) for measured packaging and desktop results.
 
 ### Stage R24 (`0.1.1` development build, historical, not released)
@@ -257,7 +258,7 @@ pnpm dev
 | `pnpm package:linux` | Build Linux x64 AppImage + deb (requires Linux, never publishes) |
 | `pnpm package:mac` | Build macOS dmg (requires macOS, never publishes; arm64/x64 targets) |
 | `pnpm verify:r24` / `verify:r24:quality` / `verify:r24:manual` | R24 stability/backup/xlingual/a11y tests, quality audit and sequential desktop checklist |
-| `pnpm verify:r25` / `verify:r25:quality` | R25 unit tests and once-only frozen holdout audit |
+| `pnpm verify:r25` | R25 stability unit tests; use `verify:r24:quality` for the production clustering baseline. Do not rerun the original archived R25 audit |
 | `pnpm verify:r25:shell` / `verify:r25:drill` / `soak:r25 --hours 2` | Sequential window-identity checks, isolated recovery drill and optional two-hour soak |
 | `pnpm benchmark:r24` | R24 performance/soak benchmark (including regressions for the existing 24 budgets) |
 | `node scripts/check-redline-coverage.mjs` | Verbatim conservation check for archived R14–R23 redlines |

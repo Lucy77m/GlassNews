@@ -11,7 +11,7 @@
 | 物理断网、恢复 | 用户自主关闭/恢复网络，记录离线态与恢复后补刷，不用脚本改网络配置。 | NOT_RUN | 需本人操作 |
 | 两小时真实长跑 | 交互模式运行完整两小时，不能用缩短时钟、单次快照或冒烟替代。 | NOT_RUN | 需本人启动/在场 |
 | 图标与系统通知 | 真机确认任务栏/开始菜单图标及视觉 3 秒退场、点击聚焦；机器 API 证据单独留存。 | NOT_RUN | 需目视 |
-| 跨语抽检 | 先形成不含算法分数的 15+15 盲抽清单；用户检查源报道、理由和标签。 | NOT_RUN | 待 W5 清单 |
+| 跨语研究抽检 | [15+15 独立盲抽清单](xlingual-spotcheck-30.md)不含算法分数，用户可检查来源和标签；稳定版不重跑研究审计。 | NOT_RUN（研究人工项） | 清单已保留 |
 
 ## 使用与证据
 
@@ -19,3 +19,17 @@
 - 真机演练请在本机 PowerShell 7 终端运行 `pwsh.exe -NoProfile -File scripts/verify-r25-hardware-drill.ps1 -Interactive`。依提示本人执行睡眠与断网，或用 `s` 跳过。CLI 只观察设备信号和隔离实例；不替你关网或睡眠。运行中途退出或未实测如实标记。
 - 可单独运行 `pnpm soak:r25 --hours 2`；用 `--minutes 3 --interval-sec 30` 跑冒烟。`--packaged` 仅接受已存在的 `release/r25/win-unpacked/GlassNews.exe`。报告的内存趋势是去预热后首尾不重叠采样窗口的主进程与渲染工作集之和的中位数；完整原始采样都保留在报告。
 - 自动证据写入 `artifacts/r25/hardware-drill-report.json` 和 `artifacts/r25/soak-report.json`。保留脚本判定、实测时段与实际范围；没有物理动作只记 NOT_RUN。W7 仍须按原计划验收生产补丁和隔离包。
+
+## W7 稳定版重新实测（2026-12-19，北京时间）
+
+- Windows、生产源码 `91f514f`、Electron 45.8.2，自动隔离模式三项 **PASS**。受控 `SQLITE_FULL` 时缓存暂停、资产写入有可见失败；解除后横幅消失、缓存 0→1 且资产重新可写。没有实际填满磁盘。
+- 在临时库点击原生「取消」后坏库字节未改；重新运行并确认后恢复 Backup v4 到 SQLite v23，`integrity_check` 为 `ok`、资产可读，坏库原件留副本且 SHA-256 一致。
+- 短长跑实际 181.097 秒、活样本 7 个、RSS 中位数 302.72→289.39 MiB（−4.40%）；退出 0、哨兵已清、SQLite v23 完整性通过。未做实际合盖、关闭 Wi-Fi 或两小时长跑。
+- 三形态 HWND 检查独立通过；用生产快捷方式函数的受限 Electron 辅助入口实际核验了本仓两个允许的开始菜单路径。未运行无隔离的完整 dev、未安装 NSIS、未做用户眼看图标或通知视觉退场；不以自动记录代替本人观察。
+- W7 原始报告：`artifacts/r25/w7-stable-91f514f/drill.json`、`soak.json`、`window-shell.json`、`owned-dev-startmenu.json`；保留 W4 与 W7 两次实测的区别。
+
+## W7 最终候选复跑（`ebd2cb9`）
+
+- `pnpm verify:r25:drill` 自动隔离 3/3：受控满盘横幅、缓存暂停与恢复；原生取消/确认坏库恢复，原件 SHA 保留；持续 180.480 秒实窗，6 个采样，RSS 301.96 → 297.39 MiB，退出 0，无哨兵，SQLite v23 完整性 `ok`。未使用机器的真实库或设置。
+- 最新生成的 dev / win-unpacked / Portable 三窗口本机属性全通过；新真实开始菜单快捷方式 SHA 保持 `57b25817883a0d91f99063f24105aba7b4a59e30839ebb3038c186558914798e`，陈旧本仓 `Electron.lnk` 仍不存在。复核仅只读，未再迁移，也未运行无隔离的完整 dev。
+- 当前证据目录 `artifacts/r25/w7-stable-ebd2cb9/`（`drill.json`、`soak.json`、`window-shell.json`）。仍未运行真实睡眠、实际断网、两小时、通知/任务栏肉眼检查或 NSIS 安装。
