@@ -2,7 +2,7 @@ import type { PaperThemeId } from '@/styles/palette'
 import type { UiLocale } from '@/i18n'
 import type { LocalSyncEntityKind } from '@/contracts/r21'
 
-export const MOBILE_SCHEMA_VERSION = 3
+export const MOBILE_SCHEMA_VERSION = 4
 
 export type MobileTimeBasis = 'published' | 'source_updated' | 'unknown'
 export type MobileNetworkTier = 'cn-direct' | 'global'
@@ -23,6 +23,8 @@ export type MobileTombstoneKind =
   | 'dossier_draft'
   | 'web_watch'
   | 'search_watch'
+  | 'smart_channel'
+  | 'automation_rule'
 
 export type MobileArticleStatus = 'ready' | 'login_wall' | 'error' | 'offline_missing'
 export type MobileHighlightColor = 'amber' | 'sage' | 'rose'
@@ -75,6 +77,18 @@ export interface MobileSettings {
   webdavAutoSync: boolean
   webdavAutoSyncWifiOnly: boolean
   searchHistory: string[]
+  // Stage A4 additions (non-secret preferences only; all optional with defaults)
+  onboardingCompleted: boolean
+  backgroundSyncEnabled: boolean
+  backgroundSyncIntervalMinutes: number
+  backgroundSyncWifiOnly: boolean
+  notificationsEnabled: boolean
+  quietHoursStart: string
+  quietHoursEnd: string
+  dailyNotificationCap: number
+  sleepTimerMinutes: number
+  swipeGesturesEnabled: boolean
+  offlineImageCacheMaxMb: number
 }
 
 /** Non-secret BYOK provider metadata. API keys live only in Android Keystore (`byok-api-key:<id>`). */
@@ -122,6 +136,17 @@ export const DEFAULT_MOBILE_SETTINGS: MobileSettings = {
   webdavAutoSync: false,
   webdavAutoSyncWifiOnly: true,
   searchHistory: [],
+  onboardingCompleted: false,
+  backgroundSyncEnabled: false,
+  backgroundSyncIntervalMinutes: 60,
+  backgroundSyncWifiOnly: true,
+  notificationsEnabled: false,
+  quietHoursStart: '23:00',
+  quietHoursEnd: '07:00',
+  dailyNotificationCap: 3,
+  sleepTimerMinutes: 0,
+  swipeGesturesEnabled: true,
+  offlineImageCacheMaxMb: 80,
 }
 
 export interface MobileSourceRow {
@@ -396,10 +421,21 @@ export const MOBILE_SCHEMA_V3_TABLES = [
   'weekly_reviews',
 ] as const
 
+/** Schema v4 incremental tables (6 tables). */
+export const MOBILE_SCHEMA_V4_TABLES = [
+  'smart_channels',
+  'local_automation_rules',
+  'rule_match_logs',
+  'audio_play_queue',
+  'offline_image_cache',
+  'lan_transfer_runs',
+] as const
+
 export const MOBILE_SCHEMA_ALL_TABLES = [
   ...MOBILE_SCHEMA_TABLES,
   ...MOBILE_SCHEMA_V2_TABLES,
   ...MOBILE_SCHEMA_V3_TABLES,
+  ...MOBILE_SCHEMA_V4_TABLES,
 ] as const
 
 export const MOBILE_SOURCE_V2_COLUMNS: ReadonlyArray<{ name: string; ddl: string }> = [
@@ -831,6 +867,95 @@ export interface MobileWeeklyReviewRow {
   payload_json: string
 }
 
+/* ------------------------------------------------------------------ */
+/* Stage A4 Schema v4 Tables (6 new tables)                            */
+/* ------------------------------------------------------------------ */
+
+export type MobileSmartChannelRumorFilter = 'any' | 'exclude_unverified' | 'only_unverified'
+
+export interface MobileSmartChannelRow {
+  id: string
+  name: string
+  include_keywords_json: string
+  exclude_keywords_json: string
+  categories_json: string
+  platforms_json: string
+  min_heat_index: number
+  rumor_filter: MobileSmartChannelRumorFilter
+  sort_order: number
+  enabled: number
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileLocalAutomationRuleRow {
+  id: string
+  name: string
+  enabled: number
+  template_id: string | null
+  conditions_json: string
+  actions_json: string
+  quiet_hours_start: string
+  quiet_hours_end: string
+  cooldown_minutes: number
+  daily_limit: number
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileRuleMatchLogRow {
+  id: number
+  rule_id: string
+  entity_key: string
+  entity_id: string
+  matched_at: string
+  actions_json: string
+}
+
+export interface MobileAudioQueueRow {
+  id: string
+  audio_url: string
+  kind: MobileAudioKind
+  title: string
+  source_url: string
+  duration_sec: number
+  position_sec: number
+  sort_order: number
+  is_current: number
+  updated_at: string
+}
+
+export interface MobileOfflineImageCacheRow {
+  cache_key: string
+  article_url: string
+  image_url: string
+  local_path: string
+  byte_size: number
+  mime: string
+  pinned: number
+  last_accessed_at: string
+  cached_at: string
+}
+
+export type MobileLanTransferDirection = 'export' | 'import' | 'sync_push' | 'sync_pull'
+export type MobileLanTransferMode = 'lan' | 'gnxfer'
+export type MobileLanTransferRunStatus = 'running' | 'completed' | 'failed' | 'aborted'
+
+/** Audit row for LAN / `.gnxfer` transfer. Never stores pairing codes, fingerprints or secrets. */
+export interface MobileLanTransferRunRow {
+  id: string
+  direction: MobileLanTransferDirection
+  mode: MobileLanTransferMode
+  status: MobileLanTransferRunStatus
+  peer_label: string
+  item_count: number
+  byte_size: number
+  duration_ms: number
+  error_code: string | null
+  started_at: string
+  completed_at: string | null
+}
+
 export interface MobileStorageTableStat {
   name: string
   rows: number
@@ -849,6 +974,8 @@ export type MobileStorageCleanupCategory =
   | 'translation-cache'
   | 'sync-runs'
   | 'copilot-messages'
+  | 'offline-images'
+  | 'rule-logs'
 
 export interface MobileStorageCleanupReport {
   category: MobileStorageCleanupCategory
@@ -1044,4 +1171,90 @@ export const MOBILE_SCHEMA_V3_STATEMENTS: readonly string[] = [
     payload_json TEXT NOT NULL DEFAULT '{}'
   )`,
   `CREATE INDEX IF NOT EXISTS idx_mobile_weekly_reviews_week ON weekly_reviews(week_key)`,
+]
+
+/* ------------------------------------------------------------------ */
+/* Stage A4 Schema v4 Tables (6 new tables)                            */
+/* ------------------------------------------------------------------ */
+
+export const MOBILE_SCHEMA_V4_STATEMENTS: readonly string[] = [
+  `CREATE TABLE IF NOT EXISTS smart_channels (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    include_keywords_json TEXT NOT NULL DEFAULT '[]',
+    exclude_keywords_json TEXT NOT NULL DEFAULT '[]',
+    categories_json TEXT NOT NULL DEFAULT '[]',
+    platforms_json TEXT NOT NULL DEFAULT '[]',
+    min_heat_index REAL NOT NULL DEFAULT 0,
+    rumor_filter TEXT NOT NULL DEFAULT 'any',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_smart_channels_order ON smart_channels(sort_order, name)`,
+  `CREATE TABLE IF NOT EXISTS local_automation_rules (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    template_id TEXT,
+    conditions_json TEXT NOT NULL DEFAULT '{}',
+    actions_json TEXT NOT NULL DEFAULT '{}',
+    quiet_hours_start TEXT NOT NULL DEFAULT '',
+    quiet_hours_end TEXT NOT NULL DEFAULT '',
+    cooldown_minutes INTEGER NOT NULL DEFAULT 0,
+    daily_limit INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_local_automation_rules_created ON local_automation_rules(created_at)`,
+  `CREATE TABLE IF NOT EXISTS rule_match_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    rule_id TEXT NOT NULL,
+    entity_key TEXT NOT NULL,
+    entity_id TEXT NOT NULL DEFAULT '',
+    matched_at TEXT NOT NULL,
+    actions_json TEXT NOT NULL DEFAULT '[]'
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_mobile_rule_match_logs_dedupe ON rule_match_logs(rule_id, entity_key)`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_rule_match_logs_matched_at ON rule_match_logs(matched_at)`,
+  `CREATE TABLE IF NOT EXISTS audio_play_queue (
+    id TEXT PRIMARY KEY,
+    audio_url TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'article',
+    title TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
+    duration_sec REAL NOT NULL DEFAULT 0,
+    position_sec REAL NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_current INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_audio_play_queue_order ON audio_play_queue(sort_order, is_current)`,
+  `CREATE TABLE IF NOT EXISTS offline_image_cache (
+    cache_key TEXT PRIMARY KEY,
+    article_url TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL,
+    local_path TEXT NOT NULL,
+    byte_size INTEGER NOT NULL DEFAULT 0,
+    mime TEXT NOT NULL DEFAULT 'image/jpeg',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    last_accessed_at TEXT NOT NULL,
+    cached_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_offline_image_cache_lru ON offline_image_cache(pinned, last_accessed_at)`,
+  `CREATE TABLE IF NOT EXISTS lan_transfer_runs (
+    id TEXT PRIMARY KEY,
+    direction TEXT NOT NULL,
+    mode TEXT NOT NULL DEFAULT 'lan',
+    status TEXT NOT NULL DEFAULT 'completed',
+    peer_label TEXT NOT NULL DEFAULT '',
+    item_count INTEGER NOT NULL DEFAULT 0,
+    byte_size INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    error_code TEXT,
+    started_at TEXT NOT NULL,
+    completed_at TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_lan_transfer_runs_started ON lan_transfer_runs(started_at)`,
 ]

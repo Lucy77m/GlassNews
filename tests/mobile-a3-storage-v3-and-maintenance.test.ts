@@ -90,11 +90,11 @@ function makeArticle(urlHash: string, url: string, fetchedAt: string, pinned = 0
 
 describe('Mobile Stage A3 W6 — Storage schema v3, retention protection & storage maintenance', () => {
   it('upgrades to schema v3 with all 13 incremental tables and idempotent DDL', async () => {
-    expect(MOBILE_SCHEMA_VERSION).toBe(3)
+    expect(MOBILE_SCHEMA_VERSION).toBeGreaterThanOrEqual(3)
     expect(MOBILE_SCHEMA_TABLES).toHaveLength(13)
     expect(MOBILE_SCHEMA_V2_TABLES).toHaveLength(8)
     expect(MOBILE_SCHEMA_V3_TABLES).toHaveLength(13)
-    expect(MOBILE_SCHEMA_ALL_TABLES).toHaveLength(34)
+    expect(MOBILE_SCHEMA_ALL_TABLES.length).toBeGreaterThanOrEqual(34)
 
     const joinedSql = MOBILE_SCHEMA_V3_STATEMENTS.join('\n')
     for (const table of MOBILE_SCHEMA_V3_TABLES) {
@@ -102,9 +102,9 @@ describe('Mobile Stage A3 W6 — Storage schema v3, retention protection & stora
     }
     const repo = new InMemoryMobileRepository()
     await repo.init()
-    expect(await repo.getSchemaVersion()).toBe(3)
+    expect(await repo.getSchemaVersion()).toBe(MOBILE_SCHEMA_VERSION)
     await repo.init()
-    expect(await repo.getSchemaVersion()).toBe(3)
+    expect(await repo.getSchemaVersion()).toBe(MOBILE_SCHEMA_VERSION)
   })
 
   it('self-heals residual running copilot messages to aborted on init', async () => {

@@ -37,6 +37,12 @@ import {
   type MobileCopilotSessionRow,
   type MobileCopilotMessageRow,
   type MobileWeeklyReviewRow,
+  type MobileSmartChannelRow,
+  type MobileLocalAutomationRuleRow,
+  type MobileRuleMatchLogRow,
+  type MobileAudioQueueRow,
+  type MobileOfflineImageCacheRow,
+  type MobileLanTransferRunRow,
   type MobileStorageStats,
   type MobileStorageTableStat,
   type MobileStorageCleanupCategory,
@@ -201,6 +207,42 @@ export interface MobileRepository {
   getWeeklyReview(weekKey: string): Promise<MobileWeeklyReviewRow | null>
   listWeeklyReviews(): Promise<MobileWeeklyReviewRow[]>
 
+  // Stage A4 schema v4 — smart channels & local automation rules
+  upsertSmartChannel(row: MobileSmartChannelRow): Promise<void>
+  getSmartChannel(id: string): Promise<MobileSmartChannelRow | null>
+  listSmartChannels(): Promise<MobileSmartChannelRow[]>
+  deleteSmartChannel(id: string): Promise<void>
+
+  upsertLocalAutomationRule(row: MobileLocalAutomationRuleRow): Promise<void>
+  getLocalAutomationRule(id: string): Promise<MobileLocalAutomationRuleRow | null>
+  listLocalAutomationRules(): Promise<MobileLocalAutomationRuleRow[]>
+  deleteLocalAutomationRule(id: string): Promise<void>
+
+  // Stage A4 schema v4 — rule match logs (unique dedupe on (rule_id, entity_key))
+  insertRuleMatchLog(row: Omit<MobileRuleMatchLogRow, 'id'>): Promise<boolean>
+  listRuleMatchLogs(ruleId?: string): Promise<MobileRuleMatchLogRow[]>
+  deleteRuleMatchLogsByRule(ruleId: string): Promise<void>
+  deleteRuleMatchLogsBefore(cutoffIso: string): Promise<number>
+
+  // Stage A4 schema v4 — TTS / podcast playback queue
+  upsertAudioQueueItem(row: MobileAudioQueueRow): Promise<void>
+  listAudioPlayQueue(): Promise<MobileAudioQueueRow[]>
+  deleteAudioQueueItem(id: string): Promise<void>
+  replaceAudioPlayQueue(rows: MobileAudioQueueRow[]): Promise<void>
+  clearAudioPlayQueue(): Promise<void>
+
+  // Stage A4 schema v4 — offline image cache LRU index
+  upsertOfflineImageCache(row: MobileOfflineImageCacheRow): Promise<void>
+  getOfflineImageCache(cacheKey: string): Promise<MobileOfflineImageCacheRow | null>
+  listOfflineImageCache(): Promise<MobileOfflineImageCacheRow[]>
+  touchOfflineImageCache(cacheKey: string, lastAccessedAt: string): Promise<void>
+  setOfflineImagePinned(cacheKey: string, pinned: boolean): Promise<void>
+  deleteOfflineImageCacheByKeys(keys: string[]): Promise<void>
+
+  // Stage A4 schema v4 — LAN / .gnxfer audit (no pairing codes, fingerprints or secrets)
+  insertLanTransferRun(row: MobileLanTransferRunRow): Promise<void>
+  listLanTransferRuns(limit?: number): Promise<MobileLanTransferRunRow[]>
+
   // Stage A3 schema v3 — storage health & maintenance
   getStorageStats(): Promise<MobileStorageStats>
   cleanupStorageByCategory(category: MobileStorageCleanupCategory): Promise<MobileStorageCleanupReport>
@@ -271,10 +313,93 @@ export function mergeMobileSettings(raw: string | null): MobileSettings {
           ? DEFAULT_MOBILE_SETTINGS.webdavAutoSyncWifiOnly
           : Boolean(parsed.webdavAutoSyncWifiOnly),
       searchHistory: sanitizeStringList(parsed.searchHistory).slice(0, 8),
+      onboardingCompleted:
+        parsed.onboardingCompleted === undefined
+          ? DEFAULT_MOBILE_SETTINGS.onboardingCompleted
+          : Boolean(parsed.onboardingCompleted),
+      backgroundSyncEnabled: Boolean(parsed.backgroundSyncEnabled),
+      backgroundSyncIntervalMinutes: clampInt(
+        parsed.backgroundSyncIntervalMinutes,
+        DEFAULT_MOBILE_SETTINGS.backgroundSyncIntervalMinutes,
+        15,
+        1440,
+      ),
+      backgroundSyncWifiOnly:
+        parsed.backgroundSyncWifiOnly === undefined
+          ? DEFAULT_MOBILE_SETTINGS.backgroundSyncWifiOnly
+          : Boolean(parsed.backgroundSyncWifiOnly),
+      notificationsEnabled: Boolean(parsed.notificationsEnabled),
+      quietHoursStart: sanitizeClockTime(parsed.quietHoursStart, DEFAULT_MOBILE_SETTINGS.quietHoursStart),
+      quietHoursEnd: sanitizeClockTime(parsed.quietHoursEnd, DEFAULT_MOBILE_SETTINGS.quietHoursEnd),
+      dailyNotificationCap: clampInt(
+        parsed.dailyNotificationCap,
+        DEFAULT_MOBILE_SETTINGS.dailyNotificationCap,
+        1,
+        20,
+      ),
+      sleepTimerMinutes: sanitizeSleepTimer(parsed.sleepTimerMinutes),
+      swipeGesturesEnabled:
+        parsed.swipeGesturesEnabled === undefined
+          ? DEFAULT_MOBILE_SETTINGS.swipeGesturesEnabled
+          : Boolean(parsed.swipeGesturesEnabled),
+      offlineImageCacheMaxMb: clampInt(
+        parsed.offlineImageCacheMaxMb,
+        DEFAULT_MOBILE_SETTINGS.offlineImageCacheMaxMb,
+        10,
+        500,
+      ),
     }
   } catch {
     return { ...DEFAULT_MOBILE_SETTINGS }
   }
+}
+
+function clampInt(value: unknown, fallback: number, min: number, max: number): number {
+  if (value === undefined || value === null || value === '') return fallback
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, Math.round(n)))
+}
+
+function sanitizeClockTime(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value.trim())
+  if (!match) return fallback
+  return `${String(Number(match[1])).padStart(2, '0')}:${match[2]}`
+}
+
+const SLEEP_TIMER_OPTIONS = new Set([0, 15, 30, 45, 60])
+
+function sanitizeSleepTimer(value: unknown): number {
+  if (value === undefined || value === null || value === '') return DEFAULT_MOBILE_SETTINGS.sleepTimerMinutes
+  const n = Number(value)
+  if (!Number.isFinite(n)) return DEFAULT_MOBILE_SETTINGS.sleepTimerMinutes
+  const rounded = Math.round(n)
+  return SLEEP_TIMER_OPTIONS.has(rounded) ? rounded : DEFAULT_MOBILE_SETTINGS.sleepTimerMinutes
+}
+
+function rawSettingsLacksOnboardingFlag(raw: string): boolean {
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return true
+    return !Object.prototype.hasOwnProperty.call(parsed, 'onboardingCompleted')
+  } catch {
+    return true
+  }
+}
+
+/**
+ * True when an existing pre-v4 library/settings blob needs the onboarding guard applied.
+ * A fresh A4 install (no settings row and no local data) keeps `onboardingCompleted = false`.
+ */
+export function legacyMobileSettingsNeedsOnboarding(raw: string | null): boolean {
+  if (raw === null || raw === undefined) return true
+  return rawSettingsLacksOnboardingFlag(raw)
+}
+
+/** Marks a legacy library as already past onboarding without touching other settings. */
+export function markLegacyOnboardingCompleted(raw: string | null): string {
+  return JSON.stringify({ ...mergeMobileSettings(raw), onboardingCompleted: true })
 }
 
 function clampBudget(value: unknown, fallback: number): number {
@@ -304,6 +429,7 @@ function sanitizeByokProviders(raw: unknown): MobileByokProviderConfig[] {
       label: typeof rec.label === 'string' ? rec.label.slice(0, 80) : '',
       baseUrl: typeof rec.baseUrl === 'string' ? rec.baseUrl.slice(0, 300) : '',
       model: typeof rec.model === 'string' ? rec.model.slice(0, 120) : '',
+      ...(rec.allowLanSelfHosted === true ? { allowLanSelfHosted: true } : {}),
     })
     if (out.length >= 8) break
   }
@@ -349,6 +475,14 @@ export class InMemoryMobileRepository implements MobileRepository {
   private copilotSessions = new Map<string, MobileCopilotSessionRow>()
   private copilotMessages = new Map<string, MobileCopilotMessageRow>()
   private weeklyReviews = new Map<string, MobileWeeklyReviewRow>()
+  // Stage A4 schema v4
+  private smartChannels = new Map<string, MobileSmartChannelRow>()
+  private localAutomationRules = new Map<string, MobileLocalAutomationRuleRow>()
+  private ruleMatchLogs: MobileRuleMatchLogRow[] = []
+  private ruleMatchLogSeq = 0
+  private audioQueue = new Map<string, MobileAudioQueueRow>()
+  private offlineImages = new Map<string, MobileOfflineImageCacheRow>()
+  private lanTransferRuns = new Map<string, MobileLanTransferRunRow>()
 
   async init(): Promise<void> {
     // Normalize any legacy 'read_item' tombstones to 'read_state' idempotently
@@ -367,6 +501,19 @@ export class InMemoryMobileRepository implements MobileRepository {
       if (msg.status === 'running') {
         this.copilotMessages.set(id, { ...msg, status: 'aborted' })
       }
+    }
+    // Existing pre-v4 libraries skip onboarding after schema v4 upgrade.
+    const rawSettings = this.kv.get('mobile_settings')?.value ?? null
+    const hasLegacyData =
+      this.sources.size > 0 ||
+      this.topics.size > 0 ||
+      this.bookmarks.size > 0 ||
+      this.feeds.size > 0 ||
+      this.articleCache.size > 0 ||
+      this.highlights.size > 0 ||
+      this.readItems.size > 0
+    if ((rawSettings !== null || hasLegacyData) && legacyMobileSettingsNeedsOnboarding(rawSettings)) {
+      await this.setKv('mobile_settings', markLegacyOnboardingCompleted(rawSettings))
     }
     this.schemaVersion = MOBILE_SCHEMA_VERSION
   }
@@ -931,6 +1078,146 @@ export class InMemoryMobileRepository implements MobileRepository {
       .map((r) => ({ ...r }))
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Stage A4 Schema v4                                               */
+  /* ---------------------------------------------------------------- */
+
+  async upsertSmartChannel(row: MobileSmartChannelRow): Promise<void> {
+    this.smartChannels.set(row.id, { ...row })
+  }
+
+  async getSmartChannel(id: string): Promise<MobileSmartChannelRow | null> {
+    const row = this.smartChannels.get(id)
+    return row ? { ...row } : null
+  }
+
+  async listSmartChannels(): Promise<MobileSmartChannelRow[]> {
+    return Array.from(this.smartChannels.values())
+      .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+      .map((r) => ({ ...r }))
+  }
+
+  async deleteSmartChannel(id: string): Promise<void> {
+    this.smartChannels.delete(id)
+  }
+
+  async upsertLocalAutomationRule(row: MobileLocalAutomationRuleRow): Promise<void> {
+    this.localAutomationRules.set(row.id, { ...row })
+  }
+
+  async getLocalAutomationRule(id: string): Promise<MobileLocalAutomationRuleRow | null> {
+    const row = this.localAutomationRules.get(id)
+    return row ? { ...row } : null
+  }
+
+  async listLocalAutomationRules(): Promise<MobileLocalAutomationRuleRow[]> {
+    return Array.from(this.localAutomationRules.values())
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((r) => ({ ...r }))
+  }
+
+  async deleteLocalAutomationRule(id: string): Promise<void> {
+    this.localAutomationRules.delete(id)
+  }
+
+  async insertRuleMatchLog(row: Omit<MobileRuleMatchLogRow, 'id'>): Promise<boolean> {
+    const exists = this.ruleMatchLogs.some(
+      (entry) => entry.rule_id === row.rule_id && entry.entity_key === row.entity_key,
+    )
+    if (exists) return false
+    this.ruleMatchLogSeq += 1
+    this.ruleMatchLogs.push({
+      ...row,
+      entity_id: row.entity_id ?? '',
+      actions_json: row.actions_json ?? '[]',
+      id: this.ruleMatchLogSeq,
+    })
+    return true
+  }
+
+  async listRuleMatchLogs(ruleId?: string): Promise<MobileRuleMatchLogRow[]> {
+    let items = this.ruleMatchLogs
+    if (ruleId) items = items.filter((entry) => entry.rule_id === ruleId)
+    return items
+      .slice()
+      .sort((a, b) => b.matched_at.localeCompare(a.matched_at) || b.id - a.id)
+      .map((r) => ({ ...r }))
+  }
+
+  async deleteRuleMatchLogsByRule(ruleId: string): Promise<void> {
+    this.ruleMatchLogs = this.ruleMatchLogs.filter((entry) => entry.rule_id !== ruleId)
+  }
+
+  async deleteRuleMatchLogsBefore(cutoffIso: string): Promise<number> {
+    const before = this.ruleMatchLogs.length
+    this.ruleMatchLogs = this.ruleMatchLogs.filter((entry) => entry.matched_at >= cutoffIso)
+    return before - this.ruleMatchLogs.length
+  }
+
+  async upsertAudioQueueItem(row: MobileAudioQueueRow): Promise<void> {
+    this.audioQueue.set(row.id, { ...row })
+  }
+
+  async listAudioPlayQueue(): Promise<MobileAudioQueueRow[]> {
+    return Array.from(this.audioQueue.values())
+      .sort((a, b) => a.sort_order - b.sort_order || a.updated_at.localeCompare(b.updated_at))
+      .map((r) => ({ ...r }))
+  }
+
+  async deleteAudioQueueItem(id: string): Promise<void> {
+    this.audioQueue.delete(id)
+  }
+
+  async replaceAudioPlayQueue(rows: MobileAudioQueueRow[]): Promise<void> {
+    this.audioQueue.clear()
+    for (const row of rows) this.audioQueue.set(row.id, { ...row })
+  }
+
+  async clearAudioPlayQueue(): Promise<void> {
+    this.audioQueue.clear()
+  }
+
+  async upsertOfflineImageCache(row: MobileOfflineImageCacheRow): Promise<void> {
+    this.offlineImages.set(row.cache_key, { ...row })
+  }
+
+  async getOfflineImageCache(cacheKey: string): Promise<MobileOfflineImageCacheRow | null> {
+    const row = this.offlineImages.get(cacheKey)
+    return row ? { ...row } : null
+  }
+
+  async listOfflineImageCache(): Promise<MobileOfflineImageCacheRow[]> {
+    return Array.from(this.offlineImages.values())
+      .sort((a, b) => b.pinned - a.pinned || a.last_accessed_at.localeCompare(b.last_accessed_at))
+      .map((r) => ({ ...r }))
+  }
+
+  async touchOfflineImageCache(cacheKey: string, lastAccessedAt: string): Promise<void> {
+    const row = this.offlineImages.get(cacheKey)
+    if (row) row.last_accessed_at = lastAccessedAt
+  }
+
+  async setOfflineImagePinned(cacheKey: string, pinned: boolean): Promise<void> {
+    const row = this.offlineImages.get(cacheKey)
+    if (row) row.pinned = pinned ? 1 : 0
+  }
+
+  async deleteOfflineImageCacheByKeys(keys: string[]): Promise<void> {
+    for (const key of keys) this.offlineImages.delete(key)
+  }
+
+  async insertLanTransferRun(row: MobileLanTransferRunRow): Promise<void> {
+    this.lanTransferRuns.set(row.id, { ...row })
+  }
+
+  async listLanTransferRuns(limit = 30): Promise<MobileLanTransferRunRow[]> {
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 30)))
+    return Array.from(this.lanTransferRuns.values())
+      .sort((a, b) => b.started_at.localeCompare(a.started_at))
+      .slice(0, safeLimit)
+      .map((r) => ({ ...r }))
+  }
+
   async getStorageStats(): Promise<MobileStorageStats> {
     const tables: MobileStorageTableStat[] = [
       { name: 'sources', rows: this.sources.size },
@@ -949,6 +1236,12 @@ export class InMemoryMobileRepository implements MobileRepository {
       { name: 'search_watch_feeds', rows: this.searchWatchFeeds.size },
       { name: 'copilot_messages', rows: this.copilotMessages.size },
       { name: 'weekly_reviews', rows: this.weeklyReviews.size },
+      { name: 'smart_channels', rows: this.smartChannels.size },
+      { name: 'local_automation_rules', rows: this.localAutomationRules.size },
+      { name: 'rule_match_logs', rows: this.ruleMatchLogs.length },
+      { name: 'audio_play_queue', rows: this.audioQueue.size },
+      { name: 'offline_image_cache', rows: this.offlineImages.size },
+      { name: 'lan_transfer_runs', rows: this.lanTransferRuns.size },
     ]
     const totalRows = tables.reduce((sum, t) => sum + t.rows, 0)
     return { driver: 'memory', generatedAt: new Date().toISOString(), tables, totalRows }
@@ -975,6 +1268,16 @@ export class InMemoryMobileRepository implements MobileRepository {
     } else if (category === 'copilot-messages') {
       deleted = this.copilotMessages.size
       this.copilotMessages.clear()
+    } else if (category === 'offline-images') {
+      for (const [key, image] of Array.from(this.offlineImages.entries())) {
+        if (image.pinned !== 1) {
+          this.offlineImages.delete(key)
+          deleted += 1
+        }
+      }
+    } else if (category === 'rule-logs') {
+      deleted = this.ruleMatchLogs.length
+      this.ruleMatchLogs = []
     }
     return { category, deleted }
   }

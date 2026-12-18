@@ -11,6 +11,8 @@ export interface MobileRetentionReport {
   deletedArticles: number
   deletedTranslations: number
   deletedCommentCaches: number
+  deletedOfflineImages: number
+  deletedRuleLogs: number
 }
 
 /**
@@ -30,19 +32,33 @@ export async function runMobileRetentionCleanup(
   const cutoffIso = new Date(nowMs - safeDays * 86_400_000).toISOString()
   const nowIso = new Date(nowMs).toISOString()
 
-  const [bookmarks, trackings, topicLinks, sources, topics, articles, translations, highlights, commentCaches, dossierItems] =
-    await Promise.all([
-      repo.listBookmarks(),
-      repo.listTopicTrackings(),
-      repo.listTopicSources(),
-      repo.listSources(),
-      repo.listTopics(),
-      repo.listArticleCache(),
-      repo.listTranslationCache(),
-      repo.listHighlights(),
-      repo.listExternalCommentCache(),
-      repo.listDossierItems(),
-    ])
+  const [
+    bookmarks,
+    trackings,
+    topicLinks,
+    sources,
+    topics,
+    articles,
+    translations,
+    highlights,
+    commentCaches,
+    dossierItems,
+    offlineImages,
+    ruleLogs,
+  ] = await Promise.all([
+    repo.listBookmarks(),
+    repo.listTopicTrackings(),
+    repo.listTopicSources(),
+    repo.listSources(),
+    repo.listTopics(),
+    repo.listArticleCache(),
+    repo.listTranslationCache(),
+    repo.listHighlights(),
+    repo.listExternalCommentCache(),
+    repo.listDossierItems(),
+    repo.listOfflineImageCache(),
+    repo.listRuleMatchLogs(),
+  ])
 
   const protectedUrls = new Set<string>()
   const protectedItemKeys = new Set<string>()
@@ -54,6 +70,13 @@ export async function runMobileRetentionCleanup(
   for (const h of highlights) {
     if (h.normalized_url) protectedUrls.add(h.normalized_url)
     if (h.article_url) protectedUrls.add(h.article_url)
+  }
+  // Stage A4: pinned offline articles protect their source rows and offline images.
+  for (const art of articles) {
+    if (art.pinned_offline === 1) {
+      protectedUrls.add(art.normalized_url)
+      protectedUrls.add(art.url)
+    }
   }
 
   const protectedTopicIds = new Set<string>(trackings.map((t) => t.topic_id))
@@ -131,6 +154,20 @@ export async function runMobileRetentionCleanup(
     }
   }
 
+  // Stage A4: expire unpinned offline images by LRU timestamp unless their article is protected.
+  const expiredImageKeys: string[] = []
+  for (const image of offlineImages) {
+    if (image.pinned === 1) continue
+    if (image.article_url && protectedUrls.has(image.article_url)) continue
+    const touchedAt = image.last_accessed_at || image.cached_at
+    if (!touchedAt || touchedAt < cutoffIso) expiredImageKeys.push(image.cache_key)
+  }
+
+  // Stage A4: prune rule match logs older than the retention window.
+  const expiredRuleLogCount = ruleLogs.filter((log) => log.matched_at < cutoffIso).length
+  const deletedRuleLogs =
+    expiredRuleLogCount > 0 ? await repo.deleteRuleMatchLogsBefore(cutoffIso) : 0
+
   if (expiredSourceIds.length > 0) {
     await repo.deleteSourcesByIds(expiredSourceIds)
   }
@@ -146,6 +183,9 @@ export async function runMobileRetentionCleanup(
   if (expiredCommentKeys.size > 0) {
     await repo.deleteExternalCommentCacheByKeys(Array.from(expiredCommentKeys))
   }
+  if (expiredImageKeys.length > 0) {
+    await repo.deleteOfflineImageCacheByKeys(expiredImageKeys)
+  }
 
   return {
     deletedSources: expiredSourceIds.length,
@@ -153,5 +193,7 @@ export async function runMobileRetentionCleanup(
     deletedArticles: expiredArticleHashes.length,
     deletedTranslations: expiredTranslationKeys.length,
     deletedCommentCaches: expiredCommentKeys.size,
+    deletedOfflineImages: expiredImageKeys.length,
+    deletedRuleLogs,
   }
 }

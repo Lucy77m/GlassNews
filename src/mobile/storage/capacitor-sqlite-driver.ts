@@ -5,11 +5,17 @@ import {
   type capSQLiteSet,
 } from '@capacitor-community/sqlite'
 import type { LocalSyncEntityKind } from '@/contracts/r21'
-import { mergeMobileSettings, type MobileRepository } from './driver'
+import {
+  legacyMobileSettingsNeedsOnboarding,
+  markLegacyOnboardingCompleted,
+  mergeMobileSettings,
+  type MobileRepository,
+} from './driver'
 import {
   MOBILE_SCHEMA_V1_STATEMENTS,
   MOBILE_SCHEMA_V2_STATEMENTS,
   MOBILE_SCHEMA_V3_STATEMENTS,
+  MOBILE_SCHEMA_V4_STATEMENTS,
   MOBILE_SCHEMA_VERSION,
   MOBILE_SCHEMA_ALL_TABLES,
   MOBILE_SOURCE_V2_COLUMNS,
@@ -48,6 +54,12 @@ import {
   type MobileCopilotSessionRow,
   type MobileCopilotMessageRow,
   type MobileWeeklyReviewRow,
+  type MobileSmartChannelRow,
+  type MobileLocalAutomationRuleRow,
+  type MobileRuleMatchLogRow,
+  type MobileAudioQueueRow,
+  type MobileOfflineImageCacheRow,
+  type MobileLanTransferRunRow,
   type MobileStorageStats,
   type MobileStorageCleanupCategory,
   type MobileStorageCleanupReport,
@@ -142,6 +154,42 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
     // Idempotent schema v2 -> v3: create 13 new tables
     for (const stmt of MOBILE_SCHEMA_V3_STATEMENTS) {
       await this.db.execute(stmt)
+    }
+
+    // Idempotent schema v3 -> v4: create 6 new tables
+    for (const stmt of MOBILE_SCHEMA_V4_STATEMENTS) {
+      await this.db.execute(stmt)
+    }
+
+    // Existing pre-v4 libraries keep users past onboarding after the schema upgrade.
+    try {
+      const rawRes = await this.db.query(`SELECT value FROM mobile_kv WHERE key = 'mobile_settings'`)
+      const rawValue = rawRes.values?.[0]?.value
+      const rawSettings = typeof rawValue === 'string' ? rawValue : null
+      let hasExistingData = false
+      for (const tableName of [
+        'sources',
+        'topics',
+        'bookmarks',
+        'feeds',
+        'article_cache',
+        'article_highlights',
+        'read_items',
+      ]) {
+        const countRes = await this.db.query(`SELECT COUNT(*) AS c FROM ${tableName}`)
+        if (Number(countRes.values?.[0]?.c ?? 0) > 0) {
+          hasExistingData = true
+          break
+        }
+      }
+      if ((rawSettings !== null || hasExistingData) && legacyMobileSettingsNeedsOnboarding(rawSettings)) {
+        await this.db.run(
+          `INSERT OR REPLACE INTO mobile_kv (key, value, updated_at) VALUES (?, ?, ?)`,
+          ['mobile_settings', markLegacyOnboardingCompleted(rawSettings), new Date().toISOString()],
+        )
+      }
+    } catch {
+      // Best-effort migration guard: never block startup if the probe fails.
     }
 
     // Self-heal residual 'running' copilot messages after an unclean shutdown
@@ -1048,6 +1096,222 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
     return (res.values ?? []) as MobileWeeklyReviewRow[]
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Stage A4 Schema v4                                               */
+  /* ---------------------------------------------------------------- */
+
+  async upsertSmartChannel(row: MobileSmartChannelRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO smart_channels (
+        id, name, include_keywords_json, exclude_keywords_json, categories_json, platforms_json,
+        min_heat_index, rumor_filter, sort_order, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id, row.name, row.include_keywords_json, row.exclude_keywords_json, row.categories_json,
+        row.platforms_json, row.min_heat_index, row.rumor_filter, row.sort_order, row.enabled,
+        row.created_at, row.updated_at,
+      ],
+    )
+  }
+
+  async getSmartChannel(id: string): Promise<MobileSmartChannelRow | null> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM smart_channels WHERE id = ?`, [id])
+    return (res.values?.[0] as MobileSmartChannelRow | undefined) ?? null
+  }
+
+  async listSmartChannels(): Promise<MobileSmartChannelRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM smart_channels ORDER BY sort_order ASC, name ASC`)
+    return (res.values ?? []) as MobileSmartChannelRow[]
+  }
+
+  async deleteSmartChannel(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`DELETE FROM smart_channels WHERE id = ?`, [id])
+  }
+
+  async upsertLocalAutomationRule(row: MobileLocalAutomationRuleRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO local_automation_rules (
+        id, name, enabled, template_id, conditions_json, actions_json,
+        quiet_hours_start, quiet_hours_end, cooldown_minutes, daily_limit, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id, row.name, row.enabled, row.template_id, row.conditions_json, row.actions_json,
+        row.quiet_hours_start, row.quiet_hours_end, row.cooldown_minutes, row.daily_limit,
+        row.created_at, row.updated_at,
+      ],
+    )
+  }
+
+  async getLocalAutomationRule(id: string): Promise<MobileLocalAutomationRuleRow | null> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM local_automation_rules WHERE id = ?`, [id])
+    return (res.values?.[0] as MobileLocalAutomationRuleRow | undefined) ?? null
+  }
+
+  async listLocalAutomationRules(): Promise<MobileLocalAutomationRuleRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM local_automation_rules ORDER BY created_at ASC`)
+    return (res.values ?? []) as MobileLocalAutomationRuleRow[]
+  }
+
+  async deleteLocalAutomationRule(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`DELETE FROM local_automation_rules WHERE id = ?`, [id])
+  }
+
+  async insertRuleMatchLog(row: Omit<MobileRuleMatchLogRow, 'id'>): Promise<boolean> {
+    const db = this.requireDb()
+    const res = await db.run(
+      `INSERT OR IGNORE INTO rule_match_logs (rule_id, entity_key, entity_id, matched_at, actions_json)
+        VALUES (?, ?, ?, ?, ?)`,
+      [row.rule_id, row.entity_key, row.entity_id ?? '', row.matched_at, row.actions_json ?? '[]'],
+    )
+    return Number(res.changes?.changes ?? 0) > 0
+  }
+
+  async listRuleMatchLogs(ruleId?: string): Promise<MobileRuleMatchLogRow[]> {
+    const db = this.requireDb()
+    const res = ruleId
+      ? await db.query(
+          `SELECT * FROM rule_match_logs WHERE rule_id = ? ORDER BY matched_at DESC, id DESC`,
+          [ruleId],
+        )
+      : await db.query(`SELECT * FROM rule_match_logs ORDER BY matched_at DESC, id DESC`)
+    return (res.values ?? []) as MobileRuleMatchLogRow[]
+  }
+
+  async deleteRuleMatchLogsByRule(ruleId: string): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`DELETE FROM rule_match_logs WHERE rule_id = ?`, [ruleId])
+  }
+
+  async deleteRuleMatchLogsBefore(cutoffIso: string): Promise<number> {
+    const db = this.requireDb()
+    const res = await db.run(`DELETE FROM rule_match_logs WHERE matched_at < ?`, [cutoffIso])
+    return Number(res.changes?.changes ?? 0)
+  }
+
+  async upsertAudioQueueItem(row: MobileAudioQueueRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO audio_play_queue (
+        id, audio_url, kind, title, source_url, duration_sec, position_sec, sort_order, is_current, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id, row.audio_url, row.kind, row.title, row.source_url, row.duration_sec,
+        row.position_sec, row.sort_order, row.is_current, row.updated_at,
+      ],
+    )
+  }
+
+  async listAudioPlayQueue(): Promise<MobileAudioQueueRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM audio_play_queue ORDER BY sort_order ASC, updated_at ASC`)
+    return (res.values ?? []) as MobileAudioQueueRow[]
+  }
+
+  async deleteAudioQueueItem(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`DELETE FROM audio_play_queue WHERE id = ?`, [id])
+  }
+
+  async replaceAudioPlayQueue(rows: MobileAudioQueueRow[]): Promise<void> {
+    const db = this.requireDb()
+    const insertSql = `INSERT OR REPLACE INTO audio_play_queue (
+      id, audio_url, kind, title, source_url, duration_sec, position_sec, sort_order, is_current, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    const statements: capSQLiteSet[] = [{ statement: `DELETE FROM audio_play_queue`, values: [] }]
+    for (const row of rows) {
+      statements.push({
+        statement: insertSql,
+        values: [
+          row.id, row.audio_url, row.kind, row.title, row.source_url, row.duration_sec,
+          row.position_sec, row.sort_order, row.is_current, row.updated_at,
+        ],
+      })
+    }
+    await db.executeSet(statements, true)
+  }
+
+  async clearAudioPlayQueue(): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`DELETE FROM audio_play_queue`)
+  }
+
+  async upsertOfflineImageCache(row: MobileOfflineImageCacheRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO offline_image_cache (
+        cache_key, article_url, image_url, local_path, byte_size, mime, pinned, last_accessed_at, cached_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.cache_key, row.article_url, row.image_url, row.local_path, row.byte_size,
+        row.mime, row.pinned, row.last_accessed_at, row.cached_at,
+      ],
+    )
+  }
+
+  async getOfflineImageCache(cacheKey: string): Promise<MobileOfflineImageCacheRow | null> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM offline_image_cache WHERE cache_key = ?`, [cacheKey])
+    return (res.values?.[0] as MobileOfflineImageCacheRow | undefined) ?? null
+  }
+
+  async listOfflineImageCache(): Promise<MobileOfflineImageCacheRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM offline_image_cache ORDER BY pinned DESC, last_accessed_at ASC`)
+    return (res.values ?? []) as MobileOfflineImageCacheRow[]
+  }
+
+  async touchOfflineImageCache(cacheKey: string, lastAccessedAt: string): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`UPDATE offline_image_cache SET last_accessed_at = ? WHERE cache_key = ?`, [
+      lastAccessedAt,
+      cacheKey,
+    ])
+  }
+
+  async setOfflineImagePinned(cacheKey: string, pinned: boolean): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`UPDATE offline_image_cache SET pinned = ? WHERE cache_key = ?`, [
+      pinned ? 1 : 0,
+      cacheKey,
+    ])
+  }
+
+  async deleteOfflineImageCacheByKeys(keys: string[]): Promise<void> {
+    await this.deleteInChunks('offline_image_cache', 'cache_key', keys)
+  }
+
+  async insertLanTransferRun(row: MobileLanTransferRunRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO lan_transfer_runs (
+        id, direction, mode, status, peer_label, item_count, byte_size, duration_ms,
+        error_code, started_at, completed_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id, row.direction, row.mode, row.status, row.peer_label, row.item_count,
+        row.byte_size, row.duration_ms, row.error_code, row.started_at, row.completed_at,
+      ],
+    )
+  }
+
+  async listLanTransferRuns(limit = 30): Promise<MobileLanTransferRunRow[]> {
+    const db = this.requireDb()
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 30)))
+    const res = await db.query(
+      `SELECT * FROM lan_transfer_runs ORDER BY started_at DESC LIMIT ?`,
+      [safeLimit],
+    )
+    return (res.values ?? []) as MobileLanTransferRunRow[]
+  }
+
   async getStorageStats(): Promise<MobileStorageStats> {
     const db = this.requireDb()
     const tables: Array<{ name: string; rows: number }> = []
@@ -1080,6 +1344,12 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
       deleted = Number(res.changes?.changes ?? 0)
     } else if (category === 'copilot-messages') {
       const res = await db.run(`DELETE FROM copilot_messages`)
+      deleted = Number(res.changes?.changes ?? 0)
+    } else if (category === 'offline-images') {
+      const res = await db.run(`DELETE FROM offline_image_cache WHERE pinned != 1`)
+      deleted = Number(res.changes?.changes ?? 0)
+    } else if (category === 'rule-logs') {
+      const res = await db.run(`DELETE FROM rule_match_logs`)
       deleted = Number(res.changes?.changes ?? 0)
     }
     return { category, deleted }

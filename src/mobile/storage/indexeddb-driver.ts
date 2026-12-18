@@ -1,5 +1,10 @@
 import type { LocalSyncEntityKind } from '@/contracts/r21'
-import { mergeMobileSettings, type MobileRepository } from './driver'
+import {
+  legacyMobileSettingsNeedsOnboarding,
+  markLegacyOnboardingCompleted,
+  mergeMobileSettings,
+  type MobileRepository,
+} from './driver'
 import {
   MOBILE_SCHEMA_VERSION,
   normalizeMobileTombstoneKind,
@@ -37,6 +42,12 @@ import {
   type MobileCopilotSessionRow,
   type MobileCopilotMessageRow,
   type MobileWeeklyReviewRow,
+  type MobileSmartChannelRow,
+  type MobileLocalAutomationRuleRow,
+  type MobileRuleMatchLogRow,
+  type MobileAudioQueueRow,
+  type MobileOfflineImageCacheRow,
+  type MobileLanTransferRunRow,
   type MobileStorageStats,
   type MobileStorageCleanupCategory,
   type MobileStorageCleanupReport,
@@ -44,7 +55,7 @@ import {
 } from './schema'
 
 const IDB_NAME = 'glassnews_mobile_v1'
-const IDB_VERSION = 3
+const IDB_VERSION = 4
 
 const STORE_CONFIGS: Array<{ name: string; keyPath: string | string[]; autoIncrement?: boolean }> = [
   { name: 'mobile_schema_meta', keyPath: 'key' },
@@ -83,6 +94,13 @@ const STORE_CONFIGS: Array<{ name: string; keyPath: string | string[]; autoIncre
   { name: 'copilot_sessions', keyPath: 'id' },
   { name: 'copilot_messages', keyPath: 'id' },
   { name: 'weekly_reviews', keyPath: 'id' },
+  // Stage A4 Schema v4 object stores
+  { name: 'smart_channels', keyPath: 'id' },
+  { name: 'local_automation_rules', keyPath: 'id' },
+  { name: 'rule_match_logs', keyPath: 'id', autoIncrement: true },
+  { name: 'audio_play_queue', keyPath: 'id' },
+  { name: 'offline_image_cache', keyPath: 'cache_key' },
+  { name: 'lan_transfer_runs', keyPath: 'id' },
 ]
 
 function generateDeviceId(): string {
@@ -168,6 +186,26 @@ export class IndexedDbMobileRepository implements MobileRepository {
     const runningRows = copilotRows.filter((m) => m.status === 'running')
     if (runningRows.length > 0) {
       await this.putMany('copilot_messages', runningRows.map((m) => ({ ...m, status: 'aborted' as const })))
+    }
+    // Existing pre-v4 libraries skip onboarding after schema v4 upgrade.
+    const rawSettings = await this.getKv('mobile_settings')
+    let hasLegacyData = false
+    for (const storeName of [
+      'sources',
+      'topics',
+      'bookmarks',
+      'feeds',
+      'article_cache',
+      'article_highlights',
+      'read_items',
+    ]) {
+      if ((await this.getAll(storeName)).length > 0) {
+        hasLegacyData = true
+        break
+      }
+    }
+    if ((rawSettings !== null || hasLegacyData) && legacyMobileSettingsNeedsOnboarding(rawSettings)) {
+      await this.setKv('mobile_settings', markLegacyOnboardingCompleted(rawSettings))
     }
   }
 
@@ -764,8 +802,143 @@ export class IndexedDbMobileRepository implements MobileRepository {
     return items.sort((a, b) => b.generated_at.localeCompare(a.generated_at))
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Stage A4 Schema v4                                               */
+  /* ---------------------------------------------------------------- */
+
+  async upsertSmartChannel(row: MobileSmartChannelRow): Promise<void> {
+    await this.putOne('smart_channels', row)
+  }
+
+  async getSmartChannel(id: string): Promise<MobileSmartChannelRow | null> {
+    return this.getOne<MobileSmartChannelRow>('smart_channels', id)
+  }
+
+  async listSmartChannels(): Promise<MobileSmartChannelRow[]> {
+    const items = await this.getAll<MobileSmartChannelRow>('smart_channels')
+    return items.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+  }
+
+  async deleteSmartChannel(id: string): Promise<void> {
+    await this.deleteKeys('smart_channels', [id])
+  }
+
+  async upsertLocalAutomationRule(row: MobileLocalAutomationRuleRow): Promise<void> {
+    await this.putOne('local_automation_rules', row)
+  }
+
+  async getLocalAutomationRule(id: string): Promise<MobileLocalAutomationRuleRow | null> {
+    return this.getOne<MobileLocalAutomationRuleRow>('local_automation_rules', id)
+  }
+
+  async listLocalAutomationRules(): Promise<MobileLocalAutomationRuleRow[]> {
+    const items = await this.getAll<MobileLocalAutomationRuleRow>('local_automation_rules')
+    return items.sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+
+  async deleteLocalAutomationRule(id: string): Promise<void> {
+    await this.deleteKeys('local_automation_rules', [id])
+  }
+
+  async insertRuleMatchLog(row: Omit<MobileRuleMatchLogRow, 'id'>): Promise<boolean> {
+    const existing = await this.getAll<MobileRuleMatchLogRow>('rule_match_logs')
+    if (existing.some((entry) => entry.rule_id === row.rule_id && entry.entity_key === row.entity_key)) {
+      return false
+    }
+    await this.addAuto('rule_match_logs', {
+      ...row,
+      entity_id: row.entity_id ?? '',
+      actions_json: row.actions_json ?? '[]',
+    })
+    return true
+  }
+
+  async listRuleMatchLogs(ruleId?: string): Promise<MobileRuleMatchLogRow[]> {
+    let items = await this.getAll<MobileRuleMatchLogRow>('rule_match_logs')
+    if (ruleId) items = items.filter((entry) => entry.rule_id === ruleId)
+    return items.sort((a, b) => b.matched_at.localeCompare(a.matched_at) || b.id - a.id)
+  }
+
+  async deleteRuleMatchLogsByRule(ruleId: string): Promise<void> {
+    const items = await this.getAll<MobileRuleMatchLogRow>('rule_match_logs')
+    const ids = items.filter((entry) => entry.rule_id === ruleId).map((entry) => entry.id)
+    await this.deleteKeys('rule_match_logs', ids)
+  }
+
+  async deleteRuleMatchLogsBefore(cutoffIso: string): Promise<number> {
+    const items = await this.getAll<MobileRuleMatchLogRow>('rule_match_logs')
+    const ids = items.filter((entry) => entry.matched_at < cutoffIso).map((entry) => entry.id)
+    await this.deleteKeys('rule_match_logs', ids)
+    return ids.length
+  }
+
+  async upsertAudioQueueItem(row: MobileAudioQueueRow): Promise<void> {
+    await this.putOne('audio_play_queue', row)
+  }
+
+  async listAudioPlayQueue(): Promise<MobileAudioQueueRow[]> {
+    const items = await this.getAll<MobileAudioQueueRow>('audio_play_queue')
+    return items.sort((a, b) => a.sort_order - b.sort_order || a.updated_at.localeCompare(b.updated_at))
+  }
+
+  async deleteAudioQueueItem(id: string): Promise<void> {
+    await this.deleteKeys('audio_play_queue', [id])
+  }
+
+  async replaceAudioPlayQueue(rows: MobileAudioQueueRow[]): Promise<void> {
+    const db = this.requireDb()
+    const tx = db.transaction('audio_play_queue', 'readwrite')
+    const store = tx.objectStore('audio_play_queue')
+    store.clear()
+    for (const row of rows) store.put(row)
+    await idbTxComplete(tx)
+  }
+
+  async clearAudioPlayQueue(): Promise<void> {
+    await this.clearStore('audio_play_queue')
+  }
+
+  async upsertOfflineImageCache(row: MobileOfflineImageCacheRow): Promise<void> {
+    await this.putOne('offline_image_cache', row)
+  }
+
+  async getOfflineImageCache(cacheKey: string): Promise<MobileOfflineImageCacheRow | null> {
+    return this.getOne<MobileOfflineImageCacheRow>('offline_image_cache', cacheKey)
+  }
+
+  async listOfflineImageCache(): Promise<MobileOfflineImageCacheRow[]> {
+    const items = await this.getAll<MobileOfflineImageCacheRow>('offline_image_cache')
+    return items.sort((a, b) => b.pinned - a.pinned || a.last_accessed_at.localeCompare(b.last_accessed_at))
+  }
+
+  async touchOfflineImageCache(cacheKey: string, lastAccessedAt: string): Promise<void> {
+    const existing = await this.getOfflineImageCache(cacheKey)
+    if (!existing) return
+    await this.putOne('offline_image_cache', { ...existing, last_accessed_at: lastAccessedAt })
+  }
+
+  async setOfflineImagePinned(cacheKey: string, pinned: boolean): Promise<void> {
+    const existing = await this.getOfflineImageCache(cacheKey)
+    if (!existing) return
+    await this.putOne('offline_image_cache', { ...existing, pinned: pinned ? 1 : 0 })
+  }
+
+  async deleteOfflineImageCacheByKeys(keys: string[]): Promise<void> {
+    await this.deleteKeys('offline_image_cache', keys)
+  }
+
+  async insertLanTransferRun(row: MobileLanTransferRunRow): Promise<void> {
+    await this.putOne('lan_transfer_runs', row)
+  }
+
+  async listLanTransferRuns(limit = 30): Promise<MobileLanTransferRunRow[]> {
+    const safeLimit = Math.max(1, Math.min(200, Math.floor(Number(limit) || 30)))
+    const items = await this.getAll<MobileLanTransferRunRow>('lan_transfer_runs')
+    return items.sort((a, b) => b.started_at.localeCompare(a.started_at)).slice(0, safeLimit)
+  }
+
   async getStorageStats(): Promise<MobileStorageStats> {
-    const tableNames = ['sources', 'topics', 'article_cache', 'bookmarks', 'article_highlights', 'translation_cache', 'external_comment_cache', 'report_revisions', 'source_rank_history', 'topic_dossiers', 'dossier_items', 'feed_sync_accounts', 'web_watch_sources', 'search_watch_feeds', 'copilot_messages', 'weekly_reviews']
+    const tableNames = ['sources', 'topics', 'article_cache', 'bookmarks', 'article_highlights', 'translation_cache', 'external_comment_cache', 'report_revisions', 'source_rank_history', 'topic_dossiers', 'dossier_items', 'feed_sync_accounts', 'web_watch_sources', 'search_watch_feeds', 'copilot_messages', 'weekly_reviews', 'smart_channels', 'local_automation_rules', 'rule_match_logs', 'audio_play_queue', 'offline_image_cache', 'lan_transfer_runs']
     const db = this.requireDb()
     const tx = db.transaction(tableNames, 'readonly')
     const tables = await Promise.all(tableNames.map(async (name) => ({
@@ -798,6 +971,15 @@ export class IndexedDbMobileRepository implements MobileRepository {
     } else if (category === 'copilot-messages') {
       const items = await this.getAll('copilot_messages')
       await this.clearStore('copilot_messages')
+      deleted = items.length
+    } else if (category === 'offline-images') {
+      const images = await this.getAll<MobileOfflineImageCacheRow>('offline_image_cache')
+      const removable = images.filter((image) => image.pinned !== 1).map((image) => image.cache_key)
+      await this.deleteKeys('offline_image_cache', removable)
+      deleted = removable.length
+    } else if (category === 'rule-logs') {
+      const items = await this.getAll<MobileRuleMatchLogRow>('rule_match_logs')
+      await this.clearStore('rule_match_logs')
       deleted = items.length
     }
     return { category, deleted }
