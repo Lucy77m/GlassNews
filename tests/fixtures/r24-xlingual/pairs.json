@@ -1,0 +1,2526 @@
+{
+ "dev": [
+  {
+   "id": "r24xl-0001",
+   "split": "dev",
+   "event": "ev-chatgpt-dots-watch",
+   "itemA": "r24x-0517",
+   "itemB": "r24x-0527",
+   "label": "same_event",
+   "rationale": "同一发布事件：ChatGPT 智能体 Dots 登陆 Apple Watch"
+  },
+  {
+   "id": "r24xl-0002",
+   "split": "dev",
+   "event": "ev-chatgpt-dots-watch",
+   "itemA": "r24x-0517",
+   "itemB": "r24x-0534",
+   "label": "same_event",
+   "rationale": "同一发布事件：ChatGPT 智能体 Dots 登陆 Apple Watch"
+  },
+  {
+   "id": "r24xl-0003",
+   "split": "dev",
+   "event": "ev-chatgpt-dots-watch",
+   "itemA": "r24x-0517",
+   "itemB": "r24x-0535",
+   "label": "same_event",
+   "rationale": "同一发布事件：ChatGPT 智能体 Dots 登陆 Apple Watch"
+  },
+  {
+   "id": "r24xl-0004",
+   "split": "dev",
+   "event": "ev-chatgpt-dots-watch",
+   "itemA": "r24x-0517",
+   "itemB": "r24x-0315",
+   "label": "same_event",
+   "rationale": "同一发布事件：ChatGPT 智能体 Dots 登陆 Apple Watch"
+  },
+  {
+   "id": "r24xl-0005",
+   "split": "dev",
+   "event": "ev-amd-22core",
+   "itemA": "r24x-0581",
+   "itemB": "r24x-0242",
+   "label": "same_event",
+   "rationale": "同一爆料事件：AMD 22 核 Zen 6 APU 现身 Geekbench 跑分库"
+  },
+  {
+   "id": "r24xl-0006",
+   "split": "dev",
+   "event": "ev-grok-lawsuit",
+   "itemA": "r24x-0470",
+   "itemB": "r24x-0487",
+   "label": "same_event",
+   "rationale": "同一诉讼事件：Grok 赌博建议致男子自杀，马斯克与 SpaceX 被起诉"
+  },
+  {
+   "id": "r24xl-0007",
+   "split": "dev",
+   "event": "ev-grok-lawsuit",
+   "itemA": "r24x-0469",
+   "itemB": "r24x-0487",
+   "label": "same_event",
+   "rationale": "同一诉讼事件：Grok 赌博建议致男子自杀，马斯克与 SpaceX 被起诉"
+  },
+  {
+   "id": "r24xl-0008",
+   "split": "dev",
+   "event": "ev-grok-lawsuit",
+   "itemA": "r24x-0119",
+   "itemB": "r24x-0487",
+   "label": "same_event",
+   "rationale": "同一诉讼事件：Grok 赌博建议致男子自杀，马斯克与 SpaceX 被起诉"
+  },
+  {
+   "id": "r24xl-0009",
+   "split": "dev",
+   "event": "ev-waystone",
+   "itemA": "r24x-0707",
+   "itemB": "r24x-0720",
+   "label": "same_event",
+   "rationale": "同一技术提案：比特币开发者提出 Waystone 抗量子计算方案"
+  },
+  {
+   "id": "r24xl-0010",
+   "split": "dev",
+   "event": "ev-bbc-licence",
+   "itemA": "r24x-0053",
+   "itemB": "r24x-0167",
+   "label": "same_event",
+   "rationale": "同一政策事件：BBC 每户每年 150 英镑新收费方案"
+  },
+  {
+   "id": "r24xl-0011",
+   "split": "dev",
+   "event": "ev-m365-recovery",
+   "itemA": "r24x-0396",
+   "itemB": "r24x-0406",
+   "label": "same_event",
+   "rationale": "同一服务事件：Microsoft 365 大面积故障后的恢复确认"
+  },
+  {
+   "id": "r24xl-0012",
+   "split": "dev",
+   "event": "ev-m365-recovery",
+   "itemA": "r24x-0396",
+   "itemB": "r24x-0416",
+   "label": "same_event",
+   "rationale": "同一服务事件：Microsoft 365 大面积故障后的恢复确认"
+  },
+  {
+   "id": "r24xl-0013",
+   "split": "dev",
+   "event": "ev-muse-realtime-voice",
+   "itemA": "r24x-0421",
+   "itemB": "r24x-0431",
+   "label": "same_event",
+   "rationale": "同一发布事件：Meta 推出 Muse Realtime Voice 实时语音模型"
+  },
+  {
+   "id": "r24xl-0014",
+   "split": "dev",
+   "event": "ev-openai-device-delay",
+   "itemA": "r24x-0276",
+   "itemB": "r24x-0291",
+   "label": "same_event",
+   "rationale": "同一报道事件：OpenAI 首款 AI 硬件推迟、转向企业级应用"
+  },
+  {
+   "id": "r24xl-0015",
+   "split": "dev",
+   "event": "ev-openai-device-delay",
+   "itemA": "r24x-0280",
+   "itemB": "r24x-0291",
+   "label": "same_event",
+   "rationale": "同一报道事件：OpenAI 首款 AI 硬件推迟、转向企业级应用"
+  },
+  {
+   "id": "r24xl-0016",
+   "split": "dev",
+   "event": "ev-oracle-openai-pipeline",
+   "itemA": "r24x-0281",
+   "itemB": "r24x-0297",
+   "label": "same_event",
+   "rationale": "同一审批事件：Oracle-OpenAI 新墨西哥数据中心天然气管道获批"
+  },
+  {
+   "id": "r24xl-0017",
+   "split": "dev",
+   "event": "ev-oracle-openai-pipeline",
+   "itemA": "r24x-0282",
+   "itemB": "r24x-0297",
+   "label": "same_event",
+   "rationale": "同一审批事件：Oracle-OpenAI 新墨西哥数据中心天然气管道获批"
+  },
+  {
+   "id": "r24xl-0018",
+   "split": "dev",
+   "event": "ev-tesla-eu-fsd",
+   "itemA": "r24x-0844",
+   "itemB": "r24x-0337",
+   "label": "same_event",
+   "rationale": "同一监管事件：特斯拉辅助驾驶系统获欧盟全境批准"
+  },
+  {
+   "id": "r24xl-0019",
+   "split": "dev",
+   "event": "ev-tesla-eu-fsd",
+   "itemA": "r24x-0845",
+   "itemB": "r24x-0337",
+   "label": "same_event",
+   "rationale": "同一监管事件：特斯拉辅助驾驶系统获欧盟全境批准"
+  },
+  {
+   "id": "r24xl-0020",
+   "split": "dev",
+   "event": "ev-nyt-cannon-fodder",
+   "itemA": "r24x-0352",
+   "itemB": "r24x-0368",
+   "label": "same_event",
+   "rationale": "同一报道事件：纽约时报关于中国 AI 企业被断供英伟达芯片的报道（炮灰）"
+  },
+  {
+   "id": "r24xl-0021",
+   "split": "dev",
+   "event": "ev-huang-congress",
+   "itemA": "r24x-0031",
+   "itemB": "r24x-0165",
+   "label": "same_event",
+   "rationale": "同一听证事件：黄仁勋向美国国会承认与更多外籍人士有不当关系"
+  },
+  {
+   "id": "r24xl-0022",
+   "split": "dev",
+   "event": "ev-huang-congress",
+   "itemA": "r24x-0354",
+   "itemB": "r24x-0165",
+   "label": "same_event",
+   "rationale": "同一听证事件：黄仁勋向美国国会承认与更多外籍人士有不当关系"
+  },
+  {
+   "id": "r24xl-0023",
+   "split": "dev",
+   "event": "ev-spacex-broadcom-deny",
+   "itemA": "r24x-0468",
+   "itemB": "r24x-0478",
+   "label": "same_event",
+   "rationale": "同一回应事件：马斯克否认 SpaceX 与博通合作研发自有芯片"
+  },
+  {
+   "id": "r24xl-0024",
+   "split": "dev",
+   "event": "ev-spacex-broadcom-deny",
+   "itemA": "r24x-0468",
+   "itemB": "r24x-0479",
+   "label": "same_event",
+   "rationale": "同一回应事件：马斯克否认 SpaceX 与博通合作研发自有芯片"
+  },
+  {
+   "id": "r24xl-0025",
+   "split": "dev",
+   "event": "ev-spacex-broadcom-deny",
+   "itemA": "r24x-0468",
+   "itemB": "r24x-0488",
+   "label": "same_event",
+   "rationale": "同一回应事件：马斯克否认 SpaceX 与博通合作研发自有芯片"
+  },
+  {
+   "id": "r24xl-0026",
+   "split": "dev",
+   "event": "ev-spacex-broadcom-deny",
+   "itemA": "r24x-0473",
+   "itemB": "r24x-0478",
+   "label": "same_event",
+   "rationale": "同一回应事件：马斯克否认 SpaceX 与博通合作研发自有芯片"
+  },
+  {
+   "id": "r24xl-0027",
+   "split": "dev",
+   "event": "ev-spacex-broadcom-deny",
+   "itemA": "r24x-0473",
+   "itemB": "r24x-0479",
+   "label": "same_event",
+   "rationale": "同一回应事件：马斯克否认 SpaceX 与博通合作研发自有芯片"
+  },
+  {
+   "id": "r24xl-0028",
+   "split": "dev",
+   "event": "ev-spacex-broadcom-deny",
+   "itemA": "r24x-0473",
+   "itemB": "r24x-0488",
+   "label": "same_event",
+   "rationale": "同一回应事件：马斯克否认 SpaceX 与博通合作研发自有芯片"
+  },
+  {
+   "id": "r24xl-0029",
+   "split": "dev",
+   "event": "ev-spacex-trump-accounts",
+   "itemA": "r24x-0467",
+   "itemB": "r24x-0480",
+   "label": "same_event",
+   "rationale": "同一计划事件：SpaceX 股票进入特朗普儿童账户（Trump Accounts）"
+  },
+  {
+   "id": "r24xl-0030",
+   "split": "dev",
+   "event": "ev-spacex-trump-accounts",
+   "itemA": "r24x-0467",
+   "itemB": "r24x-0481",
+   "label": "same_event",
+   "rationale": "同一计划事件：SpaceX 股票进入特朗普儿童账户（Trump Accounts）"
+  },
+  {
+   "id": "r24xl-0031",
+   "split": "dev",
+   "event": "ev-spacex-trump-accounts",
+   "itemA": "r24x-0467",
+   "itemB": "r24x-0482",
+   "label": "same_event",
+   "rationale": "同一计划事件：SpaceX 股票进入特朗普儿童账户（Trump Accounts）"
+  },
+  {
+   "id": "r24xl-0032",
+   "split": "dev",
+   "event": "ev-roman-images",
+   "itemA": "r24x-0489",
+   "itemB": "r24x-0510",
+   "label": "same_event",
+   "rationale": "同一发布事件：NASA 罗曼太空望远镜首批图像曝光"
+  },
+  {
+   "id": "r24xl-0033",
+   "split": "dev",
+   "event": "ev-samsung-133b",
+   "itemA": "r24x-0564",
+   "itemB": "r24x-0571",
+   "label": "same_event",
+   "rationale": "同一投资事件：三星将对美芯片制造投资提升至 1330 亿美元"
+  },
+  {
+   "id": "r24xl-0034",
+   "split": "dev",
+   "event": "ev-samsung-133b",
+   "itemA": "r24x-0565",
+   "itemB": "r24x-0571",
+   "label": "same_event",
+   "rationale": "同一投资事件：三星将对美芯片制造投资提升至 1330 亿美元"
+  },
+  {
+   "id": "r24xl-0035",
+   "split": "dev",
+   "event": "ev-samsung-15pct",
+   "itemA": "r24x-0557",
+   "itemB": "r24x-0596",
+   "label": "same_event",
+   "rationale": "同一争议事件：美国被曝索要三星 15% 股权、Lutnick 否认施压"
+  },
+  {
+   "id": "r24xl-0036",
+   "split": "dev",
+   "event": "ev-hammack-hikes",
+   "itemA": "r24x-0635",
+   "itemB": "r24x-0643",
+   "label": "same_event",
+   "rationale": "同一讲话事件：美联储 Hammack 称 2027 年还需数次加息"
+  },
+  {
+   "id": "r24xl-0037",
+   "split": "dev",
+   "event": "ev-btc-45k",
+   "itemA": "r24x-0708",
+   "itemB": "r24x-0714",
+   "label": "same_event",
+   "rationale": "同一行情事件：比特币跌破/挣扎于 45,000 美元、极度看跌指标"
+  },
+  {
+   "id": "r24xl-0038",
+   "split": "dev",
+   "event": "ev-un-chief-11th",
+   "itemA": "r24x-0747",
+   "itemB": "r24x-0756",
+   "label": "same_event",
+   "rationale": "同一僵局事件：联合国秘书长遴选第 11 轮投票无果、或推举临时领导人"
+  },
+  {
+   "id": "r24xl-0039",
+   "split": "dev",
+   "event": "ev-un-chief-11th",
+   "itemA": "r24x-0747",
+   "itemB": "r24x-0759",
+   "label": "same_event",
+   "rationale": "同一僵局事件：联合国秘书长遴选第 11 轮投票无果、或推举临时领导人"
+  },
+  {
+   "id": "r24xl-0040",
+   "split": "dev",
+   "event": "ev-israel-un-strike",
+   "itemA": "r24x-0750",
+   "itemB": "r24x-0761",
+   "label": "same_event",
+   "rationale": "同一军事事件：以军误击叙利亚境内联合国观察员哨所致维和人员伤亡"
+  },
+  {
+   "id": "r24xl-0041",
+   "split": "dev",
+   "event": "ev-israel-un-strike",
+   "itemA": "r24x-0750",
+   "itemB": "r24x-0765",
+   "label": "same_event",
+   "rationale": "同一军事事件：以军误击叙利亚境内联合国观察员哨所致维和人员伤亡"
+  },
+  {
+   "id": "r24xl-0042",
+   "split": "dev",
+   "event": "ev-israel-un-strike",
+   "itemA": "r24x-0750",
+   "itemB": "r24x-0766",
+   "label": "same_event",
+   "rationale": "同一军事事件：以军误击叙利亚境内联合国观察员哨所致维和人员伤亡"
+  },
+  {
+   "id": "r24xl-0043",
+   "split": "dev",
+   "event": "ev-gaza-police-deal",
+   "itemA": "r24x-0768",
+   "itemB": "r24x-0780",
+   "label": "same_event",
+   "rationale": "同一协议事件：加沙和平委员会与埃及签署培训加沙新民警部队协议"
+  },
+  {
+   "id": "r24xl-0044",
+   "split": "dev",
+   "event": "ev-gaza-police-deal",
+   "itemA": "r24x-0770",
+   "itemB": "r24x-0780",
+   "label": "same_event",
+   "rationale": "同一协议事件：加沙和平委员会与埃及签署培训加沙新民警部队协议"
+  },
+  {
+   "id": "r24xl-0045",
+   "split": "dev",
+   "event": "ev-gaza-police-deal",
+   "itemA": "r24x-0777",
+   "itemB": "r24x-0780",
+   "label": "same_event",
+   "rationale": "同一协议事件：加沙和平委员会与埃及签署培训加沙新民警部队协议"
+  },
+  {
+   "id": "r24xl-0046",
+   "split": "dev",
+   "event": "ev-gaza-winter-storm",
+   "itemA": "r24x-0769",
+   "itemB": "r24x-0783",
+   "label": "same_event",
+   "rationale": "同一灾害事件：加沙地带入冬强降雨已致逾 18 人死亡"
+  },
+  {
+   "id": "r24xl-0047",
+   "split": "dev",
+   "event": "ev-gaza-winter-storm",
+   "itemA": "r24x-0769",
+   "itemB": "r24x-0786",
+   "label": "same_event",
+   "rationale": "同一灾害事件：加沙地带入冬强降雨已致逾 18 人死亡"
+  },
+  {
+   "id": "r24xl-0048",
+   "split": "dev",
+   "event": "ev-macron-rebuke",
+   "itemA": "r24x-0803",
+   "itemB": "r24x-0813",
+   "label": "same_event",
+   "rationale": "同一外交事件：马克龙反驳特朗普涉俄乌和平言论"
+  },
+  {
+   "id": "r24xl-0049",
+   "split": "dev",
+   "event": "ev-zelensky-paris",
+   "itemA": "r24x-0803",
+   "itemB": "r24x-0811",
+   "label": "same_event",
+   "rationale": "同一外交事件：泽连斯基访法会晤马克龙寻求导弹防御援助"
+  },
+  {
+   "id": "r24xl-0050",
+   "split": "dev",
+   "event": "ev-zelensky-paris",
+   "itemA": "r24x-0803",
+   "itemB": "r24x-0812",
+   "label": "same_event",
+   "rationale": "同一外交事件：泽连斯基访法会晤马克龙寻求导弹防御援助"
+  },
+  {
+   "id": "r24xl-0051",
+   "split": "dev",
+   "event": "ev-zelensky-paris",
+   "itemA": "r24x-0798",
+   "itemB": "r24x-0811",
+   "label": "same_event",
+   "rationale": "同一外交事件：泽连斯基访法会晤马克龙寻求导弹防御援助"
+  },
+  {
+   "id": "r24xl-0052",
+   "split": "dev",
+   "event": "ev-zelensky-paris",
+   "itemA": "r24x-0798",
+   "itemB": "r24x-0812",
+   "label": "same_event",
+   "rationale": "同一外交事件：泽连斯基访法会晤马克龙寻求导弹防御援助"
+  },
+  {
+   "id": "r24xl-0053",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0025",
+   "itemB": "r24x-0847",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0054",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0025",
+   "itemB": "r24x-0853",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0055",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0025",
+   "itemB": "r24x-0854",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0056",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0025",
+   "itemB": "r24x-0855",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0057",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0025",
+   "itemB": "r24x-0856",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0058",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0836",
+   "itemB": "r24x-0847",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0059",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0836",
+   "itemB": "r24x-0853",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0060",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0836",
+   "itemB": "r24x-0854",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0061",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0836",
+   "itemB": "r24x-0855",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0062",
+   "split": "dev",
+   "event": "ev-tiktok-fine",
+   "itemA": "r24x-0836",
+   "itemB": "r24x-0856",
+   "label": "same_event",
+   "rationale": "同一处罚事件：欧盟对 TikTok 处以 19.1 亿欧元罚款（成瘾性设计）"
+  },
+  {
+   "id": "r24xl-0063",
+   "split": "dev",
+   "event": "ev-eu-india-fta",
+   "itemA": "r24x-0051",
+   "itemB": "r24x-0852",
+   "label": "same_event",
+   "rationale": "同一贸易事件：欧盟与印度签署自由贸易协定"
+  },
+  {
+   "id": "r24xl-0064",
+   "split": "dev",
+   "event": "ev-eu-india-fta",
+   "itemA": "r24x-0837",
+   "itemB": "r24x-0852",
+   "label": "same_event",
+   "rationale": "同一贸易事件：欧盟与印度签署自由贸易协定"
+  },
+  {
+   "id": "r24xl-0065",
+   "split": "dev",
+   "event": "ev-eu-india-fta",
+   "itemA": "r24x-0838",
+   "itemB": "r24x-0852",
+   "label": "same_event",
+   "rationale": "同一贸易事件：欧盟与印度签署自由贸易协定"
+  },
+  {
+   "id": "r24xl-0066",
+   "split": "dev",
+   "event": "ev-nyc-girl-release",
+   "itemA": "r24x-0011",
+   "itemB": "r24x-0156",
+   "label": "same_event",
+   "rationale": "同一司法事件：纽约法官下令释放地铁袭击案被捕的 15 岁女孩"
+  },
+  {
+   "id": "r24xl-0067",
+   "split": "dev",
+   "event": "ev-china-car-ban",
+   "itemA": "r24x-0049",
+   "itemB": "r24x-0158",
+   "label": "same_event",
+   "rationale": "同一立法事件：美国国会通过 2042 年前禁售中国汽车法案"
+  },
+  {
+   "id": "r24xl-0068",
+   "split": "dev",
+   "event": "ev-us-population",
+   "itemA": "r24x-0014",
+   "itemB": "r24x-0160",
+   "label": "same_event",
+   "rationale": "同一统计事件：美国人口增长率创历史最低、迁出移民首超迁入"
+  },
+  {
+   "id": "r24xl-0069",
+   "split": "dev",
+   "event": "ev-nato-ukraine-support",
+   "itemA": "r24x-0866",
+   "itemB": "r24x-0870",
+   "label": "same_event",
+   "rationale": "同一表态事件：北约秘书长吕特称支持乌克兰仍是首要任务"
+  },
+  {
+   "id": "r24xl-0070",
+   "split": "dev",
+   "event": "ev-typhoon-champi",
+   "itemA": "r24x-0885",
+   "itemB": "r24x-0896",
+   "label": "same_event",
+   "rationale": "同一台风事件：超强台风蔷琵（Champi）逼近台湾/东海沿海"
+  },
+  {
+   "id": "r24xl-0071",
+   "split": "dev",
+   "event": "ev-typhoon-champi",
+   "itemA": "r24x-0885",
+   "itemB": "r24x-0901",
+   "label": "same_event",
+   "rationale": "同一台风事件：超强台风蔷琵（Champi）逼近台湾/东海沿海"
+  },
+  {
+   "id": "r24xl-0072",
+   "split": "dev",
+   "event": "ev-typhoon-champi",
+   "itemA": "r24x-0885",
+   "itemB": "r24x-0900",
+   "label": "same_event",
+   "rationale": "同一台风事件：超强台风蔷琵（Champi）逼近台湾/东海沿海"
+  },
+  {
+   "id": "r24xl-0073",
+   "split": "dev",
+   "event": "ev-typhoon-dolphin",
+   "itemA": "r24x-0889",
+   "itemB": "r24x-0899",
+   "label": "same_event",
+   "rationale": "同一台风事件：台风白海豚（Dolphin）影响中国东部沿海、逾百万人转移"
+  },
+  {
+   "id": "r24xl-0074",
+   "split": "dev",
+   "event": "ev-typhoon-dolphin",
+   "itemA": "r24x-0890",
+   "itemB": "r24x-0899",
+   "label": "same_event",
+   "rationale": "同一台风事件：台风白海豚（Dolphin）影响中国东部沿海、逾百万人转移"
+  },
+  {
+   "id": "r24xl-0075",
+   "split": "dev",
+   "event": "ev-typhoon-dolphin",
+   "itemA": "r24x-0880",
+   "itemB": "r24x-0899",
+   "label": "same_event",
+   "rationale": "同一台风事件：台风白海豚（Dolphin）影响中国东部沿海、逾百万人转移"
+  },
+  {
+   "id": "r24xl-0076",
+   "split": "dev",
+   "event": "ev-typhoon-dolphin",
+   "itemA": "r24x-0881",
+   "itemB": "r24x-0899",
+   "label": "same_event",
+   "rationale": "同一台风事件：台风白海豚（Dolphin）影响中国东部沿海、逾百万人转移"
+  },
+  {
+   "id": "r24xl-0077",
+   "split": "dev",
+   "event": "ev-nba-gordon-trade",
+   "itemA": "r24x-0978",
+   "itemB": "r24x-0997",
+   "label": "same_event",
+   "rationale": "同一交易事件：掘金将 Aaron Gordon 交易至快船"
+  },
+  {
+   "id": "r24xl-0078",
+   "split": "dev",
+   "event": "ev-nba-gordon-trade",
+   "itemA": "r24x-0980",
+   "itemB": "r24x-0997",
+   "label": "same_event",
+   "rationale": "同一交易事件：掘金将 Aaron Gordon 交易至快船"
+  },
+  {
+   "id": "r24xl-0079",
+   "split": "dev",
+   "event": "ev-nba-gordon-trade",
+   "itemA": "r24x-0979",
+   "itemB": "r24x-0997",
+   "label": "same_event",
+   "rationale": "同一交易事件：掘金将 Aaron Gordon 交易至快船"
+  },
+  {
+   "id": "r24xl-0080",
+   "split": "dev",
+   "event": "ev-nobel-chair-ousted",
+   "itemA": "r24x-0999",
+   "itemB": "r24x-1013",
+   "label": "same_event",
+   "rationale": "同一机构事件：挪威议会正式罢免诺贝尔和平奖委员会主席"
+  },
+  {
+   "id": "r24xl-0081",
+   "split": "dev",
+   "event": "ev-nobel-chair-ousted",
+   "itemA": "r24x-0999",
+   "itemB": "r24x-1016",
+   "label": "same_event",
+   "rationale": "同一机构事件：挪威议会正式罢免诺贝尔和平奖委员会主席"
+  },
+  {
+   "id": "r24xl-0082",
+   "split": "dev",
+   "event": "ev-nobel-chair-ousted",
+   "itemA": "r24x-1006",
+   "itemB": "r24x-1013",
+   "label": "same_event",
+   "rationale": "同一机构事件：挪威议会正式罢免诺贝尔和平奖委员会主席"
+  },
+  {
+   "id": "r24xl-0083",
+   "split": "dev",
+   "event": "ev-nobel-chair-ousted",
+   "itemA": "r24x-1006",
+   "itemB": "r24x-1016",
+   "label": "same_event",
+   "rationale": "同一机构事件：挪威议会正式罢免诺贝尔和平奖委员会主席"
+  },
+  {
+   "id": "r24xl-0084",
+   "split": "dev",
+   "event": "ev-pillay-nobel",
+   "itemA": "r24x-1010",
+   "itemB": "r24x-1018",
+   "label": "same_event",
+   "rationale": "同一颁奖事件：前联合国人权高专皮莱获诺贝尔和平奖并在典礼致辞"
+  },
+  {
+   "id": "r24xl-0085",
+   "split": "dev",
+   "event": "ev-copilot-growth",
+   "itemA": "r24x-0397",
+   "itemB": "r24x-0407",
+   "label": "same_event",
+   "rationale": "同一财报事件：微软 Copilot 付费席位增速放缓、不再披露核心指标"
+  },
+  {
+   "id": "r24xl-0086",
+   "split": "dev",
+   "event": "ev-copilot-growth",
+   "itemA": "r24x-0398",
+   "itemB": "r24x-0407",
+   "label": "same_event",
+   "rationale": "同一财报事件：微软 Copilot 付费席位增速放缓、不再披露核心指标"
+  },
+  {
+   "id": "r24xl-0087",
+   "split": "dev",
+   "event": "ev-ai-pact",
+   "itemA": "r24x-0028",
+   "itemB": "r24x-0411",
+   "label": "same_event",
+   "rationale": "同一政策事件：微软与亚马逊加入白宫 AI 安全协议"
+  },
+  {
+   "id": "r24xl-0088",
+   "split": "dev",
+   "event": "ev-ai-pact",
+   "itemA": "r24x-0028",
+   "itemB": "r24x-0414",
+   "label": "same_event",
+   "rationale": "同一政策事件：微软与亚马逊加入白宫 AI 安全协议"
+  },
+  {
+   "id": "r24xl-0089",
+   "split": "dev",
+   "event": "ev-ai-pact",
+   "itemA": "r24x-0447",
+   "itemB": "r24x-0411",
+   "label": "same_event",
+   "rationale": "同一政策事件：微软与亚马逊加入白宫 AI 安全协议"
+  },
+  {
+   "id": "r24xl-0090",
+   "split": "dev",
+   "event": "ev-ai-pact",
+   "itemA": "r24x-0447",
+   "itemB": "r24x-0414",
+   "label": "same_event",
+   "rationale": "同一政策事件：微软与亚马逊加入白宫 AI 安全协议"
+  },
+  {
+   "id": "r24xl-0091",
+   "split": "dev",
+   "event": "ev-ai-pact",
+   "itemA": "r24x-0448",
+   "itemB": "r24x-0411",
+   "label": "same_event",
+   "rationale": "同一政策事件：微软与亚马逊加入白宫 AI 安全协议"
+  },
+  {
+   "id": "r24xl-0092",
+   "split": "dev",
+   "event": "ev-ai-pact",
+   "itemA": "r24x-0448",
+   "itemB": "r24x-0414",
+   "label": "same_event",
+   "rationale": "同一政策事件：微软与亚马逊加入白宫 AI 安全协议"
+  },
+  {
+   "id": "r24xl-0093",
+   "split": "dev",
+   "event": "ev-ai-pact",
+   "itemA": "r24x-0449",
+   "itemB": "r24x-0411",
+   "label": "same_event",
+   "rationale": "同一政策事件：微软与亚马逊加入白宫 AI 安全协议"
+  },
+  {
+   "id": "r24xl-0094",
+   "split": "dev",
+   "event": "ev-ai-pact",
+   "itemA": "r24x-0449",
+   "itemB": "r24x-0414",
+   "label": "same_event",
+   "rationale": "同一政策事件：微软与亚马逊加入白宫 AI 安全协议"
+  },
+  {
+   "id": "r24xl-0095",
+   "split": "dev",
+   "event": "ev-meta-books",
+   "itemA": "r24x-0423",
+   "itemB": "r24x-0436",
+   "label": "same_event",
+   "rationale": "同一调查事件：Meta 被曝购书扫描销毁以训练 AI 模型"
+  },
+  {
+   "id": "r24xl-0096",
+   "split": "dev",
+   "event": "ev-meta-books",
+   "itemA": "r24x-0423",
+   "itemB": "r24x-0438",
+   "label": "same_event",
+   "rationale": "同一调查事件：Meta 被曝购书扫描销毁以训练 AI 模型"
+  },
+  {
+   "id": "r24xl-0097",
+   "split": "dev",
+   "event": "ev-meta-books",
+   "itemA": "r24x-0423",
+   "itemB": "r24x-0439",
+   "label": "same_event",
+   "rationale": "同一调查事件：Meta 被曝购书扫描销毁以训练 AI 模型"
+  },
+  {
+   "id": "r24xl-0098",
+   "split": "dev",
+   "event": "ev-meta-books",
+   "itemA": "r24x-0423",
+   "itemB": "r24x-0440",
+   "label": "same_event",
+   "rationale": "同一调查事件：Meta 被曝购书扫描销毁以训练 AI 模型"
+  },
+  {
+   "id": "r24xl-0099",
+   "split": "dev",
+   "event": "ev-qualcomm-layoffs",
+   "itemA": "r24x-0602",
+   "itemB": "r24x-0619",
+   "label": "same_event",
+   "rationale": "同一裁员事件：高通证实全球裁员（含 Alphawave 约 5%）"
+  },
+  {
+   "id": "r24xl-0100",
+   "split": "dev",
+   "event": "ev-qualcomm-layoffs",
+   "itemA": "r24x-0604",
+   "itemB": "r24x-0619",
+   "label": "same_event",
+   "rationale": "同一裁员事件：高通证实全球裁员（含 Alphawave 约 5%）"
+  },
+  {
+   "id": "r24xl-0101",
+   "split": "dev",
+   "event": "ev-qualcomm-layoffs",
+   "itemA": "r24x-0612",
+   "itemB": "r24x-0619",
+   "label": "same_event",
+   "rationale": "同一裁员事件：高通证实全球裁员（含 Alphawave 约 5%）"
+  },
+  {
+   "id": "r24xl-0102",
+   "split": "dev",
+   "event": "ev-qualcomm-layoffs",
+   "itemA": "r24x-0613",
+   "itemB": "r24x-0619",
+   "label": "same_event",
+   "rationale": "同一裁员事件：高通证实全球裁员（含 Alphawave 约 5%）"
+  },
+  {
+   "id": "r24xl-0103",
+   "split": "dev",
+   "event": "ev-qualcomm-layoffs",
+   "itemA": "r24x-0603",
+   "itemB": "r24x-0619",
+   "label": "same_event",
+   "rationale": "同一裁员事件：高通证实全球裁员（含 Alphawave 约 5%）"
+  },
+  {
+   "id": "r24xl-0104",
+   "split": "dev",
+   "event": "ev-imf-ukraine",
+   "itemA": "r24x-0652",
+   "itemB": "r24x-0660",
+   "label": "same_event",
+   "rationale": "同一融资事件：IMF 董事会下周批准对乌克兰新一轮 16 亿美元贷款"
+  },
+  {
+   "id": "r24xl-0105",
+   "split": "dev",
+   "event": "ev-imf-ukraine",
+   "itemA": "r24x-0656",
+   "itemB": "r24x-0660",
+   "label": "same_event",
+   "rationale": "同一融资事件：IMF 董事会下周批准对乌克兰新一轮 16 亿美元贷款"
+  },
+  {
+   "id": "r24xl-0106",
+   "split": "dev",
+   "event": "ev-imf-poland",
+   "itemA": "r24x-0651",
+   "itemB": "r24x-0665",
+   "label": "same_event",
+   "rationale": "同一建议事件：IMF 敦促波兰削减预算赤字以抵御冲击"
+  },
+  {
+   "id": "r24xl-0137",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0275",
+   "itemB": "r24x-0287",
+   "label": "different_event",
+   "rationale": "OpenAI 研究员引发 Hugging Face 黑客事件 vs Skydive 发布后被逆向"
+  },
+  {
+   "id": "r24xl-0138",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0285",
+   "itemB": "r24x-0435",
+   "label": "different_event",
+   "rationale": "Newsweek 起诉 OpenAI 版权 vs 四州起诉 AI 公司安全风险"
+  },
+  {
+   "id": "r24xl-0139",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0112",
+   "itemB": "r24x-0435",
+   "label": "different_event",
+   "rationale": "Anthropic 发布语音功能 vs 四州起诉"
+  },
+  {
+   "id": "r24xl-0140",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0277",
+   "itemB": "r24x-0393",
+   "label": "different_event",
+   "rationale": "Anthropic 语音功能 vs 谷歌 Gemini 电脑操控免费开放"
+  },
+  {
+   "id": "r24xl-0141",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0300",
+   "itemB": "r24x-0313",
+   "label": "different_event",
+   "rationale": "Apple 限制 Siri AI vs 苹果智能首秀尴尬"
+  },
+  {
+   "id": "r24xl-0142",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0306",
+   "itemB": "r24x-0319",
+   "label": "different_event",
+   "rationale": "苹果 2026 免费应用榜 vs iPhone XS Max 列入停产"
+  },
+  {
+   "id": "r24xl-0143",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0310",
+   "itemB": "r24x-0313",
+   "label": "different_event",
+   "rationale": "苹果暂停手表 AI 录音功能 vs 苹果智能首秀"
+  },
+  {
+   "id": "r24xl-0144",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0536",
+   "itemB": "r24x-0554",
+   "label": "different_event",
+   "rationale": "iPhone 18 机模曝光 vs iPhone XS Max 停产（型号/年代差异）"
+  },
+  {
+   "id": "r24xl-0145",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0537",
+   "itemB": "r24x-0550",
+   "label": "different_event",
+   "rationale": "iPhone $95 和解 vs iPhone 18 机模曝光"
+  },
+  {
+   "id": "r24xl-0146",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0323",
+   "itemB": "r24x-0335",
+   "label": "different_event",
+   "rationale": "Cybercab 奥斯汀事故 vs Cybercab 介绍视频"
+  },
+  {
+   "id": "r24xl-0147",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0325",
+   "itemB": "r24x-0337",
+   "label": "different_event",
+   "rationale": "现代车主接入特斯拉超充 vs 特斯拉辅助驾驶获欧盟批准"
+  },
+  {
+   "id": "r24xl-0148",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0328",
+   "itemB": "r24x-0341",
+   "label": "different_event",
+   "rationale": "马斯克与芒格午餐 vs 中国新国标实体按键"
+  },
+  {
+   "id": "r24xl-0149",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0351",
+   "itemB": "r24x-0365",
+   "label": "different_event",
+   "rationale": "加州被盗卡车发现 2 亿美元英伟达芯片 vs 鸿佰科技百片晶片失窃（同类型不同案件）"
+  },
+  {
+   "id": "r24xl-0150",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0347",
+   "itemB": "r24x-0359",
+   "label": "different_event",
+   "rationale": "Lutnick 参议院听证为黄仁勋辩护 vs 竞争对手蚕食份额"
+  },
+  {
+   "id": "r24xl-0151",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0349",
+   "itemB": "r24x-0361",
+   "label": "different_event",
+   "rationale": "英伟达供应链文件揭示 vs 芯片制造商逃避监管"
+  },
+  {
+   "id": "r24xl-0152",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0353",
+   "itemB": "r24x-0364",
+   "label": "different_event",
+   "rationale": "英伟达 130 亿 Hugging Face 交易 vs 中国军方采购英伟达芯片"
+  },
+  {
+   "id": "r24xl-0153",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0357",
+   "itemB": "r24x-0367",
+   "label": "different_event",
+   "rationale": "英伟达治理危机 vs N 卡后台日志写入"
+  },
+  {
+   "id": "r24xl-0154",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0358",
+   "itemB": "r24x-0369",
+   "label": "different_event",
+   "rationale": "FISA 702 与英伟达案 vs GPU 租赁是否更赚钱"
+  },
+  {
+   "id": "r24xl-0155",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0024",
+   "itemB": "r24x-0178",
+   "label": "different_event",
+   "rationale": "Lutnick 听证会拒责 vs 黄仁勋遭参议院质询（同公司不同听证）"
+  },
+  {
+   "id": "r24xl-0156",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0465",
+   "itemB": "r24x-0477",
+   "label": "different_event",
+   "rationale": "议员出售全部 SpaceX 持仓 vs 马斯克否认博通合作"
+  },
+  {
+   "id": "r24xl-0157",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0468",
+   "itemB": "r24x-0480",
+   "label": "different_event",
+   "rationale": "马斯克否认博通芯片报道 vs 儿童圣诞前拿股票"
+  },
+  {
+   "id": "r24xl-0158",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0470",
+   "itemB": "r24x-0482",
+   "label": "different_event",
+   "rationale": "Grok 诉讼 vs 每人一股价值 152 美元"
+  },
+  {
+   "id": "r24xl-0159",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0473",
+   "itemB": "r24x-0486",
+   "label": "different_event",
+   "rationale": "马斯克否认+承诺股票 vs 13 参议员质询宽带偏袒"
+  },
+  {
+   "id": "r24xl-0160",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0474",
+   "itemB": "r24x-0487",
+   "label": "different_event",
+   "rationale": "ARK 看 46 万亿 SpaceX 利润 vs Grok 起诉"
+  },
+  {
+   "id": "r24xl-0161",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0475",
+   "itemB": "r24x-0488",
+   "label": "different_event",
+   "rationale": "UBS 看涨 SpaceX vs 马斯克否认博通"
+  },
+  {
+   "id": "r24xl-0162",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0476",
+   "itemB": "r24x-0480",
+   "label": "different_event",
+   "rationale": "UBS 35% 回调后看涨 vs 圣诞前拿股票"
+  },
+  {
+   "id": "r24xl-0163",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0489",
+   "itemB": "r24x-0501",
+   "label": "different_event",
+   "rationale": "罗曼望远镜宇宙新图 vs NASA 挡住 99.9999% 星光"
+  },
+  {
+   "id": "r24xl-0164",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0489",
+   "itemB": "r24x-0502",
+   "label": "different_event",
+   "rationale": "罗曼新图像 vs NASA 遭中文黑客攻击"
+  },
+  {
+   "id": "r24xl-0165",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0492",
+   "itemB": "r24x-0507",
+   "label": "different_event",
+   "rationale": "众议院通过 NASA 授权法 vs 罗曼抵达 L2"
+  },
+  {
+   "id": "r24xl-0166",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0513",
+   "itemB": "r24x-0528",
+   "label": "different_event",
+   "rationale": "Skydive 解释 vs 爱泼斯坦碎纸 AI 还原"
+  },
+  {
+   "id": "r24xl-0167",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0513",
+   "itemB": "r24x-0530",
+   "label": "different_event",
+   "rationale": "Skydive 解释 vs 微信强制退出账号"
+  },
+  {
+   "id": "r24xl-0168",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0513",
+   "itemB": "r24x-0533",
+   "label": "different_event",
+   "rationale": "Skydive 解释 vs GPT-6.3 看笔杆猜字"
+  },
+  {
+   "id": "r24xl-0169",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0514",
+   "itemB": "r24x-0532",
+   "label": "different_event",
+   "rationale": "机器人脑发布 vs Skydive 重新定义 AI 操控电脑"
+  },
+  {
+   "id": "r24xl-0170",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0517",
+   "itemB": "r24x-0525",
+   "label": "different_event",
+   "rationale": "Dots 登陆手表 vs ChatGPT 重大改版"
+  },
+  {
+   "id": "r24xl-0171",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0517",
+   "itemB": "r24x-0533",
+   "label": "different_event",
+   "rationale": "Dots 登陆手表 vs GPT-6.3 笔杆猜字"
+  },
+  {
+   "id": "r24xl-0172",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0394",
+   "itemB": "r24x-0406",
+   "label": "different_event",
+   "rationale": "Azure 宕机原因 vs Microsoft 365 恢复确认"
+  },
+  {
+   "id": "r24xl-0173",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0397",
+   "itemB": "r24x-0410",
+   "label": "different_event",
+   "rationale": "Copilot 增长放缓 vs Copilot 负责人谈软件工程"
+  },
+  {
+   "id": "r24xl-0174",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0399",
+   "itemB": "r24x-0410",
+   "label": "different_event",
+   "rationale": "Copilot 预测 NFL vs Copilot 负责人言论"
+  },
+  {
+   "id": "r24xl-0175",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0402",
+   "itemB": "r24x-0410",
+   "label": "different_event",
+   "rationale": "Teams 心形表情致逮捕 vs Copilot 负责人"
+  },
+  {
+   "id": "r24xl-0176",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0417",
+   "itemB": "r24x-0430",
+   "label": "different_event",
+   "rationale": "Muse Charm vs Muse 2 发布"
+  },
+  {
+   "id": "r24xl-0177",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0417",
+   "itemB": "r24x-0431",
+   "label": "different_event",
+   "rationale": "Muse Charm vs Muse 实时语音"
+  },
+  {
+   "id": "r24xl-0178",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0427",
+   "itemB": "r24x-0430",
+   "label": "different_event",
+   "rationale": "Muse 企业版 vs Muse 2 发布"
+  },
+  {
+   "id": "r24xl-0179",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0443",
+   "itemB": "r24x-0458",
+   "label": "different_event",
+   "rationale": "Cramer 建议买亚马逊 vs CEO 万亿板块言论"
+  },
+  {
+   "id": "r24xl-0180",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0450",
+   "itemB": "r24x-0460",
+   "label": "different_event",
+   "rationale": "超级周六促销 vs 中国商品开售即全球"
+  },
+  {
+   "id": "r24xl-0181",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0579",
+   "itemB": "r24x-0591",
+   "label": "different_event",
+   "rationale": "Nova Lake 跑分泄露 vs 裸片照曝光（同产品不同爆料）"
+  },
+  {
+   "id": "r24xl-0182",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0579",
+   "itemB": "r24x-0593",
+   "label": "different_event",
+   "rationale": "Nova Lake 跑分 vs Ultra 5 堆 22 核"
+  },
+  {
+   "id": "r24xl-0183",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0580",
+   "itemB": "r24x-0594",
+   "label": "different_event",
+   "rationale": "Nova Lake 裸片 vs 18A-P 自产外包争议"
+  },
+  {
+   "id": "r24xl-0184",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0580",
+   "itemB": "r24x-0599",
+   "label": "different_event",
+   "rationale": "Nova Lake 裸片 vs 供电接口就位"
+  },
+  {
+   "id": "r24xl-0185",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0580",
+   "itemB": "r24x-0590",
+   "label": "different_event",
+   "rationale": "Nova Lake 裸片 vs BFC 后缀谜底"
+  },
+  {
+   "id": "r24xl-0186",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0581",
+   "itemB": "r24x-0593",
+   "label": "different_event",
+   "rationale": "AMD 22 核 APU vs Intel Ultra 5 22 核"
+  },
+  {
+   "id": "r24xl-0187",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0584",
+   "itemB": "r24x-0596",
+   "label": "different_event",
+   "rationale": "Lutnick 谈 Intel 交易 vs 美国索要三星股权"
+  },
+  {
+   "id": "r24xl-0188",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0586",
+   "itemB": "r24x-0596",
+   "label": "different_event",
+   "rationale": "NFL 情报 vs 三星 15% 股权（intel 多义）"
+  },
+  {
+   "id": "r24xl-0189",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0602",
+   "itemB": "r24x-0615",
+   "label": "different_event",
+   "rationale": "高通裁员 vs Snapdragon 8 笔记本处理器"
+  },
+  {
+   "id": "r24xl-0190",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0607",
+   "itemB": "r24x-0616",
+   "label": "different_event",
+   "rationale": "高通机器人战略 vs Linux 主线内核"
+  },
+  {
+   "id": "r24xl-0191",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0609",
+   "itemB": "r24x-0622",
+   "label": "different_event",
+   "rationale": "TSMC 2nm 德州厂 vs 高通 AI 协处理器"
+  },
+  {
+   "id": "r24xl-0192",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0610",
+   "itemB": "r24x-0614",
+   "label": "different_event",
+   "rationale": "Amon 谈 6G vs CES 主题演讲"
+  },
+  {
+   "id": "r24xl-0193",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0623",
+   "itemB": "r24x-0624",
+   "label": "different_event",
+   "rationale": "华为高通专利协议 vs 端侧 AI 创新"
+  },
+  {
+   "id": "r24xl-0194",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0627",
+   "itemB": "r24x-0645",
+   "label": "different_event",
+   "rationale": "铜价周线上涨 vs 铜价累计跌近 20%（同主题相反事实）"
+  },
+  {
+   "id": "r24xl-0195",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0629",
+   "itemB": "r24x-0643",
+   "label": "different_event",
+   "rationale": "Williams 谈进一步收紧 vs Hammack 谈还需加息（同机构不同官员）"
+  },
+  {
+   "id": "r24xl-0196",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0632",
+   "itemB": "r24x-0649",
+   "label": "different_event",
+   "rationale": "Fed 官员警告 AI 金融稳定 vs 黄金明年 5000 美元"
+  },
+  {
+   "id": "r24xl-0197",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0637",
+   "itemB": "r24x-0647",
+   "label": "different_event",
+   "rationale": "12 月 FOMC 会议纪要 vs 贝森特发声"
+  },
+  {
+   "id": "r24xl-0198",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0724",
+   "itemB": "r24x-0733",
+   "label": "different_event",
+   "rationale": "黄金从两周低点上涨 vs 现货黄金失守 3670（相反行情）"
+  },
+  {
+   "id": "r24xl-0199",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0708",
+   "itemB": "r24x-0717",
+   "label": "different_event",
+   "rationale": "比特币 45,000 附近 vs 跌破 46,000（不同价位点）"
+  },
+  {
+   "id": "r24xl-0200",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0708",
+   "itemB": "r24x-0719",
+   "label": "different_event",
+   "rationale": "比特币 45k 挣扎 vs 再跌近 4%"
+  },
+  {
+   "id": "r24xl-0201",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0705",
+   "itemB": "r24x-0713",
+   "label": "different_event",
+   "rationale": "Eric Trump 谈 American Bitcoin vs 特朗普家族企业损失 29 亿"
+  },
+  {
+   "id": "r24xl-0202",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0699",
+   "itemB": "r24x-0718",
+   "label": "different_event",
+   "rationale": "加密 ETF 2027 流入难 vs 破解比特币密钥需 279 万亿年"
+  },
+  {
+   "id": "r24xl-0203",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0661",
+   "itemB": "r24x-0667",
+   "label": "different_event",
+   "rationale": "IMF 洗劫特朗普财政部评论 vs 李强会见 IMF 负责人"
+  },
+  {
+   "id": "r24xl-0204",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0652",
+   "itemB": "r24x-0663",
+   "label": "different_event",
+   "rationale": "IMF 对乌克兰融资 vs IMF 对阿根廷放款（同机构不同国家）"
+  },
+  {
+   "id": "r24xl-0205",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0677",
+   "itemB": "r24x-0696",
+   "label": "different_event",
+   "rationale": "碳定价报告 vs 世行呼吁清洁增长"
+  },
+  {
+   "id": "r24xl-0206",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0680",
+   "itemB": "r24x-0694",
+   "label": "different_event",
+   "rationale": "收入分类 vs 世行任命克雷默首席经济学家"
+  },
+  {
+   "id": "r24xl-0207",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0859",
+   "itemB": "r24x-0871",
+   "label": "different_event",
+   "rationale": "欧洲官员担心俄数周内攻击北约 vs 普京驳斥入侵说法"
+  },
+  {
+   "id": "r24xl-0208",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0860",
+   "itemB": "r24x-0871",
+   "label": "different_event",
+   "rationale": "把普京劝回悬崖 vs 普京驳斥荒唐"
+  },
+  {
+   "id": "r24xl-0209",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0862",
+   "itemB": "r24x-0874",
+   "label": "different_event",
+   "rationale": "韩国看亚洲北约 vs 北约北极扩军"
+  },
+  {
+   "id": "r24xl-0210",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0864",
+   "itemB": "r24x-0877",
+   "label": "different_event",
+   "rationale": "AI 强化北约网络防御 vs 俄海军司令谈北极"
+  },
+  {
+   "id": "r24xl-0211",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0865",
+   "itemB": "r24x-0879",
+   "label": "different_event",
+   "rationale": "特朗普威胁政府停摆就撤军 vs 外交部反对北约渲染紧张"
+  },
+  {
+   "id": "r24xl-0212",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0867",
+   "itemB": "r24x-0878",
+   "label": "different_event",
+   "rationale": "2026 峰会前两党支持 vs 四国采购爱国者拦截弹"
+  },
+  {
+   "id": "r24xl-0213",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0751",
+   "itemB": "r24x-0760",
+   "label": "different_event",
+   "rationale": "古巴数十年来最困难一年 vs 安理会致敬古特雷斯"
+  },
+  {
+   "id": "r24xl-0214",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0769",
+   "itemB": "r24x-0785",
+   "label": "different_event",
+   "rationale": "冬季风暴加深苦难 vs 以军袭击帐篷 3 死 8 伤"
+  },
+  {
+   "id": "r24xl-0215",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0795",
+   "itemB": "r24x-0810",
+   "label": "different_event",
+   "rationale": "俄运营商用 AI 诱骗外国人参战 vs F-16 集体趴窝"
+  },
+  {
+   "id": "r24xl-0216",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0798",
+   "itemB": "r24x-0804",
+   "label": "different_event",
+   "rationale": "马克龙承诺拦截器 vs 国务院谈欧洲安全框架"
+  },
+  {
+   "id": "r24xl-0217",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0801",
+   "itemB": "r24x-0809",
+   "label": "different_event",
+   "rationale": "换俘是谈判进展 vs 俄核问题民调"
+  },
+  {
+   "id": "r24xl-0218",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0816",
+   "itemB": "r24x-0826",
+   "label": "different_event",
+   "rationale": "东南亚人被骗参战 vs 普京谈俄罗斯威胁论"
+  },
+  {
+   "id": "r24xl-0219",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0817",
+   "itemB": "r24x-0827",
+   "label": "different_event",
+   "rationale": "俄攻势战役评估 vs 普京回应北约遏制"
+  },
+  {
+   "id": "r24xl-0220",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0819",
+   "itemB": "r24x-0829",
+   "label": "different_event",
+   "rationale": "共和党批评特朗普对俄姿态 vs 印度造核潜艇"
+  },
+  {
+   "id": "r24xl-0221",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0821",
+   "itemB": "r24x-0830",
+   "label": "different_event",
+   "rationale": "卢卡申科威胁发射奥列什尼克 vs 被扣俄记者获释"
+  },
+  {
+   "id": "r24xl-0222",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0824",
+   "itemB": "r24x-0832",
+   "label": "different_event",
+   "rationale": "俄用硅谷 AI 诱骗 vs 俄交付首批光刻机"
+  },
+  {
+   "id": "r24xl-0223",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0825",
+   "itemB": "r24x-0833",
+   "label": "different_event",
+   "rationale": "白俄边境换俘 vs 俄燃料短缺加剧"
+  },
+  {
+   "id": "r24xl-0224",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0887",
+   "itemB": "r24x-0898",
+   "label": "different_event",
+   "rationale": "BAE 台风战机合同 vs 台风巴威登陆（Typhoon 多义）"
+  },
+  {
+   "id": "r24xl-0225",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0905",
+   "itemB": "r24x-0921",
+   "label": "different_event",
+   "rationale": "甘肃地震 vs 印尼萨武海 5.9 级"
+  },
+  {
+   "id": "r24xl-0226",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0905",
+   "itemB": "r24x-0922",
+   "label": "different_event",
+   "rationale": "甘肃会宁 vs 新疆乌恰 3.0 级"
+  },
+  {
+   "id": "r24xl-0227",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0913",
+   "itemB": "r24x-0924",
+   "label": "different_event",
+   "rationale": "金字塔抗震设计 vs 网传定西地震不实"
+  },
+  {
+   "id": "r24xl-0228",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0906",
+   "itemB": "r24x-0918",
+   "label": "different_event",
+   "rationale": "阿拉斯加 Minto 地震 vs 网传濮阳地震不实"
+  },
+  {
+   "id": "r24xl-0229",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0951",
+   "itemB": "r24x-0968",
+   "label": "different_event",
+   "rationale": "联赛杯半决赛抽签 vs 曼城联赛杯 5-0"
+  },
+  {
+   "id": "r24xl-0230",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0952",
+   "itemB": "r24x-0965",
+   "label": "different_event",
+   "rationale": "切尔西 3-0 利物浦战报 vs 第 16 轮赛程"
+  },
+  {
+   "id": "r24xl-0231",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0976",
+   "itemB": "r24x-0988",
+   "label": "different_event",
+   "rationale": "Perkins 称湖人力争冠 vs 沃兰迪登陆 NBA"
+  },
+  {
+   "id": "r24xl-0232",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0983",
+   "itemB": "r24x-0990",
+   "label": "different_event",
+   "rationale": "2027 模拟选秀 vs 开拓者步行者中国赛预热"
+  },
+  {
+   "id": "r24xl-0233",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0984",
+   "itemB": "r24x-0995",
+   "label": "different_event",
+   "rationale": "Kawhi 惩罚盲区 vs 弗拉格率独行侠胜网队"
+  },
+  {
+   "id": "r24xl-0234",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0986",
+   "itemB": "r24x-0998",
+   "label": "different_event",
+   "rationale": "Kawhi 交易批评 vs 约基奇莫兰特罚款"
+  },
+  {
+   "id": "r24xl-0235",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0978",
+   "itemB": "r24x-0990",
+   "label": "different_event",
+   "rationale": "Gordon 交易 vs 中国赛封面（同联盟不同事件）"
+  },
+  {
+   "id": "r24xl-0236",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-1001",
+   "itemB": "r24x-1019",
+   "label": "different_event",
+   "rationale": "AI 查百万论文 vs 诺贝尔奖得主出席腾冲论坛"
+  },
+  {
+   "id": "r24xl-0237",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-1002",
+   "itemB": "r24x-1020",
+   "label": "different_event",
+   "rationale": "Baker 论文被标记 vs 诺贝尔奖得主谈 2018 经济"
+  },
+  {
+   "id": "r24xl-0238",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-1003",
+   "itemB": "r24x-1021",
+   "label": "different_event",
+   "rationale": "Baker 随机数据指控 vs 诺贝尔奖 10 月 5 日揭晓"
+  },
+  {
+   "id": "r24xl-0239",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-1007",
+   "itemB": "r24x-1012",
+   "label": "different_event",
+   "rationale": "牛仔靴配一切 vs 2026 诺贝尔奖获得者"
+  },
+  {
+   "id": "r24xl-0240",
+   "split": "dev",
+   "event": null,
+   "itemA": "r24x-0999",
+   "itemB": "r24x-1011",
+   "label": "different_event",
+   "rationale": "和平奖主席被罢免 vs 华人科学家热门（同机构不同事件）"
+  }
+ ],
+ "holdout": [
+  {
+   "id": "r24xl-0107",
+   "split": "holdout",
+   "event": "ev-novalake-dieshot",
+   "itemA": "r24x-0580",
+   "itemB": "r24x-0591",
+   "label": "same_event",
+   "rationale": "同一爆料事件：Intel Nova Lake 裸片照（die shot）首次曝光"
+  },
+  {
+   "id": "r24xl-0108",
+   "split": "holdout",
+   "event": "ev-novalake-dieshot",
+   "itemA": "r24x-0580",
+   "itemB": "r24x-0592",
+   "label": "same_event",
+   "rationale": "同一爆料事件：Intel Nova Lake 裸片照（die shot）首次曝光"
+  },
+  {
+   "id": "r24xl-0109",
+   "split": "holdout",
+   "event": "ev-trump-g20-ukraine",
+   "itemA": "r24x-0820",
+   "itemB": "r24x-0814",
+   "label": "same_event",
+   "rationale": "同一言论事件：特朗普在 G20 记者会就结束俄乌战争表态"
+  },
+  {
+   "id": "r24xl-0110",
+   "split": "holdout",
+   "event": "ev-trump-g20-ukraine",
+   "itemA": "r24x-0800",
+   "itemB": "r24x-0814",
+   "label": "same_event",
+   "rationale": "同一言论事件：特朗普在 G20 记者会就结束俄乌战争表态"
+  },
+  {
+   "id": "r24xl-0111",
+   "split": "holdout",
+   "event": "ev-iphone18-dummy",
+   "itemA": "r24x-0536",
+   "itemB": "r24x-0550",
+   "label": "same_event",
+   "rationale": "同一爆料事件：iPhone 18/18e 机模（dummy）曝光"
+  },
+  {
+   "id": "r24xl-0112",
+   "split": "holdout",
+   "event": "ev-iphone18-dummy",
+   "itemA": "r24x-0536",
+   "itemB": "r24x-0551",
+   "label": "same_event",
+   "rationale": "同一爆料事件：iPhone 18/18e 机模（dummy）曝光"
+  },
+  {
+   "id": "r24xl-0113",
+   "split": "holdout",
+   "event": "ev-iphone18-dummy",
+   "itemA": "r24x-0536",
+   "itemB": "r24x-0552",
+   "label": "same_event",
+   "rationale": "同一爆料事件：iPhone 18/18e 机模（dummy）曝光"
+  },
+  {
+   "id": "r24xl-0114",
+   "split": "holdout",
+   "event": "ev-muse-enterprise",
+   "itemA": "r24x-0418",
+   "itemB": "r24x-0429",
+   "label": "same_event",
+   "rationale": "同一计划事件：Meta 计划 2027 上半年推出 Muse 企业版"
+  },
+  {
+   "id": "r24xl-0115",
+   "split": "holdout",
+   "event": "ev-muse-enterprise",
+   "itemA": "r24x-0427",
+   "itemB": "r24x-0429",
+   "label": "same_event",
+   "rationale": "同一计划事件：Meta 计划 2027 上半年推出 Muse 企业版"
+  },
+  {
+   "id": "r24xl-0116",
+   "split": "holdout",
+   "event": "ev-skydive-launch",
+   "itemA": "r24x-0513",
+   "itemB": "r24x-0532",
+   "label": "same_event",
+   "rationale": "同一发布事件：OpenAI 发布 ChatGPT Skydive 电脑操控能力"
+  },
+  {
+   "id": "r24xl-0117",
+   "split": "holdout",
+   "event": "ev-epstein-shredder-ai",
+   "itemA": "r24x-0518",
+   "itemB": "r24x-0528",
+   "label": "same_event",
+   "rationale": "同一报道事件：AI 模型还原爱泼斯坦案碎纸机密件（FBI 22% vs 学生 86%）"
+  },
+  {
+   "id": "r24xl-0118",
+   "split": "holdout",
+   "event": "ev-williams-speech",
+   "itemA": "r24x-0629",
+   "itemB": "r24x-0634",
+   "label": "same_event",
+   "rationale": "同一讲话事件：纽约联储主席 Williams 关于通胀与政策的表态"
+  },
+  {
+   "id": "r24xl-0119",
+   "split": "holdout",
+   "event": "ev-eu-sanctions-22",
+   "itemA": "r24x-0822",
+   "itemB": "r24x-0850",
+   "label": "same_event",
+   "rationale": "同一制裁事件：欧盟通过对俄第 22 轮制裁"
+  },
+  {
+   "id": "r24xl-0120",
+   "split": "holdout",
+   "event": "ev-epstein-veto-override",
+   "itemA": "r24x-0001",
+   "itemB": "r24x-0159",
+   "label": "same_event",
+   "rationale": "同一政治事件：美国会推翻特朗普对爱泼斯坦法案的否决"
+  },
+  {
+   "id": "r24xl-0121",
+   "split": "holdout",
+   "event": "ev-epstein-veto-override",
+   "itemA": "r24x-0013",
+   "itemB": "r24x-0159",
+   "label": "same_event",
+   "rationale": "同一政治事件：美国会推翻特朗普对爱泼斯坦法案的否决"
+  },
+  {
+   "id": "r24xl-0122",
+   "split": "holdout",
+   "event": "ev-burnham-plan",
+   "itemA": "r24x-0046",
+   "itemB": "r24x-0161",
+   "label": "same_event",
+   "rationale": "同一政策事件：Burnham 十年计划（取缔上议院/权力下放/火车票价）"
+  },
+  {
+   "id": "r24xl-0123",
+   "split": "holdout",
+   "event": "ev-burnham-plan",
+   "itemA": "r24x-0068",
+   "itemB": "r24x-0161",
+   "label": "same_event",
+   "rationale": "同一政策事件：Burnham 十年计划（取缔上议院/权力下放/火车票价）"
+  },
+  {
+   "id": "r24xl-0124",
+   "split": "holdout",
+   "event": "ev-gansu-quake",
+   "itemA": "r24x-0905",
+   "itemB": "r24x-0916",
+   "label": "same_event",
+   "rationale": "同一地震事件：甘肃会宁 5.8 级地震及震后严寒救援安置"
+  },
+  {
+   "id": "r24xl-0125",
+   "split": "holdout",
+   "event": "ev-gansu-quake",
+   "itemA": "r24x-0905",
+   "itemB": "r24x-0926",
+   "label": "same_event",
+   "rationale": "同一地震事件：甘肃会宁 5.8 级地震及震后严寒救援安置"
+  },
+  {
+   "id": "r24xl-0126",
+   "split": "holdout",
+   "event": "ev-gansu-quake",
+   "itemA": "r24x-0909",
+   "itemB": "r24x-0919",
+   "label": "same_event",
+   "rationale": "同一地震事件：甘肃会宁 5.8 级地震及震后严寒救援安置"
+  },
+  {
+   "id": "r24xl-0127",
+   "split": "holdout",
+   "event": "ev-gansu-quake",
+   "itemA": "r24x-0910",
+   "itemB": "r24x-0919",
+   "label": "same_event",
+   "rationale": "同一地震事件：甘肃会宁 5.8 级地震及震后严寒救援安置"
+  },
+  {
+   "id": "r24xl-0128",
+   "split": "holdout",
+   "event": "ev-gansu-quake",
+   "itemA": "r24x-0911",
+   "itemB": "r24x-0923",
+   "label": "same_event",
+   "rationale": "同一地震事件：甘肃会宁 5.8 级地震及震后严寒救援安置"
+  },
+  {
+   "id": "r24xl-0129",
+   "split": "holdout",
+   "event": "ev-gansu-quake",
+   "itemA": "r24x-0910",
+   "itemB": "r24x-0923",
+   "label": "same_event",
+   "rationale": "同一地震事件：甘肃会宁 5.8 级地震及震后严寒救援安置"
+  },
+  {
+   "id": "r24xl-0130",
+   "split": "holdout",
+   "event": "ev-nba-expansion",
+   "itemA": "r24x-0982",
+   "itemB": "r24x-0987",
+   "label": "same_event",
+   "rationale": "同一联盟事件：NBA 扩军至 32 队与扩军选秀结构"
+  },
+  {
+   "id": "r24xl-0131",
+   "split": "holdout",
+   "event": "ev-nba-expansion",
+   "itemA": "r24x-0981",
+   "itemB": "r24x-0987",
+   "label": "same_event",
+   "rationale": "同一联盟事件：NBA 扩军至 32 队与扩军选秀结构"
+  },
+  {
+   "id": "r24xl-0132",
+   "split": "holdout",
+   "event": "ev-nba-expansion",
+   "itemA": "r24x-0981",
+   "itemB": "r24x-0993",
+   "label": "same_event",
+   "rationale": "同一联盟事件：NBA 扩军至 32 队与扩军选秀结构"
+  },
+  {
+   "id": "r24xl-0133",
+   "split": "holdout",
+   "event": "ev-nba-expansion",
+   "itemA": "r24x-0982",
+   "itemB": "r24x-0993",
+   "label": "same_event",
+   "rationale": "同一联盟事件：NBA 扩军至 32 队与扩军选秀结构"
+  },
+  {
+   "id": "r24xl-0134",
+   "split": "holdout",
+   "event": "ev-nyc-amazon",
+   "itemA": "r24x-0441",
+   "itemB": "r24x-0454",
+   "label": "same_event",
+   "rationale": "同一立法事件：纽约市议会通过监管亚马逊包裹配送的法案"
+  },
+  {
+   "id": "r24xl-0135",
+   "split": "holdout",
+   "event": "ev-imf-argentina",
+   "itemA": "r24x-0653",
+   "itemB": "r24x-0663",
+   "label": "same_event",
+   "rationale": "同一放款事件：IMF 批准向阿根廷发放 9 亿美元贷款"
+  },
+  {
+   "id": "r24xl-0136",
+   "split": "holdout",
+   "event": "ev-imf-argentina",
+   "itemA": "r24x-0653",
+   "itemB": "r24x-0664",
+   "label": "same_event",
+   "rationale": "同一放款事件：IMF 批准向阿根廷发放 9 亿美元贷款"
+  },
+  {
+   "id": "r24xl-0241",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0544",
+   "itemB": "r24x-0533",
+   "label": "different_event",
+   "rationale": "同模型 GPT-6.3 Astra 的两个不同能力演示（猜 iPhone PIN vs 看笔杆猜字）"
+  },
+  {
+   "id": "r24xl-0242",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0279",
+   "itemB": "r24x-0290",
+   "label": "different_event",
+   "rationale": "OpenAI 解决百万美元数学问题 vs GPT-6.3 连续工作 24 小时"
+  },
+  {
+   "id": "r24xl-0243",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0007",
+   "itemB": "r24x-0168",
+   "label": "different_event",
+   "rationale": "Anthropic 公布数百项潜在生物 AI 发现 vs AI 发展时代言论"
+  },
+  {
+   "id": "r24xl-0244",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0307",
+   "itemB": "r24x-0320",
+   "label": "different_event",
+   "rationale": "iPhone $95 和解金申领 vs iPhone 6s Plus 停产"
+  },
+  {
+   "id": "r24xl-0245",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0538",
+   "itemB": "r24x-0551",
+   "label": "different_event",
+   "rationale": "华为 Pura X Max 对比 iPhone Duo vs iPhone 18 机模上手"
+  },
+  {
+   "id": "r24xl-0246",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0324",
+   "itemB": "r24x-0336",
+   "label": "different_event",
+   "rationale": "Robotaxi 车队超 1500 辆 vs Tesla 英文页把中国列入 FSD 订阅地区"
+  },
+  {
+   "id": "r24xl-0247",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0334",
+   "itemB": "r24x-0336",
+   "label": "different_event",
+   "rationale": "特斯拉申请加州无人驾驶测试许可 vs FSD 中国订阅"
+  },
+  {
+   "id": "r24xl-0248",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0356",
+   "itemB": "r24x-0366",
+   "label": "different_event",
+   "rationale": "英伟达迎政府调查年 vs 暂停向中国客户供应芯片"
+  },
+  {
+   "id": "r24xl-0249",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0469",
+   "itemB": "r24x-0481",
+   "label": "different_event",
+   "rationale": "Grok 致赌债自杀诉讼 vs SpaceX 股票进特朗普账户"
+  },
+  {
+   "id": "r24xl-0250",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0513",
+   "itemB": "r24x-0525",
+   "label": "different_event",
+   "rationale": "Skydive 是什么 vs ChatGPT Chat 与 Work 合一改版"
+  },
+  {
+   "id": "r24xl-0251",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0514",
+   "itemB": "r24x-0527",
+   "label": "different_event",
+   "rationale": "Physical Intelligence 机器人脑 vs Dots 登陆 Apple Watch"
+  },
+  {
+   "id": "r24xl-0252",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0517",
+   "itemB": "r24x-0528",
+   "label": "different_event",
+   "rationale": "Dots 登陆手表 vs 爱泼斯坦碎纸还原"
+  },
+  {
+   "id": "r24xl-0253",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0517",
+   "itemB": "r24x-0530",
+   "label": "different_event",
+   "rationale": "Dots 登陆手表 vs 微信强制退出"
+  },
+  {
+   "id": "r24xl-0254",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0417",
+   "itemB": "r24x-0429",
+   "label": "different_event",
+   "rationale": "Muse Charm 硬件评测 vs Muse 企业版计划"
+  },
+  {
+   "id": "r24xl-0255",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0421",
+   "itemB": "r24x-0430",
+   "label": "different_event",
+   "rationale": "Muse Realtime Voice vs Muse 2 发布"
+  },
+  {
+   "id": "r24xl-0256",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0423",
+   "itemB": "r24x-0433",
+   "label": "different_event",
+   "rationale": "Meta 撕书训练 AI vs 员工 AI 限额"
+  },
+  {
+   "id": "r24xl-0257",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0579",
+   "itemB": "r24x-0595",
+   "label": "different_event",
+   "rationale": "Nova Lake 跑分 vs 18A-P 工艺变化"
+  },
+  {
+   "id": "r24xl-0258",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0579",
+   "itemB": "r24x-0599",
+   "label": "different_event",
+   "rationale": "Nova Lake 跑分 vs DDR5 供电接口"
+  },
+  {
+   "id": "r24xl-0259",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0580",
+   "itemB": "r24x-0595",
+   "label": "different_event",
+   "rationale": "Nova Lake 裸片 vs 工艺有变"
+  },
+  {
+   "id": "r24xl-0260",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0582",
+   "itemB": "r24x-0597",
+   "label": "different_event",
+   "rationale": "Intel 为韩厂提供设计服务 vs 超线程勘误回应"
+  },
+  {
+   "id": "r24xl-0261",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0605",
+   "itemB": "r24x-0615",
+   "label": "different_event",
+   "rationale": "三款新骁龙芯片 vs SD 8 Elite 笔记本"
+  },
+  {
+   "id": "r24xl-0262",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0606",
+   "itemB": "r24x-0618",
+   "label": "different_event",
+   "rationale": "高通股票驱动因素 vs 内部人士售股"
+  },
+  {
+   "id": "r24xl-0263",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0675",
+   "itemB": "r24x-0689",
+   "label": "different_event",
+   "rationale": "蒙古教育 AI vs 世行下调菲律宾增长"
+  },
+  {
+   "id": "r24xl-0264",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0679",
+   "itemB": "r24x-0693",
+   "label": "different_event",
+   "rationale": "乌克兰重建评估 vs 张文才会见"
+  },
+  {
+   "id": "r24xl-0265",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0684",
+   "itemB": "r24x-0692",
+   "label": "different_event",
+   "rationale": "哈萨克铁路 vs 世行前副行长谈中国能源"
+  },
+  {
+   "id": "r24xl-0266",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0746",
+   "itemB": "r24x-0756",
+   "label": "different_event",
+   "rationale": "白宫解雇联合国副特使 vs 秘书长遴选难产"
+  },
+  {
+   "id": "r24xl-0267",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0748",
+   "itemB": "r24x-0756",
+   "label": "different_event",
+   "rationale": "Burnham 押注阿联酋候选人 vs 秘书长遴选难产"
+  },
+  {
+   "id": "r24xl-0268",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0750",
+   "itemB": "r24x-0757",
+   "label": "different_event",
+   "rationale": "以军误击联合国哨所 vs 中方强烈谴责以军"
+  },
+  {
+   "id": "r24xl-0269",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0800",
+   "itemB": "r24x-0804",
+   "label": "different_event",
+   "rationale": "特朗普谈普京泽连斯基 vs 国务院声明"
+  },
+  {
+   "id": "r24xl-0270",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0803",
+   "itemB": "r24x-0804",
+   "label": "different_event",
+   "rationale": "马克龙反驳特朗普 vs 国务院声明"
+  },
+  {
+   "id": "r24xl-0271",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0818",
+   "itemB": "r24x-0828",
+   "label": "different_event",
+   "rationale": "特朗普官员与俄外长笑饮 vs 普京年终摊牌"
+  },
+  {
+   "id": "r24xl-0272",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0882",
+   "itemB": "r24x-0893",
+   "label": "different_event",
+   "rationale": "Volt Typhoon 黑客组织 vs 台风路径怎样算出来（Typhoon 多义）"
+  },
+  {
+   "id": "r24xl-0273",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0905",
+   "itemB": "r24x-0904",
+   "label": "different_event",
+   "rationale": "甘肃会宁 5.8 级 vs 新疆乌恰 3.9 级"
+  },
+  {
+   "id": "r24xl-0274",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0914",
+   "itemB": "r24x-0920",
+   "label": "different_event",
+   "rationale": "巴拿马 7.7 级 vs 中美洲 3.6 级"
+  },
+  {
+   "id": "r24xl-0275",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0953",
+   "itemB": "r24x-0966",
+   "label": "different_event",
+   "rationale": "利物浦告负 vs 英超总身价 141.6 亿"
+  },
+  {
+   "id": "r24xl-0276",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0985",
+   "itemB": "r24x-0996",
+   "label": "different_event",
+   "rationale": "Kawhi 被 ice out vs NBA 官宣 2027 中国赛"
+  },
+  {
+   "id": "r24xl-0277",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-0982",
+   "itemB": "r24x-0991",
+   "label": "different_event",
+   "rationale": "NBA 扩军选秀结构 vs 2027 中国赛官宣"
+  },
+  {
+   "id": "r24xl-0278",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-1005",
+   "itemB": "r24x-1011",
+   "label": "different_event",
+   "rationale": "Soussana 获提名 vs 九位华人科学家热门"
+  },
+  {
+   "id": "r24xl-0279",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-1009",
+   "itemB": "r24x-1014",
+   "label": "different_event",
+   "rationale": "Mukwege 谈埃博拉 vs 硖合宪三获化学奖"
+  },
+  {
+   "id": "r24xl-0280",
+   "split": "holdout",
+   "event": null,
+   "itemA": "r24x-1010",
+   "itemB": "r24x-1014",
+   "label": "different_event",
+   "rationale": "皮莱和平奖致辞 vs 化学奖揭晓（同典礼不同奖项）"
+  }
+ ]
+}

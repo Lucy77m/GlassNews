@@ -387,3 +387,5 @@ export function generalizationPenaltyFactor(input: GeneralizationPenaltyInput): 
   }
   return 1
 }
+
+export { clustering, compareLanguages, detectDominantLanguage, extractEntityKeys } from './clustering-xlingual'
