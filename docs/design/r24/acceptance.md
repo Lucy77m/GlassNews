@@ -203,7 +203,7 @@ pnpm benchmark:r24 通过，包括既有 24 项。下表单位 ms。五次采样
 | `latest.yml` | 355 | `e123ab51d573b56b4b6c6a34ce90563395596cdbd0276ed8b2819d35333cc074` |
 | `glassnews-skill-0.1.1.zip` | 15,660 | `e6f4c687dd179f1e8571f658b7dcafa773e7fe9fdefb39f49911a84b7c61d495` |
 
-`release/r24/SHA256SUMS.txt` 已生成（包含以上 5 项）。打包与实窗均未修改远端、未 push、未打 tag、未发布。
+`release/r24/SHA256SUMS.txt` 已生成（包含以上 5 项）。打包与实窗均未修改远端、未 push、未打 tag、未发布。受限项的手动一键回填脚本为 `scripts/verify-r24-manual.ps1`（`pnpm verify:r24:manual`），按序执行 desktop/R7/R9/R10/Portable 并写入 `artifacts/reports/r24-manual-report.json`。
 
 ### W8 如实记账：`WARN_NOT_MET` / `NOT_RUN` / `NOT_DONE`
 

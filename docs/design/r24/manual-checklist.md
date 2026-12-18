@@ -15,7 +15,7 @@ W8 有隔离包后运行 `pnpm build`，再运行 `pnpm verify:r24:manual`。期
 
 以下只在临时空目录或故障注入验证，真实硬件与外部网络项记为 `NOT_RUN`：
 
-- [ ] 稳定网络下运行 `pnpm verify:desktop` 并确认全部 PASS；如需一键顺序重跑可执行 `pnpm verify:r24:manual`（会自动重跑 desktop/R7/R9/R10/Portable）。
+- [ ] 稳定网络下运行 `pnpm verify:desktop` 并确认全部 PASS；如需一键顺序重跑可执行 `pnpm verify:r24:manual`（`scripts/verify-r24-manual.ps1`，自动顺序执行 desktop/R7/R9/R10/Portable 并把每项 PASS/FAIL/NOT_RUN 写入 `artifacts/reports/r24-manual-report.json`；可用 `pwsh.exe -NoProfile -File scripts/verify-r24-manual.ps1 -SkipPortable` 跳过便携）。
 - [ ] 任务管理器结束渲染子进程 → ≤3 秒自动恢复并回到原视图；连续 3 次崩溃进入安全模式横幅；点「正常重启」恢复（本地 E2E 已注入 `forcefullyCrashRenderer` 验证，可做真人复核）。
 - [ ] 强杀主进程后重启 → 提示上次异常退出，点「导出诊断」确认脱敏包不含路径/Token/Cookie。
 - [ ] 损坏库场景：取消恢复后原库仍在；确认恢复前已留下当前库副本（`db-snapshots/before-restore-*`）；恢复后主界面正常进入 SQLite 23。
