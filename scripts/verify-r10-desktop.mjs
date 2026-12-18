@@ -293,7 +293,7 @@ try {
   await captureDialog.getByLabel('输入或粘贴链接与讨论摘录').fill(captureInput)
   await captureDialog.getByRole('radio', { name: '新建本地热点' }).click()
   await captureDialog.getByLabel('新议题标题').fill('开源推理框架并发压测争议（R10 验收专题）')
-  await captureDialog.getByRole('button', { name: '仅保存到本地并更新变化' }).click()
+  await captureDialog.getByRole('button', { name: '立即干净精读' }).click()
   await expect(captureDialog).toBeHidden({ timeout: 25_000 * scale })
   const capturedCluster = await page.evaluate(async () => {
     const rows = await window.glassNewsDesktop.backendListClusters({ offset: 0, limit: 1000 })

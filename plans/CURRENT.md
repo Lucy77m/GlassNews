@@ -1,24 +1,29 @@
-﻿# GlassNews 当前开发状态（Stage R23 收口中 · 严格零发布）
+﻿# GlassNews 当前开发状态（Stage R24 收口中 · 严格零发布）
 
-- **当前阶段**：Stage R23（`v0.1.1` 开发态 · 体验收口 × 闭环打通 × 工程拆弹，**W0–W8 已实现并全面验证，W9 验收收口中，严格零发布**）
-- **基线提交**：`dd19aa2`（Stage R22 收官，SQLite v21，46 MCP Tools / 8 Resources / 6 Prompts）；R23 波次提交：`b96f749`（W0 基线锁/规格/ADR/术语）→ `3b11138`（W1 SQLite v22 + Backup v4 `data.r23` + 核心拆弹）→ `a1d58e3`（W2 设置搜索/高级检索/场景快配）→ `546950f`（W3 深链/本地文档/剪藏/Zero-AI 采集）→ `789f1e8`（W4 阅读历史/听读队列/单篇导出/批注分类）→ `464cb01`（W5 实体档案/合拆纠偏/聚类攻坚/评论探针）→ `4dbe2d0`（W6 研判守卫/GitHub 联动/选题动作）→ `8e20361`（W7 首包拆包/自动备份/诊断包/四语 r23/MCP 51-9-7）→ `557b21a`（W8 24 项基准/verify:r23/E2E）→ `91cb466`（W7 路由与弹窗拆分收口）；W9 提交见 `git log --oneline -1`
-- **当前数据库版本**：SQLite **v22**（新表 `reading_history` / `saved_searches` / `topic_curation_overrides` / `local_imported_docs`，`article_highlights.category`；幂等兼容 v13–v21 迁移，备份保持 v4 且可带可选 `data.r23`，绝不导出 `reading_history` / `external_comment_cache` / `text_embeddings_cache` / 离线正文 / Cookie / 密钥）
-- **当前 MCP / CLI 工具面**：**51 Tools / 9 Resources / 7 Prompts**（新增只读 `get_entity_profile` / `list_reading_history` / `list_saved_searches` / `get_diagnostic_summary`、写门控 `curate_topic_cluster`、Resource `glassnews://entities`、Prompt `entity_30d_brief`）
+- **当前阶段**：Stage R24（`v0.1.1` 开发态 · 稳态自愈 × 跨语同题 × 无障碍 × 欠账清零，**W0–W8 已实现并验证，严格零发布**）
+- **基线提交**：`c514065`（Stage R23 收官，SQLite v22，Backup v4，51 MCP Tools / 9 Resources / 7 Prompts）；R24 波次：`219980f`（W0 基线锁/规格/ADR/术语）→ `113b289`（W1 SQLite v23/崩溃恢复/健康与留存/429 退避）→ `00c966d`（W2 备份恢复演练与自动备份调度）→ `6994e42`（W3 离线跨语聚类与质量检查）→ `2eece91`+`46943fe`（W4 React Doctor 欠账）→ `7c55992`（W5 a11y 检查器/动效/缩放/快捷键）→ `51229c8`（W6 依赖安全与 CI 对齐）→ `e0fd523`（W7 文档瘦身与 R24 README）→ W8 收口提交见 `git log --oneline -1`
+- **当前数据库版本**：SQLite **v23**（新表 `stability_events` ≤500、`health_snapshots` ≤400；幂等兼容 v13–v22 迁移，迁移前安全快照滚动 2 份、可确认回退；损坏库 `quick_check` 失败经确认从最近自动备份恢复并先保留当前库副本，恢复后继续进入应用）；工作台备份保持 **v4**（兼容 v1–v4，可选 `data.r23`，绝不导出 `reading_history` / `external_comment_cache` / `text_embeddings_cache` / `stability_events` / `health_snapshots` / 离线正文 / Cookie / 密钥）
+- **当前 MCP / CLI 工具面**：**51 Tools / 9 Resources / 7 Prompts**（本阶段不新增，经 `pnpm verify:skill-sync`）
 - **波次进度**：
-  - [x] Wave W0（基线 SHA-256 锁 674 文件、R23 规格/brief/实施计划、2 篇 ADR、术语表扩展）
-  - [x] Wave W1（SQLite v22 迁移、Backup v4 `data.r23`、设置可选字段、核心文件先行拆弹、schema 断言 21→22）
-  - [x] Wave W2（设置中心跨分节搜索 + 信源手风琴、`Ctrl+K` 高级检索语法与已保存搜索、无弹窗场景快配条、`?` 帮助速查表）
-  - [x] Wave W3（`glassnews://` 深链与 SSRF/便携隔离、浏览器剪藏、`QuickCaptureModal` Zero-AI 重构、本地 `.md/.html/.txt` 安全导入、导出回跳链 + 公众号 HTML 零外链回归）
-  - [x] Wave W4（阅读历史、播客/听读队列与睡眠定时、单篇纯净导出、4 类批注分类导出）
-  - [x] Wave W5（实体 30 天全景档案、人工合并/拆分可撤销纠偏与 recluster 保真、零作弊聚类攻坚、12 路评论实网探针与前端排序筛选）
-  - [x] Wave W6（AI 研判去重/传闻守卫/可选评论摘要、GitHub 专栏联动、R23 IPC 统一挂载 `electron/ipc/r23-experience-ipc.ts`）
-  - [x] Wave W7（首包拆包 `index-*.js`≈1.26 MB、自动滚动备份、脱敏诊断包、四语 `r23.ts`、MCP 51/9/7、React Doctor 清债）
-  - [x] Wave W8（24 项性能基准、`verify:r23`、R23 E2E 规格、性能测试）
-  - [x] Wave W9（验收收口：门面文档已同步至 R23；`release/r23/` 隔离打包成功——NSIS + Portable + Skill + blockmap + latest.yml，资源审计 unknown=0、CJK 字体 101 完整；打包态 `verify-r9-desktop --packaged` SQLite 22 PASS；`pnpm test:e2e` 9/9 PASS；5×4×2 视觉矩阵 40/40 PASS；便携双轮因沙箱网络受限标 NOT_RUN；React Doctor 缺口如实记账）
-- **验证实录（本轮）**：`pnpm typecheck` 通过；`pnpm test` 925 通过 / 21 跳过（127 文件）；`verify:r17` 33 / `r18` 19 / `r19` 15 / `r20` 31 / `r21` 32 / `r22` 70 / `verify:r23` 70 通过（各含 1 跳过）；`verify:r18:quality` 通过（冻结集哈希一致、聚合如实 `WARN_NOT_MET` P88.6/R77.6、变化对 `PASS`）；`benchmark:r23` 24 项全达标；`pnpm build` 首包 `index-*.js`≈1.26 MB（≤1.8 MB）；`verify:i18n` 0 漏译；`verify:skill-sync` 51/9/7；`probe:sources` 244 源 238 通（6 个外部 429/timeout 瞬时性、仅 google-news-us 启用源被限流）；`probe:comments` 12 路留证；基线 674 文件哈希零变动。
-- **React Doctor（如实记账）**：实测 **82/100（0 errors / 0 security / 0 a11y，101 warnings / 72 文件）**，低于 R23 目标 ≥92，如实记为 `WARN_NOT_MET` 待跟进专项（83 条非玻璃告警以 `no-high-complexity-react-function` 60 + `no-giant-component` 24 为主，另 18 条在严禁改动的 `liquid-glass/`）。
-- **验收报告**：[docs/design/r23/acceptance.md](../docs/design/r23/acceptance.md)（门禁实测、24 项基准、聚类如实账本、12 路评论探针、首包体积、核心行数、`release/r23/` SHA-256、自审摘要与 `NOT_RUN` 清单）
-- **发布状态**：仅本地 `main` 分支按波次提交，严格零 `git push` / 零 `git tag` / 零 GitHub Release；未跟踪文件 `docs/assets/social-preview.miora` 保持原样。
+  - [x] R24 W0（c514065 基线锁 766 文件、计划/规格/ADR、术语表、基线实测）
+  - [x] R24 W1（SQLite v23、迁移前快照、崩溃自愈与安全模式、哨兵、quick_check 恢复对话、视图 ErrorBoundary、睡眠/唤醒与网络、I/O 降级、429 退避、健康面板与留存预览、四语 r24、soak/基准）
+  - [x] R24 W2（Backup v1–v4 与 data.r16…r23 逐表行哈希往返、v13–v22→v23 行保真、ENOSPC 迁移失败回退、R21 同步与 R23 自动备份 v23 回归）
+  - [x] R24 W3（独立跨语调优集 377 报道/280 对，与冻结 600 对零重叠；3328 条离线双语词典；`clustering-xlingual.ts` 接入；质量门禁）
+  - [x] R24 W4（React Doctor 欠账：真实修复 3 条 P2，82 → 86/100；≥88 因禁改 `liquid-glass/` 2 条 P2 结构性封顶，如实 `WARN_NOT_MET`）
+  - [x] R24 W5（零依赖 a11y 检查器 + 11 条自测；`e2e/r24-accessibility.spec.ts` 13 组合 critical/serious=0；焦点环/动效/forced-colors/uiScale 90–130 与快捷键）
+  - [x] R24 W6（生产审计 0 漏洞、补丁级升级、Electron 补丁记账、许可证 unknown=0、CI 对齐）
+  - [x] R24 W7（AGENTS 红线索引化 + `docs/redlines/` 逐字归档与守恒校验；README 中英 R24 快速上手；CHANGELOG；`e0fd523`）
+  - [x] R24 W8（损坏库恢复启动修复、快照安全复制提速、稳定性 E2E、全量门禁、a11y/视觉矩阵、实窗适配、隔离打包 `release/r24/`、打包态与双轮便携 SQLite 23、验收回填）
+- **门禁实录（W8）**：`pnpm typecheck` 通过；`pnpm test` **1006 通过 / 22 跳过**（131 + 4 skipped 文件）；`verify:r17` 33 / `r18` 19 / `r18:quality` 1 / `r19` 15 / `r20` 31(+1) / `r21` 32(+1) / `r22` 70(+1) / `r23` 70(+1) / `verify:r24` 80(+1) / `verify:r24:quality` 4；`verify:i18n` 0 漏译（327 文件）；`verify:skill-sync` 51/9/7；`benchmark:r18`…`r24` 全达标（R18–R23 既有 19 项零回归；冷启动 P95 3506ms、百万行快照迁移 33.93ms、健康摘要 51.62ms、留存预览 2.16ms）；`probe:sources --json` **244/244**；`pnpm build` 首包 `index-*.js` 1,233,974 bytes（≈1.18 MiB）；`pnpm test:e2e` **13/13**；视觉矩阵 40/40；无障碍 13 组合 critical/serious 0；行数门禁全部达标（main.ts 312/350 等）；冻结哈希一致、跨语零重叠、许可证 unknown=0 / GPL·AGPL=0。
+- **跨语质量如实账本**：dev 163 对 P 0.8627 / R 0.5238；holdout 70 对 P **0.9000** / R 0.3000（目标 P≥0.95，`WARN_NOT_MET`）；冻结 600 对 overall P 0.8883 / R 0.7952（基线 0.8859/0.7762，PASS；原 97%/90% 仍 `WARN_NOT_MET`）；en-zh R **1.0000**（基线 0.20，目标 0.35，PASS）；zh-zh 1.00/1.00 与 en-en 0.8844/0.7887 不退化。
+- **React Doctor（如实记账）**：终测 **86/100（0 errors / 0 security / 0 a11y，99 warnings / 72 文件）**，低于 R24 目标 ≥88，如实 `WARN_NOT_MET`；2 条 P2 位于禁改 `liquid-glass/` 形成结构性封顶（85–86），非玻璃 giant/复杂度对分数零影响、按计划不凑分拆碎。
+- **实窗与打包**：`verify:r7` 8/8 PASS、`verify:r9` 8/8 PASS（适配 R23 信源手风琴）、`verify:r10` 14/14 PASS（适配 R23 QuickCapture 主按钮）、`verify:r11:portable` 双轮 SQLite 23（来源 71→239 保留）PASS、打包态 `verify-r9-desktop --packaged` SQLite 23 PASS；`release/r24/` 隔离打包 NSIS + Portable + Skill + blockmap + latest.yml + `SHA256SUMS.txt`，资源审计 unknown=0 / CJK 字体 101，`release/r16…r23` 50 文件哈希零变动。
+- **NOT_RUN / WARN_NOT_MET / NOT_DONE**：
+  - `verify:desktop`（R6 综合）在沙箱内因外部 GitHub 实时接口波动 4 次失败（README 6500ms 超时 / 追踪刷新降级 / 搜索未返回 / 列表 pending 超时），非 R24 回归；需用户在本机稳定网络按 `pnpm verify:desktop` 或 `pnpm verify:r24:manual` 复跑回填。
+  - 真实设备睡眠/唤醒、物理断网、磁盘写满、两小时真实长跑、损坏库恢复真实硬件演练未执行（临时库/假时钟/故障注入已测），记 `NOT_RUN`；R17 真人 30 秒/竞品、外部 Embedding 真 API、Linux/macOS 实机与签名、12 路评论逐条人工抽检继续 `NOT_RUN`。
+  - React Doctor <88、跨语 holdout P<0.95、原 97%/90% 门槛、dev-only 审计余项为 `WARN_NOT_MET`；非玻璃 giant/复杂度拆分与 a11y 100 格完整矩阵未做，记 `NOT_DONE`。
+- **验收报告**：[docs/design/r24/acceptance.md](../docs/design/r24/acceptance.md)（门禁实测、跨语账本、a11y 摘要、稳定性演练、实窗结果、`NOT_RUN` 清单、`release/r24/` SHA-256）；[实窗回填清单](../docs/design/r24/manual-checklist.md)。
+- **发布状态**：仅本地 `main` 分支按波次提交，严格零 `git push` / 零 `git tag` / 零 GitHub Release；未跟踪文件 `docs/assets/social-preview.miora` 保持原样；`src/mobile/` 与 `src/components/liquid-glass/` 零改动。
 
 ## R24 开发态补充（以此节为准，SQLite v23，Backup v4）
 
@@ -28,13 +33,3 @@
 4. **a11y 与光学护栏**：检查器零新增依赖；`liquid-glass/` 零改动；`[data-glass-host] ≤ 8`、静止/移鼠 WebGL2 绘制 = 0；新样式全入 `@layer gn-components`；不引入纯黑/霓虹/发光边框。
 5. **429 不换通路**：沿用 R14；退避只影响频率，不改路由、不改用户已保存代理模式。
 6. **门面行数与零发布**：`main.ts ≤350`；零 push/tag/Release；`plans/` 顶层 2 份；`src/mobile/` 零改动；MCP 保持 **51 Tools / 9 Resources / 7 Prompts**（本阶段不新增 MCP 工具，避免 skill-sync 抖动）。
-
-- [x] R24 W0 已锁定 c514065 基线，见 [验收记录](../docs/design/r24/acceptance.md)。实窗遗留四项失败，R7 通过。
-- [x] R24 W1 稳定性与数据健康完成。W0 提交 219980f。SQLite v23，Backup v4，MCP 51/9/7，零发布。pnpm test 950 通过，W1 专项 25 通过，4 项新预算与 24 项旧预算通过，三次崩溃恢复实窗通过。探针 243/244，经济观察网解析为空。
-- [x] R24 W2 备份恢复演练完成。Backup v1–v4 与全部既有可选扩展逐表哈希往返通过，v13–v22→v23 行保真、ENOSPC 迁移失败确认回退、R21 同步与 R23 自动备份 v23 回归通过；补齐自动备份生产调度并修复同步丢失批注分类。全量 969 通过、22 跳过，766 项基线哈希不变。
-- [x] R24 W3 跨语同题实现完成，质量 WARN_NOT_MET。有效 163/70 对，3328 条离线实体，冻结语料零重叠，类型检查和 46 项聚类回归通过。既有 W3 留出 P 0.9000 低于 0.95，报告早于修正，当前版本待 W8 审计。见 [W3 验收](../docs/design/r24/acceptance.md)。
-- [x] R24 W4 React Doctor 欠账处理完成（如实记账 `WARN_NOT_MET`）。基线 82 → 最终 **86/100**（0 errors / 0 security / 0 a11y，99 warnings / 72 文件，`artifacts/r24/react-doctor-final.json`）；提交 `2eece91` 修复 3 条真实高优先级告警（`HealthPanel` 数组 index key、`EntityArchiveWorkspace` effect 链 + prop 变更调 state），`pnpm typecheck` 通过、`pnpm test` 989 通过/22 跳过。**≥88 被 `src/components/liquid-glass/` 内 2 条 P2 告警（`controls/shared.ts:12` no-derived-state、`glass-button-group.tsx:196` jsx-no-constructed-context-values）结构性封顶于 85–86，该目录禁改，故不可达**；非玻璃 no-giant(22)/高复杂度(59) 对分数零影响，不做凑分拆碎（`NOT_DONE`）。证据见 `artifacts/r24/react-doctor-w4-report.md`、[W4 验收](../docs/design/r24/acceptance.md)。
-- [x] R24 W5 无障碍与键盘完成。自研零依赖 a11y 检查器（`e2e/helpers/a11y-checker.ts`，不引入 axe-core）+ 11 条正反例自测；`e2e/r24-accessibility.spec.ts` 5 纸面×2 尺寸×关键浮层共 13 组合实测 **critical/serious = 0 / indeterminate = 0**（`artifacts/r24/a11y-report.json`）；新增 `appearance.motion` 三态与 `appearance.uiScale` 90–130（主进程 `webContents.setZoomFactor` 按窗口宽度动态钳制，仅放大受钳制，缩小恒安全）+ `Ctrl+= / Ctrl+- / Ctrl+0` 快捷键；高对比 `forced-colors` 焦点/边框/选中系统色、回顶进度环与滚动受动效降级、reduced-motion 媒体查询支持 `data-motion='full'` 覆盖；四语 `r24.ts` 扩展，`verify:i18n` 0 漏译；`pnpm typecheck` 通过、双 worker 全量 1005 通过/22 跳过、`verify:r24` 79 通过/1 跳过。
-- [x] R24 W6 依赖/安全体检与 CI 对齐完成。`pnpm audit --prod` 生产 **0 漏洞**；全量 25 项（21 high/4 moderate）全为 dev 打包工具链（tar/glob/minimatch，需 major 跳跃，按「大版本跳跃不做」记 `WARN_NOT_MET` dev-only）；补丁级处置 `semver`→7.8.6、`ejs`→3.1.10（`pnpm-workspace.yaml` overrides，重装后生产审计归零）。Electron 45.7.0 对照官方 45.8.2 安全回补，记 `RECORDED_NOT_APPLIED`，建议 W8 打包前升级。许可证再扫描 unknown=0 / GPL·AGPL=0（`scripts/check-licenses.mjs`，408 包）。新增 `check-core-line-limits.mjs` / `check-frozen-clustering-hash.mjs` 与既有 `check-r24-xlingual-overlap.mjs` 三门禁；`.github/workflows/ci.yml` 追加 verify:r23/r24/i18n/行数/冻结哈希/重叠及独立 `verify-a11y` job（仅配置、YAML 静态解析通过、未推送）。`pnpm typecheck` 通过，`pnpm test` 1004 通过/22 跳过（r9 并发抖动隔离复跑 115.98 ms 通过）。
-- [ ] W7–W8 未启动。
-- 默认并发全测末轮 r9 聚类与 r20 性能基准 P95 波动超标（135 worker 争抢），双 worker 完整复测 1005 通过、22 跳过，原阈值不变。

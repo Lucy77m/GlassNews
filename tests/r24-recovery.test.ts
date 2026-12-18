@@ -1,5 +1,5 @@
 import { afterEach,beforeEach,expect,test,vi } from 'vitest'
-import { mkdtempSync,writeFileSync,readFileSync,rmSync,existsSync,mkdirSync } from 'node:fs'
+import { mkdtempSync,writeFileSync,readFileSync,rmSync,existsSync,mkdirSync,readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { closeDatabase,getDatabase,getDatabasePath } from '../electron/backend/database'
@@ -60,6 +60,26 @@ test('cancel the second confirmation without touching the original',()=>{
   expect(mocks.choice).toHaveBeenCalledTimes(2)
   expect(readFileSync(getDatabasePath(),'utf8')).toBe('damaged-sample')
   expect(existsSync(join(mocks.root,'db-snapshots'))).toBe(false)
+})
+
+test('successful restore from a corrupt database continues startup and preserves the original bytes',async()=>{
+  const { buildFullWorkspaceBackup } = await import('../electron/backup-export')
+  const backup=buildFullWorkspaceBackup(getDatabase())
+  closeDatabase()
+  const dir=join(mocks.root,'auto-backups')
+  mkdirSync(dir)
+  writeFileSync(join(dir,'glassnews-auto-2026.json'),JSON.stringify(backup))
+  writeFileSync(getDatabasePath(),'damaged-sample')
+  mocks.choice.mockReturnValueOnce(2).mockReturnValueOnce(1)
+  expect(prepareDatabase()).toBe(true)
+  expect(mocks.choice).toHaveBeenCalledTimes(2)
+  expect(getDatabase().prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+  const copies=listSnapshots(getDatabasePath())
+  expect(copies).toHaveLength(0)
+  const preserved=readdirSync(join(mocks.root,'db-snapshots'))
+  expect(preserved.some(name=>name.startsWith('before-restore-'))).toBe(true)
+  const folder=preserved.find(name=>name.startsWith('before-restore-'))!
+  expect(readFileSync(join(mocks.root,'db-snapshots',folder,'glassnews.db'),'utf8')).toBe('damaged-sample')
 })
 
 test('sleep pauses, stale resume coalesces and a network transition schedules only one retry',()=>{

@@ -22,9 +22,17 @@ export function snapshotBeforeUpgrade(db: DatabaseSync,file: string) {
   const dir = folder(file)
   mkdirSync(dir,{recursive:true})
   const target = join(dir,`pre-v23-${Date.now()}-${randomUUID()}.db`)
+  const partial = target+'.partial'
   if (db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()?.busy) throw new Error('SQLITE_BUSY')
-  db.prepare('VACUUM INTO ?').run(target+'.partial')
-  renameSync(target+'.partial',target)
+  // Startup migration runs before any concurrent writers; after a TRUNCATE
+  // checkpoint the main file is consistent, so a locked copy is faster and
+  // avoids VACUUM INTO rewriting a large database page by page.
+  try {
+    copyFileSync(file, partial)
+  } catch {
+    try { db.prepare('VACUUM INTO ?').run(partial) } catch (error) { try { unlinkSync(partial) } catch { /* ignore */ } throw error }
+  }
+  renameSync(partial,target)
   for (const old of listSnapshots(file).slice(2)) unlinkSync(join(dir,old))
   return true
 }

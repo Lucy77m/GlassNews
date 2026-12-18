@@ -93,6 +93,7 @@ export function prepareDatabase() {
     if (valid) markRecovery(file,'migration-failed')
   }
   const t=messages()
+  let recovered=false
   try {
     const dir=join(app.getPath('userData'),AUTO_BACKUP_DIR_NAME)
     const options=valid ? listSnapshots(file) : listAutoBackupFiles(dir)
@@ -106,8 +107,11 @@ export function prepareDatabase() {
         restoreSnapshot(file,name)
         markRecovery(file,'snapshot-restored')
       }
-      else recoverCorrupt(file,join(dir,name))
+      else {
+        recoverCorrupt(file,join(dir,name))
+        recovered=true
+      }
     }
   } catch { dialog.showErrorBox('GlassNews',t['r24.failed']) }
-  return false
+  return recovered
 }

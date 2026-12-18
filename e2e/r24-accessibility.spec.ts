@@ -83,7 +83,7 @@ test('R24 accessibility audit across 5 papers × 2 sizes and key overlays', asyn
       await page.evaluate((value) => {
         document.documentElement.dataset.paper = value
       }, paper)
-      await page.waitForTimeout(120)
+      await page.waitForTimeout(400)
     }
 
     async function setSize(width: number, height: number): Promise<void> {

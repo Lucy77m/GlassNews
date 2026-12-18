@@ -164,6 +164,10 @@ try {
     await page.keyboard.press('Control+,')
     await page.getByRole('tab', { name: '信源管理' }).click()
     const checkup = page.getByRole('region', { name: '信源体检中心' })
+    // R23 起信源设置按四组手风琴折叠，测试先展开对应分组（断言不变）。
+    if (!(await checkup.isVisible())) {
+      await page.getByRole('button', { name: /信源体检与排障/ }).click()
+    }
     await expect(checkup).toBeVisible()
     expect(await checkup.locator('[data-glass-host]').count()).toBe(0)
     await checkup.getByRole('button', { name: '一键体检已启用源' }).click()
@@ -172,6 +176,8 @@ try {
     passed('信源体检通过桌面 IPC 返回实际耗时')
 
     const fixture = seedReaderFixture()
+    const platformsGroup = page.getByRole('button', { name: /平台热榜与官方订阅/ })
+    if (await platformsGroup.getAttribute('aria-expanded') !== 'true') await platformsGroup.click()
     await page.getByRole('button', { name: '重算近 72 小时热点归类' }).click()
     await expect(page.getByText(/已重算 \d+ 条信源，合并 \d+ 个热点/)).toBeVisible({ timeout: 25_000 })
     passed('重算近 72 小时热点并刷新界面')
