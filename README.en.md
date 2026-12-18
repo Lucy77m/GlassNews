@@ -135,7 +135,14 @@ Grab the Windows x64 build from **[Releases · Latest](https://github.com/Lucy77
 
 ---
 
-### Stage R24 (`0.1.1` development build, not released yet)
+### Stage R25 (0.1.1 development build, local verification only)
+
+- **Windows shell identity**: the main and quick-capture windows use the GlassNews icon and native taskbar metadata. Development shortcuts are scoped to this checkout; automated checks do not write to the Start menu.
+- **Notices and recovery**: tray, change, rule and due-review notices close after three seconds, respect quiet hours and muting, and deduplicate or summarize bursts. Relaunch clears the session sentinel, recovered storage can dismiss the fault banner, and a second launch can refocus without a tray.
+- **Local verification**: the isolated fault drill and soak command leave the real profile alone. Physical sleep, network loss and a two-hour soak have separate evidence. Bilingual clustering uses a separate dev set and a once-only frozen holdout audit.
+- **Patch and scope**: Electron is pinned to 45.8.2. SQLite v23, Backup v4, MCP 51/9/7 and the published 0.1.0 assets are unchanged. See the [R25 acceptance record](docs/design/r25/acceptance.md) for measured packaging and desktop results.
+
+### Stage R24 (`0.1.1` development build, historical, not released)
 
 > Current development baseline: SQLite advanced incrementally to **schema v23** (idempotent migration from v13–v22), workspace backup stays **v4** (never exports `reading_history` / `external_comment_cache` / `text_embeddings_cache` / `stability_events` / `health_snapshots` / offline bodies / cookies / credentials), **51 MCP Tools / 9 Resources / 7 Prompts** (no new tools this stage), React Doctor **86/100** (0 errors / 0 security / 0 a11y; structurally capped below the ≥88 target by 2 P2 findings inside the frozen `liquid-glass/` directory, honestly recorded as `WARN_NOT_MET`).
 
@@ -250,6 +257,8 @@ pnpm dev
 | `pnpm package:linux` | Build Linux x64 AppImage + deb (requires Linux, never publishes) |
 | `pnpm package:mac` | Build macOS dmg (requires macOS, never publishes; arm64/x64 targets) |
 | `pnpm verify:r24` / `verify:r24:quality` / `verify:r24:manual` | R24 stability/backup/xlingual/a11y tests, quality audit and sequential desktop checklist |
+| `pnpm verify:r25` / `verify:r25:quality` | R25 unit tests and once-only frozen holdout audit |
+| `pnpm verify:r25:shell` / `verify:r25:drill` / `soak:r25 --hours 2` | Sequential window-identity checks, isolated recovery drill and optional two-hour soak |
 | `pnpm benchmark:r24` | R24 performance/soak benchmark (including regressions for the existing 24 budgets) |
 | `node scripts/check-redline-coverage.mjs` | Verbatim conservation check for archived R14–R23 redlines |
 | `node scripts/check-markdown-links.mjs` | Repository-wide Markdown relative-link dead-link check |

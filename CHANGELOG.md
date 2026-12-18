@@ -4,12 +4,17 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] · 0.1.1-dev (Stage R14–R24 · 暂不发布)
+## [Unreleased] · 0.1.1-dev (Stage R14–R25 · 暂不发布)
 
 > 开发态说明：`package.json` 版本为 `0.1.1`，仅在本地 `main` 开发与验收，**不推送远端、不创建标签、不发布 Release**，无正式发布日期。SQLite 纯增量升级至 schema **v23**（旧 v13–v22 幂等迁移），工作台备份保持 **v4**（兼容 v1–v4，可选 `data.r23`；绝不导出稳定性事件/健康采样/阅读历史/评论缓存/向量缓存/离线正文/Cookie/密钥），`src/mobile/` 与 `src/components/liquid-glass/` 冻结；公开 `v0.1.0` 资产仍只含 Windows x64。
 
 ### Added
 
+- **R25 · Windows 壳层与通知、稳定性及双语精度**（本地开发态）：
+  - 同步主窗与快捕窗的应用身份和图标；开发快捷方式只维护本项目，测试隔离。桌面提醒统一三秒退场与去重汇总，遵守免打扰和暂停策略。
+  - 统一安全重启与哨兵清理，修正唤醒时窗口销毁竞态，恢复写入后可撤掉故障横幅，无托盘可恢复置前。新增隔离故障演练及可量测的 `soak:r25`；物理动作单独验收。
+  - 中英跨语同题用独立公开开发集补强；锁定真实留出集，按文章、URL、标题与事件隔离，冻结后仅审计一次。
+  - Electron 同主版本固定至 45.8.2，CI Windows job 新增 R25 单测与零重叠门禁（未推送）。完整实窗、性能与包校验结果以 [R25 验收账本](docs/design/r25/acceptance.md) 为准。
 - **R24 · 稳态自愈与数据健康（SQLite v23，Backup v4，仍严格零发布）**：
   - **崩溃自愈与安全模式**：监听渲染/子进程崩溃与无响应、精读原貌视图崩溃并记 `stability_events`；自动重载并恢复上次视图（≤3 秒）；5 分钟内 ≥3 次崩溃进入「安全模式」（只关停同步/听读/网页监测/外部评论等重负载能力，不删除任何数据，顶部常驻可关闭横幅与正常重启入口）；异常退出哨兵文件提示并支持一键脱敏诊断包；视图级 `ErrorBoundary` 含重试/复制诊断/回到实时热点。
   - **迁移与完整性保护**：升级 SQLite v23 前自动 `VACUUM INTO` 快照（滚动保留 2 份、可确认回退）；启动 `PRAGMA quick_check` 失败时列出最近自动备份，经用户确认并先留当前库副本后恢复，绝不静默覆盖；无备份则只读打开并引导导出。

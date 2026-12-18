@@ -94,7 +94,14 @@ GlassNews 的脑回路很简单：**看新闻这件事，零 AI 就该能跑得�
 
 * * *
 
-### Stage R24（`0.1.1` 开发态，暂不发布）新增
+### Stage R25（0.1.1 开发态，仅本地验收）
+
+- **Windows 窗口身份**：主窗口和快捕窗口复用 GlassNews 图标与原生任务栏属性；开发版快捷方式只维护本项目目标，自动测试不写开始菜单。
+- **通知和恢复**：托盘、重要变化、规则及复盘提醒统一三秒退场，尊重静音与免打扰；同标题去重、超额汇总。重启清理会话哨兵，存储恢复可以解除故障提示，无托盘也可二次置前。
+- **本机验证**：隔离故障演练与长跑命令不碰真实库。合盖、物理断网与两小时长跑单独记账。跨语聚类只用独立开发集调试，留出集锁定后只审计一次。
+- **补丁与边界**：Electron 固定为 45.8.2。SQLite v23、Backup v4、MCP 51/9/7 与已发布 0.1.0 不变。打包与实窗结果见 [R25 验收记录](docs/design/r25/acceptance.md)，未实测不记通过。
+
+### Stage R24（`0.1.1` 开发态，暂不发布）历史新增
 
 > 当前开发基线：SQLite 纯增量升级至 **schema v23**（旧 v13–v22 幂等迁移），工作台备份保持 **v4**（绝不导出 `reading_history` / `external_comment_cache` / `text_embeddings_cache` / `stability_events` / `health_snapshots` / 离线正文 / Cookie / 密钥），**51 MCP Tools / 9 Resources / 7 Prompts**（本阶段不新增工具），React Doctor **86/100**（0 errors / 0 security / 0 a11y；因严禁改动的 `liquid-glass/` 内 2 条 P2 结构性封顶，未达 ≥88 目标，如实记为 `WARN_NOT_MET`）。
 
@@ -206,6 +213,8 @@ pnpm dev
 | `pnpm package:linux` | 构建 Linux x64 AppImage + deb（需 Linux 环境，非发布） |
 | `pnpm package:mac` | 构建 macOS dmg（需 macOS 环境，非发布；arm64/x64 配置） |
 | `pnpm verify:r24` / `verify:r24:quality` / `verify:r24:manual` | R24 稳定性/备份/跨语/a11y 单元与质量审计、顺序实窗回填 |
+| `pnpm verify:r25` / `verify:r25:quality` | R25 单测、冻结后一次性留出审计 |
+| `pnpm verify:r25:shell` / `verify:r25:drill` / `soak:r25 --hours 2` | 串行核对三种窗口身份，隔离故障演练、可选两小时长跑 |
 | `pnpm benchmark:r24` | R24 性能/长跑基准（含既有 24 项预算回归） |
 | `node scripts/check-redline-coverage.mjs` | R14–R23 红线逐句守恒校验 |
 | `node scripts/check-markdown-links.mjs` | 全仓 Markdown 相对链接死链检查 |

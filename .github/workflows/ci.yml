@@ -54,6 +54,9 @@ jobs:
       - name: Verify R24 gate
         run: pnpm verify:r24
 
+      - name: Verify R25 gate (no holdout audit)
+        run: pnpm verify:r25
+
       - name: Verify core file line limits
         run: node scripts/check-core-line-limits.mjs
 
@@ -62,6 +65,9 @@ jobs:
 
       - name: Verify R24 cross-lingual zero-overlap
         run: node scripts/check-r24-xlingual-overlap.mjs
+
+      - name: Verify R25 cross-lingual zero-overlap
+        run: node scripts/check-r25-xlingual-overlap.mjs
 
       - name: Build (main, preload, renderer, CLI)
         run: pnpm build
