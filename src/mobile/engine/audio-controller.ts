@@ -1,0 +1,520 @@
+import { validatePodcastAudio } from '@/core'
+import { createMobileTtsBridge, type MobileTtsBridge } from '@/mobile/native/tts-bridge'
+import type { MobileRepository } from '@/mobile/storage'
+
+export type MobileAudioMode = 'idle' | 'tts' | 'podcast'
+export type MobileAudioPlaybackStatus = 'idle' | 'playing' | 'paused' | 'error'
+
+export interface MobileAudioStateSnapshot {
+  mode: MobileAudioMode
+  status: MobileAudioPlaybackStatus
+  title: string
+  articleUrl: string | null
+  audioUrl: string | null
+  /** TTS mode: active paragraph index and total count */
+  paragraphIndex: number
+  paragraphCount: number
+  /** Podcast mode: current position and duration in seconds */
+  positionSec: number
+  durationSec: number
+  rate: number
+  ttsBackend: MobileTtsBridge['backend']
+  errorMessage: string | null
+}
+
+export interface StartTtsInput {
+  articleUrl: string
+  title: string
+  paragraphs: string[]
+  startIndex?: number
+  lang?: string
+  rate?: number
+}
+
+export interface StartPodcastInput {
+  audioUrl: string
+  audioMime?: string
+  audioDurationSec?: number
+  title: string
+  articleUrl?: string
+  rate?: number
+}
+
+export interface MobileAudioPlayerAdapter {
+  src: string
+  currentTime: number
+  duration: number
+  playbackRate: number
+  play(): Promise<void>
+  pause(): void
+  addEventListener(event: string, listener: () => void): void
+  removeEventListener(event: string, listener: () => void): void
+}
+
+export interface MobileAudioControllerOptions {
+  repo?: MobileRepository
+  ttsBridge?: MobileTtsBridge
+  createAudioElement?: () => MobileAudioPlayerAdapter
+}
+
+function clampRate(rate: number): number {
+  if (!Number.isFinite(rate)) return 1
+  return Math.min(2.0, Math.max(0.8, Math.round(rate * 10) / 10))
+}
+
+/**
+ * Unified mobile audio controller supporting:
+ * 1) Native Android TTS (with Web SpeechSynthesis fallback) paragraph-by-paragraph reading
+ *    with audio-focus auto-pause and active paragraph tracking.
+ * 2) Validated RSS podcast playback (`-15s/+30s`, `0.8x–2.0x`) with persistent resume position
+ *    stored in `audio_playback_state` (synced with desktop R21).
+ * 3) `navigator.mediaSession` integration for lock-screen / notification transport controls.
+ */
+export class MobileAudioController {
+  private repo: MobileRepository | null
+  private tts: MobileTtsBridge
+  private createAudioElement: (() => MobileAudioPlayerAdapter) | null
+  private audioEl: MobileAudioPlayerAdapter | null = null
+  private listeners = new Set<(state: MobileAudioStateSnapshot) => void>()
+  private unsubTts: (() => void) | null = null
+
+  private paragraphs: string[] = []
+  private ttsLang = 'zh-CN'
+  private currentUtteranceId: string | null = null
+  private lastPersistAtMs = 0
+
+  private state: MobileAudioStateSnapshot
+
+  constructor(options: MobileAudioControllerOptions = {}) {
+    this.repo = options.repo ?? null
+    this.tts = options.ttsBridge ?? createMobileTtsBridge()
+    this.createAudioElement =
+      options.createAudioElement ??
+      (typeof Audio !== 'undefined' ? () => new Audio() as unknown as MobileAudioPlayerAdapter : null)
+
+    this.state = {
+      mode: 'idle',
+      status: 'idle',
+      title: '',
+      articleUrl: null,
+      audioUrl: null,
+      paragraphIndex: 0,
+      paragraphCount: 0,
+      positionSec: 0,
+      durationSec: 0,
+      rate: 1.0,
+      ttsBackend: this.tts.backend,
+      errorMessage: null,
+    }
+
+    this.unsubTts = this.tts.subscribe((ev) => {
+      if (this.state.mode !== 'tts') return
+      if (ev.utteranceId && this.currentUtteranceId && ev.utteranceId !== this.currentUtteranceId) {
+        return
+      }
+      if (ev.type === 'focusLost') {
+        void this.pause()
+        return
+      }
+      if (ev.type === 'done') {
+        if (this.state.status !== 'playing') return
+        const nextIdx = this.state.paragraphIndex + 1
+        if (nextIdx < this.paragraphs.length) {
+          void this.speakParagraph(nextIdx)
+        } else {
+          this.setState({ status: 'paused', paragraphIndex: Math.max(0, this.paragraphs.length - 1) })
+          void this.persistCurrentState(true)
+        }
+      } else if (ev.type === 'error') {
+        this.setState({
+          status: 'error',
+          errorMessage: ev.message || '语音朗读发生错误',
+        })
+      }
+    })
+  }
+
+  getState(): MobileAudioStateSnapshot {
+    return { ...this.state }
+  }
+
+  subscribe(listener: (state: MobileAudioStateSnapshot) => void): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  private setState(patch: Partial<MobileAudioStateSnapshot>): void {
+    this.state = { ...this.state, ...patch }
+    this.updateMediaSession()
+    const snapshot = this.getState()
+    for (const fn of this.listeners) {
+      try {
+        fn(snapshot)
+      } catch {
+        // Isolate subscriber errors
+      }
+    }
+  }
+
+  private updateMediaSession(): void {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !navigator.mediaSession) {
+      return
+    }
+    try {
+      const ms = navigator.mediaSession
+      if (this.state.mode === 'idle') {
+        ms.playbackState = 'none'
+        return
+      }
+      ms.playbackState = this.state.status === 'playing' ? 'playing' : 'paused'
+      if (typeof MediaMetadata !== 'undefined' && this.state.title) {
+        ms.metadata = new MediaMetadata({
+          title: this.state.title,
+          artist: this.state.mode === 'podcast' ? 'GlassNews Podcast' : 'GlassNews TTS',
+        })
+      }
+      ms.setActionHandler('play', () => {
+        void this.resume()
+      })
+      ms.setActionHandler('pause', () => {
+        void this.pause()
+      })
+      ms.setActionHandler('seekbackward', () => {
+        void this.seekRelative(-15)
+      })
+      ms.setActionHandler('seekforward', () => {
+        void this.seekRelative(30)
+      })
+      ms.setActionHandler('previoustrack', () => {
+        void this.stepParagraph(-1)
+      })
+      ms.setActionHandler('nexttrack', () => {
+        void this.stepParagraph(1)
+      })
+    } catch {
+      // Ignore MediaSession unsupported action errors
+    }
+  }
+
+  private async persistCurrentState(force = false): Promise<void> {
+    if (!this.repo) return
+    const keyUrl = this.state.audioUrl || this.state.articleUrl
+    if (!keyUrl || this.state.mode === 'idle') return
+    const now = Date.now()
+    if (!force && now - this.lastPersistAtMs < 3_000) return
+    this.lastPersistAtMs = now
+
+    const positionSec = this.state.mode === 'tts' ? this.state.paragraphIndex : Math.round(this.state.positionSec)
+    const durationSec = this.state.mode === 'tts' ? this.state.paragraphCount : Math.round(this.state.durationSec)
+
+    await this.repo.upsertAudioState({
+      audio_url: keyUrl,
+      kind: this.state.mode === 'podcast' ? 'podcast' : 'article',
+      title: this.state.title,
+      position_sec: positionSec,
+      duration_sec: durationSec,
+      rate: this.state.rate,
+      updated_at: new Date(now).toISOString(),
+    })
+  }
+
+  private teardownPodcastAudio(): void {
+    if (this.audioEl) {
+      try {
+        this.audioEl.pause()
+      } catch {
+        // ignore
+      }
+      this.audioEl = null
+    }
+  }
+
+  private async speakParagraph(index: number): Promise<void> {
+    const clamped = Math.max(0, Math.min(index, this.paragraphs.length - 1))
+    const text = this.paragraphs[clamped]?.trim() ?? ''
+    if (!text) {
+      if (clamped + 1 < this.paragraphs.length) {
+        await this.speakParagraph(clamped + 1)
+      }
+      return
+    }
+    this.setState({
+      status: 'playing',
+      paragraphIndex: clamped,
+      errorMessage: null,
+    })
+    try {
+      const { utteranceId } = await this.tts.speak({
+        text,
+        rate: this.state.rate,
+        lang: this.ttsLang,
+      })
+      this.currentUtteranceId = utteranceId
+      await this.persistCurrentState(true)
+    } catch (error) {
+      this.setState({
+        status: 'error',
+        errorMessage: error instanceof Error ? error.message : '当前设备不支持语音朗读',
+      })
+    }
+  }
+
+  async startTts(input: StartTtsInput): Promise<boolean> {
+    const cleanParagraphs = input.paragraphs.map((p) => p.trim()).filter(Boolean)
+    if (cleanParagraphs.length === 0) {
+      this.setState({ status: 'error', errorMessage: '暂无可朗读的正文段落' })
+      return false
+    }
+
+    this.teardownPodcastAudio()
+    await this.tts.stop().catch(() => {})
+
+    const available = await this.tts.isAvailable()
+    if (!available) {
+      this.setState({
+        mode: 'tts',
+        status: 'error',
+        title: input.title,
+        articleUrl: input.articleUrl,
+        audioUrl: null,
+        paragraphIndex: 0,
+        paragraphCount: cleanParagraphs.length,
+        errorMessage: '当前预览环境不支持系统语音朗读（TTS）',
+      })
+      return false
+    }
+
+    let startIndex = input.startIndex
+    if (startIndex === undefined && this.repo) {
+      const saved = await this.repo.getAudioState(input.articleUrl)
+      if (saved && saved.kind === 'article' && saved.position_sec >= 0 && saved.position_sec < cleanParagraphs.length) {
+        startIndex = Math.floor(saved.position_sec)
+      }
+    }
+
+    this.paragraphs = cleanParagraphs
+    this.ttsLang = input.lang || 'zh-CN'
+    const rate = clampRate(input.rate ?? this.state.rate)
+
+    this.setState({
+      mode: 'tts',
+      status: 'playing',
+      title: input.title,
+      articleUrl: input.articleUrl,
+      audioUrl: null,
+      paragraphIndex: Math.max(0, Math.min(startIndex ?? 0, cleanParagraphs.length - 1)),
+      paragraphCount: cleanParagraphs.length,
+      positionSec: 0,
+      durationSec: 0,
+      rate,
+      errorMessage: null,
+    })
+
+    await this.speakParagraph(this.state.paragraphIndex)
+    return this.state.status === 'playing'
+  }
+
+  async startPodcast(input: StartPodcastInput): Promise<boolean> {
+    const validated = validatePodcastAudio({
+      url: input.audioUrl,
+      mime: input.audioMime,
+      durationSec: input.audioDurationSec,
+    })
+    if (!validated) {
+      this.setState({
+        mode: 'podcast',
+        status: 'error',
+        title: input.title,
+        audioUrl: null,
+        errorMessage: '播客音频地址未通过安全与格式白名单校验',
+      })
+      return false
+    }
+
+    await this.tts.stop().catch(() => {})
+    this.teardownPodcastAudio()
+
+    let resumeSec = 0
+    let savedRate = input.rate ?? this.state.rate
+    if (this.repo) {
+      const saved = await this.repo.getAudioState(validated.audioUrl)
+      if (saved && saved.kind === 'podcast') {
+        resumeSec = Math.max(0, saved.position_sec)
+        if (input.rate === undefined) savedRate = saved.rate
+      }
+    }
+
+    const rate = clampRate(savedRate)
+    this.setState({
+      mode: 'podcast',
+      status: 'playing',
+      title: input.title,
+      articleUrl: input.articleUrl ?? null,
+      audioUrl: validated.audioUrl,
+      paragraphIndex: 0,
+      paragraphCount: 0,
+      positionSec: resumeSec,
+      durationSec: validated.audioDurationSec,
+      rate,
+      errorMessage: null,
+    })
+
+    if (!this.createAudioElement) {
+      this.setState({ status: 'error', errorMessage: '当前环境不支持音频播放器' })
+      return false
+    }
+
+    const audio = this.createAudioElement()
+    this.audioEl = audio
+    audio.src = validated.audioUrl
+    audio.playbackRate = rate
+    if (resumeSec > 0) {
+      try {
+        audio.currentTime = resumeSec
+      } catch {
+        // Seek after loadedmetadata if needed
+      }
+    }
+
+    audio.addEventListener('loadedmetadata', () => {
+      const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : validated.audioDurationSec
+      if (resumeSec > 0 && resumeSec < dur) {
+        try {
+          audio.currentTime = resumeSec
+        } catch {
+          // ignore
+        }
+      }
+      this.setState({ durationSec: dur })
+    })
+    audio.addEventListener('timeupdate', () => {
+      this.setState({
+        positionSec: Number.isFinite(audio.currentTime) ? audio.currentTime : this.state.positionSec,
+        durationSec:
+          Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : this.state.durationSec,
+      })
+      void this.persistCurrentState(false)
+    })
+    audio.addEventListener('ended', () => {
+      this.setState({ status: 'paused', positionSec: this.state.durationSec })
+      void this.persistCurrentState(true)
+    })
+    audio.addEventListener('error', () => {
+      this.setState({ status: 'error', errorMessage: '播客音频加载或播放失败' })
+    })
+
+    try {
+      await audio.play()
+      await this.persistCurrentState(true)
+      return true
+    } catch (error) {
+      this.setState({
+        status: 'error',
+        errorMessage: error instanceof Error ? error.message : '播客播放启动失败',
+      })
+      return false
+    }
+  }
+
+  async pause(): Promise<void> {
+    if (this.state.mode === 'tts') {
+      this.currentUtteranceId = null
+      await this.tts.stop().catch(() => {})
+      this.setState({ status: 'paused' })
+      await this.persistCurrentState(true)
+    } else if (this.state.mode === 'podcast') {
+      this.audioEl?.pause()
+      this.setState({ status: 'paused' })
+      await this.persistCurrentState(true)
+    }
+  }
+
+  async resume(): Promise<void> {
+    if (this.state.mode === 'tts') {
+      if (this.paragraphs.length === 0) return
+      await this.speakParagraph(this.state.paragraphIndex)
+    } else if (this.state.mode === 'podcast' && this.audioEl) {
+      try {
+        await this.audioEl.play()
+        this.setState({ status: 'playing', errorMessage: null })
+      } catch (error) {
+        this.setState({
+          status: 'error',
+          errorMessage: error instanceof Error ? error.message : '播客继续播放失败',
+        })
+      }
+    }
+  }
+
+  async togglePlayPause(): Promise<void> {
+    if (this.state.status === 'playing') {
+      await this.pause()
+    } else if (this.state.status === 'paused') {
+      await this.resume()
+    }
+  }
+
+  async setRate(nextRate: number): Promise<void> {
+    const rate = clampRate(nextRate)
+    this.setState({ rate })
+    if (this.state.mode === 'podcast' && this.audioEl) {
+      this.audioEl.playbackRate = rate
+    } else if (this.state.mode === 'tts' && this.state.status === 'playing') {
+      await this.tts.stop().catch(() => {})
+      await this.speakParagraph(this.state.paragraphIndex)
+    }
+    await this.persistCurrentState(true)
+  }
+
+  async seekRelative(deltaSec: number): Promise<void> {
+    if (this.state.mode !== 'podcast') return
+    const maxDur = this.state.durationSec > 0 ? this.state.durationSec : Number.MAX_SAFE_INTEGER
+    const nextPos = Math.max(0, Math.min(maxDur, this.state.positionSec + deltaSec))
+    if (this.audioEl) {
+      this.audioEl.currentTime = nextPos
+    }
+    this.setState({ positionSec: nextPos })
+    await this.persistCurrentState(true)
+  }
+
+  async stepParagraph(delta: number): Promise<void> {
+    if (this.state.mode !== 'tts' || this.paragraphs.length === 0) return
+    const nextIdx = Math.max(0, Math.min(this.paragraphs.length - 1, this.state.paragraphIndex + delta))
+    await this.tts.stop().catch(() => {})
+    if (this.state.status === 'playing') {
+      await this.speakParagraph(nextIdx)
+    } else {
+      this.setState({ paragraphIndex: nextIdx })
+      await this.persistCurrentState(true)
+    }
+  }
+
+  async stop(): Promise<void> {
+    await this.persistCurrentState(true)
+    this.currentUtteranceId = null
+    await this.tts.stop().catch(() => {})
+    this.teardownPodcastAudio()
+    this.paragraphs = []
+    this.setState({
+      mode: 'idle',
+      status: 'idle',
+      title: '',
+      articleUrl: null,
+      audioUrl: null,
+      paragraphIndex: 0,
+      paragraphCount: 0,
+      positionSec: 0,
+      durationSec: 0,
+      errorMessage: null,
+    })
+  }
+
+  dispose(): void {
+    this.unsubTts?.()
+    this.unsubTts = null
+    this.teardownPodcastAudio()
+    this.listeners.clear()
+  }
+}

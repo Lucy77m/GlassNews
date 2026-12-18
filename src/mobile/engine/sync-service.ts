@@ -14,11 +14,13 @@ import {
   parseFeedXml,
   resolveReportTime,
   sha256Hex,
+  validatePodcastAudio,
   type FetchLike,
   type RawFeedItem,
   type SourceAdapter,
 } from '@/core'
 import type { Platform, SourceItem, TimeBasis } from '@/contracts/glassnews'
+import { getMobileNetworkStatus, type MobileNetworkInfo } from '@/mobile/native/device-bridge'
 import { createMobileFetch } from '@/mobile/native/http-bridge'
 import {
   runMobileRetentionCleanup,
@@ -257,6 +259,20 @@ function rawItemToMobileSourceRow(
   const detectedLang = detectSimpleLang(`${title} ${excerpt}`)
   const category = inferTopicCategory(`${title} ${excerpt}`, task.category as never) || task.category
   const contentHash = sha256Hex(`${title}\n${excerpt}`).slice(0, 24)
+  const rawRec = item as unknown as Record<string, unknown>
+  const externalItemId =
+    typeof rawRec.externalItemId === 'string' && rawRec.externalItemId.trim()
+      ? rawRec.externalItemId.trim().slice(0, 160)
+      : null
+  const commentRssUrl =
+    typeof rawRec.commentRssUrl === 'string' && rawRec.commentRssUrl.trim()
+      ? rawRec.commentRssUrl.trim().slice(0, 512)
+      : null
+  const validatedAudio = validatePodcastAudio({
+    url: typeof rawRec.audioUrl === 'string' ? rawRec.audioUrl : undefined,
+    mime: typeof rawRec.audioMime === 'string' ? rawRec.audioMime : undefined,
+    durationSec: typeof rawRec.audioDurationSec === 'number' ? rawRec.audioDurationSec : undefined,
+  })
 
   return {
     id,
@@ -283,6 +299,11 @@ function rawItemToMobileSourceRow(
     source_label: task.label,
     content_hash: contentHash,
     raw_payload: JSON.stringify({ channelId: task.id }),
+    external_item_id: externalItemId,
+    comment_rss_url: commentRssUrl,
+    audio_url: validatedAudio?.audioUrl ?? null,
+    audio_mime: validatedAudio?.audioMime ?? null,
+    audio_duration_sec: validatedAudio ? validatedAudio.audioDurationSec : null,
   }
 }
 
@@ -609,4 +630,89 @@ export async function syncSingleChannel(
     return { ok: false, itemCount: 0, error: result.errors[0]?.message ?? 'Sync failed' }
   }
   return { ok: true, itemCount: result.sourceCount }
+}
+
+export const WIFI_AUTO_REFRESH_DEBOUNCE_MS = 15 * 60 * 1000
+const AUTO_REFRESH_KV_KEY = 'last_auto_refresh_at'
+
+/**
+ * Cold-start Wi-Fi-first auto-refresh gate with 15-minute debounce (Stage A2 D8).
+ */
+export async function shouldAutoRefreshOnLaunch(
+  repo: MobileRepository,
+  options: {
+    nowMs?: number
+    networkInfo?: MobileNetworkInfo
+    debounceMs?: number
+  } = {},
+): Promise<{ shouldRefresh: boolean; reason: 'ok' | 'disabled' | 'offline' | 'cellular' | 'debounced' }> {
+  const settings = await repo.getSettings()
+  if (!settings.wifiAutoRefreshOnLaunch) {
+    return { shouldRefresh: false, reason: 'disabled' }
+  }
+  const network = options.networkInfo ?? (await getMobileNetworkStatus())
+  if (!network.connected) {
+    return { shouldRefresh: false, reason: 'offline' }
+  }
+  if (!network.isWifi) {
+    return { shouldRefresh: false, reason: 'cellular' }
+  }
+  const nowMs = options.nowMs ?? Date.now()
+  const debounceMs = options.debounceMs ?? WIFI_AUTO_REFRESH_DEBOUNCE_MS
+  const lastRaw = await repo.getKv(AUTO_REFRESH_KV_KEY)
+  if (lastRaw) {
+    const lastMs = Date.parse(lastRaw)
+    if (Number.isFinite(lastMs) && nowMs - lastMs < debounceMs) {
+      return { shouldRefresh: false, reason: 'debounced' }
+    }
+  }
+  return { shouldRefresh: true, reason: 'ok' }
+}
+
+export async function recordAutoRefreshTimestamp(
+  repo: MobileRepository,
+  nowMs: number = Date.now(),
+): Promise<void> {
+  await repo.setKv(AUTO_REFRESH_KV_KEY, new Date(nowMs).toISOString())
+}
+
+/**
+ * Batch mark multiple item keys as read and clear their read_state tombstones.
+ */
+export async function markSourcesReadBatch(
+  repo: MobileRepository,
+  itemKeys: string[],
+  readAt: string = new Date().toISOString(),
+): Promise<number> {
+  const uniqueKeys = Array.from(new Set(itemKeys.map((k) => k.trim()).filter(Boolean)))
+  if (uniqueKeys.length === 0) return 0
+  await repo.markReadBatch(uniqueKeys.map((item_key) => ({ item_key, read_at: readAt })))
+  for (const key of uniqueKeys) {
+    await repo.clearTombstone('read_state', key)
+  }
+  return uniqueKeys.length
+}
+
+/**
+ * Batch mark all sources older than 24 hours (or all sources when `all = true`) as read.
+ */
+export async function markMobileSourcesReadByScope(
+  repo: MobileRepository,
+  scope: 'older-24h' | 'all',
+  nowMs: number = Date.now(),
+): Promise<number> {
+  const cutoffIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString()
+  const sources = await repo.listSources()
+  const targetKeys: string[] = []
+  for (const src of sources) {
+    if (scope === 'all') {
+      targetKeys.push(src.normalized_url || src.id)
+    } else {
+      const ts = src.published_at || src.captured_at
+      if (ts && ts <= cutoffIso) {
+        targetKeys.push(src.normalized_url || src.id)
+      }
+    }
+  }
+  return markSourcesReadBatch(repo, targetKeys, new Date(nowMs).toISOString())
 }

@@ -5,8 +5,14 @@ import { buildOpmlDocumentV2, parseOpmlTree } from '@/lib/opml-tree'
 import type { OpmlFeedNode, OpmlFolderNode, OpmlTreeNode } from '@/contracts/r21'
 import { resolvePaperThemeId } from '@/styles/palette'
 import type {
+  MobileAudioKind,
+  MobileAudioStateRow,
   MobileBookmarkRow,
+  MobileFeedGroupMemberRow,
+  MobileFeedGroupRow,
   MobileFeedRow,
+  MobileHighlightColor,
+  MobileHighlightRow,
   MobileReadItemRow,
   MobileRepository,
   MobileSettings,
@@ -112,7 +118,8 @@ export async function importMobileOpml(
 
 /**
  * Sanitized Backup v4 subset compatible with GlassNews Desktop Backup v4.
- * Strictly excludes credentials, API keys, cookies, offline article bodies, and translation cache.
+ * Strictly excludes credentials, passwords, sync passphrases, API keys, cookies,
+ * offline article bodies, translation cache, and external_comment_cache.
  */
 export const MOBILE_BACKUP_FORMAT = 'glassnews-backup' as const
 
@@ -135,22 +142,44 @@ export interface MobileBackupV4 {
       | 'disabledAdapters'
       | 'defaultTranslationTarget'
       | 'followSystemDark'
+      | 'mutedKeywords'
+      | 'spotlightKeywords'
+      | 'wifiOnlyImages'
+      | 'wifiAutoRefreshOnLaunch'
+      | 'hapticsEnabled'
+      | 'ttsRate'
+      | 'podcastRate'
+      | 'webdavEnabled'
+      | 'webdavUrl'
+      | 'webdavUsername'
+      | 'webdavRemotePath'
+      | 'webdavAllowLanSelfHosted'
+      | 'webdavPassphraseProtected'
     >
     bookmarks: MobileBookmarkRow[]
     trackings: MobileTopicTrackingRow[]
     feeds: MobileFeedRow[]
     readItems: MobileReadItemRow[]
+    highlights: MobileHighlightRow[]
+    audioStates: MobileAudioStateRow[]
+    feedGroups: MobileFeedGroupRow[]
+    feedGroupMembers: MobileFeedGroupMemberRow[]
   }
 }
 
 export async function exportMobileBackupV4(repo: MobileRepository): Promise<MobileBackupV4> {
-  const [settings, bookmarks, trackings, feeds, readItems] = await Promise.all([
-    repo.getSettings(),
-    repo.listBookmarks(),
-    repo.listTopicTrackings(),
-    repo.listFeeds(),
-    repo.listReadItems(),
-  ])
+  const [settings, bookmarks, trackings, feeds, readItems, highlights, audioStates, feedGroups, feedGroupMembers] =
+    await Promise.all([
+      repo.getSettings(),
+      repo.listBookmarks(),
+      repo.listTopicTrackings(),
+      repo.listFeeds(),
+      repo.listReadItems(),
+      repo.listHighlights(),
+      repo.listAudioStates(),
+      repo.listFeedGroups(),
+      repo.listFeedGroupMembers(),
+    ])
 
   return {
     format: MOBILE_BACKUP_FORMAT,
@@ -170,11 +199,28 @@ export async function exportMobileBackupV4(repo: MobileRepository): Promise<Mobi
         disabledAdapters: [...settings.disabledAdapters],
         defaultTranslationTarget: settings.defaultTranslationTarget,
         followSystemDark: settings.followSystemDark,
+        mutedKeywords: [...settings.mutedKeywords],
+        spotlightKeywords: [...settings.spotlightKeywords],
+        wifiOnlyImages: settings.wifiOnlyImages,
+        wifiAutoRefreshOnLaunch: settings.wifiAutoRefreshOnLaunch,
+        hapticsEnabled: settings.hapticsEnabled,
+        ttsRate: settings.ttsRate,
+        podcastRate: settings.podcastRate,
+        webdavEnabled: settings.webdavEnabled,
+        webdavUrl: settings.webdavUrl,
+        webdavUsername: settings.webdavUsername,
+        webdavRemotePath: settings.webdavRemotePath,
+        webdavAllowLanSelfHosted: settings.webdavAllowLanSelfHosted,
+        webdavPassphraseProtected: settings.webdavPassphraseProtected,
       },
       bookmarks,
       trackings,
       feeds,
       readItems,
+      highlights,
+      audioStates,
+      feedGroups,
+      feedGroupMembers,
     },
   }
 }
@@ -185,11 +231,14 @@ export interface BackupImportSummary {
   importedBookmarks: number
   importedTrackings: number
   importedReadItems: number
+  importedHighlights?: number
+  importedAudioStates?: number
+  importedFeedGroups?: number
   error?: string
 }
 
 const FORBIDDEN_SECRET_KEY_PATTERN =
-  /api[_-]?key|secret|token|password|passwd|credential|authorization|cookie|private[_-]?key|access[_-]?key|github[_-]?pat|byokkey/i
+  /api[_-]?key|secret|token|password|passwd|passphrase|credential|authorization|cookie|private[_-]?key|access[_-]?key|github[_-]?pat|byokkey/i
 
 const FORBIDDEN_SECRET_VALUE_PATTERN =
   /(?:^|[\s=:"'?&])(?:Bearer\s+[A-Za-z0-9._\-+/=]{8,}|sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z\-_]{20,})/
@@ -308,6 +357,46 @@ function extractSettingsPatch(rawSettings: Record<string, unknown>): Partial<Mob
     rawSettings.defaultTranslationTarget
   if (isTranslationTargetLang(rawTargetLang)) {
     patch.defaultTranslationTarget = rawTargetLang
+  }
+
+  if (Array.isArray(rawSettings.mutedKeywords)) {
+    patch.mutedKeywords = rawSettings.mutedKeywords.filter((v): v is string => typeof v === 'string')
+  }
+  if (Array.isArray(rawSettings.spotlightKeywords)) {
+    patch.spotlightKeywords = rawSettings.spotlightKeywords.filter((v): v is string => typeof v === 'string')
+  }
+  if (typeof rawSettings.wifiOnlyImages === 'boolean') {
+    patch.wifiOnlyImages = rawSettings.wifiOnlyImages
+  }
+  if (typeof rawSettings.wifiAutoRefreshOnLaunch === 'boolean') {
+    patch.wifiAutoRefreshOnLaunch = rawSettings.wifiAutoRefreshOnLaunch
+  }
+  if (typeof rawSettings.hapticsEnabled === 'boolean') {
+    patch.hapticsEnabled = rawSettings.hapticsEnabled
+  }
+  if (typeof rawSettings.ttsRate === 'number' && rawSettings.ttsRate >= 0.8 && rawSettings.ttsRate <= 2.0) {
+    patch.ttsRate = rawSettings.ttsRate
+  }
+  if (typeof rawSettings.podcastRate === 'number' && rawSettings.podcastRate >= 0.8 && rawSettings.podcastRate <= 2.0) {
+    patch.podcastRate = rawSettings.podcastRate
+  }
+  if (typeof rawSettings.webdavEnabled === 'boolean') {
+    patch.webdavEnabled = rawSettings.webdavEnabled
+  }
+  if (typeof rawSettings.webdavUrl === 'string') {
+    patch.webdavUrl = rawSettings.webdavUrl
+  }
+  if (typeof rawSettings.webdavUsername === 'string') {
+    patch.webdavUsername = rawSettings.webdavUsername
+  }
+  if (typeof rawSettings.webdavRemotePath === 'string' && rawSettings.webdavRemotePath.trim()) {
+    patch.webdavRemotePath = rawSettings.webdavRemotePath
+  }
+  if (typeof rawSettings.webdavAllowLanSelfHosted === 'boolean') {
+    patch.webdavAllowLanSelfHosted = rawSettings.webdavAllowLanSelfHosted
+  }
+  if (typeof rawSettings.webdavPassphraseProtected === 'boolean') {
+    patch.webdavPassphraseProtected = rawSettings.webdavPassphraseProtected
   }
 
   return patch
@@ -585,11 +674,136 @@ export async function importMobileBackupV4(
   }
   const importedReadItems = readsToMark.length
 
+  // 6. Stage A2: Highlights
+  const rawHighlights = Array.isArray(data.highlights) ? data.highlights : []
+  let importedHighlights = 0
+  for (const item of rawHighlights) {
+    const h = asRecord(item)
+    if (!h) continue
+    const id = typeof h.id === 'string' ? h.id.trim() : ''
+    const articleUrl =
+      typeof h.article_url === 'string'
+        ? h.article_url
+        : typeof h.articleUrl === 'string'
+          ? h.articleUrl
+          : ''
+    const quoteText =
+      typeof h.quote_text === 'string'
+        ? h.quote_text
+        : typeof h.quoteText === 'string'
+          ? h.quoteText
+          : ''
+    if (!id || !articleUrl || !quoteText) continue
+    try {
+      const safe = assertSafePublicUrl(articleUrl)
+      const norm = normalizeArticleUrl(safe.toString())
+      const colorRaw = String(h.color ?? 'amber')
+      const color: MobileHighlightColor = colorRaw === 'sage' || colorRaw === 'rose' ? colorRaw : 'amber'
+      await repo.upsertHighlight({
+        id,
+        article_url: safe.toString(),
+        normalized_url: norm,
+        article_title: String(h.article_title ?? h.articleTitle ?? safe.toString()),
+        platform: String(h.platform ?? 'rss'),
+        source_label: typeof h.source_label === 'string' ? h.source_label : typeof h.sourceLabel === 'string' ? h.sourceLabel : null,
+        block_index: Number(h.block_index ?? h.blockIndex ?? 0) || 0,
+        start_offset: Number(h.start_offset ?? h.startOffset ?? 0) || 0,
+        end_offset: Number(h.end_offset ?? h.endOffset ?? quoteText.length) || 0,
+        quote_text: quoteText,
+        prefix_text: String(h.prefix_text ?? h.prefixText ?? ''),
+        suffix_text: String(h.suffix_text ?? h.suffixText ?? ''),
+        color,
+        note: String(h.note ?? ''),
+        created_at: String(h.created_at ?? h.createdAt ?? nowIso),
+        updated_at: String(h.updated_at ?? h.updatedAt ?? nowIso),
+      })
+      importedHighlights += 1
+    } catch {
+      // Skip unsafe highlight URL
+    }
+  }
+
+  // 7. Stage A2: Audio playback states
+  const rawAudioStates = Array.isArray(data.audioStates) ? data.audioStates : []
+  let importedAudioStates = 0
+  for (const item of rawAudioStates) {
+    const a = asRecord(item)
+    if (!a) continue
+    const audioUrl =
+      typeof a.audio_url === 'string'
+        ? a.audio_url
+        : typeof a.audioUrl === 'string'
+          ? a.audioUrl
+          : ''
+    if (!audioUrl) continue
+    try {
+      const safe = assertSafePublicUrl(audioUrl)
+      const kind: MobileAudioKind = a.kind === 'podcast' ? 'podcast' : 'article'
+      await repo.upsertAudioState({
+        audio_url: safe.toString(),
+        kind,
+        title: String(a.title ?? ''),
+        position_sec: Math.max(0, Number(a.position_sec ?? a.positionSec ?? 0) || 0),
+        duration_sec: Math.max(0, Number(a.duration_sec ?? a.durationSec ?? 0) || 0),
+        rate: Math.min(2.0, Math.max(0.8, Number(a.rate ?? 1) || 1)),
+        updated_at: String(a.updated_at ?? a.updatedAt ?? nowIso),
+      })
+      importedAudioStates += 1
+    } catch {
+      // Skip unsafe audio URL
+    }
+  }
+
+  // 8. Stage A2: Feed groups & members
+  const rawFeedGroups = Array.isArray(data.feedGroups) ? data.feedGroups : []
+  let importedFeedGroups = 0
+  for (const item of rawFeedGroups) {
+    const g = asRecord(item)
+    if (!g) continue
+    const id = typeof g.id === 'string' ? g.id.trim() : ''
+    const name = typeof g.name === 'string' ? g.name.trim() : ''
+    if (!id || !name) continue
+    const source = g.source === 'opml' || g.source === 'sync' ? g.source : 'manual'
+    await repo.upsertFeedGroup({
+      id,
+      name,
+      parent_id: typeof g.parent_id === 'string' ? g.parent_id : typeof g.parentId === 'string' ? g.parentId : null,
+      sort_order: Number(g.sort_order ?? g.sortOrder ?? 0) || 0,
+      source,
+      created_at: String(g.created_at ?? g.createdAt ?? nowIso),
+      updated_at: String(g.updated_at ?? g.updatedAt ?? nowIso),
+    })
+    importedFeedGroups += 1
+  }
+
+  const rawFeedGroupMembers = Array.isArray(data.feedGroupMembers) ? data.feedGroupMembers : []
+  for (const item of rawFeedGroupMembers) {
+    const m = asRecord(item)
+    if (!m) continue
+    const groupId = typeof m.group_id === 'string' ? m.group_id : typeof m.groupId === 'string' ? m.groupId : ''
+    const feedUrl = typeof m.feed_url === 'string' ? m.feed_url : typeof m.feedUrl === 'string' ? m.feedUrl : ''
+    if (!groupId || !feedUrl) continue
+    try {
+      const safe = assertSafePublicUrl(feedUrl)
+      await repo.upsertFeedGroupMember({
+        group_id: groupId,
+        feed_url: safe.toString(),
+        feed_title: String(m.feed_title ?? m.feedTitle ?? ''),
+        created_at: String(m.created_at ?? m.createdAt ?? nowIso),
+      })
+    } catch {
+      // Skip unsafe member URL
+    }
+  }
+
   return {
     ok: true,
     importedFeeds,
     importedBookmarks,
     importedTrackings,
     importedReadItems,
+    importedHighlights,
+    importedAudioStates,
+    importedFeedGroups,
   }
 }

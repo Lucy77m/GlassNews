@@ -1,0 +1,713 @@
+import type {
+  LocalSyncEntityKind,
+  LocalSyncEntityRecord,
+  LocalSyncEnvelope,
+  LocalSyncMergeStats,
+  LocalSyncRunResult,
+  LocalSyncTombstone,
+} from '@/contracts/r21'
+import {
+  WebdavClient,
+  decodeRemoteSyncFileAsync,
+  mergeManyLocalSyncEnvelopes,
+  normalizeArticleUrl,
+  normalizeSyncEntity,
+  normalizeSyncTombstone,
+  sanitizeSyncPayload,
+  serializeSyncEnvelopeAsync,
+  type WebdavFetchImpl,
+} from '@/core'
+import { isTranslationTargetLang } from '@/contracts/translation'
+import { isUiLocale } from '@/i18n'
+import { resolvePaperThemeId } from '@/styles/palette'
+import { createMobileWebdavFetchImpl } from '@/mobile/native/http-bridge'
+import {
+  SYNC_PASSPHRASE_VAULT_KEY,
+  WEBDAV_PASSWORD_VAULT_KEY,
+  createMobileVault,
+  type MobileVaultClient,
+} from '@/mobile/native/vault-bridge'
+import {
+  normalizeMobileTombstoneKind,
+  type MobileAudioKind,
+  type MobileHighlightColor,
+  type MobileRepository,
+  type MobileSettings,
+} from '@/mobile/storage'
+
+const MANIFEST_FILE = 'manifest.json'
+const DEVICES_DIR = 'devices'
+
+/** Desktop-only entity kinds preserved losslessly in `sync_passthrough_entities`. */
+export const DESKTOP_PASSTHROUGH_KINDS = new Set<LocalSyncEntityKind>([
+  'dossier',
+  'dossier_item',
+  'dossier_draft',
+  'web_watch',
+  'search_watch',
+])
+
+interface SyncManifest {
+  schema: 1
+  updatedAt: string
+  devices: Array<{ deviceId: string; file: string; updatedAt: string }>
+}
+
+function safeDeviceFileName(deviceId: string): string {
+  const clean = String(deviceId ?? '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64)
+  return clean || 'mobile-device'
+}
+
+function createRunId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `sync-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function manifestFromText(text: string | null): SyncManifest | null {
+  if (!text) return null
+  try {
+    const parsed = JSON.parse(text) as Partial<SyncManifest>
+    if (parsed && parsed.schema === 1 && Array.isArray(parsed.devices)) {
+      return {
+        schema: 1,
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+        devices: parsed.devices.filter((d): d is SyncManifest['devices'][number] =>
+          Boolean(d) && typeof d === 'object' && typeof (d as { deviceId?: unknown }).deviceId === 'string',
+        ),
+      }
+    }
+  } catch {
+    // ignore corrupt manifest
+  }
+  return null
+}
+
+function safeNormUrl(raw: string): string {
+  try {
+    return normalizeArticleUrl(raw)
+  } catch {
+    return raw.trim()
+  }
+}
+
+function buildSanitizedSettingsSubset(settings: MobileSettings): Record<string, unknown> {
+  return sanitizeSyncPayload({
+    paperTheme: settings.paperTheme,
+    locale: settings.locale,
+    fontScale: settings.fontScale,
+    retentionDays: settings.retentionDays,
+    defaultTranslationTarget: settings.defaultTranslationTarget,
+    mutedKeywords: [...settings.mutedKeywords],
+    spotlightKeywords: [...settings.spotlightKeywords],
+    ttsRate: settings.ttsRate,
+    podcastRate: settings.podcastRate,
+  })
+}
+
+/**
+ * Build a LocalSyncEnvelope from MobileRepository:
+ * - Exports mobile-managed entities (bookmark, tracking, highlight, read_state, audio_state,
+ *   feed_group, feed_group_member, settings_subset) + tombstones.
+ * - Losslessly re-attaches desktop-only entities from `sync_passthrough_entities`.
+ * - Strictly excludes secrets, passphrases, and `external_comment_cache`.
+ */
+export async function buildMobileSyncEnvelope(
+  repo: MobileRepository,
+  options: { deviceId?: string; nowIso?: string } = {},
+): Promise<LocalSyncEnvelope> {
+  const nowIso = options.nowIso ?? new Date().toISOString()
+  const deviceId = options.deviceId || (await repo.getOrCreateDeviceId())
+
+  const [
+    settings,
+    bookmarks,
+    trackings,
+    highlights,
+    readItems,
+    audioStates,
+    feedGroups,
+    feedGroupMembers,
+    passthroughs,
+    rawTombstones,
+  ] = await Promise.all([
+    repo.getSettings(),
+    repo.listBookmarks(),
+    repo.listTopicTrackings(),
+    repo.listHighlights(),
+    repo.listReadItems(),
+    repo.listAudioStates(),
+    repo.listFeedGroups(),
+    repo.listFeedGroupMembers(),
+    repo.listSyncPassthroughEntities(),
+    repo.listTombstones(),
+  ])
+
+  const entities: LocalSyncEntityRecord[] = []
+  const push = (
+    kind: LocalSyncEntityKind,
+    id: string,
+    updatedAt: string,
+    payload: Record<string, unknown>,
+    entityDeviceId: string = deviceId,
+  ) => {
+    if (!id) return
+    entities.push({
+      kind,
+      id,
+      updatedAt: updatedAt || nowIso,
+      deviceId: entityDeviceId || deviceId,
+      payload: sanitizeSyncPayload(payload),
+    })
+  }
+
+  for (const b of bookmarks) {
+    push('bookmark', b.item_key, b.updated_at || b.created_at || nowIso, {
+      url: b.url,
+      normalizedUrl: b.normalized_url,
+      title: b.title,
+      excerpt: b.excerpt,
+      platform: b.platform,
+      savedAt: b.created_at,
+      ...(b.topic_id ? { clusterId: b.topic_id } : {}),
+    })
+  }
+
+  for (const t of trackings) {
+    push('tracking', t.topic_id, t.updated_at || nowIso, {
+      topicId: t.topic_id,
+      headline: t.headline,
+      status: t.status === 'archived' ? 'resolved' : 'watching',
+      pinned: t.pinned === 1,
+      createdAt: t.updated_at || nowIso,
+      lastChangedAt: t.updated_at || nowIso,
+    })
+  }
+
+  for (const h of highlights) {
+    push('highlight', h.id, h.updated_at || h.created_at || nowIso, {
+      articleUrl: h.article_url,
+      normalizedUrl: h.normalized_url,
+      articleTitle: h.article_title,
+      platform: h.platform,
+      sourceLabel: h.source_label,
+      blockIndex: h.block_index,
+      startOffset: h.start_offset,
+      endOffset: h.end_offset,
+      quoteText: h.quote_text,
+      prefixText: h.prefix_text,
+      suffixText: h.suffix_text,
+      color: h.color,
+      note: h.note,
+      createdAt: h.created_at,
+    })
+  }
+
+  for (const r of readItems) {
+    push('read_state', r.item_key, r.read_at || nowIso, { kind: 'url' })
+  }
+
+  for (const a of audioStates) {
+    push('audio_state', a.audio_url, a.updated_at || nowIso, {
+      kind: a.kind,
+      title: a.title,
+      positionSec: a.position_sec,
+      durationSec: a.duration_sec,
+      rate: a.rate,
+    })
+  }
+
+  for (const g of feedGroups) {
+    push('feed_group', g.id, g.updated_at || g.created_at || nowIso, {
+      name: g.name,
+      parentId: g.parent_id,
+      sortOrder: g.sort_order,
+      source: g.source,
+      createdAt: g.created_at,
+    })
+  }
+
+  for (const m of feedGroupMembers) {
+    push('feed_group_member', `${m.group_id}|${m.feed_url}`, m.created_at || nowIso, {
+      groupId: m.group_id,
+      feedUrl: m.feed_url,
+      feedTitle: m.feed_title,
+      createdAt: m.created_at,
+    })
+  }
+
+  push('settings_subset', 'default', nowIso, buildSanitizedSettingsSubset(settings))
+
+  // Losslessly re-attach desktop-only entities stored in sync_passthrough_entities
+  for (const pt of passthroughs) {
+    if (!DESKTOP_PASSTHROUGH_KINDS.has(pt.entity_kind)) continue
+    let parsedPayload: Record<string, unknown> = {}
+    try {
+      const raw = JSON.parse(pt.payload_json)
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        parsedPayload = raw as Record<string, unknown>
+      }
+    } catch {
+      parsedPayload = {}
+    }
+    push(pt.entity_kind, pt.entity_id, pt.updated_at || nowIso, parsedPayload, pt.device_id || deviceId)
+  }
+
+  const tombstones: LocalSyncTombstone[] = []
+  for (const raw of rawTombstones) {
+    const normalizedKind = normalizeMobileTombstoneKind(raw.entity_kind)
+    const t = normalizeSyncTombstone({
+      kind: normalizedKind as LocalSyncEntityKind,
+      id: raw.entity_id,
+      deletedAt: raw.deleted_at,
+      deviceId: raw.device_id || deviceId,
+    })
+    if (t) tombstones.push(t)
+  }
+
+  return {
+    schema: 1,
+    deviceId,
+    exportedAt: nowIso,
+    entities,
+    tombstones,
+  }
+}
+
+/**
+ * Apply a merged LocalSyncEnvelope back into MobileRepository:
+ * - Persists tombstones and enforces non-revival across all entity kinds (including passthroughs).
+ * - Updates mobile-managed tables and preserves desktop-only entities in `sync_passthrough_entities`.
+ */
+export async function applyMobileSyncEnvelope(
+  repo: MobileRepository,
+  envelope: LocalSyncEnvelope,
+  nowIso: string = new Date().toISOString(),
+): Promise<void> {
+  // 1. Apply tombstones first
+  for (const raw of envelope.tombstones ?? []) {
+    const t = normalizeSyncTombstone(raw)
+    if (!t) continue
+    await repo.recordTombstone({
+      entity_kind: t.kind,
+      entity_id: t.id,
+      deleted_at: t.deletedAt,
+      device_id: t.deviceId,
+    })
+    if (DESKTOP_PASSTHROUGH_KINDS.has(t.kind)) {
+      await repo.deleteSyncPassthroughEntity(t.kind, t.id)
+      continue
+    }
+    switch (t.kind) {
+      case 'bookmark':
+        await repo.deleteBookmark(t.id)
+        break
+      case 'tracking':
+        await repo.deleteTopicTracking(t.id)
+        break
+      case 'highlight':
+        await repo.deleteHighlight(t.id)
+        break
+      case 'read_state':
+        await repo.unmarkRead(t.id)
+        break
+      case 'audio_state':
+        await repo.deleteAudioState(t.id)
+        break
+      case 'feed_group':
+        await repo.deleteFeedGroup(t.id)
+        break
+      case 'feed_group_member': {
+        const sep = t.id.indexOf('|')
+        if (sep > 0) {
+          await repo.deleteFeedGroupMember(t.id.slice(0, sep), t.id.slice(sep + 1))
+        }
+        break
+      }
+      default:
+        break
+    }
+  }
+
+  // 2. Apply surviving entities
+  const existingTrackings = new Map((await repo.listTopicTrackings()).map((t) => [t.topic_id, t]))
+
+  for (const raw of envelope.entities ?? []) {
+    const e = normalizeSyncEntity(raw)
+    if (!e) continue
+    const p = e.payload ?? {}
+
+    if (DESKTOP_PASSTHROUGH_KINDS.has(e.kind)) {
+      await repo.upsertSyncPassthroughEntity({
+        entity_kind: e.kind,
+        entity_id: e.id,
+        updated_at: e.updatedAt || nowIso,
+        device_id: e.deviceId || 'remote',
+        payload_json: JSON.stringify(p),
+      })
+      continue
+    }
+
+    switch (e.kind) {
+      case 'bookmark': {
+        const url = String(p.url ?? '').trim()
+        if (!url) break
+        const normalized = typeof p.normalizedUrl === 'string' && p.normalizedUrl ? p.normalizedUrl : safeNormUrl(url)
+        await repo.upsertBookmark({
+          item_key: e.id,
+          url,
+          normalized_url: normalized,
+          title: String(p.title ?? url),
+          platform: String(p.platform ?? 'rss') || 'rss',
+          topic_id: typeof p.clusterId === 'string' && p.clusterId ? p.clusterId : null,
+          excerpt: String(p.excerpt ?? ''),
+          created_at: typeof p.savedAt === 'string' && p.savedAt ? p.savedAt : e.updatedAt || nowIso,
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'tracking': {
+        const rawStatus = String(p.status ?? 'watching')
+        if (rawStatus === 'untracked') break
+        const topicId = String(p.topicId ?? e.id)
+        const prev = existingTrackings.get(topicId)
+        const headline =
+          (typeof p.headline === 'string' && p.headline.trim()) || prev?.headline || topicId
+        const status =
+          rawStatus === 'archived' || rawStatus === 'resolved' || rawStatus === 'closed' || rawStatus === 'paused'
+            ? 'archived'
+            : 'tracking'
+        await repo.upsertTopicTracking({
+          topic_id: topicId,
+          headline,
+          status,
+          pinned: p.pinned === true || p.pinned === 1 ? 1 : 0,
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'highlight': {
+        const quoteText = String(p.quoteText ?? '').trim()
+        const articleUrl = String(p.articleUrl ?? '').trim()
+        if (!quoteText || !articleUrl) break
+        const colorRaw = String(p.color ?? 'amber')
+        const color: MobileHighlightColor =
+          colorRaw === 'sage' || colorRaw === 'rose' ? colorRaw : 'amber'
+        await repo.upsertHighlight({
+          id: e.id,
+          article_url: articleUrl,
+          normalized_url:
+            typeof p.normalizedUrl === 'string' && p.normalizedUrl ? p.normalizedUrl : safeNormUrl(articleUrl),
+          article_title: String(p.articleTitle ?? articleUrl),
+          platform: String(p.platform ?? 'rss'),
+          source_label: typeof p.sourceLabel === 'string' ? p.sourceLabel : null,
+          block_index: Number(p.blockIndex ?? 0) || 0,
+          start_offset: Number(p.startOffset ?? 0) || 0,
+          end_offset: Number(p.endOffset ?? quoteText.length) || 0,
+          quote_text: quoteText,
+          prefix_text: String(p.prefixText ?? ''),
+          suffix_text: String(p.suffixText ?? ''),
+          color,
+          note: String(p.note ?? ''),
+          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'read_state': {
+        await repo.markRead(e.id, e.updatedAt || nowIso)
+        break
+      }
+      case 'audio_state': {
+        const kind: MobileAudioKind = p.kind === 'podcast' ? 'podcast' : 'article'
+        await repo.upsertAudioState({
+          audio_url: e.id,
+          kind,
+          title: typeof p.title === 'string' ? p.title : '',
+          position_sec: Math.max(0, Number(p.positionSec ?? 0) || 0),
+          duration_sec: Math.max(0, Number(p.durationSec ?? 0) || 0),
+          rate: Math.min(2.0, Math.max(0.8, Number(p.rate ?? 1) || 1)),
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'feed_group': {
+        const name = String(p.name ?? '').trim()
+        if (!name) break
+        const source = p.source === 'opml' || p.source === 'sync' ? p.source : 'manual'
+        await repo.upsertFeedGroup({
+          id: e.id,
+          name,
+          parent_id: typeof p.parentId === 'string' ? p.parentId : null,
+          sort_order: Number(p.sortOrder ?? 0) || 0,
+          source,
+          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'feed_group_member': {
+        const groupId = String(p.groupId ?? '').trim()
+        const feedUrl = String(p.feedUrl ?? '').trim()
+        if (!groupId || !feedUrl) break
+        await repo.upsertFeedGroupMember({
+          group_id: groupId,
+          feed_url: feedUrl,
+          feed_title: String(p.feedTitle ?? ''),
+          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'settings_subset': {
+        const patch: Partial<MobileSettings> = {}
+        if (typeof p.paperTheme === 'string') patch.paperTheme = resolvePaperThemeId(p.paperTheme)
+        if (typeof p.locale === 'string' && isUiLocale(p.locale)) patch.locale = p.locale
+        if (typeof p.fontScale === 'number' && p.fontScale >= 0.85 && p.fontScale <= 1.45) {
+          patch.fontScale = p.fontScale
+        }
+        if (p.retentionDays === 7 || p.retentionDays === 14 || p.retentionDays === 30) {
+          patch.retentionDays = p.retentionDays
+        }
+        if (typeof p.defaultTranslationTarget === 'string' && isTranslationTargetLang(p.defaultTranslationTarget)) {
+          patch.defaultTranslationTarget = p.defaultTranslationTarget
+        }
+        if (Array.isArray(p.mutedKeywords)) {
+          patch.mutedKeywords = p.mutedKeywords.filter((v): v is string => typeof v === 'string')
+        }
+        if (Array.isArray(p.spotlightKeywords)) {
+          patch.spotlightKeywords = p.spotlightKeywords.filter((v): v is string => typeof v === 'string')
+        }
+        if (typeof p.ttsRate === 'number' && p.ttsRate >= 0.8 && p.ttsRate <= 2.0) {
+          patch.ttsRate = p.ttsRate
+        }
+        if (typeof p.podcastRate === 'number' && p.podcastRate >= 0.8 && p.podcastRate <= 2.0) {
+          patch.podcastRate = p.podcastRate
+        }
+        if (Object.keys(patch).length > 0) {
+          await repo.saveSettings(patch)
+        }
+        break
+      }
+      default:
+        break
+    }
+  }
+}
+
+export interface MobileWebdavSyncOptions {
+  vault?: MobileVaultClient
+  fetchImpl?: WebdavFetchImpl
+  now?: Date
+  /** Optional explicit overrides (otherwise read from settings + vault). */
+  url?: string
+  username?: string
+  password?: string
+  remotePath?: string
+  allowLanSelfHosted?: boolean
+  passphrase?: string | null
+}
+
+/**
+ * Test connectivity to the configured WebDAV server using PROPFIND/MKCOL.
+ */
+export async function testMobileWebdavConnection(
+  repo: MobileRepository,
+  options: MobileWebdavSyncOptions = {},
+): Promise<{ ok: boolean; error?: string }> {
+  const settings = await repo.getSettings()
+  const vault = options.vault ?? createMobileVault()
+  const url = (options.url ?? settings.webdavUrl).trim()
+  const username = (options.username ?? settings.webdavUsername).trim()
+  const password = options.password ?? (await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY)) ?? ''
+  const remotePath = (options.remotePath ?? settings.webdavRemotePath) || '/glassnews-sync'
+  const allowLan = options.allowLanSelfHosted ?? settings.webdavAllowLanSelfHosted
+
+  if (!url) return { ok: false, error: '未配置 WebDAV 服务地址' }
+  if (!password) return { ok: false, error: '未配置 WebDAV 密码（请先保存至加密保险箱）' }
+
+  try {
+    const fetchImpl = options.fetchImpl ?? createMobileWebdavFetchImpl({ allowLanSelfHosted: allowLan })
+    const client = new WebdavClient({
+      baseUrl: url,
+      username,
+      password,
+      remotePath,
+      allowLanSelfHosted: allowLan,
+      fetchImpl,
+    })
+    await client.ensureCollection('')
+    await client.propfind('')
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/**
+ * Run bidirectional end-to-end encrypted WebDAV sync compatible with GlassNews Desktop R21:
+ * - Reads WebDAV password & optional E2E passphrase strictly from MobileVault (zero localStorage).
+ * - Downloads manifest + peer device envelopes, decrypts via scryptAsync + WebCrypto AES-256-GCM,
+ *   merges deterministically with LWW + non-reviving tombstones, and preserves desktop-only entities.
+ * - Uploads own device file + manifest with ETag / If-Match optimistic locking.
+ */
+export async function runMobileWebdavSync(
+  repo: MobileRepository,
+  options: MobileWebdavSyncOptions = {},
+): Promise<LocalSyncRunResult> {
+  const nowIso = (options.now ?? new Date()).toISOString()
+  const settings = await repo.getSettings()
+  const vault = options.vault ?? createMobileVault()
+
+  const url = (options.url ?? settings.webdavUrl).trim()
+  const username = (options.username ?? settings.webdavUsername).trim()
+  const password = options.password ?? (await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY)) ?? ''
+  const remotePath = (options.remotePath ?? settings.webdavRemotePath) || '/glassnews-sync'
+  const allowLan = options.allowLanSelfHosted ?? settings.webdavAllowLanSelfHosted
+  const passphrase =
+    options.passphrase !== undefined
+      ? options.passphrase
+      : settings.webdavPassphraseProtected
+        ? await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY)
+        : await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY)
+
+  if (!url || !password) {
+    return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV 地址或密码未配置' }
+  }
+
+  const deviceId = await repo.getOrCreateDeviceId()
+  const runId = createRunId()
+  await repo.upsertLocalSyncRun({
+    id: runId,
+    mode: 'webdav',
+    status: 'running',
+    started_at: nowIso,
+    completed_at: null,
+    stats_json: '{}',
+    error_message: null,
+  })
+
+  const finishRun = async (
+    status: 'completed' | 'failed' | 'aborted',
+    stats?: LocalSyncMergeStats,
+    errorMessage?: string,
+  ) => {
+    await repo.upsertLocalSyncRun({
+      id: runId,
+      mode: 'webdav',
+      status,
+      started_at: nowIso,
+      completed_at: new Date().toISOString(),
+      stats_json: JSON.stringify(stats ?? {}),
+      error_message: errorMessage ?? null,
+    })
+  }
+
+  try {
+    const fetchImpl = options.fetchImpl ?? createMobileWebdavFetchImpl({ allowLanSelfHosted: allowLan })
+    const client = new WebdavClient({
+      baseUrl: url,
+      username,
+      password,
+      remotePath,
+      allowLanSelfHosted: allowLan,
+      fetchImpl,
+    })
+
+    await client.ensureCollection('')
+    await client.ensureCollection(`/${DEVICES_DIR}`)
+
+    const manifestRes = await client.getText(`/${MANIFEST_FILE}`)
+    const manifest = manifestFromText(manifestRes?.text ?? null)
+    const ownFileName = `${safeDeviceFileName(deviceId)}.json`
+
+    const localEnvelope = await buildMobileSyncEnvelope(repo, { deviceId, nowIso })
+    const remoteEnvelopes: LocalSyncEnvelope[] = []
+    const deviceFiles = new Set<string>(
+      (manifest?.devices ?? []).map((d) => d.file).filter((file) => file.startsWith(`${DEVICES_DIR}/`)),
+    )
+    deviceFiles.add(`${DEVICES_DIR}/${ownFileName}`)
+
+    let ownEtag: string | null = null
+    let downloaded = false
+    for (const file of Array.from(deviceFiles).sort()) {
+      const res = await client.getText(`/${file}`)
+      if (!res) continue
+      if (file === `${DEVICES_DIR}/${ownFileName}`) {
+        ownEtag = res.etag
+        continue
+      }
+      const decoded = await decodeRemoteSyncFileAsync(res.text, passphrase ?? null)
+      if (!decoded.ok) {
+        await finishRun('failed', undefined, decoded.error)
+        return {
+          ok: false,
+          mode: 'webdav',
+          ...(decoded.needsPassphrase ? { skippedReason: 'no_passphrase' as const } : {}),
+          error: decoded.error,
+        }
+      }
+      remoteEnvelopes.push(decoded.envelope)
+      downloaded = true
+    }
+
+    const { merged, stats } = mergeManyLocalSyncEnvelopes(localEnvelope, remoteEnvelopes)
+    await applyMobileSyncEnvelope(repo, merged, nowIso)
+
+    const ownEnvelope: LocalSyncEnvelope = { ...merged, deviceId, exportedAt: nowIso }
+    const ownBody = await serializeSyncEnvelopeAsync(ownEnvelope, passphrase ?? null)
+    const putOwn = await client.putText(`/${DEVICES_DIR}/${ownFileName}`, ownBody, {
+      ifMatch: ownEtag,
+    })
+    if (!putOwn.ok) {
+      await finishRun('failed', stats, putOwn.error)
+      return {
+        ok: false,
+        mode: 'webdav',
+        stats,
+        ...(putOwn.conflict ? { skippedReason: 'conflict' as const } : {}),
+        error: putOwn.error,
+      }
+    }
+
+    const nextManifest: SyncManifest = {
+      schema: 1,
+      updatedAt: nowIso,
+      devices: Array.from(
+        new Map(
+          [
+            ...(manifest?.devices ?? []),
+            { deviceId: safeDeviceFileName(deviceId), file: `${DEVICES_DIR}/${ownFileName}`, updatedAt: nowIso },
+          ].map((d) => [d.file, d]),
+        ).values(),
+      ),
+    }
+    const putManifest = await client.putText(`/${MANIFEST_FILE}`, JSON.stringify(nextManifest, null, 2), {
+      ifMatch: manifestRes?.etag ?? null,
+    })
+    if (!putManifest.ok) {
+      await finishRun('failed', stats, putManifest.error)
+      return {
+        ok: false,
+        mode: 'webdav',
+        stats,
+        ...(putManifest.conflict ? { skippedReason: 'conflict' as const } : {}),
+        error: putManifest.error,
+      }
+    }
+
+    await finishRun('completed', stats)
+    return {
+      ok: true,
+      mode: 'webdav',
+      stats,
+      uploaded: true,
+      downloaded,
+      ...(putOwn.etag ? { etag: putOwn.etag } : {}),
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await finishRun('failed', undefined, message)
+    return { ok: false, mode: 'webdav', error: message }
+  }
+}
