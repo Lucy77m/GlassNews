@@ -20,7 +20,7 @@ import { asRecord, cleanupPortableLoginItem, readDesktopSettingsFields, readUpda
 import { registerAllIpcHandlers } from './ipc'
 import { installRendererCsp } from './renderer-csp'
 import { isPortableBuild } from './release-config'
-import { cleanupStaleTempStartMenuShortcut, resolveWindowsAppUserModelId } from './windows-shell'
+import { isIsolatedTestUserData, resolveWindowsAppUserModelId, syncWindowsShellIdentity } from './windows-shell'
 import { installMacApplicationMenu } from './app-menu'
 import { mainT } from './i18n-main'
 import { attachMainWindowEvents, createMainBrowserWindow } from './main-window-lifecycle'
@@ -173,8 +173,9 @@ if (gotSingleInstanceLock) {
     })
     installRendererCsp(isDev)
     if (process.platform === 'darwin') installMacApplicationMenu()
-    cleanupStaleTempStartMenuShortcut({ logger })
-    cleanupPortableLoginItem(logger)
+    const allowWindowsShellWrites = process.platform !== 'win32' || !isIsolatedTestUserData()
+    syncWindowsShellIdentity({ isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: resolveAppIconPath(), appPath: app.getAppPath(), logger })
+    if (allowWindowsShellWrites) cleanupPortableLoginItem(logger)
 
     if (process.platform === 'darwin' && isDev && app.dock) {
       const macIconPath = resolveAppIconPath('icon.png')
@@ -196,7 +197,7 @@ if (gotSingleInstanceLock) {
       sources?: { customProxyUrl?: unknown }
     } | null
     syncDesktopBehaviorFlags(stored)
-    deepLinks.configureRegistration(stored)
+    if (allowWindowsShellWrites) deepLinks.configureRegistration(stored)
 
     const initialProxyUrl =
       typeof stored?.sources?.customProxyUrl === 'string' ? stored.sources.customProxyUrl : undefined

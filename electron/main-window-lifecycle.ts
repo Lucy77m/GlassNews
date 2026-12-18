@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, nativeImage } from 'electron'
 import { join } from 'node:path'
 import { resolveWindowThemeColors } from './settings-service'
 import { guardDesktopNavigation } from './external-links'
@@ -19,6 +19,8 @@ export function createMainBrowserWindow(options: {
   const isMac = process.platform === 'darwin'
   const { canvas } = resolveWindowThemeColors(options.storedSettings)
   const appIcon = !isMac ? resolveAppIconPath() : undefined
+  const iconImg = process.platform === 'win32' && appIcon ? nativeImage.createFromPath(appIcon) : undefined
+  const windowIcon = iconImg ? (iconImg.isEmpty() ? undefined : iconImg) : appIcon
   const initialWindowState = loadWindowState()
 
   const window = new BrowserWindow({
@@ -30,7 +32,7 @@ export function createMainBrowserWindow(options: {
     show: !options.startHidden,
     backgroundColor: canvas,
     title: 'GlassNews',
-    ...(appIcon ? { icon: appIcon } : {}),
+    ...(windowIcon ? { icon: windowIcon } : {}),
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     ...(isMac ? { trafficLightPosition: { x: 16, y: 14 } } : {}),
     webPreferences: {
@@ -41,10 +43,12 @@ export function createMainBrowserWindow(options: {
     },
   })
 
+  if (iconImg && !iconImg.isEmpty()) window.setIcon(iconImg)
   applyWindowsWindowAppDetails(window, {
     isPackaged: app.isPackaged,
     isPortable: isPortableBuild(),
     iconPath: appIcon,
+    appPath: app.getAppPath(),
   })
   guardDesktopNavigation(window.webContents)
   installWindowUiScale(window, options.storedSettings)
