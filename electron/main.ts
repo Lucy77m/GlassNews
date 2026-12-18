@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, Notification } from 'electron'
+import { app, BrowserWindow, globalShortcut } from 'electron'
 import { installCrashGuard, observeWindow } from './stability/crash-guard'
 import { prepareDatabase } from './stability/recovery'
 import { monitorPower } from './stability/power-network'
@@ -25,6 +25,7 @@ import { installMacApplicationMenu } from './app-menu'
 import { mainT } from './i18n-main'
 import { attachMainWindowEvents, createMainBrowserWindow } from './main-window-lifecycle'
 import { initializeDeepLinkRuntime } from './deep-link-service'
+import { configureDesktopNotice, disposeDesktopNotices, showDesktopNotice } from './desktop-notice'
 if (process.platform === 'win32') {
   app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
 }
@@ -116,8 +117,15 @@ function createMainWindow(storedSettings?: unknown) {
       readerWebController.suspendForHide()
       mainWindow?.hide()
       if (!currentTrayHintShown) {
-        currentTrayHintShown = true
         const current = asRecord(readStoredSettings())
+        const notice = showDesktopNotice({
+          title: mainT('notify.trayHintTitle', current),
+          body: mainT('notify.trayHintBody', current),
+          category: 'tray-hint',
+          settings: current,
+        })
+        if (!notice.shown) return
+        currentTrayHintShown = true
         const desktop = asRecord(current.desktop)
         const updated = {
           ...current,
@@ -128,14 +136,6 @@ function createMainWindow(storedSettings?: unknown) {
           },
         }
         void writeStoredSettings(updated).catch(() => {})
-        if (Notification.isSupported()) {
-          const hint = new Notification({
-            title: mainT('notify.trayHintTitle', current),
-            body: mainT('notify.trayHintBody', current),
-          })
-          hint.on('click', () => showAndFocusMainWindow())
-          hint.show()
-        }
       }
     },
   )
@@ -176,6 +176,9 @@ if (gotSingleInstanceLock) {
     const allowWindowsShellWrites = process.platform !== 'win32' || !isIsolatedTestUserData()
     syncWindowsShellIdentity({ isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: resolveAppIconPath(), appPath: app.getAppPath(), logger })
     if (allowWindowsShellWrites) cleanupPortableLoginItem(logger)
+    // A native Windows toast can create a Start Menu shortcut even when the app does not write one.
+    configureDesktopNotice({ onFocusMainWindow: showAndFocusMainWindow, getSettings: readStoredSettings,
+      localeT: mainT, enabled: allowWindowsShellWrites })
 
     if (process.platform === 'darwin' && isDev && app.dock) {
       const macIconPath = resolveAppIconPath('icon.png')
@@ -295,6 +298,7 @@ if (gotSingleInstanceLock) {
   app.on('will-quit', () => {
     isQuitting = true
     backgroundSync.dispose()
+    disposeDesktopNotices()
     windowStateTracker?.flushSync()
     windowStateTracker?.dispose()
     updaterService?.dispose()

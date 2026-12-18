@@ -1,4 +1,5 @@
-import { app, clipboard, ipcMain, nativeTheme, Notification, shell } from 'electron'
+import { app, clipboard, ipcMain, nativeTheme, shell } from 'electron'
+import { showDesktopNotice } from '../desktop-notice'
 import { accessSync, constants, mkdirSync } from 'node:fs'
 import { readStoredSettings, resolveWindowThemeColors } from '../settings-service'
 import { getLogsDir } from '../logger'
@@ -178,19 +179,19 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
   ipcMain.handle('updater:open-download-page', () => ctx.updaterService?.openDownloadPage() ?? false)
 
   ipcMain.handle('notification:show-due-review', (_event, payload: { title?: string; body?: string }) => {
-    if (!Notification.isSupported()) return false
-    const notification = new Notification({
+    const settings = readStoredSettings()
+    return showDesktopNotice({
       title: payload?.title || 'GlassNews',
-      body: payload?.body || mainT('notify.dueReviewBody', readStoredSettings()),
-    })
-    notification.on('click', () => {
-      ctx.showAndFocusMainWindow()
-      if (ctx.mainWindow && !ctx.mainWindow.isDestroyed()) {
-        ctx.mainWindow.webContents.send('app:navigate-review-queue')
-      }
-    })
-    notification.show()
-    return true
+      body: payload?.body || mainT('notify.dueReviewBody', settings),
+      category: 'due-review',
+      settings,
+      onClick: () => {
+        const win = ctx.mainWindow
+        if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+          win.webContents.send('app:navigate-review-queue')
+        }
+      },
+    }).shown
   })
 
   ipcMain.handle('desktop:sync-window-theme', (_event, appearance: unknown) => {

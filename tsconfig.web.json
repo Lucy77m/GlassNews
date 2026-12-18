@@ -49,6 +49,7 @@
     "electron/reader-bilingual.ts",
     "electron/reader-bilingual-runtime.ts",
     "electron/i18n-main.ts",
+    "electron/desktop-notice.ts",
     "electron/mcp/**/*.ts",
     "electron/ipc/mcp-ipc.ts",
     "cli/**/*.ts",

@@ -1,5 +1,6 @@
 import { showRuleNotification } from './backend/rule-notifications'
-import { app, BrowserWindow, Notification } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import { showDesktopNotice } from './desktop-notice'
 import { readStoredSettings, readFeedSyncSecret, writeStoredSettings } from './settings-service'
 import { join } from 'node:path'
 import { AUTO_BACKUP_DIR_NAME, createAutoBackupRunner } from './auto-backup-service'
@@ -168,19 +169,13 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
         if (ctx.mainWindow && !ctx.mainWindow.isDestroyed() && !ctx.mainWindow.webContents.isDestroyed()) {
           ctx.mainWindow.webContents.send('alerts:batch', outcome.batch)
         }
-        if (outcome.shouldNotifyDesktop && Notification.isSupported()) {
-          const notice = new Notification({
+        if (outcome.shouldNotifyDesktop) {
+          showDesktopNotice({
             title: outcome.batch.summaryTitle,
             body: outcome.batch.summaryBody,
+            category: 'alert-batch',
+            settings: rawSettings,
           })
-          notice.on('click', () => {
-            if (ctx.mainWindow && !ctx.mainWindow.isDestroyed()) {
-              if (ctx.mainWindow.isMinimized()) ctx.mainWindow.restore()
-              ctx.mainWindow.show()
-              ctx.mainWindow.focus()
-            }
-          })
-          notice.show()
         }
       }
       void runAutomationAfterSync(rawSettings, evalSettings, outcome)
