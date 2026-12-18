@@ -154,6 +154,17 @@ export default function MobileApp() {
       void ws.actions.toggleSourcePack(packId, requiresGlobal),
   }
 
+  if (ws.driverName === 'error') {
+    return (
+      <main className="gn-mobile-shell flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <p role="alert">{ws.t('mobile.storage.openError')}</p>
+        <button type="button" className="min-h-11 px-4 underline" onClick={ws.retryStorage}>
+          {ws.t('mobile.storage.retry')}
+        </button>
+      </main>
+    )
+  }
+
   return (
     <div className="gn-mobile-shell flex flex-col">
       <MobileAppHeader
@@ -179,6 +190,9 @@ export default function MobileApp() {
       />
 
       <main className={cn('gn-mobile-main flex-1 px-4 pt-4', hasAudioBar && 'gn-mobile-main-with-audio')}>
+        {ws.driverName === 'memory' ? (
+          <p role="status" className="mb-3 text-sm">{ws.t('mobile.storage.memoryWarning')}</p>
+        ) : null}
         <MobileAdaptiveShell
           list={<MobileMainRouter {...routerProps} activeRoute={null} />}
           detail={

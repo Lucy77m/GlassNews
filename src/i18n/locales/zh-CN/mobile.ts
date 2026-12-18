@@ -145,6 +145,9 @@ export const mobile = {
 
   'mobile.reader.showTranslatedOnly': '仅看译文',
   'mobile.reader.retry': '重试提取',
+  'mobile.storage.openError': '无法打开本地资料库。应用没有用空资料库替换它，请重试。',
+  'mobile.storage.retry': '重试打开资料库',
+  'mobile.storage.memoryWarning': '当前只有临时存储，关闭应用后改动将丢失。',
   'mobile.reader.offlineMissing': '当前离线且该文章尚未缓存正文。',
   'mobile.reader.translationError': '翻译暂不可用：{error}',
   'mobile.reader.targetLang': '译文语言',

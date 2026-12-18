@@ -10,19 +10,21 @@ export { CapacitorSqliteMobileRepository } from './capacitor-sqlite-driver'
 export { IndexedDbMobileRepository } from './indexeddb-driver'
 
 let singletonRepo: MobileRepository | null = null
+let openingRepo: Promise<MobileRepository> | null = null
 
 export async function createMobileRepository(): Promise<MobileRepository> {
   if (singletonRepo) return singletonRepo
+  openingRepo ??= openMobileRepository().finally(() => { openingRepo = null })
+  return openingRepo
+}
 
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const sqliteRepo = new CapacitorSqliteMobileRepository()
-      await sqliteRepo.init()
-      singletonRepo = sqliteRepo
-      return sqliteRepo
-    } catch {
-      // Fallback to IndexedDB if native SQLite plugin is unavailable
-    }
+async function openMobileRepository(): Promise<MobileRepository> {
+  if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('CapacitorSQLite')) {
+    // An existing native library that fails to open must not look like an empty web library.
+    const sqliteRepo = new CapacitorSqliteMobileRepository()
+    await sqliteRepo.init()
+    singletonRepo = sqliteRepo
+    return sqliteRepo
   }
 
   if (typeof indexedDB !== 'undefined') {
@@ -44,4 +46,5 @@ export async function createMobileRepository(): Promise<MobileRepository> {
 
 export function resetMobileRepositoryForTests(): void {
   singletonRepo = null
+  openingRepo = null
 }

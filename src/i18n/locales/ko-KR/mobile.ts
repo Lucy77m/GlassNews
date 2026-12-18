@@ -145,6 +145,9 @@ export const mobile = {
 
   'mobile.reader.showTranslatedOnly': '번역문만 보기',
   'mobile.reader.retry': '다시 추출',
+  'mobile.storage.openError': '로컬 라이브러리를 열 수 없습니다. 빈 라이브러리로 교체하지 않았습니다. 다시 시도하세요.',
+  'mobile.storage.retry': '라이브러리 다시 열기',
+  'mobile.storage.memoryWarning': '임시 저장소만 사용 중입니다. 앱을 닫으면 변경 사항이 사라집니다.',
   'mobile.reader.offlineMissing': '오프라인 상태이며 캐시된 본문이 없습니다.',
   'mobile.reader.translationError': '번역을 사용할 수 없습니다: {error}',
   'mobile.reader.targetLang': '번역 언어',

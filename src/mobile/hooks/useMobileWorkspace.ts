@@ -64,6 +64,11 @@ export function useMobileWorkspace() {
   const autoRefreshCheckedRef = useRef(false)
 
   const [driverName, setDriverName] = useState('loading')
+  const [storageAttempt, setStorageAttempt] = useState(0)
+  const retryStorage = useCallback(() => {
+    setDriverName('loading')
+    setStorageAttempt((attempt) => attempt + 1)
+  }, [])
   const [settings, setSettings] = useState<MobileSettings>(DEFAULT_MOBILE_SETTINGS)
   const [topics, setTopics] = useState<MobileTopicRow[]>([])
   const [sources, setSources] = useState<MobileSourceRow[]>([])
@@ -224,24 +229,31 @@ export function useMobileWorkspace() {
     let active = true
     void createMobileRepository().then(async (repo) => {
       if (!active) return
+      await loadSnapshot(repo)
+      if (!active) return
       repoRef.current = repo
       setRepoInstance(repo)
       setDriverName(repo.driverName)
-      await loadSnapshot(repo)
       void hideMobileSplashScreen()
 
       if (!autoRefreshCheckedRef.current) {
         autoRefreshCheckedRef.current = true
-        const gate = await shouldAutoRefreshOnLaunch(repo)
-        if (active && gate.shouldRefresh) {
+        const gate = await shouldAutoRefreshOnLaunch(repo).catch(() => null)
+        if (active && gate?.shouldRefresh) {
           void refreshRef.current(true)
         }
       }
+    }).catch(() => {
+      if (!active) return
+      repoRef.current = null
+      setRepoInstance(null)
+      setDriverName('error')
+      void hideMobileSplashScreen()
     })
     return () => {
       active = false
     }
-  }, [loadSnapshot])
+  }, [loadSnapshot, storageAttempt])
 
   useEffect(() => {
     if (!toast) return
@@ -465,6 +477,7 @@ export function useMobileWorkspace() {
   return {
     repo: repoInstance,
     driverName,
+    retryStorage,
     settings,
     topics,
     sources,

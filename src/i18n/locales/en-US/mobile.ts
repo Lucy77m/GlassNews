@@ -145,6 +145,9 @@ export const mobile = {
 
   'mobile.reader.showTranslatedOnly': 'Translated Only',
   'mobile.reader.retry': 'Retry Extraction',
+  'mobile.storage.openError': 'Could not open your local library. It was not replaced with a blank library. Try again.',
+  'mobile.storage.retry': 'Retry Storage',
+  'mobile.storage.memoryWarning': 'Temporary storage only. Changes will be lost when you close the app.',
   'mobile.reader.offlineMissing': 'Offline and this article is not cached yet.',
   'mobile.reader.translationError': 'Translation unavailable: {error}',
   'mobile.reader.targetLang': 'Target Language',

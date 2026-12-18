@@ -145,6 +145,9 @@ export const mobile = {
 
   'mobile.reader.showTranslatedOnly': '訳文のみ',
   'mobile.reader.retry': '再抽出',
+  'mobile.storage.openError': 'ローカルライブラリを開けませんでした。空のライブラリには置き換えていません。もう一度お試しください。',
+  'mobile.storage.retry': 'ライブラリを開き直す',
+  'mobile.storage.memoryWarning': '一時ストレージのみ使用中です。アプリを閉じると変更が失われます。',
   'mobile.reader.offlineMissing': 'オフラインのため未キャッシュ記事を読み込めません。',
   'mobile.reader.translationError': '翻訳を利用できません：{error}',
   'mobile.reader.targetLang': '翻訳先言語',

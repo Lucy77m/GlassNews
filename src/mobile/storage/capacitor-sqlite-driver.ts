@@ -129,8 +129,15 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
       await this.db.open()
     }
 
-    await this.db.execute('PRAGMA journal_mode = WAL;')
-    await this.db.execute('PRAGMA foreign_keys = ON;')
+    // Journal mode cannot change inside a transaction; foreign_keys is a no-op there.
+    await this.db.execute('PRAGMA journal_mode = WAL;', false)
+    await this.db.execute('PRAGMA foreign_keys = ON;', false)
+    const journal = await this.db.query('PRAGMA journal_mode')
+    const foreignKeys = await this.db.query('PRAGMA foreign_keys')
+    if (String(journal.values?.[0]?.journal_mode ?? '').toLowerCase() !== 'wal'
+        || Number(foreignKeys.values?.[0]?.foreign_keys ?? 0) !== 1) {
+      throw new Error('Native database journaling could not be initialized safely.')
+    }
 
     for (const stmt of MOBILE_SCHEMA_V1_STATEMENTS) {
       await this.db.execute(stmt)
