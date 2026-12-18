@@ -157,7 +157,7 @@ pnpm benchmark:r24 通过，包括既有 24 项。下表单位 ms。五次采样
 | `pnpm verify:r24:quality` | PASS 4 项（见下方如实账本） |
 | `pnpm verify:i18n` | PASS，327 个活跃桌面文件 0 硬编码中文 |
 | `pnpm verify:skill-sync` | PASS，**51 Tools / 9 Resources / 7 Prompts** |
-| `pnpm benchmark:r18`…`r24` | PASS：R18–R23 既有 19 项零回归；R24 冷启动 P95 3506ms（预算 4028.2ms）、百万行快照迁移 33.93ms（预算 216.84ms）、健康摘要 51.62ms（预算 151.11ms）、留存预览 2.16ms（预算 6.02ms）；`tests/r24-soak.test.ts` 10 万来源 7 天加速模拟通过 |
+| `pnpm benchmark:r18`…`r24` | PASS：既有 **24 项**预算零回归（R23 的 5 项 + R18–R22 的 19 项，`benchmark:r24` 内联合回归）；R24 新增冷启动 P95 3506ms（预算 4028.2ms）、百万行快照迁移 33.93ms（预算 216.84ms）、健康摘要 51.62ms（预算 151.11ms）、留存预览 2.16ms（预算 6.02ms）；`tests/r24-soak.test.ts` 10 万来源 7 天加速模拟通过 |
 | `pnpm probe:sources --json` | PASS **244/244**（本轮实测，无失败） |
 | `pnpm build` | PASS，首包 `index-*.js` **1,233,974 bytes（≈1.18 MiB ≤1.8 MB）**，未删减 Noto Sans SC 子集 |
 | `pnpm test:e2e` | PASS **13/13**（含新 `r24-stability-and-a11y.spec.ts` 3 项与 `r24-accessibility.spec.ts`） |
