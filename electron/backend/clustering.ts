@@ -18,7 +18,6 @@ import {
   normalizeEnglishToken,
   staticNewsTermWeight,
   clustering, compareLanguages, detectDominantLanguage, extractEntityKeys,
-  extractModels, extractSalientLatinTokens,
   generalizationPenaltyFactor,
   timeSpanDecayFactor,
 } from './clustering-features'
@@ -354,30 +353,26 @@ function contradictsVersion(left: TextFeatures, right: TextFeatures): boolean {
   })
 }
 
-function contradictoryEvents(left: TextFeatures, right: TextFeatures, headingsOnly = false): boolean {
+function contradictoryEvents(left: TextFeatures, right: TextFeatures): boolean {
   if (hasContradictoryEventFrame(left.headline, right.headline)) return true
   if (hasGenderCompetitionMismatch(left, right)) return true
-  // In cross-language comparisons only headlines can hard-veto a domain or actor.
-  // The same-language branch keeps the original full-text behavior.
-  const l = headingsOnly ? left.titleConcepts : left.concepts
-  const r = headingsOnly ? right.titleConcepts : right.concepts
-  const a = [...l.facets].filter((facet) => !GENERIC_FACETS.has(facet))
-  const b = [...r.facets].filter((facet) => !GENERIC_FACETS.has(facet))
+  const a = [...left.concepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
+  const b = [...right.concepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
   const incompatible = [
     ['earnings', 'recall', 'launch', 'layoff', 'acquisition'],
     ['outage', 'launch', 'earnings'],
     ['earthquake', 'flood', 'fire', 'storm'],
   ]
   for (const group of ENTITY_ROLES) {
-    const leftActors = [...l.entities].filter((id) => group.has(id))
-    const rightActors = new Set([...r.entities].filter((id) => group.has(id)))
+    const leftActors = [...left.concepts.entities].filter((id) => group.has(id))
+    const rightActors = new Set([...right.concepts.entities].filter((id) => group.has(id)))
     if (leftActors.length && rightActors.size && !leftActors.some((id) => rightActors.has(id))) return true
   }
   if (a.includes('summit') && b.includes('summit') &&
       a.includes('traffic-advisory') !== b.includes('traffic-advisory')) return true
-  const leftHasGameTitle = GAME_TITLES.some((key) => l.entities.has(key))
-  const rightHasGameTitle = GAME_TITLES.some((key) => r.entities.has(key))
-  if (CONSOLE_ENTITIES.some((key) => l.entities.has(key) && r.entities.has(key)) &&
+  const leftHasGameTitle = GAME_TITLES.some((key) => left.concepts.entities.has(key))
+  const rightHasGameTitle = GAME_TITLES.some((key) => right.concepts.entities.has(key))
+  if (CONSOLE_ENTITIES.some((key) => left.concepts.entities.has(key) && right.concepts.entities.has(key)) &&
     leftHasGameTitle !== rightHasGameTitle) return true
   const bFacetSet = new Set(b)
   if (a.some((facet) => bFacetSet.has(facet))) return false
@@ -393,12 +388,12 @@ function semanticSimilarity(
   weight?: (key: string) => number,
   translated?: (title: string) => string | undefined,
 ): number {
-  if (contradictsVersion(left, right)) return 0
+  if (contradictsVersion(left, right) || contradictoryEvents(left, right)) return 0
   const xl = compareLanguages(
     { title: left.rawTitle, excerpt: left.rawExcerpt },
     { title: right.rawTitle, excerpt: right.rawExcerpt },
   )
-  if (xl === 'conflict' || xl === 'unanchored' || contradictoryEvents(left, right, xl !== null)) return 0
+  if (xl === 'conflict') return 0
   if (left.headline && left.headline === right.headline) return 1
   const titleLex = computeWeightedSimilarity(left.titleWeights, right.titleWeights, weight)
   // 早报/汇总/多事件合集黑洞拦截：禁止靠导语实体顺带吸附单事件或其他早报
@@ -579,10 +574,6 @@ function sourceSignals(text: TextFeatures, translatedTitle?: string, query = fal
     if (lang === 'en' || lang === 'zh') {
       const target = query ? (lang === 'en' ? 'zh' : 'en') : lang
       for (const id of extractEntityKeys(text.rawTitle)) signals.set('xl:' + target + ':' + id, 5)
-      for (const token of extractSalientLatinTokens(text.rawTitle)) {
-        if (token.length >= 4 || /\d/.test(token)) signals.set('xl:' + target + ':lat:' + token, 4)
-      }
-      for (const model of extractModels(text.rawTitle)) signals.set('xl:' + target + ':model:' + model, 7)
     }
   }
   if (text.headline) signals.set(`title:${text.headline}`, 12)
@@ -706,15 +697,12 @@ export class CandidateIndex {
       }
     }
     const ranks = new Map<string, number>()
-    const crossExpansionRanks = new Map<string, number>()
     const specificMatches = new Set<string>()
     for (const [key, value] of sourceSignals(query, this.translate(query.headline), true)) {
       const ids = this.bySignal.get(key)
       if (!ids || (!key.startsWith('title:') && ids.size > Math.max(120, this.entries.size * 0.25))) continue
       const weight = value * Math.log1p((this.entries.size + 1) / (ids.size + 1))
-      // New opposite-language anchors never consume a slot in the original shortlist.
-      const bucket = /^xl:(?:en|zh):(?:lat|model):/.test(key) ? crossExpansionRanks : ranks
-      for (const id of ids) bucket.set(id, (bucket.get(id) ?? 0) + weight)
+      for (const id of ids) ranks.set(id, (ranks.get(id) ?? 0) + weight)
       if ((key.startsWith('model:') || key.startsWith('title:')) && ids.size === 1) {
         for (const id of ids) specificMatches.add(id)
       }
@@ -737,12 +725,7 @@ export class CandidateIndex {
     }
     const specific = pick(specificMatches)
     if (specific && specific.score >= Math.max(0.34, threshold)) return specific
-    const shortlist = [...ranks].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id]) => id)
-    if (!crossExpansionRanks.size) return pick(shortlist)
-    const existing = new Set(shortlist)
-    const cross = [...crossExpansionRanks].filter(([id]) => !existing.has(id))
-      .sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id]) => id)
-    return pick([...shortlist, ...cross])
+    return pick([...ranks].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([id]) => id))
   }
 }
 

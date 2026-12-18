@@ -5,7 +5,7 @@
  * 来源：
  *   1. Wikidata CC0 标签（SPARQL，按 sitelinks 知名度排序）：人物/公司/组织/国家/城市/
  *      软件/大学/体育团队/政府机构/产品；
- *   2. 项目既有双语实体与 R25 通用新闻实体/动作补充（原始标注，未导入样本）。
+ *   2. 项目既有双语实体（electron/backend/clustering-ontology.ts 的 BILINGUAL_ENTITY_GROUPS）。
  * 输出：
  *   - electron/backend/data/bilingual-entities.json（{qid?, type, en:[…], zh:[…]}，
  *     稳定排序可复现，3000–5000 条，≤400 KB）
@@ -136,75 +136,6 @@ function extractProjectEntities() {
     const en = [...m[2].matchAll(/'([^']*)'/g)].map((x) => x[1]).filter(Boolean)
     const zh = [...m[3].matchAll(/'([^']*)'/g)].map((x) => x[1]).filter(Boolean)
     if (en.length && zh.length) groups.push({ qid: null, type: 'project', en, zh })
-  }
-
-  // Original multilingual newsroom aliases, independent of evaluation examples.
-  const supplements = [
-    ['macro', ['united nations', 'united nations organisation', 'un'], ['联合国', '聯合國']],
-    ['macro', ['bank of japan', 'boj'], ['日本银行', '日本央行', '日银']],
-    ['macro', ['bank of england', 'boe'], ['英格兰银行', '英国央行']],
-    ['macro', ['european central bank', 'ecb'], ['欧洲中央银行', '欧洲央行', '欧央行']],
-    ['macro', ['reserve bank of australia', 'rba'], ['澳大利亚储备银行', '澳洲联储', '澳洲央行']],
-    ['macro', ['dow jones industrial average', 'djia', 'dow jones'], ['道琼斯工业平均指数', '道琼斯', '道指']],
-    ['macro', ['nikkei 225', 'nikkei index'], ['日经225指数', '日经指数', '日股指数']],
-    ['macro', ['hang seng index', 'hsi'], ['恒生指数', '恒指']],
-    ['macro', ['us dollar', 'usd'], ['美元', '美金']],
-    ['macro', ['japanese yen', 'jpy'], ['日元', '日圆']],
-    ['macro', ['renminbi', 'cny', 'rmb'], ['人民币']],
-    ['macro', ['euro', 'eur'], ['欧元']],
-    ['macro', ['british pound', 'pound sterling', 'gbp'], ['英镑']],
-    ['macro', ['consumer price index', 'cpi'], ['居民消费价格指数', '消费物价指数', '居民消费物价指数']],
-    ['macro', ['world trade organization', 'wto'], ['世界贸易组织', '世贸组织']],
-    ['organization', ['international energy agency', 'iea'], ['国际能源署']],
-    ['organization', ['world meteorological organization', 'wmo'], ['世界气象组织']],
-    ['organization', ['european space agency', 'esa'], ['欧洲空间局', '欧洲航天局', '欧空局']],
-    ['organization', ['japan aerospace exploration agency', 'jaxa'], ['日本宇宙航空研究开发机构', '日本宇航机构']],
-    ['organization', ['international tennis federation', 'itf'], ['国际网球联合会', '国际网联']],
-    ['organization', ['world athletics'], ['世界田径联合会', '世界田联']],
-    ['macro', ['world health organization', 'who'], ['世界卫生组织', '世卫组织', '世卫']],
-    ['macro', ['united nations educational scientific and cultural organization', 'unesco'], ['联合国教科文组织', '教科文组织']],
-    ['macro', ['un general assembly', 'united nations general assembly', 'general assembly', 'unga'], ['联合国大会', '联大']],
-    ['macro', ['international monetary fund', 'imf'], ['国际货币基金组织', '国际货币基金']],
-    ['macro', ['world bank', 'world bank group'], ['世界银行组织', '世界银行']],
-    ['macro', ['world economic forum', 'wef'], ['世界经济论坛', '达沃斯论坛']],
-    ['macro', ['international olympic committee', 'ioc'], ['国际奥林匹克委员会', '国际奥委会']],
-    ['organization', ['international civil aviation organization', 'icao'], ['国际民用航空组织', '国际民航组织']],
-    ['organization', ['united nations children s fund', 'unicef'], ['联合国儿童基金会', '儿童基金会']],
-    ['organization', ['national aeronautics and space administration', 'nasa'], ['美国国家航空航天局', '美国宇航局', '美国航天局']],
-    ['organization', ['fifa', 'international federation of association football'], ['国际足联', '国际足球联合会']],
-    ['organization', ['hong kong monetary authority', 'hkma'], ['香港金融管理局', '香港金管局']],
-    ['topic', ['black hole', 'black holes'], ['黑洞']],
-    ['topic', ['neutron star', 'neutron stars'], ['中子星']],
-    ['topic', ['dark matter'], ['暗物质']],
-    ['topic', ['dark energy'], ['暗能量']],
-    ['topic', ['magnetic field', 'magnetic fields'], ['磁场']],
-    ['topic', ['star formation', 'stellar birth'], ['恒星形成', '恒星诞生']],
-    ['topic', ['solar flare', 'solar flares'], ['太阳耀斑']],
-    ['topic', ['gravitational waves', 'gravitational wave'], ['引力波']],
-    ['topic', ['exoplanet', 'exoplanets', 'extrasolar planet'], ['系外行星', '太阳系外行星']],
-    ['topic', ['water cycle', 'water resources'], ['水循环', '水资源']],
-    ['topic', ['microplastics', 'microplastic'], ['微塑料']],
-    ['topic', ['supply chain', 'supply chains'], ['供应链']],
-    ['topic', ['consumer credit', 'household credit'], ['消费信贷', '居民信贷']],
-    ['topic', ['credit card', 'credit cards', 'payment cards'], ['信用卡', '支付卡']],
-    ['topic', ['consumer spending', 'retail sales'], ['居民消费', '零售额', '零售销售']],
-    ['topic', ['employment report', 'labor market', 'labour market'], ['就业报告', '劳动力市场']],
-    ['topic', ['renewable energy', 'clean energy'], ['可再生能源', '清洁能源']],
-    ['topic', ['data protection', 'data privacy'], ['数据保护', '数据隐私']],
-    ['topic', ['cybersecurity', 'cyber security'], ['网络安全']],
-    ['topic', ['clinical trials', 'clinical trial'], ['临床试验']],
-    ['topic', ['pandemic agreement', 'pandemic treaty'], ['大流行协定', '大流行协议', '大流行病条约']],
-    ['topic', ['world cup', 'fifa world cup'], ['世界杯', '足球世界杯']],
-    ['topic', ['dementia', 'alzheimer s disease'], ['痴呆症', '失智症', '阿尔茨海默病']],
-  ]
-  for (const [type, en, zh] of supplements) {
-    const existing = groups.find(entry => entry.en.some(alias => en.includes(alias.toLowerCase())))
-    if (existing) {
-      existing.en = [...new Set([...existing.en, ...en])]
-      existing.zh = [...new Set([...existing.zh, ...zh])]
-    } else {
-      groups.push({ qid: null, type, en, zh })
-    }
   }
   return groups
 }
@@ -367,25 +298,6 @@ function buildEventVerbs() {
     ['suspension', ['suspend', 'suspends', 'suspended', 'suspension', 'ban from', 'banned for', 'doping', 'doping ban'], ['禁赛', '停赛', '禁赛', '药检', '兴奋剂', '禁赛期']],
     ['transfer-window', ['transfer window', 'transfer saga', 'transfer news', 'move saga', 'contract extension', 'sign new deal'], ['转会窗', '转会传闻', '续约', '新合同', '转会风波']],
   ]
-
-  families.push(
-    ['meteorology-warning', ['issue a warning', 'issues a warning', 'warning issued', 'warning extended', 'storm warning', 'flood warning'], ['发布预警', '发出预警', '延长预警', '台风预警', '洪水预警']],
-    ['market-regulator-ruling', ['regulator rules', 'regulator orders', 'authority orders'], ['监管部门裁定', '市场监管部门责令', '竞争监管部门命令']],
-    ['export-control-order', ['controls take effect', 'impose export controls', 'imposes export controls', 'tightens export controls'], ['出口管制生效', '实施出口管制', '收紧出口管制']],
-    ['antitrust-clearance', ['antitrust clearance', 'merger clearance', 'competition clearance', 'merger approved'], ['通过反垄断审查', '获得并购许可', '批准合并', '获反垄断批准']],
-    ['trade-implementation', ['takes effect', 'enters into force', 'enter into force', 'comes into effect'], ['正式生效', '开始实施', '正式实施']],
-    ['tournament-title', ['wins the title', 'wins the final', 'clinches the title', 'takes the title'], ['夺冠', '赢得冠军', '问鼎', '获得冠军']],
-    ['discovery-study', ['discover', 'discovers', 'uncover', 'uncovers', 'unveiling', 'reveals', 'study finds', 'research shows', 'scientists find'], ['发现', '揭示', '揭开', '首次观测到', '研究发现']],
-    ['feature-update', ['feature update', 'software update', 'adds new', 'adds support', 'added support', 'new features', 'new updates', 'enables support', 'rolls out updates'], ['功能更新', '功能新增', '新增', '新功能', '加入支持', '新增支持', '上线更新']],
-    ['bond-issuance', ['bond issuance', 'issues bonds', 'issuing bonds', 'sovereign bonds', 'sells bonds'], ['发债', '发行债券', '发行国债', '发行主权债券']],
-    ['sports-result', ['advance to', 'wins match', 'wins final', 'beat on penalties', 'win on penalties', 'knocked out', 'knocks out'], ['晋级', '战胜', '淘汰出局', '点球大战']],
-    ['guideline-publication', ['issues guidance', 'releases guidance', 'new guidance', 'new guidelines', 'first guidelines', 'publishes guidelines', 'publishes guidance', 'issues guidelines', 'launches guidelines'], ['发布新指导', '发布指导', '发布指南', '新版指南', '出台指南', '发布首份指南', '发布首份']],
-    ['rollout-stage', ['rollout', 'rolling out', 'staged launch', 'phased launch', 'phased deployment'], ['分阶段发布', '逐步部署', '推向', '逐步推出', '分批上线', '逐步上线']],
-    ['traffic-restriction', ['traffic advisories', 'traffic restrictions', 'road closures', 'road closed', 'traffic controls'], ['交通管制', '道路管制', '封路', '交通限制']],
-    ['image-release', ['first images', 'first photos', 'first pictures', 'images unveiled'], ['首批图像', '首批照片', '首批影像', '首张照片']],
-    ['rate-policy-end', ['ends negative interest', 'end negative rates', 'ends negative rates', 'ends yield control', 'abandons yield control'], ['结束负利率', '终结负利率', '退出负利率', '取消收益率控制']],
-    ['report-publication', ['report finds', 'report shows', 'releases report', 'report highlights', 'publishes statistics', 'release of data', 'releases data'], ['报告指出', '报告显示', '发布报告', '报告强调', '发布统计数据', '公布数据', '公布统计']],
-  )
   return families.map(([id, en, zh]) => ({
     id,
     en: [...new Set(en)],
