@@ -1,4 +1,4 @@
-name: Android Debug APK (Stage A1)
+name: Android Debug APK (Stage A2)
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   build-android-debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,14 +35,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Typecheck and run Mobile A1 & A2 unit gates
+        run: |
+          pnpm typecheck
+          pnpm verify:mobile:a1
+          pnpm verify:mobile:a2
+
       - name: Build mobile web bundle and sync Capacitor Android
         run: pnpm mobile:sync
 
-      - name: Assemble Android Debug APK
+      - name: Run Android JUnit tests and assemble Debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew testDebugUnitTest assembleDebug
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
