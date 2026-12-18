@@ -942,10 +942,24 @@ export async function runMobileWebdavSync(
   }
   const remotePath = (options.remotePath ?? settings.webdavRemotePath) || '/glassnews-sync'
   const allowLan = options.allowLanSelfHosted ?? settings.webdavAllowLanSelfHosted
-  const passphrase =
-    options.passphrase !== undefined
+  const needPassphrase = (): LocalSyncRunResult => ({
+    ok: false,
+    mode: 'webdav',
+    skippedReason: 'no_passphrase',
+    error: 'Enter the existing sync passphrase to continue protected WebDAV sync.',
+  })
+  let passphrase: string | null
+  try {
+    passphrase = options.passphrase !== undefined
       ? options.passphrase
       : await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY)
+  } catch {
+    // An unavailable vault is not proof that this profile can sync without encryption.
+    return needPassphrase()
+  }
+  if (settings.webdavPassphraseProtected && (!passphrase || passphrase.length < 8)) {
+    return needPassphrase()
+  }
 
   const deviceId = await repo.getOrCreateDeviceId()
   const runId = createRunId()

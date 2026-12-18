@@ -100,6 +100,7 @@ export const mobileA2: Record<keyof typeof zhMobileA2, string> = {
   'mobile.a2.webdav.testFail': '연결 실패: {error}',
   'mobile.a2.webdav.syncOk': '동기화 완료 ({merged}건 병합, 데스크톱 데이터 보존)',
   'mobile.a2.webdav.syncFail': '동기화 실패: {error}',
+  'mobile.a2.webdav.restorePassphrase': '이 동기화는 암호화되어 있습니다. 계속하려면 기존 동기화 암호를 입력하세요.',
   'mobile.a2.webdav.lastRun': '최근 동기화: {status} · {time}',
 
   'mobile.a2.keywords.section': '차단어 및 관심어 Spotlight',

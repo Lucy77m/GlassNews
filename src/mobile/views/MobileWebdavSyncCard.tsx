@@ -76,7 +76,8 @@ export function MobileWebdavSyncCard({
         setHasPassphrase(true)
         setPassphraseInput('')
       }
-      const nextHasPassphrase = passphraseInput.trim() ? true : hasPassphrase
+      // Restoring a secret-free backup does not disable its existing encryption policy.
+      const nextHasPassphrase = settings.webdavPassphraseProtected || Boolean(passphraseInput.trim()) || hasPassphrase
       await onUpdateSettings({
         webdavEnabled: Boolean(url.trim()),
         webdavUrl: url.trim(),
@@ -145,6 +146,8 @@ export function MobileWebdavSyncCard({
       if (res.ok) {
         const mergedCount = res.stats?.mergedEntities ?? 0
         onShowToast(t('mobile.a2.webdav.syncOk', { merged: mergedCount }))
+      } else if (res.skippedReason === 'no_passphrase') {
+        onShowToast(t('mobile.a2.webdav.restorePassphrase'))
       } else {
         onShowToast(t('mobile.a2.webdav.syncFail', { error: res.error ?? '' }))
       }
@@ -177,7 +180,9 @@ export function MobileWebdavSyncCard({
       onShowToast(
         res.ok
           ? t('mobile.a3.settings.webdavConflictSuccess')
-          : t('mobile.a3.settings.webdavConflictFail'),
+          : res.skippedReason === 'no_passphrase'
+            ? t('mobile.a2.webdav.restorePassphrase')
+            : t('mobile.a3.settings.webdavConflictFail'),
       )
     } finally {
       setBusy(false)

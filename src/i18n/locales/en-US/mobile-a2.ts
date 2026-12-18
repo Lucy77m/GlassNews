@@ -100,6 +100,7 @@ export const mobileA2: Record<keyof typeof zhMobileA2, string> = {
   'mobile.a2.webdav.testFail': 'Connection failed: {error}',
   'mobile.a2.webdav.syncOk': 'Sync completed ({merged} merged, desktop data preserved)',
   'mobile.a2.webdav.syncFail': 'Sync failed: {error}',
+  'mobile.a2.webdav.restorePassphrase': 'This sync uses encryption. Enter the existing sync passphrase to continue.',
   'mobile.a2.webdav.lastRun': 'Last sync: {status} · {time}',
 
   'mobile.a2.keywords.section': 'Muted & Spotlight Keywords',

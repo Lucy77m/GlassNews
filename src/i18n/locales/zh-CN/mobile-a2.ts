@@ -106,6 +106,7 @@ export const mobileA2 = {
   'mobile.a2.webdav.testFail': '连接失败：{error}',
   'mobile.a2.webdav.syncOk': '同步完成（合并 {merged} 项，透传保留桌面数据）',
   'mobile.a2.webdav.syncFail': '同步失败：{error}',
+  'mobile.a2.webdav.restorePassphrase': '此同步已开启加密。请填写原同步口令再继续。',
   'mobile.a2.webdav.lastRun': '最近同步：{status} · {time}',
 
   // 设置：关键词去噪与关心词
