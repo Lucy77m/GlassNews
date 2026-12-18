@@ -1,6 +1,6 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R24）
+# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R25）
 
-> 更新日期：2026-12-18（Stage R24 · `v0.1.1` 本地开发态，**暂不发布**）
+> 更新日期：2026-12-18（Stage R25 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
 > 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v23**（旧 v13–v22 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r23`，绝不导出 `reading_history` / `external_comment_cache` / `text_embeddings_cache` / `stability_events` / `health_snapshots` 等隐私与诊断缓存），`src/mobile/` 与 `src/components/liquid-glass/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
 
@@ -171,7 +171,7 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 - **R24 稳态、跨语、无障碍与实窗**：`pnpm benchmark:r24` 4 项通过且既有 24 项零回归（冷启动 P95 3506ms、百万行快照迁移 33.93ms、健康摘要 51.62ms、留存预览 2.16ms）；`tests/r24-soak.test.ts` 10 万来源 7 天加速模拟通过；`pnpm probe:sources --json` 244/244；`verify:i18n` 0 漏译（327 文件）；`verify:r7` 8/8、`verify:r9` 8/8、`verify:r10` 14/14 通过；`verify:desktop` 在沙箱内因外部 GitHub 实时接口波动 4 次失败（非 R24 回归），记 `NOT_RUN` 待用户本机复跑；视觉矩阵 40/40（hosts=4、溢出 0、静止/移鼠 WebGL2 绘制 0）；无障碍 13 组合 critical/serious 0；跨语审计冻结整体 P0.8883/R0.7952 不低于基线、en-zh R1.0000（+0.80），holdout P0.9000<0.95 与原 97%/90% 未达记 `WARN_NOT_MET`；真实设备睡眠/物理断网/磁盘写满/两小时真实长跑及 R17 真人任务、外部 Embedding 真 API、Linux/macOS 实机与签名记 `NOT_RUN`。
 - **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址；任何零 Key 精读/听读/本地证据副驾驶/覆盖盲点/网页监测/零 Key 搜索源/回顶/键盘速览/源包目录/外部评论必须填写付费 Key 才可用；`tts-api-key:*` 或 `search-api-key:*` 出现在 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出中；网页监测执行目标网页脚本、读取原貌网页 Cookie、绕过 SSRF/大小/超时护栏或伪造来源发布时间；外部评论读取 `persist:reader-web` Cookie、绕过登录墙、后台静默拉取、跳过逐跳 SSRF 校验或使用 `dangerouslySetInnerHTML` 渲染；备份 v4 导出 `external_comment_cache`；备份 v4 导出 `stability_events` / `health_snapshots` / `text_embeddings_cache` / `reading_history`；崩溃自愈或完整性恢复静默覆盖用户数据库；安全模式删除用户数据；跨语词典运行时联网或外发标题；以合成样本或从冻结集拷贝伪造 R24 跨语数据集；放宽冻结 600 对 97%/90% 阈值或拿冻结集调参。
 
-## R24 开发态补充（以此节为准，SQLite v23，Backup v4）
+## R24 延续约束（SQLite v23，Backup v4）
 
 1. **自愈不静默改数据**：任何从快照/备份恢复必须经用户确认并先留当前库副本；安全模式只关停功能、不删任何数据。
 2. **稳定性数据隔离**：`stability_events` / `health_snapshots` 不进 Backup v4、不进 MCP 输出；诊断包经硬脱敏，不含路径、Token、Cookie。
@@ -179,3 +179,10 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 4. **a11y 与光学护栏**：检查器零新增依赖；`liquid-glass/` 零改动；`[data-glass-host] ≤ 8`、静止/移鼠 WebGL2 绘制 = 0；新样式全入 `@layer gn-components`；不引入纯黑/霓虹/发光边框。
 5. **429 不换通路**：沿用 R14；退避只影响频率，不改路由、不改用户已保存代理模式。
 6. **门面行数与零发布**：`main.ts ≤350`；零 push/tag/Release；`plans/` 顶层 2 份；`src/mobile/` 零改动；MCP 保持 **51 Tools / 9 Resources / 7 Prompts**（本阶段不新增 MCP 工具，避免 skill-sync 抖动）。
+
+## Stage R25 验收底线
+
+- 桌面身份由三形态真实 HWND 证据确认，未授权或非本项目快捷方式一律保留；四处系统通知归一，满 3000ms 关闭，免打扰/静音与四语溢出提示一致。安装形态契约与用户目视不得混作已测。
+- 重启和损坏库恢复先保留证据；磁盘故障须能解除、无托盘可二次置前。自动演练在隔离数据目录运行，不要求提权；物理睡眠/断网/两小时长跑必须另记录。
+- R25 双语留出审计不得用来调参；每区至少 150 对，数据、事件和指纹无泄漏，R24 与冻结 600 对不动。P ≥0.95 / R ≥0.40 分开报告。
+- 保持 SQLite v23、备份 v4、MCP 51/9/7；Electron 仅升级 45.8.x；只在 release/r25 隔离打包，不影响 R16–R24。各项证据和硬停条件见[阶段验收](../docs/design/r25/acceptance.md)和[实施计划](../docs/design/r25/implementation-plan.md)。

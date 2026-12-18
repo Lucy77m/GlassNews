@@ -1,4 +1,4 @@
-# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R24 现行基线）
+# GlassNews — Agent Instructions（v0.1.1 开发版 · Stage R25 现行基线）
 
 ## 1. 冷启动最小读入
 
@@ -102,7 +102,7 @@
 
 阶段完成或方案被替换时，先刷新 `plans/CURRENT.md` 与相关文档，必要时运行工作台归档脚本；`plans/archive/` 只保留 `.gitkeep` 与 `HISTORY_R0_R11.md`，不要重新堆积碎片 `CURRENT_*.md`。历史归档仅作回溯，不覆盖现行规范。
 
-## R24 开发态补充（以此节为准，SQLite v23，Backup v4）
+## R24 延续约束（SQLite v23，Backup v4）
 
 1. **自愈不静默改数据**：任何从快照/备份恢复必须经用户确认并先留当前库副本；安全模式只关停功能、不删任何数据。
 2. **稳定性数据隔离**：`stability_events` / `health_snapshots` 不进 Backup v4、不进 MCP 输出；诊断包经硬脱敏，不含路径、Token、Cookie。
@@ -110,3 +110,11 @@
 4. **a11y 与光学护栏**：检查器零新增依赖；`liquid-glass/` 零改动；`[data-glass-host] ≤ 8`、静止/移鼠 WebGL2 绘制 = 0；新样式全入 `@layer gn-components`；不引入纯黑/霓虹/发光边框。
 5. **429 不换通路**：沿用 R14；退避只影响频率，不改路由、不改用户已保存代理模式。
 6. **门面行数与零发布**：`main.ts ≤350`；零 push/tag/Release；`plans/` 顶层 2 份；`src/mobile/` 零改动；MCP 保持 **51 Tools / 9 Resources / 7 Prompts**（本阶段不新增 MCP 工具，避免 skill-sync 抖动）。
+
+## R25 开发态补充（Windows 桌面精修，严格零发布）
+
+1. 开工读[锁定计划](docs/design/r25/implementation-plan.md)，按 [D1–D13 与波次](docs/design/r25/spec-handoff.md)执行。先记账后改代码；只在本地 main 分波提交。
+2. R14–R23 归档和 COVERAGE 对应既有行逐字保持不变，守恒门禁以基线 51229c8 校验；R24 的自愈、备份、光学、离线跨语与数据边界继续适用。
+3. Windows 快捷方式只操作确属本应用的目标，自动测试隔离；所有实窗验证串行。故障演练不改真实用户库，不用物理满盘或系统断网冒充受控注入。
+4. R25 只用开发集调参，保留冻结集、R24 数据和测试断言；独立留出集先冻结、后一次审计。结果据实记 PASS / WARN_NOT_MET / NOT_RUN。物理动作未经实测不记通过。
+5. 保留 SQLite v23、Backup v4、MCP 51/9/7；主入口不超过 350 行。签名、发布、改远端、改设置结构和新增 MCP 工具均不在本轮范围。
