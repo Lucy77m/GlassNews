@@ -6,7 +6,7 @@ interface SpotlightTextProps {
 }
 
 /**
- * Pure React text-splitting spotlight highlighter (zero dangerouslySetInnerHTML).
+ * Pure React text-splitting spotlight highlighter (zero raw HTML injection).
  */
 export function SpotlightText({ text, keywords }: SpotlightTextProps) {
   if (!text) return null

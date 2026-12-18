@@ -19,9 +19,11 @@ interface MobileHotFrontPageProps {
   onRunOfflinePack?: () => void
 }
 
+const EMPTY_SPOTLIGHT_KEYWORDS: readonly string[] = []
+
 export function MobileHotFrontPage({
   stories,
-  spotlightKeywords = [],
+  spotlightKeywords = EMPTY_SPOTLIGHT_KEYWORDS,
   offlinePackProgress = null,
   t,
   onOpenTopic,

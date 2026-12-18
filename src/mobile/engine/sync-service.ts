@@ -687,9 +687,7 @@ export async function markSourcesReadBatch(
   const uniqueKeys = Array.from(new Set(itemKeys.map((k) => k.trim()).filter(Boolean)))
   if (uniqueKeys.length === 0) return 0
   await repo.markReadBatch(uniqueKeys.map((item_key) => ({ item_key, read_at: readAt })))
-  for (const key of uniqueKeys) {
-    await repo.clearTombstone('read_state', key)
-  }
+  await Promise.all(uniqueKeys.map((key) => repo.clearTombstone('read_state', key)))
   return uniqueKeys.length
 }
 

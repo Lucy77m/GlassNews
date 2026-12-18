@@ -186,7 +186,9 @@ export function useMobileWorkspace() {
   )
 
   const refreshRef = useRef(handleRefresh)
-  refreshRef.current = handleRefresh
+  useEffect(() => {
+    refreshRef.current = handleRefresh
+  }, [handleRefresh])
 
   useEffect(() => {
     let active = true

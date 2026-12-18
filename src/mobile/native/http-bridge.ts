@@ -366,6 +366,10 @@ export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOption
   return async (input, init) => {
     const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
     const safeUrl = assertSafeSelfHostedUrl(rawUrl, { allowLan })
+    const normalizedHost = safeUrl.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+    if (normalizedHost === '127.0.0.1' || normalizedHost === 'localhost' || normalizedHost === '::1') {
+      throw new Error('Mobile WebDAV rejects loopback addresses; use a public or opted-in LAN https:// endpoint')
+    }
     const method = (init?.method ?? 'GET').toUpperCase()
     const headers = normalizeHeaders(init?.headers)
     const body = typeof init?.body === 'string' ? init.body : undefined

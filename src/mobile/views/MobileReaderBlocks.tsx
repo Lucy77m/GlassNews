@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Copy, Highlighter, Image as ImageIcon, Trash2, Volume2, X } from 'lucide-react'
 import type { ArticleBlock } from '@/contracts/backend'
 import { assertSafePublicUrl, sha256Hex } from '@/core'
@@ -76,20 +76,13 @@ function SafeReaderImage({
   onOpenLightbox: (src: string, alt: string) => void
 }) {
   const [resolvedSrc, setResolvedSrc] = useState<string>(src)
-  const [fallbackTried, setFallbackTried] = useState(false)
+  const fallbackTriedRef = useRef(false)
   const [hidden, setHidden] = useState(false)
-  const [loadedByTap, setLoadedByTap] = useState(!deferLoad)
-
-  useEffect(() => {
-    setResolvedSrc(src)
-    setFallbackTried(false)
-    setHidden(false)
-    setLoadedByTap(!deferLoad)
-  }, [src, deferLoad])
+  const [loadedByTap, setLoadedByTap] = useState(false)
 
   if (hidden) return null
 
-  if (!loadedByTap) {
+  if (deferLoad && !loadedByTap) {
     return (
       <button
         type="button"
@@ -104,11 +97,11 @@ function SafeReaderImage({
   }
 
   const handleImageError = () => {
-    if (fallbackTried) {
+    if (fallbackTriedRef.current) {
       setHidden(true)
       return
     }
-    setFallbackTried(true)
+    fallbackTriedRef.current = true
     void fetchSafeMobileImage(src).then((dataUrl) => {
       if (dataUrl) {
         setResolvedSrc(dataUrl)
@@ -185,6 +178,7 @@ function ReaderBlockItem({
     }
     return (
       <SafeReaderImage
+        key={`${safeHttpsSrc}-${deferImages ? '1' : '0'}`}
         src={safeHttpsSrc}
         alt={block.alt ?? ''}
         deferLoad={deferImages}
@@ -429,10 +423,9 @@ export function MobileReaderBlocks({
       </div>
 
       {lightbox ? (
-        <div
-          className="gn-mobile-lightbox"
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          open
+          className="gn-mobile-lightbox m-0 h-screen w-screen max-h-none max-w-none border-0"
           aria-label={lightbox.alt || t('mobile.reader.title')}
           data-testid="reader-image-lightbox"
         >
@@ -451,7 +444,7 @@ export function MobileReaderBlocks({
             referrerPolicy="no-referrer"
             className="max-h-[85vh] max-w-full rounded-lg object-contain"
           />
-        </div>
+        </dialog>
       ) : null}
     </>
   )

@@ -518,9 +518,7 @@ export async function importMobileBackupV4(
       // Skip unsafe feed URLs
     }
   }
-  for (const row of feedsToUpsert) {
-    await repo.upsertFeed(row)
-  }
+  await Promise.all(feedsToUpsert.map((row) => repo.upsertFeed(row)))
   const importedFeeds = feedsToUpsert.length
 
   // 3. Bookmarks (supports mobile data.bookmarks & desktop data.workspace.savedArticles)
@@ -573,9 +571,7 @@ export async function importMobileBackupV4(
     }
   }
   const bookmarksToUpsert = Array.from(bookmarksByNormUrl.values())
-  for (const row of bookmarksToUpsert) {
-    await repo.upsertBookmark(row)
-  }
+  await Promise.all(bookmarksToUpsert.map((row) => repo.upsertBookmark(row)))
   const importedBookmarks = bookmarksToUpsert.length
 
   // 4. Trackings (supports mobile array & desktop data.workspace.trackings record)
@@ -645,9 +641,7 @@ export async function importMobileBackupV4(
   }
 
   const trackingsToUpsert = Array.from(trackingsById.values())
-  for (const row of trackingsToUpsert) {
-    await repo.upsertTopicTracking(row)
-  }
+  await Promise.all(trackingsToUpsert.map((row) => repo.upsertTopicTracking(row)))
   const importedTrackings = trackingsToUpsert.length
 
   // 5. Read items
@@ -669,14 +663,12 @@ export async function importMobileBackupV4(
       readsToMark.push({ key, at: typeof r.read_at === 'string' ? r.read_at : nowIso })
     }
   }
-  for (const r of readsToMark) {
-    await repo.markRead(r.key, r.at)
-  }
+  await Promise.all(readsToMark.map((r) => repo.markRead(r.key, r.at)))
   const importedReadItems = readsToMark.length
 
   // 6. Stage A2: Highlights
   const rawHighlights = Array.isArray(data.highlights) ? data.highlights : []
-  let importedHighlights = 0
+  const highlightsToUpsert: Parameters<MobileRepository['upsertHighlight']>[0][] = []
   for (const item of rawHighlights) {
     const h = asRecord(item)
     if (!h) continue
@@ -699,7 +691,7 @@ export async function importMobileBackupV4(
       const norm = normalizeArticleUrl(safe.toString())
       const colorRaw = String(h.color ?? 'amber')
       const color: MobileHighlightColor = colorRaw === 'sage' || colorRaw === 'rose' ? colorRaw : 'amber'
-      await repo.upsertHighlight({
+      highlightsToUpsert.push({
         id,
         article_url: safe.toString(),
         normalized_url: norm,
@@ -717,15 +709,16 @@ export async function importMobileBackupV4(
         created_at: String(h.created_at ?? h.createdAt ?? nowIso),
         updated_at: String(h.updated_at ?? h.updatedAt ?? nowIso),
       })
-      importedHighlights += 1
     } catch {
       // Skip unsafe highlight URL
     }
   }
+  await Promise.all(highlightsToUpsert.map((row) => repo.upsertHighlight(row)))
+  const importedHighlights = highlightsToUpsert.length
 
   // 7. Stage A2: Audio playback states
   const rawAudioStates = Array.isArray(data.audioStates) ? data.audioStates : []
-  let importedAudioStates = 0
+  const audioStatesToUpsert: Parameters<MobileRepository['upsertAudioState']>[0][] = []
   for (const item of rawAudioStates) {
     const a = asRecord(item)
     if (!a) continue
@@ -739,7 +732,7 @@ export async function importMobileBackupV4(
     try {
       const safe = assertSafePublicUrl(audioUrl)
       const kind: MobileAudioKind = a.kind === 'podcast' ? 'podcast' : 'article'
-      await repo.upsertAudioState({
+      audioStatesToUpsert.push({
         audio_url: safe.toString(),
         kind,
         title: String(a.title ?? ''),
@@ -748,15 +741,16 @@ export async function importMobileBackupV4(
         rate: Math.min(2.0, Math.max(0.8, Number(a.rate ?? 1) || 1)),
         updated_at: String(a.updated_at ?? a.updatedAt ?? nowIso),
       })
-      importedAudioStates += 1
     } catch {
       // Skip unsafe audio URL
     }
   }
+  await Promise.all(audioStatesToUpsert.map((row) => repo.upsertAudioState(row)))
+  const importedAudioStates = audioStatesToUpsert.length
 
   // 8. Stage A2: Feed groups & members
   const rawFeedGroups = Array.isArray(data.feedGroups) ? data.feedGroups : []
-  let importedFeedGroups = 0
+  const feedGroupsToUpsert: Parameters<MobileRepository['upsertFeedGroup']>[0][] = []
   for (const item of rawFeedGroups) {
     const g = asRecord(item)
     if (!g) continue
@@ -764,7 +758,7 @@ export async function importMobileBackupV4(
     const name = typeof g.name === 'string' ? g.name.trim() : ''
     if (!id || !name) continue
     const source = g.source === 'opml' || g.source === 'sync' ? g.source : 'manual'
-    await repo.upsertFeedGroup({
+    feedGroupsToUpsert.push({
       id,
       name,
       parent_id: typeof g.parent_id === 'string' ? g.parent_id : typeof g.parentId === 'string' ? g.parentId : null,
@@ -773,10 +767,12 @@ export async function importMobileBackupV4(
       created_at: String(g.created_at ?? g.createdAt ?? nowIso),
       updated_at: String(g.updated_at ?? g.updatedAt ?? nowIso),
     })
-    importedFeedGroups += 1
   }
+  await Promise.all(feedGroupsToUpsert.map((row) => repo.upsertFeedGroup(row)))
+  const importedFeedGroups = feedGroupsToUpsert.length
 
   const rawFeedGroupMembers = Array.isArray(data.feedGroupMembers) ? data.feedGroupMembers : []
+  const membersToUpsert: Parameters<MobileRepository['upsertFeedGroupMember']>[0][] = []
   for (const item of rawFeedGroupMembers) {
     const m = asRecord(item)
     if (!m) continue
@@ -785,7 +781,7 @@ export async function importMobileBackupV4(
     if (!groupId || !feedUrl) continue
     try {
       const safe = assertSafePublicUrl(feedUrl)
-      await repo.upsertFeedGroupMember({
+      membersToUpsert.push({
         group_id: groupId,
         feed_url: safe.toString(),
         feed_title: String(m.feed_title ?? m.feedTitle ?? ''),
@@ -795,6 +791,7 @@ export async function importMobileBackupV4(
       // Skip unsafe member URL
     }
   }
+  await Promise.all(membersToUpsert.map((row) => repo.upsertFeedGroupMember(row)))
 
   return {
     ok: true,

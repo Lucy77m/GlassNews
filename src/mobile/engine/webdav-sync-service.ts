@@ -286,213 +286,217 @@ export async function applyMobileSyncEnvelope(
   nowIso: string = new Date().toISOString(),
 ): Promise<void> {
   // 1. Apply tombstones first
-  for (const raw of envelope.tombstones ?? []) {
-    const t = normalizeSyncTombstone(raw)
-    if (!t) continue
-    await repo.recordTombstone({
-      entity_kind: t.kind,
-      entity_id: t.id,
-      deleted_at: t.deletedAt,
-      device_id: t.deviceId,
-    })
-    if (DESKTOP_PASSTHROUGH_KINDS.has(t.kind)) {
-      await repo.deleteSyncPassthroughEntity(t.kind, t.id)
-      continue
-    }
-    switch (t.kind) {
-      case 'bookmark':
-        await repo.deleteBookmark(t.id)
-        break
-      case 'tracking':
-        await repo.deleteTopicTracking(t.id)
-        break
-      case 'highlight':
-        await repo.deleteHighlight(t.id)
-        break
-      case 'read_state':
-        await repo.unmarkRead(t.id)
-        break
-      case 'audio_state':
-        await repo.deleteAudioState(t.id)
-        break
-      case 'feed_group':
-        await repo.deleteFeedGroup(t.id)
-        break
-      case 'feed_group_member': {
-        const sep = t.id.indexOf('|')
-        if (sep > 0) {
-          await repo.deleteFeedGroupMember(t.id.slice(0, sep), t.id.slice(sep + 1))
-        }
-        break
+  await Promise.all(
+    (envelope.tombstones ?? []).map(async (raw) => {
+      const t = normalizeSyncTombstone(raw)
+      if (!t) return
+      await repo.recordTombstone({
+        entity_kind: t.kind,
+        entity_id: t.id,
+        deleted_at: t.deletedAt,
+        device_id: t.deviceId,
+      })
+      if (DESKTOP_PASSTHROUGH_KINDS.has(t.kind)) {
+        await repo.deleteSyncPassthroughEntity(t.kind, t.id)
+        return
       }
-      default:
-        break
-    }
-  }
+      switch (t.kind) {
+        case 'bookmark':
+          await repo.deleteBookmark(t.id)
+          break
+        case 'tracking':
+          await repo.deleteTopicTracking(t.id)
+          break
+        case 'highlight':
+          await repo.deleteHighlight(t.id)
+          break
+        case 'read_state':
+          await repo.unmarkRead(t.id)
+          break
+        case 'audio_state':
+          await repo.deleteAudioState(t.id)
+          break
+        case 'feed_group':
+          await repo.deleteFeedGroup(t.id)
+          break
+        case 'feed_group_member': {
+          const sep = t.id.indexOf('|')
+          if (sep > 0) {
+            await repo.deleteFeedGroupMember(t.id.slice(0, sep), t.id.slice(sep + 1))
+          }
+          break
+        }
+        default:
+          break
+      }
+    }),
+  )
 
   // 2. Apply surviving entities
   const existingTrackings = new Map((await repo.listTopicTrackings()).map((t) => [t.topic_id, t]))
 
-  for (const raw of envelope.entities ?? []) {
-    const e = normalizeSyncEntity(raw)
-    if (!e) continue
-    const p = e.payload ?? {}
+  await Promise.all(
+    (envelope.entities ?? []).map(async (raw) => {
+      const e = normalizeSyncEntity(raw)
+      if (!e) return
+      const p = e.payload ?? {}
 
-    if (DESKTOP_PASSTHROUGH_KINDS.has(e.kind)) {
-      await repo.upsertSyncPassthroughEntity({
-        entity_kind: e.kind,
-        entity_id: e.id,
-        updated_at: e.updatedAt || nowIso,
-        device_id: e.deviceId || 'remote',
-        payload_json: JSON.stringify(p),
-      })
-      continue
-    }
+      if (DESKTOP_PASSTHROUGH_KINDS.has(e.kind)) {
+        await repo.upsertSyncPassthroughEntity({
+          entity_kind: e.kind,
+          entity_id: e.id,
+          updated_at: e.updatedAt || nowIso,
+          device_id: e.deviceId || 'remote',
+          payload_json: JSON.stringify(p),
+        })
+        return
+      }
 
-    switch (e.kind) {
-      case 'bookmark': {
-        const url = String(p.url ?? '').trim()
-        if (!url) break
-        const normalized = typeof p.normalizedUrl === 'string' && p.normalizedUrl ? p.normalizedUrl : safeNormUrl(url)
-        await repo.upsertBookmark({
-          item_key: e.id,
-          url,
-          normalized_url: normalized,
-          title: String(p.title ?? url),
-          platform: String(p.platform ?? 'rss') || 'rss',
-          topic_id: typeof p.clusterId === 'string' && p.clusterId ? p.clusterId : null,
-          excerpt: String(p.excerpt ?? ''),
-          created_at: typeof p.savedAt === 'string' && p.savedAt ? p.savedAt : e.updatedAt || nowIso,
-          updated_at: e.updatedAt || nowIso,
-        })
-        break
-      }
-      case 'tracking': {
-        const rawStatus = String(p.status ?? 'watching')
-        if (rawStatus === 'untracked') break
-        const topicId = String(p.topicId ?? e.id)
-        const prev = existingTrackings.get(topicId)
-        const headline =
-          (typeof p.headline === 'string' && p.headline.trim()) || prev?.headline || topicId
-        const status =
-          rawStatus === 'archived' || rawStatus === 'resolved' || rawStatus === 'closed' || rawStatus === 'paused'
-            ? 'archived'
-            : 'tracking'
-        await repo.upsertTopicTracking({
-          topic_id: topicId,
-          headline,
-          status,
-          pinned: p.pinned === true || p.pinned === 1 ? 1 : 0,
-          updated_at: e.updatedAt || nowIso,
-        })
-        break
-      }
-      case 'highlight': {
-        const quoteText = String(p.quoteText ?? '').trim()
-        const articleUrl = String(p.articleUrl ?? '').trim()
-        if (!quoteText || !articleUrl) break
-        const colorRaw = String(p.color ?? 'amber')
-        const color: MobileHighlightColor =
-          colorRaw === 'sage' || colorRaw === 'rose' ? colorRaw : 'amber'
-        await repo.upsertHighlight({
-          id: e.id,
-          article_url: articleUrl,
-          normalized_url:
-            typeof p.normalizedUrl === 'string' && p.normalizedUrl ? p.normalizedUrl : safeNormUrl(articleUrl),
-          article_title: String(p.articleTitle ?? articleUrl),
-          platform: String(p.platform ?? 'rss'),
-          source_label: typeof p.sourceLabel === 'string' ? p.sourceLabel : null,
-          block_index: Number(p.blockIndex ?? 0) || 0,
-          start_offset: Number(p.startOffset ?? 0) || 0,
-          end_offset: Number(p.endOffset ?? quoteText.length) || 0,
-          quote_text: quoteText,
-          prefix_text: String(p.prefixText ?? ''),
-          suffix_text: String(p.suffixText ?? ''),
-          color,
-          note: String(p.note ?? ''),
-          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
-          updated_at: e.updatedAt || nowIso,
-        })
-        break
-      }
-      case 'read_state': {
-        await repo.markRead(e.id, e.updatedAt || nowIso)
-        break
-      }
-      case 'audio_state': {
-        const kind: MobileAudioKind = p.kind === 'podcast' ? 'podcast' : 'article'
-        await repo.upsertAudioState({
-          audio_url: e.id,
-          kind,
-          title: typeof p.title === 'string' ? p.title : '',
-          position_sec: Math.max(0, Number(p.positionSec ?? 0) || 0),
-          duration_sec: Math.max(0, Number(p.durationSec ?? 0) || 0),
-          rate: Math.min(2.0, Math.max(0.8, Number(p.rate ?? 1) || 1)),
-          updated_at: e.updatedAt || nowIso,
-        })
-        break
-      }
-      case 'feed_group': {
-        const name = String(p.name ?? '').trim()
-        if (!name) break
-        const source = p.source === 'opml' || p.source === 'sync' ? p.source : 'manual'
-        await repo.upsertFeedGroup({
-          id: e.id,
-          name,
-          parent_id: typeof p.parentId === 'string' ? p.parentId : null,
-          sort_order: Number(p.sortOrder ?? 0) || 0,
-          source,
-          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
-          updated_at: e.updatedAt || nowIso,
-        })
-        break
-      }
-      case 'feed_group_member': {
-        const groupId = String(p.groupId ?? '').trim()
-        const feedUrl = String(p.feedUrl ?? '').trim()
-        if (!groupId || !feedUrl) break
-        await repo.upsertFeedGroupMember({
-          group_id: groupId,
-          feed_url: feedUrl,
-          feed_title: String(p.feedTitle ?? ''),
-          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
-        })
-        break
-      }
-      case 'settings_subset': {
-        const patch: Partial<MobileSettings> = {}
-        if (typeof p.paperTheme === 'string') patch.paperTheme = resolvePaperThemeId(p.paperTheme)
-        if (typeof p.locale === 'string' && isUiLocale(p.locale)) patch.locale = p.locale
-        if (typeof p.fontScale === 'number' && p.fontScale >= 0.85 && p.fontScale <= 1.45) {
-          patch.fontScale = p.fontScale
+      switch (e.kind) {
+        case 'bookmark': {
+          const url = String(p.url ?? '').trim()
+          if (!url) break
+          const normalized = typeof p.normalizedUrl === 'string' && p.normalizedUrl ? p.normalizedUrl : safeNormUrl(url)
+          await repo.upsertBookmark({
+            item_key: e.id,
+            url,
+            normalized_url: normalized,
+            title: String(p.title ?? url),
+            platform: String(p.platform ?? 'rss') || 'rss',
+            topic_id: typeof p.clusterId === 'string' && p.clusterId ? p.clusterId : null,
+            excerpt: String(p.excerpt ?? ''),
+            created_at: typeof p.savedAt === 'string' && p.savedAt ? p.savedAt : e.updatedAt || nowIso,
+            updated_at: e.updatedAt || nowIso,
+          })
+          break
         }
-        if (p.retentionDays === 7 || p.retentionDays === 14 || p.retentionDays === 30) {
-          patch.retentionDays = p.retentionDays
+        case 'tracking': {
+          const rawStatus = String(p.status ?? 'watching')
+          if (rawStatus === 'untracked') break
+          const topicId = String(p.topicId ?? e.id)
+          const prev = existingTrackings.get(topicId)
+          const headline =
+            (typeof p.headline === 'string' && p.headline.trim()) || prev?.headline || topicId
+          const status =
+            rawStatus === 'archived' || rawStatus === 'resolved' || rawStatus === 'closed' || rawStatus === 'paused'
+              ? 'archived'
+              : 'tracking'
+          await repo.upsertTopicTracking({
+            topic_id: topicId,
+            headline,
+            status,
+            pinned: p.pinned === true || p.pinned === 1 ? 1 : 0,
+            updated_at: e.updatedAt || nowIso,
+          })
+          break
         }
-        if (typeof p.defaultTranslationTarget === 'string' && isTranslationTargetLang(p.defaultTranslationTarget)) {
-          patch.defaultTranslationTarget = p.defaultTranslationTarget
+        case 'highlight': {
+          const quoteText = String(p.quoteText ?? '').trim()
+          const articleUrl = String(p.articleUrl ?? '').trim()
+          if (!quoteText || !articleUrl) break
+          const colorRaw = String(p.color ?? 'amber')
+          const color: MobileHighlightColor =
+            colorRaw === 'sage' || colorRaw === 'rose' ? colorRaw : 'amber'
+          await repo.upsertHighlight({
+            id: e.id,
+            article_url: articleUrl,
+            normalized_url:
+              typeof p.normalizedUrl === 'string' && p.normalizedUrl ? p.normalizedUrl : safeNormUrl(articleUrl),
+            article_title: String(p.articleTitle ?? articleUrl),
+            platform: String(p.platform ?? 'rss'),
+            source_label: typeof p.sourceLabel === 'string' ? p.sourceLabel : null,
+            block_index: Number(p.blockIndex ?? 0) || 0,
+            start_offset: Number(p.startOffset ?? 0) || 0,
+            end_offset: Number(p.endOffset ?? quoteText.length) || 0,
+            quote_text: quoteText,
+            prefix_text: String(p.prefixText ?? ''),
+            suffix_text: String(p.suffixText ?? ''),
+            color,
+            note: String(p.note ?? ''),
+            created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+            updated_at: e.updatedAt || nowIso,
+          })
+          break
         }
-        if (Array.isArray(p.mutedKeywords)) {
-          patch.mutedKeywords = p.mutedKeywords.filter((v): v is string => typeof v === 'string')
+        case 'read_state': {
+          await repo.markRead(e.id, e.updatedAt || nowIso)
+          break
         }
-        if (Array.isArray(p.spotlightKeywords)) {
-          patch.spotlightKeywords = p.spotlightKeywords.filter((v): v is string => typeof v === 'string')
+        case 'audio_state': {
+          const kind: MobileAudioKind = p.kind === 'podcast' ? 'podcast' : 'article'
+          await repo.upsertAudioState({
+            audio_url: e.id,
+            kind,
+            title: typeof p.title === 'string' ? p.title : '',
+            position_sec: Math.max(0, Number(p.positionSec ?? 0) || 0),
+            duration_sec: Math.max(0, Number(p.durationSec ?? 0) || 0),
+            rate: Math.min(2.0, Math.max(0.8, Number(p.rate ?? 1) || 1)),
+            updated_at: e.updatedAt || nowIso,
+          })
+          break
         }
-        if (typeof p.ttsRate === 'number' && p.ttsRate >= 0.8 && p.ttsRate <= 2.0) {
-          patch.ttsRate = p.ttsRate
+        case 'feed_group': {
+          const name = String(p.name ?? '').trim()
+          if (!name) break
+          const source = p.source === 'opml' || p.source === 'sync' ? p.source : 'manual'
+          await repo.upsertFeedGroup({
+            id: e.id,
+            name,
+            parent_id: typeof p.parentId === 'string' ? p.parentId : null,
+            sort_order: Number(p.sortOrder ?? 0) || 0,
+            source,
+            created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+            updated_at: e.updatedAt || nowIso,
+          })
+          break
         }
-        if (typeof p.podcastRate === 'number' && p.podcastRate >= 0.8 && p.podcastRate <= 2.0) {
-          patch.podcastRate = p.podcastRate
+        case 'feed_group_member': {
+          const groupId = String(p.groupId ?? '').trim()
+          const feedUrl = String(p.feedUrl ?? '').trim()
+          if (!groupId || !feedUrl) break
+          await repo.upsertFeedGroupMember({
+            group_id: groupId,
+            feed_url: feedUrl,
+            feed_title: String(p.feedTitle ?? ''),
+            created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          })
+          break
         }
-        if (Object.keys(patch).length > 0) {
-          await repo.saveSettings(patch)
+        case 'settings_subset': {
+          const patch: Partial<MobileSettings> = {}
+          if (typeof p.paperTheme === 'string') patch.paperTheme = resolvePaperThemeId(p.paperTheme)
+          if (typeof p.locale === 'string' && isUiLocale(p.locale)) patch.locale = p.locale
+          if (typeof p.fontScale === 'number' && p.fontScale >= 0.85 && p.fontScale <= 1.45) {
+            patch.fontScale = p.fontScale
+          }
+          if (p.retentionDays === 7 || p.retentionDays === 14 || p.retentionDays === 30) {
+            patch.retentionDays = p.retentionDays
+          }
+          if (typeof p.defaultTranslationTarget === 'string' && isTranslationTargetLang(p.defaultTranslationTarget)) {
+            patch.defaultTranslationTarget = p.defaultTranslationTarget
+          }
+          if (Array.isArray(p.mutedKeywords)) {
+            patch.mutedKeywords = p.mutedKeywords.filter((v): v is string => typeof v === 'string')
+          }
+          if (Array.isArray(p.spotlightKeywords)) {
+            patch.spotlightKeywords = p.spotlightKeywords.filter((v): v is string => typeof v === 'string')
+          }
+          if (typeof p.ttsRate === 'number' && p.ttsRate >= 0.8 && p.ttsRate <= 2.0) {
+            patch.ttsRate = p.ttsRate
+          }
+          if (typeof p.podcastRate === 'number' && p.podcastRate >= 0.8 && p.podcastRate <= 2.0) {
+            patch.podcastRate = p.podcastRate
+          }
+          if (Object.keys(patch).length > 0) {
+            await repo.saveSettings(patch)
+          }
+          break
         }
-        break
+        default:
+          break
       }
-      default:
-        break
-    }
-  }
+    }),
+  )
 }
 
 export interface MobileWebdavSyncOptions {
@@ -562,18 +566,15 @@ export async function runMobileWebdavSync(
   const url = (options.url ?? settings.webdavUrl).trim()
   const username = (options.username ?? settings.webdavUsername).trim()
   const password = options.password ?? (await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY)) ?? ''
+  if (!url || !password) {
+    return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV URL or password is not configured' }
+  }
   const remotePath = (options.remotePath ?? settings.webdavRemotePath) || '/glassnews-sync'
   const allowLan = options.allowLanSelfHosted ?? settings.webdavAllowLanSelfHosted
   const passphrase =
     options.passphrase !== undefined
       ? options.passphrase
-      : settings.webdavPassphraseProtected
-        ? await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY)
-        : await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY)
-
-  if (!url || !password) {
-    return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV URL or password is not configured' }
-  }
+      : await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY)
 
   const deviceId = await repo.getOrCreateDeviceId()
   const runId = createRunId()

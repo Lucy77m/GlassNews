@@ -48,7 +48,6 @@ export default function MobileApp() {
 
   const currentKey = viewScrollKey(activeTab, routeStack)
   const currentKeyRef = useRef(currentKey)
-  currentKeyRef.current = currentKey
 
   useEffect(() => {
     const onScroll = () => {
@@ -96,7 +95,6 @@ export default function MobileApp() {
   )
 
   const openSharedRef = useRef(openSharedTarget)
-  openSharedRef.current = openSharedTarget
 
   useEffect(() => {
     let active = true
@@ -129,9 +127,14 @@ export default function MobileApp() {
   }, [routeStack.length, activeTab])
 
   const backHandlerRef = useRef(handleBack)
-  backHandlerRef.current = handleBack
   const exitHintRef = useRef(() => ws.showToast(ws.t('mobile.nav.exitHint')))
-  exitHintRef.current = () => ws.showToast(ws.t('mobile.nav.exitHint'))
+
+  useEffect(() => {
+    currentKeyRef.current = currentKey
+    openSharedRef.current = openSharedTarget
+    backHandlerRef.current = handleBack
+    exitHintRef.current = () => ws.showToast(ws.t('mobile.nav.exitHint'))
+  }, [currentKey, openSharedTarget, handleBack, ws])
 
   useEffect(() => {
     return registerMobileBackButton(
