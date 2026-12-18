@@ -8,15 +8,19 @@ import {
   Pin,
   RefreshCw,
   Share2,
+  Sparkles,
+  Type,
   Volume2,
 } from 'lucide-react'
 import type { TranslationTargetLang } from '@/contracts/translation'
 import { normalizeArticleUrl, validatePodcastAudio } from '@/core'
+import { estimateReadingMinutes } from '@/lib/article-toc'
 import { cn } from '@/lib/utils'
 import {
   getMobileReadingProgress,
   markItemRead,
   readMobileArticle,
+  runMobileReaderAiSummary,
   saveMobileReadingProgress,
   toggleBookmark,
   toggleOfflinePin,
@@ -41,6 +45,9 @@ import type {
 } from '@/mobile/storage'
 import { MobileCommentsPanel } from './MobileCommentsPanel'
 import { MobileReaderBlocks, type TranslationDisplayMode } from './MobileReaderBlocks'
+import { MobileReaderToolsBar } from './MobileReaderToolsBar'
+import { MobileReaderLoginWall } from './MobileReaderLoginWall'
+import { MobileReaderHeader } from './MobileReaderHeader'
 import type { MobileTranslateFn } from './time-format'
 
 /* i18n-exempt-start: native language endonyms for translation target selector */
@@ -74,6 +81,7 @@ interface MobileReaderViewProps {
   ) => Promise<MobileHighlightRow | null>
   onDeleteHighlight: (id: string) => Promise<boolean>
   onChanged: () => Promise<void>
+  onUpdateSettings: (patch: Partial<MobileSettings>) => Promise<void>
   onShowToast: (msg: string) => void
 }
 
@@ -94,6 +102,7 @@ export function MobileReaderView({
   onUpdateHighlight,
   onDeleteHighlight,
   onChanged,
+  onUpdateSettings,
   onShowToast,
 }: MobileReaderViewProps) {
   const [article, setArticle] = useState<MobileArticleResult | null>(null)
@@ -105,6 +114,8 @@ export function MobileReaderView({
   )
   const [translations, setTranslations] = useState<Record<number, string>>({})
   const [scrollPercent, setScrollPercent] = useState(0)
+  const [aiSummary, setAiSummary] = useState<string | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
   const translateAbortRef = useRef<AbortController | null>(null)
   const progressTimerRef = useRef<number | null>(null)
   const restoredUrlRef = useRef<string | null>(null)
@@ -333,6 +344,31 @@ export function MobileReaderView({
     if (status === 'copied') onShowToast(t('mobile.reader.copiedLink'))
   }
 
+  const handlePlayPodcast = () => {
+    if (!matchingPodcast) return
+    void audio.startPodcast({ audioUrl: matchingPodcast.audioUrl, audioMime: matchingPodcast.audioMime, audioDurationSec: matchingPodcast.audioDurationSec, title: article?.title || title, articleUrl: url, rate: settings.podcastRate })
+  }
+
+  const readingMinutes = article?.status === 'ready' ? estimateReadingMinutes(article.blocks).minutes : 0
+
+  const handleAiSummary = async () => {
+    if (!repo || aiBusy || !article || article.status !== 'ready') return
+    setAiBusy(true)
+    try {
+      const res = await runMobileReaderAiSummary(repo, {
+        title: article.title,
+        paragraphs: article.blocks.map((block) => ('text' in block ? block.text : '')).filter(Boolean),
+      })
+      if (res.ok && res.content) {
+        setAiSummary(res.content)
+      } else {
+        onShowToast(res.errorMessage ?? t('mobile.a3.reader.aiFailed'))
+      }
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
   return (
     <article className="space-y-4" aria-label={t('mobile.reader.title')} data-testid="mobile-reader">
       {article?.status === 'ready' ? (
@@ -349,195 +385,39 @@ export function MobileReaderView({
         </div>
       ) : null}
 
-      <div className="gn-mobile-card space-y-2.5 p-4">
-        <h2 className="gn-mobile-masthead-title text-xl font-semibold leading-snug">
-          {article?.title || title}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-          {article?.siteName ? <span>{article.siteName}</span> : null}
-          {article?.byline ? <span>· {article.byline}</span> : null}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <button
-            type="button"
-            disabled={translating || !article || article.blocks.length === 0}
-            onClick={() => void handleTranslate()}
-            className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium disabled:opacity-50"
-          >
-            <Languages className="h-3.5 w-3.5" />
-            <span>{translating ? t('mobile.reader.translating') : t('mobile.reader.translate')}</span>
-          </button>
-
-          {ttsSegments.paragraphs.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => void handleStartTts()}
-              className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium"
-              data-testid="reader-tts-btn"
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>{t('mobile.a2.audio.listen')}</span>
-            </button>
-          ) : null}
-
-          {matchingPodcast ? (
-            <button
-              type="button"
-              onClick={() =>
-                void audio.startPodcast({
-                  audioUrl: matchingPodcast.audioUrl,
-                  audioMime: matchingPodcast.audioMime,
-                  audioDurationSec: matchingPodcast.audioDurationSec,
-                  title: article?.title || title,
-                  articleUrl: url,
-                  rate: settings.podcastRate,
-                })
-              }
-              className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium"
-              data-testid="reader-podcast-btn"
-            >
-              <Headphones className="h-3.5 w-3.5" />
-              <span>{t('mobile.a2.audio.playPodcast')}</span>
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => void handleBookmark()}
-            className={cn(
-              'gn-mobile-touch inline-flex items-center gap-1 rounded-full border px-3 text-xs font-medium',
-              isBookmarked
-                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                : 'border-[var(--rule-strong)] text-[var(--ink)]',
-            )}
-          >
-            <Bookmark className={cn('h-3.5 w-3.5', isBookmarked && 'fill-current')} />
-            <span>{isBookmarked ? t('mobile.reader.bookmarked') : t('mobile.reader.bookmark')}</span>
-          </button>
-
-          {article?.status === 'ready' ? (
-            <button
-              type="button"
-              onClick={() => void handlePinOffline()}
-              className={cn(
-                'gn-mobile-touch inline-flex items-center gap-1 rounded-full border px-3 text-xs font-medium',
-                article.pinnedOffline
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                  : 'border-[var(--rule-strong)] text-[var(--ink)]',
-              )}
-            >
-              <Pin className="h-3.5 w-3.5" />
-              <span>
-                {article.pinnedOffline
-                  ? t('mobile.reader.pinnedOffline')
-                  : t('mobile.reader.pinOffline')}
-              </span>
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() => void handleShare()}
-            className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            <span>{t('mobile.reader.share')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void openOriginalUrl(url)}
-            className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span>{t('mobile.reader.openOriginal')}</span>
-          </button>
-        </div>
-
-        {Object.keys(translations).length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--rule)] pt-2">
-            {(
-              [
-                { id: 'original', key: 'mobile.reader.showOriginal' },
-                { id: 'bilingual', key: 'mobile.reader.showBilingual' },
-                { id: 'translated', key: 'mobile.reader.showTranslatedOnly' },
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setDisplayMode(m.id)}
-                className={cn(
-                  'gn-mobile-touch rounded-full border px-3 text-xs',
-                  displayMode === m.id
-                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                    : 'border-[var(--rule)] text-[var(--muted)]',
-                )}
-              >
-                {t(m.key)}
-              </button>
-            ))}
-            <div className="ml-auto flex gap-1">
-              {TARGET_LANGS.map((lang) => (
-                <button
-                  key={lang.id}
-                  type="button"
-                  onClick={() => void handleTranslate(lang.id)}
-                  className={cn(
-                    'gn-mobile-touch rounded border px-2 text-xs',
-                    targetLang === lang.id
-                      ? 'border-[var(--ink)] font-semibold text-[var(--ink)]'
-                      : 'border-[var(--rule)] text-[var(--muted)]',
-                  )}
-                >
-                  {lang.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </div>
+        <MobileReaderHeader
+          article={article}
+          title={title}
+          settings={settings}
+          isBookmarked={isBookmarked}
+          readingMinutes={readingMinutes}
+          translating={translating}
+          aiBusy={aiBusy}
+          aiSummary={aiSummary}
+          translationsActive={Object.keys(translations).length > 0}
+          displayMode={displayMode}
+          targetLang={targetLang}
+          ttsAvailable={ttsSegments.paragraphs.length > 0}
+          podcast={matchingPodcast}
+          t={t}
+          onTranslate={handleTranslate}
+          onAiSummary={handleAiSummary}
+          onStartTts={handleStartTts}
+          onPlayPodcast={handlePlayPodcast}
+          onBookmark={handleBookmark}
+          onPinOffline={handlePinOffline}
+          onShare={handleShare}
+          onOpenOriginal={() => void openOriginalUrl(url)}
+          onSetDisplayMode={setDisplayMode}
+          onUpdateSettings={onUpdateSettings}
+        />
 
       {loading ? (
         <div className="gn-mobile-card p-6 text-center text-sm text-[var(--muted)]">
           {t('mobile.reader.loading')}
         </div>
       ) : article?.status === 'login_wall' ? (
-        <div className="gn-mobile-card space-y-3 p-4" data-testid="reader-login-wall">
-          <div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
-            <Lock className="h-4 w-4 shrink-0" />
-            <span>{t('mobile.reader.loginWallTitle')}</span>
-          </div>
-          <p className="text-xs leading-relaxed text-[var(--muted)]">
-            {t('mobile.reader.loginWallDesc')}
-          </p>
-          {article.excerpt ? (
-            <p className="rounded-lg bg-[var(--canvas)] p-3 text-sm leading-relaxed">
-              {article.excerpt}
-            </p>
-          ) : null}
-          {article.relatedFullTextSources.length > 0 ? (
-            <div className="space-y-2 pt-2">
-              <p className="text-xs font-semibold text-[var(--muted)]">
-                {t('mobile.reader.relatedFullText')}
-              </p>
-              {article.relatedFullTextSources.map((src) => (
-                <button
-                  key={src.id}
-                  type="button"
-                  onClick={() => onOpenReader(src.url, src.title, topicId)}
-                  className="gn-mobile-touch block w-full rounded-lg border border-[var(--rule)] p-3 text-left text-sm font-medium text-[var(--ink)]"
-                >
-                  <span className="block text-xs text-[var(--muted)]">
-                    {src.source_label || src.platform}
-                  </span>
-                  {src.title}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
+        <MobileReaderLoginWall article={article} t={t} onOpenReader={onOpenReader} topicId={topicId} />
       ) : article?.status === 'ready' && article.blocks.length > 0 ? (
         <MobileReaderBlocks
           blocks={article.blocks}

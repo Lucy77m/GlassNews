@@ -13,11 +13,14 @@ import { cn } from '@/lib/utils'
 import type {
   MobileAdapterStateRow,
   MobileFeedRow,
+  MobileRepository,
   MobileSettings,
 } from '@/mobile/storage'
 import type { MobileTranslateFn } from './time-format'
+import { MobileEcosystemCard } from './MobileEcosystemCard'
 
 interface MobileChannelsTabProps {
+  repo: MobileRepository | null
   settings: MobileSettings
   adapterStates: MobileAdapterStateRow[]
   feeds: MobileFeedRow[]
@@ -31,6 +34,7 @@ interface MobileChannelsTabProps {
 }
 
 export function MobileChannelsTab({
+  repo,
   settings,
   adapterStates,
   feeds,
@@ -113,6 +117,8 @@ export function MobileChannelsTab({
 
   return (
     <section className="space-y-5" aria-label={t('mobile.nav.channels')}>
+      <MobileEcosystemCard repo={repo} t={t} onShowToast={onShowToast} />
+
       <button
         type="button"
         onClick={onOpenDirectory}

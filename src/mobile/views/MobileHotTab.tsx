@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
-import { AlertTriangle, Bookmark, CheckCheck, Globe, RefreshCw, Search, X } from 'lucide-react'
+import { AlertTriangle, Bookmark, CheckCheck, Globe, MessageSquareWarning, RefreshCw, Search, X } from 'lucide-react'
 import { filterByKeywordBlocklist } from '@/core'
 import { cn } from '@/lib/utils'
+import type { FrontPageOverview } from '@/contracts/front-page'
 import {
+  buildMobileFrontPageOverview,
   searchMobileLocal,
   type MobileSearchResults,
   type OfflinePackProgress,
@@ -53,6 +55,8 @@ interface MobileHotTabProps {
   onOpenTopic: (topicId: string) => void
   onOpenReader: (url: string, title: string, topicId?: string | null) => void
   onOpenDiagnostics: () => void
+  onOpenRumorDesk: () => void
+  onToggleHideRumors: () => void
   onToggleBookmark: (source: MobileSourceRow, topicId?: string | null) => void
   onMarkReadByScope: (scope: 'older-24h' | 'all') => void
   onRunOfflinePack: (items: ReadMobileArticleInput[]) => void
@@ -87,6 +91,8 @@ export function MobileHotTab({
   onOpenTopic,
   onOpenReader,
   onOpenDiagnostics,
+  onOpenRumorDesk,
+  onToggleHideRumors,
   onToggleBookmark,
   onMarkReadByScope,
   onRunOfflinePack,
@@ -99,7 +105,19 @@ export function MobileHotTab({
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<MobileSearchResults | null>(null)
   const [pullDistance, setPullDistance] = useState(0)
+  const [frontPageOverview, setFrontPageOverview] = useState<FrontPageOverview | null>(null)
   const pullStartYRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!repo) return
+    let active = true
+    void buildMobileFrontPageOverview(repo).then((overview) => {
+      if (active) setFrontPageOverview(overview)
+    })
+    return () => {
+      active = false
+    }
+  }, [repo, topics.length, sources.length])
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
@@ -422,7 +440,7 @@ export function MobileHotTab({
         <>
           {category === 'all' ? (
             <MobileHotFrontPage
-              stories={frontPageStories}
+              overview={frontPageOverview}
               spotlightKeywords={settings.spotlightKeywords}
               offlinePackProgress={offlinePackProgress}
               t={t}
@@ -430,6 +448,28 @@ export function MobileHotTab({
               onRunOfflinePack={handleFrontPageOfflinePack}
             />
           ) : null}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenRumorDesk}
+              className="gn-mobile-capsule gap-1.5"
+              data-testid="mobile-open-rumor-desk"
+            >
+              <MessageSquareWarning className="h-3.5 w-3.5" />
+              {t('mobile.a3.rumorDesk.title')}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleHideRumors}
+              className="gn-mobile-capsule gap-1.5"
+              data-testid="mobile-toggle-hide-rumors"
+            >
+              {settings.hideUnverifiedRumorsInFeed
+                ? t('mobile.a3.rumor.show')
+                : t('mobile.a3.rumor.hide')}
+            </button>
+          </div>
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">

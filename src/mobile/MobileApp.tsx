@@ -1,21 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  Bookmark,
-  Compass,
-  Flame,
-  RefreshCw,
-  Settings,
-  WifiOff,
-} from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Bookmark, Compass, Flame, RefreshCw, Settings, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { registerMobileBackButton, triggerMobileHaptic } from './native/device-bridge'
-import { consumePendingSharedTarget, subscribeSharedTarget } from './native/share-target-bridge'
+import type { MobileShortcutActionId } from './native/app-shortcut-bridge'
 import { useMobileAudio } from './hooks/useMobileAudio'
+import { useMobileShortcuts } from './hooks/useMobileShortcuts'
+import { useMobileSharedTarget } from './hooks/useMobileSharedTarget'
 import { useMobileWorkspace } from './hooks/useMobileWorkspace'
 import { MobileAudioMiniBar } from './views/MobileAudioMiniBar'
+import { MobileAdaptiveShell, viewScrollKey } from './views/MobileAdaptiveShell'
 import { MobileMainRouter } from './views/MobileMainRouter'
 
 export type MobileTabId = 'hot' | 'channels' | 'library' | 'settings'
@@ -26,15 +19,11 @@ export type MobileStackRoute =
   | { kind: 'reader'; url: string; title: string; topicId?: string | null }
   | { kind: 'directory' }
   | { kind: 'diagnostics' }
-
-function viewScrollKey(tab: MobileTabId, stack: MobileStackRoute[]): string {
-  const top = stack[stack.length - 1]
-  if (!top) return `tab:${tab}`
-  if (top.kind === 'topic') return `route:${stack.length}:topic:${top.topicId}`
-  if (top.kind === 'channel') return `route:${stack.length}:channel:${top.channelId}`
-  if (top.kind === 'reader') return `route:${stack.length}:reader:${top.url}`
-  return `route:${stack.length}:${top.kind}`
-}
+  | { kind: 'rumor-desk' }
+  | { kind: 'copilot' }
+  | { kind: 'dossier'; dossierId: string }
+  | { kind: 'briefing' }
+  | { kind: 'search' }
 
 export default function MobileApp() {
   const ws = useMobileWorkspace()
@@ -95,23 +84,7 @@ export default function MobileApp() {
     [pushRoute, ws],
   )
 
-  const openSharedRef = useRef(openSharedTarget)
-
-  useEffect(() => {
-    let active = true
-    void consumePendingSharedTarget().then((payload) => {
-      if (active && payload) {
-        openSharedRef.current(payload.url, payload.title)
-      }
-    })
-    const unsub = subscribeSharedTarget((payload) => {
-      openSharedRef.current(payload.url, payload.title)
-    })
-    return () => {
-      active = false
-      unsub()
-    }
-  }, [])
+  useMobileSharedTarget(openSharedTarget)
 
   const handleBack = useCallback((): boolean => {
     setScrollReturnY(null)
@@ -130,9 +103,21 @@ export default function MobileApp() {
   const backHandlerRef = useRef(handleBack)
   const exitHintRef = useRef(() => ws.showToast(ws.t('mobile.nav.exitHint')))
 
+  const handleShortcutAction = useCallback(
+    (action: MobileShortcutActionId) => {
+      setRouteStack([])
+      const openTab = (tab: MobileTabId) => setActiveTab(tab)
+      const toast = (key: Parameters<typeof ws.t>[0]) => ws.showToast(ws.t(key))
+      if (action === 'front-page') { openTab('hot'); toast('mobile.a3.shortcut.frontPage') }
+      else if (action === 'library') { openTab('library'); toast('mobile.a3.shortcut.library') }
+      else if (action === 'rumor-desk') { openTab('hot'); pushRoute({ kind: 'rumor-desk' }); toast('mobile.a3.shortcut.rumorDesk') }
+      else { pushRoute({ kind: 'search' }); toast('mobile.a3.shortcut.search') }
+    },
+    [pushRoute, ws],
+  )
+
   useEffect(() => {
     currentKeyRef.current = currentKey
-    openSharedRef.current = openSharedTarget
     backHandlerRef.current = handleBack
     exitHintRef.current = () => ws.showToast(ws.t('mobile.nav.exitHint'))
   }, [currentKey, openSharedTarget, handleBack, ws])
@@ -143,6 +128,8 @@ export default function MobileApp() {
       () => exitHintRef.current(),
     )
   }, [])
+
+  useMobileShortcuts(handleShortcutAction)
 
   const handleScrollTopOrReturn = () => {
     if (scrollReturnY !== null) {
@@ -174,11 +161,28 @@ export default function MobileApp() {
 
   const headerTitle = useMemo(() => {
     if (!activeRoute) return ws.t('mobile.appName')
-    if (activeRoute.kind === 'topic') return ws.t('mobile.topic.detailTitle')
-    if (activeRoute.kind === 'channel') return activeRoute.title
-    if (activeRoute.kind === 'reader') return ws.t('mobile.reader.title')
-    if (activeRoute.kind === 'directory') return ws.t('mobile.channels.directory')
-    return ws.t('mobile.settings.diagnosticsSection')
+    switch (activeRoute.kind) {
+      case 'topic':
+        return ws.t('mobile.topic.detailTitle')
+      case 'channel':
+        return activeRoute.title
+      case 'reader':
+        return ws.t('mobile.reader.title')
+      case 'directory':
+        return ws.t('mobile.channels.directory')
+      case 'rumor-desk':
+        return ws.t('mobile.a3.rumorDesk.title')
+      case 'copilot':
+        return ws.t('mobile.a3.copilot.title')
+      case 'dossier':
+        return ws.t('mobile.a3.dossier.title')
+      case 'briefing':
+        return ws.t('mobile.a3.briefing.title')
+      case 'search':
+        return ws.t('mobile.a3.reader.find')
+      default:
+        return ws.t('mobile.settings.diagnosticsSection')
+    }
   }, [activeRoute, ws])
 
   const tabItems = useMemo(
@@ -191,19 +195,13 @@ export default function MobileApp() {
     [ws],
   )
 
-  const handleTogglePack = (packId: string, requiresGlobal: boolean) => {
-    const exists = ws.settings.enabledSourcePacks.includes(packId)
-    const next = exists
-      ? ws.settings.enabledSourcePacks.filter((id) => id !== packId)
-      : [...ws.settings.enabledSourcePacks, packId]
-    void ws.updateSettings({ enabledSourcePacks: next })
-    if (!exists) {
-      ws.showToast(
-        requiresGlobal && ws.settings.networkMode !== 'global'
-          ? ws.t('mobile.channels.packGlobalNeedHint')
-          : ws.t('mobile.channels.packEnabledHint'),
-      )
-    }
+  const routerProps = {
+    ws,
+    audio,
+    activeTab,
+    onPushRoute: pushRoute,
+    onTogglePack: (packId: string, requiresGlobal: boolean) =>
+      void ws.actions.toggleSourcePack(packId, requiresGlobal),
   }
 
   return (
@@ -261,13 +259,16 @@ export default function MobileApp() {
       </header>
 
       <main className={cn('gn-mobile-main flex-1 px-4 pt-4', hasAudioBar && 'gn-mobile-main-with-audio')}>
-        <MobileMainRouter
-          ws={ws}
-          audio={audio}
-          activeTab={activeTab}
-          activeRoute={activeRoute}
-          onPushRoute={pushRoute}
-          onTogglePack={handleTogglePack}
+        <MobileAdaptiveShell
+          list={<MobileMainRouter {...routerProps} activeRoute={null} />}
+          detail={
+            activeRoute ? <MobileMainRouter {...routerProps} activeRoute={activeRoute} /> : null
+          }
+          placeholder={
+            <div className="pt-16 text-center text-sm text-[var(--muted)]">
+              {ws.t('mobile.a3.frontPage.title')}
+            </div>
+          }
         />
       </main>
 

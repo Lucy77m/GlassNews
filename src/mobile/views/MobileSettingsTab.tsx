@@ -9,9 +9,11 @@ import type {
   MobileRepository,
   MobileSettings,
 } from '@/mobile/storage'
+import { MobileByokCard } from './MobileByokCard'
 import { MobileKeywordsCard } from './MobileKeywordsCard'
 import { MobileReadingAudioCard } from './MobileReadingAudioCard'
 import { MobileSettingsInteropCard } from './MobileSettingsInteropCard'
+import { MobileStorageHealthCard } from './MobileStorageHealthCard'
 import { MobileWebdavSyncCard } from './MobileWebdavSyncCard'
 import type { MobileTranslateFn } from './time-format'
 
@@ -202,6 +204,16 @@ export function MobileSettingsTab({
       <MobileReadingAudioCard settings={settings} t={t} onUpdateSettings={onUpdateSettings} />
 
       <MobileKeywordsCard settings={settings} t={t} onUpdateSettings={onUpdateSettings} />
+
+      <MobileByokCard
+        repo={repo}
+        settings={settings}
+        t={t}
+        onUpdateSettings={onUpdateSettings}
+        onShowToast={onShowToast}
+      />
+
+      <MobileStorageHealthCard repo={repo} t={t} onShowToast={onShowToast} />
 
       <MobileWebdavSyncCard
         repo={repo}

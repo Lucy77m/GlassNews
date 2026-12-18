@@ -87,6 +87,11 @@ export function useMobileWorkspace() {
 
   const showToast = useCallback((message: string) => setToast(message), [])
 
+  const settingsRef = useRef(settings)
+  useEffect(() => {
+    settingsRef.current = settings
+  }, [settings])
+
   const loadSnapshot = useCallback(async (repo: MobileRepository) => {
     const [
       loadedSettings,
@@ -300,6 +305,22 @@ export function useMobileWorkspace() {
         if (!repoRef.current) return
         await repoRef.current.upsertFeed(feed)
         await reloadSnapshot()
+      },
+      toggleSourcePack: async (packId: string, requiresGlobal: boolean) => {
+        if (!repoRef.current) return
+        const current = settingsRef.current
+        const exists = current.enabledSourcePacks.includes(packId)
+        const next = exists
+          ? current.enabledSourcePacks.filter((id) => id !== packId)
+          : [...current.enabledSourcePacks, packId]
+        await updateSettings({ enabledSourcePacks: next })
+        if (!exists) {
+          showToast(
+            requiresGlobal && current.networkMode !== 'global'
+              ? t('mobile.channels.packGlobalNeedHint')
+              : t('mobile.channels.packEnabledHint'),
+          )
+        }
       },
       deleteFeed: async (feedId: string) => {
         if (!repoRef.current) return

@@ -10,6 +10,11 @@ import { MobileLibraryTab } from './MobileLibraryTab'
 import { MobileSettingsTab } from './MobileSettingsTab'
 import { MobileDiagnosticsSheet } from './MobileDiagnosticsSheet'
 import { MobileReaderView } from './MobileReaderView'
+import { MobileRumorDeskView } from './MobileRumorDeskView'
+import { MobileCopilotView } from './MobileCopilotView'
+import { MobileDossierView } from './MobileDossierView'
+import { MobileBriefingView } from './MobileBriefingView'
+import { MobileSearchView } from './MobileSearchView'
 
 type WorkspaceState = ReturnType<typeof useMobileWorkspace>
 type AudioControllerState = ReturnType<typeof useMobileAudio>
@@ -117,6 +122,7 @@ export function MobileMainRouter({
         onUpdateHighlight={ws.actions.updateHighlight}
         onDeleteHighlight={ws.actions.deleteHighlight}
         onChanged={ws.reloadSnapshot}
+        onUpdateSettings={ws.updateSettings}
         onShowToast={ws.showToast}
       />
     )
@@ -147,6 +153,55 @@ export function MobileMainRouter({
     )
   }
 
+  if (activeRoute?.kind === 'rumor-desk') {
+    return (
+      <MobileRumorDeskView
+        repo={ws.repo}
+        t={ws.t}
+        onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
+        onShowToast={ws.showToast}
+      />
+    )
+  }
+
+  if (activeRoute?.kind === 'copilot') {
+    return <MobileCopilotView repo={ws.repo} t={ws.t} onShowToast={ws.showToast} />
+  }
+
+  if (activeRoute?.kind === 'dossier') {
+    return (
+      <MobileDossierView
+        repo={ws.repo}
+        dossierId={activeRoute.dossierId}
+        t={ws.t}
+        onDeleted={() => onPushRoute({ kind: 'briefing' })}
+        onShowToast={ws.showToast}
+      />
+    )
+  }
+
+  if (activeRoute?.kind === 'briefing') {
+    return (
+      <MobileBriefingView
+        repo={ws.repo}
+        t={ws.t}
+        onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
+        onShowToast={ws.showToast}
+      />
+    )
+  }
+
+  if (activeRoute?.kind === 'search') {
+    return (
+      <MobileSearchView
+        repo={ws.repo}
+        t={ws.t}
+        onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
+        onOpenReader={(url, title) => onPushRoute({ kind: 'reader', url, title })}
+      />
+    )
+  }
+
   if (activeTab === 'hot') {
     return (
       <MobileHotTab
@@ -167,6 +222,12 @@ export function MobileMainRouter({
         onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
         onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
         onOpenDiagnostics={() => onPushRoute({ kind: 'diagnostics' })}
+        onOpenRumorDesk={() => onPushRoute({ kind: 'rumor-desk' })}
+        onToggleHideRumors={() =>
+          void ws.updateSettings({
+            hideUnverifiedRumorsInFeed: !ws.settings.hideUnverifiedRumorsInFeed,
+          })
+        }
         onToggleBookmark={(src, tid) => void ws.actions.toggleSourceBookmark(src, tid)}
         onMarkReadByScope={(scope) => void ws.actions.markReadByScope(scope)}
         onRunOfflinePack={(items) => void ws.actions.runOfflinePack(items)}
@@ -177,6 +238,7 @@ export function MobileMainRouter({
   if (activeTab === 'channels') {
     return (
       <MobileChannelsTab
+        repo={ws.repo}
         settings={ws.settings}
         adapterStates={ws.adapterStates}
         feeds={ws.feeds}
@@ -194,6 +256,7 @@ export function MobileMainRouter({
   if (activeTab === 'library') {
     return (
       <MobileLibraryTab
+        repo={ws.repo}
         bookmarks={ws.bookmarks}
         trackings={ws.trackings}
         articles={ws.articles}
@@ -204,6 +267,9 @@ export function MobileMainRouter({
         t={ws.t}
         onOpenReader={(url, title, topicId) => onPushRoute({ kind: 'reader', url, title, topicId })}
         onOpenTopic={(topicId) => onPushRoute({ kind: 'topic', topicId })}
+        onOpenDossier={(dossierId) => onPushRoute({ kind: 'dossier', dossierId })}
+        onOpenBriefing={() => onPushRoute({ kind: 'briefing' })}
+        onOpenCopilot={() => onPushRoute({ kind: 'copilot' })}
         onRemoveBookmark={ws.actions.removeBookmark}
         onRemoveTracking={ws.actions.removeTracking}
         onUnpinOffline={ws.actions.unpinOffline}

@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { ExternalLink, Languages, MessageSquare, RefreshCw } from 'lucide-react'
+import { ExternalLink, Languages, MessageSquare, RefreshCw, Sparkles } from 'lucide-react'
 import type { ArticleCommentsResult, ExternalComment, TopicDiscussionsResult } from '@/contracts/r22'
 import type { TranslationTargetLang } from '@/contracts/translation'
 import {
   fetchMobileArticleComments,
   fetchMobileTopicDiscussions,
+  runMobileCommentSynthesisByok,
   translateMobileCommentText,
 } from '@/mobile/engine'
 import { openOriginalUrl } from '@/mobile/native/device-bridge'
@@ -43,6 +44,31 @@ export function MobileCommentsPanel({
   const [result, setResult] = useState<CommentsPayload | null>(null)
   const [translatedMap, setTranslatedMap] = useState<Record<string, string>>({})
   const [translatingId, setTranslatingId] = useState<string | null>(null)
+  const [synthesis, setSynthesis] = useState<string | null>(null)
+  const [synthesisBusy, setSynthesisBusy] = useState(false)
+
+  const handleSynthesis = async () => {
+    if (!repo || synthesisBusy) return
+    const comments = result?.comments ?? []
+    if (comments.length === 0) {
+      onShowToast(t('mobile.a3.comments.synthesisNeedComments'))
+      return
+    }
+    setSynthesisBusy(true)
+    try {
+      const res = await runMobileCommentSynthesisByok(
+        repo,
+        comments.slice(0, 40).map((c) => ({ id: c.id, text: c.body })),
+      )
+      if (res.ok && res.content) {
+        setSynthesis(res.content)
+      } else {
+        onShowToast(res.errorMessage ?? t('mobile.a3.comments.synthesisFailed'))
+      }
+    } finally {
+      setSynthesisBusy(false)
+    }
+  }
 
   const loadComments = async (forceRefresh = false) => {
     if (!repo || loading) return
@@ -119,6 +145,22 @@ export function MobileCommentsPanel({
           ) : null}
         </div>
         <div className="flex items-center gap-1.5">
+          {expanded && result && result.comments.length > 0 ? (
+            <button
+              type="button"
+              disabled={synthesisBusy}
+              onClick={() => void handleSynthesis()}
+              className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule)] px-3 text-xs text-[var(--ink)] disabled:opacity-50"
+              data-testid="mobile-comments-synthesis"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>
+                {synthesisBusy
+                  ? t('mobile.a3.comments.synthesisRunning')
+                  : t('mobile.a3.comments.synthesis')}
+              </span>
+            </button>
+          ) : null}
           {expanded && result ? (
             <button
               type="button"
@@ -143,6 +185,15 @@ export function MobileCommentsPanel({
 
       {expanded ? (
         <div className="space-y-3 border-t border-[var(--rule)] pt-3">
+          {synthesis ? (
+            <div className="space-y-1.5 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] p-3 text-xs">
+              <p className="whitespace-pre-line leading-relaxed text-[var(--ink)]">{synthesis}</p>
+              <p className="text-xs font-medium text-[var(--muted)]">
+                {t('mobile.a3.comments.synthesisDisclaimer')}
+              </p>
+            </div>
+          ) : null}
+
           {loading && !result ? (
             <p className="text-xs text-[var(--muted)]">{t('mobile.a2.comments.loading')}</p>
           ) : null}

@@ -1,19 +1,21 @@
-import { useMemo, useState } from 'react'
-import { Download, Search, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Bot, CalendarDays, Download, FolderKanban, Plus, Search, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import type { OfflinePackProgress, ReadMobileArticleInput } from '@/mobile/engine'
+import { listMobileDossiers, type OfflinePackProgress, type ReadMobileArticleInput } from '@/mobile/engine'
+import type { DossierSummary } from '@/contracts/dossier'
 import type {
   MobileArticleCacheRow,
   MobileBookmarkRow,
   MobileHighlightColor,
   MobileHighlightRow,
   MobileReadItemRow,
+  MobileRepository,
   MobileSourceRow,
   MobileTopicTrackingRow,
 } from '@/mobile/storage'
 import { formatShortClock, type MobileTranslateFn } from './time-format'
 
-type LibrarySegment = 'bookmarks' | 'trackings' | 'offline' | 'read' | 'highlights'
+type LibrarySegment = 'bookmarks' | 'trackings' | 'offline' | 'read' | 'highlights' | 'dossiers'
 
 function highlightChipClass(color: MobileHighlightColor): string {
   if (color === 'sage') return 'gn-mobile-hl-sage'
@@ -22,6 +24,7 @@ function highlightChipClass(color: MobileHighlightColor): string {
 }
 
 interface MobileLibraryTabProps {
+  repo: MobileRepository | null
   bookmarks: MobileBookmarkRow[]
   trackings: MobileTopicTrackingRow[]
   articles: MobileArticleCacheRow[]
@@ -32,6 +35,9 @@ interface MobileLibraryTabProps {
   t: MobileTranslateFn
   onOpenReader: (url: string, title: string, topicId?: string | null) => void
   onOpenTopic: (topicId: string) => void
+  onOpenDossier: (dossierId: string) => void
+  onOpenBriefing: () => void
+  onOpenCopilot: () => void
   onRemoveBookmark: (bookmark: MobileBookmarkRow) => Promise<void>
   onRemoveTracking: (tracking: MobileTopicTrackingRow) => Promise<void>
   onUnpinOffline: (url: string) => Promise<void>
@@ -41,6 +47,7 @@ interface MobileLibraryTabProps {
 }
 
 export function MobileLibraryTab({
+  repo,
   bookmarks,
   trackings,
   articles,
@@ -51,6 +58,9 @@ export function MobileLibraryTab({
   t,
   onOpenReader,
   onOpenTopic,
+  onOpenDossier,
+  onOpenBriefing,
+  onOpenCopilot,
   onRemoveBookmark,
   onRemoveTracking,
   onUnpinOffline,
@@ -60,6 +70,18 @@ export function MobileLibraryTab({
 }: MobileLibraryTabProps) {
   const [segment, setSegment] = useState<LibrarySegment>('bookmarks')
   const [filter, setFilter] = useState('')
+  const [dossiers, setDossiers] = useState<DossierSummary[]>([])
+
+  useEffect(() => {
+    if (!repo) return
+    let active = true
+    void listMobileDossiers(repo).then((rows) => {
+      if (active) setDossiers(rows)
+    })
+    return () => {
+      active = false
+    }
+  }, [repo])
 
   const offlineArticles = useMemo(
     () => articles.filter((a) => a.pinned_offline === 1),
@@ -116,11 +138,31 @@ export function MobileLibraryTab({
 
   return (
     <section className="space-y-4" aria-label={t('mobile.nav.library')}>
+      <div className="grid grid-cols-2 gap-2" data-testid="library-a3-entries">
+        <button
+          type="button"
+          onClick={onOpenBriefing}
+          className="gn-mobile-touch flex items-center gap-2 rounded-xl border border-[var(--rule)] bg-[var(--sheet)] px-3 text-xs font-medium"
+        >
+          <CalendarDays className="h-4 w-4 shrink-0" />
+          <span className="truncate">{t('mobile.a3.briefing.title')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenCopilot}
+          className="gn-mobile-touch flex items-center gap-2 rounded-xl border border-[var(--rule)] bg-[var(--sheet)] px-3 text-xs font-medium"
+        >
+          <Bot className="h-4 w-4 shrink-0" />
+          <span className="truncate">{t('mobile.a3.copilot.title')}</span>
+        </button>
+      </div>
+
       <div className="gn-mobile-no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
         {(
           [
             { id: 'bookmarks', label: t('mobile.library.bookmarks', { count: bookmarks.length }) },
             { id: 'highlights', label: t('mobile.a2.library.highlights', { count: highlights.length }) },
+            { id: 'dossiers', label: t('mobile.a3.dossier.title', { count: dossiers.length }) },
             { id: 'trackings', label: t('mobile.library.trackings', { count: trackings.length }) },
             { id: 'offline', label: t('mobile.library.offline', { count: offlineArticles.length }) },
             { id: 'read', label: t('mobile.library.readHistory', { count: readItems.length }) },
@@ -153,6 +195,33 @@ export function MobileLibraryTab({
           className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
         />
       </div>
+
+      {segment === 'dossiers' ? (
+        dossiers.length === 0 ? (
+          <div className="gn-mobile-card p-6 text-center text-sm text-[var(--muted)]">
+            {t('mobile.a3.dossier.empty')}
+          </div>
+        ) : (
+          <div className="space-y-2.5" data-testid="library-dossiers-list">
+            {dossiers.map((dossier) => (
+              <article key={dossier.id} className="gn-mobile-card flex items-start gap-2 p-3.5">
+                <FolderKanban className="mt-0.5 h-4 w-4 shrink-0 text-[var(--muted)]" />
+                <button
+                  type="button"
+                  onClick={() => onOpenDossier(dossier.id)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <h3 className="text-sm font-semibold text-[var(--ink)]">{dossier.title}</h3>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
+                    {t('mobile.a3.dossier.items', { count: dossier.itemCount })} ·{' '}
+                    {formatShortClock(dossier.updatedAt)}
+                  </p>
+                </button>
+              </article>
+            ))}
+          </div>
+        )
+      ) : null}
 
       {segment === 'bookmarks' ? (
         filteredBookmarks.length === 0 ? (

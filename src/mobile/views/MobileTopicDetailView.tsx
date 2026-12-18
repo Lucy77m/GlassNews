@@ -1,11 +1,18 @@
-import { useMemo, useState } from 'react'
-import { Bookmark, ChevronDown, ChevronUp, Headphones, Pin, Radio } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Bookmark, ChevronDown, ChevronUp, FolderPlus, Headphones, Pin, Radio, Scale } from 'lucide-react'
 import type { ProvenanceKind } from '@/contracts/provenance'
 import type { CoverageLensDimension } from '@/contracts/r20'
+import type { ReportDifference } from '@/contracts/front-page'
 import { computeTopicProvenanceRecords, validatePodcastAudio } from '@/core'
 import { computeCoverageLens } from '@/lib/coverage-lens'
 import { cn } from '@/lib/utils'
-import type { StartPodcastInput } from '@/mobile/engine'
+import {
+  collectTopicIntoNewDossier,
+  getMobileTopicDifferences,
+  runMobileTopicDebateCardByok,
+  type MobileTopicDebateCard,
+  type StartPodcastInput,
+} from '@/mobile/engine'
 import type {
   MobileBookmarkRow,
   MobileRepository,
@@ -68,6 +75,41 @@ export function MobileTopicDetailView({
   onShowToast,
 }: MobileTopicDetailViewProps) {
   const [showReprints, setShowReprints] = useState(false)
+  const [differences, setDifferences] = useState<ReportDifference[]>([])
+  const [debateCard, setDebateCard] = useState<MobileTopicDebateCard | null>(null)
+  const [debateBusy, setDebateBusy] = useState(false)
+
+  useEffect(() => {
+    if (!repo || !topic) return
+    let active = true
+    void getMobileTopicDifferences(repo, topic.id).then((rows) => {
+      if (active) setDifferences(rows.slice(0, 5))
+    })
+    return () => {
+      active = false
+    }
+  }, [repo, topic])
+
+  const handleAddToDossier = async () => {
+    if (!repo || !topic) return
+    await collectTopicIntoNewDossier(repo, topic.id, topic.headline, topic.neutral_summary)
+    onShowToast(t('mobile.a3.dossier.added'))
+  }
+
+  const handleRunDebate = async () => {
+    if (!repo || !topic || debateBusy) return
+    setDebateBusy(true)
+    try {
+      const res = await runMobileTopicDebateCardByok(repo, topic.id)
+      if (res.ok && res.card) {
+        setDebateCard(res.card)
+      } else {
+        onShowToast(res.errorMessage ?? t('mobile.a3.debate.failed'))
+      }
+    } finally {
+      setDebateBusy(false)
+    }
+  }
 
   const provenanceMap = useMemo(() => {
     if (!topic || linkedSources.length === 0) return new Map<string, ReturnType<typeof computeTopicProvenanceRecords>[number]>()
@@ -257,8 +299,109 @@ export function MobileTopicDetailView({
               <span>{tracking.pinned === 1 ? t('mobile.topic.unpin') : t('mobile.topic.pin')}</span>
             </button>
           ) : null}
+
+          <button
+            type="button"
+            onClick={() => void handleAddToDossier()}
+            className="gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-4 text-xs font-medium text-[var(--ink)]"
+            data-testid="topic-add-to-dossier"
+          >
+            <FolderPlus className="h-3.5 w-3.5" />
+            <span>{t('mobile.a3.dossier.add')}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={debateBusy}
+            onClick={() => void handleRunDebate()}
+            className="gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-4 text-xs font-medium text-[var(--ink)] disabled:opacity-60"
+            data-testid="topic-debate-card"
+          >
+            <Scale className="h-3.5 w-3.5" />
+            <span>
+              {debateBusy ? t('mobile.a3.debate.running') : t('mobile.a3.debate.run')}
+            </span>
+          </button>
         </div>
       </article>
+
+      {debateCard ? (
+        <section className="gn-mobile-card space-y-2.5 p-3.5" data-testid="topic-debate-card-result">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+            {t('mobile.a3.debate.title')}
+          </h3>
+          {debateCard.consensus.length > 0 ? (
+            <div>
+              <p className="text-xs font-semibold">{t('mobile.a3.debate.consensus')}</p>
+              <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs">
+                {debateCard.consensus.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {debateCard.coreDivergences.length > 0 ? (
+            <div>
+              <p className="text-xs font-semibold">{t('mobile.a3.debate.divergences')}</p>
+              <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs">
+                {debateCard.coreDivergences.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {debateCard.branches72h.length > 0 ? (
+            <div>
+              <p className="text-xs font-semibold">{t('mobile.a3.debate.branches')}</p>
+              <ul className="mt-1 space-y-1 text-xs">
+                {debateCard.branches72h.map((branch, i) => (
+                  <li key={i} className="rounded-md bg-[var(--canvas)] p-2">
+                    <p className="font-medium">{branch.title}</p>
+                    <p className="text-[var(--muted)]">
+                      {t('mobile.a3.debate.probability', { range: branch.probabilityRange })} ·{' '}
+                      {branch.triggerSignal}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {debateCard.citedSourceIds.length > 0 ? (
+            <p className="text-xs text-[var(--muted)]">
+              {t('mobile.a3.debate.cited')}: {debateCard.citedSourceIds.length}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {differences.length > 0 ? (
+        <section className="gn-mobile-card space-y-2 p-3.5" data-testid="topic-differences">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+            {t('mobile.a3.diff.title')}
+          </h3>
+          <ul className="space-y-2">
+            {differences.map((diff) => (
+              <li key={diff.id} className="rounded-md bg-[var(--canvas)] p-2 text-xs">
+                <p className="font-medium">{diff.key}</p>
+                <p className="mt-1 text-[var(--muted)]">
+                  {t('mobile.a3.diff.before')}: {diff.before.excerpt.slice(0, 120)}
+                </p>
+                <p className="text-[var(--muted)]">
+                  {t('mobile.a3.diff.after')}: {diff.after.excerpt.slice(0, 120)}
+                </p>
+                <a
+                  href={diff.after.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="mt-1 inline-block text-xs underline"
+                >
+                  {t('mobile.a3.diff.viewSource')}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {coverageLens ? (
         <section

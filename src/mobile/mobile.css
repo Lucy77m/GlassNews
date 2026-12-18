@@ -196,6 +196,30 @@
     display: none;
   }
 
+  /* Stage A3 D6 — tablet / foldable broadsheet two-pane layout (>= 768px only) */
+  .gn-adaptive-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 35%) minmax(0, 65%);
+    align-items: start;
+    min-height: 100%;
+  }
+
+  .gn-adaptive-list {
+    min-width: 0;
+    border-right: 1px solid var(--rule-strong);
+    padding-right: 14px;
+  }
+
+  .gn-adaptive-detail {
+    min-width: 0;
+    padding-left: 18px;
+  }
+
+  .gn-adaptive-detail-inner {
+    max-width: 740px;
+    margin: 0 auto;
+  }
+
   /* High-contrast warm charcoal dark paper overrides (>= 4.5:1) */
   :root[data-paper='charcoal-ink'] .gn-mobile-card,
   :root[data-paper='charcoal-ink'] .gn-mobile-tabbar,

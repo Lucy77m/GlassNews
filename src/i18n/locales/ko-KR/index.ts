@@ -12,6 +12,7 @@ import { r21 } from './r21'
 import { r22 } from './r22'
 import { mobile } from './mobile'
 import { mobileA2 } from './mobile-a2'
+import { mobileA3 } from './mobile-a3'
 import type { Messages } from '../zh-CN'
 
 export const koKR: Messages = {
@@ -29,4 +30,5 @@ export const koKR: Messages = {
   ...r22,
   ...mobile,
   ...mobileA2,
+  ...mobileA3,
 }
