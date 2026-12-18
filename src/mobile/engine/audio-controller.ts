@@ -1,5 +1,9 @@
 import { validatePodcastAudio } from '@/core'
 import { createMobileTtsBridge, type MobileTtsBridge } from '@/mobile/native/tts-bridge'
+import {
+  createMobileMediaServiceBridge,
+  type MobileMediaServiceBridge,
+} from '@/mobile/native/media-service-bridge'
 import type { MobileRepository } from '@/mobile/storage'
 
 export type MobileAudioMode = 'idle' | 'tts' | 'podcast'
@@ -55,6 +59,7 @@ export interface MobileAudioControllerOptions {
   repo?: MobileRepository
   ttsBridge?: MobileTtsBridge
   createAudioElement?: () => MobileAudioPlayerAdapter
+  mediaBridge?: MobileMediaServiceBridge
 }
 
 function clampRate(rate: number): number {
@@ -73,10 +78,12 @@ function clampRate(rate: number): number {
 export class MobileAudioController {
   private repo: MobileRepository | null
   private tts: MobileTtsBridge
+  private media: MobileMediaServiceBridge
   private createAudioElement: (() => MobileAudioPlayerAdapter) | null
   private audioEl: MobileAudioPlayerAdapter | null = null
   private listeners = new Set<(state: MobileAudioStateSnapshot) => void>()
   private unsubTts: (() => void) | null = null
+  private unsubMedia: (() => void) | null = null
 
   private paragraphs: string[] = []
   private ttsLang = 'zh-CN'
@@ -88,6 +95,7 @@ export class MobileAudioController {
   constructor(options: MobileAudioControllerOptions = {}) {
     this.repo = options.repo ?? null
     this.tts = options.ttsBridge ?? createMobileTtsBridge()
+    this.media = options.mediaBridge ?? createMobileMediaServiceBridge()
     this.createAudioElement =
       options.createAudioElement ??
       (typeof Audio !== 'undefined' ? () => new Audio() as unknown as MobileAudioPlayerAdapter : null)
@@ -133,6 +141,14 @@ export class MobileAudioController {
         })
       }
     })
+
+    this.unsubMedia = this.media.subscribe((action) => {
+      if (action === 'play') void this.resume()
+      else if (action === 'pause') void this.pause()
+      else if (action === 'prev') void this.stepParagraph(-1)
+      else if (action === 'next') void this.stepParagraph(1)
+      else if (action === 'stop') void this.stop()
+    })
   }
 
   getState(): MobileAudioStateSnapshot {
@@ -149,6 +165,7 @@ export class MobileAudioController {
   private setState(patch: Partial<MobileAudioStateSnapshot>): void {
     this.state = { ...this.state, ...patch }
     this.updateMediaSession()
+    this.syncMediaService()
     const snapshot = this.getState()
     for (const fn of this.listeners) {
       try {
@@ -197,6 +214,22 @@ export class MobileAudioController {
     } catch {
       // Ignore MediaSession unsupported action errors
     }
+  }
+
+  private syncMediaService(): void {
+    if (this.state.mode === 'idle') {
+      void this.media.stop()
+      return
+    }
+    void this.media.updateState({
+      title: this.state.title,
+      subtitle: this.state.mode === 'podcast' ? 'GlassNews Podcast' : 'GlassNews TTS',
+      playing: this.state.status === 'playing',
+      positionSec: this.state.positionSec,
+      durationSec: this.state.durationSec,
+      rate: this.state.rate,
+      kind: this.state.mode === 'podcast' ? 'podcast' : 'article',
+    })
   }
 
   private async persistCurrentState(force = false): Promise<void> {
@@ -515,6 +548,9 @@ export class MobileAudioController {
   dispose(): void {
     this.unsubTts?.()
     this.unsubTts = null
+    this.unsubMedia?.()
+    this.unsubMedia = null
+    void this.media.stop()
     this.teardownPodcastAudio()
     this.listeners.clear()
   }

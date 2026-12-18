@@ -21,6 +21,7 @@ import { isTranslationTargetLang } from '@/contracts/translation'
 import { isUiLocale } from '@/i18n'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { createMobileWebdavFetchImpl } from '@/mobile/native/http-bridge'
+import { getMobileNetworkStatus, type MobileNetworkInfo } from '@/mobile/native/device-bridge'
 import {
   SYNC_PASSPHRASE_VAULT_KEY,
   WEBDAV_PASSWORD_VAULT_KEY,
@@ -40,11 +41,7 @@ const DEVICES_DIR = 'devices'
 
 /** Desktop-only entity kinds preserved losslessly in `sync_passthrough_entities`. */
 export const DESKTOP_PASSTHROUGH_KINDS = new Set<LocalSyncEntityKind>([
-  'dossier',
-  'dossier_item',
   'dossier_draft',
-  'web_watch',
-  'search_watch',
 ])
 
 interface SyncManifest {
@@ -154,6 +151,10 @@ export async function buildMobileSyncEnvelope(
     passthroughs,
     rawTombstones,
     trackingMeta,
+    dossiers,
+    dossierItems,
+    webWatches,
+    searchWatches,
   ] = await Promise.all([
     repo.getSettings(),
     repo.listBookmarks(),
@@ -166,6 +167,10 @@ export async function buildMobileSyncEnvelope(
     repo.listSyncPassthroughEntities(),
     repo.listTombstones(),
     loadTrackingSyncMeta(repo),
+    repo.listTopicDossiers(),
+    repo.listDossierItems(),
+    repo.listWebWatchSources(),
+    repo.listSearchWatchFeeds(),
   ])
 
   const entities: LocalSyncEntityRecord[] = []
@@ -269,6 +274,63 @@ export async function buildMobileSyncEnvelope(
     })
   }
 
+  for (const d of dossiers) {
+    push('dossier', d.id, d.updated_at || d.created_at || nowIso, {
+      title: d.title,
+      angle: d.angle,
+      status: d.status,
+      targetPlatform: d.target_platform,
+      createdAt: d.created_at,
+    })
+  }
+
+  for (const it of dossierItems) {
+    push('dossier_item', it.id, it.added_at || nowIso, {
+      dossierId: it.dossier_id,
+      itemKind: it.item_kind,
+      entityId: it.entity_id,
+      url: it.url,
+      title: it.title,
+      excerpt: it.excerpt,
+      userNote: it.user_note,
+      sortOrder: it.sort_order,
+      addedAt: it.added_at,
+    })
+  }
+
+  for (const w of webWatches) {
+    push('web_watch', w.id, w.updated_at || w.created_at || nowIso, {
+      name: w.name,
+      pageUrl: w.page_url,
+      itemSelector: w.item_selector,
+      titleSelector: w.title_selector,
+      linkSelector: w.link_selector,
+      summarySelector: w.summary_selector,
+      dateSelector: w.date_selector,
+      category: w.category,
+      region: w.region,
+      enabled: w.enabled === 1,
+      createdAt: w.created_at,
+    })
+  }
+
+  for (const s of searchWatches) {
+    push('search_watch', s.id, s.updated_at || s.created_at || nowIso, {
+      name: s.name,
+      query: s.query,
+      excludeTermsJson: s.exclude_terms_json,
+      provider: s.provider,
+      customTemplateUrl: s.custom_template_url,
+      language: s.language,
+      freshnessDays: s.freshness_days,
+      category: s.category,
+      region: s.region,
+      enabled: s.enabled === 1,
+      dailyQuotaLimit: s.daily_quota_limit,
+      createdAt: s.created_at,
+    })
+  }
+
   push('settings_subset', 'default', nowIso, buildSanitizedSettingsSubset(settings))
 
   // Losslessly re-attach desktop-only entities stored in sync_passthrough_entities
@@ -368,6 +430,18 @@ export async function applyMobileSyncEnvelope(
         }
         break
       }
+      case 'dossier':
+        await repo.deleteTopicDossier(t.id)
+        break
+      case 'dossier_item':
+        await repo.deleteDossierItem(t.id)
+        break
+      case 'web_watch':
+        await repo.deleteWebWatchSource(t.id)
+        break
+      case 'search_watch':
+        await repo.deleteSearchWatchFeed(t.id)
+        break
       default:
         break
     }
@@ -541,6 +615,105 @@ export async function applyMobileSyncEnvelope(
         if (Object.keys(patch).length > 0) {
           await repo.saveSettings(patch)
         }
+        break
+      }
+      case 'dossier': {
+        const title = String(p.title ?? '').trim()
+        if (!title) break
+        const statusRaw = String(p.status ?? 'inbox')
+        const status = ['inbox', 'researching', 'drafting', 'published'].includes(statusRaw)
+          ? (statusRaw as 'inbox' | 'researching' | 'drafting' | 'published')
+          : 'inbox'
+        const platformRaw = String(p.targetPlatform ?? 'wechat')
+        const targetPlatform = ['wechat', 'bilibili', 'xiaohongshu', 'research'].includes(platformRaw)
+          ? (platformRaw as 'wechat' | 'bilibili' | 'xiaohongshu' | 'research')
+          : 'wechat'
+        await repo.upsertTopicDossier({
+          id: e.id,
+          title: title.slice(0, 240),
+          angle: String(p.angle ?? ''),
+          status,
+          target_platform: targetPlatform,
+          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'dossier_item': {
+        const dossierId = String(p.dossierId ?? '').trim()
+        const entityId = String(p.entityId ?? e.id ?? '').trim()
+        if (!dossierId || !entityId) break
+        const itemKindRaw = String(p.itemKind ?? 'saved')
+        const itemKind = ['topic', 'saved', 'highlight', 'note'].includes(itemKindRaw)
+          ? (itemKindRaw as 'topic' | 'saved' | 'highlight' | 'note')
+          : 'saved'
+        await repo.upsertDossierItem({
+          id: e.id,
+          dossier_id: dossierId,
+          item_kind: itemKind,
+          entity_id: entityId,
+          url: typeof p.url === 'string' && p.url ? p.url : null,
+          title: String(p.title ?? ''),
+          excerpt: String(p.excerpt ?? ''),
+          user_note: String(p.userNote ?? ''),
+          sort_order: Number(p.sortOrder ?? 0) || 0,
+          added_at: typeof p.addedAt === 'string' && p.addedAt ? p.addedAt : e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'web_watch': {
+        const pageUrl = String(p.pageUrl ?? '').trim()
+        const name = String(p.name ?? '').trim()
+        if (!pageUrl || !name) break
+        await repo.upsertWebWatchSource({
+          id: e.id,
+          name: name.slice(0, 120),
+          page_url: pageUrl.slice(0, 1000),
+          item_selector: String(p.itemSelector ?? ''),
+          title_selector: String(p.titleSelector ?? ''),
+          link_selector: String(p.linkSelector ?? ''),
+          summary_selector: String(p.summarySelector ?? ''),
+          date_selector: String(p.dateSelector ?? ''),
+          category: String(p.category ?? 'hot'),
+          region: String(p.region ?? 'cn'),
+          enabled: p.enabled === true || p.enabled === 1 ? 1 : 0,
+          last_synced_at: null,
+          last_success_at: null,
+          last_error: null,
+          consecutive_failures: 0,
+          item_count: 0,
+          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          updated_at: e.updatedAt || nowIso,
+        })
+        break
+      }
+      case 'search_watch': {
+        const query = String(p.query ?? '').trim()
+        const name = String(p.name ?? '').trim()
+        if (!query || !name) break
+        await repo.upsertSearchWatchFeed({
+          id: e.id,
+          name: name.slice(0, 120),
+          query: query.slice(0, 200),
+          exclude_terms_json: String(p.excludeTermsJson ?? '[]'),
+          provider: String(p.provider ?? 'bing-news-rss'),
+          custom_template_url: String(p.customTemplateUrl ?? ''),
+          language: String(p.language ?? 'zh-CN'),
+          freshness_days: Number(p.freshnessDays ?? 7) || 7,
+          category: String(p.category ?? 'hot'),
+          region: String(p.region ?? 'cn'),
+          enabled: p.enabled === true || p.enabled === 1 ? 1 : 0,
+          daily_quota_limit: Number(p.dailyQuotaLimit ?? 20) || 20,
+          daily_requests_used: 0,
+          quota_date: '',
+          last_synced_at: null,
+          last_success_at: null,
+          last_error: null,
+          consecutive_failures: 0,
+          item_count: 0,
+          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          updated_at: e.updatedAt || nowIso,
+        })
         break
       }
       default:
@@ -768,4 +941,56 @@ export async function runMobileWebdavSync(
     await finishRun('failed', undefined, message)
     return { ok: false, mode: 'webdav', error: message }
   }
+}
+
+/**
+ * One-click recovery for HTTP 412 optimistic-lock conflicts: re-reads the freshest manifest/ETag and
+ * merges local + remote before retrying (equivalent to a fresh sync run with up-to-date If-Match).
+ */
+export async function resolveConflictAndRetryWebdavSync(
+  repo: MobileRepository,
+  options: MobileWebdavSyncOptions = {},
+): Promise<LocalSyncRunResult> {
+  return runMobileWebdavSync(repo, options)
+}
+
+export const AUTO_WEBDAV_SYNC_DEBOUNCE_MS = 10 * 60 * 1000
+const AUTO_WEBDAV_SYNC_KV_KEY = 'last_auto_webdav_sync_at'
+
+export interface AutoWebdavSyncDecision {
+  shouldSync: boolean
+  reason: 'ok' | 'disabled' | 'not_configured' | 'offline' | 'cellular' | 'debounced'
+}
+
+/**
+ * Foreground-return debounced auto-sync gate (Stage A3 D6). Honors `webdavAutoSync` and
+ * `webdavAutoSyncWifiOnly`; never silently changes the network mode; 10-minute debounce.
+ */
+export async function shouldRunAutoWebdavSync(
+  repo: MobileRepository,
+  options: { nowMs?: number; networkInfo?: MobileNetworkInfo; debounceMs?: number } = {},
+): Promise<AutoWebdavSyncDecision> {
+  const settings = await repo.getSettings()
+  if (!settings.webdavAutoSync) return { shouldSync: false, reason: 'disabled' }
+  if (!settings.webdavEnabled || !settings.webdavUrl.trim()) return { shouldSync: false, reason: 'not_configured' }
+  const network = options.networkInfo ?? (await getMobileNetworkStatus())
+  if (!network.connected) return { shouldSync: false, reason: 'offline' }
+  if (settings.webdavAutoSyncWifiOnly && !network.isWifi) return { shouldSync: false, reason: 'cellular' }
+  const nowMs = options.nowMs ?? Date.now()
+  const debounceMs = options.debounceMs ?? AUTO_WEBDAV_SYNC_DEBOUNCE_MS
+  const lastRaw = await repo.getKv(AUTO_WEBDAV_SYNC_KV_KEY)
+  if (lastRaw) {
+    const lastMs = Date.parse(lastRaw)
+    if (Number.isFinite(lastMs) && nowMs - lastMs < debounceMs) {
+      return { shouldSync: false, reason: 'debounced' }
+    }
+  }
+  return { shouldSync: true, reason: 'ok' }
+}
+
+export async function recordAutoWebdavSyncTimestamp(
+  repo: MobileRepository,
+  nowMs: number = Date.now(),
+): Promise<void> {
+  await repo.setKv(AUTO_WEBDAV_SYNC_KV_KEY, new Date(nowMs).toISOString())
 }

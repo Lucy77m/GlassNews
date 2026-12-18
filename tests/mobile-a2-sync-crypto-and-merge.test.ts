@@ -300,15 +300,15 @@ describe('Mobile Stage A2: Desktop <-> Mobile Sync Crypto, LWW Merge & Passthrou
     const mobileBookmarks = await repo.listBookmarks()
     expect(mobileBookmarks.some((b) => b.item_key === 'bk-from-desktop')).toBe(true)
 
-    // All 5 desktop-only kinds are stored losslessly in sync_passthrough_entities
+    // Stage A3: only dossier_draft remains a lossless passthrough; the other 4 kinds are native tables
     const passthroughs = await repo.listSyncPassthroughEntities()
-    expect(passthroughs.map((p) => p.entity_kind).sort()).toEqual([
-      'dossier',
-      'dossier_draft',
-      'dossier_item',
-      'search_watch',
-      'web_watch',
-    ])
+    expect(passthroughs.map((p) => p.entity_kind).sort()).toEqual(['dossier_draft'])
+
+    // Stage A3 native entities are materialized into first-class tables
+    expect((await repo.getTopicDossier('dos-1'))?.title).toBe('AI Chip Supply Chain')
+    expect((await repo.listDossierItems('dos-1')).some((i) => i.id === 'di-1')).toBe(true)
+    expect((await repo.listWebWatchSources()).some((w) => w.id === 'ww-1')).toBe(true)
+    expect((await repo.listSearchWatchFeeds()).some((s) => s.id === 'sw-1')).toBe(true)
 
     // Uploaded mobile file can be decrypted by desktop and STILL carries all 5 desktop-only entities!
     const deviceId = await repo.getOrCreateDeviceId()
@@ -334,6 +334,8 @@ describe('Mobile Stage A2: Desktop <-> Mobile Sync Crypto, LWW Merge & Passthrou
     await applyMobileSyncEnvelope(repo, deleteEnv)
     const afterDelete = await repo.listSyncPassthroughEntities()
     expect(afterDelete.some((p) => p.entity_kind === 'dossier' && p.entity_id === 'dos-1')).toBe(false)
+    // Stage A3: dossier tombstone removes the native dossier row
+    expect(await repo.getTopicDossier('dos-1')).toBeNull()
   })
 
   it('desktop local-sync-merge supports optional workspace bookmark/tracking sync while keeping no-workspace backward compatibility', async () => {

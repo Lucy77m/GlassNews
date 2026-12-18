@@ -22,6 +22,10 @@ import {
 import type { Platform, SourceItem, TimeBasis } from '@/contracts/glassnews'
 import { getMobileNetworkStatus, type MobileNetworkInfo } from '@/mobile/native/device-bridge'
 import { createMobileFetch } from '@/mobile/native/http-bridge'
+import { recordMobileReportRevisions } from './front-page-diff-service'
+import { recomputeMobileRumorStates } from './rumor-desk-service'
+import { syncAllMobileFeedSyncAccounts } from './feed-sync-service'
+import { syncAllMobileWatches } from './watches-and-discovery-service'
 import {
   runMobileRetentionCleanup,
   type MobileAdapterStateRow,
@@ -88,6 +92,10 @@ export interface MobileSyncOptions {
   runRetention?: boolean
   /** Skip full topic rebuild when a targeted sync collected 0 new rows. */
   skipTopicsIfEmpty?: boolean
+  /** Skip R17 revision/rank recording + R18 rumor recompute when false. */
+  runDerived?: boolean
+  /** Skip ecosystem (FreshRSS/Miniflux + Web/Search Watch) sync when false. */
+  runEcosystem?: boolean
 }
 
 function safeNormalizeUrl(rawUrl: string): string | null {
@@ -595,6 +603,28 @@ export async function syncMobileAll(
       await runMobileRetentionCleanup(repo, settings.retentionDays)
     } catch {
       // Non-fatal: retention cleanup failure must not fail sync
+    }
+  }
+
+  if (options.runDerived !== false) {
+    try {
+      await recordMobileReportRevisions(repo, syncedAt)
+      await recomputeMobileRumorStates(repo, syncedAt)
+    } catch {
+      // Non-fatal: derived R17/R18 computation must not fail the base sync
+    }
+  }
+
+  if (options.runEcosystem !== false) {
+    try {
+      await syncAllMobileFeedSyncAccounts(repo, { now: new Date(syncedAt) })
+    } catch {
+      // Non-fatal: single-account feed sync isolated
+    }
+    try {
+      await syncAllMobileWatches(repo, syncedAt)
+    } catch {
+      // Non-fatal: watch sync isolated
     }
   }
 

@@ -164,11 +164,24 @@ export interface MobileBackupV4 {
     audioStates: MobileAudioStateRow[]
     feedGroups: MobileFeedGroupRow[]
     feedGroupMembers: MobileFeedGroupMemberRow[]
+    /** Stage A3 R19 selective extension (dossier_draft stays passthrough, never exported). */
+    dossiers?: {
+      dossiers: import('@/mobile/storage').MobileDossierRow[]
+      items: import('@/mobile/storage').MobileDossierItemRow[]
+    }
+    /** Stage A3 R20/R21 selective extension (secrets & comment cache never exported). */
+    r20?: {
+      webWatchSources: import('@/mobile/storage').MobileWebWatchSourceRow[]
+      searchWatchFeeds: import('@/mobile/storage').MobileSearchWatchFeedRow[]
+    }
+    r21?: {
+      weeklyReviews: import('@/mobile/storage').MobileWeeklyReviewRow[]
+    }
   }
 }
 
 export async function exportMobileBackupV4(repo: MobileRepository): Promise<MobileBackupV4> {
-  const [settings, bookmarks, trackings, feeds, readItems, highlights, audioStates, feedGroups, feedGroupMembers] =
+  const [settings, bookmarks, trackings, feeds, readItems, highlights, audioStates, feedGroups, feedGroupMembers, dossiers, dossierItems, webWatchSources, searchWatchFeeds, weeklyReviews] =
     await Promise.all([
       repo.getSettings(),
       repo.listBookmarks(),
@@ -179,7 +192,19 @@ export async function exportMobileBackupV4(repo: MobileRepository): Promise<Mobi
       repo.listAudioStates(),
       repo.listFeedGroups(),
       repo.listFeedGroupMembers(),
+      repo.listTopicDossiers(),
+      repo.listDossierItems(),
+      repo.listWebWatchSources(),
+      repo.listSearchWatchFeeds(),
+      repo.listWeeklyReviews(),
     ])
+
+  const stageA3 = {
+    dossiers: { dossiers, items: dossierItems },
+    r20: { webWatchSources, searchWatchFeeds },
+    r21: { weeklyReviews },
+  }
+  stripSecretsDeep(stageA3)
 
   return {
     format: MOBILE_BACKUP_FORMAT,
@@ -221,6 +246,7 @@ export async function exportMobileBackupV4(repo: MobileRepository): Promise<Mobi
       audioStates,
       feedGroups,
       feedGroupMembers,
+      ...stageA3,
     },
   }
 }
@@ -234,6 +260,10 @@ export interface BackupImportSummary {
   importedHighlights?: number
   importedAudioStates?: number
   importedFeedGroups?: number
+  importedDossiers?: number
+  importedDossierItems?: number
+  importedWebWatches?: number
+  importedSearchWatches?: number
   error?: string
 }
 
@@ -799,6 +829,145 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   }
   await runSequentially(membersToUpsert, (row) => repo.upsertFeedGroupMember(row))
 
+  // 9. Stage A3: dossiers (data.dossiers) — never include dossier_draft (passthrough-only)
+  const dataDossiers = asRecord(data.dossiers)
+  let importedDossiers = 0
+  let importedDossierItems = 0
+  if (dataDossiers) {
+    const dossierList = Array.isArray(dataDossiers.dossiers) ? dataDossiers.dossiers : []
+    const dossierRows: Parameters<MobileRepository['upsertTopicDossier']>[0][] = []
+    for (const item of dossierList) {
+      const d = asRecord(item)
+      if (!d) continue
+      const id = typeof d.id === 'string' ? d.id.trim() : ''
+      const title = typeof d.title === 'string' ? d.title.trim() : ''
+      if (!id || !title) continue
+      const statusRaw = typeof d.status === 'string' ? d.status : 'inbox'
+      const status = (['inbox', 'researching', 'drafting', 'published'].includes(statusRaw) ? statusRaw : 'inbox') as 'inbox' | 'researching' | 'drafting' | 'published'
+      const platformRaw = typeof d.target_platform === 'string' ? d.target_platform : typeof d.targetPlatform === 'string' ? d.targetPlatform : 'wechat'
+      const targetPlatform = (['wechat', 'bilibili', 'xiaohongshu', 'research'].includes(platformRaw) ? platformRaw : 'wechat') as 'wechat' | 'bilibili' | 'xiaohongshu' | 'research'
+      dossierRows.push({
+        id,
+        title: title.slice(0, 240),
+        angle: typeof d.angle === 'string' ? d.angle : typeof d.angleNote === 'string' ? d.angleNote : '',
+        status,
+        target_platform: targetPlatform,
+        created_at: typeof d.created_at === 'string' ? d.created_at : typeof d.createdAt === 'string' ? d.createdAt : nowIso,
+        updated_at: typeof d.updated_at === 'string' ? d.updated_at : nowIso,
+      })
+    }
+    await runSequentially(dossierRows, (row) => repo.upsertTopicDossier(row))
+    importedDossiers = dossierRows.length
+
+    const itemList = Array.isArray(dataDossiers.items) ? dataDossiers.items : []
+    const itemRows: Parameters<MobileRepository['upsertDossierItem']>[0][] = []
+    for (const item of itemList) {
+      const it = asRecord(item)
+      if (!it) continue
+      const id = typeof it.id === 'string' ? it.id.trim() : ''
+      const dossierId = typeof it.dossier_id === 'string' ? it.dossier_id : typeof it.dossierId === 'string' ? it.dossierId : ''
+      const entityId = typeof it.entity_id === 'string' ? it.entity_id : typeof it.entityId === 'string' ? it.entityId : ''
+      if (!id || !dossierId || !entityId) continue
+      const itemKindRaw = typeof it.item_kind === 'string' ? it.item_kind : typeof it.itemKind === 'string' ? it.itemKind : 'saved'
+      const itemKind = (['topic', 'saved', 'highlight', 'note'].includes(itemKindRaw) ? itemKindRaw : 'saved') as 'topic' | 'saved' | 'highlight' | 'note'
+      itemRows.push({
+        id,
+        dossier_id: dossierId,
+        item_kind: itemKind,
+        entity_id: entityId,
+        url: typeof it.url === 'string' ? it.url : null,
+        title: typeof it.title === 'string' ? it.title : '',
+        excerpt: typeof it.excerpt === 'string' ? it.excerpt : '',
+        user_note: typeof it.user_note === 'string' ? it.user_note : typeof it.userNote === 'string' ? it.userNote : '',
+        sort_order: Number(it.sort_order ?? it.sortOrder ?? 0) || 0,
+        added_at: typeof it.added_at === 'string' ? it.added_at : typeof it.addedAt === 'string' ? it.addedAt : nowIso,
+      })
+    }
+    await runSequentially(itemRows, (row) => repo.upsertDossierItem(row))
+    importedDossierItems = itemRows.length
+  }
+
+  // 10. Stage A3: web watch & search watch (data.r20)
+  const dataR20 = asRecord(data.r20)
+  let importedWebWatches = 0
+  let importedSearchWatches = 0
+  if (dataR20) {
+    const webList = Array.isArray(dataR20.webWatchSources) ? dataR20.webWatchSources : []
+    const webRows: Parameters<MobileRepository['upsertWebWatchSource']>[0][] = []
+    for (const item of webList) {
+      const w = asRecord(item)
+      if (!w) continue
+      const id = typeof w.id === 'string' ? w.id.trim() : ''
+      const pageUrl = typeof w.page_url === 'string' ? w.page_url : typeof w.pageUrl === 'string' ? w.pageUrl : ''
+      if (!id || !pageUrl) continue
+      try {
+        const safe = assertSafePublicUrl(pageUrl)
+        webRows.push({
+          id,
+          name: typeof w.name === 'string' ? w.name.slice(0, 120) : safe.hostname,
+          page_url: safe.toString(),
+          item_selector: String(w.item_selector ?? w.itemSelector ?? ''),
+          title_selector: String(w.title_selector ?? w.titleSelector ?? ''),
+          link_selector: String(w.link_selector ?? w.linkSelector ?? ''),
+          summary_selector: String(w.summary_selector ?? w.summarySelector ?? ''),
+          date_selector: String(w.date_selector ?? w.dateSelector ?? ''),
+          category: String(w.category ?? 'hot'),
+          region: String(w.region ?? 'cn'),
+          enabled: w.enabled === false || w.enabled === 0 ? 0 : 1,
+          last_synced_at: null,
+          last_success_at: null,
+          last_error: null,
+          consecutive_failures: 0,
+          item_count: Number(w.item_count ?? 0) || 0,
+          created_at: typeof w.created_at === 'string' ? w.created_at : nowIso,
+          updated_at: typeof w.updated_at === 'string' ? w.updated_at : nowIso,
+        })
+      } catch {
+        // skip unsafe web watch url
+      }
+    }
+    await runSequentially(webRows, (row) => repo.upsertWebWatchSource(row))
+    importedWebWatches = webRows.length
+
+    const searchList = Array.isArray(dataR20.searchWatchFeeds) ? dataR20.searchWatchFeeds : []
+    const searchRows: Parameters<MobileRepository['upsertSearchWatchFeed']>[0][] = []
+    for (const item of searchList) {
+      const s = asRecord(item)
+      if (!s) continue
+      const id = typeof s.id === 'string' ? s.id.trim() : ''
+      const query = typeof s.query === 'string' ? s.query.trim() : ''
+      if (!id || !query) continue
+      searchRows.push({
+        id,
+        name: typeof s.name === 'string' ? s.name.slice(0, 120) : query.slice(0, 120),
+        query: query.slice(0, 200),
+        exclude_terms_json: typeof s.exclude_terms_json === 'string' ? s.exclude_terms_json : typeof s.excludeTermsJson === 'string' ? s.excludeTermsJson : '[]',
+        provider: String(s.provider ?? 'bing-news-rss'),
+        custom_template_url: String(s.custom_template_url ?? s.customTemplateUrl ?? ''),
+        language: String(s.language ?? 'zh-CN'),
+        freshness_days: Number(s.freshness_days ?? s.freshnessDays ?? 7) || 7,
+        category: String(s.category ?? 'hot'),
+        region: String(s.region ?? 'cn'),
+        enabled: s.enabled === false || s.enabled === 0 ? 0 : 1,
+        daily_quota_limit: Number(s.daily_quota_limit ?? s.dailyQuotaLimit ?? 20) || 20,
+        daily_requests_used: 0,
+        quota_date: '',
+        last_synced_at: null,
+        last_success_at: null,
+        last_error: null,
+        consecutive_failures: 0,
+        item_count: Number(s.item_count ?? 0) || 0,
+        created_at: typeof s.created_at === 'string' ? s.created_at : nowIso,
+        updated_at: typeof s.updated_at === 'string' ? s.updated_at : nowIso,
+      })
+    }
+    await runSequentially(searchRows, (row) => repo.upsertSearchWatchFeed(row))
+    importedSearchWatches = searchRows.length
+  }
+
+  // Self-heal any residual 'running' copilot messages carried over (never persist them as running).
+  await repo.abortRunningCopilotMessages().catch(() => 0)
+
   return {
     ok: true,
     importedFeeds,
@@ -808,5 +977,9 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     importedHighlights,
     importedAudioStates,
     importedFeedGroups,
+    importedDossiers,
+    importedDossierItems,
+    importedWebWatches,
+    importedSearchWatches,
   }
 }
