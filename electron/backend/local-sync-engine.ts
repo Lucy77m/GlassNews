@@ -3,12 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { LocalSyncEnvelope, LocalSyncMergeStats, LocalSyncRun, LocalSyncRunResult } from '../../src/contracts/r21'
+import type { SavedArticleItem, TopicTracking } from '../../src/contracts/workspace'
 import type { DbRow } from './database'
 import {
   applyLocalSyncEnvelope,
   buildLocalSyncEnvelope,
   decodeRemoteSyncFile,
   mergeManyLocalSyncEnvelopes,
+  type SyncableWorkspaceSlice,
 } from './local-sync-merge'
 import { serializeSyncEnvelope } from './sync-crypto'
 import { WebdavClient, type WebdavFetchImpl } from './webdav-client'
@@ -24,6 +26,8 @@ export interface LocalFolderSyncOptions {
   now?: Date
   settingsSubset?: Record<string, unknown>
   dbInfo?: DatabaseSync
+  readWorkspace?: () => SyncableWorkspaceSlice | undefined
+  writeWorkspace?: (next: { savedArticles: SavedArticleItem[]; trackings: Record<string, TopicTracking> }) => void
 }
 
 export interface LocalWebdavSyncOptions {
@@ -40,6 +44,8 @@ export interface LocalWebdavSyncOptions {
   settingsSubset?: Record<string, unknown>
   fetchImpl?: WebdavFetchImpl
   dbInfo?: DatabaseSync
+  readWorkspace?: () => SyncableWorkspaceSlice | undefined
+  writeWorkspace?: (next: { savedArticles: SavedArticleItem[]; trackings: Record<string, TopicTracking> }) => void
 }
 
 interface SyncManifest {
@@ -157,10 +163,12 @@ export function syncLocalFolderSync(
     const devicesDir = join(rootDir, DEVICES_DIR)
     if (!existsSync(devicesDir)) mkdirSync(devicesDir, { recursive: true })
 
+    const workspaceSlice = options.readWorkspace?.()
     const localEnvelope = buildLocalSyncEnvelope(db, {
       deviceId,
       now: nowIso,
       settingsSubset: options.settingsSubset,
+      workspace: workspaceSlice,
     })
     const ownFileName = `${safeDeviceFileName(deviceId)}.json`
     const remoteEnvelopes: LocalSyncEnvelope[] = []
@@ -179,7 +187,22 @@ export function syncLocalFolderSync(
     }
 
     const { merged, stats } = mergeManyLocalSyncEnvelopes(localEnvelope, remoteEnvelopes)
-    applyLocalSyncEnvelope(db, merged, { now: nowIso })
+    applyLocalSyncEnvelope(db, merged, {
+      now: nowIso,
+      workspace: workspaceSlice,
+      ...(options.writeWorkspace
+        ? {
+            onWorkspaceMerged: (next) => {
+              if (next.changed) {
+                options.writeWorkspace?.({
+                  savedArticles: next.savedArticles,
+                  trackings: next.trackings,
+                })
+              }
+            },
+          }
+        : {}),
+    })
 
     const ownEnvelope: LocalSyncEnvelope = { ...merged, deviceId, exportedAt: nowIso }
     atomicWriteText(join(devicesDir, ownFileName), serializeSyncEnvelope(ownEnvelope, options.passphrase ?? null))
@@ -254,10 +277,12 @@ export async function syncLocalWebdav(
     const manifest = manifestFromText(manifestRes?.text ?? null)
     const ownFileName = `${safeDeviceFileName(deviceId)}.json`
 
+    const workspaceSlice = options.readWorkspace?.()
     const localEnvelope = buildLocalSyncEnvelope(db, {
       deviceId,
       now: nowIso,
       settingsSubset: options.settingsSubset,
+      workspace: workspaceSlice,
     })
     const remoteEnvelopes: LocalSyncEnvelope[] = []
     const deviceFiles = new Set<string>(
@@ -283,7 +308,22 @@ export async function syncLocalWebdav(
     }
 
     const { merged, stats } = mergeManyLocalSyncEnvelopes(localEnvelope, remoteEnvelopes)
-    applyLocalSyncEnvelope(db, merged, { now: nowIso })
+    applyLocalSyncEnvelope(db, merged, {
+      now: nowIso,
+      workspace: workspaceSlice,
+      ...(options.writeWorkspace
+        ? {
+            onWorkspaceMerged: (next) => {
+              if (next.changed) {
+                options.writeWorkspace?.({
+                  savedArticles: next.savedArticles,
+                  trackings: next.trackings,
+                })
+              }
+            },
+          }
+        : {}),
+    })
 
     const ownEnvelope: LocalSyncEnvelope = { ...merged, deviceId, exportedAt: nowIso }
     const ownBody = serializeSyncEnvelope(ownEnvelope, options.passphrase ?? null)
