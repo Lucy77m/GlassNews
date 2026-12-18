@@ -141,3 +141,12 @@
 ## 6. 阶段收口与归档
 
 阶段完成或方案被替换时，先刷新 `plans/CURRENT.md` 与相关文档，必要时运行工作台归档脚本；`plans/archive/` 只保留 `.gitkeep` 与 `HISTORY_R0_R11.md`，不要重新堆积碎片 `CURRENT_*.md`。历史归档仅作回溯，不覆盖现行规范。
+
+## R24 开发态补充（以此节为准，SQLite v23，Backup v4）
+
+1. **自愈不静默改数据**：任何从快照/备份恢复必须经用户确认并先留当前库副本；安全模式只关停功能、不删任何数据。
+2. **稳定性数据隔离**：`stability_events` / `health_snapshots` 不进 Backup v4、不进 MCP 输出；诊断包经硬脱敏，不含路径、Token、Cookie。
+3. **跨语零作弊**：冻结 600 对集只读；holdout 不参与调参；词典静态离线、运行时零外发标题；未达标如实 `WARN_NOT_MET`；`zh-zh`/`en-en` 路径不得退化。
+4. **a11y 与光学护栏**：检查器零新增依赖；`liquid-glass/` 零改动；`[data-glass-host] ≤ 8`、静止/移鼠 WebGL2 绘制 = 0；新样式全入 `@layer gn-components`；不引入纯黑/霓虹/发光边框。
+5. **429 不换通路**：沿用 R14；退避只影响频率，不改路由、不改用户已保存代理模式。
+6. **门面行数与零发布**：`main.ts ≤350`；零 push/tag/Release；`plans/` 顶层 2 份；`src/mobile/` 零改动；MCP 保持 **51 Tools / 9 Resources / 7 Prompts**（本阶段不新增 MCP 工具，避免 skill-sync 抖动）。

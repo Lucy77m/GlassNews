@@ -158,3 +158,12 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 - **R21 生态与同步**：`pnpm benchmark:r21` 达标且 5×4×2 视觉矩阵 40/40 通过；`e2e/r21-ecosystem-and-polish.spec.ts` 通过；同步凭据仅存 `safeStorage` 且纳入 `isProtectedVaultKey()`/脱敏/Backup 剥离，绝不写入 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出；SMTP/WebDAV/Embedding/自托管同步严守 SSRF、TLS、CRLF 与超时限制；聚类冻结验证集哈希不符或放宽阈值即失败。
 - **R22 导航、源包与外部热议**：`pnpm benchmark:r22` 19 项预算全达标（R22 新增 4 项 + R18–R21 15 项零回归）；`e2e/r22-navigation-sources-comments.spec.ts` 通过；视觉矩阵 40/40 且每组合 `[data-glass-host]=4 ≤ 8`、静止与移鼠绘制均为 0；12 路评论 Provider 全部公开只读、逐跳 SSRF 护栏、`external_comment_cache` 不导出、四语 `r22.ts` 等价；未实测项（R17 独立真实样本与真人对照、可选 Embedding 重排真实提供方、12 路评论 Provider 逐一真实线上人工抽检、Linux/macOS 实机与签名）必须标记 `NOT_RUN`，不得夸大。
 - **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址；任何零 Key 精读/听读/本地证据副驾驶/覆盖盲点/网页监测/零 Key 搜索源/回顶/键盘速览/源包目录/外部评论必须填写付费 Key 才可用；`tts-api-key:*` 或 `search-api-key:*` 出现在 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出中；网页监测执行目标网页脚本、读取原貌网页 Cookie、绕过 SSRF/大小/超时护栏或伪造来源发布时间；外部评论读取 `persist:reader-web` Cookie、绕过登录墙、后台静默拉取、跳过逐跳 SSRF 校验或使用 `dangerouslySetInnerHTML` 渲染；备份 v4 导出 `external_comment_cache`。
+
+## R24 开发态补充（以此节为准，SQLite v23，Backup v4）
+
+1. **自愈不静默改数据**：任何从快照/备份恢复必须经用户确认并先留当前库副本；安全模式只关停功能、不删任何数据。
+2. **稳定性数据隔离**：`stability_events` / `health_snapshots` 不进 Backup v4、不进 MCP 输出；诊断包经硬脱敏，不含路径、Token、Cookie。
+3. **跨语零作弊**：冻结 600 对集只读；holdout 不参与调参；词典静态离线、运行时零外发标题；未达标如实 `WARN_NOT_MET`；`zh-zh`/`en-en` 路径不得退化。
+4. **a11y 与光学护栏**：检查器零新增依赖；`liquid-glass/` 零改动；`[data-glass-host] ≤ 8`、静止/移鼠 WebGL2 绘制 = 0；新样式全入 `@layer gn-components`；不引入纯黑/霓虹/发光边框。
+5. **429 不换通路**：沿用 R14；退避只影响频率，不改路由、不改用户已保存代理模式。
+6. **门面行数与零发布**：`main.ts ≤350`；零 push/tag/Release；`plans/` 顶层 2 份；`src/mobile/` 零改动；MCP 保持 **51 Tools / 9 Resources / 7 Prompts**（本阶段不新增 MCP 工具，避免 skill-sync 抖动）。
