@@ -1,42 +1,113 @@
 param(
-  [switch]$CheckOnly
+  [switch]$CheckOnly,
+  [switch]$RunTests
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $androidDir = Join-Path $repoRoot 'android'
 
-Write-Host '[GlassNews Mobile] Probing local Android build prerequisites (read-only)...' -ForegroundColor Cyan
+function Test-CompatibleJavaExe {
+  param([string]$JavaExe)
+  if (-not $JavaExe -or -not (Test-Path $JavaExe)) {
+    return @{ Ok = $false; Version = '' }
+  }
+  $out = & cmd /c "`"$JavaExe`" -version 2>&1"
+  $firstLine = ($out | Select-Object -First 1) -as [string]
+  if ($firstLine -and ($firstLine -match '"(17|21)\.')) {
+    return @{ Ok = $true; Version = $firstLine }
+  }
+  return @{ Ok = $false; Version = $firstLine }
+}
 
-# 1. Probe JDK 17/21
-$javaCmd = Get-Command java -ErrorAction SilentlyContinue
+Write-Host '[GlassNews Mobile] Probing local Android build prerequisites (D-drive aware, read-only)...' -ForegroundColor Cyan
+
+# 1. Probe JDK 17/21 (prefer D:\tools\jdk-21 / jdk-17, then JAVA_HOME, then PATH)
 $javaOk = $false
+$resolvedJavaHome = ''
 $javaVersionLine = ''
-if ($javaCmd) {
-  $javaOut = & cmd /c "java -version 2>&1"
-  $javaVersionLine = ($javaOut | Select-Object -First 1) -as [string]
-  if ($javaVersionLine -match '"(17|21)\.') {
+
+$jdkCandidates = New-Object System.Collections.Generic.List[string]
+[void]$jdkCandidates.Add('D:\tools\jdk-21')
+[void]$jdkCandidates.Add('D:\tools\jdk-17')
+if (Test-Path 'D:\tools') {
+  Get-ChildItem -Path 'D:\tools' -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+    if ($_.Name -match '^jdk-(17|21)') {
+      [void]$jdkCandidates.Add($_.FullName)
+    }
+  }
+}
+if ($env:JAVA_HOME) {
+  [void]$jdkCandidates.Add($env:JAVA_HOME)
+}
+
+$seenJdk = @{}
+foreach ($dir in $jdkCandidates) {
+  if (-not $dir -or $seenJdk.ContainsKey($dir)) { continue }
+  $seenJdk[$dir] = $true
+  $javaExe = Join-Path $dir 'bin\java.exe'
+  $probe = Test-CompatibleJavaExe -JavaExe $javaExe
+  if ($probe.Ok) {
     $javaOk = $true
+    $resolvedJavaHome = $dir
+    $javaVersionLine = $probe.Version
+    break
+  } elseif (-not $javaVersionLine -and $probe.Version) {
+    $javaVersionLine = $probe.Version
   }
 }
 
-# 2. Probe ANDROID_HOME / ANDROID_SDK_ROOT
-$sdkDir = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { '' }
+if (-not $javaOk) {
+  $javaCmd = Get-Command java -ErrorAction SilentlyContinue
+  if ($javaCmd) {
+    $probe = Test-CompatibleJavaExe -JavaExe $javaCmd.Source
+    if ($probe.Ok) {
+      $javaOk = $true
+      $javaVersionLine = $probe.Version
+    } elseif (-not $javaVersionLine -and $probe.Version) {
+      $javaVersionLine = $probe.Version
+    }
+  }
+}
+
+# 2. Probe Android SDK (prefer D:\Android\Sdk, then ANDROID_HOME / ANDROID_SDK_ROOT)
+$sdkDir = ''
+if (Test-Path 'D:\Android\Sdk') {
+  $sdkDir = 'D:\Android\Sdk'
+} elseif ($env:ANDROID_HOME -and (Test-Path $env:ANDROID_HOME)) {
+  $sdkDir = $env:ANDROID_HOME
+} elseif ($env:ANDROID_SDK_ROOT -and (Test-Path $env:ANDROID_SDK_ROOT)) {
+  $sdkDir = $env:ANDROID_SDK_ROOT
+}
 $sdkOk = ($sdkDir -ne '') -and (Test-Path $sdkDir)
 
-Write-Host ("  JAVA_HOME   : {0}" -f ($env:JAVA_HOME ?? '<unset>'))
-Write-Host ("  java        : {0}" -f ($(if ($javaVersionLine) { $javaVersionLine } else { '<not found>' })))
-Write-Host ("  ANDROID_HOME: {0}" -f ($(if ($sdkDir) { $sdkDir } else { '<unset>' })))
+# 3. Resolve process-scoped D-drive cache directories (never write registry or C-drive caches)
+$androidUserHome = if ($env:ANDROID_USER_HOME) { $env:ANDROID_USER_HOME } elseif (Test-Path 'D:\') { 'D:\Android\.android' } else { '' }
+$gradleUserHome = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } elseif (Test-Path 'D:\') { 'D:\Android\.gradle' } else { '' }
+
+$displayJavaHome = if ($resolvedJavaHome) { $resolvedJavaHome } elseif ($env:JAVA_HOME) { $env:JAVA_HOME } else { '<unset>' }
+$displayJavaVer = if ($javaVersionLine) { $javaVersionLine } else { '<not found>' }
+$displaySdk = if ($sdkDir) { $sdkDir } else { '<unset>' }
+$displayAndroidUser = if ($androidUserHome) { $androidUserHome } else { '<default>' }
+$displayGradleUser = if ($gradleUserHome) { $gradleUserHome } else { '<default>' }
+
+Write-Host ("  JAVA_HOME        : {0}" -f $displayJavaHome)
+Write-Host ("  java             : {0}" -f $displayJavaVer)
+Write-Host ("  ANDROID_HOME     : {0}" -f $displaySdk)
+Write-Host ("  ANDROID_USER_HOME: {0}" -f $displayAndroidUser)
+Write-Host ("  GRADLE_USER_HOME : {0}" -f $displayGradleUser)
+Write-Host ("  RunTests         : {0}" -f ([bool]$RunTests))
 
 if (-not $javaOk -or -not $sdkOk) {
   Write-Host ''
   Write-Host '[GlassNews Mobile] Missing required Android build toolchain (zero auto-install policy):' -ForegroundColor Yellow
   if (-not $javaOk) {
-    Write-Host '  - Install JDK 17 or JDK 21 (e.g. Eclipse Temurin 21) and set JAVA_HOME + PATH.' -ForegroundColor Yellow
+    Write-Host '  - Install JDK 17 or JDK 21 into D:\tools\jdk-21 (do not use JDK 25).' -ForegroundColor Yellow
   }
   if (-not $sdkOk) {
-    Write-Host '  - Install Android SDK Command-Line Tools / Android Studio and set ANDROID_HOME.' -ForegroundColor Yellow
+    Write-Host '  - Install Android SDK into D:\Android\Sdk.' -ForegroundColor Yellow
   }
+  Write-Host '  - Run explicitly to provision on D: drive: pwsh.exe -NoProfile -File scripts/setup-android-toolchain-d.ps1 -Apply' -ForegroundColor Yellow
   Write-Host '  - Or trigger the manual GitHub Actions workflow: .github/workflows/android-debug.yml' -ForegroundColor Yellow
   exit 1
 }
@@ -51,6 +122,22 @@ if ($CheckOnly) {
   exit 0
 }
 
+# Process-scoped environment wiring (only for this build process)
+if ($resolvedJavaHome) {
+  $env:JAVA_HOME = $resolvedJavaHome
+  $env:PATH = "$resolvedJavaHome\bin;$env:PATH"
+}
+$env:ANDROID_HOME = $sdkDir
+$env:ANDROID_SDK_ROOT = $sdkDir
+if ($androidUserHome) {
+  if (-not (Test-Path $androidUserHome)) { New-Item -ItemType Directory -Path $androidUserHome -Force | Out-Null }
+  $env:ANDROID_USER_HOME = $androidUserHome
+}
+if ($gradleUserHome) {
+  if (-not (Test-Path $gradleUserHome)) { New-Item -ItemType Directory -Path $gradleUserHome -Force | Out-Null }
+  $env:GRADLE_USER_HOME = $gradleUserHome
+}
+
 Push-Location $repoRoot
 try {
   Write-Host '[GlassNews Mobile] Building mobile bundle and syncing Capacitor Android...' -ForegroundColor Cyan
@@ -61,6 +148,14 @@ try {
 
   Push-Location $androidDir
   try {
+    if ($RunTests) {
+      Write-Host '[GlassNews Mobile] Running Gradle testDebugUnitTest...' -ForegroundColor Cyan
+      & .\gradlew.bat testDebugUnitTest
+      if ($LASTEXITCODE -ne 0) {
+        throw "gradlew testDebugUnitTest failed with exit code $LASTEXITCODE"
+      }
+    }
+
     Write-Host '[GlassNews Mobile] Running Gradle assembleDebug...' -ForegroundColor Cyan
     & .\gradlew.bat assembleDebug
     if ($LASTEXITCODE -ne 0) {

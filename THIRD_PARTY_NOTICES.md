@@ -25,8 +25,9 @@ The tables below list direct packages. Bundled font files have separate OFL term
 | `@fontsource/inter` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
 | `@fontsource/newsreader` | SIL OFL 1.1 / MIT | https://github.com/fontsource/font-files |
 | Noto Sans SC Variable (`@fontsource-variable/noto-sans-sc`) | SIL OFL 1.1 | https://github.com/notofonts/noto-cjk · license shipped as `licenses/NotoSansSC-OFL.txt` |
-| `@capacitor/core` / `@capacitor/app` / `@capacitor/browser` / `@capacitor/status-bar` / `@capacitor/share` | MIT | https://github.com/ionic-team/capacitor |
+| `@capacitor/core` / `@capacitor/app` / `@capacitor/browser` / `@capacitor/status-bar` / `@capacitor/share` / `@capacitor/network` / `@capacitor/haptics` / `@capacitor/filesystem` / `@capacitor/splash-screen` | MIT | https://github.com/ionic-team/capacitor |
 | `@capacitor-community/sqlite` | MIT | https://github.com/capacitor-community/sqlite |
+| `@noble/hashes` | MIT | https://github.com/paulmillr/noble-hashes |
 
 ## Core Build, Styling & Verification Tooling
 
