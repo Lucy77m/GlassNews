@@ -142,3 +142,58 @@ export async function runAutoBackup(options: AutoBackupRunOptions): Promise<Auto
   }
   return { ran: true, reason: 'due', filePath, pruned }
 }
+
+export interface AutoBackupRuntimeOptions {
+  readSettings: () => unknown
+  writeSettings: (settings: unknown) => void | Promise<void>
+  dir: string
+  buildBackup: () => unknown
+  isPortable?: boolean
+  isTest?: boolean
+  nowMs?: () => number
+}
+
+function settingsRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+}
+
+/**
+ * 生产调度入口：每次从磁盘读取最新设置，合并回写 lastRunAt，并合并重叠 tick。
+ * 便携版/测试态的跳过仍由 decideAutoBackup 统一执行。
+ */
+export function createAutoBackupRunner(options: AutoBackupRuntimeOptions): () => Promise<AutoBackupRunResult> {
+  let active: Promise<AutoBackupRunResult> | null = null
+  return () => {
+    if (active) return active
+    active = (async () => {
+      try {
+        const root = settingsRecord(options.readSettings())
+        const backup = settingsRecord(root.backup)
+        return await runAutoBackup({
+          settings: settingsRecord(backup.autoBackup),
+          nowMs: options.nowMs?.(),
+          isPortable: options.isPortable,
+          isTest: options.isTest,
+          dir: options.dir,
+          buildBackup: options.buildBackup,
+          persistLastRun: async (iso) => {
+            const latestRoot = settingsRecord(options.readSettings())
+            const latestBackup = settingsRecord(latestRoot.backup)
+            await options.writeSettings({
+              ...latestRoot,
+              backup: {
+                ...latestBackup,
+                autoBackup: { ...settingsRecord(latestBackup.autoBackup), lastRunAt: iso },
+              },
+            })
+          },
+        })
+      } finally {
+        active = null
+      }
+    })()
+    return active
+  }
+}

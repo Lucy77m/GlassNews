@@ -1,6 +1,10 @@
 import { showRuleNotification } from './backend/rule-notifications'
-import { BrowserWindow, Notification } from 'electron'
-import { readStoredSettings, readFeedSyncSecret } from './settings-service'
+import { app, BrowserWindow, Notification } from 'electron'
+import { readStoredSettings, readFeedSyncSecret, writeStoredSettings } from './settings-service'
+import { join } from 'node:path'
+import { AUTO_BACKUP_DIR_NAME, createAutoBackupRunner } from './auto-backup-service'
+import { buildFullWorkspaceBackup } from './backup-export'
+import { isPortableBuild } from './release-config'
 import { runScheduleTick } from './schedule-runtime'
 import { listBackendClusters, syncBackendAll } from './backend-service'
 import { cacheArticlesOfflineBatch, DEFAULT_OFFLINE_MEDIA_LIMIT_MB } from './backend/offline-media'
@@ -97,6 +101,24 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
   let backgroundSyncInFlight = false
   let disposed = false
   const workspaceUnavailable = () => disposed || ctx.isQuitting || ctx.backupRestoreInFlight || paused()
+  const runAutoBackup = createAutoBackupRunner({
+    readSettings: readStoredSettings,
+    writeSettings: writeStoredSettings,
+    dir: join(app.getPath('userData'), AUTO_BACKUP_DIR_NAME),
+    buildBackup: () => buildFullWorkspaceBackup(),
+    isPortable: isPortableBuild(),
+    isTest: Boolean(process.env.VITEST) || process.env.NODE_ENV === 'test',
+  })
+
+  async function runDueAutoBackup(): Promise<void> {
+    if (workspaceUnavailable()) return
+    try {
+      const result = await runAutoBackup()
+      if (result.ran) ctx.logger?.info('automatic workspace backup completed', { pruned: result.pruned.length })
+    } catch (error) {
+      ctx.logger?.warn('automatic workspace backup failed', error)
+    }
+  }
 
   function runLightweightRetentionPrune(reason: string): void {
     if (workspaceUnavailable()) return
@@ -316,11 +338,13 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
       scheduleSlotTimer = null
     }
     if (disposed || ctx.isQuitting) return
+    void runDueAutoBackup()
     scheduleSlotTimer = setInterval(() => {
       if (workspaceUnavailable()) return
       void runScheduleTick(new Date()).catch((error) => {
         ctx.logger?.warn('schedule slot tick failed', error)
       })
+      void runDueAutoBackup()
     }, 60_000)
     const intervalMinutes = readRefreshIntervalMin(rawSettings)
     if (intervalMinutes <= 0) return

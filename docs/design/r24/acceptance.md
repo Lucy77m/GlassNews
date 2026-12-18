@@ -9,7 +9,7 @@
 
 ## 后续
 
-W2–W8 NOT_RUN，发布与远端操作禁止。
+W3–W8 NOT_RUN，发布与远端操作禁止。
 
 ## W0 实窗补录
 
@@ -50,3 +50,22 @@ pnpm benchmark:r24 通过，包括既有 24 项。下表单位 ms。五次采样
 - NOT_RUN 包括真实设备睡眠、物理断网、磁盘写满、两小时真实长跑、损坏库完整恢复演练、ErrorBoundary 实窗注入和 W2–W8 专项。故障测试使用临时库、模拟时间和异常注入，未操作用户库。
 
 提交前复核发现默认并发全测有波动。首次 950 通过，最后一次 949 通过、1 失败，R20 选择器 P95 为 57.23 ms，超过 30 ms，与 W0 同一断言。pnpm exec vitest run --maxWorkers=2 复核 950 通过、22 跳过。保留原门禁和全部断言。证据为本地 artifacts/r24/last-test.log 与 limited.log。
+
+## W2 · 备份恢复演练
+
+- `tests/r24-backup-roundtrip.test.ts` 使用临时 SQLite 文件与内存库，覆盖 Backup v1/v2/v3/v4、既有 evidence、dossiers、`data.r20`、`data.r21`、`data.r23` 以及 R21/R22 来源扩展列。每个纳入备份的表在导出、恢复到清库后的目标库、再次导出后执行规范排序的 SHA-256 行哈希对比。
+- 排除断言覆盖 `reading_history`、`external_comment_cache`、`text_embeddings_cache`、`stability_events`、`health_snapshots`、`credentials.enc`、离线正文，以及 Webhook、思源、TTS、Search、同步、SMTP 和 Cookie 占位秘密；恢复后的凭据配置状态全部为 false。测试不读取真实用户库或真实凭据。
+- v13…v22 各版本移除后续表/列并重放至 v23，既有 feeds、sources、topics、read_items、article_highlights 行哈希不变，重复迁移仍一致。真实 v22 文件通过触发器注入 `ENOSPC`，迁移失败后在两次确认下恢复迁移前快照；原库另有保留副本，恢复后的 v22 完整且可写。
+- R23 自动备份已接入现有后台调度的配置完成入口与 60 秒 tick，复用同一零密钥 v4 导出器，重叠 tick 合并，成功后保留其他设置并回写 `lastRunAt`。默认关闭、便携版和测试态跳过规则不变。R21 本地文件夹同步在 v23 回归通过，并补齐 R23 批注 `category` 的同步与旧包 `quote` 缺省。
+
+| 检查 | 实测 |
+| --- | --- |
+| W2 往返/升级/故障/同步专项 | PASS，18 项 |
+| 生产调度所在 `sync-lifecycle` | PASS，10 项（含 1 项新增 v23 自动备份） |
+| `pnpm verify:r24` | PASS，43 通过、1 跳过 |
+| `pnpm verify:r21` / `verify:r23` | PASS，32+1 跳过 / 70+1 跳过 |
+| `pnpm test -- --maxWorkers=2` | PASS，969 通过、22 跳过 |
+| `pnpm typecheck` / `pnpm build` | PASS，首包 1233.06 kB |
+| 基线与冻结边界 | 766 项 SHA-256 不变；移动端、玻璃目录和 release 零改动 |
+
+本轮未打包、未安装、未改远端。物理磁盘写满、真实损坏库完整恢复与 W0 旧实窗失败仍为 NOT_RUN/遗留项，不由临时库故障注入替代。W3–W8 未启动。
