@@ -86,7 +86,7 @@ test('sleep pauses, stale resume coalesces and a network transition schedules on
   vi.useFakeTimers()
   const sync=vi.fn(async()=>{})
   const send=vi.fn()
-  monitorPower(()=>({webContents:{send}} as unknown as Electron.BrowserWindow),sync)
+  monitorPower(()=>({isDestroyed:()=>false, webContents:{send, isDestroyed:()=>false}} as unknown as Electron.BrowserWindow),sync)
   const power=powerMonitor as unknown as EventEmitter
   try {
     runtime.lastSync=Date.now()

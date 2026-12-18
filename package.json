@@ -87,7 +87,9 @@
     "benchmark:r24": "node scripts/benchmark-r24.mjs",
     "verify:r24:manual": "pwsh.exe -NoProfile -File scripts/verify-r24-manual.ps1",
     "verify:r24:quality": "vitest run --config vitest.r24-quality.config.ts",
-    "verify:r25:shell": "node scripts/verify-r25-window-shell.mjs"
+    "verify:r25:shell": "node scripts/verify-r25-window-shell.mjs",
+    "verify:r25:drill": "pwsh.exe -NoProfile -File scripts/verify-r25-hardware-drill.ps1",
+    "soak:r25": "node scripts/soak-r25.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",
