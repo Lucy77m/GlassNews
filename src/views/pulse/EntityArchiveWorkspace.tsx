@@ -122,19 +122,19 @@ export function EntityArchiveWorkspace({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const mountedRef = useRef(true)
+  const [prevInitial, setPrevInitial] = useState(initialEntity)
+
+  // 渲染期同步 prop 变更（替代「effect 里改 state」与随之而来的 effect 链）
+  if (initialEntity && initialEntity !== prevInitial) {
+    setPrevInitial(initialEntity)
+    setQuery(initialEntity)
+    setEntity(initialEntity)
+  }
 
   useEffect(() => {
     mountedRef.current = true
     return () => { mountedRef.current = false }
   }, [])
-
-  useEffect(() => {
-    if (initialEntity && initialEntity !== entity) {
-      setQuery(initialEntity)
-      setEntity(initialEntity)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialEntity])
 
   const load = useCallback(async (target: string, nextDays: 7 | 30) => {
     const name = target.trim()

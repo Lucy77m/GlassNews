@@ -38,7 +38,7 @@ export function HealthPanel({settings,bridge}:{settings:DesktopSettingsV1;bridge
         {trend.map((value,i)=><rect key={i} x={i*8} y={40-38*value/max} width="6" height={38*value/max} fill="currentColor"/>)}
       </svg>
       <details><summary>{t('r24.events')}</summary>
-        {health.events.map((e,i)=><p key={i}>{new Date(e.time).toLocaleString()} · {t(`r24.${e.kind}` as import('@/i18n').I18nKey)}</p>)}
+        {health.events.map((e)=><p key={`${e.time}-${e.kind}-${e.severity}`}>{new Date(e.time).toLocaleString()} · {t(`r24.${e.kind}` as import('@/i18n').I18nKey)}</p>)}
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 break-all">{Object.entries(health.counts).map(([name,n])=>
           <div key={name} className="contents"><dt>{name}</dt><dd>{n}</dd></div>)}</dl>
       </details>
