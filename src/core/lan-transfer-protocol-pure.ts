@@ -431,7 +431,7 @@ function validateGnxferPayloadStructure(payload: unknown): GnxferPayload {
       throw new LanTransferProtocolError('INVALID_PAYLOAD', 'FreshRSS/Miniflux 凭据快照格式无效')
     }
     if (payload.credentials.byok !== undefined && !Array.isArray(payload.credentials.byok)) {
-      throw new LanTransferProtocolError('INVALID_PAYLOAD', 'BYOK 凭据快照格式无效')
+      throw new LanTransferProtocolError('INVALID_PAYLOAD', '加密凭据快照格式无效')
     }
   }
   return payload as unknown as GnxferPayload
@@ -1113,8 +1113,8 @@ export function renderQrMatrixSvg(matrix: QrMatrix, options: QrSvgOptions = {}):
   const margin = Number.isFinite(options.margin) && Number(options.margin) >= 0
     ? Math.min(16, Math.max(0, Math.round(Number(options.margin))))
     : 4
-  const darkColor = sanitizeSvgColor(options.darkColor, '#111111')
-  const lightColor = sanitizeSvgColor(options.lightColor, '#ffffff')
+  const darkColor = sanitizeSvgColor(options.darkColor, 'rgb(17, 17, 17)')
+  const lightColor = sanitizeSvgColor(options.lightColor, 'rgb(255, 255, 255)')
   const totalModules = matrix.size + margin * 2
   const px = totalModules * moduleSize
   let path = ''

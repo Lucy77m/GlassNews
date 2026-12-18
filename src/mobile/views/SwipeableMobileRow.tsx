@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   type TouchEvent,
@@ -185,7 +186,7 @@ export function SwipeableMobileRow({
     resetOffset()
   }
 
-  const handleClickCapture = (event: MouseEvent<HTMLDivElement>) => {
+  const handleClickCapture = (event: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>) => {
     if (!suppressClickRef.current) return
     event.preventDefault()
     event.stopPropagation()
@@ -250,6 +251,7 @@ export function SwipeableMobileRow({
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchCancel}
         onClickCapture={handleClickCapture}
+        onKeyDownCapture={handleClickCapture}
       >
         {children}
       </div>

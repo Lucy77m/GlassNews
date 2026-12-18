@@ -38,9 +38,7 @@ export function MobileFeedFoldersCard({ repo, feeds, t, onShowToast }: MobileFee
     void reload()
   }, [reload])
 
-  useEffect(() => {
-    if (!selectedFeedUrl && feeds.length > 0) setSelectedFeedUrl(feeds[0].url)
-  }, [feeds, selectedFeedUrl])
+  const activeFeedUrl = selectedFeedUrl || feeds[0]?.url || ''
 
   const addFolder = async () => {
     if (!repo || busy) return
@@ -83,12 +81,12 @@ export function MobileFeedFoldersCard({ repo, feeds, t, onShowToast }: MobileFee
   }
 
   const assignFeed = async (groupId: string) => {
-    if (!repo || !selectedFeedUrl) return
-    const feed = feeds.find((f) => f.url === selectedFeedUrl)
+    if (!repo || !activeFeedUrl) return
+    const feed = feeds.find((f) => f.url === activeFeedUrl)
     await repo.upsertFeedGroupMember({
       group_id: groupId,
-      feed_url: selectedFeedUrl,
-      feed_title: feed?.title || selectedFeedUrl,
+      feed_url: activeFeedUrl,
+      feed_title: feed?.title || activeFeedUrl,
       created_at: new Date().toISOString(),
     })
     await reload()
@@ -133,7 +131,7 @@ export function MobileFeedFoldersCard({ repo, feeds, t, onShowToast }: MobileFee
         <label className="block space-y-1">
           <span className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.assignFolder')}</span>
           <select
-            value={selectedFeedUrl}
+            value={activeFeedUrl}
             onChange={(e) => setSelectedFeedUrl(e.target.value)}
             className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
             data-testid="folder-assign-select"
@@ -162,6 +160,7 @@ export function MobileFeedFoldersCard({ repo, feeds, t, onShowToast }: MobileFee
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
+                        aria-label={t('mobile.a3.channels.renameFolder')}
                         className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-2 text-xs"
                       />
                       <button
@@ -219,6 +218,7 @@ export function MobileFeedFoldersCard({ repo, feeds, t, onShowToast }: MobileFee
                         <button
                           type="button"
                           onClick={() => void removeMember(m.group_id, m.feed_url)}
+                          aria-label={t('mobile.library.remove')}
                           className="gn-mobile-touch rounded-full px-2 text-[var(--muted)]"
                         >
                           ×

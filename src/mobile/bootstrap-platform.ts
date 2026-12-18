@@ -1,8 +1,8 @@
 import { Capacitor } from '@capacitor/core'
 import { createBrowserPlatformAdapter, setPlatformAdapter } from '@/platform'
 import { getPaperPalette, getPaperTheme, type PaperThemeId } from '@/styles/palette'
-import { htmlLangForLocale } from '@/i18n'
-import { setRuntimeLocale } from '@/i18n/runtime'
+import { LOCALE_HTML_LANG } from '@/i18n/types'
+import { setRuntimeLocale } from './i18n/mobile-runtime'
 import { syncMobileStatusBar } from '@/mobile/native/device-bridge'
 import type { MobileSettings } from '@/mobile/storage'
 
@@ -75,7 +75,7 @@ export function applyMobileAppearanceToDocument(settings: MobileSettings): void 
 
   setRuntimeLocale(settings.locale)
   root.dataset.paper = theme.id
-  root.lang = htmlLangForLocale(settings.locale)
+  root.lang = LOCALE_HTML_LANG[settings.locale]
   root.classList.toggle('dark', theme.isDark)
   root.style.setProperty('--font-scale', String(settings.fontScale))
   root.style.setProperty('--canvas', palette.canvas)

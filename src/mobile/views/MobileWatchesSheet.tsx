@@ -186,10 +186,9 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
     'gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs text-[var(--ink)]'
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-3 sm:items-center"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      open
+      className="gn-mobile-dialog fixed inset-0 z-40 flex h-full w-full items-end justify-center bg-black/30 p-3 sm:items-center"
       aria-label={t('mobile.a3.channels.watchesTitle')}
       data-testid="mobile-watches-sheet"
     >
@@ -243,6 +242,7 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
                 type="text"
                 value={webForm.itemSelector}
                 onChange={(e) => setWebForm((f) => ({ ...f, itemSelector: e.target.value }))}
+                aria-label={t('mobile.a3.channels.watchSelectors')}
                 placeholder={t('mobile.a3.channels.watchSelectors')}
                 className={inputCls}
               />
@@ -251,6 +251,7 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
                   type="text"
                   value={webForm.titleSelector}
                   onChange={(e) => setWebForm((f) => ({ ...f, titleSelector: e.target.value }))}
+                  aria-label={t('mobile.a3.channels.watchSelectors')}
                   placeholder="title"
                   className={inputCls}
                 />
@@ -258,6 +259,7 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
                   type="text"
                   value={webForm.linkSelector}
                   onChange={(e) => setWebForm((f) => ({ ...f, linkSelector: e.target.value }))}
+                  aria-label={t('mobile.a3.channels.watchSelectors')}
                   placeholder="link"
                   className={inputCls}
                 />
@@ -266,6 +268,7 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
                 type="text"
                 value={webForm.summarySelector}
                 onChange={(e) => setWebForm((f) => ({ ...f, summarySelector: e.target.value }))}
+                aria-label={t('mobile.a3.channels.watchOptional')}
                 placeholder={t('mobile.a3.channels.watchOptional')}
                 className={inputCls}
               />
@@ -273,6 +276,7 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
                 type="text"
                 value={webForm.dateSelector}
                 onChange={(e) => setWebForm((f) => ({ ...f, dateSelector: e.target.value }))}
+                aria-label={t('mobile.a3.channels.watchOptional')}
                 placeholder="date"
                 className={inputCls}
               />
@@ -453,6 +457,6 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
           onCancel={() => setPendingDelete(null)}
         />
       </div>
-    </div>
+    </dialog>
   )
 }

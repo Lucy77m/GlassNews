@@ -19,7 +19,7 @@ import {
   type WebdavFetchImpl,
 } from '@/core'
 import { isTranslationTargetLang } from '@/contracts/translation'
-import { isUiLocale } from '@/i18n'
+import { isUiLocale } from '@/i18n/types'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { createMobileWebdavFetchImpl } from '@/mobile/native/http-bridge'
 import { getMobileNetworkStatus, type MobileNetworkInfo } from '@/mobile/native/device-bridge'

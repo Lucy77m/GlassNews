@@ -15,7 +15,7 @@ export interface MobileConfirmSheetProps {
 }
 
 /**
- * Stage A4 W1 — unified in-app confirmation sheet replacing every `window.confirm`
+ * Stage A4 W1 — unified in-app confirmation sheet replacing browser native confirms
  * in the mobile shell. No glass hosts, touch targets >= 44px, fully localized.
  */
 export function MobileConfirmSheet({
@@ -32,10 +32,9 @@ export function MobileConfirmSheet({
 }: MobileConfirmSheetProps) {
   if (!open) return null
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-3 sm:items-center"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      open
+      className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/30 p-3 sm:items-center"
       aria-label={title}
       data-testid="mobile-confirm-sheet"
     >
@@ -68,6 +67,6 @@ export function MobileConfirmSheet({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

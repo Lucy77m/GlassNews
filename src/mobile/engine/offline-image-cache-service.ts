@@ -218,23 +218,30 @@ export async function evictMobileOfflineImages(
         a.cached_at.localeCompare(b.cached_at) ||
         a.cache_key.localeCompare(b.cache_key),
     )
+  const evictionPlan: typeof evictable = []
   let remaining = totalBytes
-  let evicted = 0
-  let freedBytes = 0
-  const keys: string[] = []
   for (const row of evictable) {
     if (remaining <= maxBytes!) break
-    if (native && row.local_path) {
-      await fs.deleteFile({ path: row.local_path, directory: Directory.Cache }).catch(() => {})
-    }
-    const size = Math.max(0, Number(row.byte_size) || 0)
-    remaining -= size
-    freedBytes += size
-    evicted += 1
-    keys.push(row.cache_key)
+    evictionPlan.push(row)
+    remaining -= Math.max(0, Number(row.byte_size) || 0)
   }
-  if (keys.length > 0) await repo.deleteOfflineImageCacheByKeys(keys)
-  return { evicted, freedBytes, totalBytes: Math.max(0, remaining), overBudget: remaining > maxBytes! }
+  const freedBytes = evictionPlan.reduce((sum, row) => sum + Math.max(0, Number(row.byte_size) || 0), 0)
+  await Promise.all(
+    evictionPlan.map((row) =>
+      native && row.local_path
+        ? fs.deleteFile({ path: row.local_path, directory: Directory.Cache }).catch(() => {})
+        : Promise.resolve(),
+    ),
+  )
+  if (evictionPlan.length > 0) {
+    await repo.deleteOfflineImageCacheByKeys(evictionPlan.map((row) => row.cache_key))
+  }
+  return {
+    evicted: evictionPlan.length,
+    freedBytes,
+    totalBytes: Math.max(0, remaining),
+    overBudget: remaining > maxBytes!,
+  }
 }
 
 /**
@@ -388,16 +395,10 @@ export async function pinMobileOfflineImagesForArticle(
 ): Promise<number> {
   const normalized = normalizeArticleUrl(articleUrl)
   const rows = await repo.listOfflineImageCache()
-  let changed = 0
-  for (const row of rows) {
-    if (row.article_url !== normalized) continue
-    const next = pinned ? 1 : 0
-    if (row.pinned !== next) {
-      await repo.setOfflineImagePinned(row.cache_key, pinned)
-      changed += 1
-    }
-  }
-  return changed
+  const next = pinned ? 1 : 0
+  const targets = rows.filter((row) => row.article_url === normalized && row.pinned !== next)
+  await Promise.all(targets.map((row) => repo.setOfflineImagePinned(row.cache_key, pinned)))
+  return targets.length
 }
 
 export async function getMobileOfflineImageCacheStats(
@@ -422,13 +423,14 @@ export async function clearMobileOfflineImages(
   const native = options.isNative ?? Capacitor.isNativePlatform()
   const fs = options.filesystem ?? defaultFilesystem()
   const targets = options.includePinned ? rows : rows.filter((r) => r.pinned !== 1)
-  let freedBytes = 0
-  for (const row of targets) {
-    if (native && row.local_path) {
-      await fs.deleteFile({ path: row.local_path, directory: Directory.Cache }).catch(() => {})
-    }
-    freedBytes += Math.max(0, Number(row.byte_size) || 0)
-  }
+  const freedBytes = targets.reduce((sum, row) => sum + Math.max(0, Number(row.byte_size) || 0), 0)
+  await Promise.all(
+    targets.map((row) =>
+      native && row.local_path
+        ? fs.deleteFile({ path: row.local_path, directory: Directory.Cache }).catch(() => {})
+        : Promise.resolve(),
+    ),
+  )
   if (targets.length > 0) {
     await repo.deleteOfflineImageCacheByKeys(targets.map((r) => r.cache_key))
   }

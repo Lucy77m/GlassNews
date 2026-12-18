@@ -265,8 +265,10 @@ async function buildCredentialSnapshot(
   vault: MobileVaultClient,
 ): Promise<GnxferCredentialSnapshot | undefined> {
   const snapshot: GnxferCredentialSnapshot = {}
-  const webdavPassword = await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY).catch(() => null)
-  const syncPassphrase = await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY).catch(() => null)
+  const [webdavPassword, syncPassphrase] = await Promise.all([
+    vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY).catch(() => null),
+    vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY).catch(() => null),
+  ])
   if (webdavPassword && settings.webdavUrl) {
     snapshot.webdav = {
       url: settings.webdavUrl,
@@ -278,32 +280,42 @@ async function buildCredentialSnapshot(
   }
   const feedAccounts = await repo.listFeedSyncAccounts()
   const feedSync: NonNullable<GnxferCredentialSnapshot['feedSync']> = []
-  for (const account of feedAccounts) {
-    const rawSecret = await vault.getSecret(feedSyncSecretVaultKey(account.id)).catch(() => null)
-    if (!rawSecret) continue
-    let secret = rawSecret
-    try {
-      const parsed = JSON.parse(rawSecret) as { password?: unknown; apiToken?: unknown }
-      secret = account.provider === 'miniflux'
-        ? String(parsed.apiToken ?? parsed.password ?? '')
-        : String(parsed.password ?? parsed.apiToken ?? '')
-    } catch {
-      secret = rawSecret
-    }
-    if (!secret.trim()) continue
-    feedSync.push({
-      id: account.id,
-      provider: account.provider === 'miniflux' ? 'miniflux' : 'freshrss',
-      baseUrl: account.base_url,
-      username: account.username,
-      secret: secret.trim(),
-    })
+  const resolvedFeedAccounts = await Promise.all(
+    feedAccounts.map(async (account) => {
+      const rawSecret = await vault.getSecret(feedSyncSecretVaultKey(account.id)).catch(() => null)
+      if (!rawSecret) return null
+      let secret = rawSecret
+      try {
+        const parsed = JSON.parse(rawSecret) as { password?: unknown; apiToken?: unknown }
+        secret = account.provider === 'miniflux'
+          ? String(parsed.apiToken ?? parsed.password ?? '')
+          : String(parsed.password ?? parsed.apiToken ?? '')
+      } catch {
+        secret = rawSecret
+      }
+      if (!secret.trim()) return null
+      return {
+        id: account.id,
+        provider: account.provider === 'miniflux' ? ('miniflux' as const) : ('freshrss' as const),
+        baseUrl: account.base_url,
+        username: account.username,
+        secret: secret.trim(),
+      }
+    }),
+  )
+  for (const entry of resolvedFeedAccounts) {
+    if (entry) feedSync.push(entry)
   }
   if (feedSync.length > 0) snapshot.feedSync = feedSync
   const byok: NonNullable<GnxferCredentialSnapshot['byok']> = []
-  for (const provider of settings.byokProviders ?? []) {
-    const apiKey = await vault.getSecret(byokApiKeyVaultKey(provider.id)).catch(() => null)
-    if (apiKey && apiKey.trim()) byok.push({ providerId: provider.id, apiKey: apiKey.trim() })
+  const resolvedByok = await Promise.all(
+    (settings.byokProviders ?? []).map(async (provider) => {
+      const apiKey = await vault.getSecret(byokApiKeyVaultKey(provider.id)).catch(() => null)
+      return apiKey && apiKey.trim() ? { providerId: provider.id, apiKey: apiKey.trim() } : null
+    }),
+  )
+  for (const entry of resolvedByok) {
+    if (entry) byok.push(entry)
   }
   if (byok.length > 0) snapshot.byok = byok
   return Object.keys(snapshot).length > 0 ? snapshot : undefined
@@ -460,14 +472,15 @@ export async function importMobileGnxferPackage(
       }
       if (Array.isArray(creds.feedSync)) {
         const existingAccounts = await repo.listFeedSyncAccounts()
-        for (const item of creds.feedSync.slice(0, 20)) {
-          if (!item || typeof item.id !== 'string' || typeof item.secret !== 'string' || !item.secret.trim()) continue
+        const priorById = new Map(existingAccounts.map((account) => [account.id, account]))
+        const importFeedSyncItem = async (item: NonNullable<GnxferCredentialSnapshot['feedSync']>[number]) => {
+          if (!item || typeof item.id !== 'string' || typeof item.secret !== 'string' || !item.secret.trim()) return
           const id = item.id.trim().slice(0, 120)
-          if (!id) continue
+          if (!id) return
           const provider = item.provider === 'miniflux' ? 'miniflux' : 'freshrss'
           const baseUrl = typeof item.baseUrl === 'string' ? item.baseUrl.trim() : ''
           const username = typeof item.username === 'string' ? item.username.trim().slice(0, 200) : ''
-          const prior = existingAccounts.find((a) => a.id === id)
+          const prior = priorById.get(id)
           if (!prior && /^https:\/\//i.test(baseUrl)) {
             await repo.upsertFeedSyncAccount({
               id,
@@ -493,15 +506,21 @@ export async function importMobileGnxferPackage(
           await vault.setSecret(feedSyncSecretVaultKey(id), JSON.stringify(secretPayload))
           applied.feedSync += 1
         }
+        await creds.feedSync
+          .slice(0, 20)
+          .reduce<Promise<void>>((chain, item) => chain.then(() => importFeedSyncItem(item)), Promise.resolve())
       }
       if (Array.isArray(creds.byok)) {
-        for (const item of creds.byok.slice(0, 20)) {
-          if (!item || typeof item.providerId !== 'string' || typeof item.apiKey !== 'string' || !item.apiKey.trim()) continue
+        const importByokItem = async (item: NonNullable<GnxferCredentialSnapshot['byok']>[number]) => {
+          if (!item || typeof item.providerId !== 'string' || typeof item.apiKey !== 'string' || !item.apiKey.trim()) return
           const providerId = item.providerId.trim().slice(0, 80)
-          if (!providerId) continue
+          if (!providerId) return
           await vault.setSecret(byokApiKeyVaultKey(providerId), item.apiKey.trim())
           applied.byok += 1
         }
+        await creds.byok
+          .slice(0, 20)
+          .reduce<Promise<void>>((chain, item) => chain.then(() => importByokItem(item)), Promise.resolve())
       }
     }
 

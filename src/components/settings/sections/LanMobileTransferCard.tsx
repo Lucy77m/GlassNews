@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Download, QrCode, RefreshCw, Smartphone, Square, Upload } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { LanTransferBridge, LanTransferSessionInfo } from '@/contracts/lan-transfer'
+import { getDesktopLanTransferBridge } from '@/platform'
 import { useI18n } from '@/i18n/useI18n'
 
 function getLanBridge(): LanTransferBridge | undefined {
-  if (typeof window === 'undefined') return undefined
-  return (window as unknown as { glassNewsDesktop?: { lanTransfer?: LanTransferBridge } }).glassNewsDesktop?.lanTransfer
+  return getDesktopLanTransferBridge()
 }
 
 function downloadPackageText(packageText: string): void {

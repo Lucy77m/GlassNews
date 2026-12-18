@@ -21,10 +21,12 @@ export async function buildMobileWidgetSnapshot(
   options: { now?: Date } = {},
 ): Promise<MobileWidgetSnapshot> {
   const now = options.now ?? new Date()
-  const overview = await buildMobileFrontPageOverview(repo, { now })
-  const topics = await repo.listTopics()
+  const [overview, topics, links] = await Promise.all([
+    buildMobileFrontPageOverview(repo, { now }),
+    repo.listTopics(),
+    repo.listTopicSources(),
+  ])
   const topicById = new Map(topics.map((t) => [t.id, t]))
-  const links = await repo.listTopicSources()
   const linkCountByTopic = new Map<string, number>()
   for (const link of links) {
     linkCountByTopic.set(link.topic_id, (linkCountByTopic.get(link.topic_id) ?? 0) + 1)

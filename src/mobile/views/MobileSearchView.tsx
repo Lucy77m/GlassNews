@@ -76,8 +76,8 @@ export function MobileSearchView({ repo, t, onOpenTopic, onOpenReader }: MobileS
       const trimmed = raw.trim()
       const q = trimmed.toLowerCase()
       if (!q) return
-      const res = await searchMobileLocal(repo, trimmed)
-      const [bookmarks, highlights, cache] = await Promise.all([
+      const [res, bookmarks, highlights, cache] = await Promise.all([
+        searchMobileLocal(repo, trimmed),
         repo.listBookmarks(),
         repo.listHighlights(),
         repo.listArticleCache(),

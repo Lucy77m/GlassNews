@@ -33,6 +33,7 @@
     "src/lib/spotlight-match.ts",
     "src/lib/selector-infer.ts",
     "src/i18n/index.ts",
+    "src/i18n/relative-time-pure.ts",
     "src/i18n/runtime.ts",
     "src/i18n/types.ts",
     "src/i18n/locales/**/*.ts",

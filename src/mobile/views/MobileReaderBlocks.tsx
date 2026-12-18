@@ -43,7 +43,7 @@ export function countTextMatches(text: string, query: string): number {
   return count
 }
 
-/** Pure React text splitter — renders safe `<mark>` hits without dangerouslySetInnerHTML. */
+/** Pure React text splitter — renders safe `<mark>` hits without raw HTML injection. */
 function renderMarkedText(
   text: string,
   query: string,

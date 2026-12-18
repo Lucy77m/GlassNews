@@ -1,4 +1,5 @@
 import { translate, type I18nKey, type TranslateVars } from './index'
+import { formatRelativeTimeWith } from './relative-time-pure'
 import type { UiLocale } from './types'
 
 /**
@@ -18,4 +19,13 @@ export function getRuntimeLocale(): UiLocale {
 /** 非组件上下文（事件回调、工具函数、模块级 getter）的翻译入口。 */
 export function tr(key: I18nKey, vars?: TranslateVars): string {
   return translate(runtimeLocale, key, vars)
+}
+
+/** 按指定界面语言格式化相对时间（默认使用运行时语言）。 */
+export function formatRelativeTime(
+  isoDate: string,
+  locale: UiLocale = runtimeLocale,
+  nowMs: number = Date.now(),
+): string {
+  return formatRelativeTimeWith(translate, isoDate, locale, nowMs)
 }

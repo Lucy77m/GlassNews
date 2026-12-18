@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { translate, type I18nKey, type TranslateVars } from '@/i18n'
+import type { I18nKey, TranslateVars } from '@/i18n'
+import { ensureMobileLocale, translateMobile } from '@/mobile/i18n/mobile-i18n-loader'
 import {
   applyMobileAppearanceToDocument,
   subscribeMobileSystemDark,
@@ -86,9 +87,27 @@ export function useMobileWorkspace() {
     isCellular: false,
   }))
 
+  const [loadedLocale, setLoadedLocale] = useState<MobileSettings['locale']>('zh-CN')
+  useEffect(() => {
+    let active = true
+    void ensureMobileLocale(settings.locale)
+      .then(() => {
+        if (active) setLoadedLocale(settings.locale)
+      })
+      .catch(() => {
+        // Locale chunk failures fall back to the bundled zh-CN dictionary.
+      })
+    return () => {
+      active = false
+    }
+  }, [settings.locale])
+
   const t = useCallback(
-    (key: I18nKey, vars?: TranslateVars) => translate(settings.locale, key, vars),
-    [settings.locale],
+    (key: I18nKey, vars?: TranslateVars) => {
+      void loadedLocale
+      return translateMobile(settings.locale, key, vars)
+    },
+    [settings.locale, loadedLocale],
   )
 
   const showToast = useCallback((message: string) => setToast(message), [])

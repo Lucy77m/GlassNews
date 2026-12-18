@@ -101,10 +101,9 @@ export function MobileAddToDossierSheet({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-3 sm:items-center"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      open
+      className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/30 p-3 sm:items-center"
       aria-label={t('mobile.a3.dossier.addSheetTitle')}
       data-testid="mobile-add-dossier-sheet"
     >
@@ -184,6 +183,6 @@ export function MobileAddToDossierSheet({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

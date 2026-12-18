@@ -265,11 +265,12 @@ export function findPrivateLanIpv4(): string | null {
 }
 
 async function loadDefaultDesktopProvider(): Promise<LanTransferDataProvider> {
-  const [{ getDatabase }, { buildLocalSyncEnvelope, applyLocalSyncEnvelope }] = await Promise.all([
-    import('./database'),
-    import('./local-sync-merge'),
-  ])
-  const { readStoredWorkspace } = await import('../workspace-service')
+  const [{ getDatabase }, { buildLocalSyncEnvelope, applyLocalSyncEnvelope }, { readStoredWorkspace }] =
+    await Promise.all([
+      import('./database'),
+      import('./local-sync-merge'),
+      import('../workspace-service'),
+    ])
   const readWorkspace = () => {
     try {
       const raw = readStoredWorkspace()

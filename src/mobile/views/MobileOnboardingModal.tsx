@@ -36,10 +36,9 @@ export function MobileOnboardingModal({ settings, t, onUpdateSettings }: MobileO
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      open
+      className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/45 p-3 sm:items-center"
       aria-label={t('mobile.a4.onboarding.title')}
       data-testid="mobile-onboarding-modal"
     >
@@ -271,6 +270,6 @@ export function MobileOnboardingModal({ settings, t, onUpdateSettings }: MobileO
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

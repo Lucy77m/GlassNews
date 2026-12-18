@@ -132,10 +132,9 @@ export function MobileAudioQueueSheet({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-0 sm:p-3"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      open
+      className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/35 p-0 sm:p-3"
       aria-label={t('mobile.a4.audioQueue.title')}
       data-testid="mobile-audio-queue-sheet"
     >
@@ -310,6 +309,6 @@ export function MobileAudioQueueSheet({
         onConfirm={() => void handleClear()}
         onCancel={() => setConfirmClear(false)}
       />
-    </div>
+    </dialog>
   )
 }

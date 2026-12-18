@@ -80,6 +80,16 @@
     min-width: 44px;
   }
 
+  .gn-mobile-dialog {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background-color: transparent;
+    color: inherit;
+    max-width: none;
+    max-height: none;
+  }
+
   .gn-mobile-capsule {
     display: inline-flex;
     align-items: center;

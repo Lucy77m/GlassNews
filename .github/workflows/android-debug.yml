@@ -1,4 +1,4 @@
-name: Android Debug APK (Stage A3)
+name: Android Debug + Release APK (Stage A4)
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   build-android-debug:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,15 +35,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck and run Mobile A1 & A2 & A3 unit gates
+      - name: Typecheck and run Mobile A1-A4 unit gates
         run: |
           pnpm typecheck
           pnpm verify:mobile:a1
           pnpm verify:mobile:a2
           pnpm verify:mobile:a3
+          pnpm verify:mobile:a4
 
       - name: Build mobile web bundle and sync Capacitor Android
         run: pnpm mobile:sync
+
+      - name: Verify mobile web bundle budgets (800 KB first-screen JS, zero .woff)
+        run: |
+          node -e 'const fs=require("fs"),path=require("path");const root="dist-mobile";const html=fs.readFileSync(path.join(root,"index.html"),"utf8");const m=html.match(/<script[^>]*type="module"[^>]*src="([^"]+)"/);if(!m)throw new Error("entry script missing");const p=path.join(root,m[1].replace(/^\.\//,""));const bytes=fs.statSync(p).size;if(bytes>800*1024)throw new Error("first-screen JS "+bytes+" > 800 KB");const files=[];for(const dir of ["assets","."]) {const d=path.join(root,dir);if(!fs.existsSync(d))continue;for(const f of fs.readdirSync(d,{withFileTypes:true})){if(f.isFile())files.push(f.name);}}if(files.some(f=>f.toLowerCase().endsWith(".woff")))throw new Error("redundant .woff found");console.log("first-screen main chunk",bytes,"bytes; fonts ok")'
 
       - name: Run Android JUnit tests and assemble Debug APK
         working-directory: android
@@ -51,22 +56,56 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleDebug
 
-      - name: Verify R8 Release compile (unsigned, keyless scaffold)
+      - name: Build R8 Release APK and .aab (unsigned, keyless scaffold)
         working-directory: android
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease bundleRelease
 
-      - name: Verify merged manifest keeps exactly 4 permissions
+      - name: Verify merged manifest keeps exactly 6 permissions and privacy flags
         working-directory: android
         run: |
           MANIFEST=app/build/intermediates/merged_manifests/release/AndroidManifest.xml
           test -f "$MANIFEST" || MANIFEST=app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
-          PERMS=$(grep -c 'uses-permission' "$MANIFEST")
-          echo "Merged manifest permission count: $PERMS"
-          test "$PERMS" -eq 4
+          test -f "$MANIFEST"
+          PERMS=$(grep -o 'uses-permission[^>]*android:name="[^"]*"' "$MANIFEST" | grep -o 'android.permission.[A-Z_]*' | sort -u)
+          echo "Merged release manifest permissions:"
+          echo "$PERMS"
+          test "$(echo "$PERMS" | wc -l)" -eq 6
+          for P in INTERNET ACCESS_NETWORK_STATE FOREGROUND_SERVICE FOREGROUND_SERVICE_MEDIA_PLAYBACK POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
+            echo "$PERMS" | grep -qx "android.permission.$P"
+          done
+          for P in CAMERA WAKE_LOCK VIBRATE USE_BIOMETRIC USE_FINGERPRINT READ_EXTERNAL_STORAGE REQUEST_INSTALL_PACKAGES; do
+            ! echo "$PERMS" | grep -qx "android.permission.$P"
+          done
+          grep -q 'android:allowBackup="false"' "$MANIFEST"
+          grep -q 'android:usesCleartextTraffic="false"' "$MANIFEST"
+
+      - name: Verify Debug and Release APK permissions via aapt2
+        working-directory: android
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+            test -f "$APK" || continue
+            PERMS=$("$AAPT2" dump permissions "$APK" | grep -o "uses-permission: name='[^']*'" | grep -o 'android.permission.[A-Z_]*' | sort -u)
+            echo "$APK -> $(echo "$PERMS" | tr '\n' ' ')"
+            test "$(echo "$PERMS" | wc -l)" -eq 6
+            for P in INTERNET ACCESS_NETWORK_STATE FOREGROUND_SERVICE FOREGROUND_SERVICE_MEDIA_PLAYBACK POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
+              echo "$PERMS" | grep -qx "android.permission.$P"
+            done
+          done
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: glassnews-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload Release APK and AAB artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: glassnews-android-release-artifacts
+          path: |
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error

@@ -178,14 +178,54 @@ try {
     'android.permission.ACCESS_NETWORK_STATE'
     'android.permission.FOREGROUND_SERVICE'
     'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'
+    'android.permission.POST_NOTIFICATIONS'
+    'android.permission.RECEIVE_BOOT_COMPLETED'
   )
+  $toolsNs = 'http://schemas.android.com/tools'
+  $androidNs = 'http://schemas.android.com/apk/res/android'
   $permissions = @($manifest.manifest.ChildNodes |
     Where-Object { $_.LocalName -like 'uses-permission*' } |
-    ForEach-Object { $_.GetAttribute('name', 'http://schemas.android.com/apk/res/android') })
+    Where-Object { $_.GetAttribute('node', $toolsNs) -ne 'remove' } |
+    ForEach-Object { $_.GetAttribute('name', $androidNs) })
   if ($permissions.Count -ne $expected.Count -or (Compare-Object $expected $permissions -CaseSensitive)) {
     throw "Unexpected merged Android permissions: $permissions"
   }
+  $appNode = $manifest.manifest.application
+  if ($appNode.GetAttribute('allowBackup', $androidNs) -ne 'false') {
+    throw 'Merged manifest must keep android:allowBackup="false".'
+  }
+  if ($appNode.GetAttribute('usesCleartextTraffic', $androidNs) -ne 'false') {
+    throw 'Merged manifest must keep android:usesCleartextTraffic="false".'
+  }
   Write-Host "[GlassNews Mobile] Verified merged permissions: $permissions"
+
+  # aapt2 exact permission assertion on the final APK (library manifests may add extras)
+  $buildToolsRoot = Join-Path $sdkDir 'build-tools'
+  $aapt2 = ''
+  if (Test-Path $buildToolsRoot) {
+    $buildToolDirs = @(Get-ChildItem -Path $buildToolsRoot -Directory -ErrorAction SilentlyContinue)
+    foreach ($dir in ($buildToolDirs | Sort-Object { try { [version]$_.Name } catch { [version]'0.0.0' } } -Descending)) {
+      $candidate = Join-Path $dir.FullName 'aapt2.exe'
+      if (Test-Path $candidate) { $aapt2 = $candidate; break }
+    }
+  }
+  if (-not $aapt2) {
+    throw "aapt2.exe not found under $buildToolsRoot"
+  }
+  $aaptOut = & $aapt2 dump permissions $apkPath 2>&1
+  if ($LASTEXITCODE -ne 0) {
+    throw "aapt2 dump permissions failed: $($aaptOut -join ' ')"
+  }
+  $apkPermissions = @()
+  foreach ($line in $aaptOut) {
+    if ($line -match "uses-permission:\s*name='([^']+)'") {
+      $apkPermissions += $Matches[1]
+    }
+  }
+  if ($apkPermissions.Count -ne $expected.Count -or (Compare-Object ($expected | Sort-Object) ($apkPermissions | Sort-Object -Unique) -CaseSensitive)) {
+    throw "Unexpected Debug APK permissions (aapt2): $($apkPermissions -join ', ')"
+  }
+  Write-Host "[GlassNews Mobile] Verified Debug APK permissions (aapt2): $($apkPermissions -join ', ')"
   Write-Host "[GlassNews Mobile] Debug APK ready: $apkPath" -ForegroundColor Green
 } finally {
   Pop-Location

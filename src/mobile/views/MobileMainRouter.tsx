@@ -1,22 +1,54 @@
+import { lazy, Suspense } from 'react'
 import type { MobileStackRoute, MobileTabId } from '@/mobile/MobileApp'
 import type { useMobileAudio } from '@/mobile/hooks/useMobileAudio'
 import type { useMobileWorkspace } from '@/mobile/hooks/useMobileWorkspace'
-import { MobileHotTab } from './MobileHotTab'
-import { MobileTopicDetailView } from './MobileTopicDetailView'
-import { MobileChannelsTab } from './MobileChannelsTab'
-import { MobileChannelFeedView } from './MobileChannelFeedView'
-import { MobileDirectorySheet } from './MobileDirectorySheet'
-import { MobileLibraryTab } from './MobileLibraryTab'
-import { MobileSettingsTab } from './MobileSettingsTab'
-import { MobileDiagnosticsSheet } from './MobileDiagnosticsSheet'
-import { MobileReaderView } from './MobileReaderView'
-import { MobileRumorDeskView } from './MobileRumorDeskView'
-import { MobileCopilotView } from './MobileCopilotView'
-import { MobileDossierView } from './MobileDossierView'
-import { MobileBriefingView } from './MobileBriefingView'
-import { MobileSearchView } from './MobileSearchView'
-import { MobileSmartChannelsView } from './MobileSmartChannelsView'
-import { MobileRulesView } from './MobileRulesView'
+
+const MobileHotTab = lazy(() => import('./MobileHotTab').then((m) => ({ default: m.MobileHotTab })))
+const MobileTopicDetailView = lazy(() =>
+  import('./MobileTopicDetailView').then((m) => ({ default: m.MobileTopicDetailView })),
+)
+const MobileChannelsTab = lazy(() =>
+  import('./MobileChannelsTab').then((m) => ({ default: m.MobileChannelsTab })),
+)
+const MobileChannelFeedView = lazy(() =>
+  import('./MobileChannelFeedView').then((m) => ({ default: m.MobileChannelFeedView })),
+)
+const MobileDirectorySheet = lazy(() =>
+  import('./MobileDirectorySheet').then((m) => ({ default: m.MobileDirectorySheet })),
+)
+const MobileLibraryTab = lazy(() =>
+  import('./MobileLibraryTab').then((m) => ({ default: m.MobileLibraryTab })),
+)
+const MobileSettingsTab = lazy(() =>
+  import('./MobileSettingsTab').then((m) => ({ default: m.MobileSettingsTab })),
+)
+const MobileDiagnosticsSheet = lazy(() =>
+  import('./MobileDiagnosticsSheet').then((m) => ({ default: m.MobileDiagnosticsSheet })),
+)
+const MobileReaderView = lazy(() =>
+  import('./MobileReaderView').then((m) => ({ default: m.MobileReaderView })),
+)
+const MobileRumorDeskView = lazy(() =>
+  import('./MobileRumorDeskView').then((m) => ({ default: m.MobileRumorDeskView })),
+)
+const MobileCopilotView = lazy(() =>
+  import('./MobileCopilotView').then((m) => ({ default: m.MobileCopilotView })),
+)
+const MobileDossierView = lazy(() =>
+  import('./MobileDossierView').then((m) => ({ default: m.MobileDossierView })),
+)
+const MobileBriefingView = lazy(() =>
+  import('./MobileBriefingView').then((m) => ({ default: m.MobileBriefingView })),
+)
+const MobileSearchView = lazy(() =>
+  import('./MobileSearchView').then((m) => ({ default: m.MobileSearchView })),
+)
+const MobileSmartChannelsView = lazy(() =>
+  import('./MobileSmartChannelsView').then((m) => ({ default: m.MobileSmartChannelsView })),
+)
+const MobileRulesView = lazy(() =>
+  import('./MobileRulesView').then((m) => ({ default: m.MobileRulesView })),
+)
 
 type WorkspaceState = ReturnType<typeof useMobileWorkspace>
 type AudioControllerState = ReturnType<typeof useMobileAudio>
@@ -56,7 +88,24 @@ function matchesChannelSource(
   return source.platform === channelId
 }
 
-export function MobileMainRouter({
+export function MobileMainRouter(props: MobileMainRouterProps) {
+  return (
+    <Suspense
+      fallback={
+        <div
+          className="gn-mobile-card p-6 text-center text-sm text-[var(--muted)]"
+          data-testid="mobile-route-loading"
+        >
+          {props.ws.t('common.loading')}
+        </div>
+      }
+    >
+      <MobileMainRouterContent {...props} />
+    </Suspense>
+  )
+}
+
+function MobileMainRouterContent({
   ws,
   audio,
   activeTab,

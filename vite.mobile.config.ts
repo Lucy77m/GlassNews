@@ -147,6 +147,29 @@ function mobileDevFetchProxyPlugin(): Plugin {
   }
 }
 
+function mobileCspDevPlugin(): Plugin {
+  return {
+    name: 'glassnews-mobile-csp-dev',
+    apply: 'serve',
+    transformIndexHtml(html) {
+      // Vite dev injects an inline react-refresh preamble and a HMR WebSocket; production builds
+      // keep the strict CSP declared in mobile/index.html untouched.
+      return html.replace(
+        /(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]+)(")/,
+        (_match, prefix: string, policy: string, suffix: string) => {
+          const relaxed = policy
+            .replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
+            .replace(
+              /connect-src ([^;]+)/,
+              'connect-src $1 http://127.0.0.1:* http://localhost:* https://127.0.0.1:* https://localhost:* ws://127.0.0.1:* ws://localhost:*',
+            )
+          return `${prefix}${relaxed}${suffix}`
+        },
+      )
+    },
+  }
+}
+
 function mobilePortabilityGuardPlugin(): Plugin {
   return {
     name: 'glassnews-mobile-portability-guard',
@@ -168,9 +191,17 @@ export default defineConfig(({ command }) => ({
     __GN_MOBILE_DEV_PROXY__: JSON.stringify(command === 'serve'),
   },
   resolve: {
-    alias: {
-      '@': resolve(import.meta.dirname, 'src'),
-    },
+    alias: [
+      {
+        find: /^@\/i18n\/runtime$/,
+        replacement: resolve(import.meta.dirname, 'src/mobile/i18n/mobile-runtime.ts'),
+      },
+      {
+        find: /^\.\.\/i18n\/runtime$/,
+        replacement: resolve(import.meta.dirname, 'src/mobile/i18n/mobile-runtime.ts'),
+      },
+      { find: '@', replacement: resolve(import.meta.dirname, 'src') },
+    ],
   },
   server: {
     host: '127.0.0.1',
@@ -182,10 +213,31 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: resolve(import.meta.dirname, 'dist-mobile'),
     emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes('/node_modules/')) {
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+              return 'vendor-react'
+            }
+            if (id.includes('/@capacitor/') || id.includes('/@capacitor-community/')) {
+              return 'vendor-capacitor'
+            }
+            if (id.includes('/lucide-react/')) return 'vendor-icons'
+            if (id.includes('/@noble/') || id.includes('/@mozilla/') || id.includes('/linkedom/')) {
+              return 'vendor-text'
+            }
+            return 'vendor-misc'
+          }
+          return undefined
+        },
+      },
+    },
   },
   plugins: [
     react(),
     tailwindcss(),
+    mobileCspDevPlugin(),
     mobileDevFetchProxyPlugin(),
     mobilePortabilityGuardPlugin(),
   ],

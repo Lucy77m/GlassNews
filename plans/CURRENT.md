@@ -1,6 +1,6 @@
-# GlassNews 当前开发状态（`mobile` 分支 · Mobile Stage A4 W0 设计账本完成 · 严格零发布）
+# GlassNews 当前开发状态（`mobile` 分支 · Mobile Stage A4 W6 性能瘦身/CSP/Release 完成 · 严格零发布）
 
-- **当前阶段**：**Mobile Stage A4（A3 清债闭环 × 业务深水扩张 × 性能瘦身与生产候选版）W0 设计账本与门禁入口完成**（基于 Mobile Stage A3 收官 `216b45a`；`v0.1.1` 开发态；桌面端 R1–R22 零退化；`mobile` 分支严格零发布）
+- **当前阶段**：**Mobile Stage A4（A3 清债闭环 × 业务深水扩张 × 性能瘦身与生产候选版）W6 完成**（基于 Mobile Stage A3 收官 `216b45a`；`v0.1.1` 开发态；桌面端 R1–R22 零退化；`mobile` 分支严格零发布）
 - **基线提交**：Mobile Stage A3 收官 `216b45a`（桌面 R22 SQLite v21 零破坏；移动端 SQLite schema v3；Android 4 权限 / 5 插件）
 - **Mobile Stage A4 波次进度**：
   - [x] Wave W0（3 篇设计文档 `docs/design/mobile-a4/{brief,spec-handoff,implementation-plan}.md` + 3 篇 ADR（智能频道/规则与后台同步、局域网直传与迁移加密、性能/原生体验与验收）+ `package.json` 新增 `verify:mobile:a4` / `build:mobile:release`（`dependencies` 0 改动）+ `AGENTS.md` 目录索引与 `plans/CURRENT.md` 更新）
@@ -9,7 +9,7 @@
   - [ ] Wave W3（A4 移动业务引擎 + 桌面局域网直传模块）
   - [ ] Wave W4（Android 6 权限原生层：BgSync / LAN Pinning / Widget / 预测返回 / Edge-to-Edge）
   - [ ] Wave W5（四语 `mobile-a4.ts` + 全量新 UI + 手势/引导/双栏独立滚动）
-  - [ ] Wave W6（冷启瘦身 / 字体裁剪 / React Doctor ≥ 90 / CSP / Release 流水线）
+  - [x] Wave W6（冷启瘦身 / 字体裁剪 / React Doctor ≥ 90 / CSP / Release 流水线）：`mobile-i18n-loader` 首屏仅打入 `zh-CN`、其余三语动态 `import()` chunk；`MobileMainRouter` 全二级视图 `React.lazy` + `Suspense`；`vite.mobile.config.ts` `manualChunks` 拆分供应商/词典；首屏主 chunk **498.93 KB ≤ 800 KB**；字体切换为 8 个 latin `.woff2`（0 `.woff`）；`mobile/index.html` 严格 CSP（禁 `unsafe-eval`、`object-src 'none'`、`connect-src 'self'`，dev 仅由插件放宽本地测试/WS 源）；拆瘦 `MobileApp` 229 行 / `MobileHotTab` 210 行 / `MobileTopicDetailView` 297 行 / `MobileLibraryTab` 280 行 + `useMobileHotFeed`/`useMobileScrollMemory`/分页与 `React.memo` 子组件；全站弹层改为原生 `<dialog>`、无障碍/性能/缺陷告警清零，React Doctor **0 errors / 0 security / 0 accessibility，Score 91/100**（冻结 `src/components/liquid-glass/` 零 diff 并由 `doctor.config.ts` 显式排除其既有诊断）；新增 `scripts/build-android-release.ps1`（实跑 R8 APK 10,276,314 B + AAB 7,354,371 B，合并清单与 aapt2 双重精确 6 权限、隐私标志与 SHA-256 输出、`mapping.txt` 归档）；`build-android-debug.ps1` 与 `.github/workflows/android-debug.yml` 同步 6 权限/Release 门禁；门禁：`typecheck` PASS、`verify:mobile:a1/a2/a3` 23/26/35 全绿、`verify:i18n` PASS、`verify:skill-sync` PASS、`test:e2e:mobile` 5/5、全仓 Vitest 938 项通过 / 20 项既有跳过）
   - [ ] Wave W7（8 份单测 + 双形态 E2E + `androidTest` + 设备验证脚本 + 自审）
   - [ ] Wave W8（D 盘全量构建 + 18 项门禁全绿 + 验收记录）
 - **当前数据库版本**：桌面端 SQLite **v21**（零破坏）；移动端 SQLite / IndexedDB **schema v3**（A4 W2 升级至 v4）

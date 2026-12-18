@@ -1,6 +1,6 @@
 import { assertSafePublicUrl, normalizeArticleUrl, sha256Hex } from '@/core'
 import { isTranslationTargetLang } from '@/contracts/translation'
-import { isUiLocale } from '@/i18n'
+import { isUiLocale } from '@/i18n/types'
 import { buildOpmlDocumentV2, parseOpmlTree } from '@/lib/opml-tree'
 import type { OpmlFeedNode, OpmlFolderNode, OpmlTreeNode } from '@/contracts/r21'
 import { resolvePaperThemeId } from '@/styles/palette'
