@@ -52,4 +52,12 @@ export const r24 = {
   'r24.migration-failed': '迁移失败',
   'r24.resume-catchup': '恢复后补刷',
   'r24.retention-run': '已执行清理',
+  'r24.motionTitle': '动效与界面缩放',
+  'r24.motionMode': '界面动效',
+  'r24.motionModeDesc': '跟随系统减少动态效果，或强制减弱、始终完整',
+  'r24.motionSystem': '跟随系统',
+  'r24.motionReduce': '减弱',
+  'r24.motionFull': '完整',
+  'r24.uiScale': '界面缩放',
+  'r24.uiScaleDesc': '90%–130%，小窗口会自动限制放大以避免横向溢出；快捷键 Ctrl+= / Ctrl+- / Ctrl+0',
 } as const

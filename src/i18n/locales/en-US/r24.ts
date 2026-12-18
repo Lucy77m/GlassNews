@@ -52,4 +52,12 @@ export const r24 = {
   'r24.migration-failed': 'Migration failed',
   'r24.resume-catchup': 'Catch-up refresh',
   'r24.retention-run': 'Cleanup completed',
+  'r24.motionTitle': 'Motion & interface scale',
+  'r24.motionMode': 'Interface motion',
+  'r24.motionModeDesc': 'Follow the system reduced-motion setting, or force reduced or full motion',
+  'r24.motionSystem': 'Follow system',
+  'r24.motionReduce': 'Reduced',
+  'r24.motionFull': 'Full',
+  'r24.uiScale': 'Interface scale',
+  'r24.uiScaleDesc': '90%–130%. Small windows auto-limit zoom to avoid horizontal overflow. Shortcuts: Ctrl+= / Ctrl+- / Ctrl+0',
 } as const

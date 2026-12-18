@@ -44,6 +44,18 @@ export function resolveEffectivePaperTheme(
   return appearance.paperTheme
 }
 
+/** 计算写入 data-motion 的动效档位（R24 三态 + 旧 motion.mode 兼容）。 */
+export function resolveMotionAttr(
+  settings: Pick<SettingsV1, 'appearance' | 'motion'>,
+): 'system' | 'off' | 'full' {
+  const mode = settings.appearance.motion
+  if (mode === 'full') return 'full'
+  if (mode === 'reduce') return 'off'
+  // system（或旧设置未设置 appearance.motion）时，尊重旧 motion.mode='off'
+  if (settings.motion.mode === 'off') return 'off'
+  return 'system'
+}
+
 export function applySettingsToDocument(
   settings: SettingsV1,
   doc: DocumentLike | undefined = typeof document !== 'undefined' ? document : undefined,
@@ -61,7 +73,7 @@ export function applySettingsToDocument(
     fontSans: settings.appearance.sansFont,
     fontSerif: settings.appearance.serifFont,
     density: settings.appearance.density,
-    motion: settings.motion.mode,
+    motion: resolveMotionAttr(settings),
     locale,
   }
   for (const [name, value] of Object.entries(dataset)) {

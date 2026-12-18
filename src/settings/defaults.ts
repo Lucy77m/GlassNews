@@ -57,6 +57,21 @@ export function sanitizeSplitRailPercent(raw: unknown): number {
   return Math.min(SPLIT_RAIL_PERCENT_MAX, Math.max(SPLIT_RAIL_PERCENT_MIN, Math.round(numeric)))
 }
 
+export const UI_SCALE_MIN = 90
+export const UI_SCALE_MAX = 130
+export const UI_SCALE_STEP = 5
+export const DEFAULT_UI_SCALE = 100
+
+/** 将界面缩放归一化到 90–130、步进 5 的合法档位。 */
+export function sanitizeUiScale(raw: unknown): number {
+  const numeric = Number(raw)
+  if (!Number.isFinite(numeric)) return DEFAULT_UI_SCALE
+  const stepped = Math.round(numeric / UI_SCALE_STEP) * UI_SCALE_STEP
+  return Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, stepped))
+}
+
+const MOTION_MODES = ['system', 'reduce', 'full'] as const
+
 export function sanitizeSpotlightKeywords(raw: unknown): string[] {
   if (!Array.isArray(raw)) return []
   return Array.from(
@@ -380,6 +395,8 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     rightRailDefault: 'expanded',
     startupView: 'realtime',
     splitRailPercent: DEFAULT_SPLIT_RAIL_PERCENT,
+    uiScale: DEFAULT_UI_SCALE,
+    motion: 'system',
   },
   reminders: {
     inAppDueBanner: true,
@@ -1004,6 +1021,8 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         app.splitRailPercent === undefined
           ? DEFAULT_SPLIT_RAIL_PERCENT
           : sanitizeSplitRailPercent(app.splitRailPercent),
+      uiScale: app.uiScale === undefined ? DEFAULT_UI_SCALE : sanitizeUiScale(app.uiScale),
+      motion: pickOne(app.motion, MOTION_MODES, 'system'),
     },
     reminders: {
       inAppDueBanner: typeof reminders.inAppDueBanner === 'boolean' ? reminders.inAppDueBanner : DEFAULT_SETTINGS.reminders.inAppDueBanner,

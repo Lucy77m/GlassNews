@@ -31,7 +31,8 @@ export function ScrollToTopButton({
 }: ScrollToTopButtonProps) {
   const { t } = useI18n()
   const { settings } = useSettings()
-  const motionOff = settings.motion.mode === 'off'
+  const motionOff = settings.motion.mode === 'off' || settings.appearance.motion === 'reduce'
+  const showRing = showProgressRing && !motionOff && !hasReducedMotionPreference()
   const [visible, setVisible] = useState(false)
   const [progress, setProgress] = useState(0)
   const [undoMeta, setUndoMeta] = useState<{ key: ScrollToTopButtonProps['resetKey']; origin: number } | null>(null)
@@ -172,7 +173,7 @@ export function ScrollToTopButton({
           onClick={handleScrollTop}
           className="gn-scroll-top pointer-events-auto relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-popover)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
         >
-          {showProgressRing && (
+          {showRing && (
             <svg
               aria-hidden="true"
               width="28"

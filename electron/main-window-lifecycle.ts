@@ -6,6 +6,7 @@ import { loadWindowState, windowMinimum, type PersistedWindowState } from './win
 import { resolveAppIconPath } from './tray-service'
 import { applyWindowsWindowAppDetails } from './windows-shell'
 import { isPortableBuild } from './release-config'
+import { installWindowUiScale } from './ui-scale'
 
 /**
  * 主窗口装配与基础事件生命周期（由 electron/main.ts 抽离以控制行数上限）：
@@ -46,6 +47,7 @@ export function createMainBrowserWindow(options: {
     iconPath: appIcon,
   })
   guardDesktopNavigation(window.webContents)
+  installWindowUiScale(window, options.storedSettings)
   return { window, initialWindowState }
 }
 

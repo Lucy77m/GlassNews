@@ -52,4 +52,12 @@ export const r24 = {
   'r24.migration-failed': '移行失敗',
   'r24.resume-catchup': '再開後の更新',
   'r24.retention-run': '削除完了',
+  'r24.motionTitle': 'モーションと表示倍率',
+  'r24.motionMode': 'インターフェースのモーション',
+  'r24.motionModeDesc': 'システムの視差効果低減設定に従うか、低減・全体を強制します',
+  'r24.motionSystem': 'システムに従う',
+  'r24.motionReduce': '低減',
+  'r24.motionFull': '全体',
+  'r24.uiScale': '表示倍率',
+  'r24.uiScaleDesc': '90%〜130%。小さいウィンドウでは横スクロールを防ぐため拡大を自動制限します。ショートカット: Ctrl+= / Ctrl+- / Ctrl+0',
 } as const

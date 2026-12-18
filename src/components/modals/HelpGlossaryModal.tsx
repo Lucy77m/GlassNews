@@ -88,7 +88,7 @@ export function HelpGlossaryModal({
         >
           <div className="flex items-start justify-between gap-4 border-b border-[var(--rule)] px-6 py-4">
             <div>
-              <div className="gn-meta font-medium text-[var(--ink-subtle)]">{t('modals.userGuide')}</div>
+              <div className="gn-meta font-medium text-[var(--ink-muted)]">{t('modals.userGuide')}</div>
               <h2 className="font-editorial gn-section-title mt-0.5 font-semibold text-[var(--ink)]">{t('modals.instructionsForUseAndTerminology')}</h2>
             </div>
 
@@ -119,7 +119,7 @@ export function HelpGlossaryModal({
               <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r23.help.shortcutGroups')}</h3>
               <div className="mt-2.5 space-y-3">
                 <div aria-label={t('r23.help.groupNavigation')} className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5">
-                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-subtle)]">{t('r23.help.groupNavigation')}</div>
+                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-muted)]">{t('r23.help.groupNavigation')}</div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="flex items-center justify-between gap-2 gn-caption">
                       <span className="text-[var(--ink-muted)]">{t('modals.switchBetweenFiveMainViews')}</span>
@@ -157,7 +157,7 @@ export function HelpGlossaryModal({
                 </div>
 
                 <div aria-label={t('r23.help.groupSearchReading')} className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5">
-                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-subtle)]">{t('r23.help.groupSearchReading')}</div>
+                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-muted)]">{t('r23.help.groupSearchReading')}</div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="flex items-center justify-between gap-2 gn-caption">
                       <span className="text-[var(--ink-muted)]">{t('r23.keys.find')}</span>
@@ -199,7 +199,7 @@ export function HelpGlossaryModal({
                 </div>
 
                 <div aria-label={t('r23.help.groupFeedReading')} className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5">
-                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-subtle)]">{t('r23.help.groupFeedReading')}</div>
+                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-muted)]">{t('r23.help.groupFeedReading')}</div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="flex items-center justify-between gap-2 gn-caption">
                       <span className="text-[var(--ink-muted)]">{t('r23.keys.discussions')}</span>
@@ -218,7 +218,7 @@ export function HelpGlossaryModal({
           </div>
 
           <div className="flex items-center justify-between gap-3 border-t border-[var(--rule)] px-6 py-3.5">
-            <span className="gn-meta text-[var(--ink-subtle)]">{t('r23.help.footer')}</span>
+            <span className="gn-meta text-[var(--ink-muted)]">{t('r23.help.footer')}</span>
             <EditorialButton variant="primary" size="md" onClick={onClose}>{t('modals.knew')}</EditorialButton>
           </div>
         </GlassCard>

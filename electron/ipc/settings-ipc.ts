@@ -9,6 +9,7 @@ import { applyBackendProxyConfig } from '../backend/net-client'
 import { syncSavedArticlesInSearchIndex } from '../backend/search-index'
 import { applyUpdaterProxyConfig } from '../updater-service'
 import { asRecord, applyLoginItemFromSettings } from '../desktop-settings'
+import { updateWindowUiScale } from '../ui-scale'
 import type { MainIpcContext } from './types'
 
 export function registerSettingsIpc(ctx: MainIpcContext): void {
@@ -51,6 +52,7 @@ export function registerSettingsIpc(ctx: MainIpcContext): void {
     ctx.syncDesktopBehaviorFlags(normalizedPayload)
     applyLoginItemFromSettings(normalizedPayload, ctx.logger)
     ctx.configureBackgroundSyncScheduler(normalizedPayload)
+    updateWindowUiScale(ctx.mainWindow, asRecord(asRecord(normalizedPayload).appearance).uiScale)
 
     const nextProxy =
       payload &&

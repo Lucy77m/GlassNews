@@ -433,6 +433,22 @@ html[data-density='relaxed'] {
     }
   }
 
+  /* R24：高对比（forced-colors）下焦点、按钮边框与选中态统一走系统色。 */
+  @media (forced-colors: active) {
+    :where(button, a, input, select, textarea, [role='button'], [role='tab'], [role='radio'], [role='link']):focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
+    :where([aria-selected='true'], [aria-pressed='true']) {
+      outline: 1px solid Highlight;
+    }
+
+    :where(button, input, select, textarea, [role='button']) {
+      border-color: ButtonText;
+    }
+  }
+
   .gn-source-health-panel {
     display: grid;
     gap: 10px;
@@ -622,7 +638,7 @@ html[data-density='relaxed'] {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .animate-rail-reveal {
+    html:not([data-motion='full']) .animate-rail-reveal {
       animation: none;
     }
   }
@@ -1010,23 +1026,23 @@ html[data-motion='off'] *::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-drawer-in,
-  .animate-drawer-out,
-  .animate-modal-in,
-  .animate-modal-out,
-  .animate-scrim-in,
-  .animate-scrim-out,
-  .animate-overlay-in,
-  .animate-overlay-out,
-  .animate-popover-in,
-  .animate-toast-in,
-  .animate-content-fade {
+  html:not([data-motion='full']) .animate-drawer-in,
+  html:not([data-motion='full']) .animate-drawer-out,
+  html:not([data-motion='full']) .animate-modal-in,
+  html:not([data-motion='full']) .animate-modal-out,
+  html:not([data-motion='full']) .animate-scrim-in,
+  html:not([data-motion='full']) .animate-scrim-out,
+  html:not([data-motion='full']) .animate-overlay-in,
+  html:not([data-motion='full']) .animate-overlay-out,
+  html:not([data-motion='full']) .animate-popover-in,
+  html:not([data-motion='full']) .animate-toast-in,
+  html:not([data-motion='full']) .animate-content-fade {
     animation: none !important;
   }
 
-  *,
-  *::before,
-  *::after {
+  html:not([data-motion='full']) *,
+  html:not([data-motion='full']) *::before,
+  html:not([data-motion='full']) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-property: opacity, background-color, border-color, color !important;

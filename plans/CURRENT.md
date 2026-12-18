@@ -34,5 +34,6 @@
 - [x] R24 W2 备份恢复演练完成。Backup v1–v4 与全部既有可选扩展逐表哈希往返通过，v13–v22→v23 行保真、ENOSPC 迁移失败确认回退、R21 同步与 R23 自动备份 v23 回归通过；补齐自动备份生产调度并修复同步丢失批注分类。全量 969 通过、22 跳过，766 项基线哈希不变。
 - [x] R24 W3 跨语同题实现完成，质量 WARN_NOT_MET。有效 163/70 对，3328 条离线实体，冻结语料零重叠，类型检查和 46 项聚类回归通过。既有 W3 留出 P 0.9000 低于 0.95，报告早于修正，当前版本待 W8 审计。见 [W3 验收](../docs/design/r24/acceptance.md)。
 - [x] R24 W4 React Doctor 欠账处理完成（如实记账 `WARN_NOT_MET`）。基线 82 → 最终 **86/100**（0 errors / 0 security / 0 a11y，99 warnings / 72 文件，`artifacts/r24/react-doctor-final.json`）；提交 `2eece91` 修复 3 条真实高优先级告警（`HealthPanel` 数组 index key、`EntityArchiveWorkspace` effect 链 + prop 变更调 state），`pnpm typecheck` 通过、`pnpm test` 989 通过/22 跳过。**≥88 被 `src/components/liquid-glass/` 内 2 条 P2 告警（`controls/shared.ts:12` no-derived-state、`glass-button-group.tsx:196` jsx-no-constructed-context-values）结构性封顶于 85–86，该目录禁改，故不可达**；非玻璃 no-giant(22)/高复杂度(59) 对分数零影响，不做凑分拆碎（`NOT_DONE`）。证据见 `artifacts/r24/react-doctor-w4-report.md`、[W4 验收](../docs/design/r24/acceptance.md)。
-- [ ] W5–W8 未启动。
-- 默认并发全测末轮 R20 选择器 P95 波动超标，双 worker 完整复测 950 通过、22 跳过，原阈值不变。
+- [x] R24 W5 无障碍与键盘完成。自研零依赖 a11y 检查器（`e2e/helpers/a11y-checker.ts`，不引入 axe-core）+ 11 条正反例自测；`e2e/r24-accessibility.spec.ts` 5 纸面×2 尺寸×关键浮层共 13 组合实测 **critical/serious = 0 / indeterminate = 0**（`artifacts/r24/a11y-report.json`）；新增 `appearance.motion` 三态与 `appearance.uiScale` 90–130（主进程 `webContents.setZoomFactor` 按窗口宽度动态钳制，仅放大受钳制，缩小恒安全）+ `Ctrl+= / Ctrl+- / Ctrl+0` 快捷键；高对比 `forced-colors` 焦点/边框/选中系统色、回顶进度环与滚动受动效降级、reduced-motion 媒体查询支持 `data-motion='full'` 覆盖；四语 `r24.ts` 扩展，`verify:i18n` 0 漏译；`pnpm typecheck` 通过、双 worker 全量 1005 通过/22 跳过、`verify:r24` 79 通过/1 跳过。
+- [ ] W6–W8 未启动。
+- 默认并发全测末轮 r9 聚类与 r20 性能基准 P95 波动超标（135 worker 争抢），双 worker 完整复测 1005 通过、22 跳过，原阈值不变。

@@ -130,6 +130,10 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     startupView: 'realtime' | 'last'
     /** R20：65/35 分栏比例（26–45，默认 35）；未设置时严格按 35% 渲染。 */
     splitRailPercent?: number
+    /** R24：界面缩放百分比（90–130，步进 5，默认 100）；主进程按窗口宽度动态钳制，避免横向溢出。 */
+    uiScale?: number
+    /** R24：动效强度（system 跟随系统 prefers-reduced-motion / reduce 强制减弱 / full 始终完整），默认 system。 */
+    motion?: 'system' | 'reduce' | 'full'
   }
   reminders: {
     inAppDueBanner: boolean

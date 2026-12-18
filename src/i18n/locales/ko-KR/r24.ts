@@ -52,4 +52,12 @@ export const r24 = {
   'r24.migration-failed': '마이그레이션 실패',
   'r24.resume-catchup': '재개 후 새로고침',
   'r24.retention-run': '정리 완료',
+  'r24.motionTitle': '모션 및 화면 배율',
+  'r24.motionMode': '인터페이스 모션',
+  'r24.motionModeDesc': '시스템의 동작 줄이기 설정을 따르거나 축소·전체 모션을 강제합니다',
+  'r24.motionSystem': '시스템 따르기',
+  'r24.motionReduce': '축소',
+  'r24.motionFull': '전체',
+  'r24.uiScale': '화면 배율',
+  'r24.uiScaleDesc': '90%–130%. 작은 창에서는 가로 넘침을 막기 위해 확대가 자동 제한됩니다. 단축키: Ctrl+= / Ctrl+- / Ctrl+0',
 } as const
