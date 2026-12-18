@@ -85,3 +85,18 @@ pnpm benchmark:r24 通过，包括既有 24 项。下表单位 ms。五次采样
 接手前已有 `artifacts/r24/quality-report.json`（2026-12-18 11:33:57 UTC），当时留出集 70 对，P 0.9000、R 0.3000，低于 P 0.95。冻结集 600 对 P 0.8883、R 0.7952，超过 W3 基线 0.8859/0.7762，仍低于 0.97/0.90。中英子集仅 7 对，5 个正例均命中。该报告早于本次改动，缺少源码指纹，不能据此认定当前代码达标。
 
 按实施计划 3.1、3.4，W3 留出与冻结评分已有记录，本轮未重复评分。当前版本留出集、冻结集及同语分组 P/R 均待 W8 一次审计。旧报告与留出样本未改动。未启动 W4–W8，未发布。
+
+## W4 React Doctor 欠账 · WARN_NOT_MET
+
+接续 W0 基线 `artifacts/r24/react-doctor-baseline.json`（82 / 101 warnings / 72 files，sourceRevision `c514065`），按真实高优先级规则先修复再评估。最终 `artifacts/r24/react-doctor-final.json`：**86 / 100（0 errors / 0 security / 0 a11y），99 warnings / 72 files**，低于目标 ≥88，如实记 `WARN_NOT_MET`。完整证据见 `artifacts/r24/react-doctor-w4-report.md`。
+
+| 检查 | 结果 |
+| --- | --- |
+| 本轮真实修复（提交 `2eece91`） | `HealthPanel` 数组 index key → 稳定键；`EntityArchiveWorkspace` 删除 effect 链 + prop 变更调 state → 渲染期同步。3 条 P2 级违规消除 |
+| pnpm typecheck | 通过（web + node） |
+| pnpm test | 989 通过 / 22 跳过（133 文件） |
+| React Doctor 前后 | 82 → 86，warnings 102 → 99，0 errors |
+
+**≥88 结构性不可达**：用与 CLI 同源的 `react.doctor/api/score` 删减实验证明——仅 `liquid-glass/` 18 条时分数即 85，去其 2 条 P2 才到 88。这 2 条为 `src/components/liquid-glass/controls/shared.ts:12`（no-derived-state，P2）与 `glass-button-group.tsx:196`（jsx-no-constructed-context-values，P2）；该目录受「`git diff -- src/components/liquid-glass/ 必须为空`、严禁修改」硬红线冻结。非玻璃 `no-giant-component`(22)/高复杂度(59) 对分数零影响。
+
+**NOT_DONE（有意不做）**：22 个 non-glass giant + 59 处高复杂度的批量拆分对分数零提升且属「为凑分拆碎代码」，按计划不执行；如需以可维护性为目标可另立工作项。未改 `liquid-glass/`、未改 `src/mobile/`、未放宽任何阈值、未发布。

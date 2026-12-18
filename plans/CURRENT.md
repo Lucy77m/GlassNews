@@ -33,5 +33,6 @@
 - [x] R24 W1 稳定性与数据健康完成。W0 提交 219980f。SQLite v23，Backup v4，MCP 51/9/7，零发布。pnpm test 950 通过，W1 专项 25 通过，4 项新预算与 24 项旧预算通过，三次崩溃恢复实窗通过。探针 243/244，经济观察网解析为空。
 - [x] R24 W2 备份恢复演练完成。Backup v1–v4 与全部既有可选扩展逐表哈希往返通过，v13–v22→v23 行保真、ENOSPC 迁移失败确认回退、R21 同步与 R23 自动备份 v23 回归通过；补齐自动备份生产调度并修复同步丢失批注分类。全量 969 通过、22 跳过，766 项基线哈希不变。
 - [x] R24 W3 跨语同题实现完成，质量 WARN_NOT_MET。有效 163/70 对，3328 条离线实体，冻结语料零重叠，类型检查和 46 项聚类回归通过。既有 W3 留出 P 0.9000 低于 0.95，报告早于修正，当前版本待 W8 审计。见 [W3 验收](../docs/design/r24/acceptance.md)。
-- [ ] W4–W8 未启动。下一波 W4 React Doctor，旧实窗四项失败留存。
+- [x] R24 W4 React Doctor 欠账处理完成（如实记账 `WARN_NOT_MET`）。基线 82 → 最终 **86/100**（0 errors / 0 security / 0 a11y，99 warnings / 72 文件，`artifacts/r24/react-doctor-final.json`）；提交 `2eece91` 修复 3 条真实高优先级告警（`HealthPanel` 数组 index key、`EntityArchiveWorkspace` effect 链 + prop 变更调 state），`pnpm typecheck` 通过、`pnpm test` 989 通过/22 跳过。**≥88 被 `src/components/liquid-glass/` 内 2 条 P2 告警（`controls/shared.ts:12` no-derived-state、`glass-button-group.tsx:196` jsx-no-constructed-context-values）结构性封顶于 85–86，该目录禁改，故不可达**；非玻璃 no-giant(22)/高复杂度(59) 对分数零影响，不做凑分拆碎（`NOT_DONE`）。证据见 `artifacts/r24/react-doctor-w4-report.md`、[W4 验收](../docs/design/r24/acceptance.md)。
+- [ ] W5–W8 未启动。
 - 默认并发全测末轮 R20 选择器 P95 波动超标，双 worker 完整复测 950 通过、22 跳过，原阈值不变。
