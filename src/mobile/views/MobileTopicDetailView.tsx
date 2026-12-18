@@ -325,6 +325,7 @@ export function MobileTopicDetailView({
       </div>
 
       <MobileCommentsPanel
+        key={`topic:${topic.id}`}
         repo={repo}
         scope="topic"
         topicId={topic.id}

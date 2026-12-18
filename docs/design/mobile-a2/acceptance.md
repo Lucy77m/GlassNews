@@ -37,18 +37,37 @@
 | # | 门禁项 | 命令 / 检查项 | 实测结果 | 详细数据 |
 | --- | --- | --- | --- | --- |
 | 1a | Mobile A1 单测 | `pnpm verify:mobile:a1` | **PASS** | 5 files, 23 tests passed |
-| 1b | Mobile A2 单测 | `pnpm verify:mobile:a2` | **PASS** | 6 files, 22 tests passed |
+| 1b | Mobile A2 单测 | `pnpm verify:mobile:a2` | **PASS** | 6 files, 26 tests passed（含审计复核新增 4 项回归用例） |
 | 2 | 移动端构建与产物扫描 | `pnpm mobile:sync` + 扫描 `dist-mobile/assets/*.js` | **PASS** | 2476 modules, 9 Capacitor plugins 同步成功；9 个 JS 产物中 `linkedom` / `ipcRenderer` / `electron/main` / `node:` 模块协议 / `__gn_dev_fetch` / `__GN_MOBILE_TEST_FETCH_BASE__` 均为 **0 命中** |
 | 3 | 移动端 E2E（A1 + A2） | `pnpm test:e2e:mobile` | **PASS** | 4/4 passed（`mobile-a1.spec.ts` 3/3 + `mobile-a2.spec.ts` 1/1；双视口 `390×844` & `412×915` × 5 纸感主题 × 4 语种，0 横向溢出，0 `[data-glass-host]`，0 XSS，0 console/page errors） |
 | 4 | TypeScript 类型检查 | `pnpm typecheck` | **PASS** | `tsconfig.web.json` + `tsconfig.node.json` 均 0 errors |
-| 5 | 国际化静态检查 | `pnpm verify:i18n` | **PASS** | 346 活跃文件 0 硬编码中文 UI 字符串 |
+| 5 | 国际化静态检查 | `pnpm verify:i18n` | **PASS** | 346 活跃文件 0 硬编码中文 UI 字符串；四语 `mobile-a2.ts` 各 107 keys 完全对齐 |
 | 6 | Skill/MCP 同步检查 | `pnpm verify:skill-sync` | **PASS** | 46 tools / 8 resources / 6 prompts 一致 |
 | 7 | React Doctor 体检 | `npx --yes react-doctor@0.9.23 . --yes` | **PASS** | **Score: 86 / 100 (Great)**，0 errors / 0 security / 0 accessibility（≥ 85 达标） |
 | 8 | 桌面 R21 / R22 回归 | `pnpm verify:r21` & `pnpm verify:r22` | **PASS** | 全部通过，桌面端零退化 |
-| 9 | 全仓单元测试 | `pnpm exec vitest run --maxWorkers=4` | **PASS** | 127 passed \| 3 skipped (130 files)；899 passed \| 20 skipped (919 tests)，0 failed |
+| 9 | 全仓单元测试 | `pnpm exec vitest run --maxWorkers=4` | **PASS** | 127 passed \| 3 skipped (130 files)；903 passed \| 20 skipped (923 tests)，0 failed |
 | 10 | 桌面端生产构建 | `pnpm build` | **PASS** | main / preload / renderer / CLI 全部构建成功 |
-| 11 | 架构与护栏红线 | 行数、diff 与静态扫描 | **PASS** | `electron/main.ts` = 348 行（≤ 350，与 `dd19aa2` diff 为空）；`src/components/liquid-glass/` diff 为空；`src/mobile/MobileApp.tsx` = 346 行（≤ 350）；`plans/` 顶层仅 `SPEC.md`、`CURRENT.md`（及 `archive/`）；`src/mobile/` 0 Mock / 0 `dangerouslySetInnerHTML` / 0 裸 hex / 0 `<12px` / 0 `localStorage` |
-| 12 | Android 工具链探测 | `scripts/build-android-debug.ps1 -CheckOnly -RunTests` & `scripts/setup-android-toolchain-d.ps1 -CheckOnly` | **CHECK_ONLY PASS / BUILD NOT_RUN** | 探测结果：本机仅检测到 `D:\tools\jdk-25.0.5.1+2`（不支持 JDK 25），`D:\tools\jdk-21` 与 `D:\Android\Sdk` 未安装；`setup-android-toolchain-d.ps1 -CheckOnly` 退出码 0，未向 C 盘或系统环境变量做任何写入 |
+| 11 | 架构与护栏红线 | 行数、diff 与静态扫描 | **PASS** | `electron/main.ts` = 348 行（≤ 350，与 `3530eda` diff 为空）；`src/components/liquid-glass/` diff 为空；`src/mobile/MobileApp.tsx` = 348 行（≤ 350）；`plans/` 顶层仅 `SPEC.md`、`CURRENT.md`（及 `archive/`）；`src/mobile/` 0 Mock / 0 `dangerouslySetInnerHTML` / 0 裸 hex / 0 `<12px` / 0 可执行 `localStorage` |
+| 12 | Android 工具链探测 | `scripts/build-android-debug.ps1 -CheckOnly -RunTests` & `scripts/setup-android-toolchain-d.ps1 -CheckOnly` | **CHECK_ONLY PASS / BUILD NOT_RUN** | 探测结果：本机仅检测到 `D:\tools\jdk-25.0.5.1+2`（不支持 JDK 25），`D:\tools\jdk-21` 与 `D:\Android\Sdk` 未安装；`setup-android-toolchain-d.ps1 -CheckOnly` 动态读取 `android/variables.gradle` 目标 `android-37 (build-tools;37.0.0)` 并以退出码 0 返回，未向 C 盘或系统环境变量做任何写入 |
+
+---
+
+## 三（续）、深度审查修复闭环记录（Phase 1–3）
+
+针对 Wave W6 完成后的全面代码与需求对照审查，已完成全部 P1/P2/关键 P3 问题修复并复测闭环：
+
+1. **安全与协议加固（Phase 1）**：
+   - `src/core/url-safety.ts` 与 `src/mobile/native/http-bridge.ts`：新增 `isLoopbackHost()`，覆盖整个 `127.0.0.0/8`、`localhost`、`*.localhost`、`::1` 及 `::ffff:127.0.0.0/104` IPv4-mapped 回环地址，消除非 `127.0.0.1` 回环绕过风险；明确 `isRfc1918Host()` 含 RFC1918 与 Tailscale `100.64.0.0/10` 范围注释。
+   - `src/core/webdav-client-pure.ts`：修正 `ensureCollection()` 逐级创建含根前缀 `remotePath` 的远端目录（补齐 `requestFullPath()`），并严格按 RFC 4918 仅接受 `200/201/204/405`、拒绝 `3xx` 重定向与 `409` 冲突。
+   - `electron/backend/sources/types.ts` 与 `src/mobile/engine/sync-service.ts`：自定义 RSS 同步完整保留 `audioUrl` / `audioMime` / `audioDurationSec` 与 `commentRssUrl`，打通播客听读与博客评论发现链路。
+2. **原生分享、状态流转与同步健壮性（Phase 2）**：
+   - `src/mobile/native/device-bridge.ts`：原生文件分享移除冗余 `url` 字段，成功分享后延迟清理临时文件（通过 15 分钟 TTL 清理过期导出缓存），仅在分享失败/取消时立即删除，避免 Android 接收端 `FileNotFoundException`。
+   - `src/mobile/MobileApp.tsx`：新增 800ms 程序化平滑滚动保护窗口，防止双击底栏回顶时滚动事件自取消 6 秒返回胶囊。
+   - `src/mobile/engine/webdav-sync-service.ts` 与 `src/mobile/engine/interop-service.ts`：通过 `mobile_kv` (`tracking_sync_meta`) 无损保留桌面端 5 态追踪状态（`paused` / `closed` / `resolved`）与原始 `createdAt`；以顺序执行辅助函数 `runSequentially` + `markReadBatch` 替代无界 `Promise.all`，消除 Android SQLite 并发写锁竞争并保持 `react-doctor` 零 `async-await-in-loop` 告警。
+   - `src/mobile/views/MobileCommentsPanel.tsx` / `MobileReaderView.tsx` / `MobileTopicDetailView.tsx`：通过调用侧 `key`（`article:${url}` / `topic:${topic.id}`）隔离评论面板状态，切换文章或话题时无残留。
+   - `android/.../GlassNewsTtsPlugin.java`、`src/mobile/engine/audio-controller.ts` 与 `src/mobile/hooks/useMobileAudio.ts`：移除段落间反复释放音频焦点，仅在整篇播报结束或手动停止时释放；改用 `useState` 惰性初始化音频控制器消除渲染期 `ref` 写入。
+3. **工具链对齐与全量复测（Phase 3）**：
+   - `scripts/setup-android-toolchain-d.ps1`：改为动态解析 `android/variables.gradle` 的 `compileSdkVersion`（当前 `37`），安装目标从硬编码 `android-35` 升级对齐为 `platforms;android-37` 与 `build-tools;37.0.0`。
 
 ---
 

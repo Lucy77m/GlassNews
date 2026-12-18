@@ -97,11 +97,11 @@ export class WebdavClient {
     return `${this.origin}${this.basePath}${this.remotePath}${clean}`
   }
 
-  private async request(
-    relativePath: string,
+  private async requestFullPath(
+    fullPath: string,
     init: { method: string; headers?: Record<string, string>; body?: string },
   ): Promise<WebdavResponse> {
-    const url = this.resolveUrl(relativePath)
+    const url = `${this.origin}${fullPath}`
     let signal: AbortSignal | undefined
     try {
       signal = AbortSignal.timeout(this.timeoutMs)
@@ -120,15 +120,25 @@ export class WebdavClient {
     })
   }
 
+  private async request(
+    relativePath: string,
+    init: { method: string; headers?: Record<string, string>; body?: string },
+  ): Promise<WebdavResponse> {
+    const clean = normalizeRemotePath(relativePath)
+    return this.requestFullPath(`${this.basePath}${this.remotePath}${clean}`, init)
+  }
+
   async ensureCollection(relativePath = ''): Promise<void> {
-    const segments = normalizeRemotePath(relativePath).split('/').filter(Boolean)
-    let current = ''
-    for (const segment of segments) {
+    const rootSegments = this.remotePath.split('/').filter(Boolean)
+    const relSegments = normalizeRemotePath(relativePath).split('/').filter(Boolean)
+    const allSegments = [...rootSegments, ...relSegments]
+    let current = this.basePath
+    for (const segment of allSegments) {
       current = `${current}/${segment}`
-      const res = await this.request(current, { method: 'MKCOL' })
-      if (res.status === 201 || res.status === 200 || res.status === 405) continue
-      if (res.status === 301 || res.status === 302 || res.status === 409) {
-        continue
+      const res = await this.requestFullPath(current, { method: 'MKCOL' })
+      if (res.status === 201 || res.status === 200 || res.status === 204 || res.status === 405) continue
+      if (res.status >= 300 && res.status < 400) {
+        throw new Error(`WebDAV MKCOL 拒绝重定向（HTTP ${res.status}）`)
       }
       throw new Error(`WebDAV MKCOL 失败（HTTP ${res.status}）`)
     }

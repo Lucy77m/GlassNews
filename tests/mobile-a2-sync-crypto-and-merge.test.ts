@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
 import type { LocalSyncEnvelope } from '@/contracts/r21'
 import {
+  checkSafeSelfHostedUrl,
   decryptSyncPayloadAsync,
   encryptSyncPayloadAsync,
   mergeLocalSyncEnvelope,
   SyncCryptoError,
+  WebdavClient,
   type WebdavFetchImpl,
 } from '@/core'
+import { createSelfHostedMobileFetch } from '@/mobile/native/http-bridge'
+import { syncMobileAll } from '@/mobile/engine/sync-service'
 import {
   decryptSyncPayload as desktopDecryptSyncPayload,
   encryptSyncPayload as desktopEncryptSyncPayload,
@@ -22,6 +26,7 @@ import {
   applyMobileSyncEnvelope,
   buildMobileSyncEnvelope,
   runMobileWebdavSync,
+  testMobileWebdavConnection,
 } from '@/mobile/engine/webdav-sync-service'
 import {
   createMobileVault,
@@ -409,5 +414,204 @@ describe('Mobile Stage A2: Desktop <-> Mobile Sync Crypto, LWW Merge & Passthrou
     expect(wsHolder.value?.savedArticles?.some((a) => a.id === 'mobile-bk-2')).toBe(true)
     expect(wsHolder.value?.trackings?.['topic-phone-2']?.status).toBe('watching')
     db.close()
+  })
+
+  it('creates remotePath root collection before child collections on strict RFC 4918 WebDAV and rejects 3xx MKCOL redirects', async () => {
+    resetMemoryVaultForTests()
+    const repo = new InMemoryMobileRepository()
+    await repo.init()
+
+    const vault = createMobileVault({ isNative: false })
+    await vault.setSecret(WEBDAV_PASSWORD_VAULT_KEY, 'strict-dav-pass')
+    await repo.saveSettings({
+      webdavEnabled: true,
+      webdavUrl: mkUrl('https', 'dav.example.com', '/dav'),
+      webdavUsername: 'reader',
+      webdavRemotePath: '/glassnews-sync',
+    })
+
+    const collections = new Set<string>(['/dav'])
+    const mkcolPaths: string[] = []
+    const strictFetch: WebdavFetchImpl = async (url, init) => {
+      const pathname = new URL(url).pathname.replace(/\/+$/, '')
+      if (init.method === 'MKCOL') {
+        mkcolPaths.push(pathname)
+        if (collections.has(pathname)) {
+          return { ok: false, status: 405, text: '' }
+        }
+        const parent = pathname.slice(0, pathname.lastIndexOf('/')) || '/'
+        if (!collections.has(parent)) {
+          return { ok: false, status: 409, text: 'Parent collection missing' }
+        }
+        collections.add(pathname)
+        return { ok: true, status: 201, text: '' }
+      }
+      if (init.method === 'PROPFIND') {
+        if (!collections.has(pathname)) {
+          return { ok: false, status: 404, text: 'Not found' }
+        }
+        return { ok: true, status: 207, text: '<d:multistatus xmlns:d="DAV:"></d:multistatus>' }
+      }
+      return { ok: false, status: 404, text: '' }
+    }
+
+    const testRes = await testMobileWebdavConnection(repo, {
+      vault,
+      fetchImpl: strictFetch,
+    })
+    expect(testRes.ok).toBe(true)
+    expect(collections.has('/dav/glassnews-sync')).toBe(true)
+    expect(mkcolPaths[0]).toBe('/dav/glassnews-sync')
+
+    // Ensure 3xx redirect on MKCOL is rejected instead of silently ignored
+    const redirectClient = new WebdavClient({
+      baseUrl: mkUrl('https', 'dav.example.com', '/dav'),
+      username: 'reader',
+      password: 'pw',
+      remotePath: '/glassnews-sync',
+      fetchImpl: async () => ({ ok: false, status: 302, text: '' }),
+    })
+    await expect(redirectClient.ensureCollection('/devices')).rejects.toThrow(/重定向|302/)
+  })
+
+  it('blocks entire 127.0.0.0/8 loopback range and IPv4-mapped loopback in self-hosted URL guard and mobile fetch', async () => {
+    const blockedUrls = [
+      mkUrl('https', '127.0.0.2', '/dav'),
+      mkUrl('https', '127.255.255.254', '/dav'),
+      mkUrl('https', '[::ffff:127.0.0.1]', '/dav'),
+    ]
+    for (const target of blockedUrls) {
+      expect(checkSafeSelfHostedUrl(target, { allowLan: true }).ok, target).toBe(false)
+      const mobileFetch = createSelfHostedMobileFetch({
+        allowLanSelfHosted: true,
+        isNative: false,
+        webFetch: async () => new Response('should-not-call'),
+      })
+      await expect(mobileFetch(target)).rejects.toThrow()
+    }
+    // 127.0.0.1 is still rejected by mobile WebDAV even though desktop self-hosted allows loopback
+    const mobileFetch = createSelfHostedMobileFetch({
+      allowLanSelfHosted: true,
+      isNative: false,
+      webFetch: async () => new Response('should-not-call'),
+    })
+    await expect(mobileFetch(mkUrl('https', '127.0.0.1', '/dav'))).rejects.toThrow(/loopback/i)
+  })
+
+  it('preserves podcast audio enclosure and commentRssUrl when syncing custom RSS feeds on mobile', async () => {
+    const repo = new InMemoryMobileRepository()
+    await repo.init()
+
+    const feedUrl = mkUrl('https', 'podcast.example.org', '/feed.xml')
+    const episodeUrl = mkUrl('https', 'podcast.example.org', '/episodes/ep-42')
+    const audioUrl = mkUrl('https', 'cdn.example.org', '/audio/ep-42.mp3')
+    const commentRssUrl = mkUrl('https', 'podcast.example.org', '/episodes/ep-42/comments/feed/')
+
+    await repo.upsertFeed({
+      id: 'feed-podcast-1',
+      url: feedUrl,
+      title: 'Broadsheet Podcast',
+      category: 'tech',
+      enabled: 1,
+      last_synced_at: null,
+      last_error: null,
+      created_at: '2026-07-02T00:00:00.000Z',
+    })
+
+    const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:wfw="http://wellformedweb.org/CommentAPI/">
+  <channel>
+    <title>Broadsheet Podcast</title>
+    <item>
+      <title>Episode 42: Silicon Supply Chain</title>
+      <link>${episodeUrl}</link>
+      <description>Deep dive on foundry capacity.</description>
+      <pubDate>Thu, 02 Jul 2026 08:00:00 GMT</pubDate>
+      <enclosure url="${audioUrl}" type="audio/mpeg" length="12345678" />
+      <itunes:duration>00:12:34</itunes:duration>
+      <wfw:commentRss>${commentRssUrl}</wfw:commentRss>
+    </item>
+  </channel>
+</rss>`
+
+    const res = await syncMobileAll(repo, {
+      tasksOverride: [
+        {
+          id: 'rss:feed-podcast-1',
+          kind: 'rss',
+          label: 'Broadsheet Podcast',
+          networkTier: 'cn-direct',
+          region: 'global',
+          category: 'tech',
+          rssUrl: feedUrl,
+        },
+      ],
+      fetchImpl: async () =>
+        new Response(rssXml, {
+          status: 200,
+          headers: { 'content-type': 'application/rss+xml; charset=utf-8' },
+        }),
+      runRetention: false,
+    })
+
+    expect(res.succeededTasks).toBe(1)
+    const sources = await repo.listSources()
+    expect(sources).toHaveLength(1)
+    expect(sources[0]?.audio_url).toBe(audioUrl)
+    expect(sources[0]?.audio_mime).toBe('audio/mpeg')
+    expect(sources[0]?.audio_duration_sec).toBe(754)
+    expect(sources[0]?.comment_rss_url).toBe(commentRssUrl)
+  })
+
+  it('preserves desktop 5-state TopicTracking status (paused/closed) and original createdAt across mobile sync round-trip', async () => {
+    const repo = new InMemoryMobileRepository()
+    await repo.init()
+
+    const desktopEnvelope: LocalSyncEnvelope = {
+      schema: 1,
+      deviceId: 'desktop-win',
+      exportedAt: '2026-07-03T10:00:00.000Z',
+      entities: [
+        {
+          kind: 'tracking',
+          id: 'topic-paused-1',
+          updatedAt: '2026-07-03T09:00:00.000Z',
+          deviceId: 'desktop-win',
+          payload: {
+            topicId: 'topic-paused-1',
+            headline: 'Paused Policy Watch',
+            status: 'paused',
+            pinned: true,
+            createdAt: '2026-06-01T08:00:00.000Z',
+            lastChangedAt: '2026-07-03T09:00:00.000Z',
+          },
+        },
+        {
+          kind: 'tracking',
+          id: 'topic-closed-1',
+          updatedAt: '2026-07-03T09:10:00.000Z',
+          deviceId: 'desktop-win',
+          payload: {
+            topicId: 'topic-closed-1',
+            headline: 'Closed Event Watch',
+            status: 'closed',
+            pinned: false,
+            createdAt: '2026-05-15T12:00:00.000Z',
+            lastChangedAt: '2026-07-03T09:10:00.000Z',
+          },
+        },
+      ],
+      tombstones: [],
+    }
+
+    await applyMobileSyncEnvelope(repo, desktopEnvelope)
+    const exported = await buildMobileSyncEnvelope(repo, { deviceId: 'mobile-phone' })
+
+    const pausedOut = exported.entities.find((e) => e.kind === 'tracking' && e.id === 'topic-paused-1')
+    const closedOut = exported.entities.find((e) => e.kind === 'tracking' && e.id === 'topic-closed-1')
+    expect(pausedOut?.payload.status).toBe('paused')
+    expect(pausedOut?.payload.createdAt).toBe('2026-06-01T08:00:00.000Z')
+    expect(closedOut?.payload.status).toBe('closed')
+    expect(closedOut?.payload.createdAt).toBe('2026-05-15T12:00:00.000Z')
   })
 })

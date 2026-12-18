@@ -518,7 +518,11 @@ export async function importMobileBackupV4(
       // Skip unsafe feed URLs
     }
   }
-  await Promise.all(feedsToUpsert.map((row) => repo.upsertFeed(row)))
+function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise<void> {
+  return items.reduce<Promise<void>>((chain, item) => chain.then(() => fn(item)), Promise.resolve())
+}
+
+  await runSequentially(feedsToUpsert, (row) => repo.upsertFeed(row))
   const importedFeeds = feedsToUpsert.length
 
   // 3. Bookmarks (supports mobile data.bookmarks & desktop data.workspace.savedArticles)
@@ -571,7 +575,7 @@ export async function importMobileBackupV4(
     }
   }
   const bookmarksToUpsert = Array.from(bookmarksByNormUrl.values())
-  await Promise.all(bookmarksToUpsert.map((row) => repo.upsertBookmark(row)))
+  await runSequentially(bookmarksToUpsert, (row) => repo.upsertBookmark(row))
   const importedBookmarks = bookmarksToUpsert.length
 
   // 4. Trackings (supports mobile array & desktop data.workspace.trackings record)
@@ -641,7 +645,7 @@ export async function importMobileBackupV4(
   }
 
   const trackingsToUpsert = Array.from(trackingsById.values())
-  await Promise.all(trackingsToUpsert.map((row) => repo.upsertTopicTracking(row)))
+  await runSequentially(trackingsToUpsert, (row) => repo.upsertTopicTracking(row))
   const importedTrackings = trackingsToUpsert.length
 
   // 5. Read items
@@ -663,7 +667,9 @@ export async function importMobileBackupV4(
       readsToMark.push({ key, at: typeof r.read_at === 'string' ? r.read_at : nowIso })
     }
   }
-  await Promise.all(readsToMark.map((r) => repo.markRead(r.key, r.at)))
+  if (readsToMark.length > 0) {
+    await repo.markReadBatch(readsToMark.map((r) => ({ item_key: r.key, read_at: r.at })))
+  }
   const importedReadItems = readsToMark.length
 
   // 6. Stage A2: Highlights
@@ -713,7 +719,7 @@ export async function importMobileBackupV4(
       // Skip unsafe highlight URL
     }
   }
-  await Promise.all(highlightsToUpsert.map((row) => repo.upsertHighlight(row)))
+  await runSequentially(highlightsToUpsert, (row) => repo.upsertHighlight(row))
   const importedHighlights = highlightsToUpsert.length
 
   // 7. Stage A2: Audio playback states
@@ -745,7 +751,7 @@ export async function importMobileBackupV4(
       // Skip unsafe audio URL
     }
   }
-  await Promise.all(audioStatesToUpsert.map((row) => repo.upsertAudioState(row)))
+  await runSequentially(audioStatesToUpsert, (row) => repo.upsertAudioState(row))
   const importedAudioStates = audioStatesToUpsert.length
 
   // 8. Stage A2: Feed groups & members
@@ -768,7 +774,7 @@ export async function importMobileBackupV4(
       updated_at: String(g.updated_at ?? g.updatedAt ?? nowIso),
     })
   }
-  await Promise.all(feedGroupsToUpsert.map((row) => repo.upsertFeedGroup(row)))
+  await runSequentially(feedGroupsToUpsert, (row) => repo.upsertFeedGroup(row))
   const importedFeedGroups = feedGroupsToUpsert.length
 
   const rawFeedGroupMembers = Array.isArray(data.feedGroupMembers) ? data.feedGroupMembers : []
@@ -791,7 +797,7 @@ export async function importMobileBackupV4(
       // Skip unsafe member URL
     }
   }
-  await Promise.all(membersToUpsert.map((row) => repo.upsertFeedGroupMember(row)))
+  await runSequentially(membersToUpsert, (row) => repo.upsertFeedGroupMember(row))
 
   return {
     ok: true,

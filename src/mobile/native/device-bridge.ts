@@ -277,12 +277,46 @@ export interface ExportMobileTextFileOptions {
   /** Override native detection (for unit tests). */
   isNative?: boolean
   /** Override Capacitor Filesystem (for unit tests). */
-  filesystem?: Pick<typeof Filesystem, 'writeFile' | 'getUri' | 'deleteFile'>
+  filesystem?: Pick<typeof Filesystem, 'writeFile' | 'getUri' | 'deleteFile'> &
+    Partial<Pick<typeof Filesystem, 'readdir'>>
   /** Override Capacitor Share (for unit tests). */
   share?: Pick<typeof Share, 'share'>
+  /** Override clock (for unit tests). */
+  nowMs?: number
+  /** Stale export cache TTL in ms (default 15 minutes). */
+  cleanupTtlMs?: number
 }
 
 const MAX_NATIVE_SHARE_TEXT_BYTES = 512 * 1024
+const DEFAULT_EXPORT_CLEANUP_TTL_MS = 15 * 60 * 1000
+
+async function cleanupStaleExportFiles(
+  fsApi: Pick<typeof Filesystem, 'deleteFile'> & Partial<Pick<typeof Filesystem, 'readdir'>>,
+  nowMs: number,
+  ttlMs: number,
+): Promise<void> {
+  if (typeof fsApi.readdir !== 'function') return
+  try {
+    const dir = await fsApi.readdir({ path: 'exports', directory: Directory.Cache })
+    const stalePaths: string[] = []
+    for (const entry of dir.files ?? []) {
+      const name = typeof entry === 'string' ? entry : entry.name
+      if (!name) continue
+      const match = /^(\d{10,16})-/.exec(name)
+      const ts = match ? Number(match[1]) : NaN
+      if (Number.isFinite(ts) && nowMs - ts >= ttlMs) {
+        stalePaths.push(`exports/${name}`)
+      }
+    }
+    if (stalePaths.length > 0) {
+      await Promise.all(
+        stalePaths.map((p) => fsApi.deleteFile({ path: p, directory: Directory.Cache }).catch(() => {})),
+      )
+    }
+  } catch {
+    // exports/ directory may not exist yet
+  }
+}
 
 function sanitizeExportFilename(raw: string): string {
   const base = raw.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '')
@@ -308,9 +342,13 @@ export async function exportMobileTextFile(
 
   if (native) {
     // 1. Native Cache temp file + FileProvider URI via @capacitor/filesystem + @capacitor/share
+    const nowMs = options.nowMs ?? Date.now()
+    const cleanupTtlMs = options.cleanupTtlMs ?? DEFAULT_EXPORT_CLEANUP_TTL_MS
+    await cleanupStaleExportFiles(fsApi, nowMs, cleanupTtlMs)
     const safeName = sanitizeExportFilename(payload.filename)
-    const tempPath = `exports/${Date.now()}-${safeName}`
+    const tempPath = `exports/${nowMs}-${safeName}`
     let written = false
+    let sharedOk = false
     try {
       await fsApi.writeFile({
         path: tempPath,
@@ -327,16 +365,19 @@ export async function exportMobileTextFile(
       if (uri) {
         await shareApi.share({
           title: shareTitle,
-          url: uri,
           files: [uri],
           dialogTitle: shareTitle,
         })
+        sharedOk = true
         return 'shared'
       }
     } catch {
       // Fall through to Web Share Level 2 / text share / clipboard
     } finally {
-      if (written) {
+      // Only delete immediately when share did NOT succeed; on Android, target apps read the
+      // FileProvider content:// URI asynchronously after Share.share() resolves. Stale files
+      // are lazily cleaned before subsequent exports once TTL expires.
+      if (written && !sharedOk) {
         await fsApi.deleteFile({ path: tempPath, directory: Directory.Cache }).catch(() => {})
       }
     }

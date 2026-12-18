@@ -8,14 +8,10 @@ import {
 import type { MobileRepository } from '@/mobile/storage'
 
 export function useMobileAudio(repo: MobileRepository | null) {
-  const controllerRef = useRef<MobileAudioController | null>(null)
-  if (!controllerRef.current) {
-    controllerRef.current = new MobileAudioController()
-  }
+  const [initialController] = useState(() => new MobileAudioController())
+  const controllerRef = useRef<MobileAudioController>(initialController)
 
-  const [state, setState] = useState<MobileAudioStateSnapshot>(() =>
-    controllerRef.current!.getState(),
-  )
+  const [state, setState] = useState<MobileAudioStateSnapshot>(() => initialController.getState())
 
   useEffect(() => {
     const controller = controllerRef.current!

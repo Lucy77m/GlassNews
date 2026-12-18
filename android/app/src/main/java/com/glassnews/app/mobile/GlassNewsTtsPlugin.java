@@ -161,7 +161,7 @@ public class GlassNewsTtsPlugin extends Plugin implements TextToSpeech.OnInitLis
 
                         @Override
                         public void onDone(String utteranceId) {
-                            abandonAudioFocus();
+                            // Keep audio focus across consecutive paragraphs; focus is released on stop/error/destroy.
                             emitTtsEvent("done", utteranceId, null);
                         }
 

@@ -125,12 +125,18 @@ describe('Mobile Stage A2: Self-Hosted WebDAV Fetch (No 3xx), ACTION_SEND Share 
     unsub()
   })
 
-  it('exports >512KB files via @capacitor/filesystem Cache + FileProvider URI and always cleans up temp files', async () => {
+  it('exports >512KB files via @capacitor/filesystem Cache + FileProvider URI, defers cleanup after share, cleans stale exports, and deletes immediately on failure', async () => {
     const writtenPaths: string[] = []
     const deletedPaths: string[] = []
     const sharedPayloads: Array<{ files?: string[]; url?: string }> = []
+    const t0 = 1_780_000_000_000
+    const staleFileName = `${t0 - 20 * 60 * 1000}-old-backup.json`
+    const freshFileName = `${t0 - 2 * 60 * 1000}-recent-backup.json`
 
     const mockFs = {
+      readdir: vi.fn(async () => ({
+        files: [{ name: staleFileName }, { name: freshFileName }],
+      })),
       writeFile: vi.fn(async (opts: { path: string }) => {
         writtenPaths.push(opts.path)
         return { uri: `content://com.glassnews.app.mobile.fileprovider/cache/${opts.path}` }
@@ -153,14 +159,16 @@ describe('Mobile Stage A2: Self-Hosted WebDAV Fetch (No 3xx), ACTION_SEND Share 
     const largeBackup = JSON.stringify({ data: 'x'.repeat(650 * 1024) })
     const outcome = await exportMobileTextFile(
       { filename: 'glassnews-backup-v4.json', content: largeBackup, mime: 'application/json' },
-      { isNative: true, filesystem: mockFs as never, share: mockShare as never },
+      { isNative: true, filesystem: mockFs as never, share: mockShare as never, nowMs: t0 },
     )
     expect(outcome).toBe('shared')
     expect(writtenPaths).toHaveLength(1)
     expect(sharedPayloads[0]?.files?.[0]).toContain('fileprovider')
-    expect(deletedPaths).toEqual(writtenPaths)
+    expect(sharedPayloads[0]?.url).toBeUndefined()
+    // Stale (>15m) export cleaned; newly shared file NOT deleted prematurely before target app reads FileProvider URI
+    expect(deletedPaths).toEqual([`exports/${staleFileName}`])
 
-    // Even when Share.share throws (e.g., user cancels or error), temp cache file MUST still be deleted
+    // When Share.share throws (e.g., user cancels or error), newly written temp cache file MUST be deleted immediately
     const failingShare = {
       share: vi.fn(async () => {
         throw new Error('Share sheet canceled')
@@ -168,8 +176,8 @@ describe('Mobile Stage A2: Self-Hosted WebDAV Fetch (No 3xx), ACTION_SEND Share 
     }
     await exportMobileTextFile(
       { filename: 'glassnews-opml.opml', content: '<opml version="2.0"/>', mime: 'text/xml' },
-      { isNative: true, filesystem: mockFs as never, share: failingShare as never },
+      { isNative: true, filesystem: mockFs as never, share: failingShare as never, nowMs: t0 + 1000 },
     )
-    expect(deletedPaths).toHaveLength(2)
+    expect(deletedPaths).toContain(writtenPaths[1])
   })
 })

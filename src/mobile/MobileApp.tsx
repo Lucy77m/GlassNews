@@ -45,6 +45,7 @@ export default function MobileApp() {
   const [scrollReturnY, setScrollReturnY] = useState<number | null>(null)
   const scrollMapRef = useRef<Map<string, number>>(new Map())
   const returnTimerRef = useRef<number | null>(null)
+  const programmaticScrollUntilRef = useRef(0)
 
   const currentKey = viewScrollKey(activeTab, routeStack)
   const currentKeyRef = useRef(currentKey)
@@ -54,7 +55,7 @@ export default function MobileApp() {
       const y = window.scrollY
       scrollMapRef.current.set(currentKeyRef.current, y)
       setShowScrollTop(y > 360)
-      if (y > 240 && scrollReturnY !== null) {
+      if (y > 240 && scrollReturnY !== null && Date.now() >= programmaticScrollUntilRef.current) {
         setScrollReturnY(null)
       }
     }
@@ -156,6 +157,7 @@ export default function MobileApp() {
     }
     const prevY = window.scrollY
     setScrollReturnY(prevY)
+    programmaticScrollUntilRef.current = Date.now() + 800
     window.scrollTo({ top: 0, behavior: 'smooth' })
     if (returnTimerRef.current !== null) {
       window.clearTimeout(returnTimerRef.current)

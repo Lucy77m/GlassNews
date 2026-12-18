@@ -471,6 +471,10 @@ async function runSingleTask(
       authorHandle: entry.author ?? task.label,
       publishedAt: entry.publishedAt,
       sourceRank: idx + 1,
+      ...(entry.commentRssUrl ? { commentRssUrl: entry.commentRssUrl } : {}),
+      ...(entry.audioUrl ? { audioUrl: entry.audioUrl } : {}),
+      ...(entry.audioMime ? { audioMime: entry.audioMime } : {}),
+      ...(typeof entry.audioDurationSec === 'number' ? { audioDurationSec: entry.audioDurationSec } : {}),
     }))
     const guarded = guardRawItems('rss', rawItems)
     const rows = guarded.items

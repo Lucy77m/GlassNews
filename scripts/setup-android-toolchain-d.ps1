@@ -12,6 +12,21 @@ $androidUserHome = Join-Path $AndroidRoot '.android'
 $gradleUserHome = Join-Path $AndroidRoot '.gradle'
 $envHelperPath = Join-Path $AndroidRoot 'use-android-env.ps1'
 
+function Get-ProjectCompileSdkVersion {
+  $varsPath = Join-Path $PSScriptRoot '..\android\variables.gradle'
+  if (Test-Path $varsPath) {
+    $raw = Get-Content -Path $varsPath -Raw -ErrorAction SilentlyContinue
+    if ($raw -and ($raw -match 'compileSdkVersion\s*=\s*(\d+)')) {
+      return [int]$Matches[1]
+    }
+  }
+  return 37
+}
+
+$compileSdk = Get-ProjectCompileSdkVersion
+$targetPlatformPkg = "platforms;android-$compileSdk"
+$targetBuildToolsPkg = "build-tools;$compileSdk.0.0"
+
 function Test-CompatibleJavaExe {
   param([string]$JavaExe)
   if (-not $JavaExe -or -not (Test-Path $JavaExe)) {
@@ -72,6 +87,7 @@ if ($jdkProbe.Found) {
   Write-Host ("    Detected JDK    : {0} ({1})" -f $jdkProbe.Path, $jdkProbe.Version)
 }
 Write-Host ("  Target Android SDK: {0} (ready={1})" -f $sdkDir, $sdkExists)
+Write-Host ("  Target SDK API    : android-{0} ({1})" -f $compileSdk, $targetBuildToolsPkg)
 Write-Host ("  ANDROID_USER_HOME : {0} (exists={1})" -f $androidUserHome, (Test-Path $androidUserHome))
 Write-Host ("  GRADLE_USER_HOME  : {0} (exists={1})" -f $gradleUserHome, (Test-Path $gradleUserHome))
 Write-Host ("  Env helper script : {0} (exists={1})" -f $envHelperPath, (Test-Path $envHelperPath))
@@ -154,10 +170,10 @@ $env:ANDROID_USER_HOME = $androidUserHome
 $env:GRADLE_USER_HOME = $gradleUserHome
 $env:PATH = "$resolvedJdk\bin;$sdkDir\cmdline-tools\latest\bin;$sdkDir\platform-tools;$env:PATH"
 
-Write-Host '[GlassNews Mobile] Installing platform-tools, android-35, build-tools;35.0.0 into D:\Android\Sdk...' -ForegroundColor Cyan
+Write-Host ("[GlassNews Mobile] Installing platform-tools, android-{0}, {1} into {2}..." -f $compileSdk, $targetBuildToolsPkg, $sdkDir) -ForegroundColor Cyan
 $yesLines = (@('y') * 20) -join "`n"
 $yesLines | & $sdkManagerBat "--sdk_root=$sdkDir" --licenses | Out-Null
-& $sdkManagerBat "--sdk_root=$sdkDir" 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0'
+& $sdkManagerBat "--sdk_root=$sdkDir" 'platform-tools' $targetPlatformPkg $targetBuildToolsPkg
 if ($LASTEXITCODE -ne 0) {
   throw "sdkmanager exited with code $LASTEXITCODE"
 }

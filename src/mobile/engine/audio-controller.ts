@@ -123,6 +123,7 @@ export class MobileAudioController {
           void this.speakParagraph(nextIdx)
         } else {
           this.setState({ status: 'paused', paragraphIndex: Math.max(0, this.paragraphs.length - 1) })
+          void this.tts.stop().catch(() => {})
           void this.persistCurrentState(true)
         }
       } else if (ev.type === 'error') {

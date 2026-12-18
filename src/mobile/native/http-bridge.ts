@@ -1,6 +1,6 @@
 import { Capacitor, CapacitorHttp, type HttpOptions, type HttpResponse } from '@capacitor/core'
 import { assertSafePublicUrl, type FetchLike } from '@/core/http-fetch'
-import { assertSafeSelfHostedUrl } from '@/core/url-safety'
+import { assertSafeSelfHostedUrl, isLoopbackHost } from '@/core/url-safety'
 import type { WebdavFetchImpl } from '@/core/webdav-client-pure'
 
 declare global {
@@ -366,8 +366,7 @@ export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOption
   return async (input, init) => {
     const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
     const safeUrl = assertSafeSelfHostedUrl(rawUrl, { allowLan })
-    const normalizedHost = safeUrl.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
-    if (normalizedHost === '127.0.0.1' || normalizedHost === 'localhost' || normalizedHost === '::1') {
+    if (isLoopbackHost(safeUrl.hostname)) {
       throw new Error('Mobile WebDAV rejects loopback addresses; use a public or opted-in LAN https:// endpoint')
     }
     const method = (init?.method ?? 'GET').toUpperCase()

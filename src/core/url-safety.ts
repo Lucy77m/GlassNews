@@ -132,8 +132,19 @@ function stripBrackets(host: string): string {
   return normalizeHost(host)
 }
 
-function isLoopbackHost(host: string): boolean {
-  return LOOPBACK_HOSTS.has(host)
+function isIpv4MappedLoopback(v6: number[]): boolean {
+  return v6[0] === 0 && v6[1] === 0 && v6[2] === 0 && v6[3] === 0 && v6[4] === 0 && v6[5] === 0xffff && (v6[6] >> 8) === 127
+}
+
+export function isLoopbackHost(rawHost: string): boolean {
+  const host = normalizeHost(rawHost)
+  if (!host) return false
+  if (LOOPBACK_HOSTS.has(host) || host.endsWith('.localhost')) return true
+  const v4 = parseIPv4(host)
+  if (v4) return v4[0] === 127
+  const v6 = parseIPv6(host)
+  if (v6) return isLoopbackIPv6(v6) || isIpv4MappedLoopback(v6)
+  return false
 }
 
 function isAlwaysBlockedHost(host: string): boolean {
@@ -141,15 +152,22 @@ function isAlwaysBlockedHost(host: string): boolean {
   if (ALWAYS_BLOCKED_HOSTS.has(host)) return true
   if (host.endsWith('.internal') || host.endsWith('.local') || host.endsWith('.localhost')) return true
   const v4 = parseIPv4(host)
-  if (v4) return v4[0] === 0 || (v4[0] === 169 && v4[1] === 254) || v4[0] >= 224
+  if (v4) {
+    // Allow 127.0.0.1 for desktop loopback callers (mobile WebDAV separately rejects all loopback via isLoopbackHost),
+    // but hard-block the rest of 127.0.0.0/8 (e.g. 127.0.0.2) to prevent loopback SSRF bypasses.
+    if (v4[0] === 127 && host !== '127.0.0.1') return true
+    return v4[0] === 0 || (v4[0] === 169 && v4[1] === 254) || v4[0] >= 224
+  }
   const v6 = parseIPv6(host)
   if (v6) {
     if (isLoopbackIPv6(v6)) return false
+    if (isIpv4MappedLoopback(v6)) return true
     return isPrivateIPv6(v6)
   }
   return false
 }
 
+/** 局域网自托管允许范围：RFC1918 私网段 + Tailscale/CGNAT (100.64.0.0/10)，仅在显式 allowLan=true 且 https:// 下放行。 */
 function isRfc1918Host(host: string): boolean {
   const v4 = parseIPv4(host)
   if (!v4) return false

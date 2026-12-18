@@ -582,6 +582,7 @@ export function MobileReaderView({
       )}
 
       <MobileCommentsPanel
+        key={`article:${url}`}
         repo={repo}
         scope="article"
         url={url}
