@@ -1,0 +1,115 @@
+{
+  "format": "r25-xlingual-v1",
+  "articles": 358,
+  "events": 179,
+  "pairs": {
+    "dev": {
+      "total": 178,
+      "positive": 89,
+      "negative": 89
+    },
+    "holdout": {
+      "total": 176,
+      "positive": 90,
+      "negative": 86
+    },
+    "positive": 179,
+    "negative": 175
+  },
+  "shortWindowNegativePairs": 20,
+  "domains": {
+    "astronomy-science": 72,
+    "climate-disasters": 66,
+    "culture": 22,
+    "finance-commerce": 32,
+    "geopolitics": 28,
+    "science-health": 52,
+    "sports": 38,
+    "tech-chips": 48
+  },
+  "publishers": {
+    "美国之音中文": 1,
+    "新华社": 1,
+    "新华网": 2,
+    "央广网": 1,
+    "央视网": 14,
+    "浙江在线": 1,
+    "中国奥委会": 1,
+    "中华人民共和国财政部": 1,
+    "中华人民共和国外交部": 2,
+    "Academia Sinica Institute of Astronomy and Astrophysics": 72,
+    "APEC Secretariat": 2,
+    "Apple Newsroom": 44,
+    "ASEAN Secretariat": 1,
+    "Associated Press": 1,
+    "Australian Open": 2,
+    "beIN SPORTS": 1,
+    "CAF": 2,
+    "Hong Kong Government Information Services": 28,
+    "Hong Kong Monetary Authority": 8,
+    "Reuters": 7,
+    "Roland-Garros": 1,
+    "The Guardian": 2,
+    "UN News": 18,
+    "UNESCO": 22,
+    "World Health Organization": 52,
+    "World Meteorological Organization": 32,
+    "Xinhua": 3,
+    "Xinhua (State Council English portal)": 1,
+    "Xinhua News Agency": 34,
+    "Yonhap": 1
+  },
+  "components": {
+    "dev": 34,
+    "holdout": 39
+  },
+  "frozenItemCounts": {
+    "r17-corpus": 2070,
+    "r24-xlingual": 377
+  },
+  "collidingEventsExcluded": 1,
+  "undatedEventsExcluded": 5,
+  "droppedOverlapBeforeSplit": {
+    "r24-xlingual": 1
+  },
+  "annotationPolicy": "Reviewed original headlines and source metadata; rationale establishes specific shared or conflicting event facts. Excerpts (when present) are brief editorial paraphrases, not copied articles.",
+  "splitPolicy": "Components share article IDs, normalized titles, canonical URL, explicit event IDs or pair endpoints. Sort minimum ID by SHA-256 and greedily balance counts and domain across splits; retain whole components. Exclude events linked to an older URL/title collision before pairing.",
+  "sourceShardFingerprints": [
+    {
+      "name": "astronomy.json",
+      "sha256": "4dfdeb4c8188422aba960419f9f9ea53d1d820adf9afdef05a15882cf5b51f8a",
+      "itemCount": 72,
+      "pairCount": 72
+    },
+    {
+      "name": "business-tech.json",
+      "sha256": "58be820b5babff1edd177af3d2196a37b41f89bcfa253d0550c693b04834dc90",
+      "itemCount": 88,
+      "pairCount": 88
+    },
+    {
+      "name": "geopolitics-science.json",
+      "sha256": "837b4592ae7f602b0e29d0825a1e69062a047a74ef82e1977a4c8ed47c02f707",
+      "itemCount": 86,
+      "pairCount": 86
+    },
+    {
+      "name": "sports-culture.json",
+      "sha256": "5330240caa3e15dfd35f32c328ec9b3ed6dde5bee5c865abb6c9f37734a15672",
+      "itemCount": 78,
+      "pairCount": 78
+    },
+    {
+      "name": "weather-climate-wmo.json",
+      "sha256": "a98999da8dd2385f0e21c7a6c2c47b7fd5ba13a66c692e9604aac52f7b7720f6",
+      "itemCount": 40,
+      "pairCount": 40
+    },
+    {
+      "name": "weather-climate-xinhua.json",
+      "sha256": "30088d11aaac9bb396f37da9a817618e3437409da15d1141de1589e53a6c80c6",
+      "itemCount": 34,
+      "pairCount": 34
+    }
+  ]
+}

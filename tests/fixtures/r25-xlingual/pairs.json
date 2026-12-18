@@ -1,0 +1,2484 @@
+{
+  "dev": [
+    {
+      "id": "wc-neg-cebu-davao",
+      "itemA": "wc-cebu-en",
+      "itemB": "wc-davao-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 30 September 2025 Cebu earthquake versus the 10 October 2025 Davao-area offshore earthquake."
+    },
+    {
+      "id": "wc-neg-davao-kalmaegi",
+      "itemA": "wc-davao-en",
+      "itemB": "wc-kalmaegi-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 10 October 2025 Davao-area offshore earthquake versus Typhoon Kalmaegi's early November 2025 impact on the Philippines."
+    },
+    {
+      "id": "wc-neg-kalmaegi-cebu",
+      "itemA": "wc-kalmaegi-en",
+      "itemB": "wc-cebu-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: Typhoon Kalmaegi's early November 2025 impact on the Philippines versus the 30 September 2025 Cebu earthquake."
+    },
+    {
+      "id": "wc-pos-cebu",
+      "itemA": "wc-cebu-en",
+      "itemB": "wc-cebu-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 30 September 2025 Cebu earthquake."
+    },
+    {
+      "id": "wc-pos-davao",
+      "itemA": "wc-davao-en",
+      "itemB": "wc-davao-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 10 October 2025 Davao-area offshore earthquake."
+    },
+    {
+      "id": "wc-pos-kalmaegi",
+      "itemA": "wc-kalmaegi-en",
+      "itemB": "wc-kalmaegi-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover Typhoon Kalmaegi's early November 2025 impact on the Philippines. The outlets describe different reporting snapshots of the same disaster."
+    },
+    {
+      "id": "bt-neg-74-97",
+      "itemA": "bt-74-en",
+      "itemB": "bt-97-zh",
+      "label": "different-event",
+      "rationale": "英文报道数字政策办公室举行 2026 年网络安全研讨会与峰会；中文报道通过升级数字转型支援先导计划加强网络防御。同一地区数字安全，两文分别是计划措施和会议举行。"
+    },
+    {
+      "id": "bt-neg-97-74",
+      "itemA": "bt-97-en",
+      "itemB": "bt-74-zh",
+      "label": "different-event",
+      "rationale": "英文报道通过升级数字转型支援先导计划加强网络防御；中文报道数字政策办公室举行 2026 年网络安全研讨会与峰会。同一地区数字安全，两文分别是计划措施和会议举行。"
+    },
+    {
+      "id": "bt-pos-74",
+      "itemA": "bt-74-en",
+      "itemB": "bt-74-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：数字政策办公室举行 2026 年网络安全研讨会与峰会。"
+    },
+    {
+      "id": "bt-pos-97",
+      "itemA": "bt-97-en",
+      "itemB": "bt-97-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：通过升级数字转型支援先导计划加强网络防御。"
+    },
+    {
+      "id": "as-n-230621-240118",
+      "itemA": "as-230621-en",
+      "itemB": "as-240118-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及黑洞影像/演化；英文稿具体为“研究星系中心超大质量黑洞如何快速成长”，中文稿为“M87* 的多期成像确认阴影持续存在”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-240118-250123",
+      "itemA": "as-240118-en",
+      "itemB": "as-250123-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及黑洞影像/演化；英文稿具体为“M87* 的多期成像确认阴影持续存在”，中文稿为“M87* 隔年影像变化用来约束黑洞周围湍流吸积”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-250123-250916",
+      "itemA": "as-250123-en",
+      "itemB": "as-250916-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及黑洞影像/演化；英文稿具体为“M87* 隔年影像变化用来约束黑洞周围湍流吸积”，中文稿为“M87* 的 EHT 新影像揭示偏振方向翻转”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-250916-230621",
+      "itemA": "as-250916-en",
+      "itemB": "as-230621-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及黑洞影像/演化；英文稿具体为“M87* 的 EHT 新影像揭示偏振方向翻转”，中文稿为“研究星系中心超大质量黑洞如何快速成长”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-230621",
+      "itemA": "as-230621-en",
+      "itemB": "as-230621-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 230621）；两标题/稿件都在报道：研究星系中心超大质量黑洞如何快速成长。"
+    },
+    {
+      "id": "as-p-240118",
+      "itemA": "as-240118-en",
+      "itemB": "as-240118-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240118）；两标题/稿件都在报道：M87* 的多期成像确认阴影持续存在。"
+    },
+    {
+      "id": "as-p-250123",
+      "itemA": "as-250123-en",
+      "itemB": "as-250123-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 250123）；两标题/稿件都在报道：M87* 隔年影像变化用来约束黑洞周围湍流吸积。"
+    },
+    {
+      "id": "as-p-250916",
+      "itemA": "as-250916-en",
+      "itemB": "as-250916-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 250916）；两标题/稿件都在报道：M87* 的 EHT 新影像揭示偏振方向翻转。"
+    },
+    {
+      "id": "bt-neg-50-51",
+      "itemA": "bt-50-en",
+      "itemB": "bt-51-zh",
+      "label": "different-event",
+      "rationale": "英文报道公布 2026 年第三季度香港支付卡统计；中文报道公布持牌储值支付工具计划统计。同一主管机构和支付主题，但统计对象分别为支付卡和储值支付工具。"
+    },
+    {
+      "id": "bt-neg-51-50",
+      "itemA": "bt-51-en",
+      "itemB": "bt-50-zh",
+      "label": "different-event",
+      "rationale": "英文报道公布持牌储值支付工具计划统计；中文报道公布 2026 年第三季度香港支付卡统计。同一主管机构和支付主题，但统计对象分别为支付卡和储值支付工具。"
+    },
+    {
+      "id": "bt-pos-50",
+      "itemA": "bt-50-en",
+      "itemB": "bt-50-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：公布 2026 年第三季度香港支付卡统计。"
+    },
+    {
+      "id": "bt-pos-51",
+      "itemA": "bt-51-en",
+      "itemB": "bt-51-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：公布持牌储值支付工具计划统计。"
+    },
+    {
+      "id": "gs-neg-pabs-jul--pabs-nov",
+      "itemA": "gs-pabs-jul-en",
+      "itemB": "gs-pabs-nov-zh",
+      "label": "different-event",
+      "rationale": "两篇同属同一国际协定附件的谈判进程，但前者报道七月就同一协议的附件继续磋商，后者报道十一月确认继续以2027年5月为附件定稿目标，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-pabs-nov--pabs-sep",
+      "itemA": "gs-pabs-nov-en",
+      "itemB": "gs-pabs-sep-zh",
+      "label": "different-event",
+      "rationale": "两篇同属同一国际协定附件的谈判进程，但前者报道十一月确认继续以2027年5月为附件定稿目标，后者报道九月联合国大会相关会议前推进附件谈判，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-pabs-sep--pabs-jul",
+      "itemA": "gs-pabs-sep-en",
+      "itemB": "gs-pabs-jul-zh",
+      "label": "different-event",
+      "rationale": "两篇同属同一国际协定附件的谈判进程，但前者报道九月联合国大会相关会议前推进附件谈判，后者报道七月就同一协议的附件继续磋商，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-pabs-jul",
+      "itemA": "gs-pabs-jul-en",
+      "itemB": "gs-pabs-jul-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-07-20，且主题、行动对象一致：七月就同一协议的附件继续磋商。"
+    },
+    {
+      "id": "gs-pos-pabs-nov",
+      "itemA": "gs-pabs-nov-en",
+      "itemB": "gs-pabs-nov-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-13，且主题、行动对象一致：十一月确认继续以2027年5月为附件定稿目标。"
+    },
+    {
+      "id": "gs-pos-pabs-sep",
+      "itemA": "gs-pabs-sep-en",
+      "itemB": "gs-pabs-sep-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-09-18，且主题、行动对象一致：九月联合国大会相关会议前推进附件谈判。"
+    },
+    {
+      "id": "bt-neg-118-91",
+      "itemA": "bt-118-en",
+      "itemB": "bt-91-zh",
+      "label": "different-event",
+      "rationale": "英文报道发布 2026 年 11 月中小企营商情况月度调查；中文报道披露 2026 年母公司在港外企业与初创企业调查。同属香港企业数据，企业数量专项调查与中小企月度经营调查不同。"
+    },
+    {
+      "id": "bt-neg-91-118",
+      "itemA": "bt-91-en",
+      "itemB": "bt-118-zh",
+      "label": "different-event",
+      "rationale": "英文报道披露 2026 年母公司在港外企业与初创企业调查；中文报道发布 2026 年 11 月中小企营商情况月度调查。同属香港企业数据，企业数量专项调查与中小企月度经营调查不同。"
+    },
+    {
+      "id": "bt-pos-118",
+      "itemA": "bt-118-en",
+      "itemB": "bt-118-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：发布 2026 年 11 月中小企营商情况月度调查。"
+    },
+    {
+      "id": "bt-pos-91",
+      "itemA": "bt-91-en",
+      "itemB": "bt-91-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：披露 2026 年母公司在港外企业与初创企业调查。"
+    },
+    {
+      "id": "as-n-230925-250709",
+      "itemA": "as-230925-en",
+      "itemB": "as-250709-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及外太阳系和行星研究；英文稿具体为“研究蓬松行星大气中重氢难以逃逸的机制”，中文稿为“发现轨道运动与海王星同步的罕见遥远天体”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-250709-250715",
+      "itemA": "as-250709-en",
+      "itemB": "as-250715-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及外太阳系和行星研究；英文稿具体为“发现轨道运动与海王星同步的罕见遥远天体”，中文稿为“发现太阳系边远天体菊石（Ammonite）”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-250715-230925",
+      "itemA": "as-250715-en",
+      "itemB": "as-230925-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及外太阳系和行星研究；英文稿具体为“发现太阳系边远天体菊石（Ammonite）”，中文稿为“研究蓬松行星大气中重氢难以逃逸的机制”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-230925",
+      "itemA": "as-230925-en",
+      "itemB": "as-230925-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 230925）；两标题/稿件都在报道：研究蓬松行星大气中重氢难以逃逸的机制。"
+    },
+    {
+      "id": "as-p-250709",
+      "itemA": "as-250709-en",
+      "itemB": "as-250709-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 250709）；两标题/稿件都在报道：发现轨道运动与海王星同步的罕见遥远天体。"
+    },
+    {
+      "id": "as-p-250715",
+      "itemA": "as-250715-en",
+      "itemB": "as-250715-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 250715）；两标题/稿件都在报道：发现太阳系边远天体菊石（Ammonite）。"
+    },
+    {
+      "id": "gs-neg-heat-events--maternal-heat",
+      "itemA": "gs-heat-events-en",
+      "itemB": "gs-maternal-heat-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织孕产或高温健康新行动，但前者报道发布面向大型活动热病预防的指导，后者报道推出跟踪极端高温对孕产妇和儿童影响的全球框架，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-maternal-heat--maternal-hypertension",
+      "itemA": "gs-maternal-heat-en",
+      "itemB": "gs-maternal-hypertension-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织孕产或高温健康新行动，但前者报道推出跟踪极端高温对孕产妇和儿童影响的全球框架，后者报道发布控制妊娠期高血压的新路线图，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-maternal-hypertension--heat-events",
+      "itemA": "gs-maternal-hypertension-en",
+      "itemB": "gs-heat-events-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织孕产或高温健康新行动，但前者报道发布控制妊娠期高血压的新路线图，后者报道发布面向大型活动热病预防的指导，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-heat-events",
+      "itemA": "gs-heat-events-en",
+      "itemB": "gs-heat-events-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-09-30，且主题、行动对象一致：发布面向大型活动热病预防的指导。"
+    },
+    {
+      "id": "gs-pos-maternal-heat",
+      "itemA": "gs-maternal-heat-en",
+      "itemB": "gs-maternal-heat-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-10-21，且主题、行动对象一致：推出跟踪极端高温对孕产妇和儿童影响的全球框架。"
+    },
+    {
+      "id": "gs-pos-maternal-hypertension",
+      "itemA": "gs-maternal-hypertension-en",
+      "itemB": "gs-maternal-hypertension-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-10-08，且主题、行动对象一致：发布控制妊娠期高血压的新路线图。"
+    },
+    {
+      "id": "as-n-240308-250820",
+      "itemA": "as-240308-en",
+      "itemB": "as-250820-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及成星气体与磁场；英文稿具体为“沿丝状分子云网络的大质量恒星形成机制”，中文稿为“ALMA 捕获磁化恒星喷流的发源位置”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-250820-260622",
+      "itemA": "as-250820-en",
+      "itemB": "as-260622-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及成星气体与磁场；英文稿具体为“ALMA 捕获磁化恒星喷流的发源位置”，中文稿为“重新评估磁场强度，发现对成星影响可能被高估”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260622-260814",
+      "itemA": "as-260622-en",
+      "itemB": "as-260814-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及成星气体与磁场；英文稿具体为“重新评估磁场强度，发现对成星影响可能被高估”，中文稿为“联合 JCMT 与 ALMA 研究碰撞气流重塑磁场”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260814-240308",
+      "itemA": "as-260814-en",
+      "itemB": "as-240308-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及成星气体与磁场；英文稿具体为“联合 JCMT 与 ALMA 研究碰撞气流重塑磁场”，中文稿为“沿丝状分子云网络的大质量恒星形成机制”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-240308",
+      "itemA": "as-240308-en",
+      "itemB": "as-240308-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240308）；两标题/稿件都在报道：沿丝状分子云网络的大质量恒星形成机制。"
+    },
+    {
+      "id": "as-p-250820",
+      "itemA": "as-250820-en",
+      "itemB": "as-250820-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 250820）；两标题/稿件都在报道：ALMA 捕获磁化恒星喷流的发源位置。"
+    },
+    {
+      "id": "as-p-260622",
+      "itemA": "as-260622-en",
+      "itemB": "as-260622-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260622）；两标题/稿件都在报道：重新评估磁场强度，发现对成星影响可能被高估。"
+    },
+    {
+      "id": "as-p-260814",
+      "itemA": "as-260814-en",
+      "itemB": "as-260814-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260814）；两标题/稿件都在报道：联合 JCMT 与 ALMA 研究碰撞气流重塑磁场。"
+    },
+    {
+      "id": "gs-neg-research4life25--science-trust",
+      "itemA": "gs-research4life25-en",
+      "itemB": "gs-science-trust-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织有关科学资源与信任的倡议，但前者报道纪念 Research4Life 科学知识获取合作25周年，后者报道发起携手共促科学与健康运动，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-science-trust--research4life25",
+      "itemA": "gs-science-trust-en",
+      "itemB": "gs-research4life25-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织有关科学资源与信任的倡议，但前者报道发起携手共促科学与健康运动，后者报道纪念 Research4Life 科学知识获取合作25周年，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-research4life25",
+      "itemA": "gs-research4life25-en",
+      "itemB": "gs-research4life25-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-07-21，且主题、行动对象一致：纪念 Research4Life 科学知识获取合作25周年。"
+    },
+    {
+      "id": "gs-pos-science-trust",
+      "itemA": "gs-science-trust-en",
+      "itemB": "gs-science-trust-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-10，且主题、行动对象一致：发起携手共促科学与健康运动。"
+    },
+    {
+      "id": "sc-neg-jpn-tun-swe-tun",
+      "itemA": "sc-jpn-tun-en",
+      "itemB": "sc-swe-tun-zh",
+      "label": "different-event",
+      "rationale": "均报道突尼斯败北，但对手分别为瑞典与日本，比分5比1和4比0。"
+    },
+    {
+      "id": "sc-neg-swe-tun-jpn-tun",
+      "itemA": "sc-swe-tun-en",
+      "itemB": "sc-jpn-tun-zh",
+      "label": "different-event",
+      "rationale": "均报道突尼斯败北，但对手分别为瑞典与日本，比分5比1和4比0。"
+    },
+    {
+      "id": "sc-pos-jpn-tun",
+      "itemA": "sc-jpn-tun-en",
+      "itemB": "sc-jpn-tun-zh",
+      "label": "same-event",
+      "rationale": "同报世界杯第1000场比赛日本4比0胜突尼斯。"
+    },
+    {
+      "id": "sc-pos-swe-tun",
+      "itemA": "sc-swe-tun-en",
+      "itemB": "sc-swe-tun-zh",
+      "label": "same-event",
+      "rationale": "同报瑞典首轮小组赛5比1战胜突尼斯。"
+    },
+    {
+      "id": "sc-neg-kor-cze-sen-irq",
+      "itemA": "sc-kor-cze-en",
+      "itemB": "sc-sen-irq-zh",
+      "label": "different-event",
+      "rationale": "均为世界杯小组赛，塞内加尔5比0伊拉克与韩国2比1捷克的场次、对手均不同。"
+    },
+    {
+      "id": "sc-neg-sen-irq-kor-cze",
+      "itemA": "sc-sen-irq-en",
+      "itemB": "sc-kor-cze-zh",
+      "label": "different-event",
+      "rationale": "均为世界杯小组赛，塞内加尔5比0伊拉克与韩国2比1捷克的场次、对手均不同。"
+    },
+    {
+      "id": "sc-pos-kor-cze",
+      "itemA": "sc-kor-cze-en",
+      "itemB": "sc-kor-cze-zh",
+      "label": "same-event",
+      "rationale": "同报韩国世界杯首战2比1逆转捷克。"
+    },
+    {
+      "id": "sc-pos-sen-irq",
+      "itemA": "sc-sen-irq-en",
+      "itemB": "sc-sen-irq-zh",
+      "label": "same-event",
+      "rationale": "同报塞内加尔小组赛5比0胜伊拉克。"
+    },
+    {
+      "id": "sc-neg-heritage24-heritage26",
+      "itemA": "sc-heritage24-en",
+      "itemB": "sc-heritage26-zh",
+      "label": "different-event",
+      "rationale": "同一世界遗产名录新闻的标题数字均为26，但2024新德里第46届包含2项扩展，2025巴黎第47届为不同收录决定。"
+    },
+    {
+      "id": "sc-neg-heritage25-heritage24",
+      "itemA": "sc-heritage25-en",
+      "itemB": "sc-heritage24-zh",
+      "label": "different-event",
+      "rationale": "2026釜山25处的列入决定与2024新德里24处新遗产及2项扩展无关，均属世界遗产委员会不同届次。"
+    },
+    {
+      "id": "sc-neg-heritage26-heritage25",
+      "itemA": "sc-heritage26-en",
+      "itemB": "sc-heritage25-zh",
+      "label": "different-event",
+      "rationale": "欧洲巴黎第47届（2025，26处）与亚洲釜山第48届（2026，25处）是不同届次的收录决定。"
+    },
+    {
+      "id": "sc-pos-heritage24",
+      "itemA": "sc-heritage24-en",
+      "itemB": "sc-heritage24-zh",
+      "label": "same-event",
+      "rationale": "同报2024年新德里大会26项列入决定，口径含两项扩展。"
+    },
+    {
+      "id": "sc-pos-heritage25",
+      "itemA": "sc-heritage25-en",
+      "itemB": "sc-heritage25-zh",
+      "label": "same-event",
+      "rationale": "同报釜山第48届大会新增25处世界遗产。"
+    },
+    {
+      "id": "sc-pos-heritage26",
+      "itemA": "sc-heritage26-en",
+      "itemB": "sc-heritage26-zh",
+      "label": "same-event",
+      "rationale": "同报2025年巴黎大会新列入26处遗产。"
+    },
+    {
+      "id": "sc-neg-roland-wimbledon",
+      "itemA": "sc-roland-en",
+      "itemB": "sc-wimbledon-zh",
+      "label": "different-event",
+      "rationale": "兹维列夫同时出现在两场大满贯决赛，但温网负辛纳，法网胜科博利。"
+    },
+    {
+      "id": "sc-neg-wimbledon-roland",
+      "itemA": "sc-wimbledon-en",
+      "itemB": "sc-roland-zh",
+      "label": "different-event",
+      "rationale": "兹维列夫同时出现在两场大满贯决赛，但温网负辛纳，法网胜科博利。"
+    },
+    {
+      "id": "sc-pos-roland",
+      "itemA": "sc-roland-en",
+      "itemB": "sc-roland-zh",
+      "label": "same-event",
+      "rationale": "同报兹维列夫五盘胜科博利、首次夺法网男单冠军。"
+    },
+    {
+      "id": "sc-pos-wimbledon",
+      "itemA": "sc-wimbledon-en",
+      "itemB": "sc-wimbledon-zh",
+      "label": "same-event",
+      "rationale": "同报辛纳击败兹维列夫，蝉联温网男单冠军。"
+    },
+    {
+      "id": "bt-neg-44-9",
+      "itemA": "bt-44-en",
+      "itemB": "bt-9-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布第三财季业绩；中文报道苹果发布第四财季业绩。同公司同类财报，不同财季和发布日。"
+    },
+    {
+      "id": "bt-neg-9-44",
+      "itemA": "bt-9-en",
+      "itemB": "bt-44-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布第四财季业绩；中文报道苹果发布第三财季业绩。同公司同类财报，不同财季和发布日。"
+    },
+    {
+      "id": "bt-pos-44",
+      "itemA": "bt-44-en",
+      "itemB": "bt-44-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布第三财季业绩。"
+    },
+    {
+      "id": "bt-pos-9",
+      "itemA": "bt-9-en",
+      "itemB": "bt-9-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布第四财季业绩。"
+    },
+    {
+      "id": "bt-neg-1-5",
+      "itemA": "bt-1-en",
+      "itemB": "bt-5-zh",
+      "label": "different-event",
+      "rationale": "英文报道Apple Music 推出自拍自唱功能；中文报道Apple Music 音乐回忆升级音乐集锦和历年总览。同一服务的演唱录制功能与年度回顾界面是两次更新。"
+    },
+    {
+      "id": "bt-neg-5-1",
+      "itemA": "bt-5-en",
+      "itemB": "bt-1-zh",
+      "label": "different-event",
+      "rationale": "英文报道Apple Music 音乐回忆升级音乐集锦和历年总览；中文报道Apple Music 推出自拍自唱功能。同一服务的演唱录制功能与年度回顾界面是两次更新。"
+    },
+    {
+      "id": "bt-pos-1",
+      "itemA": "bt-1-en",
+      "itemB": "bt-1-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：Apple Music 推出自拍自唱功能。"
+    },
+    {
+      "id": "bt-pos-5",
+      "itemA": "bt-5-en",
+      "itemB": "bt-5-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：Apple Music 音乐回忆升级音乐集锦和历年总览。"
+    },
+    {
+      "id": "gs-neg-apec-ceo--apec-outlook",
+      "itemA": "gs-apec-ceo-en",
+      "itemB": "gs-apec-outlook-zh",
+      "label": "different-event",
+      "rationale": "两篇同属2026年APEC框架内的会议，但前者报道11月17日深圳前海的APEC工商领导人峰会开幕，后者报道11月18–19日深圳APEC经济领导人会议形成深圳展望，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-apec-finance--apec-ceo",
+      "itemA": "gs-apec-finance-en",
+      "itemB": "gs-apec-ceo-zh",
+      "label": "different-event",
+      "rationale": "两篇同属2026年APEC框架内的会议，但前者报道10月20–21日香港举行的APEC财长会通过联合声明，后者报道11月17日深圳前海的APEC工商领导人峰会开幕，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-apec-outlook--apec-finance",
+      "itemA": "gs-apec-outlook-en",
+      "itemB": "gs-apec-finance-zh",
+      "label": "different-event",
+      "rationale": "两篇同属2026年APEC框架内的会议，但前者报道11月18–19日深圳APEC经济领导人会议形成深圳展望，后者报道10月20–21日香港举行的APEC财长会通过联合声明，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-apec-ceo",
+      "itemA": "gs-apec-ceo-en",
+      "itemB": "gs-apec-ceo-zh",
+      "label": "same-event",
+      "rationale": "中英文新华社报道指向深圳同一场工商领导人峰会、同样的11月17日开幕和参会范围。"
+    },
+    {
+      "id": "gs-pos-apec-finance",
+      "itemA": "gs-apec-finance-en",
+      "itemB": "gs-apec-finance-zh",
+      "label": "same-event",
+      "rationale": "APEC 官方通报与中国财政部报道均以香港第三十三届APEC财长会及其联合声明为主体。"
+    },
+    {
+      "id": "gs-pos-apec-outlook",
+      "itemA": "gs-apec-outlook-en",
+      "itemB": "gs-apec-outlook-zh",
+      "label": "same-event",
+      "rationale": "虽然发布日期不同，英文正式声明与中文报道指向深圳经济领导人会议通过的同一份《深圳展望》。"
+    },
+    {
+      "id": "wc-neg-airindia-haneda",
+      "itemA": "wc-airindia-en",
+      "itemB": "wc-haneda-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 12 June 2025 Air India crash at Ahmedabad, Gujarat versus the 2 January 2024 runway collision at Tokyo Haneda Airport."
+    },
+    {
+      "id": "wc-neg-dc-airindia",
+      "itemA": "wc-dc-en",
+      "itemB": "wc-airindia-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 29 January 2025 local-time midair collision by Washington National Airport versus the 12 June 2025 Air India crash at Ahmedabad, Gujarat."
+    },
+    {
+      "id": "wc-neg-haneda-jeju",
+      "itemA": "wc-haneda-en",
+      "itemB": "wc-jeju-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 2 January 2024 runway collision at Tokyo Haneda Airport versus the 29 December 2024 Jeju Air crash at South Korea's Muan Airport."
+    },
+    {
+      "id": "wc-neg-jeju-dc",
+      "itemA": "wc-jeju-en",
+      "itemB": "wc-dc-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 29 December 2024 Jeju Air crash at South Korea's Muan Airport versus the 29 January 2025 local-time midair collision by Washington National Airport."
+    },
+    {
+      "id": "wc-pos-airindia",
+      "itemA": "wc-airindia-en",
+      "itemB": "wc-airindia-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 12 June 2025 Air India crash at Ahmedabad, Gujarat."
+    },
+    {
+      "id": "wc-pos-dc",
+      "itemA": "wc-dc-en",
+      "itemB": "wc-dc-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 29 January 2025 local-time midair collision by Washington National Airport."
+    },
+    {
+      "id": "wc-pos-haneda",
+      "itemA": "wc-haneda-en",
+      "itemB": "wc-haneda-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 2 January 2024 runway collision at Tokyo Haneda Airport."
+    },
+    {
+      "id": "wc-pos-jeju",
+      "itemA": "wc-jeju-en",
+      "itemB": "wc-jeju-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 29 December 2024 Jeju Air crash at South Korea's Muan Airport."
+    },
+    {
+      "id": "bt-neg-3-6",
+      "itemA": "bt-3-en",
+      "itemB": "bt-6-zh",
+      "label": "different-event",
+      "rationale": "英文报道公布 2026 年 App Store Awards 获奖者；中文报道揭晓 2026 年 App Store Awards 入围名单。同一奖项的入围与获奖是两个公告节点。"
+    },
+    {
+      "id": "bt-neg-6-3",
+      "itemA": "bt-6-en",
+      "itemB": "bt-3-zh",
+      "label": "different-event",
+      "rationale": "英文报道揭晓 2026 年 App Store Awards 入围名单；中文报道公布 2026 年 App Store Awards 获奖者。同一奖项的入围与获奖是两个公告节点。"
+    },
+    {
+      "id": "bt-pos-3",
+      "itemA": "bt-3-en",
+      "itemB": "bt-3-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：公布 2026 年 App Store Awards 获奖者。"
+    },
+    {
+      "id": "bt-pos-6",
+      "itemA": "bt-6-en",
+      "itemB": "bt-6-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：揭晓 2026 年 App Store Awards 入围名单。"
+    },
+    {
+      "id": "gs-neg-amr-plans--tb-investment",
+      "itemA": "gs-amr-plans-en",
+      "itemB": "gs-tb-investment-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织全球疾病防治项目进展，但前者报道梳理耐药性行动计划的进展和临床可及性缺口，后者报道报告各国加大国内结核病防治投资，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-ntd-progress--amr-plans",
+      "itemA": "gs-ntd-progress-en",
+      "itemB": "gs-amr-plans-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织全球疾病防治项目进展，但前者报道发布被忽视的热带病防治进展及持续行动需求，后者报道梳理耐药性行动计划的进展和临床可及性缺口，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-tb-investment--ntd-progress",
+      "itemA": "gs-tb-investment-en",
+      "itemB": "gs-ntd-progress-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织全球疾病防治项目进展，但前者报道报告各国加大国内结核病防治投资，后者报道发布被忽视的热带病防治进展及持续行动需求，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-amr-plans",
+      "itemA": "gs-amr-plans-en",
+      "itemB": "gs-amr-plans-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-16，且主题、行动对象一致：梳理耐药性行动计划的进展和临床可及性缺口。"
+    },
+    {
+      "id": "gs-pos-ntd-progress",
+      "itemA": "gs-ntd-progress-en",
+      "itemB": "gs-ntd-progress-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-04，且主题、行动对象一致：发布被忽视的热带病防治进展及持续行动需求。"
+    },
+    {
+      "id": "gs-pos-tb-investment",
+      "itemA": "gs-tb-investment-en",
+      "itemB": "gs-tb-investment-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-12，且主题、行动对象一致：报告各国加大国内结核病防治投资。"
+    },
+    {
+      "id": "as-n-240401-250805",
+      "itemA": "as-240401-en",
+      "itemB": "as-250805-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及早期宇宙成星与数值模拟；英文稿具体为“利用超级计算模拟解决初代恒星诞生质量问题”，中文稿为“在第一代恒星诞生环境发现超音速湍流”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-250721-240401",
+      "itemA": "as-250721-en",
+      "itemB": "as-240401-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及早期宇宙成星与数值模拟；英文稿具体为“超级计算揭示矮星系之间的共同演化”，中文稿为“利用超级计算模拟解决初代恒星诞生质量问题”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-250805-260618",
+      "itemA": "as-250805-en",
+      "itemB": "as-260618-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及早期宇宙成星与数值模拟；英文稿具体为“在第一代恒星诞生环境发现超音速湍流”，中文稿为“分析宇宙风暴怎样塑造第一代恒星”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260618-250721",
+      "itemA": "as-260618-en",
+      "itemB": "as-250721-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及早期宇宙成星与数值模拟；英文稿具体为“分析宇宙风暴怎样塑造第一代恒星”，中文稿为“超级计算揭示矮星系之间的共同演化”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-240401",
+      "itemA": "as-240401-en",
+      "itemB": "as-240401-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240401）；两标题/稿件都在报道：利用超级计算模拟解决初代恒星诞生质量问题。"
+    },
+    {
+      "id": "as-p-250721",
+      "itemA": "as-250721-en",
+      "itemB": "as-250721-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 250721）；两标题/稿件都在报道：超级计算揭示矮星系之间的共同演化。"
+    },
+    {
+      "id": "as-p-250805",
+      "itemA": "as-250805-en",
+      "itemB": "as-250805-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 250805）；两标题/稿件都在报道：在第一代恒星诞生环境发现超音速湍流。"
+    },
+    {
+      "id": "as-p-260618",
+      "itemA": "as-260618-en",
+      "itemB": "as-260618-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260618）；两标题/稿件都在报道：分析宇宙风暴怎样塑造第一代恒星。"
+    },
+    {
+      "id": "bt-neg-55-59",
+      "itemA": "bt-55-en",
+      "itemB": "bt-59-zh",
+      "label": "different-event",
+      "rationale": "英文报道港交所与金管局推出衍生产品收市后交易数字支付方案；中文报道金管局与银联国际推出 FPS x UnionPay QR 支付。都是金管局参与的支付项目，前者服务衍生品交易，后者是银联二维码零售支付。"
+    },
+    {
+      "id": "bt-neg-59-55",
+      "itemA": "bt-59-en",
+      "itemB": "bt-55-zh",
+      "label": "different-event",
+      "rationale": "英文报道金管局与银联国际推出 FPS x UnionPay QR 支付；中文报道港交所与金管局推出衍生产品收市后交易数字支付方案。都是金管局参与的支付项目，前者服务衍生品交易，后者是银联二维码零售支付。"
+    },
+    {
+      "id": "bt-pos-55",
+      "itemA": "bt-55-en",
+      "itemB": "bt-55-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：港交所与金管局推出衍生产品收市后交易数字支付方案。"
+    },
+    {
+      "id": "bt-pos-59",
+      "itemA": "bt-59-en",
+      "itemB": "bt-59-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：金管局与银联国际推出 FPS x UnionPay QR 支付。"
+    },
+    {
+      "id": "gs-neg-commonwealth-health--device-prequal",
+      "itemA": "gs-commonwealth-health-en",
+      "itemB": "gs-device-prequal-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织的医疗可及性工作，但前者报道与英联邦秘书处续签卫生伙伴关系协议，后者报道扩大医疗器械预认证规划，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-device-prequal--commonwealth-health",
+      "itemA": "gs-device-prequal-en",
+      "itemB": "gs-commonwealth-health-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织的医疗可及性工作，但前者报道扩大医疗器械预认证规划，后者报道与英联邦秘书处续签卫生伙伴关系协议，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-commonwealth-health",
+      "itemA": "gs-commonwealth-health-en",
+      "itemB": "gs-commonwealth-health-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-09-15，且主题、行动对象一致：与英联邦秘书处续签卫生伙伴关系协议。"
+    },
+    {
+      "id": "gs-pos-device-prequal",
+      "itemA": "gs-device-prequal-en",
+      "itemB": "gs-device-prequal-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-09-25，且主题、行动对象一致：扩大医疗器械预认证规划。"
+    },
+    {
+      "id": "wc-neg-afgbalkh-kamchatka",
+      "itemA": "wc-afgbalkh-en",
+      "itemB": "wc-kamchatka-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 3 November 2025 earthquake in northern Afghanistan versus the 30 July 2025 offshore Kamchatka main shock."
+    },
+    {
+      "id": "wc-neg-afgkunar-afgbalkh",
+      "itemA": "wc-afgkunar-en",
+      "itemB": "wc-afgbalkh-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 4 September 2025 local-time Nangarhar earthquake versus the 3 November 2025 earthquake in northern Afghanistan."
+    },
+    {
+      "id": "wc-neg-kamchatka-myanmar",
+      "itemA": "wc-kamchatka-en",
+      "itemB": "wc-myanmar-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 30 July 2025 offshore Kamchatka main shock versus the 28 March 2025 central Myanmar earthquake."
+    },
+    {
+      "id": "wc-neg-myanmar-afgkunar",
+      "itemA": "wc-myanmar-en",
+      "itemB": "wc-afgkunar-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the 28 March 2025 central Myanmar earthquake versus the 4 September 2025 local-time Nangarhar earthquake."
+    },
+    {
+      "id": "wc-pos-afgbalkh",
+      "itemA": "wc-afgbalkh-en",
+      "itemB": "wc-afgbalkh-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 3 November 2025 earthquake in northern Afghanistan."
+    },
+    {
+      "id": "wc-pos-afgkunar",
+      "itemA": "wc-afgkunar-en",
+      "itemB": "wc-afgkunar-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 4 September 2025 local-time Nangarhar earthquake."
+    },
+    {
+      "id": "wc-pos-kamchatka",
+      "itemA": "wc-kamchatka-en",
+      "itemB": "wc-kamchatka-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 30 July 2025 offshore Kamchatka main shock."
+    },
+    {
+      "id": "wc-pos-myanmar",
+      "itemA": "wc-myanmar-en",
+      "itemB": "wc-myanmar-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the 28 March 2025 central Myanmar earthquake. The editions cite different agency magnitude estimates for the same quake."
+    },
+    {
+      "id": "wc-neg-water23-water24",
+      "itemA": "wc-water23-en",
+      "itemB": "wc-water24-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO State of Global Water Resources 2023 release versus WMO State of Global Water Resources 2024 release; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-water24-water25",
+      "itemA": "wc-water24-en",
+      "itemB": "wc-water25-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO State of Global Water Resources 2024 release versus WMO State of Global Water Resources 2025 release; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-water25-water23",
+      "itemA": "wc-water25-en",
+      "itemB": "wc-water23-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO State of Global Water Resources 2025 release versus WMO State of Global Water Resources 2023 release; the reporting period or region differs."
+    },
+    {
+      "id": "wc-pos-water23",
+      "itemA": "wc-water23-en",
+      "itemB": "wc-water23-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO State of Global Water Resources 2023 release."
+    },
+    {
+      "id": "wc-pos-water24",
+      "itemA": "wc-water24-en",
+      "itemB": "wc-water24-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO State of Global Water Resources 2024 release."
+    },
+    {
+      "id": "wc-pos-water25",
+      "itemA": "wc-water25-en",
+      "itemB": "wc-water25-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO State of Global Water Resources 2025 release."
+    },
+    {
+      "id": "bt-neg-153-158",
+      "itemA": "bt-153-en",
+      "itemB": "bt-158-zh",
+      "label": "different-event",
+      "rationale": "英文报道公布 2027 年到期零售基建债券第四次利息支付利率；中文报道财政部通过香港金管局债务工具中央结算系统发行人民币国债。同属债券消息，基建零售债利率宣布与人民币国债发行不同。"
+    },
+    {
+      "id": "bt-neg-158-153",
+      "itemA": "bt-158-en",
+      "itemB": "bt-153-zh",
+      "label": "different-event",
+      "rationale": "英文报道财政部通过香港金管局债务工具中央结算系统发行人民币国债；中文报道公布 2027 年到期零售基建债券第四次利息支付利率。同属债券消息，基建零售债利率宣布与人民币国债发行不同。"
+    },
+    {
+      "id": "bt-pos-153",
+      "itemA": "bt-153-en",
+      "itemB": "bt-153-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：公布 2027 年到期零售基建债券第四次利息支付利率。"
+    },
+    {
+      "id": "bt-pos-158",
+      "itemA": "bt-158-en",
+      "itemB": "bt-158-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：财政部通过香港金管局债务工具中央结算系统发行人民币国债。"
+    },
+    {
+      "id": "as-n-240321-240426",
+      "itemA": "as-240321-en",
+      "itemB": "as-240426-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及宇宙中星系和成星物质的观测；英文稿具体为“研究宇宙早期第一代星系的形成机制”，中文稿为“研究宇宙红外背景的来源”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-240426-251013",
+      "itemA": "as-240426-en",
+      "itemB": "as-251013-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及宇宙中星系和成星物质的观测；英文稿具体为“研究宇宙红外背景的来源”，中文稿为“发现此前被尘埃遮暗的一批星系”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-251013-260313",
+      "itemA": "as-251013-en",
+      "itemB": "as-260313-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及宇宙中星系和成星物质的观测；英文稿具体为“发现此前被尘埃遮暗的一批星系”，中文稿为“报告参与恒星形成的隐藏物质燃料库”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260313-240321",
+      "itemA": "as-260313-en",
+      "itemB": "as-240321-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及宇宙中星系和成星物质的观测；英文稿具体为“报告参与恒星形成的隐藏物质燃料库”，中文稿为“研究宇宙早期第一代星系的形成机制”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-240321",
+      "itemA": "as-240321-en",
+      "itemB": "as-240321-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240321）；两标题/稿件都在报道：研究宇宙早期第一代星系的形成机制。"
+    },
+    {
+      "id": "as-p-240426",
+      "itemA": "as-240426-en",
+      "itemB": "as-240426-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240426）；两标题/稿件都在报道：研究宇宙红外背景的来源。"
+    },
+    {
+      "id": "as-p-251013",
+      "itemA": "as-251013-en",
+      "itemB": "as-251013-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 251013）；两标题/稿件都在报道：发现此前被尘埃遮暗的一批星系。"
+    },
+    {
+      "id": "as-p-260313",
+      "itemA": "as-260313-en",
+      "itemB": "as-260313-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260313）；两标题/稿件都在报道：报告参与恒星形成的隐藏物质燃料库。"
+    },
+    {
+      "id": "gs-neg-dementia-guide--type1-adult-guide",
+      "itemA": "gs-dementia-guide-en",
+      "itemB": "gs-type1-adult-guide-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织发布的非传染性疾病指南，但前者报道发布关于痴呆预防和延缓风险的新版指南，后者报道发布首份面向成人一型糖尿病的指南，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-type1-adult-guide--dementia-guide",
+      "itemA": "gs-type1-adult-guide-en",
+      "itemB": "gs-dementia-guide-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织发布的非传染性疾病指南，但前者报道发布首份面向成人一型糖尿病的指南，后者报道发布关于痴呆预防和延缓风险的新版指南，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-dementia-guide",
+      "itemA": "gs-dementia-guide-en",
+      "itemB": "gs-dementia-guide-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-07-15，且主题、行动对象一致：发布关于痴呆预防和延缓风险的新版指南。"
+    },
+    {
+      "id": "gs-pos-type1-adult-guide",
+      "itemA": "gs-type1-adult-guide-en",
+      "itemB": "gs-type1-adult-guide-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-14，且主题、行动对象一致：发布首份面向成人一型糖尿病的指南。"
+    },
+    {
+      "id": "sc-neg-gansu-policy-mondiacult25",
+      "itemA": "sc-gansu-policy-en",
+      "itemB": "sc-mondiacult25-zh",
+      "label": "different-event",
+      "rationale": "同谈UNESCO文化政策，甘肃专项指南于11月发布，巴塞罗那全球大会9月倡议艺术家权益。"
+    },
+    {
+      "id": "sc-neg-mondiacult25-gansu-policy",
+      "itemA": "sc-mondiacult25-en",
+      "itemB": "sc-gansu-policy-zh",
+      "label": "different-event",
+      "rationale": "同谈UNESCO文化政策，甘肃专项指南于11月发布，巴塞罗那全球大会9月倡议艺术家权益。"
+    },
+    {
+      "id": "sc-pos-gansu-policy",
+      "itemA": "sc-gansu-policy-en",
+      "itemB": "sc-gansu-policy-zh",
+      "label": "same-event",
+      "rationale": "同为甘肃文化创意产业政策指南及其发布。"
+    },
+    {
+      "id": "sc-pos-mondiacult25",
+      "itemA": "sc-mondiacult25-en",
+      "itemB": "sc-mondiacult25-zh",
+      "label": "same-event",
+      "rationale": "同报2025年巴塞罗那MONDIACULT发出的文化政策与艺术家权益倡议。"
+    },
+    {
+      "id": "gs-neg-ai-ga-president--ai-internet-forum",
+      "itemA": "gs-ai-ga-president-en",
+      "itemB": "gs-ai-internet-forum-zh",
+      "label": "different-event",
+      "rationale": "两篇同属联合国官员有关人工智能治理的表态，但前者报道联大主席12月15日讨论包容的全球AI治理与风险，后者报道全球互联网治理论坛在内罗毕开幕时秘书长谈AI规则，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-ai-internet-forum--ai-rights-chief",
+      "itemA": "gs-ai-internet-forum-en",
+      "itemB": "gs-ai-rights-chief-zh",
+      "label": "different-event",
+      "rationale": "两篇同属联合国官员有关人工智能治理的表态，但前者报道全球互联网治理论坛在内罗毕开幕时秘书长谈AI规则，后者报道人权高专12月16日发出有关AI监管和人类控制的警告，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-ai-rights-chief--ai-ga-president",
+      "itemA": "gs-ai-rights-chief-en",
+      "itemB": "gs-ai-ga-president-zh",
+      "label": "different-event",
+      "rationale": "两篇同属联合国官员有关人工智能治理的表态，但前者报道人权高专12月16日发出有关AI监管和人类控制的警告，后者报道联大主席12月15日讨论包容的全球AI治理与风险，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-ai-ga-president",
+      "itemA": "gs-ai-ga-president-en",
+      "itemB": "gs-ai-ga-president-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：联大主席12月15日讨论包容的全球AI治理与风险。"
+    },
+    {
+      "id": "gs-pos-ai-internet-forum",
+      "itemA": "gs-ai-internet-forum-en",
+      "itemB": "gs-ai-internet-forum-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：全球互联网治理论坛在内罗毕开幕时秘书长谈AI规则。"
+    },
+    {
+      "id": "gs-pos-ai-rights-chief",
+      "itemA": "gs-ai-rights-chief-en",
+      "itemB": "gs-ai-rights-chief-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：人权高专12月16日发出有关AI监管和人类控制的警告。"
+    },
+    {
+      "id": "sc-neg-beijing-arch-cities58",
+      "itemA": "sc-beijing-arch-en",
+      "itemB": "sc-cities58-zh",
+      "label": "different-event",
+      "rationale": "共同主体UNESCO及城市称号，创意城市网络58城扩员与北京获建筑之都指定是不同项目。"
+    },
+    {
+      "id": "sc-neg-cities58-beijing-arch",
+      "itemA": "sc-cities58-en",
+      "itemB": "sc-beijing-arch-zh",
+      "label": "different-event",
+      "rationale": "共同主体UNESCO及城市称号，创意城市网络58城扩员与北京获建筑之都指定是不同项目。"
+    },
+    {
+      "id": "sc-pos-beijing-arch",
+      "itemA": "sc-beijing-arch-en",
+      "itemB": "sc-beijing-arch-zh",
+      "label": "same-event",
+      "rationale": "同为UNESCO与国际建协宣布北京获2029年建筑之都指定。"
+    },
+    {
+      "id": "sc-pos-cities58",
+      "itemA": "sc-cities58-en",
+      "itemB": "sc-cities58-zh",
+      "label": "same-event",
+      "rationale": "同为2025世界城市日期间创意城市网络扩员58城的公告。"
+    },
+    {
+      "id": "sc-neg-col-gha-sui-col",
+      "itemA": "sc-col-gha-en",
+      "itemB": "sc-sui-col-zh",
+      "label": "different-event",
+      "rationale": "同为哥伦比亚淘汰赛，瑞士在十六强点球取胜，哥伦比亚则在前一轮胜加纳。"
+    },
+    {
+      "id": "sc-neg-sui-col-col-gha",
+      "itemA": "sc-sui-col-en",
+      "itemB": "sc-col-gha-zh",
+      "label": "different-event",
+      "rationale": "同为哥伦比亚淘汰赛，瑞士在十六强点球取胜，哥伦比亚则在前一轮胜加纳。"
+    },
+    {
+      "id": "sc-pos-col-gha",
+      "itemA": "sc-col-gha-en",
+      "itemB": "sc-col-gha-zh",
+      "label": "same-event",
+      "rationale": "同报阿里亚斯进球、哥伦比亚1比0胜加纳进入十六强。"
+    },
+    {
+      "id": "sc-pos-sui-col",
+      "itemA": "sc-sui-col-en",
+      "itemB": "sc-sui-col-zh",
+      "label": "same-event",
+      "rationale": "同报瑞士与哥伦比亚的0比0淘汰赛，瑞士点球4比3赢。"
+    },
+    {
+      "id": "bt-neg-14-26",
+      "itemA": "bt-14-en",
+      "itemB": "bt-26-zh",
+      "label": "different-event",
+      "rationale": "英文报道Apple 创作坊加入新的 AI 功能和创意工具；中文报道Apple 创作坊发布另一轮功能更新。订阅服务相同，具体更新内容与日期不同。"
+    },
+    {
+      "id": "bt-neg-26-14",
+      "itemA": "bt-26-en",
+      "itemB": "bt-14-zh",
+      "label": "different-event",
+      "rationale": "英文报道Apple 创作坊发布另一轮功能更新；中文报道Apple 创作坊加入新的 AI 功能和创意工具。订阅服务相同，具体更新内容与日期不同。"
+    },
+    {
+      "id": "bt-pos-14",
+      "itemA": "bt-14-en",
+      "itemB": "bt-14-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：Apple 创作坊加入新的 AI 功能和创意工具。"
+    },
+    {
+      "id": "bt-pos-26",
+      "itemA": "bt-26-en",
+      "itemB": "bt-26-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：Apple 创作坊发布另一轮功能更新。"
+    },
+    {
+      "id": "as-n-240924-251023",
+      "itemA": "as-240924-en",
+      "itemB": "as-251023-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及星系尺度物理；英文稿具体为“研究星系团合并时冲击波怎样快速加热团内介质”，中文稿为“用星系自转研究宇宙中的基本对称性”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-251023-240924",
+      "itemA": "as-251023-en",
+      "itemB": "as-240924-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及星系尺度物理；英文稿具体为“用星系自转研究宇宙中的基本对称性”，中文稿为“研究星系团合并时冲击波怎样快速加热团内介质”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-240924",
+      "itemA": "as-240924-en",
+      "itemB": "as-240924-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240924）；两标题/稿件都在报道：研究星系团合并时冲击波怎样快速加热团内介质。"
+    },
+    {
+      "id": "as-p-251023",
+      "itemA": "as-251023-en",
+      "itemB": "as-251023-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 251023）；两标题/稿件都在报道：用星系自转研究宇宙中的基本对称性。"
+    }
+  ],
+  "holdout": [
+    {
+      "id": "bt-neg-16-36",
+      "itemA": "bt-16-en",
+      "itemB": "bt-36-zh",
+      "label": "different-event",
+      "rationale": "英文报道iPhone Duo 开始在全球 Apple Store 零售店发售；中文报道苹果发布 iPhone Duo。同一手机，首次产品发布和商店开售是日期和行为均不同的事件。"
+    },
+    {
+      "id": "bt-neg-36-16",
+      "itemA": "bt-36-en",
+      "itemB": "bt-16-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布 iPhone Duo；中文报道iPhone Duo 开始在全球 Apple Store 零售店发售。同一手机，首次产品发布和商店开售是日期和行为均不同的事件。"
+    },
+    {
+      "id": "bt-pos-16",
+      "itemA": "bt-16-en",
+      "itemB": "bt-16-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：iPhone Duo 开始在全球 Apple Store 零售店发售。"
+    },
+    {
+      "id": "bt-pos-36",
+      "itemA": "bt-36-en",
+      "itemB": "bt-36-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布 iPhone Duo。"
+    },
+    {
+      "id": "bt-neg-12-28",
+      "itemA": "bt-12-en",
+      "itemB": "bt-28-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布搭载 M6 的 14 英寸 MacBook Pro；中文报道新款 Mac mini 和 Mac Studio 发售。同属 Mac 新品动态，台式机上市与新笔记本发布不同。"
+    },
+    {
+      "id": "bt-neg-28-12",
+      "itemA": "bt-28-en",
+      "itemB": "bt-12-zh",
+      "label": "different-event",
+      "rationale": "英文报道新款 Mac mini 和 Mac Studio 发售；中文报道苹果发布搭载 M6 的 14 英寸 MacBook Pro。同属 Mac 新品动态，台式机上市与新笔记本发布不同。"
+    },
+    {
+      "id": "bt-pos-12",
+      "itemA": "bt-12-en",
+      "itemB": "bt-12-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布搭载 M6 的 14 英寸 MacBook Pro。"
+    },
+    {
+      "id": "bt-pos-28",
+      "itemA": "bt-28-en",
+      "itemB": "bt-28-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：新款 Mac mini 和 Mac Studio 发售。"
+    },
+    {
+      "id": "sc-neg-mar-can-nor-bra",
+      "itemA": "sc-mar-can-en",
+      "itemB": "sc-nor-bra-zh",
+      "label": "different-event",
+      "rationale": "同为世界杯十六强晋级八强报道，但挪威对巴西和摩洛哥对加拿大的双方及赛果不同。"
+    },
+    {
+      "id": "sc-neg-nor-bra-mar-can",
+      "itemA": "sc-nor-bra-en",
+      "itemB": "sc-mar-can-zh",
+      "label": "different-event",
+      "rationale": "同为世界杯十六强晋级八强报道，但挪威对巴西和摩洛哥对加拿大的双方及赛果不同。"
+    },
+    {
+      "id": "sc-pos-mar-can",
+      "itemA": "sc-mar-can-en",
+      "itemB": "sc-mar-can-zh",
+      "label": "same-event",
+      "rationale": "同报摩洛哥3比0淘汰加拿大。"
+    },
+    {
+      "id": "sc-pos-nor-bra",
+      "itemA": "sc-nor-bra-en",
+      "itemB": "sc-nor-bra-zh",
+      "label": "same-event",
+      "rationale": "同报挪威淘汰巴西、哈兰德两球及八强晋级。"
+    },
+    {
+      "id": "sc-pos-egy-aus",
+      "itemA": "sc-egy-aus-en",
+      "itemB": "sc-egy-aus-zh",
+      "label": "same-event",
+      "rationale": "同报埃及点球4比2淘汰澳大利亚。"
+    },
+    {
+      "id": "wc-neg-world23-world24",
+      "itemA": "wc-world23-en",
+      "itemB": "wc-world24-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO confirmation of the 2023 global temperature record versus WMO State of the Global Climate 2024 release; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-world24-world25",
+      "itemA": "wc-world24-en",
+      "itemB": "wc-world25-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO State of the Global Climate 2024 release versus WMO State of the Global Climate 2025 release; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-world25-world23",
+      "itemA": "wc-world25-en",
+      "itemB": "wc-world23-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO State of the Global Climate 2025 release versus WMO confirmation of the 2023 global temperature record; the reporting period or region differs."
+    },
+    {
+      "id": "wc-pos-world23",
+      "itemA": "wc-world23-en",
+      "itemB": "wc-world23-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO confirmation of the 2023 global temperature record."
+    },
+    {
+      "id": "wc-pos-world24",
+      "itemA": "wc-world24-en",
+      "itemB": "wc-world24-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO State of the Global Climate 2024 release."
+    },
+    {
+      "id": "wc-pos-world25",
+      "itemA": "wc-world25-en",
+      "itemB": "wc-world25-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO State of the Global Climate 2025 release."
+    },
+    {
+      "id": "sc-pos-arg-sui",
+      "itemA": "sc-arg-sui-en",
+      "itemB": "sc-arg-sui-zh",
+      "label": "same-event",
+      "rationale": "同报阿根廷在四分之一决赛加时3比1击败瑞士。"
+    },
+    {
+      "id": "gs-neg-child-obesity-guide--youth-activity",
+      "itemA": "gs-child-obesity-guide-en",
+      "itemB": "gs-youth-activity-zh",
+      "label": "different-event",
+      "rationale": "两篇同属WHO 的肥胖或青少年健康议程，但前者报道发布首批面向儿童和青少年的全球肥胖症指南，后者报道公布全球青少年一周活动量统计，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-obesity-pledge--child-obesity-guide",
+      "itemA": "gs-obesity-pledge-en",
+      "itemB": "gs-child-obesity-guide-zh",
+      "label": "different-event",
+      "rationale": "两篇同属WHO 的肥胖或青少年健康议程，但前者报道各方在防控肥胖议程中承诺加快行动，后者报道发布首批面向儿童和青少年的全球肥胖症指南，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-youth-activity--obesity-pledge",
+      "itemA": "gs-youth-activity-en",
+      "itemB": "gs-obesity-pledge-zh",
+      "label": "different-event",
+      "rationale": "两篇同属WHO 的肥胖或青少年健康议程，但前者报道公布全球青少年一周活动量统计，后者报道各方在防控肥胖议程中承诺加快行动，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-child-obesity-guide",
+      "itemA": "gs-child-obesity-guide-en",
+      "itemB": "gs-child-obesity-guide-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-10-07，且主题、行动对象一致：发布首批面向儿童和青少年的全球肥胖症指南。"
+    },
+    {
+      "id": "gs-pos-obesity-pledge",
+      "itemA": "gs-obesity-pledge-en",
+      "itemB": "gs-obesity-pledge-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-17，且主题、行动对象一致：各方在防控肥胖议程中承诺加快行动。"
+    },
+    {
+      "id": "gs-pos-youth-activity",
+      "itemA": "gs-youth-activity-en",
+      "itemB": "gs-youth-activity-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-04，且主题、行动对象一致：公布全球青少年一周活动量统计。"
+    },
+    {
+      "id": "bt-neg-27-35",
+      "itemA": "bt-27-en",
+      "itemB": "bt-35-zh",
+      "label": "different-event",
+      "rationale": "英文报道Final Cut Camera 支持 iPhone 18 Pro 可变光圈；中文报道苹果发布 iPhone 18 Pro 与 Pro Max。同一设备家族，软件支持上线与手机硬件发布是两项动作。"
+    },
+    {
+      "id": "bt-neg-35-27",
+      "itemA": "bt-35-en",
+      "itemB": "bt-27-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布 iPhone 18 Pro 与 Pro Max；中文报道Final Cut Camera 支持 iPhone 18 Pro 可变光圈。同一设备家族，软件支持上线与手机硬件发布是两项动作。"
+    },
+    {
+      "id": "bt-pos-27",
+      "itemA": "bt-27-en",
+      "itemB": "bt-27-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：Final Cut Camera 支持 iPhone 18 Pro 可变光圈。"
+    },
+    {
+      "id": "bt-pos-35",
+      "itemA": "bt-35-en",
+      "itemB": "bt-35-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布 iPhone 18 Pro 与 Pro Max。"
+    },
+    {
+      "id": "as-n-240201-240729",
+      "itemA": "as-240201-en",
+      "itemB": "as-240729-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及超新星爆发演化；英文稿具体为“分析 SN 1987A 残骸内的分子形成”，中文稿为“把大质量恒星的演化历史与随后超新星爆发关联起来”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-240729-241119",
+      "itemA": "as-240729-en",
+      "itemB": "as-241119-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及超新星爆发演化；英文稿具体为“把大质量恒星的演化历史与随后超新星爆发关联起来”，中文稿为“研究怎样预计下一次超新星爆发”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-241119-260226",
+      "itemA": "as-241119-en",
+      "itemB": "as-260226-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及超新星爆发演化；英文稿具体为“研究怎样预计下一次超新星爆发”，中文稿为“从红超巨星的物理来历追踪至超新星冲击波突破”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260226-240201",
+      "itemA": "as-260226-en",
+      "itemB": "as-240201-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及超新星爆发演化；英文稿具体为“从红超巨星的物理来历追踪至超新星冲击波突破”，中文稿为“分析 SN 1987A 残骸内的分子形成”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-240201",
+      "itemA": "as-240201-en",
+      "itemB": "as-240201-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240201）；两标题/稿件都在报道：分析 SN 1987A 残骸内的分子形成。"
+    },
+    {
+      "id": "as-p-240729",
+      "itemA": "as-240729-en",
+      "itemB": "as-240729-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240729）；两标题/稿件都在报道：把大质量恒星的演化历史与随后超新星爆发关联起来。"
+    },
+    {
+      "id": "as-p-241119",
+      "itemA": "as-241119-en",
+      "itemB": "as-241119-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 241119）；两标题/稿件都在报道：研究怎样预计下一次超新星爆发。"
+    },
+    {
+      "id": "as-p-260226",
+      "itemA": "as-260226-en",
+      "itemB": "as-260226-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260226）；两标题/稿件都在报道：从红超巨星的物理来历追踪至超新星冲击波突破。"
+    },
+    {
+      "id": "wc-neg-eur24-eur25",
+      "itemA": "wc-eur24-en",
+      "itemB": "wc-eur25-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: European State of the Climate report for 2024 versus European State of the Climate report for 2025; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-eur25-latam23",
+      "itemA": "wc-eur25-en",
+      "itemB": "wc-latam23-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: European State of the Climate report for 2025 versus Latin America and Caribbean climate report for 2023; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-latam23-latam24",
+      "itemA": "wc-latam23-en",
+      "itemB": "wc-latam24-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: Latin America and Caribbean climate report for 2023 versus Latin America and Caribbean climate report for 2024; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-latam24-eur24",
+      "itemA": "wc-latam24-en",
+      "itemB": "wc-eur24-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: Latin America and Caribbean climate report for 2024 versus European State of the Climate report for 2024; the reporting period or region differs."
+    },
+    {
+      "id": "wc-pos-eur24",
+      "itemA": "wc-eur24-en",
+      "itemB": "wc-eur24-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same European State of the Climate report for 2024."
+    },
+    {
+      "id": "wc-pos-eur25",
+      "itemA": "wc-eur25-en",
+      "itemB": "wc-eur25-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same European State of the Climate report for 2025."
+    },
+    {
+      "id": "wc-pos-latam23",
+      "itemA": "wc-latam23-en",
+      "itemB": "wc-latam23-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same Latin America and Caribbean climate report for 2023."
+    },
+    {
+      "id": "wc-pos-latam24",
+      "itemA": "wc-latam24-en",
+      "itemB": "wc-latam24-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same Latin America and Caribbean climate report for 2024."
+    },
+    {
+      "id": "sc-neg-esp-fra-fra-par",
+      "itemA": "sc-esp-fra-en",
+      "itemB": "sc-fra-par-zh",
+      "label": "different-event",
+      "rationale": "共用法国队和2026世界杯，半决赛败给西班牙与十六强赛击败巴拉圭是两场比赛。"
+    },
+    {
+      "id": "sc-neg-fra-par-esp-fra",
+      "itemA": "sc-fra-par-en",
+      "itemB": "sc-esp-fra-zh",
+      "label": "different-event",
+      "rationale": "共用法国队和2026世界杯，半决赛败给西班牙与十六强赛击败巴拉圭是两场比赛。"
+    },
+    {
+      "id": "sc-pos-esp-fra",
+      "itemA": "sc-esp-fra-en",
+      "itemB": "sc-esp-fra-zh",
+      "label": "same-event",
+      "rationale": "同报西班牙半决赛2比0战胜法国及两名进球球员。"
+    },
+    {
+      "id": "sc-pos-fra-par",
+      "itemA": "sc-fra-par-en",
+      "itemB": "sc-fra-par-zh",
+      "label": "same-event",
+      "rationale": "同报法国1比0巴拉圭，以及姆巴佩命中制胜点球。"
+    },
+    {
+      "id": "gs-neg-asean-csp--asean-expo",
+      "itemA": "gs-asean-csp-en",
+      "itemB": "gs-asean-expo-zh",
+      "label": "different-event",
+      "rationale": "两篇同属中国与东盟的合作活动，但前者报道11月16日马尼拉中国—东盟领导人会议纪念全面战略伙伴关系五周年，后者报道9月17日第23届中国—东盟博览会在南宁开幕，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-asean-expo--asean-csp",
+      "itemA": "gs-asean-expo-en",
+      "itemB": "gs-asean-csp-zh",
+      "label": "different-event",
+      "rationale": "两篇同属中国与东盟的合作活动，但前者报道9月17日第23届中国—东盟博览会在南宁开幕，后者报道11月16日马尼拉中国—东盟领导人会议纪念全面战略伙伴关系五周年，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-asean-csp",
+      "itemA": "gs-asean-csp-en",
+      "itemB": "gs-asean-csp-zh",
+      "label": "same-event",
+      "rationale": "双方发布的同份联合声明都明确这次活动是11月16日马尼拉第29次中国—东盟领导人会议。"
+    },
+    {
+      "id": "gs-pos-asean-expo",
+      "itemA": "gs-asean-expo-en",
+      "itemB": "gs-asean-expo-zh",
+      "label": "same-event",
+      "rationale": "新华社英文与中国外交部中文稿都记录9月17日在南宁举行的同一场开幕式。"
+    },
+    {
+      "id": "as-n-240913-250625",
+      "itemA": "as-240913-en",
+      "itemB": "as-250625-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及银河系物质与望远镜观测计划；英文稿具体为“韦伯望远镜观测银河系极外围”，中文稿为“发布 WISCI 项目的首批观测成果”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-250625-240913",
+      "itemA": "as-250625-en",
+      "itemB": "as-240913-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及银河系物质与望远镜观测计划；英文稿具体为“发布 WISCI 项目的首批观测成果”，中文稿为“韦伯望远镜观测银河系极外围”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-240913",
+      "itemA": "as-240913-en",
+      "itemB": "as-240913-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240913）；两标题/稿件都在报道：韦伯望远镜观测银河系极外围。"
+    },
+    {
+      "id": "as-p-250625",
+      "itemA": "as-250625-en",
+      "itemB": "as-250625-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 250625）；两标题/稿件都在报道：发布 WISCI 项目的首批观测成果。"
+    },
+    {
+      "id": "bt-neg-32-49",
+      "itemA": "bt-32-en",
+      "itemB": "bt-49-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果儿童安全功能正式可用；中文报道苹果预览后续儿童安全功能。同一标签下分别是可用公告和此前的预览，非同一节点。"
+    },
+    {
+      "id": "bt-neg-49-32",
+      "itemA": "bt-49-en",
+      "itemB": "bt-32-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果预览后续儿童安全功能；中文报道苹果儿童安全功能正式可用。同一标签下分别是可用公告和此前的预览，非同一节点。"
+    },
+    {
+      "id": "bt-pos-32",
+      "itemA": "bt-32-en",
+      "itemB": "bt-32-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果儿童安全功能正式可用。"
+    },
+    {
+      "id": "bt-pos-49",
+      "itemA": "bt-49-en",
+      "itemB": "bt-49-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果预览后续儿童安全功能。"
+    },
+    {
+      "id": "sc-neg-ao-men-ao-women",
+      "itemA": "sc-ao-men-en",
+      "itemB": "sc-ao-women-zh",
+      "label": "different-event",
+      "rationale": "同一届澳网两场单打决赛，男单阿尔卡拉斯胜德约与女单莱巴金娜胜萨巴伦卡不同。"
+    },
+    {
+      "id": "sc-neg-ao-women-ao-men",
+      "itemA": "sc-ao-women-en",
+      "itemB": "sc-ao-men-zh",
+      "label": "different-event",
+      "rationale": "同一届澳网两场单打决赛，男单阿尔卡拉斯胜德约与女单莱巴金娜胜萨巴伦卡不同。"
+    },
+    {
+      "id": "sc-pos-ao-men",
+      "itemA": "sc-ao-men-en",
+      "itemB": "sc-ao-men-zh",
+      "label": "same-event",
+      "rationale": "同报阿尔卡拉斯四盘击败德约科维奇夺澳网男单冠军。"
+    },
+    {
+      "id": "sc-pos-ao-women",
+      "itemA": "sc-ao-women-en",
+      "itemB": "sc-ao-women-zh",
+      "label": "same-event",
+      "rationale": "同报莱巴金娜战胜萨巴伦卡的澳网女单决赛。"
+    },
+    {
+      "id": "wc-neg-alfafar-mokwa",
+      "itemA": "wc-alfafar-en",
+      "itemB": "wc-mokwa-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the flooding and recovery in Alfafar, Valencia, in late October and early November 2024 versus the late-May 2025 flood in Mokwa, Niger State, Nigeria."
+    },
+    {
+      "id": "wc-neg-mokwa-alfafar",
+      "itemA": "wc-mokwa-en",
+      "itemB": "wc-alfafar-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: the late-May 2025 flood in Mokwa, Niger State, Nigeria versus the flooding and recovery in Alfafar, Valencia, in late October and early November 2024."
+    },
+    {
+      "id": "wc-pos-alfafar",
+      "itemA": "wc-alfafar-en",
+      "itemB": "wc-alfafar-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the flooding and recovery in Alfafar, Valencia, in late October and early November 2024."
+    },
+    {
+      "id": "wc-pos-mokwa",
+      "itemA": "wc-mokwa-en",
+      "itemB": "wc-mokwa-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover the late-May 2025 flood in Mokwa, Niger State, Nigeria. The outlets describe different reporting snapshots of the same disaster."
+    },
+    {
+      "id": "bt-neg-120-202",
+      "itemA": "bt-120-en",
+      "itemB": "bt-202-zh",
+      "label": "different-event",
+      "rationale": "英文报道香港向印度尼西亚商界推介香港商机；中文报道内地与香港联合商贸代表团访问泰国探讨一带一路机会。香港经贸交流主题相似，但对外访问地点及代表团不同。"
+    },
+    {
+      "id": "bt-neg-202-120",
+      "itemA": "bt-202-en",
+      "itemB": "bt-120-zh",
+      "label": "different-event",
+      "rationale": "英文报道内地与香港联合商贸代表团访问泰国探讨一带一路机会；中文报道香港向印度尼西亚商界推介香港商机。香港经贸交流主题相似，但对外访问地点及代表团不同。"
+    },
+    {
+      "id": "bt-pos-120",
+      "itemA": "bt-120-en",
+      "itemB": "bt-120-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：香港向印度尼西亚商界推介香港商机。"
+    },
+    {
+      "id": "bt-pos-202",
+      "itemA": "bt-202-en",
+      "itemB": "bt-202-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：内地与香港联合商贸代表团访问泰国探讨一带一路机会。"
+    },
+    {
+      "id": "wc-neg-matmo-wipha",
+      "itemA": "wc-matmo-en",
+      "itemB": "wc-wipha-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: Typhoon Matmo's 5 October 2025 landfall at Zhanjiang versus Typhoon Wipha's 20 July 2025 Jiangmen landfall."
+    },
+    {
+      "id": "wc-neg-podul-ragasa",
+      "itemA": "wc-podul-en",
+      "itemB": "wc-ragasa-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: Typhoon Podul's second landfall in Fujian on 14 August 2025 versus Typhoon Ragasa's 24 September 2025 landfall at Yangjiang."
+    },
+    {
+      "id": "wc-neg-ragasa-matmo",
+      "itemA": "wc-ragasa-en",
+      "itemB": "wc-matmo-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: Typhoon Ragasa's 24 September 2025 landfall at Yangjiang versus Typhoon Matmo's 5 October 2025 landfall at Zhanjiang."
+    },
+    {
+      "id": "wc-neg-wipha-podul",
+      "itemA": "wc-wipha-en",
+      "itemB": "wc-podul-zh",
+      "label": "different-event",
+      "rationale": "These are different episodes despite a shared disaster or geography theme: Typhoon Wipha's 20 July 2025 Jiangmen landfall versus Typhoon Podul's second landfall in Fujian on 14 August 2025."
+    },
+    {
+      "id": "wc-pos-matmo",
+      "itemA": "wc-matmo-en",
+      "itemB": "wc-matmo-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover Typhoon Matmo's 5 October 2025 landfall at Zhanjiang."
+    },
+    {
+      "id": "wc-pos-podul",
+      "itemA": "wc-podul-en",
+      "itemB": "wc-podul-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover Typhoon Podul's second landfall in Fujian on 14 August 2025."
+    },
+    {
+      "id": "wc-pos-ragasa",
+      "itemA": "wc-ragasa-en",
+      "itemB": "wc-ragasa-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover Typhoon Ragasa's 24 September 2025 landfall at Yangjiang."
+    },
+    {
+      "id": "wc-pos-wipha",
+      "itemA": "wc-wipha-en",
+      "itemB": "wc-wipha-zh",
+      "label": "same-event",
+      "rationale": "Both stories cover Typhoon Wipha's 20 July 2025 Jiangmen landfall."
+    },
+    {
+      "id": "sc-neg-hongkong26-jeju26",
+      "itemA": "sc-hongkong26-en",
+      "itemB": "sc-jeju26-zh",
+      "label": "different-event",
+      "rationale": "都有UNESCO东亚艺术与可持续活动，但济州论坛与10月香港CU:SU会议并非同一场。"
+    },
+    {
+      "id": "sc-neg-jeju26-hongkong26",
+      "itemA": "sc-jeju26-en",
+      "itemB": "sc-hongkong26-zh",
+      "label": "different-event",
+      "rationale": "都有UNESCO东亚艺术与可持续活动，但济州论坛与10月香港CU:SU会议并非同一场。"
+    },
+    {
+      "id": "sc-pos-hongkong26",
+      "itemA": "sc-hongkong26-en",
+      "itemB": "sc-hongkong26-zh",
+      "label": "same-event",
+      "rationale": "同报香港CU:SU 2026会议上的艺术与文化遗产交流。"
+    },
+    {
+      "id": "sc-pos-jeju26",
+      "itemA": "sc-jeju26-en",
+      "itemB": "sc-jeju26-zh",
+      "label": "same-event",
+      "rationale": "双语同报2026济州论坛关于非遗与艺术的活动。"
+    },
+    {
+      "id": "bt-neg-11-13",
+      "itemA": "bt-11-en",
+      "itemB": "bt-13-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布配有 PROLED XDR 的 MacBook Pro；中文报道苹果发布搭载 M6 的 iMac。同属 Mac 硬件发布，台式 iMac 与 PROLED XDR 笔记本是不同产品。"
+    },
+    {
+      "id": "bt-neg-13-11",
+      "itemA": "bt-13-en",
+      "itemB": "bt-11-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布搭载 M6 的 iMac；中文报道苹果发布配有 PROLED XDR 的 MacBook Pro。同属 Mac 硬件发布，台式 iMac 与 PROLED XDR 笔记本是不同产品。"
+    },
+    {
+      "id": "bt-pos-11",
+      "itemA": "bt-11-en",
+      "itemB": "bt-11-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布配有 PROLED XDR 的 MacBook Pro。"
+    },
+    {
+      "id": "bt-pos-13",
+      "itemA": "bt-13-en",
+      "itemB": "bt-13-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布搭载 M6 的 iMac。"
+    },
+    {
+      "id": "bt-neg-38-39",
+      "itemA": "bt-38-en",
+      "itemB": "bt-39-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布带健康感测系统的 Apple Watch Series 12；中文报道苹果发布新一代 Apple Watch Ultra 4。品牌与产品大类相同，但 Ultra 4 与 Series 12 是不同型号的发布。"
+    },
+    {
+      "id": "bt-neg-39-38",
+      "itemA": "bt-39-en",
+      "itemB": "bt-38-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布新一代 Apple Watch Ultra 4；中文报道苹果发布带健康感测系统的 Apple Watch Series 12。品牌与产品大类相同，但 Ultra 4 与 Series 12 是不同型号的发布。"
+    },
+    {
+      "id": "bt-pos-38",
+      "itemA": "bt-38-en",
+      "itemB": "bt-38-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布带健康感测系统的 Apple Watch Series 12。"
+    },
+    {
+      "id": "bt-pos-39",
+      "itemA": "bt-39-en",
+      "itemB": "bt-39-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布新一代 Apple Watch Ultra 4。"
+    },
+    {
+      "id": "gs-pos-libya-un-briefing",
+      "itemA": "gs-libya-un-briefing-en",
+      "itemB": "gs-libya-un-briefing-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：联合国12月15日就利比亚政治僵局及选举路径向安理会通报。"
+    },
+    {
+      "id": "gs-neg-hiv-barbados--hiv-integration",
+      "itemA": "gs-hiv-barbados-en",
+      "itemB": "gs-hiv-integration-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织艾滋病相关防治行动，但前者报道确认巴巴多斯消除艾滋病毒母婴传播，后者报道发布关于艾滋病毒、肝炎和性传播感染一体化防治的系列建议，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-hiv-guyana--hiv-barbados",
+      "itemA": "gs-hiv-guyana-en",
+      "itemB": "gs-hiv-barbados-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织艾滋病相关防治行动，但前者报道确认圭亚那消除艾滋病毒及梅毒母婴传播，后者报道确认巴巴多斯消除艾滋病毒母婴传播，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-hiv-integration--hiv-guyana",
+      "itemA": "gs-hiv-integration-en",
+      "itemB": "gs-hiv-guyana-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织艾滋病相关防治行动，但前者报道发布关于艾滋病毒、肝炎和性传播感染一体化防治的系列建议，后者报道确认圭亚那消除艾滋病毒及梅毒母婴传播，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-hiv-barbados",
+      "itemA": "gs-hiv-barbados-en",
+      "itemB": "gs-hiv-barbados-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-10-30，且主题、行动对象一致：确认巴巴多斯消除艾滋病毒母婴传播。"
+    },
+    {
+      "id": "gs-pos-hiv-guyana",
+      "itemA": "gs-hiv-guyana-en",
+      "itemB": "gs-hiv-guyana-zh",
+      "label": "same-event",
+      "rationale": "中英文官方新闻稿均指向2026年世界艾滋病日公布的圭亚那双病种母婴传播消除认证。"
+    },
+    {
+      "id": "gs-pos-hiv-integration",
+      "itemA": "gs-hiv-integration-en",
+      "itemB": "gs-hiv-integration-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-07-27，且主题、行动对象一致：发布关于艾滋病毒、肝炎和性传播感染一体化防治的系列建议。"
+    },
+    {
+      "id": "as-n-230612-230915",
+      "itemA": "as-230612-en",
+      "itemB": "as-230915-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及双星与大质量恒星爆炸；英文稿具体为“大质量双星系统的恒星演化研究”，中文稿为“以三维超级计算模拟揭示奇异超新星的爆炸机制”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-230915-260701",
+      "itemA": "as-230915-en",
+      "itemB": "as-260701-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及双星与大质量恒星爆炸；英文稿具体为“以三维超级计算模拟揭示奇异超新星的爆炸机制”，中文稿为“双星怎样产生互相作用型超新星”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260701-230612",
+      "itemA": "as-260701-en",
+      "itemB": "as-230612-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及双星与大质量恒星爆炸；英文稿具体为“双星怎样产生互相作用型超新星”，中文稿为“大质量双星系统的恒星演化研究”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-230612",
+      "itemA": "as-230612-en",
+      "itemB": "as-230612-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 230612）；两标题/稿件都在报道：大质量双星系统的恒星演化研究。"
+    },
+    {
+      "id": "as-p-230915",
+      "itemA": "as-230915-en",
+      "itemB": "as-230915-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 230915）；两标题/稿件都在报道：以三维超级计算模拟揭示奇异超新星的爆炸机制。"
+    },
+    {
+      "id": "as-p-260701",
+      "itemA": "as-260701-en",
+      "itemB": "as-260701-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260701）；两标题/稿件都在报道：双星怎样产生互相作用型超新星。"
+    },
+    {
+      "id": "bt-neg-200-61",
+      "itemA": "bt-200-en",
+      "itemB": "bt-61-zh",
+      "label": "different-event",
+      "rationale": "英文报道洪水桥产业园有限公司委任首任行政总裁；中文报道政府为洪水桥厦村新发展区智慧绿色集体运输系统洪水桥西线招标。地名相同，但公共交通招标与产业园人事任命不同。"
+    },
+    {
+      "id": "bt-neg-61-200",
+      "itemA": "bt-61-en",
+      "itemB": "bt-200-zh",
+      "label": "different-event",
+      "rationale": "英文报道政府为洪水桥厦村新发展区智慧绿色集体运输系统洪水桥西线招标；中文报道洪水桥产业园有限公司委任首任行政总裁。地名相同，但公共交通招标与产业园人事任命不同。"
+    },
+    {
+      "id": "bt-pos-200",
+      "itemA": "bt-200-en",
+      "itemB": "bt-200-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：洪水桥产业园有限公司委任首任行政总裁。"
+    },
+    {
+      "id": "bt-pos-61",
+      "itemA": "bt-61-en",
+      "itemB": "bt-61-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：政府为洪水桥厦村新发展区智慧绿色集体运输系统洪水桥西线招标。"
+    },
+    {
+      "id": "gs-neg-trachoma-elsalvador--trachoma-eritrea",
+      "itemA": "gs-trachoma-elsalvador-en",
+      "itemB": "gs-trachoma-eritrea-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织沙眼认证，但前者报道确认萨尔瓦多消除沙眼这一公共卫生问题，后者报道确认厄立特里亚消除沙眼这一公共卫生问题，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-trachoma-eritrea--trachoma-timor",
+      "itemA": "gs-trachoma-eritrea-en",
+      "itemB": "gs-trachoma-timor-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织沙眼认证，但前者报道确认厄立特里亚消除沙眼这一公共卫生问题，后者报道确认东帝汶消除沙眼这一公共卫生问题，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-trachoma-timor--trachoma-elsalvador",
+      "itemA": "gs-trachoma-timor-en",
+      "itemB": "gs-trachoma-elsalvador-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织沙眼认证，但前者报道确认东帝汶消除沙眼这一公共卫生问题，后者报道确认萨尔瓦多消除沙眼这一公共卫生问题，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-trachoma-elsalvador",
+      "itemA": "gs-trachoma-elsalvador-en",
+      "itemB": "gs-trachoma-elsalvador-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-07-13，且主题、行动对象一致：确认萨尔瓦多消除沙眼这一公共卫生问题。"
+    },
+    {
+      "id": "gs-pos-trachoma-eritrea",
+      "itemA": "gs-trachoma-eritrea-en",
+      "itemB": "gs-trachoma-eritrea-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-11-16，且主题、行动对象一致：确认厄立特里亚消除沙眼这一公共卫生问题。"
+    },
+    {
+      "id": "gs-pos-trachoma-timor",
+      "itemA": "gs-trachoma-timor-en",
+      "itemB": "gs-trachoma-timor-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-09-03，且主题、行动对象一致：确认东帝汶消除沙眼这一公共卫生问题。"
+    },
+    {
+      "id": "bt-neg-159-228",
+      "itemA": "bt-159-en",
+      "itemB": "bt-228-zh",
+      "label": "different-event",
+      "rationale": "英文报道香港按揭证券有限公司第四批基建贷款证券举行敲锣仪式；中文报道香港按揭证券有限公司与亚洲基础设施投资银行签署意向书。同为基建融资、同一机构，但证券发行仪式与签约不同。"
+    },
+    {
+      "id": "bt-neg-228-159",
+      "itemA": "bt-228-en",
+      "itemB": "bt-159-zh",
+      "label": "different-event",
+      "rationale": "英文报道香港按揭证券有限公司与亚洲基础设施投资银行签署意向书；中文报道香港按揭证券有限公司第四批基建贷款证券举行敲锣仪式。同为基建融资、同一机构，但证券发行仪式与签约不同。"
+    },
+    {
+      "id": "bt-pos-159",
+      "itemA": "bt-159-en",
+      "itemB": "bt-159-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：香港按揭证券有限公司第四批基建贷款证券举行敲锣仪式。"
+    },
+    {
+      "id": "bt-pos-228",
+      "itemA": "bt-228-en",
+      "itemB": "bt-228-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：香港按揭证券有限公司与亚洲基础设施投资银行签署意向书。"
+    },
+    {
+      "id": "as-n-240221-260918",
+      "itemA": "as-240221-en",
+      "itemB": "as-260918-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及天文观测设施与探测里程碑；英文稿具体为“中研院天文所宣布加入巨型麦哲伦望远镜计划”，中文稿为“宣布首次在 690 GHz 进行 VLBI 信号探测”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260918-240221",
+      "itemA": "as-260918-en",
+      "itemB": "as-240221-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及天文观测设施与探测里程碑；英文稿具体为“宣布首次在 690 GHz 进行 VLBI 信号探测”，中文稿为“中研院天文所宣布加入巨型麦哲伦望远镜计划”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-240221",
+      "itemA": "as-240221-en",
+      "itemB": "as-240221-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240221）；两标题/稿件都在报道：中研院天文所宣布加入巨型麦哲伦望远镜计划。"
+    },
+    {
+      "id": "as-p-260918",
+      "itemA": "as-260918-en",
+      "itemB": "as-260918-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260918）；两标题/稿件都在报道：宣布首次在 690 GHz 进行 VLBI 信号探测。"
+    },
+    {
+      "id": "sc-neg-esp-aut-esp-por",
+      "itemA": "sc-esp-aut-en",
+      "itemB": "sc-esp-por-zh",
+      "label": "different-event",
+      "rationale": "均为西班牙晋级，3比0奥地利是三十二强赛，1比0葡萄牙是十六强赛。"
+    },
+    {
+      "id": "sc-neg-esp-por-esp-aut",
+      "itemA": "sc-esp-por-en",
+      "itemB": "sc-esp-aut-zh",
+      "label": "different-event",
+      "rationale": "均为西班牙晋级，3比0奥地利是三十二强赛，1比0葡萄牙是十六强赛。"
+    },
+    {
+      "id": "sc-pos-esp-aut",
+      "itemA": "sc-esp-aut-en",
+      "itemB": "sc-esp-aut-zh",
+      "label": "same-event",
+      "rationale": "同报西班牙3比0击败奥地利，奥亚萨瓦尔两次进球。"
+    },
+    {
+      "id": "sc-pos-esp-por",
+      "itemA": "sc-esp-por-en",
+      "itemB": "sc-esp-por-zh",
+      "label": "same-event",
+      "rationale": "同报梅里诺绝杀、西班牙1比0淘汰葡萄牙。"
+    },
+    {
+      "id": "gs-neg-rabies-bhutan--rabies-chile",
+      "itemA": "gs-rabies-bhutan-en",
+      "itemB": "gs-rabies-chile-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织犬传狂犬病认证，但前者报道确认不丹消除犬传人的狂犬病，后者报道确认智利消除犬传播狂犬病这一公共卫生问题，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-rabies-chile--rabies-bhutan",
+      "itemA": "gs-rabies-chile-en",
+      "itemB": "gs-rabies-bhutan-zh",
+      "label": "different-event",
+      "rationale": "两篇同属世卫组织犬传狂犬病认证，但前者报道确认智利消除犬传播狂犬病这一公共卫生问题，后者报道确认不丹消除犬传人的狂犬病，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-rabies-bhutan",
+      "itemA": "gs-rabies-bhutan-en",
+      "itemB": "gs-rabies-bhutan-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-09-04，且主题、行动对象一致：确认不丹消除犬传人的狂犬病。"
+    },
+    {
+      "id": "gs-pos-rabies-chile",
+      "itemA": "gs-rabies-chile-en",
+      "itemB": "gs-rabies-chile-zh",
+      "label": "same-event",
+      "rationale": "WHO 两种语言新闻稿均发布于 2026-09-14，且主题、行动对象一致：确认智利消除犬传播狂犬病这一公共卫生问题。"
+    },
+    {
+      "id": "gs-neg-guterres-farewell--guterres-ga-honour",
+      "itemA": "gs-guterres-farewell-en",
+      "itemB": "gs-guterres-ga-honour-zh",
+      "label": "different-event",
+      "rationale": "两篇同属古特雷斯卸任前的联合国活动，但前者报道古特雷斯12月16日卸任记者会上回顾十年任期并谈及国际局势，后者报道12月14日联合国大会向即将卸任的古特雷斯致敬，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-guterres-ga-honour--guterres-farewell",
+      "itemA": "gs-guterres-ga-honour-en",
+      "itemB": "gs-guterres-farewell-zh",
+      "label": "different-event",
+      "rationale": "两篇同属古特雷斯卸任前的联合国活动，但前者报道12月14日联合国大会向即将卸任的古特雷斯致敬，后者报道古特雷斯12月16日卸任记者会上回顾十年任期并谈及国际局势，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-guterres-farewell",
+      "itemA": "gs-guterres-farewell-en",
+      "itemB": "gs-guterres-farewell-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：古特雷斯12月16日卸任记者会上回顾十年任期并谈及国际局势。"
+    },
+    {
+      "id": "gs-pos-guterres-ga-honour",
+      "itemA": "gs-guterres-ga-honour-en",
+      "itemB": "gs-guterres-ga-honour-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：12月14日联合国大会向即将卸任的古特雷斯致敬。"
+    },
+    {
+      "id": "wc-neg-ghg23-ghg24",
+      "itemA": "wc-ghg23-en",
+      "itemB": "wc-ghg24-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO greenhouse-gas bulletin on 2023 observations versus WMO greenhouse-gas bulletin on 2024 observations; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-ghg24-ghg25",
+      "itemA": "wc-ghg24-en",
+      "itemB": "wc-ghg25-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO greenhouse-gas bulletin on 2024 observations versus WMO greenhouse-gas bulletin on 2025 observations; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-ghg25-ghg23",
+      "itemA": "wc-ghg25-en",
+      "itemB": "wc-ghg23-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: WMO greenhouse-gas bulletin on 2025 observations versus WMO greenhouse-gas bulletin on 2023 observations; the reporting period or region differs."
+    },
+    {
+      "id": "wc-pos-ghg23",
+      "itemA": "wc-ghg23-en",
+      "itemB": "wc-ghg23-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO greenhouse-gas bulletin on 2023 observations."
+    },
+    {
+      "id": "wc-pos-ghg24",
+      "itemA": "wc-ghg24-en",
+      "itemB": "wc-ghg24-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO greenhouse-gas bulletin on 2024 observations."
+    },
+    {
+      "id": "wc-pos-ghg25",
+      "itemA": "wc-ghg25-en",
+      "itemB": "wc-ghg25-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same WMO greenhouse-gas bulletin on 2025 observations."
+    },
+    {
+      "id": "gs-neg-durable-peace--youth-peace",
+      "itemA": "gs-durable-peace-en",
+      "itemB": "gs-youth-peace-zh",
+      "label": "different-event",
+      "rationale": "两篇同属联合国安理会的和平与安全议题，但前者报道利比里亚主持的安理会持久和平辩论，后者报道12月15日安理会聚焦青年参与和平建设，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-peacekeeper-accountability--durable-peace",
+      "itemA": "gs-peacekeeper-accountability-en",
+      "itemB": "gs-durable-peace-zh",
+      "label": "different-event",
+      "rationale": "两篇同属联合国安理会的和平与安全议题，但前者报道12月17日安理会关于加强侵害维和人员罪行问责的会议，后者报道利比里亚主持的安理会持久和平辩论，不是同一具体事件。"
+    },
+    {
+      "id": "gs-neg-youth-peace--peacekeeper-accountability",
+      "itemA": "gs-youth-peace-en",
+      "itemB": "gs-peacekeeper-accountability-zh",
+      "label": "different-event",
+      "rationale": "两篇同属联合国安理会的和平与安全议题，但前者报道12月15日安理会聚焦青年参与和平建设，后者报道12月17日安理会关于加强侵害维和人员罪行问责的会议，不是同一具体事件。"
+    },
+    {
+      "id": "gs-pos-durable-peace",
+      "itemA": "gs-durable-peace-en",
+      "itemB": "gs-durable-peace-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：利比里亚主持的安理会持久和平辩论。"
+    },
+    {
+      "id": "gs-pos-peacekeeper-accountability",
+      "itemA": "gs-peacekeeper-accountability-en",
+      "itemB": "gs-peacekeeper-accountability-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：12月17日安理会关于加强侵害维和人员罪行问责的会议。"
+    },
+    {
+      "id": "gs-pos-youth-peace",
+      "itemA": "gs-youth-peace-en",
+      "itemB": "gs-youth-peace-zh",
+      "label": "same-event",
+      "rationale": "联合国新闻中英文报道指向同一次活动：12月15日安理会聚焦青年参与和平建设。"
+    },
+    {
+      "id": "sc-pos-su-slopestyle",
+      "itemA": "sc-su-slopestyle-en",
+      "itemB": "sc-su-slopestyle-zh",
+      "label": "same-event",
+      "rationale": "同报苏翊鸣夺男子单板坡面障碍技巧金牌，为中国队本届首金。"
+    },
+    {
+      "id": "as-n-230704-240820",
+      "itemA": "as-230704-en",
+      "itemB": "as-240820-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及原恒星形成与环盘；英文稿具体为“三层盘状原恒星盘使新生恒星快速积累物质”，中文稿为“螺旋结构占主导的原恒星盘中已有早期尘粒增长证据”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-240820-260415",
+      "itemA": "as-240820-en",
+      "itemB": "as-260415-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及原恒星形成与环盘；英文稿具体为“螺旋结构占主导的原恒星盘中已有早期尘粒增长证据”，中文稿为“探索年轻恒星周围原行星盘为什么形成”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260203-230704",
+      "itemA": "as-260203-en",
+      "itemB": "as-230704-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及原恒星形成与环盘；英文稿具体为“ALMA 对恒星形成中的磁制动给出首次直接证据”，中文稿为“三层盘状原恒星盘使新生恒星快速积累物质”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-n-260415-260203",
+      "itemA": "as-260415-en",
+      "itemB": "as-260203-zh",
+      "label": "different-event",
+      "rationale": "两篇都涉及原恒星形成与环盘；英文稿具体为“探索年轻恒星周围原行星盘为什么形成”，中文稿为“ALMA 对恒星形成中的磁制动给出首次直接证据”。不同档案的不同研究问题或观测结果，不是同一事件的两种语言报道。"
+    },
+    {
+      "id": "as-p-230704",
+      "itemA": "as-230704-en",
+      "itemB": "as-230704-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 230704）；两标题/稿件都在报道：三层盘状原恒星盘使新生恒星快速积累物质。"
+    },
+    {
+      "id": "as-p-240820",
+      "itemA": "as-240820-en",
+      "itemB": "as-240820-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 240820）；两标题/稿件都在报道：螺旋结构占主导的原恒星盘中已有早期尘粒增长证据。"
+    },
+    {
+      "id": "as-p-260203",
+      "itemA": "as-260203-en",
+      "itemB": "as-260203-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260203）；两标题/稿件都在报道：ALMA 对恒星形成中的磁制动给出首次直接证据。"
+    },
+    {
+      "id": "as-p-260415",
+      "itemA": "as-260415-en",
+      "itemB": "as-260415-zh",
+      "label": "same-event",
+      "rationale": "对应同一研究机构的公开英／中双语报道（档案号 260415）；两标题/稿件都在报道：探索年轻恒星周围原行星盘为什么形成。"
+    },
+    {
+      "id": "bt-neg-15-41",
+      "itemA": "bt-15-en",
+      "itemB": "bt-41-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果发布新款 iPad mini；中文报道苹果推出 M6 与 M5 Ultra 芯片。均是苹果硬件消息；芯片组合发布与小尺寸平板更新是不同公告。"
+    },
+    {
+      "id": "bt-neg-41-15",
+      "itemA": "bt-41-en",
+      "itemB": "bt-15-zh",
+      "label": "different-event",
+      "rationale": "英文报道苹果推出 M6 与 M5 Ultra 芯片；中文报道苹果发布新款 iPad mini。均是苹果硬件消息；芯片组合发布与小尺寸平板更新是不同公告。"
+    },
+    {
+      "id": "bt-pos-15",
+      "itemA": "bt-15-en",
+      "itemB": "bt-15-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果发布新款 iPad mini。"
+    },
+    {
+      "id": "bt-pos-41",
+      "itemA": "bt-41-en",
+      "itemB": "bt-41-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：苹果推出 M6 与 M5 Ultra 芯片。"
+    },
+    {
+      "id": "sc-neg-dunhuang25-dunhuang26",
+      "itemA": "sc-dunhuang25-en",
+      "itemB": "sc-dunhuang26-zh",
+      "label": "different-event",
+      "rationale": "敦煌同地点相似议题，但分别是2025第八届与2026第九届丝路文博会分论坛。"
+    },
+    {
+      "id": "sc-neg-dunhuang26-dunhuang25",
+      "itemA": "sc-dunhuang26-en",
+      "itemB": "sc-dunhuang25-zh",
+      "label": "different-event",
+      "rationale": "敦煌同地点相似议题，但分别是2025第八届与2026第九届丝路文博会分论坛。"
+    },
+    {
+      "id": "sc-pos-dunhuang25",
+      "itemA": "sc-dunhuang25-en",
+      "itemB": "sc-dunhuang25-zh",
+      "label": "same-event",
+      "rationale": "同报2025年9月22日敦煌第八届丝路文博会的遗产与创意论坛。"
+    },
+    {
+      "id": "sc-pos-dunhuang26",
+      "itemA": "sc-dunhuang26-en",
+      "itemB": "sc-dunhuang26-zh",
+      "label": "same-event",
+      "rationale": "同报2026年11月4日敦煌第九届丝路文博会的可持续旅游论坛。"
+    },
+    {
+      "id": "bt-neg-66-96",
+      "itemA": "bt-66-en",
+      "itemB": "bt-96-zh",
+      "label": "different-event",
+      "rationale": "英文报道发布第三季度按经济活动划分的香港实际 GDP 初值；中文报道发布第三季度制造和废物管理工业生产指数与生产者价格指数。季度相同，不同的统计发布：总体 GDP 分行业核算对工业产量及出厂价格。"
+    },
+    {
+      "id": "bt-neg-96-66",
+      "itemA": "bt-96-en",
+      "itemB": "bt-66-zh",
+      "label": "different-event",
+      "rationale": "英文报道发布第三季度制造和废物管理工业生产指数与生产者价格指数；中文报道发布第三季度按经济活动划分的香港实际 GDP 初值。季度相同，不同的统计发布：总体 GDP 分行业核算对工业产量及出厂价格。"
+    },
+    {
+      "id": "bt-pos-66",
+      "itemA": "bt-66-en",
+      "itemB": "bt-66-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：发布第三季度按经济活动划分的香港实际 GDP 初值。"
+    },
+    {
+      "id": "bt-pos-96",
+      "itemA": "bt-96-en",
+      "itemB": "bt-96-zh",
+      "label": "same-event",
+      "rationale": "核对发布方官方英/中对应页，指向同一具体事件：发布第三季度制造和废物管理工业生产指数与生产者价格指数。"
+    },
+    {
+      "id": "wc-neg-aq24-aq25",
+      "itemA": "wc-aq24-en",
+      "itemB": "wc-aq25-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: 2024 WMO Air Quality and Climate Bulletin release versus 2025 WMO Air Quality and Climate Bulletin release; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-aq25-aq26",
+      "itemA": "wc-aq25-en",
+      "itemB": "wc-aq26-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: 2025 WMO Air Quality and Climate Bulletin release versus 2026 WMO Air Quality and Climate Bulletin release; the reporting period or region differs."
+    },
+    {
+      "id": "wc-neg-aq26-aq24",
+      "itemA": "wc-aq26-en",
+      "itemB": "wc-aq24-zh",
+      "label": "different-event",
+      "rationale": "Separate WMO releases: 2026 WMO Air Quality and Climate Bulletin release versus 2024 WMO Air Quality and Climate Bulletin release; the reporting period or region differs."
+    },
+    {
+      "id": "wc-pos-aq24",
+      "itemA": "wc-aq24-en",
+      "itemB": "wc-aq24-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same 2024 WMO Air Quality and Climate Bulletin release."
+    },
+    {
+      "id": "wc-pos-aq25",
+      "itemA": "wc-aq25-en",
+      "itemB": "wc-aq25-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same 2025 WMO Air Quality and Climate Bulletin release."
+    },
+    {
+      "id": "wc-pos-aq26",
+      "itemA": "wc-aq26-en",
+      "itemB": "wc-aq26-zh",
+      "label": "same-event",
+      "rationale": "Both publisher-linked editions announce the same 2026 WMO Air Quality and Climate Bulletin release."
+    }
+  ]
+}

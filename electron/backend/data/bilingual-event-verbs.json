@@ -3058,6 +3058,282 @@
     "新合同",
     "转会风波"
    ]
+  },
+  {
+   "id": "meteorology-warning",
+   "en": [
+    "issue a warning",
+    "issues a warning",
+    "warning issued",
+    "warning extended",
+    "storm warning",
+    "flood warning"
+   ],
+   "zh": [
+    "发布预警",
+    "发出预警",
+    "延长预警",
+    "台风预警",
+    "洪水预警"
+   ]
+  },
+  {
+   "id": "market-regulator-ruling",
+   "en": [
+    "regulator rules",
+    "regulator orders",
+    "authority orders"
+   ],
+   "zh": [
+    "监管部门裁定",
+    "市场监管部门责令",
+    "竞争监管部门命令"
+   ]
+  },
+  {
+   "id": "export-control-order",
+   "en": [
+    "controls take effect",
+    "impose export controls",
+    "imposes export controls",
+    "tightens export controls"
+   ],
+   "zh": [
+    "出口管制生效",
+    "实施出口管制",
+    "收紧出口管制"
+   ]
+  },
+  {
+   "id": "antitrust-clearance",
+   "en": [
+    "antitrust clearance",
+    "merger clearance",
+    "competition clearance",
+    "merger approved"
+   ],
+   "zh": [
+    "通过反垄断审查",
+    "获得并购许可",
+    "批准合并",
+    "获反垄断批准"
+   ]
+  },
+  {
+   "id": "trade-implementation",
+   "en": [
+    "takes effect",
+    "enters into force",
+    "enter into force",
+    "comes into effect"
+   ],
+   "zh": [
+    "正式生效",
+    "开始实施",
+    "正式实施"
+   ]
+  },
+  {
+   "id": "tournament-title",
+   "en": [
+    "wins the title",
+    "wins the final",
+    "clinches the title",
+    "takes the title"
+   ],
+   "zh": [
+    "夺冠",
+    "赢得冠军",
+    "问鼎",
+    "获得冠军"
+   ]
+  },
+  {
+   "id": "discovery-study",
+   "en": [
+    "discover",
+    "discovers",
+    "uncover",
+    "uncovers",
+    "unveiling",
+    "reveals",
+    "study finds",
+    "research shows",
+    "scientists find"
+   ],
+   "zh": [
+    "发现",
+    "揭示",
+    "揭开",
+    "首次观测到",
+    "研究发现"
+   ]
+  },
+  {
+   "id": "feature-update",
+   "en": [
+    "feature update",
+    "software update",
+    "adds new",
+    "adds support",
+    "added support",
+    "new features",
+    "new updates",
+    "enables support",
+    "rolls out updates"
+   ],
+   "zh": [
+    "功能更新",
+    "功能新增",
+    "新增",
+    "新功能",
+    "加入支持",
+    "新增支持",
+    "上线更新"
+   ]
+  },
+  {
+   "id": "bond-issuance",
+   "en": [
+    "bond issuance",
+    "issues bonds",
+    "issuing bonds",
+    "sovereign bonds",
+    "sells bonds"
+   ],
+   "zh": [
+    "发债",
+    "发行债券",
+    "发行国债",
+    "发行主权债券"
+   ]
+  },
+  {
+   "id": "sports-result",
+   "en": [
+    "advance to",
+    "wins match",
+    "wins final",
+    "beat on penalties",
+    "win on penalties",
+    "knocked out",
+    "knocks out"
+   ],
+   "zh": [
+    "晋级",
+    "战胜",
+    "淘汰出局",
+    "点球大战"
+   ]
+  },
+  {
+   "id": "guideline-publication",
+   "en": [
+    "issues guidance",
+    "releases guidance",
+    "new guidance",
+    "new guidelines",
+    "first guidelines",
+    "publishes guidelines",
+    "publishes guidance",
+    "issues guidelines",
+    "launches guidelines"
+   ],
+   "zh": [
+    "发布新指导",
+    "发布指导",
+    "发布指南",
+    "新版指南",
+    "出台指南",
+    "发布首份指南",
+    "发布首份"
+   ]
+  },
+  {
+   "id": "rollout-stage",
+   "en": [
+    "rollout",
+    "rolling out",
+    "staged launch",
+    "phased launch",
+    "phased deployment"
+   ],
+   "zh": [
+    "分阶段发布",
+    "逐步部署",
+    "推向",
+    "逐步推出",
+    "分批上线",
+    "逐步上线"
+   ]
+  },
+  {
+   "id": "traffic-restriction",
+   "en": [
+    "traffic advisories",
+    "traffic restrictions",
+    "road closures",
+    "road closed",
+    "traffic controls"
+   ],
+   "zh": [
+    "交通管制",
+    "道路管制",
+    "封路",
+    "交通限制"
+   ]
+  },
+  {
+   "id": "image-release",
+   "en": [
+    "first images",
+    "first photos",
+    "first pictures",
+    "images unveiled"
+   ],
+   "zh": [
+    "首批图像",
+    "首批照片",
+    "首批影像",
+    "首张照片"
+   ]
+  },
+  {
+   "id": "rate-policy-end",
+   "en": [
+    "ends negative interest",
+    "end negative rates",
+    "ends negative rates",
+    "ends yield control",
+    "abandons yield control"
+   ],
+   "zh": [
+    "结束负利率",
+    "终结负利率",
+    "退出负利率",
+    "取消收益率控制"
+   ]
+  },
+  {
+   "id": "report-publication",
+   "en": [
+    "report finds",
+    "report shows",
+    "releases report",
+    "report highlights",
+    "publishes statistics",
+    "release of data",
+    "releases data"
+   ],
+   "zh": [
+    "报告指出",
+    "报告显示",
+    "发布报告",
+    "报告强调",
+    "发布统计数据",
+    "公布数据",
+    "公布统计"
+   ]
   }
  ]
 }
