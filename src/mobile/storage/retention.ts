@@ -30,7 +30,7 @@ export async function runMobileRetentionCleanup(
   const cutoffIso = new Date(nowMs - safeDays * 86_400_000).toISOString()
   const nowIso = new Date(nowMs).toISOString()
 
-  const [bookmarks, trackings, topicLinks, sources, topics, articles, translations, highlights, commentCaches] =
+  const [bookmarks, trackings, topicLinks, sources, topics, articles, translations, highlights, commentCaches, dossierItems] =
     await Promise.all([
       repo.listBookmarks(),
       repo.listTopicTrackings(),
@@ -41,6 +41,7 @@ export async function runMobileRetentionCleanup(
       repo.listTranslationCache(),
       repo.listHighlights(),
       repo.listExternalCommentCache(),
+      repo.listDossierItems(),
     ])
 
   const protectedUrls = new Set<string>()
@@ -58,6 +59,20 @@ export async function runMobileRetentionCleanup(
   const protectedTopicIds = new Set<string>(trackings.map((t) => t.topic_id))
   for (const b of bookmarks) {
     if (b.topic_id) protectedTopicIds.add(b.topic_id)
+  }
+  // Stage A3: dossier items reference articles (url/saved) and topics — never expire their素材.
+  for (const item of dossierItems) {
+    if (item.url) {
+      protectedUrls.add(item.url)
+      try {
+        protectedUrls.add(new URL(item.url).toString())
+      } catch {
+        // ignore malformed dossier item url
+      }
+    }
+    if (item.item_kind === 'topic' && item.entity_id) {
+      protectedTopicIds.add(item.entity_id)
+    }
   }
 
   const protectedSourceIds = new Set<string>()

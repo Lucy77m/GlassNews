@@ -9,7 +9,9 @@ import { mergeMobileSettings, type MobileRepository } from './driver'
 import {
   MOBILE_SCHEMA_V1_STATEMENTS,
   MOBILE_SCHEMA_V2_STATEMENTS,
+  MOBILE_SCHEMA_V3_STATEMENTS,
   MOBILE_SCHEMA_VERSION,
+  MOBILE_SCHEMA_ALL_TABLES,
   MOBILE_SOURCE_V2_COLUMNS,
   normalizeMobileTombstoneKind,
   type MobileAdapterStateRow,
@@ -33,6 +35,23 @@ import {
   type MobileTopicSourceRow,
   type MobileTopicTrackingRow,
   type MobileTranslationCacheRow,
+  type MobileReportRevisionRow,
+  type MobileSourceRankHistoryRow,
+  type MobileTopicRumorStateRow,
+  type MobileDossierRow,
+  type MobileDossierItemRow,
+  type MobileFeedSyncAccountRow,
+  type MobileFeedSyncItemMapRow,
+  type MobileFeedSyncOutboxRow,
+  type MobileWebWatchSourceRow,
+  type MobileSearchWatchFeedRow,
+  type MobileCopilotSessionRow,
+  type MobileCopilotMessageRow,
+  type MobileWeeklyReviewRow,
+  type MobileStorageStats,
+  type MobileStorageCleanupCategory,
+  type MobileStorageCleanupReport,
+  type MobileIntegrityReport,
 } from './schema'
 
 const DB_NAME = 'glassnews_mobile'
@@ -119,6 +138,14 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
     for (const stmt of MOBILE_SCHEMA_V2_STATEMENTS) {
       await this.db.execute(stmt)
     }
+
+    // Idempotent schema v2 -> v3: create 13 new tables
+    for (const stmt of MOBILE_SCHEMA_V3_STATEMENTS) {
+      await this.db.execute(stmt)
+    }
+
+    // Self-heal residual 'running' copilot messages after an unclean shutdown
+    await this.db.run(`UPDATE copilot_messages SET status = 'aborted' WHERE status = 'running'`)
 
     // Migrate legacy A1 'read_item' tombstones to canonical R21 'read_state'
     const legacyRes = await this.db.query(
@@ -711,5 +738,376 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
     const id = generateDeviceId()
     await this.setKv('device_id', id)
     return id
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Stage A3 Schema v3                                               */
+  /* ---------------------------------------------------------------- */
+
+  async insertReportRevision(row: Omit<MobileReportRevisionRow, 'id'>): Promise<number> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT INTO report_revisions (
+        topic_id, source_id, label, url, title, excerpt, observed_at, published_at, time_basis, content_hash, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.topic_id, row.source_id, row.label, row.url, row.title, row.excerpt, row.observed_at, row.published_at, row.time_basis, row.content_hash, row.created_at],
+    )
+    const res = await db.query(`SELECT last_insert_rowid() AS id`)
+    return Number(res.values?.[0]?.id ?? 0)
+  }
+
+  async listReportRevisions(topicId?: string): Promise<MobileReportRevisionRow[]> {
+    const db = this.requireDb()
+    const res = topicId
+      ? await db.query(`SELECT * FROM report_revisions WHERE topic_id = ? ORDER BY id ASC`, [topicId])
+      : await db.query(`SELECT * FROM report_revisions ORDER BY id ASC`)
+    return (res.values ?? []) as MobileReportRevisionRow[]
+  }
+
+  async upsertSourceRankHistory(row: Omit<MobileSourceRankHistoryRow, 'id'>): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT INTO source_rank_history (topic_id, source_id, platform, rank, rank_delta, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?)`,
+      [row.topic_id, row.source_id, row.platform, row.rank, row.rank_delta, row.captured_at],
+    )
+  }
+
+  async listSourceRankHistory(topicId?: string): Promise<MobileSourceRankHistoryRow[]> {
+    const db = this.requireDb()
+    const res = topicId
+      ? await db.query(`SELECT * FROM source_rank_history WHERE topic_id = ? ORDER BY id ASC`, [topicId])
+      : await db.query(`SELECT * FROM source_rank_history ORDER BY id ASC`)
+    return (res.values ?? []) as MobileSourceRankHistoryRow[]
+  }
+
+  async upsertTopicRumorState(row: MobileTopicRumorStateRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO topic_rumor_state (
+        topic_id, auto_state, effective_state, user_override_state, user_override_note, user_override_at,
+        rumor_domain, before_source_id, before_snippet, after_source_id, after_snippet, transitioned_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.topic_id, row.auto_state, row.effective_state, row.user_override_state, row.user_override_note, row.user_override_at, row.rumor_domain, row.before_source_id, row.before_snippet, row.after_source_id, row.after_snippet, row.transitioned_at, row.updated_at],
+    )
+  }
+
+  async getTopicRumorState(topicId: string): Promise<MobileTopicRumorStateRow | null> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM topic_rumor_state WHERE topic_id = ?`, [topicId])
+    return (res.values?.[0] as MobileTopicRumorStateRow | undefined) ?? null
+  }
+
+  async listTopicRumorStates(): Promise<MobileTopicRumorStateRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM topic_rumor_state`)
+    return (res.values ?? []) as MobileTopicRumorStateRow[]
+  }
+
+  async upsertTopicDossier(row: MobileDossierRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO topic_dossiers (id, title, angle, status, target_platform, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.title, row.angle, row.status, row.target_platform, row.created_at, row.updated_at],
+    )
+  }
+
+  async getTopicDossier(id: string): Promise<MobileDossierRow | null> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM topic_dossiers WHERE id = ?`, [id])
+    return (res.values?.[0] as MobileDossierRow | undefined) ?? null
+  }
+
+  async listTopicDossiers(): Promise<MobileDossierRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM topic_dossiers ORDER BY updated_at DESC`)
+    return (res.values ?? []) as MobileDossierRow[]
+  }
+
+  async deleteTopicDossier(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.executeSet(
+      [
+        { statement: `DELETE FROM dossier_items WHERE dossier_id = ?`, values: [id] },
+        { statement: `DELETE FROM topic_dossiers WHERE id = ?`, values: [id] },
+      ],
+      true,
+    )
+  }
+
+  async upsertDossierItem(row: MobileDossierItemRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO dossier_items (
+        id, dossier_id, item_kind, entity_id, url, title, excerpt, user_note, sort_order, added_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.dossier_id, row.item_kind, row.entity_id, row.url, row.title, row.excerpt, row.user_note, row.sort_order, row.added_at],
+    )
+  }
+
+  async deleteDossierItem(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`DELETE FROM dossier_items WHERE id = ?`, [id])
+  }
+
+  async listDossierItems(dossierId?: string): Promise<MobileDossierItemRow[]> {
+    const db = this.requireDb()
+    const res = dossierId
+      ? await db.query(`SELECT * FROM dossier_items WHERE dossier_id = ? ORDER BY sort_order ASC, added_at ASC`, [dossierId])
+      : await db.query(`SELECT * FROM dossier_items ORDER BY sort_order ASC, added_at ASC`)
+    return (res.values ?? []) as MobileDossierItemRow[]
+  }
+
+  async upsertFeedSyncAccount(row: MobileFeedSyncAccountRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO feed_sync_accounts (
+        id, provider, name, base_url, username, enabled, allow_lan_self_hosted, has_secret_configured,
+        last_synced_at, last_success_at, last_error, consecutive_failures, item_count, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.provider, row.name, row.base_url, row.username, row.enabled, row.allow_lan_self_hosted, row.has_secret_configured, row.last_synced_at, row.last_success_at, row.last_error, row.consecutive_failures, row.item_count, row.created_at, row.updated_at],
+    )
+  }
+
+  async listFeedSyncAccounts(): Promise<MobileFeedSyncAccountRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM feed_sync_accounts ORDER BY created_at ASC`)
+    return (res.values ?? []) as MobileFeedSyncAccountRow[]
+  }
+
+  async deleteFeedSyncAccount(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.executeSet(
+      [
+        { statement: `DELETE FROM feed_sync_item_map WHERE account_id = ?`, values: [id] },
+        { statement: `DELETE FROM feed_sync_outbox WHERE account_id = ?`, values: [id] },
+        { statement: `DELETE FROM feed_sync_accounts WHERE id = ?`, values: [id] },
+      ],
+      true,
+    )
+  }
+
+  async upsertFeedSyncItemMap(row: MobileFeedSyncItemMapRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO feed_sync_item_map (
+        account_id, remote_item_id, local_normalized_url, title, published_at, mapped_at
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
+      [row.account_id, row.remote_item_id, row.local_normalized_url, row.title, row.published_at, row.mapped_at],
+    )
+  }
+
+  async getFeedSyncItemMap(accountId: string, remoteItemId: string): Promise<MobileFeedSyncItemMapRow | null> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM feed_sync_item_map WHERE account_id = ? AND remote_item_id = ?`, [accountId, remoteItemId])
+    return (res.values?.[0] as MobileFeedSyncItemMapRow | undefined) ?? null
+  }
+
+  async listFeedSyncItemMaps(accountId?: string): Promise<MobileFeedSyncItemMapRow[]> {
+    const db = this.requireDb()
+    const res = accountId
+      ? await db.query(`SELECT * FROM feed_sync_item_map WHERE account_id = ?`, [accountId])
+      : await db.query(`SELECT * FROM feed_sync_item_map`)
+    return (res.values ?? []) as MobileFeedSyncItemMapRow[]
+  }
+
+  async upsertFeedSyncOutbox(row: MobileFeedSyncOutboxRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO feed_sync_outbox (id, account_id, remote_item_id, action, value, attempts, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.account_id, row.remote_item_id, row.action, row.value, row.attempts, row.created_at],
+    )
+  }
+
+  async listFeedSyncOutbox(accountId?: string): Promise<MobileFeedSyncOutboxRow[]> {
+    const db = this.requireDb()
+    const res = accountId
+      ? await db.query(`SELECT * FROM feed_sync_outbox WHERE account_id = ? ORDER BY created_at ASC`, [accountId])
+      : await db.query(`SELECT * FROM feed_sync_outbox ORDER BY created_at ASC`)
+    return (res.values ?? []) as MobileFeedSyncOutboxRow[]
+  }
+
+  async deleteFeedSyncOutbox(ids: string[]): Promise<void> {
+    await this.deleteInChunks('feed_sync_outbox', 'id', ids)
+  }
+
+  async upsertWebWatchSource(row: MobileWebWatchSourceRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO web_watch_sources (
+        id, name, page_url, item_selector, title_selector, link_selector, summary_selector, date_selector,
+        category, region, enabled, last_synced_at, last_success_at, last_error, consecutive_failures, item_count, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.name, row.page_url, row.item_selector, row.title_selector, row.link_selector, row.summary_selector, row.date_selector, row.category, row.region, row.enabled, row.last_synced_at, row.last_success_at, row.last_error, row.consecutive_failures, row.item_count, row.created_at, row.updated_at],
+    )
+  }
+
+  async listWebWatchSources(): Promise<MobileWebWatchSourceRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM web_watch_sources ORDER BY updated_at DESC`)
+    return (res.values ?? []) as MobileWebWatchSourceRow[]
+  }
+
+  async deleteWebWatchSource(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`DELETE FROM web_watch_sources WHERE id = ?`, [id])
+  }
+
+  async upsertSearchWatchFeed(row: MobileSearchWatchFeedRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO search_watch_feeds (
+        id, name, query, exclude_terms_json, provider, custom_template_url, language, freshness_days,
+        category, region, enabled, daily_quota_limit, daily_requests_used, quota_date,
+        last_synced_at, last_success_at, last_error, consecutive_failures, item_count, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.name, row.query, row.exclude_terms_json, row.provider, row.custom_template_url, row.language, row.freshness_days, row.category, row.region, row.enabled, row.daily_quota_limit, row.daily_requests_used, row.quota_date, row.last_synced_at, row.last_success_at, row.last_error, row.consecutive_failures, row.item_count, row.created_at, row.updated_at],
+    )
+  }
+
+  async listSearchWatchFeeds(): Promise<MobileSearchWatchFeedRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM search_watch_feeds ORDER BY updated_at DESC`)
+    return (res.values ?? []) as MobileSearchWatchFeedRow[]
+  }
+
+  async deleteSearchWatchFeed(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.run(`DELETE FROM search_watch_feeds WHERE id = ?`, [id])
+  }
+
+  async upsertCopilotSession(row: MobileCopilotSessionRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO copilot_sessions (id, title, scope_kind, scope_entity_id, scope_url, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.title, row.scope_kind, row.scope_entity_id, row.scope_url, row.created_at, row.updated_at],
+    )
+  }
+
+  async listCopilotSessions(): Promise<MobileCopilotSessionRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM copilot_sessions ORDER BY updated_at DESC`)
+    return (res.values ?? []) as MobileCopilotSessionRow[]
+  }
+
+  async deleteCopilotSession(id: string): Promise<void> {
+    const db = this.requireDb()
+    await db.executeSet(
+      [
+        { statement: `DELETE FROM copilot_messages WHERE session_id = ?`, values: [id] },
+        { statement: `DELETE FROM copilot_sessions WHERE id = ?`, values: [id] },
+      ],
+      true,
+    )
+  }
+
+  async upsertCopilotMessage(row: MobileCopilotMessageRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO copilot_messages (
+        id, session_id, role, mode, content, citations_json, provider_id, model, status,
+        token_budget, tokens_used, usage_estimated, error_code, error_message, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.session_id, row.role, row.mode, row.content, row.citations_json, row.provider_id, row.model, row.status, row.token_budget, row.tokens_used, row.usage_estimated, row.error_code, row.error_message, row.created_at],
+    )
+  }
+
+  async listCopilotMessages(sessionId: string): Promise<MobileCopilotMessageRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM copilot_messages WHERE session_id = ? ORDER BY created_at ASC`, [sessionId])
+    return (res.values ?? []) as MobileCopilotMessageRow[]
+  }
+
+  async abortRunningCopilotMessages(): Promise<number> {
+    const db = this.requireDb()
+    const res = await db.run(`UPDATE copilot_messages SET status = 'aborted' WHERE status = 'running'`)
+    return Number(res.changes?.changes ?? 0)
+  }
+
+  async upsertWeeklyReview(row: MobileWeeklyReviewRow): Promise<void> {
+    const db = this.requireDb()
+    await db.run(
+      `INSERT OR REPLACE INTO weekly_reviews (id, week_key, range_start, range_end, generated_at, topic_ids_json, payload_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.week_key, row.range_start, row.range_end, row.generated_at, row.topic_ids_json, row.payload_json],
+    )
+  }
+
+  async getWeeklyReview(weekKey: string): Promise<MobileWeeklyReviewRow | null> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM weekly_reviews WHERE week_key = ? ORDER BY generated_at DESC LIMIT 1`, [weekKey])
+    return (res.values?.[0] as MobileWeeklyReviewRow | undefined) ?? null
+  }
+
+  async listWeeklyReviews(): Promise<MobileWeeklyReviewRow[]> {
+    const db = this.requireDb()
+    const res = await db.query(`SELECT * FROM weekly_reviews ORDER BY generated_at DESC`)
+    return (res.values ?? []) as MobileWeeklyReviewRow[]
+  }
+
+  async getStorageStats(): Promise<MobileStorageStats> {
+    const db = this.requireDb()
+    const tables: Array<{ name: string; rows: number }> = []
+    for (const name of MOBILE_SCHEMA_ALL_TABLES) {
+      try {
+        const res = await db.query(`SELECT COUNT(*) AS c FROM ${name}`)
+        tables.push({ name, rows: Number(res.values?.[0]?.c ?? 0) })
+      } catch {
+        tables.push({ name, rows: 0 })
+      }
+    }
+    const totalRows = tables.reduce((sum, t) => sum + t.rows, 0)
+    return { driver: 'capacitor-sqlite', generatedAt: new Date().toISOString(), tables, totalRows }
+  }
+
+  async cleanupStorageByCategory(category: MobileStorageCleanupCategory): Promise<MobileStorageCleanupReport> {
+    const db = this.requireDb()
+    let deleted = 0
+    if (category === 'offline-articles') {
+      const res = await db.run(`DELETE FROM article_cache WHERE pinned_offline != 1`)
+      deleted = Number(res.changes?.changes ?? 0)
+    } else if (category === 'comment-cache') {
+      const res = await db.run(`DELETE FROM external_comment_cache`)
+      deleted = Number(res.changes?.changes ?? 0)
+    } else if (category === 'translation-cache') {
+      const res = await db.run(`DELETE FROM translation_cache`)
+      deleted = Number(res.changes?.changes ?? 0)
+    } else if (category === 'sync-runs') {
+      const res = await db.run(`DELETE FROM local_sync_runs`)
+      deleted = Number(res.changes?.changes ?? 0)
+    } else if (category === 'copilot-messages') {
+      const res = await db.run(`DELETE FROM copilot_messages`)
+      deleted = Number(res.changes?.changes ?? 0)
+    }
+    return { category, deleted }
+  }
+
+  async runIntegrityCheck(): Promise<MobileIntegrityReport> {
+    const db = this.requireDb()
+    let integrity = 'unknown'
+    try {
+      const res = await db.query(`PRAGMA integrity_check`)
+      integrity = String(res.values?.[0]?.integrity_check ?? 'unknown')
+    } catch (error) {
+      integrity = error instanceof Error ? error.message : 'integrity_check failed'
+    }
+    return {
+      ok: integrity === 'ok',
+      driver: 'capacitor-sqlite',
+      honestStatus: 'checked',
+      integrity,
+      generatedAt: new Date().toISOString(),
+      vacuumed: false,
+    }
+  }
+
+  async vacuum(): Promise<MobileIntegrityReport> {
+    const db = this.requireDb()
+    await db.execute('VACUUM;')
+    const report = await this.runIntegrityCheck()
+    return { ...report, vacuumed: true }
   }
 }

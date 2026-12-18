@@ -2,7 +2,7 @@ import type { PaperThemeId } from '@/styles/palette'
 import type { UiLocale } from '@/i18n'
 import type { LocalSyncEntityKind } from '@/contracts/r21'
 
-export const MOBILE_SCHEMA_VERSION = 2
+export const MOBILE_SCHEMA_VERSION = 3
 
 export type MobileTimeBasis = 'published' | 'source_updated' | 'unknown'
 export type MobileNetworkTier = 'cn-direct' | 'global'
@@ -63,6 +63,27 @@ export interface MobileSettings {
   webdavRemotePath: string
   webdavAllowLanSelfHosted: boolean
   webdavPassphraseProtected: boolean
+  // Stage A3 additions (non-secret preferences only; all optional with defaults)
+  byokEnabled: boolean
+  byokProviders: MobileByokProviderConfig[]
+  byokActiveProviderId: string
+  byokCopilotTokenBudget: number
+  byokCommentTokenBudget: number
+  hideUnverifiedRumorsInFeed: boolean
+  readerFontFamily: 'serif' | 'sans'
+  readerLineHeight: number
+  webdavAutoSync: boolean
+  webdavAutoSyncWifiOnly: boolean
+  searchHistory: string[]
+}
+
+/** Non-secret BYOK provider metadata. API keys live only in Android Keystore (`byok-api-key:<id>`). */
+export interface MobileByokProviderConfig {
+  id: string
+  kind: 'openai-compatible' | 'anthropic' | 'ollama'
+  label: string
+  baseUrl: string
+  model: string
 }
 
 export const DEFAULT_MOBILE_SETTINGS: MobileSettings = {
@@ -89,6 +110,17 @@ export const DEFAULT_MOBILE_SETTINGS: MobileSettings = {
   webdavRemotePath: '/glassnews-sync',
   webdavAllowLanSelfHosted: false,
   webdavPassphraseProtected: false,
+  byokEnabled: false,
+  byokProviders: [],
+  byokActiveProviderId: '',
+  byokCopilotTokenBudget: 6000,
+  byokCommentTokenBudget: 4000,
+  hideUnverifiedRumorsInFeed: false,
+  readerFontFamily: 'serif',
+  readerLineHeight: 1.7,
+  webdavAutoSync: false,
+  webdavAutoSyncWifiOnly: true,
+  searchHistory: [],
 }
 
 export interface MobileSourceRow {
@@ -346,9 +378,27 @@ export const MOBILE_SCHEMA_V2_TABLES = [
   'local_sync_runs',
 ] as const
 
+/** Schema v3 incremental tables (13 physical tables across 12 feature areas). */
+export const MOBILE_SCHEMA_V3_TABLES = [
+  'report_revisions',
+  'source_rank_history',
+  'topic_rumor_state',
+  'topic_dossiers',
+  'dossier_items',
+  'feed_sync_accounts',
+  'feed_sync_item_map',
+  'feed_sync_outbox',
+  'web_watch_sources',
+  'search_watch_feeds',
+  'copilot_sessions',
+  'copilot_messages',
+  'weekly_reviews',
+] as const
+
 export const MOBILE_SCHEMA_ALL_TABLES = [
   ...MOBILE_SCHEMA_TABLES,
   ...MOBILE_SCHEMA_V2_TABLES,
+  ...MOBILE_SCHEMA_V3_TABLES,
 ] as const
 
 export const MOBILE_SOURCE_V2_COLUMNS: ReadonlyArray<{ name: string; ddl: string }> = [
@@ -580,4 +630,417 @@ export const MOBILE_SCHEMA_V2_STATEMENTS: readonly string[] = [
     error_message TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS idx_mobile_local_sync_runs_started_at ON local_sync_runs(started_at)`,
+]
+
+/* ------------------------------------------------------------------ */
+/* Stage A3 Schema v3 Tables (12 feature areas / 13 tables)            */
+/* ------------------------------------------------------------------ */
+
+export type MobileRumorStateValue = 'none' | 'unverified' | 'confirmed' | 'debunked' | 'disputed' | 'market_signal'
+export type MobileDossierStatus = 'inbox' | 'researching' | 'drafting' | 'published'
+export type MobileDossierPlatform = 'wechat' | 'bilibili' | 'xiaohongshu' | 'research'
+export type MobileDossierItemKind = 'topic' | 'saved' | 'highlight' | 'note'
+export type MobileFeedSyncProvider = 'freshrss' | 'miniflux'
+export type MobileFeedSyncOutboxAction = 'read' | 'star'
+export type MobileCopilotRole = 'user' | 'assistant' | 'system'
+export type MobileCopilotMode = 'local_evidence' | 'byok_grounded'
+export type MobileCopilotMessageStatus = 'running' | 'completed' | 'failed' | 'aborted'
+
+export interface MobileReportRevisionRow {
+  id: number
+  topic_id: string
+  source_id: string
+  label: string
+  url: string
+  title: string
+  excerpt: string
+  observed_at: string
+  published_at: string | null
+  time_basis: MobileTimeBasis
+  content_hash: string
+  created_at: string
+}
+
+export interface MobileSourceRankHistoryRow {
+  id: number
+  topic_id: string
+  source_id: string
+  platform: string
+  rank: number | null
+  rank_delta: number
+  captured_at: string
+}
+
+export interface MobileTopicRumorStateRow {
+  topic_id: string
+  auto_state: MobileRumorStateValue
+  effective_state: MobileRumorStateValue
+  user_override_state: MobileRumorStateValue | null
+  user_override_note: string
+  user_override_at: string | null
+  rumor_domain: string
+  before_source_id: string | null
+  before_snippet: string | null
+  after_source_id: string | null
+  after_snippet: string | null
+  transitioned_at: string | null
+  updated_at: string
+}
+
+export interface MobileDossierRow {
+  id: string
+  title: string
+  angle: string
+  status: MobileDossierStatus
+  target_platform: MobileDossierPlatform
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileDossierItemRow {
+  id: string
+  dossier_id: string
+  item_kind: MobileDossierItemKind
+  entity_id: string
+  url: string | null
+  title: string
+  excerpt: string
+  user_note: string
+  sort_order: number
+  added_at: string
+}
+
+export interface MobileFeedSyncAccountRow {
+  id: string
+  provider: MobileFeedSyncProvider
+  name: string
+  base_url: string
+  username: string
+  enabled: number
+  allow_lan_self_hosted: number
+  has_secret_configured: number
+  last_synced_at: string | null
+  last_success_at: string | null
+  last_error: string | null
+  consecutive_failures: number
+  item_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileFeedSyncItemMapRow {
+  account_id: string
+  remote_item_id: string
+  local_normalized_url: string
+  title: string
+  published_at: string | null
+  mapped_at: string
+}
+
+export interface MobileFeedSyncOutboxRow {
+  id: string
+  account_id: string
+  remote_item_id: string
+  action: MobileFeedSyncOutboxAction
+  value: number
+  attempts: number
+  created_at: string
+}
+
+export interface MobileWebWatchSourceRow {
+  id: string
+  name: string
+  page_url: string
+  item_selector: string
+  title_selector: string
+  link_selector: string
+  summary_selector: string
+  date_selector: string
+  category: string
+  region: string
+  enabled: number
+  last_synced_at: string | null
+  last_success_at: string | null
+  last_error: string | null
+  consecutive_failures: number
+  item_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileSearchWatchFeedRow {
+  id: string
+  name: string
+  query: string
+  exclude_terms_json: string
+  provider: string
+  custom_template_url: string
+  language: string
+  freshness_days: number
+  category: string
+  region: string
+  enabled: number
+  daily_quota_limit: number
+  daily_requests_used: number
+  quota_date: string
+  last_synced_at: string | null
+  last_success_at: string | null
+  last_error: string | null
+  consecutive_failures: number
+  item_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileCopilotSessionRow {
+  id: string
+  title: string
+  scope_kind: string
+  scope_entity_id: string | null
+  scope_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface MobileCopilotMessageRow {
+  id: string
+  session_id: string
+  role: MobileCopilotRole
+  mode: MobileCopilotMode
+  content: string
+  citations_json: string
+  provider_id: string | null
+  model: string | null
+  status: MobileCopilotMessageStatus
+  token_budget: number
+  tokens_used: number
+  usage_estimated: number
+  error_code: string | null
+  error_message: string | null
+  created_at: string
+}
+
+export interface MobileWeeklyReviewRow {
+  id: string
+  week_key: string
+  range_start: string
+  range_end: string
+  generated_at: string
+  topic_ids_json: string
+  payload_json: string
+}
+
+export interface MobileStorageTableStat {
+  name: string
+  rows: number
+}
+
+export interface MobileStorageStats {
+  driver: 'capacitor-sqlite' | 'indexeddb' | 'memory'
+  generatedAt: string
+  tables: MobileStorageTableStat[]
+  totalRows: number
+}
+
+export type MobileStorageCleanupCategory =
+  | 'offline-articles'
+  | 'comment-cache'
+  | 'translation-cache'
+  | 'sync-runs'
+  | 'copilot-messages'
+
+export interface MobileStorageCleanupReport {
+  category: MobileStorageCleanupCategory
+  deleted: number
+}
+
+export interface MobileIntegrityReport {
+  ok: boolean
+  driver: 'capacitor-sqlite' | 'indexeddb' | 'memory'
+  honestStatus: 'checked' | 'unsupported'
+  integrity: string
+  generatedAt: string
+  vacuumed: boolean
+}
+
+export const MOBILE_SCHEMA_V3_STATEMENTS: readonly string[] = [
+  `CREATE TABLE IF NOT EXISTS report_revisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    excerpt TEXT NOT NULL DEFAULT '',
+    observed_at TEXT NOT NULL,
+    published_at TEXT,
+    time_basis TEXT NOT NULL DEFAULT 'unknown',
+    content_hash TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_report_revisions_topic ON report_revisions(topic_id)`,
+  `CREATE TABLE IF NOT EXISTS source_rank_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT '',
+    rank INTEGER,
+    rank_delta INTEGER NOT NULL DEFAULT 0,
+    captured_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_source_rank_history_topic ON source_rank_history(topic_id)`,
+  `CREATE TABLE IF NOT EXISTS topic_rumor_state (
+    topic_id TEXT PRIMARY KEY,
+    auto_state TEXT NOT NULL DEFAULT 'none',
+    effective_state TEXT NOT NULL DEFAULT 'none',
+    user_override_state TEXT,
+    user_override_note TEXT NOT NULL DEFAULT '',
+    user_override_at TEXT,
+    rumor_domain TEXT NOT NULL DEFAULT 'general',
+    before_source_id TEXT,
+    before_snippet TEXT,
+    after_source_id TEXT,
+    after_snippet TEXT,
+    transitioned_at TEXT,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS topic_dossiers (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    angle TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'inbox',
+    target_platform TEXT NOT NULL DEFAULT 'wechat',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS dossier_items (
+    id TEXT PRIMARY KEY,
+    dossier_id TEXT NOT NULL,
+    item_kind TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    url TEXT,
+    title TEXT NOT NULL DEFAULT '',
+    excerpt TEXT NOT NULL DEFAULT '',
+    user_note TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    added_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_dossier_items_dossier ON dossier_items(dossier_id)`,
+  `CREATE TABLE IF NOT EXISTS feed_sync_accounts (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL DEFAULT 'freshrss',
+    name TEXT NOT NULL DEFAULT '',
+    base_url TEXT NOT NULL DEFAULT '',
+    username TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    allow_lan_self_hosted INTEGER NOT NULL DEFAULT 0,
+    has_secret_configured INTEGER NOT NULL DEFAULT 0,
+    last_synced_at TEXT,
+    last_success_at TEXT,
+    last_error TEXT,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    item_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS feed_sync_item_map (
+    account_id TEXT NOT NULL,
+    remote_item_id TEXT NOT NULL,
+    local_normalized_url TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    published_at TEXT,
+    mapped_at TEXT NOT NULL,
+    PRIMARY KEY(account_id, remote_item_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_feed_sync_item_map_url ON feed_sync_item_map(local_normalized_url)`,
+  `CREATE TABLE IF NOT EXISTS feed_sync_outbox (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    remote_item_id TEXT NOT NULL,
+    action TEXT NOT NULL DEFAULT 'read',
+    value INTEGER NOT NULL DEFAULT 1,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_feed_sync_outbox_account ON feed_sync_outbox(account_id)`,
+  `CREATE TABLE IF NOT EXISTS web_watch_sources (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    page_url TEXT NOT NULL,
+    item_selector TEXT NOT NULL DEFAULT '',
+    title_selector TEXT NOT NULL DEFAULT '',
+    link_selector TEXT NOT NULL DEFAULT '',
+    summary_selector TEXT NOT NULL DEFAULT '',
+    date_selector TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'hot',
+    region TEXT NOT NULL DEFAULT 'cn',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    last_synced_at TEXT,
+    last_success_at TEXT,
+    last_error TEXT,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    item_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS search_watch_feeds (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    query TEXT NOT NULL,
+    exclude_terms_json TEXT NOT NULL DEFAULT '[]',
+    provider TEXT NOT NULL DEFAULT 'bing-news-rss',
+    custom_template_url TEXT NOT NULL DEFAULT '',
+    language TEXT NOT NULL DEFAULT 'zh-CN',
+    freshness_days INTEGER NOT NULL DEFAULT 7,
+    category TEXT NOT NULL DEFAULT 'hot',
+    region TEXT NOT NULL DEFAULT 'cn',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    daily_quota_limit INTEGER NOT NULL DEFAULT 20,
+    daily_requests_used INTEGER NOT NULL DEFAULT 0,
+    quota_date TEXT NOT NULL DEFAULT '',
+    last_synced_at TEXT,
+    last_success_at TEXT,
+    last_error TEXT,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    item_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS copilot_sessions (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL DEFAULT '',
+    scope_kind TEXT NOT NULL DEFAULT 'query',
+    scope_entity_id TEXT,
+    scope_url TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS copilot_messages (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'assistant',
+    mode TEXT NOT NULL DEFAULT 'local_evidence',
+    content TEXT NOT NULL DEFAULT '',
+    citations_json TEXT NOT NULL DEFAULT '[]',
+    provider_id TEXT,
+    model TEXT,
+    status TEXT NOT NULL DEFAULT 'completed',
+    token_budget INTEGER NOT NULL DEFAULT 0,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
+    usage_estimated INTEGER NOT NULL DEFAULT 0,
+    error_code TEXT,
+    error_message TEXT,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_copilot_messages_session ON copilot_messages(session_id)`,
+  `CREATE TABLE IF NOT EXISTS weekly_reviews (
+    id TEXT PRIMARY KEY,
+    week_key TEXT NOT NULL,
+    range_start TEXT NOT NULL,
+    range_end TEXT NOT NULL,
+    generated_at TEXT NOT NULL,
+    topic_ids_json TEXT NOT NULL DEFAULT '[]',
+    payload_json TEXT NOT NULL DEFAULT '{}'
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_mobile_weekly_reviews_week ON weekly_reviews(week_key)`,
 ]

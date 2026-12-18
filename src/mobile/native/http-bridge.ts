@@ -2,6 +2,7 @@ import { Capacitor, CapacitorHttp, type HttpOptions, type HttpResponse } from '@
 import { assertSafePublicUrl, type FetchLike } from '@/core/http-fetch'
 import { assertSafeSelfHostedUrl, isLoopbackHost } from '@/core/url-safety'
 import type { WebdavFetchImpl } from '@/core/webdav-client-pure'
+import type { FeedSyncFetchImpl, FeedSyncHttpResponse } from '@/core/feed-sync-protocols-pure'
 
 declare global {
   interface Window {
@@ -434,6 +435,113 @@ export function createMobileWebdavFetchImpl(options: SelfHostedMobileFetchOption
       status: res.status,
       text: await res.text(),
       etag: res.headers.get('etag'),
+    }
+  }
+}
+
+export interface StrictHttpsFetchOptions {
+  /** Explicitly allow https:// RFC1918 LAN self-hosted endpoints (default false). */
+  allowLanSelfHosted?: boolean
+  isNative?: boolean
+  nativeRequest?: CapacitorHttpRequester
+  webFetch?: FetchLike
+  maxBytes?: number
+  timeoutMs?: number
+}
+
+const BYOK_MAX_BYTES = 4 * 1024 * 1024
+const BYOK_TIMEOUT_MS = 45_000
+const FEED_SYNC_MAX_BYTES = 4 * 1024 * 1024
+const FEED_SYNC_TIMEOUT_MS = 15_000
+
+/**
+ * Strict HTTPS-only SelfHosted FetchLike for BYOK / Ollama / FreshRSS / Miniflux (Stage A3 D5):
+ * - Validates every URL with `assertSafeSelfHostedUrl({ allowLan })` (https-only, rejects loopback,
+ *   cloud metadata and IPv6 literals; RFC1918 LAN only when `allowLanSelfHosted`).
+ * - `disableRedirects: true` / `redirect: 'error'`; hard-throws on ANY HTTP 3xx so credentials never leak.
+ * - BYOK uses a 45s ceiling; feed-sync uses 15s.
+ */
+function createStrictHttpsFetch(options: StrictHttpsFetchOptions = {}): FetchLike {
+  const allowLan = options.allowLanSelfHosted === true
+  const maxBytes = Math.min(options.maxBytes ?? BYOK_MAX_BYTES, BYOK_MAX_BYTES)
+  const timeoutMs = Math.min(options.timeoutMs ?? BYOK_TIMEOUT_MS, BYOK_TIMEOUT_MS)
+  const native = options.isNative ?? Capacitor.isNativePlatform()
+  const requester: CapacitorHttpRequester = options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
+  const webFetch: FetchLike = options.webFetch ?? ((input, init) => globalThis.fetch(input, init))
+
+  return async (input, init) => {
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    const safeUrl = assertSafeSelfHostedUrl(rawUrl, { allowLan })
+    if (isLoopbackHost(safeUrl.hostname)) {
+      throw new Error('Mobile BYOK / feed-sync rejects loopback addresses; use a public or opted-in LAN https:// endpoint')
+    }
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const headers = normalizeHeaders(init?.headers)
+    const body = typeof init?.body === 'string' ? init.body : undefined
+
+    if (native) {
+      if (init?.signal?.aborted) throw new Error('Request aborted')
+      const httpOpts: HttpOptions = {
+        url: safeUrl.toString(),
+        method,
+        headers,
+        ...(body !== undefined ? { data: body } : {}),
+        connectTimeout: timeoutMs,
+        readTimeout: timeoutMs,
+        disableRedirects: true,
+        responseType: 'text',
+      }
+      const res = await runWithTimeout(requester(httpOpts), timeoutMs, init?.signal ?? undefined)
+      if (res.status >= 300 && res.status < 400) {
+        throw new Error(`Request rejected HTTP ${res.status} redirect to protect credentials`)
+      }
+      return buildResponseFromCapacitor(res, safeUrl.toString(), maxBytes)
+    }
+
+    const res = await runWithTimeout(
+      webFetch(safeUrl.toString(), {
+        method,
+        headers,
+        ...(body !== undefined ? { body } : {}),
+        redirect: 'error',
+        signal: init?.signal,
+      }),
+      timeoutMs,
+      init?.signal ?? undefined,
+    )
+    if (res.status >= 300 && res.status < 400) {
+      throw new Error(`Request rejected HTTP ${res.status} redirect to protect credentials`)
+    }
+    return res
+  }
+}
+
+/** BYOK / Ollama FetchLike for structured provider calls (45s ceiling, https-only, zero redirects). */
+export function createMobileByokFetch(options: StrictHttpsFetchOptions = {}): FetchLike {
+  return createStrictHttpsFetch({ ...options, timeoutMs: Math.min(options.timeoutMs ?? BYOK_TIMEOUT_MS, BYOK_TIMEOUT_MS) })
+}
+
+/** FreshRSS / Miniflux FetchLike adapter for `FeedSyncFetchImpl` (15s ceiling, https-only, zero redirects). */
+export function createMobileFeedSyncFetchImpl(options: StrictHttpsFetchOptions = {}): FeedSyncFetchImpl {
+  const fetchImpl = createStrictHttpsFetch({
+    ...options,
+    maxBytes: Math.min(options.maxBytes ?? FEED_SYNC_MAX_BYTES, FEED_SYNC_MAX_BYTES),
+    timeoutMs: Math.min(options.timeoutMs ?? FEED_SYNC_TIMEOUT_MS, FEED_SYNC_TIMEOUT_MS),
+  })
+  return async (url, init): Promise<FeedSyncHttpResponse> => {
+    const res = await fetchImpl(url, {
+      method: init.method,
+      headers: init.headers,
+      ...(init.body !== undefined ? { body: init.body } : {}),
+      redirect: 'error',
+      signal: init.signal,
+    })
+    const text = await res.text()
+    return {
+      ok: res.ok,
+      status: res.status,
+      text,
+      headers: { get: (name: string) => res.headers.get(name) },
     }
   }
 }

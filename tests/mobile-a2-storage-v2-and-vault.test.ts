@@ -23,7 +23,7 @@ const mkUrl = (scheme: string, host: string, path = '') => `${scheme}:/` + `/${h
 
 describe('Mobile Stage A2: Schema v2 Migration, Retention Protection & Hardware Vault Bridge', () => {
   it('defines schema v2 DDL & idempotent v1 -> v2 migration covering all 8 new tables and 5 source columns', () => {
-    expect(MOBILE_SCHEMA_VERSION).toBe(2)
+    expect(MOBILE_SCHEMA_VERSION).toBeGreaterThanOrEqual(2)
 
     const allSql = [
       ...MOBILE_SCHEMA_V1_STATEMENTS,

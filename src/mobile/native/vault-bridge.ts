@@ -9,7 +9,7 @@ export interface GlassNewsVaultPluginInterface {
 
 const GlassNewsVault = registerPlugin<GlassNewsVaultPluginInterface>('GlassNewsVault')
 
-const ALLOWED_VAULT_KEY_PATTERN = /^(?:webdav-sync-secret|sync-passphrase):[A-Za-z0-9._-]{1,80}$/
+const ALLOWED_VAULT_KEY_PATTERN = /^(?:webdav-sync-secret|sync-passphrase|byok-api-key|feed-sync-secret):[A-Za-z0-9._-]{1,80}$/
 
 export type MobileVaultBackend = 'android-keystore' | 'memory-fallback'
 
@@ -120,3 +120,17 @@ export function createMobileVault(options: CreateMobileVaultOptions = {}): Mobil
 
 export const WEBDAV_PASSWORD_VAULT_KEY = 'webdav-sync-secret:default'
 export const SYNC_PASSPHRASE_VAULT_KEY = 'sync-passphrase:default'
+
+function sanitizeVaultKeySegment(raw: string): string {
+  return String(raw ?? '').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80) || 'default'
+}
+
+/** BYOK provider API key vault key (`byok-api-key:<providerId>`). */
+export function byokApiKeyVaultKey(providerId: string): string {
+  return `byok-api-key:${sanitizeVaultKeySegment(providerId)}`
+}
+
+/** FreshRSS / Miniflux account secret vault key (`feed-sync-secret:<accountId>`). */
+export function feedSyncSecretVaultKey(accountId: string): string {
+  return `feed-sync-secret:${sanitizeVaultKeySegment(accountId)}`
+}

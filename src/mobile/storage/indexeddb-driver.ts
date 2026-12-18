@@ -24,12 +24,29 @@ import {
   type MobileTopicSourceRow,
   type MobileTopicTrackingRow,
   type MobileTranslationCacheRow,
+  type MobileReportRevisionRow,
+  type MobileSourceRankHistoryRow,
+  type MobileTopicRumorStateRow,
+  type MobileDossierRow,
+  type MobileDossierItemRow,
+  type MobileFeedSyncAccountRow,
+  type MobileFeedSyncItemMapRow,
+  type MobileFeedSyncOutboxRow,
+  type MobileWebWatchSourceRow,
+  type MobileSearchWatchFeedRow,
+  type MobileCopilotSessionRow,
+  type MobileCopilotMessageRow,
+  type MobileWeeklyReviewRow,
+  type MobileStorageStats,
+  type MobileStorageCleanupCategory,
+  type MobileStorageCleanupReport,
+  type MobileIntegrityReport,
 } from './schema'
 
 const IDB_NAME = 'glassnews_mobile_v1'
-const IDB_VERSION = 2
+const IDB_VERSION = 3
 
-const STORE_CONFIGS: Array<{ name: string; keyPath: string | string[] }> = [
+const STORE_CONFIGS: Array<{ name: string; keyPath: string | string[]; autoIncrement?: boolean }> = [
   { name: 'mobile_schema_meta', keyPath: 'key' },
   { name: 'sources', keyPath: 'id' },
   { name: 'topics', keyPath: 'id' },
@@ -52,6 +69,20 @@ const STORE_CONFIGS: Array<{ name: string; keyPath: string | string[] }> = [
   { name: 'external_comment_cache', keyPath: 'cache_key' },
   { name: 'sync_passthrough_entities', keyPath: ['entity_kind', 'entity_id'] },
   { name: 'local_sync_runs', keyPath: 'id' },
+  // Stage A3 Schema v3 object stores
+  { name: 'report_revisions', keyPath: 'id', autoIncrement: true },
+  { name: 'source_rank_history', keyPath: 'id', autoIncrement: true },
+  { name: 'topic_rumor_state', keyPath: 'topic_id' },
+  { name: 'topic_dossiers', keyPath: 'id' },
+  { name: 'dossier_items', keyPath: 'id' },
+  { name: 'feed_sync_accounts', keyPath: 'id' },
+  { name: 'feed_sync_item_map', keyPath: ['account_id', 'remote_item_id'] },
+  { name: 'feed_sync_outbox', keyPath: 'id' },
+  { name: 'web_watch_sources', keyPath: 'id' },
+  { name: 'search_watch_feeds', keyPath: 'id' },
+  { name: 'copilot_sessions', keyPath: 'id' },
+  { name: 'copilot_messages', keyPath: 'id' },
+  { name: 'weekly_reviews', keyPath: 'id' },
 ]
 
 function generateDeviceId(): string {
@@ -68,7 +99,7 @@ function openIdb(name: string, version: number): Promise<IDBDatabase> {
       const db = req.result
       for (const cfg of STORE_CONFIGS) {
         if (!db.objectStoreNames.contains(cfg.name)) {
-          db.createObjectStore(cfg.name, { keyPath: cfg.keyPath })
+          db.createObjectStore(cfg.name, cfg.autoIncrement ? { keyPath: cfg.keyPath, autoIncrement: true } : { keyPath: cfg.keyPath })
         }
       }
     }
@@ -132,6 +163,12 @@ export class IndexedDbMobileRepository implements MobileRepository {
       await this.deleteKeys('mobile_sync_tombstones', deleteKeys)
     }
     await this.putOne('mobile_schema_meta', { key: 'schema_version', value: String(MOBILE_SCHEMA_VERSION) })
+    // Self-heal residual 'running' copilot messages after an unclean shutdown
+    const copilotRows = await this.getAll<MobileCopilotMessageRow>('copilot_messages')
+    const runningRows = copilotRows.filter((m) => m.status === 'running')
+    if (runningRows.length > 0) {
+      await this.putMany('copilot_messages', runningRows.map((m) => ({ ...m, status: 'aborted' as const })))
+    }
   }
 
   private async getAll<T>(storeName: string): Promise<T[]> {
@@ -528,5 +565,273 @@ export class IndexedDbMobileRepository implements MobileRepository {
     const id = generateDeviceId()
     await this.setKv('device_id', id)
     return id
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Stage A3 Schema v3                                               */
+  /* ---------------------------------------------------------------- */
+
+  private async addAuto(storeName: string, value: Record<string, unknown>): Promise<number> {
+    const db = this.requireDb()
+    const tx = db.transaction(storeName, 'readwrite')
+    const req = tx.objectStore(storeName).add(value)
+    const key = await idbRequest(req)
+    await idbTxComplete(tx)
+    return Number(key)
+  }
+
+  async insertReportRevision(row: Omit<MobileReportRevisionRow, 'id'>): Promise<number> {
+    return this.addAuto('report_revisions', { ...row })
+  }
+
+  async listReportRevisions(topicId?: string): Promise<MobileReportRevisionRow[]> {
+    let items = await this.getAll<MobileReportRevisionRow>('report_revisions')
+    if (topicId) items = items.filter((r) => r.topic_id === topicId)
+    return items.sort((a, b) => a.id - b.id)
+  }
+
+  async upsertSourceRankHistory(row: Omit<MobileSourceRankHistoryRow, 'id'>): Promise<void> {
+    await this.addAuto('source_rank_history', { ...row })
+  }
+
+  async listSourceRankHistory(topicId?: string): Promise<MobileSourceRankHistoryRow[]> {
+    let items = await this.getAll<MobileSourceRankHistoryRow>('source_rank_history')
+    if (topicId) items = items.filter((r) => r.topic_id === topicId)
+    return items.sort((a, b) => a.id - b.id)
+  }
+
+  async upsertTopicRumorState(row: MobileTopicRumorStateRow): Promise<void> {
+    await this.putOne('topic_rumor_state', row)
+  }
+
+  async getTopicRumorState(topicId: string): Promise<MobileTopicRumorStateRow | null> {
+    return this.getOne<MobileTopicRumorStateRow>('topic_rumor_state', topicId)
+  }
+
+  async listTopicRumorStates(): Promise<MobileTopicRumorStateRow[]> {
+    return this.getAll<MobileTopicRumorStateRow>('topic_rumor_state')
+  }
+
+  async upsertTopicDossier(row: MobileDossierRow): Promise<void> {
+    await this.putOne('topic_dossiers', row)
+  }
+
+  async getTopicDossier(id: string): Promise<MobileDossierRow | null> {
+    return this.getOne<MobileDossierRow>('topic_dossiers', id)
+  }
+
+  async listTopicDossiers(): Promise<MobileDossierRow[]> {
+    const items = await this.getAll<MobileDossierRow>('topic_dossiers')
+    return items.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  }
+
+  async deleteTopicDossier(id: string): Promise<void> {
+    await this.deleteKeys('topic_dossiers', [id])
+    const items = await this.getAll<MobileDossierItemRow>('dossier_items')
+    await this.deleteKeys('dossier_items', items.filter((i) => i.dossier_id === id).map((i) => i.id))
+  }
+
+  async upsertDossierItem(row: MobileDossierItemRow): Promise<void> {
+    await this.putOne('dossier_items', row)
+  }
+
+  async deleteDossierItem(id: string): Promise<void> {
+    await this.deleteKeys('dossier_items', [id])
+  }
+
+  async listDossierItems(dossierId?: string): Promise<MobileDossierItemRow[]> {
+    let items = await this.getAll<MobileDossierItemRow>('dossier_items')
+    if (dossierId) items = items.filter((i) => i.dossier_id === dossierId)
+    return items.sort((a, b) => a.sort_order - b.sort_order || a.added_at.localeCompare(b.added_at))
+  }
+
+  async upsertFeedSyncAccount(row: MobileFeedSyncAccountRow): Promise<void> {
+    await this.putOne('feed_sync_accounts', row)
+  }
+
+  async listFeedSyncAccounts(): Promise<MobileFeedSyncAccountRow[]> {
+    const items = await this.getAll<MobileFeedSyncAccountRow>('feed_sync_accounts')
+    return items.sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+
+  async deleteFeedSyncAccount(id: string): Promise<void> {
+    await this.deleteKeys('feed_sync_accounts', [id])
+    const maps = await this.getAll<MobileFeedSyncItemMapRow>('feed_sync_item_map')
+    await this.deleteKeys('feed_sync_item_map', maps.filter((m) => m.account_id === id).map((m) => [m.account_id, m.remote_item_id] as IDBValidKey))
+    const outbox = await this.getAll<MobileFeedSyncOutboxRow>('feed_sync_outbox')
+    await this.deleteKeys('feed_sync_outbox', outbox.filter((o) => o.account_id === id).map((o) => o.id))
+  }
+
+  async upsertFeedSyncItemMap(row: MobileFeedSyncItemMapRow): Promise<void> {
+    await this.putOne('feed_sync_item_map', row)
+  }
+
+  async getFeedSyncItemMap(accountId: string, remoteItemId: string): Promise<MobileFeedSyncItemMapRow | null> {
+    return this.getOne<MobileFeedSyncItemMapRow>('feed_sync_item_map', [accountId, remoteItemId])
+  }
+
+  async listFeedSyncItemMaps(accountId?: string): Promise<MobileFeedSyncItemMapRow[]> {
+    let items = await this.getAll<MobileFeedSyncItemMapRow>('feed_sync_item_map')
+    if (accountId) items = items.filter((m) => m.account_id === accountId)
+    return items
+  }
+
+  async upsertFeedSyncOutbox(row: MobileFeedSyncOutboxRow): Promise<void> {
+    await this.putOne('feed_sync_outbox', row)
+  }
+
+  async listFeedSyncOutbox(accountId?: string): Promise<MobileFeedSyncOutboxRow[]> {
+    let items = await this.getAll<MobileFeedSyncOutboxRow>('feed_sync_outbox')
+    if (accountId) items = items.filter((o) => o.account_id === accountId)
+    return items.sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+
+  async deleteFeedSyncOutbox(ids: string[]): Promise<void> {
+    await this.deleteKeys('feed_sync_outbox', ids)
+  }
+
+  async upsertWebWatchSource(row: MobileWebWatchSourceRow): Promise<void> {
+    await this.putOne('web_watch_sources', row)
+  }
+
+  async listWebWatchSources(): Promise<MobileWebWatchSourceRow[]> {
+    const items = await this.getAll<MobileWebWatchSourceRow>('web_watch_sources')
+    return items.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  }
+
+  async deleteWebWatchSource(id: string): Promise<void> {
+    await this.deleteKeys('web_watch_sources', [id])
+  }
+
+  async upsertSearchWatchFeed(row: MobileSearchWatchFeedRow): Promise<void> {
+    await this.putOne('search_watch_feeds', row)
+  }
+
+  async listSearchWatchFeeds(): Promise<MobileSearchWatchFeedRow[]> {
+    const items = await this.getAll<MobileSearchWatchFeedRow>('search_watch_feeds')
+    return items.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  }
+
+  async deleteSearchWatchFeed(id: string): Promise<void> {
+    await this.deleteKeys('search_watch_feeds', [id])
+  }
+
+  async upsertCopilotSession(row: MobileCopilotSessionRow): Promise<void> {
+    await this.putOne('copilot_sessions', row)
+  }
+
+  async listCopilotSessions(): Promise<MobileCopilotSessionRow[]> {
+    const items = await this.getAll<MobileCopilotSessionRow>('copilot_sessions')
+    return items.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  }
+
+  async deleteCopilotSession(id: string): Promise<void> {
+    await this.deleteKeys('copilot_sessions', [id])
+    const msgs = await this.getAll<MobileCopilotMessageRow>('copilot_messages')
+    await this.deleteKeys('copilot_messages', msgs.filter((m) => m.session_id === id).map((m) => m.id))
+  }
+
+  async upsertCopilotMessage(row: MobileCopilotMessageRow): Promise<void> {
+    await this.putOne('copilot_messages', row)
+  }
+
+  async listCopilotMessages(sessionId: string): Promise<MobileCopilotMessageRow[]> {
+    const items = await this.getAll<MobileCopilotMessageRow>('copilot_messages')
+    return items.filter((m) => m.session_id === sessionId).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+
+  async abortRunningCopilotMessages(): Promise<number> {
+    const items = await this.getAll<MobileCopilotMessageRow>('copilot_messages')
+    const running = items.filter((m) => m.status === 'running')
+    if (running.length > 0) {
+      await this.putMany('copilot_messages', running.map((m) => ({ ...m, status: 'aborted' as const })))
+    }
+    return running.length
+  }
+
+  async upsertWeeklyReview(row: MobileWeeklyReviewRow): Promise<void> {
+    await this.putOne('weekly_reviews', row)
+  }
+
+  async getWeeklyReview(weekKey: string): Promise<MobileWeeklyReviewRow | null> {
+    const items = await this.getAll<MobileWeeklyReviewRow>('weekly_reviews')
+    const match = items.filter((r) => r.week_key === weekKey).sort((a, b) => b.generated_at.localeCompare(a.generated_at))
+    return match[0] ?? null
+  }
+
+  async listWeeklyReviews(): Promise<MobileWeeklyReviewRow[]> {
+    const items = await this.getAll<MobileWeeklyReviewRow>('weekly_reviews')
+    return items.sort((a, b) => b.generated_at.localeCompare(a.generated_at))
+  }
+
+  async getStorageStats(): Promise<MobileStorageStats> {
+    const tableNames = ['sources', 'topics', 'article_cache', 'bookmarks', 'article_highlights', 'translation_cache', 'external_comment_cache', 'report_revisions', 'source_rank_history', 'topic_dossiers', 'dossier_items', 'feed_sync_accounts', 'web_watch_sources', 'search_watch_feeds', 'copilot_messages', 'weekly_reviews']
+    const tables: Array<{ name: string; rows: number }> = []
+    for (const name of tableNames) {
+      try {
+        const items = await this.getAll(name)
+        tables.push({ name, rows: items.length })
+      } catch {
+        tables.push({ name, rows: 0 })
+      }
+    }
+    const totalRows = tables.reduce((sum, t) => sum + t.rows, 0)
+    return { driver: 'indexeddb', generatedAt: new Date().toISOString(), tables, totalRows }
+  }
+
+  async cleanupStorageByCategory(category: MobileStorageCleanupCategory): Promise<MobileStorageCleanupReport> {
+    let deleted = 0
+    if (category === 'offline-articles') {
+      const arts = await this.getAll<MobileArticleCacheRow>('article_cache')
+      const removable = arts.filter((a) => a.pinned_offline !== 1).map((a) => a.url_hash)
+      await this.deleteKeys('article_cache', removable)
+      deleted = removable.length
+    } else if (category === 'comment-cache') {
+      const items = await this.getAll('external_comment_cache')
+      await this.clearStore('external_comment_cache')
+      deleted = items.length
+    } else if (category === 'translation-cache') {
+      const items = await this.getAll('translation_cache')
+      await this.clearStore('translation_cache')
+      deleted = items.length
+    } else if (category === 'sync-runs') {
+      const items = await this.getAll('local_sync_runs')
+      await this.clearStore('local_sync_runs')
+      deleted = items.length
+    } else if (category === 'copilot-messages') {
+      const items = await this.getAll('copilot_messages')
+      await this.clearStore('copilot_messages')
+      deleted = items.length
+    }
+    return { category, deleted }
+  }
+
+  private async clearStore(storeName: string): Promise<void> {
+    const db = this.requireDb()
+    const tx = db.transaction(storeName, 'readwrite')
+    tx.objectStore(storeName).clear()
+    await idbTxComplete(tx)
+  }
+
+  async runIntegrityCheck(): Promise<MobileIntegrityReport> {
+    return {
+      ok: true,
+      driver: 'indexeddb',
+      honestStatus: 'unsupported',
+      integrity: 'ok (indexeddb, integrity_check unsupported)',
+      generatedAt: new Date().toISOString(),
+      vacuumed: false,
+    }
+  }
+
+  async vacuum(): Promise<MobileIntegrityReport> {
+    return {
+      ok: true,
+      driver: 'indexeddb',
+      honestStatus: 'unsupported',
+      integrity: 'ok (indexeddb, vacuum unsupported)',
+      generatedAt: new Date().toISOString(),
+      vacuumed: false,
+    }
   }
 }
