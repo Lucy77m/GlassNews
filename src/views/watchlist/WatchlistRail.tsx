@@ -40,6 +40,8 @@ export function WatchlistRail({
   setSavedSearch,
   savedFilter,
   setSavedFilter,
+  savedSubView = 'saved',
+  setSavedSubView,
   allSavedTags,
   selectedTag,
   setSelectedTag,
@@ -119,6 +121,26 @@ export function WatchlistRail({
             </div>
           ) : (
             <div className="space-y-2.5">
+              {setSavedSubView && (
+                <GlassTabs
+                  size="xs"
+                  className="w-full"
+                  itemClassName="flex-1"
+                  aria-label={t('r23.history.title')}
+                  value={savedSubView}
+                  onValueChange={(value) => setSavedSubView(value as 'saved' | 'history')}
+                  options={[
+                    { value: 'saved', label: t('r23.history.subTabSaved') },
+                    { value: 'history', label: t('r23.history.subTabHistory') },
+                  ]}
+                />
+              )}
+              {savedSubView === 'history' ? (
+                <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">
+                  {t('r23.history.railHint')}
+                </p>
+              ) : (
+                <>
               <ReadingStatsCard />
               <div className="gn-watchlist-search">
                 <Search
@@ -216,6 +238,8 @@ export function WatchlistRail({
                     />
                   )}
                 />
+              )}
+                </>
               )}
             </div>
           )}

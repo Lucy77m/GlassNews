@@ -30,7 +30,7 @@ describe('R19 Wave W1 · SQLite v18 migration, self-heal, retention protection &
     try {
       migrateDatabase(db)
       const vRow = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }
-      expect(vRow.value).toBe('21')
+      expect(vRow.value).toBe('23')
 
       // Idempotent second call
       migrateDatabase(db)

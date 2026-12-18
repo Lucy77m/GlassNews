@@ -16,6 +16,7 @@ import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { customCategoryKey } from '@/lib/category-preferences'
 import {
   computeThumbGeometry,
+  createSubfilterDragClickGuard,
   isHorizontalDrag,
   measureSubfilterScroll,
   scrollLeftForTrackClick,
@@ -117,7 +118,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
     thumbTravelPx: number
     maxScroll: number
   } | null>(null)
-  const swallowClickRef = useRef(false)
+  const [dragClickGuard] = useState(createSubfilterDragClickGuard)
 
   const closeMenu = useCallback(() => {
     setMenu(null)
@@ -214,14 +215,8 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
     scroller.scrollLeft = value
   }
 
-  function consumeClick(): boolean {
-    if (!swallowClickRef.current) return false
-    swallowClickRef.current = false
-    return true
-  }
-
   function handleSelect(id: string, event: MouseEvent<HTMLButtonElement>) {
-    if (consumeClick()) return
+    if (dragClickGuard.consumePointerClick(event.detail)) return
     event.currentTarget.scrollIntoView({
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       inline: 'nearest',
@@ -231,7 +226,9 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   }
 
   function startLabelDrag(event: ReactPointerEvent<HTMLDivElement>) {
-    if (expanded || event.button !== 0 || !event.isPrimary) return
+    if (event.button !== 0 || !event.isPrimary) return
+    dragClickGuard.beginPointerGesture()
+    if (expanded) return
     labelDragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -248,7 +245,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
     if (!drag.moved) {
       if (!isHorizontalDrag(deltaX, event.clientY - drag.startY)) return
       drag.moved = true
-      swallowClickRef.current = true
+      dragClickGuard.markHorizontalDrag()
       setDraggingLabels(true)
       if (!event.currentTarget.hasPointerCapture(drag.pointerId)) {
         event.currentTarget.setPointerCapture(drag.pointerId)
@@ -265,8 +262,6 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
     if (event.currentTarget.hasPointerCapture(drag.pointerId)) {
       event.currentTarget.releasePointerCapture(drag.pointerId)
     }
-    // 拖动松手后浏览器仍会补发一次 click，留到下一个宏任务再放行。
-    if (drag.moved) window.setTimeout(() => { swallowClickRef.current = false }, 0)
   }
 
   function startThumbDrag(event: ReactPointerEvent<HTMLDivElement>) {

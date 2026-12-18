@@ -3,6 +3,14 @@ allowBuilds:
   electron-winstaller: false
 overrides:
   '@electron/get@^3.0.0': '3.1.0'
+  # R24 W6: electron-updater 的 semver 传递依赖存在 ReDoS (GHSA-rfgr-cjwv-66j6)，
+  # 仅补丁级别（major 7 内）抬升到 7.8.6，不改动 electron-builder 工具链的 semver。
+  'electron-updater>semver': '7.8.6'
+  # R24 W6: 所有 major 7 且 <7.8.6 的 semver（含 app-builder-lib 构建链）同为 ReDoS，
+  # 仅补丁级别抬升；semver major 5/6 保持不动。
+  'semver@>=7.0.0 <7.8.6': '7.8.6'
+  # R24 W6: ejs 模板注入/原型污染修正在 3.1.10（3.1.x 补丁级），仅构建期使用。
+  'ejs@>=3.1.0 <3.1.10': '3.1.10'
 minimumReleaseAgeExclude:
   - lucide-react@1.91.0
   - '@electron/get@3.1.0'

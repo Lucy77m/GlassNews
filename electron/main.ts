@@ -1,15 +1,18 @@
-import { app, BrowserWindow, globalShortcut, Notification } from 'electron'
+import { app, globalShortcut, type BrowserWindow } from 'electron'
+import { installCrashGuard, observeWindow } from './stability/crash-guard'
+import { prepareDatabase } from './stability/recovery'
+import { monitorPower } from './stability/power-network'
+import { handleSecondInstanceActivation } from './stability/second-instance'
 import { closeAfterFlush } from './flush-window'
 import { recoverPendingRestore } from './backup-service'
-import { guardDesktopNavigation } from './external-links'
 import { join } from 'node:path'
-import { readStoredSettings, resolveWindowThemeColors, writeStoredSettings } from './settings-service'
+import { readStoredSettings, writeStoredSettings } from './settings-service'
 import { readStoredWorkspace } from './workspace-service'
 import { listBackendClusters, closeBackend, initializeBackend, readBackendWorkspace } from './backend-service'
 import { applyBackendProxyConfig } from './backend/net-client'
 import { createReaderWebController } from './reader-webview'
 import { initMainLogger, type MainLogger } from './logger'
-import { attachWindowStateTracker, loadWindowState, windowMinimum, type WindowStateTracker } from './window-state'
+import { attachWindowStateTracker, type WindowStateTracker } from './window-state'
 import { attachTrayCloseHandler, createTrayService, resolveAppIconPath, watchHiddenTrayHost, type TrayService } from './tray-service'
 import { applyUpdaterProxyConfig, createUpdaterService, type UpdaterService } from './updater-service'
 import { createCaptureWindowController } from './capture-window'
@@ -18,19 +21,19 @@ import { asRecord, cleanupPortableLoginItem, readDesktopSettingsFields, readUpda
 import { registerAllIpcHandlers } from './ipc'
 import { installRendererCsp } from './renderer-csp'
 import { isPortableBuild } from './release-config'
-import { applyWindowsWindowAppDetails, cleanupStaleTempStartMenuShortcut, resolveWindowsAppUserModelId } from './windows-shell'
+import { isIsolatedTestUserData, resolveWindowsAppUserModelId, syncWindowsShellIdentity } from './windows-shell'
 import { installMacApplicationMenu } from './app-menu'
 import { mainT } from './i18n-main'
-
+import { attachMainAppActivation, attachMainWindowEvents, configureMacDockIcon, createMainBrowserWindow } from './main-window-lifecycle'
+import { initializeDeepLinkRuntime } from './deep-link-service'
+import { configureDesktopNotice, disposeDesktopNotices, showDesktopNotice } from './desktop-notice'
 if (process.platform === 'win32') {
   app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
 }
-
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
 if (!gotSingleInstanceLock) {
   app.quit()
 }
-
 let mainWindow: BrowserWindow | null = null
 let windowStateTracker: WindowStateTracker | null = null
 let trayService: TrayService | null = null
@@ -42,7 +45,6 @@ let backupRestoreInFlight = false
 let currentCloseBehavior: 'tray' | 'quit' = 'tray'
 let currentTrayHintShown = false
 const readerWebController = createReaderWebController(() => mainWindow)
-
 const isDev = !app.isPackaged
 const capture = createCaptureWindowController(isDev, resolveAppIconPath)
 const backgroundSync = createBackgroundSync({
@@ -52,7 +54,18 @@ const backgroundSync = createBackgroundSync({
   get isQuitting() { return isQuitting },
 })
 const { configureBackgroundSyncScheduler, runPostSyncAlertCheck, triggerBackgroundSync } = backgroundSync
-
+const deepLinks = initializeDeepLinkRuntime({
+  appLike: app,
+  getSettings: () => readStoredSettings(),
+  isAppReady: () => app.isReady() && !isQuitting,
+  focusMainWindow: () => showAndFocusMainWindow(),
+  sendToRenderer: (payload) => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('r23:deep-link', payload)
+    }
+  },
+  logger: (message, error) => logger?.warn(message, error),
+})
 function showAndFocusMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createMainWindow(readStoredSettings())
@@ -67,42 +80,17 @@ function showAndFocusMainWindow(): void {
   readerWebController.resumeAfterShow()
   mainWindow.focus()
 }
-
 function syncDesktopBehaviorFlags(rawSettings: unknown): void {
   const desktop = readDesktopSettingsFields(rawSettings)
   currentCloseBehavior = desktop.closeBehavior
   currentTrayHintShown = desktop.trayHintShown
 }
-
 function createMainWindow(storedSettings?: unknown) {
-  const isMac = process.platform === 'darwin'
-  const { canvas } = resolveWindowThemeColors(storedSettings)
-  const appIcon = !isMac ? resolveAppIconPath() : undefined
-  const initialWindowState = loadWindowState()
-  const startHidden = !activationRequested && process.argv.includes('--hidden') && trayService?.enabled
-
-  mainWindow = new BrowserWindow({
-    x: initialWindowState.x,
-    y: initialWindowState.y,
-    width: initialWindowState.width,
-    height: initialWindowState.height,
-    ...windowMinimum(initialWindowState),
-    show: !startHidden,
-    backgroundColor: canvas,
-    title: 'GlassNews',
-    ...(appIcon ? { icon: appIcon } : {}),
-    titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-    ...(isMac ? { trafficLightPosition: { x: 16, y: 14 } } : {}),
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  })
-
-  applyWindowsWindowAppDetails(mainWindow, { isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: appIcon })
-  guardDesktopNavigation(mainWindow.webContents)
+  const startHidden = !activationRequested && process.argv.includes('--hidden') && Boolean(trayService?.enabled)
+  const created = createMainBrowserWindow({ storedSettings, startHidden })
+  mainWindow = created.window
+  observeWindow(mainWindow)
+  const initialWindowState = created.initialWindowState
 
   if (startHidden && process.platform === 'linux') {
     readerWebController.suspendForHide()
@@ -120,32 +108,7 @@ function createMainWindow(storedSettings?: unknown) {
     void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
-  const emitMaximizedState = () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-    mainWindow.webContents.send(
-      'window:maximized-change',
-      mainWindow.isMaximized() || mainWindow.isFullScreen(),
-    )
-  }
-
-  mainWindow.on('maximize', emitMaximizedState)
-  mainWindow.on('unmaximize', emitMaximizedState)
-  mainWindow.on('enter-full-screen', emitMaximizedState)
-  mainWindow.on('leave-full-screen', emitMaximizedState)
-
-  mainWindow.on('show', () => {
-    readerWebController.resumeAfterShow()
-  })
-
-  mainWindow.on('focus', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-    mainWindow.webContents.send('window:focus-change', true)
-  })
-
-  mainWindow.on('blur', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
-    mainWindow.webContents.send('window:focus-change', false)
-  })
+  attachMainWindowEvents(mainWindow, () => readerWebController.resumeAfterShow())
 
   attachTrayCloseHandler(
     mainWindow,
@@ -155,8 +118,15 @@ function createMainWindow(storedSettings?: unknown) {
       readerWebController.suspendForHide()
       mainWindow?.hide()
       if (!currentTrayHintShown) {
-        currentTrayHintShown = true
         const current = asRecord(readStoredSettings())
+        const notice = showDesktopNotice({
+          title: mainT('notify.trayHintTitle', current),
+          body: mainT('notify.trayHintBody', current),
+          category: 'tray-hint',
+          settings: current,
+        })
+        if (!notice.shown) return
+        currentTrayHintShown = true
         const desktop = asRecord(current.desktop)
         const updated = {
           ...current,
@@ -167,14 +137,6 @@ function createMainWindow(storedSettings?: unknown) {
           },
         }
         void writeStoredSettings(updated).catch(() => {})
-        if (Notification.isSupported()) {
-          const hint = new Notification({
-            title: mainT('notify.trayHintTitle', current),
-            body: mainT('notify.trayHintBody', current),
-          })
-          hint.on('click', () => showAndFocusMainWindow())
-          hint.show()
-        }
       }
     },
   )
@@ -185,18 +147,20 @@ function createMainWindow(storedSettings?: unknown) {
     windowStateTracker?.dispose()
     windowStateTracker = null
     readerWebController.destroy()
+    deepLinks.markRendererUnavailable()
     mainWindow = null
     // The hidden quick-capture window must not keep a trayless session alive.
     if (process.platform !== 'darwin' && !isQuitting) capture.window?.close()
   })
 }
-
 if (gotSingleInstanceLock) {
-  app.on('second-instance', () => {
-    activationRequested = true
-    if (!trayService) return
-    showAndFocusMainWindow()
-  })
+  app.on('second-instance', (_event, argv) => handleSecondInstanceActivation(argv, {
+    markActivation: () => { activationRequested = true },
+    handleDeepLink: args => deepLinks.handleSecondInstance(args),
+    isReady: () => app.isReady(),
+    isQuitting: () => isQuitting,
+    focusMainWindow: showAndFocusMainWindow,
+  }))
 
   app.on('before-quit', () => {
     isQuitting = true
@@ -212,26 +176,29 @@ if (gotSingleInstanceLock) {
     })
     installRendererCsp(isDev)
     if (process.platform === 'darwin') installMacApplicationMenu()
-    cleanupStaleTempStartMenuShortcut({ logger })
-    cleanupPortableLoginItem(logger)
+    const allowWindowsShellWrites = process.platform !== 'win32' || !isIsolatedTestUserData()
+    syncWindowsShellIdentity({ isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: resolveAppIconPath(), appPath: app.getAppPath(), logger })
+    if (allowWindowsShellWrites) cleanupPortableLoginItem(logger)
+    // A native Windows toast can create a Start Menu shortcut even when the app does not write one.
+    configureDesktopNotice({ onFocusMainWindow: showAndFocusMainWindow, getSettings: readStoredSettings,
+      localeT: mainT, enabled: allowWindowsShellWrites })
 
-    if (process.platform === 'darwin' && isDev && app.dock) {
-      const macIconPath = resolveAppIconPath('icon.png')
-      if (macIconPath) {
-        try {
-          app.dock.setIcon(macIconPath)
-        } catch {
-          // Ignore dev dock icon failure
-        }
-      }
-    }
+    configureMacDockIcon(isDev)
 
     recoverPendingRestore()
+    if (!prepareDatabase()) { app.quit(); return }
+    installCrashGuard(() => mainWindow, () => isQuitting, {
+      flushWindowState: () => windowStateTracker?.flushSync(),
+      onBeforeQuit: () => { isQuitting = true; return () => { isQuitting = false } },
+      onFailure: error => logger?.warn('After-crash relaunch failed', error),
+    })
+    monitorPower(()=>mainWindow,()=>triggerBackgroundSync('interval'))
     const stored = readStoredSettings() as {
       shortcuts?: { globalCapture?: unknown }
       sources?: { customProxyUrl?: unknown }
     } | null
     syncDesktopBehaviorFlags(stored)
+    if (allowWindowsShellWrites) deepLinks.configureRegistration(stored)
 
     const initialProxyUrl =
       typeof stored?.sources?.customProxyUrl === 'string' ? stored.sources.customProxyUrl : undefined
@@ -288,7 +255,7 @@ if (gotSingleInstanceLock) {
     })
 
     if (isQuitting) return
-    createMainWindow(stored)
+    if (!mainWindow || mainWindow.isDestroyed()) createMainWindow(stored)
     configureBackgroundSyncScheduler(stored)
     backgroundSync.scheduleStartupPrune(stored)
     if (listBackendClusters({ offset: 0, limit: 1 }).length) runPostSyncAlertCheck(stored ?? {})
@@ -317,18 +284,13 @@ if (gotSingleInstanceLock) {
       set backupRestoreInFlight(value) { backupRestoreInFlight = value },
     })
 
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createMainWindow(readStoredSettings())
-      } else {
-        showAndFocusMainWindow()
-      }
-    })
+    attachMainAppActivation(() => createMainWindow(readStoredSettings()), showAndFocusMainWindow)
   })
 
   app.on('will-quit', () => {
     isQuitting = true
     backgroundSync.dispose()
+    disposeDesktopNotices()
     windowStateTracker?.flushSync()
     windowStateTracker?.dispose()
     updaterService?.dispose()

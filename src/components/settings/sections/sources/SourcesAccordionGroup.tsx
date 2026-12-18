@@ -1,0 +1,59 @@
+import { ChevronDown } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
+
+export type SourcesGroupId = 'discovery' | 'platforms' | 'sync' | 'health'
+
+type SourcesAccordionGroupProps = {
+  groupId: SourcesGroupId
+  title: string
+  description: string
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}
+
+/**
+ * 无玻璃可折叠分组：仅用原生 hidden 切换可见性，保留子面板状态；
+ * 搜索命中时由 useSourcesAccordion 展开对应分组并滚动高亮。
+ */
+export function SourcesAccordionGroup({
+  groupId,
+  title,
+  description,
+  open,
+  onToggle,
+  children,
+}: SourcesAccordionGroupProps) {
+  return (
+    <section
+      aria-label={title}
+      data-sources-group={groupId}
+      className="overflow-hidden rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]"
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        data-settings-anchor={`sources-group-${groupId}`}
+        onClick={onToggle}
+        className="flex w-full cursor-pointer items-start justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--surface-tint)]"
+      >
+        <span className="min-w-0">
+          <span className="gn-caption block font-semibold text-[var(--ink)]">{title}</span>
+          <span className="gn-meta mt-0.5 block text-[var(--ink-muted)]">{description}</span>
+        </span>
+        <ChevronDown
+          size={15}
+          aria-hidden
+          className={cn(
+            'mt-0.5 shrink-0 text-[var(--ink-subtle)] transition-transform duration-200',
+            open && 'rotate-180',
+          )}
+        />
+      </button>
+      <div hidden={!open} className="space-y-6 border-t border-[var(--rule)] px-3.5 py-4">
+        {children}
+      </div>
+    </section>
+  )
+}

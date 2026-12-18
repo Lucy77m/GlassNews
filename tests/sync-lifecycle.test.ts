@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -11,7 +11,8 @@ import { buildFullWorkspaceBackup, restoreFullWorkspaceBackupPayload } from '../
 import { registerBackendIpc } from '../electron/ipc/backend-ipc'
 import type { MainIpcContext } from '../electron/ipc/types'
 import type { MainLogger } from '../electron/logger'
-import { writeStoredSettings } from '../electron/settings-service'
+import { writeStoredSettings, readStoredSettings } from '../electron/settings-service'
+import { AUTO_BACKUP_DIR_NAME, listAutoBackupFiles } from '../electron/auto-backup-service'
 
 const mocks = vi.hoisted(() => ({
   getPath: vi.fn(),
@@ -58,6 +59,8 @@ beforeEach(() => {
 afterEach(() => {
   closeDatabase()
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+  vi.useRealTimers()
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -228,4 +231,42 @@ it.each(['close', 'restore'] as const)('does not save pending offline images, pi
   expect(readdirSync(mediaDir)).toEqual([])
   const latest = action === 'close' ? getDatabase() : db
   expect(latest.prepare('SELECT COUNT(*) AS n FROM article_cache WHERE offline_pinned=1').get()?.n).toBe(0)
+})
+
+it('R24 W2 runs a due Backup v4 from the production scheduler on SQLite v23', async () => {
+  vi.stubEnv('VITEST', '')
+  vi.stubEnv('NODE_ENV', 'development')
+  const db = getDatabase()
+  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+  db.prepare("INSERT INTO feeds(id,url,title,enabled) VALUES('auto-feed','https://example.org/auto.xml','Auto backup',1)").run()
+  await writeStoredSettings({
+    sources: { refreshIntervalMin: 0 },
+    backup: { autoBackup: { enabled: true, cadence: 'daily', keepCount: 3 } },
+  })
+  const background = createBackgroundSync({
+    mainWindow: null, backupRestoreInFlight: false, isQuitting: false, logger: null,
+  })
+  try {
+    background.configureBackgroundSyncScheduler({
+      sources: { refreshIntervalMin: 0 },
+      backup: { autoBackup: { enabled: true, cadence: 'daily', keepCount: 3 } },
+    })
+    await vi.waitFor(() => {
+      expect(listAutoBackupFiles(join(dir, AUTO_BACKUP_DIR_NAME))).toHaveLength(1)
+    })
+    await vi.waitFor(() => {
+      const settings = readStoredSettings() as { backup?: { autoBackup?: { lastRunAt?: string } } }
+      expect(settings.backup?.autoBackup?.lastRunAt).toBeTruthy()
+    })
+    const name = listAutoBackupFiles(join(dir, AUTO_BACKUP_DIR_NAME))[0]!
+    const payload = JSON.parse(readFileSync(join(dir, AUTO_BACKUP_DIR_NAME, name), 'utf8')) as {
+      schemaVersion: number
+      data: { feeds: Array<{ id: string }> }
+    }
+    expect(payload.schemaVersion).toBe(4)
+    expect(payload.data.feeds.map((feed) => feed.id)).toContain('auto-feed')
+    expect(JSON.stringify(payload)).not.toMatch(/stability_events|health_snapshots|reading_history/)
+  } finally {
+    background.dispose()
+  }
 })

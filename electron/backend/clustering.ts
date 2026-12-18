@@ -17,6 +17,9 @@ import {
   isDigestOrRoundup,
   normalizeEnglishToken,
   staticNewsTermWeight,
+  clustering, compareLanguages, detectDominantLanguage, extractEntityKeys,
+  generalizationPenaltyFactor,
+  timeSpanDecayFactor,
 } from './clustering-features'
 
 const CLUSTER_WINDOW_MS = 48 * 60 * 60 * 1000
@@ -310,6 +313,8 @@ function features(title: string, excerpt: string) {
     versions: Array.from(headline.matchAll(VERSION_PATTERN), (match) => [match[1].split(/\s+/)[0]!, match[2]] as const),
     womensSport: gender.womens,
     mensSport: gender.mens,
+    rawTitle: title,
+    rawExcerpt: excerpt,
   }
   if (featureCache.size >= 4096) featureCache.delete(featureCache.keys().next().value!)
   featureCache.set(key, value)
@@ -334,6 +339,8 @@ const featureCache = new Map<string, {
   versions: Array<readonly [string, string]>
   womensSport: boolean
   mensSport: boolean
+  rawTitle: string
+  rawExcerpt: string
 }>()
 
 function contradictsVersion(left: TextFeatures, right: TextFeatures): boolean {
@@ -382,6 +389,11 @@ function semanticSimilarity(
   translated?: (title: string) => string | undefined,
 ): number {
   if (contradictsVersion(left, right) || contradictoryEvents(left, right)) return 0
+  const xl = compareLanguages(
+    { title: left.rawTitle, excerpt: left.rawExcerpt },
+    { title: right.rawTitle, excerpt: right.rawExcerpt },
+  )
+  if (xl === 'conflict') return 0
   if (left.headline && left.headline === right.headline) return 1
   const titleLex = computeWeightedSimilarity(left.titleWeights, right.titleWeights, weight)
   // 早报/汇总/多事件合集黑洞拦截：禁止靠导语实体顺带吸附单事件或其他早报
@@ -429,7 +441,7 @@ function semanticSimilarity(
     titleLex < 0.26 &&
     salientStats.shared < 2
   ) {
-    return 0
+    return xl ?? 0
   }
   const corroborated = models > 0 || dates > 0 ||
     (notable > 0 && (entities.length > 1 || strongFacets > 0 || sharedWorks > 0)) ||
@@ -446,11 +458,25 @@ function semanticSimilarity(
       ? Math.min(0.42, 0.18 + salientStats.jaccard * 0.35 + titleLex * 0.3)
       : 0
   let score = Math.max(lexical, semantic, salientBoost)
-  if (left.cjk !== right.cjk && translated) {
-    const leftTranslation = translated(left.headline)
-    const rightTranslation = translated(right.headline)
-    if (leftTranslation) score = Math.max(score, computeWeightedSimilarity(tokenizeWeighted(leftTranslation), right.weights, weight))
-    if (rightTranslation) score = Math.max(score, computeWeightedSimilarity(left.weights, tokenizeWeighted(rightTranslation), weight))
+  // Stratum 2 低重叠泛化实体惩罚：抑制仅凭泛实体共现的误合并。
+  score *= generalizationPenaltyFactor({
+    entities: entities.length,
+    notable,
+    strongFacets,
+    models,
+    dates,
+    actions: actions.length,
+    salientShared: salientStats.shared,
+    lexical,
+  })
+  if (xl !== null) score = Math.max(score, xl)
+  if (left.cjk !== right.cjk) {
+    if (translated) {
+      const leftTranslation = translated(left.headline)
+      const rightTranslation = translated(right.headline)
+      if (leftTranslation) score = Math.max(score, computeWeightedSimilarity(tokenizeWeighted(leftTranslation), right.weights, weight))
+      if (rightTranslation) score = Math.max(score, computeWeightedSimilarity(left.weights, tokenizeWeighted(rightTranslation), weight))
+    }
   }
   if ((left.category === 'sports' && ['finance', 'ai'].includes(right.category)) ||
       (right.category === 'sports' && ['finance', 'ai'].includes(left.category))) score *= 0.55
@@ -540,8 +566,16 @@ type CandidateEntry = {
   updatedMs: number
 }
 
-function sourceSignals(text: TextFeatures, translatedTitle?: string) {
+function sourceSignals(text: TextFeatures, translatedTitle?: string, query = false) {
   const signals = new Map(Array.from(text.weights, ([key, value]) => [`word:${key}`, value]))
+  // Only retrieve opposite-language titles through the bilingual index.
+  if (clustering.xlingual) {
+    const lang = detectDominantLanguage(text.rawTitle)
+    if (lang === 'en' || lang === 'zh') {
+      const target = query ? (lang === 'en' ? 'zh' : 'en') : lang
+      for (const id of extractEntityKeys(text.rawTitle)) signals.set('xl:' + target + ':' + id, 5)
+    }
+  }
   if (text.headline) signals.set(`title:${text.headline}`, 12)
   for (const key of text.concepts.entities) signals.set(`entity:${key}`, GENERIC_ENTITIES.has(key) ? 2 : 5)
   for (const key of text.concepts.specificTokens) signals.set(`model:${key}`, 9)
@@ -664,7 +698,7 @@ export class CandidateIndex {
     }
     const ranks = new Map<string, number>()
     const specificMatches = new Set<string>()
-    for (const [key, value] of sourceSignals(query, this.translate(query.headline))) {
+    for (const [key, value] of sourceSignals(query, this.translate(query.headline), true)) {
       const ids = this.bySignal.get(key)
       if (!ids || (!key.startsWith('title:') && ids.size > Math.max(120, this.entries.size * 0.25))) continue
       const weight = value * Math.log1p((this.entries.size + 1) / (ids.size + 1))
@@ -682,7 +716,9 @@ export class CandidateIndex {
         const core = Math.max(...entry.titles.map((title) => semanticSimilarity(query, title, this.weightFor, this.translate)))
         if (core < threshold * 0.82) continue
         const centroidFit = computeWeightedSimilarity(query.weights, entry.centroid, this.weightFor)
-        const score = Math.max(core, core * 0.65 + centroidFit * 0.35)
+        // 时间跨度衰减（运行时增量匹配）：窗口内相距越远可信度越低。
+        const decay = timeSpanDecayFactor(Math.abs(time - entry.updatedMs), windowMs)
+        const score = Math.max(core, core * 0.65 + centroidFit * 0.35) * decay
         if (score >= threshold && (!best || score > best.score)) best = { id, score }
       }
       return best

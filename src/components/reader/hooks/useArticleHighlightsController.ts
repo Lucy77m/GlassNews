@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ArticleDocument } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
+import type { HighlightCategory } from '@/contracts/r23'
 import { displaySourceName } from '@/lib/format'
 import { formatCitationQuote } from '@/lib/highlight-anchor'
 import { useArticleHighlights } from '@/lib/use-article-highlights'
@@ -212,13 +213,15 @@ export function useArticleHighlightsController({
   }, [doc, inWebMode, loading, articleRootRef])
 
   const handleCommitHighlight = useCallback(
-    async (color: HighlightColor, note?: string) => {
+    async (color: HighlightColor, note?: string, category?: HighlightCategory) => {
       if (!toolbarState) return
+      const nextCategory = category ?? toolbarState.existing?.category ?? 'quote'
       if (toolbarState.existing) {
         const updated = await updateHighlight({
           id: toolbarState.existing.id,
           color,
           note: note ?? toolbarState.existing.note,
+          category: nextCategory,
         })
         if (updated) onToast?.(t('common.excerptUpdated'))
       } else {
@@ -234,6 +237,7 @@ export function useArticleHighlightsController({
           prefixText: toolbarState.prefixText,
           suffixText: toolbarState.suffixText,
           color,
+          category: nextCategory,
           note: note ?? '',
         })
         if (created) onToast?.(t('common.savedToLocalExcerpt'))

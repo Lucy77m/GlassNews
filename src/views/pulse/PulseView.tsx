@@ -13,10 +13,12 @@ import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
 import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
+import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
+import { isPulseViewModeIntent, PULSE_VIEW_MODE_EVENT, PULSE_VIEW_MODE_STORAGE } from '@/lib/pulse-view-intent'
 import { openReaderTabInDeck } from '@/lib/reader-tabs'
 import { GlassButton } from '@/components/liquid-glass'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
-import type { Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
 import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
 import { formatRelativeTimeZh } from '@/lib/format'
@@ -36,12 +38,14 @@ import type { CustomTopicRule, DesktopSettingsV1 as SettingsV1 } from '@/setting
 import { LiveWireRail, type PulseLifecycleFilter, type PulseSortMode } from './LiveWireRail'
 import { OpticalPerspectiveLens, type LensMode } from './OpticalPerspectiveLens'
 import { ProgressWorkspace } from './ProgressWorkspace'
+import { inSafeMode } from '@/platform/stability'
 import { RadarWorkspace } from './RadarWorkspace'
 import { TopicSpreadTimeline } from './TopicSpreadTimeline'
 import { FrontPageOverview } from './FrontPageOverview'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { DifferenceEvidence } from './DifferenceEvidence'
 import { RumorDeskWorkspace } from './RumorDeskWorkspace'
+import { EntityArchiveWorkspace } from './EntityArchiveWorkspace'
 import { ExternalCommentsPanel } from '@/components/comments/ExternalCommentsPanel'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
@@ -86,6 +90,7 @@ type PulseViewProps = {
   onDebate: (clusterId: string) => void
   onOpenChannels: (platform: Platform, sourceUrl?: string, sourceLabel?: string) => void
   onOpenSourcesSettings: () => void
+  onSwitchNetworkMode?: (mode: NetworkMode) => void
   onCapture: () => void
   onOpenTranslationSettings?: () => void
   onToast?: (message: string) => void
@@ -131,6 +136,7 @@ export function PulseView({
   onDebate,
   onOpenChannels,
   onOpenSourcesSettings,
+  onSwitchNetworkMode,
   onCapture,
   onOpenTranslationSettings,
   onToast,
@@ -146,7 +152,28 @@ export function PulseView({
   const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
   const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up' | 'rumors'>('front')
+  const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up' | 'rumors' | 'entity-archive'>('front')
+  const [archiveEntity, setArchiveEntity] = useState('')
+  useEffect(() => {
+    const applyMode = (raw: unknown) => {
+      if (isPulseViewModeIntent(raw)) setViewMode(raw)
+    }
+    const onModeEvent = (event: Event) => {
+      applyMode((event as CustomEvent<unknown>).detail)
+      try {
+        sessionStorage.removeItem(PULSE_VIEW_MODE_STORAGE)
+      } catch { /* storage unavailable */ }
+    }
+    window.addEventListener(PULSE_VIEW_MODE_EVENT, onModeEvent)
+    try {
+      const pending = sessionStorage.getItem(PULSE_VIEW_MODE_STORAGE)
+      if (pending) {
+        applyMode(pending)
+        sessionStorage.removeItem(PULSE_VIEW_MODE_STORAGE)
+      }
+    } catch { /* storage unavailable */ }
+    return () => window.removeEventListener(PULSE_VIEW_MODE_EVENT, onModeEvent)
+  }, [])
   const [lifecycleFilter, setLifecycleFilter] = useState<PulseLifecycleFilter>('all')
   const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
@@ -435,7 +462,7 @@ export function PulseView({
       <SegmentedControl
         ariaLabel={t('pulse.liveHotspotViewSwitching')}
         compact
-        value={viewMode === 'catch-up' || viewMode === 'rumors' ? 'front' : viewMode}
+        value={viewMode === 'catch-up' || viewMode === 'rumors' || viewMode === 'entity-archive' ? 'front' : viewMode}
         onChange={setViewMode}
         options={[
           { value: 'front', label: t('pulse.intensiveReadingOfTheFront') },
@@ -449,6 +476,15 @@ export function PulseView({
             {t('r18.rumor.deskButton')}
           </EditorialButton>
         )}
+        <EditorialButton size="sm" variant="ghost" data-testid="open-entity-archive-btn" aria-pressed={viewMode === 'entity-archive'}
+          onClick={() => {
+            if (viewMode === 'entity-archive') { setViewMode('front'); return }
+            const current = clusters.find((cluster) => cluster.id === selectedClusterId)
+            setArchiveEntity(current?.headline ?? '')
+            setViewMode('entity-archive')
+          }}>
+          {t('r23.pulse.entityArchive')}
+        </EditorialButton>
         {viewMode !== 'radar' && getProgressBridge() ? (
           <EditorialButton size="sm" variant="ghost" aria-pressed={viewMode === 'catch-up'}
             onClick={() => setViewMode(viewMode === 'catch-up' ? 'front' : 'catch-up')}>
@@ -486,10 +522,26 @@ export function PulseView({
     [clusters, domainFilter, onEnsureTopic, onResetDomain, onSelectCluster, readState, onToast, t],
   )
 
+  if (inSafeMode && (viewMode === 'radar'||viewMode === 'entity-archive')) {
+    return <EditorialButton onClick={()=>setViewMode('front')}>{t('r24.safe')} · {t('r24.home')}</EditorialButton>
+  }
   if (viewMode === 'rumors') {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
       {viewToggle}
       <RumorDeskWorkspace revision={revision} onSelectTopic={handleSelectFromRadar} onToast={onToast} />
+    </section>
+  }
+
+  if (viewMode === 'entity-archive') {
+    return <section className="gn-sheet flex h-full min-h-0 flex-col">
+      {viewToggle}
+      <EntityArchiveWorkspace
+        initialEntity={archiveEntity}
+        revision={revision}
+        rightRailCollapsed={rightRailCollapsed}
+        onSelectTopic={handleSelectFromRadar}
+        onToast={onToast}
+      />
     </section>
   }
 
@@ -542,6 +594,7 @@ export function PulseView({
           >
             {viewToggle}
             {subfilters}
+            <QuickSetupStrip settings={settings} onSwitchNetworkMode={onSwitchNetworkMode} />
             <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-8">
             {syncing && clusters.length === 0 ? (
               <div className="mx-auto w-full max-w-[680px] space-y-5" aria-busy="true">
@@ -678,6 +731,7 @@ export function PulseView({
         <section aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
           {viewToggle}
           {subfilters}
+          <QuickSetupStrip settings={settings} onSwitchNetworkMode={onSwitchNetworkMode} />
           <div className="px-4 pt-2">
             <CoverageBlindspotStrip topicId={leadCluster.id} compact />
           </div>

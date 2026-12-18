@@ -16,6 +16,10 @@ export interface BroadsheetAudioSegment {
 
 export type BroadsheetAudioState = 'idle' | 'playing' | 'paused' | 'stopped'
 
+/** 睡眠定时：关闭 / 15 / 30 / 60 分钟 / 本篇结束。 */
+export type BroadsheetSleepMode = 'off' | '15' | '30' | '60' | 'end'
+export const BROADSHEET_SLEEP_MODES: readonly BroadsheetSleepMode[] = ['off', '15', '30', '60', 'end']
+
 export interface BroadsheetAudioSnapshot {
   active: boolean
   state: BroadsheetAudioState
@@ -32,6 +36,9 @@ export interface BroadsheetAudioSnapshot {
   audioUrl?: string
   positionSec: number
   durationSec: number
+  sleepTimerMode?: BroadsheetSleepMode
+  /** 定时到点的本地时间戳（毫秒）；`off` 与 `end` 为 `null`。 */
+  sleepTimerEndsAt?: number | null
 }
 
 export interface PodcastPlaybackHandlers {
@@ -262,6 +269,7 @@ function createDefaultSynthesizePort(): BroadsheetSynthesizePort {
   }
 }
 
+import { inSafeMode } from '@/platform/stability'
 export class BroadsheetAudioController {
   private readonly speech: SpeechPort
   private readonly playback: AudioPlaybackPort
@@ -284,6 +292,7 @@ export class BroadsheetAudioController {
   private cancelCurrent: (() => void) | null = null
   private token = 0
   private lastPodcastSaveAt = 0
+  private sleepHandle: ReturnType<typeof setTimeout> | null = null
 
   constructor(ports: BroadsheetAudioPorts = {}) {
     this.speech = ports.speech ?? createBrowserSpeechPort()
@@ -326,6 +335,94 @@ export class BroadsheetAudioController {
 
   setEngine(engine: BroadsheetTtsEngine): void {
     this.emit({ engine })
+  }
+
+  private clearSleepHandle(): void {
+    if (this.sleepHandle !== null) {
+      clearTimeout(this.sleepHandle)
+      this.sleepHandle = null
+    }
+  }
+
+  /** 设置睡眠定时；定时到点暂停播放并复位为关闭，句柄始终可清理。 */
+  setSleepTimer(mode: BroadsheetSleepMode): void {
+    const next = (BROADSHEET_SLEEP_MODES as readonly string[]).includes(mode) ? mode : 'off'
+    this.clearSleepHandle()
+    if (next === 'off') {
+      this.emit({ sleepTimerMode: 'off', sleepTimerEndsAt: null })
+      return
+    }
+    if (next === 'end') {
+      this.emit({ sleepTimerMode: 'end', sleepTimerEndsAt: null })
+      return
+    }
+    const minutes = Number(next)
+    const endsAt = Date.now() + minutes * 60_000
+    this.sleepHandle = setTimeout(() => {
+      this.sleepHandle = null
+      this.emit({ sleepTimerMode: 'off', sleepTimerEndsAt: null })
+      if (this.snapshot.active && this.snapshot.state === 'playing') this.pause()
+    }, minutes * 60_000)
+    this.emit({ sleepTimerMode: next, sleepTimerEndsAt: endsAt })
+  }
+
+  /** 待播队列：上下移动某段，当前播放段保持不变。 */
+  moveSegment(index: number, direction: -1 | 1): boolean {
+    if (this.snapshot.kind !== 'tts' || !this.snapshot.active) return false
+    const { segments, currentIndex } = this.snapshot
+    const target = index + direction
+    if (!Number.isInteger(index) || index < 0 || index >= segments.length) return false
+    if (target < 0 || target >= segments.length) return false
+    const next = [...segments]
+    const [moved] = next.splice(index, 1)
+    next.splice(target, 0, moved)
+    let nextIndex = currentIndex
+    if (currentIndex === index) nextIndex = target
+    else if (currentIndex === target) nextIndex = index
+    this.emit({ segments: next, currentIndex: nextIndex })
+    return true
+  }
+
+  /** 待播队列：移除某段；移除当前段时继续/保持下一段，清空后停止。 */
+  removeSegment(index: number): boolean {
+    if (this.snapshot.kind !== 'tts' || !this.snapshot.active) return false
+    const { segments, currentIndex, state } = this.snapshot
+    if (!Number.isInteger(index) || index < 0 || index >= segments.length) return false
+    const next = segments.filter((_, i) => i !== index)
+    if (next.length === 0) {
+      this.stop()
+      return true
+    }
+    let nextIndex = currentIndex
+    if (index < currentIndex) nextIndex = currentIndex - 1
+    else if (index === currentIndex) nextIndex = Math.min(currentIndex, next.length - 1)
+    const removedCurrent = index === currentIndex
+    this.emit({ segments: next, total: next.length, currentIndex: nextIndex })
+    if (removedCurrent && state === 'playing') this.startCurrent()
+    return true
+  }
+
+  /** 待播队列：追加新段落到当前 TTS 队列尾部（不打断正在播放的段落）。 */
+  enqueueSegments(segments: BroadsheetAudioSegment[]): boolean {
+    if (this.snapshot.kind !== 'tts' || !this.snapshot.active) return false
+    const clean = segments.filter((segment) => Boolean(segment.text?.trim()))
+    if (clean.length === 0) return false
+    const next = [...this.snapshot.segments, ...clean]
+    this.emit({ segments: next, total: next.length })
+    return true
+  }
+
+  /** 清空当前待播队列并停止播放。 */
+  clearQueue(): boolean {
+    if (!this.snapshot.active) return false
+    this.stop()
+    return true
+  }
+
+  /** 释放全部计时器与播放资源（测试/窗口销毁时调用，避免定时器泄漏）。 */
+  dispose(): void {
+    this.clearSleepHandle()
+    this.stop()
   }
 
   /** Play a queue of segments starting from startIndex. Cross-view persistent. */
@@ -467,6 +564,7 @@ export class BroadsheetAudioController {
   }
 
   private startCurrent(): void {
+    if (inSafeMode) { this.stop(); return }
     const myToken = ++this.token
     this.cancelPlayback()
     const { segments, currentIndex, engine, rate } = this.snapshot
@@ -548,8 +646,15 @@ export class BroadsheetAudioController {
 
   private finish(): void {
     this.token += 1
+    this.clearSleepHandle()
     this.cancelPlayback()
-    this.emit({ active: false, state: 'stopped', currentIndex: -1 })
+    this.emit({
+      active: false,
+      state: 'stopped',
+      currentIndex: -1,
+      sleepTimerMode: 'off',
+      sleepTimerEndsAt: null,
+    })
   }
 
   pause(): void {
@@ -567,6 +672,7 @@ export class BroadsheetAudioController {
   }
 
   resume(): void {
+    if (inSafeMode) return
     if (!this.snapshot.active) return
     if (this.snapshot.state === 'playing') return
     if (this.snapshot.kind === 'podcast') {
@@ -611,6 +717,7 @@ export class BroadsheetAudioController {
       this.podcast.stop()
     }
     this.token += 1
+    this.clearSleepHandle()
     this.cancelPlayback()
     this.emit({
       active: false,
@@ -625,6 +732,8 @@ export class BroadsheetAudioController {
       audioUrl: undefined,
       positionSec: 0,
       durationSec: 0,
+      sleepTimerMode: 'off',
+      sleepTimerEndsAt: null,
     })
   }
 }
@@ -708,7 +817,7 @@ export function getBroadsheetAudio(): BroadsheetAudioController {
 }
 
 export function resetBroadsheetAudioForTests(): void {
-  sharedController?.stop()
+  sharedController?.dispose()
   sharedController = null
 }
 

@@ -66,6 +66,11 @@ export function hasSectionModifications(
         t.autoTranslateListTitles !== dt.autoTranslateListTitles ||
         t.includeInMarkdownExport !== dt.includeInMarkdownExport ||
         t.customGlossary !== dt.customGlossary ||
+        (r.recordHistory ?? true) !== (dr.recordHistory ?? true) ||
+        (r.includeDeepLinkInExports ?? true) !== (dr.includeDeepLinkInExports ?? true) ||
+        (r.onboardingDismissed ?? false) !== (dr.onboardingDismissed ?? false) ||
+        (r.readerFontFamily ?? 'serif') !== (dr.readerFontFamily ?? 'serif') ||
+        (r.readerMeasure ?? 'standard') !== (dr.readerMeasure ?? 'standard') ||
         e.defaultFormat !== de.defaultFormat ||
         e.posterScale !== de.posterScale ||
         e.includeSourceFooter !== de.includeSourceFooter ||
@@ -124,7 +129,13 @@ export function hasSectionModifications(
     case 'shortcuts':
       return settings.shortcuts.globalCapture !== DEFAULT_SETTINGS.shortcuts.globalCapture
     case 'diagnostics':
-      return settings.motion.mode !== DEFAULT_SETTINGS.motion.mode
+      return (
+        settings.motion.mode !== DEFAULT_SETTINGS.motion.mode ||
+        (settings.desktop.enableProtocolHandler ?? true) !==
+          (DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true) ||
+        JSON.stringify(settings.backup?.autoBackup ?? {}) !==
+          JSON.stringify(DEFAULT_SETTINGS.backup?.autoBackup ?? {})
+      )
     case 'automation':
       return JSON.stringify(settings.automation ?? { rules: [], webhooks: [] }) !==
         JSON.stringify(DEFAULT_SETTINGS.automation ?? { rules: [], webhooks: [] })

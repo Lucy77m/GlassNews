@@ -134,6 +134,7 @@ export function createBrowserPlatformAdapter(
       async list(filter?: {
         articleUrl?: string
         color?: HighlightColor
+        category?: import('@/contracts/r23').HighlightCategory
         query?: string
         limit?: number
       }): Promise<ArticleHighlight[]> {
@@ -150,6 +151,7 @@ export function createBrowserPlatformAdapter(
             .filter((item) => {
               if (targetUrl && item.normalizedUrl !== targetUrl) return false
               if (filter?.color && item.color !== filter.color) return false
+              if (filter?.category && (item.category ?? 'quote') !== filter.category) return false
               if (
                 q &&
                 !item.quoteText.toLowerCase().includes(q) &&
@@ -182,6 +184,7 @@ export function createBrowserPlatformAdapter(
           prefixText: (input.prefixText ?? '').slice(-80),
           suffixText: (input.suffixText ?? '').slice(0, 80),
           color: input.color ?? 'amber',
+          category: input.category ?? 'quote',
           note: (input.note ?? '').trim(),
           createdAt: now,
           updatedAt: now,
@@ -201,6 +204,7 @@ export function createBrowserPlatformAdapter(
           updated = {
             ...item,
             color: input.color ?? item.color,
+            category: input.category ?? item.category ?? 'quote',
             note: input.note !== undefined ? input.note.trim() : item.note,
             updatedAt: new Date().toISOString(),
           }
@@ -378,6 +382,13 @@ export function createBrowserPlatformAdapter(
             highlight: 0,
             github: 0,
             debate: 0,
+            dossier: 0,
+            rumor: 0,
+            weekly_review: 0,
+            directory: 0,
+            comment: 0,
+            local_doc: 0,
+            reading_history: 0,
           },
         }
       },

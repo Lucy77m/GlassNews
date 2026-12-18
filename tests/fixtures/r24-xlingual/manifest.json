@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "collectedAt": "2026-12-18T10:18:20.547Z",
+  "methodology": "Real public en-zh report pairs collected from open RSS feeds (BBC/NPR/CNBC/TechCrunch/Ars Technica/IT之家/爱范儿/Solidot) and Google News RSS bilingual entity queries. Every pair manually annotated with rationale by the R24 executor after reviewing real headlines/excerpts. No synthetic samples; no copies from the frozen R17 600-pair set (zero-overlap enforced by scripts/check-r24-xlingual-overlap.mjs). Same-event clusters are kept whole within one split to prevent event-level leakage.",
+  "split": {
+    "method": "same-event clusters and pair ids hashed (SHA-256 first 8 hex % 100 < 70 -> dev); holdout never used for tuning",
+    "boundary": "deterministic hash"
+  },
+  "counts": {
+    "items": 377,
+    "totalPairs": 280,
+    "dev": {
+      "total": 210,
+      "positives": 106,
+      "negatives": 104
+    },
+    "holdout": {
+      "total": 70,
+      "positives": 30,
+      "negatives": 40
+    },
+    "sameEventClusters": 56
+  },
+  "sources": [
+    {
+      "id": "bbc-world",
+      "publisher": "BBC News"
+    },
+    {
+      "id": "bbc-tech",
+      "publisher": "BBC News"
+    },
+    {
+      "id": "bbc-business",
+      "publisher": "BBC News"
+    },
+    {
+      "id": "npr-news",
+      "publisher": "NPR"
+    },
+    {
+      "id": "cnbc-world",
+      "publisher": "CNBC"
+    },
+    {
+      "id": "techcrunch",
+      "publisher": "TechCrunch"
+    },
+    {
+      "id": "arstechnica",
+      "publisher": "Ars Technica"
+    },
+    {
+      "id": "bbc-zh",
+      "publisher": "BBC 中文"
+    },
+    {
+      "id": "ithome",
+      "publisher": "IT之家"
+    },
+    {
+      "id": "ifanr",
+      "publisher": "爱范儿"
+    },
+    {
+      "id": "solidot",
+      "publisher": "Solidot"
+    }
+  ],
+  "gnEntities": [
+    "OpenAI",
+    "Apple",
+    "Tesla",
+    "Nvidia",
+    "Google",
+    "Microsoft",
+    "Meta",
+    "Amazon",
+    "SpaceX",
+    "NASA",
+    "ChatGPT",
+    "iPhone",
+    "Samsung",
+    "Intel",
+    "Qualcomm",
+    "美联储",
+    "国际货币基金组织",
+    "世界银行",
+    "比特币",
+    "黄金",
+    "联合国",
+    "加沙",
+    "乌克兰",
+    "俄罗斯",
+    "欧盟",
+    "北约",
+    "台风",
+    "地震",
+    "世界杯",
+    "英超",
+    "NBA",
+    "诺贝尔奖"
+  ],
+  "failures": []
+}

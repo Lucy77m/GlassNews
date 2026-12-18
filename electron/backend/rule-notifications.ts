@@ -1,5 +1,5 @@
-import { Notification } from 'electron'
-import { isWithinQuietHours, type AlertEvaluationSettings } from './alerts'
+import { showDesktopNotice } from '../desktop-notice'
+import type { AlertEvaluationSettings } from './alerts'
 import type { RuleEvaluationResult } from './rule-engine'
 
 export function showRuleNotification(
@@ -8,10 +8,14 @@ export function showRuleNotification(
   now = new Date(),
 ): number {
   const first = notifications[0]
-  if (!first || !reminders.desktopNotifications || !Notification.isSupported()) return 0
-  if (Date.parse(reminders.mutedUntil) > now.getTime()) return 0
-  if (isWithinQuietHours(now, reminders.quietHoursEnabled, reminders.quietHoursStart, reminders.quietHoursEnd)) return 0
-  new Notification({ title: first.title, body: first.body }).show()
-  return 1
+  if (!first || !reminders.desktopNotifications) return 0
+  const result = showDesktopNotice({
+    title: first.title,
+    body: first.body,
+    category: 'rule',
+    settings: { reminders },
+    now,
+  })
+  return result.shown ? 1 : 0
 }
 

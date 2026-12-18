@@ -1,0 +1,212 @@
+{
+  "frozenAt": "2026-12-18T15:35:21.633Z",
+  "input": {
+    "baselineRevision": "ae3d08aefe44e64e4d9c5c9b24cdacf141738cfb",
+    "threshold": 0.24,
+    "productionWindowHours": 48,
+    "corpusSHA256SUMS": "5fdfbf3ebb299bccc9ea862bfa07a95a4885e68b4381f6e7972dc4ae0d280a49",
+    "sourceHashes": {
+      "electron/backend/clustering.ts": "dc2116ea827b60580a27d28d5e6fe88e50f7473e0fd9ce5b6b687279f4e33dae",
+      "electron/backend/clustering-xlingual.ts": "6ed10fe444b6e0f7173c84ee9107ac96a75f901d41a21fb0f03bbd79f8600d23",
+      "electron/backend/clustering-features.ts": "d1e084423a55db626e69c3cc2dd59bcfadd8bffb64e1c6a409c1d68e2b06c355",
+      "electron/backend/clustering-ontology.ts": "328e7fcb19a303a356819c52fd2be1f14f1ec1ca0aa38c422b2e878eb429536c",
+      "electron/backend/data/bilingual-entities.json": "1fd3b8127733365a25ae863308e3b68bf3f99a636e64ee01a5b58b2e77f7be5b",
+      "electron/backend/data/bilingual-entities.ts": "39f098cd3f3395c2454ae4a56007cabd27794c777b3a5163baf3b45576ca48d4",
+      "electron/backend/data/bilingual-event-verbs.json": "d2e846207857b60aa41b3e17289c98e49000fa243b2961aeffb0813952047f5d",
+      "electron/backend/data/bilingual-event-verbs.ts": "4254e195d0e5b3825256d6bae6afe243773f6f4295ee07b830773eea9ecf4635",
+      "src/lib/ai-circle.ts": "e0f585b3576c5a3416ec1a279eeb1d33016d46565fafd68c7846a74ec9c79459",
+      "tests/helpers/r17-quality.ts": "a14fa372e746086bd3e9261868bb2a4b9779f71afc6833f53242bbc18b54f667",
+      "tests/r25-quality.gate.ts": "21353c9d66a23e5cbfad8a22abe237b3d0cac11dae15fbe840844823b28db3cd",
+      "vitest.r25-quality.config.ts": "88fdbed5b944104d580f98c952f34f84c5458571a6164c6acf02ae9db8d96331",
+      "scripts/check-r25-xlingual-overlap.mjs": "7ff27e11c5b27f3553ef16ec88fa0289fdd9ddbc12421aaa2bd356772c4206e0",
+      "scripts/build-r25-xlingual-fixtures.mjs": "7850a8bed2b28a85af369d4561fd963b6b5a6c022f24561bd8ac6ea7b7cffa24",
+      "scripts/collect-r25-xlingual.mjs": "414c640bafc3eb09f5420fb2ae8a143bc13168b9517b24295ba813a2cde5edf0",
+      "docs/design/r25/xlingual-spotcheck-30.md": "922e09105050189442fc1ad07c66277710f31f5edd5ceacf75c7118e3914bbbf",
+      "docs/design/r25/xlingual-corpus-provenance.md": "1aea8eab21b3a54d2a9a60befb018f65c379b3ae4d16d5688735518582b7b426",
+      "docs/adr/r25-xlingual-precision.md": "39bb971fa4650111be478f8b93db3ec86afb7ce0d7f2ff8c96bd0ab54e50e8f3"
+    }
+  },
+  "frozen600": {
+    "before": {
+      "total": 600,
+      "tp": 167,
+      "fp": 21,
+      "fn": 43,
+      "tn": 369,
+      "precision": 0.8882978723404256,
+      "recall": 0.7952380952380952,
+      "f1": 0.8391959798994973
+    },
+    "overall": {
+      "total": 600,
+      "positives": 210,
+      "negatives": 390,
+      "tp": 167,
+      "fp": 21,
+      "fn": 43,
+      "tn": 369,
+      "precision": 0.8882978723404256,
+      "recall": 0.7952380952380952,
+      "f1": 0.8391959798994973
+    },
+    "byLanguage": {
+      "en-en": {
+        "total": 554,
+        "positives": 194,
+        "negatives": 360,
+        "tp": 153,
+        "fp": 20,
+        "fn": 41,
+        "tn": 340,
+        "precision": 0.884393063583815,
+        "recall": 0.788659793814433,
+        "f1": 0.8337874659400544
+      },
+      "zh-zh": {
+        "total": 15,
+        "positives": 3,
+        "negatives": 12,
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "tn": 12,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "en-ja": {
+        "total": 5,
+        "positives": 3,
+        "negatives": 2,
+        "tp": 3,
+        "fp": 1,
+        "fn": 0,
+        "tn": 1,
+        "precision": 0.75,
+        "recall": 1,
+        "f1": 0.8571428571428571
+      },
+      "ja-zh": {
+        "total": 3,
+        "positives": 1,
+        "negatives": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 1,
+        "tn": 2,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "en-zh": {
+        "total": 7,
+        "positives": 5,
+        "negatives": 2,
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "tn": 2,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "ja-ko": {
+        "total": 1,
+        "positives": 0,
+        "negatives": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "zh-ja": {
+        "total": 4,
+        "positives": 0,
+        "negatives": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "ja-en": {
+        "total": 2,
+        "positives": 1,
+        "negatives": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "zh-ko": {
+        "total": 2,
+        "positives": 0,
+        "negatives": 2,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 2,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "zh-en": {
+        "total": 3,
+        "positives": 0,
+        "negatives": 3,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 3,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      },
+      "ko-en": {
+        "total": 1,
+        "positives": 1,
+        "negatives": 0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      "en-ko": {
+        "total": 2,
+        "positives": 2,
+        "negatives": 0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 1,
+        "tn": 0,
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.6666666666666666
+      },
+      "ko-zh": {
+        "total": 1,
+        "positives": 0,
+        "negatives": 1,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "precision": 1,
+        "recall": 0,
+        "f1": 0
+      }
+    },
+    "sameLanguageSHA256": "362bcf8c0015e4b4978cfafe0b2b64ce928afc08946b5a3bd5acb3fb29c33901"
+  }
+}

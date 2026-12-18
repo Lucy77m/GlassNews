@@ -12,6 +12,7 @@ import type { SourceCategory } from './sources/types'
 import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, parseAiTagsJson, sourceFromRow, db } from './source-utils'
 import { computeClusterLifecycleBadges, platformKeyOf } from './lifecycle'
 import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
+import { resolveCurationTopicId } from './topic-curation'
 
 export function clusterMatchSource(source: SourceItem): ClusterMatchSource {
   return {
@@ -164,12 +165,18 @@ export function saveSource(
         .get(existingId) as DbRow | undefined)
     : undefined
 
-  const topicId =
+  let topicId =
     preferredTopicId && database.prepare('SELECT id FROM topics WHERE id = ?').get(preferredTopicId)
       ? preferredTopicId
       : existingTopicLink
         ? String(existingTopicLink.topic_id)
         : ensureTopicForSource(source, sensitivity, batch ?? loadMatchCandidates())
+
+  // 人工合并/拆分纠偏优先：命中活动纠偏时强制落到目标 topic（保真不被重算覆盖）。
+  const curatedTopicId = resolveCurationTopicId(database, topicId, effectiveSourceId)
+  if (curatedTopicId && database.prepare('SELECT id FROM topics WHERE id = ?').get(curatedTopicId)) {
+    topicId = curatedTopicId
+  }
 
   if (existingId) {
     if (changed) {

@@ -52,3 +52,35 @@
 - 默认和受控 Vitest 记录不混用，未删除/放宽断言，跳过不计通过。Android 首次运行的签名变量空字符串问题来自隔离启动环境，原始错误保留；复核不依赖正式签名，签名配置从不打开。
 - 关闭 React Doctor 上报、API 评分及联网依赖诊断；本地 Node 网络防护没有捕获外连尝试。分数、实际安装/分发、真机/模拟器未实测项不得借历史 A4 或 R25 的结果充作本轮通过。
 - 本地原始证据按桌面/移动分别保存在 `artifacts/mobile-a5/baseline/main/` 和 `artifacts/mobile-a5/baseline/mobile/`；保留 pnpm 年龄拒绝、默认并发原始失败、受控复核、Android 原始日志及干跑冲突清单。W0 未启动桌面实窗、打包或发布。
+
+## W1 · 合并后验证（2026-12-19）
+
+- 在 mobile 普通合并经用户确认的 c17fed5；冲突解决与目录逐项核对见 [W1 合并语义审计](merge-audit.md)。不写主工作树、不重写两端历史、不发布。
+- 使用仓库两端 CI 同钉 pnpm 11.2.2 重算锁：SHA-256 a1672a453de8ea82bbeb4421e96c320b6a922bc1d229bb98ab528b8d44cfea2f。21 个直接运行时版本不变，运行时闭包 87 → 87，仅 semver 7.7.4 → 7.8.6（保留桌面既有安全覆盖）；没有额外运行时依赖或新包，npm integrity 与两端已有锁一致。Electron 精确 45.8.2。
+- 原始策略实测拒绝未成熟 Electron；pnpm 12 初次自动加例外、且重算引入新运行时可选 peer，未采纳。用户只授权这次 A5 在隔离目录对 Electron 45.8.2 加精确临时例外；其余版本仍严格 1440 分钟。冻结安装 501 包通过，隔离配置已恢复原始字节，实际工作树、Git 锁及可提交 workspace 未收录新例外。到北京时间 12:13:53.593 前，普通未加例外的安装仍可能被同一条年龄规则拒绝。
+- 只认下表锁安装后的实测。此前旧移动依赖单跑仅作诊断，不替代本轮正式门禁。
+
+| 门禁 | 实测 |
+| --- | --- |
+| typecheck／W1 定向 | PASS；定向 52 通过 |
+| 全量 Vitest（2 workers） | 1205 通过、1 失败、22 原有跳过；同 W0 基线的 R22 缺少未跟踪受保护素材 |
+| R22 单跑 | 69 通过、1 失败、1 原有跳过；原失败为 ENOENT，未打开/复制真实素材、未弱化断言 |
+| 其他 R17–R25／移动 A1–A5 | r17 33 通过 / 0 跳过；r18 19 通过 / 0 跳过；r20 31 通过 / 1 跳过；r21 32 通过 / 1 跳过；r23 70 通过 / 1 跳过；r24 80 通过 / 1 跳过；r25 71 通过 / 0 跳过；mobile-a1 23 通过 / 0 跳过；mobile-a2 26 通过 / 0 跳过；mobile-a3 35 通过 / 0 跳过；mobile-a4 36 通过 / 0 跳过；mobile-a5 6 通过 / 0 跳过 |
+| 桌面 build、四语/i18n、skill-sync、行数与红线归档 | PASS；418 个桌面文件无硬编码中文警告，MCP 51/9/7，main.ts 309/350；未做桌面实窗、打包或物理测试 |
+| mobile:sync 与浏览器端 E2E | PASS；7/7，首屏 501449 / 819200 字节，.woff 0，.woff2 8 |
+| React Doctor 0.9.23 | 本地全扫描 911 文件，0 错误 / 103 警告；外部评分与供应链外传扫描 NOT_RUN |
+| Android Debug + JUnit | PASS；7 套件，38/38；合并清单和 aapt2 均精确 6 权限 |
+| Android 未签名 Release、androidTest APK | PASS；未签名 APK/AAB、R8 mapping、Debug instrumentation APK；未运行设备测试 |
+| Android 仪器测试 | NOT_RUN；隔离 adb 为空，脚本退出 2；不以设备未跑当作通过 |
+
+首次 Playwright 缺 CI Chromium，用仓库既有本机 Chrome 模式重试；浏览器实测暴露 W1 合并后的 Node 聚类依赖，按审计最小适配后才绿，未改测试配置、阈值或断言。第一轮 Gradle 的进程环境曾把清空的合成签名变量留下空值；改成真正移除后重跑，不触碰正式签名。React Doctor 第一次因候选目录位于父工作树下而枚举 0 源文件，结果作废；阻止读取父 Git 元数据后做本地全扫描。原始失败、修正与最终实测均保存在被忽略的 W1 验收日志。前端没有运行真实模型或打包发布。
+
+| 隔离候选中的 Android 产物 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| android/app/build/outputs/apk/debug/app-debug.apk | 15609766 | b559b4fad8e6253052b4c5547114b676109d48e497e3dd841193e7c68f65f309 |
+| android/app/build/outputs/apk/release/app-release-unsigned.apk | 10306986 | 418dd89e5c356e3c5923add28873ec22f7091d24e2403af268b412174895f433 |
+| android/app/build/outputs/bundle/release/app-release.aab | 7386947 | fdf4fd1246a40256731e10055c2e54db2989b75921278aaf005c11f53f86c43e |
+| android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | 600439 | 64108f00bcd060b11502253dd2ec2709cf09448ff55651a21e2c8cb8b41502ca |
+| android/app/build/outputs/mapping/release/mapping.txt | 12542346 | c1ef66ec1cd78588ec2f7938f00bdfc13ecd37fa975c7b0b5cb7add76ad4f949 |
+
+W1 只收口合并，不替代 W5 模拟器与 W6 交接。数据互通、设备/隐私与未接线缺口继续走 W2 只读账本，不先改业务。

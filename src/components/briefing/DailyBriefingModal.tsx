@@ -19,6 +19,7 @@ import type { WeeklyReview } from '@/contracts/r21'
 import { getR21Bridge } from '@/platform/r21-bridge'
 import { buildBriefingMarkdown } from '@/lib/export-markdown'
 import { startBriefingListening } from '@/lib/audio-queues'
+import { BRIEFING_TAB_STORAGE } from '@/lib/pulse-view-intent'
 import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
@@ -57,7 +58,15 @@ export function DailyBriefingModal({
   const [selectedDate, setSelectedDate] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
-  const [tab, setTab] = useState<'daily' | 'weekly'>('daily')
+  const [tab, setTab] = useState<'daily' | 'weekly'>(() => {
+    try {
+      if (sessionStorage.getItem(BRIEFING_TAB_STORAGE) === 'weekly') {
+        sessionStorage.removeItem(BRIEFING_TAB_STORAGE)
+        return 'weekly'
+      }
+    } catch { /* storage unavailable */ }
+    return 'daily'
+  })
   const [weekly, setWeekly] = useState<WeeklyReview | null>(null)
   const [weeklyLoading, setWeeklyLoading] = useState(false)
 

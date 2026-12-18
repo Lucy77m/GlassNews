@@ -11,6 +11,10 @@ import { getPlatformAdapter } from '@/platform'
 import { startArticleListening } from '@/lib/audio-queues'
 import { PodcastListenButton } from '@/components/audio/PodcastListenButton'
 import { getR21Bridge } from '@/platform/r21-bridge'
+import { getR23Bridge } from '@/platform/r23-bridge'
+import { updateSettings } from '@/settings/store'
+import { READER_FONT_FAMILIES, READER_MEASURES } from '@/lib/reader-typography'
+import { buildSingleArticleHtml, buildSingleArticleMarkdown } from '@/lib/single-article-export'
 import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { ArticleReaderPaneProps } from './ArticleReaderPane'
@@ -110,6 +114,88 @@ export function ArticleToolbar({
     if (res.ok) onToast?.(t('r21.export.pdfSaved'))
     else if (res.error) onToast?.(res.error)
   }
+
+  const exportBlocks = doc?.blocks ?? []
+  const exportTitle = doc?.title || activeSource.title
+  const exportSubtitle = [displaySourceName(activeSource), formatDateZh(activeSource.publishedAt)]
+    .filter(Boolean)
+    .join(' · ')
+  const exportBaseName =
+    (exportTitle || 'glassnews-article').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) ||
+    'glassnews-article'
+  const downloadExport = (filename: string, content: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const handleExportCleanMd = () => {
+    if (exportBlocks.length === 0) {
+      onToast?.(t('r23.export.cleanEmpty'))
+      return
+    }
+    try {
+      const markdown = buildSingleArticleMarkdown({
+        title: exportTitle,
+        subtitle: exportSubtitle,
+        blocks: exportBlocks,
+        sourceUrl: activeSource.url,
+      })
+      downloadExport(`${exportBaseName}.md`, markdown, 'text/markdown;charset=utf-8')
+      onToast?.(t('r23.export.cleanMdSaved'))
+    } catch {
+      onToast?.(t('r23.export.cleanFailed'))
+    }
+  }
+  const handleExportCleanHtml = () => {
+    if (exportBlocks.length === 0) {
+      onToast?.(t('r23.export.cleanEmpty'))
+      return
+    }
+    try {
+      const html = buildSingleArticleHtml({
+        title: exportTitle,
+        subtitle: exportSubtitle,
+        blocks: exportBlocks,
+        sourceUrl: activeSource.url,
+        exportedAt: new Date().toISOString(),
+      })
+      downloadExport(`${exportBaseName}.html`, html, 'text/html;charset=utf-8')
+      onToast?.(t('r23.export.cleanHtmlSaved'))
+    } catch {
+      onToast?.(t('r23.export.cleanFailed'))
+    }
+  }
+  const handleExportCleanPdf = async () => {
+    if (exportBlocks.length === 0) {
+      onToast?.(t('r23.export.cleanEmpty'))
+      return
+    }
+    const bridge = getR23Bridge()
+    if (!bridge?.articleExport) {
+      onToast?.(t('r23.export.cleanFailed'))
+      return
+    }
+    try {
+      const res = await bridge.articleExport.exportPdf({
+        title: exportTitle,
+        subtitle: exportSubtitle,
+        blocks: exportBlocks,
+        sourceUrl: activeSource.url,
+      })
+      if (res.ok) onToast?.(t('r23.export.cleanPdfSaved'))
+      else if (res.error !== 'canceled') onToast?.(res.error || t('r23.export.cleanFailed'))
+    } catch {
+      onToast?.(t('r23.export.cleanFailed'))
+    }
+  }
+  const currentFont = settings?.reading.readerFontFamily ?? 'serif'
+  const currentMeasure = settings?.reading.readerMeasure ?? 'standard'
   return (
       <div role="toolbar" aria-label={t('common.textReadingTools')}
         className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
@@ -303,6 +389,39 @@ export function ArticleToolbar({
                   <button type="button" onClick={() => void exportBroadsheetPdf()}>{t('r21.export.broadsheetPdf')}</button>
                 </>
               )}
+              <button type="button" onClick={handleExportCleanMd}>{t('r23.export.cleanMd')}</button>
+              <button type="button" onClick={handleExportCleanHtml}>{t('r23.export.cleanHtml')}</button>
+              <button type="button" onClick={() => void handleExportCleanPdf()}>{t('r23.export.cleanPdf')}</button>
+              <div role="group" aria-label={t('r23.typography.fontFamily')}>
+                {READER_FONT_FAMILIES.map((font) => (
+                  <button
+                    key={font}
+                    type="button"
+                    aria-pressed={currentFont === font}
+                    onClick={() =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        reading: { ...prev.reading, readerFontFamily: font },
+                      }))
+                    }
+                  >{t(`r23.typography.${font}` as I18nKey)}</button>
+                ))}
+              </div>
+              <div role="group" aria-label={t('r23.typography.measure')}>
+                {READER_MEASURES.map((measure) => (
+                  <button
+                    key={measure}
+                    type="button"
+                    aria-pressed={currentMeasure === measure}
+                    onClick={() =>
+                      updateSettings((prev) => ({
+                        ...prev,
+                        reading: { ...prev.reading, readerMeasure: measure },
+                      }))
+                    }
+                  >{t(`r23.typography.${measure}` as I18nKey)}</button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => {

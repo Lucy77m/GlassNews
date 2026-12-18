@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { storage, reportFault } from '../../stability/storage-fault'
 import {
   buildCommentCacheKey,
   COMMENT_CACHE_MAX_ENTRIES,
@@ -57,6 +58,7 @@ export function readCommentCache<T = unknown>(
 }
 
 export function writeCommentCache<T = unknown>(db: DatabaseSync, input: WriteCommentCacheInput<T>): boolean {
+  if (storage.fault) return false
   const nowMs = input.nowMs ?? Date.now()
   try {
     const fetchedAt = new Date(nowMs).toISOString()
@@ -83,7 +85,8 @@ export function writeCommentCache<T = unknown>(db: DatabaseSync, input: WriteCom
     )
     pruneCommentCache(db, nowMs)
     return true
-  } catch {
+  } catch (error) {
+    reportFault(error)
     return false
   }
 }

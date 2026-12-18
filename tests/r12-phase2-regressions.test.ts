@@ -347,7 +347,7 @@ describe('Phase 2: regressions', () => {
     })
     expect(textarea.value).toBe('https://demo.invalid/demo-source')
     const saveButton = Array.from(host.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('仅保存到本地并更新变化'),
+      button.textContent?.includes('存入稍后读'),
     ) as HTMLButtonElement
     expect(saveButton).toBeTruthy()
     expect(saveButton.disabled).toBe(false)

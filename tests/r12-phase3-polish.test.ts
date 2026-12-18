@@ -48,7 +48,7 @@ async function fillDemoAndSubmit(host: HTMLElement, window: Window & typeof glob
     demo!.dispatchEvent(new window.Event('click', { bubbles: true }))
     await Promise.resolve()
   })
-  const save = buttonByText(host, '仅保存到本地并更新变化')
+  const save = buttonByText(host, '存入稍后读')
   expect(save).toBeTruthy()
   await act(async () => {
     save!.dispatchEvent(new window.Event('click', { bubbles: true }))
@@ -197,7 +197,7 @@ describe('Phase 3: standalone capture outcome and quick-capture polish', () => {
     const modals = readFileSync(resolve(__dirname, '..', 'src/app/components/WorkspaceModals.tsx'), 'utf8')
     const handlers = readFileSync(resolve(__dirname, '..', 'src/app/hooks/useWorkspaceHandlers.ts'), 'utf8')
     const app = readFileSync(resolve(__dirname, '..', 'src/app/App.tsx'), 'utf8')
-    expect(modals).toMatch(/<QuickCaptureModal[\s\S]*?onSubmit=\{\(payload\) => handleCaptureSubmit\(payload, undefined, \{ suppressToast: true \}\)\}/)
+    expect(modals).toMatch(/<QuickCaptureModal[\s\S]*?onSubmit=\{\(payload\) => props\.handleCaptureSubmit\(payload, undefined, \{ suppressToast: true \}\)\}/)
     expect(handlers).toMatch(/if \(!options\?\.suppressToast\) showToast\(message\)/)
     expect(app).toMatch(/return \{ saved: true, notified: outcome\.notified \}/)
     expect(app).toMatch(/await handleCaptureSubmit\(payload, undefined, \{ suppressToast: true \}\)/)

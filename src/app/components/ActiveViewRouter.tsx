@@ -8,106 +8,17 @@ import { markAllTopicChangesRead, markSingleChangeRead } from '@/lib/workspace-a
 import { CATEGORY_LABELS, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { updateWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
-import {lazy,Suspense} from 'react'
+import {lazy,Suspense,type ReactElement} from 'react'
 const AiDeskView=lazy(()=>import('@/views/ai-desk/AiDeskView').then(m=>({default:m.AiDeskView})))
-import { ChannelsView } from '@/views/channels/ChannelsView'
-import { GitHubView } from '@/views/github/GitHubView'
-import { PulseView } from '@/views/pulse/PulseView'
+const ChannelsView=lazy(()=>import('@/views/channels/ChannelsView').then(m=>({default:m.ChannelsView})))
+const GitHubView=lazy(()=>import('@/views/github/GitHubView').then(m=>({default:m.GitHubView})))
+const PulseView=lazy(()=>import('@/views/pulse/PulseView').then(m=>({default:m.PulseView})))
+// WatchlistView 保持静态导入：其模块名含品牌词，动态 import 字符串会被文案守卫误判为外露词。
 import { WatchlistView } from '@/views/watchlist/WatchlistView'
 import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
 import { useI18n } from '@/i18n/useI18n'
 
-export function ActiveViewRouter({
-  readState, clustersRevision, ensureBackendCluster,
-  settings,
-  credentials,
-  workspaceHydrated,
-  persistence,
-  view,
-  githubLanguage,
-  githubTopic,
-  setAiDeskTab,
-  watchTab, readingTarget,
-  channelTarget,
-  channelMode,
-  setChannelMode,
-  newsstandFilter,
-  setNewsstandFilter,
-  syncingChannelKey,
-  setCategoryMenuOpen,
-  activeCustomTopic,
-  domainFilter,
-  rightRailCollapsed,
-  setSelectedClusterId,
-  setDrawer,
-  setQuickCaptureOpen,
-  setBriefingOpen,
-  alerts,
-  ledgerQueueFilter,
-  ledgerQueueToken,
-  adapterStatuses,
-  backendSyncing,
-  syncingAdapterId,
-  hasMoreClusters,
-  loadMoreBackendClusters,
-  setBackendDebates,
-  backendDebateRuns,
-  debateRunning,
-  debateError,
-  syncAllSources,
-  syncSingleAdapter,
-  syncFolderFeeds,
-  openChannelEntry,
-  toggleChannelPin,
-  refreshChannel,
-  visibleChanges,
-  effectiveClusters,
-  keywordFiltered,
-  customTopicMatches,
-  filteredClusters,
-  activeCluster,
-  activeDebate,
-  runActiveDebate,
-  filteredCapsules,
-  effectiveTrackings,
-  unreadCountByTopic,
-  savedArticles,
-  savedUrlSet,
-  hasConfiguredAiProvider,
-  webViewSuppressed,
-  navigateView,
-  openAiDeskDebate,
-  openChannelsAt,
-  handleDomainSelect,
-  openTopicEditor,
-  getTopicActions,
-  expandWorkspaceRightRail,
-  saveCapsule,
-  handleVerifyCapsule,
-  handleDeleteCapsule,
-  handleSnoozeCapsule,
-  handleResumeCapsule,
-  handleMuteReminders7d,
-  handleSetTrackingStatus,
-  handleTogglePin,
-  handleSaveSnapshot,
-  runOfflineSnapshotForArticle,
-  handleToggleSaveArticle,
-  handleUpdateSavedArticleMeta,
-  handleMarkArticleRead,
-  openTranslationSettings,
-  openSourcesSettings,
-  handleExportRecoveryReport,
-  handleBackupAndReset,
-  channelDirectory,
-  activeChannel,
-  activeAiTab,
-  swarmRunner,
-  swarmBacktest,
-  openSwarmForCluster,
-  applySuggestedSwarmModel,
-  openSwarmInterview,
-}: Pick<DesktopWorkspace,
+type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'readState'
   | 'settings'
   | 'credentials'
@@ -145,6 +56,7 @@ export function ActiveViewRouter({
   | 'debateRunning'
   | 'debateError'
   | 'syncAllSources'
+  | 'handleSwitchNetworkMode'
   | 'syncSingleAdapter'
   | 'syncFolderFeeds'
   | 'openChannelEntry'
@@ -197,219 +109,248 @@ export function ActiveViewRouter({
   | 'openSwarmForCluster'
   | 'applySuggestedSwarmModel'
   | 'openSwarmInterview'
->) {
+>
+
+export function ActiveViewRouter(props: ActiveViewRouterProps) {
   const { t } = useI18n()
+  const { persistence, workspaceHydrated, view } = props
+  const View = VIEW_ROUTES[view]
   return (
-      <ErrorBoundary key={view} scope={t('common.mainInterface')}>
-        {persistence.recovery ? (
-          <WorkspaceRecoveryView
-            reason={persistence.recovery}
-            onExport={handleExportRecoveryReport}
-            onReset={handleBackupAndReset}
-          />
-        ) : !workspaceHydrated ? (
-          <ContentState title={t('common.loadingLocalWorkbench')} />
-        ) : (
-          <div key={view} className="animate-content-fade h-full">
-            {view === 'realtime' && (
-              <PulseView
-                revision={clustersRevision}
-                onEnsureTopic={ensureBackendCluster}
-                clusters={filteredClusters}
-                domainFilter={domainFilter}
-                customTopic={activeCustomTopic}
-                customTopicMatches={customTopicMatches}
-                onEditTopic={openTopicEditor}
-                getTopicActions={getTopicActions}
-                onSubfilterMenuOpenChange={setCategoryMenuOpen}
-                defaultLens={settings.reading.defaultLens}
-                defaultSortMode={settings.reading.liveWireSort}
-                rightRailCollapsed={rightRailCollapsed}
-                webViewSuppressed={webViewSuppressed}
-                settings={settings}
-                credentials={credentials}
-                trackings={effectiveTrackings}
-                unreadCountByTopic={unreadCountByTopic}
-                savedUrls={savedUrlSet}
-                syncing={backendSyncing}
-                hasMoreClusters={hasMoreClusters}
-                onLoadMoreClusters={loadMoreBackendClusters}
-                mutedCount={keywordFiltered.mutedCount}
-                onResetDomain={() => handleDomainSelect('all')}
-                selectedClusterId={activeCluster?.id ?? ''}
-                onSelectCluster={setSelectedClusterId}
-                onSetTrackingStatus={handleSetTrackingStatus}
-                onTogglePin={handleTogglePin}
-                onSaveSnapshot={handleSaveSnapshot}
-                onToggleSaveArticle={handleToggleSaveArticle}
-                onSyncAll={() => void syncAllSources()}
-                onOpenChangeLog={(id) => setDrawer({ kind: 'changelog', clusterId: id })}
-                onContrast={(id) => setDrawer({ kind: 'contrast', clusterId: id })}
-                onDebate={openAiDeskDebate}
-                onOpenChannels={openChannelsAt}
-                onOpenSourcesSettings={openSourcesSettings}
-                onCapture={() => setQuickCaptureOpen(true)}
-                onOpenTranslationSettings={openTranslationSettings}
-                onToast={showToast}
-                onOpenBriefing={() => setBriefingOpen(true)}
-                unreadAlertCount={alerts.length}
-                readState={readState}
-              />
-            )}
-
-            {view === 'channels' && (
-              <ChannelsView
-                mode={channelMode}
-                onModeChange={(next) => {
-                  setChannelMode(next)
-                  if (next === 'overview') {
-                    const readerWeb = getPlatformAdapter().desktop?.readerWeb
-                    if (readerWeb) void readerWeb.close()
-                  }
-                }}
-                directory={channelDirectory}
-                newsstandFilter={newsstandFilter}
-                onNewsstandFilterChange={setNewsstandFilter}
-                pinnedChannelKeys={settings.navigation.pinnedChannels}
-                adapterStatuses={adapterStatuses}
-                settings={settings}
-                rightRailCollapsed={rightRailCollapsed}
-                webViewSuppressed={webViewSuppressed}
-                activeChannel={activeChannel}
-                initialSourceUrl={channelTarget?.sourceUrl}
-                savedUrls={savedUrlSet}
-                syncingAdapterId={syncingAdapterId}
-                syncingChannelKey={syncingChannelKey}
-                backendSyncing={backendSyncing}
-                onSyncAdapter={syncSingleAdapter}
-                onSyncFeedUrls={syncFolderFeeds}
-                onRefreshChannel={refreshChannel}
-                onTogglePinChannel={toggleChannelPin}
-                onSelectChannel={openChannelEntry}
-                onToggleSaveArticle={handleToggleSaveArticle}
-                onOpenAiDeskForSource={(src) => {
-                  const matchedCluster = effectiveClusters.find((c) =>
-                    c.sources.some((item) => item.url === src.url),
-                  )
-                  if (matchedCluster) {
-                    openAiDeskDebate(matchedCluster.id)
-                  } else {
-                    setAiDeskTab('debate')
-                    navigateView('ai_desk')
-                  }
-                }}
-                onOpenSourcesSettings={openSourcesSettings}
-                onOpenTranslationSettings={openTranslationSettings}
-                onToast={showToast}
-                readState={readState}
-              />
-            )}
-
-            {view === 'github' && (
-              <GitHubView language={githubLanguage} topic={githubTopic}
-                collapsed={rightRailCollapsed} suppressed={webViewSuppressed}
-                settings={settings} onSources={openSourcesSettings} />
-            )}
-            {view === 'watchlist' && (
-              <WatchlistView
-                revision={clustersRevision}
-                key={readingTarget?.id} initialTarget={readingTarget}
-                tab={watchTab}
-                clusters={effectiveClusters}
-                settings={settings}
-                trackings={effectiveTrackings}
-                changes={visibleChanges}
-                unreadCountByTopic={unreadCountByTopic}
-                savedArticles={savedArticles}
-                readState={readState}
-                rightRailCollapsed={rightRailCollapsed}
-                webViewSuppressed={webViewSuppressed}
-                onSelectClusterInRealtime={(id) => {
-                  setSelectedClusterId(id)
-                  navigateView('realtime')
-                }}
-                onSetTrackingStatus={handleSetTrackingStatus}
-                onTogglePin={handleTogglePin}
-                onSaveSnapshot={handleSaveSnapshot}
-                onMarkChangeRead={(changeId) =>
-                  updateWorkspace((current) => markSingleChangeRead(current, changeId))
-                }
-                onMarkAllTopicChangesRead={(topicId) =>
-                  updateWorkspace((current) => markAllTopicChangesRead(current, topicId))
-                }
-                onToggleSaveArticle={handleToggleSaveArticle}
-                onMarkArticleRead={handleMarkArticleRead}
-                onUpdateSavedArticleMeta={handleUpdateSavedArticleMeta}
-                onRetryOfflineSnapshot={runOfflineSnapshotForArticle}
-                onOpenDebate={openAiDeskDebate}
-                onOpenTranslationSettings={openTranslationSettings}
-                onGoRealtime={() => navigateView('realtime')}
-                onGoChannels={() => navigateView('channels')}
-                onToast={showToast}
-                hasMoreClusters={hasMoreClusters}
-                onLoadMoreClusters={loadMoreBackendClusters}
-              />
-            )}
-
-            {view === 'ai_desk' && (
-              <Suspense fallback={<p role="status">{t('common.loading')}</p>}><AiDeskView
-                tab={activeAiTab}
-                hasAiProvider={hasConfiguredAiProvider}
-                onOpenModelSettings={openTranslationSettings}
-                onGoRealtime={() => navigateView('realtime')}
-                onOpenSwarm={(clusterId) => openSwarmForCluster(clusterId)}
-                swarmRunner={swarmRunner}
-                swarmBacktest={swarmBacktest}
-                swarmStepHour={settings.reading.swarmStepHour}
-                onApplySuggestedSwarmModel={applySuggestedSwarmModel}
-                onSwarmInterview={openSwarmInterview}
-                clusters={filteredClusters}
-                activeCluster={activeCluster}
-                activeDebate={activeDebate}
-                rightRailCollapsed={rightRailCollapsed}
-                onExpandRightRail={expandWorkspaceRightRail}
-                onSelectCluster={setSelectedClusterId}
-                onResetDomain={() => handleDomainSelect('all')}
-                onSaveCapsule={saveCapsule}
-                onRunDebate={() => void runActiveDebate()}
-                debateRunning={debateRunning}
-                debateError={debateError}
-                debateRuns={backendDebateRuns}
-                debateMaxRounds={settings.byok.debateMaxRounds}
-                onRestoreDebateRun={(run) => {
-                  const session = debateSessionFromRun(run)
-                  if (session) {
-                    setBackendDebates((current) => ({ ...current, [run.topicId]: session }))
-                  }
-                }}
-                capsules={filteredCapsules}
-                domainLabel={
-                  domainFilter === 'all' ? undefined : activeCustomTopic?.label ?? CATEGORY_LABELS[isCustomCategoryKey(domainFilter) ? 'all' : domainFilter]
-                }
-                ledgerQueueFilter={ledgerQueueFilter}
-                ledgerQueueToken={ledgerQueueToken}
-                showDueBanner={
-                  settings.reminders.inAppDueBanner &&
-                  !isReminderMuted(settings.reminders.mutedUntil)
-                }
-                onMuteReminders7d={handleMuteReminders7d}
-                onVerifyCapsule={handleVerifyCapsule}
-                onSnoozeCapsule={handleSnoozeCapsule}
-                onResumeCapsule={handleResumeCapsule}
-                onDeleteCapsule={handleDeleteCapsule}
-                onCorrectDueDate={(id, dueAt) =>
-                  updateWorkspace((current) => ({
-                    ...current,
-                    capsules: current.capsules.map((capsule) =>
-                      capsule.id === id ? { ...capsule, dueAt } : capsule,
-                    ),
-                  }))
-                }
-                onToast={showToast}
-              /></Suspense>
-            )}
-          </div>
-        )}
-      </ErrorBoundary>
+    <ErrorBoundary onHome={()=>props.navigateView('realtime')} key={view} scope={t('common.mainInterface')}>
+      {persistence.recovery ? (
+        <WorkspaceRecoveryView
+          reason={persistence.recovery}
+          onExport={props.handleExportRecoveryReport}
+          onReset={props.handleBackupAndReset}
+        />
+      ) : !workspaceHydrated ? (
+        <ContentState title={t('common.loadingLocalWorkbench')} />
+      ) : (
+        <div key={view} className="animate-content-fade h-full">
+          <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
+            {View ? <View {...props} /> : null}
+          </Suspense>
+        </div>
+      )}
+    </ErrorBoundary>
   )
+}
+
+function RealtimeRoute(props: ActiveViewRouterProps) {
+  return (
+    <PulseView
+      revision={props.clustersRevision}
+      onEnsureTopic={props.ensureBackendCluster}
+      clusters={props.filteredClusters}
+      domainFilter={props.domainFilter}
+      customTopic={props.activeCustomTopic}
+      customTopicMatches={props.customTopicMatches}
+      onEditTopic={props.openTopicEditor}
+      getTopicActions={props.getTopicActions}
+      onSubfilterMenuOpenChange={props.setCategoryMenuOpen}
+      defaultLens={props.settings.reading.defaultLens}
+      defaultSortMode={props.settings.reading.liveWireSort}
+      rightRailCollapsed={props.rightRailCollapsed}
+      webViewSuppressed={props.webViewSuppressed}
+      settings={props.settings}
+      credentials={props.credentials}
+      trackings={props.effectiveTrackings}
+      unreadCountByTopic={props.unreadCountByTopic}
+      savedUrls={props.savedUrlSet}
+      syncing={props.backendSyncing}
+      hasMoreClusters={props.hasMoreClusters}
+      onLoadMoreClusters={props.loadMoreBackendClusters}
+      mutedCount={props.keywordFiltered.mutedCount}
+      onResetDomain={() => props.handleDomainSelect('all')}
+      selectedClusterId={props.activeCluster?.id ?? ''}
+      onSelectCluster={props.setSelectedClusterId}
+      onSetTrackingStatus={props.handleSetTrackingStatus}
+      onTogglePin={props.handleTogglePin}
+      onSaveSnapshot={props.handleSaveSnapshot}
+      onToggleSaveArticle={props.handleToggleSaveArticle}
+      onSyncAll={() => void props.syncAllSources()}
+      onSwitchNetworkMode={props.handleSwitchNetworkMode}
+      onOpenChangeLog={(id) => props.setDrawer({ kind: 'changelog', clusterId: id })}
+      onContrast={(id) => props.setDrawer({ kind: 'contrast', clusterId: id })}
+      onDebate={props.openAiDeskDebate}
+      onOpenChannels={props.openChannelsAt}
+      onOpenSourcesSettings={props.openSourcesSettings}
+      onCapture={() => props.setQuickCaptureOpen(true)}
+      onOpenTranslationSettings={props.openTranslationSettings}
+      onToast={showToast}
+      onOpenBriefing={() => props.setBriefingOpen(true)}
+      unreadAlertCount={props.alerts.length}
+      readState={props.readState}
+    />
+  )
+}
+
+function ChannelsRoute(props: ActiveViewRouterProps) {
+  return (
+    <ChannelsView
+      mode={props.channelMode}
+      onModeChange={(next) => {
+        props.setChannelMode(next)
+        if (next === 'overview') {
+          const readerWeb = getPlatformAdapter().desktop?.readerWeb
+          if (readerWeb) void readerWeb.close()
+        }
+      }}
+      directory={props.channelDirectory}
+      newsstandFilter={props.newsstandFilter}
+      onNewsstandFilterChange={props.setNewsstandFilter}
+      pinnedChannelKeys={props.settings.navigation.pinnedChannels}
+      adapterStatuses={props.adapterStatuses}
+      settings={props.settings}
+      rightRailCollapsed={props.rightRailCollapsed}
+      webViewSuppressed={props.webViewSuppressed}
+      activeChannel={props.activeChannel}
+      initialSourceUrl={props.channelTarget?.sourceUrl}
+      savedUrls={props.savedUrlSet}
+      syncingAdapterId={props.syncingAdapterId}
+      syncingChannelKey={props.syncingChannelKey}
+      backendSyncing={props.backendSyncing}
+      onSyncAdapter={props.syncSingleAdapter}
+      onSyncFeedUrls={props.syncFolderFeeds}
+      onRefreshChannel={props.refreshChannel}
+      onTogglePinChannel={props.toggleChannelPin}
+      onSelectChannel={props.openChannelEntry}
+      onToggleSaveArticle={props.handleToggleSaveArticle}
+      onOpenAiDeskForSource={(src) => {
+        const matchedCluster = props.effectiveClusters.find((c) =>
+          c.sources.some((item) => item.url === src.url),
+        )
+        if (matchedCluster) {
+          props.openAiDeskDebate(matchedCluster.id)
+        } else {
+          props.setAiDeskTab('debate')
+          props.navigateView('ai_desk')
+        }
+      }}
+      onOpenSourcesSettings={props.openSourcesSettings}
+      onOpenTranslationSettings={props.openTranslationSettings}
+      onToast={showToast}
+      readState={props.readState}
+    />
+  )
+}
+
+function GithubRoute(props: ActiveViewRouterProps) {
+  return (
+    <GitHubView language={props.githubLanguage} topic={props.githubTopic}
+      collapsed={props.rightRailCollapsed} suppressed={props.webViewSuppressed}
+      settings={props.settings} onSources={props.openSourcesSettings}
+      onSelectTopic={(id) => { props.setSelectedClusterId(id); props.navigateView('realtime') }} />
+  )
+}
+
+function WatchlistRoute(props: ActiveViewRouterProps) {
+  return (
+    <WatchlistView
+      revision={props.clustersRevision}
+      key={props.readingTarget?.id} initialTarget={props.readingTarget}
+      tab={props.watchTab}
+      clusters={props.effectiveClusters}
+      settings={props.settings}
+      trackings={props.effectiveTrackings}
+      changes={props.visibleChanges}
+      unreadCountByTopic={props.unreadCountByTopic}
+      savedArticles={props.savedArticles}
+      readState={props.readState}
+      rightRailCollapsed={props.rightRailCollapsed}
+      webViewSuppressed={props.webViewSuppressed}
+      onSelectClusterInRealtime={(id) => {
+        props.setSelectedClusterId(id)
+        props.navigateView('realtime')
+      }}
+      onSetTrackingStatus={props.handleSetTrackingStatus}
+      onTogglePin={props.handleTogglePin}
+      onSaveSnapshot={props.handleSaveSnapshot}
+      onMarkChangeRead={(changeId) =>
+        updateWorkspace((current) => markSingleChangeRead(current, changeId))
+      }
+      onMarkAllTopicChangesRead={(topicId) =>
+        updateWorkspace((current) => markAllTopicChangesRead(current, topicId))
+      }
+      onToggleSaveArticle={props.handleToggleSaveArticle}
+      onMarkArticleRead={props.handleMarkArticleRead}
+      onUpdateSavedArticleMeta={props.handleUpdateSavedArticleMeta}
+      onRetryOfflineSnapshot={props.runOfflineSnapshotForArticle}
+      onOpenDebate={props.openAiDeskDebate}
+      onOpenTranslationSettings={props.openTranslationSettings}
+      onGoRealtime={() => props.navigateView('realtime')}
+      onGoChannels={() => props.navigateView('channels')}
+      onToast={showToast}
+      hasMoreClusters={props.hasMoreClusters}
+      onLoadMoreClusters={props.loadMoreBackendClusters}
+    />
+  )
+}
+
+function AiDeskRoute(props: ActiveViewRouterProps) {
+  return (
+    <Suspense fallback={<p role="status">{'…'}</p>}><AiDeskView
+      tab={props.activeAiTab}
+      hasAiProvider={props.hasConfiguredAiProvider}
+      onOpenModelSettings={props.openTranslationSettings}
+      onGoRealtime={() => props.navigateView('realtime')}
+      onOpenSwarm={(clusterId) => props.openSwarmForCluster(clusterId)}
+      swarmRunner={props.swarmRunner}
+      swarmBacktest={props.swarmBacktest}
+      swarmStepHour={props.settings.reading.swarmStepHour}
+      onApplySuggestedSwarmModel={props.applySuggestedSwarmModel}
+      onSwarmInterview={props.openSwarmInterview}
+      clusters={props.filteredClusters}
+      activeCluster={props.activeCluster}
+      activeDebate={props.activeDebate}
+      rightRailCollapsed={props.rightRailCollapsed}
+      onExpandRightRail={props.expandWorkspaceRightRail}
+      onSelectCluster={props.setSelectedClusterId}
+      onResetDomain={() => props.handleDomainSelect('all')}
+      onSaveCapsule={props.saveCapsule}
+      onRunDebate={() => void props.runActiveDebate()}
+      debateRunning={props.debateRunning}
+      debateError={props.debateError}
+      debateRuns={props.backendDebateRuns}
+      debateMaxRounds={props.settings.byok.debateMaxRounds}
+      onRestoreDebateRun={(run) => {
+        const session = debateSessionFromRun(run)
+        if (session) {
+          props.setBackendDebates((current) => ({ ...current, [run.topicId]: session }))
+        }
+      }}
+      capsules={props.filteredCapsules}
+      domainLabel={
+        props.domainFilter === 'all' ? undefined : props.activeCustomTopic?.label ?? CATEGORY_LABELS[isCustomCategoryKey(props.domainFilter) ? 'all' : props.domainFilter]
+      }
+      ledgerQueueFilter={props.ledgerQueueFilter}
+      ledgerQueueToken={props.ledgerQueueToken}
+      showDueBanner={
+        props.settings.reminders.inAppDueBanner &&
+        !isReminderMuted(props.settings.reminders.mutedUntil)
+      }
+      onMuteReminders7d={props.handleMuteReminders7d}
+      onVerifyCapsule={props.handleVerifyCapsule}
+      onSnoozeCapsule={props.handleSnoozeCapsule}
+      onResumeCapsule={props.handleResumeCapsule}
+      onDeleteCapsule={props.handleDeleteCapsule}
+      onCorrectDueDate={(id, dueAt) =>
+        updateWorkspace((current) => ({
+          ...current,
+          capsules: current.capsules.map((capsule) =>
+            capsule.id === id ? { ...capsule, dueAt } : capsule,
+          ),
+        }))
+      }
+      onToast={showToast}
+    /></Suspense>
+  )
+}
+
+const VIEW_ROUTES: Record<string, (props: ActiveViewRouterProps) => ReactElement> = {
+  realtime: RealtimeRoute,
+  channels: ChannelsRoute,
+  github: GithubRoute,
+  watchlist: WatchlistRoute,
+  ai_desk: AiDeskRoute,
 }

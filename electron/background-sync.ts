@@ -1,6 +1,11 @@
 import { showRuleNotification } from './backend/rule-notifications'
-import { BrowserWindow, Notification } from 'electron'
-import { readStoredSettings, readFeedSyncSecret } from './settings-service'
+import { app, BrowserWindow } from 'electron'
+import { showDesktopNotice } from './desktop-notice'
+import { readStoredSettings, readFeedSyncSecret, writeStoredSettings } from './settings-service'
+import { join } from 'node:path'
+import { AUTO_BACKUP_DIR_NAME, createAutoBackupRunner } from './auto-backup-service'
+import { buildFullWorkspaceBackup } from './backup-export'
+import { isPortableBuild } from './release-config'
 import { runScheduleTick } from './schedule-runtime'
 import { listBackendClusters, syncBackendAll } from './backend-service'
 import { cacheArticlesOfflineBatch, DEFAULT_OFFLINE_MEDIA_LIMIT_MB } from './backend/offline-media'
@@ -9,10 +14,14 @@ import { evaluatePostSyncAlerts, type AlertEvaluationSettings } from './backend/
 import { refreshPendingIndex } from './backend/search-index'
 import { captureDatabaseCancellation } from './backend/database'
 import { type MainLogger } from './logger'
+import { paused, runtime } from './stability/runtime'
+import { recordEvent } from './backend/health-snapshot'
+import { getDatabase } from './backend/database'
 import { pruneExpiredData } from './backend/storage-maintenance'
 import { asRecord } from './desktop-settings'
 import { evaluateAutomationRules } from './backend/rule-engine'
 import { dispatchWebhookEvents, type WebhookDispatchEvent } from './backend/webhook-dispatcher'
+import { isExportDeepLinkEnabled } from './deep-link-format'
 import { sanitizeAutomationSettings } from '../src/contracts/automation-settings'
 import { buildSyncAllOptionsFromSettings } from '../src/contracts/sync-options'
 export { buildSyncAllOptionsFromSettings } from '../src/contracts/sync-options'
@@ -80,20 +89,45 @@ interface BackgroundSyncContext {
   readonly isQuitting: boolean
 }
 
+function automaticDays(settings: unknown) {
+  const auto = asRecord(asRecord(asRecord(settings).maintenance).autoRetention)
+  const days = auto.keepDays
+  return auto.enabled === true && typeof days === 'number' && Number.isInteger(days) && days >= 1 && days <= 3650 ? days : 0
+}
+
 export function createBackgroundSync(ctx: BackgroundSyncContext) {
   let backgroundSyncTimer: ReturnType<typeof setInterval> | null = null
   let scheduleSlotTimer: ReturnType<typeof setInterval> | null = null
   let startupPruneTimer: ReturnType<typeof setTimeout> | null = null
   let backgroundSyncInFlight = false
   let disposed = false
-  const workspaceUnavailable = () => disposed || ctx.isQuitting || ctx.backupRestoreInFlight
+  const workspaceUnavailable = () => disposed || ctx.isQuitting || ctx.backupRestoreInFlight || paused()
+  const runAutoBackup = createAutoBackupRunner({
+    readSettings: readStoredSettings,
+    writeSettings: writeStoredSettings,
+    dir: join(app.getPath('userData'), AUTO_BACKUP_DIR_NAME),
+    buildBackup: () => buildFullWorkspaceBackup(),
+    isPortable: isPortableBuild(),
+    isTest: Boolean(process.env.VITEST) || process.env.NODE_ENV === 'test',
+  })
+
+  async function runDueAutoBackup(): Promise<void> {
+    if (workspaceUnavailable()) return
+    try {
+      const result = await runAutoBackup()
+      if (result.ran) ctx.logger?.info('automatic workspace backup completed', { pruned: result.pruned.length })
+    } catch (error) {
+      ctx.logger?.warn('automatic workspace backup failed', error)
+    }
+  }
 
   function runLightweightRetentionPrune(reason: string): void {
     if (workspaceUnavailable()) return
     try {
-      const { retentionDays } = readStorageSettingsFields(readStoredSettings())
+      const retentionDays = automaticDays(readStoredSettings())
       if (retentionDays <= 0) return
       const result = pruneExpiredData(retentionDays, { compact: false })
+      recordEvent(getDatabase(),'retention-run')
       if (
         result.deletedSources > 0 ||
         result.deletedTopics > 0 ||
@@ -135,19 +169,13 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
         if (ctx.mainWindow && !ctx.mainWindow.isDestroyed() && !ctx.mainWindow.webContents.isDestroyed()) {
           ctx.mainWindow.webContents.send('alerts:batch', outcome.batch)
         }
-        if (outcome.shouldNotifyDesktop && Notification.isSupported()) {
-          const notice = new Notification({
+        if (outcome.shouldNotifyDesktop) {
+          showDesktopNotice({
             title: outcome.batch.summaryTitle,
             body: outcome.batch.summaryBody,
+            category: 'alert-batch',
+            settings: rawSettings,
           })
-          notice.on('click', () => {
-            if (ctx.mainWindow && !ctx.mainWindow.isDestroyed()) {
-              if (ctx.mainWindow.isMinimized()) ctx.mainWindow.restore()
-              ctx.mainWindow.show()
-              ctx.mainWindow.focus()
-            }
-          })
-          notice.show()
         }
       }
       void runAutomationAfterSync(rawSettings, evalSettings, outcome)
@@ -235,6 +263,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
       }
       if (events.length > 0 && automation.webhooks.length > 0) {
         await dispatchWebhookEvents(automation.webhooks, events, {
+          includeDeepLink: isExportDeepLinkEnabled(evalSettings),
           globalSettings: {
             quietHoursEnabled: evalSettings.reminders.quietHoursEnabled,
             quietHoursStart: evalSettings.reminders.quietHoursStart,
@@ -250,6 +279,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
 
   async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void> {
     if (backgroundSyncInFlight || workspaceUnavailable()) return
+    const start = Date.now()
     const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
     backgroundSyncInFlight = true
     try {
@@ -266,6 +296,8 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
         totalImported: result.totalImported,
         clusters: result.clusters,
       })
+      if (result.ok) runtime.lastSync = Date.now()
+      runtime.lastSyncMs = Date.now()-start
       runLightweightRetentionPrune('post-sync')
       try {
         refreshPendingIndex()
@@ -301,11 +333,13 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
       scheduleSlotTimer = null
     }
     if (disposed || ctx.isQuitting) return
+    void runDueAutoBackup()
     scheduleSlotTimer = setInterval(() => {
       if (workspaceUnavailable()) return
       void runScheduleTick(new Date()).catch((error) => {
         ctx.logger?.warn('schedule slot tick failed', error)
       })
+      void runDueAutoBackup()
     }, 60_000)
     const intervalMinutes = readRefreshIntervalMin(rawSettings)
     if (intervalMinutes <= 0) return
@@ -315,7 +349,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
   }
 
   function scheduleStartupPrune(settings: unknown): void {
-    if (readStorageSettingsFields(settings).retentionDays <= 0 || disposed || ctx.isQuitting) return
+    if (automaticDays(settings) <= 0 || disposed || ctx.isQuitting) return
     startupPruneTimer = setTimeout(() => {
       startupPruneTimer = null
       runLightweightRetentionPrune('startup')

@@ -124,6 +124,7 @@ export function buildLocalSyncEnvelope(
         suffixText: String(row.suffix_text ?? ''),
         color: String(row.color ?? 'amber'),
         note: String(row.note ?? ''),
+        category: String(row.category ?? 'quote'),
         createdAt: String(row.created_at ?? nowIso),
       })
     }
@@ -346,20 +347,20 @@ export function applyLocalSyncEnvelope(
         db.prepare(
           `INSERT INTO article_highlights (
              id, article_url, normalized_url, article_title, platform, source_label, block_index,
-             start_offset, end_offset, quote_text, prefix_text, suffix_text, color, note, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             start_offset, end_offset, quote_text, prefix_text, suffix_text, color, note, category, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET
              article_url = excluded.article_url, normalized_url = excluded.normalized_url,
              article_title = excluded.article_title, platform = excluded.platform, source_label = excluded.source_label,
              block_index = excluded.block_index, start_offset = excluded.start_offset, end_offset = excluded.end_offset,
              quote_text = excluded.quote_text, prefix_text = excluded.prefix_text, suffix_text = excluded.suffix_text,
-             color = excluded.color, note = excluded.note, updated_at = excluded.updated_at`,
+             color = excluded.color, note = excluded.note, category = excluded.category, updated_at = excluded.updated_at`,
         ).run(
           e.id, String(p.articleUrl ?? ''), String(p.normalizedUrl ?? ''), String(p.articleTitle ?? ''),
           String(p.platform ?? ''), p.sourceLabel == null ? null : String(p.sourceLabel), Number(p.blockIndex ?? 0),
           Number(p.startOffset ?? 0), Number(p.endOffset ?? 0), String(p.quoteText ?? ''),
           String(p.prefixText ?? ''), String(p.suffixText ?? ''), String(p.color ?? 'amber'),
-          String(p.note ?? ''), String(p.createdAt ?? e.updatedAt), e.updatedAt,
+          String(p.note ?? ''), String(p.category ?? 'quote'), String(p.createdAt ?? e.updatedAt), e.updatedAt,
         )
       } else if (e.kind === 'read_state' && hasTable(db, 'read_items')) {
         db.prepare(

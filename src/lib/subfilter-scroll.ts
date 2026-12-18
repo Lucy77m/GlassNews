@@ -133,6 +133,21 @@ export function isHorizontalDrag(
   return dx >= Math.max(1, threshold) && dx > dy
 }
 
+/** 拖动松手后保留防误选状态，直到一次指针点击被拦住或用户开始新的主指针手势。 */
+export function createSubfilterDragClickGuard() {
+  let blockNextPointerClick = false
+  return {
+    beginPointerGesture() { blockNextPointerClick = false },
+    markHorizontalDrag() { blockNextPointerClick = true },
+    consumePointerClick(detail: number) {
+      // 键盘与辅助技术的无指针激活（detail 0）不受拖拽影响。
+      if (!(detail > 0) || !blockNextPointerClick) return false
+      blockNextPointerClick = false
+      return true
+    },
+  }
+}
+
 /** 竖向滚轮转横向滚动；横向已占优或位移为 0 时交回浏览器。 */
 export function wheelToHorizontalScroll(deltaX: number, deltaY: number): number {
   const dx = finite(deltaX)

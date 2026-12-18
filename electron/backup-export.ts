@@ -19,6 +19,10 @@ import type {
   BackupLocalSyncTombstoneRow,
   BackupR20Block,
   BackupR21Block,
+  BackupR23Block,
+  BackupLocalImportedDocRow,
+  BackupSavedSearchRow,
+  BackupTopicCurationOverrideRow,
   BackupSearchWatchFeedRow,
   BackupTopicDossierRow,
   BackupWebWatchSourceRow,
@@ -268,6 +272,77 @@ function exportR21Block(db: DatabaseSync): BackupR21Block | undefined {
   }
 }
 
+function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
+  const hasTable = (name: string) =>
+    Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name))
+  if (!hasTable('saved_searches') && !hasTable('topic_curation_overrides')) return undefined
+  const savedSearches = hasTable('saved_searches')
+    ? safeQueryAll(
+        db,
+        'SELECT id, name, query, scope, filters_json, pinned, created_at, updated_at FROM saved_searches ORDER BY pinned DESC, updated_at DESC',
+      ).map((row): BackupSavedSearchRow => ({
+        id: String(row.id ?? ''),
+        name: redactNullableSecretText(String(row.name ?? '')) ?? '',
+        query: redactNullableSecretText(String(row.query ?? '')) ?? '',
+        scope: String(row.scope ?? 'all'),
+        filters_json: redactNullableSecretText(String(row.filters_json ?? '{}')) ?? '{}',
+        pinned: Number(row.pinned ?? 0) ? 1 : 0,
+        created_at: String(row.created_at ?? ''),
+        updated_at: String(row.updated_at ?? ''),
+      }))
+    : []
+  const topicCurationOverrides = hasTable('topic_curation_overrides')
+    ? safeQueryAll(
+        db,
+        'SELECT id, kind, source_id, from_topic_id, to_topic_id, reason, active, created_at, reverted_at FROM topic_curation_overrides ORDER BY created_at DESC',
+      ).map((row): BackupTopicCurationOverrideRow => ({
+        id: String(row.id ?? ''),
+        kind: String(row.kind ?? 'merge'),
+        source_id: row.source_id == null ? null : String(row.source_id),
+        from_topic_id: String(row.from_topic_id ?? ''),
+        to_topic_id: String(row.to_topic_id ?? ''),
+        reason: redactNullableSecretText(String(row.reason ?? '')) ?? '',
+        active: Number(row.active ?? 1) ? 1 : 0,
+        created_at: String(row.created_at ?? ''),
+        reverted_at: row.reverted_at == null ? null : String(row.reverted_at),
+      }))
+    : []
+  // 本地导入文档受限导出（≤ 50 篇、合计 ≤ 10 MB）；reading_history 绝不进入备份。
+  const localImportedDocs: BackupLocalImportedDocRow[] = []
+  if (hasTable('local_imported_docs')) {
+    const rows = safeQueryAll(
+      db,
+      `SELECT id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at
+       FROM local_imported_docs ORDER BY updated_at DESC LIMIT 50`,
+    )
+    const maxTotalBytes = 10 * 1024 * 1024
+    let totalBytes = 0
+    for (const row of rows) {
+      const id = String(row.id ?? '')
+      const docUrl = String(row.doc_url ?? '')
+      if (!id.trim() || !docUrl.trim()) continue
+      const blocksJson = redactNullableSecretText(String(row.blocks_json ?? '[]')) ?? '[]'
+      const plainText = redactNullableSecretText(String(row.plain_text ?? '')) ?? ''
+      const size = Buffer.byteLength(blocksJson, 'utf8') + Buffer.byteLength(plainText, 'utf8')
+      if (totalBytes + size > maxTotalBytes) continue
+      totalBytes += size
+      localImportedDocs.push({
+        id,
+        doc_url: /^local-doc:\/\/[a-zA-Z0-9-]+$/.test(docUrl) ? docUrl : sanitizeBackupUrl(docUrl),
+        file_name: redactNullableSecretText(String(row.file_name ?? '')) ?? '',
+        format: String(row.format ?? 'md'),
+        title: redactNullableSecretText(String(row.title ?? '')) ?? '',
+        blocks_json: blocksJson,
+        plain_text: plainText,
+        byte_size: Number(row.byte_size ?? 0),
+        created_at: String(row.created_at ?? ''),
+        updated_at: String(row.updated_at ?? ''),
+      })
+    }
+  }
+  return { savedSearches, topicCurationOverrides, localImportedDocs }
+}
+
 export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV4 {
   const db = dbInstance ?? getDatabase()
   const rawSettings = readStoredSettings()
@@ -345,7 +420,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     db,
     `SELECT id, article_url, normalized_url, article_title, platform, source_label,
             block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
-            color, note, created_at, updated_at
+            color, note, category, created_at, updated_at
      FROM article_highlights ORDER BY created_at DESC`,
   ).map((row) => ({
     id: String(row.id ?? ''),
@@ -362,6 +437,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     suffix_text: String(row.suffix_text ?? ''),
     color: String(row.color ?? 'amber'),
     note: redactNullableSecretText(String(row.note ?? '')) ?? '',
+    category: String(row.category ?? 'quote'),
     created_at: String(row.created_at ?? ''),
     updated_at: String(row.updated_at ?? ''),
   }))
@@ -512,6 +588,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
 
   const r20 = exportR20Block(db)
   const r21 = exportR21Block(db)
+  const r23 = exportR23Block(db)
 
   const output: GlassNewsBackupV4 = {
     manifest: {},
@@ -537,6 +614,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       ...(dossiers ? { dossiers } : {}),
       ...(r20 ? { r20 } : {}),
       ...(r21 ? { r21 } : {}),
+      ...(r23 ? { r23 } : {}),
     },
   }
   output.manifest = inventory(output.data)

@@ -1,10 +1,34 @@
-# GlassNews 当前开发状态（mobile 分支 · Stage A5 · 严格零发布）
+# GlassNews 当前开发状态（桌面 R25 / 移动 A5 合并态 · 严格零发布）
 
-- **当前阶段**：**Mobile Stage A5 W1 合并准备，尚未验收**。W0 基线已记录。仅在 mobile 合并经用户确认的 main，先核对 [W1 语义审计](../docs/design/mobile-a5/merge-audit.md)，再跑合并门禁；W2 尚未开始。
+- **当前阶段**：**Mobile Stage A5 W1 本地合并收口，W2 尚未开始**。合并锁、桌面与移动门禁见 [A5 验收](../docs/design/mobile-a5/acceptance.md)；R22 为 W0 已知隔离素材失败，Android 真机/模拟器与外部评分未跑。
 - **输入**：`mobile` A4 收官 `513b2ce`，`main` 使用用户确认的 `c17fed5`，两端公共祖先 `dd19aa2`；保留原计划 `91f514f` 的独立本地备份。
 - **波次**：W0 基线与账本 → W1 合并及语义复核 → W2 缺陷账本 → W3 修复 → W4 四个设置页入口 → W5 模拟器与互通 → W6 双端完整验收与交接 → W7 合入本地 main。每波先落账，遇停止条件先问。
 - **打开这里接手**：[简报](../docs/design/mobile-a5/brief.md) · [交接](../docs/design/mobile-a5/spec-handoff.md) · [波次与门禁](../docs/design/mobile-a5/implementation-plan.md) · [验收台账](../docs/design/mobile-a5/acceptance.md)
 - **发布状态**：仍严格零发布。A4 的设备 NOT_RUN 不会因本次开账而消失。
+
+## 桌面 Stage R25 历史进度（并入基线）
+
+
+- **起点与计划**：`ae3d08a`（R24 收官）；[原始实施计划](../docs/design/r25/implementation-plan.md)逐字节锁定于 `98f3b08`。发布版本不变，仍为 `0.1.1` 开发态。
+- **现行范围**：按[用户确认的分轨决策](../docs/adr/r25-windows-stability-scope.md)，R25 稳定版保留 Windows 壳层、通知、恢复、演练和 Electron 45.8.2；生产跨语逻辑恢复 R24。W5 研究、冻结证据与未达标结果均保留，不重跑原留出集。
+- **冻结契约**：SQLite schema 23、Backup v4（兼容 v1–v4）、MCP 51 Tools / 9 Resources / 7 Prompts、SettingsV1 向后兼容。移动端、光学组件、R17/R24 语料与 R14–R23 红线均不改。严禁 push / tag / Release；未跟踪社交预览文件保持原样。
+- **基线实测**：typecheck 0 错误；1006 单测通过、22 跳过；R24 单测 80 通过、1 跳过；R24 质量门禁 4 通过；核心行数 main 312/350，红线守恒通过；R16–R24 共 57 个顶层包文件固定 SHA-256。日后请用[验收账本](../docs/design/r25/acceptance.md)区分新实测与 R24 历史。
+- **继承的欠项**：R24 跨语 holdout 为 P 0.9000 / R 0.3000，未达当期精度目标；实物睡眠、断网、两小时长跑尚未执行。R24 的 86 分 React Doctor、真实 GitHub 探针波动及桌面记录详见 [R24 验收](../docs/design/r24/acceptance.md)，不是 R25 通过凭据。
+
+| 波次 | 交付 | 状态 |
+| --- | --- | --- |
+| W0 | 原计划、交接与 ADR、冻结账本与基线 | 已完成。原全套有耗时波动；2 worker 同套 1006 通过 / 22 跳过，断言不变 |
+| W1 | dev、解包、便携、安装的窗口身份与快捷方式安全隔离 | 已提交 fcd9d31；三形态 HWND 实测待 W7 |
+| W2 | 四类系统通知统一 3 秒退场、去重合并与策略校验 | 已提交 ddd62f2；用户目视核验单列 |
+| W3 | 安全重启、唤醒销毁判定、存储恢复与二次打开 | 已提交 8f51130；隔离恢复实窗待 W7 |
+| W4 | 真机演练工具、长跑与故障诊断 | 已提交 8c8a989；完整三分钟冒烟待 W7 |
+| W5 | 独立双语新闻对与跨语精度研究 | 实验 4e8a9f1 与一次性证据已封存；原 R25 审计对本次稳定版生产验收为 NOT_APPLICABLE，非通过 |
+| W6 | Electron 45.8.x、审计、CI 与文档 | 已安装并锁定 45.8.2；生产依赖 0 漏洞，许可证 unknown=0；CI 未触发，仓库供应链配置未放宽 |
+| W7 | R24 逻辑上的 Windows 稳定版及隔离包 | `ebd2cb9` 生成并验明 `release/r25` 本地候选；原 R6 保留外网超时警告，核心入口拆开复核；其余串行实窗已通过。React Doctor 外部评分及实际硬件/安装操作 NOT_RUN；详见验收。 |
+
+W6 在发布冷却期内经批准对这一版本使用临时本机例外；项目配置按原字节恢复，未将例外纳入版本控制。未过冷却期时，默认策略仍会拦截全新安装。
+
+每波先 typecheck 和对应 Vitest，再以指定身份在本地 main 提交；不并发真实窗口。恢复测试必须隔离临时 userData，不碰真实库、不提权。遇硬停情形记命令、证据和建议，不能假装已完成。
 
 ## Mobile Stage A4 历史进度（已收口）
 

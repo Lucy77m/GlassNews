@@ -55,7 +55,7 @@ export function SourceHealthDetails({ status }: { status?: Status }) {
   const level = healthLevel(status, now)
   if (level === 'idle') return null
   const minutes = status?.cooldownUntil ? Math.ceil((Date.parse(status.cooldownUntil) - now) / 60_000) : 0
-  const detail = level === 'cooldown' ? t('settings.minutesLeft', { minutes }) : ERROR_LABELS[status?.errorKind ?? 'ok']
+  const detail = status?.errorKind === 'http_429' && 'itemCount' in status && status.itemCount ? t('r24.limit') : level === 'cooldown' ? t('settings.minutesLeft', { minutes }) : ERROR_LABELS[status?.errorKind ?? 'ok']
   const latency = status?.lastLatencyMs
   return (
     <span className="gn-source-health-badge gn-meta" data-level={level} title={status?.lastError}>

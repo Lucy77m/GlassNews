@@ -15,7 +15,8 @@ export type {
   SourceCategory,
 } from '../../electron/backend/sources/types'
 export * from '../../electron/backend/feed-parser'
-export * from '../../electron/backend/clustering'
+// Preserve the exact mobile A4 algorithm; the newer desktop lexicon requires Node.
+export * from './clustering-r22/clustering'
 export * from '../../electron/backend/domain-guard'
 export * from '../../electron/backend/time-provenance'
 export { validatePodcastAudio } from '../../electron/backend/podcast-audio'

@@ -45,6 +45,30 @@ jobs:
       - name: Verify Agent Skill docs sync
         run: pnpm verify:skill-sync
 
+      - name: Verify i18n coverage (4 languages)
+        run: pnpm verify:i18n
+
+      - name: Verify R23 gate
+        run: pnpm verify:r23
+
+      - name: Verify R24 gate
+        run: pnpm verify:r24
+
+      - name: Verify R25 gate (no holdout audit)
+        run: pnpm verify:r25
+
+      - name: Verify core file line limits
+        run: node scripts/check-core-line-limits.mjs
+
+      - name: Verify frozen clustering hashes (read-only)
+        run: node scripts/check-frozen-clustering-hash.mjs
+
+      - name: Verify R24 cross-lingual zero-overlap
+        run: node scripts/check-r24-xlingual-overlap.mjs
+
+      - name: Verify R25 cross-lingual zero-overlap
+        run: node scripts/check-r25-xlingual-overlap.mjs
+
       - name: Build (main, preload, renderer, CLI)
         run: pnpm build
 
@@ -149,3 +173,42 @@ jobs:
           test -d release/mac-arm64/GlassNews.app
           test -f release/mac-arm64/GlassNews.app/Contents/Resources/licenses/NotoSansSC-OFL.txt
           test -z "${CSC_NAME:-}"
+
+  verify-a11y:
+    name: Accessibility E2E (5 papers × 2 sizes + overlays)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1'
+      GLASSNEWS_DISABLE_TRAY: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build app for the Electron accessibility audit
+        run: pnpm build
+
+      - name: Run R24 accessibility audit (critical/serious must be 0)
+        run: pnpm exec playwright test e2e/r24-accessibility.spec.ts
+
+      - name: Upload accessibility report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r24-a11y-report
+          path: artifacts/r24/a11y-report.json
+          if-no-files-found: warn

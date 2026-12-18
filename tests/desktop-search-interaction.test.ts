@@ -130,7 +130,7 @@ describe('command palette: keyboard selection and local search', () => {
   it('keeps an explicitly selected command as asynchronous local hits arrive', async () => {
     const { query, onOpenSettings, input } = await renderPalette()
     query.mockResolvedValueOnce(hit('设置'))
-    await fill('设置')
+    await fill('打开工作台设置')
     await press(input, 'ArrowDown')
     const chosen = input.getAttribute('aria-activedescendant')
     expect(chosen).toBe('command-action-settings')

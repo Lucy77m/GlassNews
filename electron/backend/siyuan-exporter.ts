@@ -3,6 +3,7 @@ import type {
   SiyuanNotebook,
   SiyuanTestResult,
 } from '../../src/contracts/dossier'
+import { appendDeepLinkToMarkdown, buildExportDeepLink } from '../deep-link-format'
 
 export const DEFAULT_SIYUAN_BASE_URL = ['http:', '', '127.0.0.1:6806'].join('/')
 const SIYUAN_TIMEOUT_MS = 8_000
@@ -193,6 +194,8 @@ export async function exportDossierToSiyuan(
     basePath?: string
     title: string
     markdown: string
+    glassnewsId?: string
+    includeDeepLink?: boolean
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<SiyuanExportResult> {
@@ -205,13 +208,16 @@ export async function exportDossierToSiyuan(
     return { ok: false, error: '请先选择目标思源笔记本' }
   }
   const docPath = buildSiyuanDocPath(input.basePath, input.title)
+  const deepLink = input.includeDeepLink === false
+    ? undefined
+    : buildExportDeepLink({ kind: 'dossier', glassnewsId: input.glassnewsId })
   const res = await postSiyuanApi<string>(
     check.normalizedOrigin,
     '/api/filetree/createDocWithMd',
     {
       notebook: notebookId,
       path: docPath,
-      markdown: input.markdown,
+      markdown: appendDeepLinkToMarkdown(input.markdown, deepLink),
     },
     input.token,
     fetchImpl,

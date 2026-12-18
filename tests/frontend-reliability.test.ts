@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { extractSharedPublicUrl } from '../src/mobile/native/share-target-bridge'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { capsules, clusters, debates, swarms } from '@/data/mock'
@@ -38,7 +39,7 @@ describe('frontend reliability regressions', () => {
     const workspace = readFileSync(resolve(root, 'src/app/hooks/useDesktopWorkspace.ts'), 'utf8')
     expect(app).toMatch(/<AppShell[\s\S]*?<ActiveViewRouter[\s\S]*?<\/AppShell>/)
     expect(router).toContain('<WorkspaceRecoveryView')
-    expect(router).toContain('onReset={handleBackupAndReset}')
+    expect(router).toContain('onReset={props.handleBackupAndReset}')
     expect(recovery).toContain("t('common.exportDiagnosticReport')")
     expect(recovery).toContain("t('common.backupAndReset')")
     expect(recovery).toContain("t('common.reload')")
@@ -199,6 +200,10 @@ describe('frontend reliability regressions', () => {
     // Mobile custom RSS channel action never forges manual URLs
     const mobileChannels = readFileSync(resolve(__dirname, '..', 'src/mobile/views/MobileChannelsTab.tsx'), 'utf8')
     expect(mobileChannels).not.toContain("'https://glassnews.local/manual'")
+    // A1 replaced the old mobile-actions capture path with the Android share bridge.
+    // Check the actual boundary: plain text must not gain an invented URL.
+    expect(extractSharedPublicUrl('A note without a source URL')).toBeNull()
+    expect(extractSharedPublicUrl('Read https://example.test/shared for details')).toBe('https://example.test/shared')
     // Quick-capture sample link is a clearly-marked placeholder, not a real-looking example.com link
     const quickCapture = readFileSync(resolve(__dirname, '..', 'src/components/modals/QuickCaptureModal.tsx'), 'utf8')
     expect(quickCapture).not.toContain('example.com/signals')

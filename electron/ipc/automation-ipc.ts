@@ -18,6 +18,7 @@ import {
   type WebhookDispatchEvent,
 } from '../backend/webhook-dispatcher'
 import { cacheArticlesOfflineBatch, DEFAULT_OFFLINE_MEDIA_LIMIT_MB } from '../backend/offline-media'
+import { isExportDeepLinkEnabled } from '../deep-link-format'
 import { sanitizeAutomationSettings } from '../../src/contracts/automation-settings'
 import { asRecord } from '../desktop-settings'
 import type { WebhookChannelMeta, WebhookSecretPayload } from '../../src/contracts/automation'
@@ -142,6 +143,7 @@ export function registerAutomationIpc(ctx: MainIpcContext): void {
       const reminders = asRecord(settings.reminders)
       webhookResult = await dispatchWebhookEvents(automation.webhooks, events, {
         db,
+        includeDeepLink: isExportDeepLinkEnabled(settings),
         globalSettings: {
           quietHoursEnabled: reminders.quietHoursEnabled !== false,
           quietHoursStart: typeof reminders.quietHoursStart === 'string' ? reminders.quietHoursStart : '22:00',

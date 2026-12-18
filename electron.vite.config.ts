@@ -36,6 +36,18 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'index.html'),
         },
+        output: {
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) {
+              if (/[\\/]src[\\/]i18n[\\/]locales[\\/]/.test(id)) return 'i18n-locales'
+              if (/[\\/]src[\\/]contracts[\\/]source-directory/.test(id)) return 'data-source-directory'
+              return undefined
+            }
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react'
+            if (id.includes('lucide-react')) return 'vendor-icons'
+            return 'vendor'
+          },
+        },
       },
     },
     resolve: {

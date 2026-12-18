@@ -285,6 +285,8 @@ export interface BroadsheetHtmlRequest {
   articleUrl?: string
   paperTheme?: 'studio-white' | 'ivory-carbon' | 'newsprint-burgundy' | 'stone-pine' | 'charcoal-ink'
   language?: 'zh-CN' | 'en-US' | 'ja-JP' | 'ko-KR'
+  /** R23：是否在页脚附带 glassnews:// 回跳链（默认 true；设置项关闭时强制 false）。 */
+  includeDeepLink?: boolean
 }
 
 export interface BroadsheetHtmlResult {
@@ -391,6 +393,8 @@ export interface DbDiagnosticsReport {
   syncQueue: { outbox: number; outboxFailed: number; runningRuns: number; tombstones: number }
   /** R22：外部评论 TTL 缓存（可再生公网缓存，不进 Backup v4）。 */
   commentCache?: { rows: number; expired: number }
+  /** R23：SQLite v22 新增本地表统计。 */
+  r23?: import('./r23').DbDiagnosticsR23Summary
   lastVacuumAt?: string
 }
 

@@ -4,6 +4,7 @@ import { db, resolveSensitivityThreshold, savePublisherBatch, sourceFromRow } fr
 import { clusterMatchSource, ensureTopicForSource, loadMatchCandidates, updateMetrics } from './topic-store'
 import { collectProtectedEntities } from './storage-maintenance'
 import { rebuildSearchIndex } from './search-index'
+import { applyActiveCurationOverrides } from './topic-curation'
 
 function protectedTopics(database: DatabaseSync) {
   const { topicIds } = collectProtectedEntities(database)
@@ -67,6 +68,8 @@ export function reclusterRecentTopics(options: ReclusterRecentOptions = {}): Rec
       for (const id of affectedTopics) {
         if (!protectedIds.has(id)) updateMetrics(id)
       }
+      // 重算后强制保真人工合并/拆分纠偏，避免被自动聚类覆盖。
+      applyActiveCurationOverrides(database)
       const topicsAfter = count()
       const rebuiltSearchDocs = rebuildSearchIndex(database).totalDocs
       return {

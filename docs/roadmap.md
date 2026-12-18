@@ -1,6 +1,6 @@
 # GlassNews 分阶段演进路线图（Roadmap · v0.1.1 开发态）
 
-> 更新日期：2026-12-18（Stage R22 本地开发与验收完成，严格零发布）
+> 更新日期：2026-12-18（Stage R24 本地开发与验收完成，严格零发布）
 > 坚持 **Zero-AI First**：先让免费实时热点与正文阅读真正好用，再按需增强可选 AI 研判/推演。完整历史证据与探针锁定表见 [R0–R11 历史总归档](../plans/archive/HISTORY_R0_R11.md)，当前阶段见 [CURRENT.md](../plans/CURRENT.md)。
 
 ```mermaid
@@ -123,3 +123,21 @@ flowchart LR
 - MCP 46 Tools / 8 Resources / 6 Prompts、CLI 与 Agent Skill 同步；
 - React Doctor 0 errors / 0 security / 0 accessibility / Score 86/100；`benchmark:r22` 19 项预算达标、视觉矩阵 40/40、全量 E2E 8/8、`release/r22/` 隔离打包与打包态/双轮便携实窗 SQLite 21 通过；详见 [design/r22/acceptance.md](design/r22/acceptance.md)。
 - 未验证项如实标记 `NOT_RUN`：R17 独立真实样本与真人对照、可选 Embedding 重排真实外部提供方、12 路评论 Provider 逐一真实线上人工抽检、Linux/macOS 实机与代码签名。
+
+## Stage R23（本地开发与验收完成 · 零发布）
+
+- 体验收口：设置中心跨 8 分节实时搜索 +「仅看已修改项」+ 信源手风琴折叠；`Ctrl+K` 确定性高级检索语法（`platform:` / `domain:` / `tag:` / `unread:true` / `since:24h|7d|30d` / `has:comment` / `entity:`）与 `saved_searches` 保存/置顶/调用；零阻塞无玻璃「场景快配条」（切「全球科技与 AI」须显式确认）；`?` 帮助与快捷键速查表；
+- 外部闭环与安全：`glassnews://` 只读深链（`article`/`clip` 严格公网 SSRF、`clip` 绝不静默写库/抓网、便携版禁写注册表）、零安装浏览器剪藏、`QuickCaptureModal` Zero-AI 主动作重构、本地 `.md/.html/.txt`（≤5 MB）主进程安全导入、导出可选回跳链（公众号安全 HTML 仍 0 个 `<a>`）；
+- 每日精读闭环：最近阅读历史（≤2000 条、绝不进备份）、播客/听读队列与睡眠定时、单篇纯净 Markdown/HTML/PDF 导出、4 类批注分类导出；
+- 信号升维：实体 30 天全景档案、人工合并/拆分可撤销纠偏（`recluster`/`sync-engine` 保真）、12 路公开只读评论探针与客户端排序过滤；
+- 持久层与工程：SQLite v22（`reading_history`/`saved_searches`/`topic_curation_overrides`/`local_imported_docs` + `article_highlights.category`），Backup 保持 v4 且可选 `data.r23`；首包 `index-*.js` ≈1.26 MB（≤1.8 MB）；核心文件行数拆弹达标；定时滚动自动备份（默认关闭）与脱敏诊断包；MCP 51 Tools / 9 Resources / 7 Prompts；
+- 门禁：`pnpm test` 925 通过、`verify:r17`–`verify:r23` 全绿、`benchmark:r23` 24 项达标、`probe:sources` 实网留证、`probe:comments` 12 路留证；聚类冻结集哈希一致、聚合如实 `WARN_NOT_MET`（P88.6/R77.6，97%/90% 不放宽）、变化对 `PASS`；
+- **React Doctor 实测 82/100（0 errors / 0 security / 0 a11y），低于 R23 目标 ≥92，如实记为待跟进专项（`WARN_NOT_MET`）**；未验证项：GUI 实窗/E2E 与隔离打包视环境执行或标 `NOT_RUN`，R17 真人 30 秒/竞品对照、外部 Embedding 真 API、Linux/macOS 实机与签名继续 `NOT_RUN`；详见 [design/r23/acceptance.md](design/r23/acceptance.md)。
+
+## Stage R24（本地开发与验收完成 · 零发布）
+
+- 稳态自愈与数据健康：SQLite v23 新增 `stability_events` / `health_snapshots`（不进 Backup v4/MCP）；崩溃自动重载并还原视图（≤3 秒）、5 分钟 3 次崩溃进入安全模式、异常退出哨兵与一键脱敏诊断包、损坏库 `quick_check` 失败经确认从最近自动备份恢复并继续启动、迁移前安全快照滚动 2 份、视图级 ErrorBoundary、睡眠/唤醒与网络错峰、I/O 异常降级、429 退避不换通路、健康面板与只建议留存预览；
+- 备份恢复演练：Backup v1–v4 与 `data.r16…r23` 逐表行哈希往返、v13–v22→v23 行保真、ENOSPC 迁移失败快照回退、R21 同步与 R23 自动备份 v23 回归；
+- 跨语同题（Zero-AI、离线）：3328 条静态双语实体词典（Wikidata CC0 + 项目抽取，297.7 KiB）+ 154 动词族；独立 R24 调优集与冻结 600 对零重叠；实测 holdout P 0.9000/R 0.3000（P≥0.95 未达 `WARN_NOT_MET`），冻结整体 P 0.8883/R 0.7952 不低于基线、en-zh R 1.0000（基线 0.20，+0.80），zh-zh/en-en 不退化；原 97%/90% 仍 `WARN_NOT_MET`；
+- 无障碍与键盘：零依赖自研检查器（不引入 MPL-2.0 axe-core，11 条正反例自测）；5 纸面 × 双尺寸实时热点 + 3 关键浮层共 13 组合 critical/serious=0；焦点环/弹窗焦点管理/`appearance.motion`/`forced-colors`/`appearance.uiScale` 90–130 动态钳制与缩放快捷键；四语 `r24.ts` 0 漏译；完整 10 表面 × 5 × 2 矩阵未做记 `NOT_DONE`；
+- 工程与门禁：生产依赖审计 0 漏洞、许可证 unknown=0/GPL·AGPL=0、CI 对齐；`pnpm test` 1006 通过/22 跳过、`verify:r17`…`r24` 全绿、E2E 13/13、视觉矩阵 40/40、探针 244/244、R18–R24 基准全达标（R24 冷启动 P95 3506ms、百万行快照迁移 33.93ms）；React Doctor 86/100（0 errors/0 security/0 a11y，≥88 未达 `WARN_NOT_MET`）；`release/r24/` 隔离打包、打包态与双轮便携 SQLite 23 PASS、`release/r16…r23` 哈希零变动；`verify:desktop` 受外部 GitHub 实时接口波动记 `NOT_RUN` 待本机复跑；文档瘦身 `docs/redlines/` + 守恒/死链/工作台检查；详见 [design/r24/acceptance.md](design/r24/acceptance.md)。

@@ -21,6 +21,11 @@ import type {
   LocalSyncSettings,
   SmtpSettings,
 } from '@/contracts/r21'
+import type {
+  BackupSettings,
+  ReaderFontFamily,
+  ReaderMeasure,
+} from '@/contracts/r23'
 
 export type { PaperThemeId } from '@/styles/palette'
 
@@ -125,6 +130,10 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     startupView: 'realtime' | 'last'
     /** R20：65/35 分栏比例（26–45，默认 35）；未设置时严格按 35% 渲染。 */
     splitRailPercent?: number
+    /** R24：界面缩放百分比（90–130，步进 5，默认 100）；主进程按窗口宽度动态钳制，避免横向溢出。 */
+    uiScale?: number
+    /** R24：动效强度（system 跟随系统 prefers-reduced-motion / reduce 强制减弱 / full 始终完整），默认 system。 */
+    motion?: 'system' | 'reduce' | 'full'
   }
   reminders: {
     inAppDueBanner: boolean
@@ -184,6 +193,16 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     spotlightKeywords?: string[]
     /** R20：大报语音听读设置（默认 system 本机语音，云端/本地 TTS 需显式配置）。 */
     tts?: BroadsheetTtsSettings
+    /** R23：本地记录最近阅读历史（默认 true；阅读历史绝不进入备份）。 */
+    recordHistory?: boolean
+    /** R23：Vault / 思源 / 大报 HTML / Webhook 导出附带 glassnews:// 回跳链（默认 true；公众号安全 HTML 永不附带）。 */
+    includeDeepLinkInExports?: boolean
+    /** R23：首页场景快配条是否已被用户跳过或永久关闭（默认 false）。 */
+    onboardingDismissed?: boolean
+    /** R23：精读正文字体风格热切（默认 serif）。 */
+    readerFontFamily?: ReaderFontFamily
+    /** R23：精读正文栏宽热切（默认 standard）。 */
+    readerMeasure?: ReaderMeasure
   }
   translation: {
     engineMigrationVersion?: number
@@ -258,11 +277,17 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     trayHintShown: boolean
     launchAtLogin: boolean
     startHiddenInTray: boolean
+    /** R23：非便携安装版是否注册 glassnews:// 协议处理器（默认 true；便携版恒不注册）。 */
+    enableProtocolHandler?: boolean
   }
+  /** R23：定时滚动本地自动备份（默认关闭，仅写零密钥 Backup v4）。 */
+  backup?: BackupSettings
   updates: {
     autoCheckOnStartup: boolean
     includePrerelease: boolean
   }
+  maintenance?: { autoRetention?: { enabled: boolean; keepDays: number } }
+  stability?: { crashRecovery?: boolean }
   storage: {
     retentionDays: 0 | 7 | 14 | 30 | 90
     offlineMediaLimitMb: 100 | 200 | 500

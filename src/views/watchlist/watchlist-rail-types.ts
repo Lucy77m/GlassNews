@@ -33,6 +33,8 @@ export interface WatchlistRailProps {
   setSavedSearch: (value: string) => void
   savedFilter: SavedFilter
   setSavedFilter: (value: SavedFilter) => void
+  savedSubView?: 'saved' | 'history'
+  setSavedSubView?: (value: 'saved' | 'history') => void
   allSavedTags: string[]
   selectedTag: string
   setSelectedTag: (value: string) => void

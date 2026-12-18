@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, Square } from 'lucide-react'
+import { ListMusic, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, Square } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { useSettings } from '@/settings/store'
@@ -40,6 +40,11 @@ export function BroadsheetAudioBar() {
     }
   }, [snapshot.active])
   if (!snapshot.active) return null
+  const openQueue = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('gn:open-audio-queue'))
+    }
+  }
   const current = snapshot.segments[snapshot.currentIndex]
   const isPlaying = snapshot.state === 'playing'
   const isPodcast = snapshot.kind === 'podcast'
@@ -77,6 +82,9 @@ export function BroadsheetAudioBar() {
             </button>
             <button type="button" aria-label={t('r21.podcast.forward30')} title={t('r21.podcast.forward30')} className="gn-icon-btn size-7" onClick={() => audio.skipPodcast(30)}>
               <RotateCw size={13} aria-hidden />
+            </button>
+            <button type="button" aria-label={t('r23.audio.queue')} title={t('r23.audio.queue')} className="gn-icon-btn size-7" onClick={openQueue}>
+              <ListMusic size={13} aria-hidden />
             </button>
             <button type="button" aria-label={t('r20.audio.stop')} title={t('r20.audio.stop')} className="gn-icon-btn size-7" onClick={() => audio.stop()}>
               <Square size={12} aria-hidden />
@@ -162,6 +170,15 @@ export function BroadsheetAudioBar() {
             onClick={() => audio.stop()}
           >
             <Square size={12} aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-label={t('r23.audio.queue')}
+            title={t('r23.audio.queue')}
+            className="gn-icon-btn size-7"
+            onClick={openQueue}
+          >
+            <ListMusic size={13} aria-hidden />
           </button>
           <label className="gn-meta ml-1 flex items-center gap-1 text-[var(--ink-muted)]">
             <span>{t('r20.audio.rate')}</span>

@@ -12,7 +12,8 @@ import type { LedgerQueueFilter } from '@/views/ledger/LedgerModel'
 import type { useShellOverlays } from './useShellOverlays'
 
 function resolveInitialView(s: ReturnType<typeof useDesktopSettings>['settings']): ViewId {
-  const next = s.appearance.startupView === 'last'
+  const saved = typeof sessionStorage==='undefined' ? null : sessionStorage.getItem('gn-view')
+  const next = saved ? normalizeViewId(saved) : s.appearance.startupView === 'last'
     ? normalizeViewId(s.sessionMemory.lastView)
     : 'realtime'
   return next === 'github' && !getPlatformAdapter().desktop?.github ? 'realtime' : next
@@ -91,7 +92,12 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
   const [rightRailOverride, setRightRailOverride] = useState<boolean | null>(null)
   const rightRailCollapsed = rightRailOverride ?? resolveInitialRightRailCollapsed(settings)
   const [focusMode, setFocusMode] = useState(false)
-  const [selectedClusterId, setSelectedClusterId] = useState('')
+  const [selectedClusterId, setSelectedClusterId] = useState(()=>typeof sessionStorage==='undefined'?'':sessionStorage.getItem('gn-selection') ?? '')
+  useEffect(()=>{
+    if (!hydrated || typeof sessionStorage==='undefined') return
+    sessionStorage.setItem('gn-view',view)
+    sessionStorage.setItem('gn-selection',selectedClusterId)
+  },[view,selectedClusterId,hydrated])
   const [ledgerQueueFilter, setLedgerQueueFilter] = useState<LedgerQueueFilter>('all')
   const [ledgerQueueToken, setLedgerQueueToken] = useState(0)
   const openChannelEntry = useCallback((entry: ChannelEntry, sourceUrl?: string) => {

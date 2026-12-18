@@ -6,10 +6,12 @@ import type {
   HighlightColor,
   UpdateHighlightInput,
 } from '../../src/contracts/r8'
+import type { HighlightCategory } from '../../src/contracts/r23'
 import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { getDatabase, type DbRow } from './database'
 
 const VALID_COLORS = new Set<HighlightColor>(['amber', 'pine', 'vermilion'])
+const VALID_CATEGORIES = new Set<HighlightCategory>(['fact', 'insight', 'quote', 'verify'])
 
 function escapeLikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, '\\$&')
@@ -19,6 +21,12 @@ function sanitizeColor(value: unknown): HighlightColor {
   return typeof value === 'string' && VALID_COLORS.has(value as HighlightColor)
     ? (value as HighlightColor)
     : 'amber'
+}
+
+function sanitizeCategory(value: unknown): HighlightCategory {
+  return typeof value === 'string' && VALID_CATEGORIES.has(value as HighlightCategory)
+    ? (value as HighlightCategory)
+    : 'quote'
 }
 
 function rowToHighlight(row: DbRow): ArticleHighlight {
@@ -36,6 +44,7 @@ function rowToHighlight(row: DbRow): ArticleHighlight {
     prefixText: String(row.prefix_text ?? ''),
     suffixText: String(row.suffix_text ?? ''),
     color: sanitizeColor(row.color),
+    category: sanitizeCategory(row.category),
     note: String(row.note ?? ''),
     createdAt: String(row.created_at ?? ''),
     updatedAt: String(row.updated_at ?? ''),
@@ -45,6 +54,7 @@ function rowToHighlight(row: DbRow): ArticleHighlight {
 export interface ListHighlightsFilter {
   articleUrl?: string
   color?: HighlightColor
+  category?: HighlightCategory
   query?: string
   limit?: number
 }
@@ -70,6 +80,11 @@ export function listHighlights(
     params.push(filter.color)
   }
 
+  if (filter?.category && VALID_CATEGORIES.has(filter.category)) {
+    where.push('category = ?')
+    params.push(filter.category)
+  }
+
   const trimmedQuery = filter?.query?.trim()
   if (trimmedQuery) {
     const pattern = `%${escapeLikePattern(trimmedQuery.toLowerCase())}%`
@@ -87,7 +102,7 @@ export function listHighlights(
   const sql = `
     SELECT id, article_url, normalized_url, article_title, platform, source_label,
            block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
-           color, note, created_at, updated_at
+           color, category, note, created_at, updated_at
     FROM article_highlights
     ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY created_at DESC
@@ -114,6 +129,7 @@ export function createHighlight(
   const endOffset = Math.max(startOffset + 1, Math.floor(Number(input.endOffset ?? startOffset + quoteText.length)))
   const blockIndex = Math.max(0, Math.floor(Number(input.blockIndex ?? 0)))
   const color = sanitizeColor(input.color)
+  const category = sanitizeCategory(input.category)
   const note = String(input.note ?? '').trim().slice(0, 4000)
   const prefixText = String(input.prefixText ?? '').slice(-80)
   const suffixText = String(input.suffixText ?? '').slice(0, 80)
@@ -127,8 +143,8 @@ export function createHighlight(
     `INSERT INTO article_highlights (
       id, article_url, normalized_url, article_title, platform, source_label,
       block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
-      color, note, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      color, category, note, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     articleUrl,
@@ -143,6 +159,7 @@ export function createHighlight(
     prefixText,
     suffixText,
     color,
+    category,
     note,
     nowIso,
     nowIso,
@@ -162,6 +179,7 @@ export function createHighlight(
     prefixText,
     suffixText,
     color,
+    category,
     note,
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -180,22 +198,24 @@ export function updateHighlight(
     .prepare(
       `SELECT id, article_url, normalized_url, article_title, platform, source_label,
               block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
-              color, note, created_at, updated_at
+              color, category, note, created_at, updated_at
        FROM article_highlights WHERE id = ?`,
     )
     .get(id) as DbRow | undefined
   if (!existing) return null
 
   const nextColor = input.color !== undefined ? sanitizeColor(input.color) : sanitizeColor(existing.color)
+  const nextCategory = input.category !== undefined ? sanitizeCategory(input.category) : sanitizeCategory(existing.category)
   const nextNote = input.note !== undefined ? String(input.note).trim().slice(0, 4000) : String(existing.note ?? '')
 
   db.prepare(
-    'UPDATE article_highlights SET color = ?, note = ?, updated_at = ? WHERE id = ?',
-  ).run(nextColor, nextNote, nowIso, id)
+    'UPDATE article_highlights SET color = ?, category = ?, note = ?, updated_at = ? WHERE id = ?',
+  ).run(nextColor, nextCategory, nextNote, nowIso, id)
 
   return {
     ...rowToHighlight(existing),
     color: nextColor,
+    category: nextCategory,
     note: nextNote,
     updatedAt: nowIso,
   }

@@ -4,7 +4,7 @@ import { type CaptureSubmitPayload } from '@/components/modals/QuickCaptureModal
 import type { TopicCluster } from '@/contracts/glassnews'
 import { getPlatformAdapter } from '@/platform'
 import { matchesAcceleratorEvent } from '@/settings/defaults'
-import { useDesktopSettings } from '@/settings/store'
+import { useDesktopSettings, updateSettings } from '@/settings/store'
 import type { useShellOverlays } from './useShellOverlays'
 import type { useNavigationState } from './useNavigationState'
 import type { useWorkspaceHandlers } from './useWorkspaceHandlers'
@@ -51,6 +51,21 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
         setCommandPaletteOpen(false)
         setQuickCaptureOpen(true)
         return
+      }
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const zoomIn = event.key === '=' || event.key === '+' || event.code === 'NumpadAdd'
+        const zoomOut = event.key === '-' || event.key === '_' || event.code === 'NumpadSubtract'
+        const zoomReset = event.key === '0' || event.code === 'Numpad0'
+        if (zoomIn || zoomOut || zoomReset) {
+          event.preventDefault()
+          updateSettings((prev) => {
+            const current = prev.appearance.uiScale ?? 100
+            const next = zoomReset ? 100 : Math.min(130, Math.max(90, current + (zoomIn ? 5 : -5)))
+            if (next === current) return prev
+            return { ...prev, appearance: { ...prev.appearance, uiScale: next } }
+          })
+          return
+        }
       }
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k') {
         event.preventDefault()
@@ -132,6 +147,24 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
         target?.tagName === 'SELECT' ||
         target?.isContentEditable
       if (
+        event.key === '?' &&
+        !inInput &&
+        !settingsOpen &&
+        !hasAnyOverlay &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault()
+        setDrawer(null)
+        setCommandPaletteOpen(false)
+        setQuickCaptureOpen(false)
+        setExportOpen(false)
+        setBriefingOpen(false)
+        setHelpOpen(true)
+        return
+      }
+      if (
         !inInput &&
         !settingsOpen &&
         !hasAnyOverlay &&
@@ -156,6 +189,7 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
     focusMode,
     hasAnyOverlay,
     navigateView,
+    settings.appearance.uiScale,
     settings.shortcuts.globalCapture,
     settingsOpen,
     setBriefingOpen,

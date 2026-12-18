@@ -3,9 +3,71 @@ import { join } from 'node:path'
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1180, height: 760 }]
 
-export async function verifyR6Desktop({
+function diagnosticWait(promise, milliseconds = 2000) {
+  let timer
+  return Promise.race([
+    promise,
+    new Promise((resolve) => { timer = setTimeout(() => resolve(null), milliseconds) }),
+  ]).catch(() => null).finally(() => clearTimeout(timer))
+}
+
+async function setGithubProbe(app, action) {
+  return diagnosticWait(app.evaluate(({ session }, action) => {
+    if (action === 'read') return globalThis.r25R6GithubHttp ?? []
+    const parts = ['glassnews-net', 'glassnews-direct'].map(id => session.fromPartition(id))
+    if (action === 'stop') {
+      for (const part of parts) {
+        part.webRequest.onCompleted(null)
+        part.webRequest.onErrorOccurred(null)
+      }
+      delete globalThis.r25R6GithubHttp
+      return true
+    }
+    const rows = globalThis.r25R6GithubHttp = []
+    const filter = { urls: ['https://api.github.com/*', 'https://github.com/*', 'https://raw.githubusercontent.com/*', 'https://avatars.githubusercontent.com/*'] }
+    const collect = (details) => {
+      rows.push({
+        host: new URL(details.url).hostname, at: Date.now(), status: details.statusCode ?? null,
+        error: /^net::ERR_[A-Z0-9_]+$/.test(details.error ?? '') ? details.error : null,
+      })
+      if (rows.length > 40) rows.shift()
+    }
+    for (const part of parts) {
+      part.webRequest.onCompleted(filter, collect)
+      part.webRequest.onErrorOccurred(filter, collect)
+    }
+    return true
+  }, action))
+}
+
+export async function verifyR6Desktop(input) {
+  let phase = 'startup and source readiness'
+  let phaseAt = Date.now()
+  const mark = (name) => { phase = name; phaseAt = Date.now() }
+  // The acceptance process has its own Playwright userData; these callbacks are
+  // observations, not request rewrites, and do not log headers, queries, or bodies.
+  await setGithubProbe(input.app, 'start')
+  try {
+    return await verifyR6DesktopSteps({ ...input, mark })
+  } catch (error) {
+    const elapsedMs = Date.now() - phaseAt
+    const requests = (await setGithubProbe(input.app, 'read') ?? [])
+      .filter(row => row.at >= phaseAt).slice(-10)
+      .map(({ at, ...row }) => ({ ...row, elapsedMs: at - phaseAt }))
+    const listState = await diagnosticWait(input.page.locator('[data-github-list-state]').first()
+      .getAttribute('data-github-list-state', { timeout: 500 }), 650)
+    const diagnostic = { phase, elapsedMs, listState, http: requests, noHttpResponse: requests.length === 0 }
+    input.report.githubFailureDiagnostic = diagnostic
+    console.error('R6 acceptance diagnostic (original timeout/assertions unchanged): ' + JSON.stringify(diagnostic))
+    throw error
+  } finally {
+    await setGithubProbe(input.app, 'stop')
+  }
+}
+
+async function verifyR6DesktopSteps({
   app, page, report, pass, fail, capture, glassCount, hOverflow, measureGlassIdle, measureWorkspace,
-  getNativeChildViewVisible, loopbackBase, userDataDir,
+  getNativeChildViewVisible, loopbackBase, userDataDir, mark,
 }) {
   const nav = page.getByRole('navigation', { name: '核心视图' })
   const open = (view) => nav.getByRole('button', { name: new RegExp(view) }).click()
@@ -34,6 +96,7 @@ export async function verifyR6Desktop({
   report.viewportOptics = []
   for (const viewport of viewports) {
     const size = viewport.width + '×' + viewport.height
+    mark('headline layout ' + size)
     await app.evaluate(({ BrowserWindow }, { width, height }) => {
       BrowserWindow.getAllWindows()[0].setContentSize(width, height)
     }, viewport)
@@ -123,6 +186,7 @@ export async function verifyR6Desktop({
     if (await channelReader.count()) throw new Error('返回报摊后仍有正文阅读区')
     pass('报摊网格、六源预置顶、标题钻入、会话记忆与返回 · ' + size)
 
+    mark('GitHub boards ' + size)
     await open('GitHub 开源')
     await expect(rows.first()).toBeVisible({ timeout: 25000 })
     await listReady()
@@ -159,6 +223,7 @@ export async function verifyR6Desktop({
     await listReady()
     await expect(rows.first()).toBeVisible()
 
+    mark('GitHub filters and search ' + size)
     const gitFilters = page.getByRole('navigation', { name: 'GitHub 筛选' })
     await gitFilters.getByRole('combobox', { name: 'GitHub 语言' }).selectOption('TypeScript')
     await gitFilters.getByRole('button', { name: '前端 UI', exact: true }).click()
@@ -171,6 +236,7 @@ export async function verifyR6Desktop({
     await results.getByRole('button', { name: '提交 GitHub 搜索' }).click()
     const vscode = rows.filter({ hasText: 'microsoft/vscode' }).first()
     await expect(vscode).toBeVisible({ timeout: 25000 })
+    mark('GitHub README and releases ' + size)
     await vscode.click()
     await expect(reader.getByRole('heading', { name: 'vscode', exact: true })).toBeVisible()
     const readme = reader.getByRole('region', { name: 'README 正文' })
@@ -201,6 +267,7 @@ export async function verifyR6Desktop({
     pass('GitHub 四榜、全部时间窗、领域、搜索、README、Releases 与网页避让 · ' + size)
 
     if (!trackedName) {
+      mark('GitHub local tracking ' + size)
       await reader.getByRole('button', { name: '本地追踪', exact: true }).click()
       await expect(reader.getByRole('button', { name: '取消追踪', exact: true })).toBeVisible()
       await reader.getByText('追踪详情', { exact: true }).click()
@@ -225,9 +292,23 @@ export async function verifyR6Desktop({
     const views = [['实时热点', 'realtime'], ['平台与频道', 'channels'], ['GitHub 开源', 'github'], ['关注与收藏', 'watchlist'], ['AI 研判台', 'ai-desk']]
     let divider
     for (const [title, name] of views) {
+      mark('visual matrix ' + name + ' ' + size)
       await open(title)
-      if (name === 'channels' && await overview.isVisible()) await overview.locator('article ol button').first().click()
-      await workspace.waitFor()
+      if (name === 'channels') {
+        // isVisible() is a snapshot. Wait for either actual channels layout before deciding whether to drill in.
+        const deadline = performance.now() + 30000
+        const remaining = () => {
+          const ms = Math.floor(deadline - performance.now())
+          if (ms <= 0) throw new Error('Channels layout did not become ready within the original 30 second budget')
+          return ms
+        }
+        const channelReader = page.getByRole('region', { name: '频道正文阅读区' })
+        await overview.or(channelReader).first().waitFor({ timeout: remaining() })
+        if (await overview.isVisible()) await overview.locator('article ol button').first().click({ timeout: remaining() })
+        await workspace.waitFor({ timeout: remaining() })
+      } else {
+        await workspace.waitFor()
+      }
       if (name === 'github') await expect(rows.first()).toBeVisible()
       if (name === 'channels') {
         await expect(page.getByRole('article',{name:'本地正文阅读器'})).toBeVisible()
@@ -316,6 +397,7 @@ export async function verifyR6Desktop({
   await page.reload()
   await open('GitHub 开源')
   await board('本地追踪').click()
+  mark('GitHub tracked README and local AI brief')
   const readmeRegion = reader.getByRole('region', { name: 'README 正文' })
   await expect(readmeRegion.getByRole('heading').first()).toBeVisible({ timeout: 16000 })
   await expect(readmeRegion.getByRole('region', { name: 'AI 仓库速览' })).toHaveCount(0)
@@ -328,8 +410,21 @@ export async function verifyR6Desktop({
   await expect(readmeRegion.getByText('回环验收 · 仓库速览', { exact: true })).toBeVisible({ timeout: 15000 })
   pass('手动 AI 速览使用本机回环模型，重载后读取缓存')
 
+  mark('synthetic PAT Settings disclosure')
   await page.getByRole('button', { name: /信源健康状态/ }).click()
-  await page.getByText('GitHub 搜索配额（可选）', { exact: true }).click()
+  // The R23 Sources settings keep folded panels mounted but hidden.
+  const patDeadline = performance.now() + 30000
+  const remainingPatBudget = () => {
+    const milliseconds = Math.ceil(patDeadline - performance.now())
+    if (milliseconds <= 0) throw new Error('GitHub quota disclosure did not open within the original 30 s budget')
+    return milliseconds
+  }
+  const patGroup = page.getByRole('region', { name: '第三方同步与监测源', exact: true })
+  const patGroupToggle = patGroup.getByRole('button', { name: /^第三方同步与监测源/ })
+  if (await patGroupToggle.getAttribute('aria-expanded', { timeout: remainingPatBudget() }) !== 'true') {
+    await patGroupToggle.click({ timeout: remainingPatBudget() })
+  }
+  await patGroup.getByText('GitHub 搜索配额（可选）', { exact: true }).click({ timeout: remainingPatBudget() })
   const pat = page.getByLabel('GitHub PAT', { exact: true })
   await pat.fill('github_pat_local_acceptance_placeholder')
   await page.getByRole('button', { name: '保存 PAT', exact: true }).click()

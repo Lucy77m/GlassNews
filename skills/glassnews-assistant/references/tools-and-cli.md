@@ -2,9 +2,9 @@
 
 # GlassNews 工具与 CLI 参考（v0.1.1）
 
-> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 46 个 MCP 工具（只读 33 / 写 10 / Webhook 推送 1 / AI 2）、8 个 MCP Resource 与 6 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
+> 单一事实源：`electron/mcp/tools-registry.ts`。当前共 51 个 MCP 工具（只读 37 / 写 11 / Webhook 推送 1 / AI 2）、9 个 MCP Resource 与 7 个 MCP Prompts。运行 `pnpm verify:skill-sync` 校验本文件与代码同步。
 
-## MCP Resources（8 个）
+## MCP Resources（9 个）
 
 | URI | 名称 | 说明 |
 | --- | --- | --- |
@@ -16,8 +16,9 @@
 | `glassnews://watches` | 网页监测与主题搜索源概览 | 本机配置的声明式无脚本网页监测源与主题搜索追踪源清单、配额与健康状态（不含任何密钥）。 |
 | `glassnews://reading-stats` | 本地阅读统计概览 | 本机最近 7 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地统计，不含任何凭据）。 |
 | `glassnews://source-directory` | 精选报刊目录 | 本地静态只读精选报刊目录（99 条经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属；零网络、不含任何凭据）。 |
+| `glassnews://entities` | 实体本体候选索引 | 本机 Zero-AI 双语句实体本体候选（中/英/日/韩别名对齐）索引；配合 get_entity_profile 查询任意实体的 7/30 天全景档案。 |
 
-## MCP Prompts（6 个）
+## MCP Prompts（7 个）
 
 | Prompt | 名称 | 说明 | 参数 |
 | --- | --- | --- | --- |
@@ -27,8 +28,9 @@
 | `fact_check_dossier` | 选题单事实核查与发布前审稿提示词 | 逐条对照选题单证据包核查草稿中的数字、日期、引用编号、未知发布时间与未证实/已辟谣风险提示。 | `dossierId`: 选题单 ID（与 topicId 二选一）；`topicId`: 议题 ID（与 dossierId 二选一） |
 | `blindspot_analysis` | 信源覆盖盲点分析提示词 | 基于议题的五维信源覆盖结构（去重相似转载后的独立来源）与中性盲点提示，生成进一步交叉核对与补源的编辑建议指令；不评价任何立场、倾向或真实性结论。 | `topicId`（必填）: 议题 ID |
 | `weekly_intelligence_review` | 一周情报复盘与选题规划提示词 | 基于本地周报（本周热点、重要变化、阅读统计、选题单进展与信源健康）生成周度情报复盘与下周选题规划的编辑指令；所有事实必须回溯到周报中的真实议题与来源，不编造数据。 | `weekKey`: ISO 周键（YYYY-Www，如 2026-W51）；省略时为本周 |
+| `entity_30d_brief` | 实体 30 天全景简报提示词 | 基于实体 30 天全景档案（关联议题时间轴、热度折线、传闻核验账本、报道差异、覆盖盲点与中外温差）生成实体情报简报的编辑指令；所有事实必须回溯到档案中的真实议题与来源，不编造数据。 | `entity`（必填）: 实体名称（中/英/日/韩）；`days`: 统计窗口天数（7 或 30，默认 30） |
 
-## 只读工具（零 Key 开箱可用）（33 个）
+## 只读工具（零 Key 开箱可用）（37 个）
 
 不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走免 Key 多路免费直译。
 
@@ -67,8 +69,12 @@
 | `get_article_comments` | `glassnews comments-article` | 只读读取指定文章的外部真实网友公开评论：默认只读本地评论缓存（allowLiveFetch 默认 false，零网络）；显式传 allowLiveFetch=true 时才按需向公开评论接口实时拉取（SSRF 护栏、≤8s、≤1.5MB，不读取 Cookie、不绕过登录墙）。返回脱敏后的评论、来源健康摘要、登录墙/限流等诚实提示与免责声明。 | `url`（必填）: string；`allowLiveFetch`: boolean；`searchHackerNews`: boolean；`platform`: string；`limit`: number |
 | `get_topic_discussions` | `glassnews comments-topic` | 只读读取本地议题关联来源的外部真实网友公开讨论：默认只读本地评论缓存（allowLiveFetch 默认 false，零网络）；显式传 allowLiveFetch=true 时才按需实时拉取公开评论。返回评论、来源健康摘要、登录墙/限流提示与免责声明，绝不读取 Cookie 或绕过登录墙。 | `topicId`（必填）: string；`allowLiveFetch`: boolean；`searchHackerNews`: boolean；`platform`: string；`limit`: number |
 | `browse_source_directory` | `glassnews source-directory` | 只读浏览/过滤本地静态精选报刊目录（经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属）；纯本地零网络、零 Key。 | `query`: string；`tier`: string · 枚举 all/cn-direct/global；`category`: string · 枚举 all/ai/hot/tech/finance/society/culture/sports；`capability`: string · 枚举 all/comments/podcast/fulltext/official；`language`: string · 枚举 all/zh/en/ja/ko；`packId`: string；`limit`: number |
+| `get_entity_profile` | `glassnews entity-profile` | 为零 AI 的任一实体（中/英/日/韩别名对齐）聚合 7/30 天关联议题时间轴、每日热度、传闻核验账本、报道数值/日期/状态差异汇总、覆盖盲点与中外温差、关联 GitHub 仓库与选题单（纯本地 SQLite，零网络、零 AI）。 | `entity`（必填）: string；`days`: number · 枚举 7/30 |
+| `list_reading_history` | `glassnews reading-history` | 只读列出本机最近阅读历史（标题、来源、阅读进度、访问次数与最近阅读时间，上限 2000 条，绝不进入备份），可按标题/链接/来源关键词过滤（纯本地，零网络、零 AI）。 | `query`: string；`limit`: number；`offset`: number |
+| `list_saved_searches` | `glassnews saved-searches` | 只读列出本机已保存的检索条件（名称、关键词、范围、过滤条件、置顶状态与时间戳；含操作符语法的检索可一键复用）。 | （无参数） |
+| `get_diagnostic_summary` | `glassnews diagnostics` | 只读汇总本机 SQLite 健康状态：schema 版本、完整性校验、页统计、表行数、FTS5 健康、同步队列状态与 R23 数据量（最近阅读/已保存检索/人工纠偏/本地文档）；不含任何密钥、路径或隐私内容。 | （无参数） |
 
-## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（10 个）
+## 工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）（11 个）
 
 执行前必须向用户复述将要修改的本地数据并获得明确同意；未开启开关返回 `WRITE_DISABLED`，桌面端未运行/未桥接返回 `DESKTOP_REQUIRED`。
 
@@ -84,6 +90,7 @@
 | `save_search_watch` | `glassnews save-search-watch` | 受 allowWrites 门控：创建或更新一条主题搜索追踪源（默认零 Key 的 bing-news-rss；BYOK 提供方需用户在桌面端设置页另行配置 Key）。严禁传入 API Key、Bearer Token 或私网/回环 URL。 | `feedId`: string；`name`（必填）: string；`query`（必填）: string；`provider`: string · 枚举 bing-news-rss/google-news-rss/custom-rss-template/tavily/brave/deepseek-web/custom-search-api；`customTemplateUrl`: string；`excludeTerms`: array；`language`: string；`freshnessDays`: number；`category`: string · 枚举 ai/hot/tech/finance/society/culture/sports；`region`: string · 枚举 cn/global；`enabled`: boolean；`dailyQuotaLimit`: number |
 | `export_briefing_html` | `glassnews export-briefing-html` | 受 allowWrites 门控：将本地晨报 / 周报 / 单文导出为自包含大报 HTML（零脚本、零远程资源），仅写入桌面端已绑定的本地 Vault 安全子目录（Briefings）；禁止传入任意文件系统路径。 | `kind`（必填）: string · 枚举 daily/weekly/article；`dateKey`: string；`weekKey`: string；`topicId`: string；`articleUrl`: string；`paperTheme`: string · 枚举 studio-white/ivory-carbon/newsprint-burgundy/stone-pine/charcoal-ink；`language`: string · 枚举 zh-CN/en-US/ja-JP/ko-KR；`filename`: string |
 | `trigger_local_sync` | `glassnews local-sync` | 受 allowWrites 门控：仅使用桌面端已预先配置好的同步文件夹或 WebDAV 配置触发一次端到端加密本地同步；不接受任何路径、URL、口令或凭据参数。 | （无参数） |
+| `curate_topic_cluster` | `glassnews curate` | 受 allowWrites 门控：人工纠正同题聚合——merge（把来源议题并入目标议题）、split（把单条来源拆分为新议题）、revert（撤销既有纠偏）。写入 topic_curation_overrides 并在重算与后续同步中保真，需用户明确确认。 | `action`（必填）: string · 枚举 merge/split/revert；`sourceTopicId`: string；`targetTopicId`: string；`reason`: string；`topicId`: string；`sourceId`: string；`newHeadline`: string；`overrideId`: string |
 
 ## Webhook 推送工具（受 `agentApi.allowWebhookPush` 门控，默认关闭）（1 个）
 

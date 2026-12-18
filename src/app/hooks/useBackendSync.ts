@@ -38,6 +38,7 @@ type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
 export const BACKEND_CLUSTER_PAGE_SIZE = 200
 const BACKEND_CLUSTER_MAX_WINDOW = 1000
 
+import { inSafeMode } from '@/platform/stability'
 export function useBackendSync({ settings, isCaptureWindow, view }: {
   settings: DesktopSettings
   isCaptureWindow: boolean
@@ -341,7 +342,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         setAdapterStatuses(adapters)
         setLastSyncedAt(computeLatestSyncTimestamp(adapters))
 
-        if (first.length === 0 && !isCaptureWindow && !autoSyncedRef.current) {
+        if (!inSafeMode && first.length === 0 && !isCaptureWindow && !autoSyncedRef.current) {
           autoSyncedRef.current = true
           void syncAllSourcesRef.current?.({ silent: true })
         }

@@ -3,6 +3,8 @@ import { recordObservationRun, recordTopicObservations, type ObservedSource } fr
 import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
 import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
 import { captureDatabaseCancellation, getDatabaseRevision, type DbRow } from './database'
+import { limitDomain } from '../stability/domain-limit'
+import { runtime } from '../stability/runtime'
 import { classifyNetError, createRouteAwareFetch, type FetchLike } from './net-client'
 import { guardRawItems } from './domain-guard'
 import { isProxyConfigured, resolveProxyMode, resolveSourceRoutePlan } from './source-routing'
@@ -138,7 +140,7 @@ async function fetchFeed(
     const etag = typeof state?.etag === 'string' ? state.etag : undefined
     const lastModified = typeof state?.last_modified === 'string' ? state.last_modified : undefined
     const { response, entries } = await requestRssFeed(canonical, {
-      fetchImpl: routeFetch, timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
+      fetchImpl: options.fetchImpl ?? limitDomain(routeFetch), timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
     }, 30)
     if (shouldCancel() || !database.isOpen) return canceled
     httpStatus = response.status
@@ -321,7 +323,7 @@ async function fetchAdapter(
     { tracker, isAborted: () => Boolean(shouldCancel()) },
   )
   try {
-    const rawItems = await requestAdapterItems(adapter, { ...options, fetchImpl: routeFetch }, (response) => {
+    const rawItems = await requestAdapterItems(adapter, { ...options, fetchImpl: options.fetchImpl ?? limitDomain(routeFetch) }, (response) => {
       httpStatus = response.status
     })
     if (shouldCancel()) return canceled()
@@ -440,7 +442,7 @@ export async function syncBackendAll(
   // Share one six-slot queue. Slow adapters must not block the first RSS request.
   const batch: BatchCandidates = {}
   const watchDatabase = db()
-  const webWatchIds = listEnabledWebWatchIds(watchDatabase)
+  const webWatchIds = runtime.safe ? [] : listEnabledWebWatchIds(watchDatabase)
   const searchWatchIds = listEnabledSearchWatchIds(watchDatabase)
   type WatchEnvelope = {
     __watchKind: 'web_watch' | 'search_watch' | 'feed_sync'

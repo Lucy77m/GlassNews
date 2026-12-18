@@ -67,6 +67,8 @@ export interface BackupArticleHighlightRow {
   suffix_text: string
   color: string
   note: string
+  /** R23：批注语义分类（旧备份缺省按 quote 处理）。 */
+  category?: string
   created_at: string
   updated_at: string
 }
@@ -399,6 +401,48 @@ export interface BackupR21Block {
   localSyncRuns: BackupLocalSyncRunRow[]
 }
 
+export interface BackupSavedSearchRow {
+  id: string
+  name: string
+  query: string
+  scope: string
+  filters_json: string
+  pinned: number
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupTopicCurationOverrideRow {
+  id: string
+  kind: string
+  source_id: string | null
+  from_topic_id: string
+  to_topic_id: string
+  reason: string
+  active: number
+  created_at: string
+  reverted_at: string | null
+}
+
+export interface BackupLocalImportedDocRow {
+  id: string
+  doc_url: string
+  file_name: string
+  format: string
+  title: string
+  blocks_json: string
+  plain_text: string
+  byte_size: number
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupR23Block {
+  savedSearches: BackupSavedSearchRow[]
+  topicCurationOverrides: BackupTopicCurationOverrideRow[]
+  localImportedDocs: BackupLocalImportedDocRow[]
+}
+
 export interface GlassNewsBackupV4 extends Omit<GlassNewsBackupV3,'schemaVersion'|'data'> {
   schemaVersion: 4
   manifest: ReturnType<typeof inventory>
@@ -407,6 +451,7 @@ export interface GlassNewsBackupV4 extends Omit<GlassNewsBackupV3,'schemaVersion
     dossiers?: BackupDossiersBlock
     r20?: BackupR20Block
     r21?: BackupR21Block
+    r23?: BackupR23Block
   }
 }
 

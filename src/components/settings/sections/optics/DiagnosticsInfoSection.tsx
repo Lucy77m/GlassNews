@@ -1,5 +1,6 @@
-import { Copy, Trash2 } from 'lucide-react'
+import { Copy, Download, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { getR23Bridge } from '@/platform/r23-bridge'
 import type { DesktopDiagnosticsMeta } from '@/env'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
@@ -46,6 +47,21 @@ export function DiagnosticsInfoSection({
     onToast(t('settings.diagnosticInformationCopiedToClipboard'))
   }
 
+  const handleExportBundle = async () => {
+    const bridge = getR23Bridge()
+    if (!bridge?.diagnostics?.exportBundle) {
+      onToast(t('r23.diagnostics.unavailable'))
+      return
+    }
+    try {
+      const result = await bridge.diagnostics.exportBundle()
+      if (result.ok) onToast(t('r23.diagnostics.exported'))
+      else if (result.error !== 'canceled') onToast(t('r23.diagnostics.failed'))
+    } catch {
+      onToast(t('r23.diagnostics.failed'))
+    }
+  }
+
   return (
       <section aria-label={t('settings.operatingEnvironmentAndDiagnostics')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.operatingEnvironmentAndDiagnostics')}</h2>
@@ -62,6 +78,18 @@ export function DiagnosticsInfoSection({
             icon={<Copy size={13} />}
             onClick={() => void handleCopyDiagnostics()}
           >{t('settings.copyDiagnosticInformation')}</EditorialButton>
+        </SettingRow>
+
+        <SettingRow
+          label={t('r23.diagnostics.exportBundleTitle')}
+          description={t('r23.diagnostics.exportBundleDesc')}
+        >
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            icon={<Download size={13} />}
+            onClick={() => void handleExportBundle()}
+          >{t('r23.diagnostics.exportBundle')}</EditorialButton>
         </SettingRow>
 
         <SettingRow

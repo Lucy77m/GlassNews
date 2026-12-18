@@ -10,6 +10,8 @@ import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import { SegmentedControl } from '../../controls/SegmentedControl'
 import { SettingRow } from '../../SettingRow'
+import { inSafeMode, stability } from '@/platform/stability'
+import { StabilitySettings } from './HealthPanel'
 import { ReclusterButton } from '../sources/ReclusterButton'
 
 export function StorageMaintenanceSection({
@@ -89,6 +91,7 @@ export function StorageMaintenanceSection({
           />
         </SettingRow>
 
+        <StabilitySettings settings={settings}/>
         {!!storageStats?.pendingDocs && <p role="status">{t('settings.searchDocumentToBeUpdated')}{' '}{storageStats.pendingDocs}{' '}{t('settings.barTryAgainNextTime')}</p>}
         {storageStats?.conflicts?.map(item=><div key={item.legacy}>
           <p>{t('settings.oldQuickArrest')}{item.title}{t('settings.notAutomaticallyMergedTheOriginal')}</p>
@@ -109,7 +112,7 @@ export function StorageMaintenanceSection({
             <EditorialButton
               variant="secondary"
               size="sm"
-              disabled={pruningStorage}
+              disabled={pruningStorage || inSafeMode}
               icon={<Database size={13} />}
               onClick={() => {
                 const storageApi = getPlatformAdapter().desktop?.storage
@@ -118,9 +121,19 @@ export function StorageMaintenanceSection({
                   return
                 }
                 setPruningStorage(true)
-                void storageApi
-                  .pruneNow(settings.storage.retentionDays)
-                  .then(({ prune, stats }) => {
+                const days = settings.storage.retentionDays
+                const cleanup = async () => {
+                  if (stability && days > 0) {
+                    const {rows,bytes} = await stability.preview(days)
+                    const summary = Object.entries(rows).filter(([,n])=>n).map(([key,n])=>t(`r24.${key}` as import('@/i18n').I18nKey)+' '+n)
+                    if (!window.confirm([t('r24.clean'), ...summary, t('r24.estimate')+' '+bytes+' B'].join('\n'))) return
+                  }
+                  return storageApi.pruneNow(days)
+                }
+                void cleanup()
+                  .then(result => {
+                    if (!result) return
+                    const {prune,stats}=result
                     setStorageStats(stats)
                     const totalDeleted =
                       prune.deletedSources +

@@ -4,6 +4,12 @@ import type {
   WebhookDigest,
   WebhookSecretPayload,
 } from '../../src/contracts/automation'
+import { buildTopicDeepLink } from '../deep-link-format'
+
+export interface WebhookFormatOptions {
+  /** R23：是否附带 `glassnews://topic/<id>` 回跳链（默认 true）。 */
+  includeDeepLink?: boolean
+}
 
 export const GLASSNEWS_WEBHOOK_VERSION = '0.1.1'
 
@@ -55,7 +61,11 @@ function safeHttpUrl(rawUrl?: string): string | undefined {
   }
 }
 
-export function buildDigestMarkdown(digest: WebhookDigest, itemLimit = 12): string {
+export function buildDigestMarkdown(
+  digest: WebhookDigest,
+  itemLimit = 12,
+  options: WebhookFormatOptions = {},
+): string {
   const lines: string[] = [`## ${digest.title}`]
   if (digest.summary) lines.push('', truncateText(digest.summary, 800))
   if (digest.markdownBody) lines.push('', truncateText(digest.markdownBody, 2400))
@@ -71,11 +81,17 @@ export function buildDigestMarkdown(digest: WebhookDigest, itemLimit = 12): stri
       lines.push(`- ${url ? `[${title}](${url})` : title}${meta ? ` — ${meta}` : ''}`)
     }
   }
+  const deepLink = options.includeDeepLink === false ? undefined : buildTopicDeepLink(digest.topicId)
+  if (deepLink) lines.push('', `GlassNews 回跳：${deepLink}`)
   lines.push('', `— GlassNews ${GLASSNEWS_WEBHOOK_VERSION}`)
   return lines.join('\n')
 }
 
-function buildDigestHtml(digest: WebhookDigest, itemLimit = 10): string {
+function buildDigestHtml(
+  digest: WebhookDigest,
+  itemLimit = 10,
+  options: WebhookFormatOptions = {},
+): string {
   const parts: string[] = [`<b>${escapeHtml(digest.title)}</b>`]
   if (digest.summary) parts.push(escapeHtml(truncateText(digest.summary, 600)))
   if (digest.markdownBody) parts.push(escapeHtml(truncateText(digest.markdownBody, 1600)))
@@ -85,6 +101,8 @@ function buildDigestHtml(digest: WebhookDigest, itemLimit = 10): string {
     const source = item.sourceLabel ? ` <i>${escapeHtml(item.sourceLabel)}</i>` : ''
     parts.push(url ? `• <a href="${escapeHtml(url)}">${title}</a>${source}` : `• ${title}${source}`)
   }
+  const deepLink = options.includeDeepLink === false ? undefined : buildTopicDeepLink(digest.topicId)
+  if (deepLink) parts.push(`<a href="${escapeHtml(deepLink)}">GlassNews 回跳</a>`)
   parts.push(`<i>GlassNews ${GLASSNEWS_WEBHOOK_VERSION}</i>`)
   return parts.join('\n')
 }
@@ -120,10 +138,11 @@ export function buildWebhookRequest(
   secret: WebhookSecretPayload,
   digest: WebhookDigest,
   now: Date = new Date(),
+  options: WebhookFormatOptions = {},
 ): WebhookRequest {
   const headers: Record<string, string> = {}
   applyAuthHeader(headers, secret.authHeader)
-  const markdown = buildDigestMarkdown(digest)
+  const markdown = buildDigestMarkdown(digest, 12, options)
   const timestampMs = String(now.getTime())
   const timestampSec = String(Math.floor(now.getTime() / 1000))
   const secretKey = secret.signingSecret?.trim()
@@ -179,7 +198,7 @@ export function buildWebhookRequest(
   if (channel.type === 'telegram') {
     const body = {
       chat_id: channel.options?.telegramChatId?.trim() ?? '',
-      text: truncateText(buildDigestHtml(digest), 3900),
+      text: truncateText(buildDigestHtml(digest, 10, options), 3900),
       parse_mode: 'HTML',
       disable_web_page_preview: true,
     }

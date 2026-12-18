@@ -6,6 +6,7 @@ import { sendSmtpMail } from './backend/smtp-client'
 import { buildBroadsheetHtml } from './backend/broadsheet-html-exporter'
 import { sanitizeSmtpSettings } from '../src/contracts/r21-settings'
 import { readSmtpSecret, readStoredSettings } from './settings-service'
+import { isExportDeepLinkEnabled } from './deep-link-format'
 
 /**
  * R21 后台定时出版运行时：读取用户设置中的 24h 档位与 SMTP 配置，
@@ -24,9 +25,10 @@ export async function runScheduleTick(now: Date = new Date()): Promise<ScheduleR
       const password = readSmtpSecret()
       if (!smtp.enabled) return { ok: false, skippedReason: 'disabled' }
       if (!password) return { ok: false, skippedReason: 'missing_secret', error: '未配置 SMTP 密码' }
+      const includeDeepLink = isExportDeepLinkEnabled(rawSettings)
       const htmlResult = buildBroadsheetHtml(
         db,
-        slot.kind === 'weekly' ? { kind: 'weekly' } : { kind: 'daily', dateKey },
+        slot.kind === 'weekly' ? { kind: 'weekly', includeDeepLink } : { kind: 'daily', dateKey, includeDeepLink },
         { now },
       )
       const lastRow = db.prepare("SELECT value FROM schema_meta WHERE key = 'r21:smtp-last-sent'").get() as DbRow | undefined

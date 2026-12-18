@@ -1,3 +1,4 @@
+import { trimDiagnostics } from './r24-schema'
 import { app } from 'electron'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -45,6 +46,7 @@ export interface StoragePruneResult {
   deletedLocalSyncRuns?: number
   deletedLocalSyncTombstones?: number
   deletedExternalCommentCache?: number
+  deletedReadingHistory?: number
   freedBytes: number
   executedAt: string
 }
@@ -350,6 +352,33 @@ export function collectProtectedEntities(
   } catch {
     // 兼容未迁移到 v20 的最小测试库
   }
+  // R23: 人工合并/拆分纠偏（活动记录）与本地导入文档受留存保护
+  try {
+    const overrideRows = db
+      .prepare('SELECT source_id, from_topic_id, to_topic_id FROM topic_curation_overrides WHERE active = 1')
+      .all() as DbRow[]
+    for (const row of overrideRows) {
+      if (typeof row.from_topic_id === 'string' && row.from_topic_id) {
+        result.topicIds.add(row.from_topic_id)
+      }
+      if (typeof row.to_topic_id === 'string' && row.to_topic_id) {
+        result.topicIds.add(row.to_topic_id)
+      }
+      if (typeof row.source_id === 'string' && row.source_id) {
+        result.sourceIds.add(row.source_id)
+      }
+    }
+  } catch {
+    // 兼容未迁移到 v22 的最小测试库
+  }
+  try {
+    const localDocRows = db.prepare('SELECT doc_url FROM local_imported_docs').all() as DbRow[]
+    for (const row of localDocRows) {
+      addProtectedUrl(result.urls, row.doc_url)
+    }
+  } catch {
+    // 兼容未迁移到 v22 的最小测试库
+  }
 
   // Expand protected topics -> their linked sources and source URLs
   if (result.topicIds.size > 0) {
@@ -431,6 +460,7 @@ export function pruneExpiredData(
   retentionDays: number,
   options?: {
     compact?: boolean
+    preview?: boolean
     nowMs?: number
     db?: DatabaseSync
     userDataDir?: string
@@ -449,6 +479,7 @@ export function pruneExpiredData(
 
   // Retention = 0 means "永久" (never delete expired rows)
   if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
+    if (options?.preview) throw new RangeError('Invalid retention')
     const capStats = enforceR21Caps(db, nowMs)
     if (compact) {
       db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
@@ -496,7 +527,12 @@ export function pruneExpiredData(
   let deletedLocalSyncRuns = 0
   let deletedLocalSyncTombstones = 0
   let deletedExternalCommentCache = 0
+  let deletedReadingHistory = 0
 
+  const freeBytes = () => Number(db.prepare('PRAGMA freelist_count').get()?.freelist_count) *
+    Number(db.prepare('PRAGMA page_size').get()?.page_size)
+  const freeBefore = freeBytes()
+  let estimate = 0
   db.exec('BEGIN')
   try {
     deletedDailyBriefings = Number(db.prepare('DELETE FROM daily_briefings WHERE generated_at < ?').run(readCutoffIso).changes)
@@ -536,14 +572,25 @@ export function pruneExpiredData(
 
     // 3. Delete expired unprotected article_cache not referenced by surviving sources
     const survivingSourceUrls = new Set<string>()
-    for (const r of db.prepare('SELECT DISTINCT url FROM sources').all() as DbRow[]) {
-      addProtectedUrl(survivingSourceUrls, r.url)
-    }
     const expiredCache = db
       .prepare(
         'SELECT url_hash, url FROM article_cache WHERE fetched_at < ? AND COALESCE(offline_pinned, 0) = 0',
       )
       .all(cutoffIso) as DbRow[]
+    const candidates = new Set<string>()
+    for (const row of expiredCache) addProtectedUrl(candidates,row.url)
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='reading_progress'").get()) {
+      for (const row of db.prepare('SELECT normalized_url FROM reading_progress WHERE updated_at < ?').iterate(readCutoffIso)) {
+        addProtectedUrl(candidates,row.normalized_url)
+      }
+    }
+    if (candidates.size) {
+      for (const row of db.prepare('SELECT url FROM sources').iterate()) {
+        if (typeof row.url === 'string' && hasProtectedUrl(candidates,row.url)) {
+          addProtectedUrl(survivingSourceUrls,row.url)
+        }
+      }
+    }
     const deleteCacheStmt = db.prepare('DELETE FROM article_cache WHERE url_hash = ?')
     for (const row of expiredCache) {
       const urlHash = String(row.url_hash ?? '')
@@ -704,22 +751,24 @@ export function pruneExpiredData(
     deletedLocalSyncRuns = capStats.deletedLocalSyncRuns ?? 0
     deletedLocalSyncTombstones = capStats.deletedLocalSyncTombstones ?? 0
     deletedExternalCommentCache = capStats.deletedExternalCommentCache ?? 0
+    deletedReadingHistory = capStats.deletedReadingHistory ?? 0
 
-    db.exec('COMMIT')
+    estimate = Math.max(0,freeBytes()-freeBefore)
+    db.exec(options?.preview ? 'ROLLBACK' : 'COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
     throw error
   }
 
-  if (compact) {
+  if (!options?.preview && compact) {
     db.exec('PRAGMA wal_checkpoint(TRUNCATE);')
     db.exec('VACUUM;')
-  } else {
+  } else if (!options?.preview) {
     db.exec('PRAGMA optimize;')
   }
 
   const afterBytes = getDbFileBytes(dbPath)
-  lastPrunedAtMemo = executedAt
+  if (!options?.preview) lastPrunedAtMemo = executedAt
 
   return {
     retentionDays,
@@ -739,7 +788,8 @@ export function pruneExpiredData(
     deletedLocalSyncRuns,
     deletedLocalSyncTombstones,
     deletedExternalCommentCache,
-    freedBytes: Math.max(0, beforeBytes - afterBytes),
+    deletedReadingHistory,
+    freedBytes: options?.preview ? estimate : Math.max(0, beforeBytes - afterBytes),
     executedAt,
   }
 }
@@ -756,11 +806,14 @@ function enforceR21Caps(
   deletedLocalSyncRuns?: number
   deletedLocalSyncTombstones?: number
   deletedExternalCommentCache?: number
+  deletedReadingHistory?: number
 } {
   let deletedTextEmbeddings = 0
   let deletedLocalSyncRuns = 0
   let deletedLocalSyncTombstones = 0
   let deletedExternalCommentCache = 0
+  let deletedReadingHistory = 0
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name='stability_events'").get()) trimDiagnostics(db)
   try {
     const total = Number(
       (db.prepare('SELECT COUNT(*) AS cnt FROM text_embeddings_cache').get() as DbRow | undefined)?.cnt ?? 0,
@@ -827,10 +880,30 @@ function enforceR21Caps(
   } catch {
     // 旧测试库可能尚未创建该表
   }
+  // R23：最近阅读历史滚动上限 2,000 条（保留最近阅读的记录）
+  try {
+    const total = Number(
+      (db.prepare('SELECT COUNT(*) AS cnt FROM reading_history').get() as DbRow | undefined)?.cnt ?? 0,
+    )
+    if (total > 2000) {
+      deletedReadingHistory = Number(
+        db
+          .prepare(
+            `DELETE FROM reading_history WHERE normalized_url NOT IN (
+               SELECT normalized_url FROM reading_history ORDER BY last_read_at DESC, normalized_url DESC LIMIT 2000
+             )`,
+          )
+          .run().changes,
+      )
+    }
+  } catch {
+    // 旧测试库可能尚未创建该表
+  }
   return {
     deletedTextEmbeddings,
     deletedLocalSyncRuns,
     deletedLocalSyncTombstones,
     deletedExternalCommentCache,
+    deletedReadingHistory,
   }
 }

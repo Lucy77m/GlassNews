@@ -206,15 +206,15 @@ function captureIo() {
 
 describe('R22 W6 · MCP 46 tools / 8 resources / 6 prompts, CLI and Skill sync', () => {
   it('declares 46 tools (33 read / 10 write / 1 webhook / 2 ai), 8 resources and 6 prompts', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(46)
-    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(33)
-    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(10)
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(51)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(37)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(11)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'webhook')).toHaveLength(1)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'ai')).toHaveLength(2)
-    expect(new Set(MCP_TOOL_DEFINITIONS.map((tool) => tool.name)).size).toBe(46)
-    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(8)
+    expect(new Set(MCP_TOOL_DEFINITIONS.map((tool) => tool.name)).size).toBe(51)
+    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(9)
     expect(MCP_RESOURCE_DEFINITIONS.map((resource) => resource.uri)).toContain('glassnews://source-directory')
-    expect(MCP_PROMPT_DEFINITIONS).toHaveLength(6)
+    expect(MCP_PROMPT_DEFINITIONS).toHaveLength(7)
 
     const article = getMcpToolDefinition('get_article_comments')
     expect(article).toBeDefined()
@@ -601,7 +601,7 @@ describe('R22 W6 · MCP 46 tools / 8 resources / 6 prompts, CLI and Skill sync',
       const tools = (toolsList?.result as {
         tools: Array<{ name: string; annotations: Record<string, unknown> }>
       }).tools
-      expect(tools).toHaveLength(46)
+      expect(tools).toHaveLength(51)
       const commentsTool = tools.find((tool) => tool.name === 'get_article_comments')
       expect(commentsTool?.annotations).toMatchObject({
         readOnlyHint: true,
@@ -626,7 +626,7 @@ describe('R22 W6 · MCP 46 tools / 8 resources / 6 prompts, CLI and Skill sync',
 
       const resourcesList = await handler.handleRequest({ jsonrpc: '2.0', id: 2, method: 'resources/list' })
       const resources = (resourcesList?.result as { resources: Array<{ uri: string }> }).resources
-      expect(resources).toHaveLength(8)
+      expect(resources).toHaveLength(9)
       expect(resources.map((resource) => resource.uri)).toContain('glassnews://source-directory')
 
       const resourceRead = await handler.handleRequest({
@@ -657,7 +657,7 @@ describe('R22 W6 · MCP 46 tools / 8 resources / 6 prompts, CLI and Skill sync',
       expect(toolResult.structuredContent.data.comments).toHaveLength(3)
 
       const skill = readFileSync(join(process.cwd(), 'skills/glassnews-assistant/SKILL.md'), 'utf8')
-      expect(skill).toContain('33 个只读工具')
+      expect(skill).toContain('37 个只读工具')
       expect(skill).toContain('get_article_comments')
       expect(skill).toContain('get_topic_discussions')
       expect(skill).toContain('browse_source_directory')
@@ -668,9 +668,9 @@ describe('R22 W6 · MCP 46 tools / 8 resources / 6 prompts, CLI and Skill sync',
       expect(skill).toContain('绕过任何登录墙')
 
       const reference = readFileSync(join(process.cwd(), 'skills/glassnews-assistant/references/tools-and-cli.md'), 'utf8')
-      expect(reference).toContain('当前共 46 个 MCP 工具（只读 33 / 写 10 / Webhook 推送 1 / AI 2）')
-      expect(reference).toContain('8 个 MCP Resource')
-      expect(reference).toContain('6 个 MCP Prompts')
+      expect(reference).toContain('当前共 51 个 MCP 工具（只读 37 / 写 11 / Webhook 推送 1 / AI 2）')
+      expect(reference).toContain('9 个 MCP Resource')
+      expect(reference).toContain('7 个 MCP Prompts')
       expect(reference).toContain('`glassnews://source-directory`')
       expect(reference).toContain('`get_article_comments`')
       expect(reference).toContain('`glassnews comments-article`')

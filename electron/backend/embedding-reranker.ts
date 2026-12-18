@@ -121,8 +121,9 @@ function cacheKey(model: string, text: string): string {
   return createHash('sha256').update(`${model}\n${text.slice(0, EMBEDDING_MAX_INPUT_CHARS)}`).digest('hex')
 }
 
+import { storage, reportFault } from '../stability/storage-fault'
 function readCachedVector(db: DatabaseSync | undefined, hash: string, model: string, nowIso: string): number[] | null {
-  if (!db) return null
+  if (!db || storage.fault) return null
   try {
     const row = db
       .prepare('SELECT model, vector_json FROM text_embeddings_cache WHERE text_hash = ?')
@@ -132,7 +133,8 @@ function readCachedVector(db: DatabaseSync | undefined, hash: string, model: str
     if (!Array.isArray(parsed) || !parsed.every((value) => typeof value === 'number')) return null
     db.prepare('UPDATE text_embeddings_cache SET last_used_at = ? WHERE text_hash = ?').run(nowIso, hash)
     return parsed as number[]
-  } catch {
+  } catch (error) {
+    reportFault(error)
     return null
   }
 }
@@ -144,7 +146,7 @@ function writeCachedVector(
   vector: number[],
   nowIso: string,
 ): void {
-  if (!db) return
+  if (!db || storage.fault) return
   try {
     db.prepare(
       `INSERT INTO text_embeddings_cache (text_hash, model, vector_json, dimensions, created_at, last_used_at)
@@ -155,7 +157,8 @@ function writeCachedVector(
          dimensions = excluded.dimensions,
          last_used_at = excluded.last_used_at`,
     ).run(hash, model, JSON.stringify(vector), vector.length, nowIso, nowIso)
-  } catch {
+  } catch (error) {
+    reportFault(error)
     // 缓存写入失败不影响主流程
   }
 }

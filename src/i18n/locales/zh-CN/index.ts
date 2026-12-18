@@ -1,3 +1,5 @@
+import { r24 } from './r24'
+import { r25 } from './r25'
 import { common } from './common'
 import { pulse } from './pulse'
 import { channels } from './channels'
@@ -10,6 +12,7 @@ import { dossier } from './dossier'
 import { r20 } from './r20'
 import { r21 } from './r21'
 import { r22 } from './r22'
+import { r23 } from './r23'
 import { mobile } from './mobile'
 import { mobileA2 } from './mobile-a2'
 import { mobileA3 } from './mobile-a3'
@@ -28,6 +31,9 @@ export const zhCN = {
   ...r20,
   ...r21,
   ...r22,
+  ...r23,
+  ...r24,
+  ...r25,
   ...mobile,
   ...mobileA2,
   ...mobileA3,

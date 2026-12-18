@@ -6,6 +6,7 @@ import type { DossierBridge } from '../src/contracts/dossier'
 import type { R20Bridge } from '../src/contracts/r20'
 import type { R21Bridge } from '../src/contracts/r21'
 import type { R22Bridge } from '../src/contracts/r22'
+import type { DeepLinkEventPayload, R23Bridge } from '../src/contracts/r23'
 import type { LanTransferBridge } from '../src/contracts/lan-transfer'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
@@ -158,6 +159,74 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
       synthesize: (request) => ipcRenderer.invoke('r22:comments-synthesize', request),
     },
   } satisfies R22Bridge,
+  stability: {
+    state:()=>ipcRenderer.sendSync('stability:state'),
+    subscribe(fn) {
+      const listener=()=>fn()
+      ipcRenderer.on('stability:changed',listener)
+      return ()=>{ipcRenderer.removeListener('stability:changed',listener)}
+    },
+    getHealth:()=>ipcRenderer.invoke('stability:get-health'),
+    probeStorage: () => ipcRenderer.invoke('stability:probe-storage'),
+    preview:days=>ipcRenderer.invoke('stability:preview-retention',days),
+    run:days=>ipcRenderer.invoke('stability:run-retention',days),
+    list:()=>ipcRenderer.invoke('stability:list-snapshots'),
+    restore:name=>ipcRenderer.invoke('stability:restore-snapshot',name),
+    restart:()=>ipcRenderer.invoke('stability:enter-normal-mode'),
+  } satisfies import('../src/contracts/r24').StabilityBridge,
+  r23: {
+    savedSearches: {
+      list: () => ipcRenderer.invoke('r23:saved-searches-list'),
+      save: (input) => ipcRenderer.invoke('r23:saved-searches-save', input),
+      remove: (id) => ipcRenderer.invoke('r23:saved-searches-remove', id),
+      setPinned: (id, pinned) => ipcRenderer.invoke('r23:saved-searches-pin', id, pinned),
+    },
+    deepLink: {
+      getStatus: () => ipcRenderer.invoke('r23:deep-link-status'),
+      setEnabled: (enabled) => ipcRenderer.invoke('r23:deep-link-set-enabled', enabled),
+      consumePending: () => ipcRenderer.invoke('r23:deep-link-consume-pending'),
+      onOpen: (listener) => {
+        const wrapped = (_event: Electron.IpcRendererEvent, payload: DeepLinkEventPayload) => listener(payload)
+        ipcRenderer.on('r23:deep-link', wrapped)
+        return () => ipcRenderer.removeListener('r23:deep-link', wrapped)
+      },
+    },
+    localDocs: {
+      import: (input) => ipcRenderer.invoke('r23:local-docs-import', input),
+      list: () => ipcRenderer.invoke('r23:local-docs-list'),
+      get: (id) => ipcRenderer.invoke('r23:local-docs-get', id),
+      remove: (id) => ipcRenderer.invoke('r23:local-docs-remove', id),
+    },
+    readingHistory: {
+      record: (input) => ipcRenderer.invoke('r23:reading-history-record', input),
+      list: (query) => ipcRenderer.invoke('r23:reading-history-list', query),
+      remove: (url) => ipcRenderer.invoke('r23:reading-history-remove', url),
+      clear: () => ipcRenderer.invoke('r23:reading-history-clear'),
+    },
+    audio: {
+      recentStates: (options) => ipcRenderer.invoke('r23:audio-recent-states', options),
+      removeState: (audioUrl) => ipcRenderer.invoke('r23:audio-remove-state', audioUrl),
+    },
+    articleExport: {
+      exportPdf: (input) => ipcRenderer.invoke('r23:article-export-pdf', input),
+    },
+    entityProfile: {
+      get: (input) => ipcRenderer.invoke('r23:entity-profile', input),
+    },
+    curation: {
+      list: () => ipcRenderer.invoke('r23:curation-list'),
+      merge: (input) => ipcRenderer.invoke('r23:curation-merge', input),
+      split: (input) => ipcRenderer.invoke('r23:curation-split', input),
+      revert: (id) => ipcRenderer.invoke('r23:curation-revert', id),
+    },
+    github: {
+      releaseHighlights: () => ipcRenderer.invoke('r23:github-release-highlights'),
+      relatedTopics: (key) => ipcRenderer.invoke('r23:github-related-topics', key),
+    },
+    diagnostics: {
+      exportBundle: () => ipcRenderer.invoke('r23:diagnostics-export-bundle'),
+    },
+  } satisfies R23Bridge,
   lanTransfer: {
     startSession: () => ipcRenderer.invoke('lan-transfer:start-session'),
     stopSession: () => ipcRenderer.invoke('lan-transfer:stop-session'),

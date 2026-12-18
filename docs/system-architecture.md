@@ -1,7 +1,7 @@
 # 系统架构、Electron 单栈与数据契约（System Architecture · v0.1.1 开发态）
 
 > 更新日期：2026-12-16（Stage R15 本地开发完成，暂不发布）  
-> 本文档定义 GlassNews 的 **Zero-AI First + 100% Local-First** 技术架构、Electron 主进程单栈、SQLite v14 契约、双网络模式与可选 BYOK 路由边界。
+> 本文档定义 GlassNews 的 **Zero-AI First + 100% Local-First** 技术架构、Electron 主进程单栈、SQLite 增量契约（R14 基线 v14，现行 **v23**，见文末 R18–R24 增补）、双网络模式与可选 BYOK 路由边界。
 
 ---
 
@@ -192,3 +192,11 @@ SQLite v15 增量记录来源观测、事件进展、确认与排除。备份 v4
 ## Stage R17 持久层与头版服务
 
 SQLite v16 增量新增 `report_revisions`（事件/来源/观测序号/标题/公开导语/时间依据/内容键）与 `report_revision_stats` 触发器汇总，并为 `sources` 增加 `time_basis` / `source_updated_at`、为 `topic_observations` 增加 `excerpt` / `time_basis`。适配器时间策略集中在 `electron/backend/time-provenance.ts`；版本写入见 `report-history.ts`；确定性差异引擎见 `report-diff.ts`；主进程头版服务 `front-page.ts` 经 `electron/ipc/front-page-ipc.ts` 暴露只读 `backend:get-front-page-overview` / `backend:get-report-difference`，preload 挂载 `frontPage` 桥。不新增 AI 调用与外部网络请求，备份保持 v4。
+
+## Stage R18–R24 持久层与恢复契约（现行基线 v23）
+
+- 增量迁移链：v17 溯源/传闻 → v18 选题单 → v19 网页监测/搜索源/副驾驶 → v20 生态同步/播客/周报/向量缓存 → v21 外部评论缓存与双轨源包列 → v22 阅读历史/已存搜索/纠偏/本地导入文档 → **v23 `stability_events`（≤500）与 `health_snapshots`（≤400）**；所有旧库 v13–v22 幂等升级。
+- 启动顺序：`recoverPendingRestore()` → `prepareDatabase()`（迁移前快照 / `quick_check` / 损坏库恢复对话 / 失败标记）→ 崩溃守卫与哨兵 → 后台同步与 IPC。损坏库经用户确认恢复最近自动备份后保留当前损坏副本并**继续启动**；迁移失败回退 v22 快照后退出并在下次启动重试迁移。
+- 稳定性边界：事件与健康采样仅存本机，不进 Backup v4、不进 MCP 输出；诊断包只读脱敏摘要；Migration 前快照使用 `wal_checkpoint(TRUNCATE)` 后安全复制（失败回退 `VACUUM INTO`），滚动保留 2 份。
+- R24 新 IPC 统一经 `electron/ipc/r24-stability-ipc.ts` 注册，`electron/main.ts` 312/350 行；`SettingsV1.maintenance.autoRetention`、`SettingsV1.stability.crashRecovery`、`SettingsV1.appearance.motion`、`SettingsV1.appearance.uiScale` 均为带默认值的可选字段；MCP 保持 51 Tools / 9 Resources / 7 Prompts。
+- 跨语聚类完全离线：`electron/backend/clustering-xlingual.ts` + `data/bilingual-entities.json`（3328 条）/`bilingual-event-verbs.json`，仅中英标题组合进入新分支，`zh-zh`/`en-en` 路径与冻结 600 对阈值不变。

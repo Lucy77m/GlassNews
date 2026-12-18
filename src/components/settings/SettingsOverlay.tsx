@@ -23,6 +23,7 @@ import { ShortcutsSection } from './sections/ShortcutsSection'
 import { SourcesSection } from './sections/SourcesSection'
 import { AgentAccessSection } from './sections/AgentAccessSection'
 import { AutomationPushSection } from './sections/AutomationPushSection'
+import { SettingsSearchBar, type SettingsSearchTarget } from './SettingsSearchBar'
 
 type SettingsOverlayProps = {
   section: SettingsSectionId
@@ -83,6 +84,7 @@ export function SettingsOverlay({
     Partial<SettingsV1['appearance']> | null
   >(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [searchTarget, setSearchTarget] = useState<(SettingsSearchTarget & { nonce: number }) | null>(null)
   const tabListRef = useRef<HTMLDivElement | null>(null)
   const settingsScrollRef = useRef<HTMLDivElement | null>(null)
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -114,6 +116,17 @@ export function SettingsOverlay({
 
   const currentSectionLabel = t(SETTINGS_SECTION_I18N_KEYS[section])
   const credentialCount = Object.values(credentials).filter((c) => c.configured).length
+
+  const handleSearchSelect = (target: SettingsSearchTarget) => {
+    setPreviewAppearance(null)
+    setConfirmReset(false)
+    if (target.section !== section) {
+      onSectionChange(target.section)
+    } else if (!target.anchor) {
+      settingsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    setSearchTarget({ ...target, nonce: Date.now() })
+  }
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -200,6 +213,9 @@ export function SettingsOverlay({
                   )
                 })}
               </div>
+              <div className="mt-2.5">
+                <SettingsSearchBar settings={settings} onSelect={handleSearchSelect} />
+              </div>
             </div>
 
             <div className="relative flex min-h-0 flex-1 flex-col">
@@ -241,6 +257,9 @@ export function SettingsOverlay({
                     syncStatuses={syncStatuses}
                     onToast={onToast}
                     onRefresh={onRefreshBackend}
+                    focusAnchor={
+                      searchTarget && searchTarget.section === 'sources' ? searchTarget : undefined
+                    }
                   />
                 )}
 

@@ -248,6 +248,7 @@ interface GlassNewsDesktopApi {
   updaterOpenDownloadPage?: () => Promise<boolean>
   onUpdaterState?: (callback: (state: AppUpdaterState) => void) => () => void
   resolveTopic?:(legacy:string,topic:string)=>Promise<void>
+  stability?: import('./contracts/r24').StabilityBridge
   storageGetStats?: () => Promise<StorageStats>
   storagePruneNow?: (retentionDays?: number) => Promise<StoragePruneResponse>
   readStateList?: () => Promise<string[]>

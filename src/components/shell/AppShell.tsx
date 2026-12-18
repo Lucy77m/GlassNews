@@ -11,6 +11,7 @@ import { TopUtilityBar } from './TopUtilityBar'
 import { WindowControls } from './WindowControls'
 import { LocaleNetworkNotice } from './LocaleNetworkNotice'
 import { BroadsheetAudioBar } from '@/components/reader/BroadsheetAudioBar'
+import { AudioQueueDrawer } from '@/components/audio/AudioQueueDrawer'
 import { CopilotDrawer } from '@/components/drawers/CopilotDrawer'
 import type { KeymapSettings } from '@/contracts/r20'
 import { useEditorialNavigationKeys } from '@/lib/use-editorial-navigation-keys'
@@ -271,6 +272,7 @@ export function AppShell({
       {overlays}
 
       <BroadsheetAudioBar />
+      <AudioQueueDrawer />
       <CopilotDrawer />
       <WindowControls modalBackdropActive={hasBlockingModal} />
     </div>

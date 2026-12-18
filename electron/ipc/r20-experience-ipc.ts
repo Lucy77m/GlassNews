@@ -76,6 +76,10 @@ function readRouting(): { customProxyUrl?: string; sourceProxyModes?: Record<str
   }
 }
 
+import { runtime } from '../stability/runtime'
+function ensureAvailable() {
+  if (runtime.safe || runtime.suspended) throw Error('stability-paused')
+}
 function readTtsSettings(): BroadsheetTtsSettings {
   const stored = asRecord(readStoredSettings())
   const reading = asRecord(stored.reading)
@@ -112,11 +116,13 @@ export function registerR20ExperienceIpc(_ctx: MainIpcContext): void {
     deleteWebWatchSource(getDatabase(), bounded(id, 120)),
   )
 
-  ipcMain.handle('r20:web-watch-preview', (_event, pageUrl: unknown) =>
-    previewWebWatchPage(bounded(pageUrl, 512)),
-  )
+  ipcMain.handle('r20:web-watch-preview', (_event, pageUrl: unknown) => {
+    ensureAvailable()
+    return previewWebWatchPage(bounded(pageUrl, 512))
+  })
 
   ipcMain.handle('r20:web-watch-test', (_event, input: unknown) => {
+    ensureAvailable()
     const rec = asRecord(input)
     return testWebWatchSelectors({
       pageUrl: bounded(rec.pageUrl, 512),
@@ -129,6 +135,7 @@ export function registerR20ExperienceIpc(_ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('r20:web-watch-infer', (_event, input: unknown) => {
+    ensureAvailable()
     const rec = asRecord(input)
     const paths = Array.isArray(rec.pointPaths)
       ? rec.pointPaths.filter((p): p is string => typeof p === 'string').map((p) => p.trim().slice(0, 240)).slice(0, 2)
@@ -136,9 +143,10 @@ export function registerR20ExperienceIpc(_ctx: MainIpcContext): void {
     return inferWebWatchSelectors({ pageUrl: bounded(rec.pageUrl, 512), pointPaths: paths })
   })
 
-  ipcMain.handle('r20:web-watch-sync', (_event, id: unknown) =>
-    syncWebWatchSource(getDatabase(), bounded(id, 120), { now: new Date(), sourceRouting: readRouting() }),
-  )
+  ipcMain.handle('r20:web-watch-sync', (_event, id: unknown) => {
+    ensureAvailable()
+    return syncWebWatchSource(getDatabase(), bounded(id, 120), { now: new Date(), sourceRouting: readRouting() })
+  })
 
   // ------------------------- Topic Search Watch -------------------------
   ipcMain.handle('r20:search-watch-list', () => listSearchWatchFeeds(getDatabase()))
@@ -217,13 +225,14 @@ export function registerR20ExperienceIpc(_ctx: MainIpcContext): void {
   )
 
   // ------------------------- Broadsheet TTS -------------------------
-  ipcMain.handle('r20:tts-synthesize', (_event, request: unknown) =>
-    synthesizeSpeech(asRecord(request) as unknown as TtsSynthesizeRequest, {
+  ipcMain.handle('r20:tts-synthesize', (_event, request: unknown) => {
+    ensureAvailable()
+    return synthesizeSpeech(asRecord(request) as unknown as TtsSynthesizeRequest, {
       settings: readTtsSettings(),
       localApiKey: readTtsApiKey('local'),
       cloudApiKey: readTtsApiKey('cloud'),
-    }),
-  )
+    })
+  })
 
   ipcMain.handle('r20:tts-test', (_event, request: unknown) =>
     testTtsConnection(asRecord(request) as unknown as TtsTestRequest, {

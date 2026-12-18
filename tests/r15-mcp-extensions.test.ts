@@ -184,12 +184,12 @@ function envelopeOf(result: Awaited<ReturnType<GlassNewsCoreService['callTool']>
 
 describe('R15 MCP · 46 tools / 8 resources registry', () => {
   it('registers 46 tools (33 read / 10 write / 1 webhook / 2 ai) across 8 resources', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(46)
-    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(33)
-    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(10)
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(51)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(37)
+    expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(11)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'webhook')).toHaveLength(1)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'ai')).toHaveLength(2)
-    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(8)
+    expect(MCP_RESOURCE_DEFINITIONS).toHaveLength(9)
     for (const name of ['get_topic_timeline', 'get_burst_radar', 'list_rules', 'list_source_packs', 'list_webhook_channels', 'send_webhook_digest']) {
       expect(getMcpToolDefinition(name), name).toBeDefined()
     }
@@ -224,7 +224,7 @@ describe('R15 MCP · 46 tools / 8 resources registry', () => {
       const handler = createMcpProtocolHandler({ core })
       const response = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
       const tools = (response?.result as { tools: Array<{ name: string; annotations: Record<string, unknown> }> }).tools
-      expect(tools).toHaveLength(46)
+      expect(tools).toHaveLength(51)
       const webhookTool = tools.find((tool) => tool.name === 'send_webhook_digest')!
       expect(webhookTool.annotations).toMatchObject({
         readOnlyHint: false,

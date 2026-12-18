@@ -34,7 +34,8 @@ const INPUT_SCHEMA = `{
   ]
 }`
 
-export function buildDebatePrompt(cluster: TopicCluster, maxRounds: number): string {
+/** Desktop may inject its evidence section; mobile keeps the same prompt it already used. */
+export function buildDebatePrompt(cluster: TopicCluster, maxRounds: number, evidenceSection?: string): string {
   const sources = cluster.sources
     .map((source) => `[${source.id}] ${source.title}\n${source.excerpt}\n${source.url}`)
     .join('\n\n')
@@ -56,6 +57,7 @@ export function buildDebatePrompt(cluster: TopicCluster, maxRounds: number): str
     '- citedSourceIds 必须填原始信源 ID 字符串本身（例如 "src-1"），不要加方括号、不要加引号外的修饰、不要编造议题之外的新 ID。',
     '- consensus / coreDivergences 为字符串数组。',
     '',
+    ...(evidenceSection === undefined ? [] : [evidenceSection]),
     `## 议题\n${cluster.headline}`,
     cluster.neutralSummary,
     '## 信源',

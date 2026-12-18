@@ -11,11 +11,13 @@ import { applyBackendProxyConfig } from '../backend/net-client'
 import { cacheArticleOffline, cacheArticlesOfflineBatch, clearOfflineMedia, DEFAULT_OFFLINE_MEDIA_LIMIT_MB, getOfflineMediaStats, unpinArticleOffline } from '../backend/offline-media'
 import type { VaultExportRequest } from '../../src/contracts/r8'
 import { exportMarkdownToVault, pickVaultDirectoryWithDialog, saveMarkdownWithDialog, type VaultExportConfig } from '../vault-export-service'
+import { isExportDeepLinkEnabled } from '../deep-link-format'
 import { generateDailyBriefing, getDailyBriefing, listDailyBriefings } from '../backend/briefing'
 import { clearAllAlerts, dismissAlertItem, listRecentAlerts } from '../backend/alerts'
 import { getSearchIndexStats, querySearchIndex, rebuildSearchIndex } from '../backend/search-index'
 import { exportBackupWithDialog, importBackupWithDialog } from '../backup-service'
 import { applyUpdaterProxyConfig } from '../updater-service'
+import { runtime } from '../stability/runtime'
 import { getStorageStats, pruneExpiredData } from '../backend/storage-maintenance'
 import { asRecord, applyLoginItemFromSettings } from '../desktop-settings'
 import { extractAlertEvaluationSettings, readStorageSettingsFields } from '../background-sync'
@@ -39,6 +41,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('storage:prune-now', (_event, retentionDaysOverride?: unknown) => {
+    if (runtime.safe) throw Error('safe-mode')
     if(ctx.backupRestoreInFlight) throw Error('恢复中')
     const configured = readStorageSettingsFields(readStoredSettings()).retentionDays
     const retentionDays =
@@ -101,6 +104,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
       includeBodyInExport: false,
       includeTranslationInExport: false,
       ...(storedVault ?? {}),
+      includeDeepLink: isExportDeepLinkEnabled(stored) && storedVault?.includeDeepLink !== false,
     }
     if (!request || typeof request !== 'object') {
       return { ok: false, error: '导出参数无效' }

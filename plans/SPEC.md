@@ -1,8 +1,11 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / Stage R22）
+# 冻结规范与验收底线（SPEC · v0.1.1 开发版 / 桌面 R25、移动 A5 合并态）
 
-> 更新日期：2026-12-18（Stage R22 · `v0.1.1` 本地开发态，**暂不发布**）
+> 更新日期：2026-12-18（Stage R25 · `v0.1.1` 本地开发态，**暂不发布**）
 > 本文件只写目标受众、核心验收样板、硬禁忌与验收底线；方案确认后保持稳定，不记录阶段流水账（里程碑见 [历史总归档](archive/HISTORY_R0_R11.md)，当前收口见 [CURRENT.md](CURRENT.md)）。
-> 版本边界：`package.json` 为 `0.1.1` 开发态，桌面端 SQLite 升级至 **schema v21**（旧 v13–v20 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r21`，绝不导出 `external_comment_cache` 评论缓存），`mobile` 分支已正式解冻 `src/mobile/` 进入 **Mobile Stage A1**（零 Node/Electron 纯 TS 共享核心 + Capacitor 9 Android 4 Tab 真实阅读闭环，桌面端零退化）；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
+> 版本边界：`package.json` 为 `0.1.1` 开发态，SQLite 升级至 **schema v23**（旧 v13–v22 增量迁移），工作台备份维持 **v4**（兼容 v1–v4，可选扩展 `data.r23`，绝不导出 `reading_history` / `external_comment_cache` / `text_embeddings_cache` / `stability_events` / `health_snapshots` 等隐私与诊断缓存），`src/mobile/` 与 `src/components/liquid-glass/` 继续冻结；公开已发布的 `v0.1.0` 资产仅含 Windows（NSIS 安装包 / Portable / blockmap / latest.yml / SHA256SUMS），Linux 与 macOS 属 Stage R14 新增目标且**不在本阶段发布**。
+
+
+> 移动侧：A1–A4 采用可移植 TS 核心与 Capacitor 9 Android，当前仍为移动 schema v4、6 项权限、8 个已注册项目桥插件；详见 [A4 验收](../docs/design/mobile-a4/acceptance.md)。A5 只做合并、缺陷审查和获批收尾，不引入桌面 R23–R25 新功能；此页暂保留移动冻结字样作为桌面历史阶段约束，W6 改写正式双端规范。光学组件仍冻结。
 
 ## Linux x64 验收补充（已合入主线）
 
@@ -11,7 +14,7 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 ## 目标受众与产品第一原则
 
 - **给谁看 / 给谁用**：面向中文及全球受众（中英双语 README），服务希望**零门槛免费刷全网实时热点、清爽精读事件脉络与正文、并按需借助 AI 做多角度深挖**的日常资讯读者、开发者、创作者与研究者。
-- **Zero-AI First**：零注册、零登录、零 API Key 开箱即用。不依赖任何大模型即可完成实时热点拉取、本地同题聚合、**8 档分类（含独立「AI 圈」跨板块聚合 + 独立体育 + 顶部公司/主题快捷筛选）**、三层递进式站内阅读（纯净增强 / 富媒体卡片与热搜同事件关联全文报道 / 受控单实例 `WebContentsView` 原貌网页模式）+ 外部浏览器打开原文、**应用内免 Key 免费直译（多路降级）**、`Ctrl+K` 全库 FTS 检索与关键词屏蔽/关心词置顶、今日晨报与离线精读、**多标签精读舱（≤6 标签）与可拖拽/双击复位/折叠的 65/35 分栏、大报语音听读（系统语音开箱可用）、Zero-AI 本地证据副驾驶、信源覆盖盲点条、Spotlight 关心词轻标、24h 排名微折线、原生 `Ctrl+F` 查找（含原貌网页）、声明式无脚本网页监测源与零 Key 主题搜索源、全站统一回顶与键盘速览流、双轨专业源包与 99 条精选报刊目录、合规外部真实网友评论聚合（12 路公开只读，登录墙诚实降级）**。AI 研判、趋势推演、模拟群体访谈、AI 精译/摘要、副驾驶自备模型证据绑定追问与外部评论观点提炼严格是按需触发的可选增强层。
+- **Zero-AI First**：零注册、零登录、零 API Key 开箱即用。不依赖任何大模型即可完成实时热点拉取、本地同题聚合（含 R24 静态离线双语实体词典的跨语同题）、**8 档分类（含独立「AI 圈」跨板块聚合 + 独立体育 + 顶部公司/主题快捷筛选）**、三层递进式站内阅读（纯净增强 / 富媒体卡片与热搜同事件关联全文报道 / 受控单实例 `WebContentsView` 原貌网页模式）+ 外部浏览器打开原文、**应用内免 Key 免费直译（多路降级）**、`Ctrl+K` 全库 FTS 检索与关键词屏蔽/关心词置顶、今日晨报与离线精读、**多标签精读舱（≤6 标签）与可拖拽/双击复位/折叠的 65/35 分栏、大报语音听读（系统语音开箱可用）、Zero-AI 本地证据副驾驶、信源覆盖盲点条、Spotlight 关心词轻标、24h 排名微折线、原生 `Ctrl+F` 查找（含原貌网页）、声明式无脚本网页监测源与零 Key 主题搜索源、全站统一回顶与键盘速览流、双轨专业源包与 99 条精选报刊目录、合规外部真实网友评论聚合（12 路公开只读，登录墙诚实降级）、稳态崩溃自愈/安全模式/迁移前快照/健康面板与留存预览、无障碍焦点/动效/高对比/90–130% 缩放**。AI 研判、趋势推演、模拟群体访谈、AI 精译/摘要、副驾驶自备模型证据绑定追问与外部评论观点提炼严格是按需触发的可选增强层。
 
 ## 锁定技术基线
 
@@ -20,7 +23,7 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 - **双网络模式与可选源包**：先打稳 **`纯国内直连`**（默认）开箱 100% 可用，再叠加显式切换的 **`全球全源`**（自动点亮中外温差/双语对照）。默认源以实网只读探针锁表 [tests/fixtures/sources-probe.json](../tests/fixtures/sources-probe.json) 为准，不扩默认源池（纯国内 27 源 / 全球 56 源）；源包定义支持 `cn-direct` / `global` 双轨，共 11 套**默认全部关闭**的可选专业源包（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr` / `rumors-signals` + R22 新增 `cn-tech-indie` / `cn-business-macro` / `cn-culture-community` / `global-tech-engineering` / `global-security-infra` / `global-world-design-gaming`），并内置 99 条精选报刊目录（静态只读验证 HTTPS 源，不改变开箱源集）；任何新增源必须实网探针 100% 通过后再锁表。
 - **编辑大报、暖炭黑墨 × 物理液态玻璃**：4 套亮色矿石纸面 + 第 5 套可选出版级夜间纸面 **「暖炭黑墨（`charcoal-ink`）」**（默认仍为 `studio-white`，`followSystemDark` 默认关闭；永远严禁赛博霓虹与纯黑）、`44px` 无边框融合顶栏、双栏视图统一 `65% / 35%` 纵向细线中轴；`liquid-glass` 仅作焦点控件，同视口活跃 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止与非玻璃区移鼠 WebGL2 绘制 = 0（亮色与暖炭纸面均须成立）。
 - **MIT 协议开源保洁**：只整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 源码与登录墙违规爬虫；应用内原貌网页使用 `persist:reader-web` 独立沙箱分区。
-- **持久层**：SQLite **schema v21**（含 R17 报道版本历史、R18 溯源与传闻状态、R19 多素材选题单、R20 网页监测/搜索源与副驾驶、R21 `feed_groups` / `feed_sync_accounts` / `feed_sync_outbox` / `audio_playback_state` / `weekly_reviews` / `local_sync_tombstones` / `local_sync_runs` / `text_embeddings_cache`、R22 `sources.external_item_id` / `sources.comment_rss_url` 与 `external_comment_cache`），工作台备份 **v4**（兼容读取 v1–v4，可选 `data.r21`，绝不导出凭据、Webhook URL/Token/Secret、思源 Token、TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片或 `external_comment_cache` 评论缓存），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道。`src/mobile/` 持续冻结。
+- **持久层**：SQLite **schema v23**（含 R17 报道版本历史、R18 溯源与传闻状态、R19 多素材选题单、R20 网页监测/搜索源与副驾驶、R21 `feed_groups` / `feed_sync_accounts` / `feed_sync_outbox` / `audio_playback_state` / `weekly_reviews` / `local_sync_tombstones` / `local_sync_runs` / `text_embeddings_cache`、R22 `sources.external_item_id` / `sources.comment_rss_url` 与 `external_comment_cache`、R23 `reading_history` / `saved_searches` / `topic_curation_overrides` / `local_imported_docs`、R24 `stability_events` / `health_snapshots`），工作台备份 **v4**（兼容读取 v1–v4，可选 `data.r21` / `data.r23`，绝不导出凭据、Webhook URL/Token/Secret、思源 Token、TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events` 或 `health_snapshots`），应用版本 **`0.1.1`（开发态，暂不发布）**，保留全部既有 IPC 通道，MCP 保持 **51 Tools / 9 Resources / 7 Prompts**。`src/mobile/` 与 `src/components/liquid-glass/` 持续冻结。
 
 ## Stage R14 新增验收样板（`v0.1.1` 开发版）
 
@@ -109,6 +112,28 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 6. **MCP / CLI / Skill 46 Tools / 8 Resources / 6 Prompts**：新增只读 `get_article_comments` / `get_topic_discussions` / `browse_source_directory` 与 Resource `glassnews://source-directory`，出口硬脱敏并过 `pnpm verify:skill-sync`；`pnpm verify:r22` 与 `pnpm benchmark:r22`（4 项新增 + R18–R21 15 项零回归）、`e2e/r22-navigation-sources-comments.spec.ts` 通过。
 7. **工程护栏与隔离打包**：`react-doctor@0.9.23` 0 errors / 0 security / 0 accessibility / Score ≥85/100（实测 86/100）；核心文件行数 ≤ 上限且 `electron/main.ts` 0 增长（347/350）；5 纸面 × 4 语 × 双尺寸视觉矩阵 40/40、全量 E2E 8/8；React Doctor 最终状态以 `artifacts/r22/react-doctor-final.json` 为准；`release/r22/` 隔离打包（NSIS + Portable + Skill，资源未知许可证 0），打包态与双轮便携实窗 SQLite 21 通过；严格零发布。
 
+## Stage R23 新增验收样板（`v0.1.1` 开发态）
+
+在 R22 全部能力不退化的前提下，新增必须自动化可验证的能力底线（Zero-AI First + 严格零发布；未实测项标记 `NOT_RUN`）：
+
+1. **发现性与冷启动**：设置中心跨 8 分节实时搜索 +「仅看已修改项」+ 信源手风琴折叠；`Ctrl+K` 确定性高级检索语法（`platform:`/`domain:`/`tag:`/`unread:true`/`since:24h|7d|30d`/`has:comment`/`entity:`）与 `saved_searches` 保存/置顶/调用；零阻塞、无玻璃首页「场景快配条」（切「全球科技与 AI」须显式确认、绝不静默改网络模式）；`?` 帮助速查表。
+2. **外部闭环与安全**：`glassnews://` 只读路由（`topic|dossier|entity|rumors|radar|search|article|clip`），`article`/`clip` 严格公网 `http/https` SSRF 白名单，`clip` 绝不静默写库/抓网、仅预填 `QuickCaptureModal`；便携版禁 `setAsDefaultProtocolClient`/写注册表；`QuickCaptureModal` Zero-AI 主动作；本地 `.md/.html/.txt`（≤5 MB）主进程清洗为受控 `ArticleBlock[]`、零 `dangerouslySetInnerHTML`；公众号安全 HTML 0 个 `<a>`、0 处 `glassnews://`（回归单测）。
+3. **每日精读闭环**：最近阅读历史（防抖去重、≤2000 条、暂停/清空，绝不进备份）；播客/听读队列与睡眠定时；单篇纯净 Markdown / 零 JS HTML / 离屏沙箱 PDF 导出与字体栏宽热切；4 类批注（`fact`/`insight`/`quote`/`verify`）筛选与 Markdown/JSON 导出。
+4. **信号升维与零作弊**：实体 30 天全景档案（确定性、内联 SVG、传闻账本、差异汇总、盲区差值）；人工合并/拆分可撤销纠偏且 `recluster`/`sync-engine` 保真；冻结 600 对验证集只读、97%/90% 不放宽、未达标如实 `WARN_NOT_MET`；12 路公开只读评论实网探针（`pnpm probe:comments`）与客户端排序/过滤/高赞。
+5. **持久层、备份与安全**：SQLite 幂等迁移 v13–v21 → **v22**（`reading_history`/`saved_searches`/`topic_curation_overrides`/`local_imported_docs` + `article_highlights.category`）；Backup 保持 v4、可选 `data.r23`，绝不导出 `reading_history`/`external_comment_cache`/`text_embeddings_cache`/离线正文/Cookie/密钥；自动备份默认关闭、脱敏诊断包 0 凭据/路径泄露。
+6. **工程与门禁**：首包 `index-*.js` ≤ 1.8 MB（保留完整 Noto Sans SC 子集）；核心文件行数 `main.ts ≤315`/`ArticleReaderPane ≤430`/`SwarmView ≤330`/`App ≤450`/`SourcesSection ≤420`/`backend-service ≤250`；MCP 51 Tools / 9 Resources / 7 Prompts 经 `verify:skill-sync`；`benchmark:r23` 24 项（新增 5 + 既有 19 零回归）；`verify:r23` 与 `e2e/r23-polish-deeplink-curation.spec.ts`；**React Doctor 实测 82/100（0 errors/0 security/0 a11y），低于 ≥92 目标，如实记 `WARN_NOT_MET` 待跟进**；严格零发布、`release/r23/` 隔离打包、`release/r16..r22/` 哈希零变动。
+
+## Stage R24 新增验收样板（`v0.1.1` 开发态）
+
+在 R23 全部能力不退化的前提下，新增六条可自动化验证的能力底线（Zero-AI First + 严格零发布；未实测项标记 `NOT_RUN`）：
+
+1. **稳态自愈与数据隔离（SQLite v23）**：新增 `stability_events`（≤500）与 `health_snapshots`（≤400）且绝不进入 Backup v4 或 MCP 输出；崩溃自动重载并恢复视图（≤3 秒），5 分钟内 ≥3 次崩溃进入安全模式（只关停功能、不删数据、可关闭横幅与正常重启）；异常退出哨兵提示与一键脱敏诊断包；`quick_check` 失败列出最近自动备份，用户确认并先保留当前损坏库副本后恢复并继续进入应用，绝不静默覆盖；迁移前快照滚动 2 份、可确认回退；视图级 ErrorBoundary；睡眠/唤醒错峰补刷、网络切换、I/O 异常分类降级；429/4xx/5xx 绝不切换直连/代理通路；健康面板内联 SVG 与留存预览（默认只建议、自动留存默认关闭，永久保护选题单/收藏/批注/实体纠偏/离线快照/本地导入文档）。
+2. **备份恢复演练**：Backup v1–v4 与既有可选扩展（`data.r16`…`data.r23`）逐表行哈希往返；v13–v22 → v23 升级行保真；迁移失败注入可回退且原库可写；R21 本地同步与 R23 自动备份在 v23 回归；`reading_history` / `external_comment_cache` / `text_embeddings_cache` / `stability_events` / `health_snapshots` / 全部凭据与离线正文/Cookie 不得出现在备份或恢复配置中。
+3. **Zero-AI 离线跨语同题**：静态双语实体词典（Wikidata CC0 + 项目实体抽取，3328 条 ≤400 KB）+ 事件动词表；仅中英跨语标题进入新特征分支，`zh-zh`/`en-en` 路径不退化；数字/型号/年份冲突强否决；独立 R24 跨语调优集与冻结 600 对零重叠并哈希锁定，运行时零网络/零外发标题/零 Key；不自动重算历史聚类。质量门禁如实记账：冻结 600 对整体 P 0.8883 / R 0.7952 不低于 R23 基线、en-zh R 1.0000（基线 0.20，+0.80），holdout P 0.9000 未达 0.95 与原 97%/90% 门槛如实 `WARN_NOT_MET`。
+4. **无障碍与键盘**：零新增依赖自研检查器（不引入 MPL-2.0 axe-core）；5 纸面 × 双尺寸实时热点与关键浮层共 13 组合 critical/serious = 0、indeterminate = 0（完整 10 表面 × 5 × 2 未逐格覆盖记 `NOT_DONE`）；全局焦点环 token、弹窗焦点陷阱/还原、`appearance.motion` 三态、`forced-colors` 系统色、`appearance.uiScale` 90–130%（按窗口宽度动态钳制，1180×760 不放大小于设计最小宽度）与 `Ctrl+= / Ctrl+- / Ctrl+0`；四语 `r24.ts` 与 `pnpm verify:i18n` 0 漏译。
+5. **依赖、许可证与工程门禁**：`pnpm audit --prod` 生产 0 漏洞；补丁级处置；dev 打包工具链余项需 major 跳跃如实 `WARN_NOT_MET`；许可证扫描 unknown=0 / GPL·AGPL=0；CI 追加 verify:r23/r24、i18n、行数、冻结哈希、跨语零重叠与独立 a11y job（仅配置未推送）；核心行数 `main.ts 312/350`、`backend-service 60/250`、`App 294/450`、`ArticleReaderPane 309/500`、`SourcesSection 292/420`、`SwarmView 258/380`；首包 `index-*.js` 1,233,974 bytes ≤1.8 MB；React Doctor 终测 86/100（0 errors / 0 security / 0 a11y，低于 ≥88 记 `WARN_NOT_MET`）。
+6. **门禁、实窗与隔离打包**：`pnpm test` 1006 通过 / 22 跳过；`verify:r17`…`r24`、`verify:r18:quality` / `verify:r24:quality`、`verify:i18n`、`verify:skill-sync`（51/9/7）、`benchmark:r18`…`r24`、`probe:sources --json`（244/244）、`pnpm build`、`pnpm test:e2e`（13/13，含崩溃自愈/哨兵/ErrorBoundary/`quick_check` 恢复 E2E）、视觉矩阵 40/40 通过；`verify:r7` 8/8、`verify:r9` 8/8、`verify:r10` 14/14、`verify:r11:portable` 双轮 SQLite 23、打包态 `verify-r9-desktop --packaged` SQLite 23 PASS；`verify:desktop` 因外部 GitHub 实时接口波动在沙箱内 4 次失败，需用户本机复跑并如实记账；`release/r24/` 隔离打包 NSIS + Portable + Skill + blockmap + latest.yml + `SHA256SUMS.txt`，资源审计 unknown=0 / CJK 字体 101，`release/r16…r23` 哈希零变动；严格零发布、`src/mobile/` 与 `src/components/liquid-glass/` 零改动、`plans/` 顶层仅 2 份、`docs/assets/social-preview.miora` 原样。
+
 ## 核心验收样板（零配置桌面闭环）
 
 在完全不配置 API Key、不手动填写 RSS 地址的前提下，冷启动桌面端自动从「纯国内直连」默认公开源拉取实时热点并落盘本地 SQLite，完整跑通：
@@ -136,14 +161,31 @@ Linux x64 与 Windows 共享原有业务、持久化、安全和实窗门禁；�
 
 ## 验收底线（v0.1.1 开发态）
 
-- **静态与单测**：`pnpm typecheck`、`pnpm test`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm verify:r17`、`pnpm verify:r18`、`pnpm verify:r18:quality`、`pnpm verify:r19`、`pnpm verify:r20`、`pnpm verify:r21`、`pnpm verify:r22`、`pnpm build` 全绿；新增行为必须有自动化回归。
+- **静态与单测**：`pnpm typecheck`、`pnpm test`（1006 通过 / 22 跳过）、`pnpm verify:i18n`（0 漏译）、`pnpm verify:skill-sync`（51/9/7）、`pnpm verify:r17`、`pnpm verify:r18`、`pnpm verify:r18:quality`、`pnpm verify:r19`、`pnpm verify:r20`、`pnpm verify:r21`、`pnpm verify:r22`、`pnpm verify:r23`、`pnpm verify:r24`、`pnpm verify:r24:quality`、`pnpm benchmark:r18`…`r24`、`pnpm probe:sources --json`（244/244）、`pnpm build`、`pnpm test:e2e`（13/13）全绿；新增行为必须有自动化回归。
 - **R17 数据质量**：`pnpm benchmark:r17` 达到头版 P95 ≤ 150ms、差异 P95 ≤ 100ms、回访 P95 ≤ 150ms、30 天趋势 P95 ≤ 300ms；独立真实新闻验证集与真人对照在未执行时保持 `NOT_RUN`。
 - **R20 体验与数据源**：`pnpm benchmark:r20` 达标（`askLocalLibrary` P95 ≤ 120ms、`getTopicCoverage` P95 ≤ 15ms、`inferWebWatchSelectors` P95 ≤ 30ms，且 R18/R19 八项预算零回归）；`e2e/r20-experience-and-watches.spec.ts` 通过（多标签/分栏拖拽与复位/听读条/本地证据副驾驶/盲点条/网页监测配方导入与保存/搜索追踪写入 SQLite v19/`[data-glass-host] ≤ 8`）。
 - **桌面实窗**：`verify:desktop`（含亮色与暖炭纸面光学抽检）、`verify:r7`、`verify:r9`、`verify:r10`、`verify:r11` 顺序通过（实窗脚本不得并发），双纸面双尺寸五视图+推演活跃宿主 `≤ 8`、稳定后静止与非玻璃区移鼠绘制 = 0、无控制台/页面错误与横向溢出。
 - **信源**：`pnpm probe:sources --json` 实网只读通过（R22 实测 244/244，含 11 套可选源包与 99 条目录源）；调整默认源或新增源包必须先探针后锁表。
-- **代码健康**：`react-doctor@0.9.23` 活跃桌面端 0 errors / 0 security / 0 accessibility 且 Score ≥ 85/100；非错误风格复杂度告警继续跟踪。
-- **持久层 / 打包**：SQLite v21（v13–v20 幂等迁移）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出产物至 `release/r22/`（NSIS 每用户非提权 + Portable），打包态 `verify-r9-desktop --packaged`、`test:e2e` 与 `verify:r11:portable`（SQLite 21）通过；`pnpm verify:skill-sync` 通过、`GLASSNEWS_SKILL_OUTPUT_DIR=release/r22 pnpm package:skill` 产出 `release/r22/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release/r22` 未知许可证 0。
+- **代码健康**：`react-doctor@0.9.23` 活跃桌面端 0 errors / 0 security / 0 accessibility；R24 终测 **86/100**（低于 ≥88 目标，因禁改 `liquid-glass/` 2 条 P2 结构性封顶，如实记 `WARN_NOT_MET`）；非错误风格复杂度告警继续跟踪。
+- **持久层 / 打包**：SQLite v23（v13–v22 幂等迁移，损坏库恢复后继续启动、迁移失败快照可回退）与备份 v4 兼容/恢复测试通过；Windows 隔离打包输出产物至 `release/r24/`（NSIS 每用户非提权 + Portable + Skill zip + blockmap + latest.yml + SHA256SUMS.txt），打包态 `verify-r9-desktop --packaged`（SQLite 23）、`test:e2e`（13/13）与 `verify:r11:portable`（双轮 SQLite 23，来源 71→239 保留）通过；`pnpm verify:skill-sync` 通过、`GLASSNEWS_SKILL_OUTPUT_DIR=release/r24 pnpm package:skill` 产出 `release/r24/glassnews-skill-0.1.1.zip`；`report-r11-resources.mjs release/r24` 未知许可证 0 / CJK 字体 101 完整；`release/r16…r23` 哈希零变动。
 - **仓库卫生**：全仓 Markdown 相对链接 0 死链；`plans/` 顶层严格 2 份；`sweep-workbench.ps1` 0 告警；`git diff -- src/mobile/` 为空；不推远端、不建 Tag、不发布 Release、不在本机执行系统级 NSIS 安装；未跟踪文件 `docs/assets/social-preview.miora` 保持原样。
 - **R21 生态与同步**：`pnpm benchmark:r21` 达标且 5×4×2 视觉矩阵 40/40 通过；`e2e/r21-ecosystem-and-polish.spec.ts` 通过；同步凭据仅存 `safeStorage` 且纳入 `isProtectedVaultKey()`/脱敏/Backup 剥离，绝不写入 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出；SMTP/WebDAV/Embedding/自托管同步严守 SSRF、TLS、CRLF 与超时限制；聚类冻结验证集哈希不符或放宽阈值即失败。
 - **R22 导航、源包与外部热议**：`pnpm benchmark:r22` 19 项预算全达标（R22 新增 4 项 + R18–R21 15 项零回归）；`e2e/r22-navigation-sources-comments.spec.ts` 通过；视觉矩阵 40/40 且每组合 `[data-glass-host]=4 ≤ 8`、静止与移鼠绘制均为 0；12 路评论 Provider 全部公开只读、逐跳 SSRF 护栏、`external_comment_cache` 不导出、四语 `r22.ts` 等价；未实测项（R17 独立真实样本与真人对照、可选 Embedding 重排真实提供方、12 路评论 Provider 逐一真实线上人工抽检、Linux/macOS 实机与签名）必须标记 `NOT_RUN`，不得夸大。
-- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址；任何零 Key 精读/听读/本地证据副驾驶/覆盖盲点/网页监测/零 Key 搜索源/回顶/键盘速览/源包目录/外部评论必须填写付费 Key 才可用；`tts-api-key:*` 或 `search-api-key:*` 出现在 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出中；网页监测执行目标网页脚本、读取原貌网页 Cookie、绕过 SSRF/大小/超时护栏或伪造来源发布时间；外部评论读取 `persist:reader-web` Cookie、绕过登录墙、后台静默拉取、跳过逐跳 SSRF 校验或使用 `dangerouslySetInnerHTML` 渲染；备份 v4 导出 `external_comment_cache`。
+- **R24 稳态、跨语、无障碍与实窗**：`pnpm benchmark:r24` 4 项通过且既有 24 项零回归（冷启动 P95 3506ms、百万行快照迁移 33.93ms、健康摘要 51.62ms、留存预览 2.16ms）；`tests/r24-soak.test.ts` 10 万来源 7 天加速模拟通过；`pnpm probe:sources --json` 244/244；`verify:i18n` 0 漏译（327 文件）；`verify:r7` 8/8、`verify:r9` 8/8、`verify:r10` 14/14 通过；`verify:desktop` 在沙箱内因外部 GitHub 实时接口波动 4 次失败（非 R24 回归），记 `NOT_RUN` 待用户本机复跑；视觉矩阵 40/40（hosts=4、溢出 0、静止/移鼠 WebGL2 绘制 0）；无障碍 13 组合 critical/serious 0；跨语审计冻结整体 P0.8883/R0.7952 不低于基线、en-zh R1.0000（+0.80），holdout P0.9000<0.95 与原 97%/90% 未达记 `WARN_NOT_MET`；真实设备睡眠/物理断网/磁盘写满/两小时真实长跑及 R17 真人任务、外部 Embedding 真 API、Linux/macOS 实机与签名记 `NOT_RUN`。
+- **绝不算通过**：不配置 API Key 无法刷到实时热点或完整阅读；UI 出现空壳开关或生产假新闻；出现暗黑赛博风、整屏玻璃掉帧、不安全 HTML 注入或 GPL/AGPL 源码；`plans/` 顶层出现第 3 份文档；删减/放宽既有零绘制或宿主上限断言；MCP 回环服务默认开启或可被跨域网页访问；四语词典缺键、出现 `{placeholder}` 不一致或核心视图漏译；Webhook 密钥/URL 出现在 `settings.json`、SQLite、备份 v4、日志或 MCP 输出中；Webhook 接受非 `https` 公网或云元数据地址；任何零 Key 精读/听读/本地证据副驾驶/覆盖盲点/网页监测/零 Key 搜索源/回顶/键盘速览/源包目录/外部评论必须填写付费 Key 才可用；`tts-api-key:*` 或 `search-api-key:*` 出现在 `settings.json`、SQLite、日志、备份 v4 或 MCP 输出中；网页监测执行目标网页脚本、读取原貌网页 Cookie、绕过 SSRF/大小/超时护栏或伪造来源发布时间；外部评论读取 `persist:reader-web` Cookie、绕过登录墙、后台静默拉取、跳过逐跳 SSRF 校验或使用 `dangerouslySetInnerHTML` 渲染；备份 v4 导出 `external_comment_cache`；备份 v4 导出 `stability_events` / `health_snapshots` / `text_embeddings_cache` / `reading_history`；崩溃自愈或完整性恢复静默覆盖用户数据库；安全模式删除用户数据；跨语词典运行时联网或外发标题；以合成样本或从冻结集拷贝伪造 R24 跨语数据集；放宽冻结 600 对 97%/90% 阈值或拿冻结集调参。
+
+## R24 延续约束（SQLite v23，Backup v4）
+
+1. **自愈不静默改数据**：任何从快照/备份恢复必须经用户确认并先留当前库副本；安全模式只关停功能、不删任何数据。
+2. **稳定性数据隔离**：`stability_events` / `health_snapshots` 不进 Backup v4、不进 MCP 输出；诊断包经硬脱敏，不含路径、Token、Cookie。
+3. **跨语零作弊**：冻结 600 对集只读；holdout 不参与调参；词典静态离线、运行时零外发标题；未达标如实 `WARN_NOT_MET`；`zh-zh`/`en-en` 路径不得退化。
+4. **a11y 与光学护栏**：检查器零新增依赖；`liquid-glass/` 零改动；`[data-glass-host] ≤ 8`、静止/移鼠 WebGL2 绘制 = 0；新样式全入 `@layer gn-components`；不引入纯黑/霓虹/发光边框。
+5. **429 不换通路**：沿用 R14；退避只影响频率，不改路由、不改用户已保存代理模式。
+6. **门面行数与零发布**：`main.ts ≤350`；零 push/tag/Release；`plans/` 顶层 2 份；`src/mobile/` 零改动；MCP 保持 **51 Tools / 9 Resources / 7 Prompts**（本阶段不新增 MCP 工具，避免 skill-sync 抖动）。
+
+## Stage R25 验收底线
+
+- 桌面身份由三形态真实 HWND 证据确认，未授权或非本项目快捷方式一律保留；四处系统通知归一，满 3000ms 关闭，免打扰/静音与四语溢出提示一致。安装形态契约与用户目视不得混作已测。
+- 重启和损坏库恢复先保留证据；磁盘故障须能解除、无托盘可二次置前。自动演练在隔离数据目录运行，不要求提权；物理睡眠/断网/两小时长跑必须另记录。
+- 按[分轨决策](../docs/adr/r25-windows-stability-scope.md)，R25 稳定版采用 R24 跨语逻辑；R24 与冻结 600 对不得退化。原 R25 研究每区至少 150 对，P ≥0.95 / R ≥0.40 分开报告；一次留出审计已封存，不能用于调参或重跑，对稳定版生产验收为 NOT_APPLICABLE。
+- 保持 SQLite v23、备份 v4、MCP 51/9/7；Electron 仅在 45.8.x 内补丁升级（R25 锁定 45.8.2）；只在 release/r25 隔离打包，不影响 R16–R24。各项证据和硬停条件见[阶段验收](../docs/design/r25/acceptance.md)和[实施计划](../docs/design/r25/implementation-plan.md)。

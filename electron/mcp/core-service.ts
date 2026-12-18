@@ -24,6 +24,7 @@ import { readWatchesOverview } from './handlers/watches'
 import { readFilters, readStatus, sendWebhookDigest } from './handlers/automation'
 import { exportBriefingHtml, saveSearchWatch, triggerLocalSync, triggerSync } from './handlers/sync'
 import { handleGetPrompt } from './handlers/dossiers'
+import { curateTopicCluster, readEntityIndex } from './handlers/r23-curation'
 
 export { ToolFailure } from './handlers/shared'
 export type { DesktopToolAction, ToolEnvelope, ToolError, ToolErrorCode } from './handlers/shared'
@@ -187,6 +188,7 @@ export class GlassNewsCoreService implements HandlerHost {
         if (name === 'save_search_watch') return await saveSearchWatch(this, args)
         if (name === 'export_briefing_html') return await exportBriefingHtml(this, args)
         if (name === 'trigger_local_sync') return await triggerLocalSync(this, args)
+        if (name === 'curate_topic_cluster') return this.success(await curateTopicCluster(this, args))
         return await this.dispatchDesktopAction(name, args)
       }
       if (definition.access === 'webhook') {
@@ -224,6 +226,7 @@ export class GlassNewsCoreService implements HandlerHost {
       else if (uri === 'glassnews://watches') data = readWatchesOverview(this)
       else if (uri === 'glassnews://reading-stats') data = await executeReadTool(this, 'get_reading_stats', { days: 7 })
       else if (uri === 'glassnews://source-directory') data = await executeReadTool(this, 'browse_source_directory', {})
+      else if (uri === 'glassnews://entities') data = readEntityIndex()
       return { ok: true, data: redactSensitivePayload(data) }
     } catch (error) {
       if (error instanceof ToolFailure) return this.fail(error.code, error.message)

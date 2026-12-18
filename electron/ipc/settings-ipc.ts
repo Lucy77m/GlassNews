@@ -1,3 +1,4 @@
+import { handleAsset } from '../stability/storage-fault'
 import {getDatabase} from '../backend/database'
 import { app, ipcMain } from 'electron'
 import { clearAllCredentialsVault, deleteCredential, getDiagnosticsMeta, listCredentialSummaries, probeLocalOllama, probeProviderModels, readStoredSettings, resolveWindowThemeColors, saveCredential, writeStoredSettings } from '../settings-service'
@@ -8,6 +9,7 @@ import { applyBackendProxyConfig } from '../backend/net-client'
 import { syncSavedArticlesInSearchIndex } from '../backend/search-index'
 import { applyUpdaterProxyConfig } from '../updater-service'
 import { asRecord, applyLoginItemFromSettings } from '../desktop-settings'
+import { updateWindowUiScale } from '../ui-scale'
 import type { MainIpcContext } from './types'
 
 export function registerSettingsIpc(ctx: MainIpcContext): void {
@@ -15,7 +17,7 @@ export function registerSettingsIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('workspace:get', () => migrateLegacyTopics(readBackendWorkspace() ?? readStoredWorkspace()))
 
-  ipcMain.handle('workspace:set', (_event, payload: unknown) => {
+  handleAsset(ipcMain, 'workspace:set', (_event, payload: unknown) => {
     writeBackendWorkspace(payload)
     writeStoredWorkspace(payload)
     if (payload && typeof payload === 'object' && Array.isArray((payload as { savedArticles?: unknown }).savedArticles)) {
@@ -50,6 +52,7 @@ export function registerSettingsIpc(ctx: MainIpcContext): void {
     ctx.syncDesktopBehaviorFlags(normalizedPayload)
     applyLoginItemFromSettings(normalizedPayload, ctx.logger)
     ctx.configureBackgroundSyncScheduler(normalizedPayload)
+    updateWindowUiScale(ctx.mainWindow, asRecord(asRecord(normalizedPayload).appearance).uiScale)
 
     const nextProxy =
       payload &&

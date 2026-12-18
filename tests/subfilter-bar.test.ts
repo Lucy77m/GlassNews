@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   computeThumbGeometry,
+  createSubfilterDragClickGuard,
   isHorizontalDrag,
   measureSubfilterScroll,
   scrollLeftForTrackClick,
@@ -118,6 +119,32 @@ describe('R6 subfilter rail interactions', () => {
     expect(subfilterPageStep(200)).toBe(160)
     expect(subfilterPageStep(900)).toBe(585)
     expect(subfilterPageStep(Number.NaN)).toBe(160)
+  })
+})
+
+describe('R6 subfilter drag activation guard', () => {
+  it('blocks a single delayed pointer click even after a separate event-loop task', async () => {
+    const guard = createSubfilterDragClickGuard()
+    guard.beginPointerGesture()
+    guard.markHorizontalDrag()
+    await new Promise<void>(resolve => setTimeout(resolve, 0))
+    expect(guard.consumePointerClick(1)).toBe(true)
+    expect(guard.consumePointerClick(1)).toBe(false)
+  })
+
+  it('lets a new pointer gesture select even if the drag produced no button click', () => {
+    const guard = createSubfilterDragClickGuard()
+    guard.beginPointerGesture()
+    guard.markHorizontalDrag()
+    guard.beginPointerGesture()
+    expect(guard.consumePointerClick(1)).toBe(false)
+  })
+
+  it('allows keyboard activation without consuming pending pointer suppression', () => {
+    const guard = createSubfilterDragClickGuard()
+    guard.markHorizontalDrag()
+    expect(guard.consumePointerClick(0)).toBe(false)
+    expect(guard.consumePointerClick(1)).toBe(true)
   })
 })
 

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { RailColumn } from '@/components/common/RailColumn'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { GlassButton } from '@/components/liquid-glass'
 import type { PredictionCapsule } from '@/contracts/glassnews'
 import { formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
@@ -117,6 +118,7 @@ export function LedgerDetailRail({
                   ) : (
                     <>
                       <div className="flex items-center gap-2">
+                        <AddToDossierButton itemKind="note" entityId={selected.id} title={selected.clusterHeadline} compact />
                         <EditorialButton
                           variant="secondary"
                           size="md"

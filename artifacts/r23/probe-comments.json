@@ -1,0 +1,197 @@
+{
+  "schema": "glassnews-r23-comments-probe-v1",
+  "probedAt": "2026-12-18T07:06:33.274Z",
+  "readOnly": true,
+  "zeroLogin": true,
+  "zeroCookie": true,
+  "providers": [
+    {
+      "id": "v2ex",
+      "label": "V2EX",
+      "tier": "cn-direct",
+      "endpoint": "https://www.v2ex.com/api/replies/show.json?topic_id=1",
+      "ok": true,
+      "httpStatus": 200,
+      "commentCount": 178,
+      "bytes": 171028,
+      "latencyMs": 1701,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "sspai",
+      "label": "少数派 SSPai",
+      "tier": "cn-direct",
+      "endpoint": "https://sspai.com/api/v1/comment/user/article/hot/page/get?article_id=1&limit=20&offset=0",
+      "ok": true,
+      "httpStatus": 200,
+      "commentCount": 0,
+      "bytes": 67,
+      "latencyMs": 356,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "juejin",
+      "label": "掘金 Juejin",
+      "tier": "cn-direct",
+      "endpoint": "https://api.juejin.cn/interact_api/v1/comment/list",
+      "ok": true,
+      "httpStatus": 200,
+      "commentCount": 0,
+      "bytes": 151,
+      "latencyMs": 63,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "thepaper",
+      "label": "澎湃新闻 ThePaper",
+      "tier": "cn-direct",
+      "endpoint": "https://cache.thepaper.cn/comment/news/comment/talkList?contId=1&pageSize=20&pageNum=1",
+      "ok": true,
+      "httpStatus": 200,
+      "commentCount": 0,
+      "bytes": 84,
+      "latencyMs": 170,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "dongqiudi",
+      "label": "懂球帝 Dongqiudi",
+      "tier": "cn-direct",
+      "endpoint": "https://api.dongqiudi.com/v2/article/1/comment?size=20&page=1",
+      "ok": false,
+      "httpStatus": 400,
+      "commentCount": 0,
+      "bytes": 102,
+      "latencyMs": 156,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "bilibili",
+      "label": "B站热门",
+      "tier": "cn-direct",
+      "endpoint": "https://api.bilibili.com/x/v2/reply?type=1&oid=1&sort=2&pn=1&ps=20",
+      "ok": true,
+      "httpStatus": 200,
+      "commentCount": 0,
+      "bytes": 68,
+      "latencyMs": 64,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "hackernews",
+      "label": "Hacker News",
+      "tier": "standard",
+      "endpoint": "https://hn.algolia.com/api/v1/items/1",
+      "ok": true,
+      "httpStatus": 200,
+      "commentCount": 1,
+      "bytes": 993,
+      "latencyMs": 2229,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "lobsters",
+      "label": "Lobsters",
+      "tier": "global",
+      "endpoint": "https://lobste.rs/s/abc123.json",
+      "ok": false,
+      "httpStatus": 404,
+      "commentCount": 0,
+      "bytes": 3259,
+      "latencyMs": 1569,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "devto",
+      "label": "DEV.to",
+      "tier": "global",
+      "endpoint": "https://dev.to/api/comments?a_id=1",
+      "ok": false,
+      "httpStatus": 404,
+      "commentCount": 0,
+      "bytes": 34,
+      "latencyMs": 2013,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "lemmy",
+      "label": "Lemmy",
+      "tier": "global",
+      "endpoint": "https://lemmy.ml/api/v3/comment/list?post_id=1&sort=Top&max_depth=3&limit=50",
+      "ok": true,
+      "httpStatus": 200,
+      "commentCount": 0,
+      "bytes": 15,
+      "latencyMs": 4061,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "github",
+      "label": "GitHub Issues",
+      "tier": "standard",
+      "endpoint": "https://api.github.com/repos/octocat/Hello-World/issues/1/comments?per_page=50",
+      "ok": true,
+      "httpStatus": 200,
+      "commentCount": 50,
+      "bytes": 92976,
+      "latencyMs": 1678,
+      "note": "",
+      "error": ""
+    },
+    {
+      "id": "commentrss",
+      "label": "评论 RSS",
+      "tier": "standard",
+      "endpoint": "https://github.blog/feed/",
+      "ok": true,
+      "httpStatus": 301,
+      "commentCount": 0,
+      "bytes": 0,
+      "latencyMs": 2142,
+      "note": "redirect_manual",
+      "error": ""
+    }
+  ],
+  "loginWall": [
+    {
+      "platform": "weibo",
+      "detected": true,
+      "sendsRequest": false
+    },
+    {
+      "platform": "zhihu",
+      "detected": true,
+      "sendsRequest": false
+    },
+    {
+      "platform": "douyin",
+      "detected": true,
+      "sendsRequest": false
+    },
+    {
+      "platform": "xiaohongshu",
+      "detected": true,
+      "sendsRequest": false
+    },
+    {
+      "platform": "x",
+      "detected": true,
+      "sendsRequest": false
+    },
+    {
+      "platform": "reddit",
+      "detected": true,
+      "sendsRequest": false
+    }
+  ]
+}

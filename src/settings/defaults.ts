@@ -23,6 +23,7 @@ import type {
   SmtpSettings,
   WebdavSyncConfig,
 } from '@/contracts/r21'
+import type { AutoBackupCadence, AutoBackupSettings } from '@/contracts/r23'
 import {
   ALL_ADAPTER_CATALOG,
   DEFAULT_CAPTURE_SHORTCUT,
@@ -55,6 +56,21 @@ export function sanitizeSplitRailPercent(raw: unknown): number {
   if (!Number.isFinite(numeric)) return DEFAULT_SPLIT_RAIL_PERCENT
   return Math.min(SPLIT_RAIL_PERCENT_MAX, Math.max(SPLIT_RAIL_PERCENT_MIN, Math.round(numeric)))
 }
+
+export const UI_SCALE_MIN = 90
+export const UI_SCALE_MAX = 130
+export const UI_SCALE_STEP = 5
+export const DEFAULT_UI_SCALE = 100
+
+/** 将界面缩放归一化到 90–130、步进 5 的合法档位。 */
+export function sanitizeUiScale(raw: unknown): number {
+  const numeric = Number(raw)
+  if (!Number.isFinite(numeric)) return DEFAULT_UI_SCALE
+  const stepped = Math.round(numeric / UI_SCALE_STEP) * UI_SCALE_STEP
+  return Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, stepped))
+}
+
+const MOTION_MODES = ['system', 'reduce', 'full'] as const
 
 export function sanitizeSpotlightKeywords(raw: unknown): string[] {
   if (!Array.isArray(raw)) return []
@@ -96,6 +112,29 @@ export function sanitizeTtsSettings(raw: unknown): BroadsheetTtsSettings {
     autoHighlight: rec.autoHighlight !== false,
     hasLocalKeyConfigured: rec.hasLocalKeyConfigured === true,
     hasCloudKeyConfigured: rec.hasCloudKeyConfigured === true,
+  }
+}
+
+const AUTO_BACKUP_CADENCES: readonly AutoBackupCadence[] = ['daily', 'weekly']
+
+export function sanitizeAutoBackupSettings(raw: unknown): AutoBackupSettings {
+  const rec = asRecord(raw)
+  const keepNum = Number(rec.keepCount)
+  const keepCount = Number.isFinite(keepNum)
+    ? Math.min(20, Math.max(3, Math.round(keepNum)))
+    : 5
+  const cadence = AUTO_BACKUP_CADENCES.includes(rec.cadence as AutoBackupCadence)
+    ? (rec.cadence as AutoBackupCadence)
+    : 'daily'
+  const lastRunAt =
+    typeof rec.lastRunAt === 'string' && rec.lastRunAt.trim() && !Number.isNaN(Date.parse(rec.lastRunAt))
+      ? rec.lastRunAt
+      : undefined
+  return {
+    enabled: rec.enabled === true,
+    cadence,
+    keepCount,
+    ...(lastRunAt ? { lastRunAt } : {}),
   }
 }
 
@@ -356,6 +395,8 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     rightRailDefault: 'expanded',
     startupView: 'realtime',
     splitRailPercent: DEFAULT_SPLIT_RAIL_PERCENT,
+    uiScale: DEFAULT_UI_SCALE,
+    motion: 'system',
   },
   reminders: {
     inAppDueBanner: true,
@@ -408,6 +449,11 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     frontPageDefault: 'overview',
     spotlightKeywords: [],
     tts: sanitizeTtsSettings(undefined),
+    recordHistory: true,
+    includeDeepLinkInExports: true,
+    onboardingDismissed: false,
+    readerFontFamily: 'serif',
+    readerMeasure: 'standard',
   },
   translation: {
     engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,
@@ -488,11 +534,17 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     trayHintShown: false,
     launchAtLogin: false,
     startHiddenInTray: false,
+    enableProtocolHandler: true,
+  },
+  backup: {
+    autoBackup: sanitizeAutoBackupSettings(undefined),
   },
   updates: {
     autoCheckOnStartup: true,
     includePrerelease: false,
   },
+  maintenance: { autoRetention: { enabled: false, keepDays: 90 } },
+  stability: { crashRecovery: true },
   storage: {
     retentionDays: 30,
     offlineMediaLimitMb: 200,
@@ -697,6 +749,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
   const motion = asRecord(root.motion)
   const desktop = asRecord(root.desktop)
   const updates = asRecord(root.updates)
+  const auto = asRecord(asRecord(root.maintenance).autoRetention)
   const storage = asRecord(root.storage)
   const reminders = asRecord(root.reminders)
   const briefing = asRecord(root.briefing)
@@ -968,6 +1021,8 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         app.splitRailPercent === undefined
           ? DEFAULT_SPLIT_RAIL_PERCENT
           : sanitizeSplitRailPercent(app.splitRailPercent),
+      uiScale: app.uiScale === undefined ? DEFAULT_UI_SCALE : sanitizeUiScale(app.uiScale),
+      motion: pickOne(app.motion, MOTION_MODES, 'system'),
     },
     reminders: {
       inAppDueBanner: typeof reminders.inAppDueBanner === 'boolean' ? reminders.inAppDueBanner : DEFAULT_SETTINGS.reminders.inAppDueBanner,
@@ -1078,6 +1133,28 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         : [],
       spotlightKeywords: sanitizeSpotlightKeywords(reading.spotlightKeywords),
       tts: sanitizeTtsSettings(reading.tts),
+      recordHistory:
+        typeof reading.recordHistory === 'boolean'
+          ? reading.recordHistory
+          : DEFAULT_SETTINGS.reading.recordHistory ?? true,
+      includeDeepLinkInExports:
+        typeof reading.includeDeepLinkInExports === 'boolean'
+          ? reading.includeDeepLinkInExports
+          : DEFAULT_SETTINGS.reading.includeDeepLinkInExports ?? true,
+      onboardingDismissed:
+        typeof reading.onboardingDismissed === 'boolean'
+          ? reading.onboardingDismissed
+          : DEFAULT_SETTINGS.reading.onboardingDismissed ?? false,
+      readerFontFamily: pickOne(
+        reading.readerFontFamily,
+        ['serif', 'sans', 'mono'] as const,
+        DEFAULT_SETTINGS.reading.readerFontFamily ?? 'serif',
+      ),
+      readerMeasure: pickOne(
+        reading.readerMeasure,
+        ['narrow', 'standard', 'wide'] as const,
+        DEFAULT_SETTINGS.reading.readerMeasure ?? 'standard',
+      ),
     },
     translation: {
       engineMigrationVersion: TRANSLATION_ENGINE_MIGRATION_VERSION,
@@ -1217,6 +1294,13 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof desktop.startHiddenInTray === 'boolean'
           ? desktop.startHiddenInTray
           : DEFAULT_SETTINGS.desktop.startHiddenInTray,
+      enableProtocolHandler:
+        typeof desktop.enableProtocolHandler === 'boolean'
+          ? desktop.enableProtocolHandler
+          : DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true,
+    },
+    backup: {
+      autoBackup: sanitizeAutoBackupSettings(asRecord(root.backup).autoBackup),
     },
     updates: {
       autoCheckOnStartup:
@@ -1228,6 +1312,11 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
           ? updates.includePrerelease
           : DEFAULT_SETTINGS.updates.includePrerelease,
     },
+    maintenance: { autoRetention: {
+      enabled: auto.enabled === true,
+      keepDays: typeof auto.keepDays === 'number' && Number.isInteger(auto.keepDays) && auto.keepDays >= 1 && auto.keepDays <= 3650 ? auto.keepDays : 90,
+    } },
+    stability: { crashRecovery: asRecord(root.stability).crashRecovery !== false },
     storage: {
       retentionDays: pickOne(
         storage.retentionDays,

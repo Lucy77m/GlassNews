@@ -500,7 +500,7 @@ describe('R21 Wave W4 · weekly review, broadsheet HTML/PDF, SMTP, schedule, pod
       const report = runDbDiagnostics(db)
       expect(report.ok).toBe(true)
       expect(report.integrity).toBe('ok')
-      expect(report.schemaVersion).toBe(21)
+      expect(report.schemaVersion).toBe(23)
       expect(report.fts).toMatchObject({ docs: 1, ftsRows: 1, healthy: true })
       expect(report.tables.some((t) => t.name === 'sources' && t.rows >= 1)).toBe(true)
       const vacuumed = vacuumDatabase(db)

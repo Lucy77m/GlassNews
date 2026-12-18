@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FileJson,
   FolderOutput,
   Highlighter,
   Search,
@@ -17,7 +18,9 @@ import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
+import { HIGHLIGHT_CATEGORIES, type HighlightCategory } from '@/contracts/r23'
 import { buildHighlightsDigestMarkdown } from '@/lib/export-markdown'
+import { buildHighlightsJsonExport, normalizeHighlightCategory } from '@/lib/highlight-export'
 import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { formatCitationQuote } from '@/lib/highlight-anchor'
 import {
@@ -31,11 +34,32 @@ import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 
 export type HighlightColorFilter = 'all' | HighlightColor
+export type HighlightCategoryFilter = 'all' | HighlightCategory
 
 const COLOR_LABELS: Record<HighlightColor, string> = {
   get amber() { return tr('common.amber') },
   get pine() { return tr('common.pineGreen') },
   get vermilion() { return tr('common.cinnabar') },
+}
+
+const CATEGORY_LABELS: Record<HighlightCategory, string> = {
+  get fact() { return tr('r23.highlight.category.fact') },
+  get insight() { return tr('r23.highlight.category.insight') },
+  get quote() { return tr('r23.highlight.category.quote') },
+  get verify() { return tr('r23.highlight.category.verify') },
+}
+
+function downloadTextFile(filename: string, content: string, mimeType: string): void {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return
+  const blob = new Blob([content], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function highlightToSourceItem(hl: ArticleHighlight): SourceItem {
@@ -58,6 +82,8 @@ export interface HighlightsWallState {
   loading: boolean
   colorFilter: HighlightColorFilter
   setColorFilter: (color: HighlightColorFilter) => void
+  categoryFilter: HighlightCategoryFilter
+  setCategoryFilter: (category: HighlightCategoryFilter) => void
   searchQuery: string
   setSearchQuery: (q: string) => void
   filteredHighlights: ArticleHighlight[]
@@ -66,7 +92,10 @@ export interface HighlightsWallState {
   activeHighlight: ArticleHighlight | null
   readingHighlight: ArticleHighlight | null
   setReadingHighlight: (hl: ArticleHighlight | null) => void
-  updateHighlightItem: (id: string, patch: { color?: HighlightColor; note?: string }) => Promise<void>
+  updateHighlightItem: (
+    id: string,
+    patch: { color?: HighlightColor; note?: string; category?: HighlightCategory },
+  ) => Promise<void>
   deleteHighlightItem: (id: string) => Promise<void>
 }
 
@@ -75,6 +104,7 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
   const [highlights, setHighlights] = useState<ArticleHighlight[]>([])
   const [loading, setLoading] = useState(false)
   const [colorFilter, setColorFilter] = useState<HighlightColorFilter>('all')
+  const [categoryFilter, setCategoryFilter] = useState<HighlightCategoryFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedId, setSelectedId] = useState(initial?.id??'')
   const [readingHighlight, setReadingHighlight] = useState<ArticleHighlight | null>(null)
@@ -107,6 +137,7 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
     const q = searchQuery.trim().toLowerCase()
     return highlights.filter((item) => {
       if (colorFilter !== 'all' && item.color !== colorFilter) return false
+      if (categoryFilter !== 'all' && normalizeHighlightCategory(item.category) !== categoryFilter) return false
       if (!q) return true
       return (
         item.quoteText.toLowerCase().includes(q) ||
@@ -115,7 +146,7 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
         (item.sourceLabel?.toLowerCase().includes(q) ?? false)
       )
     })
-  }, [colorFilter, highlights, searchQuery])
+  }, [categoryFilter, colorFilter, highlights, searchQuery])
 
   const activeHighlight = useMemo(
     () =>
@@ -126,7 +157,7 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
   )
 
   const updateHighlightItem = useCallback(
-    async (id: string, patch: { color?: HighlightColor; note?: string }) => {
+    async (id: string, patch: { color?: HighlightColor; note?: string; category?: HighlightCategory }) => {
       const updated = await getPlatformAdapter().highlights.update({ id, ...patch })
       if (updated) {
         setHighlights((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
@@ -150,6 +181,8 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
     loading,
     colorFilter,
     setColorFilter,
+    categoryFilter,
+    setCategoryFilter,
     searchQuery,
     setSearchQuery,
     filteredHighlights,
@@ -214,6 +247,23 @@ export function HighlightsRail({
                 />
               )}
               <span>{color === 'all' ? t('common.all') : COLOR_LABELS[color]}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="gn-pill-strip" role="group" aria-label={t('r23.highlight.filterByCategory')}>
+        {(['all', ...HIGHLIGHT_CATEGORIES] as const).map((category) => {
+          const active = state.categoryFilter === category
+          return (
+            <button
+              key={category}
+              type="button"
+              aria-pressed={active}
+              onClick={() => state.setCategoryFilter(category)}
+              className={cn('gn-filter-pill', active && 'gn-filter-pill-active')}
+            >
+              <span>{category === 'all' ? t('common.all') : CATEGORY_LABELS[category]}</span>
             </button>
           )
         })}
@@ -354,7 +404,11 @@ export function HighlightsMainPane({
   }
 
   const handleSaveAllDigest = async () => {
-    const list = state.filteredHighlights.length > 0 ? state.filteredHighlights : state.highlights
+    const list = state.filteredHighlights
+    if (list.length === 0) {
+      onToast?.(t('r23.highlight.nothingToExport'))
+      return
+    }
     const built = buildHighlightsDigestMarkdown(list)
     const res = await getPlatformAdapter().vault.saveAsMarkdown({
       title: t('watchlist.summaryOfHighlightedExcerpts', { v0: new Date().toISOString().slice(0, 10) }),
@@ -364,12 +418,35 @@ export function HighlightsMainPane({
     else if (!res.canceled && res.error) onToast?.(res.error)
   }
 
+  const handleExportJson = () => {
+    const list = state.filteredHighlights
+    if (list.length === 0) {
+      onToast?.(t('r23.highlight.nothingToExport'))
+      return
+    }
+    try {
+      const json = buildHighlightsJsonExport(list)
+      downloadTextFile(
+        `glassnews-highlights-${new Date().toISOString().slice(0, 10)}.json`,
+        json,
+        'application/json;charset=utf-8',
+      )
+      onToast?.(t('r23.highlight.jsonSaved'))
+    } catch {
+      onToast?.(t('r23.export.cleanFailed'))
+    }
+  }
+
   const handleWriteAllToVault = async () => {
     if (!settings?.vault.directory) {
       onToast?.(t('modals.pleaseFirstBindTheLocal'))
       return
     }
-    const list = state.filteredHighlights.length > 0 ? state.filteredHighlights : state.highlights
+    const list = state.filteredHighlights
+    if (list.length === 0) {
+      onToast?.(t('r23.highlight.nothingToExport'))
+      return
+    }
     const dateKey = new Date().toISOString().slice(0, 10)
     const built = buildHighlightsDigestMarkdown(list, { dateKey })
     const res = await getPlatformAdapter().vault.exportMarkdown({
@@ -443,6 +520,12 @@ export function HighlightsMainPane({
             <EditorialButton
               variant="secondary"
               size="sm"
+              icon={<FileJson size={13} />}
+              onClick={handleExportJson}
+            >{t('r23.highlight.exportJson')}</EditorialButton>
+            <EditorialButton
+              variant="secondary"
+              size="sm"
               icon={<FolderOutput size={13} />}
               onClick={() => void handleWriteAllToVault()}
             >{t('modals.writeToNoteLibrary')}</EditorialButton>
@@ -507,6 +590,33 @@ export function HighlightsMainPane({
                   <span>{COLOR_LABELS[color]}</span>
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-[var(--rule)] pt-3">
+            <span className="gn-caption block font-semibold text-[var(--ink)]">{t('r23.highlight.categoryAria')}</span>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('r23.highlight.categoryAria')}>
+              {HIGHLIGHT_CATEGORIES.map((category) => {
+                const activeCategory = normalizeHighlightCategory(active.category)
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    aria-pressed={activeCategory === category}
+                    onClick={async () => {
+                      try {
+                        await state.updateHighlightItem(active.id, { category })
+                        onToast?.(t('r23.highlight.categoryUpdated'))
+                      } catch {
+                        onToast?.(t('r23.export.cleanFailed'))
+                      }
+                    }}
+                    className={cn('gn-filter-pill', activeCategory === category && 'gn-filter-pill-active')}
+                  >
+                    <span>{CATEGORY_LABELS[category]}</span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 

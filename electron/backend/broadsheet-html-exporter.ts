@@ -11,6 +11,7 @@ import type {
 import type { DbRow } from './database'
 import { getDailyBriefing } from './briefing'
 import { generateWeeklyReview, getWeeklyReview } from './weekly-review'
+import { buildArticleDeepLink, buildTopicDeepLink } from '../deep-link-format'
 
 export const BROADSHEET_PAPER_THEMES = [
   'studio-white',
@@ -44,6 +45,7 @@ export interface BroadsheetRenderInput {
   language?: 'zh-CN' | 'en-US' | 'ja-JP' | 'ko-KR'
   sections: BroadsheetRenderSection[]
   footerNote?: string
+  deepLink?: string
 }
 
 /** 100% HTML 转义（含引号），所有文本与属性值都必须经过此函数。 */
@@ -111,6 +113,7 @@ p{margin:0 0 14px;font-size:16px}
 blockquote{margin:14px 0;padding:2px 0 2px 16px;border-left:2px solid var(--gn-rule);color:var(--gn-muted)}
 pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap;background:rgba(127,127,127,.08);padding:12px 14px;border-radius:4px;overflow-wrap:anywhere}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--gn-rule);font-family:"Helvetica Neue",Arial,sans-serif;font-size:11px;color:var(--gn-muted);letter-spacing:.04em}
+.deeplink{color:var(--gn-accent);text-decoration:underline;margin-right:8px}
 @media print{
   body{background:#fff}
   .sheet{max-width:none;margin:0;padding:0;box-shadow:none;border-top:3px solid #111}
@@ -158,6 +161,13 @@ export function renderStandaloneBroadsheetHtml(input: BroadsheetRenderInput): Br
   const lead = input.lead ? `<p class="lead">${escapeHtml(input.lead)}</p>` : ''
   const subtitle = input.subtitle ? `<p class="subtitle">${escapeHtml(input.subtitle)}</p>` : ''
   const footerNote = input.footerNote ?? 'GlassNews · 本地生成 · 零脚本自包含大报 HTML'
+  const deepLink =
+    typeof input.deepLink === 'string' && /^glassnews:\/\/[^\s"'<>]+$/i.test(input.deepLink.trim())
+      ? input.deepLink.trim()
+      : ''
+  const deepLinkHtml = deepLink
+    ? `<a class="deeplink" href="${escapeHtml(deepLink)}">在 GlassNews 中回跳查看</a><span> · </span>`
+    : ''
   const html = `<!doctype html>
 <html lang="${escapeHtml(language)}" data-paper="${escapeHtml(theme)}">
 <head>
@@ -179,7 +189,7 @@ ${subtitle}
 </header>
 ${lead}
 ${sections}
-<footer>${escapeHtml(footerNote)}</footer>
+<footer>${deepLinkHtml}${escapeHtml(footerNote)}</footer>
 </main>
 </body>
 </html>
@@ -282,6 +292,9 @@ export function buildBroadsheetHtml(
       language,
       sections,
       footerNote: 'GlassNews · 本地晨报 · 零脚本自包含大报 HTML',
+      deepLink: request.includeDeepLink === false
+        ? undefined
+        : buildTopicDeepLink(briefing.topTopics[0]?.topicId),
     })
   }
 
@@ -322,6 +335,9 @@ export function buildBroadsheetHtml(
       language,
       sections,
       footerNote: 'GlassNews · 本地周报 · 零脚本自包含大报 HTML',
+      deepLink: request.includeDeepLink === false
+        ? undefined
+        : buildTopicDeepLink(payload.topTopics[0]?.topicId ?? review.topicIds?.[0]),
     })
   }
 
@@ -351,6 +367,9 @@ export function buildBroadsheetHtml(
       language,
       sections: buildArticleSections(blocks),
       footerNote: `GlassNews · 单文大报 HTML · 原文 ${url}`,
+      deepLink: request.includeDeepLink === false
+        ? undefined
+        : buildTopicDeepLink(request.topicId) ?? buildArticleDeepLink(url),
     })
   }
   const source = db.prepare('SELECT title, excerpt, source_label, published_at FROM sources WHERE url = ? LIMIT 1').get(url) as DbRow | undefined
@@ -364,6 +383,9 @@ export function buildBroadsheetHtml(
     language,
     sections: [{ paragraphs: [String(source.excerpt ?? '（仅本地摘要）')] }],
     footerNote: `GlassNews · 单文大报 HTML · 原文 ${url}`,
+    deepLink: request.includeDeepLink === false
+      ? undefined
+      : buildTopicDeepLink(request.topicId) ?? buildArticleDeepLink(url),
   })
 }
 

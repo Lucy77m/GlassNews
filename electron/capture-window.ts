@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut } from 'electron'
+import { app, BrowserWindow, globalShortcut, nativeImage } from 'electron'
 import { join } from 'node:path'
 import { isPortableBuild } from './release-config'
 import { applyWindowsWindowAppDetails } from './windows-shell'
@@ -23,6 +23,9 @@ export function createCaptureWindowController(
       return
     }
 
+    const appIcon = process.platform !== 'darwin' ? resolveIconPath?.() : undefined
+    const iconImg = process.platform === 'win32' && appIcon ? nativeImage.createFromPath(appIcon) : undefined
+    const windowIcon = iconImg ? (iconImg.isEmpty() ? undefined : iconImg) : appIcon
     captureWindow = new BrowserWindow({
       width: 660,
       height: 460,
@@ -34,9 +37,8 @@ export function createCaptureWindowController(
       alwaysOnTop: true,
       skipTaskbar: true,
       backgroundColor: '#00000000',
-      ...(resolveIconPath && process.platform !== 'darwin'
-        ? { icon: resolveIconPath() }
-        : {}),
+      title: 'GlassNews',
+      ...(windowIcon ? { icon: windowIcon } : {}),
       webPreferences: {
         preload: join(__dirname, '../preload/index.cjs'),
         contextIsolation: true,
@@ -45,10 +47,12 @@ export function createCaptureWindowController(
       },
     })
 
+    if (iconImg && !iconImg.isEmpty()) captureWindow.setIcon(iconImg)
     applyWindowsWindowAppDetails(captureWindow, {
       isPackaged: app.isPackaged,
       isPortable: isPortableBuild(),
-      iconPath: resolveIconPath?.(),
+      iconPath: appIcon,
+      appPath: app.getAppPath(),
     })
 
     guardDesktopNavigation(captureWindow.webContents)

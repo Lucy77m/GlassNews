@@ -1,4 +1,8 @@
 import * as electron from 'electron'
+import { r25 as zhR25 } from '../src/i18n/locales/zh-CN/r25'
+import { r25 as enR25 } from '../src/i18n/locales/en-US/r25'
+import { r25 as jaR25 } from '../src/i18n/locales/ja-JP/r25'
+import { r25 as koR25 } from '../src/i18n/locales/ko-KR/r25'
 import { isUiLocale, resolveUiLocale, type UiLocale } from '../src/i18n/types'
 
 export type MainI18nKey =
@@ -33,6 +37,8 @@ export type MainI18nKey =
   | 'notify.trayHintBody'
   | 'notify.dueReviewBody'
   | 'notify.briefingTitle'
+  | 'r25.noticeOverflowTitle'
+  | 'r25.noticeOverflowBody'
   | 'capture.shortcutEmpty'
   | 'capture.shortcutOccupied'
   | 'capture.shortcutFailed'
@@ -43,6 +49,8 @@ export type MainI18nKey =
 type MainMessages = Record<MainI18nKey, string>
 
 const zh: MainMessages = {
+  'r25.noticeOverflowTitle': zhR25['r25.noticeOverflowTitle'],
+  'r25.noticeOverflowBody': zhR25['r25.noticeOverflowBody'],
   'tray.show': '显示 GlassNews',
   'tray.refresh': '立即刷新热点',
   'tray.capture': '全局快速导入',
@@ -83,6 +91,8 @@ const zh: MainMessages = {
 }
 
 const en: MainMessages = {
+  'r25.noticeOverflowTitle': enR25['r25.noticeOverflowTitle'],
+  'r25.noticeOverflowBody': enR25['r25.noticeOverflowBody'],
   'tray.show': 'Show GlassNews',
   'tray.refresh': 'Refresh headlines now',
   'tray.capture': 'Quick capture',
@@ -123,6 +133,8 @@ const en: MainMessages = {
 }
 
 const ja: MainMessages = {
+  'r25.noticeOverflowTitle': jaR25['r25.noticeOverflowTitle'],
+  'r25.noticeOverflowBody': jaR25['r25.noticeOverflowBody'],
   'tray.show': 'GlassNews を表示',
   'tray.refresh': '今すぐ速報を更新',
   'tray.capture': 'クイック取り込み',
@@ -163,6 +175,8 @@ const ja: MainMessages = {
 }
 
 const ko: MainMessages = {
+  'r25.noticeOverflowTitle': koR25['r25.noticeOverflowTitle'],
+  'r25.noticeOverflowBody': koR25['r25.noticeOverflowBody'],
   'tray.show': 'GlassNews 표시',
   'tray.refresh': '지금 핫토픽 새로고침',
   'tray.capture': '빠른 캡처',

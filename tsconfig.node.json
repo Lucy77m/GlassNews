@@ -37,6 +37,8 @@
     "src/i18n/runtime.ts",
     "src/i18n/types.ts",
     "src/i18n/locales/**/*.ts",
-    "src/lib/opml-tree.ts"
+    "src/lib/opml-tree.ts",
+    "src/lib/single-article-export.ts",
+    "src/lib/ui-scale.ts"
   ]
 }

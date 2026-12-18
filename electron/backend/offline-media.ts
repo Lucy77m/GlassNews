@@ -56,6 +56,7 @@ export interface OfflineMediaOptions {
   shouldCancel?: () => boolean
 }
 
+import { reportFault, storage } from '../stability/storage-fault'
 export function resolveOfflineMediaDir(customDir?: string): string {
   const dir = customDir?.trim() || join(app.getPath('userData'), 'offline-media')
   if (!existsSync(dir)) {
@@ -232,6 +233,7 @@ export async function downloadOfflineMediaImage(
       return null
     }
 
+    if (storage.fault) return null
     const targetPath = join(dir, `${sha256}.${ext}`)
     const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`
     writeFileSync(tmpPath, bytes)
@@ -245,7 +247,8 @@ export async function downloadOfflineMediaImage(
       bytes: bytes.byteLength,
       savedAt: new Date().toISOString(),
     }
-  } catch {
+  } catch (error) {
+    reportFault(error)
     return null
   }
 }
