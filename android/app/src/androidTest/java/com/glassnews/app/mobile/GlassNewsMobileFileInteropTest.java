@@ -73,7 +73,19 @@ public final class GlassNewsMobileFileInteropTest {
     private Context target;
     private File input;
     private String runId;
-    private String phase = "preflight";
+    private enum Phase {
+        PREFLIGHT("preflight"), FIXTURE_VALIDATION("fixture-validation"),
+        FRESH_NATIVE_LIBRARY("fresh-native-library"), DESKTOP_DIRECT_FIRST("desktop-direct-first"),
+        DESKTOP_DIRECT_REPEAT("desktop-direct-repeat"), DESKTOP_GNXFER_FIRST("desktop-gnxfer-first"),
+        DESKTOP_GNXFER_REPEAT("desktop-gnxfer-repeat"), NATIVE_ACTIVITY_REOPEN("native-activity-reopen"),
+        FOREGROUND_NATIVE_EXPORT("foreground-native-export"), NATIVE_EXPORT_FILE("native-export-file"),
+        RECEIPT_SEAL("receipt-seal");
+
+        final String tag;
+        Phase(String tag) { this.tag = tag; }
+    }
+
+    private String phase = Phase.PREFLIGHT.tag;
     private final JSONArray events = new JSONArray();
 
     @Test
@@ -83,9 +95,13 @@ public final class GlassNewsMobileFileInteropTest {
         runId = args.getString("a5RunId", "");
         String revision = args.getString("a5SourceCommit", "");
         String indexSha = args.getString("a5DesktopManifestSha256", "");
+        String fixtureRunId = args.getString("a5FileFixtureRunId", "");
         assertTrue("Invalid run ID", runId.matches("[0-9a-f]{32}"));
         assertTrue("Invalid source revision", revision.matches("[0-9a-f]{40}"));
         assertTrue("Invalid independently pinned fixture-index SHA", indexSha.matches("[0-9a-f]{64}"));
+        assertTrue("Invalid independent desktop fixture run ID", fixtureRunId.matches("[0-9a-f]{32}") && !fixtureRunId.equals(runId));
+        status("A5_FILE_INTEROP_START:" + runId);
+        enter(Phase.PREFLIGHT);
         target = instrumentation.getTargetContext();
         assertEquals("com.glassnews.app.mobile", target.getPackageName());
         assertTrue("Only the dedicated debuggable Android installation is eligible",
@@ -101,8 +117,8 @@ public final class GlassNewsMobileFileInteropTest {
         assertFalse("Do not reuse a previous result", file(OUT).exists()
             || file("interop-receipt.json").exists() || file("interop-failure.json").exists());
 
-        status("A5_FILE_INTEROP_START:" + runId);
         try {
+            enter(Phase.FIXTURE_VALIDATION);
             byte[] manifest = readFile(file(FIXTURE_INDEX), 8192);
             assertEquals("Wrong desktop fixture index", indexSha, digest(manifest));
             JSONObject index = json(manifest);
@@ -118,7 +134,7 @@ public final class GlassNewsMobileFileInteropTest {
             assertTrue("Expected a bounded synthetic passphrase file", passphrase.matches("[A-Za-z0-9-]{8,64}"));
             assertTrue("Invalid migration fixture size", migration.length <= 96 * 1024);
 
-            phase = "fresh-native-library";
+            enter(Phase.FRESH_NATIVE_LIBRARY);
             start();
             await("fresh-profile onboarding", () -> shown(testId("onboarding-skip")));
             tap(testId("onboarding-skip"));
@@ -130,28 +146,28 @@ public final class GlassNewsMobileFileInteropTest {
             checkLibrary(List.of());
             record("fresh-native-library", 0);
 
-            phase = "desktop-direct-first";
+            enter(Phase.DESKTOP_DIRECT_FIRST);
             Uri mockPickerUri = stageFileProviderInput(direct);
             importDirect(mockPickerUri);
             checkLibrary(DIRECT_TITLES);
             record(phase, 2);
 
-            phase = "desktop-direct-repeat";
+            enter(Phase.DESKTOP_DIRECT_REPEAT);
             importDirect(mockPickerUri);
             checkLibrary(DIRECT_TITLES);
             record(phase, 2);
 
-            phase = "desktop-gnxfer-first";
+            enter(Phase.DESKTOP_GNXFER_FIRST);
             importMigration(migration, passphrase, 1);
             checkLibrary(ALL_TITLES);
             record(phase, 3);
 
-            phase = "desktop-gnxfer-repeat";
+            enter(Phase.DESKTOP_GNXFER_REPEAT);
             importMigration(migration, passphrase, 2);
             checkLibrary(ALL_TITLES);
             record(phase, 3);
 
-            phase = "native-activity-reopen";
+            enter(Phase.NATIVE_ACTIVITY_REOPEN);
             closeActivity();
             start();
             settings();
@@ -159,7 +175,7 @@ public final class GlassNewsMobileFileInteropTest {
             checkLibrary(ALL_TITLES);
             record(phase, 3);
 
-            phase = "foreground-native-export";
+            enter(Phase.FOREGROUND_NATIVE_EXPORT);
             byte[] mobile = exportBackup();
             JSONObject payload = json(mobile);
             assertEquals("Expected actual mobile export format", "glassnews-backup", payload.getString("format"));
@@ -171,8 +187,9 @@ public final class GlassNewsMobileFileInteropTest {
             record("native-export", 3);
             assertOffline();
 
+            enter(Phase.RECEIPT_SEAL);
             JSONObject receipt = new JSONObject()
-                .put("schema", 1).put("outcome", "PASS").put("runId", runId).put("sourceCommit", revision)
+                .put("schema", 1).put("outcome", "PASS").put("runId", runId).put("sourceCommit", revision).put("fixtureRunId", fixtureRunId)
                 .put("androidApi", Build.VERSION.SDK_INT).put("appId", target.getPackageName())
                 .put("hardware", Build.HARDWARE).put("activeNetwork", "ABSENT")
                 .put("driver", "capacitor-sqlite").put("desktopSchemaVersion", 23)
@@ -194,6 +211,11 @@ public final class GlassNewsMobileFileInteropTest {
         } finally {
             closeActivity();
         }
+    }
+
+    private void enter(Phase next) {
+        phase = next.tag;
+        status("A5_FILE_INTEROP_STAGE:" + runId + ":" + next.tag);
     }
 
     private void record(String event, int bookmarks) throws Exception {
@@ -330,6 +352,7 @@ public final class GlassNewsMobileFileInteropTest {
                 && path.matches("/exports/[0-9]{13}-glassnews-mobile-backup-v4\\.json"));
             long timestamp = Long.parseLong(path.substring("/exports/".length(), "/exports/".length() + 13));
             assertTrue("Do not accept an old exported file", timestamp >= began && timestamp <= System.currentTimeMillis());
+            enter(Phase.NATIVE_EXPORT_FILE);
             byte[] data;
             assertOffline();
             try (InputStream stream = target.getContentResolver().openInputStream(uri)) {

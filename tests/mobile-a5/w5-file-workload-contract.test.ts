@@ -13,7 +13,13 @@ describe('W5 Android file transport contract (no device)', () => {
     expect(source).toContain('Test-W5Owned')
     expect(source).toContain('Confirm-W5LiveOffline')
     expect(source).toContain('$guard.ScriptBlock.File -ine $ownerScript')
-    expect(source).toContain('avd-private-host-r3/artifacts/mobile-a5/w5/avd-files-w5-desktop-r3')
+    expect(source).toContain('Get-W5FileInteropFixtureLayout $BuildCommit $FileFixtureRunId')
+    expect(source).toContain('$snapshotCommit -cne $BuildCommit')
+    expect(source).toContain("$ready.commit -cne $BuildCommit")
+    expect(source).not.toContain('avd-files-w5-desktop-r3')
+    expect(source).toContain('device-file-claimed.json')
+    expect(source).toContain("'-e','a5FileFixtureRunId',$FileFixtureRunId")
+    expect(source).toContain('$guestReceipt.fixtureRunId -cne $FileFixtureRunId')
     expect(source).toContain('Assert-W5PrivateArtifactDirectory -Path $fixtureFolder')
     expect(source).not.toMatch(/pm\s+(?:clear|grant|revoke|install)|adb\s+(?:connect|push|pull|pair)|(?:start|kill)-server|reboot/i)
   })
@@ -28,6 +34,7 @@ describe('W5 Android file transport contract (no device)', () => {
     expect(source).toContain('Assert-W5FileOutputContainsNoPhrase $systemLog.errors')
     expect(source).toContain('Remove-Item -LiteralPath $onlyLeaf')
     expect(source).toContain('[Array]::Clear($ephemeral')
+    expect(source).not.toContain('Write-W5FileBytes $runLog $systemLog.bytes')
     expect(source).not.toMatch(/Set-Clipboard|Get-Clipboard|Invoke-Expression|Write-(?:Output|Host|Warning)\s+\$ephemeral/i)
     expect(source).not.toMatch(/Remove-Item[^\n]*-Recurse|\brm -r\b/i)
     expect(source).not.toMatch(/StandardInput\.WriteLine|ArgumentList\.Add\(\$ephemeral/i)
@@ -37,6 +44,10 @@ describe('W5 Android file transport contract (no device)', () => {
     expect(source).toContain("result='ANDROID_PASS_DESKTOP_RETURN_NOT_RUN';androidResult='PASS';desktopReturn='NOT_RUN'")
     expect(source).toContain('Complete-W5FileInteropAndroidPhase $state $mobileDigest $digest')
     expect(source).not.toMatch(/\$state\.result\s*=\s*['"]PASS['"]/i)
+    expect(source.indexOf("if ($safeTrace.terminal -cne 'junit-completed'")).toBeLessThan(
+      source.indexOf('        Wait-W5StableServices 3'))
+    expect(source.indexOf('        Wait-W5StableServices 3')).toBeLessThan(
+      source.indexOf("$guestReceiptBytes=Get-W5FileProof 'interop-receipt.json'"))
   })
 
   it.runIf(process.platform === 'win32')('parses without side effects and rejects incomplete simulated receipts', () => {
@@ -54,13 +65,18 @@ describe('W5 Android file transport contract (no device)', () => {
       "function Confirm-W5LiveOffline { throw 'Wrong plan must not request guest state' }",
       'Invoke-W5FileInterop',
       "if($steps['file-interop'].result -cne 'NOT_RUN'){throw 'Unapproved plan attempted work'}",
-      "$nonce=('a'*32); $other=('b'*32); $hash=('c'*64)",
+      "$nonce=('a'*32); $other=('b'*32); $hash=('c'*64); $commit=('d'*40)",
+      '$layout=Get-W5FileInteropFixtureLayout $commit $other',
+      "if($layout.snapshot -cne ('artifacts/mobile-a5/w5/avd-files-build-'+$commit) -or $layout.fixture -cne ($layout.snapshot+'/artifacts/mobile-a5/w5/avd-files-'+$other)){throw 'Fresh exact layout mismatch'}",
+      "if((Get-W5FileInteropFixtureLayout $commit '..\\escape') -or (Get-W5FileInteropFixtureLayout ('a'*39) $other) -or (Get-W5FileInteropFixtureLayout $commit ('B'*32))){throw 'Unchecked input entered the fixture path'}",
+      "$names=@('preflight','fixture-validation','fresh-native-library','desktop-direct-first','desktop-direct-repeat','desktop-gnxfer-first','desktop-gnxfer-repeat','native-activity-reopen','foreground-native-export','native-export-file','receipt-seal')",
+      "$stages=@($names | ForEach-Object { 'INSTRUMENTATION_STATUS: a5FileInterop=A5_FILE_INTEROP_STAGE:'+$nonce+':'+$_ })",
       '$trace=@(',
       "'INSTRUMENTATION_STATUS: class=com.glassnews.app.mobile.GlassNewsMobileFileInteropTest',",
       "'INSTRUMENTATION_STATUS: test=isolatedDesktopMobileBackupRoundTripThroughSettings',",
       "'INSTRUMENTATION_STATUS_CODE: 1',",
       "\"INSTRUMENTATION_STATUS: a5FileInterop=A5_FILE_INTEROP_START:$nonce\",",
-      "'INSTRUMENTATION_STATUS_CODE: 2',",
+      "'INSTRUMENTATION_STATUS_CODE: 2')+$stages+@(",
       "\"INSTRUMENTATION_STATUS: a5FileInterop=A5_FILE_INTEROP_PASS:$($nonce):$hash\",",
       "'INSTRUMENTATION_STATUS_CODE: 2',",
       "'INSTRUMENTATION_STATUS_CODE: 0',",
@@ -73,8 +89,17 @@ describe('W5 Android file transport contract (no device)', () => {
       "if(Replay ($trace -creplace '^INSTRUMENTATION_STATUS_CODE: 0$','INSTRUMENTATION_STATUS_CODE: -4')){throw 'Skipped case was accepted'}",
       "if(Replay ($trace | Where-Object {$_ -cne 'INSTRUMENTATION_CODE: -1'})){throw 'Missing runner terminal code was accepted'}",
       "if(Replay ($trace | Where-Object {$_ -cnotmatch 'A5_FILE_INTEROP_PASS:'})){throw 'Missing app proof was accepted'}",
-      'if(Replay ($trace + $trace[5])){throw "Duplicate app proof was accepted"}',
-      'if(Replay ($trace + ($trace[5].Replace($nonce,$other)))){throw "Foreign app proof was accepted"}',
+      "$pass=($trace | Where-Object {$_ -cmatch 'A5_FILE_INTEROP_PASS:'})",
+      'if(Replay ($trace + $pass)){throw "Duplicate app proof was accepted"}',
+      'if(Replay ($trace + ($pass.Replace($nonce,$other)))){throw "Foreign app proof was accepted"}',
+      "if(Replay ($trace | Where-Object {$_ -cne $stages[4]})){throw 'Missing phase incorrectly accepted'}",
+      "if(Replay ($trace -creplace 'desktop-direct-repeat$','unexpected-raw-marker')){throw 'Unknown phase incorrectly accepted'}",
+      "if(Replay ($trace + ($stages[0].Replace($nonce,$other)))){throw 'Foreign stage incorrectly accepted'}",
+      "$partial=($trace[0..7] + 'SYNTHETIC_UNFILTERED_FRAME') -join [Environment]::NewLine",
+      "$summary=Get-W5FileInteropSafeTrace $partial $nonce (-1) $true $true",
+      "if(!$summary.androidTestEntered -or !$summary.phaseOrderVerified -or $summary.phasesObserved -ne 3 -or $summary.lastPhase -cne 'fresh-native-library' -or $summary.terminal -cne 'client-deadline' -or ($summary|ConvertTo-Json) -like '*SYNTHETIC_UNFILTERED_FRAME*'){throw 'Partial output did not stay a safe milestone-only report'}",
+      "$full=Get-W5FileInteropSafeTrace ($trace -join [Environment]::NewLine) $nonce 0 $false $false",
+      "if($full.terminal -cne 'junit-completed' -or $full.lastPhase -cne 'receipt-seal'){throw 'Complete final trace not recognized'}",
       "if(Replay ($trace + 'INSTRUMENTATION_ABORTED: System has crashed.')){throw 'System abort was accepted'}",
       "$androidEmpty=[ordered]@{result='FAIL';desktopReturn='NOT_RUN';hostOneShotLeaf='REMOVED';guestOneShotLeaf='REMOVED'}",
       '$backup=("d"*64); $receipt=("e"*64)',

@@ -128,6 +128,7 @@ function Invoke-W5Visual([string]$mode,[string]$posture='', [string]$observed=''
   [void][IO.Directory]::CreateDirectory($folder)
   $extra=@('-e','a5SourceCommit',$BuildCommit,'-e','a5Shape',$Shape,'-e','a5VisualMode',$mode)
   if($mode -ceq 'posture'){$extra+=@('-e','a5Posture',$posture)}
+  if($TabletPaperProbe){$extra+=@('-e','a5TabletPaperProbe','1')}
   $device=[ordered]@{runId=$id;sourceCommit=$BuildCommit;shape=$Shape;mode=$mode;avdName=$f.name;serial=$serial;adbServerPort=[int]$adbPort;api=37;ownedEmulator=$true;privateProfile=$true;guestOffline=$true;appApkSha256=$apkRows[0].sha256;testApkSha256=$apkRows[1].sha256}
   if($mode -ceq 'posture'){$device.posture=$posture;$device.observedAndroidDeviceState=$observed}
   if($VisualCaptureMode -ceq 'operator-png'){$device.captureMode='operator-png'}

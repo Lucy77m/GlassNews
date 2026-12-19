@@ -1,6 +1,64 @@
 # W5 native file workload. Dot-source only; the verified emulator operator calls this.
 # No device selection, server launch, app reset, credentials input option or public write occurs here.
 
+function Get-W5FileInteropFixtureLayout {
+    param([string]$ExactCommit,[string]$FixtureRunId)
+    if ($ExactCommit -cnotmatch '\A[0-9a-f]{40}\z' -or
+        $FixtureRunId -cnotmatch '\A[0-9a-f]{32}\z') { return $null }
+    $snapshot='artifacts/mobile-a5/w5/avd-files-build-'+$ExactCommit
+    return [pscustomobject]@{
+        snapshot=$snapshot
+        fixture=$snapshot+'/artifacts/mobile-a5/w5/avd-files-'+$FixtureRunId
+    }
+}
+
+function Get-W5FileInteropProgress {
+    param([string]$Stream,[string]$Nonce)
+    $expected=@('preflight','fixture-validation','fresh-native-library','desktop-direct-first',
+        'desktop-direct-repeat','desktop-gnxfer-first','desktop-gnxfer-repeat',
+        'native-activity-reopen','foreground-native-export','native-export-file','receipt-seal')
+    $markers=@($Stream -split '\r?\n' | ForEach-Object { $_.TrimEnd() })
+    $start="INSTRUMENTATION_STATUS: a5FileInterop=A5_FILE_INTEROP_START:$Nonce"
+    $prefix="INSTRUMENTATION_STATUS: a5FileInterop=A5_FILE_INTEROP_STAGE:$($Nonce):"
+    $valid=$Nonce -cmatch '\A[0-9a-f]{32}\z'
+    $started=$false
+    $n=0
+    $lastLine=-1
+    for ($i=0;$i -lt $markers.Count;$i++) {
+        $line=$markers[$i]
+        if ($line.StartsWith('INSTRUMENTATION_STATUS: a5FileInterop=A5_FILE_INTEROP_START:',[StringComparison]::Ordinal)) {
+            if ($started -or $line -cne $start) { $valid=$false; break }
+            $started=$true
+        } elseif ($line.StartsWith('INSTRUMENTATION_STATUS: a5FileInterop=A5_FILE_INTEROP_STAGE:',[StringComparison]::Ordinal)) {
+            if (!$started -or $n -ge $expected.Count -or
+                !$line.StartsWith($prefix,[StringComparison]::Ordinal) -or
+                $line.Substring($prefix.Length) -cne $expected[$n]) { $valid=$false; break }
+            $n++
+            $lastLine=$i
+        }
+    }
+    return [pscustomobject]@{
+        androidTestEntered=$started
+        phaseOrderVerified=$valid
+        phasesObserved=$n
+        lastPhase=if($n){$expected[$n-1]}else{'no-instrumentation-stage'}
+        phaseSequenceComplete=$valid -and $n -eq $expected.Count
+        lastStageLine=$lastLine
+    }
+}
+
+function Get-W5FileInteropSafeTrace {
+    param([string]$Stream,[string]$Nonce,[int]$ExitCode,[bool]$DeadlineReached,[bool]$HasStderr)
+    $progress=Get-W5FileInteropProgress $Stream $Nonce
+    $digest=Get-W5FileInteropReceiptHash $Stream $Nonce $ExitCode
+    return [ordered]@{
+        schema=1;androidTestEntered=$progress.androidTestEntered;phaseOrderVerified=$progress.phaseOrderVerified
+        phasesObserved=$progress.phasesObserved;lastPhase=$progress.lastPhase
+        phaseSequenceComplete=$progress.phaseSequenceComplete
+        terminal=if($DeadlineReached){'client-deadline'}elseif($digest -and !$HasStderr){'junit-completed'}else{'junit-not-proven'}
+    }
+}
+
 function Get-W5FileInteropReceiptHash {
     param([string]$Stream,[string]$Nonce,[int]$ExitCode)
     if ($Nonce -cnotmatch '\A[0-9a-f]{32}\z' -or $ExitCode -ne 0) { return $null }
@@ -21,6 +79,8 @@ function Get-W5FileInteropReceiptHash {
         @($frames | Where-Object { $_ -ceq 'INSTRUMENTATION_STATUS: class=com.glassnews.app.mobile.GlassNewsMobileFileInteropTest' }).Count -lt 1 -or
         @($frames | Where-Object { $_ -ceq 'INSTRUMENTATION_STATUS: test=isolatedDesktopMobileBackupRoundTripThroughSettings' }).Count -lt 1 -or
         $Stream -cmatch '(?m)^\s*(?:INSTRUMENTATION_(?:FAILED|ABORTED)|FAILURES!!!|INSTRUMENTATION_STATUS_CODE: -)') { return $null }
+    $progress=Get-W5FileInteropProgress $Stream $Nonce
+    if (!$progress.phaseSequenceComplete -or $progress.lastStageLine -ge [Array]::IndexOf($frames,$reports[0])) { return $null }
     $hash=$reports[0].Substring($prefix.Length)
     if ($hash -cmatch '\A[0-9a-f]{64}\z') { return $hash }
     return $null
@@ -56,7 +116,8 @@ function Invoke-W5FileInterop {
         [int]$adbPort -in @(5037,[int]$serial.Substring(9),([int]$serial.Substring(9)+1)) -or
         $record.serial -cne $serial -or $record.adbServerPort -ne [int]$adbPort -or
         $BuildCommit -cnotmatch '\A[0-9a-f]{40}\z' -or $FileInteropFixtureIndexSha256 -cnotmatch '\A[0-9a-f]{64}\z' -or
-        $record.runId -cnotmatch '\A[0-9a-f]{32}\z' -or $proof.base -cne $BuildCommit -or
+        $FileFixtureRunId -cnotmatch '\A[0-9a-f]{32}\z' -or
+        $record.runId -cnotmatch '\A[0-9a-f]{32}\z' -or $FileFixtureRunId -ceq $record.runId -or $proof.base -cne $BuildCommit -or
         $proof.clean -ne $true -or $proof.GradleOffline -ne $true -or $proof.releaseSigningAccessed -ne $false -or
         @($apkRows).Count -ne 2 -or $apkRows[0].id -cne $package -or $apkRows[1].id -cne $testPackage -or
         $apkRows[0].sha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $apkRows[1].sha256 -cnotmatch '\A[0-9a-f]{64}\z') { return }
@@ -74,7 +135,7 @@ function Invoke-W5FileInterop {
     $actualRoot=[IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $self) '../..'))
     if ($root -ine $actualRoot -or $adb -ine 'D:\Android\Sdk\platform-tools\adb.exe') { return }
     $ownerScript=Join-Path $actualRoot 'scripts/verify-android-w5-session.ps1'
-    foreach ($guardName in @('Test-W5Owned','Confirm-W5LiveOffline')) {
+    foreach ($guardName in @('Test-W5Owned','Confirm-W5LiveOffline','Wait-W5StableServices')) {
         $guard=Get-Command -Name $guardName -CommandType Function -ErrorAction SilentlyContinue
         if ($null -eq $guard -or $guard.ScriptBlock.File -ine $ownerScript) { return }
     }
@@ -121,7 +182,7 @@ function Invoke-W5FileInterop {
 
     # All commands below are constructed here from pinned app/owner data and known leaves.
     # Use -T (no PTY) so stdin is never echoed, with no shell or plaintext process argument on Windows.
-    function Invoke-W5FileProcess([string[]]$Tail,[byte[]]$InputBytes,[int]$DeadlineMs) {
+    function Invoke-W5FileProcess([string[]]$Tail,[byte[]]$InputBytes,[int]$DeadlineMs,[switch]$AllowPartialInstrumentation) {
         Confirm-W5LiveOffline
         $start=[Diagnostics.ProcessStartInfo]::new()
         $start.FileName=$adb
@@ -145,13 +206,17 @@ function Invoke-W5FileInterop {
                     $inStream.Flush()
                 }
             } finally { $inStream.Dispose() }
-            if (!$proc.WaitForExit($DeadlineMs) -or !$copyOut.Wait(2000) -or !$copyErr.Wait(2000)) {
-                throw 'Isolated ADB operation did not complete by its deadline'
+            $timedOut=!$proc.WaitForExit($DeadlineMs)
+            if ($timedOut) {
+                if (!$AllowPartialInstrumentation) { throw 'Isolated ADB operation did not complete by its deadline' }
+                if (!$proc.HasExited) { $proc.Kill() }
+                if (!$proc.WaitForExit(2000)) { throw 'Temporary instrumentation client did not stop' }
             }
+            if (!$copyOut.Wait(2000) -or !$copyErr.Wait(2000)) { throw 'Isolated ADB streams did not close in time' }
             if ($stdout.Length -gt (2*1024*1024) -or $stderr.Length -gt (2*1024*1024)) {
                 throw 'Unexpected isolated ADB result size'
             }
-            return [pscustomobject]@{code=$proc.ExitCode;bytes=$stdout.ToArray();errors=$stderr.ToArray()}
+            return [pscustomobject]@{code=if($timedOut){-1}else{$proc.ExitCode};timedOut=$timedOut;bytes=$stdout.ToArray();errors=$stderr.ToArray()}
         } finally {
             # Stop only the exact transient client we created, never a server or emulator.
             if (!$proc.HasExited) { $proc.Kill() }
@@ -187,15 +252,25 @@ function Invoke-W5FileInterop {
     try {
         # Created separately by the desktop fixture factory. No caller-supplied pipeline paths.
         $steps['file-interop'].reason=$stage
-        $fixtureFolder=Resolve-W5FileLocal (Join-Path $actualRoot 'artifacts/mobile-a5/w5/avd-private-host-r3/artifacts/mobile-a5/w5/avd-files-w5-desktop-r3') $actualRoot $true
-        $layout=Resolve-W5FileLocal (Join-Path $actualRoot 'scripts/mobile-a5-w5-private-artifacts.ps1') $actualRoot $true
-        . $layout
+        $layout=Get-W5FileInteropFixtureLayout $BuildCommit $FileFixtureRunId
+        if (!$layout -or $actualRoot -ine 'D:\GlassNews-mobile') { return }
+        $approvedW5=Resolve-W5FileLocal (Join-Path $actualRoot 'artifacts/mobile-a5/w5') $actualRoot $true
+        $snapshot=Resolve-W5FileLocal (Join-Path $actualRoot $layout.snapshot) $approvedW5 $true
+        $fixtureFolder=Resolve-W5FileLocal (Join-Path $actualRoot $layout.fixture) $snapshot $true
+        $snapshotRoot=(& git -C $snapshot rev-parse --show-toplevel 2>$null) -join ''
+        if ($LASTEXITCODE -ne 0 -or !$snapshotRoot -or [IO.Path]::GetFullPath($snapshotRoot) -ine $snapshot) { return }
+        $snapshotCommit=(& git -C $snapshot rev-parse --verify HEAD 2>$null) -join ''
+        if ($LASTEXITCODE -ne 0 -or $snapshotCommit -cne $BuildCommit) { return }
+        $null=& git -C $snapshot symbolic-ref -q HEAD 2>$null
+        if ($LASTEXITCODE -ne 1) { return }
+        $helper=Resolve-W5FileLocal (Join-Path $actualRoot 'scripts/mobile-a5-w5-private-artifacts.ps1') $actualRoot $true
+        . $helper
         Assert-W5PrivateArtifactDirectory -Path $fixtureFolder
         $readyPath=Resolve-W5FileLocal (Join-Path $fixtureFolder 'prepare-runner.json') $actualRoot $true
         $ready=[Text.Encoding]::UTF8.GetString((Get-W5FileBytes $readyPath 8192)).TrimStart([char]0xfeff) | ConvertFrom-Json
         if ($ready.mode -cne 'prepare' -or $ready.verified -ne $true -or $ready.unexpectedNetworkBlocked -ne $false -or
             $ready.projectEnvFilesUsed -ne $false -or $ready.privateArtifactsAclVerified -ne $true -or
-            $ready.oneTimeSyntheticPhrasePending -ne $true -or $ready.commit -cnotmatch '\A[0-9a-f]{40}\z') { return }
+            $ready.oneTimeSyntheticPhrasePending -ne $true -or $ready.exitCode -ne 0 -or $ready.commit -cne $BuildCommit) { return }
 
         $fixture=[ordered]@{}
         foreach ($name in @('desktop-fixtures.json','desktop-backup.json','desktop-mobile.gnxfer','desktop-mobile-passphrase.txt')) {
@@ -218,7 +293,8 @@ function Invoke-W5FileInterop {
         $runLog=Resolve-W5FileLocal (Join-Path $resultHome 'file-interop.instrumentation.log') $actualRoot $false
         $guestReceiptPath=Resolve-W5FileLocal (Join-Path $resultHome 'file-interop-android-receipt.json') $actualRoot $false
         $hostReceiptPath=Resolve-W5FileLocal (Join-Path $resultHome 'file-interop-handoff.json') $actualRoot $false
-        foreach ($targetLeaf in @($hostOut,$runLog,$guestReceiptPath,$hostReceiptPath)) {
+        $claim=Resolve-W5FileLocal (Join-Path $fixtureFolder 'device-file-claimed.json') $fixtureFolder $false
+        foreach ($targetLeaf in @($claim,$hostOut,$runLog,$guestReceiptPath,$hostReceiptPath)) {
             if (Test-Path -LiteralPath $targetLeaf) { throw 'An interop output already exists; do not replace it' }
         }
         $stage='owned-offline-guest-not-ready'
@@ -239,6 +315,7 @@ function Invoke-W5FileInterop {
     $guestMutationStarted=$false
     $guestPhraseTouched=$false
     $systemLog=$null
+    $safeTrace=$null
     $ephemeral=[byte[]]@()
     $ephemeralAscii=''
     $hostCleanup='NOT_USED'
@@ -261,6 +338,9 @@ function Invoke-W5FileInterop {
         }).Count -or @($rules | ForEach-Object {$_.IdentityReference.Value} | Select-Object -Unique).Count -ne 2) {
             throw 'Temporary synthetic fixture ACL did not match'
         }
+        # Claim this fresh single-use input atomically before any short-lived phrase read.
+        $claimed=[ordered]@{schema=1;sourceCommit=$BuildCommit;fixtureRunId=$FileFixtureRunId;androidRunId=$nonce}
+        Write-W5FileBytes $claim ([Text.Encoding]::UTF8.GetBytes(($claimed | ConvertTo-Json -Compress)+"\n"))
         $hostUseStarted=$true
         $ephemeral=Get-W5FileBytes $fixture[$phraseName] 64
         $ephemeralAscii=[Text.Encoding]::ASCII.GetString($ephemeral)
@@ -279,21 +359,28 @@ function Invoke-W5FileInterop {
         $systemLog=Invoke-W5FileProcess @('shell','-T','am','instrument','-w','-r','-e','class',
             'com.glassnews.app.mobile.GlassNewsMobileFileInteropTest','-e','a5FileInterop','1',
             '-e','a5RunId',$nonce,'-e','a5SourceCommit',$BuildCommit,
-            '-e','a5DesktopManifestSha256',$FileInteropFixtureIndexSha256,
-            'com.glassnews.app.mobile.test/androidx.test.runner.AndroidJUnitRunner') ([byte[]]@()) 180000
+            '-e','a5DesktopManifestSha256',$FileInteropFixtureIndexSha256,'-e','a5FileFixtureRunId',$FileFixtureRunId,
+            'com.glassnews.app.mobile.test/androidx.test.runner.AndroidJUnitRunner') ([byte[]]@()) 180000 -AllowPartialInstrumentation
         Assert-W5FileOutputContainsNoPhrase $systemLog.bytes
         Assert-W5FileOutputContainsNoPhrase $systemLog.errors
-        if ($systemLog.bytes.Length) { Write-W5FileBytes $runLog $systemLog.bytes }
-        $digest=Get-W5FileInteropReceiptHash ([Text.Encoding]::UTF8.GetString($systemLog.bytes)) $nonce $systemLog.code
-        if (!$digest -or $systemLog.errors.Length) { throw 'No complete passing Android file interop event for this exact nonce' }
+        $rawFrames=[Text.Encoding]::UTF8.GetString($systemLog.bytes)
+        $safeTrace=Get-W5FileInteropSafeTrace $rawFrames $nonce $systemLog.code $systemLog.timedOut ($systemLog.errors.Length -gt 0)
+        Write-W5FileBytes $runLog ([Text.Encoding]::UTF8.GetBytes(($safeTrace | ConvertTo-Json -Depth 4)+"\n"))
+        $digest=Get-W5FileInteropReceiptHash $rawFrames $nonce $systemLog.code
+        if ($safeTrace.terminal -cne 'junit-completed' -or !$digest) { throw 'No complete passing Android file interop event for this exact nonce' }
 
+        $phase='android-post-junit-owned-readiness'
+        # Never recover an artifact without a complete same-nonce successful JUnit result.
+        # Verify the operator's same owned process and stable offline services again before reading.
+        Wait-W5StableServices 3
         $phase='android-proof-readback'
         $guestReceiptBytes=Get-W5FileProof 'interop-receipt.json' 16384
         Assert-W5FileOutputContainsNoPhrase $guestReceiptBytes
         if ((Get-W5FileHash $guestReceiptBytes) -cne $digest) { throw 'Android receipt SHA does not match its live JUnit result' }
         $guestReceipt=[Text.Encoding]::UTF8.GetString($guestReceiptBytes) | ConvertFrom-Json
         if ($guestReceipt.schema -ne 1 -or $guestReceipt.outcome -cne 'PASS' -or $guestReceipt.runId -cne $nonce -or
-            $guestReceipt.sourceCommit -cne $BuildCommit -or $guestReceipt.appId -cne $package -or $guestReceipt.androidApi -ne 37 -or
+            $guestReceipt.sourceCommit -cne $BuildCommit -or $guestReceipt.fixtureRunId -cne $FileFixtureRunId -or
+            $guestReceipt.appId -cne $package -or $guestReceipt.androidApi -ne 37 -or
             $guestReceipt.hardware -cnotin @('ranchu','goldfish') -or $guestReceipt.activeNetwork -cne 'ABSENT' -or
             $guestReceipt.driver -cne 'capacitor-sqlite' -or $guestReceipt.desktopSchemaVersion -ne 23 -or
             $guestReceipt.fixtureIndexSha256 -cne $FileInteropFixtureIndexSha256 -or
@@ -363,7 +450,7 @@ function Invoke-W5FileInterop {
 
     $state=[ordered]@{
         result=if($guestMutationStarted){'FAIL'}else{'NOT_RUN'};reason=$failure;runId=$nonce;desktopReturn='NOT_RUN'
-        hostOneShotLeaf=$hostCleanup;guestOneShotLeaf=$guestCleanup
+        hostOneShotLeaf=$hostCleanup;guestOneShotLeaf=$guestCleanup;fixtureRunId=$FileFixtureRunId;androidProgress=$safeTrace
     }
     $steps['file-interop']=$state
     if (!$success) { return }
@@ -381,7 +468,8 @@ function Invoke-W5FileInterop {
         }
         $handoff=[ordered]@{
             schema=1;result='ANDROID_PASS_DESKTOP_RETURN_NOT_RUN';androidResult='PASS';desktopReturn='NOT_RUN';androidRunId=$nonce;ownerSessionRunId=$record.runId
-            sourceCommit=$BuildCommit;desktopFixtureCommit=$ready.commit;fixtureIndexSha256=$FileInteropFixtureIndexSha256
+            sourceCommit=$BuildCommit;desktopFixtureCommit=$ready.commit;fixtureRunId=$FileFixtureRunId
+            fixtureIndexSha256=$FileInteropFixtureIndexSha256;postJunitStableOwnedOffline=$true
             appApkSha256=$apkRows[0].sha256;testApkSha256=$apkRows[1].sha256;androidApi=37
             avdName=$record.avd;serial=$serial;adbServerPort=[int]$adbPort;guestOffline=$true
             androidReceiptSha256=$digest;mobileBackupBytes=$mobileBackup.Length

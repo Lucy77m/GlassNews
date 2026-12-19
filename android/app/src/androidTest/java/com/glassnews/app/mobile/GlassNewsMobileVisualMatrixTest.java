@@ -74,6 +74,9 @@ public final class GlassNewsMobileVisualMatrixTest {
     private String runId;
     private String companion;
     private boolean operatorPng;
+    private boolean tabletPaperProbe;
+    private boolean paperProbeUsed;
+    private boolean paperProbeActive;
 
     @Test
     public void capturesActualAndroidScreensFromSettings() throws Exception {
@@ -92,6 +95,11 @@ public final class GlassNewsMobileVisualMatrixTest {
         String captureMode = arguments.getString("a5CaptureMode", "uiautomation");
         assertTrue("Unexpected screenshot capture mode", Arrays.asList("uiautomation", "operator-png").contains(captureMode));
         operatorPng = "operator-png".equals(captureMode);
+        String tabletProbeMode = arguments.getString("a5TabletPaperProbe", "0");
+        assertTrue("Unexpected tablet paper diagnostic selection", "0".equals(tabletProbeMode) || "1".equals(tabletProbeMode));
+        tabletPaperProbe = "1".equals(tabletProbeMode);
+        assertTrue("Paper input probe applies only to the original tablet matrix path",
+            !tabletPaperProbe || ("tablet".equals(shape) && "matrix".equals(mode) && !operatorPng));
         assertTrue("Operator capture only targets the approved modern emulator runtime", !operatorPng || Build.VERSION.SDK_INT >= 33);
         assertTrue("Expected an explicit emulator shape", Arrays.asList("phone", "tablet", "fold").contains(shape));
         assertTrue("Invalid visual mode", Arrays.asList("matrix", "rotate", "posture").contains(mode));
@@ -167,6 +175,7 @@ public final class GlassNewsMobileVisualMatrixTest {
                 .put("captureMethod", operatorPng ? "Emulator host console screenrecord screenshot, entire Android display"
                     : "UiAutomation.takeScreenshot, entire Android display")
                 .put("uiAutomationScreenshot", operatorPng ? "NOT_RUN" : "PASS")
+                .put("tabletPaperProbe", tabletPaperProbe ? "TRUSTED_IVORY_TARGET_CHECKED" : "NOT_RUN")
                 .put("screenshots", screenshots);
             File receipt = writeJson("receipt.json", report);
             status("A5_VISUAL_PASS:" + runId + ":" + screenshots.length() + ":" + sha256(receipt));
@@ -228,9 +237,56 @@ public final class GlassNewsMobileVisualMatrixTest {
 
     private void selectPaper(int index) throws Exception {
         String paper = PAPERS[index];
-        tapTestId("paper-theme-" + paper);
-        await("applied paper " + paper, () -> evalBoolean("document.documentElement.dataset.paper===" + quote(paper)
-            + "&&getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim().toLowerCase()===" + quote(CANVAS[index])));
+        boolean probe = tabletPaperProbe && !paperProbeUsed && "ivory-carbon".equals(paper);
+        if (probe) {
+            paperProbeUsed = true;
+            assertTrue("Could not arm the bounded tablet pointer probe", evalBoolean(GlassNewsMobileTabletPaperProbe.INSTALL));
+            paperProbeActive = true;
+        }
+        boolean accepted = false;
+        try {
+            if (probe) emitPaperProbe("before", readPaperProbe());
+            tapTestId("paper-theme-" + paper);
+            if (probe) emitPaperProbe("returned", readPaperProbe());
+            await("applied paper " + paper, () -> evalBoolean("document.documentElement.dataset.paper===" + quote(paper)
+                + "&&getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim().toLowerCase()===" + quote(CANVAS[index])));
+            if (probe) {
+                JSONObject proof = readPaperProbe();
+                assertTrue("The actual tablet event was not exactly one trusted ivory-button click",
+                    proof.getInt("trustedClicks") == 1 && proof.getInt("blocked") == 0 && proof.getInt("dropped") == 0
+                    && proof.getInt("targetCount") == 1 && proof.getBoolean("inListPane")
+                    && "true".equals(proof.getString("ariaPressed")));
+            }
+            accepted = true;
+        } finally {
+            if (probe) {
+                try {
+                    emitPaperProbe("final", readPaperProbe().put("accepted", accepted));
+                } catch (Exception | AssertionError unavailable) {
+                    emitPaperProbe("final", new JSONObject().put("accepted", false).put("measurementUnavailable", true));
+                    if (accepted) throw unavailable;
+                } finally {
+                    try {
+                        eval(GlassNewsMobileTabletPaperProbe.DISPOSE);
+                    } catch (Exception | AssertionError unsafeCallbackLifetime) {
+                        if (accepted) throw unsafeCallbackLifetime;
+                    } finally {
+                        paperProbeActive = false;
+                    }
+                }
+            }
+        }
+    }
+
+    private JSONObject readPaperProbe() throws Exception {
+        Object snapshot = eval(GlassNewsMobileTabletPaperProbe.READ);
+        assertTrue("The diagnostic snapshot was unavailable", snapshot instanceof JSONObject);
+        return (JSONObject) snapshot;
+    }
+
+    private void emitPaperProbe(String phase, JSONObject values) {
+        assertTrue("Unbounded tablet paper probe", values.toString().length() <= 4096);
+        status("A5_TABLET_PAPER_PROBE:" + runId + ":" + phase + ":" + values);
     }
 
     /** Uses the installed app's existing file-input handler and real local backup transaction. */
@@ -550,33 +606,70 @@ public final class GlassNewsMobileVisualMatrixTest {
         return "[data-testid=\"" + id + "\"]";
     }
 
-    /** Locate/scroll via read-only DOM geometry, then inject a real Android touch into the app WebView. */
+    /**
+     * The DOM scroll and the Android compositor's input map need not settle in the same callback.
+     * Require two matching observations within the existing tap deadline, then positively address
+     * the same visible DOM node against the actual foreground WebView before sending one native tap.
+     */
     private void tap(String selector) throws Exception {
-        AtomicReference<JSONObject> geometry = new AtomicReference<>();
-        await("tappable app control " + selector, () -> {
-            Object result = eval("(()=>{const e=document.querySelector(" + quote(selector) + ");"
-                + "if(!e||!e.getClientRects().length||e.disabled)return null;"
-                + "e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});const b=e.getBoundingClientRect();"
-                + "const x=b.left+b.width/2,y=b.top+b.height/2;"
-                + "if(!e.contains(document.elementFromPoint(x,y)))return null;"
-                + "return {x,y,vw:innerWidth,vh:innerHeight,dpr:devicePixelRatio};})()");
-            if (!(result instanceof JSONObject)) return false;
-            geometry.set((JSONObject) result);
-            return true;
+        AtomicReference<JSONObject> first = new AtomicReference<>();
+        AtomicReference<JSONObject> latest = new AtomicReference<>();
+        AtomicReference<ViewState> latestWindow = new AtomicReference<>();
+        await("stable tappable app control " + selector, () -> {
+            JSONObject measured = touchGeometry(selector, latest.get() == null);
+            if (measured == null) {
+                latest.set(null);
+                latestWindow.set(null);
+                return false;
+            }
+            ViewState now = physical();
+            if (!now.focused) {
+                latest.set(null);
+                latestWindow.set(null);
+                return false;
+            }
+            first.compareAndSet(null, measured);
+            JSONObject before = latest.getAndSet(measured);
+            ViewState previousWindow = latestWindow.getAndSet(now);
+            return before != null && previousWindow != null && before.toString().equals(measured.toString())
+                && sameWindow(previousWindow, now);
         });
-        JSONObject center = geometry.get();
+        JSONObject center = latest.get();
+        JSONObject confirmed = touchGeometry(selector, false);
         ViewState view = physical();
-        assertTrue("The app lost focus before touch", view.focused);
+        assertTrue("The verified DOM hit or native WebView moved before the tap", confirmed != null
+            && center.toString().equals(confirmed.toString()) && sameWindow(latestWindow.get(), view));
+        assertTrue("Unexpected WebView visual viewport offset or zoom",
+            Math.abs(center.getDouble("offsetX")) <= 0.5 && Math.abs(center.getDouble("offsetY")) <= 0.5
+                && Math.abs(center.getDouble("visualScale") - 1) <= 0.01);
         double scale = view.width / center.getDouble("vw");
         assertTrue("Unusable WebView physical-to-CSS ratio", Double.isFinite(scale) && scale >= 0.5 && scale <= 6);
         assertTrue("Unexpected WebView CSS zoom or coordinate scale", Math.abs(center.getDouble("dpr") - scale) <= 0.2);
         float localX = (float) (center.getDouble("x") * scale), localY = (float) (center.getDouble("y") * scale);
         assertTrue("Touch would be outside the active app WebView", localX >= 0 && localY >= 0 && localX < view.width && localY < view.height);
+        if (paperProbeActive) {
+            emitPaperProbe("motion", new JSONObject().put("firstCss", first.get()).put("settledCss", center)
+                .put("nativeLeft", view.x).put("nativeTop", view.y).put("nativeWidth", view.width).put("nativeHeight", view.height)
+                .put("nativeRotation", view.rotation).put("screenX", view.x + localX).put("screenY", view.y + localY));
+        }
         long down = SystemClock.uptimeMillis();
         touch(down, down, MotionEvent.ACTION_DOWN, view.x + localX, view.y + localY);
         SystemClock.sleep(50);
         touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, view.x + localX, view.y + localY);
         instrumentation.waitForIdleSync();
+    }
+
+    private JSONObject touchGeometry(String selector, boolean center) throws Exception {
+        Object result = eval("(()=>{const e=document.querySelector(" + quote(selector) + ");"
+            + "if(!e||!e.getClientRects().length||e.disabled)return null;"
+            + (center ? "e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});" : "")
+            + "const b=e.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2,visual=window.visualViewport;"
+            + "if(!e.contains(document.elementFromPoint(x,y)))return null;"
+            + "const pane=e.closest('.gn-adaptive-list,.gn-adaptive-detail');"
+            + "return {x,y,width:b.width,height:b.height,vw:innerWidth,vh:innerHeight,dpr:devicePixelRatio,"
+            + "offsetX:visual?.offsetLeft??0,offsetY:visual?.offsetTop??0,visualScale:visual?.scale??1,"
+            + "paneTop:pane?.scrollTop??null,paneLeft:pane?.scrollLeft??null,rootTop:scrollY};})()");
+        return result instanceof JSONObject ? (JSONObject) result : null;
     }
 
     private void touch(long down, long stamp, int action, float x, float y) {

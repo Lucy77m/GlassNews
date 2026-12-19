@@ -44,6 +44,12 @@ The actual installed app holds each original assertion-checked frame in the fore
 
 In this mode the PNG originals are already in the bundle; do not pull different PNGs from the guest. Also preserve `host-capture.json`, containing the verified APK/AVD match, original frame dimensions/byte counts/SHA, console OK results, sampled colors and the exact Android READY/ACK pairs. Pull the guest `receipt.json` and verify its live PASS SHA. The verifier cross-checks all three receipts, the paired protocol log and the original bytes, and reports **operator-png** separately from **uiautomation**. It always reports the `UiAutomation.takeScreenshot` method as **NOT_RUN** for this alternate transport. This is still an Android emulator display result; physical device behavior and tactile/gesture experience are not measured.
 
+## Optional one-tap tablet paper diagnosis
+
+For the original, default tablet matrix only, the owned runner may pass `-e a5TabletPaperProbe 1` to the test. The first ivory-carbon selection still needs the original exact applied theme and canvas within the unchanged 18-second wait. All normal touch steps first verify stable DOM geometry and pane scroll, intersect it with the actual focused Android WebView bounds and recheck the same live hit target without scrolling again, then send one Android DOWN/UP. No app handlers are called directly.
+
+The optional helper records only bounded numbers and known control/state codes in `A5_TABLET_PAPER_PROBE` phases `before`, `motion`, `returned` and `final`. A trusted touch/click reaching the expected paper button is allowed through the same real handler. While this one opt-in capture is attached, wrong or untrusted pointer/click targets are recorded and blocked **before** their unwanted callbacks (such as opening Feedback). That diagnostic frame fails rather than substituting a click or style change, and the listener is removed immediately. No arbitrary text, URL, account, article contents, system clipboard or user profile is observed. If the one real tap and its original assertions pass, the same isolated instrumentation continues with all untouched matrix rows, not a separate selective pass.
+
 ## Rotation and fold
 
 - Use **a5VisualMode=rotate** on the verified phone or tablet with a new run token. Test requests an actual Android display rotation, waits for changed Android and WebView geometry, checks that the same Privacy route, paper and language persist, then restores the original orientation. Three frames: before, turned, restored.

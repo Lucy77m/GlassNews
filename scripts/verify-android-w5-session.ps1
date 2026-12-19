@@ -1,11 +1,13 @@
 param(
  [Parameter(Mandatory)][ValidateSet('phone','tablet','fold')][string]$Shape,
  [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$BuildCommit,
- [ValidateSet('all','baseline','bare-screen','fold-state','inspect','startup','matrix','monkey','phone-ui','phone-notice','phone-recovery','phone-rotate','file-interop','lan-interop','public-probe')][string]$Plan='all',
+ [ValidateSet('all','baseline','bare-screen','fold-state','inspect','startup','matrix','monkey','phone-ui','phone-notice','phone-recovery','phone-rotate','file-interop','lan-interop','public-probe','hinge-continuity')][string]$Plan='all',
  [ValidateSet('swiftshader','swangle','lavapipe','host')][string]$Gpu='swiftshader',
  [ValidateSet('uiautomation','operator-png')][string]$VisualCaptureMode='uiautomation',
  [ValidatePattern('^[0-9a-f]{32}$')][string]$ReadyStartupRunId,
  [ValidatePattern('^[0-9a-f]{64}$')][string]$FileInteropFixtureIndexSha256,
+ [ValidatePattern('^[0-9a-f]{32}$')][string]$FileFixtureRunId,
+ [switch]$TabletPaperProbe,
  [ValidateSet('bbc-sport','hn-thread','bbc-technology-rss')][string]$PublicProbe
 )
 $ErrorActionPreference='Stop';$PSNativeCommandUseErrorActionPreference=$false
@@ -18,10 +20,14 @@ $special=$Plan -cin @('file-interop','lan-interop','public-probe')
 if(($special -and (!$ReadyStartupRunId -or $Shape -cne 'phone')) -or
  (!$special -and $ReadyStartupRunId) -or
  (($Plan -ceq 'file-interop') -ne [bool]$FileInteropFixtureIndexSha256) -or
+ (($Plan -ceq 'file-interop') -ne [bool]$FileFixtureRunId) -or
  (($Plan -ceq 'public-probe') -ne [bool]$PublicProbe)){
  throw 'The scoped workload requires its exact opt-in parameters and full earlier startup evidence; unrelated arguments are rejected'
 }
-if($Plan -ceq 'fold-state' -and $Shape -cne 'fold'){throw 'Hinge only on the owned official foldable profile'}
+if($TabletPaperProbe -and ($Shape -cne 'tablet' -or $Plan -cne 'matrix' -or $VisualCaptureMode -cne 'uiautomation')){
+ throw 'Trusted touch diagnostics are only for this actual tablet matrix and default Android PNGs.'
+}
+if($Plan -cin @('fold-state','hinge-continuity') -and $Shape -cne 'fold'){throw 'Hinge only on the owned official foldable profile'}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $PSScriptRoot 'android-w5-scope.ps1')
 Assert-W5MobileWorkspace $root
@@ -44,7 +50,9 @@ switch -CaseSensitive ($Plan){
  'file-interop' {$names+=@('GlassNewsMobileFileInteropTest')}
  'lan-interop' {$names+=@('GlassNewsMobileLanInteropTest')}
  'public-probe' {$names+=@('GlassNewsMobilePublicReadTest')}
+ 'hinge-continuity' {$names+=@('GlassNewsMobileHingeContinuityTest')}
 }
+if($TabletPaperProbe){$names+=@('GlassNewsMobileTabletPaperProbe')}
 foreach($n in $names){
  $entry=$proof.classes.$n;$expectedPath="android/app/src/androidTest/java/com/glassnews/app/mobile/$n.java"
  if($entry.path -cne $expectedPath -or (Get-FileHash -LiteralPath (Join-Path $build $expectedPath)).Hash -ine $entry.sha256){throw 'Test source did not match the immutable APK fixture'}
@@ -135,6 +143,7 @@ if($VisualCaptureMode -ceq 'operator-png'){. (Join-Path $PSScriptRoot 'mobile-a5
 if($Plan -ceq 'file-interop'){. (Join-Path $PSScriptRoot 'mobile-a5/w5-file-interop-workload.ps1')}
 if($Plan -ceq 'lan-interop'){. (Join-Path $PSScriptRoot 'mobile-a5/w5-lan-interop-workload.ps1')}
 if($Plan -ceq 'public-probe'){. (Join-Path $PSScriptRoot 'mobile-a5/w5-public-read-workload.ps1')}
+if($Plan -ceq 'hinge-continuity'){. (Join-Path $PSScriptRoot 'mobile-a5/w5-hinge-continuity-workload.ps1')}
 function Save-W5SystemFailure([string]$label){
  if($special -or !$owned -or $owned.HasExited -or $label -cnotmatch '^[a-z0-9-]+$'){return}
  $raw=@(& $adb -P $adbPort -s $serial emu avd name 2>$null)
@@ -273,6 +282,8 @@ try{
   Do-W5Case 'lan-interop' {Invoke-W5OwnedLanSession}
  }elseif($Plan -ceq 'public-probe'){
   Do-W5Case 'public-probe' {Invoke-W5OwnedPublicSession}
+ }elseif($Plan -ceq 'hinge-continuity'){
+  Do-W5Case 'hinge-continuity' {Invoke-W5HingeContinuity}
  }else{
  if($Plan -cin @('all','phone-ui')){
  $testSource=Get-Content -LiteralPath (Join-Path $build $proof.classes.GlassNewsMobileSmokeTest.path) -Raw
@@ -338,6 +349,8 @@ try{
   'DIAGNOSTIC_COLLECTED_NOT_PRODUCT_ACCEPTANCE'
  }elseif($Plan -ceq 'file-interop'){
   'ANDROID_PASS_DESKTOP_RETURN_NOT_RUN'
+ }elseif($Plan -ceq 'hinge-continuity' -and $steps.'hinge-continuity'.result -cne 'PASS'){
+  'ACTUAL_HINGE_UI_CONTINUITY_PASS_PNG_NOT_VERIFIED'
  }elseif($Plan -ceq 'matrix'){
   'COLLECTED_PENDING_INDEPENDENT_VISUAL_VALIDATION'
  }elseif($Plan -ceq 'monkey' -and $steps.monkey.result -ne 'PASS'){
