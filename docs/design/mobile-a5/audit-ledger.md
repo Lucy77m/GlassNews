@@ -45,7 +45,7 @@ W2 审查基线与计数不改。W3 从 6bb7145 继续：本地只动 mobile，m
 <!-- W3-RESUME-INTAKE -->
 ### 复工后按根因签收的提交
 
-截至本地 `c8e13de`，W3 已逐项提交 **36/39**（P0 4/4、P1 15/16、P2 17/19）；待独立签收：S04, N09, N17。P3 四项只登记，未改。W4、W5 设备与 W6 最终发行门禁未开始。
+截至本地 `fc81bda`，W3 已逐项提交 **37/39**（P0 4/4、P1 15/16、P2 18/19）；待独立签收：S04, N17。P3 四项只登记，未改。W4、W5 设备与 W6 最终发行门禁未开始。
 
 每个编号只计一次；follow、stale 等补测不重复计数。旧、新端分别用同一行为断言；右列包含关联回归时不等于新增用例数。W3 验收不替代 W5 真实设备/互通或 W6 最终产物。
 
@@ -57,9 +57,11 @@ W2 审查基线与计数不改。W3 从 6bb7145 继续：本地只动 mobile，m
 | N02 | `c78f22e` | 3 failed (3) → 3 passed (3) | w3-mobile-a11y-states.test.ts |
 | N03-N04 | `2e9c830` | 2 failed (2), Chrome → 2 passed (2), Chrome | mobile-a5-ui.spec.ts |
 | N06 | `ec7e4ba` | 4 failed , 1 passed (5) → 5 passed (5) | w3-refresh-evidence.test.ts |
+| N06-fixture | `4d9e7cd` | paired original receipt (safe-legacy-again.log) → 96 passed (96) | w3-refresh-evidence.test.ts |
 | N07 | `ada88df` | 1 failed (1) → 1 passed (1) | w3-briefing-retry.test.ts |
 | N08 | `061a7b2` | 2 failed , 1 passed (3) → 3 passed (3) | mobile-a5-ui.spec.ts, mobile-a3.spec.ts, mobile-a4.spec.ts, w3-e2e-honesty.test.ts |
 | N08-follow | `3ba18a1` | 1 failed , 3 passed (4) → 4 passed (4) | mobile-a3.spec.ts, w3-e2e-honesty.test.ts |
+| N09 | `2e312c4` | paired original receipt (before.log) → 3 passed (3) | w3-n09-offline-notices.test.ts |
 | N10 | `28205b8` | N10 Chrome 2 failed (2) → N10 Chrome 2/2 plus A3/A4 3/3; web typecheck passed | mobile-a5-ui.spec.ts |
 | N11 | `22360e8` | 2 failed (2) → 2 passed (2) | w3-channel-retry.test.ts |
 | N12 | `a86ee99` | 1 failed (1) → 1 passed (1) | w3-bounded-media-updates.test.ts |
