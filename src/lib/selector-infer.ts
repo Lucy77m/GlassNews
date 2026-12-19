@@ -175,6 +175,12 @@ interface ContainerChoice {
   score: number
 }
 
+export interface SelectorInferenceResult {
+  recipe: SelectorRecipe
+  items: WebWatchSelectorTestItem[]
+  totalCandidates: number
+}
+
 function chooseContainer(point: DomElementLike): ContainerChoice | null {
   let best: ContainerChoice | null = null
   let current: DomElementLike | null = point
@@ -344,7 +350,7 @@ function buildRecipeFromChoice(
   doc: DomDocumentLike,
   choice: ContainerChoice,
   baseUrl?: string,
-): SelectorRecipe | null {
+): SelectorInferenceResult | null {
   const itemSelector = selectorForContainer(choice.parent, choice.representative)
   let candidates = queryAll(doc, itemSelector)
   let selector = itemSelector
@@ -387,7 +393,7 @@ function buildRecipeFromChoice(
     matchedCount: 0,
     totalCandidates: candidates.length,
   }
-  const items = extractItemsFromDocument(doc, recipeDraft, baseUrl)
+  const items = extractItemsFromContainers(candidates, recipeDraft, baseUrl)
   if (items.length === 0) return null
   const withDate = items.filter((item) => Boolean(item.date)).length
   const withSummary = items.filter((item) => Boolean(item.summary)).length
@@ -399,11 +405,12 @@ function buildRecipeFromChoice(
     (summarySelector ? 0.1 : 0) +
     Math.min(0.1, (withDate / Math.max(1, items.length)) * 0.1) +
     (withSummary > 0 ? 0.02 : 0)
-  return {
+  const recipe: SelectorRecipe = {
     ...recipeDraft,
     confidence: Math.round(Math.min(1, Math.max(0, confidenceRaw)) * 100) / 100,
     matchedCount: items.length,
   }
+  return { recipe, items, totalCandidates: candidates.length }
 }
 
 /**
@@ -414,21 +421,28 @@ export function inferSelectorsFromDocument(
   doc: DomDocumentLike,
   options: { points?: DomElementLike[]; baseUrl?: string; clicked?: DomElementLike } = {},
 ): SelectorRecipe | null {
+  return inferSelectorsDetailedFromDocument(doc, options)?.recipe ?? null
+}
+
+export function inferSelectorsDetailedFromDocument(
+  doc: DomDocumentLike,
+  options: { points?: DomElementLike[]; baseUrl?: string; clicked?: DomElementLike } = {},
+): SelectorInferenceResult | null {
   const points = [...(options.points ?? [])]
   if (options.clicked && !points.includes(options.clicked)) points.unshift(options.clicked)
 
   if (points.length >= 2) {
     const refined = refineWithSecondPoint(doc, points[0], points[1])
     if (refined) {
-      const recipe = buildRecipeFromChoice(doc, refined, options.baseUrl)
-      if (recipe) return recipe
+      const built = buildRecipeFromChoice(doc, refined, options.baseUrl)
+      if (built) return built
     }
   }
   if (points.length >= 1) {
     const choice = chooseContainer(points[0])
     if (choice) {
-      const recipe = buildRecipeFromChoice(doc, choice, options.baseUrl)
-      if (recipe) return recipe
+      const built = buildRecipeFromChoice(doc, choice, options.baseUrl)
+      if (built) return built
     }
     // The clicked node itself may be an item container; try it directly.
     const parent = parentOf(points[0])
@@ -471,21 +485,20 @@ export function inferSelectorsFromDocument(
   for (const entry of ranked.slice(0, 5)) {
     const choice = chooseContainer(entry.bucket[0])
     if (!choice) continue
-    const recipe = buildRecipeFromChoice(doc, choice, options.baseUrl)
-    if (recipe && recipe.matchedCount >= 2) return recipe
+    const built = buildRecipeFromChoice(doc, choice, options.baseUrl)
+    if (built && built.recipe.matchedCount >= 2) return built
   }
   return null
 }
 
-export function extractItemsFromDocument(
-  doc: DomDocumentLike,
-  recipe: Pick<SelectorRecipe, 'itemSelector' | 'titleSelector' | 'linkSelector' | 'summarySelector' | 'dateSelector'>,
+function extractItemsFromContainers(
+  containers: DomElementLike[],
+  recipe: Pick<SelectorRecipe, 'titleSelector' | 'linkSelector' | 'summarySelector' | 'dateSelector'>,
   baseUrl?: string,
 ): WebWatchSelectorTestItem[] {
-  const containers = queryAll(doc, recipe.itemSelector).slice(0, MAX_ITEMS)
   const items: WebWatchSelectorTestItem[] = []
   const seen = new Set<string>()
-  for (const container of containers) {
+  for (const container of containers.slice(0, MAX_ITEMS)) {
     const linkEl = queryFirst(container, recipe.linkSelector || 'a[href]') ?? queryFirst(container, 'a[href]')
     const rawHref = linkEl ? getAttr(linkEl, 'href') : ''
     const link = resolveHttpLink(rawHref, baseUrl)
@@ -506,6 +519,26 @@ export function extractItemsFromDocument(
     items.push({ title: title.slice(0, 300), link, summary, ...(date ? { date } : {}) })
   }
   return items
+}
+
+export function extractItemsFromDocument(
+  doc: DomDocumentLike,
+  recipe: Pick<SelectorRecipe, 'itemSelector' | 'titleSelector' | 'linkSelector' | 'summarySelector' | 'dateSelector'>,
+  baseUrl?: string,
+): WebWatchSelectorTestItem[] {
+  return extractItemsFromContainers(queryAll(doc, recipe.itemSelector), recipe, baseUrl)
+}
+
+export function extractItemsWithCandidateCount(
+  doc: DomDocumentLike,
+  recipe: Pick<SelectorRecipe, 'itemSelector' | 'titleSelector' | 'linkSelector' | 'summarySelector' | 'dateSelector'>,
+  baseUrl?: string,
+): { items: WebWatchSelectorTestItem[]; totalCandidates: number } {
+  const containers = queryAll(doc, recipe.itemSelector)
+  return {
+    items: extractItemsFromContainers(containers, recipe, baseUrl),
+    totalCandidates: containers.length,
+  }
 }
 
 export function computeSelectorCoverage(items: WebWatchSelectorTestItem[], totalCandidates: number): {

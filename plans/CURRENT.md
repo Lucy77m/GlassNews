@@ -1,6 +1,25 @@
-# GlassNews 当前开发状态（桌面 R1–R25 / 移动 A1–A5 · 严格零发布）
+# GlassNews 当前开发状态（桌面 R1–R26 / 移动 A1–A5 · 严格零发布）
 
-- **W7 已获用户批准，并入前复核完成，尚未执行合并。** 用户确认保留本地 `main` 的 R25 CURRENT 澄清段落，已单独提交为 `727309f`（M1，仅改 `plans/CURRENT.md`）；`docs/assets/social-preview.miora` 保持未跟踪、原样且不纳入提交。M1 已普通合入 `mobile` 为 `1676319`（M2，零冲突，`plans/CURRENT.md` 同时保留双端状态与 R25 澄清）。在 M2 重跑完整门禁：typecheck、build、R17–R25（R22 仅既有 ENOENT 红灯）、mobile A1–A5 237/237、i18n、行数/红线/链接、mobile:sync（首屏 502,274/819,200 B，0 woff/8 woff2）、E2E 17/17、React Doctor 本地 0 错误、精确离线 Android 构建（JVM 60/60、七权限、未签名、法律材料）通过；全量 Vitest 默认并发 1435 通过/2 失败（既有 R22 素材 ENOENT + R9 默认并发偶发性能断言 447.23ms > 250ms），受控 `--maxWorkers=2` 1436 通过/1 失败/22 跳过（仅既有 R22），`verify:skill-sync` 工作树 CRLF 原始失败但精确 LF blob 复核 PASS（51/9/7），`verify-android-device.ps1` NOT_RUN（退出码 2）。详见 [W7 并入前复核](../docs/design/mobile-a5/acceptance.md)。并入 `main` 的 `--no-ff` 合并尚未执行，仍严格零发布。
+## Stage R26 当前进度（架构瘦身 · 信源体检 · 聚类精度调优）
+
+- **阶段状态**：已按审批方案开账；**Wave W0 已完成，W1–W6 未开始**。基线提交 `4cb4549`（本地 `main`，Mobile A5 W7 并入后的基线）。版本保持 `0.1.1` 开发态，SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts 不变；严格零 `git push` / `git tag` / GitHub Release；本阶段不生成 `release/r26/` 桌面安装包。`docs/assets/social-preview.miora` 保持未跟踪原样。
+- **现行入口**：[简报](../docs/design/r26/brief.md) · [交接](../docs/design/r26/spec-handoff.md) · [实施计划](../docs/design/r26/implementation-plan.md) · [验收账本](../docs/design/r26/acceptance.md) · [核心合拢与瘦身 ADR](../docs/adr/r26-core-unification-and-slimming.md) · [信源体检与聚类调优 ADR](../docs/adr/r26-source-health-and-clustering-tuning.md)
+- **W0 交付与实测**（2026-12-19）：账本立项（CURRENT / AGENTS / SPEC 与 R26 六份文档）；修复 3 项门禁毛刺（`generate-skill-docs.mjs --check` 的 CRLF 归一、`r22-sources-and-directory.test.ts` 受保护素材 `existsSync` 守卫、`inferWebWatchSelectors` 去除重复全文档 DOM 查询且结果哈希一致、元素查询 604 → 364）；基线快照 `artifacts/r26/w0-baseline.json` 与 `release/r16..r25` 顶层哈希清单；`pnpm typecheck`、`pnpm verify:skill-sync`、`pnpm verify:r22`、`node scripts/check-redline-coverage.mjs`、`node scripts/check-markdown-links.mjs` 全部 PASS；`pnpm test` 默认并发 3 次均为既有 R9/R20 计时断言在并发压力下偶发超标（原断言未改，与 R25 记录同类），受控 `pnpm test --maxWorkers=2` 退出 0（221 文件 / 1437 用例通过 / 22 跳过）。详见[验收账本](../docs/design/r26/acceptance.md)。
+
+| 波次 | 交付 | 状态 |
+| --- | --- | --- |
+| W0 | 账本立项、基线快照与 3 项门禁毛刺 | 已完成（本地提交） |
+| W1 | 聚类内核合拢 `src/core/clustering/` + 实锤 Bug/孤岛清理 | 未开始 |
+| W2 | 桌面十大巨文件拆瘦 + Schema/IPC 域归并 + React Doctor ≤ 40 | 未开始 |
+| W3 | 多维信源/评论探针 + 解析器修复 + 1:1 源表维护重锁 | 未开始 |
+| W4 | 运行时信源健康闭环与设置页轻量增强 | 未开始 |
+| W5 | 聚类三轨调优 + Embedding 真接线 + R26 端到端基准 | 未开始 |
+| W6 | 全量双端硬门禁、串行实窗、离线 Android 回归与收口 | 未开始 |
+
+## Mobile A1–A5（已并入本地 main）
+
+- **Mobile A5 W7 已并入本地 `main`（`4cb4549`，2026-12-19）。** 合并提交 `4cb4549` 将 `mobile` 的 W7 复核提交 `51a7213` 并入 `main` 的 `727309f`；未 push、未打 tag、未建 Release，`docs/assets/social-preview.miora` 保持未跟踪原样且未纳入提交。并入前复核门禁与 NOT_RUN 见 [A5 验收](../docs/design/mobile-a5/acceptance.md)。
+- **W7 并入前复核（历史，随后已并入 `main`）。** 用户确认保留本地 `main` 的 R25 CURRENT 澄清段落，已单独提交为 `727309f`（M1，仅改 `plans/CURRENT.md`）；`docs/assets/social-preview.miora` 保持未跟踪、原样且不纳入提交。M1 已普通合入 `mobile` 为 `1676319`（M2，零冲突，`plans/CURRENT.md` 同时保留双端状态与 R25 澄清）。在 M2 重跑完整门禁：typecheck、build、R17–R25（R22 仅既有 ENOENT 红灯）、mobile A1–A5 237/237、i18n、行数/红线/链接、mobile:sync（首屏 502,274/819,200 B，0 woff/8 woff2）、E2E 17/17、React Doctor 本地 0 错误、精确离线 Android 构建（JVM 60/60、七权限、未签名、法律材料）通过；全量 Vitest 默认并发 1435 通过/2 失败（既有 R22 素材 ENOENT + R9 默认并发偶发性能断言 447.23ms > 250ms），受控 `--maxWorkers=2` 1436 通过/1 失败/22 跳过（仅既有 R22），`verify:skill-sync` 工作树 CRLF 原始失败但精确 LF blob 复核 PASS（51/9/7），`verify-android-device.ps1` NOT_RUN（退出码 2）。详见 [W7 并入前复核](../docs/design/mobile-a5/acceptance.md)。该时点并入 `main` 的 `--no-ff` 合并尚未执行，随后已由 `4cb4549` 完成并入，仍严格零发布。
 - **W6 已完成（历史）。** 仅在 `mobile` 完成双端门禁复测、未签名 Debug/Release/androidTest 构建交接与双端规范收口；未合并 `mobile` 到 `main`，未 push/tag/Release，未动桌面工作树既有改动。规范见 [SPEC](SPEC.md)，逐项实测、两处既有红灯与环境边界及 NOT_RUN 见 [W6 验收](../docs/design/mobile-a5/acceptance.md)，未签名产物 SHA-256、签名指南与发版前置见 [发布交接](../docs/design/mobile-a5/release-handoff.md)。代码与产物基线 `7ac4f9b`：typecheck、桌面不退化门禁、mobile A1–A5（237/237）、构建、四语、行数与红线、mobile:sync（首屏 502,274/819,200 B）、E2E 17/17、React Doctor 本地 0 错误、精确离线 Android 构建与七权限/未签名/法律材料双核验均通过；Android JVM 60/60，`verify-android-device.ps1` 为 NOT_RUN（退出码 2）。全量 Vitest 与 `verify:r22` 仍有 W0/W1 既有 R22 受保护未跟踪素材 ENOENT 红灯（非合并引入、未改断言），`verify:skill-sync` 工作树受 CRLF 影响但精确 LF Git blob 复核 PASS（51/9/7）。W5 保留的公网 0/3、旋转、LAN 配对、外屏重排与真机项目仍为 NOT_RUN；七权限基线见 [SPEC](SPEC.md)。
 
 ## A5 历史进度

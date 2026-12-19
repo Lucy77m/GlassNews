@@ -116,7 +116,7 @@ lines.push('')
 
 const output = lines.join('\n')
 if (checkOnly) {
-  const current = existsSync(outPath) ? readFileSync(outPath, 'utf8') : ''
+  const current = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : ''
   if (current !== output) {
     console.error('skills/glassnews-assistant/references/tools-and-cli.md 与 electron/mcp/tools-registry.ts 不同步，请运行 node --experimental-strip-types scripts/generate-skill-docs.mjs 重新生成。')
     process.exit(1)

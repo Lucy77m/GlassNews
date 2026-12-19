@@ -13,11 +13,11 @@ import { parseHtmlDocument } from './dom-parser'
 import {
   buildElementPath,
   computeSelectorCoverage,
-  countCandidateElements,
-  extractItemsFromDocument,
+  extractItemsWithCandidateCount,
   isSafeSelector,
   type DomDocumentLike,
   type DomElementLike,
+  type SelectorInferenceResult,
 } from '../lib/selector-infer'
 
 export interface AnyElement extends DomElementLike {
@@ -255,6 +255,7 @@ export function buildSelectorResult(
     summarySelector?: string
     dateSelector?: string
   },
+  precomputed?: Pick<SelectorInferenceResult, 'items' | 'totalCandidates'>,
 ): WebWatchSelectorTestResult {
   const recipeCheck = validateSelectorFields(selectors)
   if (recipeCheck) {
@@ -273,8 +274,7 @@ export function buildSelectorResult(
       error: recipeCheck,
     }
   }
-  const totalCandidates = countCandidateElements(doc, selectors.itemSelector)
-  const items = extractItemsFromDocument(
+  const extracted = precomputed ?? extractItemsWithCandidateCount(
     doc,
     {
       itemSelector: selectors.itemSelector,
@@ -285,6 +285,8 @@ export function buildSelectorResult(
     },
     baseUrl,
   )
+  const items = extracted.items
+  const totalCandidates = extracted.totalCandidates
   const coverage = computeSelectorCoverage(items, totalCandidates)
   const warnings: string[] = []
   if (items.length === 0) warnings.push('未匹配到任何条目，请重新点选条目容器或检查选择器')

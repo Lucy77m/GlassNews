@@ -18,6 +18,7 @@ import {
   computeSelectorCoverage,
   countCandidateElements,
   extractItemsFromDocument,
+  inferSelectorsDetailedFromDocument,
   inferSelectorsFromDocument,
   isSafeSelector,
   type DomDocumentLike,
@@ -176,10 +177,13 @@ export async function inferWebWatchSelectors(
       if (el) points.push(el)
     }
     if (points.length === 0) return { ...emptyBase, error: '点选的节点未找到，请刷新预览后重试' }
-    const recipe = inferSelectorsFromDocument(document, { points: points as DomElementLike[], baseUrl: fetched.finalUrl })
-    if (!recipe) return { ...emptyBase, error: '无法从所选节点推导出重复条目，请尝试再点选一个同类条目' }
-    const result = buildSelectorResult(document, fetched.finalUrl, recipe)
-    return { ...result, recipe }
+    const inferred = inferSelectorsDetailedFromDocument(document, { points: points as DomElementLike[], baseUrl: fetched.finalUrl })
+    if (!inferred) return { ...emptyBase, error: '无法从所选节点推导出重复条目，请尝试再点选一个同类条目' }
+    const result = buildSelectorResult(document, fetched.finalUrl, inferred.recipe, {
+      items: inferred.items,
+      totalCandidates: inferred.totalCandidates,
+    })
+    return { ...result, recipe: inferred.recipe }
   } catch (error) {
     return { ...emptyBase, error: error instanceof Error ? error.message : String(error) }
   }
