@@ -1,0 +1,291 @@
+# Dot-source only inside the verified W5 Android owner's session. This file never enables
+# networking. The owner may enable the synthetic guest only after explicitly granting ONE
+# selected sample, and must return it offline before sealed binary evidence is collected.
+if($null -eq (Get-Variable -Name A5PublicOwnedClients -Scope Script -ErrorAction SilentlyContinue)){
+ $script:A5PublicOwnedClients=[Collections.Generic.Dictionary[string,Diagnostics.Process]]::new()
+}
+
+function Get-A5PublicDigest([byte[]]$Bytes) {
+ $h=[Security.Cryptography.SHA256]::Create()
+ try { return [BitConverter]::ToString($h.ComputeHash($Bytes)).Replace('-','').ToLowerInvariant() }
+ finally { $h.Dispose() }
+}
+
+function Test-A5PublicWholeNumber($Value) {
+ return ($Value -is [int] -or $Value -is [long])
+}
+
+function Assert-A5PublicLease($Session) {
+ if($Session.Probe -cnotin @('bbc-sport','hn-thread','bbc-technology-rss') -or
+    $Session.Nonce -cnotmatch '\A[a-f0-9]{32}\z' -or $Session.Commit -cnotmatch '\A[a-f0-9]{40}\z' -or
+    $Session.AppSha -cnotmatch '\A[a-f0-9]{64}\z' -or $Session.TestSha -cnotmatch '\A[a-f0-9]{64}\z' -or
+    $Session.Serial -cnotmatch '\Aemulator-([0-9]{4,5})\z') { throw 'Invalid fixed public-read scope' }
+ $console=[int]$Session.Serial.Substring(9)
+ if($Session.Port -lt 1024 -or $Session.Port -gt 65535 -or
+    $Session.Port -in @(5037,$console,($console+1)) -or $Session.Serial -cne $serial -or
+    $Session.Port -ne [int]$adbPort -or $Session.OwnerPid -le 0 -or
+    $Session.OwnerPid -ne [int]$record.ownedLauncherPid -or $Session.Commit -cne $BuildCommit -or
+    $Session.AppSha -ine $apkRows[0].sha256 -or $Session.TestSha -ine $apkRows[1].sha256 -or
+    $Session.Run -cne $run -or $Shape -cne 'phone' -or $record.api -cne '37' -or
+    $record.freshGuestNoGlassNews -ne $true -or $record.installed -ne $true -or
+    $package -cne 'com.glassnews.app.mobile' -or $testPackage -cne ($package+'.test') -or
+    ($Session.GuestPath -and $Session.GuestPath -cne ('files/a5-public/{0}/{1}' -f $Session.Nonce,$Session.Probe)) -or
+    ($Session.Evidence -and $Session.Evidence -cne (Join-Path $Session.Run ('public-{0}-{1}' -f $Session.Probe,$Session.Nonce))) -or
+    !(Test-W5Owned)) {
+  throw 'The verified private Android fixture no longer owns this public-read lease'
+ }
+}
+
+function Assert-A5PublicBuild($Session) {
+ $w5=Join-Path $root 'artifacts/mobile-a5/w5'
+ $expectedRun=Join-Path $w5 ('device-phone-'+$runId)
+ if($runId -cnotmatch '\A[a-f0-9]{32}\z' -or [IO.Path]::GetFullPath($run) -ine $expectedRun -or
+    $build -ine (Join-Path $w5 ('native-debug-'+$Session.Commit.Substring(0,8)))) {
+  throw 'Public-read paths are not from the selected immutable mobile build and phone run'
+ }
+ foreach($item in @($root,(Join-Path $root 'artifacts'),(Join-Path $root 'artifacts/mobile-a5'),$w5,$run,$build)){
+  if((Get-Item -LiteralPath $item -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+   throw 'Linked build/evidence roots are excluded'
+  }
+ }
+ if($proof.base -cne $Session.Commit -or $proof.clean -ne $true -or $proof.GradleOffline -ne $true -or
+    $proof.releaseSigningAccessed -ne $false -or @($apkRows).Count -ne 2){throw 'Missing exact debug build proof'}
+ $class='android/app/src/androidTest/java/com/glassnews/app/mobile/GlassNewsMobilePublicReadTest.java'
+ $asset='android/app/src/androidTest/assets/a5-public-read-gate.js'
+ if($proof.classes.GlassNewsMobilePublicReadTest.path -cne $class -or
+    (Get-FileHash -LiteralPath (Join-Path $build $class)).Hash -ine $proof.classes.GlassNewsMobilePublicReadTest.sha256) {
+  throw 'Debug test proof does not bind the public-read class'
+ }
+ $relative=@('android/app/build/outputs/apk/debug/app-debug.apk','android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')
+ for($i=0;$i -lt 2;$i++){
+  if($apkRows[$i].path -cne $relative[$i] -or
+     (Get-FileHash -LiteralPath (Join-Path $build $relative[$i])).Hash -ine @($Session.AppSha,$Session.TestSha)[$i]){
+   throw 'Debug APK bytes no longer match the owner proof'
+  }
+ }
+ # Check the test asset in the actual instrumentation APK, not merely on disk.
+ $expected=(Get-FileHash -LiteralPath (Join-Path $build $asset)).Hash
+ $archive=[IO.Compression.ZipFile]::OpenRead((Join-Path $build $relative[1]))
+ try{
+  $entries=@($archive.Entries | Where-Object FullName -CEQ 'assets/a5-public-read-gate.js')
+  if($entries.Count -ne 1 -or $entries[0].Length -lt 1 -or $entries[0].Length -gt 16384){throw 'Missing scoped test-only asset'}
+  $zipStream=$entries[0].Open();$scratch=[IO.MemoryStream]::new()
+  try { $zipStream.CopyTo($scratch); if((Get-A5PublicDigest ($scratch.ToArray())) -ine $expected) {throw 'Packaged read-gate asset differs'} }
+  finally { $zipStream.Dispose();$scratch.Dispose() }
+ } finally { $archive.Dispose() }
+}
+
+function Start-A5PublicReadTransport($Session) {
+ if($script:A5PublicOwnedClients.ContainsKey($Session.Nonce)){throw 'Public-read client for nonce already exists'}
+ $info=[Diagnostics.ProcessStartInfo]::new($adb)
+ $info.UseShellExecute=$false;$info.CreateNoWindow=$true
+ $info.RedirectStandardOutput=$true;$info.RedirectStandardError=$true
+ $argv=@('-P',[string]$Session.Port,'-s',$Session.Serial,'shell','am','instrument','-w','-r',
+    '-e','a5Fixture','owned-avd','-e','a5RunId',$Session.Nonce,'-e','a5PublicCommit',$Session.Commit,
+    '-e','a5PublicApkSha256',$Session.AppSha,'-e','a5PublicGrant','one-scoped-public-get','-e','a5PublicProbe',$Session.Probe,
+    '-e','class',($package+'.GlassNewsMobilePublicReadTest#readsOnlyOneExplicitlyAuthorizedPublicItem'),
+    ($testPackage+'/androidx.test.runner.AndroidJUnitRunner'))
+ foreach($arg in $argv){$info.ArgumentList.Add($arg)}
+ $Session.Process=[Diagnostics.Process]::Start($info)
+ if(!$Session.Process) {throw 'Scoped instrumentation client could not start'}
+ $script:A5PublicOwnedClients.Add($Session.Nonce,$Session.Process)
+ # Drain stderr without keeping it. Do not store adb/instrumentation dumps or app stdout.
+ $Session.Drain=$Session.Process.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
+ $Session.Line=$Session.Process.StandardOutput.ReadLineAsync()
+}
+
+function Wait-A5PublicStatus($Session,[int]$Seconds) {
+ $prefix='INSTRUMENTATION_STATUS: a5PublicRead='
+ $timer=[Diagnostics.Stopwatch]::StartNew()
+ while($timer.Elapsed.TotalSeconds -lt $Seconds){
+  if(!$Session.Line.Wait(125)){continue}
+  $line=$Session.Line.GetAwaiter().GetResult()
+  if($null -eq $line){return $null}
+  $Session.Line=$Session.Process.StandardOutput.ReadLineAsync()
+  if($line.StartsWith($prefix,[StringComparison]::Ordinal)){
+   $mark=$line.Substring($prefix.Length)
+   if($mark -cnotmatch '\AA5_PUBLIC_(?:READY|RESULT|NOT_RUN|INCOMPLETE):[a-zA-Z0-9_:-]{1,185}\z'){throw 'Unexpected public-read status syntax'}
+   return $mark
+  }
+ }
+ return $null
+}
+
+function Get-A5PublicReadReceipt($Session,[string]$Leaf,[string]$Digest) {
+ if($Leaf -cnotin @('prepared.json','receipt.json','failure.json') -or $Digest -cnotmatch '\A[a-f0-9]{64}\z'){throw 'Invalid app-private receipt slot'}
+ $local=Join-Path $Session.Evidence $Leaf
+ [void](Get-W5AdbRaw @('run-as',$package,'cat',($Session.GuestPath+'/'+$Leaf)) $local)
+ $size=(Get-Item -LiteralPath $local).Length
+ if($size -lt 1 -or $size -gt 8192){throw 'Public-read receipt length is outside the fixed schema'}
+ $bytes=[IO.File]::ReadAllBytes($local)
+ if((Get-A5PublicDigest $bytes) -cne $Digest){throw 'Public-read receipt bytes do not match instrumentation marker'}
+ try{$data=ConvertFrom-Json -AsHashtable -InputObject ([Text.UTF8Encoding]::new($false,$true).GetString($bytes)) -Depth 4 -ErrorAction Stop}
+ catch{throw 'Public-read receipt is not valid typed JSON'}
+ if($data -isnot [Collections.IDictionary] -or !(Test-A5PublicWholeNumber $data.schema) -or $data.schema -ne 1 -or $data.testNonce -cne $Session.Nonce -or
+    $data.probe -cne $Session.Probe -or $data.commit -cne $Session.Commit -or $data.apkSHA256 -cne $Session.AppSha -or
+    !(Test-A5PublicWholeNumber $data.androidApi) -or $data.androidApi -ne 37 -or $data.device -cne 'isolated x86_64 AVD fixture'){throw 'Public-read receipt does not match this Android, source, APK, or sample'}
+ return $data
+}
+
+function Start-A5PublicReadPreparation {
+ [CmdletBinding()]
+ param(
+  [Parameter(Mandatory)][string]$Probe,
+  [Parameter(Mandatory)][string]$Nonce
+ )
+ $s=[pscustomobject]@{Probe=$Probe;Nonce=$Nonce;Commit=$BuildCommit;AppSha=([string]$apkRows[0].sha256).ToLowerInvariant();
+  TestSha=([string]$apkRows[1].sha256).ToLowerInvariant();Run=$run;OwnerPid=[int]$record.ownedLauncherPid;
+  Serial=$serial;Port=[int]$adbPort;GuestPath=$null;Evidence=$null;Process=$null;Line=$null;Drain=$null;
+  Phase='PREPARING';ReadiedAt=$null;Prepared=$null;Observed=$null}
+ Assert-A5PublicLease $s
+ Confirm-W5LiveOffline
+ Assert-A5PublicBuild $s
+ $s.GuestPath="files/a5-public/$Nonce/$Probe"
+ $s.Evidence=Join-Path $s.Run ("public-$Probe-$Nonce")
+ if(Test-Path -LiteralPath $s.Evidence){throw 'Never reuse a public sample nonce'}
+ [void](New-Item -Path $s.Evidence -ItemType Directory -ErrorAction Stop)
+ try{
+  Start-A5PublicReadTransport $s
+  $status=Wait-A5PublicStatus $s 150
+  $parts=([string]$status).Split(':')
+  if($parts.Length -ne 4 -or $parts[0] -cne 'A5_PUBLIC_READY' -or
+     $parts[1] -cne $Nonce -or $parts[2] -cne $Probe -or $parts[3] -cnotmatch '\A[a-f0-9]{64}\z'){
+   $reason='no_verified_offline_ready'
+   if($parts.Length -eq 4 -and $parts[0] -ceq 'A5_PUBLIC_INCOMPLETE' -and
+      $parts[1] -ceq $Nonce -and $parts[2] -ceq $Probe -and $parts[3] -cmatch '\A[a-f0-9]{64}\z'){
+    Assert-A5PublicLease $s
+    Confirm-W5LiveOffline
+    $j=Get-A5PublicReadReceipt $s 'failure.json' $parts[3]
+    if($j.result -ceq 'NOT_RUN' -and $j.actuallyClicked -is [bool] -and !$j.actuallyClicked -and
+       $j.httpStatus -ceq 'UNKNOWN' -and $j.reason -cmatch '\A[a-z0-9_]{3,80}\z'){$reason=$j.reason}
+   }
+   Stop-A5PublicReadPreparation -Session $s
+   $s.Phase='NOT_RUN'
+   $s.Prepared=[ordered]@{outcome='NOT_RUN';probe=$Probe;httpStatus='UNKNOWN';reason=$reason}
+   return $s
+  }
+  $s.ReadiedAt=[Diagnostics.Stopwatch]::StartNew()
+  Assert-A5PublicLease $s
+  Confirm-W5LiveOffline
+  $j=Get-A5PublicReadReceipt $s 'prepared.json' $parts[3]
+  if($j.result -cne 'PREPARED_NOT_RUN' -or $j.wifiLaunchRefreshOff -isnot [bool] -or !$j.wifiLaunchRefreshOff -or
+     $j.backgroundJobsAbsent -isnot [bool] -or !$j.backgroundJobsAbsent -or
+     $j.browserNetworkLoadsBlocked -isnot [bool] -or !$j.browserNetworkLoadsBlocked -or
+     $j.actuallyClicked -isnot [bool] -or $j.actuallyClicked -or !(Test-A5PublicWholeNumber $j.nativeGetCount) -or
+     $j.nativeGetCount -ne 0 -or !(Test-A5PublicWholeNumber $j.visibleBaselineCount) -or $j.visibleBaselineCount -ne 0 -or $j.httpStatus -cne 'UNKNOWN'){
+   throw 'The offline receipt did not prove all of the no-traffic preconditions'
+  }
+  $s.Prepared=[ordered]@{outcome='PREPARED_NOT_RUN';probe=$Probe;nonce=$Nonce;readySha256=$parts[3];httpStatus='UNKNOWN'}
+  $s.Phase='READY'
+  return $s
+ }catch{Stop-A5PublicReadPreparation -Session $s;throw}
+}
+
+function Grant-A5PublicReadOnce {
+ [CmdletBinding()]
+ param([Parameter(Mandatory)]$Session,[Parameter(Mandatory)][string]$ProbeGrant)
+ Assert-A5PublicLease $Session
+ if($Session.Phase -cne 'READY' -or !$Session.ReadiedAt -or $Session.ReadiedAt.Elapsed.TotalSeconds -gt 80 -or
+    ($Session.Process -and $Session.Process.HasExited) -or
+    $Session.Prepared.readySha256 -cnotmatch '\A[a-f0-9]{64}\z' -or
+    $ProbeGrant -cne ('A5-ONE-PUBLIC-GET:{0}:{1}:{2}' -f $Session.Probe,$Session.Nonce,$Session.Prepared.readySha256)){
+  throw 'An unexpired READY and the explicit matching single-sample grant are required'
+ }
+ Confirm-W5LiveOffline
+ $prepared=Join-Path $Session.Evidence 'prepared.json'
+ if((Get-FileHash -LiteralPath $prepared -ErrorAction Stop).Hash -ine $Session.Prepared.readySha256){throw 'Retained offline evidence changed'}
+ # Reserve before writing. An ambiguous write consumes the sample for that day; no automatic retry.
+ $reserve=Join-Path (Split-Path -Parent $Session.Run) 'public-read-admissions'
+ [void][IO.Directory]::CreateDirectory($reserve)
+ if((Get-Item -LiteralPath $reserve).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked admission storage is excluded'}
+ $day=[DateTime]::UtcNow.AddHours(8).ToString('yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)
+ $file=Join-Path $reserve ($day+'-'+$Session.Probe+'.json')
+ $fs=[IO.File]::Open($file,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+ try{
+  $bytes=[Text.Encoding]::UTF8.GetBytes((@{dayBeijing=$day;probe=$Session.Probe;nonce=$Session.Nonce;commit=$Session.Commit;
+    apkSHA256=$Session.AppSha;readySha256=$Session.Prepared.readySha256}|ConvertTo-Json -Compress))
+  $fs.Write($bytes,0,$bytes.Length);$fs.Flush($true)
+ } finally {$fs.Dispose()}
+ $Session.Phase='GRANT_UNCERTAIN'
+ $dest=$Session.GuestPath+'/allow-online.txt'
+ $tmp=$Session.GuestPath+'/allow-online.pending'
+ $payload='ALLOW:{0}:{1}' -f $Session.Nonce,$Session.Probe
+ # Paths/marker are fixed ASCII after validation. A same-directory hard link is an
+ # atomic create-only publish after EOF; it cannot replace an existing marker.
+ if($Session.GuestPath -cne ('files/a5-public/{0}/{1}' -f $Session.Nonce,$Session.Probe)){throw 'Unexpected private marker path'}
+ $cmd="run-as com.glassnews.app.mobile sh -c 'umask 077; set -C; echo $payload > $tmp && ln $tmp $dest'"
+ [void](Invoke-W5Adb @('shell',$cmd) ('public-marker-'+$Session.Nonce+'.log'))
+ $Session.Phase='GRANTED'
+}
+
+function Wait-A5PublicReadObservation {
+ [CmdletBinding()]
+ param([Parameter(Mandatory)]$Session)
+ Assert-A5PublicLease $Session
+ if($Session.Phase -cne 'GRANTED'){throw 'No instrument observation is allowed before the one-sample grant'}
+ $Session.Phase='OBSERVATION_PENDING'
+ $marker=Wait-A5PublicStatus $Session 125
+ $parts=([string]$marker).Split(':')
+ if($parts.Length -in 4,5 -and $parts[1] -ceq $Session.Nonce -and $parts[2] -ceq $Session.Probe -and
+    $parts[-1] -cmatch '\A[a-f0-9]{64}\z' -and
+    (($parts.Length -eq 5 -and $parts[0] -ceq 'A5_PUBLIC_RESULT') -or
+     ($parts.Length -eq 4 -and $parts[0] -ceq 'A5_PUBLIC_INCOMPLETE'))){
+  $Session.Observed=[ordered]@{marker=$parts[0];sha256=$parts[-1];outcome=if($parts.Length -eq 5){$parts[3]}else{'NOT_RUN_OR_INCOMPLETE'}}
+ }
+ $Session.Phase='COLLECTABLE_OFFLINE_ONLY'
+ return @{probe=$Session.Probe;receiptMarkerSeen=($null -ne $Session.Observed);rawReceiptCollected=$false}
+}
+
+function Receive-A5PublicReadEvidence {
+ [CmdletBinding()]
+ param([Parameter(Mandatory)]$Session)
+ Assert-A5PublicLease $Session
+ if($Session.Phase -cne 'COLLECTABLE_OFFLINE_ONLY'){throw 'Complete the scoped observation before offline collection'}
+ Confirm-W5LiveOffline
+ $Session.Phase='COLLECTED'
+ $obs=$Session.Observed
+ $out=[ordered]@{probe=$Session.Probe;nonce=$Session.Nonce;commit=$Session.Commit;apkSHA256=$Session.AppSha;
+  testAPKVersionSHA256=$Session.TestSha;httpStatus='UNKNOWN';uiResultCount=$null;nativeGetCount=$null;
+  scope='Single fixed candidate public GET: no redirect/fallback credit';outcome='NO_VERIFIED_RECEIPT'}
+ if(!$obs){return $out}
+ $out['receiptSha256']=$obs.sha256
+ if($obs.marker -ceq 'A5_PUBLIC_INCOMPLETE'){
+  $j=Get-A5PublicReadReceipt $Session 'failure.json' $obs.sha256
+  if($j.result -cnotin @('NOT_RUN','OBSERVATION_INCOMPLETE') -or $j.httpStatus -cne 'UNKNOWN'){throw 'Invalid incomplete-read schema'}
+  $out.outcome=$j.result
+  return $out
+ }
+ $j=Get-A5PublicReadReceipt $Session 'receipt.json' $obs.sha256
+ if($j.result -cne $obs.outcome -or $j.result -cnotin @('NO_NATIVE_REQUEST_OBSERVED','CACHE_ONLY',
+    'REDIRECT_NOT_FOLLOWED_BY_SCOPE','RATE_LIMITED','ACCESS_RESTRICTED','HTTP_ERROR','TIMEOUT',
+    'ADDITIONAL_REQUEST_NOT_FOLLOWED_BY_SCOPE','OBSERVATION_DEADLINE','SUCCESS_WITH_ITEMS','EMPTY_OR_ERROR_UNKNOWN') -or
+    !(Test-A5PublicWholeNumber $j.nativeGetCount) -or $j.nativeGetCount -notin @(0,1) -or
+    !(Test-A5PublicWholeNumber $j.visibleBaselineCount) -or $j.visibleBaselineCount -ne 0 -or
+    !(Test-A5PublicWholeNumber $j.visibleResultCount) -or $j.visibleResultCount -lt 0 -or
+    !(Test-A5PublicWholeNumber $j.nonApprovedAppBridgeRequestsBlocked) -or $j.nonApprovedAppBridgeRequestsBlocked -lt 0 -or
+    $j.actuallyClicked -isnot [bool] -or !$j.actuallyClicked -or
+    $j.uiSettled -isnot [bool] -or $j.nativeReplyCompleted -isnot [bool] -or
+    ($j.httpStatus -cne 'UNKNOWN' -and (!(Test-A5PublicWholeNumber $j.httpStatus) -or $j.httpStatus -lt 100 -or $j.httpStatus -gt 599))) {
+  throw 'Invalid public-read result schema'
+ }
+ if($j.result -ceq 'SUCCESS_WITH_ITEMS' -and ($j.nativeGetCount -ne 1 -or $j.httpStatus -eq 'UNKNOWN' -or
+    $j.httpStatus -lt 200 -or $j.httpStatus -ge 300 -or !$j.nativeReplyCompleted -or !$j.uiSettled -or
+    $j.visibleResultCount -lt 1 -or $j.nonApprovedAppBridgeRequestsBlocked -ne 0)){throw 'UI and observed HTTP do not prove a fresh success'}
+ $out.outcome=$j.result
+ $out.httpStatus=$j.httpStatus
+ $out.uiResultCount=$j.visibleResultCount
+ $out.nativeGetCount=$j.nativeGetCount
+ return $out
+}
+
+function Stop-A5PublicReadPreparation {
+ [CmdletBinding()]
+ param([Parameter(Mandatory)]$Session)
+ # Only the Process instance launched for this lease, not guest services or adb server.
+ if($Session.Process -and $script:A5PublicOwnedClients.ContainsKey($Session.Nonce) -and
+    [object]::ReferenceEquals($script:A5PublicOwnedClients[$Session.Nonce],$Session.Process)){
+  try{if(!$Session.Process.HasExited){$Session.Process.Kill();[void]$Session.Process.WaitForExit(3000)}}
+  finally{$Session.Process.Dispose();$Session.Process=$null;[void]$script:A5PublicOwnedClients.Remove($Session.Nonce)}
+ }
+ $Session.Phase='CLOSED'
+}

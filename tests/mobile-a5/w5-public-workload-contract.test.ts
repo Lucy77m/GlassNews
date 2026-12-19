@@ -1,0 +1,167 @@
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const source = fileURLToPath(new URL('../../scripts/mobile-a5/w5-public-read-workload.ps1', import.meta.url))
+const pwsh = process.platform === 'win32' ? 'pwsh.exe' : 'pwsh'
+const installed = spawnSync(pwsh, ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'], { timeout: 5_000 })
+const psTest = process.platform !== 'win32' && installed.error && 'code' in installed.error &&
+  installed.error.code === 'ENOENT' ? it.skip : it
+const literal = (value: string) => "'" + value.replaceAll("'", "''") + "'"
+
+// All transport, owner and offline checks are replaced with synthetic controls before invocation.
+// The actual function on a live session is never called by this test file.
+function synthesize(body: string) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'gn-a5-public-mock-')))
+  try {
+    const command = [
+      "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'",
+      `. ${literal(source)}`,
+      `$base=${literal(dir)}`,
+      String.raw`
+$run=Join-Path $base 'synthetic-owner'
+[void][IO.Directory]::CreateDirectory($run)
+$Shape='phone';$record=@{ownedLauncherPid=7123;api='37';freshGuestNoGlassNews=$true;installed=$true}
+$serial='emulator-5574';$adbPort=27607;$BuildCommit='a'*40
+$package='com.glassnews.app.mobile';$testPackage=$package+'.test'
+$apkRows=@(@{sha256='b'*64},@{sha256='c'*64})
+$script:owned=$true;$script:offline=$true;$script:markerWrites=0;$script:starts=0
+$script:fixtureBody=@{};$script:breakDigest=$false;$script:noReady=$false;$script:absentResult=$false
+$script:wantOutcome='SUCCESS_WITH_ITEMS';$script:wantHttp=200;$script:wantItems=2
+function Test-W5Owned { return $script:owned }
+function Confirm-W5LiveOffline { if(!$script:offline){throw 'fixture requires offline'} }
+function Assert-A5PublicBuild($Session) { if($Session.AppSha -cne ('b'*64)){throw 'mock build mismatch'} }
+function Start-A5PublicReadTransport($Session) { $script:starts++ }
+function Wait-A5PublicStatus($Session,[int]$Seconds){
+ $j=[ordered]@{schema=1;result='';testNonce=$Session.Nonce;probe=$Session.Probe;
+   commit=$Session.Commit;apkSHA256=$Session.AppSha;androidApi=37;device='isolated x86_64 AVD fixture'}
+ if($Session.Phase -ceq 'PREPARING'){
+  if($script:noReady){return 'A5_PUBLIC_NOT_RUN:fixture_no_ready'}
+  $leaf='prepared.json';$kind='A5_PUBLIC_READY';$j.result='PREPARED_NOT_RUN'
+  $j['wifiLaunchRefreshOff']=$true;$j['backgroundJobsAbsent']=$true;$j['browserNetworkLoadsBlocked']=$true
+  $j['httpStatus']='UNKNOWN';$j['actuallyClicked']=$false;$j['nativeGetCount']=0;$j['visibleBaselineCount']=0
+ }elseif($Session.Phase -ceq 'OBSERVATION_PENDING'){
+  if($script:absentResult){return $null}
+  $leaf='receipt.json';$kind='A5_PUBLIC_RESULT';$j.result=$script:wantOutcome
+  $j['nativeGetCount']=1;$j['visibleBaselineCount']=0;$j['visibleResultCount']=$script:wantItems
+  $j['actuallyClicked']=$true;$j['uiSettled']=$true;$j['nativeReplyCompleted']=$true
+  $j['httpStatus']=$script:wantHttp;$j['nonApprovedAppBridgeRequestsBlocked']=0
+ }else{throw 'unexpected fixture status operation'}
+ $script:fixtureBody[$leaf]=[Text.Encoding]::UTF8.GetBytes(($j|ConvertTo-Json -Depth 5))
+ $sig=Get-A5PublicDigest $script:fixtureBody[$leaf]
+ if($kind -ceq 'A5_PUBLIC_READY'){return ('{0}:{1}:{2}:{3}' -f $kind,$Session.Nonce,$Session.Probe,$sig)}
+ return ('{0}:{1}:{2}:{3}:{4}' -f $kind,$Session.Nonce,$Session.Probe,$j.result,$sig)
+}
+function Get-W5AdbRaw([string[]]$Remote,[string]$Local){
+ Confirm-W5LiveOffline
+ if($Remote.Count -ne 4 -or ($Remote[0..2] -join ':') -cne 'run-as:com.glassnews.app.mobile:cat' -or
+    $Remote[3] -cnotmatch '\Afiles/a5-public/[a-f0-9]{32}/(?:bbc-sport|hn-thread|bbc-technology-rss)/(prepared|receipt|failure)\.json\z'){
+  throw 'mock transport scope broken'
+ }
+ $leaf=Split-Path -Leaf $Local
+ if(Test-Path -LiteralPath $Local){throw 'cannot replace mock evidence'}
+ $b=if($script:breakDigest){[Text.Encoding]::UTF8.GetBytes('wrong fixture bytes')}else{$script:fixtureBody[$leaf]}
+ [IO.File]::WriteAllBytes($Local,$b)
+}
+function Invoke-W5Adb([string[]]$Remote,[string]$Log){
+ Confirm-W5LiveOffline
+ $expected='\Arun-as com\.glassnews\.app\.mobile sh -c ''umask 077; set -C; echo (ALLOW:([a-f0-9]{32}):(bbc-sport|hn-thread|bbc-technology-rss)) > (files/a5-public/\2/\3/allow-online\.pending) && ln \4 files/a5-public/\2/\3/allow-online\.txt''\z'
+ if($Remote.Count -ne 2 -or $Remote[0] -cne 'shell' -or $Remote[1] -cnotmatch $expected -or
+    $Log -cnotmatch '\Apublic-marker-[a-f0-9]{32}\.log\z'){throw 'unexpected operation in mock ADB'}
+ $script:markerWrites++
+}
+function FixtureGrant($s){return ('A5-ONE-PUBLIC-GET:{0}:{1}:{2}' -f $s.Probe,$s.Nonce,$s.Prepared.readySha256)}
+function Expect-Fail([scriptblock]$Action,[string]$Expected){
+ $did=$false
+ try{& $Action}catch{if($_.Exception.Message -cnotmatch $Expected){throw};$did=$true}
+ if(!$did){throw ('Did not reject: '+$Expected)}
+}
+`,
+      body,
+      "Write-Output 'A5 synthetic wrapper evidence only'",
+    ].join('\n')
+    const result = spawnSync(pwsh, [
+      '-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand',
+      Buffer.from(command, 'utf16le').toString('base64'),
+    ], { encoding: 'utf8', timeout: 18_000 })
+    expect(result.error).toBeUndefined()
+    expect(result.status, (result.stderr || '').slice(-2600)).toBe(0)
+    expect(result.stdout).toContain('A5 synthetic wrapper evidence only')
+  } finally {
+    const actual = realpathSync(dir)
+    if (actual === dir && dirname(actual) === realpathSync(tmpdir()) &&
+        basename(actual).startsWith('gn-a5-public-mock-')) {
+      rmSync(actual, { recursive: true, force: true })
+    }
+  }
+}
+
+describe('W5 Android public workload host wrapper, mock only', () => {
+  it('contains no automatic connectivity, proxy, app install, or device fallback commands', () => {
+    const ps = readFileSync(source, 'utf8')
+    expect(ps).not.toMatch(/\b(?:svc\s+(?:wifi|data)|airplane-mode|Set-NetFirewall|Disable-NetFirewall|http_proxy|adb\s+devices|kill-server)\b/i)
+    expect(ps).toContain('GlassNewsMobilePublicReadTest#readsOnlyOneExplicitlyAuthorizedPublicItem')
+    expect(ps).toContain('[IO.FileMode]::CreateNew')
+  })
+
+  psTest('requires sealed READY and explicit same-sample grant, observes first, and collects only after offline', () => {
+    synthesize(String.raw`
+$s=Start-A5PublicReadPreparation -Probe bbc-sport -Nonce ('d'*32)
+if($s.Phase -cne 'READY' -or $s.Prepared.outcome -cne 'PREPARED_NOT_RUN' -or $script:markerWrites -ne 0){throw 'unexpected readiness'}
+Expect-Fail {Grant-A5PublicReadOnce -Session $s -ProbeGrant 'one-scoped-public-get'} 'explicit matching'
+Expect-Fail {Wait-A5PublicReadObservation -Session $s} 'before the one-sample grant'
+Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
+Expect-Fail {Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)} 'explicit matching'
+if($script:markerWrites -ne 1 -or !$script:offline){throw 'unexpected marker count or host connectivity mutation'}
+$script:offline=$false
+$pending=Wait-A5PublicReadObservation -Session $s
+if(!$pending.receiptMarkerSeen -or $pending.rawReceiptCollected){throw 'observation pulled data early'}
+Expect-Fail {Receive-A5PublicReadEvidence -Session $s} 'requires offline'
+$script:offline=$true
+$r=Receive-A5PublicReadEvidence -Session $s
+if($r.outcome -cne 'SUCCESS_WITH_ITEMS' -or $r.httpStatus -ne 200 -or $r.uiResultCount -ne 2 -or $r.nativeGetCount -ne 1){throw 'observation and UI were conflated'}
+Stop-A5PublicReadPreparation -Session $s
+$r2=Start-A5PublicReadPreparation -Probe bbc-sport -Nonce ('e'*32)
+Expect-Fail {Grant-A5PublicReadOnce -Session $r2 -ProbeGrant (FixtureGrant $r2)} 'exist'
+if($script:markerWrites -ne 1){throw 'repeat created another grant'}
+`)
+  })
+
+  psTest('rejects wrong target, default ADB port, wrong owner, online start, and corrupt evidence', () => {
+    synthesize(String.raw`
+Expect-Fail {Start-A5PublicReadPreparation -Probe 'example.test' -Nonce ('d'*32)} 'fixed public-read scope'
+$adbPort=5037
+Expect-Fail {Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('d'*32)} 'private Android fixture'
+$adbPort=27607
+$script:owned=$false
+Expect-Fail {Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('d'*32)} 'private Android fixture'
+$script:owned=$true;$script:offline=$false
+Expect-Fail {Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('d'*32)} 'requires offline'
+$script:offline=$true;$script:breakDigest=$true
+Expect-Fail {Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('d'*32)} 'do not match instrumentation'
+$script:breakDigest=$false;$script:noReady=$true
+$nr=Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('e'*32)
+if($nr.Prepared.outcome -cne 'NOT_RUN' -or $nr.Prepared.httpStatus -cne 'UNKNOWN' -or $script:markerWrites -ne 0 -or
+   $script:starts -ne 2){throw 'unexpected attempt despite no tuple or readiness'}
+`)
+  })
+
+  psTest('keeps unknown HTTP and non-success distinct, and cannot credit a forged green marker', () => {
+    synthesize(String.raw`
+$script:wantOutcome='EMPTY_OR_ERROR_UNKNOWN';$script:wantHttp='UNKNOWN';$script:wantItems=0
+$s=Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('d'*32)
+Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
+[void](Wait-A5PublicReadObservation -Session $s)
+$r=Receive-A5PublicReadEvidence -Session $s
+if($r.outcome -cne 'EMPTY_OR_ERROR_UNKNOWN' -or $r.httpStatus -cne 'UNKNOWN' -or $r.uiResultCount -ne 0){throw 'UNKNOWN was promoted'}
+$script:wantOutcome='SUCCESS_WITH_ITEMS';$script:wantHttp=200;$script:wantItems=0
+$s=Start-A5PublicReadPreparation -Probe bbc-technology-rss -Nonce ('e'*32)
+Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
+[void](Wait-A5PublicReadObservation -Session $s)
+Expect-Fail {Receive-A5PublicReadEvidence -Session $s} 'do not prove a fresh success'
+`)
+  })
+})
