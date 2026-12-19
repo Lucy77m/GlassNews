@@ -1,11 +1,16 @@
 package com.glassnews.app.mobile;
 
 import android.content.Context;
+import android.os.Build;
+import androidx.lifecycle.Lifecycle;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,7 +36,13 @@ import org.json.JSONObject;
  *
  * `cleartextTrafficPermitted="false"` and the system trust store stay completely untouched.
  */
-@CapacitorPlugin(name = "GlassNewsLanTransfer")
+@CapacitorPlugin(
+    name = "GlassNewsLanTransfer",
+    permissions = @Permission(
+        alias = LocalNetworkAccessPolicy.ALIAS,
+        strings = LocalNetworkAccessPolicy.MANIFEST_PERMISSION
+    )
+)
 public class GlassNewsLanTransferPlugin extends Plugin {
 
     private static final int CONNECT_TIMEOUT_MS = 8_000;
@@ -58,6 +69,53 @@ public class GlassNewsLanTransferPlugin extends Plugin {
             executor = null;
         }
         super.handleOnDestroy();
+    }
+
+    /** Requests ACCESS_LOCAL_NETWORK only for an explicit, already-validated local flow. */
+    @PluginMethod
+    public void ensureLocalNetworkAccess(PluginCall call) {
+        String host = call.getString("host");
+        String scope = call.getString("scope");
+        boolean explicit = Boolean.TRUE.equals(call.getBoolean("userInitiated", false));
+        Context context = getContext();
+        if (context == null || !LanPinningVerifier.isPrivateLanIpv4(host)) {
+            resolveLocalAccess(call, "LOCAL_NETWORK_UNAVAILABLE");
+            return;
+        }
+        switch (localAccessDecision(context, scope, explicit)) {
+            case ALLOW -> resolveLocalAccess(call, "granted");
+            case MANUAL_ACTION_REQUIRED -> resolveLocalAccess(call, "LOCAL_NETWORK_MANUAL_ACTION_REQUIRED");
+            case REQUEST_PERMISSION -> requestPermissionForAlias(
+                LocalNetworkAccessPolicy.ALIAS, call, "localNetworkPermissionCallback"
+            );
+        }
+    }
+
+    @PermissionCallback
+    private void localNetworkPermissionCallback(PluginCall call) {
+        resolveLocalAccess(call,
+            getPermissionState(LocalNetworkAccessPolicy.ALIAS) == PermissionState.GRANTED
+                ? "granted" : "LOCAL_NETWORK_PERMISSION_DENIED"
+        );
+    }
+
+    private static void resolveLocalAccess(PluginCall call, String status) {
+        JSObject result = new JSObject();
+        result.put("status", status);
+        call.resolve(result);
+    }
+
+    private LocalNetworkAccessPolicy.Decision localAccessDecision(
+        Context context, String scope, boolean userInitiated
+    ) {
+        int sdk = Build.VERSION.SDK_INT;
+        int target = context.getApplicationInfo().targetSdkVersion;
+        boolean foreground = getActivity() != null && !getActivity().isFinishing()
+            && !getActivity().isDestroyed()
+            && getActivity().getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED);
+        boolean granted = LocalNetworkAccessPolicy.isEnforced(sdk, target)
+            && getPermissionState(LocalNetworkAccessPolicy.ALIAS) == PermissionState.GRANTED;
+        return LocalNetworkAccessPolicy.decide(sdk, target, scope, userInitiated && foreground, granted);
     }
 
     @PluginMethod
@@ -124,6 +182,14 @@ public class GlassNewsLanTransferPlugin extends Plugin {
         final Context context = getContext();
         if (context == null) {
             call.reject("Android context unavailable");
+            return;
+        }
+        boolean userInitiated = Boolean.TRUE.equals(call.getBoolean("userInitiated", false));
+        LocalNetworkAccessPolicy.Decision access = localAccessDecision(context, "pairing", userInitiated);
+        if (access != LocalNetworkAccessPolicy.Decision.ALLOW) {
+            String error = access == LocalNetworkAccessPolicy.Decision.MANUAL_ACTION_REQUIRED
+                ? "LOCAL_NETWORK_MANUAL_ACTION_REQUIRED" : "LOCAL_NETWORK_PERMISSION_DENIED";
+            call.reject(error, error);
             return;
         }
         final ExecutorService activeExecutor = executor;

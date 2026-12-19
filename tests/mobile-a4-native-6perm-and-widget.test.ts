@@ -84,14 +84,15 @@ function makeTopic(id: string, headline: string, heat: number): MobileTopicRow {
   }
 }
 
-describe('Mobile Stage A4 W7 — Android 6-permission native layer, codecs and front-page widget', () => {
-  it('enforces the exact 6-permission manifest, 8 plugins, privacy flags and R8 keep rules', () => {
+describe('Mobile A4 native layer with A5 scoped local networking, codecs and front-page widget', () => {
+  it('enforces the exact approved 7-permission manifest, 8 plugins, privacy flags and R8 keep rules', () => {
     const manifest = read('android/app/src/main/AndroidManifest.xml')
     const activePermissions = [...manifest.matchAll(/<uses-permission\b[^>]*>/g)]
       .map(([tag]) => tag)
       .filter((tag) => !tag.includes('tools:node="remove"'))
       .map((tag) => tag.match(/android:name="([^"]+)"/)?.[1])
     expect(activePermissions.sort()).toEqual([
+      'android.permission.ACCESS_LOCAL_NETWORK',
       'android.permission.ACCESS_NETWORK_STATE',
       'android.permission.FOREGROUND_SERVICE',
       'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
@@ -202,7 +203,7 @@ describe('Mobile Stage A4 W7 — Android 6-permission native layer, codecs and f
       }
     }
 
-    // A2 static permission test stays aligned to the A4 6-permission / 8-plugin baseline
+    // A2 includes the same seven permissions and keeps the eight-plugin baseline.
     const a2Static = read('tests/mobile-a2-interop-and-security.test.ts')
     for (const permission of [
       'android.permission.INTERNET',
@@ -211,6 +212,7 @@ describe('Mobile Stage A4 W7 — Android 6-permission native layer, codecs and f
       'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
       'android.permission.POST_NOTIFICATIONS',
       'android.permission.RECEIVE_BOOT_COMPLETED',
+      'android.permission.ACCESS_LOCAL_NETWORK',
     ]) {
       expect(a2Static).toContain(permission)
     }
@@ -271,7 +273,7 @@ describe('Mobile Stage A4 W7 — Android 6-permission native layer, codecs and f
     expect(pinning).toContain('MessageDigest.getInstance("SHA-256")')
 
     const lanPlugin = readJava('GlassNewsLanTransferPlugin.java')
-    expect(lanPlugin).toContain('@CapacitorPlugin(name = "GlassNewsLanTransfer")')
+    expect(lanPlugin).toMatch(/@CapacitorPlugin\(\s*name\s*=\s*"GlassNewsLanTransfer",\s*permissions\s*=\s*@Permission\(\s*alias\s*=\s*LocalNetworkAccessPolicy\.ALIAS,\s*strings\s*=\s*LocalNetworkAccessPolicy\.MANIFEST_PERMISSION\s*\)\s*\)/)
     expect(lanPlugin).toContain('setSSLSocketFactory(LanPinningVerifier.createPinnedSocketFactory(certFp))')
     expect(lanPlugin).toContain('connection.setInstanceFollowRedirects(false)')
     expect(lanPlugin).toContain('HTTP_REDIRECT_REJECTED')

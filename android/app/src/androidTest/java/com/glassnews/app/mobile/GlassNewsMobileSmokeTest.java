@@ -36,7 +36,7 @@ import org.xmlpull.v1.XmlPullParser;
  * Stage A4 W7 — real instrumented Espresso smoke test.
  *
  * Verifies cold launch without crash, Capacitor WebView readiness, all 8 self-contained
- * plugins registered, the exact 6 runtime permissions, and packaged static shortcuts /
+ * plugins registered, the exact seven approved permissions, and packaged static shortcuts /
  * zero-permission front-page widget / persisted background JobService resources.
  */
 @RunWith(AndroidJUnit4.class)
@@ -54,6 +54,7 @@ public class GlassNewsMobileSmokeTest {
     };
 
     private static final String[] EXPECTED_PERMISSIONS = {
+        "android.permission.ACCESS_LOCAL_NETWORK",
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.FOREGROUND_SERVICE",
@@ -120,7 +121,7 @@ public class GlassNewsMobileSmokeTest {
     }
 
     @Test
-    public void requestsExactlySixRuntimePermissions() throws Exception {
+    public void requestsExactlySevenApprovedPermissions() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         PackageManager packageManager = context.getPackageManager();
         PackageInfo info = packageManager.getPackageInfo(
@@ -132,7 +133,7 @@ public class GlassNewsMobileSmokeTest {
             : info.requestedPermissions;
         Set<String> actual = new HashSet<>(Arrays.asList(requested));
         Set<String> expected = new HashSet<>(Arrays.asList(EXPECTED_PERMISSIONS));
-        assertEquals("Manifest must request exactly six permissions", expected, actual);
+        assertEquals("Manifest must request exactly seven approved permissions", expected, actual);
         assertEquals("Manifest must not duplicate permissions", EXPECTED_PERMISSIONS.length, requested.length);
         String[] forbidden = {
             "android.permission.CAMERA",

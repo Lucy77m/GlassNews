@@ -21,6 +21,7 @@ import {
 import { exportMobileTextFile } from '@/mobile/native/device-bridge'
 import type { MobileLanTransferRunRow, MobileRepository } from '@/mobile/storage'
 import { formatShortClock, type MobileTranslateFn } from './time-format'
+import { localAccessMessageKey } from '@/mobile/native/lan-transfer-bridge'
 
 type LanBusyAction = 'none' | 'sync' | 'export' | 'import'
 
@@ -103,11 +104,13 @@ export function MobileLanTransferSheet({
     }
     setBusy('sync')
     try {
-      const res = await syncMobileWithDesktopLan(repo, clean)
+      const res = await syncMobileWithDesktopLan(repo, clean, { userInitiatedLocalNetwork: true })
       if (res.ok) {
         setPairingInput('')
         onShowToast(t('mobile.a4.lan.syncOk', { items: res.itemCount, ms: res.durationMs }))
         await onReloadSnapshot()
+      } else if (localAccessMessageKey(res.errorCode)) {
+        onShowToast(t(localAccessMessageKey(res.errorCode)!))
       } else if (res.errorCode === 'LAN_NATIVE_UNAVAILABLE') {
         onShowToast(t('mobile.a4.lan.nativeUnavailable'))
       } else {

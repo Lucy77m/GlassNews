@@ -11,6 +11,7 @@ $androidDir = Join-Path $repoRoot 'android'
 
 $expectedPermissions = @(
   'android.permission.INTERNET'
+  'android.permission.ACCESS_LOCAL_NETWORK'
   'android.permission.ACCESS_NETWORK_STATE'
   'android.permission.FOREGROUND_SERVICE'
   'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'
@@ -243,7 +244,7 @@ try {
   Write-Host ("[GlassNews Mobile] Release APK: {0} ({1:N0} bytes, budget {2:N0})" -f (Split-Path $apkPath -Leaf), $apkBytes, $maxApkBytes)
   Write-Host ("[GlassNews Mobile] Release AAB: {0} ({1:N0} bytes, budget {2:N0})" -f (Split-Path $aabPath -Leaf), $aabBytes, $maxAabBytes)
 
-  # ---- Merged manifest assertions: exact 6 permissions + privacy flags ----
+  # ---- Merged manifest assertions: exact seven approved permissions + privacy flags ----
   $manifestCandidates = @(
     (Join-Path $androidDir 'app\build\intermediates\merged_manifests\release\processReleaseManifest\AndroidManifest.xml'),
     (Join-Path $androidDir 'app\build\intermediates\merged_manifests\release\AndroidManifest.xml')

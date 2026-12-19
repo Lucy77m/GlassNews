@@ -175,6 +175,7 @@ try {
   $manifest = [xml](Get-Content -LiteralPath $manifestPath -Raw)
   $expected = @(
     'android.permission.INTERNET'
+    'android.permission.ACCESS_LOCAL_NETWORK'
     'android.permission.ACCESS_NETWORK_STATE'
     'android.permission.FOREGROUND_SERVICE'
     'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'

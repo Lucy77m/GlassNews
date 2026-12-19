@@ -1,5 +1,7 @@
 import { Capacitor, CapacitorHttp, type HttpOptions, type HttpResponse } from '@capacitor/core'
 import { assertSafePublicUrl, type FetchLike } from '@/core/http-fetch'
+import { isPrivateLanIpv4 } from '@/core/lan-transfer-protocol-pure'
+import { requireMobileLocalNetworkAccess } from './lan-transfer-bridge'
 import { assertSafeSelfHostedUrl, isLoopbackHost } from '@/core/url-safety'
 import type { WebdavFetchImpl } from '@/core/webdav-client-pure'
 import type { FeedSyncFetchImpl, FeedSyncHttpResponse } from '@/core/feed-sync-protocols-pure'
@@ -332,6 +334,10 @@ export async function fetchSafeMobileImage(
 export interface SelfHostedMobileFetchOptions {
   /** Explicitly allow https:// RFC1918 LAN self-hosted endpoints (default false). */
   allowLanSelfHosted?: boolean
+  /** Set only by explicit WebDAV UI actions, never foreground-return or startup sync. */
+  userInitiatedLocalNetwork?: boolean
+  /** Transport fixture for verifying permission-before-request behavior. */
+  localNetworkAccess?: typeof requireMobileLocalNetworkAccess
   /** Override native detection (for unit tests). */
   isNative?: boolean
   /** Override CapacitorHttp.request (for unit tests). */
@@ -356,6 +362,8 @@ const SELF_HOSTED_TIMEOUT_MS = 15_000
  */
 export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOptions = {}): FetchLike {
   const allowLan = options.allowLanSelfHosted === true
+  const localNetworkAccess = options.localNetworkAccess ??
+    (options.nativeRequest ? undefined : requireMobileLocalNetworkAccess)
   const maxBytes = Math.min(options.maxBytes ?? SELF_HOSTED_MAX_BYTES, SELF_HOSTED_MAX_BYTES)
   const timeoutMs = Math.min(options.timeoutMs ?? SELF_HOSTED_TIMEOUT_MS, SELF_HOSTED_TIMEOUT_MS)
   const native = options.isNative ?? Capacitor.isNativePlatform()
@@ -377,6 +385,9 @@ export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOption
     if (native) {
       if (init?.signal?.aborted) {
         throw new Error('Request aborted')
+      }
+      if (localNetworkAccess && isPrivateLanIpv4(safeUrl.hostname)) {
+        await localNetworkAccess(safeUrl.hostname, 'webdav', options.userInitiatedLocalNetwork === true)
       }
       const httpOpts: HttpOptions = {
         url: safeUrl.toString(),
@@ -442,6 +453,7 @@ export function createMobileWebdavFetchImpl(options: SelfHostedMobileFetchOption
 export interface StrictHttpsFetchOptions {
   /** Explicitly allow https:// RFC1918 LAN self-hosted endpoints (default false). */
   allowLanSelfHosted?: boolean
+  localNetworkAccess?: typeof requireMobileLocalNetworkAccess
   isNative?: boolean
   nativeRequest?: CapacitorHttpRequester
   webFetch?: FetchLike
@@ -463,6 +475,8 @@ const FEED_SYNC_TIMEOUT_MS = 15_000
  */
 function createStrictHttpsFetch(options: StrictHttpsFetchOptions = {}): FetchLike {
   const allowLan = options.allowLanSelfHosted === true
+  const localNetworkAccess = options.localNetworkAccess ??
+    (options.nativeRequest ? undefined : requireMobileLocalNetworkAccess)
   const maxBytes = Math.min(options.maxBytes ?? BYOK_MAX_BYTES, BYOK_MAX_BYTES)
   const timeoutMs = Math.min(options.timeoutMs ?? BYOK_TIMEOUT_MS, BYOK_TIMEOUT_MS)
   const native = options.isNative ?? Capacitor.isNativePlatform()
@@ -481,6 +495,10 @@ function createStrictHttpsFetch(options: StrictHttpsFetchOptions = {}): FetchLik
 
     if (native) {
       if (init?.signal?.aborted) throw new Error('Request aborted')
+      if (localNetworkAccess && isPrivateLanIpv4(safeUrl.hostname)) {
+        // No Android 17 local-network permission prompt is authorized for BYOK or feed sync.
+        await localNetworkAccess(safeUrl.hostname, 'other', false)
+      }
       const httpOpts: HttpOptions = {
         url: safeUrl.toString(),
         method,

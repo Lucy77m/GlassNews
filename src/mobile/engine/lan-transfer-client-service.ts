@@ -36,6 +36,8 @@ import { importMobileBackupV4, exportMobileBackupV4, type BackupImportSummary } 
 import { selectGnxferBackup } from '@/core/gnxfer-backup-shape'
 
 export interface MobileLanSyncOptions {
+  /** Set only by the foreground pairing button, never restored from a saved setting. */
+  userInitiatedLocalNetwork?: boolean
   requestImpl?: (request: MobileLanNativeRequest) => Promise<MobileLanNativeResponse>
   vault?: MobileVaultClient
   now?: Date
@@ -198,6 +200,7 @@ export async function syncMobileWithDesktopLan(
     const transport = options.requestImpl ?? ((req: MobileLanNativeRequest) => createMobileLanTransferBridge().request(req))
     const response = await transport({
       host: pairing.host,
+      userInitiated: options.userInitiatedLocalNetwork === true,
       port: pairing.port,
       certFp: pairing.certFp,
       method: 'POST',

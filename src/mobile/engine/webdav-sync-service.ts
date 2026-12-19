@@ -877,6 +877,8 @@ export async function applyMobileSyncEnvelope(
 }
 
 export interface MobileWebdavSyncOptions {
+  /** Set only by the manual Test/Sync/Retry actions, not automatic sync. */
+  userInitiatedLocalNetwork?: boolean
   vault?: MobileVaultClient
   fetchImpl?: WebdavFetchImpl
   now?: Date
@@ -913,7 +915,9 @@ export async function testMobileWebdavConnection(
   if (!password) return { ok: false, error: 'WebDAV password is not configured in secure vault' }
 
   try {
-    const fetchImpl = options.fetchImpl ?? createMobileWebdavFetchImpl({ allowLanSelfHosted: allowLan })
+    const fetchImpl = options.fetchImpl ?? createMobileWebdavFetchImpl({
+      allowLanSelfHosted: allowLan, userInitiatedLocalNetwork: options.userInitiatedLocalNetwork === true,
+    })
     const client = new WebdavClient({
       baseUrl: url,
       username,
@@ -1013,7 +1017,9 @@ export async function runMobileWebdavSync(
   }
 
   try {
-    const fetchImpl = options.fetchImpl ?? createMobileWebdavFetchImpl({ allowLanSelfHosted: allowLan })
+    const fetchImpl = options.fetchImpl ?? createMobileWebdavFetchImpl({
+      allowLanSelfHosted: allowLan, userInitiatedLocalNetwork: options.userInitiatedLocalNetwork === true,
+    })
     const client = new WebdavClient({
       baseUrl: url,
       username,

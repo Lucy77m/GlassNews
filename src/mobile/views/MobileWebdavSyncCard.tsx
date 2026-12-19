@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Cloud, Lock, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { localAccessMessageKey } from '@/mobile/native/lan-transfer-bridge'
 import { parseMobileWebdavAddress } from '@/mobile/native/webdav-address-policy'
 import { resolveConflictAndRetryWebdavSync, runMobileWebdavSync, testMobileWebdavConnection } from '@/mobile/engine'
 import {
@@ -150,6 +151,7 @@ export function MobileWebdavSyncCard({
     try {
       const res = await testMobileWebdavConnection(repo, {
         vault,
+        userInitiatedLocalNetwork: true,
         url: url.trim(),
         username: username.trim(),
         remotePath: remotePath.trim() || '/glassnews-sync',
@@ -159,6 +161,8 @@ export function MobileWebdavSyncCard({
       onShowToast(
         res.ok
           ? t('mobile.a2.webdav.testOk')
+          : localAccessMessageKey(res.error)
+            ? t(localAccessMessageKey(res.error)!)
           : res.error === MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD
             ? t('mobile.a2.webdav.newTargetPasswordRequired')
             : t('mobile.a2.webdav.testFail', { error: res.error ?? '' }),
@@ -174,6 +178,7 @@ export function MobileWebdavSyncCard({
     try {
       const res = await runMobileWebdavSync(repo, {
         vault,
+        userInitiatedLocalNetwork: true,
         url: url.trim(),
         username: username.trim(),
         remotePath: remotePath.trim() || '/glassnews-sync',
@@ -185,6 +190,8 @@ export function MobileWebdavSyncCard({
       if (res.ok) {
         const mergedCount = res.stats?.mergedEntities ?? 0
         onShowToast(t('mobile.a2.webdav.syncOk', { merged: mergedCount }))
+      } else if (localAccessMessageKey(res.error)) {
+        onShowToast(t(localAccessMessageKey(res.error)!))
       } else if (res.error === MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD) {
         onShowToast(t('mobile.a2.webdav.newTargetPasswordRequired'))
       } else if (res.skippedReason === 'no_passphrase') {
@@ -210,6 +217,7 @@ export function MobileWebdavSyncCard({
     try {
       const res = await resolveConflictAndRetryWebdavSync(repo, {
         vault,
+        userInitiatedLocalNetwork: true,
         url: url.trim(),
         username: username.trim(),
         remotePath: remotePath.trim() || '/glassnews-sync',
@@ -221,6 +229,8 @@ export function MobileWebdavSyncCard({
       onShowToast(
         res.ok
           ? t('mobile.a3.settings.webdavConflictSuccess')
+          : localAccessMessageKey(res.error)
+            ? t(localAccessMessageKey(res.error)!)
           : res.skippedReason === 'no_passphrase'
             ? t('mobile.a2.webdav.restorePassphrase')
             : res.error === MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD
