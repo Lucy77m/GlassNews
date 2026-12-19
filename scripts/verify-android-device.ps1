@@ -42,8 +42,9 @@ $runId=[guid]::NewGuid().ToString('N')
 $run=Join-Path $repoRoot "artifacts\mobile-a5\device-gate\$runId"
 New-Item -ItemType Directory -Path $run | Out-Null
 $env:JAVA_HOME=$java; $env:ANDROID_HOME=$sdk; $env:ANDROID_SDK_ROOT=$sdk
-$env:ANDROID_USER_HOME=Join-Path $run 'android-user'
-$env:ANDROID_SDK_HOME=$run; $env:ANDROID_EMULATOR_HOME=$env:ANDROID_USER_HOME
+$homes=Get-A5IsolatedAndroidHomes $run
+$env:ANDROID_USER_HOME=$homes.UserHome; $env:ANDROID_SDK_HOME=$homes.SdkHome
+$env:ANDROID_EMULATOR_HOME=$env:ANDROID_USER_HOME
 $env:ANDROID_AVD_HOME=$avdHome; $env:ANDROID_ADB_SERVER_PORT="$AdbServerPort"
 $env:ANDROID_SERIAL=$targetSerial; $env:ADB_MDNS_AUTO_CONNECT='0'
 $env:ANDROID_EMULATOR_ENABLE_METRICS='0'; $env:GRADLE_OPTS='-Dorg.gradle.project.android.builder.sdkDownload=false'

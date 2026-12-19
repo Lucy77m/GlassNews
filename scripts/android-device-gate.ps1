@@ -1,4 +1,11 @@
 # Selection and result contracts shared by the live runner and offline fixture tests.
+function Get-A5IsolatedAndroidHomes {
+  param([Parameter(Mandatory)][string]$RunRoot)
+  if (![IO.Path]::IsPathFullyQualified($RunRoot)) { throw 'Android run root must be absolute.' }
+  $sdkHome=[IO.Path]::GetFullPath($RunRoot)
+  # Legacy SDK_HOME is the parent; AGP compares its .android to modern USER_HOME.
+  return @{ SdkHome=$sdkHome; UserHome=[IO.Path]::Combine($sdkHome, '.android') }
+}
 function Test-A5TargetSpec {
   param([string]$Name,[int]$Port,[string]$Serial)
   return ($Name -cmatch '^[A-Za-z0-9_-]{1,80}$' -and $Port -ge 5554 -and $Port -le 5682 -and ($Port % 2 -eq 0) -and (-not $Serial -or $Serial -ceq "emulator-$Port"))
