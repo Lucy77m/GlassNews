@@ -4,6 +4,8 @@
 
 ### 续验记录 · 设备证据更新
 
+**公开读取归因计划**。原三次样本不重发。宿主默认解析两个已批准域名时均只返回 198.18/15 地址。单独在全新隔离模拟手机做一次仅 DNS 的诊断，按原生目标、代理与地址校验记录分类，不启动页面、不发 HTTP、不保存地址、不改变路由。诊断不计为内容成功。
+
 - 折叠姿态下同一 Activity 保留三条收藏，外屏尺寸切换未证实；ff4406fd 两方向文件回导及重复导入已经签收。见[双向文件与姿态收据](acceptance.md)。这两项更新下文早期检查点。
 - 公开探针首次离线握手时，控制台输入延迟至仪器进程退出，窗口过期，没有放行。独立关闭子进程 stdin 后，各独立来宾在有效窗口内按 nonce 和准备凭证摘要放行一次。[三项结果](w5-public-probes-and-manual-checklist.md)均未证实返回新内容，不等于 HTTP 失败。
 - **旋转受环境阻塞**。手机 7901c26f… 的系统进程在旋转时触发 SIGABRT。ff4406fd 的 `device-phone-7d6c2a1c2b2b4bfe8c3babbc611b8726` 用宿主 GPU，仅子进程设置 `ANDROID_EMULATOR_FEATURES=-GLDMA`，emulator.stdout.log 确认关闭。Activity 测试与三帧视觉测试仍被中断，visual-rotate-guest-system-failure.log 显示 mapper.ranchu.so 的 GoldfishMapper::readFromHost 断言失败，涉及 hasReadColorBufferDma。未更改镜像、主机或应用，不能签收旋转或据此认定应用崩溃。

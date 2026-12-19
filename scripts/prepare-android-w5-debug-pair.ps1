@@ -136,7 +136,7 @@ try{
  if($testDigests[0] -cne $testDigests[1] -or !(Test-Path -LiteralPath (Join-Path $env:ANDROID_USER_HOME 'debug.keystore') -PathType Leaf)){throw 'New isolated synthetic signer did not sign both'}
  $sourceDir='android/app/src/androidTest/java/com/glassnews/app/mobile'
  $sourceHashes=@{}
- foreach($n in @('GlassNewsMobileSmokeTest','GlassNewsMobileLifecycleTest','GlassNewsMobileVisualMatrixTest','GlassNewsMobileStartupDiagnosticTest','GlassNewsMobileLanInteropTest','GlassNewsMobilePublicReadTest','GlassNewsMobileFileInteropTest','GlassNewsMobileHingeContinuityTest','GlassNewsMobileTabletPaperProbe')){
+ foreach($n in @('GlassNewsMobileSmokeTest','GlassNewsMobileLifecycleTest','GlassNewsMobileVisualMatrixTest','GlassNewsMobileStartupDiagnosticTest','GlassNewsMobileLanInteropTest','GlassNewsMobilePublicReadTest','GlassNewsMobileFileInteropTest','GlassNewsMobileHingeContinuityTest','GlassNewsMobileTabletPaperProbe','GlassNewsMobileDnsDiagnosticTest')){
   $p="$sourceDir/$n.java";$s=Join-Path $src $p
   if(!(Test-Path -LiteralPath $s -PathType Leaf)){
    if($n -cin @('GlassNewsMobileSmokeTest','GlassNewsMobileLifecycleTest','GlassNewsMobileVisualMatrixTest')){throw "Required source missing: $p"}
