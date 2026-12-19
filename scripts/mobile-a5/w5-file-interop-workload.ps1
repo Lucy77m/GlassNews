@@ -1,6 +1,11 @@
 # W5 native file workload. Dot-source only; the verified emulator operator calls this.
 # No device selection, server launch, app reset, credentials input option or public write occurs here.
 
+function ConvertTo-W5FileInteropJsonBytes([System.Collections.IDictionary]$Value) {
+    $json=ConvertTo-Json -InputObject $Value -Depth 5
+    return ,[Text.Encoding]::UTF8.GetBytes($json+[Environment]::NewLine)
+}
+
 function Get-W5FileInteropFixtureLayout {
     param([string]$ExactCommit,[string]$FixtureRunId)
     if ($ExactCommit -cnotmatch '\A[0-9a-f]{40}\z' -or
@@ -340,7 +345,7 @@ function Invoke-W5FileInterop {
         }
         # Claim this fresh single-use input atomically before any short-lived phrase read.
         $claimed=[ordered]@{schema=1;sourceCommit=$BuildCommit;fixtureRunId=$FileFixtureRunId;androidRunId=$nonce}
-        Write-W5FileBytes $claim ([Text.Encoding]::UTF8.GetBytes(($claimed | ConvertTo-Json -Compress)+"\n"))
+        Write-W5FileBytes $claim (ConvertTo-W5FileInteropJsonBytes $claimed)
         $hostUseStarted=$true
         $ephemeral=Get-W5FileBytes $fixture[$phraseName] 64
         $ephemeralAscii=[Text.Encoding]::ASCII.GetString($ephemeral)
@@ -365,7 +370,7 @@ function Invoke-W5FileInterop {
         Assert-W5FileOutputContainsNoPhrase $systemLog.errors
         $rawFrames=[Text.Encoding]::UTF8.GetString($systemLog.bytes)
         $safeTrace=Get-W5FileInteropSafeTrace $rawFrames $nonce $systemLog.code $systemLog.timedOut ($systemLog.errors.Length -gt 0)
-        Write-W5FileBytes $runLog ([Text.Encoding]::UTF8.GetBytes(($safeTrace | ConvertTo-Json -Depth 4)+"\n"))
+        Write-W5FileBytes $runLog (ConvertTo-W5FileInteropJsonBytes $safeTrace)
         $digest=Get-W5FileInteropReceiptHash $rawFrames $nonce $systemLog.code
         if ($safeTrace.terminal -cne 'junit-completed' -or !$digest) { throw 'No complete passing Android file interop event for this exact nonce' }
 
@@ -477,7 +482,7 @@ function Invoke-W5FileInterop {
             hostOneShotLeaf=$hostCleanup;guestOneShotLeaf=$guestCleanup;exportMethod='Installed Settings app native FileProvider'
             limits='System picker/chooser response substituted; external sharing and physical devices not used.'
         }
-        Write-W5FileBytes $hostReceiptPath ([Text.Encoding]::UTF8.GetBytes(($handoff | ConvertTo-Json -Depth 5)+"\n"))
+        Write-W5FileBytes $hostReceiptPath (ConvertTo-W5FileInteropJsonBytes $handoff)
         Complete-W5FileInteropAndroidPhase $state $mobileDigest $digest
     } catch { $state.reason='host-evidence-persistence-failed' }
 }
