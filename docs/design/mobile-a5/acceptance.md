@@ -1,5 +1,61 @@
 # GlassNews · Mobile A5 验收台账
 
+## W6 最终验收 · 本地 mobile / 代码基线 `7ac4f9b`（2026-12-19）
+
+**W6 已完成，W7 尚未执行。** 本波只做双端门禁复测、未签名 Debug/Release/androidTest 构建与产物交接、双端规范收口；不开始并入 `main`，不 push、不打 tag、不建 Release，不动桌面工作树既有改动。W6 的产品代码与 W1–W5 验收基线一致（W6 提交只改文档），产物来自精确提交 `7ac4f9ba3824503865ab697f61184ee5fe8b6896` 的干净 LF 隔离副本。原始日志与回执在本地忽略目录 `artifacts/mobile-a5/w6/`；未签名产物与发版前置见[交接清单](release-handoff.md)。
+
+### 门禁逐项实测
+
+| 门禁 | 实测结果 | 分类 / 说明 |
+| --- | --- | --- |
+| `pnpm typecheck` | PASS（Web + Node，0 错误） | 新增回归 0 |
+| 全量 Vitest，默认并发 | 220 文件通过 / 1 失败 / 4 跳过；1436 通过 / 1 失败 / 22 跳过 | 失败为旧 R22 硬读受保护未跟踪素材 `docs/assets/social-preview.miora`，该文件不在移动工作树且不得创建或复制；W0/W1 已记录为基线红灯，**合并引入 0** |
+| 全量 Vitest，`--maxWorkers=2` | 220 文件通过 / 1 失败 / 4 跳过；1436 通过 / 1 失败 / 22 跳过 | 同一既有失败；受控结果与默认结果分列，未删断言、未跳过失败用例 |
+| `verify:r17` / `r18` / `r20` / `r21` | 33 / 19 / 31+1 跳过 / 32+1 跳过 | 通过；跳过沿用既有 |
+| `verify:r22` | 69 通过 / 1 失败 / 1 跳过 | 同一既有素材 ENOENT；其余通过 |
+| `verify:r23` / `r24` / `r25` | 70+1 跳过 / 80+1 跳过 / 71 通过 | 通过（`verify:r19` 不在本波实施计划指定清单，未重跑） |
+| `verify:mobile:a1` / `a2` / `a3` / `a4` | 23 / 26 / 35 / 36 全通过 | 通过 |
+| `verify:mobile:a5` | 59 文件 237/237 通过 | 通过 |
+| `pnpm build` | PASS | 桌面主进程、Preload、渲染层与 CLI 构建 |
+| `pnpm verify:i18n` | PASS；438 个活跃桌面文件 0 条硬编码中文告警 | 通过 |
+| `pnpm verify:skill-sync` | 工作树 pnpm 包装命令 exit 1（CRLF 换行导致字节比较不一致）；精确 LF Git blob 隔离复核 PASS：`skill docs in sync (51 tools / 9 resources / 7 prompts)` | 环境换行边界，非代码漂移；沿用 W0/W1 的精确 Git 字节复核方式。原始失败与 LF 证据分别保留，未改脚本 |
+| `node scripts/check-core-line-limits.mjs` | PASS：`electron/main.ts` 309/350、`electron/backend-service.ts` 60/250、`App.tsx` 294/450、`ArticleReaderPane.tsx` 309/500、`SourcesSection.tsx` 292/420、`SwarmView.tsx` 258/380 | 通过 |
+| `node scripts/check-redline-coverage.mjs` | PASS（10 阶段 / 58 原始条目 / 60 句；基线 `51229c8`） | 通过 |
+| `node scripts/check-markdown-links.mjs` | PASS（148 份 Markdown / 531 条相对链接 / 0 死链；含本波新增交接与验收文档） | 通过 |
+| `pnpm mobile:sync` | PASS；首屏主入口 `assets/index-CmISY820.js` **502,274 B ≤ 819,200 B**；0 `.woff` / 8 `.woff2`；静态 JS 观察口径 48 文件共 2,705,666 B（仅观察，非硬门） | 通过 |
+| `pnpm test:e2e:mobile` | PASS，17/17（1.4 分钟，0 跳过） | 浏览器合成手机/平板视口，不等同 Android 设备 |
+| React Doctor 0.9.23（本地隔离 LF 副本） | 扫描 916 文件，**0 errors / 0 security / 0 accessibility**，110 条 warning（105 maintainability、2 performance、3 bugs），退出码 0；使用 `--no-telemetry --no-supply-chain --no-score` | 无错误；官方评分因未授权外发诊断记 `NOT_RUN` |
+| Android Debug + JUnit + androidTest + Release（精确离线构建） | PASS；13 个 JVM 套件 **60/60**；生成 Debug APK、androidTest APK、未签名 Release APK/AAB、R8 `mapping.txt`；合并清单（debug/release）与 aapt2（debug/release APK）及 AAB 独立清单解析均**精确七项权限**；`allowBackup=false`、`usesCleartextTraffic=false`、Release 非 debuggable；APK/AAB 均未签名；N09 法律材料与 AAB 89 项 Maven 坐标通过 | 断网离线 Gradle、无网络尝试、未触碰签名输入（空目录哨兵）；`instrumentation=NOT_RUN` |
+| `pwsh.exe -NoProfile -File scripts/verify-android-device.ps1` | **NOT_RUN**（退出码 2：未请求隔离 AVD；脚本不选择既有或物理设备） | 未计为通过；设备证据沿用 W5 并保留其缺口 |
+
+### 七项权限与 Android 产物核对
+
+期望集合（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`。合并 debug/release 清单、aapt2 debug/release APK、AAB 内 `base/manifest/AndroidManifest.xml` 独立解析五处结果一致，均为上述七项且无额外项。AAB 审计同时确认 `package=com.glassnews.app.mobile`、`versionCode=102`、`versionName=0.1.1`、`applications=1`、`allowBackup=0`、`usesCleartextTraffic=0`、`debuggable=-1`。
+
+| 未签名产物（归档于 `artifacts/mobile-a5/w6/release/`） | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| `app-release-unsigned.apk` | 10,560,292 | `7fc6a4076ab42cbc3c60befb19c23ea531ff70428128735520d0253cd776b5ad` |
+| `app-release.aab` | 7,832,451 | `e1a554113ce05963767f73a0b05ceb439deb7646b56b510092b4fdffdf0712ca` |
+| `mapping.txt` | 14,486,283 | `66e56b60d95b274349e49d80642d7b158b0e6bac0c4e9a83b517c8055e746b59` |
+| `app-debug.apk` | 16,122,153 | `ba854782cb26b5a3350f6c8b8153e7d3671ae5855c04b0d6d0349357a2c31f26` |
+| `app-debug-androidTest.apk` | 696,958 | `99161a76c4582bdb06d5d08df3839686034e062ff83b4b40313fbd05a62a6122` |
+
+- APK 未签名证据：`apksigner verify --verbose` 返回 `DOES NOT VERIFY` / `ERROR: Missing META-INF/MANIFEST.MF`；AAB 证据：`jarsigner -verify` 输出 `no manifest.` / `jar is unsigned.`。Release 签名配置未打开，未读取任何密钥或口令。
+- N09 法律材料：APK 与 AAB 各有 26 份固定离线材料 + 17 项 JS 归属清单、8 个字体成员、4 个 ABI 原生库；唯一原样 PSL 132,737 B 摘要匹配；AAB 外部 Maven 坐标/摘要 89 项匹配；`THIRD_PARTY_NOTICES.md` 与 `LICENSE` 与包内法律文本逐字节一致。
+- 构建过程记录：`artifacts/mobile-a5/w6/w6-native-7ac4f9ba/`（隔离克隆与原始 Gradle 日志），回执 `artifacts/mobile-a5/w6/android-build-receipt.json`，AAB 独立审计日志 `artifacts/mobile-a5/w6/aab-manifest-audit.log`，`SHA256SUMS.txt` 同上归档目录。
+
+### 静态红线与双端规范核对
+
+- `src/mobile/` 与 `src/core/` 对 `node:`/`electron`/Node 内建模块导入 0 处；`src/mobile/` 中 `dangerouslySetInnerHTML`、`window.confirm`、裸 `target="_blank"`、`data-glass-host`、硬编码 hex、`@/data/mock` 均 0 处；`src/core/` 无危险 HTML、确认弹窗、裸新窗口、玻璃宿主或 Mock 引用（仅 `keyword-filter.ts` 注释提及 `dangerouslySetInnerHTML` 字样）。
+- `android/app/src/main/AndroidManifest.xml` 明文保留七项 `uses-permission`（另以 `tools:node="remove"` 移除库带入的额外权限），`allowBackup=false`、`usesCleartextTraffic=false`；最终合并清单与打包产物复核结果见上表。
+- `electron/main.ts` 309/350 行；`src/mobile/MobileApp.tsx` 251/350 行；`src/mobile/views/MobileReaderView.tsx` 321/450 行；`src/components/liquid-glass/` 相对桌面基线 `c17fed5` 与工作区均 0 diff。
+- `plans/` 顶层仅 `SPEC.md` 与 `CURRENT.md` 两份（`archive/` 目录保留只读历史）；`package.json` 依赖未在 W6 增加。双端规范由 W6 的 `35e4074` 与本记录所在文档提交统一：保留桌面全部红线与 R23–R25 契约，新增移动 A1–A5 红线，移除旧 `src/mobile/` 冻结条款，七项权限与 `docs/design/mobile-a5/spec-handoff.md` 对齐。
+
+### W6 的 NOT_RUN 与保留未验清单（不夸大）
+
+- 桌面与发布阶段：桌面 R25 W7 三形态 HWND/快捷方式、桌面打包与实窗、桌面视觉矩阵、物理睡眠/断网/两小时长跑、`verify:desktop`/`verify:r7`/`verify:r9`/`verify:r10`/`verify:r11`；Linux/macOS 产物与实机；正式签名、正式发布与文案改写；React Doctor 官方分数。以上均为 `NOT_RUN` 或本波范围外，A5 的不退化门禁不代替它们。
+- 移动端：`verify-android-device.ps1` 为 `NOT_RUN`（未请求隔离 AVD，不以既有证据补记）；W5 保留的公开只读内容 0/3（Android DNS 将两公开域名解析到 198.18.0.0/15 并被生产规则拒绝）、旋转（模拟器系统崩溃在无应用时亦复现）、设备端 LAN 配对/私有 WebDAV（来宾仍有默认路由且宿主别名不可达）、外屏/跨断点重排、TalkBack/200% 字号/旧系统、真耳机与锁屏媒体手感、Doze 真实触发、实体桌面小组件刷新、实体触屏与捏合手感、真实系统剪贴板/浏览器交接、真机触网与真实 GitHub 更新检查。W5 已取得的隔离模拟器证据（40 组合/80 图、通知拒绝、强停后设置持久化、文件双向互通、折叠姿态连续性、Monkey、主机 WebDAV/配对回归）按原边界保留，不替代上述未测项。详见[公开取样与实物手测清单](w5-public-probes-and-manual-checklist.md)与下文 W5 收口记录。
+
 ## W5 收口 · 附未验项，可交接 W6
 
 **截至 2026-12-19，已完成本波可执行验证和阻塞归因，未达到全部设备场景通过。** 无新增已证实产品 P0/P1。W6 未开始，未签正式包、未合入桌面、未发布。

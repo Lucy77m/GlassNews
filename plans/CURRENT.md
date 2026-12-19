@@ -1,6 +1,6 @@
 # GlassNews 当前开发状态（桌面 R1–R25 / 移动 A1–A5 · 严格零发布）
 
-- **W6 进行中**。仅在 mobile 核验双端门禁和未签名产物，保留桌面工作树已有改动。七权限基线见 [SPEC](SPEC.md)。W7 与发布均未授权。
+- **W6 已完成，W7 尚未执行（等待用户明确授权）。** 仅在 `mobile` 完成双端门禁复测、未签名 Debug/Release/androidTest 构建交接与双端规范收口；未合并 `mobile` 到 `main`，未 push/tag/Release，未动桌面工作树既有改动。规范见 [SPEC](SPEC.md)，逐项实测、两处既有红灯与环境边界及 NOT_RUN 见 [W6 验收](../docs/design/mobile-a5/acceptance.md)，未签名产物 SHA-256、签名指南与发版前置见 [发布交接](../docs/design/mobile-a5/release-handoff.md)。代码与产物基线 `7ac4f9b`：typecheck、桌面不退化门禁、mobile A1–A5（237/237）、构建、四语、行数与红线、mobile:sync（首屏 502,274/819,200 B）、E2E 17/17、React Doctor 本地 0 错误、精确离线 Android 构建与七权限/未签名/法律材料双核验均通过；Android JVM 60/60，`verify-android-device.ps1` 为 NOT_RUN（退出码 2）。全量 Vitest 与 `verify:r22` 仍有 W0/W1 既有 R22 受保护未跟踪素材 ENOENT 红灯（非合并引入、未改断言），`verify:skill-sync` 工作树受 CRLF 影响但精确 LF Git blob 复核 PASS（51/9/7）。W5 保留的公网 0/3、旋转、LAN 配对、外屏重排与真机项目仍为 NOT_RUN；七权限基线见 [SPEC](SPEC.md)。
 
 ## A5 历史进度
 
