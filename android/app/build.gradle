@@ -103,6 +103,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Sole A5 exception: use the upstream Android variant and freeze the reviewed release.
+    implementation('com.squareup.okhttp3:okhttp') {
+        version { strictly '5.5.1' }
+    }
     testImplementation "junit:junit:$junitVersion"
     // Local JVM tests need the Android JSON implementation instead of android.jar stubs.
     testImplementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'

@@ -44,6 +44,14 @@ foreach ($asset in @(@($ApkPath,''),@($AabPath,'base/'))) {
       if (!$entries.ContainsKey($name)) { throw "Missing offline notice: $name" }
       if ((Digest $entries[$name]) -cne $doc.Value) { throw "Offline notice differs from source: $name" }
     }
+    # Keep the sole authorized MPL data file intact in both real archives; a build that
+    # omits the file, bundles a second copy or changes any byte does not pass.
+    $pslPath=$prefix+$expected.psl.path
+    $pslMembers=@($z.Entries|Where-Object { $_.FullName -match '(?:^|/)PublicSuffixDatabase\.list(?:\.gz)?$' })
+    if ($pslMembers.Count -ne 1 -or $pslMembers[0].FullName -cne $pslPath -or
+        $pslMembers[0].Length -ne $expected.psl.bytes -or (Digest $pslMembers[0]) -cne $expected.psl.sha256) {
+      throw "Unmodified, singly-packaged Public Suffix List required: $pslPath"
+    }
     # Check file bytes as well as their names; unknown binary libraries/fonts require review.
     $fonts=@($z.Entries | Where-Object { $_.FullName.StartsWith($web) -and $_.FullName -match '\.(?:woff2?|[ot]tf|ttc)$' })
     if ($fonts.Count -ne $expected.fonts.Count) { throw 'Packaged font inventory changed' }
@@ -69,6 +77,6 @@ foreach ($asset in @(@($ApkPath,''),@($AabPath,'base/'))) {
       $nativeCount=Check-Metadata 'native' (Read-SmallEntry $entries[$p])
       Write-Output "AAB external Maven coordinates/digests matched: $nativeCount"
     }
-    Write-Output ("{0}: {1} canonical legal files + {2} JS package grants, {3} font members, {4} native ABI files verified" -f [IO.Path]::GetFileName($path),$expected.docs.Count,$webCount,$fonts.Count,$native.Count)
+    Write-Output ("{0}: {1} canonical legal files + {2} JS package grants, {3} font members, {4} native ABI files and exact pinned PSL verified" -f [IO.Path]::GetFileName($path),$expected.docs.Count,$webCount,$fonts.Count,$native.Count)
   } finally { $z.Dispose() }
 }

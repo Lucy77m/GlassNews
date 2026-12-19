@@ -4,3 +4,5 @@
 LibTomCrypt-LICENSE.txt -text whitespace=-trailing-space
 # Preserve the trailing blank line in the Apache grant as shipped in the reviewed AAR.
 Apache-2.0.txt whitespace=-blank-at-eof
+# Preserve the single upstream trailing space in the pinned Public Suffix List license.
+PublicSuffixList-MPL-2.0.txt whitespace=-trailing-space

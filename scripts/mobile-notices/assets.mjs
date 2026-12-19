@@ -5,6 +5,8 @@ const nativeNames = [
   'Android-Maven-Inventory.txt', 'Android-Maven-Notices.txt', 'Apache-2.0.txt',
   'Ionic-Filesystem-MIT.txt', 'LibTomCrypt-LICENSE.txt',
   'Sqlcipher-Android-LICENSE.txt', 'Sqlcipher-Core-LICENSE.txt',
+  'OkHttp-PublicSuffixList-NOTICE.txt', 'PublicSuffixList-MPL-2.0.txt',
+  'Kotlin-ThreeTen-BSD-3-Clause.txt', 'Kotlin-Boost-BSL-1.0.txt',
 ]
 const capacitor = [
   'android', 'core', 'app', 'browser', 'filesystem', 'haptics', 'network', 'share', 'splash-screen', 'status-bar',

@@ -9,6 +9,19 @@ import { readMavenGraph } from './read-native-graph.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const materials = noticeAssets(root)
+const approvedPslSource = 'https://raw.githubusercontent.com/publicsuffix/list/bf32ba1ae6228a185ebf297d636f1c6541149c45/public_suffix_list.dat'
+
+// Data-only owner exception. These are the exact bytes shipped in the reviewed OkHttp Android AAR
+// and reproduced independently from the immutable MPL source snapshot; no wildcard version or asset.
+const approvedPsl = {
+  path: 'assets/PublicSuffixDatabase.list',
+  bytes: 132737,
+  sha256: 'c75ab827afd7ffff59a51b14729c25dbfc3b45237eb40ccf02bec7b7d44304a4',
+}
+const approvedPslDocs = {
+  'licenses/OkHttp-PublicSuffixList-NOTICE.txt':'362ad8b05fc7042f86ac08a5747452052fe422d35cd19a36a28da3f42efffa01',
+  'licenses/PublicSuffixList-MPL-2.0.txt':'66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172',
+}
 const webPackages = [
   '@capacitor-community/sqlite', '@capacitor/app', '@capacitor/browser', '@capacitor/core',
   '@capacitor/filesystem', '@capacitor/haptics', '@capacitor/network', '@capacitor/share',
@@ -67,6 +80,10 @@ export function checkWebLicenseJson(bytes) {
 
 function readExpectedFiles() {
   const docs = Object.fromEntries([...materials].map(([name, bytes]) => [name, digest(bytes)]))
+  for (const [name, hash] of Object.entries(approvedPslDocs))
+    if (docs[name] !== hash) throw new Error('Publisher PSL notice/license changed: ' + name)
+  if (!materials.get('licenses/THIRD_PARTY_NOTICES.md').includes(approvedPslSource))
+    throw new Error('Offline notices must identify the exact public PSL source')
   const fonts = {}
   for (const [family, variants] of Object.entries({inter: ['400-normal','500-normal','600-normal','700-normal'],newsreader: ['500-italic','500-normal','600-normal','700-normal']}))
     for (const variant of variants) {
@@ -80,7 +97,7 @@ function readExpectedFiles() {
     x86:'1131cbc3f3dbe0aeffb556dccf1603aa82f0af8b97fa9d71366e1002dcef8cb3',
     x86_64:'a532a6b1b6d603a6abfae41bcba1c0a629e47719bb678777eccd3433dec57b30',
   }
-  return {docs, fonts, native}
+  return {docs, fonts, native, psl: approvedPsl}
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

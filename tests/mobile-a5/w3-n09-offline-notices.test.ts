@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -40,6 +41,17 @@ describe('N09: offline Android notices, renderer materials and native archive pr
     expect(a).toContain('The Inter Project Authors')
     expect(b).toContain('The Newsreader Project Authors')
     expect(a).not.toBe(b)
+  })
+
+  it('bundles the original notices and exact available source for the one approved PSL data file', () => {
+    const material = noticeAssets(root)
+    const digest = (file: string) => createHash('sha256').update(material.get('licenses/'+file)!).digest('hex')
+    expect(digest('OkHttp-PublicSuffixList-NOTICE.txt')).toBe('362ad8b05fc7042f86ac08a5747452052fe422d35cd19a36a28da3f42efffa01')
+    expect(digest('PublicSuffixList-MPL-2.0.txt')).toBe('66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172')
+    expect(material.get('licenses/THIRD_PARTY_NOTICES.md')!.toString()).toContain(
+      'https://raw.githubusercontent.com/publicsuffix/list/bf32ba1ae6228a185ebf297d636f1c6541149c45/public_suffix_list.dat',
+    )
+    expect(material.has('licenses/public_suffix_list.dat')).toBe(false)
   })
 
   it('accepts reviewed Maven components and BOMs, but not an unreviewed binary, coordinate or truncated metadata', () => {

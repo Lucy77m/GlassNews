@@ -29,6 +29,7 @@ androidx.navigationevent:navigationevent-android:1.0.0 (META-INF/androidx/naviga
 androidx.profileinstaller:profileinstaller:1.4.0 (META-INF/androidx/profileinstaller/profileinstaller/LICENSE.txt)
 androidx.savedstate:savedstate-android:1.4.0 (META-INF/androidx/savedstate/savedstate/LICENSE.txt)
 androidx.savedstate:savedstate-ktx:1.4.0 (META-INF/androidx/savedstate/savedstate-ktx/LICENSE.txt)
+androidx.startup:startup-runtime:1.2.0 (META-INF/androidx/startup/startup-runtime/LICENSE.txt)
 androidx.tracing:tracing-android:2.0.0 (META-INF/androidx/tracing/tracing/LICENSE.txt)
 androidx.webkit:webkit:1.17.1 (META-INF/androidx/webkit/webkit/LICENSE.txt)
 androidx.window:window-core-android:1.5.1 (META-INF/androidx/window/window-core/LICENSE.txt)

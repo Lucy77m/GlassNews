@@ -1,4 +1,4 @@
-# Android external Maven inventory; reviewed against W1 AAB BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb
+# Android external Maven inventory; verified against W3 OkHttp-enabled AAB BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb
 # Coordinate | binary SHA-256 (- means AAB metadata only) | license
 androidx.activity:activity-ktx:1.13.0 | b5541dc5f74e35389f1e9fdca8b5770c49d2c1360de16f398ce5c1e07a003244 | Apache-2.0
 androidx.activity:activity:1.13.0 | bd4f19a5f00effed0eecad0a310b1f2169b9fc66236a3ba743a222eb77747ee1 | Apache-2.0
@@ -56,7 +56,7 @@ androidx.savedstate:savedstate:1.4.0 | - | Apache-2.0
 androidx.security:security-crypto:1.1.0-alpha06 | 976111170b3f13d2f0f9457d9f9f579347143cb65c054265906d33c7618a4c2a | Apache-2.0
 androidx.sqlite:sqlite-framework:2.4.0 | ca6e503322b2e60374c2b36c95c50b16709d9388fe36e80fb23de1fbf7a6eb95 | Apache-2.0
 androidx.sqlite:sqlite:2.4.0 | bb7fa113112f7e4857496e222e3051d73a910add74bf40761e1bdae55b0216af | Apache-2.0
-androidx.startup:startup-runtime:1.1.1 | e0a6329a371262fe4c450372b70fdaf33b769ef6917094723787cfce896b1dd3 | Apache-2.0
+androidx.startup:startup-runtime:1.2.0 | f51d361d17b30b09cfb9e2aebf301d113f99437cbf462a066092795fb60eddd2 | Apache-2.0
 androidx.tracing:tracing-android:2.0.0 | b21800b83ed0e3e214742c8a94edee90130e0a9970c85e59161d161546f5fe9a | Apache-2.0
 androidx.tracing:tracing:2.0.0 | - | Apache-2.0
 androidx.vectordrawable:vectordrawable-animated:1.1.0 | 76da2c502371d9c38054df5e2b248d00da87809ed058f3363eae87ce5e2403f8 | Apache-2.0
@@ -71,11 +71,15 @@ androidx.window:window:1.5.1 | 3c3061966f012fc22f2e99701f683e82e732435ae2f2a1d5b
 com.google.code.gson:gson:2.8.9 | d3999291855de495c94c743761b8ab5176cfeabe281a5ab0d8e8d45326fd703e | Apache-2.0
 com.google.crypto.tink:tink-android:1.8.0 | 5efe8f1cb6e75814ae06793d5ff8d9b01e6f88ef97ecc062d14ebc27027dbf78 | Apache-2.0
 com.google.guava:listenablefuture:1.0 | e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069 | Apache-2.0
+com.squareup.okhttp3:okhttp-android:5.5.1 | ce00fd7751cf7e4f28ba73a0287b3cc0c62b8b83f038e428592eeef189513ee1 | Apache-2.0; separate MPL-2.0 PublicSuffixDatabase.list only (see original PSL NOTICE)
+com.squareup.okhttp3:okhttp:5.5.1 | - | Apache-2.0
+com.squareup.okio:okio-jvm:3.18.1 | b97b640557a650d15411f2be29aef558c4e422a83653cb18ba494311dbed18be | Apache-2.0
+com.squareup.okio:okio:3.18.1 | - | Apache-2.0
 io.ionic.libs:ionfilesystem-android:2.0.0 | 90c438f66e41932ee0dc9ca48a1b03a3739587a83218729c2df3cce226e0952c | MIT
 net.zetetic:sqlcipher-android:4.21.0 | ad958083ba8b8151a5323cea38ebe965537264fe86de744320760910dda4cc9a | Zetetic-Community (see Sqlcipher-Android and Sqlcipher-Core LICENSE)
 org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22 | 055f5cb24287fa106100995a7b47ab92126b81e832e875f5fa2cf0bd55693d0b | Apache-2.0
 org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22 | 4198b0eaf090a4f25b6f7e5a59581f4314ba8c9f6cd1d13ee9d348e65ed8f707 | Apache-2.0
-org.jetbrains.kotlin:kotlin-stdlib:2.2.20 | 8836ccffd3585fadda9901244b20d42901d2f3cd581058d8434e2ffabcf3a3e7 | Apache-2.0
+org.jetbrains.kotlin:kotlin-stdlib:2.2.21 | 6558a3d233da56a20934b32159f9db5f86ed5816ef098f78a2c223dc6abb79dd | Apache-2.0; included third-party BSD-3-Clause and BSL-1.0 texts in app notices
 org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0 | c2cb206d27017c7d1bf5ff179787397543d13748dbabb0d7237e1585e0b29044 | Apache-2.0
 org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0 | - | Apache-2.0
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0 | d1d75aa01dffbb4d1c520e67e4c4e7f5f6174718e7cb4632412503f2f0e604fa | Apache-2.0
