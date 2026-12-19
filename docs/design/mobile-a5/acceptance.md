@@ -101,7 +101,7 @@ W1 只收口合并，不替代 W5 模拟器与 W6 交接。数据互通、设备
 - 用户已另外批准仅原样附带 OkHttp 5.5.1 的这一份 MPL-2.0 公共后缀数据，不批准其他 MPL；AAR 与固定上游标签/原始清单已逐字节核实，精确数据来源为 [PSL commit bf32ba1](https://github.com/publicsuffix/list/blob/bf32ba1ae6228a185ebf297d636f1c6541149c45/public_suffix_list.dat)。此证据本身不是加入 OkHttp 后的双包验证。
 <!-- A5-W3-INT-CHECKPOINT-END -->
 
-## W3 · 原生可回放候选与产品选择（独立于 W6）
+## W3 · 原生候选留档与后续用户决定（独立于 W6）
 
 - 本地 mobile 的已签依赖/许可提交 b23a4b7；未接入 S04/N17 新传输。本次留档时 Git 索引为空，桌面 main 的 c17fed5 受跟踪内容未变。原生 V3 的 16 个文件另行冻结，未推送/签名/发布。
 - 安全/兼容取舍：旧 CapacitorHttp 与后台使用 URL.openConnection，原先未禁止系统代理选择；没有发现应用内代理控制或已测的旧设备代理兼容承诺。V3 对单个目的若必须经显式 HTTP/SOCKS 代理但不能核实上游连接，则拒绝，不静默直连。此路由选择会影响使用共用原生读取层的前后台和图片，以及 WebDAV 等；系统透明 VPN 与显式代理不同，真实环境未跑。
@@ -110,3 +110,5 @@ W1 只收口合并，不替代 W5 模拟器与 W6 交接。数据互通、设备
 - 最终候选 native 证据 artifacts/mobile-a5/w3-native/okhttp-combined-final2/receipt.json；源码 29 路径逐字节相同。650 个 Gradle 任务、JUnit 53/53，instrumentation APK 仅编译。R8 mapping 14,474,383 B；两个 release 均未签名、非 debuggable、7 权限；8 个应用插件未增加。APK 10,536,063 B，SHA-256 075d13a59998a81fc02d38223fe2f51f0a93e2e9a68c77131490496c9091fbb1；AAB 7,804,320 B，SHA-256 d9ea9c24c79336e866d6742a01b1a6c45cb7248dadc5c991b2f472691a13af64。
 - 双包均含 26 份固定离线材料与 1 份涵盖 17 个 JS 归属的清单、8 字体与 4 ABI，并逐字节核对唯一的 132,737 B PSL。Release Maven 85→89：新增 OkHttp/Okio 各两个坐标；Startup 1.1.1→1.2.0、Kotlin stdlib 2.2.20→2.2.21，其余 83 项未变。已有非导出 Startup provider 仅加入平台 metadata；没有实际启动耗时/联网结论。
 - 补证：合成普通 PNG 经生产 TS 桥和浏览器解码/点开/取消；浏览器本身未加载原图地址，非真实 Android 套接字。W5 仍需验证系统权限、设备生命周期与经过同意的跨端互通；以上不是 W6 候选或发布许可。
+
+**停靠点之后的决定**：用户已明确同意“地址无法核实时拒绝，不改直连”。适用于共用原生读取路径（包括 WebDAV）实际经显式系统代理而无法核实目标地址的请求，独立 LAN 专用通道不在其中。以上“待确认”是留档时状态，不是继续工作的阻塞；新增授权不等于设备已经实测。
