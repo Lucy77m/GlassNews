@@ -1,6 +1,6 @@
 # Stage R26 验收账本
 
-**W0–W5 已完成（W5 为本轮收口，W6 未开始，不能据此宣布 R26 完成）。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线），W2.5 开发工具建设提交为 `fa86634`，W3 基于 `fa86634` 执行，W4 基于 W3 提交 `6878efe` 执行（提交 `6126048`），W5 基于 W4 `6126048` 执行并本地提交，W6 未开始。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
+**W0–W6 已全部完成（W6 于 2026-12-20 完成全量双端门禁、串行实窗、离线 Android 回归与收口）。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线），W2.5 开发工具建设提交为 `fa86634`，W3 基于 `fa86634` 执行，W4 基于 W3 提交 `6878efe` 执行（提交 `6126048`），W5 基于 W4 `6126048` 执行并本地提交（`9bb917f`），W6 为最终验收与记账提交。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
 
 ## W0 基线（`4cb4549`，2026-12-19，修复前）
 
@@ -116,6 +116,25 @@
 
 **W5 结论**：三轨聚类调优与 R21 Embedding 重排的真实运行时接线均已完成且默认关闭严守 Zero-AI First；R26 独立端到端基准、顺序稳定性、对抗样例、Mock Embedding 收益/超时回退全部通过；冻结与留出硬基线零退化，允许集 dev 精度/召回提升；仅 `mobile:sync` 的 Capacitor 同步步骤因本机 Node 版本限制未完成并如实留账。
 
+## W6 全量双端硬门禁、串行实窗、离线 Android 回归与收口（2026-12-20，基于 W5 `9bb917f`）
+
+全部门禁原始日志位于 `artifacts/r26/logs/w6/`（本地忽略）；未生成 `release/r26/`，未执行 `git push` / `git tag` / GitHub Release。
+
+| W6 项目 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 1. 类型 / 构建 / 移动同步 | `pnpm typecheck`、`pnpm build`、`pnpm mobile:sync`（日志 `typecheck.log`、`build.log`、`mobile-sync.log`） | 全部退出 0：typecheck 0 错误；桌面构建成功，渲染入口 `out/renderer/assets/index-Dz1X9id6.js` 1,237,279 B ≤ 1.8 MB，并产出 `out/cli/glassnews.mjs`；`mobile:sync` 完整通过（`npx cap sync android` 在 Node v24.14.1 下成功，9 个 Capacitor 插件同步完成）；首屏入口 `dist-mobile/assets/index-C7qDttSG.js` **502,699 B ≤ 819,200 B**（≤ 550 KB 安全线），`dist-mobile/assets` 无真实 Node/Electron/linkedom 导入（仅运行时标识字符串 `electron` 与类名字面量），无跨语词典打包。 |
+| 2. 行数 / 红线 / 链接 / 四语 / 技能同步 | `node scripts/check-core-line-limits.mjs`、`check-redline-coverage.mjs`、`check-markdown-links.mjs`、`pnpm verify:i18n`、`pnpm verify:skill-sync`（日志同名 `.log`） | 全部 PASS：核心行数 26 项全在限内（`SourcesSection.tsx 293/420`、`SwarmView.tsx 266/380` 等）；红线守恒 PASS（10 阶段 / 58 原始条目 / 60 句）；Markdown 相对链接 PASS（167 份 / 601 条 / 0 死链）；四语 `i18n coverage OK: 0 hardcoded Chinese UI strings across 469 active desktop files`；技能同步 `51 tools / 9 resources / 7 prompts`。 |
+| 3. React Doctor 本地 | `npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain --no-score`（`react-doctor.log`） | 扫描 997 文件：共 **40** 条警告（Performance 2 + Maintainability 38），**0 errors / 0 security / 0 accessibility**，警告数 ≤ 40；官方分数按规则记 `NOT_RUN`。 |
+| 4. 全量单测与阶段/移动门禁 | `pnpm test` 默认并发（`test-default.log`、`test-default-retry.log`）；`pnpm test --maxWorkers=2`（`test-workers2.log`）；`pnpm verify:r17`–`r25` 与 `verify:mobile:a1`–`a5`（同名 `.log`） | 受控并发 **229 文件通过 / 4 跳过；1485 用例通过 / 22 跳过，退出 0**。默认并发运行两次均退出 1，仅 1 项既有对并发敏感的计时断言偶发超出：首次 `r11-performance.test.ts` `channel.p95 52.93 > 50`（`pnpm vitest run tests/r11-performance.test.ts` 单跑通过），重试 `r20-performance.test.ts` `inferWebWatchSelectors p95 86.09 > 30`（`benchmark:r24` 同机独立实测 7.84ms）；断言未改，不混写，如实保留失败日志。阶段门禁全绿：`verify:r17` 33、`r18` 19、`r19` 15、`r20` 31+1skip、`r21` 32+1skip、`r22` 70+1skip、`r23` 70+1skip、`r24` 80+1skip、`r25` 71；移动 `a1` 23、`a2` 26、`a3` 35、`a4` 36、`a5` 237 全通过。 |
+| 5. 聚类质量与基准 | `pnpm verify:r18:quality`、`pnpm verify:r24:quality`、`npx vitest run tests/r26-clustering-e2e-benchmark.test.ts`、`pnpm benchmark:r24`、`node scripts/benchmark-r26.mjs`（同名 `.log`） | 全部 PASS：R18 质量门禁 1/1；R24 dev P/R **0.8679 / 0.5476**、holdout P/R **0.9091 / 0.3333**（≥ 0.9000/0.3000）、冻结 600 对整体 P/R **0.8883 / 0.7952**（≥ 0.8883/0.7952）、`en-zh` R **1.0000**，旧 97%/90% 门槛如实 `WARN_NOT_MET`；R26 端到端基准 5/5（B-Cubed P 0.9368 / R 0.9415 / F1 0.9392、5 次顺序稳定性 min 0.9882 ≥ 0.92、早报/桥接误并 0）；`benchmark:r24` 退出 0；`benchmark-r26.mjs` 退出 0（R26 基准 + R18–R24 性能零回归）。 |
+| 6. 信源与评论实网探针 | `pnpm probe:sources --json`（`probe-sources.json.log`、`probe-sources.err.log`）、`pnpm probe:comments`（`probe-comments.log`） | 信源探针退出 0：**244/244 通过**（cn-direct 73/73、global 171/171；失败 0）；新鲜度 fresh 226 / aging 9 / stale 1（`dir:dir-cn-ftchinese-news` 33 天，诚实保留）/ zombie **0** / observation-only 8；`probe:comments` **12/12 PASS**，全部 `source=discovered`、`fallback_samples 0`，报告落盘 `artifacts/r26/probe-comments-r26.json`。 |
+| 7. E2E 与 40 格视觉矩阵 | `pnpm test:e2e`、`pnpm test:e2e:mobile`、`node scripts/verify-r21-visual-matrix.mjs`（同名 `.log`） | 桌面 E2E **13/13 通过**（2.3m）；移动 E2E **17/17 通过**（1.4m）；视觉矩阵 **40/40 PASS**（5 纸面 × 4 语 × 2 尺寸，每格 hosts=4 ≤ 8、overflow=0、静止 idle=0、移鼠 move=0、`css=0/0`）。 |
+| 8. 串行桌面实窗 | `pnpm verify:r7` → `pnpm verify:r9` → `pnpm verify:r10` → `pnpm verify:r25:shell`（`verify-r7.log` 等） | 严格串行全部退出 0：`verify:r7` **8/8**（含光学 idle=0/mouse=0/hosts=4、单实例锁、窗口几何恢复）；`verify:r9` 8 项 PASS（五视图双分辨率光学预算、信源体检 IPC、重算、检索、正文高亮、晨报、0 控制台错误）；`verify:r10` **14 项 PASS**（推演流式、双尺寸 WebGL2 零绘制与宿主预算、回测、反事实分叉、中止、硬预算、群体访谈、导出、0 错误）；`verify:r25:shell` 3/3（dev / win-unpacked / portable 三形态 HWND `AppUserModelID` + `WM_GETICON` PASS）。 |
+| 9. 离线 Android 回归 | `pwsh.exe -NoProfile -File scripts/build-android-debug.ps1 -RunTests`（`android-debug.log`）；另强制新鲜重跑 `:app:testDebugUnitTest --rerun-tasks`（`android-jvm-tests.log`） | 脚本退出 0：`pnpm mobile:sync` + `assembleDebug` 成功，Debug APK 产出 `android/app/build/outputs/apk/debug/app-debug.apk`；合并清单与 aapt2 双重核验精确 **7 项权限**（`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`），`allowBackup=false` 与 `usesCleartextTraffic=false` 校验通过。脚本内 Gradle 测试任务为 UP-TO-DATE，另以 `--rerun-tasks` 强制重跑（166 个任务实际执行，退出 0），测试 XML 汇总 **13 个测试类 / 60 用例通过 / 0 跳过 / 0 失败 / 0 错误**。 |
+| 10. 最终卫生与零发布 | `git diff -- src/components/liquid-glass/`、`ls plans`、`sha256sum -c artifacts/r26/release-r16-r25-before.sha256`、冻结语料 `sha256sum`、`git tag`、`git status` | `src/components/liquid-glass/` **0 diff / 0 变更名**；`plans/` 顶层仅 `CURRENT.md` 与 `SPEC.md`（`archive/` 为既有目录）；`release/r16..r25` 顶层 64 个历史文件 SHA-256 全部 OK、文件清单一致，无 `release/r26/`；冻结语料哈希未变（R17 600 对 `8c67c6b7…ba27`、R24 `a5a1f47a…a344`、R25 `e252653e…149f`、`docs/design/r25/xlingual-audit-lock.json` `3ea74913…57cb`）；`docs/assets/social-preview.miora` 仍为唯一未跟踪文件且 SHA-256 保持 `811206b6…55fd`；未新增 tag（仅既有 `v0.1.0`）、未 push / 建 Release；基准运行生成的受跟踪 `artifacts/r23/benchmark-r23.json` 计时字段已还原至 HEAD。 |
+
+**W6 结论**：R26 全部 W0–W6 波次已完成；双端全量自动化、聚类防过拟合质量门禁与 R26 独立基准、实网信源/评论探针、E2E 与 40 格视觉矩阵、四项串行桌面实窗、离线 Android Debug 构建与 JVM 60/60、行数与卫生红线全部实测通过；默认并发全量单测的 1 项既有并发敏感计时断言波动与旧 97%/90% 聚类门槛按约定如实记 `WARN_NOT_MET`；官方 React Doctor 分数与历史 `release/r16..r25` 保持不动；严格零发布、未生成 `release/r26/`。
+
 ## 波次状态
 
 | 波次 | 需要的实测结果 | 当前 |
@@ -125,6 +144,6 @@
 | W3 信源体检 | `probe-before.json`、`probe-comments-r26.json`、解析器单测、默认 27/56、源包 11/目录 99/评论 12、实网 100% 后重锁 | 已完成（本地提交，见上节 W3 收口实测） |
 | W4 运行时健康 | 304/停更/缺时字段单测、四语同步、0 新增玻璃宿主 | 已完成（基于 W3 `6878efe` 本地提交，见上节 W4 收口实测） |
 | W5 聚类调优与基准 | 三轨整改、Embedding 默认关闭 + Mock 单测、R26 基准 B-Cubed/5x 稳定性 ≥ 0.92/0 误并/收益与回退、冻结集不退化 | 已完成（基于 W4 `6126048`，本轮本地提交；见下节 W5 收口实测） |
-| W6 全量门禁 | 实施计划 §5 W6 全部 10 项逐项实测、串行实窗、离线 Android JVM 60/60、零发布卫生核对 | NOT_RUN |
+| W6 全量门禁 | 实施计划 §5 W6 全部 10 项逐项实测、串行实窗、离线 Android JVM 60/60、零发布卫生核对 | 已完成（基于 W5 `9bb917f`，见上节 W6 收口实测） |
 
 未实测项一律记 `NOT_RUN`，软目标未达记 `WARN_NOT_MET`；不得用局部通过或历史阶段结果代替本轮实测。
