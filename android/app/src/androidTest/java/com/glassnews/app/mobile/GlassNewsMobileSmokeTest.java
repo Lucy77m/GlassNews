@@ -66,6 +66,15 @@ public class GlassNewsMobileSmokeTest {
     public void launchesWithWebViewReadyAndRegistersAllEightPlugins() throws Exception {
         android.app.Instrumentation instrumentation =
             InstrumentationRegistry.getInstrumentation();
+        // The device gate binds this live instrumentation stream to a fresh run. Manual
+        // AndroidJUnitRunner invocations without a nonce continue working normally.
+        String runId = InstrumentationRegistry.getArguments().getString("a5RunId", "");
+        if (!runId.isEmpty()) {
+            assertTrue("Invalid smoke-run receipt", runId.matches("[0-9a-f]{32}"));
+            android.os.Bundle live = new android.os.Bundle();
+            live.putString("a5RunId", "A5_DEVICE_RECEIPT:" + runId);
+            instrumentation.sendStatus(2, live);
+        }
         Context context = instrumentation.getTargetContext();
         Intent intent = new Intent(context, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
