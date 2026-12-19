@@ -148,7 +148,8 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
     }
 
     // Journal mode cannot change inside a transaction; foreign_keys is a no-op there.
-    await this.db.execute('PRAGMA journal_mode = WAL;', false)
+    // The journal-mode setter returns a row, which Android execSQL cannot consume.
+    await this.db.query('PRAGMA journal_mode = WAL')
     await this.db.execute('PRAGMA foreign_keys = ON;', false)
     const journal = await this.db.query('PRAGMA journal_mode')
     const foreignKeys = await this.db.query('PRAGMA foreign_keys')
