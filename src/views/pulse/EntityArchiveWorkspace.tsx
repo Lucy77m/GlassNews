@@ -194,7 +194,7 @@ export function EntityArchiveWorkspace({
     onToast?.(t('r23.entity.addMainlineToast', { entity: profile.entity }))
   }
 
-  const rail = (
+  const renderEntitySearch = () => (
     <RailColumn ariaLabel={t('r23.entity.title')}>
       <div className="space-y-3">
         <div className="gn-watchlist-search">
@@ -262,7 +262,11 @@ export function EntityArchiveWorkspace({
     </RailColumn>
   )
 
-  const main = (
+  const rail = (
+    renderEntitySearch()
+  )
+
+  const renderEntityProfile = () => (
     <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-6 lg:px-10">
       {!entity ? (
         <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-10 text-center">
@@ -376,6 +380,10 @@ export function EntityArchiveWorkspace({
         </div>
       ) : null}
     </div>
+  )
+
+  const main = (
+    renderEntityProfile()
   )
 
   return <SplitWorkspace main={main} rail={rail} collapsed={rightRailCollapsed ?? false} railPosition="right" />

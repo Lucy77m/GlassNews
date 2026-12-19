@@ -1,3 +1,4 @@
+import { readModuleSource } from './module-source'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -240,7 +241,7 @@ describe('R6 channel previews batch query', () => {
 
 describe('R6 channels view contract', () => {
   it('drops the repeated platform name from reader rows and keeps the single-source refresh', () => {
-    const source = readFileSync(resolve(ROOT_DIR, 'src/views/channels/ChannelsView.tsx'), 'utf8')
+    const source = readModuleSource('src/views/channels/ChannelsView.tsx')
     expect(source).not.toContain('displaySourceName(item)')
     expect(source).toContain("t('channels.backToNewsstand')")
     expect(source).toContain("t('channels.quickFilterOfKeywordsIn')")

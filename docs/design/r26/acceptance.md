@@ -1,6 +1,6 @@
 # Stage R26 验收账本
 
-**W0、W1 已完成：W0 账本/基线/毛刺与 W1 聚类内核合拢/Bug 修复已收口；W2–W6 尚未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线）。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
+**W0–W2 已完成，W3–W6 未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线）。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
 
 ## W0 基线（`4cb4549`，2026-12-19，修复前）
 
@@ -55,14 +55,26 @@
 | 桌面构建与全量单测 | `pnpm build`、`pnpm test --maxWorkers=2` | `build` 退出 0（含 CLI 产物）；全量受控并发 223 文件通过 / 4 跳过，1,443 用例通过 / 22 跳过，退出 0（较 W0 基线 +2 文件 / +6 用例即本轮新增回归测试）；日志 `artifacts/r26/logs/w1-build-desktop.log`、`w1-full-test-workers2.log` |
 | 冻结边界 | `git diff -- src/components/liquid-glass/`、受保护文件 | `liquid-glass` 0 diff；未触碰 `release/r16..r25/`、冻结语料、`docs/design/r25/xlingual-audit-lock.json`、`docs/assets/social-preview.miora`（仍未跟踪）；`plans/` 顶层仅 2 份文件 |
 
-**W1 结论**：聚类共享内核已合拢到 `src/core/clustering/` 并保持移动端零 Node 导入、首屏体积零膨胀；两处现网 Bug 已修复并有回归单测；纯重构阶段两端聚类质量分值与基线逐比特一致。W2 尚未开始。
+**W1 结论**：聚类共享内核已合拢到 `src/core/clustering/` 并保持移动端零 Node 导入、首屏体积零膨胀；两处现网 Bug 已修复并有回归单测；纯重构阶段两端聚类质量分值与基线逐比特一致。
 
-## 后续波次（尚未开始）
+## W2 瘦身与归并（2026-12-19，本地 main，基线 f4999b0）
+
+| 核查项 | 实测结果 |
+| --- | --- |
+| 行数 | 26 项通过。globals 67 行，保留原有 Tailwind base，8 个 gn-components 子表最长 345 行。defaults 100、tools-registry 75、search-index 8、storage-maintenance 348、translation-service 123、PulseView 258、ChannelsView 279、usePaletteCommandItems 132、QuickCaptureModal 333。main 309、mcp-ipc 164。 |
+| 兼容性 | 9 个 TS/TSX 入口及 mcp-ipc 导出名与 W1 一致。9 份迁移除文件末换行外一致，8 份 IPC 实现除相对导入与末换行外一致，5 个 mcp 通道名不变。MCP 51/9/7 定义深比较一致。源码断言覆盖原入口和拆分模块。删除未用分词函数、重复标签函数和冗余导入，保留 Reddit 契约。 |
+| React Doctor 0.9.23 | 账本历史值 99，本轮初扫 110。全仓最终 38 条可维护性警告，0 errors / security / accessibility。关闭遥测、供应链与评分，官方分 NOT_RUN。拆分桌面与移动渲染分支，处理请求过期保护、表单草稿、回执读取与依赖项。 |
+| 自动验证 | typecheck、build、verify:skill-sync、verify:i18n（468 个桌面文件）、pnpm test --maxWorkers=2（223 文件、1,443 通过、22 跳过、0 失败）通过。桌面构建仍提示部分动态导入不能独立分包。 |
+| 真实窗口 | 最终构建 R21 矩阵 40/40，每组 4 个玻璃宿主、溢出 0、静止和移鼠绘制 0。liquid-glass 无改动。 |
+| 移动补验 | build:mobile 通过，首屏 502,545 B，较 W1 增加 226 B，低于 510 KB。Vite 提示超过 500 kB。未执行 Android 打包或设备验收。 |
+| 本地证据 | `artifacts/r26/w2/` 保存构建、诊断、测试与实窗日志。严格零发布，未进入 W3。 |
+
+## 波次状态
 
 | 波次 | 需要的实测结果 | 当前 |
 | --- | --- | --- |
 | W1 聚类内核合拢 | 见上节 W1 收口实测 | 已完成（本地提交） |
-| W2 瘦身与归并 | 10 文件行数、`check-core-line-limits` 棘轮、React Doctor ≤ 40 警告（0 error/security/a11y）、`build`、`verify:skill-sync`、`verify:i18n`、视觉矩阵 40/40 | NOT_RUN |
+| W2 瘦身与归并 | 10 文件行数、`check-core-line-limits` 棘轮、React Doctor ≤ 40 警告（0 error/security/a11y）、`build`、`verify:skill-sync`、`verify:i18n`、视觉矩阵 40/40 | 已完成（本地提交） |
 | W3 信源体检 | `probe-before.json`、`probe-comments-r26.json`、解析器单测、默认 27/56、源包 11/目录 99/评论 12、实网 100% 后重锁 | NOT_RUN |
 | W4 运行时健康 | 304/停更/缺时字段单测、四语同步、0 新增玻璃宿主 | NOT_RUN |
 | W5 聚类调优与基准 | 三轨整改、Embedding 默认关闭 + Mock 单测、R26 基准 B-Cubed/5x 稳定性 ≥ 0.92/0 误并/收益与回退、冻结集不退化 | NOT_RUN |

@@ -1,3 +1,4 @@
+import type { RsshubRouteTemplate } from '@/lib/rsshub-presets'
 import { useEffect, useRef, useState } from 'react'
 import { Download, Globe2, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -412,21 +413,7 @@ export function CustomRssAndToolsPanel({
               }))
             }}
           >
-            <div className="w-[320px] max-w-full space-y-1">
-              <div className="flex gap-1.5">
-                <input
-                  type="url"
-                  aria-label={t('settings.optionalLocalProxyAddress')}
-                  value={proxyDraft}
-                  onChange={(e) => setProxyDraft(e.target.value)}
-                  onBlur={commitProxy}
-                  placeholder={t('settings.http127001')}
-                  className="gn-input gn-meta h-8 flex-1 font-mono"
-                />
-                <EditorialButton variant="secondary" size="sm" onClick={commitProxy}>{t('settings.application')}</EditorialButton>
-              </div>
-              {proxyError && <div className="gn-meta text-[var(--vermilion)]">{proxyError}</div>}
-            </div>
+            {renderSourceProxy({ t, proxyDraft, setProxyDraft, commitProxy, proxyError })}
           </SettingRow>
 
           <SettingRow
@@ -442,77 +429,10 @@ export function CustomRssAndToolsPanel({
               }))
             }}
           >
-            <div className="w-[300px] max-w-full space-y-1">
-              <div className="flex gap-1.5">
-                <input
-                  type="url"
-                  aria-label={t('settings.customRsshubAddress')}
-                  value={rsshubDraft}
-                  onChange={(e) => setRsshubDraft(e.target.value)}
-                  onBlur={commitRsshub}
-                  placeholder={t('settings.httpsRsshubExampleComOptional')}
-                  className="gn-input gn-meta h-8 flex-1 font-mono"
-                />
-                <EditorialButton variant="secondary" size="sm" onClick={commitRsshub}>{t('settings.application')}</EditorialButton>
-              </div>
-              {rsshubError && <div className="gn-meta text-[var(--vermilion)]">{rsshubError}</div>}
-            </div>
+            {renderRssHubAddress({ t, rsshubDraft, setRsshubDraft, commitRsshub, rsshubError })}
           </SettingRow>
 
-          <SettingRow
-            label={t('settings.rsshubQuickAssemblyOfCommonly')}
-            description={selectedRsshubTemplate.hint}
-          >
-            <div className="w-[340px] max-w-full space-y-2">
-              <div className="flex flex-wrap gap-1.5">
-                <select
-                  aria-label={t('settings.selectRsshubRoutingTemplate')}
-                  value={rsshubTemplateId}
-                  onChange={(e) => setRsshubTemplateId(e.target.value)}
-                  className="gn-input gn-meta h-8 w-36"
-                >
-                  {RSSHUB_ROUTE_TEMPLATES.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {tpl.label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  aria-label={t('settings.rsshubRoutingParameters')}
-                  value={rsshubParam}
-                  onChange={(e) => setRsshubParam(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') appendRsshubSubscription()
-                  }}
-                  placeholder={selectedRsshubTemplate.placeholder}
-                  className="gn-input gn-meta h-8 min-w-[120px] flex-1 font-mono"
-                />
-                <EditorialButton
-                  variant="secondary"
-                  size="sm"
-                  icon={<Plus size={12} />}
-                  onClick={() => appendRsshubSubscription()}
-                >{t('settings.joinIn')}</EditorialButton>
-              </div>
-              {selectedRsshubTemplate.quickSamples && (
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="gn-meta text-[var(--ink-subtle)]">{t('settings.quick')}</span>
-                  {selectedRsshubTemplate.quickSamples.map((sample) => (
-                    <button
-                      key={sample.param}
-                      type="button"
-                      onClick={() => appendRsshubSubscription(sample.param)}
-                      className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
-                    >
-                      {sample.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {rsshubNotice && <div className="gn-meta text-[var(--ink-muted)]">{rsshubNotice}</div>}
-            </div>
-          </SettingRow>
+          {renderRssHubTemplates({ t, selectedRsshubTemplate, rsshubTemplateId, setRsshubTemplateId, rsshubParam, setRsshubParam, appendRsshubSubscription, rsshubNotice })}
         </div>
       </section>
 
@@ -646,5 +566,146 @@ export function CustomRssAndToolsPanel({
         )}
       </section>
     </>
+  )
+}
+
+function renderSourceProxy({
+  t,
+  proxyDraft,
+  setProxyDraft,
+  commitProxy,
+  proxyError,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  proxyDraft: string
+  setProxyDraft: React.Dispatch<React.SetStateAction<string>>
+  commitProxy: () => void
+  proxyError: string | null
+}) {
+  return (
+    <div className="w-[320px] max-w-full space-y-1">
+      <div className="flex gap-1.5">
+        <input
+          type="url"
+          aria-label={t('settings.optionalLocalProxyAddress')}
+          value={proxyDraft}
+          onChange={(e) => setProxyDraft(e.target.value)}
+          onBlur={commitProxy}
+          placeholder={t('settings.http127001')}
+          className="gn-input gn-meta h-8 flex-1 font-mono"
+        />
+        <EditorialButton variant="secondary" size="sm" onClick={commitProxy}>{t('settings.application')}</EditorialButton>
+      </div>
+      {proxyError && <div className="gn-meta text-[var(--vermilion)]">{proxyError}</div>}
+    </div>
+  )
+}
+
+function renderRssHubAddress({
+  t,
+  rsshubDraft,
+  setRsshubDraft,
+  commitRsshub,
+  rsshubError,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  rsshubDraft: string
+  setRsshubDraft: React.Dispatch<React.SetStateAction<string>>
+  commitRsshub: () => void
+  rsshubError: string | null
+}) {
+  return (
+    <div className="w-[300px] max-w-full space-y-1">
+      <div className="flex gap-1.5">
+        <input
+          type="url"
+          aria-label={t('settings.customRsshubAddress')}
+          value={rsshubDraft}
+          onChange={(e) => setRsshubDraft(e.target.value)}
+          onBlur={commitRsshub}
+          placeholder={t('settings.httpsRsshubExampleComOptional')}
+          className="gn-input gn-meta h-8 flex-1 font-mono"
+        />
+        <EditorialButton variant="secondary" size="sm" onClick={commitRsshub}>{t('settings.application')}</EditorialButton>
+      </div>
+      {rsshubError && <div className="gn-meta text-[var(--vermilion)]">{rsshubError}</div>}
+    </div>
+  )
+}
+
+function renderRssHubTemplates({
+  t,
+  selectedRsshubTemplate,
+  rsshubTemplateId,
+  setRsshubTemplateId,
+  rsshubParam,
+  setRsshubParam,
+  appendRsshubSubscription,
+  rsshubNotice,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  selectedRsshubTemplate: RsshubRouteTemplate
+  rsshubTemplateId: string
+  setRsshubTemplateId: React.Dispatch<React.SetStateAction<string>>
+  rsshubParam: string
+  setRsshubParam: React.Dispatch<React.SetStateAction<string>>
+  appendRsshubSubscription: (paramOverride?: string) => void
+  rsshubNotice: string | null
+}) {
+  return (
+    <SettingRow
+      label={t('settings.rsshubQuickAssemblyOfCommonly')}
+      description={selectedRsshubTemplate.hint}
+    >
+      <div className="w-[340px] max-w-full space-y-2">
+        <div className="flex flex-wrap gap-1.5">
+          <select
+            aria-label={t('settings.selectRsshubRoutingTemplate')}
+            value={rsshubTemplateId}
+            onChange={(e) => setRsshubTemplateId(e.target.value)}
+            className="gn-input gn-meta h-8 w-36"
+          >
+            {RSSHUB_ROUTE_TEMPLATES.map((tpl) => (
+              <option key={tpl.id} value={tpl.id}>
+                {tpl.label}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            aria-label={t('settings.rsshubRoutingParameters')}
+            value={rsshubParam}
+            onChange={(e) => setRsshubParam(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') appendRsshubSubscription()
+            }}
+            placeholder={selectedRsshubTemplate.placeholder}
+            className="gn-input gn-meta h-8 min-w-[120px] flex-1 font-mono"
+          />
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            icon={<Plus size={12} />}
+            onClick={() => appendRsshubSubscription()}
+          >{t('settings.joinIn')}</EditorialButton>
+        </div>
+        {selectedRsshubTemplate.quickSamples && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="gn-meta text-[var(--ink-subtle)]">{t('settings.quick')}</span>
+            {selectedRsshubTemplate.quickSamples.map((sample) => (
+              <button
+                key={sample.param}
+                type="button"
+                onClick={() => appendRsshubSubscription(sample.param)}
+                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+              >
+                {sample.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {rsshubNotice && <div className="gn-meta text-[var(--ink-muted)]">{rsshubNotice}</div>}
+      </div>
+    </SettingRow>
   )
 }

@@ -130,6 +130,31 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
       : board === 'all' ? t('github.cumulativeStarDescendingOrder') : board === 'search' ? t('github.warehouseSearchCumulativeStarDescending')
         : board === 'trending' ? (topic ? t('github.githubTrendingMatchFieldsBy') : t('github.githubTrendingStarIncrementFor'))
           : t('github.tagsNotesAndTrendsAre')
+  const renderRepositoryList = () => (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={listScrollRef} aria-label={t('github.warehouseResults')} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto">
+      {!listPending && !repos.length && !listMessage &&
+        <p className="gn-caption px-1 py-6 text-[var(--ink-muted)]">{board === 'tracked' ? t('github.addLocalTrackingInRepository') : t('github.thereIsNoMatchingRepository')}</p>}
+      {repos.map((repo, index) => (
+        <button type="button" key={repo.name} data-github-repo={repo.name} aria-pressed={selected?.name === repo.name}
+          onClick={() => setSelection(repo.name)} className="gn-github-repo w-full border-b border-[var(--rule)] px-2 py-3 text-left">
+          <span className="gn-ui flex min-w-0 items-baseline gap-2">
+            {board !== 'tracked' && <span className="gn-caption w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">{index + 1}</span>}
+            <strong className="min-w-0 truncate" title={repo.name}>{repo.name}</strong>
+          </span>
+          {repo.description && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">{repo.description}</span>}
+          <span className="gn-caption mt-1 flex flex-wrap gap-x-2 text-[var(--ink-subtle)]">
+            {repo.language && <span>{repo.language}</span>}<span>★ {starFormat.format(repo.stars)}</span>
+            {board === 'trending' && repo.gain !== undefined && <strong className="text-[var(--accent)]">+{starFormat.format(repo.gain)} stars</strong>}
+            {board === 'tracked' && (tracks[index]?.unread.length ?? 0) > 0 && <strong className="text-[var(--accent)]">{t('github.newVersion2')}{' '}{tracks[index].unread.length}</strong>}
+          </span>
+        </button>
+      ))}
+    </div>
+    <ScrollToTopButton scrollRef={listScrollRef} resetKey={board + ':' + selection} />
+    </div>
+  )
+
   return (
     <div className="flex h-full min-h-0 flex-col">
     <ReleaseHighlightsStrip onOpenRepo={(key) => { setBoard('tracked'); setSelection(key) }} />
@@ -175,28 +200,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
                 className="ml-1 cursor-pointer text-[var(--accent)] underline">{t('section.sources')}</button>}
             </p>}
           </div>
-          <div className="relative flex min-h-0 flex-1 flex-col">
-          <div ref={listScrollRef} aria-label={t('github.warehouseResults')} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto">
-            {!listPending && !repos.length && !listMessage &&
-              <p className="gn-caption px-1 py-6 text-[var(--ink-muted)]">{board === 'tracked' ? t('github.addLocalTrackingInRepository') : t('github.thereIsNoMatchingRepository')}</p>}
-            {repos.map((repo, index) => (
-              <button type="button" key={repo.name} data-github-repo={repo.name} aria-pressed={selected?.name === repo.name}
-                onClick={() => setSelection(repo.name)} className="gn-github-repo w-full border-b border-[var(--rule)] px-2 py-3 text-left">
-                <span className="gn-ui flex min-w-0 items-baseline gap-2">
-                  {board !== 'tracked' && <span className="gn-caption w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">{index + 1}</span>}
-                  <strong className="min-w-0 truncate" title={repo.name}>{repo.name}</strong>
-                </span>
-                {repo.description && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">{repo.description}</span>}
-                <span className="gn-caption mt-1 flex flex-wrap gap-x-2 text-[var(--ink-subtle)]">
-                  {repo.language && <span>{repo.language}</span>}<span>★ {starFormat.format(repo.stars)}</span>
-                  {board === 'trending' && repo.gain !== undefined && <strong className="text-[var(--accent)]">+{starFormat.format(repo.gain)} stars</strong>}
-                  {board === 'tracked' && (tracks[index]?.unread.length ?? 0) > 0 && <strong className="text-[var(--accent)]">{t('github.newVersion2')}{' '}{tracks[index].unread.length}</strong>}
-                </span>
-              </button>
-            ))}
-          </div>
-          <ScrollToTopButton scrollRef={listScrollRef} resetKey={board + ':' + selection} />
-          </div>
+          {renderRepositoryList()}
         </aside>
       }
       main={selected ? <GitHubRepoReaderPane key={selected.name} repo={selected} track={track}

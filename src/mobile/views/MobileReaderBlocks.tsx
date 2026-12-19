@@ -1,3 +1,4 @@
+import { countTextMatches } from './text-matches'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Copy, FolderPlus, Highlighter, Image as ImageIcon, Sparkles, Trash2, Volume2 } from 'lucide-react'
@@ -28,21 +29,6 @@ function highlightClassFor(color: MobileHighlightColor): string {
   return 'gn-mobile-hl-amber'
 }
 
-/** Count case-insensitive substring matches for the in-page find bar. */
-export function countTextMatches(text: string, query: string): number {
-  const q = query.trim().toLowerCase()
-  if (!q) return 0
-  let count = 0
-  let from = 0
-  const lower = text.toLowerCase()
-  while (from <= lower.length - q.length) {
-    const idx = lower.indexOf(q, from)
-    if (idx < 0) break
-    count += 1
-    from = idx + q.length
-  }
-  return count
-}
 
 /** Pure React text splitter — renders safe `<mark>` hits without raw HTML injection. */
 function renderMarkedText(
@@ -287,7 +273,7 @@ function ReaderBlockItem({
   if (block.type === 'list') {
     const ListTag = block.ordered ? 'ol' : 'ul'
     let offset = matchStartIndex
-    return (
+    const renderImagePlaceholder = () => (
       <div className={wrapperCls}>
         <ListTag
           className={cn(
@@ -304,9 +290,13 @@ function ReaderBlockItem({
         </ListTag>
       </div>
     )
+
+    return (
+      renderImagePlaceholder()
+    )
   }
 
-  return (
+  const renderImageButton = () => (
     <button
       type="button"
       onClick={() => onSelectBlock(index)}
@@ -354,6 +344,10 @@ function ReaderBlockItem({
         </p>
       ) : null}
     </button>
+  )
+
+  return (
+    renderImageButton()
   )
 }
 

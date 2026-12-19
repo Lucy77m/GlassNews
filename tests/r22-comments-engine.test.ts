@@ -1,3 +1,4 @@
+import { readModuleSource } from './module-source'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
@@ -948,7 +949,7 @@ describe('R22 W4 · comments engine', () => {
   })
 
   it('wires R22 IPC channels, preload bridge and safe payload parsing without growing main.ts', () => {
-    const ipcSource = read('electron/ipc/r22-discussions-ipc.ts')
+    const ipcSource = readModuleSource('electron/ipc/r22-discussions-ipc.ts')
     for (const channel of [
       'r22:comments-fetch-article',
       'r22:comments-fetch-topic',

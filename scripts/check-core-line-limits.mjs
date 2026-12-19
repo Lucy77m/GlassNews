@@ -8,11 +8,25 @@
  * 使用方法：node scripts/check-core-line-limits.mjs [--json]
  */
 
-import { readFileSync, existsSync } from 'node:fs'
+import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 const root = process.cwd()
 const LIMITS = [
+  ['src/settings/defaults.ts', 420],
+  ['electron/mcp/tools-registry.ts', 120],
+  ['electron/backend/search-index.ts', 350],
+  ['electron/backend/storage-maintenance.ts', 350],
+  ['electron/translation-service.ts', 320],
+  ['src/views/pulse/PulseView.tsx', 380],
+  ['src/views/channels/ChannelsView.tsx', 380],
+  ['src/components/modals/usePaletteCommandItems.ts', 280],
+  ['src/components/modals/QuickCaptureModal.tsx', 340],
+  ['src/styles/globals.css', 120],
+  ['src/mobile/MobileApp.tsx', 350],
+  ['src/mobile/views/MobileReaderView.tsx', 450],
+  ...readdirSync(join(root, 'src/styles/global')).filter(name => name.endsWith('.css'))
+    .map(name => [`src/styles/global/${name}`, 380]),
   ['electron/main.ts', 350],
   ['electron/backend-service.ts', 250],
   ['src/app/App.tsx', 450],

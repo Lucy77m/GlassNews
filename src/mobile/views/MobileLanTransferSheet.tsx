@@ -237,178 +237,218 @@ export function MobileLanTransferSheet({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-          <section className="space-y-2.5 rounded-xl border border-[var(--rule)] bg-[var(--canvas)] p-3">
-            <div className="flex items-center gap-2">
-              <Link2 className="h-4 w-4 text-[var(--ink)]" />
-              <h3 className="text-sm font-semibold text-[var(--ink)]">
-                {t('mobile.a4.lan.pairingTitle')}
-              </h3>
-            </div>
-            <p className="text-xs leading-relaxed text-[var(--muted)]">{t('mobile.a4.lan.desc')}</p>
-            <label className="block space-y-1">
-              <span className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.pairingLabel')}</span>
-              <textarea
-                value={pairingInput}
-                onChange={(e) => setPairingInput(e.target.value)}
-                rows={2}
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder={t('mobile.a4.lan.pairingPlaceholder')}
-                className="gn-mobile-touch w-full resize-none rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--muted)]"
-                data-testid="lan-pairing-input"
-              />
-            </label>
-            <button
-              type="button"
-              disabled={busy !== 'none'}
-              onClick={() => void handleSync()}
-              className="gn-mobile-touch inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)] disabled:opacity-50"
-              data-testid="lan-sync-btn"
-            >
-              {busy === 'sync' ? (
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Download className="h-3.5 w-3.5" />
-              )}
-              <span>{busy === 'sync' ? t('mobile.a4.lan.syncing') : t('mobile.a4.lan.sync')}</span>
-            </button>
-          </section>
-
-          <section className="space-y-2.5 rounded-xl border border-[var(--rule)] bg-[var(--canvas)] p-3">
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[var(--ink)]" />
-              <h3 className="text-sm font-semibold text-[var(--ink)]">
-                {t('mobile.a4.lan.gnxferTitle')}
-              </h3>
-            </div>
-            <p className="text-xs leading-relaxed text-[var(--muted)]">
-              {t('mobile.a4.lan.gnxferDesc')}
-            </p>
-
-            <label className="block space-y-1">
-              <span className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.passphrase')}</span>
-              <input
-                type="password"
-                value={passphrase}
-                onChange={(e) => setPassphrase(e.target.value)}
-                autoComplete="new-password"
-                placeholder={t('mobile.a4.lan.passphrasePlaceholder')}
-                className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 text-xs text-[var(--ink)] placeholder:text-[var(--muted)]"
-                data-testid="lan-passphrase-input"
-              />
-            </label>
-
-            <label className="gn-mobile-touch flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--rule)] bg-[var(--sheet)] px-3 py-2">
-              <input
-                type="checkbox"
-                checked={includeCredentials}
-                onChange={(e) => setIncludeCredentials(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0"
-                data-testid="lan-include-credentials-toggle"
-              />
-              <span className="min-w-0">
-                <span className="block text-xs font-medium text-[var(--ink)]">
-                  {t('mobile.a4.lan.includeCredentials')}
-                </span>
-                <span className="mt-0.5 block text-xs leading-relaxed text-[var(--muted)]">
-                  {t('mobile.a4.lan.includeCredentialsDesc')}
-                </span>
-              </span>
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.packageLabel')}</span>
-              <textarea
-                value={packageText}
-                onChange={(e) => setPackageText(e.target.value)}
-                rows={4}
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder={t('mobile.a4.lan.packagePlaceholder')}
-                className="gn-mobile-touch w-full resize-y rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 py-2 font-mono text-xs text-[var(--ink)] placeholder:text-[var(--muted)]"
-                data-testid="lan-package-text"
-              />
-            </label>
-            {packageText.trim() ? (
-              <p className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.packageReady')}</p>
-            ) : null}
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={busy !== 'none'}
-                onClick={() => void handleExport()}
-                className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
-                data-testid="lan-export-btn"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>{busy === 'export' ? t('mobile.a4.lan.exporting') : t('mobile.a4.lan.export')}</span>
-              </button>
-              <button
-                type="button"
-                disabled={busy !== 'none' || !packageText.trim()}
-                onClick={() => void handleImport()}
-                className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)] disabled:opacity-50"
-                data-testid="lan-import-btn"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                <span>{busy === 'import' ? t('mobile.a4.lan.importing') : t('mobile.a4.lan.import')}</span>
-              </button>
-            </div>
-
-            {packageText.trim() ? (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => void handleCopyPackage()}
-                  className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--rule)] px-3 text-xs font-medium text-[var(--ink)]"
-                  data-testid="lan-copy-package"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>{t('mobile.a4.lan.copyPackage')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSavePackage()}
-                  className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--rule)] px-3 text-xs font-medium text-[var(--ink)]"
-                  data-testid="lan-save-package"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  <span>{t('mobile.a4.lan.saveShare')}</span>
-                </button>
-              </div>
-            ) : null}
-          </section>
-
-          <section className="space-y-2 rounded-xl border border-[var(--rule)] bg-[var(--canvas)] p-3">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-              <History className="h-3.5 w-3.5" />
-              <span>{t('mobile.a4.lan.history')}</span>
-            </p>
-            {history.length === 0 ? (
-              <p className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.historyEmpty')}</p>
-            ) : (
-              <ul className="space-y-1.5" data-testid="lan-history-list">
-                {history.map((run) => (
-                  <li key={run.id} className="text-xs text-[var(--muted)]">
-                    {t('mobile.a4.lan.historyItem', {
-                      time: formatShortClock(run.completed_at ?? run.started_at),
-                      mode: t(MODE_KEY[run.mode]),
-                      status: t(STATUS_KEY[run.status]),
-                      count: run.item_count,
-                    })}
-                    {run.error_code ? <span> · {run.error_code}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="text-xs leading-relaxed text-[var(--muted)]">{t('mobile.a4.lan.auditNote')}</p>
-          </section>
-        </div>
+        {renderPairingControls({ t, pairingInput, setPairingInput, busy, handleSync, passphrase, setPassphrase, includeCredentials, setIncludeCredentials, packageText, setPackageText, handleExport, handleImport, handleCopyPackage, handleSavePackage, history })}
       </div>
     </MobileModalDialog>
+  )
+}
+
+function renderPairingControls({
+  t,
+  pairingInput,
+  setPairingInput,
+  busy,
+  handleSync,
+  passphrase,
+  setPassphrase,
+  includeCredentials,
+  setIncludeCredentials,
+  packageText,
+  setPackageText,
+  handleExport,
+  handleImport,
+  handleCopyPackage,
+  handleSavePackage,
+  history,
+}: {
+  t: MobileTranslateFn
+  pairingInput: string
+  setPairingInput: React.Dispatch<React.SetStateAction<string>>
+  busy: LanBusyAction
+  handleSync: () => Promise<void>
+  passphrase: string
+  setPassphrase: React.Dispatch<React.SetStateAction<string>>
+  includeCredentials: boolean
+  setIncludeCredentials: React.Dispatch<React.SetStateAction<boolean>>
+  packageText: string
+  setPackageText: React.Dispatch<React.SetStateAction<string>>
+  handleExport: () => Promise<void>
+  handleImport: () => Promise<void>
+  handleCopyPackage: () => Promise<void>
+  handleSavePackage: () => Promise<void>
+  history: MobileLanTransferRunRow[]
+}) {
+  return (
+    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+      <section className="space-y-2.5 rounded-xl border border-[var(--rule)] bg-[var(--canvas)] p-3">
+        <div className="flex items-center gap-2">
+          <Link2 className="h-4 w-4 text-[var(--ink)]" />
+          <h3 className="text-sm font-semibold text-[var(--ink)]">
+            {t('mobile.a4.lan.pairingTitle')}
+          </h3>
+        </div>
+        <p className="text-xs leading-relaxed text-[var(--muted)]">{t('mobile.a4.lan.desc')}</p>
+        <label className="block space-y-1">
+          <span className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.pairingLabel')}</span>
+          <textarea
+            value={pairingInput}
+            onChange={(e) => setPairingInput(e.target.value)}
+            rows={2}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={t('mobile.a4.lan.pairingPlaceholder')}
+            className="gn-mobile-touch w-full resize-none rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--muted)]"
+            data-testid="lan-pairing-input"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={busy !== 'none'}
+          onClick={() => void handleSync()}
+          className="gn-mobile-touch inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)] disabled:opacity-50"
+          data-testid="lan-sync-btn"
+        >
+          {busy === 'sync' ? (
+            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Download className="h-3.5 w-3.5" />
+          )}
+          <span>{busy === 'sync' ? t('mobile.a4.lan.syncing') : t('mobile.a4.lan.sync')}</span>
+        </button>
+      </section>
+
+      <section className="space-y-2.5 rounded-xl border border-[var(--rule)] bg-[var(--canvas)] p-3">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-[var(--ink)]" />
+          <h3 className="text-sm font-semibold text-[var(--ink)]">
+            {t('mobile.a4.lan.gnxferTitle')}
+          </h3>
+        </div>
+        <p className="text-xs leading-relaxed text-[var(--muted)]">
+          {t('mobile.a4.lan.gnxferDesc')}
+        </p>
+
+        <label className="block space-y-1">
+          <span className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.passphrase')}</span>
+          <input
+            type="password"
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            autoComplete="new-password"
+            placeholder={t('mobile.a4.lan.passphrasePlaceholder')}
+            className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 text-xs text-[var(--ink)] placeholder:text-[var(--muted)]"
+            data-testid="lan-passphrase-input"
+          />
+        </label>
+
+        <label className="gn-mobile-touch flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--rule)] bg-[var(--sheet)] px-3 py-2">
+          <input
+            type="checkbox"
+            checked={includeCredentials}
+            onChange={(e) => setIncludeCredentials(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0"
+            data-testid="lan-include-credentials-toggle"
+          />
+          <span className="min-w-0">
+            <span className="block text-xs font-medium text-[var(--ink)]">
+              {t('mobile.a4.lan.includeCredentials')}
+            </span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-[var(--muted)]">
+              {t('mobile.a4.lan.includeCredentialsDesc')}
+            </span>
+          </span>
+        </label>
+
+        <label className="block space-y-1">
+          <span className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.packageLabel')}</span>
+          <textarea
+            value={packageText}
+            onChange={(e) => setPackageText(e.target.value)}
+            rows={4}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={t('mobile.a4.lan.packagePlaceholder')}
+            className="gn-mobile-touch w-full resize-y rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 py-2 font-mono text-xs text-[var(--ink)] placeholder:text-[var(--muted)]"
+            data-testid="lan-package-text"
+          />
+        </label>
+        {packageText.trim() ? (
+          <p className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.packageReady')}</p>
+        ) : null}
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={busy !== 'none'}
+            onClick={() => void handleExport()}
+            className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
+            data-testid="lan-export-btn"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>{busy === 'export' ? t('mobile.a4.lan.exporting') : t('mobile.a4.lan.export')}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy !== 'none' || !packageText.trim()}
+            onClick={() => void handleImport()}
+            className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)] disabled:opacity-50"
+            data-testid="lan-import-btn"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>{busy === 'import' ? t('mobile.a4.lan.importing') : t('mobile.a4.lan.import')}</span>
+          </button>
+        </div>
+
+        {packageText.trim() ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyPackage()}
+              className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--rule)] px-3 text-xs font-medium text-[var(--ink)]"
+              data-testid="lan-copy-package"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              <span>{t('mobile.a4.lan.copyPackage')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSavePackage()}
+              className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--rule)] px-3 text-xs font-medium text-[var(--ink)]"
+              data-testid="lan-save-package"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>{t('mobile.a4.lan.saveShare')}</span>
+            </button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="space-y-2 rounded-xl border border-[var(--rule)] bg-[var(--canvas)] p-3">
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+          <History className="h-3.5 w-3.5" />
+          <span>{t('mobile.a4.lan.history')}</span>
+        </p>
+        {history.length === 0 ? (
+          <p className="text-xs text-[var(--muted)]">{t('mobile.a4.lan.historyEmpty')}</p>
+        ) : (
+          <ul className="space-y-1.5" data-testid="lan-history-list">
+            {history.map((run) => (
+              <li key={run.id} className="text-xs text-[var(--muted)]">
+                {t('mobile.a4.lan.historyItem', {
+                  time: formatShortClock(run.completed_at ?? run.started_at),
+                  mode: t(MODE_KEY[run.mode]),
+                  status: t(STATUS_KEY[run.status]),
+                  count: run.item_count,
+                })}
+                {run.error_code ? <span> · {run.error_code}</span> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs leading-relaxed text-[var(--muted)]">{t('mobile.a4.lan.auditNote')}</p>
+      </section>
+    </div>
   )
 }

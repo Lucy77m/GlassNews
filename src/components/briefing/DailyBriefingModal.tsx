@@ -236,6 +236,108 @@ export function DailyBriefingModal({
     }
   }
 
+  const renderSummaryTabs = () => (
+    summaries.length > 1 && (
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-6 py-2">
+        {summaries.map((item) => {
+          const active = item.dateKey === selectedDate
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => void loadBriefing(item.dateKey)}
+              className={cn(
+                'gn-filter-pill shrink-0 font-mono',
+                active && 'gn-filter-pill-active',
+              )}
+            >
+              {item.dateKey}
+            </button>
+          )
+        })}
+      </div>
+    )
+  )
+
+  const renderBriefingHeader = () => (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] px-6 py-4">
+      <div className="flex items-center gap-2.5">
+        <Newspaper size={18} className="text-[var(--accent)]" aria-hidden="true" />
+        <div>
+          <h1 className="font-editorial text-[18px] font-semibold leading-tight text-[var(--ink)]">{t('modals.todaySQuickFacts2')}{briefing ? ` · ${briefing.dateKey}` : ''}
+          </h1>
+          <p className="gn-meta text-[var(--ink-subtle)]">{t('modals.summaryOfLocalZeroAi')}{' '}{briefing ? t('modals.generatedIn', { v0: formatRelativeTimeZh(briefing.generatedAt) }) : t('modals.loading')}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <EditorialButton
+          variant="secondary"
+          size="sm"
+          icon={<RefreshCw size={13} className={generating ? 'animate-spin' : undefined} />}
+          disabled={generating || loading}
+          onClick={() => void handleRefresh()}
+        >
+          {selectedDate && selectedDate !== today() ? t('modals.returnToToday') : t('modals.refreshOverview')}
+        </EditorialButton>
+        <EditorialButton
+          variant="secondary"
+          size="sm"
+          disabled={!briefing}
+          onClick={() => {
+            if (!briefing) return
+            const started = startBriefingListening(briefing, t('r20.audio.queueBriefing'))
+            if (!started) onToast(t('r20.audio.noSegments'))
+          }}
+        >{t('r20.audio.listenBriefing')}</EditorialButton>
+        <EditorialButton
+          variant="secondary"
+          size="sm"
+          icon={<Copy size={13} />}
+          disabled={!briefing}
+          onClick={() => void handleCopyMarkdown()}
+        >{t('modals.copy')}</EditorialButton>
+        <EditorialButton
+          variant="secondary"
+          size="sm"
+          icon={<Download size={13} />}
+          disabled={!briefing}
+          onClick={() => void handleSaveAs()}
+        >{t('modals.saveAsMd')}</EditorialButton>
+        <EditorialButton
+          variant="secondary"
+          size="sm"
+          icon={<FolderOutput size={13} />}
+          disabled={!briefing}
+          onClick={() => void handleWriteToVault()}
+        >{t('modals.writeToNoteLibrary')}</EditorialButton>
+        {getR21Bridge() && (
+          <>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportHtml()}>
+              {t('r21.export.exportHtml')}
+            </EditorialButton>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportPdf()}>
+              {t('r21.export.printPdf')}
+            </EditorialButton>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleSendEmail()}>
+              {t('r21.export.sendEmail')}
+            </EditorialButton>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('modals.closeTodaySSnapshot')}
+          className="gn-icon-btn size-7"
+        >
+          <X size={15} />
+        </button>
+      </div>
+    </div>
+  )
+
   return (
     <dialog open
       className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] px-4 py-6 backdrop-blur-[3px]"
@@ -248,81 +350,7 @@ export function DailyBriefingModal({
         className="relative flex max-h-[calc(100vh-64px)] w-[min(860px,95vw)] flex-col overflow-hidden rounded-[var(--r-xl)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-xl"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <Newspaper size={18} className="text-[var(--accent)]" aria-hidden="true" />
-            <div>
-              <h1 className="font-editorial text-[18px] font-semibold leading-tight text-[var(--ink)]">{t('modals.todaySQuickFacts2')}{briefing ? ` · ${briefing.dateKey}` : ''}
-              </h1>
-              <p className="gn-meta text-[var(--ink-subtle)]">{t('modals.summaryOfLocalZeroAi')}{' '}{briefing ? t('modals.generatedIn', { v0: formatRelativeTimeZh(briefing.generatedAt) }) : t('modals.loading')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              icon={<RefreshCw size={13} className={generating ? 'animate-spin' : undefined} />}
-              disabled={generating || loading}
-              onClick={() => void handleRefresh()}
-            >
-              {selectedDate && selectedDate !== today() ? t('modals.returnToToday') : t('modals.refreshOverview')}
-            </EditorialButton>
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              disabled={!briefing}
-              onClick={() => {
-                if (!briefing) return
-                const started = startBriefingListening(briefing, t('r20.audio.queueBriefing'))
-                if (!started) onToast(t('r20.audio.noSegments'))
-              }}
-            >{t('r20.audio.listenBriefing')}</EditorialButton>
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              icon={<Copy size={13} />}
-              disabled={!briefing}
-              onClick={() => void handleCopyMarkdown()}
-            >{t('modals.copy')}</EditorialButton>
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              icon={<Download size={13} />}
-              disabled={!briefing}
-              onClick={() => void handleSaveAs()}
-            >{t('modals.saveAsMd')}</EditorialButton>
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              icon={<FolderOutput size={13} />}
-              disabled={!briefing}
-              onClick={() => void handleWriteToVault()}
-            >{t('modals.writeToNoteLibrary')}</EditorialButton>
-            {getR21Bridge() && (
-              <>
-                <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportHtml()}>
-                  {t('r21.export.exportHtml')}
-                </EditorialButton>
-                <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportPdf()}>
-                  {t('r21.export.printPdf')}
-                </EditorialButton>
-                <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleSendEmail()}>
-                  {t('r21.export.sendEmail')}
-                </EditorialButton>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={t('modals.closeTodaySSnapshot')}
-              className="gn-icon-btn size-7"
-            >
-              <X size={15} />
-            </button>
-          </div>
-        </div>
+        {renderBriefingHeader()}
 
         {/* Tabs */}
         <div className="flex items-center gap-1.5 border-b border-[var(--rule)] px-6 py-2">
@@ -341,27 +369,7 @@ export function DailyBriefingModal({
         </div>
 
         {/* Date pills */}
-        {summaries.length > 1 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-6 py-2">
-            {summaries.map((item) => {
-              const active = item.dateKey === selectedDate
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => void loadBriefing(item.dateKey)}
-                  className={cn(
-                    'gn-filter-pill shrink-0 font-mono',
-                    active && 'gn-filter-pill-active',
-                  )}
-                >
-                  {item.dateKey}
-                </button>
-              )
-            })}
-          </div>
-        )}
+        {renderSummaryTabs()}
 
         {/* Body */}
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -377,251 +385,14 @@ export function DailyBriefingModal({
                 </EditorialButton>
               </div>
             ) : (
-              <div className="space-y-4" data-weekly-review="">
-                <blockquote className="rounded-[var(--r-md)] border-l-2 border-[var(--accent)] bg-[var(--surface-tint)]/75 px-4 py-3">
-                  <p className="gn-body leading-relaxed text-[var(--ink)]">{weekly.payload.overview}</p>
-                </blockquote>
-                <section className="space-y-2">
-                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyTopics')}</h2>
-                  <ol className="space-y-1.5">
-                    {weekly.payload.topTopics.map((topic, index) => (
-                      <li key={topic.topicId} className="rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2">
-                        <button type="button" className="w-full text-left" onClick={() => { onJumpTopic(topic.topicId); onClose() }}>
-                          <span className="gn-body font-medium text-[var(--ink)]">{index + 1}. {topic.headline}</span>
-                        </button>
-                        <p className="gn-meta mt-0.5 text-[var(--ink-muted)]">{topic.category} · {topic.sourceCount} · {topic.heatIndex}</p>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-                {weekly.payload.changes.length > 0 && (
-                  <section className="space-y-2">
-                    <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyChanges')}</h2>
-                    <ul className="space-y-1">
-                      {weekly.payload.changes.map((change) => (
-                        <li key={`${change.label}-${change.detail}`} className="gn-caption rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink)]">{change.detail}</li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-                <section className="space-y-2">
-                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyReading')}</h2>
-                  <p className="gn-caption text-[var(--ink)]">{t('r21.stats.read7d')} {weekly.payload.reading.readLast7d} · {t('r21.stats.streak')} {weekly.payload.reading.streakDays}</p>
-                </section>
-                <section className="space-y-1.5">
-                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyCaveats')}</h2>
-                  {weekly.payload.caveats.map((caveat) => (
-                    <p key={caveat} className="gn-meta text-[var(--ink-muted)]">{caveat}</p>
-                  ))}
-                </section>
-              </div>
+              renderWeeklyReview({ weekly, t, onJumpTopic, onClose })
             )
           ) : (
           <>
           {/* Active alerts strip */}
-          {alerts.length > 0 && (
-            <section className="space-y-2 rounded-[var(--r-md)] border border-[var(--amber-ring)] bg-[var(--amber-soft)]/50 p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="gn-caption inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-                  <Bell size={13} className="text-[var(--amber)]" aria-hidden="true" />{t('modals.recentRulesReminder')}{alerts.length})
-                </span>
-                <EditorialButton variant="ghost" size="sm" onClick={onClearAlerts}>{t('modals.clearAll')}</EditorialButton>
-              </div>
-              <div className="space-y-1.5">
-                {alerts.slice(0, 6).map((alert) => (
-                  <div
-                    key={alert.id}
-                    className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] bg-[var(--surface)]/85 px-2.5 py-1.5"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (alert.targetView === 'briefing') {
-                          const targetDate = alert.targetId?.startsWith('briefing:')
-                            ? alert.targetId.slice('briefing:'.length)
-                            : undefined
-                          if (targetDate && targetDate !== selectedDate) {
-                            void loadBriefing(targetDate)
-                          }
-                          onDismissAlert(alert.id)
-                          return
-                        }
-                        onJumpAlert(alert)
-                        onClose()
-                      }}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="gn-caption truncate font-medium text-[var(--ink)]">{alert.title}</p>
-                      {alert.subtitle && (
-                        <p className="gn-meta truncate text-[var(--ink-subtle)]">{alert.subtitle}</p>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t('modals.ignoreReminder')}
-                      onClick={() => onDismissAlert(alert.id)}
-                      className="gn-icon-btn size-6 shrink-0"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          {renderBriefingAlerts({ alerts, t, onClearAlerts, selectedDate, loadBriefing, onDismissAlert, onJumpAlert, onClose })}
 
-          {loading ? (
-            <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.generatingTodaySSnapshot')}</p>
-          ) : !briefing ? (
-            <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.thereAreNoQuickBrowsing')}</p>
-          ) : (
-            <>
-              {/* Lead summary */}
-              <blockquote className="rounded-[var(--r-md)] border-l-2 border-[var(--accent)] bg-[var(--surface-tint)]/75 px-4 py-3">
-                <p className="gn-body leading-relaxed text-[var(--ink)]">
-                  {briefing.aiPolishedLead || briefing.leadSummary}
-                </p>
-              </blockquote>
-
-              {/* 1. Top topics */}
-              <section className="space-y-2.5">
-                <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-                  <Sparkles size={13} aria-hidden="true" />{t('modals.frontPageHotSpots')}{briefing.topTopics.length})
-                </h2>
-                {briefing.topTopics.length === 0 ? (
-                  <p className="gn-caption text-[var(--ink-subtle)]">{t('modals.thereIsCurrentlyNoHotspot')}</p>
-                ) : (
-                  <ol className="space-y-2">
-                    {briefing.topTopics.map((topic, index) => (
-                      <li
-                        key={topic.topicId}
-                        className="flex items-start justify-between gap-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-2.5"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onJumpTopic(topic.topicId)
-                            onClose()
-                          }}
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <p className="gn-body font-medium text-[var(--ink)] hover:text-[var(--accent)]">
-                            <span className="mr-2 font-mono text-[var(--ink-subtle)]">{index + 1}.</span>
-                            {topic.headline}
-                          </p>
-                          <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('modals.heat')}{' '}{topic.heatIndex} · {topic.sourceCount}{' '}{t('modals.newsSource')}{topic.sourceLabels.length > 0 ? ` · ${topic.sourceLabels.join(' / ')}` : ''}
-                          </p>
-                        </button>
-                        {/^https?:\/\//i.test(topic.leadUrl) && (
-                          <button
-                            type="button"
-                            aria-label={t('modals.openTheOriginalTextOf')}
-                            onClick={() => void openExternalUrl(topic.leadUrl)}
-                            className="gn-icon-btn size-7 shrink-0"
-                          >
-                            <ExternalLink size={13} />
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
-
-              {/* 2. Keyword hits */}
-              {briefing.keywordHits.length > 0 && (
-                <section className="space-y-2">
-                  <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-                    <Tag size={13} aria-hidden="true" />{t('modals.payAttentionToKeywordHits')}{briefing.keywordHits.length})
-                  </h2>
-                  <ul className="space-y-1.5">
-                    {briefing.keywordHits.map((hit) => (
-                      <li
-                        key={`${hit.keyword}-${hit.url}`}
-                        className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <span className="gn-meta mr-2 inline-block rounded bg-[var(--amber-soft)] px-1.5 py-0.5 font-medium text-[var(--ink)]">
-                            {hit.keyword}
-                          </span>
-                          <span className="gn-caption text-[var(--ink)]">{hit.title}</span>
-                        </div>
-                        {/^https?:\/\//i.test(hit.url) && (
-                          <button
-                            type="button"
-                            aria-label={t('modals.openTheOriginalText')}
-                            onClick={() => void openExternalUrl(hit.url)}
-                            className="gn-icon-btn size-7 shrink-0"
-                          >
-                            <ExternalLink size={13} />
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              {/* 3. Watched updates */}
-              {briefing.watchedUpdates.length > 0 && (
-                <section className="space-y-2">
-                  <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('modals.followTheTopicUpdates')}{briefing.watchedUpdates.length})
-                  </h2>
-                  <ul className="space-y-1.5">
-                    {briefing.watchedUpdates.map((upd) => (
-                      <li key={`${upd.topicId}-${upd.updatedAt}`}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onJumpTopic(upd.topicId)
-                            onClose()
-                          }}
-                          className="w-full rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2 text-left hover:border-[var(--rule-strong)]"
-                        >
-                          <p className="gn-caption font-medium text-[var(--ink)]">{upd.headline}</p>
-                          <p className="gn-meta text-[var(--ink-muted)]">{upd.changeSummary}</p>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-
-              {/* 4. GitHub releases */}
-              {briefing.githubReleases.length > 0 && (
-                <section className="space-y-2">
-                  <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-                    <GitBranch size={13} aria-hidden="true" />{t('modals.githubNewVersionReleased')}{briefing.githubReleases.length})
-                  </h2>
-                  <ul className="space-y-1.5">
-                    {briefing.githubReleases.map((rel) => (
-                      <li
-                        key={`${rel.repoKey}-${rel.tagName}`}
-                        className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <span className="gn-caption font-mono font-medium text-[var(--ink)]">
-                            {rel.fullName} {rel.tagName}
-                          </span>
-                          <span className="gn-meta ml-2 text-[var(--ink-muted)]">{rel.title}</span>
-                        </div>
-                        {/^https?:\/\//i.test(rel.url) && (
-                          <button
-                            type="button"
-                            aria-label={t('modals.openRelease')}
-                            onClick={() => void openExternalUrl(rel.url)}
-                            className="gn-icon-btn size-7 shrink-0"
-                          >
-                            <ExternalLink size={13} />
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </>
-          )}
+          {renderBriefingTopics({ loading, t, briefing, onJumpTopic, onClose })}
           </>
           )}
         </div>
@@ -629,5 +400,300 @@ export function DailyBriefingModal({
         </div>
       </div>
     </dialog>
+  )
+}
+
+function renderWeeklyReview({
+  weekly,
+  t,
+  onJumpTopic,
+  onClose,
+}: {
+  weekly: WeeklyReview
+  t: ReturnType<typeof useI18n>['t']
+  onJumpTopic: (topicId: string) => void
+  onClose: () => void
+}) {
+  return (
+    <div className="space-y-4" data-weekly-review="">
+      <blockquote className="rounded-[var(--r-md)] border-l-2 border-[var(--accent)] bg-[var(--surface-tint)]/75 px-4 py-3">
+        <p className="gn-body leading-relaxed text-[var(--ink)]">{weekly.payload.overview}</p>
+      </blockquote>
+      <section className="space-y-2">
+        <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyTopics')}</h2>
+        <ol className="space-y-1.5">
+          {weekly.payload.topTopics.map((topic, index) => (
+            <li key={topic.topicId} className="rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2">
+              <button type="button" className="w-full text-left" onClick={() => { onJumpTopic(topic.topicId); onClose() }}>
+                <span className="gn-body font-medium text-[var(--ink)]">{index + 1}. {topic.headline}</span>
+              </button>
+              <p className="gn-meta mt-0.5 text-[var(--ink-muted)]">{topic.category} · {topic.sourceCount} · {topic.heatIndex}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+      {weekly.payload.changes.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyChanges')}</h2>
+          <ul className="space-y-1">
+            {weekly.payload.changes.map((change) => (
+              <li key={`${change.label}-${change.detail}`} className="gn-caption rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink)]">{change.detail}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="space-y-2">
+        <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyReading')}</h2>
+        <p className="gn-caption text-[var(--ink)]">{t('r21.stats.read7d')} {weekly.payload.reading.readLast7d} · {t('r21.stats.streak')} {weekly.payload.reading.streakDays}</p>
+      </section>
+      <section className="space-y-1.5">
+        <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r21.export.weeklyCaveats')}</h2>
+        {weekly.payload.caveats.map((caveat) => (
+          <p key={caveat} className="gn-meta text-[var(--ink-muted)]">{caveat}</p>
+        ))}
+      </section>
+    </div>
+  )
+}
+
+function renderBriefingAlerts({
+  alerts,
+  t,
+  onClearAlerts,
+  selectedDate,
+  loadBriefing,
+  onDismissAlert,
+  onJumpAlert,
+  onClose,
+}: {
+  alerts: AlertItem[]
+  t: ReturnType<typeof useI18n>['t']
+  onClearAlerts: () => void
+  selectedDate: string
+  loadBriefing: (dateKey?: string) => Promise<void>
+  onDismissAlert: (id: string) => void
+  onJumpAlert: (alert: AlertItem) => void
+  onClose: () => void
+}) {
+  return (
+    alerts.length > 0 && (
+      <section className="space-y-2 rounded-[var(--r-md)] border border-[var(--amber-ring)] bg-[var(--amber-soft)]/50 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="gn-caption inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+            <Bell size={13} className="text-[var(--amber)]" aria-hidden="true" />{t('modals.recentRulesReminder')}{alerts.length})
+          </span>
+          <EditorialButton variant="ghost" size="sm" onClick={onClearAlerts}>{t('modals.clearAll')}</EditorialButton>
+        </div>
+        <div className="space-y-1.5">
+          {alerts.slice(0, 6).map((alert) => (
+            <div
+              key={alert.id}
+              className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] bg-[var(--surface)]/85 px-2.5 py-1.5"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  if (alert.targetView === 'briefing') {
+                    const targetDate = alert.targetId?.startsWith('briefing:')
+                      ? alert.targetId.slice('briefing:'.length)
+                      : undefined
+                    if (targetDate && targetDate !== selectedDate) {
+                      void loadBriefing(targetDate)
+                    }
+                    onDismissAlert(alert.id)
+                    return
+                  }
+                  onJumpAlert(alert)
+                  onClose()
+                }}
+                className="min-w-0 flex-1 text-left"
+              >
+                <p className="gn-caption truncate font-medium text-[var(--ink)]">{alert.title}</p>
+                {alert.subtitle && (
+                  <p className="gn-meta truncate text-[var(--ink-subtle)]">{alert.subtitle}</p>
+                )}
+              </button>
+              <button
+                type="button"
+                aria-label={t('modals.ignoreReminder')}
+                onClick={() => onDismissAlert(alert.id)}
+                className="gn-icon-btn size-6 shrink-0"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+    )
+  )
+}
+
+function renderBriefingTopics({
+  loading,
+  t,
+  briefing,
+  onJumpTopic,
+  onClose,
+}: {
+  loading: boolean
+  t: ReturnType<typeof useI18n>['t']
+  briefing: DailyBriefing | null
+  onJumpTopic: (topicId: string) => void
+  onClose: () => void
+}) {
+  return (
+    loading ? (
+      <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.generatingTodaySSnapshot')}</p>
+    ) : !briefing ? (
+      <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.thereAreNoQuickBrowsing')}</p>
+    ) : (
+      <>
+        {/* Lead summary */}
+        <blockquote className="rounded-[var(--r-md)] border-l-2 border-[var(--accent)] bg-[var(--surface-tint)]/75 px-4 py-3">
+          <p className="gn-body leading-relaxed text-[var(--ink)]">
+            {briefing.aiPolishedLead || briefing.leadSummary}
+          </p>
+        </blockquote>
+
+        {/* 1. Top topics */}
+        <section className="space-y-2.5">
+          <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+            <Sparkles size={13} aria-hidden="true" />{t('modals.frontPageHotSpots')}{briefing.topTopics.length})
+          </h2>
+          {briefing.topTopics.length === 0 ? (
+            <p className="gn-caption text-[var(--ink-subtle)]">{t('modals.thereIsCurrentlyNoHotspot')}</p>
+          ) : (
+            <ol className="space-y-2">
+              {briefing.topTopics.map((topic, index) => (
+                <li
+                  key={topic.topicId}
+                  className="flex items-start justify-between gap-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-3.5 py-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onJumpTopic(topic.topicId)
+                      onClose()
+                    }}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="gn-body font-medium text-[var(--ink)] hover:text-[var(--accent)]">
+                      <span className="mr-2 font-mono text-[var(--ink-subtle)]">{index + 1}.</span>
+                      {topic.headline}
+                    </p>
+                    <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('modals.heat')}{' '}{topic.heatIndex} · {topic.sourceCount}{' '}{t('modals.newsSource')}{topic.sourceLabels.length > 0 ? ` · ${topic.sourceLabels.join(' / ')}` : ''}
+                    </p>
+                  </button>
+                  {/^https?:\/\//i.test(topic.leadUrl) && (
+                    <button
+                      type="button"
+                      aria-label={t('modals.openTheOriginalTextOf')}
+                      onClick={() => void openExternalUrl(topic.leadUrl)}
+                      className="gn-icon-btn size-7 shrink-0"
+                    >
+                      <ExternalLink size={13} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        {/* 2. Keyword hits */}
+        {briefing.keywordHits.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+              <Tag size={13} aria-hidden="true" />{t('modals.payAttentionToKeywordHits')}{briefing.keywordHits.length})
+            </h2>
+            <ul className="space-y-1.5">
+              {briefing.keywordHits.map((hit) => (
+                <li
+                  key={`${hit.keyword}-${hit.url}`}
+                  className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="gn-meta mr-2 inline-block rounded bg-[var(--amber-soft)] px-1.5 py-0.5 font-medium text-[var(--ink)]">
+                      {hit.keyword}
+                    </span>
+                    <span className="gn-caption text-[var(--ink)]">{hit.title}</span>
+                  </div>
+                  {/^https?:\/\//i.test(hit.url) && (
+                    <button
+                      type="button"
+                      aria-label={t('modals.openTheOriginalText')}
+                      onClick={() => void openExternalUrl(hit.url)}
+                      className="gn-icon-btn size-7 shrink-0"
+                    >
+                      <ExternalLink size={13} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* 3. Watched updates */}
+        {briefing.watchedUpdates.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('modals.followTheTopicUpdates')}{briefing.watchedUpdates.length})
+            </h2>
+            <ul className="space-y-1.5">
+              {briefing.watchedUpdates.map((upd) => (
+                <li key={`${upd.topicId}-${upd.updatedAt}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onJumpTopic(upd.topicId)
+                      onClose()
+                    }}
+                    className="w-full rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2 text-left hover:border-[var(--rule-strong)]"
+                  >
+                    <p className="gn-caption font-medium text-[var(--ink)]">{upd.headline}</p>
+                    <p className="gn-meta text-[var(--ink-muted)]">{upd.changeSummary}</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* 4. GitHub releases */}
+        {briefing.githubReleases.length > 0 && (
+          <section className="space-y-2">
+            <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
+              <GitBranch size={13} aria-hidden="true" />{t('modals.githubNewVersionReleased')}{briefing.githubReleases.length})
+            </h2>
+            <ul className="space-y-1.5">
+              {briefing.githubReleases.map((rel) => (
+                <li
+                  key={`${rel.repoKey}-${rel.tagName}`}
+                  className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="gn-caption font-mono font-medium text-[var(--ink)]">
+                      {rel.fullName} {rel.tagName}
+                    </span>
+                    <span className="gn-meta ml-2 text-[var(--ink-muted)]">{rel.title}</span>
+                  </div>
+                  {/^https?:\/\//i.test(rel.url) && (
+                    <button
+                      type="button"
+                      aria-label={t('modals.openRelease')}
+                      onClick={() => void openExternalUrl(rel.url)}
+                      className="gn-icon-btn size-7 shrink-0"
+                    >
+                      <ExternalLink size={13} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </>
+    )
   )
 }

@@ -1,3 +1,4 @@
+import { readModuleSource } from './module-source'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -135,7 +136,7 @@ describe('Debate provider contracts', () => {
     const root = resolve(__dirname, '..')
     const browser = readFileSync(resolve(root, 'src/platform/browser-adapter.ts'), 'utf8')
     const settings = readFileSync(resolve(root, 'electron/settings-service.ts'), 'utf8')
-    const translation = readFileSync(resolve(root, 'electron/translation-service.ts'), 'utf8')
+    const translation = readModuleSource('electron/translation-service.ts')
 
     expect(browser).toContain("'anthropic-version': '2023-06-01'")
     expect(browser).toContain(".filter((m) => m.role !== 'system')")

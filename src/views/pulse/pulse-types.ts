@@ -1,0 +1,58 @@
+import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type { TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
+import { type ActiveCategoryKey, type CustomCategoryKey } from '@/lib/workspace-filters'
+import type { ContextAction } from '@/components/common/ContextActions'
+import { type PlatformCredentialSummary } from '@/platform'
+import type { ReadStateController } from '@/lib/use-read-state'
+import type { CustomTopicRule, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { type PulseSortMode } from './LiveWireRail'
+import { type LensMode } from './OpticalPerspectiveLens'
+
+export type PulseViewProps = {
+  revision?: number
+  clusters: TopicCluster[]
+  domainFilter: ActiveCategoryKey
+  customTopic?: CustomTopicRule
+  customTopicMatches: Map<CustomCategoryKey, TopicCluster[]>
+  onEditTopic: (scope: CustomTopicRule['scope'], rule?: CustomTopicRule) => void
+  getTopicActions: (id: string) => ContextAction[]
+  onSubfilterMenuOpenChange: (open: boolean) => void
+  defaultLens?: LensMode
+  defaultSortMode?: PulseSortMode
+  rightRailCollapsed?: boolean
+  webViewSuppressed?: boolean
+  settings: SettingsV1
+  credentials?: Record<string, PlatformCredentialSummary>
+  trackings: Record<string, TopicTracking>
+  unreadCountByTopic: Record<string, number>
+  savedUrls: Set<string>
+  syncing?: boolean
+  mutedCount?: number
+  onResetDomain: () => void
+  selectedClusterId: string
+  onSelectCluster: (id: string) => void
+  onSetTrackingStatus: (
+    clusterId: string,
+    status: TopicTrackingStatus,
+    options?: { pauseDays?: number },
+  ) => void
+  onTogglePin: (clusterId: string) => void
+  onSaveSnapshot: (clusterId: string) => void
+  onToggleSaveArticle: (source: SourceItem, clusterId?: string) => void
+  onSyncAll: () => void
+  onOpenChangeLog: (clusterId: string) => void
+  onContrast: (clusterId: string) => void
+  onDebate: (clusterId: string) => void
+  onOpenChannels: (platform: Platform, sourceUrl?: string, sourceLabel?: string) => void
+  onOpenSourcesSettings: () => void
+  onSwitchNetworkMode?: (mode: NetworkMode) => void
+  onCapture: () => void
+  onOpenTranslationSettings?: () => void
+  onToast?: (message: string) => void
+  onEnsureTopic?: (topicId: string) => Promise<string>
+  onOpenBriefing?: () => void
+  unreadAlertCount?: number
+  readState?: ReadStateController
+  hasMoreClusters?: boolean
+  onLoadMoreClusters?: () => Promise<boolean>
+}

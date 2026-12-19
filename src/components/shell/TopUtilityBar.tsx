@@ -102,6 +102,100 @@ export const TopUtilityBar = memo(function TopUtilityBar({
     </GlassButtonGroup>
   )
 
+  const renderStatus = () => (
+    <div className="gn-caption flex min-w-0 flex-1 items-center gap-2 text-[var(--ink-subtle)]">
+      {settingsOpen ? (
+        <>
+          <span className="shrink-0 font-semibold text-[var(--ink)]">{t('shell.settings')}</span>
+          <span aria-hidden className="text-[var(--rule-strong)]">
+            /
+          </span>
+          <span className="truncate text-[var(--ink-muted)]">{settingsSectionLabel}</span>
+        </>
+      ) : (
+        <>
+          <span className="shrink-0 font-semibold text-[var(--ink)]">{t(VIEW_I18N_KEYS[view])}</span>
+          {leftRail && railToggleControl}
+          {contextLabel ? <span className="truncate">/ {contextLabel}</span> : null}
+          {view === 'realtime' && domainFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={onResetDomain}
+              aria-label={t('shell.clearFilter', { label: categoryLabel })}
+              title={t('shell.clearFilter', { label: categoryLabel })}
+              className="app-no-drag gn-meta inline-flex min-h-6 min-w-0 max-w-[20ch] cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
+            >
+              <span className="truncate">{categoryLabel}</span>
+              <X size={12} className="shrink-0" aria-hidden />
+            </button>
+          )}
+          {focusMode && onExitFocusMode && (
+            <button
+              type="button"
+              onClick={onExitFocusMode}
+              aria-label={t('shell.exitFocusAria')}
+              title={t('shell.exitFocusTitle', { shortcut: isMac ? '⌘⇧F' : 'Ctrl+Shift+F' })}
+              className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
+            >
+              <Minimize2 size={11} aria-hidden />
+              <span>{t('shell.exitFocus')}</span>
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+
+  const renderWindowActions = () => (
+    <div className="app-no-drag flex shrink-0 items-center gap-2">
+      <GlassButtonGroup aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
+        {settingsOpen && onCloseSettings && (
+          <>
+            <GlassButtonGroupItem onClick={onCloseSettings}>
+              <ArrowLeft size={13} />{t('common.return')}</GlassButtonGroupItem>
+            <GlassButtonGroupSeparator />
+          </>
+        )}
+        {settingsOpen && (
+          <>
+            <GlassButtonGroupItem
+              aria-expanded={!rightRailCollapsed}
+              aria-label={toggleActionLabel}
+              title={`${toggleActionLabel} (${toggleShortcutHint})`}
+              className="!px-0 w-7"
+              onClick={onToggleRightRail}
+            >
+              <PanelRight size={15} aria-hidden />
+            </GlassButtonGroupItem>
+            <GlassButtonGroupSeparator />
+          </>
+        )}
+        {onSyncAll && (
+          <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint}
+            aria-label={t('shell.refreshHint')}>
+            <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
+            <span className="max-[940px]:sr-only">{syncing ? '…' : t('shell.refreshHint')}</span>
+          </GlassButtonGroupItem>
+        )}
+        {!settingsOpen && hasBilingual && (view === 'realtime' || view === 'ai_desk') && (
+          <>
+            <GlassButtonGroupSeparator />
+            <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast} aria-label={t('reader.bilingual')} title={t('reader.bilingual')}>
+              <ArrowLeftRight size={13} />
+              <span className="max-[940px]:hidden">{t('reader.bilingual')}</span>
+            </GlassButtonGroupItem>
+          </>
+        )}
+        <GlassButtonGroupSeparator />
+        <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item" onOpenChange={onMenuOpenChange}>
+          <button type="button" onClick={onOpenCapture}>{t('modals.importMaterial')}</button>
+          {cluster && <button type="button" onClick={onOpenExport}>{t('common.exportReport')}</button>}
+        </MoreActions>
+      </GlassButtonGroup>
+      {!leftRail && showRailToggle && railToggleControl}
+    </div>
+  )
+
   return (
     <header
       className="app-drag-region relative z-20 flex h-[var(--gn-titlebar-h)] shrink-0 items-center justify-between gap-4 bg-[var(--canvas)] pl-5 select-none"
@@ -111,95 +205,9 @@ export const TopUtilityBar = memo(function TopUtilityBar({
           : '20px',
       }}
     >
-      <div className="gn-caption flex min-w-0 flex-1 items-center gap-2 text-[var(--ink-subtle)]">
-        {settingsOpen ? (
-          <>
-            <span className="shrink-0 font-semibold text-[var(--ink)]">{t('shell.settings')}</span>
-            <span aria-hidden className="text-[var(--rule-strong)]">
-              /
-            </span>
-            <span className="truncate text-[var(--ink-muted)]">{settingsSectionLabel}</span>
-          </>
-        ) : (
-          <>
-            <span className="shrink-0 font-semibold text-[var(--ink)]">{t(VIEW_I18N_KEYS[view])}</span>
-            {leftRail && railToggleControl}
-            {contextLabel ? <span className="truncate">/ {contextLabel}</span> : null}
-            {view === 'realtime' && domainFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={onResetDomain}
-                aria-label={t('shell.clearFilter', { label: categoryLabel })}
-                title={t('shell.clearFilter', { label: categoryLabel })}
-                className="app-no-drag gn-meta inline-flex min-h-6 min-w-0 max-w-[20ch] cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
-              >
-                <span className="truncate">{categoryLabel}</span>
-                <X size={12} className="shrink-0" aria-hidden />
-              </button>
-            )}
-            {focusMode && onExitFocusMode && (
-              <button
-                type="button"
-                onClick={onExitFocusMode}
-                aria-label={t('shell.exitFocusAria')}
-                title={t('shell.exitFocusTitle', { shortcut: isMac ? '⌘⇧F' : 'Ctrl+Shift+F' })}
-                className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
-              >
-                <Minimize2 size={11} aria-hidden />
-                <span>{t('shell.exitFocus')}</span>
-              </button>
-            )}
-          </>
-        )}
-      </div>
+      {renderStatus()}
 
-      <div className="app-no-drag flex shrink-0 items-center gap-2">
-        <GlassButtonGroup aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
-          {settingsOpen && onCloseSettings && (
-            <>
-              <GlassButtonGroupItem onClick={onCloseSettings}>
-                <ArrowLeft size={13} />{t('common.return')}</GlassButtonGroupItem>
-              <GlassButtonGroupSeparator />
-            </>
-          )}
-          {settingsOpen && (
-            <>
-              <GlassButtonGroupItem
-                aria-expanded={!rightRailCollapsed}
-                aria-label={toggleActionLabel}
-                title={`${toggleActionLabel} (${toggleShortcutHint})`}
-                className="!px-0 w-7"
-                onClick={onToggleRightRail}
-              >
-                <PanelRight size={15} aria-hidden />
-              </GlassButtonGroupItem>
-              <GlassButtonGroupSeparator />
-            </>
-          )}
-          {onSyncAll && (
-            <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint}
-              aria-label={t('shell.refreshHint')}>
-              <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
-              <span className="max-[940px]:sr-only">{syncing ? '…' : t('shell.refreshHint')}</span>
-            </GlassButtonGroupItem>
-          )}
-          {!settingsOpen && hasBilingual && (view === 'realtime' || view === 'ai_desk') && (
-            <>
-              <GlassButtonGroupSeparator />
-              <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast} aria-label={t('reader.bilingual')} title={t('reader.bilingual')}>
-                <ArrowLeftRight size={13} />
-                <span className="max-[940px]:hidden">{t('reader.bilingual')}</span>
-              </GlassButtonGroupItem>
-            </>
-          )}
-          <GlassButtonGroupSeparator />
-          <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item" onOpenChange={onMenuOpenChange}>
-            <button type="button" onClick={onOpenCapture}>{t('modals.importMaterial')}</button>
-            {cluster && <button type="button" onClick={onOpenExport}>{t('common.exportReport')}</button>}
-          </MoreActions>
-        </GlassButtonGroup>
-        {!leftRail && showRailToggle && railToggleControl}
-      </div>
+      {renderWindowActions()}
     </header>
   )
 })

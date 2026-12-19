@@ -1,3 +1,5 @@
+import { readModuleSource } from './module-source'
+import { readGlobalStyles } from './global-styles'
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -150,19 +152,19 @@ describe('R22 W2 · ScrollToTopButton hysteresis, progress and behavior', () => 
   })
 
   it('reserves audio dock offset token and keeps duplicate blindspot strip removed', () => {
-    expect(read('src/styles/globals.css')).toContain('--gn-audio-dock-offset: 0px;')
+    expect(readGlobalStyles()).toContain('--gn-audio-dock-offset: 0px;')
     const bar = read('src/components/reader/BroadsheetAudioBar.tsx')
     expect(bar).toContain('--gn-audio-dock-offset')
     expect(bar).toContain('72px')
     expect(read('src/views/pulse/LiveWireRail.tsx')).not.toContain('CoverageBlindspotStrip')
-    expect(read('src/views/pulse/PulseView.tsx')).toContain('CoverageBlindspotStrip')
+    expect(readModuleSource('src/views/pulse/PulseView.tsx')).toContain('CoverageBlindspotStrip')
   })
 })
 
 describe('R22 W2 · container coverage and reader-web scroll-to-top plumbing', () => {
   it('mounts ScrollToTopButton across rails, main panes, drawers and modals', () => {
     for (const file of scrollContainers) {
-      const source = read(file)
+      const source = readModuleSource(file)
       expect(source, file).toContain('ScrollToTopButton')
       expect(source, file).toContain('<ScrollToTopButton')
     }
@@ -423,7 +425,7 @@ describe('R22 W2 · editorial keymap and keyboard quick-browse pure helpers', ()
     expect(appShell).toContain('keymap?: KeymapSettings')
     expect(appShell).toContain('rootRef: mainRef')
     expect(read('src/app/App.tsx')).toContain('keymap={settings.shortcuts.keymap}')
-    const pulse = read('src/views/pulse/PulseView.tsx')
+    const pulse = readModuleSource('src/views/pulse/PulseView.tsx')
     expect(pulse).toContain('useEditorialNavigationKeys')
     expect(pulse).toContain('computeNextListIndex(selectedRailIndex, visibleRailClusters.length, direction)')
     expect(pulse.indexOf('useEditorialNavigationKeys')).toBeLessThan(pulse.indexOf('useListKeyboardNav({'))

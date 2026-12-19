@@ -1,3 +1,4 @@
+import { readModuleSource } from './module-source'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -614,7 +615,7 @@ describe('R23 W3 · WeChat safe HTML regression and source guardrails', () => {
     const mainLines = readFileSync(resolve(ROOT, 'electron/main.ts'), 'utf8').split(/\r?\n/).length
     expect(mainLines).toBeLessThanOrEqual(315)
 
-    const capture = readFileSync(resolve(ROOT, 'src/components/modals/QuickCaptureModal.tsx'), 'utf8')
+    const capture = readModuleSource('src/components/modals/QuickCaptureModal.tsx')
     expect(capture).not.toContain('dangerouslySetInnerHTML')
     expect(capture).toContain('demo.invalid')
     expect(capture).toContain('r23.capture.readNow')
@@ -625,7 +626,7 @@ describe('R23 W3 · WeChat safe HTML regression and source guardrails', () => {
     expect(importer).not.toContain('dangerouslySetInnerHTML')
     expect(importer).not.toMatch(/\beval\s*\(/)
 
-    const ipc = readFileSync(resolve(ROOT, 'electron/ipc/r23-experience-ipc.ts'), 'utf8')
+    const ipc = readModuleSource('electron/ipc/r23-experience-ipc.ts')
     expect(ipc).toContain("r23:deep-link-status")
     expect(ipc).toContain("r23:deep-link-consume-pending")
     expect(ipc).toContain("r23:local-docs-import")

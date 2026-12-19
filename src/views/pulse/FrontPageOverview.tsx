@@ -135,7 +135,7 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
   const showEmpty = Boolean(overview && !overview.headlines.length && !overview.changes.length)
   const showLoading = loading && !overview
 
-  return (
+  const renderFrontPageContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={bodyScrollRef} data-front-page-scroll
       className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10"
@@ -219,5 +219,9 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
     </div>
     <ScrollToTopButton scrollRef={bodyScrollRef} resetKey={category ?? 'all'} />
     </div>
+  )
+
+  return (
+    renderFrontPageContent()
   )
 }

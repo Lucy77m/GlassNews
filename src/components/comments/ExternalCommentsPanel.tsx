@@ -646,6 +646,32 @@ function ExternalCommentsPanelSession({
   const threads = useMemo(() => buildThreads(visibleComments, sort), [visibleComments, sort])
   const targetId = scope === 'topic' ? topic : articleSourceId || articleUrl
 
+  const renderCommentFilters = () => (
+    <CommentsFilters
+      total={comments.length}
+      tabs={platformTabs}
+      activeFilter={activeFilter}
+      sort={sort}
+      keyword={keyword}
+      onlyHighLikes={onlyHighLikes}
+      onFilterChange={setPlatformFilter}
+      onSortChange={setSort}
+      onKeywordChange={setKeyword}
+      onToggleHighLikes={setOnlyHighLikes}
+    />
+  )
+
+  const renderLoginSources = () => (
+    loginSources.map((source) => (
+      <LoginWallCard
+        key={`${source.platform}:${source.sourceUrl ?? source.sourceLabel ?? ''}`}
+        source={source}
+        fallbackUrl={scope === 'article' ? articleUrl : undefined}
+        onOpenWebMode={onOpenWebMode}
+      />
+    ))
+  )
+
   return (
     <section
       ref={rootRef}
@@ -669,29 +695,11 @@ function ExternalCommentsPanelSession({
           {error && <CommentsNoticeBanner text={error} />}
           <CommentsStatusBanners result={result} />
 
-          {loginSources.map((source) => (
-            <LoginWallCard
-              key={`${source.platform}:${source.sourceUrl ?? source.sourceLabel ?? ''}`}
-              source={source}
-              fallbackUrl={scope === 'article' ? articleUrl : undefined}
-              onOpenWebMode={onOpenWebMode}
-            />
-          ))}
+          {renderLoginSources()}
 
           {result?.ok && result.comments.length > 0 && (
             <>
-              <CommentsFilters
-                total={comments.length}
-                tabs={platformTabs}
-                activeFilter={activeFilter}
-                sort={sort}
-                keyword={keyword}
-                onlyHighLikes={onlyHighLikes}
-                onFilterChange={setPlatformFilter}
-                onSortChange={setSort}
-                onKeywordChange={setKeyword}
-                onToggleHighLikes={setOnlyHighLikes}
-              />
+              {renderCommentFilters()}
               <CommentThreadList
                 threads={threads}
                 result={result}

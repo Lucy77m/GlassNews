@@ -275,51 +275,11 @@ export function LedgerView({
         topRight={<LedgerStatsRight modelStats={modelStats} />}
         middleBand={
           showDueBanner && bucketCounts.dueCombined > 0 ? (
-            <div className="shrink-0 px-2.5 pb-1.5">
-              <div
-                role="region"
-                aria-label={t('aiDesk.expirationForecastLocalReminder')}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-4 py-2"
-              >
-                <div className="gn-caption flex items-center gap-2 font-medium text-[var(--ink)] tabular-nums">
-                  <Clock size={14} className="shrink-0 text-[var(--amber)]" aria-hidden />
-                  <span>{t('aiDesk.todayThereIs')}{' '}<strong>{bucketCounts.dueCombined}</strong>{' '}{t('aiDesk.predictionExpiry')}{bucketCounts.overdue > 0 ? t('aiDesk.articlesIncludingHaveExpired', { overdue: bucketCounts.overdue }) : ''}{t('aiDesk.youCanClickTheButton')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <EditorialButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setQueueFilter('due_today')
-                      setVerifiedSubFilter('all')
-                    }}
-                  >{t('aiDesk.onlyLookAtTodayS')}</EditorialButton>
-                  <EditorialButton
-                    variant="ghost"
-                    size="sm"
-                    icon={<BellOff size={12} />}
-                    onClick={onMuteReminders7d}
-                  >{t('settings.snoozeRemindersFor7Days')}</EditorialButton>
-                </div>
-              </div>
-            </div>
+            renderBucketFilters({ t, bucketCounts, setQueueFilter, setVerifiedSubFilter, onMuteReminders7d })
           ) : null
         }
         main={
-          <LedgerListPane
-            queueFilter={queueFilter}
-            setQueueFilter={setQueueFilter}
-            verifiedSubFilter={verifiedSubFilter}
-            setVerifiedSubFilter={setVerifiedSubFilter}
-            domainLabel={domainLabel}
-            onResetDomain={onResetDomain}
-            filterOptions={filterOptions}
-            filtered={filtered}
-            selected={selected}
-            capsules={capsules}
-            now={now}
-            setSelectedId={selectCapsule}
-          />
+          renderVerificationFilter({ queueFilter, setQueueFilter, verifiedSubFilter, setVerifiedSubFilter, domainLabel, onResetDomain, filterOptions, filtered, selected, capsules, now, selectCapsule })
         }
         rail={
           <LedgerDetailRail
@@ -349,6 +309,96 @@ export function LedgerView({
           />
         }
       />
+    </div>
+  )
+}
+
+function renderVerificationFilter({
+  queueFilter,
+  setQueueFilter,
+  verifiedSubFilter,
+  setVerifiedSubFilter,
+  domainLabel,
+  onResetDomain,
+  filterOptions,
+  filtered,
+  selected,
+  capsules,
+  now,
+  selectCapsule,
+}: {
+  queueFilter: LedgerQueueFilter
+  setQueueFilter: React.Dispatch<React.SetStateAction<LedgerQueueFilter>>
+  verifiedSubFilter: VerifiedSubFilter
+  setVerifiedSubFilter: React.Dispatch<React.SetStateAction<VerifiedSubFilter>>
+  domainLabel: string | undefined
+  onResetDomain: () => void
+  filterOptions: { value: LedgerQueueFilter; label: string; }[]
+  filtered: PredictionCapsule[]
+  selected: PredictionCapsule | null
+  capsules: PredictionCapsule[]
+  now: Date
+  selectCapsule: (id: string | null) => void
+}) {
+  return (
+    <LedgerListPane
+      queueFilter={queueFilter}
+      setQueueFilter={setQueueFilter}
+      verifiedSubFilter={verifiedSubFilter}
+      setVerifiedSubFilter={setVerifiedSubFilter}
+      domainLabel={domainLabel}
+      onResetDomain={onResetDomain}
+      filterOptions={filterOptions}
+      filtered={filtered}
+      selected={selected}
+      capsules={capsules}
+      now={now}
+      setSelectedId={selectCapsule}
+    />
+  )
+}
+
+function renderBucketFilters({
+  t,
+  bucketCounts,
+  setQueueFilter,
+  setVerifiedSubFilter,
+  onMuteReminders7d,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  bucketCounts: { all: number; overdue: number; dueToday: number; dueCombined: number; upcoming: number; snoozed: number; verified: number; invalidDate: number; }
+  setQueueFilter: React.Dispatch<React.SetStateAction<LedgerQueueFilter>>
+  setVerifiedSubFilter: React.Dispatch<React.SetStateAction<VerifiedSubFilter>>
+  onMuteReminders7d: () => void
+}) {
+  return (
+    <div className="shrink-0 px-2.5 pb-1.5">
+      <div
+        role="region"
+        aria-label={t('aiDesk.expirationForecastLocalReminder')}
+        className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-4 py-2"
+      >
+        <div className="gn-caption flex items-center gap-2 font-medium text-[var(--ink)] tabular-nums">
+          <Clock size={14} className="shrink-0 text-[var(--amber)]" aria-hidden />
+          <span>{t('aiDesk.todayThereIs')}{' '}<strong>{bucketCounts.dueCombined}</strong>{' '}{t('aiDesk.predictionExpiry')}{bucketCounts.overdue > 0 ? t('aiDesk.articlesIncludingHaveExpired', { overdue: bucketCounts.overdue }) : ''}{t('aiDesk.youCanClickTheButton')}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setQueueFilter('due_today')
+              setVerifiedSubFilter('all')
+            }}
+          >{t('aiDesk.onlyLookAtTodayS')}</EditorialButton>
+          <EditorialButton
+            variant="ghost"
+            size="sm"
+            icon={<BellOff size={12} />}
+            onClick={onMuteReminders7d}
+          >{t('settings.snoozeRemindersFor7Days')}</EditorialButton>
+        </div>
+      </div>
     </div>
   )
 }

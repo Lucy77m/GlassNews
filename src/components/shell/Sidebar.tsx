@@ -286,6 +286,135 @@ export const Sidebar = memo(function Sidebar({
     )
   }
 
+  const renderSidebarFooter = () => (
+    <div className={cn('flex gap-1 border-t border-[var(--rule)] px-2.5 py-2', collapsed && 'flex-col items-center')}>
+      <button
+        type="button"
+        aria-current={settingsOpen ? 'page' : undefined}
+        title={collapsed ? t('common.settings', { v0: isMac ? '⌘,' : 'Ctrl+,' }) : undefined}
+        onClick={onToggleSettings}
+        className={cn(
+          'gn-caption relative flex h-[34px] w-full cursor-pointer items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150',
+          collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
+          settingsOpen
+            ? 'border-[var(--rule)] bg-[var(--surface)] font-semibold text-[var(--ink)] gn-sidebar-highlight'
+            : 'border-transparent font-medium text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <Settings
+            size={14}
+            className={cn(
+              'shrink-0',
+              settingsOpen ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]',
+            )}
+          />
+          <span
+            className={cn(
+              'overflow-hidden whitespace-nowrap',
+              collapsed ? 'max-w-0 opacity-0' : 'max-w-[90px] opacity-100',
+            )}
+          >
+            {t('shell.settings')}
+          </span>
+        </span>
+        {!collapsed && (
+          <span className="gn-meta shrink-0 font-normal text-[var(--ink-subtle)] tabular-nums">
+            {isMac ? '⌘,' : 'Ctrl+,'}
+          </span>
+        )}
+        {hasUpdateBadge && (
+          <span
+            data-update-badge="true"
+            aria-label={t('common.newVersionFound')}
+            className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[var(--vermilion)]"
+          />
+        )}
+      </button>
+      <button type="button" aria-label={t('common.instructionsAndTerminology')} title={t('common.instructionsAndTerminology')}
+        onClick={onOpenHelp} className="gn-icon-btn size-8 shrink-0">
+        <HelpCircle size={15} aria-hidden />
+      </button>
+    </div>
+  )
+
+  const renderNavigation = () => (
+    <div className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-2.5">
+      <div className="mb-3">
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          aria-label={t('common.openCommandPalette')}
+          title={t('common.quickJumpAndCommand', { commandShortcutLabel })}
+          className={cn(
+            'gn-sidebar-highlight gn-caption flex h-8 w-full cursor-pointer items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-subtle)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
+            collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <Search size={14} className="shrink-0" aria-hidden />
+            <span
+              className={cn(
+                'overflow-hidden whitespace-nowrap',
+                collapsed ? 'max-w-0 opacity-0' : 'max-w-[96px] opacity-100',
+              )}
+            >{t('common.quickJump')}</span>
+          </span>
+          {!collapsed && (
+            <kbd className="gn-meta shrink-0 rounded-[4px] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-subtle)] tabular-nums">
+              {commandShortcutLabel}
+            </kbd>
+          )}
+        </button>
+      </div>
+
+      <div
+        className={cn(
+          'gn-meta overflow-hidden whitespace-nowrap px-2.5 font-medium text-[var(--ink-subtle)]',
+          collapsed ? 'max-h-0 pb-0 opacity-0' : 'max-h-6 pb-1.5 opacity-100',
+        )}
+        aria-hidden={collapsed || undefined}
+      >{t('common.informationReading')}</div>
+
+      <nav aria-label={t('common.coreView')} className="space-y-0.5">
+        {PRIMARY_NAV_ITEMS.filter((item) => item.id !== 'github' || getPlatformAdapter().desktop?.github).map(renderNavButton)}
+        <div className="my-2 border-t border-[var(--rule)]" />
+        {!collapsed && (
+          <div className="gn-meta px-2.5 pt-0.5 pb-1 font-medium text-[var(--ink-subtle)]">{t('common.optionalEnhancements')}</div>
+        )}
+        {SECONDARY_NAV_ITEMS.map(renderNavButton)}
+      </nav>
+
+      {collapsed && !settingsOpen && view === 'realtime' && (
+        <div className="relative mt-3 flex justify-center">
+          <Filter size={14} aria-hidden className="pointer-events-none absolute top-2.5 text-[var(--accent)]" />
+          <select
+            aria-label={t('common.contentCategoryCurrently', { activeCategoryLabel })}
+            title={t('common.contentCategoryCurrently', { activeCategoryLabel })}
+            value={domainFilter}
+            onChange={(event) => onDomainFilterChange(event.target.value as ActiveCategoryKey)}
+            className="size-9 cursor-pointer appearance-none rounded-[var(--r-sm)] border border-[var(--rule)] bg-transparent text-transparent"
+          >
+            {categoryModel.order.map((id) => <option key={id} value={id} className="text-[var(--ink)]">{categoryModel.labels.get(id)}</option>)}
+          </select>
+        </div>
+      )}
+
+      {!collapsed && !settingsOpen && view === 'realtime' && (
+        <>
+          <div className="my-3.5 border-t border-[var(--rule)]" />
+          <CategoryNavList navigation={navigation} motionOff={motionOff}
+            active={domainFilter} counts={domainCounts} onSelect={onDomainFilterChange}
+            onCreate={onCreateTopic} getTopicActions={getTopicActions} onMenuOpenChange={onCategoryMenuOpenChange} />
+        </>
+      )}
+
+      {!collapsed && !settingsOpen && contextNavigation && (
+        <div className="mt-3 border-t border-[var(--rule)] pt-3">{contextNavigation}</div>
+      )}
+    </div>
+  )
+
   return (
     <aside
       aria-label={t('common.mainWorkspaceNavigation')}
@@ -332,130 +461,9 @@ export const Sidebar = memo(function Sidebar({
         </GlassButtonGroup>
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-2.5">
-        <div className="mb-3">
-          <button
-            type="button"
-            onClick={onOpenCommandPalette}
-            aria-label={t('common.openCommandPalette')}
-            title={t('common.quickJumpAndCommand', { commandShortcutLabel })}
-            className={cn(
-              'gn-sidebar-highlight gn-caption flex h-8 w-full cursor-pointer items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-subtle)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
-              collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
-            )}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <Search size={14} className="shrink-0" aria-hidden />
-              <span
-                className={cn(
-                  'overflow-hidden whitespace-nowrap',
-                  collapsed ? 'max-w-0 opacity-0' : 'max-w-[96px] opacity-100',
-                )}
-              >{t('common.quickJump')}</span>
-            </span>
-            {!collapsed && (
-              <kbd className="gn-meta shrink-0 rounded-[4px] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-subtle)] tabular-nums">
-                {commandShortcutLabel}
-              </kbd>
-            )}
-          </button>
-        </div>
+      {renderNavigation()}
 
-        <div
-          className={cn(
-            'gn-meta overflow-hidden whitespace-nowrap px-2.5 font-medium text-[var(--ink-subtle)]',
-            collapsed ? 'max-h-0 pb-0 opacity-0' : 'max-h-6 pb-1.5 opacity-100',
-          )}
-          aria-hidden={collapsed || undefined}
-        >{t('common.informationReading')}</div>
-
-        <nav aria-label={t('common.coreView')} className="space-y-0.5">
-          {PRIMARY_NAV_ITEMS.filter((item) => item.id !== 'github' || getPlatformAdapter().desktop?.github).map(renderNavButton)}
-          <div className="my-2 border-t border-[var(--rule)]" />
-          {!collapsed && (
-            <div className="gn-meta px-2.5 pt-0.5 pb-1 font-medium text-[var(--ink-subtle)]">{t('common.optionalEnhancements')}</div>
-          )}
-          {SECONDARY_NAV_ITEMS.map(renderNavButton)}
-        </nav>
-
-        {collapsed && !settingsOpen && view === 'realtime' && (
-          <div className="relative mt-3 flex justify-center">
-            <Filter size={14} aria-hidden className="pointer-events-none absolute top-2.5 text-[var(--accent)]" />
-            <select
-              aria-label={t('common.contentCategoryCurrently', { activeCategoryLabel })}
-              title={t('common.contentCategoryCurrently', { activeCategoryLabel })}
-              value={domainFilter}
-              onChange={(event) => onDomainFilterChange(event.target.value as ActiveCategoryKey)}
-              className="size-9 cursor-pointer appearance-none rounded-[var(--r-sm)] border border-[var(--rule)] bg-transparent text-transparent"
-            >
-              {categoryModel.order.map((id) => <option key={id} value={id} className="text-[var(--ink)]">{categoryModel.labels.get(id)}</option>)}
-            </select>
-          </div>
-        )}
-
-        {!collapsed && !settingsOpen && view === 'realtime' && (
-          <>
-            <div className="my-3.5 border-t border-[var(--rule)]" />
-            <CategoryNavList navigation={navigation} motionOff={motionOff}
-              active={domainFilter} counts={domainCounts} onSelect={onDomainFilterChange}
-              onCreate={onCreateTopic} getTopicActions={getTopicActions} onMenuOpenChange={onCategoryMenuOpenChange} />
-          </>
-        )}
-
-        {!collapsed && !settingsOpen && contextNavigation && (
-          <div className="mt-3 border-t border-[var(--rule)] pt-3">{contextNavigation}</div>
-        )}
-      </div>
-
-      <div className={cn('flex gap-1 border-t border-[var(--rule)] px-2.5 py-2', collapsed && 'flex-col items-center')}>
-        <button
-          type="button"
-          aria-current={settingsOpen ? 'page' : undefined}
-          title={collapsed ? t('common.settings', { v0: isMac ? '⌘,' : 'Ctrl+,' }) : undefined}
-          onClick={onToggleSettings}
-          className={cn(
-            'gn-caption relative flex h-[34px] w-full cursor-pointer items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150',
-            collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
-            settingsOpen
-              ? 'border-[var(--rule)] bg-[var(--surface)] font-semibold text-[var(--ink)] gn-sidebar-highlight'
-              : 'border-transparent font-medium text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
-          )}
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <Settings
-              size={14}
-              className={cn(
-                'shrink-0',
-                settingsOpen ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]',
-              )}
-            />
-            <span
-              className={cn(
-                'overflow-hidden whitespace-nowrap',
-                collapsed ? 'max-w-0 opacity-0' : 'max-w-[90px] opacity-100',
-              )}
-            >
-              {t('shell.settings')}
-            </span>
-          </span>
-          {!collapsed && (
-            <span className="gn-meta shrink-0 font-normal text-[var(--ink-subtle)] tabular-nums">
-              {isMac ? '⌘,' : 'Ctrl+,'}
-            </span>
-          )}
-          {hasUpdateBadge && (
-            <span
-              data-update-badge="true"
-              aria-label={t('common.newVersionFound')}
-              className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[var(--vermilion)]"
-            />
-          )}
-        </button>
-        <button type="button" aria-label={t('common.instructionsAndTerminology')} title={t('common.instructionsAndTerminology')}
-          onClick={onOpenHelp} className="gn-icon-btn size-8 shrink-0">
-          <HelpCircle size={15} aria-hidden />
-        </button>
-      </div>
+      {renderSidebarFooter()}
 
       {collapsed ? (
         <button

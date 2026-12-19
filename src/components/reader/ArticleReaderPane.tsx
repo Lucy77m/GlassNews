@@ -145,6 +145,106 @@ function ArticleReaderSession({
     activeSource.sourceRank && '#' + activeSource.sourceRank,
     activeSource.heatRaw].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
 
+  const renderReaderStatus = () => (
+    !inWebMode && !loading && doc && doc.blocks.length > 0 && (
+      <div
+        className="gn-reading-progress-track"
+        role="progressbar"
+        aria-label={t('common.readingProgress')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(scrollRatio * 100)}
+      >
+        <div
+          className="gn-reading-progress-fill"
+          style={{ transform: `scaleX(${scrollRatio})` }}
+        />
+      </div>
+    )
+  )
+
+  const renderHighlightToolbar = () => (
+    toolbarState && (
+      <HighlightToolbar
+        top={toolbarState.top}
+        left={toolbarState.left}
+        quoteText={toolbarState.quoteText}
+        existing={toolbarState.existing}
+        onSelectColor={(color, note, category) => void handleCommitHighlight(color, note, category)}
+        onSaveNote={(color, note, category) => void handleCommitHighlight(color, note, category)}
+        onSelectCategory={toolbarState.existing ? (category) => {
+          const existing = toolbarState.existing
+          if (!existing) return
+          void updateHighlight({ id: existing.id, category }).then((updated) => {
+            if (updated) onToast?.(t('r23.highlight.categoryUpdated'))
+          })
+        } : undefined}
+        onCopyCitation={() => handleCopyCitation(toolbarState.quoteText)}
+        onDelete={toolbarState.existing ? (id) => void handleDeleteHighlight(id) : undefined}
+        onClose={() => setToolbarState(null)}
+      />
+    )
+  )
+
+  const renderContentsPanel = () => (
+    tocOpen && !inWebMode && (
+      <ArticleTocPopover
+        items={tocItems}
+        onSelect={handleJumpToc}
+        onClose={() => setTocOpen(false)}
+      />
+    )
+  )
+
+  const renderWebReader = () => (
+    inWebMode && readerWebApi ? (
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--paper)]">
+        <div
+          ref={webHostRef}
+          aria-label={t('common.originalWebHostingContainer')}
+          className="relative min-h-0 flex-1 overflow-hidden bg-[var(--sheet)]"
+        >
+          {effectiveWebViewSuppressed ? (
+            <div className="flex h-full items-center justify-center p-8 text-center gn-caption text-[var(--ink-muted)]">{t('common.theOverlayPanelIsBeing')}</div>
+          ) : webState?.error ? (
+            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
+              <p className="gn-body text-[var(--vermilion)]">{t('common.pageLoadingFailed')}{webState.error}</p>
+              <div className="flex items-center gap-2">
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void readerWebApi.reload()}
+                >{t('common.reload2')}</EditorialButton>
+                <EditorialButton
+                  variant="ghost"
+                  size="sm"
+                  icon={<ExternalLink size={13} />}
+                  onClick={() => void openExternalUrl(activeSource.url)}
+                >{t('common.openInSystemBrowser')}</EditorialButton>
+              </div>
+            </div>
+          ) : (
+            <div className="flex h-full items-center justify-center p-8 gn-caption text-[var(--ink-subtle)]">
+              {webState?.loading ? t('common.loadingTheOriginalPage') : t('common.theOriginalPageIsReady')}
+            </div>
+          )}
+        </div>
+      </div>
+    ) : (
+      <ArticleReaderBody
+        model={{
+          activeSource, settings, displayTitle, articleByline, durationLabel, doc, loading, fallbackSummary,
+          bilingualActive, canResume, savedPercent, resumeReading, dismissResume, bodyScrollRef,
+          handleBodyMouseUp, handleOpenLightbox, handleImageResolved, highlights, highlightsByBlock,
+          flashHighlightId, findSpansByBlock, listFindSpansByBlock, handleClickHighlight,
+          onOpenTranslationSettings, onToast, spotlightKeywords, activeReadBlockIndex, jumpToHighlight,
+          updateHighlight, handleCopyCitation, handleDeleteHighlight, hasValidExternalUrl, switchToMode,
+          relatedSources, openRelatedArticle,
+        }}
+      />
+    )
+  )
+
   return (
     <article
       ref={articleRootRef}
@@ -194,29 +294,9 @@ function ArticleReaderSession({
 
       {!inWebMode && <ScrollToTopButton scrollRef={bodyScrollRef} showProgressRing resetKey={activeSource.id} />}
 
-      {!inWebMode && !loading && doc && doc.blocks.length > 0 && (
-        <div
-          className="gn-reading-progress-track"
-          role="progressbar"
-          aria-label={t('common.readingProgress')}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(scrollRatio * 100)}
-        >
-          <div
-            className="gn-reading-progress-fill"
-            style={{ transform: `scaleX(${scrollRatio})` }}
-          />
-        </div>
-      )}
+      {renderReaderStatus()}
 
-      {tocOpen && !inWebMode && (
-        <ArticleTocPopover
-          items={tocItems}
-          onSelect={handleJumpToc}
-          onClose={() => setTocOpen(false)}
-        />
-      )}
+      {renderContentsPanel()}
 
       {findOpen && (
         <ReaderFindLayer
@@ -229,73 +309,9 @@ function ArticleReaderSession({
         />
       )}
 
-      {inWebMode && readerWebApi ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--paper)]">
-          <div
-            ref={webHostRef}
-            aria-label={t('common.originalWebHostingContainer')}
-            className="relative min-h-0 flex-1 overflow-hidden bg-[var(--sheet)]"
-          >
-            {effectiveWebViewSuppressed ? (
-              <div className="flex h-full items-center justify-center p-8 text-center gn-caption text-[var(--ink-muted)]">{t('common.theOverlayPanelIsBeing')}</div>
-            ) : webState?.error ? (
-              <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-                <p className="gn-body text-[var(--vermilion)]">{t('common.pageLoadingFailed')}{webState.error}</p>
-                <div className="flex items-center gap-2">
-                  <EditorialButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void readerWebApi.reload()}
-                  >{t('common.reload2')}</EditorialButton>
-                  <EditorialButton
-                    variant="ghost"
-                    size="sm"
-                    icon={<ExternalLink size={13} />}
-                    onClick={() => void openExternalUrl(activeSource.url)}
-                  >{t('common.openInSystemBrowser')}</EditorialButton>
-                </div>
-              </div>
-            ) : (
-              <div className="flex h-full items-center justify-center p-8 gn-caption text-[var(--ink-subtle)]">
-                {webState?.loading ? t('common.loadingTheOriginalPage') : t('common.theOriginalPageIsReady')}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <ArticleReaderBody
-          model={{
-            activeSource, settings, displayTitle, articleByline, durationLabel, doc, loading, fallbackSummary,
-            bilingualActive, canResume, savedPercent, resumeReading, dismissResume, bodyScrollRef,
-            handleBodyMouseUp, handleOpenLightbox, handleImageResolved, highlights, highlightsByBlock,
-            flashHighlightId, findSpansByBlock, listFindSpansByBlock, handleClickHighlight,
-            onOpenTranslationSettings, onToast, spotlightKeywords, activeReadBlockIndex, jumpToHighlight,
-            updateHighlight, handleCopyCitation, handleDeleteHighlight, hasValidExternalUrl, switchToMode,
-            relatedSources, openRelatedArticle,
-          }}
-        />
-      )}
+      {renderWebReader()}
 
-      {toolbarState && (
-        <HighlightToolbar
-          top={toolbarState.top}
-          left={toolbarState.left}
-          quoteText={toolbarState.quoteText}
-          existing={toolbarState.existing}
-          onSelectColor={(color, note, category) => void handleCommitHighlight(color, note, category)}
-          onSaveNote={(color, note, category) => void handleCommitHighlight(color, note, category)}
-          onSelectCategory={toolbarState.existing ? (category) => {
-            const existing = toolbarState.existing
-            if (!existing) return
-            void updateHighlight({ id: existing.id, category }).then((updated) => {
-              if (updated) onToast?.(t('r23.highlight.categoryUpdated'))
-            })
-          } : undefined}
-          onCopyCitation={() => handleCopyCitation(toolbarState.quoteText)}
-          onDelete={toolbarState.existing ? (id) => void handleDeleteHighlight(id) : undefined}
-          onClose={() => setToolbarState(null)}
-        />
-      )}
+      {renderHighlightToolbar()}
 
       {lightboxIndex !== null && resolvedImages.length > 0 && (
         <ImageLightbox

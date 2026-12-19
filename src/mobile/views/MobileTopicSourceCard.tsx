@@ -8,7 +8,7 @@ import type { MobileSourceRow, MobileSettings, MobileTopicRow } from '@/mobile/s
 import { SpotlightText } from './SpotlightText'
 import { formatHonestMobileTime, type MobileTranslateFn } from './time-format'
 
-export function topicProvenanceBadgeKey(kind: ProvenanceKind): Parameters<MobileTranslateFn>[0] | null {
+function topicProvenanceBadgeKey(kind: ProvenanceKind): Parameters<MobileTranslateFn>[0] | null {
   if (kind === 'primary_clue') return 'mobile.a2.provenance.primaryClue'
   if (kind === 'earliest_observed') return 'mobile.a2.provenance.earliestObserved'
   if (kind === 'secondary_attribution') return 'mobile.a2.provenance.secondaryAttribution'

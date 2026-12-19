@@ -249,89 +249,9 @@ export function MobileChannelsTab({
         ) : null}
       </div>
 
-      <div className="space-y-2.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-          {t('mobile.channels.packs', { count: SOURCE_PACKS.length })}
-        </h2>
-        <div className="space-y-2">
-          {SOURCE_PACKS.map((pack) => {
-            const enabled = enabledPackSet.has(pack.id)
-            const requiresGlobal = pack.networkMode === 'global'
-            return (
-              <div
-                key={pack.id}
-                className="gn-mobile-card flex items-center justify-between gap-3 p-3.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-sm font-semibold text-[var(--ink)]">{pack.name}</p>
-                    <span className="rounded-full border border-[var(--rule)] px-2 py-0.5 text-xs text-[var(--muted)]">
-                      {requiresGlobal
-                        ? t('mobile.channels.packGlobalOnly')
-                        : t('mobile.channels.packCnReady')}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-[var(--muted)]">
-                    {pack.description}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  onClick={() => onToggleSourcePack(pack.id, requiresGlobal)}
-                  className={cn(
-                    'gn-mobile-touch shrink-0 rounded-full border px-3.5 text-xs font-medium',
-                    enabled
-                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                      : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
-                  )}
-                >
-                  {enabled ? t('mobile.channels.subscribed') : t('mobile.channels.subscribe')}
-                </button>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+      {renderSourcePacks({ t, enabledPackSet, onToggleSourcePack })}
 
-      <div className="space-y-2.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-          {t('mobile.channels.builtIn', { count: builtInChannels.length })}
-        </h2>
-        <div className="gn-mobile-card divide-y divide-[var(--rule)] overflow-hidden">
-          {builtInChannels.map((ch) => {
-            const st = stateMap.get(ch.id)
-            const hasError = (st?.consecutive_failures ?? 0) > 0
-            return (
-              <button
-                key={ch.id}
-                type="button"
-                onClick={() => onOpenChannel(ch.id, ch.label)}
-                className="gn-mobile-touch flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span
-                    className={cn(
-                      'h-2 w-2 shrink-0 rounded-full',
-                      hasError
-                        ? 'bg-red-600'
-                        : st?.last_success_at
-                          ? 'bg-emerald-600'
-                          : 'bg-[var(--rule-strong)]',
-                    )}
-                  />
-                  <span className="truncate text-sm font-medium text-[var(--ink)]">{ch.label}</span>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5 text-xs text-[var(--muted)]">
-                  <span>{t('mobile.channels.itemsCount', { count: st?.item_count ?? 0 })}</span>
-                  <ChevronRight className="h-4 w-4" />
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      {renderBuiltInChannels({ t, builtInChannels, stateMap, onOpenChannel })}
 
       <MobileWatchesSheet
         repo={repo}
@@ -341,5 +261,115 @@ export function MobileChannelsTab({
         onShowToast={onShowToast}
       />
     </section>
+  )
+}
+
+function renderSourcePacks({
+  t,
+  enabledPackSet,
+  onToggleSourcePack,
+}: {
+  t: MobileTranslateFn
+  enabledPackSet: Set<string>
+  onToggleSourcePack: (packId: string, requiresGlobal: boolean) => void
+}) {
+  return (
+    <div className="space-y-2.5">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+        {t('mobile.channels.packs', { count: SOURCE_PACKS.length })}
+      </h2>
+      <div className="space-y-2">
+        {SOURCE_PACKS.map((pack) => {
+          const enabled = enabledPackSet.has(pack.id)
+          const requiresGlobal = pack.networkMode === 'global'
+          return (
+            <div
+              key={pack.id}
+              className="gn-mobile-card flex items-center justify-between gap-3 p-3.5"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-sm font-semibold text-[var(--ink)]">{pack.name}</p>
+                  <span className="rounded-full border border-[var(--rule)] px-2 py-0.5 text-xs text-[var(--muted)]">
+                    {requiresGlobal
+                      ? t('mobile.channels.packGlobalOnly')
+                      : t('mobile.channels.packCnReady')}
+                  </span>
+                </div>
+                <p className="mt-0.5 line-clamp-2 text-xs text-[var(--muted)]">
+                  {pack.description}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={enabled}
+                onClick={() => onToggleSourcePack(pack.id, requiresGlobal)}
+                className={cn(
+                  'gn-mobile-touch shrink-0 rounded-full border px-3.5 text-xs font-medium',
+                  enabled
+                    ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                    : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
+                )}
+              >
+                {enabled ? t('mobile.channels.subscribed') : t('mobile.channels.subscribe')}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function renderBuiltInChannels({
+  t,
+  builtInChannels,
+  stateMap,
+  onOpenChannel,
+}: {
+  t: MobileTranslateFn
+  builtInChannels: { id: string; label: string; category: "ai" | "finance" | "hot" | "tech" | "society" | "culture" | "sports"; }[]
+  stateMap: Map<string, MobileAdapterStateRow>
+  onOpenChannel: (channelId: string, title: string) => void
+}) {
+  return (
+    <div className="space-y-2.5">
+      <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+        {t('mobile.channels.builtIn', { count: builtInChannels.length })}
+      </h2>
+      <div className="gn-mobile-card divide-y divide-[var(--rule)] overflow-hidden">
+        {builtInChannels.map((ch) => {
+          const st = stateMap.get(ch.id)
+          const hasError = (st?.consecutive_failures ?? 0) > 0
+          return (
+            <button
+              key={ch.id}
+              type="button"
+              onClick={() => onOpenChannel(ch.id, ch.label)}
+              className="gn-mobile-touch flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className={cn(
+                    'h-2 w-2 shrink-0 rounded-full',
+                    hasError
+                      ? 'bg-red-600'
+                      : st?.last_success_at
+                        ? 'bg-emerald-600'
+                        : 'bg-[var(--rule-strong)]',
+                  )}
+                />
+                <span className="truncate text-sm font-medium text-[var(--ink)]">{ch.label}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5 text-xs text-[var(--muted)]">
+                <span>{t('mobile.channels.itemsCount', { count: st?.item_count ?? 0 })}</span>
+                <ChevronRight className="h-4 w-4" />
+              </div>
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }

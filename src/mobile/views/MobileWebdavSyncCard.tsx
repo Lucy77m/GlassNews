@@ -28,6 +28,24 @@ interface MobileWebdavSyncCardProps {
   onShowToast: (msg: string) => void
 }
 
+function useConnectionDraft(settings: MobileSettings) {
+  const { webdavUrl, webdavUsername, webdavRemotePath } = settings
+  const initial = () => ({
+    webdavUrl, webdavUsername, webdavRemotePath,
+    url: webdavUrl, username: webdavUsername, remotePath: webdavRemotePath || '/glassnews-sync',
+  })
+  const [draft, setDraft] = useState(initial)
+  if (draft.webdavUrl !== webdavUrl || draft.webdavUsername !== webdavUsername ||
+      draft.webdavRemotePath !== webdavRemotePath) {
+    setDraft(initial())
+  }
+  const { url, username, remotePath } = draft
+  const setUrl = (url: string) => setDraft(previous => ({ ...previous, url }))
+  const setUsername = (username: string) => setDraft(previous => ({ ...previous, username }))
+  const setRemotePath = (remotePath: string) => setDraft(previous => ({ ...previous, remotePath }))
+  return { url, username, remotePath, setUrl, setUsername, setRemotePath }
+}
+
 export function MobileWebdavSyncCard({
   repo,
   settings,
@@ -40,9 +58,7 @@ export function MobileWebdavSyncCard({
   const vault = useMemo(() => createMobileVault(), [])
   const [vaultProtection, setVaultProtection] = useState<MobileVaultProtection>('unknown')
 
-  const [url, setUrl] = useState(settings.webdavUrl)
-  const [username, setUsername] = useState(settings.webdavUsername)
-  const [remotePath, setRemotePath] = useState(settings.webdavRemotePath || '/glassnews-sync')
+  const { url, username, remotePath, setUrl, setUsername, setRemotePath } = useConnectionDraft(settings)
   const [passwordInput, setPasswordInput] = useState('')
   const [passphraseInput, setPassphraseInput] = useState('')
   const [hasPassword, setHasPassword] = useState(false)
@@ -55,11 +71,6 @@ export function MobileWebdavSyncCard({
     return () => { active = false }
   }, [vault, hasPassword, hasPassphrase])
 
-  useEffect(() => {
-    setUrl(settings.webdavUrl)
-    setUsername(settings.webdavUsername)
-    setRemotePath(settings.webdavRemotePath || '/glassnews-sync')
-  }, [settings.webdavUrl, settings.webdavUsername, settings.webdavRemotePath])
 
   useEffect(() => {
     let active = true
@@ -265,61 +276,7 @@ export function MobileWebdavSyncCard({
         </span>
       </div>
 
-      <div className="space-y-2">
-        <label className="block space-y-1">
-          <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.urlLabel')}</span>
-          <input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://dav.example.com/dav"
-            className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
-          />
-        </label>
-
-        <div className="grid grid-cols-2 gap-2">
-          <label className="block space-y-1">
-            <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.usernameLabel')}</span>
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.remotePathLabel')}</span>
-            <input
-              type="text"
-              value={remotePath}
-              onChange={(e) => setRemotePath(e.target.value)}
-              className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
-            />
-          </label>
-        </div>
-
-        <label className="block space-y-1">
-          <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.passwordLabel')}</span>
-          <input
-            type="password"
-            value={passwordInput}
-            onChange={(e) => setPasswordInput(e.target.value)}
-            placeholder={hasPassword ? t('mobile.a2.webdav.passwordSaved') : ''}
-            className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
-          />
-        </label>
-
-        <label className="block space-y-1">
-          <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.passphraseLabel')}</span>
-          <input
-            type="password"
-            value={passphraseInput}
-            onChange={(e) => setPassphraseInput(e.target.value)}
-            placeholder={hasPassphrase ? t('mobile.a2.webdav.passphraseSaved') : ''}
-            className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
-          />
-        </label>
-      </div>
+      {renderConnectionFields({ t, url, setUrl, username, setUsername, remotePath, setRemotePath, passwordInput, setPasswordInput, hasPassword, passphraseInput, setPassphraseInput, hasPassphrase })}
 
       <div className="flex items-center justify-between gap-3 border-t border-[var(--rule)] pt-3">
         <div className="min-w-0">
@@ -346,42 +303,7 @@ export function MobileWebdavSyncCard({
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 pt-1">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleSave()}
-          className="gn-mobile-touch rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
-        >
-          {t('mobile.a2.webdav.saveConfig')}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleTest()}
-          className="gn-mobile-touch rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
-        >
-          {t('mobile.a2.webdav.testBtn')}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleSync()}
-          className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)] disabled:opacity-50"
-        >
-          <RefreshCw className={cn('h-3.5 w-3.5', busy && 'animate-spin')} />
-          <span>{busy ? t('mobile.a2.webdav.syncing') : t('mobile.a2.webdav.syncBtn')}</span>
-        </button>
-        <button
-          type="button"
-          disabled={busy || (!hasPassword && !hasPassphrase)}
-          onClick={() => void handleClearSecrets()}
-          className="gn-mobile-touch inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--rule)] px-3 text-xs text-[var(--muted)] disabled:opacity-50"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          <span>{t('mobile.a2.webdav.clearSecrets')}</span>
-        </button>
-      </div>
+      {renderSyncActions({ busy, handleSave, t, handleTest, handleSync, hasPassword, hasPassphrase, handleClearSecrets })}
 
       {hasConflict ? (
         <div
@@ -403,46 +325,7 @@ export function MobileWebdavSyncCard({
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between gap-3 border-t border-[var(--rule)] pt-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-[var(--ink)]">{t('mobile.a3.settings.webdavAutoSyncLabel')}</p>
-          <p className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.webdavWifiOnlyLabel')}</p>
-        </div>
-        <div className="flex shrink-0 gap-1.5">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.webdavAutoSync}
-            onClick={() => void onUpdateSettings({ webdavAutoSync: !settings.webdavAutoSync })}
-            className={cn(
-              'gn-mobile-touch rounded-full border px-3 text-xs font-medium',
-              settings.webdavAutoSync
-                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
-            )}
-            data-testid="webdav-auto-sync-toggle"
-          >
-            {settings.webdavAutoSync ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
-          </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.webdavAutoSyncWifiOnly}
-            onClick={() =>
-              void onUpdateSettings({ webdavAutoSyncWifiOnly: !settings.webdavAutoSyncWifiOnly })
-            }
-            className={cn(
-              'gn-mobile-touch rounded-full border px-3 text-xs font-medium',
-              settings.webdavAutoSyncWifiOnly
-                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
-            )}
-            data-testid="webdav-auto-sync-wifi-toggle"
-          >
-            {settings.webdavAutoSyncWifiOnly ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
-          </button>
-        </div>
-      </div>
+      {renderSyncPreferences({ t, settings, onUpdateSettings })}
 
       {latestRun ? (
         <p className="text-xs text-[var(--muted)]">
@@ -452,6 +335,206 @@ export function MobileWebdavSyncCard({
           })}
         </p>
       ) : null}
+    </div>
+  )
+}
+
+function renderSyncActions({
+  busy,
+  handleSave,
+  t,
+  handleTest,
+  handleSync,
+  hasPassword,
+  hasPassphrase,
+  handleClearSecrets,
+}: {
+  busy: boolean
+  handleSave: () => Promise<void>
+  t: MobileTranslateFn
+  handleTest: () => Promise<void>
+  handleSync: () => Promise<void>
+  hasPassword: boolean
+  hasPassphrase: boolean
+  handleClearSecrets: () => Promise<void>
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2 pt-1">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void handleSave()}
+        className="gn-mobile-touch rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
+      >
+        {t('mobile.a2.webdav.saveConfig')}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void handleTest()}
+        className="gn-mobile-touch rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
+      >
+        {t('mobile.a2.webdav.testBtn')}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void handleSync()}
+        className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)] disabled:opacity-50"
+      >
+        <RefreshCw className={cn('h-3.5 w-3.5', busy && 'animate-spin')} />
+        <span>{busy ? t('mobile.a2.webdav.syncing') : t('mobile.a2.webdav.syncBtn')}</span>
+      </button>
+      <button
+        type="button"
+        disabled={busy || (!hasPassword && !hasPassphrase)}
+        onClick={() => void handleClearSecrets()}
+        className="gn-mobile-touch inline-flex items-center justify-center gap-1 rounded-lg border border-[var(--rule)] px-3 text-xs text-[var(--muted)] disabled:opacity-50"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+        <span>{t('mobile.a2.webdav.clearSecrets')}</span>
+      </button>
+    </div>
+  )
+}
+
+function renderConnectionFields({
+  t,
+  url,
+  setUrl,
+  username,
+  setUsername,
+  remotePath,
+  setRemotePath,
+  passwordInput,
+  setPasswordInput,
+  hasPassword,
+  passphraseInput,
+  setPassphraseInput,
+  hasPassphrase,
+}: {
+  t: MobileTranslateFn
+  url: string
+  setUrl: (value: string) => void
+  username: string
+  setUsername: (value: string) => void
+  remotePath: string
+  setRemotePath: (value: string) => void
+  passwordInput: string
+  setPasswordInput: React.Dispatch<React.SetStateAction<string>>
+  hasPassword: boolean
+  passphraseInput: string
+  setPassphraseInput: React.Dispatch<React.SetStateAction<string>>
+  hasPassphrase: boolean
+}) {
+  return (
+    <div className="space-y-2">
+      <label className="block space-y-1">
+        <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.urlLabel')}</span>
+        <input
+          type="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://dav.example.com/dav"
+          className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
+        />
+      </label>
+
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block space-y-1">
+          <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.usernameLabel')}</span>
+          <input
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.remotePathLabel')}</span>
+          <input
+            type="text"
+            value={remotePath}
+            onChange={(e) => setRemotePath(e.target.value)}
+            className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
+          />
+        </label>
+      </div>
+
+      <label className="block space-y-1">
+        <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.passwordLabel')}</span>
+        <input
+          type="password"
+          value={passwordInput}
+          onChange={(e) => setPasswordInput(e.target.value)}
+          placeholder={hasPassword ? t('mobile.a2.webdav.passwordSaved') : ''}
+          className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
+        />
+      </label>
+
+      <label className="block space-y-1">
+        <span className="text-xs text-[var(--muted)]">{t('mobile.a2.webdav.passphraseLabel')}</span>
+        <input
+          type="password"
+          value={passphraseInput}
+          onChange={(e) => setPassphraseInput(e.target.value)}
+          placeholder={hasPassphrase ? t('mobile.a2.webdav.passphraseSaved') : ''}
+          className="gn-mobile-touch w-full rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 text-sm text-[var(--ink)]"
+        />
+      </label>
+    </div>
+  )
+}
+
+function renderSyncPreferences({
+  t,
+  settings,
+  onUpdateSettings,
+}: {
+  t: MobileTranslateFn
+  settings: MobileSettings
+  onUpdateSettings: (patch: Partial<MobileSettings>) => Promise<void>
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-[var(--rule)] pt-3">
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-[var(--ink)]">{t('mobile.a3.settings.webdavAutoSyncLabel')}</p>
+        <p className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.webdavWifiOnlyLabel')}</p>
+      </div>
+      <div className="flex shrink-0 gap-1.5">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={settings.webdavAutoSync}
+          onClick={() => void onUpdateSettings({ webdavAutoSync: !settings.webdavAutoSync })}
+          className={cn(
+            'gn-mobile-touch rounded-full border px-3 text-xs font-medium',
+            settings.webdavAutoSync
+              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+              : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
+          )}
+          data-testid="webdav-auto-sync-toggle"
+        >
+          {settings.webdavAutoSync ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
+        </button>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={settings.webdavAutoSyncWifiOnly}
+          onClick={() =>
+            void onUpdateSettings({ webdavAutoSyncWifiOnly: !settings.webdavAutoSyncWifiOnly })
+          }
+          className={cn(
+            'gn-mobile-touch rounded-full border px-3 text-xs font-medium',
+            settings.webdavAutoSyncWifiOnly
+              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+              : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
+          )}
+          data-testid="webdav-auto-sync-wifi-toggle"
+        >
+          {settings.webdavAutoSyncWifiOnly ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
+        </button>
+      </div>
     </div>
   )
 }

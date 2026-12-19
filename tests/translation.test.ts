@@ -1,6 +1,5 @@
+import { readModuleSource } from './module-source'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { clusters } from '@/data/mock/clusters'
 import { getDebate } from '@/data/mock'
 import { lookupSampleTranslation } from '@/data/mock/translations'
@@ -329,10 +328,7 @@ describe('Translation language detection, glossary, DeepL/LLM helpers & store', 
   })
 
   it('routes every backend translation call through the shared proxy-aware fetch wrapper', () => {
-    const service = readFileSync(
-      resolve(__dirname, '..', 'electron', 'translation-service.ts'),
-      'utf8',
-    )
+    const service = readModuleSource('electron/translation-service.ts')
     // DeepL / Anthropic / OpenAI 兼容 / 本机 Ollama 四条通道都必须继承系统代理与自定义代理，
     // 绝不能再出现裸 fetch() 导致代理环境下云端与本机调用双双失联。
     expect(service).toContain("from './backend/net-client'")

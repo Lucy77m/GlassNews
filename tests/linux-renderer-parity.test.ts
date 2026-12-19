@@ -1,3 +1,4 @@
+import { readGlobalStyles } from './global-styles'
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -5,7 +6,7 @@ import { parseHTML } from 'linkedom'
 import { describe, expect, it } from 'vitest'
 import { TopUtilityBar } from '@/components/shell/TopUtilityBar'
 
-const css = readFileSync(new URL('../src/styles/globals.css', import.meta.url), 'utf8')
+const css = readGlobalStyles()
 
 describe('Linux renderer parity', () => {
   it('uses CSS optics only on the existing Linux tinted capsules without live glass', () => {

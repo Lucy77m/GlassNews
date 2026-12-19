@@ -28,7 +28,7 @@ import type {
   MobileSourceRow,
 } from '@/mobile/storage'
 import type { TranslationDisplayMode } from '@/mobile/views/MobileReaderBlocks'
-import { countTextMatches } from '@/mobile/views/MobileReaderBlocks'
+import { countTextMatches } from '@/mobile/views/text-matches'
 import type { MobileTranslateFn } from '@/mobile/views/time-format'
 
 type AudioControllerState = ReturnType<typeof useMobileAudio>
@@ -62,6 +62,11 @@ export interface UseMobileReaderControllerInput {
   onDeleteHighlight: (id: string) => Promise<boolean>
   onChanged: () => Promise<void>
   onShowToast: (msg: string) => void
+}
+
+// A completed request must not clear a newer article's pending state.
+function finishReadTask(current: boolean, setPending: (value: boolean) => void) {
+  if (current) setPending(false)
 }
 
 /** Stage A4 W1 — reader controller: reading progress, TTS segmentation, find/TOC, AI tools and quote cards. */
@@ -193,7 +198,7 @@ export function useMobileReaderController({
         if (isCurrentRead(version)) setArticle(null)
         return
       } finally {
-        if (isCurrentRead(version)) setLoading(false)
+        finishReadTask(isCurrentRead(version), setLoading)
       }
       try {
         if (!isCurrentRead(version)) return
@@ -275,7 +280,7 @@ export function useMobileReaderController({
     } catch {
       if (isCurrentRead(version)) onShowToast(t('mobile.a3.reader.aiFailed'))
     } finally {
-      if (isCurrentRead(version)) setAiTranslateBusy(false)
+      finishReadTask(isCurrentRead(version), setAiTranslateBusy)
     }
   }, [repo, article, aiTranslateBusy, ttsSegments.paragraphs, targetLang, t, onShowToast, isCurrentRead])
 
@@ -412,7 +417,7 @@ export function useMobileReaderController({
     } catch {
       if (isCurrentRead(version)) onShowToast(t('mobile.a3.reader.aiFailed'))
     } finally {
-      if (isCurrentRead(version)) setAiBusy(false)
+      finishReadTask(isCurrentRead(version), setAiBusy)
     }
   }, [repo, aiBusy, article, t, onShowToast, isCurrentRead])
 

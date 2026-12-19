@@ -1,3 +1,4 @@
+import { readGlobalStyles } from './global-styles'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -35,7 +36,7 @@ describe('Electron sandboxed preload & window controls invariants', () => {
   })
 
   it('keeps TopUtilityBar, AppShell, WindowControls, and globals.css aligned on shared geometry tokens with zero glass hosts', () => {
-    const css = readFileSync(join(ROOT_DIR, 'src', 'styles', 'globals.css'), 'utf8')
+    const css = readGlobalStyles()
     const appShell = readFileSync(join(ROOT_DIR, 'src', 'components', 'shell', 'AppShell.tsx'), 'utf8')
     const topBar = readFileSync(join(ROOT_DIR, 'src', 'components', 'shell', 'TopUtilityBar.tsx'), 'utf8')
     const winControls = readFileSync(

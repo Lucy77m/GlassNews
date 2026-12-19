@@ -16,7 +16,7 @@ export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenC
   onSave: (rule: CustomTopicRule) => void
 }) {
   const { t } = useI18n()
-  
+
   const ref = useRef<HTMLDivElement>(null)
   const close = () => onOpenChange(false)
   useDialogFocus(ref, close)
@@ -40,6 +40,33 @@ export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenC
     })
   }
 
+  const renderTopicForm = () => (
+    <form className="gn-ui grid gap-3" onSubmit={submit}>
+      <label>{t('modals.topicName')}<input data-autofocus value={label}
+        onChange={(event) => setLabel(Array.from(event.target.value).slice(0, 16).join(''))} required /></label>
+      <label>{t('modals.containsKeywords')}<textarea rows={2} value={include} onChange={(event) => setInclude(event.target.value)}
+        aria-describedby="custom-topic-keyword-help" required /></label>
+      <p id="custom-topic-keyword-help" className="gn-meta -mt-2 text-[var(--ink-muted)]">{t('modals.separateWithCommasOrNewlines')}</p>
+      <label>{t('modals.excludeKeywords')}{' '}<span className="text-[var(--ink-muted)]">{t('modals.optional')}</span>
+        <input value={exclude} onChange={(event) => setExclude(event.target.value)} />
+      </label>
+      <label>{t('modals.scope')}<select value={scope} onChange={(event) => setScope(event.target.value as CustomTopicRule['scope'])}>
+          {namedScope !== 'all' && <option value={namedScope}>{t('modals.currentSection')}{' '}{CATEGORY_LABELS[namedScope]}</option>}
+          <option value="all">{t('modals.wholeSiteAcrossSections')}</option>
+        </select>
+      </label>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={promoted} onChange={(event) => setPromoted(event.target.checked)} />{t('modals.alsoDisplayedInTheContent')}</label>
+      <p className="gn-caption text-[var(--accent)]" aria-live="polite">{t('modals.currentLocalCacheHit')}{' '}{matches}{' '}{t('modals.hotSpots')}</p>
+      {(!rule && atLimit || keywords.length > 20 || excludeKeywords.length > 10) &&
+        <p className="gn-meta text-[var(--vermilion)]">{!rule && atLimit ? t('modals.upTo30CustomThemes') : t('modals.youCanEnterUpTo')}</p>}
+      <div className="mt-1 flex justify-end gap-2">
+        <EditorialButton type="button" variant="secondary" onClick={close}>{t('common.cancel')}</EditorialButton>
+        <EditorialButton type="submit" disabled={invalid}>{t('modals.saveTopic')}</EditorialButton>
+      </div>
+    </form>
+  )
+
   return (
     <dialog open className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-[var(--scrim)] px-4 pt-11"
       aria-modal="true" aria-labelledby="custom-topic-heading">
@@ -51,30 +78,7 @@ export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenC
           </h2>
           <button type="button" className="gn-icon-btn size-8" aria-label={t('modals.closeCustomTopic')} onClick={close}><X size={16} /></button>
         </div>
-        <form className="gn-ui grid gap-3" onSubmit={submit}>
-          <label>{t('modals.topicName')}<input data-autofocus value={label}
-            onChange={(event) => setLabel(Array.from(event.target.value).slice(0, 16).join(''))} required /></label>
-          <label>{t('modals.containsKeywords')}<textarea rows={2} value={include} onChange={(event) => setInclude(event.target.value)}
-            aria-describedby="custom-topic-keyword-help" required /></label>
-          <p id="custom-topic-keyword-help" className="gn-meta -mt-2 text-[var(--ink-muted)]">{t('modals.separateWithCommasOrNewlines')}</p>
-          <label>{t('modals.excludeKeywords')}{' '}<span className="text-[var(--ink-muted)]">{t('modals.optional')}</span>
-            <input value={exclude} onChange={(event) => setExclude(event.target.value)} />
-          </label>
-          <label>{t('modals.scope')}<select value={scope} onChange={(event) => setScope(event.target.value as CustomTopicRule['scope'])}>
-              {namedScope !== 'all' && <option value={namedScope}>{t('modals.currentSection')}{' '}{CATEGORY_LABELS[namedScope]}</option>}
-              <option value="all">{t('modals.wholeSiteAcrossSections')}</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={promoted} onChange={(event) => setPromoted(event.target.checked)} />{t('modals.alsoDisplayedInTheContent')}</label>
-          <p className="gn-caption text-[var(--accent)]" aria-live="polite">{t('modals.currentLocalCacheHit')}{' '}{matches}{' '}{t('modals.hotSpots')}</p>
-          {(!rule && atLimit || keywords.length > 20 || excludeKeywords.length > 10) &&
-            <p className="gn-meta text-[var(--vermilion)]">{!rule && atLimit ? t('modals.upTo30CustomThemes') : t('modals.youCanEnterUpTo')}</p>}
-          <div className="mt-1 flex justify-end gap-2">
-            <EditorialButton type="button" variant="secondary" onClick={close}>{t('common.cancel')}</EditorialButton>
-            <EditorialButton type="submit" disabled={invalid}>{t('modals.saveTopic')}</EditorialButton>
-          </div>
-        </form>
+        {renderTopicForm()}
       </div>
     </dialog>
   )

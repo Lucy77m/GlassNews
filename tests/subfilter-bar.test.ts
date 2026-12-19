@@ -1,3 +1,4 @@
+import { readGlobalStyles } from './global-styles'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -18,7 +19,7 @@ const SUBFILTER_SOURCE = readFileSync(
   resolve(ROOT_DIR, 'src/components/common/SubfilterBar.tsx'),
   'utf8',
 )
-const GLOBALS_CSS = readFileSync(resolve(ROOT_DIR, 'src/styles/globals.css'), 'utf8')
+const GLOBALS_CSS = readGlobalStyles()
 
 describe('R6 subfilter overflow measurement', () => {
   it('treats a fitting row as not overflowed and disables both directions', () => {
@@ -165,7 +166,7 @@ describe('R6 subfilter component contract', () => {
   })
 
   it('keeps the new rail styles inside the gn-components layer with paper tokens only', () => {
-    const layerStart = GLOBALS_CSS.lastIndexOf('@layer gn-components {')
+    const layerStart = GLOBALS_CSS.lastIndexOf('@layer gn-components {', GLOBALS_CSS.indexOf('.gn-subfilter-track'))
     expect(layerStart).toBeGreaterThan(-1)
     const block = GLOBALS_CSS.slice(layerStart)
     expect(block).toContain('.gn-subfilter-track')

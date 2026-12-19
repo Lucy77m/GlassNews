@@ -1,3 +1,4 @@
+import { readModuleSource } from './module-source'
 import { readdirSync, readFileSync } from 'node:fs'
 import { extractSharedPublicUrl } from '../src/mobile/native/share-target-bridge'
 import { resolve } from 'node:path'
@@ -205,7 +206,7 @@ describe('frontend reliability regressions', () => {
     expect(extractSharedPublicUrl('A note without a source URL')).toBeNull()
     expect(extractSharedPublicUrl('Read https://example.test/shared for details')).toBe('https://example.test/shared')
     // Quick-capture sample link is a clearly-marked placeholder, not a real-looking example.com link
-    const quickCapture = readFileSync(resolve(__dirname, '..', 'src/components/modals/QuickCaptureModal.tsx'), 'utf8')
+    const quickCapture = readModuleSource('src/components/modals/QuickCaptureModal.tsx')
     expect(quickCapture).not.toContain('example.com/signals')
     expect(quickCapture).toContain('demo.invalid')
   })

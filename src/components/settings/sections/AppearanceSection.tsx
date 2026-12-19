@@ -1,3 +1,4 @@
+import type { ReadingPresetId } from '@/settings/schema'
 import { cn } from '@/lib/utils'
 import { applyPreviewAppearance, applySettingsToDocument, resolveEffectivePaperTheme } from '@/settings/apply'
 import { DEFAULT_SETTINGS, detectActivePreset } from '@/settings/defaults'
@@ -108,50 +109,7 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
         </div>
       </section>
 
-      <section aria-label={t('settings.layoutDefaults')}>
-        <div className="flex items-baseline justify-between gap-3 border-b border-[var(--rule-strong)] pb-2">
-          <div>
-            <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.layoutDefaults')}</h2>
-            <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('settings.pressAndHoldToPreview')}</p>
-          </div>
-          {activePreset && (
-            <span className="gn-meta font-medium text-[var(--accent)]">{t('settings.current')}{READING_PRESETS.find((p) => p.id === activePreset)?.label}
-            </span>
-          )}
-        </div>
-
-        <div className="mt-3 grid grid-cols-3 gap-2.5">
-          {READING_PRESETS.map((preset) => {
-            const active = activePreset === preset.id
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => patchAppearance(preset.patch)}
-                onPointerDown={() => {
-                  if (!active) startPreview(preset.patch)
-                }}
-                onPointerUp={stopPreview}
-                onPointerLeave={stopPreview}
-                onPointerCancel={stopPreview}
-                className={cn(
-                  'relative cursor-pointer rounded-[var(--r-md)] border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99]',
-                  active
-                    ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--segment-shadow)] ring-1 ring-[var(--accent-border)]'
-                    : 'border-[var(--rule)] bg-[var(--surface)]/75 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
-                )}
-              >
-                <div className="gn-caption flex items-center justify-between gap-2 font-semibold">
-                  <span>{preset.label}</span>
-                  {active && <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" />}
-                </div>
-                <div className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{preset.subtitle}</div>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+      {renderReadingPresets({ t, activePreset, patchAppearance, startPreview, stopPreview })}
 
       <section aria-label={t('settings.fontsAndTypographyScales')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.fontAndTypesettingScale')}</h2>
@@ -348,5 +306,66 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
         </div>
       </section>
     </div>
+  )
+}
+
+function renderReadingPresets({
+  t,
+  activePreset,
+  patchAppearance,
+  startPreview,
+  stopPreview,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  activePreset: ReadingPresetId | null
+  patchAppearance: (patch: Partial<SettingsV1["appearance"]>) => void
+  startPreview: (patch: Partial<SettingsV1["appearance"]>) => void
+  stopPreview: () => void
+}) {
+  return (
+    <section aria-label={t('settings.layoutDefaults')}>
+      <div className="flex items-baseline justify-between gap-3 border-b border-[var(--rule-strong)] pb-2">
+        <div>
+          <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.layoutDefaults')}</h2>
+          <p className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{t('settings.pressAndHoldToPreview')}</p>
+        </div>
+        {activePreset && (
+          <span className="gn-meta font-medium text-[var(--accent)]">{t('settings.current')}{READING_PRESETS.find((p) => p.id === activePreset)?.label}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2.5">
+        {READING_PRESETS.map((preset) => {
+          const active = activePreset === preset.id
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => patchAppearance(preset.patch)}
+              onPointerDown={() => {
+                if (!active) startPreview(preset.patch)
+              }}
+              onPointerUp={stopPreview}
+              onPointerLeave={stopPreview}
+              onPointerCancel={stopPreview}
+              className={cn(
+                'relative cursor-pointer rounded-[var(--r-md)] border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99]',
+                active
+                  ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--segment-shadow)] ring-1 ring-[var(--accent-border)]'
+                  : 'border-[var(--rule)] bg-[var(--surface)]/75 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
+              )}
+            >
+              <div className="gn-caption flex items-center justify-between gap-2 font-semibold">
+                <span>{preset.label}</span>
+                {active && <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" />}
+              </div>
+              <div className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{preset.subtitle}</div>
+            </button>
+          )
+        })}
+      </div>
+    </section>
   )
 }

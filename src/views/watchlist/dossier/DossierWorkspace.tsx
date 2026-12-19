@@ -183,64 +183,7 @@ export function DossierWorkspace({
   ) : (
     <div className="relative flex h-full min-h-0 flex-col">
     <div ref={scrollRef} className="gn-dossier-main h-full overflow-y-auto px-6 py-5" data-testid="dossier-workspace">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--hairline)] pb-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate font-serif text-xl font-semibold text-[var(--ink)]">
-            {packet.dossier.title}
-          </h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
-            <span>
-              {t('dossier.sourceCount')} {packet.sources.length}
-            </span>
-            <span>·</span>
-            <span>
-              {t('dossier.highlightCount')} {packet.highlights.length}
-            </span>
-            <span>·</span>
-            <span>
-              {t('dossier.noteCount')} {packet.notes.length}
-            </span>
-            {packet.reprintCollapsedCount > 0 && (
-              <>
-                <span>·</span>
-                <span>
-                  {t('dossier.reprintCollapsed')} {packet.reprintCollapsedCount}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label={t('dossier.allStatuses')}
-            value={packet.dossier.status}
-            onChange={(e) => void handleUpdateMeta({ status: e.target.value as DossierStatus })}
-            className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)]"
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {statusLabel(s)}
-              </option>
-            ))}
-          </select>
-
-          {confirmDelete ? (
-            <div className="flex items-center gap-1">
-              <EditorialButton size="sm" onClick={() => void handleDelete()}>
-                <span>{t('dossier.deleteConfirm')}</span>
-              </EditorialButton>
-              <EditorialButton size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
-                <span>{t('dossier.cancel')}</span>
-              </EditorialButton>
-            </div>
-          ) : (
-            <EditorialButton size="sm" variant="ghost" onClick={() => setConfirmDelete(true)}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </EditorialButton>
-          )}
-        </div>
-      </div>
+      {renderDossierMetadata({ packet, t, handleUpdateMeta, statusLabel, confirmDelete, handleDelete, setConfirmDelete })}
 
       {packet.hasUnverifiedOrDebunked && (
         <div className="mt-3 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--tone-warning)]/40 bg-[var(--tone-warning)]/10 px-3 py-2 text-xs text-[var(--ink)]">
@@ -279,137 +222,136 @@ export function DossierWorkspace({
         ))}
       </div>
 
-      <div className="mt-4">
-        {subTab === 'materials' && (
-          <div className="space-y-4">
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
-                {t('dossier.angleNoteLabel')}
-              </span>
-              <textarea
-                rows={2}
-                value={angleDraft}
-                onChange={(e) => setAngleDraft(e.target.value)}
-                onBlur={() => {
-                  if (angleDraft !== packet.dossier.angleNote) {
-                    void handleUpdateMeta({ angleNote: angleDraft })
-                  }
-                }}
-                placeholder={t('dossier.angleNotePlaceholder')}
-                className="w-full rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
-              />
-            </label>
-
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={noteInput}
-                onChange={(e) => setNoteInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    void handleAddCustomNote()
-                  }
-                }}
-                placeholder={t('dossier.addNotePlaceholder')}
-                className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-3 py-1.5 text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
-              />
-              <EditorialButton size="sm" onClick={() => void handleAddCustomNote()}>
-                <Plus className="h-3.5 w-3.5" />
-                <span>{t('dossier.addNote')}</span>
-              </EditorialButton>
-            </div>
-
-            {packet.items.length === 0 ? (
-              <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--hairline)] p-6 text-center text-xs text-[var(--ink-muted)]">
-                {t('dossier.noItems')}
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {packet.items.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    className="rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <span className="mr-1.5 rounded bg-[var(--paper)] px-1.5 py-0.5 font-mono text-xs uppercase text-[var(--ink-muted)]">
-                          {item.itemKind}
-                        </span>
-                        <span className="text-xs font-medium text-[var(--ink)]">{item.title}</span>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          title={t('dossier.moveUp')}
-                          onClick={() => void handleMoveItem(idx, -1)}
-                          className="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title={t('dossier.moveDown')}
-                          onClick={() => void handleMoveItem(idx, 1)}
-                          className="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title={t('dossier.removeItem')}
-                          onClick={() => void handleRemoveItem(item.id)}
-                          className="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--paper)] hover:text-[var(--tone-danger)]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    {item.excerpt && (
-                      <p className="mt-1.5 line-clamp-2 text-xs text-[var(--ink-secondary)]">
-                        {item.excerpt}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {subTab === 'creator' && (
-          <DossierCreatorPanel
-            packet={packet}
-            platform={packet.dossier.targetPlatform}
-            onChangePlatform={(p) => void handleUpdateMeta({ targetPlatform: p })}
-            settings={settings}
-            onToast={onToast}
-          />
-        )}
-
-        {subTab === 'cards' && (
-          <DossierCardsPanel packet={packet} paperTheme={paperTheme} onToast={onToast} />
-        )}
-
-        {subTab === 'citations' && (
-          <DossierCitationsPanel packet={packet} onToast={onToast} />
-        )}
-
-        {subTab === 'check' && (
-          <DossierCheckPanel
-            packet={packet}
-            platform={packet.dossier.targetPlatform}
-            onSavedDraft={() => void refreshPacket(packet.dossier.id)}
-            onToast={onToast}
-          />
-        )}
-      </div>
+      {renderDossierEditor({ subTab, t, angleDraft, setAngleDraft, packet, handleUpdateMeta, noteInput, setNoteInput, handleAddCustomNote, handleMoveItem, handleRemoveItem, settings, onToast, paperTheme, refreshPacket })}
     </div>
     <ScrollToTopButton scrollRef={scrollRef} resetKey={packet.dossier.id} />
     </div>
   )
 
   const railPane = (
+    renderDossierList({ t, list, setCreating, creating, newTitle, setNewTitle, handleCreate, query, setQuery, statusFilter, setStatusFilter, statusLabel, setSelectedId, selectedId })
+  )
+
+  return (
+    <SplitWorkspace
+      main={mainPane}
+      rail={railPane}
+      collapsed={rightRailCollapsed}
+    />
+  )
+}
+
+function renderDossierMetadata({
+  packet,
+  t,
+  handleUpdateMeta,
+  statusLabel,
+  confirmDelete,
+  handleDelete,
+  setConfirmDelete,
+}: {
+  packet: DossierEvidencePacket
+  t: ReturnType<typeof useI18n>['t']
+  handleUpdateMeta: (patch: { status?: DossierStatus; targetPlatform?: DossierPlatform; angleNote?: string; }) => Promise<void>
+  statusLabel: (s: DossierStatus) => string
+  confirmDelete: boolean
+  handleDelete: () => Promise<void>
+  setConfirmDelete: React.Dispatch<React.SetStateAction<boolean>>
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--hairline)] pb-4">
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate font-serif text-xl font-semibold text-[var(--ink)]">
+          {packet.dossier.title}
+        </h2>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+          <span>
+            {t('dossier.sourceCount')} {packet.sources.length}
+          </span>
+          <span>·</span>
+          <span>
+            {t('dossier.highlightCount')} {packet.highlights.length}
+          </span>
+          <span>·</span>
+          <span>
+            {t('dossier.noteCount')} {packet.notes.length}
+          </span>
+          {packet.reprintCollapsedCount > 0 && (
+            <>
+              <span>·</span>
+              <span>
+                {t('dossier.reprintCollapsed')} {packet.reprintCollapsedCount}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label={t('dossier.allStatuses')}
+          value={packet.dossier.status}
+          onChange={(e) => void handleUpdateMeta({ status: e.target.value as DossierStatus })}
+          className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)]"
+        >
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {statusLabel(s)}
+            </option>
+          ))}
+        </select>
+
+        {confirmDelete ? (
+          <div className="flex items-center gap-1">
+            <EditorialButton size="sm" onClick={() => void handleDelete()}>
+              <span>{t('dossier.deleteConfirm')}</span>
+            </EditorialButton>
+            <EditorialButton size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
+              <span>{t('dossier.cancel')}</span>
+            </EditorialButton>
+          </div>
+        ) : (
+          <EditorialButton size="sm" variant="ghost" onClick={() => setConfirmDelete(true)}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </EditorialButton>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function renderDossierList({
+  t,
+  list,
+  setCreating,
+  creating,
+  newTitle,
+  setNewTitle,
+  handleCreate,
+  query,
+  setQuery,
+  statusFilter,
+  setStatusFilter,
+  statusLabel,
+  setSelectedId,
+  selectedId,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  list: DossierSummary[]
+  setCreating: React.Dispatch<React.SetStateAction<boolean>>
+  creating: boolean
+  newTitle: string
+  setNewTitle: React.Dispatch<React.SetStateAction<string>>
+  handleCreate: () => Promise<void>
+  query: string
+  setQuery: React.Dispatch<React.SetStateAction<string>>
+  statusFilter: "all" | DossierStatus
+  setStatusFilter: React.Dispatch<React.SetStateAction<"all" | DossierStatus>>
+  statusLabel: (s: DossierStatus) => string
+  setSelectedId: React.Dispatch<React.SetStateAction<string>>
+  selectedId: string
+}) {
+  return (
     <RailColumn
       ariaLabel={t('dossier.title')}
       header={
@@ -503,12 +445,166 @@ export function DossierWorkspace({
       </div>
     </RailColumn>
   )
+}
 
+function renderDossierEditor({
+  subTab,
+  t,
+  angleDraft,
+  setAngleDraft,
+  packet,
+  handleUpdateMeta,
+  noteInput,
+  setNoteInput,
+  handleAddCustomNote,
+  handleMoveItem,
+  handleRemoveItem,
+  settings,
+  onToast,
+  paperTheme,
+  refreshPacket,
+}: {
+  subTab: DossierSubTab
+  t: ReturnType<typeof useI18n>['t']
+  angleDraft: string
+  setAngleDraft: React.Dispatch<React.SetStateAction<string>>
+  packet: DossierEvidencePacket
+  handleUpdateMeta: (patch: { status?: DossierStatus; targetPlatform?: DossierPlatform; angleNote?: string; }) => Promise<void>
+  noteInput: string
+  setNoteInput: React.Dispatch<React.SetStateAction<string>>
+  handleAddCustomNote: () => Promise<void>
+  handleMoveItem: (index: number, delta: -1 | 1) => Promise<void>
+  handleRemoveItem: (itemId: string) => Promise<void>
+  settings: DesktopSettingsV1 | undefined
+  onToast: ((message: string) => void) | undefined
+  paperTheme: "studio-white" | "ivory-carbon" | "newsprint-burgundy" | "stone-pine" | "charcoal-ink"
+  refreshPacket: (dossierId: string) => Promise<void>
+}) {
   return (
-    <SplitWorkspace
-      main={mainPane}
-      rail={railPane}
-      collapsed={rightRailCollapsed}
-    />
+    <div className="mt-4">
+      {subTab === 'materials' && (
+        <div className="space-y-4">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-[var(--ink-secondary)]">
+              {t('dossier.angleNoteLabel')}
+            </span>
+            <textarea
+              rows={2}
+              value={angleDraft}
+              onChange={(e) => setAngleDraft(e.target.value)}
+              onBlur={() => {
+                if (angleDraft !== packet.dossier.angleNote) {
+                  void handleUpdateMeta({ angleNote: angleDraft })
+                }
+              }}
+              placeholder={t('dossier.angleNotePlaceholder')}
+              className="w-full rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+            />
+          </label>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={noteInput}
+              onChange={(e) => setNoteInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void handleAddCustomNote()
+                }
+              }}
+              placeholder={t('dossier.addNotePlaceholder')}
+              className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-3 py-1.5 text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+            />
+            <EditorialButton size="sm" onClick={() => void handleAddCustomNote()}>
+              <Plus className="h-3.5 w-3.5" />
+              <span>{t('dossier.addNote')}</span>
+            </EditorialButton>
+          </div>
+
+          {packet.items.length === 0 ? (
+            <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--hairline)] p-6 text-center text-xs text-[var(--ink-muted)]">
+              {t('dossier.noItems')}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {packet.items.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="mr-1.5 rounded bg-[var(--paper)] px-1.5 py-0.5 font-mono text-xs uppercase text-[var(--ink-muted)]">
+                        {item.itemKind}
+                      </span>
+                      <span className="text-xs font-medium text-[var(--ink)]">{item.title}</span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        title={t('dossier.moveUp')}
+                        onClick={() => void handleMoveItem(idx, -1)}
+                        className="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title={t('dossier.moveDown')}
+                        onClick={() => void handleMoveItem(idx, 1)}
+                        className="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title={t('dossier.removeItem')}
+                        onClick={() => void handleRemoveItem(item.id)}
+                        className="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--paper)] hover:text-[var(--tone-danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {item.excerpt && (
+                    <p className="mt-1.5 line-clamp-2 text-xs text-[var(--ink-secondary)]">
+                      {item.excerpt}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {subTab === 'creator' && (
+        <DossierCreatorPanel
+          packet={packet}
+          platform={packet.dossier.targetPlatform}
+          onChangePlatform={(p) => void handleUpdateMeta({ targetPlatform: p })}
+          settings={settings}
+          onToast={onToast}
+        />
+      )}
+
+      {subTab === 'cards' && (
+        <DossierCardsPanel packet={packet} paperTheme={paperTheme} onToast={onToast} />
+      )}
+
+      {subTab === 'citations' && (
+        <DossierCitationsPanel packet={packet} onToast={onToast} />
+      )}
+
+      {subTab === 'check' && (
+        <DossierCheckPanel
+          packet={packet}
+          platform={packet.dossier.targetPlatform}
+          onSavedDraft={() => void refreshPacket(packet.dossier.id)}
+          onToast={onToast}
+        />
+      )}
+    </div>
   )
 }

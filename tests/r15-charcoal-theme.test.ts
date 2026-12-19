@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { readGlobalStyles } from './global-styles'
 import { describe, expect, it } from 'vitest'
 import {
   getExportLightOptics,
@@ -11,8 +10,7 @@ import { DEFAULT_SETTINGS, sanitizeSettings } from '../src/settings/defaults'
 import { resolveWindowThemeColors } from '../electron/settings-service'
 import { applySettingsToDocument, resolveEffectivePaperTheme, type DocumentLike } from '../src/settings/apply'
 
-const ROOT_DIR = resolve(__dirname, '..')
-const CSS = readFileSync(join(ROOT_DIR, 'src', 'styles', 'globals.css'), 'utf8')
+const CSS = readGlobalStyles()
 
 function hexToLinearRgb(hex: string): [number, number, number] {
   const normalized = hex.replace('#', '')

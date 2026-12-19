@@ -117,6 +117,145 @@ export function AudioQueueDrawer() {
     }
   }
 
+  const renderRecentAudio = () => (
+    <section aria-label={t('r23.audio.recentPodcasts')} className="space-y-2">
+      <h3 className="gn-meta font-semibold uppercase tracking-wide text-[var(--ink-subtle)]">
+        {t('r23.audio.recentPodcasts')}
+      </h3>
+      {loadingRecent ? (
+        <p className="gn-meta text-[var(--ink-subtle)]">{t('common.loading')}</p>
+      ) : recent.length === 0 ? (
+        <p className="gn-meta text-[var(--ink-subtle)]">{t('r23.audio.recentEmpty')}</p>
+      ) : (
+        <ul className="space-y-1">
+          {recent.map((state) => (
+            <li
+              key={state.audioUrl}
+              className="flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-1"
+            >
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                aria-label={t('r23.audio.resumePodcast')}
+                title={state.audioUrl}
+                onClick={() =>
+                  audio.playPodcast(state.audioUrl, state.audioUrl, {
+                    startPositionSec: state.positionSec,
+                    durationSec: state.durationSec,
+                    rate: state.rate,
+                  })
+                }
+              >
+                <RotateCcw size={12} className="shrink-0 text-[var(--accent)]" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="gn-caption block truncate text-[var(--ink)]">{state.audioUrl}</span>
+                  <span className="gn-meta block font-mono tabular-nums text-[var(--ink-muted)]">
+                    {formatClock(state.positionSec)} / {formatClock(state.durationSec)} · {state.rate}x
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="gn-icon-btn size-6 shrink-0"
+                aria-label={t('r23.audio.removeRecent')}
+                title={t('r23.audio.removeRecent')}
+                onClick={() => void removeRecent(state.audioUrl)}
+              >
+                <Trash2 size={12} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+
+  const renderQueue = () => (
+    <section aria-label={t('r23.audio.nowPlaying')} className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="gn-meta font-semibold uppercase tracking-wide text-[var(--ink-subtle)]">
+          {t('r23.audio.nowPlaying')}
+        </h3>
+        {snapshot.active && (
+          <button
+            type="button"
+            className="gn-reader-mini-btn"
+            onClick={() => audio.clearQueue()}
+          >
+            <Trash2 size={12} aria-hidden />
+            <span>{t('r23.audio.clearQueue')}</span>
+          </button>
+        )}
+      </div>
+      {!snapshot.active ? (
+        <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2.5">
+          <p className="gn-caption text-[var(--ink)]">{t('r23.audio.queueEmpty')}</p>
+          <p className="gn-meta mt-1 text-[var(--ink-muted)]">{t('r23.audio.queueEmptyHint')}</p>
+        </div>
+      ) : isPodcast ? (
+        <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2.5">
+          <p className="gn-caption truncate text-[var(--ink)]" title={snapshot.queueTitle}>
+            {snapshot.queueTitle}
+          </p>
+          <p className="gn-meta mt-1 font-mono tabular-nums text-[var(--ink-muted)]">
+            {formatClock(snapshot.positionSec)} / {formatClock(snapshot.durationSec)}
+          </p>
+        </div>
+      ) : (
+        <ol className="space-y-1">
+          {snapshot.segments.map((segment, index) => {
+            const isCurrent = index === snapshot.currentIndex
+            return (
+              <li
+                key={segment.id}
+                className="flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-1"
+              >
+                <button
+                  type="button"
+                  aria-current={isCurrent ? 'true' : undefined}
+                  title={t('r23.audio.jumpTo')}
+                  onClick={() => audio.jumpTo(index)}
+                  className={`min-w-0 flex-1 truncate px-1 text-left gn-caption ${isCurrent ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink)]'}`}
+                >
+                  {index + 1}. {segment.text}
+                </button>
+                <button
+                  type="button"
+                  className="gn-icon-btn size-6 shrink-0"
+                  aria-label={t('r23.audio.moveUp')}
+                  title={t('r23.audio.moveUp')}
+                  disabled={index === 0}
+                  onClick={() => audio.moveSegment(index, -1)}
+                >
+                  <ArrowUp size={12} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="gn-icon-btn size-6 shrink-0"
+                  aria-label={t('r23.audio.moveDown')}
+                  title={t('r23.audio.moveDown')}
+                  disabled={index === snapshot.segments.length - 1}
+                  onClick={() => audio.moveSegment(index, 1)}
+                >
+                  <ArrowDown size={12} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="gn-icon-btn size-6 shrink-0"
+                  aria-label={t('r23.audio.removeSegment')}
+                  title={t('r23.audio.removeSegment')}
+                  onClick={() => audio.removeSegment(index)}
+                >
+                  <X size={12} aria-hidden />
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+
   return (
     <dialog
       open
@@ -156,89 +295,7 @@ export function AudioQueueDrawer() {
       </header>
 
       <div className="gn-scroll-fade min-h-0 flex-1 space-y-4 overflow-y-auto px-3.5 py-3">
-        <section aria-label={t('r23.audio.nowPlaying')} className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="gn-meta font-semibold uppercase tracking-wide text-[var(--ink-subtle)]">
-              {t('r23.audio.nowPlaying')}
-            </h3>
-            {snapshot.active && (
-              <button
-                type="button"
-                className="gn-reader-mini-btn"
-                onClick={() => audio.clearQueue()}
-              >
-                <Trash2 size={12} aria-hidden />
-                <span>{t('r23.audio.clearQueue')}</span>
-              </button>
-            )}
-          </div>
-          {!snapshot.active ? (
-            <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2.5">
-              <p className="gn-caption text-[var(--ink)]">{t('r23.audio.queueEmpty')}</p>
-              <p className="gn-meta mt-1 text-[var(--ink-muted)]">{t('r23.audio.queueEmptyHint')}</p>
-            </div>
-          ) : isPodcast ? (
-            <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2.5">
-              <p className="gn-caption truncate text-[var(--ink)]" title={snapshot.queueTitle}>
-                {snapshot.queueTitle}
-              </p>
-              <p className="gn-meta mt-1 font-mono tabular-nums text-[var(--ink-muted)]">
-                {formatClock(snapshot.positionSec)} / {formatClock(snapshot.durationSec)}
-              </p>
-            </div>
-          ) : (
-            <ol className="space-y-1">
-              {snapshot.segments.map((segment, index) => {
-                const isCurrent = index === snapshot.currentIndex
-                return (
-                  <li
-                    key={segment.id}
-                    className="flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-1"
-                  >
-                    <button
-                      type="button"
-                      aria-current={isCurrent ? 'true' : undefined}
-                      title={t('r23.audio.jumpTo')}
-                      onClick={() => audio.jumpTo(index)}
-                      className={`min-w-0 flex-1 truncate px-1 text-left gn-caption ${isCurrent ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink)]'}`}
-                    >
-                      {index + 1}. {segment.text}
-                    </button>
-                    <button
-                      type="button"
-                      className="gn-icon-btn size-6 shrink-0"
-                      aria-label={t('r23.audio.moveUp')}
-                      title={t('r23.audio.moveUp')}
-                      disabled={index === 0}
-                      onClick={() => audio.moveSegment(index, -1)}
-                    >
-                      <ArrowUp size={12} aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      className="gn-icon-btn size-6 shrink-0"
-                      aria-label={t('r23.audio.moveDown')}
-                      title={t('r23.audio.moveDown')}
-                      disabled={index === snapshot.segments.length - 1}
-                      onClick={() => audio.moveSegment(index, 1)}
-                    >
-                      <ArrowDown size={12} aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      className="gn-icon-btn size-6 shrink-0"
-                      aria-label={t('r23.audio.removeSegment')}
-                      title={t('r23.audio.removeSegment')}
-                      onClick={() => audio.removeSegment(index)}
-                    >
-                      <X size={12} aria-hidden />
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
-        </section>
+        {renderQueue()}
 
         <section aria-label={t('r23.audio.sleepTimer')} className="space-y-2">
           <h3 className="gn-meta font-semibold uppercase tracking-wide text-[var(--ink-subtle)]">
@@ -265,56 +322,7 @@ export function AudioQueueDrawer() {
           ) : null}
         </section>
 
-        <section aria-label={t('r23.audio.recentPodcasts')} className="space-y-2">
-          <h3 className="gn-meta font-semibold uppercase tracking-wide text-[var(--ink-subtle)]">
-            {t('r23.audio.recentPodcasts')}
-          </h3>
-          {loadingRecent ? (
-            <p className="gn-meta text-[var(--ink-subtle)]">{t('common.loading')}</p>
-          ) : recent.length === 0 ? (
-            <p className="gn-meta text-[var(--ink-subtle)]">{t('r23.audio.recentEmpty')}</p>
-          ) : (
-            <ul className="space-y-1">
-              {recent.map((state) => (
-                <li
-                  key={state.audioUrl}
-                  className="flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-1"
-                >
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                    aria-label={t('r23.audio.resumePodcast')}
-                    title={state.audioUrl}
-                    onClick={() =>
-                      audio.playPodcast(state.audioUrl, state.audioUrl, {
-                        startPositionSec: state.positionSec,
-                        durationSec: state.durationSec,
-                        rate: state.rate,
-                      })
-                    }
-                  >
-                    <RotateCcw size={12} className="shrink-0 text-[var(--accent)]" aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="gn-caption block truncate text-[var(--ink)]">{state.audioUrl}</span>
-                      <span className="gn-meta block font-mono tabular-nums text-[var(--ink-muted)]">
-                        {formatClock(state.positionSec)} / {formatClock(state.durationSec)} · {state.rate}x
-                      </span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="gn-icon-btn size-6 shrink-0"
-                    aria-label={t('r23.audio.removeRecent')}
-                    title={t('r23.audio.removeRecent')}
-                    onClick={() => void removeRecent(state.audioUrl)}
-                  >
-                    <Trash2 size={12} aria-hidden />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        {renderRecentAudio()}
       </div>
     </dialog>
   )

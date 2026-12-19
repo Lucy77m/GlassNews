@@ -31,7 +31,6 @@ const ALLOWED_FILES = new Map([
   ['src/lib/export-xhs-cards.ts', '3:4 Canvas info card document templates'],
   ['src/lib/citation-export.ts', 'Academic citation export templates (CSL/BibTeX/RIS/GB/T/APA)'],
   ['src/lib/dossier-self-check.ts', 'Zero-AI pre-publish self-check diagnostic messages'],
-  ['src/settings/defaults.ts', 'default local Ollama provider display name'],
   ['src/contracts/webhook-push.ts', 'Agent/MCP webhook push validation messages (API layer, not desktop UI)'],
 ])
 

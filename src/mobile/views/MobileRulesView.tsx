@@ -417,43 +417,7 @@ export function MobileRulesView({ repo, t, onShowToast, onReloadSnapshot }: Mobi
         </div>
       </div>
 
-      <section className="space-y-2" aria-label={t('mobile.a4.rules.templates')}>
-        <div>
-          <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
-            <FilePlus2 className="h-4 w-4" />
-            <span>{t('mobile.a4.rules.templates')}</span>
-          </h3>
-          <p className="text-xs text-[var(--muted)]">{t('mobile.a4.rules.templatesDesc')}</p>
-        </div>
-        <div className="space-y-2">
-          {templates.map((template) => {
-            const keys = TEMPLATE_KEYS[template.id]
-            const name = keys ? t(keys.name) : template.name
-            const desc = keys ? t(keys.desc) : template.description
-            return (
-              <article
-                key={template.id}
-                className="gn-mobile-card flex items-center justify-between gap-3 p-3"
-                data-testid="rule-template-card"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[var(--ink)]">{name}</p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-[var(--muted)]">{desc}</p>
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleCreateFromTemplate(template.id)}
-                  className="gn-mobile-touch shrink-0 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
-                  data-testid={`rule-template-create-${template.id}`}
-                >
-                  {t('mobile.a4.rules.createFromTemplate')}
-                </button>
-              </article>
-            )
-          })}
-        </div>
-      </section>
+      {renderTemplates({ t, templates, busy, handleCreateFromTemplate })}
 
       {formOpen ? (
         <div className="gn-mobile-card space-y-3 p-4" data-testid="rule-form">
@@ -721,119 +685,9 @@ export function MobileRulesView({ repo, t, onShowToast, onReloadSnapshot }: Mobi
         </div>
       ) : null}
 
-      <section className="space-y-2" aria-label={t('mobile.a4.rules.list')}>
-        <h3 className="text-sm font-semibold text-[var(--ink)]">{t('mobile.a4.rules.list')}</h3>
-        {rules.length === 0 ? (
-          <div className="gn-mobile-card p-6 text-center text-sm text-[var(--muted)]">
-            {t('mobile.a4.rules.empty')}
-          </div>
-        ) : (
-          <div className="space-y-2.5" data-testid="rule-list">
-            {rules.map((rule) => (
-              <article
-                key={rule.id}
-                className={cn('gn-mobile-card space-y-2 p-3.5', !rule.enabled && 'opacity-70')}
-                data-testid="rule-card"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h4 className="truncate text-sm font-semibold text-[var(--ink)]">{rule.name}</h4>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
-                      {t('mobile.a4.rules.condSummary', { summary: conditionParts(rule, t).join(' · ') })}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted)]">
-                      {t('mobile.a4.rules.actionSummary', {
-                        summary: actionLabels(rule, t).join(' · ') || '—',
-                      })}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[var(--muted)]">
-                      {t('mobile.a4.rules.quietHours')} {rule.quietHoursStart}–{rule.quietHoursEnd}
-                      {rule.dailyLimit > 0 ? ` · ${rule.dailyLimit}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleToggleRule(rule)}
-                      role="switch"
-                      aria-checked={rule.enabled}
-                      className={cn(
-                        'gn-mobile-touch rounded-full border px-3 text-xs font-medium disabled:opacity-50',
-                        rule.enabled
-                          ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                          : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
-                      )}
-                      data-testid="rule-card-toggle"
-                    >
-                      {rule.enabled ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => openEdit(rule)}
-                      className="gn-mobile-touch inline-flex items-center justify-center rounded-full text-[var(--muted)] disabled:opacity-40"
-                      aria-label={t('mobile.a4.rules.edit')}
-                      data-testid="rule-card-edit"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setPendingDelete(rule)}
-                      className="gn-mobile-touch inline-flex items-center justify-center rounded-full text-[var(--muted)] disabled:opacity-40"
-                      aria-label={t('mobile.a4.rules.deleteTitle')}
-                      data-testid="rule-card-delete"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+      {renderRules({ t, rules, busy, handleToggleRule, openEdit, setPendingDelete })}
 
-      <section className="space-y-2" aria-label={t('mobile.a4.rules.logs')}>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[var(--ink)]">{t('mobile.a4.rules.logs')}</h3>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void reload()}
-            className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule)] px-3 text-xs text-[var(--muted)] disabled:opacity-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>{t('mobile.a4.rules.logs')}</span>
-          </button>
-        </div>
-        {logs.length === 0 ? (
-          <div className="gn-mobile-card p-4 text-center text-xs text-[var(--muted)]">
-            {t('mobile.a4.rules.logsEmpty')}
-          </div>
-        ) : (
-          <ul className="gn-mobile-card divide-y divide-[var(--rule)]" data-testid="rule-log-list">
-            {logs.map((log) => (
-              <li key={log.id} className="space-y-1 px-3.5 py-2.5 text-xs" data-testid="rule-log-item">
-                <p className="font-medium text-[var(--ink)]">
-                  {t('mobile.a4.rules.logLine', {
-                    time: formatShortClock(log.matchedAt),
-                    rule: ruleNameById.get(log.ruleId) ?? log.ruleId,
-                    key: log.entityKey,
-                  })}
-                </p>
-                {log.actions.length > 0 ? (
-                  <p className="text-[var(--muted)]">
-                    {t('mobile.a4.rules.logActions', { actions: log.actions.join(', ') })}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {renderRuleHistory({ t, busy, reload, logs, ruleNameById })}
 
       <MobileConfirmSheet
         open={pendingDelete !== null}
@@ -845,6 +699,206 @@ export function MobileRulesView({ repo, t, onShowToast, onReloadSnapshot }: Mobi
         onConfirm={() => void handleDelete()}
         onCancel={() => setPendingDelete(null)}
       />
+    </section>
+  )
+}
+
+function renderTemplates({
+  t,
+  templates,
+  busy,
+  handleCreateFromTemplate,
+}: {
+  t: MobileTranslateFn
+  templates: AutomationRuleTemplate[]
+  busy: boolean
+  handleCreateFromTemplate: (templateId: string) => Promise<void>
+}) {
+  return (
+    <section className="space-y-2" aria-label={t('mobile.a4.rules.templates')}>
+      <div>
+        <h3 className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)]">
+          <FilePlus2 className="h-4 w-4" />
+          <span>{t('mobile.a4.rules.templates')}</span>
+        </h3>
+        <p className="text-xs text-[var(--muted)]">{t('mobile.a4.rules.templatesDesc')}</p>
+      </div>
+      <div className="space-y-2">
+        {templates.map((template) => {
+          const keys = TEMPLATE_KEYS[template.id]
+          const name = keys ? t(keys.name) : template.name
+          const desc = keys ? t(keys.desc) : template.description
+          return (
+            <article
+              key={template.id}
+              className="gn-mobile-card flex items-center justify-between gap-3 p-3"
+              data-testid="rule-template-card"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--ink)]">{name}</p>
+                <p className="mt-0.5 line-clamp-2 text-xs text-[var(--muted)]">{desc}</p>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleCreateFromTemplate(template.id)}
+                className="gn-mobile-touch shrink-0 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-50"
+                data-testid={`rule-template-create-${template.id}`}
+              >
+                {t('mobile.a4.rules.createFromTemplate')}
+              </button>
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function renderRuleHistory({
+  t,
+  busy,
+  reload,
+  logs,
+  ruleNameById,
+}: {
+  t: MobileTranslateFn
+  busy: boolean
+  reload: () => Promise<void>
+  logs: MobileAutomationRuleMatchLogView[]
+  ruleNameById: Map<string, string>
+}) {
+  return (
+    <section className="space-y-2" aria-label={t('mobile.a4.rules.logs')}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-[var(--ink)]">{t('mobile.a4.rules.logs')}</h3>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void reload()}
+          className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule)] px-3 text-xs text-[var(--muted)] disabled:opacity-50"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          <span>{t('mobile.a4.rules.logs')}</span>
+        </button>
+      </div>
+      {logs.length === 0 ? (
+        <div className="gn-mobile-card p-4 text-center text-xs text-[var(--muted)]">
+          {t('mobile.a4.rules.logsEmpty')}
+        </div>
+      ) : (
+        <ul className="gn-mobile-card divide-y divide-[var(--rule)]" data-testid="rule-log-list">
+          {logs.map((log) => (
+            <li key={log.id} className="space-y-1 px-3.5 py-2.5 text-xs" data-testid="rule-log-item">
+              <p className="font-medium text-[var(--ink)]">
+                {t('mobile.a4.rules.logLine', {
+                  time: formatShortClock(log.matchedAt),
+                  rule: ruleNameById.get(log.ruleId) ?? log.ruleId,
+                  key: log.entityKey,
+                })}
+              </p>
+              {log.actions.length > 0 ? (
+                <p className="text-[var(--muted)]">
+                  {t('mobile.a4.rules.logActions', { actions: log.actions.join(', ') })}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function renderRules({
+  t,
+  rules,
+  busy,
+  handleToggleRule,
+  openEdit,
+  setPendingDelete,
+}: {
+  t: MobileTranslateFn
+  rules: MobileAutomationRule[]
+  busy: boolean
+  handleToggleRule: (rule: MobileAutomationRule) => Promise<void>
+  openEdit: (rule: MobileAutomationRule) => void
+  setPendingDelete: React.Dispatch<React.SetStateAction<MobileAutomationRule | null>>
+}) {
+  return (
+    <section className="space-y-2" aria-label={t('mobile.a4.rules.list')}>
+      <h3 className="text-sm font-semibold text-[var(--ink)]">{t('mobile.a4.rules.list')}</h3>
+      {rules.length === 0 ? (
+        <div className="gn-mobile-card p-6 text-center text-sm text-[var(--muted)]">
+          {t('mobile.a4.rules.empty')}
+        </div>
+      ) : (
+        <div className="space-y-2.5" data-testid="rule-list">
+          {rules.map((rule) => (
+            <article
+              key={rule.id}
+              className={cn('gn-mobile-card space-y-2 p-3.5', !rule.enabled && 'opacity-70')}
+              data-testid="rule-card"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h4 className="truncate text-sm font-semibold text-[var(--ink)]">{rule.name}</h4>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                    {t('mobile.a4.rules.condSummary', { summary: conditionParts(rule, t).join(' · ') })}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted)]">
+                    {t('mobile.a4.rules.actionSummary', {
+                      summary: actionLabels(rule, t).join(' · ') || '—',
+                    })}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--muted)]">
+                    {t('mobile.a4.rules.quietHours')} {rule.quietHoursStart}–{rule.quietHoursEnd}
+                    {rule.dailyLimit > 0 ? ` · ${rule.dailyLimit}` : ''}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleToggleRule(rule)}
+                    role="switch"
+                    aria-checked={rule.enabled}
+                    className={cn(
+                      'gn-mobile-touch rounded-full border px-3 text-xs font-medium disabled:opacity-50',
+                      rule.enabled
+                        ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                        : 'border-[var(--rule-strong)] bg-[var(--canvas)] text-[var(--ink)]',
+                    )}
+                    data-testid="rule-card-toggle"
+                  >
+                    {rule.enabled ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => openEdit(rule)}
+                    className="gn-mobile-touch inline-flex items-center justify-center rounded-full text-[var(--muted)] disabled:opacity-40"
+                    aria-label={t('mobile.a4.rules.edit')}
+                    data-testid="rule-card-edit"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPendingDelete(rule)}
+                    className="gn-mobile-touch inline-flex items-center justify-center rounded-full text-[var(--muted)] disabled:opacity-40"
+                    aria-label={t('mobile.a4.rules.deleteTitle')}
+                    data-testid="rule-card-delete"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

@@ -43,7 +43,7 @@ export function TranslationToolbar({
   className,
 }: TranslationToolbarProps) {
   const { t } = useI18n()
-  
+
   const translationState = useTranslationState()
   const controllerRef = useRef<AbortController | null>(null)
   useEffect(() => () => { controllerRef.current?.abort() }, [cluster.id, settings.translation, settings.byok])
@@ -112,6 +112,86 @@ export function TranslationToolbar({
     }
   }
 
+  const renderLanguageControls = () => (
+    <div
+      role="group"
+      aria-label={t('common.foreignLanguageReadingDisplayMode')}
+      className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--segment-track)] p-0.5"
+    >
+      {DISPLAY_MODE_OPTIONS.map((opt) => {
+        const active = displayMode === opt.value
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setSessionDisplayMode(opt.value)}
+            className={cn(
+              'gn-meta cursor-pointer rounded-[5px] px-2 py-1 font-medium transition-colors whitespace-nowrap',
+              active
+                ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
+            )}
+          >
+            {opt.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  const renderTranslationActions = () => (
+    isTranslating ? (
+      <span className="gn-meta inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 font-medium text-[var(--accent)] tabular-nums whitespace-nowrap">
+        <Loader2 size={12} className="animate-spin" />
+        <span>{t('common.translating2')}{pendingCount})…</span>
+        <button type="button" onClick={() => controllerRef.current?.abort()} className="cursor-pointer underline">{t('common.cancel')}</button>
+      </span>
+    ) : untranslatedCount > 0 ? (
+      <button
+        type="button"
+        onClick={() => void handleBatchTranslate(false)}
+        className={cn(
+          'gn-meta inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums whitespace-nowrap',
+          compact ? 'px-2 py-1' : 'px-2.5 py-1',
+        )}
+      >
+        <Languages size={12} />
+        <span>{translateButtonLabel}</span>
+      </button>
+    ) : (
+      <div className="inline-flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          title={uncachedLiveCount > 0 ? t('common.theCurrentOneIsA') : t('common.retranslationIssueUsingCurrentTranslation')}
+          onClick={() => void handleBatchTranslate(true)}
+          className={cn(
+            'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] whitespace-nowrap',
+            compact ? 'px-2 py-1' : 'px-2.5 py-1',
+          )}
+        >
+          <RefreshCw size={11} />
+          <span>{uncachedLiveCount > 0 ? t('common.realTimeRetranslation') : t('common.retranslation')}</span>
+        </button>
+
+        {freeOrSampleCount > 0 && (
+          <button
+            type="button"
+            title={t('common.useConfiguredLargeModelsFor')}
+            onClick={() => void handleBatchTranslate(true, 'byok-llm')}
+            className={cn(
+              'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] whitespace-nowrap',
+              compact ? 'px-2 py-1' : 'px-2.5 py-1',
+            )}
+          >
+            <Sparkles size={11} />
+            <span>{t('common.switchToAiRefinedTranslation')}</span>
+          </button>
+        )}
+      </div>
+    )
+  )
+
   return (
     <div
       className={cn(
@@ -119,85 +199,13 @@ export function TranslationToolbar({
         className,
       )}
     >
-      <div
-        role="group"
-        aria-label={t('common.foreignLanguageReadingDisplayMode')}
-        className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--segment-track)] p-0.5"
-      >
-        {DISPLAY_MODE_OPTIONS.map((opt) => {
-          const active = displayMode === opt.value
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setSessionDisplayMode(opt.value)}
-              className={cn(
-                'gn-meta cursor-pointer rounded-[5px] px-2 py-1 font-medium transition-colors whitespace-nowrap',
-                active
-                  ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
-              )}
-            >
-              {opt.label}
-            </button>
-          )
-        })}
-      </div>
+      {renderLanguageControls()}
 
       <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium text-[var(--ink-subtle)] whitespace-nowrap">
         {engineBadgeText}
       </span>
 
-      {isTranslating ? (
-        <span className="gn-meta inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 font-medium text-[var(--accent)] tabular-nums whitespace-nowrap">
-          <Loader2 size={12} className="animate-spin" />
-          <span>{t('common.translating2')}{pendingCount})…</span>
-          <button type="button" onClick={() => controllerRef.current?.abort()} className="cursor-pointer underline">{t('common.cancel')}</button>
-        </span>
-      ) : untranslatedCount > 0 ? (
-        <button
-          type="button"
-          onClick={() => void handleBatchTranslate(false)}
-          className={cn(
-            'gn-meta inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums whitespace-nowrap',
-            compact ? 'px-2 py-1' : 'px-2.5 py-1',
-          )}
-        >
-          <Languages size={12} />
-          <span>{translateButtonLabel}</span>
-        </button>
-      ) : (
-        <div className="inline-flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            title={uncachedLiveCount > 0 ? t('common.theCurrentOneIsA') : t('common.retranslationIssueUsingCurrentTranslation')}
-            onClick={() => void handleBatchTranslate(true)}
-            className={cn(
-              'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] whitespace-nowrap',
-              compact ? 'px-2 py-1' : 'px-2.5 py-1',
-            )}
-          >
-            <RefreshCw size={11} />
-            <span>{uncachedLiveCount > 0 ? t('common.realTimeRetranslation') : t('common.retranslation')}</span>
-          </button>
-
-          {freeOrSampleCount > 0 && (
-            <button
-              type="button"
-              title={t('common.useConfiguredLargeModelsFor')}
-              onClick={() => void handleBatchTranslate(true, 'byok-llm')}
-              className={cn(
-                'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] whitespace-nowrap',
-                compact ? 'px-2 py-1' : 'px-2.5 py-1',
-              )}
-            >
-              <Sparkles size={11} />
-              <span>{t('common.switchToAiRefinedTranslation')}</span>
-            </button>
-          )}
-        </div>
-      )}
+      {renderTranslationActions()}
       {translationState.saveStatus === 'error' && <span role="alert" className="gn-meta text-[var(--amber)]">{t('common.translationHasBeenGeneratedCache')}{' '}<button type="button" className="cursor-pointer underline" onClick={retryTranslationSave}>{t('common.retrySaving')}</button></span>}
     </div>
   )

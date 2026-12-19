@@ -225,6 +225,92 @@ function DebateContent({
     })
   }
 
+  const renderDebateActions = () => (
+    <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/65 px-8 py-3">
+      <div
+        className={cn(
+          'flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5 shadow-[var(--shadow-card)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-focus-ring)]',
+          rightRailCollapsed && 'mx-auto w-full max-w-[840px]',
+        )}
+      >
+        <input
+          type="text"
+          aria-label={t('aiDesk.enterTheQuestionContent')}
+          value={followUpInput}
+          onChange={(e) => setFollowUpInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
+            if (e.key === 'Enter') handleFollowUp()
+          }}
+          placeholder={t('aiDesk.localDemonstrationNoModelCall')}
+          className="gn-ui w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
+        />
+        <EditorialButton
+          variant="primary"
+          size="sm"
+          aria-label={t('aiDesk.submitAFollowUpQuestion')}
+          icon={<Send size={13} />}
+          disabled={!followUpInput.trim()}
+          onClick={handleFollowUp}
+        >{t('aiDesk.demonstrationAndQuestioning')}</EditorialButton>
+      </div>
+    </div>
+  )
+
+  const renderTranscript = () => (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={mainScrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-8">
+      <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[840px]')}>
+        <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
+        <div className="mb-2 flex justify-end">
+          <AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />
+        </div>
+        {needsModelSetup && onOpenModelSettings && (
+          <p className="gn-meta mb-2 text-[var(--ink-muted)]">
+            <button type="button" className="text-[var(--accent)] hover:underline" onClick={onOpenModelSettings}>{t('aiDesk.configureModel')}</button>
+            {' '}{t('aiDesk.aNewStudyCanThen')}</p>
+        )}
+        <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
+          <span>
+            {isDemoDebate ? t('aiDesk.demonstrationResearchAndJudgment') : t('aiDesk.modelResearchAndJudgment')}{' '}{t('aiDesk.model')}{' '}<strong className="font-medium text-[var(--ink)]">{debate.modelUsed}</strong>{' '}{t('aiDesk.timeConsuming')}{' '}
+            {(debate.durationMs / 1000).toFixed(1)}s · {observerCount}{' '}{t('aiDesk.perspective')}{' '}{totalRounds}{' '}{t('aiDesk.discussionRound')}</span>
+          <div className="flex items-center gap-2">
+            {onOpenSwarm && (
+              <EditorialButton variant="secondary" size="sm" onClick={onOpenSwarm}>{t('aiDesk.bringingInTrendDeduction')}</EditorialButton>
+            )}
+            {onRunDebate && <EditorialButton variant="secondary" size="sm" onClick={onRunDebate} disabled={debateRunning}>{debateRunning ? t('aiDesk.underReview') : t('aiDesk.rerunTheStudy')}</EditorialButton>}
+          </div>
+        </div>
+        {debateError && (
+          <div className="mt-2 flex flex-wrap items-center gap-2" role="alert">
+            <p className="gn-caption text-[var(--vermilion)]">{debateError}</p>
+            {onOpenModelSettings && /credential_missing|密钥|未配置|模型/i.test(debateError) && (
+              <EditorialButton variant="secondary" size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
+            )}
+          </div>
+        )}
+
+        <h1 className="font-editorial gn-view-title mt-3 font-semibold tracking-[-0.025em] text-[var(--ink)]">
+          {cluster.headline}
+        </h1>
+        {summary && <p className="gn-body mt-2.5 text-[var(--ink-muted)]">{summary}</p>}
+
+        {roundSections.map((roundNo) => (
+          <DebateRoundSection
+            key={roundNo}
+            title={ROUND_TITLES[roundNo] ?? t('aiDesk.roundAdditionalDiscussion', { roundNo })}
+            messages={allMessages.filter((m) => m.round === roundNo)}
+            nameById={nameById}
+            onJumpSource={jumpToSource}
+            sources={cluster.sources}
+          />
+        ))}
+      </div>
+    </div>
+    <ScrollToTopButton scrollRef={mainScrollRef} resetKey={cluster.id} />
+    </div>
+  )
+
   return (
     <SplitWorkspace railPosition="right"
       collapsed={rightRailCollapsed}
@@ -233,87 +319,9 @@ function DebateContent({
           aria-label={t('aiDesk.multiPartyResearchAndJudgment')}
           className="gn-sheet flex h-full flex-col overflow-hidden"
         >
-          <div className="relative flex min-h-0 flex-1 flex-col">
-          <div ref={mainScrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-8">
-            <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[840px]')}>
-              <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
-              <div className="mb-2 flex justify-end">
-                <AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />
-              </div>
-              {needsModelSetup && onOpenModelSettings && (
-                <p className="gn-meta mb-2 text-[var(--ink-muted)]">
-                  <button type="button" className="text-[var(--accent)] hover:underline" onClick={onOpenModelSettings}>{t('aiDesk.configureModel')}</button>
-                  {' '}{t('aiDesk.aNewStudyCanThen')}</p>
-              )}
-              <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
-                <span>
-                  {isDemoDebate ? t('aiDesk.demonstrationResearchAndJudgment') : t('aiDesk.modelResearchAndJudgment')}{' '}{t('aiDesk.model')}{' '}<strong className="font-medium text-[var(--ink)]">{debate.modelUsed}</strong>{' '}{t('aiDesk.timeConsuming')}{' '}
-                  {(debate.durationMs / 1000).toFixed(1)}s · {observerCount}{' '}{t('aiDesk.perspective')}{' '}{totalRounds}{' '}{t('aiDesk.discussionRound')}</span>
-                <div className="flex items-center gap-2">
-                  {onOpenSwarm && (
-                    <EditorialButton variant="secondary" size="sm" onClick={onOpenSwarm}>{t('aiDesk.bringingInTrendDeduction')}</EditorialButton>
-                  )}
-                  {onRunDebate && <EditorialButton variant="secondary" size="sm" onClick={onRunDebate} disabled={debateRunning}>{debateRunning ? t('aiDesk.underReview') : t('aiDesk.rerunTheStudy')}</EditorialButton>}
-                </div>
-              </div>
-              {debateError && (
-                <div className="mt-2 flex flex-wrap items-center gap-2" role="alert">
-                  <p className="gn-caption text-[var(--vermilion)]">{debateError}</p>
-                  {onOpenModelSettings && /credential_missing|密钥|未配置|模型/i.test(debateError) && (
-                    <EditorialButton variant="secondary" size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
-                  )}
-                </div>
-              )}
+          {renderTranscript()}
 
-              <h1 className="font-editorial gn-view-title mt-3 font-semibold tracking-[-0.025em] text-[var(--ink)]">
-                {cluster.headline}
-              </h1>
-              {summary && <p className="gn-body mt-2.5 text-[var(--ink-muted)]">{summary}</p>}
-
-              {roundSections.map((roundNo) => (
-                <DebateRoundSection
-                  key={roundNo}
-                  title={ROUND_TITLES[roundNo] ?? t('aiDesk.roundAdditionalDiscussion', { roundNo })}
-                  messages={allMessages.filter((m) => m.round === roundNo)}
-                  nameById={nameById}
-                  onJumpSource={jumpToSource}
-                  sources={cluster.sources}
-                />
-              ))}
-            </div>
-          </div>
-          <ScrollToTopButton scrollRef={mainScrollRef} resetKey={cluster.id} />
-          </div>
-
-          <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/65 px-8 py-3">
-            <div
-              className={cn(
-                'flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5 shadow-[var(--shadow-card)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-focus-ring)]',
-                rightRailCollapsed && 'mx-auto w-full max-w-[840px]',
-              )}
-            >
-              <input
-                type="text"
-                aria-label={t('aiDesk.enterTheQuestionContent')}
-                value={followUpInput}
-                onChange={(e) => setFollowUpInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.nativeEvent.isComposing || e.keyCode === 229) return
-                  if (e.key === 'Enter') handleFollowUp()
-                }}
-                placeholder={t('aiDesk.localDemonstrationNoModelCall')}
-                className="gn-ui w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
-              />
-              <EditorialButton
-                variant="primary"
-                size="sm"
-                aria-label={t('aiDesk.submitAFollowUpQuestion')}
-                icon={<Send size={13} />}
-                disabled={!followUpInput.trim()}
-                onClick={handleFollowUp}
-              >{t('aiDesk.demonstrationAndQuestioning')}</EditorialButton>
-            </div>
-          </div>
+          {renderDebateActions()}
         </section>
       }
       rail={
@@ -338,242 +346,318 @@ function DebateContent({
           }
           footer={
             activeSuggested ? (
-              <div>
-                <div className="gn-meta flex items-center justify-between gap-2 text-[var(--ink-muted)]">
-                  <span className="font-semibold text-[var(--ink)]">{t('aiDesk.forecastToBeRecorded')}{safeCapsuleIdx + 1}/{suggestedTotal})
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {suggestedTotal > 1 && (
-                      <>
-                        <button
-                          type="button"
-                          aria-label={t('aiDesk.previousPrediction')}
-                          onClick={() => selectCapsuleIndex(safeCapsuleIdx - 1)}
-                          className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
-                        >
-                          <ChevronLeft size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={t('aiDesk.nextPrediction')}
-                          onClick={() => selectCapsuleIndex(safeCapsuleIdx + 1)}
-                          className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
-                        >
-                          <ChevronRight size={13} />
-                        </button>
-                      </>
-                    )}
-                    <span className="ml-1 tabular-nums text-[var(--ink-subtle)]">
-                      {debate.modelUsed}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
-                  <p className="gn-caption line-clamp-2 font-medium leading-[1.45] text-[var(--ink)]">
-                    {activeSuggested.claim}
-                  </p>
-                  <p className="gn-meta mt-0.5 line-clamp-1 text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards')}{activeSuggested.checkCriteria}
-                  </p>
-                </div>
-
-                <DuePresetPicker
-                  compact
-                  preset={duePreset}
-                  customValue={customDueAt}
-                  onPresetChange={setDuePreset}
-                  onCustomValueChange={setCustomDueAt}
-                />
-
-                <div className="mt-2.5">
-                  <GlassSlideToConfirm
-                    cursorLight={false}
-                    hint={false}
-                    disabled={!isDuePresetValid(duePreset, customDueAt)}
-                    size="md"
-                    fillClassName="bg-[var(--accent)] text-[var(--surface)]"
-                    pendingLabel={t('aiDesk.recording')}
-                    successLabel={t('common.alreadyIncludedInTheForecast')}
-                    resetAfter={1600}
-                    onConfirm={() => {
-                      if (!isDuePresetValid(duePreset, customDueAt)) throw new Error(t('common.pleaseSelectAValidExpiry'))
-                      onSaveCapsule({
-                        clusterId: cluster.id,
-                        clusterHeadline: cluster.headline,
-                        originMode: 'debate',
-                        claim: activeSuggested.claim,
-                        checkCriteria: activeSuggested.checkCriteria,
-                        confidenceLabel: isDemoDebate
-                          ? t('aiDesk.demoSuggestionsConfidenceNotEvaluated')
-                          : t('aiDesk.modelResearchAndJudgmentSuggestions'),
-                        modelUsed: debate.modelUsed,
-                        dueAt: resolveDueAt(duePreset, customDueAt),
-                      })
-                    }}
-                  >{t('aiDesk.swipeToConfirmRecordIn')}</GlassSlideToConfirm>
-                </div>
-              </div>
+              renderDebateBudget({ t, safeCapsuleIdx, suggestedTotal, selectCapsuleIndex, debate, activeSuggested, duePreset, customDueAt, setDuePreset, setCustomDueAt, onSaveCapsule, cluster, isDemoDebate })
             ) : null
           }
         >
-          {debateRuns.length > 0 && (
-            <section className="mb-4 border-b border-[var(--rule)] pb-3" aria-label={t('common.studyAndJudgeOperationHistory')}>
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('common.recentlyRun')}</h2>
-                <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{debateRuns.length}{' '}{t('common.strip')}</span>
-              </div>
-              <div className="mt-2 space-y-1.5">
-                {debateRuns.slice(0, 6).map((run) => {
-                  const completed = run.status === 'completed'
-                  return (
-                    <div key={run.id} className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="gn-meta truncate font-medium text-[var(--ink)]">{run.model}</span>
-                        <span className={cn('gn-meta shrink-0', completed ? 'text-[var(--pine)]' : run.status === 'failed' ? 'text-[var(--vermilion)]' : 'text-[var(--ink-subtle)]')}>
-                          {completed ? t('common.completed') : run.status === 'failed' ? t('common.fail') : t('common.inProgress')}
-                        </span>
-                      </div>
-                      <div className="gn-meta mt-1 flex items-center justify-between gap-2 text-[var(--ink-subtle)]">
-                        <span>{new Date(run.completedAt ?? run.startedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                        <span>{run.durationMs == null ? '—' : `${(run.durationMs / 1000).toFixed(1)}s`}</span>
-                      </div>
-                      {run.status === 'failed' && <p className="gn-meta mt-1 line-clamp-2 text-[var(--vermilion)]">{run.errorCode ?? 'provider_request'} · {run.errorMessage ?? t('common.researchAndJudgmentFailed')}</p>}
-                      {completed && onRestoreDebateRun && (
-                        <EditorialButton variant="ghost" size="sm" className="mt-1.5 px-1.5" onClick={() => onRestoreDebateRun(run)}>{t('common.restoreThisResult')}</EditorialButton>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
-          )}
+          {renderPastDebates({ debateRuns, t, onRestoreDebateRun })}
 
-          {rightTab === 'verdict' ? (
-            <div className="divide-y divide-[var(--rule)]">
-              <section className="py-3.5 first:pt-1">
-                <h2 className="gn-caption font-semibold text-[var(--pine)]">{t('aiDesk.basicConsensus')}</h2>
-                <ul className="gn-ui mt-2 space-y-1.5 leading-[1.6] text-[var(--ink)]">
-                  {debate.verdict.consensus.map((item) => (
-                    <li key={item} className="flex gap-2">
-                      <span className="text-[var(--pine)]">•</span>
-                      <span>{renderCitations(item, cluster.sources, jumpToSource)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              <section className="py-3.5">
-                <h2 className="gn-caption font-semibold text-[var(--vermilion)]">{t('aiDesk.coreDifferencesAndRisks')}</h2>
-                <ul className="gn-ui mt-2 space-y-1.5 leading-[1.6] text-[var(--ink)]">
-                  {debate.verdict.coreDivergences.map((item) => (
-                    <li key={item} className="flex gap-2">
-                      <span className="text-[var(--vermilion)]">•</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-
-              <section className="py-3.5">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.whereTheNext72Hours')}</h2>
-                <div className="mt-2 divide-y divide-[var(--rule)]">
-                  {debate.verdict.branches72h.map((branch) => (
-                    <div key={branch.title} className="py-2.5 first:pt-1 last:pb-0">
-                      <div className="gn-ui flex items-center justify-between gap-2 font-semibold text-[var(--ink)]">
-                        <span>{renderCitations(branch.title, cluster.sources, jumpToSource)}</span>
-                        <span className="gn-meta shrink-0 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[var(--accent)] tabular-nums">
-                          {branch.probabilityRange}
-                        </span>
-                      </div>
-                      <p className="gn-caption mt-1 leading-[1.55] text-[var(--ink-muted)]">{t('aiDesk.observeTheSignal')}{renderCitations(branch.triggerSignal, cluster.sources, jumpToSource)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="pt-3.5 pb-1">
-                <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.selectForecastsToRecord')}</h2>
-                <div className="mt-2 space-y-1.5">
-                  {debate.suggestedCapsules.map((cap, idx) => {
-                    const checked = idx === safeCapsuleIdx
-                    return (
-                      <button
-                        key={cap.claim}
-                        ref={(el) => {
-                          capsuleOptionRefs.current[idx] = el
-                        }}
-                        type="button"
-                        aria-pressed={checked}
-                        onClick={() => setSelectedCapsuleIdx(idx)}
-                        className={cn(
-                          'relative block w-full cursor-pointer rounded-[var(--r-md)] border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow] duration-150 active:scale-[0.995]',
-                          checked
-                            ? 'border-[var(--accent-border)] bg-[var(--sheet)] shadow-[var(--shadow-card)] ring-1 ring-[var(--accent-border)]'
-                            : 'border-transparent bg-transparent hover:border-[var(--rule)] hover:bg-[var(--surface)]/70',
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="gn-ui font-medium leading-[1.5] text-[var(--ink)]">
-                            {cap.claim}
-                          </div>
-                          {checked && (
-                            <span
-                              aria-hidden
-                              className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--accent)]"
-                            />
-                          )}
-                        </div>
-                        <div className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards')}{cap.checkCriteria}
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-            </div>
-          ) : (
-            <div className="divide-y divide-[var(--rule)]">
-              {cluster.sources.map((src) => {
-                const highlighted = highlightedSourceId === src.id
-                return (
-                  <article
-                    key={src.id}
-                    data-source-id={src.id}
-                    ref={(el) => {
-                      anchorRefs.current[src.id] = el
-                    }}
-                    className={cn(
-                      'py-3.5 first:pt-1 transition-[border-color,background-color,box-shadow]',
-                      highlighted &&
-                        '-mx-1 rounded-[var(--r-sm)] bg-[var(--accent-soft)]/70 px-3 ring-1 ring-[var(--accent-border)]',
-                    )}
-                  >
-                    <div className="gn-meta flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[var(--accent)] tabular-nums">{formatCitationLabel(src.id, cluster.sources)}</span>
-                        <PlatformBadge platform={src.platform} label={src.platform === 'rss' ? src.sourceLabel : undefined} size="sm" />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void openExternalUrl(src.url)}
-                        className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-2 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--accent)]"
-                      >
-                        <span>{t('common.original')}</span>
-                        <ExternalLink size={12} />
-                      </button>
-                    </div>
-                    <h3 className="gn-ui mt-1.5 font-semibold text-[var(--ink)]">{src.title}</h3>
-                    <p className="gn-caption mt-1 leading-[1.6] text-[var(--ink-muted)]">{src.excerpt}</p>
-                  </article>
-                )
-              })}
-            </div>
-          )}
+          {renderDebateResult({ rightTab, t, debate, cluster, jumpToSource, safeCapsuleIdx, capsuleOptionRefs, setSelectedCapsuleIdx, highlightedSourceId, anchorRefs })}
 
         </RailColumn>
       }
     />
+  )
+}
+
+function renderDebateBudget({
+  t,
+  safeCapsuleIdx,
+  suggestedTotal,
+  selectCapsuleIndex,
+  debate,
+  activeSuggested,
+  duePreset,
+  customDueAt,
+  setDuePreset,
+  setCustomDueAt,
+  onSaveCapsule,
+  cluster,
+  isDemoDebate,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  safeCapsuleIdx: number
+  suggestedTotal: number
+  selectCapsuleIndex: (nextIdx: number) => void
+  debate: DebateSession
+  activeSuggested: { claim: string; dueAt: string; checkCriteria: string; }
+  duePreset: ReviewDuePresetId
+  customDueAt: string
+  setDuePreset: React.Dispatch<React.SetStateAction<ReviewDuePresetId>>
+  setCustomDueAt: React.Dispatch<React.SetStateAction<string>>
+  onSaveCapsule: (capsule: Omit<PredictionCapsule, "id" | "status" | "createdAt">) => void
+  cluster: DebateViewProps['cluster']
+  isDemoDebate: boolean
+}) {
+  return (
+    <div>
+      <div className="gn-meta flex items-center justify-between gap-2 text-[var(--ink-muted)]">
+        <span className="font-semibold text-[var(--ink)]">{t('aiDesk.forecastToBeRecorded')}{safeCapsuleIdx + 1}/{suggestedTotal})
+        </span>
+        <div className="flex items-center gap-1">
+          {suggestedTotal > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label={t('aiDesk.previousPrediction')}
+                onClick={() => selectCapsuleIndex(safeCapsuleIdx - 1)}
+                className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
+              >
+                <ChevronLeft size={13} />
+              </button>
+              <button
+                type="button"
+                aria-label={t('aiDesk.nextPrediction')}
+                onClick={() => selectCapsuleIndex(safeCapsuleIdx + 1)}
+                className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
+              >
+                <ChevronRight size={13} />
+              </button>
+            </>
+          )}
+          <span className="ml-1 tabular-nums text-[var(--ink-subtle)]">
+            {debate.modelUsed}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
+        <p className="gn-caption line-clamp-2 font-medium leading-[1.45] text-[var(--ink)]">
+          {activeSuggested.claim}
+        </p>
+        <p className="gn-meta mt-0.5 line-clamp-1 text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards')}{activeSuggested.checkCriteria}
+        </p>
+      </div>
+
+      <DuePresetPicker
+        compact
+        preset={duePreset}
+        customValue={customDueAt}
+        onPresetChange={setDuePreset}
+        onCustomValueChange={setCustomDueAt}
+      />
+
+      <div className="mt-2.5">
+        <GlassSlideToConfirm
+          cursorLight={false}
+          hint={false}
+          disabled={!isDuePresetValid(duePreset, customDueAt)}
+          size="md"
+          fillClassName="bg-[var(--accent)] text-[var(--surface)]"
+          pendingLabel={t('aiDesk.recording')}
+          successLabel={t('common.alreadyIncludedInTheForecast')}
+          resetAfter={1600}
+          onConfirm={() => {
+            if (!isDuePresetValid(duePreset, customDueAt)) throw new Error(t('common.pleaseSelectAValidExpiry'))
+            onSaveCapsule({
+              clusterId: cluster.id,
+              clusterHeadline: cluster.headline,
+              originMode: 'debate',
+              claim: activeSuggested.claim,
+              checkCriteria: activeSuggested.checkCriteria,
+              confidenceLabel: isDemoDebate
+                ? t('aiDesk.demoSuggestionsConfidenceNotEvaluated')
+                : t('aiDesk.modelResearchAndJudgmentSuggestions'),
+              modelUsed: debate.modelUsed,
+              dueAt: resolveDueAt(duePreset, customDueAt),
+            })
+          }}
+        >{t('aiDesk.swipeToConfirmRecordIn')}</GlassSlideToConfirm>
+      </div>
+    </div>
+  )
+}
+
+function renderPastDebates({
+  debateRuns,
+  t,
+  onRestoreDebateRun,
+}: {
+  debateRuns: BackendDebateRun[]
+  t: ReturnType<typeof useI18n>['t']
+  onRestoreDebateRun: ((run: BackendDebateRun) => void) | undefined
+}) {
+  return (
+    debateRuns.length > 0 && (
+      <section className="mb-4 border-b border-[var(--rule)] pb-3" aria-label={t('common.studyAndJudgeOperationHistory')}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('common.recentlyRun')}</h2>
+          <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{debateRuns.length}{' '}{t('common.strip')}</span>
+        </div>
+        <div className="mt-2 space-y-1.5">
+          {debateRuns.slice(0, 6).map((run) => {
+            const completed = run.status === 'completed'
+            return (
+              <div key={run.id} className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="gn-meta truncate font-medium text-[var(--ink)]">{run.model}</span>
+                  <span className={cn('gn-meta shrink-0', completed ? 'text-[var(--pine)]' : run.status === 'failed' ? 'text-[var(--vermilion)]' : 'text-[var(--ink-subtle)]')}>
+                    {completed ? t('common.completed') : run.status === 'failed' ? t('common.fail') : t('common.inProgress')}
+                  </span>
+                </div>
+                <div className="gn-meta mt-1 flex items-center justify-between gap-2 text-[var(--ink-subtle)]">
+                  <span>{new Date(run.completedAt ?? run.startedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                  <span>{run.durationMs == null ? '—' : `${(run.durationMs / 1000).toFixed(1)}s`}</span>
+                </div>
+                {run.status === 'failed' && <p className="gn-meta mt-1 line-clamp-2 text-[var(--vermilion)]">{run.errorCode ?? 'provider_request'} · {run.errorMessage ?? t('common.researchAndJudgmentFailed')}</p>}
+                {completed && onRestoreDebateRun && (
+                  <EditorialButton variant="ghost" size="sm" className="mt-1.5 px-1.5" onClick={() => onRestoreDebateRun(run)}>{t('common.restoreThisResult')}</EditorialButton>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </section>
+    )
+  )
+}
+
+function renderDebateResult({
+  rightTab,
+  t,
+  debate,
+  cluster,
+  jumpToSource,
+  safeCapsuleIdx,
+  capsuleOptionRefs,
+  setSelectedCapsuleIdx,
+  highlightedSourceId,
+  anchorRefs,
+}: {
+  rightTab: RightPanelTab
+  t: ReturnType<typeof useI18n>['t']
+  debate: DebateSession
+  cluster: DebateViewProps['cluster']
+  jumpToSource: (sourceId: string) => void
+  safeCapsuleIdx: number
+  capsuleOptionRefs: React.RefObject<(HTMLButtonElement | null)[]>
+  setSelectedCapsuleIdx: React.Dispatch<React.SetStateAction<number>>
+  highlightedSourceId: string | null
+  anchorRefs: React.RefObject<Record<string, HTMLElement | null>>
+}) {
+  return (
+    rightTab === 'verdict' ? (
+      <div className="divide-y divide-[var(--rule)]">
+        <section className="py-3.5 first:pt-1">
+          <h2 className="gn-caption font-semibold text-[var(--pine)]">{t('aiDesk.basicConsensus')}</h2>
+          <ul className="gn-ui mt-2 space-y-1.5 leading-[1.6] text-[var(--ink)]">
+            {debate.verdict.consensus.map((item) => (
+              <li key={item} className="flex gap-2">
+                <span className="text-[var(--pine)]">•</span>
+                <span>{renderCitations(item, cluster.sources, jumpToSource)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="py-3.5">
+          <h2 className="gn-caption font-semibold text-[var(--vermilion)]">{t('aiDesk.coreDifferencesAndRisks')}</h2>
+          <ul className="gn-ui mt-2 space-y-1.5 leading-[1.6] text-[var(--ink)]">
+            {debate.verdict.coreDivergences.map((item) => (
+              <li key={item} className="flex gap-2">
+                <span className="text-[var(--vermilion)]">•</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="py-3.5">
+          <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.whereTheNext72Hours')}</h2>
+          <div className="mt-2 divide-y divide-[var(--rule)]">
+            {debate.verdict.branches72h.map((branch) => (
+              <div key={branch.title} className="py-2.5 first:pt-1 last:pb-0">
+                <div className="gn-ui flex items-center justify-between gap-2 font-semibold text-[var(--ink)]">
+                  <span>{renderCitations(branch.title, cluster.sources, jumpToSource)}</span>
+                  <span className="gn-meta shrink-0 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[var(--accent)] tabular-nums">
+                    {branch.probabilityRange}
+                  </span>
+                </div>
+                <p className="gn-caption mt-1 leading-[1.55] text-[var(--ink-muted)]">{t('aiDesk.observeTheSignal')}{renderCitations(branch.triggerSignal, cluster.sources, jumpToSource)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="pt-3.5 pb-1">
+          <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.selectForecastsToRecord')}</h2>
+          <div className="mt-2 space-y-1.5">
+            {debate.suggestedCapsules.map((cap, idx) => {
+              const checked = idx === safeCapsuleIdx
+              return (
+                <button
+                  key={cap.claim}
+                  ref={(el) => {
+                    capsuleOptionRefs.current[idx] = el
+                  }}
+                  type="button"
+                  aria-pressed={checked}
+                  onClick={() => setSelectedCapsuleIdx(idx)}
+                  className={cn(
+                    'relative block w-full cursor-pointer rounded-[var(--r-md)] border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow] duration-150 active:scale-[0.995]',
+                    checked
+                      ? 'border-[var(--accent-border)] bg-[var(--sheet)] shadow-[var(--shadow-card)] ring-1 ring-[var(--accent-border)]'
+                      : 'border-transparent bg-transparent hover:border-[var(--rule)] hover:bg-[var(--surface)]/70',
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="gn-ui font-medium leading-[1.5] text-[var(--ink)]">
+                      {cap.claim}
+                    </div>
+                    {checked && (
+                      <span
+                        aria-hidden
+                        className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--accent)]"
+                      />
+                    )}
+                  </div>
+                  <div className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards')}{cap.checkCriteria}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      </div>
+    ) : (
+      <div className="divide-y divide-[var(--rule)]">
+        {cluster.sources.map((src) => {
+          const highlighted = highlightedSourceId === src.id
+          return (
+            <article
+              key={src.id}
+              data-source-id={src.id}
+              ref={(el) => {
+                anchorRefs.current[src.id] = el
+              }}
+              className={cn(
+                'py-3.5 first:pt-1 transition-[border-color,background-color,box-shadow]',
+                highlighted &&
+                  '-mx-1 rounded-[var(--r-sm)] bg-[var(--accent-soft)]/70 px-3 ring-1 ring-[var(--accent-border)]',
+              )}
+            >
+              <div className="gn-meta flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-[var(--accent)] tabular-nums">{formatCitationLabel(src.id, cluster.sources)}</span>
+                  <PlatformBadge platform={src.platform} label={src.platform === 'rss' ? src.sourceLabel : undefined} size="sm" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(src.url)}
+                  className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-2 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--accent)]"
+                >
+                  <span>{t('common.original')}</span>
+                  <ExternalLink size={12} />
+                </button>
+              </div>
+              <h3 className="gn-ui mt-1.5 font-semibold text-[var(--ink)]">{src.title}</h3>
+              <p className="gn-caption mt-1 leading-[1.6] text-[var(--ink-muted)]">{src.excerpt}</p>
+            </article>
+          )
+        })}
+      </div>
+    )
   )
 }
 

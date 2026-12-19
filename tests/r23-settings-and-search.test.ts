@@ -1,3 +1,4 @@
+import { readModuleSource } from './module-source'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -339,7 +340,7 @@ describe('R23 W2 · wiring guards', () => {
 
   it('exposes saved searches through the R23 preload bridge and IPC channels', () => {
     const preload = read('electron/preload.ts')
-    const ipc = read('electron/ipc/r23-experience-ipc.ts')
+    const ipc = readModuleSource('electron/ipc/r23-experience-ipc.ts')
     for (const channel of [
       'r23:saved-searches-list',
       'r23:saved-searches-save',
@@ -355,7 +356,7 @@ describe('R23 W2 · wiring guards', () => {
   it('keeps the palette, quick setup strip and help shortcuts wired', () => {
     const palette = read('src/components/modals/CommandPaletteModal.tsx')
     const quickSetup = read('src/components/pulse/QuickSetupStrip.tsx')
-    const pulse = read('src/views/pulse/PulseView.tsx')
+    const pulse = readModuleSource('src/views/pulse/PulseView.tsx')
     const shortcuts = read('src/app/hooks/useGlobalShortcuts.ts')
     const help = read('src/components/modals/HelpGlossaryModal.tsx')
 

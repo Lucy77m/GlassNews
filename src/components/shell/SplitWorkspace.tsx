@@ -124,35 +124,70 @@ export function SplitWorkspace({
     </div>
   )
 
+  const renderSplitHandle = () => (
+    !collapsed && (
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t('r20.split.dragHandle')}
+        title={`${t('r20.split.dragHandle')} · ${t('r20.split.resetHint')}`}
+        tabIndex={0}
+        data-split-handle=""
+        className="absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none hover:bg-[var(--accent-soft)] focus-visible:bg-[var(--accent-soft)] focus-visible:outline-none"
+        style={listOnLeft
+          ? { left: `calc(${effectivePercent}% - 4px)` }
+          : { right: `calc(${effectivePercent}% - 4px)` }}
+        onPointerDown={startDrag}
+        onDoubleClick={() => commitPercent(DEFAULT_SPLIT_RAIL_PERCENT)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft') {
+            event.preventDefault()
+            nudgePercent(listOnLeft ? -1 : 1)
+          } else if (event.key === 'ArrowRight') {
+            event.preventDefault()
+            nudgePercent(listOnLeft ? 1 : -1)
+          } else if (event.key === 'Home') {
+            event.preventDefault()
+            commitPercent(DEFAULT_SPLIT_RAIL_PERCENT)
+          }
+        }}
+      />
+    )
+  )
+
+  const renderTopBand = () => (
+    hasTopBand && (
+      <div
+        className="grid shrink-0"
+        style={{
+          gridTemplateColumns: gridColumns,
+        }}
+      >
+        <div
+          style={{ gridColumn: listOnLeft ? 2 : 1, gridRow: 1 }}
+          className={cn('min-w-0 p-2.5 pt-1 pb-1.5', !collapsed && !listOnLeft && 'pr-2')}
+        >
+          {topLeft}
+        </div>
+
+        <div
+          style={{ gridColumn: listOnLeft ? 1 : 2, gridRow: 1 }}
+          {...railVisibility}
+          className={cn('min-w-0 overflow-hidden', reveal)}
+        >
+          <div className="h-full px-3 pt-1 pb-1.5">{topRight}</div>
+        </div>
+      </div>
+    )
+  )
+
   return (
     <div
       ref={rootRef}
       data-rail-position={railPosition}
       className={cn('relative flex h-full flex-col overflow-hidden bg-[var(--canvas)]', className)}
     >
-      {hasTopBand && (
-        <div
-          className="grid shrink-0"
-          style={{
-            gridTemplateColumns: gridColumns,
-          }}
-        >
-          <div
-            style={{ gridColumn: listOnLeft ? 2 : 1, gridRow: 1 }}
-            className={cn('min-w-0 p-2.5 pt-1 pb-1.5', !collapsed && !listOnLeft && 'pr-2')}
-          >
-            {topLeft}
-          </div>
-
-          <div
-            style={{ gridColumn: listOnLeft ? 1 : 2, gridRow: 1 }}
-            {...railVisibility}
-            className={cn('min-w-0 overflow-hidden', reveal)}
-          >
-            <div className="h-full px-3 pt-1 pb-1.5">{topRight}</div>
-          </div>
-        </div>
-      )}
+      {renderTopBand()}
 
       {middleBand}
 
@@ -168,34 +203,7 @@ export function SplitWorkspace({
         {listOnLeft ? <>{railPane}{mainPane}</> : <>{mainPane}{railPane}</>}
       </div>
 
-      {!collapsed && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={t('r20.split.dragHandle')}
-          title={`${t('r20.split.dragHandle')} · ${t('r20.split.resetHint')}`}
-          tabIndex={0}
-          data-split-handle=""
-          className="absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none hover:bg-[var(--accent-soft)] focus-visible:bg-[var(--accent-soft)] focus-visible:outline-none"
-          style={listOnLeft
-            ? { left: `calc(${effectivePercent}% - 4px)` }
-            : { right: `calc(${effectivePercent}% - 4px)` }}
-          onPointerDown={startDrag}
-          onDoubleClick={() => commitPercent(DEFAULT_SPLIT_RAIL_PERCENT)}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowLeft') {
-              event.preventDefault()
-              nudgePercent(listOnLeft ? -1 : 1)
-            } else if (event.key === 'ArrowRight') {
-              event.preventDefault()
-              nudgePercent(listOnLeft ? 1 : -1)
-            } else if (event.key === 'Home') {
-              event.preventDefault()
-              commitPercent(DEFAULT_SPLIT_RAIL_PERCENT)
-            }
-          }}
-        />
-      )}
+      {renderSplitHandle()}
 
       {collapsed && peekItems && peekItems.length > 0 && (
         <CollapsedPeekRail

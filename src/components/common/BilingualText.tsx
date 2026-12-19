@@ -44,7 +44,7 @@ export function BilingualText({
   renderTranslated,
 }: BilingualTextProps) {
   const { t } = useI18n()
-  
+
   const { entry, pending, error, mode } = useTranslationKeySnapshot(text, settings)
   const original = decodeDisplayEntities(text)
   const [revealState, setRevealState] = useState<{ mode: string; original: boolean; translation: boolean }>({
@@ -143,7 +143,7 @@ export function BilingualText({
 
   if (entry) {
     if (mode === 'original' && !revealTranslationInline) {
-      return (
+      const renderPrimaryText = () => (
         <div className={cn('space-y-1.5', className)}>
           <div
             data-bilingual-role="original"
@@ -166,12 +166,77 @@ export function BilingualText({
           </div>
         </div>
       )
+
+      return (
+        renderPrimaryText()
+      )
     }
 
     const showOriginalBelow = mode === 'bilingual' || revealOriginalInline
     const formattedTranslated = quoteWrap ? `“${decodeDisplayEntities(entry.translatedText)}”` : decodeDisplayEntities(entry.translatedText)
 
-    return (
+    const renderTranslationDetails = () => (
+      <div data-bilingual-role="controls" className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
+        <span className="rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5">
+          {provenanceLabel}
+        </span>
+
+        {mode === 'translated' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setRevealOriginalInline((v) => !v)
+            }}
+            className="cursor-pointer rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+          >
+            {revealOriginalInline ? t('common.closeTheOriginalText') : t('common.viewOriginalText')}
+          </button>
+        )}
+
+        {mode === 'original' && revealTranslationInline && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              setRevealTranslationInline(false)
+            }}
+            className="cursor-pointer rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+          >{t('common.onlyReadTheOriginalText')}</button>
+        )}
+
+        <button
+          type="button"
+          disabled={pending}
+          onClick={(e) => {
+            e.stopPropagation()
+            void runSingleTranslate(true)
+          }}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {pending ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
+          <span>{pending ? t('common.retranslating') : entry.origin === 'sample' ? t('common.realTimeRetranslation') : t('common.retranslation')}</span>
+        </button>
+
+        {(entry.engineTier === 'free' || entry.origin === 'sample') && (
+          <button
+            type="button"
+            disabled={pending}
+            title={t('common.aiRefinedTranslationUsingConfigured')}
+            onClick={(e) => {
+              e.stopPropagation()
+              void runSingleTranslate(true, 'byok-llm')
+            }}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Sparkles size={10} />
+            <span>{t('engine.byok-llm')}</span>
+          </button>
+        )}
+      </div>
+    )
+
+    const renderCompactTranslation = () => (
       <div className={cn(compact ? 'space-y-1' : 'space-y-1.5', className)}>
         <div data-bilingual-role="translated" className={primaryClass}>
           {renderTranslated ? renderTranslated(formattedTranslated) : formattedTranslated}
@@ -189,64 +254,7 @@ export function BilingualText({
           </div>
         )}
 
-        <div data-bilingual-role="controls" className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
-          <span className="rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5">
-            {provenanceLabel}
-          </span>
-
-          {mode === 'translated' && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                setRevealOriginalInline((v) => !v)
-              }}
-              className="cursor-pointer rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
-            >
-              {revealOriginalInline ? t('common.closeTheOriginalText') : t('common.viewOriginalText')}
-            </button>
-          )}
-
-          {mode === 'original' && revealTranslationInline && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                setRevealTranslationInline(false)
-              }}
-              className="cursor-pointer rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
-            >{t('common.onlyReadTheOriginalText')}</button>
-          )}
-
-          <button
-            type="button"
-            disabled={pending}
-            onClick={(e) => {
-              e.stopPropagation()
-              void runSingleTranslate(true)
-            }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {pending ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
-            <span>{pending ? t('common.retranslating') : entry.origin === 'sample' ? t('common.realTimeRetranslation') : t('common.retranslation')}</span>
-          </button>
-
-          {(entry.engineTier === 'free' || entry.origin === 'sample') && (
-            <button
-              type="button"
-              disabled={pending}
-              title={t('common.aiRefinedTranslationUsingConfigured')}
-              onClick={(e) => {
-                e.stopPropagation()
-                void runSingleTranslate(true, 'byok-llm')
-              }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Sparkles size={10} />
-              <span>{t('engine.byok-llm')}</span>
-            </button>
-          )}
-        </div>
+        {renderTranslationDetails()}
 
         {error && (
           <div className="gn-meta flex flex-wrap items-center gap-2 text-[var(--vermilion)]">
@@ -265,9 +273,13 @@ export function BilingualText({
         )}
       </div>
     )
+
+    return (
+      renderCompactTranslation()
+    )
   }
 
-  return (
+  const renderBilingualPair = () => (
     <div className={cn('space-y-1.5', className)}>
       <div
         className={cn(
@@ -309,6 +321,10 @@ export function BilingualText({
         )}
       </div>
     </div>
+  )
+
+  return (
+    renderBilingualPair()
   )
 }
 

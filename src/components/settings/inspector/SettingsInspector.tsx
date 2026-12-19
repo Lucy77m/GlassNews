@@ -123,7 +123,7 @@ export function SettingsInspector({
   onOpenContrast,
 }: SettingsInspectorProps) {
   const { t } = useI18n()
-  
+
   const [forceProof, setForceProof] = useState(false)
 
   const hasContextualView =
@@ -143,6 +143,50 @@ export function SettingsInspector({
           ? t('settings.shortcutKeyStatus')
           : t('settings.showPerformanceStatus')
 
+  const renderProofToggle = () => (
+    hasContextualView && (
+      <GlassTabs
+        aria-label={t('settings.rightColumnViewSwitch')}
+        size="sm"
+        value={forceProof ? 'proof' : 'context'}
+        onValueChange={(v) => setForceProof(v === 'proof')}
+        options={[
+          { value: 'context', label: t('settings.currentOverview') },
+          { value: 'proof', label: t('settings.layoutPreview') },
+        ]}
+        className="bg-[var(--segment-track)]"
+        highlightClassName="bg-[var(--surface)] shadow-[var(--segment-shadow)]"
+      />
+    )
+  )
+
+  const renderSettingsProof = () => (
+    showProof ? (
+      <BroadsheetProofCard
+        settings={settings}
+        previewAppearance={previewAppearance}
+        liveCluster={cluster}
+        onOpenContrast={onOpenContrast}
+      />
+    ) : section === 'byok' ? (
+      <ByokTopologyCard
+        settings={settings}
+        credentials={credentials}
+        storageBackend={storageBackend}
+      />
+    ) : section === 'sources' ? (
+      <SourcesCoverageCard settings={settings} adapterStatuses={adapterStatuses} />
+    ) : section === 'shortcuts' ? (
+      <ShortcutsOverviewCard
+        settings={settings}
+        shortcutStatus={shortcutStatus}
+        storageBackend={storageBackend}
+      />
+    ) : (
+      <OpticsLoadCard probe={probe} settings={settings} onRefreshProbe={onRefreshProbe} />
+    )
+  )
+
   return (
     <RailColumn
       ariaLabel={t('settings.previewAndStatusBarOn')}
@@ -155,47 +199,11 @@ export function SettingsInspector({
             )}
           </div>
 
-          {hasContextualView && (
-            <GlassTabs
-              aria-label={t('settings.rightColumnViewSwitch')}
-              size="sm"
-              value={forceProof ? 'proof' : 'context'}
-              onValueChange={(v) => setForceProof(v === 'proof')}
-              options={[
-                { value: 'context', label: t('settings.currentOverview') },
-                { value: 'proof', label: t('settings.layoutPreview') },
-              ]}
-              className="bg-[var(--segment-track)]"
-              highlightClassName="bg-[var(--surface)] shadow-[var(--segment-shadow)]"
-            />
-          )}
+          {renderProofToggle()}
         </>
       }
     >
-      {showProof ? (
-        <BroadsheetProofCard
-          settings={settings}
-          previewAppearance={previewAppearance}
-          liveCluster={cluster}
-          onOpenContrast={onOpenContrast}
-        />
-      ) : section === 'byok' ? (
-        <ByokTopologyCard
-          settings={settings}
-          credentials={credentials}
-          storageBackend={storageBackend}
-        />
-      ) : section === 'sources' ? (
-        <SourcesCoverageCard settings={settings} adapterStatuses={adapterStatuses} />
-      ) : section === 'shortcuts' ? (
-        <ShortcutsOverviewCard
-          settings={settings}
-          shortcutStatus={shortcutStatus}
-          storageBackend={storageBackend}
-        />
-      ) : (
-        <OpticsLoadCard probe={probe} settings={settings} onRefreshProbe={onRefreshProbe} />
-      )}
+      {renderSettingsProof()}
     </RailColumn>
   )
 }
@@ -212,7 +220,7 @@ function BroadsheetProofCard({
   onOpenContrast: () => void
 }) {
   const { t } = useI18n()
-  
+
   const [sourceMode, setSourceMode] = useState<'live' | 'sample'>('live')
   const effective = { ...settings.appearance, ...previewAppearance }
   const activePaper = getPaperTheme(effective.paperTheme)
@@ -337,7 +345,7 @@ function ByokTopologyCard({
   storageBackend: PlatformStorageBackend
 }) {
   const { t } = useI18n()
-  
+
   const { byok, translation } = settings
   const providerById = new Map(byok.providers.map((p) => [p.id, p]))
   const configuredCount = byok.providers.filter(
@@ -426,7 +434,7 @@ function SourcesCoverageCard({
   adapterStatuses: SourceAdapterStatus[]
 }) {
   const { t } = useI18n()
-  
+
   const s = settings.sources
   const enabledCnCount = CN_ADAPTER_CATALOG.filter(
     (item) => s.enabledAdapters[item.id] !== false,
@@ -511,7 +519,7 @@ function ShortcutsOverviewCard({
   storageBackend: PlatformStorageBackend
 }) {
   const { t } = useI18n()
-  
+
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const modKey = isMac ? '⌘' : 'Ctrl'
   const activeDisplay = formatAcceleratorForDisplay(
@@ -597,7 +605,7 @@ function OpticsLoadCard({
   onRefreshProbe: () => void
 }) {
   const { t } = useI18n()
-  
+
   const hosts = probe?.activeHosts ?? 0
   const hostPct = Math.min(100, Math.round((hosts / 8) * 100))
 

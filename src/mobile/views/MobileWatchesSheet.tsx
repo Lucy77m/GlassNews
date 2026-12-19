@@ -222,230 +222,12 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
 
         {tab === 'web' ? (
           <div className="space-y-3">
-            <div className="space-y-1.5">
-              <input
-                type="text"
-                value={webForm.name}
-                onChange={(e) => setWebForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder={t('mobile.a3.channels.watchName')}
-                className={inputCls}
-                data-testid="web-watch-name"
-              />
-              <input
-                type="url"
-                value={webForm.pageUrl}
-                onChange={(e) => setWebForm((f) => ({ ...f, pageUrl: e.target.value }))}
-                placeholder={t('mobile.a3.channels.watchPageUrl')}
-                className={inputCls}
-                data-testid="web-watch-url"
-              />
-              <input
-                type="text"
-                value={webForm.itemSelector}
-                onChange={(e) => setWebForm((f) => ({ ...f, itemSelector: e.target.value }))}
-                aria-label={t('mobile.a3.channels.watchSelectors')}
-                placeholder={t('mobile.a3.channels.watchSelectors')}
-                className={inputCls}
-              />
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="text"
-                  value={webForm.titleSelector}
-                  onChange={(e) => setWebForm((f) => ({ ...f, titleSelector: e.target.value }))}
-                  aria-label={t('mobile.a3.channels.watchSelectors')}
-                  placeholder="title"
-                  className={inputCls}
-                />
-                <input
-                  type="text"
-                  value={webForm.linkSelector}
-                  onChange={(e) => setWebForm((f) => ({ ...f, linkSelector: e.target.value }))}
-                  aria-label={t('mobile.a3.channels.watchSelectors')}
-                  placeholder="link"
-                  className={inputCls}
-                />
-              </div>
-              <input
-                type="text"
-                value={webForm.summarySelector}
-                onChange={(e) => setWebForm((f) => ({ ...f, summarySelector: e.target.value }))}
-                aria-label={t('mobile.a3.channels.watchOptional')}
-                placeholder={t('mobile.a3.channels.watchOptional')}
-                className={inputCls}
-              />
-              <input
-                type="text"
-                value={webForm.dateSelector}
-                onChange={(e) => setWebForm((f) => ({ ...f, dateSelector: e.target.value }))}
-                aria-label={t('mobile.a3.channels.watchOptional')}
-                placeholder="date"
-                className={inputCls}
-              />
-              <div className="flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => void saveWeb()} className="gn-mobile-capsule gap-1 text-xs">
-                  <Plus className="h-3.5 w-3.5" />
-                  {t('mobile.a3.common.save')}
-                </button>
-                <button type="button" disabled={busy} onClick={() => void previewWeb()} className="gn-mobile-capsule gap-1 text-xs">
-                  <Eye className="h-3.5 w-3.5" />
-                  {t('mobile.a3.channels.watchPreview')}
-                </button>
-                <button type="button" disabled={busy} onClick={() => void testWeb()} className="gn-mobile-capsule gap-1 text-xs">
-                  <Play className="h-3.5 w-3.5" />
-                  {t('mobile.a3.channels.watchTest')}
-                </button>
-              </div>
-            </div>
+            {renderWebForm({ webForm, setWebForm, t, inputCls, saveWeb, busy, previewWeb, testWeb })}
 
-            {webList.length === 0 ? (
-              <p className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.watchEmpty')}</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {webList.map((w) => (
-                  <li key={w.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--rule)] p-2.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setWebForm({
-                          id: w.id,
-                          name: w.name,
-                          pageUrl: w.pageUrl,
-                          itemSelector: w.itemSelector,
-                          titleSelector: w.titleSelector,
-                          linkSelector: w.linkSelector,
-                          summarySelector: w.summarySelector,
-                          dateSelector: w.dateSelector,
-                        })
-                      }
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate font-medium text-[var(--ink)]">{w.name}</p>
-                      <p className="truncate text-[var(--muted)]">{w.pageUrl}</p>
-                    </button>
-                    <div className="flex shrink-0 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => void syncWeb(w.id)}
-                        aria-label={t('mobile.a3.channels.watchSyncOne')}
-                        className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPendingDelete({ kind: 'web', item: w })}
-                        aria-label={t('mobile.a3.common.delete')}
-                        className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {renderWebWatches({ webList, t, setWebForm, syncWeb, setPendingDelete })}
           </div>
         ) : (
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <input
-                type="text"
-                value={searchForm.name}
-                onChange={(e) => setSearchForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder={t('mobile.a3.channels.watchName')}
-                className={inputCls}
-                data-testid="search-watch-name"
-              />
-              <input
-                type="text"
-                value={searchForm.query}
-                onChange={(e) => setSearchForm((f) => ({ ...f, query: e.target.value }))}
-                placeholder={t('mobile.a3.channels.searchQueryLabel')}
-                className={inputCls}
-                data-testid="search-watch-query"
-              />
-              <select
-                value={searchForm.provider}
-                onChange={(e) => setSearchForm((f) => ({ ...f, provider: e.target.value }))}
-                aria-label={t('mobile.a3.channels.searchProviderLabel')}
-                className={inputCls}
-              >
-                <option value="bing-news-rss">bing-news-rss</option>
-                <option value="google-news-rss">google-news-rss</option>
-                <option value="custom-rss-template">custom-rss-template</option>
-              </select>
-              {searchForm.provider === 'custom-rss-template' ? (
-                <input
-                  type="url"
-                  value={searchForm.customTemplateUrl}
-                  onChange={(e) => setSearchForm((f) => ({ ...f, customTemplateUrl: e.target.value }))}
-                  placeholder={t('mobile.a3.channels.searchTemplateLabel')}
-                  className={inputCls}
-                />
-              ) : null}
-              <label className="block space-y-1 text-xs text-[var(--muted)]">
-                <span>{t('mobile.a3.channels.searchFreshness')}</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={searchForm.freshnessDays}
-                  onChange={(e) => setSearchForm((f) => ({ ...f, freshnessDays: Number(e.target.value) || 7 }))}
-                  className={inputCls}
-                />
-              </label>
-              <button type="button" onClick={() => void saveSearch()} className="gn-mobile-capsule gap-1 text-xs">
-                <Plus className="h-3.5 w-3.5" />
-                {t('mobile.a3.common.save')}
-              </button>
-            </div>
-
-            {searchList.length === 0 ? (
-              <p className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.watchEmpty')}</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {searchList.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--rule)] p-2.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSearchForm({
-                          id: s.id,
-                          name: s.name,
-                          query: s.query,
-                          provider: s.provider,
-                          customTemplateUrl: s.customTemplateUrl,
-                          freshnessDays: s.freshnessDays,
-                        })
-                      }
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate font-medium text-[var(--ink)]">{s.name}</p>
-                      <p className="truncate text-[var(--muted)]">{s.query} · {s.provider}</p>
-                    </button>
-                    <div className="flex shrink-0 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => void syncSearch(s.id)}
-                        aria-label={t('mobile.a3.channels.watchSyncOne')}
-                        className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2"
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPendingDelete({ kind: 'search', item: s })}
-                        aria-label={t('mobile.a3.common.delete')}
-                        className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          renderSearchForm({ searchForm, setSearchForm, t, inputCls, saveSearch, searchList, syncSearch, setPendingDelete })
         )}
 
         <MobileConfirmSheet
@@ -459,5 +241,289 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
         />
       </div>
     </MobileModalDialog>
+  )
+}
+
+function renderWebWatches({
+  webList,
+  t,
+  setWebForm,
+  syncWeb,
+  setPendingDelete,
+}: {
+  webList: WebWatchSource[]
+  t: MobileTranslateFn
+  setWebForm: React.Dispatch<React.SetStateAction<{ id: string; name: string; pageUrl: string; itemSelector: string; titleSelector: string; linkSelector: string; summarySelector: string; dateSelector: string; }>>
+  syncWeb: (id: string) => Promise<void>
+  setPendingDelete: React.Dispatch<React.SetStateAction<PendingDelete>>
+}) {
+  return (
+    webList.length === 0 ? (
+      <p className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.watchEmpty')}</p>
+    ) : (
+      <ul className="space-y-1.5">
+        {webList.map((w) => (
+          <li key={w.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--rule)] p-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() =>
+                setWebForm({
+                  id: w.id,
+                  name: w.name,
+                  pageUrl: w.pageUrl,
+                  itemSelector: w.itemSelector,
+                  titleSelector: w.titleSelector,
+                  linkSelector: w.linkSelector,
+                  summarySelector: w.summarySelector,
+                  dateSelector: w.dateSelector,
+                })
+              }
+              className="min-w-0 flex-1 text-left"
+            >
+              <p className="truncate font-medium text-[var(--ink)]">{w.name}</p>
+              <p className="truncate text-[var(--muted)]">{w.pageUrl}</p>
+            </button>
+            <div className="flex shrink-0 gap-1">
+              <button
+                type="button"
+                onClick={() => void syncWeb(w.id)}
+                aria-label={t('mobile.a3.channels.watchSyncOne')}
+                className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingDelete({ kind: 'web', item: w })}
+                aria-label={t('mobile.a3.common.delete')}
+                className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+  )
+}
+
+function renderWebForm({
+  webForm,
+  setWebForm,
+  t,
+  inputCls,
+  saveWeb,
+  busy,
+  previewWeb,
+  testWeb,
+}: {
+  webForm: { id: string; name: string; pageUrl: string; itemSelector: string; titleSelector: string; linkSelector: string; summarySelector: string; dateSelector: string; }
+  setWebForm: React.Dispatch<React.SetStateAction<{ id: string; name: string; pageUrl: string; itemSelector: string; titleSelector: string; linkSelector: string; summarySelector: string; dateSelector: string; }>>
+  t: MobileTranslateFn
+  inputCls: "gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs text-[var(--ink)]"
+  saveWeb: () => Promise<void>
+  busy: boolean
+  previewWeb: () => Promise<void>
+  testWeb: () => Promise<void>
+}) {
+  return (
+    <div className="space-y-1.5">
+      <input
+        type="text"
+        value={webForm.name}
+        onChange={(e) => setWebForm((f) => ({ ...f, name: e.target.value }))}
+        placeholder={t('mobile.a3.channels.watchName')}
+        className={inputCls}
+        data-testid="web-watch-name"
+      />
+      <input
+        type="url"
+        value={webForm.pageUrl}
+        onChange={(e) => setWebForm((f) => ({ ...f, pageUrl: e.target.value }))}
+        placeholder={t('mobile.a3.channels.watchPageUrl')}
+        className={inputCls}
+        data-testid="web-watch-url"
+      />
+      <input
+        type="text"
+        value={webForm.itemSelector}
+        onChange={(e) => setWebForm((f) => ({ ...f, itemSelector: e.target.value }))}
+        aria-label={t('mobile.a3.channels.watchSelectors')}
+        placeholder={t('mobile.a3.channels.watchSelectors')}
+        className={inputCls}
+      />
+      <div className="grid grid-cols-2 gap-1.5">
+        <input
+          type="text"
+          value={webForm.titleSelector}
+          onChange={(e) => setWebForm((f) => ({ ...f, titleSelector: e.target.value }))}
+          aria-label={t('mobile.a3.channels.watchSelectors')}
+          placeholder="title"
+          className={inputCls}
+        />
+        <input
+          type="text"
+          value={webForm.linkSelector}
+          onChange={(e) => setWebForm((f) => ({ ...f, linkSelector: e.target.value }))}
+          aria-label={t('mobile.a3.channels.watchSelectors')}
+          placeholder="link"
+          className={inputCls}
+        />
+      </div>
+      <input
+        type="text"
+        value={webForm.summarySelector}
+        onChange={(e) => setWebForm((f) => ({ ...f, summarySelector: e.target.value }))}
+        aria-label={t('mobile.a3.channels.watchOptional')}
+        placeholder={t('mobile.a3.channels.watchOptional')}
+        className={inputCls}
+      />
+      <input
+        type="text"
+        value={webForm.dateSelector}
+        onChange={(e) => setWebForm((f) => ({ ...f, dateSelector: e.target.value }))}
+        aria-label={t('mobile.a3.channels.watchOptional')}
+        placeholder="date"
+        className={inputCls}
+      />
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => void saveWeb()} className="gn-mobile-capsule gap-1 text-xs">
+          <Plus className="h-3.5 w-3.5" />
+          {t('mobile.a3.common.save')}
+        </button>
+        <button type="button" disabled={busy} onClick={() => void previewWeb()} className="gn-mobile-capsule gap-1 text-xs">
+          <Eye className="h-3.5 w-3.5" />
+          {t('mobile.a3.channels.watchPreview')}
+        </button>
+        <button type="button" disabled={busy} onClick={() => void testWeb()} className="gn-mobile-capsule gap-1 text-xs">
+          <Play className="h-3.5 w-3.5" />
+          {t('mobile.a3.channels.watchTest')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function renderSearchForm({
+  searchForm,
+  setSearchForm,
+  t,
+  inputCls,
+  saveSearch,
+  searchList,
+  syncSearch,
+  setPendingDelete,
+}: {
+  searchForm: { id: string; name: string; query: string; provider: string; customTemplateUrl: string; freshnessDays: number; }
+  setSearchForm: React.Dispatch<React.SetStateAction<{ id: string; name: string; query: string; provider: string; customTemplateUrl: string; freshnessDays: number; }>>
+  t: MobileTranslateFn
+  inputCls: "gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs text-[var(--ink)]"
+  saveSearch: () => Promise<void>
+  searchList: SearchWatchFeed[]
+  syncSearch: (id: string) => Promise<void>
+  setPendingDelete: React.Dispatch<React.SetStateAction<PendingDelete>>
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <input
+          type="text"
+          value={searchForm.name}
+          onChange={(e) => setSearchForm((f) => ({ ...f, name: e.target.value }))}
+          placeholder={t('mobile.a3.channels.watchName')}
+          className={inputCls}
+          data-testid="search-watch-name"
+        />
+        <input
+          type="text"
+          value={searchForm.query}
+          onChange={(e) => setSearchForm((f) => ({ ...f, query: e.target.value }))}
+          placeholder={t('mobile.a3.channels.searchQueryLabel')}
+          className={inputCls}
+          data-testid="search-watch-query"
+        />
+        <select
+          value={searchForm.provider}
+          onChange={(e) => setSearchForm((f) => ({ ...f, provider: e.target.value }))}
+          aria-label={t('mobile.a3.channels.searchProviderLabel')}
+          className={inputCls}
+        >
+          <option value="bing-news-rss">bing-news-rss</option>
+          <option value="google-news-rss">google-news-rss</option>
+          <option value="custom-rss-template">custom-rss-template</option>
+        </select>
+        {searchForm.provider === 'custom-rss-template' ? (
+          <input
+            type="url"
+            value={searchForm.customTemplateUrl}
+            onChange={(e) => setSearchForm((f) => ({ ...f, customTemplateUrl: e.target.value }))}
+            placeholder={t('mobile.a3.channels.searchTemplateLabel')}
+            className={inputCls}
+          />
+        ) : null}
+        <label className="block space-y-1 text-xs text-[var(--muted)]">
+          <span>{t('mobile.a3.channels.searchFreshness')}</span>
+          <input
+            type="number"
+            min={1}
+            max={30}
+            value={searchForm.freshnessDays}
+            onChange={(e) => setSearchForm((f) => ({ ...f, freshnessDays: Number(e.target.value) || 7 }))}
+            className={inputCls}
+          />
+        </label>
+        <button type="button" onClick={() => void saveSearch()} className="gn-mobile-capsule gap-1 text-xs">
+          <Plus className="h-3.5 w-3.5" />
+          {t('mobile.a3.common.save')}
+        </button>
+      </div>
+
+      {searchList.length === 0 ? (
+        <p className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.watchEmpty')}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {searchList.map((s) => (
+            <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--rule)] p-2.5 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  setSearchForm({
+                    id: s.id,
+                    name: s.name,
+                    query: s.query,
+                    provider: s.provider,
+                    customTemplateUrl: s.customTemplateUrl,
+                    freshnessDays: s.freshnessDays,
+                  })
+                }
+                className="min-w-0 flex-1 text-left"
+              >
+                <p className="truncate font-medium text-[var(--ink)]">{s.name}</p>
+                <p className="truncate text-[var(--muted)]">{s.query} · {s.provider}</p>
+              </button>
+              <div className="flex shrink-0 gap-1">
+                <button
+                  type="button"
+                  onClick={() => void syncSearch(s.id)}
+                  aria-label={t('mobile.a3.channels.watchSyncOne')}
+                  className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete({ kind: 'search', item: s })}
+                  aria-label={t('mobile.a3.common.delete')}
+                  className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

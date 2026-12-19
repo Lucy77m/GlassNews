@@ -244,91 +244,7 @@ export function MobileDossierView({
         </p>
       ) : null}
 
-      <ul className="space-y-2">
-        {items.map((item) => (
-          <li key={item.id} className="gn-mobile-card space-y-2 p-3" data-testid={`dossier-item-${item.id}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{item.title}</p>
-                {item.excerpt ? (
-                  <p className="mt-1 line-clamp-3 text-xs text-[var(--muted)]">{item.excerpt}</p>
-                ) : null}
-                {item.userNote && editingNoteId !== item.id ? (
-                  <p className="mt-1 text-xs italic">
-                    {t('mobile.a3.dossier.note')}: {item.userNote}
-                  </p>
-                ) : null}
-                {item.url ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpenReader(item.url!, item.title || item.entityId)}
-                    className="gn-mobile-touch mt-1 inline-block text-xs underline"
-                  >
-                    {t('mobile.a3.diff.viewSource')}
-                  </button>
-                ) : null}
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => void moveItem(item, -1)}
-                  aria-label={t('mobile.a3.dossier.moveUp')}
-                  className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
-                >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void moveItem(item, 1)}
-                  aria-label={t('mobile.a3.dossier.moveDown')}
-                  className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
-                >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingNoteId(item.id)
-                    setNoteDraft(item.userNote ?? '')
-                  }}
-                  aria-label={t('mobile.a3.dossier.editNote')}
-                  className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPendingItemDelete(item)}
-                  aria-label={t('mobile.a3.dossier.removeItem')}
-                  className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-            {editingNoteId === item.id ? (
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={noteDraft}
-                  onChange={(e) => setNoteDraft(e.target.value)}
-                  placeholder={t('mobile.a3.dossier.note')}
-                  className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs"
-                  data-testid="dossier-note-input"
-                />
-                <button
-                  type="button"
-                  onClick={() => void saveNote(item.id)}
-                  className="gn-mobile-touch rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)]"
-                  data-testid="dossier-note-save"
-                >
-                  {t('mobile.a3.dossier.saveNote')}
-                </button>
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      {renderDossierItems({ items, editingNoteId, t, onOpenReader, moveItem, setEditingNoteId, setNoteDraft, setPendingItemDelete, noteDraft, saveNote })}
 
       <div className="flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} onClick={() => void runSelfCheck()} className="gn-mobile-capsule gap-1.5">
@@ -443,5 +359,117 @@ export function MobileDossierView({
         onCancel={() => setPendingItemDelete(null)}
       />
     </div>
+  )
+}
+
+function renderDossierItems({
+  items,
+  editingNoteId,
+  t,
+  onOpenReader,
+  moveItem,
+  setEditingNoteId,
+  setNoteDraft,
+  setPendingItemDelete,
+  noteDraft,
+  saveNote,
+}: {
+  items: DossierItem[]
+  editingNoteId: string | null
+  t: MobileTranslateFn
+  onOpenReader: (url: string, title: string, topicId?: string | null) => void
+  moveItem: (item: DossierItem, delta: number) => Promise<void>
+  setEditingNoteId: React.Dispatch<React.SetStateAction<string | null>>
+  setNoteDraft: React.Dispatch<React.SetStateAction<string>>
+  setPendingItemDelete: React.Dispatch<React.SetStateAction<DossierItem | null>>
+  noteDraft: string
+  saveNote: (itemId: string) => Promise<void>
+}) {
+  return (
+    <ul className="space-y-2">
+      {items.map((item) => (
+        <li key={item.id} className="gn-mobile-card space-y-2 p-3" data-testid={`dossier-item-${item.id}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">{item.title}</p>
+              {item.excerpt ? (
+                <p className="mt-1 line-clamp-3 text-xs text-[var(--muted)]">{item.excerpt}</p>
+              ) : null}
+              {item.userNote && editingNoteId !== item.id ? (
+                <p className="mt-1 text-xs italic">
+                  {t('mobile.a3.dossier.note')}: {item.userNote}
+                </p>
+              ) : null}
+              {item.url ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenReader(item.url!, item.title || item.entityId)}
+                  className="gn-mobile-touch mt-1 inline-block text-xs underline"
+                >
+                  {t('mobile.a3.diff.viewSource')}
+                </button>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void moveItem(item, -1)}
+                aria-label={t('mobile.a3.dossier.moveUp')}
+                className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void moveItem(item, 1)}
+                aria-label={t('mobile.a3.dossier.moveDown')}
+                className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
+              >
+                <ArrowDown className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingNoteId(item.id)
+                  setNoteDraft(item.userNote ?? '')
+                }}
+                aria-label={t('mobile.a3.dossier.editNote')}
+                className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingItemDelete(item)}
+                aria-label={t('mobile.a3.dossier.removeItem')}
+                className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          {editingNoteId === item.id ? (
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                placeholder={t('mobile.a3.dossier.note')}
+                className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs"
+                data-testid="dossier-note-input"
+              />
+              <button
+                type="button"
+                onClick={() => void saveNote(item.id)}
+                className="gn-mobile-touch rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)]"
+                data-testid="dossier-note-save"
+              >
+                {t('mobile.a3.dossier.saveNote')}
+              </button>
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   )
 }

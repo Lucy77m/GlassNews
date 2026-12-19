@@ -79,6 +79,73 @@ export function MobileReaderToolsBar(props: MobileReaderToolsBarProps) {
     onUpdateSettings,
   } = props
 
+  const renderOfflineActions = () => (
+    article?.status === 'ready' ? (
+      <button
+        type="button"
+        onClick={onPinOffline}
+        className={cn(
+          'gn-mobile-touch inline-flex items-center gap-1 rounded-full border px-3 text-xs font-medium',
+          article.pinnedOffline
+            ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+            : 'border-[var(--rule-strong)] text-[var(--ink)]',
+        )}
+      >
+        <Pin className="h-3.5 w-3.5" />
+        <span>
+          {article.pinnedOffline
+            ? t('mobile.reader.pinnedOffline')
+            : t('mobile.reader.pinOffline')}
+        </span>
+      </button>
+    ) : null
+  )
+
+  const renderTranslationModes = () => (
+    translationsActive ? (
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--rule)] pt-2">
+        {(
+          [
+            { id: 'original', key: 'mobile.reader.showOriginal' },
+            { id: 'bilingual', key: 'mobile.reader.showBilingual' },
+            { id: 'translated', key: 'mobile.reader.showTranslatedOnly' },
+          ] as const
+        ).map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => onSetDisplayMode(m.id)}
+            className={cn(
+              'gn-mobile-touch rounded-full border px-3 text-xs',
+              displayMode === m.id
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                : 'border-[var(--rule)] text-[var(--muted)]',
+            )}
+          >
+            {t(m.key)}
+          </button>
+        ))}
+        <div className="ml-auto flex gap-1">
+          {TARGET_LANGS.map((lang) => (
+            <button
+              key={lang.id}
+              type="button"
+              onClick={() => onTranslate(lang.id)}
+              className={cn(
+                'gn-mobile-touch rounded border px-2 text-xs',
+                targetLang === lang.id
+                  ? 'border-[var(--ink)] font-semibold text-[var(--ink)]'
+                  : 'border-[var(--rule)] text-[var(--muted)]',
+              )}
+            >
+              {lang.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : null
+  )
+
   return (
     <>
       {aiSummary ? (
@@ -171,25 +238,7 @@ export function MobileReaderToolsBar(props: MobileReaderToolsBarProps) {
           <span>{isBookmarked ? t('mobile.reader.bookmarked') : t('mobile.reader.bookmark')}</span>
         </button>
 
-        {article?.status === 'ready' ? (
-          <button
-            type="button"
-            onClick={onPinOffline}
-            className={cn(
-              'gn-mobile-touch inline-flex items-center gap-1 rounded-full border px-3 text-xs font-medium',
-              article.pinnedOffline
-                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                : 'border-[var(--rule-strong)] text-[var(--ink)]',
-            )}
-          >
-            <Pin className="h-3.5 w-3.5" />
-            <span>
-              {article.pinnedOffline
-                ? t('mobile.reader.pinnedOffline')
-                : t('mobile.reader.pinOffline')}
-            </span>
-          </button>
-        ) : null}
+        {renderOfflineActions()}
 
         <button type="button" onClick={onShare} className={BTN}>
           <Share2 className="h-3.5 w-3.5" />
@@ -202,48 +251,7 @@ export function MobileReaderToolsBar(props: MobileReaderToolsBarProps) {
         </button>
       </div>
 
-      {translationsActive ? (
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--rule)] pt-2">
-          {(
-            [
-              { id: 'original', key: 'mobile.reader.showOriginal' },
-              { id: 'bilingual', key: 'mobile.reader.showBilingual' },
-              { id: 'translated', key: 'mobile.reader.showTranslatedOnly' },
-            ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => onSetDisplayMode(m.id)}
-              className={cn(
-                'gn-mobile-touch rounded-full border px-3 text-xs',
-                displayMode === m.id
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                  : 'border-[var(--rule)] text-[var(--muted)]',
-              )}
-            >
-              {t(m.key)}
-            </button>
-          ))}
-          <div className="ml-auto flex gap-1">
-            {TARGET_LANGS.map((lang) => (
-              <button
-                key={lang.id}
-                type="button"
-                onClick={() => onTranslate(lang.id)}
-                className={cn(
-                  'gn-mobile-touch rounded border px-2 text-xs',
-                  targetLang === lang.id
-                    ? 'border-[var(--ink)] font-semibold text-[var(--ink)]'
-                    : 'border-[var(--rule)] text-[var(--muted)]',
-                )}
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      {renderTranslationModes()}
     </>
   )
 }

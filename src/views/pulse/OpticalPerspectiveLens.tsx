@@ -74,7 +74,7 @@ export function OpticalPerspectiveLens({
   onToast?: (message: string) => void
 }) {
   const { t } = useI18n()
-  
+
   const hasForeignContent = collectClusterTranslatableUnits(cluster, settings.translation.targetLang).length > 0
   const hasBilingual = cluster.cnStances.length > 0 && cluster.enStances.length > 0
   const [mode, setMode] = useState<LensMode>(() =>
@@ -120,6 +120,130 @@ export function OpticalPerspectiveLens({
       return Date.parse(b.publishedAt) - Date.parse(a.publishedAt)
     })
 
+  const renderProvenance = () => (
+    (mode === 'facts' || mode === 'dual') && (
+      <div>
+        {provenancePacket && (
+          <ReprintSummaryBanner
+            packet={provenancePacket}
+            collapsed={collapseReprints}
+            onToggleCollapse={() => setCollapseReprints((v) => !v)}
+          />
+        )}
+        <div className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" aria-label={t('pulse.specialReport')}>
+        {sortedSources.map((source) => {
+          const saved = savedUrls?.has(source.url) ?? false
+          const excerpt = resolveDistinctSummary(source.title, source.excerpt)
+          const provEntry = provBySourceId.get(source.id)
+          return (
+            <div key={source.id} className="group relative">
+              <button type="button" data-report-source-id={source.id}
+                className="gn-feed-row pr-20" onClick={() => onReadSource(source)}>
+                <span className="gn-ui block font-semibold leading-[1.45]">
+                  <BilingualText inline text={source.title} settings={settings} unitId={'title:' + source.id} fieldKind="title" />
+                </span>
+                {excerpt && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">
+                  <BilingualText inline text={excerpt} settings={settings} unitId={'excerpt:' + source.id} fieldKind="excerpt" />
+                </span>}
+                <span className="gn-meta mt-1 flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
+                  <PlatformBadge platform={source.platform} label={source.sourceLabel} size="sm" />
+                  <ProvenanceBadge kind={provEntry?.provenanceKind} />
+                  {formatRelativeTimeZh(source.publishedAt)}
+                </span>
+              </button>
+              <div className="absolute top-2 right-1 flex">
+                {onToggleSaveSource && (
+                  <button type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + source.title}
+                    onClick={() => onToggleSaveSource(source)}
+                    className={cn('gn-icon-btn gn-row-action size-7', saved && 'opacity-100 text-[var(--accent)]')}>
+                    {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                  </button>
+                )}
+                {/^(http|https):/i.test(source.url) && (
+                  <button type="button" aria-label={t('pulse.openInBrowser') + source.title}
+                    onClick={() => void openExternalUrl(source.url)} className="gn-icon-btn gn-row-action size-7">
+                    <ExternalLink size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )
+        })}
+        </div>
+      </div>
+    )
+  )
+
+  const renderCoverageMetrics = () => (
+    mode === 'dual' && hasBilingual && (
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-0 md:divide-x md:divide-[var(--rule)]">
+        <div className="md:pr-6">
+          <div className="gn-caption flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)]">
+              <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" />{t('pulse.chineseCommunity')}{' '}{formatShare(metrics.cnSharePct)}
+            </span>
+            <span className="text-[var(--ink-muted)] tabular-nums">{t('pulse.mood')}{' '}{formatSentiment(metrics.cnAvgSentiment)}（{metrics.cnSentimentLabel}）
+            </span>
+          </div>
+          <p className="gn-prose mt-2 text-[var(--ink-muted)]">
+            {metrics.leadCnQuote?.stanceSummary ?? t('pulse.thereIsCurrentlyNoTraceable')}
+          </p>
+          {metrics.leadCnQuote && <blockquote className="gn-prose mt-3 border-l-2 border-[var(--accent-border)] pl-3.5 py-0.5 text-[var(--ink)]">
+            “{metrics.leadCnQuote.text}”
+            <div className="gn-meta mt-2 flex items-center gap-2 text-[var(--ink-subtle)]">
+              <PlatformBadge platform={metrics.leadCnQuote.platform} label={cluster.sources.find(s => s.id === metrics.leadCnQuote?.sourceId)?.sourceLabel} size="sm" />
+              <button
+                type="button"
+                onClick={() => void openExternalUrl(metrics.leadCnQuote!.url)}
+                className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
+              >
+                <span>{formatCitationLabel(metrics.leadCnQuote.sourceId, cluster.sources)}</span>
+                <ExternalLink size={12} />
+              </button>
+            </div>
+          </blockquote>}
+        </div>
+
+        <div className="md:pl-6">
+          <div className="gn-caption flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+              <span aria-hidden className="size-2 rounded-full bg-[var(--ink-subtle)]" />{t('pulse.englishCommunity')}{' '}{formatShare(metrics.enSharePct)}
+            </span>
+            <span className="text-[var(--ink-muted)] tabular-nums">{t('pulse.mood')}{' '}{formatSentiment(metrics.enAvgSentiment)}（{metrics.enSentimentLabel}）
+            </span>
+          </div>
+          <p className="gn-prose mt-2 text-[var(--ink-muted)]">
+            {metrics.leadEnQuote?.stanceSummary ?? t('pulse.thereIsCurrentlyNoTraceable2')}
+          </p>
+          {metrics.leadEnQuote && <blockquote className="mt-3 border-l-2 border-[var(--rule-strong)] pl-3.5 py-0.5 text-[var(--ink)]">
+            <BilingualText
+              text={metrics.leadEnQuote.text}
+              unitId={`quote:${cluster.id}:${metrics.leadEnQuote.platform}:${metrics.leadEnQuote.sourceId}`}
+              fieldKind="quote"
+              contextHeadline={cluster.headline}
+              settings={settings}
+              variant="quote"
+              quoteWrap
+              onOpenSettings={onOpenTranslationSettings}
+              onToast={onToast}
+            />
+            <div className="font-sans-ui gn-meta not-italic mt-2 flex items-center gap-2 text-[var(--ink-subtle)]">
+              <PlatformBadge platform={metrics.leadEnQuote.platform} label={cluster.sources.find(s => s.id === metrics.leadEnQuote?.sourceId)?.sourceLabel} size="sm" />
+              <button
+                type="button"
+                onClick={() => void openExternalUrl(metrics.leadEnQuote!.url)}
+                className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
+              >
+                <span>{formatCitationLabel(metrics.leadEnQuote.sourceId, cluster.sources)}</span>
+                <ExternalLink size={12} />
+              </button>
+            </div>
+          </blockquote>}
+        </div>
+      </div>
+    )
+  )
+
   return (
     <section aria-label={hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')} className="pt-6">
       <h2 className="sr-only">{hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')}</h2>
@@ -142,73 +266,7 @@ export function OpticalPerspectiveLens({
       </div>
 
       <div className="mt-3">
-        {mode === 'dual' && hasBilingual && (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-0 md:divide-x md:divide-[var(--rule)]">
-            <div className="md:pr-6">
-              <div className="gn-caption flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)]">
-                  <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" />{t('pulse.chineseCommunity')}{' '}{formatShare(metrics.cnSharePct)}
-                </span>
-                <span className="text-[var(--ink-muted)] tabular-nums">{t('pulse.mood')}{' '}{formatSentiment(metrics.cnAvgSentiment)}（{metrics.cnSentimentLabel}）
-                </span>
-              </div>
-              <p className="gn-prose mt-2 text-[var(--ink-muted)]">
-                {metrics.leadCnQuote?.stanceSummary ?? t('pulse.thereIsCurrentlyNoTraceable')}
-              </p>
-              {metrics.leadCnQuote && <blockquote className="gn-prose mt-3 border-l-2 border-[var(--accent-border)] pl-3.5 py-0.5 text-[var(--ink)]">
-                “{metrics.leadCnQuote.text}”
-                <div className="gn-meta mt-2 flex items-center gap-2 text-[var(--ink-subtle)]">
-                  <PlatformBadge platform={metrics.leadCnQuote.platform} label={cluster.sources.find(s => s.id === metrics.leadCnQuote?.sourceId)?.sourceLabel} size="sm" />
-                  <button
-                    type="button"
-                    onClick={() => void openExternalUrl(metrics.leadCnQuote!.url)}
-                    className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
-                  >
-                    <span>{formatCitationLabel(metrics.leadCnQuote.sourceId, cluster.sources)}</span>
-                    <ExternalLink size={12} />
-                  </button>
-                </div>
-              </blockquote>}
-            </div>
-
-            <div className="md:pl-6">
-              <div className="gn-caption flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-                  <span aria-hidden className="size-2 rounded-full bg-[var(--ink-subtle)]" />{t('pulse.englishCommunity')}{' '}{formatShare(metrics.enSharePct)}
-                </span>
-                <span className="text-[var(--ink-muted)] tabular-nums">{t('pulse.mood')}{' '}{formatSentiment(metrics.enAvgSentiment)}（{metrics.enSentimentLabel}）
-                </span>
-              </div>
-              <p className="gn-prose mt-2 text-[var(--ink-muted)]">
-                {metrics.leadEnQuote?.stanceSummary ?? t('pulse.thereIsCurrentlyNoTraceable2')}
-              </p>
-              {metrics.leadEnQuote && <blockquote className="mt-3 border-l-2 border-[var(--rule-strong)] pl-3.5 py-0.5 text-[var(--ink)]">
-                <BilingualText
-                  text={metrics.leadEnQuote.text}
-                  unitId={`quote:${cluster.id}:${metrics.leadEnQuote.platform}:${metrics.leadEnQuote.sourceId}`}
-                  fieldKind="quote"
-                  contextHeadline={cluster.headline}
-                  settings={settings}
-                  variant="quote"
-                  quoteWrap
-                  onOpenSettings={onOpenTranslationSettings}
-                  onToast={onToast}
-                />
-                <div className="font-sans-ui gn-meta not-italic mt-2 flex items-center gap-2 text-[var(--ink-subtle)]">
-                  <PlatformBadge platform={metrics.leadEnQuote.platform} label={cluster.sources.find(s => s.id === metrics.leadEnQuote?.sourceId)?.sourceLabel} size="sm" />
-                  <button
-                    type="button"
-                    onClick={() => void openExternalUrl(metrics.leadEnQuote!.url)}
-                    className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
-                  >
-                    <span>{formatCitationLabel(metrics.leadEnQuote.sourceId, cluster.sources)}</span>
-                    <ExternalLink size={12} />
-                  </button>
-                </div>
-              </blockquote>}
-            </div>
-          </div>
-        )}
+        {renderCoverageMetrics()}
 
         {mode === 'cn' && (
           <StanceList
@@ -235,57 +293,7 @@ export function OpticalPerspectiveLens({
           />
         )}
 
-        {(mode === 'facts' || mode === 'dual') && (
-          <div>
-            {provenancePacket && (
-              <ReprintSummaryBanner
-                packet={provenancePacket}
-                collapsed={collapseReprints}
-                onToggleCollapse={() => setCollapseReprints((v) => !v)}
-              />
-            )}
-            <div className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" aria-label={t('pulse.specialReport')}>
-            {sortedSources.map((source) => {
-              const saved = savedUrls?.has(source.url) ?? false
-              const excerpt = resolveDistinctSummary(source.title, source.excerpt)
-              const provEntry = provBySourceId.get(source.id)
-              return (
-                <div key={source.id} className="group relative">
-                  <button type="button" data-report-source-id={source.id}
-                    className="gn-feed-row pr-20" onClick={() => onReadSource(source)}>
-                    <span className="gn-ui block font-semibold leading-[1.45]">
-                      <BilingualText inline text={source.title} settings={settings} unitId={'title:' + source.id} fieldKind="title" />
-                    </span>
-                    {excerpt && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">
-                      <BilingualText inline text={excerpt} settings={settings} unitId={'excerpt:' + source.id} fieldKind="excerpt" />
-                    </span>}
-                    <span className="gn-meta mt-1 flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
-                      <PlatformBadge platform={source.platform} label={source.sourceLabel} size="sm" />
-                      <ProvenanceBadge kind={provEntry?.provenanceKind} />
-                      {formatRelativeTimeZh(source.publishedAt)}
-                    </span>
-                  </button>
-                  <div className="absolute top-2 right-1 flex">
-                    {onToggleSaveSource && (
-                      <button type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + source.title}
-                        onClick={() => onToggleSaveSource(source)}
-                        className={cn('gn-icon-btn gn-row-action size-7', saved && 'opacity-100 text-[var(--accent)]')}>
-                        {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-                      </button>
-                    )}
-                    {/^(http|https):/i.test(source.url) && (
-                      <button type="button" aria-label={t('pulse.openInBrowser') + source.title}
-                        onClick={() => void openExternalUrl(source.url)} className="gn-icon-btn gn-row-action size-7">
-                        <ExternalLink size={14} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-            </div>
-          </div>
-        )}
+        {renderProvenance()}
       </div>
     </section>
   )
@@ -311,7 +319,7 @@ function StanceList({
   onToast?: (message: string) => void
 }) {
   const { t } = useI18n()
-  
+
   return (
     <div className="space-y-3">
       <div className="gn-meta font-medium text-[var(--ink-subtle)]">{regionLabel}</div>

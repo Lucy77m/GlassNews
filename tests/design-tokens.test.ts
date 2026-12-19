@@ -1,3 +1,4 @@
+import { readGlobalStyles } from './global-styles'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -73,7 +74,7 @@ describe('Design token consolidation & WCAG contrast invariants', () => {
     for (const file of files) {
       if (file === PALETTE_FILE) continue
       let content = readFileSync(file, 'utf8')
-      if (file === GLOBALS_CSS) {
+      if (file === GLOBALS_CSS || file === join(SRC_DIR, 'styles', 'global', 'themes.css')) {
         content = stripThemeBlocks(content)
       }
       const noComments = content
@@ -89,7 +90,7 @@ describe('Design token consolidation & WCAG contrast invariants', () => {
   })
 
   it('keeps all 5 Paper & Ink themes synchronized across CSS, palette.ts, and Electron, and passes WCAG AA contrast', () => {
-    const css = readFileSync(GLOBALS_CSS, 'utf8')
+    const css = readGlobalStyles()
     const rootTokens = parseCssVarBlock(css, /:root\s*\{([\s\S]*?)\}/)
     const electronSource = readFileSync(ELECTRON_SETTINGS_SERVICE, 'utf8')
 
@@ -194,7 +195,7 @@ describe('Design token consolidation & WCAG contrast invariants', () => {
   })
 
   it('preserves @custom-variant dark and layered Tailwind v4 isolation', () => {
-    const css = readFileSync(GLOBALS_CSS, 'utf8')
+    const css = readGlobalStyles()
     expect(css).toContain('@custom-variant dark')
     expect(css).toContain('@layer base {')
     expect(css).toContain('@layer gn-components {')

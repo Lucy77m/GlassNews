@@ -259,88 +259,140 @@ export function ExportPreviewModal({
                 </div>
               )
             ) : (
-              <div className="overflow-hidden rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/90">
-                <div className="gn-caption flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-2.5 text-[var(--ink-muted)]">
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <FileText size={14} />
-                    <span>{mdFilename}</span>
-                  </span>
-                  <div className="flex items-center gap-3">
-                    {settings && includeSourceFooter && (
-                      <label className="gn-meta inline-flex cursor-pointer items-center gap-1.5 text-[var(--ink-muted)]">
-                        <input
-                          type="checkbox"
-                          checked={includeTranslations}
-                          onChange={(e) => setIncludeTranslations(e.target.checked)}
-                          className="accent-[var(--accent)]"
-                        />
-                        <span>{t('modals.comesWithSourceTranslation')}</span>
-                      </label>
-                    )}
-                    {swarmDigest && (
-                      <label className="gn-meta inline-flex cursor-pointer items-center gap-1.5 text-[var(--ink-muted)]">
-                        <input
-                          type="checkbox"
-                          aria-label={t('modals.comesWithASummaryOf')}
-                          checked={includeSwarm}
-                          onChange={(e) => setIncludeSwarm(e.target.checked)}
-                          className="accent-[var(--accent)]"
-                        />
-                        <span>{t('modals.comesWithASummaryOf')}</span>
-                      </label>
-                    )}
-                    <EditorialButton
-                      variant="secondary"
-                      size="sm"
-                      icon={<Copy size={12} />}
-                      onClick={() => void copyMarkdown()}
-                      className="text-[var(--accent)]"
-                    >{t('modals.copyFullText')}</EditorialButton>
-                  </div>
-                </div>
-                <pre className="gn-caption max-h-[420px] overflow-auto p-4 font-mono leading-[1.6] text-[var(--ink)] whitespace-pre-wrap">
-                  {markdown}
-                </pre>
-              </div>
+              renderExportOptions({ mdFilename, settings, includeSourceFooter, includeTranslations, setIncludeTranslations, t, swarmDigest, includeSwarm, setIncludeSwarm, copyMarkdown, markdown })
             )}
           </div>
           <ScrollToTopButton scrollRef={bodyScrollRef} resetKey={tab} />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] px-6 py-4">
-            <span className="gn-meta text-[var(--ink-muted)]">{t('modals.generateAndExportLocallyWithout')}</span>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <EditorialButton
-                variant="secondary"
-                size="md"
-                icon={<FolderOutput size={14} />}
-                disabled={exportingVault}
-                onClick={() => void writeToVault()}
-              >
-                {exportingVault ? t('modals.writing') : t('modals.writeToLocalNoteLibrary')}
-              </EditorialButton>
-
-              <EditorialButton
-                variant="secondary"
-                size="md"
-                icon={<FileText size={14} />}
-                onClick={() => void downloadMarkdown()}
-              >{t('modals.saveDocumentMd')}</EditorialButton>
-
-              <GlassButton
-                size="sm"
-                material="tinted"
-                pull={false}
-                icon={<Download size={14} />}
-                iconPosition="start"
-                onClick={downloadPng}
-                disabled={renderingPoster || !posterDataUrl}
-                className="bg-[var(--accent)] text-[var(--surface)]"
-              >{t('modals.saveImagePng')}</GlassButton>
-            </div>
-          </div>
+          {renderExportActions({ t, exportingVault, writeToVault, downloadMarkdown, downloadPng, renderingPoster, posterDataUrl })}
         </GlassCard>
       </div>
     </dialog>
+  )
+}
+
+function renderExportActions({
+  t,
+  exportingVault,
+  writeToVault,
+  downloadMarkdown,
+  downloadPng,
+  renderingPoster,
+  posterDataUrl,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  exportingVault: boolean
+  writeToVault: () => Promise<void>
+  downloadMarkdown: () => Promise<void>
+  downloadPng: () => void
+  renderingPoster: boolean
+  posterDataUrl: string | null
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] px-6 py-4">
+      <span className="gn-meta text-[var(--ink-muted)]">{t('modals.generateAndExportLocallyWithout')}</span>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <EditorialButton
+          variant="secondary"
+          size="md"
+          icon={<FolderOutput size={14} />}
+          disabled={exportingVault}
+          onClick={() => void writeToVault()}
+        >
+          {exportingVault ? t('modals.writing') : t('modals.writeToLocalNoteLibrary')}
+        </EditorialButton>
+
+        <EditorialButton
+          variant="secondary"
+          size="md"
+          icon={<FileText size={14} />}
+          onClick={() => void downloadMarkdown()}
+        >{t('modals.saveDocumentMd')}</EditorialButton>
+
+        <GlassButton
+          size="sm"
+          material="tinted"
+          pull={false}
+          icon={<Download size={14} />}
+          iconPosition="start"
+          onClick={downloadPng}
+          disabled={renderingPoster || !posterDataUrl}
+          className="bg-[var(--accent)] text-[var(--surface)]"
+        >{t('modals.saveImagePng')}</GlassButton>
+      </div>
+    </div>
+  )
+}
+
+function renderExportOptions({
+  mdFilename,
+  settings,
+  includeSourceFooter,
+  includeTranslations,
+  setIncludeTranslations,
+  t,
+  swarmDigest,
+  includeSwarm,
+  setIncludeSwarm,
+  copyMarkdown,
+  markdown,
+}: {
+  mdFilename: string
+  settings: SettingsV1 | undefined
+  includeSourceFooter: boolean
+  includeTranslations: boolean
+  setIncludeTranslations: React.Dispatch<React.SetStateAction<boolean>>
+  t: ReturnType<typeof useI18n>['t']
+  swarmDigest: SwarmExportDigest | null
+  includeSwarm: boolean
+  setIncludeSwarm: React.Dispatch<React.SetStateAction<boolean>>
+  copyMarkdown: () => Promise<void>
+  markdown: string
+}) {
+  return (
+    <div className="overflow-hidden rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/90">
+      <div className="gn-caption flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-2.5 text-[var(--ink-muted)]">
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <FileText size={14} />
+          <span>{mdFilename}</span>
+        </span>
+        <div className="flex items-center gap-3">
+          {settings && includeSourceFooter && (
+            <label className="gn-meta inline-flex cursor-pointer items-center gap-1.5 text-[var(--ink-muted)]">
+              <input
+                type="checkbox"
+                checked={includeTranslations}
+                onChange={(e) => setIncludeTranslations(e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              <span>{t('modals.comesWithSourceTranslation')}</span>
+            </label>
+          )}
+          {swarmDigest && (
+            <label className="gn-meta inline-flex cursor-pointer items-center gap-1.5 text-[var(--ink-muted)]">
+              <input
+                type="checkbox"
+                aria-label={t('modals.comesWithASummaryOf')}
+                checked={includeSwarm}
+                onChange={(e) => setIncludeSwarm(e.target.checked)}
+                className="accent-[var(--accent)]"
+              />
+              <span>{t('modals.comesWithASummaryOf')}</span>
+            </label>
+          )}
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            icon={<Copy size={12} />}
+            onClick={() => void copyMarkdown()}
+            className="text-[var(--accent)]"
+          >{t('modals.copyFullText')}</EditorialButton>
+        </div>
+      </div>
+      <pre className="gn-caption max-h-[420px] overflow-auto p-4 font-mono leading-[1.6] text-[var(--ink)] whitespace-pre-wrap">
+        {markdown}
+      </pre>
+    </div>
   )
 }

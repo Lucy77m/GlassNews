@@ -170,68 +170,100 @@ export function MobileTopicDetailView({
     />
   )
 
-  return (
-    <section className="space-y-4" aria-label={t('mobile.topic.detailTitle')}>
-      <article className="gn-mobile-card space-y-3 p-4">
-        <h2 className="gn-mobile-masthead-title text-xl font-semibold leading-snug">
-          <SpotlightText text={topic.headline} keywords={settings.spotlightKeywords} />
-        </h2>
-        {topic.neutral_summary ? (
-          <p className="text-sm leading-relaxed text-[var(--muted)]">{topic.neutral_summary}</p>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+  const renderSourceGroups = () => (
+    <div className="space-y-2.5">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+        {t('mobile.topic.allSources', { count: linkedSources.length })}
+      </h3>
+      {primarySources.map(renderSourceCard)}
+
+      {reprintSources.length > 0 ? (
+        <div className="space-y-2 pt-1">
           <button
             type="button"
-            onClick={() => onToggleTracking(topic)}
+            onClick={() => setShowReprints((prev) => !prev)}
+            className="gn-mobile-touch flex w-full items-center justify-between rounded-xl border border-[var(--rule-strong)] bg-[var(--sheet)] px-3.5 text-xs font-medium text-[var(--ink)]"
+            data-testid="topic-reprints-toggle"
+          >
+            <span>
+              {showReprints
+                ? t('mobile.a2.provenance.collapseHide')
+                : t('mobile.a2.provenance.collapsedToggle', { count: reprintSources.length })}
+            </span>
+            {showReprints ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          {showReprints ? reprintSources.map(renderSourceCard) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+
+  const renderTopicHeader = () => (
+    <article className="gn-mobile-card space-y-3 p-4">
+      <h2 className="gn-mobile-masthead-title text-xl font-semibold leading-snug">
+        <SpotlightText text={topic.headline} keywords={settings.spotlightKeywords} />
+      </h2>
+      {topic.neutral_summary ? (
+        <p className="text-sm leading-relaxed text-[var(--muted)]">{topic.neutral_summary}</p>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <button
+          type="button"
+          onClick={() => onToggleTracking(topic)}
+          className={cn(
+            'gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border px-4 text-xs font-medium',
+            tracking
+              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+              : 'border-[var(--rule-strong)] bg-[var(--sheet)] text-[var(--ink)]',
+          )}
+        >
+          <Radio className="h-3.5 w-3.5" />
+          <span>{tracking ? t('mobile.topic.tracking') : t('mobile.topic.track')}</span>
+        </button>
+
+        {tracking ? (
+          <button
+            type="button"
+            onClick={() => onTogglePin(topic.id)}
             className={cn(
               'gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border px-4 text-xs font-medium',
-              tracking
+              tracking.pinned === 1
                 ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
                 : 'border-[var(--rule-strong)] bg-[var(--sheet)] text-[var(--ink)]',
             )}
           >
-            <Radio className="h-3.5 w-3.5" />
-            <span>{tracking ? t('mobile.topic.tracking') : t('mobile.topic.track')}</span>
+            <Pin className="h-3.5 w-3.5" />
+            <span>{tracking.pinned === 1 ? t('mobile.topic.unpin') : t('mobile.topic.pin')}</span>
           </button>
+        ) : null}
 
-          {tracking ? (
-            <button
-              type="button"
-              onClick={() => onTogglePin(topic.id)}
-              className={cn(
-                'gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border px-4 text-xs font-medium',
-                tracking.pinned === 1
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                  : 'border-[var(--rule-strong)] bg-[var(--sheet)] text-[var(--ink)]',
-              )}
-            >
-              <Pin className="h-3.5 w-3.5" />
-              <span>{tracking.pinned === 1 ? t('mobile.topic.unpin') : t('mobile.topic.pin')}</span>
-            </button>
-          ) : null}
+        <button
+          type="button"
+          onClick={() => setDossierSheetOpen(true)}
+          className="gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-4 text-xs font-medium text-[var(--ink)]"
+          data-testid="topic-add-to-dossier"
+        >
+          <FolderPlus className="h-3.5 w-3.5" />
+          <span>{t('mobile.a3.dossier.add')}</span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setDossierSheetOpen(true)}
-            className="gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-4 text-xs font-medium text-[var(--ink)]"
-            data-testid="topic-add-to-dossier"
-          >
-            <FolderPlus className="h-3.5 w-3.5" />
-            <span>{t('mobile.a3.dossier.add')}</span>
-          </button>
+        <button
+          type="button"
+          disabled={debateBusy}
+          onClick={() => void handleRunDebate()}
+          className="gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-4 text-xs font-medium text-[var(--ink)] disabled:opacity-60"
+          data-testid="topic-debate-card"
+        >
+          <Scale className="h-3.5 w-3.5" />
+          <span>{debateBusy ? t('mobile.a3.debate.running') : t('mobile.a3.debate.run')}</span>
+        </button>
+      </div>
+    </article>
+  )
 
-          <button
-            type="button"
-            disabled={debateBusy}
-            onClick={() => void handleRunDebate()}
-            className="gn-mobile-touch inline-flex items-center gap-1.5 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-4 text-xs font-medium text-[var(--ink)] disabled:opacity-60"
-            data-testid="topic-debate-card"
-          >
-            <Scale className="h-3.5 w-3.5" />
-            <span>{debateBusy ? t('mobile.a3.debate.running') : t('mobile.a3.debate.run')}</span>
-          </button>
-        </div>
-      </article>
+  return (
+    <section className="space-y-4" aria-label={t('mobile.topic.detailTitle')}>
+      {renderTopicHeader()}
 
       <MobileTopicInsights
         debateCard={debateCard}
@@ -242,31 +274,7 @@ export function MobileTopicDetailView({
         onOpenReader={onOpenReader}
       />
 
-      <div className="space-y-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-          {t('mobile.topic.allSources', { count: linkedSources.length })}
-        </h3>
-        {primarySources.map(renderSourceCard)}
-
-        {reprintSources.length > 0 ? (
-          <div className="space-y-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setShowReprints((prev) => !prev)}
-              className="gn-mobile-touch flex w-full items-center justify-between rounded-xl border border-[var(--rule-strong)] bg-[var(--sheet)] px-3.5 text-xs font-medium text-[var(--ink)]"
-              data-testid="topic-reprints-toggle"
-            >
-              <span>
-                {showReprints
-                  ? t('mobile.a2.provenance.collapseHide')
-                  : t('mobile.a2.provenance.collapsedToggle', { count: reprintSources.length })}
-              </span>
-              {showReprints ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </button>
-            {showReprints ? reprintSources.map(renderSourceCard) : null}
-          </div>
-        ) : null}
-      </div>
+      {renderSourceGroups()}
 
       <MobileCommentsPanel
         key={`topic:${topic.id}`}

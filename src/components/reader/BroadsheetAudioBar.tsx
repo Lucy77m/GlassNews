@@ -121,7 +121,7 @@ export function BroadsheetAudioBar() {
     )
   }
 
-  return (
+  const renderPlaybackControls = () => (
     <div
       role="region"
       aria-label={t('r20.audio.barLabel')}
@@ -201,5 +201,9 @@ export function BroadsheetAudioBar() {
         </p>
       )}
     </div>
+  )
+
+  return (
+    renderPlaybackControls()
   )
 }

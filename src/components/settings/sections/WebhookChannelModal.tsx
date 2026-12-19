@@ -111,6 +111,67 @@ export function WebhookChannelModal({
     }
   }
 
+  const renderQuietHours = () => (
+    <div className="grid grid-cols-2 gap-3">
+      <label className="block">
+        <span className="gn-meta text-[var(--ink-muted)]">{t('settings.silentPeriod')}</span>
+        <select value={quietMode} onChange={(event) => setQuietMode(event.target.value as 'global' | 'custom' | 'off')}
+          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
+          <option value="global">{t('settings.followTheGlobalSituationAnd')}</option>
+          <option value="custom">{t('settings.customTimePeriod')}</option>
+          <option value="off">{t('settings.notSilent')}</option>
+        </select>
+      </label>
+      {quietMode === 'custom' && (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block">
+            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.start')}</span>
+            <input value={quietStart} onChange={(event) => setQuietStart(event.target.value)} placeholder="22:00"
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
+          </label>
+          <label className="block">
+            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.finish')}</span>
+            <input value={quietEnd} onChange={(event) => setQuietEnd(event.target.value)} placeholder="08:00"
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
+          </label>
+        </div>
+      )}
+    </div>
+  )
+
+  const renderNtfyOptions = () => (
+    type === 'ntfy' && (
+      <label className="block">
+        <span className="gn-meta text-[var(--ink-muted)]">{t('settings.ntfyPriority15')}</span>
+        <select value={ntfyPriority} onChange={(event) => setNtfyPriority(Number(event.target.value) as 1 | 2 | 3 | 4 | 5)}
+          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
+          {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </label>
+    )
+  )
+
+  const renderBarkOptions = () => (
+    type === 'bark' && (
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block">
+          <span className="gn-meta text-[var(--ink-muted)]">{t('settings.barkGrouping')}</span>
+          <input value={barkGroup} onChange={(event) => setBarkGroup(event.target.value)}
+            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+        </label>
+        <label className="block">
+          <span className="gn-meta text-[var(--ink-muted)]">{t('settings.notificationLevel')}</span>
+          <select value={barkLevel} onChange={(event) => setBarkLevel(event.target.value as 'active' | 'timeSensitive' | 'passive')}
+            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
+            <option value="active">active</option>
+            <option value="timeSensitive">timeSensitive</option>
+            <option value="passive">passive</option>
+          </select>
+        </label>
+      </div>
+    )
+  )
+
   return (
     <dialog open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-black/35 p-4" aria-modal="true" aria-label={t('settings.pushChannelConfiguration')}>
       <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
@@ -171,33 +232,8 @@ export function WebhookChannelModal({
                 className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
             </label>
           )}
-          {type === 'bark' && (
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="gn-meta text-[var(--ink-muted)]">{t('settings.barkGrouping')}</span>
-                <input value={barkGroup} onChange={(event) => setBarkGroup(event.target.value)}
-                  className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
-              </label>
-              <label className="block">
-                <span className="gn-meta text-[var(--ink-muted)]">{t('settings.notificationLevel')}</span>
-                <select value={barkLevel} onChange={(event) => setBarkLevel(event.target.value as 'active' | 'timeSensitive' | 'passive')}
-                  className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
-                  <option value="active">active</option>
-                  <option value="timeSensitive">timeSensitive</option>
-                  <option value="passive">passive</option>
-                </select>
-              </label>
-            </div>
-          )}
-          {type === 'ntfy' && (
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.ntfyPriority15')}</span>
-              <select value={ntfyPriority} onChange={(event) => setNtfyPriority(Number(event.target.value) as 1 | 2 | 3 | 4 | 5)}
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
-                {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            </label>
-          )}
+          {renderBarkOptions()}
+          {renderNtfyOptions()}
 
           <fieldset className="rounded-[var(--r-md)] border border-[var(--rule)] p-3">
             <legend className="gn-meta px-1 text-[var(--ink-muted)]">{t('settings.triggerEvent')}</legend>
@@ -217,31 +253,7 @@ export function WebhookChannelModal({
             </div>
           </fieldset>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.silentPeriod')}</span>
-              <select value={quietMode} onChange={(event) => setQuietMode(event.target.value as 'global' | 'custom' | 'off')}
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
-                <option value="global">{t('settings.followTheGlobalSituationAnd')}</option>
-                <option value="custom">{t('settings.customTimePeriod')}</option>
-                <option value="off">{t('settings.notSilent')}</option>
-              </select>
-            </label>
-            {quietMode === 'custom' && (
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block">
-                  <span className="gn-meta text-[var(--ink-muted)]">{t('settings.start')}</span>
-                  <input value={quietStart} onChange={(event) => setQuietStart(event.target.value)} placeholder="22:00"
-                    className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
-                </label>
-                <label className="block">
-                  <span className="gn-meta text-[var(--ink-muted)]">{t('settings.finish')}</span>
-                  <input value={quietEnd} onChange={(event) => setQuietEnd(event.target.value)} placeholder="08:00"
-                    className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
-                </label>
-              </div>
-            )}
-          </div>
+          {renderQuietHours()}
 
           <div className="flex flex-wrap items-center gap-4">
             <label className="gn-caption flex items-center gap-2">

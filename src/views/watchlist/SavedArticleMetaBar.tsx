@@ -17,7 +17,7 @@ export function SavedArticleMetaBar({
   onToast?: (message: string) => void
 }) {
   const { t } = useI18n()
-  
+
   const [addingTag, setAddingTag] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
   const [noteOpen, setNoteOpen] = useState(Boolean(item.note))
@@ -53,103 +53,128 @@ export function SavedArticleMetaBar({
     onToast?.(noteDraft.trim() ? t('watchlist.savedFavoriteNotes') : t('watchlist.collectionNotesCleared'))
   }
 
+  const renderNoteEditor = () => (
+    noteOpen && onUpdateMeta && (
+      <div className="mt-2 flex items-start gap-2">
+        <textarea
+          rows={2}
+          value={noteDraft}
+          onChange={(e) => setNoteDraft(e.target.value)}
+          placeholder={t('watchlist.recordTheReasonsForBookmarking')}
+          aria-label={t('watchlist.collectArticleNotes')}
+          className="gn-watchlist-note-textarea flex-1"
+        />
+        <EditorialButton
+          variant="secondary"
+          size="sm"
+          disabled={noteDraft.trim() === (item.note ?? '').trim()}
+          onClick={saveNote}
+        >{t('watchlist.saveNotes')}</EditorialButton>
+      </div>
+    )
+  )
+
+  const renderArticleTags = () => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {item.offlineStatus === 'ready' && (
+        <span className="gn-offline-badge gn-offline-badge-ready" title={t('watchlist.whenOfflineYouCanOnly')}>
+          <CloudCheck size={12} aria-hidden="true" />
+          <span>{t('watchlist.localSnapshot')}</span>
+        </span>
+      )}
+      {item.offlineStatus === 'saving' && (
+        <span className="gn-offline-badge gn-offline-badge-saving">
+          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+          <span>{t('watchlist.cachingOffline')}</span>
+        </span>
+      )}
+      {item.offlineStatus === 'failed' && (
+        <button
+          type="button"
+          onClick={() => onRetryOffline?.(item)}
+          className="gn-offline-badge gn-offline-badge-failed cursor-pointer"
+          title={t('watchlist.clickRetryOfflineSnapshot')}
+        >
+          <CloudOff size={12} aria-hidden="true" />
+          <span>{t('watchlist.failedOfflineTryAgain')}</span>
+        </button>
+      )}
+      {(!item.offlineStatus || item.offlineStatus === 'none') && onRetryOffline && (
+        <button
+          type="button"
+          onClick={() => onRetryOffline(item)}
+          className="gn-offline-badge gn-offline-badge-idle cursor-pointer"
+          title={t('watchlist.generateOfflineSnapshotImmediately')}
+        >
+          <RotateCw size={12} aria-hidden="true" />
+          <span>{t('watchlist.cacheOffline')}</span>
+        </button>
+      )}
+
+      <span className="gn-meta text-[var(--ink-subtle)]" aria-hidden="true">
+        |
+      </span>
+
+      {tags.map((tag) => (
+        <span key={tag} className="gn-saved-tag-chip">
+          <Tag size={11} aria-hidden="true" />
+          <span>{tag}</span>
+          {onUpdateMeta && (
+            <button
+              type="button"
+              aria-label={t('watchlist.removeTag', { tag })}
+              onClick={() => removeTag(tag)}
+              className="gn-saved-tag-remove"
+            >
+              <X size={11} />
+            </button>
+          )}
+        </span>
+      ))}
+
+      {onUpdateMeta &&
+        (addingTag ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              commitTag()
+            }}
+            className="inline-flex items-center gap-1"
+          >
+            <input
+              type="text"
+              autoFocus
+              value={tagDraft}
+              onChange={(e) => setTagDraft(e.target.value)}
+              onBlur={commitTag}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setAddingTag(false)
+                  setTagDraft('')
+                }
+              }}
+              placeholder={t('watchlist.enterTheLabelAndPress')}
+              aria-label={t('watchlist.addFavoriteTag')}
+              className="gn-saved-tag-input"
+            />
+          </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAddingTag(true)}
+            className="gn-filter-pill"
+          >
+            <Plus size={12} aria-hidden="true" />
+            <span>{t('watchlist.label')}</span>
+          </button>
+        ))}
+    </div>
+  )
+
   return (
     <div className="gn-saved-meta-bar">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {item.offlineStatus === 'ready' && (
-            <span className="gn-offline-badge gn-offline-badge-ready" title={t('watchlist.whenOfflineYouCanOnly')}>
-              <CloudCheck size={12} aria-hidden="true" />
-              <span>{t('watchlist.localSnapshot')}</span>
-            </span>
-          )}
-          {item.offlineStatus === 'saving' && (
-            <span className="gn-offline-badge gn-offline-badge-saving">
-              <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-              <span>{t('watchlist.cachingOffline')}</span>
-            </span>
-          )}
-          {item.offlineStatus === 'failed' && (
-            <button
-              type="button"
-              onClick={() => onRetryOffline?.(item)}
-              className="gn-offline-badge gn-offline-badge-failed cursor-pointer"
-              title={t('watchlist.clickRetryOfflineSnapshot')}
-            >
-              <CloudOff size={12} aria-hidden="true" />
-              <span>{t('watchlist.failedOfflineTryAgain')}</span>
-            </button>
-          )}
-          {(!item.offlineStatus || item.offlineStatus === 'none') && onRetryOffline && (
-            <button
-              type="button"
-              onClick={() => onRetryOffline(item)}
-              className="gn-offline-badge gn-offline-badge-idle cursor-pointer"
-              title={t('watchlist.generateOfflineSnapshotImmediately')}
-            >
-              <RotateCw size={12} aria-hidden="true" />
-              <span>{t('watchlist.cacheOffline')}</span>
-            </button>
-          )}
-
-          <span className="gn-meta text-[var(--ink-subtle)]" aria-hidden="true">
-            |
-          </span>
-
-          {tags.map((tag) => (
-            <span key={tag} className="gn-saved-tag-chip">
-              <Tag size={11} aria-hidden="true" />
-              <span>{tag}</span>
-              {onUpdateMeta && (
-                <button
-                  type="button"
-                  aria-label={t('watchlist.removeTag', { tag })}
-                  onClick={() => removeTag(tag)}
-                  className="gn-saved-tag-remove"
-                >
-                  <X size={11} />
-                </button>
-              )}
-            </span>
-          ))}
-
-          {onUpdateMeta &&
-            (addingTag ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  commitTag()
-                }}
-                className="inline-flex items-center gap-1"
-              >
-                <input
-                  type="text"
-                  autoFocus
-                  value={tagDraft}
-                  onChange={(e) => setTagDraft(e.target.value)}
-                  onBlur={commitTag}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      setAddingTag(false)
-                      setTagDraft('')
-                    }
-                  }}
-                  placeholder={t('watchlist.enterTheLabelAndPress')}
-                  aria-label={t('watchlist.addFavoriteTag')}
-                  className="gn-saved-tag-input"
-                />
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAddingTag(true)}
-                className="gn-filter-pill"
-              >
-                <Plus size={12} aria-hidden="true" />
-                <span>{t('watchlist.label')}</span>
-              </button>
-            ))}
-        </div>
+        {renderArticleTags()}
 
         <div className="flex items-center gap-1.5">
           <AddToDossierButton
@@ -174,24 +199,7 @@ export function SavedArticleMetaBar({
         </div>
       </div>
 
-      {noteOpen && onUpdateMeta && (
-        <div className="mt-2 flex items-start gap-2">
-          <textarea
-            rows={2}
-            value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value)}
-            placeholder={t('watchlist.recordTheReasonsForBookmarking')}
-            aria-label={t('watchlist.collectArticleNotes')}
-            className="gn-watchlist-note-textarea flex-1"
-          />
-          <EditorialButton
-            variant="secondary"
-            size="sm"
-            disabled={noteDraft.trim() === (item.note ?? '').trim()}
-            onClick={saveNote}
-          >{t('watchlist.saveNotes')}</EditorialButton>
-        </div>
-      )}
+      {renderNoteEditor()}
     </div>
   )
 }

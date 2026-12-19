@@ -24,7 +24,7 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
   onMenuOpenChange?: (open: boolean) => void
 }) {
   const { t } = useI18n()
-  
+
   const { pinned, regular, labels } = resolveSidebarCategoryModel(navigation)
   const [menu, setMenu] = useState<{ anchor: ContextAnchor; id: ActiveCategoryKey } | null>(null)
   const closeMenu = useCallback(() => {
@@ -96,6 +96,34 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
 
   const menuGroup = menu && (pinned.includes(menu.id as typeof pinned[number]) ? pinned : regular)
   const index = menuGroup?.findIndex((id) => id === menu?.id) ?? -1
+  const renderCategoryMenu = () => (
+    menu && <ContextActions anchor={menu.anchor} onClose={closeMenu} actions={[
+      { label: menuGroup === pinned ? t('common.unpin') : t('common.pinToTop'), run: () => update((nav) => toggleNavigationCategoryPin(nav, menu.id)) },
+      { label: t('common.moveUp'), disabled: index <= 0, run: () => update((nav) => moveNavigationCategoryByStep(nav, menu.id, -1)) },
+      { label: t('common.moveDown'), disabled: index === (menuGroup?.length ?? 0) - 1, run: () => update((nav) => moveNavigationCategoryByStep(nav, menu.id, 1)) },
+      ...(getTopicActions?.(menu.id) ?? []),
+      { label: t('common.restoreDefaultOrder'), disabled: !canReset, run: resetOrder },
+    ]} />
+  )
+
+  const renderCategoryList = () => (
+    <div ref={drag.root} className="space-y-0.5" role="group" aria-label={t('common.contentClassificationFiltering')}
+      data-motion-off={motionOff || undefined} onPointerMove={(event) => {
+        if (!event.buttons && !drag.dragging) drag.cancel()
+      }}>
+      {row('all')}
+      <div data-category-zone="pinned" aria-label={t('common.pinnedCategory')}
+        className={cn(pinned.length ? 'space-y-0.5 border-b border-[var(--rule)] pb-0.5' : 'relative h-2',
+          drag.dragging && !pinned.length && 'rounded bg-[var(--accent-soft)]',
+          drag.target?.group === 'pinned' && !drag.target.target && 'ring-1 ring-[var(--accent)]')}>
+        {pinned.map((id) => row(id, 'pinned'))}
+      </div>
+      <div data-category-zone="regular" aria-label={t('common.generalClassification')} className="min-h-1 space-y-0.5">
+        {regular.map((id) => row(id, 'regular'))}
+      </div>
+    </div>
+  )
+
   return (
     <>
       <div className="gn-meta flex items-center justify-between px-2.5 pb-1 text-[var(--ink-subtle)]">
@@ -107,28 +135,8 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
             onClick={onCreate}><Plus size={15} /></button>}
         </span>
       </div>
-      <div ref={drag.root} className="space-y-0.5" role="group" aria-label={t('common.contentClassificationFiltering')}
-        data-motion-off={motionOff || undefined} onPointerMove={(event) => {
-          if (!event.buttons && !drag.dragging) drag.cancel()
-        }}>
-        {row('all')}
-        <div data-category-zone="pinned" aria-label={t('common.pinnedCategory')}
-          className={cn(pinned.length ? 'space-y-0.5 border-b border-[var(--rule)] pb-0.5' : 'relative h-2',
-            drag.dragging && !pinned.length && 'rounded bg-[var(--accent-soft)]',
-            drag.target?.group === 'pinned' && !drag.target.target && 'ring-1 ring-[var(--accent)]')}>
-          {pinned.map((id) => row(id, 'pinned'))}
-        </div>
-        <div data-category-zone="regular" aria-label={t('common.generalClassification')} className="min-h-1 space-y-0.5">
-          {regular.map((id) => row(id, 'regular'))}
-        </div>
-      </div>
-      {menu && <ContextActions anchor={menu.anchor} onClose={closeMenu} actions={[
-        { label: menuGroup === pinned ? t('common.unpin') : t('common.pinToTop'), run: () => update((nav) => toggleNavigationCategoryPin(nav, menu.id)) },
-        { label: t('common.moveUp'), disabled: index <= 0, run: () => update((nav) => moveNavigationCategoryByStep(nav, menu.id, -1)) },
-        { label: t('common.moveDown'), disabled: index === (menuGroup?.length ?? 0) - 1, run: () => update((nav) => moveNavigationCategoryByStep(nav, menu.id, 1)) },
-        ...(getTopicActions?.(menu.id) ?? []),
-        { label: t('common.restoreDefaultOrder'), disabled: !canReset, run: resetOrder },
-      ]} />}
+      {renderCategoryList()}
+      {renderCategoryMenu()}
     </>
   )
 }

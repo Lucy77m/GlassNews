@@ -139,7 +139,7 @@ function TrackNotes({ track, disabled, onSave }: {
   onSave: (tags: string[], note: string) => void
 }) {
   const { t } = useI18n()
-  
+
   const [tags, setTags] = useState(() => track.tags.join('、'))
   const [note, setNote] = useState(track.note)
   const save = (event: FormEvent) => {
@@ -161,7 +161,7 @@ function TrackNotes({ track, disabled, onSave }: {
 
 export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrack, onSelectTopic }: ReaderProps) {
   const { t } = useI18n()
-  
+
   const [tab, setTab] = useState<Tab>('readme')
   const [menuOpen, setMenuOpen] = useState(false)
   const [tocOpen, setTocOpen] = useState(false)
@@ -289,6 +289,106 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
     setStatus('')
   }
 
+  const renderRepositoryDetails = () => (
+    <header className="border-b border-[var(--rule)] py-5">
+      <p className="gn-caption text-[var(--ink-muted)]">{repo.name.split('/')[0]}</p>
+      <h1 className="gn-headline font-editorial mt-1 break-words font-semibold">{repo.name.split('/')[1]}</h1>
+      {metadata.description && <p className="gn-body mt-2 text-[var(--ink-muted)]">{metadata.description}</p>}
+      <dl className="gn-caption mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[var(--ink-muted)]">
+        <div className="flex gap-1"><dt>Star</dt><dd className="font-semibold">{stats.format(metadata.stars)}</dd></div>
+        <div className="flex gap-1"><dt>Fork</dt><dd>{metadata.forks === undefined ? '—' : stats.format(metadata.forks)}</dd></div>
+        <div className="flex gap-1"><dt>License</dt><dd>{metadata.license ?? '—'}</dd></div>
+        <div className="flex gap-1"><dt>{t('github.language')}</dt><dd>{metadata.language ?? '—'}</dd></div>
+        <div className="flex gap-1"><dt>{t('github.renew')}</dt><dd>{metadata.updatedAt ? formatRelativeTimeZh(metadata.updatedAt) : '—'}</dd></div>
+      </dl>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="gn-github-button" disabled={busy} aria-pressed={Boolean(track)}
+          onClick={() => track ? void action(async () => {
+            await githubRequest({ op: 'remove-track', name: repo.name })
+            onTrack(null, repo.name)
+            return t('github.localTrackingCanceled')
+          }) : void saveTrack()}>
+          {track ? <StarOff size={14} aria-hidden /> : <Star size={14} aria-hidden />}{track ? t('github.cancelTracking') : t('github.localTracking')}
+        </button>
+        <button type="button" className="gn-github-button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText('git clone ' + url + '.git')
+            setStatus(t('github.copiedGitCloneCommand'))
+          } catch {
+            setStatus(t('github.clipboardIsNotAvailable'))
+          }
+        }}><Copy size={14} aria-hidden />{t('github.copyGitClone')}</button>
+        <button type="button" className="gn-github-button" onClick={() => void adapter.external.openUrl(url)}>
+          <ExternalLink size={14} aria-hidden />{t('github.browserOpens')}</button>
+        {track && <button type="button" className="gn-github-button" disabled={busy} onClick={refreshTrack}>
+          <RefreshCw size={14} aria-hidden />{t('github.refreshTracking')}</button>}
+      </div>
+      {status && <p role="status" className="gn-caption mt-2 text-[var(--ink-muted)]">{status}</p>}
+      {track && <details className="gn-caption mt-4 rounded border border-[var(--rule)] p-2">
+        <summary className="cursor-pointer font-semibold">{t('github.trackingDetails')}{track.unread.length ? t('github.newVersion') + track.unread.length : ''}</summary>
+        <div aria-label={t('github.localStarTrends')} className="mt-2">
+          <AreaSparkline values={track.stars.map((point) => point.count)} accentColor="var(--accent)"
+            height={48} compact ceiling={null} metric="Star" idSuffix="github-stars" />
+        </div>
+        {track.unread.length > 0 && <ul className="mt-2 space-y-1">
+          {track.unread.map((release) => <li key={release.id}>
+            <button type="button" className="cursor-pointer text-[var(--accent)] underline"
+              onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</button>
+          </li>)}
+        </ul>}
+        {track.unread.length > 0 && <button type="button" className="gn-github-button mt-2" disabled={busy} onClick={() => void action(async () => {
+          onTrack(await githubRequest<GitHubTrack | null>({ op: 'acknowledge', name: repo.name }), repo.name)
+          return t('github.theVersionReminderHasBeen')
+        })}>{t('modals.markAsRead')}</button>}
+        <TrackNotes track={track} disabled={busy} onSave={(tags, note) => void saveTrack(tags, note)} />
+      </details>}
+    </header>
+  )
+
+  const renderRepositoryTab = () => (
+    tab === 'readme' ? (
+      <section aria-label={t('github.readmeText')} className="gn-body break-words leading-[var(--leading-body)]" data-github-readme-state={pending ? 'pending' : readme?.state}>
+        {activeBrief && <section aria-label={t('github.aiWarehouseQuickTour')} className="gn-caption my-4 space-y-2 rounded border border-[var(--rule)] p-3">
+          <h2 className="gn-ui font-semibold">{t('github.aiWarehouseQuickTour')}</h2>
+          <p>{activeBrief.overview}</p>
+          {activeBrief.uses.length > 0 && <p>{t('github.applicableScenarios')}{' '}{activeBrief.uses.join('；')}</p>}
+          {activeBrief.caveats.length > 0 && <p>{t('github.precautions')}{' '}{activeBrief.caveats.join('；')}</p>}
+          <button type="button" className="cursor-pointer underline" onClick={() => void adapter.external.openUrl(readme!.data!.source)}>{t('github.viewReadmeSource')}</button>
+        </section>}
+        {(pending || readme?.message) && <p role="status" className="gn-caption mt-3 text-[var(--ink-muted)]">
+          {readme?.message ?? t('github.readingReadme')}
+        </p>}
+        {readme?.data?.blocks.map((block, index) => (
+          <ReadmeBlock
+            key={articleBlockKey(block)}
+            block={block}
+            blockIndex={index}
+            bilingual={bilingual}
+            settings={settings}
+            onOpenLightbox={handleOpenLightbox}
+            onImageResolved={handleImageResolved}
+          />
+        ))}
+      </section>
+    ) : (
+      <section aria-label={t('github.releasesList')} data-github-releases-state={releasesPending ? 'pending' : releases?.state} className="pt-3">
+        <div className="gn-caption flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-[var(--ink-muted)]">{releases?.message ??
+            (releasesPending ? t('github.gettingReleases') : releases?.data?.length ? t('github.recentlyPublished') : t('github.thereAreCurrentlyNoPublic'))}</p>
+          <button type="button" className="gn-github-button" disabled={releasesPending} onClick={() => setReleaseRevision((n) => n + 1)}>{t('github.refreshReleases')}</button>
+        </div>
+        <ol className="divide-y divide-[var(--rule)]">
+          {releases?.data?.map((release) => <li key={release.id} className="py-3">
+            <button type="button" className="gn-ui cursor-pointer break-words text-left font-semibold text-[var(--accent)] hover:underline"
+              onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</button>
+            {release.date && <p className="gn-caption mt-1 text-[var(--ink-subtle)]">{formatRelativeTimeZh(release.date)}</p>}
+            {release.notes && <p className="gn-caption mt-1 break-words leading-relaxed text-[var(--ink-muted)]">{release.notes}</p>}
+          </li>)}
+        </ol>
+      </section>
+    )
+  )
+
   return (
     <article aria-label={t('github.githubRepositoryIntensiveReading')} className="gn-github-paper relative">
       <div role="toolbar" aria-label={t('github.githubReadingTool')} className="gn-github-toolbar">
@@ -339,100 +439,8 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
       {tab === 'web' ?
         <GitHubNativePage url={url} suppressed={suppressed || menuOpen || tocOpen || lightboxIndex >= 0} /> :
         <div ref={scrollRef} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
-          <header className="border-b border-[var(--rule)] py-5">
-            <p className="gn-caption text-[var(--ink-muted)]">{repo.name.split('/')[0]}</p>
-            <h1 className="gn-headline font-editorial mt-1 break-words font-semibold">{repo.name.split('/')[1]}</h1>
-            {metadata.description && <p className="gn-body mt-2 text-[var(--ink-muted)]">{metadata.description}</p>}
-            <dl className="gn-caption mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[var(--ink-muted)]">
-              <div className="flex gap-1"><dt>Star</dt><dd className="font-semibold">{stats.format(metadata.stars)}</dd></div>
-              <div className="flex gap-1"><dt>Fork</dt><dd>{metadata.forks === undefined ? '—' : stats.format(metadata.forks)}</dd></div>
-              <div className="flex gap-1"><dt>License</dt><dd>{metadata.license ?? '—'}</dd></div>
-              <div className="flex gap-1"><dt>{t('github.language')}</dt><dd>{metadata.language ?? '—'}</dd></div>
-              <div className="flex gap-1"><dt>{t('github.renew')}</dt><dd>{metadata.updatedAt ? formatRelativeTimeZh(metadata.updatedAt) : '—'}</dd></div>
-            </dl>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" className="gn-github-button" disabled={busy} aria-pressed={Boolean(track)}
-                onClick={() => track ? void action(async () => {
-                  await githubRequest({ op: 'remove-track', name: repo.name })
-                  onTrack(null, repo.name)
-                  return t('github.localTrackingCanceled')
-                }) : void saveTrack()}>
-                {track ? <StarOff size={14} aria-hidden /> : <Star size={14} aria-hidden />}{track ? t('github.cancelTracking') : t('github.localTracking')}
-              </button>
-              <button type="button" className="gn-github-button" onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText('git clone ' + url + '.git')
-                  setStatus(t('github.copiedGitCloneCommand'))
-                } catch {
-                  setStatus(t('github.clipboardIsNotAvailable'))
-                }
-              }}><Copy size={14} aria-hidden />{t('github.copyGitClone')}</button>
-              <button type="button" className="gn-github-button" onClick={() => void adapter.external.openUrl(url)}>
-                <ExternalLink size={14} aria-hidden />{t('github.browserOpens')}</button>
-              {track && <button type="button" className="gn-github-button" disabled={busy} onClick={refreshTrack}>
-                <RefreshCw size={14} aria-hidden />{t('github.refreshTracking')}</button>}
-            </div>
-            {status && <p role="status" className="gn-caption mt-2 text-[var(--ink-muted)]">{status}</p>}
-            {track && <details className="gn-caption mt-4 rounded border border-[var(--rule)] p-2">
-              <summary className="cursor-pointer font-semibold">{t('github.trackingDetails')}{track.unread.length ? t('github.newVersion') + track.unread.length : ''}</summary>
-              <div aria-label={t('github.localStarTrends')} className="mt-2">
-                <AreaSparkline values={track.stars.map((point) => point.count)} accentColor="var(--accent)"
-                  height={48} compact ceiling={null} metric="Star" idSuffix="github-stars" />
-              </div>
-              {track.unread.length > 0 && <ul className="mt-2 space-y-1">
-                {track.unread.map((release) => <li key={release.id}>
-                  <button type="button" className="cursor-pointer text-[var(--accent)] underline"
-                    onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</button>
-                </li>)}
-              </ul>}
-              {track.unread.length > 0 && <button type="button" className="gn-github-button mt-2" disabled={busy} onClick={() => void action(async () => {
-                onTrack(await githubRequest<GitHubTrack | null>({ op: 'acknowledge', name: repo.name }), repo.name)
-                return t('github.theVersionReminderHasBeen')
-              })}>{t('modals.markAsRead')}</button>}
-              <TrackNotes track={track} disabled={busy} onSave={(tags, note) => void saveTrack(tags, note)} />
-            </details>}
-          </header>
-          {tab === 'readme' ? (
-            <section aria-label={t('github.readmeText')} className="gn-body break-words leading-[var(--leading-body)]" data-github-readme-state={pending ? 'pending' : readme?.state}>
-              {activeBrief && <section aria-label={t('github.aiWarehouseQuickTour')} className="gn-caption my-4 space-y-2 rounded border border-[var(--rule)] p-3">
-                <h2 className="gn-ui font-semibold">{t('github.aiWarehouseQuickTour')}</h2>
-                <p>{activeBrief.overview}</p>
-                {activeBrief.uses.length > 0 && <p>{t('github.applicableScenarios')}{' '}{activeBrief.uses.join('；')}</p>}
-                {activeBrief.caveats.length > 0 && <p>{t('github.precautions')}{' '}{activeBrief.caveats.join('；')}</p>}
-                <button type="button" className="cursor-pointer underline" onClick={() => void adapter.external.openUrl(readme!.data!.source)}>{t('github.viewReadmeSource')}</button>
-              </section>}
-              {(pending || readme?.message) && <p role="status" className="gn-caption mt-3 text-[var(--ink-muted)]">
-                {readme?.message ?? t('github.readingReadme')}
-              </p>}
-              {readme?.data?.blocks.map((block, index) => (
-                <ReadmeBlock
-                  key={articleBlockKey(block)}
-                  block={block}
-                  blockIndex={index}
-                  bilingual={bilingual}
-                  settings={settings}
-                  onOpenLightbox={handleOpenLightbox}
-                  onImageResolved={handleImageResolved}
-                />
-              ))}
-            </section>
-          ) : (
-            <section aria-label={t('github.releasesList')} data-github-releases-state={releasesPending ? 'pending' : releases?.state} className="pt-3">
-              <div className="gn-caption flex flex-wrap items-center justify-between gap-2">
-                <p role="status" className="text-[var(--ink-muted)]">{releases?.message ??
-                  (releasesPending ? t('github.gettingReleases') : releases?.data?.length ? t('github.recentlyPublished') : t('github.thereAreCurrentlyNoPublic'))}</p>
-                <button type="button" className="gn-github-button" disabled={releasesPending} onClick={() => setReleaseRevision((n) => n + 1)}>{t('github.refreshReleases')}</button>
-              </div>
-              <ol className="divide-y divide-[var(--rule)]">
-                {releases?.data?.map((release) => <li key={release.id} className="py-3">
-                  <button type="button" className="gn-ui cursor-pointer break-words text-left font-semibold text-[var(--accent)] hover:underline"
-                    onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</button>
-                  {release.date && <p className="gn-caption mt-1 text-[var(--ink-subtle)]">{formatRelativeTimeZh(release.date)}</p>}
-                  {release.notes && <p className="gn-caption mt-1 break-words leading-relaxed text-[var(--ink-muted)]">{release.notes}</p>}
-                </li>)}
-              </ol>
-            </section>
-          )}
+          {renderRepositoryDetails()}
+          {renderRepositoryTab()}
         </div>}
       {tab !== 'web' && <RepoRelatedTopics repoName={repo.name} onSelectTopic={onSelectTopic} />}
       {tab !== 'web' && <ScrollToTopButton scrollRef={scrollRef} showProgressRing resetKey={repo.name + ':' + tab} />}

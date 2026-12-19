@@ -272,7 +272,7 @@ export function ArticleBlockRenderer({
   if (block.type === 'heading') {
     const headingId = `gn-heading-${blockIndex}`
     if (block.level === 2) {
-      return (
+      const renderSecondLevelHeading = () => (
         <h2
           id={headingId}
           data-block-index={blockIndex}
@@ -297,8 +297,12 @@ export function ArticleBlockRenderer({
           )}
         </h2>
       )
+
+      return (
+        renderSecondLevelHeading()
+      )
     }
-    return (
+    const renderThirdLevelHeading = () => (
       <h3
         id={headingId}
         data-block-index={blockIndex}
@@ -322,6 +326,10 @@ export function ArticleBlockRenderer({
           renderText(block.text)
         )}
       </h3>
+    )
+
+    return (
+      renderThirdLevelHeading()
     )
   }
 
@@ -355,7 +363,7 @@ export function ArticleBlockRenderer({
   }
 
   if (block.type === 'blockquote') {
-    return (
+    const renderQuotation = () => (
       <blockquote
         data-block-index={blockIndex}
         className="gn-body my-4 border-l-2 border-[var(--accent-border)] bg-[var(--surface-tint)]/55 py-2 pr-3 pl-4 leading-[var(--leading-body)] text-[var(--ink-muted)]"
@@ -379,6 +387,10 @@ export function ArticleBlockRenderer({
         )}
       </blockquote>
     )
+
+    return (
+      renderQuotation()
+    )
   }
 
   if (block.type === 'list') {
@@ -391,7 +403,7 @@ export function ArticleBlockRenderer({
       cursor = end + 1
       return { decoded, start, end }
     })
-    return (
+    const renderListBlock = () => (
       <ListTag
         data-block-index={blockIndex}
         className={cn(
@@ -425,6 +437,10 @@ export function ArticleBlockRenderer({
           )
         })}
       </ListTag>
+    )
+
+    return (
+      renderListBlock()
     )
   }
 

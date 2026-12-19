@@ -1,3 +1,4 @@
+import { readModuleSource } from './module-source'
 import { existsSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { pathToFileURL } from 'node:url'
@@ -459,7 +460,7 @@ describe('R22 W3 · feed folders, batch folder read and UI wiring', () => {
     expect(overview).toContain('r22.newsstand.openDirectory')
     expect(overview).not.toContain('data-glass-host')
 
-    const channels = read('src/views/channels/ChannelsView.tsx')
+    const channels = readModuleSource('src/views/channels/ChannelsView.tsx')
     expect(channels).toContain('getR22Bridge')
     expect(channels).toContain('feedGroups.list')
     expect(channels).toContain('batchMarkRead')

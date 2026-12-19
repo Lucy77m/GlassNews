@@ -142,6 +142,178 @@ export function SettingsOverlay({
     }
   }
 
+  const renderSettingsFooter = () => (
+    <div className="gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-8 py-3 text-[var(--ink-muted)] max-[1180px]:px-4">
+      <span role="status">
+        {saveStatus === 'saving' ? t('settings.savingSettings') : saveStatus === 'error' ? t('settings.saveFailed2', { v0: saveError ?? t('settings.pleaseTryAgain') }) : saveStatus === 'saved' ? t('settings.settingsHaveBeenSavedTo') : t('settings.settingsLoaded')}
+      </span>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        {confirmReset ? (
+          <div className="flex items-center gap-1.5">
+            <span className="gn-meta text-[var(--vermilion)]">{t('common.recover')}{currentSectionLabel}{t('settings.default')}</span>
+            <EditorialButton
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                setPreviewAppearance(null)
+                setConfirmReset(false)
+                resetSection(section)
+                onToast(t('settings.defaultSettingsRestored', { currentSectionLabel }))
+              }}
+            >{t('settings.confirmRecovery')}</EditorialButton>
+            <EditorialButton
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmReset(false)}
+            >{t('common.cancel')}</EditorialButton>
+          </div>
+        ) : (
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            icon={<RotateCcw size={12} />}
+            onClick={() => setConfirmReset(true)}
+          >{t('settings.restoreTheDefaultOfThis')}</EditorialButton>
+        )}
+
+        <EditorialButton variant="primary" size="sm" onClick={onClose}>{t('settings.doneEsc')}</EditorialButton>
+      </div>
+    </div>
+  )
+
+  const renderSectionNavigation = () => (
+    <div className="shrink-0 border-b border-[var(--rule)] px-6 py-2.5">
+      <div
+        ref={tabListRef}
+        className="relative flex items-center gap-0.5 overflow-x-auto rounded-[10px] bg-[var(--segment-track)] p-1 whitespace-nowrap"
+        role="tablist"
+        aria-label={t('settings.setCategories')}
+      >
+        {indicator.width > 0 && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-[7px] bg-[var(--surface)] shadow-[var(--segment-shadow)] transition-[transform,width] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{
+              width: `${indicator.width}px`,
+              transform: `translateX(${indicator.left}px)`,
+            }}
+          />
+        )}
+        {SETTINGS_SECTIONS.map((item, idx) => {
+          const selected = item.id === section
+          const modified = hasSectionModifications(settings, item.id)
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                tabRefs.current[item.id] = el
+              }}
+              type="button"
+              role="tab"
+              tabIndex={selected ? 0 : -1}
+              aria-selected={selected}
+              onClick={() => {
+                setPreviewAppearance(null)
+                onSectionChange(item.id)
+              }}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+              className={cn(
+                'gn-caption relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 transition-colors duration-150',
+                selected
+                  ? 'font-semibold text-[var(--ink)]'
+                  : 'font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]',
+              )}
+            >
+              <span>{t(SETTINGS_SECTION_I18N_KEYS[item.id])}</span>
+              {modified && (
+                <span
+                  aria-label={t('settings.customized')}
+                  className="size-1.5 rounded-full bg-[var(--accent)]"
+                />
+              )}
+            </button>
+          )
+        })}
+      </div>
+      <div className="mt-2.5">
+        <SettingsSearchBar settings={settings} onSelect={handleSearchSelect} />
+      </div>
+    </div>
+  )
+
+  const renderSettingsContent = () => (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={settingsScrollRef} className="gn-scroll-fade @container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
+      <ErrorBoundary key={section}>
+      <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
+        {section === 'appearance' && (
+          <AppearanceSection settings={settings} onPreviewChange={setPreviewAppearance} />
+        )}
+
+        {section === 'reading' && <ReadingExportSection settings={settings} />}
+
+        {section === 'byok' && (
+          <ByokSection
+            settings={settings}
+            credentials={credentials}
+            storageBackend={storageBackend}
+            onToast={onToast}
+          />
+        )}
+
+        {section === 'agent' && (
+          <AgentAccessSection settings={settings} onToast={onToast} />
+        )}
+        {section === 'automation' && (
+          <AutomationPushSection settings={settings} onToast={onToast} />
+        )}
+        {section === 'sources' && (
+          <SourcesSection
+            settings={settings}
+            adapterStatuses={adapterStatuses}
+            syncingAll={syncingAll}
+            syncingAdapterId={syncingAdapterId}
+            onSyncAll={onSyncAll}
+            onSyncAdapter={onSyncAdapter}
+            onSwitchNetworkMode={onSwitchNetworkMode}
+            onSyncFeeds={onSyncFeeds}
+            syncingFeeds={syncingFeeds}
+            syncStatuses={syncStatuses}
+            onToast={onToast}
+            onRefresh={onRefreshBackend}
+            focusAnchor={
+              searchTarget && searchTarget.section === 'sources' ? searchTarget : undefined
+            }
+          />
+        )}
+
+        {section === 'shortcuts' && (
+          <ShortcutsSection
+            settings={settings}
+            shortcutStatus={shortcutStatus}
+            storageBackend={storageBackend}
+            onToast={onToast}
+          />
+        )}
+
+        {section === 'diagnostics' && (
+          <OpticsDiagnosticsSection
+            settings={settings}
+            probe={probe}
+            storageBackend={storageBackend}
+            credentialCount={credentialCount}
+            onToast={onToast}
+            onRefreshBackend={onRefreshBackend}
+          />
+        )}
+      </div>
+      </ErrorBoundary>
+    </div>
+    <ScrollToTopButton scrollRef={settingsScrollRef} resetKey={section} />
+    </div>
+  )
+
   return (
     <div
       role="region"
@@ -160,171 +332,11 @@ export function SettingsOverlay({
             aria-label={t('settings.settingItemConfigurationArea')}
             className="gn-sheet flex h-full flex-col overflow-hidden"
           >
-            <div className="shrink-0 border-b border-[var(--rule)] px-6 py-2.5">
-              <div
-                ref={tabListRef}
-                className="relative flex items-center gap-0.5 overflow-x-auto rounded-[10px] bg-[var(--segment-track)] p-1 whitespace-nowrap"
-                role="tablist"
-                aria-label={t('settings.setCategories')}
-              >
-                {indicator.width > 0 && (
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-[7px] bg-[var(--surface)] shadow-[var(--segment-shadow)] transition-[transform,width] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    style={{
-                      width: `${indicator.width}px`,
-                      transform: `translateX(${indicator.left}px)`,
-                    }}
-                  />
-                )}
-                {SETTINGS_SECTIONS.map((item, idx) => {
-                  const selected = item.id === section
-                  const modified = hasSectionModifications(settings, item.id)
-                  return (
-                    <button
-                      key={item.id}
-                      ref={(el) => {
-                        tabRefs.current[item.id] = el
-                      }}
-                      type="button"
-                      role="tab"
-                      tabIndex={selected ? 0 : -1}
-                      aria-selected={selected}
-                      onClick={() => {
-                        setPreviewAppearance(null)
-                        onSectionChange(item.id)
-                      }}
-                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={cn(
-                        'gn-caption relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 transition-colors duration-150',
-                        selected
-                          ? 'font-semibold text-[var(--ink)]'
-                          : 'font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]',
-                      )}
-                    >
-                      <span>{t(SETTINGS_SECTION_I18N_KEYS[item.id])}</span>
-                      {modified && (
-                        <span
-                          aria-label={t('settings.customized')}
-                          className="size-1.5 rounded-full bg-[var(--accent)]"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="mt-2.5">
-                <SettingsSearchBar settings={settings} onSelect={handleSearchSelect} />
-              </div>
-            </div>
+            {renderSectionNavigation()}
 
-            <div className="relative flex min-h-0 flex-1 flex-col">
-            <div ref={settingsScrollRef} className="gn-scroll-fade @container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
-              <ErrorBoundary key={section}>
-              <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
-                {section === 'appearance' && (
-                  <AppearanceSection settings={settings} onPreviewChange={setPreviewAppearance} />
-                )}
+            {renderSettingsContent()}
 
-                {section === 'reading' && <ReadingExportSection settings={settings} />}
-
-                {section === 'byok' && (
-                  <ByokSection
-                    settings={settings}
-                    credentials={credentials}
-                    storageBackend={storageBackend}
-                    onToast={onToast}
-                  />
-                )}
-
-                {section === 'agent' && (
-                  <AgentAccessSection settings={settings} onToast={onToast} />
-                )}
-                {section === 'automation' && (
-                  <AutomationPushSection settings={settings} onToast={onToast} />
-                )}
-                {section === 'sources' && (
-                  <SourcesSection
-                    settings={settings}
-                    adapterStatuses={adapterStatuses}
-                    syncingAll={syncingAll}
-                    syncingAdapterId={syncingAdapterId}
-                    onSyncAll={onSyncAll}
-                    onSyncAdapter={onSyncAdapter}
-                    onSwitchNetworkMode={onSwitchNetworkMode}
-                    onSyncFeeds={onSyncFeeds}
-                    syncingFeeds={syncingFeeds}
-                    syncStatuses={syncStatuses}
-                    onToast={onToast}
-                    onRefresh={onRefreshBackend}
-                    focusAnchor={
-                      searchTarget && searchTarget.section === 'sources' ? searchTarget : undefined
-                    }
-                  />
-                )}
-
-                {section === 'shortcuts' && (
-                  <ShortcutsSection
-                    settings={settings}
-                    shortcutStatus={shortcutStatus}
-                    storageBackend={storageBackend}
-                    onToast={onToast}
-                  />
-                )}
-
-                {section === 'diagnostics' && (
-                  <OpticsDiagnosticsSection
-                    settings={settings}
-                    probe={probe}
-                    storageBackend={storageBackend}
-                    credentialCount={credentialCount}
-                    onToast={onToast}
-                    onRefreshBackend={onRefreshBackend}
-                  />
-                )}
-              </div>
-              </ErrorBoundary>
-            </div>
-            <ScrollToTopButton scrollRef={settingsScrollRef} resetKey={section} />
-            </div>
-
-            <div className="gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-8 py-3 text-[var(--ink-muted)] max-[1180px]:px-4">
-              <span role="status">
-                {saveStatus === 'saving' ? t('settings.savingSettings') : saveStatus === 'error' ? t('settings.saveFailed2', { v0: saveError ?? t('settings.pleaseTryAgain') }) : saveStatus === 'saved' ? t('settings.settingsHaveBeenSavedTo') : t('settings.settingsLoaded')}
-              </span>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {confirmReset ? (
-                  <div className="flex items-center gap-1.5">
-                    <span className="gn-meta text-[var(--vermilion)]">{t('common.recover')}{currentSectionLabel}{t('settings.default')}</span>
-                    <EditorialButton
-                      variant="danger"
-                      size="sm"
-                      onClick={() => {
-                        setPreviewAppearance(null)
-                        setConfirmReset(false)
-                        resetSection(section)
-                        onToast(t('settings.defaultSettingsRestored', { currentSectionLabel }))
-                      }}
-                    >{t('settings.confirmRecovery')}</EditorialButton>
-                    <EditorialButton
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setConfirmReset(false)}
-                    >{t('common.cancel')}</EditorialButton>
-                  </div>
-                ) : (
-                  <EditorialButton
-                    variant="secondary"
-                    size="sm"
-                    icon={<RotateCcw size={12} />}
-                    onClick={() => setConfirmReset(true)}
-                  >{t('settings.restoreTheDefaultOfThis')}</EditorialButton>
-                )}
-
-                <EditorialButton variant="primary" size="sm" onClick={onClose}>{t('settings.doneEsc')}</EditorialButton>
-              </div>
-            </div>
+            {renderSettingsFooter()}
           </section>
         }
         rail={

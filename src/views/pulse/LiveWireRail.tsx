@@ -73,7 +73,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   onLifecycleFilterChange?: (filter: PulseLifecycleFilter) => void
 }) {
   const { t } = useI18n()
-  
+
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -134,6 +134,81 @@ export const LiveWireRail = memo(function LiveWireRail({
       onToggleRead={onToggleClusterRead} />
   ), [settings, selectedClusterId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideSimilarTopic, isClusterRead, onToggleClusterRead])
 
+  const renderLifecycleFilter = () => (
+    onLifecycleFilterChange && (
+      <div role="group" aria-label={t('pulse.hotspotStatusFilter')} className="mb-2 flex flex-wrap gap-1.5">
+        {([
+          ['all', t('common.all')],
+          ['new', t('settings.newToTheList')],
+          ['surging', t('settings.soar')],
+          ['cross', t('pulse.crossPlatform')],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={lifecycleFilter === value}
+            onClick={() => onLifecycleFilterChange(value)}
+            className={cn(
+              'gn-meta cursor-pointer rounded-[var(--r-sm)] px-2 py-0.5 transition-colors',
+              lifecycleFilter === value
+                ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    )
+  )
+
+  const renderReadControls = () => (
+    (onToggleUnreadOnly || onMarkAllRead) && (
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {onToggleUnreadOnly && (
+            <button
+              type="button"
+              aria-pressed={unreadOnly}
+              onClick={onToggleUnreadOnly}
+              className={cn(
+                'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1 transition-colors',
+                unreadOnly
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                  : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+              )}
+            >{t('channels.viewOnlyUnread')}{unreadClusterCount > 0 ? ` (${unreadClusterCount})` : ''}
+            </button>
+          )}
+          <button
+            type="button"
+            aria-pressed={hideUnverified}
+            onClick={toggleHideUnverified}
+            className={cn(
+              'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-1 transition-colors',
+              hideUnverified
+                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+            )}
+          >{t('r18.rumor.hideUnverified')}</button>
+        </div>
+        {onMarkAllRead && (
+          <button
+            type="button"
+            disabled={unreadClusterCount === 0}
+            onClick={onMarkAllRead}
+            className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] px-2 py-1 text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <CheckCheck size={13} aria-hidden />{t('channels.allMarkedAsRead')}</button>
+        )}
+        <BatchReadButtons
+          keys={clusters.map((cluster) => `topic:${cluster.id}`)}
+          onDone={() => onMarkAllRead?.()}
+        />
+      </div>
+    )
+  )
+
   return (
     <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter} header={
       <div className="flex w-full min-w-0 flex-col gap-1.5">
@@ -158,75 +233,8 @@ export const LiveWireRail = memo(function LiveWireRail({
           ))}
         </div>
       )}
-      {onLifecycleFilterChange && (
-        <div role="group" aria-label={t('pulse.hotspotStatusFilter')} className="mb-2 flex flex-wrap gap-1.5">
-          {([
-            ['all', t('common.all')],
-            ['new', t('settings.newToTheList')],
-            ['surging', t('settings.soar')],
-            ['cross', t('pulse.crossPlatform')],
-          ] as const).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={lifecycleFilter === value}
-              onClick={() => onLifecycleFilterChange(value)}
-              className={cn(
-                'gn-meta cursor-pointer rounded-[var(--r-sm)] px-2 py-0.5 transition-colors',
-                lifecycleFilter === value
-                  ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-      {(onToggleUnreadOnly || onMarkAllRead) && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {onToggleUnreadOnly && (
-              <button
-                type="button"
-                aria-pressed={unreadOnly}
-                onClick={onToggleUnreadOnly}
-                className={cn(
-                  'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1 transition-colors',
-                  unreadOnly
-                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-                    : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-                )}
-              >{t('channels.viewOnlyUnread')}{unreadClusterCount > 0 ? ` (${unreadClusterCount})` : ''}
-              </button>
-            )}
-            <button
-              type="button"
-              aria-pressed={hideUnverified}
-              onClick={toggleHideUnverified}
-              className={cn(
-                'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-1 transition-colors',
-                hideUnverified
-                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-                  : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-              )}
-            >{t('r18.rumor.hideUnverified')}</button>
-          </div>
-          {onMarkAllRead && (
-            <button
-              type="button"
-              disabled={unreadClusterCount === 0}
-              onClick={onMarkAllRead}
-              className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] px-2 py-1 text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <CheckCheck size={13} aria-hidden />{t('channels.allMarkedAsRead')}</button>
-          )}
-          <BatchReadButtons
-            keys={clusters.map((cluster) => `topic:${cluster.id}`)}
-            onDone={() => onMarkAllRead?.()}
-          />
-        </div>
-      )}
+      {renderLifecycleFilter()}
+      {renderReadControls()}
       {Boolean(mutedKeywords.length || boostKeywords.length || mutedCount) && (
         <button type="button" onClick={onOpenSourcesSettings}
           className="gn-meta mb-2 flex items-center gap-2 px-2 text-[var(--ink-muted)] hover:text-[var(--accent)]">
@@ -267,7 +275,7 @@ const LiveWireRow = memo(function LiveWireRow({
   onToggleRead?: (cluster: TopicCluster) => void
 }) {
   const { t } = useI18n()
-  
+
   const watching = tracking?.status === 'watching'
   const unverifiedRumor = isWireUnverifiedRumor(cluster)
   const mixed = cluster.cnStances.length > 0 && cluster.enStances.length > 0
@@ -287,30 +295,46 @@ const LiveWireRow = memo(function LiveWireRow({
     cluster.boosted && t('pulse.care'),
     unread > 0 && unread + t('pulse.updates'),
   ].filter(Boolean).join(' · ')
+  const renderReadToggle = () => (
+    onToggleRead && (
+      <button type="button" aria-pressed={read}
+        title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}
+        aria-label={(read ? t('channels.markAsUnread2') : t('channels.markAsRead')) + cluster.headline}
+        className={cn('gn-icon-btn gn-row-action size-7', read && 'text-[var(--ink-muted)]')}
+        onClick={() => onToggleRead(cluster)}>
+        {read ? <Circle size={13} aria-hidden /> : <Check size={14} aria-hidden />}
+      </button>
+    )
+  )
+
+  const renderTopicButton = () => (
+    <button type="button" aria-current={active ? 'true' : undefined}
+      onClick={(event) => {
+        if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault()
+          onOpenInNewTab(cluster.id)
+          return
+        }
+        onSelectCluster(cluster.id)
+      }}
+      onAuxClick={(event) => {
+        if (event.button === 1 && onOpenInNewTab) {
+          event.preventDefault()
+          onOpenInNewTab(cluster.id)
+        }
+      }}
+      className={cn('gn-feed-row', onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}>
+      <ListTitleText text={cluster.headline} settings={settings} />
+      <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]" title={metadata}>{metadata}</span>
+    </button>
+  )
+
   return (
     <article data-updated-at={cluster.updatedAt} data-source-count={cluster.sources.length}
       data-region={mixed ? 'mixed' : cluster.sources[0]?.region}
       data-read={read ? 'true' : undefined}
       className="group relative">
-      <button type="button" aria-current={active ? 'true' : undefined}
-        onClick={(event) => {
-          if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {
-            event.preventDefault()
-            onOpenInNewTab(cluster.id)
-            return
-          }
-          onSelectCluster(cluster.id)
-        }}
-        onAuxClick={(event) => {
-          if (event.button === 1 && onOpenInNewTab) {
-            event.preventDefault()
-            onOpenInNewTab(cluster.id)
-          }
-        }}
-        className={cn('gn-feed-row', onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}>
-        <ListTitleText text={cluster.headline} settings={settings} />
-        <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]" title={metadata}>{metadata}</span>
-      </button>
+      {renderTopicButton()}
       <div className="absolute top-2 right-2 flex items-center gap-0.5">
         {onOpenInNewTab && (
           <button type="button"
@@ -321,15 +345,7 @@ const LiveWireRow = memo(function LiveWireRow({
             <ExternalLink size={13} aria-hidden />
           </button>
         )}
-        {onToggleRead && (
-          <button type="button" aria-pressed={read}
-            title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}
-            aria-label={(read ? t('channels.markAsUnread2') : t('channels.markAsRead')) + cluster.headline}
-            className={cn('gn-icon-btn gn-row-action size-7', read && 'text-[var(--ink-muted)]')}
-            onClick={() => onToggleRead(cluster)}>
-            {read ? <Circle size={13} aria-hidden /> : <Check size={14} aria-hidden />}
-          </button>
-        )}
+        {renderReadToggle()}
         <button type="button" aria-pressed={watching}
           aria-label={(watching ? t('pulse.pauseAttention') : t('pulse.focusOn')) + cluster.headline}
           className={cn('gn-icon-btn gn-row-action size-7',

@@ -302,86 +302,9 @@ export function AutomationPushSection({
         )}
       </section>
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.webhookPushChannels9Channels')}</h3>
-          <EditorialButton variant="primary" size="sm" icon={<Plus size={13} />}
-            onClick={() => setChannelModal({ channel: newChannel(), isNew: true })}>{t('settings.addPushChannel')}</EditorialButton>
-        </div>
-        {automation.webhooks.length === 0 ? (
-          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thePushChannelHasNot')}</p>
-        ) : (
-          <ul className="divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)]">
-            {automation.webhooks.map((channel) => (
-              <li key={channel.id} className="flex flex-wrap items-center gap-3 p-3">
-                <div className="min-w-0 flex-1">
-                  <div className="gn-caption font-semibold text-[var(--ink)]">
-                    {channel.name}
-                    <span className="gn-meta ml-2 font-normal text-[var(--ink-subtle)]">{channel.type}</span>
-                    {!channel.enabled && <span className="gn-meta ml-2 text-[var(--ink-subtle)]">{t('settings.deactivated')}</span>}
-                  </div>
-                  <div className="gn-meta mt-1 text-[var(--ink-muted)]">
-                    {channel.hasSecretConfigured
-                      ? t('settings.credentialsAreEncrypted', { v0: channel.maskedEndpoint ?? t('settings.configured') })
-                      : t('settings.encryptionCredentialsHaveNotBeen')}
-                    {' · '}{t('settings.silence')}{channel.quietHoursMode === 'global' ? t('settings.followTheBigPicture') : channel.quietHoursMode === 'custom' ? t('common.customize') : t('common.close')}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <EditorialButton variant="ghost" size="sm" icon={<Send size={13} />}
-                    disabled={busyChannelId === channel.id}
-                    onClick={() => void testChannel(channel)}>
-                    {busyChannelId === channel.id ? t('settings.sending') : t('settings.testPush')}
-                  </EditorialButton>
-                  <EditorialButton variant="ghost" size="sm"
-                    onClick={() => setChannelModal({ channel, isNew: false })}>{t('settings.edit')}</EditorialButton>
-                  <EditorialButton variant="ghost" size="sm" onClick={() => void deleteChannel(channel)}>{t('settings.delete')}</EditorialButton>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {renderWebhookChannels({ t, setChannelModal, automation, busyChannelId, testChannel, deleteChannel })}
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.recentDeliveryLogs50Items')}</h3>
-          <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={13} />} onClick={() => void refreshDeliveries()}>{t('settings.refreshLog')}</EditorialButton>
-        </div>
-        {deliveries.length === 0 ? (
-          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thereIsNoDeliveryRecord')}</p>
-        ) : (
-          <div className="gn-scroll-fade max-h-[280px] overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)]">
-            <table className="w-full border-collapse text-left">
-              <thead className="sticky top-0 bg-[var(--surface-tint)]">
-                <tr className="gn-meta text-[var(--ink-muted)]">
-                  <th className="px-2 py-1.5 font-medium">{t('settings.time')}</th>
-                  <th className="px-2 py-1.5 font-medium">{t('settings.channel')}</th>
-                  <th className="px-2 py-1.5 font-medium">{t('settings.event')}</th>
-                  <th className="px-2 py-1.5 font-medium">{t('settings.state')}</th>
-                  <th className="px-2 py-1.5 font-medium">{t('settings.titleError')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {deliveries.map((record) => (
-                  <tr key={record.id} className="border-t border-[var(--rule)] align-top">
-                    <td className="gn-meta px-2 py-1.5 tabular-nums text-[var(--ink-subtle)]">{record.deliveredAt.slice(5, 16).replace('T', ' ')}</td>
-                    <td className="gn-meta px-2 py-1.5 text-[var(--ink)]">{record.channelId}</td>
-                    <td className="gn-meta px-2 py-1.5 text-[var(--ink-muted)]">{record.eventKind}</td>
-                    <td className="gn-meta px-2 py-1.5 text-[var(--ink)]">
-                      {record.status}{record.httpStatus ? ` · ${record.httpStatus}` : ''}
-                    </td>
-                    <td className="gn-meta px-2 py-1.5 text-[var(--ink-muted)]">
-                      {record.title}
-                      {record.errorMessage ? ` — ${record.errorMessage}` : ''}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {renderDeliveryHistory({ t, refreshDeliveries, deliveries })}
 
       <ScheduleTimelineEditor />
       <SmtpDeliveryCard />
@@ -404,5 +327,116 @@ export function AutomationPushSection({
         />
       )}
     </div>
+  )
+}
+
+function renderDeliveryHistory({
+  t,
+  refreshDeliveries,
+  deliveries,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  refreshDeliveries: () => Promise<void>
+  deliveries: WebhookDeliveryRecord[]
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.recentDeliveryLogs50Items')}</h3>
+        <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={13} />} onClick={() => void refreshDeliveries()}>{t('settings.refreshLog')}</EditorialButton>
+      </div>
+      {deliveries.length === 0 ? (
+        <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thereIsNoDeliveryRecord')}</p>
+      ) : (
+        <div className="gn-scroll-fade max-h-[280px] overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)]">
+          <table className="w-full border-collapse text-left">
+            <thead className="sticky top-0 bg-[var(--surface-tint)]">
+              <tr className="gn-meta text-[var(--ink-muted)]">
+                <th className="px-2 py-1.5 font-medium">{t('settings.time')}</th>
+                <th className="px-2 py-1.5 font-medium">{t('settings.channel')}</th>
+                <th className="px-2 py-1.5 font-medium">{t('settings.event')}</th>
+                <th className="px-2 py-1.5 font-medium">{t('settings.state')}</th>
+                <th className="px-2 py-1.5 font-medium">{t('settings.titleError')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {deliveries.map((record) => (
+                <tr key={record.id} className="border-t border-[var(--rule)] align-top">
+                  <td className="gn-meta px-2 py-1.5 tabular-nums text-[var(--ink-subtle)]">{record.deliveredAt.slice(5, 16).replace('T', ' ')}</td>
+                  <td className="gn-meta px-2 py-1.5 text-[var(--ink)]">{record.channelId}</td>
+                  <td className="gn-meta px-2 py-1.5 text-[var(--ink-muted)]">{record.eventKind}</td>
+                  <td className="gn-meta px-2 py-1.5 text-[var(--ink)]">
+                    {record.status}{record.httpStatus ? ` · ${record.httpStatus}` : ''}
+                  </td>
+                  <td className="gn-meta px-2 py-1.5 text-[var(--ink-muted)]">
+                    {record.title}
+                    {record.errorMessage ? ` — ${record.errorMessage}` : ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function renderWebhookChannels({
+  t,
+  setChannelModal,
+  automation,
+  busyChannelId,
+  testChannel,
+  deleteChannel,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  setChannelModal: React.Dispatch<React.SetStateAction<{ channel: WebhookChannelMeta; isNew: boolean; } | null>>
+  automation: AutomationSettings
+  busyChannelId: string | null
+  testChannel: (channel: WebhookChannelMeta) => Promise<void>
+  deleteChannel: (channel: WebhookChannelMeta) => Promise<void>
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.webhookPushChannels9Channels')}</h3>
+        <EditorialButton variant="primary" size="sm" icon={<Plus size={13} />}
+          onClick={() => setChannelModal({ channel: newChannel(), isNew: true })}>{t('settings.addPushChannel')}</EditorialButton>
+      </div>
+      {automation.webhooks.length === 0 ? (
+        <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thePushChannelHasNot')}</p>
+      ) : (
+        <ul className="divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)]">
+          {automation.webhooks.map((channel) => (
+            <li key={channel.id} className="flex flex-wrap items-center gap-3 p-3">
+              <div className="min-w-0 flex-1">
+                <div className="gn-caption font-semibold text-[var(--ink)]">
+                  {channel.name}
+                  <span className="gn-meta ml-2 font-normal text-[var(--ink-subtle)]">{channel.type}</span>
+                  {!channel.enabled && <span className="gn-meta ml-2 text-[var(--ink-subtle)]">{t('settings.deactivated')}</span>}
+                </div>
+                <div className="gn-meta mt-1 text-[var(--ink-muted)]">
+                  {channel.hasSecretConfigured
+                    ? t('settings.credentialsAreEncrypted', { v0: channel.maskedEndpoint ?? t('settings.configured') })
+                    : t('settings.encryptionCredentialsHaveNotBeen')}
+                  {' · '}{t('settings.silence')}{channel.quietHoursMode === 'global' ? t('settings.followTheBigPicture') : channel.quietHoursMode === 'custom' ? t('common.customize') : t('common.close')}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <EditorialButton variant="ghost" size="sm" icon={<Send size={13} />}
+                  disabled={busyChannelId === channel.id}
+                  onClick={() => void testChannel(channel)}>
+                  {busyChannelId === channel.id ? t('settings.sending') : t('settings.testPush')}
+                </EditorialButton>
+                <EditorialButton variant="ghost" size="sm"
+                  onClick={() => setChannelModal({ channel, isNew: false })}>{t('settings.edit')}</EditorialButton>
+                <EditorialButton variant="ghost" size="sm" onClick={() => void deleteChannel(channel)}>{t('settings.delete')}</EditorialButton>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

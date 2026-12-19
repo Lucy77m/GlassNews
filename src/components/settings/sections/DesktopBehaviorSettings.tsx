@@ -23,7 +23,7 @@ interface DesktopBehaviorProps {
 
 export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorProps) {
   const { t } = useI18n()
-  
+
   const [capabilities, setCapabilities] = useState<DesktopRuntimeCapabilities | null>(null)
   const desktop = getPlatformAdapter().desktop
   const [protocolStatus, setProtocolStatus] = useState<DeepLinkProtocolStatus | null>(null)
@@ -106,6 +106,75 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
     }
   }
 
+  const renderTrayOptions = () => (
+    canSetLoginItem && trayEnabled && (!linux || launch) && (
+      <SettingRow
+        label={t('settings.silentlyEnterTheTrayWhen')}
+        description={t('settings.hideTheMainInterfaceWhen')}
+        modified={hidden}
+        onReset={() => void updateLogin(launch, false)}
+      >
+        <SegmentedControl
+          ariaLabel={t('settings.silentlyEnterTheTrayWhen')}
+          value={hidden ? 'on' : 'off'}
+          onChange={(next) => void updateLogin(launch, next === 'on')}
+          options={[
+            { value: 'off', label: t('settings.showMainInterface') },
+            { value: 'on', label: t('settings.silentlyEnterTray') },
+          ]}
+        />
+      </SettingRow>
+    )
+  )
+
+  const renderSystemIntegration = () => (
+    <SettingRow
+      label={t('settings.startAutomaticallyAtBoot')}
+      description={canSetLoginItem
+        ? linux ? t('settings.itIsOnlyStartedWhen') : t('settings.automaticallyLaunchGlassnewsWhenYou')
+        : capabilities?.loginItemHint ?? t('settings.onlyTheOfficiallyInstalledDesktop')}
+      modified={canSetLoginItem && launch}
+      onReset={() => void updateLogin(false, hidden)}
+    >
+      {canSetLoginItem ? (
+        <SegmentedControl
+          ariaLabel={t('settings.startAutomaticallyAtBoot')}
+          value={launch ? 'on' : 'off'}
+          onChange={(next) => void updateLogin(next === 'on', hidden)}
+          options={[
+            { value: 'off', label: t('common.close') },
+            { value: 'on', label: t('settings.turnOn') },
+          ]}
+        />
+      ) : <span className="gn-caption text-[var(--ink-muted)]">{t('settings.notAvailable')}</span>}
+    </SettingRow>
+  )
+
+  const renderStartupOptions = () => (
+    <SettingRow
+      label={t('r23.deeplink.protocolLabel')}
+      description={protocolStatus?.portable
+        ? t('r23.deeplink.portableDisabled')
+        : t('r23.deeplink.protocolDesc')}
+      modified={(settings.desktop.enableProtocolHandler ?? true) !== (DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true)}
+      onReset={() => void updateProtocolEnabled(DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true)}
+    >
+      {protocolStatus && (protocolStatus.portable || !protocolStatus.supported) ? (
+        <span className="gn-caption text-[var(--ink-muted)]">{t('settings.notAvailable')}</span>
+      ) : (
+        <SegmentedControl
+          ariaLabel={t('r23.deeplink.protocolLabel')}
+          value={settings.desktop.enableProtocolHandler === false ? 'off' : 'on'}
+          onChange={(next) => void updateProtocolEnabled(next === 'on')}
+          options={[
+            { value: 'off', label: t('common.close') },
+            { value: 'on', label: t('settings.turnOn') },
+          ]}
+        />
+      )}
+    </SettingRow>
+  )
+
   return (
     <section aria-label={t('settings.desktopBehaviorAndStartup')}>
       <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.desktopBehaviorAndStartup')}</h2>
@@ -131,68 +200,11 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
         ) : <span className="gn-caption text-[var(--ink-muted)]">{t('settings.exitDirectly')}</span>}
       </SettingRow>
 
-      <SettingRow
-        label={t('settings.startAutomaticallyAtBoot')}
-        description={canSetLoginItem
-          ? linux ? t('settings.itIsOnlyStartedWhen') : t('settings.automaticallyLaunchGlassnewsWhenYou')
-          : capabilities?.loginItemHint ?? t('settings.onlyTheOfficiallyInstalledDesktop')}
-        modified={canSetLoginItem && launch}
-        onReset={() => void updateLogin(false, hidden)}
-      >
-        {canSetLoginItem ? (
-          <SegmentedControl
-            ariaLabel={t('settings.startAutomaticallyAtBoot')}
-            value={launch ? 'on' : 'off'}
-            onChange={(next) => void updateLogin(next === 'on', hidden)}
-            options={[
-              { value: 'off', label: t('common.close') },
-              { value: 'on', label: t('settings.turnOn') },
-            ]}
-          />
-        ) : <span className="gn-caption text-[var(--ink-muted)]">{t('settings.notAvailable')}</span>}
-      </SettingRow>
+      {renderSystemIntegration()}
 
-      {canSetLoginItem && trayEnabled && (!linux || launch) && (
-        <SettingRow
-          label={t('settings.silentlyEnterTheTrayWhen')}
-          description={t('settings.hideTheMainInterfaceWhen')}
-          modified={hidden}
-          onReset={() => void updateLogin(launch, false)}
-        >
-          <SegmentedControl
-            ariaLabel={t('settings.silentlyEnterTheTrayWhen')}
-            value={hidden ? 'on' : 'off'}
-            onChange={(next) => void updateLogin(launch, next === 'on')}
-            options={[
-              { value: 'off', label: t('settings.showMainInterface') },
-              { value: 'on', label: t('settings.silentlyEnterTray') },
-            ]}
-          />
-        </SettingRow>
-      )}
+      {renderTrayOptions()}
 
-      <SettingRow
-        label={t('r23.deeplink.protocolLabel')}
-        description={protocolStatus?.portable
-          ? t('r23.deeplink.portableDisabled')
-          : t('r23.deeplink.protocolDesc')}
-        modified={(settings.desktop.enableProtocolHandler ?? true) !== (DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true)}
-        onReset={() => void updateProtocolEnabled(DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true)}
-      >
-        {protocolStatus && (protocolStatus.portable || !protocolStatus.supported) ? (
-          <span className="gn-caption text-[var(--ink-muted)]">{t('settings.notAvailable')}</span>
-        ) : (
-          <SegmentedControl
-            ariaLabel={t('r23.deeplink.protocolLabel')}
-            value={settings.desktop.enableProtocolHandler === false ? 'off' : 'on'}
-            onChange={(next) => void updateProtocolEnabled(next === 'on')}
-            options={[
-              { value: 'off', label: t('common.close') },
-              { value: 'on', label: t('settings.turnOn') },
-            ]}
-          />
-        )}
-      </SettingRow>
+      {renderStartupOptions()}
       {protocolStatus && protocolStatus.supported && !protocolStatus.portable && (
         <p className="gn-meta -mt-1 mb-3 text-[var(--ink-muted)]">
           {protocolStatus.registered ? t('r23.deeplink.registered') : t('r23.deeplink.notRegistered')}

@@ -154,6 +154,74 @@ export function MobileLibraryTab({
               : filteredReads.length
   const remainingCount = Math.max(0, activeTotal - visibleCount)
 
+  const renderLibraryTabs = () => (
+    <div className="gn-mobile-no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+      {(
+        [
+          { id: 'bookmarks', label: t('mobile.library.bookmarks', { count: bookmarks.length }) },
+          { id: 'highlights', label: t('mobile.a2.library.highlights', { count: highlights.length }) },
+          { id: 'dossiers', label: t('mobile.a3.dossier.title', { count: dossiers.length }) },
+          { id: 'trackings', label: t('mobile.library.trackings', { count: trackings.length }) },
+          { id: 'offline', label: t('mobile.library.offline', { count: offlineArticles.length }) },
+          { id: 'read', label: t('mobile.library.readHistory', { count: readItems.length }) },
+        ] as const
+      ).map((seg) => (
+        <button
+          key={seg.id}
+          type="button"
+          data-testid={`library-seg-${seg.id}`}
+          onClick={() => setSegment(seg.id)}
+          className={cn(
+            'gn-mobile-touch shrink-0 rounded-full border px-3.5 text-xs font-medium',
+            segment === seg.id
+              ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+              : 'border-[var(--rule)] bg-[var(--sheet)] text-[var(--ink)]',
+          )}
+        >
+          {seg.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  const renderReadHistory = () => (
+    segment === 'read' ? (
+      <MobileLibraryReadList
+        items={filteredReads.slice(0, visibleCount)}
+        sourceByNormUrl={sourceByNormUrl}
+        t={t}
+        onOpenReader={onOpenReader}
+        onUnmarkRead={onUnmarkRead}
+      />
+    ) : null
+  )
+
+  const renderLoadMore = () => (
+    remainingCount > 0 ? (
+      <button
+        type="button"
+        onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+        className="gn-mobile-touch w-full rounded-xl border border-[var(--rule-strong)] bg-[var(--sheet)] text-xs font-medium text-[var(--ink)]"
+        data-testid="library-load-more"
+      >
+        {t('mobile.a2.hot.loadMore', { remaining: remainingCount })}
+      </button>
+    ) : null
+  )
+
+  const renderBookmarks = () => (
+    segment === 'bookmarks' ? (
+      <MobileLibraryBookmarksList
+        bookmarks={filteredBookmarks.slice(0, visibleCount)}
+        offlinePackProgress={offlinePackProgress}
+        t={t}
+        onOpenReader={onOpenReader}
+        onRemoveBookmark={onRemoveBookmark}
+        onRunOfflinePack={onRunOfflinePack}
+      />
+    ) : null
+  )
+
   return (
     <section className="space-y-4" aria-label={t('mobile.nav.library')}>
       <div className="grid grid-cols-2 gap-2" data-testid="library-a3-entries">
@@ -175,33 +243,7 @@ export function MobileLibraryTab({
         </button>
       </div>
 
-      <div className="gn-mobile-no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-        {(
-          [
-            { id: 'bookmarks', label: t('mobile.library.bookmarks', { count: bookmarks.length }) },
-            { id: 'highlights', label: t('mobile.a2.library.highlights', { count: highlights.length }) },
-            { id: 'dossiers', label: t('mobile.a3.dossier.title', { count: dossiers.length }) },
-            { id: 'trackings', label: t('mobile.library.trackings', { count: trackings.length }) },
-            { id: 'offline', label: t('mobile.library.offline', { count: offlineArticles.length }) },
-            { id: 'read', label: t('mobile.library.readHistory', { count: readItems.length }) },
-          ] as const
-        ).map((seg) => (
-          <button
-            key={seg.id}
-            type="button"
-            data-testid={`library-seg-${seg.id}`}
-            onClick={() => setSegment(seg.id)}
-            className={cn(
-              'gn-mobile-touch shrink-0 rounded-full border px-3.5 text-xs font-medium',
-              segment === seg.id
-                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                : 'border-[var(--rule)] bg-[var(--sheet)] text-[var(--ink)]',
-            )}
-          >
-            {seg.label}
-          </button>
-        ))}
-      </div>
+      {renderLibraryTabs()}
 
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
@@ -221,16 +263,7 @@ export function MobileLibraryTab({
           onOpenDossier={onOpenDossier}
         />
       ) : null}
-      {segment === 'bookmarks' ? (
-        <MobileLibraryBookmarksList
-          bookmarks={filteredBookmarks.slice(0, visibleCount)}
-          offlinePackProgress={offlinePackProgress}
-          t={t}
-          onOpenReader={onOpenReader}
-          onRemoveBookmark={onRemoveBookmark}
-          onRunOfflinePack={onRunOfflinePack}
-        />
-      ) : null}
+      {renderBookmarks()}
       {segment === 'highlights' ? (
         <MobileLibraryHighlightsList
           highlights={filteredHighlights.slice(0, visibleCount)}
@@ -255,26 +288,9 @@ export function MobileLibraryTab({
           onUnpinOffline={onUnpinOffline}
         />
       ) : null}
-      {segment === 'read' ? (
-        <MobileLibraryReadList
-          items={filteredReads.slice(0, visibleCount)}
-          sourceByNormUrl={sourceByNormUrl}
-          t={t}
-          onOpenReader={onOpenReader}
-          onUnmarkRead={onUnmarkRead}
-        />
-      ) : null}
+      {renderReadHistory()}
 
-      {remainingCount > 0 ? (
-        <button
-          type="button"
-          onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-          className="gn-mobile-touch w-full rounded-xl border border-[var(--rule-strong)] bg-[var(--sheet)] text-xs font-medium text-[var(--ink)]"
-          data-testid="library-load-more"
-        >
-          {t('mobile.a2.hot.loadMore', { remaining: remainingCount })}
-        </button>
-      ) : null}
+      {renderLoadMore()}
     </section>
   )
 }

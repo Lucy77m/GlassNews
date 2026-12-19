@@ -54,6 +54,139 @@ export function WatchlistRail({
   onMarkArticleRead,
 }: WatchlistRailProps) {
   const { t } = useI18n()
+  const renderTagFilter = () => (
+    allSavedTags.length > 0 && (
+      <div className="gn-pill-strip" role="group" aria-label={t('watchlist.filterByFavoriteTags')}>
+        <button
+          type="button"
+          aria-pressed={selectedTag === 'all'}
+          onClick={() => setSelectedTag('all')}
+          className={cn(
+            'gn-filter-pill',
+            selectedTag === 'all' && 'gn-filter-pill-active',
+          )}
+        >{t('watchlist.allTags')}</button>
+        {allSavedTags.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            aria-pressed={selectedTag === tag}
+            onClick={() => setSelectedTag(selectedTag === tag ? 'all' : tag)}
+            className={cn(
+              'gn-filter-pill',
+              selectedTag === tag && 'gn-filter-pill-active',
+            )}
+          >
+            #{tag}
+          </button>
+        ))}
+      </div>
+    )
+  )
+
+  const renderTopicFilter = () => (
+    <div className="space-y-3">
+      <GlassTabs
+        size="xs"
+        className="w-full"
+        itemClassName="flex-1"
+        aria-label={t('watchlist.filterByTopicsOfConcern')}
+        value={topicFilter}
+        onValueChange={setTopicFilter}
+        options={(
+          [
+            ['all', t('common.all')],
+            ['pinned', t('pulse.focus')],
+            ['unread', t('watchlist.thereIsAnUpdate')],
+            ['archived', t('watchlist.archived')],
+          ] as const
+        ).map(([value, label]) => ({ value, label }))}
+      />
+
+      {filteredTracked.length === 0 ? (
+        <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.thereAreCurrentlyNoTopics')}</p>
+      ) : (
+        <VirtualList
+          items={filteredTracked}
+          getKey={getTopicKey}
+          scrollRef={scrollRef}
+          estimateItemHeight={RAIL_ROW_HEIGHT}
+          enabled={!rightRailCollapsed}
+          onVisibleRangeChange={setRange}
+          selectedIndex={filteredTracked.findIndex((item) => item.id === activeTopic?.id)}
+          renderRow={(cluster) => (
+            <TrackedRow
+              cluster={cluster}
+              active={activeTopic?.id === cluster.id}
+              settings={settings}
+              pinned={Boolean(trackings[cluster.id]?.pinned)}
+              unread={unreadCountByTopic[cluster.id] ?? 0}
+              onSelect={setSelectedTopicId}
+            />
+          )}
+        />
+      )}
+    </div>
+  )
+
+  const renderSavedFilters = () => (
+    <div className="gn-watchlist-search">
+      <Search
+        size={13}
+        className="shrink-0 text-[var(--ink-subtle)]"
+        aria-hidden="true"
+      />
+      <input
+        type="search"
+        value={savedSearch}
+        onChange={(e) => setSavedSearch(e.target.value)}
+        placeholder={t('watchlist.searchForCollectionTitlesTags')}
+        aria-label={t('watchlist.searchForFavoriteArticles')}
+        className="gn-watchlist-search-input"
+      />
+      {savedSearch && (
+        <button
+          type="button"
+          aria-label={t('watchlist.clearFavoriteSearch')}
+          onClick={() => setSavedSearch('')}
+          className="gn-icon-btn size-5"
+        >
+          <X size={12} />
+        </button>
+      )}
+    </div>
+  )
+
+  const renderSavedList = () => (
+    filteredSaved.length === 0 ? (
+      <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.thereAreNoCollectionArticles')}</p>
+    ) : (
+      <VirtualList
+        items={filteredSaved}
+        getKey={getSavedKey}
+        scrollRef={scrollRef}
+        estimateItemHeight={RAIL_ROW_HEIGHT}
+        enabled={!rightRailCollapsed}
+        onVisibleRangeChange={setRange}
+        selectedIndex={filteredSaved.findIndex((item) => item.url === activeSaved?.url)}
+        renderRow={(item) => (
+          <SavedRow
+            item={item}
+            active={activeSaved?.url === item.url}
+            isRead={isSavedItemRead(item)}
+            settings={settings}
+            onSelect={(url) => {
+              setSelectedSavedUrl(url)
+              readState?.markSourceRead(item)
+              onMarkArticleRead(url)
+            }}
+            onRemove={onToggleSaveArticle}
+          />
+        )}
+      />
+    )
+  )
+
   return (
         <RailColumn
           scrollRef={scrollRef}
@@ -77,48 +210,7 @@ export function WatchlistRail({
           {tab === 'highlights' ? (
             <HighlightsRail state={highlightsState} />
           ) : tab === 'topics' ? (
-            <div className="space-y-3">
-              <GlassTabs
-                size="xs"
-                className="w-full"
-                itemClassName="flex-1"
-                aria-label={t('watchlist.filterByTopicsOfConcern')}
-                value={topicFilter}
-                onValueChange={setTopicFilter}
-                options={(
-                  [
-                    ['all', t('common.all')],
-                    ['pinned', t('pulse.focus')],
-                    ['unread', t('watchlist.thereIsAnUpdate')],
-                    ['archived', t('watchlist.archived')],
-                  ] as const
-                ).map(([value, label]) => ({ value, label }))}
-              />
-
-              {filteredTracked.length === 0 ? (
-                <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.thereAreCurrentlyNoTopics')}</p>
-              ) : (
-                <VirtualList
-                  items={filteredTracked}
-                  getKey={getTopicKey}
-                  scrollRef={scrollRef}
-                  estimateItemHeight={RAIL_ROW_HEIGHT}
-                  enabled={!rightRailCollapsed}
-                  onVisibleRangeChange={setRange}
-                  selectedIndex={filteredTracked.findIndex((item) => item.id === activeTopic?.id)}
-                  renderRow={(cluster) => (
-                    <TrackedRow
-                      cluster={cluster}
-                      active={activeTopic?.id === cluster.id}
-                      settings={settings}
-                      pinned={Boolean(trackings[cluster.id]?.pinned)}
-                      unread={unreadCountByTopic[cluster.id] ?? 0}
-                      onSelect={setSelectedTopicId}
-                    />
-                  )}
-                />
-              )}
-            </div>
+            renderTopicFilter()
           ) : (
             <div className="space-y-2.5">
               {setSavedSubView && (
@@ -142,31 +234,7 @@ export function WatchlistRail({
               ) : (
                 <>
               <ReadingStatsCard />
-              <div className="gn-watchlist-search">
-                <Search
-                  size={13}
-                  className="shrink-0 text-[var(--ink-subtle)]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={savedSearch}
-                  onChange={(e) => setSavedSearch(e.target.value)}
-                  placeholder={t('watchlist.searchForCollectionTitlesTags')}
-                  aria-label={t('watchlist.searchForFavoriteArticles')}
-                  className="gn-watchlist-search-input"
-                />
-                {savedSearch && (
-                  <button
-                    type="button"
-                    aria-label={t('watchlist.clearFavoriteSearch')}
-                    onClick={() => setSavedSearch('')}
-                    className="gn-icon-btn size-5"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
+              {renderSavedFilters()}
 
               <GlassTabs
                 size="xs"
@@ -184,61 +252,9 @@ export function WatchlistRail({
                 ).map(([value, label]) => ({ value, label }))}
               />
 
-              {allSavedTags.length > 0 && (
-                <div className="gn-pill-strip" role="group" aria-label={t('watchlist.filterByFavoriteTags')}>
-                  <button
-                    type="button"
-                    aria-pressed={selectedTag === 'all'}
-                    onClick={() => setSelectedTag('all')}
-                    className={cn(
-                      'gn-filter-pill',
-                      selectedTag === 'all' && 'gn-filter-pill-active',
-                    )}
-                  >{t('watchlist.allTags')}</button>
-                  {allSavedTags.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      aria-pressed={selectedTag === tag}
-                      onClick={() => setSelectedTag(selectedTag === tag ? 'all' : tag)}
-                      className={cn(
-                        'gn-filter-pill',
-                        selectedTag === tag && 'gn-filter-pill-active',
-                      )}
-                    >
-                      #{tag}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {renderTagFilter()}
 
-              {filteredSaved.length === 0 ? (
-                <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.thereAreNoCollectionArticles')}</p>
-              ) : (
-                <VirtualList
-                  items={filteredSaved}
-                  getKey={getSavedKey}
-                  scrollRef={scrollRef}
-                  estimateItemHeight={RAIL_ROW_HEIGHT}
-                  enabled={!rightRailCollapsed}
-                  onVisibleRangeChange={setRange}
-                  selectedIndex={filteredSaved.findIndex((item) => item.url === activeSaved?.url)}
-                  renderRow={(item) => (
-                    <SavedRow
-                      item={item}
-                      active={activeSaved?.url === item.url}
-                      isRead={isSavedItemRead(item)}
-                      settings={settings}
-                      onSelect={(url) => {
-                        setSelectedSavedUrl(url)
-                        readState?.markSourceRead(item)
-                        onMarkArticleRead(url)
-                      }}
-                      onRemove={onToggleSaveArticle}
-                    />
-                  )}
-                />
-              )}
+              {renderSavedList()}
                 </>
               )}
             </div>

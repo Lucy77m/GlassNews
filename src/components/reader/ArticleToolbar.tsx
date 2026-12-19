@@ -196,30 +196,75 @@ export function ArticleToolbar({
   }
   const currentFont = settings?.reading.readerFontFamily ?? 'serif'
   const currentMeasure = settings?.reading.readerMeasure ?? 'standard'
+  const renderReaderMeta = () => (
+    <div className="gn-meta flex min-w-0 items-center gap-1.5 text-[var(--ink-muted)]">
+      {(onBack || sourceStack.length > 1) && (
+        <button type="button" className="gn-icon-btn size-7 shrink-0"
+          aria-label={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
+          title={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
+          onClick={handleBackNavigation}><ArrowLeft size={15} /></button>
+      )}
+      {inWebMode && readerWebApi && (
+        <>
+          <button type="button" aria-label={t('common.webPageBack')} title={t('common.webPageBack')} className="gn-icon-btn size-7 shrink-0"
+            disabled={clearingWebSession || !webState?.canGoBack} onClick={() => void readerWebApi.goBack()}><ArrowLeft size={14} /></button>
+          <button type="button" aria-label={t('common.refreshWebPage')} title={t('common.refreshWebPage')} className="gn-icon-btn size-7 shrink-0"
+            disabled={clearingWebSession} onClick={() => void readerWebApi.reload()}><RotateCw size={14} className={webState?.loading ? 'animate-spin' : undefined} /></button>
+          <button type="button" aria-label={t('r22.scroll.webTop')} title={t('r22.scroll.webTop')} className="gn-icon-btn size-7 shrink-0"
+            disabled={clearingWebSession} onClick={() => void readerWebApi.scrollToTop()}><ArrowUp size={14} aria-hidden /></button>
+        </>
+      )}
+      <span className="min-w-0 truncate" title={inWebMode ? pageDomain : formatDateZh(activeSource.publishedAt)}>
+        {clearingWebSession ? t('common.cleaningWebLoginSession') : inWebMode ? pageDomain : displaySourceName(activeSource) + ' · ' + formatRelativeTimeZh(activeSource.publishedAt)}
+      </span>
+    </div>
+  )
+
+  const renderBilingualControls = () => (
+    webBilingual.visible && webBilingual.hasBilingualApi && (
+      <>
+        <button type="button" className="gn-reader-mini-btn"
+          aria-label={webBilingual.active ? t('reader.restoreOriginal') : t('reader.bilingual')}
+          aria-pressed={webBilingual.active}
+          title={webBilingual.error ?? (webBilingual.active ? t('reader.restoreOriginal') : t('reader.bilingualTitle'))}
+          disabled={clearingWebSession || webBilingual.pending}
+          onClick={() => void webBilingual.toggleBilingual()}>
+          <Languages size={14} aria-hidden className={webBilingual.running ? 'animate-pulse text-[var(--accent)]' : webBilingual.active ? 'text-[var(--accent)]' : undefined} />
+        </button>
+        {webBilingual.active && (
+          <span className="gn-meta hidden items-center gap-1 text-[var(--ink-muted)] lg:inline-flex"
+            title={t('reader.bilingualProgress', { translated: webBilingual.progress.translated, total: webBilingual.progress.total })}>
+            {webBilingual.running
+              ? `${webBilingual.progress.translated}/${webBilingual.progress.total || '…'}`
+              : webBilingual.bilingual.status === 'complete' ? t('reader.bilingualComplete') : t('reader.bilingualShort')}
+          </span>
+        )}
+        <select aria-label={t('reader.bilingualEngine')}
+          className="gn-select h-7 rounded border border-[var(--rule)] bg-[var(--sheet)] px-1 text-[12px] text-[var(--ink-muted)]"
+          value={webBilingual.engine}
+          disabled={clearingWebSession || webBilingual.pending}
+          onChange={(event) => void webBilingual.switchEngine(event.target.value as ReaderWebBilingualEngine)}>
+          {(Object.keys(webBilingual.engineLabels) as ReaderWebBilingualEngine[]).map((engine) => (
+            <option key={engine} value={engine}>{t(`engine.${engine}` as I18nKey)}</option>
+          ))}
+        </select>
+        {webBilingual.showMute && webBilingual.hasMuteApi && (
+          <button type="button" className="gn-reader-mini-btn"
+            aria-label={webBilingual.muted ? t('reader.unmute') : t('reader.mute')}
+            aria-pressed={webBilingual.muted}
+            title={t('reader.muteTitle')}
+            onClick={() => void webBilingual.toggleMute()}>
+            {webBilingual.muted ? <VolumeX size={14} aria-hidden /> : <Volume2 size={14} aria-hidden />}
+          </button>
+        )}
+      </>
+    )
+  )
+
   return (
       <div role="toolbar" aria-label={t('common.textReadingTools')}
         className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
-        <div className="gn-meta flex min-w-0 items-center gap-1.5 text-[var(--ink-muted)]">
-          {(onBack || sourceStack.length > 1) && (
-            <button type="button" className="gn-icon-btn size-7 shrink-0"
-              aria-label={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
-              title={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
-              onClick={handleBackNavigation}><ArrowLeft size={15} /></button>
-          )}
-          {inWebMode && readerWebApi && (
-            <>
-              <button type="button" aria-label={t('common.webPageBack')} title={t('common.webPageBack')} className="gn-icon-btn size-7 shrink-0"
-                disabled={clearingWebSession || !webState?.canGoBack} onClick={() => void readerWebApi.goBack()}><ArrowLeft size={14} /></button>
-              <button type="button" aria-label={t('common.refreshWebPage')} title={t('common.refreshWebPage')} className="gn-icon-btn size-7 shrink-0"
-                disabled={clearingWebSession} onClick={() => void readerWebApi.reload()}><RotateCw size={14} className={webState?.loading ? 'animate-spin' : undefined} /></button>
-              <button type="button" aria-label={t('r22.scroll.webTop')} title={t('r22.scroll.webTop')} className="gn-icon-btn size-7 shrink-0"
-                disabled={clearingWebSession} onClick={() => void readerWebApi.scrollToTop()}><ArrowUp size={14} aria-hidden /></button>
-            </>
-          )}
-          <span className="min-w-0 truncate" title={inWebMode ? pageDomain : formatDateZh(activeSource.publishedAt)}>
-            {clearingWebSession ? t('common.cleaningWebLoginSession') : inWebMode ? pageDomain : displaySourceName(activeSource) + ' · ' + formatRelativeTimeZh(activeSource.publishedAt)}
-          </span>
-        </div>
+        {renderReaderMeta()}
 
         <div className="flex shrink-0 items-center gap-1">
           {!inWebMode && tocItems.length > 0 && (
@@ -258,44 +303,7 @@ export function ArticleToolbar({
                 { value: 'pure', label: t('reader.pureMode') }, { value: 'web', label: t('reader.webMode') },
               ]} />
           )}
-          {webBilingual.visible && webBilingual.hasBilingualApi && (
-            <>
-              <button type="button" className="gn-reader-mini-btn"
-                aria-label={webBilingual.active ? t('reader.restoreOriginal') : t('reader.bilingual')}
-                aria-pressed={webBilingual.active}
-                title={webBilingual.error ?? (webBilingual.active ? t('reader.restoreOriginal') : t('reader.bilingualTitle'))}
-                disabled={clearingWebSession || webBilingual.pending}
-                onClick={() => void webBilingual.toggleBilingual()}>
-                <Languages size={14} aria-hidden className={webBilingual.running ? 'animate-pulse text-[var(--accent)]' : webBilingual.active ? 'text-[var(--accent)]' : undefined} />
-              </button>
-              {webBilingual.active && (
-                <span className="gn-meta hidden items-center gap-1 text-[var(--ink-muted)] lg:inline-flex"
-                  title={t('reader.bilingualProgress', { translated: webBilingual.progress.translated, total: webBilingual.progress.total })}>
-                  {webBilingual.running
-                    ? `${webBilingual.progress.translated}/${webBilingual.progress.total || '…'}`
-                    : webBilingual.bilingual.status === 'complete' ? t('reader.bilingualComplete') : t('reader.bilingualShort')}
-                </span>
-              )}
-              <select aria-label={t('reader.bilingualEngine')}
-                className="gn-select h-7 rounded border border-[var(--rule)] bg-[var(--sheet)] px-1 text-[12px] text-[var(--ink-muted)]"
-                value={webBilingual.engine}
-                disabled={clearingWebSession || webBilingual.pending}
-                onChange={(event) => void webBilingual.switchEngine(event.target.value as ReaderWebBilingualEngine)}>
-                {(Object.keys(webBilingual.engineLabels) as ReaderWebBilingualEngine[]).map((engine) => (
-                  <option key={engine} value={engine}>{t(`engine.${engine}` as I18nKey)}</option>
-                ))}
-              </select>
-              {webBilingual.showMute && webBilingual.hasMuteApi && (
-                <button type="button" className="gn-reader-mini-btn"
-                  aria-label={webBilingual.muted ? t('reader.unmute') : t('reader.mute')}
-                  aria-pressed={webBilingual.muted}
-                  title={t('reader.muteTitle')}
-                  onClick={() => void webBilingual.toggleMute()}>
-                  {webBilingual.muted ? <VolumeX size={14} aria-hidden /> : <Volume2 size={14} aria-hidden />}
-                </button>
-              )}
-            </>
-          )}
+          {renderBilingualControls()}
           {activeSource.audioUrl && (
             <PodcastListenButton
               audioUrl={activeSource.audioUrl}
@@ -335,54 +343,8 @@ export function ArticleToolbar({
                   onClick={() => void handleTranslateArticle('byok-llm')}>{t('common.switchToAiRefinedTranslation')}</button>
               )}
               {!inWebMode && <button type="button" disabled={loading} onClick={handleForceRefresh}>{t('common.reCrawlTheText')}</button>}
-              <button
-                type="button"
-                onClick={() => {
-                  const built = buildArticleMarkdown({
-                    source: activeSource,
-                    doc,
-                    highlights,
-                    note: savedNote,
-                    tags: savedTags,
-                    includeBody: settings?.vault.includeBodyInExport ?? true,
-                    includeTranslation: settings?.vault.includeTranslationInExport ?? false,
-                    resolveTranslation: settings
-                      ? (text) => resolveTranslationEntry(text, settings)
-                      : undefined,
-                  })
-                  void navigator.clipboard
-                    ?.writeText(built.markdown)
-                    .then(() => onToast?.(t('common.markdownNoteCopied')))
-                    .catch(() => onToast?.(t('modals.copyFailedPleaseCheckClipboard')))
-                }}
-              >{t('common.copyMarkdown')}</button>
-              <button
-                type="button"
-                onClick={() => {
-                  const built = buildArticleMarkdown({
-                    source: activeSource,
-                    doc,
-                    highlights,
-                    note: savedNote,
-                    tags: savedTags,
-                    includeBody: settings?.vault.includeBodyInExport ?? true,
-                    includeTranslation: settings?.vault.includeTranslationInExport ?? false,
-                    resolveTranslation: settings
-                      ? (text) => resolveTranslationEntry(text, settings)
-                      : undefined,
-                  })
-                  void getPlatformAdapter()
-                    .vault.saveAsMarkdown({
-                      title: doc?.title || activeSource.title,
-                      markdown: built.markdown,
-                    })
-                    .then((res) => {
-                      if (res.ok) onToast?.(t('common.markdownNoteSaved'))
-                      else if (!res.canceled && res.error) onToast?.(res.error)
-                    })
-                    .catch(() => onToast?.(t('common.failedToSaveMarkdownPlease')))
-                }}
-              >{t('common.saveAsMd')}</button>
+              {renderHighlightTools({ activeSource, doc, highlights, savedNote, savedTags, settings, onToast, t })}
+              {renderHighlightActions({ activeSource, doc, highlights, savedNote, savedTags, settings, onToast, t })}
               {getR21Bridge() && (
                 <>
                   <button type="button" onClick={() => void exportBroadsheetHtml()}>{t('r21.export.broadsheetHtml')}</button>
@@ -422,46 +384,7 @@ export function ArticleToolbar({
                   >{t(`r23.typography.${measure}` as I18nKey)}</button>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!settings?.vault.directory) {
-                    onToast?.(t('modals.pleaseFirstBindTheLocal'))
-                    return
-                  }
-                  const built = buildArticleMarkdown({
-                    source: activeSource,
-                    doc,
-                    highlights,
-                    note: savedNote,
-                    tags: savedTags,
-                    includeBody: settings.vault.includeBodyInExport,
-                    includeTranslation: settings.vault.includeTranslationInExport,
-                    resolveTranslation: (text) => resolveTranslationEntry(text, settings),
-                  })
-                  void getPlatformAdapter()
-                    .vault.exportMarkdown({
-                      kind: 'article',
-                      glassnewsId: built.glassnewsId,
-                      title: doc?.title || activeSource.title,
-                      markdown: built.markdown,
-                    })
-                    .then((res) => {
-                      if (res.ok) {
-                        const verb =
-                          res.action === 'updated'
-                            ? t('modals.updated')
-                            : res.action === 'suffixed'
-                              ? t('modals.newArticleSavedAs')
-                              : t('modals.hasBeenWritten')
-                        onToast?.(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || '' }))
-                      } else if (res.error) {
-                        onToast?.(res.error)
-                      }
-                    })
-                    .catch(() => onToast?.(t('common.failedToWriteToLocal')))
-                }}
-              >{t('modals.writeToLocalNoteLibrary')}</button>
+              {renderReaderSettings({ settings, onToast, t, activeSource, doc, highlights, savedNote, savedTags })}
               {inWebMode && readerWebApi && (
                 <button type="button" disabled={clearingWebSession} onClick={() => {
                   void clearWebSession()
@@ -490,5 +413,162 @@ export function ArticleToolbar({
           </GlassButtonGroup>
         </div>
       </div>
+  )
+}
+
+function renderHighlightTools({
+  activeSource,
+  doc,
+  highlights,
+  savedNote,
+  savedTags,
+  settings,
+  onToast,
+  t,
+}: {
+  activeSource: SourceItem
+  doc: ArticleDocument | null
+  highlights: ArticleHighlight[]
+  savedNote: string | undefined
+  savedTags: string[] | undefined
+  settings: SettingsV1 | undefined
+  onToast: ((message: string) => void) | undefined
+  t: ReturnType<typeof useI18n>['t']
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const built = buildArticleMarkdown({
+          source: activeSource,
+          doc,
+          highlights,
+          note: savedNote,
+          tags: savedTags,
+          includeBody: settings?.vault.includeBodyInExport ?? true,
+          includeTranslation: settings?.vault.includeTranslationInExport ?? false,
+          resolveTranslation: settings
+            ? (text) => resolveTranslationEntry(text, settings)
+            : undefined,
+        })
+        void navigator.clipboard
+          ?.writeText(built.markdown)
+          .then(() => onToast?.(t('common.markdownNoteCopied')))
+          .catch(() => onToast?.(t('modals.copyFailedPleaseCheckClipboard')))
+      }}
+    >{t('common.copyMarkdown')}</button>
+  )
+}
+
+function renderReaderSettings({
+  settings,
+  onToast,
+  t,
+  activeSource,
+  doc,
+  highlights,
+  savedNote,
+  savedTags,
+}: {
+  settings: SettingsV1 | undefined
+  onToast: ((message: string) => void) | undefined
+  t: ReturnType<typeof useI18n>['t']
+  activeSource: SourceItem
+  doc: ArticleDocument | null
+  highlights: ArticleHighlight[]
+  savedNote: string | undefined
+  savedTags: string[] | undefined
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (!settings?.vault.directory) {
+          onToast?.(t('modals.pleaseFirstBindTheLocal'))
+          return
+        }
+        const built = buildArticleMarkdown({
+          source: activeSource,
+          doc,
+          highlights,
+          note: savedNote,
+          tags: savedTags,
+          includeBody: settings.vault.includeBodyInExport,
+          includeTranslation: settings.vault.includeTranslationInExport,
+          resolveTranslation: (text) => resolveTranslationEntry(text, settings),
+        })
+        void getPlatformAdapter()
+          .vault.exportMarkdown({
+            kind: 'article',
+            glassnewsId: built.glassnewsId,
+            title: doc?.title || activeSource.title,
+            markdown: built.markdown,
+          })
+          .then((res) => {
+            if (res.ok) {
+              const verb =
+                res.action === 'updated'
+                  ? t('modals.updated')
+                  : res.action === 'suffixed'
+                    ? t('modals.newArticleSavedAs')
+                    : t('modals.hasBeenWritten')
+              onToast?.(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || '' }))
+            } else if (res.error) {
+              onToast?.(res.error)
+            }
+          })
+          .catch(() => onToast?.(t('common.failedToWriteToLocal')))
+      }}
+    >{t('modals.writeToLocalNoteLibrary')}</button>
+  )
+}
+
+function renderHighlightActions({
+  activeSource,
+  doc,
+  highlights,
+  savedNote,
+  savedTags,
+  settings,
+  onToast,
+  t,
+}: {
+  activeSource: SourceItem
+  doc: ArticleDocument | null
+  highlights: ArticleHighlight[]
+  savedNote: string | undefined
+  savedTags: string[] | undefined
+  settings: SettingsV1 | undefined
+  onToast: ((message: string) => void) | undefined
+  t: ReturnType<typeof useI18n>['t']
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const built = buildArticleMarkdown({
+          source: activeSource,
+          doc,
+          highlights,
+          note: savedNote,
+          tags: savedTags,
+          includeBody: settings?.vault.includeBodyInExport ?? true,
+          includeTranslation: settings?.vault.includeTranslationInExport ?? false,
+          resolveTranslation: settings
+            ? (text) => resolveTranslationEntry(text, settings)
+            : undefined,
+        })
+        void getPlatformAdapter()
+          .vault.saveAsMarkdown({
+            title: doc?.title || activeSource.title,
+            markdown: built.markdown,
+          })
+          .then((res) => {
+            if (res.ok) onToast?.(t('common.markdownNoteSaved'))
+            else if (!res.canceled && res.error) onToast?.(res.error)
+          })
+          .catch(() => onToast?.(t('common.failedToSaveMarkdownPlease')))
+      }}
+    >{t('common.saveAsMd')}</button>
   )
 }

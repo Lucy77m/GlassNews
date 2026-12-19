@@ -1,0 +1,64 @@
+import { Flame } from 'lucide-react'
+import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
+import type { SearchHit, SearchQueryResult } from '@/contracts/r8'
+import type { ViewId } from '@/lib/workspace-filters'
+import type { SettingsSectionId } from '@/settings/schema'
+import { type PaperThemeId } from '@/styles/palette'
+
+
+
+export type CommandGroupId = 'search' | 'topics' | 'views' | 'themes' | 'actions'
+
+export type CommandItem = {
+  id: string
+  group: CommandGroupId
+  label: string
+  subtitle?: string
+  keywords: string
+  shortcut?: string
+  active?: boolean
+  themeSwatch?: { canvas: string; sheet: string; accent: string }
+  icon?: typeof Flame
+  run: () => void | Promise<void>
+}
+
+export type PaletteCommandItemOptions = {
+  query: string
+  searchResult: SearchQueryResult | null
+  clusters: TopicCluster[]
+  activeClusterId: string
+  view: ViewId
+  paperTheme: PaperThemeId
+  focusMode: boolean
+  rightRailCollapsed: boolean
+  canOpenContrast: boolean
+  networkMode: NetworkMode
+  onSelectReading: (tab: 'saved' | 'highlights', id: string, url: string) => void
+  onSelectDebate: (id: string) => void
+  onSelectCluster: (id: string) => void | Promise<void>
+  onSelectSource?: (hit: {
+    url: string
+    title: string
+    platform?: Platform
+    sourceLabel?: string
+    topicId?: string
+  }) => void
+  onSelectView: (view: ViewId) => void
+  onSelectPaperTheme: (theme: PaperThemeId) => void
+  onSyncAll?: () => void
+  onToggleNetworkMode?: () => void
+  onToggleFocusMode: () => void
+  onToggleRightRail: () => void
+  onOpenContrast: () => void
+  onOpenBriefing?: () => void
+  onOpenCapture: () => void
+  onOpenExport: () => void
+  onOpenSettings: () => void
+  onOpenSettingsSection?: (section: SettingsSectionId) => void
+  onSelectDossier?: (id: string) => void
+  onSelectLocalDoc?: (id: string, url?: string) => void
+  onOpenHelp: () => void
+  onClose: () => void
+  setHighlightedId: (id: string | null) => void
+  setPreview: (hit: SearchHit) => void
+}

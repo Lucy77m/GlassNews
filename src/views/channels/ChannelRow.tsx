@@ -1,0 +1,116 @@
+import { ListTitleText } from '@/components/common/BilingualText'
+import { memo } from 'react'
+import { Bookmark, BookmarkCheck, Check, Circle, ExternalLink } from 'lucide-react'
+import type { SourceItem } from '@/contracts/glassnews'
+import { formatRelativeTimeZh } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { PodcastListenButton } from '@/components/audio/PodcastListenButton'
+import { useI18n } from '@/i18n/useI18n'
+import { heatLabel } from './channel-labels'
+
+export const ChannelRow = memo(function ChannelRow({
+  item, index, settings, active, saved, read = false, organize = false, selected = false, onToggleSelect, onSelect, onOpenInNewTab, onToggleSave, onToggleRead,
+}: {
+  item: SourceItem
+  index: number
+  settings: SettingsV1
+  active: boolean
+  saved: boolean
+  read?: boolean
+  organize?: boolean
+  selected?: boolean
+  onToggleSelect?: () => void
+  onSelect: (item: SourceItem) => void
+  onOpenInNewTab?: (item: SourceItem) => void
+  onToggleSave: (item: SourceItem) => void
+  onToggleRead?: (item: SourceItem) => void
+}) {
+  const { t } = useI18n()
+
+  const rank = item.sourceRank && item.sourceRank > 0 ? item.sourceRank : index + 1
+  const heat = heatLabel(item)
+  const markers = [
+    item.region === 'en' ? t('common.foreignLanguage') : '',
+    item.articleCached ? t('channels.fullText') : '',
+  ].filter(Boolean).join(' · ')
+  const renderReadToggle = () => (
+    onToggleRead && (
+      <button type="button" aria-pressed={read}
+        title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}
+        aria-label={(read ? t('channels.markAsUnread2') : t('channels.markAsRead')) + item.title}
+        className={cn('gn-icon-btn gn-row-action size-7', read && 'text-[var(--ink-muted)]')}
+        onClick={() => onToggleRead(item)}>
+        {read ? <Circle size={13} aria-hidden /> : <Check size={14} aria-hidden />}
+      </button>
+    )
+  )
+
+  const renderItemButton = () => (
+    <button type="button" aria-current={active ? 'true' : undefined}
+      className={cn('gn-feed-row', onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}
+      onClick={(event) => {
+        if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault()
+          onOpenInNewTab(item)
+          return
+        }
+        onSelect(item)
+      }}
+      onAuxClick={(event) => {
+        if (event.button === 1 && onOpenInNewTab) {
+          event.preventDefault()
+          onOpenInNewTab(item)
+        }
+      }}>
+      <ListTitleText text={item.title} settings={settings} />
+      <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
+        {String(rank).padStart(2, '0')} · {formatRelativeTimeZh(item.publishedAt)}
+        {heat ? ` · ${heat}` : ''}
+        {markers ? ` · ${markers}` : ''}
+      </span>
+    </button>
+  )
+
+  return (
+    <div className="group relative" data-read={read ? 'true' : undefined}>
+      {renderItemButton()}
+      <div className="absolute top-2 right-2 flex items-center gap-0.5">
+        {organize && (
+          <input
+            type="checkbox"
+            checked={selected}
+            aria-label={`${t('r21.batch.selected', { count: 1 })} ${item.title}`}
+            onChange={() => onToggleSelect?.()}
+            className="mr-0.5 cursor-pointer"
+          />
+        )}
+        {item.audioUrl && !organize && (
+          <PodcastListenButton
+            audioUrl={item.audioUrl}
+            title={item.title}
+            durationSec={item.audioDurationSec}
+            iconOnly
+            className="size-7 justify-center px-0"
+          />
+        )}
+        {onOpenInNewTab && (
+          <button type="button"
+            title={t('r20.tabs.openNew')}
+            aria-label={`${t('r20.tabs.openNew')} ${item.title}`}
+            className="gn-icon-btn gn-row-action size-7 text-[var(--ink-subtle)]"
+            onClick={() => onOpenInNewTab(item)}>
+            <ExternalLink size={13} aria-hidden />
+          </button>
+        )}
+        {renderReadToggle()}
+        <button type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + item.title}
+          className={cn('gn-icon-btn gn-row-action size-7',
+            saved && 'opacity-100 text-[var(--accent)]')}
+          onClick={() => onToggleSave(item)}>
+          {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+        </button>
+      </div>
+    </div>
+  )
+})

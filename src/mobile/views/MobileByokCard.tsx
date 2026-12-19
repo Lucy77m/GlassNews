@@ -32,7 +32,7 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
   const [apiKey, setApiKey] = useState('')
   const [keySaved, setKeySaved] = useState(false)
   const [testing, setTesting] = useState(false)
-  const providerEdits = useRef<Promise<void>>(Promise.resolve())
+  const providerEdits = useRef<Promise<void> | null>(null)
   const activeProviderId = settings.byokActiveProviderId ?? settings.byokProviders[0]?.id ?? ''
   const activeProvider = settings.byokProviders.find((p) => p.id === activeProviderId)
 
@@ -51,7 +51,7 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
   }, [activeProviderId])
 
   const enqueueProviderEdit = (edit: () => Promise<void>): Promise<void> => {
-    const next = providerEdits.current.then(edit)
+    const next = (providerEdits.current ?? Promise.resolve()).then(edit)
     providerEdits.current = next.catch(() => {})
     return next
   }
@@ -113,6 +113,151 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
   const clampBudget = (value: number, fallback: number) =>
     Number.isFinite(value) ? Math.min(32000, Math.max(512, Math.round(value))) : fallback
 
+  const renderProviderPicker = () => (
+    <div className="grid grid-cols-3 gap-1.5">
+      {PROVIDER_KINDS.map((kind) => {
+        const existing = settings.byokProviders.find((p) => p.kind === kind)
+        return (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => {
+              if (existing) {
+                void onUpdateSettings({ byokActiveProviderId: existing.id })
+              } else {
+                const id = `${kind}-${Date.now().toString(36)}`
+                void onUpdateSettings({
+                  byokProviders: [
+                    ...settings.byokProviders,
+                    {
+                      id,
+                      kind,
+                      label: kind,
+                      baseUrl: kind === 'ollama' ? 'https://ollama.example.com' : '',
+                      model: '',
+                      allowLanSelfHosted: false,
+                    },
+                  ],
+                  byokActiveProviderId: id,
+                })
+              }
+            }}
+            className={cn(
+              'gn-mobile-touch rounded-lg border text-xs font-medium',
+              activeProvider?.kind === kind
+                ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
+                : 'border-[var(--rule)] bg-[var(--canvas)] text-[var(--ink)]',
+            )}
+          >
+            {t(KIND_LABEL_KEY[kind])}
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  const renderProviderForm = () => (
+    activeProvider ? (
+      <>
+        <label className="block space-y-1">
+          <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokBaseUrl')}</span>
+          <input
+            type="url"
+            value={activeProvider.baseUrl}
+            readOnly={keySaved && activeProvider.kind !== 'ollama'}
+            onChange={(e) => updateProvider({ baseUrl: e.target.value })}
+            placeholder="https://api.example.com"
+            className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
+            data-testid="byok-base-url"
+          />
+          {keySaved && activeProvider.kind !== 'ollama' && (
+            <span className="block text-xs text-[var(--muted)]">
+              {t('mobile.a3.settings.byokClearKeyBeforeTargetChange')}
+            </span>
+          )}
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokModel')}</span>
+          <input
+            type="text"
+            value={activeProvider.model}
+            onChange={(e) => updateProvider({ model: e.target.value })}
+            placeholder="gpt-4o-mini"
+            className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
+            data-testid="byok-model"
+          />
+        </label>
+
+        {activeProvider.kind === 'ollama' ? (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={activeProvider.allowLanSelfHosted === true}
+            onClick={() => updateProvider({ allowLanSelfHosted: !(activeProvider.allowLanSelfHosted === true) })}
+            className="gn-mobile-touch flex w-full items-center justify-between rounded-lg border border-[var(--rule)] px-3 py-2 text-xs text-[var(--ink)]"
+            data-testid="byok-ollama-lan"
+          >
+            <span>{t('mobile.a3.settings.byokOllamaLan')}</span>
+            <span className="font-semibold">
+              {activeProvider.allowLanSelfHosted ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
+            </span>
+          </button>
+        ) : (
+          <div className="space-y-1">
+            <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokApiKey')}</span>
+            <div className="flex gap-2">
+              <input
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                aria-label={t('mobile.a3.settings.byokApiKey')}
+                className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
+                data-testid="byok-api-key"
+              />
+              <button
+                type="button"
+                disabled={!apiKey.trim()}
+                onClick={() => void saveKey()}
+                className="gn-mobile-touch inline-flex items-center justify-center rounded-lg border border-[var(--rule-strong)] px-3 disabled:opacity-50"
+                aria-label={t('mobile.a3.settings.byokApiKey')}
+              >
+                <KeyRound className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              {keySaved ? (
+                <p className="text-xs font-medium text-[var(--muted)]">
+                  {t('mobile.a3.settings.byokKeySaved')}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                disabled={!keySaved}
+                onClick={() => void clearKey()}
+                className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-40"
+                data-testid="byok-clear-key"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t('mobile.a3.settings.byokClearKey')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={testing}
+          onClick={() => void runTest()}
+          className="gn-mobile-capsule gap-1.5"
+          data-testid="byok-test-btn"
+        >
+          <RefreshCw className={cn('h-3.5 w-3.5', testing && 'animate-spin')} />
+          {t('mobile.a3.settings.byokTest')}
+        </button>
+      </>
+    ) : null
+  )
+
   return (
     <div className="gn-mobile-card space-y-3 p-4" data-testid="mobile-byok-card">
       <div className="flex items-center justify-between gap-2">
@@ -136,146 +281,9 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
 
       {settings.byokEnabled ? (
         <div className="space-y-2.5 border-t border-[var(--rule)] pt-3">
-          <div className="grid grid-cols-3 gap-1.5">
-            {PROVIDER_KINDS.map((kind) => {
-              const existing = settings.byokProviders.find((p) => p.kind === kind)
-              return (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => {
-                    if (existing) {
-                      void onUpdateSettings({ byokActiveProviderId: existing.id })
-                    } else {
-                      const id = `${kind}-${Date.now().toString(36)}`
-                      void onUpdateSettings({
-                        byokProviders: [
-                          ...settings.byokProviders,
-                          {
-                            id,
-                            kind,
-                            label: kind,
-                            baseUrl: kind === 'ollama' ? 'https://ollama.example.com' : '',
-                            model: '',
-                            allowLanSelfHosted: false,
-                          },
-                        ],
-                        byokActiveProviderId: id,
-                      })
-                    }
-                  }}
-                  className={cn(
-                    'gn-mobile-touch rounded-lg border text-xs font-medium',
-                    activeProvider?.kind === kind
-                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]'
-                      : 'border-[var(--rule)] bg-[var(--canvas)] text-[var(--ink)]',
-                  )}
-                >
-                  {t(KIND_LABEL_KEY[kind])}
-                </button>
-              )
-            })}
-          </div>
+          {renderProviderPicker()}
 
-          {activeProvider ? (
-            <>
-              <label className="block space-y-1">
-                <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokBaseUrl')}</span>
-                <input
-                  type="url"
-                  value={activeProvider.baseUrl}
-                  readOnly={keySaved && activeProvider.kind !== 'ollama'}
-                  onChange={(e) => updateProvider({ baseUrl: e.target.value })}
-                  placeholder="https://api.example.com"
-                  className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
-                  data-testid="byok-base-url"
-                />
-                {keySaved && activeProvider.kind !== 'ollama' && (
-                  <span className="block text-xs text-[var(--muted)]">
-                    {t('mobile.a3.settings.byokClearKeyBeforeTargetChange')}
-                  </span>
-                )}
-              </label>
-              <label className="block space-y-1">
-                <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokModel')}</span>
-                <input
-                  type="text"
-                  value={activeProvider.model}
-                  onChange={(e) => updateProvider({ model: e.target.value })}
-                  placeholder="gpt-4o-mini"
-                  className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
-                  data-testid="byok-model"
-                />
-              </label>
-
-              {activeProvider.kind === 'ollama' ? (
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={activeProvider.allowLanSelfHosted === true}
-                  onClick={() => updateProvider({ allowLanSelfHosted: !(activeProvider.allowLanSelfHosted === true) })}
-                  className="gn-mobile-touch flex w-full items-center justify-between rounded-lg border border-[var(--rule)] px-3 py-2 text-xs text-[var(--ink)]"
-                  data-testid="byok-ollama-lan"
-                >
-                  <span>{t('mobile.a3.settings.byokOllamaLan')}</span>
-                  <span className="font-semibold">
-                    {activeProvider.allowLanSelfHosted ? t('mobile.a3.common.on') : t('mobile.a3.common.off')}
-                  </span>
-                </button>
-              ) : (
-                <div className="space-y-1">
-                  <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokApiKey')}</span>
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value)}
-                      aria-label={t('mobile.a3.settings.byokApiKey')}
-                      className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
-                      data-testid="byok-api-key"
-                    />
-                    <button
-                      type="button"
-                      disabled={!apiKey.trim()}
-                      onClick={() => void saveKey()}
-                      className="gn-mobile-touch inline-flex items-center justify-center rounded-lg border border-[var(--rule-strong)] px-3 disabled:opacity-50"
-                      aria-label={t('mobile.a3.settings.byokApiKey')}
-                    >
-                      <KeyRound className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {keySaved ? (
-                      <p className="text-xs font-medium text-[var(--muted)]">
-                        {t('mobile.a3.settings.byokKeySaved')}
-                      </p>
-                    ) : null}
-                    <button
-                      type="button"
-                      disabled={!keySaved}
-                      onClick={() => void clearKey()}
-                      className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] px-3 text-xs font-medium text-[var(--ink)] disabled:opacity-40"
-                      data-testid="byok-clear-key"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      {t('mobile.a3.settings.byokClearKey')}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                disabled={testing}
-                onClick={() => void runTest()}
-                className="gn-mobile-capsule gap-1.5"
-                data-testid="byok-test-btn"
-              >
-                <RefreshCw className={cn('h-3.5 w-3.5', testing && 'animate-spin')} />
-                {t('mobile.a3.settings.byokTest')}
-              </button>
-            </>
-          ) : null}
+          {renderProviderForm()}
 
           <div className="space-y-2 border-t border-[var(--rule)] pt-2">
             <label className="block space-y-1">

@@ -1,3 +1,5 @@
+import type { CommandItem } from '@/components/modals/palette-types'
+import type { SearchQueryResult } from '@/contracts/r8'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { CornerDownLeft, Pin, Search, X } from 'lucide-react'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
@@ -125,7 +127,7 @@ export function CommandPaletteModal({
   onClose,
 }: CommandPaletteModalProps) {
   const { t } = useI18n()
-  
+
   const cardRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -325,210 +327,11 @@ export function CommandPaletteModal({
 
   const results = !preview && (
     <>
-        <div className="flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
-          <Search size={16} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
-          <input
-            type="text"
-            role="combobox"
-            aria-expanded="true"
-            aria-autocomplete="list"
-            aria-controls="command-results"
-            aria-activedescendant={
-              filteredItems[highlightedIdx] ? `command-${filteredItems[highlightedIdx].id}` : undefined
-            }
-            data-autofocus
-            ref={inputRef}
-            value={query}
-            onKeyDown={handleKeyDown}
-            onChange={(event) => {
-              setHighlightedId(null)
-              setQuery(event.target.value)
-            }}
-            placeholder={t('modals.searchLocalNewsTitlesText')}
-            aria-label={t('modals.searchForNewsOrOrders')}
-            className="gn-ui min-w-0 w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
-          />
-          {searchingLocal && (
-            <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('modals.searching')}</span>
-          )}
-          {searchFailed && (
-            <button
-              type="button"
-              className="gn-meta shrink-0 rounded-[var(--r-sm)] px-2 py-1 text-[var(--vermilion)] hover:bg-[var(--vermilion-soft)]"
-              onClick={() => {
-                retry()
-                inputRef.current?.focus()
-              }}
-            >{t('modals.localRetrievalFailedTryAgain')}</button>
-          )}
-          {!searchingLocal && searchResult && query.trim().length > 0 && (
-            <span className="gn-meta shrink-0 rounded-[var(--r-pill)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[12px] text-[var(--ink-subtle)]">
-              {searchResult.mode === 'fts5' ? 'FTS5' : t('modals.accurate')} · {searchResult.tookMs}ms
-            </span>
-          )}
-          <kbd className="gn-kbd shrink-0">Esc</kbd>
-        </div>
+        {renderCommandInput({ filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, t, searchingLocal, searchFailed, retry, searchResult })}
 
-        <div
-          aria-label={t('modals.searchScopeAndTimeFilter')}
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-4 py-2"
-        >
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('modals.searchScope')}>
-            {SCOPE_OPTIONS.map((opt) => {
-              const active = scope === opt.value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => {
-                    setHighlightedId(null)
-                    setScope(opt.value)
-                    inputRef.current?.focus()
-                  }}
-                  aria-pressed={active}
-                  className={cn(
-                    'cursor-pointer rounded-[var(--r-pill)] px-2.5 py-0.5 text-[12px] font-medium transition-colors',
-                    active
-                      ? 'bg-[var(--ink)] text-[var(--surface)]'
-                      : 'text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-          <div className="flex items-center gap-1" role="group" aria-label={t('modals.timeRange')}>
-            {TIME_RANGE_OPTIONS.map((opt) => {
-              const active = timeRange === opt.value
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => {
-                    setHighlightedId(null)
-                    setTimeRange(opt.value)
-                    inputRef.current?.focus()
-                  }}
-                  aria-pressed={active}
-                  className={cn(
-                    'cursor-pointer rounded-[var(--r-pill)] px-2 py-0.5 text-[12px] transition-colors',
-                    active
-                      ? 'border border-[var(--rule-strong)] bg-[var(--surface)] font-medium text-[var(--ink)]'
-                      : 'text-[var(--ink-subtle)] hover:text-[var(--ink)]',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        {renderSearchScopes({ t, scope, setHighlightedId, setScope, inputRef, timeRange, setTimeRange })}
 
-        <div
-          aria-label={t('r23.palette.savedSearches')}
-          className="space-y-1.5 border-b border-[var(--rule)] px-4 py-2"
-        >
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('r23.palette.savedSearches')}</span>
-            {savedSearches.map((saved) => (
-              <span
-                key={saved.id}
-                className={cn(
-                  'inline-flex items-center gap-0.5 rounded-[var(--r-pill)] border px-1.5 py-0.5 text-[12px] transition-colors',
-                  saved.pinned
-                    ? 'border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)]'
-                    : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]',
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => applySavedSearch(saved)}
-                  title={`${saved.name} · ${saved.query}`}
-                  className="max-w-[160px] cursor-pointer truncate rounded-[var(--r-pill)] px-1 hover:text-[var(--ink)]"
-                >
-                  {saved.name}
-                </button>
-                <button
-                  type="button"
-                  aria-label={saved.pinned ? t('r23.palette.unpin') : t('r23.palette.pin')}
-                  aria-pressed={saved.pinned}
-                  title={saved.pinned ? t('r23.palette.unpin') : t('r23.palette.pin')}
-                  onClick={() => void toggleSavedPinned(saved)}
-                  className="gn-icon-btn size-4"
-                >
-                  <Pin size={10} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('r23.palette.removeSaved')}
-                  title={t('r23.palette.removeSaved')}
-                  onClick={() => void removeSavedSearch(saved)}
-                  className="gn-icon-btn size-4"
-                >
-                  <X size={10} aria-hidden />
-                </button>
-              </span>
-            ))}
-            {namingSaved ? (
-              <span className="inline-flex items-center gap-1">
-                <input
-                  ref={savedNameRef}
-                  type="text"
-                  value={savedName}
-                  maxLength={80}
-                  aria-label={t('r23.palette.saveSearchName')}
-                  placeholder={t('r23.palette.saveSearchPlaceholder')}
-                  onChange={(event) => setSavedName(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-                    if (event.key === 'Enter') {
-                      event.preventDefault()
-                      void saveCurrentSearch()
-                    } else if (event.key === 'Escape') {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      setNamingSaved(false)
-                      inputRef.current?.focus({ preventScroll: true })
-                    }
-                  }}
-                  className="gn-caption h-6 w-[150px] rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={!savedName.trim() || !query.trim()}
-                  onClick={() => void saveCurrentSearch()}
-                  className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {t('r23.palette.saveSearchConfirm')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNamingSaved(false)
-                    inputRef.current?.focus({ preventScroll: true })
-                  }}
-                  className="gn-meta cursor-pointer rounded-[var(--r-xs)] px-1 py-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
-                >
-                  {t('r23.palette.saveSearchCancel')}
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                disabled={!query.trim()}
-                onClick={() => {
-                  setSavedName('')
-                  setNamingSaved(true)
-                }}
-                className="gn-meta cursor-pointer rounded-[var(--r-pill)] border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-[var(--ink-muted)] hover:border-[var(--ink-subtle)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {t('r23.palette.saveSearch')}
-              </button>
-            )}
-          </div>
-          <p className="gn-meta text-[12px] text-[var(--ink-subtle)]">{t('r23.palette.operatorHint')}</p>
-        </div>
+        {renderSavedSearches({ t, savedSearches, applySavedSearch, toggleSavedPinned, removeSavedSearch, namingSaved, savedNameRef, savedName, setSavedName, saveCurrentSearch, setNamingSaved, inputRef, query })}
 
         <PaletteResultsList
           groupedSections={groupedSections}
@@ -585,5 +388,292 @@ export function CommandPaletteModal({
         )}
       </div>
     </dialog>
+  )
+}
+
+function renderSearchScopes({
+  t,
+  scope,
+  setHighlightedId,
+  setScope,
+  inputRef,
+  timeRange,
+  setTimeRange,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  scope: SearchScope
+  setHighlightedId: React.Dispatch<React.SetStateAction<string | null>>
+  setScope: React.Dispatch<React.SetStateAction<SearchScope>>
+  inputRef: React.RefObject<HTMLInputElement | null>
+  timeRange: SearchTimeRange
+  setTimeRange: React.Dispatch<React.SetStateAction<SearchTimeRange>>
+}) {
+  return (
+    <div
+      aria-label={t('modals.searchScopeAndTimeFilter')}
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-4 py-2"
+    >
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('modals.searchScope')}>
+        {SCOPE_OPTIONS.map((opt) => {
+          const active = scope === opt.value
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => {
+                setHighlightedId(null)
+                setScope(opt.value)
+                inputRef.current?.focus()
+              }}
+              aria-pressed={active}
+              className={cn(
+                'cursor-pointer rounded-[var(--r-pill)] px-2.5 py-0.5 text-[12px] font-medium transition-colors',
+                active
+                  ? 'bg-[var(--ink)] text-[var(--surface)]'
+                  : 'text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
+              )}
+            >
+              {opt.label}
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex items-center gap-1" role="group" aria-label={t('modals.timeRange')}>
+        {TIME_RANGE_OPTIONS.map((opt) => {
+          const active = timeRange === opt.value
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => {
+                setHighlightedId(null)
+                setTimeRange(opt.value)
+                inputRef.current?.focus()
+              }}
+              aria-pressed={active}
+              className={cn(
+                'cursor-pointer rounded-[var(--r-pill)] px-2 py-0.5 text-[12px] transition-colors',
+                active
+                  ? 'border border-[var(--rule-strong)] bg-[var(--surface)] font-medium text-[var(--ink)]'
+                  : 'text-[var(--ink-subtle)] hover:text-[var(--ink)]',
+              )}
+            >
+              {opt.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function renderCommandInput({
+  filteredItems,
+  highlightedIdx,
+  inputRef,
+  query,
+  handleKeyDown,
+  setHighlightedId,
+  setQuery,
+  t,
+  searchingLocal,
+  searchFailed,
+  retry,
+  searchResult,
+}: {
+  filteredItems: CommandItem[]
+  highlightedIdx: number
+  inputRef: React.RefObject<HTMLInputElement | null>
+  query: string
+  handleKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void
+  setHighlightedId: React.Dispatch<React.SetStateAction<string | null>>
+  setQuery: React.Dispatch<React.SetStateAction<string>>
+  t: ReturnType<typeof useI18n>['t']
+  searchingLocal: boolean
+  searchFailed: boolean
+  retry: () => void
+  searchResult: SearchQueryResult | null
+}) {
+  return (
+    <div className="flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
+      <Search size={16} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-autocomplete="list"
+        aria-controls="command-results"
+        aria-activedescendant={
+          filteredItems[highlightedIdx] ? `command-${filteredItems[highlightedIdx].id}` : undefined
+        }
+        data-autofocus
+        ref={inputRef}
+        value={query}
+        onKeyDown={handleKeyDown}
+        onChange={(event) => {
+          setHighlightedId(null)
+          setQuery(event.target.value)
+        }}
+        placeholder={t('modals.searchLocalNewsTitlesText')}
+        aria-label={t('modals.searchForNewsOrOrders')}
+        className="gn-ui min-w-0 w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
+      />
+      {searchingLocal && (
+        <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('modals.searching')}</span>
+      )}
+      {searchFailed && (
+        <button
+          type="button"
+          className="gn-meta shrink-0 rounded-[var(--r-sm)] px-2 py-1 text-[var(--vermilion)] hover:bg-[var(--vermilion-soft)]"
+          onClick={() => {
+            retry()
+            inputRef.current?.focus()
+          }}
+        >{t('modals.localRetrievalFailedTryAgain')}</button>
+      )}
+      {!searchingLocal && searchResult && query.trim().length > 0 && (
+        <span className="gn-meta shrink-0 rounded-[var(--r-pill)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[12px] text-[var(--ink-subtle)]">
+          {searchResult.mode === 'fts5' ? 'FTS5' : t('modals.accurate')} · {searchResult.tookMs}ms
+        </span>
+      )}
+      <kbd className="gn-kbd shrink-0">Esc</kbd>
+    </div>
+  )
+}
+
+function renderSavedSearches({
+  t,
+  savedSearches,
+  applySavedSearch,
+  toggleSavedPinned,
+  removeSavedSearch,
+  namingSaved,
+  savedNameRef,
+  savedName,
+  setSavedName,
+  saveCurrentSearch,
+  setNamingSaved,
+  inputRef,
+  query,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  savedSearches: SavedSearch[]
+  applySavedSearch: (saved: SavedSearch) => void
+  toggleSavedPinned: (saved: SavedSearch) => Promise<void>
+  removeSavedSearch: (saved: SavedSearch) => Promise<void>
+  namingSaved: boolean
+  savedNameRef: React.RefObject<HTMLInputElement | null>
+  savedName: string
+  setSavedName: React.Dispatch<React.SetStateAction<string>>
+  saveCurrentSearch: () => Promise<void>
+  setNamingSaved: React.Dispatch<React.SetStateAction<boolean>>
+  inputRef: React.RefObject<HTMLInputElement | null>
+  query: string
+}) {
+  return (
+    <div
+      aria-label={t('r23.palette.savedSearches')}
+      className="space-y-1.5 border-b border-[var(--rule)] px-4 py-2"
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('r23.palette.savedSearches')}</span>
+        {savedSearches.map((saved) => (
+          <span
+            key={saved.id}
+            className={cn(
+              'inline-flex items-center gap-0.5 rounded-[var(--r-pill)] border px-1.5 py-0.5 text-[12px] transition-colors',
+              saved.pinned
+                ? 'border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)]'
+                : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]',
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => applySavedSearch(saved)}
+              title={`${saved.name} · ${saved.query}`}
+              className="max-w-[160px] cursor-pointer truncate rounded-[var(--r-pill)] px-1 hover:text-[var(--ink)]"
+            >
+              {saved.name}
+            </button>
+            <button
+              type="button"
+              aria-label={saved.pinned ? t('r23.palette.unpin') : t('r23.palette.pin')}
+              aria-pressed={saved.pinned}
+              title={saved.pinned ? t('r23.palette.unpin') : t('r23.palette.pin')}
+              onClick={() => void toggleSavedPinned(saved)}
+              className="gn-icon-btn size-4"
+            >
+              <Pin size={10} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label={t('r23.palette.removeSaved')}
+              title={t('r23.palette.removeSaved')}
+              onClick={() => void removeSavedSearch(saved)}
+              className="gn-icon-btn size-4"
+            >
+              <X size={10} aria-hidden />
+            </button>
+          </span>
+        ))}
+        {namingSaved ? (
+          <span className="inline-flex items-center gap-1">
+            <input
+              ref={savedNameRef}
+              type="text"
+              value={savedName}
+              maxLength={80}
+              aria-label={t('r23.palette.saveSearchName')}
+              placeholder={t('r23.palette.saveSearchPlaceholder')}
+              onChange={(event) => setSavedName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void saveCurrentSearch()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  setNamingSaved(false)
+                  inputRef.current?.focus({ preventScroll: true })
+                }
+              }}
+              className="gn-caption h-6 w-[150px] rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={!savedName.trim() || !query.trim()}
+              onClick={() => void saveCurrentSearch()}
+              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {t('r23.palette.saveSearchConfirm')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNamingSaved(false)
+                inputRef.current?.focus({ preventScroll: true })
+              }}
+              className="gn-meta cursor-pointer rounded-[var(--r-xs)] px-1 py-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+            >
+              {t('r23.palette.saveSearchCancel')}
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            disabled={!query.trim()}
+            onClick={() => {
+              setSavedName('')
+              setNamingSaved(true)
+            }}
+            className="gn-meta cursor-pointer rounded-[var(--r-pill)] border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-[var(--ink-muted)] hover:border-[var(--ink-subtle)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {t('r23.palette.saveSearch')}
+          </button>
+        )}
+      </div>
+      <p className="gn-meta text-[12px] text-[var(--ink-subtle)]">{t('r23.palette.operatorHint')}</p>
+    </div>
   )
 }

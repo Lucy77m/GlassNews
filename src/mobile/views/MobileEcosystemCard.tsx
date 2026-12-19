@@ -1,3 +1,4 @@
+import type { DiscoveredFeedCandidate } from '@/contracts/provenance'
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, Rss, Search, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -180,53 +181,7 @@ export function MobileEcosystemCard({ repo, t, onReloadSnapshot, onShowToast }: 
         <h2 className="text-sm font-semibold">{t('mobile.a3.channels.ecosystem')}</h2>
       </div>
 
-      <div className="space-y-1.5" data-testid="ecosystem-accounts">
-        <p className="text-xs font-medium text-[var(--muted)]">{t('mobile.a3.channels.savedAccounts')}</p>
-        {accounts.length === 0 ? (
-          <p className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.noAccounts')}</p>
-        ) : (
-          <ul className="space-y-1.5">
-            {accounts.map((acc) => (
-              <li key={acc.id} className="rounded-lg border border-[var(--rule)] bg-[var(--canvas)] p-2.5 text-xs">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-[var(--ink)]">{acc.name}</p>
-                    <p className="truncate text-[var(--muted)]">
-                      {t(acc.provider === 'miniflux' ? 'mobile.a3.channels.miniflux' : 'mobile.a3.channels.freshrss')} · {acc.baseUrl}
-                    </p>
-                    <p className="text-[var(--muted)]">
-                      {acc.hasSecretConfigured ? t('mobile.a3.settings.byokKeySaved') : t('mobile.a3.channels.clearSecret')} ·{' '}
-                      {t('mobile.a3.channels.outboxPending', { count: acc.outboxCount })}
-                    </p>
-                    {acc.lastError ? (
-                      <p className="text-[var(--muted)]">
-                        {t('mobile.a3.channels.lastErrorLabel', { error: acc.lastError })}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => void clearSecretOnly(acc)}
-                      className="gn-mobile-touch rounded-full border border-[var(--rule)] px-2.5 text-xs text-[var(--ink)]"
-                    >
-                      {t('mobile.a3.channels.clearSecret')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(acc)}
-                      aria-label={t('mobile.a3.channels.deleteAccount')}
-                      className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {renderFeedAccounts({ t, accounts, clearSecretOnly, setPendingDelete })}
 
       <div className="flex gap-1.5">
         {(['freshrss', 'miniflux'] as const).map((k) => (
@@ -302,48 +257,7 @@ export function MobileEcosystemCard({ repo, t, onReloadSnapshot, onShowToast }: 
         </button>
       </div>
 
-      <div className="space-y-1.5 border-t border-[var(--rule)] pt-3">
-        <span className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.discover')}</span>
-        <div className="flex gap-2">
-          <input
-            type="url"
-            value={discoverUrl}
-            onChange={(e) => setDiscoverUrl(e.target.value)}
-            placeholder={t('mobile.a3.channels.discoverPlaceholder')}
-            className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
-            data-testid="ecosystem-discover-url"
-          />
-          <button
-            type="button"
-            disabled={busy || !discoverUrl.trim()}
-            onClick={() => void runDiscovery()}
-            className="gn-mobile-touch inline-flex items-center justify-center rounded-lg border border-[var(--rule-strong)] px-3 disabled:opacity-50"
-            aria-label={t('mobile.a3.channels.discover')}
-          >
-            <Search className="h-4 w-4" />
-          </button>
-        </div>
-        {discovered.length > 0 ? (
-          <ul className="space-y-1.5 text-xs">
-            {discovered.slice(0, 8).map((candidate) => (
-              <li
-                key={candidate.url}
-                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--rule)] px-2.5 py-1.5"
-              >
-                <span className="min-w-0 flex-1 truncate">{candidate.title || candidate.url}</span>
-                <button
-                  type="button"
-                  onClick={() => void subscribeCandidate(candidate)}
-                  className="gn-mobile-touch shrink-0 rounded-full border border-[var(--ink)] px-2.5 text-xs font-medium text-[var(--ink)]"
-                  data-testid="ecosystem-subscribe-candidate"
-                >
-                  {t('mobile.a3.channels.subscribeFeed')}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+      {renderFeedDiscovery({ t, discoverUrl, setDiscoverUrl, busy, runDiscovery, discovered, subscribeCandidate })}
 
       <MobileConfirmSheet
         open={pendingDelete !== null}
@@ -354,6 +268,131 @@ export function MobileEcosystemCard({ repo, t, onReloadSnapshot, onShowToast }: 
         onConfirm={() => void doDeleteAccount()}
         onCancel={() => setPendingDelete(null)}
       />
+    </div>
+  )
+}
+
+function renderFeedDiscovery({
+  t,
+  discoverUrl,
+  setDiscoverUrl,
+  busy,
+  runDiscovery,
+  discovered,
+  subscribeCandidate,
+}: {
+  t: MobileTranslateFn
+  discoverUrl: string
+  setDiscoverUrl: React.Dispatch<React.SetStateAction<string>>
+  busy: boolean
+  runDiscovery: () => Promise<void>
+  discovered: DiscoveredFeedCandidate[]
+  subscribeCandidate: (candidate: Candidate) => Promise<void>
+}) {
+  return (
+    <div className="space-y-1.5 border-t border-[var(--rule)] pt-3">
+      <span className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.discover')}</span>
+      <div className="flex gap-2">
+        <input
+          type="url"
+          value={discoverUrl}
+          onChange={(e) => setDiscoverUrl(e.target.value)}
+          placeholder={t('mobile.a3.channels.discoverPlaceholder')}
+          className="gn-mobile-touch min-w-0 flex-1 rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
+          data-testid="ecosystem-discover-url"
+        />
+        <button
+          type="button"
+          disabled={busy || !discoverUrl.trim()}
+          onClick={() => void runDiscovery()}
+          className="gn-mobile-touch inline-flex items-center justify-center rounded-lg border border-[var(--rule-strong)] px-3 disabled:opacity-50"
+          aria-label={t('mobile.a3.channels.discover')}
+        >
+          <Search className="h-4 w-4" />
+        </button>
+      </div>
+      {discovered.length > 0 ? (
+        <ul className="space-y-1.5 text-xs">
+          {discovered.slice(0, 8).map((candidate) => (
+            <li
+              key={candidate.url}
+              className="flex items-center justify-between gap-2 rounded-lg border border-[var(--rule)] px-2.5 py-1.5"
+            >
+              <span className="min-w-0 flex-1 truncate">{candidate.title || candidate.url}</span>
+              <button
+                type="button"
+                onClick={() => void subscribeCandidate(candidate)}
+                className="gn-mobile-touch shrink-0 rounded-full border border-[var(--ink)] px-2.5 text-xs font-medium text-[var(--ink)]"
+                data-testid="ecosystem-subscribe-candidate"
+              >
+                {t('mobile.a3.channels.subscribeFeed')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  )
+}
+
+function renderFeedAccounts({
+  t,
+  accounts,
+  clearSecretOnly,
+  setPendingDelete,
+}: {
+  t: MobileTranslateFn
+  accounts: (FeedSyncAccount & { outboxCount: number; })[]
+  clearSecretOnly: (account: FeedSyncAccount) => Promise<void>
+  setPendingDelete: React.Dispatch<React.SetStateAction<FeedSyncAccount | null>>
+}) {
+  return (
+    <div className="space-y-1.5" data-testid="ecosystem-accounts">
+      <p className="text-xs font-medium text-[var(--muted)]">{t('mobile.a3.channels.savedAccounts')}</p>
+      {accounts.length === 0 ? (
+        <p className="text-xs text-[var(--muted)]">{t('mobile.a3.channels.noAccounts')}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {accounts.map((acc) => (
+            <li key={acc.id} className="rounded-lg border border-[var(--rule)] bg-[var(--canvas)] p-2.5 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-[var(--ink)]">{acc.name}</p>
+                  <p className="truncate text-[var(--muted)]">
+                    {t(acc.provider === 'miniflux' ? 'mobile.a3.channels.miniflux' : 'mobile.a3.channels.freshrss')} · {acc.baseUrl}
+                  </p>
+                  <p className="text-[var(--muted)]">
+                    {acc.hasSecretConfigured ? t('mobile.a3.settings.byokKeySaved') : t('mobile.a3.channels.clearSecret')} ·{' '}
+                    {t('mobile.a3.channels.outboxPending', { count: acc.outboxCount })}
+                  </p>
+                  {acc.lastError ? (
+                    <p className="text-[var(--muted)]">
+                      {t('mobile.a3.channels.lastErrorLabel', { error: acc.lastError })}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void clearSecretOnly(acc)}
+                    className="gn-mobile-touch rounded-full border border-[var(--rule)] px-2.5 text-xs text-[var(--ink)]"
+                  >
+                    {t('mobile.a3.channels.clearSecret')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDelete(acc)}
+                    aria-label={t('mobile.a3.channels.deleteAccount')}
+                    className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

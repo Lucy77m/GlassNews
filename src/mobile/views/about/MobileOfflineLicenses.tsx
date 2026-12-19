@@ -50,6 +50,31 @@ export function MobileOfflineLicenses({ t }: { t: LicenseTranslate }) {
       : file === 'THIRD_PARTY_NOTICES.md' ? t('mobile.a5.licenses.notices')
         : file || t('mobile.a5.licenses.heading')
 
+  const renderLicenseError = () => (
+    current?.kind === 'error' && (
+      <div className="space-y-2">
+        <p role="alert" className="text-sm">{t('mobile.a5.licenses.failed')}</p>
+        <button type="button" className={controlClass} onClick={() => open(current.file)}>
+          {t('mobile.a5.licenses.retry')}
+        </button>
+      </div>
+    )
+  )
+
+  const renderLicenseWebsite = () => (
+    current?.kind === 'web' && (
+      <label className="block min-w-0 space-y-1 text-sm">
+        <span>{t('mobile.a5.licenses.choosePackage')}</span>
+        <select className={`${controlClass} block w-full min-w-0`} data-testid="mobile-about-license-package"
+          value={packageIndex} onChange={(event) => setPackageIndex(Number(event.target.value))}>
+          {current.grants.map(({ name, version, identifier }, index) => (
+            <option key={name + '@' + version} value={index}>{name} · {version} · {identifier}</option>
+          ))}
+        </select>
+      </label>
+    )
+  )
+
   return (
     <section aria-labelledby={labelId} data-testid="mobile-about-licenses" className="min-w-0 space-y-3">
       <h3 id={labelId} className="text-sm font-semibold">{t('mobile.a5.licenses.heading')}</h3>
@@ -78,25 +103,8 @@ export function MobileOfflineLicenses({ t }: { t: LicenseTranslate }) {
         </select>
       </label>
       {file && !current && <p role="status" className="text-sm">{t('mobile.a5.licenses.loading')}</p>}
-      {current?.kind === 'error' && (
-        <div className="space-y-2">
-          <p role="alert" className="text-sm">{t('mobile.a5.licenses.failed')}</p>
-          <button type="button" className={controlClass} onClick={() => open(current.file)}>
-            {t('mobile.a5.licenses.retry')}
-          </button>
-        </div>
-      )}
-      {current?.kind === 'web' && (
-        <label className="block min-w-0 space-y-1 text-sm">
-          <span>{t('mobile.a5.licenses.choosePackage')}</span>
-          <select className={`${controlClass} block w-full min-w-0`} data-testid="mobile-about-license-package"
-            value={packageIndex} onChange={(event) => setPackageIndex(Number(event.target.value))}>
-            {current.grants.map(({ name, version, identifier }, index) => (
-              <option key={name + '@' + version} value={index}>{name} · {version} · {identifier}</option>
-            ))}
-          </select>
-        </label>
-      )}
+      {renderLicenseError()}
+      {renderLicenseWebsite()}
       {text !== undefined && (
         <pre data-testid="mobile-about-license-text" tabIndex={0} role="region" aria-label={textLabel}
           className="max-h-[45vh] min-w-0 overflow-auto whitespace-pre-wrap rounded-lg border border-[var(--rule)] p-3 text-sm leading-relaxed [overflow-wrap:anywhere]">

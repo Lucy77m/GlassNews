@@ -69,7 +69,7 @@ export function SwarmView({
     cluster, runner, capsules, playbackStep, paperTheme, onInterview, onSaveCapsule,
   })
 
-  const header = (
+  const renderSimulationActions = () => (
     <div>
     <SwarmActionStrip
       clusters={clusters}
@@ -89,6 +89,10 @@ export function SwarmView({
       <AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />
     </div>
     </div>
+  )
+
+  const header = (
+    renderSimulationActions()
   )
 
   if (!doc || timeline.length === 0) {
@@ -122,6 +126,28 @@ export function SwarmView({
     )
   }
 
+  const renderRunHeader = () => (
+    <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)]">{t('aiDesk.simulationDeductionUnrealSpeech')}</span>
+        <span>
+          {activeRun?.doc?.seed.cohorts.length ?? 0}{' '}{t('aiDesk.group')}{' '}{anchors.length}{' '}{t('aiDesk.anchorPoints')}{' '}
+          {activeRun?.model}
+        </span>
+      </span>
+      <span
+        className={cn(
+          'gn-meta rounded-[var(--r-xs)] px-2 py-0.5 font-medium',
+          isFork
+            ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+            : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
+        )}
+      >
+        {isFork ? t('aiDesk.conditionalForkingSinceH', { v0: activeRun?.shockHour }) : t('aiDesk.baseTrend')}
+      </span>
+    </div>
+  )
+
   return (
     <SplitWorkspace
       railPosition="right"
@@ -133,25 +159,7 @@ export function SwarmView({
           <div className="relative flex min-h-0 flex-1 flex-col">
           <div ref={mainScrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-6">
             <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[960px]')}>
-              <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)]">{t('aiDesk.simulationDeductionUnrealSpeech')}</span>
-                  <span>
-                    {activeRun?.doc?.seed.cohorts.length ?? 0}{' '}{t('aiDesk.group')}{' '}{anchors.length}{' '}{t('aiDesk.anchorPoints')}{' '}
-                    {activeRun?.model}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    'gn-meta rounded-[var(--r-xs)] px-2 py-0.5 font-medium',
-                    isFork
-                      ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                      : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
-                  )}
-                >
-                  {isFork ? t('aiDesk.conditionalForkingSinceH', { v0: activeRun?.shockHour }) : t('aiDesk.baseTrend')}
-                </span>
-              </div>
+              {renderRunHeader()}
 
               <h1 className="font-editorial gn-view-title mt-2 font-semibold tracking-[-0.025em] text-[var(--ink)]">
                 {cluster.headline}

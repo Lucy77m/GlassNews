@@ -335,13 +335,17 @@ export function HighlightsMainPane({
 }) {
   const { t } = useI18n()
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  const [editingNote, setEditingNote] = useState('')
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null)
   const active = state.activeHighlight
 
-  useEffect(() => {
-    setEditingNote(active?.note ?? '')
-  }, [active?.id, active?.note])
+  const [noteDraft, setNoteDraft] = useState<{ id: string; original: string; text: string } | null>(null)
+  if (noteDraft && (noteDraft.id !== active?.id || noteDraft.original !== active.note)) {
+    setNoteDraft(null)
+  }
+  const editingNote = noteDraft?.text ?? active?.note ?? ''
+  const setEditingNote = (text: string) => {
+    if (active) setNoteDraft({ id: active.id, original: active.note, text })
+  }
 
   if (state.readingHighlight) {
     const src = highlightToSourceItem(state.readingHighlight)
@@ -468,6 +472,42 @@ export function HighlightsMainPane({
     }
   }
 
+  return (
+    renderHighlightsList({ scrollRef, active, t, extraActions, state, setPendingScrollId, handleCopyCitation, handleSaveAllDigest, handleExportJson, handleWriteAllToVault, onToast, editingNote, setEditingNote, handleSaveNote })
+  )
+}
+
+function renderHighlightsList({
+  scrollRef,
+  active,
+  t,
+  extraActions,
+  state,
+  setPendingScrollId,
+  handleCopyCitation,
+  handleSaveAllDigest,
+  handleExportJson,
+  handleWriteAllToVault,
+  onToast,
+  editingNote,
+  setEditingNote,
+  handleSaveNote,
+}: {
+  scrollRef: React.RefObject<HTMLDivElement | null>
+  active: ArticleHighlight
+  t: ReturnType<typeof useI18n>['t']
+  extraActions: React.ReactNode
+  state: HighlightsWallState
+  setPendingScrollId: React.Dispatch<React.SetStateAction<string | null>>
+  handleCopyCitation: () => Promise<void>
+  handleSaveAllDigest: () => Promise<void>
+  handleExportJson: () => void
+  handleWriteAllToVault: () => Promise<void>
+  onToast: ((message: string) => void) | undefined
+  editingNote: string
+  setEditingNote: (text: string) => void
+  handleSaveNote: () => Promise<void>
+}) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={scrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">

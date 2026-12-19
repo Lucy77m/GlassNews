@@ -107,6 +107,138 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
     await shareMobileArticle({ title: weekly.payload.headline, text: lines.join('\n') })
   }, [weekly, t])
 
+  const renderDailyTopics = () => (
+    section === 'daily' ? (
+      daily ? (
+        <div className="space-y-3">
+          <p className="text-sm">{daily.leadSummary}</p>
+          <ul className="space-y-2">
+            {daily.topTopics.map((topic) => (
+              <li key={topic.topicId} className="gn-mobile-card p-3">
+                <button
+                  type="button"
+                  onClick={() => onOpenTopic(topic.topicId)}
+                  className="text-left text-sm font-medium"
+                >
+                  {topic.headline}
+                </button>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  {t('mobile.a3.reason.platforms', { count: topic.sourceCount })} ·{' '}
+                  {topic.sourceLabels.slice(0, 3).join(' / ')}
+                </p>
+              </li>
+            ))}
+          </ul>
+          {daily.keywordHits.length > 0 ? (
+            <div className="gn-mobile-card p-3">
+              <p className="mb-1 text-xs font-semibold">Spotlight</p>
+              <ul className="space-y-1 text-xs">
+                {daily.keywordHits.slice(0, 5).map((hit) => (
+                  <li key={`${hit.keyword}-${hit.url}`} className="truncate">
+                    <span className="gn-mobile-spotlight">{hit.keyword}</span> · {hit.title}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <BriefingPending failed={failed === 'daily'} retry={retry} t={t} />
+      )
+    ) : null
+  )
+
+  const renderStatistics = () => (
+    section === 'stats' ? (
+      <div className="space-y-3">
+        <div className="flex gap-1.5">
+          {([7, 30] as const).map((days) => (
+            <button
+              key={days}
+              type="button"
+              onClick={() => setStatsWindow(days)}
+              className={cn(
+                'gn-mobile-capsule flex-1 justify-center',
+                statsWindow === days && 'border-[var(--ink)] font-semibold',
+              )}
+            >
+              {t(`mobile.a3.briefing.window${days}` as const)}
+            </button>
+          ))}
+        </div>
+        {stats?.windowDays === statsWindow ? (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="gn-mobile-card p-2 text-center">
+                <p className="text-lg font-semibold">{stats.streakDays}</p>
+                <p className="text-xs text-[var(--muted)]">
+                  {t('mobile.a3.briefing.streak', { days: stats.streakDays })}
+                </p>
+              </div>
+              <div className="gn-mobile-card p-2 text-center">
+                <p className="text-lg font-semibold">{stats.readToday}</p>
+                <p className="text-xs text-[var(--muted)]">{t('mobile.a3.briefing.readToday', { count: stats.readToday })}</p>
+              </div>
+              <div className="gn-mobile-card p-2 text-center">
+                <p className="text-lg font-semibold">{stats.readLast7d}</p>
+                <p className="text-xs text-[var(--muted)]">{t('mobile.a3.briefing.read7d', { count: stats.readLast7d })}</p>
+              </div>
+            </div>
+
+            {stats.byCategory.length > 0 ? (
+              <div className="gn-mobile-card p-3">
+                <p className="mb-1.5 text-xs font-semibold">{t('mobile.a3.briefing.stats')}</p>
+                <ul className="space-y-1">
+                  {stats.byCategory.slice(0, 6).map((row) => (
+                    <li key={row.category} className="flex items-center gap-2 text-xs">
+                      <span className="w-20 shrink-0 truncate">{row.category}</span>
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--rule)]">
+                        <span
+                          className="block h-full rounded-full bg-[var(--ink)]"
+                          style={{ width: `${Math.min(100, (row.count / Math.max(1, stats.byCategory[0].count)) * 100)}%` }}
+                        />
+                      </span>
+                      <span className="w-8 shrink-0 text-right">{row.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {stats.noisySources.length > 0 ? (
+              <div className="gn-mobile-card p-3">
+                <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold">
+                  <VolumeX className="h-3.5 w-3.5" />
+                  {t('mobile.a3.briefing.noisySources')}
+                </p>
+                <ul className="space-y-1 text-xs">
+                  {stats.noisySources.slice(0, 5).map((row) => (
+                    <li key={row.sourceLabel} className="flex justify-between gap-2">
+                      <span className="truncate">{row.sourceLabel}</span>
+                      <span className="shrink-0 text-[var(--muted)]">
+                        {row.clicked}/{row.total}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void disableNoisy()}
+                  className="gn-mobile-capsule mt-2"
+                >
+                  {t('mobile.a3.briefing.disableNoisy')}
+                </button>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <BriefingPending failed={failed === 'stats'} retry={retry} t={t} />
+        )}
+      </div>
+    ) : null
+  )
+
   return (
     <div className="space-y-3 pb-6" data-testid="mobile-briefing">
       <div className="flex gap-1.5">
@@ -134,44 +266,7 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
 
       <p className="text-xs text-[var(--muted)]">{t('mobile.a3.briefing.zeroAi')}</p>
 
-      {section === 'daily' ? (
-        daily ? (
-          <div className="space-y-3">
-            <p className="text-sm">{daily.leadSummary}</p>
-            <ul className="space-y-2">
-              {daily.topTopics.map((topic) => (
-                <li key={topic.topicId} className="gn-mobile-card p-3">
-                  <button
-                    type="button"
-                    onClick={() => onOpenTopic(topic.topicId)}
-                    className="text-left text-sm font-medium"
-                  >
-                    {topic.headline}
-                  </button>
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    {t('mobile.a3.reason.platforms', { count: topic.sourceCount })} ·{' '}
-                    {topic.sourceLabels.slice(0, 3).join(' / ')}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            {daily.keywordHits.length > 0 ? (
-              <div className="gn-mobile-card p-3">
-                <p className="mb-1 text-xs font-semibold">Spotlight</p>
-                <ul className="space-y-1 text-xs">
-                  {daily.keywordHits.slice(0, 5).map((hit) => (
-                    <li key={`${hit.keyword}-${hit.url}`} className="truncate">
-                      <span className="gn-mobile-spotlight">{hit.keyword}</span> · {hit.title}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <BriefingPending failed={failed === 'daily'} retry={retry} t={t} />
-        )
-      ) : null}
+      {renderDailyTopics()}
 
       {section === 'weekly' ? (
         weekly ? (
@@ -211,94 +306,7 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
         )
       ) : null}
 
-      {section === 'stats' ? (
-        <div className="space-y-3">
-          <div className="flex gap-1.5">
-            {([7, 30] as const).map((days) => (
-              <button
-                key={days}
-                type="button"
-                onClick={() => setStatsWindow(days)}
-                className={cn(
-                  'gn-mobile-capsule flex-1 justify-center',
-                  statsWindow === days && 'border-[var(--ink)] font-semibold',
-                )}
-              >
-                {t(`mobile.a3.briefing.window${days}` as const)}
-              </button>
-            ))}
-          </div>
-          {stats?.windowDays === statsWindow ? (
-            <>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="gn-mobile-card p-2 text-center">
-                  <p className="text-lg font-semibold">{stats.streakDays}</p>
-                  <p className="text-xs text-[var(--muted)]">
-                    {t('mobile.a3.briefing.streak', { days: stats.streakDays })}
-                  </p>
-                </div>
-                <div className="gn-mobile-card p-2 text-center">
-                  <p className="text-lg font-semibold">{stats.readToday}</p>
-                  <p className="text-xs text-[var(--muted)]">{t('mobile.a3.briefing.readToday', { count: stats.readToday })}</p>
-                </div>
-                <div className="gn-mobile-card p-2 text-center">
-                  <p className="text-lg font-semibold">{stats.readLast7d}</p>
-                  <p className="text-xs text-[var(--muted)]">{t('mobile.a3.briefing.read7d', { count: stats.readLast7d })}</p>
-                </div>
-              </div>
-
-              {stats.byCategory.length > 0 ? (
-                <div className="gn-mobile-card p-3">
-                  <p className="mb-1.5 text-xs font-semibold">{t('mobile.a3.briefing.stats')}</p>
-                  <ul className="space-y-1">
-                    {stats.byCategory.slice(0, 6).map((row) => (
-                      <li key={row.category} className="flex items-center gap-2 text-xs">
-                        <span className="w-20 shrink-0 truncate">{row.category}</span>
-                        <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--rule)]">
-                          <span
-                            className="block h-full rounded-full bg-[var(--ink)]"
-                            style={{ width: `${Math.min(100, (row.count / Math.max(1, stats.byCategory[0].count)) * 100)}%` }}
-                          />
-                        </span>
-                        <span className="w-8 shrink-0 text-right">{row.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {stats.noisySources.length > 0 ? (
-                <div className="gn-mobile-card p-3">
-                  <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold">
-                    <VolumeX className="h-3.5 w-3.5" />
-                    {t('mobile.a3.briefing.noisySources')}
-                  </p>
-                  <ul className="space-y-1 text-xs">
-                    {stats.noisySources.slice(0, 5).map((row) => (
-                      <li key={row.sourceLabel} className="flex justify-between gap-2">
-                        <span className="truncate">{row.sourceLabel}</span>
-                        <span className="shrink-0 text-[var(--muted)]">
-                          {row.clicked}/{row.total}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void disableNoisy()}
-                    className="gn-mobile-capsule mt-2"
-                  >
-                    {t('mobile.a3.briefing.disableNoisy')}
-                  </button>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <BriefingPending failed={failed === 'stats'} retry={retry} t={t} />
-          )}
-        </div>
-      ) : null}
+      {renderStatistics()}
     </div>
   )
 }

@@ -167,123 +167,135 @@ export function WatchlistView({
       />
     )
   }
+  const renderActiveTopic = () => (
+    <TrackedTopicDetail
+      activeTopic={activeTopic}
+      activeTopicChanges={activeTopicChanges}
+      distinctSummary={distinctSummary ?? undefined}
+      settings={settings}
+      trackings={trackings}
+      unreadCountByTopic={unreadCountByTopic}
+      onSetTrackingStatus={onSetTrackingStatus}
+      onTogglePin={onTogglePin}
+      onSaveSnapshot={onSaveSnapshot}
+      onMarkChangeRead={onMarkChangeRead}
+      onMarkAllTopicChangesRead={onMarkAllTopicChangesRead}
+      onOpenDebate={onOpenDebate}
+      onSelectClusterInRealtime={onSelectClusterInRealtime}
+      onReadSource={setReadingTopicSource}
+    />
+  )
+
+  const renderSavedArticles = () => (
+    <div className="flex h-full items-center justify-center p-8 text-center">
+      <div className="max-w-md space-y-3">
+        <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
+          {savedArticles.length === 0 ? t('watchlist.thereAreNoArticlesIn') : t('watchlist.thereAreCurrentlyNoFavorite')}
+        </h1>
+        <p className="gn-body text-[var(--ink-muted)]">
+          {savedArticles.length === 0
+            ? t('watchlist.clickCollectWhenReadingThe')
+            : t('watchlist.tryClearingTheSearchKeywords')}
+        </p>
+        {savedArticles.length === 0 && (
+          <div className="flex items-center justify-center gap-2.5 pt-2">
+            <EditorialButton
+              variant="primary"
+              size="md"
+              icon={<Flame size={14} />}
+              onClick={onGoRealtime}
+            >{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
+            <EditorialButton
+              variant="secondary"
+              size="md"
+              icon={<Radio size={14} />}
+              onClick={onGoChannels}
+            >{t('watchlist.browsePlatformsAndChannels')}</EditorialButton>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+
+  const renderSavedContent = () => (
+    <section
+      aria-label={t('watchlist.followAndCollectContentArea')}
+      className="gn-sheet flex h-full flex-col overflow-hidden"
+    >
+      {getProgressBridge() && (
+        <div className="shrink-0 border-b border-[var(--rule)] px-4 py-1">
+          <EditorialButton size="sm" aria-pressed={showTracks} onClick={() => setShowTracks((value) => !value)}>{t('pulse.r16.tracks')}</EditorialButton>
+        </div>
+      )}
+      {tab === 'highlights' ? (
+        <HighlightsMainPane
+          state={highlightsState}
+          settings={settings}
+          webViewSuppressed={webViewSuppressed}
+          savedUrlSet={savedUrlSet}
+          onToggleSaveArticle={onToggleSaveArticle}
+          onOpenTranslationSettings={onOpenTranslationSettings}
+          onGoRealtime={onGoRealtime}
+          onToast={onToast}
+        />
+      ) : tab === 'topics' ? (
+        readingTopicSource && activeTopic ? (
+          <ArticleReaderPane
+            source={readingTopicSource}
+            settings={settings}
+            webViewSuppressed={webViewSuppressed}
+            onBack={() => setReadingTopicSource(null)}
+            backLabel={t('watchlist.returnToFollowDetails')}
+            isSaved={savedUrlSet.has(readingTopicSource.url)}
+            savedUrls={savedUrlSet}
+            onToggleSave={(src) => onToggleSaveArticle(src, activeTopic.id)}
+            onOpenAiDesk={() => onOpenDebate(activeTopic.id)}
+            onOpenTranslationSettings={onOpenTranslationSettings}
+            onToast={onToast}
+          />
+        ) : activeTopic ? (
+          renderActiveTopic()
+        ) : (
+          <EmptyHotspotState
+            title={t('watchlist.notFollowingAnyHotTopics')}
+            description={t('watchlist.clickFollowOrSetAs')}
+            onGoRealtime={onGoRealtime}
+          />
+        )
+      ) : tab === 'saved' && savedSubView === 'history' ? (
+        <ReadingHistoryPane
+          settings={settings}
+          savedUrlSet={savedUrlSet}
+          webViewSuppressed={webViewSuppressed}
+          onToggleSaveArticle={onToggleSaveArticle}
+          onOpenTranslationSettings={onOpenTranslationSettings}
+          onToast={onToast}
+        />
+      ) : activeSaved ? (
+        <SavedArticlePane
+          activeSaved={activeSaved}
+          settings={settings}
+          webViewSuppressed={webViewSuppressed}
+          savedUrlSet={savedUrlSet}
+          onToggleSaveArticle={onToggleSaveArticle}
+          onOpenDebate={onOpenDebate}
+          onOpenTranslationSettings={onOpenTranslationSettings}
+          onToast={onToast}
+          onUpdateSavedArticleMeta={onUpdateSavedArticleMeta}
+          onRetryOfflineSnapshot={onRetryOfflineSnapshot}
+        />
+      ) : (
+        renderSavedArticles()
+      )}
+    </section>
+  )
+
   return (
     <SplitWorkspace
       railPosition="left"
       collapsed={rightRailCollapsed}
       main={
-        <section
-          aria-label={t('watchlist.followAndCollectContentArea')}
-          className="gn-sheet flex h-full flex-col overflow-hidden"
-        >
-          {getProgressBridge() && (
-            <div className="shrink-0 border-b border-[var(--rule)] px-4 py-1">
-              <EditorialButton size="sm" aria-pressed={showTracks} onClick={() => setShowTracks((value) => !value)}>{t('pulse.r16.tracks')}</EditorialButton>
-            </div>
-          )}
-          {tab === 'highlights' ? (
-            <HighlightsMainPane
-              state={highlightsState}
-              settings={settings}
-              webViewSuppressed={webViewSuppressed}
-              savedUrlSet={savedUrlSet}
-              onToggleSaveArticle={onToggleSaveArticle}
-              onOpenTranslationSettings={onOpenTranslationSettings}
-              onGoRealtime={onGoRealtime}
-              onToast={onToast}
-            />
-          ) : tab === 'topics' ? (
-            readingTopicSource && activeTopic ? (
-              <ArticleReaderPane
-                source={readingTopicSource}
-                settings={settings}
-                webViewSuppressed={webViewSuppressed}
-                onBack={() => setReadingTopicSource(null)}
-                backLabel={t('watchlist.returnToFollowDetails')}
-                isSaved={savedUrlSet.has(readingTopicSource.url)}
-                savedUrls={savedUrlSet}
-                onToggleSave={(src) => onToggleSaveArticle(src, activeTopic.id)}
-                onOpenAiDesk={() => onOpenDebate(activeTopic.id)}
-                onOpenTranslationSettings={onOpenTranslationSettings}
-                onToast={onToast}
-              />
-            ) : activeTopic ? (
-              <TrackedTopicDetail
-                activeTopic={activeTopic}
-                activeTopicChanges={activeTopicChanges}
-                distinctSummary={distinctSummary ?? undefined}
-                settings={settings}
-                trackings={trackings}
-                unreadCountByTopic={unreadCountByTopic}
-                onSetTrackingStatus={onSetTrackingStatus}
-                onTogglePin={onTogglePin}
-                onSaveSnapshot={onSaveSnapshot}
-                onMarkChangeRead={onMarkChangeRead}
-                onMarkAllTopicChangesRead={onMarkAllTopicChangesRead}
-                onOpenDebate={onOpenDebate}
-                onSelectClusterInRealtime={onSelectClusterInRealtime}
-                onReadSource={setReadingTopicSource}
-              />
-            ) : (
-              <EmptyHotspotState
-                title={t('watchlist.notFollowingAnyHotTopics')}
-                description={t('watchlist.clickFollowOrSetAs')}
-                onGoRealtime={onGoRealtime}
-              />
-            )
-          ) : tab === 'saved' && savedSubView === 'history' ? (
-            <ReadingHistoryPane
-              settings={settings}
-              savedUrlSet={savedUrlSet}
-              webViewSuppressed={webViewSuppressed}
-              onToggleSaveArticle={onToggleSaveArticle}
-              onOpenTranslationSettings={onOpenTranslationSettings}
-              onToast={onToast}
-            />
-          ) : activeSaved ? (
-            <SavedArticlePane
-              activeSaved={activeSaved}
-              settings={settings}
-              webViewSuppressed={webViewSuppressed}
-              savedUrlSet={savedUrlSet}
-              onToggleSaveArticle={onToggleSaveArticle}
-              onOpenDebate={onOpenDebate}
-              onOpenTranslationSettings={onOpenTranslationSettings}
-              onToast={onToast}
-              onUpdateSavedArticleMeta={onUpdateSavedArticleMeta}
-              onRetryOfflineSnapshot={onRetryOfflineSnapshot}
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center p-8 text-center">
-              <div className="max-w-md space-y-3">
-                <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-                  {savedArticles.length === 0 ? t('watchlist.thereAreNoArticlesIn') : t('watchlist.thereAreCurrentlyNoFavorite')}
-                </h1>
-                <p className="gn-body text-[var(--ink-muted)]">
-                  {savedArticles.length === 0
-                    ? t('watchlist.clickCollectWhenReadingThe')
-                    : t('watchlist.tryClearingTheSearchKeywords')}
-                </p>
-                {savedArticles.length === 0 && (
-                  <div className="flex items-center justify-center gap-2.5 pt-2">
-                    <EditorialButton
-                      variant="primary"
-                      size="md"
-                      icon={<Flame size={14} />}
-                      onClick={onGoRealtime}
-                    >{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
-                    <EditorialButton
-                      variant="secondary"
-                      size="md"
-                      icon={<Radio size={14} />}
-                      onClick={onGoChannels}
-                    >{t('watchlist.browsePlatformsAndChannels')}</EditorialButton>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </section>
+        renderSavedContent()
       }
       rail={
         <WatchlistRail

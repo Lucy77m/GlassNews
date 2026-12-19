@@ -1,3 +1,4 @@
+import type { WebWatchPreviewResult } from '@/contracts/r20'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type {
@@ -322,104 +323,12 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
           </button>
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="gn-meta min-w-[240px] flex-1 text-[var(--ink-muted)]">
-              <span>{t('r20.webWatch.pageUrl')}</span>
-              <input
-                type="url"
-                value={pageUrl}
-                onChange={(event) => setPageUrl(event.target.value)}
-                className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
-              />
-            </label>
-            <button
-              type="button"
-              disabled={previewing || !pageUrl.trim()}
-              className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
-              onClick={() => void loadPreview()}
-            >
-              {previewing ? t('r20.webWatch.previewing') : t('r20.webWatch.loadPreview')}
-            </button>
-          </div>
+          {renderWatchUrl({ t, pageUrl, setPageUrl, previewing, loadPreview })}
 
           {error && <p className="gn-meta text-[var(--accent)]" role="alert">{error}</p>}
           {notice && <p className="gn-meta text-[var(--ink-muted)]" role="status">{notice}</p>}
 
-          {preview && (
-            <div className="grid gap-3 lg:grid-cols-2">
-              <section aria-label={t('r20.webWatch.previewTitle')} className="space-y-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2">
-                <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.webWatch.previewTitle')}</p>
-                <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.clickNodeHint')}</p>
-                <p className="gn-meta text-[var(--ink-muted)]">{t('r20.webWatch.selectedPoints', { count: selectedPaths.length })}</p>
-                <div className="max-h-72 overflow-y-auto rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-1.5">
-                  {preview.nodes.map((node) => (
-                    <PreviewNodeTree
-                      key={node.pickerPath ?? `root-${node.tag}-${node.text ?? ''}-${node.href ?? ''}`}
-                      node={node}
-                      depth={0}
-                      selected={new Set(selectedPaths)}
-                      onPick={pickNode}
-                    />
-                  ))}
-                </div>
-              </section>
-
-              <section className="space-y-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={testing || selectedPaths.length < 1}
-                    className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)] disabled:opacity-50"
-                    onClick={() => void inferFromPoints(1)}
-                  >
-                    {t('r20.webWatch.inferOnePoint')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={testing || selectedPaths.length < 2}
-                    className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)] disabled:opacity-50"
-                    onClick={() => void inferFromPoints(2)}
-                  >
-                    {t('r20.webWatch.inferTwoPoints')}
-                  </button>
-                </div>
-                {SELECTOR_FIELDS.map((field) => (
-                  <label key={field} className="gn-meta block text-[var(--ink-muted)]">
-                    <span>{t(selectorLabelKey(field))}</span>
-                    <input
-                      value={selectors[field]}
-                      onChange={(event) => patchSelector(field, event.target.value)}
-                      className="gn-caption mt-0.5 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
-                    />
-                  </label>
-                ))}
-                <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.dateHint')}</p>
-                <button
-                  type="button"
-                  disabled={testing}
-                  className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
-                  onClick={() => void testSelectors()}
-                >
-                  {testing ? t('r20.webWatch.testing') : t('r20.webWatch.testSelectors')}
-                </button>
-                {testResult && (
-                  <div className="rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-2">
-                    <p className="gn-meta text-[var(--ink-muted)]">
-                      {t('r20.webWatch.matchCount', { matched: testResult.matchedCount, total: testResult.totalCandidates })} · {t('r20.webWatch.coverage', { coverage: Math.round(testResult.coverage * 100) })}
-                    </p>
-                    <ul className="mt-1 max-h-36 space-y-1 overflow-y-auto">
-                      {testResult.items.slice(0, 8).map((item) => (
-                        <li key={item.link} className="gn-meta truncate text-[var(--ink)]">
-                          <span className="font-medium">{item.title}</span>
-                          <span className="block truncate text-[var(--ink-subtle)]">{item.link}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </section>
-            </div>
-          )}
+          {renderSelectorPreview({ preview, t, selectedPaths, pickNode, testing, inferFromPoints, selectors, patchSelector, testSelectors, testResult })}
 
           <div className="grid gap-2 sm:grid-cols-4">
             <label className="gn-meta block text-[var(--ink-muted)] sm:col-span-2">
@@ -468,41 +377,199 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
             </div>
           </section>
 
-          <section className="space-y-1.5">
-            <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.webWatch.existing')}</p>
-            {watches.length === 0 ? (
-              <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.empty')}</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {watches.map((watch) => (
-                  <li key={watch.id} className="flex flex-wrap items-center gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="gn-caption truncate font-medium text-[var(--ink)]">{watch.name}</p>
-                      <p className="gn-meta truncate text-[var(--ink-subtle)]">{watch.pageUrl} · {t('r20.webWatch.itemsCount', { count: watch.itemCount })}</p>
-                      {watch.lastError && <p className="gn-meta text-[var(--accent)]">{watch.lastError}</p>}
-                    </div>
-                    <label className="gn-caption flex items-center gap-1 text-[var(--ink-muted)]">
-                      <input type="checkbox" checked={watch.enabled} onChange={() => void toggleWatch(watch)} />
-                      <span>{t('r20.searchWatch.enabled')}</span>
-                    </label>
-                    <button
-                      type="button"
-                      disabled={busyId === watch.id}
-                      className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] disabled:opacity-50"
-                      onClick={() => void syncWatch(watch.id)}
-                    >
-                      {busyId === watch.id ? t('r20.webWatch.syncing') : t('r20.webWatch.syncNow')}
-                    </button>
-                    <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)]" onClick={() => void removeWatch(watch.id)}>
-                      {t('r20.webWatch.delete')}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {renderWatchList({ t, watches, toggleWatch, busyId, syncWatch, removeWatch })}
         </div>
       </div>
     </dialog>
+  )
+}
+
+function renderWatchUrl({
+  t,
+  pageUrl,
+  setPageUrl,
+  previewing,
+  loadPreview,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  pageUrl: string
+  setPageUrl: React.Dispatch<React.SetStateAction<string>>
+  previewing: boolean
+  loadPreview: () => Promise<void>
+}) {
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="gn-meta min-w-[240px] flex-1 text-[var(--ink-muted)]">
+        <span>{t('r20.webWatch.pageUrl')}</span>
+        <input
+          type="url"
+          value={pageUrl}
+          onChange={(event) => setPageUrl(event.target.value)}
+          className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
+        />
+      </label>
+      <button
+        type="button"
+        disabled={previewing || !pageUrl.trim()}
+        className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
+        onClick={() => void loadPreview()}
+      >
+        {previewing ? t('r20.webWatch.previewing') : t('r20.webWatch.loadPreview')}
+      </button>
+    </div>
+  )
+}
+
+function renderWatchList({
+  t,
+  watches,
+  toggleWatch,
+  busyId,
+  syncWatch,
+  removeWatch,
+}: {
+  t: ReturnType<typeof useI18n>['t']
+  watches: WebWatchSource[]
+  toggleWatch: (watch: WebWatchSource) => Promise<void>
+  busyId: string | null
+  syncWatch: (id: string) => Promise<void>
+  removeWatch: (id: string) => Promise<void>
+}) {
+  return (
+    <section className="space-y-1.5">
+      <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.webWatch.existing')}</p>
+      {watches.length === 0 ? (
+        <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.empty')}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {watches.map((watch) => (
+            <li key={watch.id} className="flex flex-wrap items-center gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="gn-caption truncate font-medium text-[var(--ink)]">{watch.name}</p>
+                <p className="gn-meta truncate text-[var(--ink-subtle)]">{watch.pageUrl} · {t('r20.webWatch.itemsCount', { count: watch.itemCount })}</p>
+                {watch.lastError && <p className="gn-meta text-[var(--accent)]">{watch.lastError}</p>}
+              </div>
+              <label className="gn-caption flex items-center gap-1 text-[var(--ink-muted)]">
+                <input type="checkbox" checked={watch.enabled} onChange={() => void toggleWatch(watch)} />
+                <span>{t('r20.searchWatch.enabled')}</span>
+              </label>
+              <button
+                type="button"
+                disabled={busyId === watch.id}
+                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] disabled:opacity-50"
+                onClick={() => void syncWatch(watch.id)}
+              >
+                {busyId === watch.id ? t('r20.webWatch.syncing') : t('r20.webWatch.syncNow')}
+              </button>
+              <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)]" onClick={() => void removeWatch(watch.id)}>
+                {t('r20.webWatch.delete')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function renderSelectorPreview({
+  preview,
+  t,
+  selectedPaths,
+  pickNode,
+  testing,
+  inferFromPoints,
+  selectors,
+  patchSelector,
+  testSelectors,
+  testResult,
+}: {
+  preview: WebWatchPreviewResult | null
+  t: ReturnType<typeof useI18n>['t']
+  selectedPaths: string[]
+  pickNode: (node: SanitizedPreviewNode) => void
+  testing: boolean
+  inferFromPoints: (count: 1 | 2) => Promise<void>
+  selectors: SelectorState
+  patchSelector: (field: SelectorField, value: string) => void
+  testSelectors: () => Promise<void>
+  testResult: WebWatchSelectorTestResult | null
+}) {
+  return (
+    preview && (
+      <div className="grid gap-3 lg:grid-cols-2">
+        <section aria-label={t('r20.webWatch.previewTitle')} className="space-y-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2">
+          <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.webWatch.previewTitle')}</p>
+          <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.clickNodeHint')}</p>
+          <p className="gn-meta text-[var(--ink-muted)]">{t('r20.webWatch.selectedPoints', { count: selectedPaths.length })}</p>
+          <div className="max-h-72 overflow-y-auto rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-1.5">
+            {preview.nodes.map((node) => (
+              <PreviewNodeTree
+                key={node.pickerPath ?? `root-${node.tag}-${node.text ?? ''}-${node.href ?? ''}`}
+                node={node}
+                depth={0}
+                selected={new Set(selectedPaths)}
+                onPick={pickNode}
+              />
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={testing || selectedPaths.length < 1}
+              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)] disabled:opacity-50"
+              onClick={() => void inferFromPoints(1)}
+            >
+              {t('r20.webWatch.inferOnePoint')}
+            </button>
+            <button
+              type="button"
+              disabled={testing || selectedPaths.length < 2}
+              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)] disabled:opacity-50"
+              onClick={() => void inferFromPoints(2)}
+            >
+              {t('r20.webWatch.inferTwoPoints')}
+            </button>
+          </div>
+          {SELECTOR_FIELDS.map((field) => (
+            <label key={field} className="gn-meta block text-[var(--ink-muted)]">
+              <span>{t(selectorLabelKey(field))}</span>
+              <input
+                value={selectors[field]}
+                onChange={(event) => patchSelector(field, event.target.value)}
+                className="gn-caption mt-0.5 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+              />
+            </label>
+          ))}
+          <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.dateHint')}</p>
+          <button
+            type="button"
+            disabled={testing}
+            className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
+            onClick={() => void testSelectors()}
+          >
+            {testing ? t('r20.webWatch.testing') : t('r20.webWatch.testSelectors')}
+          </button>
+          {testResult && (
+            <div className="rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-2">
+              <p className="gn-meta text-[var(--ink-muted)]">
+                {t('r20.webWatch.matchCount', { matched: testResult.matchedCount, total: testResult.totalCandidates })} · {t('r20.webWatch.coverage', { coverage: Math.round(testResult.coverage * 100) })}
+              </p>
+              <ul className="mt-1 max-h-36 space-y-1 overflow-y-auto">
+                {testResult.items.slice(0, 8).map((item) => (
+                  <li key={item.link} className="gn-meta truncate text-[var(--ink)]">
+                    <span className="font-medium">{item.title}</span>
+                    <span className="block truncate text-[var(--ink-subtle)]">{item.link}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      </div>
+    )
   )
 }

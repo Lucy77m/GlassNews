@@ -121,27 +121,62 @@ export function AreaSparkline({
     setHoveredIdx(idx)
   }
 
+  const renderChartHeader = () => (
+    showHeader && (
+      <div className="gn-meta mb-1.5 flex items-center justify-between text-[var(--ink-subtle)] tabular-nums">
+        <span>{t('common.discussionPopularityInThePast')}</span>
+        <span data-testid="sparkline-readout">
+          {hoveredPoint ? (
+            <>
+              {hoveredHoursAgo === 0 ? t('common.current') : t('common.hoursAgo', { hoveredHoursAgo })}{' '}{t('common.popularity')}{' '}
+              <strong className="font-semibold text-[var(--accent)]">
+                {Math.round(hoveredPoint.val)}
+              </strong>
+            </>
+          ) : (
+            <>{t('common.peak')}{' '}<strong className="font-semibold text-[var(--ink)]">{Math.round(maxVal)}</strong>{' '}{t('common.current2')}{' '}
+              <strong className="font-semibold text-[var(--ink)]">{Math.round(lastPoint.val)}</strong>
+            </>
+          )}
+        </span>
+      </div>
+    )
+  )
+
+  const renderPointMarker = () => (
+    hoveredPoint && (
+      <line
+        x1={hoveredPoint.x}
+        y1={padTop}
+        x2={hoveredPoint.x}
+        y2={svgHeight - padBottom}
+        stroke="var(--ink-subtle)"
+        strokeOpacity="0.45"
+        strokeDasharray="2.5 2.5"
+        strokeWidth="1.2"
+      />
+    )
+  )
+
+  const renderPointLabel = () => (
+    hoveredPoint && (
+      <g>
+        <circle cx={hoveredPoint.x} cy={hoveredPoint.y} r={7} fill={accentColor} fillOpacity="0.14" />
+        <circle
+          cx={hoveredPoint.x}
+          cy={hoveredPoint.y}
+          r={3.8}
+          fill={accentColor}
+          stroke="var(--sheet)"
+          strokeWidth="1.8"
+        />
+      </g>
+    )
+  )
+
   return (
     <div className="w-full">
-      {showHeader && (
-        <div className="gn-meta mb-1.5 flex items-center justify-between text-[var(--ink-subtle)] tabular-nums">
-          <span>{t('common.discussionPopularityInThePast')}</span>
-          <span data-testid="sparkline-readout">
-            {hoveredPoint ? (
-              <>
-                {hoveredHoursAgo === 0 ? t('common.current') : t('common.hoursAgo', { hoveredHoursAgo })}{' '}{t('common.popularity')}{' '}
-                <strong className="font-semibold text-[var(--accent)]">
-                  {Math.round(hoveredPoint.val)}
-                </strong>
-              </>
-            ) : (
-              <>{t('common.peak')}{' '}<strong className="font-semibold text-[var(--ink)]">{Math.round(maxVal)}</strong>{' '}{t('common.current2')}{' '}
-                <strong className="font-semibold text-[var(--ink)]">{Math.round(lastPoint.val)}</strong>
-              </>
-            )}
-          </span>
-        </div>
-      )}
+      {renderChartHeader()}
       <div className="relative">
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
@@ -182,18 +217,7 @@ export function AreaSparkline({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {hoveredPoint && (
-            <line
-              x1={hoveredPoint.x}
-              y1={padTop}
-              x2={hoveredPoint.x}
-              y2={svgHeight - padBottom}
-              stroke="var(--ink-subtle)"
-              strokeOpacity="0.45"
-              strokeDasharray="2.5 2.5"
-              strokeWidth="1.2"
-            />
-          )}
+          {renderPointMarker()}
           <circle
             cx={peakPoint.x}
             cy={peakPoint.y}
@@ -203,19 +227,7 @@ export function AreaSparkline({
             strokeWidth="1.8"
           />
           <circle cx={lastPoint.x} cy={lastPoint.y} r={compact ? 2.8 : 3.4} fill={accentColor} />
-          {hoveredPoint && (
-            <g>
-              <circle cx={hoveredPoint.x} cy={hoveredPoint.y} r={7} fill={accentColor} fillOpacity="0.14" />
-              <circle
-                cx={hoveredPoint.x}
-                cy={hoveredPoint.y}
-                r={3.8}
-                fill={accentColor}
-                stroke="var(--sheet)"
-                strokeWidth="1.8"
-              />
-            </g>
-          )}
+          {renderPointLabel()}
         </svg>
       </div>
     </div>

@@ -1,0 +1,110 @@
+@layer gn-components {
+  /* The existing shell/reader capsules retain a rim on software-only Linux.
+     No border alters their width, and real glass owns the look when it is ready. */
+  :where(html[data-desktop-os='linux']) .gn-tinted-capsule[data-glass-material='tinted']:not([data-glass-ready]) {
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--ink-muted) 17%, var(--glass-surface)),
+      color-mix(in srgb, var(--ink-muted) 8%, var(--glass-surface)) 44%,
+      var(--glass-surface)
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--ink-muted) 21%, transparent),
+      inset 0 -2px 2px color-mix(in srgb, var(--glass-surface) 90%, transparent),
+      0 3px 5px color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+
+  :where(html[data-desktop-os='linux']) .gn-tinted-capsule[data-glass-material='tinted']:not([data-glass-ready])
+    :where(button:not(:disabled, [aria-disabled='true']):hover) {
+    background-color: color-mix(in srgb, var(--glass-surface) 60%, transparent);
+  }
+
+  :where(html[data-desktop-os='linux']) .gn-tinted-capsule[data-glass-material='tinted']:not([data-glass-ready])
+    :where(button:not(:disabled, [aria-disabled='true']):active) {
+    background-color: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+
+  @media (forced-colors: active) {
+    :where(html[data-desktop-os='linux']) .gn-tinted-capsule[data-glass-material='tinted']:not([data-glass-ready]) {
+      outline: 1px solid ButtonText;
+    }
+  }
+
+  /* R24：高对比（forced-colors）下焦点、按钮边框与选中态统一走系统色。 */
+  @media (forced-colors: active) {
+    :where(button, a, input, select, textarea, [role='button'], [role='tab'], [role='radio'], [role='link']):focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+
+    :where([aria-selected='true'], [aria-pressed='true']) {
+      outline: 1px solid Highlight;
+    }
+
+    :where(button, input, select, textarea, [role='button']) {
+      border-color: ButtonText;
+    }
+  }
+
+  .gn-source-health-panel {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    background: var(--surface-tint);
+    color: var(--ink);
+  }
+
+  .gn-source-health-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin: 0;
+  }
+
+  .gn-source-health-summary div {
+    display: inline-flex;
+    gap: 6px;
+  }
+
+  .gn-source-health-summary dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .gn-source-health-badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: var(--r-xs);
+    background: var(--surface-subtle);
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .gn-source-health-badge[data-level="healthy"] {
+    background: var(--pine-soft);
+    color: var(--pine);
+  }
+
+  .gn-source-health-badge[data-level="slow"],
+  .gn-source-health-badge[data-level="cooldown"] {
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+
+  .gn-source-health-badge[data-level="failing"] {
+    background: var(--vermilion-soft);
+    color: var(--vermilion);
+  }
+
+  .gn-source-health-issues {
+    padding-inline-start: 18px;
+    color: var(--ink-muted);
+  }
+
+  .gn-source-health-issues li + li {
+    margin-top: 4px;
+  }
+}

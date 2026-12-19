@@ -40,12 +40,28 @@ export async function honorLocalManualAdds(repo: MobileRepository, envelope: Loc
   for (const row of trackings) rows.set(key('tracking', row.topic_id), row.updated_at)
   const waived = new Set<LocalSyncTombstone>()
   const recreated = new Map<string, string>()
+  const candidates: Array<{ t: LocalSyncTombstone; k: string; current: string }> = []
   for (const t of tombs) {
     if (!t || !isManualKind(t.kind) || !known(t.deviceId)) continue
     const k = key(t.kind, t.id), current = rows.get(k)
     if (!current || !later(current, t.deletedAt)) continue
+    candidates.push({ t, k, current })
+  }
+
+  // Bound concurrent local reads and share a single receipt across duplicate tombstones.
+  const keys = [...new Set(candidates.map(candidate => candidate.k))]
+  const receipts = new Map<string, string | null>()
+  let cursor = 0
+  async function readNext(): Promise<void> {
+    const k = keys[cursor++]
+    if (k === undefined) return
+    receipts.set(k, await repo.getKv(k))
+    return readNext()
+  }
+  await Promise.all(Array.from({ length: Math.min(4, keys.length) }, readNext))
+  for (const { t, k, current } of candidates) {
     let r: Partial<Receipt> | null = null
-    const raw = await repo.getKv(k)
+    const raw = receipts.get(k)
     try { r = raw ? JSON.parse(raw) as Partial<Receipt> : null } catch { /* Missing evidence: deletion wins. */ }
     if (r?.issuer !== issuer || r.removedBy !== t.deviceId || r.removedAt !== t.deletedAt || r.addedAt !== current) continue
     waived.add(t)
