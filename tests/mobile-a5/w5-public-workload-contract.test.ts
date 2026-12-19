@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,11 +11,15 @@ const pwsh = process.platform === 'win32' ? 'pwsh.exe' : 'pwsh'
 const installed = spawnSync(pwsh, ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'], { timeout: 5_000 })
 const psTest = process.platform !== 'win32' && installed.error && 'code' in installed.error &&
   installed.error.code === 'ENOENT' ? it.skip : it
+const posixShell = process.platform === 'win32'
+  ? join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe')
+  : '/bin/bash'
+const markerShellTest = existsSync(posixShell) ? psTest : it.skip
 const literal = (value: string) => "'" + value.replaceAll("'", "''") + "'"
 
 // All transport, owner and offline checks are replaced with synthetic controls before invocation.
 // The actual function on a live session is never called by this test file.
-function synthesize(body: string) {
+function synthesize(body: string, after?: (dir: string) => void) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'gn-a5-public-mock-')))
   try {
     const command = [
@@ -32,6 +37,7 @@ $script:owned=$true;$script:offline=$true;$script:markerWrites=0;$script:starts=
 $script:fixtureBody=@{};$script:breakDigest=$false;$script:noReady=$false;$script:absentResult=$false
 $script:wantOutcome='SUCCESS_WITH_ITEMS';$script:wantHttp=200;$script:wantItems=2
 $script:tailMode='normal';$script:hostExit='HOST_EXIT_ZERO';$script:loseOfflineAtExit=$false
+$script:markerScenario='healthy';$script:saveMarkerShell=$false
 function Test-W5Owned { return $script:owned }
 function Confirm-W5LiveOffline { if(!$script:offline){throw 'fixture requires offline'} }
 function Assert-A5PublicBuild($Session) { if($Session.AppSha -cne ('b'*64)){throw 'mock build mismatch'} }
@@ -63,6 +69,7 @@ function FixtureQueueCase([int]$Code,[string]$Method='readsOnlyOneExplicitlyAuth
  $script:stream.Enqueue('INSTRUMENTATION_STATUS_CODE: '+$Code)
 }
 function Start-A5PublicReadTransport($Session) {
+ $script:markerSession=$Session
  $script:starts++
  $script:stream=[Collections.Generic.Queue[string]]::new()
  $script:resultQueued=$false
@@ -116,10 +123,37 @@ function Get-W5AdbRaw([string[]]$Remote,[string]$Local){
 }
 function Invoke-W5Adb([string[]]$Remote,[string]$Log){
  Confirm-W5LiveOffline
- $expected='\Arun-as com\.glassnews\.app\.mobile sh -c ''umask 077; set -C; echo (ALLOW:([a-f0-9]{32}):(bbc-sport|hn-thread|bbc-technology-rss)) > (files/a5-public/\2/\3/allow-online\.pending) && ln \4 files/a5-public/\2/\3/allow-online\.txt''\z'
- if($Remote.Count -ne 2 -or $Remote[0] -cne 'shell' -or $Remote[1] -cnotmatch $expected -or
-    $Log -cnotmatch '\Apublic-marker-[a-f0-9]{32}\.log\z'){throw 'unexpected operation in mock ADB'}
+ $s=$script:markerSession
+ $prefix="run-as com.glassnews.app.mobile sh -c '"
+ if($Remote.Count -ne 2 -or $Remote[0] -cne 'shell' -or
+    !$Remote[1].StartsWith($prefix,[StringComparison]::Ordinal) -or !$Remote[1].EndsWith("'") -or
+    $Log -cne ('public-marker-'+$s.Nonce+'.log')){throw 'unexpected operation in mock ADB'}
+ $transaction=$Remote[1].Substring($prefix.Length,$Remote[1].Length-$prefix.Length-1)
+ $dir=('files/a5-public/{0}/{1}' -f $s.Nonce,$s.Probe)
+ $tmp=$dir+'/allow-online.pending'
+ $dest=$dir+'/allow-online.txt'
+ $payload=('ALLOW:{0}:{1}' -f $s.Nonce,$s.Probe)
+ $digest=Get-A5PublicDigest ([Text.Encoding]::ASCII.GetBytes($payload+[char]10))
+ $ack=('A5_PUBLIC_MARKER_VERIFIED:{0}:{1}:{2}' -f $s.Nonce,$s.Probe,$digest)
+ if(!$transaction.StartsWith('umask 077 && set -C && ') -or $transaction -cmatch '\b(?:ln|rm|curl|wget)\b' -or
+    !$transaction.Contains('toybox mkdir -- '+$dir+'/allow-online.writer') -or
+    !$transaction.Contains('toybox mv -n -T -- '+$tmp+' '+$dest) -or
+    !$transaction.Contains($payload) -or !$transaction.Contains($ack)){throw 'mock marker scope broken'}
  $script:markerWrites++
+ if($script:saveMarkerShell){
+  $save=Join-Path $base 'marker-shell.txt'
+  if(Test-Path -LiteralPath $save){throw 'refusing to replace synthetic shell fixture'}
+  [IO.File]::WriteAllText($save,$transaction,[Text.UTF8Encoding]::new($false))
+ }
+ switch -CaseSensitive ($script:markerScenario) {
+  'no-ack' { return }
+  'wrong-ack' { return 'A5_PUBLIC_MARKER_VERIFIED:not-the-fixed-nonce' }
+  'extra-output' { return ($ack+[char]10+'unexpected-extra-line') }
+  'wrong-bytes' { return $ack.Replace($digest,('f'*64)) }
+  'lose-owner' { $script:owned=$false }
+  'lose-offline' { $script:offline=$false }
+ }
+ return $ack
 }
 function FixtureGrant($s){return ('A5-ONE-PUBLIC-GET:{0}:{1}:{2}' -f $s.Probe,$s.Nonce,$s.Prepared.readySha256)}
 function Expect-Fail([scriptblock]$Action,[string]$Expected){
@@ -138,6 +172,7 @@ function Expect-Fail([scriptblock]$Action,[string]$Expected){
     expect(result.error).toBeUndefined()
     expect(result.status, (result.stderr || '').slice(-2600)).toBe(0)
     expect(result.stdout).toContain('A5 synthetic wrapper evidence only')
+    after?.(dir)
   } finally {
     const actual = realpathSync(dir)
     if (actual === dir && dirname(actual) === realpathSync(tmpdir()) &&
@@ -297,5 +332,93 @@ $r=Receive-A5PublicReadEvidence -Session $s
 if($seen.receiptMarkerSeen -or $r.outcome -cne 'NO_VERIFIED_RECEIPT' -or $script:pulls -ne 1 -or
    $r.httpStatus -cne 'UNKNOWN'){throw 'different nonce was credited'}
 `)
+  })
+
+  psTest.each([
+    ['no-ack', 'exact marker proof'],
+    ['wrong-ack', 'exact marker proof'],
+    ['extra-output', 'exact marker proof'],
+    ['wrong-bytes', 'exact marker proof'],
+    ['lose-owner', 'private Android fixture'],
+    ['lose-offline', 'requires offline'],
+  ] as const)('does not allow the guest online when marker proof has %s', (scenario, reminder) => {
+    synthesize(
+      '$script:markerScenario=' + literal(scenario) + '; $why=' + literal(reminder) +
+      String.raw`
+$s=Start-A5PublicReadPreparation -Probe bbc-sport -Nonce ('d'*32)
+Expect-Fail {Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)} $why
+if($s.Phase -cne 'GRANT_UNCERTAIN'){throw 'ambiguous marker advanced to GO'}
+$script:offline=$true;$script:owned=$true
+Expect-Fail {Wait-A5PublicReadObservation -Session $s} 'before the one-sample grant'
+$r=Start-A5PublicReadPreparation -Probe bbc-sport -Nonce ('e'*32)
+Expect-Fail {Grant-A5PublicReadOnce -Session $r -ProbeGrant (FixtureGrant $r)} 'exist'
+if($script:markerWrites -ne 1){throw 'ambiguity did not consume the one allowed publication'}
+`)
+  })
+
+  markerShellTest('executes the generated publication in isolated local fixtures with no Android or network', () => {
+    synthesize([
+      '$script:saveMarkerShell=$true',
+      "$s=Start-A5PublicReadPreparation -Probe bbc-sport -Nonce ('d'*32)",
+      'Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)',
+      "if($s.Phase -cne 'GRANTED' -or !$script:offline){throw 'healthy marker did not gate before GO'}",
+    ].join('\n'), (dir) => {
+      const command = readFileSync(join(dir, 'marker-shell.txt'), 'utf8')
+      // Execute only the generated shell body, not adb/run-as. The test fixture
+      // uses host coreutils; the separate Android owner must verify real Toybox.
+      const toybox = [
+        'toybox() {',
+        '  case "$1" in',
+        '    mkdir|cmp|stat) command "$@" ;;',
+        '    mv) case "$MODE" in',
+        '      skipped-mv) return 0 ;;',
+        '      copied-mv) command cp -- "$5" "$6" && command mv -- "$5" "$5.mock-preserved" ;;',
+        '      *) command "$@" ;;',
+        '    esac ;;',
+        '    sha256sum) if [ "$MODE" = wrong-digest ]; then builtin printf "%064d  %s\\n" 0 "$2"; else command "$@"; fi ;;',
+        '    *) return 98 ;;',
+        '  esac',
+        '}',
+        'printf() {',
+        '  if [ "$MODE" = partial ] && [ -z "$TRUNCATED" ]; then TRUNCATED=1; builtin printf "%s" short; else builtin printf "$@"; fi',
+        '}',
+      ].join('\n')
+      const nonce = 'd'.repeat(32)
+      const payload = 'ALLOW:' + nonce + ':bbc-sport\n'
+      const ack = 'A5_PUBLIC_MARKER_VERIFIED:' + nonce + ':bbc-sport:' +
+        createHash('sha256').update(payload, 'ascii').digest('hex') + '\n'
+      for (const mode of ['healthy', 'existing-target', 'existing-source', 'second-writer', 'partial',
+        'skipped-mv', 'copied-mv', 'wrong-digest']) {
+        const sandbox = join(dir, mode)
+        const scope = join(sandbox, 'files', 'a5-public', nonce, 'bbc-sport')
+        mkdirSync(scope, { recursive: true })
+        const dest = join(scope, 'allow-online.txt')
+        const pending = join(scope, 'allow-online.pending')
+        const writer = join(scope, 'allow-online.writer')
+        if (mode === 'existing-target') writeFileSync(dest, 'sentinel target\n', { flag: 'wx' })
+        if (mode === 'existing-source') writeFileSync(pending, 'sentinel source\n', { flag: 'wx' })
+        if (mode === 'second-writer') mkdirSync(writer)
+        const result = spawnSync(posixShell, ['--noprofile', '--norc', '-c', toybox + '\n' + command], {
+          cwd: sandbox, env: { ...process.env, MODE: mode, TRUNCATED: '', BASH_ENV: '', ENV: '' },
+          encoding: 'utf8', timeout: 4_000,
+        })
+        expect(result.error, mode).toBeUndefined()
+        if (mode === 'healthy') {
+          expect(result.status, result.stderr).toBe(0)
+          expect(result.stdout).toBe(ack)
+          expect(readFileSync(dest, 'ascii')).toBe(payload)
+          expect(existsSync(pending)).toBe(false)
+        } else {
+          expect(result.status, mode).toBe(1)
+          expect(result.stdout, mode).toBe('')
+          if (mode === 'existing-target') expect(readFileSync(dest, 'ascii')).toBe('sentinel target\n')
+          else if (mode === 'copied-mv' || mode === 'wrong-digest') expect(readFileSync(dest, 'ascii')).toBe(payload)
+          else expect(existsSync(dest), mode).toBe(false)
+          if (mode === 'existing-source') expect(readFileSync(pending, 'ascii')).toBe('sentinel source\n')
+          if (mode === 'partial') expect(readFileSync(pending, 'ascii')).toBe('short')
+          if (mode === 'skipped-mv') expect(readFileSync(pending, 'ascii')).toBe(payload)
+        }
+      }
+    })
   })
 })

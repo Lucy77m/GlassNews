@@ -328,14 +328,44 @@ function Grant-A5PublicReadOnce {
   $fs.Write($bytes,0,$bytes.Length);$fs.Flush($true)
  } finally {$fs.Dispose()}
  $Session.Phase='GRANT_UNCERTAIN'
- $dest=$Session.GuestPath+'/allow-online.txt'
- $tmp=$Session.GuestPath+'/allow-online.pending'
+ $dir=$Session.GuestPath
+ if($dir -cne ('files/a5-public/{0}/{1}' -f $Session.Nonce,$Session.Probe)){throw 'Unexpected private marker path'}
+ $parent='files/a5-public/'+$Session.Nonce
+ $dest=$dir+'/allow-online.txt'
+ $tmp=$dir+'/allow-online.pending'
+ $writer=$dir+'/allow-online.writer'
  $payload='ALLOW:{0}:{1}' -f $Session.Nonce,$Session.Probe
- # Paths/marker are fixed ASCII after validation. A same-directory hard link is an
- # atomic create-only publish after EOF; it cannot replace an existing marker.
- if($Session.GuestPath -cne ('files/a5-public/{0}/{1}' -f $Session.Nonce,$Session.Probe)){throw 'Unexpected private marker path'}
- $cmd="run-as com.glassnews.app.mobile sh -c 'umask 077; set -C; echo $payload > $tmp && ln $tmp $dest'"
- [void](Invoke-W5Adb @('shell',$cmd) ('public-marker-'+$Session.Nonce+'.log'))
+ $sha=Get-A5PublicDigest ([Text.Encoding]::ASCII.GetBytes($payload+[char]10))
+ $ack='A5_PUBLIC_MARKER_VERIFIED:{0}:{1}:{2}' -f $Session.Nonce,$Session.Probe,$sha
+ # The same provisioned owner, host one-shot ticket and private create-only writer
+ # directory exclude competing writers. The exact Java test only reads the marker.
+ # Toybox mv -n is not a general racing no-replace primitive. Keep both leaves in
+ # the same real directory: publish by rename and require device/inode continuity.
+ # An existing target, skipped mv, any ambiguity or lost offline lease keeps GO closed.
+ $checks=@(
+  ('test -d files && test ! -L files && test -d files/a5-public && test ! -L files/a5-public')
+  ('test -d {0} && test ! -L {0} && test -d {1} && test ! -L {1}' -f $parent,$dir)
+  ('toybox mkdir -- {0}' -f $writer)
+  ('test ! -e {0} && test ! -L {0} && test ! -e {1} && test ! -L {1}' -f $tmp,$dest)
+  ('printf "%s\n" {0} > {1}' -f $payload,$tmp)
+  ('test -f {0} && test ! -L {0}' -f $tmp)
+  ('printf "%s\n" {0} | toybox cmp -s {1} -' -f $payload,$tmp)
+  ('identity=$(toybox stat -c %d:%i {0}) && test -n "$identity"' -f $tmp)
+  ('test ! -e {0} && test ! -L {0} && toybox mv -n -T -- {1} {0}' -f $dest,$tmp)
+  ('test ! -e {0} && test ! -L {0} && test -f {1} && test ! -L {1}' -f $tmp,$dest)
+  ('post=$(toybox stat -c %d:%i {0}) && test "$identity" = "$post"' -f $dest)
+  ('printf "%s\n" {0} | toybox cmp -s {1} -' -f $payload,$dest)
+  ('digest_pair=$(toybox sha256sum {0}) && set -- $digest_pair && test "$#" -eq 2 && test "$1" = {1} && test "$2" = {0}' -f $dest,$sha)
+  ('printf "%s\n" {0}' -f $ack)
+ )
+ $transaction='umask 077 && set -C && '+($checks -join ' && ')
+ $reply=Invoke-W5Adb @('shell',"run-as com.glassnews.app.mobile sh -c '$transaction'") ('public-marker-'+$Session.Nonce+'.log')
+ if($reply -isnot [string] -or $reply -cne $ack){throw 'The private guest did not return exact marker proof; keep it offline'}
+ Assert-A5PublicLease $Session
+ Confirm-W5LiveOffline
+ if($Session.ReadiedAt.Elapsed.TotalSeconds -gt 80 -or ($Session.Process -and $Session.Process.HasExited)){
+  throw 'The READY instrument was lost or expired before the marker could be acknowledged'
+ }
  $Session.Phase='GRANTED'
 }
 
