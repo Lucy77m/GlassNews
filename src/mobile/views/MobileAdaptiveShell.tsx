@@ -23,6 +23,8 @@ export interface MobileAdaptiveShellProps {
   detail: ReactNode | null
   /** Tablet placeholder shown in the detail rail when no route is pushed. */
   placeholder: ReactNode
+  listLabel: string
+  detailLabel: string
 }
 
 /**
@@ -32,7 +34,7 @@ export interface MobileAdaptiveShellProps {
  * - Tablet / foldable >= 768px: broadsheet 35% / 65% two-pane layout where both panes scroll
  *   independently (`overflow-y: auto` in mobile.css). Zero WebGL glass hosts anywhere.
  */
-export function MobileAdaptiveShell({ list, detail, placeholder }: MobileAdaptiveShellProps) {
+export function MobileAdaptiveShell({ list, detail, placeholder, listLabel, detailLabel }: MobileAdaptiveShellProps) {
   const isWide = useIsWide()
   if (!isWide) {
     return (
@@ -55,10 +57,10 @@ export function MobileAdaptiveShell({ list, detail, placeholder }: MobileAdaptiv
   }
   return (
     <div className="gn-adaptive-grid" data-testid="mobile-adaptive-wide">
-      <aside className="gn-adaptive-list" aria-label="list" data-testid="adaptive-list-pane">
+      <aside className="gn-adaptive-list" aria-label={listLabel} data-testid="adaptive-list-pane">
         {list}
       </aside>
-      <section className="gn-adaptive-detail" aria-label="detail" data-testid="adaptive-detail-pane">
+      <section className="gn-adaptive-detail" aria-label={detailLabel} data-testid="adaptive-detail-pane">
         <div className="gn-adaptive-detail-inner">{detail ?? placeholder}</div>
       </section>
     </div>

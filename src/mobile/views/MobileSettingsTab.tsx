@@ -77,6 +77,7 @@ export function MobileSettingsTab({
             <button
               key={mode}
               type="button"
+              aria-pressed={settings.networkMode === mode}
               onClick={() => void onUpdateSettings({ networkMode: mode })}
               className={cn(
                 'gn-mobile-touch rounded-lg border px-3 text-xs font-medium',
@@ -118,6 +119,7 @@ export function MobileSettingsTab({
                 key={theme.id}
                 type="button"
                 data-testid={`paper-theme-${theme.id}`}
+                aria-pressed={settings.paperTheme === theme.id}
                 onClick={() => void onUpdateSettings({ paperTheme: theme.id as PaperThemeId })}
                 className={cn(
                   'gn-mobile-touch flex items-center gap-2 rounded-lg border px-3 text-left text-xs font-medium',
@@ -148,6 +150,7 @@ export function MobileSettingsTab({
           <button
             type="button"
             role="switch"
+            aria-label={t('mobile.settings.followSystemDark')}
             aria-checked={settings.followSystemDark}
             onClick={() => void onUpdateSettings({ followSystemDark: !settings.followSystemDark })}
             className={cn(
@@ -168,6 +171,7 @@ export function MobileSettingsTab({
               <button
                 key={item.value}
                 type="button"
+                aria-pressed={settings.fontScale === item.value}
                 onClick={() => void onUpdateSettings({ fontScale: item.value })}
                 className={cn(
                   'gn-mobile-touch rounded-lg border text-xs font-medium',
@@ -190,6 +194,7 @@ export function MobileSettingsTab({
                 key={loc.id}
                 type="button"
                 data-testid={`locale-btn-${loc.id}`}
+                aria-pressed={settings.locale === loc.id}
                 onClick={() => void onUpdateSettings({ locale: loc.id })}
                 className={cn(
                   'gn-mobile-touch rounded-lg border px-3 text-xs font-medium',

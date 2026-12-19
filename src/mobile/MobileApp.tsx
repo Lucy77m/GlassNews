@@ -194,6 +194,8 @@ export default function MobileApp() {
           <p role="status" className="mb-3 text-sm">{ws.t('mobile.storage.memoryWarning')}</p>
         ) : null}
         <MobileAdaptiveShell
+          listLabel={ws.t(`mobile.nav.${activeTab}`)}
+          detailLabel={ws.t('common.details')}
           list={<MobileMainRouter {...routerProps} activeRoute={null} />}
           detail={
             activeRoute ? <MobileMainRouter {...routerProps} activeRoute={activeRoute} /> : null

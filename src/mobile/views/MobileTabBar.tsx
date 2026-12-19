@@ -28,6 +28,7 @@ export function MobileTabBar({ activeTab, hasActiveRoute, t, onSelectTab }: Mobi
             <button
               key={tab.id}
               type="button"
+              aria-current={active ? 'page' : undefined}
               data-testid={`mobile-tab-${tab.id}`}
               onClick={() => onSelectTab(tab.id)}
               className={cn(

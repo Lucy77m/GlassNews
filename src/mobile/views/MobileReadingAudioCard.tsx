@@ -35,6 +35,7 @@ export function MobileReadingAudioCard({
         <button
           type="button"
           role="switch"
+          aria-label={t('mobile.a2.prefs.wifiOnlyImages')}
           aria-checked={settings.wifiOnlyImages}
           onClick={() => void onUpdateSettings({ wifiOnlyImages: !settings.wifiOnlyImages })}
           className={cn(
@@ -60,6 +61,7 @@ export function MobileReadingAudioCard({
         <button
           type="button"
           role="switch"
+          aria-label={t('mobile.a2.prefs.wifiAutoRefresh')}
           aria-checked={settings.wifiAutoRefreshOnLaunch}
           onClick={() =>
             void onUpdateSettings({ wifiAutoRefreshOnLaunch: !settings.wifiAutoRefreshOnLaunch })
@@ -80,6 +82,7 @@ export function MobileReadingAudioCard({
         <button
           type="button"
           role="switch"
+          aria-label={t('mobile.a2.prefs.haptics')}
           aria-checked={settings.hapticsEnabled}
           onClick={() => void onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
           className={cn(
@@ -100,6 +103,8 @@ export function MobileReadingAudioCard({
             <button
               key={`tts-${rate}`}
               type="button"
+              aria-label={`${t('mobile.a2.prefs.ttsRate')} ${rate}×`}
+              aria-pressed={Math.abs(settings.ttsRate - rate) < 0.05}
               onClick={() => void onUpdateSettings({ ttsRate: rate })}
               className={cn(
                 'gn-mobile-touch rounded-lg border text-xs font-medium',
@@ -121,6 +126,8 @@ export function MobileReadingAudioCard({
             <button
               key={`pod-${rate}`}
               type="button"
+              aria-label={`${t('mobile.a2.prefs.podcastRate')} ${rate}×`}
+              aria-pressed={Math.abs(settings.podcastRate - rate) < 0.05}
               onClick={() => void onUpdateSettings({ podcastRate: rate })}
               className={cn(
                 'gn-mobile-touch rounded-lg border text-xs font-medium',
