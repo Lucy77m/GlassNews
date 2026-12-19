@@ -1,5 +1,7 @@
 # GlassNews 当前开发状态（桌面 R25 / 移动 A5 合并态 · 严格零发布）
 
+- **W3 §4 · PSL 单文件例外（2026-12-19）**：用户选择“只允许原样附带这份 MPL 数据”。仅限已核验的官方 OkHttp Android 5.5.1 AAR 内原样 PublicSuffixDatabase.list（132,737 B，SHA-256 c75ab827afd7ffff59a51b14729c25dbfc3b45237eb40ccf02bec7b7d44304a4）；随包保留 MPL-2.0 原文、精确对应且可取得的源码／数据来源及归属，验最终 APK、AAB 里的实际字节。OkHttp 代码仍按 Apache-2.0；不扩大其他许可、防火墙、桌面/npm 或权限，不发布。
+
 - **W3 §4 用户决定（2026-12-19）**：允许 Android 引入一项直接依赖 OkHttp 及其必需的传递依赖，以支持 WebDAV 的 MKCOL/PROPFIND 和原生受控 HTTP 传输。只限 Android；不改桌面、npm 或七项权限，不降低 TLS／地址与重定向策略、凭证范围、响应大小与取消门禁。择定版本前查官方维护、已知安全公告与许可；依赖/许可清单和未签名产物均须复核。W3 字段不代表 W5 设备验证通过。
 
 - **当前阶段**：**Mobile Stage A5 W3 缺陷修复已启动**（从 6bb7145 续接）。[缺陷账本](../docs/design/mobile-a5/audit-ledger.md) 保留 W2 的 4 P0 / 16 P1 / 19 P2 / 4 P3；先封住原生库初始化与已启用加密降级，再落实双向兼容和高优先项。每簇记录原样断言的修前失败 / 修后通过与提交号，P3 不修。未开始 W4、设备与外部评分仍 NOT_RUN。

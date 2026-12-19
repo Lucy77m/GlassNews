@@ -1,5 +1,7 @@
 # GlassNews · Mobile A5 W2 缺陷账本
 
+- **W3 §4 · PSL 单文件例外（2026-12-19）**：用户选择“只允许原样附带这份 MPL 数据”。仅限已核验的官方 OkHttp Android 5.5.1 AAR 内原样 PublicSuffixDatabase.list（132,737 B，SHA-256 c75ab827afd7ffff59a51b14729c25dbfc3b45237eb40ccf02bec7b7d44304a4）；随包保留 MPL-2.0 原文、精确对应且可取得的源码／数据来源及归属，验最终 APK、AAB 里的实际字节。OkHttp 代码仍按 Apache-2.0；不扩大其他许可、防火墙、桌面/npm 或权限，不发布。
+
 - **S04 / N17 §4 用户选择（2026-12-19）**：现有 Android SDK 的公开 HttpURLConnection 不支持 WebDAV 需要的 MKCOL/PROPFIND。用户已明确允许仅 Android 引入 OkHttp 一项直接依赖及必要闭包，不是扩大到 npm、桌面、额外权限或其他库的授权。核定官方版本、已知安全公告、许可与闭包后才使用；保留系统 TLS／主机验证、地址约束、重定向约束、凭证范围、取消与响应上限；依赖和许可进真实 APK/AAB 核验，实际设备/真实 WebDAV 验证另列。
 
 - **审查快照**：`bd6c0cac4adb4db4b0a80d4415555f951e275c7a`；`main` 仍为用户确认的 `c17fed5`。审查对象是 W1 合并后的源码与同源既有日志/产物，不是分支各自旧版本。
