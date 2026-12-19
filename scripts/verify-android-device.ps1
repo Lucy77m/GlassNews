@@ -4,13 +4,32 @@ param(
   [string]$AvdName = '',
   [ValidateRange(5554,5682)][int]$ConsolePort = 5588,
   [ValidateRange(1025,65535)][int]$AdbServerPort = 55225,
-  [ValidateRange(15,900)][int]$BootTimeoutSeconds = 180
+  [ValidateRange(15,900)][int]$BootTimeoutSeconds = 180,
+  [ValidateSet('phone','tablet','fold')][string]$W5Shape,
+  [ValidatePattern('^[0-9a-f]{40}$')][string]$W5BuildCommit,
+  [ValidateSet('all','baseline','bare-screen','fold-state','inspect','startup','matrix','monkey','phone-ui','phone-notice','phone-recovery','phone-rotate','file-interop','lan-interop','public-probe')][string]$W5Plan = 'all',
+  [ValidateSet('swiftshader','swangle','lavapipe','host')][string]$W5Gpu='swiftshader',
+  [ValidateSet('uiautomation','operator-png')][string]$W5VisualCaptureMode='uiautomation',
+  [ValidatePattern('^[0-9a-f]{32}$')][string]$W5ReadyStartupRunId,
+  [ValidatePattern('^[0-9a-f]{64}$')][string]$W5FileInteropFixtureIndexSha256,
+  [ValidateSet('bbc-sport','hn-thread','bbc-technology-rss')][string]$W5PublicProbe
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $androidDir = Join-Path $repoRoot 'android'
 . (Join-Path $PSScriptRoot 'android-device-gate.ps1')
 function Exit-NotRun([string]$why) { Write-Host "[GlassNews Mobile] NOT_RUN: $why"; exit 2 }
+if ($W5Shape -or $W5BuildCommit) {
+  if (!$TryHeadlessAvd -or !$W5Shape -or !$W5BuildCommit -or $AvdName -or $Serial) {
+    Exit-NotRun 'W5 accepts only its three prevalidated AVD presets and exact compiled debug source revision.'
+  }
+  $bounded = @{Shape=$W5Shape;BuildCommit=$W5BuildCommit;Plan=$W5Plan;Gpu=$W5Gpu;VisualCaptureMode=$W5VisualCaptureMode}
+  if($W5ReadyStartupRunId){$bounded.ReadyStartupRunId=$W5ReadyStartupRunId}
+  if($W5FileInteropFixtureIndexSha256){$bounded.FileInteropFixtureIndexSha256=$W5FileInteropFixtureIndexSha256}
+  if($W5PublicProbe){$bounded.PublicProbe=$W5PublicProbe}
+  & (Join-Path $PSScriptRoot 'verify-android-w5-session.ps1') @bounded
+  exit $LASTEXITCODE
+}
 if (!$TryHeadlessAvd -or !(Test-A5TargetSpec $AvdName $ConsolePort $Serial)) {
   Exit-NotRun 'No isolated AVD requested. Supply -TryHeadlessAvd -AvdName NAME -ConsolePort EVEN_PORT; existing/physical devices are never selected.'
 }
