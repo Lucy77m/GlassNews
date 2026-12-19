@@ -1,6 +1,6 @@
 # GlassNews · Mobile A5 W2 缺陷账本
-\
-- **S04 / N17 §4 用户选择（2026-12-19）**：现有 Android SDK 的公开 HttpURLConnection 不支持 WebDAV 需要的 MKCOL/PROPFIND。用户已明确允许仅 Android 引入 OkHttp 一项直接依赖及必要闭包，不是扩大到 npm、桌面、额外权限或其他库的授权。核定官方版本、已知安全公告、许可与闭包后才使用；保留系统 TLS／主机验证、地址约束、重定向约束、凭证范围、取消与响应上限；依赖和许可进真实 APK/AAB 核验，实际设备/真实 WebDAV 验证另列。\
+
+- **S04 / N17 §4 用户选择（2026-12-19）**：现有 Android SDK 的公开 HttpURLConnection 不支持 WebDAV 需要的 MKCOL/PROPFIND。用户已明确允许仅 Android 引入 OkHttp 一项直接依赖及必要闭包，不是扩大到 npm、桌面、额外权限或其他库的授权。核定官方版本、已知安全公告、许可与闭包后才使用；保留系统 TLS／主机验证、地址约束、重定向约束、凭证范围、取消与响应上限；依赖和许可进真实 APK/AAB 核验，实际设备/真实 WebDAV 验证另列。
 
 - **审查快照**：`bd6c0cac4adb4db4b0a80d4415555f951e275c7a`；`main` 仍为用户确认的 `c17fed5`。审查对象是 W1 合并后的源码与同源既有日志/产物，不是分支各自旧版本。
 - **事实边界**：本轮只读审查加文档记录；不跑测试、设备、外网信源探针或真实服务，不访问真实账号、签名材料或受保护的本地素材。下列回归是未来验收条件，均未在 W2 执行。W1 合并编译与 7/7 浏览器 E2E 不等于 Android 设备实测，设备与外部评分仍为 NOT_RUN。
@@ -43,26 +43,49 @@ W2 审查基线与计数不改。W3 从 6bb7145 继续：本地只动 mobile，m
 <!-- W3-RESUME-INTAKE -->
 ### 复工后按根因签收的提交
 
-下表为已提交修复，不含仅工作区有改动的项目。修前用隔离基线加同一回归断言，修后重放；均为 W3 行为或合约验收，不替代 W5 设备端或 W6 整产物结果。
+截至本地 `c8e13de`，W3 已逐项提交 **36/39**（P0 4/4、P1 15/16、P2 17/19）；待独立签收：S04, N09, N17。P3 四项只登记，未改。W4、W5 设备与 W6 最终发行门禁未开始。
 
-| ID | 代码提交 | 修前 → 修后 | 回归名（tests/mobile-a5/） |
+每个编号只计一次；follow、stale 等补测不重复计数。旧、新端分别用同一行为断言；右列包含关联回归时不等于新增用例数。W3 验收不替代 W5 真实设备/互通或 W6 最终产物。
+
+| 缺陷/补充 | 本地提交 | 修前 → 修后 | 测试或依据 |
 | --- | --- | --- | --- |
-| B01 | eb08279 | 2 failed, 1 passed (3) → 3 passed (3) | w3-b01-desktop-subset.test.ts |
-| B02 | e0b8efc | 3 failed (3) → 3 passed (3) | w3-b02-gnxfer-interop.test.ts |
-| N02 | c78f22e | 3 failed (3) → 3 passed (3) | w3-mobile-a11y-states.test.ts |
-| N07 | ada88df | 1 failed (1) → 1 passed (1) | w3-briefing-retry.test.ts |
-| N11 | 22360e8 | 2 failed (2) → 2 passed (2) | w3-channel-retry.test.ts |
-| N14 | 06fc1ff | 1 failed , 1 passed (2) → 2 passed (2) | w3-n14-share-scope.test.ts |
-| N16 | 9f8f3f6 | 2 failed (2) → 2 passed (2) | w3-n16-vault-status.test.ts |
-| S01 | 61ee454 | 2 failed (2) → 2 passed (2) | w3-s01-selective-mobile-import.test.ts |
-| S07 | 8cbb14c | 3 failed (3) → 3 passed (3) | w3-network-unknown.test.ts |
-| S08-N05 | 29d109d | 8 failed (8) → 8 passed (8) | w3-briefing-honesty.test.ts |
-| S09 | 4fe8cca | 3 failed (3) → 3 passed (3) | w3-device-gate.test.ts |
-| S11 | 52d1fb9 | 5 failed (5) → 5 passed (5) | w3-background-inbox.test.ts |
-| S12 | 5f60435 | 2 failed (2) → 2 passed (2) | w3-background-job-control.test.ts |
-| S13 | d5242f1 | 3 failed (3) → 3 passed (3) | w3-reader-scope.test.ts |
+| B01 | `eb08279` | 2 failed, 1 passed (3) → 3 passed (3) | w3-b01-desktop-subset.test.ts |
+| B02 | `e0b8efc` | 3 failed (3) → 3 passed (3) | w3-b02-gnxfer-interop.test.ts |
+| N01 | `3df86c1` | 1 failed (N01 Chrome) → N01 1/1 plus N08 negative control 1/1, Chrome; web typecheck passed | mobile-a5-ui.spec.ts |
+| N02 | `c78f22e` | 3 failed (3) → 3 passed (3) | w3-mobile-a11y-states.test.ts |
+| N03-N04 | `2e9c830` | 2 failed (2), Chrome → 2 passed (2), Chrome | mobile-a5-ui.spec.ts |
+| N06 | `ec7e4ba` | 4 failed , 1 passed (5) → 5 passed (5) | w3-refresh-evidence.test.ts |
+| N07 | `ada88df` | 1 failed (1) → 1 passed (1) | w3-briefing-retry.test.ts |
+| N08 | `061a7b2` | 2 failed , 1 passed (3) → 3 passed (3) | mobile-a5-ui.spec.ts, mobile-a3.spec.ts, mobile-a4.spec.ts, w3-e2e-honesty.test.ts |
+| N08-follow | `3ba18a1` | 1 failed , 3 passed (4) → 4 passed (4) | mobile-a3.spec.ts, w3-e2e-honesty.test.ts |
+| N10 | `28205b8` | N10 Chrome 2 failed (2) → N10 Chrome 2/2 plus A3/A4 3/3; web typecheck passed | mobile-a5-ui.spec.ts |
+| N11 | `22360e8` | 2 failed (2) → 2 passed (2) | w3-channel-retry.test.ts |
+| N12 | `a86ee99` | 1 failed (1) → 1 passed (1) | w3-bounded-media-updates.test.ts |
+| N13 | `b33ec22` | 2 failed (2) → 2 passed (2) | w3-native-smoke-evidence.test.ts |
+| N14 | `06fc1ff` | 1 failed , 1 passed (2) → 2 passed (2) | w3-n14-share-scope.test.ts |
+| N15 | `2bb355b` | 2 failed (2) → 2 passed (2) | w3-n15-safe-diagnostics.test.ts |
+| N16 | `9f8f3f6` | 2 failed (2) → 2 passed (2) | w3-n16-vault-status.test.ts |
+| N18-r2 | `6b1eaee` | 4 failed (4) → 20 passed (20) | w3-s02-atomic-mobile-import.test.ts, w3-n18-sync-idempotence.test.ts |
+| N19 | `c326cc8` | 5 failed , 1 passed (6) → 25 passed (25) | w3-n19-webdav-manifest-race.test.ts, w3-b04-webdav-privacy.test.ts, w3-s15-known-manual-readd.test.ts |
+| S01 | `61ee454` | 2 failed (2) → 2 passed (2) | w3-s01-selective-mobile-import.test.ts |
+| S02 | `05f2abc` | 3 failed (3) → 3 passed (3) | w3-s02-atomic-mobile-import.test.ts |
+| S03 | `5f858f6` | 2 failed (2) → 2 passed (2) | w3-s03-desktop-lan-workspace.test.ts |
+| S05-r2 | `e3d8935` | 3 failed , 2 passed (5) → 6 passed (6) | w3-s05-webdav-target.test.ts, w3-s05-byok-target.test.ts |
+| S06 | `5c874b5` | 3 failed , 1 passed (4) → 4 passed (4) | w3-s06-scoped-lan-permission.test.ts |
+| S07 | `8cbb14c` | 3 failed (3) → 3 passed (3) | w3-network-unknown.test.ts |
+| S08-N05 | `29d109d` | 8 failed (8) → 8 passed (8) | w3-briefing-honesty.test.ts |
+| S09 | `4fe8cca` | 3 failed (3) → 3 passed (3) | w3-device-gate.test.ts |
+| S09-follow | `fc63997` | 1 failed (1) → 1 passed (1) | w3-android-isolated-homes.test.ts |
+| S10 | `b97cc67` | 3 failed (3) → 3 passed (3) | w3-unsigned-release.test.ts |
+| S11 | `52d1fb9` | 5 failed (5) → 5 passed (5) | w3-background-inbox.test.ts |
+| S12 | `5f60435` | 2 failed (2) → 2 passed (2) | w3-background-job-control.test.ts |
+| S13 | `d5242f1` | 3 failed (3) → 3 passed (3) | w3-reader-scope.test.ts |
+| S14 | `7db84a1` | 3 failed (3) → 3 passed (3) | w3-s14-webdav-safe-address.test.ts |
+| S15 | `3c8180b` | 3 failed , 7 passed (10) → 10 passed (10) | w3-s15-known-manual-readd.test.ts |
+| S15-stale | `c8e13de` | 2 failed (2) → 26 passed (26) | w3-s15-stale-backup-after-delete.test.ts |
+| S16 | `5bf7f79` | 2 failed (2) → 2 passed (2) | w3-s16-removal-tombstone.test.ts |
 
-B01 另有旧版桌面备份恢复连同本簇 35/35，Web/Node 型检通过；B02 不等于模拟器联机实传。S11 原生纯逻辑 JUnit 3/3、S12 4/4。P3 仅登记，未修改。
+B03/B04 的原始独立提交与行为记录在上表之前。B01 另有历史桌面恢复连同本簇 35/35；B02、S03 的合成互通不是真实 LAN。S11/S12 的 JVM 纯逻辑 3/3、4/4；S06 不把合成回退及编译算成设备授权弹窗验证。N03/N04/N01/N10 的证据是隔离 Chrome，非 TalkBack。S15 只信本机保留的可核对主动重建证据，不改变交换格式；没有凭证的别机不会被宣称自动复活。N19 只对遵从条件写入的 WebDAV 提供冲突重试，不声称已测真实 NAS。
 <!-- W3-RESUME-INTAKE-END -->
 
 

@@ -84,3 +84,15 @@
 | android/app/build/outputs/mapping/release/mapping.txt | 12542346 | c1ef66ec1cd78588ec2f7938f00bdfc13ecd37fa975c7b0b5cb7add76ad4f949 |
 
 W1 只收口合并，不替代 W5 模拟器与 W6 交接。数据互通、设备/隐私与未接线缺口继续走 W2 只读账本，不先改业务。
+
+<!-- A5-W3-INT-CHECKPOINT -->
+
+## W3 · 本地中途验收（2026-12-19）
+
+截至本地 `c8e13de`，W3 已逐项提交 **36/39**（P0 4/4、P1 15/16、P2 17/19）；待独立签收：S04, N09, N17。P3 四项只登记，未改。W4、W5 设备与 W6 最终发行门禁未开始。
+
+- [逐簇账本](audit-ledger.md) 列出独立本地提交、修前失败与修后结果。B01 旧桌面恢复/新子集 35/35。S15 老备份与本机已有墓碑两种顺序都验证，N18 与旧 S02 三种驱动一起重放；没有动桌面 main。
+- 精确 b33ec22：A5 30 文件、89/89，Web/Node 类型、移动生产构建、四语、技能同步、行数/红线全部过。另对精确 c8e13de 运行全套 A5、Web/Node 类型检查、移动生产构建、四语、技能同步、核心行数和 R14–R23 红线，均通过。此后新增提交需在最终合并态再次运行。
+- Android 里程碑是 b33ec22 + 冻结的 N09 法律文本，不是 W6 最终包：W1 原始 APK/AAB 各自缺 notices，基准新包均为未签名、非 debuggable，实际两个最终 manifest 均核实恰好七权限；47/47 JVM，instrumentation APK 仅编译。APK 10,350,399 B（SHA-256 d12facdddcf2561d821c2227bb9c6d1fce26ef2c7259f62d7471b4b7ae62d9a1），AAB 7,437,048 B（cc23ccf7695a20540cc6ced06ad29ef8a645ec3e557f340c060445cb7d29dbe7）。各含 22 份固定文本及17项 JS 原文，8份字体、4 ABI；该版本 AAB 的85项 Maven 坐标是新增 OkHttp **前**的数目。@capacitor/synapse 对 ISC/MIT 的两处原始声明均保留，不能将其解释成整体法务结论。
+- 屏幕阅读器、系统返回键、真机/模拟器权限弹窗、真实跨端 LAN/WebDAV、签名正式发布等均未由此完成。W3 无推送、标签、发布、真用户数据或凭据。
+<!-- A5-W3-INT-CHECKPOINT-END -->
