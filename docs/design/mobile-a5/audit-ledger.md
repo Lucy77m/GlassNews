@@ -38,6 +38,33 @@ W2 审查基线与计数不改。W3 从 6bb7145 继续：本地只动 mobile，m
 原始日志分别留在本地忽略目录 artifacts/mobile-a5/w3/logs，设备与外部评分状态未因此改变。
 <!-- W3-REPAIR-RECEIPTS-END -->
 
+<!-- W3-RESUME-INTAKE -->
+### 复工后按根因签收的提交
+
+下表为已提交修复，不含仅工作区有改动的项目。修前用隔离基线加同一回归断言，修后重放；均为 W3 行为或合约验收，不替代 W5 设备端或 W6 整产物结果。
+
+| ID | 代码提交 | 修前 → 修后 | 回归名（tests/mobile-a5/） |
+| --- | --- | --- | --- |
+| B01 | eb08279 | 2 failed, 1 passed (3) → 3 passed (3) | w3-b01-desktop-subset.test.ts |
+| B02 | e0b8efc | 3 failed (3) → 3 passed (3) | w3-b02-gnxfer-interop.test.ts |
+| N02 | c78f22e | 3 failed (3) → 3 passed (3) | w3-mobile-a11y-states.test.ts |
+| N07 | ada88df | 1 failed (1) → 1 passed (1) | w3-briefing-retry.test.ts |
+| N11 | 22360e8 | 2 failed (2) → 2 passed (2) | w3-channel-retry.test.ts |
+| N14 | 06fc1ff | 1 failed , 1 passed (2) → 2 passed (2) | w3-n14-share-scope.test.ts |
+| N16 | 9f8f3f6 | 2 failed (2) → 2 passed (2) | w3-n16-vault-status.test.ts |
+| S01 | 61ee454 | 2 failed (2) → 2 passed (2) | w3-s01-selective-mobile-import.test.ts |
+| S07 | 8cbb14c | 3 failed (3) → 3 passed (3) | w3-network-unknown.test.ts |
+| S08-N05 | 29d109d | 8 failed (8) → 8 passed (8) | w3-briefing-honesty.test.ts |
+| S09 | 4fe8cca | 3 failed (3) → 3 passed (3) | w3-device-gate.test.ts |
+| S11 | 52d1fb9 | 5 failed (5) → 5 passed (5) | w3-background-inbox.test.ts |
+| S12 | 5f60435 | 2 failed (2) → 2 passed (2) | w3-background-job-control.test.ts |
+| S13 | d5242f1 | 3 failed (3) → 3 passed (3) | w3-reader-scope.test.ts |
+
+B01 另有旧版桌面备份恢复连同本簇 35/35，Web/Node 型检通过；B02 不等于模拟器联机实传。S11 原生纯逻辑 JUnit 3/3、S12 4/4。P3 仅登记，未修改。
+<!-- W3-RESUME-INTAKE-END -->
+
+
+
 **W3 复工交接（2026-12-19）**：已核对 B03/B04 两个提交及被保留的原始修前/修后记录。B01/B02 及并行 P1/P2 暂存项不算交付；保留原阈值、失败日志和实机 NOT_RUN。
 
 ## P0
