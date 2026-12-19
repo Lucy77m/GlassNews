@@ -242,7 +242,8 @@ export class GlassNewsCoreService implements HandlerHost {
   rows(db: DatabaseSync, sql: string, params: Array<string | number | null> = []): Row[] {
     try {
       return db.prepare(sql).all(...params) as Row[]
-    } catch {
+    } catch (error) {
+      if (isSqliteBusyError(error) || isSqliteUnavailableError(error)) throw error
       return []
     }
   }
@@ -250,7 +251,8 @@ export class GlassNewsCoreService implements HandlerHost {
   row(db: DatabaseSync, sql: string, params: Array<string | number | null> = []): Row | undefined {
     try {
       return db.prepare(sql).get(...params) as Row | undefined
-    } catch {
+    } catch (error) {
+      if (isSqliteBusyError(error) || isSqliteUnavailableError(error)) throw error
       return undefined
     }
   }

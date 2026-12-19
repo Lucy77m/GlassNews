@@ -11,7 +11,7 @@ const inFlight: Record<SyncLeaseKind, boolean> = {
 }
 
 export function tryAcquireSyncLease(kind: SyncLeaseKind): (() => void) | null {
-  if (inFlight[kind]) return null
+  if (isAnySyncLeaseInFlight()) return null
   inFlight[kind] = true
   let released = false
   return () => {

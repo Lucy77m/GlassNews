@@ -39,6 +39,7 @@ export type MainI18nKey =
   | 'notify.briefingTitle'
   | 'notify.downloadBlockedTitle'
   | 'notify.downloadBlockedBody'
+  | 'notify.settingsRecoveryFailed'
   | 'notify.settingsCorruptTitle'
   | 'notify.settingsCorruptBody'
   | 'r25.noticeOverflowTitle'
@@ -88,6 +89,7 @@ const zh: MainMessages = {
   'notify.briefingTitle': '今日速览',
   'notify.downloadBlockedTitle': '已拦截网页下载',
   'notify.downloadBlockedBody': '为保护本机安全，原貌网页与内置窗口中的下载已默认取消。',
+  'notify.settingsRecoveryFailed': '设置读取或备份失败，已暂停保存。请检查文件权限和磁盘空间后重试。',
   'notify.settingsCorruptTitle': '已重置损坏的本地设置',
   'notify.settingsCorruptBody': '设置文件无法解析，已自动备份为 .bak 并恢复默认设置。',
   'capture.shortcutEmpty': '快捷键不能为空',
@@ -134,6 +136,7 @@ const en: MainMessages = {
   'notify.briefingTitle': "Today's Briefing",
   'notify.downloadBlockedTitle': 'Download blocked',
   'notify.downloadBlockedBody': 'For local security, downloads from web pages and embedded windows are cancelled by default.',
+  'notify.settingsRecoveryFailed': 'Could not read or back up settings. Saving is paused. Check file permissions and disk space, then retry.',
   'notify.settingsCorruptTitle': 'Damaged local settings were reset',
   'notify.settingsCorruptBody': 'The settings file could not be parsed. It was backed up as .bak and defaults were restored.',
   'capture.shortcutEmpty': 'Shortcut cannot be empty',
@@ -180,6 +183,7 @@ const ja: MainMessages = {
   'notify.briefingTitle': '今日のダイジェスト',
   'notify.downloadBlockedTitle': 'ダウンロードをブロックしました',
   'notify.downloadBlockedBody': 'ローカルの安全を守るため、埋め込みページからのダウンロードは既定でキャンセルされます。',
+  'notify.settingsRecoveryFailed': '設定の読み込みまたはバックアップに失敗したため、保存を停止しました。アクセス権と空き容量を確認してください。',
   'notify.settingsCorruptTitle': '破損したローカル設定をリセットしました',
   'notify.settingsCorruptBody': '設定ファイルを解析できなかったため、.bak としてバックアップし、既定値に戻しました。',
   'capture.shortcutEmpty': 'ショートカットは空にできません',
@@ -226,6 +230,7 @@ const ko: MainMessages = {
   'notify.briefingTitle': '오늘의 브리핑',
   'notify.downloadBlockedTitle': '다운로드를 차단했습니다',
   'notify.downloadBlockedBody': '로컬 보안을 위해 내장 웹 페이지의 다운로드는 기본적으로 취소됩니다.',
+  'notify.settingsRecoveryFailed': '설정 읽기 또는 백업에 실패하여 저장을 중지했습니다. 파일 권한과 디스크 공간을 확인하세요.',
   'notify.settingsCorruptTitle': '손상된 로컬 설정을 초기화했습니다',
   'notify.settingsCorruptBody': '설정 파일을 해석할 수 없어 .bak으로 백업하고 기본 설정으로 복구했습니다.',
   'capture.shortcutEmpty': '단축키는 비워 둘 수 없습니다',

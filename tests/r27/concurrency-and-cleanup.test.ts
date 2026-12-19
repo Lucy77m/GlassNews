@@ -134,3 +134,16 @@ describe('R27 W2 · C-03/C-05/C-06 同步互斥与定时去重', () => {
     expect(secondRan).toBe(true)
   })
 })
+
+describe('21-C2 · all sync operations share the same lease', () => {
+  it.each(['full', 'local', 'recluster'] as const)('blocks every contender while %s is active', async kind => {
+    const release = tryAcquireSyncLease(kind)
+    expect(release).toBeTruthy()
+    for (const other of ['full', 'local', 'recluster'] as const) {
+      expect(tryAcquireSyncLease(other)).toBeNull()
+    }
+    release?.()
+    await expect(runExclusiveSync(kind, () => false, async () => { throw new Error('cancel') })).rejects.toThrow('cancel')
+    expect(isAnySyncLeaseInFlight()).toBe(false)
+  })
+})

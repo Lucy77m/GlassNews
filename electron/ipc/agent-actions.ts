@@ -43,7 +43,7 @@ export function createDesktopActions(gate: DesktopActionGate = {}): Partial<Reco
       const networkMode = args.networkMode === 'global' || args.networkMode === 'cn-direct' ? args.networkMode : sources.networkMode
       return runExclusiveSync<ToolEnvelope>(
         'full',
-        () => fail('DESKTOP_ACTION_FAILED', '已有全量同步正在进行中，请稍候重试。'),
+        () => fail('DESKTOP_ACTION_FAILED', '已有同步或重算正在进行中，请稍候重试。'),
         async () => {
           const result = await syncBackendAll(buildSyncAllOptionsFromSettings({ sources: { ...sources, networkMode } }))
           try { refreshPendingIndex() } catch { /* ignore index refresh */ }

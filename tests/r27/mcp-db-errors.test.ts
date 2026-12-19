@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { migrateDatabase } from '../../electron/backend/database'
 import { GlassNewsCoreService } from '../../electron/mcp/core-service'
 
@@ -172,5 +172,49 @@ describe('R27 W2 · MCP/CLI 只读打开与明确数据库错误', () => {
     expect(status.ok).toBe(true)
     expect(JSON.stringify(status)).not.toContain(dir)
     expect(JSON.stringify(status)).not.toContain('dataDir')
+  })
+})
+
+describe('21-B1 · errors after schema discovery', () => {
+  it.each([5, 6, 11, 14, 26])('propagates SQLite code %i through single and list queries', errcode => {
+    const dir = makeDir()
+    seedDatabase(join(dir, 'glassnews.db'))
+    const core = new GlassNewsCoreService({ dataDir: dir })
+    const code = errcode <= 6 ? 'DB_BUSY' : 'DB_UNAVAILABLE'
+    for (const method of ['row', 'rows'] as const) {
+      const result = core.withDb(db => {
+        db.prepare = () => { throw Object.assign(new Error('query failed'), { errcode }) }
+        return core[method](db, 'SELECT 1')
+      })
+      expect(result).toMatchObject({ ok: false, error: { code } })
+    }
+  })
+
+  it('returns query failures from tools, resources and CLI after the version check', async () => {
+    const dir = makeDir()
+    seedDatabase(join(dir, 'glassnews.db'))
+    const core = new GlassNewsCoreService({ dataDir: dir })
+    const prepare = DatabaseSync.prototype.prepare
+    const spy = vi.spyOn(DatabaseSync.prototype, 'prepare').mockImplementation(function (this: DatabaseSync, sql: string) {
+      if (sql.includes('FROM topics')) {
+        const errcode = sql.includes('COUNT(*)') ? 11 : 5
+        throw Object.assign(new Error('query failed'), { errcode })
+      }
+      return prepare.call(this, sql)
+    })
+    try {
+      expect(dbError(await core.callTool('get_trending_topics', {})).code).toBe('DB_BUSY')
+      expect(dbError(await core.readResource('glassnews://status')).code).toBe('DB_UNAVAILABLE')
+      expect(dbError(core.describeCliStatus()).code).toBe('DB_UNAVAILABLE')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('still tolerates a missing optional table in an older schema', () => {
+    const dir = makeDir()
+    seedDatabase(join(dir, 'glassnews.db'))
+    const core = new GlassNewsCoreService({ dataDir: dir })
+    expect(core.withDb(db => core.rows(db, 'SELECT * FROM optional_old_table'))).toEqual({ ok: true, value: [] })
   })
 })

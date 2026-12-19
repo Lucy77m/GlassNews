@@ -457,6 +457,24 @@ function atomicWriteFile(filePath: string, data: string | Uint8Array): void {
 
 const SETTINGS_BACKUP_KEEP = 5
 let settingsCorruptNotified = false
+let settingsWriteBlocked = false
+
+function pauseSettingsWrites(): null {
+  if (settingsWriteBlocked) return null
+  settingsWriteBlocked = true
+  try {
+    showDesktopNotice({
+      title: 'GlassNews',
+      body: mainT('notify.settingsRecoveryFailed'),
+      category: 'alert-batch',
+      settings: {},
+      respectQuietAndMute: false,
+    })
+  } catch {
+    // File protection must not depend on desktop notifications.
+  }
+  return null
+}
 
 function pruneSettingsBackups(settingsPath: string): void {
   try {
@@ -490,10 +508,13 @@ function handleCorruptSettings(settingsPath: string): void {
     sequence += 1
   }
   try {
+    if (existsSync(backupPath)) throw new Error('Backup name unavailable')
     renameSync(settingsPath, backupPath)
   } catch {
-    // Ignore backup error if file cannot be moved
+    pauseSettingsWrites()
+    return
   }
+  settingsWriteBlocked = false
   pruneSettingsBackups(settingsPath)
   try {
     recordEvent(getDatabase(), 'settings-corrupt', 'error')
@@ -517,10 +538,18 @@ function handleCorruptSettings(settingsPath: string): void {
 
 export function readStoredSettings(): unknown {
   const path = getSettingsPath()
-  if (!existsSync(path)) return null
+  let raw: string
   try {
-    const raw = readFileSync(path, 'utf8')
-    return JSON.parse(raw) as unknown
+    raw = readFileSync(path, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return pauseSettingsWrites()
+    settingsWriteBlocked = false
+    return null
+  }
+  try {
+    const settings: unknown = JSON.parse(raw)
+    settingsWriteBlocked = false
+    return settings
   } catch {
     handleCorruptSettings(path)
     return null
@@ -528,7 +557,10 @@ export function readStoredSettings(): unknown {
 }
 
 export function writeStoredSettings(data: unknown): Promise<void> {
-  return writeAtomicFile(getSettingsPath(), () => JSON.stringify(data, null, 2))
+  return writeAtomicFile(getSettingsPath(), () => {
+    if (settingsWriteBlocked) throw new Error(mainT('notify.settingsRecoveryFailed'))
+    return JSON.stringify(data, null, 2)
+  })
 }
 
 export function maskApiKey(raw: string): string {

@@ -179,7 +179,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
       () => ({
         ok: false, networkMode: busyNetworkMode, syncedAt: new Date().toISOString(),
         adapterResults: [], feedResults: [], totalImported: 0, clusters: 0,
-        error: '已有全量同步正在进行中，请稍候重试。',
+        error: '已有同步或重算正在进行中，请稍候重试。',
       }),
       async () => {
         const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
