@@ -12,6 +12,8 @@ import static org.junit.Assert.assertTrue;
 import android.app.job.JobScheduler;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
+import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -60,6 +62,9 @@ public class GlassNewsMobileSmokeTest {
         assertEquals(context.getString(R.string.glassnews_feedback_issues_url), target.toString());
         assertEquals("https", target.getScheme());
         assertEquals("github.com", target.getHost());
+        assertEquals("/Lucy77m/GlassNews/issues", target.getEncodedPath());
+        assertEquals(-1, target.getPort());
+        assertEquals(null, target.getUserInfo());
         assertEquals(null, target.getEncodedQuery());
         assertEquals(null, target.getEncodedFragment());
         assertEquals(null, intent.getExtras());
@@ -69,6 +74,23 @@ public class GlassNewsMobileSmokeTest {
         assertEquals(Intent.ACTION_MAIN, selector.getAction());
         assertTrue(selector.hasCategory(Intent.CATEGORY_APP_BROWSER));
         assertEquals(null, selector.getData());
+        assertEquals(null, selector.getExtras());
+        assertEquals(null, selector.getClipData());
+    }
+
+    /** Exercises the Android plain-text clip shape entirely in memory; never reads/writes the clipboard. */
+    @Test public void feedbackDiagnosticIsOneSyntheticPlainTextClip() {
+        String expected = "GlassNews Mobile diagnostics\nPlatform: Android\nApp version: 0.1.1\n" +
+            "Android version code: 102\nAndroid API level: 37";
+        ClipData clip = ClipData.newPlainText("GlassNews",
+            MobileFeedbackDiagnostics.format("0.1.1", 102L, 37));
+        assertEquals(1, clip.getItemCount());
+        assertTrue(clip.getDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN));
+        ClipData.Item item = clip.getItemAt(0);
+        assertEquals(expected, item.getText().toString());
+        assertEquals(null, item.getUri());
+        assertEquals(null, item.getIntent());
+        assertEquals(null, item.getHtmlText());
     }
 
     private static final String[] EXPECTED_PLUGINS = {
