@@ -4,7 +4,7 @@ import { closeDatabase } from './backend/database'
 
 export { parseFeedXml } from './backend/feed-parser'
 export { probeBackendSources } from './backend/source-health'
-export { reclusterRecentTopics } from './backend/recluster'
+export { reclusterRecentTopics, reclusterRecentTopicsWithEmbedding } from './backend/recluster'
 export {
   initializeBackend,
   readBackendWorkspace,

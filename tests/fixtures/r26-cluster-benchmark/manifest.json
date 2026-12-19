@@ -1,0 +1,80 @@
+{
+  "format": "r26-cluster-benchmark-v1",
+  "collectedAt": "2026-12-19T16:20:04.993Z",
+  "provenance": "Real public RSS/Atom headlines, links, dates and brief descriptions fetched once from public feeds (BBC, Guardian, Al Jazeera, NPR, IT之家, 爱范儿, InfoQ 中文, 开源中国, 量子位, Solidot, 游戏研究社, 中国新闻网) on 2026-12-19/20 for an independent R26 clustering benchmark. No synthetic headlines; no reuse of R17/R24/R25 fixtures; zero overlap enforced by scripts/check-r26-cluster-overlap.mjs.",
+  "counts": {
+    "items": 57,
+    "clusters": 43,
+    "multiItemClusters": 10,
+    "languages": {
+      "zh": 28,
+      "en": 29
+    },
+    "publishers": 16
+  },
+  "clusters": [
+    "soldier-maduro-bet",
+    "nvidia-hearing",
+    "mlb-pride",
+    "earps-villa",
+    "cricket-head",
+    "endrick-exit",
+    "japan-defence",
+    "apple-region",
+    "ciads-accelerator",
+    "starpic-game-expo",
+    "gta6-shop-sales",
+    "morning-digest-blackhole",
+    "chain-openai-safety",
+    "chain-chatgpt-hardware",
+    "chain-anthropic-bio",
+    "liverpool-tottenham-live",
+    "zaporizhzhia-strike",
+    "peacekeepers-accountability",
+    "romania-cargo-ships",
+    "crimea-bridge-strike",
+    "epstein-files-path",
+    "fiji-drought-disaster",
+    "japan-rate-hike",
+    "us-farm-bill",
+    "cory-mills-ethics",
+    "e15-gasoline-vote",
+    "nike-retail-troubles",
+    "man-city-hull-live",
+    "gpt63-car-repair",
+    "harmonyos-games",
+    "gemini-new-model",
+    "seedance-libtv",
+    "cloudflare-ai-search",
+    "quarkus-4-release",
+    "huggingface-container-registry",
+    "deepseek-voice-assistant",
+    "go-128-build-speed",
+    "minimax-finance-exam",
+    "embodied-36b-model",
+    "cisco-firewall-cve",
+    "linux-mint-27",
+    "windows-kb5135566",
+    "quit-alcohol-habit"
+  ],
+  "adversarial": {
+    "digestBlackhole": {
+      "anchor": "r26-026",
+      "targets": [
+        "r26-025",
+        "r26-045",
+        "r26-050"
+      ],
+      "rule": "Digest/roundup item must remain its own cluster and never absorb or be absorbed by single-event reports it mentions."
+    },
+    "chainBridge": {
+      "items": [
+        "r26-027",
+        "r26-028",
+        "r26-029"
+      ],
+      "rule": "A→B and B→C entity overlap (OpenAI / Anthropic) must not transitively merge A and C across three different events."
+    }
+  },
+  "splitPolicy": "All 57 items are held as a single evaluation snapshot; ingestion-order robustness is verified with 5 deterministic shuffled orders (seed 20261221)."
+}

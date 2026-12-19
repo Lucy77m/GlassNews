@@ -16,6 +16,9 @@ export const TTS_API_KEY_PREFIX = 'tts-api-key:'
 export const SEARCH_API_KEY_PREFIX = 'search-api-key:'
 /** R21：自托管阅读生态（FreshRSS / Miniflux）账号凭据，与模型凭据隔离。 */
 export const FEED_SYNC_SECRET_PREFIX = 'feed-sync-secret:'
+/** R26：可选语义向量重排（OpenAI 兼容端点）独立凭据，与模型/搜索/听读凭据隔离。 */
+export const EMBEDDING_RERANK_API_KEY = 'embedding-rerank-api-key:default'
+const EMBEDDING_RERANK_API_KEY_PREFIX = 'embedding-rerank-api-key:'
 /** R21：Local-First WebDAV 同步凭据（`<profileId>`，默认 default）。 */
 export const WEBDAV_SYNC_SECRET_PREFIX = 'webdav-sync-secret:'
 /** R21：SMTP 邮件投递密码（固定默认配置）。 */
@@ -37,8 +40,13 @@ export function isProtectedVaultKey(providerId: string): boolean {
     providerId.startsWith(TTS_API_KEY_PREFIX) ||
     providerId.startsWith(SEARCH_API_KEY_PREFIX) ||
     providerId.startsWith(FEED_SYNC_SECRET_PREFIX) ||
-    providerId.startsWith(WEBDAV_SYNC_SECRET_PREFIX)
+    providerId.startsWith(WEBDAV_SYNC_SECRET_PREFIX) ||
+    providerId.startsWith(EMBEDDING_RERANK_API_KEY_PREFIX)
   )
+}
+
+export function readEmbeddingRerankApiKey(): string | null {
+  return readDecryptedCredential(EMBEDDING_RERANK_API_KEY)
 }
 
 function saveScopedSecret(

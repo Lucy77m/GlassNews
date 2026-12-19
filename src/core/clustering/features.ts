@@ -65,12 +65,43 @@ const EN_ABBREV_CANONICAL: Record<string, string> = {
   cpi: 'inflation',
 }
 
+/**
+ * 通用英语不规则动词/高频新闻词形归一表（不针对任何语料特化）：
+ * 将过去式/过去分词与第三人称单数映射回原形，保证同事件报道共享词干。
+ */
+const IRREGULAR_ENGLISH_FORMS: Record<string, string> = {
+  won: 'win', beaten: 'beat', became: 'become', began: 'begin', begun: 'begin', bent: 'bend',
+  bit: 'bite', bitten: 'bite', bled: 'bleed', blew: 'blow', blown: 'blow', broke: 'break',
+  broken: 'break', brought: 'bring', built: 'build', bought: 'buy', caught: 'catch',
+  chose: 'choose', chosen: 'choose', came: 'come', dealt: 'deal',
+  drew: 'draw', drawn: 'draw', drank: 'drink', drunk: 'drink', drove: 'drive', driven: 'drive',
+  ate: 'eat', eaten: 'eat', fed: 'feed',
+  fought: 'fight', fled: 'flee', flew: 'fly', flown: 'fly', froze: 'freeze',
+  frozen: 'freeze', got: 'get', gotten: 'get', gave: 'give', given: 'give', went: 'go',
+  gone: 'go', grew: 'grow', grown: 'grow', hung: 'hang', heard: 'hear', hid: 'hide',
+  hidden: 'hide', held: 'hold', kept: 'keep', knew: 'know', known: 'know',
+  lent: 'lend', lost: 'lose',
+  made: 'make', meant: 'mean', met: 'meet', paid: 'pay', quit: 'quit',
+  rode: 'ride', ridden: 'ride', rang: 'ring', rung: 'ring', risen: 'rise',
+  ran: 'run', said: 'say', seen: 'see', sought: 'seek',
+  sold: 'sell', sent: 'send', shook: 'shake', shaken: 'shake', shone: 'shine', shot: 'shoot',
+  shown: 'show', shut: 'shut', sang: 'sing', sung: 'sing', sank: 'sink', sunk: 'sink',
+  sat: 'sit', slept: 'sleep', slid: 'slide', spoke: 'speak', spoken: 'speak', spent: 'spend',
+  spun: 'spin', split: 'split', sprang: 'spring', stood: 'stand', stole: 'steal',
+  stolen: 'steal', stuck: 'stick', struck: 'strike', swept: 'sweep', swam: 'swim', swum: 'swim',
+  swung: 'swing', took: 'take', taken: 'take', taught: 'teach', tore: 'tear', torn: 'tear',
+  told: 'tell', thought: 'think', threw: 'throw', thrown: 'throw', understood: 'understand',
+  woke: 'wake', woken: 'wake', wore: 'wear', worn: 'wear', wove: 'weave', woven: 'weave',
+  wept: 'weep', wrote: 'write', written: 'write',
+}
+
 /** 通用英文词形、英美拼写与高频缩写确定性归一。 */
 export function normalizeEnglishToken(raw: string): string {
   let token = raw.toLowerCase().replace(/^['’]+|['’]+$/g, '')
   if (!token || token.length < 2) return token
   if (token.endsWith("'s") || token.endsWith('’s')) token = token.slice(0, -2)
   if (EN_ABBREV_CANONICAL[token]) return EN_ABBREV_CANONICAL[token]
+  if (IRREGULAR_ENGLISH_FORMS[token]) return IRREGULAR_ENGLISH_FORMS[token]
   if (/\d/.test(token) || token.includes('/') || token.includes('.')) return token
 
   // 派生词缀归一：-ize/-ization 共享词干（finalizes/finalization/final → final），

@@ -14,7 +14,8 @@ import { ensureAdapterState, ensureFeedState, isSourceInCooldown, readSourceHeal
 import { getAdapterById, listRegisteredAdapters } from './sources/registry'
 import type { AdapterContext } from './sources/types'
 import { normalizeUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
-import { loadMatchCandidates, saveSource, updateMetrics, getBackendTopicDetail } from './topic-store'
+import { loadMatchCandidates, reconcileEmbeddingReranks, saveSource, updateMetrics, getBackendTopicDetail, type EmbeddingReconcileOptions } from './topic-store'
+import { EMBEDDING_DEFAULT_MAX_CALLS_PER_SYNC, EmbeddingRerankQuota } from './embedding-rerank-runtime'
 import { captureAdapterBoard, recordAdapterBoardObservation, type BoardObservation } from './lifecycle'
 import { writeSnapshot } from './snapshots'
 import { refreshProvenanceForTopics } from './rumor-engine'
@@ -26,7 +27,12 @@ import { applySourceAudioColumns, validatePodcastAudio } from './podcast-audio'
 
 const SYNC_CONCURRENCY_LIMIT = 6
 type BatchCandidates = { current?: CandidateIndex }
-type SyncControl = { shouldCancel?: () => boolean; sourceRouting?: SourceRoutingConfig }
+type SyncControl = {
+  shouldCancel?: () => boolean
+  sourceRouting?: SourceRoutingConfig
+  embeddingRerank?: EmbeddingReconcileOptions
+  rerankQuota?: EmbeddingRerankQuota
+}
 const canceledSync = {
   ok: false as const, imported: 0, updated: 0,
   error: '工作台正在恢复或关闭，本次同步已取消。',
@@ -136,6 +142,7 @@ async function fetchFeed(
   )
   const feedBoard = `feed:${String(state?.id ?? feedId)}`
   const feedTier = meta?.networkTier ?? 'cn-direct'
+  const rerankSourceIds: string[] = []
   try {
     const etag = typeof state?.etag === 'string' ? state.etag : undefined
     const lastModified = typeof state?.last_modified === 'string' ? state.last_modified : undefined
@@ -161,7 +168,7 @@ async function fetchFeed(
       }
     }
     if (!entries.length) throw new Error('未解析到 RSS/Atom 条目')
-    return savePublisherBatch(() => {
+    const outcome = savePublisherBatch(() => {
       let imported = 0
       let updated = 0
       const affected = new Set<string>()
@@ -205,11 +212,15 @@ async function fetchFeed(
         observations.push({ sourceId: result.sourceId, rank: source.sourceRank, heatRaw: source.heatRaw, engagementScore: source.engagementScore })
         if (result.inserted) imported += 1
         else if (result.changed) updated += 1
-        if (result.inserted || result.changed) affected.add(result.topicId)
+        if (result.inserted || result.changed) {
+          affected.add(result.topicId)
+          rerankSourceIds.push(result.sourceId)
+        }
       }
       recordAdapterBoardObservation(database, boardKey, observations, `${boardKey}:${nowIso}`, nowIso, previousBoard)
       recordTopicObservations(database, boardKey, nowIso, feedTier, history, previousBoard)
-      for (const topicId of affected) {
+      const affectedTopics = [...affected].sort()
+      for (const topicId of affectedTopics) {
         updateMetrics(topicId)
         writeSnapshot(topicId, 'feed_sync')
       }
@@ -222,6 +233,14 @@ async function fetchFeed(
         routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom,
       }
     })
+    if (rerankSourceIds.length && !shouldCancel() && database.isOpen) {
+      await reconcileEmbeddingReranks(rerankSourceIds, {
+        ...options.embeddingRerank,
+        quota: options.rerankQuota ?? options.embeddingRerank?.quota,
+        candidates: options.batch?.current,
+      })
+    }
+    return outcome
   } catch (error) {
     if (shouldCancel() || !database.isOpen) return canceled
     if (options.batch) options.batch.current = undefined
@@ -249,8 +268,10 @@ export async function syncBackendFeeds(urls: string[], singleSource?: BackendFee
     networkTier,
     defaultCategory: category && ['ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'].includes(category) ? category : 'hot',
   } : undefined
+  const rerankQuota = control.rerankQuota ?? new EmbeddingRerankQuota(control.embeddingRerank?.maxCallsPerSync ?? EMBEDDING_DEFAULT_MAX_CALLS_PER_SYNC)
   return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, {...meta,sensitivity}, {
     bypassCooldown: true, shouldCancel, sourceRouting: control.sourceRouting,
+    embeddingRerank: control.embeddingRerank, rerankQuota,
   }))
 }
 
@@ -309,6 +330,7 @@ async function fetchAdapter(
   }
   let httpStatus: number | undefined
   let blockedDomainCount = 0
+  const rerankSourceIds: string[] = []
   const routing = options.sourceRouting ?? {}
   const tracker: RouteTracker = {}
   const routeFetch = options.fetchImpl ?? createRouteAwareFetch(
@@ -336,7 +358,7 @@ async function fetchAdapter(
       throw new Error(`${adapter.label} 未解析到条目（域名白名单拦截 ${blockedDomainCount} 条异常链接）`)
     }
 
-    return savePublisherBatch(() => {
+    const outcome = savePublisherBatch(() => {
       const nowIso = (options.now ?? new Date()).toISOString()
       let imported = 0
       let updated = 0
@@ -369,12 +391,15 @@ async function fetchAdapter(
         observations.push({ sourceId: saved.sourceId, rank: source.sourceRank, heatRaw: source.heatRaw, engagementScore: source.engagementScore })
         if (saved.inserted) imported += 1
         else if (saved.changed) updated += 1
-        if (saved.inserted || saved.changed) affectedTopics.add(saved.topicId)
+        if (saved.inserted || saved.changed) {
+          affectedTopics.add(saved.topicId)
+          rerankSourceIds.push(saved.sourceId)
+        }
       }
       recordAdapterBoardObservation(database, adapter.id, observations, `adapter:${adapter.id}:${nowIso}`, nowIso, previousBoard)
 
       recordTopicObservations(database, adapter.id, nowIso, adapter.networkTier, history, previousBoard)
-      for (const topicId of affectedTopics) {
+      for (const topicId of [...affectedTopics].sort()) {
         updateMetrics(topicId)
         writeSnapshot(topicId, 'feed_sync')
       }
@@ -391,6 +416,14 @@ async function fetchAdapter(
         routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom, blockedDomainCount,
       }
     })
+    if (rerankSourceIds.length && !shouldCancel()) {
+      await reconcileEmbeddingReranks(rerankSourceIds, {
+        ...options.embeddingRerank,
+        quota: options.rerankQuota ?? options.embeddingRerank?.quota,
+        candidates: options.batch?.current,
+      })
+    }
+    return outcome
   } catch (error) {
     if (shouldCancel()) return canceled()
     if (options.batch) options.batch.current = undefined
@@ -410,6 +443,7 @@ export async function syncBackendAll(
   options: BackendSyncAllOptions & AdapterContext & SyncControl & {
     sensitivity?: number
     feedSyncSecretLookup?: (accountId: string) => string | null
+    maxEmbeddingCallsPerSync?: number
   } = {},
 ): Promise<BackendSyncAllResult> {
   const shouldCancel = captureDatabaseCancellation(options.shouldCancel)
@@ -448,6 +482,9 @@ export async function syncBackendAll(
   }
   // Share one six-slot queue. Slow adapters must not block the first RSS request.
   const batch: BatchCandidates = {}
+  const rerankQuota = options.rerankQuota ?? new EmbeddingRerankQuota(
+    options.maxEmbeddingCallsPerSync ?? options.embeddingRerank?.maxCallsPerSync ?? EMBEDDING_DEFAULT_MAX_CALLS_PER_SYNC,
+  )
   const watchDatabase = db()
   const webWatchIds = runtime.safe ? [] : listEnabledWebWatchIds(watchDatabase)
   const searchWatchIds = listEnabledSearchWatchIds(watchDatabase)
@@ -468,8 +505,11 @@ export async function syncBackendAll(
       fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs,
       retries: options.retries, now: options.now, sensitivity, batch, shouldCancel,
       sourceRouting: options.sourceRouting,
+      embeddingRerank: options.embeddingRerank, rerankQuota,
     })),
-    ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, { ...options, batch, shouldCancel })),
+    ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, {
+      ...options, batch, shouldCancel, embeddingRerank: options.embeddingRerank, rerankQuota,
+    })),
     ...webWatchIds.map(id => async (): Promise<WatchEnvelope> => ({
       __watchKind: 'web_watch',
       result: await syncWebWatchSource(watchDatabase, id, {

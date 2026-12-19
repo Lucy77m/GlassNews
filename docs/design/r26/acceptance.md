@@ -1,6 +1,6 @@
 # Stage R26 验收账本
 
-**W0–W4 已完成；W5–W6 未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线），W2.5 开发工具建设提交为 `fa86634`，W3 基于 `fa86634` 执行，W4 基于 W3 提交 `6878efe` 执行。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
+**W0–W5 已完成（W5 为本轮收口，W6 未开始，不能据此宣布 R26 完成）。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线），W2.5 开发工具建设提交为 `fa86634`，W3 基于 `fa86634` 执行，W4 基于 W3 提交 `6878efe` 执行（提交 `6126048`），W5 基于 W4 `6126048` 执行并本地提交，W6 未开始。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
 
 ## W0 基线（`4cb4549`，2026-12-19，修复前）
 
@@ -102,6 +102,20 @@
 
 **W4 结论**：应用内运行时信源体检已纳入已启用可选源包、RSS 304 条件请求计数与停更/缺时字段，`source-quality` 增加本地停更估算；设置页轻量展示与单源复测四语齐备且无新增玻璃宿主。
 
+## W5 聚类三轨调优、Embedding 真接线与 R26 端到端基准（2026-12-20，本轮基于 W4 `6126048`）
+
+| W5 项目 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 轨道一 · Zero-AI 同语/运行时 | `src/core/clustering/{scoring,features,candidate-index,xlingual-engine}.ts`、`electron/backend/recluster.ts` | ① 统一口径：`CandidateIndex.weightFor` 使用归一化 IDF（`log1p((N+1)/(df+1))/log1p(N+1)`）× `staticNewsTermWeight`，与 pairwise 静态先验同尺度（单候选灰区对差异 <0.03）；② 补齐通用英语不规则动词/词干（去除 left/saw/found/rose/fell/led 等歧义词形），`normalizeEnglishToken` 单测覆盖；③ 删除狭窄硬编码 `ENTITY_ROLES`，改用“共享角色 facet（championship/album/space）+ 双方专属本体主体互斥 + 无共享标题数字/型号锚点”的通用语言学规则（跨语同样生效但更保守）；④ `generalizationPenaltyFactor` 保持既有泛化实体降权（r23 契约通过）；版本前缀扩展冲突（如 `v4.1-flash` vs `v4.1-flash-1214`）强否决且比较语境豁免；⑤ `CandidateIndex` 新增 Top-32 罕见信号候选池（低文档频 posting + 综合排名）、低内聚多来源簇抗链式桥接一致性检查、确定性 ID tie-break、`findGrayZoneCandidates` 灰区接口；⑥ `recluster.ts` 按 `(publishedAt, id)` 确定性入库排序；⑦ `features()` 在无导语时复用同一匹配结果，减少重复本体匹配与事件抽取。 | 共享核心保持纯 TS（0 Node/Electron 导入）。单测 `tests/r26-w5-clustering-tuning.test.ts` 8 项全绿（词形/歧义短别名/单泛实体/IDF 校准/灰区接口/Top-32 罕见池/确定性 tie/抗桥接）。 |
+| 轨道二 · 跨语 `en-zh` 保守高精治理 | `src/core/clustering/xlingual-engine.ts`、`scoring.ts` | 同别名映射多实体的歧义短别名不进入索引（「时尚」不再误配）；跨币种金额不直接判矛盾、`num:` 与显式币种去重冲突；单实体弱证据（仅拉丁专名+实体双计）按 0.5/0.72 降权；版本前缀扩展冲突强否决。允许集实测：r17 tuning 128 对 P 0.9355 / R 0.9667；r24 dev 163 对 P 0.8679 / R 0.5476（基线 0.8627 / 0.5238，+2 TP）；r25 dev 178 对 P 1.0000 / R 0.2472（R25 生产沿用 R24 逻辑，未变）；未读取或分析冻结 600 validation / R24 holdout 70 / R25 留出 176/204 逐对错例。 |
+| 轨道三 · Embedding 重排真接线 | `electron/backend/embedding-rerank-runtime.ts`、`embedding-reranker.ts`、`topic-store.ts`、`sync-engine.ts`、`recluster.ts`、`backend-ipc.ts`、`settings-service.ts`、`mcp/redaction.ts` | 默认 `enabled:false`（未启用零网络零调用）；仅灰区 `[0.14, 0.36)` 触发；`text_embeddings_cache` 读写；8s 超时/异常静默回退词法结果；单次同步共享 `EmbeddingRerankQuota`（默认 8 次上限）；凭据 `embedding-rerank-api-key:default` 仅经 `safeStorage` 读取并纳入 `isProtectedVaultKey()` 与 MCP 脱敏；`sync-engine` 在 RSS/适配器批次后调用、`topic-store` 提供 `reconcileEmbeddingReranks`、`reclusterRecentTopicsWithEmbedding` 在确定性重算后执行并接入 `backend:recluster-recent`（同步 `reclusterRecentTopics` 兼容保留）；未改变 SQLite v23 / Backup v4 / IPC 通道名 / SettingsV1。`tests/r26-w5-embedding-rerank.test.ts` 7 项 Mock 单测全绿（默认关闭、灰区迁移+缓存、超时回退、配额、OpenAI 凭据隔离+脱敏、recluster 路径、sync 路径+默认零外发）。 |
+| R26 端到端基准（独立公开多源快照） | `tests/fixtures/r26-cluster-benchmark/{items.json,manifest.json,SHA256SUMS}`、`tests/r26-clustering-e2e-benchmark.test.ts`、`scripts/check-r26-cluster-overlap.mjs`、`scripts/benchmark-r26.mjs`、`artifacts/r26/clustering-report.json` | 57 条真实公开 RSS/Atom 标题/链接/摘要/时间快照，43 簇（10 个多条目簇、16 发布源、zh 28 / en 29），`SHA256SUMS` 锁定；`items.json` `202e375b…52cb`、`manifest.json` `92253c8f…87e4`；`check-r26-cluster-overlap.mjs` PASS（与 R17/R24/R25 的 id/标题/URL 零重叠）。Cluster-level B-Cubed：P **0.9368** / R **0.9415** / F1 **0.9392**；5 次随机入库顺序（seed 20261221）稳定性 F1 = [0.9882, 1.0000, 0.9882, 0.9882, 1.0000]，min **0.9882 ≥ 0.92**；早报黑洞 0 误并（digest 独立成簇、未被 3 个被提及事件吸入）、链式桥接 0 误并（OpenAI/Anthropic 桥接三事件保持三簇）；Mock Embedding 灰区收益：召回 0.9415→**0.9591**、F1 0.9392→**0.9478**（1 次调用、迁移 1 条、缓存 2 行），超时回退与词法基线指标完全一致（calls=1、fallbacks=1、moved=0）。整体语料仍有 6 处跨簇误并已如实记入报告，未放宽断言。 |
+| 质量与阶段门禁 | `pnpm verbose` 命令见日志 `artifacts/r26/logs/w5/`：`typecheck.log`、`verify-r16.log`、`verify-r18-quality.log`、`verify-r24-quality.log`、`targeted-clustering-tests.log`、`benchmark-r26.log` | `pnpm typecheck` PASS；`pnpm verify:r16` 7 文件 39 用例全绿（300 派生回归 P/R 1.0）；`pnpm verify:r18:quality` PASS；`pnpm verify:r24:quality` PASS：dev P/R **0.8679 / 0.5476**，holdout P/R **0.9091 / 0.3333**（基线 ≥0.9000/0.3000），冻结 600 对整体 P/R **0.8883 / 0.7952**（`zh-zh 1.00/1.00`、`en-zh 1.00/1.00`、`en-en 0.8844/0.7887`）全部不低于硬基线；原 97%/90% 门槛仍如实 `WARN_NOT_MET`；`verify:r9` 类测试中 R9 golden P/R 1.0/1.0、300×1000 lookupMs **105.97ms**（≤250ms；并发稳定性通过特征复用优化）。定向命令 `npx vitest run tests/r26-clustering-e2e-benchmark.test.ts tests/r9-clustering-benchmark.test.ts tests/r21-clustering-and-mcp.test.ts` 3 文件 15 用例全绿；`node scripts/benchmark-r26.mjs` PASS（R26 基准 + 既有 R18–R24 performance 基准顺序零回归）；补充全量 `pnpm test --maxWorkers=2` 229 文件 / 1485 用例通过 / 22 跳过（4 文件跳过，日志 `artifacts/r26/logs/w5/full-test-workers2.log` 记录于前序运行；类型修复后定向与类型检查复跑通过）。 |
+| 移动端边界与移动构建 | `pnpm build:mobile`、`pnpm mobile:sync`、`pnpm verify:mobile:a1`、日志 `artifacts/r26/logs/w5/mobile-sync.log`、`mobile-a1.log` | 共享核心改动未引入 Node/Electron 导入；`build:mobile` PASS，首屏入口 `dist-mobile/assets/index-C7qDttSG.js` **502,699 B**（≤ 819,200 B 硬线且 ≤ 550 KB 安全线；较 W4 502,545 B +154 B）；`verify:mobile:a1` 23/23 PASS。`pnpm mobile:sync` 在 `vite build` 成功后于 `npx cap sync android` 被本机 Node **v22.23.4** 低于 Capacitor CLI 要求（≥24.0.0）阻塞，记环境阻塞/NOT_RUN（未改产品代码，W6 复核）。 |
+| 冻结与边界核对 | `git diff -- src/components/liquid-glass/`、`git status --short`、`git diff --name-only` | `liquid-glass` 0 diff；冻结语料与 `docs/design/r25/xlingual-audit-lock.json` 未触碰；`release/r16..r25/`、`docs/assets/social-preview.miora` 未动；SQLite v23 / Backup v4 / MCP 51-9-7 / SettingsV1 可选字段边界不变；未 push / tag / Release；不生成 `release/r26/`。 |
+
+**W5 结论**：三轨聚类调优与 R21 Embedding 重排的真实运行时接线均已完成且默认关闭严守 Zero-AI First；R26 独立端到端基准、顺序稳定性、对抗样例、Mock Embedding 收益/超时回退全部通过；冻结与留出硬基线零退化，允许集 dev 精度/召回提升；仅 `mobile:sync` 的 Capacitor 同步步骤因本机 Node 版本限制未完成并如实留账。
+
 ## 波次状态
 
 | 波次 | 需要的实测结果 | 当前 |
@@ -110,7 +124,7 @@
 | W2 瘦身与归并 | 10 文件行数、`check-core-line-limits` 棘轮、React Doctor ≤ 40 警告（0 error/security/a11y）、`build`、`verify:skill-sync`、`verify:i18n`、视觉矩阵 40/40 | 已完成（本地提交） |
 | W3 信源体检 | `probe-before.json`、`probe-comments-r26.json`、解析器单测、默认 27/56、源包 11/目录 99/评论 12、实网 100% 后重锁 | 已完成（本地提交，见上节 W3 收口实测） |
 | W4 运行时健康 | 304/停更/缺时字段单测、四语同步、0 新增玻璃宿主 | 已完成（基于 W3 `6878efe` 本地提交，见上节 W4 收口实测） |
-| W5 聚类调优与基准 | 三轨整改、Embedding 默认关闭 + Mock 单测、R26 基准 B-Cubed/5x 稳定性 ≥ 0.92/0 误并/收益与回退、冻结集不退化 | NOT_RUN |
+| W5 聚类调优与基准 | 三轨整改、Embedding 默认关闭 + Mock 单测、R26 基准 B-Cubed/5x 稳定性 ≥ 0.92/0 误并/收益与回退、冻结集不退化 | 已完成（基于 W4 `6126048`，本轮本地提交；见下节 W5 收口实测） |
 | W6 全量门禁 | 实施计划 §5 W6 全部 10 项逐项实测、串行实窗、离线 Android JVM 60/60、零发布卫生核对 | NOT_RUN |
 
 未实测项一律记 `NOT_RUN`，软目标未达记 `WARN_NOT_MET`；不得用局部通过或历史阶段结果代替本轮实测。

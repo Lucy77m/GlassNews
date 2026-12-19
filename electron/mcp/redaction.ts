@@ -36,6 +36,7 @@ export function redactSensitiveText(input: string): string {
   out = out.replace(/\bwebhook-secret:[A-Za-z0-9_-]+\b/gi, 'webhook-secret:••••')
   out = out.replace(/\btts-api-key:[A-Za-z0-9_-]+\b/gi, 'tts-api-key:••••')
   out = out.replace(/\bsearch-api-key:[A-Za-z0-9_-]+\b/gi, 'search-api-key:••••')
+  out = out.replace(/\bembedding-rerank-api-key:[A-Za-z0-9_-]+\b/gi, 'embedding-rerank-api-key:••••')
   out = out.replace(/\bfeed-sync-secret:[A-Za-z0-9_-]+\b/gi, 'feed-sync-secret:••••')
   out = out.replace(/\bwebdav-sync-secret:[A-Za-z0-9_-]+\b/gi, 'webdav-sync-secret:••••')
   out = out.replace(/\bsmtp-secret:[A-Za-z0-9_-]+\b/gi, 'smtp-secret:••••')

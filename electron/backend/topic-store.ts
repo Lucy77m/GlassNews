@@ -4,12 +4,14 @@ import type { BackendCaptureInput, BackendCaptureResult, BackendTopicDetail } fr
 import type { SourceItem, TopicCluster, TopicDomainTheme } from '../../src/contracts/glassnews'
 import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
 import { CandidateIndex, categoryToDomainTheme, computeClusterHeat, computeSparkline, inferTopicCategory, type ClusterMatchCandidate, type ClusterMatchSource } from './clustering'
+import { resolveEmbeddingRerankRuntime, type EmbeddingRerankRuntimeOptions, type EmbeddingRerankQuota } from './embedding-rerank-runtime'
+import { computeEmbeddingRerank } from './embedding-reranker'
 import { stripWireBoilerplate } from './clustering-ontology'
 import { loadLocalTranslationIndex } from '../translation-service'
 import { type DbRow } from './database'
 import { getAdapterById } from './sources/registry'
 import type { SourceCategory } from './sources/types'
-import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, parseAiTagsJson, sourceFromRow, db } from './source-utils'
+import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, parseAiTagsJson, sourceFromRow, db, savePublisherBatch } from './source-utils'
 import { computeClusterLifecycleBadges, platformKeyOf } from './lifecycle'
 import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
 import { resolveCurationTopicId } from './topic-curation'
@@ -92,6 +94,129 @@ export function ensureTopicForSource(source: SourceItem, sensitivity: number, ca
   candidates.upsert({ id, headline: source.title, neutralSummary: source.excerpt,
     updatedAt: source.publishedAt, sourceUrls: [source.url], representatives: [clusterMatchSource(source)] })
   return id
+}
+
+export interface EmbeddingReconcileOptions extends EmbeddingRerankRuntimeOptions {
+  threshold?: number
+  windowHours?: number
+  maxCandidatesPerSource?: number
+  candidates?: CandidateIndex
+}
+
+export interface EmbeddingReconcileSummary {
+  enabled: boolean
+  checked: number
+  applied: number
+  moved: number
+  fallbacks: number
+  calls: number
+}
+
+function protectedTopicIdsForRerank(database: DatabaseSync): Set<string> {
+  const ids = new Set<string>()
+  for (const row of database.prepare(`
+    SELECT topic_id FROM progress_receipts
+    UNION SELECT topic_id FROM evidence_exclusions
+    UNION SELECT topic_id FROM topic_rumor_state WHERE user_override_state IS NOT NULL
+    UNION SELECT entity_id AS topic_id FROM dossier_items WHERE item_kind = 'topic'
+  `).all()) ids.add(String(row.topic_id))
+  return ids
+}
+
+function moveSourceToTopic(database: DatabaseSync, sourceId: string, fromTopicId: string | null, toTopicId: string): boolean {
+  if (fromTopicId === toTopicId) return false
+  const target = database.prepare('SELECT id FROM topics WHERE id = ?').get(toTopicId)
+  if (!target) return false
+  const protectedIds = protectedTopicIdsForRerank(database)
+  return savePublisherBatch(() => {
+    database.prepare('DELETE FROM topic_sources WHERE source_id = ?').run(sourceId)
+    database.prepare('INSERT OR IGNORE INTO topic_sources (topic_id, source_id) VALUES (?, ?)').run(toTopicId, sourceId)
+    if (fromTopicId && !protectedIds.has(fromTopicId)) {
+      database.prepare('DELETE FROM topics WHERE id = ? AND NOT EXISTS (SELECT 1 FROM topic_sources WHERE topic_id = ?)')
+        .run(fromTopicId, fromTopicId)
+    }
+    updateMetrics(toTopicId)
+    if (fromTopicId && database.prepare('SELECT 1 FROM topics WHERE id = ?').get(fromTopicId)) updateMetrics(fromTopicId)
+    return true
+  })
+}
+
+/**
+ * R26 可选 Embedding 灰区重排：仅对词法未强命中（灰区/新建）的已入库来源，
+ * 用显式启用的 Embedding 端点评估其他候选专题；未启用时零网络零开销。
+ */
+export async function reconcileEmbeddingReranks(
+  sourceIds: readonly string[],
+  options: EmbeddingReconcileOptions = {},
+): Promise<EmbeddingReconcileSummary> {
+  const summary: EmbeddingReconcileSummary = { enabled: false, checked: 0, applied: 0, moved: 0, fallbacks: 0, calls: 0 }
+  if (!sourceIds.length) return summary
+  const runtime = await resolveEmbeddingRerankRuntime(options)
+  if (!runtime.settings?.enabled) return summary
+  summary.enabled = true
+  const threshold = options.threshold ?? 0.24
+  const database = db()
+  const candidates = options.candidates ?? loadMatchCandidates(options.windowHours ?? 72, options.now?.() ?? Date.now())
+  const uniqueIds = [...new Set(sourceIds)].sort()
+  for (const sourceId of uniqueIds) {
+    if (runtime.quota.remaining() <= 0) break
+    const row = database.prepare(`
+      SELECT s.*, ts.topic_id FROM sources AS s
+      LEFT JOIN topic_sources AS ts ON ts.source_id = s.id
+      WHERE s.id = ? LIMIT 1
+    `).get(sourceId) as DbRow | undefined
+    if (!row) continue
+    const source = sourceFromRow(row)
+    const currentTopicId = row.topic_id ? String(row.topic_id) : null
+    // 已强命中的多来源专题不参与重排；仅单来源/新建来源（灰区）值得付出向量调用成本。
+    const lexical = candidates.match(clusterMatchSource(source), threshold)
+    if (lexical && lexical.score >= threshold && currentTopicId) {
+      const linkedCount = database.prepare('SELECT COUNT(*) AS n FROM topic_sources WHERE topic_id = ?').get(currentTopicId) as { n?: number } | undefined
+      if (Number(linkedCount?.n ?? 0) > 1) continue
+    }
+    const grays = candidates.findGrayZoneCandidates(clusterMatchSource(source), {
+      threshold,
+      low: 0.14,
+      high: 0.36,
+      excludeIds: currentTopicId ? new Set([currentTopicId]) : undefined,
+      limit: options.maxCandidatesPerSource ?? 3,
+    })
+    if (!grays.length) continue
+    summary.checked += 1
+    let best: { id: string; score: number } | null = null
+    for (const gray of grays) {
+      if (!runtime.quota.tryConsume()) break
+      summary.calls += 1
+      let result
+      try {
+        result = await computeEmbeddingRerank(
+          `${source.title} ${source.excerpt}`.trim(),
+          `${gray.headline} ${gray.neutralSummary}`.trim(),
+          gray.lexicalScore,
+          {
+            settings: runtime.settings,
+            apiKey: runtime.apiKey,
+            fetchImpl: options.fetchImpl,
+            db: options.db ?? database,
+            now: options.now,
+            timeoutMs: options.timeoutMs,
+          },
+        )
+      } catch {
+        result = { applied: false as const, reason: 'error' as const }
+      }
+      if (result.applied && typeof result.score === 'number') {
+        summary.applied += 1
+        if (result.score >= threshold && (!best || result.score > best.score)) {
+          best = { id: gray.id, score: result.score }
+        }
+      } else {
+        summary.fallbacks += 1
+      }
+    }
+    if (best && moveSourceToTopic(database, sourceId, currentTopicId, best.id)) summary.moved += 1
+  }
+  return summary
 }
 
 export function sourcesForTopic(topicId: string): SourceItem[] {

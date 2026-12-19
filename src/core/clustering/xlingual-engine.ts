@@ -107,22 +107,47 @@ export function configureXlingualLexicon(lexicon: XlingualLexicon | null): void 
     return
   }
 
-  const enIndex = new Map<string, string>()
-  const zhByFirst = new Map<string, Array<{ compact: string; key: string }>>()
+  // 先统计别名归属：同一别名映射到多个实体的属于歧义短别名，不进入索引（避免「时尚」等泛词误配）。
+  const enAliasOwners = new Map<string, Set<string>>()
+  const zhAliasOwners = new Map<string, Set<string>>()
+  const zhAliases: Array<{ compact: string; key: string }> = []
   for (const entity of lexicon.entities as BilingualEntity[]) {
     const key = entityKeyOf(entity)
     for (const alias of entity.en) {
       const n = normalizeAlias(alias)
-      if (n.length >= 2 && !enIndex.has(n)) enIndex.set(n, key)
+      if (n.length >= 2) {
+        const owners = enAliasOwners.get(n) ?? new Set<string>()
+        owners.add(key)
+        enAliasOwners.set(n, owners)
+      }
     }
     for (const alias of entity.zh) {
       const c = toSimplified(compactAlias(alias))
       if (c.length >= 2 && /\p{Script=Han}/u.test(c)) {
-        const first = c[0]
-        let bucket = zhByFirst.get(first)
-        if (!bucket) zhByFirst.set(first, (bucket = []))
-        bucket.push({ compact: c, key })
+        const owners = zhAliasOwners.get(c) ?? new Set<string>()
+        owners.add(key)
+        zhAliasOwners.set(c, owners)
+        zhAliases.push({ compact: c, key })
       }
+    }
+  }
+
+  const enIndex = new Map<string, string>()
+  for (const entity of lexicon.entities as BilingualEntity[]) {
+    const key = entityKeyOf(entity)
+    for (const alias of entity.en) {
+      const n = normalizeAlias(alias)
+      if (n.length >= 2 && (enAliasOwners.get(n)?.size ?? 0) === 1 && !enIndex.has(n)) enIndex.set(n, key)
+    }
+  }
+  const zhByFirst = new Map<string, Array<{ compact: string; key: string }>>()
+  for (const entry of zhAliases) {
+    if ((zhAliasOwners.get(entry.compact)?.size ?? 0) !== 1) continue
+    const first = entry.compact[0]
+    let bucket = zhByFirst.get(first)
+    if (!bucket) zhByFirst.set(first, (bucket = []))
+    if (!bucket.some((existing) => existing.compact === entry.compact && existing.key === entry.key)) {
+      bucket.push(entry)
     }
   }
   for (const bucket of zhByFirst.values()) bucket.sort((a, b) => b.compact.length - a.compact.length)
@@ -350,13 +375,29 @@ function incompatible(a: Set<string>, b: Set<string>) {
   return a.size > 0 && b.size > 0 && !intersect(a, b).length
 }
 
+function unitKeyOf(value: string): string {
+  const index = value.lastIndexOf(':')
+  const unit = index >= 0 ? value.slice(0, index) : value
+  // 币种锚点按币种隔离：不同币种金额（如 $2B 与 19.1亿欧元）不可直接判矛盾。
+  if (unit.startsWith('cur:usd') || unit.startsWith('cur:gbp') || unit.startsWith('cur:eur') ||
+      unit.startsWith('cur:jpy') || unit.startsWith('cur:cny')) return `${unit}:`
+  return index >= 0 ? value.slice(0, index + 1) : value
+}
+
 function conflictsByUnit(a: Set<string>, b: Set<string>) {
-  const units = new Set([...a].map(value => value.slice(0, value.lastIndexOf(':') + 1)))
+  const units = new Set([...a].map(unitKeyOf))
   for (const unit of units) {
-    const group = (values: Set<string>) => new Set([...values].filter(value => value.startsWith(unit)))
+    const group = (values: Set<string>) => new Set([...values].filter(value => unitKeyOf(value) === unit))
     if (incompatible(group(a), group(b))) return true
   }
   return false
+}
+
+function conflictNumberAnchors(a: Set<string>, b: Set<string>): boolean {
+  const hasCurrency = [...a].some((value) => value.startsWith('cur:')) || [...b].some((value) => value.startsWith('cur:'))
+  if (!hasCurrency) return conflictsByUnit(a, b)
+  const withoutPlainAmounts = (values: Set<string>) => new Set([...values].filter((value) => !value.startsWith('num:')))
+  return conflictsByUnit(withoutPlainAmounts(a), withoutPlainAmounts(b))
 }
 
 export function compareLanguages(left: XlingualInput, right: XlingualInput): number | 'conflict' | null {
@@ -371,11 +412,11 @@ export function compareLanguages(left: XlingualInput, right: XlingualInput): num
 
   const ln = extractNumberAnchors(lt)
   const rn = extractNumberAnchors(rt)
-  if (conflictsByUnit(extractNumberAnchors(left.title), extractNumberAnchors(right.title)) ||
+  if (conflictNumberAnchors(extractNumberAnchors(left.title), extractNumberAnchors(right.title)) ||
       incompatible(extractYears(left.title), extractYears(right.title)) ||
       incompatible(extractModels(left.title), extractModels(right.title)) ||
       incompatible(extractModels(lt), extractModels(rt)) ||
-      incompatible(extractYears(lt), extractYears(rt)) || conflictsByUnit(ln, rn) ||
+      incompatible(extractYears(lt), extractYears(rt)) || conflictNumberAnchors(ln, rn) ||
       incompatible(extractDateAnchors(left.title), extractDateAnchors(right.title))) return 'conflict'
 
   const le = extractEntityKeys(lt)
@@ -407,6 +448,10 @@ export function compareLanguages(left: XlingualInput, right: XlingualInput): num
   const hasStrongAnchor = numShared.length > 0 || dateShared.length > 0 || specVerbShared.length > 0
   if (!hasStrongAnchor && !genVerbShared.length) return 0
   if (!hasStrongAnchor) score *= 0.5
+  // 单实体弱证据收紧：同一主体名称不应同时借拉丁专名与实体两项重复计分越过阈值。
+  if (entShared.length <= 1 && !hasStrongAnchor) {
+    score *= entShared.length === 1 && latShared.length <= 1 ? 0.5 : 0.72
+  }
 
   const lRumor = RUMOR_WORDS.test(lt)
   const rRumor = RUMOR_WORDS.test(rt)

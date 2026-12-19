@@ -22,7 +22,7 @@ import { clearStoredTranslationCache, executeTranslationBatch, readStoredTransla
 import type { MainIpcContext } from './types'
 import { probeBackendSources } from '../backend/source-health'
 import { sanitizeReclusterOptions, sanitizeSourceProbe } from './r9-inputs'
-import { reclusterRecentTopics } from '../backend/recluster'
+import { reclusterRecentTopicsWithEmbedding } from '../backend/recluster'
 import { extractConnectivitySettings, sanitizeConnectivityRequest, testSourceConnectivity } from '../backend/source-connectivity'
 import { isSourceProxyMode } from '../../src/contracts/source-routing'
 
@@ -64,7 +64,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     await writeStoredSettings({ ...root, sources })
     return { ok: true, sourceProxyModes: modes }
   })
-  ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => reclusterRecentTopics(sanitizeReclusterOptions(input)))
+  ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => reclusterRecentTopicsWithEmbedding(sanitizeReclusterOptions(input)))
   ipcMain.handle('backend:clusters', (_event,page) => listBackendClusters(page))
 
   ipcMain.handle('backend:feeds', () => listBackendFeeds())

@@ -157,11 +157,6 @@ const VERSION_PATTERN = /\b(gpt|iphone|pixel|claude(?:\s+(?:opus|sonnet|haiku))?
 const COMPARES_VERSIONS = /\b(?:vs|versus|compares?|comparison|outperform|upgrade from)\b|对比|超越|比拼|升级自/
 export const GENERIC_ENTITIES = new Set(['china', 'us', 'apple', 'tesla', 'trump', 'google', 'microsoft', 'amazon', 'meta', 'nvidia', 'openai', 'anthropic', 'japan', 'uk', 'france'])
 const GENERIC_FACETS = new Set(['formal-announcement', 'launch', 'milestone', 'contract', 'energy'])
-const ENTITY_ROLES = [
-  new Set(['boston celtics', 'los angeles lakers', 'oklahoma city thunder', 'philadelphia eagles', 'kansas city chiefs']),
-  new Set(['beyonce', 'bad bunny', 'rosalia', 'kanye', 'taylor swift', 'kendrick lamar', 'billie eilish']),
-  new Set(['roman telescope', 'osiris-rex', 'artemis', 'perseverance', 'curiosity', 'webb']),
-]
 const CONSOLE_ENTITIES = ['nintendo', 'playstation 5', 'switch 2']
 const GAME_TITLES = ['mario-kart-world', 'zelda', 'pokemon', 'warcraft', 'minecraft', 'gta', 'black myth']
 
@@ -296,16 +291,19 @@ export function features(title: string, excerpt: string) {
   if (hit) return hit
   const text = title + ' ' + excerpt
   const headline = normalizeClusteringText(title)
-  const normalized = excerpt ? normalizeClusteringText(text) : headline
+  const hasExcerpt = Boolean(excerpt)
+  const normalized = hasExcerpt ? normalizeClusteringText(text) : headline
   const concepts = extractBilingualConcepts(normalized)
-  const titleConcepts = extractBilingualConcepts(headline)
+  const titleConcepts = hasExcerpt ? extractBilingualConcepts(headline) : concepts
   const actions = extractEventActionFamilies(normalized)
-  const titleActions = extractEventActionFamilies(headline)
+  const titleActions = hasExcerpt ? extractEventActionFamilies(headline) : actions
   const titleWeights = new Map<string, number>()
   addWeightedSegment(titleWeights, headline, 2, excerpt ? undefined : concepts.entities)
   const weights = new Map<string, number>(titleWeights)
   if (excerpt && excerpt !== title) addWeightedSegment(weights, normalizeClusteringText(excerpt), 1)
   const gender = detectSportGender(normalized)
+  const events = extractNormalizedEventNumbers(normalized)
+  const titleEvents = hasExcerpt ? extractNormalizedEventNumbers(headline) : events
   const value = {
     concepts,
     titleConcepts,
@@ -317,8 +315,8 @@ export function features(title: string, excerpt: string) {
     isDigest: isDigestOrRoundup(title, excerpt),
     cjk: isPredominantlyCjk(text),
     urls: extractCanonicalUrls(undefined, text),
-    events: extractNormalizedEventNumbers(normalized),
-    titleEvents: extractNormalizedEventNumbers(headline),
+    events,
+    titleEvents,
     headline,
     category: inferNormalizedCategory(headline, 'hot'),
     versions: Array.from(headline.matchAll(VERSION_PATTERN), (match) => [match[1].split(/\s+/)[0]!, match[2]] as const),
@@ -355,13 +353,30 @@ const featureCache = new Map<string, {
 }>()
 
 function contradictsVersion(left: TextFeatures, right: TextFeatures): boolean {
-  if (!left.versions.length || !right.versions.length ||
-      COMPARES_VERSIONS.test(left.headline) || COMPARES_VERSIONS.test(right.headline)) return false
-  return left.versions.some(([family, version]) => {
-    const other = right.versions.filter(([key]) => key === family)
-    return other.length > 0 && other.every(([, value]) => value !== version) &&
-      !left.versions.some(([key, value]) => key === family && other.some(([, target]) => value === target))
-  })
+  if (COMPARES_VERSIONS.test(left.headline) || COMPARES_VERSIONS.test(right.headline)) return false
+  if (left.versions.length && right.versions.length) {
+    if (left.versions.some(([family, version]) => {
+      const other = right.versions.filter(([key]) => key === family)
+      return other.length > 0 && other.every(([, value]) => value !== version) &&
+        !left.versions.some(([key, value]) => key === family && other.some(([, target]) => value === target))
+    })) return true
+  }
+  // 通用版本/型号标记冲突（如 V4.1-Flash 与 V4.1-Flash-1214 为不同型号），比较语境除外。
+  const leftVersions = [...left.events].filter((event) => event.startsWith('version:'))
+  const rightVersions = [...right.events].filter((event) => event.startsWith('version:'))
+  if (leftVersions.length && rightVersions.length) {
+    const shared = leftVersions.some((value) => right.events.has(value))
+    if (!shared) {
+      // 仅在型号互为前缀扩展（如 v4.1-flash 与 v4.1-flash-1214）时强否决；不同产品线版本交由其它锚点判断。
+      const strip = (value: string) => value.replace(/^version:/, '')
+      const extension = leftVersions.some((a) => rightVersions.some((b) => {
+        const x = strip(a), y = strip(b)
+        return x.startsWith(y + '-') || y.startsWith(x + '-')
+      }))
+      if (extension) return true
+    }
+  }
+  return false
 }
 
 function contradictoryEvents(left: TextFeatures, right: TextFeatures): boolean {
@@ -374,10 +389,34 @@ function contradictoryEvents(left: TextFeatures, right: TextFeatures): boolean {
     ['outage', 'launch', 'earnings'],
     ['earthquake', 'flood', 'fire', 'storm'],
   ]
-  for (const group of ENTITY_ROLES) {
-    const leftActors = [...left.concepts.entities].filter((id) => group.has(id))
-    const rightActors = new Set([...right.concepts.entities].filter((id) => group.has(id)))
-    if (leftActors.length && rightActors.size && !leftActors.some((id) => rightActors.has(id))) return true
+  // 通用语言规则替代狭窄角色名单：双方均出现本体实体，但各自带有互斥的专属主体
+  // （如不同球队/艺人/航天器），仅共享至多一个泛化上下文实体时判为互斥角色（跨语同样适用）。
+  const leftEntities = left.concepts.entities
+  const rightEntities = right.concepts.entities
+  if (leftEntities.size > 0 && rightEntities.size > 0) {
+    const shared = [...leftEntities].filter((id) => rightEntities.has(id))
+    const leftOnly = [...leftEntities].filter((id) => !rightEntities.has(id))
+    const rightOnly = [...rightEntities].filter((id) => !leftEntities.has(id))
+    const sharesTitleAnchor = intersectCount(left.titleEvents, right.titleEvents) > 0 ||
+      intersectCount(left.titleConcepts.specificTokens, right.titleConcepts.specificTokens) > 0
+    const sharedNotable = shared.filter((id) => !GENERIC_ENTITIES.has(id))
+    const titleA = [...left.titleConcepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
+    const titleB = [...right.titleConcepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
+    const ROLE_FACETS = new Set(['championship', 'album', 'space'])
+    const sharesStrongFacet = titleA.some((facet) => ROLE_FACETS.has(facet) && titleB.includes(facet))
+    if (left.cjk === right.cjk) {
+      if (sharesStrongFacet && sharedNotable.length <= 1 && leftOnly.length > 0 && rightOnly.length > 0) return true
+    } else if (
+      !sharesTitleAnchor &&
+      sharedNotable.length === 1 &&
+      sharesStrongFacet &&
+      leftOnly.length > 0 &&
+      rightOnly.length > 0
+    ) {
+      // 跨语种收紧：只对「共享一个非泛化实体 + 同一强事件 facet + 双方专属主体互斥」触发，
+      // 保留共同参与者（如 OpenAI+Oracle / 微软+亚马逊）互补报道。
+      return true
+    }
   }
   if (a.includes('summit') && b.includes('summit') &&
       a.includes('traffic-advisory') !== b.includes('traffic-advisory')) return true
