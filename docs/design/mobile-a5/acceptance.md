@@ -1,5 +1,27 @@
 # GlassNews · Mobile A5 验收台账
 
+## W7 并入前复核 · mobile M2 `1676319`（2026-12-19）
+
+**W7 已获用户批准；`main` 的 `--no-ff` 并入尚未执行。** 用户确认保留桌面 R25 的 CURRENT 澄清段落：本地 `main` 已单独提交 `727309f`（M1，仅改 `plans/CURRENT.md`，身份 `Lucy77m`）；未跟踪的 `docs/assets/social-preview.miora` 保持原样且未纳入提交（前后 SHA-256 均为 `811206b645847eb09d9f8f53f7bcb2cd0067d03add74d805d4f3a83e9f6655fd`）。M1 已普通合入 `mobile` 为 `1676319`（M2，零冲突），`plans/CURRENT.md` 同时保留移动双端状态与 R25 澄清；M2 相对 `7ac4f9b` 的非文档 diff 为空。
+
+在 M2 上重跑完整门禁（日志与回执位于忽略目录 `artifacts/mobile-a5/w7/`）：
+
+| 项 | M2 实测结果 |
+| --- | --- |
+| typecheck / build / i18n | PASS；i18n 438 个活跃桌面文件 0 硬编码中文告警 |
+| 全量 Vitest 默认并发 | 1435 通过 / **2 失败** / 22 跳过：既有 R22 受保护素材 ENOENT，以及 R9 默认并发下 250ms 查询断言实测 447.23ms（R25/W0 已记录的偶发并发超限）；原始失败保留 |
+| 全量 Vitest `--maxWorkers=2` | 1436 通过 / **1 失败** / 22 跳过：仅既有 R22 素材 ENOENT；与默认结果分列，不混写、不改断言 |
+| verify:r17 / r18 / r20 / r21 / r22 / r23 / r24 / r25 | 33 / 19 / 31+1 跳过 / 32+1 跳过 / 69 通过+1 失败+1 跳过（同一既有 ENOENT） / 70+1 跳过 / 80+1 跳过 / 71 通过 |
+| verify:mobile:a1–a5 | 23 / 26 / 35 / 36 / 237（59 文件）全通过 |
+| 行数 / 红线守恒 / Markdown 链接 | PASS；core 行数全部在限内；红线 10 阶段/58 条/60 句；链接 148 份/532 条/0 死链 |
+| verify:skill-sync | 工作树 CRLF 原始 exit 1；精确 LF Git blob 隔离复核 PASS（51 Tools / 9 Resources / 7 Prompts），证据 `artifacts/mobile-a5/w7/skill-sync-lf.log` |
+| mobile:sync / test:e2e:mobile | PASS；首屏 `assets/index-CmISY820.js` 502,274 B ≤ 819,200 B，0 `.woff` / 8 `.woff2`；E2E 17/17（1.3 分钟） |
+| React Doctor 0.9.23（本地隔离 LF 克隆） | 扫描 916 文件，0 errors / 0 security / 0 accessibility，110 warnings（105 maintainability、2 performance、3 bugs）；官方评分 NOT_RUN |
+| Android 精确离线构建（Base=M2） | PASS；JVM 13 套件 60/60；Debug、androidTest、未签名 Release APK/AAB、R8 `mapping.txt` 均生成；合并清单、aapt2 与 AAB 独立解析均精确七权限；隐私标志、未签名证据、N09 法律材料与 AAB 89 项 Maven 坐标通过；产物归档 `artifacts/mobile-a5/w7/release/` 并含 `SHA256SUMS.txt`；回执 `artifacts/mobile-a5/w7/android-build-receipt.json` |
+| verify-android-device.ps1 | NOT_RUN（退出码 2：未请求隔离 AVD） |
+
+M2 的 Release APK（10,560,292 B）、AAB（7,832,451 B）、`mapping.txt`（14,486,283 B）与 W6 归档摘要一致（`7fc6a407…` / `e1a55411…` / `66e56b60…`）；Debug APK 与 androidTest APK 因每次合成调试签名/打包不同：`b6cb0f26d975299abd8da7e47c7f9cf37ccc4e7138c0208972824388174d14e0`（16,122,153 B）、`7f6d2af6751626e8782129d1187c0871202f97fa9433eac6fcbb5d6233513b82`（696,958 B，实际摘要以归档 `SHA256SUMS.txt` 为准）。
+
 ## W6 最终验收 · 本地 mobile / 代码基线 `7ac4f9b`（2026-12-19）
 
 **W6 已完成，W7 尚未执行。** 本波只做双端门禁复测、未签名 Debug/Release/androidTest 构建与产物交接、双端规范收口；不开始并入 `main`，不 push、不打 tag、不建 Release，不动桌面工作树既有改动。W6 的产品代码与 W1–W5 验收基线一致（W6 提交只改文档），产物来自精确提交 `7ac4f9ba3824503865ab697f61184ee5fe8b6896` 的干净 LF 隔离副本。原始日志与回执在本地忽略目录 `artifacts/mobile-a5/w6/`；未签名产物与发版前置见[交接清单](release-handoff.md)。
