@@ -1,0 +1,5 @@
+# Replace placeholders in a private local copy. Do not point at a live library.
+[mcp_servers.glassnews_test]
+enabled = false
+command = '<NODE_EXE>'
+args = ['<WORKTREE>/out/cli/glassnews.mjs', 'mcp', '--data-dir', '<EMPTY_TEST_DIRECTORY>']
