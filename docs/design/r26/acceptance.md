@@ -1,6 +1,6 @@
 # Stage R26 验收账本
 
-**W0–W3 已完成；W4–W6 未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线），W2.5 开发工具建设提交为 `fa86634`，W3 基于 `fa86634` 执行。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
+**W0–W4 已完成；W5–W6 未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线），W2.5 开发工具建设提交为 `fa86634`，W3 基于 `fa86634` 执行，W4 基于 W3 提交 `6878efe` 执行。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
 
 ## W0 基线（`4cb4549`，2026-12-19，修复前）
 
@@ -87,6 +87,21 @@
 
 **W3 结论**：多维探针与真实 ID 评论探针落地并完成 1:1 源表维护与实网重锁；默认源 27/56、11 套源包、99 条目录、12 路评论源全部实网通过，僵尸源从 10 行降为 0，`sspai` 重复拉取已消除，4 路评论 Provider 与 `zhihu_daily` 适配器的真实接口漂移已修复并有回归单测。
 
+## W4 运行时信源健康闭环与设置页轻量增强（2026-12-20，本地 main，基线 6878efe）
+
+| 核查项 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 契约可选字段 | `src/contracts/r9.ts`、`electron/ipc/r9-inputs.ts` | `SourceHealthProbeItem` 新增可选 `notModified` / `newestItemAgeDays` / `stale` / `missingTimeCount`；`SourceHealthProbeRequest` 新增可选 `enabledSourcePacks` / `disabledPackSources`，`sanitizeSourceProbe` 仅接受合法源包 ID 与布尔开关、限长字符串；不升 SQLite v23、不改既有字段。 |
+| `probeBackendSources` 源包 / 304 / 新鲜度 | `electron/backend/source-health.ts` | 纳入 `enabledSourcePacks` 中已启用且符合网络模式（global 包仅全球模式）的源包适配器与 RSS，尊重 `disabledPackSources` 并按规范化 URL 去重；RSS 体检从 `feeds` 读取 `etag` / `last_modified` 发送条件请求，304 记为 `ok: true`、`errorKind: 'not_modified'`、`notModified: true`、`httpStatus: 304` 并计入 `summary.notModified`（`healthy = total - slow - failing - notModified`），不回写已存校验器；`summarizePublishedTimes` 依据 `resolveReportTime` 输出 `newestItemAgeDays` / `stale`（>30 天）/ `missingTimeCount`，榜单型 `observation-only` 源不参与缺时统计。 |
+| 本地停更估算 | `electron/backend/source-quality.ts`、`src/contracts/provenance.ts` | `buildSourceQualityReport` 新增可选 `newestItemAgeDays` / `stale` / `missingTimeCount`：由本地 `sources` 最新 `COALESCE(published_at, captured_at)` 与 `time_basis='unknown'` 统计；缺 `time_basis` 的旧库跳过该字段，不影响既有报告。 |
+| 设置页轻量展示与单源复测 | `SourceHealthCheckupPanel.tsx`、`SourcesSection.tsx`、`source-health-probe.ts`、`SourcePacksPanel.tsx`、`SourceQualityPanel.tsx` | 体检面板新增「停更 >30 天 / 缺少发布时间 / 304 未变更」汇总计数（`data-health-metric`），停更条目进入异常列表并附 `X 天未更新`，每条异常提供「单源复测」按钮；`useSourceHealth` 通过纯函数 `buildProbeRequest` 透传 `enabledSourcePacks` / `disabledPackSources`；`SourcesSection` 为已启用源包源接入单源复测，`SourceQualityPanel` 展示本地停更与缺时微标；未新增 `[data-glass-host]`（面板渲染断言无 `data-glass-host`）。 |
+| 四语同步 | `src/i18n/locales/{zh-CN,en-US,ja-JP,ko-KR}/settings.ts` | 新增 5 个键（`settings.staleOver30Days` / `settings.missingPublishTime` / `settings.notModified304` / `settings.retestSingleSource` / `settings.staleDaysUnupdated`）四语 100% 等价；`pnpm verify:i18n` 通过（469 文件 0 硬编码中文，日志 `artifacts/r26/logs/w4-i18n.log`）；`tests/r14-i18n.test.ts` 12 通过。 |
+| 单元测试 | `tests/r26-w4-runtime-source-health.test.ts`、`tests/r26-w1-regressions.test.ts`、`tests/r9-source-health-and-resilience.test.ts` | 新增 W4 单测 8 项：源包字段清洗、源包体检纳入与网络模式/禁用过滤、304 条件请求与校验器保留、`summarizePublishedTimes` 30 天边界与缺时、探针停更字段、`source-quality` 本地停更估算、`buildProbeRequest` / `singleProbeRequestFor`、面板渲染与 0 玻璃宿主。W1 回归 4 项（`error_kind` 统计与 `disableFailures()` 双模式）及 R9 健康 4 项继续通过；定向 4 文件 28 用例通过（日志 `artifacts/r26/logs/w4-targeted-tests.log`）。 |
+| 类型 / 构建 / 全量单测 | `pnpm typecheck`、`pnpm build`、`pnpm test --maxWorkers=2` | 全部退出 0：typecheck 通过（`w4-typecheck.log`）；build 通过（`w4-build.log`）；受控并发 226 文件通过 / 4 跳过，1465 用例通过 / 22 跳过（`w4-full-test-workers2.log`，较 W3 基线 +1 文件 +8 用例）。 |
+| 行数 / React Doctor / 边界 | `node scripts/check-core-line-limits.mjs`、React Doctor 0.9.23 本地（`--no-telemetry --no-supply-chain --no-score`）、`git diff` | 行数门禁全部通过（`SourcesSection.tsx` 293/420；`w4-core-line-limits.log`）；React Doctor 38 条可维护性警告、0 error / 0 security / 0 accessibility，官方分 NOT_RUN（`w4-react-doctor.log`）；`src/components/liquid-glass/` 0 diff；SQLite v23 / Backup v4 / MCP 51-9-7 / 既有 IPC 通道名不变；`release/r16..r25/`、冻结语料与 `docs/assets/social-preview.miora` 未触碰；未 push / tag / Release。 |
+
+**W4 结论**：应用内运行时信源体检已纳入已启用可选源包、RSS 304 条件请求计数与停更/缺时字段，`source-quality` 增加本地停更估算；设置页轻量展示与单源复测四语齐备且无新增玻璃宿主。
+
 ## 波次状态
 
 | 波次 | 需要的实测结果 | 当前 |
@@ -94,7 +109,7 @@
 | W1 聚类内核合拢 | 见上节 W1 收口实测 | 已完成（本地提交） |
 | W2 瘦身与归并 | 10 文件行数、`check-core-line-limits` 棘轮、React Doctor ≤ 40 警告（0 error/security/a11y）、`build`、`verify:skill-sync`、`verify:i18n`、视觉矩阵 40/40 | 已完成（本地提交） |
 | W3 信源体检 | `probe-before.json`、`probe-comments-r26.json`、解析器单测、默认 27/56、源包 11/目录 99/评论 12、实网 100% 后重锁 | 已完成（本地提交，见上节 W3 收口实测） |
-| W4 运行时健康 | 304/停更/缺时字段单测、四语同步、0 新增玻璃宿主 | NOT_RUN |
+| W4 运行时健康 | 304/停更/缺时字段单测、四语同步、0 新增玻璃宿主 | 已完成（基于 W3 `6878efe` 本地提交，见上节 W4 收口实测） |
 | W5 聚类调优与基准 | 三轨整改、Embedding 默认关闭 + Mock 单测、R26 基准 B-Cubed/5x 稳定性 ≥ 0.92/0 误并/收益与回退、冻结集不退化 | NOT_RUN |
 | W6 全量门禁 | 实施计划 §5 W6 全部 10 项逐项实测、串行实窗、离线 Android JVM 60/60、零发布卫生核对 | NOT_RUN |
 

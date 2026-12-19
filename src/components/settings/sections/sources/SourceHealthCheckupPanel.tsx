@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
-import type { SourceErrorKind, SourceHealthLevel, SourceHealthProbeRequest, SourceHealthProbeResult } from '@/contracts/r9'
+import type { SourceErrorKind, SourceHealthLevel, SourceHealthProbeResult } from '@/contracts/r9'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { buildSyncAllOptionsFromSettings } from '@/contracts/sync-options'
@@ -9,6 +9,7 @@ import { updateSettings } from '@/settings/store'
 import { sourceUrlKey } from '@/lib/source-url-key'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
+import { buildProbeRequest, singleProbeRequestFor, type ProbeAction } from './source-health-probe'
 
 type Status = SourceAdapterStatus | BackendSyncStatus
 type Sources = DesktopSettingsV1['sources']
@@ -64,8 +65,6 @@ export function SourceHealthDetails({ status }: { status?: Status }) {
   )
 }
 
-type ProbeAction = Pick<SourceHealthProbeRequest, 'scope' | 'targetType' | 'adapterId' | 'feedUrl'>
-
 export function useSourceHealth({
   sources, adapterStatuses, syncStatuses, onToast, onRefresh,
 }: {
@@ -102,13 +101,9 @@ export function useSourceHealth({
     inFlight.current = true
     setProbing(true)
     try {
-      const retrievingSingle = action.scope === 'single'
-      const result = await adapter.backend.probeSources({
-        ...action, networkMode: sources.networkMode, enabledAdapterIds,
-        cnRssFeeds: retrievingSingle ? sources.cnRssPresets : cnRssFeeds,
-        globalRssFeeds: retrievingSingle ? sources.globalRssPresets : globalRssFeeds,
-        customRssUrls: retrievingSingle ? sources.customRssUrls : enabledCustomUrls,
-      })
+      const result = await adapter.backend.probeSources(buildProbeRequest(action, sources, {
+        enabledAdapterIds, cnRssFeeds, globalRssFeeds, customRssUrls: enabledCustomUrls,
+      }))
       setReport(result)
       await onRefresh?.()
       onToast(result.error ?? (result.summary.total
@@ -156,7 +151,18 @@ export function SourceHealthCheckupPanel({
 }) {
   const { t } = useI18n()
   const { counts, report } = health
-  const issues = useMemo(() => report?.items.filter((item) => !item.ok || item.latencyMs > 2500) ?? [], [report])
+  const issues = useMemo(
+    () => report?.items.filter((item) => !item.ok || item.latencyMs > 2500 || item.stale) ?? [],
+    [report],
+  )
+  const freshness = useMemo(() => {
+    const items = report?.items ?? []
+    return {
+      stale: items.filter((item) => item.stale).length,
+      missingTime: items.filter((item) => (item.missingTimeCount ?? 0) > 0).length,
+      notModified: report?.summary.notModified ?? 0,
+    }
+  }, [report])
   return (
     <section className="gn-source-health-panel" aria-labelledby="gn-source-health-title" aria-busy={probing}>
       <h2 id="gn-source-health-title" className="gn-caption font-semibold">{t('settings.xinyuanPhysicalExaminationCenter')}</h2>
@@ -166,7 +172,14 @@ export function SourceHealthCheckupPanel({
             <dt>{label}</dt><dd>{counts[key as SourceHealthLevel]}</dd>
           </div>
         ))}
-        {report && report.summary.total > 0 && <div><dt>{t('settings.averageTimeTaken')}</dt><dd>{report.summary.avgLatencyMs} ms</dd></div>}
+        {report && report.summary.total > 0 && (
+          <>
+            <div data-health-metric="stale"><dt>{t('settings.staleOver30Days')}</dt><dd>{freshness.stale}</dd></div>
+            <div data-health-metric="missing-time"><dt>{t('settings.missingPublishTime')}</dt><dd>{freshness.missingTime}</dd></div>
+            <div data-health-metric="not-modified"><dt>{t('settings.notModified304')}</dt><dd>{freshness.notModified}</dd></div>
+            <div><dt>{t('settings.averageTimeTaken')}</dt><dd>{report.summary.avgLatencyMs} ms</dd></div>
+          </>
+        )}
       </dl>
       <div className="flex flex-wrap gap-2">
         <EditorialButton variant="secondary" size="sm" disabled={!canProbe || probing}
@@ -181,12 +194,30 @@ export function SourceHealthCheckupPanel({
       </p>
       {issues.length > 0 && (
         <ul className="gn-source-health-issues gn-meta">
-          {issues.map((item) => (
-            <li key={item.targetType + item.id}>
-              <strong>{item.label}</strong> · {ERROR_LABELS[item.errorKind] ?? HEALTH_LABELS.slow} · {item.latencyMs} ms
-              {' · '}{item.hint}
-            </li>
-          ))}
+          {issues.map((item) => {
+            const retest = singleProbeRequestFor(item)
+            const detail = !item.ok
+              ? (ERROR_LABELS[item.errorKind] ?? HEALTH_LABELS.failing)
+              : item.stale ? t('settings.staleOver30Days') : HEALTH_LABELS.slow
+            return (
+              <li key={item.targetType + item.id}>
+                <strong>{item.label}</strong> · {detail}
+                {item.ok && item.stale && item.newestItemAgeDays !== undefined && ` (${t('settings.staleDaysUnupdated', { days: item.newestItemAgeDays })})`}
+                {' · '}{item.latencyMs} ms
+                {' · '}{item.hint}
+                {canProbe && retest && (
+                  <button
+                    type="button"
+                    disabled={probing}
+                    onClick={() => void onProbe(retest)}
+                    className="gn-meta ml-2 cursor-pointer rounded border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-60"
+                  >
+                    {t('settings.retestSingleSource')}
+                  </button>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>

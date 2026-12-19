@@ -6,6 +6,7 @@ import type {
 } from '../../src/contracts/provenance'
 
 const DAY_MS = 24 * 3_600_000
+const STALE_AGE_DAYS = 30
 
 function safeHostname(rawUrl: string): string | null {
   try {
@@ -73,7 +74,8 @@ export function buildSourceQualityReport(
         SUM(CASE WHEN sp.provenance_kind IN ('primary_clue', 'earliest_observed') THEN 1 ELSE 0 END) AS primary_clue_count,
         SUM(CASE WHEN sp.rumor_signal IN ('rumor', 'disputed', 'market_signal') THEN 1 ELSE 0 END) AS rumor_items,
         SUM(CASE WHEN sp.rumor_signal = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,
-        SUM(CASE WHEN sp.rumor_signal = 'debunked' THEN 1 ELSE 0 END) AS debunked_count
+        SUM(CASE WHEN sp.rumor_signal = 'debunked' THEN 1 ELSE 0 END) AS debunked_count,
+        MAX(COALESCE(NULLIF(s.published_at, ''), s.captured_at)) AS newest_item_at
       FROM sources s
       LEFT JOIN source_provenance sp ON sp.source_id = s.id
       WHERE COALESCE(s.captured_at, s.published_at) >= ?
@@ -82,6 +84,23 @@ export function buildSourceQualityReport(
     `).all(cutoffIso) as Array<Record<string, unknown>>
   } catch {
     sourceRows = []
+  }
+
+  const missingTimeMap = new Map<string, number>()
+  try {
+    const missingRows = db.prepare(`
+      SELECT s.platform AS platform,
+             COALESCE(NULLIF(s.source_label, ''), s.platform) AS source_label,
+             SUM(CASE WHEN COALESCE(s.time_basis, 'unknown') = 'unknown' THEN 1 ELSE 0 END) AS missing_time_count
+      FROM sources s
+      WHERE COALESCE(s.captured_at, s.published_at) >= ?
+      GROUP BY s.platform, source_label
+    `).all(cutoffIso) as Array<Record<string, unknown>>
+    for (const row of missingRows) {
+      missingTimeMap.set(`${String(row.platform)}|${String(row.source_label)}`, Number(row.missing_time_count ?? 0))
+    }
+  } catch {
+    // older schema without time_basis
   }
 
   const healthMap = new Map<string, { consecutiveFailures: number; lastErrorKind?: string }>()
@@ -131,6 +150,7 @@ export function buildSourceQualityReport(
     // ignore
   }
 
+  const nowMs = now.getTime()
   const sources: SourceQualityMetric[] = sourceRows.map((row) => {
     const platform = String(row.platform)
     const sourceLabel = String(row.source_label)
@@ -138,6 +158,9 @@ export function buildSourceQualityReport(
     const reprintCount = Number(row.reprint_count ?? 0)
     const primaryClueCount = Number(row.primary_clue_count ?? 0)
     const health = healthMap.get(sourceLabel) ?? healthMap.get(platform)
+    const newestAt = row.newest_item_at ? Date.parse(String(row.newest_item_at)) : NaN
+    const newestAgeDays = Number.isFinite(newestAt) ? Math.max(0, (nowMs - newestAt) / DAY_MS) : undefined
+    const missingTimeCount = missingTimeMap.get(`${platform}|${sourceLabel}`)
     return {
       platform,
       sourceLabel,
@@ -152,6 +175,11 @@ export function buildSourceQualityReport(
       failureRate: runFailureRateMap.get(platform) ?? 0,
       consecutiveFailures: health?.consecutiveFailures ?? 0,
       lastErrorKind: health?.lastErrorKind,
+      ...(newestAgeDays !== undefined ? {
+        newestItemAgeDays: Math.round(newestAgeDays * 10) / 10,
+        stale: newestAgeDays > STALE_AGE_DAYS,
+      } : {}),
+      ...(missingTimeCount !== undefined ? { missingTimeCount } : {}),
     }
   })
 

@@ -959,4 +959,9 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.frontPageDescription': 'リアルタイム注目を開いたとき、最大5件の一面概要を先に表示するか、直接精読するかを選択します。',
   'settings.frontPageOverview': '一面概要',
   'settings.frontPageArticle': '直接精読',
+  'settings.staleOver30Days': '30 日超更新停止',
+  'settings.missingPublishTime': '公開時刻なし',
+  'settings.notModified304': '304 未変更',
+  'settings.retestSingleSource': '単一ソース再検査',
+  'settings.staleDaysUnupdated': '{days} 日間未更新',
 }

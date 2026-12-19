@@ -209,7 +209,8 @@ export function SourcesSection({
 
       <SourcesAccordionGroup groupId="discovery" title={t('r23.sources.groupDiscovery')} description={t('r23.sources.groupDiscoveryDesc')}
         open={openGroups.discovery} onToggle={() => toggleGroup('discovery')}>
-        <div data-settings-anchor="sources-packs"><SourcePacksPanel settings={settings} adapterStatuses={adapterStatuses} onSwitchNetworkMode={onSwitchNetworkMode} onToast={onToast} /></div>
+        <div data-settings-anchor="sources-packs"><SourcePacksPanel settings={settings} adapterStatuses={adapterStatuses} onSwitchNetworkMode={onSwitchNetworkMode} onToast={onToast}
+          probing={probing} onProbe={canProbe ? (request) => void runProbe(request) : undefined} /></div>
         <div data-settings-anchor="sources-directory"><SourceDirectoryPanel settings={settings} onToast={onToast} /></div>
         <div data-settings-anchor="sources-discovery">
           <FeedDiscoveryPanel key={discoverSeedUrl || 'default'} settings={settings} initialUrl={discoverSeedUrl} onToast={onToast} />

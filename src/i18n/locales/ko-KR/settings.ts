@@ -959,4 +959,9 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.frontPageDescription': '실시간 인기를 열 때 최대 다섯 가지 소식의 첫 화면 개요를 먼저 볼지, 바로 정독할지 선택합니다.',
   'settings.frontPageOverview': '첫 화면 개요',
   'settings.frontPageArticle': '바로 정독',
+  'settings.staleOver30Days': '30일 초과 갱신 중단',
+  'settings.missingPublishTime': '게시 시간 누락',
+  'settings.notModified304': '304 변경 없음',
+  'settings.retestSingleSource': '단일 소스 재검사',
+  'settings.staleDaysUnupdated': '{days}일 동안 업데이트 없음',
 }

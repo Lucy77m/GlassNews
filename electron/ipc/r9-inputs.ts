@@ -1,11 +1,22 @@
 import type { Platform, TopicCategory } from '../../src/contracts/glassnews'
 import type { ReclusterRecentOptions, SourceHealthProbeRequest } from '../../src/contracts/r9'
+import { SOURCE_PACK_IDS, type SourcePackId } from '../../src/contracts/source-packs'
 import { listRegisteredAdapters } from '../backend/sources/registry'
 import { safeImageUrl } from '../backend/image-proxy'
 import { asRecord } from '../desktop-settings'
 
 const adapterIds = new Set<string>(listRegisteredAdapters().map((adapter) => adapter.id))
 const categories = new Set<string>(['hot', 'tech', 'finance', 'society', 'culture', 'sports', 'ai'])
+const packIds = new Set<string>(SOURCE_PACK_IDS)
+
+function sanitizeEnabledPacks(value: unknown): Partial<Record<SourcePackId, boolean>> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const out: Partial<Record<SourcePackId, boolean>> = {}
+  for (const [key, flag] of Object.entries(value as Record<string, unknown>)) {
+    if (packIds.has(key) && typeof flag === 'boolean') out[key as SourcePackId] = flag
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
 
 function safeUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 2048) return undefined
@@ -45,6 +56,10 @@ export function sanitizeSourceProbe(input: unknown): SourceHealthProbeRequest {
     globalRssFeeds: feedList(raw.globalRssFeeds),
     customRssUrls: Array.isArray(raw.customRssUrls)
       ? raw.customRssUrls.slice(0, 80).map(safeUrl).filter((url): url is string => Boolean(url))
+      : undefined,
+    enabledSourcePacks: sanitizeEnabledPacks(raw.enabledSourcePacks),
+    disabledPackSources: Array.isArray(raw.disabledPackSources)
+      ? raw.disabledPackSources.slice(0, 200).filter((id): id is string => typeof id === 'string' && id.length <= 128)
       : undefined,
   }
 }

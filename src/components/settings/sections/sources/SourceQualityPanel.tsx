@@ -91,7 +91,22 @@ export function SourceQualityPanel({
                 const isDown = downweighted.has(key) || downweighted.has(row.platform)
                 return (
                   <tr key={`${row.platform}:${row.sourceLabel}`} className="bg-[var(--sheet)]">
-                    <td className="px-2.5 py-1.5 font-medium text-[var(--ink)]">{row.sourceLabel}</td>
+                    <td className="px-2.5 py-1.5 font-medium text-[var(--ink)]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{row.sourceLabel}</span>
+                        {row.stale && row.newestItemAgeDays !== undefined && (
+                          <span className="gn-source-health-badge" data-level="slow"
+                            title={t('settings.staleDaysUnupdated', { days: row.newestItemAgeDays })}>
+                            {t('settings.staleOver30Days')}
+                          </span>
+                        )}
+                        {(row.missingTimeCount ?? 0) > 0 && (
+                          <span className="gn-source-health-badge">
+                            {t('settings.missingPublishTime')} {row.missingTimeCount}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{row.totalItems}</td>
                     <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{Math.round(row.reprintRatio * 100)}%</td>
                     <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{Math.round(row.primaryClueRatio * 100)}%</td>

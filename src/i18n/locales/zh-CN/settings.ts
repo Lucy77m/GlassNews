@@ -958,4 +958,9 @@ export const settings = {
   'settings.frontPageDescription': '选择进入实时热点时先看最多五件事的头版概览，或直接进入精读。',
   'settings.frontPageOverview': '头版概览',
   'settings.frontPageArticle': '直接精读',
+  'settings.staleOver30Days': '停更 >30 天',
+  'settings.missingPublishTime': '缺少发布时间',
+  'settings.notModified304': '304 未变更',
+  'settings.retestSingleSource': '单源复测',
+  'settings.staleDaysUnupdated': '{days} 天未更新',
 } as const

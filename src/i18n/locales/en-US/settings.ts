@@ -959,4 +959,9 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.frontPageDescription': 'Choose whether realtime hot topics opens with the five-story front page overview or goes straight to close reading.',
   'settings.frontPageOverview': 'Front page overview',
   'settings.frontPageArticle': 'Direct reading',
+  'settings.staleOver30Days': 'Stale >30 days',
+  'settings.missingPublishTime': 'Missing publish time',
+  'settings.notModified304': '304 not modified',
+  'settings.retestSingleSource': 'Retest source',
+  'settings.staleDaysUnupdated': 'No updates for {days} days',
 }

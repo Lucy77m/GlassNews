@@ -5,17 +5,22 @@ import { SOURCE_PACKS, isPackSourceDisabled, type SourcePackId } from '@/contrac
 import { updateSettings } from '@/settings/store'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
+import type { ProbeAction } from './source-health-probe'
 
 export function SourcePacksPanel({
   settings,
   adapterStatuses = [],
   onSwitchNetworkMode,
   onToast,
+  onProbe,
+  probing = false,
 }: {
   settings: SettingsV1
   adapterStatuses?: SourceAdapterStatus[]
   onSwitchNetworkMode?: (mode: NetworkMode) => void
   onToast?: (message: string) => void
+  onProbe?: (request: ProbeAction) => void
+  probing?: boolean
 }) {
   const { t } = useI18n()
   const sources = settings.sources
@@ -105,6 +110,13 @@ export function SourcePacksPanel({
                       <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">
                         {status?.lastError ? t('settings.abnormal') : status?.lastSyncedAt ? t('settings.items', { itemCount: status.itemCount }) : t('settings.toBeSynchronized')}
                       </span>
+                      {onProbe && sourceEnabled && (
+                        <EditorialButton variant="ghost" size="sm" disabled={probing}
+                          aria-label={`${t('settings.retestSingleSource')} ${adapter.label}`}
+                          onClick={() => onProbe({ scope: 'single', targetType: 'adapter', adapterId: adapter.id })}>
+                          {t('settings.retestSingleSource')}
+                        </EditorialButton>
+                      )}
                     </li>
                   )
                 })}
@@ -118,6 +130,13 @@ export function SourcePacksPanel({
                         <span className="truncate">{feed.label}</span>
                       </label>
                       <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">RSS</span>
+                      {onProbe && sourceEnabled && (
+                        <EditorialButton variant="ghost" size="sm" disabled={probing}
+                          aria-label={`${t('settings.retestSingleSource')} ${feed.label}`}
+                          onClick={() => onProbe({ scope: 'single', targetType: 'rss', feedUrl: feed.url })}>
+                          {t('settings.retestSingleSource')}
+                        </EditorialButton>
+                      )}
                     </li>
                   )
                 })}

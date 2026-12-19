@@ -214,6 +214,12 @@ export interface SourceQualityMetric {
   failureRate: number
   consecutiveFailures: number
   lastErrorKind?: string
+  /** R26：本地停更估算——最新条目距今天数。 */
+  newestItemAgeDays?: number
+  /** R26：本地停更估算——最新条目超过 30 天未更新。 */
+  stale?: boolean
+  /** R26：窗口内缺少可证明发布时间的条目数。 */
+  missingTimeCount?: number
 }
 
 export interface SuggestedPrimaryDomain {
