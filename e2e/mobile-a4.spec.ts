@@ -18,7 +18,7 @@ const mkUrl = (path: string) => `https:/` + `/${FIXTURE_HOST}${path}`
 const FIXTURE_FEED_URL = mkUrl('/feed.xml')
 const FIXTURE_ARTICLE_1_URL = mkUrl('/article-1')
 const FIXTURE_ARTICLE_2_URL = mkUrl('/article-2')
-const FIXTURE_AUDIO_URL = mkUrl('/audio/ep-1.mp3')
+const FIXTURE_AUDIO_URL = mkUrl('/audio/ep-1.wav')
 const FIXTURE_TITLE_1 = 'RISC-V Edge Inference Architecture Breakthrough'
 const FIXTURE_TITLE_2 = 'RISC-V Firmware Security Dispatch'
 
@@ -34,7 +34,7 @@ const FIXTURE_RSS_XML = `<?xml version="1.0" encoding="UTF-8"?>
       <guid>a4-article-1</guid>
       <pubDate>${new Date().toUTCString()}</pubDate>
       <description>Detailed coverage of RISC-V edge inference and open-source firmware.</description>
-      <enclosure url="${FIXTURE_AUDIO_URL}" type="audio/mpeg" length="12345" />
+      <enclosure url="${FIXTURE_AUDIO_URL}" type="audio/wav" length="480044" />
     </item>
     <item>
       <title>${FIXTURE_TITLE_2}</title>
@@ -67,6 +67,17 @@ const FIXTURE_ARTICLE_HTML = `<!doctype html>
 </html>`
 
 const EMPTY_RSS_XML = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Empty</title></channel></rss>`
+
+/** 30 seconds of silent signed 16-bit PCM; Chrome can actually play it offline. */
+function fixtureWav() {
+  const size = 8_000 * 30 * 2
+  const bytes = Buffer.alloc(44 + size)
+  bytes.write('RIFF', 0); bytes.writeUInt32LE(36 + size, 4); bytes.write('WAVEfmt ', 8)
+  bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22)
+  bytes.writeUInt32LE(8_000, 24); bytes.writeUInt32LE(16_000, 28)
+  bytes.writeUInt16LE(2, 32); bytes.writeUInt16LE(16, 34); bytes.write('data', 36); bytes.writeUInt32LE(size, 40)
+  return bytes
+}
 
 let fixtureServer: http.Server
 let fixtureBaseUrl = ''
@@ -282,7 +293,8 @@ async function runReaderMicroTools(page: Page): Promise<void> {
   await page.getByTestId('reader-toc-toggle').click()
   await expect(page.getByTestId('reader-toc-drawer')).toBeVisible()
   const tocItems = page.locator('[data-testid^="reader-toc-item-"]')
-  if ((await tocItems.count()) > 0) await tocItems.first().click()
+  await expect(tocItems.first()).toBeVisible()
+  await tocItems.first().click()
   await assertCleanLayout(page)
 
   await page.getByTestId('reader-font-toggle').click()
@@ -297,22 +309,21 @@ async function runReaderMicroTools(page: Page): Promise<void> {
   await expect(page.getByTestId('mobile-add-dossier-sheet')).toHaveCount(0)
 
   const podcastBtn = page.getByTestId('reader-podcast-btn')
-  if ((await podcastBtn.count()) > 0) {
-    await podcastBtn.click()
-    await expect(page.getByTestId('mobile-audio-mini-bar')).toBeVisible({ timeout: 10_000 })
-    await page.getByTestId('mobile-audio-queue-open').click()
-    await expect(page.getByTestId('mobile-audio-queue-sheet')).toBeVisible()
-    await expect(page.getByTestId('audio-queue-item').first()).toBeVisible()
-    await page.getByTestId('sleep-timer-15').click()
-    await expect(page.getByTestId('audio-sleep-remaining')).toBeVisible()
-    await page.getByTestId('sleep-timer-off').click()
-    await expect(page.getByTestId('audio-sleep-remaining')).toHaveCount(0)
-    await assertCleanLayout(page)
-    await page.getByTestId('audio-queue-close').click()
-    await expect(page.getByTestId('mobile-audio-queue-sheet')).toHaveCount(0)
-    await page.getByTestId('mobile-audio-mini-bar').locator('button').last().click()
-    await expect(page.getByTestId('mobile-audio-mini-bar')).toHaveCount(0)
-  }
+  await expect(podcastBtn).toBeVisible()
+  await podcastBtn.click()
+  await expect(page.getByTestId('mobile-audio-mini-bar')).toBeVisible({ timeout: 10_000 })
+  await page.getByTestId('mobile-audio-queue-open').click()
+  await expect(page.getByTestId('mobile-audio-queue-sheet')).toBeVisible()
+  await expect(page.getByTestId('audio-queue-item').first()).toBeVisible()
+  await page.getByTestId('sleep-timer-15').click()
+  await expect(page.getByTestId('audio-sleep-remaining')).toBeVisible()
+  await page.getByTestId('sleep-timer-off').click()
+  await expect(page.getByTestId('audio-sleep-remaining')).toHaveCount(0)
+  await assertCleanLayout(page)
+  await page.getByTestId('audio-queue-close').click()
+  await expect(page.getByTestId('mobile-audio-queue-sheet')).toHaveCount(0)
+  await page.getByTestId('mobile-audio-mini-bar').locator('button').last().click()
+  await expect(page.getByTestId('mobile-audio-mini-bar')).toHaveCount(0)
   await assertCleanLayout(page)
 }
 
@@ -400,12 +411,12 @@ test('Stage A4 E2E phone 390×844: onboarding matrix, smart channels, rules, rea
   test.setTimeout(180_000)
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-CN' })
   const page = await context.newPage()
+  await page.route(FIXTURE_AUDIO_URL, route => route.fulfill({ status: 200, contentType: 'audio/wav', body: fixtureWav() }))
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return
     const text = msg.text()
-    if (/Failed to load resource/i.test(text) || /net::ERR/i.test(text)) return
     consoleErrors.push(text)
   })
   page.on('pageerror', (err) => pageErrors.push(err.message))
@@ -446,12 +457,12 @@ test('Stage A4 E2E tablet 820×1180: independent pane scrolling, smart channels,
   test.setTimeout(180_000)
   const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, locale: 'zh-CN' })
   const page = await context.newPage()
+  await page.route(FIXTURE_AUDIO_URL, route => route.fulfill({ status: 200, contentType: 'audio/wav', body: fixtureWav() }))
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return
     const text = msg.text()
-    if (/Failed to load resource/i.test(text) || /net::ERR/i.test(text)) return
     consoleErrors.push(text)
   })
   page.on('pageerror', (err) => pageErrors.push(err.message))

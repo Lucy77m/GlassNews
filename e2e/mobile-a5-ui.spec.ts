@@ -29,6 +29,23 @@ async function start(page: Page) {
   return unexpected
 }
 
+async function openFixtureReader(page: Page) {
+  await page.getByTestId('mobile-tab-hot').click()
+  await page.locator('main').getByText('A5 synthetic long-form report', { exact: true }).first().click()
+  if (!(await page.getByTestId('mobile-reader').isVisible())) {
+    await page.getByTestId('topic-source-item').first().click()
+  }
+  await expect(page.getByTestId('reader-blocks')).toContainText('Paragraph 99.')
+}
+
+test('N08 a real article without any enclosure does not offer a podcast', async ({ page }) => {
+  const unexpected = await start(page)
+  await openFixtureReader(page)
+  await expect(page.getByTestId('reader-podcast-btn')).toHaveCount(0)
+  await expect(page.getByTestId('mobile-audio-mini-bar')).toHaveCount(0)
+  expect(unexpected).toEqual([])
+})
+
 test('N03 two front-page actions have at least a 44 by 44 pixel touch area', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const unexpected = await start(page)

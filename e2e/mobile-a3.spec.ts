@@ -61,13 +61,15 @@ test('Stage A3 E2E: front page / rumor desk / dossiers / copilot / briefing × p
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return
     const text = msg.text()
-    // Ignore benign offline/network resource failures (no fixture server is wired here);
-    // real JS errors are still caught via `pageerror`.
-    if (/Failed to load resource/i.test(text) || /net::ERR/i.test(text)) return
+    const source = msg.location().url
+    // Only this test's deliberate 503 is expected. Missing JS, fonts, images or other local assets must fail.
+    if (source && new URL(source).pathname === '/__gn_test_fetch' && /503/.test(text)) return
     consoleErrors.push(text)
   })
   page.on('pageerror', (err) => pageErrors.push(err.message))
 
+  await page.addInitScript(() => { window.__GN_MOBILE_TEST_FETCH_BASE__ = location.origin })
+  await page.route('**/__gn_test_fetch?**', route => route.fulfill({ status: 503, body: 'A3 intentional offline fixture' }))
   await page.goto('/', { waitUntil: 'domcontentloaded' })
     await dismissOnboardingIfShown(page)
   await expect(page.getByTestId('mobile-tab-hot')).toBeVisible()
