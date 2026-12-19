@@ -26,6 +26,11 @@ pwsh -NoProfile -File scripts/prepare-android-w5-debug-pair.ps1 -BuildCommit $co
 
 ## 3. 运行、证据和边界
 
+两个诊断计划均须显式选择，默认套餐不执行。
+
+- `-W5Shape phone -W5Plan bare-rotate` 核实应用和测试包均不存在，只在临时只读来宾打开系统设置，记录初始旋转模式、请求横屏、检查系统进程，最后尝试恢复自由旋转。检查系统日志中的实际方向变化及崩溃栈。仅有旋转锁定回读不代表横屏已渲染。
+- `-W5Shape phone -W5Plan dns-only -W5ReadyStartupRunId <同一对 APK 的启动回执 ID>` 仅用于明确授权的 DNS 归因。无 Activity、无 HTTP 请求。测试先确认 API 37、ranchu、调试包且无活动网络。独占操作者仅在收到匹配的 DNS-only READY、核实本轮私有 ADB 端口、AVD、测试进程和运行 ID 后，才可临时启用该模拟手机 Wi-Fi。未获准则保持离线。测试等待有效网络，固定两域名，各解析一次，返回分类，不保存具体地址。结束后运行器关闭 Wi-Fi、复核离线及 JUnit，关闭自有实例。仅对应用测试路径作保证，不推断系统没有其他流量。
+
 独立手机 `-W5Plan monkey` 先从真实设置页写入一条当轮合成关键词，复核同一来宾原生库、主界面及引导已消失，再等显示服务报告唯一的 MainActivity 前台焦点。种子 20261219，120 个事件，间隔参数 90 ms；排除系统键、切应用和硬件键盘翻盖。保留详细完成标记，注入失败、权限错误、读日志失败均不能算成功。压力窗口单独查系统进程、应用崩溃、ANR 和 StrictMode；准备阶段的系统异常另列。旋转仍须单独执行 `-W5Plan phone-rotate`。
 
 ```powershell
