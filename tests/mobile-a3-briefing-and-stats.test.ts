@@ -15,6 +15,7 @@ import {
   getMobileReadingStats,
   getMobileWeeklyReview,
 } from '@/mobile/engine/briefing-and-stats-service'
+import { recordMobileReportRevisions } from '@/mobile/engine/front-page-diff-service'
 
 const mkUrl = (host: string, path: string) => `https:/` + `/${host}${path}`
 
@@ -136,11 +137,18 @@ describe('Mobile Stage A3 W6 — R21 Zero-AI briefing, weekly review & reading s
     const repo = new InMemoryMobileRepository()
     await repo.init()
     await repo.saveSettings({ spotlightKeywords: ['AI'] })
-    await repo.upsertSources([makeSource('s1', mkUrl('news.example.com', '/1'), 'Signal', 'AI 芯片重磅发布', 'AI 相关内容')])
+    const first = new Date(2026, 5, 20, 9)
+    const revised = new Date(2026, 5, 20, 10)
+    const now = new Date(2026, 5, 20, 12)
+    const source = makeSource('s1', mkUrl('news.example.com', '/1'), 'Signal', 'AI 芯片重磅发布', 'AI 相关内容')
+    await repo.upsertSources([{ ...source, captured_at: first.toISOString() }])
     await repo.replaceTopicsAndLinks([makeTopic('t1', 'AI 芯片发布', 95)], [{ topic_id: 't1', source_id: 's1' }])
-    await repo.upsertTopicTracking({ topic_id: 't1', headline: 'AI 芯片发布', status: 'tracking', pinned: 1, updated_at: '2026-06-20T00:00:00.000Z' })
+    await repo.upsertTopicTracking({ topic_id: 't1', headline: 'AI 芯片发布', status: 'tracking', pinned: 1, updated_at: first.toISOString() })
+    await recordMobileReportRevisions(repo, first.toISOString())
+    await repo.upsertSources([{ ...source, excerpt: 'AI 芯片公布了新规格', captured_at: revised.toISOString() }])
+    await recordMobileReportRevisions(repo, revised.toISOString())
 
-    const briefing = await generateMobileDailyBriefing(repo, new Date('2026-06-20T12:00:00.000Z'))
+    const briefing = await generateMobileDailyBriefing(repo, now)
     expect(briefing.dateKey).toBe('2026-06-20')
     expect(briefing.topTopics.length).toBe(1)
     expect(briefing.keywordHits.length).toBeGreaterThanOrEqual(1)
@@ -152,10 +160,11 @@ describe('Mobile Stage A3 W6 — R21 Zero-AI briefing, weekly review & reading s
   it('generates and persists a Zero-AI weekly review readable back by week key', async () => {
     const repo = new InMemoryMobileRepository()
     await repo.init()
-    await repo.upsertSources([makeSource('s1', mkUrl('news.example.com', '/1'), 'Signal', 'AI 芯片', 'AI')])
+    const localMorning = new Date(2026, 5, 20, 9)
+    await repo.upsertSources([{ ...makeSource('s1', mkUrl('news.example.com', '/1'), 'Signal', 'AI 芯片', 'AI'), captured_at: localMorning.toISOString() }])
     await repo.replaceTopicsAndLinks([makeTopic('t1', 'AI 芯片发布', 95)], [{ topic_id: 't1', source_id: 's1' }])
 
-    const now = new Date('2026-06-20T12:00:00.000Z')
+    const now = new Date(2026, 5, 20, 12)
     const weekly = await generateMobileWeeklyReview(repo, '2026-W25', now)
     expect(weekly.weekKey).toBe('2026-W25')
     expect(weekly.payload.caveats.length).toBeGreaterThan(0)

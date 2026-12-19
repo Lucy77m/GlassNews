@@ -155,6 +155,15 @@ export const mobileA3 = {
   'mobile.a3.briefing.generate': '生成周报',
   'mobile.a3.briefing.window7': '近 7 天',
   'mobile.a3.briefing.window30': '近 30 天',
+  'mobile.a3.briefing.dailyEvidence': '今日有 {count} 个议题具备时段内的报道或本机观测证据。',
+  'mobile.a3.briefing.dailyEmpty': '本机没有符合今日时段的热点证据。旧报道仍可在热点页阅读。',
+  'mobile.a3.briefing.keywordEvidence': '其中命中 {count} 条关注关键词。',
+  'mobile.a3.briefing.watchEvidence': '本机确认有 {count} 个关注议题的报道内容发生变化。',
+  'mobile.a3.briefing.contentChange': '本机观测到报道内容有变化',
+  'mobile.a3.briefing.weeklyHeadline': '{week} 周报',
+  'mobile.a3.briefing.weeklyEvidence': '本机有 {count} 个议题具备本周时段内的报道或观测证据。',
+  'mobile.a3.briefing.weeklyEmpty': '本机没有符合该周时段的热点证据。',
+  'mobile.a3.briefing.observedCaveat': '缺少可核验的发布时间时，使用本机观测时间，不能视为发布时间。',
 
   // 设置：BYOK / WebDAV 自动同步 / 412 恢复 / 存储体检
   'mobile.a3.settings.byok': '可选自备模型',
@@ -164,6 +173,7 @@ export const mobileA3 = {
   'mobile.a3.settings.byokModel': '模型名',
   'mobile.a3.settings.byokApiKey': 'API Key（仅存硬件保险箱）',
   'mobile.a3.settings.byokKeySaved': '已安全保存',
+  'mobile.a3.settings.byokClearKeyBeforeTargetChange': '更改服务地址前，请先清除该服务已保存的 API Key。',
   'mobile.a3.settings.byokHint': '自备模型完全可选；不配置不影响任何免费能力',
   'mobile.a3.search.clearHistory': '清空搜索历史',
   'mobile.a3.settings.storageHealth': '存储体检',

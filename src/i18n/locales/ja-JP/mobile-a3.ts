@@ -155,6 +155,15 @@ export const mobileA3 = {
   'mobile.a3.briefing.generate': '週報を生成',
   'mobile.a3.briefing.window7': '過去 7 日間',
   'mobile.a3.briefing.window30': '過去 30 日間',
+  'mobile.a3.briefing.dailyEvidence': '今日の期間内に報道または端末上の観測が確認できた話題は {count} 件です。',
+  'mobile.a3.briefing.dailyEmpty': '今日の期間に該当するニュースの記録は端末にありません。過去の記事は注目欄で読めます。',
+  'mobile.a3.briefing.keywordEvidence': '登録キーワードに一致した記事は {count} 件です。',
+  'mobile.a3.briefing.watchEvidence': '追跡中の {count} 件の話題で報道内容の変化が確認されました。',
+  'mobile.a3.briefing.contentChange': 'この端末で報道内容の変化を確認',
+  'mobile.a3.briefing.weeklyHeadline': '週次レビュー · {week}',
+  'mobile.a3.briefing.weeklyEvidence': '選択した週に報道または端末上の観測があった話題は {count} 件です。',
+  'mobile.a3.briefing.weeklyEmpty': '選択した週に該当するニュースの記録は端末にありません。',
+  'mobile.a3.briefing.observedCaveat': '公開時刻を確認できない場合、端末の観測時刻を使います。これは公開時刻ではありません。',
 
   // 設定：BYOK / WebDAV 自動同期 / 412 復旧 / ストレージ健診
   'mobile.a3.settings.byok': 'オプションの自前モデル',
@@ -164,6 +173,7 @@ export const mobileA3 = {
   'mobile.a3.settings.byokModel': 'モデル名',
   'mobile.a3.settings.byokApiKey': 'API キー（ハードウェア保管庫のみ）',
   'mobile.a3.settings.byokKeySaved': '安全に保存しました',
+  'mobile.a3.settings.byokClearKeyBeforeTargetChange': '提供元のアドレスを変更する前に、保存済みの API キーを消去してください。',
   'mobile.a3.settings.byokHint': '自前モデルは完全にオプションです。設定しなくても無料機能はすべて利用できます',
   'mobile.a3.search.clearHistory': '検索履歴をクリア',
   'mobile.a3.settings.storageHealth': 'ストレージ健診',

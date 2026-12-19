@@ -4,12 +4,10 @@
  */
 import {
   buildDailyBuckets,
-  buildDeterministicLeadSummary,
   computeDomainBreakdown,
   computeStreakDays,
   formatLocalDateKey,
   formatWeekKey,
-  getWeekRange,
 } from '@/core'
 import type {
   DailyBriefing,
@@ -23,7 +21,17 @@ import type {
   WeeklyReviewPayload,
   WeeklyReviewTopicDigest,
 } from '@/contracts/r21'
+import { ensureMobileLocale, translateMobile } from '@/mobile/i18n/mobile-i18n-loader'
 import type { MobileRepository } from '@/mobile/storage'
+import type { MobileTranslateFn } from '@/mobile/views/time-format'
+import {
+  isInBriefingWindow,
+  localBriefingDay,
+  localBriefingWeek,
+  provenBriefingUpdates,
+  sourceBriefingTimes,
+  type BriefingWindow,
+} from './briefing-evidence'
 
 function safeNorm(raw: string): string {
   try {
@@ -47,7 +55,9 @@ export async function getMobileReadingStats(
     repo.listTopicSources(),
   ])
   const countsByDay = new Map<string, number>()
-  for (const item of readItems) {
+  const asOf = now.getTime()
+  const eligibleReads = readItems.filter((item) => Date.parse(item.read_at) <= asOf)
+  for (const item of eligibleReads) {
     const ts = Date.parse(item.read_at)
     if (!Number.isFinite(ts)) continue
     const key = formatLocalDateKey(new Date(ts))
@@ -70,7 +80,7 @@ export async function getMobileReadingStats(
 
   const readCountByUrl = new Map<string, number>()
   const categoryCounts = new Map<string, number>()
-  for (const item of readItems) {
+  for (const item of eligibleReads) {
     const norm = safeNorm(item.item_key)
     readCountByUrl.set(norm, (readCountByUrl.get(norm) ?? 0) + 1)
     const source = sourceByNormUrl.get(norm)
@@ -109,7 +119,7 @@ export async function getMobileReadingStats(
   return {
     generatedAt: now.toISOString(),
     windowDays,
-    totalRead: readItems.length,
+    totalRead: eligibleReads.length,
     readToday: countsByDay.get(formatLocalDateKey(now)) ?? 0,
     readLast7d: sumWithin(7),
     readLast30d: sumWithin(30),
@@ -146,33 +156,54 @@ function buildTopicEntry(
   }
 }
 
-/** Zero-AI daily briefing (today's top topics + keyword hits + watched topic updates). */
+async function readPeriodEvidence(repo: MobileRepository, window: BriefingWindow) {
+  const [topics, links, sources, trackings, settings, revisions] = await Promise.all([
+    repo.listTopics(),
+    repo.listTopicSources(),
+    repo.listSources(),
+    repo.listTopicTrackings(),
+    repo.getSettings(),
+    repo.listReportRevisions(),
+  ])
+  await ensureMobileLocale(settings.locale)
+  const t: MobileTranslateFn = (key, vars) => translateMobile(settings.locale, key, vars)
+  const basisTime = sourceBriefingTimes(revisions)
+  const periodSources = sources.filter((source) => isInBriefingWindow(basisTime(source), window))
+  const eligibleSources = new Set(periodSources.map((source) => source.id))
+  const periodLinks = links.filter((link) => eligibleSources.has(link.source_id))
+  const eligibleTopics = new Set(periodLinks.map((link) => link.topic_id))
+  const topicsById = new Map(topics.map((item) => [item.id, item]))
+  return {
+    t,
+    periodSources,
+    periodLinks,
+    rankedTopics: topics.filter((item) => eligibleTopics.has(item.id)).sort((a, b) => b.heat_index - a.heat_index),
+    topicsById,
+    basisTime,
+    changes: provenBriefingUpdates(revisions, window),
+    trackings,
+    spotlightKeywords: settings.spotlightKeywords,
+  }
+}
+
+/** Zero-AI daily briefing: today's evidenced reports and actually changed tracked topics. */
 export async function generateMobileDailyBriefing(
   repo: MobileRepository,
   now: Date = new Date(),
 ): Promise<DailyBriefing> {
   const nowIso = now.toISOString()
   const dateKey = formatLocalDateKey(now)
-  const [topics, links, sources, trackings, settings] = await Promise.all([
-    repo.listTopics(),
-    repo.listTopicSources(),
-    repo.listSources(),
-    repo.listTopicTrackings(),
-    repo.getSettings(),
-  ])
-  const sourceLite = sources.map((s) => ({ id: s.id, url: s.url, source_label: s.source_label }))
-  const topTopics = topics
-    .slice()
-    .sort((a, b) => b.heat_index - a.heat_index)
+  const { t, periodSources, periodLinks, rankedTopics, topicsById, basisTime, changes, trackings, spotlightKeywords } =
+    await readPeriodEvidence(repo, localBriefingDay(now))
+  const headlines = rankedTopics
     .slice(0, 5)
-    .map((t) => buildTopicEntry(t.id, t.headline, t.category, t.heat_index, links, sourceLite))
+    .map((item) => buildTopicEntry(item.id, item.headline, item.category, item.heat_index, periodLinks, periodSources))
 
-  const keywords = settings.spotlightKeywords
   const keywordHits: DailyBriefingKeywordEntry[] = []
-  if (keywords.length > 0) {
-    for (const source of sources) {
+  if (spotlightKeywords.length > 0) {
+    for (const source of periodSources) {
       const hay = `${source.title} ${source.excerpt}`.toLowerCase()
-      const hit = keywords.find((k) => k && hay.includes(k.toLowerCase()))
+      const hit = spotlightKeywords.find((k) => k && hay.includes(k.toLowerCase()))
       if (!hit) continue
       keywordHits.push({
         keyword: hit,
@@ -180,38 +211,38 @@ export async function generateMobileDailyBriefing(
         url: source.url,
         platform: source.platform,
         ...(source.source_label ? { sourceLabel: source.source_label } : {}),
-        publishedAt: source.published_at ?? source.captured_at,
+        publishedAt: basisTime(source),
       })
       if (keywordHits.length >= 8) break
     }
   }
 
-  const topicById = new Map(topics.map((t) => [t.id, t]))
-  const watchedUpdates: DailyBriefingWatchedEntry[] = trackings.slice(0, 6).map((t) => ({
-    topicId: t.topic_id,
-    headline: t.headline || topicById.get(t.topic_id)?.headline || t.topic_id,
-    changeSummary: '关注议题有新的本地观测更新',
-    updatedAt: t.updated_at,
-  }))
-
-  const leadSummary = buildDeterministicLeadSummary({
-    dateKey,
-    topTopics,
-    keywordHits,
-    watchedUpdates,
-    githubReleases: [],
-  })
+  const watchedUpdates: DailyBriefingWatchedEntry[] = trackings
+    .filter((item) => item.status === 'tracking' && changes.has(item.topic_id))
+    .slice(0, 6)
+    .map((item) => ({
+      topicId: item.topic_id,
+      headline: item.headline || topicsById.get(item.topic_id)?.headline || item.topic_id,
+      changeSummary: t('mobile.a3.briefing.contentChange'),
+      updatedAt: changes.get(item.topic_id)!,
+    }))
+  const leadSummary = [
+    headlines.length > 0 ? t('mobile.a3.briefing.dailyEvidence', { count: headlines.length })
+      : t('mobile.a3.briefing.dailyEmpty'),
+    keywordHits.length > 0 ? t('mobile.a3.briefing.keywordEvidence', { count: keywordHits.length }) : '',
+    watchedUpdates.length > 0 ? t('mobile.a3.briefing.watchEvidence', { count: watchedUpdates.length }) : '',
+  ].filter(Boolean).join(' ')
 
   return {
     id: `briefing-${dateKey}`,
     dateKey,
     generatedAt: nowIso,
     leadSummary,
-    topTopics,
+    topTopics: headlines,
     keywordHits,
     watchedUpdates,
     githubReleases: [],
-    totalItems: sources.length,
+    totalItems: periodSources.length,
   }
 }
 
@@ -221,57 +252,57 @@ export async function generateMobileWeeklyReview(
   weekKey?: string,
   now: Date = new Date(),
 ): Promise<WeeklyReview> {
-  const range = getWeekRange(weekKey, now)
-  const [topics, links, sources, dossiers, adapterStates, reading, briefing] = await Promise.all([
-    repo.listTopics(),
-    repo.listTopicSources(),
-    repo.listSources(),
+  const window = localBriefingWeek(weekKey, now)
+  const cutoff = new Date(Math.min(window.end - 1, window.asOf))
+  const [{ t, periodLinks, rankedTopics, topicsById, changes }, dossiers, allAdapterStates, reading] = await Promise.all([
+    readPeriodEvidence(repo, window),
     repo.listTopicDossiers(),
     repo.listAdapterStates(),
-    getMobileReadingStats(repo, 7, now),
-    generateMobileDailyBriefing(repo, now),
+    getMobileReadingStats(repo, 7, cutoff),
   ])
-  const sourceLite = sources.map((s) => ({ id: s.id, url: s.url, source_label: s.source_label }))
-  const topTopicDigests: WeeklyReviewTopicDigest[] = topics
-    .slice()
-    .sort((a, b) => b.heat_index - a.heat_index)
+  const periodCounts = new Map<string, number>()
+  for (const link of periodLinks) periodCounts.set(link.topic_id, (periodCounts.get(link.topic_id) ?? 0) + 1)
+  const topTopicDigests: WeeklyReviewTopicDigest[] = rankedTopics
     .slice(0, 8)
-    .map((t) => {
-      const sourceCount = links.filter((l) => l.topic_id === t.id).length
-      return {
-        topicId: t.id,
-        headline: t.headline,
-        category: t.category,
-        sourceCount,
-        heatIndex: t.heat_index,
-      }
-    })
-
-  const changes: Array<{ label: string; detail: string }> = []
-  for (const t of topics.slice(0, 4)) {
-    changes.push({ label: t.headline.slice(0, 60), detail: `热度 ${Math.round(t.heat_index)}，本地观测更新于 ${t.updated_at.slice(0, 10)}` })
-  }
-
+    .map((item) => ({
+      topicId: item.id,
+      headline: item.headline,
+      category: item.category,
+      sourceCount: periodCounts.get(item.id) ?? 0,
+      heatIndex: item.heat_index,
+    }))
+  const observedChanges = [...changes].filter(([id]) => topicsById.has(id))
+    .sort(([, a], [, b]) => Date.parse(b) - Date.parse(a))
+    .slice(0, 4)
+    .map(([id]) => ({ label: topicsById.get(id)!.headline.slice(0, 60), detail: t('mobile.a3.briefing.contentChange') }))
+  const adapterStates = allAdapterStates.filter((state) => isInBriefingWindow(state.last_synced_at, window))
   const healthy = adapterStates.filter((s) => !s.last_error).length
   const failing = adapterStates.filter((s) => Boolean(s.last_error)).length
 
   const payload: WeeklyReviewPayload = {
-    headline: `${range.weekKey} 本周情报回顾`,
-    overview: briefing.leadSummary,
+    headline: t('mobile.a3.briefing.weeklyHeadline', { week: window.weekKey }),
+    overview: topTopicDigests.length > 0
+      ? t('mobile.a3.briefing.weeklyEvidence', { count: topTopicDigests.length })
+      : t('mobile.a3.briefing.weeklyEmpty'),
     topTopics: topTopicDigests,
-    changes,
+    changes: observedChanges,
     reading,
-    dossiers: { total: dossiers.length, updated: dossiers.filter((d) => d.updated_at >= range.rangeStart).length },
+    dossiers: {
+      total: dossiers.filter((item) => Date.parse(item.created_at) <= cutoff.getTime()).length,
+      updated: dossiers.filter((item) => isInBriefingWindow(item.updated_at, window)).length,
+    },
     sourceHealth: { total: adapterStates.length, healthy, failing },
-    caveats: ['周报全部由本地确定性规则生成，未调用任何 AI 模型。', '来源未提供可核验发布时间时仅展示本机观测时间。'],
+    caveats: [t('mobile.a3.briefing.zeroAi'), t('mobile.a3.briefing.observedCaveat')],
   }
 
-  const id = `weekly-${range.weekKey}`
+  const rangeStart = new Date(window.start).toISOString()
+  const rangeEnd = new Date(window.end - 1).toISOString()
+  const id = `weekly-${window.weekKey}`
   await repo.upsertWeeklyReview({
     id,
-    week_key: range.weekKey,
-    range_start: range.rangeStart,
-    range_end: range.rangeEnd,
+    week_key: window.weekKey,
+    range_start: rangeStart,
+    range_end: rangeEnd,
     generated_at: now.toISOString(),
     topic_ids_json: JSON.stringify(topTopicDigests.map((t) => t.topicId)),
     payload_json: JSON.stringify(payload),
@@ -279,9 +310,9 @@ export async function generateMobileWeeklyReview(
 
   return {
     id,
-    weekKey: range.weekKey,
-    rangeStart: range.rangeStart,
-    rangeEnd: range.rangeEnd,
+    weekKey: window.weekKey,
+    rangeStart,
+    rangeEnd,
     generatedAt: now.toISOString(),
     topicIds: topTopicDigests.map((t) => t.topicId),
     payload,

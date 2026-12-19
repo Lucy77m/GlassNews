@@ -155,6 +155,15 @@ export const mobileA3 = {
   'mobile.a3.briefing.generate': '주간 리뷰 생성',
   'mobile.a3.briefing.window7': '최근 7일',
   'mobile.a3.briefing.window30': '최근 30일',
+  'mobile.a3.briefing.dailyEvidence': '오늘 보도되었거나 기기에서 관측된 주제가 {count}개 있습니다.',
+  'mobile.a3.briefing.dailyEmpty': '오늘에 해당하는 뉴스 근거가 기기에 없습니다. 이전 기사는 인기 뉴스에서 볼 수 있습니다.',
+  'mobile.a3.briefing.keywordEvidence': '관심 키워드에 해당하는 기사가 {count}개 있습니다.',
+  'mobile.a3.briefing.watchEvidence': '추적 중인 주제 {count}개의 보도 내용이 변경된 것으로 확인됐습니다.',
+  'mobile.a3.briefing.contentChange': '기기에서 보도 내용 변경을 확인함',
+  'mobile.a3.briefing.weeklyHeadline': '주간 리뷰 · {week}',
+  'mobile.a3.briefing.weeklyEvidence': '선택한 주에 보도되었거나 기기에서 관측된 주제가 {count}개 있습니다.',
+  'mobile.a3.briefing.weeklyEmpty': '선택한 주에 해당하는 뉴스 근거가 기기에 없습니다.',
+  'mobile.a3.briefing.observedCaveat': '게시 시각을 확인할 수 없다면 기기에서 관측한 시각을 사용합니다. 게시 시각은 아닙니다.',
 
   // 설정: BYOK / WebDAV 자동 동기화 / 412 복구 / 저장 공간 점검
   'mobile.a3.settings.byok': '선택적 자체 모델',
@@ -164,6 +173,7 @@ export const mobileA3 = {
   'mobile.a3.settings.byokModel': '모델명',
   'mobile.a3.settings.byokApiKey': 'API 키 (하드웨어 금고 전용)',
   'mobile.a3.settings.byokKeySaved': '안전하게 저장했습니다',
+  'mobile.a3.settings.byokClearKeyBeforeTargetChange': '제공자 주소를 바꾸려면 저장된 API 키를 먼저 지우세요.',
   'mobile.a3.settings.byokHint': '자체 모델은 완전히 선택 사항입니다. 설정하지 않아도 모든 무료 기능을 이용할 수 있습니다',
   'mobile.a3.search.clearHistory': '검색 기록 지우기',
   'mobile.a3.settings.storageHealth': '저장 공간 점검',

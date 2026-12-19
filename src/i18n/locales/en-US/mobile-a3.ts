@@ -155,6 +155,15 @@ export const mobileA3 = {
   'mobile.a3.briefing.generate': 'Generate review',
   'mobile.a3.briefing.window7': 'Last 7 days',
   'mobile.a3.briefing.window30': 'Last 30 days',
+  'mobile.a3.briefing.dailyEvidence': '{count} topics have reporting or local observations within today’s window.',
+  'mobile.a3.briefing.dailyEmpty': 'No local news evidence matches today’s window. Earlier stories remain in the hot feed.',
+  'mobile.a3.briefing.keywordEvidence': '{count} items matched watched keywords.',
+  'mobile.a3.briefing.watchEvidence': 'Local records confirm reporting changes for {count} tracked topics.',
+  'mobile.a3.briefing.contentChange': 'A change in reporting was observed locally',
+  'mobile.a3.briefing.weeklyHeadline': 'Weekly review · {week}',
+  'mobile.a3.briefing.weeklyEvidence': '{count} topics have reports or local observations in the selected week.',
+  'mobile.a3.briefing.weeklyEmpty': 'No local news evidence matches the selected week.',
+  'mobile.a3.briefing.observedCaveat': 'When publication time is unverifiable, local observation time is not a publication time.',
 
   // Settings: BYOK / WebDAV auto-sync / 412 recovery / storage health
   'mobile.a3.settings.byok': 'Optional own-key model',
@@ -164,6 +173,7 @@ export const mobileA3 = {
   'mobile.a3.settings.byokModel': 'Model name',
   'mobile.a3.settings.byokApiKey': 'API key (hardware vault only)',
   'mobile.a3.settings.byokKeySaved': 'Saved securely',
+  'mobile.a3.settings.byokClearKeyBeforeTargetChange': 'Clear the saved API key before changing this provider address.',
   'mobile.a3.settings.byokHint': 'The own-key model is fully optional — every free capability works without it',
   'mobile.a3.search.clearHistory': 'Clear search history',
   'mobile.a3.settings.storageHealth': 'Storage health',
