@@ -1,4 +1,25 @@
-# GlassNews 当前开发状态（桌面 R1–R26 / 移动 A1–A5 · 严格零发布）
+# GlassNews 当前开发状态（桌面 R1–R27 / 移动 A1–A5 · 严格零发布）
+
+## Stage R27 当前进度（彻底审阅修复 · 严格零发布）
+
+- **阶段状态**：**W0 已完成（2026-12-20，本地提交）**，W1–W6 未开始。基线提交 `1fc25bf`（R26 收口，本地 `main`）。版本保持 `0.1.1` 开发态；SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts、既有 IPC 通道名与 Android 7 权限不变；严格零 `git push` / `git tag` / GitHub Release；不生成 `release/r27/`；`docs/assets/social-preview.miora` 保持未跟踪原样。
+- **现行入口**：[简报](../docs/design/r27/brief.md) · [交接](../docs/design/r27/spec-handoff.md) · [实施计划](../docs/design/r27/implementation-plan.md) · [验收账本](../docs/design/r27/acceptance.md)
+- **W0 交付与实测**：
+  - 四份文档 `docs/design/r27/{brief,spec-handoff,implementation-plan,acceptance}.md`；同步 `AGENTS.md` 目录索引与 R27 开发态补充、`plans/SPEC.md` Stage R27 验收样板、`plans/CURRENT.md` 本节。
+  - 基线快照 `artifacts/r27/w0-baseline.json`（本地忽略目录）：`pnpm typecheck` 退出 0；`pnpm test --maxWorkers=2` 229 文件通过 / 4 跳过，**1485 用例通过 / 22 跳过**，退出 0；React Doctor 本地 **40** 条警告（2 Performance + 38 Maintainability，0 errors / 0 security / 0 accessibility，官方分 `NOT_RUN`）；官方源 `pnpm audit --prod` 0 漏洞、全量 **25** 条（21 high / 4 moderate，全部为 `tar` / `minimatch` / `glob` 构建链）；桌面渲染入口 **1,237,279 B** ≤ 1.8 MB、移动首屏 **502,699 B** ≤ 819,200 B；核心行数 26 项全在限内（`electron/main.ts` 309/350）；`release/r16..r25` 顶层 64 文件 SHA-256 全部 OK（与 R26 清单逐名一致）；冻结语料哈希未变；红线守恒、Markdown 链接（167 份 / 602 条 / 0 死链）、四语（469 文件 0 漏译）、技能同步（51/9/7）均 PASS。
+  - 5 轨补审：预置 18 条（S-01…RD-01）逐条复核为实锤（0 P0 / 5 P1 / 8 P2 / 5 P3）；新发现 51 条（0 P0 / 6 P1 / 24 P2 / 21 P3），另有 2 项核验结论（Android OkHttp 已有解析后 IP 校验 D-13；`@ui-sdk/*` 为 Apache-2.0 E-06）。**未发现新的 P0，未触发硬停止**。台账每条含位置（`文件:行号`）、证据、原因、影响、优先级与拟修复波次。
+  - 新 P1：A-01 导出 PDF 任意路径写文件（W1）、B-03 MCP 写连接未开 FK 级联（W2）、C-03 全量同步无互斥、C-04 定时晨报/周报去重竞态（W2）、E-02 Android CI 仍校验 6 权限且缺 a5、E-03 Android CI 未固定 pnpm 版本且 Node 22（W4）。新 P2 24 条已按域并入 W1/W2/W3/W4；P3 21 条只入账。
+  - W0 未实测项（`NOT_RUN`）：`probe:sources` / `probe:comments`（W1/W6 复跑）、默认并发 `pnpm test` 连续 3 次（W4 后）、实窗 `verify:r7`/`r9`/`r10`/`r25:shell`、E2E/视觉矩阵、`mobile:sync` 与 Android 构建/JVM、`check-licenses.mjs`、CI 触发（仅配置不推送）。原始日志在 `artifacts/r27/logs/w0/`。
+
+| 波次 | 交付 | 状态 |
+| --- | --- | --- |
+| W0 | 5 轨补审立账 + 基线快照 + 文档/索引 | 已完成（本地提交） |
+| W1 | 安全 P1：会话权限/下载（S-01）、解析后 SSRF 与出站加固（S-02、A-01…A-05）、更新链加固（U-01） | 未开始 |
+| W2 | 数据层/MCP/设置/并发（M-01、B-03、C-03/C-04 等 P1/P2 与 B-04…06、C-02 等） | 未开始 |
+| W3 | 前端/移动/Android 台账条目（D-04 至 D-16）+ React Doctor 压降 | 未开始 |
+| W4 | 测试/CI/依赖（Q-01、P-01、E-02…E-05、N-01、CI-02、T-01） | 未开始 |
+| W5 | P2 清零（S-03/S-04、B-02）与 P3 登记 | 未开始 |
+| W6 | 全量双端门禁、串行实窗与收口 | 未开始 |
 
 ## Stage R26 当前进度（架构瘦身 · 信源体检 · 聚类精度调优）
 

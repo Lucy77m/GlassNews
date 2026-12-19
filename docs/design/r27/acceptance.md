@@ -1,0 +1,202 @@
+# Stage R27 验收账本
+
+**当前状态：W0 已完成（2026-12-20），W1–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
+
+## W0 基线（`1fc25bf`，2026-12-20，修复前）
+
+| W0 项目 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 提交与工作树 | `git rev-parse HEAD`、`git status --porcelain` | HEAD `1fc25bf`；`main`；除受保护未跟踪 `docs/assets/social-preview.miora`（SHA-256 `811206b6…55fd`）外干净 |
+| 版本与运行时 | `package.json`、`node -v`、`pnpm -v` | 版本 `0.1.1` 开发态；Electron `45.8.2`；Node `v24.14.1`；pnpm `11.2.2` |
+| 契约 | MCP / SQLite / Backup / Android | MCP 51 Tools / 9 Resources / 7 Prompts；SQLite schema v23；Backup v4；Android 精确 7 权限 |
+| 类型 | `pnpm typecheck` | PASS，退出 0；日志 `artifacts/r27/logs/w0/typecheck.log` |
+| 全量单测（受控并发） | `pnpm test --maxWorkers=2` | PASS，退出 0：229 文件通过 / 4 跳过（233）；1485 用例通过 / 22 跳过（1507）；77.97 s；日志 `artifacts/r27/logs/w0/test-workers2.log` |
+| React Doctor 本地 | `npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain --no-score` | 扫描 997 文件：**40** 条警告（Performance 2 + Maintainability 38），**0 errors / 0 security / 0 accessibility**，官方分 `NOT_RUN`；日志 `artifacts/r27/logs/w0/react-doctor.log` |
+| 依赖审计（官方源） | `pnpm audit --prod --registry https://registry.npmjs.org`；`pnpm audit --registry https://registry.npmjs.org`（JSON 落盘 `audit-all.json`） | 生产 **0** 漏洞；全量 **25** 条（21 high / 4 moderate），全部为 `tar` / `minimatch` / `glob` 且位于 `electron-builder` 构建链；默认镜像 `registry.npmmirror.com` 无 audit 端点 |
+| 构建与包体积 | `pnpm build`、`pnpm build:mobile` | 均退出 0；桌面渲染入口 `out/renderer/assets/index-Dz1X9id6.js` **1,237,279 B** ≤ 1.8 MB；移动首屏 `dist-mobile/assets/index-C7qDttSG.js` **502,699 B** ≤ 819,200 B（8 个 woff2 / 0 woff） |
+| 核心行数 | `node scripts/check-core-line-limits.mjs` | PASS：26 项全在限内；`electron/main.ts` 309/350；`storage-maintenance.ts` 348/350；`QuickCaptureModal.tsx` 333/340；日志 `artifacts/r27/logs/w0/core-line-limits.log` |
+| 红线守恒 | `node scripts/check-redline-coverage.mjs` | PASS（10 阶段 / 58 原始条目 / 60 句；基线 `51229c8`） |
+| Markdown 链接 | `node scripts/check-markdown-links.mjs` | PASS（167 份 / 602 条相对链接 / 0 死链，W0 文档落盘后复跑见下） |
+| 技能同步 | `pnpm verify:skill-sync` | PASS（51 tools / 9 resources / 7 prompts） |
+| 四语 | `pnpm verify:i18n` | PASS（469 活跃桌面文件 0 硬编码中文） |
+| 历史包哈希 | `sha256sum -c artifacts/r26/release-r16-r25-before.sha256`；另存 `artifacts/r27/release-r16-r25-before.sha256` | 退出 0：`release/r16..r25` 顶层 **64** 文件全部 OK；清单 SHA-256 `0a4cd371…ec5fd9`；与 R26 清单文件逐名一致 |
+| 冻结语料哈希 | `sha256sum`（`artifacts/r27/logs/w0/frozen-hashes.log`） | R17 600 对 `8c67c6b7…ba27`；R24 `a5a1f47a…a344`；R25 `e252653e…149f`；`docs/design/r25/xlingual-audit-lock.json` `3ea74913…57cb`；`tests/fixtures/sources-probe.json` `881a4c26…5db42`；`social-preview.miora` `811206b6…55fd` |
+| 基线快照 | `node artifacts/r27/make-baseline.mjs` | 已生成 `artifacts/r27/w0-baseline.json`（schema `r27-w0-baseline-v1`，含上述全部门禁、行数、64 历史包哈希、冻结哈希与 `liquid-glass` 全文件哈希） |
+
+**W0 未在本地重跑、留待后续波次或 W6 的项目**（W0 只立账，不谎称已测）：`probe:sources --json` / `probe:comments`（联网实探，W1/W6 复跑）、默认并发 `pnpm test` 连续 3 次（W4 后跑）、`verify:r7`/`r9`/`r10`/`r25:shell` 实窗、`test:e2e` / `test:e2e:mobile` / 视觉矩阵、`mobile:sync`（`npx cap sync android`）与 Android Debug/JVM、`check-licenses.mjs`、CI 触发（仅配置，未推送）。以上均为 `NOT_RUN`，不写入通过项。
+
+## W0 补审结果概览
+
+| 来源 | P0 | P1 | P2 | P3 | 合计 |
+| --- | --- | --- | --- | --- | --- |
+| 预置条目（复核） | 0 | 5 | 8 | 5 | 18 |
+| 新发现（轨 A–E） | 0 | 6 | 24 | 21 | 51 |
+| 合计 | **0** | **11** | **32** | **26** | **69** |
+
+- **硬停止检查**：未发现新的 P0，不触发硬停止；继续按 W0 范围收口。
+- 已核实项与「待核实」项在台账中逐条标注；未核实不算结论。冻结语料未读取逐对错例、未调参；未读取任何 `.env`/凭据/令牌。
+- 预置条目优先级沿用审阅报告（W0 复核未改变其定级）；新发现优先级由 W0 复核给出。
+
+## 一、预置条目复核（18 条，均已核实为实锤）
+
+| ID | 位置（文件:行号） | 证据 | 原因 / 影响 | 优先级 | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| S-01 | `electron/` 全域 | `setPermissionRequestHandler` / `setPermissionCheckHandler` / `setDevicePermissionHandler` / `will-download` grep 命中 **0**；主窗/采集窗/阅读器均 `sandbox:true`+`contextIsolation:true`+`nodeIntegration:false`（`main-window-lifecycle.ts:40-42`、`capture-window.ts:44-46`、`reader-webview.ts:16-19`） | 无权限/下载处理器，Electron 默认放行远程页面的相机/麦克风/定位/通知/剪贴板/设备权限与下载 | P1 | W1 |
+| S-02 | `src/core/url-safety.ts:89-109`、`src/core/http-fetch.ts:176-179` | `electron/` 与 `src/core/` 中 `dns.lookup`/`dnsPromises`/`node:dns` 命中 **0**；所有出站仅做主机名字面校验（`watch-net-pure.ts:31-60`、`image-proxy.ts:9-13`、`webhook-url.ts:33-82`、`tts-service.ts:64-88`、`feed-sync-protocols-pure.ts:86`、`webdav-client-pure.ts:86` 等） | 恶意域名（nip.io 类）解析到 `127.0.0.1`/`169.254.169.254` 可绕过字面校验 | P1 | W1 |
+| U-01 | `electron-builder.yml:43`、`electron/updater-service.ts:222-223`、`electron/release-config.ts:44-55,68-74` | `verifyUpdateCodeSignature: false` 且无 `publisherName`；`autoDownload=false`，但 `autoInstallOnAppQuit = !linux`（Windows 为 true）；`allowDowngrade` 全仓未设置 | 未签名安装包不做发布者校验，仅剩 HTTPS + `latest.yml` sha512；退出即静默安装扩大触发面。本阶段不引入签名，记 `WARN_NOT_MET`（风险接受） | P1 | W1 |
+| M-01 | `electron/mcp/core-service.ts:120-142` | `new DatabaseSync(dbPath)`（125）默认读写打开；每次 `PRAGMA journal_mode = WAL`（128）；`catch { return fallback }`（133-135） | 库忙/版本更新/表缺失时 Agent 拿到空列表而非错误；只读工具可能抢 WAL 写锁 | P1 | W2 |
+| Q-01 | `.github/workflows/ci.yml:17-214`、`vitest.config.ts:10-14` | CI 直接跑默认并发 `pnpm test`；遗漏 `verify:r17`–`r22`、移动 A1–A5、E2E、红线/链接、audit、R26 基准 | 计时断言在并发下偶发超标致随机红；门禁缺口 | P1 | W4 |
+| S-03 | `electron/mcp/loopback-server.ts:26-29,93-97,100-132,116-123` | 仅拒 `Origin`，无 `Host` 白名单（100-114）；鉴权失败无限速（125-132）；500 回显内部 `error.message`（94-96）；`/api/v1/health` 免鉴权返回 version/port（116-123）。正向：仅绑 `127.0.0.1`、常量时间 Token、1 MB 体上限 | DNS rebinding/本机恶意页可触达 health 与暴力猜 token；500 泄露路径/依赖细节 | P2 | W5 |
+| S-04 | `electron/ipc/**`；`electron/ipc/desktop-ipc.ts:122`、`settings-ipc.ts:90`、`domains/stability-ipc.ts:42,47,60,77` | `ipcMain.handle` 264 + `ipcMain.on` 2 = **266** 处；仅 3 个文件/6 处校验 `senderFrame`（另含 `flush-window.ts:21` `on`） | 约 260 个特权 handler 无统一 sender/frame 校验；与 A-01 叠加可成任意写链 | P2 | W5 |
+| E-01 | `electron/reader-webview.ts:382-405` | `lastAppliedProxy = normalized`（388）早于 `setProxy`（394/400）；`sessionMod` 分支（390）与 `catch {}`（403-405）不回滚；后续同值在 387 提前 return | 代理应用失败后永不重试，静默失效 | P2 | W2 |
+| D-02 | `electron/backend/database.ts:367,375-383,46-360` | 每次启动无条件 `UPDATE topics SET has_debate=EXISTS(...)`（367）与 `UPDATE topics SET has_swarm = CASE ...`（375-383）全表写；一次迁移分 17 次读取 `schema_meta.version` | 启动成本随 topics 增长并放大 WAL | P2 | W2 |
+| D-03 | `electron/backend/database.ts:422` | 仅 `PRAGMA busy_timeout=5000; journal_mode=WAL; foreign_keys=ON`；全仓无 `synchronous`/`wal_autocheckpoint`/`journal_size_limit` | WAL 默认 FULL 同步增加写 IO；WAL 无上限增长（`storage-stats.ts:90`） | P2 | W2 |
+| C-01 | `electron/settings-service.ts:453-467` | `JSON.parse` 失败后 `renameSync(path, path.bak.<ts>)`（461）并 `return null`（465）；无日志、无提示、备份不限量 | 用户配置静默丢失、`.bak` 无限累积 | P2 | W2 |
+| L-01 | `electron/logger.ts:118-134`、`electron/stability/crash-guard.ts:12-19,49,60-87` | `uncaughtException`/`unhandledRejection` 只写日志后吞掉（127-132）；断路器仅统计 `render-process-gone`（63-87） | 主进程异常后带病继续运行且不计入 5 分钟 ≥3 次安全模式断路器 | P2 | W2 |
+| P-01 | `package.json:138`、`pnpm-lock.yaml:111,1400,3545,3551,4110-4112`、全局 registry | 无根 `.npmrc`，本机 registry 为 `https://registry.npmmirror.com`（无 audit 端点）；`electron-builder@26.18.0` → `app-builder-lib` → `tar@7.5.24`、`minimatch@10.2.6` 及旧 `glob@7.2.0`/`minimatch@3.1.5`；官方源实测生产 0、全量 25（21 high / 4 moderate） | 审计命令默认跑不通；构建链旧依赖漏洞未修复 | P2 | W4 |
+| B-02 | `backup-mobile-subset.ts:44-51`、`github-storage.ts:33-46`、`storage-maintenance.ts:162-166`、`storage-stats.ts:63-65`、`mcp/handlers/r23-curation.ts:14` | 5 处 SQL 标识符拼接来源经逐一确认均为静态字面量/`as const`/编译期联合；无外部输入污染；`github-storage.ts` 仅编译期约束，无运行期白名单 | 防御性缺口：未来重构若引入外部值将直接注入 | P3 | W5 |
+| T-01 | `tests/`（27 处条件跳过） | 基准门控 9（`r16-performance.test.ts:10` 至 `r24-performance.test.ts:12`）；Linux `runIf` 11；Windows `runIf` 4；环境能力 3（`mobile-a4-desktop-lan-server.test.ts:192`、`w5-public-workload-contract.test.ts:13,17`）；Windows 默认跳过 22 = 9 基准 + 11 Linux + 1 LAN + 1 动态 | 22 个 skip 均为合理平台/基准门控，但 9 个基准永不在 CI 运行 | P3 | W4 |
+| CI-02 | `.github/workflows/*.yml`（`ci.yml` 13、`android-debug.yml` 7、`signpath-release.yml.example` 7） | 27 处 `uses:` 全部为 `@v4`/`@v3`/`@v1` 浮动标签，固定 SHA 数 **0**；全仓无 `pull_request_target` | 供应链标签漂移风险 | P3 | W4 |
+| N-01 | `package.json:17-19,41,96`、`android-debug.yml:23` | `engines.node >=22.14.0`；`node_modules/@capacitor/cli/package.json:30` 要求 `node >=24.0.0`；CI 桌面用 Node 24，Android 用 Node 22；`mobile:sync` 无版本前置检查且依赖 `npx cap` | engines 与事实不符；低版本 Node 下移动同步失败且无明确报错 | P3 | W4 |
+| RD-01 | `artifacts/r27/logs/w0/react-doctor.log`、`electron/backend/topic-store.ts:192`、`src/core/clustering/scoring.ts:406` | 40 条警告：Performance 2（`async-await-in-loop` @ `topic-store.ts:192`；`js-set-map-lookups` @ `scoring.ts:406`）+ Maintainability 38（高复杂度函数 ×25、巨型组件 ×13）；0 error / 0 security / 0 accessibility | 可维护性结构债；官方分 `NOT_RUN` | P3 | W3（部分）/W5 |
+
+## 二、补审轨 A · 安全 / IPC（新发现 11 条）
+
+| ID | 位置（文件:行号） | 证据 | 原因 / 影响 | 优先级 | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| A-01 | `electron/ipc/domains/capture-ipc.ts:235-252` → `electron/backend/single-article-exporter.ts:46,86-93`；`electron/ipc/domains/ecosystem-ipc.ts:341-356` → `electron/backend/broadsheet-html-exporter.ts:416,448-453` | 两处导出 PDF 接受渲染进程传入的 `filePath`，非空即跳过 `showSaveDialog`；导出器 `mkdirSync(dirname,{recursive:true})` + `writeFileSync(filePath)` 任意路径写 | 无目录白名单/扩展名限制；渲染层可覆盖任意可写文件（如 `settings.json`），与 S-04 叠加为高危链 | **P1** | W1 |
+| A-02 | `src/core/http-fetch.ts:176-179,238-244,247-248`；`src/mobile/engine/reader-service.ts:205`、`sync-service.ts:480` | 桌面默认 `redirect: options.redirect ?? 'follow'`，仅初址与终址 `guardUrl`；`manualRedirectGuard` 仅移动端启用，桌面 0 处 | 302 可把桌面抓取引向内网/元数据地址（盲 SSRF） | P2 | W1 |
+| A-03 | `electron/backend/webhook-dispatcher.ts:179,187-195,200-204` | 未传 `redirect:'error'`；`await response.text()` 无 `maxBytes`；有 `AbortController` 超时（180-185），URL 仅初址校验（330） | 合法 webhook 302 到内网 + 超大响应内存占用 | P2 | W1 |
+| A-04 | `electron/backend/smtp-client.ts:106-120,82`、`src/contracts/r21-settings.ts:63` | `tlsConnect/netConnect({host,port})` 无 SSRF/回环/私网校验与连接超时（仅 `readLine` 15s）；CRLF 注入已核实完整防护（244-261；正文 base64 155-190） | 设置被改写时可探测内网 SMTP/挂起连接 | P2 | W1 |
+| A-05 | `src/core/byok-provider-pure.ts:272-277`、`electron/translation-llm.ts:33,95,109,174`、`electron/settings-service.ts:775-800` | BYOK fetch 无 `redirect:'error'`；LLM 仅 `isValidHttpUrl` 即携 `Authorization`/`x-api-key` 发请求；模型探测仅要求 https（或本机 http） | 任意公网/内网 https 可代发请求并带回模型列表；重定向仍跟随 | P2 | W1 |
+| A-06 | `electron/backend/embedding-reranker.ts:225,222,181-191,191` | 默认 `globalThis.fetch`（绕过 `getBackendFetch` 代理分区）；已有 `checkSafeSelfHostedUrl`、`redirect:'error'`、超时；`response.json()` 无体积上限 | 代理设置不生效、响应体无上限（SSRF 护栏在位） | P3 | W5 |
+| A-07 | `src/core/webdav-client-pure.ts:42-54,86,91,118`、`src/core/feed-sync-protocols-pure.ts:95,102,185,374,21,168,357` | 均 `await response.text()` 无 `maxBytes`；均 `redirect:'error'` + `assertSafeSelfHostedUrl` + 10–15 s 超时 | 异常自托管服务超大文本致主进程内存压力 | P3 | W5 |
+| A-08 | `electron/backend/lan-transfer-server.ts:423-429`、`src/core/lan-transfer-protocol-pure.ts:1154-1204,1206-1218,1237-1290`、`android/.../LanPinningVerifier.java:146,162,260` | `sentAt` 仅存在时校验 ±5 分钟，缺省跳过；客户端 `requestId`（`lan-transfer-client-service.ts:188-192`）服务端未去重；KDF PBKDF2-SHA256 120k + salt=certFp 前 16B + AAD、随机 12B IV、AES-GCM tag、TLS 指纹 pinning 均已核实到位 | `autoCloseOnFirstSync` 下窗口很短且合并幂等；关闭自动关闭后可重放旧密文 | P3 | W5 |
+| A-09 | `electron/backend/image-proxy.ts:29-31,17,9-13` | `await response.arrayBuffer()` 之后才判 >8 MB，无 `content-length` 预检；有逐跳 `safeImageUrl`、`redirect:'manual'`、15 s 超时 | 超大图片瞬时内存占用 | P3 | W5 |
+| A-10 | `electron/ipc/domains/ecosystem-ipc.ts:168-181`、`electron/backend/local-sync-engine.ts:162,208,221` | `folderPath` 由渲染层直接写入设置，无目录对话框/白名单；仅写 `<folderPath>/glassnews-sync/` 固定文件名 | 可向任意目录落盘 `glassnews-sync/` 子目录；风险低于 A-01 | P3 | W5 |
+| A-11 | `src/lib/selector-infer.ts:562-570,72-75` | 允许最长 240 字符任意 CSS 选择器交给 linkedom `querySelector(All)`；极端选择器/畸形 DOM CPU 消耗未定量（**待核实**） | ReDoS/CPU 风险未量化（其余动态 RegExp 已核实全为常量/转义，无灾难回溯） | P3 | W5 |
+| D-13（核验结论） | `android/.../BoundHttpClient.java:20-28,33,34-42`、`BoundHttpDestination.java:41-60,89-99`；`src/core/url-safety.ts:294-315`、`http-fetch.ts:204,234,251-252` | Android OkHttp 已用 `.dns(checkedLookup)` 钩子 + 网络拦截器复核 `socket().getInetAddress()`，`publicAnswers` 拒绝非公网地址；TS 核心 `assertSafePublicUrl` 仍只做字面校验 | 移动侧无需为 T1.2 新增 `Dns` 钩子（仍 7 权限）；桌面 TS 层的解析后复核缺口由 S-02/T1.2 覆盖 | —（并入 S-02） | W1 |
+
+**轨 A 已核查无问题（不改动）**：`dossier:save-text-file`/`save-png-cards`/`vault:save-as-markdown`/`backup:import-file` 均走原生对话框（`vault-export-service.ts:328-444`、`backup-service.ts:103-151`）；`vault:export-markdown` 经 `sanitizeVaultSubdir`+`resolveSafeVaultPath` 防逃逸（`vault-export-service.ts:101-139`）；`r23:local-docs-import` 只收 `{fileName,content}` 不读盘、500 万字节上限（`capture-ipc.ts:119-125`、`local-doc-importer.ts:14,293-308`）；备份导入 50 MB 上限 + `validateBackupPayload` + 日志 `dirname` 校验（`backup-service.ts:115-123`、`backup-import.ts:79-130,384`）；deeplink 仅 `glassnews://`、拒凭据/IPv6/私网/非标端口/点段编码斜杠、`id` 白名单 `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`（`deep-link-service.ts:24-176`、`deep-link-format.ts:8-14`）；`watch-net-pure.ts:127-183` 逐跳 manual + 跨域剥离鉴权 + ≤5 MB + ≤30 s；`tts-service.ts:208-224` 有 `redirect:'error'`+超时+15 MB 上限；`external-links.ts:4-13` 仅 http(s) 且无凭据；`siyuan-exporter.ts:35-49,92-97` 仅 http 回环 + `redirect:'error'` + 超时；`feed-parser.ts:22-175` / `deep-link-service.ts:88,105,183` / `translation-deepl.ts:32` 动态 RegExp 来源均为常量或已转义。
+
+## 三、补审轨 B · 数据库 / 查询（新发现 11 条 + 1 条待核实）
+
+| ID | 位置（文件:行号） | 证据 | 原因 / 影响 | 优先级 | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| B-03 | `electron/mcp/core-service.ts:125`、`electron/mcp/handlers/r23-curation.ts:122`、`electron/backend/topic-curation.ts:108-111,186,267,319`、`electron/backend/database.ts:45,224-259` | MCP 写工具 `curateTopicCluster` 经 `withDb` 打开连接未设 `foreign_keys=ON`；`deleteEmptyTopic` 直接 `DELETE FROM topics`；子表（`topic_sources`、`debate_runs`、`topic_rumor_state`、`report_revisions` 等）依赖 FK 级联 | MCP 开启 allowWrites 后拆分/撤销删空议题会留孤儿子行 | **P1** | W2 |
+| B-04 | `electron/backend/rumor-engine.ts:200-211,241-270`、`electron/backend/migrations/r18-schema.ts:39-40` | 列表最多 400 行，循环内每行执行 exclusions（243）+ 证据查询×2（246-247）+ stats（270），最坏约 1600 次同步查询；主查询过滤/排序列与索引前导列不匹配 | 风声观察室主列表明显阻塞主进程 | P2 | W2 |
+| B-05 | `electron/backend/entity-profile.ts:304-317,168-170` | 每个 topic 循环内 `SELECT source_id FROM topic_sources WHERE topic_id=?`；`computeCoverage` 对最多 `MAX_COVERAGE_SCAN` 个 topic 逐个调用 | 实体档案查询数随命中议题数线性放大（N+1） | P2 | W2 |
+| B-06 | `electron/backend/database.ts:195-201`、`electron/backend/search-documents.ts:58,73,92`、`electron/backend/search-rebuild.ts:35` | `search_index_fts.doc_id` 为 `UNINDEXED` 且无索引；所有按 `doc_id` 的 DELETE 退化为整表扫描 | FTS 语料增长后增量索引与单文档更新线性变慢 | P2 | W2 |
+| B-07 | `electron/backend/search-query.ts:96`、`electron/backend/migrations/r22-schema.ts:23-24`、`electron/backend/database.ts:193` | 评论过滤 `EXISTS` 仅按 `target_id` 查询，索引 `(scope_kind,target_id)` 前导不匹配；`search_index_docs` 的 `url/entity_id` 无索引 | 评论类检索与关联子查询放大 | P3 | W5 |
+| B-08 | `electron/backend/topic-store.ts:161-167,174` | `reconcileEmbeddingReranks` 在唯一 ID 循环内每次重新 `prepare` 与查计数（默认 embedding 关闭不执行） | 启用灰区重排时额外编译/查询开销 | P3 | W5 |
+| B-09 | `electron/backend/recluster.ts:73-75,79`、`electron/backend/topic-store.ts:405-410` | `affectedTopics` 循环逐议题调用 `updateMetrics`（内部再查 topics + sourcesForTopic）；每次重算整库 `rebuildSearchIndex` | 重算耗时随议题数增长、全量检索重建耦在重算中 | P3 | W5 |
+| B-10 | `electron/backend/dossier-store.ts:508-539` | `sourceExtraStmt`/`highlightStmt` 已 prepare 但仍在 items/timeline 内层循环逐条 `.get()` | 选题单包构建 N 次点查 | P3 | W5 |
+| B-11 | `electron/backend/storage-maintenance.ts:212-234` | 孤儿检索文档清理仅覆盖 `kind IN ('source','topic','article')`，未覆盖 `highlight`/`dossier`/`comment`/`local_doc`/`saved` | 源表多为受保护用户资产，影响仅限索引残留 | P3 | W5 |
+| B-12 | `electron/backend/database.ts:113,120,349,364`、`r17-schema.ts:3-9`、`r21-schema.ts:8-10`、`r22-schema.ts:8-9`、`r23-schema.ts:8,75`、`database.ts:43` | `if (v21Check < 23)` 复用 r22 前的版本变量；v7/v8 复用 `v6Check`、`v14Check` 复用判 r16/r17；按 v0→v23 逐版推演当前结果正确；r16–r24 全 `IF NOT EXISTS`+`ensureColumn` 且包在 `BEGIN` 内 | 当前无缺陷、重复执行幂等；未来插入相邻版本迁移极易漏跑/重跑 | P3 | W5 |
+| B-13 | `electron/backup-import.ts:423-444,430,439,525,609` | `DELETE FROM feeds` 经 CASCADE 清空 `feed_sources`，仅当备份含 `evidence` 时由 439 回填（**待核实**：需结合 Backup v4 导出结构确认旧备份是否丢 RSS 关联映射） | 旧版备份导入后 RSS↔source 映射可能丢失 | P3 | W5 |
+
+**轨 B 已核查无问题**：FTS 触发器仅覆盖 topics/sources/debate_runs/github_tracked_repos（`database.ts:386-394`），与 pending 过滤范围一致；消费者 `search-query.ts:18`、`background-sync.ts:303`、`backend-ipc.ts:161,178`、`agent-actions.ts:36` 在位，`search-rebuild.ts:303` 最终清空 `index_pending`（无只增不减）；留存/重算/恢复孤儿：`storage-protection.ts:148,160` 保护含 debate/swarm 的议题，`recluster.ts:55-58` 删空议题前取保护集，`backup-import.ts:423-426,534,577` 清子表 + `foreign_key_check` + 失败回滚快照（除 B-03 外未见新增孤儿）。迁移 gate 链 v0–v23 单调成立、DDL 与移动 schema v4 导入列一致。
+
+## 四、补审轨 C · 后端并发 / 错误（新发现 11 条）
+
+| ID | 位置（文件:行号） | 证据 | 原因 / 影响 | 优先级 | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| C-02 | `electron/backend/net-client.ts:94-123`、`electron/updater-service.ts:95-96,99-123` | `lastAppliedProxyUrl`（100）与 `lastAppliedUpdaterProxy`（96）均早于 `setProxy`（109/115、108-120）；失败仅 `console.warn`/`catch {}` 且不回滚 | 与 E-01 同类：切换失败后同 URL 提前 return，后端与更新通道一直用旧代理 | P2 | W2 |
+| C-03 | `electron/ipc/backend-ipc.ts:151-167`、`electron/ipc/agent-actions.ts:31-38`、`electron/background-sync.ts:102,280-324`、`electron/backend/sync-engine.ts:78-88`、`workbench-ipc.ts:193`、`stability-ipc.ts:60` | `backend:sync-all`/`trigger_sync` 直接 `await syncBackendAll`，只查 `backupRestoreInFlight`，不查 `backgroundSyncInFlight`；`once()` 仅按 `revision:sourceKey` 合并单源 | 定时同步、手动 IPC、MCP 可并发跑两轮：重复请求、写库交错、Webhook/告警重复触发 | **P1** | W2 |
+| C-04 | `electron/schedule-runtime.ts:15-55`、`electron/backend/schedule-engine.ts:111-117,121-136,142`、`electron/background-sync.ts:308,337-343` | 先查去重键（112-117），等晨报/周报生成与 `await sendEmail`（121-136）后才写去重键（142）；`runScheduleTick` 无 in-flight 锁 | 同一分钟内两次触发或 SMTP 跨 tick 时双份生成、重复发信且无法撤回 | **P1** | W2 |
+| C-05 | `electron/ipc/domains/ecosystem-ipc.ts:216-279`、`electron/ipc/agent-actions.ts:226-271`、`electron/backend/local-sync-engine.ts:256-360`、`workbench-ipc.ts:193` | `r21:local-sync-sync-now` 与 MCP `trigger_local_sync` 无 in-flight/`backupRestoreInFlight`/`isQuitting` 检查；WebDAV 路径多次 `await` 后写 device/manifest；`hasRunningSync()` 只统计 feed sync（`sync-engine.ts:88`） | 双击或 IPC/MCP 并发会重复写同一 device/manifest、交错合并；恢复期间可并发写库 | P2 | W2 |
+| C-06 | `electron/ipc/backend-ipc.ts:67`、`electron/backend/recluster.ts:22-85,96-121` | `backend:recluster-recent` 未调 `ensureWritable()`、未查 `backupRestoreInFlight`；`reclusterRecentTopicsWithEmbedding` 在 `await reconcileEmbeddingReranks`（113）后仍写库，无重入锁 | 与同步、恢复或另一重聚类交错，恢复期间可污染恢复后库 | P2 | W2 |
+| C-07 | `electron/background-sync.ts:114-122,336,342`、`electron/auto-backup-service.ts:139-141`、`workbench-ipc.ts:189` | `runDueAutoBackup` 无 in-flight 标记（60 s 定时器与启动均 `void`）；`lastRunAt` 回写失败被空 catch 吞（139-141） | 慢盘/大库重复备份与滚动裁剪竞态；回写失败会每分钟重复备份 | P3 | W5 |
+| C-08 | `electron/main.ts:165-168,290-304`、`electron/ipc/mcp-ipc.ts:160-162`、`electron/capture-window.ts:29`、`broadsheet-html-exporter.ts:418-464`、`single-article-exporter.ts:56-104` | `will-quit` 已清背景同步/通知/窗口状态/更新器/托盘/快捷键/reader 控制器/后端（已核实到位）；缺口：`before-quit` 只设标志与 flush（165-168）；`mcp:ipc` `void stopServer()` 未 await（160-162）；捕获窗口不在 `will-quit` 销毁列表；离屏 PDF 窗口仅靠 `finally` 销毁 | 退出瞬间本地同步/MCP/PDF 打印可能拖尾或与 `closeBackend()` 交错 | P2 | W2 |
+| C-09 | `electron/backend/domain-limit.ts:10-11,21-23`、`electron/mcp/core-service.ts:72`、`mcp/webhook-push.ts:46` | `cooldown` Map 仅在 `size>256` 时清理 15 分钟前条目；MCP 两个 Map 按 channelId 增长且从不清理 | 高并发异源窗口内膨胀 / 配置渠道数增长；受配置约束，**无 P0/P1 级无界泄漏**（`translation-cache`、`reader-bilingual`、singleflight 等均已核实有上限或 finally 清理） | P3 | W5 |
+| C-10 | `electron/backend/batch-triage.ts:201-203,216-218`（+219）、`dossier-ai-runner.ts:586-588,742-744`、`mcp/core-service.ts:91-95`、`logger.ts:91-93`、`auto-backup-service.ts:139-141` | 停用失败两处 `// ignore` 后仍 `return { ok: true, disabled }`；草稿错误恢复写库失败被吞（可能永久 `running`）；MCP 设置解析失败静默 `{}`；日志写盘失败静默丢弃 | 失败被报告为成功、草稿卡死、MCP 无配置诊断、排障日志丢失 | P2 | W2 |
+| C-11 | `electron/main.ts:139,170,106,108`、`capture-window.ts:60,62`、`background-sync.ts:163-165,219-222`、`workbench-ipc.ts:156-158`、`mcp-ipc.ts:160-162` | `app.whenReady().then(async () => {...})` 无 `.catch`；`void loadURL/loadFile` 无 catch；离线缓存 `.catch(() => {})`；`mcp-ipc` 关闭不等待；写设置 `.catch(() => {})` | 启动阶段异常静默半初始化（IPC/托盘可能未注册）；加载失败无提示 | P2 | W2 |
+| C-12 | `electron/mcp/loopback-server.ts:10,45-67`、`handlers/shared.ts:92-105`、`mcp/protocol.ts:212-213`、`core-service.ts:213,233,248,286`、`mcp/redaction.ts:30-61,67-87` | loopback 1 MB 体上限与多数 handler 的 `clampInt`/截断在位；stdio `readline` 无单行/批数组上限；`describeCliStatus` 显式输出 `dataDir`，错误仅取 `error.message`；redaction 覆盖凭据/Cookie/vault 前缀但**不脱敏绝对路径/栈帧/主目录** | FS/SQLite 错误带本机绝对路径外泄；stdio 超大行内存压力 | P2 | W2 |
+
+**轨 C 已核查无问题**：`backgroundSyncInFlight` 仅在 `background-sync.ts:102,281,322` 使用；`workbench-ipc.ts:191-236` 备份导入已检查 `hasActiveInterview`/`backgroundSyncInFlight`/`hasRunningSync`/推演运行中并 finally 复位；`stability-ipc.ts:58-75` 快照恢复有背景同步/恢复互斥；`workbench-ipc.ts:43-54` 与 `stability-ipc.ts:46-56` 清理入口已挡 `runtime.safe`/`backupRestoreInFlight`；CRLF 防护、SMTP TLS/STARTTLS 已在既有测试覆盖。
+
+## 五、补审轨 D · 前端 / 移动 / Android（新发现 13 条，其中 1 条为核验结论）
+
+> 编号说明：预置条目已占用 `D-02`/`D-03`（数据库），轨 D 新发现从 `D-04` 起编号；`D-13` 为 Android OkHttp SSRF 核验结论，已列在轨 A 表末。
+
+| ID | 位置（文件:行号） | 证据 | 原因 / 影响 | 优先级 | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| D-04 | `src/components/settings/controls/ShortcutRecorder.tsx:70-76` | `setSaving(true); void commitShortcut(next).then(...)` 无 `.catch/.finally` | IPC 拒绝时 `setSaving(false)` 不执行：保存按钮永久 loading + 未处理 Promise 拒绝 | P2 | W3 |
+| D-05 | `src/components/briefing/DailyBriefingModal.tsx:74-102,104-123` | `loadBriefing`/`loadWeekly` try/finally 无 catch、无 `active`/取消标记，`void` 触发 | 卸载后 `setState`、IPC 失败产生未处理拒绝且无人处理 | P2 | W3 |
+| D-06 | `src/views/pulse/RumorDeskWorkspace.tsx:38-57` | `load()` 无请求序号/取消；按 `domain/stateFilter/query` 触发，`void load()` 未捕获拒绝 | 快速切换筛选时旧响应覆盖新结果、卸载后 `setState` | P2 | W3 |
+| D-07 | `src/views/watchlist/ReadingHistoryPane.tsx:82-116` | `reload()` 无 `active`/序号；搜索 debounce 变化时旧查询可晚到覆盖；`void reload()` | 结果串屏、卸载后更新状态 | P2 | W3 |
+| D-08 | `src/components/watchlist/ReadingStatsCard.tsx:20-37`、`src/components/settings/sections/sources/SourceQualityPanel.tsx:24-35`、`src/lib/use-article-highlights.ts:30-51` | 三处 `load/reload` 无卸载/竞态守卫（7/30 天切换可乱序；高亮订阅回调可覆盖新列表） | 旧响应覆盖新数据 | P3 | W3 |
+| D-09 | `src/mobile/views/MobileRumorDeskView.tsx:45-68,241-250` | `reload()` 无取消/序号，`void reload()`；`applyOverride` 无 catch 且无 busy 锁 | 移动端筛选竞态、拒绝未处理、重复点击并发覆盖 | P2 | W3 |
+| D-10 | `src/mobile/views/MobileCommentsPanel.tsx:50-110`、`src/mobile/views/MobileDossierView.tsx:71-99,200-226` | `handleSynthesis`/`loadComments`/`handleTranslateComment` 与 Dossier reload/删除/重排/备注仅 finally 或无 catch、无 `active` 守卫、`void` 调用 | 原生桥/存储拒绝产生未处理拒绝；卸载后 `setState` | P2 | W3 |
+| D-11 | `src/mobile/views/MobileAudioQueueSheet.tsx:48-59,75-125`、`src/mobile/views/MobileLanTransferSheet.tsx:105-122` | `reloadQueue` 无卸载守卫；LAN 各 handler `finally` 内 `await reloadHistory()` 失败会逃逸为未处理拒绝 | 快速关闭/卸载后仍写状态、未处理拒绝 | P3 | W3 |
+| D-12 | `src/components/settings/sections/RuleEditorModal.tsx:106`、`WebhookChannelModal.tsx:176`、`sources/WebWatchPickerModal.tsx:313`、`sources/SourceConnectivityDialog.tsx:165`、`src/components/audio/AudioQueueDrawer.tsx:260` | 均为 `<dialog aria-modal="true">`，前四处无焦点陷阱/Escape/焦点还原，仅 AudioQueueDrawer 有 Escape | 键盘/读屏用户可 Tab 逃出模态层、Esc 无法关闭；违反 R24 a11y 门禁 | P2 | W3 |
+| D-14 | `android/app/src/main/java/com/glassnews/app/mobile/GlassNewsMediaService.java:190-200,234-240,64-72` | `onStartCommand` 无条件 `startForegroundWithNotification` 无 try/catch；`startOrUpdate` 只捕 `startForegroundService`；无效 state 走 `stopForegroundAndSelf` 未先 `startForeground` | Android 12+ 后台启动 FGS/权限异常可在 `startForeground` 崩溃；API 26+ 可能触发 `RemoteServiceException`/ANR | P2 | W3 |
+| D-15 | `android/app/src/main/java/com/glassnews/app/mobile/GlassNewsShareTargetPlugin.java:78-83` | `dispatchIntent` 在 `MainActivity.onCreate/onNewIntent` 主线程直接 `notifyListeners`，无 `getActivity/getBridge` 判空与 try/catch（对比 `GlassNewsAppShortcutsPlugin.java:52-69`、`GlassNewsWidgetPlugin.java:57-70` 均有保护） | 冷/热启动分享在 Bridge 销毁竞态下可能崩溃 | P3 | W3 |
+| D-16 | `GlassNewsVaultPlugin.java:37-120`、`GlassNewsBgSyncPlugin.java:58-119`、`GlassNewsTtsPlugin.java:222-240` | Keystore/SharedPreferences/AtomicFile/TextToSpeech 初始化均同步阻塞，运行在 Capacitor 共享单线程 HandlerThread（非主线程，但串行阻塞其他插件调用） | 慢调用时其他桥调用排队；无独立 executor | P3 | W3 |
+
+**轨 D 已核查无问题**：桌面全部 `window.glassNewsDesktop.on*` 订阅（`useDesktopWorkspace.ts:58,73`、`useGlobalShortcuts.ts:215,244`、`useBackendSync.ts:362`、`useSwarmRunner.ts:229`、`useCapturePanel.ts:111`、`ReaderFindLayer.tsx:35`、`WindowControls.tsx:90,93`、`useReaderWebHost.ts:59`、`use-alerts.ts:18`、`use-app-updater.ts:27`、`useDeepLinkRouting.ts:89`）均在 cleanup 退订；定时器均有 clear；`GlassNewsMediaService.java:118-170,207-219` `becomingNoisyReceiver` 注册/注销配对（API33 `RECEIVER_NOT_EXPORTED`）；`MainActivity.java` 无长生命周期 Handler/静态 Context 泄漏；`AndroidManifest.xml:65-72` FileProvider `exported=false`、`grantUriPermissions=true`，`file_paths.xml` 仅 `cache-path exports/`。
+
+## 六、补审轨 E · 依赖 / CI / 测试（新发现 6 条 + 2 项核验结论）
+
+| ID | 位置（文件:行号） | 证据 | 原因 / 影响 | 优先级 | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| E-02 | `.github/workflows/android-debug.yml:17-23,38-44,63-94` | 权限校验要求 6 项（72、90 行 `-eq 6` 与 73/91 名单），但清单已有第 7 项 `ACCESS_LOCAL_NETWORK`（`AndroidManifest.xml:82`，`scripts/build-android-debug.ps1:178` 已核对 7 项）；仅跑 `verify:mobile:a1`–`a4`（未含 a5） | 工作流一旦触发必然失败；缺 a5 门禁 | **P1** | W4 |
+| E-03 | `.github/workflows/android-debug.yml:17-18,23`、`package.json`（无 `packageManager`） | `pnpm/action-setup@v4` 未传 `version`（对比 `ci.yml:26-28` 显式 `11.2.2`）；`node-version: 22` 低于 Capacitor CLI 要求 ≥24 | Android CI 无法确定 pnpm 版本而失败；Node 版本不受支持 | **P1** | W4 |
+| E-04 | `scripts/build-android-release.ps1:11-19` 与 `.github/workflows/android-debug.yml:59-94` | 本地发布脚本期望 7 权限（含 `ACCESS_LOCAL_NETWORK`），CI 合成清单/aapt2 仍只校验 6 项；CI 未执行 `verify-android-notices.ps1` 与 `android-unsigned-gate.ps1` 对应门禁 | 本地通过/CI 失败的双口径漂移；许可材料与未签名门禁未纳入 CI | P2 | W4 |
+| E-05 | `.github/workflows/ci.yml:23-214` | 未挂载 `verify:r17`–`r22`、`verify:mobile:a1`–`a5`、`test:e2e`、`check-redline-coverage.mjs`、`check-markdown-links.mjs`、`check-licenses.mjs`、`check-r26-cluster-overlap.mjs`、`benchmark:r17`–`r26`（与 Q-01 部分重叠，细项以此为准） | 多道既有门禁在 CI 不运行 | P2 | W4 |
+| E-07 | `electron/backend/storage-protection.ts`（`storage-maintenance.ts:5` 引用）、`search-rebuild.ts`（`search-index.ts:1`、`search-query.ts:5`）、`backup-import-r16-r20.ts`（`backup-import.ts:66` 等）、`mobile-workspace-interop.ts`（`lan-transfer-server.ts:273`、`backup-mobile-subset.ts:6`）、`external-watch-ingest.ts`（`feed-sync-engine.ts:17` 等）、`electron/atomic-file.ts`（5 导入者）、`electron/workspace-service.ts`（8 导入者） | 以上模块被多入口引用但 `tests/` 直接引用为 0（反向统计） | 清理/留存、FTS 重建、备份恢复、跨端导入、原子写底座缺直接回归 | P3 | W4 |
+| E-08 | `scripts/`（24 个未被 `package.json`/CI/源码引用） | 其中 `check-licenses.mjs`、`check-markdown-links.mjs`、`check-redline-coverage.mjs`、`check-r26-cluster-overlap.mjs`、`benchmark-r26.mjs`、`verify-android-notices.ps1` 为合规/质量门禁缺口；其余为平台/设备/手动专用脚本（`verify-r21-visual-matrix.mjs`、`verify-android-device.ps1`、A5 系列等） | 门禁脚本存在但无人执行 | P3 | W4 |
+| E-06（核验结论） | `node_modules/@ui-sdk/core/package.json`、`@ui-sdk/react/package.json`、`THIRD_PARTY_NOTICES.md:22` | 两包 `license` 均为 `Apache-2.0`（vercel-labs/ui 0.1.0-beta.13），许可文件与 notice 一致，`pnpm-lock.yaml:1005-1011` integrity 完整 | **非未知许可证，合规**；`scripts/check-licenses.mjs` 未挂 CI 的缺口并入 E-05/E-08 | — | W4 |
+| T-01（复核补充） | 见预置表 | 27 条跳过指令：9 基准门控 + 15 平台门控 + 3 环境能力；Windows 默认 22 跳过与之吻合 | 入账，不新增条目 | P3 | W4 |
+
+## 七、优先级与波次汇总
+
+| 波次 | 进入本波的条目 |
+| --- | --- |
+| W1 | S-01、S-02、U-01、A-01、A-02、A-03、A-04、A-05（D-13 为核验结论，并入 T1.2） |
+| W2 | M-01、B-03、C-03、C-04、D-02、D-03、B-04、B-05、B-06、C-02、C-05、C-06、C-08、C-10、C-11、C-12、C-01、E-01、L-01 |
+| W3 | D-04、D-05、D-06、D-07、D-08、D-09、D-10、D-11、D-12、D-14、D-15、D-16、RD-01（部分） |
+| W4 | Q-01、P-01、E-02、E-03、E-04、E-05、E-07、E-08、N-01、T-01、CI-02、E-06（仅登记） |
+| W5 | S-03、S-04、B-02、B-07、B-08、B-09、B-10、B-11、B-12、B-13、A-06、A-07、A-08、A-09、A-10、A-11、C-07、C-09、RD-01（余量） |
+
+**未修复项（P0/P1/P2）清零目标**：P1 共 11 条（预置 5 + 新 6）；P2 共 32 条（预置 8 + 新 24）；P3 共 26 条（预置 5 + 新 21）只登记或顺路处理。`U-01` 的"无代码签名验证"按用户决策记 **`WARN_NOT_MET`（风险接受）**，在 W1 写入 [docs/CODE_SIGNING.md](../../CODE_SIGNING.md) 发版前置清单。
+
+## 八、W0 未实测项（NOT_RUN / 待后续波次）
+
+| 项目 | 状态 | 原因 / 计划 |
+| --- | --- | --- |
+| `probe:sources --json`、`probe:comments` | `NOT_RUN`（W0） | W0 只核静态基线；W1 T1.2 与 W6 复跑 244/244 与 12/12 |
+| 默认并发 `pnpm test` 连续 3 次 | `NOT_RUN`（W0） | W0 仅跑受控 `--maxWorkers=2` 基线（退出 0）；W4 拆分 perf-serial 后连跑 3 次 |
+| `verify:r7`、`verify:r9`、`verify:r10`、`verify:r25:shell` 实窗 | `NOT_RUN`（W0） | 实窗严格串行，留 W1/W3/W6 执行 |
+| `test:e2e`、`test:e2e:mobile`、40 格视觉矩阵 | `NOT_RUN`（W0） | W3/W6 重跑 |
+| `mobile:sync`、Android Debug/JVM 构建 | `NOT_RUN`（W0） | W0 只跑 `pnpm build:mobile`（502,699 B）；W3/W6 跑 `build-android-debug.ps1 -RunTests` 并核对 7 权限 |
+| `scripts/check-licenses.mjs`、`report-r11-resources.mjs` | `NOT_RUN`（W0） | 仅核对 `@ui-sdk/*` 为 Apache-2.0；W4/W6 按需运行 |
+| CI 推送与触发 | `NOT_RUN` | CI 仅本地配置，严格零 push / 零触发 |
+| React Doctor 官方分 | `NOT_RUN` | 禁用遥测/供应链/评分，只记本地 40 条警告（0 error/security/a11y） |
+| R17 独立真实样本/真人对照、真实设备睡眠/断网/长跑、Linux/macOS 实机与签名 | `NOT_RUN` | 沿用 R24/R25/R26 既有未实测项，不因 W0 改变 |
+
+## W0 收口实测（2026-12-20，文档落盘后）
+
+| 项目 | 命令 / 证据 | 结果 |
+| --- | --- | --- |
+| Markdown 相对链接（收口复核） | `node scripts/check-markdown-links.mjs` | PASS（**171** 份 / **633** 条相对链接 / 0 死链；含新增 R27 四份文档与索引；日志 `artifacts/r27/logs/w0/final-markdown-links.log`） |
+| 红线守恒（收口复核） | `node scripts/check-redline-coverage.mjs` | PASS（10 阶段 / 58 原始条目 / 60 句；基线 `51229c8`；日志 `artifacts/r27/logs/w0/final-redline.log`） |
+| `plans/` 顶层 | `ls plans/` | 仅 `CURRENT.md`、`SPEC.md`（`archive/` 为既有目录） |
+| 工作树 | `git status --short` | 仅修改 `AGENTS.md`、`plans/CURRENT.md`、`plans/SPEC.md` 与新增 `docs/design/r27/`；`docs/assets/social-preview.miora` 保持唯一未跟踪文件；`src/components/liquid-glass/`、`release/r16..r25/`、冻结语料、`artifacts/` 未被 Git 纳入 |
+| 基线快照 | `artifacts/r27/w0-baseline.json` | 已生成（schema `r27-w0-baseline-v1`，`pnpm typecheck` 退出 0；全量单测受控并发 229/4 文件、1485/22 用例；React Doctor 40；audit 生产 0 / 全量 25；桌面 1,237,279 B；移动 502,699 B；行数 26 项；64 历史包哈希；冻结哈希；`liquid-glass` 22 文件哈希） |
+
+**W0 结论**：四份 R27 文档、`AGENTS.md` 索引与 R27 开发态补充、`plans/SPEC.md` Stage R27 验收样板、`plans/CURRENT.md` R27 进度与基线快照已落盘并本地提交；5 轨补审台账 69 条（预置 18 条实锤 + 新发现 51 条，另有 2 项核验结论）逐条带位置、证据、原因、影响、优先级与拟修复波次；W0 阶段**未发现新 P0**，硬停止条件未触发。W1 起按台账执行。
+
+## 波次状态
+
+| 波次 | 需要的实测结果 | 当前 |
+| --- | --- | --- |
+| W0 补审与立账 | 四份文档、AGENTS/SPEC/CURRENT 索引、`artifacts/r27/w0-baseline.json`、5 轨台账 69 条、typecheck/links/redline/plans 顶层 2 份 | **已完成（本地提交；收口复核 MARKDOWN 171 份 633 链接 0 死链、红线 PASS、`plans/` 顶层 2 份）** |
+| W1 安全 P1 | S-01/S-02/U-01 单测；`probe:sources` 244/244；`probe:comments` 12/12；`verify:r7`/`verify:r10` 串行实窗；`main.ts ≤ 350` | 未开始 |
+| W2 数据/MCP/设置/并发 | MCP 6 场景单测；10 万库启动耗时对比；设置损坏滚动与事件；代理 fail-closed；3 次未捕获→安全模式；并发互斥单测；R24 备份往返；`verify:skill-sync` 51/9/7 | 未开始 |
+| W3 前端/移动/Android | 台账 D 条目修复；React Doctor ≤ 40（争取 ≤ 30）；`verify:i18n`；首屏 JS ≤ 819,200 B；E2E 13/13 + 移动 17/17；视觉矩阵 40/40；Android 7 权限 | 未开始 |
+| W4 测试/CI/依赖 | 默认 `pnpm test` 3 次全绿；`test:perf`；断言哈希契约；`audit:prod`；electron-builder 升级或回退证据；CI 配置 | 未开始 |
+| W5 P2 清零 | S-03/S-04 单测与实窗；B-02 允许列表；P3 入账 | 未开始 |
+| W6 全量门禁与收口 | 全量双端门禁、串行实窗、最终卫生与零发布核对 | 未开始 |
+
+未实测项一律记 `NOT_RUN`，未达标如实记 `WARN_NOT_MET`；不得用局部通过或历史阶段结果代替本轮实测。
