@@ -4,20 +4,26 @@ This is an **emulator-only** integration test. A host interoperability test, a J
 
 ## Inputs and isolation
 
-- Only the sole Android operator may use Gradle, the owned private ADB server and the named, verified D-drive AOSP x86_64 AVD. Use a fresh, disposable app installation with empty bookmarks and first-run onboarding. Never use a USB/physical device, real user profile, network, clipboard, account or app backup.
-- Build/install the app and test APK from the same precise 40-hex local mobile commit and hash both installed files. Disable guest networking before launching the app. The test checks Android's active-network result repeatedly and rejects non-debug installs, unsupported runtimes and a previously used evidence run.
-- Under that installation's app-private `files/a5/<new 32-lowercase-hex run id>/`, stage exactly the four files from the isolated desktop-factory output: `desktop-fixtures.json`, `desktop-backup.json`, `desktop-mobile.gnxfer` and `desktop-mobile-passphrase.txt`. The factory uses separate synthetic SQLite v23 source libraries and the actual desktop exporters. Record the fixture index's SHA-256 **independently of the emulator staging**. Its manifest declares no credentials.
-- The passphrase leaf is synthetic and short-lived. Copy it only as bytes through the verified owned session, never print the value, put it in arguments, copy to a clipboard or include it with proof. Remove only that known temporary leaf on host and guest after the run and readiness for return proof. Do not read or enumerate unrelated private app files. The class will not accept a different fixture merely to make a test green.
+- Only the designated Android operator may use the owned private ADB server and the verified D-drive AOSP x86_64 phone AVD. Follow the [offline preparation procedure](w5-android-runner-reproduction.md) for an exact local mobile commit and two hashed debug APKs. First obtain a successful `startup` receipt from that exact pair, including entry to the local UI and evidence of the native SQLite file. File interop uses a separate fresh guest with first-run onboarding and no installed GlassNews app. Never clear an existing profile or use a physical device, real account, backup, clipboard or recipient.
+- Prepare a **new** desktop fixture in the isolated, detached snapshot `artifacts/mobile-a5/w5/avd-files-build-<40-hex-commit>`, using the desktop fixture runner's `prepare` mode. The fixture has its own 32-lowercase-hex ID. The runner takes only the matching private `avd-files-<fixture-id>` directory, checks its preparation receipt and ACL, and verifies both desktop exports against the independently approved SHA-256 of `desktop-fixtures.json`. These are synthetic SQLite v23 exports with no real credentials. Do not substitute a previous fixture or a backup from the desktop installation.
+- Only the wrapper stages the four recognized leaves under the target app's private `files/a5/<new-android-test-id>/`: the index, the desktop backup, the migration package and its one-use synthetic passphrase. The passphrase goes through non-echoing binary stdin, never through arguments, saved logs or a clipboard. It may not be reused after the fixture is claimed. Do not enumerate or copy unrelated app files. The runner checks the owned guest and absence of an active default network before app actions and proof reads; this is not a measurement of all OS network traffic.
 
 ## Operator invocation
 
-With the already verified operator variables:
+Use the scoped runner from the mobile repository, not a direct `am instrument` command:
 
 ~~~powershell
-& $Adb -P $PrivatePort -s $OwnedSerial shell am instrument -w -r -e class com.glassnews.app.mobile.GlassNewsMobileFileInteropTest -e a5FileInterop 1 -e a5RunId $RunId -e a5SourceCommit $SourceCommit -e a5DesktopManifestSha256 $DesktopFixtureIndexSha256 com.glassnews.app.mobile.test/androidx.test.runner.AndroidJUnitRunner
+pwsh -NoProfile -File scripts/verify-android-device.ps1 -TryHeadlessAvd `
+  -W5Shape phone -W5Plan file-interop -W5BuildCommit $SourceCommit `
+  -W5ReadyStartupRunId $ReadyStartupRunId -W5FileFixtureRunId $FileFixtureRunId `
+  -W5FileInteropFixtureIndexSha256 $DesktopFixtureIndexSha256
 ~~~
 
-Without the explicit opt-in the class skips; this is not a pass. Preserve raw instrumentation stdout. Pull only `interop-receipt.json`, `mobile-backup.json` or the failure leaf `interop-failure.json` under that exact ID, via debug run-as scoped to the confirmed serial. Keep APK hashes, API, verified AVD name/private port/serial, isolation state and the full instrumentation log with the evidence. Stop on mismatch.
+`$SourceCommit` is the exact 40-lowercase-hex build revision; `$ReadyStartupRunId` identifies its prior verified startup run. `$FileFixtureRunId` identifies this newly prepared desktop fixture, and `$DesktopFixtureIndexSha256` is its 64-lowercase-hex index SHA-256. The wrapper allocates separate owner-session and Android-test IDs and supplies the exact fixture ID to instrumentation. Never reuse one ID as another or substitute the live test's ID for the prior startup proof.
+
+Keep the bounded phase summary in `file-interop.instrumentation.log` and the verified runner, Android and handoff JSON receipts. The phase summary is not raw instrumentation stdout/stderr. The wrapper reads back only `interop-receipt.json` and `mobile-backup.json` for the exact Android-test ID once JUnit has completed normally. It does not pull raw failure output. No partial log, skip, client timeout or missing acceptance receipt counts as a pass.
+
+After the attempt the wrapper removes only the claimed passphrase leaf and its staged guest copy, with the appropriate ownership checks. It will not sign the Android handoff if either removal is unproven. Preserve the status (for example, deferred cleanup), not the passphrase or the raw failure text. Retain the verified, sanitized backup and receipt bytes in their dedicated evidence locations; this action does not delete the fixture directories or reset a device.
 
 ## Required observations
 
@@ -30,4 +36,8 @@ Without the explicit opt-in the class skips; this is not a pass. Preserve raw in
 | Settings → Export Sanitized Backup v4 | Product builds real mobile JSON and hands a readable, single, per-run FileProvider file to Android's native chooser. Verify name, authority, new timestamp, read-only grant, no text body, exact URL/title pairs and format/source. The chooser is intercepted; no share recipient and no Web Share/clipboard fallback |
 | Desktop receives the Android bytes | Independently hand that exact exported `mobile-backup.json` to the isolated existing desktop import runner. On real SQLite v23 restore, verify the three expected URLs, duplicate replay, retention of the receiver-only bookmark and the desktop integrity result. This requires its own receipt; Android cannot mark it complete |
 
-An Android pass requires all stages, the nonce-matched `A5_FILE_INTEROP_PASS` status with the full Android receipt's SHA-256, and the actual runner summary `OK (1 test)`. Require the exported file's byte size and digest to match that receipt and the digest consumed by the independent desktop import. Failure, absent device receipt, pick/share result not observed or an absent desktop return receipt remains failed/NOT_RUN at the relevant stage. This work does not verify physical transfer, the visible OS picker/share sheet, permissions outside the isolated run, live LAN transfer, WebDAV or any app-store deliverable.
+An Android pass requires all ordered stages, the nonce-matched `A5_FILE_INTEROP_PASS` with its receipt SHA-256, the exact non-skipped JUnit test's normal exit and `OK (1 test)`, and matching byte count and SHA-256 for the actual export on guest and host. After cleanup the Android runner returns `ANDROID_PASS_DESKTOP_RETURN_NOT_RUN`; a zero exit code from that runner is not a full round trip.
+
+Keep desktop restore and replay separate. Verify the receiver's SQLite v23 integrity, the three expected rows, zero added on replay, and preservation of the receiver-only data. A full round trip additionally needs a desktop receipt or independent evidence that binds the **bytes actually consumed** to the Android handoff's SHA-256 and the same fixture. A generic desktop `verified` status without that binding is evidence of a host import, not a completed round trip. Report failed or unverified phases by name.
+
+This work does not verify physical transfer, the visible OS picker/share sheet, permissions outside the isolated run, live LAN transfer, WebDAV or any app-store deliverable.
