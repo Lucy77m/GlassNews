@@ -112,6 +112,7 @@ export const mobile = {
   'mobile.settings.exportCopied': '書き出し内容をクリップボードにコピーしました',
   'mobile.settings.exportFailed': '書き出しに失敗しました。もう一度お試しください',
   'mobile.settings.backupImported': '購読 {feeds} · 保存 {bookmarks} · 追跡 {trackings} を読み込み',
+  'mobile.settings.sharedBackupImported': '互換データを {imported} 件読み込みました（週間レポート {weekly} 件を含む）。無効・重複 {skipped} 件を除外。デスクトップ専用 R23 データと下書き {unsupported} 件は移行していません。',
   'mobile.settings.importFailed': '読み込みに失敗しました。ファイル形式を確認してください',
   'mobile.settings.aboutSection': 'このアプリとプライバシー',
   'mobile.settings.aboutDesc': '100% Local-First · テレメトリなし · クラウドなし · MIT ライセンス',

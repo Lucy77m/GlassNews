@@ -268,6 +268,10 @@ export interface BackupImportSummary {
   importedHighlights?: number
   importedAudioStates?: number
   importedFeedGroups?: number
+  importedFeedGroupMembers?: number
+  importedWeeklyReviews?: number
+  skippedUnsupportedRecords?: number
+  skippedInvalidRecords?: number
   importedDossiers?: number
   importedDossierItems?: number
   importedWebWatches?: number
@@ -524,6 +528,10 @@ export async function importMobileBackupV4(
   const data = asRecord(rec.data) ?? rec
   const workspace = asRecord(data.workspace)
   const nowIso = new Date().toISOString()
+  const r21 = asRecord(data.r21)
+  const firstList = (...sources: unknown[]): unknown[] => sources.find(Array.isArray) as unknown[] | undefined ?? []
+  const countLists = (value: unknown) => Object.values(asRecord(value) ?? {}).reduce<number>((n, v) => n + (Array.isArray(v) ? v.length : 0), 0)
+  let optionalInputCount = 0
 
   // 1. Safe settings subset (supports both mobile backup & desktop backup v1-v4)
   const rawSettings = asRecord(data.settings)
@@ -713,7 +721,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   const importedReadItems = readsToMark.length
 
   // 6. Stage A2: Highlights
-  const rawHighlights = Array.isArray(data.highlights) ? data.highlights : []
+  const rawHighlights = firstList(data.highlights, data.articleHighlights)
   const highlightsToUpsert: Parameters<MobileRepository['upsertHighlight']>[0][] = []
   for (const item of rawHighlights) {
     const h = asRecord(item)
@@ -763,7 +771,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   const importedHighlights = highlightsToUpsert.length
 
   // 7. Stage A2: Audio playback states
-  const rawAudioStates = Array.isArray(data.audioStates) ? data.audioStates : []
+  const rawAudioStates = firstList(data.audioStates, r21?.audioPlaybackState)
   const audioStatesToUpsert: Parameters<MobileRepository['upsertAudioState']>[0][] = []
   for (const item of rawAudioStates) {
     const a = asRecord(item)
@@ -795,7 +803,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   const importedAudioStates = audioStatesToUpsert.length
 
   // 8. Stage A2: Feed groups & members
-  const rawFeedGroups = Array.isArray(data.feedGroups) ? data.feedGroups : []
+  const rawFeedGroups = firstList(data.feedGroups, r21?.feedGroups)
   const feedGroupsToUpsert: Parameters<MobileRepository['upsertFeedGroup']>[0][] = []
   for (const item of rawFeedGroups) {
     const g = asRecord(item)
@@ -817,7 +825,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   await runSequentially(feedGroupsToUpsert, (row) => repo.upsertFeedGroup(row))
   const importedFeedGroups = feedGroupsToUpsert.length
 
-  const rawFeedGroupMembers = Array.isArray(data.feedGroupMembers) ? data.feedGroupMembers : []
+  const rawFeedGroupMembers = firstList(data.feedGroupMembers, r21?.feedGroupMembers)
   const membersToUpsert: Parameters<MobileRepository['upsertFeedGroupMember']>[0][] = []
   for (const item of rawFeedGroupMembers) {
     const m = asRecord(item)
@@ -839,12 +847,34 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   }
   await runSequentially(membersToUpsert, (row) => repo.upsertFeedGroupMember(row))
 
+  const weeks = firstList(r21?.weeklyReviews)
+  let importedWeeklyReviews = 0
+  for (const row of weeks) {
+    const v = asRecord(row)
+    if (!v || typeof v.id !== 'string' || !v.id.trim() || typeof v.week_key !== 'string' || !v.week_key.trim()
+        || typeof v.range_start !== 'string' || typeof v.range_end !== 'string' || typeof v.generated_at !== 'string'
+        || ![v.range_start, v.range_end, v.generated_at].every(s => Number.isFinite(Date.parse(s)))
+        || typeof v.payload_json !== 'string' || typeof v.topic_ids_json !== 'string') continue
+    let serialized: string, ids: string[]
+    try {
+      const p = asRecord(JSON.parse(v.payload_json)); const rawIds: unknown = JSON.parse(v.topic_ids_json)
+      if (!p || typeof p.headline !== 'string' || typeof p.overview !== 'string' || !Array.isArray(p.topTopics)
+          || !Array.isArray(p.changes) || !Array.isArray(p.caveats) || !asRecord(p.reading) || !asRecord(p.dossiers)
+          || !asRecord(p.sourceHealth) || !Array.isArray(rawIds) || !rawIds.every((id): id is string => typeof id === 'string')) continue
+      stripSecretsDeep(p); serialized = JSON.stringify(p); ids = rawIds
+    } catch { continue }
+    await repo.upsertWeeklyReview({ id: v.id, week_key: v.week_key, range_start: v.range_start, range_end: v.range_end,
+      generated_at: v.generated_at, topic_ids_json: JSON.stringify(ids), payload_json: serialized })
+    importedWeeklyReviews++
+  }
+
   // 9. Stage A3: dossiers (data.dossiers) — never include dossier_draft (passthrough-only)
   const dataDossiers = asRecord(data.dossiers)
   let importedDossiers = 0
   let importedDossierItems = 0
   if (dataDossiers) {
-    const dossierList = Array.isArray(dataDossiers.dossiers) ? dataDossiers.dossiers : []
+    const dossierList = firstList(dataDossiers.dossiers, dataDossiers.topicDossiers)
+    optionalInputCount += dossierList.length
     const dossierRows: Parameters<MobileRepository['upsertTopicDossier']>[0][] = []
     for (const item of dossierList) {
       const d = asRecord(item)
@@ -859,7 +889,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
       dossierRows.push({
         id,
         title: title.slice(0, 240),
-        angle: typeof d.angle === 'string' ? d.angle : typeof d.angleNote === 'string' ? d.angleNote : '',
+        angle: typeof d.angle === 'string' ? d.angle : typeof d.angle_note === 'string' ? d.angle_note : typeof d.angleNote === 'string' ? d.angleNote : '',
         status,
         target_platform: targetPlatform,
         created_at: typeof d.created_at === 'string' ? d.created_at : typeof d.createdAt === 'string' ? d.createdAt : nowIso,
@@ -869,7 +899,8 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     await runSequentially(dossierRows, (row) => repo.upsertTopicDossier(row))
     importedDossiers = dossierRows.length
 
-    const itemList = Array.isArray(dataDossiers.items) ? dataDossiers.items : []
+    const itemList = firstList(dataDossiers.items, dataDossiers.dossierItems)
+    optionalInputCount += itemList.length
     const itemRows: Parameters<MobileRepository['upsertDossierItem']>[0][] = []
     for (const item of itemList) {
       const it = asRecord(item)
@@ -903,6 +934,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   let importedSearchWatches = 0
   if (dataR20) {
     const webList = Array.isArray(dataR20.webWatchSources) ? dataR20.webWatchSources : []
+    optionalInputCount += webList.length
     const webRows: Parameters<MobileRepository['upsertWebWatchSource']>[0][] = []
     for (const item of webList) {
       const w = asRecord(item)
@@ -940,6 +972,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     importedWebWatches = webRows.length
 
     const searchList = Array.isArray(dataR20.searchWatchFeeds) ? dataR20.searchWatchFeeds : []
+    optionalInputCount += searchList.length
     const searchRows: Parameters<MobileRepository['upsertSearchWatchFeed']>[0][] = []
     for (const item of searchList) {
       const s = asRecord(item)
@@ -981,6 +1014,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   let importedAutomationRules = 0
   if (dataA4) {
     const channelList = Array.isArray(dataA4.smartChannels) ? dataA4.smartChannels : []
+    optionalInputCount += channelList.length
     const channelRows: Parameters<MobileRepository['upsertSmartChannel']>[0][] = []
     const stringList = (value: unknown): string[] =>
       Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter(Boolean).slice(0, 40) : []
@@ -1022,6 +1056,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     importedSmartChannels = channelRows.length
 
     const ruleList = Array.isArray(dataA4.automationRules) ? dataA4.automationRules : []
+    optionalInputCount += ruleList.length
     const ruleRows: Parameters<MobileRepository['upsertLocalAutomationRule']>[0][] = []
     for (const item of ruleList.slice(0, 100)) {
       const r = asRecord(item)
@@ -1068,6 +1103,14 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     importedHighlights,
     importedAudioStates,
     importedFeedGroups,
+    importedFeedGroupMembers: membersToUpsert.length,
+    importedWeeklyReviews,
+    skippedUnsupportedRecords: countLists(data.r23) + firstList(dataDossiers?.dossierDrafts).length,
+    skippedInvalidRecords: Math.max(0, rawFeeds.length + rawBookmarkCandidates.length + rawTrackingList.length + Object.keys(workspaceTrackings ?? {}).length
+      + rawReadItems.length + rawHighlights.length + rawAudioStates.length + rawFeedGroups.length + rawFeedGroupMembers.length + weeks.length + optionalInputCount
+      - (importedFeeds + importedBookmarks + importedTrackings + importedReadItems + importedHighlights + importedAudioStates + importedFeedGroups
+        + membersToUpsert.length + importedWeeklyReviews + importedDossiers + importedDossierItems + importedWebWatches + importedSearchWatches
+        + importedSmartChannels + importedAutomationRules)),
     importedDossiers,
     importedDossierItems,
     importedWebWatches,

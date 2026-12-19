@@ -111,10 +111,11 @@ export function MobileSettingsInteropCard({
     }
     await onReloadSnapshot()
     onShowToast(
-      t('mobile.settings.backupImported', {
-        feeds: summary.importedFeeds,
-        bookmarks: summary.importedBookmarks,
-        trackings: summary.importedTrackings,
+      t('mobile.settings.sharedBackupImported', {
+        imported: Object.entries(summary).reduce((n, [key, value]) => n + (key.startsWith('imported') && typeof value === 'number' ? value : 0), 0),
+        weekly: summary.importedWeeklyReviews ?? 0,
+        unsupported: summary.skippedUnsupportedRecords ?? 0,
+        skipped: summary.skippedInvalidRecords ?? 0,
       }),
     )
   }

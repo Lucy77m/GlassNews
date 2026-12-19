@@ -112,6 +112,7 @@ export const mobile = {
   'mobile.settings.exportCopied': '내보내기 내용이 클립보드에 복사되었습니다',
   'mobile.settings.exportFailed': '내보내기에 실패했습니다. 다시 시도해 주세요',
   'mobile.settings.backupImported': '피드 {feeds} · 북마크 {bookmarks} · 추적 {trackings} 가져옴',
+  'mobile.settings.sharedBackupImported': '호환 기록 {imported}건(주간 보고서 {weekly}건 포함)을 가져왔습니다. 유효하지 않거나 중복된 항목 {skipped}건을 건너뛰었습니다. 데스크톱 전용 R23 기록과 초안 {unsupported}건은 옮기지 않았습니다.',
   'mobile.settings.importFailed': '가져오기에 실패했습니다. 파일 형식을 확인하세요',
   'mobile.settings.aboutSection': '정보 및 개인정보',
   'mobile.settings.aboutDesc': '100% Local-First · 텔레메트리 없음 · 클라우드 없음 · MIT 라이선스',
