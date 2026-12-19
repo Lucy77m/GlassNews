@@ -11,10 +11,10 @@ const nativeNames = [
 const capacitor = [
   'android', 'core', 'app', 'browser', 'filesystem', 'haptics', 'network', 'share', 'splash-screen', 'status-bar',
 ]
+const browserInventoryId = 'virtual:glassnews/mobile-license-files'
 
-/** Build-time only. Vite receives original bytes; nothing is fetched at build or runtime. */
-export function noticeAssets(root) {
-  const files = new Map([
+function noticeSources() {
+  return new Map([
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
     ['LICENSE', 'LICENSE'],
     ['Inter-OFL.txt', 'node_modules/@fontsource/inter/LICENSE'],
@@ -23,13 +23,26 @@ export function noticeAssets(root) {
     ...capacitor.map(name => ['capacitor-' + name + '-MIT.txt', 'node_modules/@capacitor/' + name + '/LICENSE']),
     ...nativeNames.map(name => [name, 'mobile/legal/' + name]),
   ])
-  return new Map([...files].map(([name, source]) => ['licenses/' + name, readFileSync(join(root, source))]))
+}
+
+/** Build-time only. Vite receives original bytes; nothing is fetched from the internet. */
+export function noticeAssets(root) {
+  return new Map([...noticeSources()].map(([name, source]) => ['licenses/' + name, readFileSync(join(root, source))]))
 }
 
 /** Host build tool, never imported by the mobile JS runtime. */
 export function mobileOfflineNotices(root) {
   return {
     name: 'glassnews-mobile-offline-notices',
+    resolveId(id) {
+      if (id === browserInventoryId) return '\0' + browserInventoryId
+    },
+    load(id) {
+      if (id === '\0' + browserInventoryId) {
+        // The viewer gets only filenames of the very same assets emitted below, never host paths.
+        return 'export const bundledNoticeFiles = ' + JSON.stringify([...noticeSources().keys()])
+      }
+    },
     generateBundle() {
       for (const [fileName, source] of noticeAssets(root))
         this.emitFile({ type: 'asset', fileName, source })
