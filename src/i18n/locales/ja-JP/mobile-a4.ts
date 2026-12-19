@@ -222,6 +222,7 @@ export const mobileA4 = {
   'mobile.a4.settings.bgPermissionDenied': '通知権限未許可。要約はローカル受信箱に保存されます',
   'mobile.a4.settings.bgSave': '保存してシステムスケジューラへ同期',
   'mobile.a4.settings.bgSaved': 'バックグラウンド要約設定をシステムスケジューラへ同期しました',
+  'mobile.a4.settings.bgScheduleRejected': '設定は端末に保存されましたが、Android はバックグラウンド実行の設定を受け付けませんでした。もう一度お試しください。',
   'mobile.a4.settings.bgSavedLocalOnly': '設定をローカル保存しました。ネイティブ JobScheduler は Android アプリでのみ動作します',
   'mobile.a4.settings.bgConsume': 'バックグラウンド受信箱を確認',
   'mobile.a4.settings.bgConsumed': '受信箱に {inserted} 件追加 · 重複除外 {dup} 件',

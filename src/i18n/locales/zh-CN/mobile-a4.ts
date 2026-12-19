@@ -222,6 +222,7 @@ export const mobileA4 = {
   'mobile.a4.settings.bgPermissionDenied': '未授予通知权限，摘要仍会写入本地收件箱',
   'mobile.a4.settings.bgSave': '保存并同步到系统调度',
   'mobile.a4.settings.bgSaved': '后台摘要配置已同步到系统调度',
+  'mobile.a4.settings.bgScheduleRejected': '设置已保存在本机，但 Android 未接受后台调度。请重试。',
   'mobile.a4.settings.bgSavedLocalOnly': '配置已本地保存；原生 JobScheduler 仅在 Android 应用生效',
   'mobile.a4.settings.bgConsume': '检查后台收件箱',
   'mobile.a4.settings.bgConsumed': '收件箱新增 {inserted} 条 · 去重 {dup} 条',

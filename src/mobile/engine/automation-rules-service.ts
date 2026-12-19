@@ -669,7 +669,7 @@ export async function saveMobileBackgroundSyncConfig(
   const config = await buildMobileBackgroundSyncConfig(repo, { now: options.now })
   const bridge = options.bridge ?? createMobileBgSyncBridge()
   const uploaded = await bridge.saveConfig(JSON.stringify(config))
-  return { ok: true, config, uploaded }
+  return { ok: uploaded || bridge.backend === 'unavailable', config, uploaded }
 }
 
 function parsePublishedAt(raw: unknown): string | null {

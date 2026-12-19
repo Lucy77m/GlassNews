@@ -14,6 +14,10 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.util.Xml;
+import android.util.AtomicFile;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -33,6 +37,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import javax.net.ssl.HttpsURLConnection;
 import org.xmlpull.v1.XmlPullParser;
 
@@ -67,61 +72,80 @@ public class GlassNewsBgSyncJobService extends JobService {
         return thread;
     });
 
-    /** Schedule or cancel the persisted probe job according to the sanitized config. */
-    public static void scheduleOrCancel(Context context, BackgroundSyncConfigCodec.Config config) {
-        if (context == null) {
-            return;
-        }
-        try {
-            android.app.job.JobScheduler scheduler =
-                (android.app.job.JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-            if (scheduler == null) {
-                return;
+    static final Object CONFIG_LOCK = new Object();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    // onStartJob, onStopJob, onDestroy and the completion handler all run on the main looper.
+    private BackgroundProbeControl activeRun;
+    private Future<?> activeTask;
+
+    public static boolean scheduleOrCancel(Context context, BackgroundSyncConfigCodec.Config config) {
+        if (context == null) return false;
+        android.app.job.JobScheduler scheduler =
+            (android.app.job.JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+        if (scheduler == null) return false;
+        boolean enable = config != null && config.enabled && !config.feeds.isEmpty();
+        long intervalMs = enable ? Math.max(BackgroundSyncConfigCodec.MIN_INTERVAL_MINUTES, config.intervalMinutes) * 60_000L : 0L;
+        int network = enable && config.wifiOnly ? JobInfo.NETWORK_TYPE_UNMETERED : JobInfo.NETWORK_TYPE_ANY;
+        return BackgroundProbeControl.apply(enable, new BackgroundProbeControl.Scheduler() {
+            public boolean pending() { return scheduler.getPendingJob(JOB_ID) != null; }
+            public boolean matches() {
+                JobInfo job = scheduler.getPendingJob(JOB_ID);
+                return job != null && job.isPeriodic() && job.isPersisted() &&
+                    job.getIntervalMillis() == intervalMs && job.isRequireBatteryNotLow() == config.batteryNotLow &&
+                    job.getNetworkType() == network &&
+                    job.getService().equals(new ComponentName(context, GlassNewsBgSyncJobService.class));
             }
-            scheduler.cancel(JOB_ID);
-            if (config == null || !config.enabled || config.feeds.isEmpty()) {
-                return;
+            public void cancel() { scheduler.cancel(JOB_ID); }
+            public boolean replace() {
+                JobInfo.Builder builder = new JobInfo.Builder(JOB_ID, new ComponentName(context, GlassNewsBgSyncJobService.class));
+                builder.setPersisted(true);
+                builder.setPeriodic(intervalMs);
+                builder.setRequiresBatteryNotLow(config.batteryNotLow);
+                builder.setRequiredNetworkType(network);
+                return scheduler.schedule(builder.build()) == android.app.job.JobScheduler.RESULT_SUCCESS;
             }
-            JobInfo.Builder builder = new JobInfo.Builder(
-                JOB_ID,
-                new ComponentName(context, GlassNewsBgSyncJobService.class)
-            );
-            builder.setPersisted(true);
-            long intervalMs = Math.max(
-                BackgroundSyncConfigCodec.MIN_INTERVAL_MINUTES,
-                config.intervalMinutes
-            ) * 60_000L;
-            builder.setPeriodic(intervalMs);
-            builder.setRequiresBatteryNotLow(config.batteryNotLow);
-            builder.setRequiredNetworkType(
-                config.wifiOnly ? JobInfo.NETWORK_TYPE_UNMETERED : JobInfo.NETWORK_TYPE_ANY
-            );
-            scheduler.schedule(builder.build());
-        } catch (Exception ignored) {
-            // Scheduling failures never crash the app; the next foreground save retries.
-        }
+        });
     }
 
     @Override
     public boolean onStartJob(JobParameters params) {
-        EXECUTOR.execute(() -> {
-            try {
-                runProbe();
-            } catch (Exception ignored) {
-                // Single-run failures are isolated; onStopJob/retries are not requested.
-            } finally {
-                jobFinished(params, false);
+        stopActive();
+        final BackgroundProbeControl run = new BackgroundProbeControl(SystemClock::elapsedRealtime, 45_000L);
+        activeRun = run;
+        activeTask = EXECUTOR.submit(() -> {
+            try { runProbe(run); }
+            catch (Exception ignored) { /* A bounded, interrupted or failed probe retries next interval. */ }
+            finally {
+                mainHandler.post(() -> {
+                    if (activeRun != run) return;
+                    activeRun = null; activeTask = null;
+                    jobFinished(params, false);
+                });
             }
         });
         return true;
     }
 
-    @Override
-    public boolean onStopJob(JobParameters params) {
-        return false;
+    private void stopActive() {
+        if (activeRun != null) {
+            Runnable abort = activeRun.stop();
+            activeRun = null;
+            if (activeTask != null) activeTask.cancel(true);
+            activeTask = null;
+            if (abort != null) {
+                Thread release = new Thread(abort, "glassnews-bg-release");
+                release.setDaemon(true); release.start();
+            }
+        }
     }
 
-    private void runProbe() throws Exception {
+    @Override
+    public boolean onStopJob(JobParameters params) { stopActive(); return false; }
+    @Override
+    public void onDestroy() { stopActive(); super.onDestroy(); }
+
+    private void runProbe(BackgroundProbeControl run) throws Exception {
+        run.check();
         BackgroundSyncConfigCodec.Config config = readConfig();
         if (config == null || !config.enabled || config.feeds.isEmpty()) {
             return;
@@ -133,17 +157,19 @@ public class GlassNewsBgSyncJobService extends JobService {
         Set<String> seen = new HashSet<>();
 
         for (BackgroundSyncConfigCodec.Feed feed : config.feeds) {
+            run.check();
             if (!BackgroundSyncConfigCodec.isPublicHttpsUrl(feed.url)) {
                 continue;
             }
             List<FeedEntry> entries;
             try {
-                entries = fetchAndParseFeed(feed.url);
+                entries = fetchAndParseFeed(feed.url, run);
             } catch (Exception ignored) {
                 // One failing feed never blocks the other feeds.
                 continue;
             }
             for (FeedEntry entry : entries) {
+                run.check();
                 if (entry == null || entry.link.isEmpty() || entry.title.isEmpty()) {
                     continue;
                 }
@@ -190,24 +216,18 @@ public class GlassNewsBgSyncJobService extends JobService {
         }
 
         if (!newItems.isEmpty()) {
-            new GlassNewsBackgroundInbox(getFilesDir()).append(newItems);
+            run.effect(() -> new GlassNewsBackgroundInbox(getFilesDir()).append(newItems));
         }
-        maybeNotify(config, notifyItems, now);
+        run.effect(() -> maybeNotify(config, notifyItems, now));
     }
 
     private BackgroundSyncConfigCodec.Config readConfig() {
-        File file = new File(getFilesDir(), CONFIG_FILENAME);
-        if (!file.isFile()) {
-            return null;
-        }
-        try (FileInputStream in = new FileInputStream(file)) {
-            byte[] bytes = readLimited(in, 256 * 1024);
-            if (bytes == null) {
-                return null;
-            }
-            return BackgroundSyncConfigCodec.parseConfig(new String(bytes, StandardCharsets.UTF_8));
-        } catch (Exception ex) {
-            return null;
+        synchronized (CONFIG_LOCK) {
+            AtomicFile file = new AtomicFile(new File(getFilesDir(), CONFIG_FILENAME));
+            try (FileInputStream in = file.openRead()) {
+                byte[] bytes = readLimited(in, 256 * 1024);
+                return bytes == null ? null : BackgroundSyncConfigCodec.parseConfig(new String(bytes, StandardCharsets.UTF_8));
+            } catch (Exception ex) { return null; }
         }
     }
 
@@ -310,7 +330,8 @@ public class GlassNewsBgSyncJobService extends JobService {
         );
     }
 
-    private static List<FeedEntry> fetchAndParseFeed(String urlText) throws IOException {
+    private static List<FeedEntry> fetchAndParseFeed(String urlText, BackgroundProbeControl run) throws IOException {
+        run.check();
         URL url = new URL(urlText);
         HttpURLConnection raw = (HttpURLConnection) url.openConnection();
         if (!(raw instanceof HttpsURLConnection)) {
@@ -319,9 +340,10 @@ public class GlassNewsBgSyncJobService extends JobService {
         }
         HttpsURLConnection connection = (HttpsURLConnection) raw;
         try {
+            run.track(connection::disconnect);
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
+            connection.setConnectTimeout(run.timeout(CONNECT_TIMEOUT_MS));
+            connection.setReadTimeout(run.timeout(READ_TIMEOUT_MS));
             connection.setRequestMethod("GET");
             connection.setRequestProperty("User-Agent", "GlassNewsMobile/0.1.1 (BackgroundProbe)");
             connection.setRequestProperty(
@@ -334,13 +356,14 @@ public class GlassNewsBgSyncJobService extends JobService {
                 return new ArrayList<>();
             }
             try (InputStream in = connection.getInputStream()) {
-                byte[] body = readLimited(in, MAX_FEED_BYTES);
+                byte[] body = readLimited(in, MAX_FEED_BYTES, run);
                 if (body == null || body.length == 0) {
                     return new ArrayList<>();
                 }
                 return parseFeedXml(body);
             }
         } finally {
+            run.untrack();
             try {
                 connection.disconnect();
             } catch (Exception ignored) {
@@ -490,11 +513,18 @@ public class GlassNewsBgSyncJobService extends JobService {
     }
 
     private static byte[] readLimited(InputStream in, int maxBytes) throws IOException {
+        return readLimited(in, maxBytes, null);
+    }
+
+    private static byte[] readLimited(InputStream in, int maxBytes, BackgroundProbeControl run) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int total = 0;
         int read;
-        while ((read = in.read(buffer)) >= 0) {
+        while (true) {
+            if (run != null) run.check();
+            read = in.read(buffer);
+            if (read < 0) break;
             if (read == 0) {
                 continue;
             }

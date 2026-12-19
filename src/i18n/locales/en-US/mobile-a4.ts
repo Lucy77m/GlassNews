@@ -222,6 +222,7 @@ export const mobileA4 = {
   'mobile.a4.settings.bgPermissionDenied': 'Permission not granted; summaries still go to the local inbox',
   'mobile.a4.settings.bgSave': 'Save and sync to system scheduler',
   'mobile.a4.settings.bgSaved': 'Background summary config synced to system scheduler',
+  'mobile.a4.settings.bgScheduleRejected': 'Settings saved locally. Android did not accept the background schedule; try again.',
   'mobile.a4.settings.bgSavedLocalOnly': 'Config saved locally; native JobScheduler only runs in the Android app',
   'mobile.a4.settings.bgConsume': 'Check background inbox',
   'mobile.a4.settings.bgConsumed': 'Inbox added {inserted} · deduped {dup}',

@@ -88,7 +88,8 @@ export function MobileBackgroundSyncCard({
     try {
       const res = await saveMobileBackgroundSyncConfig(repo, { bridge })
       onShowToast(
-        res.uploaded ? t('mobile.a4.settings.bgSaved') : t('mobile.a4.settings.bgSavedLocalOnly'),
+        !res.ok ? t('mobile.a4.settings.bgScheduleRejected') :
+          res.uploaded ? t('mobile.a4.settings.bgSaved') : t('mobile.a4.settings.bgSavedLocalOnly'),
       )
     } finally {
       setBusy(false)

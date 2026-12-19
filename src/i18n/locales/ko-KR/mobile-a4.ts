@@ -222,6 +222,7 @@ export const mobileA4 = {
   'mobile.a4.settings.bgPermissionDenied': '알림 권한이 없습니다. 요약은 로컬 수신함에 저장됩니다',
   'mobile.a4.settings.bgSave': '저장 후 시스템 스케줄러에 동기화',
   'mobile.a4.settings.bgSaved': '백그라운드 요약 설정을 시스템 스케줄러에 동기화했습니다',
+  'mobile.a4.settings.bgScheduleRejected': '설정은 기기에 저장되었지만 Android가 백그라운드 예약을 수락하지 않았습니다. 다시 시도하세요.',
   'mobile.a4.settings.bgSavedLocalOnly': '설정을 로컬에 저장했습니다. 네이티브 JobScheduler는 Android 앱에서만 동작합니다',
   'mobile.a4.settings.bgConsume': '백그라운드 수신함 확인',
   'mobile.a4.settings.bgConsumed': '수신함 {inserted}건 추가 · 중복 제외 {dup}건',

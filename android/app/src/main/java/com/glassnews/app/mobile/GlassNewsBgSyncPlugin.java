@@ -3,6 +3,8 @@ package com.glassnews.app.mobile;
 import android.Manifest;
 import android.content.Context;
 import android.os.Build;
+import android.util.AtomicFile;
+import java.io.IOException;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -54,13 +56,21 @@ public class GlassNewsBgSyncPlugin extends Plugin {
             return;
         }
         try {
-            File file = new File(context.getFilesDir(), CONFIG_FILENAME);
-            byte[] bytes = config.toJsonString().getBytes(StandardCharsets.UTF_8);
-            try (FileOutputStream out = new FileOutputStream(file)) {
-                out.write(bytes);
-                out.flush();
+            synchronized (GlassNewsBgSyncJobService.CONFIG_LOCK) {
+                AtomicFile file = new AtomicFile(new File(context.getFilesDir(), CONFIG_FILENAME));
+                byte[] bytes = config.toJsonString().getBytes(StandardCharsets.UTF_8);
+                FileOutputStream out = file.startWrite();
+                try {
+                    out.write(bytes);
+                    if (!GlassNewsBgSyncJobService.scheduleOrCancel(context, config)) {
+                        throw new IOException("Android did not accept the requested schedule");
+                    }
+                    file.finishWrite(out);
+                } catch (Exception failure) {
+                    file.failWrite(out);
+                    throw failure;
+                }
             }
-            GlassNewsBgSyncJobService.scheduleOrCancel(context, config);
             call.resolve();
         } catch (Exception ex) {
             call.reject("Failed to persist background sync config");
