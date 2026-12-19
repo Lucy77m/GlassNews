@@ -42,8 +42,14 @@ describe('Mobile Stage A1 W3: Sync Engine, Readability Reader & Free Translation
     let active = 0
     let maxActive = 0
 
-    const makeMockAdapter = (id: string, shouldFail = false): SourceAdapter => ({
-      id: id as SourceAdapter['id'],
+    // These stubs never fetch URLs. Give each adapter a representative article
+    // host so this positive fixture exercises real writes through the domain guard.
+    const hosts = {
+      cls: 'cls.cn', ithome: 'ithome.com', zhihu: 'zhihu.com',
+      kr36: '36kr.com', sspai: 'sspai.com', juejin: 'juejin.cn',
+    } as const
+    const makeMockAdapter = (id: keyof typeof hosts, shouldFail = false): SourceAdapter => ({
+      id,
       label: `Mock ${id}`,
       region: 'cn',
       defaultCategory: 'tech',
@@ -62,7 +68,7 @@ describe('Mobile Stage A1 W3: Sync Engine, Readability Reader & Free Translation
           {
             title: `OpenAI launches new model update ${id}`,
             excerpt: `Detailed report from ${id} about OpenAI new model release.`,
-            url: mkUrl('https', 'cls.cn', `/detail/${id}`),
+            url: mkUrl('https', hosts[id], `/detail/${id}`),
             sourceRank: 1,
             publishedAt: '2026-06-20T08:00:00.000Z',
           },
@@ -89,11 +95,18 @@ describe('Mobile Stage A1 W3: Sync Engine, Readability Reader & Free Translation
     expect(maxActive).toBeLessThanOrEqual(4)
     expect(res.succeededTasks).toBe(5)
     expect(res.failedTasks).toBe(1)
+    expect(res.blockedDomainCount).toBe(0)
+    expect(res.sourceCount).toBe(5)
+    expect((await repo.listSources()).map(row => row.platform).sort()).toEqual(['cls', 'juejin', 'kr36', 'sspai', 'zhihu'])
     expect(res.errors[0]?.id).toBe('ithome')
     expect(res.frontPage.length).toBeLessThanOrEqual(3)
 
     const states = await repo.listAdapterStates()
     const failedState = states.find((s) => s.adapter_id === 'ithome')
+    expect(states.filter(state => state.adapter_id !== 'ithome')).toHaveLength(5)
+    for (const state of states.filter(state => state.adapter_id !== 'ithome')) {
+      expect(state).toMatchObject({ item_count: 1, last_success_at: res.syncedAt, last_error: null })
+    }
     expect(failedState?.consecutive_failures).toBe(1)
     expect(failedState?.last_error).toContain('ECONNRESET')
   })

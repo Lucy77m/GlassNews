@@ -29,6 +29,24 @@ describe('A5 N06: a completed request is not necessarily a refreshed source', ()
     expect(reindex).not.toHaveBeenCalled()
   })
 
+  it('distinguishes a completed but filtered request from one that stores an eligible story', async () => {
+    const repo = new InMemoryMobileRepository(); await repo.init()
+    const previous = '2026-01-01T00:00:00.000Z'
+    await repo.upsertAdapterState({ adapter_id: 'zhihu', enabled: 1, network_tier: 'cn-direct', last_synced_at: previous,
+      last_success_at: previous, last_error: null, consecutive_failures: 0, item_count: 1, error_kind: null })
+    const result = await syncMobileAll(repo, { tasksOverride: [{
+      kind: 'adapter', id: 'zhihu', label: 'Fixture Zhihu', category: 'tech', networkTier: 'cn-direct',
+      adapter: {
+        id: 'zhihu', label: 'Fixture Zhihu', defaultCategory: 'tech', region: 'cn', networkTier: 'cn-direct',
+        defaultEnabled: true, hasFullText: false,
+        fetchItems: async () => [{ title: 'Fixture article', excerpt: '', url: 'https://example.org/article', sourceRank: 1 }],
+      },
+    }], runRetention: false, runEcosystem: false, runDerived: false, runAutomation: false })
+    expect(result).toMatchObject({ totalTasks: 1, failedTasks: 0, succeededTasks: 0, sourceCount: 0, blockedDomainCount: 1 })
+    expect(await repo.listSources()).toEqual([])
+    expect((await repo.listAdapterStates())[0]).toMatchObject({ last_success_at: previous, last_synced_at: result.syncedAt, item_count: 0, last_error: null })
+  })
+
   it.each([
     [2, 2, 0, 'All requests failed', true],
     [2, 1, 3, 'sources failed', true],
