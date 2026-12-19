@@ -16,6 +16,7 @@ import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -23,6 +24,9 @@ import android.webkit.WebView;
 import androidx.core.content.FileProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitor;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 import com.getcapacitor.Bridge;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -168,8 +172,7 @@ public final class GlassNewsMobileFileInteropTest {
             record(phase, 3);
 
             enter(Phase.NATIVE_ACTIVITY_REOPEN);
-            closeActivity();
-            start();
+            JSONObject nativeReopen = recreateNativeActivity();
             settings();
             assertNativeStore();
             checkLibrary(ALL_TITLES);
@@ -195,7 +198,8 @@ public final class GlassNewsMobileFileInteropTest {
                 .put("driver", "capacitor-sqlite").put("desktopSchemaVersion", 23)
                 .put("fixtureIndexSha256", indexSha).put("desktopBackupSha256", digest(direct))
                 .put("desktopGnxferSha256", digest(migration)).put("desktopCredentialsIncluded", false)
-                .put("events", events).put("exportedFilename", OUT).put("exportedBytes", exported.length())
+                .put("events", events).put("nativeActivityReopen", nativeReopen)
+                .put("exportedFilename", OUT).put("exportedBytes", exported.length())
                 .put("exportedSha256", digest(mobile)).put("bookmarkTitles", new JSONArray(ALL_TITLES))
                 .put("directPick", "User-facing Settings button + actual native WebView file chooser request; the OS pick result was supplied by the test.")
                 .put("gnxferInput", "User-facing package text and passphrase controls; real foreground import on Android.")
@@ -208,9 +212,9 @@ public final class GlassNewsMobileFileInteropTest {
                 .put("phase", phase).put("events", events).put("errorType", failure.getClass().getSimpleName());
             writeNew("interop-failure.json", (evidence.toString(2) + "\n").getBytes(StandardCharsets.UTF_8));
             throw failure;
-        } finally {
-            closeActivity();
         }
+        // The isolated runner owns teardown after AndroidJUnit reports; do not finish the
+        // last foreground Activity while it is still sealing the native export proof.
     }
 
     private void enter(Phase next) {
@@ -411,14 +415,56 @@ public final class GlassNewsMobileFileInteropTest {
         });
     }
 
-    private void closeActivity() {
+    private JSONObject recreateNativeActivity() throws Exception {
+        assertOffline();
         MainActivity previous = activity;
-        if (previous != null) {
-            instrumentation.runOnMainSync(previous::finish);
-            instrumentation.waitForIdleSync();
-            activity = null;
-            web = null;
-        }
+        WebView previousWeb = web;
+        assertNotNull("The original Activity is required", previous);
+        assertNotNull("The original local WebView is required", previousWeb);
+        int processId = Process.myPid();
+        AtomicInteger taskId = new AtomicInteger(-1);
+        instrumentation.runOnMainSync(() -> {
+            ActivityLifecycleMonitor lifecycle = ActivityLifecycleMonitorRegistry.getInstance();
+            assertEquals("The original app Activity must be resumed", Stage.RESUMED, lifecycle.getLifecycleStageOf(previous));
+            assertTrue("The original app Activity must own the window",
+                previous.hasWindowFocus() && !previous.isFinishing() && !previous.isDestroyed());
+            taskId.set(previous.getTaskId());
+            assertTrue("Expected an existing Android task", taskId.get() >= 0);
+            previous.recreate();
+        });
+        await("destroyed original and newly resumed local WebView in the same Android task", () -> {
+            assertOffline();
+            AtomicReference<MainActivity> replacement = new AtomicReference<>();
+            AtomicReference<WebView> newWeb = new AtomicReference<>();
+            instrumentation.runOnMainSync(() -> {
+                ActivityLifecycleMonitor lifecycle = ActivityLifecycleMonitorRegistry.getInstance();
+                if (!previous.isDestroyed() || lifecycle.getLifecycleStageOf(previous) != Stage.DESTROYED) return;
+                for (Activity item : lifecycle.getActivitiesInStage(Stage.RESUMED)) {
+                    if (!(item instanceof MainActivity) || item == previous || item.isFinishing()
+                        || item.isDestroyed() || !item.hasWindowFocus()) continue;
+                    assertEquals("Activity recreation must not start a different task", taskId.get(), item.getTaskId());
+                    assertEquals("Activity recreation must keep the app process", processId, Process.myPid());
+                    assertTrue("Activity recreation must keep the existing app instance",
+                        previous.getApplication() == item.getApplication());
+                    MainActivity resumed = (MainActivity) item;
+                    Bridge bridge = resumed.getBridge();
+                    WebView current = bridge == null ? null : bridge.getWebView();
+                    if (current == null || current == previousWeb || !current.isShown()
+                        || current.getWidth() <= 0 || current.getHeight() <= 0 || !local(current.getUrl())) continue;
+                    assertNull("Only one newly resumed real app Activity can own the WebView", replacement.get());
+                    replacement.set(resumed);
+                    newWeb.set(current);
+                }
+            });
+            if (replacement.get() == null) return false;
+            activity = replacement.get();
+            web = newWeb.get();
+            return yes("document.querySelector('#root .gn-mobile-shell')!==null");
+        });
+        assertOffline();
+        return new JSONObject().put("method", "Activity.recreate")
+            .put("oldDestroyed", true).put("newResumed", true).put("freshLocalWebView", true)
+            .put("sameTask", true).put("sameProcess", true);
     }
 
     private void settings() throws Exception {
