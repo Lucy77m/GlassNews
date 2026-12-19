@@ -1,5 +1,6 @@
 import type { LocalSyncEntityKind } from '@/contracts/r21'
 import { atomicMemoryWrites, type MobileAtomicWriter } from './atomic-writes'
+import { settingsKvWrites, type SettingsSyncRevision } from './settings-sync-revision'
 import {
   DEFAULT_MOBILE_SETTINGS,
   MOBILE_SCHEMA_VERSION,
@@ -155,7 +156,7 @@ export interface MobileRepository {
   getKv(key: string): Promise<string | null>
   setKv(key: string, value: string): Promise<void>
   getSettings(): Promise<MobileSettings>
-  saveSettings(patch: Partial<MobileSettings>): Promise<MobileSettings>
+  saveSettings(patch: Partial<MobileSettings>, acceptedRevision?: SettingsSyncRevision): Promise<MobileSettings>
   getOrCreateDeviceId(): Promise<string>
 
   // Stage A3 schema v3 — R17 report revisions & R15 rank history
@@ -868,10 +869,10 @@ export class InMemoryMobileRepository implements MobileRepository {
     return mergeMobileSettings(await this.getKv('mobile_settings'))
   }
 
-  async saveSettings(patch: Partial<MobileSettings>): Promise<MobileSettings> {
+  async saveSettings(patch: Partial<MobileSettings>, acceptedRevision?: SettingsSyncRevision): Promise<MobileSettings> {
     const current = await this.getSettings()
     const next = settingsForWrite(current, patch)
-    await this.setKv('mobile_settings', JSON.stringify(next))
+    for (const {key,value,updated_at} of settingsKvWrites(current,next,acceptedRevision)) this.kv.set(key,{value,updated_at})
     return next
   }
 

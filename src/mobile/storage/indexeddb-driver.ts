@@ -1,3 +1,4 @@
+import { settingsKvWrites, type SettingsSyncRevision } from './settings-sync-revision'
 import type { LocalSyncEntityKind } from '@/contracts/r21'
 import type { MobileAtomicWriter } from './atomic-writes'
 import {
@@ -609,10 +610,10 @@ export class IndexedDbMobileRepository implements MobileRepository {
     return mergeMobileSettings(await this.getKv('mobile_settings'))
   }
 
-  async saveSettings(patch: Partial<MobileSettings>): Promise<MobileSettings> {
+  async saveSettings(patch: Partial<MobileSettings>, acceptedRevision?: SettingsSyncRevision): Promise<MobileSettings> {
     const current = await this.getSettings()
     const next = settingsForWrite(current, patch)
-    await this.setKv('mobile_settings', JSON.stringify(next))
+    await this.putMany('mobile_kv',settingsKvWrites(current,next,acceptedRevision))
     return next
   }
 

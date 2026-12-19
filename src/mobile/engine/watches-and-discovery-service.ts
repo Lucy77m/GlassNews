@@ -235,7 +235,7 @@ export async function syncMobileWebWatch(
       dateSelector: row.date_selector,
     })
     if (!result.ok) {
-      await repo.upsertWebWatchSource({ ...row, last_synced_at: nowIso, last_error: result.error ?? '未提取到条目', consecutive_failures: row.consecutive_failures + 1, updated_at: nowIso })
+      await repo.upsertWebWatchSource({ ...row, last_synced_at: nowIso, last_error: result.error ?? '未提取到条目', consecutive_failures: row.consecutive_failures + 1 })
       return { ok: false, feedId: id, provider: 'web-watch', imported: 0, updated: 0, error: result.error }
     }
     const rows: MobileSourceRow[] = []
@@ -244,11 +244,11 @@ export async function syncMobileWebWatch(
       if (source) rows.push(source)
     }
     if (rows.length > 0) await repo.upsertSources(rows)
-    await repo.upsertWebWatchSource({ ...row, last_synced_at: nowIso, last_success_at: nowIso, last_error: null, consecutive_failures: 0, item_count: rows.length, updated_at: nowIso })
+    await repo.upsertWebWatchSource({ ...row, last_synced_at: nowIso, last_success_at: nowIso, last_error: null, consecutive_failures: 0, item_count: rows.length })
     return { ok: true, feedId: id, provider: 'web-watch', imported: rows.length, updated: 0, itemCount: rows.length }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    await repo.upsertWebWatchSource({ ...row, last_synced_at: nowIso, last_error: message.slice(0, 240), consecutive_failures: row.consecutive_failures + 1, updated_at: nowIso })
+    await repo.upsertWebWatchSource({ ...row, last_synced_at: nowIso, last_error: message.slice(0, 240), consecutive_failures: row.consecutive_failures + 1 })
     return { ok: false, feedId: id, provider: 'web-watch', imported: 0, updated: 0, error: message }
   }
 }
@@ -444,12 +444,11 @@ export async function syncMobileSearchWatch(
       last_error: null,
       consecutive_failures: 0,
       item_count: rows.length,
-      updated_at: nowIso,
     })
     return { ok: true, feedId: id, provider, imported: rows.length, updated: 0, itemCount: rows.length, quotaRemaining: Math.max(0, row.daily_quota_limit - nextUsed) }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    await repo.upsertSearchWatchFeed({ ...row, last_synced_at: nowIso, last_error: message.slice(0, 240), consecutive_failures: row.consecutive_failures + 1, updated_at: nowIso })
+    await repo.upsertSearchWatchFeed({ ...row, last_synced_at: nowIso, last_error: message.slice(0, 240), consecutive_failures: row.consecutive_failures + 1 })
     return { ok: false, feedId: id, provider, imported: 0, updated: 0, error: message }
   }
 }

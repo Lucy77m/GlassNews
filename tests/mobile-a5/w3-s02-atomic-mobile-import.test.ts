@@ -37,6 +37,12 @@ describe('A5 S02 all selected mobile backup writes commit together', () => {
       } as unknown as SQLiteDBConnection
       const r=new CapacitorSqliteMobileRepository(adapter)
       await r.saveSettings({locale:'ja-JP'})
+      // The fixture's own edit atomically persists its settings and private version;
+      // measure exactly the independent restore transaction from this point.
+      expect(batches).toEqual([true])
+      expect((await r.getSettings()).locale).toBe('ja-JP')
+      expect(JSON.parse(await r.getKv('mobile_sync_settings_revision') ?? '{}').updatedAt).toMatch(/^\d{4}-/)
+      batches.length=0
       expect(await importMobileBackupV4(r,backup)).toMatchObject({ok:false,importedFeeds:0})
       expect(batches).toEqual([true]);expect((await r.getSettings()).locale).toBe('ja-JP');expect(await r.listFeeds()).toHaveLength(0)
       db.exec('DROP TRIGGER fail_one')
@@ -53,6 +59,7 @@ describe('A5 S02 all selected mobile backup writes commit together', () => {
       let stopped=false
       const tx={oncomplete:()=>{},onabort:()=>{},onerror:()=>{}, abort(){stopped=true;aborted.push(names);queueMicrotask(()=>tx.onabort())},
         objectStore(name:string){return {put(v:unknown){if(name==='bookmarks'&&reject) throw Error('fixture put');pending.push([name,v])},
+          get(k:string){const req={result:(rows.get(name)??[]).find(r=>(r as {key?:string}).key===k),onsuccess:()=>{}};queueMicrotask(()=>req.onsuccess());return req},
           getAll(){const req={result: [] as unknown[],onsuccess:()=>{}};queueMicrotask(()=>req.onsuccess());return req} }} }
       if(mode==='readwrite') {txRequests.push(names);queueMicrotask(()=>{if(stopped)return;for(const [k,v] of pending)rows.set(k,[...rows.get(k)??[],v]);tx.oncomplete()})}
       return tx

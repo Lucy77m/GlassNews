@@ -1,3 +1,4 @@
+import { settingsKvWrites, type SettingsSyncRevision } from './settings-sync-revision'
 import {
   CapacitorSQLite,
   SQLiteConnection,
@@ -797,10 +798,13 @@ export class CapacitorSqliteMobileRepository implements MobileRepository {
     return mergeMobileSettings(await this.getKv('mobile_settings'))
   }
 
-  async saveSettings(patch: Partial<MobileSettings>): Promise<MobileSettings> {
+  async saveSettings(patch: Partial<MobileSettings>, acceptedRevision?: SettingsSyncRevision): Promise<MobileSettings> {
     const current = await this.getSettings()
     const next = settingsForWrite(current, patch)
-    await this.setKv('mobile_settings', JSON.stringify(next))
+    await this.requireDb().executeSet(settingsKvWrites(current,next,acceptedRevision).map(row => ({
+      statement: 'INSERT OR REPLACE INTO mobile_kv (key, value, updated_at) VALUES (?, ?, ?)',
+      values: [row.key, row.value, row.updated_at],
+    })),true)
     return next
   }
 

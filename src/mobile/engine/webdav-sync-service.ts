@@ -20,6 +20,7 @@ import {
 } from '@/core'
 import { isTranslationTargetLang } from '@/contracts/translation'
 import { isUiLocale } from '@/i18n/types'
+import { readSettingsRevision, settingsSyncSubset } from '@/mobile/storage/settings-sync-revision'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { forgetManualAdd, honorLocalManualAdds } from './manual-readd-proof'
 import { createMobileWebdavFetchImpl } from '@/mobile/native/http-bridge'
@@ -133,20 +134,6 @@ function asClockString(value: unknown): string {
   if (typeof value !== 'string') return ''
   const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value.trim())
   return match ? `${match[1]!.padStart(2, '0')}:${match[2]}` : ''
-}
-
-function buildSanitizedSettingsSubset(settings: MobileSettings): Record<string, unknown> {
-  return sanitizeSyncPayload({
-    paperTheme: settings.paperTheme,
-    locale: settings.locale,
-    fontScale: settings.fontScale,
-    retentionDays: settings.retentionDays,
-    defaultTranslationTarget: settings.defaultTranslationTarget,
-    mutedKeywords: [...settings.mutedKeywords],
-    spotlightKeywords: [...settings.spotlightKeywords],
-    ttsRate: settings.ttsRate,
-    podcastRate: settings.podcastRate,
-  })
 }
 
 /**
@@ -410,7 +397,8 @@ export async function buildMobileSyncEnvelope(
     })
   }
 
-  push('settings_subset', 'default', nowIso, buildSanitizedSettingsSubset(settings))
+  const settingsRevision = await readSettingsRevision(repo)
+  push('settings_subset', 'default', settingsRevision.updatedAt, settingsSyncSubset(settings), settingsRevision.deviceId || deviceId)
 
   // Losslessly re-attach desktop-only entities stored in sync_passthrough_entities
   for (const pt of passthroughs) {
@@ -546,6 +534,8 @@ export async function applyMobileSyncEnvelope(
 
   // 2. Apply surviving entities sequentially
   const existingTrackings = new Map((await repo.listTopicTrackings()).map((t) => [t.topic_id, t]))
+  const webWatchRows = new Map((envelope.entities?.some(e => e?.kind === 'web_watch') ? await repo.listWebWatchSources() : []).map(r => [r.id,r]))
+  const searchWatchRows = new Map((envelope.entities?.some(e => e?.kind === 'search_watch') ? await repo.listSearchWatchFeeds() : []).map(r => [r.id,r]))
   const readBatch: Array<{ item_key: string; read_at: string }> = []
 
   await runSequentially(envelope.entities ?? [], async (raw) => {
@@ -711,7 +701,12 @@ export async function applyMobileSyncEnvelope(
           patch.podcastRate = p.podcastRate
         }
         if (Object.keys(patch).length > 0) {
-          await repo.saveSettings(patch)
+          const prior = await readSettingsRevision(repo)
+          const previousId = prior.deviceId || await repo.getOrCreateDeviceId()
+          const diff = Date.parse(e.updatedAt) - Date.parse(prior.updatedAt)
+          if (diff > 0 || (diff === 0 && e.deviceId >= previousId)) {
+            await repo.saveSettings(patch,{updatedAt:e.updatedAt,deviceId:e.deviceId})
+          }
         }
         break
       }
@@ -763,6 +758,8 @@ export async function applyMobileSyncEnvelope(
         const pageUrl = String(p.pageUrl ?? '').trim()
         const name = String(p.name ?? '').trim()
         if (!pageUrl || !name) break
+        const prior = webWatchRows.get(e.id)
+        if (prior && Date.parse(prior.updated_at) > Date.parse(e.updatedAt)) break
         await repo.upsertWebWatchSource({
           id: e.id,
           name: name.slice(0, 120),
@@ -775,12 +772,12 @@ export async function applyMobileSyncEnvelope(
           category: String(p.category ?? 'hot'),
           region: String(p.region ?? 'cn'),
           enabled: p.enabled === true || p.enabled === 1 ? 1 : 0,
-          last_synced_at: null,
-          last_success_at: null,
-          last_error: null,
-          consecutive_failures: 0,
-          item_count: 0,
-          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          last_synced_at: prior?.last_synced_at ?? null,
+          last_success_at: prior?.last_success_at ?? null,
+          last_error: prior?.last_error ?? null,
+          consecutive_failures: prior?.consecutive_failures ?? 0,
+          item_count: prior?.item_count ?? 0,
+          created_at: prior?.created_at || (typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso),
           updated_at: e.updatedAt || nowIso,
         })
         break
@@ -789,6 +786,8 @@ export async function applyMobileSyncEnvelope(
         const query = String(p.query ?? '').trim()
         const name = String(p.name ?? '').trim()
         if (!query || !name) break
+        const prior = searchWatchRows.get(e.id)
+        if (prior && Date.parse(prior.updated_at) > Date.parse(e.updatedAt)) break
         await repo.upsertSearchWatchFeed({
           id: e.id,
           name: name.slice(0, 120),
@@ -802,14 +801,14 @@ export async function applyMobileSyncEnvelope(
           region: String(p.region ?? 'cn'),
           enabled: p.enabled === true || p.enabled === 1 ? 1 : 0,
           daily_quota_limit: Number(p.dailyQuotaLimit ?? 20) || 20,
-          daily_requests_used: 0,
-          quota_date: '',
-          last_synced_at: null,
-          last_success_at: null,
-          last_error: null,
-          consecutive_failures: 0,
-          item_count: 0,
-          created_at: typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso,
+          daily_requests_used: prior?.daily_requests_used ?? 0,
+          quota_date: prior?.quota_date ?? '',
+          last_synced_at: prior?.last_synced_at ?? null,
+          last_success_at: prior?.last_success_at ?? null,
+          last_error: prior?.last_error ?? null,
+          consecutive_failures: prior?.consecutive_failures ?? 0,
+          item_count: prior?.item_count ?? 0,
+          created_at: prior?.created_at || (typeof p.createdAt === 'string' && p.createdAt ? p.createdAt : e.updatedAt || nowIso),
           updated_at: e.updatedAt || nowIso,
         })
         break
