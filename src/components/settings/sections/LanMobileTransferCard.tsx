@@ -124,7 +124,9 @@ export function LanMobileTransferCard() {
         passphrase: importPassphrase.trim(),
       })
       if (res.ok) {
-        setStatus(t('r21.lanTransfer.importDone'))
+        setStatus(typeof res.importedRecordCount === 'number'
+          ? t('settings.mobileBackupSubsetImported', { count: res.importedRecordCount })
+          : t('r21.lanTransfer.importDone'))
         setImportText('')
         setImportPassphrase('')
       } else {

@@ -31,7 +31,8 @@ import {
 } from '@/mobile/native/lan-transfer-bridge'
 import type { MobileLanTransferDirection, MobileLanTransferRunRow, MobileLanTransferRunStatus, MobileRepository } from '@/mobile/storage'
 import { buildMobileSyncEnvelope, applyMobileSyncEnvelope } from './webdav-sync-service'
-import { importMobileBackupV4, exportMobileBackupV4, MOBILE_BACKUP_FORMAT } from './interop-service'
+import { importMobileBackupV4, exportMobileBackupV4, type BackupImportSummary } from './interop-service'
+import { selectGnxferBackup } from '@/core/gnxfer-backup-shape'
 
 export interface MobileLanSyncOptions {
   requestImpl?: (request: MobileLanNativeRequest) => Promise<MobileLanNativeResponse>
@@ -436,18 +437,13 @@ export async function importMobileGnxferPackage(
 
   try {
     const nowIso = (options.now ?? new Date()).toISOString()
-    const data = (payload.data ?? {}) as Record<string, unknown>
-    const settings = (payload.settings ?? {}) as Record<string, unknown>
-    const backupLike = {
-      format: MOBILE_BACKUP_FORMAT,
-      schemaVersion: 4,
-      version: 4,
-      source: 'glassnews-mobile',
-      secretFree: true,
-      exportedAt: payload.exportedAt || nowIso,
-      data: { ...data, settings },
+    const selected = selectGnxferBackup(payload)
+    if (!selected && (!payload.credentials || Object.keys(payload.data ?? {}).length > 0)) {
+      return failure('No supported backup data in migration package')
     }
-    const summary = await importMobileBackupV4(repo, JSON.stringify(backupLike))
+    const summary: BackupImportSummary = selected
+      ? await importMobileBackupV4(repo, JSON.stringify(selected.backup))
+      : { ok: true, importedFeeds: 0, importedBookmarks: 0, importedReadItems: 0, importedTrackings: 0 }
     if (!summary.ok) return failure(summary.error || 'Backup import failed')
 
     const vault = options.vault ?? createMobileVault()
@@ -524,12 +520,17 @@ export async function importMobileGnxferPackage(
       }
     }
 
+    const count = Object.entries(summary).reduce((sum, [key, value]) =>
+      sum + (key.startsWith('imported') && typeof value === 'number' ? value : 0), 0)
+    if (!selected && !applied.webdav && !applied.feedSync && !applied.byok) {
+      return failure('Migration package did not apply any data')
+    }
     const completedAt = new Date().toISOString()
     const auditId = await recordLanAudit(repo, {
       direction: 'import',
       mode: 'gnxfer',
       status: 'completed',
-      itemCount: (summary.importedBookmarks || 0) + (summary.importedFeeds || 0) + (summary.importedHighlights || 0),
+      itemCount: count,
       byteSize: packageText.length,
       durationMs: Date.now() - startedMs,
       errorCode: null,

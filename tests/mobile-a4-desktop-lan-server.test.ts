@@ -124,7 +124,8 @@ describe('Mobile Stage A4 W7 — Desktop LAN transfer server, ephemeral certific
       feedSync: [{ id: 'acc1', provider: 'freshrss' as const, baseUrl: mkUrl('fresh.example.com', ''), username: 'u', secret: 'fresh-secret' }],
       byok: [{ providerId: 'p1', apiKey: 'sk-secret' }],
     }
-    const backupPayload = { format: 'glassnews-backup', schemaVersion: 4, data: {} }
+    const backupPayload = { format: 'glassnews-backup', schemaVersion: 4,
+      data: { settings: { appearance: { language: 'ja-JP' } } } }
     const withCreds = await exportDesktopGnxferPackage({
       passphrase: 'desktop-pass-123',
       includeCredentials: true,
@@ -159,7 +160,7 @@ describe('Mobile Stage A4 W7 — Desktop LAN transfer server, ephemeral certific
       importedSettings: true,
       credentialsApplied: { webdav: true, feedSync: 1, byok: 1 },
     })
-    expect(appliedBackups).toHaveLength(1)
+    expect(appliedBackups).toEqual([backupPayload])
     expect(appliedCredentials).toHaveLength(1)
 
     const wrongPass = await importDesktopGnxferPackage(withCreds.packageText!, 'wrong-passphrase', {

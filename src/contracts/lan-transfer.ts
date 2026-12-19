@@ -40,6 +40,7 @@ export interface LanTransferGnxferImportResult {
   includeCredentials?: boolean
   backupImported?: boolean
   importedSettings?: boolean
+  importedRecordCount?: number
   credentialsApplied?: { webdav: boolean; feedSync: number; byok: number }
   error?: string
 }

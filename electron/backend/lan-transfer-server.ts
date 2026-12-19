@@ -24,6 +24,7 @@ import {
   type GnxferPayload,
 } from '../../src/core/lan-transfer-protocol-pure'
 import { mergeManyLocalSyncEnvelopes } from '../../src/core/local-sync-merge-pure'
+import { selectGnxferBackup } from '../../src/core/gnxfer-backup-shape'
 
 export const LAN_TRANSFER_DEFAULT_TTL_MS = 5 * 60 * 1000
 export const LAN_TRANSFER_DEFAULT_MAX_BODY_BYTES = 4 * 1024 * 1024
@@ -726,6 +727,7 @@ export interface DesktopGnxferImportResult {
   includeCredentials: boolean
   backupImported: boolean
   importedSettings: boolean
+  importedRecordCount?: number
   credentialsApplied: { webdav: boolean; feedSync: number; byok: number }
   error?: string
 }
@@ -779,9 +781,20 @@ export async function importDesktopGnxferPackage(
   }
   try {
     let backupImported = false
-    const data = payload.data ?? {}
-    const backup = data.backup
-    if (backup !== undefined) {
+    let importedSettings = false
+    let importedRecordCount: number | undefined
+    const selected = selectGnxferBackup(payload)
+    if (!selected && (!payload.credentials || Object.keys(payload.data ?? {}).length > 0)) {
+      throw new Error('No supported backup data in migration package')
+    }
+    if (selected?.kind === 'mobile') {
+      const { importMobileBackupSubset } = await import('../backup-mobile-subset')
+      const res = importMobileBackupSubset(selected.backup)
+      if (!res.ok) throw new Error(res.error || 'Mobile backup import failed')
+      importedRecordCount = res.mobileSubsetRecords
+      backupImported = true
+    } else if (selected?.kind === 'desktop') {
+      const backup = selected.backup
       if (options.applyBackup) {
         const res = await options.applyBackup(backup)
         if (!res.ok) {
@@ -810,17 +823,22 @@ export async function importDesktopGnxferPackage(
         }
         backupImported = true
       }
+      importedSettings = selected.includesSettings
     }
     const credentialsApplied = payload.credentials
       ? options.applyCredentials
         ? await options.applyCredentials(payload.credentials)
         : await applyDefaultDesktopCredentials(payload.credentials)
       : emptyApplied
+    if (!backupImported && !credentialsApplied.webdav && !credentialsApplied.feedSync && !credentialsApplied.byok) {
+      throw new Error('Migration package did not apply any data')
+    }
     return {
       ok: true,
       includeCredentials: Boolean(payload.credentials),
       backupImported,
-      importedSettings: Boolean(payload.settings && Object.keys(payload.settings).length > 0),
+      importedSettings,
+      ...(importedRecordCount !== undefined ? { importedRecordCount } : {}),
       credentialsApplied,
     }
   } catch (error) {
