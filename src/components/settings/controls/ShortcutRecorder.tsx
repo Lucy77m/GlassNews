@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { Keyboard, RotateCcw } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -42,7 +43,22 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
     .split(isMac ? ' ' : ' + ')
     .filter(Boolean)
 
-  const commitShortcut = useEffectEvent((next: string) => onCommit(next))
+  const requests = useRequestScope()
+  const commitShortcut = async (next: string) => {
+    const current = requests.begin()
+    setRecording(false)
+    setLocalError(null)
+    setSaving(true)
+    try {
+      const res = await onCommit(next)
+      if (current() && !res.ok) setLocalError(res.error || t('settings.saveFailed'))
+    } catch {
+      if (current()) setLocalError(t('settings.saveFailed'))
+    } finally {
+      requests.finish(setSaving, current)
+    }
+  }
+  const commitRecordedShortcut = useEffectEvent(commitShortcut)
 
   useEffect(() => {
     if (!recording) return
@@ -65,15 +81,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
         return
       }
 
-      setRecording(false)
-      setLocalError(null)
-      setSaving(true)
-      void commitShortcut(next).then((res) => {
-        setSaving(false)
-        if (!res.ok && res.error) {
-          setLocalError(res.error)
-        }
-      })
+      void commitRecordedShortcut(next)
     }
 
     window.addEventListener('keydown', onKeyDown, true)
@@ -125,11 +133,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
             size="sm"
             disabled={saving}
             icon={<RotateCcw size={12} />}
-            onClick={() => {
-              setLocalError(null)
-              setRecording(false)
-              void onCommit(DEFAULT_CAPTURE_SHORTCUT)
-            }}
+            onClick={() => void commitShortcut(DEFAULT_CAPTURE_SHORTCUT)}
           >{t('common.restoreDefault')}</EditorialButton>
         )}
       </div>

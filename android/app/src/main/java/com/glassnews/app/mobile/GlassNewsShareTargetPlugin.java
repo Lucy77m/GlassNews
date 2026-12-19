@@ -76,10 +76,16 @@ public class GlassNewsShareTargetPlugin extends Plugin {
         }
 
         GlassNewsShareTargetPlugin instance = activeInstance;
-        if (instance != null && instance.hasListeners(EVENT_SHARE_RECEIVED)) {
-            instance.notifyListeners(EVENT_SHARE_RECEIVED, payload, true);
-        } else {
-            PENDING_SHARE.set(payload);
+        try {
+            if (instance != null && instance.getBridge() != null && instance.getActivity() != null
+                    && !instance.getActivity().isDestroyed() && !instance.getActivity().isFinishing()
+                    && instance.hasListeners(EVENT_SHARE_RECEIVED)) {
+                instance.notifyListeners(EVENT_SHARE_RECEIVED, payload, true);
+                return;
+            }
+        } catch (RuntimeException ignored) {
+            // A replacement bridge can drain the pending share after recreation.
         }
+        PENDING_SHARE.set(payload);
     }
 }

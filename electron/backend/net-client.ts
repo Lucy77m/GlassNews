@@ -1,3 +1,4 @@
+import { retryProxyOnce } from './proxy-retry'
 import * as electron from 'electron'
 import type { RouteKind, RoutePlan, RouteTracker } from '../../src/contracts/source-routing'
 import { assertResolvedPublicHost } from './dns-guard'
@@ -103,22 +104,21 @@ export async function applyBackendProxyConfig(customProxyUrl?: string): Promise<
     return
   }
 
-  let applied = false
-  for (let attempt = 0; attempt < 2 && !applied; attempt += 1) {
-    try {
+  const configure = ses.setProxy.bind(ses)
+  try {
+    await retryProxyOnce(async () => {
       if (normalized) {
-        await ses.setProxy({
+        await configure({
           mode: 'fixed_servers',
           proxyRules: normalized,
           proxyBypassRules: '<local>',
         })
       } else {
-        await ses.setProxy({ mode: 'system' })
+        await configure({ mode: 'system' })
       }
       // 仅在 setProxy 成功后才写入缓存，失败时下次调用会重试而非提前 return。
       lastAppliedProxyUrl = normalized
       proxySessionApplied = true
-      applied = true
       if (typeof ses.closeAllConnections === 'function') {
         try {
           await ses.closeAllConnections()
@@ -126,11 +126,9 @@ export async function applyBackendProxyConfig(customProxyUrl?: string): Promise<
           // 连接清理失败不影响已生效的代理
         }
       }
-    } catch (error) {
-      if (attempt === 1) {
-        console.warn('应用后端网络代理配置失败，将回退系统网络策略', error)
-      }
-    }
+    })
+  } catch (error) {
+    console.warn('应用后端网络代理配置失败，将回退系统网络策略', error)
   }
   await onDirectSessionReady()
 }

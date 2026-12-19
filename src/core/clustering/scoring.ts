@@ -400,10 +400,9 @@ function contradictoryEvents(left: TextFeatures, right: TextFeatures): boolean {
     const sharesTitleAnchor = intersectCount(left.titleEvents, right.titleEvents) > 0 ||
       intersectCount(left.titleConcepts.specificTokens, right.titleConcepts.specificTokens) > 0
     const sharedNotable = shared.filter((id) => !GENERIC_ENTITIES.has(id))
-    const titleA = [...left.titleConcepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
-    const titleB = [...right.titleConcepts.facets].filter((facet) => !GENERIC_FACETS.has(facet))
-    const ROLE_FACETS = new Set(['championship', 'album', 'space'])
-    const sharesStrongFacet = titleA.some((facet) => ROLE_FACETS.has(facet) && titleB.includes(facet))
+    const sharesStrongFacet = ['championship', 'album', 'space'].some((facet) =>
+      !GENERIC_FACETS.has(facet) && left.titleConcepts.facets.has(facet) && right.titleConcepts.facets.has(facet),
+    )
     if (left.cjk === right.cjk) {
       if (sharesStrongFacet && sharedNotable.length <= 1 && leftOnly.length > 0 && rightOnly.length > 0) return true
     } else if (

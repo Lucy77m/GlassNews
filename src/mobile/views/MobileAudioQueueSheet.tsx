@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { MobileModalDialog } from './MobileModalDialog'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, ListMusic, Moon, Play, RefreshCw, Trash2, X } from 'lucide-react'
@@ -26,38 +27,93 @@ interface MobileAudioQueueSheetProps {
   onShowToast: (msg: string) => void
 }
 
-/**
- * Stage A4 W5 — bottom-sheet expansion of the audio mini bar:
- * mixed TTS/podcast play queue reorder/remove/play and a 15/30/45/60-minute sleep timer.
- */
-export function MobileAudioQueueSheet({
-  repo,
-  open,
-  audio,
-  t,
-  onClose,
-  onShowToast,
-}: MobileAudioQueueSheetProps) {
+function useAudioQueue({ repo, open, audio, t, onShowToast }: MobileAudioQueueSheetProps) {
   const [queue, setQueue] = useState<MobileAudioQueueView[]>([])
   const [busy, setBusy] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
-  const [nowMs, setNowMs] = useState(() => Date.now())
   const audioKey = `${audio.state.mode}:${audio.state.title}`
-  const sleepEndsAtMs = audio.state.sleepTimerEndsAtMs
 
+  const playback = useRequestScope()
+  const requests = useRequestScope(open, () => onShowToast(t('mobile.operationFailed')))
   const reloadQueue = useCallback(async () => {
     if (!repo) {
       setQueue([])
       return
     }
-    setQueue(await listMobileAudioQueue(repo))
-  }, [repo])
+    const current = requests.begin()
+    try {
+      const rows = await listMobileAudioQueue(repo)
+      if (current()) setQueue(rows)
+    } catch {
+      if (current()) requests.fail()
+    }
+  }, [repo, requests])
 
   useEffect(() => {
-    if (!open) return
-    void reloadQueue()
-  }, [open, audioKey, reloadQueue])
+    if (busy) requests.begin() // Discard reads that predate a queue mutation.
+    else if (open) void reloadQueue()
+  }, [open, busy, audioKey, reloadQueue, requests])
 
+  const handlePlay = async (item?: MobileAudioQueueView) => {
+    if (!repo || busy) return
+    setBusy(true)
+    try {
+      if (item) {
+        await markMobileAudioQueueCurrent(repo, item.id)
+        if (!requests.active()) return
+        await reloadQueue()
+        if (!requests.active()) return
+      }
+      const res = await audio.startQueue()
+      if (!requests.active()) return
+      if (!res.ok) {
+        onShowToast(res.error ?? t('mobile.a4.audioQueue.empty'))
+      }
+    } catch {
+      requests.fail()
+    } finally {
+      playback.finish(setBusy)
+    }
+  }
+
+  const changeQueue = async (change: (storage: MobileRepository) => Promise<unknown>) => {
+    if (!repo || busy) return
+    setBusy(true)
+    try {
+      await change(repo)
+    } catch {
+      requests.fail()
+    } finally {
+      playback.finish(setBusy)
+    }
+  }
+  const handleMove = (id: string, delta: number) => changeQueue(storage => moveMobileAudioQueueItem(storage, id, delta))
+  const handleRemove = (id: string) => changeQueue(storage => removeMobileAudioQueueItem(storage, id))
+
+  const handleClear = async () => {
+    if (!repo || busy) return
+    setConfirmClear(false)
+    setBusy(true)
+    try {
+      await clearMobileAudioQueue(repo)
+      if (!requests.active()) return
+      setQueue([])
+      onShowToast(t('mobile.a4.audioQueue.cleared'))
+    } catch {
+      requests.fail()
+    } finally {
+      playback.finish(setBusy)
+    }
+  }
+
+  return { queue, busy, confirmClear, setConfirmClear, handlePlay, handleMove, handleRemove, handleClear }
+}
+
+export function MobileAudioQueueSheet(props: MobileAudioQueueSheetProps) {
+  const { open, audio, t, onClose, onShowToast } = props
+  const { queue, busy, confirmClear, setConfirmClear, handlePlay, handleMove, handleRemove, handleClear } = useAudioQueue(props)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const sleepEndsAtMs = audio.state.sleepTimerEndsAtMs
   useEffect(() => {
     if (!open || sleepEndsAtMs === null) return
     setNowMs(Date.now())
@@ -66,61 +122,8 @@ export function MobileAudioQueueSheet({
   }, [open, sleepEndsAtMs])
 
   if (!open) return null
-
   const remainingMs = sleepEndsAtMs !== null ? Math.max(0, sleepEndsAtMs - nowMs) : null
   const remainingMinutes = remainingMs !== null ? Math.ceil(remainingMs / 60_000) : null
-
-  const handlePlay = async (item?: MobileAudioQueueView) => {
-    if (!repo || busy) return
-    setBusy(true)
-    try {
-      if (item) {
-        await markMobileAudioQueueCurrent(repo, item.id)
-        await reloadQueue()
-      }
-      const res = await audio.startQueue()
-      if (!res.ok) {
-        onShowToast(res.error ?? t('mobile.a4.audioQueue.empty'))
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleMove = async (id: string, delta: number) => {
-    if (!repo || busy) return
-    setBusy(true)
-    try {
-      const rows = await moveMobileAudioQueueItem(repo, id, delta)
-      setQueue(rows)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleRemove = async (id: string) => {
-    if (!repo || busy) return
-    setBusy(true)
-    try {
-      await removeMobileAudioQueueItem(repo, id)
-      await reloadQueue()
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleClear = async () => {
-    if (!repo || busy) return
-    setConfirmClear(false)
-    setBusy(true)
-    try {
-      await clearMobileAudioQueue(repo)
-      setQueue([])
-      onShowToast(t('mobile.a4.audioQueue.cleared'))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const handleSleep = (minutes: number) => {
     audio.setSleepTimer(minutes)

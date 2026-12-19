@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { useState } from 'react'
 import { ExternalLink, Languages, MessageSquare, RefreshCw, Sparkles } from 'lucide-react'
 import type { ArticleCommentsResult, ExternalComment, TopicDiscussionsResult } from '@/contracts/r22'
@@ -39,39 +40,53 @@ export function MobileCommentsPanel({
   t,
   onShowToast,
 }: MobileCommentsPanelProps) {
+  const requests = useRequestScope(topicId ?? url, () => onShowToast(t('mobile.operationFailed')))
   const [expanded, setExpanded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<CommentsPayload | null>(null)
+  const synthesisScope = useRequestScope(result)
+  const translation = useRequestScope(result)
   const [translatedMap, setTranslatedMap] = useState<Record<string, string>>({})
   const [translatingId, setTranslatingId] = useState<string | null>(null)
   const [synthesis, setSynthesis] = useState<string | null>(null)
   const [synthesisBusy, setSynthesisBusy] = useState(false)
 
   const handleSynthesis = async () => {
-    if (!repo || synthesisBusy) return
+    if (!repo || loading || synthesisBusy) return
     const comments = result?.comments ?? []
     if (comments.length === 0) {
       onShowToast(t('mobile.a3.comments.synthesisNeedComments'))
       return
     }
+    const current = synthesisScope.begin()
     setSynthesisBusy(true)
     try {
       const res = await runMobileCommentSynthesisByok(
         repo,
         comments.slice(0, 40).map((c) => ({ id: c.id, text: c.body })),
       )
+      if (!current()) return
       if (res.ok && res.content) {
         setSynthesis(res.content)
       } else {
         onShowToast(res.errorMessage ?? t('mobile.a3.comments.synthesisFailed'))
       }
+    } catch {
+      if (current()) requests.fail()
     } finally {
-      setSynthesisBusy(false)
+      synthesisScope.finish(setSynthesisBusy, current)
     }
   }
 
   const loadComments = async (forceRefresh = false) => {
     if (!repo || loading) return
+    const current = requests.begin()
+    synthesisScope.begin()
+    translation.begin()
+    setSynthesis(null)
+    setTranslatedMap({})
+    setTranslatingId(null)
+    setSynthesisBusy(false)
     setLoading(true)
     try {
       const res =
@@ -82,9 +97,11 @@ export function MobileCommentsPanel({
               title,
               forceRefresh,
             })
-      setResult(res)
+      if (current()) setResult(res)
+    } catch {
+      if (current()) requests.fail()
     } finally {
-      setLoading(false)
+      requests.finish(setLoading, current)
     }
   }
 
@@ -100,7 +117,7 @@ export function MobileCommentsPanel({
   }
 
   const handleTranslateComment = async (comment: ExternalComment) => {
-    if (!repo) return
+    if (!repo || loading) return
     if (translatedMap[comment.id]) {
       setTranslatedMap((prev) => {
         const copy = { ...prev }
@@ -109,16 +126,20 @@ export function MobileCommentsPanel({
       })
       return
     }
+    const current = translation.begin()
     setTranslatingId(comment.id)
     try {
       const res = await translateMobileCommentText(repo, comment.body, targetLang)
+      if (!current()) return
       if (res.ok && res.translatedText) {
         setTranslatedMap((prev) => ({ ...prev, [comment.id]: res.translatedText }))
       } else {
         onShowToast(t('mobile.a2.comments.translateFailed'))
       }
+    } catch {
+      if (current()) requests.fail()
     } finally {
-      setTranslatingId(null)
+      if (current()) setTranslatingId(null)
     }
   }
 
@@ -143,7 +164,7 @@ export function MobileCommentsPanel({
         {expanded && result && result.comments.length > 0 ? (
           <button
             type="button"
-            disabled={synthesisBusy}
+            disabled={loading || synthesisBusy}
             onClick={() => void handleSynthesis()}
             className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule)] px-3 text-xs text-[var(--ink)] disabled:opacity-50"
             data-testid="mobile-comments-synthesis"
@@ -203,7 +224,7 @@ export function MobileCommentsPanel({
                 <button
                   key={`${src.platform}-${src.sourceUrl}`}
                   type="button"
-                  onClick={() => src.sourceUrl && void openOriginalUrl(src.sourceUrl)}
+                  onClick={() => src.sourceUrl && void openOriginalUrl(src.sourceUrl).catch(requests.fail)}
                   className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule-strong)] bg-[var(--sheet)] px-3 text-xs text-[var(--ink)]"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -269,7 +290,7 @@ export function MobileCommentsPanel({
                     {cmt.url ? (
                       <button
                         type="button"
-                        onClick={() => cmt.url && void openOriginalUrl(cmt.url)}
+                        onClick={() => cmt.url && void openOriginalUrl(cmt.url).catch(requests.fail)}
                         className="gn-mobile-touch inline-flex items-center gap-1 rounded-full border border-[var(--rule)] px-2.5 text-xs text-[var(--muted)]"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />

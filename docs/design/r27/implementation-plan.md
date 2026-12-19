@@ -148,7 +148,7 @@ flowchart LR
 
 W2.1 已完成。W2.2 已执行，信源全表与签名未达标。[验收账本](acceptance.md) 21-A1 和桌面导出回归已在 W2.2 修复，21-B1、21-C1、21-C2 已在 W2.3 修复（B-06 仍留 W6 复评），21-D1、21-E1 进入 W3。W2.3 完成后才能进入 W3。W3–W6 编号及原验收标准保留。
 
-## W3 · 前端 / 移动 / Android（W0 轨 D 台账）
+## W3 · 前端 / 移动 / Android（已完成，2026-12-20，本地提交；实测与偏差见[验收账本](acceptance.md) W3 节）
 
 本波内容以 W0 台账为准，新增条目全部纳入（D-04 至 D-16）：
 
@@ -159,6 +159,8 @@ W2.1 已完成。W2.2 已执行，信源全表与签名未达标。[验收账本
 - 压低 React Doctor 警告：目标 **≤ 40 不增、争取 ≤ 30**，修 `topic-store.ts:192` 循环内 await、`scoring.ts:406` 循环内数组查找（RD-01）；0 errors / 0 security / 0 accessibility 不退化。
 
 **验收**：`verify:i18n` 0 漏译；首屏 JS ≤ 819,200 B；`test:e2e` 13/13、`test:e2e:mobile` 17/17；视觉矩阵 40/40；行数门禁通过；`build-android-debug.ps1 -RunTests` 通过并精确 7 权限。
+
+**实测（2026-12-20）**：D-04–D-15、21-D1、21-E1、RD-01 已落地，D-16 按 P3 仅入账；React Doctor 38 条警告（≤ 40 不增，「争取 ≤ 30」记 `WARN_NOT_MET`；0 errors / 0 security / 0 accessibility，官方分 `NOT_RUN`）；R27 定向 17 文件 / 85 用例与全量 1570 通过、`verify:i18n` 471 文件 0 漏译、行数 26 项、桌面 E2E 13/13、移动 E2E 17/17、视觉矩阵 40/40、移动 A1–A5 23/26/35/36/237、首屏 503,782 B、Android 合并清单与 aapt2 精确 7 权限且 JVM 13 类 / 60 用例全通过。信源/评论探针与人工键盘走查留 W6，详见[验收账本](acceptance.md) W3 节。
 
 ---
 

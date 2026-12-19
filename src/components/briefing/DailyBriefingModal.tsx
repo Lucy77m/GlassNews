@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -72,7 +73,14 @@ export function DailyBriefingModal({
   const [weeklyLoading, setWeeklyLoading] = useState(false)
 
   const today = () => new Date().toLocaleDateString('sv-SE')
+  const [dailyFailed, setDailyFailed] = useState(false)
+  const [weeklyFailed, setWeeklyFailed] = useState(false)
+  const daily = useRequestScope()
+  const reviews = useRequestScope()
+  const exportFailed = () => { if (daily.active()) onToast(t('r21.export.failed')) }
   const loadBriefing = useCallback(async (dateKey?: string) => {
+    const valid = daily.begin()
+    setDailyFailed(false)
     setLoading(true)
     try {
       const adapter = getPlatformAdapter()
@@ -80,44 +88,55 @@ export function DailyBriefingModal({
         adapter.briefing.list(14),
         adapter.briefing.get(dateKey ?? today()),
       ])
+      if (!valid()) return
       setSummaries(list)
       if (current) {
         setBriefing(current)
         setSelectedDate(current.dateKey)
       } else if (!dateKey) {
         const fresh = await adapter.briefing.generate()
+        if (!valid()) return
         setBriefing(fresh)
         setSelectedDate(fresh.dateKey)
         const updatedList = await adapter.briefing.list(14)
+        if (!valid()) return
         setSummaries(updatedList)
       } else {
         setBriefing(null)
       }
+    } catch {
+      if (valid()) setDailyFailed(true)
     } finally {
-      setLoading(false)
+      daily.finish(() => setLoading(false), valid)
     }
-  }, [])
+  }, [daily])
 
   useEffect(() => {
     void loadBriefing()
   }, [loadBriefing])
 
   const loadWeekly = useCallback(async (generate = false) => {
+    const valid = reviews.begin()
     const bridge = getR21Bridge()
     if (!bridge) return
+    setWeeklyFailed(false)
     setWeeklyLoading(true)
     try {
       if (generate) {
         const res = await bridge.briefing.generateWeeklyReview()
+        if (!valid()) return
         if (res.ok && res.review) setWeekly(res.review)
       } else {
         const existing = await bridge.briefing.getWeeklyReview()
+        if (!valid()) return
         setWeekly(existing)
       }
+    } catch {
+      if (valid()) setWeeklyFailed(true)
     } finally {
-      setWeeklyLoading(false)
+      reviews.finish(() => setWeeklyLoading(false), valid)
     }
-  }, [])
+  }, [reviews])
 
   useEffect(() => {
     if (tab === 'weekly' && !weekly) void loadWeekly(false)
@@ -169,18 +188,24 @@ export function DailyBriefingModal({
   const handleRefresh = async () => {
     if (generating) return
     if (selectedDate && selectedDate !== today()) return loadBriefing()
+    const valid = daily.begin()
+    setLoading(false)
+    setDailyFailed(false)
     setGenerating(true)
     try {
       const adapter = getPlatformAdapter()
       const fresh = await adapter.briefing.generate()
+      if (!valid()) return
       setBriefing(fresh)
       setSelectedDate(fresh.dateKey)
-      setSummaries(await adapter.briefing.list(14))
+      const list = await adapter.briefing.list(14)
+      if (!valid()) return
+      setSummaries(list)
       onToast(t('modals.refreshedTodaySSnapshot', { dateKey: fresh.dateKey }))
     } catch {
-      onToast(t('modals.failedToGenerateTodayS'))
+      if (valid()) onToast(t('modals.failedToGenerateTodayS'))
     } finally {
-      setGenerating(false)
+      if (daily.active()) setGenerating(false)
     }
   }
 
@@ -300,24 +325,24 @@ export function DailyBriefingModal({
           size="sm"
           icon={<Download size={13} />}
           disabled={!briefing}
-          onClick={() => void handleSaveAs()}
+          onClick={() => void handleSaveAs().catch(exportFailed)}
         >{t('modals.saveAsMd')}</EditorialButton>
         <EditorialButton
           variant="secondary"
           size="sm"
           icon={<FolderOutput size={13} />}
           disabled={!briefing}
-          onClick={() => void handleWriteToVault()}
+          onClick={() => void handleWriteToVault().catch(exportFailed)}
         >{t('modals.writeToNoteLibrary')}</EditorialButton>
         {getR21Bridge() && (
           <>
-            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportHtml()}>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportHtml().catch(exportFailed)}>
               {t('r21.export.exportHtml')}
             </EditorialButton>
-            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportPdf()}>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportPdf().catch(exportFailed)}>
               {t('r21.export.printPdf')}
             </EditorialButton>
-            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleSendEmail()}>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleSendEmail().catch(exportFailed)}>
               {t('r21.export.sendEmail')}
             </EditorialButton>
           </>
@@ -370,6 +395,7 @@ export function DailyBriefingModal({
         {/* Body */}
         <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={bodyScrollRef} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+          {(tab === 'weekly' ? weeklyFailed : dailyFailed) && <p role="alert">{t('common.loadingFailedTryAgain')}</p>}
           {tab === 'weekly' ? (
             weeklyLoading ? (
               <p className="gn-body py-12 text-center text-[var(--ink-subtle)]">{t('modals.loading')}</p>

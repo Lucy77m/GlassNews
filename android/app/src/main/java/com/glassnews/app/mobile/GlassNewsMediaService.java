@@ -188,15 +188,25 @@ public final class GlassNewsMediaService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_SERVICE_UPDATE.equals(action)) {
-            MediaPlaybackStateCodec.State state = MediaPlaybackStateCodec.State.fromJsonString(
-                intent.getStringExtra(EXTRA_STATE_JSON)
-            );
-            if (state == null || !state.isValid()) {
+            try {
+                MediaPlaybackStateCodec.State state = MediaPlaybackStateCodec.State.fromJsonString(
+                    intent.getStringExtra(EXTRA_STATE_JSON)
+                );
+                if (state == null || !state.isValid()) {
+                    // Complete the foreground handshake before retiring a malformed update.
+                    startForegroundWithNotification(new Notification.Builder(this, CHANNEL_ID)
+                        .setSmallIcon(R.drawable.ic_stat_media)
+                        .setContentTitle(getString(R.string.media_channel_name))
+                        .setOnlyAlertOnce(true).build());
+                    stopForegroundAndSelf();
+                    return START_NOT_STICKY;
+                }
+                startForegroundWithNotification(buildNotification(state));
+                updateSessionMetadata(state);
+            } catch (RuntimeException rejected) {
+                // Foreground promotion may be denied after the caller goes into background.
                 stopForegroundAndSelf();
-                return START_NOT_STICKY;
             }
-            updateSessionMetadata(state);
-            startForegroundWithNotification(buildNotification(state));
             return START_NOT_STICKY;
         }
         stopForegroundAndSelf();

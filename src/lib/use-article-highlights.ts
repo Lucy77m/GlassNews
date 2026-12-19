@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useState } from 'react'
 import type {
   ArticleHighlight,
@@ -27,8 +28,11 @@ export function useArticleHighlights(articleUrl: string) {
   const [loading, setLoading] = useState(false)
   const normalizedUrl = normalizeReadUrl(articleUrl) || articleUrl.trim()
 
+  const requests = useRequestScope(normalizedUrl)
   const reload = useCallback(async () => {
+    const current = requests.begin()
     if (!normalizedUrl) {
+      setLoading(false)
       setHighlights([])
       return
     }
@@ -36,13 +40,15 @@ export function useArticleHighlights(articleUrl: string) {
     try {
       const adapter = getPlatformAdapter()
       const list = await adapter.highlights.list({ articleUrl })
+      if (!current()) return
       setHighlights(list)
     } catch {
+      if (!current()) return
       setHighlights([])
     } finally {
-      setLoading(false)
+      requests.finish(setLoading, current)
     }
-  }, [articleUrl, normalizedUrl])
+  }, [requests, articleUrl, normalizedUrl])
 
   useEffect(() => {
     void reload()
@@ -55,41 +61,41 @@ export function useArticleHighlights(articleUrl: string) {
     try {
       const adapter = getPlatformAdapter()
       const created = await adapter.highlights.create(input)
-      setHighlights((prev) => [created, ...prev.filter((item) => item.id !== created.id)])
+      if (requests.active()) setHighlights((prev) => [created, ...prev.filter((item) => item.id !== created.id)])
       emitHighlightsChanged()
       return created
     } catch {
       return null
     }
-  }, [])
+  }, [requests])
 
   const update = useCallback(async (input: UpdateHighlightInput): Promise<ArticleHighlight | null> => {
     try {
       const adapter = getPlatformAdapter()
       const updated = await adapter.highlights.update(input)
       if (updated) {
-        setHighlights((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+        if (requests.active()) setHighlights((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
         emitHighlightsChanged()
       }
       return updated
     } catch {
       return null
     }
-  }, [])
+  }, [requests])
 
   const remove = useCallback(async (id: string): Promise<boolean> => {
     try {
       const adapter = getPlatformAdapter()
       const ok = await adapter.highlights.remove(id)
       if (ok) {
-        setHighlights((prev) => prev.filter((item) => item.id !== id))
+        if (requests.active()) setHighlights((prev) => prev.filter((item) => item.id !== id))
         emitHighlightsChanged()
       }
       return ok
     } catch {
       return false
     }
-  }, [])
+  }, [requests])
 
   return {
     highlights,
@@ -104,14 +110,16 @@ export function useArticleHighlights(articleUrl: string) {
 export function useHighlightsCount(): number {
   const [count, setCount] = useState(0)
 
+  const requests = useRequestScope()
   const refresh = useCallback(async () => {
+    const current = requests.begin()
     try {
       const list = await getPlatformAdapter().highlights.list({ limit: 500 })
-      setCount(list.length)
+      if (current()) setCount(list.length)
     } catch {
       // ignore transient errors
     }
-  }, [])
+  }, [requests])
 
   useEffect(() => {
     void refresh()

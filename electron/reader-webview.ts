@@ -1,3 +1,4 @@
+import { retryProxyOnce } from './backend/proxy-retry'
 import * as electron from 'electron'
 import type { BrowserWindow, WebContentsView } from 'electron'
 import type { ReaderWebBilingualEngine, ReaderWebBilingualState, ReaderWebBounds, ReaderWebState } from '../src/contracts/backend'
@@ -297,10 +298,8 @@ export function createReaderWebController(
       proxyFailed = false
       return true
     }
-    let applied = false
-    let lastFailure: unknown
-    for (let attempt = 0; attempt < 2 && !applied; attempt += 1) {
-      try {
+    try {
+      await retryProxyOnce(async () => {
         const ses = sessionMod.fromPartition(READER_WEB_PARTITION)
         if (normalized) {
           await ses.setProxy({
@@ -313,7 +312,6 @@ export function createReaderWebController(
         }
         // 仅在 setProxy 成功后才记录已应用代理，失败不提前缓存以便重试。
         lastAppliedProxy = normalized
-        applied = true
         if (typeof ses.closeAllConnections === 'function') {
           try {
             await ses.closeAllConnections()
@@ -321,11 +319,8 @@ export function createReaderWebController(
             // 连接清理失败不影响代理已生效
           }
         }
-      } catch (error) {
-        lastFailure = error
-      }
-    }
-    if (!applied) {
+      })
+    } catch (lastFailure) {
       console.warn('应用原貌阅读代理失败，已拒绝打开网页', lastFailure)
       proxyFailed = true
       return false

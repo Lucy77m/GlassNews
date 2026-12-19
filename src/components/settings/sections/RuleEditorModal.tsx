@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useDialogFocus } from '@/lib/use-dialog-focus'
+import { useRef, useState } from 'react'
 import type {
   AutomationRule,
   AutomationRuleActions,
@@ -46,6 +47,8 @@ export function RuleEditorModal({
   onSave: (rule: AutomationRule) => void
 }) {
   const { t } = useI18n()
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  useDialogFocus(dialogRef, onClose)
   const initialConditions = rule.conditions ?? emptyRuleConditions()
   const initialActions = rule.actions ?? emptyRuleActions()
   const [name, setName] = useState(rule.name)
@@ -103,7 +106,7 @@ export function RuleEditorModal({
   const webhookChannelIdSet = new Set(actions.webhookChannelIds)
 
   return (
-    <dialog open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-black/35 p-4" aria-modal="true" aria-label={t('settings.ruleEditor')}>
+    <dialog ref={dialogRef} open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-black/35 p-4" aria-modal="true" aria-label={t('settings.ruleEditor')}>
       <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
       <div className="gn-scroll-fade relative max-h-[86vh] w-full max-w-[640px] overflow-y-auto rounded-[18px] border border-[var(--rule)] bg-[var(--surface)] p-5 shadow-[var(--shadow-popover)]">
         <div className="flex items-center justify-between gap-3">

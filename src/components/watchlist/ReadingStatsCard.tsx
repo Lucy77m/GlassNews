@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 import type { ReadingStats } from '@/contracts/r21'
@@ -17,7 +18,9 @@ export function ReadingStatsCard() {
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
 
+  const requests = useRequestScope(days)
   const load = useCallback(async (windowDays: 7 | 30) => {
+    const current = requests.begin()
     const bridge = getR21Bridge()
     if (!bridge) {
       setLoading(false)
@@ -26,11 +29,14 @@ export function ReadingStatsCard() {
     setLoading(true)
     try {
       const result = await bridge.stats.getReadingStats(windowDays)
+      if (!current()) return
       setStats(result)
+    } catch {
+      if (current()) setStats(null)
     } finally {
-      setLoading(false)
+      requests.finish(setLoading, current)
     }
-  }, [])
+  }, [requests])
 
   useEffect(() => {
     void load(days)

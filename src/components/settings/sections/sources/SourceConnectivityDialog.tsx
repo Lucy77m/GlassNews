@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useDialogFocus } from '@/lib/use-dialog-focus'
+import { useMemo, useRef, useState } from 'react'
 import { Activity, Wifi, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SourceConnectivityItem, SourceConnectivityResult, SourceProxyMode } from '@/contracts/source-routing'
@@ -76,6 +77,8 @@ export function SourceConnectivityDialog({
   onToast: (message: string) => void
 }) {
   const { t } = useI18n()
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  useDialogFocus(dialogRef, onClose)
   const s = settings.sources
   const adapter = getPlatformAdapter()
   const rows = useMemo(() => buildRows(s), [s])
@@ -162,7 +165,7 @@ export function SourceConnectivityDialog({
   }
 
   return (
-    <dialog open
+    <dialog ref={dialogRef} open
       className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] px-4 py-6 backdrop-blur-[3px]"
       aria-modal="true"
       aria-labelledby="source-connectivity-heading"

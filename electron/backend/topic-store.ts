@@ -141,6 +141,17 @@ function moveSourceToTopic(database: DatabaseSync, sourceId: string, fromTopicId
   })
 }
 
+// Quota and tie-breaking depend on order. Pull only the next candidate after settlement.
+function visitSerially<T>(items: readonly T[], visit: (item: T) => Promise<void | false>): Promise<void> {
+  const iterator = items.values()
+  function next(): Promise<void> {
+    const item = iterator.next()
+    if (item.done) return Promise.resolve()
+    return visit(item.value).then((result) => result === false ? undefined : next())
+  }
+  return next()
+}
+
 /**
  * R26 可选 Embedding 灰区重排：仅对词法未强命中（灰区/新建）的已入库来源，
  * 用显式启用的 Embedding 端点评估其他候选专题；未启用时零网络零开销。
@@ -152,27 +163,28 @@ export async function reconcileEmbeddingReranks(
   const summary: EmbeddingReconcileSummary = { enabled: false, checked: 0, applied: 0, moved: 0, fallbacks: 0, calls: 0 }
   if (!sourceIds.length) return summary
   const runtime = await resolveEmbeddingRerankRuntime(options)
-  if (!runtime.settings?.enabled) return summary
+  const settings = runtime.settings
+  if (!settings?.enabled) return summary
   summary.enabled = true
   const threshold = options.threshold ?? 0.24
   const database = db()
   const candidates = options.candidates ?? loadMatchCandidates(options.windowHours ?? 72, options.now?.() ?? Date.now())
   const uniqueIds = [...new Set(sourceIds)].sort()
-  for (const sourceId of uniqueIds) {
-    if (runtime.quota.remaining() <= 0) break
+  await visitSerially(uniqueIds, async (sourceId) => {
+    if (runtime.quota.remaining() <= 0) return false
     const row = database.prepare(`
       SELECT s.*, ts.topic_id FROM sources AS s
       LEFT JOIN topic_sources AS ts ON ts.source_id = s.id
       WHERE s.id = ? LIMIT 1
     `).get(sourceId) as DbRow | undefined
-    if (!row) continue
+    if (!row) return
     const source = sourceFromRow(row)
     const currentTopicId = row.topic_id ? String(row.topic_id) : null
     // 已强命中的多来源专题不参与重排；仅单来源/新建来源（灰区）值得付出向量调用成本。
     const lexical = candidates.match(clusterMatchSource(source), threshold)
     if (lexical && lexical.score >= threshold && currentTopicId) {
       const linkedCount = database.prepare('SELECT COUNT(*) AS n FROM topic_sources WHERE topic_id = ?').get(currentTopicId) as { n?: number } | undefined
-      if (Number(linkedCount?.n ?? 0) > 1) continue
+      if (Number(linkedCount?.n ?? 0) > 1) return
     }
     const grays = candidates.findGrayZoneCandidates(clusterMatchSource(source), {
       threshold,
@@ -181,11 +193,11 @@ export async function reconcileEmbeddingReranks(
       excludeIds: currentTopicId ? new Set([currentTopicId]) : undefined,
       limit: options.maxCandidatesPerSource ?? 3,
     })
-    if (!grays.length) continue
+    if (!grays.length) return
     summary.checked += 1
-    let best: { id: string; score: number } | null = null
-    for (const gray of grays) {
-      if (!runtime.quota.tryConsume()) break
+    const best = { id: null as string | null, score: -Infinity }
+    await visitSerially(grays, async (gray) => {
+      if (!runtime.quota.tryConsume()) return false
       summary.calls += 1
       let result
       try {
@@ -194,7 +206,7 @@ export async function reconcileEmbeddingReranks(
           `${gray.headline} ${gray.neutralSummary}`.trim(),
           gray.lexicalScore,
           {
-            settings: runtime.settings,
+            settings,
             apiKey: runtime.apiKey,
             fetchImpl: options.fetchImpl,
             db: options.db ?? database,
@@ -207,15 +219,16 @@ export async function reconcileEmbeddingReranks(
       }
       if (result.applied && typeof result.score === 'number') {
         summary.applied += 1
-        if (result.score >= threshold && (!best || result.score > best.score)) {
-          best = { id: gray.id, score: result.score }
+        if (result.score >= threshold && result.score > best.score) {
+          best.id = gray.id
+          best.score = result.score
         }
       } else {
         summary.fallbacks += 1
       }
-    }
-    if (best && moveSourceToTopic(database, sourceId, currentTopicId, best.id)) summary.moved += 1
-  }
+    })
+    if (best.id && moveSourceToTopic(database, sourceId, currentTopicId, best.id)) summary.moved += 1
+  })
   return summary
 }
 

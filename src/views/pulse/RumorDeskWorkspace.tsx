@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw, Search, ShieldAlert } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -35,8 +36,12 @@ export function RumorDeskWorkspace({
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  const [loadFailed, setLoadFailed] = useState(false)
+  const requests = useRequestScope(JSON.stringify([domain, stateFilter, query]))
   const load = useCallback(async () => {
+    const current = requests.begin()
     if (!bridge) return
+    setLoadFailed(false)
     setLoading(true)
     try {
       const res = await bridge.listRumors({
@@ -45,28 +50,39 @@ export function RumorDeskWorkspace({
         search: query.trim() || undefined,
         limit: 80,
       })
+      if (!current()) return
       setItems(res.items)
       setSelectedId((prev) => (res.items.some((x) => x.topicId === prev) ? prev : res.items[0]?.topicId ?? ''))
+    } catch {
+      if (current()) {
+        setLoadFailed(true)
+        setItems([])
+      }
     } finally {
-      setLoading(false)
+      requests.finish(() => setLoading(false), current)
     }
-  }, [bridge, domain, stateFilter, query])
+  }, [requests, bridge, domain, stateFilter, query])
 
   useEffect(() => {
     void load()
   }, [load, revision])
 
+  const saves = useRequestScope()
   const handleOverride = async (topicId: string, state: RumorState | null, note?: string) => {
     if (!bridge) return
+    if (saving) return
     setSaving(true)
     try {
       const res = await bridge.setRumorOverride({ topicId, state, note })
+      if (!requests.active()) return
       if (res.ok) {
         onToast?.(t('r18.rumor.overrideSaved'))
         await load()
       }
+    } catch {
+      if (requests.active()) onToast?.(t('dossier.actionFailed'))
     } finally {
-      setSaving(false)
+      saves.finish(setSaving)
     }
   }
 
@@ -120,6 +136,7 @@ export function RumorDeskWorkspace({
           </div>
         </div>
 
+        {loadFailed && <p role="alert">{t('common.loadingFailedTryAgain')}</p>}
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('r18.rumor.domainFilter')}>
           {DOMAIN_OPTIONS.map((d) => (
             <button

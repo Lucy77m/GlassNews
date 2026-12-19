@@ -115,6 +115,7 @@ export const mobile = {
   'mobile.settings.opmlImported': 'Imported {imported} feeds (skipped {dup} duplicate / {unsafe} unsafe)',
   'mobile.settings.backupExported': 'Exported sanitized Backup v4',
   'mobile.settings.exportCopied': 'Export content copied to clipboard',
+  'mobile.operationFailed': 'Operation failed. Please try again.',
   'mobile.settings.exportFailed': 'Export failed — please try again',
   'mobile.settings.backupImported': 'Imported {feeds} feeds · {bookmarks} bookmarks · {trackings} trackings',
   'mobile.settings.backupKeptDeleted': '{count} locally deleted items were not restored.',

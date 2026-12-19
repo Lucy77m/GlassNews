@@ -1,3 +1,4 @@
+import { retryProxyOnce } from './backend/proxy-retry'
 import { app } from 'electron'
 import { openExternalWebUrl } from './external-links'
 import updaterPkg from 'electron-updater'
@@ -105,21 +106,20 @@ export async function applyUpdaterProxyConfig(
   const netSession = target.netSession
   if (!netSession || typeof netSession.setProxy !== 'function') return
 
-  let applied = false
-  for (let attempt = 0; attempt < 2 && !applied; attempt += 1) {
-    try {
+  const configure = netSession.setProxy.bind(netSession)
+  try {
+    await retryProxyOnce(async () => {
       if (normalized) {
-        await netSession.setProxy({
+        await configure({
           mode: 'fixed_servers',
           proxyRules: normalized,
           proxyBypassRules: '<local>',
         })
       } else {
-        await netSession.setProxy({ mode: 'system' })
+        await configure({ mode: 'system' })
       }
       // 仅在 setProxy 成功后才写入缓存，失败不提前占用同值早退。
       if (!updaterOverride) lastAppliedUpdaterProxy = normalized
-      applied = true
       if (typeof netSession.closeAllConnections === 'function') {
         try {
           await netSession.closeAllConnections()
@@ -127,9 +127,9 @@ export async function applyUpdaterProxyConfig(
           // 连接清理失败不影响已生效的代理
         }
       }
-    } catch {
-      // Fallback to system network policy silently after retry
-    }
+    })
+  } catch {
+    // Keep the previous policy and retry on the next configuration change.
   }
 }
 

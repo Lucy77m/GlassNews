@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRequestScope } from '@/lib/use-request-scope'
+import { useRef, useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, ShieldAlert, XCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { RumorDomain, RumorListResult, RumorState, TopicRumorItem } from '@/contracts/provenance'
@@ -42,16 +43,26 @@ export function MobileRumorDeskView({ repo, t, onOpenTopic, onOpenReader, onShow
   const [status, setStatus] = useState<Exclude<RumorState, 'none'> | 'all'>('all')
   const [loading, setLoading] = useState(true)
 
+  const [loadFailed, setLoadFailed] = useState(false)
+  const requests = useRequestScope(domain + ':' + status)
+  const saving = useRef(false)
   const reload = useCallback(async () => {
     if (!repo) return
+    const current = requests.begin()
+    setLoadFailed(false)
     setLoading(true)
     try {
       const res = await listMobileRumors(repo, { domain, status })
-      setResult(res)
+      if (current()) setResult(res)
+    } catch {
+      if (current()) {
+        setLoadFailed(true)
+        setResult(null)
+      }
     } finally {
-      setLoading(false)
+      requests.finish(() => setLoading(false), current)
     }
-  }, [repo, domain, status])
+  }, [repo, domain, status, requests])
 
   useEffect(() => {
     void reload()
@@ -61,11 +72,18 @@ export function MobileRumorDeskView({ repo, t, onOpenTopic, onOpenReader, onShow
 
   const applyOverride = useCallback(
     async (topicId: string, next: RumorState | null) => {
-      if (!repo) return
-      await setMobileRumorOverride(repo, topicId, next)
-      await reload()
+      if (!repo || saving.current) return
+      saving.current = true
+      try {
+        await setMobileRumorOverride(repo, topicId, next)
+        if (requests.active()) await reload()
+      } catch {
+        if (requests.active()) onShowToast(t('mobile.operationFailed'))
+      } finally {
+        saving.current = false
+      }
     },
-    [repo, reload],
+    [repo, reload, requests, onShowToast, t],
   )
 
   return (
@@ -128,6 +146,8 @@ export function MobileRumorDeskView({ repo, t, onOpenTopic, onOpenReader, onShow
 
       {loading ? (
         <p className="py-8 text-center text-sm text-[var(--muted)]">{t('mobile.a3.copilot.running')}</p>
+      ) : loadFailed ? (
+        <p role="alert">{t('mobile.operationFailed')} <button type="button" onClick={() => void reload()}>{t('common.retry')}</button></p>
       ) : items.length === 0 ? (
         <p className="py-8 text-center text-sm text-[var(--muted)]">{t('mobile.a3.rumorDesk.empty')}</p>
       ) : (

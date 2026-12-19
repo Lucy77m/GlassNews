@@ -1,6 +1,6 @@
 # Stage R27 验收账本
 
-**当前状态：W0 已完成；W1 安全 P1 已完成；W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交，实测与偏差见下方 W2 节），W2.1 五轨复审和 W2.2 安全复验已执行（全目录信源、签名未达标），W2.3 三项复审问题已修复，B-06 留 W6，W3–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
+**当前状态：W0 已完成；W1 安全 P1 已完成；W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交，实测与偏差见下方 W2 节）；W2.1 五轨复审和 W2.2 安全复验已执行（全目录信源、签名未达标）；W2.3 三项复审问题已修复，B-06 留 W6；W3 桌面/移动/Android 已完成（2026-12-20，本地提交，实测与偏差见 W3 节）；W4–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
 
 ## W0 基线（`1fc25bf`，2026-12-20，修复前）
 
@@ -174,6 +174,40 @@ W2 → W2.1（重做 W0，五轨只读补审与立账）→ W2.2（重走 W1 安
 | 实窗边界 | Windows 隔离源码态 `e2e/desktop.spec.ts` 1/1，启动、采集、即时搜索和重启通过（`desktop.log`）。退出时 MCP 关闭与离屏窗销毁、代理失败提示仅单测，专项实窗留 W6。本轮未跑全套 E2E、移动构建或发布。 |
 | 受控全量 | `pnpm test --maxWorkers=2` 242 文件通过、4 跳过，1562 用例通过、22 跳过，退出 0（`all.log`）。 |
 
+## W3 桌面、移动与 Android（基于 f2ea4c5，2026-12-20，本地提交）
+
+**交付范围**：D-04–D-16、RD-01、21-D1、21-E1；D-16 按 P3 只入账，原门禁不变。
+
+- **桌面异步守卫（D-04–D-08）**：新增 `src/lib/use-request-scope.ts`（请求作用域：挂载状态、请求序号、丢弃过期响应、卸载后不写状态），接入 `ShortcutRecorder`（D-04：录制与「恢复默认」共用提交路径，IPC 拒绝或抛错时解除 loading、显示失败并允许重试）、`DailyBriefingModal`（D-05：晨报/周报加载 `catch` + `role="alert"` 失败提示 + 过期响应丢弃；保存/写入/导出/发信按钮 `.catch` 统一提示）、`RumorDeskWorkspace`（D-06：按筛选/搜索重建作用域、失败提示与重试、覆盖写 busy 锁与 catch）、`ReadingHistoryPane`（D-07：查询作用域 + 防抖未就绪早退 + catch）、`ReadingStatsCard` / `SourceQualityPanel` / `use-article-highlights`（D-08：7/30 天切换、桥接重载与高亮订阅/写入的过期与卸载守卫）。新增 `tests/r27/shortcut-rejection.test.ts`（1）。
+- **模态框焦点与 a11y（D-12）**：`src/lib/use-dialog-focus.ts` 新增 `useDialogFocus`（对话框栈、初始焦点、Tab/Shift+Tab 焦点陷阱、Escape 关闭、关闭后焦点还原），接入 `RuleEditorModal`、`WebhookChannelModal`、`WebWatchPickerModal`、`SourceConnectivityDialog`、`AudioQueueDrawer`（补 `aria-modal="true"`）；`e2e/helpers/a11y-checker.ts` 新增 `auditNativeNotice`，把检查扩到 W1 下载拦截提示与 W2 设置损坏通知（四语）。新增 `tests/r27/dialog-focus.test.ts`（1）与 `tests/r27/notice-a11y.test.ts`（5）。
+- **移动端异步与未处理拒绝（D-09–D-11、21-D1）**：`MobileRumorDeskView`（作用域化加载、失败提示与重试、`applyOverride` 的 busy 锁与 catch）；`MobileCommentsPanel`（21-D1：刷新即清空旧提炼/译文并使迟到请求失效，刷新期间禁用提炼；加载/翻译/外链 catch；新增 `tests/r27/comments-refresh.test.ts` 覆盖先提炼再刷新与逆序迟到回包）；`MobileDossierView`（`reload` 作用域化与 `Promise.all`，确认删除/移除/重排/备注及导出均为带 catch 的受控路径，切换选题单时重置 busy）；`MobileAudioQueueSheet`（拆出 `useAudioQueue` 并守卫队列读写）；`MobileLanTransferSheet`（历史加载守卫、各操作 catch 与 `finally` 内安全刷新）。四语新增 `mobile.operationFailed` 键。
+- **Android 生命周期（D-14、D-15、D-16）**：`GlassNewsMediaService.onStartCommand` 无效状态先完成 `startForeground` 握手再退场，`startForeground`/元数据更新统一 `try/catch RuntimeException` 并安全 `stopForegroundAndSelf`；`GlassNewsShareTargetPlugin.dispatchIntent` 下发前判空 Bridge/Activity 及存活状态、捕获 `RuntimeException` 回退为待领取分享；D-16（共享插件线程同步阻塞）按 P3 只入账，不新增 executor。
+- **React Doctor / 21-E1（RD-01）**：新增 `electron/backend/proxy-retry.ts`（`retryProxyOnce`），`net-client.ts`、`reader-webview.ts`、`updater-service.ts` 保留「失败仅重试一次、成功后才写缓存、第二次失败保留原错误语义」的串行重试并消去循环内 `await`；`topic-store.ts` 用 `visitSerially` 串行消费配额，`scoring.ts` 用 Set 查找替代循环内数组查找。React Doctor 本地警告由 W2.1 的 43 条降至 **38** 条（0 errors / 0 security / 0 accessibility，无 Bugs；官方分 `NOT_RUN`）。
+
+| W3 项目 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 类型检查 | `pnpm typecheck`（`artifacts/r27/logs/w3/final-typecheck.log`） | PASS，退出 0 |
+| W3/R27 定向单测 | `pnpm exec vitest run tests/r27 --maxWorkers=2`（`final-r27.log`） | PASS：**17 文件 / 85 用例** |
+| 全量单测（受控并发） | `pnpm test --maxWorkers=2`（`final-test.log`） | PASS，退出 0：**246 文件通过 / 4 跳过（250）；1570 用例通过 / 22 跳过（1592）**；78.16 s |
+| 四语 | `pnpm verify:i18n`（`final-i18n.log`） | PASS：471 活跃桌面文件 0 硬编码中文 |
+| 技能同步 | `pnpm verify:skill-sync`（`final-skill-sync.log`） | PASS：51 tools / 9 resources / 7 prompts |
+| 核心行数 | `node scripts/check-core-line-limits.mjs`（`final-limits.log`） | PASS：26 项全在限内（`electron/main.ts` 313/350） |
+| React Doctor 本地 | `npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain --no-score --no-cache`（`final-doctor.log`） | 1007 文件：**38** 条警告（25 高控制流复杂度 + 13 巨型组件），0 errors / 0 security / 0 accessibility，无 Bugs；官方分 `NOT_RUN` |
+| 构建与入口体积 | `pnpm build`（`final-build.log`） | PASS，退出 0；桌面渲染入口 `index-B_xHrlpD.js` **1,240.23 kB**（≤ 1.8 MB）；生成 `out/cli/glassnews.mjs` |
+| 桌面 E2E | `pnpm test:e2e`（`final-e2e-desktop-2.log`；波动见下） | PASS：**13/13**（2.8 m） |
+| 移动 E2E | `pnpm test:e2e:mobile`（`final-e2e-mobile.log`） | PASS：**17/17**（1.4 m） |
+| 视觉矩阵 | `node scripts/verify-r21-visual-matrix.mjs`（`final-visual-matrix.log`） | PASS：**40/40**（hosts=4、overflow=0、idle=0、move=0） |
+| 移动单测 | `pnpm verify:mobile:a1`–`a5`（`final-mobile-a{1..5}.log`） | PASS：23 / 26 / 35 / 36 / 237 |
+| 移动首屏 JS | `pnpm build:mobile`（`final-android.log`） | 入口 `dist-mobile/assets/index-msKtc9Hl.js` **503,782 B** ≤ 819,200 B |
+| Android Debug + JVM | `pwsh.exe -NoProfile -File scripts/build-android-debug.ps1 -RunTests`（`final-android.log`）；`:app:testDebugUnitTest --rerun-tasks`（`final-android-junit.log`） | PASS：构建退出 0；合并清单与 aapt2 均核实精确 7 权限（`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`）；新鲜重跑 **13 类 / 60 用例全部通过**（0 失败 / 0 错误 / 0 跳过） |
+
+**波动、`WARN_NOT_MET` 与 `NOT_RUN` 如实登记**：
+
+- `WARN_NOT_MET`：React Doctor「争取 ≤ 30」未达（实测 38 条，满足 ≤ 40 不增）；D-16 共享插件线程阻塞按 P3 仅入账（未拆 executor）；React Doctor 官方分 `NOT_RUN`（禁用遥测/供应链/评分）。
+- 实窗波动：W3 前段一次桌面全量（与 Android/移动构建并行）`r17-front-page` 等待「刷新头版」30 s 超时，串行复跑通过；最终串行全量首轮 `r22-navigation-sources-comments` 触及自身 180 s 测试上限，单跑 19.4 s 通过，原样全量复跑 **13/13**（与 W2.2 记录的 R22 同类波动，未改断言或超时）。Android 前段一次并发 Gradle 测试执行器退出码 5 失败，独立重跑与最终 `--rerun-tasks` 新鲜重跑均通过。
+- `NOT_RUN`：人工逐项键盘走查、真机/模拟器 Android 仪器测试与签名发布不在 W3 范围（焦点/Escape 由 `dialog-focus.test.ts` 与 E2E a11y 覆盖）；`probe:sources` / `probe:comments` 留 W6；React Doctor 官方分 `NOT_RUN`。
+- **未改** `src/components/liquid-glass/`（0 diff）、`release/r16..r25/`（64 文件 SHA-256 全部 OK）、冻结语料与 `docs/assets/social-preview.miora`；`plans/` 顶层仍 2 份；未生成 `release/r27/`；未执行 `git push` / `tag` / Release。
+
 ## W0 补审结果概览
 
 | 来源 | P0 | P1 | P2 | P3 | 合计 |
@@ -346,7 +380,7 @@ W2 → W2.1（重做 W0，五轨只读补审与立账）→ W2.2（重走 W1 安
 | W2.1 五轨复审 | W0 基线复测、预置 18 项、五轨差异与分派 | 已完成，6 条差异，未发现新 P0 |
 | W2.2 安全复验与修复 | W1 全部任务及原验收，含 21-A1 与追加桌面导出 | 已执行，21-A1 与导出回归已修，信源全表与签名 WARN_NOT_MET |
 | W2.3 数据与并发复验及修复 | W2 全部任务及原验收，含 21-B1、21-C1、21-C2 | 已完成，B-06 留 W6 复评 |
-| W3 前端/移动/Android | 台账 D 条目及 21-D1、21-E1；React Doctor ≤ 40（争取 ≤ 30）；`verify:i18n`；首屏 JS ≤ 819,200 B；E2E 13/13 + 移动 17/17；视觉矩阵 40/40；Android 7 权限 | 未开始 |
+| W3 前端/移动/Android | 台账 D 条目及 21-D1、21-E1；React Doctor ≤ 40（争取 ≤ 30）；`verify:i18n`；首屏 JS ≤ 819,200 B；E2E 13/13 + 移动 17/17；视觉矩阵 40/40；Android 7 权限 | **已完成（本地提交；R27 17 文件 / 85 用例、全量 1570 通过 / 22 跳过、typecheck/build/i18n/行数/技能同步 PASS、React Doctor 38 条警告 0 错误、桌面 E2E 13/13、移动 E2E 17/17、视觉矩阵 40/40、移动 A1–A5 23/26/35/36/237、首屏 503,782 B、Android 精确 7 权限与 JVM 60/60；≤ 30 未达记 `WARN_NOT_MET`，D-16 仅入账）** |
 | W4 测试/CI/依赖 | 默认 `pnpm test` 3 次全绿；`test:perf`；断言哈希契约；`audit:prod`；electron-builder 升级或回退证据；CI 配置 | 未开始 |
 | W5 P2 清零 | S-03/S-04 单测与实窗；B-02 允许列表；P3 入账 | 未开始 |
 | W6 全量门禁与收口 | 全量双端门禁、串行实窗、最终卫生与零发布核对 | 未开始 |

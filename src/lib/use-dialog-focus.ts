@@ -13,7 +13,7 @@ const dialogStack: HTMLElement[] = []
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
     (el) => {
-      if (el.hasAttribute('disabled')) return false
+      if (el.tabIndex < 0 || el.hasAttribute('disabled')) return false
       if (el.getAttribute('aria-hidden') === 'true') return false
       if (el.closest('[inert]') || el.getClientRects().length === 0) return false
       const style = window.getComputedStyle(el)

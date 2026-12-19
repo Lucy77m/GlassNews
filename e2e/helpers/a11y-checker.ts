@@ -492,3 +492,17 @@ export function mergeA11yResults(results: A11yResult[]): A11yResult {
     nodeCount: results.reduce((sum, r) => sum + r.nodeCount, 0),
   }
 }
+
+/** Native notifications have no DOM nodes. Check their accessible text separately. */
+export function auditNativeNotice(title: string, body: string): A11yViolation[] {
+  return (['title', 'body'] as const).flatMap((field) => {
+    const text = (field === 'title' ? title : body).trim()
+    if (text && !text.startsWith('notify.')) return []
+    return [{
+      rule: 'native-notice-text',
+      severity: 'serious' as const,
+      message: 'Missing localized notification ' + field,
+      path: 'notification.' + field,
+    }]
+  })
+}

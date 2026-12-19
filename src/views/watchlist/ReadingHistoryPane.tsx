@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
@@ -79,7 +80,10 @@ export function ReadingHistoryPane({
     return () => window.clearTimeout(timer)
   }, [query])
 
+  const requests = useRequestScope(query)
   const reload = useCallback(async () => {
+    const current = requests.begin()
+    if (query !== debouncedQuery) return
     if (!bridge?.readingHistory?.list) {
       setUnavailable(true)
       setItems([])
@@ -93,6 +97,7 @@ export function ReadingHistoryPane({
         ...(debouncedQuery.trim() ? { query: debouncedQuery.trim() } : {}),
         limit: 200,
       })
+      if (!current()) return
       if (!result?.ok) {
         setLoadError(result?.error || t('r23.history.unavailable'))
         setItems([])
@@ -103,13 +108,14 @@ export function ReadingHistoryPane({
       setItems(Array.isArray(result.items) ? result.items : [])
       setTotal(Number(result.total ?? result.items?.length ?? 0))
     } catch {
+      if (!current()) return
       setLoadError(t('r23.history.unavailable'))
       setItems([])
       setTotal(0)
     } finally {
-      setLoading(false)
+      requests.finish(setLoading, current)
     }
-  }, [bridge, debouncedQuery, t])
+  }, [requests, query, bridge, debouncedQuery, t])
 
   useEffect(() => {
     void reload()

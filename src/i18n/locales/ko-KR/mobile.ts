@@ -115,6 +115,7 @@ export const mobile = {
   'mobile.settings.opmlImported': '{imported}개 가져옴(중복 {dup} / 안전하지 않음 {unsafe} 건너뜀)',
   'mobile.settings.backupExported': '민감정보 제거 Backup v4 파일을 내보냈습니다',
   'mobile.settings.exportCopied': '내보내기 내용이 클립보드에 복사되었습니다',
+  'mobile.operationFailed': '작업에 실패했습니다. 다시 시도하세요.',
   'mobile.settings.exportFailed': '내보내기에 실패했습니다. 다시 시도해 주세요',
   'mobile.settings.backupImported': '피드 {feeds} · 북마크 {bookmarks} · 추적 {trackings} 가져옴',
   'mobile.settings.backupKeptDeleted': '이 기기에서 삭제한 항목 {count}건은 복원하지 않았습니다.',

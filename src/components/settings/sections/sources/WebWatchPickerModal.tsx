@@ -1,5 +1,6 @@
+import { useDialogFocus } from '@/lib/use-dialog-focus'
 import type { WebWatchPreviewResult } from '@/contracts/r20'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type {
   SanitizedPreviewNode,
@@ -97,6 +98,8 @@ function PreviewNodeTree({
 
 export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebWatchPickerModalProps) {
   const { t } = useI18n()
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  useDialogFocus(dialogRef, onClose, open)
   const bridge = useMemo(() => getR20Bridge(), [])
   const [pageUrl, setPageUrl] = useState(initialUrl ?? '')
   const [previewing, setPreviewing] = useState(false)
@@ -310,7 +313,7 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
   }
 
   return (
-    <dialog open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] p-4" aria-modal="true" aria-label={t('r20.webWatch.editingTitle')}>
+    <dialog ref={dialogRef} open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] p-4" aria-modal="true" aria-label={t('r20.webWatch.editingTitle')}>
       <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
       <div className="relative flex max-h-[92vh] w-[min(980px,96vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-popover)]">
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-3">

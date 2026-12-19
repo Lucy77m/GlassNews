@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -68,11 +69,17 @@ export function MobileDossierView({
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
 
+  const requests = useRequestScope(dossierId, () => onShowToast(t('mobile.operationFailed')))
   const reload = useCallback(async () => {
     if (!repo) return
-    const loaded = await getMobileDossier(repo, dossierId)
+    const current = requests.begin()
+    const [loaded, allItems, packet] = await Promise.all([
+      getMobileDossier(repo, dossierId),
+      repo.listDossierItems(),
+      buildMobileDossierPacket(repo, dossierId),
+    ])
+    if (!current()) return
     setDossier(loaded)
-    const allItems = await repo.listDossierItems()
     const rows = allItems
       .filter((row) => row.dossier_id === dossierId)
       .sort((a, b) => a.sort_order - b.sort_order)
@@ -90,25 +97,28 @@ export function MobileDossierView({
         addedAt: row.added_at,
       })),
     )
-    const packet = await buildMobileDossierPacket(repo, dossierId)
     setHasRisk(packet?.hasUnverifiedOrDebunked ?? false)
-  }, [repo, dossierId])
+  }, [repo, dossierId, requests])
 
   useEffect(() => {
-    void reload()
-  }, [reload])
+    setBusy(false)
+    void reload().catch(requests.fail)
+  }, [reload, requests])
 
   const runSelfCheck = useCallback(async () => {
     if (!repo) return
     setBusy(true)
     try {
       const report = await runMobileDossierSelfCheck(repo, dossierId)
+      if (!requests.active()) return
       setSelfCheck(report)
       onShowToast(t('mobile.a3.dossier.selfCheckOk'))
+    } catch {
+      requests.fail()
     } finally {
-      setBusy(false)
+      requests.finish(setBusy)
     }
-  }, [repo, dossierId, t, onShowToast])
+  }, [repo, dossierId, t, onShowToast, requests])
 
   const exportCitations = useCallback(
     async (format: CitationFormat) => {
@@ -116,12 +126,15 @@ export function MobileDossierView({
       setBusy(true)
       try {
         const output = await exportMobileDossierCitations(repo, dossierId, format)
+        if (!requests.active()) return
         setCitation(output)
+      } catch {
+        requests.fail()
       } finally {
-        setBusy(false)
+        requests.finish(setBusy)
       }
     },
-    [repo, dossierId],
+    [repo, dossierId, requests],
   )
 
   const copyCitation = useCallback(async () => {
@@ -129,78 +142,96 @@ export function MobileDossierView({
     setBusy(true)
     try {
       const output = await exportMobileDossierCitations(repo, dossierId, 'gbt7714')
+      if (!requests.active()) return
       if (!output) return
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(output.content)
+        if (!requests.active()) return
       }
       onShowToast(t('mobile.a3.dossier.copiedCitation'))
+    } catch {
+      requests.fail()
     } finally {
-      setBusy(false)
+      requests.finish(setBusy)
     }
-  }, [repo, dossierId, t, onShowToast])
+  }, [repo, dossierId, t, onShowToast, requests])
 
   const exportMarkdown = useCallback(async () => {
     if (!repo) return
     setBusy(true)
     try {
       const markdown = await buildMobileDossierMarkdown(repo, dossierId)
+      if (!requests.active()) return
       if (!markdown) return
-      await exportMobileTextFile({
+      const outcome = await exportMobileTextFile({
         filename: `${dossier?.title || 'dossier'}.md`,
         content: markdown,
         mime: 'text/markdown',
       })
+      if (!requests.active()) return
+      if (outcome === 'failed') return requests.fail()
       onShowToast(t('mobile.a3.dossier.markdownExported'))
+    } catch {
+      requests.fail()
     } finally {
-      setBusy(false)
+      requests.finish(setBusy)
     }
-  }, [repo, dossierId, dossier, t, onShowToast])
+  }, [repo, dossierId, dossier, t, onShowToast, requests])
 
   const loadCards = useCallback(async () => {
     if (!repo) return
     setBusy(true)
     try {
       const rendered = await renderMobileDossierCards(repo, dossierId)
+      if (!requests.active()) return
       if (rendered.length === 0) {
         onShowToast(t('mobile.a3.dossier.empty'))
         return
       }
       setCards(rendered)
+    } catch {
+      requests.fail()
     } finally {
-      setBusy(false)
+      requests.finish(setBusy)
     }
-  }, [repo, dossierId, t, onShowToast])
+  }, [repo, dossierId, t, onShowToast, requests])
 
   const shareCard = useCallback(
     async (card: RenderedXhsCard) => {
       setBusy(true)
       try {
         const ok = await shareRenderedCard(card, dossier?.title ?? 'GlassNews')
+        if (!requests.active()) return
         onShowToast(ok ? t('mobile.a3.dossier.shareCard') : t('mobile.a3.comments.synthesisFailed'))
+      } catch {
+        requests.fail()
       } finally {
-        setBusy(false)
+        requests.finish(setBusy)
       }
     },
-    [dossier, t, onShowToast],
+    [dossier, t, onShowToast, requests],
   )
 
   const confirmDeleteDossier = useCallback(async () => {
     if (!repo) return
     setConfirmOpen(false)
     await deleteMobileDossier(repo, dossierId)
+    if (!requests.active()) return
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('mobile:dossiers-changed'))
     }
     onDeleted()
-  }, [repo, dossierId, onDeleted])
+  }, [repo, dossierId, onDeleted, requests])
 
   const confirmRemoveItem = useCallback(async () => {
     if (!repo || !pendingItemDelete) return
     setPendingItemDelete(null)
     await removeMobileDossierItem(repo, dossierId, pendingItemDelete.id)
+    if (!requests.active()) return
     await reload()
+    if (!requests.active()) return
     onShowToast(t('mobile.a3.dossier.itemRemoved'))
-  }, [repo, dossierId, pendingItemDelete, reload, t, onShowToast])
+  }, [repo, dossierId, pendingItemDelete, reload, t, onShowToast, requests])
 
   const moveItem = useCallback(
     async (item: DossierItem, delta: number) => {
@@ -211,19 +242,21 @@ export function MobileDossierView({
       if (index < 0 || target < 0 || target >= ordered.length) return
       ;[ordered[index], ordered[target]] = [ordered[target], ordered[index]]
       await reorderMobileDossierItems(repo, dossierId, ordered)
+      if (!requests.active()) return
       await reload()
     },
-    [repo, dossierId, items, reload],
+    [repo, dossierId, items, reload, requests],
   )
 
   const saveNote = useCallback(
     async (itemId: string) => {
       if (!repo) return
       await updateMobileDossierItemNote(repo, dossierId, itemId, noteDraft)
+      if (!requests.active()) return
       setEditingNoteId(null)
       await reload()
     },
-    [repo, dossierId, noteDraft, reload],
+    [repo, dossierId, noteDraft, reload, requests],
   )
 
   if (!dossier) {
@@ -244,7 +277,7 @@ export function MobileDossierView({
         </p>
       ) : null}
 
-      {renderDossierItems({ items, editingNoteId, t, onOpenReader, moveItem, setEditingNoteId, setNoteDraft, setPendingItemDelete, noteDraft, saveNote })}
+      {renderDossierItems({ onFailure: requests.fail, items, editingNoteId, t, onOpenReader, moveItem, setEditingNoteId, setNoteDraft, setPendingItemDelete, noteDraft, saveNote })}
 
       <div className="flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} onClick={() => void runSelfCheck()} className="gn-mobile-capsule gap-1.5">
@@ -346,7 +379,7 @@ export function MobileDossierView({
         message={t('mobile.a3.dossier.deleteConfirm')}
         danger
         t={t}
-        onConfirm={() => void confirmDeleteDossier()}
+        onConfirm={() => void confirmDeleteDossier().catch(requests.fail)}
         onCancel={() => setConfirmOpen(false)}
       />
       <MobileConfirmSheet
@@ -355,7 +388,7 @@ export function MobileDossierView({
         message={t('mobile.a3.dossier.deleteItemConfirm')}
         danger
         t={t}
-        onConfirm={() => void confirmRemoveItem()}
+        onConfirm={() => void confirmRemoveItem().catch(requests.fail)}
         onCancel={() => setPendingItemDelete(null)}
       />
     </div>
@@ -363,6 +396,7 @@ export function MobileDossierView({
 }
 
 function renderDossierItems({
+  onFailure,
   items,
   editingNoteId,
   t,
@@ -374,6 +408,7 @@ function renderDossierItems({
   noteDraft,
   saveNote,
 }: {
+  onFailure: () => void
   items: DossierItem[]
   editingNoteId: string | null
   t: MobileTranslateFn
@@ -413,7 +448,7 @@ function renderDossierItems({
             <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                onClick={() => void moveItem(item, -1)}
+                onClick={() => void moveItem(item, -1).catch(onFailure)}
                 aria-label={t('mobile.a3.dossier.moveUp')}
                 className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
               >
@@ -421,7 +456,7 @@ function renderDossierItems({
               </button>
               <button
                 type="button"
-                onClick={() => void moveItem(item, 1)}
+                onClick={() => void moveItem(item, 1).catch(onFailure)}
                 aria-label={t('mobile.a3.dossier.moveDown')}
                 className="gn-mobile-touch inline-flex items-center justify-center rounded-full border border-[var(--rule)] p-2 text-[var(--muted)]"
               >
@@ -460,7 +495,7 @@ function renderDossierItems({
               />
               <button
                 type="button"
-                onClick={() => void saveNote(item.id)}
+                onClick={() => void saveNote(item.id).catch(onFailure)}
                 className="gn-mobile-touch rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-3 text-xs font-medium text-[var(--canvas)]"
                 data-testid="dossier-note-save"
               >

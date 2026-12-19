@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useDialogFocus } from '@/lib/use-dialog-focus'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -81,14 +82,8 @@ export function AudioQueueDrawer() {
     return () => window.removeEventListener('gn:open-audio-queue', handler)
   }, [refreshRecent])
 
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open])
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  useDialogFocus(dialogRef, () => setOpen(false), open)
 
   useEffect(() => {
     if (!open || !snapshot.sleepTimerEndsAt) return
@@ -257,8 +252,9 @@ export function AudioQueueDrawer() {
   )
 
   return (
-    <dialog
+    <dialog ref={dialogRef}
       open
+      aria-modal="true"
       aria-label={t('r23.audio.queueTitle')}
       data-audio-queue-drawer=""
       className="fixed right-4 top-20 z-50 flex max-h-[calc(100vh-140px)] w-[min(360px,calc(100vw-32px))] flex-col overflow-hidden rounded-[var(--r-md)] border border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-popover)]"

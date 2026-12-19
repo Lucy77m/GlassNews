@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { MobileModalDialog } from './MobileModalDialog'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -69,13 +70,21 @@ export function MobileLanTransferSheet({
   const [busy, setBusy] = useState<LanBusyAction>('none')
   const [history, setHistory] = useState<MobileLanTransferRunRow[]>([])
 
+  const transfer = useRequestScope()
+  const requests = useRequestScope(open, () => onShowToast(t('mobile.operationFailed')))
   const reloadHistory = useCallback(async () => {
     if (!repo) {
       setHistory([])
       return
     }
-    setHistory(await repo.listLanTransferRuns(20))
-  }, [repo])
+    const current = requests.begin()
+    try {
+      const rows = await repo.listLanTransferRuns(20)
+      if (current()) setHistory(rows)
+    } catch {
+      if (current()) requests.fail()
+    }
+  }, [repo, requests])
 
   useEffect(() => {
     if (open) void reloadHistory()
@@ -105,6 +114,7 @@ export function MobileLanTransferSheet({
     setBusy('sync')
     try {
       const res = await syncMobileWithDesktopLan(repo, clean, { userInitiatedLocalNetwork: true })
+      if (!requests.active()) return
       if (res.ok) {
         setPairingInput('')
         onShowToast(t('mobile.a4.lan.syncOk', { items: res.itemCount, ms: res.durationMs }))
@@ -116,9 +126,11 @@ export function MobileLanTransferSheet({
       } else {
         onShowToast(t('mobile.a4.lan.syncFail', { error: res.error ?? res.errorCode ?? '' }))
       }
+    } catch {
+      requests.fail()
     } finally {
-      setBusy('none')
-      await reloadHistory()
+      if (transfer.active()) setBusy('none')
+      if (requests.active()) await reloadHistory()
     }
   }
 
@@ -131,6 +143,7 @@ export function MobileLanTransferSheet({
     setBusy('export')
     try {
       const res = await exportMobileGnxferPackage(repo, { passphrase, includeCredentials })
+      if (!requests.active()) return
       if (res.ok && res.packageText) {
         setPackageText(res.packageText)
         setPassphrase('')
@@ -138,9 +151,11 @@ export function MobileLanTransferSheet({
       } else {
         onShowToast(t('mobile.a4.lan.exportFail', { error: res.error ?? '' }))
       }
+    } catch {
+      requests.fail()
     } finally {
-      setBusy('none')
-      await reloadHistory()
+      if (transfer.active()) setBusy('none')
+      if (requests.active()) await reloadHistory()
     }
   }
 
@@ -155,6 +170,7 @@ export function MobileLanTransferSheet({
     setBusy('import')
     try {
       const res = await importMobileGnxferPackage(repo, text, passphrase)
+      if (!requests.active()) return
       if (res.ok) {
         const creds =
           (res.credentialsApplied.webdav ? 1 : 0) +
@@ -176,9 +192,11 @@ export function MobileLanTransferSheet({
       } else {
         onShowToast(t('mobile.a4.lan.importFail', { error: res.error ?? '' }))
       }
+    } catch {
+      requests.fail()
     } finally {
-      setBusy('none')
-      await reloadHistory()
+      if (transfer.active()) setBusy('none')
+      if (requests.active()) await reloadHistory()
     }
   }
 
@@ -204,6 +222,7 @@ export function MobileLanTransferSheet({
       mime: 'application/octet-stream',
       title: t('mobile.a4.lan.saveShare'),
     })
+    if (!requests.active()) return
     if (outcome === 'failed') {
       onShowToast(t('mobile.a4.lan.exportFail', { error: '' }))
     } else if (outcome === 'copied') {
@@ -237,13 +256,14 @@ export function MobileLanTransferSheet({
           </button>
         </div>
 
-        {renderPairingControls({ t, pairingInput, setPairingInput, busy, handleSync, passphrase, setPassphrase, includeCredentials, setIncludeCredentials, packageText, setPackageText, handleExport, handleImport, handleCopyPackage, handleSavePackage, history })}
+        {renderPairingControls({ onFailure: requests.fail, t, pairingInput, setPairingInput, busy, handleSync, passphrase, setPassphrase, includeCredentials, setIncludeCredentials, packageText, setPackageText, handleExport, handleImport, handleCopyPackage, handleSavePackage, history })}
       </div>
     </MobileModalDialog>
   )
 }
 
 function renderPairingControls({
+  onFailure,
   t,
   pairingInput,
   setPairingInput,
@@ -261,6 +281,7 @@ function renderPairingControls({
   handleSavePackage,
   history,
 }: {
+  onFailure: () => void
   t: MobileTranslateFn
   pairingInput: string
   setPairingInput: React.Dispatch<React.SetStateAction<string>>
@@ -405,7 +426,7 @@ function renderPairingControls({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => void handleCopyPackage()}
+              onClick={() => void handleCopyPackage().catch(onFailure)}
               className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--rule)] px-3 text-xs font-medium text-[var(--ink)]"
               data-testid="lan-copy-package"
             >
@@ -414,7 +435,7 @@ function renderPairingControls({
             </button>
             <button
               type="button"
-              onClick={() => void handleSavePackage()}
+              onClick={() => void handleSavePackage().catch(onFailure)}
               className="gn-mobile-touch inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--rule)] px-3 text-xs font-medium text-[var(--ink)]"
               data-testid="lan-save-package"
             >

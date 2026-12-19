@@ -1,3 +1,4 @@
+import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useState } from 'react'
 import { BarChart3, RefreshCw, RotateCcw, Search } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -21,15 +22,20 @@ export function SourceQualityPanel({
   const [report, setReport] = useState<SourceQualityReport | null>(null)
   const [loading, setLoading] = useState(false)
 
+  const requests = useRequestScope(bridge)
   const load = useCallback(async () => {
+    const current = requests.begin()
     if (!bridge) return
     setLoading(true)
     try {
-      setReport(await bridge.getSourceQuality(30))
+      const result = await bridge.getSourceQuality(30)
+      if (current()) setReport(result)
+    } catch {
+      if (current()) setReport(null)
     } finally {
-      setLoading(false)
+      requests.finish(setLoading, current)
     }
-  }, [bridge])
+  }, [requests, bridge])
 
   useEffect(() => {
     void load()
