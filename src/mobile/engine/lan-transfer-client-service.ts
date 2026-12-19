@@ -16,6 +16,7 @@ import {
   type LanPairingInfo,
 } from '@/core'
 import type { LocalSyncEnvelope } from '@/contracts/r21'
+import { statusDiagnostic, syncDiagnostic } from '@/mobile/native/sync-diagnostic'
 import { parseMobileWebdavAddress, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
 import {
   WEBDAV_PASSWORD_VAULT_KEY,
@@ -118,20 +119,12 @@ async function recordLanAudit(
     item_count: Math.max(0, Math.round(entry.itemCount)),
     byte_size: Math.max(0, Math.round(entry.byteSize)),
     duration_ms: Math.max(0, Math.round(entry.durationMs)),
-    error_code: entry.errorCode ? entry.errorCode.slice(0, 80) : null,
+    error_code: entry.errorCode ? syncDiagnostic(entry.errorCode, 'LAN_SYNC_FAILED') : null,
     started_at: entry.startedAt,
     completed_at: entry.completedAt,
   }
   await repo.insertLanTransferRun(row).catch(() => {})
   return id
-}
-
-function safeErrorCode(error: unknown, fallback: string): string {
-  if (error && typeof error === 'object' && 'code' in error) {
-    const code = (error as { code?: unknown }).code
-    if (typeof code === 'string' && /^[A-Z0-9_:-]{2,60}$/.test(code)) return code
-  }
-  return fallback
 }
 
 function validateEnvelopeResponse(raw: unknown): LocalSyncEnvelope {
@@ -180,7 +173,8 @@ export async function syncMobileWithDesktopLan(
         ? parsePairingUri(pairingUriOrInfo)
         : parsePairingUri(pairingUriOrInfo.uri)
   } catch (error) {
-    return fail(safeErrorCode(error, 'INVALID_PAIRING'), error instanceof Error ? error.message : 'Invalid pairing URI')
+    const code = syncDiagnostic(error, 'INVALID_PAIRING')
+    return fail(code, code)
   }
 
   try {
@@ -209,14 +203,15 @@ export async function syncMobileWithDesktopLan(
       headers: { 'content-type': 'application/json' },
     })
     if (response.status !== 200) {
-      let code = `HTTP_${response.status}`
+      const status = statusDiagnostic(response.status, 'LAN_SYNC_FAILED')
+      let code = status
       try {
         const parsed = JSON.parse(response.body) as { error?: unknown }
-        if (typeof parsed.error === 'string' && /^[A-Z0-9_:-]{2,60}$/.test(parsed.error)) code = parsed.error
+        code = syncDiagnostic(parsed.error, status)
       } catch {
         // Ignore non-JSON error body
       }
-      return fail(code, `LAN sync failed with status ${response.status}`)
+      return fail(code, code)
     }
     let responseJson: unknown
     try {
@@ -228,7 +223,8 @@ export async function syncMobileWithDesktopLan(
     try {
       responsePlainText = await decryptLanSessionBody(responseJson, { code: pairing.code, certFp: pairing.certFp })
     } catch (error) {
-      return fail(safeErrorCode(error, 'DECRYPT_FAILED'), error instanceof Error ? error.message : 'Decrypt failed')
+      const code = syncDiagnostic(error, 'DECRYPT_FAILED')
+      return fail(code, code)
     }
     let responsePlain: Record<string, unknown>
     try {
@@ -239,7 +235,7 @@ export async function syncMobileWithDesktopLan(
       return fail('INVALID_RESPONSE', 'LAN sync plaintext response is invalid')
     }
     if (responsePlain.ok !== true) {
-      const errorCode = typeof responsePlain.error === 'string' ? responsePlain.error.slice(0, 60) : 'REMOTE_ERROR'
+      const errorCode = syncDiagnostic(responsePlain.error, 'REMOTE_ERROR')
       return fail(errorCode, 'Desktop rejected the LAN sync request')
     }
     const mergedEnvelope = validateEnvelopeResponse(responsePlain.envelope)
@@ -260,7 +256,8 @@ export async function syncMobileWithDesktopLan(
     })
     return { ok: true, itemCount, byteSize, durationMs, auditId }
   } catch (error) {
-    return fail(safeErrorCode(error, 'LAN_SYNC_FAILED'), error instanceof Error ? error.message : 'LAN sync failed')
+    const code = syncDiagnostic(error, 'LAN_SYNC_FAILED')
+    return fail(code, code)
   }
 }
 
@@ -382,7 +379,7 @@ export async function exportMobileGnxferPackage(
       itemCount: 0,
       byteSize: 0,
       durationMs: Date.now() - startedMs,
-      errorCode: safeErrorCode(error, 'GNXFER_EXPORT_FAILED'),
+      errorCode: syncDiagnostic(error, 'GNXFER_EXPORT_FAILED'),
       startedAt,
       completedAt: new Date().toISOString(),
     })
@@ -391,7 +388,7 @@ export async function exportMobileGnxferPackage(
       byteSize: 0,
       includeCredentials,
       auditId,
-      error: error instanceof Error ? error.message : 'Failed to export encrypted migration package',
+      error: syncDiagnostic(error, 'GNXFER_EXPORT_FAILED'),
     }
   }
 }
@@ -436,7 +433,7 @@ export async function importMobileGnxferPackage(
   try {
     payload = await decodeGnxferPackage(packageText, String(passphrase ?? ''))
   } catch (error) {
-    return failure(error instanceof Error ? error.message : 'Failed to decrypt migration package')
+    return failure(syncDiagnostic(error, 'DECRYPT_FAILED'))
   }
 
   try {
@@ -451,7 +448,7 @@ export async function importMobileGnxferPackage(
     const summary: BackupImportSummary = selected
       ? await importMobileBackupV4(repo, JSON.stringify(selected.backup))
       : { ok: true, importedFeeds: 0, importedBookmarks: 0, importedReadItems: 0, importedTrackings: 0 }
-    if (!summary.ok) return failure(summary.error || 'Backup import failed')
+    if (!summary.ok) return failure(syncDiagnostic(summary.error, 'GNXFER_IMPORT_FAILED'))
 
     const vault = options.vault ?? createMobileVault()
     const applied = { webdav: false, feedSync: 0, byok: 0 }
@@ -556,6 +553,6 @@ export async function importMobileGnxferPackage(
       auditId,
     }
   } catch (error) {
-    return { ...(await failure(error instanceof Error ? error.message : 'Import failed')) }
+    return failure(syncDiagnostic(error, 'GNXFER_IMPORT_FAILED'))
   }
 }

@@ -23,6 +23,7 @@ import { isUiLocale } from '@/i18n/types'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { forgetManualAdd, honorLocalManualAdds } from './manual-readd-proof'
 import { createMobileWebdavFetchImpl } from '@/mobile/native/http-bridge'
+import { statusDiagnostic, syncDiagnostic } from '@/mobile/native/sync-diagnostic'
 import { parseMobileWebdavAddress, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
 import {
   MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD,
@@ -943,7 +944,7 @@ export async function testMobileWebdavConnection(
     await client.propfind('')
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    return { ok: false, error: syncDiagnostic(error, 'WEBDAV_REQUEST_FAILED') }
   }
 }
 
@@ -1025,7 +1026,7 @@ export async function runMobileWebdavSync(
       started_at: nowIso,
       completed_at: new Date().toISOString(),
       stats_json: JSON.stringify(stats ?? {}),
-      error_message: errorMessage ?? null,
+      error_message: errorMessage ? syncDiagnostic(errorMessage, 'WEBDAV_REQUEST_FAILED') : null,
     })
   }
 
@@ -1067,12 +1068,13 @@ export async function runMobileWebdavSync(
       }
       const decoded = await decodeRemoteSyncFileAsync(res.text, passphrase ?? null)
       if (!decoded.ok) {
-        await finishRun('failed', undefined, decoded.error)
+        const diagnostic = decoded.needsPassphrase ? 'WEBDAV_PASSPHRASE_REQUIRED' : 'WEBDAV_REMOTE_DOCUMENT_INVALID'
+        await finishRun('failed', undefined, diagnostic)
         return {
           ok: false,
           mode: 'webdav',
           ...(decoded.needsPassphrase ? { skippedReason: 'no_passphrase' as const } : {}),
-          error: decoded.error,
+          error: diagnostic,
         }
       }
       remoteEnvelopes.push(decoded.envelope)
@@ -1089,13 +1091,14 @@ export async function runMobileWebdavSync(
       ifMatch: ownEtag,
     })
     if (!putOwn.ok) {
-      await finishRun('failed', stats, putOwn.error)
+      const diagnostic = statusDiagnostic(putOwn.status, 'WEBDAV_REQUEST_FAILED')
+      await finishRun('failed', stats, diagnostic)
       return {
         ok: false,
         mode: 'webdav',
         stats,
         ...(putOwn.conflict ? { skippedReason: 'conflict' as const } : {}),
-        error: putOwn.error,
+        error: diagnostic,
       }
     }
 
@@ -1115,13 +1118,14 @@ export async function runMobileWebdavSync(
       ifMatch: manifestRes?.etag ?? null,
     })
     if (!putManifest.ok) {
-      await finishRun('failed', stats, putManifest.error)
+      const diagnostic = statusDiagnostic(putManifest.status, 'WEBDAV_REQUEST_FAILED')
+      await finishRun('failed', stats, diagnostic)
       return {
         ok: false,
         mode: 'webdav',
         stats,
         ...(putManifest.conflict ? { skippedReason: 'conflict' as const } : {}),
-        error: putManifest.error,
+        error: diagnostic,
       }
     }
 
@@ -1135,7 +1139,7 @@ export async function runMobileWebdavSync(
       ...(putOwn.etag ? { etag: putOwn.etag } : {}),
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = syncDiagnostic(error, 'WEBDAV_REQUEST_FAILED')
     await finishRun('failed', undefined, message)
     return { ok: false, mode: 'webdav', error: message }
   }
