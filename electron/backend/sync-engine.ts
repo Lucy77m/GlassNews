@@ -428,15 +428,22 @@ export async function syncBackendAll(
 
 
   const feeds: Array<{url: string; meta: FeedSyncMeta}> = []
-  for (const url of new Set(options.customRssUrls?.map(url => url.trim()).filter(Boolean))) {
-    feeds.push({url, meta: {sensitivity}})
+  const seenFeedUrls = new Set<string>()
+  const pushFeed = (url: string, meta: FeedSyncMeta) => {
+    const trimmed = url.trim()
+    if (!trimmed || seenFeedUrls.has(trimmed)) return
+    seenFeedUrls.add(trimmed)
+    feeds.push({ url: trimmed, meta })
+  }
+  for (const url of options.customRssUrls ?? []) {
+    pushFeed(url, {sensitivity})
   }
   for (const feed of options.cnRssFeeds ?? []) {
-    feeds.push({url: feed.url, meta: {region: 'cn', networkTier: 'cn-direct', defaultCategory: feed.category ?? 'tech', sourceLabel: feed.label, sensitivity}})
+    pushFeed(feed.url, {region: 'cn', networkTier: 'cn-direct', defaultCategory: feed.category ?? 'tech', sourceLabel: feed.label, sensitivity})
   }
   if (networkMode === 'global') {
     for (const feed of options.globalRssFeeds ?? []) {
-      feeds.push({url: feed.url, meta: {region: 'en', networkTier: 'global', defaultCategory: feed.category ?? 'hot', sourceLabel: feed.label, sensitivity}})
+      pushFeed(feed.url, {region: 'en', networkTier: 'global', defaultCategory: feed.category ?? 'hot', sourceLabel: feed.label, sensitivity})
     }
   }
   // Share one six-slot queue. Slow adapters must not block the first RSS request.

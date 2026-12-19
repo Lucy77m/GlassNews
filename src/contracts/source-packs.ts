@@ -161,7 +161,7 @@ export const SOURCE_PACKS: SourcePackDefinition[] = [
       {
         id: 'pack-nhk-news',
         label: 'NHK News',
-        url: 'https://www3.nhk.or.jp/rss/news/cat0.xml',
+        url: 'https://news.web.nhk/n-data/conf/na/rss/cat0.xml',
         category: 'hot',
       },
       {
@@ -237,9 +237,9 @@ export const SOURCE_PACKS: SourcePackDefinition[] = [
         category: 'tech',
       },
       {
-        id: 'pack-cn-sspai',
-        label: '少数派',
-        url: 'https://sspai.com/feed',
+        id: 'pack-cn-cnblogs',
+        label: '博客园',
+        url: 'https://feed.cnblogs.com/blog/sitehome/rss',
         category: 'tech',
       },
     ],
@@ -401,7 +401,7 @@ export const SOURCE_PACKS: SourcePackDefinition[] = [
       {
         id: 'pack-gl-googlesec',
         label: 'Google Security Blog',
-        url: 'https://security.googleblog.com/feeds/posts/default',
+        url: 'https://blog.google/security/rss/',
         category: 'tech',
       },
       {

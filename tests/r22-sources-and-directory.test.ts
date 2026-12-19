@@ -48,7 +48,7 @@ describe('R22 W3 · dual-track source packs and Zhihu Daily', () => {
     }
     const ids = allPackSourceIds()
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids).toEqual(expect.arrayContaining(['pack-cn-sspai', 'pack-cn-jiemian', 'pack-cn-douban-movie', 'pack-gl-techcrunch', 'zhihu_daily']))
+    expect(ids).toEqual(expect.arrayContaining(['pack-cn-cnblogs', 'pack-cn-jiemian', 'pack-cn-douban-movie', 'pack-gl-techcrunch', 'zhihu_daily']))
   })
 
   it('registers zhihu_daily as a cn-direct opt-in adapter with zero-login JSON parsing', async () => {
@@ -114,9 +114,10 @@ describe('R22 W3 · dual-track source packs and Zhihu Daily', () => {
     const cnOptions = buildSyncAllOptionsFromSettings(cnDirect)
     expect(cnOptions.networkMode).toBe('cn-direct')
     expect((cnOptions.cnRssFeeds ?? []).map((feed) => feed.url)).toEqual(expect.arrayContaining([
-      'https://sspai.com/feed',
+      'https://feed.cnblogs.com/blog/sitehome/rss',
       'https://www.douban.com/feed/review/movie',
     ]))
+    expect((cnOptions.cnRssFeeds ?? []).map((feed) => feed.url)).not.toContain('https://sspai.com/feed')
     expect(cnOptions.enabledAdapterIds).toContain('zhihu_daily')
     expect(cnOptions.enabledAdapterIds).not.toContain('hf_papers')
     expect(cnOptions.globalRssFeeds ?? []).toHaveLength(0)
@@ -127,11 +128,12 @@ describe('R22 W3 · dual-track source packs and Zhihu Daily', () => {
       'cn-tech-indie': true,
       'global-tech-engineering': true,
       'global-security-infra': true,
-    }, { disabledPackSources: ['pack-cn-sspai', 'pack-gl-krebs'] }))
+    }, { disabledPackSources: ['pack-cn-cnblogs', 'pack-gl-krebs'] }))
     expect(globalOpts.networkMode).toBe('global')
     const cnUrls = (globalOpts.cnRssFeeds ?? []).map((feed) => feed.url)
     const globalUrls = (globalOpts.globalRssFeeds ?? []).map((feed) => feed.url)
     expect(cnUrls).toContain('https://www.solidot.org/index.rss')
+    expect(cnUrls).not.toContain('https://feed.cnblogs.com/blog/sitehome/rss')
     expect(cnUrls).not.toContain('https://sspai.com/feed')
     expect(globalUrls).toContain('https://techcrunch.com/feed/')
     expect(globalUrls).toContain('https://www.schneier.com/feed/atom/')
@@ -217,7 +219,7 @@ describe('R22 W3 · verified source directory contract', () => {
     }
     expect(newPackFeedCount).toBeGreaterThanOrEqual(30)
     expect(new Set(SOURCE_DIRECTORY.map((entry) => entry.packId).filter(Boolean))).toEqual(newPackIds)
-    expect(getDirectoryEntryById('dir-cn-sspai')?.url).toBe('https://sspai.com/feed')
+    expect(getDirectoryEntryById('dir-cn-cnblogs')?.url).toBe('https://feed.cnblogs.com/blog/sitehome/rss')
     expect(getSourceCapabilitiesByUrl('https://hnrss.org/frontpage')).toContain('comments')
     expect(getSourceCapabilitiesByUrl('https://unknown.example/feed')).toEqual([])
     expect(SOURCE_DIRECTORY.filter((entry) => entry.capabilities.includes('comments')).length).toBeGreaterThanOrEqual(3)
@@ -340,13 +342,13 @@ describe('R22 W3 · verified source directory contract', () => {
         networkMode: 'global' as const,
         cnRssPresets: [{ id: 'hnrss-test', label: 'HN', url: 'https://hnrss.org/frontpage', category: 'tech' as const, enabled: true }],
         globalRssPresets: [],
-        customRssUrls: ['https://sspai.com/feed'],
+        customRssUrls: ['https://feed.cnblogs.com/blog/sitehome/rss'],
         disabledCustomRssUrls: [],
       },
     }
     const model = buildChannelDirectory(base, [], [])
     expect(model.entries.find((entry) => entry.feedUrl === 'https://hnrss.org/frontpage')?.capabilities).toEqual(['comments'])
-    const custom = model.customSubscriptions.find((entry) => entry.feedUrl === 'https://sspai.com/feed')
+    const custom = model.customSubscriptions.find((entry) => entry.feedUrl === 'https://feed.cnblogs.com/blog/sitehome/rss')
     expect(custom?.capabilities).toEqual(['fulltext'])
 
     const cnSettings = {
@@ -361,9 +363,10 @@ describe('R22 W3 · verified source directory contract', () => {
       },
     }
     const cnModel = buildChannelDirectory(cnSettings, [], [])
-    const sspai = cnModel.entries.find((entry) => entry.feedUrl === 'https://sspai.com/feed')
-    expect(sspai).toMatchObject({ packId: 'cn-tech-indie' })
-    expect(sspai?.capabilities).toEqual(['fulltext'])
+    const cnblogs = cnModel.entries.find((entry) => entry.feedUrl === 'https://feed.cnblogs.com/blog/sitehome/rss')
+    expect(cnblogs).toMatchObject({ packId: 'cn-tech-indie' })
+    expect(cnblogs?.capabilities).toEqual(['fulltext'])
+    expect(cnModel.entries.some((entry) => entry.feedUrl === 'https://sspai.com/feed')).toBe(false)
     expect(cnModel.entries.find((entry) => entry.id === 'zhihu_daily')).toMatchObject({ packId: 'cn-culture-community' })
     expect(cnModel.entries.some((entry) => entry.packId === 'global-tech-engineering')).toBe(false)
 
@@ -373,7 +376,7 @@ describe('R22 W3 · verified source directory contract', () => {
     }
     const globalModel = buildChannelDirectory(globalSettings, [], [])
     expect(globalModel.entries.find((entry) => entry.feedUrl === 'https://techcrunch.com/feed/')?.packId).toBe('global-tech-engineering')
-    expect(globalModel.entries.some((entry) => entry.feedUrl === 'https://sspai.com/feed')).toBe(true)
+    expect(globalModel.entries.some((entry) => entry.feedUrl === 'https://feed.cnblogs.com/blog/sitehome/rss')).toBe(true)
 
     const catalogIds = ALL_ADAPTER_CATALOG.map((item) => item.id as string)
     expect(catalogIds).not.toContain('zhihu_daily')

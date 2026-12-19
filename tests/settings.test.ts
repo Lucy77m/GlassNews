@@ -558,7 +558,7 @@ describe('GlassNews settings schema, safety, and invariants', () => {
         ],
       },
     })
-    expect(upgradedFromR4.sources.rssCatalogVersion).toBe(4)
+    expect(upgradedFromR4.sources.rssCatalogVersion).toBe(5)
     expect(upgradedFromR4.sources.globalRssPresets.some((p) => p.id === 'openai-news')).toBe(true)
     expect(upgradedFromR4.sources.globalRssPresets.find((p) => p.id === 'bbc-world')?.enabled).toBe(false)
 

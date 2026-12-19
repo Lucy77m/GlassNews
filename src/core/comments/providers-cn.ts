@@ -95,23 +95,28 @@ function flattenJuejinChildren(
 ): void {
   for (const item of rows) {
     const row = record(item)
-    const info = record(row.comment_info)
+    const info = record(row.reply_info ?? row.comment_info)
     const user = record(row.user_info ?? info.user_info)
-    const id = pickText(row, ['comment_id']) || pickText(info, ['comment_id']) || text(row.id)
-    const body = pickText(row, ['comment_content']) || pickText(info, ['comment_content', 'content'])
+    const id =
+      pickText(info, ['comment_id', 'reply_id']) ||
+      pickText(row, ['comment_id', 'reply_id']) ||
+      text(row.id)
+    const body =
+      pickText(info, ['comment_content', 'reply_content', 'content']) ||
+      pickText(row, ['comment_content', 'reply_content'])
     if (body) {
       out.push({
         externalId: id || undefined,
         parentId,
         author: pickText(user, ['user_name', 'name']) || pickText(row, ['user_name', 'author']),
         body,
-        publishedAt: (row.ctime ?? info.ctime ?? row.create_time ?? null) as RawExternalCommentInput['publishedAt'],
-        likeCount: pickNumber(row, ['digg_count', 'like_count']),
-        replyCount: pickNumber(row, ['reply_count']),
+        publishedAt: (info.ctime ?? row.ctime ?? row.create_time ?? null) as RawExternalCommentInput['publishedAt'],
+        likeCount: pickNumber(info, ['digg_count', 'like_count']) || pickNumber(row, ['digg_count', 'like_count']),
+        replyCount: pickNumber(info, ['reply_count']) || pickNumber(row, ['reply_count']),
         depth,
       })
     }
-    const children = list(row.children ?? info.children ?? row.reply_infos)
+    const children = list(row.children ?? info.children ?? row.reply_infos ?? info.comment_replys)
     if (children.length > 0) {
       flattenJuejinChildren(children, Math.min(depth + 1, 2), id || undefined, out)
     }
@@ -204,7 +209,9 @@ export const SSPAI_COMMENT_PROVIDER: CommentProvider = {
     )
     const root = record(payload)
     const data = record(root.data)
-    const rows = list(data.list ?? data.comments ?? root.list ?? payload)
+    const rows = Array.isArray(root.data)
+      ? root.data
+      : list(data.list ?? data.comments ?? root.list ?? payload)
     const raw: RawExternalCommentInput[] = rows.map((item, index) => {
       const row = record(item)
       const user = record(row.user ?? row.author)
@@ -215,7 +222,7 @@ export const SSPAI_COMMENT_PROVIDER: CommentProvider = {
         author: pickText(user, ['nickname', 'name']) || pickText(row, ['nickname', 'author']),
         body: pickText(row, ['content', 'comment', 'content_plain']),
         publishedAt: (row.created_time ?? row.timestamp ?? row.created_at ?? null) as RawExternalCommentInput['publishedAt'],
-        likeCount: pickNumber(row, ['praise_count', 'like_count']),
+        likeCount: pickNumber(row, ['praise_count', 'like_count', 'likes_count']),
         replyCount: pickNumber(row, ['comment_count', 'reply_count']),
         url: `https://sspai.com/post/${match.externalId}#comment-${id}`,
       }
@@ -246,15 +253,12 @@ export const JUEJIN_COMMENT_PROVIDER: CommentProvider = {
           referer: `https://juejin.cn/post/${match.externalId}`,
         },
         body: JSON.stringify({
-          aid: 2608,
-          uuid: '0',
-          spider: 0,
           item_id: match.externalId,
-          comments_type: 2,
+          item_type: 2,
           cursor: '0',
-          id_type: 2,
-          sort_type: 2,
           limit: 20,
+          sort: 0,
+          client_type: 2608,
         }),
       },
     )
@@ -263,10 +267,50 @@ export const JUEJIN_COMMENT_PROVIDER: CommentProvider = {
       throw new Error(`掘金评论接口返回错误码 ${errNo}`)
     }
     const data = record(payload.data)
+    const rows = Array.isArray(payload.data) ? payload.data : list(data.comments)
     const raw: RawExternalCommentInput[] = []
-    flattenJuejinChildren(list(data.comments), 0, undefined, raw)
+    flattenJuejinChildren(rows, 0, undefined, raw)
     return finishThread({ id: 'juejin', label: '掘金 Juejin', raw, runtime, target })
   },
+}
+
+function flattenThepaperReplies(
+  rows: unknown[],
+  depth: number,
+  parentId: string | undefined,
+  pageUrl: string,
+  out: RawExternalCommentInput[],
+): void {
+  for (const item of rows) {
+    const row = record(item)
+    const user = record(row.userInfo ?? row.user ?? row.author)
+    const id =
+      pickText(row, ['commentId', 'id', 'comment_id', 'talkId']) || `idx-${out.length}`
+    const body = pickText(row, ['content', 'comment', 'talk'])
+    if (body) {
+      out.push({
+        externalId: id,
+        parentId,
+        author:
+          pickText(user, ['sname', 'nickname', 'name']) ||
+          pickText(row, ['userName', 'nickname', 'username', 'author']),
+        body,
+        publishedAt: (row.originCreateTime ??
+          row.createTime ??
+          row.pubTime ??
+          row.createdAt ??
+          null) as RawExternalCommentInput['publishedAt'],
+        likeCount: pickNumber(row, ['praiseTimes', 'likeCount', 'like_count']),
+        replyCount: pickNumber(row, ['replyCount', 'commentCount']) || list(row.commentReply).length,
+        depth,
+        url: pageUrl,
+      })
+    }
+    const children = list(row.commentReply)
+    if (children.length > 0) {
+      flattenThepaperReplies(children, Math.min(depth + 1, 2), id, pageUrl, out)
+    }
+  }
 }
 
 export const THEPAPER_COMMENT_PROVIDER: CommentProvider = {
@@ -282,28 +326,32 @@ export const THEPAPER_COMMENT_PROVIDER: CommentProvider = {
   },
   async fetchComments(match, runtime, target) {
     const payload = await runtime.http.requestJson(
-      `https://cache.thepaper.cn/comment/news/comment/talkList?contId=${encodeURIComponent(match.externalId)}&pageSize=20&pageNum=1`,
-      { headers: { referer: `https://www.thepaper.cn/newsDetail_forward_${match.externalId}` } },
+      'https://api.thepaper.cn/comment/news/comment/talkList',
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'https://www.thepaper.cn',
+          referer: `https://www.thepaper.cn/newsDetail_forward_${match.externalId}`,
+        },
+        body: JSON.stringify({
+          contId: match.externalId,
+          pageSize: 20,
+          pageNum: 1,
+        }),
+      },
     )
     const root = record(payload)
     const data = record(root.data)
     const rows = list(data.list ?? data.comments ?? data.talkList ?? root.list ?? root.comments ?? payload)
-    const raw: RawExternalCommentInput[] = rows.map((item, index) => {
-      const row = record(item)
-      const user = record(row.user ?? row.author)
-      const id = pickText(row, ['id', 'commentId', 'talkId']) || `idx-${index}`
-      return {
-        externalId: id,
-        parentId: text(row.parentId) || text(row.replyTo) || undefined,
-        author:
-          pickText(user, ['nickname', 'name']) || pickText(row, ['nickname', 'username', 'author']),
-        body: pickText(row, ['content', 'comment', 'talk']),
-        publishedAt: (row.createTime ?? row.pubTime ?? row.createdAt ?? null) as RawExternalCommentInput['publishedAt'],
-        likeCount: pickNumber(row, ['praiseTimes', 'likeCount', 'like_count']),
-        replyCount: pickNumber(row, ['replyCount', 'commentCount']),
-        url: `https://www.thepaper.cn/newsDetail_forward_${match.externalId}`,
-      }
-    })
+    const raw: RawExternalCommentInput[] = []
+    flattenThepaperReplies(
+      rows,
+      0,
+      undefined,
+      `https://www.thepaper.cn/newsDetail_forward_${match.externalId}`,
+      raw,
+    )
     return finishThread({ id: 'thepaper', label: '澎湃新闻 ThePaper', raw, runtime, target })
   },
 }
@@ -326,7 +374,14 @@ export const DONGQIUDI_COMMENT_PROVIDER: CommentProvider = {
     )
     const root = record(payload)
     const data = record(root.data)
-    const rows = list(data.comments ?? data.list ?? root.comments ?? root.list ?? payload)
+    const users = new Map<string, string>()
+    for (const item of list(data.user_list)) {
+      const user = record(item)
+      const uid = pickText(user, ['id', 'user_id'])
+      const name = pickText(user, ['username', 'nickname', 'name'])
+      if (uid && name) users.set(uid, name)
+    }
+    const rows = list(data.comment_list ?? data.comments ?? data.list ?? root.comments ?? root.list ?? payload)
     const raw: RawExternalCommentInput[] = rows.map((item, index) => {
       const row = record(item)
       const user = record(row.user ?? row.author)
@@ -334,11 +389,14 @@ export const DONGQIUDI_COMMENT_PROVIDER: CommentProvider = {
       return {
         externalId: id,
         parentId: text(row.parent_id) || text(row.reply_id) || undefined,
-        author: pickText(user, ['nickname', 'name', 'username']) || pickText(row, ['nickname', 'author']),
+        author:
+          users.get(text(row.user_id)) ||
+          pickText(user, ['nickname', 'name', 'username']) ||
+          pickText(row, ['nickname', 'author']),
         body: pickText(row, ['content', 'comment']),
         publishedAt: (row.created_at ?? row.create_time ?? row.ctime ?? null) as RawExternalCommentInput['publishedAt'],
         likeCount: pickNumber(row, ['like_count', 'likes', 'up_count']),
-        replyCount: pickNumber(row, ['reply_count', 'comment_count']),
+        replyCount: pickNumber(row, ['reply_count', 'comment_count', 'reply_total']),
         url: `https://www.dongqiudi.com/articles/${match.externalId}`,
       }
     })

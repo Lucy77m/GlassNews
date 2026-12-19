@@ -1,7 +1,7 @@
 import { asArray, asNumber, asRecord, asString, decodeHtmlText, getJson, normalizeRankEngagement } from './helpers'
 import type { RawFeedItem, SourceAdapter } from '../types'
 
-export const ZHIHU_DAILY_URL = 'https://news-at.zhihu.com/api/4/news/latest'
+export const ZHIHU_DAILY_URL = 'https://daily.zhihu.com/api/4/news/latest'
 
 export function parseZhihuDailyStories(payload: unknown): RawFeedItem[] {
   const root = asRecord(payload)

@@ -96,6 +96,49 @@ function atomLink(block: string): string {
   return links.find((link) => link.href && (!link.rel || link.rel.toLowerCase() === 'alternate'))?.href ?? tagValue(block, 'link')
 }
 
+const FEED_TIMEZONE_OFFSETS: Record<string, string> = {
+  UTC: '+00:00', GMT: '+00:00',
+  KST: '+09:00', JST: '+09:00', HKT: '+08:00', SGT: '+08:00',
+  AEST: '+10:00', AEDT: '+11:00', ACST: '+09:30', AWST: '+08:00', NZST: '+12:00', NZDT: '+13:00',
+  CET: '+01:00', CEST: '+02:00', EET: '+02:00', EEST: '+03:00', BST: '+01:00',
+  EST: '-05:00', EDT: '-04:00', CST: '-06:00', CDT: '-05:00',
+  MST: '-07:00', MDT: '-06:00', PST: '-08:00', PDT: '-07:00',
+  AKST: '-09:00', AKDT: '-08:00', HST: '-10:00', MSK: '+03:00',
+  SAST: '+02:00', WAT: '+01:00', CAT: '+02:00', EAT: '+03:00',
+}
+
+function normalizeFeedDate(raw: string): string {
+  const value = raw.trim()
+  if (!value) return ''
+  let candidate = value
+    .replace(/^(\d{4})[./](\d{1,2})[./](\d{1,2})/, (_m, y: string, mo: string, d: string) =>
+      `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`)
+    .replace(/^(\d{4})年(\d{1,2})月(\d{1,2})日/, (_m, y: string, mo: string, d: string) =>
+      `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`)
+  if (candidate === value && Number.isFinite(Date.parse(value))) return value
+  const tzMatch = candidate.match(/\s*\(?([A-Z]{2,5})\)?\s*$/)
+  const tzOffset = tzMatch ? FEED_TIMEZONE_OFFSETS[tzMatch[1]] : undefined
+  if (tzMatch && tzOffset) {
+    candidate = `${candidate.slice(0, tzMatch.index).trimEnd()} ${tzOffset}`
+  }
+  candidate = candidate.replace(/(\d{2}:\d{2}(?::\d{2})?)\s*([+-]\d{2})$/, '$1$2:00')
+  if (Number.isFinite(Date.parse(candidate))) return candidate
+  return value
+}
+
+function pickPublishedAt(block: string): string {
+  const tags = ['pubDate', 'published', 'updated', 'issued', 'date', 'modified', 'created']
+  let firstRaw = ''
+  for (const tag of tags) {
+    const raw = tagValue(block, tag)
+    if (!raw) continue
+    if (!firstRaw) firstRaw = raw
+    const normalized = normalizeFeedDate(raw)
+    if (Number.isFinite(Date.parse(normalized))) return normalized
+  }
+  return firstRaw
+}
+
 export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: number } = {}): FeedEntry[] {
   const entries: FeedEntry[] = []
   if (maxEntries <= 0) return entries
@@ -129,8 +172,7 @@ export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: nu
         ...(contentHtml ? { contentHtml } : {}),
         url: url || id || '',
         author: tagValue(block, 'creator') || tagValue(block, 'author'),
-        publishedAt: tagValue(block, 'pubDate') || tagValue(block, 'published') || tagValue(block, 'updated') ||
-          tagValue(block, 'date') || tagValue(block, 'created'),
+        publishedAt: pickPublishedAt(block),
         ...(audio ? audio : {}),
         ...(commentRssUrl ? { commentRssUrl } : {}),
       })

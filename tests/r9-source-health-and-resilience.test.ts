@@ -73,7 +73,7 @@ it('caps feed entries, extracts public publication dates, and keeps catalog opt-
   const custom = { ...retired, id: 'custom-chuapp', enabled: true }
   const input = { version: 1, sources: { rssCatalogVersion: 3, cnRssPresets: [retired], globalRssPresets: [custom] } }
   const migrated = sanitizeSettings(input)
-  expect(migrated.sources.rssCatalogVersion).toBe(4)
+  expect(migrated.sources.rssCatalogVersion).toBe(5)
   expect(migrated.sources.cnRssPresets).toEqual([])
   expect(migrated.sources.globalRssPresets).toEqual([custom])
 })

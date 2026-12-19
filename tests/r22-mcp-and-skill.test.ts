@@ -454,7 +454,7 @@ describe('R22 W6 · MCP 46 tools / 8 resources / 6 prompts, CLI and Skill sync',
         category: 'tech',
         capability: 'fulltext',
         language: 'zh',
-        query: '少数派',
+        query: '博客园',
         limit: 5,
       })
       expect(filtered.ok).toBe(true)
@@ -468,7 +468,7 @@ describe('R22 W6 · MCP 46 tools / 8 resources / 6 prompts, CLI and Skill sync',
           expect(entry.language).toBe('zh')
           expect(entry.capabilities).toContain('fulltext')
         }
-        expect(data.filters).toMatchObject({ query: '少数派', tier: 'cn-direct', category: 'tech', capability: 'fulltext', language: 'zh' })
+        expect(data.filters).toMatchObject({ query: '博客园', tier: 'cn-direct', category: 'tech', capability: 'fulltext', language: 'zh' })
       }
 
       const packed = await core.callTool('browse_source_directory', { packId: 'cn-tech-indie' })

@@ -5,10 +5,13 @@ import { ALL_ADAPTER_CATALOG, DEFAULT_CAPTURE_SHORTCUT, type ModelProviderConfig
 import { DEFAULT_SPLIT_RAIL_PERCENT, DEFAULT_UI_SCALE, sanitizeTtsSettings, sanitizeAutoBackupSettings, sanitizeSearchProviderSettings, sanitizeSmtpSettings, sanitizeLocalSyncSettings, sanitizeEmbeddingRerankSettings } from './sanitize-preferences'
 
 export const TRANSLATION_ENGINE_MIGRATION_VERSION = 1
-export const RSS_CATALOG_VERSION = 4
+export const RSS_CATALOG_VERSION = 5
 export const RETIRED_RSS_PRESETS = new Map([
   ['chuapp', 'https://www.chuapp.com/feed'],
   ['coindesk', 'https://www.coindesk.com/arc/outboundfeeds/rss/'],
+  ['nikkei-asia', 'https://asia.nikkei.com/rss/feed/nar'],
+  ['hiphopdx', 'https://hiphopdx.com/rss/news.xml'],
+  ['meituan-tech', 'https://tech.meituan.com/feed/'],
 ])
 
 export { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts/rss-catalog'

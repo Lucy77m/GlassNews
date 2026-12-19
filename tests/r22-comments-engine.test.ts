@@ -236,8 +236,8 @@ describe('R22 W4 · comments engine', () => {
           },
         })
       }
-      if (url.startsWith('https://cache.thepaper.cn/comment/news/comment/talkList')) {
-        return jsonResponse({ data: { list: [{ id: 'p1', content: '澎湃评论', user: { nickname: 'erin' }, createTime: '2026-12-18T09:10:00Z', praiseTimes: 5 }] } })
+      if (url.startsWith('https://api.thepaper.cn/comment/news/comment/talkList')) {
+        return jsonResponse({ code: 200, data: { list: [{ id: 'p1', content: '澎湃评论', user: { nickname: 'erin' }, createTime: '2026-12-18T09:10:00Z', praiseTimes: 5 }] } })
       }
       if (url.startsWith('https://api.dongqiudi.com/v2/article/5005/comment')) {
         return jsonResponse({ data: { comments: [{ id: 51, content: '懂球帝评论', user: { nickname: 'frank' }, created_at: '2026-12-18T09:20:00Z', like_count: 1 }] } })
@@ -295,7 +295,9 @@ describe('R22 W4 · comments engine', () => {
 
     const thepaper = await run({ url: 'https://www.thepaper.cn/newsDetail_forward_4004', platform: 'thepaper' })
     expect(thepaper.comments[0]).toMatchObject({ platform: 'thepaper', author: 'erin', body: '澎湃评论', likeCount: 5 })
-    expect(mock.calls.some((c) => c.url.includes('contId=4004'))).toBe(true)
+    const thepaperCall = mock.calls.find((c) => c.url.includes('api.thepaper.cn/comment/news/comment/talkList'))
+    expect(thepaperCall?.method).toBe('POST')
+    expect(thepaperCall?.body).toContain('"contId":"4004"')
 
     const dongqiudi = await run({ url: 'https://www.dongqiudi.com/articles/5005', platform: 'dongqiudi' })
     expect(dongqiudi.comments[0]).toMatchObject({ platform: 'dongqiudi', author: 'frank', body: '懂球帝评论' })

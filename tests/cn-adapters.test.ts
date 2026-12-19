@@ -65,7 +65,7 @@ function createFixtureFetch(options: { failZhihu?: boolean } = {}) {
       })
     }
 
-    if (url.includes('news-at.zhihu.com/api/4/news/latest')) {
+    if (url.includes('daily.zhihu.com/api/4/news/latest')) {
       return jsonResponse({
         date: '20261217',
         top_stories: [

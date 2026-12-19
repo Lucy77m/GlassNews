@@ -1,6 +1,6 @@
 # Stage R26 验收账本
 
-**W0–W2 已完成，W3–W6 未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线）。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
+**W0–W3 已完成；W4–W6 未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线），W2.5 开发工具建设提交为 `fa86634`，W3 基于 `fa86634` 执行。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
 
 ## W0 基线（`4cb4549`，2026-12-19，修复前）
 
@@ -69,13 +69,31 @@
 | 移动补验 | build:mobile 通过，首屏 502,545 B，较 W1 增加 226 B，低于 510 KB。Vite 提示超过 500 kB。未执行 Android 打包或设备验收。 |
 | 本地证据 | `artifacts/r26/w2/` 保存构建、诊断、测试与实窗日志。严格零发布，未进入 W3。 |
 
+## W3 信源体检 + 评论探针 + 1:1 源表维护（2026-12-20，本地 main，基线 fa86634）
+
+| 核查项 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 多维信源探针（修前基线） | `node scripts/probe-sources.mjs --tier all --rounds 2 --sample-readability --report artifacts/r26/probe-before.json` | 输出 `artifacts/r26/probe-before.json`（schema `glassnews-r26-source-probe-v1`）：244 行的原始维度 = 242 通过 / 2 失败；启用默认 56/56 通过；源包 92/93（`zhihu_daily` transient）；目录 98/99（`dir:dir-cn-juejin` structural `parse_empty`）；稳定 241，间歇 1（`dir:dir-cn-eeo`）；新鲜度 fresh 215 / aging 6 / stale 1 / zombie 10 / unknown 4 / observation-only 8；跨目录 URL 重复组 37（全部为源包↔目录镜像），去重后唯一抓取 207；Readability 抽样 40 页（50 行）39 成功 / 11 失败。 |
+| 探针升级 | `scripts/probe-sources.mjs`、`scripts/probe-comments.mjs` | 信源探针新增新鲜度（`newestPublishedAt` / `newestItemAgeDays` / `freshnessStatus`）、导语完整率、单源 URL 重复率、重定向/域名漂移、`--sample-readability` 抽样、`--rounds 2` 两轮结构性 vs 瞬时故障分类、跨目录重复审计；直接加载 `dom-parser-node.ts` 修复非 DOM 运行时 HTML 适配器解析。评论探针改为先从各平台公开只读入口提取真实最新条目 ID/URL，再探测评论接口；发现不可达时显式 `fallback_sample`，0 评论/回退样本不计 `PASS`；输出 `artifacts/r26/probe-comments-r26.json`（schema `glassnews-r26-comments-probe-v1`）。 |
+| 解析器修复与单测 | `electron/backend/feed-parser.ts`、`tests/r26-w3-source-health.test.ts` | 日期字段新增 `issued` / `modified` 优先级并在首个标签不可解析时回退下一个标签；对 KST/JST/HKT/SGT/AEST/CET/EST/PST 等无歧义时区缩写、`YYYY.MM.DD` / `YYYY/MM/DD` / 中文日期做确定性归一，保留既有可解析原值（如 `2026-12-13`）。`nikkei-asia` / `meituan-tech` / `dir-kr-hani` 的 `parseableTime=0` 根因是源自身缺条目日期或旧地址失效，已由下列 1:1 替换与 URL 切换解决。 |
+| 适配器与评论 Provider 实锤 Bug | `electron/backend/sources/cn/zhihu-daily.ts`、`src/core/comments/providers-cn.ts`、`tests/cn-adapters.test.ts`、`tests/r22-comments-engine.test.ts` | `zhihu_daily` 切至 `https://daily.zhihu.com/api/4/news/latest`（原 `news-at` 主机连接重置），`expectedDomains` 仍为 `['zhihu.com']`、`timePolicy` 仍为 `observation-only`。修复 4 路公开评论 Provider 与真实接口漂移：SSPai 兼容 `data` 数组与 `likes_count`；Juejin 修正 POST payload 为 `item_type/client_type/sort` 并解析 `data` 数组与 `reply_infos[].reply_info`；ThePaper 改 POST `https://api.thepaper.cn/comment/news/comment/talkList` 并解析 `userInfo.sname` / `originCreateTime` / `commentReply`；Dongqiudi 读取 `data.comment_list` 并用 `data.user_list` 映射作者。回归单测 `tests/r26-w3-source-health.test.ts` 11 项全绿。 |
+| 12 路评论实网探针 | `node scripts/probe-comments.mjs`（日志 `artifacts/r26/logs/w3-probe-comments.log`） | **12/12 PASS**，全部 `source=discovered`、0 `fallback_sample`；实测样例：v2ex `1265978` n=1、sspai `120995` n=2、juejin `7720206215184007206` n=6、thepaper `34734335` n=2、dongqiudi n=2、bilibili n=8、hackernews n=308、lobsters n=20、devto n=6、lemmy n=33、github `microsoft/vscode#93814` n=50（`retried_on_rate_limit` 后成功）、commentrss `ma.tt/?p=155932` n=25；登录墙 6 平台仍仅本地识别且 `sendsRequest:false`；落盘 `artifacts/r26/probe-comments-r26.json`。 |
+| 默认源 1:1 维护 | `src/contracts/rss-catalog.ts`、`src/settings/constants.ts`、`tests/settings.test.ts`、`tests/r9-source-health-and-resilience.test.ts` | 纯国内 27 源 / 全球 56 源总数不变：CN 预设 8、全球预设 48；`meituan-tech` 改 `https://tech.meituan.com/atom.xml`（原 `feed/` 无条目日期）；`nikkei-asia` → `economic-times-markets`（`https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms`，finance/en/启用）；`hiphopdx` → `spin`（`https://www.spinmagazine.com/feed/`，culture/en/默认关）；`RSS_CATALOG_VERSION` 4→5，`RETIRED_RSS_PRESETS` 登记旧 `nikkei-asia` / `hiphopdx` / `meituan-tech` URL；v4 设置迁移与无关自定义预设保留单测通过。 |
+| 源包与目录 1:1 维护 | `src/contracts/source-packs.ts`、`src/contracts/source-directory.ts`、`tests/r22-sources-and-directory.test.ts`、`tests/r22-mcp-and-skill.test.ts` | 11 套源包 / 93 行源包源、99 条目录 / 99 行目录源不变，37 组源包↔目录镜像均保持 `packId` 一致。替换：`pack-nhk-news` 改现网规范地址 `https://news.web.nhk/n-data/conf/na/rss/cat0.xml`；`pack-gl-googlesec` 与 `dir-gl-googlesec` 改 `https://blog.google/security/rss/`；`pack-cn-sspai` + `dir-cn-sspai` → `pack-cn-cnblogs` + `dir-cn-cnblogs`（博客园，消除与默认 `sspai` 适配器的重复拉取）；`dir-cn-juejin` → `dir-cn-cnbeta`；`dir-gl-thegradient` → `dir-gl-ahead-of-ai`；`dir-gl-synced` → `dir-gl-interconnects`；`dir-gl-mit-csail` → `dir-gl-mit-news-ai`；`dir-pod-hardcore-history` → `dir-pod-dead-to-me`；`dir-pod-pythonhunter` → `dir-pod-uxcoffee`；`dir-pod-yitianshijie` → `dir-pod-typechat`；`dir-kr-hani` → `dir-kr-donga`；`dir-cn-ftchinese-news`（33 天）作为唯一 stale 诚实保留登记。 |
+| 重复拉取治理 | `electron/backend/sync-engine.ts`、`scripts/probe-sources.mjs` | 探针按 URL 去重抓取（244 行 → 207 唯一目标，37 组镜像只抓一次）；`syncBackendAll` 对 custom / CN / global 订阅统一按 URL 去重；outlet 重叠审计中 `sspai.com` 已消失（剩余 ithome / qbitai / chinanews / trends.google.com / producthunt / huggingface）。 |
+| 实网双轮探针与重锁 | `node scripts/probe-sources.mjs --tier all --rounds 2 --sample-readability --report artifacts/r26/probe-after-lock.json --write-lock`（日志 `artifacts/r26/logs/w3-probe-sources-after.log`） | 输出 `artifacts/r26/probe-after.json`（同 `probe-after-lock.json`）并重锁 `tests/fixtures/sources-probe.json`：**244/244 通过**（启用默认 56/56；源包 93/93；目录 99/99）；稳定 242 / 间歇 2（`thepaper`、`dir:dir-cn-eeo`，均另一轮通过，非结构性）；新鲜度 fresh 226 / aging 9 / stale 1 / zombie **0** / unknown 0 / observation-only 8；缺时仅剩 6 个 `observation-only` 适配器；Readability 抽样 40 唯一页（47 行）28 成功 / 19 失败（403 或正文 <200 字，属实记录）；锁文件 244 行 0 失败，未出现旧 `nikkei-asia` / `hiphopdx` / `pack-cn-sspai` / `dir-cn-juejin` / `dir-kr-hani` 等条目。 |
+| 类型与自动化 | `pnpm typecheck`、`pnpm test --maxWorkers=2`、`pnpm vitest run ...`、`pnpm verify:i18n`、`pnpm verify:r22`、`pnpm verify:skill-sync` | `typecheck` 退出 0（`artifacts/r26/logs/w3-typecheck.log`）；全量单测 `--maxWorkers=2` 225 文件通过 / 4 跳过，1457 用例通过 / 22 跳过，退出 0（`w3-full-test-workers2.log`）；W3 定向 11 文件 95 用例通过（`w3-targeted-tests.log`）；`verify:i18n` 468 文件 0 硬编码中文通过（`w3-i18n.log`）；`verify:r22` 7 文件 70 通过 / 1 跳过（`w3-r22.log`）；`verify:skill-sync` PASS（51/9/7）。 |
+| 冻结与边界 | `git diff -- src/components/liquid-glass/`、`git status --short` | `liquid-glass` 0 diff；SQLite v23 / Backup v4 / MCP 51-9-7 / `SettingsV1` 边界不变；`release/r16..r25/`、冻结语料与 `docs/design/r25/xlingual-audit-lock.json` 未触碰；`docs/assets/social-preview.miora` 保持未跟踪原样；未 push / tag / Release。 |
+
+**W3 结论**：多维探针与真实 ID 评论探针落地并完成 1:1 源表维护与实网重锁；默认源 27/56、11 套源包、99 条目录、12 路评论源全部实网通过，僵尸源从 10 行降为 0，`sspai` 重复拉取已消除，4 路评论 Provider 与 `zhihu_daily` 适配器的真实接口漂移已修复并有回归单测。
+
 ## 波次状态
 
 | 波次 | 需要的实测结果 | 当前 |
 | --- | --- | --- |
 | W1 聚类内核合拢 | 见上节 W1 收口实测 | 已完成（本地提交） |
 | W2 瘦身与归并 | 10 文件行数、`check-core-line-limits` 棘轮、React Doctor ≤ 40 警告（0 error/security/a11y）、`build`、`verify:skill-sync`、`verify:i18n`、视觉矩阵 40/40 | 已完成（本地提交） |
-| W3 信源体检 | `probe-before.json`、`probe-comments-r26.json`、解析器单测、默认 27/56、源包 11/目录 99/评论 12、实网 100% 后重锁 | NOT_RUN |
+| W3 信源体检 | `probe-before.json`、`probe-comments-r26.json`、解析器单测、默认 27/56、源包 11/目录 99/评论 12、实网 100% 后重锁 | 已完成（本地提交，见上节 W3 收口实测） |
 | W4 运行时健康 | 304/停更/缺时字段单测、四语同步、0 新增玻璃宿主 | NOT_RUN |
 | W5 聚类调优与基准 | 三轨整改、Embedding 默认关闭 + Mock 单测、R26 基准 B-Cubed/5x 稳定性 ≥ 0.92/0 误并/收益与回退、冻结集不退化 | NOT_RUN |
 | W6 全量门禁 | 实施计划 §5 W6 全部 10 项逐项实测、串行实窗、离线 Android JVM 60/60、零发布卫生核对 | NOT_RUN |
