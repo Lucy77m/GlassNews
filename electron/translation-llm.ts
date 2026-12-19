@@ -3,7 +3,7 @@ import { getBackendFetch } from './backend/net-client'
 import { normalizeOllamaBaseUrl } from './backend/provider'
 import { type TranslationUnit, type ProviderPayload, type BatchRequest, type BatchResponse } from './translation-types'
 import { ANTHROPIC_VERSION, buildOpenAiCompatibleChatBody, extractAnthropicMessageText, buildMessages, parseLlmBatchResponse } from './translation-prompts'
-import { isValidHttpUrl } from './translation-text'
+import { checkSafeSelfHostedUrl } from '../src/core/url-safety'
 
 async function runAnthropicMessages(
   provider: ProviderPayload,
@@ -38,6 +38,7 @@ async function runAnthropicMessages(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
+      redirect: 'error',
       signal: AbortSignal.timeout(35_000),
     })
 
@@ -92,11 +93,19 @@ async function runAnthropicMessages(
 
 export async function runByokLlm(req: BatchRequest): Promise<BatchResponse> {
   const provider = req.provider
-  if (!provider || !isValidHttpUrl(provider.baseUrl) || !provider.model) {
+  if (!provider || !provider.model) {
     return {
       ok: false,
       errorCode: 'invalid_request',
       message: '当前翻译模型配置不完整，请在「设置 → 模型配置」确认服务商与模型。',
+    }
+  }
+  const endpointCheck = checkSafeSelfHostedUrl(provider.baseUrl)
+  if (!endpointCheck.ok) {
+    return {
+      ok: false,
+      errorCode: 'invalid_request',
+      message: `翻译模型地址不被允许：${endpointCheck.error}`,
     }
   }
 
@@ -116,6 +125,7 @@ export async function runByokLlm(req: BatchRequest): Promise<BatchResponse> {
           options: { temperature: 0.15 },
           messages,
         }),
+        redirect: 'error',
         signal: AbortSignal.timeout(60_000),
       })
 
@@ -180,6 +190,7 @@ export async function runByokLlm(req: BatchRequest): Promise<BatchResponse> {
       body: JSON.stringify(
         buildOpenAiCompatibleChatBody(provider.model, provider.baseUrl, messages),
       ),
+      redirect: 'error',
       signal: AbortSignal.timeout(35_000),
     })
 

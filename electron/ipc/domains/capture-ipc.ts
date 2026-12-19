@@ -234,22 +234,19 @@ export function registerR23ExperienceIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('r23:article-export-pdf', async (_event, input: unknown) => {
     const normalized = normalizeSingleArticlePdfInput(input)
-    let filePath = normalized.filePath ?? ''
-    if (!filePath) {
-      const options = {
-        title: '导出纯净 PDF',
-        defaultPath: `glassnews-article-${new Date().toISOString().slice(0, 10)}.pdf`,
-        filters: [{ name: 'PDF', extensions: ['pdf'] }],
-      }
-      const result = ctx.mainWindow
-        ? await dialog.showSaveDialog(ctx.mainWindow, options)
-        : await dialog.showSaveDialog(options)
-      if (result.canceled || !result.filePath) {
-        return { ok: false, error: 'canceled' }
-      }
-      filePath = result.filePath
+    const options = {
+      title: '导出纯净 PDF',
+      defaultPath: `glassnews-article-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
     }
-    return exportSingleArticlePdf({ ...normalized, filePath })
+    const result = ctx.mainWindow
+      ? await dialog.showSaveDialog(ctx.mainWindow, options)
+      : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) {
+      return { ok: false, error: 'canceled' }
+    }
+    // 渲染进程传入的 filePath 一律忽略：只能写入原生保存对话框选定的路径。
+    return exportSingleArticlePdf({ ...normalized, filePath: result.filePath })
   })
 
   ipcMain.handle('r23:entity-profile', (_event, input: unknown) => {

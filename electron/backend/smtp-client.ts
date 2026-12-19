@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { connect as netConnect, type Socket } from 'node:net'
 import { connect as tlsConnect, type TLSSocket } from 'node:tls'
 import type { SmtpSendRequest, SmtpSendResult, SmtpSettings } from '../../src/contracts/r21'
+import { checkSafeSelfHostedUrl, isLoopbackHost } from '../../src/core/url-safety'
+import { assertResolvedPublicHost } from './dns-guard'
 
 export interface SmtpSocket {
   write(data: string): void
@@ -42,6 +44,7 @@ export class SmtpProtocolError extends Error {
 
 const MAX_MESSAGE_BYTES = 2 * 1024 * 1024
 const DEFAULT_TIMEOUT_MS = 15_000
+const CONNECT_TIMEOUT_MS = 10_000
 const EMAIL_RE = /^[^\s@<>()",;:\\]+@[^\s@<>()",;:\\]+\.[^\s@<>()",;:\\]+$/
 
 function wrapLineSocket(socket: Socket | TLSSocket): SmtpSocket {
@@ -103,18 +106,49 @@ function wrapLineSocket(socket: Socket | TLSSocket): SmtpSocket {
   }
 }
 
+function validateSmtpHost(rawHost: string): string | null {
+  const host = String(rawHost ?? '').trim()
+  if (!host) return 'SMTP 服务器地址不能为空'
+  if (/[\/?#@\s]/.test(host)) return 'SMTP 服务器地址格式无效'
+  const urlHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
+  const check = checkSafeSelfHostedUrl(`https://${urlHost}`)
+  if (!check.ok) return `SMTP 服务器地址不被允许：${check.error}`
+  const parsedHost = check.url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+  const expectedHost = host.replace(/^\[|\]$/g, '').toLowerCase()
+  if (parsedHost !== expectedHost || check.url.pathname !== '/' || check.url.search || check.url.hash) {
+    return 'SMTP 服务器地址格式无效'
+  }
+  return null
+}
+
 const defaultSocketFactory: SmtpSocketFactory = async (options) => {
+  try {
+    await assertResolvedPublicHost(options.host, {
+      route: 'direct',
+      allowLoopback: isLoopbackHost(options.host),
+    })
+  } catch (error) {
+    throw error instanceof Error ? error : new Error('SMTP 服务器地址不被允许')
+  }
   if (options.secure) {
     return await new Promise<SmtpSocket>((resolve, reject) => {
       const socket = tlsConnect(
-        { host: options.host, port: options.port, servername: options.host, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
+        { host: options.host, port: options.port, servername: options.host, rejectUnauthorized: true, minVersion: 'TLSv1.2', timeout: CONNECT_TIMEOUT_MS },
         () => resolve(wrapLineSocket(socket)),
       )
+      socket.once('timeout', () => {
+        socket.destroy()
+        reject(new Error('SMTP 连接超时'))
+      })
       socket.once('error', reject)
     })
   }
   return await new Promise<SmtpSocket>((resolve, reject) => {
-    const socket = netConnect({ host: options.host, port: options.port }, () => resolve(wrapLineSocket(socket)))
+    const socket = netConnect({ host: options.host, port: options.port, timeout: CONNECT_TIMEOUT_MS }, () => resolve(wrapLineSocket(socket)))
+    socket.once('timeout', () => {
+      socket.destroy()
+      reject(new Error('SMTP 连接超时'))
+    })
     socket.once('error', reject)
   })
 }
@@ -243,6 +277,10 @@ export async function sendSmtpMail(
   }
   if (hasCrlf(config.host) || hasCrlf(config.from) || hasCrlf(config.username) || hasCrlf(config.password) || hasCrlf(config.subjectPrefix ?? '')) {
     return { ok: false, skippedReason: 'invalid_header', error: 'SMTP 配置包含非法换行字符' }
+  }
+  const hostError = validateSmtpHost(config.host)
+  if (hostError) {
+    return { ok: false, error: hostError }
   }
   if (typeof message.subject !== 'string' || !message.subject.trim() || hasCrlf(message.subject)) {
     return { ok: false, skippedReason: 'invalid_header', error: '邮件主题不能为空且不得包含换行字符' }

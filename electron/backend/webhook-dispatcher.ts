@@ -71,6 +71,34 @@ export interface WebhookDispatchResult {
 
 const DEFAULT_COOLDOWN_MS = 30_000
 const DEFAULT_TIMEOUT_MS = 12_000
+const MAX_ERROR_BODY_BYTES = 2_048
+
+async function readBoundedResponseText(response: Response, maxBytes: number): Promise<string> {
+  const body = response.body
+  if (!body || typeof body.getReader !== 'function') {
+    return typeof response.text === 'function' ? (await response.text()).slice(0, maxBytes) : ''
+  }
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let total = 0
+  let text = ''
+  try {
+    while (total < maxBytes) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value || value.byteLength === 0) continue
+      const remaining = maxBytes - total
+      const chunk = value.byteLength > remaining ? value.subarray(0, remaining) : value
+      total += chunk.byteLength
+      text += decoder.decode(chunk, { stream: true })
+      if (total >= maxBytes) break
+    }
+    text += decoder.decode()
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
+  return text
+}
 
 function triggerEnabled(channel: WebhookChannelMeta, eventKind: WebhookEventKind): boolean {
   if (eventKind === 'test' || eventKind === 'manual') return true
@@ -188,13 +216,17 @@ async function sendWithRetry(
         method: 'POST',
         headers: request.headers,
         body: request.body,
+        redirect: 'error',
         signal: controller.signal,
       })
       clearTimeout(timer)
-      if (response.ok) return { ok: true, httpStatus: response.status }
+      if (response.ok) {
+        await response.body?.cancel().catch(() => undefined)
+        return { ok: true, httpStatus: response.status }
+      }
       let snippet = ''
       try {
-        snippet = (await response.text()).slice(0, 180)
+        snippet = (await readBoundedResponseText(response, MAX_ERROR_BODY_BYTES)).slice(0, 180)
       } catch {
         snippet = ''
       }

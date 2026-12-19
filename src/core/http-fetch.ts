@@ -18,6 +18,8 @@ export interface NetRequestOptions {
   maxRedirects?: number
   etag?: string
   lastModified?: string
+  /** 可选：解析后主机地址守卫（桌面由 dns-guard 注入；核心层保持零 Node 依赖）。每一跳重定向都会调用。 */
+  resolveHostGuard?: (url: URL) => Promise<void>
 }
 
 export interface NetTextResponse {
@@ -174,7 +176,7 @@ export async function fetchResponseText(
   options: NetRequestOptions = {},
 ): Promise<NetTextResponse> {
   const guardUrl = (u: string): URL =>
-    options.manualRedirectGuard ? assertSafePublicUrl(u) : safePublicHttpUrl(u)
+    options.manualRedirectGuard === false ? safePublicHttpUrl(u) : assertSafePublicUrl(u)
 
   const initialParsed = guardUrl(rawUrl)
   const fetcher: FetchLike = options.fetchImpl ?? globalThis.fetch
@@ -182,6 +184,7 @@ export async function fetchResponseText(
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS
   const schedule = buildRetrySchedule(options.retries)
+  const useManualRedirect = options.manualRedirectGuard !== false && options.redirect !== 'error'
 
   let lastError: unknown = null
 
@@ -195,9 +198,10 @@ export async function fetchResponseText(
       let currentUrl = initialParsed
       let response: Response
 
-      if (options.manualRedirectGuard) {
+      if (useManualRedirect) {
         let hops = 0
         while (true) {
+          await options.resolveHostGuard?.(currentUrl)
           const requestHeaders = sanitizeChromiumRequestHeaders(currentUrl, {
             'User-Agent': DEFAULT_BROWSER_UA,
             Accept: 'application/json, application/xml, text/xml, text/html, */*;q=0.8',
@@ -227,6 +231,7 @@ export async function fetchResponseText(
           break
         }
       } else {
+        await options.resolveHostGuard?.(currentUrl)
         const requestHeaders = sanitizeChromiumRequestHeaders(currentUrl, {
           'User-Agent': DEFAULT_BROWSER_UA,
           Accept: 'application/json, application/xml, text/xml, text/html, */*;q=0.8',
@@ -246,6 +251,9 @@ export async function fetchResponseText(
 
       const finalUrl = response.url || currentUrl.toString()
       guardUrl(finalUrl)
+      if (!useManualRedirect && finalUrl !== currentUrl.toString()) {
+        await options.resolveHostGuard?.(new URL(finalUrl))
+      }
 
       const contentType = response.headers.get('content-type') ?? ''
       const etag = response.headers.get('etag') ?? undefined

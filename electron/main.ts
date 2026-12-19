@@ -16,6 +16,7 @@ import { attachWindowStateTracker, type WindowStateTracker } from './window-stat
 import { attachTrayCloseHandler, createTrayService, resolveAppIconPath, watchHiddenTrayHost, type TrayService } from './tray-service'
 import { applyUpdaterProxyConfig, createUpdaterService, type UpdaterService } from './updater-service'
 import { createCaptureWindowController } from './capture-window'
+import { createDesktopSessionPolicyBridge } from './session-policy-runtime'
 import { createBackgroundSync } from './background-sync'
 import { asRecord, cleanupPortableLoginItem, readDesktopSettingsFields, readUpdateSettingsFields } from './desktop-settings'
 import { registerAllIpcHandlers } from './ipc'
@@ -46,7 +47,8 @@ let currentCloseBehavior: 'tray' | 'quit' = 'tray'
 let currentTrayHintShown = false
 const readerWebController = createReaderWebController(() => mainWindow)
 const isDev = !app.isPackaged
-const capture = createCaptureWindowController(isDev, resolveAppIconPath)
+const sessionPolicy = createDesktopSessionPolicyBridge({ getMainWindow: () => mainWindow, getLogger: () => logger })
+const capture = createCaptureWindowController(isDev, resolveAppIconPath, sessionPolicy)
 const backgroundSync = createBackgroundSync({
   get mainWindow() { return mainWindow },
   get logger() { return logger },
@@ -169,6 +171,7 @@ if (gotSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     logger = initMainLogger()
+    sessionPolicy.installDefault()
     logger.info('GlassNews starting', {
       version: app.getVersion(),
       isPackaged: app.isPackaged,

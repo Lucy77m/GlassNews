@@ -367,6 +367,11 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     ipcRenderer.on('reader-web:state', listener)
     return () => ipcRenderer.removeListener('reader-web:state', listener)
   },
+  onDownloadBlocked: (callback: (payload: { title: string; body: string }) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { title: string; body: string }) => callback(payload)
+    ipcRenderer.on('session:download-blocked', listener)
+    return () => ipcRenderer.removeListener('session:download-blocked', listener)
+  },
   getRuntimeCapabilities: () => ipcRenderer.invoke('desktop:get-runtime-capabilities'),
   syncWindowTheme: (appearance: unknown) => ipcRenderer.invoke('desktop:sync-window-theme', appearance),
   setLinuxLogin: (mode: 'off' | 'visible' | 'hidden') => ipcRenderer.invoke('desktop:set-linux-login', mode),

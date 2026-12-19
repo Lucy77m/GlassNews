@@ -59,3 +59,19 @@ xattr -dr com.apple.quarantine /Applications/GlassNews.app
 - 不将任何证书私钥、SignPath API Token 或 Apple 公证凭据写入仓库或日志；仅通过 CI Secret 注入。
 - 不在未获用户明确批准前启用 `.github/workflows/signpath-release.yml`、不推送 tag、不创建 GitHub Release。
 - 不伪造签名状态：未签名产物不得在文档或界面声称“已签名 / 已公证”。
+
+## 7. R27 发版前置清单（代码签名 · `WARN_NOT_MET`，风险接受）
+
+R27 决策 **不引入代码签名**，仅加固更新器选项；因此以下两项是明确的发版前置未解决项，状态记 **`WARN_NOT_MET`（风险接受）**，不得在 R27 中宣称签名/验签已完成：
+
+- [ ] 为 Windows 安装包启用代码签名，并在 `electron-builder.yml` 启用 `win.verifyUpdateCodeSignature: true`（可配 `publisherName`）；当前保持 `verifyUpdateCodeSignature: false` 且无 `publisherName`，本阶段**不修改**该签名开关。
+- [ ] 为 macOS dmg 启用 Developer ID 签名与公证、为 Linux 资产提供可核验的 SHA-256 清单与签名（如签名仓库/发布者身份可用）。
+
+R27 已完成的更新链加固（以 `tests/r27/updater-hardening.test.ts` 与 `tests/r7-updater.test.ts` 锁定）：
+
+- `autoDownload = false`、`autoInstallOnAppQuit = false`、`allowDowngrade = false`（三端一致）；
+- feed 仅允许 `GLASSNEWS_UPDATE_FEED_URL`（打包态仅 loopback）或 `Lucy77m/GlassNews` GitHub 通道；
+- 不关闭 `latest.yml` 的 sha512 校验，不启用 `verifyUpdateCodeSignature` 绕过；
+- 仍可通过 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 完全关闭更新通道。
+
+> 正式发版前必须完成上述签名/验签与发布者校验清单；在此之前不得对外宣称更新链具备发布者身份验证。参见 [R27 ADR](adr/r27-dns-guard-and-session-policy.md) 与 [R27 验收账本](design/r27/acceptance.md)。

@@ -1,6 +1,6 @@
 # Stage R27 验收账本
 
-**当前状态：W0 已完成（2026-12-20），W1–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
+**当前状态：W0 已完成；W1 安全 P1 已完成（2026-12-20，本地提交，实测与偏差见下方 W1 节），W2–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
 
 ## W0 基线（`1fc25bf`，2026-12-20，修复前）
 
@@ -24,6 +24,40 @@
 | 基线快照 | `node artifacts/r27/make-baseline.mjs` | 已生成 `artifacts/r27/w0-baseline.json`（schema `r27-w0-baseline-v1`，含上述全部门禁、行数、64 历史包哈希、冻结哈希与 `liquid-glass` 全文件哈希） |
 
 **W0 未在本地重跑、留待后续波次或 W6 的项目**（W0 只立账，不谎称已测）：`probe:sources --json` / `probe:comments`（联网实探，W1/W6 复跑）、默认并发 `pnpm test` 连续 3 次（W4 后跑）、`verify:r7`/`r9`/`r10`/`r25:shell` 实窗、`test:e2e` / `test:e2e:mobile` / 视觉矩阵、`mobile:sync`（`npx cap sync android`）与 Android Debug/JVM、`check-licenses.mjs`、CI 触发（仅配置，未推送）。以上均为 `NOT_RUN`，不写入通过项。
+
+## W1 安全 P1 实测（2026-12-20，本地提交）
+
+**交付范围**：S-01、S-02、U-01、A-01、A-02、A-03、A-04、A-05（D-13 为核验结论，并入 T1.2）。
+
+- **T1.1 会话权限与下载默认拒绝（S-01）**：新增 `electron/session-permissions.ts`（`installSessionPermissionPolicy`：请求/检查/设备权限处理器 + `will-download` 取消；白名单仅 `fullscreen`、`clipboard-sanitized-write`；同 Session `WeakSet` 幂等）与 `electron/session-policy-runtime.ts`（defaultSession 装配 + 四语提示）。接入 `electron/main.ts`（defaultSession）、`electron/reader-webview.ts`（`persist:reader-web` 分区创建视图处）、`electron/capture-window.ts`（捕获窗口会话）；未读取/改写任何分区 Cookie。新增主进程四语键 `notify.downloadBlockedTitle/Body`、preload `onDownloadBlocked`、平台桥与 `useShellOverlays` toast。`electron/main.ts` 312 行（split 313 ≤ 既有测试 315，≤ 350）。
+- **T1.2 解析后 SSRF 与出站加固（S-02、A-01–A-05）**：新增 `electron/backend/dns-guard.ts`（窄口径拦截：`127/8`、`::1`、`169.254/16`、`fe80::/10`、元数据、`0.0.0.0`/`::` 及 IPv4-mapped/compatible；放行 RFC1918、`100.64/10`、`198.18/15`；3 s 超时、60 s 成功缓存、失败不缓存；代理路由与显式 `allowLoopback` 豁免）并接入 `electron/backend/net-client.ts` 的 `getBackendFetch` 统一咽喉；`src/core/http-fetch.ts` 默认改为逐跳 `redirect:'manual'` + `resolveHostGuard`（保持零 Node 依赖）。A-01：两处 PDF 导出 IPC 忽略渲染进程 `filePath`、强制原生保存对话框并对 `kind` 做白名单；A-03：Webhook `redirect:'error'` + 2 KiB 流式截断错误体；A-04：SMTP 主机公网/显式回环校验 + 10 s 连接超时 + 默认传输 DNS 复核；A-05：`src/core/byok-provider-pure.ts`、`electron/translation-llm.ts`、`probeProviderModels` 复用 `checkSafeSelfHostedUrl` + `redirect:'error'` 并保留本机 Ollama 回环豁免。ADR：[docs/adr/r27-dns-guard-and-session-policy.md](../../adr/r27-dns-guard-and-session-policy.md)（含 TOCTOU 残余风险与代理/豁免边界）。
+- **T1.3 更新链加固（U-01）**：`electron/updater-service.ts` 三端强制 `autoDownload=false`、`autoInstallOnAppQuit=false`、`allowDowngrade=false`；feed 白名单与 sha512 默认保持；未改 `electron-builder.yml` 签名开关（`win.verifyUpdateCodeSignature: false` 原样）。`docs/CODE_SIGNING.md` 新增 §7 发版前置清单；无签名验证记 **`WARN_NOT_MET`（风险接受）**。
+- **测试**：`tests/r27/session-permissions.test.ts`（6）、`tests/r27/dns-guard.test.ts`（10）、`tests/r27/updater-hardening.test.ts`（3）、`tests/r27/outbound-hardening.test.ts`（8）、`tests/r27/export-path-guard.test.ts`（2）；既有 `tests/r7-updater.test.ts` 随决策将 `autoInstallOnAppQuit` 期望由 `true` 改为 `false` 并锁 `allowDowngrade=false`（原断言未放宽其他阈值）。
+
+| W1 项目 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 类型检查 | `pnpm typecheck`（`artifacts/r27/logs/w1/typecheck.log`） | PASS，退出 0 |
+| W1 定向单测 | `pnpm exec vitest run tests/r27 --maxWorkers=2` | PASS：**5 文件 / 29 用例**全部通过 |
+| 全量单测（受控并发） | `pnpm exec vitest run --maxWorkers=2`（`artifacts/r27/logs/w1/test-workers2-final.log`） | PASS，退出 0：**234 文件通过 / 4 跳过（238）；1514 用例通过 / 22 跳过（1536）**；76.44 s |
+| 既有行数约束 | `tests/r23-deeplink-and-local-doc.test.ts`、`node scripts/check-core-line-limits.mjs`（`line-limits.log`） | PASS：`electron/main.ts` 312 行（split 313 ≤ 315）、26 项全部在限内 |
+| 四语 | `pnpm verify:i18n`（`i18n.log`） | PASS：469 活跃桌面文件 0 硬编码中文；`session-permissions.test.ts` 校验四语提示键 |
+| Markdown 链接 | `node scripts/check-markdown-links.mjs`（`markdown-links.log`） | PASS：172 份 Markdown / 646 条相对链接 / 0 死链 |
+| 红线守恒 | `node scripts/check-redline-coverage.mjs`（`redline.log`） | PASS：10 阶段 / 58 原始条目 / 60 句；基线 `51229c8` |
+| 构建 | `pnpm build`（`build.log`） | PASS，退出 0（`out/cli/glassnews.mjs` 生成） |
+| 评论探针 | `node scripts/probe-comments.mjs --json`（`probe-comments.json`；运行后恢复 `artifacts/r26/probe-comments-r26.json` 原文件） | **12/12 PASS**，fallback 0，zeroComment 0 |
+| 信源探针（第一轮） | `node scripts/probe-sources.mjs --json`（`probe-sources.json`） | **240/244**：`pack-cn-cnblogs`、`dir:dir-cn-cnblogs`（12 s 超时）、`dir:dir-cn-woshipm`（`network fetch failed`）、`dir:dir-gl-theregister`（HTTP 200 但站点返回 HTML，`parse_empty`） |
+| 信源探针（第二轮） | 同上（`probe-sources-r2.json`） | **239/244**：`cnblogs`/`woshipm` 由超时变 `fetch failed`/超时，另 `hupu` 出现 `network fetch failed`，`theregister` 仍 200 HTML；失败项无一是 `私有网络` 拦截信息 |
+| React Doctor 本地 | `npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain --no-score`（`react-doctor.log`） | 1000 文件：**40** 条警告（2 Performance + 38 Maintainability），**0 errors / 0 security / 0 accessibility**，与 W0 持平；官方分 `NOT_RUN` |
+| 实窗 r10 | `node scripts/verify-r10-desktop.mjs`（`verify-r10.log`） | PASS，退出 0：14 PASS / 0 FAIL |
+| 实窗 r7 | `node scripts/verify-r7-desktop.mjs`（`verify-r7*.log`、`debug-r7c.log`） | **未通过（3/4）**：R7.1–R7.3 PASS，R7.4 等待 `[data-virtual-row]` 15 s 超时（连续 4 次）。隔离诊断显示当前慢网络下首轮同步约 43.7 s 完成后列表才渲染（集群 7 s 内已到 567；页面/控制台零错误），非权限策略或 SSRF 守卫拦截；待网络恢复复跑，不记通过 |
+
+**W1 `WARN_NOT_MET` / `NOT_RUN` 清单**：
+
+- `WARN_NOT_MET`：**无代码签名验证**（`win.verifyUpdateCodeSignature: false` 无 `publisherName`）按用户决策风险接受，见 `docs/CODE_SIGNING.md` §7；更新器已加固以测试锁定。
+- `WARN_NOT_MET`：`probe:sources --json` 目标 **244/244 未达**（实测 240/244、239/244）。对照证据：失败行 errorKind 为 `timeout` / `network` / `parse_empty`，无 `私有网络`；`theregister` 在手动逐跳与旧 `manualRedirectGuard:false` 两种模式下均返回同一 200 HTML；原始 Node `fetch` 复测 `cnblogs` 4.5–8 s、`woshipm` 连接超时/偶发 200、`hupu` 302。未放宽拦截规则、未改探针阈值，留 W6 复跑。
+- `NOT_RUN`：`verify:r7` 失败待复跑（见上）；人工目视「原貌网页视频全屏可用、`navigator.geolocation` 请求被拒」未做（白名单/拒绝逻辑由 `session-permissions.test.ts` 覆盖；实窗 r10 通过）；React Doctor 与默认并发连续 3 次测试归 W4；E2E/视觉矩阵/移动构建归 W3/W6。
+
+**W1 结论**：P1 S-01/S-02/U-01 与并入 P2 A-01–A-05 代码与定向单测完成；全量受控单测 1514/1514、`probe:comments` 12/12、`verify:r10` 通过；`probe:sources` 244/244 未达、`verify:r7` 3/4 及人工核对未完成，均如实登记，不写成通过。下一波（W2）以 W1 本地提交为基线。
 
 ## W0 补审结果概览
 
@@ -192,7 +226,7 @@
 | 波次 | 需要的实测结果 | 当前 |
 | --- | --- | --- |
 | W0 补审与立账 | 四份文档、AGENTS/SPEC/CURRENT 索引、`artifacts/r27/w0-baseline.json`、5 轨台账 69 条、typecheck/links/redline/plans 顶层 2 份 | **已完成（本地提交；收口复核 MARKDOWN 171 份 633 链接 0 死链、红线 PASS、`plans/` 顶层 2 份）** |
-| W1 安全 P1 | S-01/S-02/U-01 单测；`probe:sources` 244/244；`probe:comments` 12/12；`verify:r7`/`verify:r10` 串行实窗；`main.ts ≤ 350` | 未开始 |
+| W1 安全 P1 | S-01/S-02/U-01 单测；`probe:sources` 244/244；`probe:comments` 12/12；`verify:r7`/`verify:r10` 串行实窗；`main.ts ≤ 350` | **已完成（本地提交；5 文件/29 单测、全量 1514 通过、`probe:comments` 12/12、`verify:r10` 14/14 通过；`probe:sources` 240/244 与 239/244 未达 244（站点超时/外部 HTML，非守卫拦截）、`verify:r7` 3/4（慢网络同步时序，待复跑）、人工核对 NOT_RUN；U-01 无签名 `WARN_NOT_MET`）** |
 | W2 数据/MCP/设置/并发 | MCP 6 场景单测；10 万库启动耗时对比；设置损坏滚动与事件；代理 fail-closed；3 次未捕获→安全模式；并发互斥单测；R24 备份往返；`verify:skill-sync` 51/9/7 | 未开始 |
 | W3 前端/移动/Android | 台账 D 条目修复；React Doctor ≤ 40（争取 ≤ 30）；`verify:i18n`；首屏 JS ≤ 819,200 B；E2E 13/13 + 移动 17/17；视觉矩阵 40/40；Android 7 权限 | 未开始 |
 | W4 测试/CI/依赖 | 默认 `pnpm test` 3 次全绿；`test:perf`；断言哈希契约；`audit:prod`；electron-builder 升级或回退证据；CI 配置 | 未开始 |

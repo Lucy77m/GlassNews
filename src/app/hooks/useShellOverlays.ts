@@ -1,7 +1,8 @@
 import type { CustomTopicRule } from '@/settings/schema'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { useAlertsState } from '@/lib/use-alerts'
+import { getPlatformAdapter } from '@/platform'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import { type LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { type SettingsSectionId } from '@/settings/schema'
@@ -39,6 +40,14 @@ export function useShellOverlays({ isCaptureWindow }: {
   const [helpOpen, setHelpOpen] = useState(false)
   const [briefingOpen, setBriefingOpen] = useState(false)
   const { alerts, dismissAlert, clearAlerts } = useAlertsState(showToast)
+  useEffect(() => {
+    const desktop = getPlatformAdapter().desktop
+    if (!desktop?.onDownloadBlocked) return
+    return desktop.onDownloadBlocked((payload) => {
+      const message = [payload?.title, payload?.body].filter(Boolean).join(' · ')
+      if (message) showToast(message)
+    })
+  }, [])
   const [probe, setProbe] = useState<LiquidGlassProbe | null>(null)
   return {
     utilityMenuOpen, setUtilityMenuOpen, topicEditor, setTopicEditor, categoryMenuOpen, setCategoryMenuOpen, settingsRailCollapsed,

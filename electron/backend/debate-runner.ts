@@ -164,6 +164,7 @@ async function executeDebate(input: BackendDebateInput): Promise<BackendDebateRe
       method: 'POST',
       headers: request.headers,
       body: JSON.stringify(body),
+      redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     })
   try {

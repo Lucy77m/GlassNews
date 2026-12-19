@@ -57,6 +57,7 @@ export type AutoUpdaterLike = Pick<
   AppUpdater,
   | 'autoDownload'
   | 'autoInstallOnAppQuit'
+  | 'allowDowngrade'
   | 'allowPrerelease'
   | 'forceDevUpdateConfig'
   | 'setFeedURL'
@@ -220,7 +221,8 @@ export function createUpdaterService(options: {
     }
 
     autoUpdater.autoDownload = false
-    autoUpdater.autoInstallOnAppQuit = !linux
+    autoUpdater.autoInstallOnAppQuit = false
+    autoUpdater.allowDowngrade = false
 
     if (releaseConfig.configured && releaseConfig.provider === 'generic' && releaseConfig.feedUrl) {
       if (releaseConfig.forceDevUpdateConfig) {

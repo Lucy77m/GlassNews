@@ -5,6 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync,
 import { dirname, join } from 'node:path'
 import { getBackendFetch } from './backend/net-client'
 import { readProviderErrorDetail } from './backend/provider'
+import { checkSafeSelfHostedUrl } from './backend/url-safety'
 import { validateWebhookEndpointUrl } from './backend/webhook-url'
 import type { WebhookSecretPayload } from '../src/contracts/automation'
 
@@ -671,6 +672,7 @@ export async function probeLocalOllama(rawBaseUrl: string): Promise<OllamaProbeR
   try {
     const response = await getBackendFetch(endpoint)(endpoint, {
       method: 'GET',
+      redirect: 'error',
       signal: AbortSignal.timeout(3000),
     })
     const latencyMs = Date.now() - started
@@ -795,6 +797,10 @@ export async function probeProviderModels(
   if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
     return { ok: false, models: [], latencyMs: 0, error: '仅允许通过 HTTPS 或本机地址拉取云端模型' }
   }
+  const endpointCheck = checkSafeSelfHostedUrl(rawBaseUrl)
+  if (!endpointCheck.ok) {
+    return { ok: false, models: [], latencyMs: 0, error: endpointCheck.error }
+  }
 
   const secret = readDecryptedCredential(providerId)
   if (!secret && !isLocal) {
@@ -821,7 +827,7 @@ export async function probeProviderModels(
         : {}
 
   try {
-    const response = await getBackendFetch(endpoint)(endpoint, { method: 'GET', headers, signal: AbortSignal.timeout(12_000) })
+    const response = await getBackendFetch(endpoint)(endpoint, { method: 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(12_000) })
     const latencyMs = Date.now() - started
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {

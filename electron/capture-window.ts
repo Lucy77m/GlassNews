@@ -5,12 +5,21 @@ import { applyWindowsWindowAppDetails } from './windows-shell'
 import { guardDesktopNavigation } from './external-links'
 import { mainT } from './i18n-main'
 import { readStoredSettings } from './settings-service'
+import {
+  installSessionPermissionPolicy,
+  type SessionDownloadBlockedInfo,
+  type SessionPermissionLogger,
+} from './session-permissions'
 
 const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+G'
 
 export function createCaptureWindowController(
   isDev: boolean,
   resolveIconPath?: () => string | undefined,
+  policyOptions: {
+    onDownloadBlocked?: (info: SessionDownloadBlockedInfo) => void
+    logger?: SessionPermissionLogger
+  } = {},
 ) {
   let captureWindow: BrowserWindow | null = null
   let activeCaptureShortcut = ''
@@ -48,6 +57,11 @@ export function createCaptureWindowController(
     })
 
     if (iconImg && !iconImg.isEmpty()) captureWindow.setIcon(iconImg)
+    installSessionPermissionPolicy(captureWindow.webContents.session, {
+      sessionName: 'capture',
+      ...(policyOptions.logger ? { logger: policyOptions.logger } : {}),
+      ...(policyOptions.onDownloadBlocked ? { onDownloadBlocked: policyOptions.onDownloadBlocked } : {}),
+    })
     applyWindowsWindowAppDetails(captureWindow, {
       isPackaged: app.isPackaged,
       isPortable: isPortableBuild(),

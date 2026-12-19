@@ -29,6 +29,7 @@ import {
 class FakeAutoUpdater extends EventEmitter {
   autoDownload = true
   autoInstallOnAppQuit = false
+  allowDowngrade = true
   allowPrerelease = false
   forceDevUpdateConfig = false
   feedConfig: unknown = null
@@ -368,7 +369,8 @@ describe('R7 release config & updater service', () => {
 
     await service.checkForUpdates()
     expect(fake.autoDownload).toBe(false)
-    expect(fake.autoInstallOnAppQuit).toBe(true)
+    expect(fake.autoInstallOnAppQuit).toBe(false)
+    expect(fake.allowDowngrade).toBe(false)
     expect(fake.forceDevUpdateConfig).toBe(true)
     expect(fake.feedConfig).toEqual({
       provider: 'generic',

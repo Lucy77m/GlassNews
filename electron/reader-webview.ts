@@ -7,6 +7,8 @@ import { isValidProxyUrl } from './backend/net-client'
 import { ReaderBilingualScheduler } from './reader-bilingual'
 import { GLASSNEWS_BILINGUAL_WORLD_ID, buildReaderWebScrollToTopScript } from './reader-bilingual-runtime'
 import { readStoredSettings } from './settings-service'
+import { mainT } from './i18n-main'
+import { installSessionPermissionPolicy } from './session-permissions'
 
 export const READER_WEB_PARTITION = 'persist:reader-web'
 
@@ -146,6 +148,28 @@ export function createReaderWebController(
     const win = getMainWindow()
     if (!win || win.isDestroyed()) return null
     if (view && !view.webContents.isDestroyed()) return view
+
+    try {
+      const sessionMod = electron.session
+      if (sessionMod && typeof sessionMod.fromPartition === 'function') {
+        const readerSession = sessionMod.fromPartition(READER_WEB_PARTITION)
+        installSessionPermissionPolicy(readerSession, {
+          sessionName: READER_WEB_PARTITION,
+          logger: { warn: (message, meta) => console.warn(message, meta) },
+          onDownloadBlocked: () => {
+            const target = getMainWindow()
+            if (!target || target.isDestroyed() || target.webContents.isDestroyed()) return
+            const settings = readStoredSettings()
+            target.webContents.send('session:download-blocked', {
+              title: mainT('notify.downloadBlockedTitle', settings),
+              body: mainT('notify.downloadBlockedBody', settings),
+            })
+          },
+        })
+      }
+    } catch {
+      // 测试夹具可能未提供 fromPartition；真实环境失败时由后续加载流程如实报错。
+    }
 
     view = new electron.WebContentsView({
       webPreferences: buildReaderWebPreferences(),

@@ -73,6 +73,8 @@
     "electron/tray-service.ts",
     "electron/flush-window.ts",
     "electron/capture-window.ts",
+    "electron/session-permissions.ts",
+    "electron/session-policy-runtime.ts",
     "electron/ipc/desktop-ipc.ts",
     "electron/ipc/r24-stability-ipc.ts",
     "electron/ipc/settings-ipc.ts",

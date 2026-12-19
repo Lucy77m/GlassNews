@@ -1,5 +1,6 @@
 import * as electron from 'electron'
 import type { RouteKind, RoutePlan, RouteTracker } from '../../src/contracts/source-routing'
+import { assertResolvedPublicHost } from './dns-guard'
 import { shouldFailoverRoute } from './source-routing'
 import {
   DEFAULT_BROWSER_UA,
@@ -135,20 +136,65 @@ export function isLoopbackUrl(rawUrl?: string): boolean {
   }
 }
 
-export function getBackendFetch(targetUrl?: string, route: RouteKind = 'proxy'): FetchLike {
-  if (process.env.VITEST) return globalThis.fetch
+export interface BackendFetchOptions {
+  /** 显式放行回环目标（本机 Ollama / 本机 TTS 等）；普通公网抓取不得开启。 */
+  allowLoopback?: boolean
+}
+
+function guardRouteFor(route: RouteKind): 'direct' | 'proxy' {
+  // 仅在真正配置了自定义代理的 proxy 通路上跳过本地解析：代理侧负责域名解析，
+  // 避免本机 DNS 对代理目标产生误判；直连或无自定义代理时始终执行解析后复核。
+  return route === 'proxy' && Boolean(lastAppliedProxyUrl) ? 'proxy' : 'direct'
+}
+
+function resolveFetchInputUrl(input: string | URL | Request): URL | null {
+  try {
+    const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    return new URL(raw)
+  } catch {
+    return null
+  }
+}
+
+function withResolvedHostGuard(
+  fetcher: FetchLike,
+  route: RouteKind,
+  allowLoopback = false,
+): FetchLike {
+  return async (input, init) => {
+    const url = resolveFetchInputUrl(input)
+    if (url && (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname) {
+      await assertResolvedPublicHost(url.hostname, {
+        route: guardRouteFor(route),
+        allowLoopback,
+      })
+    }
+    return fetcher(input, init)
+  }
+}
+
+export function getBackendFetch(
+  targetUrl?: string,
+  route: RouteKind = 'proxy',
+  options: BackendFetchOptions = {},
+): FetchLike {
   if (isLoopbackUrl(targetUrl)) return globalThis.fetch
 
-  const ses = getBackendSession(route)
-  if (ses && typeof ses.fetch === 'function') {
-    return ses.fetch.bind(ses)
+  let base: FetchLike
+  if (process.env.VITEST) {
+    base = globalThis.fetch
+  } else {
+    const ses = getBackendSession(route)
+    if (ses && typeof ses.fetch === 'function') {
+      base = ses.fetch.bind(ses)
+    } else if (route === 'direct') {
+      base = globalThis.fetch
+    } else {
+      const netMod = (electron as unknown as { net?: { fetch?: FetchLike } }).net
+      base = netMod && typeof netMod.fetch === 'function' ? netMod.fetch.bind(netMod) : globalThis.fetch
+    }
   }
-  if (route === 'direct') return globalThis.fetch
-  const netMod = (electron as unknown as { net?: { fetch?: FetchLike } }).net
-  if (netMod && typeof netMod.fetch === 'function') {
-    return netMod.fetch.bind(netMod)
-  }
-  return globalThis.fetch
+  return withResolvedHostGuard(base, route, options.allowLoopback === true)
 }
 
 export interface RouteFetchOptions {
@@ -251,9 +297,16 @@ export async function fetchResponseText(
   options: NetRequestOptions = {},
 ): Promise<NetTextResponse> {
   const fetchImpl = options.fetchImpl ?? getBackendFetch(rawUrl)
+  const resolveHostGuard =
+    options.resolveHostGuard ??
+    (async (url: URL) => {
+      await assertResolvedPublicHost(url.hostname, { route: guardRouteFor('proxy') })
+    })
   return fetchResponseTextCore(rawUrl, {
+    manualRedirectGuard: options.manualRedirectGuard ?? true,
     ...options,
     fetchImpl,
+    resolveHostGuard,
   })
 }
 

@@ -223,6 +223,7 @@ export interface GlassNewsDesktopBridge {
   readerWebScrollToTop?: (smooth?: boolean) => Promise<boolean>
   onReaderWebFindResult?: (callback: (result: import('../contracts/r20').ReaderWebFindResult) => void) => () => void
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
+  onDownloadBlocked?: (callback: (payload: { title: string; body: string }) => void) => () => void
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
   syncWindowTheme?: (appearance: {
     paperTheme?: string
@@ -463,6 +464,7 @@ export interface PlatformAdapter {
     openLogsDir?(): Promise<boolean>
     relaunchApp?(): Promise<boolean>
     onBackgroundSynced?(callback: (payload: BackgroundSyncNotification) => void): () => void
+    onDownloadBlocked?(callback: (payload: { title: string; body: string }) => void): () => void
     onOpenUpdateCheck?(callback: () => void): () => void
     updater?: {
       getState(): Promise<AppUpdaterState>

@@ -37,6 +37,8 @@ export type MainI18nKey =
   | 'notify.trayHintBody'
   | 'notify.dueReviewBody'
   | 'notify.briefingTitle'
+  | 'notify.downloadBlockedTitle'
+  | 'notify.downloadBlockedBody'
   | 'r25.noticeOverflowTitle'
   | 'r25.noticeOverflowBody'
   | 'capture.shortcutEmpty'
@@ -82,6 +84,8 @@ const zh: MainMessages = {
   'notify.trayHintBody': '后台定时同步仍会继续运行，点击托盘图标可随时恢复窗口。',
   'notify.dueReviewBody': '有到期预测需要复盘',
   'notify.briefingTitle': '今日速览',
+  'notify.downloadBlockedTitle': '已拦截网页下载',
+  'notify.downloadBlockedBody': '为保护本机安全，原貌网页与内置窗口中的下载已默认取消。',
   'capture.shortcutEmpty': '快捷键不能为空',
   'capture.shortcutOccupied': '该快捷键已被系统或其他应用占用，已恢复原快捷键',
   'capture.shortcutFailed': '系统未能注册全局快捷键，仍可在应用内使用快速导入。',
@@ -124,6 +128,8 @@ const en: MainMessages = {
   'notify.trayHintBody': 'Background sync keeps running. Click the tray icon to restore the window anytime.',
   'notify.dueReviewBody': 'A prediction is due for review',
   'notify.briefingTitle': "Today's Briefing",
+  'notify.downloadBlockedTitle': 'Download blocked',
+  'notify.downloadBlockedBody': 'For local security, downloads from web pages and embedded windows are cancelled by default.',
   'capture.shortcutEmpty': 'Shortcut cannot be empty',
   'capture.shortcutOccupied': 'This shortcut is already used by the system or another app. The previous shortcut was restored.',
   'capture.shortcutFailed': 'The system could not register the global shortcut. Quick capture is still available inside the app.',
@@ -166,6 +172,8 @@ const ja: MainMessages = {
   'notify.trayHintBody': 'バックグラウンド同期は引き続き実行されます。トレイアイコンをクリックすると、いつでもウィンドウを復元できます。',
   'notify.dueReviewBody': '復盤が必要な予測があります',
   'notify.briefingTitle': '今日のダイジェスト',
+  'notify.downloadBlockedTitle': 'ダウンロードをブロックしました',
+  'notify.downloadBlockedBody': 'ローカルの安全を守るため、埋め込みページからのダウンロードは既定でキャンセルされます。',
   'capture.shortcutEmpty': 'ショートカットは空にできません',
   'capture.shortcutOccupied': 'このショートカットはシステムまたは他のアプリで使用されています。元のショートカットに戻しました。',
   'capture.shortcutFailed': 'グローバルショートカットを登録できませんでした。クイック取り込みはアプリ内で引き続き利用できます。',
@@ -208,6 +216,8 @@ const ko: MainMessages = {
   'notify.trayHintBody': '백그라운드 동기화는 계속 실행됩니다. 트레이 아이콘을 클릭하면 언제든지 창을 복원할 수 있습니다.',
   'notify.dueReviewBody': '복기를 기다리는 예측이 있습니다',
   'notify.briefingTitle': '오늘의 브리핑',
+  'notify.downloadBlockedTitle': '다운로드를 차단했습니다',
+  'notify.downloadBlockedBody': '로컬 보안을 위해 내장 웹 페이지의 다운로드는 기본적으로 취소됩니다.',
   'capture.shortcutEmpty': '단축키는 비워 둘 수 없습니다',
   'capture.shortcutOccupied': '이 단축키는 시스템 또는 다른 앱에서 사용 중입니다. 이전 단축키로 복원했습니다.',
   'capture.shortcutFailed': '시스템 전역 단축키를 등록하지 못했습니다. 빠른 캡처는 앱 내에서 계속 사용할 수 있습니다.',

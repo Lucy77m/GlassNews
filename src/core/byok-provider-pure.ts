@@ -7,6 +7,7 @@ import type { BackendDebateInput, BackendDebateResult } from '../../src/contract
 import type { TopicCluster } from '../../src/contracts/glassnews'
 import type { LibraryQaResult, CopilotCitation } from '../../src/contracts/r20'
 import type { FetchLike } from './http-fetch'
+import { checkSafeSelfHostedUrl } from './url-safety'
 
 export type DebateProviderPayload = {
   endpoint: string
@@ -248,6 +249,15 @@ export async function callStructuredProvider(
   options: StructuredCallOptions = {},
 ): Promise<StructuredCallResult> {
   const request = buildStructuredProviderPayload(input, prompt, secret)
+  const endpointCheck = checkSafeSelfHostedUrl(request.endpoint)
+  if (!endpointCheck.ok) {
+    return {
+      ok: false,
+      errorCode: 'provider_request',
+      error: `模型服务地址不被允许：${endpointCheck.error}`,
+      aborted: false,
+    }
+  }
   if (options.maxOutputTokens) {
     if (input.kind === 'ollama') request.body.options = { num_predict: options.maxOutputTokens }
     else request.body.max_tokens = options.maxOutputTokens
@@ -271,6 +281,7 @@ export async function callStructuredProvider(
       method: 'POST',
       headers: request.headers,
       body: JSON.stringify(body),
+      redirect: 'error',
       signal: controller.signal,
     })
 

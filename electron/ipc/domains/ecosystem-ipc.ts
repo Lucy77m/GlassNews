@@ -340,21 +340,19 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('r21:briefing-export-pdf', async (_event, request: unknown) => {
     const rec = asRecord(request) as unknown as BroadsheetPdfRequest
-    let filePath = typeof rec.filePath === 'string' ? rec.filePath.trim() : ''
-    if (!filePath) {
-      const options = {
-        title: '导出大报 PDF',
-        defaultPath: `glassnews-${rec.kind ?? 'article'}-${new Date().toISOString().slice(0, 10)}.pdf`,
-        filters: [{ name: 'PDF', extensions: ['pdf'] }],
-      }
-      const result = ctx.mainWindow
-        ? await dialog.showSaveDialog(ctx.mainWindow, options)
-        : await dialog.showSaveDialog(options)
-      if (result.canceled || !result.filePath) return { ok: false, error: '已取消导出' }
-      filePath = result.filePath
+    const kind = rec.kind === 'daily' || rec.kind === 'weekly' || rec.kind === 'article' ? rec.kind : 'article'
+    const options = {
+      title: '导出大报 PDF',
+      defaultPath: `glassnews-${kind}-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
     }
+    const result = ctx.mainWindow
+      ? await dialog.showSaveDialog(ctx.mainWindow, options)
+      : await dialog.showSaveDialog(options)
+    if (result.canceled || !result.filePath) return { ok: false, error: '已取消导出' }
     const includeDeepLink = isExportDeepLinkEnabled(readStoredSettings()) && rec.includeDeepLink !== false
-    return exportBroadsheetPdf(getDatabase(), { ...rec, filePath, includeDeepLink }, {})
+    // 渲染进程传入的 filePath 一律忽略：只能写入原生保存对话框选定的路径。
+    return exportBroadsheetPdf(getDatabase(), { ...rec, kind, filePath: result.filePath, includeDeepLink }, {})
   })
 
   ipcMain.handle('r21:briefing-schedule-get', () => {

@@ -227,6 +227,7 @@ interface GlassNewsDesktopApi {
   readerWebGoForward?: () => Promise<boolean>
   readerWebClearSession?: () => Promise<boolean>
   onReaderWebState?: (callback: (state: ReaderWebState) => void) => () => void
+  onDownloadBlocked?: (callback: (payload: { title: string; body: string }) => void) => () => void
   readerWebFindInPage?: (query: string, options?: unknown) => Promise<number>
   readerWebStopFind?: (action?: string) => Promise<boolean>
   readerWebScrollToTop?: (smooth?: boolean) => Promise<boolean>

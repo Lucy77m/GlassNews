@@ -725,6 +725,9 @@ export function createElectronPlatformAdapter(
       onBackgroundSynced(callback) {
         return desktopApi.onBackgroundSynced ? desktopApi.onBackgroundSynced(callback) : () => {}
       },
+      onDownloadBlocked(callback) {
+        return desktopApi.onDownloadBlocked ? desktopApi.onDownloadBlocked(callback) : () => {}
+      },
       onOpenUpdateCheck(callback) {
         return desktopApi.onOpenUpdateCheck ? desktopApi.onOpenUpdateCheck(callback) : () => {}
       },
