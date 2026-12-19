@@ -168,7 +168,7 @@ export function MobileLanTransferSheet({
             channels: res.importedSmartChannels,
             rules: res.importedAutomationRules,
             creds,
-          }),
+          }) + (res.skippedDeletedRecords ? ' ' + t('mobile.settings.backupKeptDeleted', { count: res.skippedDeletedRecords }) : ''),
         )
         setPackageText('')
         setPassphrase('')

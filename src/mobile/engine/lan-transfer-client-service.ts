@@ -73,6 +73,7 @@ export interface MobileGnxferExportResult {
 
 export interface MobileGnxferImportResult {
   ok: boolean
+  skippedDeletedRecords?: number
   importedBookmarks: number
   importedFeeds: number
   importedHighlights: number
@@ -544,6 +545,7 @@ export async function importMobileGnxferPackage(
     return {
       ok: true,
       importedBookmarks: summary.importedBookmarks || 0,
+      skippedDeletedRecords: summary.skippedDeletedRecords ?? 0,
       importedFeeds: summary.importedFeeds || 0,
       importedHighlights: summary.importedHighlights || 0,
       importedDossiers: summary.importedDossiers || 0,

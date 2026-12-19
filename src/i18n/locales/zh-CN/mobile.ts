@@ -117,6 +117,7 @@ export const mobile = {
   'mobile.settings.exportCopied': '导出内容已复制到剪贴板',
   'mobile.settings.exportFailed': '导出失败，请重试',
   'mobile.settings.backupImported': '已导入 {feeds} 订阅 · {bookmarks} 收藏 · {trackings} 追踪',
+  'mobile.settings.backupKeptDeleted': '保留本机删除决定：{count} 条未恢复。',
   'mobile.settings.sharedBackupImported': '已导入 {imported} 条共有记录（含 {weekly} 份周报）。跳过无效或重复项 {skipped} 条；桌面专属 R23 记录与草稿未迁移 {unsupported} 条。',
   'mobile.settings.importFailed': '导入失败，请检查文件格式',
   'mobile.settings.backupCommitUnconfirmed': '未能确认导入完成。请保留原备份，重新打开资料库核对后再重试。',

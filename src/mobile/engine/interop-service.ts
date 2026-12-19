@@ -276,6 +276,7 @@ export interface BackupImportSummary {
   importedWeeklyReviews?: number
   skippedUnsupportedRecords?: number
   skippedInvalidRecords?: number
+  skippedDeletedRecords?: number
   importedDossiers?: number
   importedDossierItems?: number
   importedWebWatches?: number
@@ -616,6 +617,10 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     ...(Array.isArray(data.bookmarks) ? data.bookmarks : []),
     ...(Array.isArray(workspace?.savedArticles) ? workspace.savedArticles : []),
   ]
+  const hasLibraryRows = rawBookmarkCandidates.length || (Array.isArray(data.trackings) && data.trackings.length)
+    || (Array.isArray(data.topicTrackings) && data.topicTrackings.length) || Object.keys(asRecord(workspace?.trackings) ?? {}).length
+  const deleted = new Set((hasLibraryRows ? await repo.listTombstones() : []).map(t => t.entity_kind + ':' + t.entity_id))
+  let skippedDeletedRecords = 0
   const bookmarksByNormUrl = new Map<string, MobileBookmarkRow>()
   for (const item of rawBookmarkCandidates) {
     const b = asRecord(item)
@@ -626,6 +631,9 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
       const normalized = normalizeArticleUrl(safe.toString())
       // Canonical item_key matches UI convention (normalized_url) so imported bookmarks can be unbookmarked cleanly.
       const itemKey = normalized
+      if ([itemKey, b.item_key, b.id].some(key => typeof key === 'string' && deleted.has('bookmark:' + key))) {
+        skippedDeletedRecords++; continue
+      }
       const createdAt =
         typeof b.created_at === 'string'
           ? b.created_at
@@ -689,6 +697,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     const headline =
       (typeof t.headline === 'string' && t.headline) || headlineMap.get(topicId) || ''
     if (!headline) continue
+    if (deleted.has('tracking:' + topicId)) { skippedDeletedRecords++; continue }
     trackingsById.set(topicId, {
       topic_id: topicId,
       headline,
@@ -706,6 +715,7 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
       const topicId = typeof t.topicId === 'string' && t.topicId ? t.topicId : key
       if (!topicId) continue
       if (t.status === 'untracked') continue
+      if (deleted.has('tracking:' + topicId)) { skippedDeletedRecords++; continue }
       const headline =
         (typeof t.headline === 'string' && t.headline) || headlineMap.get(topicId) || topicId
       const status =
@@ -1146,10 +1156,11 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     importedFeedGroups,
     importedFeedGroupMembers: membersToUpsert.length,
     importedWeeklyReviews,
+    skippedDeletedRecords,
     skippedUnsupportedRecords: countLists(data.r23) + firstList(dataDossiers?.dossierDrafts).length,
     skippedInvalidRecords: Math.max(0, rawFeeds.length + rawBookmarkCandidates.length + rawTrackingList.length + Object.keys(workspaceTrackings ?? {}).length
       + rawReadItems.length + rawHighlights.length + rawAudioStates.length + rawFeedGroups.length + rawFeedGroupMembers.length + weeks.length + optionalInputCount
-      - (importedFeeds + importedBookmarks + importedTrackings + importedReadItems + importedHighlights + importedAudioStates + importedFeedGroups
+      - skippedDeletedRecords - (importedFeeds + importedBookmarks + importedTrackings + importedReadItems + importedHighlights + importedAudioStates + importedFeedGroups
         + membersToUpsert.length + importedWeeklyReviews + importedDossiers + importedDossierItems + importedWebWatches + importedSearchWatches
         + importedSmartChannels + importedAutomationRules)),
     importedDossiers,

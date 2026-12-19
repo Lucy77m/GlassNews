@@ -8,7 +8,7 @@ export type MobileAtomicWriter = Pick<MobileRepository,
   | 'upsertBookmark' | 'upsertTopicTracking' | 'upsertHighlight' | 'upsertAudioState'
   | 'upsertFeedGroup' | 'upsertFeedGroupMember' | 'upsertWeeklyReview' | 'upsertTopicDossier' | 'upsertDossierItem'
   | 'upsertWebWatchSource' | 'upsertSearchWatchFeed' | 'upsertSmartChannel' | 'upsertLocalAutomationRule'
-  | 'deleteBookmark' | 'deleteTopicTracking' | 'recordTombstone' | 'clearTombstone'>
+  | 'deleteBookmark' | 'deleteTopicTracking' | 'recordTombstone' | 'clearTombstone' | 'listTombstones'>
 
 /** Memory driver only: stage copies lazily, merge changed keys only, and reject a
  * concurrent modification to the same key before changing any live map. */

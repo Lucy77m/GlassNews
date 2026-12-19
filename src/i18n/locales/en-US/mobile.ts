@@ -117,6 +117,7 @@ export const mobile = {
   'mobile.settings.exportCopied': 'Export content copied to clipboard',
   'mobile.settings.exportFailed': 'Export failed — please try again',
   'mobile.settings.backupImported': 'Imported {feeds} feeds · {bookmarks} bookmarks · {trackings} trackings',
+  'mobile.settings.backupKeptDeleted': '{count} locally deleted items were not restored.',
   'mobile.settings.sharedBackupImported': 'Imported {imported} compatible records, including {weekly} weekly reviews. Skipped {skipped} invalid or duplicate entries. Desktop R23 records and drafts not copied: {unsupported}.',
   'mobile.settings.importFailed': 'Import failed — please check file format',
   'mobile.settings.backupCommitUnconfirmed': 'Import was not confirmed. Reopen the library and check before retrying; keep the original backup.',

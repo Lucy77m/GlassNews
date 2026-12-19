@@ -118,7 +118,7 @@ export function MobileSettingsInteropCard({
         weekly: summary.importedWeeklyReviews ?? 0,
         unsupported: summary.skippedUnsupportedRecords ?? 0,
         skipped: summary.skippedInvalidRecords ?? 0,
-      }),
+      }) + (summary.skippedDeletedRecords ? ' ' + t('mobile.settings.backupKeptDeleted', { count: summary.skippedDeletedRecords }) : ''),
     )
   }
 
