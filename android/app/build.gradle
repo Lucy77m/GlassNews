@@ -10,16 +10,22 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 // Stage A3 D8 — keyless Release signing scaffold.
 // Credentials are read ONLY from a gitignored `android/keystore.properties` file or
 // GLASSNEWS_* environment variables. Never commit any keystore or password to the repo.
-def keystorePropertiesFile = rootProject.file("keystore.properties")
+// A5 short-circuits before even probing a signing file or reading its environment.
+// Normal intentionally signed release builds keep the original workflow.
+def unsignedOnly = providers.gradleProperty('glassnewsUnsignedOnly').getOrElse('false') == 'true'
+def requestedTasks = gradle.startParameter.taskNames.collect { it.tokenize(':').last().toLowerCase(Locale.ROOT) }
+def debugOnly = !requestedTasks.empty && requestedTasks.every { it.contains('debug') }
 def keystoreProperties = new Properties()
 def hasKeystoreProperties = false
-if (keystorePropertiesFile.exists()) {
-    keystorePropertiesFile.withInputStream { stream ->
-        keystoreProperties.load(stream)
+def hasKeystoreEnv = false
+if (!unsignedOnly && !debugOnly) {
+    def keystorePropertiesFile = rootProject.file("keystore.properties")
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.withInputStream { stream -> keystoreProperties.load(stream) }
+        hasKeystoreProperties = keystoreProperties.getProperty('storeFile') != null
     }
-    hasKeystoreProperties = keystoreProperties.getProperty('storeFile') != null
+    hasKeystoreEnv = System.getenv('GLASSNEWS_KEYSTORE_PATH') != null
 }
-def hasKeystoreEnv = System.getenv('GLASSNEWS_KEYSTORE_PATH') != null
 
 android {
     namespace = "com.glassnews.app.mobile"
@@ -59,6 +65,33 @@ android {
             // R8 shrinking/obfuscation still compiles and is verified in CI.
             if (hasKeystoreProperties || hasKeystoreEnv) {
                 signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+// AGP already supplies the AAPT protobuf model. No new dependency is needed.
+tasks.register('verifyA5UnsignedBundleManifest') {
+    dependsOn 'bundleRelease'
+    doLast {
+        if (!unsignedOnly) throw new GradleException('A5 bundle verification requires -PglassnewsUnsignedOnly=true')
+        def bundle = layout.buildDirectory.file('outputs/bundle/release/app-release.aab').get().asFile
+        new java.util.zip.ZipFile(bundle).withCloseable { archive ->
+            def manifest = archive.getEntry('base/manifest/AndroidManifest.xml')
+            if (manifest == null) throw new GradleException('Bundle has no base manifest')
+            if (archive.entries().any { it.name ==~ /(?i)META-INF\/(?:[^\/]+\.(?:SF|RSA|DSA|EC)|SIG-[^\/]+)/ }) {
+                throw new GradleException('Signing metadata present in the unsigned bundle')
+            }
+            def doc = archive.getInputStream(manifest).withCloseable { com.android.aapt.Resources.XmlNode.parseFrom(it) }
+            def root = doc.element
+            if (root.name != 'manifest' || !root.attributeList.any { it.name == 'package' && it.value == 'com.glassnews.app.mobile' }) {
+                throw new GradleException('Unexpected packaged bundle identity')
+            }
+            def apps = root.childList.findAll { it.hasElement() && it.element.name == 'application' }
+            if (apps.size() != 1) throw new GradleException('Expected exactly one bundle application')
+            def flags = apps[0].element.attributeList.findAll { it.namespaceUri == 'http://schemas.android.com/apk/res/android' && it.name == 'debuggable' }
+            if (flags.size() > 1 || flags.any { !(it.compiledItem.hasPrim() && it.compiledItem.prim.hasBooleanValue() && !it.compiledItem.prim.booleanValue) }) {
+                throw new GradleException('Packaged bundle is debuggable or its value is ambiguous')
             }
         }
     }

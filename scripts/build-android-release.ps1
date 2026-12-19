@@ -1,9 +1,11 @@
 param(
   [switch]$CheckOnly,
+  [switch]$UnsignedOnly,
   [string]$OutputDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'android-unsigned-gate.ps1')
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $androidDir = Join-Path $repoRoot 'android'
 
@@ -198,15 +200,17 @@ try {
   $woff2Files = @($allWebFiles | Where-Object { $_.Extension -ieq '.woff2' })
   Write-Host ("[GlassNews Mobile] Font subset check: 0 .woff / {0} latin .woff2 files" -f $woff2Files.Count)
 
+  $releaseStartUtc=[datetime]::UtcNow
+  $unsignedArgs=if ($UnsignedOnly) { @('--offline','--no-daemon','--rerun-tasks','-PglassnewsUnsignedOnly=true') } else { @() }
   # ---- Gradle release: R8 APK + .aab ----
   Push-Location $androidDir
   try {
     Write-Host '[GlassNews Mobile] Running Gradle assembleRelease...' -ForegroundColor Cyan
-    & .\gradlew.bat assembleRelease
+    & .\gradlew.bat @unsignedArgs assembleRelease
     if ($LASTEXITCODE -ne 0) { throw "gradlew assembleRelease failed with exit code $LASTEXITCODE" }
 
     Write-Host '[GlassNews Mobile] Running Gradle bundleRelease...' -ForegroundColor Cyan
-    & .\gradlew.bat bundleRelease
+    if ($UnsignedOnly) { & .\gradlew.bat @unsignedArgs :app:verifyA5UnsignedBundleManifest } else { & .\gradlew.bat bundleRelease }
     if ($LASTEXITCODE -ne 0) { throw "gradlew bundleRelease failed with exit code $LASTEXITCODE" }
   } finally {
     Pop-Location
@@ -224,6 +228,10 @@ try {
   if (-not (Test-Path $aabPath)) { throw "Expected release bundle was not produced at $aabPath" }
   if (-not (Test-Path $mappingPath)) { throw "Expected R8 mapping file was not produced at $mappingPath" }
 
+  if ($UnsignedOnly) {
+    $apkPath = Join-Path $androidDir 'app\build\outputs\apk\release\app-release-unsigned.apk'
+    Assert-A5FreshArtifacts @($apkPath,$aabPath,$mappingPath) $releaseStartUtc
+  }
   $apkBytes = (Get-Item -LiteralPath $apkPath).Length
   $aabBytes = (Get-Item -LiteralPath $aabPath).Length
   if ($apkBytes -gt $maxApkBytes) {
@@ -267,6 +275,17 @@ try {
   $apkPermissions = Get-ApkPermissions -Aapt2 $aapt2 -ApkPath $apkPath
   Assert-PermissionSet -Actual $apkPermissions -Label 'release APK (aapt2)'
 
+  if ($UnsignedOnly) {
+    if ($appNode.HasAttribute('debuggable',$androidNs) -and $appNode.GetAttribute('debuggable',$androidNs) -cne 'false') { throw 'Release manifest is debuggable or ambiguous.' }
+    $apkSigner=Join-Path (Split-Path -Parent $aapt2) 'apksigner.bat'
+    $jarSigner=Join-Path $env:JAVA_HOME 'bin\jarsigner.exe'
+    # Read-only SDK/JDK verification: no signing keys, no signing operations.
+    $apkInfo=@(& $apkSigner verify --verbose $apkPath 2>&1 | ForEach-Object { "$_" }); $apkRc=$LASTEXITCODE
+    $bundleInfo=@(& $jarSigner '-J-Duser.language=en' '-J-Duser.country=US' '-verify' $aabPath 2>&1 | ForEach-Object { "$_" }); $bundleRc=$LASTEXITCODE
+    $badging=@(& $aapt2 dump badging $apkPath 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) { throw 'Release APK could not be decoded.' }
+    Assert-A5UnsignedDiagnostics $apkRc $apkInfo $bundleRc $bundleInfo $badging
+  }
   # ---- Archive mapping + artifacts with SHA-256 digests ----
   $resolvedOut = if ($OutputDir) {
     if ([System.IO.Path]::IsPathRooted($OutputDir)) { $OutputDir } else { Join-Path $repoRoot $OutputDir }
