@@ -403,6 +403,50 @@ function Invoke-W5OwnedLanSession {
     if($round.status -cne 'PASS'){throw "No scoped successful $phase Android and desktop evidence"}
   }
 }
+function Invoke-W5DnsDiagnostic {
+ Confirm-W5LiveOffline
+ $class="$package.GlassNewsMobileDnsDiagnosticTest"
+ $method='classifyOnlyTwoPublicHosts'
+ $prefix="INSTRUMENTATION_STATUS: a5Dns=$runId" + ':'
+ $kinds='(BENCHMARK_REFUSED|OTHER_REFUSED|ACCEPTED|DNS_ERROR|PROXY_REFUSED)'
+ $ready=0
+ $results=@()
+ $summary=@()
+ try{
+  & $adb -P $adbPort -s $serial shell am instrument -w -r -e a5RunId $runId -e a5Fixture owned-avd-dns-only -e class "$class#$method" "$testPackage/androidx.test.runner.AndroidJUnitRunner" 2>&1 |
+   ForEach-Object {
+    $line="$_"
+    if($line -ceq ($prefix+'READY')){
+     $ready++
+     if($ready -ne 1){throw 'Duplicate diagnostic marker'}
+     Confirm-W5LiveOffline
+     Write-Host "DNS-only READY $runId. Owner may enable isolated Wi-Fi for two system lookups only."
+    }elseif($line.StartsWith($prefix,[StringComparison]::Ordinal)){
+     if($ready -ne 1 -or $line.Substring($prefix.Length) -cnotmatch "^BBC_${kinds}:HN_${kinds}$"){
+      throw 'Unexpected DNS observation'
+     }
+     $results+=@{bbc=$Matches[1];hn=$Matches[2]}
+    }elseif($line -cmatch '^(INSTRUMENTATION_STATUS_CODE: -?\d+|INSTRUMENTATION_CODE: -?\d+|OK \(1 test\))$' -or
+      $line -ceq "INSTRUMENTATION_STATUS: class=$class" -or $line -ceq "INSTRUMENTATION_STATUS: test=$method"){
+     $summary+=$line
+    }
+   }
+  $code=$LASTEXITCODE
+ }finally{
+  [void](Invoke-W5Adb @('shell','svc','wifi','disable') 'dns-wifi-off.log')
+  Wait-W5StableServices 3
+  Confirm-W5LiveOffline
+ }
+ if($code -or $ready -ne 1 -or $results.Count -ne 1 -or
+    $summary -cnotcontains "INSTRUMENTATION_STATUS: class=$class" -or
+    $summary -cnotcontains "INSTRUMENTATION_STATUS: test=$method" -or
+    $summary -cnotcontains 'OK (1 test)' -or $summary -cnotcontains 'INSTRUMENTATION_CODE: -1' -or
+    (($summary -cmatch '^INSTRUMENTATION_STATUS_CODE: (?!2$)') -join ',') -cne 'INSTRUMENTATION_STATUS_CODE: 1,INSTRUMENTATION_STATUS_CODE: 0'){
+  throw 'Missing exact non-skipped DNS diagnostic evidence'
+ }
+ $steps.dnsClassification=$results[0]
+ $steps.dnsInstrumentation=$summary
+}
 function Invoke-W5OwnedPublicSession {
   Confirm-W5LiveOffline
   $w=$null

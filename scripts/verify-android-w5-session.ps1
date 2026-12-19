@@ -1,7 +1,7 @@
 param(
  [Parameter(Mandatory)][ValidateSet('phone','tablet','fold')][string]$Shape,
  [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$BuildCommit,
- [ValidateSet('all','baseline','bare-screen','fold-state','inspect','startup','matrix','monkey','phone-ui','phone-notice','phone-recovery','phone-rotate','file-interop','lan-interop','public-probe','hinge-continuity')][string]$Plan='all',
+ [ValidateSet('all','baseline','bare-screen','bare-rotate','fold-state','inspect','startup','matrix','monkey','phone-ui','phone-notice','phone-recovery','phone-rotate','file-interop','lan-interop','public-probe','dns-only','hinge-continuity')][string]$Plan='all',
  [ValidateSet('swiftshader','swangle','lavapipe','host')][string]$Gpu='swiftshader',
  [ValidateSet('uiautomation','operator-png')][string]$VisualCaptureMode='uiautomation',
  [ValidatePattern('^[0-9a-f]{32}$')][string]$ReadyStartupRunId,
@@ -16,7 +16,8 @@ if($Plan.StartsWith('phone-',[StringComparison]::Ordinal) -and $Shape -cne 'phon
 if($VisualCaptureMode -ceq 'operator-png' -and $Plan -cnotin @('all','matrix','phone-ui','phone-rotate')){
  throw 'The explicit operator screenshot flow is only for the real Android visual gate.'
 }
-$special=$Plan -cin @('file-interop','lan-interop','public-probe')
+$special=$Plan -cin @('file-interop','lan-interop','public-probe','dns-only')
+if($Plan -ceq 'bare-rotate' -and $Shape -cne 'phone'){throw 'Phone control only'}
 if(($special -and (!$ReadyStartupRunId -or $Shape -cne 'phone')) -or
  (!$special -and $ReadyStartupRunId) -or
  (($Plan -ceq 'file-interop') -ne [bool]$FileInteropFixtureIndexSha256) -or
@@ -50,6 +51,7 @@ switch -CaseSensitive ($Plan){
  'file-interop' {$names+=@('GlassNewsMobileFileInteropTest')}
  'lan-interop' {$names+=@('GlassNewsMobileLanInteropTest')}
  'public-probe' {$names+=@('GlassNewsMobilePublicReadTest')}
+ 'dns-only' {$names+=@('GlassNewsMobileDnsDiagnosticTest')}
  'hinge-continuity' {$names+=@('GlassNewsMobileHingeContinuityTest')}
 }
 if($TabletPaperProbe){$names+=@('GlassNewsMobileTabletPaperProbe')}
@@ -244,6 +246,28 @@ try{
   $record.installed=$false
   $steps.guestControl=@{result=if($stable){'STABLE_NO_APK'}else{'SYSTEM_PID_CHANGED'};initialPid=$first;observations=$samples.ToArray();noAppInstalled=$true}
   if(!$stable){$failed=$true}
+ }elseif($Plan -ceq 'bare-rotate'){
+  $record.installed=$false
+  Do-W5Case 'bare-rotate' {
+   if((Invoke-W5Adb @('shell','pm','list','packages',$package) 'control-packages.log').Trim()){
+    throw 'Control must be free of both packages'
+   }
+   $record.freshGuestNoGlassNews=$true
+   $before=$record.lastStableBinderProof.systemServerPid
+   $initial=(Invoke-W5Adb @('shell','wm','user-rotation') 'control-orientation.log').Trim()
+   if($initial -cne 'free'){throw 'Control rotation is not initially free'}
+   try{
+    [void](Invoke-W5Adb @('shell','wm','user-rotation','lock','1') 'control-turn.log')
+    Start-Sleep -Seconds 5
+    $after=(Invoke-W5Adb @('shell','pidof','system_server') 'control-pid.log' -PermitNonzero).Trim()
+    if($after -cne $before){throw 'Guest system process changed without application installed'}
+    $observed=(Invoke-W5Adb @('shell','wm','user-rotation') 'control-observed.log').Trim()
+    if($observed -cne 'lock 1'){throw 'No rotation request confirmation'}
+    $steps.controlRotation='LOCK_CONFIRMED_ONLY'
+   }finally{
+    if(Test-W5Owned){[void](Invoke-W5Adb @('shell','wm','user-rotation','free') 'control-free.log' -PermitNonzero)}
+   }
+  }
  }elseif($Plan -ceq 'bare-screen'){
   $record.installed=$false
   Do-W5Case 'bare-screen' {
@@ -282,6 +306,8 @@ try{
   Do-W5Case 'lan-interop' {Invoke-W5OwnedLanSession}
  }elseif($Plan -ceq 'public-probe'){
   Do-W5Case 'public-probe' {Invoke-W5OwnedPublicSession}
+ }elseif($Plan -ceq 'dns-only'){
+  Do-W5Case 'dns-only' {Invoke-W5DnsDiagnostic}
  }elseif($Plan -ceq 'hinge-continuity'){
   Do-W5Case 'hinge-continuity' {Invoke-W5HingeContinuity}
  }else{
@@ -345,7 +371,7 @@ try{
  $record.finishedUtc=[DateTime]::UtcNow
  $record.result=if($failed -or !$record.ownedClosed){
   'INCOMPLETE_OR_FAILED'
- }elseif($Plan -cin @('baseline','bare-screen','fold-state','inspect','startup')){
+ }elseif($Plan -cin @('baseline','bare-screen','bare-rotate','fold-state','inspect','startup','dns-only')){
   'DIAGNOSTIC_COLLECTED_NOT_PRODUCT_ACCEPTANCE'
  }elseif($Plan -ceq 'file-interop'){
   'ANDROID_PASS_DESKTOP_RETURN_NOT_RUN'

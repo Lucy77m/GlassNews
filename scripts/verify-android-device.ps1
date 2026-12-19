@@ -7,7 +7,7 @@ param(
   [ValidateRange(15,900)][int]$BootTimeoutSeconds = 180,
   [ValidateSet('phone','tablet','fold')][string]$W5Shape,
   [ValidatePattern('^[0-9a-f]{40}$')][string]$W5BuildCommit,
-  [ValidateSet('all','baseline','bare-screen','fold-state','inspect','startup','matrix','monkey','phone-ui','phone-notice','phone-recovery','phone-rotate','file-interop','lan-interop','public-probe','hinge-continuity')][string]$W5Plan = 'all',
+  [ValidateSet('all','baseline','bare-screen','bare-rotate','fold-state','inspect','startup','matrix','monkey','phone-ui','phone-notice','phone-recovery','phone-rotate','file-interop','lan-interop','public-probe','dns-only','hinge-continuity')][string]$W5Plan = 'all',
   [ValidateSet('swiftshader','swangle','lavapipe','host')][string]$W5Gpu='swiftshader',
   [ValidateSet('uiautomation','operator-png')][string]$W5VisualCaptureMode='uiautomation',
   [ValidatePattern('^[0-9a-f]{32}$')][string]$W5ReadyStartupRunId,
