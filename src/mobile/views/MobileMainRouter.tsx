@@ -175,6 +175,7 @@ function MobileMainRouterContent({
     }
     return (
       <MobileReaderView
+        key={activeRoute.url}
         repo={ws.repo}
         url={activeRoute.url}
         title={activeRoute.title}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ArticleBlock } from '@/contracts/backend'
 import type { TranslationTargetLang } from '@/contracts/translation'
 import { normalizeArticleUrl, validatePodcastAudio } from '@/core'
@@ -82,7 +82,7 @@ export function useMobileReaderController({
   onChanged,
   onShowToast,
 }: UseMobileReaderControllerInput) {
-  const [article, setArticle] = useState<MobileArticleResult | null>(null)
+  const [articleResult, setArticle] = useState<MobileArticleResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [translating, setTranslating] = useState(false)
   const [displayMode, setDisplayMode] = useState<TranslationDisplayMode>('original')
@@ -108,6 +108,22 @@ export function useMobileReaderController({
   } catch {
     normUrl = url.trim()
   }
+
+  const article = articleResult?.normalizedUrl === normUrl ? articleResult : null
+  const scope = useMemo(() => ({ repo, normUrl }), [repo, normUrl])
+  const activeScopeRef = useRef<typeof scope | null>(null)
+  const readVersionRef = useRef(0)
+  useLayoutEffect(() => {
+    activeScopeRef.current = scope
+    return () => {
+      activeScopeRef.current = null
+      readVersionRef.current += 1
+      translateAbortRef.current?.abort()
+    }
+  }, [scope])
+  const isCurrentRead = useCallback((version: number) => {
+    return activeScopeRef.current === scope && readVersionRef.current === version
+  }, [scope])
 
   const articleHighlights = useMemo(
     () => highlights.filter((h) => h.normalized_url === normUrl),
@@ -157,31 +173,51 @@ export function useMobileReaderController({
 
   const loadArticle = useCallback(
     async (forceRefresh = false) => {
-      if (!repo) return
+      if (!repo || activeScopeRef.current !== scope) return
+      const version = ++readVersionRef.current
+      translateAbortRef.current?.abort()
       setLoading(true)
+      setArticle(null)
+      setTranslating(false)
+      setTranslations({})
+      setDisplayMode('original')
+      setAiSummary(null)
+      setAiBusy(false)
+      setAiTranslate(null)
+      setAiTranslateBusy(false)
+      let result: MobileArticleResult
       try {
-        const res = await readMobileArticle(repo, { url, title, topicId: topicId ?? null, forceRefresh })
-        setArticle(res)
-        await markItemRead(repo, res.normalizedUrl)
-        await onChanged()
+        result = await readMobileArticle(repo, { url, title, topicId: topicId ?? null, forceRefresh })
+        if (!isCurrentRead(version) || result.normalizedUrl !== normUrl) return
+        setArticle(result)
+      } catch {
+        // The active view will show the existing honest retry state. Stale reads
+        // may have populated their own cache, but have no effect on the current view.
+        if (isCurrentRead(version)) setArticle(null)
+        return
       } finally {
-        setLoading(false)
+        if (isCurrentRead(version)) setLoading(false)
+      }
+      try {
+        if (!isCurrentRead(version)) return
+        await markItemRead(repo, result.normalizedUrl)
+        if (isCurrentRead(version)) await onChanged()
+      } catch {
+        // Failure to record reading history must not hide an article we loaded.
       }
     },
-    [repo, url, title, topicId, onChanged],
+    [repo, scope, url, normUrl, title, topicId, onChanged, isCurrentRead],
   )
 
   useEffect(() => {
-    setTranslations({})
-    setDisplayMode('original')
-    setAiTranslate(null)
     setFindQuery('')
     setFindActive(0)
+    setFindOpen(false)
+    setTocOpen(false)
+    setDossierItem(null)
+    setScrollPercent(0)
     restoredUrlRef.current = null
     void loadArticle(false)
-    return () => {
-      translateAbortRef.current?.abort()
-    }
   }, [loadArticle])
 
   useEffect(() => {
@@ -265,6 +301,8 @@ export function useMobileReaderController({
   const handleTranslate = useCallback(
     async (nextLang: TranslationTargetLang = targetLang) => {
       if (!repo || !article || article.blocks.length === 0) return
+      const version = readVersionRef.current
+      if (!isCurrentRead(version)) return
       translateAbortRef.current?.abort()
       const controller = new AbortController()
       translateAbortRef.current = controller
@@ -276,36 +314,45 @@ export function useMobileReaderController({
           networkMode: settings.networkMode,
           signal: controller.signal,
         })
-        if (controller.signal.aborted) return
+        if (!isCurrentRead(version) || controller.signal.aborted) return
         if (!res.ok) {
           onShowToast(t('mobile.reader.translationError', { error: res.errorMessage ?? '' }))
           return
         }
         setTranslations(res.translations)
         setDisplayMode('bilingual')
+      } catch {
+        if (isCurrentRead(version) && !controller.signal.aborted) {
+          onShowToast(t('mobile.reader.translationError', { error: '' }))
+        }
       } finally {
-        setTranslating(false)
+        if (isCurrentRead(version) && translateAbortRef.current === controller) setTranslating(false)
       }
     },
-    [repo, article, settings.networkMode, targetLang, t, onShowToast],
+    [repo, article, settings.networkMode, targetLang, t, onShowToast, isCurrentRead],
   )
 
   const handleAiTranslate = useCallback(async () => {
     if (!repo || !article || article.status !== 'ready' || aiTranslateBusy) return
+    const version = readVersionRef.current
+    if (!isCurrentRead(version)) return
     setAiTranslateBusy(true)
     try {
       const text = ttsSegments.paragraphs.join('\n').slice(0, 8000)
       const res = await runMobileReaderAiTranslate(repo, text, targetLang)
+      if (!isCurrentRead(version)) return
       if (res.ok && res.content) {
         setAiTranslate(res.content)
         onShowToast(t('mobile.a3.reader.aiTranslateDone'))
       } else {
         onShowToast(res.errorMessage ?? t('mobile.a3.reader.aiFailed'))
       }
+    } catch {
+      if (isCurrentRead(version)) onShowToast(t('mobile.a3.reader.aiFailed'))
     } finally {
-      setAiTranslateBusy(false)
+      if (isCurrentRead(version)) setAiTranslateBusy(false)
     }
-  }, [repo, article, aiTranslateBusy, ttsSegments.paragraphs, targetLang, t, onShowToast])
+  }, [repo, article, aiTranslateBusy, ttsSegments.paragraphs, targetLang, t, onShowToast, isCurrentRead])
 
   const handleStartTts = useCallback(
     async (fromBlockIndex?: number) => {
@@ -399,11 +446,13 @@ export function useMobileReaderController({
 
   const handlePinOffline = useCallback(async () => {
     if (!repo || !article) return
+    const version = readVersionRef.current
     const res = await toggleOfflinePin(repo, article.url)
+    if (!isCurrentRead(version)) return
     setArticle((prev) => (prev ? { ...prev, pinnedOffline: res.pinned } : prev))
     await onChanged()
     onShowToast(res.pinned ? t('mobile.reader.pinnedOffline') : t('mobile.reader.pinOffline'))
-  }, [repo, article, onChanged, t, onShowToast])
+  }, [repo, article, onChanged, t, onShowToast, isCurrentRead])
 
   const handleShare = useCallback(async () => {
     const status = await shareMobileArticle({ title: article?.title || title, url })
@@ -424,18 +473,23 @@ export function useMobileReaderController({
 
   const handleAiSummary = useCallback(async () => {
     if (!repo || aiBusy || !article || article.status !== 'ready') return
+    const version = readVersionRef.current
+    if (!isCurrentRead(version)) return
     setAiBusy(true)
     try {
       const res = await runMobileReaderAiSummary(repo, {
         title: article.title,
         paragraphs: article.blocks.map((block) => ('text' in block ? block.text : '')).filter(Boolean),
       })
+      if (!isCurrentRead(version)) return
       if (res.ok && res.content) setAiSummary(res.content)
       else onShowToast(res.errorMessage ?? t('mobile.a3.reader.aiFailed'))
+    } catch {
+      if (isCurrentRead(version)) onShowToast(t('mobile.a3.reader.aiFailed'))
     } finally {
-      setAiBusy(false)
+      if (isCurrentRead(version)) setAiBusy(false)
     }
-  }, [repo, aiBusy, article, t, onShowToast])
+  }, [repo, aiBusy, article, t, onShowToast, isCurrentRead])
 
   const readingMinutes = article?.status === 'ready' ? estimateReadingMinutes(article.blocks).minutes : 0
 
@@ -450,9 +504,9 @@ export function useMobileReaderController({
     targetLang,
     translations,
     scrollPercent,
-    aiSummary,
+    aiSummary: article ? aiSummary : null,
     aiBusy,
-    aiTranslate,
+    aiTranslate: article ? aiTranslate : null,
     setAiTranslate,
     aiTranslateBusy,
     findOpen,
