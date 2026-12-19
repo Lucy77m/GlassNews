@@ -4,6 +4,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { assertSafePublicUrl } from './src/core/url-safety.ts'
+import { mobileOfflineNotices } from './scripts/mobile-notices/assets.mjs'
 
 const LOOPBACK_BASE = ['http:', '', '127.0.0.1'].join('/')
 const MAX_DEV_PROXY_BYTES = 4 * 1024 * 1024
@@ -211,6 +212,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
+    license: { fileName: 'licenses/web-bundle.json' },
     outDir: resolve(import.meta.dirname, 'dist-mobile'),
     emptyOutDir: true,
     rolldownOptions: {
@@ -240,5 +242,6 @@ export default defineConfig(({ command }) => ({
     mobileCspDevPlugin(),
     mobileDevFetchProxyPlugin(),
     mobilePortabilityGuardPlugin(),
+    mobileOfflineNotices(import.meta.dirname),
   ],
 }))

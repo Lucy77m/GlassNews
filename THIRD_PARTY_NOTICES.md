@@ -42,6 +42,22 @@ The tables below list direct packages. Bundled font files have separate OFL term
 | `vitest` | MIT | https://github.com/vitest-dev/vitest |
 | `@playwright/test` | Apache-2.0 | https://github.com/microsoft/playwright |
 
+## Android application (offline notices)
+
+The Android app carries this document at `licenses/THIRD_PARTY_NOTICES.md`. All file names in this section are relative to that directory in the installed application's bundled web assets; opening the notices does not require a network request. `LICENSE` is the app's MIT license. `web-bundle.json` is Vite's inventory of packages actually included in the mobile web bundle, not every package installed on the build computer. The Android entries below supplement it.
+
+| Distributed component | Attribution and offline text |
+| :--- | :--- |
+| Capacitor Android bridge, JS core and native app/browser/filesystem/haptics/network/share/splash-screen/status-bar plugins; Capacitor Community SQLite | MIT; individual upstream grants in `capacitor-<name>-MIT.txt` and `capacitor-community-sqlite-MIT.txt`. These packages are distinct from the native SQLite library's terms. [Capacitor](https://github.com/ionic-team/capacitor), [plugins](https://github.com/ionic-team/capacitor-plugins), [SQLite plugin](https://github.com/capacitor-community/sqlite). |
+| AndroidX appcompat 1.8.0, coordinatorlayout 1.3.0, core-splashscreen 1.2.0; other AndroidX and Maven artifacts | Apache 2.0 for these three (matching AAR texts and published POMs). See `Apache-2.0.txt`, `Android-Maven-Notices.txt` and the per-coordinate `Android-Maven-Inventory.txt`; do not assume one license covers all artifacts. The Ionic native filesystem 2.0.0 grant is [MIT](https://github.com/ionic-team/ion-android-filesystem/blob/2.0.0/LICENSE) (`Ionic-Filesystem-MIT.txt`). |
+| SQLCipher for Android, `net.zetetic:sqlcipher-android:4.21.0` | The versioned [Android distribution README](https://github.com/sqlcipher/sqlcipher-android/tree/v4.21.0#application-integration) explicitly identifies the Maven Central artifact as the Community edition. The publisher's [licensing overview](https://www.zetetic.net/sqlcipher/license/) covers multiple editions; the POM's generic “license” label is not itself a grant. The actual [Android grant](https://github.com/sqlcipher/sqlcipher-android/blob/v4.21.0/LICENSE) and its [pinned core grant](https://github.com/sqlcipher/sqlcipher/blob/367f8d64f4252a7c1dd478a56ebe4b31c66b1867/LICENSE.md) are reproduced separately in `Sqlcipher-Android-LICENSE.txt` and `Sqlcipher-Core-LICENSE.txt`. Copyright 2008–2023 and 2025, respectively, Zetetic LLC. |
+| SQLCipher's Android distribution credits | Based on SQLite and the SQLite Android bindings, [public domain](https://www.sqlite.org/copyright.html). The publisher's default Android build uses LibTomCrypt; the Android release's [pinned source grant](https://github.com/sqlcipher/libtomcrypt/blob/476a9579ae94f32b9ea9e2747bfb04b302370259/LICENSE) is included in `LibTomCrypt-LICENSE.txt`. We do not attribute every optional library or commercial edition mentioned on the publisher's general page to this binary. |
+| Inter and Newsreader: actual Latin WOFF2 font subsets | SIL Open Font License 1.1, including font-specific copyrights, in `Inter-OFL.txt` and `Newsreader-OFL.txt`. © 2016 The Inter Project Authors; © 2020 The Newsreader Project Authors. [Inter](https://github.com/rsms/inter), [Newsreader](https://github.com/productiontype/Newsreader). The Linux Noto Sans SC entry above does not imply the Android APK contains that font. |
+
+`Android-Maven-Inventory.txt` enumerates resolved **Maven metadata**, including BOMs and variant coordinates; a dash means Gradle recorded no binary digest, not a missing runtime file. Local Capacitor projects and web assets are listed separately. During the A5 audit, the W1 AAB recorded 85 coordinates (70 binary digests). Corresponding POMs, the Guava parent POM and versioned license sources were checked; the 70 digests matched cached JAR/AAR files. SQLCipher's four ABI slices matched the actual AAR, APK and AAB bytes. That historical bundle lacked the new offline index and both font-license texts. A later release is only verified by running the archive gate on **its own** APK and AAB; code metadata listings alone do not prove device UI accessibility.
+
+One upstream inconsistency is preserved rather than silently choosing a grant: `@capacitor/synapse@1.0.4` declares ISC in `package.json`, but its distributed `LICENSE.md` says MIT (© 2025 Ionic). Both the declared identifier and the actual text appear in `web-bundle.json`. See the [immutable package metadata](https://unpkg.com/@capacitor/synapse@1.0.4/package.json) and [distributed license](https://unpkg.com/@capacitor/synapse@1.0.4/LICENSE.md).
+
 ## Android local JVM tests
 
 - [Android JSON 0.0.20131108.vaadin1](https://repo.maven.apache.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.pom) (Apache-2.0) provides the Android JSON implementation for local media codec tests. It is scoped to Gradle testImplementation and excluded from app runtime dependencies.
@@ -49,7 +65,7 @@ The tables below list direct packages. Bundled font files have separate OFL term
 ## Architectural & Protocol Credits
 
 - Public hot-feed adapter conventions draw conceptual inspiration from open MIT feed aggregators (`newsnow`) while remaining independently implemented on Electron `net.fetch` and local `node:sqlite`.
-- All full license texts for installed packages are available inside each package's directory in `node_modules/` and in their respective upstream repositories.
+- For installed JavaScript packages, consult the distributed package files and their upstream repositories. Android users can consult the bundled offline documents listed above; they do not need `node_modules/` or the build computer.
 
 ## Offline bilingual entity labels
 

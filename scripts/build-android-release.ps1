@@ -288,6 +288,7 @@ try {
     Assert-A5UnsignedDiagnostics $apkRc $apkInfo $bundleRc $bundleInfo $badging
   }
   # ---- Archive mapping + artifacts with SHA-256 digests ----
+  & (Join-Path $PSScriptRoot 'verify-android-notices.ps1') -ApkPath $apkPath -AabPath $aabPath
   $resolvedOut = if ($OutputDir) {
     if ([System.IO.Path]::IsPathRooted($OutputDir)) { $OutputDir } else { Join-Path $repoRoot $OutputDir }
   } else {
