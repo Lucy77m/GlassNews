@@ -3,6 +3,7 @@ import {
   legacyMobileSettingsNeedsOnboarding,
   markLegacyOnboardingCompleted,
   mergeMobileSettings,
+  settingsForWrite,
   type MobileRepository,
 } from './driver'
 import {
@@ -592,7 +593,7 @@ export class IndexedDbMobileRepository implements MobileRepository {
 
   async saveSettings(patch: Partial<MobileSettings>): Promise<MobileSettings> {
     const current = await this.getSettings()
-    const next: MobileSettings = { ...current, ...patch }
+    const next = settingsForWrite(current, patch)
     await this.setKv('mobile_settings', JSON.stringify(next))
     return next
   }

@@ -22,6 +22,7 @@ import { isTranslationTargetLang } from '@/contracts/translation'
 import { isUiLocale } from '@/i18n/types'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { createMobileWebdavFetchImpl } from '@/mobile/native/http-bridge'
+import { parseMobileWebdavAddress, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
 import { getMobileNetworkStatus, type MobileNetworkInfo } from '@/mobile/native/device-bridge'
 import {
   SYNC_PASSPHRASE_VAULT_KEY,
@@ -899,6 +900,7 @@ export async function testMobileWebdavConnection(
   const allowLan = options.allowLanSelfHosted ?? settings.webdavAllowLanSelfHosted
 
   if (!url) return { ok: false, error: 'WebDAV server URL is not configured' }
+  if (!parseMobileWebdavAddress(url)) return { ok: false, error: WEBDAV_UNSAFE_ADDRESS }
   if (!password) return { ok: false, error: 'WebDAV password is not configured in secure vault' }
 
   try {
@@ -936,6 +938,9 @@ export async function runMobileWebdavSync(
 
   const url = (options.url ?? settings.webdavUrl).trim()
   const username = (options.username ?? settings.webdavUsername).trim()
+  if (url && !parseMobileWebdavAddress(url)) {
+    return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: WEBDAV_UNSAFE_ADDRESS }
+  }
   const password = options.password ?? (await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY)) ?? ''
   if (!url || !password) {
     return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV URL or password is not configured' }

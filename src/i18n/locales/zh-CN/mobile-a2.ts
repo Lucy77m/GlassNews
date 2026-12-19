@@ -88,6 +88,7 @@ export const mobileA2 = {
   'mobile.a2.webdav.vaultSoftware': '系统密钥库：软件保护',
   'mobile.a2.webdav.vaultSystemUnknown': '系统密钥库：尚未确认硬件保护',
   'mobile.a2.webdav.vaultMemory': '预览降级：仅内存暂存，绝不写入 localStorage',
+  'mobile.a2.webdav.invalidBaseAddress': '请输入 HTTPS 基址；不要在地址里放用户名、密码、查询参数或片段。',
   'mobile.a2.webdav.urlLabel': 'WebDAV 地址（HTTPS）',
   'mobile.a2.webdav.usernameLabel': '用户名',
   'mobile.a2.webdav.remotePathLabel': '远端目录',

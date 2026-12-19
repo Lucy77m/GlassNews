@@ -50,6 +50,7 @@ import {
   type MobileIntegrityReport,
   type MobileByokProviderConfig,
 } from './schema'
+import { parseMobileWebdavAddress, safeMobileWebdavAddressForExport, WEBDAV_UNSAFE_ADDRESS } from '../native/webdav-address-policy'
 
 export interface MobileRepository {
   readonly driverName: 'capacitor-sqlite' | 'indexeddb' | 'memory'
@@ -268,6 +269,14 @@ function clampRate(value: unknown, fallback: number): number {
   return Math.min(2.0, Math.max(0.8, Math.round(n * 10) / 10))
 }
 
+export function settingsForWrite(current: MobileSettings, patch: Partial<MobileSettings>): MobileSettings {
+  if (patch.webdavUrl !== undefined && (typeof patch.webdavUrl !== 'string' ||
+      patch.webdavUrl.trim() && !parseMobileWebdavAddress(patch.webdavUrl))) {
+    throw new Error(WEBDAV_UNSAFE_ADDRESS)
+  }
+  return { ...current, ...patch }
+}
+
 export function mergeMobileSettings(raw: string | null): MobileSettings {
   if (!raw) return { ...DEFAULT_MOBILE_SETTINGS }
   try {
@@ -290,8 +299,8 @@ export function mergeMobileSettings(raw: string | null): MobileSettings {
           : Boolean(parsed.hapticsEnabled),
       ttsRate: clampRate(parsed.ttsRate, DEFAULT_MOBILE_SETTINGS.ttsRate),
       podcastRate: clampRate(parsed.podcastRate, DEFAULT_MOBILE_SETTINGS.podcastRate),
-      webdavEnabled: Boolean(parsed.webdavEnabled),
-      webdavUrl: typeof parsed.webdavUrl === 'string' ? parsed.webdavUrl : '',
+      webdavEnabled: Boolean(parsed.webdavEnabled && (!parsed.webdavUrl || safeMobileWebdavAddressForExport(parsed.webdavUrl))),
+      webdavUrl: safeMobileWebdavAddressForExport(parsed.webdavUrl),
       webdavUsername: typeof parsed.webdavUsername === 'string' ? parsed.webdavUsername : '',
       webdavRemotePath:
         typeof parsed.webdavRemotePath === 'string' && parsed.webdavRemotePath.trim()
@@ -856,10 +865,7 @@ export class InMemoryMobileRepository implements MobileRepository {
 
   async saveSettings(patch: Partial<MobileSettings>): Promise<MobileSettings> {
     const current = await this.getSettings()
-    const next: MobileSettings = {
-      ...current,
-      ...patch,
-    }
+    const next = settingsForWrite(current, patch)
     await this.setKv('mobile_settings', JSON.stringify(next))
     return next
   }

@@ -4,6 +4,7 @@ import { isUiLocale } from '@/i18n/types'
 import { buildOpmlDocumentV2, parseOpmlTree } from '@/lib/opml-tree'
 import type { OpmlFeedNode, OpmlFolderNode, OpmlTreeNode } from '@/contracts/r21'
 import { resolvePaperThemeId } from '@/styles/palette'
+import { parseMobileWebdavAddress, safeMobileWebdavAddressForExport, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
 import type {
   MobileAudioKind,
   MobileAudioStateRow,
@@ -239,8 +240,8 @@ export async function exportMobileBackupV4(repo: MobileRepository): Promise<Mobi
         hapticsEnabled: settings.hapticsEnabled,
         ttsRate: settings.ttsRate,
         podcastRate: settings.podcastRate,
-        webdavEnabled: settings.webdavEnabled,
-        webdavUrl: settings.webdavUrl,
+        webdavEnabled: settings.webdavEnabled && Boolean(safeMobileWebdavAddressForExport(settings.webdavUrl)),
+        webdavUrl: safeMobileWebdavAddressForExport(settings.webdavUrl),
         webdavUsername: settings.webdavUsername,
         webdavRemotePath: settings.webdavRemotePath,
         webdavAllowLanSelfHosted: settings.webdavAllowLanSelfHosted,
@@ -536,6 +537,11 @@ export async function importMobileBackupV4(
   // 1. Safe settings subset (supports both mobile backup & desktop backup v1-v4)
   const rawSettings = asRecord(data.settings)
   if (rawSettings) {
+    if (typeof rawSettings.webdavUrl === 'string' && rawSettings.webdavUrl.trim() &&
+        !parseMobileWebdavAddress(rawSettings.webdavUrl)) {
+      return { ok: false, importedFeeds: 0, importedBookmarks: 0, importedTrackings: 0,
+        importedReadItems: 0, error: WEBDAV_UNSAFE_ADDRESS }
+    }
     const patch = extractSettingsPatch(rawSettings)
     if (Object.keys(patch).length > 0) {
       await repo.saveSettings(patch)

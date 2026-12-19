@@ -82,6 +82,7 @@ export const mobileA2: Record<keyof typeof zhMobileA2, string> = {
   'mobile.a2.webdav.vaultSoftware': '시스템 키 저장소: 소프트웨어 보호',
   'mobile.a2.webdav.vaultSystemUnknown': '시스템 키 저장소: 하드웨어 보호 미확인',
   'mobile.a2.webdav.vaultMemory': '미리보기 모드: 메모리 전용 (localStorage 미저장)',
+  'mobile.a2.webdav.invalidBaseAddress': '인증 정보, 쿼리 또는 프래그먼트가 없는 HTTPS 주소를 입력하세요.',
   'mobile.a2.webdav.urlLabel': 'WebDAV 주소 (HTTPS)',
   'mobile.a2.webdav.usernameLabel': '사용자 이름',
   'mobile.a2.webdav.remotePathLabel': '원격 폴더',

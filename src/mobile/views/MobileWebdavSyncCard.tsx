@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Cloud, Lock, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { parseMobileWebdavAddress } from '@/mobile/native/webdav-address-policy'
 import { resolveConflictAndRetryWebdavSync, runMobileWebdavSync, testMobileWebdavConnection } from '@/mobile/engine'
 import {
   createMobileVault,
@@ -70,6 +71,10 @@ export function MobileWebdavSyncCard({
   }, [vault])
 
   const handleSave = async () => {
+    if (url.trim() && !parseMobileWebdavAddress(url)) {
+      onShowToast(t('mobile.a2.webdav.invalidBaseAddress'))
+      return
+    }
     setBusy(true)
     try {
       if (passwordInput.trim()) {

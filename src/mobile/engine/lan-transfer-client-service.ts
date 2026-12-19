@@ -16,6 +16,7 @@ import {
   type LanPairingInfo,
 } from '@/core'
 import type { LocalSyncEnvelope } from '@/contracts/r21'
+import { parseMobileWebdavAddress, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
 import {
   WEBDAV_PASSWORD_VAULT_KEY,
   SYNC_PASSPHRASE_VAULT_KEY,
@@ -438,6 +439,9 @@ export async function importMobileGnxferPackage(
   try {
     const nowIso = (options.now ?? new Date()).toISOString()
     const selected = selectGnxferBackup(payload)
+    const migratedDav = payload.credentials?.webdav
+    if (migratedDav && (typeof migratedDav.url !== 'string' || migratedDav.url.length > 500 ||
+        !parseMobileWebdavAddress(migratedDav.url))) return failure(WEBDAV_UNSAFE_ADDRESS)
     if (!selected && (!payload.credentials || Object.keys(payload.data ?? {}).length > 0)) {
       return failure('No supported backup data in migration package')
     }
