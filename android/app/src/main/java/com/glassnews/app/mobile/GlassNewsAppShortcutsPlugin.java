@@ -1,9 +1,18 @@
 package com.glassnews.app.mobile;
 
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.webkit.WebView;
+import androidx.core.content.pm.PackageInfoCompat;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -88,6 +97,51 @@ public class GlassNewsAppShortcutsPlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+
+    /** One explicit settings action. The web bridge supplies neither text nor a URL. */
+    @PluginMethod
+    public void reportFeedback(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null || activity.isFinishing()) {
+            resolveFeedback(call, "copy_failed");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()) {
+                resolveFeedback(call, "copy_failed");
+                return;
+            }
+            resolveFeedback(call, MobileFeedbackFlow.run(() -> copyDiagnostic(activity),
+                () -> activity.startActivity(issuesBrowserIntent(activity))));
+        });
+    }
+
+    private static void resolveFeedback(PluginCall call, String status) {
+        JSObject result = new JSObject();
+        result.put("status", status);
+        call.resolve(result);
+    }
+
+    private static void copyDiagnostic(Activity activity) {
+        ClipboardManager clipboard = activity.getSystemService(ClipboardManager.class);
+        if (clipboard == null) throw new IllegalStateException("Clipboard unavailable");
+        try {
+            PackageInfo self = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
+            String diagnostic = MobileFeedbackDiagnostics.format(self.versionName,
+                PackageInfoCompat.getLongVersionCode(self), Build.VERSION.SDK_INT);
+            clipboard.setPrimaryClip(ClipData.newPlainText("GlassNews", diagnostic));
+        } catch (PackageManager.NameNotFoundException unavailable) {
+            throw new IllegalStateException("Own package information unavailable");
+        }
+    }
+
+    static Intent issuesBrowserIntent(Context context) {
+        Uri issues = Uri.parse(context.getString(R.string.glassnews_feedback_issues_url));
+        Intent view = new Intent(Intent.ACTION_VIEW, issues).addCategory(Intent.CATEGORY_BROWSABLE);
+        // Resolve a browser instead of a verified deep-link handler; the outer intent carries only the URL.
+        view.setSelector(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER));
+        return view;
     }
 
     @PluginMethod

@@ -15,7 +15,11 @@ export const MOBILE_SHORTCUT_ACTIONS: readonly MobileShortcutActionId[] = [
   'library',
 ]
 
+export type MobileFeedbackStatus = 'opened' | 'copy_failed' | 'open_failed'
+
 export interface GlassNewsAppShortcutsPluginInterface {
+  /** Copies fixed safe metadata, then asks Android for a browser. No arguments. */
+  reportFeedback?(): Promise<{ status: MobileFeedbackStatus }>
   feedback?(options: { kind: string }): Promise<void>
   /** Returns and clears the pending shortcut action (cold-start consumed once). */
   consumePendingAction(): Promise<{ action: string | null }>

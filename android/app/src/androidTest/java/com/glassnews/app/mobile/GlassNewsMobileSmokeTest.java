@@ -49,6 +49,28 @@ import org.xmlpull.v1.XmlPullParser;
 @RunWith(AndroidJUnit4.class)
 public class GlassNewsMobileSmokeTest {
 
+    /** Builds the Android intent without launching a browser or accessing the clipboard. */
+    @Test public void feedbackIntentTargetsBrowserWithOnlyPublicIssueUrl() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Intent intent = GlassNewsAppShortcutsPlugin.issuesBrowserIntent(context);
+        assertEquals(Intent.ACTION_VIEW, intent.getAction());
+        assertTrue(intent.hasCategory(Intent.CATEGORY_BROWSABLE));
+        Uri target = intent.getData();
+        assertNotNull(target);
+        assertEquals(context.getString(R.string.glassnews_feedback_issues_url), target.toString());
+        assertEquals("https", target.getScheme());
+        assertEquals("github.com", target.getHost());
+        assertEquals(null, target.getEncodedQuery());
+        assertEquals(null, target.getEncodedFragment());
+        assertEquals(null, intent.getExtras());
+        assertEquals(null, intent.getClipData());
+        Intent selector = intent.getSelector();
+        assertNotNull(selector);
+        assertEquals(Intent.ACTION_MAIN, selector.getAction());
+        assertTrue(selector.hasCategory(Intent.CATEGORY_APP_BROWSER));
+        assertEquals(null, selector.getData());
+    }
+
     private static final String[] EXPECTED_PLUGINS = {
         "GlassNewsVault",
         "GlassNewsTts",

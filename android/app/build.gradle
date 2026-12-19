@@ -27,14 +27,26 @@ if (!unsignedOnly && !debugOnly) {
     hasKeystoreEnv = System.getenv('GLASSNEWS_KEYSTORE_PATH') != null
 }
 
+// Reuse the public issue destination in project metadata, with no runtime URL input.
+def feedbackIssuesUrl = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).bugs?.url
+if (!(feedbackIssuesUrl instanceof String) ||
+    !(feedbackIssuesUrl ==~ /https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}\/issues/) ||
+    new URI(feedbackIssuesUrl).normalize().toString() != feedbackIssuesUrl) {
+    throw new GradleException('Expected the fixed GitHub Issues page in package.json bugs.url')
+}
+
 android {
     namespace = "com.glassnews.app.mobile"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        resValues = true
+    }
     defaultConfig {
         applicationId "com.glassnews.app.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 102
         versionName "0.1.1"
+        resValue 'string', 'glassnews_feedback_issues_url', feedbackIssuesUrl
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     androidResources {
