@@ -266,42 +266,37 @@ export function findPrivateLanIpv4(): string | null {
 }
 
 async function loadDefaultDesktopProvider(): Promise<LanTransferDataProvider> {
-  const [{ getDatabase }, { buildLocalSyncEnvelope, applyLocalSyncEnvelope }, { readStoredWorkspace }] =
+  const [{ getDatabase }, { buildLocalSyncEnvelope, applyLocalSyncEnvelope }, interop] =
     await Promise.all([
       import('./database'),
       import('./local-sync-merge'),
-      import('../workspace-service'),
+      import('./mobile-workspace-interop'),
     ])
-  const readWorkspace = () => {
-    try {
-      const raw = readStoredWorkspace()
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
-      const rec = raw as Record<string, unknown>
-      const savedArticles = Array.isArray(rec.savedArticles) ? rec.savedArticles : []
-      const trackings =
-        rec.trackings && typeof rec.trackings === 'object' && !Array.isArray(rec.trackings)
-          ? (rec.trackings as Record<string, never>)
-          : {}
-      return { savedArticles, trackings }
-    } catch {
-      return undefined
-    }
-  }
   return {
     buildEnvelope(nowIso: string): LocalSyncEnvelope {
       const db = getDatabase()
       return buildLocalSyncEnvelope(db, {
         deviceId: 'desktop-lan',
         now: nowIso,
-        workspace: readWorkspace(),
+        workspace: interop.readDesktopInteropSlice(interop.readDesktopInteropWorkspace(db)),
       })
     },
     applyEnvelope(merged: LocalSyncEnvelope, nowIso: string): void {
       const db = getDatabase()
-      applyLocalSyncEnvelope(db, merged, {
-        now: nowIso,
-        workspace: readWorkspace(),
-      })
+      db.exec('SAVEPOINT mobile_lan_workspace')
+      try {
+        const raw = interop.readDesktopInteropWorkspace(db)
+        applyLocalSyncEnvelope(db, merged, {
+          now: nowIso, workspace: interop.readDesktopInteropSlice(raw),
+          onWorkspaceMerged: ({ changed, savedArticles, trackings }) => {
+            if (changed) interop.writeDesktopInteropSlice(db, raw, { savedArticles, trackings }, nowIso)
+          },
+        })
+        db.exec('RELEASE SAVEPOINT mobile_lan_workspace')
+      } catch (err) {
+        db.exec('ROLLBACK TO SAVEPOINT mobile_lan_workspace; RELEASE SAVEPOINT mobile_lan_workspace')
+        throw err
+      }
     },
   }
 }
