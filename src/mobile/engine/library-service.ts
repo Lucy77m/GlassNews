@@ -1,5 +1,6 @@
 import { hashUrl, normalizeArticleUrl } from '@/core'
 import { queueFeedSyncOutboxForLocalUrl } from './feed-sync-service'
+import { forgetManualAdd, rememberManualAdd } from './manual-readd-proof'
 import type {
   MobileArticleCacheRow,
   MobileBookmarkRow,
@@ -41,6 +42,7 @@ export async function toggleBookmark(
   if (existing) {
     const deviceId = await repo.getOrCreateDeviceId()
     await repo.withAtomicWrite(async tx => {
+      await forgetManualAdd(tx, 'bookmark', existing.item_key)
       await tx.deleteBookmark(existing.item_key)
       await tx.recordTombstone({ entity_kind: 'bookmark', entity_id: existing.item_key, deleted_at: nowIso, device_id: deviceId })
     })
@@ -60,8 +62,14 @@ export async function toggleBookmark(
     created_at: nowIso,
     updated_at: nowIso,
   }
-  await repo.upsertBookmark(row)
-  await repo.clearTombstone('bookmark', canonicalKey)
+  const removed = (await repo.listTombstones()).find(t => t.entity_kind === 'bookmark' && t.entity_id === canonicalKey)
+  if (removed && (!removed.device_id || removed.device_id === 'unknown' || !(Date.parse(nowIso) > Date.parse(removed.deleted_at)))) return { bookmarked: false }
+  if (removed) await repo.getOrCreateDeviceId()
+  await repo.withAtomicWrite(async tx => {
+    await rememberManualAdd(tx, 'bookmark', canonicalKey, removed, nowIso)
+    await tx.upsertBookmark(row)
+    await tx.clearTombstone('bookmark', canonicalKey)
+  })
   await queueFeedSyncOutboxForLocalUrl(repo, normalizedUrl, 'star', true).catch(() => {})
   return { bookmarked: true }
 }
@@ -76,6 +84,7 @@ export async function toggleTopicTracking(
   if (existing) {
     const deviceId = await repo.getOrCreateDeviceId()
     await repo.withAtomicWrite(async tx => {
+      await forgetManualAdd(tx, 'tracking', topicId)
       await tx.deleteTopicTracking(topicId)
       await tx.recordTombstone({ entity_kind: 'tracking', entity_id: topicId, deleted_at: nowIso, device_id: deviceId })
     })
@@ -89,8 +98,14 @@ export async function toggleTopicTracking(
     pinned: 0,
     updated_at: nowIso,
   }
-  await repo.upsertTopicTracking(row)
-  await repo.clearTombstone('tracking', topicId)
+  const removed = (await repo.listTombstones()).find(t => t.entity_kind === 'tracking' && t.entity_id === topicId)
+  if (removed && (!removed.device_id || removed.device_id === 'unknown' || !(Date.parse(nowIso) > Date.parse(removed.deleted_at)))) return { tracked: false }
+  if (removed) await repo.getOrCreateDeviceId()
+  await repo.withAtomicWrite(async tx => {
+    await rememberManualAdd(tx, 'tracking', topicId, removed, nowIso)
+    await tx.upsertTopicTracking(row)
+    await tx.clearTombstone('tracking', topicId)
+  })
   return { tracked: true }
 }
 

@@ -4,6 +4,7 @@ import { isUiLocale } from '@/i18n/types'
 import { buildOpmlDocumentV2, parseOpmlTree } from '@/lib/opml-tree'
 import type { OpmlFeedNode, OpmlFolderNode, OpmlTreeNode } from '@/contracts/r21'
 import type { MobileAtomicWriter } from '@/mobile/storage/atomic-writes'
+import { forgetManualAdd } from './manual-readd-proof'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { parseMobileWebdavAddress, safeMobileWebdavAddressForExport, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
 import { protectWebdavSettingsOnRestore } from '@/mobile/native/webdav-target-policy'
@@ -660,7 +661,10 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     }
   }
   const bookmarksToUpsert = Array.from(bookmarksByNormUrl.values())
-  await runSequentially(bookmarksToUpsert, (row) => repo.upsertBookmark(row))
+  await runSequentially(bookmarksToUpsert, async row => {
+    await forgetManualAdd(repo, 'bookmark', row.item_key)
+    await repo.upsertBookmark(row)
+  })
   const importedBookmarks = bookmarksToUpsert.length
 
   // 4. Trackings (supports mobile array & desktop data.workspace.trackings record)
@@ -730,7 +734,10 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
   }
 
   const trackingsToUpsert = Array.from(trackingsById.values())
-  await runSequentially(trackingsToUpsert, (row) => repo.upsertTopicTracking(row))
+  await runSequentially(trackingsToUpsert, async row => {
+    await forgetManualAdd(repo, 'tracking', row.topic_id)
+    await repo.upsertTopicTracking(row)
+  })
   const importedTrackings = trackingsToUpsert.length
 
   // 5. Read items

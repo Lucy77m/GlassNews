@@ -21,6 +21,7 @@ import {
 import { isTranslationTargetLang } from '@/contracts/translation'
 import { isUiLocale } from '@/i18n/types'
 import { resolvePaperThemeId } from '@/styles/palette'
+import { forgetManualAdd, honorLocalManualAdds } from './manual-readd-proof'
 import { createMobileWebdavFetchImpl } from '@/mobile/native/http-bridge'
 import { parseMobileWebdavAddress, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
 import {
@@ -460,13 +461,24 @@ export async function applyMobileSyncEnvelope(
   envelope: LocalSyncEnvelope,
   nowIso: string = new Date().toISOString(),
 ): Promise<void> {
+  envelope = await honorLocalManualAdds(repo, envelope)
   const trackingMeta = await loadTrackingSyncMeta(repo)
   let trackingMetaDirty = false
+  const removedLibrary = new Set<string>()
+  if (envelope.entities?.some(e => e?.kind === 'bookmark' || e?.kind === 'tracking')) {
+    for (const t of await repo.listTombstones()) {
+      if (t.entity_kind === 'bookmark' || t.entity_kind === 'tracking') removedLibrary.add(t.entity_kind + ':' + t.entity_id)
+    }
+  }
 
   // 1. Apply tombstones sequentially to avoid SQLite concurrent write lock contention
   await runSequentially(envelope.tombstones ?? [], async (raw) => {
     const t = normalizeSyncTombstone(raw)
     if (!t) return
+    if (t.kind === 'bookmark' || t.kind === 'tracking') {
+      removedLibrary.add(t.kind + ':' + t.id)
+      await forgetManualAdd(repo, t.kind, t.id)
+    }
     await repo.recordTombstone({
       entity_kind: t.kind,
       entity_id: t.id,
@@ -538,6 +550,7 @@ export async function applyMobileSyncEnvelope(
   await runSequentially(envelope.entities ?? [], async (raw) => {
     const e = normalizeSyncEntity(raw)
     if (!e) return
+    if ((e.kind === 'bookmark' || e.kind === 'tracking') && removedLibrary.has(e.kind + ':' + e.id)) return
     const p = e.payload ?? {}
 
     if (DESKTOP_PASSTHROUGH_KINDS.has(e.kind)) {
@@ -1066,7 +1079,8 @@ export async function runMobileWebdavSync(
       downloaded = true
     }
 
-    const { merged, stats } = mergeManyLocalSyncEnvelopes(localEnvelope, remoteEnvelopes)
+    const remoteForLocal = await Promise.all(remoteEnvelopes.map(peer => honorLocalManualAdds(repo, peer)))
+    const { merged, stats } = mergeManyLocalSyncEnvelopes(localEnvelope, remoteForLocal)
     await applyMobileSyncEnvelope(repo, merged, nowIso)
 
     const ownEnvelope: LocalSyncEnvelope = { ...merged, deviceId, exportedAt: nowIso }
