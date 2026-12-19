@@ -1,4 +1,4 @@
-import { migrateR24Stability } from './r24-schema'
+import { ensureStabilityEventKinds, migrateR24Stability } from './r24-schema'
 import { recordEvent } from './health-snapshot'
 import { snapshotBeforeUpgrade } from '../db-snapshot'
 import { migrateObservationHistory } from './r16-schema'
@@ -44,17 +44,18 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
   try {
     databaseInstance.exec(`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS feeds (id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT, enabled INTEGER NOT NULL DEFAULT 1, last_synced_at TEXT, last_error TEXT); CREATE TABLE IF NOT EXISTS sources (id TEXT PRIMARY KEY, url TEXT NOT NULL, platform TEXT NOT NULL, region TEXT NOT NULL, detected_lang TEXT, title TEXT NOT NULL, excerpt TEXT NOT NULL, author_handle TEXT, published_at TEXT NOT NULL, captured_at TEXT NOT NULL, engagement_score REAL NOT NULL DEFAULT 0, sentiment TEXT NOT NULL, content_hash TEXT NOT NULL UNIQUE, raw_payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topics (id TEXT PRIMARY KEY, headline TEXT NOT NULL, neutral_summary TEXT NOT NULL, domain_theme TEXT, tags_json TEXT NOT NULL, heat_index REAL NOT NULL, temperature_gap_score REAL NOT NULL, temperature_gap_label TEXT NOT NULL, sparkline_json TEXT NOT NULL, has_debate INTEGER NOT NULL DEFAULT 0, has_swarm INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topic_sources (topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE, PRIMARY KEY (topic_id, source_id)); CREATE TABLE IF NOT EXISTS workspace_state (id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL, updated_at TEXT NOT NULL);`)
     const row = databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined
-    if (Number(row?.value ?? 0) < 2) {
+    let schemaVersion = Number(row?.value ?? 0)
+    if (schemaVersion < 2) {
       databaseInstance.exec(`CREATE TABLE IF NOT EXISTS topic_snapshots (id TEXT PRIMARY KEY, topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, trigger TEXT NOT NULL, created_at TEXT NOT NULL, heat_index REAL NOT NULL, temperature_gap_score REAL NOT NULL, cn_sentiment_avg REAL NOT NULL, en_sentiment_avg REAL NOT NULL, source_ids_json TEXT NOT NULL, dominant_narrative TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topic_changes (id TEXT PRIMARY KEY, topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, from_snapshot_id TEXT NOT NULL, to_snapshot_id TEXT NOT NULL, kind TEXT NOT NULL, summary TEXT NOT NULL, before_value TEXT, after_value TEXT, magnitude REAL, direction TEXT, source_ids_json TEXT NOT NULL, evidence_quality TEXT NOT NULL, created_at TEXT NOT NULL, read_at TEXT); CREATE INDEX IF NOT EXISTS idx_topic_snapshots_topic_created ON topic_snapshots(topic_id, created_at DESC); CREATE INDEX IF NOT EXISTS idx_topic_changes_topic_created ON topic_changes(topic_id, created_at DESC);`)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '2')").run()
+      schemaVersion = 2
     }
-    const currentVersion = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (currentVersion < 3) {
+    if (schemaVersion < 3) {
       databaseInstance.exec(`CREATE TABLE IF NOT EXISTS debate_runs (id TEXT PRIMARY KEY, topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, provider_id TEXT NOT NULL, provider_kind TEXT NOT NULL, model TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, completed_at TEXT, duration_ms INTEGER, output_json TEXT, error_code TEXT, error_message TEXT); CREATE INDEX IF NOT EXISTS idx_debate_runs_topic_created ON debate_runs(topic_id, started_at DESC); CREATE INDEX IF NOT EXISTS idx_debate_runs_status ON debate_runs(status);`)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '3')").run()
+      schemaVersion = 3
     }
-    const v4Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v4Check < 4) {
+    if (schemaVersion < 4) {
       ensureColumn(databaseInstance, 'sources', 'category', 'TEXT')
       ensureColumn(databaseInstance, 'sources', 'source_rank', 'INTEGER')
       ensureColumn(databaseInstance, 'sources', 'heat_raw', 'TEXT')
@@ -92,9 +93,9 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
         CREATE INDEX IF NOT EXISTS idx_article_cache_fetched ON article_cache(fetched_at DESC);
       `)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '4')").run()
+      schemaVersion = 4
     }
-    const v5Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v5Check < 5) {
+    if (schemaVersion < 5) {
       ensureColumn(databaseInstance, 'sources', 'is_ai_related', 'INTEGER NOT NULL DEFAULT 0')
       ensureColumn(databaseInstance, 'sources', 'ai_tags_json', "TEXT NOT NULL DEFAULT '[]'")
       ensureColumn(databaseInstance, 'topics', 'is_ai_related', 'INTEGER NOT NULL DEFAULT 0')
@@ -104,22 +105,26 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
         CREATE INDEX IF NOT EXISTS idx_topics_ai_related ON topics(is_ai_related, heat_index DESC);
       `)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '5')").run()
+      schemaVersion = 5
     }
-    const v6Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v6Check < 6) {
+    if (schemaVersion < 6) {
       ensureColumn(databaseInstance, 'article_cache', 'content_source', 'TEXT')
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '6')").run()
+      schemaVersion = 6
     }
-    if (v6Check < 7) {
+    if (schemaVersion < 7) {
       ensureColumn(databaseInstance, 'sources', 'source_label', 'TEXT')
       ensureColumn(databaseInstance, 'sources', 'culture_tags_json', "TEXT NOT NULL DEFAULT '[]'")
       ensureColumn(databaseInstance, 'topics', 'culture_tags_json', "TEXT NOT NULL DEFAULT '[]'")
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key,value) VALUES ('version','7')").run()
+      schemaVersion = 7
     }
     reclassifyV7(databaseInstance)
-    if (v6Check < 8) migrateGitHub(databaseInstance)
-    const v9Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v9Check < 9) {
+    if (schemaVersion < 8) {
+      migrateGitHub(databaseInstance)
+      schemaVersion = 8
+    }
+    if (schemaVersion < 9) {
       databaseInstance.exec(`
         CREATE TABLE IF NOT EXISTS read_items (
           item_key TEXT PRIMARY KEY,
@@ -129,9 +134,9 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
         CREATE INDEX IF NOT EXISTS idx_read_items_read_at ON read_items(read_at DESC);
       `)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '9')").run()
+      schemaVersion = 9
     }
-    const v10Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v10Check < 10) {
+    if (schemaVersion < 10) {
       ensureColumn(databaseInstance, 'article_cache', 'offline_pinned', 'INTEGER NOT NULL DEFAULT 0')
       ensureColumn(databaseInstance, 'article_cache', 'offline_media_json', 'TEXT')
       databaseInstance.exec(`
@@ -201,9 +206,9 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
         );
       `)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '10')").run()
+      schemaVersion = 10
     }
-    const v11Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v11Check < 11) {
+    if (schemaVersion < 11) {
       for (const table of ['source_adapters_state', 'feeds']) {
         ensureColumn(databaseInstance, table, 'last_latency_ms', 'INTEGER')
         ensureColumn(databaseInstance, table, 'avg_latency_ms', 'INTEGER')
@@ -217,9 +222,9 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
       ensureColumn(databaseInstance, 'feeds', 'last_modified', 'TEXT')
       databaseInstance.exec('CREATE INDEX IF NOT EXISTS idx_topics_updated_at ON topics(updated_at DESC)')
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '11')").run()
+      schemaVersion = 11
     }
-    const v12Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v12Check < 12) {
+    if (schemaVersion < 12) {
       databaseInstance.exec(`
         CREATE TABLE IF NOT EXISTS swarm_runs (
           id TEXT PRIMARY KEY,
@@ -260,8 +265,9 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
         CREATE INDEX IF NOT EXISTS idx_swarm_interviews_run ON swarm_interviews(run_id, cohort_id, created_at DESC);
       `)
       databaseInstance.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '12')").run()
+      schemaVersion = 12
     }
-    if (v12Check < 13) {
+    if (schemaVersion < 13) {
       for (const [table, name, type] of [
         ['article_cache','pin_owner','TEXT'], ['article_cache','refresh_error','TEXT'],
         ['swarm_interviews','tokens_used','INTEGER'], ['swarm_interviews','usage_estimated','INTEGER'],
@@ -285,9 +291,9 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
         UPDATE article_cache SET pin_owner='legacy' WHERE offline_pinned=1 AND pin_owner IS NULL;
         INSERT OR REPLACE INTO schema_meta(key,value) VALUES ('version','13');
       `)
+      schemaVersion = 13
     }
-    const v14Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v14Check < 14) {
+    if (schemaVersion < 14) {
       for (const [name, type] of [
         ['first_seen_at', 'TEXT'],
         ['last_seen_at', 'TEXT'],
@@ -345,29 +351,25 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
           ON webhook_deliveries(delivered_at DESC);
         INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '14');
       `)
+      schemaVersion = 14
     }
-    if (v14Check < 15) migrateObservationHistory(databaseInstance)
-    const v15Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v15Check < 16) migrateReportHistory(databaseInstance)
-    const v16Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v16Check < 17) migrateProvenanceAndRumors(databaseInstance)
-    const v17Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v17Check < 18) migrateDossiers(databaseInstance)
-    const v18Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v18Check < 19) migrateR20Experience(databaseInstance)
-    const v19Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v19Check < 20) migrateR21Ecosystem(databaseInstance)
-    const v20Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v20Check < 21) migrateR22Discussions(databaseInstance)
-    const v21Check = Number((databaseInstance.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as DbRow | undefined)?.value ?? 0)
-    if (v21Check < 22) migrateR23PolishAndCuration(databaseInstance)
-    if (v21Check < 23) migrateR24Stability(databaseInstance)
+    if (schemaVersion < 15) { migrateObservationHistory(databaseInstance); schemaVersion = 15 }
+    if (schemaVersion < 16) { migrateReportHistory(databaseInstance); schemaVersion = 16 }
+    if (schemaVersion < 17) { migrateProvenanceAndRumors(databaseInstance); schemaVersion = 17 }
+    if (schemaVersion < 18) { migrateDossiers(databaseInstance); schemaVersion = 18 }
+    if (schemaVersion < 19) { migrateR20Experience(databaseInstance); schemaVersion = 19 }
+    if (schemaVersion < 20) { migrateR21Ecosystem(databaseInstance); schemaVersion = 20 }
+    if (schemaVersion < 21) { migrateR22Discussions(databaseInstance); schemaVersion = 21 }
+    if (schemaVersion < 22) { migrateR23PolishAndCuration(databaseInstance); schemaVersion = 22 }
+    if (schemaVersion < 23) { migrateR24Stability(databaseInstance); schemaVersion = 23 }
+    ensureStabilityEventKinds(databaseInstance)
     databaseInstance.exec(`
       UPDATE debate_runs SET status='failed', error_code='interrupted',error_message='上次运行意外中断' WHERE status='running';
-      UPDATE topics SET has_debate=EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed');
+      UPDATE topics SET has_debate = CASE WHEN EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed') THEN 1 ELSE 0 END
+      WHERE has_debate <> CASE WHEN EXISTS(SELECT 1 FROM debate_runs WHERE topic_id=topics.id AND status='completed') THEN 1 ELSE 0 END;
     `)
     // 每次启动自愈：上次进程被强杀遗留的 running 一律标记为 aborted，绝不留幽灵运行态；
-    // 同时把有可回溯推演的议题 has_swarm 对齐（幂等，不受版本门禁限制）。
+    // 同时把有可回溯推演的议题 has_swarm 对齐（幂等，仅更新不一致行，一致库零写入）。
     databaseInstance.exec("UPDATE swarm_runs SET status = 'aborted', error_code = COALESCE(error_code, 'aborted') WHERE status = 'running'")
     healInterruptedDossierDrafts(databaseInstance)
     healInterruptedCopilotMessages(databaseInstance)
@@ -380,9 +382,17 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
             AND (run.status IN ('completed', 'aborted')
                  OR (run.status = 'failed' AND run.payload_json IS NOT NULL AND run.payload_json <> ''))
         ) THEN 1 ELSE 0 END
+      WHERE has_swarm <> CASE
+        WHEN EXISTS (
+          SELECT 1 FROM swarm_runs run
+          WHERE run.topic_id = topics.id
+            AND (run.status IN ('completed', 'aborted')
+                 OR (run.status = 'failed' AND run.payload_json IS NOT NULL AND run.payload_json <> ''))
+        ) THEN 1 ELSE 0 END
     `)
     databaseInstance.exec('CREATE TABLE IF NOT EXISTS interview_failed_usage (id TEXT PRIMARY KEY, run_id TEXT REFERENCES swarm_runs(id) ON DELETE CASCADE, cohort_id TEXT, tokens INTEGER, estimated INTEGER, budget INTEGER, created_at TEXT)')
     databaseInstance.exec('CREATE TABLE IF NOT EXISTS index_pending(doc_id TEXT PRIMARY KEY,kind TEXT,entity_id TEXT)')
+    databaseInstance.exec('CREATE INDEX IF NOT EXISTS idx_topic_rumor_state_timeline ON topic_rumor_state(updated_at DESC, topic_id ASC)')
     for (const [table,kind,key] of [['topics','topic','id'],['sources','source','id'],['debate_runs','debate','id'],['github_tracked_repos','github','key']]) {
       for (const event of ['INSERT','UPDATE','DELETE']) {
         const id = (event==='DELETE'?'OLD':'NEW')+'.'+key
@@ -419,7 +429,7 @@ export function getDatabase(): DatabaseSync {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   database = new DatabaseSync(path)
   try {
-    database.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+    database.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA wal_autocheckpoint = 1000; PRAGMA journal_size_limit = 67108864;')
     const created = snapshotBeforeUpgrade(database, path)
     database.function('gn_casefold', { deterministic: true, directOnly: true }, (value) => String(value).toLowerCase())
     migrateDatabase(database)

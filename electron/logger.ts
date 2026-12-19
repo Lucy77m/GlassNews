@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { noteMainProcessUncaughtFault } from './stability/crash-guard'
 
 export type LogLevel = 'info' | 'warn' | 'error'
 
@@ -88,8 +89,12 @@ export function createFileLogger(options: {
       const ts = new Date().toISOString()
       const line = redactSensitiveText(`[${ts}] [${level.toUpperCase()}] ${message}${serializeMeta(meta)}`)
       appendFileSync(logFilePath, `${line}\n`, 'utf8')
-    } catch {
-      // Ignore file system logging errors
+    } catch (error) {
+      try {
+        console.error('GlassNews file logger write failed', error instanceof Error ? error.message : String(error))
+      } catch {
+        // Never crash the app due to log rotation or console failures
+      }
     }
   }
 
@@ -115,6 +120,20 @@ export function getLogsDir(): string {
   return join(app.getPath('userData'), 'logs')
 }
 
+/** L-01：未捕获异常既写日志，也计入主进程崩溃断路器并写入 stability_events。 */
+export function handleMainProcessUncaughtException(error: unknown): void {
+  try {
+    activeLogger?.error('uncaughtException', error)
+  } catch {
+    // Logging failures must never mask or recurse the original exception.
+  }
+  try {
+    noteMainProcessUncaughtFault()
+  } catch {
+    // Stability accounting is best-effort and must not crash the process again.
+  }
+}
+
 export function initMainLogger(): MainLogger {
   if (!activeLogger) {
     const logsDir = getLogsDir()
@@ -125,7 +144,7 @@ export function initMainLogger(): MainLogger {
   if (!globalHandlersAttached) {
     globalHandlersAttached = true
     process.on('uncaughtException', (error) => {
-      activeLogger?.error('uncaughtException', error)
+      handleMainProcessUncaughtException(error)
     })
     process.on('unhandledRejection', (reason) => {
       activeLogger?.error('unhandledRejection', reason)

@@ -8,6 +8,7 @@ import { startLoopbackAgentServer, type LoopbackServerHandle } from '../mcp/loop
 import type { MainIpcContext } from './types'
 import { sanitizeAgentPatch, readNormalizedAgentSettings, writeAgentPatchToSettings } from './agent-settings'
 import { createDesktopActions } from './agent-actions'
+import { registerShutdownTask } from '../shutdown'
 
 export function buildAgentClientConfig(kind: AgentClientKind, port: number, token: string, cliPath = 'glassnews'): string {
   const url = `http://127.0.0.1:${port}/mcp`
@@ -100,7 +101,10 @@ export function registerMcpIpc(ctx: MainIpcContext): void {
       }
       const core = new GlassNewsCoreService({
         dataDir: userDataDir,
-        desktopActions: createDesktopActions(),
+        desktopActions: createDesktopActions({
+          isRestoreInFlight: () => ctx.backupRestoreInFlight,
+          isQuitting: () => ctx.isQuitting,
+        }),
       })
       const handle = await startLoopbackAgentServer({
         port: settings.port,
@@ -157,6 +161,7 @@ export function registerMcpIpc(ctx: MainIpcContext): void {
     return { ok: true, url: `${status.url}/mcp`, health: `${status.url}/api/v1/health` }
   })
 
+  registerShutdownTask(stopServer)
   app.once('will-quit', () => {
     void stopServer()
   })

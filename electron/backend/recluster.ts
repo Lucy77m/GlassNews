@@ -5,6 +5,7 @@ import { clusterMatchSource, ensureTopicForSource, loadMatchCandidates, reconcil
 import { collectProtectedEntities } from './storage-maintenance'
 import { rebuildSearchIndex } from './search-index'
 import { applyActiveCurationOverrides } from './topic-curation'
+import { tryAcquireSyncLease } from '../sync-coordinator'
 
 function protectedTopics(database: DatabaseSync) {
   const { topicIds } = collectProtectedEntities(database)
@@ -96,27 +97,41 @@ export function reclusterRecentTopics(options: ReclusterRecentOptions = {}): Rec
 export async function reclusterRecentTopicsWithEmbedding(
   options: ReclusterRecentOptions & { embeddingRerank?: EmbeddingReconcileOptions } = {},
 ): Promise<ReclusterRecentResult> {
-  const result = reclusterRecentTopics(options)
-  if (!result.ok) return result
-  try {
-    const database = db()
-    const since = new Date(Date.now() - result.windowHours * 3_600_000).toISOString()
-    const protectedIds = protectedTopics(database)
-    const sourceIds = (database.prepare(`
-      SELECT s.id, ts.topic_id FROM sources AS s
-      INNER JOIN topic_sources AS ts ON ts.source_id = s.id
-      WHERE s.published_at >= ?
-      ORDER BY s.published_at, s.id, ts.topic_id
-    `).all(since) as Array<{ id: string; topic_id: string }>)
-      .filter((row) => !protectedIds.has(String(row.topic_id)))
-      .map((row) => String(row.id))
-    await reconcileEmbeddingReranks([...new Set(sourceIds)], {
-      ...options.embeddingRerank,
-      candidates: options.embeddingRerank?.candidates,
-    })
-  } catch (error) {
-    // 可选增强失败静默回退：同步重算结果保持不变。
-    void error
+  const requestedHours = options.windowHours ?? 72
+  const windowHours = Number.isFinite(requestedHours) ? Math.max(1, Math.min(72, Math.floor(requestedHours))) : 72
+  const release = tryAcquireSyncLease('recluster')
+  if (!release) {
+    return {
+      ok: false, windowHours, scannedSources: 0, topicsBefore: 0,
+      topicsAfter: 0, mergedTopics: 0, protectedTopics: 0, durationMs: 0,
+      error: '已有重算任务进行中，请稍后重试。',
+    }
   }
-  return result
+  try {
+    const result = reclusterRecentTopics(options)
+    if (!result.ok) return result
+    try {
+      const database = db()
+      const since = new Date(Date.now() - result.windowHours * 3_600_000).toISOString()
+      const protectedIds = protectedTopics(database)
+      const sourceIds = (database.prepare(`
+        SELECT s.id, ts.topic_id FROM sources AS s
+        INNER JOIN topic_sources AS ts ON ts.source_id = s.id
+        WHERE s.published_at >= ?
+        ORDER BY s.published_at, s.id, ts.topic_id
+      `).all(since) as Array<{ id: string; topic_id: string }>)
+        .filter((row) => !protectedIds.has(String(row.topic_id)))
+        .map((row) => String(row.id))
+      await reconcileEmbeddingReranks([...new Set(sourceIds)], {
+        ...options.embeddingRerank,
+        candidates: options.embeddingRerank?.candidates,
+      })
+    } catch (error) {
+      // 可选增强失败静默回退：同步重算结果保持不变。
+      void error
+    }
+    return result
+  } finally {
+    release()
+  }
 }

@@ -1,6 +1,6 @@
 # Stage R27 验收账本
 
-**当前状态：W0 已完成；W1 安全 P1 已完成（2026-12-20，本地提交，实测与偏差见下方 W1 节），W2–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
+**当前状态：W0 已完成；W1 安全 P1 已完成；W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交，实测与偏差见下方 W2 节），W3–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
 
 ## W0 基线（`1fc25bf`，2026-12-20，修复前）
 
@@ -58,6 +58,38 @@
 - `NOT_RUN`：`verify:r7` 失败待复跑（见上）；人工目视「原貌网页视频全屏可用、`navigator.geolocation` 请求被拒」未做（白名单/拒绝逻辑由 `session-permissions.test.ts` 覆盖；实窗 r10 通过）；React Doctor 与默认并发连续 3 次测试归 W4；E2E/视觉矩阵/移动构建归 W3/W6。
 
 **W1 结论**：P1 S-01/S-02/U-01 与并入 P2 A-01–A-05 代码与定向单测完成；全量受控单测 1514/1514、`probe:comments` 12/12、`verify:r10` 通过；`probe:sources` 244/244 未达、`verify:r7` 3/4 及人工核对未完成，均如实登记，不写成通过。下一波（W2）以 W1 本地提交为基线。
+
+## W2 数据层、MCP/CLI、设置与并发实测（2026-12-20，本地提交）
+
+**交付范围**：M-01、B-03、D-02、D-03、B-04、B-05、B-06（评估后 `WARN_NOT_MET`）、C-01、E-01、C-02、L-01、C-03、C-04、C-05、C-06、C-08、C-10、C-11、C-12。
+
+- **T2.1 MCP/CLI 只读打开与明确错误（M-01、B-03、C-12）**：`electron/mcp/core-service.ts` `withDb` 改为返回 `DbResult<T>`（`electron/mcp/handlers/shared.ts` 新增 `DB_BUSY`、`DB_UNAVAILABLE`、`SCHEMA_NEWER_THAN_SUPPORTED` 与 `dbOrThrow`），读工具以 `new DatabaseSync(path,{readOnly:true})` 打开并移除 `PRAGMA journal_mode = WAL`；版本读取一次，`schema_meta.version > 23` 返回 `SCHEMA_NEWER_THAN_SUPPORTED`；文件缺失返回 `DB_UNAVAILABLE`；只读打开失败仅在非锁定时回退可写打开且不改 journal 模式；`SQLITE_BUSY` 按 errcode/消息返回 `DB_BUSY`。全部 handler 改为 `dbOrThrow` 传播错误；写门控工具 `curate_topic_cluster` 以 `{ write: true }` 打开并执行 `PRAGMA foreign_keys = ON`（修复 B-03 级联失效）。`describeCliStatus` 移除 `dataDir`；`electron/mcp/redaction.ts` 在出口脱敏 Windows/POSIX 绝对路径、UNC/file URL 与栈帧路径；MCP 设置解析失败输出可诊断告警；`logger.ts` 写盘失败回退 `console.error`。新增 `tests/r27/mcp-db-errors.test.ts`（8 用例：桌面运行中 WAL、关闭无 `-shm/-wal`、WAL 检查点、库缺失、版本 24 更高、`SQLITE_BUSY`、B-03 合并删除空议题级联无孤儿、CLI 诊断无本机路径）。
+- **T2.2 迁移启动成本、PRAGMA 与 N+1（D-02、D-03、B-04、B-05、B-06）**：`electron/backend/database.ts` 版本读取合为一次并随迁移本地推进；`topics.has_debate`/`has_swarm` 改为只更新不一致行（一致库 `total_changes()` 增量为 0）；`getDatabase` 增补 `synchronous=NORMAL`、`wal_autocheckpoint=1000`、`journal_size_limit=67108864`；新增 `idx_topic_rumor_state_timeline(updated_at DESC, topic_id ASC)`（幂等 `CREATE INDEX IF NOT EXISTS`，schema 版本不变）。`rumor-engine.ts` 批量取 `evidence_exclusions`、来源统计与证据 `sources`（分块 ≤300），不再逐行 N+1；`entity-profile.ts` 批量取 `topic_sources`。**B-06 评估结论**：`search_index_fts.doc_id` 为 `UNINDEXED` 且无索引，修复需改 FTS 表结构/新增映射表并重建既有索引，与冻结 schema v23 / 不改迁移结构冲突，按计划记 **`WARN_NOT_MET`**，转入 W6 复评。新增 `tests/r27/db-startup-and-queries.test.ts`（3 用例：PRAGMA 与索引、一致库零写入、10 万 topics 合成库启动迁移与零写入，耗时 2.6 s 内）。基准脚本 `artifacts/r27/w2-benchmark.mjs`（日志 `artifacts/r27/logs/w2/db-benchmark.log`）：10 万 topics 一致库旧全表 `UPDATE` 36.3 ms → 条件 `UPDATE` 14.6 ms / 15.2 ms，`changes` 增量 0（下降，非上升）。
+- **兼容扩展（schema 仍 v23）**：`stability_events.kind` 的 CHECK 原仅允许既有 13 类，C-01 的 `settings-corrupt` 与 L-01 的 `uncaught-exception` 会被约束拒绝；`electron/backend/migrations/r24-schema.ts` 扩展 CHECK 名单并新增幂等 `ensureStabilityEventKinds`（仅当旧表缺少新 kind 时重建该表并保留全部既有行），不升 schema 版本、不改 Backup v4/MCP 集合；v13–v23 迁移与 R24 备份往返测试零改动通过。
+- **T2.3 设置损坏处理（C-01）**：`electron/settings-service.ts` 解析失败时生成唯一 `.bak.<ts>` 备份、滚动仅保留最新 5 份、写 `stability_events(kind='settings-corrupt', severity='error')`，并经既有桌面通知提示一次（进程内去重；四语 `notify.settingsCorruptTitle/Body` 已补齐）。新增 `tests/r27/settings-corrupt.test.ts`（6 次损坏后仅 5 份备份、通知 1 次、事件 6 条）。
+- **T2.4 读者代理失败 fail-closed 与缓存顺序（E-01、C-02）**：`electron/reader-webview.ts` 仅在 `setProxy` 成功后才写 `lastAppliedProxy`，失败重试一次；仍失败则上报 `reader-web:state` error=`proxy-failed` 并拒绝打开（不创建视图、不加载 URL），`reload()` 重试代理成功后自动打开待加载页面。`electron/backend/net-client.ts` `applyBackendProxyConfig` 与 `electron/updater-service.ts` `applyUpdaterProxyConfig` 同样改为 `setProxy` 成功后才写缓存并重试一次（`closeAllConnections` 失败不撤销已生效代理）。新增 `tests/r27/reader-proxy-fail-closed.test.ts`（3 用例：阅读器 fail-closed 与 reload 恢复、后端代理缓存顺序、更新器代理不提前缓存）。
+- **T2.5 未捕获异常纳入断路器（L-01）**：`electron/logger.ts` 新增 `handleMainProcessUncaughtException`（日志 + 断路器），`electron/stability/crash-guard.ts` `noteMainProcessUncaughtFault` 写入 `stability_events(kind='uncaught-exception', severity='error')` 并按既有 5 分钟 ≥3 次规则设置 `runtime.safe=true`、写入 `crash-loop` 事件（仅进入安全模式时通知窗口）。新增 `tests/r27/main-fault-breaker.test.ts`（3 次未捕获异常进入安全模式、3 条 uncaught-exception + 1 条 crash-loop、主进程日志留存）。
+- **T2.6 后端并发、清理与错误处理（C-03、C-04、C-05、C-06、C-08、C-10、C-11）**：新增 `electron/sync-coordinator.ts`（full/local/recluster 进程内租约与 `runExclusiveSync`）：`backend:sync-all`、MCP `trigger_sync`（agent-actions）、后台定时/托盘同步共用 `full` 租约（并发返回明确 busy 结果，`BackendSyncAllResult` 仅扩展可选 `error?: string`）；本地同步 IPC 与 MCP `trigger_local_sync` 增加恢复/退出/安全模式/任一同步 in-flight 门禁并持 `local` 租约（`LocalSyncRunResult.skippedReason` 仅扩展可选 `in_flight`/`unavailable`）；`backend:recluster-recent` 接入 `ensureWritable()`、同步中拒绝与 `reclusterRecentTopicsWithEmbedding` 全流程（含 embedding await）`recluster` 租约；备份导入与快照恢复互斥补入 `isAnySyncLeaseInFlight()`。`schedule-runtime.ts` `runScheduleTick` 增 in-flight 锁；`schedule-engine.ts` 先 `INSERT OR IGNORE` 原子占位去重键再执行，生成失败删除占位允许重试。新增 `electron/shutdown.ts`、`electron/graceful-quit.ts`（before-quit 等待异步清理任务完成后继续 `app.quit()`），`mcp-ipc` 将 `stopServer` 登记清理任务；`capture-window.ts` 提供 `destroy()` 并入退出清理任务；新增 `electron/backend/export-window-registry.ts`，单篇与大报离屏 PDF 导出窗口登记并在退出清理时统一销毁取消；`main.ts` 仅 313 行（split 314 ≤ 既有 315 测试、≤350）。C-10/C-11：`batch-triage.ts` 停用失败如实返回 `ok:false` 与 error；`dossier-ai-runner.ts` 错误状态写回失败把脱敏诊断写入 `errorMessage`；后台/工作台/自动化离线缓存失败记录 `logger.warn`；`app.whenReady()` 及主窗/捕获窗加载、托盘设置写入失败均有日志/退出处理；`main.ts`/`background-sync.ts` 等不再吞未处理拒绝。新增 `tests/r27/concurrency-and-cleanup.test.ts`（5 用例）与 `tests/r27/exit-cleanup.test.ts`（3 用例：退出等待、导出窗口销毁、清理任务幂等）。`scripts/build-cli.mjs` 的 electron shim 增补 `Notification` 空壳以保持 `pnpm build` 生成 `out/cli/glassnews.mjs`。
+
+| W2 项目 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 类型检查 | `pnpm typecheck` | PASS，退出 0（`tsconfig.web.json` 收录新增的 `sync-coordinator.ts`、`shutdown.ts`、`graceful-quit.ts`） |
+| W2 定向单测 | `pnpm exec vitest run tests/r27 --maxWorkers=2`（全量日志见下） | PASS：W1 5 文件 29 用例 + W2 7 文件 24 用例 = **12 文件 / 53 用例**全部通过 |
+| 全量单测（受控并发） | `pnpm exec vitest run --maxWorkers=2`（日志 `artifacts/r27/logs/w2/full-test.log`） | PASS，退出 0：**241 文件通过 / 4 跳过（245）；1538 用例通过 / 22 跳过（1560）**；77.66 s；既有 MCP（r14/r15/r18–r23）与 R24 备份往返（18 用例）、迁移、恢复用例零改动通过 |
+| R24 备份往返/升级保真 | 全量日志 `tests/r24-backup-roundtrip.test.ts (18 tests)`、`r24-recovery.test.ts (6 tests)`、`r24-stability.test.ts (19 tests)` | PASS（schema 仍为 23，Backup v4 与排除表边界不变） |
+| 技能同步 | `pnpm verify:skill-sync` | PASS：`skill docs in sync (51 tools / 9 resources / 7 prompts)` |
+| 四语 | `pnpm verify:i18n` | PASS：469 活跃桌面文件 0 硬编码中文 |
+| 核心行数 | `node scripts/check-core-line-limits.mjs` | PASS：全部在限内；`electron/main.ts` 313/350（既有 ≤315 断言通过） |
+| 构建 | `pnpm build`（日志 `artifacts/r27/logs/w2/build.log`） | PASS，退出 0（`out/cli/glassnews.mjs` 生成，渲染入口约 1,237.58 kB） |
+| 数据库基准 | `node artifacts/r27/w2-benchmark.mjs`（日志 `artifacts/r27/logs/w2/db-benchmark.log`） | 10 万 topics 一致库：旧全表 UPDATE 36.3 ms → 条件 UPDATE 14.6 ms（首次）/15.2 ms（再次），两轮 `changes` 增量均为 0 |
+
+**W2 `WARN_NOT_MET` / `NOT_RUN` 清单**：
+
+- `WARN_NOT_MET`：**B-06 FTS `doc_id` 全表扫描**（已评估；修复需 FTS 表结构或映射表并重建既有全量索引，超出冻结 schema v23 / 不改迁移结构边界，转 W6 复评；B-04/B-05 的 N+1 已批量修复并补排序索引）。
+- `NOT_RUN`：真实窗口退出流程（graceful-quit 等待 MCP 关闭、捕获窗/离屏导出窗销毁）与 reader 代理失败实窗提示仅单测覆盖，按惯例留 W6 串行实窗/e2e 复跑；CI 触发、发布与 Android 构建不在 W2 范围。
+- 未改 `src/components/liquid-glass/`、`release/r16..r25/`、冻结聚类语料与 `docs/assets/social-preview.miora`；未执行 `git push`/`tag`/Release，未生成 `release/r27/`。
+
+**W2 结论**：M-01/B-03、D-02/D-03、B-04/B-05、C-01、E-01、C-02、L-01、C-03/C-04、C-05/C-06、C-08、C-10/C-11/C-12 已完成并有定向单测与全量回归；B-06 按计划评估后如实记 `WARN_NOT_MET` 转 W6；全量单测 1538/1538 通过、typecheck/build/四语/技能同步/行数全部 PASS。下一波（W3）以 W2 本地提交为基线。
 
 ## W0 补审结果概览
 
@@ -227,7 +259,7 @@
 | --- | --- | --- |
 | W0 补审与立账 | 四份文档、AGENTS/SPEC/CURRENT 索引、`artifacts/r27/w0-baseline.json`、5 轨台账 69 条、typecheck/links/redline/plans 顶层 2 份 | **已完成（本地提交；收口复核 MARKDOWN 171 份 633 链接 0 死链、红线 PASS、`plans/` 顶层 2 份）** |
 | W1 安全 P1 | S-01/S-02/U-01 单测；`probe:sources` 244/244；`probe:comments` 12/12；`verify:r7`/`verify:r10` 串行实窗；`main.ts ≤ 350` | **已完成（本地提交；5 文件/29 单测、全量 1514 通过、`probe:comments` 12/12、`verify:r10` 14/14 通过；`probe:sources` 240/244 与 239/244 未达 244（站点超时/外部 HTML，非守卫拦截）、`verify:r7` 3/4（慢网络同步时序，待复跑）、人工核对 NOT_RUN；U-01 无签名 `WARN_NOT_MET`）** |
-| W2 数据/MCP/设置/并发 | MCP 6 场景单测；10 万库启动耗时对比；设置损坏滚动与事件；代理 fail-closed；3 次未捕获→安全模式；并发互斥单测；R24 备份往返；`verify:skill-sync` 51/9/7 | 未开始 |
+| W2 数据/MCP/设置/并发 | MCP 6 场景单测；10 万库启动耗时对比；设置损坏滚动与事件；代理 fail-closed；3 次未捕获→安全模式；并发互斥单测；R24 备份往返；`verify:skill-sync` 51/9/7 | **已完成（本地提交；7 文件 24 新用例、全量 241 文件 / 1538 用例通过 / 22 跳过、typecheck/build/四语/技能同步/行数 PASS、R24 备份往返 18 用例 PASS；B-06 记 `WARN_NOT_MET` 转 W6，实窗退出与 reader 提示 `NOT_RUN` 留 W6）** |
 | W3 前端/移动/Android | 台账 D 条目修复；React Doctor ≤ 40（争取 ≤ 30）；`verify:i18n`；首屏 JS ≤ 819,200 B；E2E 13/13 + 移动 17/17；视觉矩阵 40/40；Android 7 权限 | 未开始 |
 | W4 测试/CI/依赖 | 默认 `pnpm test` 3 次全绿；`test:perf`；断言哈希契约；`audit:prod`；electron-builder 升级或回退证据；CI 配置 | 未开始 |
 | W5 P2 清零 | S-03/S-04 单测与实窗；B-02 允许列表；P3 入账 | 未开始 |

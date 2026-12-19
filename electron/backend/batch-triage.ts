@@ -185,8 +185,9 @@ export function resolveBatchOfflineUrls(
 }
 
 /** R21 一键停用死链源：连续失败 ≥ 3 次的适配器与 RSS 订阅停用（本地可恢复）。 */
-export function disableDeadSources(db: DatabaseSync): { ok: boolean; disabled: string[] } {
+export function disableDeadSources(db: DatabaseSync): { ok: boolean; disabled: string[]; error?: string } {
   const disabled: string[] = []
+  const failures: string[] = []
   try {
     const adapters = safeAll<{ adapter_id: string }>(
       db,
@@ -198,8 +199,8 @@ export function disableDeadSources(db: DatabaseSync): { ok: boolean; disabled: s
       db.prepare('UPDATE source_adapters_state SET enabled = 0 WHERE adapter_id = ?').run(id)
       disabled.push(id)
     }
-  } catch {
-    // ignore
+  } catch (error) {
+    failures.push(`adapters: ${error instanceof Error ? error.message : String(error)}`)
   }
   try {
     const feeds = safeAll<{ id: string; url: string }>(
@@ -213,8 +214,12 @@ export function disableDeadSources(db: DatabaseSync): { ok: boolean; disabled: s
       db.prepare('UPDATE feeds SET enabled = 0 WHERE id = ?').run(id)
       disabled.push(url || id)
     }
-  } catch {
-    // ignore
+  } catch (error) {
+    failures.push(`feeds: ${error instanceof Error ? error.message : String(error)}`)
   }
-  return { ok: true, disabled }
+  return {
+    ok: failures.length === 0,
+    disabled,
+    ...(failures.length > 0 ? { error: `部分死链源停用失败：${failures.join('；')}` } : {}),
+  }
 }

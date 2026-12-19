@@ -6,7 +6,7 @@ import { listReadingHistory } from '../../backend/reading-history'
 import { listSavedSearches } from '../../backend/saved-searches'
 import { mergeTopics, revertTopicCuration, splitTopicSource } from '../../backend/topic-curation'
 import { redactSensitiveText } from '../redaction'
-import { ToolFailure, clampInt, type HandlerHost } from './shared'
+import { ToolFailure, clampInt, dbOrThrow, type HandlerHost } from './shared'
 
 /** 统计单表行数，缺表时返回 0（用于 R23 诊断摘要）。 */
 function tableCount(db: DatabaseSync, table: string): number {
@@ -26,7 +26,7 @@ export function getEntityProfileRead(host: HandlerHost, args: Record<string, unk
   if (!entity) throw new ToolFailure('INVALID_ARGUMENT', 'entity 不能为空')
   const days: 7 | 30 = args.days === 7 ? 7 : 30
   const generatedAt = new Date(host.nowMs()).toISOString()
-  return host.withDb(
+  return dbOrThrow(host.withDb(
     (db) => buildEntityProfile({ entity, days }, db, generatedAt) as unknown as Record<string, unknown>,
     {
       entity,
@@ -43,7 +43,7 @@ export function getEntityProfileRead(host: HandlerHost, args: Record<string, unk
       githubRepos: [],
       dossierIds: [],
     },
-  )
+  ))
 }
 
 /** 最近阅读历史（仅本机，不进备份，只读）。 */
@@ -53,22 +53,22 @@ export function listReadingHistoryRead(host: HandlerHost, args: Record<string, u
     limit: clampInt(args.limit, 30, 1, 200),
     offset: clampInt(args.offset, 0, 0, 100000),
   }
-  const result = host.withDb(
+  const result = dbOrThrow(host.withDb(
     (db) => listReadingHistory(query, db),
     { ok: true, items: [], total: 0 },
-  )
+  ))
   return { total: result.total, items: result.items }
 }
 
 /** 已保存检索（Backup v4 data.r23，只读）。 */
 export function listSavedSearchesRead(host: HandlerHost, _args: Record<string, unknown>): Record<string, unknown> {
-  const searches = host.withDb((db) => listSavedSearches(db), [])
+  const searches = dbOrThrow(host.withDb((db) => listSavedSearches(db), []))
   return { total: searches.length, searches }
 }
 
 /** 脱敏诊断摘要（schema、完整性、表行数、FTS 健康与 R23 数据量）。 */
 export function getDiagnosticSummaryRead(host: HandlerHost, _args: Record<string, unknown>): Record<string, unknown> {
-  return host.withDb<Record<string, unknown>>(
+  return dbOrThrow(host.withDb<Record<string, unknown>>(
     (db) => {
       const report = runDbDiagnostics(db, { dbPath: host.getDbPath() }) as unknown as Record<string, unknown>
       return {
@@ -92,7 +92,7 @@ export function getDiagnosticSummaryRead(host: HandlerHost, _args: Record<string
       }
     },
     { schemaVersion: 0, integrity: 'unknown', r23: { readingHistory: 0, savedSearches: 0, topicCurationOverrides: 0, activeTopicCurationOverrides: 0, localImportedDocs: 0 } },
-  )
+  ))
 }
 
 /** 实体本体候选索引（双语句别名固定表，只读资源 glassnews://entities 使用）。 */
@@ -119,7 +119,7 @@ export function curateTopicCluster(host: HandlerHost, args: Record<string, unkno
   }
   const nowIso = new Date(host.nowMs()).toISOString()
   const fallback: Record<string, unknown> = { ok: false, error: 'db_unavailable' }
-  return host.withDb(
+  return dbOrThrow(host.withDb(
     (db): Record<string, unknown> => {
       if (action === 'merge') {
         return mergeTopics(
@@ -146,7 +146,8 @@ export function curateTopicCluster(host: HandlerHost, args: Record<string, unkno
       return revertTopicCuration(db, String(args.overrideId ?? ''), nowIso) as unknown as Record<string, unknown>
     },
     fallback,
-  )
+    { write: true },
+  ))
 }
 
 /** 构造「实体 30 天全景简报」提示词（prompts/get entity_30d_brief）。 */

@@ -25,6 +25,8 @@ import { sanitizeReclusterOptions, sanitizeSourceProbe } from './r9-inputs'
 import { reclusterRecentTopicsWithEmbedding } from '../backend/recluster'
 import { extractConnectivitySettings, sanitizeConnectivityRequest, testSourceConnectivity } from '../backend/source-connectivity'
 import { isSourceProxyMode } from '../../src/contracts/source-routing'
+import { isSyncLeaseInFlight, runExclusiveSync, isAnySyncLeaseInFlight } from '../sync-coordinator'
+import { hasRunningSync } from '../backend/sync-engine'
 
 export function registerBackendIpc(ctx: MainIpcContext): void {
   registerProgressIpc(ctx)
@@ -64,7 +66,22 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
     await writeStoredSettings({ ...root, sources })
     return { ok: true, sourceProxyModes: modes }
   })
-  ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => reclusterRecentTopicsWithEmbedding(sanitizeReclusterOptions(input)))
+  ipcMain.handle('backend:recluster-recent', (_event, input: unknown) => {
+    ensureWritable()
+    const options = sanitizeReclusterOptions(input)
+    if (
+      ctx.isQuitting || ctx.backgroundSyncInFlight || hasRunningSync() ||
+      isSyncLeaseInFlight('full') || isSyncLeaseInFlight('local')
+    ) {
+      const requested = options.windowHours ?? 72
+      const windowHours = Number.isFinite(requested) ? Math.max(1, Math.min(72, Math.floor(requested))) : 72
+      return {
+        ok: false, windowHours, scannedSources: 0, topicsBefore: 0, topicsAfter: 0,
+        mergedTopics: 0, protectedTopics: 0, durationMs: 0, error: '后台同步或本地同步进行中，请稍后重试。',
+      }
+    }
+    return reclusterRecentTopicsWithEmbedding(options)
+  })
   ipcMain.handle('backend:clusters', (_event,page) => listBackendClusters(page))
 
   ipcMain.handle('backend:feeds', () => listBackendFeeds())
@@ -150,20 +167,36 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('backend:sync-all', async (_event, options?: unknown) => {
     ensureWritable()
-    const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
-    const request = options && typeof options === 'object' ? (options as Parameters<typeof syncBackendAll>[0]) : {}
-    const start=Date.now()
-    const result = await syncBackendAll({ ...request, sourceRouting: sourceRoutingFromStored(), shouldCancel })
-    if (result.ok) runtime.lastSync=Date.now()
-    runtime.lastSyncMs=Date.now()-start
-    if (shouldCancel()) return result
-    try {
-      refreshPendingIndex()
-    } catch (error) {
-      ctx.logger?.warn('manual sync search index rebuild failed', error)
-    }
-    ctx.runPostSyncAlertCheck(readStoredSettings())
-    return result
+    const request: NonNullable<Parameters<typeof syncBackendAll>[0]> = options && typeof options === 'object'
+      ? (options as NonNullable<Parameters<typeof syncBackendAll>[0]>)
+      : {}
+    const busyNetworkMode =
+      request.networkMode === 'global' || request.networkMode === 'cn-direct'
+        ? request.networkMode
+        : (asRecord(asRecord(readStoredSettings()).sources).networkMode === 'global' ? 'global' : 'cn-direct')
+    return runExclusiveSync(
+      'full',
+      () => ({
+        ok: false, networkMode: busyNetworkMode, syncedAt: new Date().toISOString(),
+        adapterResults: [], feedResults: [], totalImported: 0, clusters: 0,
+        error: '已有全量同步正在进行中，请稍候重试。',
+      }),
+      async () => {
+        const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
+        const start=Date.now()
+        const result = await syncBackendAll({ ...request, sourceRouting: sourceRoutingFromStored(), shouldCancel })
+        if (result.ok) runtime.lastSync=Date.now()
+        runtime.lastSyncMs=Date.now()-start
+        if (shouldCancel()) return result
+        try {
+          refreshPendingIndex()
+        } catch (error) {
+          ctx.logger?.warn('manual sync search index rebuild failed', error)
+        }
+        ctx.runPostSyncAlertCheck(readStoredSettings())
+        return result
+      },
+    )
   })
 
   ipcMain.handle('backend:sync-adapter', async (_event, adapterId: unknown) => {

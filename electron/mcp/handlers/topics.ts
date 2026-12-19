@@ -56,7 +56,7 @@ import { listFeedSyncAccountsRead } from './sync'
 import { listWebWatchesRead, listSearchWatchesRead } from './watches'
 import { browseSourceDirectoryRead, getArticleCommentsRead, getTopicDiscussionsRead } from './discussions'
 import { getDiagnosticSummaryRead, getEntityProfileRead, listReadingHistoryRead, listSavedSearchesRead } from './r23-curation'
-import { TOPIC_CATEGORIES, ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, type HandlerHost, type Row, type ToolEnvelope } from './shared'
+import { TOPIC_CATEGORIES, ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, dbOrThrow, type HandlerHost, type Row, type ToolEnvelope } from './shared'
 
 /**
  * 议题、正文阅读、搜索、时间线、爆发热力榜、传闻/溯源/信噪比与本地阅读统计/周报只读工具。
@@ -64,10 +64,10 @@ import { TOPIC_CATEGORIES, ToolFailure, asFiniteNumber, asRecord, asString, asSt
 
 export function getReadingStatsRead(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const days = args.days === 30 ? 30 : 7
-    const stats = host.withDb(
+    const stats = dbOrThrow(host.withDb(
       (db) => computeLocalReadingStats(db, { days, now: new Date(host.nowMs()), dbInfo: db }),
       null,
-    )
+    ))
     if (!stats) {
       return { stats: null, note: '本机尚未初始化 GlassNews 本地数据库；请先运行桌面端完成一次同步。' }
     }
@@ -80,7 +80,7 @@ export function generateWeeklyReviewRead(host: HandlerHost, args: Record<string,
       throw new ToolFailure('INVALID_ARGUMENT', 'weekKey 格式应为 YYYY-Www（如 2026-W51）。')
     }
     const maxTopics = clampInt(args.maxTopics, 10, 3, 20)
-    const review = host.withDb(
+    const review = dbOrThrow(host.withDb(
       (db) => generateWeeklyReview(db, {
         ...(weekKeyRaw ? { weekKey: weekKeyRaw } : {}),
         now: new Date(host.nowMs()),
@@ -88,7 +88,7 @@ export function generateWeeklyReviewRead(host: HandlerHost, args: Record<string,
         maxTopics,
       }),
       null,
-    )
+    ))
     if (!review) {
       return { review: null, note: '本机尚未初始化 GlassNews 本地数据库；请先运行桌面端完成一次同步。' }
     }
@@ -130,13 +130,13 @@ export function askLocalLibraryRead(host: HandlerHost, args: Record<string, unkn
       hasUnknownTime: false,
       generatedAt: nowIso,
     }
-    return host.withDb((db) => askLocalLibrary(db, input, nowIso), fallback) as unknown as Record<string, unknown>
+    return dbOrThrow(host.withDb((db) => askLocalLibrary(db, input, nowIso), fallback)) as unknown as Record<string, unknown>
   }
 
 export function getTopicCoverageRead(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const topicId = asString(args.topicId).trim()
     if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'topicId 必填。')
-    const coverage = host.withDb((db) => getTopicCoverage(db, topicId), null)
+    const coverage = dbOrThrow(host.withDb((db) => getTopicCoverage(db, topicId), null))
     if (!coverage) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
     return coverage as unknown as Record<string, unknown>
   }
@@ -197,7 +197,7 @@ export function getTrendingTopics(host: HandlerHost, args: Record<string, unknow
     if (sinceIso) { where.push('updated_at >= ?'); params.push(sinceIso) }
     const sql = `SELECT id, headline, neutral_summary, category, heat_index, temperature_gap_score, temperature_gap_label, updated_at FROM topics${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY heat_index DESC, updated_at DESC LIMIT ?`
     params.push(limit)
-    const rows = host.withDb((db) => host.rows(db, sql, params), [])
+    const rows = dbOrThrow(host.withDb((db) => host.rows(db, sql, params), []))
     return {
       topics: rows.map((row) => ({
         id: asString(row.id),
@@ -216,7 +216,7 @@ export function getTrendingTopics(host: HandlerHost, args: Record<string, unknow
 export function getTopicDetail(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const topicId = asString(args.topicId).trim()
     if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'topicId 必填。')
-    const detail = host.withDb((db) => {
+    const detail = dbOrThrow(host.withDb((db) => {
       const topic = host.row(db, 'SELECT * FROM topics WHERE id = ?', [topicId])
       if (!topic) return null
       const sourceRows = host.rows(db,
@@ -248,7 +248,7 @@ export function getTopicDetail(host: HandlerHost, args: Record<string, unknown>)
           region: asString(source.region),
         })),
       }
-    }, null)
+    }, null))
     if (!detail) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
     return detail as unknown as Record<string, unknown>
   }
@@ -260,7 +260,7 @@ export function searchNews(host: HandlerHost, args: Record<string, unknown>): Re
     const like = `%${query.replace(/[%_]/g, '')}%`
     const results: Array<Record<string, unknown>> = []
     const seen = new Set<string>()
-    host.withDb((db) => {
+    dbOrThrow(host.withDb((db) => {
       for (const doc of host.rows(db,
         "SELECT doc_id, kind, entity_id, title, body, url, platform, source_label, published_at FROM search_index_docs WHERE title LIKE ? OR body LIKE ? ORDER BY published_at DESC LIMIT ?",
         [like, like, limit * 2])) {
@@ -297,7 +297,7 @@ export function searchNews(host: HandlerHost, args: Record<string, unknown>): Re
         })
       }
       return null
-    }, null)
+    }, null))
     return { query, results: results.slice(0, limit), total: results.length }
   }
 
@@ -306,9 +306,9 @@ export function readArticle(host: HandlerHost, args: Record<string, unknown>): R
     if (!url) throw new ToolFailure('INVALID_ARGUMENT', 'url 必填。')
     const maxChars = clampInt(args.maxChars, 6000, 200, 20_000)
     const urlHash = createHash('sha256').update(url).digest('hex').slice(0, 20)
-    const doc = host.withDb((db) => {
+    const doc = dbOrThrow(host.withDb((db) => {
       return host.row(db, 'SELECT * FROM article_cache WHERE url = ? OR url_hash = ? LIMIT 1', [url, urlHash])
-    }, undefined)
+    }, undefined))
     if (!doc) {
       throw new ToolFailure('ARTICLE_NOT_CACHED', '该文章尚未在本地缓存干净正文；请在桌面端打开一次文章后再读取，或改用 topics/topic 工具查看公开摘要。')
     }
@@ -358,9 +358,9 @@ export async function translateText(host: HandlerHost, args: Record<string, unkn
 export function getGithubTrending(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const limit = clampInt(args.limit, 10, 1, 50)
     const language = asString(args.language).trim().toLowerCase()
-    const caches = host.withDb((db) => host.rows(db,
+    const caches = dbOrThrow(host.withDb((db) => host.rows(db,
       "SELECT key, payload, fetched_at, source FROM github_list_cache WHERE key LIKE 'trending%' ORDER BY fetched_at DESC LIMIT 6",
-    ), [])
+    ), []))
     const items: Array<Record<string, unknown>> = []
     let cachedAt: string | undefined
     for (const cache of caches) {
@@ -402,10 +402,10 @@ export function getGithubTrending(host: HandlerHost, args: Record<string, unknow
 
 export function getDailyBriefing(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const date = asString(args.date).trim()
-    const briefing = host.withDb((db) => {
+    const briefing = dbOrThrow(host.withDb((db) => {
       if (date) return host.row(db, 'SELECT * FROM daily_briefings WHERE date_key = ? LIMIT 1', [date])
       return host.row(db, 'SELECT * FROM daily_briefings ORDER BY date_key DESC LIMIT 1')
-    }, undefined)
+    }, undefined))
     if (!briefing) return { briefing: null, note: date ? `未找到 ${date} 的本地晨报。` : '本地尚未生成晨报，可在桌面端「关注与收藏」生成今日晨报。' }
     let payload: unknown = null
     try {
@@ -425,14 +425,14 @@ export function getDailyBriefing(host: HandlerHost, args: Record<string, unknown
 export function listHighlights(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const limit = clampInt(args.limit, 20, 1, 100)
     const url = asString(args.url).trim()
-    const rows = host.withDb((db) => {
+    const rows = dbOrThrow(host.withDb((db) => {
       if (url) {
         return host.rows(db,
           'SELECT * FROM article_highlights WHERE article_url = ? OR normalized_url = ? ORDER BY created_at DESC LIMIT ?',
           [url, url, limit])
       }
       return host.rows(db, 'SELECT * FROM article_highlights ORDER BY created_at DESC LIMIT ?', [limit])
-    }, [])
+    }, []))
     return {
       highlights: rows.map((row) => ({
         id: asString(row.id),
@@ -451,10 +451,10 @@ export function listHighlights(host: HandlerHost, args: Record<string, unknown>)
 
 export function listWatchlist(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const limit = clampInt(args.limit, 20, 1, 100)
-    const payload = host.withDb((db) => {
+    const payload = dbOrThrow(host.withDb((db) => {
       const row = host.row(db, 'SELECT payload FROM workspace_state LIMIT 1')
       return row ? asRecord(JSON.parse(asString(row.payload, '{}')) as unknown) : {}
-    }, {})
+    }, {}))
     const trackingRaw = Array.isArray(payload.topicTracking) ? payload.topicTracking : []
     const trackedTopics = trackingRaw
       .map((entry) => asRecord(entry))
@@ -484,11 +484,11 @@ export function listWatchlist(host: HandlerHost, args: Record<string, unknown>):
   }
 
 export function getSourceHealth(host: HandlerHost): Record<string, unknown> {
-    const { adapters, feeds } = host.withDb((db) => {
+    const { adapters, feeds } = dbOrThrow(host.withDb((db) => {
       const adapterRows = host.rows(db, 'SELECT * FROM source_adapters_state ORDER BY adapter_id')
       const feedRows = host.rows(db, 'SELECT * FROM feeds ORDER BY url')
       return { adapters: adapterRows, feeds: feedRows }
-    }, { adapters: [], feeds: [] })
+    }, { adapters: [], feeds: [] }))
     const mapHealth = (row: Row) => ({
       enabled: row.enabled === undefined ? undefined : Boolean(row.enabled),
       lastSyncedAt: asString(row.last_synced_at) || undefined,
@@ -519,9 +519,9 @@ export function getSourceHealth(host: HandlerHost): Record<string, unknown> {
   }
 
 export function listFeeds(host: HandlerHost): Record<string, unknown> {
-    const rows = host.withDb((db) => host.rows(db,
+    const rows = dbOrThrow(host.withDb((db) => host.rows(db,
       'SELECT id, url, title, enabled, last_synced_at, last_success_at, last_error, error_kind, consecutive_failures, cooldown_until FROM feeds ORDER BY url',
-    ), [])
+    ), []))
     return {
       feeds: rows.map((row) => ({
         id: asString(row.id),
@@ -543,7 +543,7 @@ export function getTopicTimeline(host: HandlerHost, args: Record<string, unknown
     const topicId = asString(args.topicId).trim()
     if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'topicId 必填。')
     const limit = clampInt(args.limit, 12, 1, 50)
-    const result = host.withDb((db) => {
+    const result = dbOrThrow(host.withDb((db) => {
       try {
         const timeline = getTopicSpreadTimeline(topicId, db, {
           includeRankSeries: true,
@@ -560,7 +560,7 @@ export function getTopicTimeline(host: HandlerHost, args: Record<string, unknown
       } catch {
         return buildBasicTopicTimeline(host, db, topicId)
       }
-    }, null)
+    }, null))
     if (!result) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
     return result
   }
@@ -642,7 +642,7 @@ export function getBurstRadar(host: HandlerHost, args: Record<string, unknown>):
     const windowHours = clampInt(args.windowHours, 24, 1, 72)
     const category = typeof args.category === 'string' && TOPIC_CATEGORIES.has(args.category) ? args.category : undefined
     const limit = clampInt(args.limit, 10, 1, 20)
-    const snapshot = host.withDb((db) => {
+    const snapshot = dbOrThrow(host.withDb((db) => {
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'topic_observations'").get()) {
         return getObservedRadar(db, host.getSettings(), { windowHours, category: category as TopicCategory | undefined }, host.nowMs())
       }
@@ -655,7 +655,7 @@ export function getBurstRadar(host: HandlerHost, args: Record<string, unknown>):
       } catch {
         return buildFallbackBurstRadar(host, db, windowHours, category, limit)
       }
-    }, null) as BurstRadarSnapshot | null
+    }, null)) as BurstRadarSnapshot | null
     if (!snapshot) throw new ToolFailure('INTERNAL_ERROR', '读取爆发热力榜失败。')
     return {
       ...snapshot,
@@ -730,7 +730,7 @@ export function listRumors(host: HandlerHost, args: Record<string, unknown>): Re
     const hours = clampInt(args.hours, 168, 1, 720)
     const limit = clampInt(args.limit, 30, 1, 100)
     const search = typeof args.search === 'string' && args.search.trim() ? args.search.trim().slice(0, 120) : undefined
-    return host.withDb((db) => {
+    return dbOrThrow(host.withDb((db) => {
       const hasTable = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'topic_rumor_state'").get())
       if (!hasTable) {
         return {
@@ -750,13 +750,13 @@ export function listRumors(host: HandlerHost, args: Record<string, unknown>): Re
       countsByStatus: { unverified: 0, confirmed: 0, debunked: 0, disputed: 0, market_signal: 0 },
       countsByDomain: { 'tech-ai': 0, 'finance-biz': 0, society: 0, 'ent-gossip': 0, sports: 0, general: 0 },
       items: [],
-    })
+    }))
   }
 
 export function getTopicProvenance(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const topicId = asString(args.topicId).trim()
     if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'topicId 不能为空。')
-    const packet = host.withDb((db) => buildTopicProvenancePacket(db, topicId), null)
+    const packet = dbOrThrow(host.withDb((db) => buildTopicProvenancePacket(db, topicId), null))
     if (!packet) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
     return packet as unknown as Record<string, unknown>
   }
@@ -764,7 +764,7 @@ export function getTopicProvenance(host: HandlerHost, args: Record<string, unkno
 export function getSourceQuality(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const days = clampInt(args.days, 30, 1, 90)
     const settings = host.getSettings()
-    return host.withDb(
+    return dbOrThrow(host.withDb(
       (db) => buildSourceQualityReport(db, settings, { days }, new Date(host.nowMs())) as unknown as Record<string, unknown>,
       {
         generatedAt: new Date(host.nowMs()).toISOString(),
@@ -772,7 +772,7 @@ export function getSourceQuality(host: HandlerHost, args: Record<string, unknown
         sources: [],
         suggestedPrimaryDomains: [],
       },
-    )
+    ))
   }
 
 

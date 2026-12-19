@@ -94,7 +94,6 @@ export async function applyUpdaterProxyConfig(
       ? customProxyUrl.trim()
       : ''
   if (!updaterOverride && lastAppliedUpdaterProxy === normalized) return
-  if (!updaterOverride) lastAppliedUpdaterProxy = normalized
 
   let target: AutoUpdaterLike
   try {
@@ -106,21 +105,31 @@ export async function applyUpdaterProxyConfig(
   const netSession = target.netSession
   if (!netSession || typeof netSession.setProxy !== 'function') return
 
-  try {
-    if (normalized) {
-      await netSession.setProxy({
-        mode: 'fixed_servers',
-        proxyRules: normalized,
-        proxyBypassRules: '<local>',
-      })
-    } else {
-      await netSession.setProxy({ mode: 'system' })
+  let applied = false
+  for (let attempt = 0; attempt < 2 && !applied; attempt += 1) {
+    try {
+      if (normalized) {
+        await netSession.setProxy({
+          mode: 'fixed_servers',
+          proxyRules: normalized,
+          proxyBypassRules: '<local>',
+        })
+      } else {
+        await netSession.setProxy({ mode: 'system' })
+      }
+      // 仅在 setProxy 成功后才写入缓存，失败不提前占用同值早退。
+      if (!updaterOverride) lastAppliedUpdaterProxy = normalized
+      applied = true
+      if (typeof netSession.closeAllConnections === 'function') {
+        try {
+          await netSession.closeAllConnections()
+        } catch {
+          // 连接清理失败不影响已生效的代理
+        }
+      }
+    } catch {
+      // Fallback to system network policy silently after retry
     }
-    if (typeof netSession.closeAllConnections === 'function') {
-      await netSession.closeAllConnections()
-    }
-  } catch {
-    // Fallback to system network policy silently
   }
 }
 

@@ -1,4 +1,5 @@
 import type { ArticleBlock } from '../../src/contracts/backend'
+import { registerExportWindow } from './export-window-registry'
 import {
   buildSingleArticleHtml,
   buildSingleArticleMarkdown,
@@ -54,6 +55,7 @@ export async function exportSingleArticlePdf(
   }
   const html = buildSingleArticleHtml(safeInput)
   let win: SingleArticlePdfWindowLike | null = null
+  let unregisterExportWindow: (() => void) | null = null
   try {
     if (deps.createWindow) {
       win = await deps.createWindow()
@@ -75,6 +77,7 @@ export async function exportSingleArticlePdf(
         },
       }) as unknown as SingleArticlePdfWindowLike
     }
+    unregisterExportWindow = registerExportWindow(win)
     await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
     const pdf = await win.webContents.printToPDF({
       printBackground: true,
@@ -96,6 +99,7 @@ export async function exportSingleArticlePdf(
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
   } finally {
+    unregisterExportWindow?.()
     try {
       win?.destroy()
     } catch {

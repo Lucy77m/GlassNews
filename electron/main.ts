@@ -28,6 +28,9 @@ import { mainT } from './i18n-main'
 import { attachMainAppActivation, attachMainWindowEvents, configureMacDockIcon, createMainBrowserWindow } from './main-window-lifecycle'
 import { initializeDeepLinkRuntime } from './deep-link-service'
 import { configureDesktopNotice, disposeDesktopNotices, showDesktopNotice } from './desktop-notice'
+import { installGracefulQuit } from './graceful-quit'
+import { registerShutdownTask } from './shutdown'
+import { destroyActiveExportWindows } from './backend/export-window-registry'
 if (process.platform === 'win32') {
   app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
 }
@@ -49,6 +52,7 @@ const readerWebController = createReaderWebController(() => mainWindow)
 const isDev = !app.isPackaged
 const sessionPolicy = createDesktopSessionPolicyBridge({ getMainWindow: () => mainWindow, getLogger: () => logger })
 const capture = createCaptureWindowController(isDev, resolveAppIconPath, sessionPolicy)
+registerShutdownTask(() => { capture.destroy(); destroyActiveExportWindows() })
 const backgroundSync = createBackgroundSync({
   get mainWindow() { return mainWindow },
   get logger() { return logger },
@@ -105,9 +109,9 @@ function createMainWindow(storedSettings?: unknown) {
   windowStateTracker = attachWindowStateTracker(mainWindow, initialWindowState)
 
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
-    void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
+    void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL).catch((error) => logger?.warn('renderer load failed', error))
   } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html')).catch((error) => logger?.warn('renderer load failed', error))
   }
 
   attachMainWindowEvents(mainWindow, () => readerWebController.resumeAfterShow())
@@ -138,7 +142,7 @@ function createMainWindow(storedSettings?: unknown) {
             trayHintShown: true,
           },
         }
-        void writeStoredSettings(updated).catch(() => {})
+        void writeStoredSettings(updated).catch((error) => logger?.warn('tray hint settings save failed', error))
       }
     },
   )
@@ -164,10 +168,7 @@ if (gotSingleInstanceLock) {
     focusMainWindow: showAndFocusMainWindow,
   }))
 
-  app.on('before-quit', () => {
-    isQuitting = true
-    windowStateTracker?.flushSync()
-  })
+  installGracefulQuit(() => { isQuitting = true; windowStateTracker?.flushSync() })
 
   app.whenReady().then(async () => {
     logger = initMainLogger()
@@ -288,7 +289,7 @@ if (gotSingleInstanceLock) {
     })
 
     attachMainAppActivation(() => createMainWindow(readStoredSettings()), showAndFocusMainWindow)
-  })
+  }).catch((error) => { logger?.error('GlassNews startup failed', error); app.quit() })
 
   app.on('will-quit', () => {
     isQuitting = true

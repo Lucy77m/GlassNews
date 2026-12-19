@@ -63,6 +63,9 @@ import {
   writeStoredSettings,
 } from '../../settings-service'
 import { readStoredWorkspace, writeStoredWorkspace } from '../../workspace-service'
+import { runtime } from '../../stability/runtime'
+import { isAnySyncLeaseInFlight, tryAcquireSyncLease } from '../../sync-coordinator'
+import { hasRunningSync } from '../../backend/sync-engine'
 import type { MainIpcContext } from '../types'
 
 function bounded(value: unknown, maxLen = 240): string {
@@ -217,6 +220,12 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
     const settings = readSyncSettingsWithFlags()
     const db = getDatabase()
     if (!settings.enabled) return { ok: false, mode: settings.mode, skippedReason: 'disabled' as const }
+    if (
+      ctx.isQuitting || ctx.backupRestoreInFlight || runtime.safe ||
+      isAnySyncLeaseInFlight() || hasRunningSync()
+    ) {
+      return { ok: false, mode: settings.mode, skippedReason: 'unavailable' as const, error: '正在恢复、退出或同步进行中，请稍后重试' }
+    }
     const passphrase = settings.passphraseProtected ? readSyncPassphrase() : null
     if (settings.passphraseProtected && !passphrase) {
       return { ok: false, mode: settings.mode, skippedReason: 'no_passphrase' as const, error: '未配置同步口令' }
@@ -249,33 +258,41 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
         // 工作区持久化失败不阻断 SQLite 同步主流程
       }
     }
-    if (settings.mode === 'webdav') {
-      const webdav = settings.webdav
-      const secret = readWebdavSyncSecret()
-      if (!webdav?.url || !secret) return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV 配置或凭据不完整' }
-      return syncLocalWebdav(db, {
-        webdav: {
-          url: webdav.url,
-          username: webdav.username,
-          password: secret,
-          remotePath: webdav.remotePath,
-          allowLanSelfHosted: webdav.allowLanSelfHosted,
-        },
+    const release = tryAcquireSyncLease('local')
+    if (!release) {
+      return { ok: false, mode: settings.mode, skippedReason: 'in_flight' as const, error: '本地同步正在进行中，请稍候重试' }
+    }
+    try {
+      if (settings.mode === 'webdav') {
+        const webdav = settings.webdav
+        const secret = readWebdavSyncSecret()
+        if (!webdav?.url || !secret) return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV 配置或凭据不完整' }
+        return await syncLocalWebdav(db, {
+          webdav: {
+            url: webdav.url,
+            username: webdav.username,
+            password: secret,
+            remotePath: webdav.remotePath,
+            allowLanSelfHosted: webdav.allowLanSelfHosted,
+          },
+          deviceId,
+          passphrase,
+          now: new Date(),
+          readWorkspace: readWorkspaceSlice,
+          writeWorkspace: writeWorkspaceSlice,
+        })
+      }
+      return await syncLocalFolderSync(db, {
+        folderPath: settings.folderPath,
         deviceId,
         passphrase,
         now: new Date(),
         readWorkspace: readWorkspaceSlice,
         writeWorkspace: writeWorkspaceSlice,
       })
+    } finally {
+      release()
     }
-    return syncLocalFolderSync(db, {
-      folderPath: settings.folderPath,
-      deviceId,
-      passphrase,
-      now: new Date(),
-      readWorkspace: readWorkspaceSlice,
-      writeWorkspace: writeWorkspaceSlice,
-    })
   })
 
   ipcMain.handle('r21:local-sync-list-runs', (_event, limit: unknown) =>

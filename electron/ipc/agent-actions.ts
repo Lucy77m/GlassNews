@@ -15,11 +15,20 @@ import { buildBroadsheetHtml, saveBroadsheetHtmlToVault } from '../backend/broad
 import { isExportDeepLinkEnabled } from '../deep-link-format'
 import { syncLocalFolderSync, syncLocalWebdav } from '../backend/local-sync-engine'
 import { type DesktopToolAction } from '../mcp/core-service'
+import type { ToolEnvelope } from '../mcp/core-service'
 import { createAgentWebhookPushController } from '../mcp/webhook-push'
 import { asRecord, fail } from './agent-settings'
 import { resolveModelProvider, toggleBookmark, updateKeywordFilters, manageRssFeed, saveSearchWatchFeed } from './agent-workspace'
+import { runtime } from '../stability/runtime'
+import { isAnySyncLeaseInFlight, runExclusiveSync, tryAcquireSyncLease } from '../sync-coordinator'
+import { hasRunningSync } from '../backend/sync-engine'
 
-export function createDesktopActions(): Partial<Record<string, DesktopToolAction>> {
+export interface DesktopActionGate {
+  isRestoreInFlight?: () => boolean
+  isQuitting?: () => boolean
+}
+
+export function createDesktopActions(gate: DesktopActionGate = {}): Partial<Record<string, DesktopToolAction>> {
   const webhookPush = createAgentWebhookPushController({
     getSettings: () => asRecord(readStoredSettings()),
     readSecret: readWebhookSecret,
@@ -32,9 +41,15 @@ export function createDesktopActions(): Partial<Record<string, DesktopToolAction
       const raw = asRecord(readStoredSettings())
       const sources = asRecord(raw.sources)
       const networkMode = args.networkMode === 'global' || args.networkMode === 'cn-direct' ? args.networkMode : sources.networkMode
-      const result = await syncBackendAll(buildSyncAllOptionsFromSettings({ sources: { ...sources, networkMode } }))
-      try { refreshPendingIndex() } catch { /* ignore index refresh */ }
-      return { ok: true, data: { ...result } }
+      return runExclusiveSync<ToolEnvelope>(
+        'full',
+        () => fail('DESKTOP_ACTION_FAILED', '已有全量同步正在进行中，请稍候重试。'),
+        async () => {
+          const result = await syncBackendAll(buildSyncAllOptionsFromSettings({ sources: { ...sources, networkMode } }))
+          try { refreshPendingIndex() } catch { /* ignore index refresh */ }
+          return { ok: true, data: { ...result } }
+        },
+      )
     },
     async set_read_state(args) {
       const keys = Array.isArray(args.keys) ? args.keys.filter((item): item is string => typeof item === 'string' && Boolean(item.trim())) : []
@@ -224,48 +239,60 @@ export function createDesktopActions(): Partial<Record<string, DesktopToolAction
       }
     },
     async trigger_local_sync() {
+      if (gate.isRestoreInFlight?.() || gate.isQuitting?.() || runtime.safe) {
+        return fail('DESKTOP_ACTION_FAILED', '正在恢复工作台、退出或处于安全模式，暂不能执行本地同步。')
+      }
       const root = asRecord(readStoredSettings())
       const settings = sanitizeLocalSyncSettings(root.sync)
       if (!settings.enabled) {
         return fail('INVALID_ARGUMENT', '本地跨设备同步尚未启用：请先在桌面端「设置 → 诊断与维护」开启并保存配置。')
       }
-      const db = getDatabase()
-      const passphrase = settings.passphraseProtected ? readSyncPassphrase() : null
-      if (settings.passphraseProtected && !passphrase) {
-        return fail('INVALID_ARGUMENT', '未配置同步口令：请先在桌面端保存端到端口令。')
+      if (isAnySyncLeaseInFlight() || hasRunningSync()) {
+        return fail('DESKTOP_ACTION_FAILED', '已有同步任务正在进行中，请稍候重试。')
       }
-      const deviceId = settings.deviceName || 'local-device'
-      let result
-      if (settings.mode === 'webdav') {
-        const webdav = settings.webdav
-        const secret = readWebdavSyncSecret()
-        if (!webdav?.url || !secret) {
-          return fail('INVALID_ARGUMENT', 'WebDAV 配置或凭据不完整：请先在桌面端完成配置。')
+      const release = tryAcquireSyncLease('local')
+      if (!release) return fail('DESKTOP_ACTION_FAILED', '本地同步正在进行中，请稍候重试。')
+      try {
+        const db = getDatabase()
+        const passphrase = settings.passphraseProtected ? readSyncPassphrase() : null
+        if (settings.passphraseProtected && !passphrase) {
+          return fail('INVALID_ARGUMENT', '未配置同步口令：请先在桌面端保存端到端口令。')
         }
-        result = await syncLocalWebdav(db, {
-          webdav: {
-            url: webdav.url,
-            username: webdav.username,
-            password: secret,
-            remotePath: webdav.remotePath,
-            allowLanSelfHosted: webdav.allowLanSelfHosted,
-          },
-          deviceId,
-          passphrase,
-          now: new Date(),
-        })
-      } else {
-        result = syncLocalFolderSync(db, {
-          folderPath: settings.folderPath,
-          deviceId,
-          passphrase,
-          now: new Date(),
-        })
+        const deviceId = settings.deviceName || 'local-device'
+        let result
+        if (settings.mode === 'webdav') {
+          const webdav = settings.webdav
+          const secret = readWebdavSyncSecret()
+          if (!webdav?.url || !secret) {
+            return fail('INVALID_ARGUMENT', 'WebDAV 配置或凭据不完整：请先在桌面端完成配置。')
+          }
+          result = await syncLocalWebdav(db, {
+            webdav: {
+              url: webdav.url,
+              username: webdav.username,
+              password: secret,
+              remotePath: webdav.remotePath,
+              allowLanSelfHosted: webdav.allowLanSelfHosted,
+            },
+            deviceId,
+            passphrase,
+            now: new Date(),
+          })
+        } else {
+          result = await syncLocalFolderSync(db, {
+            folderPath: settings.folderPath,
+            deviceId,
+            passphrase,
+            now: new Date(),
+          })
+        }
+        if (!result.ok) {
+          return fail('DESKTOP_ACTION_FAILED', result.error || result.skippedReason || '本地同步失败')
+        }
+        return { ok: true, data: result }
+      } finally {
+        release()
       }
-      if (!result.ok) {
-        return fail('DESKTOP_ACTION_FAILED', result.error || result.skippedReason || '本地同步失败')
-      }
-      return { ok: true, data: result }
     },
   }
 }

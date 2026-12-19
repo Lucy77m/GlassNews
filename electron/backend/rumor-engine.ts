@@ -162,19 +162,19 @@ export function setTopicRumorOverride(db: DatabaseSync, input: RumorOverrideInpu
   return true
 }
 
-function loadEvidenceQuote(
-  db: DatabaseSync,
-  topicId: string,
+function chunked<T>(items: T[], size = 300): T[][] {
+  const chunks: T[][] = []
+  for (let index = 0; index < items.length; index += size) chunks.push(items.slice(index, index + size))
+  return chunks
+}
+
+function buildEvidenceQuote(
+  row: Record<string, unknown> | undefined,
   sourceId: string | null | undefined,
   snippet: string | null | undefined,
   excludedSet: Set<string>,
 ): RumorEvidenceQuote | undefined {
-  if (!sourceId || excludedSet.has(sourceId)) return undefined
-  const row = db.prepare(`
-    SELECT id, url, platform, source_label, title, captured_at, published_at, time_basis
-    FROM sources WHERE id = ?
-  `).get(sourceId) as Record<string, unknown> | undefined
-  if (!row) return undefined
+  if (!sourceId || excludedSet.has(sourceId) || !row) return undefined
   const timeBasis = String(row.time_basis ?? 'unknown') as TimeBasis
   const trusted = timeBasis === 'source-published' || timeBasis === 'source-updated'
   return {
@@ -227,24 +227,92 @@ export function listRumorTopics(db: DatabaseSync, query: RumorListQuery = {}, no
   }
 
   const allItems: TopicRumorItem[] = []
-  const exclStmt = db.prepare('SELECT source_id FROM evidence_exclusions WHERE topic_id = ?')
-  const statsStmt = db.prepare(`
-    SELECT ts.source_id, s.url, COALESCE(s.source_label, s.platform) AS label,
-           COALESCE(p.reprint_group_key, ts.source_id) AS grp,
-           COALESCE(p.is_reprint, 0) AS is_reprint
-    FROM topic_sources ts
-    JOIN sources s ON s.id = ts.source_id
-    LEFT JOIN source_provenance p ON p.source_id = ts.source_id
-    WHERE ts.topic_id = ?
-  `)
+  const topicIds = rows.map((row) => String(row.topic_id)).filter(Boolean)
+
+  // 批量取排除项、来源统计与证据来源，避免逐行 N+1 同步查询。
+  const exclusionsByTopic = new Map<string, Set<string>>()
+  for (const chunk of chunked(topicIds)) {
+    if (chunk.length === 0) continue
+    try {
+      const placeholders = chunk.map(() => '?').join(',')
+      const exclRows = db.prepare(
+        `SELECT topic_id, source_id FROM evidence_exclusions WHERE topic_id IN (${placeholders})`,
+      ).all(...chunk) as Array<Record<string, unknown>>
+      for (const entry of exclRows) {
+        const topicId = String(entry.topic_id)
+        const set = exclusionsByTopic.get(topicId) ?? new Set<string>()
+        set.add(String(entry.source_id))
+        exclusionsByTopic.set(topicId, set)
+      }
+    } catch {
+      // 旧版 schema 缺 evidence_exclusions 表时按无排除处理
+    }
+  }
+
+  const statsByTopic = new Map<string, Array<Record<string, unknown>>>()
+  for (const chunk of chunked(topicIds)) {
+    if (chunk.length === 0) continue
+    try {
+      const placeholders = chunk.map(() => '?').join(',')
+      const srcRows = db.prepare(`
+        SELECT ts.topic_id, ts.source_id, s.url, COALESCE(s.source_label, s.platform) AS label,
+               COALESCE(p.reprint_group_key, ts.source_id) AS grp,
+               COALESCE(p.is_reprint, 0) AS is_reprint
+        FROM topic_sources ts
+        JOIN sources s ON s.id = ts.source_id
+        LEFT JOIN source_provenance p ON p.source_id = ts.source_id
+        WHERE ts.topic_id IN (${placeholders})
+      `).all(...chunk) as Array<Record<string, unknown>>
+      for (const entry of srcRows) {
+        const topicId = String(entry.topic_id)
+        const list = statsByTopic.get(topicId) ?? []
+        list.push(entry)
+        statsByTopic.set(topicId, list)
+      }
+    } catch {
+      // 旧版 schema 缺 provenance 表时统计按空处理
+    }
+  }
+
+  const evidenceSourceIds = new Set<string>()
+  for (const row of rows) {
+    if (row.before_source_id) evidenceSourceIds.add(String(row.before_source_id))
+    if (row.after_source_id) evidenceSourceIds.add(String(row.after_source_id))
+  }
+  const evidenceSources = new Map<string, Record<string, unknown>>()
+  for (const chunk of chunked([...evidenceSourceIds])) {
+    if (chunk.length === 0) continue
+    try {
+      const placeholders = chunk.map(() => '?').join(',')
+      const sourceRows = db.prepare(`
+        SELECT id, url, platform, source_label, title, captured_at, published_at, time_basis
+        FROM sources WHERE id IN (${placeholders})
+      `).all(...chunk) as Array<Record<string, unknown>>
+      for (const sourceRow of sourceRows) evidenceSources.set(String(sourceRow.id), sourceRow)
+    } catch {
+      // 来源表不可用时证据留空
+    }
+  }
 
   for (const row of rows) {
     const topicId = String(row.topic_id)
-    const excludedSet = new Set((exclStmt.all(topicId) as Array<Record<string, unknown>>).map((e) => String(e.source_id)))
+    const excludedSet = exclusionsByTopic.get(topicId) ?? new Set<string>()
     const autoState = String(row.auto_state ?? 'none') as RumorState
     const userOverrideState = row.user_override_state ? (String(row.user_override_state) as RumorState) : undefined
-    const beforeEvidence = loadEvidenceQuote(db, topicId, row.before_source_id ? String(row.before_source_id) : null, row.before_snippet ? String(row.before_snippet) : null, excludedSet)
-    const afterEvidence = loadEvidenceQuote(db, topicId, row.after_source_id ? String(row.after_source_id) : null, row.after_snippet ? String(row.after_snippet) : null, excludedSet)
+    const beforeSourceId = row.before_source_id ? String(row.before_source_id) : null
+    const afterSourceId = row.after_source_id ? String(row.after_source_id) : null
+    const beforeEvidence = buildEvidenceQuote(
+      beforeSourceId ? evidenceSources.get(beforeSourceId) : undefined,
+      beforeSourceId,
+      row.before_snippet ? String(row.before_snippet) : null,
+      excludedSet,
+    )
+    const afterEvidence = buildEvidenceQuote(
+      afterSourceId ? evidenceSources.get(afterSourceId) : undefined,
+      afterSourceId,
+      row.after_snippet ? String(row.after_snippet) : null,
+      excludedSet,
+    )
 
     const resolvedAuto: RumorState =
       (autoState === 'confirmed' || autoState === 'debunked') && row.before_source_id && (!beforeEvidence || !afterEvidence)
@@ -267,7 +335,7 @@ export function listRumorTopics(db: DatabaseSync, query: RumorListQuery = {}, no
     if (query.domain && query.domain !== 'all' && rumorDomain !== query.domain) continue
     if (query.status && query.status !== 'all' && effectiveState !== query.status) continue
 
-    const srcRows = (statsStmt.all(topicId) as Array<Record<string, unknown>>).filter(
+    const srcRows = (statsByTopic.get(topicId) ?? []).filter(
       (s) => !excludedSet.has(String(s.source_id)),
     )
     const groups = new Set(srcRows.map((s) => String(s.grp)))

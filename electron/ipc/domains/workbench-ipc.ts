@@ -1,6 +1,7 @@
 import {hasActiveInterview} from '../swarm-ipc'
 import { flushWindow } from '../../flush-window'
 import { hasRunningSync } from '../../backend/sync-engine'
+import { isAnySyncLeaseInFlight } from '../../sync-coordinator'
 import { resolveLegacyTopics,migrateLegacyTopics } from '../../backend/topic-identity'
 import {readBackendWorkspace} from '../../backend/topic-store'
 import {writeStoredWorkspace} from '../../workspace-service'
@@ -155,7 +156,9 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
       if (leadInputs.length > 0) {
         void cacheArticlesOfflineBatch(leadInputs, {
           briefingDate: generated.dateKey, limitMb: resolveOfflineMediaLimitMb(), shouldCancel,
-        }).catch(() => {})
+        }).catch((error) => {
+          ctx.logger?.warn('briefing offline article cache failed', error)
+        })
       }
     }
     return generated
@@ -190,7 +193,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('backup:import-file', async () => {
     if(hasActiveInterview()) return {ok:false,error:"请等待访谈结束后恢复"}
-    if (ctx.backupRestoreInFlight || ctx.backgroundSyncInFlight || hasRunningSync()) {
+    if (ctx.backupRestoreInFlight || ctx.backgroundSyncInFlight || hasRunningSync() || isAnySyncLeaseInFlight()) {
       return {
         ok: false,
         error: '后台正在同步热点数据，请稍候片刻再恢复备份',

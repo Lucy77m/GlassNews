@@ -572,6 +572,7 @@ export async function runDossierAiOutline(
     const errorCode = aborted ? 'aborted' : 'unexpected_error'
     const rawMsg = err instanceof Error ? err.message : String(err)
     const safeError = redactSecretText(rawMsg || 'AI 调用出现未预期异常', provider.secret)
+    let recoveryNote = ''
     try {
       finalizeDraftRow(db, {
         id: draftId,
@@ -583,8 +584,9 @@ export async function runDossierAiOutline(
         completedAt,
         durationMs,
       })
-    } catch {
-      // Ignore secondary DB write failure when recovering from error
+    } catch (recoveryError) {
+      const detail = redactSecretText(recoveryError instanceof Error ? recoveryError.message : String(recoveryError))
+      recoveryNote = `（错误状态写回失败：${detail}；草稿可能仍显示运行中，重启后将自动修复）`
     }
     return {
       ok: false,
@@ -594,7 +596,7 @@ export async function runDossierAiOutline(
       model: provider.model,
       durationMs,
       errorCode,
-      errorMessage: safeError,
+      errorMessage: `${safeError}${recoveryNote}`,
     }
   } finally {
     if (activeRuns.get(packet.dossier.id) === controller) {
@@ -728,6 +730,7 @@ export async function runDossierAiFactCheck(
     const errorCode = aborted ? 'aborted' : 'unexpected_error'
     const rawMsg = err instanceof Error ? err.message : String(err)
     const safeError = redactSecretText(rawMsg || 'AI 核查出现未预期异常', provider.secret)
+    let recoveryNote = ''
     try {
       finalizeDraftRow(db, {
         id: draftId,
@@ -739,8 +742,9 @@ export async function runDossierAiFactCheck(
         completedAt,
         durationMs,
       })
-    } catch {
-      // Ignore secondary DB write failure when recovering from error
+    } catch (recoveryError) {
+      const detail = redactSecretText(recoveryError instanceof Error ? recoveryError.message : String(recoveryError))
+      recoveryNote = `（错误状态写回失败：${detail}；草稿可能仍显示运行中，重启后将自动修复）`
     }
     return {
       ok: false,
@@ -750,7 +754,7 @@ export async function runDossierAiFactCheck(
       model: provider.model,
       durationMs,
       errorCode,
-      errorMessage: safeError,
+      errorMessage: `${safeError}${recoveryNote}`,
     }
   } finally {
     if (activeRuns.get(packet.dossier.id) === controller) {

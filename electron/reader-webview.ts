@@ -71,6 +71,10 @@ export function createReaderWebController(
   let loading = false
   let lastError: string | undefined
   let lastAppliedProxy: string | undefined
+  let desiredProxyUrl = ''
+  let proxyFailed = false
+  let pendingOpenUrl = ''
+  let lastBounds: ReaderWebBounds = { x: 0, y: 0, width: 0, height: 0 }
   let audible = false
   let userMuted = false
   let bilingualState: ReaderWebBilingualState = {
@@ -135,6 +139,7 @@ export function createReaderWebController(
     userMuted = false
     currentUrl = ''
     currentTitle = ''
+    pendingOpenUrl = ''
     lastError = error
     if (view && !view.webContents.isDestroyed()) {
       syncVisibility()
@@ -285,8 +290,51 @@ export function createReaderWebController(
     return view
   }
 
-  return {
-    async open(rawUrl, bounds) {
+  const applyProxyToSession = async (normalized: string): Promise<boolean> => {
+    const sessionMod = electron.session
+    if (!sessionMod || typeof sessionMod.fromPartition !== 'function') {
+      lastAppliedProxy = normalized
+      proxyFailed = false
+      return true
+    }
+    let applied = false
+    let lastFailure: unknown
+    for (let attempt = 0; attempt < 2 && !applied; attempt += 1) {
+      try {
+        const ses = sessionMod.fromPartition(READER_WEB_PARTITION)
+        if (normalized) {
+          await ses.setProxy({
+            mode: 'fixed_servers',
+            proxyRules: normalized,
+            proxyBypassRules: '<local>',
+          })
+        } else {
+          await ses.setProxy({ mode: 'system' })
+        }
+        // 仅在 setProxy 成功后才记录已应用代理，失败不提前缓存以便重试。
+        lastAppliedProxy = normalized
+        applied = true
+        if (typeof ses.closeAllConnections === 'function') {
+          try {
+            await ses.closeAllConnections()
+          } catch {
+            // 连接清理失败不影响代理已生效
+          }
+        }
+      } catch (error) {
+        lastFailure = error
+      }
+    }
+    if (!applied) {
+      console.warn('应用原貌阅读代理失败，已拒绝打开网页', lastFailure)
+      proxyFailed = true
+      return false
+    }
+    proxyFailed = false
+    return true
+  }
+
+  const openPage = async (rawUrl: string, bounds: ReaderWebBounds): Promise<ReaderWebState> => {
       let safeUrl: string
       try {
         safeUrl = validateReaderWebUrl(rawUrl)
@@ -295,10 +343,18 @@ export function createReaderWebController(
         return getState()
       }
 
+      const clamped = clampBounds(bounds)
+      lastBounds = clamped
+      if (proxyFailed) {
+        console.warn('原貌阅读代理配置失败（proxy-failed），本次拒绝打开页面', { url: safeUrl })
+        clearPage('proxy-failed')
+        pendingOpenUrl = safeUrl
+        return getState()
+      }
+
       const instance = ensureView()
       if (!instance) return getState()
 
-      const clamped = clampBounds(bounds)
       instance.setBounds(clamped)
       hasArea = clamped.width > 0 && clamped.height > 0
       requestedVisible = true
@@ -310,6 +366,7 @@ export function createReaderWebController(
         userMuted = false
         currentUrl = safeUrl
         currentTitle = ''
+        pendingOpenUrl = ''
         lastError = undefined
         loading = true
         syncVisibility()
@@ -332,7 +389,10 @@ export function createReaderWebController(
       }
 
       return getState()
-    },
+    }
+
+  return {
+    open: openPage,
 
     setBounds(bounds) {
       if (!view || view.webContents.isDestroyed()) return false
@@ -381,6 +441,20 @@ export function createReaderWebController(
     },
 
     reload() {
+      if (proxyFailed) {
+        const target = pendingOpenUrl || currentUrl
+        if (!target) return false
+        void (async () => {
+          const ok = await applyProxyToSession(desiredProxyUrl)
+          if (ok && !proxyFailed) {
+            pendingOpenUrl = ''
+            await openPage(target, lastBounds)
+          } else {
+            emitState()
+          }
+        })()
+        return true
+      }
       if (!view || view.webContents.isDestroyed() || !currentUrl) return false
       revision++
       lastError = undefined
@@ -408,25 +482,16 @@ export function createReaderWebController(
         typeof customProxyUrl === 'string' && isValidProxyUrl(customProxyUrl)
           ? customProxyUrl.trim()
           : ''
-      if (lastAppliedProxy === normalized) return
-      lastAppliedProxy = normalized
-      const sessionMod = electron.session
-      if (!sessionMod || typeof sessionMod.fromPartition !== 'function') return
-      try {
-        const ses = sessionMod.fromPartition(READER_WEB_PARTITION)
-        if (normalized) {
-          await ses.setProxy({
-            mode: 'fixed_servers',
-            proxyRules: normalized,
-            proxyBypassRules: '<local>',
-          })
-        } else {
-          await ses.setProxy({ mode: 'system' })
-        }
-        await ses.closeAllConnections()
-      } catch {
-        // Ignore proxy apply errors on isolated reader session
+      desiredProxyUrl = normalized
+      if (!proxyFailed && lastAppliedProxy === normalized) return
+      const ok = await applyProxyToSession(normalized)
+      if (!ok) {
+        lastError = 'proxy-failed'
+        emitState()
+        return
       }
+      if (lastError === 'proxy-failed') lastError = undefined
+      emitState()
     },
 
     toggleMute() {
@@ -530,6 +595,7 @@ export function createReaderWebController(
       userMuted = false
       currentUrl = ''
       currentTitle = ''
+      pendingOpenUrl = ''
     },
   }
 }

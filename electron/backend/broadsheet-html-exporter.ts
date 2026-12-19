@@ -12,6 +12,7 @@ import type { DbRow } from './database'
 import { getDailyBriefing } from './briefing'
 import { generateWeeklyReview, getWeeklyReview } from './weekly-review'
 import { buildArticleDeepLink, buildTopicDeepLink } from '../deep-link-format'
+import { registerExportWindow } from './export-window-registry'
 
 export const BROADSHEET_PAPER_THEMES = [
   'studio-white',
@@ -416,6 +417,7 @@ export async function exportBroadsheetPdf(
   const filePath = String(request.filePath ?? '').trim()
   if (!filePath) return { ok: false, error: '缺少 PDF 导出路径' }
   let win: BroadsheetPdfWindowLike | null = null
+  let unregisterExportWindow: (() => void) | null = null
   try {
     if (deps.createWindow) {
       win = await deps.createWindow()
@@ -437,6 +439,7 @@ export async function exportBroadsheetPdf(
         },
       }) as unknown as BroadsheetPdfWindowLike
     }
+    unregisterExportWindow = registerExportWindow(win)
     await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(htmlResult.html)}`)
     const pdf = await win.webContents.printToPDF({
       printBackground: true,
@@ -456,6 +459,7 @@ export async function exportBroadsheetPdf(
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
   } finally {
+    unregisterExportWindow?.()
     try {
       win?.destroy()
     } catch {

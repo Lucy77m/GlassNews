@@ -11,6 +11,7 @@ import { clearActiveSentinel } from '../../stability/crash-guard'
 import { relaunchContextOptions, relaunchGlassNews } from '../../relaunch'
 import { confirmRestore, messages, markRecovery } from '../../stability/recovery'
 import type { MainIpcContext } from '../types'
+import { isAnySyncLeaseInFlight } from '../../sync-coordinator'
 
 export function registerStability(ctx:MainIpcContext) {
   ipcMain.on('stability:state',event=>{
@@ -58,6 +59,7 @@ export function registerStability(ctx:MainIpcContext) {
   ipcMain.handle('stability:restore-snapshot',async (event,name)=>{
     const file=getDatabasePath()
     if (event.sender!==ctx.mainWindow?.webContents || ctx.isQuitting || ctx.backgroundSyncInFlight || ctx.backupRestoreInFlight ||
+      isAnySyncLeaseInFlight() ||
       !listSnapshots(file).includes(name) || !confirmRestore(name)) return false
     ctx.backupRestoreInFlight=true
     try {

@@ -50,7 +50,7 @@ export type ToolErrorCode =
   | 'WEBHOOK_DISABLED'
   | 'WEBHOOK_RATE_LIMITED'
   | 'WEBHOOK_DELIVERY_FAILED'
-import { ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, type HandlerHost, type Row, type ToolEnvelope } from './shared'
+import { ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, dbOrThrow, type HandlerHost, type ToolEnvelope } from './shared'
 
 /**
  * 无脚本网页监测源与主题搜索追踪源只读工具（零密钥）。
@@ -59,7 +59,7 @@ import { ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampIn
 export function listWebWatchesRead(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const enabledOnly = args.enabledOnly === true
     const limit = clampInt(args.limit, 50, 1, 100)
-    const rows = host.withDb((db) => host.rows(db, 'SELECT * FROM web_watch_sources ORDER BY updated_at DESC'), [])
+    const rows = dbOrThrow(host.withDb((db) => host.rows(db, 'SELECT * FROM web_watch_sources ORDER BY updated_at DESC'), []))
     const all = rows.map((row) => webWatchRowToSource(row))
     const webWatches = (enabledOnly ? all.filter((item) => item.enabled) : all).slice(0, limit)
     return {
@@ -75,7 +75,7 @@ export function listSearchWatchesRead(host: HandlerHost, args: Record<string, un
     const enabledOnly = args.enabledOnly === true
     const provider = isSearchWatchProviderId(args.provider) ? (args.provider as SearchWatchProviderId) : undefined
     const limit = clampInt(args.limit, 50, 1, 100)
-    const rows = host.withDb((db) => host.rows(db, 'SELECT * FROM search_watch_feeds ORDER BY updated_at DESC'), [])
+    const rows = dbOrThrow(host.withDb((db) => host.rows(db, 'SELECT * FROM search_watch_feeds ORDER BY updated_at DESC'), []))
     const all = rows.map((row) => searchWatchRowToFeed(row))
     const searchWatches = all
       .filter((feed) => (!enabledOnly || feed.enabled) && (!provider || feed.provider === provider))

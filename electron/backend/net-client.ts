@@ -98,28 +98,39 @@ export async function applyBackendProxyConfig(customProxyUrl?: string): Promise<
   }
 
   const ses = getBackendSession('proxy')
-  lastAppliedProxyUrl = normalized
   if (!ses || typeof ses.setProxy !== 'function') {
     await onDirectSessionReady()
     return
   }
-  proxySessionApplied = true
 
-  try {
-    if (normalized) {
-      await ses.setProxy({
-        mode: 'fixed_servers',
-        proxyRules: normalized,
-        proxyBypassRules: '<local>',
-      })
-    } else {
-      await ses.setProxy({ mode: 'system' })
+  let applied = false
+  for (let attempt = 0; attempt < 2 && !applied; attempt += 1) {
+    try {
+      if (normalized) {
+        await ses.setProxy({
+          mode: 'fixed_servers',
+          proxyRules: normalized,
+          proxyBypassRules: '<local>',
+        })
+      } else {
+        await ses.setProxy({ mode: 'system' })
+      }
+      // 仅在 setProxy 成功后才写入缓存，失败时下次调用会重试而非提前 return。
+      lastAppliedProxyUrl = normalized
+      proxySessionApplied = true
+      applied = true
+      if (typeof ses.closeAllConnections === 'function') {
+        try {
+          await ses.closeAllConnections()
+        } catch {
+          // 连接清理失败不影响已生效的代理
+        }
+      }
+    } catch (error) {
+      if (attempt === 1) {
+        console.warn('应用后端网络代理配置失败，将回退系统网络策略', error)
+      }
     }
-    if (typeof ses.closeAllConnections === 'function') {
-      await ses.closeAllConnections()
-    }
-  } catch (error) {
-    console.warn('应用后端网络代理配置失败，将回退系统网络策略', error)
   }
   await onDirectSessionReady()
 }

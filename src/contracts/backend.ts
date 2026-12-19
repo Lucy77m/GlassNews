@@ -335,6 +335,7 @@ export interface BackendSyncAllResult {
   feedResults: BackendSyncResult[]
   totalImported: number
   clusters: number
+  error?: string
 }
 
 export interface BackendChannelItemsQuery {

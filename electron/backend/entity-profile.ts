@@ -299,10 +299,30 @@ export function buildEntityProfile(
   }))
 
   const daily = buildDayBuckets(days, nowMs)
-  const topicIds: string[] = []
+  const topicIds = topics.map((topic) => topic.topicId)
+  const sourcesByTopic = new Map<string, string[]>()
+  if (topicIds.length > 0) {
+    try {
+      for (let index = 0; index < topicIds.length; index += 300) {
+        const chunk = topicIds.slice(index, index + 300)
+        const placeholders = chunk.map(() => '?').join(',')
+        const rows = db
+          .prepare(`SELECT topic_id, source_id FROM topic_sources WHERE topic_id IN (${placeholders})`)
+          .all(...chunk) as DbRow[]
+        for (const row of rows) {
+          const topicId = String(row.topic_id ?? '')
+          if (!topicId) continue
+          const list = sourcesByTopic.get(topicId) ?? []
+          list.push(String(row.source_id ?? ''))
+          sourcesByTopic.set(topicId, list)
+        }
+      }
+    } catch {
+      // 旧版 schema 缺 topic_sources 时保持空来源集合
+    }
+  }
   const sourceIdSet = new Set<string>()
   for (const topic of topics) {
-    topicIds.push(topic.topicId)
     const day = String(topic.updatedAt).slice(0, 10)
     const bucket = daily.get(day)
     if (bucket) {
@@ -310,14 +330,7 @@ export function buildEntityProfile(
       bucket.sourceCount += topic.sourceCount
       bucket.heat += Math.round(topic.heatIndex)
     }
-    try {
-      const rows = db
-        .prepare('SELECT source_id FROM topic_sources WHERE topic_id = ?')
-        .all(topic.topicId) as DbRow[]
-      for (const row of rows) sourceIdSet.add(String(row.source_id))
-    } catch {
-      // ignore per-topic source enumeration failure
-    }
+    for (const sourceId of sourcesByTopic.get(topic.topicId) ?? []) sourceIdSet.add(sourceId)
   }
 
   return {

@@ -1,12 +1,16 @@
 import { writeAtomicFile } from './atomic-file'
 import { app, nativeTheme, safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { getBackendFetch } from './backend/net-client'
+import { getDatabase } from './backend/database'
+import { recordEvent } from './backend/health-snapshot'
 import { readProviderErrorDetail } from './backend/provider'
 import { checkSafeSelfHostedUrl } from './backend/url-safety'
 import { validateWebhookEndpointUrl } from './backend/webhook-url'
+import { showDesktopNotice } from './desktop-notice'
+import { mainT } from './i18n-main'
 import type { WebhookSecretPayload } from '../src/contracts/automation'
 
 export const WEBHOOK_SECRET_PREFIX = 'webhook-secret:'
@@ -451,6 +455,66 @@ function atomicWriteFile(filePath: string, data: string | Uint8Array): void {
   }
 }
 
+const SETTINGS_BACKUP_KEEP = 5
+let settingsCorruptNotified = false
+
+function pruneSettingsBackups(settingsPath: string): void {
+  try {
+    const dir = dirname(settingsPath)
+    const prefix = `${basename(settingsPath)}.bak.`
+    const names = readdirSync(dir).filter((name) => name.startsWith(prefix))
+    if (names.length <= SETTINGS_BACKUP_KEEP) return
+    const ranked = names
+      .map((name) => {
+        const full = join(dir, name)
+        let mtime = 0
+        try { mtime = statSync(full).mtimeMs } catch { /* ignore stat failure */ }
+        const stamp = Number(name.slice(prefix.length).split('-')[0]) || 0
+        return { full, stamp, mtime, name }
+      })
+      .sort((a, b) => (b.stamp - a.stamp) || (b.mtime - a.mtime) || b.name.localeCompare(a.name))
+    for (const stale of ranked.slice(SETTINGS_BACKUP_KEEP)) {
+      try { unlinkSync(stale.full) } catch { /* ignore cleanup failure */ }
+    }
+  } catch {
+    // Rolling cleanup must never break settings loading.
+  }
+}
+
+function handleCorruptSettings(settingsPath: string): void {
+  const stamp = Date.now()
+  let backupPath = `${settingsPath}.bak.${stamp}`
+  let sequence = 1
+  while (existsSync(backupPath) && sequence < 1000) {
+    backupPath = `${settingsPath}.bak.${stamp}-${sequence}`
+    sequence += 1
+  }
+  try {
+    renameSync(settingsPath, backupPath)
+  } catch {
+    // Ignore backup error if file cannot be moved
+  }
+  pruneSettingsBackups(settingsPath)
+  try {
+    recordEvent(getDatabase(), 'settings-corrupt', 'error')
+  } catch {
+    // Stability diagnostics are best-effort when settings are damaged.
+  }
+  if (!settingsCorruptNotified) {
+    settingsCorruptNotified = true
+    try {
+      showDesktopNotice({
+        title: mainT('notify.settingsCorruptTitle'),
+        body: mainT('notify.settingsCorruptBody'),
+        category: 'alert-batch',
+        respectQuietAndMute: false,
+      })
+    } catch {
+      // A missing notification backend must not block startup.
+    }
+  }
+}
+
 export function readStoredSettings(): unknown {
   const path = getSettingsPath()
   if (!existsSync(path)) return null
@@ -458,11 +522,7 @@ export function readStoredSettings(): unknown {
     const raw = readFileSync(path, 'utf8')
     return JSON.parse(raw) as unknown
   } catch {
-    try {
-      renameSync(path, `${path}.bak.${Date.now()}`)
-    } catch {
-      // Ignore backup error if file cannot be moved
-    }
+    handleCorruptSettings(path)
     return null
   }
 }

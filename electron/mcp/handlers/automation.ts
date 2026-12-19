@@ -50,14 +50,14 @@ export type ToolErrorCode =
   | 'WEBHOOK_DISABLED'
   | 'WEBHOOK_RATE_LIMITED'
   | 'WEBHOOK_DELIVERY_FAILED'
-import { ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, type HandlerHost, type Row, type ToolEnvelope } from './shared'
+import { ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, dbOrThrow, type HandlerHost, type ToolEnvelope } from './shared'
 
 /**
  * 自动化与工作台状态只读工具：status/filters、规则、专业源包、Webhook 渠道与摘要推送（写门控）。
  */
 
 export function readStatus(host: HandlerHost): Record<string, unknown> {
-    const dbInfo = host.withDb((db) => {
+    const dbInfo = dbOrThrow(host.withDb((db) => {
       const versionRow = host.row(db, "SELECT value FROM schema_meta WHERE key = 'version'")
       const topics = host.row(db, 'SELECT COUNT(*) AS n FROM topics')
       const sources = host.row(db, 'SELECT COUNT(*) AS n FROM sources')
@@ -68,7 +68,7 @@ export function readStatus(host: HandlerHost): Record<string, unknown> {
         sources: Number(sources?.n ?? 0),
         feeds: Number(feeds?.n ?? 0),
       }
-    }, { schemaVersion: undefined as number | undefined, topics: 0, sources: 0, feeds: 0 })
+    }, { schemaVersion: undefined as number | undefined, topics: 0, sources: 0, feeds: 0 }))
     const agent = host.getAgentSettings()
     return {
       app: 'GlassNews',
@@ -100,10 +100,10 @@ export function readFilters(host: HandlerHost): Record<string, unknown> {
 
 export function listRules(host: HandlerHost): Record<string, unknown> {
     const automation = sanitizeAutomationSettings(asRecord(host.getSettings().automation))
-    const matchRows = host.withDb(
+    const matchRows = dbOrThrow(host.withDb(
       (db) => host.rows(db, 'SELECT rule_id, COUNT(*) AS matches, MAX(matched_at) AS last_matched FROM rule_matches GROUP BY rule_id'),
       [],
-    )
+    ))
     const stats = new Map<string, { matches: number; lastMatchedAt?: string }>()
     for (const row of matchRows) {
       const ruleId = asString(row.rule_id)
@@ -172,10 +172,10 @@ export function listSourcePacks(host: HandlerHost): Record<string, unknown> {
 
 export function listWebhookChannels(host: HandlerHost): Record<string, unknown> {
     const automation = sanitizeAutomationSettings(asRecord(host.getSettings().automation))
-    const statRows = host.withDb(
+    const statRows = dbOrThrow(host.withDb(
       (db) => host.rows(db, 'SELECT channel_id, status, COUNT(*) AS n, MAX(delivered_at) AS last_at FROM webhook_deliveries GROUP BY channel_id, status'),
       [],
-    )
+    ))
     const statsByChannel = new Map<string, { sent: number; failed: number; skipped: number; blocked: number; lastDeliveryAt?: string }>()
     for (const row of statRows) {
       const channelId = asString(row.channel_id)

@@ -109,8 +109,9 @@ export async function runDueScheduleSlots(
       return
     }
     const dedupeKey = scheduleDedupeKey(slot.id, dateKey)
-    const existing = db.prepare('SELECT value FROM schema_meta WHERE key = ?').get(dedupeKey) as DbRow | undefined
-    if (existing) {
+    // 先原子占位去重键再执行，防止同分钟并发触发重复生成与重复发信。
+    const claim = db.prepare('INSERT OR IGNORE INTO schema_meta(key, value) VALUES (?, ?)').run(dedupeKey, now.toISOString())
+    if (Number((claim as { changes?: number | bigint }).changes ?? 0) === 0) {
       results.push({ ...base, skippedReason: 'duplicate' })
       await runSlot(index + 1)
       return
@@ -139,9 +140,13 @@ export async function runDueScheduleSlots(
           emailError = error instanceof Error ? error.message : String(error)
         }
       }
-      db.prepare('INSERT OR REPLACE INTO schema_meta(key, value) VALUES (?, ?)').run(dedupeKey, now.toISOString())
       results.push({ ...base, ok: true, executed: true, ...(emailError ? { error: emailError } : {}) })
     } catch (error) {
+      try {
+        db.prepare('DELETE FROM schema_meta WHERE key = ?').run(dedupeKey)
+      } catch {
+        // 回滚占位失败不覆盖原始错误
+      }
       results.push({ ...base, ok: false, error: error instanceof Error ? error.message : String(error) })
     }
     await runSlot(index + 1)

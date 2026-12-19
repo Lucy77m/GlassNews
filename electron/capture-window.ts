@@ -71,9 +71,13 @@ export function createCaptureWindowController(
 
     guardDesktopNavigation(captureWindow.webContents)
     if (isDev && process.env.ELECTRON_RENDERER_URL) {
-      void captureWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}#capture`)
+      void captureWindow.loadURL(`${process.env.ELECTRON_RENDERER_URL}#capture`).catch((error) => {
+        policyOptions.logger?.warn('capture window load failed', error)
+      })
     } else {
-      void captureWindow.loadFile(join(__dirname, '../renderer/index.html'), { hash: 'capture' })
+      void captureWindow.loadFile(join(__dirname, '../renderer/index.html'), { hash: 'capture' }).catch((error) => {
+        policyOptions.logger?.warn('capture window load failed', error)
+      })
     }
 
     captureWindow.on('closed', () => {
@@ -134,10 +138,19 @@ export function createCaptureWindowController(
     }
   }
 
+  function destroyCaptureWindow() {
+    const win = captureWindow
+    captureWindow = null
+    if (win && !win.isDestroyed()) {
+      try { win.destroy() } catch { /* 窗口可能已随退出销毁 */ }
+    }
+  }
+
   return {
     createCaptureWindow,
     registerCaptureShortcut,
     registerInitialShortcut,
+    destroy: destroyCaptureWindow,
     get window() { return captureWindow },
     get activeShortcut() { return activeCaptureShortcut },
   }

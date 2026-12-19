@@ -18,6 +18,27 @@ export function crashCounter() {
   }
 }
 
+let mainFaultLoop: ((now: number) => boolean) | undefined
+let activeFaultWindow: (() => BrowserWindow | null) | undefined
+
+/** L-01：主进程未捕获异常计入 5 分钟 ≥3 次安全模式断路器，并写入稳定性事件。 */
+export function noteMainProcessUncaughtFault(): void {
+  logEvent('uncaught-exception', 'error')
+  if (!mainFaultLoop) mainFaultLoop = crashCounter()
+  if (!mainFaultLoop(Date.now())) return
+  const enteredSafeMode = !runtime.safe
+  runtime.safe = true
+  logEvent('crash-loop', 'error')
+  if (enteredSafeMode) {
+    try {
+      const win = activeFaultWindow?.()
+      if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send('stability:changed')
+    } catch {
+      // A closing window must not turn the safety breaker into a crash.
+    }
+  }
+}
+
 export function logEvent(kind:string,severity='warn') {
   try { recordEvent(getDatabase(),kind,severity) } catch (error) { reportFault(error) }
 }
@@ -47,6 +68,8 @@ export function installCrashGuard(
   restartOptions: Pick<RelaunchOptions, 'flushWindowState' | 'onBeforeQuit' | 'onFailure'> = {},
 ) {
   const loop=crashCounter()
+  mainFaultLoop = loop
+  activeFaultWindow = window
   try {
     const sentinel=startSentinel(app.getPath('userData'))
     activeSentinel = sentinel

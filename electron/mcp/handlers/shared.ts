@@ -28,6 +28,9 @@ export type ToolErrorCode =
   | 'ARTICLE_NOT_CACHED'
   | 'TRANSLATION_FAILED'
   | 'MODEL_REQUIRED'
+  | 'DB_BUSY'
+  | 'DB_UNAVAILABLE'
+  | 'SCHEMA_NEWER_THAN_SUPPORTED'
   | 'INTERNAL_ERROR'
 
 export interface ToolError {
@@ -52,6 +55,15 @@ export type DesktopToolAction = (args: Record<string, unknown>) => Promise<unkno
 
 export type Row = Record<string, unknown>
 
+export type DbResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: { code: ToolErrorCode; message: string } }
+
+export interface DbOpenOptions {
+  /** 写门控工具需要可写连接并开启外键级联；默认只读打开。 */
+  write?: boolean
+}
+
 export interface HandlerHost {
   options: {
     cooldownMs?: number
@@ -65,7 +77,7 @@ export interface HandlerHost {
   getSettings(): Record<string, unknown>
   getAgentSettings(): Required<AgentApiSettings>
   getSourceProxyModes(): Record<string, SourceProxyMode>
-  withDb<T>(handler: (db: DatabaseSync) => T, fallback: T): T
+  withDb<T>(handler: (db: DatabaseSync) => T, fallback?: T, options?: DbOpenOptions): DbResult<T>
   rows(db: DatabaseSync, sql: string, params?: Array<string | number | null>): Row[]
   row(db: DatabaseSync, sql: string, params?: Array<string | number | null>): Row | undefined
   nowMs(): number
@@ -96,6 +108,12 @@ export function asStringArray(value: unknown, maxItems = 50): string[] {
     .map((entry) => entry.trim())
     .filter(Boolean)
     .slice(0, maxItems)
+}
+
+/** 把 DbResult 解包为值；数据库不可用/锁定/版本过新时抛出带明确错误码的 ToolFailure。 */
+export function dbOrThrow<T>(result: DbResult<T>): T {
+  if (result.ok) return result.value
+  throw new ToolFailure(result.error.code, result.error.message)
 }
 
 export function clampInt(value: unknown, fallback: number, min: number, max: number): number {

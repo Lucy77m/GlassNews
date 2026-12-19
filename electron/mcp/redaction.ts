@@ -57,6 +57,14 @@ export function redactSensitiveText(input: string): string {
   out = out.replace(/github-pat/gi, '••••')
   out = out.replace(/persist:reader-web/gi, '••••(reader-session)')
   out = out.replace(/(?:Set-Cookie|Cookie)\s*:\s*[^\r\n]+/gi, 'Cookie: ••••')
+  // C-12：MCP 出口不得泄露本机绝对路径与栈帧（Windows 盘符/UNC/file URL/常见 POSIX 用户目录）。
+  out = out.replace(/\bfile:\/\/\/[^\s"'<>)\]]+/gi, '[LOCAL_PATH]')
+  out = out.replace(/\b[A-Za-z]:\\[^\s"'<>|]+/g, (match) => {
+    const stackSuffix = match.match(/^(?:[^\s:]+):\d+:\d+$/)?.[0]
+    return stackSuffix ? '[LOCAL_PATH]:line:col' : '[LOCAL_PATH]'
+  })
+  out = out.replace(/\\\\[A-Za-z0-9_.-]+\\[^\s"'<>|]+/g, '[LOCAL_PATH]')
+  out = out.replace(/(^|[^A-Za-z0-9_:])\/(?:Users|home|root|tmp|private|var|opt|mnt|srv|Volumes)\/[^\s"'<>`]+/g, '$1[LOCAL_PATH]')
   return out
 }
 

@@ -201,7 +201,7 @@ export interface LocalSyncRunResult {
   uploaded?: boolean
   downloaded?: boolean
   etag?: string
-  skippedReason?: 'disabled' | 'not_configured' | 'no_passphrase' | 'conflict'
+  skippedReason?: 'disabled' | 'not_configured' | 'no_passphrase' | 'conflict' | 'in_flight' | 'unavailable'
   error?: string
 }
 
@@ -464,7 +464,7 @@ export interface R21Bridge {
     batchMarkRead: (request: BatchMarkReadRequest) => Promise<BatchTriageResult>
     batchAddToDossier: (request: { itemKeys: string[]; dossierId?: string; title?: string }) => Promise<{ ok: boolean; affected: number; dossierId?: string; error?: string }>
     batchOfflineCache: (request: BatchOfflineCacheRequest) => Promise<BatchTriageResult>
-    disableDeadSources: () => Promise<{ ok: boolean; disabled: string[] }>
+    disableDeadSources: () => Promise<{ ok: boolean; disabled: string[]; error?: string }>
   }
   diagnostics: {
     runCheck: () => Promise<DbDiagnosticsReport>

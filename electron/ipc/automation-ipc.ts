@@ -160,7 +160,9 @@ export function registerAutomationIpc(ctx: MainIpcContext): void {
       void cacheArticlesOfflineBatch(
         evaluation.autoOfflineUrls.map((url) => ({ url })),
         { limitMb, shouldCancel: () => ctx.isQuitting || ctx.backupRestoreInFlight },
-      ).catch(() => {})
+      ).catch((error) => {
+        ctx.logger?.warn('automation auto-offline article cache failed', error)
+      })
     }
     return {
       ok: true,

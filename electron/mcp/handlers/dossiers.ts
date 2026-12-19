@@ -51,7 +51,7 @@ export type ToolErrorCode =
   | 'WEBHOOK_DISABLED'
   | 'WEBHOOK_RATE_LIMITED'
   | 'WEBHOOK_DELIVERY_FAILED'
-import { ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, type HandlerHost, type Row, type ToolEnvelope } from './shared'
+import { ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, dbOrThrow, type HandlerHost, type ToolEnvelope } from './shared'
 
 /**
  * 选题单证据包、创作包、覆盖盲点与周报提示词（只读）。
@@ -63,10 +63,10 @@ export function resolvePacketForMcp(host: HandlerHost, args: Record<string, unkn
     if (!dossierId && !topicId) {
       throw new ToolFailure('INVALID_ARGUMENT', 'dossierId 与 topicId 至少提供一个。')
     }
-    const packet = host.withDb((db) => {
+    const packet = dbOrThrow(host.withDb((db) => {
       if (dossierId) return buildDossierPacket(db, dossierId)
       return buildDossierPacketForTopic(db, topicId, 'research')
-    }, null)
+    }, null))
     if (!packet) {
       throw new ToolFailure('NOT_FOUND', dossierId ? `未找到选题单：${dossierId}` : `未找到议题：${topicId}`)
     }
@@ -80,7 +80,7 @@ export function listDossiersRead(host: HandlerHost, args: Record<string, unknown
     const limit = typeof args.limit === 'number' && Number.isFinite(args.limit)
       ? Math.min(100, Math.max(1, Math.round(args.limit)))
       : 30
-    const dossiers = host.withDb(
+    const dossiers = dbOrThrow(host.withDb(
       (db) => listDossiers(db, {
         status: status as DossierStatus | 'all',
         targetPlatform: targetPlatform as DossierPlatform | 'all',
@@ -88,7 +88,7 @@ export function listDossiersRead(host: HandlerHost, args: Record<string, unknown
         limit,
       }),
       [],
-    )
+    ))
     return { total: dossiers.length, dossiers }
   }
 
@@ -144,12 +144,12 @@ export function buildCreatorBriefRead(host: HandlerHost, args: Record<string, un
 export function buildBlindspotPrompt(host: HandlerHost, definition: McpPromptDefinition, args: Record<string, unknown>): Record<string, unknown> {
     const topicId = typeof args.topicId === 'string' ? args.topicId.trim() : ''
     if (!topicId) throw new ToolFailure('INVALID_ARGUMENT', 'blindspot_analysis 需要 topicId。')
-    const coverage = host.withDb((db) => getTopicCoverage(db, topicId), null)
+    const coverage = dbOrThrow(host.withDb((db) => getTopicCoverage(db, topicId), null))
     if (!coverage) throw new ToolFailure('NOT_FOUND', `未找到议题：${topicId}`)
-    const detail = host.withDb((db) => {
+    const detail = dbOrThrow(host.withDb((db) => {
       const topic = host.row(db, 'SELECT id, headline, neutral_summary FROM topics WHERE id = ?', [topicId])
       return topic ? { headline: asString(topic.headline), summary: asString(topic.neutral_summary) } : null
-    }, null)
+    }, null))
     const bucketLines = coverage.buckets.map(
       (bucket) =>
         `- ${bucket.dimension}（${bucket.label}）：${bucket.count} 个独立来源，占比 ${(bucket.share * 100).toFixed(0)}%${bucket.outlets.length ? `；代表来源：${bucket.outlets.join('、')}` : ''}`,
@@ -198,7 +198,7 @@ ${coverage.neutralityNote}`
     if (weekKeyRaw && !/^\d{4}-W\d{2}$/.test(weekKeyRaw)) {
       throw new ToolFailure('INVALID_ARGUMENT', 'weekKey 格式应为 YYYY-Www（如 2026-W51）。')
     }
-    const review = host.withDb(
+    const review = dbOrThrow(host.withDb(
       (db) => generateWeeklyReview(db, {
         ...(weekKeyRaw ? { weekKey: weekKeyRaw } : {}),
         now: new Date(host.nowMs()),
@@ -206,7 +206,7 @@ ${coverage.neutralityNote}`
         maxTopics: 10,
       }),
       null,
-    )
+    ))
     const dataText = review
       ? JSON.stringify(review.payload, null, 2).slice(0, 14_000)
       : '（本机尚未生成周报数据：请先运行 GlassNews 桌面端完成一次同步后重试。）'

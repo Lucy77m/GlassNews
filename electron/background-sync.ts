@@ -26,6 +26,7 @@ import { sanitizeAutomationSettings } from '../src/contracts/automation-settings
 import { buildSyncAllOptionsFromSettings } from '../src/contracts/sync-options'
 export { buildSyncAllOptionsFromSettings } from '../src/contracts/sync-options'
 import { mainT } from './i18n-main'
+import { runExclusiveSync } from './sync-coordinator'
 
 export function readStorageSettingsFields(rawSettings: unknown): {
   retentionDays: 0 | 7 | 14 | 30 | 90
@@ -162,7 +163,9 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
               : DEFAULT_OFFLINE_MEDIA_LIMIT_MB
           void cacheArticlesOfflineBatch(leadInputs, {
             limitMb, briefingDate: outcome.generatedBriefingDateKey, shouldCancel: workspaceUnavailable,
-          }).catch(() => {})
+          }).catch((error) => {
+            ctx.logger?.warn('post-sync offline article cache failed', error)
+          })
         }
       }
       if (outcome.batch) {
@@ -219,7 +222,9 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
           void cacheArticlesOfflineBatch(
             evaluation.autoOfflineUrls.map((url) => ({ url })),
             { limitMb, shouldCancel: workspaceUnavailable },
-          ).catch(() => {})
+          ).catch((error) => {
+            ctx.logger?.warn('rule auto-offline article cache failed', error)
+          })
         }
         showRuleNotification(evaluation.desktopNotifications, evalSettings.reminders)
       }
@@ -279,48 +284,50 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
 
   async function triggerBackgroundSync(trigger: 'interval' | 'tray'): Promise<void> {
     if (backgroundSyncInFlight || workspaceUnavailable()) return
-    const start = Date.now()
-    const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
-    backgroundSyncInFlight = true
-    try {
-      const rawSettings = readStoredSettings()
-      const options = buildSyncAllOptionsFromSettings(rawSettings)
-      const result = await syncBackendAll({
-        ...options,
-        shouldCancel,
-        feedSyncSecretLookup: (accountId) => readFeedSyncSecret(accountId),
-      })
-      if (shouldCancel()) return
-      ctx.logger?.info('background sync completed', {
-        trigger,
-        totalImported: result.totalImported,
-        clusters: result.clusters,
-      })
-      if (result.ok) runtime.lastSync = Date.now()
-      runtime.lastSyncMs = Date.now()-start
-      runLightweightRetentionPrune('post-sync')
+    await runExclusiveSync('full', () => undefined, async () => {
+      const start = Date.now()
+      const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
+      backgroundSyncInFlight = true
       try {
-        refreshPendingIndex()
-      } catch (error) {
-        ctx.logger?.warn('post-sync search index rebuild failed', error)
-      }
-      runPostSyncAlertCheck(rawSettings)
-      void runScheduleTick(new Date()).catch((error) => {
-        ctx.logger?.warn('schedule slot tick failed', error)
-      })
-      if (ctx.mainWindow && !ctx.mainWindow.isDestroyed() && !ctx.mainWindow.webContents.isDestroyed()) {
-        ctx.mainWindow.webContents.send('backend:background-synced', {
-          syncedAt: result.ok ? result.syncedAt : undefined,
+        const rawSettings = readStoredSettings()
+        const options = buildSyncAllOptionsFromSettings(rawSettings)
+        const result = await syncBackendAll({
+          ...options,
+          shouldCancel,
+          feedSyncSecretLookup: (accountId) => readFeedSyncSecret(accountId),
+        })
+        if (shouldCancel()) return
+        ctx.logger?.info('background sync completed', {
+          trigger,
           totalImported: result.totalImported,
           clusters: result.clusters,
-          trigger,
         })
+        if (result.ok) runtime.lastSync = Date.now()
+        runtime.lastSyncMs = Date.now()-start
+        runLightweightRetentionPrune('post-sync')
+        try {
+          refreshPendingIndex()
+        } catch (error) {
+          ctx.logger?.warn('post-sync search index rebuild failed', error)
+        }
+        runPostSyncAlertCheck(rawSettings)
+        void runScheduleTick(new Date()).catch((error) => {
+          ctx.logger?.warn('schedule slot tick failed', error)
+        })
+        if (ctx.mainWindow && !ctx.mainWindow.isDestroyed() && !ctx.mainWindow.webContents.isDestroyed()) {
+          ctx.mainWindow.webContents.send('backend:background-synced', {
+            syncedAt: result.ok ? result.syncedAt : undefined,
+            totalImported: result.totalImported,
+            clusters: result.clusters,
+            trigger,
+          })
+        }
+      } catch (error) {
+        ctx.logger?.warn('background sync failed', error)
+      } finally {
+        backgroundSyncInFlight = false
       }
-    } catch (error) {
-      ctx.logger?.warn('background sync failed', error)
-    } finally {
-      backgroundSyncInFlight = false
-    }
+    })
   }
 
   function configureBackgroundSyncScheduler(rawSettings: unknown): void {

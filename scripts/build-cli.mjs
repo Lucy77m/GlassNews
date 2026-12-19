@@ -32,6 +32,13 @@ export const safeStorage = {
 }
 export const net = {}
 export const session = {}
+export class Notification {
+  static isSupported() { return false }
+  on() {}
+  once() {}
+  show() {}
+  close() {}
+}
 export default {}
 `
 

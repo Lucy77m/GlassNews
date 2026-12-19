@@ -50,7 +50,7 @@ export type ToolErrorCode =
   | 'WEBHOOK_DISABLED'
   | 'WEBHOOK_RATE_LIMITED'
   | 'WEBHOOK_DELIVERY_FAILED'
-import { TOPIC_CATEGORIES, ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, type HandlerHost, type Row, type ToolEnvelope } from './shared'
+import { TOPIC_CATEGORIES, ToolFailure, asFiniteNumber, asRecord, asString, asStringArray, clampInt, dbOrThrow, type HandlerHost, type ToolEnvelope } from './shared'
 
 /**
  * 同步与导出写门控工具：trigger_sync、save_search_watch、export_briefing_html、trigger_local_sync 与同步账号只读列表。
@@ -229,7 +229,7 @@ export async function triggerLocalSync(host: HandlerHost, rawArgs: Record<string
 export function listFeedSyncAccountsRead(host: HandlerHost, args: Record<string, unknown>): Record<string, unknown> {
     const enabledOnly = args.enabledOnly === true
     const limit = clampInt(args.limit, 50, 1, 100)
-    const accounts = host.withDb((db) => {
+    const accounts = dbOrThrow(host.withDb((db) => {
       const rows = host.rows(
         db,
         `SELECT id, provider, name, base_url, username, enabled, allow_lan_self_hosted,
@@ -256,7 +256,7 @@ export function listFeedSyncAccountsRead(host: HandlerHost, args: Record<string,
         createdAt: asString(row.created_at),
         updatedAt: asString(row.updated_at),
       }))
-    }, [] as Array<Record<string, unknown>>)
+    }, [] as Array<Record<string, unknown>>))
     return {
       accounts,
       count: accounts.length,

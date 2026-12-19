@@ -12,6 +12,8 @@ import { MCP_RESOURCE_MAP, getMcpToolDefinition } from './tools-registry'
 import {
   ToolFailure,
   asRecord,
+  type DbOpenOptions,
+  type DbResult,
   type DesktopToolAction,
   type HandlerHost,
   type Row,
@@ -29,6 +31,9 @@ import { curateTopicCluster, readEntityIndex } from './handlers/r23-curation'
 export { ToolFailure } from './handlers/shared'
 export type { DesktopToolAction, ToolEnvelope, ToolError, ToolErrorCode } from './handlers/shared'
 
+/** 桌面端 SQLite 当前支持的最高 schema 版本（v23）；更高版本明确报错而非静默空列表。 */
+export const SUPPORTED_SCHEMA_VERSION = 23
+
 export interface CoreServiceOptions {
   dataDir?: string
   dbPath?: string
@@ -40,6 +45,22 @@ export interface CoreServiceOptions {
   desktopBaseUrl?: string
   cooldownMs?: number
   now?: () => number
+  /** SQLite busy_timeout（毫秒），默认 5000；测试可设为较小值验证 DB_BUSY。 */
+  sqliteBusyTimeoutMs?: number
+}
+
+function isSqliteBusyError(error: unknown): boolean {
+  const errcode = Number((error as { errcode?: number } | null)?.errcode ?? Number.NaN)
+  if (errcode === 5 || errcode === 6) return true
+  const message = error instanceof Error ? error.message : String(error)
+  return /database (table )?is locked|database is busy|SQLITE_BUSY/i.test(message)
+}
+
+function isSqliteUnavailableError(error: unknown): boolean {
+  const errcode = Number((error as { errcode?: number } | null)?.errcode ?? Number.NaN)
+  if (errcode === 14 || errcode === 11 || errcode === 26) return true
+  const message = error instanceof Error ? error.message : String(error)
+  return /not a database|database disk image is malformed|unable to open database|SQLITE_CORRUPT|SQLITE_NOTADB|SQLITE_CANTOPEN/i.test(message)
 }
 
 export function resolveGlassNewsDataDir(explicit?: string): string {
@@ -90,7 +111,8 @@ export class GlassNewsCoreService implements HandlerHost {
     if (!existsSync(path)) return {}
     try {
       return asRecord(JSON.parse(readFileSync(path, 'utf8')))
-    } catch {
+    } catch (error) {
+      console.warn('GlassNews MCP settings unreadable; falling back to defaults', error instanceof Error ? error.message : String(error))
       return {}
     }
   }
@@ -117,27 +139,103 @@ export class GlassNewsCoreService implements HandlerHost {
     return out
   }
 
-  withDb<T>(handler: (db: DatabaseSync) => T, fallback: T): T {
+  /**
+   * 只读打开数据库并显式返回 Result（不再静默吞掉打开/锁定/版本过新错误）。
+   * 读工具不设 journal_mode（避免抢 WAL 写锁）；写门控工具显式开启 foreign_keys 级联。
+   */
+  withDb<T>(handler: (db: DatabaseSync) => T, fallback?: T, options: DbOpenOptions = {}): DbResult<T> {
     const dbPath = this.getDbPath()
-    if (!existsSync(dbPath)) return fallback
+    if (!existsSync(dbPath)) {
+      return {
+        ok: false,
+        error: { code: 'DB_UNAVAILABLE', message: '本机尚未找到 GlassNews 本地数据库；请先运行桌面端完成一次同步后重试。' },
+      }
+    }
     let db: DatabaseSync | null = null
     try {
-      db = new DatabaseSync(dbPath)
-      db.exec('PRAGMA busy_timeout = 5000;')
-      try {
-        db.exec('PRAGMA journal_mode = WAL;')
-      } catch {
-        // read-only media or busy writer — reads still work under WAL.
+      db = this.openDatabase(dbPath, options.write === true)
+      const version = this.readSchemaVersion(db)
+      if (version > SUPPORTED_SCHEMA_VERSION) {
+        return {
+          ok: false,
+          error: {
+            code: 'SCHEMA_NEWER_THAN_SUPPORTED',
+            message: `本机数据库 schema 版本（${version}）高于当前支持的版本（${SUPPORTED_SCHEMA_VERSION}）；请升级 GlassNews 后再读取。`,
+          },
+        }
       }
-      return handler(db)
-    } catch {
-      return fallback
+      return { ok: true, value: handler(db) }
+    } catch (error) {
+      if (error instanceof ToolFailure) {
+        return { ok: false, error: { code: error.code, message: error.message } }
+      }
+      if (isSqliteBusyError(error)) {
+        return {
+          ok: false,
+          error: { code: 'DB_BUSY', message: '本机 GlassNews 数据库正被其他进程写入并处于锁定状态；请稍后重试，无需关闭桌面端。' },
+        }
+      }
+      if (isSqliteUnavailableError(error)) {
+        return {
+          ok: false,
+          error: { code: 'DB_UNAVAILABLE', message: '本机 GlassNews 数据库当前不可读取（文件损坏或无法打开）；请在桌面端运行存储体检或从备份恢复。' },
+        }
+      }
+      // 旧版 schema 缺表/缺列等局部查询错误保持既有宽容降级，避免只读工具整体失效。
+      return { ok: true, value: fallback as T }
     } finally {
       try {
         db?.close()
       } catch {
         // ignore close failures
       }
+    }
+  }
+
+  private openDatabase(dbPath: string, write: boolean): DatabaseSync {
+    const busyTimeoutMs = Math.max(1, Math.trunc(this.options.sqliteBusyTimeoutMs ?? 5000))
+    const pragmas = `PRAGMA busy_timeout = ${busyTimeoutMs};`
+    if (write) {
+      const db = new DatabaseSync(dbPath)
+      try {
+        db.exec(`${pragmas} PRAGMA foreign_keys = ON;`)
+        return db
+      } catch (error) {
+        try { db.close() } catch { /* ignore */ }
+        throw error
+      }
+    }
+    try {
+      const db = new DatabaseSync(dbPath, { readOnly: true })
+      try {
+        db.exec(pragmas)
+        return db
+      } catch (error) {
+        try { db.close() } catch { /* ignore */ }
+        throw error
+      }
+    } catch (readonlyError) {
+      if (isSqliteBusyError(readonlyError)) throw readonlyError
+      // 只读介质或脏 WAL 无 -shm 等只读打开失败场景：回退为可写打开但不改 journal_mode。
+      const db = new DatabaseSync(dbPath)
+      try {
+        db.exec(pragmas)
+        return db
+      } catch (error) {
+        try { db.close() } catch { /* ignore */ }
+        throw error
+      }
+    }
+  }
+
+  private readSchemaVersion(db: DatabaseSync): number {
+    try {
+      const row = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value?: unknown } | undefined
+      return Number(row?.value ?? 0) || 0
+    } catch (error) {
+      if (isSqliteBusyError(error) || isSqliteUnavailableError(error)) throw error
+      // 旧库尚未创建 schema_meta：按版本 0 继续，由各工具按可用表降级。
+      return 0
     }
   }
 
@@ -281,9 +379,14 @@ export class GlassNewsCoreService implements HandlerHost {
     return handleGetPrompt(this, name, rawArgs)
   }
 
-  /** CLI `glassnews status` 使用的本地诊断摘要（不含密钥）。 */
+  /** CLI `glassnews status` 使用的本地诊断摘要（不含密钥与本机绝对路径）。 */
   describeCliStatus(): ToolEnvelope {
-    return { ok: true, data: redactSensitivePayload({ ...readStatus(this), dataDir: this.dataDir }) }
+    try {
+      return { ok: true, data: redactSensitivePayload(readStatus(this)) }
+    } catch (error) {
+      if (error instanceof ToolFailure) return this.fail(error.code, error.message)
+      return this.fail('INTERNAL_ERROR', redactSensitiveText(error instanceof Error ? error.message : String(error)))
+    }
   }
 }
 
