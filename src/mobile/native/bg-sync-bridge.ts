@@ -12,6 +12,7 @@ export interface MobileBgSyncConfigUpload {
 export interface GlassNewsBgSyncPluginInterface {
   saveConfig(options: MobileBgSyncConfigUpload): Promise<void>
   consumeInbox(): Promise<{ itemsJson: string }>
+  ackInbox?(options: { ids: string[] }): Promise<void>
   ensureNotificationPermission(): Promise<{ granted: boolean }>
 }
 
@@ -23,6 +24,7 @@ export interface MobileBgSyncBridge {
   readonly backend: MobileBgSyncBackend
   saveConfig(configJson: string): Promise<boolean>
   consumeInbox(): Promise<string>
+  ackInbox?(ids: string[]): Promise<boolean>
   ensureNotificationPermission(): Promise<boolean>
 }
 
@@ -67,6 +69,15 @@ export function createMobileBgSyncBridge(options: CreateMobileBgSyncBridgeOption
         return typeof res?.itemsJson === 'string' ? res.itemsJson : ''
       } catch {
         return ''
+      }
+    },
+    async ackInbox(ids: string[]): Promise<boolean> {
+      try {
+        if (!plugin.ackInbox) return false
+        await plugin.ackInbox({ ids })
+        return true
+      } catch {
+        return false
       }
     },
     async ensureNotificationPermission(): Promise<boolean> {

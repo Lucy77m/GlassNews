@@ -3,6 +3,7 @@ package com.glassnews.app.mobile;
 import android.Manifest;
 import android.content.Context;
 import android.os.Build;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -12,16 +13,17 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Stage A4 W4 — native bridge for the background sync probe.
  *
  * - `saveConfig` validates/sanitizes the non-secret config JSON, writes
  *   `background_sync_config.json` and schedules/cancels the persisted JobScheduler job.
- * - `consumeInbox` atomically returns and clears `background_sync_inbox.json`.
+ * - `consumeInbox` returns a snapshot; `ackInbox` removes only durably handled items.
  * - `ensureNotificationPermission` requests POST_NOTIFICATIONS on Android 13+ on demand
  *   (never at cold start) and resolves the current grant state.
  */
@@ -37,8 +39,6 @@ import java.nio.charset.StandardCharsets;
 public class GlassNewsBgSyncPlugin extends Plugin {
 
     public static final String CONFIG_FILENAME = "background_sync_config.json";
-    public static final String INBOX_FILENAME = "background_sync_inbox.json";
-    private static final int MAX_INBOX_READ_BYTES = 512 * 1024;
 
     @PluginMethod
     public void saveConfig(PluginCall call) {
@@ -74,34 +74,39 @@ public class GlassNewsBgSyncPlugin extends Plugin {
             call.reject("Android context unavailable");
             return;
         }
-        String raw = "{\"items\":[]}";
-        synchronized (GlassNewsBgSyncJobService.INBOX_LOCK) {
-            File file = new File(context.getFilesDir(), INBOX_FILENAME);
-            if (file.isFile()) {
-                try (FileInputStream in = new FileInputStream(file)) {
-                    byte[] bytes = readLimited(in, MAX_INBOX_READ_BYTES);
-                    if (bytes != null && bytes.length > 0) {
-                        raw = new String(bytes, StandardCharsets.UTF_8);
-                    }
-                } catch (Exception ignored) {
-                    raw = "{\"items\":[]}";
-                }
-                try {
-                    // Consume is destructive: delete the inbox after a copy is captured.
-                    // Deleting before returning avoids duplicate ingestion on retries.
-                    if (!file.delete()) {
-                        try (FileOutputStream clear = new FileOutputStream(file)) {
-                            clear.write("{\"items\":[]}".getBytes(StandardCharsets.UTF_8));
-                        }
-                    }
-                } catch (Exception ignored) {
-                    // A failed clear leaves the next consume to re-read; JS side dedupes by URL.
-                }
-            }
+        try {
+            String raw = new GlassNewsBackgroundInbox(context.getFilesDir()).snapshot();
+            JSObject result = new JSObject();
+            result.put("itemsJson", raw);
+            call.resolve(result);
+        } catch (Exception failure) {
+            call.reject("Unable to read the background inbox");
         }
-        JSObject result = new JSObject();
-        result.put("itemsJson", raw);
-        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void ackInbox(PluginCall call) {
+        Context context = getContext();
+        JSArray input = call.getArray("ids");
+        if (context == null || input == null || input.length() > BackgroundSyncConfigCodec.MAX_INBOX_ITEMS) {
+            call.reject("Invalid background inbox acknowledgement");
+            return;
+        }
+        Set<String> ids = new HashSet<>();
+        for (int i = 0; i < input.length(); i++) {
+            String id = input.optString(i, "");
+            if (id.isEmpty() || id.length() > 160) {
+                call.reject("Invalid background inbox acknowledgement");
+                return;
+            }
+            ids.add(id);
+        }
+        try {
+            new GlassNewsBackgroundInbox(context.getFilesDir()).acknowledge(ids);
+            call.resolve();
+        } catch (Exception failure) {
+            call.reject("Unable to acknowledge the background inbox");
+        }
     }
 
     @PluginMethod
@@ -131,21 +136,4 @@ public class GlassNewsBgSyncPlugin extends Plugin {
         call.resolve(result);
     }
 
-    private static byte[] readLimited(FileInputStream in, int maxBytes) throws Exception {
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        int total = 0;
-        int read;
-        while ((read = in.read(buffer)) >= 0) {
-            if (read == 0) {
-                continue;
-            }
-            total += read;
-            if (total > maxBytes) {
-                return null;
-            }
-            out.write(buffer, 0, read);
-        }
-        return out.toByteArray();
-    }
 }

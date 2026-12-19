@@ -18,7 +18,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -35,9 +34,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.net.ssl.HttpsURLConnection;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.xmlpull.v1.XmlPullParser;
 
 /**
@@ -56,12 +52,9 @@ public class GlassNewsBgSyncJobService extends JobService {
     public static final String CHANNEL_ID = "glassnews_background_digest";
     public static final int NOTIFICATION_ID = 42;
     public static final String CONFIG_FILENAME = "background_sync_config.json";
-    public static final String INBOX_FILENAME = "background_sync_inbox.json";
     static final String PREFS_NAME = "glassnews_bg_sync_v1";
     static final String PREFS_KEY_DAY = "notify_day";
     static final String PREFS_KEY_COUNT = "notify_count";
-
-    static final Object INBOX_LOCK = new Object();
 
     private static final int CONNECT_TIMEOUT_MS = 8_000;
     private static final int READ_TIMEOUT_MS = 8_000;
@@ -128,7 +121,7 @@ public class GlassNewsBgSyncJobService extends JobService {
         return false;
     }
 
-    private void runProbe() {
+    private void runProbe() throws Exception {
         BackgroundSyncConfigCodec.Config config = readConfig();
         if (config == null || !config.enabled || config.feeds.isEmpty()) {
             return;
@@ -197,7 +190,7 @@ public class GlassNewsBgSyncJobService extends JobService {
         }
 
         if (!newItems.isEmpty()) {
-            appendInbox(newItems);
+            new GlassNewsBackgroundInbox(getFilesDir()).append(newItems);
         }
         maybeNotify(config, notifyItems, now);
     }
@@ -216,82 +209,6 @@ public class GlassNewsBgSyncJobService extends JobService {
         } catch (Exception ex) {
             return null;
         }
-    }
-
-    private void appendInbox(List<BackgroundSyncConfigCodec.InboxItem> items) {
-        synchronized (INBOX_LOCK) {
-            try {
-                File file = new File(getFilesDir(), INBOX_FILENAME);
-                List<String> existing = readExistingInboxItems(file);
-                JSONArray merged = new JSONArray();
-                for (String raw : existing) {
-                    try {
-                        merged.put(new JSONObject(raw));
-                    } catch (JSONException ignored) {
-                        // drop corrupt existing rows
-                    }
-                }
-                for (BackgroundSyncConfigCodec.InboxItem item : items) {
-                    if (!item.isValid()) {
-                        continue;
-                    }
-                    try {
-                        merged.put(item.toJson());
-                    } catch (JSONException ignored) {
-                        // skip malformed entry
-                    }
-                }
-                int start = Math.max(0, merged.length() - BackgroundSyncConfigCodec.MAX_INBOX_ITEMS);
-                JSONArray trimmed = new JSONArray();
-                for (int i = start; i < merged.length(); i++) {
-                    trimmed.put(merged.optJSONObject(i));
-                }
-                JSONObject root = new JSONObject();
-                root.put("items", trimmed);
-                byte[] bytes = root.toString().getBytes(StandardCharsets.UTF_8);
-                try (FileOutputStream out = new FileOutputStream(file)) {
-                    out.write(bytes);
-                    out.flush();
-                }
-            } catch (Exception ignored) {
-                // Storage failures degrade honestly; next probe retries.
-            }
-        }
-    }
-
-    private static List<String> readExistingInboxItems(File file) {
-        List<String> out = new ArrayList<>();
-        if (!file.isFile()) {
-            return out;
-        }
-        try (FileInputStream in = new FileInputStream(file)) {
-            byte[] bytes = readLimited(in, 512 * 1024);
-            if (bytes == null) {
-                return out;
-            }
-            String text = new String(bytes, StandardCharsets.UTF_8).trim();
-            if (text.isEmpty()) {
-                return out;
-            }
-            JSONArray array;
-            if (text.startsWith("[")) {
-                array = new JSONArray(text);
-            } else {
-                JSONObject root = new JSONObject(text);
-                array = root.optJSONArray("items");
-            }
-            if (array != null) {
-                for (int i = 0; i < array.length(); i++) {
-                    JSONObject item = array.optJSONObject(i);
-                    if (item != null) {
-                        out.add(item.toString());
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-            // Corrupt inbox is safely ignored and replaced with fresh items.
-        }
-        return out;
     }
 
     private void maybeNotify(

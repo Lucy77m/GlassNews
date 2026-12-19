@@ -707,11 +707,10 @@ export async function consumeMobileBackgroundSyncInbox(
     loggedMatches: 0,
     skipped: 0,
   }
-  const rawJson =
-    options.rawItemsJson !== undefined
-      ? options.rawItemsJson
-      : await (options.bridge ?? createMobileBgSyncBridge()).consumeInbox()
-  const items = parseInboxItems(rawJson).slice(0, 50)
+  const bridge = options.rawItemsJson === undefined ? options.bridge ?? createMobileBgSyncBridge() : null
+  const rawJson = options.rawItemsJson ?? await bridge?.consumeInbox() ?? ''
+  // Native retention is capped at 100 rows. Acknowledge the same snapshot only after storage writes.
+  const items = parseInboxItems(rawJson).slice(0, 100)
   if (items.length === 0) return result
   const now = options.now ?? new Date()
   const nowIso = now.toISOString()
@@ -719,6 +718,7 @@ export async function consumeMobileBackgroundSyncInbox(
   const existingByUrl = new Set(existingSources.map((s) => s.normalized_url))
   const rules = await repo.listLocalAutomationRules()
   const knownRuleIds = new Set(rules.map((r) => r.id))
+  const acknowledgedIds = new Set<string>()
 
   for (const raw of items) {
     result.consumed += 1
@@ -803,6 +803,12 @@ export async function consumeMobileBackgroundSyncInbox(
       })
       if (inserted) result.loggedMatches += 1
     }
+    // Only acknowledge a stable, validated item after both source and match writes have resolved.
+    if (typeof rec.id === 'string' && rec.id === itemId && rec.id.length > 0) acknowledgedIds.add(itemId)
+  }
+  // A browser/preview memory fallback is not a durable import.
+  if (repo.driverName !== 'memory' && bridge?.ackInbox && acknowledgedIds.size > 0) {
+    await bridge.ackInbox([...acknowledgedIds])
   }
   return result
 }
