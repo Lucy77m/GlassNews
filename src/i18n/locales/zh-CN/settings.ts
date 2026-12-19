@@ -851,6 +851,7 @@ export const settings = {
   'settings.theFormatSelectedByDefault': '打开「导出报告」时默认选中的格式。',
   'settings.theFullWorkbenchBackupHas': '全量工作台备份已导出（不含任何密钥与登录凭据）',
   'settings.theFullWorkbenchBackupHas2': '全量工作台备份已恢复，请重载应用使新数据生效',
+  'settings.mobileBackupSubsetImported': '从手机版备份新增 {count} 条兼容记录，保留了桌面原有数据和设置。',
   'settings.theGlobalShortcutKeyCannot': '当前桌面未能注册全局快捷键，仍可在应用内使用快速导入。',
   'settings.theInterfaceAddressMustStart': '接口地址须以 http:// 或 https:// 开头且为有效 URL',
   'settings.theInterfaceEnablesTheFrosted': '界面仅对关键悬浮控件启用毛玻璃效果，并将同屏数量控制在 8 个以内，以保持滚动与阅读流畅。',

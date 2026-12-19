@@ -152,6 +152,7 @@ export interface BackupImportResult {
   restoredAt?: string
   counts?: BackupCounts
   rolledBack?: boolean
+  mobileSubsetRecords?: number
   error?: string
 }
 

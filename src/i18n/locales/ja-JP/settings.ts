@@ -852,6 +852,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.theFormatSelectedByDefault': 'レポートのエクスポートを開くときにデフォルトで選択される形式。',
   'settings.theFullWorkbenchBackupHas': 'ワークベンチの完全なバックアップがエクスポートされました (キーとログイン認証情報は含まれません)。',
   'settings.theFullWorkbenchBackupHas2': 'ワークベンチの完全バックアップが復元されました。新しいデータを有効にするには、アプリケーションをリロードしてください。',
+  'settings.mobileBackupSubsetImported': 'モバイル版のバックアップから互換性のある {count} 件を追加しました。デスクトップの既存データと設定は保持しています。',
   'settings.theGlobalShortcutKeyCannot': '現在のデスクトップにグローバル ショートカット キーを登録することはできませんが、アプリケーション内でクイック インポートを使用することはできます。',
   'settings.theInterfaceAddressMustStart': 'インターフェイス アドレスは http:// または https:// で始まり、有効な URL である必要があります。',
   'settings.theInterfaceEnablesTheFrosted': 'このインターフェイスでは、キーのフローティング コントロールに対してのみすりガラス効果を有効にし、スムーズなスクロールと読み取りを維持するために同時画面数を 8 以内に制御します。',

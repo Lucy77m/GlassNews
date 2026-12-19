@@ -6,6 +6,7 @@ import { conflicts } from './backend/backup-evidence'
 import { atomicWriteUtf8, BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_BACKUP_FILE_BYTES, SUPPORTED_BACKUP_SCHEMA_VERSIONS, sanitizeBackupUrl, redactWebhookUrls, stripSecretsDeep } from './backup-sanitize'
 import { buildFullWorkspaceBackup } from './backup-export'
 import { restoreFullWorkspaceBackupPayload, validateBackupPayload } from './backup-import'
+import { importMobileBackupSubset, isMobileBackupV4 } from './backup-mobile-subset'
 import {
   summarizeBackupCounts,
   type BackupExportResult,
@@ -104,7 +105,7 @@ export async function importBackupWithDialog(
   beforeRestore?: () => Promise<void>,
 ): Promise<BackupImportResult> {
   const options: Electron.OpenDialogOptions = {
-    title: '选择 GlassNews 全量工作台备份文件',
+    title: '选择 GlassNews 备份文件',
     properties: ['openFile'],
     filters: [{ name: 'GlassNews 备份文件 (*.json)', extensions: ['json'] }],
   }
@@ -115,7 +116,21 @@ export async function importBackupWithDialog(
     return { ok: false, canceled: true }
   }
   try {
-    const payload = JSON.parse(readFileSync(picked.filePaths[0],'utf8'))
+    const file = picked.filePaths[0]
+    if (statSync(file).size > MAX_BACKUP_FILE_BYTES) {
+      return { ok: false, error: '备份文件超过 50 MB 上限，已拒绝导入' }
+    }
+    const payload = JSON.parse(readFileSync(file, 'utf8')) as unknown
+    if (isMobileBackupV4(payload)) {
+      const preview = await dialog.showMessageBox({
+        type: 'question', buttons: ['取消', '导入共有数据'], defaultId: 0, cancelId: 0,
+        message: '将仅从手机版备份导入兼容的数据，不替换当前工作台',
+        detail: '支持订阅与分组、收藏、关注、已读、高亮、播放进度、周报与选题单。保留桌面已有记录；不导入设置、凭据、自动规则或监测配置。',
+      })
+      if (preview.response !== 1) return { ok: false, canceled: true }
+      await beforeRestore?.()
+      return importMobileBackupSubset(payload)
+    }
     const result = validateBackupPayload(payload)
     if (!result.ok) return result
     const db = getDatabase()
