@@ -93,6 +93,9 @@ export class MobileAudioController {
   private ttsLang = 'zh-CN'
   private currentUtteranceId: string | null = null
   private lastPersistAtMs = 0
+  private lastNativeUpdateMs = Number.NEGATIVE_INFINITY
+  private lastNativePosition: number | null = null
+  private mediaSessionWithHandlers: MediaSession | null = null
   private playbackCompleteHandler: (() => void | Promise<void>) | null = null
   private sleepTimerHandle: ReturnType<typeof setTimeout> | null = null
   private sleepTimerEndsAtMs: number | null = null
@@ -181,10 +184,22 @@ export class MobileAudioController {
     }
   }
 
-  private setState(patch: Partial<MobileAudioStateSnapshot>): void {
-    this.state = { ...this.state, ...patch }
-    this.updateMediaSession()
-    this.syncMediaService()
+  private setState(patch: Partial<MobileAudioStateSnapshot>, positionTick = false): void {
+    const previous = this.state
+    this.state = { ...previous, ...patch }
+    const changed = previous.mode !== this.state.mode || previous.status !== this.state.status ||
+      previous.title !== this.state.title || previous.audioUrl !== this.state.audioUrl ||
+      previous.articleUrl !== this.state.articleUrl || previous.rate !== this.state.rate ||
+      previous.paragraphCount !== this.state.paragraphCount || previous.durationSec !== this.state.durationSec
+    const position = this.state.mode === 'tts' ? this.state.paragraphIndex : this.state.positionSec
+    const now = Date.now()
+    if (changed || (position !== this.lastNativePosition && (!positionTick || now < this.lastNativeUpdateMs || now - this.lastNativeUpdateMs >= 5_000))) {
+      this.lastNativeUpdateMs = now
+      this.lastNativePosition = position
+      this.updateMediaSession(previous)
+      // Web MediaSession is already updated here. Only native has a separate foreground service.
+      if (this.media.backend !== 'web') this.syncMediaService()
+    }
     const snapshot = this.getState()
     for (const fn of this.listeners) {
       try {
@@ -195,7 +210,7 @@ export class MobileAudioController {
     }
   }
 
-  private updateMediaSession(): void {
+  private updateMediaSession(previous: MobileAudioStateSnapshot): void {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !navigator.mediaSession) {
       return
     }
@@ -203,15 +218,25 @@ export class MobileAudioController {
       const ms = navigator.mediaSession
       if (this.state.mode === 'idle') {
         ms.playbackState = 'none'
+        ms.metadata = null
         return
       }
-      ms.playbackState = this.state.status === 'playing' ? 'playing' : 'paused'
-      if (typeof MediaMetadata !== 'undefined' && this.state.title) {
+      const newSession = this.mediaSessionWithHandlers !== ms
+      if (newSession || previous.status !== this.state.status || previous.mode !== this.state.mode) {
+        ms.playbackState = this.state.status === 'playing' ? 'playing' : 'paused'
+      }
+      if ((newSession || previous.title !== this.state.title || previous.mode !== this.state.mode) && typeof MediaMetadata !== 'undefined' && this.state.title) {
         ms.metadata = new MediaMetadata({
           title: this.state.title,
           artist: this.state.mode === 'podcast' ? 'GlassNews Podcast' : 'GlassNews TTS',
         })
       }
+      if (this.state.mode === 'podcast' && Number.isFinite(this.state.durationSec) && this.state.durationSec > 0) {
+        try { ms.setPositionState?.({ duration: this.state.durationSec, playbackRate: this.state.rate,
+          position: Math.max(0, Math.min(this.state.durationSec, this.state.positionSec)) }) } catch { /* unsupported */ }
+      }
+      if (!newSession) return
+      this.mediaSessionWithHandlers = ms
       ms.setActionHandler('play', () => {
         void this.resume()
       })
@@ -443,11 +468,12 @@ export class MobileAudioController {
       this.setState({ durationSec: dur })
     })
     audio.addEventListener('timeupdate', () => {
+      if (this.audioEl !== audio) return
       this.setState({
         positionSec: Number.isFinite(audio.currentTime) ? audio.currentTime : this.state.positionSec,
         durationSec:
           Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : this.state.durationSec,
-      })
+      }, true)
       void this.persistCurrentState(false)
     })
     audio.addEventListener('ended', () => {
