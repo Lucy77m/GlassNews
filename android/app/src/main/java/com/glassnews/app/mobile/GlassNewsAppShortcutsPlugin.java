@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.view.HapticFeedbackConstants;
@@ -68,6 +69,27 @@ public class GlassNewsAppShortcutsPlugin extends Plugin {
     public void load() {
         super.load();
         activeInstance = this;
+    }
+
+    /** Set only this activity's status inset from one opaque paper color. */
+    @PluginMethod
+    public void setPaperStatusBar(PluginCall call) {
+        String color = call.getString("color");
+        if (color == null || !color.matches("#[0-9a-fA-F]{6}")) {
+            call.reject("Expected an opaque paper color");
+            return;
+        }
+        if (!(getActivity() instanceof MainActivity activity)) {
+            JSObject result = new JSObject();
+            result.put("applied", false);
+            call.resolve(result);
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            JSObject result = new JSObject();
+            result.put("applied", activity.applyPaperStatusBar(Color.parseColor(color)));
+            call.resolve(result);
+        });
     }
 
     /** Use view feedback to respect system preferences without requesting VIBRATE. */

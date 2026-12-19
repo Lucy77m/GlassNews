@@ -20,6 +20,8 @@ export type MobileFeedbackStatus = 'opened' | 'copy_failed' | 'open_failed'
 export interface GlassNewsAppShortcutsPluginInterface {
   /** Copies fixed safe metadata, then asks Android for a browser. No arguments. */
   reportFeedback?(): Promise<{ status: MobileFeedbackStatus }>
+  /** Android 15+ only: paint the top status inset and set matching system glyphs. */
+  setPaperStatusBar?(options: { color: string }): Promise<{ applied: boolean }>
   feedback?(options: { kind: string }): Promise<void>
   /** Returns and clears the pending shortcut action (cold-start consumed once). */
   consumePendingAction(): Promise<{ action: string | null }>

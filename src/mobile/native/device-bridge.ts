@@ -66,6 +66,14 @@ export async function syncMobileStatusBar(themeId: PaperThemeId): Promise<void> 
   }
 
   if (Capacitor.isNativePlatform()) {
+    if (Capacitor.getPlatform() === 'android') {
+      try {
+        const result = await GlassNewsAppShortcuts.setPaperStatusBar?.({ color: bg })
+        if (result?.applied === true) return
+      } catch {
+        // An older native host can lack the edge-to-edge paper method.
+      }
+    }
     try {
       await StatusBar.setStyle({
         style: theme.isDark ? Style.Dark : Style.Light,

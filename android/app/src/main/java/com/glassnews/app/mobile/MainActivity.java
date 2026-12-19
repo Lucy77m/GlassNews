@@ -1,13 +1,19 @@
 package com.glassnews.app.mobile;
 
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
@@ -31,6 +37,9 @@ public class MainActivity extends BridgeActivity {
     private int lastInsetBottom = 0;
     private int lastInsetLeft = 0;
     private int lastImeHeight = 0;
+    private final ColorDrawable statusBarPaper = new ColorDrawable();
+    private View statusBarPaperHost;
+    private int statusBarInsetTop = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,6 +74,19 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         dispatchIntents(intent);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        // Capacitor's legacy StatusBar plugin reapplies its initial style in super.
+        syncStatusBarPaperIcons();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        syncStatusBarPaperIcons();
     }
 
     private void dispatchIntents(Intent intent) {
@@ -102,6 +124,13 @@ public class MainActivity extends BridgeActivity {
         if (root == null) {
             return;
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            statusBarPaperHost = root;
+            // Draw into the existing top padding, not into or on top of WebView content.
+            root.getOverlay().add(statusBarPaper);
+            root.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> updateStatusBarPaperBounds());
+            applyPaperStatusBar(getColor(R.color.splash_paper_background));
+        }
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
             Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
@@ -113,6 +142,10 @@ public class MainActivity extends BridgeActivity {
             lastInsetBottom = bottom;
             lastInsetLeft = Math.max(0, bars.left);
             lastImeHeight = imeHeight;
+            if (statusBarPaperHost != null) {
+                statusBarInsetTop = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+                updateStatusBarPaperBounds();
+            }
             Bridge bridge = getBridge();
             if (bridge != null) {
                 injectViewportInsets(bridge.getWebView());
@@ -120,6 +153,33 @@ public class MainActivity extends BridgeActivity {
             return windowInsets;
         });
         ViewCompat.requestApplyInsets(root);
+    }
+
+    /** One main-thread operation: the painted color is also the source of glyph contrast. */
+    boolean applyPaperStatusBar(int color) {
+        if (statusBarPaperHost == null || isFinishing() || isDestroyed() || Color.alpha(color) != 255) {
+            return false;
+        }
+        statusBarPaper.setColor(color);
+        updateStatusBarPaperBounds();
+        syncStatusBarPaperIcons();
+        return true;
+    }
+
+    private void updateStatusBarPaperBounds() {
+        View host = statusBarPaperHost;
+        if (host == null) return;
+        int height = Math.max(0, Math.min(host.getHeight(), statusBarInsetTop));
+        statusBarPaper.setBounds(0, 0, host.getWidth(), height);
+    }
+
+    private void syncStatusBarPaperIcons() {
+        if (statusBarPaperHost == null) return;
+        int paper = statusBarPaper.getColor();
+        boolean darkGlyphs = ColorUtils.calculateContrast(Color.BLACK, paper)
+            >= ColorUtils.calculateContrast(Color.WHITE, paper);
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+            .setAppearanceLightStatusBars(darkGlyphs);
     }
 
     private void injectViewportInsets(WebView webView) {
