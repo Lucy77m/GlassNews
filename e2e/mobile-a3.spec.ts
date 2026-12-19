@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 
 /**
@@ -58,31 +59,39 @@ test('Stage A3 E2E: front page / rumor desk / dossiers / copilot / briefing × p
   const page = await context.newPage()
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
+  const runOrigin = 'http://127.0.0.1:' + process.env.GN_MOBILE_E2E_PORT
+  const injected503 = new Set<string>()
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return
     const text = msg.text()
     const source = msg.location().url
     // Only this test's deliberate 503 is expected. Missing JS, fonts, images or other local assets must fail.
-    if (source && new URL(source).pathname === '/__gn_test_fetch' && /503/.test(text)) return
+    if (injected503.has(source) && /^Failed to load resource: the server responded with a status of 503\b/i.test(text)) return
     consoleErrors.push(text)
   })
   page.on('pageerror', (err) => pageErrors.push(err.message))
 
   await page.addInitScript(() => { window.__GN_MOBILE_TEST_FETCH_BASE__ = location.origin })
-  await page.route('**/__gn_test_fetch?**', route => route.fulfill({ status: 503, body: 'A3 intentional offline fixture' }))
+  await page.route(url => url.origin === runOrigin && url.pathname === '/__gn_test_fetch', route => {
+    injected503.add(route.request().url())
+    return route.fulfill({ status: 503, body: 'A3 intentional offline fixture' })
+  })
   await page.goto('/', { waitUntil: 'domcontentloaded' })
-    await dismissOnboardingIfShown(page)
+  await dismissOnboardingIfShown(page)
   await expect(page.getByTestId('mobile-tab-hot')).toBeVisible()
   await assertCleanLayout(page)
 
-  // 1. R18 rumor desk entry (only when the toolbar button is rendered)
+  // 1. Start with the real empty state, then seed a synthetic topic: the toolbar is a populated-state action.
+  await expect(page.getByTestId('mobile-empty-state')).toBeVisible()
+  const seed = '/@fs/' + resolve('e2e/mobile-a5-seed.ts').replaceAll('\\', '/')
+  await page.evaluate(async (url) => { const fixture = await import(url); await fixture.seedA5Ui() }, seed)
+  await page.reload()
   const rumorBtn = page.getByTestId('mobile-open-rumor-desk')
-  if ((await rumorBtn.count()) > 0) {
-    await rumorBtn.click()
-    await expect(page.getByTestId('mobile-rumor-desk')).toBeVisible({ timeout: 10_000 })
-    await assertCleanLayout(page)
-    await page.getByTestId('mobile-tab-hot').click()
-  }
+  await expect(rumorBtn).toBeVisible()
+  await rumorBtn.click()
+  await expect(page.getByTestId('mobile-rumor-desk')).toBeVisible({ timeout: 10_000 })
+  await assertCleanLayout(page)
+  await page.getByTestId('mobile-tab-hot').click()
 
   // 2. R21 briefing + R20 copilot entries from the library A3 shortcuts
   await page.getByTestId('mobile-tab-library').click()

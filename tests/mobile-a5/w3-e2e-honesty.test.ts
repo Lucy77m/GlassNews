@@ -15,6 +15,14 @@ describe('A5 N08: committed browser regressions must actually run each advertise
       expect(read(file)).not.toMatch(/if \(\/Failed to load resource\/i\.test\(text\)[^\n]+return/)
     }
   })
+  it('only tolerates a 503 that its own loopback route actually fulfilled; the rumor entry cannot silently skip', () => {
+    const flow = read('e2e/mobile-a3.spec.ts')
+    expect(flow).toContain('injected503.has(source)')
+    expect(flow).toContain('injected503.add(route.request().url())')
+    expect(flow).toContain("url.origin === runOrigin && url.pathname === '/__gn_test_fetch'")
+    expect(flow).toContain("expect(rumorBtn).toBeVisible()")
+    expect(flow).not.toContain('if ((await rumorBtn.count())')
+  })
   it('never accepts an old Vite process as the tested app', () => {
     const config = read('playwright.mobile.config.ts')
     expect(config).toContain('reuseExistingServer: false')
