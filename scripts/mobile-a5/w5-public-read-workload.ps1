@@ -94,21 +94,141 @@ function Start-A5PublicReadTransport($Session) {
  $Session.Line=$Session.Process.StandardOutput.ReadLineAsync()
 }
 
-function Wait-A5PublicStatus($Session,[int]$Seconds) {
+function New-A5PublicReadTrace {
+ return @{pending=@{};started=0;finished=0;ready=0;result=0;junitOk=0;finalCode=0;normalCode=$false;
+  sourceEnded=$false;bad=$false;readySha256=$null;resultSha256=$null}
+}
+
+function Read-A5PublicTransportStep($Session,[int]$Milliseconds) {
+ # One asynchronous reader for the entire lifetime. Never reopen a log or retain raw lines.
+ try{
+  if(!$Session.Line){return @{kind='EOF'}}
+  if(!$Session.Line.Wait($Milliseconds)){return @{kind='WAIT'}}
+  $line=$Session.Line.GetAwaiter().GetResult()
+  if($null -eq $line){$Session.Line=$null;return @{kind='EOF'}}
+  $Session.Line=$Session.Process.StandardOutput.ReadLineAsync()
+  return @{kind='LINE';line=$line}
+ }catch{return @{kind='BROKEN'}}
+}
+
+function Add-A5PublicReadLine($Session,[string]$Line) {
+ $t=$Session.Trace
+ $m=[regex]::Match($Line,'\AINSTRUMENTATION_STATUS: (class|test|current|numtests)=(.*)\z')
+ if($m.Success){
+  $key=$m.Groups[1].Value
+  $expected=switch -CaseSensitive ($key) {
+   'class' { 'com.glassnews.app.mobile.GlassNewsMobilePublicReadTest' }
+   'test' { 'readsOnlyOneExplicitlyAuthorizedPublicItem' }
+   default { '1' }
+  }
+  if($t.pending.ContainsKey($key) -or $t.finalCode -gt 0){$t.bad=$true}
+  $t.pending[$key]=($m.Groups[2].Value -ceq $expected)
+  return
+ }
+ $m=[regex]::Match($Line,'\AINSTRUMENTATION_STATUS_CODE: ?(-?[0-9]+)\z')
+ if($m.Success){
+  $code=$m.Groups[1].Value
+  if($t.finalCode -gt 0){$t.bad=$true}
+  if($code -cin @('1','0')){
+   if($t.pending.Count -ne 4 -or !$t.pending.class -or !$t.pending.test -or !$t.pending.current -or !$t.pending.numtests){$t.bad=$true}
+   if($code -ceq '1'){
+    $t.started++
+    if($t.started -ne 1 -or $t.finished -ne 0 -or $t.ready -ne 0){$t.bad=$true}
+   }else{
+    $t.finished++
+    if($t.finished -ne 1 -or $t.started -ne 1 -or $t.result -ne 1 -or $t.ready -ne 1){$t.bad=$true}
+   }
+  }elseif($code -cne '2' -or $t.pending.Count -gt 0){$t.bad=$true}
+  $t.pending.Clear()
+  return
+ }
+ if($Line -ceq 'OK (1 test)'){
+  $t.junitOk++
+  if($t.junitOk -ne 1 -or $t.finished -ne 1 -or $t.finalCode -ne 0){$t.bad=$true}
+  return
+ }
+ if($Line.StartsWith('INSTRUMENTATION_CODE:',[StringComparison]::Ordinal)){
+  $t.finalCode++
+  $t.normalCode=$Line -cmatch '\AINSTRUMENTATION_CODE: ?-1\z'
+  if($t.finalCode -ne 1 -or !$t.normalCode -or $t.junitOk -ne 1 -or $t.pending.Count -ne 0){$t.bad=$true}
+  return
+ }
+ if($Line -cmatch '\A(?:INSTRUMENTATION_(?:FAILED|ABORTED)|INSTRUMENTATION_RESULT: (?:shortMsg|longMsg)=|FAILURES!!!|Test run failed to complete|OK \()'){
+  $t.bad=$true
+  return
+ }
  $prefix='INSTRUMENTATION_STATUS: a5PublicRead='
+ if(!$Line.StartsWith($prefix,[StringComparison]::Ordinal)){return}
+ $mark=$Line.Substring($prefix.Length)
+ if($mark -cnotmatch '\AA5_PUBLIC_(?:READY|RESULT|NOT_RUN|INCOMPLETE):[a-zA-Z0-9_:-]{1,185}\z'){
+  $t.bad=$true
+  return
+ }
+ $parts=$mark.Split(':')
+ if($parts[0] -cin @('A5_PUBLIC_READY','A5_PUBLIC_RESULT')){
+  $isReady=$parts[0] -ceq 'A5_PUBLIC_READY'
+  $fieldCount=if($isReady){4}else{5}
+  if($parts.Length -ne $fieldCount -or $parts[1] -cne $Session.Nonce -or $parts[2] -cne $Session.Probe -or
+     $parts[-1] -cnotmatch '\A[a-f0-9]{64}\z' -or $t.started -ne 1 -or $t.finished -ne 0 -or $t.finalCode -ne 0){$t.bad=$true}
+  if($isReady){
+   $t.ready++
+   if($t.ready -ne 1 -or $t.result -ne 0 -or $Session.Phase -cne 'PREPARING'){$t.bad=$true}
+   $t.readySha256=$parts[-1]
+  }else{
+   $t.result++
+   if($t.result -ne 1 -or $t.ready -ne 1 -or $Session.Phase -cne 'OBSERVATION_PENDING'){$t.bad=$true}
+   $t.resultSha256=$parts[-1]
+  }
+ }else{$t.bad=$true}
+ return $mark
+}
+
+function Wait-A5PublicStatus($Session,[int]$Seconds) {
  $timer=[Diagnostics.Stopwatch]::StartNew()
  while($timer.Elapsed.TotalSeconds -lt $Seconds){
-  if(!$Session.Line.Wait(125)){continue}
-  $line=$Session.Line.GetAwaiter().GetResult()
-  if($null -eq $line){return $null}
-  $Session.Line=$Session.Process.StandardOutput.ReadLineAsync()
-  if($line.StartsWith($prefix,[StringComparison]::Ordinal)){
-   $mark=$line.Substring($prefix.Length)
-   if($mark -cnotmatch '\AA5_PUBLIC_(?:READY|RESULT|NOT_RUN|INCOMPLETE):[a-zA-Z0-9_:-]{1,185}\z'){throw 'Unexpected public-read status syntax'}
-   return $mark
-  }
+  $step=Read-A5PublicTransportStep $Session 125
+  if($step.kind -ceq 'WAIT'){continue}
+  if($step.kind -ceq 'EOF'){$Session.Trace.sourceEnded=$true;return $null}
+  if($step.kind -cne 'LINE'){$Session.Trace.bad=$true;return $null}
+  $mark=Add-A5PublicReadLine $Session $step.line
+  if($mark){return $mark}
  }
  return $null
+}
+
+function Confirm-A5PublicReadHostExit($Session,[int]$Milliseconds) {
+ if(!$Session.Process -or !$script:A5PublicOwnedClients.ContainsKey($Session.Nonce) -or
+    ![object]::ReferenceEquals($script:A5PublicOwnedClients[$Session.Nonce],$Session.Process)){return 'HOST_NOT_VERIFIED'}
+ $clock=[Diagnostics.Stopwatch]::StartNew()
+ try{
+  if(!$Session.Process.WaitForExit($Milliseconds)){return 'HOST_STILL_RUNNING'}
+  if(!$Session.Process.HasExited -or $Session.Process.ExitCode -ne 0){return 'HOST_NONZERO'}
+  if(!$Session.Drain -or !$Session.Drain.Wait([int][Math]::Max(0,($Milliseconds-$clock.ElapsedMilliseconds)))){return 'HOST_DRAIN_INCOMPLETE'}
+  return 'HOST_EXIT_ZERO'
+ }catch{return 'HOST_NOT_VERIFIED'}
+}
+
+function Complete-A5PublicReadTrace($Session) {
+ $t=$Session.Trace
+ $clock=[Diagnostics.Stopwatch]::StartNew()
+ while(!$t.sourceEnded -and $clock.ElapsedMilliseconds -lt 12000){
+  $step=Read-A5PublicTransportStep $Session 125
+  if($step.kind -ceq 'WAIT'){continue}
+  if($step.kind -ceq 'EOF'){$t.sourceEnded=$true;break}
+  if($step.kind -cne 'LINE'){$t.bad=$true;break}
+  [void](Add-A5PublicReadLine $Session $step.line)
+ }
+ $hostStatus=Confirm-A5PublicReadHostExit $Session ([int][Math]::Max(0,(12000-$clock.ElapsedMilliseconds)))
+ $status=if($t.bad){'GUEST_STREAM_FAILED_OR_OUT_OF_ORDER'}
+  elseif(!$t.sourceEnded){'GUEST_STREAM_NOT_ENDED'}
+  elseif($t.started -ne 1 -or $t.finished -ne 1 -or $t.ready -ne 1 -or $t.result -ne 1 -or
+         $t.junitOk -ne 1 -or $t.finalCode -ne 1 -or !$t.normalCode -or
+         $t.readySha256 -cne $Session.Prepared.readySha256 -or $t.resultSha256 -cne $Session.Observed.sha256){'GUEST_COMPLETION_UNPROVEN'}
+  elseif($hostStatus -cne 'HOST_EXIT_ZERO'){$hostStatus}
+  else{'COMPLETE'}
+ return [ordered]@{status=$status;ownedHost=$hostStatus;guestStdoutEnded=$t.sourceEnded;
+  caseStarts=$t.started;caseNormalFinishes=$t.finished;readyMarkers=$t.ready;resultMarkers=$t.result;
+  exactJUnitOk=$t.junitOk;normalInstrumentationCode=($t.finalCode -eq 1 -and $t.normalCode)}
 }
 
 function Get-A5PublicReadReceipt($Session,[string]$Leaf,[string]$Digest) {
@@ -136,7 +256,7 @@ function Start-A5PublicReadPreparation {
  $s=[pscustomobject]@{Probe=$Probe;Nonce=$Nonce;Commit=$BuildCommit;AppSha=([string]$apkRows[0].sha256).ToLowerInvariant();
   TestSha=([string]$apkRows[1].sha256).ToLowerInvariant();Run=$run;OwnerPid=[int]$record.ownedLauncherPid;
   Serial=$serial;Port=[int]$adbPort;GuestPath=$null;Evidence=$null;Process=$null;Line=$null;Drain=$null;
-  Phase='PREPARING';ReadiedAt=$null;Prepared=$null;Observed=$null}
+  Phase='PREPARING';ReadiedAt=$null;Prepared=$null;Observed=$null;Trace=(New-A5PublicReadTrace)}
  Assert-A5PublicLease $s
  Confirm-W5LiveOffline
  Assert-A5PublicBuild $s
@@ -149,7 +269,8 @@ function Start-A5PublicReadPreparation {
   $status=Wait-A5PublicStatus $s 150
   $parts=([string]$status).Split(':')
   if($parts.Length -ne 4 -or $parts[0] -cne 'A5_PUBLIC_READY' -or
-     $parts[1] -cne $Nonce -or $parts[2] -cne $Probe -or $parts[3] -cnotmatch '\A[a-f0-9]{64}\z'){
+     $parts[1] -cne $Nonce -or $parts[2] -cne $Probe -or $parts[3] -cnotmatch '\A[a-f0-9]{64}\z' -or
+     $s.Trace.bad -or $s.Trace.started -ne 1 -or $s.Trace.ready -ne 1){
    $reason='no_verified_offline_ready'
    if($parts.Length -eq 4 -and $parts[0] -ceq 'A5_PUBLIC_INCOMPLETE' -and
       $parts[1] -ceq $Nonce -and $parts[2] -ceq $Probe -and $parts[3] -cmatch '\A[a-f0-9]{64}\z'){
@@ -241,18 +362,26 @@ function Receive-A5PublicReadEvidence {
  param([Parameter(Mandatory)]$Session)
  Assert-A5PublicLease $Session
  if($Session.Phase -cne 'COLLECTABLE_OFFLINE_ONLY'){throw 'Complete the scoped observation before offline collection'}
- Confirm-W5LiveOffline
- $Session.Phase='COLLECTED'
  $obs=$Session.Observed
  $out=[ordered]@{probe=$Session.Probe;nonce=$Session.Nonce;commit=$Session.Commit;apkSHA256=$Session.AppSha;
   testAPKVersionSHA256=$Session.TestSha;httpStatus='UNKNOWN';uiResultCount=$null;nativeGetCount=$null;
-  scope='Single fixed candidate public GET: no redirect/fallback credit';outcome='NO_VERIFIED_RECEIPT'}
+  scope='Single fixed candidate public GET: no redirect/fallback credit';outcome='NO_VERIFIED_RECEIPT';sampleOutcome=$null;
+  instrumentationVerified=$false}
+ try{Confirm-W5LiveOffline}catch{
+  if(!$obs){throw}
+  $out.outcome='PARTIAL'
+  $out['finalization']=[ordered]@{status='GUEST_OFFLINE_UNVERIFIED';sealedReceipt=$false}
+  return $out
+ }
+ $Session.Phase='COLLECTED'
  if(!$obs){return $out}
  $out['receiptSha256']=$obs.sha256
  if($obs.marker -ceq 'A5_PUBLIC_INCOMPLETE'){
   $j=Get-A5PublicReadReceipt $Session 'failure.json' $obs.sha256
   if($j.result -cnotin @('NOT_RUN','OBSERVATION_INCOMPLETE') -or $j.httpStatus -cne 'UNKNOWN'){throw 'Invalid incomplete-read schema'}
   $out.outcome=$j.result
+  $out.sampleOutcome=$j.result
+  $out['finalization']=Complete-A5PublicReadTrace $Session
   return $out
  }
  $j=Get-A5PublicReadReceipt $Session 'receipt.json' $obs.sha256
@@ -271,10 +400,19 @@ function Receive-A5PublicReadEvidence {
  if($j.result -ceq 'SUCCESS_WITH_ITEMS' -and ($j.nativeGetCount -ne 1 -or $j.httpStatus -eq 'UNKNOWN' -or
     $j.httpStatus -lt 200 -or $j.httpStatus -ge 300 -or !$j.nativeReplyCompleted -or !$j.uiSettled -or
     $j.visibleResultCount -lt 1 -or $j.nonApprovedAppBridgeRequestsBlocked -ne 0)){throw 'UI and observed HTTP do not prove a fresh success'}
- $out.outcome=$j.result
+ $out.sampleOutcome=$j.result
  $out.httpStatus=$j.httpStatus
  $out.uiResultCount=$j.visibleResultCount
  $out.nativeGetCount=$j.nativeGetCount
+ $out['finalization']=Complete-A5PublicReadTrace $Session
+ # No credit while guest cleanup is incomplete. Check again after the same client has
+ # finished rather than relying only on the earlier offline collection precondition.
+ $out.finalization['guestCleanupOffline']=$false
+ try{Confirm-W5LiveOffline;$out.finalization.guestCleanupOffline=$true}catch{
+  if($out.finalization.status -ceq 'COMPLETE'){$out.finalization.status='GUEST_CLEANUP_UNVERIFIED'}
+ }
+ $out.instrumentationVerified=$out.finalization.status -ceq 'COMPLETE'
+ $out.outcome=if($out.instrumentationVerified){$j.result}else{'PARTIAL'}
  return $out
 }
 

@@ -28,32 +28,79 @@ $Shape='phone';$record=@{ownedLauncherPid=7123;api='37';freshGuestNoGlassNews=$t
 $serial='emulator-5574';$adbPort=27607;$BuildCommit='a'*40
 $package='com.glassnews.app.mobile';$testPackage=$package+'.test'
 $apkRows=@(@{sha256='b'*64},@{sha256='c'*64})
-$script:owned=$true;$script:offline=$true;$script:markerWrites=0;$script:starts=0
+$script:owned=$true;$script:offline=$true;$script:markerWrites=0;$script:starts=0;$script:pulls=0
 $script:fixtureBody=@{};$script:breakDigest=$false;$script:noReady=$false;$script:absentResult=$false
 $script:wantOutcome='SUCCESS_WITH_ITEMS';$script:wantHttp=200;$script:wantItems=2
+$script:tailMode='normal';$script:hostExit='HOST_EXIT_ZERO';$script:loseOfflineAtExit=$false
 function Test-W5Owned { return $script:owned }
 function Confirm-W5LiveOffline { if(!$script:offline){throw 'fixture requires offline'} }
 function Assert-A5PublicBuild($Session) { if($Session.AppSha -cne ('b'*64)){throw 'mock build mismatch'} }
-function Start-A5PublicReadTransport($Session) { $script:starts++ }
-function Wait-A5PublicStatus($Session,[int]$Seconds){
+function FixtureStatus($Session,[bool]$Ready){
  $j=[ordered]@{schema=1;result='';testNonce=$Session.Nonce;probe=$Session.Probe;
    commit=$Session.Commit;apkSHA256=$Session.AppSha;androidApi=37;device='isolated x86_64 AVD fixture'}
- if($Session.Phase -ceq 'PREPARING'){
+ if($Ready){
   if($script:noReady){return 'A5_PUBLIC_NOT_RUN:fixture_no_ready'}
   $leaf='prepared.json';$kind='A5_PUBLIC_READY';$j.result='PREPARED_NOT_RUN'
   $j['wifiLaunchRefreshOff']=$true;$j['backgroundJobsAbsent']=$true;$j['browserNetworkLoadsBlocked']=$true
   $j['httpStatus']='UNKNOWN';$j['actuallyClicked']=$false;$j['nativeGetCount']=0;$j['visibleBaselineCount']=0
- }elseif($Session.Phase -ceq 'OBSERVATION_PENDING'){
+ }else{
   if($script:absentResult){return $null}
   $leaf='receipt.json';$kind='A5_PUBLIC_RESULT';$j.result=$script:wantOutcome
   $j['nativeGetCount']=1;$j['visibleBaselineCount']=0;$j['visibleResultCount']=$script:wantItems
   $j['actuallyClicked']=$true;$j['uiSettled']=$true;$j['nativeReplyCompleted']=$true
   $j['httpStatus']=$script:wantHttp;$j['nonApprovedAppBridgeRequestsBlocked']=0
- }else{throw 'unexpected fixture status operation'}
+ }
  $script:fixtureBody[$leaf]=[Text.Encoding]::UTF8.GetBytes(($j|ConvertTo-Json -Depth 5))
  $sig=Get-A5PublicDigest $script:fixtureBody[$leaf]
  if($kind -ceq 'A5_PUBLIC_READY'){return ('{0}:{1}:{2}:{3}' -f $kind,$Session.Nonce,$Session.Probe,$sig)}
  return ('{0}:{1}:{2}:{3}:{4}' -f $kind,$Session.Nonce,$Session.Probe,$j.result,$sig)
+}
+function FixtureQueueCase([int]$Code,[string]$Method='readsOnlyOneExplicitlyAuthorizedPublicItem'){
+ $script:stream.Enqueue('INSTRUMENTATION_STATUS: class=com.glassnews.app.mobile.GlassNewsMobilePublicReadTest')
+ $script:stream.Enqueue('INSTRUMENTATION_STATUS: current=1')
+ $script:stream.Enqueue('INSTRUMENTATION_STATUS: numtests=1')
+ $script:stream.Enqueue('INSTRUMENTATION_STATUS: test='+$Method)
+ $script:stream.Enqueue('INSTRUMENTATION_STATUS_CODE: '+$Code)
+}
+function Start-A5PublicReadTransport($Session) {
+ $script:starts++
+ $script:stream=[Collections.Generic.Queue[string]]::new()
+ $script:resultQueued=$false
+ FixtureQueueCase 1
+ $script:stream.Enqueue('INSTRUMENTATION_STATUS: a5PublicRead='+(FixtureStatus $Session $true))
+ $script:stream.Enqueue('INSTRUMENTATION_STATUS_CODE: 2')
+}
+function Read-A5PublicTransportStep($Session,[int]$Milliseconds){
+ if($Session.Phase -ceq 'OBSERVATION_PENDING' -and !$script:resultQueued){
+  $script:resultQueued=$true
+  $mark=FixtureStatus $Session $false
+  if($mark){
+   if($script:tailMode -ceq 'wrong-nonce'){$mark=$mark.Replace($Session.Nonce,('e'*32))}
+   $script:stream.Enqueue('INSTRUMENTATION_STATUS: a5PublicRead='+$mark)
+   $script:stream.Enqueue('INSTRUMENTATION_STATUS_CODE: 2')
+   switch -CaseSensitive ($script:tailMode){
+    'aborted' { $script:stream.Enqueue('INSTRUMENTATION_ABORTED: synthetic completion failure') }
+    'short' {}
+    default {
+     if($script:tailMode -ceq 'wrong-case'){FixtureQueueCase 0 'differentCase'}
+     elseif($script:tailMode -ceq 'skipped'){FixtureQueueCase -3}
+     else{FixtureQueueCase 0}
+     if($script:tailMode -ceq 'two-finishes'){FixtureQueueCase 0}
+     $script:stream.Enqueue('INSTRUMENTATION_RESULT: stream=')
+     if($script:tailMode -ceq 'two-junit-tests'){$script:stream.Enqueue('OK (2 tests)')}
+     else{$script:stream.Enqueue('OK (1 test)')}
+     if($script:tailMode -ceq 'bad-code'){$script:stream.Enqueue('INSTRUMENTATION_CODE: -2')}
+     else{$script:stream.Enqueue('INSTRUMENTATION_CODE: -1')}
+    }
+   }
+  }
+ }
+ if($script:stream.Count){return @{kind='LINE';line=$script:stream.Dequeue()}}
+ return @{kind='EOF'}
+}
+function Confirm-A5PublicReadHostExit($Session,[int]$Milliseconds){
+ if($script:loseOfflineAtExit){$script:offline=$false}
+ return $script:hostExit
 }
 function Get-W5AdbRaw([string[]]$Remote,[string]$Local){
  Confirm-W5LiveOffline
@@ -65,6 +112,7 @@ function Get-W5AdbRaw([string[]]$Remote,[string]$Local){
  if(Test-Path -LiteralPath $Local){throw 'cannot replace mock evidence'}
  $b=if($script:breakDigest){[Text.Encoding]::UTF8.GetBytes('wrong fixture bytes')}else{$script:fixtureBody[$leaf]}
  [IO.File]::WriteAllBytes($Local,$b)
+ $script:pulls++
 }
 function Invoke-W5Adb([string[]]$Remote,[string]$Log){
  Confirm-W5LiveOffline
@@ -119,10 +167,19 @@ if($script:markerWrites -ne 1 -or !$script:offline){throw 'unexpected marker cou
 $script:offline=$false
 $pending=Wait-A5PublicReadObservation -Session $s
 if(!$pending.receiptMarkerSeen -or $pending.rawReceiptCollected){throw 'observation pulled data early'}
-Expect-Fail {Receive-A5PublicReadEvidence -Session $s} 'requires offline'
+$online=Receive-A5PublicReadEvidence -Session $s
+if($online.outcome -cne 'PARTIAL' -or $online.finalization.status -cne 'GUEST_OFFLINE_UNVERIFIED' -or
+   $online.instrumentationVerified -ne $false -or $online.httpStatus -cne 'UNKNOWN' -or $script:pulls -ne 1){
+ throw 'online collection consumed evidence or reported success'
+}
 $script:offline=$true
 $r=Receive-A5PublicReadEvidence -Session $s
-if($r.outcome -cne 'SUCCESS_WITH_ITEMS' -or $r.httpStatus -ne 200 -or $r.uiResultCount -ne 2 -or $r.nativeGetCount -ne 1){throw 'observation and UI were conflated'}
+if($r.outcome -cne 'SUCCESS_WITH_ITEMS' -or $r.httpStatus -ne 200 -or $r.uiResultCount -ne 2 -or
+   $r.nativeGetCount -ne 1 -or $r.finalization.status -cne 'COMPLETE' -or !$r.finalization.normalInstrumentationCode -or
+   $r.finalization.caseStarts -ne 1 -or $r.finalization.caseNormalFinishes -ne 1 -or
+   $r.finalization.exactJUnitOk -ne 1 -or $r.finalization.ownedHost -cne 'HOST_EXIT_ZERO' -or
+   !$r.finalization.guestStdoutEnded -or $r.instrumentationVerified -isnot [bool] -or !$r.instrumentationVerified -or
+   !$r.finalization.guestCleanupOffline){throw 'observation or full mechanism was not validated'}
 Stop-A5PublicReadPreparation -Session $s
 $r2=Start-A5PublicReadPreparation -Probe bbc-sport -Nonce ('e'*32)
 Expect-Fail {Grant-A5PublicReadOnce -Session $r2 -ProbeGrant (FixtureGrant $r2)} 'exist'
@@ -162,6 +219,83 @@ $s=Start-A5PublicReadPreparation -Probe bbc-technology-rss -Nonce ('e'*32)
 Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
 [void](Wait-A5PublicReadObservation -Session $s)
 Expect-Fail {Receive-A5PublicReadEvidence -Session $s} 'do not prove a fresh success'
+`)
+  })
+
+  psTest('does not pass on a sealed RESULT followed by an aborted mobile testcase', () => {
+    synthesize(String.raw`
+$script:tailMode='aborted'
+$s=Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('d'*32)
+Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
+[void](Wait-A5PublicReadObservation -Session $s)
+$r=Receive-A5PublicReadEvidence -Session $s
+if($r.outcome -cne 'PARTIAL' -or $r.finalization.status -cne 'GUEST_STREAM_FAILED_OR_OUT_OF_ORDER' -or
+   $r.sampleOutcome -cne 'SUCCESS_WITH_ITEMS' -or
+   $r.httpStatus -ne 200 -or $r.uiResultCount -ne 2){throw ('RESULT only was allowed to pass after abort: '+$r.outcome)}
+`)
+  })
+
+  psTest('does not pass on a complete guest footer while the owned host process has not exited', () => {
+    synthesize(String.raw`
+$script:hostExit='HOST_STILL_RUNNING'
+$s=Start-A5PublicReadPreparation -Probe bbc-technology-rss -Nonce ('d'*32)
+Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
+[void](Wait-A5PublicReadObservation -Session $s)
+$r=Receive-A5PublicReadEvidence -Session $s
+if($r.outcome -cne 'PARTIAL' -or $r.finalization.status -cne 'HOST_STILL_RUNNING' -or
+   $r.sampleOutcome -cne 'SUCCESS_WITH_ITEMS' -or
+   $r.httpStatus -ne 200 -or $r.uiResultCount -ne 2){throw ('RESULT only was allowed to pass before host exit: '+$r.outcome)}
+`)
+  })
+
+  psTest.each([
+    ['short', 'HOST_EXIT_ZERO', 'GUEST_COMPLETION_UNPROVEN'],
+    ['wrong-case', 'HOST_EXIT_ZERO', 'GUEST_STREAM_FAILED_OR_OUT_OF_ORDER'],
+    ['skipped', 'HOST_EXIT_ZERO', 'GUEST_STREAM_FAILED_OR_OUT_OF_ORDER'],
+    ['two-finishes', 'HOST_EXIT_ZERO', 'GUEST_STREAM_FAILED_OR_OUT_OF_ORDER'],
+    ['two-junit-tests', 'HOST_EXIT_ZERO', 'GUEST_STREAM_FAILED_OR_OUT_OF_ORDER'],
+    ['bad-code', 'HOST_EXIT_ZERO', 'GUEST_STREAM_FAILED_OR_OUT_OF_ORDER'],
+    ['normal', 'HOST_NONZERO', 'HOST_NONZERO'],
+    ['normal', 'HOST_DRAIN_INCOMPLETE', 'HOST_DRAIN_INCOMPLETE'],
+  ] as const)('retains only PARTIAL for tail %s / owned process %s', (tail, host, reason) => {
+    synthesize(
+      '$script:tailMode=' + literal(tail) + '; $script:hostExit=' + literal(host) + '; $reason=' + literal(reason) +
+      String.raw`
+$s=Start-A5PublicReadPreparation -Probe bbc-technology-rss -Nonce ('d'*32)
+Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
+[void](Wait-A5PublicReadObservation -Session $s)
+$r=Receive-A5PublicReadEvidence -Session $s
+if($r.outcome -cne 'PARTIAL' -or $r.instrumentationVerified -ne $false -or $r.finalization.status -cne $reason -or $r.httpStatus -ne 200 -or
+   $r.sampleOutcome -cne 'SUCCESS_WITH_ITEMS' -or $r.uiResultCount -ne 2){
+ throw ('invalid classification '+$r.outcome+' / '+$r.finalization.status)
+}
+`)
+  })
+
+  psTest('keeps a complete matching instrument result partial if guest cleanup is not proven after exit', () => {
+    synthesize(String.raw`
+$script:loseOfflineAtExit=$true
+$s=Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('d'*32)
+Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
+[void](Wait-A5PublicReadObservation -Session $s)
+$r=Receive-A5PublicReadEvidence -Session $s
+if($r.outcome -cne 'PARTIAL' -or $r.instrumentationVerified -ne $false -or
+   $r.finalization.status -cne 'GUEST_CLEANUP_UNVERIFIED' -or $r.finalization.guestCleanupOffline -ne $false -or
+   $r.httpStatus -ne 200 -or $r.sampleOutcome -cne 'SUCCESS_WITH_ITEMS'){
+ throw 'guest cleanup lost after owned exit should not pass'
+}
+`)
+  })
+
+  psTest('does not attach a result with a different nonce to the selected sample', () => {
+    synthesize(String.raw`
+$script:tailMode='wrong-nonce'
+$s=Start-A5PublicReadPreparation -Probe hn-thread -Nonce ('d'*32)
+Grant-A5PublicReadOnce -Session $s -ProbeGrant (FixtureGrant $s)
+$seen=Wait-A5PublicReadObservation -Session $s
+$r=Receive-A5PublicReadEvidence -Session $s
+if($seen.receiptMarkerSeen -or $r.outcome -cne 'NO_VERIFIED_RECEIPT' -or $script:pulls -ne 1 -or
+   $r.httpStatus -cne 'UNKNOWN'){throw 'different nonce was credited'}
 `)
   })
 })
