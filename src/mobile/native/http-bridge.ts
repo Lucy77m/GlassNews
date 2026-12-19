@@ -1,4 +1,5 @@
-import { Capacitor, CapacitorHttp, type HttpOptions, type HttpResponse } from '@capacitor/core'
+import { Capacitor, type HttpOptions, type HttpResponse } from '@capacitor/core'
+import { requestBoundMobileHttp, type BoundHttpPolicy, type BoundMobileHttpRequester } from './bound-http-bridge'
 import { assertSafePublicUrl, type FetchLike } from '@/core/http-fetch'
 import { isPrivateLanIpv4 } from '@/core/lan-transfer-protocol-pure'
 import { requireMobileLocalNetworkAccess } from './lan-transfer-bridge'
@@ -29,11 +30,21 @@ const ALLOWED_IMAGE_MIMES = new Set([
 
 export type CapacitorHttpRequester = (options: HttpOptions) => Promise<HttpResponse>
 
-export interface MobileFetchOptions {
+interface TransportOptions {
+  /** Unit fixtures only. App entry points never provide an unchecked requester. */
+  nativeRequest?: CapacitorHttpRequester
+  boundRequest?: BoundMobileHttpRequester
+}
+function sendNative(options: TransportOptions, request: HttpOptions, policy: BoundHttpPolicy, signal?: AbortSignal) {
+  if (options.boundRequest) return options.boundRequest(request, policy, signal)
+  if (options.nativeRequest) return runWithTimeout(options.nativeRequest(request), request.readTimeout ?? DEFAULT_TIMEOUT_MS, signal)
+  return requestBoundMobileHttp(request, policy, signal)
+}
+
+export interface MobileFetchOptions extends TransportOptions {
+  signal?: AbortSignal
   /** Override native detection (for unit tests). */
   isNative?: boolean
-  /** Override CapacitorHttp.request (for unit tests). */
-  nativeRequest?: CapacitorHttpRequester
   /** Override web fetch (for unit tests). */
   webFetch?: FetchLike
   /** Require https:// only (default false; built-in feeds use https). */
@@ -175,7 +186,7 @@ async function runWithTimeout<T>(promise: Promise<T>, timeoutMs: number, signal?
 
 /**
  * Create a strict hop-by-hop SSRF-guarded FetchLike for GlassNews Mobile.
- * - Android native: uses explicit CapacitorHttp.request with disableRedirects: true.
+ * - Android native: asks the checked transport to connect to an approved address for each hop.
  * - Dev browser: forwards to /__gn_dev_fetch (dev-only loopback middleware).
  * - E2E test browser: forwards to window.__GN_MOBILE_TEST_FETCH_BASE__ (127.0.0.1 only).
  * - Static non-native browser: refuses silently faking network and returns a controlled error.
@@ -185,8 +196,6 @@ export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
   const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
   const maxRedirects = Math.min(options.maxRedirects ?? MAX_REDIRECTS, MAX_REDIRECTS)
   const native = options.isNative ?? Capacitor.isNativePlatform()
-  const requester: CapacitorHttpRequester =
-    options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
   const webFetch: FetchLike =
     options.webFetch ?? ((fetchInput, fetchInit) => globalThis.fetch(fetchInput, fetchInit))
 
@@ -213,7 +222,7 @@ export function createMobileFetch(options: MobileFetchOptions = {}): FetchLike {
           disableRedirects: true,
           responseType: 'text',
         }
-        const res = await runWithTimeout(requester(httpOpts), timeoutMs, init?.signal ?? undefined)
+        const res = await sendNative(options, httpOpts, { scope: 'public', allowLan: false, userInitiated: false, maxBytes }, init?.signal ?? undefined)
         if (REDIRECT_STATUSES.has(res.status)) {
           const location = getHeaderCaseInsensitive(res.headers, 'location')
           if (!location) {
@@ -282,19 +291,17 @@ export async function fetchSafeMobileImage(
   options: MobileFetchOptions = {},
 ): Promise<string | null> {
   try {
-    let currentUrl = assertSafePublicUrl(rawUrl)
+    let currentUrl = assertSafePublicUrl(rawUrl, { requireHttps: true })
     const native = options.isNative ?? Capacitor.isNativePlatform()
     if (!native) return null
 
-    const requester: CapacitorHttpRequester =
-      options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
     const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
     const maxRedirects = Math.min(options.maxRedirects ?? MAX_REDIRECTS, MAX_REDIRECTS)
 
     let hops = 0
     while (true) {
-      const res = await runWithTimeout(
-        requester({
+      if (options.signal?.aborted) return null
+      const res = await sendNative(options, {
           url: currentUrl.toString(),
           method: 'GET',
           headers: {
@@ -304,13 +311,11 @@ export async function fetchSafeMobileImage(
           readTimeout: timeoutMs,
           disableRedirects: true,
           responseType: 'blob',
-        }),
-        timeoutMs,
-      )
+        }, { scope: 'public', allowLan: false, userInitiated: false, maxBytes: IMAGE_MAX_BYTES }, options.signal)
       if (REDIRECT_STATUSES.has(res.status)) {
         const location = getHeaderCaseInsensitive(res.headers, 'location')
         if (!location || hops >= maxRedirects) return null
-        currentUrl = assertSafePublicUrl(new URL(location, currentUrl).toString())
+        currentUrl = assertSafePublicUrl(new URL(location, currentUrl).toString(), { requireHttps: true })
         hops += 1
         continue
       }
@@ -322,7 +327,7 @@ export async function fetchSafeMobileImage(
       if (!ALLOWED_IMAGE_MIMES.has(contentType)) return null
       if (typeof res.data !== 'string' || !res.data.trim()) return null
       // Base64 size estimation: 3/4 of base64 length
-      const estimatedBytes = Math.floor((res.data.length * 3) / 4)
+      const estimatedBytes = Math.floor((res.data.length * 3) / 4) - (res.data.endsWith('==') ? 2 : res.data.endsWith('=') ? 1 : 0)
       if (estimatedBytes > IMAGE_MAX_BYTES) return null
       return `data:${contentType};base64,${res.data}`
     }
@@ -331,7 +336,7 @@ export async function fetchSafeMobileImage(
   }
 }
 
-export interface SelfHostedMobileFetchOptions {
+export interface SelfHostedMobileFetchOptions extends TransportOptions {
   /** Explicitly allow https:// RFC1918 LAN self-hosted endpoints (default false). */
   allowLanSelfHosted?: boolean
   /** Set only by explicit WebDAV UI actions, never foreground-return or startup sync. */
@@ -340,8 +345,6 @@ export interface SelfHostedMobileFetchOptions {
   localNetworkAccess?: typeof requireMobileLocalNetworkAccess
   /** Override native detection (for unit tests). */
   isNative?: boolean
-  /** Override CapacitorHttp.request (for unit tests). */
-  nativeRequest?: CapacitorHttpRequester
   /** Override web fetch (for unit tests). */
   webFetch?: FetchLike
   /** Hard byte ceiling (default 4 MB). */
@@ -367,8 +370,6 @@ export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOption
   const maxBytes = Math.min(options.maxBytes ?? SELF_HOSTED_MAX_BYTES, SELF_HOSTED_MAX_BYTES)
   const timeoutMs = Math.min(options.timeoutMs ?? SELF_HOSTED_TIMEOUT_MS, SELF_HOSTED_TIMEOUT_MS)
   const native = options.isNative ?? Capacitor.isNativePlatform()
-  const requester: CapacitorHttpRequester =
-    options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
   const webFetch: FetchLike =
     options.webFetch ?? ((fetchInput, fetchInit) => globalThis.fetch(fetchInput, fetchInit))
 
@@ -399,7 +400,9 @@ export function createSelfHostedMobileFetch(options: SelfHostedMobileFetchOption
         disableRedirects: true,
         responseType: 'text',
       }
-      const res = await runWithTimeout(requester(httpOpts), timeoutMs, init?.signal ?? undefined)
+      const res = await sendNative(options, httpOpts, {
+        scope: 'webdav', allowLan, userInitiated: options.userInitiatedLocalNetwork === true, maxBytes,
+      }, init?.signal ?? undefined)
       if (res.status >= 300 && res.status < 400) {
         throw new Error(`WebDAV request rejected HTTP ${res.status} redirect to protect credentials`)
       }
@@ -450,12 +453,11 @@ export function createMobileWebdavFetchImpl(options: SelfHostedMobileFetchOption
   }
 }
 
-export interface StrictHttpsFetchOptions {
+export interface StrictHttpsFetchOptions extends TransportOptions {
   /** Explicitly allow https:// RFC1918 LAN self-hosted endpoints (default false). */
   allowLanSelfHosted?: boolean
   localNetworkAccess?: typeof requireMobileLocalNetworkAccess
   isNative?: boolean
-  nativeRequest?: CapacitorHttpRequester
   webFetch?: FetchLike
   maxBytes?: number
   timeoutMs?: number
@@ -480,7 +482,6 @@ function createStrictHttpsFetch(options: StrictHttpsFetchOptions = {}): FetchLik
   const maxBytes = Math.min(options.maxBytes ?? BYOK_MAX_BYTES, BYOK_MAX_BYTES)
   const timeoutMs = Math.min(options.timeoutMs ?? BYOK_TIMEOUT_MS, BYOK_TIMEOUT_MS)
   const native = options.isNative ?? Capacitor.isNativePlatform()
-  const requester: CapacitorHttpRequester = options.nativeRequest ?? ((opts) => CapacitorHttp.request(opts))
   const webFetch: FetchLike = options.webFetch ?? ((input, init) => globalThis.fetch(input, init))
 
   return async (input, init) => {
@@ -509,7 +510,7 @@ function createStrictHttpsFetch(options: StrictHttpsFetchOptions = {}): FetchLik
         disableRedirects: true,
         responseType: 'text',
       }
-      const res = await runWithTimeout(requester(httpOpts), timeoutMs, init?.signal ?? undefined)
+      const res = await sendNative(options, httpOpts, { scope: 'other', allowLan, userInitiated: false, maxBytes }, init?.signal ?? undefined)
       if (res.status >= 300 && res.status < 400) {
         throw new Error(`Request rejected HTTP ${res.status} redirect to protect credentials`)
       }

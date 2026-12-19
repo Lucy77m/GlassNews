@@ -1,4 +1,5 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { Copy, FolderPlus, Highlighter, Image as ImageIcon, Sparkles, Trash2, Volume2 } from 'lucide-react'
 import type { ArticleBlock } from '@/contracts/backend'
 import { assertSafePublicUrl, sha256Hex } from '@/core'
@@ -143,10 +144,35 @@ function SafeReaderImage({
   t: MobileTranslateFn
   onOpenLightbox: (src: string, alt: string) => void
 }) {
-  const [resolvedSrc, setResolvedSrc] = useState<string>(src)
-  const fallbackTriedRef = useRef(false)
+  const native = Capacitor.isNativePlatform()
+  const [checkedData, setCheckedData] = useState<string | null>(null)
+  const resolvedSrc = native ? checkedData : src
+  const figureRef = useRef<HTMLElement>(null)
   const [hidden, setHidden] = useState(false)
   const [loadedByTap, setLoadedByTap] = useState(false)
+
+  useEffect(() => {
+    if (!native || (deferLoad && !loadedByTap)) return
+    const controller = new AbortController()
+    const load = () => {
+      void fetchSafeMobileImage(src, { signal: controller.signal }).then((data) => {
+        if (controller.signal.aborted) return
+        if (data) setCheckedData(data)
+        else setHidden(true)
+      })
+    }
+    let observer: IntersectionObserver | undefined
+    if (figureRef.current && !loadedByTap && typeof IntersectionObserver === 'function') {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          observer?.disconnect()
+          load()
+        }
+      }, { rootMargin: '150px' })
+      observer.observe(figureRef.current)
+    } else load()
+    return () => { observer?.disconnect(); controller.abort() }
+  }, [native, src, deferLoad, loadedByTap])
 
   if (hidden) return null
 
@@ -164,35 +190,21 @@ function SafeReaderImage({
     )
   }
 
-  const handleImageError = () => {
-    if (fallbackTriedRef.current) {
-      setHidden(true)
-      return
-    }
-    fallbackTriedRef.current = true
-    void fetchSafeMobileImage(src).then((dataUrl) => {
-      if (dataUrl) {
-        setResolvedSrc(dataUrl)
-      } else {
-        setHidden(true)
-      }
-    })
-  }
-
   return (
-    <figure className="space-y-1">
+    <figure ref={figureRef} className="min-h-6 space-y-1">
       <button
         type="button"
-        onClick={() => onOpenLightbox(resolvedSrc, alt)}
+        disabled={!resolvedSrc}
+        onClick={() => { if (resolvedSrc) onOpenLightbox(resolvedSrc, alt) }}
         className="block w-full text-left"
         aria-label={alt || t('mobile.reader.title')}
       >
         <img
-          src={resolvedSrc}
+          src={resolvedSrc ?? undefined}
           alt={alt}
           loading="lazy"
           referrerPolicy="no-referrer"
-          onError={handleImageError}
+          onError={() => { if (resolvedSrc) setHidden(true) }}
           className="max-h-80 w-full rounded-lg border border-[var(--rule)] object-contain"
         />
       </button>

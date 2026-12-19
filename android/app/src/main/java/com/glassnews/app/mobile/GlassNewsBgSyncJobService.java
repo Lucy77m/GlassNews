@@ -24,8 +24,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -38,11 +36,13 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import javax.net.ssl.HttpsURLConnection;
+import okhttp3.Call;
+import okhttp3.Request;
+import okhttp3.Response;
 import org.xmlpull.v1.XmlPullParser;
 
 /**
- * Stage A4 W4 — zero-third-party background digest probe on API 26+ {@link JobService}.
+ * Background digest probe on API 26+ {@link JobService}; uses the same approved public transport as the reader.
  *
  * Uses only built-in {@link android.app.job.JobScheduler} (persisted, optional unmetered-only,
  * battery-not-low) — no androidx.work, no WAKE_LOCK, never loads the UI layer, no Keystore access.
@@ -332,30 +332,18 @@ public class GlassNewsBgSyncJobService extends JobService {
 
     private static List<FeedEntry> fetchAndParseFeed(String urlText, BackgroundProbeControl run) throws IOException {
         run.check();
-        URL url = new URL(urlText);
-        HttpURLConnection raw = (HttpURLConnection) url.openConnection();
-        if (!(raw instanceof HttpsURLConnection)) {
-            raw.disconnect();
-            return new ArrayList<>();
-        }
-        HttpsURLConnection connection = (HttpsURLConnection) raw;
-        try {
-            run.track(connection::disconnect);
-            connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(run.timeout(CONNECT_TIMEOUT_MS));
-            connection.setReadTimeout(run.timeout(READ_TIMEOUT_MS));
-            connection.setRequestMethod("GET");
-            connection.setRequestProperty("User-Agent", "GlassNewsMobile/0.1.1 (BackgroundProbe)");
-            connection.setRequestProperty(
-                "Accept",
-                "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1"
-            );
-            int status = connection.getResponseCode();
-            if (status != 200) {
-                // Hard reject redirects (3xx) and errors — never follow to another host.
-                return new ArrayList<>();
-            }
-            try (InputStream in = connection.getInputStream()) {
+        BoundHttpDestination.Target target = BoundHttpDestination.forBackgroundFeed(urlText);
+        if (!"https".equals(target.uri.getScheme())) return new ArrayList<>();
+        Request request = new Request.Builder().url(target.uri.toASCIIString()).get()
+            .header("User-Agent", "GlassNewsMobile/0.1.1 (BackgroundProbe)")
+            .header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1")
+            .build();
+        Call call = BoundHttpClient.newCall(target, request, run.timeout(CONNECT_TIMEOUT_MS),
+            run.timeout(READ_TIMEOUT_MS), run.timeout(CONNECT_TIMEOUT_MS + READ_TIMEOUT_MS));
+        run.track(call::cancel);
+        try (Response response = call.execute()) {
+            if (response.code() != 200 || response.body() == null || response.body().contentLength() > MAX_FEED_BYTES) return new ArrayList<>();
+            try (InputStream in = response.body().byteStream()) {
                 byte[] body = readLimited(in, MAX_FEED_BYTES, run);
                 if (body == null || body.length == 0) {
                     return new ArrayList<>();
@@ -364,11 +352,6 @@ public class GlassNewsBgSyncJobService extends JobService {
             }
         } finally {
             run.untrack();
-            try {
-                connection.disconnect();
-            } catch (Exception ignored) {
-                // no-op
-            }
         }
     }
 

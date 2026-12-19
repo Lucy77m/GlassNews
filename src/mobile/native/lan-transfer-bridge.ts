@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import type { BoundHttpPlugin } from './bound-http-bridge'
 
 /**
  * Stage A4 — Native LAN transfer bridge.
@@ -45,7 +46,7 @@ export interface GlassNewsLanTransferPluginInterface {
   }): Promise<{ status: 'granted' | MobileLocalNetworkAccessErrorCode }>
 }
 
-const GlassNewsLanTransfer = registerPlugin<GlassNewsLanTransferPluginInterface>('GlassNewsLanTransfer')
+export const GlassNewsLanTransfer = registerPlugin<GlassNewsLanTransferPluginInterface & BoundHttpPlugin>('GlassNewsLanTransfer')
 
 export class MobileLocalNetworkAccessError extends Error {
   constructor(readonly code: MobileLocalNetworkAccessErrorCode) {

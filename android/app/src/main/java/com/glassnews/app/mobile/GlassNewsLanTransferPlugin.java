@@ -51,10 +51,20 @@ public class GlassNewsLanTransferPlugin extends Plugin {
     private static final int MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
     private ExecutorService executor;
+    private BoundHttpPluginTransport web;
 
     @Override
     public void load() {
         super.load();
+        web = new BoundHttpPluginTransport((scope, explicit) -> {
+            Context context = getContext();
+            if (context == null) return "LOCAL_NETWORK_UNAVAILABLE";
+            return switch (localAccessDecision(context, scope, explicit)) {
+                case ALLOW -> null;
+                case MANUAL_ACTION_REQUIRED -> "LOCAL_NETWORK_MANUAL_ACTION_REQUIRED";
+                case REQUEST_PERMISSION -> "LOCAL_NETWORK_PERMISSION_DENIED";
+            };
+        });
         executor = Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r, "glassnews-lan-transfer");
             thread.setDaemon(true);
@@ -64,11 +74,26 @@ public class GlassNewsLanTransferPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        if (web != null) { web.close(); web = null; }
         if (executor != null) {
             executor.shutdownNow();
             executor = null;
         }
         super.handleOnDestroy();
+    }
+
+    @PluginMethod
+    public void requestBound(PluginCall call) {
+        BoundHttpPluginTransport current = web;
+        if (current != null) current.request(call);
+        else call.reject("NETWORK_REQUEST_FAILED", "NETWORK_REQUEST_FAILED");
+    }
+
+    @PluginMethod
+    public void cancelBound(PluginCall call) {
+        BoundHttpPluginTransport current = web;
+        if (current != null) current.cancel(call.getString("requestId"));
+        call.resolve();
     }
 
     /** Requests ACCESS_LOCAL_NETWORK only for an explicit, already-validated local flow. */
