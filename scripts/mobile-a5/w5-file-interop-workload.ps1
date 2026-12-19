@@ -26,6 +26,22 @@ function Get-W5FileInteropReceiptHash {
     return $null
 }
 
+function Complete-W5FileInteropAndroidPhase {
+    param([System.Collections.IDictionary]$State,[string]$MobileSha256,[string]$AndroidReceiptSha256)
+    if (!$State -or $State.result -cne 'FAIL' -or $State.desktopReturn -cne 'NOT_RUN' -or
+        $State.hostOneShotLeaf -cne 'REMOVED' -or $State.guestOneShotLeaf -cne 'REMOVED' -or
+        $MobileSha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $AndroidReceiptSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
+        throw 'Only the Android phase may finish here; the exact separate desktop return receipt is still required'
+    }
+    # This writer owns the Android half only. It must never promote the batch to overall PASS.
+    $State.androidResult='PASS'
+    $State.result='ANDROID_PASS_DESKTOP_RETURN_NOT_RUN'
+    $State.reason='verified Android handoff; independent same-SHA desktop import and replay have not run'
+    $State.mobileBackupSha256=$MobileSha256
+    $State.androidReceiptSha256=$AndroidReceiptSha256
+    $State.handoff='file-interop-handoff.json'
+}
+
 function Invoke-W5FileInterop {
     [CmdletBinding(PositionalBinding=$false)]
     param()
@@ -364,7 +380,7 @@ function Invoke-W5FileInterop {
             throw 'Host readback of the proven Android return changed its bytes'
         }
         $handoff=[ordered]@{
-            schema=1;result='ANDROID_PASS_DESKTOP_RETURN_NOT_RUN';androidRunId=$nonce;ownerSessionRunId=$record.runId
+            schema=1;result='ANDROID_PASS_DESKTOP_RETURN_NOT_RUN';androidResult='PASS';desktopReturn='NOT_RUN';androidRunId=$nonce;ownerSessionRunId=$record.runId
             sourceCommit=$BuildCommit;desktopFixtureCommit=$ready.commit;fixtureIndexSha256=$FileInteropFixtureIndexSha256
             appApkSha256=$apkRows[0].sha256;testApkSha256=$apkRows[1].sha256;androidApi=37
             avdName=$record.avd;serial=$serial;adbServerPort=[int]$adbPort;guestOffline=$true
@@ -374,10 +390,6 @@ function Invoke-W5FileInterop {
             limits='System picker/chooser response substituted; external sharing and physical devices not used.'
         }
         Write-W5FileBytes $hostReceiptPath ([Text.Encoding]::UTF8.GetBytes(($handoff | ConvertTo-Json -Depth 5)+"\n"))
-        $state.result='PASS'
-        $state.reason='android-file-interop-pass; desktop-return-pending'
-        $state.mobileBackupSha256=$mobileDigest
-        $state.androidReceiptSha256=$digest
-        $state.handoff=(Split-Path -Leaf $hostReceiptPath)
+        Complete-W5FileInteropAndroidPhase $state $mobileDigest $digest
     } catch { $state.reason='host-evidence-persistence-failed' }
 }

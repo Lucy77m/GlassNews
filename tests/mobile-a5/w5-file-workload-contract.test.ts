@@ -33,6 +33,12 @@ describe('W5 Android file transport contract (no device)', () => {
     expect(source).not.toMatch(/StandardInput\.WriteLine|ArgumentList\.Add\(\$ephemeral/i)
   })
 
+  it('keeps the written handoff and workload result at Android-only, not an overall PASS', () => {
+    expect(source).toContain("result='ANDROID_PASS_DESKTOP_RETURN_NOT_RUN';androidResult='PASS';desktopReturn='NOT_RUN'")
+    expect(source).toContain('Complete-W5FileInteropAndroidPhase $state $mobileDigest $digest')
+    expect(source).not.toMatch(/\$state\.result\s*=\s*['"]PASS['"]/i)
+  })
+
   it.runIf(process.platform === 'win32')('parses without side effects and rejects incomplete simulated receipts', () => {
     // No ADB invocation, test fixture secrets, guest data, network, or Gradle.
     const replay = [
@@ -70,6 +76,13 @@ describe('W5 Android file transport contract (no device)', () => {
       'if(Replay ($trace + $trace[5])){throw "Duplicate app proof was accepted"}',
       'if(Replay ($trace + ($trace[5].Replace($nonce,$other)))){throw "Foreign app proof was accepted"}',
       "if(Replay ($trace + 'INSTRUMENTATION_ABORTED: System has crashed.')){throw 'System abort was accepted'}",
+      "$androidEmpty=[ordered]@{result='FAIL';desktopReturn='NOT_RUN';hostOneShotLeaf='REMOVED';guestOneShotLeaf='REMOVED'}",
+      '$backup=("d"*64); $receipt=("e"*64)',
+      'Complete-W5FileInteropAndroidPhase $androidEmpty $backup $receipt',
+      "if($androidEmpty.result -cne 'ANDROID_PASS_DESKTOP_RETURN_NOT_RUN' -or $androidEmpty.androidResult -cne 'PASS' -or $androidEmpty.desktopReturn -cne 'NOT_RUN' -or $androidEmpty.mobileBackupSha256 -cne $backup -or $androidEmpty.androidReceiptSha256 -cne $receipt){throw 'Unproven desktop return was labeled an overall pass'}",
+      "$guess=[ordered]@{result='FAIL';desktopReturn='PASS';hostOneShotLeaf='REMOVED';guestOneShotLeaf='REMOVED'}",
+      '$rejected=$false; try { Complete-W5FileInteropAndroidPhase $guess $backup $receipt } catch { $rejected=$true }',
+      "if(!$rejected -or $guess.result -cne 'FAIL'){throw 'A prefilled desktop status bypassed the independent receipt'}",
       "'W5_FILE_WORKLOAD_CONTRACT_OK'",
     ].join('\n')
     const checked = spawnSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand',
