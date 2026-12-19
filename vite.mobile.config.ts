@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { assertSafePublicUrl } from './src/core/url-safety.ts'
 import { mobileOfflineNotices } from './scripts/mobile-notices/assets.mjs'
+import { mobileBuildInformation, readMobileWebPackageVersion } from './scripts/mobile-build-info.mjs'
 
 const LOOPBACK_BASE = ['http:', '', '127.0.0.1'].join('/')
 const MAX_DEV_PROXY_BYTES = 4 * 1024 * 1024
@@ -190,6 +191,7 @@ export default defineConfig(({ command }) => ({
   base: './',
   define: {
     __GN_MOBILE_DEV_PROXY__: JSON.stringify(command === 'serve'),
+    __GN_MOBILE_WEB_PACKAGE_VERSION__: JSON.stringify(readMobileWebPackageVersion(import.meta.dirname)),
   },
   resolve: {
     alias: [
@@ -243,5 +245,6 @@ export default defineConfig(({ command }) => ({
     mobileDevFetchProxyPlugin(),
     mobilePortabilityGuardPlugin(),
     mobileOfflineNotices(import.meta.dirname),
+    mobileBuildInformation(),
   ],
 }))
