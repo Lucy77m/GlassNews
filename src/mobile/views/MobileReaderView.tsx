@@ -88,7 +88,7 @@ export function MobileReaderView(props: MobileReaderViewProps) {
   }
 
   return (
-    <article className="space-y-4" aria-label={t('mobile.reader.title')} data-testid="mobile-reader">
+    <article ref={c.readerRootRef} className="space-y-4" aria-label={t('mobile.reader.title')} data-testid="mobile-reader">
       <MobileReaderProgress show={article?.status === 'ready'} percent={c.scrollPercent} t={t} />
 
       <MobileReaderHeader

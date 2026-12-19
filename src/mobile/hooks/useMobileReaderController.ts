@@ -1,16 +1,15 @@
+import { useMobileReaderScroll } from './useMobileReaderScroll'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ArticleBlock } from '@/contracts/backend'
 import type { TranslationTargetLang } from '@/contracts/translation'
 import { normalizeArticleUrl, validatePodcastAudio } from '@/core'
 import { estimateReadingMinutes, extractArticleToc } from '@/lib/article-toc'
 import {
-  getMobileReadingProgress,
   markItemRead,
   readMobileArticle,
   renderMobileQuoteCard,
   runMobileReaderAiSummary,
   runMobileReaderAiTranslate,
-  saveMobileReadingProgress,
   toggleBookmark,
   toggleOfflinePin,
   translateArticleBlocks,
@@ -88,7 +87,6 @@ export function useMobileReaderController({
   const [displayMode, setDisplayMode] = useState<TranslationDisplayMode>('original')
   const [targetLang, setTargetLang] = useState<TranslationTargetLang>(settings.defaultTranslationTarget)
   const [translations, setTranslations] = useState<Record<number, string>>({})
-  const [scrollPercent, setScrollPercent] = useState(0)
   const [aiSummary, setAiSummary] = useState<string | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
   const [aiTranslate, setAiTranslate] = useState<string | null>(null)
@@ -99,8 +97,6 @@ export function useMobileReaderController({
   const [tocOpen, setTocOpen] = useState(false)
   const [dossierItem, setDossierItem] = useState<ReaderDossierDraft | null>(null)
   const translateAbortRef = useRef<AbortController | null>(null)
-  const progressTimerRef = useRef<number | null>(null)
-  const restoredUrlRef = useRef<string | null>(null)
 
   let normUrl = url
   try {
@@ -110,6 +106,7 @@ export function useMobileReaderController({
   }
 
   const article = articleResult?.normalizedUrl === normUrl ? articleResult : null
+  const { readerRootRef, scrollPercent } = useMobileReaderScroll(repo, url, !loading && article?.status === 'ready')
   const scope = useMemo(() => ({ repo, normUrl }), [repo, normUrl])
   const activeScopeRef = useRef<typeof scope | null>(null)
   const readVersionRef = useRef(0)
@@ -215,80 +212,8 @@ export function useMobileReaderController({
     setFindOpen(false)
     setTocOpen(false)
     setDossierItem(null)
-    setScrollPercent(0)
-    restoredUrlRef.current = null
     void loadArticle(false)
   }, [loadArticle])
-
-  useEffect(() => {
-    if (!repo || loading || !article || article.status !== 'ready') return
-    if (restoredUrlRef.current === normUrl) return
-    restoredUrlRef.current = normUrl
-    let active = true
-    void getMobileReadingProgress(repo, url).then((row) => {
-      if (!active || !row || row.scroll_ratio <= 0.02) return
-      window.requestAnimationFrame(() => {
-        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-        if (maxScroll > 120) {
-          window.scrollTo({ top: Math.round(maxScroll * row.scroll_ratio) })
-          setScrollPercent(Math.round(row.scroll_ratio * 100))
-        }
-      })
-    })
-    return () => {
-      active = false
-    }
-  }, [repo, loading, article, normUrl, url])
-
-  useEffect(() => {
-    if (!repo || !article || article.status !== 'ready') return
-    const onScroll = () => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
-      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll))
-      setScrollPercent(Math.round(ratio * 100))
-      if (progressTimerRef.current !== null) window.clearTimeout(progressTimerRef.current)
-      progressTimerRef.current = window.setTimeout(() => {
-        void saveMobileReadingProgress(repo, url, ratio, 0)
-        progressTimerRef.current = null
-      }, 650)
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      if (progressTimerRef.current !== null) {
-        window.clearTimeout(progressTimerRef.current)
-        progressTimerRef.current = null
-      }
-    }
-  }, [repo, article, url])
-
-  // Immersive scroll: hide top/bottom bars while scrolling down, restore on scroll up or leave.
-  useEffect(() => {
-    let lastY = window.scrollY
-    let ticking = false
-    const onScroll = () => {
-      if (ticking) return
-      ticking = true
-      window.requestAnimationFrame(() => {
-        const y = window.scrollY
-        const delta = y - lastY
-        if (Math.abs(delta) > 18) {
-          if (delta > 0 && y > 120) {
-            document.documentElement.dataset.readerImmersive = 'true'
-          } else if (delta < 0) {
-            delete document.documentElement.dataset.readerImmersive
-          }
-          lastY = y
-        }
-        ticking = false
-      })
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      delete document.documentElement.dataset.readerImmersive
-    }
-  }, [])
 
   useEffect(() => {
     if (!findOpen || findHits === 0) return
@@ -503,6 +428,7 @@ export function useMobileReaderController({
     setDisplayMode,
     targetLang,
     translations,
+    readerRootRef,
     scrollPercent,
     aiSummary: article ? aiSummary : null,
     aiBusy,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { moveScroll, routeScrollHost, scrollTopOf } from './mobile-scroll-host'
 
 /**
  * Stage A4 W6 — scroll memory, back-to-top hysteresis and 6s cancelable return pill.
@@ -17,22 +18,30 @@ export function useMobileScrollMemory(currentKey: string) {
   }, [currentKey])
 
   useEffect(() => {
-    const onScroll = () => {
-      const y = window.scrollY
+    const onScroll = (event: Event) => {
+      const host = routeScrollHost(currentKeyRef.current)
+      if (event.target !== host && !(host === window && event.target === document)) return
+      const y = scrollTopOf(host)
       scrollMapRef.current.set(currentKeyRef.current, y)
       setShowScrollTop(y > 360)
       if (y > 240 && scrollReturnY !== null && Date.now() >= programmaticScrollUntilRef.current) {
         setScrollReturnY(null)
       }
     }
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true })
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      document.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('scroll', onScroll)
+    }
   }, [scrollReturnY])
 
   useEffect(() => {
+    // The reader restores a per-article ratio from durable storage after layout.
+    if (/^route:\d+:reader:/.test(currentKey)) return
     const saved = scrollMapRef.current.get(currentKey) ?? 0
     const frame = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: saved })
+      moveScroll(routeScrollHost(currentKey), saved)
     })
     return () => window.cancelAnimationFrame(frame)
   }, [currentKey])
@@ -44,7 +53,7 @@ export function useMobileScrollMemory(currentKey: string) {
   }, [])
 
   const rememberScroll = useCallback(() => {
-    scrollMapRef.current.set(currentKeyRef.current, window.scrollY)
+    scrollMapRef.current.set(currentKeyRef.current, scrollTopOf(routeScrollHost(currentKeyRef.current)))
   }, [])
 
   const clearScrollReturn = useCallback(() => {
@@ -59,13 +68,13 @@ export function useMobileScrollMemory(currentKey: string) {
         window.clearTimeout(returnTimerRef.current)
         returnTimerRef.current = null
       }
-      window.scrollTo({ top: target, behavior: 'smooth' })
+      moveScroll(routeScrollHost(currentKeyRef.current), target, true)
       return
     }
-    const prevY = window.scrollY
+    const prevY = scrollTopOf(routeScrollHost(currentKeyRef.current))
     setScrollReturnY(prevY)
     programmaticScrollUntilRef.current = Date.now() + 800
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    moveScroll(routeScrollHost(currentKeyRef.current), 0, true)
     if (returnTimerRef.current !== null) window.clearTimeout(returnTimerRef.current)
     returnTimerRef.current = window.setTimeout(() => {
       setScrollReturnY(null)

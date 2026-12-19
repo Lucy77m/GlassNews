@@ -76,6 +76,43 @@ test('N01 confirmation owns focus and back cancels the sheet, not its route', as
   expect(unexpected).toEqual([])
 })
 
+for (const width of [390, 820]) {
+  test('N10 restores a real article after leaving before debounce on ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const unexpected = await start(page)
+    await openFixtureReader(page)
+    const scrolled = await page.evaluate(async () => {
+      const pane = document.querySelector<HTMLElement>('.gn-adaptive-detail')
+      const max = pane ? pane.scrollHeight - pane.clientHeight : document.documentElement.scrollHeight - innerHeight
+      if (max < 120) throw Error('Fixture must be a genuinely scrollable article')
+      const at = performance.now()
+      ;(pane ?? window).scrollTo({ top: Math.round(max * 0.58), behavior: 'instant' })
+      // Let the actual browser deliver scroll, but leave far inside the 650-ms persistence debounce.
+      // Native header back uses the same handler; dispatching avoids test automation first scrolling to the header.
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      const pct = Number(document.querySelector('[data-testid="reader-progress-bar"]')?.getAttribute('aria-valuenow'))
+      document.querySelector<HTMLButtonElement>('header button')!.click()
+      return { pct, elapsed: performance.now() - at }
+    })
+    console.info('[N10] synthetic viewport / percent / time from visual scroll to leaving (ms):', width, scrolled.pct, scrolled.elapsed)
+    expect(scrolled.elapsed).toBeLessThan(650)
+    await expect(page.getByTestId('mobile-reader')).toHaveCount(0)
+    await page.reload()
+    await openFixtureReader(page)
+    await expect.poll(() => page.evaluate(() => {
+      const host = document.querySelector<HTMLElement>('.gn-adaptive-detail')
+      return host ? host.scrollTop / (host.scrollHeight - host.clientHeight) : window.scrollY / (document.documentElement.scrollHeight - innerHeight)
+    })).toBeCloseTo(0.58, 1)
+    expect(scrolled.pct).toBeGreaterThan(50)
+    if (width === 820) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await expect(page.getByTestId('mobile-route-detail')).toBeVisible()
+      await expect.poll(() => page.evaluate(() => window.scrollY / (document.documentElement.scrollHeight - innerHeight))).toBeCloseTo(0.58, 1)
+    }
+    expect(unexpected).toEqual([])
+  })
+}
+
 test('N03 two front-page actions have at least a 44 by 44 pixel touch area', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const unexpected = await start(page)
