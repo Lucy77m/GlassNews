@@ -103,10 +103,12 @@ export function MobileSettingsInteropCard({
 
   const handleImportBackupFile = async (file: File | undefined) => {
     if (!file || !repo) return
-    const raw = await file.text()
+    let raw: string
+    try { raw = await file.text() } catch { onShowToast(t('mobile.settings.importFailed')); return }
     const summary = await importMobileBackupV4(repo, raw)
     if (!summary.ok) {
-      onShowToast(t('mobile.settings.importFailed'))
+      onShowToast(t(summary.error === 'MOBILE_BACKUP_COMMIT_NOT_CONFIRMED'
+        ? 'mobile.settings.backupCommitUnconfirmed' : 'mobile.settings.importFailed'))
       return
     }
     await onReloadSnapshot()

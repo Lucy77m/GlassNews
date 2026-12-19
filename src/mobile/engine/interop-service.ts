@@ -3,6 +3,7 @@ import { isTranslationTargetLang } from '@/contracts/translation'
 import { isUiLocale } from '@/i18n/types'
 import { buildOpmlDocumentV2, parseOpmlTree } from '@/lib/opml-tree'
 import type { OpmlFeedNode, OpmlFolderNode, OpmlTreeNode } from '@/contracts/r21'
+import type { MobileAtomicWriter } from '@/mobile/storage/atomic-writes'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { parseMobileWebdavAddress, safeMobileWebdavAddressForExport, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
 import type {
@@ -485,6 +486,30 @@ function buildDesktopTopicHeadlineMap(
 
 export async function importMobileBackupV4(
   repo: MobileRepository,
+  rawJson: string,
+): Promise<BackupImportSummary> {
+  try {
+    const summary = await repo.withAtomicWrite(async tx => {
+      const out = await stageMobileBackupV4(tx, rawJson)
+      if (!out.ok) throw new MobileBackupValidationError(out)
+      return out
+    })
+    // Optional maintenance is intentionally separate from restoring personal data.
+    await repo.abortRunningCopilotMessages().catch(() => 0)
+    return summary
+  } catch (err) {
+    if (err instanceof MobileBackupValidationError) return err.summary
+    return { ok: false, importedFeeds: 0, importedBookmarks: 0, importedTrackings: 0, importedReadItems: 0,
+      error: 'MOBILE_BACKUP_COMMIT_NOT_CONFIRMED' }
+  }
+}
+
+class MobileBackupValidationError extends Error {
+  constructor(readonly summary: BackupImportSummary) { super('Mobile backup was not accepted') }
+}
+
+async function stageMobileBackupV4(
+  repo: MobileAtomicWriter,
   rawJson: string,
 ): Promise<BackupImportSummary> {
   let parsed: unknown
@@ -1096,9 +1121,6 @@ function runSequentially<T>(items: T[], fn: (item: T) => Promise<void>): Promise
     await runSequentially(ruleRows, (row) => repo.upsertLocalAutomationRule(row))
     importedAutomationRules = ruleRows.length
   }
-
-  // Self-heal any residual 'running' copilot messages carried over (never persist them as running).
-  await repo.abortRunningCopilotMessages().catch(() => 0)
 
   return {
     ok: true,

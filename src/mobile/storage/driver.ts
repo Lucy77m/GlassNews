@@ -1,4 +1,5 @@
 import type { LocalSyncEntityKind } from '@/contracts/r21'
+import { atomicMemoryWrites, type MobileAtomicWriter } from './atomic-writes'
 import {
   DEFAULT_MOBILE_SETTINGS,
   MOBILE_SCHEMA_VERSION,
@@ -54,6 +55,7 @@ import { parseMobileWebdavAddress, safeMobileWebdavAddressForExport, WEBDAV_UNSA
 
 export interface MobileRepository {
   readonly driverName: 'capacitor-sqlite' | 'indexeddb' | 'memory'
+  withAtomicWrite<T>(plan: (tx: MobileAtomicWriter) => Promise<T>): Promise<T>
   init(): Promise<void>
   getSchemaVersion(): Promise<number>
 
@@ -446,6 +448,9 @@ function sanitizeByokProviders(raw: unknown): MobileByokProviderConfig[] {
 }
 
 export class InMemoryMobileRepository implements MobileRepository {
+  withAtomicWrite<T>(plan: (tx: MobileAtomicWriter) => Promise<T>): Promise<T> {
+    return atomicMemoryWrites(this, plan)
+  }
   readonly driverName = 'memory' as const
   private schemaVersion = 0
   private sources = new Map<string, MobileSourceRow>()

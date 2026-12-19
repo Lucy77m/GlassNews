@@ -5,6 +5,7 @@ import {
   type capSQLiteSet,
 } from '@capacitor-community/sqlite'
 import type { LocalSyncEntityKind } from '@/contracts/r21'
+import type { MobileAtomicWriter } from './atomic-writes'
 import {
   legacyMobileSettingsNeedsOnboarding,
   markLegacyOnboardingCompleted,
@@ -78,6 +79,21 @@ function generateDeviceId(): string {
 }
 
 export class CapacitorSqliteMobileRepository implements MobileRepository {
+  async withAtomicWrite<T>(plan: (tx: MobileAtomicWriter) => Promise<T>): Promise<T> {
+    const db = this.requireDb()
+    const pending: capSQLiteSet[] = []
+    // Reuse the ordinary row mappers without issuing independent bridge writes.
+    const staged = Object.create(this) as CapacitorSqliteMobileRepository
+    staged.db = new Proxy(db, { get(target, prop) {
+      if (prop === 'query') return target.query.bind(target)
+      if (prop === 'run') return async (statement: string, values?: unknown[]) => { pending.push({ statement, values }) }
+      if (prop === 'executeSet') return async (set: capSQLiteSet[]) => { for (const s of set) pending.push(s) }
+      throw Error('Unsupported operation in atomic mobile write')
+    } })
+    const result = await plan(staged)
+    if (pending.length) await db.executeSet(pending, true)
+    return result
+  }
   readonly driverName = 'capacitor-sqlite' as const
   private sqlite = new SQLiteConnection(CapacitorSQLite)
   private db: SQLiteDBConnection | null = null

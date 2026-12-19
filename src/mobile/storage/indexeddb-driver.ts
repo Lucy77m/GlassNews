@@ -1,4 +1,5 @@
 import type { LocalSyncEntityKind } from '@/contracts/r21'
+import type { MobileAtomicWriter } from './atomic-writes'
 import {
   legacyMobileSettingsNeedsOnboarding,
   markLegacyOnboardingCompleted,
@@ -143,6 +144,23 @@ function idbTxComplete(tx: IDBTransaction): Promise<void> {
 }
 
 export class IndexedDbMobileRepository implements MobileRepository {
+  async withAtomicWrite<T>(plan: (tx: MobileAtomicWriter) => Promise<T>): Promise<T> {
+    const actions: Array<{ store: string; write: (s: IDBObjectStore) => unknown }> = []
+    const staged = Object.create(this) as IndexedDbMobileRepository
+    staged.putOne = async (store, value) => { actions.push({ store, write: s => s.put(value) }) }
+    staged.putMany = async (store, values) => { for (const v of values) actions.push({ store, write: s => s.put(v) }) }
+    staged.deleteKeys = async (store, keys) => { for (const k of keys) actions.push({ store, write: s => s.delete(k) }) }
+    const result = await plan(staged)
+    if (!actions.length) return result
+    const tx = this.requireDb().transaction([...new Set(actions.map(a => a.store))], 'readwrite')
+    const completed = idbTxComplete(tx)
+    try {
+      // Enqueue synchronously so IndexedDB cannot auto-commit between stores.
+      for (const a of actions) a.write(tx.objectStore(a.store))
+    } catch (e) { try { tx.abort() } catch { /* already aborted */ }; await completed.catch(() => {}); throw e }
+    await completed
+    return result
+  }
   readonly driverName = 'indexeddb' as const
   private db: IDBDatabase | null = null
   private readonly dbName: string
