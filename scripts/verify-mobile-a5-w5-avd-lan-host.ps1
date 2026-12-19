@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
+. (Join-Path $PSScriptRoot 'mobile-a5-w5-private-artifacts.ps1')
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $protected='D:\GlassNews'
 if($root -ieq $protected -or $root.StartsWith($protected + '\',[StringComparison]::OrdinalIgnoreCase)){
@@ -30,7 +31,7 @@ foreach($path in @($vitest,$config,$guard,$fixture)){
   if(!(Test-Path -LiteralPath (Join-Path $root $path) -PathType Leaf)){throw 'Use a mobile fixture snapshot with dependencies already present.'}
 }
 $commit=(& git -C $root rev-parse HEAD).Trim()
-New-Item -ItemType Directory -Path $work|Out-Null
+New-W5PrivateArtifactDirectory -Path $work
 $temp=Join-Path $work 'tmp'
 New-Item -ItemType Directory -Path $temp|Out-Null
 foreach($name in (Get-ChildItem Env: -Name)){
@@ -63,7 +64,7 @@ $block=Test-Path -LiteralPath $env:A5_NETWORK_GUARD_LOG
 $shape=switch($Mode){'serve'{'accepted.json'};'preflight'{'preflight.json'};default{'mobile-seed-v4.json'}}
 $verified=$rc -eq 0 -and !$block -and (Test-Path -LiteralPath (Join-Path $work $shape) -PathType Leaf)
 $receipt=[ordered]@{commit=$commit;mode=$Mode;verified=$verified;exitCode=$rc;blockedUnexpectedNetwork=$block;
-  hostPermitsOutgoingNetwork=$false;temporaryPairingUriRetained=(Test-Path -LiteralPath $uri);projectEnvFilesUsed=$false}
+  hostPermitsOutgoingNetwork=$false;privateArtifactsAclVerified=$true;temporaryPairingUriRetained=(Test-Path -LiteralPath $uri);projectEnvFilesUsed=$false}
 $receipt|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $work 'receipt.json') -Encoding utf8
 Get-Content -LiteralPath $log -Tail 28
 if(!$verified){exit 1}

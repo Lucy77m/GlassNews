@@ -5,6 +5,7 @@ param(
 
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
+. (Join-Path $PSScriptRoot 'mobile-a5-w5-private-artifacts.ps1')
 $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $protected='D:\GlassNews'
 if($root -ieq $protected -or $root.StartsWith($protected + '\',[StringComparison]::OrdinalIgnoreCase)){
@@ -30,8 +31,9 @@ foreach($p in @($vitest,$config,$guard,$fixture)){
 }
 if($Mode -eq 'prepare'){
   if(Test-Path -LiteralPath $work){throw 'Choose a new preparation RunId.'}
-  New-Item -ItemType Directory -Path $work|Out-Null
+  New-W5PrivateArtifactDirectory -Path $work
 }else{
+  Assert-W5PrivateArtifactDirectory -Path $work
   if(!(Test-Path -LiteralPath (Join-Path $work 'mobile-backup.json') -PathType Leaf) ||
     !(Test-Path -LiteralPath (Join-Path $work 'desktop-fixtures.json') -PathType Leaf)){
     throw 'Only the explicitly captured AVD mobile-backup.json for this dedicated run is accepted.'
@@ -67,7 +69,7 @@ if((!$verified -or $Mode -eq 'verify-return') -and (Test-Path -LiteralPath $phra
   Remove-Item -LiteralPath $phrase
 }
 $receipt=[ordered]@{commit=$commit;mode=$Mode;verified=$verified;exitCode=$rc;unexpectedNetworkBlocked=$blocked;
-  projectEnvFilesUsed=$false;oneTimeSyntheticPhrasePending=(Test-Path -LiteralPath $phrase)}
+  projectEnvFilesUsed=$false;privateArtifactsAclVerified=$true;oneTimeSyntheticPhrasePending=(Test-Path -LiteralPath $phrase)}
 $receipt|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $work ($Mode+'-runner.json')) -Encoding utf8
 Get-Content -LiteralPath $log -Tail 24
 Write-Output ('Fixture directory: '+$work)
