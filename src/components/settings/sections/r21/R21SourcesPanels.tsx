@@ -1,21 +1,10 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useState } from 'react'
 import { Download, FolderTree, RefreshCw, Save, Trash2, Upload } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { FeedSyncAccount, FeedSyncProvider } from '@/contracts/r21'
 import { getR21Bridge } from '@/platform/r21-bridge'
 import { useI18n } from '@/i18n/useI18n'
-
-function downloadText(filename: string, content: string, mime: string): void {
-  const blob = new Blob([content], { type: mime })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 /** R21：FreshRSS / Miniflux 自托管同步面板 + OPML 2.0 嵌套文件夹树导入导出。 */
 export function FeedSyncOpmlPanel() {
@@ -121,7 +110,10 @@ export function FeedSyncOpmlPanel() {
     if (!bridge) return
     const res = await bridge.opml.exportTree()
     if (res.ok && res.xml) {
-      downloadText('glassnews-subscriptions.opml', res.xml, 'text/x-opml;charset=utf-8')
+      setStatus('')
+      const result = await saveGeneratedFile('glassnews-subscriptions.opml', res.xml)
+      if (result === 'canceled') return
+      if (result === 'failed') return setStatus(t('r21.opml.exportFailed'))
       setStatus(t('r21.opml.exported'))
     } else {
       setStatus(res.error ?? t('r21.opml.exportFailed'))

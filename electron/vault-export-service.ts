@@ -172,10 +172,10 @@ export function extractFrontmatterGlassnewsId(markdown: string): string | null {
   return rawVal
 }
 
-function writeFileAtomically(filePath: string, content: string): void {
+function writeFileAtomically(filePath: string, content: string | Buffer): void {
   const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
   try {
-    writeFileSync(tmpPath, content, 'utf8')
+    writeFileSync(tmpPath, content)
     renameSync(tmpPath, filePath)
   } catch (error) {
     try {
@@ -417,12 +417,29 @@ export async function saveTextFileWithDialog(
 
 export async function savePngCardsToDirectoryWithDialog(
   request: {
+    singleFile?: boolean
     folderHint: string
     cards: Array<{ filename: string; dataUrl: string }>
   },
   parentWindow?: BrowserWindow,
 ): Promise<{ ok: boolean; canceled?: boolean; directory?: string; savedCount?: number; files?: string[]; error?: string }> {
   try {
+    if (request.singleFile) {
+      const card = request.cards[0]
+      if (request.cards.length !== 1 || !card?.dataUrl.startsWith('data:image/png;base64,')) {
+        return { ok: false }
+      }
+      const bytes = Buffer.from(card.dataUrl.slice('data:image/png;base64,'.length), 'base64')
+      if (!bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return { ok: false }
+      const base = sanitizeWindowsFilename(card.filename.replace(/\.png$/i, ''), 'glassnews')
+      const options = { defaultPath: base + '.png', filters: [{ name: 'PNG', extensions: ['png'] }] }
+      const result = parentWindow
+        ? await dialog.showSaveDialog(parentWindow, options)
+        : await dialog.showSaveDialog(options)
+      if (result.canceled || !result.filePath) return { ok: false, canceled: true }
+      writeFileAtomically(result.filePath, bytes)
+      return { ok: true, savedCount: 1, files: [result.filePath] }
+    }
     const options: Electron.OpenDialogOptions = {
       title: '选择保存信息图卡的目录',
       properties: ['openDirectory', 'createDirectory'],

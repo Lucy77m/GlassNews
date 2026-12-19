@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useState } from 'react'
 import { Download, QrCode, RefreshCw, Smartphone, Square, Upload } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -9,21 +10,9 @@ function getLanBridge(): LanTransferBridge | undefined {
   return getDesktopLanTransferBridge()
 }
 
-function downloadPackageText(packageText: string): void {
-  try {
-    const blob = new Blob([packageText], { type: 'application/octet-stream' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    const dateTag = new Date().toISOString().slice(0, 10)
-    anchor.href = url
-    anchor.download = `glassnews-migration-${dateTag}.gnxfer`
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch {
-    // Download failure leaves package text visible for manual copy
-  }
+function downloadPackageText(packageText: string) {
+  const dateTag = new Date().toISOString().slice(0, 10)
+  return saveGeneratedFile(`glassnews-migration-${dateTag}.gnxfer`, packageText)
 }
 
 /** Stage A4 — 桌面临时局域网配对会话（ECDSA P-256 自签 HTTPS + 证书指纹）与 `.gnxfer` 加密迁移包。 */
@@ -103,7 +92,10 @@ export function LanMobileTransferCard() {
       const res = await bridge.exportGnxfer({ passphrase: passphrase.trim(), includeCredentials })
       if (res.ok && res.packageText) {
         setPackageText(res.packageText)
-        downloadPackageText(res.packageText)
+        setStatus('')
+        const result = await downloadPackageText(res.packageText)
+        if (result === 'canceled') return
+        if (result === 'failed') return setStatus(t('r21.export.failed'))
         setStatus(t('r21.lanTransfer.exportDone'))
       } else {
         setStatus(t('r21.lanTransfer.exportFailed', { error: res.error ?? 'unknown' }))

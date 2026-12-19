@@ -307,6 +307,7 @@ export interface DossierBridge {
     extensions: string[]
   }) => Promise<import('./r8').VaultExportResult>
   savePngCards: (req: {
+    singleFile?: boolean
     folderHint: string
     cards: Array<{ filename: string; dataUrl: string }>
   }) => Promise<{ ok: boolean; canceled?: boolean; directory?: string; savedCount?: number; files?: string[]; error?: string }>

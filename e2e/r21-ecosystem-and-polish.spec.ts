@@ -187,8 +187,20 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       const generateWeekly = briefingDialog.getByRole('button', { name: '生成本周复盘' })
       if (await generateWeekly.isVisible()) await generateWeekly.click()
       await expect(briefingDialog.getByText('本周重点议题').first()).toBeVisible({ timeout: 15000 })
+      // Exercise the real export and disk write. Only replace the OS file picker.
+      const htmlPath = join(dir, 'weekly.html')
+      await app.evaluate(({ dialog }, filePath) => {
+        const original = dialog.showSaveDialog
+        dialog.showSaveDialog = async () => {
+          dialog.showSaveDialog = original
+          return { canceled: false, filePath }
+        }
+      }, htmlPath)
       await briefingDialog.getByRole('button', { name: '导出大报 HTML' }).click()
       await expect(page.getByText('已导出单文件大报 HTML').first()).toBeVisible({ timeout: 10000 })
+      const savedHtml = readFileSync(htmlPath, 'utf8')
+      expect(savedHtml).toContain('data-paper=')
+      expect(savedHtml).not.toMatch(/<script/i)
       const exportedHtml = await page.evaluate(async () =>
         (window as any).glassNewsDesktop.r21.briefing.exportBroadsheetHtml({
           kind: 'weekly',

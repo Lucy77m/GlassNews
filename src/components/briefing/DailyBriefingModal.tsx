@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import {
@@ -134,15 +135,10 @@ export function DailyBriefingModal({
       return
     }
     try {
-      const blob = new Blob([res.html], { type: 'text/html;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `${(res.title ?? 'glassnews-broadsheet').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) || 'glassnews-broadsheet'}.html`
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      const filename = `${(res.title ?? 'glassnews-broadsheet').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) || 'glassnews-broadsheet'}.html`
+      const result = await saveGeneratedFile(filename, res.html)
+      if (result === 'canceled') return
+      if (result === 'failed') return onToast(t('r21.export.failed'))
       onToast(t('r21.export.htmlSaved'))
     } catch {
       onToast(t('r21.export.failed'))

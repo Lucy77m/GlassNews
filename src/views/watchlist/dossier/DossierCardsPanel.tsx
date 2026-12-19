@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useEffect, useState } from 'react'
 import { Download, Image as ImageIcon } from 'lucide-react'
 import type { DossierEvidencePacket } from '@/contracts/dossier'
@@ -31,13 +32,10 @@ export function DossierCardsPanel({
     setCards(renderAllXhsCards(packet, paperTheme))
   }, [packet, paperTheme])
 
-  const handleDownloadSingle = (card: RenderedXhsCard) => {
-    const link = document.createElement('a')
-    link.href = card.dataUrl
-    link.download = card.filename
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
+  const handleDownloadSingle = async (card: RenderedXhsCard) => {
+    const result = await saveGeneratedFile(card.filename, card.dataUrl)
+    if (result === 'canceled') return
+    if (result === 'failed') return onToast?.(t('r21.export.failed'))
     onToast?.(`${t('dossier.savedSuccess')} (${card.filename})`)
   }
 

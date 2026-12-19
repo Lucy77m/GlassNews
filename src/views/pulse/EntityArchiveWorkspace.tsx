@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Download,
@@ -27,19 +28,6 @@ export interface EntityArchiveWorkspaceProps {
   rightRailCollapsed?: boolean
   onSelectTopic?: (topicId: string) => void
   onToast?: (message: string) => void
-}
-
-function downloadText(filename: string, content: string, mimeType: string): void {
-  if (typeof document === 'undefined' || typeof URL === 'undefined') return
-  const blob = new Blob([content], { type: mimeType })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /* i18n-exempt-start: exported Markdown brief uses fixed structural headings */
@@ -173,13 +161,14 @@ export function EntityArchiveWorkspace({
     setEntity(name)
   }
 
-  const exportBrief = () => {
+  const exportBrief = async () => {
     if (!profile) return
-    downloadText(
+    const result = await saveGeneratedFile(
       `glassnews-entity-${profile.entity.replace(/[^\w\u4e00-\u9fff-]+/g, '-').slice(0, 40)}.md`,
       buildEntityBrief(profile),
-      'text/markdown;charset=utf-8',
     )
+    if (result === 'canceled') return
+    if (result === 'failed') return onToast?.(t('r21.export.failed'))
     onToast?.(t('r23.entity.exported'))
   }
 

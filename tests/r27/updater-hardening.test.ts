@@ -75,7 +75,38 @@ describe('R27 U-01 · updater hardening (signature verification remains WARN_NOT
       .toMatchObject({ configured: false, provider: 'none' })
   })
 
-  it('keeps sha512/differential defaults intact and never enables automatic installs in updater-service', () => {
+  it('does not report a rejected checksum as downloaded or invoke installation', async () => {
+    const fake = new HardeningFakeUpdater()
+    const install = vi.spyOn(fake, 'quitAndInstall')
+    const download = vi.spyOn(fake, 'downloadUpdate').mockRejectedValue(
+      Object.assign(new Error('sha512 checksum mismatch'), { code: 'ERR_CHECKSUM_MISMATCH' }),
+    )
+    const states: string[] = []
+    const service = createUpdaterService({
+      platform: 'win32',
+      isPackaged: true,
+      currentVersion: '0.1.1',
+      env: { GLASSNEWS_UPDATE_FEED_URL: 'http://127.0.0.1:43123/updates' },
+      autoUpdater: fake as unknown as AutoUpdaterLike,
+      emitState: (state) => states.push(state.status),
+      prepareForInstall: () => {},
+    })
+    try {
+      await service.checkForUpdates()
+      fake.emit('update-available', { version: '0.2.0' })
+      expect(download).not.toHaveBeenCalled()
+      expect(await service.downloadUpdate()).toMatchObject({
+        status: 'error', message: expect.stringContaining('checksum mismatch'),
+      })
+      expect(download).toHaveBeenCalledTimes(1)
+      expect(states).not.toContain('downloaded')
+      expect(install).not.toHaveBeenCalled()
+    } finally {
+      service.dispose()
+    }
+  })
+
+  it('never enables automatic installs or downgrades in updater-service', () => {
     const source = readFileSync(resolve(__dirname, '..', '..', 'electron', 'updater-service.ts'), 'utf8')
     expect(source).toContain('autoUpdater.autoDownload = false')
     expect(source).toContain('autoUpdater.autoInstallOnAppQuit = false')

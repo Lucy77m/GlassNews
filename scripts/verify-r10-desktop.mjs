@@ -288,7 +288,8 @@ try {
   const captureInput =
     '开源推理框架并发压测引发争议 — 社区围绕并发尾延迟与单位成本说法出现分歧，国内开发者要求独立复算。'
   await page.getByRole('button', { name: '顶栏更多' }).click()
-  await page.getByRole('button', { name: '导入素材' }).click()
+  await page.getByRole('toolbar', { name: '顶栏工具' })
+    .getByRole('button', { name: '导入素材', exact: true }).click()
   const captureDialog = page.getByRole('dialog', { name: '导入素材' })
   await captureDialog.getByLabel('输入或粘贴链接与讨论摘录').fill(captureInput)
   await captureDialog.getByRole('radio', { name: '新建本地热点' }).click()

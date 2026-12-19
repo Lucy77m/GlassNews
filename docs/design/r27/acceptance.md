@@ -1,6 +1,6 @@
 # Stage R27 验收账本
 
-**当前状态：W0 已完成；W1 安全 P1 已完成；W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交，实测与偏差见下方 W2 节），W2.1 五轨复审已完成，W2.2、W2.3 及 W3–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
+**当前状态：W0 已完成；W1 安全 P1 已完成；W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交，实测与偏差见下方 W2 节），W2.1 五轨复审和 W2.2 安全复验已执行（全目录信源、签名未达标），W2.3 及 W3–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
 
 ## W0 基线（`1fc25bf`，2026-12-20，修复前）
 
@@ -135,6 +135,29 @@ W2 → W2.1（重做 W0，五轨只读补审与立账）→ W2.2（重走 W1 安
 | Q-01、P-01、T-01、CI-02、N-01 | vitest.config.ts:10 仍无默认双 worker 门禁，审计见上。245 个测试文件中 27 处条件跳过匹配，实跳 22 例。工作流含示例 27 处 uses，Android 工作流 23、40–44、63–94 行仍用 Node 22、缺 A5、按 6 权限检查。E-02–05、07–08 留 W4，E-06 沿用原核验。 |
 
 本轮 NOT_RUN 包括实网源与评论、实窗、E2E、视觉矩阵、默认并发三连、移动同步与 Android 构建/JVM、许可证脚本及 CI。没有重跑 W2 十万库基准或真实模型。原台账中的历史行号、原始优先级和原定波次保留，追加处理以下方波次表及本节为准。
+
+## W2.2 安全复验（2f0de30，2026-12-20）
+
+2026-12-20 W2.2 追加确认：修复默认拒绝下载影响的全部桌面导出。应用生成的文件走原生保存对话框，成功落盘后才报成功，取消不报成功，网页下载保持默认拒绝。保留既有 IPC 通道、浏览器与移动端行为。
+
+**21-A1 已补证，T1.1–T1.3 已复验，信源全目录与代码签名保留 WARN_NOT_MET。** 本轮另修复桌面本地导出回归。原 W1 生产策略继续沿用，未改默认源、超时、更新地址、签名开关、权限、代理或 DNS 规则。W2.3 未开始。以下日志均在本地 `artifacts/r27/logs/w2.2/`。
+
+| 项目 | 结果与可复核证据 |
+| --- | --- |
+| T1.1 会话与下载 | 默认、原貌阅读、捕获三处装配仍在。权限请求、检查、设备默认拒绝，白名单为 fullscreen 和 clipboard-sanitized-write，下载取消和四语通知用例通过。Windows 源码态，临时 userData、独立会话、串行开窗。 |
+| 原貌阅读实窗 | 通过 readerWebOpen 打开由隔离分区提供的 HTTPS 测试页。真实 video 播放画布流，进入全屏且持续播放，截图核对可见第 18 帧。安全上下文定位回调为 PERMISSION_DENIED（1）。见 `reader.mjs`、`reader.log`、`reader.png`。自动实窗和截图核对，未做人手点击或第三方视频站兼容测试。 |
+| R7 / R10 | R7 8/8，含 W1 超时的 R7.4、重启恢复、单实例锁和静止/移鼠零绘制。R10 首轮顶栏和主栏同时出现“导入素材”导致严格定位失败，原样复跑 14/14。将 `scripts/verify-r10-desktop.mjs:291` 的定位限定到顶栏工具并精确匹配后再跑 14/14，无断言或超时变更。见 `r7.log`、`r10.log`、`r10-2.log`、`r10-final.log`。追加导出修复后最终构建再跑 R7 8/8、R10 14/14，见 `r7-post.log` 和 `r10-post.log`。 |
+| T1.2 出站与导出 | 复核 net-client.ts:175–183、309–322 的解析和重定向检查，假解析器正反例、代理与本机例外、两个 PDF 保存对话框、Webhook、SMTP、BYOK 与翻译回归通过。已知二次 DNS 解析窗口沿用原 ADR。 |
+| 信源两轮 | `node scripts/probe-sources.mjs --json --report …`，两轮启用项均 56/56，脚本退出 0。全表 **242/244、239/244**，未达 244/244。两轮 woshipm 超时，The Register 返回 200 但解析为空。第二轮另有 tmtpost 两行、bandcamp 一行超时。均为默认关闭项，无解析后地址拦截报错。见 `source-report.json`、`source-report-2.json`。独立按默认保护路径复查，The Register 返回 text/html 2101 B、0 条，woshipm 在 12000 ms 超时（`source-check.log`）。留 W6 复跑。 |
+| 评论 | 12/12，fallback 0，零评论 0。原脚本按相对路径固定写 R26，故将完全相同的脚本复制到本轮日志目录下运行，保存 `comments.log` 与 `artifacts/r26/probe-comments-r26.json`，不覆盖原 R26 证据。 |
+| T1.3 更新与 21-A1 | 在 `tests/r27/updater-hardening.test.ts` 单独覆盖摘要异常传播及不触发安装，原静态测试更名以符合断言。新增 `node scripts/verify-r27-updater-checksum.mjs`，构建后单独运行。Windows 源码态实际走 preload、IPC、更新服务与 electron-updater 6.8.11。临时配置和缓存、回环 latest.yml、等长纯文本载荷。首轮不匹配返回 ERR_CHECKSUM_MISMATCH，应用进入 error，无 downloaded 事件。同一元数据换回正确内容后重新请求并进入 downloaded。未执行安装。见 `checksum-final.log`。未验证差分包、其他系统或发布者身份，签名风险仍见 [发版清单](../../CODE_SIGNING.md)。 |
+| 回归与保护 | typecheck、build 退出 0，五个 R27 安全测试文件加 R7 更新测试共 44/44。全量 `pnpm test --maxWorkers=2` 242 文件通过、4 跳过，1550 用例通过、22 跳过。行数 26 项（main.ts 313/350）、四语 470 文件、技能 51/9/7、红线通过。64 历史包、6 保护文件、22 玻璃文件与 W2.1 哈希一致。见 `target.log`、`test-final.log`、`limits-final.log`、`hashes.log`。 |
+| 追加桌面导出 | 发现 R21 大报下载成功提示被拦截通知替换。原始实窗 11/13，隔离复现收到“已拦截网页下载”（`observe.log`）。另有 R22 首轮 180 s 超时，原样独跑通过，未改 R22。最终 `pnpm test:e2e` **13/13**，R21 只替换系统选路，点击后读回写入隔离目录的 HTML 并检查主题和无脚本。见 `e2e-final.log`。 |
+| 追加验证 | `tests/r27/generated-files.test.ts` 11 项与 R8 保险库导出合计 19/19，包含 6 种文本格式、PNG 原始字节、取消、写入失败、无效格式、缺桥与浏览器回退。见 `generated.log`。实际系统文件选择器交互及所有入口逐一手点未测。桌面入口 1,238,616 B。React Doctor 1005 文件 43 警告，与 W2.1 持平，未报告错误、安全或无障碍问题，官方分 NOT_RUN。见 `doctor-final.log`。 |
+
+**W2.2 导出回归（P1，已修）**。原 `DailyBriefingModal.tsx:137–148` 触发 Blob 下载后立即提示成功，但 `electron/session-permissions.ts:101–117` 会取消下载。按用户追加范围，12 个桌面调用文件统一接入 `src/platform/save-generated-file.ts`。包括大报及单篇 HTML、精读 Markdown、高亮 JSON、实体简报、预测记录复制失败回退、设置 JSON、恢复诊断 TXT、两处 OPML、加密迁移包、单张图卡和海报 PNG。文本复用 `dossier:save-text-file`，图片沿用 `dossier:save-png-cards` 并增加可选 singleFile 模式，单张校验 PNG 头再由原生对话框选路、原子写入。旧批量保存目录模式保留。取消不报成功，写入失败走错误提示。未在会话策略中增加下载豁免。浏览器和移动端下载路径保留。
+
+**后续**：W2.3 只接续 T2.1–T2.6 和 21-B1、21-C1、21-C2。全目录信源留 W6 复探，签名仍为发布前置。未运行跨平台安装包、移动端构建、真实付费模型或发布操作。
 
 ## W0 补审结果概览
 
@@ -306,7 +329,7 @@ W2 → W2.1（重做 W0，五轨只读补审与立账）→ W2.2（重走 W1 安
 | W1 安全 P1 | S-01/S-02/U-01 单测；`probe:sources` 244/244；`probe:comments` 12/12；`verify:r7`/`verify:r10` 串行实窗；`main.ts ≤ 350` | **已完成（本地提交；5 文件/29 单测、全量 1514 通过、`probe:comments` 12/12、`verify:r10` 14/14 通过；`probe:sources` 240/244 与 239/244 未达 244（站点超时/外部 HTML，非守卫拦截）、`verify:r7` 3/4（慢网络同步时序，待复跑）、人工核对 NOT_RUN；U-01 无签名 `WARN_NOT_MET`）** |
 | W2 数据/MCP/设置/并发 | MCP 6 场景单测；10 万库启动耗时对比；设置损坏滚动与事件；代理 fail-closed；3 次未捕获→安全模式；并发互斥单测；R24 备份往返；`verify:skill-sync` 51/9/7 | **已完成（本地提交；7 文件 24 新用例、全量 241 文件 / 1538 用例通过 / 22 跳过、typecheck/build/四语/技能同步/行数 PASS、R24 备份往返 18 用例 PASS；B-06 记 `WARN_NOT_MET` 转 W6，实窗退出与 reader 提示 `NOT_RUN` 留 W6）** |
 | W2.1 五轨复审 | W0 基线复测、预置 18 项、五轨差异与分派 | 已完成，6 条差异，未发现新 P0 |
-| W2.2 安全复验与修复 | W1 全部任务及原验收，含 21-A1 与 W1 未达项 | 未开始 |
+| W2.2 安全复验与修复 | W1 全部任务及原验收，含 21-A1 与追加桌面导出 | 已执行，21-A1 与导出回归已修，信源全表与签名 WARN_NOT_MET |
 | W2.3 数据与并发复验及修复 | W2 全部任务及原验收，含 21-B1、21-C1、21-C2 | 未开始 |
 | W3 前端/移动/Android | 台账 D 条目及 21-D1、21-E1；React Doctor ≤ 40（争取 ≤ 30）；`verify:i18n`；首屏 JS ≤ 819,200 B；E2E 13/13 + 移动 17/17；视觉矩阵 40/40；Android 7 权限 | 未开始 |
 | W4 测试/CI/依赖 | 默认 `pnpm test` 3 次全绿；`test:perf`；断言哈希契约；`audit:prod`；electron-builder 升级或回退证据；CI 配置 | 未开始 |

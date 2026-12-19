@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import {useTopicHistory} from './useTopicHistory'
 import { useI18n } from '@/i18n/useI18n'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
@@ -498,7 +499,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
 
   const settingsSectionLabel = t(SETTINGS_SECTION_I18N_KEYS[settingsSection])
 
-  const handleExportRecoveryReport = useCallback(() => {
+  const handleExportRecoveryReport = useCallback(async () => {
     const report = [
       t('common.glassnewsWorkbenchRecoveryDiagnosticReport'),
       t('common.generationTime', { v0: new Date().toISOString() }),
@@ -511,15 +512,10 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       t('common.noteTheOriginalArchiveFile'),
     ].join('\n')
     try {
-      const blob = new Blob([report], { type: 'text/plain;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `glassnews-recovery-${Date.now()}.txt`
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      URL.revokeObjectURL(url)
+      const filename = `glassnews-recovery-${Date.now()}.txt`
+      const result = await saveGeneratedFile(filename, report)
+      if (result === 'canceled') return
+      if (result === 'failed') return showToast(t('common.exportFailedPleaseManuallyRecord'))
       showToast(t('common.recoveryDiagnosticReportExported'))
     } catch {
       showToast(t('common.exportFailedPleaseManuallyRecord'))

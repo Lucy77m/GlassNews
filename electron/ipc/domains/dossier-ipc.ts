@@ -396,6 +396,7 @@ export function registerR19DossierIpc(ctx: MainIpcContext): void {
       .filter((c) => c.dataUrl.startsWith('data:image/png;base64,'))
     return savePngCardsToDirectoryWithDialog(
       {
+        singleFile: rec.singleFile === true,
         folderHint: bounded(rec.folderHint, 80) || 'xhs-cards',
         cards,
       },

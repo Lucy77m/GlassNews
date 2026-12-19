@@ -151,6 +151,8 @@
 
 ## R27 开发态补充（彻底审阅修复 · 严格零发布）
 
+2026-12-20 W2.2 追加确认：修复默认拒绝下载影响的全部桌面导出。应用生成的文件走原生保存对话框，成功落盘后才报成功，取消不报成功，网页下载保持默认拒绝。保留既有 IPC 通道、浏览器与移动端行为。
+
 2026-12-20 追加顺序为 W2 → W2.1（重做 W0，五轨只读补审与立账）→ W2.2（重走 W1 安全修复与验收）→ W2.3（重走 W2 数据层、MCP/CLI、设置与并发修复及验收）→ W3。每波单独验收与本地提交，原 W0–W2 记录保留。
 
 1. 开工先读[R27 简报](docs/design/r27/brief.md)、[交接](docs/design/r27/spec-handoff.md)、[实施计划](docs/design/r27/implementation-plan.md)、[验收账本](docs/design/r27/acceptance.md)。先改账本再动代码；按 W0 → W6 在本地 `main` 分波提交（Author `Lucy77m`），每波先 `pnpm typecheck` 与该波定向测试通过；严格零发布（不 push、不打 tag、不建 Release），不生成 `release/r27/`。

@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useEffect, useMemo, useState } from 'react'
 import { BellOff, Clock } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -214,13 +215,10 @@ export function LedgerView({
       await navigator.clipboard.writeText(md)
       onToast(t('aiDesk.theMarkdownDocumentOfThe'))
     } catch {
-      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `glassnews-forecast-${capsule.id.replace(/[^\p{L}\p{N}_-]/gu, '-')}.md`
-      link.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      const filename = `glassnews-forecast-${capsule.id.replace(/[^\p{L}\p{N}_-]/gu, '-')}.md`
+      const result = await saveGeneratedFile(filename, md)
+      if (result === 'canceled') return
+      if (result === 'failed') return onToast(t('r21.export.failed'))
       onToast(t('aiDesk.thePredictionRecordMdFile'))
     }
   }

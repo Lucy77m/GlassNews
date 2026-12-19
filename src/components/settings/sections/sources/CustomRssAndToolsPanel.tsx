@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import type { RsshubRouteTemplate } from '@/lib/rsshub-presets'
 import { useEffect, useRef, useState } from 'react'
 import { Download, Globe2, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
@@ -136,21 +137,17 @@ export function CustomRssAndToolsPanel({
     }
   }
 
-  const handleExportOpml = () => {
+  const handleExportOpml = async () => {
     const xml = buildOpmlDocument({
       cnRssPresets: s.cnRssPresets,
       globalRssPresets: s.globalRssPresets,
       customRssUrls: s.customRssUrls,
     })
-    const blob = new Blob([xml], { type: 'text/x-opml;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `glassnews-feeds-${new Date().toISOString().slice(0, 10)}.opml`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    setOpmlNotice(null)
+    const filename = `glassnews-feeds-${new Date().toISOString().slice(0, 10)}.opml`
+    const result = await saveGeneratedFile(filename, xml)
+    if (result === 'canceled') return
+    if (result === 'failed') return setOpmlNotice(t('r21.opml.exportFailed'))
     setOpmlNotice(t('settings.exportedOpmlSubscriptionList'))
   }
 

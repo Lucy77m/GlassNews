@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search, Volume2, VolumeX } from 'lucide-react'
 import { MoreActions } from '@/components/common/MoreActions'
@@ -89,15 +90,10 @@ export function ArticleToolbar({
       return
     }
     try {
-      const blob = new Blob([res.html], { type: 'text/html;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `${(res.title ?? 'glassnews-article').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) || 'glassnews-article'}.html`
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      const filename = `${(res.title ?? 'glassnews-article').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) || 'glassnews-article'}.html`
+      const result = await saveGeneratedFile(filename, res.html)
+      if (result === 'canceled') return
+      if (result === 'failed') return onToast?.(t('r21.export.failed'))
       onToast?.(t('r21.export.htmlSaved'))
     } catch {
       onToast?.(t('r21.export.failed'))
@@ -123,18 +119,7 @@ export function ArticleToolbar({
   const exportBaseName =
     (exportTitle || 'glassnews-article').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) ||
     'glassnews-article'
-  const downloadExport = (filename: string, content: string, mimeType: string) => {
-    const blob = new Blob([content], { type: mimeType })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = filename
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-  const handleExportCleanMd = () => {
+  const handleExportCleanMd = async () => {
     if (exportBlocks.length === 0) {
       onToast?.(t('r23.export.cleanEmpty'))
       return
@@ -146,13 +131,15 @@ export function ArticleToolbar({
         blocks: exportBlocks,
         sourceUrl: activeSource.url,
       })
-      downloadExport(`${exportBaseName}.md`, markdown, 'text/markdown;charset=utf-8')
+      const result = await saveGeneratedFile(`${exportBaseName}.md`, markdown)
+      if (result === 'canceled') return
+      if (result === 'failed') return onToast?.(t('r23.export.cleanFailed'))
       onToast?.(t('r23.export.cleanMdSaved'))
     } catch {
       onToast?.(t('r23.export.cleanFailed'))
     }
   }
-  const handleExportCleanHtml = () => {
+  const handleExportCleanHtml = async () => {
     if (exportBlocks.length === 0) {
       onToast?.(t('r23.export.cleanEmpty'))
       return
@@ -165,7 +152,9 @@ export function ArticleToolbar({
         sourceUrl: activeSource.url,
         exportedAt: new Date().toISOString(),
       })
-      downloadExport(`${exportBaseName}.html`, html, 'text/html;charset=utf-8')
+      const result = await saveGeneratedFile(`${exportBaseName}.html`, html)
+      if (result === 'canceled') return
+      if (result === 'failed') return onToast?.(t('r23.export.cleanFailed'))
       onToast?.(t('r23.export.cleanHtmlSaved'))
     } catch {
       onToast?.(t('r23.export.cleanFailed'))

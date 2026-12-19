@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useRef, useState } from 'react'
 import { Download, RotateCw, Upload } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -17,15 +18,12 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
   const [fullBackupError, setFullBackupError] = useState<string | null>(null)
   const [restoredResult, setRestoredResult] = useState<BackupImportResult | null>(null)
 
-  const handleExportConfig = () => {
+  const handleExportConfig = async () => {
     const json = exportSettingsJson()
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `glassnews-settings-${new Date().toISOString().slice(0, 10)}.json`
-    link.click()
-    URL.revokeObjectURL(url)
+    const filename = `glassnews-settings-${new Date().toISOString().slice(0, 10)}.json`
+    const result = await saveGeneratedFile(filename, json)
+    if (result === 'canceled') return
+    if (result === 'failed') return onToast(t('r21.export.failed'))
     onToast(t('settings.configurationFileExportedAllKeys'))
   }
 

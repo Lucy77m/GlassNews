@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { Copy, Download, FileText, FolderOutput, X } from 'lucide-react'
@@ -178,12 +179,11 @@ export function ExportPreviewModal({
     }
   }
 
-  const downloadPng = () => {
+  const downloadPng = async () => {
     if (!posterDataUrl) return
-    const link = document.createElement('a')
-    link.href = posterDataUrl
-    link.download = pngFilename
-    link.click()
+    const result = await saveGeneratedFile(pngFilename, posterDataUrl)
+    if (result === 'canceled') return
+    if (result === 'failed') return onToast(t('r21.export.failed'))
     onToast(t('modals.downloadInitiated', { pngFilename }))
   }
 

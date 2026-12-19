@@ -1,3 +1,4 @@
+import { saveGeneratedFile } from '@/platform/save-generated-file'
 import {showToast as reportHighlightError} from '@/lib/toast-store'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -47,19 +48,6 @@ const CATEGORY_LABELS: Record<HighlightCategory, string> = {
   get insight() { return tr('r23.highlight.category.insight') },
   get quote() { return tr('r23.highlight.category.quote') },
   get verify() { return tr('r23.highlight.category.verify') },
-}
-
-function downloadTextFile(filename: string, content: string, mimeType: string): void {
-  if (typeof document === 'undefined' || typeof URL === 'undefined') return
-  const blob = new Blob([content], { type: mimeType })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function highlightToSourceItem(hl: ArticleHighlight): SourceItem {
@@ -422,7 +410,7 @@ export function HighlightsMainPane({
     else if (!res.canceled && res.error) onToast?.(res.error)
   }
 
-  const handleExportJson = () => {
+  const handleExportJson = async () => {
     const list = state.filteredHighlights
     if (list.length === 0) {
       onToast?.(t('r23.highlight.nothingToExport'))
@@ -430,11 +418,12 @@ export function HighlightsMainPane({
     }
     try {
       const json = buildHighlightsJsonExport(list)
-      downloadTextFile(
+      const result = await saveGeneratedFile(
         `glassnews-highlights-${new Date().toISOString().slice(0, 10)}.json`,
         json,
-        'application/json;charset=utf-8',
       )
+      if (result === 'canceled') return
+      if (result === 'failed') return onToast?.(t('r21.export.failed'))
       onToast?.(t('r23.highlight.jsonSaved'))
     } catch {
       onToast?.(t('r23.export.cleanFailed'))

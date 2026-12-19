@@ -74,4 +74,6 @@ R27 已完成的更新链加固（以 `tests/r27/updater-hardening.test.ts` 与 
 - 不关闭 `latest.yml` 的 sha512 校验，不启用 `verifyUpdateCodeSignature` 绕过；
 - 仍可通过 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 完全关闭更新通道。
 
+W2.2 补充 21-A1 的实窗验证。在 Windows 下先运行 `pnpm build`，再单独运行 `node scripts/verify-r27-updater-checksum.mjs`。脚本使用临时用户目录、隔离缓存与回环服务，在同一份 latest.yml 下分别下载摘要不匹配和匹配的等长文本，核对错误码、应用状态、下载事件与三项更新开关。只验证全量下载完整性，不执行安装，不证明签名或发布者身份。
+
 > 正式发版前必须完成上述签名/验签与发布者校验清单；在此之前不得对外宣称更新链具备发布者身份验证。参见 [R27 ADR](adr/r27-dns-guard-and-session-policy.md) 与 [R27 验收账本](design/r27/acceptance.md)。
