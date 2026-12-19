@@ -10,12 +10,12 @@
 | W3 | 逐簇修 P0/P1 及证据确凿的 P2，每簇保留修复前失败、修复后通过的用例和独立提交；P3 留账。遇越界或无法裁决取舍先停问。 |
 | W4 | 设置页四项收尾：关于、隐私、反馈和手动检查更新。四语、脱敏、HTTPS、首屏体积、行数、权限和依赖全部守住。 |
 | W5 | 仅此波在 D 盘补模拟器与镜像、建手机/平板/折叠屏 AVD。跑 Espresso/Monkey、权限拒绝/恢复与旋转、截图、WebDAV/局域网/备份互通和公开源只读探针。镜像下载失败停报，不绕限制；真机手感/物理系统场景如实留 NOT_RUN。 |
-| W6 | 全门禁与 Debug/Release/androidTest 构建、六权双核验、体积和 R8 mapping、SHA-256、未签名产物交接；更新双端规范与手测清单。仅本波正式去掉旧 `src/mobile/` 冻结条款。 |
+| W6 | 全门禁与 Debug/Release/androidTest 构建、七权限双核验、体积和 R8 mapping、SHA-256、未签名产物交接；更新双端规范与手测清单。仅本波正式去掉旧 `src/mobile/` 冻结条款。 |
 | W7 | 复查 desktop 干净、(已验证的) `main` 无新提交，确认 `mobile` 含此 `main` 后，执行本地 `--no-ff`；若出冲突或树不相同即停。跑 typecheck/build/移动 A1–A5/skill/i18n/Android Debug；保留分支与工作树，不推送标签或发布。 |
 
 ## W1 桌面语义审计重点
 
-以 `dd19aa2` 对照两端变更。除了显式冲突文件，逐一核对 `mobile` 已提取共享核心的桌面文件；优先排查 `data.r23`、`local-sync-merge.ts`、`sync-engine.ts`、`local-sync-engine.ts`、`src/contracts/r21.ts`、`src/env.d.ts`。入口共存和文本不冲突不能替代回归测试。Desktop `electron/main.ts` ≤ 350 行、移动 `MobileApp.tsx` ≤ 350 行、`MobileReaderView.tsx` ≤ 450 行。旧冻结措辞保留至 W6，不以 W0 的索引更新改写红线。
+以 `dd19aa2` 对照两端变更。除了显式冲突文件，逐一核对 `mobile` 已提取共享核心的桌面文件；优先排查 `data.r23`、`local-sync-merge.ts`、`sync-engine.ts`、`local-sync-engine.ts`、`src/contracts/r21.ts`、`src/env.d.ts`。入口共存和文本不冲突不能替代回归测试。Desktop `electron/main.ts` ≤ 350 行、移动 `MobileApp.tsx` ≤ 350 行、`MobileReaderView.tsx` ≤ 450 行。W6 已将移动范围单列为双端规范，桌面光学目录继续冻结。
 
 ## 合并门禁矩阵
 

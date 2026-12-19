@@ -1,6 +1,10 @@
-# GlassNews 当前开发状态（桌面 R25 / 移动 A5 合并态 · 严格零发布）
+# GlassNews 当前开发状态（桌面 R1–R25 / 移动 A1–A5 · 严格零发布）
 
-- **W5 已附未验项收口，下一波 W6 尚未启动。** 先读 [W5 验收](../docs/design/mobile-a5/acceptance.md)和[阻塞与复验条件](../docs/design/mobile-a5/audit-ledger.md)。A5 237/237、Android JVM 60/60、类型检查通过。三条公开读取仍为 0/3 有内容，两个公开域名在当前 Android 网络均解析到被拒绝地址段。无应用的系统设置也复现旋转崩溃，隔离 LAN 宿主别名不可达。保留公网内容、旋转、LAN 配对、外屏重排和真机复验，不降低门禁。W6 延续已批准的七权限基线。以下为历史进度。
+- **W6 进行中**。仅在 mobile 核验双端门禁和未签名产物，保留桌面工作树已有改动。七权限基线见 [SPEC](SPEC.md)。W7 与发布均未授权。
+
+## A5 历史进度
+
+- **W5 已附未验项收口。** 先读 [W5 验收](../docs/design/mobile-a5/acceptance.md)和[阻塞与复验条件](../docs/design/mobile-a5/audit-ledger.md)。A5 237/237、Android JVM 60/60、类型检查通过。三条公开读取仍为 0/3 有内容，两个公开域名在当前 Android 网络均解析到被拒绝地址段。无应用的系统设置也复现旋转崩溃，隔离 LAN 宿主别名不可达。保留公网内容、旋转、LAN 配对、外屏重排和真机复验，不降低门禁。W6 延续已批准的七权限基线。以下为历史进度。
 
 - **W5 续验，未进 W6。** 折叠姿态下收藏页保持，窗口尺寸未变。桌面 v23 ↔ Android 文件往返、.gnxfer 导入与重放、手机 Monkey 120/120 已验。公开三项各一次原生 GET，0/3 可确认新内容，状态未知，不重复取样。旋转仍受模拟器图形崩溃阻塞，LAN 仍有 IPv4/IPv6 默认路由，未启动桌面配对。续接先核[设备台账](../docs/design/mobile-a5/audit-ledger.md)与[验收记录](../docs/design/mobile-a5/acceptance.md)，保持路由隔离，真机未测。未动产品、桌面或发布。
 
