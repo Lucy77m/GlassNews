@@ -47,7 +47,7 @@ W2 审查基线与计数不改。W3 从 6bb7145 继续：本地只动 mobile，m
 <!-- W3-RESUME-INTAKE -->
 ### 复工后按根因签收的提交
 
-截至本地 `fc81bda`，W3 已逐项提交 **37/39**（P0 4/4、P1 15/16、P2 18/19）；待独立签收：S04, N17。P3 四项只登记，未改。W4、W5 设备与 W6 最终发行门禁未开始。
+截至本地 `2cc4766`，W3 已逐项提交 **39/39**（P0 4/4、P1 16/16、P2 19/19）；全部 P0/P1/P2 已有代码和 W3 修前/修后收据。P3 四项只登记，未改。W4、W5 设备与 W6 最终发行门禁未开始。
 
 每个编号只计一次；follow、stale 等补测不重复计数。旧、新端分别用同一行为断言；右列包含关联回归时不等于新增用例数。W3 验收不替代 W5 真实设备/互通或 W6 最终产物。
 
@@ -64,6 +64,7 @@ W2 审查基线与计数不改。W3 从 6bb7145 继续：本地只动 mobile，m
 | N08 | `061a7b2` | 2 failed , 1 passed (3) → 3 passed (3) | mobile-a5-ui.spec.ts, mobile-a3.spec.ts, mobile-a4.spec.ts, w3-e2e-honesty.test.ts |
 | N08-follow | `3ba18a1` | 1 failed , 3 passed (4) → 4 passed (4) | mobile-a3.spec.ts, w3-e2e-honesty.test.ts |
 | N09 | `2e312c4` | paired original receipt (before.log) → 3 passed (3) | w3-n09-offline-notices.test.ts |
+| N09-okhttp | `b23a4b7` | 1 failed , 3 passed (4) → 4 passed (4) | w3-n09-offline-notices.test.ts |
 | N10 | `28205b8` | N10 Chrome 2 failed (2) → N10 Chrome 2/2 plus A3/A4 3/3; web typecheck passed | mobile-a5-ui.spec.ts |
 | N11 | `22360e8` | 2 failed (2) → 2 passed (2) | w3-channel-retry.test.ts |
 | N12 | `a86ee99` | 1 failed (1) → 1 passed (1) | w3-bounded-media-updates.test.ts |
@@ -76,6 +77,7 @@ W2 审查基线与计数不改。W3 从 6bb7145 继续：本地只动 mobile，m
 | S01 | `61ee454` | 2 failed (2) → 2 passed (2) | w3-s01-selective-mobile-import.test.ts |
 | S02 | `05f2abc` | 3 failed (3) → 3 passed (3) | w3-s02-atomic-mobile-import.test.ts |
 | S03 | `5f858f6` | 2 failed (2) → 2 passed (2) | w3-s03-desktop-lan-workspace.test.ts |
+| S04-N17 | `2cc4766` | 6 failed (6) → 24 passed (24) | w3-s04-n17-bound-http.test.ts, w3-s04-native-reader-image.test.ts, w3-n17-native-abort.test.ts |
 | S05-r2 | `e3d8935` | 3 failed , 2 passed (5) → 6 passed (6) | w3-s05-webdav-target.test.ts, w3-s05-byok-target.test.ts |
 | S06 | `5c874b5` | 3 failed , 1 passed (4) → 4 passed (4) | w3-s06-scoped-lan-permission.test.ts |
 | S07 | `8cbb14c` | 3 failed (3) → 3 passed (3) | w3-network-unknown.test.ts |
@@ -92,6 +94,7 @@ W2 审查基线与计数不改。W3 从 6bb7145 继续：本地只动 mobile，m
 | S16 | `5bf7f79` | 2 failed (2) → 2 passed (2) | w3-s16-removal-tombstone.test.ts |
 
 B03/B04 的原始独立提交与行为记录在上表之前。B01 另有历史桌面恢复连同本簇 35/35；B02、S03 的合成互通不是真实 LAN。S11/S12 的 JVM 纯逻辑 3/3、4/4；S06 不把合成回退及编译算成设备授权弹窗验证。N03/N04/N01/N10 的证据是隔离 Chrome，非 TalkBack。S15 只信本机保留的可核对主动重建证据，不改变交换格式；没有凭证的别机不会被宣称自动复活。N19 只对遵从条件写入的 WebDAV 提供冲突重试，不声称已测真实 NAS。
+**最终 W3 总验收**（实际产品代码 `2cc4766`；之后只改交接文档）：A5 40 文件、126/126；旧 A1–A4 选定正常功能套件加 N06 21 文件、96/96；现有移动浏览器全配置 13/13，跳过 0。七权限、八个应用插件、无签名真包与真实 Gradle JVM 53/53。S04/N17 同属一个经过验证的原生传输根因，已各有独立断言，S04 覆盖目的判断和图片，N17 覆盖流式限长、截止与取消。W5、W6、W7 未被这些结果取代。
 <!-- W3-RESUME-INTAKE-END -->
 
 
