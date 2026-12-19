@@ -22,7 +22,7 @@ export function MobileDiagnosticsSheet({
 }: MobileDiagnosticsSheetProps) {
   const [retryingId, setRetryingId] = useState<string | null>(null)
 
-  const okCount = adapterStates.filter((s) => s.consecutive_failures === 0 && s.last_success_at).length
+  const okCount = adapterStates.filter((s) => s.consecutive_failures === 0 && s.last_success_at && s.item_count > 0).length
 
   const sorted = [...adapterStates].sort(
     (a, b) => b.consecutive_failures - a.consecutive_failures || a.adapter_id.localeCompare(b.adapter_id),
@@ -63,9 +63,10 @@ export function MobileDiagnosticsSheet({
         <div className="space-y-2">
           {sorted.map((st) => {
             const hasError = st.consecutive_failures > 0
+            const empty = !hasError && st.last_synced_at !== null && st.item_count === 0
             const statusLabel = hasError
               ? t('mobile.settings.statusError')
-              : st.last_success_at
+              : empty ? t('mobile.sync.emptyChannel') : st.last_success_at
                 ? t('mobile.settings.statusOk')
                 : t('mobile.settings.statusIdle')
             return (
@@ -80,7 +81,7 @@ export function MobileDiagnosticsSheet({
                         'h-2 w-2 shrink-0 rounded-full',
                         hasError
                           ? 'bg-red-600'
-                          : st.last_success_at
+                          : st.last_success_at && !empty
                             ? 'bg-emerald-600'
                             : 'bg-[var(--rule-strong)]',
                       )}

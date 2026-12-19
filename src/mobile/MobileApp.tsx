@@ -170,7 +170,7 @@ export default function MobileApp() {
       <MobileAppHeader
         title={headerTitle}
         modeLabel={ws.settings.networkMode === 'cn-direct' ? ws.t('mobile.mode.cnDirect') : ws.t('mobile.mode.global')}
-        offlineLabel={ws.t('mobile.sync.offline')}
+        offlineLabel={ws.t(ws.sources.length > 0 ? 'mobile.sync.offline' : 'mobile.sync.offlineEmpty')}
         refreshLabel={
           ws.syncing && ws.syncProgress
             ? ws.t('mobile.sync.syncing', {

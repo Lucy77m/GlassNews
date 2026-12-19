@@ -549,13 +549,13 @@ export async function syncMobileAll(
       const result = await runSingleTask(task, fetchImpl, options.signal)
       collectedRows.push(...result.rows)
       blockedDomainCount += result.blockedDomainCount
-      succeededTasks += 1
+      if (result.rows.length > 0) succeededTasks += 1
       const nextState: MobileAdapterStateRow = {
         adapter_id: task.id,
         enabled: 1,
         network_tier: task.networkTier,
         last_synced_at: syncedAt,
-        last_success_at: syncedAt,
+        last_success_at: result.rows.length > 0 ? syncedAt : prev?.last_success_at ?? null,
         last_error: null,
         consecutive_failures: 0,
         item_count: result.rows.length,
@@ -596,7 +596,7 @@ export async function syncMobileAll(
 
   let topics: MobileTopicRow[] = []
   let frontPage: MobileFrontPageStory[] = []
-  if (options.skipTopicsIfEmpty && collectedRows.length === 0) {
+  if (collectedRows.length === 0) {
     topics = await repo.listTopics()
   } else {
     const allSources = await repo.listSources()

@@ -190,19 +190,19 @@ export function useMobileWorkspace() {
       setSyncProgress({ completed: 0, total: 1, currentLabel: '' })
       try {
         const result = await syncMobileAll(repo, { onProgress: (p) => setSyncProgress(p) })
-        await recordAutoRefreshTimestamp(repo)
+        const complete = result.failedTasks === 0 && result.sourceCount > 0
+        if (complete) await recordAutoRefreshTimestamp(repo)
         await loadSnapshot(repo)
         if (!silent) {
-          void triggerMobileHaptic('success', settings.hapticsEnabled)
-          if (result.failedTasks > 0 && result.succeededTasks === 0) {
-            showToast(t('mobile.sync.partialError', { failed: result.failedTasks }))
+          if (complete) {
+            void triggerMobileHaptic('success', settings.hapticsEnabled)
+            showToast(t('mobile.sync.syncedSummary', { sources: result.sourceCount, topics: result.topicCount }))
+          } else if (result.failedTasks === result.totalTasks && result.failedTasks > 0) {
+            showToast(t('mobile.sync.allFailed', { failed: result.failedTasks }))
+          } else if (result.failedTasks > 0) {
+            showToast(t('mobile.sync.mixed', { sources: result.sourceCount, failed: result.failedTasks }))
           } else {
-            showToast(
-              t('mobile.sync.syncedSummary', {
-                sources: result.sourceCount,
-                topics: result.topicCount,
-              }),
-            )
+            showToast(t('mobile.sync.noEligible'))
           }
         }
       } catch {

@@ -65,7 +65,7 @@ export function MobileSettingsTab({
   onShowToast,
 }: MobileSettingsTabProps) {
   const okCount = adapterStates.filter(
-    (s) => s.consecutive_failures === 0 && s.last_success_at,
+    (s) => s.consecutive_failures === 0 && s.last_success_at && s.item_count > 0,
   ).length
 
   return (
