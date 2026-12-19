@@ -40,12 +40,9 @@ export async function toggleBookmark(
   const nowIso = new Date().toISOString()
   if (existing) {
     const deviceId = await repo.getOrCreateDeviceId()
-    await repo.deleteBookmark(existing.item_key)
-    await repo.recordTombstone({
-      entity_kind: 'bookmark',
-      entity_id: existing.item_key,
-      deleted_at: nowIso,
-      device_id: deviceId,
+    await repo.withAtomicWrite(async tx => {
+      await tx.deleteBookmark(existing.item_key)
+      await tx.recordTombstone({ entity_kind: 'bookmark', entity_id: existing.item_key, deleted_at: nowIso, device_id: deviceId })
     })
     await queueFeedSyncOutboxForLocalUrl(repo, existing.normalized_url || normalizedUrl, 'star', false).catch(() => {})
     return { bookmarked: false }
@@ -78,12 +75,9 @@ export async function toggleTopicTracking(
   const nowIso = new Date().toISOString()
   if (existing) {
     const deviceId = await repo.getOrCreateDeviceId()
-    await repo.deleteTopicTracking(topicId)
-    await repo.recordTombstone({
-      entity_kind: 'tracking',
-      entity_id: topicId,
-      deleted_at: nowIso,
-      device_id: deviceId,
+    await repo.withAtomicWrite(async tx => {
+      await tx.deleteTopicTracking(topicId)
+      await tx.recordTombstone({ entity_kind: 'tracking', entity_id: topicId, deleted_at: nowIso, device_id: deviceId })
     })
     return { tracked: false }
   }
