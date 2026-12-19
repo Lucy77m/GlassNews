@@ -19,6 +19,16 @@
 
 实现入口：[`MobileChannelFeedView`](../../../src/mobile/views/MobileChannelFeedView.tsx)、[`syncSingleChannel`](../../../src/mobile/engine/sync-service.ts)、[`MobileCommentsPanel`](../../../src/mobile/views/MobileCommentsPanel.tsx)、[`fetchMobileArticleComments`](../../../src/mobile/engine/comments-service.ts)、[`MobileEcosystemCard`](../../../src/mobile/views/MobileEcosystemCard.tsx)、[`discoverMobileFeeds`](../../../src/mobile/engine/watches-and-discovery-service.ts)。在原生环境下，上面三个服务都走 [`createMobileFetch`](../../../src/mobile/native/http-bridge.ts)；此引用关系仅用于复跑，不能证明某次设备调用真的发生。
 
+### 独占操作者的两段验收（Android 测试包专用）
+
+**默认不联网。** 不带本组参数时，普通设备测试只把此独立用例列为 `NOT_RUN`／跳过。真实取样只由当前自建 API 37 x86_64 模拟器的独占操作员在其已核准的私有 Android 测试会话明确选择 `com.glassnews.app.mobile.GlassNewsMobilePublicReadTest#readsOnlyOneExplicitlyAuthorizedPublicItem`，一次选一个。不要用系统默认设备或整套 connected 测试来做在线取样。
+
+- 在来宾仍无活动网络时，运行专属用例；传 `a5Fixture=owned-avd`、`a5RunId=<32位小写hex>`、`a5PublicCommit=<40位小写hex>`、`a5PublicApkSha256=<64位小写hex>`、`a5PublicGrant=one-scoped-public-get`，并只选 `a5PublicProbe=bbc-sport`、`hn-thread` 或 `bbc-technology-rss` 之一。候选 debug APK 的摘要会在设备读其自身安装包后确认。操作员另外把运行绑定到自己的 AVD、隔离端口和 APK 构建收据；普通用户的设备或资料不得参与。
+- 等本应用真实 UI 完成离线前置，确认并等待私有目录 `files/a5-public/<nonce>/<probe>/prepared.json` 与对应 `A5_PUBLIC_READY`。它说明启动刷新已关闭、后台任务不待运行、固定入口上的结果基线为零，**不是网络证据**。HN 先在来宾离线时以合成的固定公开 URL 走系统分享目标；正文请求在测试里阻止，在线只点公开评论。
+- 只有在核对 READY 和 nonce 后，操作员才可在该私有目录放 `allow-online.txt`，唯一内容 `ALLOW:<nonce>:<probe>`；在同一应用私有目录写入完整临时文件后原子改名，以免遇到半写标记，**先放标记，然后开放来宾公网**。测试仍一直阻拦应用请求，直到确证来宾网络可用并且正要点击该按钮，才允许所选固定 URL 的第一条普通原生 public GET。若无法做到这一步就不放行；缺标记、设备不合、前置失败和没有匹配调用均不算绿。不要为了拿到结果改 Windows 防护、证书或代理。
+- 仅测试 APK 的此轮页面防误层关闭浏览器网络加载，禁止鉴权、正文、非公开范围，以及所有非本次 URL、重试、候补和重定向下一跳；第一条被允许的请求仍原封不动进入既有原生 HTTP 实现，响应也不被代造、改写或保存。转向、重复、候补被阻断要明标「取样边界未跟进」，不能冒称正常用户自由重定向时同样的结果。收据不声称整个 Android 来宾操作系统零外连。
+- 以同 nonce 的 `A5_PUBLIC_RESULT` 与 `receipt.json` 对出状态、摘要、受控发送次数、可见条数和观察耗时；没观察真实状态仍写 `UNKNOWN`。只要最后没有可信 nonce 收据，不论测试框架显示何结果，都不算 Android 公网实测。在可读结果或错误后尽快关闭来宾网络，保持串行；不要为了绿灯重复运行已尝试样本。不要复制完整设备日志、请求或新闻内容。
+
 ## 收据口径
 
 - 每条仅记：UTC 时间、候选提交／APK SHA-256、隔离镜像的测试标签及 API、入口步骤、固定公开来源、是否实际点击、可观察到的原生证据类型、耗时、是否缓存、可见结果数、精确 HTTP 状态（若现有安全证据可观察）、失败类别和一句不包含正文的说明。没有 HTTP 值就写 `UNKNOWN`，绝不补 200。不要抓包、留整份设备日志、报真实主机地址或读取凭据来补证。
