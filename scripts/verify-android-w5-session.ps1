@@ -254,13 +254,24 @@ try{
    }
    $record.freshGuestNoGlassNews=$true
    $before=$record.lastStableBinderProof.systemServerPid
+   # The launcher may stay portrait under a rotation lock. Use the stock
+   # Settings activity as a rotatable foreground task without installing APKs.
+   $open=Invoke-W5Adb @('shell','am','start','-W','-a','android.settings.SETTINGS','-p','com.android.settings') 'control-settings.log'
+   if($open -cnotmatch '(?m)^Status: ok\s*$' -or $open -cnotmatch '(?m)^Activity: com\.android\.settings/'){
+    throw 'Stock Settings did not open'
+   }
+   $steps.controlActivity='com.android.settings'
+   Start-Sleep -Seconds 2
    $initial=(Invoke-W5Adb @('shell','wm','user-rotation') 'control-orientation.log').Trim()
    if($initial -cne 'free'){throw 'Control rotation is not initially free'}
    try{
     [void](Invoke-W5Adb @('shell','wm','user-rotation','lock','1') 'control-turn.log')
     Start-Sleep -Seconds 5
     $after=(Invoke-W5Adb @('shell','pidof','system_server') 'control-pid.log' -PermitNonzero).Trim()
-    if($after -cne $before){throw 'Guest system process changed without application installed'}
+    if($after -cne $before){
+     Save-W5SystemFailure 'rotation-control'
+     throw 'Guest system process changed without application installed'
+    }
     $observed=(Invoke-W5Adb @('shell','wm','user-rotation') 'control-observed.log').Trim()
     if($observed -cne 'lock 1'){throw 'No rotation request confirmation'}
     $steps.controlRotation='LOCK_CONFIRMED_ONLY'

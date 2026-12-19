@@ -389,6 +389,15 @@ function Invoke-W5OwnedLanSession {
   }
   $steps['lan-guest-default-routes']=$defaultChecks
   if($defaultChecks['-4'] -cne 'NO_DEFAULT_ROUTE_IN_VISIBLE_TABLES' -or $defaultChecks['-6'] -cne 'NO_DEFAULT_ROUTE_IN_VISIBLE_TABLES'){
+    # Read the kernel's routing decision only. This sends no packets and
+    # cannot grant admission, even when a route to the alias exists.
+    Confirm-W5LiveOffline
+    $lookup=(& $adb -P $adbPort -s $serial shell ip -4 route get 10.0.2.2 2>&1 | Out-String)
+    $steps['lan-alias-check']=if($lookup -match '(?i)network is unreachable|network is down|unreachable|prohibit|blackhole'){
+      'UNREACHABLE'
+    }elseif(!$LASTEXITCODE -and $lookup -cmatch '^10\.0\.2\.2\s'){
+      'ROUTE_PRESENT_NOT_AUTHORIZED'
+    }else{'UNKNOWN'}
     $steps['lan-route']=@{result='NOT_RUN';reason='eligible IPv4/IPv6 default-route-free test fixture not proven'}
     throw 'Cannot verify the narrowly bound guest route before any LAN host session.'
   }

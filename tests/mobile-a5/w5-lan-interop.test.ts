@@ -30,6 +30,7 @@ import { closeDatabase, getDatabase } from '../../electron/backend/database'
 import { startLanTransferServer } from '../../electron/backend/lan-transfer-server'
 import { syncMobileWithDesktopLan } from '@/mobile/engine/lan-transfer-client-service'
 import { InMemoryMobileRepository } from '@/mobile/storage'
+import { formatPairingUri, generatePairingCode } from '@/core'
 
 const at = '2026-12-19T09:05:00.000Z'
 const deskUrl = 'https://example.org/w5-lan-desktop'
@@ -47,6 +48,48 @@ function receive(req:MobileLanNativeRequest):Promise<MobileLanNativeResponse> {
 }
 
 describe('A5 W5 LAN host message-stream interoperability, not device transport',()=>{
+  it('rejects a different synthetic pairing code without merging either workspace', async () => {
+    fixture.profile = mkdtempSync(join(tmpdir(), 'glassnews-w5-lan-reject-'))
+    const db = getDatabase()
+    const snapshot = () => db.prepare('SELECT payload FROM workspace_state WHERE id=1').get()
+    const before = snapshot()
+    const phone = new InMemoryMobileRepository()
+    await phone.init()
+    await phone.setKv('device_id', 'w5-phone')
+    const session = await startLanTransferServer({ host: '192.168.44.25', now: () => new Date(at) })
+    try {
+      const code = generatePairingCode()
+      expect(code !== session.code).toBe(true)
+      const uri = formatPairingUri({ host: session.host, port: session.port, certFp: session.certFp, code })
+      const statuses: number[] = []
+      const result = await syncMobileWithDesktopLan(phone, uri, {
+        now: new Date(at), userInitiatedLocalNetwork: true,
+        requestImpl: async req => {
+          const reply = await receive(req)
+          statuses.push(reply.status)
+          return reply
+        },
+      })
+      expect(statuses).toEqual([403])
+      expect(result.ok).toBe(false)
+      expect(session.getSyncCount()).toBe(0)
+      expect(snapshot()).toEqual(before)
+      expect(await phone.listBookmarks()).toEqual([])
+      expect((await phone.listLanTransferRuns(1))[0]?.status).toBe('failed')
+    } finally { await session.stop() }
+  })
+
+  it('automatically closes an unused pairing session at its configured deadline', async () => {
+    fixture.profile = mkdtempSync(join(tmpdir(), 'glassnews-w5-lan-expire-'))
+    const session = await startLanTransferServer({ host: '192.168.44.25', ttlMs: 1000 })
+    try {
+      expect(session.isClosed()).toBe(false)
+      expect(await session.waitForClose(3000)).toBe(true)
+      expect(session.isClosed()).toBe(true)
+      expect(session.getSyncCount()).toBe(0)
+    } finally { await session.stop() }
+  })
+
   it('uses genuine paired client and the desktop default provider in both directions, then re-pairs without duplicates',async()=>{
     fixture.profile=mkdtempSync(join(tmpdir(),'glassnews-w5-lan-'))
     const db=getDatabase()
