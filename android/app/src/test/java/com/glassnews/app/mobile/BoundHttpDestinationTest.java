@@ -56,6 +56,21 @@ public class BoundHttpDestinationTest {
             fixed(new Proxy(Proxy.Type.HTTP,new InetSocketAddress(local,8080)))));
         BoundHttpDestination.requireDirect(web.uri,fixed(Proxy.NO_PROXY));
     }
+    @Test public void benchmarkDnsCannotEnterPublicRoutesEvenWithAnotherPublicAnswer() throws Exception {
+        BoundHttpDestination.Target target = BoundHttpDestination.parse("https://fixture.example.org/feed", true, false);
+        InetAddress normal = address(8,8,4,4);
+        for (int second : new int[]{18, 19}) {
+            InetAddress benchmark = address(198,second,0,1);
+            assertFalse(target.permits(benchmark));
+            assertThrows(IOException.class, () -> BoundHttpClient.checkedLookup(target.host,
+                host -> Collections.singletonList(benchmark)));
+            assertThrows(IOException.class, () -> BoundHttpClient.checkedLookup(target.host,
+                host -> Arrays.asList(normal, benchmark)));
+        }
+        assertEquals(Collections.singletonList(normal), BoundHttpClient.checkedLookup(target.host,
+            host -> Collections.singletonList(normal)));
+    }
+
     @Test public void optedInPrivateLiteralIsOnlyAllowedForTheSameScopedAddress() throws Exception {
         String url="https://192.168.2.42:8443/dav";
         assertThrows(IOException.class,() -> BoundHttpDestination.parse(url,false,false));
