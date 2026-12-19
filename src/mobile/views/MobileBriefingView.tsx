@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Flame, Share2, VolumeX } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { DailyBriefing } from '@/contracts/r8'
@@ -22,6 +22,20 @@ interface MobileBriefingViewProps {
   onShowToast: (message: string) => void
 }
 
+function BriefingPending({ failed, retry, t }: { failed: boolean; retry: () => void; t: MobileTranslateFn }) {
+  if (!failed) {
+    return <p role="status" className="py-8 text-center text-sm text-[var(--muted)]">{t('common.loading')}</p>
+  }
+  return (
+    <div className="gn-mobile-card space-y-2 p-4 text-center">
+      <p role="alert" className="text-sm text-[var(--ink)]">{t('common.loadingFailedTryAgain')}</p>
+      <button className="gn-mobile-touch gn-mobile-capsule" type="button" onClick={retry}>
+        {t('common.retry')}
+      </button>
+    </div>
+  )
+}
+
 /**
  * Stage A3 D4 — R21 Zero-AI daily briefing, 7-day weekly review and 7/30-day reading
  * stats with streak, category distribution, noisy-source diagnosis and one-click disable.
@@ -33,30 +47,41 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
   const [stats, setStats] = useState<ReadingStats | null>(null)
   const [statsWindow, setStatsWindow] = useState<7 | 30>(7)
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<BriefingSection | null>(null)
+  const requestVersion = useRef(0)
 
-  const loadDaily = useCallback(async () => {
-    if (!repo) return
-    setDaily(await generateMobileDailyBriefing(repo))
+  const loadSection = useCallback(async (target: BriefingSection, days: 7 | 30) => {
+    const version = ++requestVersion.current
+    setFailed(null)
+    try {
+      if (!repo) {
+        setFailed(target)
+        return
+      }
+      if (target === 'daily') {
+        const result = await generateMobileDailyBriefing(repo)
+        if (version === requestVersion.current) setDaily(result)
+      } else if (target === 'weekly') {
+        const result = await generateMobileWeeklyReview(repo)
+        if (version === requestVersion.current) setWeekly(result)
+      } else {
+        const result = await getMobileReadingStats(repo, days)
+        if (version === requestVersion.current) setStats(result)
+      }
+    } catch {
+      if (version === requestVersion.current) setFailed(target)
+    }
   }, [repo])
-
-  const loadWeekly = useCallback(async () => {
-    if (!repo) return
-    setWeekly(await generateMobileWeeklyReview(repo))
-  }, [repo])
-
-  const loadStats = useCallback(
-    async (days: 7 | 30) => {
-      if (!repo) return
-      setStats(await getMobileReadingStats(repo, days))
-    },
-    [repo],
-  )
 
   useEffect(() => {
-    if (section === 'daily' && !daily) void loadDaily()
-    if (section === 'weekly' && !weekly) void loadWeekly()
-    if (section === 'stats' && !stats) void loadStats(statsWindow)
-  }, [section, daily, weekly, stats, statsWindow, loadDaily, loadWeekly, loadStats])
+    if ((section === 'daily' && !daily) || (section === 'weekly' && !weekly) ||
+        (section === 'stats' && stats?.windowDays !== statsWindow)) {
+      void loadSection(section, statsWindow)
+    }
+    return () => { requestVersion.current += 1 }
+  }, [section, daily, weekly, stats?.windowDays, statsWindow, loadSection])
+
+  const retry = () => void loadSection(section, statsWindow)
 
   const disableNoisy = useCallback(async () => {
     if (!repo) return
@@ -144,7 +169,7 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
             ) : null}
           </div>
         ) : (
-          <p className="py-8 text-center text-sm text-[var(--muted)]">{t('mobile.a3.copilot.running')}</p>
+          <BriefingPending failed={failed === 'daily'} retry={retry} t={t} />
         )
       ) : null}
 
@@ -182,13 +207,7 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
             </p>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => void loadWeekly()}
-            className="gn-mobile-capsule mx-auto"
-          >
-            {t('mobile.a3.briefing.generate')}
-          </button>
+          <BriefingPending failed={failed === 'weekly'} retry={retry} t={t} />
         )
       ) : null}
 
@@ -199,10 +218,7 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
               <button
                 key={days}
                 type="button"
-                onClick={() => {
-                  setStatsWindow(days)
-                  void loadStats(days)
-                }}
+                onClick={() => setStatsWindow(days)}
                 className={cn(
                   'gn-mobile-capsule flex-1 justify-center',
                   statsWindow === days && 'border-[var(--ink)] font-semibold',
@@ -212,7 +228,7 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
               </button>
             ))}
           </div>
-          {stats ? (
+          {stats?.windowDays === statsWindow ? (
             <>
               <div className="grid grid-cols-3 gap-2">
                 <div className="gn-mobile-card p-2 text-center">
@@ -279,7 +295,7 @@ export function MobileBriefingView({ repo, t, onOpenTopic, onShowToast }: Mobile
               ) : null}
             </>
           ) : (
-            <p className="py-8 text-center text-sm text-[var(--muted)]">{t('mobile.a3.copilot.running')}</p>
+            <BriefingPending failed={failed === 'stats'} retry={retry} t={t} />
           )}
         </div>
       ) : null}
