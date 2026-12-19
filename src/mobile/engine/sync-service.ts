@@ -697,6 +697,8 @@ export async function syncSingleChannel(
     concurrency: 1,
     runRetention: false,
     skipTopicsIfEmpty: true,
+    runEcosystem: false,
+    runAutomation: false,
   })
   if (result.failedTasks > 0) {
     return { ok: false, itemCount: 0, error: result.errors[0]?.message ?? 'Sync failed' }
