@@ -151,6 +151,8 @@
 
 ## R27 开发态补充（彻底审阅修复 · 严格零发布）
 
+2026-12-20 追加顺序为 W2 → W2.1（重做 W0，五轨只读补审与立账）→ W2.2（重走 W1 安全修复与验收）→ W2.3（重走 W2 数据层、MCP/CLI、设置与并发修复及验收）→ W3。每波单独验收与本地提交，原 W0–W2 记录保留。
+
 1. 开工先读[R27 简报](docs/design/r27/brief.md)、[交接](docs/design/r27/spec-handoff.md)、[实施计划](docs/design/r27/implementation-plan.md)、[验收账本](docs/design/r27/acceptance.md)。先改账本再动代码；按 W0 → W6 在本地 `main` 分波提交（Author `Lucy77m`），每波先 `pnpm typecheck` 与该波定向测试通过；严格零发布（不 push、不打 tag、不建 Release），不生成 `release/r27/`。
 2. W0 已完成：5 轨补审立账（预置 18 条实锤 + 新发现 51 条：0 P0 / 11 P1 / 32 P2 / 26 P3，未发现新 P0）；基线快照 `artifacts/r27/w0-baseline.json`（typecheck 退出 0；`pnpm test --maxWorkers=2` 229 文件 / 1485 用例通过 / 22 跳过；React Doctor 40 条警告 0 errors/security/a11y；官方源 audit 生产 0、全量 25 条；桌面入口 1,237,279 B；移动首屏 502,699 B；`release/r16..r25` 64 文件哈希全部 OK）。
 3. 冻结契约：SQLite v23、Backup v4、MCP 51/9/7、既有 IPC 通道名不变、`SettingsV1` 仅带默认值可选扩展、Android 精确 7 权限、`src/core/` 与 `src/mobile/` 零 Node/Electron 导入、移动首屏 JS ≤ 819,200 B、`src/components/liquid-glass/` 零 diff、`[data-glass-host] ≤ 8` 与静止/移鼠 WebGL2 绘制 0；`release/r16..r25/` 哈希零变动、`plans/` 顶层 2 份、`docs/assets/social-preview.miora` 原样未跟踪、不改 `D:/GlassNews-mobile` 与本地 `backup/*` 分支；冻结 600 对 / R24 holdout 70 对 / R25 封存集不偷看不打印不调参。

@@ -1,6 +1,6 @@
 # Stage R27 验收账本
 
-**当前状态：W0 已完成；W1 安全 P1 已完成；W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交，实测与偏差见下方 W2 节），W3–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
+**当前状态：W0 已完成；W1 安全 P1 已完成；W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交，实测与偏差见下方 W2 节），W2.1 五轨复审已完成，W2.2、W2.3 及 W3–W6 尚未开始。** 起点为本地 `main` 的 `1fc25bf`（R26 W6 收口提交）。原始日志、基线快照与清单位于本地忽略目录 `artifacts/r27/`（非 Git 发布文件）。上一阶段实测见 [R26 验收](../r26/acceptance.md)。
 
 ## W0 基线（`1fc25bf`，2026-12-20，修复前）
 
@@ -89,7 +89,52 @@
 - `NOT_RUN`：真实窗口退出流程（graceful-quit 等待 MCP 关闭、捕获窗/离屏导出窗销毁）与 reader 代理失败实窗提示仅单测覆盖，按惯例留 W6 串行实窗/e2e 复跑；CI 触发、发布与 Android 构建不在 W2 范围。
 - 未改 `src/components/liquid-glass/`、`release/r16..r25/`、冻结聚类语料与 `docs/assets/social-preview.miora`；未执行 `git push`/`tag`/Release，未生成 `release/r27/`。
 
-**W2 结论**：M-01/B-03、D-02/D-03、B-04/B-05、C-01、E-01、C-02、L-01、C-03/C-04、C-05/C-06、C-08、C-10/C-11/C-12 已完成并有定向单测与全量回归；B-06 按计划评估后如实记 `WARN_NOT_MET` 转 W6；全量单测 1538/1538 通过、typecheck/build/四语/技能同步/行数全部 PASS。下一波（W3）以 W2 本地提交为基线。
+**W2 结论**：M-01/B-03、D-02/D-03、B-04/B-05、C-01、E-01、C-02、L-01、C-03/C-04、C-05/C-06、C-08、C-10/C-11/C-12 已完成并有定向单测与全量回归；B-06 按计划评估后如实记 `WARN_NOT_MET` 转 W6；全量单测 1538/1538 通过、typecheck/build/四语/技能同步/行数全部 PASS。追加波次自 W2 本地提交开始，具体顺序见下。
+
+## W2.1 五轨复审（98644f4，2026-12-20）
+
+W2 → W2.1（重做 W0，五轨只读补审与立账）→ W2.2（重走 W1 安全修复与验收）→ W2.3（重走 W2 数据层、MCP/CLI、设置与并发修复及验收）→ W3。本轮仅执行 W2.1。
+
+### W2.1 结论与证据
+
+**复审完成，未发现新 P0。** 本轮追踪 6 条差异（P1 × 1、P2 × 4、P3 × 1），其中 B、C、E 与原条目有关，按下表关联，不把 6 条直接加到 W0 的 69 条上。W1、W2 的历史测试结果保留。W2.2、W2.3 尚未执行，W3 等待 W2.3 完成。没有修改业务、测试、依赖、CI 或冻结数据。
+
+本地快照为 `artifacts/r27/w2.1-baseline.json`，日志在 `artifacts/r27/logs/w2.1/`。起点为本地 main，只有原未跟踪文件。Node 24.14.1、pnpm 11.2.2、应用 0.1.1。
+
+| 复测 | W2.1 实测 | 证据 |
+| --- | --- | --- |
+| 类型与受控全量单测 | typecheck 退出 0。241 文件通过、4 跳过，1538 用例通过、22 跳过，77.96 s，退出 0 | `typecheck.log`、`test-workers2.log`，沿用 `pnpm test --maxWorkers=2` |
+| React Doctor 0.9.23 | 1004 文件，43 警告（性能 5、可维护性 38），未报告错误、安全或无障碍问题。比 W0 多 3，按 W3 ≤40 目标为 WARN_NOT_MET | `react-doctor.log`，关闭遥测、供应链与评分，官方分 NOT_RUN |
+| npm 官方源审计 | 生产 0（退出 0），全量 25（退出 1，21 high / 4 moderate，glob、minimatch、tar），与 W0 持平 | `audit-prod.json`、`audit-all.json` |
+| 桌面 / 移动构建 | 两项退出 0。入口 1,237,589 B / 502,927 B，比 W0 增 310 B / 228 B，均在限内 | `build.log`、`mobile.log`，快照记录入口文件 |
+| 契约与文档 | 26 项行数通过，main.ts 按脚本 313/350。469 文件四语 0 漏译，技能 51/9/7 同步。红线 10 阶段 58 条 60 句通过。plans 顶层仅两份 | `core-line-limits.log`、`i18n.log`、`skill-sync.log`、`redline-coverage.log`、`markdown-links.log` |
+| 保护项 | 64 个历史包逐名及哈希相符，6 个保护文件及 22 个玻璃文件与 W0 哈希一致。Android 源清单 76–82 行声明 7 项，排除 remove。core/mobile 静态扫描无 Node/Electron 直接导入 | 快照、`android/app/src/main/AndroidManifest.xml`。未核对最终 APK/AAB |
+
+### 五轨差异台账
+
+下列位置均基于 `98644f4`。隔离检查用 `artifacts/r27/recheck.mjs` 导入租约模块，抽取当前查询、设置方法并注入模拟错误，输出到 `probes.log`。未操作用户数据库或真实设置。静态判断与方法级结果不代表整机复现。
+
+| 编号 | 位置与证据 | 原因与影响 | 优先级 | 拟处理波次与验收 |
+| --- | --- | --- | --- | --- |
+| 21-A1 更新校验测试 | `tests/r27/updater-hardening.test.ts:78–87` 测试名含 sha512，断言只覆盖三个开关和签名字段。下载委托见 `electron/updater-service.ts:468` | 测试名超出断言覆盖范围。现有绿灯不能证明摘要不匹配时会拒绝更新，未发现实际校验已关闭的证据 | P2 | W2.2，按 T1.3 补足校验证据，保留签名风险单列 |
+| 21-B1 查询错误（重开 M-01 的查询分支） | `electron/mcp/core-service.ts:166–184,242–256`、`electron/mcp/handlers/automation.ts:59–76`。模拟 errcode 5 时 row 返回 undefined，rows 返回空数组 | 内层 catch 截断外层 DB_BUSY 映射。状态工具可能把查询失败报成 0 条。原测试 `tests/r27/mcp-db-errors.test.ts:120–132` 在打开前加锁，未覆盖版本读取成功后才忙的情况 | P1 | W2.3，验证查询阶段忙和不可用能到达工具错误信封，保留旧库兼容 |
+| 21-C1 设置恢复（C-01） | `electron/settings-service.ts:484–527`、`electron/i18n-main.ts:92`。模拟读取 EIO、改名失败，仍返回 null 并进入清理、损坏事件和已备份通知分支 | 读失败和解析失败共用处理，改名失败未改变提示。正常文件可能被误判，用户可能依赖不存在的备份 | P2 | W2.3，分测读失败、坏 JSON、改名失败和成功，核对原件与通知 |
+| 21-C2 跨任务互斥（C-03/05/06） | `electron/sync-coordinator.ts:13–20,32–43`、`electron/ipc/backend-ipc.ts:69–84,168–187`、`electron/ipc/domains/ecosystem-ipc.ts:225,261`、`electron/ipc/agent-actions.ts:44`、`electron/background-sync.ts:287` | 仅按种类加锁。全量先启动会阻止本地同步和重聚类，反向取得 local 或 recluster 后仍能取得 full，full → full 被拒。入口行为不对称，存在交叠窗口，未证实数据损坏 | P2 | W2.3，核对双向启动及取消、释放，明确允许并行的组合 |
+| 21-D1 评论刷新与提炼 | `src/mobile/views/MobileCommentsPanel.tsx:47–69,74–87,146–163,185–189`，刷新只替换 result，提炼独立写 synthesis | 同一文章刷新后旧提炼仍展示，迟到的旧请求也能回填，可能把旧观点归到新评论。与 D-10 的卸载异常分开 | P2 | W3，覆盖先提炼再刷新及请求逆序返回，用测试替身 |
+| 21-E1 警告增量（RD-01） | `electron/backend/net-client.ts:110`、`electron/reader-webview.ts:306`、`electron/updater-service.ts:112` 均新增循环内 await 告警 | 三处为失败后再试一次的串行代理配置，无证据表明存在性能退化。W3 距上限差 3 条 | P3 | W3，保持重试顺序及失败语义，按原门禁复测，禁止提高上限 |
+
+### W0 预置 18 项与各轨既有发现复核
+
+| 原编号 | W2 后观察及去向 |
+| --- | --- |
+| S-01、S-02、U-01 | `electron/session-permissions.ts:70–101` 与默认、阅读、采集三处装配在位。网络入口 `electron/backend/net-client.ts:175–183,314` 已做解析检查。更新器 232–234 行三项关闭。W2.2 复验 A-01–05 与 21-A1。签名仍为 WARN_NOT_MET，W1 信源 240/244、239/244 与 r7 3/4 不改判。 |
+| S-03、S-04 | 回环服务及 IPC 发送者核对沿用 W5，W1–W2 未全面收口。A-06–11 沿用 W5，A-11 CPU 影响仍待量化。 |
+| M-01、D-02、D-03、B-02 | MCP 优先只读，非忙错误仍有可写回退（core-service.ts:209–226），写连接开启外键。21-B1 待复验。database.ts:365–387,432 已有限定更新及 PRAGMA。github-storage.ts:34 仍拼接内部表名，B-02 留 W5。B-03–05 有回归，B-06 的 FTS 扫描仍 WARN_NOT_MET 留 W6。B-07–13 留 W5，B-13 旧备份关联仍待核。 |
+| C-01、E-01、L-01 | 设置正常损坏路径有测试，异常见 21-C1。阅读代理成功后才缓存，失败拒绝打开（reader-webview.ts:306–331），logger.ts:126–146 已接断路器。C-02–06、08、10–12 按 W2.3 重验，含 21-C2。C-04 的占位见 schedule-engine.ts:113–116，C-07/09 仍留 W5。 |
+| RD-01 | 原两条性能告警仍在，增量见 21-E1。D-04–12、14–16 留 W3。抽核 ShortcutRecorder.tsx:70–80 成功分支才复位、MobileRumorDeskView.tsx:45–66 无请求序号、GlassNewsMediaService.java:199,234–240 前台启动异常路径仍在。D-13 沿用原核验，未跑 JVM。 |
+| Q-01、P-01、T-01、CI-02、N-01 | vitest.config.ts:10 仍无默认双 worker 门禁，审计见上。245 个测试文件中 27 处条件跳过匹配，实跳 22 例。工作流含示例 27 处 uses，Android 工作流 23、40–44、63–94 行仍用 Node 22、缺 A5、按 6 权限检查。E-02–05、07–08 留 W4，E-06 沿用原核验。 |
+
+本轮 NOT_RUN 包括实网源与评论、实窗、E2E、视觉矩阵、默认并发三连、移动同步与 Android 构建/JVM、许可证脚本及 CI。没有重跑 W2 十万库基准或真实模型。原台账中的历史行号、原始优先级和原定波次保留，追加处理以下方波次表及本节为准。
 
 ## W0 补审结果概览
 
@@ -260,7 +305,10 @@
 | W0 补审与立账 | 四份文档、AGENTS/SPEC/CURRENT 索引、`artifacts/r27/w0-baseline.json`、5 轨台账 69 条、typecheck/links/redline/plans 顶层 2 份 | **已完成（本地提交；收口复核 MARKDOWN 171 份 633 链接 0 死链、红线 PASS、`plans/` 顶层 2 份）** |
 | W1 安全 P1 | S-01/S-02/U-01 单测；`probe:sources` 244/244；`probe:comments` 12/12；`verify:r7`/`verify:r10` 串行实窗；`main.ts ≤ 350` | **已完成（本地提交；5 文件/29 单测、全量 1514 通过、`probe:comments` 12/12、`verify:r10` 14/14 通过；`probe:sources` 240/244 与 239/244 未达 244（站点超时/外部 HTML，非守卫拦截）、`verify:r7` 3/4（慢网络同步时序，待复跑）、人工核对 NOT_RUN；U-01 无签名 `WARN_NOT_MET`）** |
 | W2 数据/MCP/设置/并发 | MCP 6 场景单测；10 万库启动耗时对比；设置损坏滚动与事件；代理 fail-closed；3 次未捕获→安全模式；并发互斥单测；R24 备份往返；`verify:skill-sync` 51/9/7 | **已完成（本地提交；7 文件 24 新用例、全量 241 文件 / 1538 用例通过 / 22 跳过、typecheck/build/四语/技能同步/行数 PASS、R24 备份往返 18 用例 PASS；B-06 记 `WARN_NOT_MET` 转 W6，实窗退出与 reader 提示 `NOT_RUN` 留 W6）** |
-| W3 前端/移动/Android | 台账 D 条目修复；React Doctor ≤ 40（争取 ≤ 30）；`verify:i18n`；首屏 JS ≤ 819,200 B；E2E 13/13 + 移动 17/17；视觉矩阵 40/40；Android 7 权限 | 未开始 |
+| W2.1 五轨复审 | W0 基线复测、预置 18 项、五轨差异与分派 | 已完成，6 条差异，未发现新 P0 |
+| W2.2 安全复验与修复 | W1 全部任务及原验收，含 21-A1 与 W1 未达项 | 未开始 |
+| W2.3 数据与并发复验及修复 | W2 全部任务及原验收，含 21-B1、21-C1、21-C2 | 未开始 |
+| W3 前端/移动/Android | 台账 D 条目及 21-D1、21-E1；React Doctor ≤ 40（争取 ≤ 30）；`verify:i18n`；首屏 JS ≤ 819,200 B；E2E 13/13 + 移动 17/17；视觉矩阵 40/40；Android 7 权限 | 未开始 |
 | W4 测试/CI/依赖 | 默认 `pnpm test` 3 次全绿；`test:perf`；断言哈希契约；`audit:prod`；electron-builder 升级或回退证据；CI 配置 | 未开始 |
 | W5 P2 清零 | S-03/S-04 单测与实窗；B-02 允许列表；P3 入账 | 未开始 |
 | W6 全量门禁与收口 | 全量双端门禁、串行实窗、最终卫生与零发布核对 | 未开始 |

@@ -2,7 +2,7 @@
 
 ## Stage R27 当前进度（彻底审阅修复 · 严格零发布）
 
-- **阶段状态**：**W0 已完成，W1 安全 P1 已完成，W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交）**，W3–W6 未开始。基线提交 `1fc25bf`（R26 收口，本地 `main`）。版本保持 `0.1.1` 开发态；SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts、既有 IPC 通道名与 Android 7 权限不变；严格零 `git push` / `git tag` / GitHub Release；不生成 `release/r27/`；`docs/assets/social-preview.miora` 保持未跟踪原样。
+- **阶段状态**：**W0 已完成，W1 安全 P1 已完成，W2 数据层/MCP/设置/并发已完成（2026-12-20，本地提交）**。W2.1 五轨复审已完成，下一波为 W2.2，之后依次为 W2.3、W3–W6，均未开始。基线提交 `1fc25bf`（R26 收口，本地 `main`）。版本保持 `0.1.1` 开发态；SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts、既有 IPC 通道名与 Android 7 权限不变；严格零 `git push` / `git tag` / GitHub Release；不生成 `release/r27/`；`docs/assets/social-preview.miora` 保持未跟踪原样。
 - **现行入口**：[简报](../docs/design/r27/brief.md) · [交接](../docs/design/r27/spec-handoff.md) · [实施计划](../docs/design/r27/implementation-plan.md) · [验收账本](../docs/design/r27/acceptance.md) · [R27 安全 ADR](../docs/adr/r27-dns-guard-and-session-policy.md)
 - **W0 交付与实测**：
   - 四份文档 `docs/design/r27/{brief,spec-handoff,implementation-plan,acceptance}.md`；同步 `AGENTS.md` 目录索引与 R27 开发态补充、`plans/SPEC.md` Stage R27 验收样板、`plans/CURRENT.md` 本节。
@@ -14,11 +14,16 @@
 
 - **W2 交付与实测**（2026-12-20，本地提交，基于 W1 `fa0466b`）：T2.1 `electron/mcp/core-service.ts` `withDb` 改返 `DbResult`，读工具 `readOnly:true` 打开且移除 `PRAGMA journal_mode=WAL`，版本 > 23 返回 `SCHEMA_NEWER_THAN_SUPPORTED`，缺失/锁定分别 `DB_UNAVAILABLE`/`DB_BUSY`，全部 handler 经 `dbOrThrow` 传播；写工具 `curate_topic_cluster` 以 `{write:true}` + `foreign_keys=ON` 修复 B-03 级联；`describeCliStatus` 移除 `dataDir`、出口脱敏本机路径/栈帧（C-12）；新 `tests/r27/mcp-db-errors.test.ts`（8）。T2.2 `database.ts` 单次版本读取、`has_debate`/`has_swarm` 仅更新不一致行（一致库零写入）、新增 `synchronous=NORMAL`/`wal_autocheckpoint=1000`/`journal_size_limit=67108864` 与 `idx_topic_rumor_state_timeline`；`rumor-engine.ts` 与 `entity-profile.ts` 批量查询去 N+1；B-06 评估后记 `WARN_NOT_MET` 转 W6；新 `tests/r27/db-startup-and-queries.test.ts`（3，含 10 万 topics，2.6 s 内）；基准 10 万 topics 旧更新 36.3 ms → 条件更新 14.6/15.2 ms、`changes` 增量 0。`r24-schema.ts` 扩展 `stability_events.kind` CHECK 并幂等保行重建（schema 仍 v23）。T2.3 `settings-service.ts` 损坏备份滚动 5 份 + `settings-corrupt` 事件 + 通知一次（四语键），新 `settings-corrupt.test.ts`（1）。T2.4 `reader-webview.ts` 代理成功后才缓存、重试一次、失败 `proxy-failed` 拒绝打开、`reload()` 重试恢复；`net-client.ts`/`updater-service.ts` 同类修正；新 `reader-proxy-fail-closed.test.ts`（3）。T2.5 `logger.ts`/`crash-guard.ts` 未捕获异常写 `uncaught-exception` 并计入 5 分钟 ≥3 次安全模式断路器；新 `main-fault-breaker.test.ts`（1）。T2.6 新 `sync-coordinator.ts`（full/local/recluster 租约）统一 `backend:sync-all`/MCP `trigger_sync`/后台同步/本地同步/`recluster-recent`；`schedule-runtime.ts` in-flight 锁 + `schedule-engine.ts` 先原子占位去重键、失败回滚；`shutdown.ts`/`graceful-quit.ts` 退出前等待 MCP 关闭，捕获窗销毁与 `export-window-registry.ts` 离屏 PDF 窗口销毁取消纳入清理；`main.ts` 313 行；C-10/C-11 空 catch 补诊断/日志/启动 `.catch`；新 `concurrency-and-cleanup.test.ts`（5）与 `exit-cleanup.test.ts`（3）；`scripts/build-cli.mjs` shim 增补 `Notification`。实测：`pnpm typecheck` 0；W2 7 文件 24 用例全绿；全量受控 `pnpm test --maxWorkers=2` **241 文件通过 / 4 跳过，1538 用例通过 / 22 跳过**；`verify:skill-sync` 51/9/7、`verify:i18n` 469 文件 0 漏译、行数门禁 PASS、`pnpm build` PASS、R24 备份往返 18 用例 PASS。`WARN_NOT_MET`：B-06 FTS `doc_id` 全表扫描（转 W6 复评）；`NOT_RUN`：实窗退出流程与 reader 代理失败提示（单测覆盖，留 W6 串行实窗/e2e 复跑）。详见[验收账本](../docs/design/r27/acceptance.md) W2 节，日志 `artifacts/r27/logs/w2/`。
 
+- **W2.1 复审**（2026-12-20，基于 W2 `98644f4`，仅文档）：[验收账本](../docs/design/r27/acceptance.md) 记录 6 条差异，未发现新 P0。W2.2 重走 W1 并核对更新校验测试；W2.3 重走 W2，优先处理 MCP 查询忙误报空结果（P1）、设置备份误报与跨任务互斥。W3 处理移动评论刷新后的旧提炼与 React Doctor 增量。受控单测 1538 通过 / 22 跳过，双端构建通过，React Doctor 43 警告（比 W0 多 3，原上限 40 不变）。快照 `artifacts/r27/w2.1-baseline.json`，原 W0 快照保留。
+
 | 波次 | 交付 | 状态 |
 | --- | --- | --- |
 | W0 | 5 轨补审立账 + 基线快照 + 文档/索引 | 已完成（本地提交） |
 | W1 | 安全 P1：会话权限/下载（S-01）、解析后 SSRF 与出站加固（S-02、A-01…A-05）、更新链加固（U-01） | 已完成（本地提交；单测 29/29、全量 1514 通过、`verify:r10` 14/14、`probe:comments` 12/12；`probe:sources` 240/239 未达 244 与 `verify:r7` 3/4 如实登记） |
 | W2 | 数据层/MCP/设置/并发（M-01、B-03、C-03/C-04 等 P1/P2 与 B-04…06、C-02 等） | 已完成（本地提交；7 文件 24 用例、全量 1538 通过、`verify:skill-sync` 51/9/7、typecheck/build/i18n/行数 PASS；B-06 记 `WARN_NOT_MET`，实窗退出与 reader 提示 `NOT_RUN` 留 W6） |
+| W2.1 | 重做 W0 五轨补审与基线（仅文档） | 已完成 |
+| W2.2 | 重走 W1 全部安全任务和验收 | 未开始 |
+| W2.3 | 重走 W2 全部数据、MCP/CLI、设置与并发任务和验收 | 未开始 |
 | W3 | 前端/移动/Android 台账条目（D-04 至 D-16）+ React Doctor 压降 | 未开始 |
 | W4 | 测试/CI/依赖（Q-01、P-01、E-02…E-05、N-01、CI-02、T-01） | 未开始 |
 | W5 | P2 清零（S-03/S-04、B-02）与 P3 登记 | 未开始 |
