@@ -1,5 +1,15 @@
 # Sole W5 operator: one real and continuously running Android hinge scenario.
 # Dot-sourcing only defines the helper.
+# One owner/one Android reader per fresh nonce. Publish exact previously checked bytes by same-directory rename.
+function New-W5HingeAckCommand([string]$Nonce) {
+ if($Nonce -cnotmatch '^[0-9a-f]{32}$'){throw 'Invalid W5 hinge nonce'}
+ $leaf="cache/a5-hinge-$Nonce.ack"
+ $pending="cache/a5-hinge-$Nonce.pending"
+ $text="A5_HINGE_ACK:${Nonce}:1"
+ # Android may skip mv -n with exit zero on an existing destination; require that the source moved.
+ # The Android test may consume the destination immediately, so it performs the final exact bytes read.
+ return "run-as com.glassnews.app.mobile sh -c 'umask 077; set -C; [ ! -e $pending ] && [ ! -L $pending ] && [ ! -e $leaf ] && [ ! -L $leaf ] && printf %s $text > $pending && printf %s $text | cmp -s $pending - && mv -n -T -- $pending $leaf && [ ! -e $pending ] && [ ! -L $pending ]'"
+}
 function Invoke-W5HingeContinuity {
  if($Shape -cne 'fold' -or $Plan -cne 'hinge-continuity' -or !$record.freshGuestNoGlassNews -or !$record.installed){
   throw 'Expected the fresh, owned fold guest with two reviewed APKs.'
@@ -46,12 +56,10 @@ function Invoke-W5HingeContinuity {
     if($folded.stateId -cne '1' -or $folded.stateId -ceq $startPose.stateId -or $proc.HasExited){
      throw 'The same active app was not observed across an actual CLOSED state'
     }
-    $leaf="cache/a5-hinge-$nonce.ack"
-    $pending="cache/a5-hinge-$nonce.pending"
-    $text="A5_HINGE_ACK:$($nonce):1"
-    # The app paths and text are fixed ASCII templates with this nonce. Publish only a complete, create-only ACK.
-    $remote="run-as $package sh -c 'umask 077; set -C; printf %s $text > $pending && ln $pending $leaf'"
+    Confirm-W5LiveOffline
+    $remote=New-W5HingeAckCommand $nonce
     [void](Invoke-W5Adb @('shell',$remote) 'hinge-app-ack.log')
+    Confirm-W5LiveOffline
    }elseif($line -cmatch ('^INSTRUMENTATION_STATUS: a5Hinge=A5_HINGE_RESULT:'+$nonce+':(?<sha>[a-f0-9]{64})$')){
     if(!$folded -or $digest){throw 'Duplicate or out-of-phase hinge result'}
     $digest=$Matches.sha
