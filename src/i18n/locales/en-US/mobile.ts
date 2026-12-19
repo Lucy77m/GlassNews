@@ -122,7 +122,7 @@ export const mobile = {
   'mobile.settings.importFailed': 'Import failed — please check file format',
   'mobile.settings.backupCommitUnconfirmed': 'Import was not confirmed. Reopen the library and check before retrying; keep the original backup.',
   'mobile.settings.aboutSection': 'About & Privacy',
-  'mobile.settings.aboutDesc': '100% Local-First · Zero Telemetry · Zero Cloud · MIT License',
+  'mobile.settings.aboutDesc': 'Local-first · No usage telemetry · No GlassNews account',
   'mobile.settings.openDiagnostics': 'View Source Diagnostics',
   'mobile.settings.retryChannel': 'Retry',
   'mobile.settings.statusOk': 'Healthy',

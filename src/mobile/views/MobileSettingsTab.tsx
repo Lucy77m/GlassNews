@@ -1,8 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { Activity, ChevronRight } from 'lucide-react'
 import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
 import type { UiLocale } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { getMobileRuntimeKind } from '@/mobile/bootstrap-platform'
 import type {
   MobileAdapterStateRow,
   MobileLocalSyncRunRow,
@@ -15,9 +15,13 @@ import { MobileByokCard } from './MobileByokCard'
 import { MobileKeywordsCard } from './MobileKeywordsCard'
 import { MobileReadingAudioCard } from './MobileReadingAudioCard'
 import { MobileSettingsInteropCard } from './MobileSettingsInteropCard'
+import { MobileSettingsAppInfoCard } from './MobileSettingsAppInfoCard'
 import { MobileStorageHealthCard } from './MobileStorageHealthCard'
 import { MobileWebdavSyncCard } from './MobileWebdavSyncCard'
 import type { MobileTranslateFn } from './time-format'
+
+const MobileFeedbackAction = lazy(() => import('./MobileFeedbackAction').then(m => ({ default: m.MobileFeedbackAction })))
+const MobileUpdateCheckAction = lazy(() => import('./MobileUpdateCheckAction').then(m => ({ default: m.MobileUpdateCheckAction })))
 
 /* i18n-exempt-start: native language endonyms for locale switcher */
 const SUPPORTED_LOCALES: Array<{ id: UiLocale; label: string }> = [
@@ -46,6 +50,8 @@ interface MobileSettingsTabProps {
   onUpdateSettings: (patch: Partial<MobileSettings>) => Promise<void>
   onOpenDiagnostics: () => void
   onOpenRules: () => void
+  onOpenAbout: () => void
+  onOpenPrivacy: () => void
   onReloadSnapshot: () => Promise<void>
   onShowToast: (msg: string) => void
 }
@@ -61,6 +67,8 @@ export function MobileSettingsTab({
   onUpdateSettings,
   onOpenDiagnostics,
   onOpenRules,
+  onOpenAbout,
+  onOpenPrivacy,
   onReloadSnapshot,
   onShowToast,
 }: MobileSettingsTabProps) {
@@ -263,16 +271,18 @@ export function MobileSettingsTab({
         onShowToast={onShowToast}
       />
 
-      <div className="gn-mobile-card space-y-1.5 p-4">
-        <h2 className="text-sm font-semibold">{t('mobile.settings.aboutSection')}</h2>
-        <p className="text-xs text-[var(--muted)]">{t('mobile.settings.aboutDesc')}</p>
-        <p className="text-xs text-[var(--muted)]">
-          {t('mobile.settings.runtimeInfo', {
-            runtime: getMobileRuntimeKind(),
-            driver: driverName,
-          })}
-        </p>
-      </div>
+      <MobileSettingsAppInfoCard
+        driverName={driverName}
+        t={t}
+        onOpenAbout={onOpenAbout}
+        onOpenPrivacy={onOpenPrivacy}
+        actions={
+          <>
+            <Suspense fallback={null}><MobileFeedbackAction t={t} /></Suspense>
+            <Suspense fallback={null}><MobileUpdateCheckAction t={t} /></Suspense>
+          </>
+        }
+      />
     </section>
   )
 }

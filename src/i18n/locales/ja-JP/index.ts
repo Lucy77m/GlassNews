@@ -17,6 +17,9 @@ import { mobile } from './mobile'
 import { mobileA2 } from './mobile-a2'
 import { mobileA3 } from './mobile-a3'
 import { mobileA4 } from './mobile-a4'
+import { mobileA5Info } from './mobile-a5-info'
+import { mobileA5Feedback } from './mobile-a5-feedback'
+import { mobileA5Update } from './mobile-a5-update'
 import type { Messages } from '../zh-CN'
 
 export const jaJP: Messages = {
@@ -39,4 +42,7 @@ export const jaJP: Messages = {
   ...mobileA2,
   ...mobileA3,
   ...mobileA4,
+  ...mobileA5Info,
+  ...mobileA5Feedback,
+  ...mobileA5Update,
 }

@@ -122,7 +122,7 @@ export const mobile = {
   'mobile.settings.importFailed': '导入失败，请检查文件格式',
   'mobile.settings.backupCommitUnconfirmed': '未能确认导入完成。请保留原备份，重新打开资料库核对后再重试。',
   'mobile.settings.aboutSection': '关于与隐私',
-  'mobile.settings.aboutDesc': '100% Local-First · 零遥测 · 零云端 · MIT 开源协议',
+  'mobile.settings.aboutDesc': '本机优先 · 不发使用遥测 · 无需 GlassNews 账号',
   'mobile.settings.openDiagnostics': '查看信源健康诊断',
   'mobile.settings.retryChannel': '重试',
   'mobile.settings.statusOk': '正常',

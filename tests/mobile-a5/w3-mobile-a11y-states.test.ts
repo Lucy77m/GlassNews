@@ -32,7 +32,8 @@ describe('A5 N02: known mobile controls expose their actual accessible state', (
     const tree = createElement(MobileSettingsTab, {
       repo: null, settings: DEFAULT_MOBILE_SETTINGS, driverName: 'fixture',
       counts: { sources: 0, topics: 0, offline: 0, bookmarks: 0 }, adapterStates: [], syncRuns: [], t,
-      onUpdateSettings: update, onOpenDiagnostics: noop, onOpenRules: noop, onReloadSnapshot: update, onShowToast: noop,
+      onUpdateSettings: update, onOpenDiagnostics: noop, onOpenRules: noop, onOpenAbout: noop, onOpenPrivacy: noop,
+      onReloadSnapshot: update, onShowToast: noop,
     })
     const settings = parseHTML(renderToStaticMarkup(tree)).document
     expect(settings.querySelector('[data-testid="paper-theme-studio-white"]')?.getAttribute('aria-pressed')).toBe('true')

@@ -122,7 +122,7 @@ export const mobile = {
   'mobile.settings.importFailed': '가져오기에 실패했습니다. 파일 형식을 확인하세요',
   'mobile.settings.backupCommitUnconfirmed': '가져오기 완료를 확인하지 못했습니다. 원본 백업을 보관하고 라이브러리를 다시 열어 확인한 뒤 재시도하세요.',
   'mobile.settings.aboutSection': '정보 및 개인정보',
-  'mobile.settings.aboutDesc': '100% Local-First · 텔레메트리 없음 · 클라우드 없음 · MIT 라이선스',
+  'mobile.settings.aboutDesc': '기기 저장 우선 · 사용 텔레메트리 없음 · GlassNews 계정 불필요',
   'mobile.settings.openDiagnostics': '소스 상태 진단 보기',
   'mobile.settings.retryChannel': '재시도',
   'mobile.settings.statusOk': '정상',

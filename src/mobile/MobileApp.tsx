@@ -33,6 +33,8 @@ export type MobileStackRoute =
   | { kind: 'search' }
   | { kind: 'smart-channels' }
   | { kind: 'rules' }
+  | { kind: 'about' }
+  | { kind: 'privacy' }
 
 export default function MobileApp() {
   const ws = useMobileWorkspace()
@@ -131,6 +133,8 @@ export default function MobileApp() {
       case 'search': return ws.t('mobile.a3.search.title')
       case 'smart-channels': return ws.t('mobile.a4.smartChannels.title')
       case 'rules': return ws.t('mobile.a4.rules.title')
+      case 'about': return ws.t('mobile.a5.info.aboutTitle')
+      case 'privacy': return ws.t('mobile.a5.info.privacyTitle')
       default: return ws.t('mobile.settings.diagnosticsSection')
     }
   }, [activeRoute, ws])

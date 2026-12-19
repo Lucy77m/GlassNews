@@ -1,0 +1,16 @@
+export const mobileA5Update = {
+  'mobile.a5.update.check': 'Check for updates',
+  'mobile.a5.update.checking': 'Checking GitHub Releases…',
+  'mobile.a5.update.available': 'GitHub lists a newer GlassNews release, {latest} (installed: {current}). This check does not verify a compatible installer.',
+  'mobile.a5.update.sameVersion': 'The stable release listed on GitHub matches your installed version: {latest}.',
+  'mobile.a5.update.olderRelease': 'GitHub lists {latest}, older than your installed {current}. This check found no stable release as new as your installed version.',
+  'mobile.a5.update.noRelease': 'GitHub returned no public stable release. This check could not tell whether an update exists.',
+  'mobile.a5.update.rateLimited': 'GitHub is limiting requests. No result this time. You can check again later.',
+  'mobile.a5.update.unverified': 'The release information could not be verified. No update status is available.',
+  'mobile.a5.update.preview': 'The browser preview does not check for updates directly. Check in the installed app or view GitHub Releases.',
+  'mobile.a5.update.unreachable': 'No release information could be retrieved from GitHub. You can check again later.',
+  'mobile.a5.update.unknownVersion': 'The installed version could not be confirmed. No version comparison was made.',
+  'mobile.a5.update.cancelled': 'Update check cancelled.',
+  'mobile.a5.update.openPage': 'Open GitHub Releases',
+  'mobile.a5.update.openFailed': 'GitHub Releases did not open.',
+} as const

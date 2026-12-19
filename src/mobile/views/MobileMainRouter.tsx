@@ -49,6 +49,12 @@ const MobileSmartChannelsView = lazy(() =>
 const MobileRulesView = lazy(() =>
   import('./MobileRulesView').then((m) => ({ default: m.MobileRulesView })),
 )
+const MobileAboutView = lazy(() =>
+  import('./MobileAboutView').then((m) => ({ default: m.MobileAboutView })),
+)
+const MobilePrivacyView = lazy(() =>
+  import('./MobilePrivacyView').then((m) => ({ default: m.MobilePrivacyView })),
+)
 
 type WorkspaceState = ReturnType<typeof useMobileWorkspace>
 type AudioControllerState = ReturnType<typeof useMobileAudio>
@@ -304,6 +310,9 @@ function MobileMainRouterContent({
     )
   }
 
+  if (activeRoute?.kind === 'about') return <MobileAboutView t={ws.t} />
+  if (activeRoute?.kind === 'privacy') return <MobilePrivacyView t={ws.t} />
+
   if (activeTab === 'hot') {
     return (
       <MobileHotTab
@@ -404,6 +413,8 @@ function MobileMainRouterContent({
       onUpdateSettings={ws.updateSettings}
       onOpenDiagnostics={() => onPushRoute({ kind: 'diagnostics' })}
       onOpenRules={() => onPushRoute({ kind: 'rules' })}
+      onOpenAbout={() => onPushRoute({ kind: 'about' })}
+      onOpenPrivacy={() => onPushRoute({ kind: 'privacy' })}
       onReloadSnapshot={ws.reloadSnapshot}
       onShowToast={ws.showToast}
     />

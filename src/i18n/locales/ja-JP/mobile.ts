@@ -122,7 +122,7 @@ export const mobile = {
   'mobile.settings.importFailed': '読み込みに失敗しました。ファイル形式を確認してください',
   'mobile.settings.backupCommitUnconfirmed': '読み込み完了を確認できません。バックアップを保持し、ライブラリを開き直して確認してから再試行してください。',
   'mobile.settings.aboutSection': 'このアプリとプライバシー',
-  'mobile.settings.aboutDesc': '100% Local-First · テレメトリなし · クラウドなし · MIT ライセンス',
+  'mobile.settings.aboutDesc': '端末内を優先・利用状況の送信なし・GlassNews アカウント不要',
   'mobile.settings.openDiagnostics': 'ソース健全性診断を開く',
   'mobile.settings.retryChannel': '再試行',
   'mobile.settings.statusOk': '正常',
