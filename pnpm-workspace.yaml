@@ -14,3 +14,4 @@ overrides:
 minimumReleaseAgeExclude:
   - lucide-react@1.91.0
   - '@electron/get@3.1.0'
+  - '@noble/hashes@2.5.1'

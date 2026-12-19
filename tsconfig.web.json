@@ -81,6 +81,7 @@
     "electron/ipc/r22-discussions-ipc.ts",
     "electron/schedule-runtime.ts",
     "electron/backup-types.ts",
+    "electron/backup-mobile-subset.ts",
     "electron/backup-sanitize.ts",
     "electron/backup-export.ts",
     "electron/backup-import.ts",

@@ -1,4 +1,4 @@
-import { fetchJson, fetchText, type NetRequestOptions } from '../../net-client'
+import { fetchJson, fetchText, type NetRequestOptions } from '../../../../src/core/http-fetch'
 import type { AdapterContext } from '../types'
 
 export function asArray(val: unknown): unknown[] {

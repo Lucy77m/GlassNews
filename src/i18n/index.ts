@@ -1,5 +1,6 @@
 import type { Messages } from './locales/zh-CN'
 import { zhCN } from './locales/zh-CN'
+import { formatRelativeTimeWith } from './relative-time-pure'
 import { enUS } from './locales/en-US'
 import { jaJP } from './locales/ja-JP'
 import { koKR } from './locales/ko-KR'
@@ -71,16 +72,7 @@ export function htmlLangForLocale(locale: UiLocale): string {
 }
 
 export function formatRelativeTime(isoDate: string, locale: UiLocale, nowMs: number = Date.now()): string {
-  const diffMs = nowMs - Date.parse(isoDate)
-  if (!Number.isFinite(diffMs)) return translate(locale, 'common.retry')
-  const minutes = Math.max(1, Math.round(diffMs / 60_000))
-  if (minutes < 60) return translate(locale, 'time.minutesAgo', { n: minutes })
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return translate(locale, 'time.hoursAgo', { n: hours })
-  const days = Math.round(hours / 24)
-  if (days < 30) return translate(locale, 'time.daysAgo', { n: days })
-  if (days < 365) return translate(locale, 'time.monthsAgo', { n: Math.round(days / 30) })
-  return translate(locale, 'time.yearsAgo', { n: Math.round(days / 365) })
+  return formatRelativeTimeWith(translate, isoDate, locale, nowMs)
 }
 
 export const VIEW_I18N_KEYS = {

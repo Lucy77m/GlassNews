@@ -1,0 +1,138 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+// Stage A3 D8 — keyless Release signing scaffold.
+// Credentials are read ONLY from a gitignored `android/keystore.properties` file or
+// GLASSNEWS_* environment variables. Never commit any keystore or password to the repo.
+// A5 short-circuits before even probing a signing file or reading its environment.
+// Normal intentionally signed release builds keep the original workflow.
+def unsignedOnly = providers.gradleProperty('glassnewsUnsignedOnly').getOrElse('false') == 'true'
+def requestedTasks = gradle.startParameter.taskNames.collect { it.tokenize(':').last().toLowerCase(Locale.ROOT) }
+def debugOnly = !requestedTasks.empty && requestedTasks.every { it.contains('debug') }
+def keystoreProperties = new Properties()
+def hasKeystoreProperties = false
+def hasKeystoreEnv = false
+if (!unsignedOnly && !debugOnly) {
+    def keystorePropertiesFile = rootProject.file("keystore.properties")
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.withInputStream { stream -> keystoreProperties.load(stream) }
+        hasKeystoreProperties = keystoreProperties.getProperty('storeFile') != null
+    }
+    hasKeystoreEnv = System.getenv('GLASSNEWS_KEYSTORE_PATH') != null
+}
+
+// Reuse the public issue destination in project metadata, with no runtime URL input.
+def feedbackIssuesUrl = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).bugs?.url
+if (!(feedbackIssuesUrl instanceof String) ||
+    !(feedbackIssuesUrl ==~ /https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}\/issues/) ||
+    new URI(feedbackIssuesUrl).normalize().toString() != feedbackIssuesUrl) {
+    throw new GradleException('Expected the fixed GitHub Issues page in package.json bugs.url')
+}
+
+android {
+    namespace = "com.glassnews.app.mobile"
+    compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        resValues = true
+    }
+    defaultConfig {
+        applicationId "com.glassnews.app.mobile"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode 102
+        versionName "0.1.1"
+        resValue 'string', 'glassnews_feedback_issues_url', feedbackIssuesUrl
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    androidResources {
+        // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+        // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+    signingConfigs {
+        release {
+            if (hasKeystoreProperties) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            } else if (hasKeystoreEnv) {
+                storeFile file(System.getenv('GLASSNEWS_KEYSTORE_PATH'))
+                storePassword System.getenv('GLASSNEWS_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('GLASSNEWS_KEY_ALIAS')
+                keyPassword System.getenv('GLASSNEWS_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Unsigned (or debug-signed) Release build when no keystore is provided —
+            // R8 shrinking/obfuscation still compiles and is verified in CI.
+            if (hasKeystoreProperties || hasKeystoreEnv) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+// AGP already supplies the AAPT protobuf model. No new dependency is needed.
+tasks.register('verifyA5UnsignedBundleManifest') {
+    dependsOn 'bundleRelease'
+    doLast {
+        if (!unsignedOnly) throw new GradleException('A5 bundle verification requires -PglassnewsUnsignedOnly=true')
+        def bundle = layout.buildDirectory.file('outputs/bundle/release/app-release.aab').get().asFile
+        new java.util.zip.ZipFile(bundle).withCloseable { archive ->
+            def manifest = archive.getEntry('base/manifest/AndroidManifest.xml')
+            if (manifest == null) throw new GradleException('Bundle has no base manifest')
+            if (archive.entries().any { it.name ==~ /(?i)META-INF\/(?:[^\/]+\.(?:SF|RSA|DSA|EC)|SIG-[^\/]+)/ }) {
+                throw new GradleException('Signing metadata present in the unsigned bundle')
+            }
+            def doc = archive.getInputStream(manifest).withCloseable { com.android.aapt.Resources.XmlNode.parseFrom(it) }
+            def root = doc.element
+            if (root.name != 'manifest' || !root.attributeList.any { it.name == 'package' && it.value == 'com.glassnews.app.mobile' }) {
+                throw new GradleException('Unexpected packaged bundle identity')
+            }
+            def apps = root.childList.findAll { it.hasElement() && it.element.name == 'application' }
+            if (apps.size() != 1) throw new GradleException('Expected exactly one bundle application')
+            def flags = apps[0].element.attributeList.findAll { it.namespaceUri == 'http://schemas.android.com/apk/res/android' && it.name == 'debuggable' }
+            if (flags.size() > 1 || flags.any { !(it.compiledItem.hasPrim() && it.compiledItem.prim.hasBooleanValue() && !it.compiledItem.prim.booleanValue) }) {
+                throw new GradleException('Packaged bundle is debuggable or its value is ambiguous')
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // Sole A5 exception: use the upstream Android variant and freeze the reviewed release.
+    implementation('com.squareup.okhttp3:okhttp') {
+        version { strictly '5.5.1' }
+    }
+    testImplementation "junit:junit:$junitVersion"
+    // Local JVM tests need the Android JSON implementation instead of android.jar stubs.
+    testImplementation 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

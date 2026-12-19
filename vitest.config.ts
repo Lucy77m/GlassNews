@@ -9,6 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    setupFiles: ['electron/backend/dom-parser-node.ts'],
     include: ['tests/**/*.test.ts'],
   },
 })

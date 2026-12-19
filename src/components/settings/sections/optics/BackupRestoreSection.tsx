@@ -169,7 +169,9 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
                             return
                           }
                           setRestoredResult(res)
-                          onToast(t('settings.theFullWorkbenchBackupHas2'))
+                          onToast(typeof res.mobileSubsetRecords === 'number'
+                            ? t('settings.mobileBackupSubsetImported', { count: res.mobileSubsetRecords })
+                            : t('settings.theFullWorkbenchBackupHas2'))
                         })
                         .catch(() => {
                           setConfirmFullRestore(false)
@@ -198,10 +200,13 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
 
             {restoredResult?.ok && (
               <div className="flex flex-wrap items-center justify-end gap-2 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5">
-                <span className="gn-meta text-[var(--accent)]">{t('settings.workbenchDataRestoredSubscription')}{' '}{restoredResult.counts?.feeds ?? 0}{' '}{t('settings.researchAndJudgment')}{' '}
-                  {restoredResult.counts?.debateRuns ?? 0}{' '}{t('settings.storehouse')}{' '}
-                  {restoredResult.counts?.githubTrackedRepos ?? 0}{' '}{t('settings.read')}{' '}
-                  {restoredResult.counts?.readItems ?? 0}）
+                <span className="gn-meta text-[var(--accent)]">
+                  {typeof restoredResult.mobileSubsetRecords === 'number'
+                    ? t('settings.mobileBackupSubsetImported', { count: restoredResult.mobileSubsetRecords })
+                    : <>{t('settings.workbenchDataRestoredSubscription')}{' '}{restoredResult.counts?.feeds ?? 0}{' '}{t('settings.researchAndJudgment')}{' '}
+                      {restoredResult.counts?.debateRuns ?? 0}{' '}{t('settings.storehouse')}{' '}
+                      {restoredResult.counts?.githubTrackedRepos ?? 0}{' '}{t('settings.read')}{' '}
+                      {restoredResult.counts?.readItems ?? 0}）</>}
                 </span>
                 <EditorialButton
                   variant="primary"

@@ -1,11 +1,11 @@
-import { parseHTML } from 'linkedom'
+import { parseHtmlDocument } from '../../../../src/core/dom-parser'
 import { getText, normalizeRankEngagement } from '../cn/helpers'
 import type { RawFeedItem, SourceAdapter } from '../types'
 
 const GITHUB_TRENDING_URL = 'https://github.com/trending?since=daily'
 
 export function parseGitHubTrendingHtml(html: string, now = new Date()): RawFeedItem[] {
-  const { document } = parseHTML(html)
+  const document = parseHtmlDocument(html, GITHUB_TRENDING_URL)
   const rows = Array.from(document.querySelectorAll('article.Box-row'))
   const items: RawFeedItem[] = []
 

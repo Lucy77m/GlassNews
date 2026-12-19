@@ -1,0 +1,16 @@
+export const mobileA5Update = {
+  'mobile.a5.update.check': '업데이트 확인',
+  'mobile.a5.update.checking': 'GitHub 릴리스를 확인하는 중…',
+  'mobile.a5.update.available': 'GitHub에 더 최신인 GlassNews {latest}가 공개되었습니다(설치 버전: {current}). 이 기기에 맞는 설치 파일인지는 확인하지 않았습니다.',
+  'mobile.a5.update.sameVersion': 'GitHub에 표시된 정식 버전은 설치된 버전과 같습니다: {latest}.',
+  'mobile.a5.update.olderRelease': 'GitHub에 표시된 정식 버전 {latest}는 설치된 {current}보다 이전 버전입니다. 같거나 더 최신인 정식 버전을 찾지 못했습니다.',
+  'mobile.a5.update.noRelease': 'GitHub에서 공개된 정식 릴리스를 반환하지 않았습니다. 업데이트 여부를 확인하지 못했습니다.',
+  'mobile.a5.update.rateLimited': 'GitHub가 요청 횟수를 제한했습니다. 잠시 후 직접 다시 확인할 수 있습니다.',
+  'mobile.a5.update.unverified': '릴리스 정보를 검증하지 못했습니다. 업데이트 여부를 알 수 없습니다.',
+  'mobile.a5.update.preview': '브라우저 미리보기에서는 업데이트를 직접 확인하지 않습니다. 설치된 앱에서 확인하거나 GitHub 릴리스를 열어 주세요.',
+  'mobile.a5.update.unreachable': 'GitHub에서 릴리스 정보를 가져오지 못했습니다. 나중에 다시 확인해 주세요.',
+  'mobile.a5.update.unknownVersion': '설치 버전을 확인하지 못해 버전을 비교하지 않았습니다.',
+  'mobile.a5.update.cancelled': '업데이트 확인을 취소했습니다.',
+  'mobile.a5.update.openPage': 'GitHub 릴리스 열기',
+  'mobile.a5.update.openFailed': 'GitHub 릴리스를 열지 못했습니다.',
+} as const

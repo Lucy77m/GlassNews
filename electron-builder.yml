@@ -17,6 +17,8 @@ files:
   - '!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}'
   - '!**/node_modules/*.d.ts'
   - '!**/*.map'
+  - '!**/node_modules/@capacitor/**'
+  - '!**/node_modules/@capacitor-community/**'
 
 extraResources:
   - from: THIRD_PARTY_NOTICES.md

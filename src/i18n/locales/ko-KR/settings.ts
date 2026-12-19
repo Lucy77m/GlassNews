@@ -852,6 +852,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.theFormatSelectedByDefault': '보고서 내보내기를 열 때 기본적으로 선택되는 형식입니다.',
   'settings.theFullWorkbenchBackupHas': '전체 워크벤치 백업을 내보냈습니다(키 및 로그인 자격 증명 제외).',
   'settings.theFullWorkbenchBackupHas2': '전체 워크벤치 백업이 복원되었습니다. 새 데이터를 적용하려면 애플리케이션을 다시 로드하세요.',
+  'settings.mobileBackupSubsetImported': '모바일 백업에서 호환되는 항목 {count}개를 추가했습니다. 기존 데스크톱 데이터와 설정은 유지했습니다.',
   'settings.theGlobalShortcutKeyCannot': '글로벌 단축키는 현재 바탕화면에 등록할 수 없지만, 빠른 가져오기는 애플리케이션 내에서 계속 사용할 수 있습니다.',
   'settings.theInterfaceAddressMustStart': '인터페이스 주소는 http:// 또는 https://로 시작하고 유효한 URL이어야 합니다.',
   'settings.theInterfaceEnablesTheFrosted': '인터페이스는 키 플로팅 컨트롤에만 반투명 유리 효과를 가능하게 하며, 동시 화면 수를 8개 이내로 제어하여 원활한 스크롤과 읽기를 유지합니다.',

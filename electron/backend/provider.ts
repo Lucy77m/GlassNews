@@ -1,87 +1,43 @@
-import type { BackendDebateInput, BackendDebateResult } from '../../src/contracts/backend'
+/**
+ * Desktop compatibility thin shell — pure structured LLM protocol lives in
+ * `src/core/byok-provider-pure.ts`. This shell injects the desktop net-client
+ * routed fetch so proxy / dual-network behaviour is preserved.
+ */
+import type { BackendDebateInput } from '../../src/contracts/backend'
 import type { TopicCluster } from '../../src/contracts/glassnews'
-import { getBackendFetch } from './net-client'
 import { buildEvidenceGuardrails, type PromptGuardrailOptions } from './prompt-guardrails'
+import { getBackendFetch } from './net-client'
+import {
+  buildDebatePrompt as buildDebatePromptPure,
+  buildStructuredProviderPayload,
+  callStructuredProvider as callStructuredProviderPure,
+  type DebateProviderPayload,
+  type StructuredCallOptions,
+  type StructuredCallResult,
+} from '../../src/core/byok-provider-pure'
 
-export type DebateProviderPayload = {
-  endpoint: string
-  headers: Record<string, string>
-  body: Record<string, unknown>
-}
-
-/** 允许的观察员视角：必须与 `DebateMessage.observerRole` 白名单严格一致。 */
-export const DEBATE_OBSERVER_ROLES = [
-  'insider',
-  'public',
-  'skeptic',
-  'historian',
-  'viral_analyst',
-] as const
-
-const INPUT_SCHEMA = `{
-  "messages": [
-    { "observerRole": "insider|public|skeptic|historian|viral_analyst", "observerName": "视角名称", "stanceTag": "立场标签", "content": "发言正文", "citedSourceIds": ["src-1"], "round": 1 }
-  ],
-  "consensus": ["已达成的基本共识"],
-  "coreDivergences": ["核心分歧或风险"],
-  "branches72h": [
-    { "title": "分支标题", "probabilityRange": "40%-55%", "triggerSignal": "可观测的触发信号", "outcomeSummary": "该分支的走向概述" }
-  ]
-}`
+export {
+  DEBATE_OBSERVER_ROLES,
+  normalizeOllamaBaseUrl,
+  buildStructuredProviderPayload,
+  redactSecretText,
+  readProviderErrorDetail,
+  extractProviderText,
+  extractProviderUsage,
+  estimateTokensFromText,
+  classifyProviderError,
+  buildGroundedPrompt,
+  validateGroundedCitations,
+  GROUNDING_NOTICE,
+  COMMENT_SYNTHESIS_DISCLAIMER,
+  type DebateProviderPayload,
+  type ProviderUsage,
+  type StructuredCallOptions,
+  type StructuredCallResult,
+} from '../../src/core/byok-provider-pure'
 
 export function buildDebatePrompt(cluster: TopicCluster, maxRounds: number, guardrails?: PromptGuardrailOptions): string {
-  const sources = cluster.sources
-    .map((source) => `[${source.id}] ${source.title}\n${source.excerpt}\n${source.url}`)
-    .join('\n\n')
-  return [
-    '你是 GlassNews 的多方研判引擎。只使用下列议题和信源，事实性陈述必须引用对应 sourceId；无法引用的推断必须显式写成推演假设。',
-    '',
-    '## 输出要求',
-    '- 只输出单个 JSON 对象，不要 Markdown、不要代码块围栏、不要任何解释性前缀。',
-    '- 顶层字段必须且只能为 messages、consensus、coreDivergences、branches72h。',
-    '',
-    '## JSON Schema',
-    INPUT_SCHEMA,
-    '',
-    '## 字段约束',
-    `- messages 至少 3 条，覆盖不同视角；每条必须含 observerRole、observerName、stanceTag、content、citedSourceIds、round。`,
-    `- observerRole 只允许这 5 个值：${DEBATE_OBSERVER_ROLES.join(' / ')}。`,
-    `- round 为整数，取值范围 1..${maxRounds}，第一轮为各自观点，后续轮为补充与质疑。`,
-    '- branches72h 至少 2 条，每条必须含 title、probabilityRange、triggerSignal、outcomeSummary 四个键。',
-    '- citedSourceIds 必须填原始信源 ID 字符串本身（例如 "src-1"），不要加方括号、不要加引号外的修饰、不要编造议题之外的新 ID。',
-    '- consensus / coreDivergences 为字符串数组。',
-    '',
-    buildEvidenceGuardrails(guardrails ?? {}),
-    `## 议题\n${cluster.headline}`,
-    cluster.neutralSummary,
-    '## 信源',
-    sources,
-  ].join('\n')
-}
-
-/** Ollama 原生接口挂在根路径，`/v1` 只属于 OpenAI 兼容层，需先归一化。 */
-export function normalizeOllamaBaseUrl(baseUrl: string): string {
-  const trimmed = baseUrl.trim().replace(/\/+$/, '')
-  return trimmed.replace(/\/v1$/i, '')
-}
-
-function resolveDebateEndpoint(input: Pick<BackendDebateInput, 'kind' | 'baseUrl'>): string {
-  if (input.kind === 'ollama') return `${normalizeOllamaBaseUrl(input.baseUrl)}/api/chat`
-  const root = input.baseUrl.trim().replace(/\/+$/, '')
-  return `${root}${input.kind === 'anthropic' ? '/messages' : '/chat/completions'}`
-}
-
-/** 按 kind 严格隔离鉴权头：Anthropic 只认 x-api-key，OpenAI 兼容只认 Bearer，Ollama 完全不带。 */
-function buildDebateHeaders(kind: BackendDebateInput['kind'], secret?: string): Record<string, string> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  if (kind === 'ollama') return headers
-  if (kind === 'anthropic') {
-    headers['anthropic-version'] = '2023-06-01'
-    if (secret) headers['x-api-key'] = secret
-    return headers
-  }
-  if (secret) headers.Authorization = `Bearer ${secret}`
-  return headers
+  return buildDebatePromptPure(cluster, maxRounds, buildEvidenceGuardrails(guardrails ?? {}))
 }
 
 export function buildDebateProviderPayload(
@@ -93,237 +49,14 @@ export function buildDebateProviderPayload(
   return buildStructuredProviderPayload(input, buildDebatePrompt(cluster, input.maxRounds, guardrails), secret)
 }
 
-export function buildStructuredProviderPayload(
-  input: Pick<BackendDebateInput, 'kind' | 'baseUrl' | 'model'>,
-  prompt: string,
-  secret?: string,
-): DebateProviderPayload {
-  const endpoint = resolveDebateEndpoint(input)
-  const messages = [{ role: 'user', content: prompt }]
-  const body =
-    input.kind === 'anthropic'
-      ? { model: input.model, max_tokens: 5000, messages }
-      : input.kind === 'ollama'
-        ? { model: input.model, messages, stream: false, format: 'json' }
-        : { model: input.model, messages, response_format: { type: 'json_object' } }
-  return { endpoint, headers: buildDebateHeaders(input.kind, secret), body }
-}
-
-/** 脱敏任意错误文本：抹掉已保存密钥原文与常见密钥前缀。 */
-export function redactSecretText(text: string, secret?: string | null): string {
-  let out = String(text ?? '')
-  if (secret && secret.trim().length >= 4) {
-    out = out.split(secret.trim()).join('••••')
-  }
-  return out
-    .replace(/Bearer\s+[A-Za-z0-9._\-*/+=]+/gi, 'Bearer ••••')
-    .replace(/\b(?:sk|pk|rk|ak|gsk|xai|api|key)[-_][A-Za-z0-9_\-]{6,}/gi, '••••')
-    .replace(/[A-Za-z0-9_-]{32,}/g, '••••')
-}
-
-/** 从非 2xx 响应体提取简短脱敏错误摘要（绝不回传密钥）。 */
-export async function readProviderErrorDetail(
-  response: Response,
-  secret?: string | null,
-): Promise<string> {
-  let raw = ''
-  try {
-    raw = await response.text()
-  } catch {
-    return ''
-  }
-  if (!raw) return ''
-
-  let detail = raw
-  try {
-    const parsed = JSON.parse(raw) as unknown
-    if (parsed && typeof parsed === 'object') {
-      const rec = parsed as Record<string, unknown>
-      const error = rec.error
-      if (typeof error === 'string') {
-        detail = error
-      } else if (error && typeof error === 'object') {
-        const message = (error as Record<string, unknown>).message
-        detail = typeof message === 'string' ? message : JSON.stringify(error)
-      } else if (typeof rec.message === 'string') {
-        detail = rec.message
-      }
-    }
-  } catch {
-    // 非 JSON 响应体保留原文，交由下游截断
-  }
-
-  const cleaned = redactSecretText(detail, secret).replace(/\s+/g, ' ').trim()
-  return cleaned.slice(0, 160)
-}
-
-export function extractProviderText(kind: BackendDebateInput['kind'], payload: unknown): string {
-  const record = payload as { choices?: Array<{ message?: { content?: string } }>; content?: Array<{ text?: string }>; message?: { content?: string } }
-  if (kind === 'anthropic') return record.content?.map((item) => item.text ?? '').join('\n') ?? ''
-  if (kind === 'ollama') return record.message?.content ?? ''
-  return record.choices?.[0]?.message?.content ?? ''
-}
-
-export interface ProviderUsage {
-  promptTokens: number
-  completionTokens: number
-  totalTokens: number
-  /** 服务端未回传原生 usage 时为 true，表示按字符确定性估算。 */
-  estimated: boolean
-}
-
-/**
- * 优先读取 provider 原生 usage（OpenAI `usage`、Anthropic `usage`、
- * Ollama `prompt_eval_count` / `eval_count`）；缺失时返回 null，由调用方估算并标记。
- */
-export function extractProviderUsage(
-  kind: BackendDebateInput['kind'],
-  payload: unknown,
-): ProviderUsage | null {
-  if (!payload || typeof payload !== 'object') return null
-  const record = payload as Record<string, unknown>
-  const pick = (value: unknown): number => {
-    const num = Number(value)
-    return Number.isFinite(num) && num > 0 ? Math.round(num) : 0
-  }
-  if (kind === 'ollama') {
-    const promptTokens = pick(record.prompt_eval_count)
-    const completionTokens = pick(record.eval_count)
-    if (!promptTokens && !completionTokens) return null
-    return {
-      promptTokens,
-      completionTokens,
-      totalTokens: promptTokens + completionTokens,
-      estimated: false,
-    }
-  }
-  const usage = record.usage
-  if (!usage || typeof usage !== 'object') return null
-  const bag = usage as Record<string, unknown>
-  const promptTokens = pick(bag.prompt_tokens ?? bag.input_tokens)
-  const completionTokens = pick(bag.completion_tokens ?? bag.output_tokens)
-  const totalTokens = pick(bag.total_tokens) || promptTokens + completionTokens
-  if (!totalTokens) return null
-  return { promptTokens, completionTokens, totalTokens, estimated: false }
-}
-
-/** 确定性 Token 估算：中日韩字符按 1 token/字，其余按 ~4 字符/token。 */
-export function estimateTokensFromText(text: string): number {
-  let cjk = 0
-  let other = 0
-  for (const char of text) {
-    if (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(char)) cjk += 1
-    else other += 1
-  }
-  return Math.max(1, Math.ceil(cjk + other / 4))
-}
-
-export interface StructuredCallOptions {
-  maxOutputTokens?:number
-  signal?: AbortSignal
-  timeoutMs?: number
-  /** 单次响应体上限，避免异常网关返回巨量内容。 */
-  maxResponseChars?: number
-}
-
-export type StructuredCallResult =
-  | { ok: true; text: string; usage: ProviderUsage }
-  | { ok: false; errorCode: BackendDebateResult['errorCode']; error: string; aborted: boolean }
-
-/**
- * 统一的结构化模型调用：支持 AbortSignal（真实中止）、超时、原生 usage 读取
- * 与确定性估算回退。绝不回传密钥。
- */
 export async function callStructuredProvider(
   input: Pick<BackendDebateInput, 'kind' | 'baseUrl' | 'model'>,
   prompt: string,
   secret: string | undefined,
   options: StructuredCallOptions = {},
 ): Promise<StructuredCallResult> {
-  const request = buildStructuredProviderPayload(input, prompt, secret)
-  if (options.maxOutputTokens) {
-    if (input.kind === 'ollama') request.body.options = { num_predict: options.maxOutputTokens }
-    else request.body.max_tokens = options.maxOutputTokens
-  }
-  if (options.signal?.aborted) {
-    return { ok: false, errorCode: 'provider_timeout', error: '推演已中止', aborted: true }
-  }
-  const timeoutMs = options.timeoutMs ?? (input.kind === 'ollama' ? 180_000 : 120_000)
-  const controller = new AbortController()
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, timeoutMs)
-  const forwardAbort = () => controller.abort()
-  options.signal?.addEventListener('abort', forwardAbort)
-
-  const send = (body: Record<string, unknown>) =>
-    getBackendFetch(request.endpoint)(request.endpoint, {
-      method: 'POST',
-      headers: request.headers,
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    })
-
-  try {
-    let response = await send(request.body)
-    if (
-      response.status === 400 &&
-      input.kind === 'openai-compatible' &&
-      'response_format' in request.body
-    ) {
-      // Explicit allowlist: never spread the request body into the retry payload.
-      const retryBody: Record<string, unknown> = {}
-      for (const key of ['model', 'messages', 'max_tokens', 'stream', 'format', 'temperature']) {
-        if (key in request.body) retryBody[key] = request.body[key]
-      }
-      response = await send(retryBody)
-    }
-    if (!response.ok) {
-      const detailText = await readProviderErrorDetail(response, secret)
-      return {
-        ok: false,
-        errorCode: 'provider_request',
-        error: `模型服务返回状态 ${response.status}${detailText ? `：${detailText}` : ''}`,
-        aborted: false,
-      }
-    }
-    const payload = (await response.json()) as unknown
-    const raw = extractProviderText(input.kind, payload)
-    const limit = options.maxResponseChars ?? 120_000
-    const text = raw.length > limit ? raw.slice(0, limit) : raw
-    const usage =
-      extractProviderUsage(input.kind, payload) ?? {
-        promptTokens: estimateTokensFromText(prompt),
-        completionTokens: estimateTokensFromText(text),
-        totalTokens: estimateTokensFromText(prompt) + estimateTokensFromText(text),
-        estimated: true,
-      }
-    return { ok: true, text, usage }
-  } catch (error) {
-    const userAborted = options.signal?.aborted === true
-    const aborted = userAborted
-    return {
-      ok: false,
-      errorCode: userAborted || timedOut ? 'provider_timeout' : classifyProviderError(error),
-      error: timedOut
-        ? '模型请求超时'
-        : userAborted
-          ? '推演已中止'
-          : error instanceof Error
-            ? error.message
-            : '模型请求失败',
-      aborted,
-    }
-  } finally {
-    clearTimeout(timer)
-    options.signal?.removeEventListener('abort', forwardAbort)
-  }
-}
-
-export function classifyProviderError(error: unknown): BackendDebateResult['errorCode'] {
-  const message = error instanceof Error ? error.message : ''
-  if (/timeout|timed out|aborted|请求超时/i.test(message)) return 'provider_timeout'
-  return 'provider_request'
+  return callStructuredProviderPure(input, prompt, secret, {
+    ...options,
+    fetchImpl: options.fetchImpl ?? ((url, init) => getBackendFetch(String(url))(url, init)),
+  })
 }

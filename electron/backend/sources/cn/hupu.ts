@@ -1,4 +1,4 @@
-import { parseHTML } from 'linkedom'
+import { parseHtmlDocument } from '../../../../src/core/dom-parser'
 import type { RawFeedItem, SourceAdapter } from '../types'
 import { decodeHtmlText, getText, normalizeRankEngagement } from './helpers'
 
@@ -16,7 +16,7 @@ export const hupuAdapter: SourceAdapter = {
     const html = await getText(HUPU_GAMBIA_URL, ctx, {
       Referer: 'https://bbs.hupu.com/',
     })
-    const { document } = parseHTML(html)
+    const document = parseHtmlDocument(html, HUPU_GAMBIA_URL)
     const seen = new Set<string>()
     const items: RawFeedItem[] = []
 

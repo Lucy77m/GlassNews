@@ -1,7 +1,7 @@
-import { parseHTML } from 'linkedom'
+import { parseHtmlDocument } from '../../../../src/core/dom-parser'
 import type { RawFeedItem, SourceAdapter } from '../types'
 import { decodeHtmlText, normalizeRankEngagement, toIsoTimestamp } from '../cn/helpers'
-import { fetchText } from '../../net-client'
+import { fetchText } from '../../../../src/core/http-fetch'
 
 const ANTHROPIC_NEWS_URL = 'https://www.anthropic.com/news'
 
@@ -16,7 +16,7 @@ const NAV_ANCHOR_SLUGS = new Set([
 ])
 
 export function parseAnthropicNewsHtml(html: string, fallbackNow?: Date): RawFeedItem[] {
-  const { document } = parseHTML(html)
+  const document = parseHtmlDocument(html, ANTHROPIC_NEWS_URL)
   const seen = new Set<string>()
   const items: RawFeedItem[] = []
   const nowIso = (fallbackNow ?? new Date()).toISOString()

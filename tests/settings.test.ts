@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { InMemoryMobileRepository } from '../src/mobile/storage/driver'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { hasSectionModifications } from '@/lib/byok-helpers'
@@ -48,7 +49,6 @@ describe('GlassNews settings schema, safety, and invariants', () => {
     const root = resolve(__dirname, '..')
     for (const file of [
       'src/components/settings/sections/ByokSection.tsx',
-      'src/mobile/views/MobileSettingsTab.tsx',
     ]) {
       const source = file.endsWith('ByokSection.tsx')
         ? [
@@ -65,6 +65,22 @@ describe('GlassNews settings schema, safety, and invariants', () => {
       expect(source).toContain('baseUrlDraftById')
       expect(source).toContain('commitBaseUrlDraft')
       expect(source).toContain('role="alert"')
+    }
+  })
+
+  it('keeps the active mobile BYOK provider when its URL field is incomplete', async () => {
+    // MobileByokCard replaced the previous desktop-style draft/sanitizer pair.
+    // Its repository must preserve the provider across each draft-like URL state.
+    const repo = new InMemoryMobileRepository()
+    await repo.init()
+    const provider = { id: 'fixture-byok', kind: 'openai-compatible' as const, label: 'Fixture', model: 'fixture-model', baseUrl: 'https://example.test/v1' }
+    await repo.saveSettings({ byokActiveProviderId: provider.id, byokProviders: [provider] })
+    for (const baseUrl of ['', 'https://', provider.baseUrl]) {
+      const before = await repo.getSettings()
+      await repo.saveSettings({ byokProviders: before.byokProviders.map((entry) => entry.id === provider.id ? { ...entry, baseUrl } : entry) })
+      const after = await repo.getSettings()
+      expect(after.byokActiveProviderId).toBe(provider.id)
+      expect(after.byokProviders).toEqual([{ ...provider, baseUrl }])
     }
   })
 

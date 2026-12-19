@@ -1,5 +1,5 @@
 import type { NetworkMode, Platform, RegionTag, TopicCategory } from '../../../src/contracts/glassnews'
-import type { FetchLike } from '../net-client'
+import type { FetchLike } from '../../../src/core/http-fetch'
 
 export type SourceCategory = Exclude<TopicCategory, 'all'>
 
@@ -15,6 +15,10 @@ export interface RawFeedItem {
   sourceUpdatedAt?: string
   /** R22：经校验的评论源地址（可选，通常由 RSS `<wfw:commentRss>` 提供）。 */
   commentRssUrl?: string
+  /** R21：经白名单校验的播客音频附件（可选，由 RSS enclosure/media:content 提供）。 */
+  audioUrl?: string
+  audioMime?: string
+  audioDurationSec?: number
   sourceRank?: number
   heatRaw?: string
   engagementScore?: number

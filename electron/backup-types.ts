@@ -487,6 +487,8 @@ export interface BackupImportResult {
   restoredAt?: string
   counts?: BackupCounts
   rolledBack?: boolean
+  /** Present only on the additive mobile v4 import path. */
+  mobileSubsetRecords?: number
   error?: string
 }
 

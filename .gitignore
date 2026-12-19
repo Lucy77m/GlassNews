@@ -28,6 +28,10 @@ release/
 # Local-only build artifacts / reports
 artifacts/
 dist-mobile/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
 .workbuddy/
 .playwright-mcp/
 glassnews-*.png

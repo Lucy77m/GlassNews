@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GlassNews</string>
+    <string name="title_activity_main">GlassNews</string>
+    <string name="package_name">com.glassnews.app.mobile</string>
+    <string name="custom_url_scheme">com.glassnews.app.mobile</string>
+
+    <!-- Stage A3 D7: media notification channel + transport actions -->
+    <string name="media_channel_name">Playback</string>
+    <string name="media_action_prev">Previous paragraph</string>
+    <string name="media_action_play">Play</string>
+    <string name="media_action_pause">Pause</string>
+    <string name="media_action_next">Next paragraph</string>
+    <string name="media_action_stop">Stop</string>
+
+    <!-- Stage A3 D7: zero-permission App Shortcuts -->
+    <string name="shortcut_front_page_short">Front page</string>
+    <string name="shortcut_front_page_long">Open front page</string>
+    <string name="shortcut_rumor_desk_short">Rumor desk</string>
+    <string name="shortcut_rumor_desk_long">Open rumor desk</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search topics and articles</string>
+    <string name="shortcut_library_short">Library</string>
+    <string name="shortcut_library_long">Open library</string>
+
+    <!-- Stage A4 W4: background digest notifications -->
+    <string name="bg_sync_channel_name">Background digest</string>
+    <string name="bg_sync_notification_title">GlassNews background digest</string>
+    <string name="bg_sync_notification_body">%1$d new matches from your followed feeds</string>
+
+    <!-- Stage A4 W4: zero-permission front-page widget -->
+    <string name="widget_description">Front-page headlines at a glance</string>
+    <string name="widget_masthead">GlassNews</string>
+    <string name="widget_updated_at">Updated %1$s</string>
+    <string name="widget_empty_title">No front-page stories yet</string>
+    <string name="widget_empty_hint">Open GlassNews to sync</string>
+    <string name="widget_heat_format">Heat %1$d</string>
+</resources>

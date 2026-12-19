@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { md5Hex, sha1Hex } from '../../../../src/core/crypto-hash'
 import type { RawFeedItem, SourceAdapter } from '../types'
 import {
   asArray,
@@ -16,8 +16,8 @@ export function buildClsSign(params: Record<string, string | number>): string {
     .sort()
     .map((key) => `${key}=${params[key]}`)
     .join('&')
-  const sha1Hex = createHash('sha1').update(sorted).digest('hex')
-  return createHash('md5').update(sha1Hex).digest('hex')
+  const digest = sha1Hex(sorted)
+  return md5Hex(digest)
 }
 
 export function buildClsRollUrl(limit = 20): string {

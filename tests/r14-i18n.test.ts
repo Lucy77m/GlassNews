@@ -155,7 +155,7 @@ describe('R15 i18n · four-locale desktop coverage', () => {
   })
 
   it('keeps four-locale parity for Electron tray, menu and notification copy', () => {
-    const source = readFileSync(resolve(__dirname, '..', 'electron', 'i18n-main.ts'), 'utf8')
+    const source = readFileSync(resolve(__dirname, '..', 'electron', 'i18n-main.ts'), 'utf8').replace(/\r\n/g, '\n')
     const unionMatch = source.match(/export type MainI18nKey =([\s\S]*?)\n\n/)
     expect(unionMatch).not.toBeNull()
     const keys = [...unionMatch![1].matchAll(/\| '([^']+)'/g)].map((m) => m[1])

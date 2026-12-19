@@ -1,8 +1,8 @@
 import type { CapsuleStatus, SourceItem } from '@/contracts/glassnews'
 import { getPlatformAdapter } from '@/platform'
 import { PALETTE } from '@/styles/palette'
-import { formatRelativeTime as formatI18nRelativeTime, type UiLocale } from '@/i18n'
-import { getRuntimeLocale, tr } from '@/i18n/runtime'
+import type { UiLocale } from '@/i18n/types'
+import { formatRelativeTime as formatRuntimeRelativeTime, getRuntimeLocale, tr } from '@/i18n/runtime'
 
 export type PlatformStyleMeta = {
   label: string
@@ -216,12 +216,12 @@ export function platformName(platform: SourceItem['platform']): string {
 export function formatRelativeTimeZh(isoDate: string): string {
   const timestamp = Date.parse(isoDate)
   if (!Number.isFinite(timestamp)) return tr('common.timeUnknown')
-  return formatI18nRelativeTime(isoDate, getRuntimeLocale())
+  return formatRuntimeRelativeTime(isoDate, getRuntimeLocale())
 }
 
 /** 本地化相对时间：按当前界面语言输出「n 分钟前 / n min ago / n 分前 / n분 전」。 */
 export function formatRelativeTime(isoDate: string, locale: UiLocale = 'zh-CN'): string {
-  return formatI18nRelativeTime(isoDate, locale)
+  return formatRuntimeRelativeTime(isoDate, locale)
 }
 
 const editionDateFormatters = new Map<string, Intl.DateTimeFormat>()

@@ -7,6 +7,8 @@ import type {
 import type { DbRow } from './database'
 import { formatLocalDateKey } from './briefing'
 import { computeLocalReadingStats } from './reading-stats'
+import { formatWeekKey, getWeekRange } from '../../src/core/briefing-stats-pure'
+export { formatWeekKey, getWeekRange }
 
 export interface GenerateWeeklyReviewOptions {
   weekKey?: string
@@ -24,43 +26,7 @@ function safeAll<T = DbRow>(db: DatabaseSync, sql: string, ...params: Array<stri
 }
 
 /** 计算 ISO 周键（如 `2026-W51`），以周一为一周起点。 */
-export function formatWeekKey(date: Date = new Date()): string {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
-  const day = d.getUTCDay() || 7
-  d.setUTCDate(d.getUTCDate() + 4 - day)
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
-  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7)
-  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`
-}
-
-export function getWeekRange(weekKey?: string, now: Date = new Date()): {
-  weekKey: string
-  rangeStart: string
-  rangeEnd: string
-} {
-  const target = weekKey?.trim() || formatWeekKey(now)
-  const match = target.match(/^(\d{4})-W(\d{2})$/)
-  if (!match) {
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0)
-    const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
-    return { weekKey: formatWeekKey(now), rangeStart: start.toISOString(), rangeEnd: end.toISOString() }
-  }
-  const year = Number(match[1])
-  const week = Number(match[2])
-  // ISO 周：1 月 4 日所在周为第 1 周
-  const jan4 = new Date(Date.UTC(year, 0, 4))
-  const jan4Day = jan4.getUTCDay() || 7
-  const week1Monday = new Date(jan4.getTime() - (jan4Day - 1) * 86_400_000)
-  const monday = new Date(week1Monday.getTime() + (week - 1) * 7 * 86_400_000)
-  const start = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate(), 0, 0, 0, 0)
-  const end = new Date(start.getTime() + 7 * 86_400_000 - 1)
-  return { weekKey: target, rangeStart: start.toISOString(), rangeEnd: end.toISOString() }
-}
-
-/**
- * R21 Zero-AI 7 天本地周报：聚合本周热点、变化、阅读统计、选题单进展与信源健康，
- * 完全由本地 SQLite 确定性生成，落库 `weekly_reviews`（关联议题受留存保护）。
- */
+/** R21 Zero-AI 7 天本地周报：聚合本周热点、变化、阅读统计、选题单进展与信源健康。 */
 export function generateWeeklyReview(
   db: DatabaseSync,
   options: GenerateWeeklyReviewOptions = {},

@@ -852,6 +852,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.theFormatSelectedByDefault': 'The format selected by default when opening Export Report.',
   'settings.theFullWorkbenchBackupHas': 'The full workbench backup has been exported (excluding any keys and login credentials)',
   'settings.theFullWorkbenchBackupHas2': 'The full workbench backup has been restored. Please reload the application to make the new data take effect.',
+  'settings.mobileBackupSubsetImported': 'Added {count} compatible records from Mobile. Existing desktop data and settings were kept.',
   'settings.theGlobalShortcutKeyCannot': 'The global shortcut key cannot be registered on the current desktop, but quick import can still be used within the application.',
   'settings.theInterfaceAddressMustStart': 'The interface address must start with http:// or https:// and be a valid URL',
   'settings.theInterfaceEnablesTheFrosted': 'The interface enables the frosted glass effect only for key floating controls, and controls the number of simultaneous screens within 8 to maintain smooth scrolling and reading.',

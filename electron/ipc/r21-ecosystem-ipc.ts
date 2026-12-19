@@ -62,6 +62,7 @@ import {
   saveWebdavSyncSecret,
   writeStoredSettings,
 } from '../settings-service'
+import { readStoredWorkspace, writeStoredWorkspace } from '../workspace-service'
 import type { MainIpcContext } from './types'
 
 function bounded(value: unknown, maxLen = 240): string {
@@ -221,6 +222,33 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
       return { ok: false, mode: settings.mode, skippedReason: 'no_passphrase' as const, error: '未配置同步口令' }
     }
     const deviceId = settings.deviceName || 'local-device'
+    const readWorkspaceSlice = () => {
+      try {
+        const raw = readStoredWorkspace()
+        const rec = asRecord(raw)
+        const savedArticles = Array.isArray(rec.savedArticles) ? rec.savedArticles : []
+        const trackings = rec.trackings && typeof rec.trackings === 'object' && !Array.isArray(rec.trackings)
+          ? (rec.trackings as Record<string, never>)
+          : {}
+        return { savedArticles, trackings }
+      } catch {
+        return undefined
+      }
+    }
+    const writeWorkspaceSlice = (next: { savedArticles: unknown[]; trackings: Record<string, unknown> }) => {
+      try {
+        const raw = readStoredWorkspace()
+        const base = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : { version: 1 }
+        writeStoredWorkspace({
+          ...base,
+          savedArticles: next.savedArticles,
+          trackings: next.trackings,
+          updatedAt: new Date().toISOString(),
+        })
+      } catch {
+        // 工作区持久化失败不阻断 SQLite 同步主流程
+      }
+    }
     if (settings.mode === 'webdav') {
       const webdav = settings.webdav
       const secret = readWebdavSyncSecret()
@@ -236,6 +264,8 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
         deviceId,
         passphrase,
         now: new Date(),
+        readWorkspace: readWorkspaceSlice,
+        writeWorkspace: writeWorkspaceSlice,
       })
     }
     return syncLocalFolderSync(db, {
@@ -243,6 +273,8 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
       deviceId,
       passphrase,
       now: new Date(),
+      readWorkspace: readWorkspaceSlice,
+      writeWorkspace: writeWorkspaceSlice,
     })
   })
 

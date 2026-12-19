@@ -1,4 +1,7 @@
 import { isAbsolute, join } from 'node:path'
+import { GLASSNEWS_RELEASE_REPOSITORY, GLASSNEWS_RELEASES_WEB_URL } from '../src/contracts/release-repository'
+
+export { GLASSNEWS_RELEASE_REPOSITORY, GLASSNEWS_RELEASES_WEB_URL } from '../src/contracts/release-repository'
 
 export interface ReleaseChannelConfig {
   configured: boolean
@@ -65,9 +68,8 @@ export function resolveReleaseConfig(
   return {
     configured: true,
     provider: 'github',
-    owner: 'Lucy77m',
-    repo: 'GlassNews',
-    downloadPageUrl: 'https://github.com/Lucy77m/GlassNews/releases/latest',
+    ...GLASSNEWS_RELEASE_REPOSITORY,
+    downloadPageUrl: `${GLASSNEWS_RELEASES_WEB_URL}/latest`,
     forceDevUpdateConfig: false,
   }
 }

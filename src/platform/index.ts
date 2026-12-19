@@ -1,6 +1,7 @@
 import { createBrowserPlatformAdapter } from './browser-adapter'
 import { createElectronPlatformAdapter } from './electron-adapter'
 import type { GlassNewsDesktopBridge, PlatformAdapter } from './types'
+import type { LanTransferBridge } from '@/contracts/lan-transfer'
 
 export type {
   GlassNewsDesktopBridge,
@@ -36,4 +37,9 @@ export function setPlatformAdapter(adapter: PlatformAdapter): void {
 
 export function resetPlatformAdapter(): void {
   activeAdapter = null
+}
+
+export function getDesktopLanTransferBridge(): LanTransferBridge | undefined {
+  if (typeof window === 'undefined') return undefined
+  return (window as Window & { glassNewsDesktop?: { lanTransfer?: LanTransferBridge } }).glassNewsDesktop?.lanTransfer
 }

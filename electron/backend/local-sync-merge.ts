@@ -7,238 +7,27 @@ import type {
   LocalSyncMergeStats,
   LocalSyncTombstone,
 } from '../../src/contracts/r21'
+import type { SavedArticleItem, TopicTracking } from '../../src/contracts/workspace'
+import {
+  bookmarkToSyncEntity,
+  mergeLocalSyncEnvelope,
+  mergeManyLocalSyncEnvelopes,
+  mergeWorkspaceFromSyncEnvelope,
+  normalizeSyncEntity,
+  normalizeSyncTombstone,
+  sanitizeSyncPayload,
+  SYNCABLE_ENTITY_KINDS,
+  SYNCABLE_KIND_SET,
+  trackingToSyncEntity,
+  type SyncableWorkspaceSlice,
+} from '../../src/core/local-sync-merge-pure'
 import { decryptSyncPayload, isEncryptedSyncEnvelope } from './sync-crypto'
 
-export const SYNCABLE_ENTITY_KINDS: readonly LocalSyncEntityKind[] = [
-  'bookmark',
-  'tracking',
-  'highlight',
-  'read_state',
-  'dossier',
-  'dossier_item',
-  'dossier_draft',
-  'web_watch',
-  'search_watch',
-  'feed_group',
-  'feed_group_member',
-  'audio_state',
-  'settings_subset',
-]
-
-const SYNCABLE_KIND_SET = new Set<string>(SYNCABLE_ENTITY_KINDS)
-const FORBIDDEN_PAYLOAD_KEY = /(api[-_]?key|secret|token|password|passwd|passphrase|cookie|credential|authorization)/i
-
-function entityKey(kind: string, id: string): string {
-  return `${kind}\u0000${id}`
-}
-
-function timeValue(iso: string | undefined): number {
-  const parsed = Date.parse(String(iso ?? ''))
-  return Number.isFinite(parsed) ? parsed : 0
-}
-
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value)
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
-  const rec = value as Record<string, unknown>
-  const keys = Object.keys(rec).sort()
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(rec[k])}`).join(',')}}`
-}
-
-function sanitizePayload(payload: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(payload ?? {})) {
-    if (FORBIDDEN_PAYLOAD_KEY.test(key)) continue
-    if (typeof value === 'string' && /^(Bearer\s+|Basic\s+|GoogleLogin\s+auth=|sk-|tvly-|ghp_)/i.test(value.trim())) continue
-    out[key] = value
-  }
-  return out
-}
-
-function normalizeEntity(raw: LocalSyncEntityRecord): LocalSyncEntityRecord | null {
-  if (!raw || typeof raw !== 'object') return null
-  if (!SYNCABLE_KIND_SET.has(String(raw.kind))) return null
-  const id = String(raw.id ?? '').trim()
-  if (!id) return null
-  return {
-    kind: raw.kind,
-    id,
-    updatedAt: typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : '1970-01-01T00:00:00.000Z',
-    ...(raw.deletedAt ? { deletedAt: raw.deletedAt } : {}),
-    deviceId: typeof raw.deviceId === 'string' && raw.deviceId ? raw.deviceId : 'unknown',
-    payload: sanitizePayload(raw.payload && typeof raw.payload === 'object' ? raw.payload : {}),
-  }
-}
-
-function normalizeTombstone(raw: LocalSyncTombstone): LocalSyncTombstone | null {
-  if (!raw || typeof raw !== 'object') return null
-  if (!SYNCABLE_KIND_SET.has(String(raw.kind))) return null
-  const id = String(raw.id ?? '').trim()
-  if (!id) return null
-  return {
-    kind: raw.kind,
-    id,
-    deletedAt: typeof raw.deletedAt === 'string' && raw.deletedAt ? raw.deletedAt : '1970-01-01T00:00:00.000Z',
-    deviceId: typeof raw.deviceId === 'string' && raw.deviceId ? raw.deviceId : 'unknown',
-  }
-}
-
-function compareVersions(a: { updatedAt: string; deviceId: string }, b: { updatedAt: string; deviceId: string }): number {
-  const ta = timeValue(a.updatedAt)
-  const tb = timeValue(b.updatedAt)
-  if (ta !== tb) return ta - tb
-  if (a.deviceId !== b.deviceId) return a.deviceId < b.deviceId ? -1 : 1
-  return 0
-}
-
-/**
- * 确定性 Local-First 合并：字段级 LWW + 删除墓碑（删除不可复活），同时间戳按 deviceId 决胜。
- * 纯函数，无 IO，可用于基准压测与任意设备对端。
- */
-export function mergeLocalSyncEnvelope(
-  local: LocalSyncEnvelope,
-  remote: LocalSyncEnvelope,
-): { merged: LocalSyncEnvelope; stats: LocalSyncMergeStats } {
-  const localEntities = Array.isArray(local.entities) ? local.entities : []
-  const remoteEntities = Array.isArray(remote.entities) ? remote.entities : []
-  const localTombstones = Array.isArray(local.tombstones) ? local.tombstones : []
-  const remoteTombstones = Array.isArray(remote.tombstones) ? remote.tombstones : []
-
-  const tombstones = new Map<string, LocalSyncTombstone>()
-  for (const raw of [...localTombstones, ...remoteTombstones]) {
-    const t = normalizeTombstone(raw)
-    if (!t) continue
-    const key = entityKey(t.kind, t.id)
-    const existing = tombstones.get(key)
-    if (!existing) {
-      tombstones.set(key, t)
-      continue
-    }
-    const ta = timeValue(t.deletedAt)
-    const tb = timeValue(existing.deletedAt)
-    if (ta > tb || (ta === tb && t.deviceId > existing.deviceId)) tombstones.set(key, t)
-  }
-
-  const entityMap = new Map<string, LocalSyncEntityRecord>()
-  for (const raw of localEntities) {
-    const e = normalizeEntity(raw)
-    if (!e) continue
-    entityMap.set(entityKey(e.kind, e.id), e)
-  }
-  const localCount = entityMap.size
-
-  let localWins = 0
-  let remoteWins = 0
-  let revivedBlocked = 0
-  const remoteKeySet = new Set<string>()
-  for (const raw of remoteEntities) {
-    const incoming = normalizeEntity(raw)
-    if (!incoming) continue
-    const key = entityKey(incoming.kind, incoming.id)
-    remoteKeySet.add(key)
-    const existing = entityMap.get(key)
-    if (!existing) {
-      entityMap.set(key, incoming)
-      remoteWins += 1
-      continue
-    }
-    const cmp = compareVersions(incoming, existing)
-    if (cmp !== 0) {
-      // 字段级 LWW：较新版本覆盖同名冲突字段，旧版本补齐较新版本缺失的字段；
-      // 无论合并方向如何结果一致（确定性）。
-      const winner = cmp > 0 ? incoming : existing
-      const loser = cmp > 0 ? existing : incoming
-      const mergedPayload: Record<string, unknown> = { ...loser.payload }
-      for (const [field, value] of Object.entries(winner.payload)) {
-        if (value !== undefined) mergedPayload[field] = value
-      }
-      entityMap.set(key, { ...winner, payload: mergedPayload })
-      if (cmp > 0) remoteWins += 1
-      else localWins += 1
-    } else {
-      // 同时间戳同设备：按字段稳定选择，保证跨设备确定性
-      const mergedPayload: Record<string, unknown> = {}
-      const fields = new Set([...Object.keys(existing.payload), ...Object.keys(incoming.payload)])
-      for (const field of Array.from(fields).sort()) {
-        const a = existing.payload[field]
-        const b = incoming.payload[field]
-        if (a === undefined) mergedPayload[field] = b
-        else if (b === undefined) mergedPayload[field] = a
-        else mergedPayload[field] = stableStringify(a) >= stableStringify(b) ? a : b
-      }
-      entityMap.set(key, { ...existing, payload: mergedPayload })
-      localWins += 1
-    }
-  }
-
-  // 删除墓碑不可复活：墓碑优先于任何实体版本
-  const mergedEntities: LocalSyncEntityRecord[] = []
-  for (const [key, entity] of entityMap) {
-    const tombstone = tombstones.get(key)
-    if (tombstone) {
-      revivedBlocked += 1
-      continue
-    }
-    mergedEntities.push(entity)
-  }
-  mergedEntities.sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-  })
-
-  const mergedTombstones = Array.from(tombstones.values()).sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-  })
-
-  return {
-    merged: {
-      schema: 1,
-      deviceId: local.deviceId || remote.deviceId || 'merged',
-      exportedAt: new Date(Math.max(timeValue(local.exportedAt), timeValue(remote.exportedAt)) || Date.now()).toISOString(),
-      entities: mergedEntities,
-      tombstones: mergedTombstones,
-    },
-    stats: {
-      localEntities: localCount,
-      remoteEntities: remoteKeySet.size,
-      mergedEntities: mergedEntities.length,
-      localWins,
-      remoteWins,
-      tombstones: mergedTombstones.length,
-      revivedBlocked,
-    },
-  }
-}
-
-export function mergeManyLocalSyncEnvelopes(
-  base: LocalSyncEnvelope,
-  remotes: LocalSyncEnvelope[],
-): { merged: LocalSyncEnvelope; stats: LocalSyncMergeStats } {
-  let current = base
-  let totals: LocalSyncMergeStats = {
-    localEntities: base.entities.length,
-    remoteEntities: 0,
-    mergedEntities: base.entities.length,
-    localWins: 0,
-    remoteWins: 0,
-    tombstones: base.tombstones.length,
-    revivedBlocked: 0,
-  }
-  for (const remote of remotes) {
-    const result = mergeLocalSyncEnvelope(current, remote)
-    current = result.merged
-    totals = {
-      localEntities: totals.localEntities,
-      remoteEntities: totals.remoteEntities + result.stats.remoteEntities,
-      mergedEntities: result.stats.mergedEntities,
-      localWins: totals.localWins + result.stats.localWins,
-      remoteWins: totals.remoteWins + result.stats.remoteWins,
-      tombstones: result.stats.tombstones,
-      revivedBlocked: totals.revivedBlocked + result.stats.revivedBlocked,
-    }
-  }
-  return { merged: current, stats: totals }
+export {
+  mergeLocalSyncEnvelope,
+  mergeManyLocalSyncEnvelopes,
+  SYNCABLE_ENTITY_KINDS,
+  type SyncableWorkspaceSlice,
 }
 
 export function decodeRemoteSyncFile(
@@ -267,7 +56,7 @@ export function decodeRemoteSyncFile(
 }
 
 /* ------------------------------------------------------------------ */
-/* Local DB ↔ envelope                                                 */
+/* Local DB (+ optional Workspace bookmark/tracking) <-> envelope      */
 /* ------------------------------------------------------------------ */
 
 function safeAll<T = Record<string, unknown>>(db: DatabaseSync, sql: string, ...params: Array<string | number | null>): T[] {
@@ -286,16 +75,37 @@ function hasTable(db: DatabaseSync, name: string): boolean {
   }
 }
 
+export interface BuildLocalSyncEnvelopeOptions {
+  deviceId: string
+  now?: string
+  settingsSubset?: Record<string, unknown>
+  /** 可选桌面工作区切片：传入时一并导出 `bookmark`（savedArticles）与 `tracking`（trackings）实体。 */
+  workspace?: SyncableWorkspaceSlice
+}
+
 export function buildLocalSyncEnvelope(
   db: DatabaseSync,
-  options: { deviceId: string; now?: string; settingsSubset?: Record<string, unknown> },
+  options: BuildLocalSyncEnvelopeOptions,
 ): LocalSyncEnvelope {
   const nowIso = options.now ?? new Date().toISOString()
   const deviceId = options.deviceId || 'local-device'
   const entities: LocalSyncEntityRecord[] = []
   const push = (kind: LocalSyncEntityKind, id: string, updatedAt: string, payload: Record<string, unknown>) => {
     if (!id) return
-    entities.push({ kind, id, updatedAt: updatedAt || nowIso, deviceId, payload: sanitizePayload(payload) })
+    entities.push({ kind, id, updatedAt: updatedAt || nowIso, deviceId, payload: sanitizeSyncPayload(payload) })
+  }
+
+  if (options.workspace?.savedArticles) {
+    for (const item of options.workspace.savedArticles) {
+      const entity = bookmarkToSyncEntity(item, deviceId, nowIso)
+      if (entity) entities.push(entity)
+    }
+  }
+  if (options.workspace?.trackings) {
+    for (const tracking of Object.values(options.workspace.trackings)) {
+      const entity = trackingToSyncEntity(tracking, deviceId, nowIso)
+      if (entity) entities.push(entity)
+    }
   }
 
   if (hasTable(db, 'article_highlights')) {
@@ -436,7 +246,7 @@ export function buildLocalSyncEnvelope(
   const tombstones: LocalSyncTombstone[] = []
   if (hasTable(db, 'local_sync_tombstones')) {
     for (const row of safeAll(db, 'SELECT entity_kind, entity_id, deleted_at, device_id FROM local_sync_tombstones')) {
-      const t = normalizeTombstone({
+      const t = normalizeSyncTombstone({
         kind: String(row.entity_kind ?? '') as LocalSyncEntityKind,
         id: String(row.entity_id ?? ''),
         deletedAt: String(row.deleted_at ?? nowIso),
@@ -464,18 +274,29 @@ export function recordLocalSyncTombstone(
   ).run(kind, id, nowIso, deviceId || 'local-device')
 }
 
+export interface ApplyLocalSyncEnvelopeOptions {
+  now?: string
+  workspace?: SyncableWorkspaceSlice
+  onWorkspaceMerged?: (next: {
+    savedArticles: SavedArticleItem[]
+    trackings: Record<string, TopicTracking>
+    changed: boolean
+  }) => void
+}
+
 /**
- * 将合并后的本地知识资产写回 SQLite：按实体类型 upsert，墓碑对应本地行删除。
+ * 将合并后的本地知识资产写回 SQLite（以及可选工作区 bookmark/tracking）：
+ * 按实体类型 upsert，墓碑对应本地行删除。
  * 仅触碰个人知识资产表；绝不触碰密钥、离线正文图片、原始热榜大表或向量缓存。
  */
 export function applyLocalSyncEnvelope(
   db: DatabaseSync,
   envelope: LocalSyncEnvelope,
-  options: { now?: string } = {},
+  options: ApplyLocalSyncEnvelopeOptions = {},
 ): void {
   const nowIso = options.now ?? new Date().toISOString()
   for (const raw of envelope.tombstones ?? []) {
-    const t = normalizeTombstone(raw)
+    const t = normalizeSyncTombstone(raw)
     if (!t) continue
     try {
       db.prepare(
@@ -518,7 +339,7 @@ export function applyLocalSyncEnvelope(
   }
 
   for (const raw of envelope.entities ?? []) {
-    const e = normalizeEntity(raw)
+    const e = normalizeSyncEntity(raw)
     if (!e) continue
     const p = e.payload
     try {
@@ -614,5 +435,11 @@ export function applyLocalSyncEnvelope(
       // 单实体写入失败不影响其他实体
     }
   }
-  void nowIso
+
+  if (options.onWorkspaceMerged) {
+    const mergedWorkspace = mergeWorkspaceFromSyncEnvelope(options.workspace, envelope, nowIso)
+    options.onWorkspaceMerged(mergedWorkspace)
+  }
 }
+
+export type { LocalSyncMergeStats }
