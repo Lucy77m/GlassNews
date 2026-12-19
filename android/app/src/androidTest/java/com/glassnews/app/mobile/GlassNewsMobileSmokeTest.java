@@ -19,6 +19,13 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.SystemClock;
+import android.net.Uri;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.webkit.WebView;
 import android.widget.RemoteViews;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -100,15 +107,32 @@ public class GlassNewsMobileSmokeTest {
             assertNotNull("WebView should be created", webView);
             final WebView targetWebView = webView;
             long urlDeadline = SystemClock.uptimeMillis() + 15_000L;
+            boolean renderedLocalPage = false;
             while (SystemClock.uptimeMillis() < urlDeadline) {
                 final String[] urlHolder = new String[1];
                 instrumentation.runOnMainSync(() -> urlHolder[0] = targetWebView.getUrl());
                 if (urlHolder[0] != null && !urlHolder[0].isEmpty()) {
-                    break;
+                    Uri localPage = Uri.parse(urlHolder[0]);
+                    if ("localhost".equalsIgnoreCase(localPage.getHost()) &&
+                        ("https".equals(localPage.getScheme()) || "http".equals(localPage.getScheme()))) {
+                        final AtomicBoolean rendered = new AtomicBoolean(false);
+                        CountDownLatch evaluated = new CountDownLatch(1);
+                        instrumentation.runOnMainSync(() -> targetWebView.evaluateJavascript(
+                            "(function(){var r=document.getElementById('root');if(!r||!r.firstElementChild)return false;" +
+                            "var c=r.firstElementChild,b=c.getBoundingClientRect();return b.width>0&&b.height>0&&" +
+                            "getComputedStyle(c).visibility!=='hidden'&&r.innerText.trim().length>0;})()",
+                            value -> { rendered.set("true".equals(value)); evaluated.countDown(); }
+                        ));
+                        if (evaluated.await(500, TimeUnit.MILLISECONDS) && rendered.get()) {
+                            renderedLocalPage = true;
+                            break;
+                        }
+                    }
                 }
                 SystemClock.sleep(250L);
             }
             instrumentation.waitForIdleSync();
+            assertTrue("Expected visible content from this app's local WebView origin", renderedLocalPage);
             onView(isAssignableFrom(WebView.class)).check(matches(isDisplayed()));
             assertFalse("MainActivity must stay alive after launch", activity.isFinishing());
             for (String pluginName : EXPECTED_PLUGINS) {
@@ -194,7 +218,31 @@ public class GlassNewsMobileSmokeTest {
             context.getPackageName(),
             R.layout.widget_front_page
         );
-        assertNotNull("Widget layout should inflate", widgetViews);
+        assertNotNull("Widget RemoteViews descriptor should exist", widgetViews);
+        final String[] renderedTitle = {null};
+        final int[] visibility = {-1, -1, -1, -1};
+        final java.util.concurrent.atomic.AtomicReference<RuntimeException> renderFailure = new java.util.concurrent.atomic.AtomicReference<>();
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            try {
+                FrameLayout host = new FrameLayout(context);
+                WidgetSnapshotCodec.Story story = new WidgetSnapshotCodec.Story("synthetic", "A5 fixture headline", "science", 42, 1);
+                WidgetSnapshotCodec.Snapshot snapshot = new WidgetSnapshotCodec.Snapshot("2026-01-01T00:00:00Z", Arrays.asList(story));
+                View rendered = GlassNewsFrontPageWidgetProvider.buildRemoteViews(context, snapshot).apply(context, host);
+                TextView title = rendered.findViewById(R.id.widget_story_1_title);
+                renderedTitle[0] = title.getText().toString();
+                visibility[0] = rendered.findViewById(R.id.widget_story_1).getVisibility();
+                visibility[1] = rendered.findViewById(R.id.widget_empty).getVisibility();
+                View empty = GlassNewsFrontPageWidgetProvider.buildRemoteViews(context, null).apply(context, host);
+                visibility[2] = empty.findViewById(R.id.widget_empty).getVisibility();
+                visibility[3] = empty.findViewById(R.id.widget_story_1).getVisibility();
+            } catch (RuntimeException failure) { renderFailure.set(failure); }
+        });
+        if (renderFailure.get() != null) throw renderFailure.get();
+        assertEquals("A5 fixture headline", renderedTitle[0]);
+        assertEquals(View.VISIBLE, visibility[0]);
+        assertEquals(View.GONE, visibility[1]);
+        assertEquals(View.VISIBLE, visibility[2]);
+        assertEquals(View.GONE, visibility[3]);
         GlassNewsFrontPageWidgetProvider.updateAllWidgets(context);
 
         ServiceInfo serviceInfo = context.getPackageManager().getServiceInfo(

@@ -104,7 +104,7 @@ public class GlassNewsFrontPageWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    private static RemoteViews buildRemoteViews(Context context, WidgetSnapshotCodec.Snapshot snapshot) {
+    static RemoteViews buildRemoteViews(Context context, WidgetSnapshotCodec.Snapshot snapshot) {
         RemoteViews views = new RemoteViews(
             context.getPackageName(),
             R.layout.widget_front_page
