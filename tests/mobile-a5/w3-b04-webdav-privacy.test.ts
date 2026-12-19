@@ -20,10 +20,11 @@ function getEmptyVault(): MobileVaultClient {
 }
 
 function simulatedWebdav() {
-  return vi.fn<WebdavFetchImpl>(async (_url, init) => {
+  const files = new Map<string,string>()
+  return vi.fn<WebdavFetchImpl>(async (url, init) => {
     if (init.method === 'MKCOL') return { ok: true, status: 201, text: '' }
-    if (init.method === 'GET') return { ok: false, status: 404, text: '' }
-    if (init.method === 'PUT') return { ok: true, status: 201, text: '' }
+    if (init.method === 'GET') return files.has(url) ? { ok:true,status:200,text:files.get(url)!,etag:'"fixture"' } : { ok: false, status: 404, text: '' }
+    if (init.method === 'PUT') { files.set(url,init.body??''); return { ok: true, status: 201, text: '' } }
     throw new Error('Unexpected fixture request')
   })
 }

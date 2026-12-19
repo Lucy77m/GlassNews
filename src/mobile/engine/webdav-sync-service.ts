@@ -19,6 +19,7 @@ import {
   type WebdavFetchImpl,
 } from '@/core'
 import { isTranslationTargetLang } from '@/contracts/translation'
+import { readDeviceRegistry, registerSyncDevice } from './webdav-manifest'
 import { isUiLocale } from '@/i18n/types'
 import { readSettingsRevision, settingsSyncSubset } from '@/mobile/storage/settings-sync-revision'
 import { resolvePaperThemeId } from '@/styles/palette'
@@ -46,19 +47,12 @@ import {
   type MobileSettings,
 } from '@/mobile/storage'
 
-const MANIFEST_FILE = 'manifest.json'
 const DEVICES_DIR = 'devices'
 
 /** Desktop-only entity kinds preserved losslessly in `sync_passthrough_entities`. */
 export const DESKTOP_PASSTHROUGH_KINDS = new Set<LocalSyncEntityKind>([
   'dossier_draft',
 ])
-
-interface SyncManifest {
-  schema: 1
-  updatedAt: string
-  devices: Array<{ deviceId: string; file: string; updatedAt: string }>
-}
 
 function safeDeviceFileName(deviceId: string): string {
   const clean = String(deviceId ?? '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64)
@@ -70,25 +64,6 @@ function createRunId(): string {
     return crypto.randomUUID()
   }
   return `sync-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-}
-
-function manifestFromText(text: string | null): SyncManifest | null {
-  if (!text) return null
-  try {
-    const parsed = JSON.parse(text) as Partial<SyncManifest>
-    if (parsed && parsed.schema === 1 && Array.isArray(parsed.devices)) {
-      return {
-        schema: 1,
-        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
-        devices: parsed.devices.filter((d): d is SyncManifest['devices'][number] =>
-          Boolean(d) && typeof d === 'object' && typeof (d as { deviceId?: unknown }).deviceId === 'string',
-        ),
-      }
-    }
-  } catch {
-    // ignore corrupt manifest
-  }
-  return null
 }
 
 function safeNormUrl(raw: string): string {
@@ -1045,8 +1020,8 @@ export async function runMobileWebdavSync(
     await client.ensureCollection('')
     await client.ensureCollection(`/${DEVICES_DIR}`)
 
-    const manifestRes = await client.getText(`/${MANIFEST_FILE}`)
-    const manifest = manifestFromText(manifestRes?.text ?? null)
+    const observed = await readDeviceRegistry(client)
+    const manifest = observed.registry
     const ownFileName = `${safeDeviceFileName(deviceId)}.json`
 
     const localEnvelope = await buildMobileSyncEnvelope(repo, { deviceId, nowIso })
@@ -1101,23 +1076,11 @@ export async function runMobileWebdavSync(
       }
     }
 
-    const nextManifest: SyncManifest = {
-      schema: 1,
-      updatedAt: nowIso,
-      devices: Array.from(
-        new Map(
-          [
-            ...(manifest?.devices ?? []),
-            { deviceId: safeDeviceFileName(deviceId), file: `${DEVICES_DIR}/${ownFileName}`, updatedAt: nowIso },
-          ].map((d) => [d.file, d]),
-        ).values(),
-      ),
-    }
-    const putManifest = await client.putText(`/${MANIFEST_FILE}`, JSON.stringify(nextManifest, null, 2), {
-      ifMatch: manifestRes?.etag ?? null,
+    const putManifest = await registerSyncDevice(client,observed,{
+      deviceId:safeDeviceFileName(deviceId),file:`${DEVICES_DIR}/${ownFileName}`,updatedAt:nowIso,
     })
     if (!putManifest.ok) {
-      const diagnostic = statusDiagnostic(putManifest.status, 'WEBDAV_REQUEST_FAILED')
+      const diagnostic = putManifest.diagnostic
       await finishRun('failed', stats, diagnostic)
       return {
         ok: false,

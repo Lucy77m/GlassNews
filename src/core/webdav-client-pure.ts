@@ -154,12 +154,13 @@ export class WebdavClient {
   async putText(
     relativePath: string,
     text: string,
-    options: { ifMatch?: string | null; contentType?: string } = {},
+    options: { ifMatch?: string | null; ifNoneMatch?: '*'; contentType?: string } = {},
   ): Promise<WebdavPutResult> {
     const headers: Record<string, string> = {
       'Content-Type': options.contentType ?? 'application/json; charset=utf-8',
     }
     if (options.ifMatch) headers['If-Match'] = options.ifMatch
+    else if (options.ifNoneMatch) headers['If-None-Match'] = options.ifNoneMatch
     const res = await this.request(relativePath, { method: 'PUT', headers, body: text })
     if (res.status === 412) {
       return { ok: false, status: res.status, conflict: true, error: '远端同步文件已被其他设备修改（ETag 冲突）' }

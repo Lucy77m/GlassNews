@@ -37,9 +37,10 @@ describe('A5 S15 allow only an evidenced manual recreation on its originating in
   it('replays a peer snapshot from the WebDAV entry point without dropping the later local manual bookmark or publishing a receipt',async()=>{
     const {r,old}=await prepared('bookmark')
     await r.saveSettings({webdavEnabled:true,webdavUrl:'https://dav.example.com/box',webdavUsername:'fixture'})
-    let uploaded=''
+    let uploaded='',registry=JSON.stringify({schema:1,devices:[{deviceId:'peer',file:'devices/peer.json',updatedAt:start}]})
     const fetchImpl:WebdavFetchImpl=async(address,request)=>{
-      if(request.method==='GET' && address.endsWith('/manifest.json'))return {ok:true,status:200,etag:'"v1"',text:JSON.stringify({schema:1,devices:[{deviceId:'peer',file:'devices/peer.json',updatedAt:start}]})}
+      if(request.method==='GET' && address.endsWith('/manifest.json'))return {ok:true,status:200,etag:'"v1"',text:registry}
+      if(request.method==='PUT' && address.endsWith('/manifest.json'))registry=request.body??''
       if(request.method==='GET' && address.endsWith('/peer.json'))return {ok:true,status:200,text:JSON.stringify(env(old))}
       if(request.method==='GET')return {ok:false,status:404,text:''}
       if(request.method==='PUT' && address.includes('/devices/'))uploaded=request.body ?? ''
