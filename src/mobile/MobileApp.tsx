@@ -11,6 +11,7 @@ import { useMobileWorkspace } from './hooks/useMobileWorkspace'
 import { MobileAudioDock } from './views/MobileAudioDock'
 import { MobileAdaptiveShell } from './views/MobileAdaptiveShell'
 import { MobileOnboardingModal } from './views/MobileOnboardingModal'
+import { dismissTopMobileDialog } from './views/MobileModalDialog'
 import { viewScrollKey } from './views/view-scroll-key'
 import { MobileMainRouter } from './views/MobileMainRouter'
 import { MobileAppHeader } from './views/MobileAppHeader'
@@ -66,6 +67,7 @@ export default function MobileApp() {
   }, [])
 
   const handleBack = useCallback((): boolean => {
+    if (dismissTopMobileDialog()) return true
     scrollRef.current.clearScrollReturn()
     if (routeStack.length > 0) {
       setRouteStack((prev) => prev.slice(0, -1))

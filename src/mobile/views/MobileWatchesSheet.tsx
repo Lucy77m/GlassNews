@@ -1,3 +1,4 @@
+import { MobileModalDialog } from './MobileModalDialog'
 import { useCallback, useEffect, useState } from 'react'
 import { Eye, Play, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -186,8 +187,8 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
     'gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-xs text-[var(--ink)]'
 
   return (
-    <dialog
-      open
+    <MobileModalDialog
+      onDismiss={() => { if (!busy) onClose() }}
       className="gn-mobile-dialog fixed inset-0 z-40 flex h-full w-full items-end justify-center bg-black/30 p-3 sm:items-center"
       aria-label={t('mobile.a3.channels.watchesTitle')}
       data-testid="mobile-watches-sheet"
@@ -457,6 +458,6 @@ export function MobileWatchesSheet({ repo, open, t, onClose, onShowToast }: Mobi
           onCancel={() => setPendingDelete(null)}
         />
       </div>
-    </dialog>
+    </MobileModalDialog>
   )
 }

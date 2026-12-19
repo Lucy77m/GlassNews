@@ -1,3 +1,4 @@
+import { MobileModalDialog } from './MobileModalDialog'
 import { useState } from 'react'
 import { Globe, Languages, ShieldCheck, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -36,8 +37,8 @@ export function MobileOnboardingModal({ settings, t, onUpdateSettings }: MobileO
   }
 
   return (
-    <dialog
-      open
+    <MobileModalDialog
+      onDismiss={() => { if (step === 1) setStep(0); else void finish() }}
       className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/45 p-3 sm:items-center"
       aria-label={t('mobile.a4.onboarding.title')}
       data-testid="mobile-onboarding-modal"
@@ -270,6 +271,6 @@ export function MobileOnboardingModal({ settings, t, onUpdateSettings }: MobileO
           )}
         </div>
       </div>
-    </dialog>
+    </MobileModalDialog>
   )
 }

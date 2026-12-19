@@ -1,3 +1,4 @@
+import { MobileModalDialog } from './MobileModalDialog'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, ListMusic, Moon, Play, RefreshCw, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -132,8 +133,8 @@ export function MobileAudioQueueSheet({
   }
 
   return (
-    <dialog
-      open
+    <MobileModalDialog
+      onDismiss={() => { if (!busy) onClose() }}
       className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/35 p-0 sm:p-3"
       aria-label={t('mobile.a4.audioQueue.title')}
       data-testid="mobile-audio-queue-sheet"
@@ -309,6 +310,6 @@ export function MobileAudioQueueSheet({
         onConfirm={() => void handleClear()}
         onCancel={() => setConfirmClear(false)}
       />
-    </dialog>
+    </MobileModalDialog>
   )
 }

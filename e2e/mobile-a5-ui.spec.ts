@@ -46,6 +46,36 @@ test('N08 a real article without any enclosure does not offer a podcast', async 
   expect(unexpected).toEqual([])
 })
 
+test('N01 confirmation owns focus and back cancels the sheet, not its route', async ({ page }) => {
+  const unexpected = await start(page)
+  await page.getByTestId('mobile-tab-channels').click()
+  await page.getByTestId('mobile-open-smart-channels').click()
+  await page.getByTestId('smart-channel-new').click()
+  await page.getByTestId('smart-channel-name').fill('Do not delete')
+  await page.getByTestId('smart-channel-include').fill('local')
+  await page.getByTestId('smart-channel-save').click()
+  const opener = page.getByTestId('smart-channel-card-delete')
+  await opener.click()
+  const modal = page.getByTestId('mobile-confirm-sheet')
+  await expect(modal).toBeVisible()
+  expect(await modal.evaluate(el => el.matches(':modal'))).toBe(true)
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key)
+    expect(await modal.evaluate(el => el.contains(document.activeElement))).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(modal).toHaveCount(0)
+  await expect(opener).toBeFocused()
+  await opener.click()
+  // The app uses the same back handler for the header and Android's native subscription.
+  // Dispatch through that live handler; Android hardware delivery itself is not a Chromium assertion.
+  await page.locator('header button').first().dispatchEvent('click')
+  await expect(modal).toHaveCount(0)
+  await expect(page.getByTestId('mobile-smart-channels-view')).toBeVisible()
+  await expect(opener).toBeFocused()
+  expect(unexpected).toEqual([])
+})
+
 test('N03 two front-page actions have at least a 44 by 44 pixel touch area', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const unexpected = await start(page)

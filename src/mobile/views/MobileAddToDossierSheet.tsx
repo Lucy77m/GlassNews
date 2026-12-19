@@ -1,3 +1,4 @@
+import { MobileModalDialog } from './MobileModalDialog'
 import { useCallback, useEffect, useState } from 'react'
 import { FolderPlus, Plus, X } from 'lucide-react'
 import type { DossierSummary } from '@/contracts/dossier'
@@ -101,8 +102,8 @@ export function MobileAddToDossierSheet({
   }
 
   return (
-    <dialog
-      open
+    <MobileModalDialog
+      onDismiss={() => { if (!busy) onClose() }}
       className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/30 p-3 sm:items-center"
       aria-label={t('mobile.a3.dossier.addSheetTitle')}
       data-testid="mobile-add-dossier-sheet"
@@ -183,6 +184,6 @@ export function MobileAddToDossierSheet({
           </div>
         </div>
       </div>
-    </dialog>
+    </MobileModalDialog>
   )
 }

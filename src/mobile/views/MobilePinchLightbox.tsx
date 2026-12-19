@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react'
+import { MobileModalDialog } from './MobileModalDialog'
+import { useCallback, useRef, useState, type TouchEvent } from 'react'
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react'
 import type { PaperThemeId } from '@/styles/palette'
 import type { MobileTranslateFn } from './time-format'
@@ -97,15 +98,6 @@ export function MobilePinchLightbox({ src, alt, paperTheme, t, onClose }: Mobile
     }
   }, [applyTransform])
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-
   const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     if (event.touches.length === 2) {
       gestureRef.current = {
@@ -203,8 +195,8 @@ export function MobilePinchLightbox({ src, alt, paperTheme, t, onClose }: Mobile
   const zoomPercent = `${Math.round(scale * 100)}%`
 
   return (
-    <dialog
-      open
+    <MobileModalDialog
+      onDismiss={onClose}
       className="gn-mobile-lightbox m-0 h-screen w-screen max-h-none max-w-none border-0"
       aria-label={alt || t('mobile.a2.reader.closeLightbox')}
       data-testid="reader-image-lightbox"
@@ -277,6 +269,6 @@ export function MobilePinchLightbox({ src, alt, paperTheme, t, onClose }: Mobile
         </button>
         <span className="ml-1 text-xs text-white/80">{t('mobile.a4.lightbox.hint')}</span>
       </div>
-    </dialog>
+    </MobileModalDialog>
   )
 }

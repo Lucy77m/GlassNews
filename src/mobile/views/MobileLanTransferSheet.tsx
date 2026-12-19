@@ -1,3 +1,4 @@
+import { MobileModalDialog } from './MobileModalDialog'
 import { useCallback, useEffect, useState } from 'react'
 import {
   Check,
@@ -210,8 +211,8 @@ export function MobileLanTransferSheet({
   }
 
   return (
-    <dialog
-      open
+    <MobileModalDialog
+      onDismiss={() => { if (busy === 'none') handleClose() }}
       className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/35 p-0 sm:p-3"
       aria-label={t('mobile.a4.lan.title')}
       data-testid="mobile-lan-transfer-sheet"
@@ -405,6 +406,6 @@ export function MobileLanTransferSheet({
           </section>
         </div>
       </div>
-    </dialog>
+    </MobileModalDialog>
   )
 }

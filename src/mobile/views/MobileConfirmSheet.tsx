@@ -1,3 +1,4 @@
+import { MobileModalDialog } from './MobileModalDialog'
 import { cn } from '@/lib/utils'
 import type { MobileTranslateFn } from './time-format'
 
@@ -32,8 +33,8 @@ export function MobileConfirmSheet({
 }: MobileConfirmSheetProps) {
   if (!open) return null
   return (
-    <dialog
-      open
+    <MobileModalDialog
+      onDismiss={() => { if (!busy) onCancel() }}
       className="gn-mobile-dialog fixed inset-0 z-50 flex h-full w-full items-end justify-center bg-black/30 p-3 sm:items-center"
       aria-label={title}
       data-testid="mobile-confirm-sheet"
@@ -67,6 +68,6 @@ export function MobileConfirmSheet({
           </button>
         </div>
       </div>
-    </dialog>
+    </MobileModalDialog>
   )
 }
