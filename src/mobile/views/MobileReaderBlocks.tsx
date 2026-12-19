@@ -93,7 +93,7 @@ interface MobileReaderBlocksProps {
   highlights?: MobileHighlightRow[]
   activeTtsBlockIndex?: number | null
   wifiOnlyImages?: boolean
-  isCellular?: boolean
+  isWifi?: boolean
   readerFontFamily?: 'serif' | 'sans'
   readerLineHeight?: number
   paperTheme?: PaperThemeId
@@ -352,7 +352,7 @@ export function MobileReaderBlocks({
   highlights = [],
   activeTtsBlockIndex = null,
   wifiOnlyImages = false,
-  isCellular = false,
+  isWifi = false,
   readerFontFamily = 'serif',
   readerLineHeight = 1.7,
   paperTheme = 'studio-white',
@@ -387,7 +387,7 @@ export function MobileReaderBlocks({
     setNoteInput(existing?.note ?? '')
   }
 
-  const deferImages = wifiOnlyImages && isCellular
+  const deferImages = wifiOnlyImages && !isWifi
   const readerStyle: CSSProperties = {
     fontFamily:
       readerFontFamily === 'sans'

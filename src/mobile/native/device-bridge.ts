@@ -125,6 +125,18 @@ export interface MobileNetworkInfo {
   isCellular: boolean
 }
 
+/** Browser connectivity alone does not tell us which network carried it. */
+export function getUnverifiedMobileNetworkStatus(
+  connected = typeof navigator === 'undefined' || navigator.onLine !== false,
+): MobileNetworkInfo {
+  return {
+    connected,
+    connectionType: connected ? 'unknown' : 'none',
+    isWifi: false,
+    isCellular: false,
+  }
+}
+
 function mapConnectionStatus(status: ConnectionStatus): MobileNetworkInfo {
   const type = status.connectionType === 'wifi' || status.connectionType === 'cellular' || status.connectionType === 'none'
     ? status.connectionType
@@ -146,13 +158,7 @@ export async function getMobileNetworkStatus(): Promise<MobileNetworkInfo> {
       // Fall through to browser detection
     }
   }
-  const online = typeof navigator !== 'undefined' ? navigator.onLine !== false : true
-  return {
-    connected: online,
-    connectionType: online ? 'wifi' : 'none',
-    isWifi: online,
-    isCellular: false,
-  }
+  return getUnverifiedMobileNetworkStatus()
 }
 
 export function subscribeMobileNetwork(onChange: (info: MobileNetworkInfo) => void): () => void {
@@ -160,13 +166,18 @@ export function subscribeMobileNetwork(onChange: (info: MobileNetworkInfo) => vo
     let disposed = false
     let removeFn: (() => Promise<void>) | null = null
     void Network.addListener('networkStatusChange', (status) => {
-      onChange(mapConnectionStatus(status))
+      if (!disposed) onChange(mapConnectionStatus(status))
     }).then((handle) => {
       if (disposed) {
         void handle.remove()
       } else {
         removeFn = () => handle.remove()
       }
+    }).catch(() => {
+      if (disposed) return
+      onChange(getUnverifiedMobileNetworkStatus())
+      const unsubscribe = subscribeUnverifiedMobileNetwork(onChange)
+      removeFn = async () => unsubscribe()
     })
     return () => {
       disposed = true
@@ -174,11 +185,13 @@ export function subscribeMobileNetwork(onChange: (info: MobileNetworkInfo) => vo
     }
   }
 
+  return subscribeUnverifiedMobileNetwork(onChange)
+}
+
+function subscribeUnverifiedMobileNetwork(onChange: (info: MobileNetworkInfo) => void): () => void {
   if (typeof window === 'undefined') return () => {}
-  const handleOnline = () =>
-    onChange({ connected: true, connectionType: 'wifi', isWifi: true, isCellular: false })
-  const handleOffline = () =>
-    onChange({ connected: false, connectionType: 'none', isWifi: false, isCellular: false })
+  const handleOnline = () => onChange(getUnverifiedMobileNetworkStatus(true))
+  const handleOffline = () => onChange(getUnverifiedMobileNetworkStatus(false))
   window.addEventListener('online', handleOnline)
   window.addEventListener('offline', handleOffline)
   return () => {

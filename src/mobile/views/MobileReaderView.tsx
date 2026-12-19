@@ -265,7 +265,7 @@ export function MobileReaderView(props: MobileReaderViewProps) {
           highlights={c.articleHighlights}
           activeTtsBlockIndex={c.activeTtsBlockIndex}
           wifiOnlyImages={settings.wifiOnlyImages}
-          isCellular={networkInfo.isCellular}
+          isWifi={networkInfo.isWifi}
           readerFontFamily={settings.readerFontFamily}
           readerLineHeight={settings.readerLineHeight}
           paperTheme={resolveEffectiveMobilePaperTheme(settings)}

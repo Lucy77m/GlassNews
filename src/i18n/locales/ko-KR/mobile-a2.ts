@@ -112,7 +112,7 @@ export const mobileA2: Record<keyof typeof zhMobileA2, string> = {
 
   'mobile.a2.prefs.section': '읽기, 데이터 절약 및 오디오',
   'mobile.a2.prefs.wifiOnlyImages': '모바일 데이터 절약 (Wi-Fi에서만 이미지 로드)',
-  'mobile.a2.prefs.wifiOnlyImagesDesc': '셀룰러 네트워크에서는 탭할 때만 이미지를 불러옵니다',
+  'mobile.a2.prefs.wifiOnlyImagesDesc': 'Wi-Fi 연결이 확인되지 않으면 탭할 때만 기사 이미지를 불러옵니다',
   'mobile.a2.prefs.wifiAutoRefresh': '실행 시 Wi-Fi 우선 자동 새로고침',
   'mobile.a2.prefs.wifiAutoRefreshDesc': 'Wi-Fi 연결 시 15분 디바운스로 자동 새로고침합니다',
   'mobile.a2.prefs.haptics': '햅틱 진동 피드백 (Haptics)',

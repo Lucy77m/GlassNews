@@ -112,7 +112,7 @@ export const mobileA2: Record<keyof typeof zhMobileA2, string> = {
 
   'mobile.a2.prefs.section': 'Reading, Data Saver & Audio',
   'mobile.a2.prefs.wifiOnlyImages': 'Cellular data saver (Wi-Fi only images)',
-  'mobile.a2.prefs.wifiOnlyImagesDesc': 'Collapse article images on cellular until tapped',
+  'mobile.a2.prefs.wifiOnlyImagesDesc': 'Collapse article images until tapped when Wi-Fi is not confirmed',
   'mobile.a2.prefs.wifiAutoRefresh': 'Wi-Fi auto-refresh on launch',
   'mobile.a2.prefs.wifiAutoRefreshDesc': 'Auto-refresh on Wi-Fi with 15-minute debounce',
   'mobile.a2.prefs.haptics': 'Haptic touch feedback',

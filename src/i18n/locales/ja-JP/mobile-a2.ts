@@ -112,7 +112,7 @@ export const mobileA2: Record<keyof typeof zhMobileA2, string> = {
 
   'mobile.a2.prefs.section': '読書・通信節約・音声設定',
   'mobile.a2.prefs.wifiOnlyImages': 'モバイル通信節約（Wi-Fi時のみ画像読込）',
-  'mobile.a2.prefs.wifiOnlyImagesDesc': 'モバイル回線では記事画像をタップ時に読み込みます',
+  'mobile.a2.prefs.wifiOnlyImagesDesc': 'Wi-Fi 接続を確認できないときは、タップで記事画像を読み込みます',
   'mobile.a2.prefs.wifiAutoRefresh': '起動時のWi-Fi優先自動更新',
   'mobile.a2.prefs.wifiAutoRefreshDesc': 'Wi-Fi接続時のみ15分デバウンスで自動更新します',
   'mobile.a2.prefs.haptics': '触覚フィードバック（Haptics）',

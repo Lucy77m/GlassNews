@@ -32,6 +32,7 @@ import {
 } from '@/mobile/engine'
 import {
   getMobileNetworkStatus,
+  getUnverifiedMobileNetworkStatus,
   hideMobileSplashScreen,
   subscribeMobileAppStateChange,
   subscribeMobileNetwork,
@@ -85,12 +86,7 @@ export function useMobileWorkspace() {
   const [syncProgress, setSyncProgress] = useState<MobileSyncProgress | null>(null)
   const [offlinePackProgress, setOfflinePackProgress] = useState<OfflinePackProgress | null>(null)
   const [toast, setToast] = useState<string | null>(null)
-  const [networkInfo, setNetworkInfo] = useState<MobileNetworkInfo>(() => ({
-    connected: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
-    connectionType: typeof navigator === 'undefined' || navigator.onLine !== false ? 'wifi' : 'none',
-    isWifi: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
-    isCellular: false,
-  }))
+  const [networkInfo, setNetworkInfo] = useState<MobileNetworkInfo>(getUnverifiedMobileNetworkStatus)
 
   const [loadedLocale, setLoadedLocale] = useState<MobileSettings['locale']>('zh-CN')
   useEffect(() => {
@@ -171,10 +167,12 @@ export function useMobileWorkspace() {
 
   useEffect(() => {
     let active = true
+    let receivedEvent = false
     void getMobileNetworkStatus().then((info) => {
-      if (active) setNetworkInfo(info)
+      if (active && !receivedEvent) setNetworkInfo(info)
     })
     const unsubNet = subscribeMobileNetwork((info) => {
+      receivedEvent = true
       if (active) setNetworkInfo(info)
     })
     return () => {
@@ -265,10 +263,6 @@ export function useMobileWorkspace() {
     return subscribeMobileSystemDark(settings)
   }, [settings])
 
-  const networkRef = useRef(networkInfo)
-  useEffect(() => {
-    networkRef.current = networkInfo
-  }, [networkInfo])
   const autoWebdavBusyRef = useRef(false)
 
   const runAutoWebdavSync = useCallback(async () => {
@@ -276,7 +270,7 @@ export function useMobileWorkspace() {
     if (!repo || autoWebdavBusyRef.current) return
     autoWebdavBusyRef.current = true
     try {
-      const decision = await shouldRunAutoWebdavSync(repo, { networkInfo: networkRef.current })
+      const decision = await shouldRunAutoWebdavSync(repo)
       if (!decision.shouldSync) return
       const vault = createMobileVault()
       const res = await runMobileWebdavSync(repo, { vault })

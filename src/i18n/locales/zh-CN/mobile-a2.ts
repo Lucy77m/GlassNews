@@ -120,7 +120,7 @@ export const mobileA2 = {
   // 设置：阅读、省流与听读偏好
   'mobile.a2.prefs.section': '阅读、省流与听读体验',
   'mobile.a2.prefs.wifiOnlyImages': '蜂窝省流（仅 Wi-Fi 自动加载图片）',
-  'mobile.a2.prefs.wifiOnlyImagesDesc': '移动网络下文章图片默认折叠，点击按需加载',
+  'mobile.a2.prefs.wifiOnlyImagesDesc': '未确认连接 Wi-Fi 时折叠文章图片，点击按需加载',
   'mobile.a2.prefs.wifiAutoRefresh': '冷启动 Wi-Fi 优先自动刷新',
   'mobile.a2.prefs.wifiAutoRefreshDesc': '仅 Wi-Fi 环境下自动刷新，15 分钟内防抖不重复拉取',
   'mobile.a2.prefs.haptics': '轻触震动反馈（Haptics）',
