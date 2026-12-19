@@ -93,7 +93,7 @@ export function MobileDiagnosticsSheet({
                     {st.last_synced_at ? ` · ${formatShortClock(st.last_synced_at)}` : ''}
                   </p>
                   {st.last_error ? (
-                    <p className="mt-1 line-clamp-2 text-xs text-red-600">{st.last_error}</p>
+                    <p className="mt-1 line-clamp-2 text-xs text-[var(--vermilion)]">{st.last_error}</p>
                   ) : null}
                 </div>
                 <button

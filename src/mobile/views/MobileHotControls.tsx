@@ -43,7 +43,7 @@ export function MobileHotControls({
         <button
           type="button"
           onClick={onOpenRumorDesk}
-          className="gn-mobile-capsule gap-1.5"
+          className="gn-mobile-touch gn-mobile-capsule gap-1.5"
           data-testid="mobile-open-rumor-desk"
         >
           <MessageSquareWarning className="h-3.5 w-3.5" />
@@ -52,7 +52,7 @@ export function MobileHotControls({
         <button
           type="button"
           onClick={onToggleHideRumors}
-          className="gn-mobile-capsule gap-1.5"
+          className="gn-mobile-touch gn-mobile-capsule gap-1.5"
           data-testid="mobile-toggle-hide-rumors"
         >
           {hideUnverifiedRumorsInFeed ? t('mobile.a3.rumor.show') : t('mobile.a3.rumor.hide')}

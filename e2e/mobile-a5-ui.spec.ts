@@ -1,0 +1,74 @@
+import { resolve } from 'node:path'
+import { test, expect, type Page } from '@playwright/test'
+
+const fixture = '/@fs/' + resolve('e2e/mobile-a5-seed.ts').replaceAll('\\', '/')
+const origin = 'http://127.0.0.1:' + process.env.GN_MOBILE_E2E_PORT
+const article = 'https://read.a5.example.test/dispatch'
+const doc = '<html><head><title>A5 synthetic long-form report</title></head><body><article><h1>A5 synthetic long-form report</h1>'
+  + Array.from({ length: 100 }, (_, i) => '<p>Paragraph ' + i + '. A detailed local-first news report follows the work on this specific day, explaining what readers observed and why the findings have practical significance.</p>').join('')
+  + '</article></body></html>'
+
+async function start(page: Page) {
+  const unexpected: string[] = []
+  await page.route('**/*', async route => {
+    const u = new URL(route.request().url())
+    if (u.origin !== origin) { unexpected.push(u.origin); return route.abort() }
+    if (u.pathname === '/__gn_test_fetch') return route.fulfill({
+      status: 200, contentType: u.searchParams.get('url') === article ? 'text/html' : 'application/rss+xml',
+      body: u.searchParams.get('url') === article ? doc : '<rss version="2.0"><channel><title>Empty offline fixture</title></channel></rss>',
+    })
+    return route.continue()
+  })
+  await page.addInitScript((url: string) => { window.__GN_MOBILE_TEST_FETCH_BASE__ = url }, origin)
+  await page.goto('/')
+  await page.getByTestId('onboarding-skip').click()
+  await expect(page.getByTestId('mobile-onboarding-modal')).toHaveCount(0)
+  await page.evaluate(async (url) => { const mod = await import(url); await mod.seedA5Ui() }, fixture)
+  await page.reload()
+  await expect(page.getByTestId('mobile-tab-hot')).toBeVisible()
+  return unexpected
+}
+
+test('N03 two front-page actions have at least a 44 by 44 pixel touch area', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const unexpected = await start(page)
+  for (const id of ['mobile-open-rumor-desk', 'mobile-toggle-hide-rumors']) {
+    const target = page.getByTestId(id)
+    await expect(target).toBeVisible()
+    const box = await target.boundingBox()
+    console.info('[N03]', id, box!.width, box!.height)
+    expect(box!.width, id).toBeGreaterThanOrEqual(44)
+    expect(box!.height, id).toBeGreaterThanOrEqual(44)
+  }
+  expect(unexpected).toEqual([])
+})
+
+test('N04 actual error text matches WCAG 4.5:1 against its card on each of the five papers', async ({ page }) => {
+  const unexpected = await start(page)
+  for (const theme of ['studio-white', 'ivory-carbon', 'newsprint-burgundy', 'stone-pine', 'charcoal-ink']) {
+    await page.getByTestId('mobile-tab-settings').click()
+    await page.getByTestId('paper-theme-' + theme).click()
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.paper)).toBe(theme)
+    await page.getByRole('button', { name: 'View Source Diagnostics', exact: false }).click()
+    const error = page.getByText('A5 synthetic source failed', { exact: true })
+    await expect(error).toBeVisible()
+    const ratio = await error.evaluate(el => {
+      // Canvas normalizes both RGB and modern CSS color spaces (including OKLCH) to sRGB.
+      const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+      function luminance(color: string) {
+        probe.fillStyle = color; probe.fillRect(0, 0, 1, 1)
+        const [r, g, b, alpha] = probe.getImageData(0, 0, 1, 1).data
+        if (alpha !== 255) throw new Error('Expected opaque diagnostic colors')
+        const lin = (v: number) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }
+        return 0.2126 * lin(r!) + 0.7152 * lin(g!) + 0.0722 * lin(b!)
+      }
+      const a = luminance(getComputedStyle(el).color)
+      const b = luminance(getComputedStyle(el.closest('.gn-mobile-card')!).backgroundColor)
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    })
+    console.info('[N04]', theme, ratio)
+    expect(ratio, theme).toBeGreaterThanOrEqual(4.5)
+    await page.locator('header button').first().click()
+  }
+  expect(unexpected).toEqual([])
+})
