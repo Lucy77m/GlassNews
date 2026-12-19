@@ -345,3 +345,45 @@ export function hasGenderCompetitionMismatch(
   // 仅一侧明确指向女子赛事时，另一侧要么明确是男子赛事、要么完全未提女子赛事，均视为不同赛事语境。
   return true
 }
+
+/**
+ * 时间跨度衰减（通用 IR 原则）：两篇报道在聚类窗口内相距越远，可信度越低。
+ * 仅用于运行时增量匹配，不改变冻结验证集的相似度标定。
+ */
+export function timeSpanDecayFactor(distanceMs: number, windowMs: number, maxPenalty = 0.15): number {
+  if (!Number.isFinite(distanceMs) || distanceMs <= 0) return 1
+  if (!Number.isFinite(windowMs) || windowMs <= 0) return 1
+  const ratio = Math.min(1, Math.max(0, distanceMs / windowMs))
+  return 1 - Math.max(0, Math.min(1, maxPenalty)) * ratio
+}
+
+export interface GeneralizationPenaltyInput {
+  entities: number
+  notable: number
+  strongFacets: number
+  models: number
+  dates: number
+  actions: number
+  salientShared: number
+  lexical: number
+}
+
+/**
+ * Stratum 2 低重叠泛化实体惩罚：仅命中泛实体、且无型号/日期/动作/强 facet、
+ * 显著专名重叠不足且字面重合低时，按比例降权，抑制“只因提到同一泛实体就误并”。
+ */
+export function generalizationPenaltyFactor(input: GeneralizationPenaltyInput): number {
+  if (
+    input.entities >= 1 &&
+    input.notable === 0 &&
+    input.strongFacets === 0 &&
+    input.models === 0 &&
+    input.dates === 0 &&
+    input.actions === 0 &&
+    input.salientShared < 2 &&
+    input.lexical < 0.4
+  ) {
+    return 0.6
+  }
+  return 1
+}

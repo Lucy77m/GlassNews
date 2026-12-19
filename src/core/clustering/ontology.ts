@@ -1,3 +1,5 @@
+import type { BilingualConcept } from './types'
+
 export const EN_STOP_WORDS = new Set([
   'the',
   'and',
@@ -67,12 +69,6 @@ export const ZH_STOP_BIGRAMS = new Set([
   '热议',
   ...'记者 网友 视频 曝光 官方 宣布 预计 同比 市场 公司 行业 平台 用户 时间 原因 问题 发现 显示 公布 更新 版本 功能 系统 服务 媒体 近日 日前 昨日 昨天 今晨 日报 新闻 观察 报告 信息 内容 产品 主要 国际 国内 全球 未来 继续 进一步 其中 首次 新增 新进 稳步 推进 影响 详细 详情 直播 现场 采访 事件 热点 热搜 观点 评论 管理 方面 成为 正式 之后 此前 今年 本周 下周 近期 过去 日常 公开 计划 落地 数据 开始 同时 之后 结束'.split(' '),
 ])
-
-type BilingualConcept = {
-  id: string
-  enAliases: string[]
-  zhAliases: string[]
-}
 
 export const BILINGUAL_ENTITY_GROUPS: BilingualConcept[] = [
   { id: 'kanye', enAliases: ["kanye","ye"], zhAliases: ["侃爷","坎耶","kanye"] },
@@ -503,10 +499,18 @@ function escapeRegex(value: string): string {
 function compileConceptMatchers(groups: BilingualConcept[]): Array<{ id: string; pattern: RegExp }> {
   return groups.map((group) => {
     const parts: string[] = []
+    const seen = new Set<string>()
     for (const alias of group.enAliases) {
+      const key = alias.toLowerCase()
+      if (!alias || seen.has(key)) continue
+      seen.add(key)
       parts.push(`\\b${escapeRegex(alias)}\\b`)
     }
-    for (const alias of group.zhAliases) {
+    for (const alias of [...group.zhAliases, ...(group.jaAliases ?? []), ...(group.koAliases ?? [])]) {
+      const key = alias.toLowerCase()
+      if (!alias || seen.has(key)) continue
+      seen.add(key)
+      // CJK / Kana / Hangul 无空格分词，使用原样子串匹配。
       parts.push(escapeRegex(alias))
     }
     return {
@@ -516,7 +520,49 @@ function compileConceptMatchers(groups: BilingualConcept[]): Array<{ id: string;
   })
 }
 
-export const ENTITY_MATCHERS = compileConceptMatchers(BILINGUAL_ENTITY_GROUPS)
+/** CN↔EN↔JA↔KO 跨语实体/ facet 别名扩充（在既有双语表上追加日/韩规范别名）。 */
+const JA_KO_ENTITY_ALIASES: Record<string, { ja?: string[]; ko?: string[] }> = {
+  openai: { ja: ['オープンai', 'オープンAI'], ko: ['오픈ai', '오픈AI'] },
+  gpt: { ja: ['チャットgpt', 'チャットGPT'], ko: ['챗gpt', '챗GPT'] },
+  anthropic: { ja: ['アンソロピック'], ko: ['앤스로픽', '앤트로픽'] },
+  claude: { ja: ['クロード'], ko: ['클로드'] },
+  deepseek: { ja: ['ディープシーク'], ko: ['딥시크'] },
+  kimi: { ja: ['キミ', 'ムーンショット'], ko: ['키미', '문샷'] },
+  nvidia: { ja: ['エヌビディア'], ko: ['엔비디아'] },
+  apple: { ja: ['アップル', '苹果'], ko: ['애플'] },
+  google: { ja: ['グーグル'], ko: ['구글'] },
+  microsoft: { ja: ['マイクロソフト'], ko: ['마이크로소프트'] },
+  meta: { ja: ['メタ'], ko: ['메타'] },
+  tesla: { ja: ['テスラ'], ko: ['테슬라'] },
+  spacex: { ja: ['スペースx', 'スペースX'], ko: ['스페이스x', '스페이스X'] },
+  amazon: { ja: ['アマゾン'], ko: ['아마존'] },
+  netflix: { ja: ['ネットフリックス'], ko: ['넷플릭스'] },
+  disney: { ja: ['ディズニー'], ko: ['디즈니'] },
+  fed: { ja: ['連邦準備制度', 'frb'], ko: ['연방준비제도', '연준'] },
+  bit_coin: { ja: ['ビットコイン'], ko: ['비트코인'] },
+  bitcoin: { ja: ['ビットコイン'], ko: ['비트코인'] },
+  ethereum: { ja: ['イーサリアム'], ko: ['이더리움'] },
+  nba: { ja: ['nba'], ko: ['nba'] },
+  fifa: { ja: ['fifa', '国際サッカー連盟'], ko: ['fifa', '국제축구연맹'] },
+  olympics: { ja: ['オリンピック'], ko: ['올림픽'] },
+  'manchester united': { ja: ['マンチェスター・ユナイテッド', 'マンu'], ko: ['맨체스터 유나이티드', '맨유'] },
+  'real madrid': { ja: ['レアル・マドリード'], ko: ['레알 마드리드'] },
+  'taylor swift': { ja: ['テイラー・スウィフト'], ko: ['테일러 스위프트'] },
+}
+
+function withJaKoAliases(groups: BilingualConcept[]): BilingualConcept[] {
+  return groups.map((group) => {
+    const extra = JA_KO_ENTITY_ALIASES[group.id]
+    if (!extra) return group
+    return {
+      ...group,
+      ...(extra.ja ? { jaAliases: [...(group.jaAliases ?? []), ...extra.ja] } : {}),
+      ...(extra.ko ? { koAliases: [...(group.koAliases ?? []), ...extra.ko] } : {}),
+    }
+  })
+}
+
+export const ENTITY_MATCHERS = compileConceptMatchers(withJaKoAliases(BILINGUAL_ENTITY_GROUPS))
 export const FACET_MATCHERS = compileConceptMatchers(BILINGUAL_FACET_GROUPS)
 
 const WIRE_PREFIX = /^(?:财联社\s*\d{1,2}月\d{1,2}日电|格隆汇\s*\d{1,2}月\d{1,2}日|金十数据\s*\d{1,2}月\d{1,2}日讯|【(?:快讯|电报|突发|独家|重磅|热搜)】)\s*[，,：:｜|]?\s*|^(?:快讯|电报|美媒|外媒|日媒|韩媒|英媒|港媒|台媒|breaking|live|update|exclusive|watch)\s*[：:｜|–—-]\s*/iu

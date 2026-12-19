@@ -2,14 +2,15 @@
 
 ## Stage R26 当前进度（架构瘦身 · 信源体检 · 聚类精度调优）
 
-- **阶段状态**：已按审批方案开账；**Wave W0 已完成，W1–W6 未开始**。基线提交 `4cb4549`（本地 `main`，Mobile A5 W7 并入后的基线）。版本保持 `0.1.1` 开发态，SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts 不变；严格零 `git push` / `git tag` / GitHub Release；本阶段不生成 `release/r26/` 桌面安装包。`docs/assets/social-preview.miora` 保持未跟踪原样。
+- **阶段状态**：已按审批方案开账；**Wave W0、W1 已完成，W2–W6 未开始**。基线提交 `4cb4549`（本地 `main`，Mobile A5 W7 并入后的基线），W0 提交 `2f610e1`。版本保持 `0.1.1` 开发态，SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts 不变；严格零 `git push` / `git tag` / GitHub Release；本阶段不生成 `release/r26/` 桌面安装包。`docs/assets/social-preview.miora` 保持未跟踪原样。
 - **现行入口**：[简报](../docs/design/r26/brief.md) · [交接](../docs/design/r26/spec-handoff.md) · [实施计划](../docs/design/r26/implementation-plan.md) · [验收账本](../docs/design/r26/acceptance.md) · [核心合拢与瘦身 ADR](../docs/adr/r26-core-unification-and-slimming.md) · [信源体检与聚类调优 ADR](../docs/adr/r26-source-health-and-clustering-tuning.md)
 - **W0 交付与实测**（2026-12-19）：账本立项（CURRENT / AGENTS / SPEC 与 R26 六份文档）；修复 3 项门禁毛刺（`generate-skill-docs.mjs --check` 的 CRLF 归一、`r22-sources-and-directory.test.ts` 受保护素材 `existsSync` 守卫、`inferWebWatchSelectors` 去除重复全文档 DOM 查询且结果哈希一致、元素查询 604 → 364）；基线快照 `artifacts/r26/w0-baseline.json` 与 `release/r16..r25` 顶层哈希清单；`pnpm typecheck`、`pnpm verify:skill-sync`、`pnpm verify:r22`、`node scripts/check-redline-coverage.mjs`、`node scripts/check-markdown-links.mjs` 全部 PASS；`pnpm test` 默认并发 3 次均为既有 R9/R20 计时断言在并发压力下偶发超标（原断言未改，与 R25 记录同类），受控 `pnpm test --maxWorkers=2` 退出 0（221 文件 / 1437 用例通过 / 22 跳过）。详见[验收账本](../docs/design/r26/acceptance.md)。
+- **W1 交付与实测**（2026-12-19）：聚类内核合拢至纯 TS `src/core/clustering/`（`types / ontology / features / scoring / xlingual-engine / candidate-index / category-and-heat / index`，0 Node/Electron 导入）；`xlingual-engine.ts` 通过 `configureXlingualLexicon(...)` 注入词典，未注入时返回 `null`；`electron/backend/clustering.ts`、`clustering-xlingual.ts`、`clustering-features.ts`、`clustering-ontology.ts` 收敛为 1–19 行装配/兼容层；删除 `src/core/clustering-r22/`（1,810 行）并将 `src/core/sources-bridge.ts` 指向 `./clustering`；`scripts/build-entity-lexicon.mjs` 改读新本体路径。修复 `source-quality.ts` `last_error_kind` → `error_kind` 与 `SourceHealthCheckupPanel.tsx` 未定义 `global`（改为 `sources.networkMode === 'global'`），新增 `tests/r26-clustering-core.test.ts`、`tests/r26-w1-regressions.test.ts` 回归；`tests/mobile-a5/w1-merge-contract.test.ts` 首例身份断言随 D1 合拢改为等价行为契约（桌面注入后 `xlingual=true`；未注入核心模块图返回 `null`/空集）。`pnpm typecheck`、`pnpm verify:mobile:a1`–`a5`（23/26/35/36/237 全绿）、`pnpm mobile:sync`（首屏入口 502,319 B 基线不变 ≤ 510 KB、0 Node/Electron 导入、跨语词典未入包）、`pnpm verify:r16`（39）与 `verify:r18:quality` / `verify:r24:quality`（报告指标与基线逐比特一致）全部 PASS；另跑 `verify:r17/r18/r23/r25`、`pnpm build`、`pnpm test --maxWorkers=2`（223 文件 / 1443 通过 / 22 跳过）全绿。详见[验收账本](../docs/design/r26/acceptance.md)。
 
 | 波次 | 交付 | 状态 |
 | --- | --- | --- |
 | W0 | 账本立项、基线快照与 3 项门禁毛刺 | 已完成（本地提交） |
-| W1 | 聚类内核合拢 `src/core/clustering/` + 实锤 Bug/孤岛清理 | 未开始 |
+| W1 | 聚类内核合拢 `src/core/clustering/` + 实锤 Bug/孤岛清理 | 已完成（本地提交） |
 | W2 | 桌面十大巨文件拆瘦 + Schema/IPC 域归并 + React Doctor ≤ 40 | 未开始 |
 | W3 | 多维信源/评论探针 + 解析器修复 + 1:1 源表维护重锁 | 未开始 |
 | W4 | 运行时信源健康闭环与设置页轻量增强 | 未开始 |

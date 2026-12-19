@@ -132,7 +132,7 @@ export function useSourceHealth({
         ...previous.sources,
         enabledAdapters: { ...previous.sources.enabledAdapters, ...disabled },
         cnRssPresets: mute(previous.sources.cnRssPresets),
-        globalRssPresets: global ? mute(previous.sources.globalRssPresets) : previous.sources.globalRssPresets,
+        globalRssPresets: sources.networkMode === 'global' ? mute(previous.sources.globalRssPresets) : previous.sources.globalRssPresets,
         disabledCustomRssUrls: previous.sources.customRssUrls.filter((url) =>
           new Set(previous.sources.disabledCustomRssUrls).has(url) || failedFeeds.has(sourceUrlKey(url))),
       },

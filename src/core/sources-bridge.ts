@@ -15,8 +15,8 @@ export type {
   SourceCategory,
 } from '../../electron/backend/sources/types'
 export * from '../../electron/backend/feed-parser'
-// Preserve the exact mobile A4 algorithm; the newer desktop lexicon requires Node.
-export * from './clustering-r22/clustering'
+// Unified pure-TS clustering core; the desktop lexicon is injected only in electron/backend.
+export * from './clustering'
 export * from '../../electron/backend/domain-guard'
 export * from '../../electron/backend/time-provenance'
 export { validatePodcastAudio } from '../../electron/backend/podcast-audio'

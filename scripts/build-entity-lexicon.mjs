@@ -5,7 +5,7 @@
  * 来源：
  *   1. Wikidata CC0 标签（SPARQL，按 sitelinks 知名度排序）：人物/公司/组织/国家/城市/
  *      软件/大学/体育团队/政府机构/产品；
- *   2. 项目既有双语实体（electron/backend/clustering-ontology.ts 的 BILINGUAL_ENTITY_GROUPS）。
+ *   2. 项目既有双语实体（src/core/clustering/ontology.ts 的 BILINGUAL_ENTITY_GROUPS）。
  * 输出：
  *   - electron/backend/data/bilingual-entities.json（{qid?, type, en:[…], zh:[…]}，
  *     稳定排序可复现，3000–5000 条，≤400 KB）
@@ -125,7 +125,7 @@ LIMIT ${lim}`
 
 /** 从 clustering-ontology.ts 提取项目既有双语实体（正则解析，避免 TS 运行时依赖）。 */
 function extractProjectEntities() {
-  const src = readFileSync('electron/backend/clustering-ontology.ts', 'utf8')
+  const src = readFileSync('src/core/clustering/ontology.ts', 'utf8')
   const groups = []
   const blockMatch = src.match(/export const BILINGUAL_ENTITY_GROUPS: BilingualConcept\[\] = \[([\s\S]*?)\n\]/)
   if (!blockMatch) throw new Error('BILINGUAL_ENTITY_GROUPS not found')

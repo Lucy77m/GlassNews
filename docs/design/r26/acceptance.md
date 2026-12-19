@@ -1,6 +1,6 @@
 # Stage R26 验收账本
 
-**W0 已完成：账本、基线快照与 3 项门禁毛刺已收口；W1–W6 尚未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线）。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
+**W0、W1 已完成：W0 账本/基线/毛刺与 W1 聚类内核合拢/Bug 修复已收口；W2–W6 尚未开始，不能据此宣布 R26 完成。** 起点为本地 `main` 的 `4cb4549`（Mobile A5 W7 并入后的基线）。上一阶段实测见 [R25 验收](../r25/acceptance.md)，移动并入见 [A5 验收](../mobile-a5/acceptance.md)。原始日志与基线快照位于本地忽略目录 `artifacts/r26/`（非 Git 发布文件）。
 
 ## W0 基线（`4cb4549`，2026-12-19，修复前）
 
@@ -36,13 +36,32 @@
 | 核心行数 | `node scripts/check-core-line-limits.mjs` | PASS（6 项均在限内；`electron/main.ts` 309/350）；日志 `artifacts/r26/w0-final-core-line-limits.log` |
 | 冻结与历史资产 | `git status --porcelain`、`git diff -- src/components/liquid-glass/`、`sha256sum` | 仅新增/修改 W0 账本与修复文件；`docs/assets/social-preview.miora` 仍为未跟踪且 SHA-256 不变；`release/r16..r25` 未触碰；`src/components/liquid-glass/` 0 diff |
 
-**W0 结论**：账本立项、基线快照与 3 项门禁毛刺已按计划完成并本地提交。默认并发下 R9/R20 计时断言的环境性波动按 R25 先例如实保留原始失败日志，受控 `--maxWorkers=2` 同一套原断言全绿；W1 尚未开始。
+**W0 结论**：账本立项、基线快照与 3 项门禁毛刺已按计划完成并本地提交。默认并发下 R9/R20 计时断言的环境性波动按 R25 先例如实保留原始失败日志，受控 `--maxWorkers=2` 同一套原断言全绿（W1 收口见下节）。
+
+## W1 收口实测（聚类内核合拢 + 实锤 Bug/孤岛清理，2026-12-19）
+
+| W1 项目 | 命令 / 证据 | 实际结果 |
+| --- | --- | --- |
+| 共享聚类内核 | `src/core/clustering/{types,ontology,features,scoring,candidate-index,xlingual-engine,category-and-heat,index}.ts` | 8 文件共 2,428 行纯 TS；0 Node/Electron 导入（`verify:mobile:a1` 的 `src/core` 递归扫描通过）；`xlingual-engine.ts` 通过 `configureXlingualLexicon(...)` 依赖注入，未注入时 `compareLanguages` 返回 `null`、`extractEntityKeys`/`extractVerbFamilies` 返回空集 |
+| 桌面装配与兼容层 | `electron/backend/clustering.ts`（8 行）、`clustering-xlingual.ts`（19 行）、`clustering-features.ts`（2 行）、`clustering-ontology.ts`（1 行） | 极薄装配/兼容导出层：桌面入口导入即加载压缩离线词典并注入核心；既有导入路径与导出签名保持；`scripts/build-entity-lexicon.mjs` 改从 `src/core/clustering/ontology.ts` 解析既有实体 |
+| 双实现分叉消除 | 删除 `src/core/clustering-r22/`（3 文件 1,810 行）；`src/core/sources-bridge.ts` → `./clustering` | `src/core/sources-bridge.ts` 指向统一内核；全仓无残留 `clustering-r22` 引用；旧路径 4 个桌面文件由 2,309 行收敛为 30 行 |
+| 实锤 Bug 修复 | `electron/backend/source-quality.ts`（`last_error_kind` → `error_kind`，2 处查询与 2 处取值）；`SourceHealthCheckupPanel.tsx`（`global` → `sources.networkMode === 'global'`） | 回归单测 `tests/r26-w1-regressions.test.ts` 4 用例通过：`source_adapters_state`/`feeds` 的 `consecutive_failures` 与 `error_kind` 正确进入报告；`disableFailures()` 在 global 模式仅静音失败全球预设、在 cn-direct 模式不静音全球预设且不再抛 `ReferenceError`；面板渲染无 `data-glass-host` |
+| 共享核心回归单测 | `tests/r26-clustering-core.test.ts` | 2 用例通过：未注入词典的新鲜核心模块图 `clustering.xlingual=false`、`XLINGUAL_LEXICON_SIZE=0`、跨语 `compareLanguages=null`；同语 URL 匹配 0.85、`CandidateIndex` 0.95/时间窗失效、分类与热度行为不变 |
+| A5 合并契约测试适配 | `tests/mobile-a5/w1-merge-contract.test.ts` | 因 R26 D1 双端合拢，原 `MobileCandidateIndex !== DesktopCandidateIndex` 身份断言不再成立；按新架构改写为等价行为契约（桌面装配层注入后 `desktopXlingual.xlingual===true` 且共享同一类；`vi.resetModules()` 后未注入核心模块图 `clustering.xlingual===false`、跨语 `compareLanguages===null`、`extractEntityKeys().size===0`），原 URL/时间窗匹配断言与其余 3 个用例保持不变；`verify:mobile:a5` 237/237 全绿 |
+| 死代码核查 | 全仓未引用模块扫描（`artifacts/r26/w1-scan-dead.mjs`，本地忽略）+ 契约核对 | 产品代码无其他未被引用的模块；`electron/backend/sources/global/reddit.ts` 未被运行时注册但被 `tests/r3-global-bilingual.test.ts` 直接契约断言（且默认列表断言其不在 `GLOBAL_ADAPTERS` 中），按红线保留不动；本轮真实清理为删除双实现分叉与折叠桌面重复本体/特征 |
+| 类型与阶段门禁 | `pnpm typecheck`、`pnpm verify:r16`、`pnpm verify:r17/r18/r23/r25` | 全部 PASS：`typecheck` 退出 0；`verify:r16` 39 通过；`verify:r17` 33 通过；`verify:r18` 19 通过；`verify:r23` 70 通过 / 1 跳过；`verify:r25` 71 通过；日志 `artifacts/r26/logs/w1-*.log` |
+| 聚类质量门禁（逐比特一致） | `pnpm verify:r18:quality`、`pnpm verify:r24:quality` | 全部 PASS；R18 报告除 `generatedAt` 外与基线 JSON 完全一致；R24 报告除时间戳/`sourceHashes` 外一致：dev P 0.8627 / R 0.5238，holdout P 0.9000 / R 0.3000，冻结 600 对整体 P 0.8883 / R 0.7952，en-zh R 1.0000；基线快照 `artifacts/r26/w1-baseline-{r18,r24}-report.json` |
+| 移动端零退化 | `pnpm verify:mobile:a1`–`a5`、`pnpm mobile:sync` | A1–A5 23/26/35/36/237 全绿；首屏入口 JS `index-*.js` 502,319 B（与重构前基线 502,319 B 完全相同，≤ 510 KB，≤ 819,200 B 硬线）；`core-*.js` 共享块 198.90 → 201.74 kB（+2.84 kB）；产物 0 处 `node:`/`electron`/`linkedom` 导入；跨语引擎被 tree-shaking 剔除（产物无 `pct:` 标记，移动端不打包 304 KB 词典） |
+| 桌面构建与全量单测 | `pnpm build`、`pnpm test --maxWorkers=2` | `build` 退出 0（含 CLI 产物）；全量受控并发 223 文件通过 / 4 跳过，1,443 用例通过 / 22 跳过，退出 0（较 W0 基线 +2 文件 / +6 用例即本轮新增回归测试）；日志 `artifacts/r26/logs/w1-build-desktop.log`、`w1-full-test-workers2.log` |
+| 冻结边界 | `git diff -- src/components/liquid-glass/`、受保护文件 | `liquid-glass` 0 diff；未触碰 `release/r16..r25/`、冻结语料、`docs/design/r25/xlingual-audit-lock.json`、`docs/assets/social-preview.miora`（仍未跟踪）；`plans/` 顶层仅 2 份文件 |
+
+**W1 结论**：聚类共享内核已合拢到 `src/core/clustering/` 并保持移动端零 Node 导入、首屏体积零膨胀；两处现网 Bug 已修复并有回归单测；纯重构阶段两端聚类质量分值与基线逐比特一致。W2 尚未开始。
 
 ## 后续波次（尚未开始）
 
 | 波次 | 需要的实测结果 | 当前 |
 | --- | --- | --- |
-| W1 聚类内核合拢 | `src/core/clustering/` 0 Node 导入、`pnpm verify:mobile:a1`–`a5`、`pnpm mobile:sync`、`verify:r16`、`verify:r18:quality`、`verify:r24:quality` 逐比特一致、`error_kind`/`global` 回归 | NOT_RUN |
+| W1 聚类内核合拢 | 见上节 W1 收口实测 | 已完成（本地提交） |
 | W2 瘦身与归并 | 10 文件行数、`check-core-line-limits` 棘轮、React Doctor ≤ 40 警告（0 error/security/a11y）、`build`、`verify:skill-sync`、`verify:i18n`、视觉矩阵 40/40 | NOT_RUN |
 | W3 信源体检 | `probe-before.json`、`probe-comments-r26.json`、解析器单测、默认 27/56、源包 11/目录 99/评论 12、实网 100% 后重锁 | NOT_RUN |
 | W4 运行时健康 | 304/停更/缺时字段单测、四语同步、0 新增玻璃宿主 | NOT_RUN |

@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { migrateDatabase } from '../../electron/backend/database'
 import { buildDebatePrompt, buildDebateProviderPayload } from '../../electron/backend/provider'
 import { buildEvidenceGuardrails } from '../../electron/backend/prompt-guardrails'
@@ -10,6 +10,7 @@ import { buildCommentCacheKey } from '../../src/core/comments/cache-pure'
 import { buildDebatePrompt as buildMobileDebatePrompt } from '../../src/core/byok-provider-pure'
 import { CandidateIndex as MobileCandidateIndex } from '../../src/core/sources-bridge'
 import { CandidateIndex as DesktopCandidateIndex } from '../../electron/backend/clustering'
+import { clustering as desktopXlingual } from '../../electron/backend/clustering-xlingual'
 import type { BackendDebateInput } from '../../src/contracts/backend'
 import type { TopicCluster } from '../../src/contracts/glassnews'
 import type { LocalSyncEnvelope } from '../../src/contracts/r21'
@@ -35,8 +36,22 @@ function memoryDb(): DatabaseSync {
 }
 
 describe('A5 W1 desktop/mobile merge contracts', () => {
-  it('does not route mobile feed clustering through the desktop-only cross-language engine', () => {
-    expect(MobileCandidateIndex).not.toBe(DesktopCandidateIndex)
+  it('does not route mobile feed clustering through the desktop-only cross-language engine', async () => {
+    // R26 D1: desktop and mobile share src/core/clustering. The desktop-only cross-language
+    // lexicon is injected in electron/backend/clustering-xlingual.ts; a fresh core module graph
+    // (what mobile bundles without desktop code) stays unconfigured and returns null.
+    expect(desktopXlingual.xlingual).toBe(true)
+    expect(MobileCandidateIndex).toBe(DesktopCandidateIndex)
+    vi.resetModules()
+    const unconfigured = await import('../../src/core/clustering/xlingual-engine')
+    expect(unconfigured.isXlingualLexiconConfigured()).toBe(false)
+    expect(unconfigured.clustering.xlingual).toBe(false)
+    expect(unconfigured.compareLanguages(
+      { title: 'OpenAI launches GPT-5 model' },
+      { title: 'OpenAI 发布 GPT-5 模型' },
+    )).toBeNull()
+    expect(unconfigured.extractEntityKeys('英伟达CEO黄仁勋在国会作证').size).toBe(0)
+
     const item = { title: 'Fixture launch', excerpt: '', publishedAt: date, url: 'https://example.test/w1-reader' }
     const index = new MobileCandidateIndex([{
       id: 'w1-cluster',

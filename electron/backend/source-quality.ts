@@ -87,12 +87,12 @@ export function buildSourceQualityReport(
   const healthMap = new Map<string, { consecutiveFailures: number; lastErrorKind?: string }>()
   try {
     const adapterHealth = db.prepare(`
-      SELECT adapter_id, consecutive_failures, last_error_kind FROM source_adapters_state
+      SELECT adapter_id, consecutive_failures, error_kind FROM source_adapters_state
     `).all() as Array<Record<string, unknown>>
     for (const row of adapterHealth) {
       healthMap.set(String(row.adapter_id), {
         consecutiveFailures: Number(row.consecutive_failures ?? 0),
-        lastErrorKind: row.last_error_kind ? String(row.last_error_kind) : undefined,
+        lastErrorKind: row.error_kind ? String(row.error_kind) : undefined,
       })
     }
   } catch {
@@ -100,12 +100,12 @@ export function buildSourceQualityReport(
   }
   try {
     const feedHealth = db.prepare(`
-      SELECT COALESCE(NULLIF(title, ''), url) AS key, consecutive_failures, last_error_kind FROM feeds
+      SELECT COALESCE(NULLIF(title, ''), url) AS key, consecutive_failures, error_kind FROM feeds
     `).all() as Array<Record<string, unknown>>
     for (const row of feedHealth) {
       healthMap.set(String(row.key), {
         consecutiveFailures: Number(row.consecutive_failures ?? 0),
-        lastErrorKind: row.last_error_kind ? String(row.last_error_kind) : undefined,
+        lastErrorKind: row.error_kind ? String(row.error_kind) : undefined,
       })
     }
   } catch {
