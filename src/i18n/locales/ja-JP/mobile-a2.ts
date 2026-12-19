@@ -104,6 +104,8 @@ export const mobileA2: Record<keyof typeof zhMobileA2, string> = {
   'mobile.a2.webdav.syncOk': '同期完了（{merged}件を統合・デスクトップ固有データ保護済）',
   'mobile.a2.webdav.syncFail': '同期失敗：{error}',
   'mobile.a2.webdav.restorePassphrase': 'この同期は暗号化されています。続行するには既存の同期パスフレーズを入力してください。',
+  'mobile.a2.webdav.clearPasswordBeforeTargetChange': 'サーバーアドレス、ユーザー名、リモートフォルダーを変更する前に、保存済みの WebDAV パスワードを消去してください。',
+  'mobile.a2.webdav.newTargetPasswordRequired': 'この WebDAV 接続先のパスワードを入力してください。保存済みのものは以前の接続先専用です。',
   'mobile.a2.webdav.lastRun': '最終同期：{status} · {time}',
 
   'mobile.a2.keywords.section': 'ミュート語と関心語Spotlight',

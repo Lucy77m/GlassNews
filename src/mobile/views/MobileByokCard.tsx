@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { KeyRound, RefreshCw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { testMobileByokProvider } from '@/mobile/engine'
 import { byokApiKeyVaultKey, createMobileVault } from '@/mobile/native/vault-bridge'
+import { canEditMobileByokTarget } from '@/mobile/native/webdav-target-policy'
 import type { MobileRepository, MobileSettings } from '@/mobile/storage'
 import type { MobileTranslateFn } from './time-format'
 
@@ -31,33 +32,53 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
   const [apiKey, setApiKey] = useState('')
   const [keySaved, setKeySaved] = useState(false)
   const [testing, setTesting] = useState(false)
+  const providerEdits = useRef<Promise<void>>(Promise.resolve())
   const activeProviderId = settings.byokActiveProviderId ?? settings.byokProviders[0]?.id ?? ''
   const activeProvider = settings.byokProviders.find((p) => p.id === activeProviderId)
 
   useEffect(() => {
+    let current = true
     if (!activeProviderId) {
       setKeySaved(false)
       return
     }
+    setKeySaved(true)
     void createMobileVault()
       .hasSecret(byokApiKeyVaultKey(activeProviderId))
-      .then(setKeySaved)
-      .catch(() => setKeySaved(false))
+      .then((stored) => { if (current) setKeySaved(stored) })
+      .catch(() => { if (current) setKeySaved(true) })
+    return () => { current = false }
   }, [activeProviderId])
+
+  const enqueueProviderEdit = (edit: () => Promise<void>): Promise<void> => {
+    const next = providerEdits.current.then(edit)
+    providerEdits.current = next.catch(() => {})
+    return next
+  }
 
   const saveKey = async () => {
     if (!activeProviderId || !apiKey.trim()) return
-    await createMobileVault().setSecret(byokApiKeyVaultKey(activeProviderId), apiKey.trim())
-    setApiKey('')
-    setKeySaved(true)
-    onShowToast(t('mobile.a3.settings.byokKeySaved'))
+    await enqueueProviderEdit(async () => {
+      const saved = (await repo?.getSettings())?.byokProviders.find((provider) => provider.id === activeProviderId)
+      if (!saved || !activeProvider || saved.kind !== activeProvider.kind ||
+          saved.baseUrl.trim() !== activeProvider.baseUrl.trim()) {
+        onShowToast(t('mobile.a3.settings.byokClearKeyBeforeTargetChange'))
+        return
+      }
+      await createMobileVault().setSecret(byokApiKeyVaultKey(activeProviderId), apiKey.trim())
+      setApiKey('')
+      setKeySaved(true)
+      onShowToast(t('mobile.a3.settings.byokKeySaved'))
+    })
   }
 
   const clearKey = async () => {
     if (!activeProviderId) return
-    await createMobileVault().deleteSecret(byokApiKeyVaultKey(activeProviderId))
-    setKeySaved(false)
-    onShowToast(t('mobile.a3.settings.byokKeyCleared'))
+    await enqueueProviderEdit(async () => {
+      await createMobileVault().deleteSecret(byokApiKeyVaultKey(activeProviderId))
+      setKeySaved(false)
+      onShowToast(t('mobile.a3.settings.byokKeyCleared'))
+    })
   }
 
   const runTest = async () => {
@@ -73,11 +94,20 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
 
   const updateProvider = (patch: Partial<NonNullable<typeof activeProvider>>) => {
     if (!activeProvider) return
-    const next = [...settings.byokProviders]
-    const idx = next.findIndex((p) => p.id === activeProvider.id)
-    if (idx < 0) return
-    next[idx] = { ...activeProvider, ...patch }
-    void onUpdateSettings({ byokProviders: next })
+    const providerId = activeProvider.id
+    void enqueueProviderEdit(async () => {
+      const current = repo ? await repo.getSettings() : settings
+      const next = [...current.byokProviders]
+      const idx = next.findIndex((p) => p.id === providerId)
+      if (idx < 0) return
+      const provider = next[idx]
+      if (!await canEditMobileByokTarget(provider, patch.baseUrl)) {
+        onShowToast(t('mobile.a3.settings.byokClearKeyBeforeTargetChange'))
+        return
+      }
+      next[idx] = { ...provider, ...patch }
+      await onUpdateSettings({ byokProviders: next })
+    })
   }
 
   const clampBudget = (value: number, fallback: number) =>
@@ -154,11 +184,17 @@ export function MobileByokCard({ repo, settings, t, onUpdateSettings, onShowToas
                 <input
                   type="url"
                   value={activeProvider.baseUrl}
+                  readOnly={keySaved && activeProvider.kind !== 'ollama'}
                   onChange={(e) => updateProvider({ baseUrl: e.target.value })}
                   placeholder="https://api.example.com"
                   className="gn-mobile-touch w-full rounded-lg border border-[var(--rule-strong)] bg-[var(--canvas)] px-3 text-sm"
                   data-testid="byok-base-url"
                 />
+                {keySaved && activeProvider.kind !== 'ollama' && (
+                  <span className="block text-xs text-[var(--muted)]">
+                    {t('mobile.a3.settings.byokClearKeyBeforeTargetChange')}
+                  </span>
+                )}
               </label>
               <label className="block space-y-1">
                 <span className="text-xs text-[var(--muted)]">{t('mobile.a3.settings.byokModel')}</span>

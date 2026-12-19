@@ -23,6 +23,11 @@ import { isUiLocale } from '@/i18n/types'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { createMobileWebdavFetchImpl } from '@/mobile/native/http-bridge'
 import { parseMobileWebdavAddress, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
+import {
+  MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD,
+  configuredMobileWebdavTarget,
+  sameMobileWebdavTarget,
+} from '@/mobile/native/webdav-target-policy'
 import { getMobileNetworkStatus, type MobileNetworkInfo } from '@/mobile/native/device-bridge'
 import {
   SYNC_PASSPHRASE_VAULT_KEY,
@@ -895,12 +900,16 @@ export async function testMobileWebdavConnection(
   const vault = options.vault ?? createMobileVault()
   const url = (options.url ?? settings.webdavUrl).trim()
   const username = (options.username ?? settings.webdavUsername).trim()
-  const password = options.password ?? (await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY)) ?? ''
   const remotePath = (options.remotePath ?? settings.webdavRemotePath) || '/glassnews-sync'
   const allowLan = options.allowLanSelfHosted ?? settings.webdavAllowLanSelfHosted
 
   if (!url) return { ok: false, error: 'WebDAV server URL is not configured' }
   if (!parseMobileWebdavAddress(url)) return { ok: false, error: WEBDAV_UNSAFE_ADDRESS }
+  if (options.password === undefined &&
+      !sameMobileWebdavTarget({ url, username, remotePath }, configuredMobileWebdavTarget(settings))) {
+    return { ok: false, error: MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD }
+  }
+  const password = options.password ?? (await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY).catch(() => null)) ?? ''
   if (!password) return { ok: false, error: 'WebDAV password is not configured in secure vault' }
 
   try {
@@ -938,14 +947,23 @@ export async function runMobileWebdavSync(
 
   const url = (options.url ?? settings.webdavUrl).trim()
   const username = (options.username ?? settings.webdavUsername).trim()
+  const remotePath = (options.remotePath ?? settings.webdavRemotePath) || '/glassnews-sync'
+  const matchesConfiguredTarget = sameMobileWebdavTarget(
+    { url, username, remotePath }, configuredMobileWebdavTarget(settings),
+  )
   if (url && !parseMobileWebdavAddress(url)) {
     return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: WEBDAV_UNSAFE_ADDRESS }
   }
-  const password = options.password ?? (await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY)) ?? ''
+  if (url && options.password === undefined && !matchesConfiguredTarget) {
+    return {
+      ok: false, mode: 'webdav', skippedReason: 'not_configured',
+      error: MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD,
+    }
+  }
+  const password = options.password ?? (await vault.getSecret(WEBDAV_PASSWORD_VAULT_KEY).catch(() => null)) ?? ''
   if (!url || !password) {
     return { ok: false, mode: 'webdav', skippedReason: 'not_configured', error: 'WebDAV URL or password is not configured' }
   }
-  const remotePath = (options.remotePath ?? settings.webdavRemotePath) || '/glassnews-sync'
   const allowLan = options.allowLanSelfHosted ?? settings.webdavAllowLanSelfHosted
   const needPassphrase = (): LocalSyncRunResult => ({
     ok: false,
@@ -957,7 +975,7 @@ export async function runMobileWebdavSync(
   try {
     passphrase = options.passphrase !== undefined
       ? options.passphrase
-      : await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY)
+      : matchesConfiguredTarget ? await vault.getSecret(SYNC_PASSPHRASE_VAULT_KEY) : null
   } catch {
     // An unavailable vault is not proof that this profile can sync without encryption.
     return needPassphrase()

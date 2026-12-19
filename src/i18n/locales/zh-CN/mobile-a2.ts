@@ -110,6 +110,8 @@ export const mobileA2 = {
   'mobile.a2.webdav.syncOk': '同步完成（合并 {merged} 项，透传保留桌面数据）',
   'mobile.a2.webdav.syncFail': '同步失败：{error}',
   'mobile.a2.webdav.restorePassphrase': '此同步已开启加密。请填写原同步口令再继续。',
+  'mobile.a2.webdav.clearPasswordBeforeTargetChange': '更改服务地址、用户名或远端目录前，请先清除已保存的 WebDAV 密码。',
+  'mobile.a2.webdav.newTargetPasswordRequired': '请输入此 WebDAV 目标的密码。原密码不会用于新的连接目标。',
   'mobile.a2.webdav.lastRun': '最近同步：{status} · {time}',
 
   // 设置：关键词去噪与关心词

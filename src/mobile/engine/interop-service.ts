@@ -6,6 +6,7 @@ import type { OpmlFeedNode, OpmlFolderNode, OpmlTreeNode } from '@/contracts/r21
 import type { MobileAtomicWriter } from '@/mobile/storage/atomic-writes'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { parseMobileWebdavAddress, safeMobileWebdavAddressForExport, WEBDAV_UNSAFE_ADDRESS } from '@/mobile/native/webdav-address-policy'
+import { protectWebdavSettingsOnRestore } from '@/mobile/native/webdav-target-policy'
 import type {
   MobileAudioKind,
   MobileAudioStateRow,
@@ -310,6 +311,8 @@ function stripSecretsDeep(obj: unknown): void {
   }
   const rec = obj as Record<string, unknown>
   for (const key of Object.keys(rec)) {
+    // Preserve only the boolean encryption requirement, never any passphrase material.
+    if (key === 'webdavPassphraseProtected' && typeof rec[key] === 'boolean') continue
     if (FORBIDDEN_SECRET_KEY_PATTERN.test(key)) {
       delete rec[key]
       continue
@@ -568,6 +571,9 @@ async function stageMobileBackupV4(
         importedReadItems: 0, error: WEBDAV_UNSAFE_ADDRESS }
     }
     const patch = extractSettingsPatch(rawSettings)
+    if (Object.keys(patch).some((key) => key.startsWith('webdav'))) {
+      await protectWebdavSettingsOnRestore(await repo.getSettings(), patch)
+    }
     if (Object.keys(patch).length > 0) {
       await repo.saveSettings(patch)
     }

@@ -9,6 +9,11 @@ import {
   SYNC_PASSPHRASE_VAULT_KEY,
   WEBDAV_PASSWORD_VAULT_KEY,
 } from '@/mobile/native/vault-bridge'
+import {
+  MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD,
+  configuredMobileWebdavTarget,
+  sameMobileWebdavTarget,
+} from '@/mobile/native/webdav-target-policy'
 import type { MobileLocalSyncRunRow, MobileRepository, MobileSettings } from '@/mobile/storage'
 import { formatShortClock, type MobileTranslateFn } from './time-format'
 
@@ -77,15 +82,20 @@ export function MobileWebdavSyncCard({
     }
     setBusy(true)
     try {
-      if (passwordInput.trim()) {
-        await vault.setSecret(WEBDAV_PASSWORD_VAULT_KEY, passwordInput.trim())
-        setHasPassword(true)
-        setPasswordInput('')
-      }
-      if (passphraseInput.trim()) {
-        await vault.setSecret(SYNC_PASSPHRASE_VAULT_KEY, passphraseInput.trim())
-        setHasPassphrase(true)
-        setPassphraseInput('')
+      const persisted = repo ? await repo.getSettings() : settings
+      const target = { url, username, remotePath }
+      const matches = sameMobileWebdavTarget(target, configuredMobileWebdavTarget(persisted))
+      if (!matches && await Promise.all([
+        vault.hasSecret(WEBDAV_PASSWORD_VAULT_KEY), vault.hasSecret(SYNC_PASSPHRASE_VAULT_KEY),
+      ]).then((values) => values.some(Boolean), () => true)) {
+        if (!url.trim()) {
+          // Disabling sync is safe, but the older credential stays bound to its saved target.
+          await onUpdateSettings({ webdavEnabled: false })
+          onShowToast(t('mobile.a2.webdav.savedToast'))
+        } else {
+          onShowToast(t('mobile.a2.webdav.clearPasswordBeforeTargetChange'))
+        }
+        return
       }
       // Restoring a secret-free backup does not disable its existing encryption policy.
       const nextHasPassphrase = settings.webdavPassphraseProtected || Boolean(passphraseInput.trim()) || hasPassphrase
@@ -96,6 +106,22 @@ export function MobileWebdavSyncCard({
         webdavRemotePath: remotePath.trim() || '/glassnews-sync',
         webdavPassphraseProtected: nextHasPassphrase,
       })
+      if (passwordInput.trim() || passphraseInput.trim()) {
+        if (!repo || !sameMobileWebdavTarget(target, configuredMobileWebdavTarget(await repo.getSettings()))) {
+          onShowToast(t('mobile.a2.webdav.newTargetPasswordRequired'))
+          return
+        }
+        if (passwordInput.trim()) {
+          await vault.setSecret(WEBDAV_PASSWORD_VAULT_KEY, passwordInput.trim())
+          setHasPassword(true)
+          setPasswordInput('')
+        }
+        if (passphraseInput.trim()) {
+          await vault.setSecret(SYNC_PASSPHRASE_VAULT_KEY, passphraseInput.trim())
+          setHasPassphrase(true)
+          setPassphraseInput('')
+        }
+      }
       onShowToast(t('mobile.a2.webdav.savedToast'))
     } finally {
       setBusy(false)
@@ -133,7 +159,9 @@ export function MobileWebdavSyncCard({
       onShowToast(
         res.ok
           ? t('mobile.a2.webdav.testOk')
-          : t('mobile.a2.webdav.testFail', { error: res.error ?? '' }),
+          : res.error === MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD
+            ? t('mobile.a2.webdav.newTargetPasswordRequired')
+            : t('mobile.a2.webdav.testFail', { error: res.error ?? '' }),
       )
     } finally {
       setBusy(false)
@@ -157,6 +185,8 @@ export function MobileWebdavSyncCard({
       if (res.ok) {
         const mergedCount = res.stats?.mergedEntities ?? 0
         onShowToast(t('mobile.a2.webdav.syncOk', { merged: mergedCount }))
+      } else if (res.error === MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD) {
+        onShowToast(t('mobile.a2.webdav.newTargetPasswordRequired'))
       } else if (res.skippedReason === 'no_passphrase') {
         onShowToast(t('mobile.a2.webdav.restorePassphrase'))
       } else {
@@ -193,7 +223,9 @@ export function MobileWebdavSyncCard({
           ? t('mobile.a3.settings.webdavConflictSuccess')
           : res.skippedReason === 'no_passphrase'
             ? t('mobile.a2.webdav.restorePassphrase')
-            : t('mobile.a3.settings.webdavConflictFail'),
+            : res.error === MOBILE_WEBDAV_TARGET_REQUIRES_PASSWORD
+              ? t('mobile.a2.webdav.newTargetPasswordRequired')
+              : t('mobile.a3.settings.webdavConflictFail'),
       )
     } finally {
       setBusy(false)
