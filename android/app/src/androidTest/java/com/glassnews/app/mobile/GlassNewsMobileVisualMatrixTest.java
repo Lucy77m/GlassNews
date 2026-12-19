@@ -343,7 +343,8 @@ public final class GlassNewsMobileVisualMatrixTest {
             + "overflow:Math.max(delta(html),delta(root),delta(document.querySelector('main')),delta(document.querySelector('.gn-adaptive-list')),delta(document.querySelector('.gn-adaptive-detail'))),"
             + "privacy:text(" + quote(PRIVACY) + "),hot:text('[data-testid=\"mobile-empty-state\"]'),"
             + "permissions:perms.map(e=>e.dataset.permission),permissionNameMin:perms.length?Math.min(...perms.map(e=>parseFloat(getComputedStyle(e.querySelector('code')).fontSize))):null,"
-            + "fontsSettled:!document.fonts||document.fonts.status==='loaded'};})()");
+            + "fontsSettled:!document.fonts||document.fonts.status==='loaded',"
+            + "transientNoticeAbsent:document.querySelector('.gn-mobile-toast[role=\"status\"]')===null};})()");
         assertTrue("Expected a structured local DOM snapshot", observed instanceof JSONObject);
         return (JSONObject) observed;
     }
@@ -352,10 +353,14 @@ public final class GlassNewsMobileVisualMatrixTest {
         assertOffline();
         assertTrue("Invalid screenshot stem", stem.matches("[A-Za-z0-9-]{1,100}"));
         frameVisibleContent(surface);
+        // A real successful synthetic import may still cover the next screen with its toast.
+        // Let the application remove it on its own timer; never hide, dismiss, or edit the overlay.
+        await("synthetic setup toast to expire naturally", this::noTransientVisualNotice);
         await("local fonts settled", () -> layout().optBoolean("fontsSettled"));
         instrumentation.waitForIdleSync();
         SystemClock.sleep(120); // Give the actual Android compositor a paint after the last control event.
         JSONObject css = layout();
+        assertTrue("A transient setup toast must not obscure the baseline frame", css.getBoolean("transientNoticeAbsent"));
         assertTrue("Snapshot left the installed local WebView", Arrays.asList("https://localhost", "http://localhost").contains(css.getString("localOrigin")));
         assertEquals("Wrong displayed locale", LOCALES[locale], css.getString("locale"));
         assertEquals("Wrong displayed paper", PAPERS[paper], css.getString("paper"));
@@ -501,6 +506,10 @@ public final class GlassNewsMobileVisualMatrixTest {
                 && current.optBoolean("fontsSettled"));
         assertTrue("The acknowledged frame layout must match the original measured DOM", expectedLayout.equals(current.toString()));
         return current.toString() + ":" + location.toString();
+    }
+
+    private boolean noTransientVisualNotice() throws Exception {
+        return evalBoolean("document.querySelector('.gn-mobile-toast[role=\"status\"]')===null");
     }
 
     private void frameVisibleContent(String surface) throws Exception {

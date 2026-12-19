@@ -26,6 +26,18 @@ describe('W5 visual operator transport contract (offline, no emulator)', () => {
     expect(java).not.toMatch(/web\.draw|drawBitmap\(/)
   })
 
+  it('waits for the real setup toast to expire without removing, dismissing or drawing around it', () => {
+    const capture = java.slice(java.indexOf('private void capture(String stem'), java.indexOf('private void captureThroughOperator'))
+    expect(capture).toContain('await("synthetic setup toast to expire naturally", this::noTransientVisualNotice)')
+    expect(capture).toContain('css.getBoolean("transientNoticeAbsent")')
+    expect(capture.indexOf('css.getBoolean("transientNoticeAbsent")')).toBeLessThan(capture.indexOf('automation.takeScreenshot()'))
+    const readOnly = java.slice(java.indexOf('private boolean noTransientVisualNotice'), java.indexOf('private void frameVisibleContent'))
+    expect(readOnly).toContain('document.querySelector')
+    expect(readOnly).toContain('.gn-mobile-toast')
+    expect(readOnly).toContain('===null')
+    expect(readOnly).not.toMatch(/\.remove\(|\.click\(|setTimeout\(|\.style\./)
+  })
+
   it.runIf(process.platform === 'win32')('validates fresh READY geometry and unchanged PNG bytes in an in-memory fixture', () => {
     // Synthetic unit-test PNGs never reach a file, proof bundle, Android device, or product route.
     const check = [
