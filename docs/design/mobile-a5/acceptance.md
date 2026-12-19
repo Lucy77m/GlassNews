@@ -1,5 +1,24 @@
 # GlassNews · Mobile A5 验收台账
 
+## W4 最终验收 · 本地 mobile / fb4bf59（2026-12-19）
+
+设置页四个收尾功能已完成。**这是 W4，不是 W5 设备验收，也不是最终发布。** 改动、边界及 5 个本地实现提交见[账本](audit-ledger.md)。仅查看桌面 main 状态；未读取、改动、撤销或合并用户文件的正文，GitHub、正式签名及发布渠道均未使用。
+
+| 检查 | 实测结果 |
+| --- | --- |
+| 路径、界面和辅助阅读 | 原配置全量浏览器 **17/17**，0 跳过；设备宽度 390/820，四个入口仅在设置页。四语与权限七项都真正渲染，四种语言的可访问按钮、Back 路由和权限文字验过。诊断剪贴板、Android 浏览器和 GitHub 响应是受控替身，不是实机。 |
+| 功能与回归 | 干净候选 **51 套、213/213**，包括 W4 与既有 A5、桌面更新、Linux 发现和选定 A3/A4；两个独立副本均通过。这不等于整仓默认测试。首次 211 通过/2 失败；隐私页 10px 字号按原门槛改为相对字号，React 测试同步真实动态导入后再读弹窗；未删断言、加超时或跳过测试。 |
+| 离线资产与语言 | 关于能逐份读到 26 份固定许可文件和 17 个 JS 许可全文（后者在一份索引，共 27 件资产）。四语新键 73/73（说明/许可 52、反馈 7、更新 14），键与占位符完全相同。首屏没有导入这四个功能页面实现；合法文件按需本地读取。 |
+| 构建、体积、静态约束 | Web/Node typecheck、移动 Vite、i18n、Skill 同步、核心行数与红线检查均通过；MobileApp 251/350 行，MobileReaderView 321/450 行。主入口 **502,280 / 819,200 B**，W3 为 521,992 B；含入口和静态导入的 15 份 JS 共 **1,373,921 B**（W3 1,365,067 B），后者仅观察，不假称首入口或另设指标。两个口径均非真机耗时。 |
+| Android 本地构建 | 离线 Gradle、Debug/发行候选、仪器包编译，JVM **59/59**。复核精确七权限、八个自有插件、实际 89 项 Maven 归档，APK/AAB 两份发行候选均未签名；反馈链接/应用资源与打包网页在 APK/AAB 校验。没有安装到设备或运行仪器测试。 |
+
+**本波未签名产物**（只作 W4 验证，非 W6 交付）：
+
+- APK：`artifacts/mobile-a5/w4/android-native-fb4bf591/android/app/build/outputs/apk/release/app-release-unsigned.apk`，10,560,232 B，SHA-256 `a24594cd5bc0f97984928ce7b97b4b1bd8fd1f5f49cd8e34157a80bd25525fc3`。
+- AAB：`artifacts/mobile-a5/w4/android-native-fb4bf591/android/app/build/outputs/bundle/release/app-release.aab`，7,830,237 B，SHA-256 `13cda4d86f99123e3d06b46c5a0f7ad7714eb5a7d20c356d00f66c661dbbeced`。
+
+**原始证据**（本地、Git 忽略）：组合 `artifacts/mobile-a5/w4/lead/run-7961657433100/commit.json`；同目录 `bundle-audit.json`（懒加载/四语/首屏）和 `exact-source-link.json`（相对 W3 变动的 58 个源码/测试路径与验收候选逐字节一致）；浏览器 `artifacts/mobile-a5/w4/ui-final-fb4bf59/run-267b71aa-4a09-4e7c-96ed-6b909cbe3a8f/receipt.json`；Android `artifacts/mobile-a5/w4/android-native-fb4bf591/receipt.json`；生产许可浏览器 `artifacts/mobile-a5/w4/about-licenses-browser-r1/receipt.json`。实际系统剪贴板、用户默认浏览器、Android 运行/系统权限、真网络 GitHub 及跨端实测仍为 NOT_RUN。
+
 ## W4 开始 · 设置页收尾
 
 开始时 0/4；标准与边界见本波[开账](audit-ledger.md)。验收取四个入口真实设置页交互、离线许可/隐私、受控更新响应与未加参数的系统反馈交接；四语、懒加载、权限依赖、首屏主 chunk、行数均须复核。未实测的系统剪贴板、浏览器跳转与设备网络不计通过。
