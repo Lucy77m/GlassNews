@@ -79,6 +79,8 @@ export const mobileA2: Record<keyof typeof zhMobileA2, string> = {
 
   'mobile.a2.webdav.section': 'WebDAV E2E Encrypted Sync',
   'mobile.a2.webdav.vaultHardware': 'Hardware Vault: Android Keystore (AES-256-GCM)',
+  'mobile.a2.webdav.vaultSoftware': 'System Keystore: software-backed key',
+  'mobile.a2.webdav.vaultSystemUnknown': 'System Keystore: hardware protection not verified',
   'mobile.a2.webdav.vaultMemory': 'Preview fallback: In-memory only (never saved to localStorage)',
   'mobile.a2.webdav.urlLabel': 'WebDAV URL (HTTPS)',
   'mobile.a2.webdav.usernameLabel': 'Username',

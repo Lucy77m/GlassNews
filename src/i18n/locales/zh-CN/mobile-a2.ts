@@ -85,6 +85,8 @@ export const mobileA2 = {
   // 设置：WebDAV 端到端加密同步 + 硬件保险箱
   'mobile.a2.webdav.section': 'WebDAV 跨设备端到端加密同步',
   'mobile.a2.webdav.vaultHardware': '硬件保险箱：Android Keystore（AES-256-GCM）',
+  'mobile.a2.webdav.vaultSoftware': '系统密钥库：软件保护',
+  'mobile.a2.webdav.vaultSystemUnknown': '系统密钥库：尚未确认硬件保护',
   'mobile.a2.webdav.vaultMemory': '预览降级：仅内存暂存，绝不写入 localStorage',
   'mobile.a2.webdav.urlLabel': 'WebDAV 地址（HTTPS）',
   'mobile.a2.webdav.usernameLabel': '用户名',

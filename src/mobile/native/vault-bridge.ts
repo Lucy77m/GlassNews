@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 
 export interface GlassNewsVaultPluginInterface {
+  readProtection?(): Promise<{ level: string }>
   getSecret(options: { key: string }): Promise<{ value: string | null }>
   setSecret(options: { key: string; value: string }): Promise<void>
   deleteSecret(options: { key: string }): Promise<void>
@@ -12,15 +13,17 @@ const GlassNewsVault = registerPlugin<GlassNewsVaultPluginInterface>('GlassNewsV
 const ALLOWED_VAULT_KEY_PATTERN = /^(?:webdav-sync-secret|sync-passphrase|byok-api-key|feed-sync-secret):[A-Za-z0-9._-]{1,80}$/
 
 export type MobileVaultBackend = 'android-keystore' | 'memory-fallback'
+export type MobileVaultProtection = 'hardware' | 'software' | 'unknown'
 
 export interface MobileVaultInfo {
   backend: MobileVaultBackend
-  isHardwareBacked: boolean
+  isHardwareBacked: boolean | null
 }
 
 export interface MobileVaultClient {
   readonly backend: MobileVaultBackend
-  readonly isHardwareBacked: boolean
+  readonly isHardwareBacked: boolean | null
+  readProtection?(): Promise<MobileVaultProtection>
   getSecret(key: string): Promise<string | null>
   setSecret(key: string, value: string): Promise<void>
   deleteSecret(key: string): Promise<void>
@@ -51,7 +54,7 @@ export function resetMemoryVaultForTests(): void {
 export function getMobileVaultInfo(isNativeOverride?: boolean): MobileVaultInfo {
   const native = isNativeOverride ?? Capacitor.isNativePlatform()
   if (native && Capacitor.isPluginAvailable('GlassNewsVault')) {
-    return { backend: 'android-keystore', isHardwareBacked: true }
+    return { backend: 'android-keystore', isHardwareBacked: null }
   }
   return { backend: 'memory-fallback', isHardwareBacked: false }
 }
@@ -62,7 +65,7 @@ export interface CreateMobileVaultOptions {
 }
 
 /**
- * Create a hardware-backed (Android Keystore AES-256-GCM) or process-memory-only vault client.
+ * Create a system Keystore or process-memory-only vault; hardware backing needs separate confirmation.
  * Rejects any key outside `webdav-sync-secret:*` and `sync-passphrase:*`.
  */
 export function createMobileVault(options: CreateMobileVaultOptions = {}): MobileVaultClient {
@@ -73,7 +76,16 @@ export function createMobileVault(options: CreateMobileVaultOptions = {}): Mobil
 
   return {
     backend,
-    isHardwareBacked: useNative,
+    isHardwareBacked: useNative ? null : false,
+    async readProtection() {
+      if (!useNative || !plugin.readProtection) return 'unknown'
+      try {
+        const { level } = await plugin.readProtection()
+        return level === 'hardware' || level === 'software' ? level : 'unknown'
+      } catch {
+        return 'unknown'
+      }
+    },
 
     async getSecret(key: string): Promise<string | null> {
       const safeKey = assertAllowedVaultKey(key)

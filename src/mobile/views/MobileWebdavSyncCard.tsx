@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { resolveConflictAndRetryWebdavSync, runMobileWebdavSync, testMobileWebdavConnection } from '@/mobile/engine'
 import {
   createMobileVault,
-  getMobileVaultInfo,
+  type MobileVaultProtection,
   SYNC_PASSPHRASE_VAULT_KEY,
   WEBDAV_PASSWORD_VAULT_KEY,
 } from '@/mobile/native/vault-bridge'
@@ -31,7 +31,7 @@ export function MobileWebdavSyncCard({
   onShowToast,
 }: MobileWebdavSyncCardProps) {
   const vault = useMemo(() => createMobileVault(), [])
-  const vaultInfo = useMemo(() => getMobileVaultInfo(), [])
+  const [vaultProtection, setVaultProtection] = useState<MobileVaultProtection>('unknown')
 
   const [url, setUrl] = useState(settings.webdavUrl)
   const [username, setUsername] = useState(settings.webdavUsername)
@@ -41,6 +41,12 @@ export function MobileWebdavSyncCard({
   const [hasPassword, setHasPassword] = useState(false)
   const [hasPassphrase, setHasPassphrase] = useState(false)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void vault.readProtection?.().then((level) => { if (active) setVaultProtection(level) })
+    return () => { active = false }
+  }, [vault, hasPassword, hasPassphrase])
 
   useEffect(() => {
     setUrl(settings.webdavUrl)
@@ -199,15 +205,16 @@ export function MobileWebdavSyncCard({
       </div>
 
       <div className="flex items-center gap-2 rounded-lg border border-[var(--rule)] bg-[var(--canvas)] px-3 py-2 text-xs text-[var(--muted)]">
-        {vaultInfo.isHardwareBacked ? (
+        {vaultProtection === 'hardware' ? (
           <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--ink)]" />
         ) : (
           <Lock className="h-4 w-4 shrink-0 text-[var(--muted)]" />
         )}
         <span>
-          {vaultInfo.isHardwareBacked
-            ? t('mobile.a2.webdav.vaultHardware')
-            : t('mobile.a2.webdav.vaultMemory')}
+          {vault.backend !== 'android-keystore' ? t('mobile.a2.webdav.vaultMemory')
+            : vaultProtection === 'hardware' ? t('mobile.a2.webdav.vaultHardware')
+            : vaultProtection === 'software' ? t('mobile.a2.webdav.vaultSoftware')
+            : t('mobile.a2.webdav.vaultSystemUnknown')}
         </span>
       </div>
 

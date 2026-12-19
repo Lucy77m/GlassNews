@@ -2,7 +2,9 @@ package com.glassnews.app.mobile;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyProperties;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -13,10 +15,11 @@ import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
+import javax.crypto.SecretKeyFactory;
 import org.json.JSONObject;
 
 /**
- * Zero-third-party-dependency hardware-backed secret vault for GlassNews Mobile.
+ * System Keystore vault; hardware backing depends on this device's key security level.
  * Uses AndroidKeyStore non-exportable AES-256-GCM key + MODE_PRIVATE SharedPreferences.
  * Strictly enforces key allowlist (`webdav-sync-secret:*` and `sync-passphrase:*`).
  */
@@ -28,6 +31,35 @@ public class GlassNewsVaultPlugin extends Plugin {
     private static final String PREFS_NAME = "glassnews_secure_vault_v1";
 
     private final Object keystoreLock = new Object();
+
+    /** Read system metadata only. Do not generate a key or open a stored secret to show this label. */
+    @PluginMethod
+    public void readProtection(PluginCall call) {
+        String level = "unknown";
+        synchronized (keystoreLock) {
+            try {
+                KeyStore store = KeyStore.getInstance(ANDROID_KEYSTORE);
+                store.load(null);
+                if (store.containsAlias(KEY_ALIAS) && store.getKey(KEY_ALIAS, null) instanceof SecretKey key) {
+                    SecretKeyFactory factory = SecretKeyFactory.getInstance(key.getAlgorithm(), ANDROID_KEYSTORE);
+                    KeyInfo info = (KeyInfo) factory.getKeySpec(key, KeyInfo.class);
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        int security = info.getSecurityLevel();
+                        if (security == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT
+                            || security == KeyProperties.SECURITY_LEVEL_STRONGBOX) level = "hardware";
+                        else if (security == KeyProperties.SECURITY_LEVEL_SOFTWARE) level = "software";
+                    } else {
+                        level = info.isInsideSecureHardware() ? "hardware" : "software";
+                    }
+                }
+            } catch (GeneralSecurityException | java.io.IOException | RuntimeException ignored) {
+                // Unavailable hardware metadata is not evidence of either hardware or software.
+            }
+        }
+        JSObject result = new JSObject();
+        result.put("level", level);
+        call.resolve(result);
+    }
 
     @PluginMethod
     public void getSecret(PluginCall call) {
