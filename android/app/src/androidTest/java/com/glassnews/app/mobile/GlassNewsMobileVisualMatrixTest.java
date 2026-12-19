@@ -13,6 +13,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Point;
 import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
@@ -33,6 +34,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -71,6 +73,7 @@ public final class GlassNewsMobileVisualMatrixTest {
     private String shape;
     private String runId;
     private String companion;
+    private boolean operatorPng;
 
     @Test
     public void capturesActualAndroidScreensFromSettings() throws Exception {
@@ -86,6 +89,10 @@ public final class GlassNewsMobileVisualMatrixTest {
         String mode = arguments.getString("a5VisualMode", "matrix");
         String posture = arguments.getString("a5Posture", "");
         companion = arguments.getString("a5VisualCompanion", "library");
+        String captureMode = arguments.getString("a5CaptureMode", "uiautomation");
+        assertTrue("Unexpected screenshot capture mode", Arrays.asList("uiautomation", "operator-png").contains(captureMode));
+        operatorPng = "operator-png".equals(captureMode);
+        assertTrue("Operator capture only targets the approved modern emulator runtime", !operatorPng || Build.VERSION.SDK_INT >= 33);
         assertTrue("Expected an explicit emulator shape", Arrays.asList("phone", "tablet", "fold").contains(shape));
         assertTrue("Invalid visual mode", Arrays.asList("matrix", "rotate", "posture").contains(mode));
         assertTrue("A matrix requires the actual phone or tablet AVD", !"matrix".equals(mode) || !"fold".equals(shape));
@@ -110,7 +117,7 @@ public final class GlassNewsMobileVisualMatrixTest {
         assertTrue("Could not create the unique visual run folder", output.mkdirs());
         status("A5_VISUAL_START:" + runId + ":" + shape + ":" + mode);
         try {
-            start();
+            start(!operatorPng || "rotate".equals(mode));
             finishOnboarding();
             tapTestId("mobile-tab-settings");
             await("paper controls", () -> visibleTestId("paper-theme-studio-white"));
@@ -156,7 +163,10 @@ public final class GlassNewsMobileVisualMatrixTest {
                     ? "fixed synthetic Backup v4 submitted at the production Settings file input; no system picker, no direct DB write"
                     : "explicit offline Hot empty-state companion; no imported news")
                 .put("postureLimits", "Fold labels come from the operator's verified emulator-state log; distinct runs do not prove state continuity.")
-                .put("captureMethod", "UiAutomation.takeScreenshot, entire Android display")
+                .put("captureMode", operatorPng ? "operator-png" : "uiautomation")
+                .put("captureMethod", operatorPng ? "Emulator host console screenrecord screenshot, entire Android display"
+                    : "UiAutomation.takeScreenshot, entire Android display")
+                .put("uiAutomationScreenshot", operatorPng ? "NOT_RUN" : "PASS")
                 .put("screenshots", screenshots);
             File receipt = writeJson("receipt.json", report);
             status("A5_VISUAL_PASS:" + runId + ":" + screenshots.length() + ":" + sha256(receipt));
@@ -173,12 +183,14 @@ public final class GlassNewsMobileVisualMatrixTest {
         }
     }
 
-    private void start() throws Exception {
+    private void start(boolean needsUiAutomation) throws Exception {
         Intent intent = new Intent(target, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         activity = (MainActivity) instrumentation.startActivitySync(intent);
         assertNotNull(activity);
-        automation = instrumentation.getUiAutomation();
-        assertNotNull("Android system screenshot API unavailable", automation);
+        if (needsUiAutomation) {
+            automation = instrumentation.getUiAutomation();
+            assertNotNull("Android UiAutomation required for direct capture or real rotation is unavailable", automation);
+        }
         await("own packaged WebView", () -> {
             AtomicReference<WebView> reference = new AtomicReference<>();
             AtomicReference<String> url = new AtomicReference<>();
@@ -370,6 +382,10 @@ public final class GlassNewsMobileVisualMatrixTest {
 
         ViewState window = physical();
         assertTrue("App WebView is not in the focused foreground", window.focused);
+        if (operatorPng) {
+            captureThroughOperator(stem, surface, posture, css, window);
+            return;
+        }
         Bitmap image = automation.takeScreenshot();
         assertNotNull("The Android compositor did not provide a screenshot", image);
         try {
@@ -392,6 +408,99 @@ public final class GlassNewsMobileVisualMatrixTest {
         } finally {
             image.recycle();
         }
+    }
+
+    /** Explicit second capture transport for an owned emulator, not a retry/fallback of the default API. */
+    private void captureThroughOperator(String stem, String surface, String posture, JSONObject css, ViewState window)
+        throws Exception {
+        int sequence = screenshots.length() + 1;
+        String frameNonce = UUID.randomUUID().toString().replace("-", "");
+        Point display = realDisplaySize();
+        assertTrue("Unusable native display size", display.x > 0 && display.y > 0 && display.x <= 8192 && display.y <= 8192);
+        assertTrue("The captured WebView crop must be entirely inside the real display", window.x >= 0 && window.y >= 0
+            && window.width > 0 && window.height > 0 && window.x + window.width <= display.x && window.y + window.height <= display.y);
+        File ack = new File(output, "operator-" + sequence + ".ack");
+        assertFalse("An earlier frame cannot acknowledge this device state", ack.exists());
+        Object rows = css.remove("contentRows");
+        String expectedLayout = css.toString();
+        css.put("contentRows", rows);
+        String baseline = operatorSurfaceSignature(surface, expectedLayout);
+        String geometry = window.x + "," + window.y + "," + window.width + "," + window.height;
+        status("A5_VISUAL_FRAME_READY:" + runId + ":" + sequence + ":" + stem + ":"
+            + display.x + "x" + display.y + ":" + geometry + ":" + frameNonce);
+        long expires = SystemClock.uptimeMillis() + 28_000;
+        do {
+            assertOffline();
+            assertTrue("Foreground app changed while the host compositor frame was pending", sameWindow(window, physical()));
+            if (ack.isFile()) break;
+            SystemClock.sleep(90);
+        } while (SystemClock.uptimeMillis() < expires);
+        assertTrue("No fresh complete host frame ACK arrived while the app was held", SystemClock.uptimeMillis() < expires
+            && ack.isFile() && ack.getCanonicalFile().equals(ack) && ack.length() >= 100 && ack.length() <= 256);
+        String metadata;
+        try (FileInputStream input = new FileInputStream(ack)) {
+            metadata = new String(input.readNBytes(257), StandardCharsets.US_ASCII);
+        }
+        String[] transcript = metadata.split(":", -1);
+        assertTrue("Wrong or non-canonical operator capture receipt", transcript.length == 8
+            && runId.equals(transcript[0]) && String.valueOf(sequence).equals(transcript[1])
+            && frameNonce.equals(transcript[2]) && String.valueOf(display.x).equals(transcript[3])
+            && String.valueOf(display.y).equals(transcript[4]) && transcript[5].matches("[1-9][0-9]{0,7}")
+            && transcript[6].matches("[0-9a-f]{64}") && transcript[7].matches("[1-9][0-9]?"));
+        long bytes = Long.parseLong(transcript[5]);
+        int colors = Integer.parseInt(transcript[7]);
+        assertTrue("The host frame must be bounded and show a non-blank WebView crop",
+            bytes >= 45 && bytes <= 20_000_000 && colors >= 5 && colors <= 32);
+        assertOffline();
+        assertTrue("App foreground changed before the acknowledged PNG was accepted", sameWindow(window, physical()));
+        assertEquals("Native display changed during host capture", display, realDisplaySize());
+        assertTrue("Local route, locale, paper, scroll state or layout changed before the acknowledged PNG was accepted",
+            baseline.equals(operatorSurfaceSignature(surface, expectedLayout)));
+        screenshots.put(css.put("file", stem + ".png").put("sha256", transcript[6]).put("bytes", bytes)
+            .put("surface", surface).put("operatorPosture", posture)
+            .put("displayWidthPx", display.x).put("displayHeightPx", display.y)
+            .put("webViewLeftPx", window.x).put("webViewTopPx", window.y)
+            .put("webViewWidthPx", window.width).put("webViewHeightPx", window.height)
+            .put("orientation", window.orientation == Configuration.ORIENTATION_LANDSCAPE ? "landscape" : "portrait")
+            .put("rotation", window.rotation).put("smallestWidthDp", window.smallestWidthDp)
+            .put("systemFontScale", window.fontScale).put("sampledColorsInApp", colors)
+            .put("captureSequence", sequence).put("frameNonce", frameNonce));
+        status("A5_VISUAL_FRAME_ACK:" + runId + ":" + sequence + ":" + frameNonce + ":" + transcript[6]);
+    }
+
+    @SuppressWarnings("deprecation")
+    private Point realDisplaySize() {
+        Point result = new Point();
+        instrumentation.runOnMainSync(() -> activity.getWindowManager().getDefaultDisplay().getRealSize(result));
+        return result;
+    }
+
+    private static boolean sameWindow(ViewState a, ViewState b) {
+        return a.focused && b.focused && a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height
+            && a.orientation == b.orientation && a.rotation == b.rotation && a.smallestWidthDp == b.smallestWidthDp
+            && a.fontScale == b.fontScale;
+    }
+
+    /** Read-only snapshot: do not repair scroll/route changes during the READY/ACK interval. */
+    private String operatorSurfaceSignature(String surface, String expectedLayout) throws Exception {
+        String anchor;
+        if ("privacy".equals(surface)) anchor = "document.querySelector('[data-testid=\"mobile-privacy-view\"] h2')";
+        else if ("hot".equals(surface)) anchor = "document.querySelector('[data-testid=\"mobile-empty-state\"] p')";
+        else if ("library".equals(surface)) anchor = "[...document.querySelectorAll('main article h3')].find(h=>h.textContent.trim()==="
+            + quote(SAMPLE_TITLES[0]) + ")";
+        else throw new IllegalArgumentException("Unknown operator frame surface");
+        Object location = eval("(()=>{const e=" + anchor + ";if(!e)return null;"
+            + "const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;"
+            + "if(r.width<=0||r.height<=0||r.top<0||r.bottom>innerHeight||!e.contains(document.elementFromPoint(x,y)))return null;"
+            + "return [r.x,r.y,r.width,r.height,scrollX,scrollY,...['main','.gn-adaptive-list','.gn-adaptive-detail']"
+            + ".map(s=>document.querySelector(s)?.scrollTop??-1)];})()");
+        assertTrue("Missing the same real, unobscured content in the operator frame", location instanceof JSONArray);
+        JSONObject current = layout();
+        assertTrue("Operator frame must remain on the installed settled WebView",
+            Arrays.asList("https://localhost", "http://localhost").contains(current.getString("localOrigin"))
+                && current.optBoolean("fontsSettled"));
+        assertTrue("The acknowledged frame layout must match the original measured DOM", expectedLayout.equals(current.toString()));
+        return current.toString() + ":" + location.toString();
     }
 
     private void frameVisibleContent(String surface) throws Exception {

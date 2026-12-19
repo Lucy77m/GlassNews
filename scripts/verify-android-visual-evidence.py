@@ -18,6 +18,10 @@ PERMISSIONS = (
 CANVAS = dict(zip(PAPERS, ("#f3f4f6", "#f2efe9", "#f3eae1", "#edefec", "#131312")))
 HEX64 = re.compile(r"[0-9a-f]{64}")
 HEX40 = re.compile(r"[0-9a-f]{40}")
+HEX32 = re.compile(r"[0-9a-f]{32}")
+ORIGINAL_CAPTURE = "UiAutomation.takeScreenshot, entire Android display"
+OPERATOR_CAPTURE = "Emulator host console screenrecord screenshot, entire Android display"
+OPERATOR_PICK = "emulator-console-screenrecord-screenshot"
 SCREENS = (Path(__file__).resolve().parents[1] / "artifacts/mobile-a5/screens").resolve()
 
 
@@ -51,6 +55,65 @@ def png_dimensions(data):
     return width, height
 
 
+def operator_capture_frames(root, log, device, receipt, entries, start_token, finish_token, receipt_sha):
+    host = json.loads(load_small(checked_path(root, "host-capture.json")))
+    identity = ("runId", "sourceCommit", "shape", "mode", "avdName", "serial", "adbServerPort", "appApkSha256", "testApkSha256")
+    require(host["schema"] == 1 and host["result"] == "CAPTURED" and host["backend"] == OPERATOR_PICK
+            and host["originalFullDisplay"] is True and host["uiAutomationScreenshot"] == "NOT_RUN"
+            and host["guestOffline"] is True and host["ownedEmulator"] is True and host["privateProfile"] is True,
+            "The host receipt is not the verified original emulator console screen capture")
+    require(all(host[key] == device[key] for key in identity) and host["androidApi"] == device["api"]
+            and host["deviceReceiptSha256"] == receipt_sha and host["posture"] == receipt["operatorPosture"],
+            "The host console receipt does not match the device, APKs or live Android receipt")
+    require(re.search(r"(?m)^INSTRUMENTATION_CODE: -1\s*$", log)
+            and not re.search(r"(?m)^\s*INSTRUMENTATION_(?:FAILED|ABORTED)|^INSTRUMENTATION_STATUS_CODE: -", log),
+            "The original Android test did not finish normally")
+    host_frames = host["frames"]
+    require(isinstance(host_frames, list) and len(host_frames) == len(entries), "Incomplete console frame receipts")
+    lines = log.splitlines()
+    frame_lines = [line for line in lines if re.match(r"INSTRUMENTATION_STATUS: a5Visual=A5_VISUAL_FRAME_(?:READY|ACK):", line)]
+    previous = lines.index(start_token)
+    used = set()
+    run = receipt["runId"]
+    require(len(frame_lines) == 2 * len(entries), "Missing, extra or replayed console frame exchanges")
+    for ordinal, host_frame in enumerate(host_frames, start=1):
+        stem = host_frame["stem"]
+        nonce = host_frame["frameNonce"]
+        require(HEX32.fullmatch(nonce) and nonce not in used and re.fullmatch(r"[A-Za-z0-9-]{1,100}", stem),
+                "Reused frame nonce or unsafe console frame label")
+        used.add(nonce)
+        dimensions = ("displayWidthPx", "displayHeightPx", "webViewLeftPx", "webViewTopPx", "webViewWidthPx", "webViewHeightPx")
+        require(all(type(host_frame[k]) is int for k in dimensions), "Console dimensions must be measured native pixels")
+        w, h, x, y, vw, vh = [host_frame[key] for key in dimensions]
+        ready = f"INSTRUMENTATION_STATUS: a5Visual=A5_VISUAL_FRAME_READY:{run}:{ordinal}:{stem}:{w}x{h}:{x},{y},{vw},{vh}:{nonce}"
+        ack = f"INSTRUMENTATION_STATUS: a5Visual=A5_VISUAL_FRAME_ACK:{run}:{ordinal}:{nonce}:{host_frame['sha256']}"
+        require(host_frame["ready"] == ready and host_frame["acknowledged"] == ack
+                and frame_lines[2*(ordinal-1):2*ordinal] == [ready, ack],
+                "The exact Android frame READY/ACK did not bracket this original PNG")
+        require(previous < lines.index(ready) < lines.index(ack) < lines.index(finish_token),
+                "The original compositor frame is outside its Android test window")
+        previous = lines.index(ack)
+    return host_frames
+
+
+def verify_operator_item(ordinal, item, host_frame, dims):
+    require(type(host_frame["sequence"]) is int and type(item["captureSequence"]) is int
+            and host_frame["sequence"] == ordinal == item["captureSequence"]
+            and host_frame["frameNonce"] == item["frameNonce"]
+            and host_frame["file"] == item["file"] == host_frame["stem"] + ".png"
+            and host_frame["consoleResponse"] == "OK" and host_frame["freshConsoleDirectory"] is True
+            and re.fullmatch(r"Screenshot_[0-9]{6,18}\.png", host_frame["consoleFilename"]),
+            "Console did not produce this original, unique frame")
+    receipt_fields = ("sha256", "bytes", "displayWidthPx", "displayHeightPx", "webViewLeftPx", "webViewTopPx",
+                      "webViewWidthPx", "webViewHeightPx", "sampledColorsInApp")
+    require(all(host_frame[field] == item[field] for field in receipt_fields),
+            "Host and Android differ about the exact frame bytes, crop or sampled colors")
+    x, y, vw, vh = [item[attr] for attr in ("webViewLeftPx", "webViewTopPx", "webViewWidthPx", "webViewHeightPx")]
+    require(x >= 0 and y >= 0 and vw >= 1 and vh >= 1 and x + vw <= dims[0] and y + vh <= dims[1]
+            and type(item["sampledColorsInApp"]) is int and 5 <= item["sampledColorsInApp"] <= 32,
+            "Operator capture did not sample the same non-blank, in-bounds native WebView")
+
+
 def read_bundle(directory):
     root = directory.resolve(strict=True)
     require(root.is_dir() and root != SCREENS and root.is_relative_to(SCREENS), "Bundle must be in artifacts/mobile-a5/screens")
@@ -67,7 +130,14 @@ def read_bundle(directory):
     require(re.fullmatch(r"[0-9a-f]{32}", run) and HEX40.fullmatch(rev), "Missing pinned run/source identifier")
     require(receipt["appId"] == "com.glassnews.app.mobile", "Wrong installed app")
     require(receipt["hardware"] in ("ranchu", "goldfish") and receipt["activeNetwork"] == "ABSENT", "Not the dedicated offline virtual hardware")
-    require(receipt["captureMethod"] == "UiAutomation.takeScreenshot, entire Android display", "No actual Android compositor capture evidence")
+    capture = receipt.get("captureMode", "uiautomation")
+    require(capture in ("uiautomation", "operator-png"), "Unknown real Android capture transport")
+    if capture == "operator-png":
+        require(receipt["captureMethod"] == OPERATOR_CAPTURE and receipt.get("uiAutomationScreenshot") == "NOT_RUN"
+                and device.get("captureMode") == "operator-png", "No explicit operator-compositor capture mode")
+    else:
+        require(receipt["captureMethod"] == ORIGINAL_CAPTURE and receipt.get("uiAutomationScreenshot", "PASS") == "PASS"
+                and device.get("captureMode", "uiautomation") == "uiautomation", "No actual Android screenshot API capture evidence")
     require(receipt["deviceClass"] == "Android emulator; not physical hardware", "Invalid device class")
     require(isinstance(receipt["androidApi"], int) and receipt["androidApi"] >= 24, "Missing Android system API")
     require(device["ownedEmulator"] is True and device["privateProfile"] is True and device["guestOffline"] is True,
@@ -109,7 +179,15 @@ def read_bundle(directory):
     require(mode == "rotate" and companion == "none"
             or mode != "rotate" and (expected_asset_source == "library" or companion.startswith("explicit offline Hot empty-state")),
             "Unknown content fixture")
-    for item in entries:
+    if capture == "operator-png":
+        operator_frames = operator_capture_frames(root, raw_log, device, receipt, entries, start_token, finish_token, sha(receipt_bytes))
+    else:
+        require(not (root / "host-capture.json").exists(), "Do not mix default screenshot API evidence with operator PNGs")
+        require("a5Visual=A5_VISUAL_FRAME_READY:" not in raw_log and "a5Visual=A5_VISUAL_FRAME_ACK:" not in raw_log,
+                "Unexpected host application frame exchange in the direct screenshot API receipt")
+        operator_frames = None
+
+    for ordinal, item in enumerate(entries, start=1):
         name = item["file"]
         require(re.fullmatch(r"[A-Za-z0-9-]+\.png", name) and name not in names, "Unsafe or duplicate screenshot path")
         png = load_small(checked_path(root, name), 64_000_000)
@@ -117,6 +195,8 @@ def read_bundle(directory):
         require(HEX64.fullmatch(item["sha256"]) and sha(png) == item["sha256"] and len(png) == item["bytes"],
                 "Screenshot digest or size mismatch")
         require(dims == (item["displayWidthPx"], item["displayHeightPx"]), "PNG size does not match the real device")
+        if operator_frames is not None:
+            verify_operator_item(ordinal, item, operator_frames[ordinal-1], dims)
         width = item["viewportWidth"]
         require(isinstance(width, int) and width > 0 and item["mainWidth"] > 0 and item["viewportHeight"] > 0
                 and item["webViewWidthPx"] <= dims[0] and item["webViewHeightPx"] <= dims[1],
@@ -166,6 +246,7 @@ def read_bundle(directory):
 
     return {"bundle": str(root.relative_to(SCREENS)), "sourceCommit": rev, "runId": run, "shape": shape, "mode": mode,
             "androidApi": receipt["androidApi"], "androidRelease": receipt["androidRelease"], "avdName": avd_name,
+            "captureMode": capture, "uiAutomationScreenshot": "NOT_RUN" if capture == "operator-png" else "PASS",
             "serial": device["serial"], "posture": posture, "observedAndroidDeviceState": device.get("observedAndroidDeviceState"),
             "apkSha256": apk_sha, "testApkSha256": tests_sha, "receiptSha256": sha(receipt_bytes), "count": len(entries),
             "companion": expected_asset_source if mode != "rotate" else None, "images": observed}
@@ -195,6 +276,8 @@ def main():
         out = {"scope": "Local verification of collected Android emulator PNGs and operator receipts; no browser fallback, no device launched",
                "privacyMatrix40": "PASS" if matrix_complete else "INCOMPLETE",
                "matrixCompanions": {role: r["companion"] for role, r in roles.items()},
+               "matrixCaptureModes": {role: r["captureMode"] for role, r in roles.items()},
+               "uiAutomationScreenshot": {r["runId"]: r["uiAutomationScreenshot"] for r in reports},
                "foldPostureSamples": "PASS" if two_observed_fold_states else "INCOMPLETE", "foldLiveContinuity": "NOT_CLAIMED",
                "rotationRoles": [r["shape"] for r in reports if r["mode"] == "rotate"],
                "physicalDevice": "NOT_RUN", "screenshots": sum(r["count"] for r in reports), "runs": reports}
