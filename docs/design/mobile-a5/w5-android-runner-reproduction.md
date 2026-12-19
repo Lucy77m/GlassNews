@@ -26,6 +26,8 @@ pwsh -NoProfile -File scripts/prepare-android-w5-debug-pair.ps1 -BuildCommit $co
 
 ## 3. 运行、证据和边界
 
+独立手机 `-W5Plan monkey` 先从真实设置页写入一条当轮合成关键词，复核同一来宾原生库、主界面及引导已消失，再等显示服务报告唯一的 MainActivity 前台焦点。种子 20261219，120 个事件，间隔参数 90 ms；排除系统键、切应用和硬件键盘翻盖。保留详细完成标记，注入失败、权限错误、读日志失败均不能算成功。压力窗口单独查系统进程、应用崩溃、ANR 和 StrictMode；准备阶段的系统异常另列。旋转仍须单独执行 `-W5Plan phone-rotate`。
+
 ```powershell
 pwsh -NoProfile -File scripts/verify-android-device.ps1 -TryHeadlessAvd -W5Shape phone -W5BuildCommit $commit
 pwsh -NoProfile -File scripts/verify-android-device.ps1 -TryHeadlessAvd -W5Shape tablet -W5BuildCommit $commit

@@ -1,6 +1,18 @@
 # A5 W5 · Android 公开只读取证与实物手测清单
 
-这份清单用于执行和记录，不宣称已经通过。只在本波授权、与日用环境隔离的测试 Android 镜像和合成库执行；不使用用户设备、账户、同步服务、钥匙、用户剪贴板或私人数据。网页、桌面、Node／浏览器转接和模拟响应都不是实际 Android 公网证据。
+只在本波授权、与日用环境隔离的测试 Android 镜像和合成库执行；不使用用户设备、账户、同步服务、钥匙、用户剪贴板或私人数据。网页、桌面、Node／浏览器转接和模拟响应都不是实际 Android 公网证据。
+
+## 2026-12-19 实测
+
+三个独立的 API 37 x86_64 手机来宾，ff4406fd，调试 APK SHA-256 `9579236ad3218f7507ab364db0002a1cb206935a051e7652e245ab3b512c4e65`。各从 0 条开始，实际点击一次，原生桥各接收一次指定 GET 并结束，均恢复离线并完成 JUnit。三次 HTTP 状态都为 UNKNOWN，无法证明已到达远端服务器。下表目录相对 `artifacts/mobile-a5/w5/`，每次留有设备回执和独立的 prepared.json、receipt.json。
+
+| 入口 | UTC | 耗时 | 结果 | 目录 |
+| --- | --- | ---: | --- | --- |
+| BBC Sport 单频道刷新 | 11:05:50 | 1455 ms | ADDITIONAL_REQUEST_NOT_FOLLOWED_BY_SCOPE，另两次桥请求被阻止 | device-phone-d3fbd662ac4749ba997456fcd44d8996 |
+| Hacker News 公开讨论 | 11:07:24 | 273 ms | EMPTY_OR_ERROR_UNKNOWN，离线前置阻止三次正文读取 | device-phone-17fb15bd9ad54c028b5a231db33e59a8 |
+| BBC Technology 直接 RSS 嗅探 | 11:08:54 | 309 ms | EMPTY_OR_ERROR_UNKNOWN | device-phone-25d42e6652384eebb48099ba94b3551f |
+
+共执行 3 项，有结果 0/3，已证空 0，已证 HTTP 或传输失败 0，仅缓存 0，无法判定 3（含范围受限 1），未测 0。三次均未满足真实内容成功条件，不推断网站可用率。更早的 764a1e8e… 仅离线准备，授权过期，未发请求。现将仪器子进程标准输入独立关闭，控制台只向操作者读取单次授权；未重发任何已放行样本。
 
 ## 开始前
 

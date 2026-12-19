@@ -172,10 +172,10 @@ function Invoke-W5Monkey {
     ($steps.Contains('lifecycle-seed') -and $steps['lifecycle-seed'].result -ceq 'PASS')
  ){ 'real Settings work in this guest' }else{''}
  if(!$uiWitness){
-   # The ordinary phone rotation flow opens the real settings, dismisses onboarding
-   # through the normal UI, and restores the original orientation.
+   # Keep standalone stress independent of the separate rotation gate. The seed
+   # goes through onboarding and verifies a committed synthetic Settings value.
    if($Shape -ceq 'phone'){
-    Invoke-W5Lifecycle 'rotate-phone' ([Guid]::NewGuid().ToString('N'))
+    Invoke-W5Lifecycle 'seed' ([Guid]::NewGuid().ToString('N'))
     Wait-W5StableServices 6
    }
    Invoke-W5StartupObservation
@@ -192,26 +192,39 @@ function Invoke-W5Monkey {
  [void](Invoke-W5Adb @('shell','am','start','-W','-n',"$package/.MainActivity") 'monkey-main-view-launch.log')
  $beforeApp=(Invoke-W5Adb @('shell','pidof',$package) 'monkey-target-pid-before.log').Trim()
  if($beforeApp -cnotmatch '^[1-9][0-9]{0,8}$'){throw 'No unique target App PID before Monkey'}
- $focused=@(& $adb -P $adbPort -s $serial shell dumpsys window windows |
-   Where-Object {$_ -match ('mCurrentFocus=.*\b'+[regex]::Escape($package)+'/')})
- if($LASTEXITCODE -or $focused.Count -ne 1){throw 'No observed real foreground App window before Monkey'}
+ # Android 17 reports mCurrentFocus in the display dump. A cold launch can
+ # finish before the window transition has given MainActivity input focus.
+ $focusPattern='^\s*mCurrentFocus=Window\{[^}]*\s'+[regex]::Escape($package)+'/\S*MainActivity\}'
+ $focusWait=[Diagnostics.Stopwatch]::StartNew()
+ do{
+   Confirm-W5LiveOffline
+   $focused=@(& $adb -P $adbPort -s $serial shell dumpsys window displays |
+     Where-Object {$_ -cmatch '^\s*mCurrentFocus='})
+   if($LASTEXITCODE){throw 'Cannot read guest display focus'}
+   if($focused.Count -eq 1 -and $focused[0] -cmatch $focusPattern){break}
+   Start-Sleep -Milliseconds 400
+ }while($focusWait.Elapsed.TotalSeconds -lt 10)
+ $focused | Set-Content -LiteralPath (Join-Path $run 'monkey-focus.log')
+ if($focused.Count -ne 1 -or $focused[0] -cnotmatch $focusPattern){throw 'No observed real foreground App window before Monkey'}
  $started=(Invoke-W5Adb @('shell',"date '+%m-%d %H:%M:%S.000'") 'monkey-guest-log-window-start.log').Trim()
  if($started -cnotmatch '^\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$'){throw 'Guest clock did not produce a trustworthy log-window bound'}
  $monkeyExit=$null
- $logs=Invoke-W5Adb @('shell','monkey','-p',$package,'-s','20261219','--throttle','90','--pct-syskeys','0','--pct-appswitch','0','120') 'monkey.log' -PermitNonzero -ObservedExitCode ([ref]$monkeyExit)
+ # This phone has no hardware keyboard lid. Flip events attempted a protected
+ # input device, and the non-verbose run omitted the terminal completion line.
+ $logs=Invoke-W5Adb @('shell','monkey','-v','-p',$package,'-s','20261219','--throttle','90','--pct-syskeys','0','--pct-appswitch','0','--pct-flip','0','120') 'monkey.log' -PermitNonzero -ObservedExitCode ([ref]$monkeyExit)
  $injected=[regex]::Match($logs,'(?m)^Events injected: (?<n>\d+)\s*$')
  Wait-W5StableServices 3
  $afterSystem=$record.lastStableBinderProof.systemServerPid
  $afterApp=(Invoke-W5Adb @('shell','pidof',$package) 'monkey-target-pid-after.log' -PermitNonzero).Trim()
- $crash=Invoke-W5Adb @('logcat','-b','crash','-d','-T',$started,'-v','brief') 'monkey-guest-crash-window.log' -PermitNonzero
- $bounded=Invoke-W5Adb @('logcat','-d','-T',$started,'-v','threadtime','ActivityManager:I','AndroidRuntime:E','StrictMode:I','*:S') 'monkey-guest-anr-strictmode-window.log' -PermitNonzero
+ $crash=Invoke-W5Adb @('logcat','-b','crash','-d','-T',$started,'-v','brief') 'monkey-guest-crash-window.log'
+ $bounded=Invoke-W5Adb @('logcat','-d','-T',$started,'-v','threadtime','ActivityManager:I','AndroidRuntime:E','StrictMode:I','*:S') 'monkey-guest-anr-strictmode-window.log'
  $badApp=$logs -match ('(?im)(?:CRASH|ANR).{0,30}'+[regex]::Escape($package)) -or
    $crash -match ('Process: '+[regex]::Escape($package)+'(?:,|\s)') -or $bounded -match ('ANR in '+[regex]::Escape($package)+'\b')
  $badSystem=$beforeSystem -cne $afterSystem -or $crash -match '(?i)(?:>>> system_server <<<|Crash.*system_server|Process: system_server|FATAL EXCEPTION IN SYSTEM PROCESS)'
  $strict=@($bounded -split '[\r\n]+'|Where-Object {$_ -match 'StrictMode.*(?:violation|policy)'})
  $appIdReg=if($afterApp -cmatch '^[1-9][0-9]{0,8}$'){"(?:$beforeApp|$afterApp)"}else{$beforeApp}
  $strictApp=@($strict|Where-Object {$_ -match ('^\S+\s+\S+\s+'+$appIdReg+'\s+')}).Count
- $done=$monkeyExit -eq 0 -and $injected.Success -and $injected.Groups['n'].Value -ceq '120' -and $logs -match 'Monkey finished' -and $logs -notmatch '(?im)Monkey aborted'
+ $done=$monkeyExit -eq 0 -and $injected.Success -and $injected.Groups['n'].Value -ceq '120' -and $logs -match 'Monkey finished' -and $logs -notmatch '(?im)Monkey aborted|Injection Failed|Permission denied'
  $steps.monkey=@{result=if($done -and !$badApp -and !$badSystem){'PASS'}else{'FAIL'};seed=20261219;requestedEvents=120
   injectedEvents=$injected.Groups['n'].Value;terminalExitCode=$monkeyExit;complete=$done;foregroundProof=$uiWitness
   appCrashOrAnr=$badApp;guestSystemFault=$badSystem;appObservedStrictModeLines=$strictApp;allGuestStrictModeLines=$strict.Count
@@ -357,6 +370,10 @@ function Invoke-W5OwnedLanSession {
   Confirm-W5LiveOffline
   $seed=Invoke-W5LanInterop -Phase seed
   if($seed.status -cne 'PASS'){throw 'No successful Android v4 synthetic LAN seed'}
+  # The guest may restart system_server as instrumentation leaves the task.
+  # Require stable connectivity services again before reading either route table.
+  Wait-W5StableServices 6
+  $steps['lan-before-route-system-pid']=$record.lastStableBinderProof.systemServerPid
   # Read the existing route to the emulator's official host alias. Do not change it
   # or enable any WAN route for this paired, explicitly authorized fixture.
   $defaultChecks=[ordered]@{}

@@ -2,6 +2,18 @@
 
 ## W5 开始 · Android 模拟器／互通
 
+### 12 月 19 日续验 · 仍在 W5
+
+**未全通过**。文件往返、折叠姿态连续性、单轮手机压力通过。旋转被模拟器系统崩溃中断，LAN 配对未满足路由隔离条件，详见[设备台账](audit-ledger.md)。[公开实测](w5-public-probes-and-manual-checklist.md)三项各触发一次原生 GET，可确认新内容 0/3，HTTP 均未知。物理设备项目仍 NOT_RUN。最终运行器对应的本地 A5 测试 59 文件、235/235，不替代设备结论。
+
+- **Monkey 短测通过**。ff4406fd 手机 `device-phone-cb6d022f400f4ec68a5c0cfda22241f0`，无引导主界面及原生库已验证。前台 MainActivity，种子 20261219，120/120、五类丢弃均 0、正常结束且退出 0。20:16:22 起的来宾压力窗口中应用 PID 5900、系统 PID 4558 均未变，未见 FATAL、ANR 或 StrictMode。准备阶段系统进程有变化，不计入稳定运行时长。先前 5f875c39… 虽报告 120，存在翻盖注入拒绝且无完成标记，仍记失败。后一次排除硬件键盘翻盖，不含长稳、横竖屏或权限验证。
+
+以下证据在本地忽略目录 `artifacts/mobile-a5/w5/`。每个设备目录均有 `w5-device-receipt.json`。
+
+- **折叠姿态连续性通过**。23b252c 的 `device-fold-642cc1a2ad7a44d1a7f1820534be84fb`，Android 回读 OPENED(3) → CLOSED(1)。同一进程、同一 Activity、同一收藏页保留三项。已复核两张 PNG 及各自摘要。两图均 1768×2208，网页宽均 673 CSS px，不能证明外屏或跨断点重排。取证传输时系统进程已变化，不能据此断言系统稳定。
+- **文件双向互通通过**。ff4406fd 启动 `device-phone-20705089101c494c93ffee7579a915f8`，同一对调试 APK 在 `device-phone-32dd26b106814806b3c5ca8ada879221` 完成 11 个阶段。桌面 v23 普通备份首次／重放 2／2 条，追加 .gnxfer 后首次／重放 3／3 条。原 Activity 销毁，新 WebView 在同任务、同进程重读三项。文件选择结果由测试提供，原生分享 Intent 被截获，未发送给外部接收方。
+- 手机导出 2,661 B，SHA-256 `6614af8fb045475f9e36a8f9f43f10a1bade7362402b1c36fa4ded6b31facbc7`。独立桌面 SQLite v23 读取这些字节，恢复 3 条、重放新增 0、保留接收端独有收藏、取消无写入、完整性 ok。桌面证据在 `avd-files-build-ff4406fd1c26bacaa21b1aa846a700bf0c5f51bb/artifacts/mobile-a5/w5/avd-files-849f464f0e144cc4975142acd8a7385f/verified-exact-w5-roundtrip.json`，SHA-256 `3ecb983fcefa884fd6c89f9804c0b72e07bc14ed9be3afd07d249708c43e579e`。Android 单独回执保留原始未回导状态。
+
 W4 关闭后才开 W5。最初尚无 W5 设备结果，原生编译、JVM、浏览器或本机 HTTP 夹具不等价于已在 Android 上运行。按本波[账本](audit-ledger.md)分别登记环境、设备、跨端、截图矩阵、外部只读探针及实物不可测项，保留失败和当前未测。
 
 **W5 检查点（不是最终门禁）**：标准手机、平板、折叠三个受控 AVD 已创建，首台 API 37 已在独立服务启动并确认离线。主机真实 TLS 回环同步 2/2，双端文件导入/导出、配对处理的隔离回归 18/18；它们不能代替设备上的网络／权限／生命周期、公开探针、40 组合截图。相关提交见[W5 账本](audit-ledger.md)，实际读数保存在被忽略的 W5 取证目录。实物未验证项目另见[手测清单](w5-public-probes-and-manual-checklist.md)。

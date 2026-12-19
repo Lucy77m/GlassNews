@@ -2,6 +2,15 @@
 
 ## W5 开账 · 设备和跨端验证（2026-12-19）
 
+### 续验记录 · 设备证据更新
+
+- 折叠姿态下同一 Activity 保留三条收藏，外屏尺寸切换未证实；ff4406fd 两方向文件回导及重复导入已经签收。见[双向文件与姿态收据](acceptance.md)。这两项更新下文早期检查点。
+- 公开探针首次离线握手时，控制台输入延迟至仪器进程退出，窗口过期，没有放行。独立关闭子进程 stdin 后，各独立来宾在有效窗口内按 nonce 和准备凭证摘要放行一次。[三项结果](w5-public-probes-and-manual-checklist.md)均未证实返回新内容，不等于 HTTP 失败。
+- **旋转受环境阻塞**。手机 7901c26f… 的系统进程在旋转时触发 SIGABRT。ff4406fd 的 `device-phone-7d6c2a1c2b2b4bfe8c3babbc611b8726` 用宿主 GPU，仅子进程设置 `ANDROID_EMULATOR_FEATURES=-GLDMA`，emulator.stdout.log 确认关闭。Activity 测试与三帧视觉测试仍被中断，visual-rotate-guest-system-failure.log 显示 mapper.ranchu.so 的 GoldfishMapper::readFromHost 断言失败，涉及 hasReadColorBufferDma。未更改镜像、主机或应用，不能签收旋转或据此认定应用崩溃。
+- **LAN 设备配对 NOT_RUN**。ff4406fd 的 `device-phone-fec3ea330bfe42a299dfd2587ec411aa` 真实导入合成资料通过。系统进程变化后，重新连续六次确认服务稳定，无活动默认网络，但两族路由表仍分别有默认路由。未启桌面监听、未提交配对资料。正常与重复配对、授权与拒权、错误指纹、错误码及过期在该链路均未测。保留现行路由约束，主机验证不抵扣。
+
+**续验 · Monkey 前置隔离**。ff4406fd 的手机 f913816f… 在任何随机事件前即报 `INSTRUMENTATION_ABORTED: System has crashed`，系统进程 665→2744。独立压力项改用现有真实设置写入用例完成引导，仍须验证同机无引导主界面、原生库、前台焦点、120 事件和日志；旋转单列，不取消、不代签。
+
 **前置**：W4 产品 fb4bf59／交接 09cdf87，移动工作树干净。桌面 main 只读核对仍为 c17fed5；现有 plans/CURRENT.md 小改保留。W5 已获准按原范围进行，不扩大为系统重启、变更 Windows 虚拟化/防护、触碰私有设备或使用真实服务账户。
 
 | 待验工作 | 隔离方法与实际门槛 | 起点 |

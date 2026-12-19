@@ -79,6 +79,8 @@ function Start-A5PublicReadTransport($Session) {
  if($script:A5PublicOwnedClients.ContainsKey($Session.Nonce)){throw 'Public-read client for nonce already exists'}
  $info=[Diagnostics.ProcessStartInfo]::new($adb)
  $info.UseShellExecute=$false;$info.CreateNoWindow=$true
+ # Only the operator prompt may consume console input during the READY window.
+ $info.RedirectStandardInput=$true
  $info.RedirectStandardOutput=$true;$info.RedirectStandardError=$true
  $argv=@('-P',[string]$Session.Port,'-s',$Session.Serial,'shell','am','instrument','-w','-r',
     '-e','a5Fixture','owned-avd','-e','a5RunId',$Session.Nonce,'-e','a5PublicCommit',$Session.Commit,
@@ -89,6 +91,7 @@ function Start-A5PublicReadTransport($Session) {
  $Session.Process=[Diagnostics.Process]::Start($info)
  if(!$Session.Process) {throw 'Scoped instrumentation client could not start'}
  $script:A5PublicOwnedClients.Add($Session.Nonce,$Session.Process)
+ $Session.Process.StandardInput.Close()
  # Drain stderr without keeping it. Do not store adb/instrumentation dumps or app stdout.
  $Session.Drain=$Session.Process.StandardError.BaseStream.CopyToAsync([IO.Stream]::Null)
  $Session.Line=$Session.Process.StandardOutput.ReadLineAsync()
