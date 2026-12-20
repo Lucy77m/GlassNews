@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+android/keystore.properties
+*.jks
+*.keystore
 
 # Local-First databases, caches & simulation artifacts
 *.db

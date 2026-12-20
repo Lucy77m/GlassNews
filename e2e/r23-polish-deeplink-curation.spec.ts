@@ -59,6 +59,7 @@ test('R23 polish, deep links, reading history, curation and diagnostics in real 
   const executablePath = process.env.GLASSNEWS_TEST_EXE
   try {
     const app = await electron.launch({
+      locale: 'zh-CN',
       executablePath,
       chromiumSandbox: process.platform === 'linux',
       args: [...(executablePath ? [] : ['.']), '--user-data-dir=' + dir],

@@ -55,6 +55,7 @@ test('crash loop restores the current view within 3s and enters safe mode on the
   const dir = mkdtempSync(join(tmpdir(), 'gn-r24-crash-e2e-'))
   writeOfflineSettings(dir)
   const app = await electron.launch({
+    locale: 'zh-CN',
     args: launchArgs(dir),
     env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1' },
     timeout: 45_000,
@@ -121,6 +122,7 @@ test('unclean exit prompt appears and a failed view chunk is isolated by the vie
     return { source: join(assets, chunk), backup: join(assets, chunk + '.r24-e2e-bak') }
   })()
   const app = await electron.launch({
+    locale: 'zh-CN',
     args: launchArgs(dir),
     env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1' },
     timeout: 45_000,
@@ -168,6 +170,7 @@ test('quick_check failure keeps the corrupt database on cancel and restores a co
   const backupPath = join(sourceDir, 'r24-valid-backup.json')
 
   const sourceApp = await electron.launch({
+    locale: 'zh-CN',
     args: launchArgs(sourceDir),
     env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1' },
     timeout: 45_000,
@@ -195,6 +198,7 @@ test('quick_check failure keeps the corrupt database on cancel and restores a co
 
   // 1) No auto backup yet: recovery dialog offers cancel/export, cancel quits and leaves bytes untouched.
   const cancelApp = await electron.launch({
+    locale: 'zh-CN',
     args: launchArgs(corruptDir, DIALOG_HARNESS),
     env: {
       ...process.env,
@@ -219,6 +223,7 @@ test('quick_check failure keeps the corrupt database on cancel and restores a co
   copyFileSync(backupPath, join(corruptDir, 'auto-backups', 'glassnews-auto-2026-12-18T00-00-00-000Z.json'))
   writeFileSync(dialogLog, '', 'utf8')
   const restoreApp = await electron.launch({
+    locale: 'zh-CN',
     args: launchArgs(corruptDir, DIALOG_HARNESS),
     env: {
       ...process.env,

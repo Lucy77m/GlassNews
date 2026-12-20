@@ -245,6 +245,7 @@ test('R22 navigation, sources directory, comments and web scroll-top in real des
   const executablePath = process.env.GLASSNEWS_TEST_EXE
   try {
     const app = await electron.launch({
+      locale: 'zh-CN',
       executablePath,
       chromiumSandbox: process.platform === 'linux',
       args: [...(executablePath ? [] : ['.']), '--user-data-dir=' + dir],

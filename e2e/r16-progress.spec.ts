@@ -8,6 +8,7 @@ test('desktop catch-up, evidence, reversible exclusion and acknowledgment surviv
   const dir = mkdtempSync(join(tmpdir(), 'gn-r16-e2e-'))
   const executablePath = process.env.GLASSNEWS_TEST_EXE
   const launch = () => electron.launch({
+    locale: 'zh-CN',
     executablePath, chromiumSandbox: process.platform === 'linux',
     args: [...(executablePath ? [] : ['.']), '--user-data-dir=' + dir],
     env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1' },

@@ -8,6 +8,7 @@ test('R19 creator dossier workbench: 4th watchlist tab, glass budget <= 8, creat
   const executablePath = process.env.GLASSNEWS_TEST_EXE
   try {
     const app = await electron.launch({
+      locale: 'zh-CN',
       executablePath,
       chromiumSandbox: process.platform === 'linux',
       args: [...(executablePath ? [] : ['.']), '--user-data-dir=' + dir],

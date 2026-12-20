@@ -108,10 +108,11 @@ export function cleanupProfile(profile) {
 function launchOptions(profile, packaged = false) {
   requireTestProfile(profile)
   assert.equal(process.platform, 'win32', 'R25 drill and soak are Windows gates')
+  const release = resolve(root, process.env.GLASSNEWS_RELEASE_DIR || 'release')
   const exe = packaged
-    ? join(root, 'release', 'r25', 'win-unpacked', 'GlassNews.exe')
+    ? join(release, 'win-unpacked', 'GlassNews.exe')
     : join(root, 'node_modules', 'electron', 'dist', 'electron.exe')
-  assert.ok(existsSync(exe), packaged ? 'Missing release/r25/win-unpacked/GlassNews.exe' : 'Install repository dependencies first')
+  assert.ok(existsSync(exe), packaged ? 'Missing win-unpacked/GlassNews.exe under GLASSNEWS_RELEASE_DIR (default: release)' : 'Install repository dependencies first')
   assert.ok(packaged || existsSync(join(root, 'out', 'main', 'index.js')), 'Run pnpm build first')
   const env = { ...process.env }
   for (const key of Object.keys(env)) {

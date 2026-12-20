@@ -16,6 +16,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 const exe = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
 const fixture = 'artifacts/e2e/fixture-v12.sqlite'
+const expectedVersion = '0.1.1'
+const expectedSchema = 23
 const quickClose = process.argv.includes('--quick-close')
 const verifyShortcuts = process.argv.includes('--verify-shortcuts')
 const offline = quickClose || process.argv.includes('--offline')
@@ -101,7 +103,7 @@ async function launch({ fresh = false, blockDns = false } = {}) {
   }
   mkdirSync(env.XDG_CONFIG_HOME, { recursive: true })
   app = await electron.launch({
-    executablePath: exe, chromiumSandbox: true, env, timeout: 45_000 * scale,
+    executablePath: exe, chromiumSandbox: true, locale: 'zh-CN', env, timeout: 45_000 * scale,
     args: [
       ...(fresh ? ['--hidden'] : ['--user-data-dir=' + original]),
       ...(blockDns ? ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] : []),
@@ -137,10 +139,10 @@ async function launch({ fresh = false, blockDns = false } = {}) {
     pass(installed ? '已安装 .deb 的自启创建、禁用隐藏自启与删除' : '未安装的 Linux 包拒绝写入自启项')
   }
   if (exe.endsWith('.AppImage')) expect(caps).toMatchObject({ isPortable: true, canSetLoginItem: false })
-  expect((await page.evaluate(() => window.glassNewsDesktop.storageGetStats())).schemaVersion).toBe(16)
+  expect((await page.evaluate(() => window.glassNewsDesktop.storageGetStats())).schemaVersion).toBe(expectedSchema)
   expect(await page.evaluate(() => window.glassNewsDesktop.listCredentials())).toEqual({})
   expect(await page.evaluate(() => window.glassNewsDesktop.updaterGetState())).toMatchObject({
-    currentVersion: '0.1.0', configured: true,
+    currentVersion: expectedVersion, configured: true,
     status: caps.isPortable ? 'portable' : 'idle', manualOnly: true, downloadUrl: undefined,
   })
   await app.evaluate(({ dialog }, path) => {
@@ -174,7 +176,7 @@ async function waitForColdSync() {
     const adapters = await window.glassNewsDesktop.backendAdapterStatuses('cn-direct')
     return adapters.some(row => row.lastSyncedAt)
   }), { timeout: 90_000 * scale }).toBe(true)
-  await expect(page.getByRole('button', { name: '立即刷新全网实时热点' })).toBeEnabled({ timeout: 90_000 * scale })
+  await expect(page.getByRole('button', { name: '刷新热点', exact: true })).toBeEnabled({ timeout: 90_000 * scale })
 }
 
 async function confirmOfflineEmpty() {
@@ -279,9 +281,9 @@ async function closeDuringInitialSync() {
   // Check the actual UI and click within the same task. Waiting for the next
   // Playwright round trip here could let a fast offline sync complete first.
   await page.waitForFunction(() => {
-    const sync = document.querySelector('[aria-label="立即刷新全网实时热点"]')
+    const sync = document.querySelector('button[aria-label="刷新热点"]')
     const close = document.querySelector('button[aria-label="关闭窗口"]')
-    if (!sync?.textContent.includes('刷新中') || !close ||
+    if (!sync?.querySelector('svg.animate-spin') || !close ||
       !sync.matches(':disabled, [aria-disabled="true"], [data-disabled]')) return false
     close.click()
     return true
@@ -296,7 +298,7 @@ async function closeDuringInitialSync() {
     errorLogLines: log.split('\n').filter(line => line.includes('[ERROR]')).length,
   })
   expect(report.shutdown).toMatchObject({ fdsReleased: true, cleanExitLog: true, errorLogLines: 0 })
-  expect(inspect(original).schema).toBe(16)
+  expect(inspect(original).schema).toBe(expectedSchema)
   pass('首轮同步中关闭：主进程无 IPC 异常，已退出并释放文件，数据库完整', report.shutdown)
 }
 
@@ -305,7 +307,7 @@ async function desktopSuite() {
   copyFileSync(fixture, join(original, 'glassnews.db'))
   expect(inspect(original)).toMatchObject({ schema: 12, count: 0 })
   await launch({ blockDns: offline })
-  pass('Linux 打包态、沙箱启动、隔离目录与 SQLite v12 → v14')
+  pass('Linux 打包态、沙箱启动、隔离目录与 SQLite v12 → v' + expectedSchema)
   if (offline) await confirmOfflineEmpty()
   else {
     await waitForColdSync()
@@ -336,7 +338,7 @@ async function desktopSuite() {
   expect(cached.plainText).toBe('R11 离线正文')
   await closeWindow()
   const next = inspect(original)
-  expect(next.schema).toBe(16)
+  expect(next.schema).toBe(expectedSchema)
   for (const id of initial.ids) expect(next.ids.has(id)).toBe(true)
   pass('重启保留原有新闻、收藏、索引与离线正文，完整性与外键检查通过', { retained: initial.count })
 
@@ -355,7 +357,7 @@ async function desktopSuite() {
   await expect.poll(favorite).toBe(savedId)
   await expect.poll(search).toContain(topicId)
   await closeWindow()
-  expect(inspect(target).schema).toBe(16)
+  expect(inspect(target).schema).toBe(expectedSchema)
   pass('全新 XDG 目录：无托盘可见启动、断网空态、还原、自动重载、收藏和索引，正常退出')
 }
 

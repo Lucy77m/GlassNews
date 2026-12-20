@@ -276,6 +276,32 @@ describe('R22 W3 · verified source directory contract', () => {
     expect(filterSourceDirectory(SOURCE_DIRECTORY, { query: 'no-such-source-zzzz' })).toEqual([])
   })
 
+  it('offers The Stack as a distinct opt-in source without rewriting existing Register subscriptions', () => {
+    const oldUrl = 'https://www.theregister.com/headlines.atom'
+    const entry = getDirectoryEntryById('dir-gl-thestack')!
+    expect(entry).toMatchObject({
+      label: 'The Stack', url: 'https://www.thestack.technology/rss/',
+      networkTier: 'global', category: 'tech', language: 'en', capabilities: ['fulltext'],
+    })
+    expect(getDirectoryEntryById('dir-gl-theregister')).toBeUndefined()
+    expect(isDirectorySourceSubscribed(DEFAULT_SETTINGS, entry)).toBe(false)
+
+    const legacy: DirectorySettingsShape = {
+      sources: {
+        ...DEFAULT_SETTINGS.sources,
+        globalRssPresets: [
+          ...DEFAULT_SETTINGS.sources.globalRssPresets,
+          { id: 'dir-gl-theregister', label: 'The Register', url: oldUrl, category: 'tech', enabled: true },
+        ],
+      },
+    }
+    expect(isDirectorySourceSubscribed(legacy, entry)).toBe(false)
+    const updated = subscribeDirectorySource(legacy, entry)
+    expect(updated.sources.globalRssPresets.find((preset) => preset.id === 'dir-gl-theregister'))
+      .toMatchObject({ label: 'The Register', url: oldUrl, enabled: true })
+    expect(isDirectorySourceSubscribed(updated, entry)).toBe(true)
+  })
+
   it('subscribes and unsubscribes idempotently across presets, custom URLs and new entries', () => {
     const entryA: SourceDirectoryEntry = {
       id: 'dir-test-a', label: 'A', url: 'https://a.example/feed', description: 'a',

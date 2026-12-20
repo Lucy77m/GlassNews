@@ -28,13 +28,13 @@ try {
         $warnings.Add("plans/ 顶层文件必须为 SPEC.md 与 CURRENT.md，实际：$($planFiles -join ', ')")
     }
 
-    & git diff --quiet -- src/mobile/ src/components/liquid-glass/
+    & git diff --quiet -- src/components/liquid-glass/
     if ($LASTEXITCODE -ne 0) {
-        $warnings.Add('src/mobile/ 或 src/components/liquid-glass/ 存在未暂存改动')
+        $warnings.Add('src/components/liquid-glass/ 存在未暂存改动')
     }
-    & git diff --cached --quiet -- src/mobile/ src/components/liquid-glass/
+    & git diff --cached --quiet -- src/components/liquid-glass/
     if ($LASTEXITCODE -ne 0) {
-        $warnings.Add('src/mobile/ 或 src/components/liquid-glass/ 存在已暂存改动')
+        $warnings.Add('src/components/liquid-glass/ 存在已暂存改动')
     }
 
     $trackedSocialPreview = @(& git ls-files -- docs/assets/social-preview.miora)

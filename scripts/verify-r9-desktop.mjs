@@ -117,7 +117,7 @@ function seedReaderFixture() {
 
 try {
   app = await electron.launch({
-    ...(packaged ? { executablePath: resolve(process.env.GLASSNEWS_TEST_EXE || 'release/r24/win-unpacked/GlassNews.exe') } : {}),
+    ...(packaged ? { executablePath: resolve(process.env.GLASSNEWS_TEST_EXE || 'release/win-unpacked/GlassNews.exe') } : {}),
     args: [...(packaged ? [] : ['.']), `--user-data-dir=${userDataDir}`],
     env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1', ELECTRON_ENABLE_LOGGING: '0' },
     timeout: 25_000,

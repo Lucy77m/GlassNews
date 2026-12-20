@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [switch]$SkipPortable
+    [switch]$SkipPortable,
+    [string]$Package = 'release/GlassNews-Portable-0.1.1-x64.exe'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -29,20 +30,19 @@ try {
     Invoke-ManualCheck -Name 'r9' -FilePath 'node' -Arguments @('scripts/verify-r9-desktop.mjs')
     Invoke-ManualCheck -Name 'r10' -FilePath 'node' -Arguments @('scripts/verify-r10-desktop.mjs')
 
-    $portable = 'release/r24/GlassNews-Portable-0.1.1-x64.exe'
     if ($SkipPortable) {
         $results.Add([pscustomobject]@{ name = 'r11-portable'; status = 'NOT_RUN'; exitCode = $null })
         Write-Output 'r11-portable : NOT_RUN (requested by -SkipPortable)'
-    } elseif (Test-Path -LiteralPath $portable) {
+    } elseif (Test-Path -LiteralPath $Package) {
         Write-Output '=== r11-portable ==='
-        & pwsh.exe -NoProfile -File 'scripts/verify-r11-portable.ps1' -Package $portable
+        & pwsh.exe -NoProfile -File 'scripts/verify-r11-portable.ps1' -Package $Package
         $code = $LASTEXITCODE
         $status = if ($code -eq 0) { 'PASS' } else { 'FAIL' }
         $results.Add([pscustomobject]@{ name = 'r11-portable'; status = $status; exitCode = $code })
         Write-Output "r11-portable : $status (exit $code)"
     } else {
         $results.Add([pscustomobject]@{ name = 'r11-portable'; status = 'NOT_RUN'; exitCode = $null })
-        Write-Output "r11-portable : NOT_RUN (missing $portable)"
+        Write-Output "r11-portable : NOT_RUN (missing $Package)"
     }
 } finally {
     Pop-Location

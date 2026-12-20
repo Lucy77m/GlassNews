@@ -10,7 +10,7 @@ test('desktop bridge, v20, capture, immediate search and relaunch',async()=>{
   let id=''
   try {
     for(const first of [true,false]) {
-      const app=await electron.launch({executablePath,chromiumSandbox:process.platform === 'linux',
+      const app=await electron.launch({executablePath,locale:'zh-CN',chromiumSandbox:process.platform === 'linux',
         args:[...(executablePath?[]:['.']),'--user-data-dir='+dir],
         env:{...process.env,GLASSNEWS_DISABLE_TRAY:'1'},timeout:45000})
       try{

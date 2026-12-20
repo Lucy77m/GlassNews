@@ -540,9 +540,9 @@ export const SOURCE_DIRECTORY: SourceDirectoryEntry[] = [
     capabilities: ['fulltext'],
   },
   {
-    id: 'dir-gl-theregister',
-    label: 'The Register',
-    url: 'https://www.theregister.com/headlines.atom',
+    id: 'dir-gl-thestack',
+    label: 'The Stack',
+    url: 'https://www.thestack.technology/rss/',
     description: '企业 IT、云计算与系统新闻。',
     networkTier: 'global',
     category: 'tech',

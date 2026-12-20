@@ -1,0 +1,196 @@
+name: Build release artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-linux-x64:
+    name: Linux x64 (AppImage + deb)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install desktop test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth fonts-noto-cjk desktop-file-utils libgtk-3-0 libnss3 libasound2 libnotify4
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate the synthetic v12 profile for packaged upgrade verification
+        run: pnpm exec vitest run tests/r11-quality.test.ts -t 'exports a synthetic v12 profile for the isolated packaged upgrade'
+
+      - name: Package and verify both Linux formats without publishing
+        run: pnpm package:linux
+
+      - name: Verify packaged desktop offline using an isolated profile
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline
+
+      - name: Verify packaged desktop can close during initial sync
+        run: xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline --quick-close
+
+      - name: Verify the exact Linux payloads and their SHA-256 checksums
+        working-directory: release
+        run: |
+          test -s GlassNews-0.1.1-x86_64.AppImage
+          test -s GlassNews-0.1.1-amd64.deb
+          sha256sum GlassNews-0.1.1-x86_64.AppImage GlassNews-0.1.1-amd64.deb | diff - SHA256SUMS-linux.txt
+
+      - name: Upload verified Linux packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: glassnews-linux-x64
+          path: |
+            release/GlassNews-0.1.1-x86_64.AppImage
+            release/GlassNews-0.1.1-amd64.deb
+            release/SHA256SUMS-linux.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  build-macos-arm64:
+    name: macOS arm64 (DMG)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Require native arm64 runtime and build from the lockfile
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(node -p process.arch)" = arm64
+          pnpm install --frozen-lockfile
+          pnpm exec install-electron
+          pnpm build
+          pnpm exec electron-builder --mac dmg --arm64 --publish never
+
+      - name: Verify architecture and Noto Sans SC license inside the final DMG
+        run: |
+          dmg=release/GlassNews-0.1.1-arm64.dmg
+          test -s "$dmg"
+          hdiutil verify "$dmg"
+          mount_point="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_point" "$dmg" >/dev/null
+          trap 'hdiutil detach "$mount_point" >/dev/null' EXIT
+          app="$mount_point/GlassNews.app"
+          archs="$(lipo -archs "$app/Contents/MacOS/GlassNews")"
+          printf 'DMG executable architecture: %s\n' "$archs"
+          test "$archs" = arm64
+          cmp "$app/Contents/Resources/licenses/NotoSansSC-OFL.txt" node_modules/@fontsource-variable/noto-sans-sc/LICENSE
+          hdiutil detach "$mount_point" >/dev/null
+          trap - EXIT
+          cd release
+          shasum -a 256 GlassNews-0.1.1-arm64.dmg > SHA256SUMS-macos-arm64.txt
+          shasum -a 256 -c SHA256SUMS-macos-arm64.txt
+
+      - name: Upload verified macOS arm64 DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: glassnews-macos-arm64
+          path: |
+            release/GlassNews-0.1.1-arm64.dmg
+            release/SHA256SUMS-macos-arm64.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  build-macos-x64:
+    name: macOS x64 (DMG)
+    # electronDist uses the host's installed Electron. Do not build this on arm64.
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Require native Intel runtime and build from the lockfile
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(node -p process.arch)" = x64
+          pnpm install --frozen-lockfile
+          pnpm exec install-electron
+          pnpm build
+          pnpm exec electron-builder --mac dmg --x64 --publish never
+
+      - name: Fail unless the final DMG contains a pure x86_64 binary and the bundled license
+        run: |
+          dmg=release/GlassNews-0.1.1-x64.dmg
+          test -s "$dmg"
+          hdiutil verify "$dmg"
+          mount_point="$(mktemp -d)"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_point" "$dmg" >/dev/null
+          trap 'hdiutil detach "$mount_point" >/dev/null' EXIT
+          app="$mount_point/GlassNews.app"
+          archs="$(lipo -archs "$app/Contents/MacOS/GlassNews")"
+          printf 'DMG executable architecture: %s\n' "$archs"
+          test "$archs" = x86_64
+          cmp "$app/Contents/Resources/licenses/NotoSansSC-OFL.txt" node_modules/@fontsource-variable/noto-sans-sc/LICENSE
+          hdiutil detach "$mount_point" >/dev/null
+          trap - EXIT
+          cd release
+          shasum -a 256 GlassNews-0.1.1-x64.dmg > SHA256SUMS-macos-x64.txt
+          shasum -a 256 -c SHA256SUMS-macos-x64.txt
+
+      - name: Upload verified macOS x64 DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: glassnews-macos-x64
+          path: |
+            release/GlassNews-0.1.1-x64.dmg
+            release/SHA256SUMS-macos-x64.txt
+          if-no-files-found: error
+          compression-level: 0

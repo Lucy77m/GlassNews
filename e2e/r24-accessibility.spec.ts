@@ -53,6 +53,7 @@ test('R24 accessibility audit across 5 papers × 2 sizes and key overlays', asyn
   const allResults: A11yResult[] = []
 
   const app = await electron.launch({
+    locale: 'zh-CN',
     executablePath,
     chromiumSandbox: process.platform === 'linux',
     args: [...(executablePath ? [] : ['.']), '--user-data-dir=' + dir],
