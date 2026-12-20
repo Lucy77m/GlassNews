@@ -31,6 +31,8 @@ release/
 # Local-only build artifacts / reports
 artifacts/
 dist-mobile/
+dist-tauri/
+apps/desktop-tauri/gen/
 android/.gradle/
 android/build/
 android/app/build/

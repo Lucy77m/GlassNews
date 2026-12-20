@@ -35,6 +35,9 @@
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:tauri": "cargo tauri dev --config apps/desktop-tauri/tauri.conf.json",
+    "build:tauri": "vite build --config vite.tauri.config.ts",
+    "tauri:check": "cargo check -p desktop-tauri",
     "dev:mobile": "vite --config vite.mobile.config.ts --host",
     "build": "electron-vite build && node scripts/build-cli.mjs",
     "build:mobile": "vite build --config vite.mobile.config.ts",

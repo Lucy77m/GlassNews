@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/gn-domain",
+  "crates/gn-vault",
+  "crates/gn-db",
+  "crates/gn-net",
+  "crates/gn-ingest",
+  "apps/gn-cli",
+  "apps/desktop-tauri",
+]
+
+[workspace.package]
+version = "0.1.1"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/Lucy77m/GlassNews"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "warn"
+panic = "deny"
+todo = "deny"
+
+[profile.dev.package."*"]
+opt-level = 1
