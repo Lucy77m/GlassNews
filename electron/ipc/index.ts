@@ -1,3 +1,5 @@
+import { app, ipcMain } from 'electron'
+import { registerTrustedIpc, rendererEntry } from './trusted-sender'
 import { registerDesktopIpc } from './desktop-ipc'
 import { registerSettingsIpc } from './settings-ipc'
 import { registerBackendIpc } from './backend-ipc'
@@ -18,6 +20,11 @@ import { registerLanTransferIpc } from './lan-transfer-ipc'
 import type { MainIpcContext } from './types'
 
 export function registerAllIpcHandlers(ctx: MainIpcContext): void {
+  const entry = rendererEntry(app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL)
+  registerTrustedIpc(ipcMain, ctx, entry, () => registerDomains(ctx))
+}
+
+function registerDomains(ctx: MainIpcContext): void {
   registerDesktopIpc(ctx)
   registerSettingsIpc(ctx)
   registerBackendIpc(ctx)

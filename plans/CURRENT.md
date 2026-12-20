@@ -2,7 +2,7 @@
 
 ## Stage R27 当前进度（彻底审阅修复 · 严格零发布）
 
-- **阶段状态**：**W0 已完成，W1 安全 P1 已完成，W2 数据层/MCP/设置/并发已完成，W3 桌面/移动/Android 已完成（2026-12-20，本地提交）**。W2.1、W2.2、W2.3 已执行，W4 已执行，下一波为 W5，W5–W6 尚未开始。基线提交 `1fc25bf`（R26 收口，本地 `main`）。版本保持 `0.1.1` 开发态；SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts、既有 IPC 通道名与 Android 7 权限不变；严格零 `git push` / `git tag` / GitHub Release；不生成 `release/r27/`；`docs/assets/social-preview.miora` 保持未跟踪原样。
+- **阶段状态**：**W0 已完成，W1 安全 P1 已完成，W2 数据层/MCP/设置/并发已完成，W3 桌面/移动/Android 已完成（2026-12-20，本地提交）**。W2.1、W2.2、W2.3 已执行，W4、W5 已执行，下一波为 W6，尚未开始。基线提交 `1fc25bf`（R26 收口，本地 `main`）。版本保持 `0.1.1` 开发态；SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts、既有 IPC 通道名与 Android 7 权限不变；严格零 `git push` / `git tag` / GitHub Release；不生成 `release/r27/`；`docs/assets/social-preview.miora` 保持未跟踪原样。
 - **现行入口**：[简报](../docs/design/r27/brief.md) · [交接](../docs/design/r27/spec-handoff.md) · [实施计划](../docs/design/r27/implementation-plan.md) · [验收账本](../docs/design/r27/acceptance.md) · [R27 安全 ADR](../docs/adr/r27-dns-guard-and-session-policy.md)
 - **W0 交付与实测**：
   - 四份文档 `docs/design/r27/{brief,spec-handoff,implementation-plan,acceptance}.md`；同步 `AGENTS.md` 目录索引与 R27 开发态补充、`plans/SPEC.md` Stage R27 验收样板、`plans/CURRENT.md` 本节。
@@ -17,6 +17,7 @@
 - **W2.3 数据与并发复验**（2026-12-20，基于 `fc9adcf`）：21-B1 查询错误传播、21-C1 设置原件保护、21-C2 三类任务互斥已修。全量 1562 通过、22 跳过，R27 77/77，R24 备份升级 18/18，桌面启动重启 1/1。B-06 留 W6。下一波 W3 包含 21-D1、21-E1。见[验收账本](../docs/design/r27/acceptance.md) W2.3。
 - **W3 桌面、移动与 Android 交付与实测**（2026-12-20，基于 `f2ea4c5`，本地提交）：D-04–D-15、21-D1、21-E1、RD-01 已落地，D-16 按 P3 仅入账。桌面：新增 `src/lib/use-request-scope.ts` 修复 `ShortcutRecorder`（失败解除 loading 并保留重试）、`DailyBriefingModal`、`RumorDeskWorkspace`、`ReadingHistoryPane`、`ReadingStatsCard`、`SourceQualityPanel`、`use-article-highlights` 的异步竞态/未捕获拒绝；`useDialogFocus` 为 `RuleEditorModal`、`WebhookChannelModal`、`WebWatchPickerModal`、`SourceConnectivityDialog`、`AudioQueueDrawer` 补焦点陷阱/Escape/焦点还原，`auditNativeNotice` 覆盖 W1/W2 四语通知。移动：`MobileRumorDeskView`、`MobileCommentsPanel`（刷新清空旧提炼并使迟到结果失效）、`MobileDossierView`、`MobileAudioQueueSheet`、`MobileLanTransferSheet` 补作用域、busy 锁与 catch，新增四语 `mobile.operationFailed`。Android：`GlassNewsMediaService` 无效状态先完成前台通知握手再退场并捕获 `RuntimeException`，`GlassNewsShareTargetPlugin` 派发前判空与 catch。`proxy-retry.ts` 与 `topic-store.ts`/`scoring.ts` 消去 5 条性能告警；React Doctor 本地 **38** 条警告（0 errors / 0 security / 0 accessibility，官方分 `NOT_RUN`；「争取 ≤ 30」记 `WARN_NOT_MET`）。实测：`pnpm typecheck` 0；R27 17 文件 / 85 用例、全量受控 **246 文件通过 / 4 跳过，1570 用例通过 / 22 跳过**；`verify:i18n` 471 文件 0 漏译、`verify:skill-sync` 51/9/7、行数 26 项、`pnpm build` PASS（桌面入口 1,240.23 kB）、`test:e2e` **13/13**、`test:e2e:mobile` **17/17**、视觉矩阵 **40/40**、`verify:mobile:a1`–`a5` 23/26/35/36/237、首屏 **503,782 B** ≤ 819,200 B、`build-android-debug.ps1 -RunTests` 退出 0 且合并清单与 aapt2 精确 7 权限、`:app:testDebugUnitTest --rerun-tasks` **13 类 / 60 用例全通过**。波动如实登记：桌面全量首轮 R22 触及 180 s 上限，单跑 19.4 s、原样全量复跑 13/13；前段并行构建时 r17 超时与 Gradle 执行器退出码 5 均已串行复跑通过。原始日志在 `artifacts/r27/logs/w3/`；人工键盘走查、真机仪器测试与信源/评论探针留 W6。详见[验收账本](../docs/design/r27/acceptance.md) W3 节。
 - **W4 测试、CI 与依赖**（基线 `33a871f`）已执行。默认测试连续三轮各 1576 通过、22 跳过，独立计时测试 5 通过、1 跳过。生产审计 0。构建链候选全量审计由 25 增至 26，保留原版并记 `WARN_NOT_MET`。Windows 与 Linux 目录打包通过，远端 CI 未触发。见[验收账本](../docs/design/r27/acceptance.md) W4。
+- **W5 回环、IPC 与 SQL 标识符**（基线 `772b963`）已执行。S-03、S-04、B-02 已落地，其他 P3 按台账登记。全量单测 1581 通过、22 跳过。实窗 R17、R22 曾超时，R21 一次同步失败，三项分别原样复跑通过。整套单轮 13/13 仍为 WARN_NOT_MET，W6 复核。见[验收账本](../docs/design/r27/acceptance.md) W5。
 - **W2.2 安全复验**（2026-12-20，基于 `2f0de30`）：21-A1 实窗 SHA-512 正反例通过，修复 S-01 拦截应用自身导出的回归。最终单测 1550 通过、22 跳过，桌面 E2E 13/13、R7 8/8、R10 14/14、评论 12/12。信源两轮默认 56/56，全目录 242/244、239/244，留 W6 复查。签名风险不变。详见[验收账本](../docs/design/r27/acceptance.md) W2.2，证据在 `artifacts/r27/logs/w2.2/`。
 - **W2.2 安全复验**（2026-12-20，基于 `2f0de30`）：21-A1 实窗 SHA-512 正反例通过，修复 S-01 拦截应用自身导出的回归。最终单测 1550 通过、22 跳过，桌面 E2E 13/13、R7 8/8、R10 14/14、评论 12/12。信源两轮默认 56/56，全目录 242/244、239/244，留 W6 复查。签名风险不变。详见[验收账本](../docs/design/r27/acceptance.md) W2.2，证据在 `artifacts/r27/logs/w2.2/`。
 - 2026-12-20 W2.2 追加确认：修复默认拒绝下载影响的全部桌面导出。应用生成的文件走原生保存对话框，成功落盘后才报成功，取消不报成功，网页下载保持默认拒绝。保留既有 IPC 通道、浏览器与移动端行为。
@@ -33,7 +34,7 @@
 | W2.3 | 重走 W2 全部数据、MCP/CLI、设置与并发任务和验收 | 已完成，B-06 留 W6 |
 | W3 | 前端/移动/Android 台账条目（D-04 至 D-16）+ React Doctor 压降 | 已完成（本地提交；R27 17 文件 / 85 用例、全量 1570 通过 / 22 跳过、typecheck/build/i18n/行数/技能同步 PASS、React Doctor 38 条警告 0 错误、桌面 E2E 13/13、移动 E2E 17/17、视觉矩阵 40/40、移动 A1–A5 23/26/35/36/237、首屏 503,782 B、Android 精确 7 权限且 JVM 60/60；「争取 ≤ 30」记 `WARN_NOT_MET`，D-16 仅入账） |
 | W4 | 测试/CI/依赖（Q-01、P-01、E-02…E-05、N-01、CI-02、T-01） | 已执行，构建链升级 WARN_NOT_MET，远端 CI NOT_RUN |
-| W5 | P2 清零（S-03/S-04、B-02）与 P3 登记 | 未开始 |
+| W5 | P2 清零（S-03/S-04、B-02）与 P3 登记 | 已执行，实窗波动见 W5 验收记录 |
 | W6 | 全量双端门禁、串行实窗与收口 | 未开始 |
 
 ## Stage R26 当前进度（架构瘦身 · 信源体检 · 聚类精度调优）

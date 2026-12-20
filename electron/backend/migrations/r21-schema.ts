@@ -1,3 +1,4 @@
+import { ensureColumn } from './ensure-column'
 import type { DatabaseSync } from 'node:sqlite'
 
 /**
@@ -148,12 +149,4 @@ export function healInterruptedR21Jobs(db: DatabaseSync): void {
   db.exec(
     "UPDATE local_sync_runs SET status = 'aborted', completed_at = COALESCE(completed_at, started_at), error_message = COALESCE(error_message, 'aborted') WHERE status = 'running'",
   )
-}
-
-function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
-  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<Record<string, unknown>>
-  const exists = columns.some((row) => String(row.name) === column)
-  if (!exists) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
-  }
 }

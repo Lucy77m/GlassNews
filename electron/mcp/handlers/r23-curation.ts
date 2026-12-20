@@ -8,8 +8,16 @@ import { mergeTopics, revertTopicCuration, splitTopicSource } from '../../backen
 import { redactSensitiveText } from '../redaction'
 import { ToolFailure, clampInt, dbOrThrow, type HandlerHost } from './shared'
 
+const countTables = new Set([
+  'reading_history',
+  'saved_searches',
+  'topic_curation_overrides',
+  'local_imported_docs',
+])
+
 /** 统计单表行数，缺表时返回 0（用于 R23 诊断摘要）。 */
 function tableCount(db: DatabaseSync, table: string): number {
+  if (!countTables.has(table)) throw new Error('Unknown count table')
   try {
     const row = db.prepare(`SELECT COUNT(*) AS n FROM "${table.replace(/"/g, '""')}"`).get() as
       | { n?: number }

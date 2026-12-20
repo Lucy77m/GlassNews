@@ -27,14 +27,22 @@ export function migrateGitHub(db: DatabaseSync) {
   `)
 }
 
-export type GitHubCache = 'github_list_cache' | 'github_readme_cache' | 'github_releases_cache'
+const cacheTables = ['github_list_cache', 'github_readme_cache', 'github_releases_cache'] as const
+export type GitHubCache = typeof cacheTables[number]
+
+export function assertCacheTable(table: GitHubCache): void {
+  if (!cacheTables.includes(table)) throw new Error('Unknown GitHub cache table')
+}
+
 export type CacheRow = { payload: string; fetched_at: number; source: string; ai_brief_json?: string }
 
 export function readGitHubCache(db: DatabaseSync, table: GitHubCache, key: string) {
+  assertCacheTable(table)
   return db.prepare(`SELECT * FROM ${table} WHERE key = ?`).get(key) as CacheRow | undefined
 }
 
 export function writeGitHubCache(db: DatabaseSync, table: GitHubCache, key: string, data: unknown, source: string, now: number) {
+  assertCacheTable(table)
   const payload = JSON.stringify(data)
   const invalidateBrief = table === 'github_readme_cache'
     ? ', ai_brief_json = CASE WHEN payload = excluded.payload THEN ai_brief_json ELSE NULL END'

@@ -1,3 +1,4 @@
+import { ensureColumn } from './ensure-column'
 import type { DatabaseSync } from 'node:sqlite'
 
 /**
@@ -73,12 +74,4 @@ export function migrateR23PolishAndCuration(db: DatabaseSync): void {
 
   // v22 增量：人工纠偏 payload（记录被合并迁移的 source，用于可撤销还原）。
   ensureColumn(db, 'topic_curation_overrides', 'payload_json', 'TEXT')
-}
-
-function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
-  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<Record<string, unknown>>
-  const exists = columns.some((row) => String(row.name) === column)
-  if (!exists) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
-  }
 }

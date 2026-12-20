@@ -72,6 +72,7 @@ export interface LoopbackServerOptions {
   getToken: () => string | null
   host?: string
   version?: string
+  onInternalError?: (error: unknown) => void
 }
 
 export interface LoopbackServerHandle {
@@ -90,14 +91,23 @@ export async function startLoopbackAgentServer(options: LoopbackServerOptions): 
   const protocol = createMcpProtocolHandler({ core: options.core })
   const requestedPort = Number.isInteger(options.port) && options.port >= 1024 && options.port <= 65535 ? options.port : 18421
 
+  // One bounded window for the sole loopback peer, shared across Host aliases.
+  const failures: number[] = []
   const server = createServer((req, res) => {
     void handleRequest(req, res).catch((error) => {
-      const message = error instanceof Error ? error.message : '服务器内部错误'
+      const message = '服务器内部错误'
+      options.onInternalError?.(error)
       sendJson(res, 500, { ok: false, error: { code: 'INTERNAL_ERROR', message } })
     })
   })
 
   async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const authority = req.headers.host?.toLowerCase()
+    if (req.headersDistinct.host?.length !== 1 ||
+        (authority !== `${host}:${activePort}` && authority !== `localhost:${activePort}`)) {
+      sendJson(res, 403, { ok: false, error: { code: 'HOST_FORBIDDEN', message: '无效的 Host' } })
+      return
+    }
     if (hasCrossOriginHeader(req)) {
       sendToolEnvelope(res, 403, { ok: false, error: { code: 'ORIGIN_FORBIDDEN', message: '拒绝任何携带 Origin 头的跨域请求。' } })
       return
@@ -122,10 +132,20 @@ export async function startLoopbackAgentServer(options: LoopbackServerOptions): 
       return
     }
 
+    const now = performance.now()
+    const windowMs = 60_000
+    while (failures.length && now - failures[0] >= windowMs) failures.shift()
+    if (failures.length >= 10) {
+      res.setHeader('Retry-After', Math.ceil((windowMs - now + failures[0]) / 1000))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      sendJson(res, 429, { ok: false, error: { code: 'RATE_LIMITED', message: '鉴权失败次数过多，请稍后重试。' } })
+      return
+    }
     const authHeader = req.headers.authorization
     const match = typeof authHeader === 'string' ? authHeader.match(/^Bearer\s+(.+)$/i) : null
     const token = options.getToken()
     if (!match || !token || !timingSafeTokenEqual(match[1].trim(), token)) {
+      failures.push(now)
       res.setHeader('WWW-Authenticate', 'Bearer realm="glassnews-agent"')
       sendToolEnvelope(res, 401, { ok: false, error: { code: 'UNAUTHORIZED', message: '缺少或无效的 Bearer Token。' } })
       return

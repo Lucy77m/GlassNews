@@ -1,3 +1,4 @@
+import { assertCacheTable } from './github-storage'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { getDatabase, getDatabasePath, type DbRow } from './database'
@@ -160,6 +161,7 @@ export function pruneExpiredData(
       deletedGithubCache += Number(listRes.changes ?? 0)
 
       for (const table of ['github_readme_cache', 'github_releases_cache'] as const) {
+        assertCacheTable(table)
         const rows = db
           .prepare(`SELECT key FROM ${table} WHERE fetched_at < ?`)
           .all(cutoffMs) as DbRow[]

@@ -83,6 +83,7 @@
     "electron/ipc/progress-ipc.ts",
     "electron/ipc/r9-inputs.ts",
     "electron/background-sync.ts",
+    "electron/ipc/trusted-sender.ts",
     "electron/ipc/r21-ecosystem-ipc.ts",
     "electron/ipc/r22-discussions-ipc.ts",
     "electron/schedule-runtime.ts",

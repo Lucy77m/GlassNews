@@ -60,7 +60,19 @@ function safeFileSize(filePath: string): number {
   }
 }
 
+const countTables = new Set([
+  'sources',
+  'topics',
+  'article_cache',
+  'debate_runs',
+  'github_tracked_repos',
+  'read_items',
+  'swarm_runs',
+  'swarm_interviews',
+])
+
 function safeTableCount(db: DatabaseSync, table: string): number {
+  if (!countTables.has(table)) throw new Error('Unknown count table')
   try {
     const row = db.prepare(`SELECT COUNT(*) AS cnt FROM ${table}`).get() as DbRow | undefined
     return Number(row?.cnt ?? 0)

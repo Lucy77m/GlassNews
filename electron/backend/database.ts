@@ -1,3 +1,4 @@
+import { ensureColumn } from './migrations/ensure-column'
 import { ensureStabilityEventKinds, migrateR24Stability } from './r24-schema'
 import { recordEvent } from './health-snapshot'
 import { snapshotBeforeUpgrade } from '../db-snapshot'
@@ -409,18 +410,6 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
   }
 }
 
-function ensureColumn(
-  databaseInstance: DatabaseSync,
-  table: string,
-  column: string,
-  definition: string,
-): void {
-  const columns = databaseInstance.prepare(`PRAGMA table_info(${table})`).all() as DbRow[]
-  const exists = columns.some((row) => String(row.name) === column)
-  if (!exists) {
-    databaseInstance.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
-  }
-}
 
 export function getDatabase(): DatabaseSync {
   if (database) return database
@@ -451,4 +440,3 @@ export function closeDatabase(): void {
 export function resetDatabaseForTests(): void {
   closeDatabase()
 }
-

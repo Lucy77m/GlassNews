@@ -111,6 +111,7 @@ export function registerMcpIpc(ctx: MainIpcContext): void {
         core,
         getToken: () => readDecryptedCredential(AGENT_TOKEN_CREDENTIAL_KEY),
         host: '127.0.0.1',
+        onInternalError: error => ctx.logger?.error('local agent request failed', error),
       })
       if (!handle.ok) {
         lastError = handle.error

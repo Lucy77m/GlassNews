@@ -41,11 +41,25 @@ function parsed<T>(result: ParseResult<T>): T {
   if (!result.ok) throw new Error(result.error)
   return result.value
 }
+const importColumns = {
+  feeds: 'id,url,title,enabled,last_synced_at,last_error',
+  read_items: 'item_key,kind,read_at',
+  article_highlights: 'id,article_url,normalized_url,article_title,platform,source_label,block_index,start_offset,end_offset,quote_text,prefix_text,suffix_text,color,note,category,created_at,updated_at',
+  feed_groups: 'id,name,parent_id,sort_order,source,created_at,updated_at',
+  feed_group_members: 'group_id,feed_url,feed_title,created_at',
+  audio_playback_state: 'audio_url,kind,position_sec,duration_sec,rate,updated_at',
+  weekly_reviews: 'id,week_key,range_start,range_end,generated_at,payload_json,topic_ids_json',
+  topic_dossiers: 'id,title,angle_note,status,target_platform,created_at,updated_at',
+  dossier_items: 'id,dossier_id,item_kind,entity_id,title,url,excerpt,user_note,sort_order,added_at',
+} as const
+
 function insertRows<T>(
-  db: DatabaseSync, table: string, columns: string, entries: T[],
+  db: DatabaseSync, table: keyof typeof importColumns, entries: T[],
   values: (row: T) => SQLInputValue[] | null,
 ): number {
   if (!entries.length) return 0
+  if (typeof table !== 'string' || !Object.hasOwn(importColumns, table)) throw new Error('Unknown import table')
+  const columns = importColumns[table]
   const names = columns.split(',')
   const stmt = db.prepare(`INSERT INTO ${table}(${columns}) VALUES (${names.map(() => '?').join(',')})
     ON CONFLICT DO NOTHING`)
@@ -122,18 +136,17 @@ export function importMobileBackupSubset(raw: unknown, dbInstance?: DatabaseSync
       trackingMap.set(topicId, { topicId, status, pinned: Boolean(bit(row.pinned)), createdAt: updatedAt, lastChangedAt: updatedAt })
       workspaceCount++
     }
-    const feedCount = insertRows(db, 'feeds', 'id,url,title,enabled,last_synced_at,last_error', feeds, (r) => {
+    const feedCount = insertRows(db, 'feeds', feeds, (r) => {
       const id = str(r.id), url = safeUrl(r.url)
       return id && url ? [id,url,text(r.title),r.enabled === 0 ? 0 : 1,null,null] : null
     })
-    const readCount = insertRows(db, 'read_items', 'item_key,kind,read_at', reads, (r) => {
+    const readCount = insertRows(db, 'read_items', reads, (r) => {
       const key = str(r.item_key)
       const link = /^(?:url:)?https?:/i.test(key) ? safeUrl(key.replace(/^url:/, '')) : ''
       const item = normalizeReadItemKey(link || (key.startsWith('topic:') ? key : ''))
       return item && !isDeleted.get('read_state', item.key) ? [item.key,item.kind,iso(r.read_at,now)] : null
     })
     const highlightCount = insertRows(db, 'article_highlights',
-      'id,article_url,normalized_url,article_title,platform,source_label,block_index,start_offset,end_offset,quote_text,prefix_text,suffix_text,color,note,category,created_at,updated_at',
       highlights, (r) => {
         const url = safeUrl(r.article_url)
         return r.id && url && !isDeleted.get('highlight', r.id) ? [
@@ -142,28 +155,28 @@ export function importMobileBackupSubset(raw: unknown, dbInstance?: DatabaseSync
           r.category ?? 'quote',r.created_at,r.updated_at,
         ] : null
       })
-    const groupCount = insertRows(db, 'feed_groups', 'id,name,parent_id,sort_order,source,created_at,updated_at',
+    const groupCount = insertRows(db, 'feed_groups',
       r21.feedGroups, (r) => r.id && !isDeleted.get('feed_group', r.id)
         ? [r.id,r.name,r.parent_id,r.sort_order,r.source,r.created_at,r.updated_at] : null)
     const hasGroup = db.prepare('SELECT 1 FROM feed_groups WHERE id=?')
-    const memberCount = insertRows(db, 'feed_group_members', 'group_id,feed_url,feed_title,created_at', r21.feedGroupMembers, (r) => {
+    const memberCount = insertRows(db, 'feed_group_members', r21.feedGroupMembers, (r) => {
       const url = safeUrl(r.feed_url)
       return url && hasGroup.get(r.group_id) && !isDeleted.get('feed_group_member', r.group_id + '|' + url)
         ? [r.group_id,url,r.feed_title,r.created_at] : null
     })
-    const audioCount = insertRows(db, 'audio_playback_state', 'audio_url,kind,position_sec,duration_sec,rate,updated_at',
+    const audioCount = insertRows(db, 'audio_playback_state',
       r21.audioPlaybackState, (r) => {
         const url = safeUrl(r.audio_url)
         return url && !isDeleted.get('audio_state', url) ? [url,r.kind,r.position_sec,r.duration_sec,r.rate,r.updated_at] : null
       })
-    const reviewCount = insertRows(db, 'weekly_reviews', 'id,week_key,range_start,range_end,generated_at,payload_json,topic_ids_json',
+    const reviewCount = insertRows(db, 'weekly_reviews',
       r21.weeklyReviews, (r) => r.id && r.week_key
         ? [r.id,r.week_key,r.range_start,r.range_end,r.generated_at,r.payload_json,r.topic_ids_json] : null)
-    const dossierCount = insertRows(db, 'topic_dossiers', 'id,title,angle_note,status,target_platform,created_at,updated_at',
+    const dossierCount = insertRows(db, 'topic_dossiers',
       dossiers.topicDossiers, (r) => r.id && !isDeleted.get('dossier', r.id)
         ? [r.id,text(r.title),r.angle_note,r.status,r.target_platform,r.created_at,r.updated_at] : null)
     const hasDossier = db.prepare('SELECT 1 FROM topic_dossiers WHERE id=?')
-    const itemCount = insertRows(db, 'dossier_items', 'id,dossier_id,item_kind,entity_id,title,url,excerpt,user_note,sort_order,added_at',
+    const itemCount = insertRows(db, 'dossier_items',
       dossiers.dossierItems, (r) => r.id && hasDossier.get(r.dossier_id) && !isDeleted.get('dossier_item', r.id)
         ? [r.id,r.dossier_id,r.item_kind,r.entity_id,text(r.title),safeUrl(r.url) || null,r.excerpt,r.user_note,r.sort_order,r.added_at] : null)
     if (workspaceCount) writeDesktopInteropSlice(db,target,{ savedArticles, trackings: Object.fromEntries(trackingMap) },now)

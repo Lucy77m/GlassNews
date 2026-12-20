@@ -1,3 +1,4 @@
+import { ensureColumn } from './ensure-column'
 import type { DatabaseSync } from 'node:sqlite'
 
 /**
@@ -27,12 +28,4 @@ export function migrateR22Discussions(db: DatabaseSync): void {
 
     INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '21');
   `)
-}
-
-function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
-  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<Record<string, unknown>>
-  const exists = columns.some((row) => String(row.name) === column)
-  if (!exists) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
-  }
 }
