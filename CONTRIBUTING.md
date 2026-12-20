@@ -13,9 +13,10 @@ First off: thanks for caring about a news reader that works **before** you type 
 
 | 工具 | 版本 |
 | --- | --- |
-| Windows | 10 / 11 x64（v0.1.0 仅发布 Windows 构建） |
-| Node.js | `>= 22.14.0`（CI 使用 Node 24） |
+| 桌面 | Windows 10 / 11 x64、Linux x64 或 macOS 对应的 arm64 / x64；平台打包条件见 [签名与分发说明](docs/CODE_SIGNING.md) |
+| Node.js | `package.json` 声明 `>= 22.14.0`；复现 CI 和生产信源探针请使用 Node 24 |
 | pnpm | `11.x`（CI 锁定 `11.2.2`，`pnpm-lock.yaml` 为 lockfile v9） |
+| Android | PowerShell 7、JDK 17 或 21、安装所需 Android SDK（`minSdk=26`、`compileSdk/targetSdk=37` 为当前构建配置） |
 
 ```bash
 pnpm install --frozen-lockfile
@@ -28,32 +29,37 @@ pnpm dev
 | --- | --- |
 | `pnpm typecheck` | TypeScript 双工程类型检查（web + node） |
 | `pnpm test` | Vitest 单元测试（`tests/**/*.test.ts`） |
+| `pnpm test:perf` | 独立串行性能门禁，计时阈值与输入不得更换 |
 | `pnpm build` | `electron-vite` 构建主进程 / preload / 渲染进程 |
 | `pnpm verify:desktop` | 真实 Electron 窗口五视图验收（顺序执行，勿并发开窗） |
 | `pnpm verify:r7` / `verify:r9` / `verify:r10` / `verify:r11` | 专项实窗回归（顺序执行） |
 | `pnpm probe:sources` | 信源实网只读探针（`--json` 输出） |
 | `pnpm package:win` | 生成 Windows NSIS 安装包与 Portable 便携版到 `release/` |
+| `pnpm package:linux` / `pnpm package:mac` / `pnpm package:skill` | 对应宿主的构建与打包，不等于公开发布；macOS 成品架构须另行核查 |
 | `pnpm verify:r11:portable` | 便携版隔离验收（需先打包） |
+| `pnpm mobile:sync` / `pnpm verify:mobile:a1` 至 `pnpm verify:mobile:a5` / `pnpm test:e2e:mobile` | 同步 Android Web 资源，运行共享核心、移动功能和浏览器测试 |
+| `pwsh.exe -NoProfile -File scripts/build-android-debug.ps1 -RunTests` | Windows 构建 Debug APK 并跑本地 JVM 用例；不需要发行签名，不代表真机/正式 APK 验收 |
+| `pnpm verify:i18n` / `pnpm verify:skill-sync` | 四语键及 Skill/MCP 契约校验 |
 
 > 真实 Electron 窗口验收脚本必须**顺序执行**，不要并发开窗抢焦点。若终端继承了 `ELECTRON_RUN_AS_NODE=1`，跑 `pnpm verify:r7` 前请清除该环境变量。`scripts/verify-r11-portable.ps1` 请通过 `pwsh.exe -NoProfile -File` 运行。
 
 ## 代码与设计红线
 
 1. **Zero-AI First**：实时热点拉取、同题聚合、8 档分类、三层站内阅读、免 Key 免费直译、`Ctrl+K` 检索与关键词过滤绝不能绑定付费或 BYOK 模型。AI 研判 / 趋势推演 / 群体访谈 / AI 精译永远是按需可选增强。
-2. **双网络模式与真数据诚实**：`纯国内直连` 默认 100% 可用，再叠加显式切换的 `全球全源`；采集器单源隔离容错并暴露真实健康状态。禁止空壳开关、禁止生产路径写死 Mock 假新闻、禁止伪刷新按钮。
-3. **MIT 协议防火墙**：只允许 MIT / Apache-2.0 / ISC / BSD 等宽松协议依赖；严禁拷入 GPL / AGPL 源码（如 `MiroFish`、`BettaFish`、`TrendRadar`、`Folo`、`RSSHub`），严禁引入登录墙侵入式爬虫。原貌网页模式的 `WebContentsView` 必须锁定 `persist:reader-web` 独立沙箱。
-4. **亮色编辑大报**：v1 不做暗黑模式、不做黑底霓虹赛博风。保持 4 套矿石纸面、`220/56px` 侧栏、`44px` 融合顶栏与统一 `65/35` 中轴。
+2. **双网络模式与真数据诚实**：纯国内直连默认覆盖 27 源，显式切换全球全源后覆盖 56 源（含国内 27）；11 套可选源包默认关闭，99 条目录不改开箱源集。采集器单源隔离，公开每轮健康状态；稳定性门槛不等于第三方接口永远可达。禁止用 Mock、空壳开关或伪刷新冒充真实数据。
+3. **MIT 协议防火墙**：只引入可核验的许可材料，禁止拷入 GPL/AGPL 源码或绕过登录墙。字体 OFL、Android 中一份原样附带的 MPL-2.0 后缀数据单独列在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，不能把例外扩大为应用代码许可证。原貌网页的 `WebContentsView` 保留 `persist:reader-web` 独立沙箱。
+4. **编辑大报**：保持亮色纸面与暖炭黑墨夜间纸面、`220/56px` 侧栏、`44px` 融合顶栏与桌面 `65/35` 主轴。移动端守住触控布局、字号、四语和无障碍；不要把桌面光学宿主引到移动端。
 5. **光学与性能护栏**：`liquid-glass` 仅用于悬浮导航胶囊、主动作按钮、滑动解锁与精选浮窗；同视口活跃 `[data-glass-host] ≤ 8`；1440×900 与 1180×760 稳定后静止及非玻璃区移鼠 WebGL2 绘制必须为 0。外部图片统一经本地 `backend:proxy-image` 转发。
 6. **样式隔离与模块边界**：Tailwind v4 新样式落入 `@layer gn-components`，禁止在 `globals.css` 顶层写未分层的全局 `*` / `button` 重置；不要把多视图堆进单个 `App.tsx`。
-7. **本地隐私**：Electron 主进程单栈（TypeScript + `node:sqlite` WAL + `net.fetch`），零遥测、零云端账号；可选 AI 事实论断必须回指真实 `SourceItem` ID，模拟内容必须标记「模拟推演 · 非真实发言」。
-8. **冻结与上限**：`src/mobile/` 持续冻结；应用版本保持 `0.1.0`，SQLite schema 保持 v13，备份保持 v4，不扩默认源池；`electron/main.ts ≤ 350` 行、`electron/backend-service.ts ≤ 250` 行、`src/app/App.tsx ≤ 450` 行等核心行数上限不可突破；React Doctor 活跃桌面端 0 错误。
+7. **本地隐私**：桌面使用 Electron 主进程、本机 SQLite 与受控网络；移动使用 Capacitor 及本机存储，`src/mobile/`、`src/core/` 不引入 Node/Electron。零遥测、零官方云账号不等于零联网；翻译与可选服务按 [隐私边界](SECURITY.md) 使用。可选 AI 事实论断回指真实 `SourceItem` ID，模拟内容标记「模拟推演 · 非真实发言」。
+8. **冻结与上限**：版本 `0.1.1`，桌面 SQLite v23、Backup v4、266 个既有 IPC 通道、MCP 51 Tools / 9 Resources / 7 Prompts；移动存储 v4、Android 精确 7 项权限。`src/components/liquid-glass/` 保持零改动。核心行数、计时、移动首屏 819,200 B、冻结聚类语料及 [SPEC](plans/SPEC.md) 中的硬门禁不放宽；React Doctor 本地 0 error / 0 security / 0 a11y、警告 ≤40，统一禁用遥测、供应链扫描、远端评分和缓存，不填一个未经运行的官方分。
 
 ## 提交 PR
 
 - 一个 PR 只做一件事；先开 Issue 对齐方向更稳妥。
 - 填好 PR 模板自检清单，跑过 `pnpm typecheck && pnpm test && pnpm build`。
-- 新增或调整默认信源前，先跑 `pnpm probe:sources --json` 实网探针并更新锁表，不要凭印象写配置。
-- 任何私密数据（API Key、`credentials.enc`、本地路径、个人备份）都不要提交到仓库或贴进 Issue。
+- 调整信源前先跑实网探针。失效源仅以同层、同语、同类的真实公开源等量维护；锁表更新需可复核，网络抖动不算结构故障、历史锁表不算今天的实测。
+- 禁止提交或贴出 API Key、`credentials.enc`、`.env`、个人路径与备份、Android keystore、签名口令。只在隔离测试资料上跑真实桌面窗口。
 
 ## 反馈与安全
 

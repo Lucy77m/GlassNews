@@ -3,11 +3,10 @@
 GlassNews is licensed under the MIT License (see [LICENSE](./LICENSE)).
 The tables below list direct packages. Bundled font files have separate OFL terms. No GPL or AGPL source code is included in this repository.
 
-## R14 Additions (v0.1.1-dev)
+## Desktop distribution and bundled material
 
-- No new runtime dependencies were added for the local MCP server, `glassnews` CLI, i18n or bilingual reader: they use only Node.js built-ins (`node:sqlite`, `node:http`, `node:crypto`, `node:readline`, `node:zlib`) and existing locked packages.
-- The CLI bundle (`out/cli/glassnews.mjs`) is produced with the already-locked `rolldown` toolchain; skill packaging uses a tiny built-in ZIP writer.
-- Linux builds bundle `@fontsource-variable/noto-sans-sc` (SIL OFL 1.1, license shipped as `licenses/NotoSansSC-OFL.txt`).
+- The local MCP server, `glassnews` CLI, i18n and bilingual reader were introduced using Node.js built-ins (`node:sqlite`, `node:http`, `node:crypto`, `node:readline`, `node:zlib`) and then-existing locked packages. The current CLI bundle (`out/cli/glassnews.mjs`) is produced with the locked `rolldown` toolchain; skill packaging uses a built-in ZIP writer.
+- Desktop package configuration includes the Noto Sans SC Variable font's SIL OFL 1.1 text as `licenses/NotoSansSC-OFL.txt`. The license is checked in Linux resources and inside the final macOS DMGs by their respective workflows. Those checks refer to the actual builds; the presence of a configuration entry is not a receipt for an unbuilt installer.
 - No GPL / AGPL source code or packages are included.
 
 ## Core Runtime Dependencies
@@ -44,7 +43,7 @@ The tables below list direct packages. Bundled font files have separate OFL term
 
 ## Android application (offline notices)
 
-The Android app carries this document at `licenses/THIRD_PARTY_NOTICES.md`. All file names in this section are relative to that directory in the installed application's bundled web assets; opening the notices does not require a network request. `LICENSE` is the app's MIT license. `web-bundle.json` is Vite's inventory of packages actually included in the mobile web bundle, not every package installed on the build computer. The Android entries below supplement it.
+The Android app carries this document at `licenses/THIRD_PARTY_NOTICES.md`. All file names in this section are relative to that directory in the installed application's bundled web assets; opening the notices does not require a network request. `LICENSE` is the app's MIT license. `web-bundle.json` is Vite's inventory of packages actually included in the mobile web bundle, not every package installed on the build computer. The Android entries below supplement it. The bundle checks apply separately to Debug, unsigned Release and the actual signed APK; results for one build do not certify a different build.
 
 | Distributed component | Attribution and offline text |
 | :--- | :--- |

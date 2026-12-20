@@ -1,16 +1,22 @@
-# 代码签名与分发准备（Stage R14 · `v0.1.1` 开发态，暂不发布）
+# GlassNews 代码签名与分发说明 · `v0.1.1`
 
-> 本文件说明 GlassNews 在 Windows / macOS / Linux 三端的签名策略、当前基线与待发版模板。**Stage R14 不执行任何发布动作**：不创建标签、不推送远端、不发布 Release、不向任何签名服务提交真实构建。
+> 本页区分候选构建、完整性核验、开发者签名、公证与正式发布。R28 的公开资产须以 [GitHub Releases](https://github.com/Lucy77m/GlassNews/releases) 实际上传结果为准；本地输出或工作流 artifact 并非已发布。未到 [R28 发版关口](design/r28/spec-handoff.md) 不打标签、不创建 Release。R14–R27 的零发布要求保留在各自历史记录，不能当作 R28 永久禁令。
 
-## 1. 当前签名基线（`v0.1.0` 已发布 Windows 资产）
+## 1. `v0.1.1` 各平台目标与边界
 
-- 公开的 `v0.1.0` Windows 资产（NSIS Setup / Portable）均为**未签名**构建；`electron-builder.yml` 保留 `win.verifyUpdateCodeSignature: false`，以便未签名构建的自动更新不因证书校验失败。
-- macOS 目标（`mac:` dmg arm64 / x64）与 Linux AppImage / deb 属 R14 新增开发目标，同样**未签名**且 `publish: null`。
-- 本仓库 MIT 开源、零遥测、零云端账号；发布产物不包含任何用户数据或凭据。
+| 平台 | 目标资产 | 可核验内容与限制 |
+| --- | --- | --- |
+| Windows x64 | NSIS Setup、Portable、Setup 的 `.exe.blockmap`、`latest.yml` | 不接入 Authenticode 发布者签名。对照官方 SHA-256；`latest.yml` 的 SHA-512 用来校验 Setup 内容，不能替代签名。 |
+| Linux x64 | AppImage、deb | 不宣称有发行方代码签名；核对 SHA-256、实际包和许可证。保留 Chromium 沙箱；更新只做手动发现。 |
+| macOS arm64 / x64 | 两个独立 DMG | 不使用 Apple Developer ID、不公证；在成品 DMG 内对主程序用 `lipo` 校验精确架构。即使存在系统要求的临时签名，也不是发布者签名或公证。 |
+| Android | `GlassNews-0.1.1-android.apk` | 发行 APK 必须由维护者签名。验证安装包签名、包名、版本 `0.1.1` / `102`、精确 7 项权限、不可调试以及 N09 离线法律材料。Debug、未签名 APK/AAB 不作正式附件。 |
+| Agent Skill | `glassnews-skill-0.1.1.zip` | 校验 ZIP 与 MCP/Skill 契约，不是原生安装包。 |
+
+旧 `v0.1.0` 只发布未签名 Windows x64 安装包与便携版，不因这份计划而产生 macOS、Linux 或 Android 旧版资产。各端安装包构建时不得打入真实用户数据或凭据。
 
 ## 2. Windows：SignPath Foundation 免费开源签名
 
-[SignPath Foundation](https://signpath.io/foundation) 为符合条件的开源项目提供免费的代码签名（OV/EV 证书托管 + SignPath.io 签名服务），适合 GlassNews 这类 MIT 许可、公开源码、无捆绑付费组件的桌面应用。
+[SignPath Foundation](https://signpath.io/foundation) 提供开源签名申请渠道。本仓库有未启用的草稿，`v0.1.1` 不宣称已获准或已经签名。Windows SmartScreen 可能提示未知发布者：只从正式仓库下载并核对公布的 SHA-256；不匹配就停止。不建议全局关闭 SmartScreen、杀毒或系统安全策略。
 
 ### 2.1 申请前准备清单
 
@@ -30,13 +36,13 @@
 
 ## 3. macOS：未签名构建的首次启动
 
-当前 macOS dmg 为未签名 / 未公证（notarized）构建。用户从下载目录首次打开若被 Gatekeeper 拦截，可执行：
+先从正式 Release 选择匹配芯片的 DMG（Apple Silicon 选 arm64、Intel 选 x64）并核对 SHA-256。若 Gatekeeper 拒绝陌生开发者，先用系统对单个应用的「仍要打开」流程；不接受这个风险就不要运行。只有确认该安装包来源与校验值、并决定对这一个应用例外时，才可清除该应用的隔离属性：
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/GlassNews.app
 ```
 
-后续获得 Apple Developer ID 后，可在 `electron-builder.yml` 的 `mac:` 区块启用 `hardenedRuntime: true`、配置 `entitlements` 与 `notarize`；在签名/公证完成前保持 `publish: null`，不对外分发。
+该命令不是网络验证、签名或公证，也不要拿去改整套系统的安全策略。后续如接入 Apple Developer ID，再评估 `hardenedRuntime`、`entitlements` 与 `notarize`。保留 `publish: null` / `--publish never` 表示**打包器不自动发布**，不替代单独审核后的人工发版步骤。
 
 ## 4. Linux：发行包边界
 
@@ -56,24 +62,28 @@ xattr -dr com.apple.quarantine /Applications/GlassNews.app
 
 ## 6. 红线
 
-- 不将任何证书私钥、SignPath API Token 或 Apple 公证凭据写入仓库或日志；仅通过 CI Secret 注入。
-- 不在未获用户明确批准前启用 `.github/workflows/signpath-release.yml`、不推送 tag、不创建 GitHub Release。
+- 不将任何证书私钥、SignPath API Token、Apple 公证凭据、Android keystore、别名或口令写入仓库、日志、报告、发行附件或聊天。Android 签名密钥保存在仓库外，由维护者在自己的终端和设备上保管；不得交给协作者或公共 CI。
+- 不在未获明确批准前启用 `.github/workflows/signpath-release.yml`、推送 tag 或创建 GitHub Release。R28 的 W5 推送与产物核验不等于批准 W6，维护者确认正式 Android 成品后才能继续该阶段。
 - 不伪造签名状态：未签名产物不得在文档或界面声称“已签名 / 已公证”。
 
-## 7. R27 发版前置清单（代码签名 · `WARN_NOT_MET`，风险接受）
+## 7. 更新完整性与未关闭的桌面签名缺口
 
-R27 决策 **不引入代码签名**，仅加固更新器选项；因此以下两项是明确的发版前置未解决项，状态记 **`WARN_NOT_MET`（风险接受）**，不得在 R27 中宣称签名/验签已完成：
+R27 未引入代码签名，仅加固更新器。此缺口在 R28 仍公开记作 **`WARN_NOT_MET`**，不以校验和代替发行方身份。后续改善项：
 
-- [ ] 为 Windows 安装包启用代码签名，并在 `electron-builder.yml` 启用 `win.verifyUpdateCodeSignature: true`（可配 `publisherName`）；当前保持 `verifyUpdateCodeSignature: false` 且无 `publisherName`，本阶段**不修改**该签名开关。
+- [ ] 在引入 Windows 开发者签名时，启用签名验证并配置可信发布者。`v0.1.1` 仍保持 `win.verifyUpdateCodeSignature: false`，未配置 `publisherName`。
 - [ ] 为 macOS dmg 启用 Developer ID 签名与公证、为 Linux 资产提供可核验的 SHA-256 清单与签名（如签名仓库/发布者身份可用）。
 
 R27 已完成的更新链加固（以 `tests/r27/updater-hardening.test.ts` 与 `tests/r7-updater.test.ts` 锁定）：
 
 - `autoDownload = false`、`autoInstallOnAppQuit = false`、`allowDowngrade = false`（三端一致）；
 - feed 仅允许 `GLASSNEWS_UPDATE_FEED_URL`（打包态仅 loopback）或 `Lucy77m/GlassNews` GitHub 通道；
-- 不关闭 `latest.yml` 的 sha512 校验，不启用 `verifyUpdateCodeSignature` 绕过；
+- 不关闭 `latest.yml` 的 SHA-512 校验；保持现行未签名边界，不声称具备发布者身份验证；
 - 仍可通过 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 完全关闭更新通道。
 
 W2.2 补充 21-A1 的实窗验证。在 Windows 下先运行 `pnpm build`，再单独运行 `node scripts/verify-r27-updater-checksum.mjs`。脚本使用临时用户目录、隔离缓存与回环服务，在同一份 latest.yml 下分别下载摘要不匹配和匹配的等长文本，核对错误码、应用状态、下载事件与三项更新开关。只验证全量下载完整性，不执行安装，不证明签名或发布者身份。
 
-> 正式发版前必须完成上述签名/验签与发布者校验清单；在此之前不得对外宣称更新链具备发布者身份验证。参见 [R27 ADR](adr/r27-dns-guard-and-session-policy.md) 与 [R27 验收账本](design/r27/acceptance.md)。
+R28 对未签名桌面产物的边界不适用于 Android；所有公开下载项都要匹配 `SHA256SUMS.txt`。具体结果见 [R28 验收账本](design/r28/acceptance.md)。更新链改动的历史依据见 [R27 ADR](adr/r27-dns-guard-and-session-policy.md) 和 [R27 验收账本](design/r27/acceptance.md)。
+
+## 8. Android：维护者签名与交接
+
+仅维护者在本机终端用仓库外的 keystore 和临时输入运行 `scripts/build-android-release.ps1` 的发行路径。保持同一应用签名以便后续更新，严禁把密钥、别名或口令发给协作者。把核对后的 `GlassNews-0.1.1-android.apk` 交给发行者；AAB、映射文件与签名材料留在维护者本机，不随这次 APK 发布。反馈签名结果时只传成品校验结果，不传密钥材料。

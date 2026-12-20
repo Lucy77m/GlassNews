@@ -4,9 +4,22 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] · 0.1.1-dev (Stage R14–R25 · 暂不发布)
+## [0.1.1] - 2026-12-20
 
-> 开发态说明：`package.json` 版本为 `0.1.1`，仅在本地 `main` 开发与验收，**不推送远端、不创建标签、不发布 Release**，无正式发布日期。SQLite 纯增量升级至 schema **v23**（旧 v13–v22 幂等迁移），工作台备份保持 **v4**（兼容 v1–v4，可选 `data.r23`；绝不导出稳定性事件/健康采样/阅读历史/评论缓存/向量缓存/离线正文/Cookie/密钥），`src/mobile/` 与 `src/components/liquid-glass/` 冻结；公开 `v0.1.0` 资产仍只含 Windows x64。
+> 此条目的日期为 R28 发布说明整理日期，以 GitHub Release 的实际附件与校验清单为准。Windows、Linux、macOS、Android 与 Agent Skill 的目标文件名见 [R28 资产清单](docs/design/r28/brief.md)。候选包、远端工作流 artifact 与公开 Release 是不同状态；Android 必须等维护者签名并核对安装包后才进入正式发布。原 `v0.1.0` Windows x64 保留不变。
+
+### 本版收口（R26–R28、移动 A1–A5）
+
+- **R26 · 共享核心与信源体检**：桌面/移动共享纯 TypeScript 聚题核心，离线词典由桌面侧注入；保留不接外部模型也能读新闻、聚题的路径，Embedding 重排默认关闭。信源体检区分 304、结构性失效和网络波动；纯国内 27 源、全球全源 56 源（含国内 27）、11 套默认关闭的专业源包、99 条目录。冻结语料和原质量门槛不变，未达到的阈值仍按 [R26 验收](docs/design/r26/acceptance.md) 标记。
+- **R27 · 安全与稳态**：原貌网页保留隔离会话，权限默认拒绝，下载默认拦截；公开网络请求做地址/重定向检查。桌面更新不自动下载、不在退出时安装、不自动降级；保持更新校验值比对，不冒充签名。修复首次同步长时间不显示已入库热点、MCP 设置回复先于落盘的问题。仍公开记录 FTS 按文档 ID 删除的扫描、开发/打包链审计 25 项（当期生产依赖审计 0）、React Doctor 本地 38 条维护提示及 26 项 P3；这些是 [R27 实测与残留](docs/design/r27/acceptance.md)，不是 R28 的新测结果。
+- **A1/A2 · Android 阅读伴侣**：基于 Capacitor 实现本地四栏阅读、公开热议、WebDAV、原生 TTS/播客与本机凭据管理。与桌面共享阅读核心，不复用桌面数据库位置。
+- **A3/A4 · 移动工作流**：晨报统计、选题单与按需 BYOK、生态订阅、平板/折叠屏布局、智能频道、后台摘要、局域网配对和加密 `.gnxfer` 迁移包。许可材料、设备姿态、文件互通与实物手感不是同一验收项；覆盖和未实测项见 [A1–A5 历史归档](plans/archive/HISTORY_R12_R27.md#移动伴侣版本)。
+- **A5 · Android 兼容与合规**：合入桌面主线后保留移动 SQLite v4 与 **7 项**权限；新增权限仅在用户主动操作局域网时按需申请。设置页提供离线关于/许可/隐私、手动检查更新、可复制的脱敏反馈摘要；未自动上报或自动安装。Debug、未签名候选、实机及正式已签 APK 的证据分别记录在 [A5 验收](docs/design/mobile-a5/acceptance.md) 与 [R28 验收](docs/design/r28/acceptance.md)。
+- **R28 · 发版工程与公开文档**：修整完整 Git 历史检出与跨平台产物工作流；目录用公开 RSS 的 The Stack 等量替换重复返回验证页的 The Register，不迁移用户原订阅。清除确认可再生的旧构建与误跟踪报告，保留 Git 历史和私人资料。补充 v0.1.0 的真实 v13 数据库夹具；实际打包态升级、在线 CI、成品架构、哈希和签名仍各自以 [R28 验收账本](docs/design/r28/acceptance.md) 为准，不能用夹具检查替代。
+
+### 此前并入 0.1.1 的功能记录（R14–R25）
+
+下列数字及未完成项均属于原阶段、原构建的历史记录。版本统一为 `0.1.1`（桌面 SQLite **v23**、Backup **v4**，可读取 v1–v4；移动 SQLite **v4**），不把开发期的 `src/mobile/` 冻结或零发布决定当作 R28 的现行规则。
 
 ### Added
 
@@ -102,5 +115,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 原貌网页模式运行于独立 `persist:reader-web` 沙箱分区，分区 Cookie 不与后台采集共享。
 - 备份文件与导出 Markdown 脱敏，不包含任何 API Key、Cookie、离线正文或图片；详情见 [SECURITY.md](SECURITY.md)。
 
+[0.1.1]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0
+
+[查看 v0.1.0 到 v0.1.1 的变更（发布后可用）](https://github.com/Lucy77m/GlassNews/compare/v0.1.0...v0.1.1)
 
