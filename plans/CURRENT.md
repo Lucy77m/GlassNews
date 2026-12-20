@@ -2,7 +2,7 @@
 
 ## 当前目标和入口
 
-在本地 `main` 完成 v0.1.1 发版前清理、双语公开门面、双端验收与跨平台产物。W5 通过最终隐私、冻结及本地验收后才推送 main，等远端 CI 并下载核验产物；**不打 tag、不建正式 Release**。W5 末提供 Android 用户自签交接，收到已放妥 APK 的明确确认后才接 W6。已公开的旧版 v0.1.0 不等同于 v0.1.1。
+Stage R28 完成，[v0.1.1 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1) 已发布。发布标签固定指向 `533579b`；后续文档更新留在 `main`，不改标签、不重制产物。W5 已验证同提交远端门禁和各平台候选，W6 在维护者确认已签名 APK 后执行验签、公开发布和逐件下载回读；原 v0.1.0 Windows 保持独立。
 
 [简报](../docs/design/r28/brief.md) · [冻结契约](../docs/design/r28/spec-handoff.md) · [实施计划](../docs/design/r28/implementation-plan.md) · [R28 验收账本](../docs/design/r28/acceptance.md)
 
@@ -13,10 +13,10 @@
 | W0 只读审阅 | `2e94c2f`。270 个原未推送提交的脱敏审查未见确认泄漏；识别浅克隆、目录源、旧版升级和清理边界。 |
 | W1 发版准备 | `582673c`。默认单测 1,590 通过 / 22 跳过；类型、核心与冻结契约通过；Windows 新旧包路径解耦、Linux/macOS 打包流程及 v13 夹具就绪。仅列举过 13 个桌面 E2E，未跑打包态。 |
 | W2 清理和归档 | 分支祖先与移动父树干净已复核；移除可重建旧包/产物，D 盘物理清理窗口净增约 8.70 GB。移动工作树、其注册工作树和本地引用，以及私有与不可重建资料原地保留。14 件历史跟踪工件从现行树移除，原先未提交的 benchmark 快照已本地独立保全。 |
-| W3 双语门面 | 待真实界面证据、图像隐私验收及两语文档同步。不用历史图、Web 画面或模拟效果冒充新包/真机。 |
-| W4 本地终检 | 待重新打 Windows/Skill 与 Android Debug，双端自动化、串行实窗、v13→v23 无损升级和实包哈希。|
-| W5 远端终检 | 本地全部硬线通过后推进；推 main 后验 CI/Android Debug、Linux 与 Mac 产物，随后停点等待 Android 自签。 |
-| W6 公开发行 | 未授权提前进入；等已签 APK 就绪的确认，再执行冻结检查与对外发行。 |
+| W3 双语门面 | `bc407ac`。双语首页、治理文档与 8 张新图；桌面取自新打包 Windows，Android 取自隔离模拟器 Debug。 |
+| W4 本地终检 | `224e8e2`。两轮默认单测均 1,597 通过 / 22 跳过；桌面串行 E2E 13/13、视觉 40/40、移动 Web 17/17、Android JVM 60/60，真实 Windows 隔离升级 v13→v23 与更新校验。原失败和网络波动留账。 |
+| W5 远端终检 | `533579b`。[主 CI](https://github.com/Lucy77m/GlassNews/actions/runs/50628186088) 6/6，[独立 Android Debug](https://github.com/Lucy77m/GlassNews/actions/runs/50628829657) 1/1，[跨平台产物](https://github.com/Lucy77m/GlassNews/actions/runs/50629303602) 3/3；9 项桌面与 Skill 候选均核对 SHA-256。 |
+| W6 公开发行 | [v0.1.1](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1) 已发行；11 项附件的平台摘要和大小与本地封存件一致，匿名实下清单、更新元数据和签名 APK。Android 真机、桌面签名等边界见验收账本。 |
 
 ## 一眼看到的边界
 

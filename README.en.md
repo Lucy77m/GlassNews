@@ -27,7 +27,7 @@ There’s no account, sign-in, or model key required to read. The default is a l
 ## Download v0.1.1
 
 > [!IMPORTANT]
-> **v0.1.1 is being prepared.** The filenames below are for the planned release. Links will work when the [v0.1.1 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1) and its assets are public. For Windows x64 now, use the [published v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0).
+> **v0.1.1 is available.** Choose the file for your platform below, then verify its SHA-256 against the checksum list from the same [v0.1.1 release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1). The older [v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0) remains Windows x64 only.
 
 | Platform | File | Notes |
 | --- | --- | --- |
@@ -37,13 +37,13 @@ There’s no account, sign-in, or model key required to read. The default is a l
 | Linux x64 | [GlassNews-0.1.1-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-amd64.deb) | Debian / Ubuntu package |
 | macOS | [GlassNews-0.1.1-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-arm64.dmg) | Apple silicon (ARM64) |
 | macOS | [GlassNews-0.1.1-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-x64.dmg) | Intel (x86_64) |
-| Android | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | Signed APK, available after release |
+| Android | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | APK signed by the maintainer |
 | Agent Skill | [glassnews-skill-0.1.1.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/glassnews-skill-0.1.1.zip) | Optional agent setup and tool reference |
 
 - **Windows:** The installer lets you download an update and confirm installation; Portable only checks and notifies, so replace it manually. The builds are not code-signed and may trigger SmartScreen. Only download from the official Release; do not run a file with a mismatched checksum.
 - **Linux:** Run as a normal user and keep the Chromium sandbox on. Check for an update on demand, then manually replace the matching package. There is no automatic installation. See the [Linux guide](docs/linux-release.md).
 - **macOS:** The DMGs are not Developer ID signed or notarized. Gatekeeper may block first launch. `xattr -dr com.apple.quarantine` removes quarantine metadata. It does not verify, sign or notarize an app and is not a routine installation step. Verify the source and checksum first.
-- **Android:** The companion is `0.1.1`, version code `102`, minimum API 26. A debug build or emulator preview is not a signed release or evidence of coverage on physical devices. Use it to browse headlines and feeds, read saved content offline, or listen. Desktop and companion features are not identical. A signed APK is only provided after release verification.
+- **Android:** The companion is `0.1.1`, version code `102`, minimum API 26. A debug build or emulator preview is not a signed release or evidence of coverage on physical devices. Use it to browse headlines and feeds, read saved content offline, or listen. Desktop and companion features are not identical.
 
 > [!TIP]
 > Get [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt) from the same Release and compare your file’s SHA-256 with the line for that **exact filename**. This checks integrity, not publisher identity. For example:

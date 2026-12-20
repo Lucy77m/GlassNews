@@ -190,10 +190,36 @@ R28 W4 在 W3 源码 `bc407ac` 的实际新候选上验收，之后仅改 Linux 
 
 W4 不推送、不触发远端 CI、不生成正式标签或 Release；实际 Linux / Intel 与 arm64 macOS 文件、GitHub 门禁及公开下载仍未验收，转 W5 独立核验。Android Debug 和 keyless 包绝不计正式附件；签名 APK 留待维护者亲签和后续确认。
 
+## W5 远端门禁及最终候选（`533579b50a9e816ced449d244af3a944792feee2`）
+
+- 原远端失败和根因分开留证。`3063773` 修正语言、时区、平台命令及 CI 测试环境夹具；`32deccc` 修正 Linux 快捕验收选择器以真正选中“存入资料库”；`056fcac` 修复首个或同一专题经 Ctrl+K 显式打开时未进入 Reader，自动选首条仍保留头版概览。`533579b` 只调整 Android Debug 的宿主 SDK 工作流，不改变打包输入。九份候选通过逐项 SHA-256，Windows 与 Skill 从 `056fcac` 构建，经工作流唯一差异复核与标签生产输入等价。
+- 同 SHA 的 [主 CI](https://github.com/Lucy77m/GlassNews/actions/runs/50628186088) 6/6 成功（可选 benchmarks 跳过，不能写成第 7 项成功）；[独立 Android Debug](https://github.com/Lucy77m/GlassNews/actions/runs/50628829657) 1/1 成功；[跨平台产物](https://github.com/Lucy77m/GlassNews/actions/runs/50629303602) 3/3 成功。Linux x64 AppImage/deb 的资源、离线真实桌面及快速关闭门槛通过；两个 macOS 作业挂载各自 DMG 核对应用主程序精确 `arm64` / `x86_64` 与离线字体许可。以上是指定 runner 和成品的证据，不等于各发行版、显卡或所有互动路径全面实测。
+- 最终 Windows 验收的七道实窗串行通过：核对候选构建的同 ID Reader、v13→v23 升级、R9 打包、R25 外壳、Portable 和 R27 更新校验；另对对应源码的真实 Electron 窗口运行桌面 E2E 13/13。被原验收器误判或中断的首证单独保留。NSIS 真安装/卸载未实测。至 W5 停点只验证候选，不以 CI artifact 或本地包代替公开发行。回执见 `artifacts/r28/logs/w5/` 与 `artifacts/r28/w5/runtime-056fcac/final-windows-runtime-receipt.json`。
+
+## W6 正式发布与公开下载回读
+
+- 所有者确认已提供签名 APK 后才生成标签、创建草稿和发布。[v0.1.1 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1) 的实际发布时间 **2026-12-20T14:24:24Z**；远端标签解引用为 `533579b50a9e816ced449d244af3a944792feee2`，回读为公开、非草稿、非预发布。标签锁定在签名/打包验收确认的提交；此文档收尾不改变该标签。
+- Android 正式附件为维护者签名 APK（签名核验通过，1 个 signer，APK Signature Scheme v2）。实际 `com.glassnews.app.mobile` / `0.1.1` / versionCode 102 / minSdk 26 / targetSdk 37；非 debuggable、精确 7 项清单权限。580 个内容成员与已核对的发行构建逐件一致，Android N09 26 份固定法律资料、17 个 JS 许可、8 个字体、4 个 ABI、固定 PSL 与 89 个 Maven 坐标清单通过实包/发行构建核验。只公开 APK，不上传 AAB、映射表、Debug 或未签 APK；签名材料未读取或代管。
+- 公开页面的 SHA-256 与 GitHub API 的大小/摘要 **11/11** 与上传前封存件一致；匿名实际下载并重算的是 `SHA256SUMS.txt`、`latest.yml` 和签名 APK（3/3），其余 8 个没有二次下载。[SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt) 的 10 条与逐项摘要一致，清单自身摘要独立记录。公开回读的 Windows `latest.yml` 与封存件字节一致，两处 SHA-512 均对应已封存且 GitHub 摘要相符的 Setup；GitHub 自动生成的 Source code 档案不计入下表 11 个上传附件。
+
+| 上传文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| `GlassNews-Setup-0.1.1-x64.exe` | 154,503,683 | `98c51c938a0cbbeac3010ed67db7afb6a0baa090f6e15194a8e4f41a764d22d4` |
+| `GlassNews-Portable-0.1.1-x64.exe` | 135,447,906 | `4e9f064a517ec5d44df3dbdbd7c7e1df4b31a81d967ed1b96c32fda63f257d14` |
+| `GlassNews-0.1.1-x86_64.AppImage` | 157,659,621 | `b200bf3ec384987cc77605bed15664c795cc6095812b1d4b0b8ad45e60b54f90` |
+| `GlassNews-0.1.1-amd64.deb` | 130,778,240 | `fdcbe2400a864d3d2dc329d3daad06a2927fd28b7aff0574852158e9ab06f444` |
+| `GlassNews-0.1.1-arm64.dmg` | 161,760,567 | `fc6ea7a06278df2b9896745b15476838d15c10870143f3bae1ee1715c8c0fbdf` |
+| `GlassNews-0.1.1-x64.dmg` | 165,967,720 | `427d24c2cc833d8874595b90100a96a0da7e8173213d44166ee15ff78fa4a808` |
+| `GlassNews-0.1.1-android.apk` | 10,575,768 | `9d359b39c004197dc9e13739108fe0e6361b1d8001db69824b1324860947434c` |
+| `glassnews-skill-0.1.1.zip` | 15,701 | `fe15fa35f03d56a68bbc21b76afaa728b3177316fc5df3e9647a0805093da2d5` |
+| `GlassNews-Setup-0.1.1-x64.exe.blockmap` | 162,812 | `57418096b46211701483276d024152f92a1db1a8b4f36a963f0a26e8a2e85d4c` |
+| `latest.yml` | 355 | `6f23f98fe9c8219d4931bf2cc44628c99f17fe12de7630e510d01ae2fe10f901` |
+| `SHA256SUMS.txt` | 935 | `c35aaf3fba4e27766018073a23fc9e8448eb0d091be70a33c87c65b23f328a86` |
+
+- **未声称的范围**：Windows 未签代码、未在真实用户配置执行安装/卸载；macOS 未做 Developer ID 签名或公证，成品架构与许可验证不等于 Gatekeeper 真机安装；Android 的签名与包内容核验不等于签名发行包已经在物理设备上完整验收。Linux 验收保留 Chromium 沙箱，未覆盖每种桌面环境和硬件。R27 的 B-06、开发/打包链依赖 25 项、React Doctor 38 项维护告警及 26 条 P3 保留；本地无遥测 React Doctor 官方分仍为 **NOT_RUN**，W4 实网波动据原始记录保留。
+
 ## 各波状态
 
 | W0 | W1 | W2 | W3 | W4 | W5 | W6 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 已提交 `2e94c2f` | 已提交 `582673c`；打包、实窗和远端另验 | 已提交 `4884a1d`；移动和独有资料保留 | 已提交 `bc407ac`；两语、治理与 8 图 | 本地新包与硬门槛通过；首次失败和网络波动留档 | 待推前复扫、远端 CI 和跨平台产物 | 等待用户亲签与确认 |
-
-W2 实际释放空间、W4 新包尺寸/哈希、W5 远端 run 链接、W6 公开链接都须由相应波的真实输出回填，不预填估算或旧包。
+| `2e94c2f` 只读审阅 | `582673c` 发版准备 | `4884a1d` 清理归档，移动和独有资料保留 | `bc407ac` 双语、治理与 8 图 | `224e8e2` 本地硬门槛与实窗通过，原失败/波动留存 | `533579b` 必需 CI、独立 Android Debug、跨平台作业与 9 项候选核对 | [v0.1.1 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)，11/11 元数据与 3/3 匿名下载核验 |

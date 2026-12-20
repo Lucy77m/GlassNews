@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.1.1] - 2026-12-20
 
-> 此条目的日期为 R28 发布说明整理日期，以 GitHub Release 的实际附件与校验清单为准。Windows、Linux、macOS、Android 与 Agent Skill 的目标文件名见 [R28 资产清单](docs/design/r28/brief.md)。候选包、远端工作流 artifact 与公开 Release 是不同状态；Android 必须等维护者签名并核对安装包后才进入正式发布。原 `v0.1.0` Windows x64 保留不变。
+> [v0.1.1 正式发布](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)：Windows x64、Linux x64、macOS Apple Silicon / Intel、维护者签名的 Android APK 与 Agent Skill。下载文件及 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt) 以本次 Release 为准，独立验收见 [R28 验收账本](docs/design/r28/acceptance.md)。原 `v0.1.0` Windows x64 保留不变。
 
 ### 本版收口（R26–R28、移动 A1–A5）
 
@@ -15,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **A1/A2 · Android 阅读伴侣**：基于 Capacitor 实现本地四栏阅读、公开热议、WebDAV、原生 TTS/播客与本机凭据管理。与桌面共享阅读核心，不复用桌面数据库位置。
 - **A3/A4 · 移动工作流**：晨报统计、选题单与按需 BYOK、生态订阅、平板/折叠屏布局、智能频道、后台摘要、局域网配对和加密 `.gnxfer` 迁移包。许可材料、设备姿态、文件互通与实物手感不是同一验收项；覆盖和未实测项见 [A1–A5 历史归档](plans/archive/HISTORY_R12_R27.md#移动伴侣版本)。
 - **A5 · Android 兼容与合规**：合入桌面主线后保留移动 SQLite v4 与 **7 项**权限；新增权限仅在用户主动操作局域网时按需申请。设置页提供离线关于/许可/隐私、手动检查更新、可复制的脱敏反馈摘要；未自动上报或自动安装。Debug、未签名候选、实机及正式已签 APK 的证据分别记录在 [A5 验收](docs/design/mobile-a5/acceptance.md) 与 [R28 验收](docs/design/r28/acceptance.md)。
-- **R28 · 发版工程与公开文档**：修整完整 Git 历史检出与跨平台产物工作流；目录用公开 RSS 的 The Stack 等量替换重复返回验证页的 The Register，不迁移用户原订阅。清除确认可再生的旧构建与误跟踪报告，保留 Git 历史和私人资料。补充 v0.1.0 的真实 v13 数据库夹具；实际打包态升级、在线 CI、成品架构、哈希和签名仍各自以 [R28 验收账本](docs/design/r28/acceptance.md) 为准，不能用夹具检查替代。
+- **R28 · 发版工程与公开文档**：修整完整 Git 历史检出与跨平台产物工作流；目录用公开 RSS 的 The Stack 等量替换重复返回验证页的 The Register，不迁移用户原订阅。清除确认可再生的旧构建与误跟踪报告，保留 Git 历史和私人资料。补充 v0.1.0 的真实 v13 数据库夹具；Ctrl+K 显式选择热点会进入精读舱，包括再次打开同一专题；默认自动选首条仍停在头版。实际打包态升级、在线 CI、成品架构、哈希和签名分别以 [R28 验收账本](docs/design/r28/acceptance.md) 为准，不能用夹具检查替代。
 
 ### 此前并入 0.1.1 的功能记录（R14–R25）
 
@@ -118,5 +118,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [0.1.1]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0
 
-[查看 v0.1.0 到 v0.1.1 的变更（发布后可用）](https://github.com/Lucy77m/GlassNews/compare/v0.1.0...v0.1.1)
+[查看 v0.1.0 到 v0.1.1 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.0...v0.1.1)
 

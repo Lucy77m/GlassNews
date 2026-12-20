@@ -1,6 +1,16 @@
 # GlassNews Linux x64 适配与验收
 
-本文记录第一轮离线试用包。最新第二轮的安装包、改动和范围见 [Linux x64 第二轮打磨与对照验收](linux-parity-r2.md)。
+## 当前下载：v0.1.1（Linux x86_64）
+
+从同一 [v0.1.1 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1) 下载 [AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-x86_64.AppImage) 或 [Debian/Ubuntu .deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-amd64.deb)，按 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt) 核对所下载的同名文件。没有 Linux ARM64 包；实际 runner、离线与快速关闭门槛见 [R28 验收](design/r28/acceptance.md)。
+
+- Debian/Ubuntu：核对后可运行 `sudo apt install ./GlassNews-0.1.1-amd64.deb`，再以普通用户打开应用。
+- AppImage：核对后 `chmod +x ./GlassNews-0.1.1-x86_64.AppImage`，以普通用户启动。缺 FUSE 可使用 `APPIMAGE_EXTRACT_AND_RUN=1 ./GlassNews-0.1.1-x86_64.AppImage`；不要以 root 启动应用，也不要关闭 Chromium 沙箱。
+- 更新由你主动检查和手动替换相同格式的包，不会自动安装。以下早期试用记录不构成 v0.1.1 对未测硬件或桌面环境的承诺。
+
+## 早期 Linux v0.1.0 适配历史
+
+此后的历史包名和命令仅用于对应旧提交。第二轮的安装包、改动和范围见 [Linux x64 第二轮打磨与对照验收](linux-parity-r2.md)。
 
 对照：Windows v0.1.0（Git 标签 `v0.1.0`）。不改动已发布的安装包、更新源或主分支，不部署，不推送。Linux x64 先验证 Debian 系及独立发行包；未实测的环境不列为已支持。
 
@@ -63,7 +73,7 @@ AppImage 还通过了无 FUSE 环境变量模式的解包启动，应用发起�
 
 另外用 Weston 14.0.2 的纯 Wayland 会话启动同一 .deb（无 X11、应用默认参数），验证真实 Wayland 协议、渲染沙箱、离线空态、SQLite v13 完整性、Ctrl+K 与关闭退出 0。这个基础验证不代替 GNOME/KDE 的真实桌面托盘、密钥环或长时间实测。
 
-## 对外发布前尚需验证
+## 早期适配当时尚未覆盖的环境
 
 - 在目标 Linux 桌面的真实网络上，从空档验证默认热榜、手动刷新、正文和原文跳转。独立信源探针不能代替这一步。
 - 在实际 GNOME/KDE、目标显卡与正常密钥环环境验证窗口、托盘、自启、快捷键及 WebGL2 稳定后零空转绘制。

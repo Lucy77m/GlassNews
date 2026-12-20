@@ -27,7 +27,7 @@
 ## 下载 v0.1.1
 
 > [!IMPORTANT]
-> **v0.1.1 发版准备中。** 下表列出正式版本的文件名，下载链接将在 [v0.1.1 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1) 及相应附件公开后生效。现在需要 Windows x64 版，可以下载 [已发布的 v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0)。
+> **v0.1.1 已发布。** 选择下表对应平台的文件，并用同一 [v0.1.1 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1) 的校验清单核对 SHA-256。较早的 [v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0) 仍仅提供 Windows x64 版。
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
@@ -37,13 +37,13 @@
 | Linux x64 | [GlassNews-0.1.1-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-amd64.deb) | Debian / Ubuntu 安装包 |
 | macOS | [GlassNews-0.1.1-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-arm64.dmg) | Apple Silicon（ARM64） |
 | macOS | [GlassNews-0.1.1-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-x64.dmg) | Intel（x86_64） |
-| Android | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | 签名 APK，正式发布后提供 |
+| Android | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | 维护者签名的 APK |
 | Agent Skill | [glassnews-skill-0.1.1.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/glassnews-skill-0.1.1.zip) | 可选的 Agent 接入说明与工具索引 |
 
 - **Windows：**安装版可手动下载更新，再由你确认安装；便携版只检查和提示，需要手动换文件。发行包未做代码签名，SmartScreen 可能提示。请只从官方 Release 下载，摘要不符就不要运行。
 - **Linux：**以普通用户运行并保留 Chromium 沙箱。更新检查由你发起，选本机对应格式手动替换，不自动安装。见 [Linux 说明](docs/linux-release.md)。
 - **macOS：**DMG 未做 Developer ID 签名及公证，Gatekeeper 可能阻止启动。`xattr -dr com.apple.quarantine` 会移除隔离标记，不能补上签名或公证；不要把它当成默认安装步骤。请先核对来源与摘要。
-- **Android：**伴侣端为 `0.1.1`，版本号 `102`，最低 API 26。调试包和模拟器预览不是签名发行包，也不代表每台实体设备已测。可以看热点、管理订阅、离线阅读已保存内容和听读；桌面端与伴侣端的功能范围不同。签名 APK 只在正式发布核验后提供。
+- **Android：**伴侣端为 `0.1.1`，版本号 `102`，最低 API 26。调试包和模拟器预览不是签名发行包，也不代表每台实体设备已测。可以看热点、管理订阅、离线阅读已保存内容和听读；桌面端与伴侣端的功能范围不同。
 
 > [!TIP]
 > 从同一 Release 下载 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt)，把文件的 SHA-256 与**同名那一行**比对。它验证文件完整性，不等于发布者签名。例如：
