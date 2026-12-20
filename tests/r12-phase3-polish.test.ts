@@ -6,6 +6,7 @@ import type { BackendCaptureResult } from '@/contracts/backend'
 import { CaptureWindowView, QuickCaptureModal } from '@/components/modals/QuickCaptureModal'
 import { submitStandaloneCapture } from '@/lib/capture-standalone'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter } from '@/platform'
+import { fixtureSystemUiLocale } from './helpers/system-ui-locale'
 
 let root: ReturnType<typeof createRoot> | undefined
 
@@ -122,6 +123,7 @@ describe('Phase 3: standalone capture outcome and quick-capture polish', () => {
   })
 
   it('shows a distinct saved-but-unnotified notice, clears input, and clears stale notices on refocus', async () => {
+    fixtureSystemUiLocale('zh-CN')
     let focusListener: (() => void) | undefined
     installDesktop((cb) => {
       focusListener = cb
@@ -170,6 +172,7 @@ describe('Phase 3: standalone capture outcome and quick-capture polish', () => {
   })
 
   it('clears clipboard and submit errors when the capture modal is closed', async () => {
+    fixtureSystemUiLocale('zh-CN')
     const onClose = vi.fn()
     const onSubmit = vi.fn(async () => {
       throw new Error('写入失败')

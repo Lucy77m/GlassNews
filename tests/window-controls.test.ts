@@ -2,6 +2,7 @@ import { readGlobalStyles } from './global-styles'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { fixtureSystemUiLocale } from './helpers/system-ui-locale'
 
 const ROOT_DIR = resolve(__dirname, '..')
 
@@ -66,6 +67,7 @@ describe('Electron sandboxed preload & window controls invariants', () => {
 
 describe('compact desktop toolbar', () => {
   it('provides the preview toggle even when settings were opened from the newsstand, without another glass host', async () => {
+    fixtureSystemUiLocale('zh-CN')
     const { createElement } = await import('react')
     const { renderToStaticMarkup } = await import('react-dom/server')
     const { parseHTML } = await import('linkedom')

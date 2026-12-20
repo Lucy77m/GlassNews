@@ -7,6 +7,7 @@ import { useReaderWebHost } from '@/components/reader/hooks/useReaderWebHost'
 import type { SourceItem } from '@/contracts/glassnews'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter } from '@/platform'
 import { SavedArticleMetaBar } from '@/views/watchlist/SavedArticleMetaBar'
+import { fixtureSystemUiLocale } from './helpers/system-ui-locale'
 
 const source: SourceItem = {
   id: 'source-id', url: 'https://example.test/article', title: '文章', excerpt: '',
@@ -52,6 +53,7 @@ async function click(text: string) {
 }
 
 async function renderReader() {
+  fixtureSystemUiLocale('zh-CN')
   const adapter = createBrowserPlatformAdapter()
   const clearSession = vi.fn<() => Promise<boolean>>()
   const emptyBilingual = { active: false, status: 'idle' as const, engine: 'free-direct' as const, targetLang: 'zh-CN' as const, translated: 0, pending: 0, total: 0 }
@@ -137,6 +139,7 @@ describe('reader website session cleanup', () => {
 })
 
 it('labels an offline snapshot without promising that all images were cached', async () => {
+  fixtureSystemUiLocale('zh-CN')
   await act(() => root.render(createElement(SavedArticleMetaBar, {
     item: { ...source, savedAt: source.publishedAt, offlineStatus: 'ready' },
   })))

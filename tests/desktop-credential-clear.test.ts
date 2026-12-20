@@ -14,6 +14,7 @@ import {
   createElectronPlatformAdapter, resetPlatformAdapter, setPlatformAdapter, type GlassNewsDesktopBridge,
 } from '@/platform'
 import { clearAllCredentials, removeProviderCredential, setProviderCredential } from '@/settings/store'
+import { fixtureSystemUiLocale } from './helpers/system-ui-locale'
 
 // No real keyring, account, or network. Only the Electron transport and OS crypto are simulated.
 const stub = vi.hoisted(() => ({
@@ -57,6 +58,7 @@ afterEach(() => {
 
 describe('desktop credential removal', () => {
   it('retains the masked PAT and existing vault until the keyring permits removal', async () => {
+    fixtureSystemUiLocale('zh-CN')
     const render = () => renderToStaticMarkup(createElement(GitHubPatSettings))
     expect(await setProviderCredential('github-pat', 'fake-fixture-only')).toEqual({ ok: true })
     expect(await setProviderCredential('service', 'other-fixture')).toEqual({ ok: true })
@@ -111,6 +113,7 @@ describe('desktop credential removal', () => {
   })
 
   it('reports a full-clear failure instead of treating a directory as a vault', async () => {
+    fixtureSystemUiLocale('zh-CN', { initializeRuntime: true })
     mkdirSync(getCredentialsPath())
     expect(getDiagnosticsMeta().credentialVaultPresent).toBe(false)
     await expect(clearAllCredentials()).rejects.toThrow('密钥文件')
@@ -118,6 +121,7 @@ describe('desktop credential removal', () => {
   })
 
   it.runIf(process.platform === 'linux')('neither follows nor unlinks a redirected vault', async () => {
+    fixtureSystemUiLocale('zh-CN', { initializeRuntime: true })
     const original = join(stub.root, 'other-file')
     writeFileSync(original, 'unrelated-fixture')
     symlinkSync(original, getCredentialsPath())

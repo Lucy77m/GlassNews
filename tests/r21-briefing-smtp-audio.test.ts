@@ -44,11 +44,12 @@ function openDb(): DatabaseSync {
   return db
 }
 
-function seedCorpus(db: DatabaseSync): void {
-  const nowIso = NOW.toISOString()
-  const yesterdayIso = new Date(NOW.getTime() - 20 * 3_600_000).toISOString()
-  const oldIso = new Date(NOW.getTime() - 40 * 3_600_000).toISOString()
-  const recentIso = new Date(NOW.getTime() - 2 * 3_600_000).toISOString()
+function seedCorpus(db: DatabaseSync, fixture: { now?: Date; secondReadAt?: Date } = {}): void {
+  const now = fixture.now ?? NOW
+  const nowIso = now.toISOString()
+  const secondReadIso = (fixture.secondReadAt ?? new Date(now.getTime() - 20 * 3_600_000)).toISOString()
+  const oldIso = new Date(now.getTime() - 40 * 3_600_000).toISOString()
+  const recentIso = new Date(now.getTime() - 2 * 3_600_000).toISOString()
 
   db.prepare(`
     INSERT INTO topics(id, headline, neutral_summary, tags_json, category, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, updated_at)
@@ -79,7 +80,7 @@ function seedCorpus(db: DatabaseSync): void {
     VALUES ('chg-1', 'topic-1', 's1', 's2', 'heat_surge', '热度上升 40%', '["src-1"]', 'strong', ?)
   `).run(nowIso)
   db.prepare(`INSERT INTO read_items(item_key, kind, read_at) VALUES ('url:https://www.cls.cn/detail/1001', 'url', ?)`).run(nowIso)
-  db.prepare(`INSERT INTO read_items(item_key, kind, read_at) VALUES ('url:https://news.example.com/old-1', 'url', ?)`).run(yesterdayIso)
+  db.prepare(`INSERT INTO read_items(item_key, kind, read_at) VALUES ('url:https://news.example.com/old-1', 'url', ?)`).run(secondReadIso)
   db.prepare(`
     INSERT INTO topic_dossiers (id, title, angle_note, target_platform, status, tags_json, draft_markdown, created_at, updated_at)
     VALUES ('dos-1', '选题一', '', 'wechat', 'inbox', '[]', '', ?, ?)
@@ -459,8 +460,12 @@ describe('R21 Wave W4 · weekly review, broadsheet HTML/PDF, SMTP, schedule, pod
   it('computes local reading stats, batch triage operations and DB diagnostics', () => {
     const db = openDb()
     try {
-      seedCorpus(db)
-      const stats = computeLocalReadingStats(db, { days: 7, now: NOW })
+      // Fix the local calendar relationship, not the host timezone. Noon and
+      // midnight are on the same local date, with the second read strictly earlier.
+      const now = new Date(2026, 11, 17, 12)
+      const earlierToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      seedCorpus(db, { now, secondReadAt: earlierToday })
+      const stats = computeLocalReadingStats(db, { days: 7, now })
       expect(stats.readLast7d).toBe(2)
       expect(stats.totalRead).toBe(2)
       expect(stats.byDomain.some((d) => d.domain === 'cls.cn')).toBe(true)
@@ -473,14 +478,14 @@ describe('R21 Wave W4 · weekly review, broadsheet HTML/PDF, SMTP, schedule, pod
       expect(stats.daily[stats.daily.length - 1]?.count).toBe(2)
 
       // Batch mark read older than 24h only marks old items
-      const marked = batchMarkRead(db, { scope: 'older_than_24h' }, NOW)
+      const marked = batchMarkRead(db, { scope: 'older_than_24h' }, now)
       expect(marked.ok).toBe(true)
       expect(marked.affected).toBeGreaterThan(0)
       const keys = (db.prepare('SELECT item_key FROM read_items').all() as Array<{ item_key: string }>).map((r) => r.item_key)
       expect(keys).toContain('url:https://news.example.com/old-1')
 
       // Batch add to dossier auto-creates and is idempotent
-      const dossier = batchAddToDossier(db, { itemKeys: ['url:https://www.cls.cn/detail/1001', 'topic:topic-1'] }, NOW)
+      const dossier = batchAddToDossier(db, { itemKeys: ['url:https://www.cls.cn/detail/1001', 'topic:topic-1'] }, now)
       expect(dossier.ok).toBe(true)
       expect(dossier.affected).toBe(2)
       expect(dossier.dossierId).toBeTruthy()
@@ -494,7 +499,7 @@ describe('R21 Wave W4 · weekly review, broadsheet HTML/PDF, SMTP, schedule, pod
       expect(Number(adapter.enabled)).toBe(0)
 
       // Diagnostics + FTS rebuild + vacuum
-      db.prepare(`INSERT INTO search_index_docs (doc_id, kind, entity_id, title, body, tags, updated_at) VALUES ('doc-1', 'source', 'src-1', '国产 GPU', '良率提升', 'tech', ?)`).run(NOW.toISOString())
+      db.prepare(`INSERT INTO search_index_docs (doc_id, kind, entity_id, title, body, tags, updated_at) VALUES ('doc-1', 'source', 'src-1', '国产 GPU', '良率提升', 'tech', ?)`).run(now.toISOString())
       const rebuilt = rebuildFtsIndex(db)
       expect(rebuilt).toEqual({ ok: true, rebuilt: 1 })
       const report = runDbDiagnostics(db)

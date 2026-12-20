@@ -21,6 +21,8 @@ function writeOfflineSettings(dir: string): void {
   writeFileSync(
     join(dir, 'settings.json'),
     JSON.stringify({
+      // Startup recovery dialogs read app settings before any renderer locale is applied.
+      appearance: { language: 'zh-CN' },
       sources: {
         rssCatalogVersion: 4,
         networkMode: 'cn-direct',

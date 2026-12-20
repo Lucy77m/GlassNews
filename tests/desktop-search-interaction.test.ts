@@ -7,6 +7,7 @@ import { ArticleFindBar } from '@/components/reader/ArticleFindBar'
 import { useReaderFindShortcut } from '@/components/reader/hooks/useArticleReaderTools'
 import type { SearchQueryResult } from '@/contracts/r8'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter } from '@/platform'
+import { fixtureSystemUiLocale } from './helpers/system-ui-locale'
 
 let root: Root
 let host: HTMLElement
@@ -62,7 +63,8 @@ function hit(id: string): SearchQueryResult {
   }
 }
 
-async function renderPalette() {
+async function renderPalette(systemLanguage = 'zh-CN') {
+  fixtureSystemUiLocale(systemLanguage)
   const adapter = createBrowserPlatformAdapter()
   const query = vi.spyOn(adapter.search, 'query')
   const fallback = vi.spyOn(adapter.backend, 'searchLocal')
@@ -86,6 +88,12 @@ async function debounce() {
 }
 
 describe('command palette: keyboard selection and local search', () => {
+  it('uses the English fallback on a system with an unsupported display language', async () => {
+    await renderPalette('fr-FR')
+    expect(document.documentElement.dataset.locale).toBe('en-US')
+    expect(host.querySelector('[role="group"][aria-label="Search scope"]')).not.toBeNull()
+  })
+
   it('lets Enter activate a scope button instead of running the first result', async () => {
     const { query, fallback, onClose } = await renderPalette()
     const saved = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === '收藏')!

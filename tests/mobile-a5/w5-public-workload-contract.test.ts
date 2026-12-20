@@ -364,21 +364,48 @@ if($script:markerWrites -ne 1){throw 'ambiguity did not consume the one allowed 
       "if($s.Phase -cne 'GRANTED' -or !$script:offline){throw 'healthy marker did not gate before GO'}",
     ].join('\n'), (dir) => {
       const command = readFileSync(join(dir, 'marker-shell.txt'), 'utf8')
-      // Execute only the generated shell body, not adb/run-as. The test fixture
-      // uses host coreutils; the separate Android owner must verify real Toybox.
+      // Execute only the generated shell body, not adb/run-as. Model the exact
+      // Toybox argument shapes against real local files, independent of the host
+      // coreutils dialect. This does not verify Toybox on a real Android device.
+      writeFileSync(join(dir, 'toybox-fixture.cjs'), String.raw`
+const fs = require('node:fs')
+const { createHash } = require('node:crypto')
+const [verb, ...args] = process.argv.slice(2)
+const matches = (prefix, count) => args.length === count && prefix.every((flag, i) => args[i] === flag)
+
+try {
+  if (verb === 'mkdir' && matches(['--'], 2)) {
+    fs.mkdirSync(args[1])
+  } else if (verb === 'cmp' && matches(['-s'], 3) && args[2] === '-') {
+    process.exitCode = fs.readFileSync(args[1]).equals(fs.readFileSync(0)) ? 0 : 1
+  } else if (verb === 'stat' && matches(['-c', '%d:%i'], 3)) {
+    const { dev, ino } = fs.statSync(args[2], { bigint: true })
+    process.stdout.write(dev + ':' + ino + '\n')
+  } else if (verb === 'mv' && matches(['-n', '-T', '--'], 5)) {
+    const [, , , from, to] = args
+    // These fixtures are serial, with no concurrent writers in the host tree.
+    if (process.env.MODE !== 'skipped-mv' && !fs.lstatSync(to, { throwIfNoEntry: false })) {
+      if (process.env.MODE === 'copied-mv') {
+        fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL)
+        fs.renameSync(from, from + '.mock-preserved')
+      } else {
+        fs.renameSync(from, to)
+      }
+    }
+  } else if (verb === 'sha256sum' && matches([], 1)) {
+    const digest = process.env.MODE === 'wrong-digest'
+      ? '0'.repeat(64)
+      : createHash('sha256').update(fs.readFileSync(args[0])).digest('hex')
+    process.stdout.write(digest + '  ' + args[0] + '\n')
+  } else {
+    process.exitCode = 98
+  }
+} catch {
+  process.exitCode = 1
+}
+`, 'utf8')
       const toybox = [
-        'toybox() {',
-        '  case "$1" in',
-        '    mkdir|cmp|stat) command "$@" ;;',
-        '    mv) case "$MODE" in',
-        '      skipped-mv) return 0 ;;',
-        '      copied-mv) command cp -- "$5" "$6" && command mv -- "$5" "$5.mock-preserved" ;;',
-        '      *) command "$@" ;;',
-        '    esac ;;',
-        '    sha256sum) if [ "$MODE" = wrong-digest ]; then builtin printf "%064d  %s\\n" 0 "$2"; else command "$@"; fi ;;',
-        '    *) return 98 ;;',
-        '  esac',
-        '}',
+        'toybox() { "$TOYBOX_FIXTURE_NODE" ../toybox-fixture.cjs "$@"; }',
         'printf() {',
         '  if [ "$MODE" = partial ] && [ -z "$TRUNCATED" ]; then TRUNCATED=1; builtin printf "%s" short; else builtin printf "$@"; fi',
         '}',
@@ -399,7 +426,10 @@ if($script:markerWrites -ne 1){throw 'ambiguity did not consume the one allowed 
         if (mode === 'existing-source') writeFileSync(pending, 'sentinel source\n', { flag: 'wx' })
         if (mode === 'second-writer') mkdirSync(writer)
         const result = spawnSync(posixShell, ['--noprofile', '--norc', '-c', toybox + '\n' + command], {
-          cwd: sandbox, env: { ...process.env, MODE: mode, TRUNCATED: '', BASH_ENV: '', ENV: '' },
+          cwd: sandbox, env: {
+            ...process.env, MODE: mode, TRUNCATED: '', BASH_ENV: '', ENV: '',
+            TOYBOX_FIXTURE_NODE: process.execPath.replaceAll('\\', '/'),
+          },
           encoding: 'utf8', timeout: 4_000,
         })
         expect(result.error, mode).toBeUndefined()

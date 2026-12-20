@@ -13,6 +13,7 @@ import { InterviewDrawer } from '@/components/drawers/InterviewDrawer'
 import { DualForkChart } from '@/views/swarm/DualForkChart'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter } from '@/platform'
 import { cloneDefaultSettings } from '@/settings/defaults'
+import { fixtureSystemUiLocale } from './helpers/system-ui-locale'
 
 let root: ReturnType<typeof createRoot> | undefined
 
@@ -325,6 +326,7 @@ describe('Phase 2: regressions', () => {
   })
 
   it('keeps quick-capture input and inline error when submission fails, then clears on success', async () => {
+    fixtureSystemUiLocale('zh-CN')
     const onSubmit = vi.fn()
       .mockRejectedValueOnce(new Error('本地数据库写入失败'))
       .mockResolvedValueOnce(undefined)
@@ -373,6 +375,7 @@ describe('Phase 2: regressions', () => {
   })
 
   it('shows interview usage/failed usage and holds cancel state until the request settles', async () => {
+    fixtureSystemUiLocale('zh-CN')
     const cluster = makeCluster('topic-i')
     const cohort = {
       id: 'c1', name: '谨慎观察者', sharePercent: 100, avgSentiment: 0.12,
@@ -452,6 +455,7 @@ describe('Phase 2: regressions', () => {
   })
 
   it('handles blank-area clicks and keyboard selection on dual-fork chart', async () => {
+    fixtureSystemUiLocale('zh-CN')
     const cohortFor = (sentiment: number): SwarmCohortSnapshot => ({
       stepHour: 0,
       cohorts: [{ id: 'c1', name: '群体', sharePercent: 100, avgSentiment: sentiment, dominantNarrative: 'n', x: 0, y: 0 }],

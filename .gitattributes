@@ -1,0 +1,4 @@
+# R26 provenance compares the exact committed bytes on Windows too.
+tests/fixtures/r26-cluster-benchmark/items.json text eol=lf
+tests/fixtures/r26-cluster-benchmark/manifest.json text eol=lf
+tests/fixtures/r26-cluster-benchmark/SHA256SUMS text eol=lf
