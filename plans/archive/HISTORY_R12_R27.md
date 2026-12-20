@@ -22,6 +22,7 @@
 | R25 | Windows HWND、签名未就绪时的发布边界、受控打包与硬件演练。实验聚类与稳定产品分开；稳定源码 `ebd2cb9`，拆分 `91f514f`，本地结果 `c17fed5`。 | [R25 验收](../../docs/design/r25/acceptance.md) |
 | R26 | 瘦身和核心入口收拢、信源质量、可选向量重排与跨语改良；落地 R26 专用基准，不能拿该基准代替冻结 600 对或盲测。 | [R26 验收](../../docs/design/r26/acceptance.md) |
 | R27 | 五轨补审与修复；设置落盘顺序、首次同步本地已入库热点的迟显、窗口收口。W4 `772b963`，W5 `c6bfd85`，终版 `897fec4`。 | [R27 验收](../../docs/design/r27/acceptance.md) |
+| R28 | `v0.1.1` 公开发布线收口：W0–W6 本地/远端 CI 与签名 APK 验签发行，标签固定指向 `533579b`；`rust` 分支据此分叉启动 Rust v2 重写。 | [R28 验收](../../docs/design/r28/acceptance.md) · [v0.1.1 SPEC](SPEC_V011_LEGACY.md) |
 
 ## 移动伴侣版本
 
