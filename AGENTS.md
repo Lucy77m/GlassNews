@@ -1,4 +1,4 @@
-# GlassNews — Agent Instructions（v0.1.1 开发版 · 桌面 R1–R26 / 移动 A1–A5）
+# GlassNews — Agent Instructions（v0.1.1 · 当前 Stage R28 / 移动 A1–A5）
 
 ## 1. 冷启动最小读入
 
@@ -8,10 +8,12 @@
 2. [plans/SPEC.md](plans/SPEC.md)（冻结规范、验收底线与硬禁忌）
 3. [plans/CURRENT.md](plans/CURRENT.md)（当前阶段状态、冻结范围与续接任务）
 
+当前为 R28。R24–R27 各节的「严格零发布」是历史阶段记录；本轮唯一例外与停点按 [R28 交接契约](docs/design/r28/spec-handoff.md)，不放宽其他任何红线。
+
 ## 2. 目录边界与文档索引
 
 - `plans/` 根目录**只允许存在 2 份文件**：`SPEC.md` 与 `CURRENT.md`。
-- `plans/archive/` 为只读历史归档，**默认不读取**；全部 R0–R11 里程碑收敛于唯一文件 [plans/archive/HISTORY_R0_R11.md](plans/archive/HISTORY_R0_R11.md)（保留 `.gitkeep`）。
+- `plans/archive/` 存放历史里程碑，**默认不读取**；按 [R0–R11](plans/archive/HISTORY_R0_R11.md) 和 [R12–R27 / 移动 A1–A5](plans/archive/HISTORY_R12_R27.md) 收拢（保留 `.gitkeep`）。
 - `docs/` 为深度设计文档库，按当前任务定向翻查：
   - 项目总设计（定位、方案 B 架构、路线与协议台账）→ [docs/DESIGN.md](docs/DESIGN.md)
   - 产品需求与 `4+1` 视图交互、本地正文阅读、功能边界 → [docs/product-spec.md](docs/product-spec.md)
@@ -34,6 +36,7 @@
   - R24 稳态自愈 × 跨语同题 × 无障碍 × 欠账清零 → [docs/design/r24/spec-handoff.md](docs/design/r24/spec-handoff.md) · [brief](docs/design/r24/brief.md) · [implementation-plan](docs/design/r24/implementation-plan.md) · [R24 稳定性与恢复 ADR](docs/adr/r24-stability-and-recovery.md) · [R24 跨语聚合 ADR](docs/adr/r24-xlingual-clustering.md) · [R24 无障碍与动效 ADR](docs/adr/r24-a11y-and-motion.md) · [R24 验收](docs/design/r24/acceptance.md) · [实窗回填清单](docs/design/r24/manual-checklist.md)
   - R26 架构瘦身 × 信源体检 × 聚类精度调优 → [docs/design/r26/brief.md](docs/design/r26/brief.md) · [spec-handoff.md](docs/design/r26/spec-handoff.md) · [implementation-plan.md](docs/design/r26/implementation-plan.md) · [acceptance.md](docs/design/r26/acceptance.md) · [核心合拢与瘦身 ADR](docs/adr/r26-core-unification-and-slimming.md) · [信源体检与聚类调优 ADR](docs/adr/r26-source-health-and-clustering-tuning.md)
   - R27 彻底审阅修复（5 轨补审台账 · P0/P1/P2 清零 · 严格零发布）→ [docs/design/r27/brief.md](docs/design/r27/brief.md) · [spec-handoff.md](docs/design/r27/spec-handoff.md) · [implementation-plan.md](docs/design/r27/implementation-plan.md) · [acceptance.md](docs/design/r27/acceptance.md) · [R27 解析后 SSRF 与会话策略 ADR](docs/adr/r27-dns-guard-and-session-policy.md)
+  - R28 发版前审阅、清理、公开门面与分阶段验收 → [简报](docs/design/r28/brief.md) · [交接](docs/design/r28/spec-handoff.md) · [实施计划](docs/design/r28/implementation-plan.md) · [验收账本](docs/design/r28/acceptance.md)
   - R14–R23 红线原句（逐字归档，供审计）→ [覆盖对照](docs/redlines/COVERAGE.md) · [R14](docs/redlines/r14.md) · [R15](docs/redlines/r15.md) · [R16](docs/redlines/r16.md) · [R17](docs/redlines/r17.md) · [R18](docs/redlines/r18.md) · [R19](docs/redlines/r19.md) · [R20](docs/redlines/r20.md) · [R21](docs/redlines/r21.md) · [R22](docs/redlines/r22.md) · [R23](docs/redlines/r23.md)
   - 术语表（要闻、报道差异、相似转载、一手出处线索、风声与传闻、传闻待证/已实锤/已辟谣；自托管同步、本地跨设备同步、端到端口令加密、播客附件、本地周报、语义向量重排；回到顶部/回到原位、键盘速览流、双轨专业源包、精选报刊目录、能力微标、外部真实网友评论、登录墙诚实降级、评论观点提炼、评论缓存；安全模式、崩溃循环断路器、哨兵文件、迁移前快照、跨语同题、双语实体词典、留存预览、界面缩放）→ [GLOSSARY.md](GLOSSARY.md)
   - Mobile Stage A1（仅 `mobile` 分支解冻 `src/mobile/`：零 Node/Electron 纯 TS 核心 + Capacitor 9 Android + 4 Tab 真实阅读闭环）→ [docs/design/mobile-a1/brief.md](docs/design/mobile-a1/brief.md) · [docs/design/mobile-a1/spec-handoff.md](docs/design/mobile-a1/spec-handoff.md) · [docs/design/mobile-a1/implementation-plan.md](docs/design/mobile-a1/implementation-plan.md) · [共享核心与存储 ADR](docs/adr/mobile-a1-shared-core-and-storage.md) · [Capacitor Android 与安全 ADR](docs/adr/mobile-a1-capacitor-android-and-security.md) · [A1 验收](docs/design/mobile-a1/acceptance.md)
@@ -41,7 +44,6 @@
   - Mobile Stage A3（全能力收口与生产就绪：R17 头版差异 + R18 风声观察室 + R21 晨报周报统计 + R19 跨端选题单与图卡 + 严格可选 BYOK AI 四件套 + FreshRSS/Miniflux 与 Search/Web Watch 生态订阅 + 平板/折叠屏 65/35 自适应 + Android 锁屏听读/零权限快捷方式 + R8/Release 加固 + SQLite v3）→ [docs/design/mobile-a3/brief.md](docs/design/mobile-a3/brief.md) · [docs/design/mobile-a3/spec-handoff.md](docs/design/mobile-a3/spec-handoff.md) · [docs/design/mobile-a3/implementation-plan.md](docs/design/mobile-a3/implementation-plan.md) · [BYOK/选题单与情报 ADR](docs/adr/mobile-a3-byok-dossiers-and-intelligence.md) · [生态/平板/Android 生产 ADR](docs/adr/mobile-a3-ecosystem-tablet-and-android-production.md)
   - Mobile Stage A4（A3 清债闭环 × 业务深水扩张 × 性能瘦身与生产候选版：智能频道与本地 If-Then 规则 + 原生 JobScheduler 后台摘要 + 局域网临时 HTTPS 证书 Pinning 直传与 `.gnxfer` 加密迁移包 + 零权限头版小组件 + 离线图片 LRU/播客连播/睡眠定时 + 冷启瘦身与严格 CSP + 严格 Android 6 权限 + SQLite v4）→ [docs/design/mobile-a4/brief.md](docs/design/mobile-a4/brief.md) · [docs/design/mobile-a4/spec-handoff.md](docs/design/mobile-a4/spec-handoff.md) · [docs/design/mobile-a4/implementation-plan.md](docs/design/mobile-a4/implementation-plan.md) · [智能频道/规则与后台同步 ADR](docs/adr/mobile-a4-smart-channels-rules-and-bg-sync.md) · [局域网直传与迁移加密 ADR](docs/adr/mobile-a4-lan-transfer-and-migration-crypto.md) · [性能/原生体验与验收 ADR](docs/adr/mobile-a4-performance-native-ux-and-verification.md)
   - Mobile Stage A5（本地并入准备：双端兼容、缺陷台账、Android 验收、严格零发布）→ [A5 简报](docs/design/mobile-a5/brief.md) · [A5 交接](docs/design/mobile-a5/spec-handoff.md) · [A5 实施计划](docs/design/mobile-a5/implementation-plan.md) · [并入策略与双端红线 ADR](docs/adr/mobile-a5-merge-and-dual-platform-guardrails.md) · [A5 验收](docs/design/mobile-a5/acceptance.md)
-  - 术语表（要闻、报道差异、相似转载、一手出处线索、风声与传闻、传闻待证/已实锤/已辟谣；自托管同步、本地跨设备同步、端到端口令加密、播客附件、本地周报、语义向量重排；回到顶部/回到原位、键盘速览流、双轨专业源包、精选报刊目录、能力微标、外部真实网友评论、登录墙诚实降级、评论观点提炼、评论缓存）→ [GLOSSARY.md](GLOSSARY.md)
 
 ## 3. 项目硬红线（不可违背）
 
@@ -107,7 +109,7 @@
 - `pnpm verify:desktop` / `verify:r7` / `verify:r9` / `verify:r10`：顺序执行的真实 Electron 窗口回归（禁止并发开窗抢焦点）
 - `pnpm probe:sources`：信源实网只读探针（`--json` 输出）
 - `pnpm package:win`：构建 Windows NSIS 安装包与 Portable 便携版，产物落在 `release/`
-- `pnpm verify:r11:portable`：便携版隔离运行验收（默认读取 `release/r24/GlassNews-Portable-0.1.1-x64.exe`；验收 R25 时用 `pwsh.exe -NoProfile -File scripts/verify-r11-portable.ps1 -Package release/r25/GlassNews-Portable-0.1.1-x64.exe`）
+- `pnpm verify:r11:portable`：便携版隔离运行验收（默认读取 `release/GlassNews-Portable-0.1.1-x64.exe`；若另有历史包，用 `pwsh.exe -NoProfile -File scripts/verify-r11-portable.ps1 -Package <历史包路径>`）。
 - `npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain`：本地 React Doctor 静态诊断。官方分数需要向外部服务发送诊断，未经授权不启用，只记本地结果，官方分数记 NOT_RUN。
 - Stage R14 新增门禁：`pnpm verify:skill-sync`（Agent Skill 文档同步）、`pnpm package:skill`（产出 `release/glassnews-skill-0.1.1.zip`）、`pnpm package:linux`（Linux AppImage/deb，需 Linux）、`pnpm package:mac` / `package:mac:dir`（macOS dmg，需 macOS，未发布）；`pnpm build` 同时产出 `out/cli/glassnews.mjs`（`bin.glassnews`）
 - Stage R15 新增门禁：`pnpm verify:i18n`（四语词典等价 + 活跃桌面视图静态漏译扫描）、`pnpm verify:desktop` 扩展暖炭黑墨纸面零绘制抽检；实窗回归仍须严格串行
@@ -120,7 +122,7 @@
 
 ## 6. 阶段收口与归档
 
-阶段完成或方案被替换时，先刷新 `plans/CURRENT.md` 与相关文档，必要时运行工作台归档脚本；`plans/archive/` 只保留 `.gitkeep` 与 `HISTORY_R0_R11.md`，不要重新堆积碎片 `CURRENT_*.md`。历史归档仅作回溯，不覆盖现行规范。
+阶段完成或方案被替换时，先刷新 `plans/CURRENT.md` 与相关文档；`plans/archive/` 只保留 `.gitkeep` 与现有两份连续历史索引，不堆积碎片 `CURRENT_*.md`。详细证据回溯原验收或 Git，不把历史归档当现行规范。
 
 ## R24 延续约束（SQLite v23，Backup v4）
 
