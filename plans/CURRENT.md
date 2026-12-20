@@ -1,7 +1,7 @@
 # GlassNews 当前状态 · `rust` 分支 · Rust v2
 
 - **分支与锚点**：`rust`（分叉自 `v0.1.1` / `533579b`）
-- **当前阶段**：**W0 主体完成（Windows 门禁全绿；WSL2 Kani 被环境策略阻止，NOT_RUN）**
+- **当前阶段**：**W0 Windows 门禁全绿（WSL2 Kani 沙箱受阻，NOT_RUN）**
 - **规范与施工图**：[SPEC.md](SPEC.md) · [architecture.md](../docs/design/rust-v2/architecture.md) · [schema-and-migration.md](../docs/design/rust-v2/schema-and-migration.md) · [verification-and-rattle-guardrails.md](../docs/design/rust-v2/verification-and-rattle-guardrails.md) · [roadmap.md](../docs/design/rust-v2/roadmap.md) · [M0+M1 执行计划](../docs/design/rust-v2/m0-m1-execution-plan.md)
 
 ## M0 → M5 里程碑
@@ -18,10 +18,10 @@
 
 ## W0 实测（Windows x64 release）
 
-- 工具链：Rust `1.100.1`（`D:\dev\rustup` / `D:\dev\cargo`，C 盘无 `.cargo/.rustup`）、`cargo-deny 0.22.3`、`tauri-cli 2.13.1`；`cargo check/clippy/deny` 与 `pnpm build:tauri` 退出 0；`tauri-bindings.ts` 自动生成并跑通 `app_ping`。
-- 真窗：冷启（到完整 UI）`1.35–1.47s`（目标 `<500ms`，`WARN_NOT_MET`）；空闲内存主进程 `37MB` / WebView2 树 `431MB`（目标 `40–80MB` 树总量超标，如实记）；`[data-glass-host]=5 ≤ 8`；1440×900 与 1180×760 稳定后静止/非玻璃区移鼠 WebGL2 绘制 `0`。
-- Child WebView2（65% 栏）按需挂载，独立 profile `WV2Profile_676e2d7265616465722d6f726967696e`；`set_reader_webview_visible` 实测 `visible→hidden→visible`。
-- **环境限制**：`wsl.exe` 被命令安全策略拒绝，WSL2 Ubuntu 的 Rust/Kani 未安装（`cargo kani --version` NOT_RUN）；W1 前需在允许终端安装并复验 K1/K4。
+- 工具链：Rust `1.100.1`（`D:\dev\rustup` / `D:\dev\cargo`，C 盘无 `.cargo/.rustup`）、`cargo-deny 0.22.3`、`tauri-cli 2.13.1`；`cargo check/clippy/deny`、`cargo tauri build --no-bundle`、`pnpm typecheck/build:tauri`、`pnpm dev:tauri` 全绿；`tauri-bindings.ts` 自动生成并跑通 `app_ping`。
+- 真窗：冷启 `1.02–2.56s`（目标 `<500ms`，`WARN_NOT_MET`）；空闲内存主进程 `36–37MB` / WebView2 树 `373MB`（开原貌页 `464MB`；超标）；`[data-glass-host]=5 ≤ 8`；1440×900 与 1180×760 稳定后静止/非玻璃区移鼠 WebGL2 绘制 `0`；`http://gnimg.localhost/<token>` 占位 404+CORS 可取。
+- Child WebView2（65% 栏）按需挂载，独立 profile `WV2Profile_676e2d7265616465722d6f726967696e`；`set_reader_webview_visible` 实测 `hide(false)→show→hide→show`。
+- **环境限制**：`wsl.exe` 被命令安全策略拒绝，WSL2 Ubuntu 未装 Rust/Kani（`cargo kani --version` NOT_RUN）；W1 前需在允许终端安装并复验 K1/K4。
 
 ## 当前边界与下一步
 

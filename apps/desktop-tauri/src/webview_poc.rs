@@ -55,6 +55,7 @@ fn ensure_reader_webview(app: &tauri::AppHandle) -> Result<(), String> {
 
 /// Shows or hides the isolated child webview (overlay avoidance PoC).
 /// On first `visible = true` the child webview is mounted on demand.
+/// Hiding an unmounted webview is an idempotent no-op returning `false`.
 #[tauri::command]
 pub async fn set_reader_webview_visible(
     app: tauri::AppHandle,
@@ -62,13 +63,11 @@ pub async fn set_reader_webview_visible(
 ) -> Result<bool, String> {
     if visible {
         ensure_reader_webview(&app)?;
-    }
-    let webview = app
-        .get_webview(READER_WEBVIEW_LABEL)
-        .ok_or_else(|| "reader-origin child webview is not mounted".to_string())?;
-    if visible {
+        let webview = app
+            .get_webview(READER_WEBVIEW_LABEL)
+            .ok_or_else(|| "reader-origin child webview is not mounted".to_string())?;
         webview.show().map_err(|error| error.to_string())?;
-    } else {
+    } else if let Some(webview) = app.get_webview(READER_WEBVIEW_LABEL) {
         webview.hide().map_err(|error| error.to_string())?;
     }
     Ok(visible)

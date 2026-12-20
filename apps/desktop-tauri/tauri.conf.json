@@ -4,9 +4,9 @@
   "version": "0.1.1",
   "identifier": "com.glassnews.rust",
   "build": {
-    "beforeDevCommand": "pnpm --dir ../.. exec vite --config vite.tauri.config.ts --port 1420 --strictPort",
+    "beforeDevCommand": "pnpm -w exec vite --config vite.tauri.config.ts --port 1420 --strictPort",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm --dir ../.. build:tauri",
+    "beforeBuildCommand": "pnpm -w build:tauri",
     "frontendDist": "../../dist-tauri"
   },
   "app": {

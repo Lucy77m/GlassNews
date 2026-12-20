@@ -63,7 +63,10 @@ fn register_image_protocol(builder: tauri::Builder<tauri::Wry>) -> tauri::Builde
         // proxying is wired in W3 (`gn-net::image_proxy`).
         tauri::http::Response::builder()
             .status(tauri::http::StatusCode::NOT_FOUND)
-            .header(tauri::http::header::CONTENT_TYPE, "text/plain; charset=utf-8")
+            .header(
+                tauri::http::header::CONTENT_TYPE,
+                "text/plain; charset=utf-8",
+            )
             .header(tauri::http::header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
             .header(tauri::http::header::CACHE_CONTROL, "no-store")
             .body(b"gnimg proxy placeholder (W0)".to_vec())

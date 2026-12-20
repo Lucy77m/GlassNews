@@ -11,6 +11,7 @@ export const commands = {
 	/**
 	 * Shows or hides the isolated child webview (overlay avoidance PoC).
 	 * On first `visible = true` the child webview is mounted on demand.
+	 * Hiding an unmounted webview is an idempotent no-op returning `false`.
 	 */
 	setReaderWebviewVisible: (visible: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_reader_webview_visible", { visible }, options),
 };
