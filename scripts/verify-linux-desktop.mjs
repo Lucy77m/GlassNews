@@ -209,7 +209,7 @@ async function captureAndRead() {
   await capture.getByLabel('输入或粘贴链接与讨论摘录').fill('手动导入验收素材 ' + fixtureUrl)
   // Save hides the capture window; it never navigates. Wait for the actual
   // indexed topic and hidden window below, not a hidden renderer's navigation.
-  await capture.getByRole('button', { name: '仅保存到本地并更新变化' }).click({ noWaitAfter: true })
+  await capture.getByRole('button', { name: '立即干净精读' }).click({ noWaitAfter: true })
   await expect.poll(search).toHaveLength(1)
   await expect.poll(() => app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows().some(win => win.isVisible() && win.webContents.getURL().endsWith('#capture')),
