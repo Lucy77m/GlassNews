@@ -9,6 +9,7 @@ export default {
   envDir: false,
   test: {
     ...base.test,
+    projects: undefined,
     include: ['tests/fixtures/mobile-a5/w5-avd-lan-host.ts'],
     testTimeout: 220_000,
   },

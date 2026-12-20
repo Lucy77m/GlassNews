@@ -11,10 +11,28 @@
  */
 
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { dirname, join } from 'node:path'
 
 const root = process.cwd()
 const seen = new Map() // key: name@version
+
+const noticesPath = join(root, 'THIRD_PARTY_NOTICES.md')
+const notices = existsSync(noticesPath) ? readFileSync(noticesPath, 'utf8') : ''
+
+// The upstream OR grant permits MIT. Require the reviewed grant and full notice.
+// An AND expression, another version or a changed license still fails the scan.
+function hasReviewedMitGrant(key, license, pkgJsonPath) {
+  if (key !== 'jszip@3.10.2' || license !== '(MIT OR GPL-3.0-or-later)') return false
+  const path = join(dirname(pkgJsonPath), 'LICENSE.markdown')
+  if (!existsSync(path)) return false
+  const grant = readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
+  const digest = createHash('sha256').update(grant).digest('hex')
+  if (digest !== '566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4') return false
+  const mit = grant.slice(grant.indexOf('The MIT License'), grant.indexOf('GPL version 3')).trim()
+  return notices.includes('GlassNews uses JSZip under the MIT option.') &&
+    notices.replaceAll('\r\n', '\n').includes(mit)
+}
 
 function addPackageJson(pkgJsonPath) {
   let raw
@@ -30,6 +48,7 @@ function addPackageJson(pkgJsonPath) {
   if (license && typeof license === 'object') license = license.type
   if (Array.isArray(raw.licenses)) license = raw.licenses.map((l) => l.type ?? l).join(' OR ')
   if (!license && Array.isArray(raw.license)) license = raw.license.join(' OR ')
+  if (hasReviewedMitGrant(key, license, pkgJsonPath)) license = 'MIT'
   seen.set(key, { name: raw.name, version: raw.version ?? '0.0.0', license: license || '', privatePkg: !!raw.private })
 }
 
@@ -83,8 +102,6 @@ for (const p of packages) {
 }
 
 // 3) 离线双语词典 CC0 归属核对
-const noticesPath = join(root, 'THIRD_PARTY_NOTICES.md')
-const notices = existsSync(noticesPath) ? readFileSync(noticesPath, 'utf8') : ''
 const cc0AttributionOk =
   /CC0/i.test(notices) && /bilingual-entities\.json/.test(notices) && /Wikidata/i.test(notices)
 

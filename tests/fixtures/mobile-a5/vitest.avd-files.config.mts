@@ -7,5 +7,5 @@ if (process.env.GLASSNEWS_W5_AVD_FILES_GUARDED !== 'offline' ||
 export default {
   ...base,
   envDir: false,
-  test: { ...base.test, include: ['tests/fixtures/mobile-a5/w5-avd-file-assets.ts'] },
+  test: { ...base.test, projects: undefined, include: ['tests/fixtures/mobile-a5/w5-avd-file-assets.ts'] },
 }

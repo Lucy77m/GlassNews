@@ -11,6 +11,7 @@ export default {
   envDir: false, // Never let Vite read .env files from a checkout or its parents.
   test: {
     ...base.test,
+    projects: undefined,
     include: ['tests/fixtures/mobile-a5/w5-webdav-loopback.ts'],
   },
 }
