@@ -1,6 +1,7 @@
 import { getPlatformAdapter } from '@/platform'
 import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { debateSessionFromRun } from '@/lib/debate-session'
+import { requestPulseTopicReading } from '@/lib/pulse-view-intent'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { ToastViewport } from '@/components/common/ToastViewport'
 import { showToast } from '@/lib/toast-store'
@@ -221,6 +222,7 @@ function PaletteLayer(props: WorkspaceModalsProps) {
         }
         props.setDomainFilter('all')
         props.setSelectedClusterId(id)
+        requestPulseTopicReading(id)
       }}
       onSelectSource={(hit) => {
         if (hit.platform) {

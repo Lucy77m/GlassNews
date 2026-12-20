@@ -1,12 +1,20 @@
-import { act, createElement, useRef } from 'react'
+import { act, createElement, Fragment, useRef, useState, type ComponentProps } from 'react'
 import type { Root } from 'react-dom/client'
 import { parseHTML } from 'linkedom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommandPaletteModal } from '@/components/modals/CommandPaletteModal'
 import { ArticleFindBar } from '@/components/reader/ArticleFindBar'
 import { useReaderFindShortcut } from '@/components/reader/hooks/useArticleReaderTools'
-import type { SearchQueryResult } from '@/contracts/r8'
+import { WorkspaceModals } from '@/app/components/WorkspaceModals'
+import { useGlobalShortcuts } from '@/app/hooks/useGlobalShortcuts'
+import type { FrontPageBridge } from '@/contracts/front-page'
+import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
+import type { SearchHit, SearchQueryResult } from '@/contracts/r8'
+import { resetReaderTabsForTests } from '@/lib/reader-tabs'
+import type { ActiveCategoryKey, ViewId } from '@/lib/workspace-filters'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter } from '@/platform'
+import { cloneDefaultSettings } from '@/settings/constants'
+import { PulseView } from '@/views/pulse/PulseView'
 import { fixtureSystemUiLocale } from './helpers/system-ui-locale'
 
 let root: Root
@@ -18,8 +26,11 @@ beforeEach(async () => {
   Object.defineProperty(document, 'oninput', { value: null })
   vi.stubGlobal('document', document)
   vi.stubGlobal('window', window)
-  vi.stubGlobal('HTMLElement', window.HTMLElement)
-  vi.stubGlobal('HTMLInputElement', window.HTMLInputElement)
+  for (const ctor of ['Element', 'Node', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement',
+    'HTMLSelectElement', 'HTMLTextAreaElement', 'MutationObserver', 'HTMLFieldSetElement', 'HTMLFormElement',
+    'HTMLOutputElement', 'HTMLMeterElement', 'HTMLProgressElement']) {
+    vi.stubGlobal(ctor, (window as unknown as Record<string, unknown>)[ctor] ?? class {})
+  }
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('requestAnimationFrame', () => 1)
   vi.stubGlobal('cancelAnimationFrame', () => {})
@@ -31,6 +42,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(() => root.unmount())
+  resetReaderTabsForTests()
   resetPlatformAdapter()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -43,12 +55,11 @@ async function press(target: EventTarget, key: string, props: Partial<KeyboardEv
     key, code: key.length === 1 ? 'Key' + key.toUpperCase() : key,
     ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...props,
   })
-  await act(() => { target.dispatchEvent(event) })
+  await act(async () => { target.dispatchEvent(event) })
   return event.defaultPrevented
 }
 
-async function fill(value: string) {
-  const input = host.querySelector('input')!
+async function fill(value: string, input = host.querySelector('input')!) {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
   await act(() => {
     setter.call(input, value)
@@ -214,6 +225,187 @@ describe('command palette: keyboard selection and local search', () => {
     expect(input.value).toBe('跨平台检索')
     expect(host.textContent).toContain('跨平台检索')
     expect(host.textContent).not.toContain('检索失败')
+  })
+})
+
+async function renderTopicWorkspace({ indexedOnly = false, initialView = 'realtime' }: {
+  indexedOnly?: boolean; initialView?: ViewId
+} = {}) {
+  fixtureSystemUiLocale('en-US')
+  const settings = cloneDefaultSettings()
+  settings.reading.onboardingDismissed = true
+  settings.translation = { ...settings.translation, targetLang: 'ja', displayMode: 'original',
+    autoTranslateOnOpen: false, autoTranslateListTitles: false }
+  const capturedAt = '2026-01-01T00:00:00Z'
+  const source: SourceItem = {
+    id: 'source-1', url: 'https://example.invalid/captured', platform: 'manual', region: 'en',
+    title: 'Captured reader title', excerpt: 'Local excerpt', publishedAt: capturedAt, engagementScore: 1, sentiment: 'neutral',
+  }
+  const topic: TopicCluster = {
+    id: 'topic-1', headline: source.title, neutralSummary: '', tags: [], heatIndex: 1, temperatureGapScore: 0,
+    temperatureGapLabel: '', sparkline24h: [], cnStances: [], enStances: [], sources: [source], hasDebate: false,
+    hasSwarm: false, updatedAt: capturedAt,
+  }
+  const bridge: FrontPageBridge = {
+    getFrontPageOverview: async () => ({ generatedAt: capturedAt, hasHistory: false, headlines: [], changes: [],
+      coverage: { windowHours: 24, successfulBoards: 1, failedBoards: 0, partial: false, stale: false } }),
+    getReportDifference: async () => null,
+  }
+  vi.stubGlobal('glassNewsDesktop', { frontPage: bridge })
+  const localSession = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => localSession.get(key) ?? null,
+    setItem: (key: string, value: string) => localSession.set(key, value),
+    removeItem: (key: string) => localSession.delete(key),
+  })
+  const fetch = vi.fn().mockRejectedValue(new Error('Renderer fixture does not access the network'))
+  vi.stubGlobal('fetch', fetch)
+  const adapter = createBrowserPlatformAdapter()
+  const translate = vi.spyOn(adapter.translation, 'translateBatch')
+  const query = vi.spyOn(adapter.search, 'query')
+  const fallback = vi.spyOn(adapter.backend, 'searchLocal')
+  const readArticle = vi.spyOn(adapter.backend, 'readArticle').mockResolvedValue({
+    status: 'ok', url: source.url, urlHash: 'fixture', title: source.title, fetchedAt: capturedAt,
+    plainText: 'Reader body from local capture.', blocks: [{ type: 'paragraph', text: 'Reader body from local capture.' }],
+  })
+  setPlatformAdapter(adapter)
+  const noop = () => {}
+  const asyncNoop = async () => {}
+  const closed = { mounted: false, exiting: false }
+  const initScope = { isCaptureWindow: false, settings, topicEditor: null, focusMode: false, settingsOpen: false,
+    setAiDeskTab: noop, setSettingsRailCollapsed: noop, setSettingsOpen: noop, setDrawer: noop, setQuickCaptureOpen: noop,
+    setExportOpen: noop, setHelpOpen: noop, setBriefingOpen: noop, setLedgerQueueFilter: noop, setLedgerQueueToken: noop,
+    exitFocusMode: noop, toggleFocusMode: noop, toggleWorkspaceRightRail: noop, toggleSidebar: noop, handleCaptureSubmit: asyncNoop }
+  const ensure = vi.fn()
+  function Workspace() {
+    const [view, navigateView] = useState<ViewId>(initialView)
+    const [domain, setDomainFilter] = useState<ActiveCategoryKey>('all')
+    const [selectedClusterId, setSelectedClusterId] = useState('')
+    const [clusters, setClusters] = useState<TopicCluster[]>(indexedOnly ? [] : [topic])
+    const [palette, setCommandPaletteOpen] = useState(false)
+    const activeCluster = clusters.find((cluster) => cluster.id === selectedClusterId) ?? null
+    useGlobalShortcuts({ ...initScope, view, navigateView, setCommandPaletteOpen, filteredClusters: clusters,
+      activeCluster, hasAnyOverlay: palette })
+    const ensureBackendCluster = async (id: string): Promise<'added' | 'missing'> => {
+      ensure(id)
+      if (id !== topic.id) return 'missing'
+      setClusters([topic])
+      return 'added'
+    }
+    // Keep inactive overlays unmounted; this exercises the shipping palette and Pulse components.
+    const modalProps: ComponentProps<typeof WorkspaceModals> = { ...initScope, view, navigateView, persistence: { status: 'idle' },
+      setDomainFilter, setSelectedClusterId, setCommandPaletteOpen, ensureBackendCluster,
+      commandPalettePresence: { mounted: palette, exiting: false }, drawerPresence: closed,
+      capturePresence: closed, exportPresence: closed, helpPresence: closed, briefingOpen: false,
+      focusMode: false, rightRailCollapsed: false, filteredClusters: clusters, activeCluster,
+      keywordFiltered: { visible: clusters.map((cluster) => ({ ...cluster, ruleBoosted: false })), mutedCount: 0 },
+      openChannelsAt: noop,
+      setBackendDebates: noop, setWatchTab: noop, setReadingTarget: noop, savedArticles: [], customTopics: [],
+      setSettingsSection: noop, openSourcesSettings: noop, alerts: [], dismissAlert: noop, clearAlerts: noop,
+      syncAllSources: asyncNoop, handleSwitchNetworkMode: noop, visibleSnapshots: [], visibleChanges: [],
+      effectiveClusters: clusters, customTopicIndex: [], activeDebate: undefined, activeDrawerPayload: null,
+      resolveEffectiveCluster: (id) => clusters.find((cluster) => cluster.id === id) ?? null,
+      captureShortcutLabel: settings.shortcuts.globalCapture, openAiDeskDebate: noop, closeTopicEditor: noop,
+      saveCustomTopic: noop, handleSelectPaperTheme: noop, translationEngineReady: false, openTranslationSettings: noop,
+      activeClusterHasBilingual: false, swarmDigest: null,
+      swarmRunner: {
+        runs: [], forks: [], activeRun: null, baselineRun: null, selectedRunId: '', running: false, stageLabel: '',
+        depth: 'standard', slot: { ready: false, providerId: '', model: '', kind: 'openai-compatible', baseUrl: '' },
+        tokensUsed: 0, tokenBudget: 0, usageEstimated: false,
+        setDepth: noop, selectRun: noop, startBaseline: asyncNoop, startFork: asyncNoop, abort: asyncNoop,
+        removeRun: asyncNoop, reload: asyncNoop,
+      },
+    }
+    return createElement(Fragment, null,
+      createElement('output', { id: 'workspace-route', title: view }, selectedClusterId),
+      view === 'realtime' && createElement(PulseView, {
+        settings, clusters, domainFilter: domain, selectedClusterId, onSelectCluster: setSelectedClusterId,
+        customTopicMatches: new Map(), trackings: {}, unreadCountByTopic: {}, savedUrls: new Set<string>(),
+        onEditTopic: noop, getTopicActions: () => [], onSubfilterMenuOpenChange: noop, onResetDomain: () => setDomainFilter('all'),
+        onSetTrackingStatus: noop, onTogglePin: noop, onSaveSnapshot: noop, onToggleSaveArticle: noop, onSyncAll: noop,
+        onOpenChangeLog: noop, onContrast: noop, onDebate: noop, onOpenChannels: noop, onOpenSourcesSettings: noop, onCapture: noop,
+      }),
+      createElement(WorkspaceModals, modalProps),
+    )
+  }
+  await act(() => root.render(createElement(Workspace)))
+  return { fetch, translate, query, fallback, readArticle, ensure, source, topic }
+}
+
+async function chooseWorkspaceResult(result: SearchHit, scope: 'Hotspot' | 'text') {
+  expect(await press(window, 'k', { ctrlKey: true })).toBe(true)
+  await vi.waitFor(async () => {
+    await act(async () => {}) // Let the palette's lazy module resolve.
+    expect(host.querySelector('dialog input')).not.toBeNull()
+  })
+  const scopeButton = [...host.querySelectorAll<HTMLButtonElement>('[aria-label="Search scope"] button')]
+    .find((button) => button.textContent === scope)!
+  await act(() => scopeButton.click())
+  const input = host.querySelector<HTMLInputElement>('dialog input')!
+  await fill(result.title, input)
+  await debounce()
+  expect(input.getAttribute('aria-activedescendant')).toBe(`command-search-${result.docId}`)
+  if (result.matchedTranslation) expect(host.querySelector('dialog')?.textContent).toContain('Hit translation')
+  await press(input, 'Enter')
+}
+
+function expectCapturedReader() {
+  const body = host.querySelector('[data-reader-tab-deck] [data-reader-body]')
+  expect(body?.textContent ?? '', 'explicitly selected topic must render the Reader body').toContain('Reader body from local capture.')
+}
+
+describe('desktop Ctrl+K topic routing', () => {
+  it.each(['realtime', 'channels'] as const)('opens the first indexed topic in the Reader from %s', async (initialView) => {
+    const { source, topic, query, fallback, ensure, readArticle, translate, fetch } = await renderTopicWorkspace({ indexedOnly: true, initialView })
+    const result = hit(topic.id)
+    const found = { ...result.hits[0]!, title: topic.headline, matchedTranslation: true }
+    query.mockResolvedValue({ ...result, hits: [found] })
+    expect(host.querySelector('#workspace-route')?.textContent).toBe('')
+    expect(host.querySelector('[data-reader-tab-deck]')).toBeNull()
+    await chooseWorkspaceResult(found, 'Hotspot')
+    expect(query).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ scope: 'topics' }))
+    expect(fallback).not.toHaveBeenCalled()
+    expect(ensure).toHaveBeenCalledExactlyOnceWith(topic.id)
+    expect(host.querySelector('#workspace-route')?.textContent).toBe(topic.id)
+    expect(host.querySelector('#workspace-route')?.getAttribute('title')).toBe('realtime')
+    expectCapturedReader()
+    expect(readArticle).toHaveBeenCalledWith(expect.objectContaining({ url: source.url }))
+    expect(host.querySelector('dialog')).toBeNull()
+    expect(document.documentElement.dataset.locale).toBe('en-US')
+    expect(translate).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps automatic first selection on the overview and cache previews separate, but reopens the same topic explicitly', async () => {
+    const { source, topic, query, readArticle, ensure, translate, fetch } = await renderTopicWorkspace()
+    const overviewVisible = () => host.querySelector('[data-front-page-scroll]')?.closest('.hidden') === null
+    expect(host.querySelector('#workspace-route')?.textContent).toBe(topic.id)
+    expect(overviewVisible()).toBe(true)
+    expect(host.querySelector('[data-reader-tab-deck]')).toBeNull()
+    const article: SearchHit = { ...hit('preview').hits[0]!, docId: 'article:preview', title: 'Indexed cached body', kind: 'article', url: source.url }
+    query.mockResolvedValueOnce({ ...hit('preview'), hits: [article] })
+    await chooseWorkspaceResult(article, 'text')
+    expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'articles' }))
+    expect(readArticle).toHaveBeenCalledExactlyOnceWith({ url: source.url, cacheOnly: true })
+    expect(host.querySelector('dialog [data-cached-body]')).not.toBeNull()
+    expect(host.querySelector('[data-reader-tab-deck]')).toBeNull()
+    await act(() => host.querySelector<HTMLButtonElement>('[aria-label="Close search panel"]')!.click())
+
+    const result = hit(topic.id)
+    const found = { ...result.hits[0]!, title: topic.headline }
+    query.mockResolvedValue({ ...result, hits: [found] })
+    await chooseWorkspaceResult(found, 'Hotspot')
+    expectCapturedReader()
+    const back = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent === 'Back to front page overview')!
+    await act(() => back.click())
+    expect(host.querySelector('[data-reader-tab-deck]')).toBeNull()
+    expect(overviewVisible()).toBe(true)
+    expect(host.querySelector('#workspace-route')?.textContent).toBe(topic.id)
+    await chooseWorkspaceResult(found, 'Hotspot')
+    expectCapturedReader()
+    expect(ensure).not.toHaveBeenCalled()
+    expect(translate).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 

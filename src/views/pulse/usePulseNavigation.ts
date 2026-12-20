@@ -1,6 +1,11 @@
-import { useCallback } from 'react'
-import { useEffect, useRef, useState } from 'react'
-import { isPulseViewModeIntent, PULSE_VIEW_MODE_EVENT, PULSE_VIEW_MODE_STORAGE } from '@/lib/pulse-view-intent'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import {
+  consumePulseTopicReading,
+  isPulseViewModeIntent,
+  PULSE_VIEW_MODE_EVENT,
+  PULSE_VIEW_MODE_STORAGE,
+  subscribePulseTopicReading,
+} from '@/lib/pulse-view-intent'
 import type { SourceItem } from '@/contracts/glassnews'
 import { type PulseLifecycleFilter, type PulseSortMode } from './LiveWireRail'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
@@ -128,13 +133,9 @@ export function usePulseNavigation({
       if (el) el.scrollTop = savedOverviewScroll.current
     })
   }, [])
-  const handleOpenTopicFromFrontPage = useCallback(async (topicId: string) => {
+  const openTopicForReading = useCallback((topicId: string) => {
     leaveOverview()
-    if (!clusters.some(({ id }) => id === topicId)) {
-      const status = await onEnsureTopic?.(topicId)
-      if (status !== 'already' && status !== 'added') { onToast?.(t('pulse.r16.missing')); return }
-      onResetDomain()
-    }
+    setViewMode('front')
     setLifecycleFilter('all')
     setRegionFilter('all')
     setUnreadOnly(false)
@@ -145,7 +146,27 @@ export function usePulseNavigation({
     if (target) readState?.markClusterRead(target)
     setDifferenceTarget(null)
     setFrontMode('reading')
-  }, [clusters, domainFilter, leaveOverview, onEnsureTopic, onResetDomain, onSelectCluster, onToast, readState, t])
+  }, [clusters, domainFilter, leaveOverview, onSelectCluster, readState])
+  const handleOpenTopicFromFrontPage = useCallback(async (topicId: string) => {
+    if (!clusters.some(({ id }) => id === topicId)) {
+      const status = await onEnsureTopic?.(topicId)
+      if (status !== 'already' && status !== 'added') { onToast?.(t('pulse.r16.missing')); return }
+      onResetDomain()
+    }
+    openTopicForReading(topicId)
+  }, [clusters, onEnsureTopic, onResetDomain, onToast, openTopicForReading, t])
+
+  const openRequestedTopic = useEffectEvent(openTopicForReading)
+  useEffect(() => {
+    const applyPendingReading = () => {
+      const topicId = consumePulseTopicReading()
+      if (topicId) openRequestedTopic(topicId)
+    }
+    const unsubscribe = subscribePulseTopicReading(applyPendingReading)
+    applyPendingReading()
+    return unsubscribe
+  }, [])
+
   const handleOpenDifference = useCallback((topicId: string, difference: ReportDifference) => {
     leaveOverview()
     setDifferenceTarget({ topicId, difference })
