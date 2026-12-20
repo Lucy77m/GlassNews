@@ -2,8 +2,9 @@
 
 ## Stage R27 当前进度（彻底审阅修复 · 严格零发布）
 
-- **阶段状态**：**W0 已完成，W1 安全 P1 已完成，W2 数据层/MCP/设置/并发已完成，W3 桌面/移动/Android 已完成（2026-12-20，本地提交）**。W2.1、W2.2、W2.3 已执行，W4、W5 已执行，下一波为 W6，尚未开始。基线提交 `1fc25bf`（R26 收口，本地 `main`）。版本保持 `0.1.1` 开发态；SQLite schema v23、Backup v4、MCP 51 Tools / 9 Resources / 7 Prompts、既有 IPC 通道名与 Android 7 权限不变；严格零 `git push` / `git tag` / GitHub Release；不生成 `release/r27/`；`docs/assets/social-preview.miora` 保持未跟踪原样。
+- **阶段状态**：R27 W0–W5 已在本地提交，W4 为 `772b963`、W5 为 `c6bfd85`；W6 全量验收和两项收尾修复见[验收账本](../docs/design/r27/acceptance.md)。保留未达标项，不是全绿或发布签字。起点为本地 `main` 的 `1fc25bf`。版本仍为 `0.1.1` 开发态：SQLite v23、Backup v4、MCP 51/9/7、既有 IPC 通道与 Android 7 权限不变。零推送、零标签、零 Release，不生成 `release/r27/`；不暂存未跟踪预览文件。
 - **现行入口**：[简报](../docs/design/r27/brief.md) · [交接](../docs/design/r27/spec-handoff.md) · [实施计划](../docs/design/r27/implementation-plan.md) · [验收账本](../docs/design/r27/acceptance.md) · [R27 安全 ADR](../docs/adr/r27-dns-guard-and-session-policy.md)
+- **W6 当前结论**：首轮发现的空库迟显、本地服务设置早返回已修；终版默认单测连续三轮各 1,589 过 / 22 跳，桌面 E2E 13/13、视觉 40/40，R7 8/8、R9 8 项、R10 14/14、R25 窗口 3/3。来源两轮为 236/244、238/244（默认 53/56、54/56）；评论 12/12，B-06 全文索引扫描仍未消除。移动浏览器 17/17、Android JVM 60/60 与 7 权限为本轮桌面修复前的移动构建实测，非新真机测试。不可据此宣布 P1/P2 全清或具备发布资格。
 - **W0 交付与实测**：
   - 四份文档 `docs/design/r27/{brief,spec-handoff,implementation-plan,acceptance}.md`；同步 `AGENTS.md` 目录索引与 R27 开发态补充、`plans/SPEC.md` Stage R27 验收样板、`plans/CURRENT.md` 本节。
   - 基线快照 `artifacts/r27/w0-baseline.json`（本地忽略目录）：`pnpm typecheck` 退出 0；`pnpm test --maxWorkers=2` 229 文件通过 / 4 跳过，**1485 用例通过 / 22 跳过**，退出 0；React Doctor 本地 **40** 条警告（2 Performance + 38 Maintainability，0 errors / 0 security / 0 accessibility，官方分 `NOT_RUN`）；官方源 `pnpm audit --prod` 0 漏洞、全量 **25** 条（21 high / 4 moderate，全部为 `tar` / `minimatch` / `glob` 构建链）；桌面渲染入口 **1,237,279 B** ≤ 1.8 MB、移动首屏 **502,699 B** ≤ 819,200 B；核心行数 26 项全在限内（`electron/main.ts` 309/350）；`release/r16..r25` 顶层 64 文件 SHA-256 全部 OK（与 R26 清单逐名一致）；冻结语料哈希未变；红线守恒、Markdown 链接（167 份 / 602 条 / 0 死链）、四语（469 文件 0 漏译）、技能同步（51/9/7）均 PASS。
@@ -35,7 +36,7 @@
 | W3 | 前端/移动/Android 台账条目（D-04 至 D-16）+ React Doctor 压降 | 已完成（本地提交；R27 17 文件 / 85 用例、全量 1570 通过 / 22 跳过、typecheck/build/i18n/行数/技能同步 PASS、React Doctor 38 条警告 0 错误、桌面 E2E 13/13、移动 E2E 17/17、视觉矩阵 40/40、移动 A1–A5 23/26/35/36/237、首屏 503,782 B、Android 精确 7 权限且 JVM 60/60；「争取 ≤ 30」记 `WARN_NOT_MET`，D-16 仅入账） |
 | W4 | 测试/CI/依赖（Q-01、P-01、E-02…E-05、N-01、CI-02、T-01） | 已执行，构建链升级 WARN_NOT_MET，远端 CI NOT_RUN |
 | W5 | P2 清零（S-03/S-04、B-02）与 P3 登记 | 已执行，实窗波动见 W5 验收记录 |
-| W6 | 全量双端门禁、串行实窗与收口 | 未开始 |
+| W6 | 全量双端门禁、串行实窗与收口 | 已执行；修复首次空库迟显与本地服务设置早返回，达标项、偏差及未测分列于 R27 验收 |
 
 ## Stage R26 当前进度（架构瘦身 · 信源体检 · 聚类精度调优）
 

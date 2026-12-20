@@ -12,8 +12,10 @@ import { getPlatformAdapter } from '@/platform'
 import { buildSyncAllOptionsFromSettings } from '@/contracts/sync-options'
 import { updateSettings, useDesktopSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
+import { watchFirstLocalPage } from './first-local-page'
 
 export type EnsureClusterStatus = 'added' | 'already' | 'filtered' | 'missing'
+type SyncOptions = { silent?: boolean; networkModeOverride?: NetworkMode; coldStart?: AbortSignal }
 
 function enabledUrls(sources:DesktopSettings['sources']){
   const disabled=new Set(sources.disabledCustomRssUrls)
@@ -53,7 +55,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const loadedCountRef = useRef(0)
   const loadingMoreClustersRef = useRef(false)
   const clusterIdsRef = useRef(new Set<string>())
-  const syncAllSourcesRef = useRef<((options?: { silent?: boolean; networkModeOverride?: NetworkMode }) => Promise<void>) | null>(null)
+  const syncAllSourcesRef = useRef<((options?: SyncOptions) => Promise<void>) | null>(null)
   const [hasMoreClusters, setHasMoreClusters] = useState(false)
   const [clustersRevision, setClustersRevision] = useState(0)
   const [directoryFeeds, setDirectoryFeeds] = useState<FeedSubscription[]>([])
@@ -151,16 +153,25 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   }, [settings.sources.boostKeywords, settings.sources.mutedKeywords, settings.sources.networkMode])
 
   const syncAllSources = useCallback(
-    async (options?: { silent?: boolean; networkModeOverride?: NetworkMode }) => {
+    async (options?: SyncOptions) => {
       if (backendRefreshInFlightRef.current && !options?.networkModeOverride) return
       const request = ++generation.current
       backendRefreshInFlightRef.current = true
       setBackendSyncing(true)
       const targetMode = options?.networkModeOverride ?? settings.sources.networkMode
+      const platform = getPlatformAdapter()
+      const initialIds = clusterIdsRef.current
+      const stopPreview = options?.coldStart && platform.runtime === 'electron'
+        ? watchFirstLocalPage(options.coldStart,
+          () => request === generation.current && initialIds === clusterIdsRef.current && !initialIds.size
+            && !loadingMoreClustersRef.current && clusterLimitRef.current === BACKEND_CLUSTER_PAGE_SIZE,
+          () => platform.backend.listClusters({ offset: 0, limit: 32 }), commitClusters)
+        : undefined
       try {
-        const result = await getPlatformAdapter().backend.syncAll(buildSyncAllOptionsFromSettings({
+        const result = await platform.backend.syncAll(buildSyncAllOptionsFromSettings({
           sources: { ...settings.sources, networkMode: targetMode },
         }))
+        stopPreview?.()
         if (request !== generation.current) return
         await refreshBackendState(targetMode)
         if (request !== generation.current) return
@@ -178,6 +189,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
           showToast(error instanceof Error ? error.message : t('common.hotspotSynchronizationFailedPleaseCheck'))
         }
       } finally {
+        stopPreview?.()
         if (request === generation.current) {
           setBackendSyncing(false)
           backendRefreshInFlightRef.current = false
@@ -185,6 +197,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       }
     },
     [
+      commitClusters,
       refreshBackendState,
       settings.sources,
       t,
@@ -324,6 +337,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     void hydrateWorkspaceStore([], [])
     void hydrateTranslationStore()
     let active = true
+    const coldStart = new AbortController()
     const backend = getPlatformAdapter().backend
     const request = generation.current
     void backend.listClusters({ offset: 0, limit: BACKEND_CLUSTER_PAGE_SIZE }).then((first) => {
@@ -344,7 +358,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
 
         if (!inSafeMode && first.length === 0 && !isCaptureWindow && !autoSyncedRef.current) {
           autoSyncedRef.current = true
-          void syncAllSourcesRef.current?.({ silent: true })
+          void syncAllSourcesRef.current?.({ silent: true, coldStart: coldStart.signal })
         }
       })
     }).catch(() => {
@@ -352,6 +366,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     })
     return () => {
       active = false
+      coldStart.abort()
     }
   }, [commitClusters, isCaptureWindow, settings.sources.networkMode, t])
 

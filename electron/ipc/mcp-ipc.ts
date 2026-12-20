@@ -131,7 +131,7 @@ export function registerMcpIpc(ctx: MainIpcContext): void {
   ipcMain.handle('mcp:set-config', async (_event, rawPatch: unknown) => {
     try {
       const patch = sanitizeAgentPatch(rawPatch)
-      writeAgentPatchToSettings(patch)
+      await writeAgentPatchToSettings(patch)
       await applyLifecycle()
       return { ok: true, status: buildStatus() }
     } catch (error) {

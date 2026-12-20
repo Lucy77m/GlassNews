@@ -41,10 +41,10 @@ export function readNormalizedAgentSettings(rawSettings: unknown): Required<Agen
   }
 }
 
-export function writeAgentPatchToSettings(patch: AgentApiSettings): void {
+export function writeAgentPatchToSettings(patch: AgentApiSettings): Promise<void> {
   const raw = readStoredSettings()
   const root = asRecord(raw)
   const current = readNormalizedAgentSettings(raw)
   const nextAgent = { ...current, ...patch }
-  void writeStoredSettings({ ...root, agentApi: nextAgent })
+  return writeStoredSettings({ ...root, agentApi: nextAgent })
 }
