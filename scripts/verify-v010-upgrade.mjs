@@ -268,6 +268,9 @@ async function verifyPackagedApp(profile, seeded) {
       return true
     }, profile), 15_000, 'package identity and offline mode')
     assert.equal(identity, true, 'Refusing to test outside the isolated 0.1.1 packaged profile')
+    // Electron session emulation may not update navigator.onLine for existing targets.
+    // Also take the actual Chromium context offline; keep all other network restrictions.
+    await bounded(app.context().setOffline(true), 10_000, 'offline Chromium targets')
     const page = await app.firstWindow({ timeout: 30_000 })
     await page.locator('main').first().waitFor({ state: 'visible', timeout: 25_000 })
     await page.waitForFunction(({ paper, fontScale, density }) => {

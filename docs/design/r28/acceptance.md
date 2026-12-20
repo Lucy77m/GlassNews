@@ -113,10 +113,87 @@ Windows 7 张来自 `4884a1d` 上新构建的 x64 `0.1.1` unpacked 程序，独�
 
 两版 README 及 CHANGELOG、SECURITY、CONTRIBUTING、THIRD_PARTY_NOTICES、签名文档、SPEC 已对齐。链接 177 份 / 629 条相对链接 / 0 死链；原红线 10 阶段 / 58 条 / 60 句、sweep 0 告警、Skill 51/9/7、481 包许可核验（0 未知、0 禁用）与 Android 离线法律材料/关于页合同 9/9。远端最终渲染、下载、正式包签名与 W4 重新构建/全量窗口验收尚未执行；此次图用构建不作为发版候选。
 
+## W4 全量本地验收（产物源 `bc407ac`）
+
+本轮重新构建，不采用 W3 取图的 Windows 程序或 Android Debug APK。Windows/Skill、Android、单测/性能、实网探针与真实桌面验收分别记录；真实 Electron 窗口严格串行，先放空耗时编译、网络与单测。Debug 证明仅适用于调试构建，不代替 W6 的发行包、用户签名、正式权限与防调试核验。
+
+### 静态、许可和冻结契约
+
+- W4 静态与合规 14 项均退出 0：类型检查、生产依赖审计五级均 0、481 个依赖许可（0 未知 / 0 禁用）、MCP/Skill 51/9/7、桌面四语检查 472 文件 / 0 硬编码中文 UI、核心行数、历史红线 10 阶段 / 58 条 / 60 句、相对链接 177 / 629 / 0、冻结聚类摘要、R24/R25/R26 三组重叠检查为 0、sweep 0 告警、React Doctor。
+- React Doctor 0.9.23 离线实测 1,010 文件：38 项维护提示，0 项 error/security/a11y，在 ≤40 门槛内。不隐去开发构建链历史审计 25 项；关闭遥测、供应链、评分和缓存，官方分 **NOT_RUN**。原始步骤见 `artifacts/r28/logs/w4/quality/static-receipt.json`。
+- 独立冻结核对：既有 266 个 IPC 注册名称与类型逐条一致，SQLite schema 23、Backup 4、版本 0.1.1、22 个液态玻璃文件无改动，`plans/` 顶层仍两份文件，受保护预览仍只查 Git 状态、不读内容。历史基准 `51229c8` 可达。回执 `artifacts/r28/logs/w4/frozen-release-receipt.json`。
+
+### 新制 Windows、Skill 与 Android Debug
+
+封存目录 `artifacts/r28/w4/windows-skill-sealed-bc407ac/` 的日志、签名状态、大小及逐件 SHA-256 均经复核；以下为真正从本轮 W3 提交后源码新构建的文件，不是 W3 截图用包。封存最后的 Git 守卫首次非零；检查窗口内已知的变化是不参与打包的本账本草稿，失败瞬间未采集逐项文件列表，不把原门禁改记通过。原日志保留；随即复核 HEAD、跟踪工作树并逐一比对本轮 215 个打包输出与 ASAR、NSIS 两包 94 个成员和实际嵌入 ASAR，结果相符。下表是封存物，正式发布尚未执行。
+
+| 产物 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| `GlassNews-Setup-0.1.1-x64.exe` | 154,503,572 | `377d9459e15459a1b9fb4d7ced1f3f84556d65ece719935fad8f1c8b2d19cb4b` |
+| `GlassNews-Portable-0.1.1-x64.exe` | 135,443,017 | `3a951e2e880cb8030e09bd8af69ed9dc0e977538773b9c18b0a6f3bd3d24f35e` |
+| `GlassNews-Setup-0.1.1-x64.exe.blockmap` | 162,576 | `16a64ed68d6a4166f7bcf2a934ab9390cecee2d3cddce403f25e30c267c63329` |
+| `latest.yml` | 355 | `9a803acbb72dc090a656af628dd387f370685cd470e984b899514a0d6a8d6c13` |
+| `glassnews-skill-0.1.1.zip` | 15,701 | `9e4650f63c418fa77a3aa9a41cd3ff07ea094c1e77539417cf9ee92be2dae55b` |
+
+初审确认两处更新元数据中的 Base64 SHA-512、文件大小与文件名均对应真正的 Setup，本检测不是开发者签名；Skill 恰含两份规定文档，内容与封存 Git 相等。安装器、便携、解包程序共享同一 108,910,645 B `app.asar`，SHA-256 `bfa0451167a54897e66309003a7b594014a0ee97f62cb97677ebe847749b1d8f`；未假定压缩流本身相同。实际安装、正式发布与代码签名均不从此处推断。二进制/图库的防泄漏回执在 `artifacts/r28/w4/`。
+
+Android：`mobile:sync` 产生 503,782 B 首屏（预算 ≤819,200 B），0 个 `.woff`、8 个 `.woff2`；87 个资源从 Vite 到 Capacitor 到 APK 字节一致。独立空白程序首轮因进程级 Android SDK Preferences 变量冲突未进入构建；清除冲突变量后离线重跑成功。Debug APK 16,130,445 B，SHA-256 `ee24dd731fbea05a7e7afd4aed7da0df8dba7f21d420b5f1575ee7121d81673c`，实包 0.1.1/102、精确 7 项请求；Debug 构建的 debuggable 为预期，绝不入正式附件。独立 JVM 重跑实测 13 套、**60/60**，0 失败/错误/跳过。参见 `artifacts/r28/logs/w4/android-debug-asset-receipt.json` 和 Android 原始日志。
+
+Android keyless 发布形态补验：离线构建的未签 APK 为 10,567,576 B（SHA-256 `c6d1ab7c9ba52f1108e98b9e01cc1b53769ec1552f3e7e204d534ef06f046675`），未签 AAB 为 7,839,954 B（`81549f0acd56110b19e49fef8a35dae0b364677d37ca055760350cdf042b9564`）。APK 与 AAB 实际清单均为 0.1.1/102、非 debuggable、精确 7 权限，87 个 Web 文件相等。N09 核对 26 份固定法律资料、17 个 JS 许可证、8 个字体、4 个 ABI、固定 PSL 以及 89 个 Maven 坐标/摘要，实包通过。验签工具首次输出被 Java 启动提示干扰，完整保留原失败；用同一 Java/SDK、显式隔离 user home 且不注入提示重跑原断言，证实仍为未签。无用户签名资料接触、无设备或模拟器，本地无签名备查件不入发布附件。原始总账 `artifacts/r28/logs/w4/android-20261220T110219439Z/receipt.json`。
+
+### 实际公开探针
+
+| 执行 | 第 1 轮 | 第 2 轮 | 结论 |
+| --- | ---: | ---: | --- |
+| 信源原始通过 | 239/244 | 239/244 | 两次退出码均非零，0 结构性故障；不可把目录规模当作实网全通 |
+| 默认可实际取回 | 54/56，国内 25/27 | 55/56，国内 26/27 | 财联社第 2 轮恢复；虎扑网络错误转超时；非默认人人都是产品经理两次超时 |
+| 新增 The Stack | 15 条 | 15 条 | 两次官方 RSS HTTP 200，请求无结构性失效 |
+| 公开评论 | 12/12，后备 0 | 11/12，后备 0 | 同一 HN 样本第 1 轮真数据已通过，第 2 轮网络取消/超时；不把第 2 轮写全绿 |
+
+每轮 207 个唯一源请求；结构目录仍是默认国内 27、全球总 56、11 个包、99 个精选目录。评论一次完整 12/12 达到本波原验收要求，第二轮异常仍保留；`artifacts/r28/logs/w4/public-probes/receipt.json` 对四份原始证据逐 SHA-256 验证。
+
+### Linux 许可前置门槛校正（不替代真 Linux 验收）
+
+- Linux 资源脚本原先先行拒绝未单列 license 的具名 package.json。在实际新 Windows ASAR 上复现了 15 项：锁中 `@stencil/core@4.45.6` 的 14 个内部私有入口清单，和 `jeep-sqlite@2.8.0` 的 loader 清单。两个上游皆有原样 MIT；这是相同生产依赖闭包的确定性前置风险，不是已跑过 Linux 包。
+- 报告器只认这 15 个审定的完整路径、两个固定包名／版本和 lock integrity、以及同发行包内的原始 license 和子清单字节。打包与锁定安装两端均需一致，原始 unknown 不删，单列已核归属与未解决项；不存在通用父目录继承。未知、跨嵌套包、锁/文件/许可缺失或变化仍保持失败。字体、离线/快退、包布局、SQLite 及其余门槛没有放宽，Windows 原有门槛不改。
+- 专用回归 7/7。以同一个实际封存 Windows ASAR 放入只用于前置检查的目录形态：原脚本在 license gate 拒绝；修复后 15 项有据归属、0 未解决，随后进入真正的平台检查并因当前宿主是 Windows 拒绝，这是预期，绝不当作 AppImage/deb 构建或 Linux 使用测试。前后双原证、SHA 与边界见 `artifacts/r28/logs/w4/linux-resource-gate-envelope{,-after}.json`。真实 Linux 始终为 W5 待证，W3 和 W4 候选的构建输入未因这项补丁改变。
+
+### 双轮默认测试、质量门槛和移动 Web 无头验收
+
+- 在同一 `bc407ac` 及上述两件许可验收变动的固定 SHA 上严格串行，默认 `pnpm test` 连续两轮均 **1,597 通过 / 22 跳过**，各 252 份文件通过 / 4 份跳过，耗时 80.79 秒和 76.96 秒。
+- 性能 5 通过 / 1 跳过，R9 样本 precision/recall/F1 为 1（TP36/FP0/FN0），本机该轮 300×1000 测项 226.71 ms；R18、R24、R26 专项分别 1/1、4/4、5/5。既有限制和阈值不变，采样不作为不同机器上的性能保证。
+- 对应 A1–A5 验收命令分别通过 23、26、35、36、237 项；分套结果不相加冒充不同用例数。移动浏览器 E2E **17/17**（81.68 秒），是实际无头浏览器验证，不是 Android 真机。共 12 条命令退出码为 0；独立复核原日志摘要及顺序 `artifacts/r28/logs/w4/qa-suite-independent-receipt.json`，完整 `artifacts/r28/logs/w4/quality/suite-receipt.json` 记录每步基线。
+
+- 最终类型复核曾报 TS7016（新回归静态导入 JavaScript 报告器缺少声明），原日志保留。仅补相邻的 `scripts/report-r11-resources.d.mts`，描述精确输入、MIT 归属记录与未解决输出，不改配置、不用 `any` 或跳过诊断。最终类型检查 0，原许可 7/7，另外完整默认补验一次仍为 **1,597 通过 / 22 跳过**；原两次连续通过的证据同样保留。复核 `artifacts/r28/logs/w4/final-declaration-verification.json`。
+
+### Windows 真实窗口：串行原始记录
+
+- 第 1 道完整桌面 E2E 的首次原始运行使用 1 个 worker、无重试并失败即停：6 项通过，R21 首次合成本地文件夹同步在 `firstSync.ok` 返回 false，后 6 项未执行；进程非零、无本轮残留/强杀进程。记录 `artifacts/r28/w4/runtime-bc407ac/01-desktop-e2e-attempt1/`。单次 Boolean 拒绝不用于断言数据丢失或判定退化根因。
+- R27 验收账本记有同处间歇拒绝（全量 11/13，原样单项 7.9 秒通过），另有随后同版本完整单 worker 13/13。W4 只算整轮同一次结果，不拼已过部分，不放宽同步互斥、时间或任何保留断言。后续实窗只有此门满足后才可启动。
+
+- 观测性 R21 单项在隔离测试副本打印 `ok=true, mode=folder, firstStatus=completed`，未复现首轮拒绝，原拒绝具体原因未证，单项不计门槛。随后用同一未改的原入口同参数完整独立重跑，仍是 1 worker、无自动重试，整轮 **13/13**、0 跳过 / 0 flaky，实际 102.05 秒，所有本轮测试窗口自然退出。分别保留原红、诊断和复跑 `01-desktop-e2e-attempt{1,2}` / `01-r21-observe-attempt1`。只有完整第二轮计通过。
+
+- 独占 R21 真窗视觉 **40/40**：5 种纸面 × 4 种 UI 语言 × 2 个视口，最多 5 个光学宿主，溢出、静止和非玻璃区移鼠重绘均为 0。本轮 Windows WebGL2 40/40 可用，不推断到其他硬件。
+- R7 首轮前四项通过，窗口内容尺寸在原有 5 秒门槛内仍为 1520×980，未达到 1440×900；无进程残留。隔离观测副本的同一窗口随后按原条件通过两种尺寸，未查到首轮为何没有更新。保留原失败和观测，不修改实窗代码、尺寸或时限。使用原检具受控完整重跑 **8/8**；计的是一次真实整套，不是拼结果。证据见 `03-r7-attempt{1,2}/`。
+
+- R9 开发态 **8/8**、本轮封存 unpacked 实际应用 **3/3**（真实 renderer、v23、退出 0）；R10 回环演示真窗 **14/14**，均首次通过。
+- R25 dev / win-unpacked / Portable 三种 Windows 外壳真实 **3/3**，各 Application User Model ID、大小图标、重启入口均核。外层复核首次把原报告固定的 `win-unpacked` 误写为 `unpacked`，修正的仅为 ignored 验收器这一别名；原验收器报红、同次真实程序 exit 0/三项通过的报告及双方 SHA 均留存，无第二次窗口执行。
+- 封存 Portable 按同一原检具连续 **2/2**，两轮均 v23、完整性 ok、保留标志真、自然退出 0；实际源条数 94 / 145。R27 更新校验 **2/2**：回环的 SHA-512 不匹配被拒、匹配的数据被接收，没向应用请求安装。真实 Setup 文件与 `latest.yml` 的最终检验另行做，不把回环合成测例当成发布物验证。
+- 旧版迁移第 1 次真实启动加载了 v0.1.0 v13 夹具五类，但原 20 秒条件未全部满足；原回执保留为失败。独立诊断观察到旧外观与设置桥／复制后的 v23 资产一致、只差 renderer 的 `navigator.onLine` 仍为 true：Electron 四个 session 启用离线模拟及 DNS 屏蔽并没有使该页面报告离线。诊断留证，不用它代替最后正式迁移结论。
+
+- 迁移检具只叠加实际 Chromium context 的 offline 设置；原 DNS、四个 Electron session、20 秒 renderer 等待及数据/退出门槛不变。独立 `--fixture-only` 仍通过。正式第 2 轮用普通路径本轮 unpacked 在 5.62 秒自然退出：renderer 实际报告离线，旧设置与纸面/排版均应用；旧库 SQLite **v13→v23**，迁移前唯一 v13 快照与原夹具资产相等，迁后 5 类资产逐项相等（收藏、高亮、笔记、关注、RSS 订阅），完整性 ok、外键违规 0、退出码 0。主机仅抽样该次自家进程 TCP，四个连接观察都为回环；不是抓包，也不宣称整机或所有 TCP/UDP 的流量为零。
+- 普通 `release/win-unpacked` 安全复制了封存的 86 个成员（489,364,797 B），无覆盖冲突。普通 `release/GlassNews-Setup-0.1.1-x64.exe` 与 `release/latest.yml` 的 SHA-256 均等于封存件；独立重新读实际 Setup 后，两处 Base64 SHA-512、路径和大小全部对上。没有执行安装器。十道通过回执时间顺序与原报告的 SHA-256 独立核对通过，测试自有窗口归零；见 `artifacts/r28/logs/w4/windows-real-window-independent-receipt.json` 与 `artifacts/r28/w4/runtime-bc407ac/`。
+
+### 封存及尚未执行的边界
+
+R28 W4 在 W3 源码 `bc407ac` 的实际新候选上验收，之后仅改 Linux 资源报告器、其类型声明和专用用例、Windows 旧版迁移检具及本账本；打包入口、运行时代码、依赖锁、Android 与 Skill 的输入未变化。W4 的静态与 Android 证据、两轮默认和移动 Web、实际 Windows 十道证据口径各自保留。包装器错误、第一次真实窗口失败及公开探针传输波动均留证。R27 既有 B-06 FTS 删除扫描、P-01 开发链 25 项（本次生产审计 0）、React Doctor 38 条可维护性警告、26 条 P3 如实保留；这些不是新的产品失败或已修完宣称。
+
+W4 不推送、不触发远端 CI、不生成正式标签或 Release；实际 Linux / Intel 与 arm64 macOS 文件、GitHub 门禁及公开下载仍未验收，转 W5 独立核验。Android Debug 和 keyless 包绝不计正式附件；签名 APK 留待维护者亲签和后续确认。
+
 ## 各波状态
 
 | W0 | W1 | W2 | W3 | W4 | W5 | W6 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 已提交 `2e94c2f` | 已提交 `582673c`；打包、实窗和远端另验 | 已提交 `4884a1d`；移动和独有资料保留 | 两语和治理文档完成；8 图已验 | NOT_RUN | NOT_RUN | 等待用户亲签与确认 |
+| 已提交 `2e94c2f` | 已提交 `582673c`；打包、实窗和远端另验 | 已提交 `4884a1d`；移动和独有资料保留 | 已提交 `bc407ac`；两语、治理与 8 图 | 本地新包与硬门槛通过；首次失败和网络波动留档 | 待推前复扫、远端 CI 和跨平台产物 | 等待用户亲签与确认 |
 
 W2 实际释放空间、W4 新包尺寸/哈希、W5 远端 run 链接、W6 公开链接都须由相应波的真实输出回填，不预填估算或旧包。
