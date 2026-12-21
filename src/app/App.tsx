@@ -66,6 +66,7 @@ function MainDesktopApp() {
     backendSyncStatuses,
     adapterStatuses, directoryFeeds,
     backendSyncing,
+    syncProgress,
     syncingAdapterId,
     lastSyncedAt,
     syncAllSources,
@@ -189,6 +190,7 @@ function MainDesktopApp() {
       }}
       onSyncAll={() => void syncAllSources()}
       syncing={backendSyncing}
+      syncProgress={syncProgress}
       lastSyncedAt={lastSyncedAt}
       networkMode={settings.sources.networkMode}
       onToggleNetworkMode={() =>

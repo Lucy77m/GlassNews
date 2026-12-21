@@ -48,6 +48,7 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'ledgerQueueToken'
   | 'adapterStatuses'
   | 'backendSyncing'
+  | 'syncProgress'
   | 'syncingAdapterId'
   | 'hasMoreClusters'
   | 'loadMoreBackendClusters'
@@ -76,6 +77,8 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'savedArticles'
   | 'savedUrlSet'
   | 'hasConfiguredAiProvider'
+  | 'debateModelReady'
+  | 'debateModelBlockedReason'
   | 'webViewSuppressed'
   | 'navigateView'
   | 'openAiDeskDebate'
@@ -159,6 +162,8 @@ function RealtimeRoute(props: ActiveViewRouterProps) {
       unreadCountByTopic={props.unreadCountByTopic}
       savedUrls={props.savedUrlSet}
       syncing={props.backendSyncing}
+      syncProgress={props.syncProgress}
+      adapterStatuses={props.adapterStatuses}
       hasMoreClusters={props.hasMoreClusters}
       onLoadMoreClusters={props.loadMoreBackendClusters}
       mutedCount={props.keywordFiltered.mutedCount}
@@ -293,6 +298,8 @@ function AiDeskRoute(props: ActiveViewRouterProps) {
     <Suspense fallback={<p role="status">{'…'}</p>}><AiDeskView
       tab={props.activeAiTab}
       hasAiProvider={props.hasConfiguredAiProvider}
+      debateModelReady={props.debateModelReady}
+      debateModelBlockedReason={props.debateModelBlockedReason}
       onOpenModelSettings={props.openTranslationSettings}
       onGoRealtime={() => props.navigateView('realtime')}
       onOpenSwarm={(clusterId) => props.openSwarmForCluster(clusterId)}

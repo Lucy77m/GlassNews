@@ -32,6 +32,7 @@ import type {
   BackendSnapshotRecord,
   BackendSyncAllOptions,
   BackendSyncAllResult,
+  BackendSyncProgress,
   BackendSyncResult,
   BackendSyncStatus,
   BackendTopicDetail,
@@ -235,6 +236,7 @@ export interface GlassNewsDesktopBridge {
   openLogsDir?: () => Promise<boolean>
   relaunchApp?: () => Promise<boolean>
   onBackgroundSynced?: (callback: (payload: BackgroundSyncNotification) => void) => () => void
+  onSyncProgress?: (callback: (payload: BackendSyncProgress) => void) => () => void
   onOpenUpdateCheck?: (callback: () => void) => () => void
   updaterGetState?: () => Promise<AppUpdaterState>
   updaterCheck?: (options?: { includePrerelease?: boolean }) => Promise<AppUpdaterState>
@@ -464,6 +466,7 @@ export interface PlatformAdapter {
     openLogsDir?(): Promise<boolean>
     relaunchApp?(): Promise<boolean>
     onBackgroundSynced?(callback: (payload: BackgroundSyncNotification) => void): () => void
+    onSyncProgress?(callback: (payload: BackendSyncProgress) => void): () => void
     onDownloadBlocked?(callback: (payload: { title: string; body: string }) => void): () => void
     onOpenUpdateCheck?(callback: () => void): () => void
     updater?: {

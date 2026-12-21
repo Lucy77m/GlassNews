@@ -1,6 +1,8 @@
 import { formatShare } from '@/lib/cluster-metrics'
 import { useState } from 'react'
 import { CheckCircle2, KeyRound, Keyboard, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
+import { MODEL_SLOT_KEYS, resolveModelSlotReadiness, summariseModelSlots } from '@/core/model-slot-pure'
+import { hasBilingualTopic } from '@/core/state-honesty-pure'
 import { TemperatureSpectrumBar } from '@/components/charts/TemperatureSpectrumBar'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { RailColumn } from '@/components/common/RailColumn'
@@ -245,7 +247,9 @@ function BroadsheetProofCard({
       <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--sheet)] p-5 shadow-[var(--shadow-card)]">
         <div className="gn-meta flex items-center justify-between border-b border-[var(--rule)] pb-2 text-[var(--ink-subtle)] tabular-nums">
           <span className="font-semibold text-[var(--accent)]">{theme.label}{' '}{t('settings.preview')}</span>
-          <span>{t('common.temperatureDifference')}{' '}{targetCluster.temperatureGapScore}/100</span>
+          {hasBilingualTopic(targetCluster) && (
+            <span>{t('common.temperatureDifference')}{' '}{targetCluster.temperatureGapScore}/100</span>
+          )}
         </div>
 
         <h3
@@ -348,9 +352,7 @@ function ByokTopologyCard({
 
   const { byok, translation } = settings
   const providerById = new Map(byok.providers.map((p) => [p.id, p]))
-  const configuredCount = byok.providers.filter(
-    (p) => p.kind === 'ollama' || credentials[p.id]?.configured,
-  ).length
+  const slotSummary = summariseModelSlots(byok, credentials)
   const deeplConfigured = Boolean(credentials.deepl?.configured)
 
   return (
@@ -359,14 +361,24 @@ function ByokTopologyCard({
         <div className="gn-caption flex items-center justify-between">
           <span className="font-semibold text-[var(--ink)]">{t('settings.modelSettingsForEachLink')}</span>
           <span className="rounded-full bg-[var(--pine-soft)] px-2 py-0.5 font-medium text-[var(--pine)] tabular-nums">
-            {configuredCount}/{byok.providers.length}{' '}{t('settings.itemsAvailable')}</span>
+            {slotSummary.readyCount}/{MODEL_SLOT_KEYS.length}{' '}{t('settings.slotsReady')}</span>
         </div>
 
         <div className="divide-y divide-[var(--rule)]">
           {SLOT_LABELS.map(({ key, label }) => {
             const slot = byok.slots[key]
+            const readiness = resolveModelSlotReadiness(byok, credentials, key)
             const prov = providerById.get(slot.providerId)
-            const hasAuth = prov?.kind === 'ollama' || Boolean(credentials[slot.providerId]?.configured)
+            const hasAuth = readiness.ready
+            const statusLabel = readiness.isOllama
+              ? t('settings.ollamaLocalNoKeyHint')
+              : readiness.ready
+                ? t('settings.keySaved')
+                : readiness.reason === 'provider_missing'
+                  ? t('settings.slotProviderMissing')
+                  : readiness.reason === 'provider_disabled'
+                    ? t('settings.slotProviderDisabled')
+                    : t('settings.keyToBeFilledIn')
             return (
               <div key={key} className="gn-caption py-2.5">
                 <div className="flex items-center justify-between gap-2">
@@ -378,11 +390,11 @@ function ByokTopologyCard({
                     )}
                   >
                     {hasAuth ? <Lock size={12} /> : <KeyRound size={12} />}
-                    <span>{prov?.kind === 'ollama' ? t('settings.thisMachineIsPasswordFree') : hasAuth ? t('settings.keySaved') : t('settings.keyToBeFilledIn')}</span>
+                    <span>{statusLabel}</span>
                   </span>
                 </div>
                 <div className="gn-meta mt-1 truncate font-mono text-[var(--ink-muted)]">
-                  {prov?.name ?? slot.providerId} → {slot.model}
+                  {readiness.providerName || prov?.name || slot.providerId} → {slot.model}
                 </div>
               </div>
             )

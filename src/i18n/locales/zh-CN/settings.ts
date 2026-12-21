@@ -963,4 +963,9 @@ export const settings = {
   'settings.notModified304': '304 未变更',
   'settings.retestSingleSource': '单源复测',
   'settings.staleDaysUnupdated': '{days} 天未更新',
+  'settings.syncingWithCount': "同步中 {completed}/{total}…",
+  'settings.slotsReady': "环节就绪",
+  'settings.ollamaLocalNoKeyHint': "本机免密 · 需启动 Ollama",
+  'settings.slotProviderMissing': "服务商未配置",
+  'settings.slotProviderDisabled': "服务商未启用",
 } as const

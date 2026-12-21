@@ -200,4 +200,6 @@ export const r20 = {
   'r20.capture.dossierFailed': '토픽 시트 추가에 실패했습니다',
   'r20.spotlight.label': '관심 키워드 표시',
   'r20.spotlight.hint': '본문에서 관심 키워드와 개인 트랙 키워드를 시각적으로 표시하며 텍스트 선택 하이라이트 위치는 바꾸지 않습니다',
+  'r20.audio.voiceUnavailable': "읽어줄 수 없음",
+  'r20.audio.switchEngine': "읽기 엔진 전환",
 } as const

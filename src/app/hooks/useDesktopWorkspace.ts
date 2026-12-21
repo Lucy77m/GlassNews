@@ -17,6 +17,7 @@ import { useTranslationCacheRevision } from '@/lib/translation-store'
 import { useAnimatedPresence } from '@/lib/use-animated-presence'
 import { applyKeywordFilterToClustersClient, filterCapsulesByCategory, filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { alignSnapshotBacktest, buildSwarmDigest } from '@/lib/swarm-engine'
+import { resolveModelSlotReadiness } from '@/core/model-slot-pure'
 import { getDueReviewCapsules, getEffectiveClusters, getEffectiveTracking, getTotalUnreadWatchingChanges, getUnreadChangeCountForTopic, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
@@ -84,8 +85,18 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     }
   }, [settingsOpen, setSettingsRailCollapsed])
 
+  useEffect(() => {
+    const openAudioSettings = () => {
+      setDrawer(null)
+      setSettingsSection('reading')
+      setSettingsOpen(true)
+    }
+    window.addEventListener('gn:open-audio-settings', openAudioSettings)
+    return () => window.removeEventListener('gn:open-audio-settings', openAudioSettings)
+  }, [setDrawer, setSettingsOpen, setSettingsSection])
+
   const {
-    directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses, backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds, syncFolderFeeds,
+    directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses, backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds, syncFolderFeeds,
   } = useBackendSync({ settings, isCaptureWindow, view })
 
   const [readingTarget,setReadingTarget]=useState<{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}>()
@@ -157,7 +168,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
 
   const {
     setBackendDebates, backendDebateRuns, setBackendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate,
-  } = useDebateRunner({ settings, activeCluster })
+  } = useDebateRunner({ settings, activeCluster, credentials })
 
   const swarmRunner = useSwarmRunner({ settings, cluster: activeCluster, credentials })
 
@@ -338,6 +349,13 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       ),
     [credentials, settings.byok.providers],
   )
+
+  const debateSlotReadiness = useMemo(
+    () => resolveModelSlotReadiness(settings.byok, credentials, 'fastDebateModel'),
+    [credentials, settings.byok],
+  )
+  const debateModelReady = debateSlotReadiness.ready
+  const debateModelBlockedReason = debateSlotReadiness.ready ? undefined : debateSlotReadiness.reason
 
   const refreshProbe = useCallback(() => {
     setProbe(probeLiquidGlass())
@@ -549,7 +567,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     channelMode, setChannelMode, setNewsstandFilter, setCategoryMenuOpen, domainFilter, sidebarCollapsed, focusMode,
     settingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer,
     setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses, directoryFeeds,
-    backendSyncing, syncingAdapterId, lastSyncedAt, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, openChannelEntry,
+    backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, openChannelEntry,
     hasMoreClusters, loadMoreBackendClusters,
     toggleChannelPin, reorderChannelPin, syncConfiguredFeeds, syncFolderFeeds, activeCluster, unreadWatchingCount, savedArticles, dueReviewCapsules,
     categoryCounts, refreshProbe, hasDrawer, hasBlockingModal, settingsPresence, exitFocusMode, navigateView,
@@ -562,7 +580,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     closeTopicEditor, saveCustomTopic, handleSelectPaperTheme, openTranslationSettings, activeClusterHasBilingual, readState, workspaceHydrated,
     channelTarget, newsstandFilter, syncingChannelKey, activeCustomTopic, ledgerQueueFilter, ledgerQueueToken, setBackendDebates,
     backendDebateRuns, debateRunning, debateError, refreshChannel, customTopicMatches, runActiveDebate, filteredCapsules,
-    effectiveTrackings, unreadCountByTopic, savedUrlSet, hasConfiguredAiProvider, webViewSuppressed, openTopicEditor, expandWorkspaceRightRail,
+    effectiveTrackings, unreadCountByTopic, savedUrlSet, hasConfiguredAiProvider, debateModelReady, debateModelBlockedReason, webViewSuppressed, openTopicEditor, expandWorkspaceRightRail,
     saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus,
     handleTogglePin, handleSaveSnapshot, runOfflineSnapshotForArticle, handleToggleSaveArticle, handleUpdateSavedArticleMeta, handleMarkArticleRead, handleExportRecoveryReport,
     handleBackupAndReset,

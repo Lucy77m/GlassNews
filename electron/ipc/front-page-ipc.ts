@@ -27,7 +27,24 @@ function sanitizeQuery(input: unknown): FrontPageQuery {
     ruleId: bounded(trackRaw.ruleId),
     customTopicId: bounded(trackRaw.customTopicId),
   } : undefined
-  return { category, track }
+  const lifecycleFilter = raw.lifecycleFilter === 'new' || raw.lifecycleFilter === 'surging' || raw.lifecycleFilter === 'cross'
+    ? raw.lifecycleFilter
+    : undefined
+  const regionFilter = raw.regionFilter === 'cn' || raw.regionFilter === 'en' ? raw.regionFilter : undefined
+  const subfilter = bounded(raw.subfilter, 60)
+  const readTopicIds = Array.isArray(raw.readTopicIds)
+    ? raw.readTopicIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim().slice(0, 160)).slice(0, 2000)
+    : undefined
+  return {
+    category,
+    track,
+    ...(lifecycleFilter ? { lifecycleFilter } : {}),
+    ...(regionFilter ? { regionFilter } : {}),
+    ...(raw.unreadOnly === true ? { unreadOnly: true } : {}),
+    ...(subfilter ? { subfilter } : {}),
+    ...(raw.includeBroadAi === true ? { includeBroadAi: true } : {}),
+    ...(readTopicIds ? { readTopicIds } : {}),
+  }
 }
 
 export function registerFrontPageIpc(ctx: MainIpcContext): void {

@@ -383,6 +383,11 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     ipcRenderer.on('backend:background-synced', listener)
     return () => ipcRenderer.removeListener('backend:background-synced', listener)
   },
+  onSyncProgress: (callback: (payload: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: unknown) => callback(payload)
+    ipcRenderer.on('backend:sync-progress', listener)
+    return () => ipcRenderer.removeListener('backend:sync-progress', listener)
+  },
   onOpenUpdateCheck: (callback: () => void) => {
     const listener = () => callback()
     ipcRenderer.on('app:open-update-check', listener)

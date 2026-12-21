@@ -60,6 +60,9 @@ export type FrontPageEntry = {
   difference?: ReportDifference
 }
 
+export type FrontPageLifecycleFilter = 'all' | 'new' | 'surging' | 'cross'
+export type FrontPageRegionFilter = 'all' | 'cn' | 'en'
+
 export type FrontPageCoverage = {
   windowHours: number
   successfulBoards: number
@@ -67,6 +70,8 @@ export type FrontPageCoverage = {
   lastSuccessfulAt?: string
   partial: boolean
   stale: boolean
+  /** R29：底层源/网络失败原因，空态直报，不吞错。 */
+  failureReasons?: string[]
 }
 
 export type FrontPageOverview = {
@@ -80,6 +85,13 @@ export type FrontPageOverview = {
 export type FrontPageQuery = {
   category?: TopicCategory
   track?: PersonalTrack
+  /** R29：头版跟随当前列表筛选条件实时重算。 */
+  lifecycleFilter?: FrontPageLifecycleFilter
+  regionFilter?: FrontPageRegionFilter
+  unreadOnly?: boolean
+  subfilter?: string
+  includeBroadAi?: boolean
+  readTopicIds?: string[]
 }
 
 export interface FrontPageBridge {

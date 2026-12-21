@@ -200,4 +200,6 @@ export const r20 = {
   'r20.capture.dossierFailed': 'Failed to add to dossier',
   'r20.spotlight.label': 'Spotlight keyword marks',
   'r20.spotlight.hint': 'Visually marks favorite keywords and personal track terms without changing text highlight offsets',
+  'r20.audio.voiceUnavailable': "Cannot read aloud",
+  'r20.audio.switchEngine': "Switch audio engine",
 } as const

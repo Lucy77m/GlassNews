@@ -1,6 +1,6 @@
 import { asRecord } from '../desktop-settings'
 import { getObservedRadar } from '../backend/observed-radar'
-import { ipcMain } from 'electron'
+import { BrowserWindow, ipcMain } from 'electron'
 import { registerProgressIpc } from './progress-ipc'
 import { resolveStoredSwarmProvider } from '../backend/swarm-provider'
 import { resolveSensitivityThreshold } from '../backend/source-utils'
@@ -184,7 +184,18 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
       async () => {
         const shouldCancel = captureDatabaseCancellation(workspaceUnavailable)
         const start=Date.now()
-        const result = await syncBackendAll({ ...request, sourceRouting: sourceRoutingFromStored(), shouldCancel })
+        const onSyncProgress = (progress: import('../../src/contracts/backend').BackendSyncProgress) => {
+          try {
+            for (const win of BrowserWindow.getAllWindows()) {
+              if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+                win.webContents.send('backend:sync-progress', progress)
+              }
+            }
+          } catch {
+            // 测试或无窗口环境下静默跳过进度广播
+          }
+        }
+        const result = await syncBackendAll({ ...request, sourceRouting: sourceRoutingFromStored(), shouldCancel, onSyncProgress })
         if (result.ok) runtime.lastSync=Date.now()
         runtime.lastSyncMs=Date.now()-start
         if (shouldCancel()) return result

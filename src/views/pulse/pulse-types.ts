@@ -1,3 +1,4 @@
+import type { BackendSyncProgress, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
 import { type ActiveCategoryKey, type CustomCategoryKey } from '@/lib/workspace-filters'
@@ -29,6 +30,8 @@ export type PulseViewProps = {
   unreadCountByTopic: Record<string, number>
   savedUrls: Set<string>
   syncing?: boolean
+  syncProgress?: BackendSyncProgress | null
+  adapterStatuses?: SourceAdapterStatus[]
   mutedCount?: number
   onResetDomain: () => void
   selectedClusterId: string

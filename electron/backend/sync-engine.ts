@@ -1,6 +1,6 @@
 import './dom-parser-node'
 import { recordObservationRun, recordTopicObservations, type ObservedSource } from './observation-history'
-import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
+import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncProgress, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
 import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
 import { captureDatabaseCancellation, getDatabaseRevision, type DbRow } from './database'
 import { limitDomain } from '../stability/domain-limit'
@@ -24,6 +24,7 @@ import { listEnabledWebWatchIds, syncWebWatchSource } from './web-watch-engine'
 import { listEnabledSearchWatchIds, syncSearchWatchFeed } from './search-watch-engine'
 import { syncFeedSyncAccount } from './feed-sync-engine'
 import { applySourceAudioColumns, validatePodcastAudio } from './podcast-audio'
+import { createSyncProgressTracker } from '../../src/core/state-honesty-pure'
 
 const SYNC_CONCURRENCY_LIMIT = 6
 type BatchCandidates = { current?: CandidateIndex }
@@ -32,6 +33,7 @@ type SyncControl = {
   sourceRouting?: SourceRoutingConfig
   embeddingRerank?: EmbeddingReconcileOptions
   rerankQuota?: EmbeddingRerankQuota
+  onSyncProgress?: (progress: BackendSyncProgress) => void
 }
 const canceledSync = {
   ok: false as const, imported: 0, updated: 0,
@@ -534,7 +536,29 @@ export async function syncBackendAll(
       }),
     })),
   ]
-  const results = await runWithConcurrency(tasks, SYNC_CONCURRENCY_LIMIT, async task => await task())
+  const taskLabels: string[] = [
+    ...targets.map(adapter => adapter.label),
+    ...feeds.map(feed => feed.meta?.sourceLabel?.trim() || feed.url),
+    ...webWatchIds.map(id => `web-watch:${id}`),
+    ...searchWatchIds.map(id => `search-watch:${id}`),
+    ...feedSyncAccountIds.map(id => `feed-sync:${id}`),
+  ]
+  const totalTasks = tasks.length
+  const progressTracker = createSyncProgressTracker(networkMode, totalTasks, options.onSyncProgress)
+  if (totalTasks > 0) progressTracker.start(taskLabels[0])
+  const results = await runWithConcurrency(
+    tasks.map((task, index) => ({ task, label: taskLabels[index] ?? '' })),
+    SYNC_CONCURRENCY_LIMIT,
+    async ({ task, label }) => {
+      try {
+        return await task()
+      } finally {
+        progressTracker.step(label)
+      }
+    },
+  )
+  if (shouldCancel && shouldCancel()) return canceled()
+  progressTracker.finish()
   if (shouldCancel()) return canceled()
   const watchEnvelopes = results.filter((r): r is WatchEnvelope => '__watchKind' in r)
   const settled = results.filter((r): r is BackendAdapterSyncResult => 'adapterId' in r)

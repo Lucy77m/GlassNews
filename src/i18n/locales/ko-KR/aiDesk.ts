@@ -274,4 +274,6 @@ export const aiDesk: Record<keyof typeof zhAiDesk, string> = {
   'aiDesk.whereTheNext72Hours': '앞으로 72시간 동안은 어디로 갈 것 같은가?',
   'aiDesk.writeDownTheReasonsWhy': '공개된 사실이 원래 예측과 일치하는지, 리듬이 어긋나는지, 판단할 수 없는 이유를 적어보세요...',
   'aiDesk.youCanClickTheButton': ', 중앙 집중식 확인을 위해 오른쪽 버튼을 클릭할 수 있습니다.',
+  'aiDesk.modelCredentialMissingPrecheck': "연구 판단 슬롯이 클라우드 제공자를 가리키지만 API 키가 없습니다. 설정 · 모델 구성에서 키를 입력하거나 로컬 무키 Ollama로 전환하세요.",
+  'aiDesk.modelProviderUnavailablePrecheck': "연구 판단 슬롯의 모델 서비스가 없거나 비활성화되어 있습니다. 설정 · 모델 구성에서 제공자와 슬롯을 확인하세요.",
 }

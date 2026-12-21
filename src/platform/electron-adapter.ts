@@ -24,6 +24,7 @@ import type {
   BackendSnapshotRecord,
   BackendSyncAllOptions,
   BackendSyncAllResult,
+  BackendSyncProgress,
   BackendSyncResult,
   BackendTopicDetail,
   BackendTopicRefreshResult,
@@ -724,6 +725,9 @@ export function createElectronPlatformAdapter(
       },
       onBackgroundSynced(callback) {
         return desktopApi.onBackgroundSynced ? desktopApi.onBackgroundSynced(callback) : () => {}
+      },
+      onSyncProgress(callback: (progress: BackendSyncProgress) => void) {
+        return desktopApi.onSyncProgress ? desktopApi.onSyncProgress(callback) : () => {}
       },
       onDownloadBlocked(callback) {
         return desktopApi.onDownloadBlocked ? desktopApi.onDownloadBlocked(callback) : () => {}

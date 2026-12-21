@@ -274,4 +274,6 @@ export const aiDesk: Record<keyof typeof zhAiDesk, string> = {
   'aiDesk.whereTheNext72Hours': 'Where the next 72 hours are likely to go',
   'aiDesk.writeDownTheReasonsWhy': 'Write down the reasons why the disclosed facts are consistent with the original prediction, the rhythm deviates, or it cannot be judged...',
   'aiDesk.youCanClickTheButton': ', you can click the button on the right for centralized verification.',
+  'aiDesk.modelCredentialMissingPrecheck': "The research slot points to a cloud provider without an API key. Add a key in Settings → Model configuration, or switch to local Ollama (password-free).",
+  'aiDesk.modelProviderUnavailablePrecheck': "The provider for the research slot is missing or disabled. Check providers and slots in Settings → Model configuration.",
 }

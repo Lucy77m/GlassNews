@@ -200,4 +200,6 @@ export const r20 = {
   'r20.capture.dossierFailed': 'トピックシートへの追加に失敗しました',
   'r20.spotlight.label': '注目キーワード表示',
   'r20.spotlight.hint': '本文中で注目キーワードと個人トラック語を視覚的に示し、テキスト選択ハイライトの位置は変えません',
+  'r20.audio.voiceUnavailable': "読み上げできません",
+  'r20.audio.switchEngine': "読み上げエンジンを切り替え",
 } as const

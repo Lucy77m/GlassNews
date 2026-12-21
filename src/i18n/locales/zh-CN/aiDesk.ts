@@ -273,4 +273,6 @@ export const aiDesk = {
   'aiDesk.whereTheNext72Hours': '未来 72 小时可能走向',
   'aiDesk.writeDownTheReasonsWhy': '写明公开事实与原预测是否一致、节奏偏差或无法判断的原因…',
   'aiDesk.youCanClickTheButton': '，可点击右侧按钮集中核验。',
+  'aiDesk.modelCredentialMissingPrecheck': "当前研判槽位指向云端服务商，但尚未配置 API 密钥。请先在「设置 · 模型配置」填写密钥，或改用本机免密的 Ollama。",
+  'aiDesk.modelProviderUnavailablePrecheck': "当前研判槽位对应的模型服务不存在或未启用。请前往「设置 · 模型配置」检查服务商与槽位。",
 } as const

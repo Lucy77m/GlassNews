@@ -13,7 +13,11 @@ import { readTrackedTopicIdsFromWorkspace } from './briefing'
 import { progressScope } from './progress'
 import { parseTimeBasis } from './report-history'
 import { buildReportDifference, diffRevisionPair, parseDifferenceId, type RevisionInput } from './report-diff'
-import { scoreFrontPageHeadline } from '../../src/core/report-diff-pure'
+import { computeClusterLifecycleBadges, platformKeyOf, scoreFrontPageHeadline } from '../../src/core/report-diff-pure'
+import { hasSurgingEvidence } from '../../src/core/state-honesty-pure'
+import { classifyAiCircle } from '../../src/lib/ai-circle'
+import { detectCultureSubtags } from '../../src/lib/culture-subtags'
+import { isKeywordSubtagCategory, matchKeywordSubtags, normalizeMatchText } from '../../src/core/keyword-subtags-pure'
 
 const WINDOW_HOURS = 24
 const DAY_MS = 24 * 3_600_000
@@ -39,7 +43,13 @@ type ObservationRow = {
   observedAt: string
   onBoard: boolean
   platform: string
+  sourceLabel?: string
   label: string
+  region?: string
+  firstSeenAt?: string
+  lastSeenAt?: string
+  consecutiveRuns?: number
+  rankDelta?: number
 }
 
 type TopicMetrics = {
@@ -53,6 +63,10 @@ type TopicMetrics = {
 type TopicAggregate = {
   topicId: string
   headline: string
+  summary: string
+  aiCircleTier?: string
+  aiTagsJson: string
+  cultureTagsJson: string
   category?: TopicCategory
   rows: ObservationRow[]
   metrics: TopicMetrics
@@ -83,6 +97,7 @@ function loadCoverage(db: DatabaseSync, windowStart: string, nowMs: number): Fro
     }
   }
   const stale = !lastSuccessfulAt || nowMs - Date.parse(lastSuccessfulAt) > STALE_AFTER_MS
+  const failureReasons = loadFailureReasons(db)
   return {
     windowHours: WINDOW_HOURS,
     successfulBoards,
@@ -90,6 +105,7 @@ function loadCoverage(db: DatabaseSync, windowStart: string, nowMs: number): Fro
     lastSuccessfulAt,
     partial: successfulBoards > 0 && failedBoards > 0,
     stale,
+    ...(failureReasons.length ? { failureReasons } : {}),
   }
 }
 
@@ -106,8 +122,45 @@ function mapLatestRow(row: Record<string, unknown>): ObservationRow {
     observedAt: String(row.observed_at),
     onBoard: Number(row.on_board) === 1,
     platform: String(row.platform ?? ''),
+    sourceLabel: row.source_label ? String(row.source_label) : undefined,
     label: String(row.label ?? row.platform ?? ''),
+    region: row.region ? String(row.region) : undefined,
+    firstSeenAt: row.first_seen_at ? String(row.first_seen_at) : undefined,
+    lastSeenAt: row.last_seen_at ? String(row.last_seen_at) : undefined,
+    consecutiveRuns: row.consecutive_runs == null ? undefined : Number(row.consecutive_runs),
+    rankDelta: row.rank_delta == null ? undefined : Number(row.rank_delta),
   }
+}
+
+function parseJsonStringArray(raw: unknown): string[] {
+  if (typeof raw !== 'string' || !raw.trim()) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function loadFailureReasons(db: DatabaseSync): string[] {
+  const reasons: string[] = []
+  try {
+    const adapters = db.prepare(
+      "SELECT adapter_id, last_error FROM source_adapters_state WHERE enabled = 1 AND last_error IS NOT NULL AND TRIM(last_error) <> '' ORDER BY adapter_id LIMIT 6",
+    ).all() as Array<Record<string, unknown>>
+    for (const row of adapters) reasons.push(`${String(row.adapter_id)}：${String(row.last_error).slice(0, 120)}`)
+  } catch {
+    // minimal test schema may omit source_adapters_state
+  }
+  try {
+    const feeds = db.prepare(
+      "SELECT COALESCE(NULLIF(title, ''), url) AS label, last_error FROM feeds WHERE enabled = 1 AND last_error IS NOT NULL AND TRIM(last_error) <> '' ORDER BY url LIMIT 6",
+    ).all() as Array<Record<string, unknown>>
+    for (const row of feeds) reasons.push(`${String(row.label)}：${String(row.last_error).slice(0, 120)}`)
+  } catch {
+    // minimal test schema may omit feeds
+  }
+  return reasons
 }
 
 /**
@@ -140,6 +193,9 @@ function loadTopicAggregates(
     map.set(topicId, {
       topicId,
       headline: '',
+      summary: '',
+      aiTagsJson: '[]',
+      cultureTagsJson: '[]',
       category: undefined,
       rows: [],
       metrics: {
@@ -168,8 +224,12 @@ function loadTopicAggregates(
   const latestRows = db.prepare(`
     SELECT g.topic_id, g.source_id, g.board, g.kind, g.title, g.excerpt, g.published_at, g.time_basis,
            g.rank, g.observed_at, g.latest_seq,
-           s.source_label AS label, s.platform AS platform,
-           tp.category AS category, tp.headline AS topic_headline
+           s.source_label AS label, s.platform AS platform, s.source_label AS source_label, s.region AS region,
+           s.first_seen_at AS first_seen_at, s.last_seen_at AS last_seen_at,
+           s.consecutive_runs AS consecutive_runs, s.rank_delta AS rank_delta,
+           tp.category AS category, tp.headline AS topic_headline, tp.neutral_summary AS topic_summary,
+           tp.ai_circle_tier AS ai_circle_tier, tp.ai_tags_json AS topic_ai_tags_json,
+           tp.culture_tags_json AS topic_culture_tags_json
     FROM (
       SELECT o.topic_id, o.source_id, o.board, o.kind, o.title, o.excerpt, o.published_at, o.time_basis,
              o.rank, o.observed_at, MAX(o.seq) AS latest_seq
@@ -188,14 +248,67 @@ function loadTopicAggregates(
     if (!aggregate) continue
     if (!aggregate.headline) {
       aggregate.headline = String(raw.topic_headline ?? raw.title)
+      aggregate.summary = String(raw.topic_summary ?? raw.excerpt ?? '')
+      aggregate.aiCircleTier = raw.ai_circle_tier ? String(raw.ai_circle_tier) : undefined
+      aggregate.aiTagsJson = String(raw.topic_ai_tags_json ?? '[]')
+      aggregate.cultureTagsJson = String(raw.topic_culture_tags_json ?? '[]')
       aggregate.category = raw.category ? String(raw.category) as TopicCategory : undefined
     }
     aggregate.rows.push(mapLatestRow(raw))
   }
   for (const aggregate of map.values()) {
     if (!aggregate.headline) aggregate.headline = aggregate.rows[0]?.title ?? aggregate.topicId
+    if (!aggregate.summary) aggregate.summary = aggregate.rows[0]?.excerpt ?? ''
   }
   return map
+}
+
+function aggregateSubtags(aggregate: TopicAggregate, category: TopicCategory, nowMs: number): string[] {
+  if (category === 'all') return []
+  if (isKeywordSubtagCategory(category)) {
+    const text = [aggregate.headline, aggregate.summary, ...aggregate.rows.flatMap((row) => [row.title, row.excerpt])].join(' ')
+    return matchKeywordSubtags(category, normalizeMatchText(text))
+  }
+  if (category === 'hot') {
+    const platforms = new Set(aggregate.rows.map((row) => platformKeyOf(row.platform || 'rss', row.sourceLabel ?? row.label)))
+    const age = nowMs - Date.parse(aggregate.metrics.latestObservedAt)
+    const tags: string[] = []
+    if (platforms.size >= 2) tags.push('cross-platform')
+    if (aggregate.rows.some((row) => row.region === 'cn')) tags.push('domestic')
+    if (aggregate.rows.some((row) => row.region === 'en' || row.region === 'global')) tags.push('global')
+    if (age >= 0 && age <= 2 * 3_600_000) tags.push('breaking')
+    return tags
+  }
+  if (category === 'ai') {
+    const stored = parseJsonStringArray(aggregate.aiTagsJson)
+    const detected = classifyAiCircle({ title: aggregate.headline, excerpt: aggregate.summary, category: 'ai' })
+    return [...new Set([...stored, ...detected.aiTags])]
+  }
+  if (category === 'culture') {
+    const stored = parseJsonStringArray(aggregate.cultureTagsJson)
+    const text = [aggregate.headline, aggregate.summary, ...aggregate.rows.flatMap((row) => [row.title, row.excerpt])].join(' ')
+    return [...new Set([...stored, ...detectCultureSubtags(text)])]
+  }
+  return []
+}
+
+function aggregateLifecycleBadges(aggregate: TopicAggregate, nowMs: number) {
+  const seenTimes = aggregate.rows
+    .map((row) => Date.parse(row.firstSeenAt ?? row.observedAt))
+    .filter((value) => Number.isFinite(value))
+  const firstSeenAt = seenTimes.length ? new Date(Math.min(...seenTimes)).toISOString() : undefined
+  return computeClusterLifecycleBadges({
+    firstSeenAt,
+    sources: aggregate.rows.map((row) => ({
+      platform: row.platform || 'rss',
+      sourceLabel: row.sourceLabel ?? row.label,
+      firstSeenAt: row.firstSeenAt ?? row.observedAt,
+      lastSeenAt: row.lastSeenAt,
+      consecutiveRuns: row.consecutiveRuns,
+      rankDelta: row.rankDelta,
+      publishedAt: row.publishedAt,
+    })),
+  }, nowMs)
 }
 
 type HeadlineCandidate = {
@@ -455,6 +568,43 @@ export function buildFrontPageOverview(
   const aggregates = loadTopicAggregates(db, scope, windowStart, nowIso, nowMs)
   const hiddenTopicIds = readHiddenTopicIds(settings)
   for (const hiddenId of hiddenTopicIds) aggregates.delete(hiddenId)
+  // R29：头版跟随当前列表筛选条件动态重算（泛 AI / 地区 / 生命周期 / 子标签 / 仅看未读）。
+  if (query.category === 'ai' && query.includeBroadAi !== true) {
+    for (const [topicId, aggregate] of aggregates) {
+      if (aggregate.aiCircleTier === 'broad') aggregates.delete(topicId)
+    }
+  }
+  if (query.regionFilter === 'cn' || query.regionFilter === 'en') {
+    const region = query.regionFilter
+    for (const [topicId, aggregate] of aggregates) {
+      aggregate.rows = aggregate.rows.filter((row) => row.region === region)
+      if (aggregate.rows.length === 0) aggregates.delete(topicId)
+    }
+  }
+  if (query.lifecycleFilter && query.lifecycleFilter !== 'all') {
+    for (const [topicId, aggregate] of aggregates) {
+      const badges = aggregateLifecycleBadges(aggregate, nowMs)
+      const maxRankDelta = Math.max(0, ...aggregate.rows.map((row) => Number(row.rankDelta ?? 0)))
+      const platforms = new Set(aggregate.rows.map((row) => platformKeyOf(row.platform || 'rss', row.sourceLabel ?? row.label)))
+      const keep = query.lifecycleFilter === 'new'
+        ? badges.includes('new')
+        : query.lifecycleFilter === 'surging'
+          ? hasSurgingEvidence({ lifecycleBadges: badges, maxRankDelta })
+          : platforms.size >= 2
+      if (!keep) aggregates.delete(topicId)
+    }
+  }
+  if (query.subfilter && query.subfilter !== 'all' && query.category) {
+    const subfilter = query.subfilter
+    for (const [topicId, aggregate] of aggregates) {
+      if (!aggregateSubtags(aggregate, query.category, nowMs).includes(subfilter)) aggregates.delete(topicId)
+    }
+  }
+  if (query.unreadOnly === true) {
+    const readTopics = readTopicIds(db)
+    for (const id of query.readTopicIds ?? []) readTopics.add(id)
+    for (const readId of readTopics) aggregates.delete(readId)
+  }
   const stats = loadRevisionStats(db)
   const reprintGroupMap = loadReprintGroupMap(db)
   const rumorStateMap = loadRumorStateMap(db)

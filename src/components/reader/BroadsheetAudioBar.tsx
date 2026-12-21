@@ -48,12 +48,18 @@ export function BroadsheetAudioBar() {
   const current = snapshot.segments[snapshot.currentIndex]
   const isPlaying = snapshot.state === 'playing'
   const isPodcast = snapshot.kind === 'podcast'
+  const noSystemVoice = snapshot.error === 'no_system_voice'
   const noticeKey =
     typeof snapshot.notice === 'string' && snapshot.notice.startsWith('tts-fallback:')
       ? 'r20.audio.fallbackNotice'
-      : snapshot.error === 'no_system_voice'
+      : noSystemVoice
         ? 'r20.audio.noSystemVoice'
         : null
+  const openAudioSettings = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('gn:open-audio-settings'))
+    }
+  }
 
   if (isPodcast) {
     const maxDuration = snapshot.durationSec > 0 ? snapshot.durationSec : Math.max(snapshot.positionSec, 1)
@@ -129,10 +135,12 @@ export function BroadsheetAudioBar() {
       className="pointer-events-auto fixed bottom-4 left-1/2 z-40 w-[min(680px,calc(100vw-260px))] -translate-x-1/2 rounded-[var(--r-md)] border border-[var(--rule-strong)] bg-[var(--paper)] px-3 py-2 shadow-[var(--shadow-popover)]"
     >
       <div className="flex items-center gap-2">
-        <span className="gn-meta shrink-0 font-semibold text-[var(--accent)]">{t('r20.audio.playingLabel')}</span>
+        <span className="gn-meta shrink-0 font-semibold text-[var(--accent)]">
+          {noSystemVoice ? t('r20.audio.voiceUnavailable') : t('r20.audio.playingLabel')}
+        </span>
         <span className="gn-caption min-w-0 flex-1 truncate text-[var(--ink)]" title={current?.text ?? ''}>
           {snapshot.queueTitle}
-          {current ? ` · ${t('r20.audio.currentSegment', { current: snapshot.currentIndex + 1, total: snapshot.total })}` : ''}
+          {current && !noSystemVoice ? ` · ${t('r20.audio.currentSegment', { current: snapshot.currentIndex + 1, total: snapshot.total })}` : ''}
         </span>
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -196,9 +204,18 @@ export function BroadsheetAudioBar() {
         </div>
       </div>
       {(noticeKey || snapshot.error) && (
-        <p className="gn-meta mt-1.5 border-t border-[var(--rule)] pt-1.5 text-[var(--ink-muted)]" role="status">
-          {noticeKey ? t(noticeKey) : snapshot.error}
-        </p>
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-1.5">
+          <p className="gn-meta min-w-0 flex-1 text-[var(--ink-muted)]" role="status">
+            {noticeKey ? t(noticeKey) : snapshot.error}
+          </p>
+          {noSystemVoice && (
+            <button
+              type="button"
+              onClick={openAudioSettings}
+              className="gn-meta shrink-0 cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-2 py-0.5 font-medium text-[var(--accent)] hover:underline"
+            >{t('r20.audio.switchEngine')}</button>
+          )}
+        </div>
       )}
     </div>
   )

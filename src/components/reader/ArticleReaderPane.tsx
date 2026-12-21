@@ -19,7 +19,9 @@ import { useArticleHighlightsController } from './hooks/useArticleHighlightsCont
 import { useArticleReaderTools, useReaderFindShortcut } from './hooks/useArticleReaderTools'
 import { useReaderWebHost } from './hooks/useReaderWebHost'
 import { useI18n } from '@/i18n/useI18n'
+import type { I18nKey } from '@/i18n'
 import { tr } from '@/i18n/runtime'
+import { classifyReaderWebError, type ReaderWebErrorCategory } from '@/core/state-honesty-pure'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { collectSpotlightKeywords } from '@/lib/spotlight-match'
 import { useReadingHistoryRecorder } from '@/lib/use-reading-history-recorder'
@@ -45,6 +47,28 @@ export type ArticleReaderPaneProps = {
 }
 
 export { ProxiedArticleImage } from './ArticleBlockList'
+
+const READER_WEB_ERROR_KEYS: Record<ReaderWebErrorCategory, I18nKey> = {
+  certificate: 'common.readerWebErrorCertificate',
+  timeout: 'common.readerWebErrorTimeout',
+  proxy: 'common.readerWebErrorProxy',
+  connection: 'common.readerWebErrorConnection',
+  dns: 'common.readerWebErrorDns',
+  offline: 'common.readerWebErrorOffline',
+  blocked: 'common.readerWebErrorBlocked',
+  unknown: 'common.readerWebErrorUnknown',
+}
+
+const READER_WEB_ERROR_HINT_KEYS: Record<ReaderWebErrorCategory, I18nKey> = {
+  certificate: 'common.readerWebErrorCertificateHint',
+  timeout: 'common.readerWebErrorTimeoutHint',
+  proxy: 'common.readerWebErrorProxyHint',
+  connection: 'common.readerWebErrorConnectionHint',
+  dns: 'common.readerWebErrorDnsHint',
+  offline: 'common.readerWebErrorOfflineHint',
+  blocked: 'common.readerWebErrorBlockedHint',
+  unknown: 'common.readerWebErrorUnknownHint',
+}
 
 export function ArticleReaderPane(props: ArticleReaderPaneProps) {
   return <ArticleReaderSession key={JSON.stringify([props.source.id, props.source.url])} {...props} />
@@ -207,8 +231,21 @@ function ArticleReaderSession({
           {effectiveWebViewSuppressed ? (
             <div className="flex h-full items-center justify-center p-8 text-center gn-caption text-[var(--ink-muted)]">{t('common.theOverlayPanelIsBeing')}</div>
           ) : webState?.error ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-              <p className="gn-body text-[var(--vermilion)]">{t('common.pageLoadingFailed')}{webState.error}</p>
+            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center" role="alert">
+              {(() => {
+                const info = classifyReaderWebError(webState.error)
+                return (
+                  <>
+                    <p className="gn-body text-[var(--vermilion)]">{t(READER_WEB_ERROR_KEYS[info.category])}</p>
+                    <p className="gn-caption max-w-[440px] text-[var(--ink-muted)]">{t(READER_WEB_ERROR_HINT_KEYS[info.category])}</p>
+                    {info.code && (
+                      <p className="gn-meta font-mono text-[var(--ink-subtle)]">
+                        {t('common.readerWebErrorCode')} · {info.code}
+                      </p>
+                    )}
+                  </>
+                )
+              })()}
               <div className="flex items-center gap-2">
                 <EditorialButton
                   variant="secondary"

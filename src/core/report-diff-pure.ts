@@ -436,7 +436,10 @@ export function computeLifecycleBadges(
     lastSeenAt?: string
     consecutiveRuns?: number
     rankDelta?: number
+    /** 兼容保留：跨平台扩散不再等价于飙升，仅由多轮确认的新增平台跃变（confirmedPlatformJump）参与判定。 */
     recentPlatformCount?: number
+    /** R29：新增平台在连续 ≥2 轮观测中确认到位，才视作真实平台跃变。 */
+    confirmedPlatformJump?: boolean
   },
   nowMs = Date.now(),
 ): LifecycleBadge[] {
@@ -447,7 +450,8 @@ export function computeLifecycleBadges(
   const age = Number.isFinite(seenMs) ? nowMs - seenMs : Number.POSITIVE_INFINITY
   const isNew = age <= 120 * 60_000 || (consecutive <= 1 && age <= 180 * 60_000)
   if (isNew) badges.push('new')
-  const isSurging = Number(input.rankDelta ?? 0) >= 5 || Number(input.recentPlatformCount ?? 0) >= 2
+  // R29：飙升只认真实排名跃升（rankDelta >= 5）或多轮确认的新增平台跃变，不再与首启/跨平台等价。
+  const isSurging = Number(input.rankDelta ?? 0) >= 5 || input.confirmedPlatformJump === true
   if (isSurging) badges.push('surging')
   if (consecutive >= 6) badges.push('evergreen')
   return badges
@@ -479,10 +483,13 @@ export function computeClusterLifecycleBadges(
   const consecutive = Math.max(1, ...input.sources.map((source) => Number(source.consecutiveRuns ?? 1)))
   const maxRankDelta = Math.max(0, ...input.sources.map((source) => Number(source.rankDelta ?? 0)))
   const recentPlatformKeys = new Set<string>()
+  const confirmedPlatformKeys = new Set<string>()
   for (const source of input.sources) {
     const seen = Date.parse(source.firstSeenAt ?? '')
     if (Number.isFinite(seen) && nowMs - seen <= 120 * 60_000) {
-      recentPlatformKeys.add(platformKeyOf(source.platform ?? 'rss', source.sourceLabel))
+      const key = platformKeyOf(source.platform ?? 'rss', source.sourceLabel)
+      recentPlatformKeys.add(key)
+      if (Number(source.consecutiveRuns ?? 1) >= 2) confirmedPlatformKeys.add(key)
     }
   }
   return computeLifecycleBadges(
@@ -492,6 +499,7 @@ export function computeClusterLifecycleBadges(
       consecutiveRuns: consecutive,
       rankDelta: maxRankDelta,
       recentPlatformCount: recentPlatformKeys.size,
+      confirmedPlatformJump: confirmedPlatformKeys.size >= 2,
     },
     nowMs,
   )

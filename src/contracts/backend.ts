@@ -327,6 +327,14 @@ export interface BackendSyncAllOptions {
   sourceRouting?: SourceRoutingConfig
 }
 
+export interface BackendSyncProgress {
+  phase: 'start' | 'running' | 'done'
+  completed: number
+  total: number
+  networkMode: NetworkMode
+  currentLabel?: string
+}
+
 export interface BackendSyncAllResult {
   ok: boolean
   networkMode: NetworkMode

@@ -39,6 +39,9 @@ type DebateViewProps = {
   /** 用户在设置里选择的研判轮数（2 或 3）。 */
   maxRounds?: 2 | 3
   needsModelSetup?: boolean
+  /** R29：当前研判槽位非 Ollama 且未配置密钥时预检禁用。 */
+  modelPrecheckBlocked?: boolean
+  modelPrecheckReason?: string
   /** R10 研判 → 推演接力：把本议题的研判结论带进趋势推演的群体建模。 */
   onOpenSwarm?: () => void
 }
@@ -80,10 +83,12 @@ export function DebateView(props: Omit<DebateViewProps, 'debate'> & { debate?: D
             onSelectCluster={props.onSelectCluster}
             onAction={props.onRunDebate}
             actionLabel={props.debateRunning ? t('aiDesk.underReview') : t('aiDesk.startRealResearchAndJudgment')}
-            actionDisabled={props.debateRunning}
+            actionDisabled={props.debateRunning || Boolean(props.modelPrecheckBlocked)}
             error={props.debateError}
             onOpenModelSettings={props.onOpenModelSettings}
             needsModelSetup={props.needsModelSetup}
+            modelBlocked={props.modelPrecheckBlocked}
+            modelBlockedReason={props.modelPrecheckReason}
             debateRuns={props.debateRuns}
             onRestoreDebateRun={props.onRestoreDebateRun}
           />
@@ -112,6 +117,8 @@ function DebateContent({
   onOpenModelSettings,
   maxRounds = 2,
   needsModelSetup,
+  modelPrecheckBlocked = false,
+  modelPrecheckReason,
   onOpenSwarm,
 }: DebateViewProps) {
   const { t } = useI18n()
@@ -265,6 +272,18 @@ function DebateContent({
         <div className="mb-2 flex justify-end">
           <AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />
         </div>
+        {modelPrecheckBlocked && (
+          <div className="mb-2 flex flex-wrap items-center gap-2" role="alert">
+            <p className="gn-caption text-[var(--amber)]">
+              {modelPrecheckReason === 'credential_missing'
+                ? t('aiDesk.modelCredentialMissingPrecheck')
+                : t('aiDesk.modelProviderUnavailablePrecheck')}
+            </p>
+            {onOpenModelSettings && (
+              <EditorialButton variant="primary" size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
+            )}
+          </div>
+        )}
         {needsModelSetup && onOpenModelSettings && (
           <p className="gn-meta mb-2 text-[var(--ink-muted)]">
             <button type="button" className="text-[var(--accent)] hover:underline" onClick={onOpenModelSettings}>{t('aiDesk.configureModel')}</button>
@@ -278,7 +297,7 @@ function DebateContent({
             {onOpenSwarm && (
               <EditorialButton variant="secondary" size="sm" onClick={onOpenSwarm}>{t('aiDesk.bringingInTrendDeduction')}</EditorialButton>
             )}
-            {onRunDebate && <EditorialButton variant="secondary" size="sm" onClick={onRunDebate} disabled={debateRunning}>{debateRunning ? t('aiDesk.underReview') : t('aiDesk.rerunTheStudy')}</EditorialButton>}
+            {onRunDebate && <EditorialButton variant="secondary" size="sm" onClick={onRunDebate} disabled={debateRunning || modelPrecheckBlocked}>{debateRunning ? t('aiDesk.underReview') : t('aiDesk.rerunTheStudy')}</EditorialButton>}
           </div>
         </div>
         {debateError && (

@@ -17,7 +17,7 @@ import {
   Search,
   Settings,
 } from 'lucide-react'
-import type { SourceAdapterStatus } from '@/contracts/backend'
+import type { BackendSyncProgress, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode } from '@/contracts/glassnews'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import {
@@ -61,6 +61,7 @@ type SidebarProps = {
   onToggleNetworkMode?: () => void
   adapterStatuses?: SourceAdapterStatus[]
   syncing?: boolean
+  syncProgress?: BackendSyncProgress | null
   probe: LiquidGlassProbe | null
 }
 
@@ -157,6 +158,7 @@ export const Sidebar = memo(function Sidebar({
   onToggleNetworkMode,
   adapterStatuses = [],
   syncing = false,
+  syncProgress = null,
   probe,
 }: SidebarProps) {
   const { t } = useI18n()
@@ -175,7 +177,12 @@ export const Sidebar = memo(function Sidebar({
   let sourceHealthSummary = t('common.sourceToBeSynchronized', { length: enabledAdapters.length })
   let healthTone: 'healthy' | 'warning' | 'idle' = 'idle'
   if (syncing) {
-    sourceHealthSummary = t('settings.synchronizing')
+    sourceHealthSummary = syncProgress && syncProgress.total > 0
+      ? t('settings.syncingWithCount', {
+          completed: Math.min(syncProgress.completed, syncProgress.total),
+          total: syncProgress.total,
+        })
+      : t('settings.synchronizing')
     healthTone = 'healthy'
   } else if (enabledAdapters.length > 0 && syncedAdapters.length > 0) {
     if (failedAdapters.length === 0) {

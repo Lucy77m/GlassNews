@@ -67,6 +67,8 @@ export interface SpeechPort {
   cancel(): void
   pause?(): void
   resume?(): void
+  /** R29：播放前预检是否存在可用系统声线；缺省视为未提供预检能力。 */
+  hasVoice?(text: string): boolean
 }
 
 export interface AudioPlaybackHandlers {
@@ -107,8 +109,26 @@ export function detectSpeechLang(text: string): string {
   return 'en-US'
 }
 
+function pickSpeechVoice<T extends { lang?: string }>(voices: readonly T[], text: string): T | undefined {
+  const lang = detectSpeechLang(text)
+  const prefix = lang.split('-')[0].toLowerCase()
+  return voices.find((v) => v.lang?.toLowerCase() === lang.toLowerCase()) ??
+    voices.find((v) => v.lang?.toLowerCase().startsWith(prefix))
+}
+
 function createBrowserSpeechPort(): SpeechPort {
+  const readVoices = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return []
+    try {
+      return window.speechSynthesis.getVoices?.() ?? []
+    } catch {
+      return []
+    }
+  }
   return {
+    hasVoice(text) {
+      return Boolean(pickSpeechVoice(readVoices(), text))
+    },
     speak(segment, rate, handlers) {
       try {
         if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
@@ -122,10 +142,7 @@ function createBrowserSpeechPort(): SpeechPort {
           return () => {}
         }
         const lang = detectSpeechLang(segment.text)
-        const prefix = lang.split('-')[0].toLowerCase()
-        const voice =
-          voices.find((v) => v.lang?.toLowerCase() === lang.toLowerCase()) ??
-          voices.find((v) => v.lang?.toLowerCase().startsWith(prefix))
+        const voice = pickSpeechVoice(voices, segment.text)
         if (!voice) {
           handlers.onError('no_system_voice')
           return () => {}
@@ -447,6 +464,17 @@ export class BroadsheetAudioController {
     }
     if (options.engine) patch.engine = options.engine
     if (options.rate !== undefined) patch.rate = clampAudioRate(options.rate)
+    const nextEngine = patch.engine ?? this.snapshot.engine
+    const firstSegment = clean[index]
+    if (nextEngine === 'system' && firstSegment && this.speech.hasVoice && !this.speech.hasVoice(firstSegment.text)) {
+      this.emit({
+        ...patch,
+        state: 'paused',
+        error: 'no_system_voice',
+        notice: 'system-voice-unavailable',
+      })
+      return
+    }
     this.emit(patch)
     this.startCurrent()
   }
@@ -574,6 +602,14 @@ export class BroadsheetAudioController {
       return
     }
     if (engine === 'system') {
+      if (this.speech.hasVoice && !this.speech.hasVoice(segment.text)) {
+        this.emit({
+          state: 'paused',
+          error: 'no_system_voice',
+          notice: 'system-voice-unavailable',
+        })
+        return
+      }
       this.speakWithSystem(segment, rate, myToken, false)
       return
     }
@@ -609,6 +645,14 @@ export class BroadsheetAudioController {
   }
 
   private speakWithSystem(segment: BroadsheetAudioSegment, rate: number, myToken: number, fallback: boolean): void {
+    if (this.speech.hasVoice && !this.speech.hasVoice(segment.text)) {
+      this.emit({
+        state: 'paused',
+        error: 'no_system_voice',
+        notice: fallback ? this.snapshot.notice : 'system-voice-unavailable',
+      })
+      return
+    }
     this.cancelCurrent = this.speech.speak(segment, rate, {
       onEnd: () => {
         if (myToken !== this.token) return

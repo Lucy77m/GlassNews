@@ -200,4 +200,6 @@ export const r20 = {
   'r20.capture.dossierFailed': '加入选题单失败',
   'r20.spotlight.label': '关心词轻标',
   'r20.spotlight.hint': '在正文中以纯视觉方式轻标关心词与个人主线关键词，不改变划词高亮偏移',
+  'r20.audio.voiceUnavailable': "无法朗读",
+  'r20.audio.switchEngine': "切换听读引擎",
 } as const

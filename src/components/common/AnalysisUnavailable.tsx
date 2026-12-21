@@ -12,6 +12,9 @@ type AnalysisUnavailableProps = {
   cluster: TopicCluster
   kind: 'debate' | 'swarm'
   needsModelSetup?: boolean
+  /** R29：当前槽位指向非 Ollama 云端服务商但未配置密钥时的研判前预检阻断。 */
+  modelBlocked?: boolean
+  modelBlockedReason?: string
   onSelectCluster: (id: string) => void
   onAction?: () => void
   actionLabel?: string
@@ -31,6 +34,8 @@ export function AnalysisUnavailable({
   cluster,
   kind,
   needsModelSetup = false,
+  modelBlocked = false,
+  modelBlockedReason,
   onSelectCluster,
   onAction,
   actionLabel,
@@ -54,15 +59,27 @@ export function AnalysisUnavailable({
           {error}
         </p>
       )}
-      {(onAction || (onOpenModelSettings && (kind === 'swarm' || needsModelSetup || error))) && (
+      {modelBlocked && (
+        <p
+          role="alert"
+          className="gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3 py-2 text-[var(--amber)]"
+        >
+          {modelBlockedReason === 'credential_missing'
+            ? t('aiDesk.modelCredentialMissingPrecheck')
+            : t('aiDesk.modelProviderUnavailablePrecheck')}
+        </p>
+      )}
+      {(onAction || (onOpenModelSettings && (kind === 'swarm' || needsModelSetup || error || modelBlocked))) && (
         <div className="mt-4 flex flex-wrap gap-2">
           {onAction && (
-            <EditorialButton variant="primary" onClick={onAction} disabled={actionDisabled}>
+            <EditorialButton variant="primary" onClick={onAction} disabled={actionDisabled || modelBlocked}>
               {actionLabel ?? t('common.startStudyingAndJudging')}
             </EditorialButton>
           )}
-          {onOpenModelSettings && (kind === 'swarm' || needsModelSetup || error) && (
-            <EditorialButton variant="secondary" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
+          {onOpenModelSettings && (kind === 'swarm' || needsModelSetup || error || modelBlocked) && (
+            <EditorialButton variant={modelBlocked ? 'primary' : 'secondary'} onClick={onOpenModelSettings}>
+              {t('common.goToSettingsModelConfiguration')}
+            </EditorialButton>
           )}
         </div>
       )}

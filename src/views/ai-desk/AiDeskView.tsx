@@ -17,6 +17,8 @@ import { useI18n } from '@/i18n/useI18n'
 type AiDeskViewProps = {
   tab: AiDeskTab
   hasAiProvider: boolean
+  debateModelReady?: boolean
+  debateModelBlockedReason?: string
   onOpenModelSettings: () => void
   onGoRealtime: () => void
   clusters: TopicCluster[]
@@ -63,6 +65,8 @@ type AiDeskViewProps = {
 export function AiDeskView({
   tab,
   hasAiProvider,
+  debateModelReady = true,
+  debateModelBlockedReason,
   onOpenModelSettings,
   onGoRealtime,
   clusters,
@@ -118,6 +122,8 @@ export function AiDeskView({
           onRestoreDebateRun={onRestoreDebateRun}
           onOpenModelSettings={onOpenModelSettings}
           needsModelSetup={!hasAiProvider}
+          modelPrecheckBlocked={!debateModelReady}
+          modelPrecheckReason={debateModelBlockedReason}
           maxRounds={debateMaxRounds}
           onOpenSwarm={() => onOpenSwarm(activeCluster.id)}
         />

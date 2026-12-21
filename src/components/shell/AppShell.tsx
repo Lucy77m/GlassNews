@@ -1,7 +1,7 @@
 import type { ContextAction } from '@/components/common/ContextActions'
 import type { NavigationSettings } from '@/settings/schema'
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
-import type { SourceAdapterStatus } from '@/contracts/backend'
+import type { BackendSyncProgress, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, TopicCluster } from '@/contracts/glassnews'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import type { ActiveCategoryKey, ViewId } from '@/lib/workspace-filters'
@@ -45,6 +45,7 @@ type AppShellProps = {
   onOpenExport: () => void
   onSyncAll?: () => void
   syncing?: boolean
+  syncProgress?: BackendSyncProgress | null
   lastSyncedAt?: string | null
   networkMode?: NetworkMode
   onToggleNetworkMode?: () => void
@@ -99,6 +100,7 @@ export function AppShell({
   onOpenExport,
   onSyncAll,
   syncing = false,
+  syncProgress = null,
   lastSyncedAt = null,
   networkMode = 'cn-direct',
   onToggleNetworkMode,
@@ -212,6 +214,7 @@ export function AppShell({
             onToggleNetworkMode={onToggleNetworkMode}
             adapterStatuses={adapterStatuses}
             syncing={syncing}
+            syncProgress={syncProgress}
             probe={probe}
           />
         </div>

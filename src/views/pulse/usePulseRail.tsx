@@ -15,6 +15,7 @@ import { useEditorialNavigationKeys } from '@/lib/use-editorial-navigation-keys'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { extractEntityCandidates } from '@/core/entity-extract-pure'
+import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
 
 import type { usePulseNavigation } from './usePulseNavigation'
 
@@ -58,6 +59,7 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     setDifferenceTarget,
     leaveOverview,
   } = model
+  const canSortByGap = useMemo(() => clusters.some((cluster) => hasBilingualTopic(cluster)), [clusters])
   const baseCategoryClusters = useMemo(() => {
     return [...clusters].sort((a, b) => {
       const pinnedOrder = Number(Boolean(trackings[b.id]?.pinned)) - Number(Boolean(trackings[a.id]?.pinned))
@@ -68,11 +70,11 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
       if (Boolean(a.boosted) !== Boolean(b.boosted)) {
         return a.boosted ? -1 : 1
       }
-      return sortMode === 'gap'
+      return sortMode === 'gap' && canSortByGap
         ? b.temperatureGapScore - a.temperatureGapScore
         : b.heatIndex - a.heatIndex
     })
-  }, [clusters, sortMode, trackings])
+  }, [clusters, sortMode, trackings, canSortByGap])
 
   const category = isCustomCategoryKey(domainFilter) ? null : domainFilter
   const regionClusters = useMemo(() => !showRegions || regionFilter === 'all' ? baseCategoryClusters :
@@ -113,7 +115,7 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     return railClusters.filter((cluster) => {
       const badges = cluster.lifecycleBadges ?? []
       if (lifecycleFilter === 'new') return badges.includes('new')
-      if (lifecycleFilter === 'surging') return badges.includes('surging') || (cluster.maxRankDelta ?? 0) >= 5
+      if (lifecycleFilter === 'surging') return hasSurgingEvidence(cluster)
       const platformCount = cluster.platformCount ?? new Set(cluster.sources.map((source) => source.platform)).size
       return platformCount >= 2
     })
@@ -373,5 +375,6 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     setHidden,
     viewToggle,
     handleSelectFromRadar,
+    canSortByGap,
   }
 }

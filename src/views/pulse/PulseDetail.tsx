@@ -26,6 +26,7 @@ import { ExternalCommentsPanel } from '@/components/comments/ExternalCommentsPan
 import type { usePulseNavigation } from './usePulseNavigation'
 import type { usePulseRail } from './usePulseRail'
 import type { ReactNode } from 'react'
+import { useMemo } from 'react'
 
 export function PulseDetail({ model, rail, subfilters }: {
   model: ReturnType<typeof usePulseNavigation>
@@ -67,6 +68,7 @@ export function PulseDetail({ model, rail, subfilters }: {
     regionFilter,
     setRegionFilter,
     unreadOnly,
+    setUnreadOnly,
     lifecycleFilter,
     setLifecycleFilter,
     setPinnedReadId,
@@ -98,8 +100,29 @@ export function PulseDetail({ model, rail, subfilters }: {
     toggleRailWatch,
     visibleCluster,
     viewToggle,
+    subfilter,
+    selectSubfilter,
+    includeBroadAi,
+    toggleIncludeBroadAi,
+    canSortByGap,
   } = rail
+  const readTopicIds = useMemo(() => {
+    if (!readState) return undefined
+    const ids: string[] = []
+    for (const key of readState.readKeys) {
+      if (key.startsWith('topic:')) ids.push(key.slice('topic:'.length))
+    }
+    return ids
+  }, [readState])
   if (!visibleCluster) return null
+  const handleClearFrontFilters = () => {
+    setLifecycleFilter('all')
+    setRegionFilter('all')
+    setUnreadOnly(false)
+    setPinnedReadId(null)
+    selectSubfilter('all')
+    if (includeBroadAi) toggleIncludeBroadAi()
+  }
   const leadCluster = visibleCluster
   const leadTracking = trackings[leadCluster.id]
   const leadStatus = leadTracking?.status ?? 'untracked'
@@ -136,6 +159,13 @@ export function PulseDetail({ model, rail, subfilters }: {
         <FrontPageOverview
           settings={settings}
           category={category ?? undefined}
+          lifecycleFilter={lifecycleFilter}
+          regionFilter={regionFilter}
+          unreadOnly={unreadOnly}
+          subfilter={subfilter}
+          includeBroadAi={includeBroadAi}
+          readTopicIds={readTopicIds}
+          onClearFilters={handleClearFrontFilters}
           revision={revision}
           refreshToken={frontPageTick}
           scrollRef={overviewScrollRef}
@@ -325,6 +355,7 @@ export function PulseDetail({ model, rail, subfilters }: {
           onToggleClusterRead={readState ? handleToggleClusterRead : undefined}
           hasMoreClusters={hasMoreClusters}
           onLoadMoreClusters={onLoadMoreClusters}
+          canSortByGap={canSortByGap}
         />
       }
     />

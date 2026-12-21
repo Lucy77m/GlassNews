@@ -1,6 +1,6 @@
 # Stage R29 验收账本
 
-**当前状态：W0（文档瘦身与立账）与 W1（SQLite v24 与判定引擎）完成并本地提交；W2–W5 未开始，其余实施门槛记 `NOT_RUN`。** 起点为本地 `main` 的 `9aa11a8`（R28 v0.1.1 发布文档收口）；本阶段严格零发布（不 push / 不打 tag / 不建 Release / 不打包 `release/r29/`）。
+**当前状态：W0（文档瘦身与立账）、W1（SQLite v24 与判定引擎）与 W2（状态诚实度与可解释性）完成并本地提交；W3–W5 未开始，其余实施门槛记 `NOT_RUN`。** 起点为本地 `main` 的 `9aa11a8`（R28 v0.1.1 发布文档收口）；本阶段严格零发布（不 push / 不打 tag / 不建 Release / 不打包 `release/r29/`）。
 
 ## W0 文档瘦身实测（2026-12-21，基线 `9aa11a8`）
 
@@ -39,9 +39,27 @@
 
 > 本机 `pnpm` 命令因配置目录权限报错（`UNKNOWN: unknown error, open 'C:\Users\admin\AppData\Local\pnpm\config\config.yaml'`），W1 以 `node node_modules/typescript/bin/tsc`、`node node_modules/vitest/vitest.mjs run --maxWorkers=2`、`node node_modules/vite/bin/vite.js build --config vite.mobile.config.ts`、`node node_modules/electron-vite/bin/electron-vite.js build` 等价执行并通过；未修改任何发布/推送/打包动作。
 
+## W2 状态诚实度与可解释性实测（2026-12-21）
+
+| W2 项目 | 证据 | 实际结果 |
+| --- | --- | --- |
+| 飙升与跨平台拆解 | `src/core/report-diff-pure.ts`、`tests/r29/state-honesty.test.ts` | `isSurging` 移除 `recentPlatformCount >= 2` 分支；仅 `rankDelta >= 5` 或连续 ≥2 轮确认的新增平台跃变（`confirmedPlatformJump`）触发 `surging`；跨平台扩散独立保留在 `cross` 筛选 |
+| 无数据置灰与温差隐藏 | `src/core/state-honesty-pure.ts`、`LiveWireRail.tsx`、`usePulseRail.tsx`、`TemperatureSpectrumBar.tsx`、`SettingsInspector.tsx` | 无真实跃升时禁用并置灰「飙升」并显示解锁条件提示；无中英双语同题时置灰并拦截「按温差」排序、头版/预览卡隐藏 `温差 0/100`，排序回退按热度 |
+| 今天要闻动态重算 | `src/contracts/front-page.ts`、`electron/backend/front-page.ts`、`electron/ipc/front-page-ipc.ts`、`FrontPageOverview.tsx`、`PulseDetail.tsx` | `FrontPageQuery` 扩展 `lifecycleFilter`/`regionFilter`/`unreadOnly`/`subfilter`/`includeBroadAi`/`readTopicIds`；后端按六类筛选实时重算并透传 `coverage.failureReasons`；前端展示生效筛选胶囊、清除筛选，空态直报失败原因 |
+| 同步分阶段进度 | `electron/backend/sync-engine.ts`、`electron/ipc/backend-ipc.ts`、`electron/preload.ts`、`src/app/hooks/useBackendSync.ts`、`Sidebar.tsx`、`PulseView.tsx` | `syncBackendAll` 广播 `start/running/done` 计数与当前源标签，经 `backend:sync-progress` 送达侧栏左下角与同步态「同步中 X/Y…」；`createSyncProgressTracker` 回调异常不阻断同步 |
+| 海外 0 条失败归因 | `PulseView.tsx`、`src/core/state-honesty-pure.ts` | 全球模式下「海外」0 条且海外适配器失败时，空态直报失败数/总数、证书/代理/超时等归因计数与源错误列表，提供「检查网络与代理」「重试」「切回国内直连」三个出口 |
+| 原貌网页错误码人话 | `electron/reader-webview.ts`、`ArticleReaderPane.tsx`、`src/core/state-honesty-pure.ts`、四语 `common.ts` | `ERR_CERT_*`/`ERR_TIMED_OUT`/`ERR_PROXY_*`/`ERR_CONNECTION_*`/`ERR_NAME_NOT_RESOLVED`/`proxy-failed` 归一并映射四语人话说明与排查建议，原始错误码作为次要详情保留 |
+| 无声线朗读预检与防遮挡 | `src/lib/broadsheet-audio.ts`、`BroadsheetAudioBar.tsx`、`RailColumn.tsx`、`LiveWireRail.tsx`、四语 `r20.ts` | `SpeechPort.hasVoice` 启动前预检，缺声线时 `playQueue`/`startCurrent`/回退路径直接进入 `no_system_voice` 诚实错误态，不调用 `speak`，播控条显示「无法朗读」并隐藏「第 X/Y 段」，提供「切换听读引擎」入口（打开设置阅读页）；列表与 footer 应用 `var(--gn-audio-dock-offset, 0px)` 防遮挡 |
+| AI 密钥预检与 5 槽位口径 | `src/core/model-slot-pure.ts`、`useDesktopWorkspace.ts`、`useDebateRunner.ts`、`DebateView.tsx`、`AnalysisUnavailable.tsx`、`SettingsInspector.tsx`、四语 `aiDesk.ts`/`settings.ts` | 非 Ollama 云端槽位未配密钥时预检阻断并禁用「开始真实研判」、高亮「前往设置 · 模型配置」；模型配置页改为 `X/5 环节就绪`（按 5 个槽位就绪数），Ollama 槽位标注「本机免密 · 需启动 Ollama」且不做端口探测 |
+| 定向测试 | `node node_modules/vitest/vitest.mjs run tests/r29 --maxWorkers=2` | 4 文件 / 30 用例全 PASS（W2 新增 `state-honesty.test.ts` 10 用例） |
+| 全套单测 | `node node_modules/vitest/vitest.mjs run --maxWorkers=2` | 256 passed / 4 skipped（260 文件），1632 passed / 22 skipped（1654 用例），0 failed |
+| 类型检查与静态门禁 | 双工程 `tsc --noEmit`、`check-i18n-coverage.mjs`、`check-core-line-limits.mjs`、`check-markdown-links.mjs`、`check-redline-coverage.mjs`、`check-frozen-clustering-hash.mjs`、`generate-skill-docs.mjs --check`、`sweep-workbench.ps1` | 双工程类型检查 PASS；i18n 覆盖 472 文件 0 命中；核心行数全绿；链接 184 份/695 条 PASS；红线 10 阶段/58 条/60 句 PASS；冻结聚类语料哈希全绿；技能 51/9/7 同步；工作台巡检 PASS（0 告警） |
+| 移动构建 | `node node_modules/vite/bin/vite.js build --config vite.mobile.config.ts` | PASS；`dist-mobile/assets/index-*.js` 504.68 kB（首屏预算 ≤ 819,200 B，保持；`src/core/` 新增模块零 Node/Electron 导入） |
+| 未在 W2 执行 | `pnpm exec vitest run`（以直接 vitest 等价执行）、E2E/视觉矩阵/React Doctor/实窗 | 按波次计划留 W5 串行验收，记 `NOT_RUN` |
+
 ## 25 条痛点逐条签收表
 
-状态口径：`PASS` 仅在其目标波次提供实测证据后填写；W1 已完成的 P-01 至 P-08 标记 `PASS（W1）`，其余仍待对应波次实测。
+状态口径：`PASS` 仅在其目标波次提供实测证据后填写；W1 已完成的 P-01 至 P-08 标记 `PASS（W1）`，W2 已完成的 P-09 至 P-15 标记 `PASS（W2）`，其余仍待对应波次实测。
 
 | 编号 | 痛点（当前表现） | 波次 | 验收方式 / 证据口径 | 当前状态 |
 | --- | --- | --- | --- | --- |
@@ -53,13 +71,13 @@
 | P-06 | 实体档案把整句 `cluster.headline` 当实体 | W1 | 新增零 Node 依赖 `src/core/entity-extract-pure.ts` 提取 ≤24 字符真实实体；侧栏候选实体芯片与近 7 天热词 | `PASS（W1）` |
 | P-07 | 相对时间 `<60s` 无「刚刚」 | W1 | `relative-time-pure.ts` 与四语 `time.justNow` 等价测试 | `PASS（W1）` |
 | P-08 | SQLite v23 无 AI 分级列；R27 B-06 FTS 按 `doc_id` 删除仍全表扫描 | W1 | v24 幂等迁移与迁移前快照；`fts_rowid` 映射 + 部分唯一索引；O(log N) 主键删除与 `EXPLAIN QUERY PLAN` 断言；`SUPPORTED_SCHEMA_VERSION=24`、R24 备份往返全绿 | `PASS（W1）` |
-| P-09 | 「飙升」与「跨平台」混同（`recentPlatformCount>=2`），无真实跃升仍亮 | W2 | `isSurging` 只认真实排名跃升（`rankDelta>=5`）或多轮确认新增平台跃变；无数据置灰并提示解锁条件 | `NOT_RUN`（待 W2） |
-| P-10 | 无双语同题数据仍展示 `温差 0/100` 且「按温差」可点 | W2 | 无数据置灰「按温差」并隐藏温差卡片与 `0/100` | `NOT_RUN`（待 W2） |
-| P-11 | 「今天要闻」不跟随 lifecycle/region/unread/subfilter/泛 AI/已读筛选重算 | W2 | `FrontPageQuery` 可选筛选字段、头版实时重算、生效筛选胶囊与「清除筛选」、空态透传底层失败原因 | `NOT_RUN`（待 W2） |
-| P-12 | 同步无分阶段进度；切全球后「海外」0 条无失败归因出口 | W2 | 同步广播阶段计数（「同步中 12/27…」）；海外 0 条显示失败数/原因与检查网络、重试、切回国内直连入口 | `NOT_RUN`（待 W2） |
-| P-13 | 原貌网页 `ERR_CERT_*`/`ERR_TIMED_OUT`/`ERR_PROXY_*` 等错误码不翻译 | W2 | 四语人话说明与排查建议，原始错误码保留为次要详情 | `NOT_RUN`（待 W2） |
-| P-14 | 无系统声线仍渲染「正在朗读 · 第 1/5 段」；播控条遮挡「加载更多专题」 | W2 | 启动前预检声线，缺失走诚实错误/切引擎引导；列表/footer 加 `padding-bottom: var(--gn-audio-dock-offset)` | `NOT_RUN`（待 W2） |
-| P-15 | 云端槽位未配密钥仍可点研判；模型配置页 `1/5` 与两项本机免密口径矛盾 | W2 | 非 Ollama 且无密钥预检禁用并突出「前往设置 · 模型配置」；配置页统一「X/5 环节就绪」与 Ollama「本机免密 · 需启动 Ollama」，不做端口探测 | `NOT_RUN`（待 W2） |
+| P-09 | 「飙升」与「跨平台」混同（`recentPlatformCount>=2`），无真实跃升仍亮 | W2 | `isSurging` 只认真实排名跃升（`rankDelta>=5`）或多轮确认新增平台跃变；无数据置灰并提示解锁条件 | `PASS（W2）` |
+| P-10 | 无双语同题数据仍展示 `温差 0/100` 且「按温差」可点 | W2 | 无数据置灰「按温差」并隐藏温差卡片与 `0/100` | `PASS（W2）` |
+| P-11 | 「今天要闻」不跟随 lifecycle/region/unread/subfilter/泛 AI/已读筛选重算 | W2 | `FrontPageQuery` 可选筛选字段、头版实时重算、生效筛选胶囊与「清除筛选」、空态透传底层失败原因 | `PASS（W2）` |
+| P-12 | 同步无分阶段进度；切全球后「海外」0 条无失败归因出口 | W2 | 同步广播阶段计数（「同步中 12/27…」）；海外 0 条显示失败数/原因与检查网络、重试、切回国内直连入口 | `PASS（W2）` |
+| P-13 | 原貌网页 `ERR_CERT_*`/`ERR_TIMED_OUT`/`ERR_PROXY_*` 等错误码不翻译 | W2 | 四语人话说明与排查建议，原始错误码保留为次要详情 | `PASS（W2）` |
+| P-14 | 无系统声线仍渲染「正在朗读 · 第 1/5 段」；播控条遮挡「加载更多专题」 | W2 | 启动前预检声线，缺失走诚实错误/切引擎引导；列表/footer 加 `padding-bottom: var(--gn-audio-dock-offset)` | `PASS（W2）` |
+| P-15 | 云端槽位未配密钥仍可点研判；模型配置页 `1/5` 与两项本机免密口径矛盾 | W2 | 非 Ollama 且无密钥预检禁用并突出「前往设置 · 模型配置」；配置页统一「X/5 环节就绪」与 Ollama「本机免密 · 需启动 Ollama」，不做端口探测 | `PASS（W2）` |
 | P-16 | 首屏系统异常黄条/非中文提示/场景快配多层叠加且不隐身 | W3 | 严格单层互斥（异常>非中文>快配）；阅读 ≥2 篇或切分类/网络后自动隐身并收进顶栏入口 | `NOT_RUN`（待 W3） |
 | P-17 | 热力趋势/上次看完/实体档案首启无历史时展示全 0 空白 | W3 | 渲染「蓄水态引导卡」说明解锁条件与一步操作按钮 | `NOT_RUN`（待 W3） |
 | P-18 | 黑话与信息重复：裸 `FTS5 · 334ms`、快速跳转同 `topicId`/URL 重复、侧栏与信源页堆数字、热度/互动量混标、重复 `CoverageBlindspotStrip` | W3 | 性能数字移 tooltip/诊断；跳转结果去重；健康状态人话与信源四项卡片；统一 0–100 `heatIndex` 热度与「互动量」；移除重复盲点条 | `NOT_RUN`（待 W3） |
@@ -75,4 +93,4 @@
 
 `sweep-workbench.ps1`、`check-redline-coverage.mjs`、`check-markdown-links.mjs`、`check-core-line-limits.mjs`、`pnpm typecheck`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm exec vitest run --maxWorkers=2`、`pnpm build`、`pnpm build:mobile`、React Doctor（`--no-telemetry --no-supply-chain --no-score --no-cache`）、串行实窗 `pnpm test:e2e` / `verify-r21-visual-matrix.mjs` / `verify:r7` / `verify:r9` / `verify:r10`，以及新增 `e2e/r29-ux-honesty-and-ja-layout.spec.ts`。
 
-**W0/W1 结论**：文档瘦身、立账与 SQLite v24/判定引擎完成，P-01–P-08 有单测证据签收；W2–W5 未开始，P-09–P-25 与 W5 全套实窗/React Doctor/视觉矩阵仍记 `NOT_RUN`，不预填 PASS。
+**W0/W1/W2 结论**：文档瘦身、立账、SQLite v24/判定引擎与状态诚实度/可解释性完成，P-01–P-15 有单测证据签收；W3–W5 未开始，P-16–P-25 与 W5 全套实窗/React Doctor/视觉矩阵仍记 `NOT_RUN`，不预填 PASS。

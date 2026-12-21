@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
-import type { ReportDifference, FrontPageEntry, FrontPageOverview } from '@/contracts/front-page'
+import type { ReportDifference, FrontPageEntry, FrontPageOverview, FrontPageLifecycleFilter, FrontPageRegionFilter } from '@/contracts/front-page'
 import type { TopicCategory } from '@/contracts/glassnews'
 import type { PersonalTrack } from '@/contracts/progress'
+import { getBuiltInSubtags } from '@/lib/category-subtags'
 import { useI18n } from '@/i18n/useI18n'
 import { startFrontPageListening } from '@/lib/audio-queues'
 import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
@@ -16,6 +17,13 @@ type Props = {
   settings: DesktopSettingsV1
   category?: TopicCategory
   track?: PersonalTrack
+  lifecycleFilter?: FrontPageLifecycleFilter
+  regionFilter?: FrontPageRegionFilter
+  unreadOnly?: boolean
+  subfilter?: string
+  includeBroadAi?: boolean
+  readTopicIds?: string[]
+  onClearFilters?: () => void
   revision?: number
   refreshToken?: number
   scrollRef?: RefObject<HTMLDivElement | null>
@@ -29,7 +37,11 @@ function differenceKindKey(kind: ReportDifference['kind']): 'pulse.r17.diffNumbe
   return kind === 'number' ? 'pulse.r17.diffNumber' : kind === 'date' ? 'pulse.r17.diffDate' : 'pulse.r17.diffStatus'
 }
 
-export function FrontPageOverview({ settings, category, track, revision, refreshToken, scrollRef, onOpenTopic, onOpenDifference, coverageTopicId, onToast }: Props) {
+export function FrontPageOverview({
+  settings, category, track, lifecycleFilter = 'all', regionFilter = 'all', unreadOnly = false,
+  subfilter = 'all', includeBroadAi = false, readTopicIds, onClearFilters,
+  revision, refreshToken, scrollRef, onOpenTopic, onOpenDifference, coverageTopicId, onToast,
+}: Props) {
   const { t, locale } = useI18n()
   const bridge = getFrontPageBridge()
   const progress = getProgressBridge()
@@ -46,13 +58,24 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
   const { networkMode, mutedKeywords } = settings.sources
   const automation = settings.automation
 
+  const readIdsKey = (readTopicIds ?? []).join('\n')
   useEffect(() => {
     if (!bridge) return
     let active = true
     const requestId = requestRef.current + 1
     requestRef.current = requestId
     setLoading(true)
-    bridge.getFrontPageOverview({ category, track }).then((result) => {
+    const ids = readIdsKey ? readIdsKey.split('\n').filter(Boolean) : undefined
+    bridge.getFrontPageOverview({
+      category,
+      track,
+      ...(lifecycleFilter !== 'all' ? { lifecycleFilter } : {}),
+      ...(regionFilter !== 'all' ? { regionFilter } : {}),
+      ...(unreadOnly ? { unreadOnly: true } : {}),
+      ...(subfilter !== 'all' ? { subfilter } : {}),
+      ...(includeBroadAi ? { includeBroadAi: true } : {}),
+      ...(ids && ids.length ? { readTopicIds: ids } : {}),
+    }).then((result) => {
       if (!active || requestRef.current !== requestId) return
       setOverview(result)
       setFailed(false)
@@ -62,7 +85,7 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
       if (active && requestRef.current === requestId) setLoading(false)
     })
     return () => { active = false }
-  }, [bridge, category, track, revision, refreshToken, tick, networkMode, mutedKeywords, automation])
+  }, [bridge, category, track, revision, refreshToken, tick, networkMode, mutedKeywords, automation, lifecycleFilter, regionFilter, unreadOnly, subfilter, includeBroadAi, readIdsKey])
 
   const refresh = useCallback(() => setTick((value) => value + 1), [])
 
@@ -134,6 +157,31 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
 
   const showEmpty = Boolean(overview && !overview.headlines.length && !overview.changes.length)
   const showLoading = loading && !overview
+  const subfilterLabel = useMemo(() => {
+    if (!subfilter || subfilter === 'all') return subfilter
+    if (!category || category === 'all') return subfilter
+    try {
+      return getBuiltInSubtags(category).find((item) => item.id === subfilter)?.label ?? subfilter
+    } catch {
+      return subfilter
+    }
+  }, [category, subfilter])
+  const activeFilterLabels: string[] = []
+  if (lifecycleFilter !== 'all') {
+    const label = lifecycleFilter === 'new'
+      ? t('settings.newToTheList')
+      : lifecycleFilter === 'surging'
+        ? t('settings.soar')
+        : t('pulse.crossPlatform')
+    activeFilterLabels.push(`${t('pulse.hotspotStatusFilter')}：${label}`)
+  }
+  if (regionFilter !== 'all') {
+    activeFilterLabels.push(`${t('pulse.regionFilter')}：${regionFilter === 'cn' ? t('channels.domestic') : t('channels.overseas')}`)
+  }
+  if (unreadOnly) activeFilterLabels.push(t('channels.viewOnlyUnread'))
+  if (subfilter && subfilter !== 'all') activeFilterLabels.push(`${t('pulse.r17.filterSubfilter')}：${subfilterLabel}`)
+  if (includeBroadAi && category === 'ai') activeFilterLabels.push(t('pulse.r17.filterBroadAi'))
+  const failureReasons = overview?.coverage.failureReasons ?? []
 
   const renderFrontPageContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -159,6 +207,24 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
         </div>
         {coverageTopicId && <CoverageBlindspotStrip topicId={coverageTopicId} compact className="mt-2" />}
 
+        {activeFilterLabels.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5" data-front-page-filters="">
+            {activeFilterLabels.map((label) => (
+              <span
+                key={label}
+                className="gn-meta rounded-full border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[var(--ink-muted)]"
+              >{label}</span>
+            ))}
+            {onClearFilters && (
+              <button
+                type="button"
+                onClick={onClearFilters}
+                className="gn-meta cursor-pointer rounded-full px-2 py-0.5 text-[var(--accent)] hover:underline"
+              >{t('pulse.clearFilters')}</button>
+            )}
+          </div>
+        )}
+
         {showLoading && <p className="gn-body mt-4 text-[var(--ink-muted)]" role="status">{t('pulse.r17.loading')}</p>}
 
         {failed && !overview && (
@@ -180,9 +246,24 @@ export function FrontPageOverview({ settings, category, track, revision, refresh
 
             {showEmpty ? (
               <div className="mt-8">
-                <p className="gn-body text-[var(--ink)]">{t('pulse.r17.empty')}</p>
+                <p className="gn-body text-[var(--ink)]">{activeFilterLabels.length ? t('pulse.r17.filteredEmpty') : t('pulse.r17.empty')}</p>
                 <p className="gn-meta mt-1 text-[var(--ink-muted)]">{t('pulse.r17.emptyHint')}</p>
-                <EditorialButton size="sm" className="mt-3" onClick={refresh}>{t('pulse.r17.retry')}</EditorialButton>
+                {failureReasons.length > 0 && (
+                  <div className="mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2" role="status">
+                    <p className="gn-meta font-semibold text-[var(--ink)]">{t('pulse.r17.failureReasons')}</p>
+                    <ul className="gn-meta mt-1 space-y-0.5 text-[var(--ink-muted)]">
+                      {failureReasons.slice(0, 4).map((reason) => (
+                        <li key={reason} className="break-words">{reason}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <EditorialButton size="sm" onClick={refresh}>{t('pulse.r17.retry')}</EditorialButton>
+                  {activeFilterLabels.length > 0 && onClearFilters && (
+                    <EditorialButton size="sm" variant="ghost" onClick={onClearFilters}>{t('pulse.clearFilters')}</EditorialButton>
+                  )}
+                </div>
               </div>
             ) : (
               <>

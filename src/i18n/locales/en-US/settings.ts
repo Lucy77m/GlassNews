@@ -964,4 +964,9 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.notModified304': '304 not modified',
   'settings.retestSingleSource': 'Retest source',
   'settings.staleDaysUnupdated': 'No updates for {days} days',
+  'settings.syncingWithCount': "Syncing {completed}/{total}…",
+  'settings.slotsReady': "slots ready",
+  'settings.ollamaLocalNoKeyHint': "Local, no key · Ollama must be running",
+  'settings.slotProviderMissing': "Provider missing",
+  'settings.slotProviderDisabled': "Provider disabled",
 }

@@ -16,6 +16,7 @@ import { useI18n } from '@/i18n/useI18n'
 import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
 import { BatchReadButtons } from '@/components/common/BatchTriageBar'
 import { isUnverifiedRumorText } from '@/core/rumor-pure'
+import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
 
 function isWireUnverifiedRumor(cluster: TopicCluster): boolean {
   return isUnverifiedRumorText(cluster.headline, cluster.neutralSummary ?? '')
@@ -39,7 +40,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   mutedCount = 0, onOpenSourcesSettings, onSelectCluster, onOpenClusterInNewTab, collapsed = false, translationVisible = true,
   unreadOnly = false, onToggleUnreadOnly, unreadClusterCount = 0, onMarkAllRead,
   isClusterRead, onToggleClusterRead, hasMoreClusters = false, onLoadMoreClusters,
-  lifecycleFilter = 'all', onLifecycleFilterChange,
+  lifecycleFilter = 'all', onLifecycleFilterChange, canSortByGap,
 }: {
   settings: SettingsV1
   collapsed?: boolean
@@ -69,6 +70,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   onLoadMoreClusters?: () => Promise<boolean>
   lifecycleFilter?: PulseLifecycleFilter
   onLifecycleFilterChange?: (filter: PulseLifecycleFilter) => void
+  canSortByGap?: boolean
 }) {
   const { t } = useI18n()
 
@@ -85,6 +87,8 @@ export const LiveWireRail = memo(function LiveWireRail({
     if (hideUnverified && isWireUnverifiedRumor(c)) return false
     return true
   })
+  const gapAvailable = canSortByGap ?? visibleClusters.some((cluster) => hasBilingualTopic(cluster))
+  const surgingAvailable = visibleClusters.some((cluster) => hasSurgingEvidence(cluster))
   const toggleHideUnverified = () => {
     updateSettings((prev) => ({
       ...prev,
@@ -134,20 +138,27 @@ export const LiveWireRail = memo(function LiveWireRail({
 
   const renderLifecycleFilter = () => (
     onLifecycleFilterChange && (
+      <>
       <div role="group" aria-label={t('pulse.hotspotStatusFilter')} className="mb-2 flex flex-wrap gap-1.5">
         {([
           ['all', t('common.all')],
           ['new', t('settings.newToTheList')],
           ['surging', t('settings.soar')],
           ['cross', t('pulse.crossPlatform')],
-        ] as const).map(([value, label]) => (
+        ] as const).map(([value, label]) => {
+          const locked = value === 'surging' && !surgingAvailable
+          return (
           <button
             key={value}
             type="button"
             aria-pressed={lifecycleFilter === value}
-            onClick={() => onLifecycleFilterChange(value)}
+            aria-disabled={locked || undefined}
+            disabled={locked}
+            title={locked ? t('pulse.surgingLockedHint') : undefined}
+            onClick={() => { if (!locked) onLifecycleFilterChange(value) }}
             className={cn(
               'gn-meta cursor-pointer rounded-[var(--r-sm)] px-2 py-0.5 transition-colors',
+              locked && 'cursor-not-allowed opacity-45',
               lifecycleFilter === value
                 ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
                 : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
@@ -155,8 +166,13 @@ export const LiveWireRail = memo(function LiveWireRail({
           >
             {label}
           </button>
-        ))}
+          )
+        })}
       </div>
+      {!surgingAvailable && (
+        <p className="gn-meta mb-2 text-[var(--ink-subtle)]">{t('pulse.surgingLockedHint')}</p>
+      )}
+      </>
     )
   )
 
@@ -208,7 +224,10 @@ export const LiveWireRail = memo(function LiveWireRail({
   )
 
   return (
-    <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter} header={
+    <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter}
+      bodyStyle={{ paddingBottom: 'calc(2rem + var(--gn-audio-dock-offset, 0px))' }}
+      footerStyle={{ paddingBottom: 'var(--gn-audio-dock-offset, 0px)' }}
+      header={
       <div className="flex w-full min-w-0 flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <div className="gn-caption whitespace-nowrap font-semibold">{t('modals.hotspot')}{' '}<span className="gn-meta font-normal text-[var(--ink-subtle)]">{clusters.length}</span>
@@ -217,8 +236,14 @@ export const LiveWireRail = memo(function LiveWireRail({
             <RankSparklinePopover points={selectedCluster.sparkline24h.map((heat) => ({ heat }))} />
           )}
         </div>
-        <GlassTabs size="xs" aria-label={t('pulse.sortBy')} value={sortMode} onValueChange={onSortChange}
-          options={SORT_OPTIONS.map(([value, label]) => ({ value, label: t(label) }))} />
+        <GlassTabs size="xs" aria-label={t('pulse.sortBy')} value={gapAvailable ? sortMode : 'heat'}
+          onValueChange={(next) => { if (next === 'gap' && !gapAvailable) return; onSortChange(next) }}
+          options={SORT_OPTIONS.map(([value, label]) => ({
+            value,
+            label: value === 'gap' && !gapAvailable
+              ? <span className="opacity-45" title={t('pulse.gapSortLockedHint')}>{t(label)}</span>
+              : t(label),
+          }))} />
       </div>
     }>
       {showRegions && (

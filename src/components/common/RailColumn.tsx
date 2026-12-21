@@ -1,4 +1,4 @@
-import { useRef, type ReactNode, type RefObject } from 'react'
+import { useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/utils'
 import { ScrollToTopButton } from './ScrollToTopButton'
 
@@ -9,6 +9,8 @@ type RailColumnProps = {
   children: ReactNode
   scrollRef?: RefObject<HTMLDivElement | null>
   bodyClassName?: string
+  bodyStyle?: CSSProperties
+  footerStyle?: CSSProperties
   className?: string
 }
 
@@ -19,6 +21,8 @@ export function RailColumn({
   children,
   scrollRef,
   bodyClassName,
+  bodyStyle,
+  footerStyle,
   className,
 }: RailColumnProps) {
   const internalRef = useRef<HTMLDivElement | null>(null)
@@ -40,6 +44,7 @@ export function RailColumn({
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={bodyRef}
+          style={bodyStyle}
           className={cn(
             'min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-8',
             bodyClassName,
@@ -51,7 +56,7 @@ export function RailColumn({
       </div>
 
       {footer && (
-        <div className="mt-1.5 shrink-0 border-t border-[var(--rule)] px-1 pt-2.5">
+        <div style={footerStyle} className="mt-1.5 shrink-0 border-t border-[var(--rule)] px-1 pt-2.5">
           {footer}
         </div>
       )}

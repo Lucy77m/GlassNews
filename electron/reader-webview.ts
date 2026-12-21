@@ -10,6 +10,7 @@ import { GLASSNEWS_BILINGUAL_WORLD_ID, buildReaderWebScrollToTopScript } from '.
 import { readStoredSettings } from './settings-service'
 import { mainT } from './i18n-main'
 import { installSessionPermissionPolicy } from './session-permissions'
+import { normalizeReaderWebErrorCode } from '../src/core/state-honesty-pure'
 
 export const READER_WEB_PARTITION = 'persist:reader-web'
 
@@ -283,7 +284,7 @@ export function createReaderWebController(
     wc.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
       if (!active() || !isMainFrame || errorCode === -3 || validatedURL === 'about:blank') return
       loading = false
-      lastError = errorDescription || `页面加载失败 (${errorCode})`
+      lastError = normalizeReaderWebErrorCode(String(errorDescription ?? ''), errorCode)
       syncVisibility()
       emitState()
     })
@@ -372,7 +373,7 @@ export function createReaderWebController(
           if (request !== revision || !currentUrl) return getState()
           const msg = err instanceof Error ? err.message : '页面加载失败'
           if (!/ERR_ABORTED/i.test(msg)) {
-            lastError ??= msg.match(/ERR_[A-Z_]+/)?.[0] ?? '页面加载失败'
+            lastError ??= normalizeReaderWebErrorCode('', undefined, msg)
           }
           loading = false
           syncVisibility()

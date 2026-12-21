@@ -5,12 +5,16 @@ import { debateSessionFromResult, debateSessionFromRun, mergeDebateRunsForTopic 
 import { getPlatformAdapter } from '@/platform'
 import { useDesktopSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
+import { resolveModelSlotReadiness } from '@/core/model-slot-pure'
 
 type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
+type CredentialMap = Record<string, { configured?: boolean } | undefined>
 
-export function useDebateRunner({ settings, activeCluster }: {
+export function useDebateRunner({ settings, activeCluster, credentials }: {
   settings: DesktopSettings
   activeCluster: TopicCluster | null
+  /** R29：传入凭据表时在发起前预检云端槽位密钥（省略时保持旧调用兼容）。 */
+  credentials?: CredentialMap
 }) {
   const { t } = useI18n()
   
@@ -57,6 +61,15 @@ export function useDebateRunner({ settings, activeCluster }: {
       setDebateError(t('common.thereAreCurrentlyNoHot'))
       return
     }
+    if (credentials) {
+      const readiness = resolveModelSlotReadiness(settings.byok, credentials, 'fastDebateModel')
+      if (!readiness.ready) {
+        setDebateError(readiness.reason === 'credential_missing'
+          ? t('aiDesk.modelCredentialMissingPrecheck')
+          : t('aiDesk.modelProviderUnavailablePrecheck'))
+        return
+      }
+    }
     const providerSlot = settings.byok.slots.fastDebateModel
     const provider = settings.byok.providers.find((item) => item.id === providerSlot.providerId)
     if (!provider || !provider.enabled) {
@@ -102,6 +115,7 @@ export function useDebateRunner({ settings, activeCluster }: {
     activeCluster, topic,
     applyBackendDebate,
     mergeBackendDebateRuns,
+    credentials,
     settings.byok.debateMaxRounds,
     settings.byok.providers,
     settings.byok.slots.fastDebateModel,

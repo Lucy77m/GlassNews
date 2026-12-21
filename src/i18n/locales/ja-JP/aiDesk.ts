@@ -274,4 +274,6 @@ export const aiDesk: Record<keyof typeof zhAiDesk, string> = {
   'aiDesk.whereTheNext72Hours': '次の 72 時間はどこへ向かう可能性があるか',
   'aiDesk.writeDownTheReasonsWhy': '開示された事実が当初の予測と一致する、リズムがずれる、判断できない…などの理由を書いてください。',
   'aiDesk.youCanClickTheButton': 'をクリックすると、右側のボタンをクリックして一元的に確認できます。',
+  'aiDesk.modelCredentialMissingPrecheck': "研判スロットがクラウド事業者を指向していますが API キーが未設定です。「設定 · モデル構成」でキーを設定するか、本機無キーの Ollama に切り替えてください。",
+  'aiDesk.modelProviderUnavailablePrecheck': "研判スロットのモデルサービスが存在しないか無効です。「設定 · モデル構成」で事業者とスロットを確認してください。",
 }

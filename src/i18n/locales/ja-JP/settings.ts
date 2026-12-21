@@ -964,4 +964,9 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.notModified304': '304 未変更',
   'settings.retestSingleSource': '単一ソース再検査',
   'settings.staleDaysUnupdated': '{days} 日間未更新',
+  'settings.syncingWithCount': "同期中 {completed}/{total}…",
+  'settings.slotsReady': "スロット準備完了",
+  'settings.ollamaLocalNoKeyHint': "本機無キー · Ollama の起動が必要",
+  'settings.slotProviderMissing': "事業者未設定",
+  'settings.slotProviderDisabled': "事業者未有効",
 }

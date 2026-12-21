@@ -4,6 +4,7 @@ import type { TopicCluster } from '@/contracts/glassnews'
 import { computeRegionMetrics } from '@/lib/cluster-metrics'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
+import { hasBilingualTopic } from '@/core/state-honesty-pure'
 
 type TemperatureSpectrumBarProps = {
   cluster: TopicCluster
@@ -20,6 +21,7 @@ export function TemperatureSpectrumBar({
   const metrics = computeRegionMetrics(cluster)
   const isLead = variant === 'lead'
   const compact = variant === 'compact'
+  const bilingual = hasBilingualTopic(cluster)
 
   return (
     <button
@@ -38,9 +40,11 @@ export function TemperatureSpectrumBar({
           <strong className="font-semibold text-[var(--ink)]">{formatShare(metrics.cnSharePct)}</strong>
         </span>
 
-        <span className="shrink-0 font-semibold text-[var(--amber)]">
-          {isLead ? t('common.temperatureDifferenceBetweenInsideAnd') : t('common.temperatureDifference')} {cluster.temperatureGapScore}/100
-        </span>
+        {bilingual && (
+          <span className="shrink-0 font-semibold text-[var(--amber)]">
+            {isLead ? t('common.temperatureDifferenceBetweenInsideAnd') : t('common.temperatureDifference')} {cluster.temperatureGapScore}/100
+          </span>
+        )}
 
         <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--ink-muted)]">
           {isLead ? t('common.englishVolume') : t('common.english')}{' '}

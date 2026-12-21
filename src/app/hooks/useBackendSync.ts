@@ -2,7 +2,7 @@ import type { FeedSubscription } from '@/contracts/backend'
 import { type ChannelEntry } from '@/lib/channel-directory'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
-import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
+import type { BackendSyncStatus, BackendSyncProgress, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import { hydrateTranslationStore } from '@/lib/translation-store'
 import { type ViewId } from '@/lib/workspace-filters'
@@ -64,6 +64,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const [backendSyncStatuses, setBackendSyncStatuses] = useState<BackendSyncStatus[]>([])
   const [adapterStatuses, setAdapterStatuses] = useState<SourceAdapterStatus[]>([])
   const [backendSyncing, setBackendSyncing] = useState(false)
+  const [syncProgress, setSyncProgress] = useState<BackendSyncProgress | null>(null)
   const [syncingAdapterId, setSyncingAdapterId] = useState<Platform | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const commitClusters = useCallback((rows: TopicCluster[]) => {
@@ -192,6 +193,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         stopPreview?.()
         if (request === generation.current) {
           setBackendSyncing(false)
+          setSyncProgress(null)
           backendRefreshInFlightRef.current = false
         }
       }
@@ -373,6 +375,18 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   useEffect(() => {
     const adapter = getPlatformAdapter()
     if (isCaptureWindow) return
+    if (adapter.runtime === 'electron' && adapter.desktop?.onSyncProgress) {
+      return adapter.desktop.onSyncProgress((payload) => {
+        if (!payload || typeof payload !== 'object') return
+        setSyncProgress(payload as BackendSyncProgress)
+      })
+    }
+    return undefined
+  }, [isCaptureWindow])
+
+  useEffect(() => {
+    const adapter = getPlatformAdapter()
+    if (isCaptureWindow) return
     if (adapter.runtime === 'electron' && adapter.desktop?.onBackgroundSynced) {
       return adapter.desktop.onBackgroundSynced((payload) => {
         if (payload?.syncedAt) setLastSyncedAt(payload.syncedAt)
@@ -400,7 +414,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
 
   return {
     directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses,
-    backendSyncing, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
+    backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
     refreshChannel, syncConfiguredFeeds, syncFolderFeeds,
   }
 }
