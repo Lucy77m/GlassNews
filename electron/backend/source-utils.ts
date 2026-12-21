@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { AiEntityTag, NetworkMode, Platform, RegionTag, SentimentPolarity, SourceItem } from '../../src/contracts/glassnews'
-import { detectAiCircleMetadata } from '../../src/lib/ai-circle'
+import { classifyAiCircle, normalizeAiCircleTier } from '../../src/lib/ai-circle'
 import { inferTopicCategory } from './clustering'
 import { computeLifecycleBadges } from './lifecycle'
 import { getDatabase, type DbRow } from './database'
@@ -66,7 +66,14 @@ export function sourceFromEntry(
   const lang = detectLanguage(text)
   const defaultCat = meta?.defaultCategory ?? 'hot'
   const category = inferTopicCategory(text, defaultCat)
-  const aiMeta = detectAiCircleMetadata(text, defaultCat)
+  const sourceLabel = meta?.sourceLabel || new URL(feedUrl).hostname
+  const aiMeta = classifyAiCircle({
+    title: entry.title,
+    excerpt: entry.excerpt,
+    category: defaultCat,
+    platform: 'rss',
+    sourceLabel,
+  })
   const time = resolveReportTime({ platform: 'rss', declaredPublishedAt: entry.publishedAt, capturedAt })
   return {
     id: `src_${hash(`${entry.id ?? ''}|${url}|${entry.title}|${entry.publishedAt ?? ''}`)}`,
@@ -78,7 +85,7 @@ export function sourceFromEntry(
     url,
     authorHandle: entry.author || undefined,
     sourceRank,
-    sourceLabel: meta?.sourceLabel || new URL(feedUrl).hostname,
+    sourceLabel,
     publishedAt: time.publishedAt,
     timeBasis: time.timeBasis,
     ...(time.sourceUpdatedAt ? { sourceUpdatedAt: time.sourceUpdatedAt } : {}),
@@ -87,6 +94,7 @@ export function sourceFromEntry(
     sentiment: inferSentiment(text),
     category,
     isAiRelated: aiMeta.isAiRelated || category === 'ai',
+    aiCircleTier: aiMeta.tier,
     aiTags: aiMeta.aiTags,
     networkTier: meta?.networkTier ?? (lang === 'zh' ? 'cn-direct' : 'global'),
     ...(entry.commentRssUrl ? { commentRssUrl: entry.commentRssUrl } : {}),
@@ -106,7 +114,13 @@ export function sourceFromRawItem(
   const text = `${raw.title} ${excerpt}`
   const lang = detectLanguage(text)
   const category = inferTopicCategory(text, defaultCategory)
-  const aiMeta = detectAiCircleMetadata(text, defaultCategory)
+  const aiMeta = classifyAiCircle({
+    title: raw.title,
+    excerpt,
+    category: defaultCategory,
+    platform,
+    sourceLabel: (raw as { sourceLabel?: string }).sourceLabel,
+  })
   const stableKey = raw.externalId ? `${platform}|${raw.externalId}` : `${platform}|${url}|${raw.title}`
   const time = resolveReportTime({
     platform,
@@ -131,6 +145,7 @@ export function sourceFromRawItem(
     sentiment: inferSentiment(text),
     category,
     isAiRelated: aiMeta.isAiRelated || category === 'ai',
+    aiCircleTier: aiMeta.tier,
     aiTags: aiMeta.aiTags,
     sourceRank: raw.sourceRank,
     heatRaw: raw.heatRaw,
@@ -152,6 +167,9 @@ export function parseAiTagsJson(raw: unknown): AiEntityTag[] {
 
 export function sourceFromRow(row: DbRow): SourceItem {
   const aiTags = parseAiTagsJson(row.ai_tags_json)
+  const storedTier = normalizeAiCircleTier(row.ai_circle_tier)
+  const isAiRelated = Boolean(row.is_ai_related) || row.category === 'ai'
+  const aiCircleTier = storedTier ?? (isAiRelated ? 'core' : 'none')
   const firstSeenAt = row.first_seen_at ? String(row.first_seen_at) : undefined
   const lastSeenAt = row.last_seen_at ? String(row.last_seen_at) : undefined
   const consecutiveRuns = row.consecutive_runs == null ? 1 : Number(row.consecutive_runs)
@@ -179,7 +197,8 @@ export function sourceFromRow(row: DbRow): SourceItem {
     sentiment: row.sentiment as SentimentPolarity,
     cultureTags: JSON.parse(String(row.culture_tags_json ?? '[]')),
     category: row.category ? (String(row.category) as SourceCategory) : undefined,
-    isAiRelated: Boolean(row.is_ai_related) || row.category === 'ai',
+    isAiRelated,
+    aiCircleTier,
     ...(aiTags.length > 0 ? { aiTags } : {}),
     sourceRank: row.source_rank == null ? undefined : Number(row.source_rank),
     heatRaw: row.heat_raw ? String(row.heat_raw) : undefined,

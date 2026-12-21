@@ -15,6 +15,7 @@ import { type PulseViewProps } from './pulse-types'
 
 export function usePulseNavigation({
   clusters,
+  allClusters,
   domainFilter,
   customTopic,
   customTopicMatches,
@@ -65,6 +66,7 @@ export function usePulseNavigation({
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up' | 'rumors' | 'entity-archive'>('front')
   const [archiveEntity, setArchiveEntity] = useState('')
+  const [archiveCandidates, setArchiveCandidates] = useState<string[]>([])
   useEffect(() => {
     const applyMode = (raw: unknown) => {
       if (isPulseViewModeIntent(raw)) setViewMode(raw)
@@ -181,6 +183,7 @@ export function usePulseNavigation({
 
   return {
     clusters,
+    allClusters,
     domainFilter,
     customTopic,
     customTopicMatches,
@@ -234,6 +237,8 @@ export function usePulseNavigation({
     setViewMode,
     archiveEntity,
     setArchiveEntity,
+    archiveCandidates,
+    setArchiveCandidates,
     lifecycleFilter,
     setLifecycleFilter,
     pinnedReadId,

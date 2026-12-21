@@ -142,6 +142,7 @@ function RealtimeRoute(props: ActiveViewRouterProps) {
       revision={props.clustersRevision}
       onEnsureTopic={props.ensureBackendCluster}
       clusters={props.filteredClusters}
+      allClusters={props.keywordFiltered.visible}
       domainFilter={props.domainFilter}
       customTopic={props.activeCustomTopic}
       customTopicMatches={props.customTopicMatches}

@@ -1,6 +1,6 @@
 # Stage R29 验收账本
 
-**当前状态：仅 W0（文档瘦身与立账）完成并本地提交；W1–W5 未开始，全部实施门槛记 `NOT_RUN`。** 起点为本地 `main` 的 `9aa11a8`（R28 v0.1.1 发布文档收口）；本阶段严格零发布（不 push / 不打 tag / 不建 Release / 不打包 `release/r29/`）。
+**当前状态：W0（文档瘦身与立账）与 W1（SQLite v24 与判定引擎）完成并本地提交；W2–W5 未开始，其余实施门槛记 `NOT_RUN`。** 起点为本地 `main` 的 `9aa11a8`（R28 v0.1.1 发布文档收口）；本阶段严格零发布（不 push / 不打 tag / 不建 Release / 不打包 `release/r29/`）。
 
 ## W0 文档瘦身实测（2026-12-21，基线 `9aa11a8`）
 
@@ -18,22 +18,41 @@
 | Markdown 链接 | `node scripts/check-markdown-links.mjs` | PASS（184 份 Markdown / 695 条相对链接 / 0 死链） |
 | 工作台巡检 | `pwsh.exe -NoProfile -File sweep-workbench.ps1` | PASS（0 告警） |
 
-> W0 只做文档与账本，未改业务代码；W1–W5 的 typecheck/build/test/E2E/React Doctor/移动构建/实窗等全部记 `NOT_RUN`，不在此处冒称通过。
+> W0 只做文档与账本，未改业务代码；W1 业务与测试实测见下一节，W2–W5 的 E2E/React Doctor/实窗等全部记 `NOT_RUN`，不在此处冒称通过。
+
+## W1 SQLite v24 与判定引擎实测（2026-12-21）
+
+| W1 项目 | 证据 | 实际结果 |
+| --- | --- | --- |
+| SQLite v24 迁移 | `electron/backend/migrations/r29-schema.ts`、`database.ts`、`tests/r29/sqlite-v24-and-b06.test.ts` | 新库迁移 v24；`sources`/`topics.ai_circle_tier` 落库与存量按新分类器回填；`search_index_docs.fts_rowid` + `idx_search_index_docs_fts_rowid` 部分唯一索引；`v13–v23` 幂等升级与降级再升级哈希稳定；`pre-v24` 迁移前快照触发并滚动保留 |
+| B-06 FTS 根治 | `search-documents.ts`、`search-rebuild.ts`、`storage-maintenance.ts`、`db-diagnostics.ts`、`sqlite-v24-and-b06.test.ts` | 写入/更新/saved 批量同步/增量重建/诊断重建全部同步写回 `fts_rowid`；按 `rowid` 删除；`EXPLAIN QUERY PLAN` 断言 `SEARCH ... doc_id=?`、`DELETE ... rowid` 命中 `INDEX 0:=`（对照旧 `doc_id` 删除为 `INDEX 0:` 无 `=`）、映射索引 `idx_search_index_docs_fts_rowid` |
+| MCP 与备份 | `electron/mcp/core-service.ts`、`tests/r27/mcp-db-errors.test.ts`、`tests/r24-backup-roundtrip.test.ts` | `SUPPORTED_SCHEMA_VERSION=24`；schema 25 报 `SCHEMA_NEWER_THAN_SUPPORTED`；R24 备份往返 19/19 PASS（旧备份缺 `ai_circle_tier` 由恢复默认值兜底） |
+| AI 圈三层与防误杀 | `src/lib/ai-circle.ts`、`source-utils.ts`、`topic-store.ts`、`workspace-filters.ts`、`tests/r29/ai-circle-precision.test.ts` | 标题主判/摘要辅助；移除孤立 `o1/o3/o4/yi` 与泛「算力」；体育源（懂球帝/虎扑）、转会比赛、游戏嘉年华、消费电子/迷你主机冲突域抑制；core/broad 分层；专题主标题或核心来源多数决定打破单源传染；默认只显示 core |
+| 泛 AI 开关 | `SettingsV1.reading.aiCircleIncludeBroadMentions`、`SubfilterBar.tsx`、`usePulseRail.tsx`、`PulseView.tsx`、四语 locale | 可选字段默认 `false` 与清洗保留；AI 圈筛选栏「含泛 AI 讨论（N）」显式开关，开启后纳入 broad，N 为泛 AI 讨论计数 |
+| 热度与传闻 | `category-and-heat.ts`、`rumor-pure.ts`、`LiveWireRail.tsx`、`rumor-and-entity-precision.test.ts` | 平滑饱和曲线（k=70，上限 99）拉开 1–8 源梯度且不出多条 100；辟谣线索补齐「？不实/：不实/不实/假的/并非事实」；移除「或将」并排除行业预测/分析/观点；列表层复用 `classifyRumorText`/`isUnverifiedRumorText` 同源 |
+| 实体与相对时间 | `src/core/entity-extract-pure.ts`、`usePulseRail.tsx`、`EntityArchiveWorkspace.tsx`、`relative-time-pure.ts`、四语 locale | 标题提取 ≤24 字符版本号/本体词典/专名/AI 标签实体（`GPT-6.3`/`OpenAI`/`豆包` 等），不再传整句 headline；侧栏候选实体芯片与近 7 天热词；`<60s` 输出 `刚刚 / Just now / たった今 / 방금 전` |
+| 定向测试 | `node node_modules/vitest/vitest.mjs run tests/r29 --maxWorkers=2` | 3 文件 / 20 用例全 PASS（AI 7、传闻与实体 7、SQLite/B-06 6） |
+| 全套单测 | `node node_modules/vitest/vitest.mjs run --maxWorkers=2` | 255 passed / 4 skipped（259 文件），1622 passed / 22 skipped（1644 用例），0 failed |
+| 类型检查与构建 | `tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.node.json --noEmit`；`electron-vite build` + `build-cli.mjs`；`vite build --config vite.mobile.config.ts` | 双工程类型检查 PASS；桌面构建与 CLI PASS；移动构建 PASS（`dist-mobile/assets/index-*.js` 504.60 kB，首屏预算保持）；本机 `pnpm` CLI 因 `%LOCALAPPDATA%\pnpm\config` 目录权限拒绝无法读取配置，使用等价 node 二进制执行 |
+| 静态与冻结门禁 | `check-redline-coverage.mjs`、`check-markdown-links.mjs`、`check-core-line-limits.mjs`、`check-i18n-coverage.mjs`、`check-frozen-clustering-hash.mjs`、`generate-skill-docs.mjs --check`、`sweep-workbench.ps1` | 红线 10 阶段/58 条/60 句 PASS；链接 184 份/695 条 PASS；核心行数全绿；i18n 覆盖 472 文件 0 命中；冻结聚类语料哈希全绿；技能 51/9/7 同步；工作台巡检 PASS（0 告警） |
+| 未在 W1 执行 | `pnpm exec vitest run`（以直接 vitest 等价执行）、E2E/视觉矩阵/React Doctor/实窗 | 按波次计划留 W5 串行验收，记 `NOT_RUN` |
+
+> 本机 `pnpm` 命令因配置目录权限报错（`UNKNOWN: unknown error, open 'C:\Users\admin\AppData\Local\pnpm\config\config.yaml'`），W1 以 `node node_modules/typescript/bin/tsc`、`node node_modules/vitest/vitest.mjs run --maxWorkers=2`、`node node_modules/vite/bin/vite.js build --config vite.mobile.config.ts`、`node node_modules/electron-vite/bin/electron-vite.js build` 等价执行并通过；未修改任何发布/推送/打包动作。
 
 ## 25 条痛点逐条签收表
 
-状态口径：`PASS` 仅在其目标波次提供实测证据后填写；W0 仅完成立账，全部实施项当前为 `NOT_RUN`。
+状态口径：`PASS` 仅在其目标波次提供实测证据后填写；W1 已完成的 P-01 至 P-08 标记 `PASS（W1）`，其余仍待对应波次实测。
 
-| 编号 | 痛点（当前表现） | 波次 | 验收方式 / 证据口径 | W0 状态 |
+| 编号 | 痛点（当前表现） | 波次 | 验收方式 / 证据口径 | 当前状态 |
 | --- | --- | --- | --- | --- |
-| P-01 | AI 圈分类粗放、`sources.some(isAiRelated)` 单源传染、无独立分级持久化 | W1 | `none/core/broad` 三层判定；专题主标题/核心来源多数决定；`sources`/`topics.ai_circle_tier` 落库与存量回填 | `NOT_RUN`（待 W1） |
-| P-02 | AI 圈高误杀：长摘要擦边拉入、孤立 `o1/o3/o4/yi` 与泛「算力」、体育/转会/游戏/消费电子/迷你主机误判 | W1 | 标题主判+摘要辅助；收敛孤立 token 与泛算力；强冲突域抑制并单测正反例 | `NOT_RUN`（待 W1） |
-| P-03 | 泛 AI 讨论口径不透明、不可独立开关 | W1 | `SettingsV1.reading.aiCircleIncludeBroadMentions?` 默认 `false`；AI 圈筛选栏「含泛 AI 讨论（N）」显式开关 | `NOT_RUN`（待 W1） |
-| P-04 | 热度线性 `Math.min(100, ...)` 导致头版多条 100 分饱和 | W1 | `category-and-heat.ts` 平滑饱和曲线，拉开梯度并有单测断言 | `NOT_RUN`（待 W1） |
-| P-05 | 传闻观察室口径漂移：「？不实」误归待证、宽泛「或将」误召回、列表层与核心逻辑分叉 | W1 | `DEBUNKED_CUE_PATTERN` 补齐「？不实/：不实/不实/假的/并非事实」；`RUMOR_CUE_PATTERN` 移除「或将」并排除行业预测/观点；`LiveWireRail` 复用 `rumor-pure` | `NOT_RUN`（待 W1） |
-| P-06 | 实体档案把整句 `cluster.headline` 当实体 | W1 | 新增零 Node 依赖 `src/core/entity-extract-pure.ts` 提取 ≤24 字符真实实体；侧栏候选实体芯片与近 7 天热词 | `NOT_RUN`（待 W1） |
-| P-07 | 相对时间 `<60s` 无「刚刚」 | W1 | `relative-time-pure.ts` 与四语 `time.justNow` 等价测试 | `NOT_RUN`（待 W1） |
-| P-08 | SQLite v23 无 AI 分级列；R27 B-06 FTS 按 `doc_id` 删除仍全表扫描 | W1 | v24 幂等迁移与迁移前快照；`fts_rowid` 映射 + 部分唯一索引；O(log N) 主键删除与 `EXPLAIN QUERY PLAN` 断言；`SUPPORTED_SCHEMA_VERSION=24`、R24 备份往返全绿 | `NOT_RUN`（待 W1） |
+| P-01 | AI 圈分类粗放、`sources.some(isAiRelated)` 单源传染、无独立分级持久化 | W1 | `none/core/broad` 三层判定；专题主标题/核心来源多数决定；`sources`/`topics.ai_circle_tier` 落库与存量回填 | `PASS（W1）` |
+| P-02 | AI 圈高误杀：长摘要擦边拉入、孤立 `o1/o3/o4/yi` 与泛「算力」、体育/转会/游戏/消费电子/迷你主机误判 | W1 | 标题主判+摘要辅助；收敛孤立 token 与泛算力；强冲突域抑制并单测正反例 | `PASS（W1）` |
+| P-03 | 泛 AI 讨论口径不透明、不可独立开关 | W1 | `SettingsV1.reading.aiCircleIncludeBroadMentions?` 默认 `false`；AI 圈筛选栏「含泛 AI 讨论（N）」显式开关 | `PASS（W1）` |
+| P-04 | 热度线性 `Math.min(100, ...)` 导致头版多条 100 分饱和 | W1 | `category-and-heat.ts` 平滑饱和曲线，拉开梯度并有单测断言 | `PASS（W1）` |
+| P-05 | 传闻观察室口径漂移：「？不实」误归待证、宽泛「或将」误召回、列表层与核心逻辑分叉 | W1 | `DEBUNKED_CUE_PATTERN` 补齐「？不实/：不实/不实/假的/并非事实」；`RUMOR_CUE_PATTERN` 移除「或将」并排除行业预测/观点；`LiveWireRail` 复用 `rumor-pure` | `PASS（W1）` |
+| P-06 | 实体档案把整句 `cluster.headline` 当实体 | W1 | 新增零 Node 依赖 `src/core/entity-extract-pure.ts` 提取 ≤24 字符真实实体；侧栏候选实体芯片与近 7 天热词 | `PASS（W1）` |
+| P-07 | 相对时间 `<60s` 无「刚刚」 | W1 | `relative-time-pure.ts` 与四语 `time.justNow` 等价测试 | `PASS（W1）` |
+| P-08 | SQLite v23 无 AI 分级列；R27 B-06 FTS 按 `doc_id` 删除仍全表扫描 | W1 | v24 幂等迁移与迁移前快照；`fts_rowid` 映射 + 部分唯一索引；O(log N) 主键删除与 `EXPLAIN QUERY PLAN` 断言；`SUPPORTED_SCHEMA_VERSION=24`、R24 备份往返全绿 | `PASS（W1）` |
 | P-09 | 「飙升」与「跨平台」混同（`recentPlatformCount>=2`），无真实跃升仍亮 | W2 | `isSurging` 只认真实排名跃升（`rankDelta>=5`）或多轮确认新增平台跃变；无数据置灰并提示解锁条件 | `NOT_RUN`（待 W2） |
 | P-10 | 无双语同题数据仍展示 `温差 0/100` 且「按温差」可点 | W2 | 无数据置灰「按温差」并隐藏温差卡片与 `0/100` | `NOT_RUN`（待 W2） |
 | P-11 | 「今天要闻」不跟随 lifecycle/region/unread/subfilter/泛 AI/已读筛选重算 | W2 | `FrontPageQuery` 可选筛选字段、头版实时重算、生效筛选胶囊与「清除筛选」、空态透传底层失败原因 | `NOT_RUN`（待 W2） |
@@ -56,4 +75,4 @@
 
 `sweep-workbench.ps1`、`check-redline-coverage.mjs`、`check-markdown-links.mjs`、`check-core-line-limits.mjs`、`pnpm typecheck`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm exec vitest run --maxWorkers=2`、`pnpm build`、`pnpm build:mobile`、React Doctor（`--no-telemetry --no-supply-chain --no-score --no-cache`）、串行实窗 `pnpm test:e2e` / `verify-r21-visual-matrix.mjs` / `verify:r7` / `verify:r9` / `verify:r10`，以及新增 `e2e/r29-ux-honesty-and-ja-layout.spec.ts`。
 
-**W0 结论**：文档瘦身与立账完成，三项目录/红线/链接/工作台巡检全绿；W1–W5 未开始，25 条痛点全部待相应波次实测签收，本账本不预填 PASS。
+**W0/W1 结论**：文档瘦身、立账与 SQLite v24/判定引擎完成，P-01–P-08 有单测证据签收；W2–W5 未开始，P-09–P-25 与 W5 全套实窗/React Doctor/视觉矩阵仍记 `NOT_RUN`，不预填 PASS。

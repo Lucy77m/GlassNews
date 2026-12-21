@@ -133,7 +133,10 @@ export function computeClusterHeat(sources: SourceItem[], now = Date.now()): num
   const multiPlatformBonus = Math.max(0, distinctPlatforms - 1) * 14
   const countBonus = Math.min(18, sources.length * 4)
 
-  return Math.max(10, Math.min(100, 12 + rankBonus + multiPlatformBonus + countBonus + engagementBonus))
+  // R29：用平滑饱和曲线替代线性 Math.min(100, ...) 硬截断，拉开头版梯度并避免多条同分 100。
+  const rawScore = 12 + rankBonus + multiPlatformBonus + countBonus + engagementBonus
+  const saturated = 10 + 90 * (1 - Math.exp(-Math.max(0, rawScore - 10) / 70))
+  return Math.max(10, Math.min(99, Math.round(saturated)))
 }
 
 export function computeSparkline(sources: SourceItem[], previousSparkline?: number[]): number[] {

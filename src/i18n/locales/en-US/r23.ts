@@ -312,6 +312,8 @@ export const r23 = {
   'r23.entity.addMainlineToast': 'Added {entity} to personal mainline (spotlight)',
   'r23.entity.prompt': 'Enter and pick an entity on the right to view its 30-day archive',
   'r23.entity.generatedAt': 'Generated {time}',
+  'r23.entity.candidates': 'Candidate entities',
+  'r23.entity.hotEntities': 'Top entities · last 7 days',
 
   'r23.palette.action.entityArchive': 'Open entity 30-day archive',
   'r23.palette.action.entityArchiveSub': 'Related topics, rumors, differences and cross-lingual gap',

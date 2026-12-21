@@ -20,6 +20,7 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.aiAndPaperFrontiers': 'AI and paper frontiers',
   'common.aiCircleCompaniesAndTopic': 'AI circle companies and topic screening',
   'common.aiCircleTopicsWillBe': 'AI circle topics will be pinned to the top and reminded when they appear on multiple platforms at the same time.',
+  'common.includeBroadAiMentions': 'Include broad AI mentions ({count})',
   'common.aiCrossPlatformEvents': 'AI cross-platform events',
   'common.aiInDepthResearchAnd': 'AI in-depth research and judgment',
   'common.aiModel': 'AI model',

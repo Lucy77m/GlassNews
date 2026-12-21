@@ -20,6 +20,7 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.aiAndPaperFrontiers': 'AIと紙のフロンティア',
   'common.aiCircleCompaniesAndTopic': 'AIサークル企業とテーマ審査',
   'common.aiCircleTopicsWillBe': 'AI サークルのトピックは上部に固定され、複数のプラットフォームに同時に表示されると通知されます。',
+  'common.includeBroadAiMentions': '広義のAI言及を含む（{count}）',
   'common.aiCrossPlatformEvents': 'AI クロスプラットフォーム イベント',
   'common.aiInDepthResearchAnd': 'AIによる徹底した調査と判断',
   'common.aiModel': 'AIモデル',

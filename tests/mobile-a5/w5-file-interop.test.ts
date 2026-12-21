@@ -34,7 +34,7 @@ function newDesktopProfile() {
   sandbox.profile = mkdtempSync(join(tmpdir(), 'glassnews-w5-desk-'))
   sandbox.selected = join(sandbox.profile, 'fixture-v4.json')
   const db = getDatabase()
-  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
   return db
 }
 

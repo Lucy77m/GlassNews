@@ -113,7 +113,7 @@ export function insertEvidence(db:DatabaseSync,e:Evidence) {
         const duplicate=db.prepare('SELECT id FROM sources WHERE content_hash=?').get(row.content_hash)
         if (duplicate && duplicate.id!==row.id) row.content_hash=hash(String(row.id)+String(row.content_hash))
       }
-      stmt.run(...columns.map(c=>row[c]??null))
+      stmt.run(...columns.map(c => row[c] === undefined ? (c === 'ai_circle_tier' ? 'none' : null) : row[c] ?? null))
     }
   }
 }

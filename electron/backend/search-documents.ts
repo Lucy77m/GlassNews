@@ -36,6 +36,12 @@ export function upsertSearchDoc(
 
   db.exec('SAVEPOINT gn_search_doc_upsert')
   try {
+    const previous = db
+      .prepare('SELECT fts_rowid FROM search_index_docs WHERE doc_id = ?')
+      .get(doc.docId) as DbRow | undefined
+    if (previous?.fts_rowid != null) {
+      db.prepare('DELETE FROM search_index_fts WHERE rowid = ?').run(Number(previous.fts_rowid))
+    }
     db.prepare(
       `INSERT OR REPLACE INTO search_index_docs
        (doc_id, kind, entity_id, title, body, tags, translation_text, platform, source_label, url, published_at, updated_at)
@@ -55,10 +61,13 @@ export function upsertSearchDoc(
       updatedAt,
     )
 
-    db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?').run(doc.docId)
-    db.prepare(
-      'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
-    ).run(doc.docId, title, ftsBody, tags)
+    const inserted = db
+      .prepare('INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)')
+      .run(doc.docId, title, ftsBody, tags)
+    db.prepare('UPDATE search_index_docs SET fts_rowid = ? WHERE doc_id = ?').run(
+      Number(inserted.lastInsertRowid),
+      doc.docId,
+    )
     db.exec('RELEASE SAVEPOINT gn_search_doc_upsert')
   } catch (error) {
     db.exec('ROLLBACK TO SAVEPOINT gn_search_doc_upsert; RELEASE SAVEPOINT gn_search_doc_upsert;')
@@ -69,8 +78,13 @@ export function upsertSearchDoc(
 export function deleteSearchDoc(docId: string, db: DatabaseSync = getDatabase()): void {
   db.exec('SAVEPOINT gn_search_doc_delete')
   try {
+    const row = db
+      .prepare('SELECT fts_rowid FROM search_index_docs WHERE doc_id = ?')
+      .get(docId) as DbRow | undefined
+    if (row?.fts_rowid != null) {
+      db.prepare('DELETE FROM search_index_fts WHERE rowid = ?').run(Number(row.fts_rowid))
+    }
     db.prepare('DELETE FROM search_index_docs WHERE doc_id = ?').run(docId)
-    db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?').run(docId)
     db.exec('RELEASE SAVEPOINT gn_search_doc_delete')
   } catch (error) {
     db.exec('ROLLBACK TO SAVEPOINT gn_search_doc_delete; RELEASE SAVEPOINT gn_search_doc_delete;')
@@ -87,12 +101,12 @@ export function syncSavedArticlesInSearchIndex(
   db.exec('BEGIN')
   try {
     const existingRows = db
-      .prepare("SELECT doc_id FROM search_index_docs WHERE kind = 'saved'")
+      .prepare("SELECT doc_id, fts_rowid FROM search_index_docs WHERE kind = 'saved'")
       .all() as DbRow[]
-    const delFts = db.prepare('DELETE FROM search_index_fts WHERE doc_id = ?')
+    const delFts = db.prepare('DELETE FROM search_index_fts WHERE rowid = ?')
     for (const row of existingRows) {
-      if (typeof row.doc_id === 'string' && row.doc_id) {
-        delFts.run(row.doc_id)
+      if (row.fts_rowid != null) {
+        delFts.run(Number(row.fts_rowid))
       }
     }
     db.prepare("DELETE FROM search_index_docs WHERE kind = 'saved'").run()
@@ -104,6 +118,9 @@ export function syncSavedArticlesInSearchIndex(
     )
     const insertFts = db.prepare(
       'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
+    )
+    const updateFtsRowid = db.prepare(
+      'UPDATE search_index_docs SET fts_rowid = ? WHERE doc_id = ?',
     )
     for (const raw of savedArticles) {
       if (!raw || typeof raw !== 'object') continue
@@ -135,7 +152,8 @@ export function syncSavedArticlesInSearchIndex(
         publishedAt,
         nowIso,
       )
-      insertFts.run(docId, title, body, tags)
+      const inserted = insertFts.run(docId, title, body, tags)
+      updateFtsRowid.run(Number(inserted.lastInsertRowid), docId)
     }
     db.exec('COMMIT')
   } catch (error) {

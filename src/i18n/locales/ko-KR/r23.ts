@@ -312,6 +312,8 @@ export const r23 = {
   'r23.entity.addMainlineToast': '{entity}을(를) 개인 메인라인에 추가했습니다',
   'r23.entity.prompt': '오른쪽에서 엔터티를 입력·선택해 30일 아카이브를 확인하세요',
   'r23.entity.generatedAt': '{time} 생성',
+  'r23.entity.candidates': '후보 엔티티',
+  'r23.entity.hotEntities': '최근 7일 인기 키워드',
 
   'r23.palette.action.entityArchive': '엔터티 30일 아카이브 열기',
   'r23.palette.action.entityArchiveSub': '관련 토픽·소문·차이·온도차 집계',

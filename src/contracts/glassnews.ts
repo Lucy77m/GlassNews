@@ -5,6 +5,7 @@ export type SentimentPolarity = 'positive' | 'neutral' | 'mixed' | 'negative'
 export type NetworkMode = 'cn-direct' | 'global'
 export type TopicCategory = 'all' | 'ai' | 'hot' | 'tech' | 'finance' | 'society' | 'culture' | 'sports'
 export type CultureSubTag = 'music-rap' | 'film-ent' | 'gaming-acg' | 'pop-community'
+export type AiCircleTier = 'none' | 'core' | 'broad'
 export type AiEntityTag =
   | 'openai'
   | 'anthropic'
@@ -84,6 +85,8 @@ export interface SourceItem {
   sentiment: SentimentPolarity
   category?: Exclude<TopicCategory, 'all'>
   isAiRelated?: boolean
+  /** R29：AI 圈三层分级（无关噪声 none / 硬核核心 core / 泛 AI 讨论 broad）。 */
+  aiCircleTier?: AiCircleTier
   aiTags?: AiEntityTag[]
   sourceRank?: number
   heatRaw?: string
@@ -126,6 +129,7 @@ export interface TopicCluster {
   domainTheme?: TopicDomainTheme
   category?: Exclude<TopicCategory, 'all'>
   isAiRelated?: boolean
+  aiCircleTier?: AiCircleTier
   aiTags?: AiEntityTag[]
   tags: string[]
   heatIndex: number

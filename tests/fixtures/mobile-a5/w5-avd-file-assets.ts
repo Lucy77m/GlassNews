@@ -42,7 +42,7 @@ function desktopProfile(ids:Array<keyof typeof titles>) {
   closeDatabase()
   fixture.profile=mkdtempSync(join(tmpdir(),'glassnews-w5-avd-file-desk-'))
   const db=getDatabase()
-  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
   db.prepare('INSERT INTO workspace_state(id,payload,updated_at) VALUES(1,?,?)').run(JSON.stringify({
     version:1, updatedAt:at, savedArticles:ids.map(makeRow), trackings:{}, snapshots:[], changes:[],
     capsules:[], customClusters:[], appendedSourcesByCluster:{}, clusterOverrides:{}, demoRefreshStepByCluster:{},
@@ -73,7 +73,7 @@ if(process.env.GLASSNEWS_W5_AVD_FILES_MODE==='prepare'){
       const digest=(path:string)=>createHash('sha256').update(readFileSync(path)).digest('hex')
       expect(lstatSync(v4).size).toBeLessThanOrEqual(1024*1024)
       expect(lstatSync(gn).size).toBeLessThanOrEqual(1024*1024)
-      writeFileSync(join(dir,'desktop-fixtures.json'),JSON.stringify({schema:1,desktopSchemaVersion:23,
+      writeFileSync(join(dir,'desktop-fixtures.json'),JSON.stringify({schema:1,desktopSchemaVersion:24,
         desktopBackupSha256:digest(v4),desktopGnxferSha256:digest(gn),
         credentialsIncluded:packageFile.includeCredentials}),{encoding:'utf8',flag:'wx'})
     }catch(e){
@@ -111,7 +111,7 @@ if(process.env.GLASSNEWS_W5_AVD_FILES_MODE==='prepare'){
       expect(read()).toEqual({bookmarks:[...expected,makeRow('receiver').url].sort(),reminder:'2026-12-19',desktopOnly:'w5-only-v23'})
       expect(db.prepare('PRAGMA integrity_check').get()?.integrity_check).toBe('ok')
       writeFileSync(join(dir,'desktop-receipt.json'),JSON.stringify({mobileRows:3,replayedNewRows:0,preservedSyntheticReceiver:true,
-        cancelledDidNotWrite:true,verifiedDatabaseVersion:23,databaseIntegrity:'ok'}),{encoding:'utf8',flag:'wx'})
+        cancelledDidNotWrite:true,verifiedDatabaseVersion:24,databaseIntegrity:'ok'}),{encoding:'utf8',flag:'wx'})
     }finally{closeDatabase()}
   })
 }else{throw Error('Use prepare or verify-return through the isolated fixture runner.')}

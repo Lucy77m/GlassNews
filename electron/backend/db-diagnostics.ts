@@ -135,14 +135,18 @@ export function vacuumDatabase(db: DatabaseSync, options: { dbPath?: string } = 
 export function rebuildFtsIndex(db: DatabaseSync): { ok: boolean; rebuilt: number } {
   try {
     db.exec('DELETE FROM search_index_fts;')
+    db.exec('UPDATE search_index_docs SET fts_rowid = NULL;')
     const docs = safeAll<{ doc_id: string; title: string; body: string; tags: string }>(
       db,
       'SELECT doc_id, title, body, tags FROM search_index_docs',
     )
     const insert = db.prepare('INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)')
+    const updateRowid = db.prepare('UPDATE search_index_docs SET fts_rowid = ? WHERE doc_id = ?')
     let rebuilt = 0
     for (const doc of docs) {
-      insert.run(String(doc.doc_id ?? ''), String(doc.title ?? ''), String(doc.body ?? ''), String(doc.tags ?? ''))
+      const docId = String(doc.doc_id ?? '')
+      const inserted = insert.run(docId, String(doc.title ?? ''), String(doc.body ?? ''), String(doc.tags ?? ''))
+      updateRowid.run(Number(inserted.lastInsertRowid), docId)
       rebuilt += 1
     }
     return { ok: true, rebuilt }

@@ -32,8 +32,20 @@ function writeIndex(
   try {
     const filter = (kind:string, key='id', prefix=' WHERE ') => pending
       ? prefix + key + " IN (SELECT entity_id FROM index_pending WHERE kind='"+kind+"')" : ''
-    if (pending) db.exec('DELETE FROM search_index_fts WHERE doc_id IN (SELECT doc_id FROM index_pending); DELETE FROM search_index_docs WHERE doc_id IN (SELECT doc_id FROM index_pending)')
-    else db.exec('DELETE FROM search_index_docs; DELETE FROM search_index_fts;')
+    if (pending) {
+      const staleDocs = db
+        .prepare(
+          'SELECT doc_id, fts_rowid FROM search_index_docs WHERE doc_id IN (SELECT doc_id FROM index_pending)',
+        )
+        .all() as DbRow[]
+      const delFtsByRowid = db.prepare('DELETE FROM search_index_fts WHERE rowid = ?')
+      for (const row of staleDocs) {
+        if (row.fts_rowid != null) delFtsByRowid.run(Number(row.fts_rowid))
+      }
+      db.exec('DELETE FROM search_index_docs WHERE doc_id IN (SELECT doc_id FROM index_pending)')
+    } else {
+      db.exec('DELETE FROM search_index_docs; DELETE FROM search_index_fts;')
+    }
 
     const insertDoc = db.prepare(
       `INSERT OR REPLACE INTO search_index_docs
@@ -42,6 +54,9 @@ function writeIndex(
     )
     const insertFts = db.prepare(
       'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
+    )
+    const updateFtsRowid = db.prepare(
+      'UPDATE search_index_docs SET fts_rowid = ? WHERE doc_id = ?',
     )
 
     const push = (doc: SearchIndexDocInput) => {
@@ -64,7 +79,8 @@ function writeIndex(
         doc.publishedAt ?? null,
         doc.updatedAt || nowIso,
       )
-      insertFts.run(doc.docId, title, ftsBody, tags)
+      const inserted = insertFts.run(doc.docId, title, ftsBody, tags)
+      updateFtsRowid.run(Number(inserted.lastInsertRowid), doc.docId)
     }
 
     // 1. topics

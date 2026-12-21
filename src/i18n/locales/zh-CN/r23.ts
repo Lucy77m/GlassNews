@@ -312,6 +312,8 @@ export const r23 = {
   'r23.entity.addMainlineToast': '已将 {entity} 加入个人主线（关心词）',
   'r23.entity.prompt': '在右侧输入并选择一个实体，查看 30 天全景档案',
   'r23.entity.generatedAt': '生成于 {time}',
+  'r23.entity.candidates': '候选实体',
+  'r23.entity.hotEntities': '近 7 天热词',
 
   'r23.palette.action.entityArchive': '打开实体 30 天档案',
   'r23.palette.action.entityArchiveSub': '聚合关联议题、传闻、差异与中外温差',

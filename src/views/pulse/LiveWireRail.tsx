@@ -15,12 +15,10 @@ import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
 import { BatchReadButtons } from '@/components/common/BatchTriageBar'
+import { isUnverifiedRumorText } from '@/core/rumor-pure'
 
-const WIRE_RUMOR_CUE = /网传|据传|传闻|爆料|疑似|小道消息|知情人士透露|消息人士称|rumou?r|leak(?:ed|s)?|allegedly|unconfirmed/i
-const WIRE_RESOLVED_CUE = /官宣|官方确认|正式宣布|辟谣|官方否认|不实消息|debunked|officially\s+confirmed/i
 function isWireUnverifiedRumor(cluster: TopicCluster): boolean {
-  const text = `${cluster.headline} ${cluster.neutralSummary ?? ''}`
-  return WIRE_RUMOR_CUE.test(text) && !WIRE_RESOLVED_CUE.test(text)
+  return isUnverifiedRumorText(cluster.headline, cluster.neutralSummary ?? '')
 }
 
 export type PulseSortMode = 'heat' | 'latest' | 'gap'

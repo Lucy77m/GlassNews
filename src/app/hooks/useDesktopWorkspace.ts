@@ -140,10 +140,11 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     ]
   })), [customTopics, customTopicIndex, keywordFiltered.visible, settings.automation?.rules])
 
+  const includeBroadAi = settings.reading.aiCircleIncludeBroadMentions === true
   const filteredClusters = useMemo(() => isCustomCategoryKey(domainFilter)
     ? customTopicMatches.get(domainFilter) ?? []
-    : filterClustersByCategory(keywordFiltered.visible, domainFilter),
-  [customTopicMatches, domainFilter, keywordFiltered.visible])
+    : filterClustersByCategory(keywordFiltered.visible, domainFilter, { includeBroad: includeBroadAi }),
+  [customTopicMatches, domainFilter, keywordFiltered.visible, includeBroadAi])
 
   const activeCluster = useMemo<TopicCluster | null>(
     () =>
@@ -257,8 +258,8 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   )
 
   const filteredCapsules = useMemo(
-    () => filterCapsulesByCategory(workspace.capsules, keywordFiltered.visible, activeCustomTopic?.scope ?? (isCustomCategoryKey(domainFilter) ? 'all' : domainFilter)),
-    [workspace.capsules, keywordFiltered.visible, domainFilter, activeCustomTopic?.scope],
+    () => filterCapsulesByCategory(workspace.capsules, keywordFiltered.visible, activeCustomTopic?.scope ?? (isCustomCategoryKey(domainFilter) ? 'all' : domainFilter), { includeBroad: includeBroadAi }),
+    [workspace.capsules, keywordFiltered.visible, domainFilter, activeCustomTopic?.scope, includeBroadAi],
   )
 
   const effectiveTrackings = useMemo(() => {
@@ -308,7 +309,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   const categoryCounts = useMemo<Record<ActiveCategoryKey, number>>(() => {
     const counts: Record<ActiveCategoryKey, number> = {
       all: keywordFiltered.visible.length,
-      ai: filterClustersByCategory(keywordFiltered.visible, 'ai').length,
+      ai: filterClustersByCategory(keywordFiltered.visible, 'ai', { includeBroad: includeBroadAi }).length,
       hot: 0,
       tech: 0,
       finance: 0,
@@ -326,7 +327,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     }
     for (const [id, matches] of customTopicMatches) counts[id] = matches.length
     return counts
-  }, [customTopicMatches, keywordFiltered.visible])
+  }, [customTopicMatches, keywordFiltered.visible, includeBroadAi])
 
   const hasConfiguredAiProvider = useMemo(
     () =>
@@ -403,7 +404,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     setSettingsOpen(false)
     if (category !== 'all') {
       const subset = isCustomCategoryKey(category) ? customTopicMatches.get(category) ?? []
-        : filterClustersByCategory(keywordFiltered.visible, category)
+        : filterClustersByCategory(keywordFiltered.visible, category, { includeBroad: includeBroadAi })
       if (subset.length > 0) {
         setSelectedClusterId((current) => subset.some((c) => c.id === current) ? current : subset[0]!.id)
       }
@@ -411,7 +412,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     updateSessionMemory(isCustomCategoryKey(category)
       ? { lastCustomTopicId: category.slice('custom:'.length), lastDomain: 'all' }
       : { lastCustomTopicId: undefined, lastDomain: category })
-  }, [customTopicMatches, keywordFiltered.visible, setDomainFilter, setSelectedClusterId, setSettingsOpen, userInteractedRef])
+  }, [customTopicMatches, keywordFiltered.visible, setDomainFilter, setSelectedClusterId, setSettingsOpen, userInteractedRef, includeBroadAi])
 
   const openTopicEditor = useCallback((scope: CustomTopicRule['scope'], rule?: CustomTopicRule) => {
     setTopicEditor({ scope, rule })

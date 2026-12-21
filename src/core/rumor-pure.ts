@@ -8,9 +8,42 @@ import type { ProvenanceSourceInput } from './provenance-pure'
 
 export { RUMOR_NEUTRAL_DISCLAIMER } from './provenance-pure'
 
-const RUMOR_CUE_PATTERN = /网传|据传|传闻|爆料|疑似|小道消息|知情人士透露|消息人士称|传言|瓜田|被曝|或将|rumou?r|leak(?:ed|s)?|allegedly|reportedly|unconfirmed|insider\s+(?:says|claims|reports)|speculation/i
+const RUMOR_CUE_PATTERN = /网传|据传|传闻|爆料|疑似|小道消息|知情人士透露|消息人士称|传言|瓜田|被曝|rumou?r|leak(?:ed|s)?|allegedly|reportedly|unconfirmed|insider\s+(?:says|claims|reports)|speculation/i
+const STRONG_RUMOR_CUE_PATTERN = /网传|据传|传闻|爆料|小道消息|知情人士透露|消息人士称|传言|瓜田|被曝|rumou?r|leak(?:ed|s)?|allegedly|reportedly|unconfirmed|insider\s+(?:says|claims|reports)|speculation/i
+const FORECAST_OR_OPINION_PATTERN = /预测|预计|展望|前瞻|研报|分析|解读|评论|观点|认为|有望|或将|可能将|会否|是否|或成|或迎|趋势|forecast|outlook|analysis|predict(?:s|ed|ion)?|expect(?:s|ed)?|\bcould\b|\bmay\b|\bmight\b/i
 const CONFIRMED_CUE_PATTERN = /官宣|官方确认|官方证实|正式宣布|已证实|实锤|确认属实|officially\s+announced|officially\s+confirmed|confirmed\s+by|is\s+official/i
-const DEBUNKED_CUE_PATTERN = /辟谣|官方否认|否认称|不实消息|系谣言|假消息|回应称不属实|澄清无此事|纯属谣言|已辟谣|debunked|false\s+claim|denied\s+rumou?r|refutes?\s+claim|hoax|fake\s+news|not\s+true/i
+const DEBUNKED_CUE_PATTERN = /辟谣|官方否认|否认称|不实消息|系谣言|假消息|回应称不属实|澄清无此事|纯属谣言|已辟谣|不实|假的|并非事实|纯属虚构|系虚构|还原真相|debunked|false\s+claim|denied\s+rumou?r|refutes?\s+claim|hoax|fake\s+news|not\s+true|fabricated|untrue/i
+
+function matchRumorCues(title: string, excerpt: string): {
+  hasDebunk: boolean
+  hasConfirm: boolean
+  hasRumor: boolean
+} {
+  const text = `${title} ${excerpt}`
+  const hasDebunk = DEBUNKED_CUE_PATTERN.test(text)
+  const hasConfirm = CONFIRMED_CUE_PATTERN.test(text)
+  const rumorMatched = RUMOR_CUE_PATTERN.test(text)
+  // 排除单纯行业预测/分析/人物观点文；仍保留明确强传闻线索（网传/据传/爆料/知情人士等）。
+  const hasRumor =
+    rumorMatched &&
+    !(FORECAST_OR_OPINION_PATTERN.test(text) && !STRONG_RUMOR_CUE_PATTERN.test(text))
+  return { hasDebunk, hasConfirm, hasRumor }
+}
+
+/** 纯文本传闻信号（列表层与后端共用，避免口径漂移）。 */
+export function classifyRumorText(title: string, excerpt = ''): RumorSignal {
+  const { hasDebunk, hasConfirm, hasRumor } = matchRumorCues(title, excerpt)
+  if (hasDebunk && hasConfirm) return 'disputed'
+  if (hasDebunk) return 'debunked'
+  if (hasConfirm) return 'confirmed'
+  if (hasRumor) return 'rumor'
+  return 'none'
+}
+
+/** 列表层未证实传闻判定：与核心传闻引擎同源。 */
+export function isUnverifiedRumorText(title: string, excerpt = ''): boolean {
+  return classifyRumorText(title, excerpt) === 'rumor'
+}
 
 function extractMatchingSnippet(title: string, excerpt: string, pattern: RegExp): string {
   const parts = `${title}。${excerpt}`.split(/[。！？!?；;\n]+/).map((s) => s.trim()).filter(Boolean)
@@ -28,10 +61,7 @@ export function classifySourceRumorSignal(source: ProvenanceSourceInput): {
   if (source.platform === 'polymarket') {
     return { signal: 'market_signal', snippet: (source.excerpt || source.title).slice(0, 180) }
   }
-  const text = `${source.title} ${source.excerpt}`
-  const hasDebunk = DEBUNKED_CUE_PATTERN.test(text)
-  const hasConfirm = CONFIRMED_CUE_PATTERN.test(text)
-  const hasRumor = RUMOR_CUE_PATTERN.test(text)
+  const { hasDebunk, hasConfirm, hasRumor } = matchRumorCues(source.title, source.excerpt)
 
   if (hasDebunk && hasConfirm) {
     return { signal: 'disputed', snippet: extractMatchingSnippet(source.title, source.excerpt, DEBUNKED_CUE_PATTERN) }

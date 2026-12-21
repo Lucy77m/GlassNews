@@ -1,4 +1,5 @@
 import type {
+  AiCircleTier,
   AiEntityTag,
   CapsuleStatus,
   PredictionCapsule,
@@ -6,7 +7,7 @@ import type {
   TopicCluster,
   TopicDomainTheme,
 } from '@/contracts/glassnews'
-import { detectAiCircleMetadata } from './ai-circle'
+import { classifyAiCircle, normalizeAiCircleTier, resolveTopicAiCircle } from './ai-circle'
 import { getDomainTheme } from './cluster-metrics'
 import { tr } from '@/i18n/runtime'
 
@@ -112,8 +113,8 @@ export function resolveClusterAiTags(cluster: TopicCluster): AiEntityTag[] {
     }
   }
   if (tags.size === 0) {
-    const text = `${cluster.headline} ${cluster.neutralSummary} ${cluster.sources.map((s) => `${s.title} ${s.excerpt}`).join(' ')}`
-    const detected = detectAiCircleMetadata(text, cluster.category)
+    const text = `${cluster.headline} ${cluster.neutralSummary} ${cluster.sources.map((s) => s.title).join(' ')}`
+    const detected = classifyAiCircle({ title: text, category: cluster.category })
     for (const tag of detected.aiTags) {
       tags.add(tag)
     }
@@ -121,22 +122,46 @@ export function resolveClusterAiTags(cluster: TopicCluster): AiEntityTag[] {
   return Array.from(tags)
 }
 
-export function isClusterAiCircle(cluster: TopicCluster): boolean {
-  if (cluster.category === 'ai' || cluster.isAiRelated) return true
-  if (cluster.sources.some((s) => s.category === 'ai' || s.isAiRelated)) return true
-  const text = `${cluster.headline} ${cluster.neutralSummary} ${cluster.sources.map((s) => s.title).join(' ')}`
-  return detectAiCircleMetadata(text, cluster.category).isAiRelated
+/** R29：专题 AI 圈三层分级（优先使用落库分级，旧对象按同一分类器回退）。 */
+export function resolveClusterAiCircleTier(cluster: TopicCluster): AiCircleTier {
+  const stored = normalizeAiCircleTier(cluster.aiCircleTier)
+  if (stored) return stored === 'none' && cluster.category === 'ai' ? 'core' : stored
+  if (cluster.category === 'ai') return 'core'
+  const resolved = resolveTopicAiCircle({
+    headline: cluster.headline,
+    summary: cluster.neutralSummary,
+    category: cluster.category,
+    sources: cluster.sources,
+  })
+  if (resolved.tier !== 'none') return resolved.tier
+  return cluster.isAiRelated ? 'core' : 'none'
+}
+
+export function isClusterAiCircle(
+  cluster: TopicCluster,
+  options: { includeBroad?: boolean } = {},
+): boolean {
+  const tier = resolveClusterAiCircleTier(cluster)
+  return tier === 'core' || (tier === 'broad' && options.includeBroad === true)
 }
 
 export function filterClustersByCategory(
   clusters: TopicCluster[],
   categoryFilter: CategoryFilter,
+  options: { includeBroad?: boolean } = {},
 ): TopicCluster[] {
   if (categoryFilter === 'all') return clusters
   if (categoryFilter === 'ai') {
-    return clusters.filter(isClusterAiCircle)
+    return clusters.filter((cluster) => isClusterAiCircle(cluster, options))
   }
   return clusters.filter((c) => resolveClusterCategory(c) === categoryFilter)
+}
+
+export function countBroadAiClusters(clusters: TopicCluster[]): number {
+  return clusters.reduce(
+    (count, cluster) => count + (resolveClusterAiCircleTier(cluster) === 'broad' ? 1 : 0),
+    0,
+  )
 }
 
 export function filterAiClustersBySubtag(
@@ -151,10 +176,11 @@ export function filterCapsulesByCategory(
   capsules: PredictionCapsule[],
   clusters: TopicCluster[],
   categoryFilter: CategoryFilter,
+  options: { includeBroad?: boolean } = {},
 ): PredictionCapsule[] {
   if (categoryFilter === 'all') return capsules
   const matchingClusterIds = new Set(
-    filterClustersByCategory(clusters, categoryFilter).map((c) => c.id),
+    filterClustersByCategory(clusters, categoryFilter, options).map((c) => c.id),
   )
   return capsules.filter((cap) => matchingClusterIds.has(cap.clusterId))
 }

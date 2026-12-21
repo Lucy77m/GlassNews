@@ -11,6 +11,8 @@ import { type LensMode } from './OpticalPerspectiveLens'
 export type PulseViewProps = {
   revision?: number
   clusters: TopicCluster[]
+  /** R29：当前关键字过滤后的全部分类簇（用于泛 AI 讨论计数与实体热词建议）。 */
+  allClusters?: TopicCluster[]
   domainFilter: ActiveCategoryKey
   customTopic?: CustomTopicRule
   customTopicMatches: Map<CustomCategoryKey, TopicCluster[]>

@@ -164,7 +164,7 @@ async function loopbackDav() {
 async function clients(fetchImpl:WebdavFetchImpl) {
   electronFixture.profile=mkdtempSync(join(tmpdir(),'glassnews-w5-dav-profile-'))
   const db=getDatabase()
-  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
   const desktopBookmark:SavedArticleItem={id:'w5-desk',url:deskUrl,title:'Fixture desk subscription',excerpt:'',platform:'rss',
     publishedAt:begin.toISOString(),savedAt:begin.toISOString()}
   db.prepare('INSERT INTO workspace_state(id,payload,updated_at) VALUES(1,?,?)').run(JSON.stringify({

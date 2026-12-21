@@ -237,7 +237,7 @@ it('R24 W2 runs a due Backup v4 from the production scheduler on SQLite v23', as
   vi.stubEnv('VITEST', '')
   vi.stubEnv('NODE_ENV', 'development')
   const db = getDatabase()
-  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
   db.prepare("INSERT INTO feeds(id,url,title,enabled) VALUES('auto-feed','https://example.org/auto.xml','Auto backup',1)").run()
   await writeStoredSettings({
     sources: { refreshIntervalMin: 0 },

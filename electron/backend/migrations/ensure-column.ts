@@ -35,8 +35,12 @@ const migrations: Record<string, Record<string, string>> = {
     audio_duration_sec: 'INTEGER',
     external_item_id: 'TEXT',
     comment_rss_url: 'TEXT',
+    ai_circle_tier: "TEXT NOT NULL DEFAULT 'none'",
   },
-  topics: classification,
+  topics: {
+    ...classification,
+    ai_circle_tier: "TEXT NOT NULL DEFAULT 'none'",
+  },
   article_cache: {
     content_source: 'TEXT',
     offline_pinned: 'INTEGER NOT NULL DEFAULT 0',
@@ -55,6 +59,7 @@ const migrations: Record<string, Record<string, string>> = {
   swarm_interviews: { tokens_used: 'INTEGER', usage_estimated: 'INTEGER', token_budget: 'INTEGER' },
   article_highlights: { category: "TEXT NOT NULL DEFAULT 'quote'" },
   topic_curation_overrides: { payload_json: 'TEXT' },
+  search_index_docs: { fts_rowid: 'INTEGER' },
 }
 
 export function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {

@@ -28,6 +28,9 @@ export function PulseView(props: PulseViewProps) {
     subfilter,
     selectSubfilter,
     isClusterRead,
+    includeBroadAi,
+    broadAiCount,
+    toggleIncludeBroadAi,
     unreadClusterCount,
     handleExplicitSelectCluster,
     openClusterInNewTab,
@@ -76,6 +79,7 @@ export function PulseView(props: PulseViewProps) {
     viewMode,
     setViewMode,
     archiveEntity,
+    archiveCandidates,
     lifecycleFilter,
     setLifecycleFilter,
     setPinnedReadId,
@@ -96,6 +100,8 @@ export function PulseView(props: PulseViewProps) {
       {viewToggle}
       <EntityArchiveWorkspace
         initialEntity={archiveEntity}
+        candidateEntities={archiveCandidates}
+        recentClusters={props.allClusters ?? clusters}
         revision={revision}
         rightRailCollapsed={rightRailCollapsed}
         onSelectTopic={handleSelectFromRadar}
@@ -142,7 +148,8 @@ export function PulseView(props: PulseViewProps) {
       topics={subfiltersModel.topics} active={subfilter} total={regionClusters.length}
       onSelect={selectSubfilter} onCreate={() => onEditTopic(category)} onHide={(id) => setHidden(id, true)}
       onRestore={(id) => setHidden(id, false)} getTopicActions={getTopicActions}
-      onMenuOpenChange={onSubfilterMenuOpenChange} />
+      onMenuOpenChange={onSubfilterMenuOpenChange}
+      broadAiCount={broadAiCount} includeBroadAi={includeBroadAi} onToggleIncludeBroadAi={toggleIncludeBroadAi} />
   ) : null
 
   if (!visibleCluster) {

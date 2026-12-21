@@ -20,6 +20,7 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.aiAndPaperFrontiers': 'AI와 종이의 개척자',
   'common.aiCircleCompaniesAndTopic': 'AI 서클 기업 및 주제심사',
   'common.aiCircleTopicsWillBe': 'AI 서클 주제는 상단에 고정되며 동시에 여러 플랫폼에 나타날 때 알림을 받습니다.',
+  'common.includeBroadAiMentions': '광의의 AI 언급 포함 ({count})',
   'common.aiCrossPlatformEvents': 'AI 크로스 플랫폼 이벤트',
   'common.aiInDepthResearchAnd': 'AI 심층 연구 및 판단',
   'common.aiModel': 'AI 모델',

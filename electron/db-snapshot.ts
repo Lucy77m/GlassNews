@@ -7,7 +7,7 @@ const folder = (file: string) => join(dirname(file),'db-snapshots')
 export function listSnapshots(file: string) {
   const dir = folder(file)
   return existsSync(dir) ? readdirSync(dir,{withFileTypes:true})
-    .filter(item=>item.isFile() && /^pre-v23-\d+-[\da-f-]+\.db$/.test(item.name))
+    .filter(item=>item.isFile() && /^pre-v2[34]-\d+-[\da-f-]+\.db$/.test(item.name))
     .map(item=>item.name).sort().reverse() : []
 }
 
@@ -18,10 +18,10 @@ export function checkDatabase(db: DatabaseSync) {
 export function snapshotBeforeUpgrade(db: DatabaseSync,file: string) {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='schema_meta'").get()) return false
   const version = Number(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value ?? 0)
-  if (version >= 23) return false
+  if (version >= 24) return false
   const dir = folder(file)
   mkdirSync(dir,{recursive:true})
-  const target = join(dir,`pre-v23-${Date.now()}-${randomUUID()}.db`)
+  const target = join(dir,`pre-v24-${Date.now()}-${randomUUID()}.db`)
   const partial = target+'.partial'
   if (db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()?.busy) throw new Error('SQLITE_BUSY')
   // Startup migration runs before any concurrent writers; after a TRUNCATE

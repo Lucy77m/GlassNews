@@ -73,7 +73,7 @@ test('successful restore from a corrupt database continues startup and preserves
   mocks.choice.mockReturnValueOnce(2).mockReturnValueOnce(1)
   expect(prepareDatabase()).toBe(true)
   expect(mocks.choice).toHaveBeenCalledTimes(2)
-  expect(getDatabase().prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+  expect(getDatabase().prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
   const copies=listSnapshots(getDatabasePath())
   expect(copies).toHaveLength(0)
   const preserved=readdirSync(join(mocks.root,'db-snapshots'))

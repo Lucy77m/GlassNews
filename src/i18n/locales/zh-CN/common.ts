@@ -19,6 +19,7 @@ export const common = {
   'common.aiAndPaperFrontiers': 'AI 与论文前沿',
   'common.aiCircleCompaniesAndTopic': 'AI 圈公司与主题筛选',
   'common.aiCircleTopicsWillBe': 'AI 圈专题在多个平台同时出现时置顶并提醒。',
+  'common.includeBroadAiMentions': '含泛 AI 讨论（{count}）',
   'common.aiCrossPlatformEvents': 'AI 跨平台大事件',
   'common.aiInDepthResearchAnd': 'AI 深入研判',
   'common.aiModel': 'AI 模型',

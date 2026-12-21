@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { openReaderTabInDeck } from '@/lib/reader-tabs'
 import type { TopicCluster } from '@/contracts/glassnews'
-import { isCustomCategoryKey } from '@/lib/workspace-filters'
+import { countBroadAiClusters, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { getBuiltInSubtags, orderSubfilterItems, resolveCategorySubtags } from '@/lib/category-subtags'
 import { updateSettings } from '@/settings/store'
@@ -14,6 +14,7 @@ import { computeNextListIndex, useListKeyboardNav } from '@/lib/use-list-keyboar
 import { useEditorialNavigationKeys } from '@/lib/use-editorial-navigation-keys'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
+import { extractEntityCandidates } from '@/core/entity-extract-pure'
 
 import type { usePulseNavigation } from './usePulseNavigation'
 
@@ -44,6 +45,7 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     viewMode,
     setViewMode,
     setArchiveEntity,
+    setArchiveCandidates,
     lifecycleFilter,
     setLifecycleFilter,
     pinnedReadId,
@@ -121,6 +123,20 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     (cluster: TopicCluster) => (readState ? readState.isClusterRead(cluster) : false),
     [readState],
   )
+  const includeBroadAi = settings.reading.aiCircleIncludeBroadMentions === true
+  const broadAiCount = useMemo(
+    () => countBroadAiClusters(model.allClusters ?? clusters),
+    [model.allClusters, clusters],
+  )
+  const toggleIncludeBroadAi = useCallback(() => {
+    updateSettings((prev) => ({
+      ...prev,
+      reading: {
+        ...prev.reading,
+        aiCircleIncludeBroadMentions: !(prev.reading.aiCircleIncludeBroadMentions === true),
+      },
+    }))
+  }, [])
   const unreadClusterCount = useMemo(
     () => statusFilteredClusters.reduce((count, cluster) => count + (isClusterRead(cluster) ? 0 : 1), 0),
     [statusFilteredClusters, isClusterRead],
@@ -284,7 +300,15 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
           onClick={() => {
             if (viewMode === 'entity-archive') { setViewMode('front'); return }
             const current = clusters.find((cluster) => cluster.id === selectedClusterId)
-            setArchiveEntity(current?.headline ?? '')
+            const candidates = current
+              ? extractEntityCandidates({
+                  headline: current.headline,
+                  summary: current.neutralSummary,
+                  aiTags: current.aiTags,
+                })
+              : []
+            setArchiveCandidates(candidates)
+            setArchiveEntity(candidates[0] ?? '')
             setViewMode('entity-archive')
           }}>
           {t('r23.pulse.entityArchive')}
@@ -334,6 +358,9 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     selectSubfilter,
     railClusters,
     isClusterRead,
+    includeBroadAi,
+    broadAiCount,
+    toggleIncludeBroadAi,
     unreadClusterCount,
     visibleRailClusters,
     handleExplicitSelectCluster,

@@ -1,7 +1,7 @@
 # 冻结规范与验收底线（SPEC · v0.1.1 / Stage R29 开发态）
 
-> 更新日期：2026-12-21（R29 W0 文档瘦身）。只写现行规范、核心验收样板、硬禁忌与验收底线，不记阶段流水账。R28 的 v0.1.1 发布属历史；R29 只做 Windows 桌面、严格零发布。历史里程碑见 [R0–R11](archive/HISTORY_R0_R11.md) 与 [R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)，当前状态见 [CURRENT.md](CURRENT.md)。
-> 版本边界：`package.json` `0.1.1`；桌面 SQLite **目标 v24**（W1 实施，兼容 v13–v23 幂等迁移并触发迁移前快照；W0 尚未改库），备份 **v4**（兼容 v1–v4），移动 SQLite **v4**；保留 266 个既有 IPC 通道名；MCP **51 Tools / 9 Resources / 7 Prompts**；`src/components/liquid-glass/` 冻结。
+> 更新日期：2026-12-21（R29 W0 文档瘦身 / W1 SQLite v24 与判定引擎）。只写现行规范、核心验收样板、硬禁忌与验收底线，不记阶段流水账。R28 的 v0.1.1 发布属历史；R29 只做 Windows 桌面、严格零发布。历史里程碑见 [R0–R11](archive/HISTORY_R0_R11.md) 与 [R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)，当前状态见 [CURRENT.md](CURRENT.md)。
+> 版本边界：`package.json` `0.1.1`；桌面 SQLite **v24**（W1 已实施，兼容 v13–v23 幂等迁移并触发迁移前 pre-v24 快照），备份 **v4**（兼容 v1–v4），移动 SQLite **v4**；保留 266 个既有 IPC 通道名；MCP **51 Tools / 9 Resources / 7 Prompts**；`src/components/liquid-glass/` 冻结。
 
 ## 目标受众与产品第一原则
 
@@ -16,7 +16,7 @@
 - **双网络与源包**：默认「纯国内直连」27 源，显式「全球全源」共 56 源；`cn-direct` / `global` 双轨，11 套**默认全关**源包（`ai-research`/`macro-markets`/`dev-security`/`east-asia-jp-kr`/`rumors-signals`/`cn-tech-indie`/`cn-business-macro`/`cn-culture-community`/`global-tech-engineering`/`global-security-infra`/`global-world-design-gaming`），内置 99 条静态只读报刊目录；新增/调整源须两轮实网探针 100% 通过后锁 `tests/fixtures/sources-probe.json`。
 - **编辑大报与液态玻璃**：4 亮色矿石纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`、`followSystemDark` 关；禁霓虹纯黑）、`44px` 融合顶栏、双栏 `65/35` 细线中轴。`liquid-glass` 仅焦点控件：同视口 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0；外图经 `backend:proxy-image`。
 - **MIT 开源保洁**：只收 MIT/Apache-2.0/ISC/BSD（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 与登录墙爬虫；字体 OFL（Android MPL-2.0 仅原样 PSL 数据），见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)；原貌网页隔离 `persist:reader-web`。
-- **持久层**：SQLite 目标 **v24**（W1 增 `ai_circle_tier` 列与 `fts_rowid` 映射索引，v13–v23 幂等迁移并快照）。Backup **v4**（读 v1–v4，可选 `data.r21`/`data.r23`，绝不导出凭据、Webhook/思源/TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events`、`health_snapshots`）。保留 266 个 IPC 名；MCP 51/9/7（`core-service.ts` `SUPPORTED_SCHEMA_VERSION` W1 升 24）。
+- **持久层**：SQLite **v24**（含 `ai_circle_tier` 列与 `fts_rowid` 映射索引，v13–v23 幂等迁移并快照）。Backup **v4**（读 v1–v4，可选 `data.r21`/`data.r23`，绝不导出凭据、Webhook/思源/TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events`、`health_snapshots`）。保留 266 个 IPC 名；MCP 51/9/7（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=24`）。
 - **设置兼容**：`SettingsV1` 仅带默认值可选扩展（`network`/`appearance`/`reading`/`sources`/`byok`/`shortcuts`/`agentApi`/`automation`/`briefing`/`sync`/`maintenance`/`stability` 各域；R29 W1 新增 `reading.aiCircleIncludeBroadMentions?: boolean` 默认 `false`），旧 `settings.json` 与备份 v4 可读。
 
 ## 移动 A1–A5 冻结摘要
@@ -30,7 +30,8 @@
 - **范围与发布**：只打磨 Windows 桌面；Linux/macOS/Android 冻结新适配，但 `src/core/` 保持 0 Node/Electron 导入、每波与终检必须 `pnpm build:mobile` 通过并守 Android 7 权限。严格零发布：不 push、不打 tag、不建 Release、不打包 `release/r29/`；不提前扩 R30。
 - **冻结与护栏**：`src/components/liquid-glass/` 0 diff；`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 WebGL2 绘制 = 0；新 CSS 全入 `@layer gn-components`；冻结聚类语料（R17 600/R24 70/R25 留出）哈希零变动、不偷看不调参不退化；`docs/assets/social-preview.miora` 原样不动；Backup v4 边界不变；MCP 51/9/7（W1 schema 24）；266 IPC 名兼容；行数上限 `main.ts 350`/`backend-service.ts 250`/`App.tsx 450`/`ArticleReaderPane.tsx 500`/`SourcesSection.tsx 420`/`SwarmView.tsx 380`/`MobileApp.tsx 350`/`MobileReaderView.tsx 450`；React Doctor 加 `--no-telemetry --no-supply-chain --no-score --no-cache`，0 errors/security/a11y、不新增警告（官方分 `NOT_RUN`）。
 - **W0 文档瘦身**：`AGENTS.md ≤ 10 KB`（目标 6–8 KB）、`plans/SPEC.md ≤ 18 KB`（目标 10–14 KB）；`plans/` 顶层仅 2 份；`sweep-workbench.ps1`、`check-redline-coverage.mjs`、`check-markdown-links.mjs` 全绿。
-- **W1–W4 能力**：SQLite v24 与 B-06 根治；AI 圈三层与泛 AI 开关（默认关）；热度饱和；传闻口径归一；真实体提取与「刚刚」；状态诚实（飙升/跨平台置灰、今天要闻按筛选重算、同步进度、海外失败归因、错误码人话、无声线预检、AI 密钥预检、模型 5 槽位口径、Ollama 不探端口）；减法与顺手度（互斥迎新条与隐身、蓄水态引导卡、去黑话/去重/统一量纲、关注时间线去重与「标为已读」、今日速览上下文/唯一计数/导出收敛、高频交互收口、设置搜索定位/语言上提、右栏上下文卡、`ja-JP` 布局、原貌快捷键、帮助搜索）。
+- **W1 已完成能力**：SQLite v24 与 B-06 根治；AI 圈三层与泛 AI 开关（默认关）；热度饱和；传闻口径归一；真实体提取与「刚刚」。
+- **W2–W4 能力**：状态诚实（飙升/跨平台置灰、今天要闻按筛选重算、同步进度、海外失败归因、错误码人话、无声线预检、AI 密钥预检、模型 5 槽位口径、Ollama 不探端口）；减法与顺手度（互斥迎新条与隐身、蓄水态引导卡、去黑话/去重/统一量纲、关注时间线去重与「标为已读」、今日速览上下文/唯一计数/导出收敛、高频交互收口、设置搜索定位/语言上提、右栏上下文卡、`ja-JP` 布局、原貌快捷键、帮助搜索）。
 - **纪律**：先改账本再动代码，W0 → W5 分波本地提交；每波先 `pnpm typecheck` 与定向测试；未实测记 `NOT_RUN`，未达标如实 `WARN_NOT_MET`。详见 [R29 简报](../docs/design/r29/brief.md)、[交接](../docs/design/r29/spec-handoff.md)、[计划](../docs/design/r29/implementation-plan.md)、[验收](../docs/design/r29/acceptance.md)、[ADR](../docs/adr/r29-sqlite-v24-and-signal-precision.md)。
 
 ## 核心验收样板（零配置桌面闭环）

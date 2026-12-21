@@ -16,6 +16,7 @@ export function formatRelativeTimeWith(
 ): string {
   const diffMs = nowMs - Date.parse(isoDate)
   if (!Number.isFinite(diffMs)) return translateFn(locale, 'common.retry')
+  if (diffMs < 60_000) return translateFn(locale, 'time.justNow')
   const minutes = Math.max(1, Math.round(diffMs / 60_000))
   if (minutes < 60) return translateFn(locale, 'time.minutesAgo', { n: minutes })
   const hours = Math.round(minutes / 60)

@@ -32,7 +32,7 @@ test('pre-v23 snapshots rotate, restore only by local name, and retain the repla
     migrateDatabase(db)
     migrateDatabase(db)
     expect(checkDatabase(db)).toBe(true)
-    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
     recordEvent(db,'renderer-gone')
     expect(db.prepare('SELECT detail_json FROM stability_events').get()?.detail_json).toBe('{}')
   } finally { db.close() }

@@ -233,6 +233,10 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof reading.hideUnverifiedRumorsInWire === 'boolean'
           ? reading.hideUnverifiedRumorsInWire
           : false,
+      aiCircleIncludeBroadMentions:
+        typeof reading.aiCircleIncludeBroadMentions === 'boolean'
+          ? reading.aiCircleIncludeBroadMentions
+          : DEFAULT_SETTINGS.reading.aiCircleIncludeBroadMentions ?? false,
       collapseSyndicatedReprints:
         typeof reading.collapseSyndicatedReprints === 'boolean'
           ? reading.collapseSyndicatedReprints

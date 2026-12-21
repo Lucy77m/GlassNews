@@ -17,13 +17,20 @@ import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { EntityProfileResult } from '@/contracts/r23'
 import { formatRelativeTimeZh } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { getR23Bridge } from '@/platform/r23-bridge'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import type { I18nKey } from '@/i18n'
+import {
+  suggestHotEntities,
+  type RecentEntityCluster,
+} from '@/core/entity-extract-pure'
 
 export interface EntityArchiveWorkspaceProps {
   initialEntity?: string
+  candidateEntities?: string[]
+  recentClusters?: readonly RecentEntityCluster[]
   revision?: number
   rightRailCollapsed?: boolean
   onSelectTopic?: (topicId: string) => void
@@ -97,6 +104,8 @@ function DailyHeatChart({ profile }: { profile: EntityProfileResult }) {
  */
 export function EntityArchiveWorkspace({
   initialEntity,
+  candidateEntities,
+  recentClusters,
   revision,
   rightRailCollapsed,
   onSelectTopic,
@@ -111,6 +120,21 @@ export function EntityArchiveWorkspace({
   const [error, setError] = useState('')
   const mountedRef = useRef(true)
   const [prevInitial, setPrevInitial] = useState(initialEntity)
+  const hotEntities = useMemo(
+    () => suggestHotEntities(recentClusters ?? [], { nowMs: Date.now(), days: 7, limit: 8 }),
+    [recentClusters],
+  )
+  const candidateChips = useMemo(() => {
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const raw of [...(candidateEntities ?? []), ...hotEntities]) {
+      const name = raw.trim()
+      if (!name || seen.has(name.toLowerCase())) continue
+      seen.add(name.toLowerCase())
+      out.push(name)
+    }
+    return out
+  }, [candidateEntities, hotEntities])
 
   // 渲染期同步 prop 变更（替代「effect 里改 state」与随之而来的 effect 链）
   if (initialEntity && initialEntity !== prevInitial) {
@@ -159,6 +183,57 @@ export function EntityArchiveWorkspace({
     const name = query.trim()
     if (!name) return
     setEntity(name)
+  }
+
+  const selectEntity = (name: string) => {
+    const clean = name.trim()
+    if (!clean) return
+    setQuery(clean)
+    setEntity(clean)
+  }
+
+  const renderEntityChips = () => {
+    if (candidateChips.length === 0) return null
+    const hasCandidates = (candidateEntities?.length ?? 0) > 0
+    return (
+      <div className="space-y-2 border-t border-[var(--rule)] pt-3">
+        {hasCandidates && (
+          <div className="space-y-1.5">
+            <p className="gn-meta font-semibold text-[var(--ink-subtle)]">{t('r23.entity.candidates')}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {(candidateEntities ?? []).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => selectEntity(name)}
+                  className={cn(
+                    'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2 py-1 transition-colors',
+                    entity === name
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+                  )}
+                >{name}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {hotEntities.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="gn-meta font-semibold text-[var(--ink-subtle)]">{t('r23.entity.hotEntities')}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {hotEntities.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => selectEntity(name)}
+                  className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)] transition-colors hover:text-[var(--ink)]"
+                >{name}</button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    )
   }
 
   const exportBrief = async () => {
@@ -221,6 +296,7 @@ export function EntityArchiveWorkspace({
             ))}
           </div>
         </div>
+        {renderEntityChips()}
 
         {profile && (
           <div className="space-y-2 border-t border-[var(--rule)] pt-3">

@@ -85,7 +85,7 @@ describe('R23 Wave W1 · SQLite v22 migration, reading history, curation, local 
         migrateDatabase(db)
 
         const version = (db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value
-        expect(version, `legacy v${legacyVersion}`).toBe('23')
+        expect(version, `legacy v${legacyVersion}`).toBe('24')
         expect(tableNames(db)).toEqual(expect.arrayContaining(R23_TABLES))
         expect(columnNames(db, 'article_highlights')).toContain('category')
         const highlight = db.prepare('SELECT quote_text, category FROM article_highlights WHERE id = ?').get('hl-legacy') as { quote_text: string; category: string }
@@ -98,7 +98,7 @@ describe('R23 Wave W1 · SQLite v22 migration, reading history, curation, local 
         migrateR23PolishAndCuration(db)
         expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('22')
         migrateDatabase(db)
-        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('23')
+        expect((db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value: string }).value).toBe('24')
         expect(columnNames(db, 'article_highlights').filter((name) => name === 'category')).toHaveLength(1)
         expect((db.prepare('SELECT COUNT(*) AS n FROM article_highlights').get() as { n: number }).n).toBe(1)
       } finally {
@@ -162,7 +162,7 @@ describe('R23 Wave W1 · SQLite v22 migration, reading history, curation, local 
     insertHistory.run('https://example.com/2', 'https://example.com/2', '第二篇', nowIso, nowIso)
 
     const report = runDbDiagnostics(db)
-    expect(report.schemaVersion).toBe(23)
+    expect(report.schemaVersion).toBe(24)
     expect(report.r23).toEqual({
       readingHistory: 2,
       savedSearches: 1,

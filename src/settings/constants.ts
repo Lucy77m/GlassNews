@@ -137,6 +137,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     swarmStepHour: 6,
     autoWebViewOnFallback: false,
     frontPageDefault: 'overview',
+    aiCircleIncludeBroadMentions: false,
     spotlightKeywords: [],
     tts: sanitizeTtsSettings(undefined),
     recordHistory: true,

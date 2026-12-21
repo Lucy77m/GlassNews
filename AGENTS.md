@@ -1,10 +1,10 @@
-# GlassNews — Agent Instructions（v0.1.1 · Stage R29 W0 / 移动 A1–A5）
+# GlassNews — Agent Instructions（v0.1.1 · Stage R29 W0–W1 / 移动 A1–A5）
 
 ## 1. 冷启动最小读入
 
 新窗口只先读 3 份文件：本文件、[plans/SPEC.md](plans/SPEC.md)（现行规范与禁忌）、[plans/CURRENT.md](plans/CURRENT.md)（当前波次与续接）。
 
-当前 **Stage R29**：只打磨 Windows 桌面，多端冻结，**严格零发布**；R28 已发 v0.1.1 属历史。入口：[简报](docs/design/r29/brief.md) · [交接](docs/design/r29/spec-handoff.md) · [计划](docs/design/r29/implementation-plan.md) · [验收](docs/design/r29/acceptance.md) · [ADR](docs/adr/r29-sqlite-v24-and-signal-precision.md)。W0 已落盘；W1–W5 未开始，未测记 `NOT_RUN`。
+当前 **Stage R29**：只打磨 Windows 桌面，多端冻结，**严格零发布**；R28 已发 v0.1.1 属历史。入口：[简报](docs/design/r29/brief.md) · [交接](docs/design/r29/spec-handoff.md) · [计划](docs/design/r29/implementation-plan.md) · [验收](docs/design/r29/acceptance.md) · [ADR](docs/adr/r29-sqlite-v24-and-signal-precision.md)。W0–W1 已落盘；W2–W5 未开始，未测记 `NOT_RUN`。
 
 ## 2. 项目硬红线（不可违背）
 
@@ -16,7 +16,7 @@
 6. **Tailwind v4 与工程护栏**：`globals.css` 顶层禁未分层 `*`/`button` 重置；新样式全入 `@layer gn-components`；禁单文件堆全站视图或压缩 CSS；React Doctor 本地 0 errors/security/a11y、不新增警告，一律 `--no-telemetry --no-supply-chain --no-score --no-cache`，官方分 `NOT_RUN`。
 7. **Local-First 隐私**：Electron 主进程单栈（TS + `node:sqlite` WAL + `net.fetch`），零 Python/uv、零注册/云/遥测；事实论断回溯真实 `SourceItem` ID 与原链，模拟标「模拟推演 · 非真实发言」；密钥/Token 仅存 `safeStorage`，禁入 settings/SQLite/日志/备份/MCP。
 8. **`4+1` 与真实信源**：实时热点/平台与频道/GitHub 开源/关注与收藏 + 可选 AI 研判台；GitHub 仅桌面桥接显示；新源先实网探针 100% 通过后锁表（`tests/fixtures/sources-probe.json`）；默认 27/56 源、11 套默认全关源包、99 条精选报刊目录、12 路评论源不擅改。
-9. **持久层与发版基线**：SQLite 目标 **v24**（W1 实施；v13–v23 幂等迁移 + 迁移前快照；W0 未改库仍 v23）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；版本 `0.1.1`，保留既有 266 个 IPC 名；MCP **51 Tools / 9 Resources / 7 Prompts**（W1 升 `core-service.ts` `SUPPORTED_SCHEMA_VERSION=24`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；**严格零发布**（不 push/tag/Release、不打包 `release/r29/`）。
+9. **持久层与发版基线**：SQLite **v24**（W1 已实施；v13–v23 幂等迁移 + 迁移前 pre-v24 快照）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；版本 `0.1.1`，保留既有 266 个 IPC 名；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=24`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；**严格零发布**（不 push/tag/Release、不打包 `release/r29/`）。
 10. **核心行数上限**：`electron/main.ts ≤ 350`、`backend-service.ts ≤ 250`、`App.tsx ≤ 450`、`ArticleReaderPane.tsx ≤ 500`、`SourcesSection.tsx ≤ 420`、`SwarmView.tsx ≤ 380`、移动 `MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450`；新主进程服务独立模块经 `electron/ipc/` 或初始化协调器挂载。
 
 ### 移动 A1–A5 冻结摘要

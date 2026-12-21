@@ -69,7 +69,8 @@ function sameThumb(a: SubfilterThumbGeometry, b: SubfilterThumbGeometry): boolea
 }
 
 export function SubfilterBar({ category, items, hidden, topics, active, total, onSelect, onCreate,
-  onHide, onRestore, getTopicActions, onMenuOpenChange }: {
+  onHide, onRestore, getTopicActions, onMenuOpenChange,
+  broadAiCount = 0, includeBroadAi = false, onToggleIncludeBroadAi }: {
   category: 'all' | BuiltInCategoryId
   items: SubfilterItem[]
   hidden: { id: string; label: string }[]
@@ -82,6 +83,9 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   onRestore: (id: string) => void
   getTopicActions: (id: string) => ContextAction[]
   onMenuOpenChange: (open: boolean) => void
+  broadAiCount?: number
+  includeBroadAi?: boolean
+  onToggleIncludeBroadAi?: () => void
 }) {
   const { t } = useI18n()
   
@@ -391,6 +395,19 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
             className="gn-subfilter-arrow" onClick={() => scrollByStep(subfilterPageStep(scrollerRef.current?.clientWidth ?? 0))}>
             <ChevronRight size={13} aria-hidden />
           </button>
+        )}
+        {category === 'ai' && onToggleIncludeBroadAi && (
+          <button
+            type="button"
+            aria-pressed={includeBroadAi}
+            onClick={onToggleIncludeBroadAi}
+            className={cn(
+              'gn-meta shrink-0 whitespace-nowrap cursor-pointer rounded-[var(--r-sm)] border px-2 py-1 transition-colors',
+              includeBroadAi
+                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+                : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+            )}
+          >{t('common.includeBroadAiMentions', { count: broadAiCount })}</button>
         )}
         <button type="button" className="gn-caption flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-[var(--accent)] hover:bg-[var(--accent-soft)]"
           aria-label={t('common.addCustomTopic')} onClick={onCreate}><Plus size={13} aria-hidden />{t('common.customize')}</button>

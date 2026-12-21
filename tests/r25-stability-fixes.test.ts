@@ -241,7 +241,7 @@ describe('R25 power and storage recovery', () => {
       expect(storage.fault).not.toBe('')
       expect(probeStorageWritable(db, file)).toBe(true)
       expect(storage.fault).toBe('')
-      expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+      expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
       expect(db.prepare("SELECT count(*) n FROM schema_meta WHERE key LIKE 'r25-probe-%'").get()?.n).toBe(0)
       expect(readdirSync(mocked.profile).filter(path => path.startsWith('.glassnews-r25-probe-'))).toEqual([])
     } finally { db.close() }

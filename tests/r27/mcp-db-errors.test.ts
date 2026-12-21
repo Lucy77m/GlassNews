@@ -108,7 +108,7 @@ describe('R27 W2 · MCP/CLI 只读打开与明确数据库错误', () => {
 
   it('⑤ schema 版本高于支持版本时返回 SCHEMA_NEWER_THAN_SUPPORTED', async () => {
     const dir = makeDir()
-    seedDatabase(join(dir, 'glassnews.db'), { version: '24' })
+    seedDatabase(join(dir, 'glassnews.db'), { version: '25' })
     const core = new GlassNewsCoreService({ dataDir: dir })
     const error = dbError(await core.callTool('get_trending_topics', {}))
     expect(error.code).toBe('SCHEMA_NEWER_THAN_SUPPORTED')

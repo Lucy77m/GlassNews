@@ -312,6 +312,8 @@ export const r23 = {
   'r23.entity.addMainlineToast': '{entity} を個人メインラインに追加しました',
   'r23.entity.prompt': '右側でエンティティを入力・選択して30日アーカイブを表示',
   'r23.entity.generatedAt': '{time} に生成',
+  'r23.entity.candidates': '候補エンティティ',
+  'r23.entity.hotEntities': '直近7日間の注目語',
 
   'r23.palette.action.entityArchive': 'エンティティ30日アーカイブを開く',
   'r23.palette.action.entityArchiveSub': '関連トピック・噂・差異・温度差を集約',

@@ -93,7 +93,7 @@ describe('A5 W5 LAN host message-stream interoperability, not device transport',
   it('uses genuine paired client and the desktop default provider in both directions, then re-pairs without duplicates',async()=>{
     fixture.profile=mkdtempSync(join(tmpdir(),'glassnews-w5-lan-'))
     const db=getDatabase()
-    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('23')
+    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
     const deskSaved:SavedArticleItem={id:'w5-desk',url:deskUrl,title:'Desk note',excerpt:'',platform:'rss',publishedAt:at,savedAt:at}
     db.prepare('INSERT INTO workspace_state(id,payload,updated_at) VALUES(1,?,?)').run(JSON.stringify({
       version:1,savedArticles:[deskSaved],trackings:{},reminderLastNotifiedDate:'2026-12-19',
