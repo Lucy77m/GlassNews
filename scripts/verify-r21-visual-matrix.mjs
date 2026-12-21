@@ -34,7 +34,7 @@ function writeOfflineSettings(dir) {
     join(dir, 'settings.json'),
     JSON.stringify({
       sources: {
-        rssCatalogVersion: 4,
+        rssCatalogVersion: 5,
         networkMode: 'cn-direct',
         enabledAdapters,
         enabledPlatforms: { weibo: false, zhihu: false, bilibili: false, cls: false, x: false, reddit: false, hn: false, rss: false },
