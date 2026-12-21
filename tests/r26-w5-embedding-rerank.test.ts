@@ -44,11 +44,7 @@ const OLLAMA_SETTINGS = {
 }
 
 function fakeEmbeddingResponse(): Response {
-  return {
-    ok: true,
-    status: 200,
-    json: async () => ({ embeddings: [[1, 0], [1, 0]] }),
-  } as unknown as Response
+  return Response.json({ embeddings: [[1, 0], [1, 0]] })
 }
 
 function seedSource(input: { id: string; title: string; url: string; platform?: SourceItem['platform']; region?: SourceItem['region'] }) {
@@ -172,11 +168,7 @@ describe('R26 W5 · opt-in embedding rerank runtime wiring', () => {
     const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
       urls.push(url)
       auth.push(new Headers(init?.headers).get('Authorization') ?? undefined)
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ data: [{ embedding: [1, 0] }, { embedding: [0, 1] }] }),
-      } as unknown as Response
+      return Response.json({ data: [{ embedding: [1, 0] }, { embedding: [0, 1] }] })
     })
     const result = await rerankGrayZonePair('left title', 'right title', 0.2, {
       settings: { enabled: true, provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'text-embedding-3-small', timeoutMs: 8000 },
@@ -213,11 +205,7 @@ describe('R26 W5 · opt-in embedding rerank runtime wiring', () => {
       const body = JSON.parse(String(init?.body ?? '{}')) as { input?: string[] }
       const inputs = body.input ?? []
       const hit = inputs.length === 2 && inputs.some((t) => t.includes('Gas Pipe')) && inputs.some((t) => t.includes('星际之门'))
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ embeddings: hit ? [[1, 0], [1, 0]] : [[1, 0], [0, 1]] }),
-      } as unknown as Response
+      return Response.json({ embeddings: hit ? [[1, 0], [1, 0]] : [[1, 0], [0, 1]] })
     })
     const result = await reclusterRecentTopicsWithEmbedding({
       embeddingRerank: {

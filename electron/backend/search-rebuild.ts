@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { SearchIndexStats } from '../../src/contracts/r8'
 import { getDatabase, type DbRow } from './database'
 import { loadTranslationsByTextMap } from '../translation-service'
-import { indexLibrary, type SearchIndexDocInput } from './search-documents'
+import { indexLibrary, indexRumorDocuments, type SearchIndexDocInput } from './search-documents'
 import { getSearchIndexStats } from './search-stats'
 import { parseJsonSafe } from './search-text'
 
@@ -10,6 +10,31 @@ import { parseJsonSafe } from './search-text'
 export function refreshPendingIndex(db:DatabaseSync=getDatabase()) {
   if (db.prepare("SELECT 1 FROM schema_meta WHERE key='search_dirty'").get()) rebuildSearchIndex(db)
   else if (db.prepare('SELECT 1 FROM index_pending LIMIT 1').get()) writeIndex(db,{},true)
+}
+
+/** Reclustering changes topic/source projections, not the unrelated article library.
+ * Keep index updates in the caller's transaction so a write failure still rolls back regrouping.
+ */
+export function refreshSearchAfterRecluster(db: DatabaseSync): SearchIndexStats {
+  const state = new Set(db.prepare(
+    "SELECT key FROM schema_meta WHERE key IN ('search_dirty', 'search_index_rebuilt_at')",
+  ).all().map(({ key }) => String(key)))
+  if (state.has('search_dirty') || !state.has('search_index_rebuilt_at')) return rebuildSearchIndex(db)
+  db.exec(`
+    INSERT OR IGNORE INTO index_pending (doc_id, kind, entity_id)
+    SELECT 'rumor:' || p.entity_id, 'rumor', p.entity_id FROM index_pending p
+    WHERE p.kind = 'topic' AND (
+      EXISTS (SELECT 1 FROM topic_rumor_state r WHERE r.topic_id = p.entity_id)
+      OR EXISTS (SELECT 1 FROM search_index_docs d WHERE d.doc_id = 'rumor:' || p.entity_id)
+    );
+    -- A completed discussion title is projected from its linked topic. Pending topic IDs
+    -- drive indexed lookups, while ordinary FK deletion already queues deleted debates.
+    INSERT OR IGNORE INTO index_pending (doc_id, kind, entity_id)
+    SELECT 'debate:' || d.id, 'debate', d.id FROM index_pending p
+    CROSS JOIN debate_runs d INDEXED BY idx_debate_runs_topic_created ON d.topic_id = p.entity_id
+    WHERE p.kind = 'topic' AND d.status = 'completed'
+  `)
+  return db.prepare('SELECT 1 FROM index_pending LIMIT 1').get() ? writeIndex(db, {}, true) : getSearchIndexStats(db)
 }
 
 export function rebuildSearchIndex(db:DatabaseSync=getDatabase(), options:{translationsByText?:Map<string,string>;now?:Date}={}) {
@@ -128,6 +153,8 @@ function writeIndex(
         updatedAt: String(row.captured_at ?? nowIso),
       })
     }
+
+    if (pending) indexRumorDocuments({ db, push, nowIso }, true)
 
     if (!pending) {
     // 3. article_cache

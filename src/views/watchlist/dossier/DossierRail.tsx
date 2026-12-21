@@ -6,17 +6,9 @@ import type { DossierStatus, DossierSummary } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
 import { cn } from '@/lib/utils'
 import { DossierFailureNotice, DossierProgress, type DossierFailure } from './DossierFeedback'
+import { DOSSIER_STATUSES, dossierStatusLabel } from './dossier-labels'
 
-export const DOSSIER_STATUSES = ['inbox', 'researching', 'drafting', 'published'] as const
-const LABELS = {
-  inbox: 'dossier.statusInbox', researching: 'dossier.statusResearching',
-  drafting: 'dossier.statusDrafting', published: 'dossier.statusPublished',
-} as const
-export function dossierStatusLabel(t: ReturnType<typeof useI18n>['t'], status: DossierStatus) {
-  return t(LABELS[status])
-}
-
-interface CreateFormProps {
+export interface DossierCreateFormProps {
   title: string
   busy: boolean
   failure?: DossierFailure
@@ -26,7 +18,7 @@ interface CreateFormProps {
   onCancel: () => void
 }
 
-export function DossierCreateForm({ title, busy, failure, inputRef, onChange, onSubmit, onCancel }: CreateFormProps) {
+export function DossierCreateForm({ title, busy, failure, inputRef, onChange, onSubmit, onCancel }: DossierCreateFormProps) {
   const { t } = useI18n()
   const composing = useRef(false)
   return (
@@ -73,7 +65,7 @@ interface DossierRailProps {
   failure?: DossierFailure
   createButtonRef: RefObject<HTMLButtonElement | null>
   selectedButtonRef: RefObject<HTMLButtonElement | null>
-  createForm: CreateFormProps | null
+  createForm: DossierCreateFormProps | null
   onBeginCreate: (event: React.MouseEvent<HTMLButtonElement>) => void
   onQuery: (query: string) => void
   onFilter: (filter: DossierStatus | 'all') => void

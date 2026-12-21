@@ -302,7 +302,7 @@ describe('Mobile Stage A4 W7 — Desktop LAN transfer server, ephemeral certific
       expect(unauthorized.status).toBe(403)
       expect(JSON.parse(unauthorized.body)).toMatchObject({ ok: false, error: 'UNAUTHORIZED' })
 
-      const requestPlain = JSON.stringify({ v: 1, sentAt: NOW_ISO, envelope: mobileEnvelope })
+      const requestPlain = JSON.stringify({ v: 1, requestId: 'lan-fixture-normal-sync', sentAt: NOW_ISO, envelope: mobileEnvelope })
       const requestCipher = await encryptLanSessionBody(requestPlain, { code, certFp: session.certFp })
       const response = await httpsJsonRequest(host, session.port, 'POST', '/v1/sync', JSON.stringify(requestCipher))
       expect(response.status).toBe(200)

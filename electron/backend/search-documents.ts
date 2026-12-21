@@ -174,6 +174,34 @@ export function indexTranslations(db:DatabaseSync=getDatabase()) {
   }
 }
 
+/** A rumor search document follows its topic title, including in incremental rebuilds. */
+export function indexRumorDocuments({ db, push, nowIso }: {
+  db: DatabaseSync
+  push: (doc: SearchIndexDocInput) => void
+  nowIso: string
+}, onlyPending = false): void {
+  const filter = onlyPending ? " WHERE r.topic_id IN (SELECT entity_id FROM index_pending WHERE kind = 'rumor')" : ''
+  const rumorRows = db.prepare(
+    `SELECT r.topic_id, r.rumor_domain, r.auto_state, r.user_override_state, r.updated_at,
+            t.headline, t.neutral_summary
+     FROM topic_rumor_state r LEFT JOIN topics t ON t.id = r.topic_id` + filter,
+  ).iterate()
+  for (const row of rumorRows) {
+    const topicId = String(row.topic_id)
+    const state = String(row.user_override_state ?? row.auto_state ?? 'none')
+    push({
+      docId: `rumor:${topicId}`,
+      kind: 'rumor',
+      entityId: topicId,
+      title: String(row.headline ?? topicId),
+      body: [state, String(row.rumor_domain ?? ''), String(row.neutral_summary ?? '')].filter(Boolean).join(' '),
+      tags: `rumor 传闻 ${state} ${String(row.rumor_domain ?? '')}`.trim(),
+      publishedAt: String(row.updated_at ?? nowIso),
+      updatedAt: String(row.updated_at ?? nowIso),
+    })
+  }
+}
+
 export function indexLibrary({ db, push, nowIso }: {
   db: DatabaseSync
   push: (doc: SearchIndexDocInput) => void
@@ -201,27 +229,7 @@ export function indexLibrary({ db, push, nowIso }: {
   } catch { /* optional table in legacy fixtures */ }
 
   try {
-    const rumorRows = db
-      .prepare(
-        `SELECT r.topic_id, r.rumor_domain, r.auto_state, r.user_override_state, r.updated_at,
-                t.headline, t.neutral_summary
-         FROM topic_rumor_state r LEFT JOIN topics t ON t.id = r.topic_id`,
-      )
-      .all() as DbRow[]
-    for (const row of rumorRows) {
-      const topicId = String(row.topic_id)
-      const state = String(row.user_override_state ?? row.auto_state ?? 'none')
-      push({
-        docId: `rumor:${topicId}`,
-        kind: 'rumor',
-        entityId: topicId,
-        title: String(row.headline ?? topicId),
-        body: [state, String(row.rumor_domain ?? ''), String(row.neutral_summary ?? '')].filter(Boolean).join(' '),
-        tags: `rumor 传闻 ${state} ${String(row.rumor_domain ?? '')}`.trim(),
-        publishedAt: String(row.updated_at ?? nowIso),
-        updatedAt: String(row.updated_at ?? nowIso),
-      })
-    }
+    indexRumorDocuments({ db, push, nowIso })
   } catch { /* optional table */ }
 
   try {

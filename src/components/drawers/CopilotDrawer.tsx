@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { findShortcutActionForEvent } from '@/lib/keymap'
@@ -21,35 +21,36 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
   const { loadSessions, resetView } = copilot
   const visible = context !== null
 
-  const show = useCallback((next: CopilotOpenContext) => {
+  function show(next: CopilotOpenContext) {
     resetView()
     setContext(next)
     setInput(next.query ?? next.selectionText?.slice(0, 500) ?? '')
     void loadSessions()
-  }, [loadSessions, resetView])
+  }
 
-  const close = useCallback(() => {
+  function close() {
     resetView()
     setContext(null)
-  }, [resetView])
+  }
 
-  const keymap = desktopSettings.settings.shortcuts.keymap
+  const openFromEvent = useEffectEvent((event: Event) => show((event as CustomEvent<CopilotOpenContext>).detail ?? {}))
+  const keyFromEvent = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape' && visible) { close(); return }
+    if (findShortcutActionForEvent(event, desktopSettings.settings.shortcuts.keymap) !== 'openCopilot') return
+    event.preventDefault()
+    if (visible) close()
+    else show({})
+  })
   useEffect(() => {
-    const onOpen = (event: Event) => show((event as CustomEvent<CopilotOpenContext>).detail ?? {})
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && visible) { close(); return }
-      if (findShortcutActionForEvent(event, keymap) !== 'openCopilot') return
-      event.preventDefault()
-      if (visible) close()
-      else show({})
-    }
+    const onOpen = (event: Event) => openFromEvent(event)
+    const onKeyDown = (event: KeyboardEvent) => keyFromEvent(event)
     window.addEventListener(COPILOT_OPEN_EVENT, onOpen)
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener(COPILOT_OPEN_EVENT, onOpen)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [close, keymap, show, visible])
+  }, [])
 
   if (!context) return null
   const model = copilotModelReadiness(desktopSettings)

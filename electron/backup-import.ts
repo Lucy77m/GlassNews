@@ -426,6 +426,13 @@ export function restoreFullWorkspaceBackupPayload(
       db.exec('DELETE FROM report_revisions; DELETE FROM report_revision_stats')
     }
 
+    // v1–v3 omit corpus evidence. Preserve only recorded local links for the exact feed URL
+    // when restoring those subscription lists. v4 evidence remains authoritative on its own.
+    const preserveLocalFeedLinks = validated.sourceSchemaVersion < 4
+    if (preserveLocalFeedLinks) {
+      db.exec(`CREATE TEMP TABLE r30_restore_feed_links AS
+        SELECT f.url AS feed_url, link.source_id FROM feed_sources link JOIN feeds f ON f.id = link.feed_id`)
+    }
     // 1. feeds
     db.exec('DELETE FROM feeds')
     const insertFeed = db.prepare(
@@ -437,6 +444,12 @@ export function restoreFullWorkspaceBackupPayload(
     }
 
     if (backup.data.evidence) insertEvidence(db, backup.data.evidence)
+    if (preserveLocalFeedLinks) {
+      db.exec(`INSERT OR IGNORE INTO feed_sources (feed_id, source_id)
+        SELECT f.id, exact.source_id FROM r30_restore_feed_links exact
+        JOIN feeds f ON f.url = exact.feed_url JOIN sources s ON s.id = exact.source_id;
+        DROP TABLE temp.r30_restore_feed_links;`)
+    }
     const articles = backup.data.workspace?.savedArticles
     if (Array.isArray(articles)) {
       for (const article of articles) {

@@ -66,7 +66,48 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   hideRailToggle = false,
   onMenuOpenChange,
 }: TopUtilityBarProps) {
-  const { t, formatRelativeTime } = useI18n()
+  const i18n = useI18n()
+  const { t } = i18n
+  const {
+    categoryLabel, hasBilingual, hasWinControls, isMac, leftRail, showRailToggle, syncHint,
+    toggleActionLabel, toggleShortcutHint,
+  } = resolveUtilityPresentation({
+    activeCategoryLabel, cluster, domainFilter, hideRailToggle, lastSyncedAt, rightRailCollapsed, settingsOpen, view,
+  }, i18n)
+  const railToggleControl = <UtilityRailControl leftRail={leftRail} rightRailCollapsed={rightRailCollapsed}
+    onToggleRightRail={onToggleRightRail} t={t}
+    toggleActionLabel={toggleActionLabel} toggleShortcutHint={toggleShortcutHint} />
+
+  return (
+    <header
+      className="app-drag-region relative z-20 flex h-[var(--gn-titlebar-h)] shrink-0 items-center justify-between gap-4 bg-[var(--canvas)] pl-5 select-none"
+      style={{
+        paddingRight: hasWinControls
+          ? 'max(20px, calc(var(--gn-win-controls-safe) - max(0px, (100vw - var(--gn-shell-max-w)) / 2)))'
+          : '20px',
+      }}
+    >
+      <UtilityStatus view={view} domainFilter={domainFilter} onResetDomain={onResetDomain} contextLabel={contextLabel}
+        onExitFocusMode={onExitFocusMode} t={t} categoryLabel={categoryLabel} settingsOpen={settingsOpen}
+        settingsSectionLabel={settingsSectionLabel} focusMode={focusMode} isMac={isMac}
+        railControl={leftRail ? railToggleControl : null} />
+
+      <UtilityActions view={view} cluster={cluster} onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail}
+        onSyncAll={onSyncAll} onOpenContrast={onOpenContrast} onMenuOpenChange={onMenuOpenChange}
+        onOpenQuickSetup={onOpenQuickSetup} onOpenCapture={onOpenCapture} onOpenExport={onOpenExport}
+        t={t} settingsOpen={settingsOpen} rightRailCollapsed={rightRailCollapsed} toggleActionLabel={toggleActionLabel}
+        toggleShortcutHint={toggleShortcutHint} syncing={syncing} syncHint={syncHint} hasBilingual={hasBilingual}
+        contrastOpen={contrastOpen} railControl={!leftRail && showRailToggle ? railToggleControl : null} />
+    </header>
+  )
+})
+
+function resolveUtilityPresentation({
+  activeCategoryLabel, cluster, domainFilter, hideRailToggle, lastSyncedAt, rightRailCollapsed, settingsOpen, view,
+}: Pick<TopUtilityBarProps, 'activeCategoryLabel' | 'cluster' | 'domainFilter' | 'lastSyncedAt' | 'rightRailCollapsed' | 'view'> & {
+  settingsOpen: boolean
+  hideRailToggle: boolean
+}, { t, formatRelativeTime }: ReturnType<typeof useI18n>) {
   const adapter = getPlatformAdapter()
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const hasWinControls = Boolean(
@@ -78,14 +119,25 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   const showRailToggle = !settingsOpen && !hideRailToggle
   const leftRail = showRailToggle && view !== 'ai_desk'
   const railLabel = settingsOpen ? t('shell.settingsPreviewRail') : leftRail ? t('shell.leftRail') : t('shell.rightRail')
-  const RailIcon = leftRail ? PanelLeft : PanelRight
   const toggleShortcutHint = isMac ? '⌘⇧\\' : 'Ctrl+Shift+\\'
   const toggleActionLabel = `${t(rightRailCollapsed ? 'shell.expand' : 'shell.collapse')}${railLabel}`
   const hasBilingual = Boolean(cluster && cluster.cnStances.length > 0 && cluster.enStances.length > 0)
 
   const syncHint = lastSyncedAt ? t('shell.lastSynced', { time: formatRelativeTime(lastSyncedAt) }) : t('shell.refreshHint')
+  return { categoryLabel, hasBilingual, hasWinControls, isMac, leftRail, showRailToggle, syncHint,
+    toggleActionLabel, toggleShortcutHint }
+}
 
-  const railToggleControl = (
+function UtilityRailControl({ leftRail, rightRailCollapsed, onToggleRightRail, t, toggleActionLabel, toggleShortcutHint }: {
+  leftRail: boolean
+  rightRailCollapsed: boolean
+  onToggleRightRail: () => void
+  t: ReturnType<typeof useI18n>['t']
+  toggleActionLabel: string
+  toggleShortcutHint: string
+}) {
+  const RailIcon = leftRail ? PanelLeft : PanelRight
+  return (
     <GlassButtonGroup aria-label={t('shell.railControl')} tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag gn-tinted-capsule">
       <GlassButtonGroupItem
         onClick={onToggleRightRail}
@@ -103,8 +155,22 @@ export const TopUtilityBar = memo(function TopUtilityBar({
       </GlassButtonGroupItem>
     </GlassButtonGroup>
   )
+}
 
-  const renderStatus = () => (
+type UtilityStatusProps = Pick<TopUtilityBarProps,
+  'view' | 'domainFilter' | 'onResetDomain' | 'contextLabel' | 'onExitFocusMode'> & {
+  t: ReturnType<typeof useI18n>['t']
+  categoryLabel: string
+  settingsOpen: boolean
+  settingsSectionLabel: string
+  focusMode: boolean
+  isMac: boolean
+  railControl: ReactNode
+}
+
+function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExitFocusMode,
+  t, categoryLabel, settingsOpen, settingsSectionLabel, focusMode, isMac, railControl }: UtilityStatusProps) {
+  return (
     <div className="gn-caption flex min-w-0 flex-1 items-center gap-2 text-[var(--ink-subtle)]">
       {settingsOpen ? (
         <>
@@ -117,7 +183,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
       ) : (
         <>
           <span className="shrink-0 font-semibold text-[var(--ink)]">{t(VIEW_I18N_KEYS[view])}</span>
-          {leftRail && railToggleControl}
+          {railControl}
           {contextLabel ? <span className="truncate">/ {contextLabel}</span> : null}
           {view === 'realtime' && domainFilter !== 'all' && (
             <button
@@ -147,8 +213,27 @@ export const TopUtilityBar = memo(function TopUtilityBar({
       )}
     </div>
   )
+}
 
-  const renderWindowActions = () => (
+type UtilityActionsProps = Pick<TopUtilityBarProps,
+  'view' | 'cluster' | 'onCloseSettings' | 'onToggleRightRail' | 'onSyncAll' | 'onOpenContrast' |
+  'onMenuOpenChange' | 'onOpenQuickSetup' | 'onOpenCapture' | 'onOpenExport'> & {
+  t: ReturnType<typeof useI18n>['t']
+  settingsOpen: boolean
+  rightRailCollapsed: boolean
+  toggleActionLabel: string
+  toggleShortcutHint: string
+  syncing: boolean
+  syncHint: string
+  hasBilingual: boolean
+  contrastOpen: boolean
+  railControl: ReactNode
+}
+
+function UtilityActions({ view, cluster, onCloseSettings, onToggleRightRail, onSyncAll, onOpenContrast,
+  onMenuOpenChange, onOpenQuickSetup, onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
+  toggleActionLabel, toggleShortcutHint, syncing, syncHint, hasBilingual, contrastOpen, railControl }: UtilityActionsProps) {
+  return (
     <div className="app-no-drag flex shrink-0 items-center gap-2">
       <GlassButtonGroup aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
         {settingsOpen && onCloseSettings && (
@@ -195,22 +280,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
           {cluster && <button type="button" onClick={onOpenExport}>{t('common.exportReport')}</button>}
         </MoreActions>
       </GlassButtonGroup>
-      {!leftRail && showRailToggle && railToggleControl}
+      {railControl}
     </div>
   )
-
-  return (
-    <header
-      className="app-drag-region relative z-20 flex h-[var(--gn-titlebar-h)] shrink-0 items-center justify-between gap-4 bg-[var(--canvas)] pl-5 select-none"
-      style={{
-        paddingRight: hasWinControls
-          ? 'max(20px, calc(var(--gn-win-controls-safe) - max(0px, (100vw - var(--gn-shell-max-w)) / 2)))'
-          : '20px',
-      }}
-    >
-      {renderStatus()}
-
-      {renderWindowActions()}
-    </header>
-  )
-})
+}

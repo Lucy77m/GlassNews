@@ -4,26 +4,21 @@ import {useTopicHistory} from './useTopicHistory'
 import { useI18n } from '@/i18n/useI18n'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
 import { customCategoryKey } from '@/lib/category-preferences'
-import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
-import { matchRuleConditionsClient } from '@/lib/automation-channels'
 import type { CustomTopicRule } from '@/settings/schema'
 import { buildChannelDirectory, resolveActiveChannel, type ChannelDirectoryModel } from '@/lib/channel-directory'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { useReadState } from '@/lib/use-read-state'
-import { dismissEditorialMenu, isWindowsEditorialMenu, useEditorialMenuOpen } from '@/lib/editorial-context-menu'
-import { filterCurationCategory, filterPersonalCuratedClusters, isCurationTopicExcluded, rankPersonalCuratedClusters, restrictCurationSourceToDirect } from '@/core/personal-curation-pure'
+import { filterCurationCategory } from '@/core/personal-curation-pure'
 import type { TopicCluster, SwarmCohortSnapshot } from '@/contracts/glassnews'
 import type { TopicChange, TopicSnapshot, TopicTracking } from '@/contracts/workspace'
 import { probeLiquidGlass } from '@/lib/liquid-glass-probe'
-import { useTranslationCacheRevision } from '@/lib/translation-store'
-import { useAnimatedPresence } from '@/lib/use-animated-presence'
-import { applyKeywordFilterToClustersClient, filterCapsulesByCategory, filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
+import { filterCapsulesByCategory, filterClustersByCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { alignSnapshotBacktest, buildSwarmDigest } from '@/lib/swarm-engine'
 import { resolveModelSlotReadiness } from '@/core/model-slot-pure'
 import { isWindowsShellCommand } from '@/core/windows-shell-pure'
 import { mergeTopicChanges } from '@/core/topic-change-identity'
-import { getDueReviewCapsules, getEffectiveClusters, getEffectiveTracking, getWatchingTimelineUnreadCounts, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
+import { getDueReviewCapsules, getEffectiveTracking, getWatchingTimelineUnreadCounts, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
 import { resolveEffectivePaperTheme } from '@/settings/apply'
@@ -38,6 +33,8 @@ import { useShellOverlays } from './useShellOverlays'
 import { useNavigationState } from './useNavigationState'
 import { useWorkspaceHandlers } from './useWorkspaceHandlers'
 import { useGlobalShortcuts } from './useGlobalShortcuts'
+import { useWorkspaceTopicProjection } from './useWorkspaceTopicProjection'
+import { useWorkspaceOverlayState } from './useWorkspaceOverlayState'
 
 const EMPTY_SAVED_ARTICLES: NonNullable<ReturnType<typeof useWorkspace>['workspace']['savedArticles']> = []
 
@@ -126,86 +123,11 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   } = useBackendSync({ settings, isCaptureWindow, view })
 
   const [readingTarget,setReadingTarget]=useState<{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}>()
-  const effectiveClusters = useMemo(
-    () => getEffectiveClusters(workspace, backendClusters),
-    [backendClusters, workspace],
-  )
-
-  const curatePulse = !isCaptureWindow && view === 'realtime' && isWindowsEditorialMenu()
-  const networkScopedClusters = useMemo(() => {
-    if (settings.sources.networkMode === 'global') return effectiveClusters
-    return effectiveClusters.flatMap(cluster => {
-      const direct = cluster.sources.filter(src => src.networkTier !== 'global' || src.platform === 'manual')
-      if (!direct.length) return []
-      const sources = curatePulse ? direct.map(restrictCurationSourceToDirect) : direct
-      if (sources.length === cluster.sources.length) return sources.some((source, index) => source !== cluster.sources[index])
-        ? [{ ...cluster, sources }] : [cluster]
-      // Do not auto-translate overseas items from an earlier global session in direct mode.
-      const ids = new Set(sources.map(s => s.id))
-      const localStances = (stances: TopicCluster['cnStances']) => stances.flatMap(stance => {
-        const quotes = stance.representativeQuotes.filter(q => ids.has(q.sourceId))
-        return quotes.length ? [{ ...stance, representativeQuotes: quotes, stanceSummary: quotes[0].text }] : []
-      })
-      return [{ ...cluster, sources, headline: sources[0].title, neutralSummary: sources[0].excerpt,
-        cnStances: localStances(cluster.cnStances), enStances: localStances(cluster.enStances),
-        temperatureGapScore: 0, temperatureGapLabel: t('common.waitingForMoreSignalsIn') }]
-    })
-  }, [curatePulse, effectiveClusters, settings.sources.networkMode, t])
-  const categoryExclusions = curatePulse ? settings.reading.categoryExclusions : undefined
-  const curated = useMemo(() => filterPersonalCuratedClusters(
-    networkScopedClusters,
-    curatePulse ? settings.sources.mutedSources : undefined,
-    curatePulse ? settings.reading.hiddenTopicIds : undefined,
-    t('common.waitingForMoreSignalsIn'),
-  ), [curatePulse, networkScopedClusters, settings.sources.mutedSources, settings.reading.hiddenTopicIds, t])
-
-  const keywordFiltered = useMemo(() => {
-    const filtered = applyKeywordFilterToClustersClient(
-      curated.visible, settings.sources.mutedKeywords, settings.sources.boostKeywords,
-    )
-    const rules = settings.automation?.rules.filter((rule) => rule.enabled && (rule.actions.mute || rule.actions.pinBoost)) ?? []
-    let muted = 0
-    const visible = filtered.visible.flatMap((cluster) => {
-      const matched = rules.filter((rule) => matchRuleConditionsClient(rule.conditions, cluster))
-      if (matched.some((rule) => rule.actions.mute)) { muted++; return [] }
-      return [{ ...cluster, ruleBoosted: matched.some((rule) => rule.actions.pinBoost) }]
-    })
-    return { visible, mutedCount: curated.mutedCount + filtered.mutedCount + muted }
-  }, [curated, settings.sources.boostKeywords, settings.sources.mutedKeywords, settings.automation?.rules])
-
-  const shouldIndexTopics = customTopics.length > 0 || Boolean(topicEditor)
-  const translationCacheRevision = useTranslationCacheRevision(shouldIndexTopics)
-  const customTopicIndex = useMemo(() => shouldIndexTopics ? buildCustomTopicIndex(keywordFiltered.visible, settings) : [],
-    [keywordFiltered.visible, settings, shouldIndexTopics, translationCacheRevision])
-  const customTopicMatches = useMemo(() => new Map(customTopics.map((rule) => {
-    const automationRule = settings.automation?.rules.find((item) => `rule-${item.id}` === rule.id)
-    return [
-      customCategoryKey(rule.id),
-      automationRule
-        ? keywordFiltered.visible.filter((cluster) => matchRuleConditionsClient(automationRule.conditions, cluster))
-        : matchCustomTopic(rule, customTopicIndex),
-    ]
-  })), [customTopics, customTopicIndex, keywordFiltered.visible, settings.automation?.rules])
-
-  const includeBroadAi = settings.reading.aiCircleIncludeBroadMentions === true
-  const filteredClusters = useMemo(() => {
-    const matching = isCustomCategoryKey(domainFilter) ? customTopicMatches.get(domainFilter) ?? []
-      : filterClustersByCategory(keywordFiltered.visible, domainFilter, { includeBroad: includeBroadAi })
-    const eligible = filterCurationCategory(matching, domainFilter, categoryExclusions)
-    return curatePulse ? rankPersonalCuratedClusters(
-      eligible, settings.sources.demotedSources, settings.sources.mutedSources, (id) => workspace.trackings[id]?.pinned === true,
-    ) : eligible
-  }, [customTopicMatches, domainFilter, keywordFiltered.visible, includeBroadAi, categoryExclusions,
-    curatePulse, settings.sources.demotedSources, settings.sources.mutedSources, workspace.trackings])
-
-  const activeCluster = useMemo<TopicCluster | null>(
-    () =>
-      filteredClusters.find((c) => c.id === selectedClusterId) ??
-      filteredClusters[0] ??
-      (curatePulse || isCustomCategoryKey(domainFilter) ? null : keywordFiltered.visible[0]) ??
-      null,
-    [curatePulse, domainFilter, filteredClusters, keywordFiltered.visible, selectedClusterId],
-  )
+  const { effectiveClusters, categoryExclusions, keywordFiltered, customTopicIndex, customTopicMatches,
+    includeBroadAi, filteredClusters, activeCluster, categoryCounts } = useWorkspaceTopicProjection({
+    backendClusters, workspace, hasTopicEditor: Boolean(topicEditor), isCaptureWindow, view,
+    settings, t, customTopics, domainFilter, selectedClusterId,
+  })
 
   const {
     setBackendDebates, backendDebateRuns, setBackendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate,
@@ -350,25 +272,6 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     isMac,
   )
 
-  const categoryCounts = useMemo<Record<ActiveCategoryKey, number>>(() => {
-    const counts: Record<ActiveCategoryKey, number> = {
-      all: keywordFiltered.visible.length,
-      ai: filterCurationCategory(filterClustersByCategory(keywordFiltered.visible, 'ai', { includeBroad: includeBroadAi }), 'ai', categoryExclusions).length,
-      hot: 0,
-      tech: 0,
-      finance: 0,
-      society: 0,
-      culture: 0,
-      sports: 0,
-    }
-    for (const c of keywordFiltered.visible) {
-      const cat = resolveClusterCategory(c)
-      if (cat !== 'ai' && !isCurationTopicExcluded(c.id, cat, categoryExclusions)) counts[cat] += 1
-    }
-    for (const [id, matches] of customTopicMatches) counts[id] = filterCurationCategory(matches, id, categoryExclusions).length
-    return counts
-  }, [customTopicMatches, keywordFiltered.visible, includeBroadAi, categoryExclusions])
-
   const hasConfiguredAiProvider = useMemo(
     () =>
       settings.byok.providers.some(
@@ -402,53 +305,11 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     }
   }, [settingsOpen, settingsSection, refreshProbe])
 
-  const hasDrawer = drawer !== null
-  const hasBlockingModal = commandPaletteOpen || quickCaptureOpen || exportOpen || helpOpen || briefingOpen || Boolean(topicEditor)
-  const editorialMenuOpen = useEditorialMenuOpen()
-  const hasAnyOverlay = hasDrawer || hasBlockingModal || editorialMenuOpen
-  useEffect(() => {
-    if (hasDrawer || hasBlockingModal || settingsOpen || persistence.recovery) dismissEditorialMenu()
-  }, [hasDrawer, hasBlockingModal, settingsOpen, persistence.recovery])
-  useEffect(() => () => dismissEditorialMenu(), [view])
-
-  const settingsPresence = useAnimatedPresence(settingsOpen, 170)
-  const drawerPresence = useAnimatedPresence(drawer !== null, 170)
-  const commandPalettePresence = useAnimatedPresence(commandPaletteOpen, 160)
-  const capturePresence = useAnimatedPresence(quickCaptureOpen, 160)
-  const exportPresence = useAnimatedPresence(exportOpen, 160)
-  const helpPresence = useAnimatedPresence(helpOpen, 160)
-
-  const webViewSuppressed = utilityMenuOpen || categoryMenuOpen ||
-    settingsOpen ||
-    hasAnyOverlay ||
-    settingsPresence.mounted ||
-    drawerPresence.mounted ||
-    commandPalettePresence.mounted ||
-    capturePresence.mounted ||
-    exportPresence.mounted ||
-    helpPresence.mounted
-
-  useEffect(() => {
-    const readerWeb = getPlatformAdapter().desktop?.readerWeb
-    if (!readerWeb) return
-    if (view === 'ai_desk') {
-      void readerWeb.close()
-      return
-    }
-    // 报摊总览不留原貌网页子视图遮挡卡片墙。
-    if (view === 'channels' && channelMode === 'overview') {
-      void readerWeb.close()
-      return
-    }
-    if (webViewSuppressed) {
-      void readerWeb.setVisible(false)
-    }
-  }, [view, webViewSuppressed, channelMode])
-
-  const [lastDrawer, setLastDrawer] = useState(drawer)
-  if (drawer && drawer !== lastDrawer) setLastDrawer(drawer)
-  const activeDrawerPayload = drawer ?? (drawerPresence.mounted ? lastDrawer : null)
-
+  const { hasDrawer, hasBlockingModal, hasAnyOverlay, webViewSuppressed, settingsPresence,
+    drawerPresence, commandPalettePresence, capturePresence, exportPresence, helpPresence, activeDrawerPayload } = useWorkspaceOverlayState({
+    drawer, commandPaletteOpen, quickCaptureOpen, exportOpen, helpOpen, briefingOpen, topicEditor,
+    utilityMenuOpen, categoryMenuOpen, settingsOpen, recovery: persistence.recovery, view, channelMode,
+  })
 
   const handleDomainSelect = useCallback((category: ActiveCategoryKey) => {
     if (category !== domainFilter) welcomeProgress.navigate()

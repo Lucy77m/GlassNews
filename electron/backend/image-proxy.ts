@@ -1,4 +1,7 @@
+import { readResponseBytesWithinBudget, ResponseByteBudgetError } from '../../src/core/response-byte-budget'
 import { isPrivateOrReservedHost } from './url-safety'
+
+const IMAGE_PROXY_MAX_BYTES = 8 * 1024 * 1024
 
 function blockedHost(hostname: string): boolean {
   return isPrivateOrReservedHost(hostname)
@@ -21,18 +24,25 @@ export async function proxyImage(rawUrl: string, fetcher = globalThis.fetch): Pr
     for (let hops = 0; hops < 5 && response.status >= 300 && response.status < 400; hops += 1) {
       const next = response.headers.get('location')
       if (!next) break
-      await response.body?.cancel()
+      void response.body?.cancel().catch(() => {})
       url = safeImageUrl(new URL(next, url).href)
       response = await request(url)
     }
     safeImageUrl(response.url || parsed.toString())
-    if (!response.ok) return { ok: false, error: `图片代理返回状态 ${response.status}` }
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {})
+      return { ok: false, error: `图片代理返回状态 ${response.status}` }
+    }
     const contentType = (response.headers.get('content-type') || '').split(';')[0].toLowerCase()
-    if (!['image/avif', 'image/webp', 'image/png', 'image/jpeg', 'image/gif'].includes(contentType)) return { ok: false, error: '图片代理仅允许常见图片类型' }
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    if (bytes.byteLength > 8 * 1024 * 1024) return { ok: false, error: '图片超过 8 MB 限制' }
-    return { ok: true, contentType, dataUrl: `data:${contentType};base64,${Buffer.from(bytes).toString('base64')}` }
+    if (!['image/avif', 'image/webp', 'image/png', 'image/jpeg', 'image/gif'].includes(contentType)) {
+      void response.body?.cancel().catch(() => {})
+      return { ok: false, error: '图片代理仅允许常见图片类型' }
+    }
+    const bytes = await readResponseBytesWithinBudget(response, IMAGE_PROXY_MAX_BYTES, signal)
+    const base64 = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')
+    return { ok: true, contentType, dataUrl: `data:${contentType};base64,${base64}` }
   } catch (error) {
+    if (error instanceof ResponseByteBudgetError) return { ok: false, error: '图片超过 8 MB 限制' }
     return { ok: false, error: error instanceof Error ? error.message : '图片代理失败' }
   }
 }

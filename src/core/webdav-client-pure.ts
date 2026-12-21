@@ -1,7 +1,10 @@
 import { bytesToBase64 } from './sync-crypto-pure'
 import { assertSafeSelfHostedUrl } from './url-safety'
+import { assertTextWithinResponseBudget, capResponseByteBudget, readResponseTextWithinBudget } from './response-byte-budget'
 
 const textEncoder = new TextEncoder()
+// Desktop sync envelopes can include a large existing workspace; mobile transport keeps its own lower ceiling.
+export const WEBDAV_RESPONSE_MAX_BYTES = 16 * 1024 * 1024
 
 export interface WebdavResponse {
   ok: boolean
@@ -16,6 +19,7 @@ export interface WebdavFetchInit {
   body?: string
   redirect: 'error'
   signal?: AbortSignal
+  maxBytes?: number
 }
 
 export type WebdavFetchImpl = (url: string, init: WebdavFetchInit) => Promise<WebdavResponse>
@@ -28,6 +32,8 @@ export interface WebdavClientOptions {
   allowLanSelfHosted?: boolean
   fetchImpl?: WebdavFetchImpl
   timeoutMs?: number
+  /** Optional tighter response limit; never expands the default cap. */
+  maxBytes?: number
 }
 
 export interface WebdavPutResult {
@@ -39,19 +45,14 @@ export interface WebdavPutResult {
 }
 
 const defaultFetchImpl: WebdavFetchImpl = async (url, init) => {
-  const response = await fetch(url, init as RequestInit)
-  if (!response.ok) {
-    return {
-      ok: false,
-      status: response.status,
-      text: await response.text(),
-      etag: response.headers.get('etag'),
-    }
-  }
+  const { maxBytes = WEBDAV_RESPONSE_MAX_BYTES, ...request } = init
+  const response = await fetch(url, request as RequestInit)
+  // Preserve 404/412/other HTTP semantics without reading an unused error body.
+  if (!response.ok) void response.body?.cancel().catch(() => undefined)
   return {
-    ok: true,
+    ok: response.ok,
     status: response.status,
-    text: await response.text(),
+    text: response.ok ? await readResponseTextWithinBudget(response, maxBytes, init.signal) : '',
     etag: response.headers.get('etag'),
   }
 }
@@ -81,6 +82,7 @@ export class WebdavClient {
   private readonly authHeader: string
   private readonly fetchImpl: WebdavFetchImpl
   private readonly timeoutMs: number
+  private readonly maxBytes: number
 
   constructor(options: WebdavClientOptions) {
     const safe = assertSafeSelfHostedUrl(options.baseUrl, { allowLan: options.allowLanSelfHosted === true })
@@ -90,6 +92,7 @@ export class WebdavClient {
     this.authHeader = encodeBasicAuth(options.username, options.password)
     this.fetchImpl = options.fetchImpl ?? defaultFetchImpl
     this.timeoutMs = options.timeoutMs ?? 15_000
+    this.maxBytes = capResponseByteBudget(WEBDAV_RESPONSE_MAX_BYTES, options.maxBytes)
   }
 
   private resolveUrl(relativePath: string): string {
@@ -108,7 +111,7 @@ export class WebdavClient {
     } catch {
       signal = undefined
     }
-    return this.fetchImpl(url, {
+    const response = await this.fetchImpl(url, {
       method: init.method,
       headers: {
         Authorization: this.authHeader,
@@ -117,7 +120,11 @@ export class WebdavClient {
       ...(init.body !== undefined ? { body: init.body } : {}),
       redirect: 'error',
       signal,
+      maxBytes: this.maxBytes,
     })
+    // Existing adapters may have already materialized text (e.g. native mobile).
+    if (response.ok && this.fetchImpl !== defaultFetchImpl) assertTextWithinResponseBudget(response.text, this.maxBytes)
+    return response
   }
 
   private async request(

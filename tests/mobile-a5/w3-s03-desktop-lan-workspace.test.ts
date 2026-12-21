@@ -23,11 +23,12 @@ const envelope: LocalSyncEnvelope={schema:1,deviceId:'mobile-fixture',exportedAt
   {kind:'tracking',id:'phone-topic',deviceId:'mobile-fixture',updatedAt:at,payload:{topicId:'phone-topic',status:'watching',pinned:true,createdAt:at}},
 ]}
 let session:LanTransferSession
-beforeEach(async()=>{scratch.directory=mkdtempSync(join(tmpdir(),'glassnews-s03-'));session=await startLanTransferServer({host:'192.168.12.34',now:()=>new Date(at),autoCloseOnFirstSync:false})})
+let nextRequestId:number
+beforeEach(async()=>{nextRequestId=0;scratch.directory=mkdtempSync(join(tmpdir(),'glassnews-s03-'));session=await startLanTransferServer({host:'192.168.12.34',now:()=>new Date(at),autoCloseOnFirstSync:false})})
 afterEach(async()=>{await session.stop();closeDatabase();rmSync(scratch.directory,{recursive:true,force:true})})
 
 async function sync() {
-  const body=await encryptLanSessionBody(JSON.stringify({v:1,sentAt:at,envelope}),{code:session.code,certFp:session.certFp})
+  const body=await encryptLanSessionBody(JSON.stringify({v:1,requestId:'lan-fixture-normal-'+(++nextRequestId),sentAt:at,envelope}),{code:session.code,certFp:session.certFp})
   const req=Object.assign(Readable.from([JSON.stringify(body)]),{url:'/v1/sync',method:'POST',headers:{'content-type':'application/json'}})
   return new Promise<number>(resolve=>{const res={statusCode:0,setHeader:()=>{},end:()=>resolve(res.statusCode)};scratch.receive!(req,res)})
 }

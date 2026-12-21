@@ -3,7 +3,7 @@ export const r30SourceHealth = {
   'r30.sourceHealth.noneCooling': "クールダウン中のソースはありません",
   'r30.sourceHealth.slowest': "応答が遅い上位3件",
   'r30.sourceHealth.noneMeasured': "計測された時間はありません",
-  'r30.sourceHealth.average': "平均 {latencyMs} ms",
+  'r30.sourceHealth.average': "平均応答時間：{latencyMs} ms",
   'r30.sourceHealth.recent': "直近 {latencyMs} ms",
   'r30.sourceHealth.failures': "失敗の内訳",
   'r30.sourceHealth.noneFailed': "有効なソースに記録済みの失敗はありません",

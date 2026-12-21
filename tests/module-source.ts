@@ -7,6 +7,8 @@ const modules: Record<string, string[]> = {
     'usePulseNavigation.ts',
     'usePulseRail.tsx',
     'PulseDetail.tsx',
+    'PulseTopicBody.tsx',
+    'PulseTopicSummary.tsx',
   ],
   'src/views/channels/ChannelsView.tsx': [
     'useChannelOverview.ts',
@@ -14,6 +16,7 @@ const modules: Record<string, string[]> = {
     'ChannelRow.tsx',
     'channel-controls.tsx',
   ],
+  'src/views/github/GitHubView.tsx': ['GitHubRepositoryRail.tsx'],
   'src/components/modals/QuickCaptureModal.tsx': [
     'CaptureFields.tsx',
     'CaptureTarget.tsx',

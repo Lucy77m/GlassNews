@@ -1,20 +1,17 @@
 import {sidebarHealth} from '@/lib/sidebar-health'
-import { ChannelDirectory } from '@/components/shell/ChannelDirectory'
-import { ContextTabs } from '@/components/shell/ContextTabs'
 import { showToast } from '@/lib/toast-store'
 import {lazy,Suspense} from 'react'
 const CaptureWindowView=lazy(()=>import('@/components/modals/QuickCaptureModal').then(m=>({default:m.CaptureWindowView})))
 const SettingsOverlay=lazy(()=>import('@/components/settings/SettingsOverlay').then(m=>({default:m.SettingsOverlay})))
 import { AppShell } from '@/components/shell/AppShell'
-import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
-import { GitHubSidebarNav } from '@/views/github/GitHubSidebarNav'
 import { useDesktopWorkspace } from './hooks/useDesktopWorkspace'
 import { useWindowDropImport } from './hooks/useWindowDropImport'
 import { DropImportOverlay } from '@/components/shell/DropImportOverlay'
 import { submitStandaloneCapture } from '@/lib/capture-standalone'
 import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
 import { ActiveViewRouter } from './components/ActiveViewRouter'
+import { desktopContextLabel, desktopContextNavigation } from './components/DesktopWorkspaceContext'
 import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { WorkspaceModals } from './components/WorkspaceModals'
 import { useI18n } from '@/i18n/useI18n'
@@ -33,32 +30,16 @@ function MainDesktopApp() {
   const workspace = useDesktopWorkspace(false)
   const {
     settings,
-    storageBackend,
-    credentials,
-    shortcutStatus,
     view,
-    githubLanguage,
-    setGitHubLanguage,
-    githubTopic,
-    setGitHubTopic,
-    setAiDeskTab,
-    watchTab,
-    setWatchTab,
-    highlightsCount,
     setUtilityMenuOpen,
     channelMode,
-    setChannelMode,
-    setNewsstandFilter,
     setCategoryMenuOpen,
     domainFilter,
     sidebarCollapsed,
     focusMode,
-    settingsRailCollapsed,
     settingsOpen,
     setSettingsOpen,
-    settingsSection,
     setSettingsSection,
-    settingsFocusRequest,
     openSettingsTarget,
     drawer,
     setDrawer,
@@ -67,25 +48,17 @@ function MainDesktopApp() {
     setExportOpen,
     setHelpOpen,
     probe,
-    backendSyncStatuses,
     adapterStatuses, directoryFeeds,
     backendSyncing,
     syncProgress,
-    syncingAdapterId,
     lastSyncedAt,
     syncAllSources,
     handleSwitchNetworkMode,
-    syncSingleAdapter,
-    openChannelEntry,
-    toggleChannelPin,
-    reorderChannelPin,
-    syncConfiguredFeeds,
     activeCluster,
     unreadWatchingCount,
     savedArticles,
     dueReviewCapsules,
     categoryCounts,
-    refreshProbe,
     hasDrawer,
     hasBlockingModal,
     settingsPresence,
@@ -99,10 +72,6 @@ function MainDesktopApp() {
     handleToggleRightRail,
     openSourcesSettings,
     settingsSectionLabel,
-    channelDirectory,
-    activeChannel,
-    activeAiTab,
-    rightRailCollapsed,
   } = workspace
   const drop = useWindowDropImport({
     enabled: getPlatformAdapter().desktop?.platform === 'win32',
@@ -114,53 +83,8 @@ function MainDesktopApp() {
     <AppShell
       view={view}
       hideRailToggle={view === 'channels' && channelMode === 'overview'}
-      contextLabel={view === 'channels' ? (
-        channelMode === 'overview' ? t('common.newsstandOverview') : (
-          <>
-            <button type="button" className="app-no-drag cursor-pointer hover:text-[var(--ink)] hover:underline"
-              title={t('common.returnToTheNewsstandOf')}
-              onClick={() => {
-                if (activeChannel) setNewsstandFilter(activeChannel.category)
-                setChannelMode('overview')
-              }}>
-              {activeChannel ? CATEGORY_LABELS[activeChannel.category] : t('common.all')}
-            </button>
-            <span aria-hidden> / </span>
-            <span className="truncate text-[var(--ink)]">{activeChannel?.label ?? t('common.channel')}</span>
-          </>
-        )
-      )
-        : view === 'ai_desk' ? (
-          activeAiTab === 'debate' ? t('common.multiPartyResearchAndJudgment') : activeAiTab === 'swarm' ? t('common.trendDeduction') : t('common.forecastReview')
-        ) : undefined}
-      contextNavigation={view === 'channels' ? (
-        <ChannelDirectory
-          model={channelDirectory}
-          mode={channelMode}
-          active={activeChannel}
-          globalMode={settings.sources.networkMode === 'global'}
-          motionOff={settings.motion.mode === 'off'}
-          onOpenNewsstand={() => setChannelMode('overview')}
-          onSelect={openChannelEntry}
-          onTogglePin={toggleChannelPin}
-          onReorderPinned={reorderChannelPin}
-          onManage={openSourcesSettings}
-        />
-      ) : view === 'github' ? (
-        <GitHubSidebarNav language={githubLanguage} topic={githubTopic}
-          onLanguage={setGitHubLanguage} onTopic={setGitHubTopic} />
-      ) : view === 'watchlist' ? (
-        <ContextTabs label={t('common.switchBetweenFollowingAndFavorites')} value={watchTab} onChange={setWatchTab}
-          items={[
-            ['topics', t('common.focusOnIssues')],
-            ['saved', t('common.collectArticles'), savedArticles.length],
-            ['highlights', t('common.highlightExcerpt'), highlightsCount],
-            ['dossiers', t('dossier.tabLabel')],
-          ]} />
-      ) : view === 'ai_desk' ? (
-        <ContextTabs label={t('common.aiResearchAndJudgmentOf')} value={activeAiTab} onChange={setAiDeskTab}
-          items={[['debate', t('common.multiPartyResearchAndJudgment')], ['swarm', t('common.trendDeduction')], ['ledger', t('common.forecastReview'), dueReviewCapsules.length]]} />
-      ) : undefined}
+      contextLabel={desktopContextLabel(workspace, t)}
+      contextNavigation={desktopContextNavigation(workspace, t)}
       onUtilityMenuOpenChange={setUtilityMenuOpen}
       onViewChange={navigateView}
       domainFilter={domainFilter}
@@ -235,41 +159,7 @@ function MainDesktopApp() {
       dueReviewCount={dueReviewCapsules.length}
       probe={probe}
       quickSetup={<QuickSetupStrip settings={settings} onSwitchNetworkMode={handleSwitchNetworkMode} />}
-      mainOverlay={
-        settingsPresence.mounted ? (
-          <Suspense fallback={<p role="status">{t('common.loading')}</p>}><SettingsOverlay
-            section={settingsSection}
-            onSectionChange={setSettingsSection}
-            externalFocusRequest={settingsFocusRequest}
-            settings={settings}
-            credentials={credentials}
-            storageBackend={storageBackend}
-            shortcutStatus={shortcutStatus}
-            cluster={activeCluster}
-            probe={probe}
-            rightRailCollapsed={settingsRailCollapsed}
-            exiting={settingsPresence.exiting}
-            onRefreshProbe={refreshProbe}
-            onOpenContrast={() => {
-              if (activeCluster) {
-                setDrawer({ kind: 'contrast', clusterId: activeCluster.id })
-              }
-            }}
-            onClose={() => setSettingsOpen(false)}
-            onToast={showToast}
-            onSyncAll={() => void syncAllSources()}
-            onRefreshBackend={workspace.refreshBackendState}
-            onSyncAdapter={(id) => void syncSingleAdapter(id)}
-            onSwitchNetworkMode={handleSwitchNetworkMode}
-            onSyncFeeds={() => void syncConfiguredFeeds()}
-            syncingAll={backendSyncing}
-            syncingAdapterId={syncingAdapterId}
-            syncingFeeds={backendSyncing}
-            syncStatuses={backendSyncStatuses}
-            adapterStatuses={adapterStatuses}
-          /></Suspense>
-        ) : null
-      }
+      mainOverlay={settingsPresence.mounted ? <DesktopSettingsLayer workspace={workspace} /> : null}
       overlays={
         <>
           <WorkspaceModals {...workspace} />
@@ -307,5 +197,66 @@ function CaptureWindowApp() {
         await handleCaptureSubmit(payload, undefined, { suppressToast: true })
       }}
     /></Suspense>
+  )
+}
+
+function DesktopSettingsLayer({ workspace }: { workspace: ReturnType<typeof useDesktopWorkspace> }) {
+  const { t } = useI18n()
+  const {
+    settings,
+    settingsSection,
+    setSettingsSection,
+    settingsFocusRequest,
+    credentials,
+    storageBackend,
+    shortcutStatus,
+    activeCluster,
+    probe,
+    settingsRailCollapsed,
+    settingsPresence,
+    refreshProbe,
+    setDrawer,
+    setSettingsOpen,
+    syncAllSources,
+    syncSingleAdapter,
+    handleSwitchNetworkMode,
+    syncConfiguredFeeds,
+    backendSyncing,
+    syncingAdapterId,
+    backendSyncStatuses,
+    adapterStatuses,
+  } = workspace
+  return (
+  <Suspense fallback={<p role="status">{t('common.loading')}</p>}><SettingsOverlay
+    section={settingsSection}
+    onSectionChange={setSettingsSection}
+    externalFocusRequest={settingsFocusRequest}
+    settings={settings}
+    credentials={credentials}
+    storageBackend={storageBackend}
+    shortcutStatus={shortcutStatus}
+    cluster={activeCluster}
+    probe={probe}
+    rightRailCollapsed={settingsRailCollapsed}
+    exiting={settingsPresence.exiting}
+    onRefreshProbe={refreshProbe}
+    onOpenContrast={() => {
+      if (activeCluster) {
+        setDrawer({ kind: 'contrast', clusterId: activeCluster.id })
+      }
+    }}
+    onClose={() => setSettingsOpen(false)}
+    onToast={showToast}
+    onSyncAll={() => void syncAllSources()}
+    onRefreshBackend={workspace.refreshBackendState}
+    onSyncAdapter={(id) => void syncSingleAdapter(id)}
+    onSwitchNetworkMode={handleSwitchNetworkMode}
+    onSyncFeeds={() => void syncConfiguredFeeds()}
+    syncingAll={backendSyncing}
+    syncingAdapterId={syncingAdapterId}
+    syncingFeeds={backendSyncing}
+    syncStatuses={backendSyncStatuses}
+    adapterStatuses={adapterStatuses}
+  /></Suspense>
   )
 }

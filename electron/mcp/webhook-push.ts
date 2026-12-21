@@ -13,6 +13,7 @@ import { sendManualDigestToChannel } from '../backend/webhook-dispatcher'
 import type { FetchLike } from '../backend/net-client'
 import type { ToolEnvelope } from './core-service'
 import { redactSensitiveText } from './redaction'
+import { createPeriodicExpirySweep } from '../stability/expiring-map'
 
 export interface AgentWebhookPushDeps {
   getSettings: () => Record<string, unknown>
@@ -45,6 +46,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 export function createAgentWebhookPushController(deps: AgentWebhookPushDeps): AgentWebhookPushController {
   const lastPushAt = new Map<string, number>()
   const cooldownMs = deps.cooldownMs ?? AGENT_WEBHOOK_PUSH_COOLDOWN_MS
+  const sweep = createPeriodicExpirySweep(lastPushAt, (at) => at + cooldownMs, Math.max(1, cooldownMs))
   const nowMs = () => (deps.now ? deps.now() : Date.now())
   const fail = (code: string, message: string): ToolEnvelope => ({
     ok: false,
@@ -77,6 +79,7 @@ export function createAgentWebhookPushController(deps: AgentWebhookPushDeps): Ag
       }
       if (!secret) return fail('CHANNEL_NOT_CONFIGURED', `推送渠道尚未配置凭据：${channel.name}`)
       const now = nowMs()
+      sweep(now)
       const last = lastPushAt.get(channel.id)
       if (last !== undefined && now - last < cooldownMs) {
         const waitSeconds = Math.max(1, Math.ceil((cooldownMs - (now - last)) / 1000))

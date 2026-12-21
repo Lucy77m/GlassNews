@@ -22,8 +22,9 @@ import type {
   TopicDossier,
   UpdateDossierInput,
 } from '../../src/contracts/dossier'
-import { buildTopicProvenancePacket, RUMOR_NEUTRAL_DISCLAIMER } from './provenance'
+import { RUMOR_NEUTRAL_DISCLAIMER } from './provenance'
 import { canonicalizeReferenceUrl } from './clustering'
+import { prefetchDossierPacketLookups } from './dossier-packet-lookups'
 
 const VALID_PLATFORMS = new Set<DossierPlatform>(['wechat', 'bilibili', 'xiaohongshu', 'research'])
 const VALID_STATUSES = new Set<DossierStatus>(['inbox', 'researching', 'drafting', 'published'])
@@ -505,15 +506,7 @@ function assembleEvidencePacket(
   const seenHighlightIds = new Set<string>()
   let reprintCollapsedCount = 0
 
-  const sourceExtraStmt = db.prepare(
-    'SELECT id, excerpt, author_handle, platform, source_label, region, title, url, published_at, captured_at, time_basis FROM sources WHERE id = ?',
-  )
-  const sourceByUrlStmt = db.prepare(
-    'SELECT id, excerpt, author_handle, platform, source_label, region, title, url, published_at, captured_at, time_basis FROM sources WHERE url = ? LIMIT 1',
-  )
-  const highlightStmt = db.prepare(
-    'SELECT id, article_url, article_title, quote_text, note, color, source_label, created_at FROM article_highlights WHERE id = ?',
-  )
+  const { topics, sourcesById, sourcesByUrl, highlightsById } = prefetchDossierPacketLookups(db, items)
 
   const addSourceCandidate = (candidate: Omit<DossierPacketSource, 'refIndex'>): void => {
     const canonUrl = candidate.url ? canonicalizeReferenceUrl(candidate.url) : ''
@@ -530,13 +523,13 @@ function assembleEvidencePacket(
 
   for (const item of items) {
     if (item.itemKind === 'topic') {
-      const prov = buildTopicProvenancePacket(db, item.entityId)
+      const prov = topics.get(item.entityId)
       if (!prov) continue
       reprintCollapsedCount += prov.primaryAndTimeline.reprintCollapsedCount
 
       for (const entry of prov.primaryAndTimeline.timeline) {
         if (entry.isReprint) continue
-        const rawSrc = sourceExtraStmt.get(entry.sourceId) as Record<string, unknown> | undefined
+        const rawSrc = sourcesById.get(entry.sourceId)
         addSourceCandidate({
           sourceId: entry.sourceId,
           platform: entry.platform,
@@ -583,11 +576,7 @@ function assembleEvidencePacket(
         })
       }
     } else if (item.itemKind === 'saved') {
-      const row =
-        (sourceExtraStmt.get(item.entityId) as Record<string, unknown> | undefined) ??
-        (item.url
-          ? (sourceByUrlStmt.get(item.url) as Record<string, unknown> | undefined)
-          : undefined)
+      const row = sourcesById.get(item.entityId) ?? (item.url ? sourcesByUrl.get(item.url) : undefined)
       if (row) {
         const timeBasis = String(row.time_basis ?? 'unknown') as TimeBasis
         const trusted = timeBasis === 'source-published' || timeBasis === 'source-updated'
@@ -625,7 +614,7 @@ function assembleEvidencePacket(
         })
       }
     } else if (item.itemKind === 'highlight') {
-      const hlRow = highlightStmt.get(item.entityId) as Record<string, unknown> | undefined
+      const hlRow = highlightsById.get(item.entityId)
       const hlId = hlRow ? String(hlRow.id) : item.entityId
       if (!seenHighlightIds.has(hlId)) {
         seenHighlightIds.add(hlId)

@@ -8,6 +8,8 @@ import { AGENT_MCP_SERVER_VERSION, DEFAULT_AGENT_PORT } from '../../src/contract
 import type { FetchLike } from '../backend/net-client'
 import type { FreeTranslationRequest, FreeTranslationRunResult } from '../free-translation'
 import { redactSensitivePayload, redactSensitiveText } from './redaction'
+import { createPeriodicExpirySweep } from '../stability/expiring-map'
+import { AGENT_WEBHOOK_PUSH_COOLDOWN_MS } from '../../src/contracts/webhook-push'
 import { MCP_RESOURCE_MAP, getMcpToolDefinition } from './tools-registry'
 import {
   ToolFailure,
@@ -90,7 +92,15 @@ export class GlassNewsCoreService implements HandlerHost {
   readonly options: CoreServiceOptions
   private readonly dataDir: string
   lastSyncAt = 0
-  readonly webhookPushAt = new Map<string, number>()
+  private readonly webhookPushTimes = new Map<string, number>()
+  private readonly sweepWebhookPushTimes = createPeriodicExpirySweep(
+    this.webhookPushTimes, (at) => at + AGENT_WEBHOOK_PUSH_COOLDOWN_MS, AGENT_WEBHOOK_PUSH_COOLDOWN_MS,
+  )
+
+  get webhookPushAt(): Map<string, number> {
+    this.sweepWebhookPushTimes(this.nowMs())
+    return this.webhookPushTimes
+  }
 
   constructor(options: CoreServiceOptions = {}) {
     this.options = options

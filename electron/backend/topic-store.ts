@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import { detectCultureSubtags } from '../../src/lib/culture-subtags'
 import type { BackendCaptureInput, BackendCaptureResult, BackendTopicDetail } from '../../src/contracts/backend'
 import type { AiCircleTier, SourceItem, TopicCluster, TopicDomainTheme } from '../../src/contracts/glassnews'
@@ -16,6 +16,17 @@ import { computeClusterLifecycleBadges, platformKeyOf } from './lifecycle'
 import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
 import { resolveCurationTopicId } from './topic-curation'
 import { loadRssCurationSourceKeys, withRssCurationSourceKeys } from './curation-source-identity'
+
+export const TOPIC_WRITE_BATCH_SIZE = 256
+
+export function* topicIdBatches(values: Iterable<string>): Generator<string[]> {
+  let batch: string[] = []
+  for (const value of values) {
+    batch.push(value)
+    if (batch.length === TOPIC_WRITE_BATCH_SIZE) { yield batch; batch = [] }
+  }
+  if (batch.length) yield batch
+}
 
 export function clusterMatchSource(source: SourceItem): ClusterMatchSource {
   return {
@@ -50,17 +61,38 @@ export function loadMatchCandidates(windowHours = 72, now = Date.now(), includeI
     LEFT JOIN sources s ON s.id = ts.source_id`
   const order = 'ORDER BY t.updated_at DESC, t.id ASC, s.published_at DESC, s.id ASC'
   for (const row of database.prepare(`${query} WHERE t.updated_at >= ? ${order}`).iterate(since)) read(row)
-  const loadProtected = database.prepare(`${query} WHERE t.id = ? ${order}`)
-  for (const id of includeIds) {
-    if (!candidates.has(id)) for (const row of loadProtected.iterate(id)) read(row)
+  const missing = [...includeIds].filter((id) => !candidates.has(id))
+  if (missing.length) {
+    // Keep the prior caller order for extra protected topics (URL tie-breaks
+    // depend on insertion order in CandidateIndex).
+    const loadProtected = database.prepare(`${query} JOIN json_each(?) requested ON t.id = requested.value
+      ORDER BY requested.key, s.published_at DESC, s.id ASC`)
+    for (const batch of topicIdBatches(missing)) {
+      for (const row of loadProtected.iterate(JSON.stringify(batch))) read(row)
+    }
   }
   return new CandidateIndex([...candidates.values()], loadLocalTranslationIndex(), windowHours)
 }
 
 type MatchCandidates = ReturnType<typeof loadMatchCandidates>
 
+const INSERT_TOPIC = `INSERT OR IGNORE INTO topics
+  (id, headline, neutral_summary, domain_theme, category, is_ai_related, ai_circle_tier, ai_tags_json, tags_json, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, updated_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`
+
+export function prepareTopicAssignment(database: DatabaseSync) {
+  let insert: StatementSync | undefined
+  return (source: SourceItem, sensitivity: number, candidates: MatchCandidates, forceId?: string) =>
+    ensureTopic(source, sensitivity, candidates, forceId, () => insert ??= database.prepare(INSERT_TOPIC))
+}
+
 export function ensureTopicForSource(source: SourceItem, sensitivity: number, candidates: MatchCandidates, forceId?: string): string {
-  const database = db()
+  return ensureTopic(source, sensitivity, candidates, forceId, () => db().prepare(INSERT_TOPIC))
+}
+
+function ensureTopic(
+  source: SourceItem, sensitivity: number, candidates: MatchCandidates, forceId: string | undefined, insert: () => StatementSync,
+): string {
   const best = candidates.match(clusterMatchSource(source), sensitivity)
   if (best && !forceId) return best.id
 
@@ -79,13 +111,7 @@ export function ensureTopicForSource(source: SourceItem, sensitivity: number, ca
   const aiTags = Array.from(new Set([...(source.aiTags ?? []), ...aiResolved.aiTags]))
   const theme = categoryToDomainTheme(category)
   const tags = [category, ...(theme && theme !== category ? [theme] : [])]
-  database
-    .prepare(
-      `INSERT OR IGNORE INTO topics
-        (id, headline, neutral_summary, domain_theme, category, is_ai_related, ai_circle_tier, ai_tags_json, tags_json, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-    )
-    .run(
+  insert().run(
       id,
       headline,
       source.excerpt,
@@ -121,33 +147,31 @@ export interface EmbeddingReconcileSummary {
   calls: number
 }
 
-function protectedTopicIdsForRerank(database: DatabaseSync): Set<string> {
-  const ids = new Set<string>()
-  for (const row of database.prepare(`
-    SELECT topic_id FROM progress_receipts
-    UNION SELECT topic_id FROM evidence_exclusions
-    UNION SELECT topic_id FROM topic_rumor_state WHERE user_override_state IS NOT NULL
-    UNION SELECT entity_id AS topic_id FROM dossier_items WHERE item_kind = 'topic'
-  `).all()) ids.add(String(row.topic_id))
-  return ids
-}
-
-function moveSourceToTopic(database: DatabaseSync, sourceId: string, fromTopicId: string | null, toTopicId: string): boolean {
-  if (fromTopicId === toTopicId) return false
-  const target = database.prepare('SELECT id FROM topics WHERE id = ?').get(toTopicId)
-  if (!target) return false
-  const protectedIds = protectedTopicIdsForRerank(database)
-  return savePublisherBatch(() => {
-    database.prepare('DELETE FROM topic_sources WHERE source_id = ?').run(sourceId)
-    database.prepare('INSERT OR IGNORE INTO topic_sources (topic_id, source_id) VALUES (?, ?)').run(toTopicId, sourceId)
-    if (fromTopicId && !protectedIds.has(fromTopicId)) {
-      database.prepare('DELETE FROM topics WHERE id = ? AND NOT EXISTS (SELECT 1 FROM topic_sources WHERE topic_id = ?)')
-        .run(fromTopicId, fromTopicId)
-    }
-    updateMetrics(toTopicId)
-    if (fromTopicId && database.prepare('SELECT 1 FROM topics WHERE id = ?').get(fromTopicId)) updateMetrics(fromTopicId)
-    return true
-  })
+function prepareRerankMove(database: DatabaseSync) {
+  const exists = database.prepare('SELECT 1 FROM topics WHERE id = ?')
+  const protectsTopic = database.prepare(`
+    SELECT EXISTS (SELECT 1 FROM progress_receipts WHERE topic_id = :topic_id)
+      OR EXISTS (SELECT 1 FROM evidence_exclusions WHERE topic_id = :topic_id)
+      OR EXISTS (SELECT 1 FROM topic_rumor_state WHERE topic_id = :topic_id AND user_override_state IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM dossier_items WHERE entity_id = :topic_id AND item_kind = 'topic') AS protected
+  `)
+  const unlink = database.prepare('DELETE FROM topic_sources WHERE source_id = ?')
+  const attach = database.prepare('INSERT OR IGNORE INTO topic_sources (topic_id, source_id) VALUES (?, ?)')
+  const deleteEmpty = database.prepare('DELETE FROM topics WHERE id = ? AND NOT EXISTS (SELECT 1 FROM topic_sources WHERE topic_id = ?)')
+  const update = prepareTopicMetrics(database)
+  return (sourceId: string, fromTopicId: string | null, toTopicId: string): boolean => {
+    if (fromTopicId === toTopicId || !exists.get(toTopicId)) return false
+    // Re-read protection after the asynchronous model response, not at batch start.
+    const protectedFrom = fromTopicId && Boolean(protectsTopic.get({ ':topic_id': fromTopicId })?.protected)
+    return savePublisherBatch(() => {
+      unlink.run(sourceId)
+      attach.run(toTopicId, sourceId)
+      if (fromTopicId && !protectedFrom) deleteEmpty.run(fromTopicId, fromTopicId)
+      update(toTopicId)
+      if (fromTopicId && exists.get(fromTopicId)) update(fromTopicId)
+      return true
+    })
+  }
 }
 
 // Quota and tie-breaking depend on order. Pull only the next candidate after settlement.
@@ -179,20 +203,23 @@ export async function reconcileEmbeddingReranks(
   const database = db()
   const candidates = options.candidates ?? loadMatchCandidates(options.windowHours ?? 72, options.now?.() ?? Date.now())
   const uniqueIds = [...new Set(sourceIds)].sort()
+  const bySource = database.prepare(`
+    SELECT s.*, ts.topic_id FROM sources AS s
+    LEFT JOIN topic_sources AS ts ON ts.source_id = s.id
+    WHERE s.id = ? LIMIT 1
+  `)
+  const linkedSources = database.prepare('SELECT COUNT(*) AS n FROM topic_sources WHERE topic_id = ?')
+  let move: ReturnType<typeof prepareRerankMove> | undefined
   await visitSerially(uniqueIds, async (sourceId) => {
     if (runtime.quota.remaining() <= 0) return false
-    const row = database.prepare(`
-      SELECT s.*, ts.topic_id FROM sources AS s
-      LEFT JOIN topic_sources AS ts ON ts.source_id = s.id
-      WHERE s.id = ? LIMIT 1
-    `).get(sourceId) as DbRow | undefined
+    const row = bySource.get(sourceId) as DbRow | undefined
     if (!row) return
     const source = sourceFromRow(row)
     const currentTopicId = row.topic_id ? String(row.topic_id) : null
     // 已强命中的多来源专题不参与重排；仅单来源/新建来源（灰区）值得付出向量调用成本。
     const lexical = candidates.match(clusterMatchSource(source), threshold)
     if (lexical && lexical.score >= threshold && currentTopicId) {
-      const linkedCount = database.prepare('SELECT COUNT(*) AS n FROM topic_sources WHERE topic_id = ?').get(currentTopicId) as { n?: number } | undefined
+      const linkedCount = linkedSources.get(currentTopicId)
       if (Number(linkedCount?.n ?? 0) > 1) return
     }
     const grays = candidates.findGrayZoneCandidates(clusterMatchSource(source), {
@@ -236,7 +263,7 @@ export async function reconcileEmbeddingReranks(
         summary.fallbacks += 1
       }
     })
-    if (best.id && moveSourceToTopic(database, sourceId, currentTopicId, best.id)) summary.moved += 1
+    if (best.id && (move ??= prepareRerankMove(database))(sourceId, currentTopicId, best.id)) summary.moved += 1
   })
   return summary
 }
@@ -434,12 +461,52 @@ export function selectRepresentativeSource(sources: SourceItem[]): SourceItem | 
     Date.parse(b.publishedAt) - Date.parse(a.publishedAt) || a.id.localeCompare(b.id))[0]
 }
 
+const WRITE_TOPIC_METRICS = `UPDATE topics
+  SET headline = ?, neutral_summary = ?, domain_theme = ?, culture_tags_json = ?, category = ?, is_ai_related = ?, ai_circle_tier = ?, ai_tags_json = ?, heat_index = ?, temperature_gap_score = ?, temperature_gap_label = ?, sparkline_json = ?, updated_at = ?
+  WHERE id = ?`
+
+function prepareTopicMetrics(database: DatabaseSync) {
+  const metadata = database.prepare('SELECT sparkline_json, category FROM topics WHERE id = ?')
+  const list = database.prepare(
+    'SELECT s.* FROM sources s JOIN topic_sources ts ON ts.source_id = s.id WHERE ts.topic_id = ? ORDER BY s.published_at DESC, s.id ASC',
+  )
+  const write = database.prepare(WRITE_TOPIC_METRICS)
+  return (topicId: string) => writeTopicMetrics(write, topicId, metadata.get(topicId), list.all(topicId).map(sourceFromRow))
+}
+
 export function updateMetrics(topicId: string): void {
-  const database = db()
-  const existingTopic = database
-    .prepare('SELECT sparkline_json, category FROM topics WHERE id = ?')
-    .get(topicId) as DbRow | undefined
-  const sources = sourcesForTopic(topicId)
+  prepareTopicMetrics(db())(topicId)
+}
+
+/** Read a bounded topic/source join for each chunk while retaining the exact old metrics computation. */
+export function updateTopicMetricsBatch(database: DatabaseSync, topicIds: Iterable<string>): void {
+  const read = database.prepare(`
+    SELECT t.id AS metric_topic_id, t.sparkline_json AS metric_sparkline, t.category AS metric_category, s.*
+    FROM topics t JOIN topic_sources ts ON ts.topic_id = t.id JOIN sources s ON s.id = ts.source_id
+    WHERE t.id IN (SELECT value FROM json_each(?))
+    ORDER BY t.id ASC, s.published_at DESC, s.id ASC
+  `)
+  const write = database.prepare(WRITE_TOPIC_METRICS)
+  for (const ids of topicIdBatches(topicIds)) {
+    const topics = new Map<string, { metadata: DbRow; sources: SourceItem[] }>()
+    for (const row of read.iterate(JSON.stringify(ids))) {
+      const id = String(row.metric_topic_id)
+      let entry = topics.get(id)
+      if (!entry) {
+        entry = { metadata: { sparkline_json: row.metric_sparkline, category: row.metric_category }, sources: [] }
+        topics.set(id, entry)
+      }
+      entry.sources.push(sourceFromRow(row))
+    }
+    // Preserve the same write order as the original caller iteration.
+    for (const id of ids) {
+      const entry = topics.get(id)
+      if (entry) writeTopicMetrics(write, id, entry.metadata, entry.sources)
+    }
+  }
+}
+
+function writeTopicMetrics(write: StatementSync, topicId: string, existingTopic: DbRow | undefined, sources: SourceItem[]): void {
   const latest = sources[0]
   if (!latest) return
 
@@ -485,13 +552,7 @@ export function updateMetrics(topicId: string): void {
   const aiTags = aiCircle.aiTags
   const theme = categoryToDomainTheme(category)
 
-  database
-    .prepare(
-      `UPDATE topics
-       SET headline = ?, neutral_summary = ?, domain_theme = ?, culture_tags_json = ?, category = ?, is_ai_related = ?, ai_circle_tier = ?, ai_tags_json = ?, heat_index = ?, temperature_gap_score = ?, temperature_gap_label = ?, sparkline_json = ?, updated_at = ?
-       WHERE id = ?`,
-    )
-    .run(
+  write.run(
       headline,
       leadSource.excerpt,
       theme ?? null,

@@ -1,8 +1,8 @@
-import { useId, useRef } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
 import type { ArticleBlock } from '@/contracts/backend'
 import type { LocalImportedDoc } from '@/contracts/r23'
 import { useI18n } from '@/i18n/useI18n'
-import { useDialogFocus } from '@/lib/use-dialog-focus'
+import { articleBlockIdentity, withContentKeys } from '@/lib/reader-content-keys'
 
 function LocalPaperBlock({ block }: { block: ArticleBlock }) {
   switch (block.type) {
@@ -12,10 +12,51 @@ function LocalPaperBlock({ block }: { block: ArticleBlock }) {
     case 'code': return <pre><code>{block.text}</code></pre>
     case 'list': {
       const Tag = block.ordered ? 'ol' : 'ul'
-      return <Tag>{block.items.map((item, index) => <li key={index}>{item}</li>)}</Tag>
+      return <Tag>{withContentKeys(block.items, (item) => item).map(({ key, item }) => <li key={key}>{item}</li>)}</Tag>
     }
     default: return null
   }
+}
+
+function LocalPaperDialog({ document, onClose }: { document: LocalImportedDoc; onClose: () => void }) {
+  const { t } = useI18n()
+  const titleId = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  useLayoutEffect(() => {
+    const panel = dialog.current
+    if (!panel) return
+    const prior = panel.ownerDocument.activeElement
+    if (!panel.open) panel.showModal()
+    return () => {
+      if (panel.open) panel.close()
+      // AppShell removes its explicit background inert attribute after the dialog closes.
+      window.requestAnimationFrame(() => {
+        if (prior instanceof HTMLElement && prior.isConnected && !prior.closest('[inert]') &&
+          !panel.ownerDocument.querySelector('[aria-modal="true"]')) {
+          prior.focus({ preventScroll: true })
+        }
+      })
+    }
+  }, [])
+
+  return (
+    <dialog
+      ref={dialog} aria-modal="true" aria-labelledby={titleId}
+      data-r30-drop-document="" className="gn-r30-local-doc"
+      onCancel={(event) => { event.preventDefault(); onClose() }}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      <header>
+        <span className="gn-meta">{t('r23.kind.localDoc')}</span>
+        <button type="button" onClick={onClose} className="gn-r30-local-doc-close">{t('common.close')}</button>
+      </header>
+      <article className="gn-body">
+        <h2 id={titleId} className="gn-section-title">{document.title}</h2>
+        {withContentKeys(document.blocks, articleBlockIdentity).map(({ key, item }) => <LocalPaperBlock key={key} block={item} />)}
+      </article>
+    </dialog>
+  )
 }
 
 export function DropImportOverlay({ dragging, localDocument, onClose }: {
@@ -24,26 +65,7 @@ export function DropImportOverlay({ dragging, localDocument, onClose }: {
   onClose: () => void
 }) {
   const { t } = useI18n()
-  const titleId = useId()
-  const panel = useRef<HTMLDivElement>(null)
-  useDialogFocus(panel, onClose, Boolean(localDocument))
-
-  if (localDocument) {
-    return (
-      <div className="gn-r30-local-doc-backdrop">
-        <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} data-r30-drop-document="" className="gn-r30-local-doc">
-          <header>
-            <span className="gn-meta">{t('r23.kind.localDoc')}</span>
-            <button type="button" onClick={onClose} className="gn-r30-local-doc-close" data-autofocus>{t('common.close')}</button>
-          </header>
-          <article className="gn-body">
-            <h2 id={titleId} className="gn-section-title">{localDocument.title}</h2>
-            {localDocument.blocks.map((block, index) => <LocalPaperBlock key={index} block={block} />)}
-          </article>
-        </div>
-      </div>
-    )
-  }
+  if (localDocument) return <LocalPaperDialog document={localDocument} onClose={onClose} />
   if (!dragging) return null
   return (
     <div className="gn-r30-drop-backdrop" data-r30-drop-overlay="">

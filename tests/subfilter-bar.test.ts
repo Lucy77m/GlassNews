@@ -15,10 +15,15 @@ import {
 } from '@/lib/subfilter-scroll'
 
 const ROOT_DIR = resolve(__dirname, '..')
-const SUBFILTER_SOURCE = readFileSync(
-  resolve(ROOT_DIR, 'src/components/common/SubfilterBar.tsx'),
-  'utf8',
-)
+const SUBFILTER_SOURCE = [
+  'SubfilterBar.tsx',
+  'SubfilterActions.tsx',
+  'SubfilterLabels.tsx',
+  'SubfilterScrollTrack.tsx',
+  'useSubfilterLabelGesture.ts',
+  'useSubfilterScrollLayout.ts',
+  'useSubfilterContext.ts',
+].map((file) => readFileSync(resolve(ROOT_DIR, 'src/components/common', file), 'utf8')).join('\n')
 const GLOBALS_CSS = readGlobalStyles()
 
 describe('R6 subfilter overflow measurement', () => {

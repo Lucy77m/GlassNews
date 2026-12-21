@@ -1,4 +1,5 @@
-import type { CapsuleStatus } from '@/contracts/glassnews'
+import type { CapsuleStatus, PredictionCapsule } from '@/contracts/glassnews'
+import { resolveReviewBucket } from '@/lib/review-queue'
 import { tr } from '@/i18n/runtime'
 
 export type LedgerQueueFilter = 'all' | 'due_today' | 'upcoming' | 'snoozed' | 'verified' | 'invalid_date'
@@ -33,6 +34,67 @@ export const VERIFY_OUTCOMES: Array<{ value: VerifiedOutcome; glyph: string; lab
   { value: 'verified_reversed', glyph: '✕', get label() { return tr('aiDesk.notEstablished') } },
   { value: 'verified_unclear', glyph: '?', get label() { return tr('aiDesk.unableToJudge') } },
 ]
+
+export function countLedgerBuckets(capsules: PredictionCapsule[], now: Date) {
+  let overdue = 0
+  let dueToday = 0
+  let upcoming = 0
+  let snoozed = 0
+  let verified = 0
+  let invalidDate = 0
+  for (const item of capsules) {
+    const b = resolveReviewBucket(item, now)
+    if (b === 'overdue') overdue += 1
+    else if (b === 'due_today') dueToday += 1
+    else if (b === 'upcoming') upcoming += 1
+    else if (b === 'snoozed') snoozed += 1
+    else if (b === 'invalid_date') invalidDate += 1
+    else verified += 1
+  }
+  return {
+    all: capsules.length,
+    overdue,
+    dueToday,
+    dueCombined: overdue + dueToday,
+    upcoming,
+    snoozed,
+    verified,
+    invalidDate,
+  }
+}
+
+export function filterLedgerCapsules(
+  capsules: PredictionCapsule[],
+  queueFilter: LedgerQueueFilter,
+  verifiedSubFilter: VerifiedSubFilter,
+  now: Date,
+) {
+  return capsules.filter((item) => {
+    const bucket = resolveReviewBucket(item, now)
+    if (queueFilter === 'all') return true
+    if (queueFilter === 'due_today') {
+      return bucket === 'overdue' || bucket === 'due_today'
+    }
+    if (queueFilter === 'upcoming') return bucket === 'upcoming'
+    if (queueFilter === 'snoozed') return bucket === 'snoozed'
+    if (queueFilter === 'invalid_date') return bucket === 'invalid_date'
+    const isVerified = bucket === 'verified' || bucket === 'unclear'
+    if (!isVerified) return false
+    return verifiedSubFilter === 'all' || item.status === verifiedSubFilter
+  })
+}
+
+export function buildLedgerFilterOptions(counts: ReturnType<typeof countLedgerBuckets>) {
+  const byFilter: Record<LedgerQueueFilter, number> = {
+    all: counts.all,
+    due_today: counts.dueCombined,
+    upcoming: counts.upcoming,
+    snoozed: counts.snoozed,
+    verified: counts.verified,
+    invalid_date: counts.invalidDate,
+  }
+  return QUEUE_FILTERS.map((item) => ({ value: item.id, label: `${item.label} (${byFilter[item.id]})` }))
+}
 
 export function isValidHttpUrl(raw: string): boolean {
   try {

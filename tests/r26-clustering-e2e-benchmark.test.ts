@@ -162,11 +162,7 @@ function mockEmbeddingFetch() {
     calls.push(...inputs)
     const isSoldierPair = inputs.length === 2 && inputs.every((text) => text.includes('Maduro')) &&
       inputs.some((text) => text.includes('Polymarket')) && inputs.some((text) => text.includes('wire fraud'))
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ embeddings: isSoldierPair ? [[1, 0], [1, 0]] : [[1, 0], [0, 1]] }),
-    } as unknown as Response
+    return Response.json({ embeddings: isSoldierPair ? [[1, 0], [1, 0]] : [[1, 0], [0, 1]] })
   }) as never
   return { fetchImpl, calls, spy: fetchImpl as unknown as ReturnType<typeof vi.fn> }
 }
@@ -183,8 +179,9 @@ afterEach(() => {
 })
 
 afterAll(() => {
-  mkdirSync('artifacts/r26', { recursive: true })
-  writeFileSync('artifacts/r26/clustering-report.json', JSON.stringify(reports, null, 2) + '\n')
+  const outputDir = process.env.GLASSNEWS_R26_BENCH_ARTIFACT_DIR ?? 'artifacts/r26'
+  mkdirSync(outputDir, { recursive: true })
+  writeFileSync(join(outputDir, 'clustering-report.json'), JSON.stringify(reports, null, 2) + '\n')
 })
 
 describe('R26 end-to-end clustering benchmark (independent public multi-source snapshot)', () => {

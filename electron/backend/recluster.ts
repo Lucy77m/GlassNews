@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ReclusterRecentOptions, ReclusterRecentResult } from '../../src/contracts/r9'
 import { db, resolveSensitivityThreshold, savePublisherBatch, sourceFromRow } from './source-utils'
-import { clusterMatchSource, ensureTopicForSource, loadMatchCandidates, reconcileEmbeddingReranks, updateMetrics, type EmbeddingReconcileOptions } from './topic-store'
+import { clusterMatchSource, loadMatchCandidates, prepareTopicAssignment, reconcileEmbeddingReranks, topicIdBatches, TOPIC_WRITE_BATCH_SIZE, updateTopicMetricsBatch, type EmbeddingReconcileOptions } from './topic-store'
 import { collectProtectedEntities } from './storage-maintenance'
-import { rebuildSearchIndex } from './search-index'
+import { refreshSearchAfterRecluster } from './search-rebuild'
 import { applyActiveCurationOverrides } from './topic-curation'
 import { tryAcquireSyncLease } from '../sync-coordinator'
 
@@ -53,10 +53,11 @@ export function reclusterRecentTopics(options: ReclusterRecentOptions = {}): Rec
         if (!moving.has(sourceId)) moving.set(sourceId, sourceFromRow(row))
       }
 
-      const unlink = database.prepare('DELETE FROM topic_sources WHERE source_id = ?')
-      for (const id of moving.keys()) unlink.run(id)
-      const deleteEmptyTopic = database.prepare('DELETE FROM topics WHERE id = ? AND NOT EXISTS (SELECT 1 FROM topic_sources WHERE topic_id = ?)')
-      for (const id of affectedTopics) deleteEmptyTopic.run(id, id)
+      const unlink = database.prepare('DELETE FROM topic_sources WHERE source_id IN (SELECT value FROM json_each(?))')
+      for (const batch of topicIdBatches(moving.keys())) unlink.run(JSON.stringify(batch))
+      const deleteEmptyTopics = database.prepare(`DELETE FROM topics WHERE id IN (SELECT value FROM json_each(?))
+        AND NOT EXISTS (SELECT 1 FROM topic_sources WHERE topic_id = topics.id)`)
+      for (const batch of topicIdBatches(affectedTopics)) deleteEmptyTopics.run(JSON.stringify(batch))
 
       const candidates = loadMatchCandidates(windowHours, started, protectedIds)
       // 确定性入库排序：按发布时间升序、来源 ID 字典序重放，消除数据库连接顺序/并发批次差异。
@@ -64,20 +65,25 @@ export function reclusterRecentTopics(options: ReclusterRecentOptions = {}): Rec
         const delta = Date.parse(a.publishedAt) - Date.parse(b.publishedAt)
         return (Number.isFinite(delta) ? delta : 0) || a.id.localeCompare(b.id)
       })
-      const attach = database.prepare('INSERT OR IGNORE INTO topic_sources (topic_id, source_id) VALUES (?, ?)')
+      const attach = database.prepare(`INSERT OR IGNORE INTO topic_sources (topic_id, source_id)
+        SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?) ORDER BY key`)
+      const assign = prepareTopicAssignment(database)
+      const links: Array<[string, string]> = []
       for (const source of ordered) {
-        const id = ensureTopicForSource(source, sensitivity, candidates)
-        attach.run(id, source.id)
+        const id = assign(source, sensitivity, candidates)
+        links.push([id, source.id])
         candidates.appendSource(id, clusterMatchSource(source))
         affectedTopics.add(id)
+        // Scoring remains serial and immediately updates the in-memory index.
+        // Only write the resolved memberships in batches inside the same transaction.
+        if (links.length === TOPIC_WRITE_BATCH_SIZE) attach.run(JSON.stringify(links.splice(0)))
       }
-      for (const id of affectedTopics) {
-        if (!protectedIds.has(id)) updateMetrics(id)
-      }
+      if (links.length) attach.run(JSON.stringify(links))
+      updateTopicMetricsBatch(database, [...affectedTopics].filter((id) => !protectedIds.has(id)))
       // 重算后强制保真人工合并/拆分纠偏，避免被自动聚类覆盖。
       applyActiveCurationOverrides(database)
       const topicsAfter = count()
-      const rebuiltSearchDocs = rebuildSearchIndex(database).totalDocs
+      const rebuiltSearchDocs = refreshSearchAfterRecluster(database).totalDocs
       return {
         ok: true, windowHours, scannedSources: moving.size, topicsBefore, topicsAfter,
         mergedTopics: Math.max(0, topicsBefore - topicsAfter), protectedTopics: protectedIds.size,

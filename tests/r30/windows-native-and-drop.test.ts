@@ -6,6 +6,7 @@ import { classifyWindowDrop, hasDropCueType, MAX_DROPPED_DOCUMENT_BYTES, parseDr
 import { useWindowDropImport } from '@/app/hooks/useWindowDropImport'
 import { DropImportOverlay } from '@/components/shell/DropImportOverlay'
 import type { LocalImportedDoc, LocalImportedDocMeta } from '@/contracts/r23'
+import { articleBlockIdentity, withContentKeys } from '@/lib/reader-content-keys'
 import { peekCaptureIntent, setCaptureIntent } from '@/lib/capture-intent'
 import { dismissToast, getToast } from '@/lib/toast-store'
 
@@ -28,6 +29,21 @@ const documentFixture: LocalImportedDoc = {
 }
 
 describe('R30 W1 · native window file and link drop rules', () => {
+  it('keeps duplicate block and list identities distinct across unrelated insertion', () => {
+    const blocks = [
+      { type: 'paragraph', text: 'Repeated' },
+      { type: 'list', ordered: false, items: ['a|b', 'c'] },
+      { type: 'list', ordered: true, items: ['a', 'b|c'] },
+      { type: 'paragraph', text: 'Repeated' },
+    ] satisfies LocalImportedDoc['blocks']
+    const before = withContentKeys(blocks, articleBlockIdentity)
+    expect(new Set(before.map(({ key }) => key)).size).toBe(4)
+    const next = withContentKeys([{ type: 'heading', level: 3, text: 'Unrelated' }, ...blocks], articleBlockIdentity)
+    expect(next.slice(1)).toEqual(before)
+    expect(withContentKeys(['one', 'two', 'one'], (item) => item).map(({ key }) => key))
+      .toEqual(['1:one', '1:two', '2:one'])
+  })
+
   it.each(['notes.md', 'notes.MARKDOWN', 'news.html', 'news.HTM', 'notes.txt'])('accepts one selected supported document: %s', (name) => {
     const file = new File(['A local document'], name)
     expect(classifyWindowDrop(transfer(['Files'], [file]))).toEqual({ kind: 'document', file })
@@ -101,6 +117,8 @@ describe('R30 W1 · capture listeners and paper viewer in a local DOM fixture', 
   const reads = vi.fn()
   const capture = vi.fn()
   const fetch = vi.fn()
+  const showNativeModal = vi.fn()
+  const closeNativeModal = vi.fn()
   let host: HTMLElement
 
   function Harness({ blocked = false, enabled = true }: { blocked?: boolean; enabled?: boolean }) {
@@ -120,6 +138,17 @@ describe('R30 W1 · capture listeners and paper viewer in a local DOM fixture', 
     vi.stubGlobal('cancelAnimationFrame', () => undefined)
     vi.stubGlobal('fetch', fetch)
     Object.defineProperty(fixture.window, 'glassNewsDesktop', { configurable: true, value: { r23: { localDocs: { import: imports, get: reads } } } })
+    // Linkedom lacks the browser's top-layer methods; the fixture records the exact calls.
+    const makeElement = fixture.document.createElement.bind(fixture.document)
+    vi.spyOn(fixture.document, 'createElement').mockImplementation((tag) => {
+      const element = makeElement(tag)
+      if (String(tag) === 'dialog') Object.defineProperties(element, {
+        open: { get: () => element.hasAttribute('open') },
+        showModal: { value: () => { showNativeModal(); element.setAttribute('open', '') } },
+        close: { value: () => { closeNativeModal(); element.removeAttribute('open') } },
+      })
+      return element
+    })
     host = fixture.document.getElementById('root')!
     const { createRoot } = await import('react-dom/client')
     root = createRoot(host)
@@ -142,6 +171,9 @@ describe('R30 W1 · capture listeners and paper viewer in a local DOM fixture', 
     reads.mockReset()
     capture.mockReset()
     fetch.mockReset()
+    vi.restoreAllMocks()
+    showNativeModal.mockReset()
+    closeNativeModal.mockReset()
     vi.unstubAllGlobals()
   })
 
@@ -194,7 +226,10 @@ describe('R30 W1 · capture listeners and paper viewer in a local DOM fixture', 
     expect(imports).toHaveBeenCalledExactlyOnceWith({ fileName: 'release-notes.md', content: '# Release notes' })
     expect(reads).toHaveBeenCalledExactlyOnceWith(metadata.id)
     const dialog = host.querySelector('[data-r30-drop-document]')
-    expect(dialog?.getAttribute('role')).toBe('dialog')
+    expect(dialog?.tagName).toBe('DIALOG')
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(dialog?.hasAttribute('open')).toBe(true)
+    expect(showNativeModal).toHaveBeenCalledOnce()
     expect(dialog?.textContent).toContain(documentFixture.plainText)
     expect(dialog?.querySelector('[data-glass-host], img, iframe')).toBeNull()
     expect(capture).not.toHaveBeenCalled()
@@ -203,5 +238,24 @@ describe('R30 W1 · capture listeners and paper viewer in a local DOM fixture', 
     expect(close).not.toBeNull()
     await act(() => { close?.dispatchEvent(new window.Event('click', { bubbles: true })) })
     expect(host.querySelector('[data-r30-drop-document]')).toBeNull()
+    expect(closeNativeModal).toHaveBeenCalledOnce()
+  })
+
+  it('synchronizes native Escape cancellation and blocks a second drop while the modal is open', async () => {
+    imports.mockResolvedValue({ ok: true, doc: metadata })
+    reads.mockResolvedValue(documentFixture)
+    await mount()
+    const file = new File(['# Release notes'], 'release-notes.md')
+    await dispatch('drop', transfer(['Files'], [file]))
+    const dialog = host.querySelector('dialog')
+    expect(dialog?.hasAttribute('open')).toBe(true)
+    expect(await dispatch('drop', transfer(['Files'], [file]))).toBe(true)
+    expect(imports).toHaveBeenCalledOnce()
+    expect(getToast()?.message).toBe('r30.drop.closePanel')
+    const cancel = new window.Event('cancel', { cancelable: true })
+    await act(() => { dialog?.dispatchEvent(cancel) })
+    expect(cancel.defaultPrevented).toBe(true)
+    expect(host.querySelector('dialog')).toBeNull()
+    expect(closeNativeModal).toHaveBeenCalledOnce()
   })
 })

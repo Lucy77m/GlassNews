@@ -1,0 +1,53 @@
+import { useMemo } from 'react'
+import { FrontPageOverview } from './FrontPageOverview'
+import type { PulseWorkspaceParts } from './pulse-workspace-model'
+
+export function PulseScopedFrontPage({ model, rail }: PulseWorkspaceParts) {
+  const {
+    settings, domainFilter, clusters, lifecycleFilter, regionFilter, unreadOnly, readState, revision,
+    frontMode, frontPageTick, overviewScrollRef, handleOpenTopicFromFrontPage, handleOpenDifference,
+    onToast, setLifecycleFilter, setRegionFilter, setUnreadOnly, setPinnedReadId,
+  } = model
+  const { category, subfilter, includeBroadAi, selectSubfilter, toggleIncludeBroadAi } = rail
+  const customScope = useMemo(() => domainFilter.startsWith('custom:')
+    ? { key: domainFilter as `custom:${string}`, topicIds: clusters.map(item => item.id) }
+    : undefined, [domainFilter, clusters])
+  const readTopicIds = useMemo(() => {
+    if (!readState) return undefined
+    const ids: string[] = []
+    for (const key of readState.readKeys) {
+      if (key.startsWith('topic:')) ids.push(key.slice('topic:'.length))
+    }
+    return ids
+  }, [readState])
+  const handleClearFrontFilters = () => {
+    setLifecycleFilter('all')
+    setRegionFilter('all')
+    setUnreadOnly(false)
+    setPinnedReadId(null)
+    selectSubfilter('all')
+    if (includeBroadAi) toggleIncludeBroadAi()
+  }
+  return (
+      <div className={frontMode === 'overview' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
+        <FrontPageOverview
+          settings={settings}
+          category={category ?? undefined}
+          customScope={customScope}
+          lifecycleFilter={lifecycleFilter}
+          regionFilter={regionFilter}
+          unreadOnly={unreadOnly}
+          subfilter={subfilter}
+          includeBroadAi={includeBroadAi}
+          readTopicIds={readTopicIds}
+          onClearFilters={handleClearFrontFilters}
+          revision={revision}
+          refreshToken={frontPageTick}
+          scrollRef={overviewScrollRef}
+          onOpenTopic={(topicId) => void handleOpenTopicFromFrontPage(topicId)}
+          onOpenDifference={handleOpenDifference}
+          onToast={onToast}
+        />
+      </div>
+  )
+}

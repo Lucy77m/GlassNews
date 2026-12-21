@@ -110,6 +110,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
     buildBackup: () => buildFullWorkspaceBackup(),
     isPortable: isPortableBuild(),
     isTest: Boolean(process.env.VITEST) || process.env.NODE_ENV === 'test',
+    onLastRunWriteError: () => ctx.logger?.warn('automatic workspace backup lastRunAt write failed'),
   })
 
   async function runDueAutoBackup(): Promise<void> {

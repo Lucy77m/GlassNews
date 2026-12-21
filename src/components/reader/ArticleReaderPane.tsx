@@ -1,23 +1,21 @@
 import { editorialTriggerProps, isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import { readerTopicHeat } from '@/core/r29-source-metrics'
-import { welcomeProgress } from '@/lib/welcome-progress'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { ExternalLink } from 'lucide-react'
-import { EditorialButton } from '@/components/common/EditorialButton'
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { SourceItem } from '@/contracts/glassnews'
-import { displaySourceName, formatDateZh, openExternalUrl } from '@/lib/format'
-import { useReadingProgress } from '@/lib/use-reading-progress'
+import type { ArticleDocument } from '@/contracts/backend'
+import { displaySourceName, formatDateZh } from '@/lib/format'
 import type { ReadingResumeIntent } from '@/lib/continue-reading'
 import { useReaderFlowKeys } from './hooks/useReaderFlowKeys'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ReaderFindLayer } from './ReaderFindLayer'
 import { ArticleTocPopover } from './ArticleTocPopover'
-import { HighlightToolbar } from './HighlightToolbar'
 import { ImageLightbox } from './ImageLightbox'
 import { ArticleImageRetryContext, createArticleImageRetryScope } from './article-image-retries'
 import { ArticleToolbar } from './ArticleToolbar'
 import { ArticleReaderBody } from './ArticleReaderBody'
+import { ArticleOriginalFrame, ReaderHighlightOverlay, ReaderProgressTrack } from './ArticleReaderPresentation'
+import { useArticleReadingActivity } from './hooks/useArticleReadingActivity'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { FeedDiscoveryButton } from './FeedDiscoveryButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
@@ -25,13 +23,10 @@ import { useArticleAutoTranslation, useArticleDocument } from './hooks/useArticl
 import { useArticleHighlightsController } from './hooks/useArticleHighlightsController'
 import { useArticleReaderTools, useReaderFindShortcut } from './hooks/useArticleReaderTools'
 import { useReaderWebHost } from './hooks/useReaderWebHost'
-import { useI18n } from '@/i18n/useI18n'
-import type { I18nKey } from '@/i18n'
+import { useI18n, type UseI18nResult } from '@/i18n/useI18n'
 import { tr } from '@/i18n/runtime'
-import { classifyReaderWebError, type ReaderWebErrorCategory } from '@/core/state-honesty-pure'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { collectSpotlightKeywords } from '@/lib/spotlight-match'
-import { useReadingHistoryRecorder } from '@/lib/use-reading-history-recorder'
 
 export type ArticleReaderPaneProps = {
   source: SourceItem
@@ -59,28 +54,6 @@ export type ArticleReaderPaneProps = {
 
 export { ProxiedArticleImage } from './ArticleBlockList'
 
-const READER_WEB_ERROR_KEYS: Record<ReaderWebErrorCategory, I18nKey> = {
-  certificate: 'common.readerWebErrorCertificate',
-  timeout: 'common.readerWebErrorTimeout',
-  proxy: 'common.readerWebErrorProxy',
-  connection: 'common.readerWebErrorConnection',
-  dns: 'common.readerWebErrorDns',
-  offline: 'common.readerWebErrorOffline',
-  blocked: 'common.readerWebErrorBlocked',
-  unknown: 'common.readerWebErrorUnknown',
-}
-
-const READER_WEB_ERROR_HINT_KEYS: Record<ReaderWebErrorCategory, I18nKey> = {
-  certificate: 'common.readerWebErrorCertificateHint',
-  timeout: 'common.readerWebErrorTimeoutHint',
-  proxy: 'common.readerWebErrorProxyHint',
-  connection: 'common.readerWebErrorConnectionHint',
-  dns: 'common.readerWebErrorDnsHint',
-  offline: 'common.readerWebErrorOfflineHint',
-  blocked: 'common.readerWebErrorBlockedHint',
-  unknown: 'common.readerWebErrorUnknownHint',
-}
-
 export function ArticleReaderPane(props: ArticleReaderPaneProps) {
   return <ArticleReaderSession key={JSON.stringify([props.source.id, props.source.url])} {...props} />
 }
@@ -106,9 +79,7 @@ function ArticleReaderSession({
 }: ArticleReaderPaneProps) {
   const { t } = useI18n()
   const audioSnapshot = useSyncExternalStore((listener) => getBroadsheetAudio().subscribe(listener), () => getBroadsheetAudio().getSnapshot(), () => getBroadsheetAudio().getSnapshot())
-  const activeReadSegmentId = audioSnapshot.active ? audioSnapshot.segments[audioSnapshot.currentIndex]?.id : undefined
-  const activeReadBlockIndex = activeReadSegmentId && activeReadSegmentId.startsWith('article-') ? Number(activeReadSegmentId.split('-')[1]) : null
-  const spotlightKeywords = collectSpotlightKeywords(settings?.sources.boostKeywords, settings?.navigation.personalTracks, settings?.reading.spotlightKeywords)
+  const { activeReadBlockIndex, spotlightKeywords } = describeReadingFocus(audioSnapshot, settings)
 
   const [sourceStack, setSourceStack] = useState<SourceItem[]>([source])
   const bodyScrollRef = useRef<HTMLDivElement | null>(null)
@@ -129,14 +100,15 @@ function ArticleReaderSession({
     readingMinutes, findMatches, safeFindActiveIndex, findSpansByBlock, listFindSpansByBlock,
     handleImageResolved, handleOpenLightbox, handleJumpToc,
   } = useArticleReaderTools({ doc, fallbackSummary, bodyScrollRef })
-  const effectiveWebViewSuppressed = webViewSuppressed || readerMenuOpen || tocOpen || lightboxIndex !== null
+  const hasReaderOverlay = readerOverlaySuppressesWeb(webViewSuppressed, readerMenuOpen, lightboxIndex)
+  const effectiveWebViewSuppressed = hasReaderOverlay || tocOpen
   const {
     inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode, clearWebSession, clearingWebSession, suppressAutoTranslation,
   } = useReaderWebHost({ activeSource, doc, loading, settings, startInPureMode, effectiveWebViewSuppressed })
   useArticleAutoTranslation(settings, suppressAutoTranslation, article)
   useReaderFindShortcut({
     inWebMode, articleRootRef, setTocOpen, setFindOpen, captureShortcut: settings?.shortcuts.globalCapture,
-    blocked: webViewSuppressed || readerMenuOpen || lightboxIndex !== null || (!inWebMode && !doc?.blocks.length),
+    blocked: readerFindBlocked(hasReaderOverlay, inWebMode, doc),
   })
   const {
     highlights, highlightsByBlock, flashHighlightId, toolbarState, setToolbarState, updateHighlight,
@@ -163,184 +135,32 @@ function ArticleReaderSession({
     onBack?.()
   }
 
-  const { scrollRatio, canResume, savedPercent, resumeReading, dismissResume } = useReadingProgress(
-    activeSource.url,
-    bodyScrollRef,
-    !inWebMode && !loading && Boolean(doc && doc.blocks.length > 0),
-    resumeIntent,
-  )
-
-  const readable = inWebMode ? Boolean(webState?.visible && !webState.loading && !webState.error)
-    : !loading && Boolean(doc?.blocks.length || fallbackSummary?.trim())
-  useEffect(() => {
-    if (effectiveWebViewSuppressed || !readable || !activeSource.url) return
-    const timer = window.setTimeout(() => welcomeProgress.article(activeSource.url), 1200)
-    return () => window.clearTimeout(timer)
-  }, [activeSource.url, readable, effectiveWebViewSuppressed])
-
-  useReadingHistoryRecorder({
-    url: activeSource.url,
-    title: displayTitle || activeSource.title,
-    platform: activeSource.platform,
-    sourceLabel: displaySourceName(activeSource),
-    progressRatio: scrollRatio,
-    enabled: settings?.reading.recordHistory !== false && !inWebMode && !loading,
+  const { scrollRatio, canResume, savedPercent, resumeReading, dismissResume } = useArticleReadingActivity({
+    activeSource, bodyScrollRef, doc, inWebMode, loading, resumeIntent, fallbackSummary,
+    webState, effectiveWebViewSuppressed, settings, displayTitle,
   })
 
-  const editorial = useEditorialWorkspace()
-  const windowsFlow = isWindowsEditorialMenu()
-  const contextSubject = () => editorialArticleSubject(activeSource, editorial, {
-    title: displayTitle,
-    openTab: onEditorialOpenTab ? () => onEditorialOpenTab(activeSource) : undefined,
-    bookmark: editorial ? undefined : { value: activeSaved, set: () => onToggleSave(activeSource) },
-    syncSingleTopicRead: windowsFlow,
-  })
   const closeFind = () => { setFindOpen(false); setFindQuery('') }
-  const editActiveArticle = () => {
-    const bookmark = contextSubject().bookmark
-    if (bookmark) bookmark.set()
-    else onToggleSave(activeSource)
-  }
-  useReaderFlowKeys(articleRootRef, webViewSuppressed, () => {
-    const subject = editorial ? contextSubject() : undefined
-    return { save: editActiveArticle, follow: subject?.follow?.set, read: subject?.read?.set }
-  }, {
-    find: findOpen ? closeFind : undefined,
-    toc: tocOpen ? () => setTocOpen(false) : undefined,
-    highlight: toolbarState ? () => setToolbarState(null) : undefined,
-    original: inWebMode ? () => switchToMode('pure') : undefined,
-    related: sourceStack.length > 1 ? handleBackNavigation : undefined,
-    exit: onKeyboardExit ?? (onBack ? handleBackNavigation : undefined),
-  })
+  const { windowsFlow, contextSubject, editActiveArticle } = useReaderEditorialActions(
+    activeSource, displayTitle, activeSaved, onToggleSave, onEditorialOpenTab,
+  )
+  useReaderFlowKeys(articleRootRef, webViewSuppressed, editActiveArticle.actions, readerEscapeActions({
+    findOpen, tocOpen, toolbarOpen: Boolean(toolbarState), inWebMode, hasRelatedArticle: sourceStack.length > 1,
+    onBack, onKeyboardExit, handleBackNavigation, closeFind, closeToc: () => setTocOpen(false),
+    closeHighlight: () => setToolbarState(null), closeOriginal: () => switchToMode('pure'),
+  }))
   const dossierAction = <AddToDossierButton itemKind="saved" entityId={activeSource.url}
     title={activeSource.title} url={activeSource.url} excerpt={activeSource.excerpt} compact readerFlow={windowsFlow} />
-  const score = readerTopicHeat(activeSource.url, topicMetrics)
-  const articleByline = [displaySourceName(activeSource), byline, siteName,
-    formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
-    activeSource.sourceRank && '#' + activeSource.sourceRank,
-    score !== undefined && t('r29.heat.topic', { score }), activeSource.heatRaw && t('r29.heat.raw', { value: activeSource.heatRaw })].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
-
-  const renderReaderStatus = () => (
-    !inWebMode && !loading && doc && doc.blocks.length > 0 && (
-      <div
-        className="gn-reading-progress-track"
-        role="progressbar"
-        aria-label={t('common.readingProgress')}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(scrollRatio * 100)}
-      >
-        <div
-          className="gn-reading-progress-fill"
-          style={{ transform: `scaleX(${scrollRatio})` }}
-        />
-      </div>
-    )
-  )
-
-  const renderHighlightToolbar = () => (
-    toolbarState && (
-      <HighlightToolbar
-        top={toolbarState.top}
-        left={toolbarState.left}
-        quoteText={toolbarState.quoteText}
-        existing={toolbarState.existing}
-        onSelectColor={(color, note, category) => void handleCommitHighlight(color, note, category)}
-        onSaveNote={(color, note, category) => void handleCommitHighlight(color, note, category)}
-        onSelectCategory={toolbarState.existing ? (category) => {
-          const existing = toolbarState.existing
-          if (!existing) return
-          void updateHighlight({ id: existing.id, category }).then((updated) => {
-            if (updated) onToast?.(t('r23.highlight.categoryUpdated'))
-          })
-        } : undefined}
-        onCopyCitation={() => handleCopyCitation(toolbarState.quoteText)}
-        onDelete={toolbarState.existing ? (id) => void handleDeleteHighlight(id) : undefined}
-        onClose={() => setToolbarState(null)}
-      />
-    )
-  )
-
-  const renderContentsPanel = () => (
-    tocOpen && !inWebMode && (
-      <ArticleTocPopover
-        items={tocItems}
-        onSelect={handleJumpToc}
-        onClose={() => setTocOpen(false)}
-      />
-    )
-  )
-
-  const renderWebReader = () => (
-    inWebMode && readerWebApi ? (
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--paper)]">
-        <div
-          ref={webHostRef}
-          aria-label={t('common.originalWebHostingContainer')}
-          className="relative min-h-0 flex-1 overflow-hidden bg-[var(--sheet)]"
-        >
-          {effectiveWebViewSuppressed ? (
-            <div className="flex h-full items-center justify-center p-8 text-center gn-caption text-[var(--ink-muted)]">{t('common.theOverlayPanelIsBeing')}</div>
-          ) : webState?.error ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center" role="alert">
-              {(() => {
-                const info = classifyReaderWebError(webState.error)
-                return (
-                  <>
-                    <p className="gn-body text-[var(--vermilion)]">{t(READER_WEB_ERROR_KEYS[info.category])}</p>
-                    <p className="gn-caption max-w-[440px] text-[var(--ink-muted)]">{t(READER_WEB_ERROR_HINT_KEYS[info.category])}</p>
-                    {info.code && (
-                      <p className="gn-meta font-mono text-[var(--ink-subtle)]">
-                        {t('common.readerWebErrorCode')} · {info.code}
-                      </p>
-                    )}
-                  </>
-                )
-              })()}
-              <div className="flex items-center gap-2">
-                <EditorialButton
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void readerWebApi.reload()}
-                >{t('common.reload2')}</EditorialButton>
-                <EditorialButton
-                  variant="ghost"
-                  size="sm"
-                  icon={<ExternalLink size={13} />}
-                  onClick={() => void openExternalUrl(activeSource.url)}
-                >{t('common.openInSystemBrowser')}</EditorialButton>
-              </div>
-            </div>
-          ) : (
-            <div className="flex h-full items-center justify-center p-8 gn-caption text-[var(--ink-subtle)]">
-              {webState?.loading ? t('common.loadingTheOriginalPage') : t('common.theOriginalPageIsReady')}
-            </div>
-          )}
-        </div>
-      </div>
-    ) : (
-      <ArticleReaderBody
-        model={{
-          activeSource, settings, displayTitle, articleByline, durationLabel, doc, loading, fallbackSummary,
-          bilingualActive, canResume, savedPercent, resumeReading, dismissResume, bodyScrollRef,
-          handleBodyMouseUp, handleOpenLightbox, handleImageResolved, highlights, highlightsByBlock,
-          flashHighlightId, findSpansByBlock, listFindSpansByBlock, handleClickHighlight,
-          onOpenTranslationSettings, onToast, spotlightKeywords, activeReadBlockIndex, jumpToHighlight,
-          updateHighlight, handleCopyCitation, handleDeleteHighlight, hasValidExternalUrl, switchToMode,
-          relatedSources, openRelatedArticle, titleMenu: editorialTriggerProps('title', contextSubject),
-        }}
-      />
-    )
-  )
+  const articleByline = describeReaderByline(activeSource, topicMetrics, { byline, siteName, inWebMode, readingMinutes }, t)
+  const show = describeVisibleReaderParts({ inWebMode, loading, doc, tocOpen, findOpen, lightboxIndex, resolvedImages })
+  const rootAttributes = readerRootAttributes(windowsFlow, activeSource.id, doc)
+  const toolbarDossier = distributeDossierAction(windowsFlow, dossierAction)
 
   return (
     <article
       ref={articleRootRef}
-      tabIndex={windowsFlow ? -1 : undefined}
-      data-r30-reading-flow={windowsFlow ? '' : undefined}
-      data-r30-reading-source={windowsFlow ? activeSource.id : undefined}
+      {...rootAttributes}
       aria-label={t('common.localTextReader')}
-      data-content-source={doc?.contentSource === 'fast_path' ? 'api-direct' : doc?.contentSource ?? ''}
       className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--sheet)]"
     >
       <ArticleToolbar contextMenu={editorialTriggerProps('toolbar', contextSubject)}
@@ -370,7 +190,7 @@ function ArticleReaderSession({
         titleTranslation={titleTranslation}
         handleTranslateArticle={handleTranslateArticle}
         activeSaved={activeSaved}
-        onToggleSave={windowsFlow ? editActiveArticle : onToggleSave}
+        onToggleSave={editActiveArticle.bookmark}
         setReaderMenuOpen={setReaderMenuOpen}
         displayMode={displayMode}
         onOpenAiDesk={onOpenAiDesk}
@@ -381,17 +201,17 @@ function ArticleReaderSession({
         savedNote={savedNote}
         savedTags={savedTags}
         onToast={onToast}
-        dossierAction={windowsFlow ? dossierAction : undefined}
-        extraActions={<>{extraActions}{!windowsFlow && dossierAction}<FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
+        dossierAction={toolbarDossier.primary}
+        extraActions={<>{extraActions}{toolbarDossier.extra}<FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
       />
 
       {!inWebMode && <ScrollToTopButton scrollRef={bodyScrollRef} showProgressRing resetKey={activeSource.id} />}
 
-      {renderReaderStatus()}
+      {show.progress && <ReaderProgressTrack scrollRatio={scrollRatio} />}
 
-      {renderContentsPanel()}
+      {show.contents && <ArticleTocPopover items={tocItems} onSelect={handleJumpToc} onClose={() => setTocOpen(false)} />}
 
-      {findOpen && (
+      {show.find && (
         <ReaderFindLayer
           open={findOpen} inWebMode={inWebMode} webApi={readerWebApi}
           query={findQuery} matchCount={findMatches.length} activeIndex={safeFindActiveIndex}
@@ -402,17 +222,130 @@ function ArticleReaderSession({
         />
       )}
 
-      <ArticleImageRetryContext.Provider value={imageRetries}>{renderWebReader()}</ArticleImageRetryContext.Provider>
+      <ArticleImageRetryContext.Provider value={imageRetries}>
+        {inWebMode && readerWebApi ? (
+          <ArticleOriginalFrame effectiveWebViewSuppressed={effectiveWebViewSuppressed} readerWebApi={readerWebApi}
+            webHostRef={webHostRef} webState={webState} url={activeSource.url} />
+        ) : (
+          <ArticleReaderBody
+            model={{
+              activeSource, settings, displayTitle, articleByline, durationLabel, doc, loading, fallbackSummary,
+              bilingualActive, canResume, savedPercent, resumeReading, dismissResume, bodyScrollRef,
+              handleBodyMouseUp, handleOpenLightbox, handleImageResolved, highlights, highlightsByBlock,
+              flashHighlightId, findSpansByBlock, listFindSpansByBlock, handleClickHighlight,
+              onOpenTranslationSettings, onToast, spotlightKeywords, activeReadBlockIndex, jumpToHighlight,
+              updateHighlight, handleCopyCitation, handleDeleteHighlight, hasValidExternalUrl, switchToMode,
+              relatedSources, openRelatedArticle, titleMenu: editorialTriggerProps('title', contextSubject),
+            }}
+          />
+        )}
+      </ArticleImageRetryContext.Provider>
 
-      {renderHighlightToolbar()}
+      <ReaderHighlightOverlay toolbarState={toolbarState} setToolbarState={setToolbarState}
+        handleCommitHighlight={handleCommitHighlight} updateHighlight={updateHighlight}
+        handleCopyCitation={handleCopyCitation} handleDeleteHighlight={handleDeleteHighlight} onToast={onToast} />
 
-      {lightboxIndex !== null && resolvedImages.length > 0 && (
+      {show.lightboxIndex !== null && (
         <ImageLightbox
           images={resolvedImages}
-          initialIndex={lightboxIndex}
+          initialIndex={show.lightboxIndex}
           onClose={closeLightbox}
         />
       )}
     </article>
   )
+}
+
+function describeReaderByline(
+  activeSource: SourceItem, topicMetrics: ArticleReaderPaneProps['topicMetrics'],
+  { byline, siteName, inWebMode, readingMinutes }: {
+    byline: string | undefined; siteName: string | undefined; inWebMode: boolean; readingMinutes: number
+  },
+  t: UseI18nResult['t'],
+) {
+  const score = readerTopicHeat(activeSource.url, topicMetrics)
+  return [displaySourceName(activeSource), byline, siteName,
+    formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
+    activeSource.sourceRank && '#' + activeSource.sourceRank,
+    score !== undefined && t('r29.heat.topic', { score }), activeSource.heatRaw && t('r29.heat.raw', { value: activeSource.heatRaw })].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
+}
+
+function describeReadingFocus(audioSnapshot: ReturnType<ReturnType<typeof getBroadsheetAudio>['getSnapshot']>, settings?: SettingsV1) {
+  const activeReadSegmentId = audioSnapshot.active ? audioSnapshot.segments[audioSnapshot.currentIndex]?.id : undefined
+  const activeReadBlockIndex = activeReadSegmentId && activeReadSegmentId.startsWith('article-') ? Number(activeReadSegmentId.split('-')[1]) : null
+  const spotlightKeywords = collectSpotlightKeywords(settings?.sources.boostKeywords, settings?.navigation.personalTracks, settings?.reading.spotlightKeywords)
+  return { activeReadBlockIndex, spotlightKeywords }
+}
+
+function readerOverlaySuppressesWeb(suppressed: boolean, menuOpen: boolean, lightboxIndex: number | null) {
+  return suppressed || menuOpen || lightboxIndex !== null
+}
+
+function readerFindBlocked(blockedByOverlay: boolean, inWebMode: boolean, doc: ArticleDocument | null) {
+  return blockedByOverlay || (!inWebMode && !doc?.blocks.length)
+}
+
+function describeVisibleReaderParts({ inWebMode, loading, doc, tocOpen, findOpen, lightboxIndex, resolvedImages }: {
+  inWebMode: boolean; loading: boolean; doc: ArticleDocument | null; tocOpen: boolean; findOpen: boolean
+  lightboxIndex: number | null; resolvedImages: readonly unknown[]
+}) {
+  return {
+    progress: !inWebMode && !loading && Boolean(doc?.blocks.length),
+    contents: tocOpen && !inWebMode,
+    find: findOpen,
+    lightboxIndex: resolvedImages.length > 0 ? lightboxIndex : null,
+  }
+}
+
+function readerRootAttributes(windowsFlow: boolean, sourceId: string, doc: ArticleDocument | null) {
+  return {
+    ...(windowsFlow ? { tabIndex: -1, 'data-r30-reading-flow': '', 'data-r30-reading-source': sourceId } : {}),
+    'data-content-source': doc?.contentSource === 'fast_path' ? 'api-direct' : doc?.contentSource ?? '',
+  }
+}
+
+function distributeDossierAction(windowsFlow: boolean, action: ReactNode) {
+  return windowsFlow ? { primary: action } : { extra: action }
+}
+
+function useReaderEditorialActions(
+  activeSource: SourceItem, displayTitle: string, activeSaved: boolean,
+  onToggleSave: ArticleReaderPaneProps['onToggleSave'], onEditorialOpenTab?: ArticleReaderPaneProps['onEditorialOpenTab'],
+) {
+  const editorial = useEditorialWorkspace()
+  const windowsFlow = isWindowsEditorialMenu()
+  const contextSubject = () => editorialArticleSubject(activeSource, editorial, {
+    title: displayTitle,
+    openTab: onEditorialOpenTab ? () => onEditorialOpenTab(activeSource) : undefined,
+    bookmark: editorial ? undefined : { value: activeSaved, set: () => onToggleSave(activeSource) },
+    syncSingleTopicRead: windowsFlow,
+  })
+  function bookmark() {
+    const current = contextSubject().bookmark
+    if (current) current.set()
+    else onToggleSave(activeSource)
+  }
+  function actions() {
+    const subject = editorial ? contextSubject() : undefined
+    return { save: bookmark, follow: subject?.follow?.set, read: subject?.read?.set }
+  }
+  return { windowsFlow, contextSubject, editActiveArticle: { actions, bookmark: windowsFlow ? bookmark : onToggleSave } }
+}
+
+function readerEscapeActions({
+  findOpen, tocOpen, toolbarOpen, inWebMode, hasRelatedArticle, onBack, onKeyboardExit, handleBackNavigation,
+  closeFind, closeToc, closeHighlight, closeOriginal,
+}: {
+  findOpen: boolean; tocOpen: boolean; toolbarOpen: boolean; inWebMode: boolean; hasRelatedArticle: boolean
+  onBack?: () => void; onKeyboardExit?: () => void; handleBackNavigation: () => void
+  closeFind: () => void; closeToc: () => void; closeHighlight: () => void; closeOriginal: () => void
+}) {
+  return {
+    find: findOpen ? closeFind : undefined,
+    toc: tocOpen ? closeToc : undefined,
+    highlight: toolbarOpen ? closeHighlight : undefined,
+    original: inWebMode ? closeOriginal : undefined,
+    related: hasRelatedArticle ? handleBackNavigation : undefined,
+    exit: onKeyboardExit ?? (onBack ? handleBackNavigation : undefined),
+  }
 }

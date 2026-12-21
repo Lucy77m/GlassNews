@@ -41,6 +41,8 @@ export interface AutoBackupRunOptions {
   buildBackup: () => unknown
   /** 备份成功后回写 settings.backup.autoBackup.lastRunAt（可选）。 */
   persistLastRun?: (iso: string) => void | Promise<void>
+  /** Report only the failed operation, without serializing settings or private paths. */
+  onLastRunWriteError?: () => void
   /** 原子写入注入点（默认 writeAtomicFile），便于单测。 */
   writeFile?: (path: string, serialize: () => string) => Promise<void>
   keepCount?: number
@@ -137,7 +139,8 @@ export async function runAutoBackup(options: AutoBackupRunOptions): Promise<Auto
     try {
       await options.persistLastRun(new Date(nowMs).toISOString())
     } catch {
-      // lastRunAt 回写失败不视为备份失败
+      // The atomic backup already exists. Do not treat a lastRunAt write error as data loss.
+      try { options.onLastRunWriteError?.() } catch { /* diagnostics must not invalidate a written backup */ }
     }
   }
   return { ran: true, reason: 'due', filePath, pruned }
@@ -151,6 +154,7 @@ export interface AutoBackupRuntimeOptions {
   isPortable?: boolean
   isTest?: boolean
   nowMs?: () => number
+  onLastRunWriteError?: () => void
 }
 
 function settingsRecord(value: unknown): Record<string, unknown> {
@@ -164,36 +168,42 @@ function settingsRecord(value: unknown): Record<string, unknown> {
  * 便携版/测试态的跳过仍由 decideAutoBackup 统一执行。
  */
 export function createAutoBackupRunner(options: AutoBackupRuntimeOptions): () => Promise<AutoBackupRunResult> {
-  let active: Promise<AutoBackupRunResult> | null = null
+  let inFlight: Promise<AutoBackupRunResult> | null = null
+  let completedAt: string | undefined
   return () => {
-    if (active) return active
-    active = (async () => {
-      try {
-        const root = settingsRecord(options.readSettings())
-        const backup = settingsRecord(root.backup)
-        return await runAutoBackup({
-          settings: settingsRecord(backup.autoBackup),
-          nowMs: options.nowMs?.(),
-          isPortable: options.isPortable,
-          isTest: options.isTest,
-          dir: options.dir,
-          buildBackup: options.buildBackup,
-          persistLastRun: async (iso) => {
-            const latestRoot = settingsRecord(options.readSettings())
-            const latestBackup = settingsRecord(latestRoot.backup)
-            await options.writeSettings({
-              ...latestRoot,
-              backup: {
-                ...latestBackup,
-                autoBackup: { ...settingsRecord(latestBackup.autoBackup), lastRunAt: iso },
-              },
-            })
-          },
-        })
-      } finally {
-        active = null
-      }
-    })()
-    return active
+    if (inFlight) return inFlight
+    // Claim before consulting the storage so a synchronous read failure cannot strand the lock.
+    inFlight = Promise.resolve().then(async () => {
+      const root = settingsRecord(options.readSettings())
+      const backup = settingsRecord(root.backup)
+      const settings = settingsRecord(backup.autoBackup)
+      const nowMs = options.nowMs?.() ?? Date.now()
+      const persistedAt = Date.parse(String(settings.lastRunAt ?? ''))
+      const lastRunAt = completedAt && !(persistedAt >= Date.parse(completedAt)) ? completedAt : settings.lastRunAt
+      const result = await runAutoBackup({
+        settings: { ...settings, lastRunAt: typeof lastRunAt === 'string' ? lastRunAt : undefined },
+        nowMs,
+        isPortable: options.isPortable,
+        isTest: options.isTest,
+        dir: options.dir,
+        buildBackup: options.buildBackup,
+        onLastRunWriteError: options.onLastRunWriteError,
+        persistLastRun: async (iso) => {
+          const latestRoot = settingsRecord(options.readSettings())
+          const latestBackup = settingsRecord(latestRoot.backup)
+          await options.writeSettings({
+            ...latestRoot,
+            backup: {
+              ...latestBackup,
+              autoBackup: { ...settingsRecord(latestBackup.autoBackup), lastRunAt: iso },
+            },
+          })
+        },
+      })
+      // A successful file still honors the schedule if its lastRunAt metadata write failed.
+      if (result.ran) completedAt = new Date(nowMs).toISOString()
+      return result
+    }).finally(() => { inFlight = null })
+    return inFlight
   }
 }

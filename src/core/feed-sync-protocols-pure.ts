@@ -6,6 +6,9 @@
 import type { FeedSyncProvider } from '../../src/contracts/r21'
 import { assertSafeSelfHostedUrl } from './url-safety'
 import { bytesToBase64 } from './sync-crypto-pure'
+import { assertTextWithinResponseBudget, capResponseByteBudget, readResponseTextWithinBudget } from './response-byte-budget'
+
+export const FEED_SYNC_RESPONSE_MAX_BYTES = 4 * 1024 * 1024
 
 export interface FeedSyncHttpResponse {
   ok: boolean
@@ -20,6 +23,7 @@ export interface FeedSyncFetchInit {
   body?: string
   redirect: 'error'
   signal?: AbortSignal
+  maxBytes?: number
 }
 
 export type FeedSyncFetchImpl = (
@@ -75,6 +79,8 @@ export interface FeedSyncClientOptions {
   allowLanSelfHosted?: boolean
   fetchImpl?: FeedSyncFetchImpl
   timeoutMs?: number
+  /** Optional tighter response limit; never expands the default cap. */
+  maxBytes?: number
 }
 
 export class FeedSyncHttpError extends Error {
@@ -87,19 +93,13 @@ export class FeedSyncHttpError extends Error {
 }
 
 const defaultFetchImpl: FeedSyncFetchImpl = async (url, init) => {
-  const response = await fetch(url, init as RequestInit)
-  if (!response.ok) {
-    return {
-      ok: false,
-      status: response.status,
-      text: await response.text(),
-      headers: response.headers,
-    }
-  }
+  const { maxBytes = FEED_SYNC_RESPONSE_MAX_BYTES, ...request } = init
+  const response = await fetch(url, request as RequestInit)
+  if (!response.ok) void response.body?.cancel().catch(() => undefined)
   return {
-    ok: true,
+    ok: response.ok,
     status: response.status,
-    text: await response.text(),
+    text: response.ok ? await readResponseTextWithinBudget(response, maxBytes, init.signal) : '',
     headers: response.headers,
   }
 }
@@ -155,6 +155,7 @@ export class FreshRssClient implements FeedSyncClient {
   private readonly credentials: FeedSyncCredentials
   private readonly fetchImpl: FeedSyncFetchImpl
   private readonly timeoutMs: number
+  private readonly maxBytes: number
   private authToken: string | null = null
   private writeToken: string | null = null
 
@@ -166,6 +167,7 @@ export class FreshRssClient implements FeedSyncClient {
     this.credentials = options.credentials
     this.fetchImpl = options.fetchImpl ?? defaultFetchImpl
     this.timeoutMs = options.timeoutMs ?? 10_000
+    this.maxBytes = capResponseByteBudget(FEED_SYNC_RESPONSE_MAX_BYTES, options.maxBytes)
   }
 
   private async request(
@@ -178,10 +180,12 @@ export class FreshRssClient implements FeedSyncClient {
       ...(init.body !== undefined ? { body: init.body } : {}),
       redirect: 'error',
       signal: withTimeoutSignal(this.timeoutMs),
+      maxBytes: this.maxBytes,
     })
     if (!response.ok) {
       throw new FeedSyncHttpError(`FreshRSS 请求失败（HTTP ${response.status}）`, response.status)
     }
+    if (this.fetchImpl !== defaultFetchImpl) assertTextWithinResponseBudget(response.text, this.maxBytes)
     return response.text
   }
 
@@ -340,6 +344,7 @@ export class MinifluxClient implements FeedSyncClient {
   private readonly headers: Record<string, string>
   private readonly fetchImpl: FeedSyncFetchImpl
   private readonly timeoutMs: number
+  private readonly maxBytes: number
 
   constructor(options: FeedSyncClientOptions) {
     const safe = assertSafeSelfHostedUrl(options.baseUrl, { allowLan: options.allowLanSelfHosted === true })
@@ -355,6 +360,7 @@ export class MinifluxClient implements FeedSyncClient {
     }
     this.fetchImpl = options.fetchImpl ?? defaultFetchImpl
     this.timeoutMs = options.timeoutMs ?? 10_000
+    this.maxBytes = capResponseByteBudget(FEED_SYNC_RESPONSE_MAX_BYTES, options.maxBytes)
   }
 
   private async request(
@@ -367,10 +373,12 @@ export class MinifluxClient implements FeedSyncClient {
       ...(init.body !== undefined ? { body: init.body } : {}),
       redirect: 'error',
       signal: withTimeoutSignal(this.timeoutMs),
+      maxBytes: this.maxBytes,
     })
     if (!response.ok) {
       throw new FeedSyncHttpError(`Miniflux 请求失败（HTTP ${response.status}）`, response.status)
     }
+    if (this.fetchImpl !== defaultFetchImpl) assertTextWithinResponseBudget(response.text, this.maxBytes)
     return response.text
   }
 

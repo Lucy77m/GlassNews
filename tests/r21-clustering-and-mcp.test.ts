@@ -246,10 +246,7 @@ describe('R21 embedding reranker · opt-in boundary-only semantic rerank', () =>
     let fetchCalls = 0
     const fetchImpl = vi.fn(async () => {
       fetchCalls += 1
-      return {
-        ok: true,
-        json: async () => ({ embeddings: [[1, 0], [0.8, 0.6]] }),
-      } as unknown as Response
+      return Response.json({ embeddings: [[1, 0], [0.8, 0.6]] })
     }) as never
     const settings = { enabled: true as const, provider: 'ollama' as const, baseUrl: 'http://127.0.0.1:11434', model: 'nomic-embed-text' }
     const first = await computeEmbeddingRerank('left text', 'right text', 0.2, { settings, fetchImpl, db, now: () => NOW.getTime() })
@@ -264,10 +261,7 @@ describe('R21 embedding reranker · opt-in boundary-only semantic rerank', () =>
     const cached = db.prepare('SELECT COUNT(*) AS n FROM text_embeddings_cache').get() as { n: number }
     expect(cached.n).toBe(2)
 
-    const openaiFetch = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ data: [{ embedding: [1, 0] }, { embedding: [1, 0] }] }),
-    }) as unknown as Response) as never
+    const openaiFetch = vi.fn(async () => Response.json({ data: [{ embedding: [1, 0] }, { embedding: [1, 0] }] })) as never
     const openaiResult = await computeEmbeddingRerank('x', 'y', 0.3, {
       settings: { enabled: true, provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'text-embedding-3-small' },
       apiKey: 'sk-test-secret',

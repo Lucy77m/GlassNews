@@ -1,38 +1,24 @@
-import { getProgressBridge } from '@/platform/progress-bridge'
-import { useCallback, useEffectEvent } from 'react'
-import { useEffect, useMemo } from 'react'
-import { EditorialButton } from '@/components/common/EditorialButton'
+import { useCallback, useEffect, useEffectEvent } from 'react'
 import { openReaderTabInDeck, replaceReaderTabInDeck } from '@/lib/reader-tabs'
 import type { TopicCluster } from '@/contracts/glassnews'
-import { countBroadAiClusters, isCustomCategoryKey } from '@/lib/workspace-filters'
-import { customCategoryKey } from '@/lib/category-preferences'
-import { getBuiltInSubtags, orderSubfilterItems, resolveCategorySubtags } from '@/lib/category-subtags'
-import { updateSettings } from '@/settings/store'
 import { getPlatformAdapter } from '@/platform'
 import { markListReadWithUndo } from '@/lib/mark-list-read'
-import { filterUnreadWithPinnedActive, getClusterReadKeys } from '@/lib/read-state-keys'
+import { getClusterReadKeys } from '@/lib/read-state-keys'
 import { computeNextListIndex, useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
 import { useEditorialNavigationKeys } from '@/lib/use-editorial-navigation-keys'
-import { getProvenanceBridge } from '@/platform/provenance-bridge'
-import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
-import { extractEntityCandidates } from '@/core/entity-extract-pure'
-import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
-import { rankPersonalCuratedClusters } from '@/core/personal-curation-pure'
 import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import { usePulseRailKeyboard } from './usePulseRailKeyboard'
-import { filterPulseWireTopics } from './pulse-wire-visibility'
+import { usePulseRailFiltering } from './usePulseRailFiltering'
+import { PulseViewToggle } from './PulseViewToggle'
+import type { PulseWorkspaceModel } from './pulse-workspace-model'
 
-import type { usePulseNavigation } from './usePulseNavigation'
-
-export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
+export function usePulseRail(model: PulseWorkspaceModel) {
   const {
     clusters,
     domainFilter,
-    customTopicMatches,
     webViewSuppressed,
     rightRailCollapsed,
     onExpandRightRail,
-    settings,
     trackings,
     onEnsureTopic,
     onResetDomain,
@@ -43,8 +29,6 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     onToast,
     readState,
     t,
-    sortMode,
-    selection,
     setSelection,
     regionFilter,
     setRegionFilter,
@@ -52,14 +36,10 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     setUnreadOnly,
     viewMode,
     setViewMode,
-    setArchiveEntity,
-    setArchiveCandidates,
     lifecycleFilter,
     setLifecycleFilter,
     pinnedReadId,
     setPinnedReadId,
-    now,
-    showRegions,
     readingSource,
     setReadingSource,
     setFrontMode,
@@ -70,107 +50,8 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     leaveOverview,
   } = model
   const windowsFlow = isWindowsEditorialMenu()
-  const canSortByGap = useMemo(() => clusters.some((cluster) => hasBilingualTopic(cluster)), [clusters])
-  const baseCategoryClusters = useMemo(() => {
-    const sorted = [...clusters].sort((a, b) => {
-      const pinnedOrder = Number(Boolean(trackings[b.id]?.pinned)) - Number(Boolean(trackings[a.id]?.pinned))
-      if (pinnedOrder) return pinnedOrder
-      const ruleOrder = Number(Boolean(b.ruleBoosted)) - Number(Boolean(a.ruleBoosted))
-      if (ruleOrder) return ruleOrder
-      if (sortMode === 'latest') return Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
-      if (Boolean(a.boosted) !== Boolean(b.boosted)) {
-        return a.boosted ? -1 : 1
-      }
-      return sortMode === 'gap' && canSortByGap
-        ? b.temperatureGapScore - a.temperatureGapScore
-        : b.heatIndex - a.heatIndex
-    })
-    return windowsFlow ? rankPersonalCuratedClusters(
-      sorted, settings.sources.demotedSources, settings.sources.mutedSources, (id) => trackings[id]?.pinned === true,
-    ) : sorted
-  }, [clusters, sortMode, trackings, canSortByGap, settings.sources.demotedSources, settings.sources.mutedSources, windowsFlow])
-
-  const category = isCustomCategoryKey(domainFilter) ? null : domainFilter
-  const regionClusters = useMemo(() => !showRegions || regionFilter === 'all' ? baseCategoryClusters :
-    baseCategoryClusters.filter((item) => item.sources.some((source) => source.region === regionFilter)),
-  [baseCategoryClusters, regionFilter, showRegions])
-  const subfiltersModel = useMemo(() => {
-    const builtIns = category && category !== 'all' ? getBuiltInSubtags(category) : []
-    const matches = new Map<string, Set<string>>(builtIns.map(({ id }) => [id, new Set()]))
-    if (category && category !== 'all') {
-      for (const cluster of regionClusters) {
-        for (const id of resolveCategorySubtags(category, cluster, now)) matches.get(id)?.add(cluster.id)
-      }
-    }
-    const visibleIds = new Set(regionClusters.map(({ id }) => id))
-    const topics = settings.navigation.customTopics.filter((rule) => rule.scope === category).map((rule) => {
-      const id = customCategoryKey(rule.id)
-      const hits = new Set((customTopicMatches.get(id) ?? []).map((item) => item.id).filter((key) => visibleIds.has(key)))
-      matches.set(id, hits)
-      return { rule, count: hits.size }
-    })
-    const hiddenIds = category ? settings.navigation.hiddenBuiltInSubtags[category] ?? [] : []
-    const items = orderSubfilterItems(builtIns.map((item) => ({ ...item, count: matches.get(item.id)?.size ?? 0 })), hiddenIds)
-    const hiddenIdSet = new Set(hiddenIds)
-    return { matches, items, topics, hidden: builtIns.filter(({ id }) => hiddenIdSet.has(id)) }
-  }, [category, settings.navigation, customTopicMatches, regionClusters, now])
-  const selectedId = selection.category === domainFilter ? selection.id : 'all'
-  const subfilter = subfiltersModel.hidden.some(({ id }) => id === selectedId) ||
-    !subfiltersModel.matches.has(selectedId) ? 'all' : selectedId
-  const selectSubfilter = (id: string) => {
-    setSelection({ category: domainFilter, id })
-    setPinnedReadId(null)
-  }
-  const railClusters = useMemo(() => subfilter === 'all' ? regionClusters :
-    regionClusters.filter(({ id }) => subfiltersModel.matches.get(subfilter)?.has(id)),
-  [regionClusters, subfilter, subfiltersModel])
-  const statusFilteredClusters = useMemo(() => {
-    if (lifecycleFilter === 'all') return railClusters
-    return railClusters.filter((cluster) => {
-      const badges = cluster.lifecycleBadges ?? []
-      if (lifecycleFilter === 'new') return badges.includes('new')
-      if (lifecycleFilter === 'surging') return hasSurgingEvidence(cluster)
-      const platformCount = cluster.platformCount ?? new Set(cluster.sources.map((source) => source.platform)).size
-      return platformCount >= 2
-    })
-  }, [railClusters, lifecycleFilter])
-
-  const isClusterRead = useCallback(
-    (cluster: TopicCluster) => (readState ? readState.isClusterRead(cluster) : false),
-    [readState],
-  )
-  const includeBroadAi = settings.reading.aiCircleIncludeBroadMentions === true
-  const broadAiCount = useMemo(
-    () => countBroadAiClusters(model.allClusters ?? clusters),
-    [model.allClusters, clusters],
-  )
-  const toggleIncludeBroadAi = useCallback(() => {
-    updateSettings((prev) => ({
-      ...prev,
-      reading: {
-        ...prev.reading,
-        aiCircleIncludeBroadMentions: !(prev.reading.aiCircleIncludeBroadMentions === true),
-      },
-    }))
-  }, [])
-  const wireTopics = useMemo(() => windowsFlow
-    ? filterPulseWireTopics(statusFilteredClusters, settings.reading.hiddenTopicIds, settings.reading.hideUnverifiedRumorsInWire === true)
-    : statusFilteredClusters, [statusFilteredClusters, settings.reading.hiddenTopicIds, settings.reading.hideUnverifiedRumorsInWire, windowsFlow])
-  const unreadClusterCount = useMemo(
-    () => wireTopics.reduce((count, cluster) => count + (isClusterRead(cluster) ? 0 : 1), 0),
-    [wireTopics, isClusterRead],
-  )
-  const visibleRailClusters = useMemo(
-    () =>
-      filterUnreadWithPinnedActive(
-        wireTopics,
-        unreadOnly,
-        isClusterRead,
-        (cluster) => cluster.id,
-        pinnedReadId,
-      ),
-    [wireTopics, unreadOnly, isClusterRead, pinnedReadId],
-  )
+  const filtering = usePulseRailFiltering(model, windowsFlow)
+  const { railClusters, isClusterRead, visibleRailClusters, subfilter } = filtering
 
   const handleExplicitSelectCluster = useCallback(
     (id: string) => {
@@ -312,65 +193,6 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     external: openExternal, save: saveArticle, toggleRead: handleToggleClusterRead,
   })
 
-  const setHidden = (id: string, hide: boolean) => {
-    if (!category || category === 'all') return
-    if (hide && id === subfilter) selectSubfilter('all')
-    updateSettings((current) => {
-      const old = current.navigation.hiddenBuiltInSubtags
-      const ids = old[category] ?? []
-      return { ...current, navigation: { ...current.navigation,
-        hiddenBuiltInSubtags: { ...old, [category]: hide ? [...ids, id] : ids.filter((item) => item !== id) } } }
-    })
-  }
-
-  const viewToggle = (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-1.5">
-      <SegmentedControl
-        ariaLabel={t('pulse.liveHotspotViewSwitching')}
-        compact
-        value={viewMode === 'catch-up' || viewMode === 'rumors' || viewMode === 'entity-archive' ? 'front' : viewMode}
-        onChange={setViewMode}
-        options={[
-          { value: 'front', label: t('pulse.intensiveReadingOfTheFront') },
-          { value: 'radar', label: t('pulse.r16.trends') },
-        ]}
-      />
-      <div className="flex items-center gap-1.5">
-        {getProvenanceBridge() && (
-          <EditorialButton size="sm" variant="ghost" data-testid="open-rumor-desk-btn" aria-pressed={viewMode === 'rumors'}
-            onClick={() => setViewMode(viewMode === 'rumors' ? 'front' : 'rumors')}>
-            {t('r18.rumor.deskButton')}
-          </EditorialButton>
-        )}
-        <EditorialButton size="sm" variant="ghost" data-testid="open-entity-archive-btn" aria-pressed={viewMode === 'entity-archive'}
-          onClick={() => {
-            if (viewMode === 'entity-archive') { setViewMode('front'); return }
-            const current = clusters.find((cluster) => cluster.id === selectedClusterId)
-            const candidates = current
-              ? extractEntityCandidates({
-                  headline: current.headline,
-                  summary: current.neutralSummary,
-                  aiTags: current.aiTags,
-                })
-              : []
-            setArchiveCandidates(candidates)
-            setArchiveEntity(candidates[0] ?? '')
-            setViewMode('entity-archive')
-          }}>
-          {t('r23.pulse.entityArchive')}
-        </EditorialButton>
-        {viewMode !== 'radar' && getProgressBridge() ? (
-          <EditorialButton size="sm" variant="ghost" aria-pressed={viewMode === 'catch-up'}
-            onClick={() => setViewMode(viewMode === 'catch-up' ? 'front' : 'catch-up')}>
-            {t('pulse.r16.catchUp')}
-          </EditorialButton>
-        ) : <span className="gn-meta truncate text-[var(--ink-subtle)]">
-          {viewMode === 'front' ? t('pulse.65FrontPageFeature35') : t('pulse.24HourPeriodByPeriod')}
-        </span>}
-      </div>
-    </div>
-  )
-
   const handleSelectFromRadar = useCallback(
     async (topicId: string) => {
       if (!clusters.some(({ id }) => id === topicId)) {
@@ -397,18 +219,7 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
   )
 
   return {
-    category,
-    regionClusters,
-    subfiltersModel,
-    subfilter,
-    selectSubfilter,
-    railClusters,
-    isClusterRead,
-    includeBroadAi,
-    broadAiCount,
-    toggleIncludeBroadAi,
-    unreadClusterCount,
-    visibleRailClusters,
+    ...filtering,
     handleExplicitSelectCluster: (id: string) => { keyboard.clearCursor(); handleExplicitSelectCluster(id) },
     openClusterInNewTab: (id: string) => { keyboard.clearCursor(); openClusterInNewTab(id) },
     keyboardCursorId: keyboard.cursorId,
@@ -418,9 +229,8 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     handleToggleClusterRead,
     toggleRailWatch,
     visibleCluster,
-    setHidden,
-    viewToggle,
+    viewToggle: <PulseViewToggle model={model} />,
+
     handleSelectFromRadar,
-    canSortByGap,
   }
 }

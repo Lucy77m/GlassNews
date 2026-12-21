@@ -1,6 +1,5 @@
 @layer gn-components {
-  .gn-r30-drop-backdrop,
-  .gn-r30-local-doc-backdrop {
+  .gn-r30-drop-backdrop {
     position: fixed;
     inset: 0;
     z-index: 60;
@@ -32,14 +31,17 @@
     overflow-wrap: anywhere;
   }
 
-  .gn-r30-local-doc-backdrop {
+  .gn-r30-local-doc::backdrop {
     background: var(--scrim);
   }
 
-  .gn-r30-local-doc {
+  .gn-r30-local-doc[open] {
+    position: fixed;
+    inset: 0;
+    margin: auto;
     display: flex;
     flex-direction: column;
-    width: min(48rem, 100%);
+    width: min(48rem, calc(100% - 2rem));
     max-height: calc(100dvh - 3rem);
     border: 1px solid var(--rule-strong);
     overflow: hidden;

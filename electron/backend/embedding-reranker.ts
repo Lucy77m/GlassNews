@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { EmbeddingRerankResult, EmbeddingRerankSettings } from '../../src/contracts/r21'
-import type { FetchLike } from './net-client'
+import { readResponseTextWithinBudget } from '../../src/core/response-byte-budget'
+import { getBackendFetch, type FetchLike } from './net-client'
 import { checkSafeSelfHostedUrl } from './url-safety'
 
 /**
  * R21 可选语义向量重排（默认关闭，仅边界相似度对触发）。
- * 纯 Node 实现（零 Electron 依赖），支持 Ollama `/api/embed` 与 OpenAI `/v1/embeddings`，
+ * 支持 Ollama `/api/embed` 与 OpenAI `/v1/embeddings`，沿用桌面网络分区及本机路由策略。
  * 向量结果按「模型 + 文本」哈希缓存到 `text_embeddings_cache`，超时/失败静默回退到词法分。
  */
 
@@ -14,6 +15,7 @@ export const EMBEDDING_BOUNDARY_MIN = 0.14
 export const EMBEDDING_BOUNDARY_MAX = 0.36
 export const EMBEDDING_DEFAULT_TIMEOUT_MS = 8000
 export const EMBEDDING_MAX_INPUT_CHARS = 2000
+const EMBEDDING_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 const DEFAULT_OLLAMA_BASE_URL = 'http://127.0.0.1:11434'
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1'
 const DEFAULT_OLLAMA_MODEL = 'nomic-embed-text'
@@ -187,9 +189,15 @@ async function fetchWithTimeout(
       }),
       timeoutPromise,
     ])
-    if (!response.ok) return { ok: false, reason: 'error' }
-    const payload = await Promise.race([response.json(), timeoutPromise])
-    return { ok: true, payload }
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {})
+      return { ok: false, reason: 'error' }
+    }
+    const text = await Promise.race([
+      readResponseTextWithinBudget(response, EMBEDDING_MAX_RESPONSE_BYTES, controller.signal),
+      timeoutPromise,
+    ])
+    return { ok: true, payload: JSON.parse(text) as unknown }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (message === 'embedding-timeout' || message === 'This operation was aborted' || controller.signal.aborted) {
@@ -222,8 +230,6 @@ export async function computeEmbeddingRerank(
   const urlCheck = checkSafeSelfHostedUrl(baseUrl, { allowLan: settings.allowLan === true })
   if (!urlCheck.ok) return { applied: false, reason: 'error' }
 
-  const fetchImpl = options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike | undefined)
-  if (!fetchImpl) return { applied: false, reason: 'error' }
   const now = options.now ?? (() => Date.now())
   const timeoutMs = Math.min(30_000, Math.max(500, options.timeoutMs ?? settings.timeoutMs ?? EMBEDDING_DEFAULT_TIMEOUT_MS))
 
@@ -241,6 +247,7 @@ export async function computeEmbeddingRerank(
   if (!rightVector) missingTexts.push(rightText)
   if (missingTexts.length) {
     const request = buildEmbeddingRequest({ ...settings, provider, baseUrl, model }, missingTexts, apiKey)
+    const fetchImpl = options.fetchImpl ?? getBackendFetch(request.endpoint)
     const fetched = await fetchWithTimeout(fetchImpl, request, timeoutMs)
     if (!fetched.ok) return { applied: false, reason: fetched.reason }
     const vectors = parseEmbeddingVectors(fetched.payload)

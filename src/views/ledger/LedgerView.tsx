@@ -1,5 +1,5 @@
 import { saveGeneratedFile } from '@/platform/save-generated-file'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { BellOff, Clock } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
@@ -8,17 +8,16 @@ import { buildCapsuleMarkdown } from '@/lib/export-markdown'
 import {
   computeAccuracyStats,
   computeModelAccuracyStats,
-  resolveReviewBucket,
-  sortCapsulesByUrgency,
 } from '@/lib/review-queue'
 import { DOMAIN_LABELS, filterCapsulesByDomain, type DomainFilter, type VerificationPayload } from '@/lib/workspace-filters'
 import { useI18n } from '@/i18n/useI18n'
 import { LedgerDetailRail } from './LedgerDetailRail'
 import { LedgerListPane } from './LedgerListPane'
 import { LedgerStatsLeft, LedgerStatsRight } from './LedgerStatsHeader'
+import { useLedgerQueue } from './useLedgerQueue'
 import {
   isValidHttpUrl,
-  QUEUE_FILTERS,
+  buildLedgerFilterOptions,
   type LedgerQueueFilter,
   type VerifiedOutcome,
   type VerifiedSubFilter,
@@ -60,9 +59,6 @@ export function LedgerView({
   const capsules = useMemo(() => filterCapsulesByDomain(allCapsules, clusters, ledgerDomain), [allCapsules, clusters, ledgerDomain])
   const domainLabel = ledgerDomain === 'all' ? undefined : DOMAIN_LABELS[ledgerDomain]
   const onResetDomain = () => setLedgerDomain('all')
-  const [queueFilter, setQueueFilter] = useState<LedgerQueueFilter>(initialQueueFilter)
-  const [verifiedSubFilter, setVerifiedSubFilter] = useState<VerifiedSubFilter>('all')
-  const [selectedId, setSelectedId] = useState<string | null>(capsules[0]?.id ?? null)
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [verifyStatus, setVerifyStatus] = useState<VerifiedOutcome>('verified_true')
   const [verifyNote, setVerifyNote] = useState('')
@@ -70,96 +66,23 @@ export function LedgerView({
   const [verifyMissedRaw, setVerifyMissedRaw] = useState('')
   const [verifyError, setVerifyError] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
-  const [now, setNow] = useState(() => new Date())
   const [correctedDueAt, setCorrectedDueAt] = useState('')
-  const selectCapsule = (id: string | null) => {
-    setSelectedId(id)
+  const resetSelectionEditor = () => {
     setCorrectedDueAt('')
     setVerifyOpen(false)
     setVerifyError(null)
     setConfirmDeleteId(null)
   }
-
-  const [prevQueueFilterToken, setPrevQueueFilterToken] = useState(queueFilterToken)
-  if (prevQueueFilterToken !== queueFilterToken) {
-    setPrevQueueFilterToken(queueFilterToken)
-    if (queueFilterToken > 0) {
-      setQueueFilter(initialQueueFilter)
-      setVerifiedSubFilter('all')
-    }
-  }
-
-  useEffect(() => {
-    const refresh = () => setNow(new Date())
-    const timer = window.setInterval(refresh, 60_000)
-    window.addEventListener('focus', refresh)
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
-  }, [])
-
-  const sortedCapsules = useMemo(
-    () => sortCapsulesByUrgency(capsules, now),
-    [capsules, now],
-  )
-
-  const bucketCounts = useMemo(() => {
-    let overdue = 0
-    let dueToday = 0
-    let upcoming = 0
-    let snoozed = 0
-    let verified = 0
-    let invalidDate = 0
-    for (const item of sortedCapsules) {
-      const b = resolveReviewBucket(item, now)
-      if (b === 'overdue') overdue += 1
-      else if (b === 'due_today') dueToday += 1
-      else if (b === 'upcoming') upcoming += 1
-      else if (b === 'snoozed') snoozed += 1
-      else if (b === 'invalid_date') invalidDate += 1
-      else verified += 1
-    }
-    return {
-      all: sortedCapsules.length,
-      overdue,
-      dueToday,
-      dueCombined: overdue + dueToday,
-      upcoming,
-      snoozed,
-      verified,
-      invalidDate,
-    }
-  }, [sortedCapsules, now])
-
-  const filtered = useMemo(() => {
-    return sortedCapsules.filter((item) => {
-      const bucket = resolveReviewBucket(item, now)
-      if (queueFilter === 'all') return true
-      if (queueFilter === 'due_today') {
-        return bucket === 'overdue' || bucket === 'due_today'
-      }
-      if (queueFilter === 'upcoming') return bucket === 'upcoming'
-      if (queueFilter === 'snoozed') return bucket === 'snoozed'
-      if (queueFilter === 'invalid_date') return bucket === 'invalid_date'
-      const isVerified = bucket === 'verified' || bucket === 'unclear'
-      if (!isVerified) return false
-      return verifiedSubFilter === 'all' || item.status === verifiedSubFilter
-    })
-  }, [sortedCapsules, queueFilter, verifiedSubFilter, now])
-
-  if (filtered.length === 0) {
-    if (selectedId !== null) setSelectedId(null)
-  } else if (!selectedId || !filtered.some((c) => c.id === selectedId)) {
-    selectCapsule(filtered[0].id)
-  }
+  const {
+    queueFilter, setQueueFilter, verifiedSubFilter, setVerifiedSubFilter, bucketCounts, filtered,
+    selected, selectedOrdinal, selectedBucket, selectCapsule, now,
+  } = useLedgerQueue({ capsules, initialQueueFilter, queueFilterToken, resetSelectionEditor })
 
   const accuracyStats = useMemo(() => computeAccuracyStats(capsules), [capsules])
   const modelStats = useMemo(() => computeModelAccuracyStats(capsules), [capsules])
 
   const pendingTotal = bucketCounts.dueCombined + bucketCounts.upcoming + bucketCounts.snoozed
   const verifiedTotal = bucketCounts.verified
-
-  const selected = selectedId ? filtered.find((c) => c.id === selectedId) ?? null : null
-  const selectedOrdinal = selected ? capsules.findIndex((c) => c.id === selected.id) + 1 : 0
-  const selectedBucket = selected ? resolveReviewBucket(selected, now) : null
 
   const openVerifyForm = (capsule: PredictionCapsule) => {
     setConfirmDeleteId(null)
@@ -225,23 +148,7 @@ export function LedgerView({
     }
   }
 
-  const filterOptions = useMemo(
-    () =>
-      QUEUE_FILTERS.map((item) => {
-        const count = item.id === 'invalid_date' ? bucketCounts.invalidDate :
-          item.id === 'all'
-            ? bucketCounts.all
-            : item.id === 'due_today'
-              ? bucketCounts.dueCombined
-              : item.id === 'upcoming'
-                ? bucketCounts.upcoming
-                : item.id === 'snoozed'
-                  ? bucketCounts.snoozed
-                  : bucketCounts.verified
-        return { value: item.id, label: `${item.label} (${count})` }
-      }),
-    [bucketCounts],
-  )
+  const filterOptions = useMemo(() => buildLedgerFilterOptions(bucketCounts), [bucketCounts])
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[var(--canvas)]">

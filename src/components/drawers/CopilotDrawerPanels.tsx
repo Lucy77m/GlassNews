@@ -144,10 +144,7 @@ export function CopilotComposer({ t, copilot, context, input, setInput, model, o
   const hintId = useId()
   const waiting = Boolean(copilot.busy) || copilot.messageState === 'loading'
   const canAsk = Boolean(input.trim() || context.selectionText?.trim())
-  const blockingFailure = copilot.failure?.message === 'r30Copilot.credentialMissing' || copilot.failure?.message === 'r30Copilot.modelUnavailable'
-    ? copilot.failure.message : undefined
-  const modelReady = model.ready && !blockingFailure
-  const label = blockingFailure ?? (model.reason === 'credential_missing' ? 'r30Copilot.credentialMissing' : 'r30Copilot.modelUnavailable')
+  const { modelReady, label } = copilotAvailability(model, copilot.failure?.message)
   return (
     <div className="shrink-0 border-t border-[var(--rule)] px-4 py-3">
       {context.selectionText && (
@@ -158,30 +155,59 @@ export function CopilotComposer({ t, copilot, context, input, setInput, model, o
         rows={2} value={input} onChange={(event) => setInput(event.target.value)} disabled={Boolean(copilot.busy)}
         className="gn-body w-full resize-none rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5 text-[var(--ink)]"
       />
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <p id={hintId} className="gn-meta min-w-0 break-words text-[var(--ink-muted)]">
-          {t(modelReady ? 'r20.copilot.groundedHint' : label)}
-        </p>
-        {!modelReady && onOpenSettings && (
-          <button type="button" data-copilot-model-settings="" className="gn-caption font-medium underline" onClick={onOpenSettings}>
-            {t('r30Copilot.openModelSettings')}
-          </button>
-        )}
-      </div>
-      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-        <button type="button" data-copilot-ask-local="" disabled={waiting || !canAsk} onClick={() => onAsk('local')}
-          className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
-        ><Send size={12} aria-hidden />{t('r20.copilot.askLocal')}</button>
-        <button type="button" data-copilot-ask-grounded="" aria-describedby={hintId} disabled={waiting || !canAsk || !modelReady} onClick={() => onAsk('grounded')}
-          className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
-        >{t('r20.copilot.askGrounded')}</button>
-        {copilot.canStop && <button type="button" onClick={() => void copilot.stop()} className="gn-caption inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)]">
-          <Square size={11} aria-hidden />{t('r20.copilot.abort')}
-        </button>}
-        <button type="button" onClick={onSave} disabled={waiting || !copilot.lastAnswer}
-          className="gn-caption ml-auto inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
-        ><BookmarkPlus size={12} aria-hidden />{t('r20.copilot.saveToDossier')}</button>
-      </div>
+      <CopilotModelNotice hintId={hintId} modelReady={modelReady} label={label} onOpenSettings={onOpenSettings} t={t} />
+      <CopilotComposerActions
+        t={t} hintId={hintId} modelReady={modelReady} canAsk={canAsk} waiting={waiting}
+        hasAnswer={Boolean(copilot.lastAnswer)} onAsk={onAsk} onSave={onSave}
+        onStop={copilot.canStop ? () => void copilot.stop() : undefined}
+      />
+    </div>
+  )
+}
+
+function copilotAvailability(model: ReturnType<typeof copilotModelReadiness>, failure?: I18nKey) {
+  const blockingFailure = failure === 'r30Copilot.credentialMissing' || failure === 'r30Copilot.modelUnavailable'
+    ? failure : undefined
+  const modelReady = model.ready && !blockingFailure
+  const label = blockingFailure ?? (model.reason === 'credential_missing' ? 'r30Copilot.credentialMissing' : 'r30Copilot.modelUnavailable')
+  return { modelReady, label }
+}
+
+function CopilotModelNotice({ t, hintId, modelReady, label, onOpenSettings }: {
+  t: Translate; hintId: string; modelReady: boolean; label: I18nKey; onOpenSettings?: () => void
+}) {
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      <p id={hintId} className="gn-meta min-w-0 break-words text-[var(--ink-muted)]">
+        {t(modelReady ? 'r20.copilot.groundedHint' : label)}
+      </p>
+      {!modelReady && onOpenSettings && (
+        <button type="button" data-copilot-model-settings="" className="gn-caption font-medium underline" onClick={onOpenSettings}>
+          {t('r30Copilot.openModelSettings')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function CopilotComposerActions({ t, hintId, modelReady, canAsk, waiting, hasAnswer, onAsk, onStop, onSave }: {
+  t: Translate; hintId: string; modelReady: boolean; canAsk: boolean; waiting: boolean; hasAnswer: boolean
+  onAsk: (mode: CopilotQuestionMode) => void; onStop?: () => void; onSave: () => void
+}) {
+  return (
+    <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+      <button type="button" data-copilot-ask-local="" disabled={waiting || !canAsk} onClick={() => onAsk('local')}
+        className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
+      ><Send size={12} aria-hidden />{t('r20.copilot.askLocal')}</button>
+      <button type="button" data-copilot-ask-grounded="" aria-describedby={hintId} disabled={waiting || !canAsk || !modelReady} onClick={() => onAsk('grounded')}
+        className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
+      >{t('r20.copilot.askGrounded')}</button>
+      {onStop && <button type="button" onClick={onStop} className="gn-caption inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)]">
+        <Square size={11} aria-hidden />{t('r20.copilot.abort')}
+      </button>}
+      <button type="button" onClick={onSave} disabled={waiting || !hasAnswer}
+        className="gn-caption ml-auto inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
+      ><BookmarkPlus size={12} aria-hidden />{t('r20.copilot.saveToDossier')}</button>
     </div>
   )
 }

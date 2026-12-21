@@ -11,6 +11,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import type { LocalSyncEnvelope, LocalSyncMergeStats } from '../../src/contracts/r21'
 import {
+  createLanSessionRequestWindow,
   decodeGnxferPackage,
   decryptLanSessionBody,
   encodeGnxferPackage,
@@ -19,6 +20,7 @@ import {
   generatePairingCode,
   GNXFER_MAX_PLAINTEXT_BYTES,
   isPrivateLanIpv4,
+  LAN_SESSION_REQUEST_MAX_AGE_MS,
   renderQrSvg,
   type GnxferCredentialSnapshot,
   type GnxferPayload,
@@ -28,7 +30,7 @@ import { selectGnxferBackup } from '../../src/core/gnxfer-backup-shape'
 
 export const LAN_TRANSFER_DEFAULT_TTL_MS = 5 * 60 * 1000
 export const LAN_TRANSFER_DEFAULT_MAX_BODY_BYTES = 4 * 1024 * 1024
-export const LAN_TRANSFER_MAX_REQUEST_AGE_MS = 5 * 60 * 1000
+export const LAN_TRANSFER_MAX_REQUEST_AGE_MS = LAN_SESSION_REQUEST_MAX_AGE_MS
 
 /* ------------------------------------------------------------------ */
 /* Minimal DER encoder for self-signed X.509 v3 certificate            */
@@ -366,6 +368,7 @@ export async function startLanTransferServer(options: StartLanTransferServerOpti
   const expiresAt = new Date(startedMs + ttlMs).toISOString()
   let syncCount = 0
   let closed = false
+  const requestWindow = createLanSessionRequestWindow()
   let closePromise: Promise<void> | null = null
   let resolveClosedSignal: () => void = () => {}
   const closedSignal = new Promise<void>((resolve) => {
@@ -420,19 +423,24 @@ export async function startLanTransferServer(options: StartLanTransferServerOpti
             sendJson(res, 400, { ok: false, error: 'UNSUPPORTED_PROTOCOL' }, true)
             return
           }
-          if (typeof requestPlain.sentAt === 'string') {
-            const sentMs = Date.parse(requestPlain.sentAt)
-            if (!Number.isFinite(sentMs) || Math.abs(nowFn().getTime() - sentMs) > LAN_TRANSFER_MAX_REQUEST_AGE_MS) {
-              sendJson(res, 400, { ok: false, error: 'STALE_REQUEST' }, true)
-              return
-            }
-          }
           if (!isValidEnvelopeShape(requestPlain.envelope)) {
             sendJson(res, 400, { ok: false, error: 'INVALID_ENVELOPE' }, true)
             return
           }
+          if (closed) {
+            sendJson(res, 409, { ok: false, error: 'SESSION_CLOSED' }, true)
+            return
+          }
+          const receivedAt = nowFn()
+          // Claim the validated, authenticated ID before any provider await.
+          const claim = requestWindow.claim({ requestId: requestPlain.requestId, sentAt: requestPlain.sentAt }, receivedAt.getTime())
+          if (claim !== 'accepted') {
+            const status = claim === 'DUPLICATE_REQUEST' ? 409 : claim === 'REQUEST_LIMIT' ? 429 : 400
+            sendJson(res, status, { ok: false, error: claim }, true)
+            return
+          }
           const requestEnvelope = requestPlain.envelope
-          const syncedAt = nowFn().toISOString()
+          const syncedAt = receivedAt.toISOString()
           const provider = await providerPromise
           const localEnvelope = await provider.buildEnvelope(syncedAt)
           const { merged, stats } = mergeManyLocalSyncEnvelopes(localEnvelope, [requestEnvelope])
@@ -500,6 +508,7 @@ export async function startLanTransferServer(options: StartLanTransferServerOpti
   function stop(): Promise<void> {
     if (closePromise) return closePromise
     closed = true
+    requestWindow.clear()
     if (ttlTimer) {
       clearTimeout(ttlTimer)
       ttlTimer = null

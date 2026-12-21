@@ -1153,6 +1153,48 @@ export function renderQrSvg(text: string, options: QrSvgOptions = {}): string {
 export const LAN_SESSION_PROTOCOL_VERSION = 1
 export const LAN_SESSION_PBKDF2_ITERATIONS = 120_000
 export const LAN_SESSION_MAX_BODY_CHARS = 8 * 1024 * 1024
+export const LAN_SESSION_REQUEST_MAX_AGE_MS = 5 * 60 * 1000
+export const LAN_SESSION_SEEN_REQUEST_LIMIT = 512
+
+type LanSessionRequestDecision = 'accepted' | 'STALE_REQUEST' | 'INVALID_REQUEST' | 'DUPLICATE_REQUEST' | 'REQUEST_LIMIT'
+
+function readLanSessionRequestTime(value: unknown): number | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return null
+  const instant = Date.parse(value)
+  if (!Number.isFinite(instant)) return null
+  const normalized = value.length === 20 ? value.slice(0, -1) + '.000Z' : value
+  return new Date(instant).toISOString() === normalized ? instant : null
+}
+
+/** Authenticated v1 request metadata, scoped to one pairing session. */
+export function createLanSessionRequestWindow(maximumEntries = LAN_SESSION_SEEN_REQUEST_LIMIT) {
+  const capacity = Number.isSafeInteger(maximumEntries)
+    ? Math.max(1, Math.min(LAN_SESSION_SEEN_REQUEST_LIMIT, maximumEntries))
+    : LAN_SESSION_SEEN_REQUEST_LIMIT
+  const seenRequestIds = new Map<string, number>()
+  let lastClock = Number.NEGATIVE_INFINITY
+  return {
+    claim({ requestId, sentAt }: { requestId?: unknown; sentAt?: unknown }, nowMs: number): LanSessionRequestDecision {
+      if (!Number.isFinite(nowMs)) return 'STALE_REQUEST'
+      // A clock correction must not reopen a previously expired request window.
+      const now = lastClock = Math.max(lastClock, nowMs)
+      const sentMs = readLanSessionRequestTime(sentAt)
+      if (sentMs === null || Math.abs(now - sentMs) > LAN_SESSION_REQUEST_MAX_AGE_MS) return 'STALE_REQUEST'
+      if (typeof requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(requestId)) return 'INVALID_REQUEST'
+
+      for (const [id, validThrough] of seenRequestIds) {
+        if (validThrough < now) seenRequestIds.delete(id)
+      }
+      if (seenRequestIds.has(requestId)) return 'DUPLICATE_REQUEST'
+      // Do not evict still-valid receipts to make room for a new request.
+      if (seenRequestIds.size >= capacity) return 'REQUEST_LIMIT'
+      seenRequestIds.set(requestId, sentMs + LAN_SESSION_REQUEST_MAX_AGE_MS)
+      return 'accepted'
+    },
+    clear() { seenRequestIds.clear() },
+    get size() { return seenRequestIds.size },
+  }
+}
 
 export interface LanSessionCipherEnvelope {
   v: 1

@@ -5,6 +5,7 @@ import { getDatabase, getDatabasePath, type DbRow } from './database'
 import { type StoragePruneResult, getDbFileBytes, recordPrune } from './storage-stats'
 import { addProtectedUrl, hasProtectedUrl, collectProtectedEntities } from './storage-protection'
 import { enforceR21Caps } from './storage-caps'
+import { pruneOrphanSearchDocs } from './storage-search-orphans'
 
 export function pruneExpiredData(
   retentionDays: number,
@@ -211,30 +212,6 @@ export function pruneExpiredData(
       // reading_progress table may not exist in older test schemas
     }
 
-    // 8. R8: Remove orphaned search_index rows for pruned sources/topics/articles
-    if (deletedSources > 0 || deletedTopics > 0 || deletedArticleCache > 0) {
-      try {
-        const orphanDocs = db
-          .prepare(
-            `SELECT doc_id, fts_rowid FROM search_index_docs
-             WHERE (kind = 'source' AND entity_id NOT IN (SELECT id FROM sources))
-                OR (kind = 'topic' AND entity_id NOT IN (SELECT id FROM topics))
-                OR (kind = 'article' AND entity_id NOT IN (SELECT url_hash FROM article_cache))`,
-          )
-          .all() as DbRow[]
-        const delDoc = db.prepare('DELETE FROM search_index_docs WHERE doc_id = ?')
-        const delFts = db.prepare('DELETE FROM search_index_fts WHERE rowid = ?')
-        for (const row of orphanDocs) {
-          const docId = String(row.doc_id ?? '')
-          if (!docId) continue
-          if (row.fts_rowid != null) delFts.run(Number(row.fts_rowid))
-          delDoc.run(docId)
-        }
-      } catch {
-        // search_index tables may not exist in older test schemas
-      }
-    }
-
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'observation_runs'").get()) {
       db.prepare('DELETE FROM topic_observations WHERE observed_at < ?').run(cutoffIso)
       db.prepare('DELETE FROM observation_runs WHERE observed_at < ?').run(cutoffIso)
@@ -303,6 +280,8 @@ export function pruneExpiredData(
     deletedLocalSyncTombstones = capStats.deletedLocalSyncTombstones ?? 0
     deletedExternalCommentCache = capStats.deletedExternalCommentCache ?? 0
     deletedReadingHistory = capStats.deletedReadingHistory ?? 0
+    // Sweep after the caps so indexes whose comments expired this run disappear atomically as well.
+    pruneOrphanSearchDocs(db, protectedEntities.savedUrls)
 
     estimate = Math.max(0,freeBytes()-freeBefore)
     db.exec(options?.preview ? 'ROLLBACK' : 'COMMIT')

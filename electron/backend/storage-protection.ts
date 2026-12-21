@@ -10,6 +10,7 @@ interface ProtectedEntities {
   sourceIds: Set<string>
   urls: Set<string>
   githubRepoKeys: Set<string>
+  savedUrls: Set<string>
 }
 
 export function addProtectedUrl(set: Set<string>, rawUrl: unknown): void {
@@ -78,6 +79,7 @@ function ingestWorkspacePayload(payload: unknown, target: ProtectedEntities): vo
       const a = article as Record<string, unknown>
       if (typeof a.id === 'string' && a.id) target.sourceIds.add(a.id)
       addProtectedUrl(target.urls, a.url)
+      if (typeof a.url === 'string' && a.url) target.savedUrls.add(a.url)
       if (typeof a.clusterId === 'string' && a.clusterId) target.topicIds.add(a.clusterId)
     }
   }
@@ -117,6 +119,7 @@ export function collectProtectedEntities(
     sourceIds: new Set<string>(),
     urls: new Set<string>(),
     githubRepoKeys: new Set<string>(),
+    savedUrls: new Set<string>(),
   }
 
   // SQLite workspace_state table

@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import type { SwarmBacktestPoint } from '@/contracts/swarm'
 import { computeAverageSentiment, resolveStepSnapshot } from '@/lib/swarm-engine'
 import { useContainerWidth } from '@/lib/use-container-width'
 import { useI18n } from '@/i18n/useI18n'
+import { buildForkChartModel, nearestForkChartPoint, type ForkChartPoint, type ForkChartScale } from './dual-fork-chart-model'
 
 type DualForkChartProps = {
   baseline: SwarmCohortSnapshot[]
@@ -18,40 +19,41 @@ type DualForkChartProps = {
   backtest?: SwarmBacktestPoint[]
 }
 
-function buildSmoothCurve(pts: Array<{ x: number; y: number }>): string {
-  if (pts.length === 0) return ''
-  if (pts.length === 1) return `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
-  let path = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] ?? pts[i]
-    const p1 = pts[i]
-    const p2 = pts[i + 1]
-    const p3 = pts[i + 2] ?? p2
-    const cp1x = p1.x + (p2.x - p0.x) / 6
-    const cp1y = p1.y + (p2.y - p0.y) / 6
-    const cp2x = p2.x - (p3.x - p1.x) / 6
-    const cp2y = p2.y - (p3.y - p1.y) / 6
-    path += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
-  }
-  return path
+function useForkChartPointer(
+  containerRef: RefObject<HTMLDivElement | null>,
+  width: number,
+  basePts: ForkChartPoint[],
+) {
+  const [hoverHour, setHoverHour] = useState<number | null>(null)
+  const pointsRef = useRef(basePts)
+  useEffect(() => { pointsRef.current = basePts }, [basePts])
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const move = (event: PointerEvent) => {
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 0) return
+      const svgX = ((event.clientX - rect.left) / rect.width) * width
+      const nearest = nearestForkChartPoint(pointsRef.current, svgX)
+      if (nearest) setHoverHour(nearest.hour)
+    }
+    const leave = () => setHoverHour(null)
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerleave', leave)
+    return () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerleave', leave)
+    }
+  }, [containerRef, width])
+  return { hoverHour, setHoverHour }
 }
 
-function buildReverseSmoothSegment(pts: Array<{ x: number; y: number }>): string {
-  const rev = [...pts].reverse()
-  if (rev.length <= 1) return ''
-  let seg = ''
-  for (let i = 0; i < rev.length - 1; i++) {
-    const p0 = rev[i - 1] ?? rev[i]
-    const p1 = rev[i]
-    const p2 = rev[i + 1]
-    const p3 = rev[i + 2] ?? p2
-    const cp1x = p1.x + (p2.x - p0.x) / 6
-    const cp1y = p1.y + (p2.y - p0.y) / 6
-    const cp2x = p2.x - (p3.x - p1.x) / 6
-    const cp2y = p2.y - (p3.y - p1.y) / 6
-    seg += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`
-  }
-  return seg
+function hoverPoint(points: Map<number, ForkChartPoint>, hour: number | null) {
+  return hour === null ? null : points.get(hour) ?? null
+}
+
+function formatSigned(value: number): string {
+  return (value > 0 ? '+' : '') + value.toFixed(2)
 }
 
 export function DualForkChart({
@@ -67,161 +69,14 @@ export function DualForkChart({
 
   const gradId = `fork-diff-${useId().replace(/:/g, '')}`
   const { containerRef, width } = useContainerWidth<HTMLDivElement>(580, 300)
-  const [hoverHour, setHoverHour] = useState<number | null>(null)
   const [hoverBacktest, setHoverBacktest] = useState<SwarmBacktestPoint | null>(null)
-  const height = 186
-  const padLeft = 58
-  const padRight = 22
-  const padTop = 18
-  const padBottom = 32
-  const plotW = Math.max(120, width - padLeft - padRight)
-  const plotH = height - padTop - padBottom
-
-  const toX = (hour: number) => padLeft + (Math.max(0, Math.min(72, hour)) / 72) * plotW
-  const toY = (sentiment: number) => {
-    const clamped = Math.max(-0.7, Math.min(0.7, sentiment))
-    const norm = (0.7 - clamped) / 1.4
-    return padTop + norm * plotH
-  }
-
-  // 基准与分叉都按 stepHour 对齐（而非数组下标），避免深度/部分完成导致错位。
-  const basePts = [...baseline]
-    .sort((a, b) => a.stepHour - b.stepHour)
-    .map((snap) => ({
-      hour: snap.stepHour,
-      val: computeAverageSentiment(snap),
-      x: toX(snap.stepHour),
-      y: toY(computeAverageSentiment(snap)),
-    }))
-
-  const forkPts = forked
-    ? [...forked]
-        .sort((a, b) => a.stepHour - b.stepHour)
-        .map((snap) => ({
-          hour: snap.stepHour,
-          val: computeAverageSentiment(snap),
-          x: toX(snap.stepHour),
-          y: toY(computeAverageSentiment(snap)),
-        }))
-    : null
-  const baseByHour = new Map(basePts.map((pt) => [pt.hour, pt]))
-  const forkByHour = new Map((forkPts ?? []).map((pt) => [pt.hour, pt]))
-
-  const activeTimeline = forked ?? baseline
-  const activeSnap = resolveStepSnapshot(activeTimeline, currentHour)
-  const currentSentiment = computeAverageSentiment(activeSnap)
-
-  const basePath = buildSmoothCurve(basePts)
-  const forkPath = forkPts ? buildSmoothCurve(forkPts) : ''
-
-  const forkMatchedBase = forkPts
-    ? forkPts
-        .map((pt) => baseByHour.get(pt.hour))
-        .filter((pt): pt is (typeof basePts)[number] => Boolean(pt))
-    : []
-  const diffAreaPath =
-    forkPts && forkPts.length >= 2 && forkMatchedBase.length === forkPts.length
-      ? `${forkPath} L ${forkMatchedBase[forkMatchedBase.length - 1].x.toFixed(1)} ${forkMatchedBase[
-          forkMatchedBase.length - 1
-        ].y.toFixed(1)}${buildReverseSmoothSegment(forkMatchedBase)} Z`
-      : ''
-
+  const chart = buildForkChartModel(width, baseline, forked, currentHour)
+  const { scale, basePts, forkPts, baseByHour, forkByHour, activeTimeline, currentSentiment, basePath, forkPath, diffAreaPath } = chart
+  const { height, padTop, padBottom, toX, toY } = scale
+  const { hoverHour, setHoverHour } = useForkChartPointer(containerRef, width, basePts)
   const cursorX = toX(currentHour)
-
-  const hoverBasePt = hoverHour !== null ? (baseByHour.get(hoverHour) ?? null) : null
-  const hoverForkPt = hoverHour !== null ? (forkByHour.get(hoverHour) ?? null) : null
-
-  const formatSigned = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(2)}`
-
-  const basePtsRef = useRef(basePts)
-  useEffect(() => {
-    basePtsRef.current = basePts
-  }, [basePts])
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    const handleMove = (event: globalThis.PointerEvent) => {
-      const rect = el.getBoundingClientRect()
-      const points = basePtsRef.current
-      if (rect.width <= 0 || points.length === 0) return
-      const svgX = ((event.clientX - rect.left) / rect.width) * width
-      let nearest = points[0]
-      let minDist = Math.abs(svgX - nearest.x)
-      for (const pt of points) {
-        const dist = Math.abs(svgX - pt.x)
-        if (dist < minDist) {
-          minDist = dist
-          nearest = pt
-        }
-      }
-      setHoverHour(nearest.hour)
-    }
-    const handleLeave = () => setHoverHour(null)
-    el.addEventListener('pointermove', handleMove)
-    el.addEventListener('pointerleave', handleLeave)
-    return () => {
-      el.removeEventListener('pointermove', handleMove)
-      el.removeEventListener('pointerleave', handleLeave)
-    }
-  }, [containerRef, width])
-
-  const renderForkMarker = () => (
-    typeof forkStartHour === 'number' && forkStartHour > 0 && (
-      <g>
-        <line
-          x1={toX(forkStartHour)}
-          y1={padTop - 4}
-          x2={toX(forkStartHour)}
-          y2={height - padBottom}
-          stroke="var(--accent)"
-          strokeOpacity="0.5"
-          strokeDasharray="4 3"
-          strokeWidth="1.25"
-        />
-        <text
-          x={toX(forkStartHour)}
-          y={padTop - 6}
-          textAnchor="middle"
-          fontSize="11"
-          fill="var(--accent)"
-          className="tabular-nums"
-        >{t('aiDesk.fork')}{forkStartHour}h
-        </text>
-      </g>
-    )
-  )
-
-  const renderGrid = () => (
-    [
-      { val: 0.5, label: '+0.5' },
-      { val: 0, label: t('aiDesk.00Neutral') },
-      { val: -0.5, label: '-0.5' },
-    ].map((tick) => {
-      const y = toY(tick.val)
-      return (
-        <g key={tick.label}>
-          <line
-            x1={padLeft}
-            y1={y}
-            x2={width - padRight}
-            y2={y}
-            stroke={tick.val === 0 ? 'var(--rule-strong)' : 'var(--rule)'}
-            strokeDasharray={tick.val === 0 ? undefined : '3 3'}
-          />
-          <text
-            x={padLeft - 8}
-            y={y + 4}
-            textAnchor="end"
-            fontSize="12"
-            fill="var(--ink-subtle)"
-            className="tabular-nums"
-          >
-            {tick.label}
-          </text>
-        </g>
-      )
-    })
-  )
+  const hoverBasePt = hoverPoint(baseByHour, hoverHour)
+  const hoverForkPt = hoverPoint(forkByHour, hoverHour)
 
   return (
     <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)]/75 px-4 py-3.5">
@@ -263,11 +118,11 @@ export function DualForkChart({
             }}
           />
 
-          {renderGrid()}
+          <ForkChartGrid scale={scale} width={width} t={t} />
 
           {diffAreaPath && <path d={diffAreaPath} fill={`url(#${gradId})`} />}
 
-          {renderForkMarker()}
+          <ForkMarker scale={scale} forkStartHour={forkStartHour} t={t} />
 
           <line
             x1={cursorX}
@@ -346,6 +201,42 @@ export function DualForkChart({
   )
 }
 
+type Translate = ReturnType<typeof useI18n>['t']
+
+function ForkMarker({ scale, forkStartHour, t }: { scale: ForkChartScale; forkStartHour?: number; t: Translate }) {
+  if (typeof forkStartHour !== 'number' || forkStartHour <= 0) return null
+  const { toX, padTop, height, padBottom } = scale
+  const x = toX(forkStartHour)
+  return (
+    <g>
+      <line x1={x} y1={padTop - 4} x2={x} y2={height - padBottom}
+        stroke="var(--accent)" strokeOpacity="0.5" strokeDasharray="4 3" strokeWidth="1.25" />
+      <text x={x} y={padTop - 6} textAnchor="middle" fontSize="11" fill="var(--accent)" className="tabular-nums">
+        {t('aiDesk.fork')}{forkStartHour}h
+      </text>
+    </g>
+  )
+}
+
+function ForkChartGrid({ scale, width, t }: { scale: ForkChartScale; width: number; t: Translate }) {
+  const { padLeft, padRight, toY } = scale
+  return [
+    { val: 0.5, label: '+0.5' }, { val: 0, label: t('aiDesk.00Neutral') }, { val: -0.5, label: '-0.5' },
+  ].map(({ val, label }) => {
+    const y = toY(val)
+    return (
+      <g key={label}>
+        <line x1={padLeft} y1={y} x2={width - padRight} y2={y}
+          stroke={val === 0 ? 'var(--rule-strong)' : 'var(--rule)'}
+          strokeDasharray={val === 0 ? undefined : '3 3'} />
+        <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="12" fill="var(--ink-subtle)" className="tabular-nums">
+          {label}
+        </text>
+      </g>
+    )
+  })
+}
+
 function renderBacktest({
   backtest,
   hoverBacktest,
@@ -411,9 +302,9 @@ function renderChartHeader({
   currentHour: number
   formatSigned: (v: number) => string
   currentSentiment: number
-  hoverBasePt: { hour: number; val: number; x: number; y: number; } | null
-  hoverForkPt: { hour: number; val: number; x: number; y: number; } | null
-  forkPts: { hour: number; val: number; x: number; y: number; }[] | null
+  hoverBasePt: ForkChartPoint | null
+  hoverForkPt: ForkChartPoint | null
+  forkPts: ForkChartPoint[] | null
   backtest: SwarmBacktestPoint[]
 }) {
   return (
@@ -473,14 +364,14 @@ function renderForkPoints({
   setHoverHour,
   height,
 }: {
-  basePts: { hour: number; val: number; x: number; y: number; }[]
-  forkByHour: Map<number, { hour: number; val: number; x: number; y: number; }>
+  basePts: ForkChartPoint[]
+  forkByHour: Map<number, ForkChartPoint>
   currentHour: number
   hoverHour: number | null
   t: ReturnType<typeof useI18n>['t']
   onSelectHour: (hour: number) => void
   setHoverHour: React.Dispatch<React.SetStateAction<number | null>>
-  height: 186
+  height: number
 }) {
   return (
     basePts.map((pt) => {

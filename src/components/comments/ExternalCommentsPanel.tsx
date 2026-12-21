@@ -533,6 +533,109 @@ export function ExternalCommentsPanel(props: ExternalCommentsPanelProps) {
   return <ExternalCommentsPanelSession key={targetKey} {...props} />
 }
 
+function buildCommentPlatformTabs(comments: ExternalComment[]): PlatformTab[] {
+  const map = new Map<CommentPlatformId, { label: string; count: number }>()
+  for (const comment of comments) {
+    const existing = map.get(comment.platform)
+    if (existing) existing.count += 1
+    else map.set(comment.platform, { label: comment.platformLabel, count: 1 })
+  }
+  return [...map.entries()]
+    .map(([platform, info]) => ({ platform, label: info.label, count: info.count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+}
+
+type CommentsContentProps = Pick<ExternalCommentsPanelProps, 'scope' | 'article' | 'headline' | 'onOpenWebMode' | 'onToast'> & {
+  result: CommentsResult | null
+  topic: string
+}
+
+function CommentsContent({ result, scope, article, topic, headline, onOpenWebMode, onToast }: CommentsContentProps) {
+  const displayTitle = scope === 'topic' ? headline ?? '' : article?.title ?? ''
+  const contextUrl = scope === 'article' ? article?.url : undefined
+  const articleSourceId = article?.sourceId ?? ''
+  const articleUrl = article?.url ?? ''
+  const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('all')
+  const [sort, setSort] = useState<SortMode>('default')
+  const [keyword, setKeyword] = useState('')
+  const [onlyHighLikes, setOnlyHighLikes] = useState(false)
+  const comments = useMemo<ExternalComment[]>(() => result?.comments ?? [], [result])
+  const displaySources = useMemo<CommentSourceResult[]>(() => {
+    if (!result) return []
+    return result.hackerNewsSearch ? [...result.sources, result.hackerNewsSearch] : [...result.sources]
+  }, [result])
+  const loginSources = displaySources.filter((source) => source.status === 'login_wall')
+
+  const platformTabs = useMemo(() => buildCommentPlatformTabs(comments), [comments])
+
+  const activeFilter: PlatformFilter =
+    platformFilter === 'all' || platformTabs.some((tab) => tab.platform === platformFilter)
+      ? platformFilter
+      : 'all'
+  const visibleComments = useMemo(
+    () =>
+      filterExternalComments(comments, {
+        platform: activeFilter,
+        keyword,
+        onlyHighLikes,
+      }),
+    [comments, activeFilter, keyword, onlyHighLikes],
+  )
+  const threads = useMemo(() => buildThreads(visibleComments, sort), [visibleComments, sort])
+  const targetId = scope === 'topic' ? topic : articleSourceId || articleUrl
+
+  const renderCommentFilters = () => (
+    <CommentsFilters
+      total={comments.length}
+      tabs={platformTabs}
+      activeFilter={activeFilter}
+      sort={sort}
+      keyword={keyword}
+      onlyHighLikes={onlyHighLikes}
+      onFilterChange={setPlatformFilter}
+      onSortChange={setSort}
+      onKeywordChange={setKeyword}
+      onToggleHighLikes={setOnlyHighLikes}
+    />
+  )
+
+  const renderLoginSources = () => (
+    loginSources.map((source) => (
+      <LoginWallCard
+        key={`${source.platform}:${source.sourceUrl ?? source.sourceLabel ?? ''}`}
+        source={source}
+        fallbackUrl={scope === 'article' ? articleUrl : undefined}
+        onOpenWebMode={onOpenWebMode}
+      />
+    ))
+  )
+
+  return (
+    <>
+    <CommentsStatusBanners result={result} />
+
+    {renderLoginSources()}
+
+    {result?.ok && result.comments.length > 0 && (
+      <>
+        {renderCommentFilters()}
+        <CommentThreadList
+          threads={threads}
+          result={result}
+          displayTitle={displayTitle}
+          contextUrl={contextUrl}
+          targetId={targetId}
+          scope={scope}
+          onToast={onToast}
+        />
+      </>
+    )}
+
+    {displaySources.length > 0 && <CommentSourcesDetails sources={displaySources} />}
+    </>
+  )
+}
+
 function ExternalCommentsPanelSession({
   scope,
   article,
@@ -543,21 +646,13 @@ function ExternalCommentsPanelSession({
   className,
 }: ExternalCommentsPanelProps) {
   const { t } = useI18n()
-  const displayTitle = scope === 'topic' ? headline ?? '' : article?.title ?? ''
-  const contextUrl = scope === 'article' ? article?.url : undefined
   const topic = topicId ?? ''
-  const articleSourceId = article?.sourceId ?? ''
-  const articleUrl = article?.url ?? ''
 
   const [expanded, setExpanded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [searchingHn, setSearchingHn] = useState(false)
   const [result, setResult] = useState<CommentsResult | null>(null)
   const [error, setError] = useState('')
-  const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('all')
-  const [sort, setSort] = useState<SortMode>('default')
-  const [keyword, setKeyword] = useState('')
-  const [onlyHighLikes, setOnlyHighLikes] = useState(false)
   const rootRef = useRef<HTMLElement | null>(null)
   const inFlightRef = useRef(false)
   const mountedRef = useRef(true)
@@ -611,67 +706,6 @@ function ExternalCommentsPanelSession({
     return () => element.removeEventListener(EDITORIAL_DISCUSSIONS_EVENT, listener)
   }, [])
 
-  const comments = useMemo<ExternalComment[]>(() => result?.comments ?? [], [result])
-  const displaySources = useMemo<CommentSourceResult[]>(() => {
-    if (!result) return []
-    return result.hackerNewsSearch ? [...result.sources, result.hackerNewsSearch] : [...result.sources]
-  }, [result])
-  const loginSources = displaySources.filter((source) => source.status === 'login_wall')
-
-  const platformTabs = useMemo<PlatformTab[]>(() => {
-    const map = new Map<CommentPlatformId, { label: string; count: number }>()
-    for (const comment of comments) {
-      const existing = map.get(comment.platform)
-      if (existing) existing.count += 1
-      else map.set(comment.platform, { label: comment.platformLabel, count: 1 })
-    }
-    return [...map.entries()]
-      .map(([platform, info]) => ({ platform, label: info.label, count: info.count }))
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
-  }, [comments])
-
-  const activeFilter: PlatformFilter =
-    platformFilter === 'all' || platformTabs.some((tab) => tab.platform === platformFilter)
-      ? platformFilter
-      : 'all'
-  const visibleComments = useMemo(
-    () =>
-      filterExternalComments(comments, {
-        platform: activeFilter,
-        keyword,
-        onlyHighLikes,
-      }),
-    [comments, activeFilter, keyword, onlyHighLikes],
-  )
-  const threads = useMemo(() => buildThreads(visibleComments, sort), [visibleComments, sort])
-  const targetId = scope === 'topic' ? topic : articleSourceId || articleUrl
-
-  const renderCommentFilters = () => (
-    <CommentsFilters
-      total={comments.length}
-      tabs={platformTabs}
-      activeFilter={activeFilter}
-      sort={sort}
-      keyword={keyword}
-      onlyHighLikes={onlyHighLikes}
-      onFilterChange={setPlatformFilter}
-      onSortChange={setSort}
-      onKeywordChange={setKeyword}
-      onToggleHighLikes={setOnlyHighLikes}
-    />
-  )
-
-  const renderLoginSources = () => (
-    loginSources.map((source) => (
-      <LoginWallCard
-        key={`${source.platform}:${source.sourceUrl ?? source.sourceLabel ?? ''}`}
-        source={source}
-        fallbackUrl={scope === 'article' ? articleUrl : undefined}
-        onOpenWebMode={onOpenWebMode}
-      />
-    ))
-  )
-
   return (
     <section
       ref={rootRef}
@@ -693,26 +727,8 @@ function ExternalCommentsPanelSession({
           />
 
           {error && <CommentsNoticeBanner text={error} />}
-          <CommentsStatusBanners result={result} />
-
-          {renderLoginSources()}
-
-          {result?.ok && result.comments.length > 0 && (
-            <>
-              {renderCommentFilters()}
-              <CommentThreadList
-                threads={threads}
-                result={result}
-                displayTitle={displayTitle}
-                contextUrl={contextUrl}
-                targetId={targetId}
-                scope={scope}
-                onToast={onToast}
-              />
-            </>
-          )}
-
-          {displaySources.length > 0 && <CommentSourcesDetails sources={displaySources} />}
+          <CommentsContent result={result} scope={scope} article={article} topic={topic}
+            headline={headline} onOpenWebMode={onOpenWebMode} onToast={onToast} />
         </div>
       )}
     </section>

@@ -3,7 +3,7 @@ import { AlertTriangle, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { DossierEvidencePacket, DossierStatus } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
-import { DOSSIER_STATUSES, dossierStatusLabel } from './DossierRail'
+import { DOSSIER_STATUSES, dossierStatusLabel } from './dossier-labels'
 
 interface DossierHeaderBarProps {
   packet: DossierEvidencePacket
