@@ -28,6 +28,18 @@ The tables below list direct packages. Bundled font files have separate OFL term
 | `@capacitor-community/sqlite` | MIT | https://github.com/capacitor-community/sqlite |
 | `@noble/hashes` | MIT | https://github.com/paulmillr/noble-hashes |
 
+## Rust v2 Runtime Dependencies (Windows / Tauri v2)
+
+| Crate | License | Repository / Homepage |
+| :--- | :--- | :--- |
+| `rusqlite` / `libsqlite3-sys` (bundled SQLite) | MIT (SQLite public domain) | https://github.com/rusqlite/rusqlite |
+| `reqwest` | MIT OR Apache-2.0 | https://github.com/seanmonstar/reqwest |
+| `rustls` | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/rustls |
+| `ring` | Apache-2.0 AND ISC | https://github.com/briansmith/ring |
+| `rustls-platform-verifier` | MIT OR Apache-2.0 | https://github.com/rustls/rustls-platform-verifier |
+| `webpki-root-certs` (pure CA-root data bundle; narrow `deny.toml` exception) | CDLA-Permissive-2.0 | https://github.com/rustls/webpki-roots |
+| `tokio` / `serde` / `thiserror` / `zeroize` / `url` / `sha2` / `proptest` | MIT OR Apache-2.0 | https://crates.io |
+
 ## Core Build, Styling & Verification Tooling
 
 | Package | License | Repository / Homepage |

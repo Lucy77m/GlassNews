@@ -1,0 +1,379 @@
+use gn_domain::{TimeTrust, TrustedTimestamp};
+use rusqlite::{params, Connection, OptionalExtension};
+
+use crate::error::DbError;
+
+/// New source row to persist.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewSource {
+    pub id: String,
+    pub url: String,
+    pub platform: String,
+    pub region: String,
+    pub detected_lang: Option<String>,
+    pub title: String,
+    pub excerpt: String,
+    pub author_handle: Option<String>,
+    pub time_trust: TimeTrust,
+    pub published_at_ms: Option<i64>,
+    pub captured_at_ms: i64,
+    pub rank_current: Option<i64>,
+    pub rank_prev: Option<i64>,
+    pub rank_best: Option<i64>,
+    pub engagement_score: f64,
+    pub sentiment: String,
+    pub content_hash: String,
+    pub external_item_id: Option<String>,
+    pub comment_rss_url: Option<String>,
+    pub audio_url: Option<String>,
+    pub audio_mime: Option<String>,
+    pub audio_duration_s: Option<i64>,
+    pub raw_payload_json: String,
+    pub category: String,
+    pub source_label: Option<String>,
+    pub network_tier: String,
+    pub is_ai_related: bool,
+    pub ai_tags_json: String,
+    pub culture_tags_json: String,
+}
+
+impl NewSource {
+    /// Build a source row from a [`TrustedTimestamp`], keeping `time_trust` and
+    /// `published_at_ms` consistent by construction.
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn new(
+        id: impl Into<String>,
+        url: impl Into<String>,
+        platform: impl Into<String>,
+        region: impl Into<String>,
+        title: impl Into<String>,
+        time: TrustedTimestamp,
+        captured_ms: i64,
+        content_hash: impl Into<String>,
+        raw_payload_json: impl Into<String>,
+    ) -> Self {
+        let title = title.into();
+        Self {
+            id: id.into(),
+            url: url.into(),
+            platform: platform.into(),
+            region: region.into(),
+            detected_lang: None,
+            title: title.clone(),
+            excerpt: String::new(),
+            author_handle: None,
+            time_trust: time.time_trust(),
+            published_at_ms: time.published_at_ms(),
+            captured_at_ms: captured_ms,
+            rank_current: None,
+            rank_prev: None,
+            rank_best: None,
+            engagement_score: 0.0,
+            sentiment: "neutral".to_string(),
+            content_hash: content_hash.into(),
+            external_item_id: None,
+            comment_rss_url: None,
+            audio_url: None,
+            audio_mime: None,
+            audio_duration_s: None,
+            raw_payload_json: raw_payload_json.into(),
+            category: "hot".to_string(),
+            source_label: None,
+            network_tier: "cn-direct".to_string(),
+            is_ai_related: false,
+            ai_tags_json: "[]".to_string(),
+            culture_tags_json: "[]".to_string(),
+        }
+    }
+}
+
+/// Source row read back from SQLite.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceRecord {
+    pub id: String,
+    pub url: String,
+    pub platform: String,
+    pub region: String,
+    pub title: String,
+    pub excerpt: String,
+    pub time_trust: TimeTrust,
+    pub published_at_ms: Option<i64>,
+    pub captured_at_ms: i64,
+    pub content_hash: String,
+    pub category: String,
+    pub source_label: Option<String>,
+    pub is_ai_related: bool,
+    pub rank_current: Option<i64>,
+}
+
+/// Insert a new source row. Violations of the `time_trust` CHECK constraint
+/// (e.g. `observed_only` with a non-NULL `published_at_ms`) are rejected by
+/// SQLite itself with [`DbError::ConstraintViolation`].
+pub fn insert_source(conn: &Connection, src: &NewSource) -> Result<(), DbError> {
+    conn.execute(
+        "INSERT INTO sources (
+            id, url, platform, region, detected_lang, title, excerpt, author_handle,
+            time_trust, published_at_ms, captured_at_ms, rank_current, rank_prev, rank_best,
+            engagement_score, sentiment, content_hash, external_item_id, comment_rss_url,
+            audio_url, audio_mime, audio_duration_s, raw_payload_json, category, source_label,
+            network_tier, is_ai_related, ai_tags_json, culture_tags_json
+        ) VALUES (
+            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+            ?9, ?10, ?11, ?12, ?13, ?14,
+            ?15, ?16, ?17, ?18, ?19,
+            ?20, ?21, ?22, ?23, ?24, ?25,
+            ?26, ?27, ?28, ?29
+        )",
+        params![
+            src.id,
+            src.url,
+            src.platform,
+            src.region,
+            src.detected_lang,
+            src.title,
+            src.excerpt,
+            src.author_handle,
+            src.time_trust.as_str(),
+            src.published_at_ms,
+            src.captured_at_ms,
+            src.rank_current,
+            src.rank_prev,
+            src.rank_best,
+            src.engagement_score,
+            src.sentiment,
+            src.content_hash,
+            src.external_item_id,
+            src.comment_rss_url,
+            src.audio_url,
+            src.audio_mime,
+            src.audio_duration_s,
+            src.raw_payload_json,
+            src.category,
+            src.source_label,
+            src.network_tier,
+            i64::from(src.is_ai_related),
+            src.ai_tags_json,
+            src.culture_tags_json,
+        ],
+    )?;
+    Ok(())
+}
+
+fn map_source_row(row: &rusqlite::Row<'_>) -> Result<SourceRecord, rusqlite::Error> {
+    let trust_raw: String = row.get(6)?;
+    let time_trust = TimeTrust::from_sql(&trust_raw).ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(
+            6,
+            rusqlite::types::Type::Text,
+            Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("invalid time_trust value: {trust_raw}"),
+            )),
+        )
+    })?;
+    Ok(SourceRecord {
+        id: row.get(0)?,
+        url: row.get(1)?,
+        platform: row.get(2)?,
+        region: row.get(3)?,
+        title: row.get(4)?,
+        excerpt: row.get(5)?,
+        time_trust,
+        published_at_ms: row.get(7)?,
+        captured_at_ms: row.get(8)?,
+        content_hash: row.get(9)?,
+        category: row.get(10)?,
+        source_label: row.get(11)?,
+        is_ai_related: row.get::<_, i64>(12)? != 0,
+        rank_current: row.get(13)?,
+    })
+}
+
+const SOURCE_COLUMNS: &str = "id, url, platform, region, title, excerpt, time_trust, published_at_ms, \
+     captured_at_ms, content_hash, category, source_label, is_ai_related, rank_current";
+
+/// Fetch one source by id.
+pub fn get_source(conn: &Connection, id: &str) -> Result<Option<SourceRecord>, DbError> {
+    let sql = format!("SELECT {SOURCE_COLUMNS} FROM sources WHERE id = ?1");
+    let row = conn
+        .query_row(&sql, [id], map_source_row)
+        .optional()?;
+    Ok(row)
+}
+
+/// List sources ordered by capture time (newest first).
+pub fn list_sources(conn: &Connection, limit: usize) -> Result<Vec<SourceRecord>, DbError> {
+    let sql = format!(
+        "SELECT {SOURCE_COLUMNS} FROM sources ORDER BY captured_at_ms DESC, id ASC LIMIT ?1"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], map_source_row)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Count all source rows.
+pub fn count_sources(conn: &Connection) -> Result<i64, DbError> {
+    let count = conn.query_row("SELECT count(*) FROM sources", [], |row| row.get(0))?;
+    Ok(count)
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use proptest::prelude::*;
+    use proptest::test_runner::TestRunner;
+
+    use super::*;
+    use crate::conn::GlassNewsDb;
+
+    fn sample_source(id: &str, time: TrustedTimestamp) -> NewSource {
+        NewSource::new(
+            id,
+            format!("https://example.com/{id}"),
+            "cls",
+            "cn",
+            format!("Title {id}"),
+            time,
+            1_765_000_000_000,
+            format!("hash-{id}"),
+            "{\"raw\":true}",
+        )
+    }
+
+    #[test]
+    fn inserts_reads_and_lists_sources() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = GlassNewsDb::open_writer(dir.path().join("db.sqlite")).unwrap();
+        let observed = sample_source("s-obs", TrustedTimestamp::ObservedOnly { captured_ms: 1_765_000_000_000 });
+        let published = sample_source("s-pub", TrustedTimestamp::SourcePublished(1_764_999_000_000));
+        insert_source(db.conn(), &observed).unwrap();
+        insert_source(db.conn(), &published).unwrap();
+        assert_eq!(count_sources(db.conn()).unwrap(), 2);
+        let loaded = get_source(db.conn(), "s-obs").unwrap().unwrap();
+        assert_eq!(loaded.time_trust, TimeTrust::ObservedOnly);
+        assert_eq!(loaded.published_at_ms, None);
+        assert_eq!(loaded.title, "Title s-obs");
+        let pub_loaded = get_source(db.conn(), "s-pub").unwrap().unwrap();
+        assert_eq!(pub_loaded.time_trust, TimeTrust::SourcePublished);
+        assert_eq!(pub_loaded.published_at_ms, Some(1_764_999_000_000));
+        assert_eq!(list_sources(db.conn(), 10).unwrap().len(), 2);
+        assert!(get_source(db.conn(), "missing").unwrap().is_none());
+    }
+
+    #[test]
+    fn time_trust_check_rejects_inconsistent_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = GlassNewsDb::open_writer(dir.path().join("db.sqlite")).unwrap();
+
+        // observed_only with a published_at_ms must be rejected by SQLite.
+        let mut bad_obs = sample_source(
+            "bad-obs",
+            TrustedTimestamp::ObservedOnly { captured_ms: 100 },
+        );
+        bad_obs.published_at_ms = Some(999);
+        let err = insert_source(db.conn(), &bad_obs).unwrap_err();
+        assert_eq!(err.code(), "DB_CONSTRAINT_VIOLATION");
+        assert!(err.to_string().to_ascii_lowercase().contains("check"));
+
+        // source_published without published_at_ms must be rejected.
+        let mut bad_pub = sample_source("bad-pub", TrustedTimestamp::SourcePublished(999));
+        bad_pub.published_at_ms = None;
+        let err = insert_source(db.conn(), &bad_pub).unwrap_err();
+        assert_eq!(err.code(), "DB_CONSTRAINT_VIOLATION");
+
+        // unknown with a published_at_ms must be rejected.
+        let mut bad_unknown = sample_source("bad-unknown", TrustedTimestamp::Unknown { captured_ms: 100 });
+        bad_unknown.published_at_ms = Some(123);
+        assert_eq!(
+            insert_source(db.conn(), &bad_unknown).unwrap_err().code(),
+            "DB_CONSTRAINT_VIOLATION"
+        );
+
+        // Invalid time_trust strings and malformed JSON are also rejected.
+        let raw = db.conn().execute(
+            "INSERT INTO sources (id, url, platform, region, title, time_trust, captured_at_ms, content_hash, raw_payload_json)
+             VALUES ('bad-trust', 'https://e.com', 'cls', 'cn', 't', 'made_up', 1, 'h1', '{}')",
+            [],
+        );
+        assert!(raw.is_err());
+        let bad_json = db.conn().execute(
+            "INSERT INTO sources (id, url, platform, region, title, time_trust, captured_at_ms, content_hash, raw_payload_json)
+             VALUES ('bad-json', 'https://e.com', 'cls', 'cn', 't', 'unknown', 1, 'h2', 'not-json')",
+            [],
+        );
+        assert!(bad_json.is_err());
+
+        assert_eq!(count_sources(db.conn()).unwrap(), 0);
+    }
+
+    #[test]
+    fn proptest_time_trust_check_matches_row_consistency() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+        let dir = tempfile::tempdir().unwrap();
+        let db = GlassNewsDb::open_writer(dir.path().join("db.sqlite")).unwrap();
+        let mut runner = TestRunner::default();
+        let strategy = (0u8..6u8, prop::option::of(any::<i64>()));
+        runner
+            .run(&strategy, |(trust_idx, published)| {
+                let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+                let id = format!("src-{trust_idx}-{seq}");
+                let (trust, is_consistent) = match trust_idx {
+                    0 => (TimeTrust::SourcePublished, published.is_some()),
+                    1 => (TimeTrust::SourceUpdated, published.is_some()),
+                    2 => (TimeTrust::ObservedOnly, published.is_none()),
+                    3 => (TimeTrust::Unknown, published.is_none()),
+                    _ => (TimeTrust::ObservedOnly, published.is_none()),
+                };
+                let row = SourceRowRaw {
+                    id: id.clone(),
+                    trust,
+                    published,
+                };
+                let result = insert_raw(&db, &row);
+                match (is_consistent, result) {
+                    (true, Ok(())) => Ok(()),
+                    (false, Err(err)) if err.code() == "DB_CONSTRAINT_VIOLATION" => Ok(()),
+                    (true, Err(err)) => Err(proptest::test_runner::TestCaseError::fail(format!(
+                        "expected insert to succeed: {err}"
+                    ))),
+                    (false, Ok(())) => Err(proptest::test_runner::TestCaseError::fail(
+                        "expected CHECK violation",
+                    )),
+                    (false, Err(err)) => Err(proptest::test_runner::TestCaseError::fail(format!(
+                        "unexpected error code {}",
+                        err.code()
+                    ))),
+                }
+            })
+            .unwrap();
+    }
+
+    struct SourceRowRaw {
+        id: String,
+        trust: TimeTrust,
+        published: Option<i64>,
+    }
+
+    fn insert_raw(db: &GlassNewsDb, row: &SourceRowRaw) -> Result<(), DbError> {
+        db.conn().execute(
+            "INSERT INTO sources (id, url, platform, region, title, time_trust, published_at_ms, captured_at_ms, content_hash, raw_payload_json)
+             VALUES (?1, ?2, 'cls', 'cn', 'title', ?3, ?4, 100, ?5, '{}')",
+            params![
+                row.id,
+                format!("https://example.com/{}", row.id),
+                row.trust.as_str(),
+                row.published,
+                format!("hash-{}", row.id),
+            ],
+        )?;
+        Ok(())
+    }
+}

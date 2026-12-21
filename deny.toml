@@ -38,6 +38,9 @@ allow = [
 #   dirs v7 -> option-ext) unavoidably pulls MPL-2.0 (file-level copyleft,
 #   OSI-approved; NOT GPL/AGPL/LGPL). Scope is pinned to these exact packages.
 # - target-lexicon is Apache-2.0 WITH LLVM-exception (permissive LLVM exception).
+# - webpki-root-certs is pure CA-root data (Mozilla CA bundle) consumed by
+#   rustls-platform-verifier (reqwest rustls-no-provider); CDLA-Permissive-2.0
+#   is a permissive data license (NOT GPL/AGPL/LGPL).
 exceptions = [
   { name = "cssparser", allow = ["MPL-2.0"] },
   { name = "cssparser-macros", allow = ["MPL-2.0"] },
@@ -45,6 +48,7 @@ exceptions = [
   { name = "option-ext", allow = ["MPL-2.0"] },
   { name = "selectors", allow = ["MPL-2.0"] },
   { name = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  { name = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
 ]
 
 [licenses.private]

@@ -1,6 +1,31 @@
 #![forbid(unsafe_code)]
-//! Zero-IO domain contracts for GlassNews Rust v2 (populated in W1).
+//! Zero-IO domain contracts for GlassNews Rust v2: time provenance, SSRF URL
+//! verification, vault key/secret types, sanitized article blocks, rumor and
+//! Backup v4 whitelist contracts, plus the unified error type.
 
-/// Crate marker used by the W0 workspace skeleton.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CrateMarker;
+pub mod article;
+pub mod backup;
+pub mod error;
+pub mod rumor;
+pub mod time;
+pub mod url;
+pub mod vault;
+
+#[cfg(kani)]
+mod kani_proofs;
+
+pub use article::{is_valid_proxy_token, ArticleBlockError, SanitizedArticleBlock};
+pub use backup::{
+    BackupExportPayloadV4, BackupReadItemV4, BackupSavedSearchV4, BackupTopicDossierV4,
+    BACKUP_V4_FORMAT_VERSION,
+};
+pub use error::GnError;
+pub use rumor::{RumorBadgeState, RumorVerdict};
+pub use time::{TimePolicy, TimeTrust, TrustedTimestamp, MAX_FUTURE_SKEW_MS};
+pub use url::{
+    classify_ip, classify_ipv4, classify_ipv6, parse_public_url_syntax, verify_public_url,
+    IpClass, UrlRejection, VerifiedPublicUrl, MAX_URL_LEN,
+};
+pub use vault::{
+    is_protected_vault_key, SecretString, VaultKeyError, VaultSecretRef, MAX_VAULT_KEY_LEN,
+};
