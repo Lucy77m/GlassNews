@@ -1,0 +1,17 @@
+export const r30SourceHealth = {
+  'r30.sourceHealth.cooling': "クールダウン中のソース",
+  'r30.sourceHealth.noneCooling': "クールダウン中のソースはありません",
+  'r30.sourceHealth.slowest': "応答が遅い上位3件",
+  'r30.sourceHealth.noneMeasured': "計測された時間はありません",
+  'r30.sourceHealth.average': "平均 {latencyMs} ms",
+  'r30.sourceHealth.recent': "直近 {latencyMs} ms",
+  'r30.sourceHealth.failures': "失敗の内訳",
+  'r30.sourceHealth.noneFailed': "有効なソースに記録済みの失敗はありません",
+  'r30.sourceHealth.unknownFailure': "未分類の失敗",
+  'r30.sourceHealth.retryAll': "失敗したソースをすべて再試行",
+  'r30.sourceHealth.disableRss': "連続で失敗した RSS を無効化（{count}）",
+  'r30.sourceHealth.disableRssHelp': "有効な RSS のうち3回以上連続で失敗したものだけを無効にします。アダプター、通信経路、記事は変わりません。元の設定から再有効化できます。",
+  'r30.sourceHealth.disabledRss': "RSS ソース {count} 件を無効にしました。元の設定から再有効化できます。",
+  'r30.sourceHealth.skipped': "クールダウン中のためスキップ",
+  'r30.sourceHealth.allSkipped': "クールダウン中のため、リクエストは送信されませんでした。",
+} as const

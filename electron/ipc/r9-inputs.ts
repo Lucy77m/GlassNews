@@ -45,6 +45,7 @@ export function sanitizeSourceProbe(input: unknown): SourceHealthProbeRequest {
     }) : undefined
   return {
     scope: raw.scope === 'single' || raw.scope === 'failed-only' ? raw.scope : 'enabled',
+    bypassCooldown: raw.bypassCooldown === true,
     networkMode: raw.networkMode === 'global' ? 'global' : 'cn-direct',
     targetType: raw.targetType === 'adapter' || raw.targetType === 'rss' ? raw.targetType : undefined,
     adapterId: typeof raw.adapterId === 'string' && adapterIds.has(raw.adapterId) ? raw.adapterId as Platform : undefined,

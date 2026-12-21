@@ -1,0 +1,17 @@
+export const r30SourceHealth = {
+  'r30.sourceHealth.cooling': "Sources cooling down",
+  'r30.sourceHealth.noneCooling': "No sources are cooling down",
+  'r30.sourceHealth.slowest': "Three slowest sources",
+  'r30.sourceHealth.noneMeasured': "No measured times yet",
+  'r30.sourceHealth.average': "Average {latencyMs} ms",
+  'r30.sourceHealth.recent': "Last attempt {latencyMs} ms",
+  'r30.sourceHealth.failures': "Failures by cause",
+  'r30.sourceHealth.noneFailed': "No recorded failures among enabled sources",
+  'r30.sourceHealth.unknownFailure': "Unclassified failure",
+  'r30.sourceHealth.retryAll': "Retry all failing sources",
+  'r30.sourceHealth.disableRss': "Disable repeatedly failing RSS feeds ({count})",
+  'r30.sourceHealth.disableRssHelp': "Only disables enabled RSS feeds that failed at least three times in a row. Adapters, routing, and articles stay unchanged. Re-enable each feed where you set it up.",
+  'r30.sourceHealth.disabledRss': "Disabled {count} RSS feeds. Re-enable them where you set them up.",
+  'r30.sourceHealth.skipped': "Skipped during cooldown",
+  'r30.sourceHealth.allSkipped': "These sources are still cooling down. No probe was sent.",
+} as const

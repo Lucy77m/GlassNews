@@ -5,6 +5,7 @@ import { common } from './common'
 import { r30Editorial } from './r30-editorial'
 import { r30ReaderImages } from './r30-reader-images'
 import { r30CurationActions } from './r30-curation-actions'
+import { r30SourceHealth } from './r30-source-health'
 import { r30Copilot } from './r30-copilot'
 import { pulse } from './pulse'
 import { channels } from './channels'
@@ -35,6 +36,7 @@ export const enUS: Messages = {
   ...r30Editorial,
   ...r30ReaderImages,
   ...r30CurationActions,
+  ...r30SourceHealth,
   ...r30Copilot,
   ...pulse,
   ...channels,

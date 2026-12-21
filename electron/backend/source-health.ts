@@ -1,4 +1,5 @@
 import type { NetworkMode, Platform, TopicCategory } from '../../src/contracts/glassnews'
+import { computeSyncCooldownUntil as computeCooldownUntil, effectiveSyncCooldown, isSyncCooling as isSourceInCooldown } from '../../src/core/sync-backoff-pure'
 import type { SourceErrorKind, SourceHealthProbeItem, SourceHealthProbeRequest, SourceHealthProbeResult } from '../../src/contracts/r9'
 import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../../src/contracts/rss-catalog'
 import { isPackSourceDisabled, SOURCE_PACKS } from '../../src/contracts/source-packs'
@@ -7,6 +8,12 @@ import { adapterTimePolicy, resolveReportTime } from './time-provenance'
 import { hash, normalizeUrl, runWithConcurrency, safeUrl, db } from './source-utils'
 import { requestAdapterItems, requestRssFeed } from './source-requests'
 import { listRegisteredAdapters } from './sources/registry'
+import { captureDatabaseCancellation, type DbRow } from './database'
+import { createSourceSyncFetch } from './source-sync-fetch'
+import type { SourceRoutingConfig } from '../../src/contracts/source-routing'
+import type { FetchLike } from './net-client'
+
+export { computeCooldownUntil, isSourceInCooldown }
 
 const SLOW_SOURCE_MS = 2_500
 const STALE_ITEM_AGE_DAYS = 30
@@ -42,18 +49,8 @@ export function summarizePublishedTimes(
   }
 }
 
-export function computeCooldownUntil(failures: number, nowMs = Date.now()): string | null {
-  if (failures < 3) return null
-  const minutes = failures >= 7 ? 360 : failures >= 5 ? 120 : 30
-  return new Date(nowMs + minutes * 60_000).toISOString()
-}
-
 export function computeAvgLatencyMs(previous: number | null, currentMs: number): number {
   return Math.round(previous === null ? currentMs : previous * 0.7 + currentMs * 0.3)
-}
-
-export function isSourceInCooldown(until?: unknown, nowMs = Date.now()): boolean {
-  return typeof until === 'string' && Date.parse(until) > nowMs
 }
 
 export function sourceTelemetry(row?: Record<string, unknown>) {
@@ -62,17 +59,29 @@ export function sourceTelemetry(row?: Record<string, unknown>) {
     avgLatencyMs: typeof row?.avg_latency_ms === 'number' ? row.avg_latency_ms : undefined,
     lastHttpStatus: typeof row?.last_http_status === 'number' ? row.last_http_status : undefined,
     errorKind: typeof row?.error_kind === 'string' ? row.error_kind as SourceErrorKind : undefined,
-    cooldownUntil: typeof row?.cooldown_until === 'string' ? row.cooldown_until : undefined,
+    cooldownUntil: cooldownForRow(row) ?? undefined,
     lastSuccessAt: typeof row?.last_success_at === 'string' ? row.last_success_at : undefined,
     consecutiveFailures: Number(row?.consecutive_failures ?? 0),
   }
 }
 
+function cooldownForRow(row?: Record<string, unknown>) {
+  return effectiveSyncCooldown(row?.cooldown_until, Number(row?.consecutive_failures ?? 0), row?.last_synced_at)
+}
+
 type SourceTarget = { table: 'feeds'; key: string } | { table: 'source_adapters_state'; key: string }
 
-export function readSourceHealth(target: SourceTarget) {
+export function readSourceHealth(target: SourceTarget): DbRow | undefined {
   const column = target.table === 'feeds' ? 'url' : 'adapter_id'
-  return db().prepare(`SELECT * FROM ${target.table} WHERE ${column} = ?`).get(target.key)
+  const row = db().prepare(`SELECT * FROM ${target.table} WHERE ${column} = ?`).get(target.key)
+  return row ? { ...row, cooldown_until: cooldownForRow(row) } : undefined
+}
+
+/** A manual request starts a fresh failure streak, not a fresh article/ETag history. */
+export function resetSourceBackoff(target: SourceTarget) {
+  const column = target.table === 'feeds' ? 'url' : 'adapter_id'
+  db().prepare(`UPDATE ${target.table} SET consecutive_failures = 0, cooldown_until = NULL
+    WHERE ${column} = ? AND (consecutive_failures <> 0 OR cooldown_until IS NOT NULL)`).run(target.key)
 }
 
 export function recordSourceHealth(target: SourceTarget, result: {
@@ -108,35 +117,47 @@ export function ensureAdapterState(id: string, enabled: boolean, networkTier: Ne
     .run(id, enabled ? 1 : 0, networkTier)
 }
 
-export async function probeBackendSources(request: SourceHealthProbeRequest = {}): Promise<SourceHealthProbeResult> {
+export function emptySourceProbe(error: string): SourceHealthProbeResult {
+  return {
+    probedAt: new Date().toISOString(), items: [], error,
+    summary: { total: 0, healthy: 0, slow: 0, failing: 0, notModified: 0, avgLatencyMs: 0 },
+  }
+}
+
+export async function probeBackendSources(
+  request: SourceHealthProbeRequest = {},
+  options: { sourceRouting?: SourceRoutingConfig; shouldCancel?: () => boolean; fetchImpl?: FetchLike } = {},
+): Promise<SourceHealthProbeResult> {
+  const shouldCancel = captureDatabaseCancellation(options.shouldCancel)
+  if (shouldCancel()) return emptySourceProbe('工作台正在恢复或关闭，本次体检已取消。')
   const scope = request.scope ?? 'enabled'
   const networkMode = request.networkMode ?? 'cn-direct'
   const adapterIds = request.enabledAdapterIds ? new Set(request.enabledAdapterIds) : undefined
+  const bypass = request.bypassCooldown === true
   const enabledPacks = request.enabledSourcePacks ?? {}
   const disabledPackSources = request.disabledPackSources ?? []
   const packAdapterIds = new Set<Platform>()
   const packFeeds: Array<{ id: string; url: string; label: string; category: Exclude<TopicCategory, 'all'>; networkTier: NetworkMode }> = []
-  if (scope !== 'single') {
-    for (const pack of SOURCE_PACKS) {
-      if (enabledPacks[pack.id] !== true) continue
-      if (pack.networkMode === 'global' && networkMode !== 'global') continue
-      for (const adapter of pack.adapters) {
-        if (!isPackSourceDisabled(disabledPackSources, adapter.id)) packAdapterIds.add(adapter.id)
-      }
-      for (const feed of pack.feeds) {
-        if (isPackSourceDisabled(disabledPackSources, feed.id)) continue
-        packFeeds.push({
-          id: feed.id, url: feed.url, label: feed.label, category: feed.category,
-          networkTier: pack.networkMode,
-        })
-      }
+  for (const pack of SOURCE_PACKS) {
+    if (enabledPacks[pack.id] !== true) continue
+    if (pack.networkMode === 'global' && networkMode !== 'global') continue
+    for (const adapter of pack.adapters) {
+      if (!isPackSourceDisabled(disabledPackSources, adapter.id)) packAdapterIds.add(adapter.id)
+    }
+    for (const feed of pack.feeds) {
+      if (isPackSourceDisabled(disabledPackSources, feed.id)) continue
+      packFeeds.push({
+        id: feed.id, url: feed.url, label: feed.label, category: feed.category,
+        networkTier: pack.networkMode,
+      })
     }
   }
-  const jobs: Array<() => Promise<SourceHealthProbeItem>> = []
+  const jobs: Array<() => Promise<SourceHealthProbeItem | null>> = []
   const include = (target: SourceTarget) => {
     const state = readSourceHealth(target)
-    return scope !== 'failed-only' || Number(state?.consecutive_failures ?? 0) > 0 ||
-      Boolean(state?.last_error) || isSourceInCooldown(state?.cooldown_until)
+    const cooling = isSourceInCooldown(state?.cooldown_until)
+    if (cooling && !bypass) return false
+    return scope !== 'failed-only' || Number(state?.consecutive_failures ?? 0) > 0 || Boolean(state?.last_error) || cooling
   }
 
   type ProbeOutcome =
@@ -147,7 +168,9 @@ export async function probeBackendSources(request: SourceHealthProbeRequest = {}
     target: SourceTarget,
     item: Pick<SourceHealthProbeItem, 'targetType' | 'id' | 'label' | 'url' | 'networkTier' | 'category'>,
     load: (observe: (status: number) => void) => Promise<ProbeOutcome>,
-  ): Promise<SourceHealthProbeItem> {
+  ): Promise<SourceHealthProbeItem | null> {
+    if (shouldCancel()) return null
+    if (bypass) resetSourceBackoff(target)
     const started = Date.now()
     let httpStatus: number | undefined
     let result: SourceHealthProbeItem
@@ -171,6 +194,7 @@ export async function probeBackendSources(request: SourceHealthProbeRequest = {}
         error: error instanceof Error ? error.message : '体检失败', itemCount: 0, latencyMs: Date.now() - started,
       }
     }
+    if (shouldCancel()) return null
     recordSourceHealth(target, result)
     return result
   }
@@ -182,13 +206,18 @@ export async function probeBackendSources(request: SourceHealthProbeRequest = {}
       : !enabled && !packAdapterIds.has(adapter.id)) continue
     const target = { table: 'source_adapters_state', key: adapter.id } as const
     if (!include(target)) continue
-    jobs.push(() => {
+    jobs.push(async () => {
+      if (shouldCancel()) return null
       ensureAdapterState(adapter.id, adapter.defaultEnabled, adapter.networkTier)
+      const fetchImpl = options.fetchImpl ?? createSourceSyncFetch(
+        { id: adapter.id, networkTier: adapter.networkTier }, options.sourceRouting,
+        { keys: [adapter.id], isAborted: shouldCancel },
+      )
       return runProbe(target, {
         id: adapter.id, targetType: 'adapter', label: adapter.label,
         networkTier: adapter.networkTier, category: adapter.defaultCategory,
       }, async (observe) => {
-        const rawItems = await requestAdapterItems(adapter, { timeoutMs: 10_000, retries: 0 },
+        const rawItems = await requestAdapterItems(adapter, { fetchImpl, retries: 0 },
           (response) => observe(response.status))
         return {
           itemCount: rawItems.length,
@@ -206,25 +235,29 @@ export async function probeBackendSources(request: SourceHealthProbeRequest = {}
     ...packFeeds.map((feed) => ({ ...feed })),
     ...(request.customRssUrls ?? []).map((url) => ({ url, label: url, networkTier: 'cn-direct' as const })),
   ]
-  if (scope === 'single' && request.targetType === 'rss' && request.feedUrl &&
-      !feeds.some((feed) => feed.url === request.feedUrl)) {
+  const canonical = (raw?: string) => {
+    if (!raw) return undefined
+    try { return normalizeUrl(safeUrl(raw).toString()) } catch { return undefined }
+  }
+  const singleUrl = scope === 'single' && request.targetType === 'rss' ? canonical(request.feedUrl) : undefined
+  if (singleUrl && request.feedUrl && !feeds.some((feed) => canonical(feed.url) === singleUrl)) {
     feeds.push({ url: request.feedUrl, label: request.feedUrl, networkTier: 'cn-direct' })
   }
   const seen = new Set<string>()
   for (const feed of feeds) {
-    if (scope === 'single' && (request.targetType !== 'rss' || request.feedUrl !== feed.url)) continue
-    let url: string
-    try {
-      url = normalizeUrl(safeUrl(feed.url).toString())
-    } catch {
-      continue
-    }
+    const url = canonical(feed.url)
+    if (!url || (scope === 'single' && singleUrl !== url)) continue
     if (seen.has(url)) continue
     seen.add(url)
     const target = { table: 'feeds', key: url } as const
     if (!include(target)) continue
-    jobs.push(() => {
+    jobs.push(async () => {
+      if (shouldCancel()) return null
       const id = ensureFeedState(url, feed.label)
+      const fetchImpl = options.fetchImpl ?? createSourceSyncFetch(
+        { url, networkTier: feed.networkTier }, options.sourceRouting,
+        { keys: [url, feed.url], isAborted: shouldCancel },
+      )
       const state = readSourceHealth(target)
       const etag = typeof state?.etag === 'string' ? state.etag : undefined
       const lastModified = typeof state?.last_modified === 'string' ? state.last_modified : undefined
@@ -232,7 +265,7 @@ export async function probeBackendSources(request: SourceHealthProbeRequest = {}
         id: 'id' in feed ? feed.id ?? id : id, targetType: 'rss', label: feed.label ?? url, url,
         networkTier: feed.networkTier, category: 'category' in feed ? feed.category : undefined,
       }, async (observe) => {
-        const { response, entries } = await requestRssFeed(url, { etag, lastModified }, 30)
+        const { response, entries } = await requestRssFeed(url, { fetchImpl, etag, lastModified }, 30)
         observe(response.status)
         if (response.notModified) return { notModified: true }
         return {
@@ -243,7 +276,9 @@ export async function probeBackendSources(request: SourceHealthProbeRequest = {}
     })
   }
 
-  const items = await runWithConcurrency(jobs, 6, (job) => job())
+  const rows = await runWithConcurrency(jobs, 6, (job) => job())
+  if (shouldCancel()) return emptySourceProbe('工作台正在恢复或关闭，本次体检已取消。')
+  const items = rows.filter((item): item is SourceHealthProbeItem => item !== null)
   const notModified = items.filter((item) => item.notModified || item.errorKind === 'not_modified').length
   const slow = items.filter((item) => item.ok && !item.notModified && item.latencyMs > SLOW_SOURCE_MS).length
   const failing = items.filter((item) => !item.ok).length

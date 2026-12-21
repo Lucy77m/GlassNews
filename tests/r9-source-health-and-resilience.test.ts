@@ -56,8 +56,8 @@ it('escalates cooldown and allows an explicit retry while retaining first-seen t
   expect(await syncBackendFeed(url, undefined, { fetchImpl: goodFetch })).toMatchObject({ ok: true, imported: 0 })
   expect(timestampQuery.get()?.published_at).toBe('2026-12-01T00:00:00.000Z')
   expect(getDatabase().prepare('SELECT cooldown_until FROM feeds WHERE url = ?').get(url)?.cooldown_until).toBeNull()
-  expect([2, 3, 5, 7].map((n) => computeCooldownUntil(n, 0))).toEqual([
-    null, '1970-01-01T00:30:00.000Z', '1970-01-01T02:00:00.000Z', '1970-01-01T06:00:00.000Z',
+  expect([2, 3, 4, 5, 7].map((n) => computeCooldownUntil(n, 0))).toEqual([
+    null, '1970-01-01T00:15:00.000Z', '1970-01-01T00:30:00.000Z', '1970-01-01T01:00:00.000Z', '1970-01-01T01:00:00.000Z',
   ])
   expect(computeAvgLatencyMs(100, 200)).toBe(130)
 })

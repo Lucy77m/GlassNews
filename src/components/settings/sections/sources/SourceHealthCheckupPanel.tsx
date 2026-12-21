@@ -1,18 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
 import type { SourceErrorKind, SourceHealthLevel, SourceHealthProbeResult } from '@/contracts/r9'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { buildSyncAllOptionsFromSettings } from '@/contracts/sync-options'
-import { updateSettings } from '@/settings/store'
-import { sourceUrlKey } from '@/lib/source-url-key'
+import { getSettingsSnapshot, updateSettings } from '@/settings/store'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
+import { useRequestScope } from '@/lib/use-request-scope'
 import { buildProbeRequest, singleProbeRequestFor, type ProbeAction } from './source-health-probe'
+import {
+  disableObservedRss, observedSourceRows, sourceCooldownAt, sourceHealthFeedLabel, sourceHealthLevel,
+  summarizeObservedSources, type SourceHealthInsights,
+} from './source-health-insights'
 
 type Status = SourceAdapterStatus | BackendSyncStatus
 type Sources = DesktopSettingsV1['sources']
+type PanelHealth = {
+  counts: Record<SourceHealthLevel, number>
+  report?: SourceHealthProbeResult
+  insights?: SourceHealthInsights
+}
 
 const HEALTH_LABELS: Record<SourceHealthLevel, string> = {
   get healthy() { return tr('settings.normal') },
@@ -33,36 +42,88 @@ const ERROR_LABELS: Partial<Record<SourceErrorKind, string>> = {
   get not_modified() { return tr('settings.theContentHasNotChanged') },
 }
 
-function healthLevel(status: Status | undefined, now: number): SourceHealthLevel {
-  if (status?.cooldownUntil && Date.parse(status.cooldownUntil) > now) return 'cooldown'
-  if (status?.lastError) return 'failing'
-  if (status?.lastLatencyMs === undefined) return 'idle'
-  return status.lastLatencyMs > 2500 ? 'slow' : 'healthy'
+// One shared timer for this panel and the source badges. No interval remains
+// once all mounted views have expired cooldowns, or once the section unmounts.
+const clockListeners = new Set<() => void>()
+let clockTimer: ReturnType<typeof setInterval> | undefined
+const readHealthClock = () => Math.floor(Date.now() / 1000) * 1000
+const ignoreHealthClock = () => () => {}
+function subscribeHealthClock(listener: () => void) {
+  clockListeners.add(listener)
+  clockTimer ??= setInterval(() => clockListeners.forEach((notify) => notify()), 15_000)
+  return () => {
+    clockListeners.delete(listener)
+    if (!clockListeners.size && clockTimer !== undefined) {
+      clearInterval(clockTimer)
+      clockTimer = undefined
+    }
+  }
 }
 
-function useHealthClock(active: boolean) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    if (!active) return
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
-    return () => window.clearInterval(timer)
-  }, [active])
-  return now
+function useHealthClock(lastDeadline: number) {
+  const subscribe = lastDeadline > readHealthClock() ? subscribeHealthClock : ignoreHealthClock
+  return useSyncExternalStore(subscribe, readHealthClock, readHealthClock)
 }
 
 export function SourceHealthDetails({ status }: { status?: Status }) {
   const { t } = useI18n()
-  const now = useHealthClock(Boolean(status?.cooldownUntil))
-  const level = healthLevel(status, now)
+  const deadline = sourceCooldownAt(status)
+  const now = useHealthClock(deadline)
+  const level = sourceHealthLevel(status, now)
   if (level === 'idle') return null
-  const minutes = status?.cooldownUntil ? Math.ceil((Date.parse(status.cooldownUntil) - now) / 60_000) : 0
-  const detail = status?.errorKind === 'http_429' && 'itemCount' in status && status.itemCount ? t('r24.limit') : level === 'cooldown' ? t('settings.minutesLeft', { minutes }) : ERROR_LABELS[status?.errorKind ?? 'ok']
+  const minutes = Math.ceil((deadline - now) / 60_000)
+  const detail = level === 'cooldown' ? t('settings.minutesLeft', { minutes }) :
+    status?.errorKind === 'http_429' && 'itemCount' in status && status.itemCount ? t('r24.limit') :
+      ERROR_LABELS[status?.errorKind ?? 'ok']
   const latency = status?.lastLatencyMs
   return (
     <span className="gn-source-health-badge gn-meta" data-level={level} title={status?.lastError}>
-      {[HEALTH_LABELS[level], detail, latency !== undefined && `${latency} ms`].filter(Boolean).join(' · ')}
+      {[HEALTH_LABELS[level], detail, latency !== undefined && latency + ' ms'].filter(Boolean).join(' · ')}
     </span>
   )
+}
+
+function useSourceHealthProbe(sources: Sources, lists: ReturnType<typeof buildSyncAllOptionsFromSettings>,
+  onToast: (message: string) => void, onRefresh?: () => Promise<unknown>,
+) {
+  const { t } = useI18n()
+  const [last, setLast] = useState<{ mode: Sources['networkMode']; report: SourceHealthProbeResult }>()
+  const [probing, setProbing] = useState(false)
+  const inFlight = useRef(false)
+  const latestMode = useRef(sources.networkMode)
+  const life = useRequestScope()
+  useLayoutEffect(() => { latestMode.current = sources.networkMode }, [sources.networkMode])
+  const adapter = getPlatformAdapter()
+  const canProbe = adapter.runtime === 'electron'
+
+  async function runProbe(action: ProbeAction) {
+    if (!canProbe || inFlight.current) return
+    inFlight.current = true
+    setProbing(true)
+    const currentView = life.begin()
+    const mode = sources.networkMode
+    const canPublish = () => currentView() && latestMode.current === mode
+    try {
+      const report = await adapter.backend.probeSources(buildProbeRequest(action, sources, lists))
+      if (!canPublish()) return
+      setLast({ mode, report })
+      await onRefresh?.()
+      if (canPublish()) {
+        const skipped = report.items.filter((item) => item.skipped).length
+        const checked = report.summary.total - skipped
+        onToast(report.error ?? (checked > 0
+          ? t('settings.sourcesDetectedAnomalies', { total: checked, failing: report.summary.failing })
+          : skipped ? t('r30.sourceHealth.allSkipped') : t('settings.thereIsNoSourceTo')))
+      }
+    } catch {
+      if (canPublish()) onToast(t('settings.theSourcePhysicalExaminationFailed'))
+    } finally {
+      inFlight.current = false
+      life.finish(setProbing, currentView)
+    }
+  }
+  const report = last?.mode === sources.networkMode ? last.report : undefined
+  return { report, probing, canProbe, runProbe }
 }
 
 export function useSourceHealth({
@@ -75,74 +136,26 @@ export function useSourceHealth({
   onRefresh?: () => Promise<unknown>
 }) {
   const { t } = useI18n()
-  const [report, setReport] = useState<SourceHealthProbeResult>()
-  const [probing, setProbing] = useState(false)
-  const inFlight = useRef(false)
-  const adapter = getPlatformAdapter()
-  const canProbe = adapter.runtime === 'electron'
-  const { enabledAdapterIds = [], cnRssFeeds = [], globalRssFeeds = [], customRssUrls: enabledCustomUrls = [] } =
-    buildSyncAllOptionsFromSettings({ sources })
-  const adapterMap = new Map(adapterStatuses.map((status) => [status.adapterId, status]))
-  const rssMap = new Map(syncStatuses.map((status) => [sourceUrlKey(status.url), status]))
-  const feedKeys = new Set([...cnRssFeeds.map((feed) => feed.url), ...globalRssFeeds.map((feed) => feed.url),
-    ...enabledCustomUrls].map(sourceUrlKey))
-  const enabledStatuses = [
-    ...enabledAdapterIds.map((id) => adapterMap.get(id)),
-    ...Array.from(feedKeys, (url) => rssMap.get(url)),
-  ]
-  const now = useHealthClock(enabledStatuses.some((status) => status?.cooldownUntil))
-  const counts: Record<SourceHealthLevel, number> = { healthy: 0, slow: 0, cooldown: 0, failing: 0, idle: 0 }
-  for (const status of enabledStatuses) counts[healthLevel(status, now)] += 1
-  const failedAdapters = enabledAdapterIds.filter((id) => (adapterMap.get(id)?.consecutiveFailures ?? 0) >= 3)
-  const failedFeeds = new Set(Array.from(feedKeys).filter((url) => (rssMap.get(url)?.consecutiveFailures ?? 0) >= 3))
-
-  async function runProbe(action: ProbeAction) {
-    if (!canProbe || inFlight.current) return
-    inFlight.current = true
-    setProbing(true)
-    try {
-      const result = await adapter.backend.probeSources(buildProbeRequest(action, sources, {
-        enabledAdapterIds, cnRssFeeds, globalRssFeeds, customRssUrls: enabledCustomUrls,
-      }))
-      setReport(result)
-      await onRefresh?.()
-      onToast(result.error ?? (result.summary.total
-        ? t('settings.sourcesDetectedAnomalies', { total: result.summary.total, failing: result.summary.failing })
-        : t('settings.thereIsNoSourceTo')))
-    } catch {
-      onToast(t('settings.theSourcePhysicalExaminationFailed'))
-    } finally {
-      setProbing(false)
-      inFlight.current = false
-    }
-  }
-
+  const lists = useMemo(() => buildSyncAllOptionsFromSettings({ sources }), [sources])
+  const rows = useMemo(() => observedSourceRows(lists, adapterStatuses, syncStatuses), [lists, adapterStatuses, syncStatuses])
+  const now = useHealthClock(Math.max(0, ...rows.map((row) => sourceCooldownAt(row.status))))
+  const insights = useMemo(() => summarizeObservedSources(rows, now), [rows, now])
+  const { report, ...probe } = useSourceHealthProbe(sources, lists, onToast, onRefresh)
   function disableFailures() {
-    const disabled = Object.fromEntries(failedAdapters.map((id) => [id, false]))
-    const mute = (feeds: Sources['cnRssPresets']) => feeds.map((feed) =>
-      failedFeeds.has(sourceUrlKey(feed.url)) ? { ...feed, enabled: false } : feed)
-    updateSettings((previous) => ({
-      ...previous,
-      sources: {
-        ...previous.sources,
-        enabledAdapters: { ...previous.sources.enabledAdapters, ...disabled },
-        cnRssPresets: mute(previous.sources.cnRssPresets),
-        globalRssPresets: sources.networkMode === 'global' ? mute(previous.sources.globalRssPresets) : previous.sources.globalRssPresets,
-        disabledCustomRssUrls: previous.sources.customRssUrls.filter((url) =>
-          new Set(previous.sources.disabledCustomRssUrls).has(url) || failedFeeds.has(sourceUrlKey(url))),
-      },
-    }))
-    onToast(t('settings.sourcesThatHaveFailedContinuously'))
+    const keys = insights.repeatedlyFailingRss
+    const { changed } = disableObservedRss(getSettingsSnapshot().settings.sources, keys)
+    if (!changed) return
+    updateSettings((previous) => ({ ...previous, sources: disableObservedRss(previous.sources, keys).sources }))
+    onToast(t('r30.sourceHealth.disabledRss', { count: changed }))
   }
-
-  const failedCount = failedAdapters.length + failedFeeds.size
-  return { health: { counts, report }, probing, runProbe, disableFailures, failedCount, canProbe }
+  const health: PanelHealth = { counts: insights.counts, report, insights }
+  return { health, ...probe, disableFailures, failedCount: insights.repeatedlyFailingRss.size }
 }
 
 export function SourceHealthCheckupPanel({
   health, probing, canProbe, failedCount, onDisableFailures, onProbe,
 }: {
-  health: ReturnType<typeof useSourceHealth>['health']
+  health: PanelHealth
   probing: boolean
   canProbe: boolean
   failedCount: number
@@ -150,76 +163,102 @@ export function SourceHealthCheckupPanel({
   onProbe: (request: ProbeAction) => Promise<void>
 }) {
   const { t } = useI18n()
-  const { counts, report } = health
-  const issues = useMemo(
-    () => report?.items.filter((item) => !item.ok || item.latencyMs > 2500 || item.stale) ?? [],
-    [report],
-  )
-  const freshness = useMemo(() => {
-    const items = report?.items ?? []
-    return {
-      stale: items.filter((item) => item.stale).length,
-      missingTime: items.filter((item) => (item.missingTimeCount ?? 0) > 0).length,
-      notModified: report?.summary.notModified ?? 0,
-    }
-  }, [report])
+  const { counts, report, insights } = health
+  const retryCount = insights?.retryCount ?? counts.cooldown + counts.failing
   return (
     <section className="gn-source-health-panel" aria-labelledby="gn-source-health-title" aria-busy={probing}>
       <h2 id="gn-source-health-title" className="gn-caption font-semibold">{t('settings.xinyuanPhysicalExaminationCenter')}</h2>
-      <dl className="gn-source-health-summary gn-meta">
-        {Object.entries(HEALTH_LABELS).map(([key, label]) => (
-          <div key={key} className="gn-source-health-badge" data-level={key}>
-            <dt>{label}</dt><dd>{counts[key as SourceHealthLevel]}</dd>
-          </div>
-        ))}
-        {report && report.summary.total > 0 && (
-          <>
-            <div data-health-metric="stale"><dt>{t('settings.staleOver30Days')}</dt><dd>{freshness.stale}</dd></div>
-            <div data-health-metric="missing-time"><dt>{t('settings.missingPublishTime')}</dt><dd>{freshness.missingTime}</dd></div>
-            <div data-health-metric="not-modified"><dt>{t('settings.notModified304')}</dt><dd>{freshness.notModified}</dd></div>
-            <div><dt>{t('settings.averageTimeTaken')}</dt><dd>{report.summary.avgLatencyMs} ms</dd></div>
-          </>
-        )}
-      </dl>
+      <SourceHealthTotals counts={counts} report={report} />
+      {insights && <ObservedSourceSections insights={insights} />}
       <div className="flex flex-wrap gap-2">
         <EditorialButton variant="secondary" size="sm" disabled={!canProbe || probing}
           onClick={() => void onProbe({ scope: 'enabled' })}>{t('settings.oneClickPhysicalExaminationHas')}</EditorialButton>
-        <EditorialButton variant="ghost" size="sm" disabled={!canProbe || probing || counts.failing + counts.cooldown === 0}
-          onClick={() => void onProbe({ scope: 'failed-only' })}>{t('settings.retryExceptionSourceOnly')}</EditorialButton>
-        {failedCount > 0 && <EditorialButton variant="ghost" size="sm" disabled={probing}
-          onClick={onDisableFailures}>{t('settings.disableContinuousFailureSources3')}</EditorialButton>}
+        <EditorialButton variant="ghost" size="sm" disabled={!canProbe || probing || retryCount === 0}
+          onClick={() => void onProbe({ scope: 'failed-only' })}>{t('r30.sourceHealth.retryAll')}</EditorialButton>
+        {failedCount > 0 && <EditorialButton variant="ghost" size="sm" disabled={!canProbe || probing}
+          onClick={onDisableFailures}>{t('r30.sourceHealth.disableRss', { count: failedCount })}</EditorialButton>}
       </div>
+      {failedCount > 0 && <p className="gn-meta text-[var(--ink-muted)]">{t('r30.sourceHealth.disableRssHelp')}</p>}
       <p role="status" className="gn-meta text-[var(--ink-muted)]">
         {probing ? t('settings.detectingSource') : report?.error ?? (!canProbe ? t('settings.sourcePhysicalExaminationIsAvailable') : '')}
       </p>
-      {issues.length > 0 && (
-        <ul className="gn-source-health-issues gn-meta">
-          {issues.map((item) => {
-            const retest = singleProbeRequestFor(item)
-            const detail = !item.ok
-              ? (ERROR_LABELS[item.errorKind] ?? HEALTH_LABELS.failing)
-              : item.stale ? t('settings.staleOver30Days') : HEALTH_LABELS.slow
-            return (
-              <li key={item.targetType + item.id}>
-                <strong>{item.label}</strong> · {detail}
-                {item.ok && item.stale && item.newestItemAgeDays !== undefined && ` (${t('settings.staleDaysUnupdated', { days: item.newestItemAgeDays })})`}
-                {' · '}{item.latencyMs} ms
-                {' · '}{item.hint}
-                {canProbe && retest && (
-                  <button
-                    type="button"
-                    disabled={probing}
-                    onClick={() => void onProbe(retest)}
-                    className="gn-meta ml-2 cursor-pointer rounded border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-60"
-                  >
-                    {t('settings.retestSingleSource')}
-                  </button>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {report && <ReportIssues report={report} canProbe={canProbe} probing={probing} onProbe={onProbe} />}
     </section>
   )
+}
+
+function SourceHealthTotals({ counts, report }: Pick<PanelHealth, 'counts' | 'report'>) {
+  const { t } = useI18n()
+  const skipped = report?.items.filter((item) => item.skipped).length ?? 0
+  return <dl className="gn-source-health-summary gn-meta">
+    {Object.entries(HEALTH_LABELS).map(([key, label]) => (
+      <div key={key} className="gn-source-health-badge" data-level={key}>
+        <dt>{label}</dt><dd>{counts[key as SourceHealthLevel]}</dd>
+      </div>
+    ))}
+    {report && report.summary.total > 0 && <>
+      <div data-health-metric="stale"><dt>{t('settings.staleOver30Days')}</dt><dd>{report.items.filter((item) => item.stale).length}</dd></div>
+      <div data-health-metric="missing-time"><dt>{t('settings.missingPublishTime')}</dt><dd>{report.items.filter((item) => (item.missingTimeCount ?? 0) > 0).length}</dd></div>
+      <div data-health-metric="not-modified"><dt>{t('settings.notModified304')}</dt><dd>{report.summary.notModified}</dd></div>
+      {report.summary.total > skipped && <div><dt>{t('settings.averageTimeTaken')}</dt><dd>{report.summary.avgLatencyMs} ms</dd></div>}
+      {skipped > 0 && <div data-health-metric="skipped"><dt>{t('r30.sourceHealth.skipped')}</dt><dd>{skipped}</dd></div>}
+    </>}
+  </dl>
+}
+
+function ObservedSourceSections({ insights }: { insights: SourceHealthInsights }) {
+  const { t } = useI18n()
+  const { cooling, slowest, failures } = insights
+  return <div className="grid min-w-0 gap-2.5 gn-meta">
+    <section aria-label={t('r30.sourceHealth.cooling')} data-health-group="cooling">
+      <h3 className="mb-0.5 font-semibold">{t('r30.sourceHealth.cooling')}</h3>
+      {cooling.length ? <ul className="gn-source-health-issues">
+        {cooling.map(({ key, label, minutes }) => <li key={key} className="break-words">
+          {label}{' · '}{t('settings.minutesLeft', { minutes })}
+        </li>)}
+      </ul> : <p className="text-[var(--ink-muted)]">{t('r30.sourceHealth.noneCooling')}</p>}
+    </section>
+    <section aria-label={t('r30.sourceHealth.slowest')} data-health-group="slowest">
+      <h3 className="mb-0.5 font-semibold">{t('r30.sourceHealth.slowest')}</h3>
+      {slowest.length ? <ol className="gn-source-health-issues list-decimal">
+        {slowest.map(({ key, label, latencyMs, averaged }) => <li key={key} className="break-words">
+          {label}{' · '}{t(averaged ? 'r30.sourceHealth.average' : 'r30.sourceHealth.recent', { latencyMs })}
+        </li>)}
+      </ol> : <p className="text-[var(--ink-muted)]">{t('r30.sourceHealth.noneMeasured')}</p>}
+    </section>
+    <section aria-label={t('r30.sourceHealth.failures')} data-health-group="failures">
+      <h3 className="mb-0.5 font-semibold">{t('r30.sourceHealth.failures')}</h3>
+      {failures.length ? <dl className="gn-source-health-summary">
+        {failures.map(([kind, count]) => <div key={kind} className="gn-source-health-badge" data-level="failing">
+          <dt>{kind === 'unknown' ? t('r30.sourceHealth.unknownFailure') : ERROR_LABELS[kind] ?? t('r30.sourceHealth.unknownFailure')}</dt><dd>{count}</dd>
+        </div>)}
+      </dl> : <p className="text-[var(--ink-muted)]">{t('r30.sourceHealth.noneFailed')}</p>}
+    </section>
+  </div>
+}
+
+function ReportIssues({ report, canProbe, probing, onProbe }: {
+  report: SourceHealthProbeResult; canProbe: boolean; probing: boolean; onProbe: (request: ProbeAction) => Promise<void>
+}) {
+  const { t } = useI18n()
+  const issues = report.items.filter((item) => !item.skipped && (!item.ok || item.latencyMs > 2500 || item.stale))
+  if (!issues.length) return null
+  return <ul className="gn-source-health-issues gn-meta">
+    {issues.map((item) => {
+      const retest = singleProbeRequestFor(item)
+      const label = item.targetType === 'rss' ? sourceHealthFeedLabel(item.url ?? '', item.label) ?? 'RSS' : item.label
+      const detail = !item.ok ? ERROR_LABELS[item.errorKind] ?? HEALTH_LABELS.failing :
+        item.stale ? t('settings.staleOver30Days') : HEALTH_LABELS.slow
+      return <li key={item.targetType + item.id} className="break-words">
+        <strong>{label}</strong>{' · '}{detail}
+        {item.ok && item.stale && item.newestItemAgeDays !== undefined && ' (' +
+          t('settings.staleDaysUnupdated', { days: item.newestItemAgeDays }) + ')'}
+        {' · '}{item.latencyMs} ms{' · '}{item.hint}
+        {canProbe && retest && <button type="button" disabled={probing} onClick={() => void onProbe(retest)}
+          className="gn-meta ml-2 cursor-pointer rounded border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-60">
+          {t('settings.retestSingleSource')}
+        </button>}
+      </li>
+    })}
+  </ul>
 }

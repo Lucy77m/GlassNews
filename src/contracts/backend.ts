@@ -316,6 +316,8 @@ export interface BackendGlobalRssFeedInput {
 }
 
 export interface BackendSyncAllOptions {
+  /** Explicit refresh only: do not wait for a source's saved failure cooldown. */
+  bypassCooldown?: boolean
   networkMode?: NetworkMode
   enabledAdapterIds?: Platform[]
   cnRssFeeds?: BackendGlobalRssFeedInput[]

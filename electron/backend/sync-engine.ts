@@ -3,14 +3,13 @@ import { recordObservationRun, recordTopicObservations, type ObservedSource } fr
 import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncProgress, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
 import type { NetworkMode, Platform } from '../../src/contracts/glassnews'
 import { captureDatabaseCancellation, getDatabaseRevision, type DbRow } from './database'
-import { limitDomain } from '../stability/domain-limit'
 import { runtime } from '../stability/runtime'
-import { classifyNetError, createRouteAwareFetch, type FetchLike } from './net-client'
+import { classifyNetError, type FetchLike } from './net-client'
 import { guardRawItems } from './domain-guard'
-import { isProxyConfigured, resolveProxyMode, resolveSourceRoutePlan } from './source-routing'
+import { createSourceSyncFetch } from './source-sync-fetch'
 import type { RouteTracker, SourceRoutingConfig } from '../../src/contracts/source-routing'
 import { requestAdapterItems, requestRssFeed } from './source-requests'
-import { ensureAdapterState, ensureFeedState, isSourceInCooldown, readSourceHealth, recordSourceHealth, sourceTelemetry } from './source-health'
+import { ensureAdapterState, ensureFeedState, isSourceInCooldown, readSourceHealth, recordSourceHealth, resetSourceBackoff, sourceTelemetry } from './source-health'
 import { getAdapterById, listRegisteredAdapters } from './sources/registry'
 import type { AdapterContext } from './sources/types'
 import { normalizeUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
@@ -66,7 +65,7 @@ export async function refreshBackendTopic(
   control: SyncControl = {},
 ): Promise<BackendTopicRefreshResult> {
   const shouldCancel = captureDatabaseCancellation(control.shouldCancel)
-  const syncResults = await syncBackendFeeds(urls, undefined, undefined, { shouldCancel })
+  const syncResults = await syncBackendFeeds(urls, undefined, undefined, { ...control, shouldCancel })
   if (shouldCancel()) return { ok: false, syncResults, error: canceledSync.error }
   const detail = getBackendTopicDetail(topicId)
   return {
@@ -90,7 +89,10 @@ function once<T>(sourceKey: string, start: () => Promise<T>, shouldCancel?: () =
 export function hasRunningSync(){ return running.size > 0 }
 
 export function syncBackendFeed(...args:Parameters<typeof fetchFeed>) {
-  return once('rss:'+args[0].trim(),()=>fetchFeed(...args),args[2]?.shouldCancel)
+  const rawUrl = args[0].trim()
+  let key = rawUrl
+  try { key = normalizeUrl(safeUrl(rawUrl).toString()) } catch { /* fetchFeed returns the existing invalid-URL result */ }
+  return once('rss:' + key, () => fetchFeed(...args), args[2]?.shouldCancel)
 }
 async function fetchFeed(
   url: string,
@@ -124,23 +126,16 @@ async function fetchFeed(
     feedId: String(state?.id ?? feedId), imported: 0, updated: 0,
     clusters: Number(database.prepare('SELECT COUNT(*) AS n FROM topics').get()?.n ?? 0),
   })
-  if (!options.bypassCooldown && isSourceInCooldown(state?.cooldown_until)) {
+  if (options.bypassCooldown !== true && isSourceInCooldown(state?.cooldown_until)) {
     return { ...empty(), ok: false, skipped: true, skippedReason: 'cooldown' }
   }
+  if (options.bypassCooldown === true) resetSourceBackoff(target)
   const started = Date.now()
   let httpStatus: number | undefined
-  const routing = options.sourceRouting ?? {}
   const tracker: RouteTracker = {}
-  const routeFetch = options.fetchImpl ?? createRouteAwareFetch(
-    resolveSourceRoutePlan(
-      {
-        url: canonical,
-        networkTier: meta?.networkTier ?? 'cn-direct',
-        proxyMode: resolveProxyMode(routing.sourceProxyModes, [canonical, normalized]),
-      },
-      isProxyConfigured(routing.customProxyUrl),
-    ),
-    { tracker, isAborted: () => Boolean(shouldCancel()) },
+  const routeFetch = options.fetchImpl ?? createSourceSyncFetch(
+    { url: canonical, networkTier: meta?.networkTier ?? 'cn-direct' }, options.sourceRouting,
+    { keys: [canonical, normalized], tracker, isAborted: shouldCancel },
   )
   const feedBoard = `feed:${String(state?.id ?? feedId)}`
   const feedTier = meta?.networkTier ?? 'cn-direct'
@@ -149,7 +144,7 @@ async function fetchFeed(
     const etag = typeof state?.etag === 'string' ? state.etag : undefined
     const lastModified = typeof state?.last_modified === 'string' ? state.last_modified : undefined
     const { response, entries } = await requestRssFeed(canonical, {
-      fetchImpl: options.fetchImpl ?? limitDomain(routeFetch), timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
+      fetchImpl: routeFetch, timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
     }, 30)
     if (shouldCancel() || !database.isOpen) return canceled
     httpStatus = response.status
@@ -327,27 +322,20 @@ async function fetchAdapter(
   ensureAdapterState(adapter.id, adapter.defaultEnabled, adapter.networkTier)
   const state = readSourceHealth(target)
   const empty = { adapterId, imported: 0, updated: 0, itemCount: 0 }
-  if (!options.bypassCooldown && isSourceInCooldown(state?.cooldown_until)) {
+  if (options.bypassCooldown !== true && isSourceInCooldown(state?.cooldown_until)) {
     return { ...empty, ok: false, durationMs: 0, skipped: true, skippedReason: 'cooldown' }
   }
+  if (options.bypassCooldown === true) resetSourceBackoff(target)
   let httpStatus: number | undefined
   let blockedDomainCount = 0
   const rerankSourceIds: string[] = []
-  const routing = options.sourceRouting ?? {}
   const tracker: RouteTracker = {}
-  const routeFetch = options.fetchImpl ?? createRouteAwareFetch(
-    resolveSourceRoutePlan(
-      {
-        id: adapter.id,
-        networkTier: adapter.networkTier,
-        proxyMode: resolveProxyMode(routing.sourceProxyModes, [adapter.id]),
-      },
-      isProxyConfigured(routing.customProxyUrl),
-    ),
-    { tracker, isAborted: () => Boolean(shouldCancel()) },
+  const routeFetch = options.fetchImpl ?? createSourceSyncFetch(
+    { id: adapter.id, networkTier: adapter.networkTier }, options.sourceRouting,
+    { keys: [adapter.id], tracker, isAborted: shouldCancel },
   )
   try {
-    const rawItems = await requestAdapterItems(adapter, { ...options, fetchImpl: options.fetchImpl ?? limitDomain(routeFetch) }, (response) => {
+    const rawItems = await requestAdapterItems(adapter, { ...options, fetchImpl: routeFetch }, (response) => {
       httpStatus = response.status
     })
     if (shouldCancel()) return canceled()
@@ -506,7 +494,7 @@ export async function syncBackendAll(
     ...targets.map(adapter => () => syncBackendAdapter(adapter.id, {
       fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs,
       retries: options.retries, now: options.now, sensitivity, batch, shouldCancel,
-      sourceRouting: options.sourceRouting,
+      bypassCooldown: options.bypassCooldown === true, sourceRouting: options.sourceRouting,
       embeddingRerank: options.embeddingRerank, rerankQuota,
     })),
     ...feeds.map(feed => () => syncBackendFeed(feed.url, feed.meta, {

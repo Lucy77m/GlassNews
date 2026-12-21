@@ -16,7 +16,12 @@ import { useI18n } from '@/i18n/useI18n'
 import { watchFirstLocalPage } from './first-local-page'
 
 export type EnsureClusterStatus = 'added' | 'already' | 'filtered' | 'missing'
-type SyncOptions = { silent?: boolean; networkModeOverride?: NetworkMode; coldStart?: AbortSignal }
+type SyncRun = {
+  intent: 'manual-refresh' | 'automatic' | 'network-mode-change'
+  silent?: boolean
+  networkModeOverride?: NetworkMode
+  coldStart?: AbortSignal
+}
 
 function enabledUrls(sources:DesktopSettings['sources']){
   const disabled=new Set(sources.disabledCustomRssUrls)
@@ -56,7 +61,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const loadedCountRef = useRef(0)
   const loadingMoreClustersRef = useRef(false)
   const clusterIdsRef = useRef(new Set<string>())
-  const syncAllSourcesRef = useRef<((options?: SyncOptions) => Promise<void>) | null>(null)
+  const runSyncRef = useRef<((run: SyncRun) => Promise<void>) | null>(null)
   const [hasMoreClusters, setHasMoreClusters] = useState(false)
   const [clustersRevision, setClustersRevision] = useState(0)
   const [directoryFeeds, setDirectoryFeeds] = useState<FeedSubscription[]>([])
@@ -154,25 +159,26 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     }
   }, [settings.sources.boostKeywords, settings.sources.mutedKeywords, settings.sources.networkMode])
 
-  const syncAllSources = useCallback(
-    async (options?: SyncOptions) => {
-      if (backendRefreshInFlightRef.current && !options?.networkModeOverride) return
+  const runSync = useCallback(
+    async (run: SyncRun) => {
+      if (backendRefreshInFlightRef.current && !run.networkModeOverride) return
       const request = ++generation.current
       backendRefreshInFlightRef.current = true
       setBackendSyncing(true)
-      const targetMode = options?.networkModeOverride ?? settings.sources.networkMode
+      const targetMode = run.networkModeOverride ?? settings.sources.networkMode
       const platform = getPlatformAdapter()
       const initialIds = clusterIdsRef.current
-      const stopPreview = options?.coldStart && platform.runtime === 'electron'
-        ? watchFirstLocalPage(options.coldStart,
+      const stopPreview = run.coldStart && platform.runtime === 'electron'
+        ? watchFirstLocalPage(run.coldStart,
           () => request === generation.current && initialIds === clusterIdsRef.current && !initialIds.size
             && !loadingMoreClustersRef.current && clusterLimitRef.current === BACKEND_CLUSTER_PAGE_SIZE,
           () => platform.backend.listClusters({ offset: 0, limit: 32 }), commitClusters)
         : undefined
       try {
-        const result = await platform.backend.syncAll(buildSyncAllOptionsFromSettings({
-          sources: { ...settings.sources, networkMode: targetMode },
-        }))
+        const result = await platform.backend.syncAll({
+          ...buildSyncAllOptionsFromSettings({ sources: { ...settings.sources, networkMode: targetMode } }),
+          bypassCooldown: run.intent === 'manual-refresh',
+        })
         stopPreview?.()
         if (request !== generation.current) return
         await refreshBackendState(targetMode)
@@ -182,12 +188,12 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         const skipped = rows.filter(r=>r.skipped).length
         const failed = rows.length-ok-skipped
         if (ok) setLastSyncedAt(result.syncedAt)
-        if (!options?.silent) showToast(!rows.length ? t('common.theSourceIsNotEnabled')
+        if (!run.silent) showToast(!rows.length ? t('common.theSourceIsNotEnabled')
           : skipped === rows.length ? t('common.allSourcesAreCoolingDown')
           : !ok ? t('common.refreshFailedRetainTheLast')
           : t('common.successFailedSuspendedAddedUpdated', { ok, failed, skipped, totalImported: result.totalImported, v4: rows.reduce((sum,r)=>sum+r.updated,0), length: rows.filter(r=>r.notModified).length, v6: failed ? t('common.seeSourceSettingsForDetails') : '' }))
       } catch (error) {
-        if (!options?.silent) {
+        if (!run.silent) {
           showToast(error instanceof Error ? error.message : t('common.hotspotSynchronizationFailedPleaseCheck'))
         }
       } finally {
@@ -207,6 +213,9 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     ],
   )
 
+  // Public buttons, toolbar and hotkeys call this action; automatic work never does.
+  const syncAllSources = useCallback(() => runSync({ intent: 'manual-refresh' }), [runSync])
+
   const handleSwitchNetworkMode = useCallback(
     (nextMode: NetworkMode) => {
       if (nextMode === settings.sources.networkMode) return
@@ -217,13 +226,13 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       }))
       if (nextMode === 'global') {
         showToast(t('common.hasSwitchedToGlobalAll'))
-        void syncAllSources({ networkModeOverride: 'global' })
+        void runSync({ intent: 'network-mode-change', networkModeOverride: 'global' })
       } else {
         showToast(t('common.switchedBackToPureDomestic'))
-        void syncAllSources({ networkModeOverride:'cn-direct' })
+        void runSync({ intent: 'network-mode-change', networkModeOverride: 'cn-direct' })
       }
     },
-    [settings.sources.networkMode, syncAllSources, t],
+    [settings.sources.networkMode, runSync, t],
   )
 
   const syncSingleAdapter = useCallback(
@@ -334,8 +343,8 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   }, [refreshBackendState, settings.sources, t])
 
   useEffect(() => {
-    syncAllSourcesRef.current = syncAllSources
-  }, [syncAllSources])
+    runSyncRef.current = runSync
+  }, [runSync])
 
   useEffect(() => {
     void hydrateWorkspaceStore([], [])
@@ -362,7 +371,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
 
         if (!inSafeMode && first.length === 0 && !isCaptureWindow && !autoSyncedRef.current) {
           autoSyncedRef.current = true
-          void syncAllSourcesRef.current?.({ silent: true, coldStart: coldStart.signal })
+          void runSyncRef.current?.({ intent: 'automatic', silent: true, coldStart: coldStart.signal })
         }
       })
     }).catch(() => {
@@ -398,10 +407,10 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     const intervalMinutes = settings.sources.refreshIntervalMin
     if (intervalMinutes === 0) return
     const timer = window.setInterval(() => {
-      void syncAllSources({ silent: true })
+      void runSync({ intent: 'automatic', silent: true })
     }, intervalMinutes * 60_000)
     return () => window.clearInterval(timer)
-  }, [isCaptureWindow, refreshBackendState, settings.sources.refreshIntervalMin, syncAllSources])
+  }, [isCaptureWindow, refreshBackendState, settings.sources.refreshIntervalMin, runSync])
 
   useEffect(() => {
     if (isCaptureWindow) return

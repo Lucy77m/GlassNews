@@ -20,7 +20,6 @@ import { SourceDirectoryPanel } from './sources/SourceDirectoryPanel'
 import { FeedDiscoveryPanel } from './sources/FeedDiscoveryPanel'
 import { SourceQualityPanel } from './sources/SourceQualityPanel'
 import { FeedSyncOpmlPanel } from './r21/R21SourcesPanels'
-import { getR21Bridge } from '@/platform/r21-bridge'
 import { SearchWatchPanel } from './sources/SearchWatchPanel'
 import { WebWatchPickerModal } from './sources/WebWatchPickerModal'
 import { SourcesAccordionGroup } from './sources/SourcesAccordionGroup'
@@ -271,14 +270,6 @@ export function SourcesSection({
           <SourceQualityPanel settings={settings} onDiscoverDomain={(url) => setDiscoverSeedUrl(url)} onToast={onToast} />
           <SourceHealthCheckupPanel health={health} probing={probing} canProbe={canProbe}
             failedCount={failedCount} onDisableFailures={disableFailures} onProbe={runProbe} />
-          <div className="flex justify-end">
-            <EditorialButton variant="secondary" size="sm"
-              onClick={async () => {
-                const res = await getR21Bridge()?.stats.disableDeadSources()
-                if (!res) return
-                onToast(res.disabled.length > 0 ? t('r21.sources.disableDeadDone', { count: res.disabled.length }) : t('r21.sources.disableDeadNone'))
-              }}>{t('r21.sources.disableDead')}</EditorialButton>
-          </div>
           <div className="flex justify-end">
             <EditorialButton variant="secondary" size="sm" icon={<Activity size={13} />}
               onClick={() => setConnectivityOpen(true)} disabled={!canProbe}>

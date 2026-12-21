@@ -293,6 +293,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
         const options = buildSyncAllOptionsFromSettings(rawSettings)
         const result = await syncBackendAll({
           ...options,
+          bypassCooldown: trigger === 'tray',
           shouldCancel,
           feedSyncSecretLookup: (accountId) => readFeedSyncSecret(accountId),
         })

@@ -18,6 +18,7 @@ export function buildProbeRequest(action: ProbeAction, sources: Sources, lists: 
   const retrievingSingle = action.scope === 'single'
   return {
     ...action,
+    ...(action.scope === 'failed-only' || action.scope === 'single' ? { bypassCooldown: true } : {}),
     networkMode: sources.networkMode,
     enabledAdapterIds: lists.enabledAdapterIds ?? [],
     enabledSourcePacks: sources.enabledSourcePacks,

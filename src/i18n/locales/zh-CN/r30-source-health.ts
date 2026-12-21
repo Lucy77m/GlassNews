@@ -1,0 +1,17 @@
+export const r30SourceHealth = {
+  'r30.sourceHealth.cooling': "退避中的信源",
+  'r30.sourceHealth.noneCooling': "暂无退避中的信源",
+  'r30.sourceHealth.slowest': "最慢的三个信源",
+  'r30.sourceHealth.noneMeasured': "还没有测得耗时",
+  'r30.sourceHealth.average': "平均 {latencyMs} ms",
+  'r30.sourceHealth.recent': "最近 {latencyMs} ms",
+  'r30.sourceHealth.failures': "失败分布",
+  'r30.sourceHealth.noneFailed': "当前启用的信源暂无已记录失败",
+  'r30.sourceHealth.unknownFailure': "未分类的失败",
+  'r30.sourceHealth.retryAll': "重试全部故障源",
+  'r30.sourceHealth.disableRss': "停用反复失败的 RSS（{count}）",
+  'r30.sourceHealth.disableRssHelp': "只停用已连续失败至少 3 次的启用 RSS；不改适配器、线路或已有文章。可在原位置重新启用。",
+  'r30.sourceHealth.disabledRss': "已停用 {count} 个 RSS 信源，可在原位置重新启用",
+  'r30.sourceHealth.skipped': "因退避跳过",
+  'r30.sourceHealth.allSkipped': "这些信源仍在退避，本次未发出探测请求",
+} as const

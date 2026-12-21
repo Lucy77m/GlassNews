@@ -20,7 +20,7 @@ import type { BackendFeedSource } from '../../src/contracts/backend'
 import type { NetworkMode, Platform, TopicCategory } from '../../src/contracts/glassnews'
 import { clearStoredTranslationCache, executeTranslationBatch, readStoredTranslationCache, writeStoredTranslationCache } from '../translation-service'
 import type { MainIpcContext } from './types'
-import { probeBackendSources } from '../backend/source-health'
+import { emptySourceProbe, probeBackendSources } from '../backend/source-health'
 import { sanitizeReclusterOptions, sanitizeSourceProbe } from './r9-inputs'
 import { reclusterRecentTopicsWithEmbedding } from '../backend/recluster'
 import { extractConnectivitySettings, sanitizeConnectivityRequest, testSourceConnectivity } from '../backend/source-connectivity'
@@ -38,7 +38,13 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
   function ensureWritable(){
     if(ctx.backupRestoreInFlight) throw Error('正在恢复工作台，请稍后重试')
   }
-  ipcMain.handle('backend:probe-sources', (_event, request: unknown) => probeBackendSources(sanitizeSourceProbe(request)))
+  ipcMain.handle('backend:probe-sources', (_event, request: unknown) => {
+    const busy = () => emptySourceProbe('已有同步或重算正在进行中，请稍候重试。')
+    if (hasRunningSync()) return busy()
+    return runExclusiveSync('full', busy, () => probeBackendSources(sanitizeSourceProbe(request), {
+      sourceRouting: sourceRoutingFromStored(), shouldCancel: workspaceUnavailable,
+    }))
+  })
   ipcMain.handle('backend:test-connectivity', (_event, request: unknown) => {
     const snapshot = extractConnectivitySettings(readStoredSettings())
     const sanitized = sanitizeConnectivityRequest(request)
@@ -144,7 +150,7 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
       Array.isArray(record.urls)
         ? record.urls.filter((url): url is string => typeof url === 'string')
         : [],
-      { shouldCancel: workspaceUnavailable },
+      { shouldCancel: workspaceUnavailable, sourceRouting: sourceRoutingFromStored() },
     )
   })
 
@@ -195,7 +201,10 @@ export function registerBackendIpc(ctx: MainIpcContext): void {
             // 测试或无窗口环境下静默跳过进度广播
           }
         }
-        const result = await syncBackendAll({ ...request, sourceRouting: sourceRoutingFromStored(), shouldCancel, onSyncProgress })
+        const result = await syncBackendAll({
+          ...request, bypassCooldown: request.bypassCooldown === true,
+          sourceRouting: sourceRoutingFromStored(), shouldCancel, onSyncProgress,
+        })
         if (result.ok) runtime.lastSync=Date.now()
         runtime.lastSyncMs=Date.now()-start
         if (shouldCancel()) return result
