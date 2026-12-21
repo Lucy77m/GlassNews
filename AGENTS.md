@@ -1,10 +1,10 @@
-# GlassNews — Agent Instructions（v0.1.1 · Stage R29 / 移动 A1–A5）
+# GlassNews — Agent Instructions（v0.1.1 · Stage R30 / 移动 A1–A5）
 
 ## 1. 冷启动最小读入
 
 先读本页、[规范](plans/SPEC.md)、[当前进度](plans/CURRENT.md)。
 
-**R29**：仅 Windows 桌面，多端冻结，零发布。[简报](docs/design/r29/brief.md) · [交接](docs/design/r29/spec-handoff.md) · [计划](docs/design/r29/implementation-plan.md) · [验收](docs/design/r29/acceptance.md) · [ADR](docs/adr/r29-sqlite-v24-and-signal-precision.md)。波次以 CURRENT 为准。
+**R30**：仅 Windows 桌面、多端冻结、零发布。[简报](docs/design/r30/brief.md) · [交接](docs/design/r30/spec-handoff.md) · [计划](docs/design/r30/implementation-plan.md) · [验收](docs/design/r30/acceptance.md) · [ADR](docs/adr/r30-windows-native-curation-and-hardening.md)。先核对 CURRENT 波次。
 
 ## 2. 项目硬红线（不可违背）
 
@@ -13,15 +13,17 @@
 3. **MIT 与合规采集**：只收 MIT/Apache-2.0/ISC/BSD 底座（readability、linkedom 等），禁 GPL/AGPL 源码（`MiroFish`/`BettaFish`/`TrendRadar`/`Folo`/`RSSHub`）与 `MediaCrawler` 或绕微博/X 登录墙爬虫；`persist:reader-web` 必须 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`、`webSecurity: true`，分区 Cookie 禁后台使用。
 4. **编辑大报与暖炭黑墨**：4 亮色纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`，`followSystemDark` 默认关）；`220/56px` 侧栏、`44px` 融合顶栏、`4+1` 双栏 `65/35`；严禁黑底霓虹、发光边框、纯 `#000000`。
 5. **WebGL2 与 CORS**：`liquid-glass` 仅悬浮导航/主动作/解锁/精选浮窗；同视口 `[data-glass-host] ≤ 8`，真实属性 `data-glass-host`/`data-glass-ready`/`data-glass-fallback`；外图经 `backend:proxy-image`；1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0，不放宽。
-6. **Tailwind v4 与工程护栏**：`globals.css` 顶层禁未分层 `*`/`button` 重置；新样式全入 `@layer gn-components`；禁单文件堆全站视图或压缩 CSS；React Doctor 本地 0 errors/security/a11y、不新增警告，一律 `--no-telemetry --no-supply-chain --no-score --no-cache`，官方分 `NOT_RUN`。
+6. **Tailwind v4 与工程护栏**：`globals.css` 顶层禁未分层 `*`/`button` 重置；新样式全入 `@layer gn-components`；禁单文件堆全站视图或压缩 CSS；React Doctor 干净受跟踪源码 0 errors/security/a11y、桌面≤10/总≤17，原仓单列、不改配置或加抑制，一律 `--no-telemetry --no-supply-chain --no-score --no-cache`，官方分 `NOT_RUN`。
 7. **Local-First 隐私**：Electron 主进程单栈（TS + `node:sqlite` WAL + `net.fetch`），零 Python/uv、零注册/云/遥测；事实论断回溯真实 `SourceItem` ID 与原链，模拟标「模拟推演 · 非真实发言」；密钥/Token 仅存 `safeStorage`，禁入 settings/SQLite/日志/备份/MCP。
 8. **`4+1` 与真实信源**：实时热点/平台与频道/GitHub 开源/关注与收藏 + 可选 AI 研判台；GitHub 仅桌面桥接显示；新源先实网探针 100% 通过后锁表（`tests/fixtures/sources-probe.json`）；默认 27/56 源、11 套默认全关源包、99 条精选报刊目录、12 路评论源不擅改。
-9. **持久层与发版基线**：SQLite **v24**（W1 已实施；v13–v23 幂等迁移 + 迁移前 pre-v24 快照）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；版本 `0.1.1`，保留既有 266 个 IPC 名；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=24`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；**严格零发布**（不 push/tag/Release、不打包 `release/r29/`）。
-10. **核心行数上限**：`electron/main.ts ≤ 350`、`backend-service.ts ≤ 250`、`App.tsx ≤ 450`、`ArticleReaderPane.tsx ≤ 500`、`SourcesSection.tsx ≤ 420`、`SwarmView.tsx ≤ 380`、移动 `MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450`；新主进程服务独立模块经 `electron/ipc/` 或初始化协调器挂载。
+9. **持久层与发版基线**：SQLite **v24**（自 R29 已实施；v13–v23 幂等迁移 + 迁移前 pre-v24 快照）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；版本 `0.1.1`，保留既有 266 个 IPC 名；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=24`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；**严格零发布**（不 push/tag/Release、不打包 `release/r30/`）。
+10. **核心行数上限**：`electron/main.ts ≤ 350`、`backend-service.ts ≤ 250`、`App.tsx ≤ 450`、`ArticleReaderPane.tsx ≤ 500`、`SourcesSection.tsx ≤ 420`、`SwarmView.tsx ≤ 380`、移动 `MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450`；W3 拆后锁 `DossierWorkspace.tsx ≤ 380`；新主进程服务独立模块经 `electron/ipc/` 或初始化协调器挂载。
+
+R30 另冻结 `artifacts/r28/`、`docs/assets/social-preview.miora` 和 R17/R24/R25 语料。Ollama 免密、不主动探端口；新增拖放只导入允许的文件或预填公开链接。每波类型/定向和移动构建通过后提交，不扩 R31。
 
 ### 移动 A1–A5 冻结摘要
 
-- 免费热点/聚合/搜索/阅读免登录免 Key，失败显真实状态、无缓存可重试；不移植桌面 R23–R25 新体验。`src/mobile/` 与 `src/core/` 禁 Node/Electron 依赖；保持 Capacitor 9、8 桥插件、三驱动 schema v4；禁玻璃宿主、危险 HTML、可执行 localStorage、生产假数据；四语键与占位符等价；移动首屏 JS ≤ 819,200 B。
+- 免费热点/聚合/搜索/阅读免登录免 Key，失败显真实状态、无缓存可重试；不移植桌面 R23–R25 新体验。`src/mobile/` 与 `src/core/` 禁 Node/Electron 依赖；保持 `src/mobile/` 与 `android/` 0 diff、Capacitor 9、8 桥插件、三驱动 schema v4；禁玻璃宿主、危险 HTML、可执行 localStorage、生产假数据；四语键与占位符等价；移动首屏 JS ≤ 819,200 B。
 - Android 精确 7 权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止，清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP 仅 self、object/frame none、禁内联/eval；LAN 核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。
 - A5：[简报](docs/design/mobile-a5/brief.md) [交接](docs/design/mobile-a5/spec-handoff.md) [计划](docs/design/mobile-a5/implementation-plan.md) [验收](docs/design/mobile-a5/acceptance.md) [ADR](docs/adr/mobile-a5-merge-and-dual-platform-guardrails.md)。

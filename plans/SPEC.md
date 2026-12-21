@@ -1,6 +1,6 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 / Stage R29 开发态）
+# 冻结规范与验收底线（SPEC · v0.1.1 / Stage R30 开发态）
 
-> 2026-12-21。R29 仅 Windows 桌面、零发布；[当前状态](CURRENT.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
+> 2026-12-21。R30 仅 Windows 桌面、零发布；[当前状态](CURRENT.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
 > 版本：`0.1.1`；桌面 SQLite **v24**，迁移前留 pre-v24 快照；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
 
 ## 目标受众与产品第一原则
@@ -25,14 +25,13 @@
 - Android 精确 7 项权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止；清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP（default/script/connect 仅 self，object/frame none，禁内联/eval）；LAN 直传核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入普通备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。详见 [A5 验收](../docs/design/mobile-a5/acceptance.md)。
 
-## Stage R29 现行门槛（Windows 桌面 · 严格零发布）
+## Stage R30 现行门槛（从 R29 收口 `1e2a0a7` 接续）
 
-- **范围与发布**：只打磨 Windows 桌面；Linux/macOS/Android 冻结新适配，但 `src/core/` 保持 0 Node/Electron 导入、每波与终检必须 `pnpm build:mobile` 通过并守 Android 7 权限。严格零发布：不 push、不打 tag、不建 Release、不打包 `release/r29/`；不提前扩 R30。
-- **冻结与护栏**：`src/components/liquid-glass/` 0 diff；`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 WebGL2 绘制 = 0；新 CSS 全入 `@layer gn-components`；冻结聚类语料（R17 600/R24 70/R25 留出）哈希零变动、不偷看不调参不退化；`docs/assets/social-preview.miora` 原样不动；Backup v4 边界不变；MCP 51/9/7（W1 schema 24）；266 IPC 名兼容；行数上限 `main.ts 350`/`backend-service.ts 250`/`App.tsx 450`/`ArticleReaderPane.tsx 500`/`SourcesSection.tsx 420`/`SwarmView.tsx 380`/`MobileApp.tsx 350`/`MobileReaderView.tsx 450`；React Doctor 加 `--no-telemetry --no-supply-chain --no-score --no-cache`，0 errors/security/a11y、不新增警告（官方分 `NOT_RUN`）。
-- **W0 文档瘦身**：`AGENTS.md ≤ 10 KB`（目标 6–8 KB）、`plans/SPEC.md ≤ 18 KB`（目标 10–14 KB）；`plans/` 顶层仅 2 份；`sweep-workbench.ps1`、`check-redline-coverage.mjs`、`check-markdown-links.mjs` 全绿。
-- **W1 已完成能力**：SQLite v24 与 B-06 根治；AI 圈三层与泛 AI 开关（默认关）；热度饱和；传闻口径归一；真实体提取与「刚刚」。
-- **W2–W4 能力**：状态诚实（飙升/跨平台置灰、今天要闻按筛选重算、同步进度、海外失败归因、错误码人话、无声线预检、AI 密钥预检、模型 5 槽位口径、Ollama 不探端口）；减法与顺手度（互斥迎新条与隐身、蓄水态引导卡、去黑话/去重/统一量纲、关注时间线去重与「标为已读」、今日速览上下文/唯一计数/导出收敛、高频交互收口、设置搜索定位/语言上提、右栏上下文卡、`ja-JP` 布局、原貌快捷键、帮助搜索）。
-- **纪律**：先改账本再动代码，W0 → W5 分波本地提交；每波先 `pnpm typecheck` 与定向测试；未实测记 `NOT_RUN`，未达标如实 `WARN_NOT_MET`。详见 [R29 简报](../docs/design/r29/brief.md)、[交接](../docs/design/r29/spec-handoff.md)、[计划](../docs/design/r29/implementation-plan.md)、[验收](../docs/design/r29/acceptance.md)、[ADR](../docs/adr/r29-sqlite-v24-and-signal-precision.md)。
+- **范围/冻结**：仅 Windows。 `src/mobile/`、`android/`、`src/components/liquid-glass/` 对基线 0 diff；本地 R28 产物、未跟踪预览、R17/R24/R25 冻结语料只保护、不读来调参；新增 CSS 入 `@layer gn-components`。严格零发布：禁 push/tag/Release/`release/r30/` 安装器，不提前做 R31。
+- **工程**：SQLite24 / Backup4 / MCP51/9/7 / 既有266 IPC 保持；B-07 仅补幂等索引；个人规则只扩可选 SettingsV1。核心限额 `main.ts 350` / `backend-service.ts 250` / `App.tsx 450` / `ArticleReaderPane.tsx 500` / `SourcesSection.tsx 420` / `SwarmView.tsx 380` / `MobileApp.tsx 350` / `MobileReaderView.tsx 450`；W3 增 Dossier ≤380。冷启动文档 AGENTS ≤10KB、SPEC ≤18KB，顶层两份；先立账后改代码，W0–W6 分波本地提交，逐波类型、定向与移动构建。
+- **产品边界**：Zero-AI 融合鼠标/键盘、个人规则/Undo；拖放仅安全文档或预填，绝不静默联网/写入；Ollama 保持免密、不探端口，仅缺 Key 云槽位禁用。同步单源软限/后台退避不变更网络代理，双轮公开源只读；健康源不因单机波动替换。
+- **终检**：现有双尺寸/≤8 玻璃宿主/两种 WebGL2 绘制0，加 125%/150% 五视图抽检；Windows 实窗串行。Doctor 固定四禁止标志，无配置改动/抑制，干净源码桌面≤10/总≤17、0 error/security/a11y；原工作树含旧检具的原值与干净源码分列。未执行 `NOT_RUN`、未达标 `WARN_NOT_MET`。
+- **接口细节与用例**：[R30 简报](../docs/design/r30/brief.md) · [交接](../docs/design/r30/spec-handoff.md) · [计划](../docs/design/r30/implementation-plan.md) · [验收](../docs/design/r30/acceptance.md) · [ADR](../docs/adr/r30-windows-native-curation-and-hardening.md)。已实施的 AI 圈三层、状态诚实、设置定位、原貌按键、头版与迎新边界见 [R29 明细](../docs/design/r29/acceptance.md)。
 
 ## 核心验收样板（零配置桌面闭环）
 
@@ -46,7 +45,7 @@
 4. **禁暗黑赛博风与纯黑**：默认亮色大报；唯一夜间纸面 `charcoal-ink` 克制出版级（默认关、不发光、不霓虹、无纯 `#000000`），不增额外暗黑主题。
 5. **禁滥用 WebGL 与不安全注入**：滚动卡/列表不堆玻璃；外图必经本地代理；正文只渲染受控 `ArticleBlock[]`，禁未清洗 HTML 注入与 `dangerouslySetInnerHTML` 渲染评论/译文。
 6. **禁无出处 AI 与隐私外传**：事实论断绑定真实 `SourceItem` ID 与原文链接；合成内容标「模拟推演 · 非真实发言」；禁强制登录、云端托管、遥测或未触发外传密钥/本地数据；备份 v4 不含密钥、口令、Cookie、离线正文或图片。
-7. **禁放宽门禁**：`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 0 绘制、行数上限、MCP 51/9/7、`plans/` 顶层 2 份、四语等价不得删减或放宽；R29 禁 push/tag/Release/`release/r29/`；不改未跟踪 `docs/assets/social-preview.miora`。
+7. **禁放宽门禁**：`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 0 绘制、行数上限、MCP 51/9/7、`plans/` 顶层 2 份、四语等价不得删减或放宽；R30 禁 push/tag/Release/`release/r30/`；不改未跟踪 `docs/assets/social-preview.miora`。
 8. **时间、差异与聚类诚实**：榜单采集时刻不得伪装为发布时间，未知不显示“报道于”；转载/跨型号年份地区的相似数字不算确认变化；AI 不参与头版排序/变化判定/证据生成；首屏最多五条且同事件不重复占位；部分失败/离线/无缓存如实标覆盖与空态；冻结语料只读、不偷看留出集，未达 97%/90% 记 `WARN_NOT_MET`。
 9. **凭据隔离**：Webhook/思源/TTS/Search/WebDAV/SMTP/同步/加密迁移凭据仅经 `safeStorage`（`credentials.enc`），不入 `settings.json`、SQLite、日志、备份 v4、同步明文或 MCP 输出；SMTP/WebDAV/评论/网页监测严守 SSRF 逐跳、TLS、大小/超时与零 JS 护栏。
 10. **零 Key 能力与双端边界**：精读舱、听读、本地副驾驶、盲点条、网页监测、零 Key 搜索源、回顶/键盘速览、源包目录与公开评论不得绑付费 Key；`src/mobile/` 与 `src/core/` 保持 0 Node/Electron 导入，新配置仅可选带默认值。
@@ -56,7 +55,7 @@
 - **文档与卫生**：`node scripts/check-redline-coverage.mjs`（10 阶段/58 条/60 句，基线 `51229c8`）、`check-markdown-links.mjs`、`check-core-line-limits.mjs`、`pwsh.exe -NoProfile -File sweep-workbench.ps1` 全绿；`plans/` 顶层严格 2 份。
 - **静态与构建**：`pnpm typecheck`、`pnpm exec vitest run --maxWorkers=2`、`pnpm verify:i18n`、`pnpm verify:skill-sync`、`pnpm build`、`pnpm build:mobile`；新增行为须有回归。
 - **探针与实窗**：`pnpm probe:sources --json`（R27 实测 240/244、239/244 为超时/外部 HTML）、`probe:comments`（12/12）；`pnpm test:e2e`、`verify:r7`/`r9`/`r10`、`verify-r21-visual-matrix.mjs` **严格串行**；静止/非玻璃区移鼠绘制 0、无控制台/页面错误与溢出；移动首屏 ≤ 819,200 B。
-- **代码健康与如实记账**：`npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain --no-score --no-cache` 本地 0 errors/security/a11y、不新增警告，官方分 `NOT_RUN`；`pnpm audit:prod` 如实记录；独立样本、真实付费模型与未执行平台/签名/真机项记 `NOT_RUN`；无 Key 不可用、空壳开关、假新闻、霓虹/纯黑、不安全注入、GPL/AGPL、顶层第 3 份计划、削弱断言、凭据入备份/日志/MCP 均不算通过。
+- **代码健康与如实记账**：`npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain --no-score --no-cache` 干净源码 0 errors/security/a11y、桌面≤10/总≤17，历史产物单列，官方分 `NOT_RUN`；`pnpm audit:prod` 如实记录；独立样本、真实付费模型与未执行平台/签名/真机项记 `NOT_RUN`；无 Key 不可用、空壳开关、假新闻、霓虹/纯黑、不安全注入、GPL/AGPL、顶层第 3 份计划、削弱断言、凭据入备份/日志/MCP 均不算通过。
 
 ## 历史文档索引
 
