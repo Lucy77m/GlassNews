@@ -316,6 +316,16 @@
 @layer gn-components {
   /* Japanese / Korean locale font fallback stacks stay inside gn-components and
      preserve Inter + editorial serif hierarchy on the light mineral paper. */
+  /* Keep names readable when a wide settings control cannot fit beside them.
+     The marker is rendered only for the Japanese Windows desktop. */
+  .gn-settings-row[data-ja-compact-setting] {
+    flex-wrap: wrap;
+  }
+
+  .gn-settings-row[data-ja-compact-setting] > .gn-settings-row-copy {
+    min-inline-size: min(100%, 15rem);
+  }
+
   html[lang='ja-JP'] {
     --font-sans: 'Inter', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', 'Noto Sans CJK JP', 'Noto Sans SC Variable', sans-serif;
     --font-editorial: 'Newsreader', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP', Georgia, serif;

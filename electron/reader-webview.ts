@@ -1,6 +1,7 @@
 import { retryProxyOnce } from './backend/proxy-retry'
 import * as electron from 'electron'
 import type { BrowserWindow, WebContentsView } from 'electron'
+import { join } from 'node:path'
 import type { ReaderWebBilingualEngine, ReaderWebBilingualState, ReaderWebBounds, ReaderWebState } from '../src/contracts/backend'
 import type { ReaderWebFindOptions } from '../src/contracts/r20'
 import { safeImageUrl } from './backend/image-proxy'
@@ -11,16 +12,18 @@ import { readStoredSettings } from './settings-service'
 import { mainT } from './i18n-main'
 import { installSessionPermissionPolicy } from './session-permissions'
 import { normalizeReaderWebErrorCode } from '../src/core/state-honesty-pure'
+import { installReaderShortcutRouting } from './reader-shortcut-routing'
 
 export const READER_WEB_PARTITION = 'persist:reader-web'
 
-export function buildReaderWebPreferences(): Electron.WebPreferences {
+export function buildReaderWebPreferences(readerShortcuts = false): Electron.WebPreferences {
   return {
     partition: READER_WEB_PARTITION,
     sandbox: true,
     contextIsolation: true,
     nodeIntegration: false,
     webSecurity: true,
+    ...(readerShortcuts ? { preload: join(__dirname, '../preload/reader-shortcut.cjs') } : {}),
   }
 }
 
@@ -178,8 +181,10 @@ export function createReaderWebController(
       // 测试夹具可能未提供 fromPartition；真实环境失败时由后续加载流程如实报错。
     }
 
+    // R29 only enables the new native interaction on the Windows desktop.
+    const readerShortcuts = process.platform === 'win32'
     view = new electron.WebContentsView({
-      webPreferences: buildReaderWebPreferences(),
+      webPreferences: buildReaderWebPreferences(readerShortcuts),
     })
     view.setVisible(false)
     view.setBounds({ x: 0, y: 0, width: 0, height: 0 })
@@ -187,6 +192,12 @@ export function createReaderWebController(
 
     const wc = view.webContents
     const active = () => view?.webContents === wc && !wc.isDestroyed() && !!currentUrl
+    if (readerShortcuts) installReaderShortcutRouting(wc, () =>
+      active() && isVisible() && !loading && wc.isFocused() &&
+      getMainWindow() === win && !win.isDestroyed() && win.isVisible() && win.isFocused() && !win.webContents.isDestroyed()
+        ? win
+        : null,
+    )
     wc.setWindowOpenHandler(({ url }) => {
       try {
         const nextSafeUrl = validateReaderWebUrl(url)

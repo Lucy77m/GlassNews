@@ -62,7 +62,7 @@ export function VaultSettingsSection({ settings }: { settings: SettingsV1 }) {
   }
 
   return (
-      <section aria-label={t('settings.exportLocalNoteLibrary')}>
+      <section data-settings-anchor="reading-vault-export" aria-label={t('settings.exportLocalNoteLibrary')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.exportLocalNoteLibrary')}</h2>
 
         <div>

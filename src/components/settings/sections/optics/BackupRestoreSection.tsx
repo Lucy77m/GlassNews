@@ -84,6 +84,7 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
         </SettingRow>
 
         <SettingRow
+          anchor="diagnostics-fullbackup"
           label={t('settings.fullWorkbenchBackupAndRecovery')}
           description={t('settings.packageSettingsWorkbenchFollowsAnd')}
         >

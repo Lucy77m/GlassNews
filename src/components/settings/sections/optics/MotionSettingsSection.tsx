@@ -28,7 +28,7 @@ export function MotionSettingsSection({ settings }: { settings: SettingsV1 }) {
     }))
 
   return (
-    <section aria-label={t('r24.motionTitle')}>
+    <section data-settings-anchor="diagnostics-motion" aria-label={t('r24.motionTitle')}>
       <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">
         {t('r24.motionTitle')}
       </h2>

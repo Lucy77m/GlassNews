@@ -31,6 +31,7 @@ import { getPlatformAdapter } from '@/platform'
 import { useAppUpdater } from '@/lib/use-app-updater'
 import { useI18n } from '@/i18n/useI18n'
 import { VIEW_I18N_KEYS } from '@/i18n'
+import { desktopCompactLabels } from '@/i18n/desktop-presentation'
 import { tr } from '@/i18n/runtime'
 
 export type { CategoryFilter, ViewId } from '@/lib/workspace-filters'
@@ -162,7 +163,8 @@ export const Sidebar = memo(function Sidebar({
   syncProgress = null,
   probe,
 }: SidebarProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const compactLabels = desktopCompactLabels(locale, getPlatformAdapter().desktop?.platform)
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const { hasUpdateBadge } = useAppUpdater()
   const enabledAdapters = adapterStatuses.filter((item) => item.enabled)
@@ -227,11 +229,11 @@ export const Sidebar = memo(function Sidebar({
         type="button"
         aria-current={active ? 'page' : undefined}
         aria-label={badgeAria}
-        title={collapsed ? badgeAria : undefined}
+        title={collapsed || compactLabels ? badgeAria : undefined}
         onClick={() => onViewChange(id)}
         className={cn(
           'group gn-ui relative flex h-[34px] w-full cursor-pointer items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]',
-          collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
+          collapsed ? 'justify-center px-0' : 'justify-between gap-1 px-2.5',
           active
             ? 'border-[var(--rule)] bg-[var(--surface)] font-semibold text-[var(--ink)] gn-sidebar-highlight'
             : 'border-transparent font-medium text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
@@ -254,14 +256,11 @@ export const Sidebar = memo(function Sidebar({
               )}
             />
           )}
-          <span
-            className={cn(
-              'overflow-hidden whitespace-nowrap',
-              collapsed ? 'max-w-0 opacity-0' : 'max-w-[110px] opacity-100',
-            )}
-          >
-            {label}
-          </span>
+          {!collapsed && (
+            <span data-r29-nav-label={id} className={cn('min-w-0 truncate whitespace-nowrap', !compactLabels && 'max-w-[110px]')}>
+              {compactLabels?.views[id] ?? label}
+            </span>
+          )}
         </span>
         {!collapsed && (
           <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
@@ -356,9 +355,9 @@ export const Sidebar = memo(function Sidebar({
             <span
               className={cn(
                 'overflow-hidden whitespace-nowrap',
-                collapsed ? 'max-w-0 opacity-0' : 'max-w-[96px] opacity-100',
+                collapsed ? 'max-w-0 opacity-0' : compactLabels ? 'min-w-0 truncate' : 'max-w-[96px] opacity-100',
               )}
-            >{t('common.quickJump')}</span>
+            >{compactLabels?.quickJump ?? t('common.quickJump')}</span>
           </span>
           {!collapsed && (
             <kbd className="gn-meta shrink-0 rounded-[4px] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-subtle)] tabular-nums">
@@ -403,7 +402,7 @@ export const Sidebar = memo(function Sidebar({
       {!collapsed && !settingsOpen && view === 'realtime' && (
         <>
           <div className="my-3.5 border-t border-[var(--rule)]" />
-          <CategoryNavList navigation={navigation} motionOff={motionOff}
+          <CategoryNavList navigation={navigation} motionOff={motionOff} compactLabels={compactLabels?.categories}
             active={domainFilter} counts={domainCounts} onSelect={onDomainFilterChange}
             onCreate={onCreateTopic} getTopicActions={getTopicActions} onMenuOpenChange={onCategoryMenuOpenChange} />
         </>

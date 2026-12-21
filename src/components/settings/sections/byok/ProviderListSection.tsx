@@ -23,7 +23,7 @@ export function ProviderListSection({
   const { t, byok, addingProvider, setAddingProvider, setAddError } = c
 
   return (
-      <section aria-label={t('settings.modelServiceList')}>
+      <section data-settings-anchor="byok-providers" aria-label={t('settings.modelServiceList')}>
         <div className="flex items-center justify-between border-b border-[var(--rule-strong)] pb-2">
           <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('settings.modelServiceList2')}{byok.providers.length})
           </h2>

@@ -101,6 +101,7 @@ export function StorageMaintenanceSection({
           }}>{t('settings.associatedTo')}{' '}{c.title} · {c.id}</button>)}
         </div>)}
         <SettingRow
+          anchor="diagnostics-db"
           label={t('settings.localDataOccupationAndMaintenance')}
           description={
             storageStats

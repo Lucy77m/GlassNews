@@ -19,6 +19,7 @@ export default defineConfig({
       rolldownOptions: {
         input: {
           index: resolve(__dirname, 'electron/preload.ts'),
+          'reader-shortcut': resolve(__dirname, 'electron/reader-shortcut-preload.ts'),
         },
         output: {
           format: 'cjs',

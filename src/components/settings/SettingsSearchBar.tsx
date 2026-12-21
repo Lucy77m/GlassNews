@@ -3,6 +3,8 @@ import { Pin, Search, X } from 'lucide-react'
 import { hasSectionModifications } from '@/lib/byok-helpers'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
+import { getPlatformAdapter } from '@/platform'
+import { getR20Bridge } from '@/platform/r20-bridge'
 import { SETTINGS_SECTIONS, type SettingsSectionId, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { cn } from '@/lib/utils'
 import { searchSettings, type SettingsSearchEntry } from './settings-search-index'
@@ -20,6 +22,10 @@ type SettingsSearchBarProps = {
 
 export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps) {
   const { t } = useI18n()
+  const desktop = getPlatformAdapter().desktop
+  const hasDesktop = !!desktop
+  const hasGithub = !!desktop?.github
+  const hasSearchWatch = typeof window !== 'undefined' && !!getR20Bridge()?.searchWatch
   const [query, setQuery] = useState('')
   const [modifiedOnly, setModifiedOnly] = useState(false)
   const [open, setOpen] = useState(false)
@@ -34,11 +40,12 @@ export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps
   const results = useMemo(() => {
     const trimmed = query.trim()
     if (!trimmed) return []
-    const hits = searchSettings(trimmed, t)
+    const available = { desktop: hasDesktop, github: hasGithub, 'search-watch': hasSearchWatch }
+    const hits = searchSettings(trimmed, t).filter((entry) => !entry.requires || available[entry.requires])
     if (!modifiedOnly) return hits.slice(0, 12)
     const modifiedIds = new Set(modifiedSections.map((item) => item.id))
     return hits.filter((entry) => modifiedIds.has(entry.section)).slice(0, 12)
-  }, [query, modifiedOnly, modifiedSections, t])
+  }, [query, modifiedOnly, modifiedSections, t, hasDesktop, hasGithub, hasSearchWatch])
 
   const showSectionList = modifiedOnly && !query.trim()
   const itemCount = showSectionList ? modifiedSections.length : results.length

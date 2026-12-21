@@ -54,7 +54,7 @@ export function ReadingDefaultsSection({ settings }: { settings: SettingsV1 }) {
   return (
     <>
       <TtsAudioSettings />
-      <section aria-label={t('settings.readingAndViewDefault')}>
+      <section data-settings-anchor="reading-defaults" aria-label={t('settings.readingAndViewDefault')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.readingAndViewDefaults')}</h2>
 
         <div>

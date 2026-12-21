@@ -104,19 +104,17 @@ describe('R23 W2 · settings cross-section search index', () => {
     expect(SETTINGS_SEARCH_ENTRIES.length).toBeGreaterThanOrEqual(35)
     for (const entry of SETTINGS_SEARCH_ENTRIES) {
       expect(entry.aliases.trim().length).toBeGreaterThan(0)
-      if (entry.anchor) {
-        expect(entry.section).toBe('sources')
-        expect(entry.anchor.startsWith('sources-')).toBe(true)
-      }
+      expect(entry.anchor.startsWith(`${entry.section}-`)).toBe(true)
     }
   })
 
   it('matches zh / en / ja / ko synonyms and title keywords', () => {
     const resolveZh = (key: keyof typeof zhCN) => zhCN[key]
-    expect(searchSettings('自动备份', resolveZh)[0]?.id).toBe('diagnostics-autobackup')
-    expect(searchSettings('backup').some((e) => e.id === 'diagnostics-autobackup')).toBe(true)
-    expect(searchSettings('バックアップ').some((e) => e.id === 'diagnostics-autobackup')).toBe(true)
-    expect(searchSettings('백업').some((e) => e.id === 'diagnostics-autobackup')).toBe(true)
+    for (const query of ['备份', 'backup', 'バックアップ', '백업']) {
+      expect(searchSettings(query, resolveZh).some((e) => e.id === 'diagnostics-fullbackup')).toBe(true)
+    }
+    expect(searchSettings('自动备份', resolveZh)).toEqual([]) // No scheduler control in desktop settings.
+    expect(searchSettings('栏宽', resolveZh)[0]?.anchor).toBe('appearance-typography')
     expect(searchSettings('SMTP').some((e) => e.id === 'automation-smtp')).toBe(true)
     expect(searchSettings('思源').some((e) => e.id === 'reading-vault-export')).toBe(true)
     expect(searchSettings('TTS').some((e) => e.id === 'reading-tts')).toBe(true)
@@ -358,6 +356,7 @@ describe('R23 W2 · wiring guards', () => {
     const quickSetup = read('src/components/pulse/QuickSetupStrip.tsx')
     const welcomeHost = read('src/app/App.tsx')
     const shortcuts = read('src/app/hooks/useGlobalShortcuts.ts')
+    const shortcutKeys = read('src/core/reader-shortcuts-pure.ts')
     const help = read('src/components/modals/HelpGlossaryModal.tsx')
 
     expect(palette).toContain('r23.palette.savedSearches')
@@ -366,8 +365,9 @@ describe('R23 W2 · wiring guards', () => {
     expect(quickSetup).toContain('onboardingDismissed')
     expect(quickSetup).not.toContain('data-glass-host')
     expect(welcomeHost).toContain('quickSetup={<QuickSetupStrip')
-    expect(shortcuts).toContain("event.key === '?'")
-    expect(shortcuts).toContain('!inInput')
+    expect(shortcutKeys).toContain("if (key === '?') return 'help'")
+    expect(shortcuts).toContain('resolveReaderShortcut(event)')
+    expect(shortcuts).toContain("inInput && (shortcut === 'help' || isReaderShortcutView(shortcut))")
     expect(help).toContain("t('r23.help.shortcutGroups')")
     expect(help).toContain('g g')
     expect(help).toContain('Shift + G')

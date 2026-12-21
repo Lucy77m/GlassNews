@@ -15,7 +15,7 @@ type SourcesAccordionGroupProps = {
 
 /**
  * 无玻璃可折叠分组：仅用原生 hidden 切换可见性，保留子面板状态；
- * 搜索命中时由 useSourcesAccordion 展开对应分组并滚动高亮。
+ * 搜索命中时 useSourcesAccordion 先展开对应分组，设置面板再统一定位。
  */
 export function SourcesAccordionGroup({
   groupId,

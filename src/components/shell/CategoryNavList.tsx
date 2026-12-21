@@ -7,18 +7,19 @@ import {
 } from '@/lib/category-preferences'
 import { usePointerReorder } from '@/lib/use-pointer-reorder'
 import { cn } from '@/lib/utils'
-import type { ActiveCategoryKey } from '@/lib/workspace-filters'
+import { isCustomCategoryKey, type ActiveCategoryKey, type CategoryFilter } from '@/lib/workspace-filters'
 import type { NavigationSettings } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 
-export function CategoryNavList({ navigation, active, counts, onSelect, motionOff, onCreate,
+export function CategoryNavList({ navigation, active, counts, onSelect, motionOff, compactLabels, onCreate,
   getTopicActions, onMenuOpenChange }: {
   navigation: NavigationSettings
   active: ActiveCategoryKey
   counts: Partial<Record<ActiveCategoryKey, number>>
   onSelect: (id: ActiveCategoryKey) => void
   motionOff: boolean
+  compactLabels?: Readonly<Record<CategoryFilter, string>>
   onCreate?: () => void
   getTopicActions?: (id: ActiveCategoryKey) => ContextAction[]
   onMenuOpenChange?: (open: boolean) => void
@@ -41,7 +42,9 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
   const drag = usePointerReorder((id, target) => update((nav) => reorderNavigationCategory(nav, id, target)))
 
   function row(id: ActiveCategoryKey, group?: 'pinned' | 'regular') {
-    const label = labels.get(id)
+    const label = labels.get(id) ?? id
+    const builtIn = !isCustomCategoryKey(id)
+    const visibleLabel = builtIn ? compactLabels?.[id] ?? label : label
     const count = counts[id] ?? 0
     const selected = id === active
     const isPinned = group === 'pinned'
@@ -65,6 +68,7 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
         onLostPointerCapture={drag.cancel}>
         <button type="button" data-category-id={id} aria-pressed={selected}
           aria-label={t('common.hotspotsInTotal', { label, count })}
+          title={label}
           onClick={() => { if (!drag.consumeClick()) onSelect(id) }}
           onKeyDown={group ? (event) => {
             if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
@@ -81,12 +85,12 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
           className={cn('gn-caption flex h-[30px] w-full cursor-pointer items-center justify-between rounded-[var(--r-sm)] px-2.5',
             selected ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
               : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
-          <span className="flex min-w-0 items-center gap-1">
+          <span className="flex min-w-0 flex-1 items-center gap-1">
             {group && <GripVertical data-category-grip="" size={12} className="gn-category-grip" aria-hidden />}
-            <span className="truncate">{label}</span>
+            <span data-r29-category-label={builtIn ? id : undefined} className="min-w-0 truncate whitespace-nowrap">{visibleLabel}</span>
             {isPinned && <Pin size={11} className="shrink-0" aria-hidden />}
           </span>
-          <span className={cn('gn-meta px-1.5 tabular-nums', group && 'gn-category-count')} aria-hidden>{count}</span>
+          <span className={cn('gn-meta shrink-0 px-1.5 text-right tabular-nums', group && 'gn-category-count', compactLabels && 'min-w-8')} aria-hidden>{count}</span>
         </button>
         {group && <button type="button" data-category-pin="" className="gn-category-pin gn-icon-btn size-6"
           aria-label={`${pinLabel}${label}`} title={`${pinLabel}${label}`} onClick={togglePin}><Pin size={13} /></button>}

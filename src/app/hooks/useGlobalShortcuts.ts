@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { type CaptureSubmitPayload } from '@/components/modals/QuickCaptureModal'
 import type { TopicCluster } from '@/contracts/glassnews'
+import { isReaderShortcutView, readReaderShortcutMenuCommand, resolveReaderShortcut, type ReaderShortcut } from '@/core/reader-shortcuts-pure'
 import { getPlatformAdapter } from '@/platform'
 import { matchesAcceleratorEvent } from '@/settings/defaults'
 import { useDesktopSettings, updateSettings } from '@/settings/store'
@@ -43,6 +44,39 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
   const { t } = useI18n()
   
   useEffect(() => {
+    // Native original-page commands and host keydown share the same overlay/state guards.
+    const runReaderShortcut = (shortcut: ReaderShortcut): boolean => {
+      if (topicEditor) return false
+      if (shortcut === 'search') {
+        setQuickCaptureOpen(false)
+        setExportOpen(false)
+        setHelpOpen(false)
+        setDrawer(null)
+        setCommandPaletteOpen((prev) => !prev)
+      } else if (shortcut === 'settings') {
+        setDrawer(null)
+        setCommandPaletteOpen(false)
+        setSettingsOpen((prev) => !prev)
+      } else if (shortcut === 'sidebar') {
+        toggleSidebar()
+      } else if (shortcut === 'right-rail') {
+        if (settingsOpen) setSettingsRailCollapsed((prev) => !prev)
+        else toggleWorkspaceRightRail()
+      } else {
+        if (settingsOpen || hasAnyOverlay) return false
+        if (isReaderShortcutView(shortcut)) {
+          navigateView(shortcut)
+        } else {
+          setDrawer(null)
+          setCommandPaletteOpen(false)
+          setQuickCaptureOpen(false)
+          setExportOpen(false)
+          setBriefingOpen(false)
+          setHelpOpen(true)
+        }
+      }
+      return true
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229 || topicEditor) return
       if (matchesAcceleratorEvent(event, settings.shortcuts.globalCapture)) {
@@ -67,15 +101,6 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
           return
         }
       }
-      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        setQuickCaptureOpen(false)
-        setExportOpen(false)
-        setHelpOpen(false)
-        setDrawer(null)
-        setCommandPaletteOpen((prev) => !prev)
-        return
-      }
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'b') {
         event.preventDefault()
         setDrawer(null)
@@ -95,29 +120,6 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
         if (!hasAnyOverlay && !settingsOpen) {
           event.preventDefault()
           toggleFocusMode()
-        }
-        return
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key === ',') {
-        event.preventDefault()
-        setDrawer(null)
-        setCommandPaletteOpen(false)
-        setSettingsOpen((prev) => !prev)
-        return
-      }
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        (event.code === 'Backslash' || event.key === '\\' || event.key === '|')
-      ) {
-        event.preventDefault()
-        if (event.shiftKey) {
-          if (settingsOpen) {
-            setSettingsRailCollapsed((prev) => !prev)
-          } else {
-            toggleWorkspaceRightRail()
-          }
-        } else {
-          toggleSidebar()
         }
         return
       }
@@ -146,48 +148,26 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'SELECT' ||
         target?.isContentEditable
-      if (
-        event.key === '?' &&
-        !inInput &&
-        !settingsOpen &&
-        !hasAnyOverlay &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey
-      ) {
-        event.preventDefault()
-        setDrawer(null)
-        setCommandPaletteOpen(false)
-        setQuickCaptureOpen(false)
-        setExportOpen(false)
-        setBriefingOpen(false)
-        setHelpOpen(true)
-        return
-      }
-      if (
-        !inInput &&
-        !settingsOpen &&
-        !hasAnyOverlay &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        !event.shiftKey
-      ) {
-        if (event.key === '1') navigateView('realtime')
-        if (event.key === '2') navigateView('channels')
-        if (event.key === '3') navigateView('github')
-        if (event.key === '4') navigateView('watchlist')
-        if (event.key === '5') navigateView('ai_desk')
-      }
+      const shortcut = resolveReaderShortcut(event)
+      if (!shortcut || (inInput && (shortcut === 'help' || isReaderShortcutView(shortcut)))) return
+      if (runReaderShortcut(shortcut)) event.preventDefault()
     }
+    const removeReaderShortcut = isCaptureWindow ? undefined : getPlatformAdapter().desktop?.onMenuCommand?.((command) => {
+      const shortcut = readReaderShortcutMenuCommand(command)
+      if (shortcut) runReaderShortcut(shortcut)
+    })
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      removeReaderShortcut?.()
+    }
   }, [
     activeCluster?.id,
     exitFocusMode,
     filteredClusters,
     focusMode,
     hasAnyOverlay,
+    isCaptureWindow,
     navigateView,
     settings.appearance.uiScale,
     settings.shortcuts.globalCapture,

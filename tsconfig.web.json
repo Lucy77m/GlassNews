@@ -50,6 +50,8 @@
     "electron/ipc/swarm-ipc.ts",
     "electron/free-translation.ts",
     "electron/reader-webview.ts",
+    "electron/reader-shortcut-routing.ts",
+    "electron/reader-shortcut-preload.ts",
     "electron/reader-bilingual.ts",
     "electron/reader-bilingual-runtime.ts",
     "electron/i18n-main.ts",

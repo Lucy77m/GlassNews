@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
-import { X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { GlassCard } from '@/components/liquid-glass'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
@@ -40,6 +40,10 @@ const GLOSSARY_CORE: Array<{ termKey: I18nKey; descKey: I18nKey }> = [
   { termKey: 'modals.aiResearchAndJudgmentPlatform', descKey: 'modals.afterConfiguringLocalOllamaOr' },
 ]
 
+function normalizeHelpText(value: string) {
+  return value.normalize('NFKC').toLowerCase().trim().replace(/\s*([+/])\s*/g, '$1').replace(/\s+/g, ' ')
+}
+
 export function HelpGlossaryModal({
   captureShortcutLabel,
   paperTheme = 'studio-white',
@@ -47,6 +51,8 @@ export function HelpGlossaryModal({
   onClose,
 }: HelpGlossaryModalProps) {
   const { t } = useI18n()
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const bodyScrollRef = useRef<HTMLDivElement | null>(null)
   useDialogFocus(cardRef, onClose, !exiting)
@@ -55,16 +61,68 @@ export function HelpGlossaryModal({
   const modKey = isMac ? '⌘' : 'Ctrl'
   const shiftKey = isMac ? '⇧' : 'Shift'
 
-  const renderGlossary = (items: Array<{ termKey: I18nKey; descKey: I18nKey }>) => (
-    <div className="mt-2.5 divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] px-4">
-      {items.map((item) => (
-        <div key={item.termKey} className="py-3">
-          <div className="gn-ui font-semibold text-[var(--ink)]">{t(item.termKey)}</div>
-          <p className="gn-caption mt-1 leading-[1.6] text-[var(--ink-muted)]">{t(item.descKey)}</p>
-        </div>
-      ))}
-    </div>
-  )
+  const tokens = normalizeHelpText(query).split(' ').filter(Boolean)
+  const matches = (...parts: string[]) => {
+    const text = normalizeHelpText(parts.join(' '))
+    return tokens.every(token => text.includes(token))
+  }
+  const glossarySections = [
+    { id: 'help-reading', title: t('r23.help.coreConcepts'), items: GLOSSARY_R23 },
+    { id: 'help-concepts', title: t('modals.coreConcepts'), items: GLOSSARY_CORE },
+  ].map(section => ({
+    id: section.id,
+    title: section.title,
+    items: section.items.map(item => ({ id: item.termKey, term: t(item.termKey), description: t(item.descKey) }))
+      .filter(item => matches(section.title, item.term, item.description)),
+  })).filter(section => section.items.length > 0)
+  const shortcutTitle = t('r23.help.shortcutGroups')
+  const shortcutGroups = [
+    { id: 'navigation', title: t('r23.help.groupNavigation'), rows: [
+      { label: t('modals.switchBetweenFiveMainViews'), keys: '1 2 3 4 5' },
+      { label: t('modals.localFullTextSearch2'), keys: modKey + ' + K' },
+      { label: t('r23.keys.sidebar'), keys: modKey + ' + \\' },
+      { label: t('r23.keys.rightRail'), keys: modKey + ' + ' + shiftKey + ' + \\' },
+      { label: t('r23.keys.focus'), keys: modKey + ' + ' + shiftKey + ' + F' },
+      { label: t('r23.keys.briefing'), keys: modKey + ' + ' + shiftKey + ' + B' },
+      { label: t('r23.keys.settings'), keys: modKey + ' + ,' },
+      { label: t('r23.keys.help'), keys: '?' },
+    ] },
+    { id: 'reading', title: t('r23.help.groupSearchReading'), rows: [
+      { label: t('r23.keys.find'), keys: modKey + ' + F' },
+      { label: t('modals.cutTheListIntoStrips'), keys: 'J / K' },
+      { label: t('modals.openTheOriginalTextIn'), keys: 'O' },
+      { label: t('modals.favoritesUnfavorites'), keys: 'S' },
+      { label: t('r23.keys.readToggle'), keys: 'M' },
+      { label: t('r23.keys.closeTab'), keys: modKey + ' + W' },
+      { label: t('r23.keys.scrollTop'), keys: 'g g' },
+      { label: t('r23.keys.homeKey'), keys: 'Home' },
+      { label: t('r23.keys.scrollBottom'), keys: 'Shift + G' },
+    ] },
+    { id: 'copilot', title: t('r23.help.groupFeedReading'), rows: [
+      { label: t('r23.keys.discussions'), keys: 'C' },
+      { label: t('tray.capture'), keys: captureShortcutLabel },
+    ] },
+  ].map(group => ({
+    ...group, rows: group.rows.filter(row => matches(shortcutTitle, group.title, row.label, row.keys)),
+  })).filter(group => group.rows.length > 0)
+  const directory = [
+    ...glossarySections.map(({ id, title }) => ({ id, title })),
+    ...(shortcutGroups.length ? [{ id: 'help-shortcuts', title: shortcutTitle }] : []),
+  ]
+
+  function filterHelp(value: string) {
+    setQuery(value)
+    if (bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0
+  }
+
+  function jumpToSection(id: string) {
+    const body = bodyScrollRef.current
+    const heading = body?.querySelector<HTMLElement>('#' + id)
+    if (!body || !heading) return
+    // Scroll only the internal pane; leave the workspace position and URL untouched.
+    body.scrollTop = Math.max(0, body.scrollTop + heading.getBoundingClientRect().top - body.getBoundingClientRect().top - 12)
+    heading.focus({ preventScroll: true })
+  }
 
   return (
     <dialog open
@@ -94,7 +152,6 @@ export function HelpGlossaryModal({
 
             <button
               type="button"
-              data-autofocus
               aria-label={t('modals.closeInstructions')}
               onClick={onClose}
               className="gn-icon-btn size-8"
@@ -103,118 +160,80 @@ export function HelpGlossaryModal({
             </button>
           </div>
 
-          <div className="relative flex min-h-0 flex-1 flex-col">
-          <div ref={bodyScrollRef} className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-            <section aria-label={t('r23.help.coreConcepts')}>
-              <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r23.help.coreConcepts')}</h3>
-              {renderGlossary(GLOSSARY_R23)}
-            </section>
-
-            <section aria-label={t('modals.coreConcepts')}>
-              <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('modals.coreConcepts')}</h3>
-              {renderGlossary(GLOSSARY_CORE)}
-            </section>
-
-            <section aria-label={t('r23.help.shortcutGroups')}>
-              <h3 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r23.help.shortcutGroups')}</h3>
-              <div className="mt-2.5 space-y-3">
-                <div aria-label={t('r23.help.groupNavigation')} className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5">
-                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-muted)]">{t('r23.help.groupNavigation')}</div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('modals.switchBetweenFiveMainViews')}</span>
-                      <kbd className="gn-kbd tabular-nums">1 2 3 4 5</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('modals.localFullTextSearch2')}</span>
-                      <kbd className="gn-kbd tabular-nums">{modKey} + K</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.sidebar')}</span>
-                      <kbd className="gn-kbd tabular-nums">{modKey} + \</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.rightRail')}</span>
-                      <kbd className="gn-kbd tabular-nums">{modKey} + {shiftKey} + \</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.focus')}</span>
-                      <kbd className="gn-kbd tabular-nums">{modKey} + {shiftKey} + F</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.briefing')}</span>
-                      <kbd className="gn-kbd tabular-nums">{modKey} + {shiftKey} + B</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.settings')}</span>
-                      <kbd className="gn-kbd tabular-nums">{modKey} + ,</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.help')}</span>
-                      <kbd className="gn-kbd tabular-nums">?</kbd>
-                    </div>
-                  </div>
-                </div>
-
-                <div aria-label={t('r23.help.groupSearchReading')} className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5">
-                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-muted)]">{t('r23.help.groupSearchReading')}</div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.find')}</span>
-                      <kbd className="gn-kbd tabular-nums">{modKey} + F</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('modals.cutTheListIntoStrips')}</span>
-                      <kbd className="gn-kbd tabular-nums">J / K</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('modals.openTheOriginalTextIn')}</span>
-                      <kbd className="gn-kbd tabular-nums">O</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('modals.favoritesUnfavorites')}</span>
-                      <kbd className="gn-kbd tabular-nums">S</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.readToggle')}</span>
-                      <kbd className="gn-kbd tabular-nums">M</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.closeTab')}</span>
-                      <kbd className="gn-kbd tabular-nums">{modKey} + W</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.scrollTop')}</span>
-                      <kbd className="gn-kbd tabular-nums">g g</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.homeKey')}</span>
-                      <kbd className="gn-kbd tabular-nums">Home</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.scrollBottom')}</span>
-                      <kbd className="gn-kbd tabular-nums">Shift + G</kbd>
-                    </div>
-                  </div>
-                </div>
-
-                <div aria-label={t('r23.help.groupFeedReading')} className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5">
-                  <div className="gn-meta mb-2 font-semibold text-[var(--ink-muted)]">{t('r23.help.groupFeedReading')}</div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('r23.keys.discussions')}</span>
-                      <kbd className="gn-kbd tabular-nums">C</kbd>
-                    </div>
-                    <div className="flex items-center justify-between gap-2 gn-caption">
-                      <span className="text-[var(--ink-muted)]">{t('tray.capture')}</span>
-                      <kbd className="gn-kbd tabular-nums">{captureShortcutLabel}</kbd>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
+          <div className="shrink-0 space-y-2 border-b border-[var(--rule)] px-6 py-3">
+            <div role="search" aria-label={t('modals.helpSearchLabel')}
+              className="flex min-w-0 items-center gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 focus-within:border-[var(--rule-strong)]">
+              <Search size={14} className="shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+              <input
+                ref={searchRef}
+                type="text"
+                inputMode="search"
+                data-autofocus
+                autoComplete="off"
+                value={query}
+                aria-label={t('modals.helpSearchLabel')}
+                placeholder={t('modals.helpSearchPlaceholder')}
+                onChange={event => filterHelp(event.currentTarget.value)}
+                className="gn-caption min-w-0 flex-1 bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+              />
+              {query.length > 0 && (
+                <button type="button" className="gn-icon-btn size-6 shrink-0" aria-label={t('r23.settings.clearSearch')}
+                  onClick={() => { filterHelp(''); searchRef.current?.focus() }}><X size={13} aria-hidden="true" /></button>
+              )}
+            </div>
+            {directory.length > 0 && (
+              <nav aria-label={t('modals.helpDirectory')} className="flex flex-wrap gap-1.5">
+                {directory.map(item => (
+                  <a key={item.id} href={'#' + item.id} className="gn-filter-pill" onClick={event => {
+                    event.preventDefault()
+                    jumpToSection(item.id)
+                  }}>{item.title}</a>
+                ))}
+              </nav>
+            )}
           </div>
-          <ScrollToTopButton scrollRef={bodyScrollRef} resetKey="glossary" />
+
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div ref={bodyScrollRef} className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+              <p role="status" className={directory.length ? 'sr-only' : 'gn-body py-8 text-center text-[var(--ink-muted)]'}>
+                {directory.length === 0 ? t('modals.helpNoMatches') : ''}
+              </p>
+              {glossarySections.map(section => (
+                <section key={section.id} aria-labelledby={section.id}>
+                  <h3 id={section.id} tabIndex={-1} className="gn-caption font-semibold text-[var(--ink-muted)]">{section.title}</h3>
+                  <dl className="mt-2.5 divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] px-4">
+                    {section.items.map(item => (
+                      <div key={item.id} className="py-3">
+                        <dt className="gn-ui font-semibold text-[var(--ink)]">{item.term}</dt>
+                        <dd className="gn-caption mt-1 leading-[1.6] text-[var(--ink-muted)]">{item.description}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
+              {shortcutGroups.length > 0 && (
+                <section aria-labelledby="help-shortcuts">
+                  <h3 id="help-shortcuts" tabIndex={-1} className="gn-caption font-semibold text-[var(--ink-muted)]">{shortcutTitle}</h3>
+                  <div className="mt-2.5 space-y-3">
+                    {shortcutGroups.map(group => (
+                      <section key={group.id} aria-labelledby={'help-shortcuts-' + group.id}
+                        className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-elevated)] p-3.5">
+                        <h4 id={'help-shortcuts-' + group.id} className="gn-meta mb-2 font-semibold text-[var(--ink-muted)]">{group.title}</h4>
+                        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {group.rows.map(row => (
+                            <div key={row.label + row.keys} className="flex min-w-0 items-center justify-between gap-2 gn-caption">
+                              <dt className="min-w-0 text-[var(--ink-muted)]">{row.label}</dt>
+                              <dd className="shrink-0"><kbd className="gn-kbd tabular-nums">{row.keys}</kbd></dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </section>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+            <ScrollToTopButton scrollRef={bodyScrollRef} resetKey={query || 'glossary'} />
           </div>
 
           <div className="flex items-center justify-between gap-3 border-t border-[var(--rule)] px-6 py-3.5">

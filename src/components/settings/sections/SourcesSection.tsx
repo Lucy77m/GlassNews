@@ -24,7 +24,8 @@ import { getR21Bridge } from '@/platform/r21-bridge'
 import { SearchWatchPanel } from './sources/SearchWatchPanel'
 import { WebWatchPickerModal } from './sources/WebWatchPickerModal'
 import { SourcesAccordionGroup } from './sources/SourcesAccordionGroup'
-import { useSourcesAccordion, type SourcesFocusAnchor } from './sources/useSourcesAccordion'
+import { useSourcesAccordion } from './sources/useSourcesAccordion'
+import type { SettingsFocusAnchor } from '../useSettingsFocusAnchor'
 import { useI18n } from '@/i18n/useI18n'
 
 type PresetTargetField = 'cnRssPresets' | 'globalRssPresets'
@@ -56,7 +57,7 @@ export function SourcesSection({
   syncStatuses: BackendSyncStatus[]
   onToast: (message: string) => void
   onRefresh?: () => Promise<unknown>
-  focusAnchor?: SourcesFocusAnchor
+  focusAnchor?: SettingsFocusAnchor
 }) {
   const { t } = useI18n()
   const s = settings.sources
@@ -64,7 +65,7 @@ export function SourcesSection({
   const [connectivityOpen, setConnectivityOpen] = useState(false)
   const [webWatchOpen, setWebWatchOpen] = useState(false)
   const [discoverSeedUrl, setDiscoverSeedUrl] = useState('')
-  const { rootRef, openGroups, toggleGroup } = useSourcesAccordion(focusAnchor)
+  const { openGroups, toggleGroup } = useSourcesAccordion(focusAnchor)
   const distribution = [
     ...[...CN_ADAPTER_CATALOG, ...GLOBAL_ADAPTER_CATALOG].map(a => ({
       category: a.defaultCategory, enabled: s.enabledAdapters[a.id] ?? a.defaultEnabled,
@@ -146,7 +147,7 @@ export function SourcesSection({
   } : undefined
 
   return (
-    <div ref={rootRef} className="space-y-5">
+    <div className="space-y-5">
       <div className="gn-caption flex items-start gap-2.5 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3 leading-[1.6] text-[var(--ink-muted)]">
         <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
         <div>
@@ -163,7 +164,7 @@ export function SourcesSection({
           </button>
         })}
       </div>
-      <section aria-label={t('settings.networkMode')}>
+      <section data-settings-anchor="sources-network" aria-label={t('settings.networkMode')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.networkModeAndAccessPolicy')}</h2>
         <div>
           <SettingRow

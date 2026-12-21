@@ -1,4 +1,22 @@
 @layer gn-components {
+  [data-settings-scroll] [data-settings-anchor] {
+    scroll-margin-block-start: 0.75rem;
+  }
+
+  [data-settings-scroll] [data-settings-focus-highlight] {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  [data-settings-scroll] [data-settings-focus-highlight='pulse'] {
+    animation: gn-settings-focus-pulse 1500ms ease-out;
+  }
+
+  @keyframes gn-settings-focus-pulse {
+    0%, 100% { outline-color: transparent; }
+    18%, 66% { outline-color: var(--accent); }
+  }
+
   .font-editorial {
     font-family: var(--font-editorial);
   }

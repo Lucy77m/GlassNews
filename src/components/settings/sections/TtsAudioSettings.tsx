@@ -83,7 +83,7 @@ export function TtsAudioSettings() {
   const cloudStatus = t(keyStatus.hasCloudKeyConfigured ? 'r20.tts.configured' : 'r20.tts.notConfigured')
 
   return (
-    <section aria-label={t('r20.tts.title')} data-tts-settings="" className="space-y-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
+    <section data-settings-anchor="reading-tts" aria-label={t('r20.tts.title')} data-tts-settings="" className="space-y-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
       <div>
         <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('r20.tts.title')}</h3>
         <p className="gn-meta mt-0.5 text-[var(--ink-muted)]">{t('r20.tts.description')}</p>

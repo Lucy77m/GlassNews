@@ -152,6 +152,7 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
 
   const renderStartupOptions = () => (
     <SettingRow
+      anchor="diagnostics-protocol"
       label={t('r23.deeplink.protocolLabel')}
       description={protocolStatus?.portable
         ? t('r23.deeplink.portableDisabled')

@@ -81,6 +81,7 @@ export function DiagnosticsInfoSection({
         </SettingRow>
 
         <SettingRow
+          anchor="diagnostics-bundle"
           label={t('r23.diagnostics.exportBundleTitle')}
           description={t('r23.diagnostics.exportBundleDesc')}
         >

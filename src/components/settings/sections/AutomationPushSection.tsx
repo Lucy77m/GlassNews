@@ -264,7 +264,7 @@ export function AutomationPushSection({
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section data-settings-anchor="automation-rules" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.automationRules')}</h3>
           <div className="flex items-center gap-2">
@@ -398,7 +398,7 @@ function renderWebhookChannels({
   deleteChannel: (channel: WebhookChannelMeta) => Promise<void>
 }) {
   return (
-    <section className="space-y-3">
+    <section data-settings-anchor="automation-webhooks" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.webhookPushChannels9Channels')}</h3>
         <EditorialButton variant="primary" size="sm" icon={<Plus size={13} />}

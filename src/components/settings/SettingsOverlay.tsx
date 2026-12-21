@@ -9,9 +9,10 @@ import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import { hasSectionModifications } from '@/lib/byok-helpers'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { cn } from '@/lib/utils'
-import type { PlatformStorageBackend } from '@/platform'
+import { getPlatformAdapter, type PlatformStorageBackend } from '@/platform'
 import { SETTINGS_SECTIONS, type SettingsSectionId, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
+import { desktopCompactLabels } from '@/i18n/desktop-presentation'
 import { useI18n } from '@/i18n/useI18n'
 import { type CredentialSummaryView, resetSection, useSettingsSaveStatus } from '@/settings/store'
 import { SettingsInspector } from './inspector/SettingsInspector'
@@ -24,6 +25,7 @@ import { SourcesSection } from './sections/SourcesSection'
 import { AgentAccessSection } from './sections/AgentAccessSection'
 import { AutomationPushSection } from './sections/AutomationPushSection'
 import { SettingsSearchBar, type SettingsSearchTarget } from './SettingsSearchBar'
+import { useSettingsFocusAnchor, type SettingsFocusAnchor } from './useSettingsFocusAnchor'
 
 type SettingsOverlayProps = {
   section: SettingsSectionId
@@ -78,13 +80,15 @@ export function SettingsOverlay({
   syncStatuses,
   adapterStatuses,
 }: SettingsOverlayProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const compactLabels = desktopCompactLabels(locale, getPlatformAdapter().desktop?.platform)
   const { saveStatus, saveError } = useSettingsSaveStatus()
   const [previewAppearance, setPreviewAppearance] = useState<
     Partial<SettingsV1['appearance']> | null
   >(null)
   const [confirmReset, setConfirmReset] = useState(false)
-  const [searchTarget, setSearchTarget] = useState<(SettingsSearchTarget & { nonce: number }) | null>(null)
+  const [searchTarget, setSearchTarget] = useState<(SettingsSearchTarget & SettingsFocusAnchor) | null>(null)
+  const nextSearchNonce = useRef(0)
   const tabListRef = useRef<HTMLDivElement | null>(null)
   const settingsScrollRef = useRef<HTMLDivElement | null>(null)
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -97,7 +101,11 @@ export function SettingsOverlay({
   if (prevSection !== section) {
     setPrevSection(section)
     setConfirmReset(false)
+    if (searchTarget && searchTarget.section !== section) setSearchTarget(null)
   }
+
+  const focusAnchor = !exiting && searchTarget?.section === section ? searchTarget : undefined
+  useSettingsFocusAnchor(settingsScrollRef, focusAnchor)
 
   useLayoutEffect(() => {
     const updateIndicator = () => {
@@ -111,8 +119,10 @@ export function SettingsOverlay({
     if (typeof ResizeObserver === 'undefined' || !tabListRef.current) return
     const ro = new ResizeObserver(updateIndicator)
     ro.observe(tabListRef.current)
+    const activeTab = tabRefs.current[section]
+    if (activeTab) ro.observe(activeTab)
     return () => ro.disconnect()
-  }, [section, rightRailCollapsed])
+  }, [section, rightRailCollapsed, locale])
 
   const currentSectionLabel = t(SETTINGS_SECTION_I18N_KEYS[section])
   const credentialCount = Object.values(credentials).filter((c) => c.configured).length
@@ -120,12 +130,10 @@ export function SettingsOverlay({
   const handleSearchSelect = (target: SettingsSearchTarget) => {
     setPreviewAppearance(null)
     setConfirmReset(false)
+    setSearchTarget({ ...target, anchor: target.anchor ?? `section-${target.section}`, nonce: ++nextSearchNonce.current })
     if (target.section !== section) {
       onSectionChange(target.section)
-    } else if (!target.anchor) {
-      settingsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
     }
-    setSearchTarget({ ...target, nonce: Date.now() })
   }
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -186,7 +194,7 @@ export function SettingsOverlay({
     <div className="shrink-0 border-b border-[var(--rule)] px-6 py-2.5">
       <div
         ref={tabListRef}
-        className="relative flex items-center gap-0.5 overflow-x-auto rounded-[10px] bg-[var(--segment-track)] p-1 whitespace-nowrap"
+        className="relative flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-[10px] bg-[var(--segment-track)] p-1 whitespace-nowrap"
         role="tablist"
         aria-label={t('settings.setCategories')}
       >
@@ -203,6 +211,7 @@ export function SettingsOverlay({
         {SETTINGS_SECTIONS.map((item, idx) => {
           const selected = item.id === section
           const modified = hasSectionModifications(settings, item.id)
+          const fullLabel = t(SETTINGS_SECTION_I18N_KEYS[item.id])
           return (
             <button
               key={item.id}
@@ -213,19 +222,22 @@ export function SettingsOverlay({
               role="tab"
               tabIndex={selected ? 0 : -1}
               aria-selected={selected}
+              title={fullLabel}
+              aria-label={compactLabels ? (modified ? fullLabel + ' · ' + t('settings.customized') : fullLabel) : undefined}
               onClick={() => {
                 setPreviewAppearance(null)
                 onSectionChange(item.id)
               }}
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
               className={cn(
-                'gn-caption relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 transition-colors duration-150',
+                'gn-caption relative z-10 inline-flex shrink-0 cursor-pointer items-center rounded-[7px] py-1.5 whitespace-nowrap transition-colors duration-150',
+                compactLabels ? 'gap-1 px-2' : 'gap-1.5 px-2.5',
                 selected
                   ? 'font-semibold text-[var(--ink)]'
                   : 'font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]',
               )}
             >
-              <span>{t(SETTINGS_SECTION_I18N_KEYS[item.id])}</span>
+              <span data-r29-settings-tab-label={item.id} className="whitespace-nowrap">{compactLabels?.settings[item.id] ?? fullLabel}</span>
               {modified && (
                 <span
                   aria-label={t('settings.customized')}
@@ -244,9 +256,9 @@ export function SettingsOverlay({
 
   const renderSettingsContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={settingsScrollRef} className="gn-scroll-fade @container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
+    <div ref={settingsScrollRef} data-settings-scroll="" className="gn-scroll-fade @container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
       <ErrorBoundary key={section}>
-      <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
+      <div data-settings-anchor={`section-${section}`} className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
         {section === 'appearance' && (
           <AppearanceSection settings={settings} onPreviewChange={setPreviewAppearance} />
         )}
@@ -282,9 +294,7 @@ export function SettingsOverlay({
             syncStatuses={syncStatuses}
             onToast={onToast}
             onRefresh={onRefreshBackend}
-            focusAnchor={
-              searchTarget && searchTarget.section === 'sources' ? searchTarget : undefined
-            }
+            focusAnchor={focusAnchor}
           />
         )}
 

@@ -225,8 +225,6 @@ export function AppShell({
 
         <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <div ref={topBarWrapRef} className="relative z-20 shrink-0">
-            <StabilityBanner fallback={<LocaleNetworkNotice networkMode={networkMode} onSwitchToGlobal={onToggleNetworkMode}
-              fallback={!settingsOpen && view === 'realtime' ? quickSetup : null} />} />
             <TopUtilityBar
               view={view}
               onOpenQuickSetup={!settingsOpen ? () => { onViewChange('realtime'); welcomeProgress.reopen() } : undefined}
@@ -252,6 +250,8 @@ export function AppShell({
               syncing={syncing}
               lastSyncedAt={lastSyncedAt}
             />
+            <StabilityBanner fallback={<LocaleNetworkNotice networkMode={networkMode} onSwitchToGlobal={onToggleNetworkMode}
+              fallback={!settingsOpen && view === 'realtime' ? quickSetup : null} />} />
           </div>
 
           <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--canvas)]">

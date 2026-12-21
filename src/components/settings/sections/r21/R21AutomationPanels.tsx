@@ -263,7 +263,7 @@ export function SmtpDeliveryCard() {
   const inputClass = 'gn-caption w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]'
 
   return (
-    <section aria-label={t('r21.smtp.title')} data-r21-smtp="" className="space-y-2.5 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
+    <section data-settings-anchor="automation-smtp" aria-label={t('r21.smtp.title')} data-r21-smtp="" className="space-y-2.5 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
       <div className="flex items-center gap-1.5">
         <Mail size={14} className="text-[var(--accent)]" aria-hidden />
         <div>

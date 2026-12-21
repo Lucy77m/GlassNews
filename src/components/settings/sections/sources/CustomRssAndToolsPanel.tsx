@@ -239,7 +239,7 @@ export function CustomRssAndToolsPanel({
 
   return (
     <>
-      <section aria-label={t('settings.zeroAiKeywordNoiseReduction')}>
+      <section data-settings-anchor="sources-keywords" aria-label={t('settings.zeroAiKeywordNoiseReduction')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.keywordFilteringAndPinningOnly')}</h2>
 
         <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -433,7 +433,7 @@ export function CustomRssAndToolsPanel({
         </div>
       </section>
 
-      <section aria-label={t('settings.customRssSubscriptionList')}>
+      <section data-settings-anchor="sources-custom" aria-label={t('settings.customRssSubscriptionList')}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule-strong)] pb-1.5">
           <div className="flex items-center gap-2">
             <Globe2 size={14} className="text-[var(--ink-muted)]" aria-hidden />

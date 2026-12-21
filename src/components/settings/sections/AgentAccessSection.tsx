@@ -125,7 +125,7 @@ export function AgentAccessSection({
   const portChanged = portValid && parsedPort !== configuredPort
 
   const renderClientConfig = () => (
-    <div className="gn-caption space-y-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3">
+    <div data-settings-anchor="agent-clients" className="gn-caption space-y-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
           <ShieldCheck size={14} className="text-[var(--pine)]" aria-hidden />
@@ -186,7 +186,7 @@ export function AgentAccessSection({
         </div>
       </div>
 
-      <label className="flex items-start justify-between gap-3">
+      <label data-settings-anchor="agent-gates" className="flex items-start justify-between gap-3">
         <span className="min-w-0 flex-1 font-medium text-[var(--ink)]">{t('agent.allowWrites')}</span>
         <input type="checkbox" checked={allowWrites} disabled={!canUse || busy}
           onChange={(event) => void applyPatch({ allowWrites: event.target.checked })} />
@@ -220,7 +220,7 @@ export function AgentAccessSection({
         </div>
       </div>
 
-      <section aria-label={t('settings.agentAndMcpControl')} className="space-y-4">
+      <section data-settings-anchor="agent-mcp" aria-label={t('settings.agentAndMcpControl')} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule-strong)] pb-1.5">
           <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">Agent &amp; MCP</h2>
           <span className="gn-meta inline-flex items-center gap-1.5 rounded border border-[var(--rule)] px-2 py-0.5" data-agent-running={status.running ? 'true' : 'false'}>

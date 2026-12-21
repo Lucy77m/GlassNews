@@ -54,7 +54,27 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
 
   return (
     <div className="space-y-6">
-      <section aria-label={t('modals.paperAndInk')}>
+      <section data-settings-anchor="appearance-language" aria-label={t('appearance.language')} className="rounded-[var(--r-md)] border border-[var(--rule)] px-3">
+        <SettingRow
+          label={t('appearance.language')}
+          description={t('appearance.languageDesc')}
+          modified={(a.language ?? 'system') !== (d.language ?? 'system')}
+          onReset={() => patchAppearance({ language: d.language ?? 'system' })}
+        >
+          <select
+            aria-label={t('appearance.languageAria')}
+            className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-2 text-[13px]"
+            value={a.language ?? 'system'}
+            onChange={(event) => patchAppearance({ language: event.target.value as LanguagePreference })}
+          >
+            {LANGUAGE_PREFS.map((pref) => (
+              <option key={pref} value={pref}>{t(`language.${pref}` as I18nKey)}</option>
+            ))}
+          </select>
+        </SettingRow>
+      </section>
+
+      <section data-settings-anchor="appearance-paper" aria-label={t('modals.paperAndInk')}>
         <div className="flex items-baseline justify-between gap-3 border-b border-[var(--rule-strong)] pb-2">
           <div>
             <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('modals.paperAndInk')}</h2>
@@ -111,7 +131,7 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
 
       {renderReadingPresets({ t, activePreset, patchAppearance, startPreview, stopPreview })}
 
-      <section aria-label={t('settings.fontsAndTypographyScales')}>
+      <section data-settings-anchor="appearance-typography" aria-label={t('settings.fontsAndTypographyScales')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.fontAndTypesettingScale')}</h2>
 
         <div>
@@ -215,23 +235,6 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
 
         <div>
           <SettingRow
-            label={t('appearance.language')}
-            description={t('appearance.languageDesc')}
-            modified={(a.language ?? 'system') !== (d.language ?? 'system')}
-            onReset={() => patchAppearance({ language: d.language ?? 'system' })}
-          >
-            <select
-              aria-label={t('appearance.languageAria')}
-              className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-2 text-[13px]"
-              value={a.language ?? 'system'}
-              onChange={(event) => patchAppearance({ language: event.target.value as LanguagePreference })}
-            >
-              {LANGUAGE_PREFS.map((pref) => (
-                <option key={pref} value={pref}>{t(`language.${pref}` as I18nKey)}</option>
-              ))}
-            </select>
-          </SettingRow>
-          <SettingRow
             label={t('settings.itemDensity')}
             description={t('settings.onlyAdjustTheSpacingBetween')}
             modified={a.density !== d.density}
@@ -252,6 +255,7 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
           </SettingRow>
 
           <SettingRow
+            anchor="appearance-sidebar"
             label={t('settings.defaultStateOfLeftNavigation')}
             description={t('settings.decideWhetherTheLeftNavigation')}
             modified={a.sidebarDefault !== d.sidebarDefault}

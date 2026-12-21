@@ -9,7 +9,7 @@ export function ModelBudgets({byok}:{byok:DesktopSettingsV1['byok']}){
   const { t } = useI18n()
   const dByok=DEFAULT_SETTINGS.byok
   return (
-      <section aria-label={t('settings.discussTheNumberOfRounds')}>
+      <section data-settings-anchor="byok-budgets" aria-label={t('settings.discussTheNumberOfRounds')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.discussTheNumberOfRounds')}</h2>
 
         <div>

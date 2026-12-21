@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n/useI18n'
+import { desktopCompactLabels } from '@/i18n/desktop-presentation'
+import { getPlatformAdapter } from '@/platform'
 
 type SettingRowProps = {
   label: string
+  anchor?: string
   description?: string
   modified?: boolean
   onReset?: () => void
@@ -11,18 +14,20 @@ type SettingRowProps = {
 
 export function SettingRow({
   label,
+  anchor,
   description,
   modified = false,
   onReset,
   children,
 }: SettingRowProps) {
-  const { t } = useI18n()
-  
+  const { t, locale } = useI18n()
+  const compact = Boolean(desktopCompactLabels(locale, getPlatformAdapter().desktop?.platform))
   return (
-    <div className="flex flex-col gap-3 overflow-visible border-b border-[var(--rule)] py-4 last:border-b-0 @min-[540px]/settings:flex-row @min-[540px]/settings:items-center @min-[540px]/settings:justify-between @min-[540px]/settings:gap-6">
-      <div className="min-w-0 flex-1">
+    <div data-settings-anchor={anchor} data-ja-compact-setting={compact || undefined}
+      className="gn-settings-row flex flex-col gap-3 overflow-visible border-b border-[var(--rule)] py-4 last:border-b-0 @min-[540px]/settings:flex-row @min-[540px]/settings:items-center @min-[540px]/settings:justify-between @min-[540px]/settings:gap-6">
+      <div className="gn-settings-row-copy min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="gn-ui font-semibold text-[var(--ink)]">{label}</span>
+          <span data-r29-setting-label="" title={compact ? label : undefined} className="gn-ui min-w-0 font-semibold text-[var(--ink)]">{label}</span>
           {modified && onReset && (
             <button
               type="button"

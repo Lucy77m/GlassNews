@@ -1,3 +1,4 @@
+import { SectionSummaryCard, summaryTitles, type SummarySection } from './SectionSummaryCard'
 import { formatShare } from '@/lib/cluster-metrics'
 import { useState } from 'react'
 import { CheckCircle2, KeyRound, Keyboard, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
@@ -126,16 +127,18 @@ export function SettingsInspector({
 }: SettingsInspectorProps) {
   const { t } = useI18n()
 
-  const [forceProof, setForceProof] = useState(false)
+  const [proofSection, setProofSection] = useState<SettingsSectionId | null>(null)
+  const summary: SummarySection | null = section === 'reading' || section === 'automation' || section === 'agent' ? section : null
 
   const hasContextualView =
     section === 'byok' ||
     section === 'sources' ||
     section === 'shortcuts' ||
     section === 'diagnostics'
-  const showProof = !hasContextualView || forceProof
+  const forceProof = !summary && proofSection === section
+  const showProof = !summary && (!hasContextualView || forceProof)
 
-  const headerTitle = showProof
+  const headerTitle = summary ? t(summaryTitles[summary]) : showProof
     ? t('settings.layoutRealTimePreview')
     : section === 'byok'
       ? t('settings.modelConfigurationOverview')
@@ -151,7 +154,7 @@ export function SettingsInspector({
         aria-label={t('settings.rightColumnViewSwitch')}
         size="sm"
         value={forceProof ? 'proof' : 'context'}
-        onValueChange={(v) => setForceProof(v === 'proof')}
+        onValueChange={(v) => setProofSection(v === 'proof' ? section : null)}
         options={[
           { value: 'context', label: t('settings.currentOverview') },
           { value: 'proof', label: t('settings.layoutPreview') },
@@ -163,7 +166,7 @@ export function SettingsInspector({
   )
 
   const renderSettingsProof = () => (
-    showProof ? (
+    summary ? <SectionSummaryCard section={summary} settings={settings} /> : showProof ? (
       <BroadsheetProofCard
         settings={settings}
         previewAppearance={previewAppearance}
@@ -579,7 +582,7 @@ function ShortcutsOverviewCard({
         <div className="divide-y divide-[var(--rule)]">
           <div className="flex items-center justify-between py-2 text-[var(--ink-muted)]">
             <span>{t('settings.switchMainView')}</span>
-            <kbd className="gn-kbd tabular-nums">1 – 4</kbd>
+            <kbd className="gn-kbd tabular-nums">1 – 5</kbd>
           </div>
           <div className="flex items-center justify-between py-2 text-[var(--ink-muted)]">
             <span>{t('modals.turnSettingsOnOff')}</span>

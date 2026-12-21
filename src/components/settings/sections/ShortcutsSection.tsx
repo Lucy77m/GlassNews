@@ -58,7 +58,7 @@ export function ShortcutsSection({
 
   return (
     <div className="space-y-7">
-      <section aria-label={t('settings.customizableGlobalShortcutKeys')}>
+      <section data-settings-anchor="shortcuts-capture" aria-label={t('settings.customizableGlobalShortcutKeys')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.systemLevelGlobalShortcutKeys')}</h2>
 
         <SettingRow
@@ -87,7 +87,7 @@ export function ShortcutsSection({
         </SettingRow>
       </section>
 
-      <section aria-label={t('r20.shortcuts.title')}>
+      <section data-settings-anchor="shortcuts-keymap" aria-label={t('r20.shortcuts.title')}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule-strong)] pb-1.5">
           <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r20.shortcuts.title')}</h2>
           <button
