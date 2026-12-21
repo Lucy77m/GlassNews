@@ -1,6 +1,8 @@
+import { BriefingExportMenu } from './BriefingExportMenu'
+import { distinctWatchedTopics } from '@/core/briefing-stats-pure'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import {
   Bell,
@@ -16,7 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import type { AlertItem, DailyBriefing, DailyBriefingSummary } from '@/contracts/r8'
+import type { AlertItem, DailyBriefing, DailyBriefingQuery, DailyBriefingSummary } from '@/contracts/r8'
 import type { WeeklyReview } from '@/contracts/r21'
 import { getR21Bridge } from '@/platform/r21-bridge'
 import { buildBriefingMarkdown } from '@/lib/export-markdown'
@@ -30,6 +32,9 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
 
 type DailyBriefingModalProps = {
+  category: NonNullable<DailyBriefingQuery['category']>
+  categoryLabel?: string
+  categoryTopicIds?: string[]
   settings: SettingsV1
   alerts: AlertItem[]
   onDismissAlert: (id: string) => void
@@ -41,6 +46,7 @@ type DailyBriefingModalProps = {
 }
 
 export function DailyBriefingModal({
+  category, categoryLabel, categoryTopicIds,
   settings,
   alerts,
   onDismissAlert,
@@ -53,13 +59,23 @@ export function DailyBriefingModal({
   const { t } = useI18n()
   const panelRef = useRef<HTMLDivElement>(null)
   const bodyScrollRef = useRef<HTMLDivElement | null>(null)
-  useDialogFocus(panelRef, onClose)
+  useDialogFocus(panelRef, () => {
+    const menu = panelRef.current?.querySelector<HTMLDetailsElement>('details[open]')
+    if (!menu) { onClose(); return }
+    menu.open = false
+    menu.querySelector('summary')?.focus()
+  })
 
+  // Freeze the current category at open; background refreshes must not restart this request.
+  const [categoryQuery] = useState<DailyBriefingQuery>(() => ({
+    category, includeBroadAi: settings.reading.aiCircleIncludeBroadMentions === true, topicIds: categoryTopicIds,
+  }))
+  const [edition, setEdition] = useState<'current' | 'all'>(category === 'all' ? 'all' : 'current')
+  const [requestedDate, setRequestedDate] = useState('')
   const [summaries, setSummaries] = useState<DailyBriefingSummary[]>([])
   const [briefing, setBriefing] = useState<DailyBriefing | null>(null)
   const [selectedDate, setSelectedDate] = useState<string>('')
   const [loading, setLoading] = useState(true)
-  const [generating, setGenerating] = useState(false)
   const [tab, setTab] = useState<'daily' | 'weekly'>(() => {
     try {
       if (sessionStorage.getItem(BRIEFING_TAB_STORAGE) === 'weekly') {
@@ -78,22 +94,25 @@ export function DailyBriefingModal({
   const daily = useRequestScope()
   const reviews = useRequestScope()
   const exportFailed = () => { if (daily.active()) onToast(t('r21.export.failed')) }
-  const loadBriefing = useCallback(async (dateKey?: string) => {
+  const loadBriefing = useCallback(async (dateKey?: string, force = false) => {
     const valid = daily.begin()
     setDailyFailed(false)
     setLoading(true)
+    setBriefing(null)
     try {
       const adapter = getPlatformAdapter()
+      const isToday = !dateKey || dateKey === today()
+      const scoped = edition === 'current' && isToday
       const [list, current] = await Promise.all([
         adapter.briefing.list(14),
-        adapter.briefing.get(dateKey ?? today()),
+        scoped || (isToday && force) ? adapter.briefing.generate(scoped ? categoryQuery : undefined) : adapter.briefing.get(dateKey || today()),
       ])
       if (!valid()) return
       setSummaries(list)
       if (current) {
         setBriefing(current)
         setSelectedDate(current.dateKey)
-      } else if (!dateKey) {
+      } else if (isToday) {
         const fresh = await adapter.briefing.generate()
         if (!valid()) return
         setBriefing(fresh)
@@ -109,11 +128,11 @@ export function DailyBriefingModal({
     } finally {
       daily.finish(() => setLoading(false), valid)
     }
-  }, [daily])
+  }, [daily, categoryQuery, edition])
 
   useEffect(() => {
-    void loadBriefing()
-  }, [loadBriefing])
+    void loadBriefing(requestedDate)
+  }, [loadBriefing, requestedDate])
 
   const loadWeekly = useCallback(async (generate = false) => {
     const valid = reviews.begin()
@@ -147,7 +166,7 @@ export function DailyBriefingModal({
     if (!bridge) return
     const request = tab === 'weekly'
       ? { kind: 'weekly' as const, weekKey: weekly?.weekKey, paperTheme: settings.appearance.paperTheme }
-      : { kind: 'daily' as const, dateKey: selectedDate || briefing?.dateKey, paperTheme: settings.appearance.paperTheme }
+      : { kind: 'daily' as const, dateKey: selectedDate || briefing?.dateKey, briefingPreviewRef: briefing?.previewRef, paperTheme: settings.appearance.paperTheme }
     const res = await bridge.briefing.exportBroadsheetHtml(request)
     if (!res.ok || !res.html) {
       onToast(res.error ?? t('r21.export.failed'))
@@ -169,7 +188,7 @@ export function DailyBriefingModal({
     if (!bridge) return
     const request = tab === 'weekly'
       ? { kind: 'weekly' as const, weekKey: weekly?.weekKey, paperTheme: settings.appearance.paperTheme }
-      : { kind: 'daily' as const, dateKey: selectedDate || briefing?.dateKey, paperTheme: settings.appearance.paperTheme }
+      : { kind: 'daily' as const, dateKey: selectedDate || briefing?.dateKey, briefingPreviewRef: briefing?.previewRef, paperTheme: settings.appearance.paperTheme }
     const res = await bridge.briefing.exportArticlePdf(request)
     if (res.ok) onToast(t('r21.export.pdfSaved'))
     else if (res.error) onToast(res.error)
@@ -186,34 +205,26 @@ export function DailyBriefingModal({
   }
 
   const handleRefresh = async () => {
-    if (generating) return
-    if (selectedDate && selectedDate !== today()) return loadBriefing()
-    const valid = daily.begin()
-    setLoading(false)
-    setDailyFailed(false)
-    setGenerating(true)
-    try {
-      const adapter = getPlatformAdapter()
-      const fresh = await adapter.briefing.generate()
-      if (!valid()) return
-      setBriefing(fresh)
-      setSelectedDate(fresh.dateKey)
-      const list = await adapter.briefing.list(14)
-      if (!valid()) return
-      setSummaries(list)
-      onToast(t('modals.refreshedTodaySSnapshot', { dateKey: fresh.dateKey }))
-    } catch {
-      if (valid()) onToast(t('modals.failedToGenerateTodayS'))
-    } finally {
-      if (daily.active()) setGenerating(false)
-    }
+    if (loading) return
+    if (requestedDate && requestedDate !== today()) { setRequestedDate(''); return }
+    await loadBriefing('', true)
+  }
+
+  const runExport = (event: MouseEvent<HTMLButtonElement>, save: () => Promise<void>) => {
+    const menu = event.currentTarget.closest('details')
+    if (menu) { menu.open = false; menu.querySelector('summary')?.focus() }
+    void save().catch(exportFailed)
   }
 
   const handleCopyMarkdown = async () => {
-    if (!briefing) return
-    const built = buildBriefingMarkdown(briefing)
+    const markdown = tab === 'weekly'
+      ? weekly ? [`# ${t('r21.export.weeklyTab')} · ${weekly.weekKey}`, weekly.payload.overview,
+        ...weekly.payload.topTopics.map(item => '- ' + item.headline), ...weekly.payload.changes.map(item => '- ' + item.detail),
+        ...weekly.payload.caveats.map(text => '> ' + text)].join('\n\n') : ''
+      : briefing ? buildBriefingMarkdown(briefing).markdown : ''
+    if (!markdown) return
     try {
-      await navigator.clipboard?.writeText(built.markdown)
+      await navigator.clipboard.writeText(markdown)
       onToast(t('modals.copiedTodaySQuickFact'))
     } catch {
       onToast(t('modals.copyFailedPleaseCheckClipboard'))
@@ -257,8 +268,9 @@ export function DailyBriefingModal({
     }
   }
 
+  const showingCurrent = edition === 'current' && (!requestedDate || requestedDate === today())
   const renderSummaryTabs = () => (
-    summaries.length > 1 && (
+    summaries.some(item => item.dateKey !== today()) && (
       <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-6 py-2">
         {summaries.map((item) => {
           const active = item.dateKey === selectedDate
@@ -267,7 +279,7 @@ export function DailyBriefingModal({
               key={item.id}
               type="button"
               aria-pressed={active}
-              onClick={() => void loadBriefing(item.dateKey)}
+              onClick={() => setRequestedDate(item.dateKey)}
               className={cn(
                 'gn-filter-pill shrink-0 font-mono',
                 active && 'gn-filter-pill-active',
@@ -297,8 +309,8 @@ export function DailyBriefingModal({
         <EditorialButton
           variant="secondary"
           size="sm"
-          icon={<RefreshCw size={13} className={generating ? 'animate-spin' : undefined} />}
-          disabled={generating || loading}
+          icon={<RefreshCw size={13} className={loading ? 'animate-spin' : undefined} />}
+          disabled={loading}
           onClick={() => void handleRefresh()}
         >
           {selectedDate && selectedDate !== today() ? t('modals.returnToToday') : t('modals.refreshOverview')}
@@ -306,7 +318,7 @@ export function DailyBriefingModal({
         <EditorialButton
           variant="secondary"
           size="sm"
-          disabled={!briefing}
+          disabled={tab === 'weekly' || !briefing}
           onClick={() => {
             if (!briefing) return
             const started = startBriefingListening(briefing, t('r20.audio.queueBriefing'))
@@ -314,39 +326,41 @@ export function DailyBriefingModal({
           }}
         >{t('r20.audio.listenBriefing')}</EditorialButton>
         <EditorialButton
-          variant="secondary"
+          variant="primary"
           size="sm"
           icon={<Copy size={13} />}
-          disabled={!briefing}
+          disabled={tab === 'weekly' ? !weekly : !briefing}
           onClick={() => void handleCopyMarkdown()}
-        >{t('modals.copy')}</EditorialButton>
-        <EditorialButton
+        >{t('common.copyMarkdown')}</EditorialButton>
+        <BriefingExportMenu>
+        {tab === 'daily' && <><EditorialButton
           variant="secondary"
           size="sm"
           icon={<Download size={13} />}
           disabled={!briefing}
-          onClick={() => void handleSaveAs().catch(exportFailed)}
+          onClick={(event) => runExport(event, handleSaveAs)}
         >{t('modals.saveAsMd')}</EditorialButton>
         <EditorialButton
           variant="secondary"
           size="sm"
           icon={<FolderOutput size={13} />}
           disabled={!briefing}
-          onClick={() => void handleWriteToVault().catch(exportFailed)}
-        >{t('modals.writeToNoteLibrary')}</EditorialButton>
+          onClick={(event) => runExport(event, handleWriteToVault)}
+        >{t('modals.writeToNoteLibrary')}</EditorialButton></>}
         {getR21Bridge() && (
           <>
-            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportHtml().catch(exportFailed)}>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={(event) => runExport(event, handleExportHtml)}>
               {t('r21.export.exportHtml')}
             </EditorialButton>
-            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleExportPdf().catch(exportFailed)}>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={(event) => runExport(event, handleExportPdf)}>
               {t('r21.export.printPdf')}
             </EditorialButton>
-            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={() => void handleSendEmail().catch(exportFailed)}>
+            <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' ? !weekly : !briefing} onClick={(event) => runExport(event, handleSendEmail)}>
               {t('r21.export.sendEmail')}
             </EditorialButton>
           </>
         )}
+        </BriefingExportMenu>
         <button
           type="button"
           onClick={onClose}
@@ -389,8 +403,18 @@ export function DailyBriefingModal({
           >{t('r21.export.weeklyTab')}</button>
         </div>
 
+        {tab === 'daily' && (
+          <div className="flex flex-wrap items-center gap-2 px-6 pt-2" role="group" aria-label={t('modals.briefingScope')}>
+            {category !== 'all' && <button type="button" className={cn('gn-filter-pill', showingCurrent && 'gn-filter-pill-active')} aria-pressed={showingCurrent}
+              onClick={() => { setRequestedDate(''); setEdition('current') }}>
+              {t('modals.briefingCurrentCategory', { category: categoryLabel || category })}
+            </button>}
+            <button type="button" className={cn('gn-filter-pill', !showingCurrent && 'gn-filter-pill-active')} aria-pressed={!showingCurrent}
+              onClick={() => { setRequestedDate(''); setEdition('all') }}>{t('modals.briefingWholeSite')}</button>
+          </div>
+        )}
         {/* Date pills */}
-        {renderSummaryTabs()}
+        {tab === 'daily' && renderSummaryTabs()}
 
         {/* Body */}
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -412,7 +436,7 @@ export function DailyBriefingModal({
           ) : (
           <>
           {/* Active alerts strip */}
-          {renderBriefingAlerts({ alerts, t, onClearAlerts, selectedDate, loadBriefing, onDismissAlert, onJumpAlert, onClose })}
+          {renderBriefingAlerts({ alerts, t, onClearAlerts, selectedDate, onSelectDate: setRequestedDate, onDismissAlert, onJumpAlert, onClose })}
 
           {renderBriefingTopics({ loading, t, briefing, onJumpTopic, onClose })}
           </>
@@ -483,7 +507,7 @@ function renderBriefingAlerts({
   t,
   onClearAlerts,
   selectedDate,
-  loadBriefing,
+  onSelectDate,
   onDismissAlert,
   onJumpAlert,
   onClose,
@@ -492,7 +516,7 @@ function renderBriefingAlerts({
   t: ReturnType<typeof useI18n>['t']
   onClearAlerts: () => void
   selectedDate: string
-  loadBriefing: (dateKey?: string) => Promise<void>
+  onSelectDate: (dateKey: string) => void
   onDismissAlert: (id: string) => void
   onJumpAlert: (alert: AlertItem) => void
   onClose: () => void
@@ -520,7 +544,7 @@ function renderBriefingAlerts({
                       ? alert.targetId.slice('briefing:'.length)
                       : undefined
                     if (targetDate && targetDate !== selectedDate) {
-                      void loadBriefing(targetDate)
+                      onSelectDate(targetDate)
                     }
                     onDismissAlert(alert.id)
                     return
@@ -660,11 +684,11 @@ function renderBriefingTopics({
         {/* 3. Watched updates */}
         {briefing.watchedUpdates.length > 0 && (
           <section className="space-y-2">
-            <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('modals.followTheTopicUpdates')}{briefing.watchedUpdates.length})
+            <h2 className="gn-caption border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('modals.followTheTopicUpdates')}{briefing.watchedTopicCount ?? distinctWatchedTopics(briefing.watchedUpdates)})
             </h2>
             <ul className="space-y-1.5">
               {briefing.watchedUpdates.map((upd) => (
-                <li key={`${upd.topicId}-${upd.updatedAt}`}>
+                <li key={upd.changeId ?? `${upd.topicId}-${upd.updatedAt}-${upd.changeSummary}`}>
                   <button
                     type="button"
                     onClick={() => {

@@ -1,4 +1,5 @@
 import type { BackendChangeRecord, BackendSnapshotRecord } from '../../src/contracts/backend'
+import { mergeTopicChanges, topicChangeFingerprint } from '../../src/core/topic-change-identity'
 import type { SourceItem } from '../../src/contracts/glassnews'
 import { type DbRow } from './database'
 import { hash, db } from './source-utils'
@@ -30,7 +31,7 @@ function snapshotFromRow(row: DbRow): BackendSnapshotRecord {
 
 function latestSnapshot(topicId: string): BackendSnapshotRecord | null {
   const row = db()
-    .prepare('SELECT * FROM topic_snapshots WHERE topic_id = ? ORDER BY created_at DESC, id DESC LIMIT 1')
+    .prepare('SELECT * FROM topic_snapshots WHERE topic_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1')
     .get(topicId) as DbRow | undefined
   return row ? snapshotFromRow(row) : null
 }
@@ -44,8 +45,9 @@ export function writeSnapshot(topicId: string, trigger: BackendSnapshotRecord['t
   const ids = sources.map((source) => source.id).sort()
   const cn = sources.filter((item) => item.region === 'cn')
   const en = sources.filter((item) => item.region === 'en')
+  const previous = latestSnapshot(topicId)
   const snapshot: BackendSnapshotRecord = {
-    id: `snapshot_${hash(`${topicId}|${trigger}|${now}|${ids.join(',')}`)}`,
+    id: `snapshot_${hash(JSON.stringify([topicId, trigger, now, ids, previous?.id]))}`,
     topicId,
     trigger,
     createdAt: now,
@@ -56,7 +58,6 @@ export function writeSnapshot(topicId: string, trigger: BackendSnapshotRecord['t
     sourceIds: ids,
     dominantNarrative: String(topic.neutral_summary),
   }
-  const previous = latestSnapshot(topicId)
   if (
     previous &&
     previous.heatIndex === snapshot.heatIndex &&
@@ -64,7 +65,7 @@ export function writeSnapshot(topicId: string, trigger: BackendSnapshotRecord['t
     previous.cnSentimentAvg === snapshot.cnSentimentAvg &&
     previous.enSentimentAvg === snapshot.enSentimentAvg &&
     previous.dominantNarrative === snapshot.dominantNarrative &&
-    previous.sourceIds.join('|') === snapshot.sourceIds.join('|')
+    previous.sourceIds.length === ids.length && previous.sourceIds.every((id, index) => id === ids[index])
   ) {
     return
   }
@@ -142,7 +143,7 @@ export function writeSnapshot(topicId: string, trigger: BackendSnapshotRecord['t
     })
   }
   for (const change of changes) {
-    const id = `change_${hash(JSON.stringify(change))}`
+    const id = `change_${hash(topicChangeFingerprint(change))}`
     database
       .prepare(
         'INSERT OR IGNORE INTO topic_changes (id, topic_id, from_snapshot_id, to_snapshot_id, kind, summary, before_value, after_value, magnitude, direction, source_ids_json, evidence_quality, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -186,7 +187,7 @@ export function listBackendChanges(topicId?: string | string[]): BackendChangeRe
   } else {
     rows = db().prepare('SELECT * FROM topic_changes ORDER BY created_at DESC, id DESC').all() as DbRow[]
   }
-  return rows.map((row) => ({
+  return mergeTopicChanges(rows.map((row) => ({
     id: String(row.id),
     topicId: String(row.topic_id),
     fromSnapshotId: String(row.from_snapshot_id),
@@ -201,5 +202,5 @@ export function listBackendChanges(topicId?: string | string[]): BackendChangeRe
     evidenceQuality: String(row.evidence_quality) as BackendChangeRecord['evidenceQuality'],
     createdAt: String(row.created_at),
     readAt: row.read_at ? String(row.read_at) : undefined,
-  }))
+  })))
 }

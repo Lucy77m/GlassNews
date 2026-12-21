@@ -115,6 +115,7 @@ export function ChannelsView(props: ChannelsViewProps) {
         <div className="min-h-0 flex-1">
           <NewsstandOverview
             entries={folderScopedEntries}
+            totalSources={model.totalSources}
             previews={previews}
             loading={previewsLoading}
             settings={settings}

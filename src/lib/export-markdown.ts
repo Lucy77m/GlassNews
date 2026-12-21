@@ -327,7 +327,7 @@ export function buildBriefingMarkdown(
   briefing: DailyBriefing,
   options?: { exportedAt?: string },
 ): { glassnewsId: string; markdown: string } {
-  const glassnewsId = `briefing:${briefing.dateKey}`
+  const glassnewsId = briefing.previewRef ? briefing.id : `briefing:${briefing.dateKey}`
   const exportedAt = options?.exportedAt || new Date().toISOString()
   const lead = briefing.aiPolishedLead?.trim() || briefing.leadSummary.trim()
 
@@ -370,7 +370,7 @@ tags:
     const lines = briefing.watchedUpdates.map(
       (item) => `- **${item.headline}**：${item.changeSummary}（${formatDateZh(item.updatedAt)}）`,
     )
-    sections.push(`## 重点关注动态 (${briefing.watchedUpdates.length})\n\n${lines.join('\n')}`)
+    sections.push(`## 重点关注动态 (${briefing.watchedTopicCount ?? new Set(briefing.watchedUpdates.map(item => item.topicId)).size} 个话题)\n\n${lines.join('\n')}`)
   }
 
   if (briefing.githubReleases.length > 0) {

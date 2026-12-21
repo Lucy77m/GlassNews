@@ -16,6 +16,7 @@ const ExportPreviewModal=lazy(()=>import('@/components/modals/ExportPreviewModal
 const HelpGlossaryModal=lazy(()=>import('@/components/modals/HelpGlossaryModal').then(m=>({default:m.HelpGlossaryModal})))
 const QuickCaptureModal=lazy(()=>import('@/components/modals/QuickCaptureModal').then(m=>({default:m.QuickCaptureModal})))
 import type { Platform } from '@/contracts/glassnews'
+import { CATEGORY_LABELS, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { markAllTopicChangesRead, markSingleChangeRead } from '@/lib/workspace-actions'
 import { updateWorkspace } from '@/lib/workspace-store'
 import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
@@ -41,7 +42,7 @@ type WorkspaceModalsProps = Pick<DesktopWorkspace,
   | 'setQuickCaptureOpen'
   | 'setExportOpen'
   | 'setHelpOpen'
-  | 'briefingOpen'
+  | 'briefingOpen' | 'domainFilter' | 'activeCustomTopic'
   | 'setBriefingOpen'
   | 'alerts'
   | 'dismissAlert'
@@ -154,11 +155,11 @@ function DrawerLayer(props: WorkspaceModalsProps) {
         exiting={drawerPresence.exiting}
         onClose={() => props.setDrawer(null)}
         onMarkRead={(changeId) =>
-          updateWorkspace((current) => markSingleChangeRead(current, changeId))
+          updateWorkspace((current) => markSingleChangeRead(current, changeId, undefined, props.visibleChanges))
         }
         onMarkAllRead={() =>
           updateWorkspace((current) =>
-            markAllTopicChangesRead(current, activeDrawerPayload.clusterId),
+            markAllTopicChangesRead(current, activeDrawerPayload.clusterId, undefined, props.visibleChanges),
           )
         }
       />
@@ -316,6 +317,9 @@ function BriefingLayer(props: WorkspaceModalsProps) {
   if (!props.briefingOpen) return null
   return (
     <DailyBriefingModal
+      category={props.domainFilter}
+      categoryLabel={isCustomCategoryKey(props.domainFilter) ? props.activeCustomTopic?.label : CATEGORY_LABELS[props.domainFilter]}
+      categoryTopicIds={isCustomCategoryKey(props.domainFilter) ? props.filteredClusters.map(topic => topic.id) : undefined}
       settings={props.settings}
       alerts={props.alerts}
       onDismissAlert={props.dismissAlert}

@@ -2,13 +2,14 @@ import { getProgressBridge } from '@/platform/progress-bridge'
 import { useCallback, useEffectEvent } from 'react'
 import { useEffect, useMemo } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { openReaderTabInDeck } from '@/lib/reader-tabs'
+import { openReaderTabInDeck, replaceReaderTabInDeck } from '@/lib/reader-tabs'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { countBroadAiClusters, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { getBuiltInSubtags, orderSubfilterItems, resolveCategorySubtags } from '@/lib/category-subtags'
 import { updateSettings } from '@/settings/store'
 import { getPlatformAdapter } from '@/platform'
+import { markListReadWithUndo } from '@/lib/mark-list-read'
 import { filterUnreadWithPinnedActive, getClusterReadKeys } from '@/lib/read-state-keys'
 import { computeNextListIndex, useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
 import { useEditorialNavigationKeys } from '@/lib/use-editorial-navigation-keys'
@@ -163,6 +164,7 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
       onSelectCluster(id)
       const target = railClusters.find((item) => item.id === id)
       if (target) {
+        if (target.sources.length === 1 && target.sources[0]) replaceReaderTabInDeck(target.sources[0])
         readState?.markClusterRead(target)
         if (unreadOnly) setPinnedReadId(target.id)
       }
@@ -175,7 +177,8 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
       const targetCluster = railClusters.find((item) => item.id === id)
       const targetSource = targetCluster?.sources[0]
       if (!targetCluster || !targetSource) return
-      openReaderTabInDeck(targetSource)
+      const result = openReaderTabInDeck(targetSource)
+      if (result.replacedId) onToast?.(t('r20.tabs.maxReached'))
       leaveOverview()
       setFrontMode('reading')
       setDifferenceTarget(null)
@@ -184,7 +187,7 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
       readState?.markClusterRead(targetCluster)
       if (unreadOnly) setPinnedReadId(id)
     },
-    [setFrontMode, setDifferenceTarget, setReadingSource, setPinnedReadId, leaveOverview, onSelectCluster, railClusters, readState, unreadOnly],
+    [setFrontMode, setDifferenceTarget, setReadingSource, setPinnedReadId, leaveOverview, onSelectCluster, railClusters, readState, unreadOnly, onToast, t],
   )
 
   const handleToggleUnreadOnly = useCallback(() => {
@@ -194,13 +197,11 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     setUnreadOnly(next)
   }, [setPinnedReadId, setUnreadOnly, isClusterRead, railClusters, selectedClusterId, unreadOnly])
 
-  const handleMarkAllRead = useCallback(() => {
-    if (!readState) return
-    const keys = statusFilteredClusters.flatMap((cluster) => getClusterReadKeys(cluster))
-    readState.markManyRead(keys)
+  const handleMarkAllRead = useCallback((list: TopicCluster[]) => {
+    if (!readState?.hydrated) return
+    markListReadWithUndo(list.flatMap(getClusterReadKeys), readState, t('pulse.markedCurrentListAsRead'), t('mobile.a4.swipe.undo'))
     setPinnedReadId(null)
-    onToast?.(t('pulse.markedCurrentListAsRead'))
-  }, [setPinnedReadId, onToast, statusFilteredClusters, readState, t])
+  }, [setPinnedReadId, readState, t])
 
   const handleToggleClusterRead = useCallback(
     (cluster: TopicCluster) => {

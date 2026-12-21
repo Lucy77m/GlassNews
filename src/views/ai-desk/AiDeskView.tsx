@@ -36,7 +36,8 @@ type AiDeskViewProps = {
   debateMaxRounds?: 2 | 3
   onRestoreDebateRun: (run: BackendDebateRun) => void
   capsules: PredictionCapsule[]
-  domainLabel?: string
+  ledgerCapsules: PredictionCapsule[]
+  ledgerClusters: TopicCluster[]
   ledgerQueueFilter: LedgerQueueFilter
   ledgerQueueToken: number
   showDueBanner: boolean
@@ -84,7 +85,8 @@ export function AiDeskView({
   debateMaxRounds = 2,
   onRestoreDebateRun,
   capsules,
-  domainLabel,
+  ledgerCapsules,
+  ledgerClusters,
   ledgerQueueFilter,
   ledgerQueueToken,
   showDueBanner,
@@ -187,14 +189,13 @@ export function AiDeskView({
 
       {tab === 'ledger' && (
         <LedgerView
-          capsules={capsules}
-          domainLabel={domainLabel}
+          capsules={ledgerCapsules}
+          clusters={ledgerClusters}
           rightRailCollapsed={rightRailCollapsed}
           initialQueueFilter={ledgerQueueFilter}
           queueFilterToken={ledgerQueueToken}
           showDueBanner={showDueBanner}
           onMuteReminders7d={onMuteReminders7d}
-          onResetDomain={onResetDomain}
           onVerify={onVerifyCapsule}
           onSnooze={onSnoozeCapsule}
           onResumeSnooze={onResumeCapsule}

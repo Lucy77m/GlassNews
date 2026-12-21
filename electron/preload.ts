@@ -1,3 +1,4 @@
+import type { DailyBriefingQuery } from '../src/contracts/r8'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { ProgressBridge } from '../src/contracts/progress'
 import type { FrontPageBridge } from '../src/contracts/front-page'
@@ -426,7 +427,7 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   vaultSaveAsMarkdown: (request: unknown) => ipcRenderer.invoke('vault:save-as-markdown', request),
   briefingGet: (dateKey?: string) => ipcRenderer.invoke('briefing:get', dateKey),
   briefingList: (limit?: number) => ipcRenderer.invoke('briefing:list', limit),
-  briefingGenerate: (options?: { dateKey?: string; sinceAt?: string }) =>
+  briefingGenerate: (options?: DailyBriefingQuery) =>
     ipcRenderer.invoke('briefing:generate', options),
   alertsList: () => ipcRenderer.invoke('alerts:list'),
   alertsDismiss: (id: string) => ipcRenderer.invoke('alerts:dismiss', id),

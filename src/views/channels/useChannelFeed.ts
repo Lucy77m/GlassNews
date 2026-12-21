@@ -1,7 +1,7 @@
 import { EMPTY_VISIBLE_RANGE } from '@/components/common/virtual-list-model'
 import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
 import { useCallback, useEffect, useMemo } from 'react'
-import { openReaderTabInDeck } from '@/lib/reader-tabs'
+import { openReaderTabInDeck, replaceReaderTabInDeck } from '@/lib/reader-tabs'
 import type { SourceItem } from '@/contracts/glassnews'
 import { getPlatformAdapter } from '@/platform'
 import { getR21Bridge } from '@/platform/r21-bridge'
@@ -154,6 +154,7 @@ export function useChannelFeed(model: ReturnType<typeof useChannelOverview>) {
 
   const handleExplicitSelectItem = useCallback(
     (item: SourceItem) => {
+      replaceReaderTabInDeck(item)
       setSelectedSourceUrl(item.url)
       readState?.markSourceRead(item)
       if (unreadOnly) setPinnedReadUrl(item.url)
@@ -163,10 +164,11 @@ export function useChannelFeed(model: ReturnType<typeof useChannelOverview>) {
 
   const handleOpenItemInNewTab = useCallback(
     (item: SourceItem) => {
-      openReaderTabInDeck(item)
+      const result = openReaderTabInDeck(item)
+      if (result.replacedId) onToast?.(t('r20.tabs.maxReached'))
       handleExplicitSelectItem(item)
     },
-    [handleExplicitSelectItem],
+    [handleExplicitSelectItem, onToast, t],
   )
 
   const handleToggleUnreadOnly = useCallback(() => {

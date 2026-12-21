@@ -24,6 +24,7 @@ import type {
   ArticleHighlight,
   CreateHighlightInput,
   DailyBriefing,
+  DailyBriefingQuery,
   DailyBriefingSummary,
   HighlightColor,
   OfflineMediaStats,
@@ -332,7 +333,7 @@ export function createBrowserPlatformAdapter(
       async list(): Promise<DailyBriefingSummary[]> {
         return []
       },
-      async generate(options?: { dateKey?: string; sinceAt?: string }): Promise<DailyBriefing> {
+      async generate(options?: DailyBriefingQuery): Promise<DailyBriefing> {
         const now = new Date()
         const dateKey = options?.dateKey || now.toISOString().slice(0, 10)
         return {

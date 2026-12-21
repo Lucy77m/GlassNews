@@ -278,6 +278,8 @@ export interface ReadingStats {
 export type BroadsheetExportKind = 'daily' | 'weekly' | 'article'
 
 export interface BroadsheetHtmlRequest {
+  /** Exact displayed category preview, if this is not the archived full daily edition. */
+  briefingPreviewRef?: string
   kind: BroadsheetExportKind
   dateKey?: string
   weekKey?: string

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { BellOff, Clock } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
-import type { PredictionCapsule } from '@/contracts/glassnews'
+import type { PredictionCapsule, TopicCluster } from '@/contracts/glassnews'
 import { buildCapsuleMarkdown } from '@/lib/export-markdown'
 import {
   computeAccuracyStats,
@@ -11,7 +11,7 @@ import {
   resolveReviewBucket,
   sortCapsulesByUrgency,
 } from '@/lib/review-queue'
-import type { VerificationPayload } from '@/lib/workspace-filters'
+import { DOMAIN_LABELS, filterCapsulesByDomain, type DomainFilter, type VerificationPayload } from '@/lib/workspace-filters'
 import { useI18n } from '@/i18n/useI18n'
 import { LedgerDetailRail } from './LedgerDetailRail'
 import { LedgerListPane } from './LedgerListPane'
@@ -26,13 +26,12 @@ import {
 
 type LedgerViewProps = {
   capsules: PredictionCapsule[]
-  domainLabel?: string
+  clusters: TopicCluster[]
   rightRailCollapsed?: boolean
   initialQueueFilter?: LedgerQueueFilter
   queueFilterToken?: number
   showDueBanner: boolean
   onMuteReminders7d: () => void
-  onResetDomain: () => void
   onVerify: (id: string, payload: VerificationPayload) => void
   onSnooze: (id: string, days: number) => void
   onResumeSnooze: (id: string) => void
@@ -42,14 +41,13 @@ type LedgerViewProps = {
 }
 
 export function LedgerView({
-  capsules,
-  domainLabel,
+  capsules: allCapsules,
+  clusters,
   rightRailCollapsed = false,
   initialQueueFilter = 'all',
   queueFilterToken = 0,
   showDueBanner,
   onMuteReminders7d,
-  onResetDomain,
   onVerify,
   onSnooze,
   onResumeSnooze,
@@ -58,6 +56,10 @@ export function LedgerView({
   onToast,
 }: LedgerViewProps) {
   const { t } = useI18n()
+  const [ledgerDomain, setLedgerDomain] = useState<DomainFilter>('all')
+  const capsules = useMemo(() => filterCapsulesByDomain(allCapsules, clusters, ledgerDomain), [allCapsules, clusters, ledgerDomain])
+  const domainLabel = ledgerDomain === 'all' ? undefined : DOMAIN_LABELS[ledgerDomain]
+  const onResetDomain = () => setLedgerDomain('all')
   const [queueFilter, setQueueFilter] = useState<LedgerQueueFilter>(initialQueueFilter)
   const [verifiedSubFilter, setVerifiedSubFilter] = useState<VerifiedSubFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(capsules[0]?.id ?? null)
@@ -257,6 +259,12 @@ export function LedgerView({
         >{t('aiDesk.saveTheDate')}</EditorialButton>
       </div>}
       <h1 className="sr-only">{t('common.forecastReview')}</h1>
+      <label className="gn-caption flex items-center gap-2 px-4 py-1 text-[var(--ink-muted)]">
+        {t('r29.ledger.domain')}
+        <select className="gn-input px-2 py-1" value={ledgerDomain} onChange={(event) => setLedgerDomain(event.target.value as DomainFilter)}>
+          {(Object.keys(DOMAIN_LABELS) as DomainFilter[]).map((key) => <option key={key} value={key}>{DOMAIN_LABELS[key]}</option>)}
+        </select>
+      </label>
 
       <SplitWorkspace railPosition="right"
         className="min-h-0 flex-1"

@@ -1,4 +1,6 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { readerTopicHeat } from '@/core/r29-source-metrics'
+import { welcomeProgress } from '@/lib/welcome-progress'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SourceItem } from '@/contracts/glassnews'
@@ -28,6 +30,7 @@ import { useReadingHistoryRecorder } from '@/lib/use-reading-history-recorder'
 
 export type ArticleReaderPaneProps = {
   source: SourceItem
+  topicMetrics?: {heatIndex: number; sourceUrls: readonly string[]}
   settings?: SettingsV1
   webViewSuppressed?: boolean
   extraActions?: ReactNode
@@ -75,7 +78,7 @@ export function ArticleReaderPane(props: ArticleReaderPaneProps) {
 }
 
 function ArticleReaderSession({
-  source, settings,
+  source, settings, topicMetrics,
   webViewSuppressed = false,
   extraActions,
   startInPureMode = false,
@@ -155,6 +158,14 @@ function ArticleReaderSession({
     !inWebMode && !loading && Boolean(doc && doc.blocks.length > 0),
   )
 
+  const readable = inWebMode ? Boolean(webState?.visible && !webState.loading && !webState.error)
+    : !loading && Boolean(doc?.blocks.length || fallbackSummary?.trim())
+  useEffect(() => {
+    if (effectiveWebViewSuppressed || !readable || !activeSource.url) return
+    const timer = window.setTimeout(() => welcomeProgress.article(activeSource.url), 1200)
+    return () => window.clearTimeout(timer)
+  }, [activeSource.url, readable, effectiveWebViewSuppressed])
+
   useReadingHistoryRecorder({
     url: activeSource.url,
     title: displayTitle || activeSource.title,
@@ -164,10 +175,11 @@ function ArticleReaderSession({
     enabled: settings?.reading.recordHistory !== false && !inWebMode && !loading,
   })
 
+  const score = readerTopicHeat(activeSource.url, topicMetrics)
   const articleByline = [displaySourceName(activeSource), byline, siteName,
     formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
     activeSource.sourceRank && '#' + activeSource.sourceRank,
-    activeSource.heatRaw].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
+    score !== undefined && t('r29.heat.topic', { score }), activeSource.heatRaw && t('r29.heat.raw', { value: activeSource.heatRaw })].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
 
   const renderReaderStatus = () => (
     !inWebMode && !loading && doc && doc.blocks.length > 0 && (

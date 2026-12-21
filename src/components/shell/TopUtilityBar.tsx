@@ -29,6 +29,7 @@ type TopUtilityBarProps = {
   contrastOpen?: boolean
   onCloseSettings?: () => void
   onOpenContrast: () => void
+  onOpenQuickSetup?: () => void
   onOpenCapture: () => void
   onOpenExport: () => void
   onSyncAll?: () => void
@@ -55,6 +56,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   contrastOpen = false,
   onCloseSettings,
   onOpenContrast,
+  onOpenQuickSetup,
   onOpenCapture,
   onOpenExport,
   onSyncAll,
@@ -188,6 +190,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
         )}
         <GlassButtonGroupSeparator />
         <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item" onOpenChange={onMenuOpenChange}>
+          {onOpenQuickSetup && <button type="button" data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</button>}
           <button type="button" onClick={onOpenCapture}>{t('modals.importMaterial')}</button>
           {cluster && <button type="button" onClick={onOpenExport}>{t('common.exportReport')}</button>}
         </MoreActions>

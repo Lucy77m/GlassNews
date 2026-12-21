@@ -1,3 +1,4 @@
+import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BurstRadarItem, BurstRadarSnapshot } from '@/contracts/lifecycle'
 import type { TopicCategory } from '@/contracts/glassnews'
@@ -20,10 +21,11 @@ type BurstRadarViewProps = {
   revision?: number
   category?: TopicCategory
   onSelectTopic: (topicId: string) => void
+  onExplore?: () => void
   className?: string
 }
 
-export function BurstRadarView({ category = 'all', onSelectTopic, className, revision }: BurstRadarViewProps) {
+export function BurstRadarView({ category = 'all', onSelectTopic, onExplore, className, revision }: BurstRadarViewProps) {
   const { t } = useI18n()
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [snapshot, setSnapshot] = useState<BurstRadarSnapshot | null>(null)
@@ -104,6 +106,8 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className, rev
               className="gn-caption mt-2 cursor-pointer text-[var(--accent)] hover:underline"
             >{t('common.retry')}</button>
           </div>
+        ) : snapshot && !maxIntensity && ![snapshot.surgingTopics, snapshot.newlyAppearedTopics, snapshot.crossPlatformTopics, snapshot.crossRegionLagTopics].some((list) => list.length) ? (
+          <HistoryGuideCard kind="radar" onAction={onExplore ?? (() => setReloadToken((value) => value + 1))} action={onExplore ? "front" : "retry"} />
         ) : snapshot ? (
           <>
             <section aria-label={t('pulse.24HourThermalStrip')} className="mt-4">
@@ -189,7 +193,7 @@ export function BurstRadarView({ category = 'all', onSelectTopic, className, rev
                             <span>{t('modals.heat')}{' '}{Math.round(item.heatIndex)}</span>
                             <span>· {item.platformCount}{' '}{t('pulse.platform')}{' '}{item.sourceCount}{' '}{t('channels.source')}</span>
                             {item.originLabel && <span>{t('pulse.firstRelease')}{' '}{item.originLabel}</span>}
-                            {item.lifecycleBadges.includes('new') && <span className="text-[var(--accent)]">NEW</span>}
+                            {item.lifecycleBadges.includes('new') && <span className="text-[var(--accent)]">{t('r29.pulse.newListing')}</span>}
                             {item.maxRankDelta > 0 && (
                               <span className="tabular-nums text-[var(--pine)]">↑{item.maxRankDelta}</span>
                             )}

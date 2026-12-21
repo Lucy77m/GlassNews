@@ -19,7 +19,7 @@ export function RadarWorkspace({ onSelectTopic, ...props }: Props) {
         </EditorialButton>}
       </div>
       {longRange ? <ProgressWorkspace {...props} mode="trend" /> : <BurstRadarView category={props.category}
-        revision={props.revision} onSelectTopic={onSelectTopic} />}
+        revision={props.revision} onExplore={props.onExplore} onSelectTopic={onSelectTopic} />}
     </>
   )
 }

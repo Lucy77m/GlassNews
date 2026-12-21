@@ -354,6 +354,11 @@ export function resolveChannelAccordion(input: {
   return [input.activeCategory]
 }
 
+/** All enabled sources across built-ins and subscriptions; pins are references, not extra sources. */
+export function enabledNewsstandEntries(model: ChannelDirectoryModel): ChannelEntry[] {
+  return [...new Map([...model.entries, ...model.customSubscriptions].map(entry => [entry.key, entry])).values()]
+}
+
 export function filterNewsstandChannels(
   model: ChannelDirectoryModel,
   filter: NewsstandFilter,
@@ -365,7 +370,7 @@ export function filterNewsstandChannels(
     // 置顶优先展示全部（不受区域切换影响会与用户预期冲突），因此同样遵守区域口径。
     return model.pinned.filter(byRegion)
   }
-  const pool = filter === 'all' ? model.entries : model.entries.filter((entry) => entry.category === filter)
+  const pool = filter === 'all' ? enabledNewsstandEntries(model) : model.entries.filter((entry) => entry.category === filter)
   return pool.filter(byRegion)
 }
 

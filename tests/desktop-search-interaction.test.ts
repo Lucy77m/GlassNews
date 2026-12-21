@@ -74,7 +74,7 @@ function hit(id: string): SearchQueryResult {
   }
 }
 
-async function renderPalette(systemLanguage = 'zh-CN') {
+async function renderPalette(systemLanguage = 'zh-CN', clusters: TopicCluster[] = []) {
   fixtureSystemUiLocale(systemLanguage)
   const adapter = createBrowserPlatformAdapter()
   const query = vi.spyOn(adapter.search, 'query')
@@ -85,7 +85,7 @@ async function renderPalette(systemLanguage = 'zh-CN') {
   const onClose = vi.fn()
   const onOpenSettings = vi.fn()
   await act(() => root.render(createElement(CommandPaletteModal, {
-    clusters: [], view: 'realtime', activeClusterId: '', paperTheme: 'studio-white',
+    clusters, view: 'realtime', activeClusterId: '', paperTheme: 'studio-white',
     focusMode: false, rightRailCollapsed: false, onSelectReading: vi.fn(), onSelectDebate: vi.fn(),
     onSelectView: vi.fn(), onSelectPaperTheme: vi.fn(), onToggleFocusMode: vi.fn(),
     onToggleRightRail: vi.fn(), onOpenContrast: vi.fn(), onOpenCapture: vi.fn(),
@@ -99,6 +99,61 @@ async function debounce() {
 }
 
 describe('command palette: keyboard selection and local search', () => {
+  it('shows one jump per topic or canonical URL and leaves raw engine timings in a tooltip', async () => {
+    const { query, input, onSelectCluster } = await renderPalette()
+    const topic = hit('needle').hits[0]!
+    const source: SearchHit = { ...topic, docId: 'source:s1', kind: 'source', entityId: 's1',
+      topicId: 'needle', url: 'https://example.org/story', platform: 'hn' }
+    const alias: SearchHit = { ...source, docId: 'source:s2', entityId: 's2', topicId: undefined,
+      url: 'https://example.org/story?utm_source=test#section' }
+    const preview: SearchHit = { ...source, docId: 'article:cached', kind: 'article' }
+    query.mockResolvedValue({ ...hit('needle'), tookMs: 334, hits: [alias, source, topic, preview] })
+    await fill('needle')
+    await debounce()
+    expect([...host.querySelectorAll('[role="option"]')].map(b => b.id)).toEqual([
+      'command-search-topic:needle', 'command-search-article:cached',
+    ])
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('2 项结果')
+    expect(host.querySelector('[role="status"]')?.getAttribute('title')).toBe('FTS5 · 334ms')
+    expect(host.textContent).not.toMatch(/FTS5|334ms/)
+    await press(input, 'Enter')
+    expect(onSelectCluster).toHaveBeenCalledExactlyOnceWith('needle')
+  })
+
+  it('keeps individual sibling articles in the source scope and never merges by headline alone', async () => {
+    const { query } = await renderPalette()
+    const source: SearchHit = { ...hit('needle').hits[0]!, kind: 'source', entityId: 's1',
+      docId: 'source:s1', topicId: 't1', url: 'https://example.org/a', platform: 'hn' }
+    const sibling = { ...source, entityId: 's2', docId: 'source:s2', url: 'https://example.org/b' }
+    const unrelated = { ...source, entityId: 's3', docId: 'source:s3', topicId: undefined, url: undefined }
+    query.mockResolvedValue({ ...hit('needle'), hits: [source, sibling, unrelated] })
+    const scope = [...host.querySelectorAll<HTMLButtonElement>('[role="group"] button')].find(b => b.textContent === '信源')!
+    await act(() => scope.click())
+    await fill('needle')
+    await debounce()
+    expect(query).toHaveBeenCalledWith(expect.objectContaining({ scope: 'sources' }))
+    expect(host.querySelectorAll('[role="option"]')).toHaveLength(3)
+  })
+
+  it('keeps an explicit live-topic choice when indexed aliases replace its original option id', async () => {
+    const topics: TopicCluster[] = ['needle-a', 'needle-b'].map(id => ({
+      id, headline: id, neutralSummary: '', tags: [], heatIndex: 1, temperatureGapScore: 0,
+      temperatureGapLabel: '', sparkline24h: [], cnStances: [], enStances: [], sources: [],
+      hasDebate: false, hasSwarm: false, updatedAt: '2026-01-01T00:00:00Z',
+    }))
+    const { query, input, onSelectCluster } = await renderPalette('zh-CN', topics)
+    const result = hit('needle-search-only')
+    query.mockResolvedValue({ ...result, hits: [...result.hits, ...hit('needle-b').hits] })
+    await fill('needle')
+    await press(input, 'ArrowDown')
+    expect(input.getAttribute('aria-activedescendant')).toBe('command-topic-needle-b')
+    await debounce()
+    expect(host.querySelectorAll('[role="option"]')).toHaveLength(3)
+    expect(input.getAttribute('aria-activedescendant')).toBe('command-search-topic:needle-b')
+    await press(input, 'Enter')
+    expect(onSelectCluster).toHaveBeenCalledExactlyOnceWith('needle-b')
+  })
+
   it('uses the English fallback on a system with an unsupported display language', async () => {
     await renderPalette('fr-FR')
     expect(document.documentElement.dataset.locale).toBe('en-US')
@@ -297,6 +352,7 @@ async function renderTopicWorkspace({ indexedOnly = false, initialView = 'realti
       setDomainFilter, setSelectedClusterId, setCommandPaletteOpen, ensureBackendCluster,
       commandPalettePresence: { mounted: palette, exiting: false }, drawerPresence: closed,
       capturePresence: closed, exportPresence: closed, helpPresence: closed, briefingOpen: false,
+      domainFilter: domain, activeCustomTopic: undefined,
       focusMode: false, rightRailCollapsed: false, filteredClusters: clusters, activeCluster,
       keywordFiltered: { visible: clusters.map((cluster) => ({ ...cluster, ruleBoosted: false })), mutedCount: 0 },
       openChannelsAt: noop,

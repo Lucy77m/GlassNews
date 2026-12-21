@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { LayoutGrid, RefreshCw, Star, StarOff } from 'lucide-react'
 import type { BackendChannelPreview } from '@/contracts/backend'
@@ -6,6 +6,7 @@ import type { SourceItem } from '@/contracts/glassnews'
 import type { FeedGroupNode } from '@/contracts/r22'
 import type { SourceCapability } from '@/contracts/source-directory'
 import type { ChannelEntry, ChannelKind, NewsstandFilter, NewsstandRegion } from '@/lib/channel-directory'
+import { groupNewsstandEntries, newsstandUpdatedAt } from '@/lib/newsstand-sections'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ListTitleText } from '@/components/common/BilingualText'
@@ -30,6 +31,7 @@ function filterLabel(filter: NewsstandFilter): string {
 }
 
 export type NewsstandOverviewProps = {
+  totalSources: number
   entries: ChannelEntry[]
   previews: Record<string, BackendChannelPreview>
   loading: boolean
@@ -58,7 +60,7 @@ export type NewsstandOverviewProps = {
 }
 
 export function NewsstandOverview({
-  entries, previews, loading, settings, filter, onFilterChange, region, onRegionChange,
+  entries, totalSources, previews, loading, settings, filter, onFilterChange, region, onRegionChange,
   showRegionSwitch, showMineFilter, pinnedKeys, syncingKey, onTogglePin, onRefresh,
   onOpenChannel, onManageSources,
   folders = [], selectedFolderId = null, onSelectFolder, syncingFolder = false,
@@ -68,7 +70,7 @@ export function NewsstandOverview({
   const { t } = useI18n()
   const filters = showMineFilter ? [...FILTER_ORDER, 'mine' as NewsstandFilter] : FILTER_ORDER
   const enabledPackEntryCount = entries.filter((entry) => Boolean(entry.packId)).length
-  const pinnedKeySet = new Set(pinnedKeys)
+  const groups = useMemo(() => groupNewsstandEntries(entries, pinnedKeys, previews), [entries, pinnedKeys, previews])
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const selectedFolder = selectedFolderId ? folders.find((folder) => folder.id === selectedFolderId) ?? null : null
   const folderActive = Boolean(selectedFolderId)
@@ -93,12 +95,21 @@ export function NewsstandOverview({
           </div>
         </div>
       ) : (
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
-          {entries.map((entry) => (
-            <NewsstandCard key={entry.key} entry={entry} preview={previews[entry.key]}
-              settings={settings} pinned={pinnedKeySet.has(entry.key)}
-              syncing={syncingKey === entry.key} onTogglePin={onTogglePin}
-              onRefresh={onRefresh} onOpenChannel={onOpenChannel} />
+        <div className="space-y-5">
+          {(['pinned', 'latest'] as const).map(group => groups[group].length > 0 && (
+            <section key={group} aria-labelledby={`newsstand-heading-${group}`}>
+              <h2 id={`newsstand-heading-${group}`} className="gn-caption mb-2 font-semibold">
+                {group === 'pinned' ? t('common.commonlyUsedPinned') : t('r29.newsstand.latest')}
+              </h2>
+              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))' }}>
+                {groups[group].map(entry => (
+                  <NewsstandCard key={entry.key} entry={entry} preview={previews[entry.key]}
+                    settings={settings} pinned={group === 'pinned'}
+                    syncing={syncingKey === entry.key} onTogglePin={onTogglePin}
+                    onRefresh={onRefresh} onOpenChannel={onOpenChannel} />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
@@ -111,7 +122,8 @@ export function NewsstandOverview({
     <div className="flex flex-wrap items-center gap-2">
       <span className="gn-caption flex items-center gap-1.5 font-semibold text-[var(--ink)]">
         <LayoutGrid size={14} aria-hidden className="text-[var(--accent)]" />{t('common.newsstandOverview')}</span>
-      <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{entries.length}{' '}{t('channels.sources')}</span>
+      <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{totalSources}{' '}{t('channels.sources')}</span>
+      {entries.length !== totalSources && <span className="gn-meta text-[var(--ink-muted)]">{t('r29.newsstand.shown', { count: entries.length })}</span>}
       {enabledPackEntryCount > 0 && (
         <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)]">{t('channels.professionalSourcePackage')}{' '}{enabledPackEntryCount}{' '}{t('channels.source')}</span>
       )}
@@ -231,7 +243,7 @@ const NewsstandCard = memo(function NewsstandCard({
   const { t } = useI18n()
   const items: SourceItem[] = preview?.items ?? []
   const error = preview?.error ?? (entry.hasError ? entry.status?.lastError ?? t('channels.theLatestSyncFailed2') : undefined)
-  const updatedAt = preview?.lastUpdatedAt ?? entry.lastUpdatedAt
+  const updatedAt = newsstandUpdatedAt(entry, preview)
   const capLabel = (cap: SourceCapability) => {
     if (cap === 'comments') return t('r22.newsstand.capComments')
     if (cap === 'podcast') return t('r22.newsstand.capPodcast')

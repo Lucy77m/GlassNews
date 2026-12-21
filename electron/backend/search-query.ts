@@ -196,10 +196,29 @@ export function querySearchIndex(
     hits.sort((a, b) => b.score - a.score)
   }
 
+  const visible = hits.slice(0, limit)
+  // Resolve relationships for this bounded result page only. Prefer a topic
+  // in these results if a source is linked to several historical topic IDs.
+  const sourceIds = visible.filter(hit => hit.kind === 'source').map(hit => hit.entityId)
+  if (sourceIds.length) {
+    const topics = new Set(visible.filter(hit => hit.kind === 'topic').map(hit => hit.entityId))
+    const links = db.prepare(
+      `SELECT source_id, topic_id FROM topic_sources WHERE source_id IN (${sourceIds.map(() => '?').join(',')}) ORDER BY source_id, topic_id`,
+    ).all(...sourceIds) as Array<{ source_id: string; topic_id: string }>
+    const linked = new Map<string, string>()
+    for (const { source_id, topic_id } of links) {
+      const previous = linked.get(source_id)
+      if (!previous || (!topics.has(previous) && topics.has(topic_id))) linked.set(source_id, topic_id)
+    }
+    for (const hit of visible) {
+      const topicId = hit.kind === 'source' && linked.get(hit.entityId)
+      if (topicId) hit.topicId = topicId
+    }
+  }
   return {
     query: rawQuery,
     mode,
-    hits: hits.slice(0, limit),
+    hits: visible,
     totalIndexed: stats.totalDocs,
     tookMs: Date.now() - startMs,
   }

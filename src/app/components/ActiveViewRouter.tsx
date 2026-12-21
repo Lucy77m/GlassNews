@@ -5,7 +5,6 @@ import { showToast } from '@/lib/toast-store'
 import { debateSessionFromRun } from '@/lib/debate-session'
 import { isReminderMuted } from '@/lib/review-queue'
 import { markAllTopicChangesRead, markSingleChangeRead } from '@/lib/workspace-actions'
-import { CATEGORY_LABELS, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { updateWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
 import {lazy,Suspense,type ReactElement} from 'react'
@@ -72,6 +71,7 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'activeDebate'
   | 'runActiveDebate'
   | 'filteredCapsules'
+  | 'allLedgerCapsules'
   | 'effectiveTrackings'
   | 'unreadCountByTopic'
   | 'savedArticles'
@@ -273,10 +273,10 @@ function WatchlistRoute(props: ActiveViewRouterProps) {
       onTogglePin={props.handleTogglePin}
       onSaveSnapshot={props.handleSaveSnapshot}
       onMarkChangeRead={(changeId) =>
-        updateWorkspace((current) => markSingleChangeRead(current, changeId))
+        updateWorkspace((current) => markSingleChangeRead(current, changeId, undefined, props.visibleChanges))
       }
       onMarkAllTopicChangesRead={(topicId) =>
-        updateWorkspace((current) => markAllTopicChangesRead(current, topicId))
+        updateWorkspace((current) => markAllTopicChangesRead(current, topicId, undefined, props.visibleChanges))
       }
       onToggleSaveArticle={props.handleToggleSaveArticle}
       onMarkArticleRead={props.handleMarkArticleRead}
@@ -328,9 +328,8 @@ function AiDeskRoute(props: ActiveViewRouterProps) {
         }
       }}
       capsules={props.filteredCapsules}
-      domainLabel={
-        props.domainFilter === 'all' ? undefined : props.activeCustomTopic?.label ?? CATEGORY_LABELS[isCustomCategoryKey(props.domainFilter) ? 'all' : props.domainFilter]
-      }
+      ledgerCapsules={props.allLedgerCapsules}
+      ledgerClusters={props.effectiveClusters}
       ledgerQueueFilter={props.ledgerQueueFilter}
       ledgerQueueToken={props.ledgerQueueToken}
       showDueBanner={

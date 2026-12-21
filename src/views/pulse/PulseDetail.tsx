@@ -8,9 +8,8 @@ import { TemperatureSpectrumBar } from '@/components/charts/TemperatureSpectrumB
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
-import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
-import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
+import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
 import { formatRelativeTimeZh } from '@/lib/format'
@@ -54,7 +53,6 @@ export function PulseDetail({ model, rail, subfilters }: {
     onDebate,
     onOpenChannels,
     onOpenSourcesSettings,
-    onSwitchNetworkMode,
     onOpenTranslationSettings,
     onToast,
     onOpenBriefing,
@@ -171,7 +169,6 @@ export function PulseDetail({ model, rail, subfilters }: {
           scrollRef={overviewScrollRef}
           onOpenTopic={(topicId) => void handleOpenTopicFromFrontPage(topicId)}
           onOpenDifference={handleOpenDifference}
-          coverageTopicId={leadCluster.id}
           onToast={onToast}
         />
       </div>
@@ -224,6 +221,7 @@ export function PulseDetail({ model, rail, subfilters }: {
       />
     ) : article ? (
       <ReaderTabDeck
+        topicMetrics={{ heatIndex: leadCluster.heatIndex, sourceUrls: leadCluster.sources.map((item) => item.url) }}
         source={article}
         startInPureMode={leadCluster.sources.length === 1}
         settings={settings}
@@ -264,7 +262,7 @@ export function PulseDetail({ model, rail, subfilters }: {
               <TemperatureSpectrumBar cluster={leadCluster} variant="compact" onOpenContrast={() => onContrast(leadCluster.id)} />
             ) : (
               <div className="flex min-w-0 items-center gap-2">
-                <span className="gn-meta shrink-0 text-[var(--ink-muted)] tabular-nums">{t('modals.heat')}{' '}{leadCluster.heatIndex}{bestRank !== null && t('pulse.highest') + bestRank}
+                <span className="gn-meta shrink-0 text-[var(--ink-muted)] tabular-nums">{t('r29.heat.topic', { score: leadCluster.heatIndex })}{bestRank !== null && t('pulse.highest') + bestRank}
                 </span>
                 <div className="gn-no-scrollbar flex min-w-0 gap-1 overflow-x-auto">
                   {leadPlatforms.map((source) => (
@@ -318,10 +316,7 @@ export function PulseDetail({ model, rail, subfilters }: {
         <section aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
           {viewToggle}
           {subfilters}
-          <QuickSetupStrip settings={settings} onSwitchNetworkMode={onSwitchNetworkMode} />
-          <div className="px-4 pt-2">
-            <CoverageBlindspotStrip topicId={leadCluster.id} compact />
-          </div>
+          <CoverageBlindspotStrip topicId={leadCluster.id} compact className="mx-4 mt-2" />
           {renderFrontPage()}
           {frontPageBridge ? frontMode !== 'overview' && (
             <div className="flex shrink-0 items-center border-b border-[var(--rule)] px-4 py-1.5">

@@ -1,3 +1,4 @@
+import { welcomeProgress } from '@/lib/welcome-progress'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import {useTopicHistory} from './useTopicHistory'
 import { useI18n } from '@/i18n/useI18n'
@@ -18,7 +19,8 @@ import { useAnimatedPresence } from '@/lib/use-animated-presence'
 import { applyKeywordFilterToClustersClient, filterCapsulesByCategory, filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { alignSnapshotBacktest, buildSwarmDigest } from '@/lib/swarm-engine'
 import { resolveModelSlotReadiness } from '@/core/model-slot-pure'
-import { getDueReviewCapsules, getEffectiveClusters, getEffectiveTracking, getTotalUnreadWatchingChanges, getUnreadChangeCountForTopic, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
+import { mergeTopicChanges } from '@/core/topic-change-identity'
+import { getDueReviewCapsules, getEffectiveClusters, getEffectiveTracking, getWatchingTimelineUnreadCounts, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
 import { SETTINGS_SECTIONS } from '@/settings/schema'
@@ -199,8 +201,8 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     [backendSnapshots, workspace.snapshots],
   )
   const visibleChanges = useMemo<TopicChange[]>(
-    () => [...workspace.changes, ...backendChanges],
-    [backendChanges, workspace.changes],
+    () => mergeTopicChanges([...backendChanges, ...workspace.changes], workspace.backendChangeReadAt),
+    [backendChanges, workspace.changes, workspace.backendChangeReadAt],
   )
 
   const swarmDigest = useMemo(() => {
@@ -281,17 +283,9 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     return map
   }, [effectiveClusters, workspace])
 
-  const unreadCountByTopic = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const item of effectiveClusters) {
-      map[item.id] = getUnreadChangeCountForTopic(workspace, item.id)
-    }
-    return map
-  }, [effectiveClusters, workspace])
-
-  const unreadWatchingCount = useMemo(
-    () => getTotalUnreadWatchingChanges(workspace),
-    [workspace],
+  const { byTopic: unreadCountByTopic, total: unreadWatchingCount } = useMemo(
+    () => getWatchingTimelineUnreadCounts(workspace, visibleChanges),
+    [workspace, visibleChanges],
   )
 
   const savedArticles = workspace.savedArticles ?? EMPTY_SAVED_ARTICLES
@@ -417,6 +411,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
 
 
   const handleDomainSelect = useCallback((category: ActiveCategoryKey) => {
+    if (category !== domainFilter) welcomeProgress.navigate()
     userInteractedRef.current = true
     setDomainFilter(category)
     setSettingsOpen(false)
@@ -430,7 +425,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     updateSessionMemory(isCustomCategoryKey(category)
       ? { lastCustomTopicId: category.slice('custom:'.length), lastDomain: 'all' }
       : { lastCustomTopicId: undefined, lastDomain: category })
-  }, [customTopicMatches, keywordFiltered.visible, setDomainFilter, setSelectedClusterId, setSettingsOpen, userInteractedRef, includeBroadAi])
+  }, [domainFilter, customTopicMatches, keywordFiltered.visible, setDomainFilter, setSelectedClusterId, setSettingsOpen, userInteractedRef, includeBroadAi])
 
   const openTopicEditor = useCallback((scope: CustomTopicRule['scope'], rule?: CustomTopicRule) => {
     setTopicEditor({ scope, rule })
@@ -579,7 +574,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     exportPresence, helpPresence, activeDrawerPayload, toggleFocusMode, openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail,
     closeTopicEditor, saveCustomTopic, handleSelectPaperTheme, openTranslationSettings, activeClusterHasBilingual, readState, workspaceHydrated,
     channelTarget, newsstandFilter, syncingChannelKey, activeCustomTopic, ledgerQueueFilter, ledgerQueueToken, setBackendDebates,
-    backendDebateRuns, debateRunning, debateError, refreshChannel, customTopicMatches, runActiveDebate, filteredCapsules,
+    backendDebateRuns, debateRunning, debateError, refreshChannel, customTopicMatches, runActiveDebate, filteredCapsules, allLedgerCapsules: workspace.capsules,
     effectiveTrackings, unreadCountByTopic, savedUrlSet, hasConfiguredAiProvider, debateModelReady, debateModelBlockedReason, webViewSuppressed, openTopicEditor, expandWorkspaceRightRail,
     saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus,
     handleTogglePin, handleSaveSnapshot, runOfflineSnapshotForArticle, handleToggleSaveArticle, handleUpdateSavedArticleMeta, handleMarkArticleRead, handleExportRecoveryReport,

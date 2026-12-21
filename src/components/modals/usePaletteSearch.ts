@@ -17,7 +17,8 @@ async function search(request: Request, signal: AbortSignal): Promise<SearchQuer
   const hits = fallback.map<SearchHit>((hit, score) => ({
     docId: `${hit.kind}:${hit.id}`,
     kind: hit.kind === 'topic' ? 'topic' : hit.kind === 'article' ? 'article' : 'source',
-    entityId: hit.topicId ?? hit.id,
+    entityId: hit.kind === 'topic' ? (hit.topicId ?? hit.id) : hit.id,
+    topicId: hit.topicId,
     title: hit.title,
     snippet: hit.snippet,
     platform: hit.platform,

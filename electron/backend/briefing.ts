@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type {
   DailyBriefing,
+  DailyBriefingQuery,
   DailyBriefingKeywordEntry,
   DailyBriefingReleaseEntry,
   DailyBriefingSummary,
@@ -10,12 +11,11 @@ import type {
 import type { GitHubRelease, GitHubRepo } from '../../src/contracts/github'
 import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { getDatabase, type DbRow } from './database'
+import { briefingScope, registerBriefingPreview } from './briefing-scope'
 import { buildDeterministicLeadSummary, formatLocalDateKey, parseJsonSafe } from '../../src/core/briefing-stats-pure'
 export { formatLocalDateKey }
 
-export interface GenerateBriefingOptions {
-  dateKey?: string
-  sinceAt?: string
+export interface GenerateBriefingOptions extends DailyBriefingQuery {
   maxTopics?: number
   boostKeywords?: string[]
   domesticOnly?: boolean
@@ -71,19 +71,24 @@ export function generateDailyBriefing(
 
   const tierFilter = options.domesticOnly ? "AND COALESCE(s.network_tier, 'cn-direct') <> 'global'" : ''
 
-  // 1. Top topics by heat_index
+  const scope = briefingScope(options)
+  const cte = scope?.cte ?? ''
+  const scopeArgs = scope?.params ?? []
+  // 1. Top topics by heat_index. Apply category BEFORE ranking / LIMIT.
+
   const topicRows = db
     .prepare(
-      `SELECT id, headline, category, heat_index
+      `${cte} SELECT id, headline, category, heat_index
        FROM topics
        WHERE EXISTS (
          SELECT 1 FROM topic_sources ts JOIN sources s ON s.id = ts.source_id
          WHERE ts.topic_id = topics.id AND COALESCE(s.last_seen_at, s.captured_at, s.published_at) BETWEEN ? AND ? ${tierFilter}
        )
+       ${scope ? 'AND topics.id IN (SELECT id FROM scope_topics)' : ''}
        ORDER BY heat_index DESC, updated_at DESC
        LIMIT ?`,
     )
-    .all(sinceAt, generatedAt, maxTopics) as DbRow[]
+    .all(...scopeArgs, sinceAt, generatedAt, maxTopics) as DbRow[]
 
   const topTopics: DailyBriefingTopicEntry[] = topicRows.map((row) => {
     const topicId = String(row.id)
@@ -129,14 +134,16 @@ export function generateDailyBriefing(
   if (cleanKeywords.length > 0) {
     const recentSources = db
       .prepare(
-        `SELECT s.id, s.title, s.excerpt, s.url, s.platform, s.source_label, s.published_at,
-                (SELECT ts.topic_id FROM topic_sources ts WHERE ts.source_id = s.id LIMIT 1) AS topic_id
+        `${cte} SELECT s.id, s.title, s.excerpt, s.url, s.platform, s.source_label, s.published_at,
+                (SELECT ts.topic_id FROM topic_sources ts WHERE ts.source_id = s.id
+                 ${scope ? 'AND ts.topic_id IN (SELECT id FROM scope_topics)' : ''} LIMIT 1) AS topic_id
          FROM sources s
          WHERE (s.published_at >= ? OR s.captured_at >= ?) ${tierFilter}
+           ${scope ? 'AND EXISTS (SELECT 1 FROM topic_sources ts JOIN scope_topics st ON st.id = ts.topic_id WHERE ts.source_id = s.id)' : ''}
          ORDER BY s.published_at DESC
          LIMIT 250`,
       )
-      .all(sinceAt, sinceAt) as DbRow[]
+      .all(...scopeArgs, sinceAt, sinceAt) as DbRow[]
 
     const seenUrls = new Set<string>()
     for (const src of recentSources) {
@@ -167,26 +174,32 @@ export function generateDailyBriefing(
   // 3. Watched topic updates since sinceAt
   const trackedIds = options.trackedTopicIds ?? readTrackedTopicIdsFromWorkspace(db)
   const watchedUpdates: DailyBriefingWatchedEntry[] = []
+  let watchedTopicCount = 0
   if (trackedIds.length > 0) {
     const placeholders = trackedIds.map(() => '?').join(', ')
     const changeRows = db
       .prepare(
-        `SELECT c.topic_id, t.headline, c.summary, c.created_at
+        `${scope ? cte + ',' : 'WITH'} matched_changes AS (
+         SELECT c.topic_id, t.headline, c.summary, c.created_at, c.id
          FROM topic_changes c
          JOIN topics t ON t.id = c.topic_id
          WHERE c.topic_id IN (${placeholders})
            AND c.created_at BETWEEN ? AND ?
+           ${scope ? 'AND t.id IN (SELECT id FROM scope_topics)' : ''}
            ${options.domesticOnly ? `AND EXISTS (
              SELECT 1 FROM json_each(c.source_ids_json) j JOIN sources s ON s.id = j.value
              WHERE COALESCE(s.network_tier, 'cn-direct') <> 'global'
            )` : ''}
-         ORDER BY c.created_at DESC
-         LIMIT 10`,
+         )
+         SELECT *, (SELECT COUNT(DISTINCT topic_id) FROM matched_changes) AS watched_count FROM matched_changes
+         ORDER BY created_at DESC, id ASC LIMIT 10`,
       )
-      .all(...trackedIds, sinceAt, generatedAt) as DbRow[]
+      .all(...scopeArgs, ...trackedIds, sinceAt, generatedAt) as DbRow[]
+    watchedTopicCount = Number(changeRows[0]?.watched_count ?? 0)
 
     for (const row of changeRows) {
       watchedUpdates.push({
+        changeId: String(row.id),
         topicId: String(row.topic_id),
         headline: String(row.headline ?? ''),
         changeSummary: String(row.summary ?? ''),
@@ -197,7 +210,7 @@ export function generateDailyBriefing(
 
   // 4. Unread GitHub releases from tracked repos
   const githubReleases: DailyBriefingReleaseEntry[] = []
-  try {
+  if (!scope) try {
     const repoRows = db
       .prepare('SELECT key, repo_json, unread_json FROM github_tracked_repos ORDER BY key')
       .all() as DbRow[]
@@ -224,7 +237,7 @@ export function generateDailyBriefing(
     // github_tracked_repos may not exist in older minimal test DBs
   }
 
-  const existing = db
+  const existing = scope ? undefined : db
     .prepare('SELECT ai_lead FROM daily_briefings WHERE date_key = ?')
     .get(dateKey) as DbRow | undefined
   const existingAiLead =
@@ -237,6 +250,7 @@ export function generateDailyBriefing(
     topTopics,
     keywordHits,
     watchedUpdates,
+    watchedTopicCount,
     githubReleases,
   })
 
@@ -244,7 +258,7 @@ export function generateDailyBriefing(
     topTopics.length + keywordHits.length + watchedUpdates.length + githubReleases.length
 
   const briefing: DailyBriefing = {
-    id: `briefing:${dateKey}`,
+    id: scope ? `briefing:${dateKey}:${scope.key}` : `briefing:${dateKey}`,
     dateKey,
     generatedAt,
     sinceAt,
@@ -253,9 +267,12 @@ export function generateDailyBriefing(
     topTopics,
     keywordHits,
     watchedUpdates,
+    watchedTopicCount,
     githubReleases,
     totalItems,
   }
+
+  if (scope) return registerBriefingPreview(db, briefing)
 
   if (options.persist !== false) {
     db.prepare(

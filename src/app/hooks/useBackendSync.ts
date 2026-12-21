@@ -1,3 +1,4 @@
+import { welcomeProgress } from '@/lib/welcome-progress'
 import type { FeedSubscription } from '@/contracts/backend'
 import { type ChannelEntry } from '@/lib/channel-directory'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -209,6 +210,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const handleSwitchNetworkMode = useCallback(
     (nextMode: NetworkMode) => {
       if (nextMode === settings.sources.networkMode) return
+      welcomeProgress.navigate()
       updateSettings((s) => ({
         ...s,
         sources: { ...s.sources, networkMode: nextMode },

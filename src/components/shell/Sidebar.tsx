@@ -1,3 +1,4 @@
+import { sourceHealthState } from '@/core/r29-source-metrics'
 import type { ContextAction } from '@/components/common/ContextActions'
 import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass'
 import { CategoryNavList } from './CategoryNavList'
@@ -169,12 +170,11 @@ export const Sidebar = memo(function Sidebar({
   const healthyAdapters = enabledAdapters.filter(
     (item) => item.lastSuccessAt && !item.lastError && item.consecutiveFailures === 0,
   )
-  const failedAdapters = enabledAdapters.filter(
-    (item) => Boolean(item.lastError) || item.consecutiveFailures > 0,
-  )
   const modeLabel = networkMode === 'global' ? t('settings.globalSource') : t('common.domesticDirectConnection')
 
-  let sourceHealthSummary = t('common.sourceToBeSynchronized', { length: enabledAdapters.length })
+  const healthState = sourceHealthState(enabledAdapters.length, syncedAdapters.length, healthyAdapters.length)
+  const healthDetail = t('r29.health.detail', { ok: healthyAdapters.length, total: enabledAdapters.length })
+  let sourceHealthSummary = t(`r29.health.${healthState}`)
   let healthTone: 'healthy' | 'warning' | 'idle' = 'idle'
   if (syncing) {
     sourceHealthSummary = syncProgress && syncProgress.total > 0
@@ -185,16 +185,9 @@ export const Sidebar = memo(function Sidebar({
       : t('settings.synchronizing')
     healthTone = 'healthy'
   } else if (enabledAdapters.length > 0 && syncedAdapters.length > 0) {
-    if (failedAdapters.length === 0) {
-      sourceHealthSummary = t('common.sourceIsNormal', { length: healthyAdapters.length, length_2: enabledAdapters.length })
-      healthTone = 'healthy'
-    } else {
-      sourceHealthSummary = t('common.normal', { length: healthyAdapters.length, length_2: enabledAdapters.length })
-      healthTone = 'warning'
-    }
-  } else if (probe && !probe.webgl2) {
-    sourceHealthSummary = t('common.basicRendering')
+    healthTone = healthState === 'all' ? 'healthy' : 'warning'
   }
+  const sourceDetail = probe && !probe.webgl2 ? healthDetail + ' · ' + t('common.basicRendering') : healthDetail
 
   const commandShortcutLabel = isMac ? '⌘K' : 'Ctrl K'
   const categoryModel = resolveSidebarCategoryModel(navigation)
@@ -477,7 +470,7 @@ export const Sidebar = memo(function Sidebar({
           type="button"
           onClick={onOpenSourcesSettings}
           aria-label={t('common.sourceAndNetworkStatusClick', { modeLabel, sourceHealthSummary })}
-          title={t('common.clickToManageSources', { modeLabel, sourceHealthSummary })}
+          title={t('common.clickToManageSources', { modeLabel, sourceHealthSummary }) + ' · ' + sourceDetail}
           className="gn-meta flex w-full cursor-pointer justify-center border-t border-[var(--rule)] px-2 py-2.5 transition-colors hover:bg-[var(--surface)]/55"
         >
           <span
@@ -497,7 +490,7 @@ export const Sidebar = memo(function Sidebar({
             type="button"
             onClick={onOpenSourcesSettings}
             aria-label={t('common.sourceHealthStatusClickTo', { modeLabel, sourceHealthSummary })}
-            title={t('common.clickToManageSourcesAnd')}
+            title={t('common.clickToManageSourcesAnd') + ' · ' + sourceDetail}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] px-1 py-0.5 text-left transition-colors hover:bg-[var(--surface)]/65 hover:text-[var(--ink)]"
           >
             <span

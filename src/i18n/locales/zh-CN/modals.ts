@@ -1,5 +1,9 @@
 // 中文为键名单一事实源；本文件仅存放「modals」域文案。
 export const modals = {
+  'modals.briefingMoreExports': '更多导出',
+  'modals.briefingScope': '速览范围',
+  'modals.briefingCurrentCategory': '当前分类 · {category}',
+  'modals.briefingWholeSite': '全站总览',
   'modals.30Days': '30天',
   'modals.7Days': '7天',
   'modals.accurate': '精准',

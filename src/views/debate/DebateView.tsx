@@ -1,3 +1,4 @@
+import { topicHeatScore } from '@/core/r29-source-metrics'
 import { useEffect, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ChevronLeft, ChevronRight, ExternalLink, Send } from 'lucide-react'
@@ -167,6 +168,7 @@ function DebateContent({
     )
   }
 
+  const score = topicHeatScore(cluster.heatIndex)
   const summary = resolveDistinctSummary(cluster.headline, cluster.neutralSummary)
   const extraMessages = extraMessagesByCluster[cluster.id] ?? []
   const allMessages = [...debate.messages, ...extraMessages]
@@ -312,6 +314,7 @@ function DebateContent({
         <h1 className="font-editorial gn-view-title mt-3 font-semibold tracking-[-0.025em] text-[var(--ink)]">
           {cluster.headline}
         </h1>
+        {score !== undefined && <span className="gn-meta text-[var(--ink-muted)]">{t('r29.heat.topic', { score })}</span>}
         {summary && <p className="gn-body mt-2.5 text-[var(--ink-muted)]">{summary}</p>}
 
         {roundSections.map((roundNo) => (

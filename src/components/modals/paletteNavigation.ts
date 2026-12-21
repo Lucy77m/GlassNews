@@ -22,6 +22,7 @@ export function paletteNavigation(options: PaletteCommandItemOptions, t: ReturnT
     return {
       id: `topic-${cluster.id}`,
       group: 'topics',
+      jump: { kind: 'topic', topicId: cluster.id },
       label: cluster.headline,
       subtitle: t('modals.heatSources', { label: cat.label, heatIndex: cluster.heatIndex, length: cluster.sources.length }),
       keywords: `${cluster.headline} ${cat.label} ${cluster.tags.join(' ')} 热点`,

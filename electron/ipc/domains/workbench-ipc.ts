@@ -140,15 +140,18 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
   ipcMain.handle('briefing:generate', (_event, options: unknown) => {
     if (shouldCancel()) throw Error('工作台正在恢复或关闭，请稍后生成简报。')
     const evalSettings = extractAlertEvaluationSettings(readStoredSettings())
-    const payload = options && typeof options === 'object' ? (options as { dateKey?: string; sinceAt?: string }) : {}
+    const payload = options && typeof options === 'object' ? (options as import('../../../src/contracts/r8').DailyBriefingQuery) : {}
     const generated = generateDailyBriefing({
       dateKey: typeof payload.dateKey === 'string' ? payload.dateKey : undefined,
       sinceAt: typeof payload.sinceAt === 'string' ? payload.sinceAt : undefined,
+      category: payload.category,
+      includeBroadAi: payload.includeBroadAi === true,
+      topicIds: payload.topicIds,
       maxTopics: evalSettings.briefing.maxTopics,
       boostKeywords: evalSettings.boostKeywords,
       domesticOnly: evalSettings.domesticOnly,
     })
-    if (evalSettings.briefing.autoOfflineOnGenerate) {
+    if (!generated.previewRef && evalSettings.briefing.autoOfflineOnGenerate) {
       const leadInputs = generated.topTopics
         .filter((t) => /^https?:\/\//i.test(t.leadUrl))
         .slice(0, 6)

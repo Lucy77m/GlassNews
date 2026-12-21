@@ -3,7 +3,8 @@ import type {
   TopicCluster,
   TopicDomainTheme,
 } from '@/contracts/glassnews'
-import type { SavedArticleItem, TopicTracking, TopicTrackingStatus, WorkspaceV1 } from '@/contracts/workspace'
+import type { SavedArticleItem, TopicChange, TopicTracking, TopicTrackingStatus, WorkspaceV1 } from '@/contracts/workspace'
+import { mergeTopicChanges, topicChangeFingerprint } from '@/core/topic-change-identity'
 import { resumeCapsule, snoozeCapsule } from './review-queue'
 import {
   applyDemoRefreshStep,
@@ -106,12 +107,29 @@ export function saveManualTopicSnapshot(
   workspace: WorkspaceV1,
   effectiveCluster: TopicCluster,
   now = new Date(),
+  owner: 'workspace' | 'sqlite' = 'workspace',
 ): { workspace: WorkspaceV1; changeCount: number } {
   const iso = now.toISOString()
   const prevSnapshot = getLatestSnapshotForTopic(workspace, effectiveCluster.id)
   const nextSnapshot = buildTopicSnapshot(effectiveCluster, 'manual_save', iso)
+  // Double-clicks at the same instant reuse a checkpoint. A genuinely different state at
+  // that instant needs a distinct snapshot ID so its changes still refer to the right row.
+  if (prevSnapshot?.createdAt === iso) {
+    if (prevSnapshot.trigger === nextSnapshot.trigger && prevSnapshot.heatIndex === nextSnapshot.heatIndex &&
+        prevSnapshot.temperatureGapScore === nextSnapshot.temperatureGapScore && prevSnapshot.cnSentimentAvg === nextSnapshot.cnSentimentAvg &&
+        prevSnapshot.enSentimentAvg === nextSnapshot.enSentimentAvg && prevSnapshot.dominantNarrative === nextSnapshot.dominantNarrative &&
+        prevSnapshot.debateVerdictHash === nextSnapshot.debateVerdictHash &&
+        JSON.stringify([...prevSnapshot.sourceIds].sort()) === JSON.stringify([...nextSnapshot.sourceIds].sort())) {
+      return { workspace, changeCount: 0 }
+    }
+    const base = nextSnapshot.id
+    const occupied = new Set(workspace.snapshots.map(s => s.id))
+    let suffix = 1
+    while (occupied.has(nextSnapshot.id)) nextSnapshot.id = `${base}:${++suffix}`
+  }
   const diffChanges = prevSnapshot
     ? computeTopicDiff(prevSnapshot, nextSnapshot, effectiveCluster.sources)
+        .filter(change => owner === 'workspace' || !['new_sources', 'volume_shift', 'temperature_shift'].includes(change.kind))
     : []
 
   const existing = getEffectiveTracking(workspace, effectiveCluster.id, now)
@@ -131,7 +149,7 @@ export function saveManualTopicSnapshot(
         [effectiveCluster.id]: nextTracking,
       },
       snapshots: [...workspace.snapshots, nextSnapshot],
-      changes: [...workspace.changes, ...diffChanges],
+      changes: mergeTopicChanges([...workspace.changes, ...diffChanges]),
     },
   }
 }
@@ -177,7 +195,7 @@ export function applyTopicDemoRefresh(
         [effectiveCluster.id]: nextTracking,
       },
       snapshots: [...workspace.snapshots, ...snapshotsToAdd],
-      changes: [...workspace.changes, ...diffChanges],
+      changes: mergeTopicChanges([...workspace.changes, ...diffChanges]),
       appendedSourcesByCluster: {
         ...workspace.appendedSourcesByCluster,
         [effectiveCluster.id]: nextAppended,
@@ -200,32 +218,40 @@ export function applyTopicDemoRefresh(
   }
 }
 
-export function markSingleChangeRead(
+function markTimelineRowsRead(
   workspace: WorkspaceV1,
-  changeId: string,
-  now = new Date(),
+  topicId: string,
+  selected: readonly TopicChange[],
+  now: Date,
 ): WorkspaceV1 {
+  if (!selected.length) return workspace
   const iso = now.toISOString()
-  let topicId: string | null = null
+  const keys = new Set(selected.map(topicChangeFingerprint))
+  const localIds = new Set(workspace.changes.map(change => change.id))
+  const receipts: Record<string, string> = Object.assign(Object.create(null), workspace.backendChangeReadAt)
   let modified = false
-
+  for (const item of selected) {
+    // Native IDs imported from earlier versions need not follow today's "change_<hash>" format.
+    if (!localIds.has(item.id) && !receipts[item.id] && !item.readAt) {
+      receipts[item.id] = iso
+      modified = true
+    }
+  }
   const nextChanges = workspace.changes.map((item) => {
-    if (item.id === changeId) {
-      topicId = item.topicId
-      if (!item.readAt) {
-        modified = true
-        return { ...item, readAt: iso }
-      }
+    if (item.topicId === topicId && !item.readAt && keys.has(topicChangeFingerprint(item))) {
+      modified = true
+      return { ...item, readAt: iso }
     }
     return item
   })
 
-  if (!modified || !topicId) return workspace
-
   const existingTracking = workspace.trackings[topicId]
+  if (!modified) return workspace
+
   return {
     ...workspace,
     changes: nextChanges,
+    ...(Object.keys(receipts).length ? { backendChangeReadAt: receipts } : {}),
     trackings: existingTracking
       ? {
           ...workspace.trackings,
@@ -238,37 +264,17 @@ export function markSingleChangeRead(
   }
 }
 
-export function markAllTopicChangesRead(
-  workspace: WorkspaceV1,
-  topicId: string,
-  now = new Date(),
+export function markSingleChangeRead(
+  workspace: WorkspaceV1, changeId: string, now = new Date(), visible: readonly TopicChange[] = workspace.changes,
 ): WorkspaceV1 {
-  const iso = now.toISOString()
-  let modified = false
-  const nextChanges = workspace.changes.map((item) => {
-    if (item.topicId === topicId && !item.readAt) {
-      modified = true
-      return { ...item, readAt: iso }
-    }
-    return item
-  })
+  const item = visible.find(row => row.id === changeId)
+  return item ? markTimelineRowsRead(workspace, item.topicId, [item], now) : workspace
+}
 
-  const existingTracking = workspace.trackings[topicId]
-  if (!modified && !existingTracking) return workspace
-
-  return {
-    ...workspace,
-    changes: nextChanges,
-    trackings: existingTracking
-      ? {
-          ...workspace.trackings,
-          [topicId]: {
-            ...existingTracking,
-            lastSeenAt: iso,
-          },
-        }
-      : workspace.trackings,
-  }
+export function markAllTopicChangesRead(
+  workspace: WorkspaceV1, topicId: string, now = new Date(), visible: readonly TopicChange[] = workspace.changes,
+): WorkspaceV1 {
+  return markTimelineRowsRead(workspace, topicId, visible.filter(row => row.topicId === topicId && !row.readAt), now)
 }
 
 export function parseRawCaptureInput(rawInput: string): {
@@ -437,7 +443,7 @@ export function captureMaterialToWorkspace(
           },
         },
         snapshots: [...workspace.snapshots, seedSnap, capturedSnap],
-        changes: [...workspace.changes, ...diffChanges],
+        changes: mergeTopicChanges([...workspace.changes, ...diffChanges]),
       },
     }
   }
@@ -506,7 +512,7 @@ export function captureMaterialToWorkspace(
         [target.id]: nextTracking,
       },
       snapshots: [...workspace.snapshots, ...snapshotsToAdd],
-      changes: [...workspace.changes, ...diffChanges],
+      changes: mergeTopicChanges([...workspace.changes, ...diffChanges]),
       appendedSourcesByCluster: {
         ...workspace.appendedSourcesByCluster,
         [target.id]: [...existingAppended, newSource],

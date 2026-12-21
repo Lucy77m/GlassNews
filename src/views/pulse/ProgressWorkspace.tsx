@@ -1,3 +1,4 @@
+import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { getProgressBridge } from '@/platform/progress-bridge'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
@@ -18,10 +19,11 @@ type Props = {
   savedUrls: Set<string>
   onSave: (source: SourceItem, topicId: string) => void
   webViewSuppressed?: boolean
+  onExplore?: () => void
   onProgressChanged?: () => void
 }
 
-export function ProgressWorkspace({ settings, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onProgressChanged }: Props) {
+export function ProgressWorkspace({ settings, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onProgressChanged, onExplore }: Props) {
   const { t, locale } = useI18n()
   const leftScrollRef = useRef<HTMLDivElement | null>(null)
   const rightScrollRef = useRef<HTMLDivElement | null>(null)
@@ -213,6 +215,10 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
     </div>
   )
 
+  const awaitingHistory = !loading && !failed && !selected && (mode === 'trend'
+    ? trend && !trend.buckets.some((b) => b.observed && (b.active > 0 || b.sources > 0 || b.failed > 0))
+    : !excludedOnly && !before && !topics.length)
+  if (awaitingHistory) return <div className="min-h-0 overflow-auto px-4"><HistoryGuideCard kind={mode === 'trend' ? 'trend' : 'catchUp'} onAction={onExplore ?? reload} action={onExplore ? "front" : "retry"} />{mode === 'catch-up' && renderProgressState()}</div>
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
       {renderEvidencePanel()}

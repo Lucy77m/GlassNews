@@ -1,3 +1,4 @@
+import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/core/entity-extract-pure'
 
 export interface EntityArchiveWorkspaceProps {
+  onExplore?: () => void
   initialEntity?: string
   candidateEntities?: string[]
   recentClusters?: readonly RecentEntityCluster[]
@@ -103,7 +105,7 @@ function DailyHeatChart({ profile }: { profile: EntityProfileResult }) {
  * 每日热度内联 SVG、传闻账本、报道差异、覆盖盲点与中外温差、关联仓库与选题单。
  */
 export function EntityArchiveWorkspace({
-  initialEntity,
+  onExplore, initialEntity,
   candidateEntities,
   recentClusters,
   revision,
@@ -118,6 +120,7 @@ export function EntityArchiveWorkspace({
   const [profile, setProfile] = useState<EntityProfileResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
   const mountedRef = useRef(true)
   const [prevInitial, setPrevInitial] = useState(initialEntity)
   const hotEntities = useMemo(
@@ -263,7 +266,7 @@ export function EntityArchiveWorkspace({
       <div className="space-y-3">
         <div className="gn-watchlist-search">
           <Search size={13} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
-          <input
+          <input ref={inputRef}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -298,7 +301,7 @@ export function EntityArchiveWorkspace({
         </div>
         {renderEntityChips()}
 
-        {profile && (
+        {profile && profile.topicCount > 0 && (
           <div className="space-y-2 border-t border-[var(--rule)] pt-3">
             <p className="font-editorial gn-subtitle font-semibold text-[var(--ink)]">{profile.entity}</p>
             <p className="gn-meta text-[var(--ink-muted)]">
@@ -331,13 +334,11 @@ export function EntityArchiveWorkspace({
     renderEntitySearch()
   )
 
+  const entityGuide = <HistoryGuideCard kind="entity" action={onExplore ? "front" : "search"} onAction={onExplore ?? (() => inputRef.current?.focus())} />
   const renderEntityProfile = () => (
     <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-6 lg:px-10">
       {!entity ? (
-        <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-10 text-center">
-          <p className="font-editorial gn-subtitle font-semibold text-[var(--ink)]">{t('r23.entity.title')}</p>
-          <p className="gn-meta mt-1 text-[var(--ink-muted)]">{t('r23.entity.prompt')}</p>
-        </div>
+        entityGuide
       ) : loading && !profile ? (
         <p className="gn-caption inline-flex items-center gap-2 text-[var(--ink-subtle)]">
           <Loader2 size={14} className="animate-spin" aria-hidden /> {t('r23.entity.loading')}
@@ -351,7 +352,7 @@ export function EntityArchiveWorkspace({
             </EditorialButton>
           </div>
         </div>
-      ) : profile ? (
+      ) : profile?.topicCount === 0 ? entityGuide : profile ? (
         <div className="mx-auto max-w-[860px] space-y-6">
           <header className="space-y-1 border-b border-[var(--rule)] pb-4">
             <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{profile.entity}</h1>

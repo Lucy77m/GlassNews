@@ -10,6 +10,7 @@ import type {
 } from '../../src/contracts/r21'
 import type { DbRow } from './database'
 import { getDailyBriefing } from './briefing'
+import { readBriefingPreview } from './briefing-scope'
 import { generateWeeklyReview, getWeeklyReview } from './weekly-review'
 import { buildArticleDeepLink, buildTopicDeepLink } from '../deep-link-format'
 import { registerExportWindow } from './export-window-registry'
@@ -259,8 +260,10 @@ export function buildBroadsheetHtml(
   const dateLine = now.toISOString().slice(0, 10)
 
   if (kind === 'daily') {
-    const briefing = getDailyBriefing(request.dateKey, db)
-    if (!briefing) return { ok: false, kind, error: '该日期暂无本地晨报，请先生成今日晨报' }
+    const briefing = request.briefingPreviewRef !== undefined
+      ? readBriefingPreview(db, request.dateKey, request.briefingPreviewRef)
+      : getDailyBriefing(request.dateKey, db)
+    if (!briefing) return { ok: false, kind, error: request.briefingPreviewRef !== undefined ? '所选日报速览已过期，请刷新后重试' : '该日期暂无本地晨报，请先生成今日晨报' }
     const sections: BroadsheetRenderSection[] = [
       {
         heading: '今日头版',

@@ -8,7 +8,6 @@ import type { PersonalTrack } from '@/contracts/progress'
 import { getBuiltInSubtags } from '@/lib/category-subtags'
 import { useI18n } from '@/i18n/useI18n'
 import { startFrontPageListening } from '@/lib/audio-queues'
-import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
 import { getProgressBridge } from '@/platform/progress-bridge'
 import type { DesktopSettingsV1 } from '@/settings/schema'
@@ -29,7 +28,6 @@ type Props = {
   scrollRef?: RefObject<HTMLDivElement | null>
   onOpenTopic: (topicId: string) => void
   onOpenDifference: (topicId: string, difference: ReportDifference) => void
-  coverageTopicId?: string | null
   onToast?: (message: string) => void
 }
 
@@ -40,7 +38,7 @@ function differenceKindKey(kind: ReportDifference['kind']): 'pulse.r17.diffNumbe
 export function FrontPageOverview({
   settings, category, track, lifecycleFilter = 'all', regionFilter = 'all', unreadOnly = false,
   subfilter = 'all', includeBroadAi = false, readTopicIds, onClearFilters,
-  revision, refreshToken, scrollRef, onOpenTopic, onOpenDifference, coverageTopicId, onToast,
+  revision, refreshToken, scrollRef, onOpenTopic, onOpenDifference, onToast,
 }: Props) {
   const { t, locale } = useI18n()
   const bridge = getFrontPageBridge()
@@ -205,7 +203,6 @@ export function FrontPageOverview({
             <EditorialButton size="sm" variant="ghost" onClick={refresh}>{t('pulse.r17.refresh')}</EditorialButton>
           </div>
         </div>
-        {coverageTopicId && <CoverageBlindspotStrip topicId={coverageTopicId} compact className="mt-2" />}
 
         {activeFilterLabels.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5" data-front-page-filters="">

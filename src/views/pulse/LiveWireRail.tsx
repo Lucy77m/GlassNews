@@ -14,7 +14,6 @@ import { cn } from '@/lib/utils'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
-import { BatchReadButtons } from '@/components/common/BatchTriageBar'
 import { isUnverifiedRumorText } from '@/core/rumor-pure'
 import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
 
@@ -63,7 +62,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   unreadOnly?: boolean
   onToggleUnreadOnly?: () => void
   unreadClusterCount?: number
-  onMarkAllRead?: () => void
+  onMarkAllRead?: (list: TopicCluster[]) => void
   isClusterRead?: (cluster: TopicCluster) => boolean
   onToggleClusterRead?: (cluster: TopicCluster) => void
   hasMoreClusters?: boolean
@@ -209,16 +208,12 @@ export const LiveWireRail = memo(function LiveWireRail({
         {onMarkAllRead && (
           <button
             type="button"
-            disabled={unreadClusterCount === 0}
-            onClick={onMarkAllRead}
+            disabled={!visibleClusters.some(cluster => !isClusterRead?.(cluster))}
+            onClick={() => onMarkAllRead(visibleClusters)}
             className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] px-2 py-1 text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <CheckCheck size={13} aria-hidden />{t('channels.allMarkedAsRead')}</button>
         )}
-        <BatchReadButtons
-          keys={clusters.map((cluster) => `topic:${cluster.id}`)}
-          onDone={() => onMarkAllRead?.()}
-        />
       </div>
     )
   )
@@ -308,7 +303,7 @@ const LiveWireRow = memo(function LiveWireRow({
   const metadata = [
     String(index + 1).padStart(2, '0'),
     unverifiedRumor && t('r18.rumor.wireBadge'),
-    isNew && 'NEW',
+    isNew && t('r29.pulse.newListing'),
     maxRankDelta > 0 && '↑' + maxRankDelta,
     streak >= 2 && t('pulse.continuousList') + streak + t('pulse.wheel'),
     cluster.sources[0] && displaySourceName(cluster.sources[0]),
@@ -348,7 +343,7 @@ const LiveWireRow = memo(function LiveWireRow({
       }}
       className={cn('gn-feed-row', onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}>
       <ListTitleText text={cluster.headline} settings={settings} />
-      <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]" title={metadata}>{metadata}</span>
+      <span className={cn('gn-meta mt-1 block truncate text-[var(--ink-subtle)]', read && 'opacity-75')} title={metadata}>{metadata}</span>
     </button>
   )
 

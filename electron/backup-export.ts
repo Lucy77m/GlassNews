@@ -348,6 +348,8 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
   const rawSettings = readStoredSettings()
   const cleanSettings = isPlainObject(rawSettings) ? stripSecretsDeep(rawSettings) : null
   const rawWorkspace = readWorkspaceForBackup(db)
+  // Local acknowledgements are reading activity, not portable transition data.
+  if (rawWorkspace) delete rawWorkspace.backendChangeReadAt
   const cleanWorkspace = rawWorkspace ? stripSecretsDeep(rawWorkspace) : null
 
   const feeds = safeQueryAll(

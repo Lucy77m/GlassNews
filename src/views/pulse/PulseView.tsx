@@ -1,6 +1,5 @@
 import { Plus, RefreshCw } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
 import { GlassButton } from '@/components/liquid-glass'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
@@ -104,6 +103,7 @@ export function PulseView(props: PulseViewProps) {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
       {viewToggle}
       <EntityArchiveWorkspace
+        onExplore={() => setViewMode('front')}
         initialEntity={archiveEntity}
         candidateEntities={archiveCandidates}
         recentClusters={props.allClusters ?? clusters}
@@ -118,7 +118,7 @@ export function PulseView(props: PulseViewProps) {
   if (viewMode === 'catch-up') {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
       {viewToggle}
-      <ProgressWorkspace settings={settings} mode="catch-up" category={category ?? 'all'} revision={revision}
+      <ProgressWorkspace settings={settings} onExplore={() => setViewMode('front')} mode="catch-up" category={category ?? 'all'} revision={revision}
         savedUrls={savedUrls} onSave={onToggleSaveArticle} webViewSuppressed={webViewSuppressed} />
     </section>
   }
@@ -127,7 +127,7 @@ export function PulseView(props: PulseViewProps) {
     return (
       <section aria-label={t('pulse.24HourHotList')} className="gn-sheet flex h-full flex-col overflow-hidden">
         {viewToggle}
-        <RadarWorkspace settings={settings} category={category ?? 'all'} revision={revision}
+        <RadarWorkspace settings={settings} onExplore={() => setViewMode('front')} category={category ?? 'all'} revision={revision}
           savedUrls={savedUrls} onSave={onToggleSaveArticle} onSelectTopic={handleSelectFromRadar}
           webViewSuppressed={webViewSuppressed} />
       </section>
@@ -290,7 +290,7 @@ export function PulseView(props: PulseViewProps) {
           >
             {viewToggle}
             {subfilters}
-            <QuickSetupStrip settings={settings} onSwitchNetworkMode={onSwitchNetworkMode} />
+
             {renderEmptyFeed()}
           </section>
         }

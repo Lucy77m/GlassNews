@@ -182,7 +182,7 @@ export function TrackedTopicDetail({
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => onMarkChangeRead(ch.id)}
-                              >{t('modals.read')}</EditorialButton>
+                              >{t('modals.markAsRead')}</EditorialButton>
                             )}
                           </div>
                         ))}

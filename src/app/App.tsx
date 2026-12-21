@@ -11,7 +11,7 @@ import { getPlatformAdapter } from '@/platform'
 import { GitHubSidebarNav } from '@/views/github/GitHubSidebarNav'
 import { useDesktopWorkspace } from './hooks/useDesktopWorkspace'
 import { submitStandaloneCapture } from '@/lib/capture-standalone'
-import { StabilityBanner } from './components/StabilityBanner'
+import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
 import { ActiveViewRouter } from './components/ActiveViewRouter'
 import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { WorkspaceModals } from './components/WorkspaceModals'
@@ -223,6 +223,7 @@ function MainDesktopApp() {
       savedArticlesCount={savedArticles.length}
       dueReviewCount={dueReviewCapsules.length}
       probe={probe}
+      quickSetup={<QuickSetupStrip settings={settings} onSwitchNetworkMode={handleSwitchNetworkMode} />}
       mainOverlay={
         settingsPresence.mounted ? (
           <Suspense fallback={<p role="status">{t('common.loading')}</p>}><SettingsOverlay
@@ -261,7 +262,6 @@ function MainDesktopApp() {
         <WorkspaceModals {...workspace} />
       }
     >
-      <StabilityBanner />
       <ActiveViewRouter {...workspace} />
     </AppShell>
   )

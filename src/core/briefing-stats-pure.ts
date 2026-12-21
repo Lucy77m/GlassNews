@@ -26,12 +26,17 @@ export function parseJsonSafe<T>(raw: unknown, fallback: T): T {
   }
 }
 
+export function distinctWatchedTopics(updates: DailyBriefingWatchedEntry[]): number {
+  return new Set(updates.map(item => item.topicId)).size
+}
+
 /** R21 确定性晨报导语（Zero-AI，无模型、无外发）。 */
 export function buildDeterministicLeadSummary(params: {
   dateKey: string
   topTopics: DailyBriefingTopicEntry[]
   keywordHits: DailyBriefingKeywordEntry[]
   watchedUpdates: DailyBriefingWatchedEntry[]
+  watchedTopicCount?: number
   githubReleases: DailyBriefingReleaseEntry[]
 }): string {
   const parts: string[] = []
@@ -47,7 +52,8 @@ export function buildDeterministicLeadSummary(params: {
 
   const extras: string[] = []
   if (params.keywordHits.length > 0) extras.push(`命中 ${params.keywordHits.length} 条关注关键词`)
-  if (params.watchedUpdates.length > 0) extras.push(`${params.watchedUpdates.length} 条关注议题有新变化`)
+  const watchedCount = params.watchedTopicCount ?? distinctWatchedTopics(params.watchedUpdates)
+  if (watchedCount > 0) extras.push(`${watchedCount} 条关注议题有新变化`)
   if (params.githubReleases.length > 0) extras.push(`${params.githubReleases.length} 个追踪仓库发布新版`)
   if (extras.length > 0) {
     parts.push(`此外，${extras.join('，')}`)

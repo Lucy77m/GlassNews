@@ -449,8 +449,8 @@ function SourcesCoverageCard({
 
   const s = settings.sources
   const enabledCnCount = CN_ADAPTER_CATALOG.filter(
-    (item) => s.enabledAdapters[item.id] !== false,
-  ).length
+    (item) => s.enabledAdapters[item.id] ?? item.defaultEnabled,
+  ).length + s.cnRssPresets.filter((item) => item.enabled).length
   const enabledGlobalCount = GLOBAL_ADAPTER_CATALOG.filter(
     (item) => s.enabledAdapters[item.id] ?? item.defaultEnabled,
   ).length
@@ -473,17 +473,13 @@ function SourcesCoverageCard({
       <div className="gn-panel space-y-3 p-4 tabular-nums">
         <div className="gn-caption font-semibold text-[var(--ink)]">{t('settings.realTimeSourceCoverageStatistics')}</div>
         <div className="grid grid-cols-2 gap-3 border-t border-[var(--rule)] pt-3">
-          <div>
-            <div className="gn-meta text-[var(--ink-subtle)]">{t('settings.domesticOverseasActivationSources')}</div>
-            <div className="mt-0.5 text-[20px] font-bold text-[var(--accent)]">
-              {enabledCnCount}/{CN_ADAPTER_CATALOG.length} · {enabledGlobalCount}+{enabledPresetRssCount}
-            </div>
-          </div>
-          <div>
-            <div className="gn-meta text-[var(--ink-subtle)]">{t('settings.currentHealthStored')}</div>
-            <div className="mt-0.5 text-[20px] font-bold text-[var(--ink)]">
-              {healthyCount} · {totalItems}{t('common.strip')}</div>
-          </div>
+          {([
+            ['r29.health.domestic', enabledCnCount], ['r29.health.global', enabledGlobalCount + enabledPresetRssCount],
+            ['r29.health.recent', healthyCount], ['r29.health.items', totalItems],
+          ] as const).map(([label, value]) => <dl key={label} className="rounded-[var(--r-sm)] border border-[var(--rule)] p-2">
+            <dt className="gn-meta text-[var(--ink-subtle)]">{t(label)}</dt>
+            <dd className="mt-0.5 text-[20px] font-bold text-[var(--ink)]">{value}</dd>
+          </dl>)}
         </div>
         <div className="gn-caption space-y-1.5 border-t border-[var(--rule)] pt-3 text-[var(--ink-muted)]">
           <div className="flex justify-between">

@@ -50,6 +50,7 @@ import type {
   ArticleHighlight,
   CreateHighlightInput,
   DailyBriefing,
+  DailyBriefingQuery,
   DailyBriefingSummary,
   HighlightColor,
   OfflineMediaStats,
@@ -272,7 +273,7 @@ export function createElectronPlatformAdapter(
         }
         return browserFallback.briefing.list(limit)
       },
-      async generate(options?: { dateKey?: string; sinceAt?: string }): Promise<DailyBriefing> {
+      async generate(options?: DailyBriefingQuery): Promise<DailyBriefing> {
         if (desktopApi.briefingGenerate) {
           return desktopApi.briefingGenerate(options)
         }

@@ -1,6 +1,10 @@
 import type { modals as zhModals } from '../zh-CN/modals'
 
 export const modals: Record<keyof typeof zhModals, string> = {
+  'modals.briefingMoreExports': '내보내기 더 보기',
+  'modals.briefingScope': '브리핑 범위',
+  'modals.briefingCurrentCategory': '현재 분류 · {category}',
+  'modals.briefingWholeSite': '전체 개요',
   'modals.30Days': '30일',
   'modals.7Days': '7일',
   'modals.accurate': '정확한',

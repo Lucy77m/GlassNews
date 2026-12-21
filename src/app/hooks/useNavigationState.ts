@@ -66,7 +66,7 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
   } | null>(null)
   /** 平台与频道双态：会话内保留上次停留态；首次进入为报摊总览。 */
   const [channelMode, setChannelMode] = useState<'overview' | 'reader'>('overview')
-  const [newsstandFilter, setNewsstandFilter] = useState<NewsstandFilter>('pinned')
+  const [newsstandFilter, setNewsstandFilter] = useState<NewsstandFilter>('all')
   const [selectedCategory, setDomainFilter] = useState<ActiveCategoryKey>(() =>
     resolveInitialCategory(settings),
   )

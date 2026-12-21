@@ -356,7 +356,7 @@ describe('R23 W2 · wiring guards', () => {
   it('keeps the palette, quick setup strip and help shortcuts wired', () => {
     const palette = read('src/components/modals/CommandPaletteModal.tsx')
     const quickSetup = read('src/components/pulse/QuickSetupStrip.tsx')
-    const pulse = readModuleSource('src/views/pulse/PulseView.tsx')
+    const welcomeHost = read('src/app/App.tsx')
     const shortcuts = read('src/app/hooks/useGlobalShortcuts.ts')
     const help = read('src/components/modals/HelpGlossaryModal.tsx')
 
@@ -365,7 +365,7 @@ describe('R23 W2 · wiring guards', () => {
     expect(quickSetup).toContain('confirmSwitchToGlobal')
     expect(quickSetup).toContain('onboardingDismissed')
     expect(quickSetup).not.toContain('data-glass-host')
-    expect(pulse).toContain('<QuickSetupStrip')
+    expect(welcomeHost).toContain('quickSetup={<QuickSetupStrip')
     expect(shortcuts).toContain("event.key === '?'")
     expect(shortcuts).toContain('!inInput')
     expect(help).toContain("t('r23.help.shortcutGroups')")

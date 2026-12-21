@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { welcomeProgress } from '@/lib/welcome-progress'
+import { useState, useSyncExternalStore } from 'react'
 import type { NetworkMode } from '@/contracts/glassnews'
 import type { SourcePackId } from '@/contracts/source-packs'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -26,12 +27,13 @@ type QuickSetupStripProps = {
  */
 export function QuickSetupStrip({ settings, onSwitchNetworkMode }: QuickSetupStripProps) {
   const { t } = useI18n()
-  const [hidden, setHidden] = useState(false)
+  const welcomeState = useSyncExternalStore(welcomeProgress.subscribe, welcomeProgress.snapshot, welcomeProgress.snapshot)
   const [pendingConfirm, setPendingConfirm] = useState<SetupPresetId | null>(null)
 
-  if (hidden || settings.reading.onboardingDismissed) return null
+  if (welcomeState === 'collapsed' || (settings.reading.onboardingDismissed && welcomeState !== 'opened')) return null
 
   const dismissForever = () => {
+    welcomeProgress.skip()
     updateSettings((prev) => ({
       ...prev,
       reading: { ...prev.reading, onboardingDismissed: true },
@@ -39,6 +41,7 @@ export function QuickSetupStrip({ settings, onSwitchNetworkMode }: QuickSetupStr
   }
 
   const applyPreset = (preset: SetupPresetId) => {
+    welcomeProgress.skip()
     setPendingConfirm(null)
     if (preset === 'creator') {
       updateSettings((prev) => ({
@@ -154,7 +157,7 @@ export function QuickSetupStrip({ settings, onSwitchNetworkMode }: QuickSetupStr
             >
               {t('r23.setup.creator')}
             </EditorialButton>
-            <EditorialButton variant="ghost" size="sm" onClick={() => setHidden(true)}>
+            <EditorialButton variant="ghost" size="sm" onClick={welcomeProgress.skip}>
               {t('r23.setup.skip')}
             </EditorialButton>
             <EditorialButton variant="ghost" size="sm" onClick={dismissForever}>

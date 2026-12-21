@@ -1,6 +1,10 @@
 import type { modals as zhModals } from '../zh-CN/modals'
 
 export const modals: Record<keyof typeof zhModals, string> = {
+  'modals.briefingMoreExports': 'その他の書き出し',
+  'modals.briefingScope': '対象範囲',
+  'modals.briefingCurrentCategory': '選択中 · {category}',
+  'modals.briefingWholeSite': '全体の概況',
   'modals.30Days': '30日',
   'modals.7Days': '7日間',
   'modals.accurate': '正確な',

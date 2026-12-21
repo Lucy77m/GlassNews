@@ -120,14 +120,15 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
   const handleSaveSnapshot = (clusterId: string) => {
     const target = resolveEffectiveCluster(clusterId)
     if (!target) return
+    const backendOwned = getPlatformAdapter().runtime === 'electron' && backendClusters.some(cluster => cluster.id === target.id)
     let diffCount = 0
     updateWorkspace((current) => {
-      const res = saveManualTopicSnapshot(current, target)
+      const res = saveManualTopicSnapshot(current, target, undefined, backendOwned ? 'sqlite' : 'workspace')
       diffCount = res.changeCount
       return res.workspace
     })
     showToast(
-      diffCount > 0 ? t('common.snapshotSavedWithChangesRecorded', { diffCount }) : t('common.hotspotSnapshotSavedNoIndicator'),
+      diffCount > 0 ? t('common.snapshotSavedWithChangesRecorded', { diffCount }) : t(backendOwned ? 'dossier.savedSuccess' : 'common.hotspotSnapshotSavedNoIndicator'),
     )
   }
 

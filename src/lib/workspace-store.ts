@@ -216,6 +216,10 @@ export function sanitizeWorkspace(raw: unknown, seedClusters: TopicCluster[] = d
     trackings,
     snapshots,
     changes,
+    ...(isRecord(raw.backendChangeReadAt) ? {
+      backendChangeReadAt: Object.fromEntries(Object.entries(raw.backendChangeReadAt)
+        .filter((entry): entry is [string, string] => entry[0].length > 0 && isDate(entry[1]))),
+    } : {}),
     capsules,
     customClusters,
     appendedSourcesByCluster,
@@ -338,6 +342,19 @@ export function getTotalUnreadWatchingChanges(workspace: WorkspaceV1, now = new 
     (sum, topicId) => sum + getUnreadChangeCountForTopic(workspace, topicId, now),
     0,
   )
+}
+
+/** Consume the same reconciled timeline the UI renders, including SQLite-only transitions. */
+export function getWatchingTimelineUnreadCounts(workspace: WorkspaceV1, changes: WorkspaceV1['changes'], now = new Date()) {
+  const byTopic: Record<string, number> = Object.create(null)
+  const watching = new Set(Object.keys(workspace.trackings).filter(id => getEffectiveTracking(workspace, id, now).status === 'watching'))
+  let total = 0
+  for (const change of changes) {
+    if (change.readAt || !watching.has(change.topicId)) continue
+    byTopic[change.topicId] = (byTopic[change.topicId] ?? 0) + 1
+    total++
+  }
+  return { byTopic, total }
 }
 
 export function getDueReviewCapsules(workspace: WorkspaceV1, settings?: Pick<SettingsV1, 'reminders'>, now = new Date()): PredictionCapsule[] {

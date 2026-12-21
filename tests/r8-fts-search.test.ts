@@ -158,6 +158,16 @@ function createSeededSearchDb(): DatabaseSync {
 }
 
 describe('R8 Wave 5: SQLite FTS5 trigram hybrid search', () => {
+  it('attaches the linked topic to an indexed source even when the reader has not loaded that topic', () => {
+    const db = createSeededSearchDb()
+    try {
+      db.prepare('INSERT INTO topic_sources(topic_id, source_id) VALUES (?, ?)').run('t-1', 's-1')
+      rebuildSearchIndex(db)
+      const result = querySearchIndex({ query: 'DeepSeek', scope: 'sources' }, db)
+      expect(result.hits).toContainEqual(expect.objectContaining({ docId: 'source:s-1', entityId: 's-1', topicId: 't-1' }))
+    } finally { db.close() }
+  })
+
   it('indexes all 7 entity kinds and reports accurate stats', () => {
     const db = createSeededSearchDb()
     const stats = rebuildSearchIndex(db)

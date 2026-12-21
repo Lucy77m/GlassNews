@@ -94,6 +94,8 @@ export interface WorkspaceV1 {
   trackings: Record<string, TopicTracking>
   snapshots: TopicSnapshot[]
   changes: TopicChange[]
+  /** Local read receipts for native timeline rows. No second copy of the transition. */
+  backendChangeReadAt?: Record<string, string>
   capsules: PredictionCapsule[]
   customClusters: TopicCluster[]
   appendedSourcesByCluster: Record<string, SourceItem[]>

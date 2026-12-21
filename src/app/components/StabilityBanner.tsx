@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { stability } from '@/platform/stability'
 import { getR23Bridge } from '@/platform/r23-bridge'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { useI18n } from '@/i18n/useI18n'
 import { showToast } from '@/lib/toast-store'
 
-export function StabilityBanner() {
+export function StabilityBanner({ fallback = null }: { fallback?: ReactNode }) {
   const {t}=useI18n()
   const [state,setState]=useState(()=>stability?.state())
   const [checking, setChecking] = useState(false)
@@ -17,7 +17,7 @@ export function StabilityBanner() {
     if (next?.fault) setHidden('')
   }),[])
   const reason=state?.fault || (state?.safe?'safe':state?.unclean?'unclean':'')
-  if (!state || !reason || hidden===reason) return null
+  if (!state || !reason || hidden===reason) return fallback
   const retryStorage = async () => {
     if (!stability || checking) return
     setChecking(true)
@@ -30,7 +30,7 @@ export function StabilityBanner() {
       setChecking(false)
     }
   }
-  return <aside role="alert" className="absolute inset-x-4 top-12 z-50 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--rule)] bg-[var(--sheet)] p-3 text-sm text-[var(--ink)]">
+  return <aside role="alert" data-stability-banner="" className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--rule)] bg-[var(--sheet)] p-3 text-sm text-[var(--ink)]">
     {state.safe && <strong>{t('r24.safe')}</strong>}
     {state.unclean && <span>{t('r24.unclean')}</span>}
     {state.fault && <span>{t('r24.fault')} ({state.fault})</span>}

@@ -1,5 +1,4 @@
 import type { CommandItem } from '@/components/modals/palette-types'
-import type { SearchQueryResult } from '@/contracts/r8'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { CornerDownLeft, Pin, Search, X } from 'lucide-react'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
@@ -14,6 +13,7 @@ import { getR23Bridge } from '@/platform/r23-bridge'
 import { showToast } from '@/lib/toast-store'
 import { CachedArticlePreview } from './CachedArticlePreview'
 import { PaletteResultsList } from './PaletteResultsList'
+import { dedupeJumpResults } from './paletteJumpResults'
 import { consumePaletteIntent } from '@/lib/palette-intent'
 import { usePaletteCommandItems, type CommandGroupId } from './usePaletteCommandItems'
 import { usePaletteSearch } from './usePaletteSearch'
@@ -273,19 +273,20 @@ export function CommandPaletteModal({
   const filteredItems = useMemo(() => {
     const trimmed = query.trim().toLowerCase()
     // Built-ins and live clusters cannot satisfy scope/time filters.
-    if (filteredSearch) return allItems.filter((item) => item.group === 'search')
+    if (filteredSearch) return dedupeJumpResults(allItems.filter((item) => item.group === 'search'), scope)
     if (!trimmed) return allItems
     const tokens = trimmed.split(/\s+/).filter(Boolean)
-    return allItems.filter((item) => {
+    return dedupeJumpResults(allItems.filter((item) => {
       if (item.group === 'search') return true
       const haystack = `${item.label} ${item.subtitle ?? ''} ${item.keywords}`.toLowerCase()
       return tokens.every((tok) => haystack.includes(tok))
-    })
-  }, [allItems, query, filteredSearch])
+    }), scope)
+  }, [allItems, query, filteredSearch, scope])
 
   // Local hits arrive after built-in commands. Preserve a deliberate choice
   // instead of allowing the insertion to silently retarget the Enter key.
-  const highlightedIdx = Math.max(0, filteredItems.findIndex((item) => item.id === highlightedId))
+  const highlightedIdx = Math.max(0, filteredItems.findIndex((item) =>
+    item.id === highlightedId || (highlightedId !== null && item.alternateIds?.includes(highlightedId))))
 
   useEffect(() => {
     const target = itemRefs.current[highlightedIdx]
@@ -327,7 +328,7 @@ export function CommandPaletteModal({
 
   const results = !preview && (
     <>
-        {renderCommandInput({ filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, t, searchingLocal, searchFailed, retry, searchResult })}
+        {renderCommandInput({ filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, t, searchingLocal, searchFailed, retry })}
 
         {renderSearchScopes({ t, scope, setHighlightedId, setScope, inputRef, timeRange, setTimeRange })}
 
@@ -357,7 +358,8 @@ export function CommandPaletteModal({
               <span>{t('modals.open')}</span>
             </span>
           </div>
-          <span role="status" className="tabular-nums">
+          <span role="status" className="tabular-nums" title={searchResult && !searchingLocal
+            ? `${searchResult.mode.toUpperCase()} · ${searchResult.tookMs}ms` : undefined}>
             {searchingLocal ? t('modals.searching') : searchFailed ? t('modals.localSearchFailed') : t('modals.results', { length: filteredItems.length })}
           </span>
         </div>
@@ -479,7 +481,6 @@ function renderCommandInput({
   searchingLocal,
   searchFailed,
   retry,
-  searchResult,
 }: {
   filteredItems: CommandItem[]
   highlightedIdx: number
@@ -492,7 +493,6 @@ function renderCommandInput({
   searchingLocal: boolean
   searchFailed: boolean
   retry: () => void
-  searchResult: SearchQueryResult | null
 }) {
   return (
     <div className="flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
@@ -530,11 +530,6 @@ function renderCommandInput({
             inputRef.current?.focus()
           }}
         >{t('modals.localRetrievalFailedTryAgain')}</button>
-      )}
-      {!searchingLocal && searchResult && query.trim().length > 0 && (
-        <span className="gn-meta shrink-0 rounded-[var(--r-pill)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[12px] text-[var(--ink-subtle)]">
-          {searchResult.mode === 'fts5' ? 'FTS5' : t('modals.accurate')} · {searchResult.tookMs}ms
-        </span>
       )}
       <kbd className="gn-kbd shrink-0">Esc</kbd>
     </div>

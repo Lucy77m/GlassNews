@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, GripVertical, LayoutGrid, Star, StarOff } from 'lucide-react'
-import { resolveChannelAccordion, type ChannelDirectoryModel, type ChannelEntry } from '@/lib/channel-directory'
+import { enabledNewsstandEntries, resolveChannelAccordion, type ChannelDirectoryModel, type ChannelEntry } from '@/lib/channel-directory'
 import { cn } from '@/lib/utils'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { usePointerReorder } from '@/lib/use-pointer-reorder'
@@ -130,7 +130,7 @@ export function ChannelDirectory({
             : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
         <LayoutGrid size={14} aria-hidden />
         <span className="truncate">{t('common.newsstandOverview')}</span>
-        <span className="gn-meta ml-auto shrink-0 tabular-nums text-[var(--ink-subtle)]">{model.entries.length}</span>
+        <span className="gn-meta ml-auto shrink-0 tabular-nums text-[var(--ink-subtle)]">{enabledNewsstandEntries(model).length}</span>
       </button>
 
       <div className="mt-1.5 mb-1 flex items-center justify-between px-2.5">

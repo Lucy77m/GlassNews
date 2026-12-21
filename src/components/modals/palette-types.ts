@@ -15,6 +15,8 @@ export type CommandItem = {
   label: string
   subtitle?: string
   keywords: string
+  jump?: { kind: 'topic' | 'source'; topicId?: string; url?: string }
+  alternateIds?: readonly string[]
   shortcut?: string
   active?: boolean
   themeSwatch?: { canvas: string; sheet: string; accent: string }

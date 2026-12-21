@@ -60,6 +60,7 @@ import type {
   ArticleHighlight,
   CreateHighlightInput,
   DailyBriefing,
+  DailyBriefingQuery,
   DailyBriefingSummary,
   HighlightColor,
   OfflineMediaStats,
@@ -277,7 +278,7 @@ export interface GlassNewsDesktopBridge {
   }) => Promise<VaultExportResult>
   briefingGet?: (dateKey?: string) => Promise<DailyBriefing | null>
   briefingList?: (limit?: number) => Promise<DailyBriefingSummary[]>
-  briefingGenerate?: (options?: { dateKey?: string; sinceAt?: string }) => Promise<DailyBriefing>
+  briefingGenerate?: (options?: DailyBriefingQuery) => Promise<DailyBriefing>
   alertsList?: () => Promise<AlertItem[]>
   alertsDismiss?: (id: string) => Promise<AlertItem[]>
   alertsClear?: () => Promise<boolean>
@@ -339,7 +340,7 @@ export interface PlatformAdapter {
   briefing: {
     get(dateKey?: string): Promise<DailyBriefing | null>
     list(limit?: number): Promise<DailyBriefingSummary[]>
-    generate(options?: { dateKey?: string; sinceAt?: string }): Promise<DailyBriefing>
+    generate(options?: DailyBriefingQuery): Promise<DailyBriefing>
   }
   alerts: {
     list(): Promise<AlertItem[]>

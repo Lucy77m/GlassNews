@@ -6,7 +6,7 @@ import type { SourceItem } from '@/contracts/glassnews'
 import type { FeedGroupNode } from '@/contracts/r22'
 import { getPlatformAdapter } from '@/platform'
 import { getR22Bridge } from '@/platform/r22-bridge'
-import { filterNewsstandChannels, type NewsstandRegion } from '@/lib/channel-directory'
+import { enabledNewsstandEntries, filterNewsstandChannels, type NewsstandRegion } from '@/lib/channel-directory'
 import { useI18n } from '@/i18n/useI18n'
 import { getTitle, previewKey } from './channel-labels'
 import { type ChannelsViewProps } from './channel-types'
@@ -156,6 +156,8 @@ export function useChannelOverview({
     }))
     if (!channels.length) {
       setPreviews({})
+      setPreviewsLoading(false)
+      setPreviewsError(null)
       return
     }
     let active = true
@@ -199,6 +201,7 @@ export function useChannelOverview({
     mode,
     onModeChange,
     directory,
+    totalSources: enabledNewsstandEntries(directory).length,
     newsstandFilter,
     onNewsstandFilterChange,
     pinnedChannelKeys,

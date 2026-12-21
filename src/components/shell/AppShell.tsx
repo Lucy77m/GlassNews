@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 import { Sidebar } from './Sidebar'
 import { TopUtilityBar } from './TopUtilityBar'
 import { WindowControls } from './WindowControls'
+import { StabilityBanner } from '@/app/components/StabilityBanner'
+import { welcomeProgress } from '@/lib/welcome-progress'
 import { LocaleNetworkNotice } from './LocaleNetworkNotice'
 import { BroadsheetAudioBar } from '@/components/reader/BroadsheetAudioBar'
 import { AudioQueueDrawer } from '@/components/audio/AudioQueueDrawer'
@@ -63,6 +65,7 @@ type AppShellProps = {
   unreadWatchingCount?: number
   savedArticlesCount?: number
   dueReviewCount?: number
+  quickSetup?: ReactNode
   mainOverlay?: ReactNode
   probe: LiquidGlassProbe | null
   children: ReactNode
@@ -119,6 +122,7 @@ export function AppShell({
   savedArticlesCount = 0,
   dueReviewCount = 0,
   mainOverlay,
+  quickSetup,
   probe,
   children,
   overlays,
@@ -221,9 +225,11 @@ export function AppShell({
 
         <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
           <div ref={topBarWrapRef} className="relative z-20 shrink-0">
-            <LocaleNetworkNotice networkMode={networkMode} onSwitchToGlobal={onToggleNetworkMode} />
+            <StabilityBanner fallback={<LocaleNetworkNotice networkMode={networkMode} onSwitchToGlobal={onToggleNetworkMode}
+              fallback={!settingsOpen && view === 'realtime' ? quickSetup : null} />} />
             <TopUtilityBar
               view={view}
+              onOpenQuickSetup={!settingsOpen ? () => { onViewChange('realtime'); welcomeProgress.reopen() } : undefined}
               cluster={cluster}
               contextLabel={contextLabel}
               hideRailToggle={hideRailToggle}

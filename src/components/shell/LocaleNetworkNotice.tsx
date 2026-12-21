@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Globe2, X } from 'lucide-react'
 import type { NetworkMode } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
@@ -21,20 +21,16 @@ function readDismissed(locale: string): boolean {
 export function LocaleNetworkNotice({
   networkMode,
   onSwitchToGlobal,
+  fallback = null,
 }: {
+  fallback?: ReactNode
   networkMode?: NetworkMode
   onSwitchToGlobal?: () => void
 }) {
   const { locale, t } = useI18n()
   const [dismissedLocale, setDismissedLocale] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (locale === 'zh-CN') return
-    if (readDismissed(locale)) setDismissedLocale(locale)
-  }, [locale])
-
-  if (locale === 'zh-CN' || networkMode !== 'cn-direct') return null
-  if (dismissedLocale === locale) return null
+  if (locale === 'zh-CN' || networkMode !== 'cn-direct' || dismissedLocale === locale || readDismissed(locale)) return fallback
 
   const dismiss = () => {
     try {

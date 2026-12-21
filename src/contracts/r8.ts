@@ -1,3 +1,4 @@
+import type { TopicCategory } from './glassnews'
 import type { HighlightCategory } from './r23'
 
 export type HighlightColor = 'amber' | 'pine' | 'vermilion'
@@ -139,6 +140,8 @@ export interface DailyBriefingKeywordEntry {
 }
 
 export interface DailyBriefingWatchedEntry {
+  /** Absent in pre-R29 archives. */
+  changeId?: string
   topicId: string
   headline: string
   changeSummary: string
@@ -154,16 +157,29 @@ export interface DailyBriefingReleaseEntry {
   publishedAt: string
 }
 
+export interface DailyBriefingQuery {
+  dateKey?: string
+  sinceAt?: string
+  category?: TopicCategory | `custom:${string}`
+  includeBroadAi?: boolean
+  /** Explicit current custom-category membership; an empty list must match nothing. */
+  topicIds?: string[]
+}
+
 export interface DailyBriefing {
   id: string
   dateKey: string
   generatedAt: string
   sinceAt?: string
   leadSummary: string
+  /** Ephemeral, local export reference for a category edition, never stored in the daily archive. */
+  previewRef?: string
   aiPolishedLead?: string
   topTopics: DailyBriefingTopicEntry[]
   keywordHits: DailyBriefingKeywordEntry[]
   watchedUpdates: DailyBriefingWatchedEntry[]
+  /** All distinct watched topics in scope before limiting the detail rows. */
+  watchedTopicCount?: number
   githubReleases: DailyBriefingReleaseEntry[]
   totalItems: number
 }
@@ -242,6 +258,8 @@ export interface SearchHit {
   docId: string
   kind: SearchDocKind
   entityId: string
+  /** Linked news topic, when known; a source's own ID remains entityId. */
+  topicId?: string
   title: string
   snippet: string
   matchedTranslation?: boolean

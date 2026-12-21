@@ -23,7 +23,7 @@ export function useTopicHistory(
   const watchedIdsKey = [...watchedTopicIds].sort().join(',')
 
   useEffect(() => {
-    if (!id && !watchlist) {
+    if (!id && !watchlist && !watchedIdsKey) {
       setSnapshots([])
       setChanges([])
       return
@@ -31,11 +31,11 @@ export function useTopicHistory(
     let active = true
     const backend = getPlatformAdapter().backend
     const watchedIds = watchedIdsKey ? watchedIdsKey.split(',') : []
-    const changesPromise = watchlist
-      ? watchedIds.length === 0
-        ? Promise.resolve([] as BackendChangeRecord[])
-        : backend.listChanges(watchedIds)
-      : backend.listChanges(id)
+    // The shell's unread counter remains visible outside Watchlist. Include watched topics in
+    // the same bounded, scoped batch instead of letting the badge shrink to the current topic.
+    const requested = [...new Set([...watchedIds, ...(!watchlist && id ? [id] : [])])]
+    const changesPromise = !watchlist && id && !watchedIds.length ? backend.listChanges(id)
+      : requested.length ? backend.listChanges(requested) : Promise.resolve([] as BackendChangeRecord[])
     void Promise.all([
       id ? backend.listSnapshots(id) : Promise.resolve([] as BackendSnapshotRecord[]),
       changesPromise,

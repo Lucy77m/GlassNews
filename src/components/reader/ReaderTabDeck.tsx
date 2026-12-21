@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { X } from 'lucide-react'
 import type { SourceItem } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
@@ -6,10 +6,11 @@ import { cn } from '@/lib/utils'
 import {
   activateReaderTabInDeck,
   closeReaderTabInDeck,
+  clearReaderTabsInDeck,
   cycleReaderTabInDeck,
   getReaderTabsSnapshot,
   MAX_READER_TABS,
-  openReaderTabInDeck,
+  replaceReaderTabInDeck,
   subscribeReaderTabs,
 } from '@/lib/reader-tabs'
 import { useSettings } from '@/settings/store'
@@ -29,30 +30,22 @@ export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
   const { settings } = useSettings()
   const snapshot = useSyncExternalStore(subscribeReaderTabs, getReaderTabsSnapshot, getReaderTabsSnapshot)
   const lastPropKeyRef = useRef<string>('')
-  const { onToast } = readerProps
   const activeEntry = snapshot.tabs.find((tab) => tab.id === snapshot.activeId) ?? null
-  const effectiveSource = activeEntry?.source ?? source
-  const notifyToast = useEffectEvent((message: string) => onToast?.(message))
+  const effectiveSource = activeEntry?.source
 
   useEffect(() => {
     if (!source) return
     const key = `${source.id}|${source.url}`
     if (lastPropKeyRef.current === key) return
     lastPropKeyRef.current = key
-    const result = openReaderTabInDeck(source)
-    if (result.replacedId) queueMicrotask(() => notifyToast(t('r20.tabs.maxReached')))
-  }, [source, t])
+    replaceReaderTabInDeck(source)
+  }, [source])
 
   const closeActiveTab = useCallback(() => {
     const current = getReaderTabsSnapshot()
     if (!current.activeId) return
-    const next = closeReaderTabInDeck(current.activeId)
-    if (next.tabs.length === 0 && source) {
-      const reopened = openReaderTabInDeck(source)
-      lastPropKeyRef.current = `${source.id}|${source.url}`
-      if (!reopened.added) return
-    }
-  }, [source])
+    closeReaderTabInDeck(current.activeId)
+  }, [])
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -76,16 +69,17 @@ export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
     return () => window.removeEventListener('keydown', handler)
   }, [closeActiveTab, settings.shortcuts.keymap])
 
-  if (!effectiveSource) return null
+  if (!effectiveSource) return source ? (
+    <div className="grid h-full place-items-center" data-reader-empty="">
+      <button type="button" className="gn-caption text-[var(--accent)]" onClick={() => replaceReaderTabInDeck(source)}>{t('r29.tabs.reopen')}</button>
+    </div>
+  ) : null
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden" data-reader-tab-deck="">
-      {snapshot.tabs.length > 1 && (
-        <div
-          role="tablist"
-          aria-label={t('r20.tabs.deckLabel')}
-          className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--rule)] bg-[var(--paper)] px-2 py-1"
-        >
+      {snapshot.tabs.length > 0 && (
+        <div className="flex shrink-0 items-center gap-1 border-b border-[var(--rule)] bg-[var(--paper)] px-2 py-1">
+          {snapshot.tabs.length > 1 ? <div role="tablist" aria-label={t('r20.tabs.deckLabel')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {snapshot.tabs.map((tab) => {
             const isActive = tab.id === snapshot.activeId
             return (
@@ -122,8 +116,7 @@ export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
                   className="cursor-pointer rounded-[var(--r-2xs)] p-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
                   onClick={(event) => {
                     event.stopPropagation()
-                    const next = closeReaderTabInDeck(tab.id)
-                    if (next.tabs.length === 0 && source) openReaderTabInDeck(source)
+                    closeReaderTabInDeck(tab.id)
                   }}
                 >
                   <X size={11} aria-hidden />
@@ -131,9 +124,13 @@ export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
               </div>
             )
           })}
+          </div> : <span className="gn-caption min-w-0 flex-1 truncate" title={activeEntry?.title}>{activeEntry?.title}</span>}
           <span className="gn-meta ml-auto shrink-0 px-1 text-[var(--ink-subtle)] tabular-nums">
             {snapshot.tabs.length}/{MAX_READER_TABS}
           </span>
+          <button type="button" className="gn-meta shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]" onClick={clearReaderTabsInDeck}>
+            {t('r29.tabs.closeAll')}
+          </button>
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-hidden">

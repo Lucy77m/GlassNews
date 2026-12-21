@@ -1,3 +1,4 @@
+import { topicHeatScore } from '@/core/r29-source-metrics'
 import type { BackendDebateRun } from '@/contracts/backend'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { ContentState } from './ContentState'
@@ -46,10 +47,12 @@ export function AnalysisUnavailable({
   onRestoreDebateRun,
 }: AnalysisUnavailableProps) {
   const { t } = useI18n()
+  const score = kind === 'debate' ? topicHeatScore(cluster.heatIndex) : undefined
 
   const renderUnavailableState = () => (
     <ContentState title={kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}>
       <p className="font-semibold text-[var(--ink)]">{cluster.headline}</p>
+      {score !== undefined && <p className="gn-meta">{t('r29.heat.topic', { score })}</p>}
       <p className="mt-2">{t('common.theCollectedMaterialsCanBe')}</p>
       {error && (
         <p

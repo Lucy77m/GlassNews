@@ -58,6 +58,9 @@ export function paletteSearch(options: PaletteCommandItemOptions, t: ReturnType<
         return {
           id: `search-${hit.docId}`,
           group: 'search',
+          jump: hit.kind === 'topic' || hit.kind === 'source'
+            ? { kind: hit.kind, topicId: hit.kind === 'topic' ? hit.entityId : hit.topicId, url: hit.url }
+            : undefined,
           label: hit.title,
           subtitle: hit.snippet ? `${prefix} · ${hit.snippet}` : prefix,
           keywords: `${trimmedQuery} ${hit.title} ${hit.snippet}`,
@@ -132,6 +135,7 @@ export function paletteSearch(options: PaletteCommandItemOptions, t: ReturnType<
               onSelectSource({
                 url: hit.url,
                 title: hit.title,
+                topicId: hit.topicId,
                 platform: hit.platform as Platform | undefined,
                 sourceLabel: hit.sourceLabel,
               })
