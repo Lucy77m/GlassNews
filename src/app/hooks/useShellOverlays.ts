@@ -1,11 +1,11 @@
 import type { CustomTopicRule } from '@/settings/schema'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { useAlertsState } from '@/lib/use-alerts'
 import { getPlatformAdapter } from '@/platform'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import { type LiquidGlassProbe } from '@/lib/liquid-glass-probe'
-import { type SettingsSectionId } from '@/settings/schema'
+import { useSettingsPanelNavigation, type SettingsShortcutTarget } from './useSettingsPanelNavigation'
 import { useDesktopSettings } from '@/settings/store'
 
 type DrawerState =
@@ -31,9 +31,12 @@ export function useShellOverlays({ isCaptureWindow }: {
   const [topicEditor, setTopicEditor] = useState<{ scope: CustomTopicRule['scope']; rule?: CustomTopicRule } | null>(null)
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
   const [settingsRailCollapsed, setSettingsRailCollapsed] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('appearance')
+  const { openAtSettingsTarget, ...settingsNavigation } = useSettingsPanelNavigation()
   const [drawer, setDrawer] = useState<DrawerState>(null)
+  const openSettingsTarget = useCallback((target: SettingsShortcutTarget) => {
+    setDrawer(null)
+    openAtSettingsTarget(target)
+  }, [openAtSettingsTarget])
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(isCaptureWindow)
   const [exportOpen, setExportOpen] = useState(false)
@@ -51,7 +54,7 @@ export function useShellOverlays({ isCaptureWindow }: {
   const [probe, setProbe] = useState<LiquidGlassProbe | null>(null)
   return {
     utilityMenuOpen, setUtilityMenuOpen, topicEditor, setTopicEditor, categoryMenuOpen, setCategoryMenuOpen, settingsRailCollapsed,
-    setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer,
+    setSettingsRailCollapsed, ...settingsNavigation, openSettingsTarget, drawer, setDrawer,
     commandPaletteOpen, setCommandPaletteOpen, quickCaptureOpen, setQuickCaptureOpen, exportOpen, setExportOpen, helpOpen,
     setHelpOpen, briefingOpen, setBriefingOpen, alerts, dismissAlert, clearAlerts, probe,
     setProbe,

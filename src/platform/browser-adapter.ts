@@ -30,7 +30,7 @@ import type {
   OfflineMediaStats,
   OfflineSnapshotResult,
   ReadingProgress,
-  SaveReadingProgressInput,
+  ReadingProgressWriteInput,
   SearchIndexStats,
   SearchQueryInput,
   SearchQueryResult,
@@ -231,9 +231,19 @@ export function createBrowserPlatformAdapter(
         const normalized = normalizeReadUrl(articleUrl) || articleUrl.trim()
         return list.find((item) => item.normalizedUrl === normalized) ?? null
       },
-      async save(input: SaveReadingProgressInput): Promise<ReadingProgress | null> {
+      async save(input: ReadingProgressWriteInput): Promise<ReadingProgress | null> {
         const normalizedUrl = normalizeReadUrl(input.articleUrl) || input.articleUrl.trim()
         if (!normalizedUrl) return null
+        if ('action' in input) {
+          if (typeof localStorage === 'undefined' || (input.action !== 'remove' && input.action !== 'complete')) return null
+          const rows = await this.list(500)
+          const target = rows.find((item) => item.normalizedUrl === normalizedUrl && item.updatedAt === input.expectedUpdatedAt)
+          if (!target) return null
+          const remaining = rows.filter((item) => item.normalizedUrl !== normalizedUrl)
+          const completed = { ...target, scrollRatio: 1, updatedAt: new Date().toISOString() }
+          localStorage.setItem(readingProgressKey, JSON.stringify(input.action === 'remove' ? remaining : [completed, ...remaining]))
+          return input.action === 'remove' ? target : completed
+        }
         const nextItem: ReadingProgress = {
           normalizedUrl,
           articleUrl: input.articleUrl.trim(),

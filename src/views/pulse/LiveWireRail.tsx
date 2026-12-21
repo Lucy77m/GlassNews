@@ -18,12 +18,8 @@ import { cn } from '@/lib/utils'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
-import { isUnverifiedRumorText } from '@/core/rumor-pure'
+import { filterPulseWireTopics, isWireUnverifiedRumor } from './pulse-wire-visibility'
 import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
-
-function isWireUnverifiedRumor(cluster: TopicCluster): boolean {
-  return isUnverifiedRumorText(cluster.headline, cluster.neutralSummary ?? '')
-}
 
 export type PulseSortMode = 'heat' | 'latest' | 'gap'
 export type PulseLifecycleFilter = 'all' | 'new' | 'surging' | 'cross'
@@ -38,7 +34,7 @@ const getTitle = (item: TopicCluster) => item.headline
 const getKey = (item: TopicCluster) => item.id
 
 export const LiveWireRail = memo(function LiveWireRail({
-  settings, regionFilter, onRegionChange, showRegions, clusters, selectedClusterId,
+  settings, regionFilter, onRegionChange, showRegions, clusters, selectedClusterId, keyboardCursorId,
   sortMode, onSortChange, trackings, unreadCountByTopic, onToggleWatch, syncing,
   mutedCount = 0, onOpenSourcesSettings, onSelectCluster, onOpenClusterInNewTab, collapsed = false, translationVisible = true,
   unreadOnly = false, onToggleUnreadOnly, unreadClusterCount = 0, onMarkAllRead,
@@ -53,6 +49,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   showRegions: boolean
   clusters: TopicCluster[]
   selectedClusterId: string
+  keyboardCursorId?: string
   sortMode: PulseSortMode
   onSortChange: (mode: PulseSortMode) => void
   trackings: Record<string, TopicTracking>
@@ -84,12 +81,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   const { mutedKeywords, boostKeywords } = settings.sources
   const selectedCluster = clusters.find((cluster) => cluster.id === selectedClusterId) ?? null
   const hideUnverified = settings.reading.hideUnverifiedRumorsInWire === true
-  const hiddenTopicSet = new Set(settings.reading.hiddenTopicIds ?? [])
-  const visibleClusters = clusters.filter((c) => {
-    if (hiddenTopicSet.has(c.id)) return false
-    if (hideUnverified && isWireUnverifiedRumor(c)) return false
-    return true
-  })
+  const visibleClusters = filterPulseWireTopics(clusters, settings.reading.hiddenTopicIds, hideUnverified)
   const gapAvailable = canSortByGap ?? visibleClusters.some((cluster) => hasBilingualTopic(cluster))
   const surgingAvailable = visibleClusters.some((cluster) => hasSurgingEvidence(cluster))
   const toggleHideUnverified = () => {
@@ -130,14 +122,14 @@ export const LiveWireRail = memo(function LiveWireRail({
   ) : undefined
   const renderLiveWireRow = useCallback((cluster: TopicCluster, index: number) => (
     <LiveWireRow cluster={cluster} index={index} settings={settings}
-      active={cluster.id === selectedClusterId} tracking={trackings[cluster.id]}
+      active={cluster.id === selectedClusterId} keyboardCursor={cluster.id === keyboardCursorId} tracking={trackings[cluster.id]}
       unread={unreadCountByTopic[cluster.id] ?? 0} onToggleWatch={onToggleWatch}
       onSelectCluster={onSelectCluster}
       onOpenInNewTab={onOpenClusterInNewTab}
       onHideTopic={hideSimilarTopic}
       read={isClusterRead ? isClusterRead(cluster) : false}
       onToggleRead={onToggleClusterRead} />
-  ), [settings, selectedClusterId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideSimilarTopic, isClusterRead, onToggleClusterRead])
+  ), [settings, selectedClusterId, keyboardCursorId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideSimilarTopic, isClusterRead, onToggleClusterRead])
 
   const renderLifecycleFilter = () => (
     onLifecycleFilterChange && (
@@ -270,23 +262,26 @@ export const LiveWireRail = memo(function LiveWireRail({
           {syncing ? t('pulse.obtainingRealTimeHotSpots') : unreadOnly ? t('pulse.allHaveBeenReadUnder') : t('pulse.thereAreCurrentlyNoHot')}
         </p>
       )}
-      <VirtualList items={visibleClusters} getKey={getKey} scrollRef={scrollRef}
-        estimateItemHeight={RAIL_ROW_HEIGHT} enabled={!collapsed} onVisibleRangeChange={setRange}
-        selectedIndex={visibleClusters.findIndex((item) => item.id === selectedClusterId)}
-        renderRow={renderLiveWireRow}
-      />
+      <div data-pulse-key-rail="" tabIndex={-1}>
+        <VirtualList items={visibleClusters} getKey={getKey} scrollRef={scrollRef}
+          estimateItemHeight={RAIL_ROW_HEIGHT} enabled={!collapsed} onVisibleRangeChange={setRange}
+          selectedIndex={visibleClusters.findIndex((item) => item.id === (keyboardCursorId ?? selectedClusterId))}
+          renderRow={renderLiveWireRow}
+        />
+      </div>
     </RailColumn>
   )
 })
 
 const LiveWireRow = memo(function LiveWireRow({
-  cluster, index, settings, active, tracking, unread, onToggleWatch, onSelectCluster,
+  cluster, index, settings, active, keyboardCursor, tracking, unread, onToggleWatch, onSelectCluster,
   onOpenInNewTab, onHideTopic, read = false, onToggleRead,
 }: {
   cluster: TopicCluster
   index: number
   settings: SettingsV1
   active: boolean
+  keyboardCursor?: boolean
   tracking?: TopicTracking
   unread: number
   onToggleWatch: (id: string) => void
@@ -350,6 +345,7 @@ const LiveWireRow = memo(function LiveWireRow({
 
   const renderTopicButton = () => (
     <button type="button" aria-current={active ? 'true' : undefined}
+      data-pulse-key-row={cluster.id} data-pulse-key-cursor={keyboardCursor ? 'true' : undefined}
       {...editorialTriggerProps('hotspot', getEditorialSubject)}
       onClick={(event) => {
         if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {
@@ -365,7 +361,8 @@ const LiveWireRow = memo(function LiveWireRow({
           onOpenInNewTab(cluster.id)
         }
       }}
-      className={cn('gn-feed-row', editorial?.curation ? 'pr-40' : onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}>
+      className={cn('gn-feed-row', editorial?.curation ? 'pr-40' : onToggleRead ? 'pr-24' : 'pr-16',
+        read && 'gn-feed-row-read', keyboardCursor && 'outline outline-1 -outline-offset-1 outline-[var(--accent)]')}>
       <ListTitleText text={cluster.headline} settings={settings} />
       <span className={cn('gn-meta mt-1 block truncate text-[var(--ink-subtle)]', read && 'opacity-75')} title={metadata}>{metadata}</span>
     </button>

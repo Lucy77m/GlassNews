@@ -84,7 +84,7 @@ const scrollContainers = [
   'src/views/ledger/LedgerListPane.tsx',
   'src/components/settings/SettingsOverlay.tsx',
   'src/components/briefing/DailyBriefingModal.tsx',
-  'src/components/drawers/CopilotDrawer.tsx',
+  'src/components/drawers/CopilotDrawerPanels.tsx',
   'src/components/drawers/ChangeLogDrawer.tsx',
   'src/components/drawers/ContrastDrawer.tsx',
   'src/components/drawers/InterviewDrawer.tsx',
@@ -214,6 +214,7 @@ describe('R22 W2 · container coverage and reader-web scroll-to-top plumbing', (
       expect(source, file).toContain('ScrollToTopButton')
       expect(source, file).toContain('<ScrollToTopButton')
     }
+    expect(read('src/components/drawers/CopilotDrawer.tsx')).toContain('<CopilotMessages')
     const progress = read('src/views/pulse/ProgressWorkspace.tsx')
     expect(progress.match(/<ScrollToTopButton/g)?.length).toBe(2)
     const rumor = read('src/views/pulse/RumorDeskWorkspace.tsx')

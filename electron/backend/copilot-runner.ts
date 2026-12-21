@@ -12,9 +12,11 @@ import type { BackendDebateInput } from '../../src/contracts/backend'
 import {
   callStructuredProvider,
   estimateTokensFromText,
+  redactSecretText,
   type StructuredCallOptions,
   type StructuredCallResult,
 } from './provider'
+import { resolveModelSlotReadiness, type ModelSlotByokLike } from '../../src/core/model-slot-pure'
 import { redactSensitiveText } from '../mcp/redaction'
 import { askLocalLibrary } from './library-qa'
 import {
@@ -49,65 +51,55 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {}
 }
 
-/**
- * 解析可选 BYOK / Ollama 副驾驶服务商：复用 `byok.slots.reportModel` 与 `byok.copilotTokenBudget`。
- * 仅在显式配置并启用 BYOK 时可用；绝不回退到任何内置付费模型或默认云端服务。
- */
+const NO_PROVIDER: CopilotProviderResolution = {
+  ok: false,
+  errorCode: 'no_provider',
+  errorMessage: '当前追问槽位没有可用模型，请先在设置 → 模型配置中检查；免费本地问答不用配置。',
+}
+const NO_API_KEY: CopilotProviderResolution = {
+  ok: false,
+  errorCode: 'no_api_key',
+  errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → 模型配置中填入密钥。',
+}
+
+function trimmed(value: unknown) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** Only the configured report slot can run; a caller's ID is a check, never an override. */
 export function resolveCopilotProvider(
   rawSettings: unknown,
   secretLookup: (providerId: string) => string | null = () => null,
+  expectedProviderId?: string,
 ): CopilotProviderResolution {
-  const noProvider: CopilotProviderResolution = {
-    ok: false,
-    errorCode: 'no_provider',
-    errorMessage: '请先在设置 → AI 模型中启用并配置 BYOK 或本地 Ollama，再发起可选副驾驶追问；默认 Zero-AI 本地证据问答无需任何配置。',
-  }
   const byok = asRecord(asRecord(rawSettings).byok)
-  if (byok.enabled !== true) return noProvider
-  const slots = asRecord(byok.slots)
-  const reportModel = String(slots.reportModel ?? '').trim()
-  const providers = Array.isArray(byok.providers) ? byok.providers : []
-  const enabledProviders = providers.filter(
-    (p): p is Record<string, unknown> => Boolean(p) && typeof p === 'object' && (p as Record<string, unknown>).enabled === true,
-  )
-  if (enabledProviders.length === 0) return noProvider
+  const report = asRecord(asRecord(byok.slots).reportModel)
+  const providerId = trimmed(report.providerId)
+  const model = trimmed(report.model)
+  if (!providerId || !model || (expectedProviderId !== undefined && expectedProviderId !== providerId)) return NO_PROVIDER
+  const providers: unknown[] = Array.isArray(byok.providers) ? byok.providers : []
+  const configured = providers.map(asRecord).find((item) => item.id === providerId)
+  if (!configured) return NO_PROVIDER
+  const { kind } = configured
+  if (kind !== 'openai-compatible' && kind !== 'anthropic' && kind !== 'ollama') return NO_PROVIDER
+  const baseUrl = trimmed(configured.baseUrl)
+  if (!baseUrl) return NO_PROVIDER
 
-  const activeProviderId = String(byok.activeProviderId ?? '').trim()
-  let chosen = enabledProviders.find((p) => String(p.id ?? '') === activeProviderId) ?? enabledProviders[0]
-  let model = reportModel
-  if (reportModel.includes(':')) {
-    const [slotPid, ...rest] = reportModel.split(':')
-    const matched = enabledProviders.find((p) => String(p.id ?? '') === slotPid)
-    if (matched) {
-      chosen = matched
-      model = rest.join(':').trim()
-    }
+  const reportOnly: ModelSlotByokLike = {
+    slots: { reportModel: { providerId, model } },
+    providers: [{ id: providerId, enabled: configured.enabled === true, kind }],
   }
-
-  const providerId = String(chosen.id ?? '').trim()
-  const kind = String(chosen.kind ?? 'openai-compatible') as BackendDebateInput['kind']
-  const baseUrl = String(chosen.baseUrl ?? '').trim()
-  const finalModel = model || String(chosen.defaultModel ?? chosen.model ?? '').trim()
-  if (!providerId || !baseUrl || !finalModel) return noProvider
+  const precheck = resolveModelSlotReadiness(reportOnly, {}, 'reportModel')
+  if (!precheck.ready && precheck.reason !== 'credential_missing') return NO_PROVIDER
+  // Ollama is always considered ready once configured; never look up a secret or probe a port.
+  const secret = precheck.requiresCredential ? trimmed(secretLookup(providerId)) : undefined
+  if (precheck.requiresCredential && !secret) return NO_API_KEY
 
   const rawBudget = Number(byok.copilotTokenBudget)
-  const tokenBudget =
-    Number.isFinite(rawBudget) && rawBudget >= 1000
-      ? Math.min(32_000, Math.round(rawBudget))
-      : DEFAULT_COPILOT_BUDGET
-
-  const secret = kind === 'ollama' ? undefined : secretLookup(providerId) ?? undefined
-  if (kind !== 'ollama' && !secret?.trim()) {
-    return {
-      ok: false,
-      errorCode: 'no_api_key',
-      errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → AI 模型中填入密钥后再重试。',
-    }
-  }
-  return {
-    ok: true,
-    provider: { providerId, kind, baseUrl, model: finalModel, secret, tokenBudget },
-  }
+  const tokenBudget = Number.isFinite(rawBudget) && rawBudget >= 1000
+    ? Math.min(32_000, Math.round(rawBudget))
+    : DEFAULT_COPILOT_BUDGET
+  return { ok: true, provider: { providerId, kind, baseUrl, model, secret, tokenBudget } }
 }
 
 export type StructuredProviderCaller = (
@@ -286,6 +278,7 @@ function validateGroundedCitations(
 export interface AskGroundedOptions {
   now?: string
   settings?: unknown
+  /** Allows existing unit fixtures only when a synthetic caller is also injected. */
   provider?: CopilotProviderConfig
   secretLookup?: (providerId: string) => string | null
   callProvider?: StructuredProviderCaller
@@ -301,6 +294,15 @@ export async function askGroundedCopilot(
   input: CopilotAskInput,
   options: AskGroundedOptions = {},
 ): Promise<CopilotAskResult> {
+  const fixtureProvider = options.callProvider ? options.provider : undefined
+  const resolution = fixtureProvider
+    ? fixtureProvider.kind === 'ollama' || fixtureProvider.secret?.trim()
+      ? { ok: true as const, provider: fixtureProvider }
+      : NO_API_KEY
+    : resolveCopilotProvider(options.settings, options.secretLookup, input.providerId)
+  if (!resolution.ok) return resolution
+  if (options.signal?.aborted) return { ok: false, errorCode: 'aborted' }
+
   const nowIso = options.now ?? new Date().toISOString()
   const session = ensureSession(db, input, nowIso)
   const local = askLocalLibrary(
@@ -326,20 +328,6 @@ export async function askGroundedCopilot(
     },
     nowIso,
   )
-
-  const resolution: CopilotProviderResolution = options.provider
-    ? { ok: true, provider: options.provider }
-    : resolveCopilotProvider(options.settings, options.secretLookup)
-  if (!resolution.ok) {
-    return {
-      ok: false,
-      session,
-      userMessage,
-      localResult: local,
-      errorCode: resolution.errorCode,
-      errorMessage: resolution.errorMessage,
-    }
-  }
 
   const provider = resolution.provider
   const budget = Math.max(1000, Math.min(32_000, Math.floor(provider.tokenBudget || DEFAULT_COPILOT_BUDGET)))
@@ -377,7 +365,7 @@ export async function askGroundedCopilot(
       provider.secret,
       { maxOutputTokens, signal: controller.signal, timeoutMs: 90_000 },
     )
-    if (result.ok) {
+    if (result.ok && !controller.signal.aborted) {
       const validated = validateGroundedCitations(result.text, local)
       const updated = updateCopilotMessage(
         db,
@@ -403,10 +391,14 @@ export async function askGroundedCopilot(
         localResult: local,
       }
     }
-    const aborted = result.aborted || controller.signal.aborted
+    const failure = result.ok ? undefined : result
+    const aborted = controller.signal.aborted || failure?.aborted === true
     const status = aborted ? 'aborted' : 'failed'
-    const errorCode = aborted ? 'aborted' : result.errorCode || 'provider_request'
-    const errorMessage = redactSensitiveText(result.error || (aborted ? '已中止' : '模型请求失败')).slice(0, 500)
+    const errorCode = aborted ? 'aborted' : failure?.errorCode || 'provider_request'
+    const errorMessage = redactSensitiveText(redactSecretText(
+      aborted ? '已中止' : failure?.error || '模型请求失败',
+      provider.secret,
+    )).slice(0, 500)
     const updated = updateCopilotMessage(
       db,
       running.id,
@@ -431,7 +423,10 @@ export async function askGroundedCopilot(
   } catch (error) {
     const aborted = controller.signal.aborted
     const status = aborted ? 'aborted' : 'failed'
-    const errorMessage = redactSensitiveText(error instanceof Error ? error.message : String(error)).slice(0, 500)
+    const errorMessage = redactSensitiveText(redactSecretText(
+      aborted ? '已中止' : error instanceof Error ? error.message : String(error),
+      provider.secret,
+    )).slice(0, 500)
     const updated = updateCopilotMessage(
       db,
       running.id,

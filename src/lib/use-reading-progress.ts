@@ -1,24 +1,37 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { ReadingProgress } from '@/contracts/r8'
 import { getPlatformAdapter } from '@/platform'
+import { matchingResumeProgress, resolveResumeOffset, type ReadingResumeIntent } from '@/lib/continue-reading'
+
+function savedOffset(el: HTMLDivElement, progress: ReadingProgress): number {
+  const blockIndex = Number.isSafeInteger(progress.blockIndex) && progress.blockIndex > 0 ? progress.blockIndex : 0
+  const block = blockIndex ? el.querySelector<HTMLElement>(`[data-block-index="${blockIndex}"]`) : undefined
+  const blockTop = block ? el.scrollTop + block.getBoundingClientRect().top - el.getBoundingClientRect().top : undefined
+  return resolveResumeOffset(progress, el.scrollHeight - el.clientHeight, blockTop)
+}
 
 export function useReadingProgress(
   articleUrl: string,
   scrollRef: RefObject<HTMLDivElement | null>,
   enabled: boolean,
+  explicitResume?: ReadingResumeIntent,
 ) {
   const [scrollRatio, setScrollRatio] = useState(0)
   const [savedProgress, setSavedProgress] = useState<ReadingProgress | null>(null)
   const [resumeDismissed, setResumeDismissed] = useState(false)
   const saveTimerRef = useRef<number | null>(null)
   const lastSavedRatioRef = useRef(-1)
+  const appliedResume = useRef<number | undefined>(undefined)
+  const programmaticRatio = useRef<number | undefined>(undefined)
+  const explicitProgress = matchingResumeProgress(explicitResume, articleUrl)
 
   useEffect(() => {
     setScrollRatio(0)
     setSavedProgress(null)
     setResumeDismissed(false)
     lastSavedRatioRef.current = -1
-    if (!enabled || !articleUrl.trim()) return
+    programmaticRatio.current = undefined
+    if (!enabled || !articleUrl.trim() || explicitProgress) return
 
     let active = true
     const adapter = getPlatformAdapter()
@@ -35,7 +48,7 @@ export function useReadingProgress(
     return () => {
       active = false
     }
-  }, [articleUrl, enabled])
+  }, [articleUrl, enabled, explicitProgress])
 
   useEffect(() => {
     const el = scrollRef.current
@@ -73,12 +86,17 @@ export function useReadingProgress(
         scrollRatio: ratio,
         blockIndex: detectBlockIndex(),
         scrollTop: Math.round(el.scrollTop),
-      })
+      }).catch(() => {})
     }
 
     const handleScroll = () => {
       const ratio = computeRatio()
       setScrollRatio(ratio)
+      if (programmaticRatio.current !== undefined) {
+        const programmatic = Math.abs(ratio - programmaticRatio.current) < 0.002
+        programmaticRatio.current = undefined
+        if (programmatic) return
+      }
       if (ratio > 0.06) {
         setResumeDismissed(true)
       }
@@ -98,22 +116,29 @@ export function useReadingProgress(
     }
   }, [articleUrl, enabled, scrollRef])
 
+  useEffect(() => {
+    const nonce = explicitResume?.nonce
+    if (!enabled || !explicitProgress || nonce === undefined || appliedResume.current === nonce) return
+    const frame = window.requestAnimationFrame(() => {
+      const el = scrollRef.current
+      if (!el) return
+      const max = Math.max(0, el.scrollHeight - el.clientHeight)
+      const top = savedOffset(el, explicitProgress)
+      const ratio = max > 24 ? top / max : 0
+      appliedResume.current = nonce
+      programmaticRatio.current = ratio
+      lastSavedRatioRef.current = ratio
+      el.scrollTop = top
+      setScrollRatio(ratio)
+      setResumeDismissed(true)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [enabled, explicitProgress, explicitResume?.nonce, scrollRef])
+
   const resumeReading = useCallback(() => {
     const el = scrollRef.current
     if (!el || !savedProgress) return
-    const targetBlock = el.querySelector<HTMLElement>(
-      `[data-block-index="${savedProgress.blockIndex}"]`,
-    )
-    if (targetBlock && savedProgress.blockIndex > 0) {
-      targetBlock.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    } else {
-      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
-      const targetTop =
-        savedProgress.scrollTop > 0
-          ? Math.min(maxScroll, savedProgress.scrollTop)
-          : Math.round(maxScroll * savedProgress.scrollRatio)
-      el.scrollTo({ top: targetTop, behavior: 'smooth' })
-    }
+    el.scrollTo({ top: savedOffset(el, savedProgress), behavior: 'smooth' })
     setResumeDismissed(true)
   }, [savedProgress, scrollRef])
 

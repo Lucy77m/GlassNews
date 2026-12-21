@@ -1,0 +1,16 @@
+export const r30Reading = {
+  'r30.reading.continue': "Continue reading",
+  'r30.reading.empty': "No partially read articles.",
+  'r30.reading.complete': "Mark finished",
+  'r30.reading.remove': "Remove from list",
+  'r30.reading.loadFailed': "Could not load your local reading progress.",
+  'r30.reading.updateFailed': "Your progress was not changed. The list has been refreshed in case it changed elsewhere.",
+  'r30.reading.pickHotspot': "Choose a headline in the list to start reading.",
+  'r30.reading.keyCursor': "Move the headline cursor without opening or marking it read",
+  'r30.reading.keyOpen': "Open focused headline in the reader",
+  'r30.reading.keyBilingual': "Toggle bilingual view for the active article",
+  'r30.reading.keyFollow': "Follow or unfollow the active article’s topic",
+  'r30.reading.keyDossier': "Choose a dossier for the active article",
+  'r30.reading.keyTabs': "Switch to the previous or next reading tab",
+  'r30.reading.keyBack': "Close the current layer, then return to the original headline",
+} as const

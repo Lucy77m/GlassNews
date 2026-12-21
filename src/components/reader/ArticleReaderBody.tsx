@@ -149,7 +149,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
             proxyUrl=""
             originalUrl={doc.richMeta.coverUrl}
             alt={displayTitle}
-            compact
+            compact showOriginalOnFailure
             onOpenLightbox={handleOpenLightbox}
             onImageResolved={handleImageResolved}
           />
@@ -256,7 +256,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
           <div className="mt-5 border-t border-[var(--rule)] pt-4">
             {doc.blocks.map((block, index) => (
               <ArticleBlockRenderer
-                key={`${block.type}:${block.type === 'image' ? block.proxyUrl : block.type === 'list' ? block.items.join('|') : block.text}`}
+                key={block.type === 'image' ? `image:${index}:${block.originalUrl}` : `${block.type}:${block.type === 'list' ? block.items.join('|') : block.text}`}
                 block={block}
                 blockIndex={index}
                 unitIdPrefix={`article:${activeSource.id}:block:${index}`}

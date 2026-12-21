@@ -19,6 +19,8 @@ import { extractEntityCandidates } from '@/core/entity-extract-pure'
 import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
 import { rankPersonalCuratedClusters } from '@/core/personal-curation-pure'
 import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
+import { usePulseRailKeyboard } from './usePulseRailKeyboard'
+import { filterPulseWireTopics } from './pulse-wire-visibility'
 
 import type { usePulseNavigation } from './usePulseNavigation'
 
@@ -28,6 +30,8 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     domainFilter,
     customTopicMatches,
     webViewSuppressed,
+    rightRailCollapsed,
+    onExpandRightRail,
     settings,
     trackings,
     onEnsureTopic,
@@ -59,9 +63,13 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     readingSource,
     setReadingSource,
     setFrontMode,
+    frontMode,
+    backToOverview,
+    frontPageBridge,
     setDifferenceTarget,
     leaveOverview,
   } = model
+  const windowsFlow = isWindowsEditorialMenu()
   const canSortByGap = useMemo(() => clusters.some((cluster) => hasBilingualTopic(cluster)), [clusters])
   const baseCategoryClusters = useMemo(() => {
     const sorted = [...clusters].sort((a, b) => {
@@ -77,10 +85,10 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
         ? b.temperatureGapScore - a.temperatureGapScore
         : b.heatIndex - a.heatIndex
     })
-    return isWindowsEditorialMenu() ? rankPersonalCuratedClusters(
+    return windowsFlow ? rankPersonalCuratedClusters(
       sorted, settings.sources.demotedSources, settings.sources.mutedSources, (id) => trackings[id]?.pinned === true,
     ) : sorted
-  }, [clusters, sortMode, trackings, canSortByGap, settings.sources.demotedSources, settings.sources.mutedSources])
+  }, [clusters, sortMode, trackings, canSortByGap, settings.sources.demotedSources, settings.sources.mutedSources, windowsFlow])
 
   const category = isCustomCategoryKey(domainFilter) ? null : domainFilter
   const regionClusters = useMemo(() => !showRegions || regionFilter === 'all' ? baseCategoryClusters :
@@ -145,20 +153,23 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
       },
     }))
   }, [])
+  const wireTopics = useMemo(() => windowsFlow
+    ? filterPulseWireTopics(statusFilteredClusters, settings.reading.hiddenTopicIds, settings.reading.hideUnverifiedRumorsInWire === true)
+    : statusFilteredClusters, [statusFilteredClusters, settings.reading.hiddenTopicIds, settings.reading.hideUnverifiedRumorsInWire, windowsFlow])
   const unreadClusterCount = useMemo(
-    () => statusFilteredClusters.reduce((count, cluster) => count + (isClusterRead(cluster) ? 0 : 1), 0),
-    [statusFilteredClusters, isClusterRead],
+    () => wireTopics.reduce((count, cluster) => count + (isClusterRead(cluster) ? 0 : 1), 0),
+    [wireTopics, isClusterRead],
   )
   const visibleRailClusters = useMemo(
     () =>
       filterUnreadWithPinnedActive(
-        statusFilteredClusters,
+        wireTopics,
         unreadOnly,
         isClusterRead,
         (cluster) => cluster.id,
         pinnedReadId,
       ),
-    [statusFilteredClusters, unreadOnly, isClusterRead, pinnedReadId],
+    [wireTopics, unreadOnly, isClusterRead, pinnedReadId],
   )
 
   const handleExplicitSelectCluster = useCallback(
@@ -244,7 +255,7 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     : -1
 
   useEditorialNavigationKeys({
-    enabled: !webViewSuppressed && viewMode === 'front',
+    enabled: !windowsFlow && !webViewSuppressed && viewMode === 'front',
     actions: { moveNext: true, movePrev: true, toggleRead: true },
     onMove: (direction) => {
       const next = computeNextListIndex(selectedRailIndex, visibleRailClusters.length, direction)
@@ -256,24 +267,49 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     },
   })
 
+  const readerItemFor = (cluster: TopicCluster) => (readingSource?.clusterId === cluster.id
+    ? cluster.sources.find(({ id }) => id === readingSource.source.id) : undefined) ?? cluster.sources[0]
+  const openExternal = (cluster: TopicCluster) => {
+    const target = readerItemFor(cluster)
+    if (!target?.url) return
+    readState?.markClusterRead(cluster)
+    if (unreadOnly) setPinnedReadId(cluster.id)
+    void getPlatformAdapter().external.openUrl(target.url)
+  }
+  const saveArticle = (cluster: TopicCluster) => {
+    const target = readerItemFor(cluster)
+    if (target) onToggleSaveArticle(target, cluster.id)
+  }
   useListKeyboardNav({
-    enabled: !webViewSuppressed,
+    enabled: !windowsFlow && !webViewSuppressed,
     items: visibleRailClusters,
     selectedIndex: selectedRailIndex,
     onSelectItem: (cluster) => handleExplicitSelectCluster(cluster.id),
-    onOpenExternal: (cluster) => {
-      const target = (readingSource?.clusterId === cluster.id
-        ? cluster.sources.find(({ id }) => id === readingSource.source.id) : undefined) ?? cluster.sources[0]
-      if (!target?.url) return
-      readState?.markClusterRead(cluster)
-      if (unreadOnly) setPinnedReadId(cluster.id)
-      void getPlatformAdapter().external.openUrl(target.url)
+    onOpenExternal: openExternal,
+    onToggleSave: saveArticle,
+  })
+  const keyboard = usePulseRailKeyboard({
+    active: viewMode === 'front', blocked: webViewSuppressed, collapsed: rightRailCollapsed, items: visibleRailClusters,
+    selectedId: visibleCluster?.id, canLeave: frontMode === 'reading' || frontMode === 'difference',
+    selectionScope: domainFilter + ':' + subfilter + ':' + regionFilter + ':' + lifecycleFilter + ':' + Number(unreadOnly),
+    expand: onExpandRightRail,
+    open: (cluster) => {
+      const source = cluster.sources[0]
+      if (!source) return
+      handleExplicitSelectCluster(cluster.id)
+      if (cluster.sources.length > 1) {
+        replaceReaderTabInDeck(source)
+        readState?.markSourceRead(source)
+        setReadingSource({ clusterId: cluster.id, source })
+      }
     },
-    onToggleSave: (cluster) => {
-      const target = (readingSource?.clusterId === cluster.id
-        ? cluster.sources.find(({ id }) => id === readingSource.source.id) : undefined) ?? cluster.sources[0]
-      if (target) onToggleSaveArticle(target, cluster.id)
+    leave: () => {
+      setReadingSource(null)
+      setDifferenceTarget(null)
+      if (frontPageBridge) backToOverview()
+      else setFrontMode('list')
     },
+    external: openExternal, save: saveArticle, toggleRead: handleToggleClusterRead,
   })
 
   const setHidden = (id: string, hide: boolean) => {
@@ -373,8 +409,10 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     toggleIncludeBroadAi,
     unreadClusterCount,
     visibleRailClusters,
-    handleExplicitSelectCluster,
-    openClusterInNewTab,
+    handleExplicitSelectCluster: (id: string) => { keyboard.clearCursor(); handleExplicitSelectCluster(id) },
+    openClusterInNewTab: (id: string) => { keyboard.clearCursor(); openClusterInNewTab(id) },
+    keyboardCursorId: keyboard.cursorId,
+    exitKeyboardReading: keyboard.exitReading,
     handleToggleUnreadOnly,
     handleMarkAllRead,
     handleToggleClusterRead,

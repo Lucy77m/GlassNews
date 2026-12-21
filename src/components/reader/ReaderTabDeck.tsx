@@ -18,6 +18,7 @@ import {
 } from '@/lib/reader-tabs'
 import { useSettings } from '@/settings/store'
 import { findShortcutActionForEvent } from '@/lib/keymap'
+import { getReadingFlowTarget, hasReadingFlowMenu, isReadingFlowGloballyBlocked, isReadingFlowInteractive, isReadingFlowVisible, READING_FLOW_ROOT, resolveReadingFlowKey } from '@/lib/reading-flow-keys'
 import { ArticleReaderPane, type ArticleReaderPaneProps } from './ArticleReaderPane'
 
 type ReaderTabDeckProps = Omit<ArticleReaderPaneProps, 'source'> & {
@@ -34,6 +35,7 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
   const { settings } = useSettings()
   const snapshot = useSyncExternalStore(subscribeReaderTabs, getReaderTabsSnapshot, getReaderTabsSnapshot)
   const lastPropKeyRef = useRef<string>('')
+  const deckRef = useRef<HTMLDivElement | null>(null)
   const activeEntry = snapshot.tabs.find((tab) => tab.id === snapshot.activeId) ?? null
   const effectiveSource = activeEntry?.source
 
@@ -52,7 +54,29 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
   }, [])
 
   useEffect(() => {
+    if (!isWindowsEditorialMenu()) return
+    let frame = 0
     const handler = (event: KeyboardEvent) => {
+      const deck = deckRef.current
+      const target = getReadingFlowTarget(event)
+      if (!isReadingFlowVisible(deck) || (isReadingFlowInteractive(target) && !deck.contains(target))) return
+      const action = resolveReadingFlowKey(event, isReadingFlowGloballyBlocked(Boolean(readerProps.webViewSuppressed)))
+      if ((action !== 'prev-tab' && action !== 'next-tab') || hasReadingFlowMenu() || getReaderTabsSnapshot().tabs.length < 2) return
+      event.preventDefault()
+      cycleReaderTabInDeck(action === 'prev-tab' ? -1 : 1)
+      window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(() => deckRef.current?.querySelector<HTMLElement>(READING_FLOW_ROOT)?.focus({ preventScroll: true }))
+    }
+    document.addEventListener('keydown', handler)
+    return () => {
+      document.removeEventListener('keydown', handler)
+      window.cancelAnimationFrame(frame)
+    }
+  }, [readerProps.webViewSuppressed])
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
       const target = event.target as HTMLElement | null
       const inInput =
         target?.tagName === 'INPUT' ||
@@ -82,7 +106,7 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
   const paneProps = { ...readerProps, source: effectiveSource, onEditorialOpenTab: isWindowsEditorialMenu() ? openEditorialReaderTab : undefined }
   const paneKey = effectiveSource.id + ':' + effectiveSource.url
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden" data-reader-tab-deck="">
+    <div ref={deckRef} className="flex h-full min-h-0 flex-col overflow-hidden" data-reader-tab-deck="">
       {snapshot.tabs.length > 0 && (
         <div className="flex shrink-0 items-center gap-1 border-b border-[var(--rule)] bg-[var(--paper)] px-2 py-1">
           {snapshot.tabs.length > 1 ? <div role="tablist" aria-label={t('r20.tabs.deckLabel')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Copy, Download, FileCode, FolderOutput, Send } from 'lucide-react'
 import type { DossierEvidencePacket, DossierPlatform } from '@/contracts/dossier'
 import type { DesktopSettingsV1 } from '@/settings/schema'
@@ -7,171 +7,115 @@ import { useI18n } from '@/i18n/useI18n'
 import { getDossierBridge } from '@/platform/dossier-bridge'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { cn } from '@/lib/utils'
+import { DossierEmpty, DossierFailureNotice, DossierProgress } from './DossierFeedback'
+import { copyDossierText, expectDossierOk, requireDossierBridge, useDossierAction } from './use-dossier-action'
 
 interface DossierCreatorPanelProps {
   packet: DossierEvidencePacket
   platform: DossierPlatform
   onChangePlatform: (platform: DossierPlatform) => void
+  platformBusy: boolean
   settings?: DesktopSettingsV1
   onToast?: (message: string) => void
+  onMaterials: () => void
 }
 
-const PLATFORMS: DossierPlatform[] = ['wechat', 'bilibili', 'xiaohongshu', 'research']
+const PLATFORMS = [
+  ['wechat', 'dossier.platformWechat'],
+  ['bilibili', 'dossier.platformBilibili'],
+  ['xiaohongshu', 'dossier.platformXiaohongshu'],
+  ['research', 'dossier.platformResearch'],
+] as const
 
-export function DossierCreatorPanel({
-  packet,
-  platform,
-  onChangePlatform,
-  settings,
-  onToast,
-}: DossierCreatorPanelProps) {
+export function DossierCreatorPanel({ packet, platform, onChangePlatform, platformBusy, settings, onToast, onMaterials }: DossierCreatorPanelProps) {
   const { t } = useI18n()
-  const [busy, setBusy] = useState(false)
+  const actions = useDossierAction(packet.dossier.id + '/' + platform, t('dossier.exportFailed'))
+  const hasContent = packet.items.length > 0
+  const brief = useMemo(() => hasContent ? buildCreatorBrief(packet, platform) : null, [hasContent, packet, platform])
 
-  const brief = useMemo(() => buildCreatorBrief(packet, platform), [packet, platform])
-
-  const platformLabel = (p: DossierPlatform) => {
-    if (p === 'wechat') return t('dossier.platformWechat')
-    if (p === 'bilibili') return t('dossier.platformBilibili')
-    if (p === 'xiaohongshu') return t('dossier.platformXiaohongshu')
-    return t('dossier.platformResearch')
+  const copyMarkdown = () => {
+    if (brief) void actions.run((current) => copyDossierText(brief.content, current), () => onToast?.(t('dossier.copiedSuccess')))
   }
-
-  const handleCopyMarkdown = async () => {
-    try {
-      await navigator.clipboard.writeText(brief.content)
-      onToast?.(t('dossier.copiedSuccess'))
-    } catch {
+  const copyWechatHtml = () => {
+    const html = brief?.safeHtml
+    if (!html || !brief) return
+    void actions.run(async () => {
       const bridge = getDossierBridge()
-      if (bridge) {
-        await bridge.writeRichClipboard({ html: '', text: brief.content })
-        onToast?.(t('dossier.copiedSuccess'))
-      }
-    }
+      if (bridge) expectDossierOk(await bridge.writeRichClipboard({ html, text: brief.content }))
+      else await navigator.clipboard.writeText(html)
+    }, () => onToast?.(t('dossier.copiedSuccess')))
   }
-
-  const handleCopyWechatHtml = async () => {
-    const bridge = getDossierBridge()
-    if (!brief.safeHtml) return
-    if (bridge) {
-      const res = await bridge.writeRichClipboard({
-        html: brief.safeHtml,
-        text: brief.content,
+  const saveFile = () => {
+    if (!brief) return
+    void actions.run(async () => {
+      const isHtml = platform === 'wechat' && Boolean(brief.safeHtml)
+      const result = await requireDossierBridge().saveTextFile({
+        title: packet.dossier.title,
+        content: isHtml ? brief.safeHtml ?? brief.content : brief.content,
+        suggestedFilename: packet.dossier.title + '-' + platform + '.' + (isHtml ? 'html' : 'md'),
+        filterName: isHtml ? 'WeChat HTML' : 'Markdown',
+        extensions: isHtml ? ['html'] : ['md'],
       })
-      if (res.ok) onToast?.(t('dossier.copiedSuccess'))
-      return
-    }
-    await navigator.clipboard.writeText(brief.safeHtml)
-    onToast?.(t('dossier.copiedSuccess'))
+      if (result.canceled) return false
+      expectDossierOk(result)
+      return true
+    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess')) })
   }
-
-  const handleSaveAs = async () => {
-    const bridge = getDossierBridge()
-    if (!bridge) return
-    const isHtml = platform === 'wechat' && Boolean(brief.safeHtml)
-    const res = await bridge.saveTextFile({
-      title: packet.dossier.title,
-      content: isHtml ? (brief.safeHtml ?? brief.content) : brief.content,
-      suggestedFilename: `${packet.dossier.title}-${platform}.${isHtml ? 'html' : 'md'}`,
-      filterName: isHtml ? 'WeChat HTML' : 'Markdown',
-      extensions: isHtml ? ['html'] : ['md'],
-    })
-    if (res.ok) onToast?.(t('dossier.savedSuccess'))
+  const exportVault = () => {
+    if (!brief) return
+    void actions.run(async () => {
+      const result = await requireDossierBridge().exportVault(packet.dossier.id, brief.content)
+      if (result.canceled) return null
+      expectDossierOk(result)
+      return result
+    }, (result) => { if (result) onToast?.(t('dossier.exportedVault') + (result.relativePath ? ' (' + result.relativePath + ')' : '')) })
   }
-
-  const handleExportVault = async () => {
-    const bridge = getDossierBridge()
-    if (!bridge || busy) return
-    setBusy(true)
-    try {
-      const res = await bridge.exportVault(packet.dossier.id, brief.content)
-      if (res.ok) {
-        onToast?.(`${t('dossier.exportedVault')}${res.relativePath ? ` (${res.relativePath})` : ''}`)
-      } else if (res.error) {
-        onToast?.(res.error)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const handleExportSiyuan = async () => {
-    const bridge = getDossierBridge()
-    if (!bridge || busy) return
-    setBusy(true)
-    try {
-      const res = await bridge.siyuanExportDossier({
-        dossierId: packet.dossier.id,
-        markdown: brief.content,
-      })
-      if (res.ok) {
-        onToast?.(`${t('dossier.exportedSiyuan')}${res.docPath ? ` (${res.docPath})` : ''}`)
-      } else if (res.error) {
-        onToast?.(res.error)
-      }
-    } finally {
-      setBusy(false)
-    }
+  const exportSiyuan = () => {
+    if (!brief || !settings?.vault.siyuan?.enabled) return
+    void actions.run(async () => {
+      const result = await requireDossierBridge().siyuanExportDossier({ dossierId: packet.dossier.id, markdown: brief.content })
+      expectDossierOk(result)
+      return result
+    }, (result) => onToast?.(t('dossier.exportedSiyuan') + (result.docPath ? ' (' + result.docPath + ')' : '')))
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {PLATFORMS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => onChangePlatform(p)}
+    <div className="min-w-0 space-y-3" aria-busy={actions.busy || platformBusy}>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {PLATFORMS.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={platform === id} disabled={platformBusy || actions.busy}
+              onClick={() => { if (id !== platform) onChangePlatform(id) }}
               className={cn(
-                'rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs transition-colors',
-                platform === p
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                'max-w-full rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs transition-colors',
+                platform === id ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
                   : 'border-[var(--hairline)] bg-[var(--paper-soft)] text-[var(--ink-secondary)] hover:text-[var(--ink)]',
               )}
             >
-              {platformLabel(p)}
+              {t(label)}
             </button>
           ))}
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {platform === 'wechat' && (
-            <EditorialButton size="sm" variant="primary" onClick={() => void handleCopyWechatHtml()}>
-              <FileCode className="h-3.5 w-3.5" />
-              <span>{t('dossier.copyWechatHtml')}</span>
-            </EditorialButton>
-          )}
-          <EditorialButton size="sm" onClick={() => void handleCopyMarkdown()}>
-            <Copy className="h-3.5 w-3.5" />
-            <span>{t('dossier.copyMarkdown')}</span>
-          </EditorialButton>
-          <EditorialButton size="sm" onClick={() => void handleSaveAs()}>
-            <Download className="h-3.5 w-3.5" />
-            <span>{t('dossier.saveFile')}</span>
-          </EditorialButton>
-          <EditorialButton size="sm" onClick={() => void handleExportVault()} disabled={busy}>
-            <FolderOutput className="h-3.5 w-3.5" />
-            <span>{t('dossier.exportVault')}</span>
-          </EditorialButton>
-          {settings?.vault.siyuan?.enabled && (
-            <EditorialButton size="sm" onClick={() => void handleExportSiyuan()} disabled={busy}>
-              <Send className="h-3.5 w-3.5" />
-              <span>{t('dossier.exportSiyuan')}</span>
-            </EditorialButton>
-          )}
-        </div>
+        {brief && (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {brief.safeHtml && <EditorialButton variant="primary" disabled={actions.busy || platformBusy} icon={<FileCode className="h-3.5 w-3.5" />} onClick={copyWechatHtml}>{t('dossier.copyWechatHtml')}</EditorialButton>}
+            <EditorialButton disabled={actions.busy || platformBusy} icon={<Copy className="h-3.5 w-3.5" />} onClick={copyMarkdown}>{t('dossier.copyMarkdown')}</EditorialButton>
+            <EditorialButton disabled={actions.busy || platformBusy} icon={<Download className="h-3.5 w-3.5" />} onClick={saveFile}>{t('dossier.saveFile')}</EditorialButton>
+            <EditorialButton disabled={actions.busy || platformBusy} icon={<FolderOutput className="h-3.5 w-3.5" />} onClick={exportVault}>{t('dossier.exportVault')}</EditorialButton>
+            {settings?.vault.siyuan?.enabled && <EditorialButton disabled={actions.busy || platformBusy} icon={<Send className="h-3.5 w-3.5" />} onClick={exportSiyuan}>{t('dossier.exportSiyuan')}</EditorialButton>}
+          </div>
+        )}
       </div>
-
-      {platform === 'wechat' && (
-        <p className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-3 py-1.5 text-xs text-[var(--ink-muted)]">
-          {t('dossier.wechatPreviewNote')}
-        </p>
-      )}
-
-      <pre className="gn-dossier-code-preview max-h-[56vh] overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)]">
-        {brief.content}
-      </pre>
+      {actions.busy && <DossierProgress>{t('common.loading')}</DossierProgress>}
+      {actions.failure && <DossierFailureNotice failure={actions.failure} />}
+      {!brief ? <DossierEmpty testId="dossier-empty-creator" action={<EditorialButton onClick={onMaterials}>{t('dossier.materialsTab')}</EditorialButton>}>
+        {t('dossier.emptyCreator')}
+      </DossierEmpty> : <>
+        {platform === 'wechat' && <p className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-3 py-1.5 text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">{t('dossier.wechatPreviewNote')}</p>}
+        <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
+          {brief.content}
+        </pre>
+      </>}
     </div>
   )
 }

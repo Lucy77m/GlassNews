@@ -1,0 +1,16 @@
+export const r30Reading = {
+  'r30.reading.continue': "続きを読む",
+  'r30.reading.empty': "読みかけの記事はありません。",
+  'r30.reading.complete': "読了にする",
+  'r30.reading.remove': "続きから読む一覧から外す",
+  'r30.reading.loadFailed': "端末の読書進捗を読み込めませんでした。",
+  'r30.reading.updateFailed': "進捗を変更できませんでした。他で変更された可能性があるため、一覧を再読み込みしました。",
+  'r30.reading.pickHotspot': "右の一覧から話題を選んで記事を開きます。",
+  'r30.reading.keyCursor': "記事を開いたり既読にしたりせず、一覧のカーソルを移動",
+  'r30.reading.keyOpen': "カーソル位置の記事を開く",
+  'r30.reading.keyBilingual': "表示中の記事の対訳を切り替える",
+  'r30.reading.keyFollow': "表示中の記事の話題をフォロー・解除する",
+  'r30.reading.keyDossier': "表示中の記事を追加する取材ノートを選ぶ",
+  'r30.reading.keyTabs': "前または次の閲覧タブへ移動",
+  'r30.reading.keyBack': "現在の表示を閉じ、最後に元の話題に戻る",
+} as const

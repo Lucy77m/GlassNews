@@ -26,10 +26,12 @@ import { AgentAccessSection } from './sections/AgentAccessSection'
 import { AutomationPushSection } from './sections/AutomationPushSection'
 import { SettingsSearchBar, type SettingsSearchTarget } from './SettingsSearchBar'
 import { useSettingsFocusAnchor, type SettingsFocusAnchor } from './useSettingsFocusAnchor'
+import type { SettingsFocusRequest } from '@/app/hooks/useSettingsPanelNavigation'
 
 type SettingsOverlayProps = {
   section: SettingsSectionId
   onSectionChange: (section: SettingsSectionId) => void
+  externalFocusRequest?: SettingsFocusRequest
   settings: SettingsV1
   credentials: Record<string, CredentialSummaryView>
   storageBackend: PlatformStorageBackend
@@ -57,6 +59,7 @@ type SettingsOverlayProps = {
 export function SettingsOverlay({
   section,
   onSectionChange,
+  externalFocusRequest,
   settings,
   credentials,
   storageBackend,
@@ -104,7 +107,9 @@ export function SettingsOverlay({
     if (searchTarget && searchTarget.section !== section) setSearchTarget(null)
   }
 
-  const focusAnchor = !exiting && searchTarget?.section === section ? searchTarget : undefined
+  const matchingExternal = externalFocusRequest?.section === section ? externalFocusRequest : undefined
+  const matchingSearch = searchTarget?.section === section ? searchTarget : undefined
+  const focusAnchor = !exiting ? matchingExternal ?? matchingSearch : undefined
   useSettingsFocusAnchor(settingsScrollRef, focusAnchor)
 
   useLayoutEffect(() => {

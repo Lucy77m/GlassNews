@@ -63,6 +63,13 @@ export interface SaveReadingProgressInput {
   scrollTop: number
 }
 
+/** Explicit Continue Reading actions reuse the existing save channel. */
+export type ReadingProgressWriteInput = SaveReadingProgressInput | {
+  action: 'complete' | 'remove'
+  articleUrl: string
+  expectedUpdatedAt: string
+}
+
 export type OfflineSnapshotStatus = 'none' | 'saving' | 'ready' | 'failed'
 
 export interface OfflineMediaEntry {

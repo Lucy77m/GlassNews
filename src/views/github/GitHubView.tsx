@@ -5,6 +5,7 @@ import type { GitHubBoard, GitHubQuery, GitHubRepo, GitHubTrack } from '@/contra
 import type { GitHubReleaseHighlight } from '@/contracts/r23'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { GitHubRepoReaderPane } from './GitHubRepoReaderPane'
+import { GitHubStatusNotice } from './GitHubStatusNotice'
 import { githubRequest, useGitHubData } from './github-data'
 import { useI18n } from '@/i18n/useI18n'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -28,7 +29,7 @@ function ReleaseHighlightsStrip({ onOpenRepo }: { onOpenRepo: (key: string) => v
     <div role="status" data-github-release-strip className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-1.5 gn-caption text-[var(--ink-muted)]">
       <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]"><Sparkles size={12} aria-hidden />{t('r23.github.releaseStrip')}</span>
       {items.slice(0, 4).map((item) => (
-        <button key={item.key} type="button" className="cursor-pointer text-[var(--accent)] underline" onClick={() => onOpenRepo(item.key)}>
+        <button key={item.key} type="button" className="max-w-full cursor-pointer text-left text-[var(--accent)] underline [overflow-wrap:anywhere]" onClick={() => onOpenRepo(item.key)}>
           {item.fullName} · {item.tag}
         </button>
       ))}
@@ -42,7 +43,7 @@ interface Props {
   collapsed: boolean
   suppressed: boolean
   settings: DesktopSettingsV1
-  onSources: () => void
+  onOpenPatSettings?: () => void
   onSelectTopic?: (topicId: string) => void
 }
 
@@ -52,11 +53,11 @@ const boards = [
 ] as const
 const trendPeriods = [['daily', 'github.today'], ['weekly', 'github.thisWeek'], ['monthly', 'github.thisMonth']] as const
 const starPeriods = [[1, 'github.1Day'], [7, 'github.1Week'], [30, 'github.january'], [180, 'github.halfAYear'], [365, 'github.1Year']] as const
-const starFormat = new Intl.NumberFormat('zh-CN')
 const emptyRepos: GitHubRepo[] = []
 
-export function GitHubView({ language, topic, collapsed, suppressed, settings, onSources, onSelectTopic }: Props) {
-  const { t } = useI18n()
+export function GitHubView({ language, topic, collapsed, suppressed, settings, onOpenPatSettings, onSelectTopic }: Props) {
+  const { t, locale } = useI18n()
+  const starFormat = useMemo(() => new Intl.NumberFormat(locale), [locale])
   const listScrollRef = useRef<HTMLDivElement | null>(null)
   const [board, setBoard] = useState<GitHubBoard>(()=>sessionStorage.getItem('gn-search-repo')?'tracked':'trending')
   const [period, setPeriod] = useState<GitHubQuery['period']>('daily')
@@ -102,9 +103,10 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
     return () => { active = false }
   }, [t])
 
+  const tracksByName = useMemo(() => new Map(tracks.map((track) => [track.repo.name.toLowerCase(), track])), [tracks])
   const repos = board === 'tracked' ? tracks.map((track) => track.repo) : result?.data ?? emptyRepos
   const selected = repos.find((repo) => repo.name.toLowerCase() === selection.toLowerCase()) ?? repos[0]
-  const track = tracks.find((item) => item.repo.name.toLowerCase() === selected?.name.toLowerCase())
+  const track = selected ? tracksByName.get(selected.name.toLowerCase()) : undefined
   const changeTrack = (change: GitHubTrack | null, name: string) => {
     setTracks((current) => {
       const others = current.filter((item) => item.repo.name.toLowerCase() !== name.toLowerCase())
@@ -122,9 +124,8 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
     changeBoard('search')
   }
   const listPending = board === 'tracked' ? tracksLoading : pending
-  const listMessage = board === 'tracked' ? trackError : result?.message
+  const listIsEmpty = board === 'tracked' ? !trackError && repos.length === 0 : result?.data?.length === 0
   const unread = tracks.reduce((sum, item) => sum + item.unread.length, 0)
-  const isStale = result?.state === 'stale' && Boolean(result?.data)
   const description = board === 'new' ? t('github.filterByCreationDateCumulative')
     : board === 'active' ? t('github.pushedInThePast30')
       : board === 'all' ? t('github.cumulativeStarDescendingOrder') : board === 'search' ? t('github.warehouseSearchCumulativeStarDescending')
@@ -133,23 +134,24 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   const renderRepositoryList = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={listScrollRef} aria-label={t('github.warehouseResults')} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto">
-      {!listPending && !repos.length && !listMessage &&
+      {!listPending && listIsEmpty &&
         <p className="gn-caption px-1 py-6 text-[var(--ink-muted)]">{board === 'tracked' ? t('github.addLocalTrackingInRepository') : t('github.thereIsNoMatchingRepository')}</p>}
-      {repos.map((repo, index) => (
-        <button type="button" key={repo.name} data-github-repo={repo.name} aria-pressed={selected?.name === repo.name}
+      {repos.map((repo, index) => {
+        const unreadReleases = board === 'tracked' ? tracksByName.get(repo.name.toLowerCase())?.unread.length ?? 0 : 0
+        return <button type="button" key={repo.name} data-github-repo={repo.name} aria-pressed={selected?.name === repo.name}
           onClick={() => setSelection(repo.name)} className="gn-github-repo w-full border-b border-[var(--rule)] px-2 py-3 text-left">
           <span className="gn-ui flex min-w-0 items-baseline gap-2">
-            {board !== 'tracked' && <span className="gn-caption w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">{index + 1}</span>}
+            {board !== 'tracked' && <span className="gn-caption w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">{starFormat.format(index + 1)}</span>}
             <strong className="min-w-0 truncate" title={repo.name}>{repo.name}</strong>
           </span>
           {repo.description && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">{repo.description}</span>}
           <span className="gn-caption mt-1 flex flex-wrap gap-x-2 text-[var(--ink-subtle)]">
             {repo.language && <span>{repo.language}</span>}<span>★ {starFormat.format(repo.stars)}</span>
-            {board === 'trending' && repo.gain !== undefined && <strong className="text-[var(--accent)]">+{starFormat.format(repo.gain)} stars</strong>}
-            {board === 'tracked' && (tracks[index]?.unread.length ?? 0) > 0 && <strong className="text-[var(--accent)]">{t('github.newVersion2')}{' '}{tracks[index].unread.length}</strong>}
+            {board === 'trending' && repo.gain !== undefined && <strong className="text-[var(--accent)]">{t('github.starGain', { count: starFormat.format(repo.gain) })}</strong>}
+            {unreadReleases > 0 && <strong className="text-[var(--accent)]">{t('github.unreadReleases', { count: starFormat.format(unreadReleases) })}</strong>}
           </span>
         </button>
-      ))}
+      })}
     </div>
     <ScrollToTopButton scrollRef={listScrollRef} resetKey={board + ':' + selection} />
     </div>
@@ -173,7 +175,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
           <div role="group" aria-label={t('github.githubList')} className="mt-3 flex flex-wrap gap-1">
             {boards.map(([key, label]) => (
               <button type="button" key={key} className="gn-github-filter px-2 py-1.5" aria-pressed={board === key}
-                onClick={() => changeBoard(key)}>{t(label)}{key === 'tracked' && unread > 0 ? ' · ' + unread : ''}</button>
+                onClick={() => changeBoard(key)}>{t(label)}{key === 'tracked' && unread > 0 ? ' · ' + starFormat.format(unread) : ''}</button>
             ))}
           </div>
           <div role="group" aria-label={t('github.githubListFiltering')} className="mt-2 flex flex-wrap items-center gap-1">
@@ -193,18 +195,16 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
             {board !== 'tracked' && <button type="button" className="gn-github-button" disabled={pending}
               onClick={() => setRevision((value) => value + 1)}>{t('github.refreshTheList')}</button>}
           </div>
-          <div role="status" className="gn-caption text-[var(--ink-muted)]" data-github-list-state={listPending ? 'pending' : result?.state ?? board}>
-            {listPending && <p className="px-1 py-2">{repos.length ? t('github.checkingForUpdates') : t('github.readingRepository')}</p>}
-            {(listMessage || isStale) && <p className="px-1 py-2">{isStale && t('github.showingCache')}{listMessage}
-              {board !== 'tracked' && listMessage && <button type="button" onClick={onSources}
-                className="ml-1 cursor-pointer text-[var(--accent)] underline">{t('section.sources')}</button>}
-            </p>}
+          <div data-github-list-state={listPending ? 'pending' : result?.state ?? board}>
+            <GitHubStatusNotice result={result} onOpenPatSettings={onOpenPatSettings}
+              loadingOrEmpty={listPending ? (repos.length ? t('github.checkingForUpdates') : t('github.readingRepository')) : board === 'tracked' ? trackError || undefined : undefined} />
           </div>
           {renderRepositoryList()}
         </aside>
       }
       main={selected ? <GitHubRepoReaderPane key={selected.name} repo={selected} track={track}
-        settings={settings} suppressed={suppressed} onTrack={changeTrack} onSelectTopic={onSelectTopic} /> :
+        settings={settings} suppressed={suppressed} onTrack={changeTrack} onSelectTopic={onSelectTopic}
+        onOpenPatSettings={onOpenPatSettings} /> :
         <div className="gn-github-paper grid place-items-center p-8">
           <p className="gn-body text-[var(--ink-muted)]">{listPending ? t('github.loadingWarehouse') : t('github.selectARepositoryToOpen')}</p>
         </div>}

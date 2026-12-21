@@ -8,6 +8,7 @@ import { getLightGlassCardOptics, type PaperThemeId } from '@/styles/palette'
 import { EditorialButton } from '../common/EditorialButton'
 import type { I18nKey } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
+import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 
 type HelpGlossaryModalProps = {
   captureShortcutLabel: string
@@ -58,6 +59,7 @@ export function HelpGlossaryModal({
   useDialogFocus(cardRef, onClose, !exiting)
 
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+  const windowsReadingFlow = isWindowsEditorialMenu()
   const modKey = isMac ? '⌘' : 'Ctrl'
   const shiftKey = isMac ? '⇧' : 'Shift'
 
@@ -89,7 +91,15 @@ export function HelpGlossaryModal({
     ] },
     { id: 'reading', title: t('r23.help.groupSearchReading'), rows: [
       { label: t('r23.keys.find'), keys: modKey + ' + F' },
-      { label: t('modals.cutTheListIntoStrips'), keys: 'J / K' },
+      { label: t(windowsReadingFlow ? 'r30.reading.keyCursor' : 'modals.cutTheListIntoStrips'), keys: 'J / K' },
+      ...(windowsReadingFlow ? [
+        { label: t('r30.reading.keyOpen'), keys: 'Enter' },
+        { label: t('r30.reading.keyBilingual'), keys: 'T' },
+        { label: t('r30.reading.keyFollow'), keys: 'W' },
+        { label: t('r30.reading.keyDossier'), keys: 'D' },
+        { label: t('r30.reading.keyTabs'), keys: '[ / ]' },
+        { label: t('r30.reading.keyBack'), keys: 'Esc' },
+      ] : []),
       { label: t('modals.openTheOriginalTextIn'), keys: 'O' },
       { label: t('modals.favoritesUnfavorites'), keys: 'S' },
       { label: t('r23.keys.readToggle'), keys: 'M' },

@@ -32,7 +32,7 @@ export type ModelSlotProviderLike = {
 
 export type ModelSlotByokLike = {
   providers: readonly ModelSlotProviderLike[]
-  slots: Record<ModelSlotKey, { providerId: string; model: string }>
+  slots: Partial<Record<ModelSlotKey, { providerId: string; model: string }>>
 }
 
 export type ModelCredentialLike = Record<string, { configured?: boolean } | undefined>

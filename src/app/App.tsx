@@ -58,6 +58,8 @@ function MainDesktopApp() {
     setSettingsOpen,
     settingsSection,
     setSettingsSection,
+    settingsFocusRequest,
+    openSettingsTarget,
     drawer,
     setDrawer,
     setCommandPaletteOpen,
@@ -227,6 +229,7 @@ function MainDesktopApp() {
         setSettingsOpen((prev) => !prev)
       }}
       onCloseSettings={() => setSettingsOpen(false)}
+      onOpenCopilotModelSettings={() => openSettingsTarget('model-providers')}
       unreadWatchingCount={unreadWatchingCount}
       savedArticlesCount={savedArticles.length}
       dueReviewCount={dueReviewCapsules.length}
@@ -237,6 +240,7 @@ function MainDesktopApp() {
           <Suspense fallback={<p role="status">{t('common.loading')}</p>}><SettingsOverlay
             section={settingsSection}
             onSectionChange={setSettingsSection}
+            externalFocusRequest={settingsFocusRequest}
             settings={settings}
             credentials={credentials}
             storageBackend={storageBackend}

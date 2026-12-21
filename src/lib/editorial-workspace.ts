@@ -42,12 +42,17 @@ export function resolveEditorialTopic(
   return matching.length === 1 ? matching[0].id : undefined
 }
 
-function buildSourceReadAction(source: SourceItem, workspace: EditorialWorkspace | undefined, stored?: SavedArticleItem) {
+function buildSourceReadAction(source: SourceItem, workspace: EditorialWorkspace | undefined, stored?: SavedArticleItem, topicId?: string) {
   const state = workspace?.readState
   if (!state?.hydrated) return undefined
-  const value = Boolean(stored?.readAt) || state.isSourceRead(source)
+  const topic = topicId ? workspace?.clusters.find((item) => item.id === topicId && item.sources.length === 1 &&
+    normalizeReadUrl(item.sources[0].url) === normalizeReadUrl(source.url) && Boolean(normalizeReadUrl(source.url))) : undefined
+  const value = Boolean(stored?.readAt) || state.isSourceRead(source) || Boolean(topic && state.isClusterRead(topic))
   const set = () => {
-    if (value) state.markSourceUnread(source)
+    if (topic) {
+      if (value) state.markClusterUnread(topic)
+      else state.markClusterRead(topic)
+    } else if (value) state.markSourceUnread(source)
     else state.markSourceRead(source)
     if (!stored) return
     const change = value ? markSavedArticleUnread : markSavedArticleRead
@@ -65,6 +70,7 @@ export function editorialArticleSubject(
     openTab?: () => void
     read?: EditorialSubject['read']
     bookmark?: EditorialSubject['bookmark']
+    syncSingleTopicRead?: boolean
   } = {},
 ): EditorialSubject {
   const stored = options.saved ?? workspace?.saved.find((item) => item.url === source.url)
@@ -76,7 +82,7 @@ export function editorialArticleSubject(
     openTab: options.openTab,
     curation: workspace?.curation ? buildEditorialCurationTarget(workspace.curation, source.title,
       exactEditorialSourceMatches(source, workspace.clusters), topicId) : undefined,
-    read: options.read ?? buildSourceReadAction(source, workspace, stored),
+    read: options.read ?? buildSourceReadAction(source, workspace, stored, options.syncSingleTopicRead ? topicId : undefined),
     follow: topicId && workspace ? {
       value: watching,
       set: () => workspace.track(topicId, watching ? 'untracked' : 'watching'),

@@ -180,11 +180,40 @@ try {
   const initialReadKeys = await page.evaluate(() => window.glassNewsDesktop.readStateList())
   expect(initialReadKeys.length).toBe(0)
 
-  const initialSelectedText = await wireList.locator('button[aria-current="true"]').first().innerText()
-  // Press 'j' to move to next cluster and mark it read
-  await page.keyboard.press('j')
-  await page.waitForTimeout(200)
-  const afterJSelectedText = await wireList.locator('button[aria-current="true"]').first().innerText()
+  const selectedRow = wireList.locator('button[aria-current="true"]').first()
+  const initialSelectedText = await selectedRow.innerText()
+  const currentText = () => wireList.locator('button[aria-current="true"]').evaluateAll((rows) => rows[0]?.innerText ?? null)
+  const getReadKeys = () => page.evaluate(() => window.glassNewsDesktop.readStateList())
+  const pendingCursor = wireList.locator('[data-pulse-key-cursor="true"]')
+  const readingFlow = page.locator('[data-r30-reading-flow]').filter({ visible: true }).first()
+  async function moveCursorWithoutEntering(key) {
+    const beforeRead = await getReadKeys()
+    const beforeOpen = await currentText()
+    await page.keyboard.press(key)
+    await expect(pendingCursor).toBeFocused()
+    const pending = await pendingCursor.innerText()
+    const topicId = await pendingCursor.getAttribute('data-pulse-key-row')
+    expect(topicId).toBeTruthy()
+    await expect(pendingCursor.locator('..')).not.toHaveAttribute('data-read', 'true')
+    expect(await currentText()).toBe(beforeOpen)
+    expect(await getReadKeys()).toEqual(beforeRead)
+    return { pending, topicId }
+  }
+
+  let jCursor
+  if (linux) {
+    // Linux keeps the prior keyboard behavior; Stage R30 is Windows only.
+    await page.keyboard.press('j')
+    await page.waitForTimeout(200)
+  } else {
+    await selectedRow.focus()
+    jCursor = await moveCursorWithoutEntering('j')
+    expect(jCursor.pending).not.toBe(initialSelectedText)
+    await page.keyboard.press('Enter')
+    await expect(readingFlow).toBeVisible()
+    await expect.poll(currentText).toBe(jCursor.pending)
+  }
+  const afterJSelectedText = await selectedRow.innerText()
   expect(afterJSelectedText).not.toBe(initialSelectedText)
 
   await expect
@@ -205,10 +234,22 @@ try {
   await unreadToggle.click()
   await expect(unreadToggle).toHaveAttribute('aria-pressed', 'false')
 
-  // Press 'k' to navigate back to initial item, and 's' twice to toggle save on/off
-  await page.keyboard.press('k')
-  await page.waitForTimeout(180)
-  const afterKSelectedText = await wireList.locator('button[aria-current="true"]').first().innerText()
+  // Return to the originating row, navigate back, then toggle save inside the explicitly opened reader.
+  if (linux) {
+    await page.keyboard.press('k')
+    await page.waitForTimeout(180)
+  } else {
+    // The unread-toggle assertions temporarily moved focus to the rail controls.
+    await readingFlow.focus()
+    await page.keyboard.press('Escape')
+    const origin = wireList.locator('[data-pulse-key-row=' + JSON.stringify(jCursor.topicId) + ']')
+    await expect(origin).toBeFocused()
+    expect((await moveCursorWithoutEntering('k')).pending).toBe(initialSelectedText)
+    await page.keyboard.press('Enter')
+    await expect(readingFlow).toBeVisible()
+    await expect.poll(currentText).toBe(initialSelectedText)
+  }
+  const afterKSelectedText = await selectedRow.innerText()
   expect(afterKSelectedText).toBe(initialSelectedText)
 
   const getSavedCount = () =>
@@ -222,7 +263,7 @@ try {
   await page.keyboard.press('s')
   await expect.poll(getSavedCount, { timeout: 5000 }).toBe(beforeSaveCount)
 
-  pass('R7.4 冷启动首条未读、J/K/S 键盘刷流与仅看未读防瞬移', `activeKept=${activeSelectedStillVisible}, sameItem=true, kBack=true, sToggle=true`)
+  pass('R7.4 冷启动首条未读、J/K/S 键盘刷流与仅看未读防瞬移', `activeKept=${activeSelectedStillVisible}, sameItem=true, kBack=true, sToggle=true, enterToOpen=${!linux}`)
 
   // 4. Multi-viewport optics & layout check across all 5 views
   const views = ['实时热点', '平台与频道', 'GitHub 开源', '关注与收藏', 'AI 研判台']

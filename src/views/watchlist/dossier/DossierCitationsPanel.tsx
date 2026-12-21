@@ -3,13 +3,15 @@ import { Copy, Download } from 'lucide-react'
 import type { CitationFormat, DossierEvidencePacket } from '@/contracts/dossier'
 import { buildCitationExport } from '@/lib/citation-export'
 import { useI18n } from '@/i18n/useI18n'
-import { getDossierBridge } from '@/platform/dossier-bridge'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { cn } from '@/lib/utils'
+import { DossierEmpty, DossierFailureNotice, DossierProgress } from './DossierFeedback'
+import { copyDossierText, expectDossierOk, requireDossierBridge, useDossierAction } from './use-dossier-action'
 
 interface DossierCitationsPanelProps {
   packet: DossierEvidencePacket
   onToast?: (message: string) => void
+  onMaterials: () => void
 }
 
 const FORMATS: Array<{ id: CitationFormat; label: string }> = [
@@ -20,74 +22,57 @@ const FORMATS: Array<{ id: CitationFormat; label: string }> = [
   { id: 'ris', label: 'RIS (.ris)' },
 ]
 
-export function DossierCitationsPanel({ packet, onToast }: DossierCitationsPanelProps) {
+export function DossierCitationsPanel({ packet, onToast, onMaterials }: DossierCitationsPanelProps) {
   const { t } = useI18n()
   const [format, setFormat] = useState<CitationFormat>('gbt7714')
-
-  const exported = useMemo(() => buildCitationExport(packet, format), [packet, format])
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(exported.content)
-      onToast?.(t('dossier.copiedSuccess'))
-    } catch {
-      const bridge = getDossierBridge()
-      if (bridge) {
-        await bridge.writeRichClipboard({ html: '', text: exported.content })
-        onToast?.(t('dossier.copiedSuccess'))
-      }
-    }
+  const actions = useDossierAction(packet.dossier.id + '/' + format, t('dossier.exportFailed'))
+  const exported = useMemo(() => packet.sources.length ? buildCitationExport(packet, format) : null, [packet, format])
+  const handleCopy = () => {
+    if (exported) void actions.run((current) => copyDossierText(exported.content, current), () => onToast?.(t('dossier.copiedSuccess')))
   }
-
-  const handleSave = async () => {
-    const bridge = getDossierBridge()
-    if (!bridge) return
-    const ext = exported.extension.includes('.') ? exported.extension.split('.').pop() || 'txt' : exported.extension
-    const res = await bridge.saveTextFile({
-      title: t('dossier.saveCitation'),
-      content: exported.content,
-      suggestedFilename: exported.filename,
-      filterName: format.toUpperCase(),
-      extensions: [ext],
-    })
-    if (res.ok) onToast?.(t('dossier.savedSuccess'))
+  const handleSave = () => {
+    if (!exported) return
+    void actions.run(async () => {
+      const result = await requireDossierBridge().saveTextFile({
+        title: t('dossier.saveCitation'),
+        content: exported.content,
+        suggestedFilename: exported.filename,
+        filterName: format.toUpperCase(),
+        extensions: [exported.extension.split('.').at(-1) || 'txt'],
+      })
+      if (result.canceled) return false
+      expectDossierOk(result)
+      return true
+    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess')) })
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {FORMATS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFormat(f.id)}
+    <div className="min-w-0 space-y-3" aria-busy={actions.busy}>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {FORMATS.map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={id === format} disabled={actions.busy} onClick={() => setFormat(id)}
               className={cn(
-                'rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs transition-colors',
-                format === f.id
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                'max-w-full rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs transition-colors',
+                format === id ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
                   : 'border-[var(--hairline)] bg-[var(--paper-soft)] text-[var(--ink-secondary)] hover:text-[var(--ink)]',
-              )}
-            >
-              {f.label}
+              )}>
+              {label}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1.5">
-          <EditorialButton size="sm" onClick={() => void handleCopy()}>
-            <Copy className="h-3.5 w-3.5" />
-            <span>{t('dossier.copyCitation')}</span>
-          </EditorialButton>
-          <EditorialButton size="sm" variant="primary" onClick={() => void handleSave()}>
-            <Download className="h-3.5 w-3.5" />
-            <span>{t('dossier.saveCitation')}</span>
-          </EditorialButton>
-        </div>
+        {exported && <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <EditorialButton disabled={actions.busy} icon={<Copy className="h-3.5 w-3.5" />} onClick={handleCopy}>{t('dossier.copyCitation')}</EditorialButton>
+          <EditorialButton variant="primary" disabled={actions.busy} icon={<Download className="h-3.5 w-3.5" />} onClick={handleSave}>{t('dossier.saveCitation')}</EditorialButton>
+        </div>}
       </div>
-
-      <pre className="gn-dossier-code-preview max-h-[56vh] overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)]">
-        {exported.content || '—'}
-      </pre>
+      {actions.busy && <DossierProgress>{t('common.loading')}</DossierProgress>}
+      {actions.failure && <DossierFailureNotice failure={actions.failure} />}
+      {exported ? <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
+        {exported.content}
+      </pre> : <DossierEmpty testId="dossier-empty-citations" action={<EditorialButton onClick={onMaterials}>{t('dossier.materialsTab')}</EditorialButton>}>
+        {t('dossier.emptyCitations')}
+      </DossierEmpty>}
     </div>
   )
 }

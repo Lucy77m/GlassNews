@@ -78,7 +78,7 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
       return true
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing || event.keyCode === 229 || topicEditor) return
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || topicEditor) return
       if (matchesAcceleratorEvent(event, settings.shortcuts.globalCapture)) {
         event.preventDefault()
         setDrawer(null)

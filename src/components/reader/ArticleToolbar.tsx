@@ -24,6 +24,8 @@ import type { useArticleDocument } from './hooks/useArticleDocument'
 import type { useArticleReaderTools } from './hooks/useArticleReaderTools'
 import type { useReaderWebHost } from './hooks/useReaderWebHost'
 import { useReaderWebBilingual } from './hooks/useReaderWebBilingual'
+import { RetryArticleImagesButton } from './RetryArticleImagesButton'
+import type { ArticleImageRetryScope } from './article-image-retries'
 import { useI18n } from '@/i18n/useI18n'
 import type { I18nKey } from '@/i18n'
 
@@ -33,6 +35,7 @@ type ReaderTools = ReturnType<typeof useArticleReaderTools>
 
 interface ArticleToolbarProps {
   contextMenu?: EditorialTriggerProps
+  imageRetries?: ArticleImageRetryScope
   onBack: ArticleReaderPaneProps['onBack']
   backLabel: string
   sourceStack: SourceItem[]
@@ -72,9 +75,11 @@ interface ArticleToolbarProps {
   savedTags: ArticleReaderPaneProps['savedTags']
   onToast: ArticleReaderPaneProps['onToast']
   extraActions: ArticleReaderPaneProps['extraActions']
+  dossierAction?: ArticleReaderPaneProps['extraActions']
 }
 
 export function ArticleToolbar({
+  imageRetries, dossierAction,
   contextMenu, onBack, backLabel, sourceStack, handleBackNavigation, inWebMode, readerWebApi, clearWebSession, clearingWebSession, webState, pageDomain, activeSource, tocItems, tocOpen, setTocOpen, setFindOpen, findOpen, hasValidExternalUrl, switchToMode, isForeignArticle, settings, bilingualActive, translatingArticle, loading, showOriginal, titleTranslation, handleTranslateArticle, activeSaved, onToggleSave, setReaderMenuOpen, displayMode, onOpenAiDesk, hasFreeOrSampleInArticle, handleForceRefresh, doc, highlights, savedNote, savedTags, onToast, extraActions,
 }: ArticleToolbarProps) {
   const { t } = useI18n()
@@ -214,7 +219,7 @@ export function ArticleToolbar({
   const renderBilingualControls = () => (
     webBilingual.visible && webBilingual.hasBilingualApi && (
       <>
-        <button type="button" className="gn-reader-mini-btn"
+        <button type="button" data-r30-reader-bilingual="" className="gn-reader-mini-btn"
           aria-label={webBilingual.active ? t('reader.restoreOriginal') : t('reader.bilingual')}
           aria-pressed={webBilingual.active}
           title={webBilingual.error ?? (webBilingual.active ? t('reader.restoreOriginal') : t('reader.bilingualTitle'))}
@@ -258,6 +263,7 @@ export function ArticleToolbar({
         {renderReaderMeta()}
 
         <div className="flex shrink-0 items-center gap-1">
+          {!inWebMode && imageRetries && <RetryArticleImagesButton scope={imageRetries} />}
           {!inWebMode && tocItems.length > 0 && (
             <button
               type="button"
@@ -304,7 +310,7 @@ export function ArticleToolbar({
           )}
           <GlassButtonGroup material="tinted" size="sm" tint={0.48} tempo="quick" aria-label={t('common.articleOperation')} className="gn-tinted-capsule">
             {!inWebMode && isForeignArticle && settings && (
-              <GlassButtonGroupItem aria-label={t('common.translate2')} title={bilingualActive ? t('common.showOriginalText') : t('common.translate2')}
+              <GlassButtonGroupItem data-r30-reader-bilingual="" aria-label={t('common.translate2')} title={bilingualActive ? t('common.showOriginalText') : t('common.translate2')}
                 aria-pressed={bilingualActive} className="!px-0 w-7"
                 disabled={translatingArticle || loading} onClick={() => {
                   if (bilingualActive) setSessionDisplayMode('original')
@@ -319,7 +325,7 @@ export function ArticleToolbar({
               {activeSaved ? <BookmarkCheck size={15} className="text-[var(--accent)]" /> : <Bookmark size={15} />}
             </GlassButtonGroupItem>
             <GlassButtonGroupSeparator />
-            <MoreActions label={t('common.readMore')} triggerVariant="glass-group-item" onOpenChange={setReaderMenuOpen}>
+            <MoreActions label={t('common.readMore')} triggerVariant="glass-group-item" onOpenChange={setReaderMenuOpen} readerFlow>
               {!inWebMode && isForeignArticle && (
                 <div role="group" aria-label={t('common.translationDisplayMode')}>
                   {([['bilingual', t('reader.bilingualShort')], ['translated', t('common.translation2')], ['original', t('common.original')]] as const).map(([mode, label]) => (
@@ -402,6 +408,7 @@ export function ArticleToolbar({
               {extraActions}
             </MoreActions>
           </GlassButtonGroup>
+          {dossierAction}
         </div>
       </div>
   )

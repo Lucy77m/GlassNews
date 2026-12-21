@@ -1,8 +1,8 @@
 import { parseHTML } from 'linkedom'
 import {
   GITHUB_FIELDS, GITHUB_LANGUAGES, githubRepoUrl,
-  type GitHubQuery, type GitHubReadme, type GitHubRelease, type GitHubRepo,
-  type GitHubRequest, type GitHubResponse, type GitHubResult,
+  type GitHubNotice, type GitHubProblem, type GitHubQuery, type GitHubReadme, type GitHubRelease,
+  type GitHubRepo, type GitHubRequest, type GitHubResponse, type GitHubResult,
 } from '../../src/contracts/github'
 import { getDatabase } from './database'
 import { parseFeedXml } from './feed-parser'
@@ -14,6 +14,7 @@ import {
 } from './github-storage'
 import { fetchJson, fetchText, NetHttpError } from './net-client'
 import { readDecryptedCredential } from '../settings-service'
+import { GitHubRequestFailure, githubRequestProblem } from './github-request-status'
 
 const HOUR = 3600000
 const DAY = HOUR * 24
@@ -150,21 +151,23 @@ async function readPublicRepoPage(repo: GitHubRepo) {
   return parseGitHubRepoPage(html, repo)
 }
 
+type GitHubLoad<T> = Pick<GitHubResult<T>, 'notice' | 'problem'> & { data: T; fallback?: boolean }
+
 const inFlight = new Map<string, Promise<GitHubResult<unknown>>>()
 async function cached<T>(
   table: GitHubCache, key: string, ttl: number, options: { cacheOnly?: boolean; force?: boolean },
-  load: () => Promise<{ data: T; fallback?: boolean; message?: string }>,
+  load: () => Promise<GitHubLoad<T>>,
 ): Promise<GitHubResult<T>> {
   const db = getDatabase()
   const row = readGitHubCache(db, table, key)
-  const fromCache = (state: GitHubResult<T>['state'], message?: string): GitHubResult<T> => {
+  const fromCache = (state: GitHubResult<T>['state'], problem?: GitHubProblem, notice?: GitHubNotice): GitHubResult<T> => {
     const data = row ? JSON.parse(row.payload) as T : null
     if (data && row?.ai_brief_json && table === 'github_readme_cache') {
       Object.assign(data, { brief: JSON.parse(row.ai_brief_json) })
     }
     return { data, state,
       fetchedAt: row ? new Date(row.fetched_at).toISOString() : undefined,
-      message: message ?? (row?.source === 'fallback' ? '当前为 GitHub 网页搜索结果，搜索配额可通过可选 PAT 提升。' : undefined) }
+      problem, notice: notice ?? (row?.source === 'fallback' ? 'web-fallback' : undefined) }
   }
   if (options.cacheOnly) return fromCache(row && Date.now() - row.fetched_at >= ttl ? 'stale' : 'cache')
   if (!options.force && row && Date.now() - row.fetched_at < (row.source === 'fallback' ? 5 * 60000 : ttl)) {
@@ -182,11 +185,11 @@ async function cached<T>(
         const updated = readGitHubCache(db, table, key)
         if (updated?.ai_brief_json) Object.assign(next.data as GitHubReadme, { brief: JSON.parse(updated.ai_brief_json) })
       }
-      return { data: next.data, state: next.fallback ? 'fallback' : 'live', message: next.message,
-        fetchedAt: new Date(now).toISOString() }
+      return { data: next.data, state: next.fallback ? 'fallback' : 'live', problem: next.problem,
+        notice: next.notice, fetchedAt: new Date(now).toISOString() }
     } catch (error) {
-      const reason = error instanceof Error ? error.message : 'GitHub 请求失败'
-      return fromCache(row ? 'stale' : 'error', reason + '。可检查系统代理或「设置 → 信源管理」后重试。')
+      return fromCache(row ? 'stale' : 'error', githubRequestProblem(error),
+        error instanceof GitHubRequestFailure ? error.notice : undefined)
     } finally {
       inFlight.delete(flightKey)
     }
@@ -195,30 +198,36 @@ async function cached<T>(
   return request
 }
 
-const cooldowns = new Map<boolean, number>()
-async function search(terms: string, perPage = 60) {
+const cooldowns = new Map<boolean, { until: number; problem: GitHubProblem }>()
+async function search(terms: string, perPage = 60): Promise<GitHubLoad<GitHubRepo[]>> {
   const token = readDecryptedCredential('github-pat')
   const api = 'https://api.github.com/search/repositories?' + new URLSearchParams({
     q: terms, sort: 'stars', order: 'desc', per_page: String(perPage),
   })
   const authenticated = Boolean(token)
-  if ((cooldowns.get(authenticated) ?? 0) <= Date.now()) {
+  const cooldown = cooldowns.get(authenticated)
+  let apiProblem: GitHubProblem
+  if (cooldown && cooldown.until > Date.now()) {
+    apiProblem = cooldown.problem
+  } else {
     try {
       const payload = await fetchJson(api, {
         ...FETCH, redirect: 'error', headers: { Accept: 'application/vnd.github+json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       })
-      return { data: parseGitHubSearch(payload), message: obj(payload).incomplete_results === true ? 'GitHub 搜索返回了部分结果。' : undefined }
+      return { data: parseGitHubSearch(payload), notice: obj(payload).incomplete_results === true ? 'partial-search' : undefined }
     } catch (error) {
+      apiProblem = githubRequestProblem(error, true)
       if (!(error instanceof NetHttpError) || ![401, 403, 429].includes(error.status)) throw error
-      cooldowns.set(authenticated, Date.now() + 60000)
+      cooldowns.set(authenticated, { until: Date.now() + 60000, problem: apiProblem })
     }
   }
   const url = 'https://github.com/search?' + new URLSearchParams({ q: terms, type: 'repositories', s: 'stars', o: 'desc' })
   try {
     const data = parseGitHubSearch(await fetchJson(url, { ...FETCH, headers: { Accept: 'application/json' } }), true)
-    return { data, fallback: true, message: 'Search API 当前不可用，已切换到 GitHub 网页搜索。可配置 PAT 提升搜索配额。' }
-  } catch {
-    throw new Error('GitHub 搜索配额受限且网页搜索不可用，可在信源管理配置可选 PAT')
+    return { data, fallback: true, problem: apiProblem, notice: 'web-fallback' }
+  } catch (error) {
+    const problem = githubRequestProblem(error)
+    throw new GitHubRequestFailure(problem === 'offline' ? problem : apiProblem, 'web-fallback-failed')
   }
 }
 
@@ -318,11 +327,12 @@ export async function handleGitHubRequest(request: GitHubRequest): Promise<GitHu
       ])
       const repo = metadata.status === 'fulfilled' ? metadata.value : undefined
       if (repo) recordGitHubRefresh(db, key, { ...track.repo, ...Object.fromEntries(Object.entries(repo).filter(([, value]) => value !== undefined)) })
-      const warnings = [
-        !repo && 'Star 更新失败，已保留最近一次快照。',
-        (releases.status === 'rejected' || !['live', 'fallback'].includes(releases.value.state)) && 'Releases 更新失败，已保留本地记录。',
-      ].filter(Boolean)
-      return { data: getGitHubTrack(db, key), state: warnings.length ? 'stale' : 'live', message: warnings.join(' ') }
+      const releasesFailed = releases.status === 'rejected' || !['live', 'fallback'].includes(releases.value.state)
+      const notice = !repo ? (releasesFailed ? 'track-all-stale' : 'track-stars-stale')
+        : releasesFailed ? 'track-releases-stale' : undefined
+      const problem = metadata.status === 'rejected' ? githubRequestProblem(metadata.reason)
+        : releases.status === 'rejected' ? githubRequestProblem(releases.reason) : releases.value.problem
+      return { data: getGitHubTrack(db, key), state: notice ? 'stale' : 'live', notice, problem }
     }
     default: throw new Error('未知的 GitHub 请求')
   }

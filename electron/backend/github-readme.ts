@@ -2,8 +2,8 @@ import { parseHTML } from 'linkedom'
 import type { ArticleBlock } from '../../src/contracts/backend'
 import { githubRepoUrl, type GitHubReadme, type GitHubRepo } from '../../src/contracts/github'
 import { decodeHtmlEntities } from '../../src/lib/html-entities'
-import { fetchResponseText, NetHttpError } from './net-client'
-import { safeImageUrl } from './image-proxy'
+import { assertSafePublicUrl, fetchResponseText, NetHttpError } from './net-client'
+import { GitHubRequestFailure } from './github-request-status'
 
 const inline = (text: string) => decodeHtmlEntities(text
   .replace(/!?\[([^\]]*)\]\([^)]*\)|\[([^\]]+)\]\[[^\]]*\]/g, (_, a, b) => a ?? b)
@@ -12,13 +12,16 @@ const inline = (text: string) => decodeHtmlEntities(text
 function image(src: string, alt: string | null, base: string): ArticleBlock | null {
   try {
     // Raw paths resolve in the README's directory. Root-relative GitHub upload paths stay on GitHub.
-    const resolved = new URL(src, src.startsWith('/') && !src.startsWith('//') ? 'https://github.com' : base)
-    if (resolved.hostname === 'github.com' && resolved.pathname.includes('/blob/')) {
+    const path = src.trim()
+    if (!path) return null
+    const resolved = new URL(path, path.startsWith('/') && !path.startsWith('//') ? 'https://github.com' : base)
+    const blob = resolved.hostname === 'github.com' && /^(\/[^/]+\/[^/]+)\/blob\/(.+)$/.exec(resolved.pathname)
+    if (blob) {
       resolved.hostname = 'raw.githubusercontent.com'
-      resolved.pathname = resolved.pathname.replace('/blob/', '/')
+      resolved.pathname = blob[1] + '/' + blob[2]
       resolved.search = ''
     }
-    const url = safeImageUrl(resolved.toString()).href
+    const url = assertSafePublicUrl(resolved.href).href
     return { type: 'image', proxyUrl: url, originalUrl: url, alt: alt ?? undefined }
   } catch {
     return null
@@ -160,6 +163,6 @@ export async function fetchGitHubReadme(repo: GitHubRepo): Promise<GitHubReadme>
   const source = githubRepoUrl(repo.name)
   const page = await fetchResponseText(source, { retries: 0, timeoutMs: 8000 })
   const blocks = parseGitHubReadmeHtml(page.text, base)
-  if (!blocks.length) throw new Error('此仓库没有可读取的 README')
+  if (!blocks.length) throw new GitHubRequestFailure('readme-unavailable')
   return { blocks, source: page.finalUrl }
 }

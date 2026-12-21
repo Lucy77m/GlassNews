@@ -66,7 +66,7 @@ import type {
   OfflineMediaStats,
   OfflineSnapshotResult,
   ReadingProgress,
-  SaveReadingProgressInput,
+  ReadingProgressWriteInput,
   SearchIndexStats,
   SearchQueryInput,
   SearchQueryResult,
@@ -262,7 +262,7 @@ export interface GlassNewsDesktopBridge {
   highlightsUpdate?: (input: UpdateHighlightInput) => Promise<ArticleHighlight | null>
   highlightsDelete?: (id: string) => Promise<boolean>
   readingProgressGet?: (articleUrl: string) => Promise<ReadingProgress | null>
-  readingProgressSave?: (input: SaveReadingProgressInput) => Promise<ReadingProgress | null>
+  readingProgressSave?: (input: ReadingProgressWriteInput) => Promise<ReadingProgress | null>
   readingProgressList?: (limit?: number) => Promise<ReadingProgress[]>
   offlineCacheArticle?: (input: BackendReadArticleInput) => Promise<OfflineSnapshotResult>
   offlineCacheBatch?: (inputs: BackendReadArticleInput[]) => Promise<OfflineSnapshotResult[]>
@@ -318,7 +318,7 @@ export interface PlatformAdapter {
   }
   readingProgress: {
     get(articleUrl: string): Promise<ReadingProgress | null>
-    save(input: SaveReadingProgressInput): Promise<ReadingProgress | null>
+    save(input: ReadingProgressWriteInput): Promise<ReadingProgress | null>
     list(limit?: number): Promise<ReadingProgress[]>
   }
   offlineMedia: {

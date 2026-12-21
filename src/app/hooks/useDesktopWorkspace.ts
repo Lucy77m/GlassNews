@@ -54,7 +54,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   const { workspace, hydrated: workspaceHydrated, persistence } = useWorkspace()
 
   const {
-    utilityMenuOpen, setUtilityMenuOpen, topicEditor, setTopicEditor, categoryMenuOpen, setCategoryMenuOpen, settingsRailCollapsed, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer, commandPaletteOpen, setCommandPaletteOpen, quickCaptureOpen, setQuickCaptureOpen, exportOpen, setExportOpen, helpOpen, setHelpOpen, briefingOpen, setBriefingOpen, alerts, dismissAlert, clearAlerts, probe, setProbe,
+    utilityMenuOpen, setUtilityMenuOpen, topicEditor, setTopicEditor, categoryMenuOpen, setCategoryMenuOpen, settingsRailCollapsed, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, settingsFocusRequest, openSettingsTarget, drawer, setDrawer, commandPaletteOpen, setCommandPaletteOpen, quickCaptureOpen, setQuickCaptureOpen, exportOpen, setExportOpen, helpOpen, setHelpOpen, briefingOpen, setBriefingOpen, alerts, dismissAlert, clearAlerts, probe, setProbe,
   } = useShellOverlays({ isCaptureWindow })
 
   const {
@@ -601,7 +601,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, setUtilityMenuOpen,
     readingTarget,setReadingTarget,setDomainFilter,
     channelMode, setChannelMode, setNewsstandFilter, setCategoryMenuOpen, domainFilter, sidebarCollapsed, focusMode,
-    settingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer, setDrawer,
+    settingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, settingsFocusRequest, openSettingsTarget, drawer, setDrawer,
     setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses, directoryFeeds,
     backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, openChannelEntry,
     hasMoreClusters, loadMoreBackendClusters,

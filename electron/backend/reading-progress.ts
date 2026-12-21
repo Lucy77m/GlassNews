@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { ReadingProgress, SaveReadingProgressInput } from '../../src/contracts/r8'
+import type { ReadingProgress, ReadingProgressWriteInput } from '../../src/contracts/r8'
 import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { getDatabase, type DbRow } from './database'
 
@@ -32,12 +32,29 @@ export function getReadingProgress(
   return row ? rowToProgress(row) : null
 }
 
+type ProgressAction = Extract<ReadingProgressWriteInput, { action: string }>
+
+function applyReadingProgressAction(input: ProgressAction, db: DatabaseSync, nowIso: string): ReadingProgress | null {
+  const normalized = normalizeReadUrl(input.articleUrl)
+  if (!normalized || typeof input.expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(input.expectedUpdatedAt))) return null
+  const columns = 'normalized_url, article_url, scroll_ratio, block_index, scroll_top, updated_at'
+  // Compare the actual current revision so a stale card cannot erase a newer session.
+  const where = 'WHERE normalized_url = ? AND updated_at = ? RETURNING ' + columns
+  const key: [string, string] = [normalized, input.expectedUpdatedAt]
+  const row = input.action === 'remove' ? db.prepare('DELETE FROM reading_progress ' + where).get(...key)
+    : input.action === 'complete' ? db.prepare('UPDATE reading_progress SET scroll_ratio = 1, updated_at = ? ' + where).get(nowIso, ...key)
+    : undefined
+  return row ? rowToProgress(row) : null
+}
+
 export function saveReadingProgress(
-  input: SaveReadingProgressInput,
+  input: ReadingProgressWriteInput,
   dbInstance?: DatabaseSync,
   nowIso: string = new Date().toISOString(),
 ): ReadingProgress | null {
-  const articleUrl = String(input.articleUrl ?? '').trim()
+  if (!input || typeof input !== 'object' || typeof input.articleUrl !== 'string') return null
+  if ('action' in input) return applyReadingProgressAction(input, dbInstance ?? getDatabase(), nowIso)
+  const articleUrl = input.articleUrl.trim()
   const normalizedUrl = normalizeReadUrl(articleUrl) || articleUrl
   if (!normalizedUrl) return null
 

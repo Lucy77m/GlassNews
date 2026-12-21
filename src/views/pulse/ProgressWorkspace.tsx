@@ -11,6 +11,9 @@ import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { ProgressTrendPicker } from './ProgressTrendPicker'
 import { shouldGuideProgress } from './pulse-history-state'
+import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
+import type { ContinueReadingEntry } from '@/lib/continue-reading'
+import { ContinueReadingPanel } from './ContinueReadingPanel'
 
 type Props = {
   settings: DesktopSettingsV1
@@ -38,6 +41,15 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
   const [selected, setSelected] = useState<TopicProgress>()
   const [evidence, setEvidence] = useState<ProgressEvidence[]>([])
   const [article, setArticle] = useState<SourceItem>()
+  const [resume, setResume] = useState<{ entry: ContinueReadingEntry; nonce: number }>()
+  const continuationNonce = useRef(0)
+  const continuationTrigger = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (!resume) return
+    const frame = window.requestAnimationFrame(() =>
+      leftScrollRef.current?.querySelector<HTMLElement>('[data-r30-reading-flow]')?.focus({ preventScroll: true }))
+    return () => window.cancelAnimationFrame(frame)
+  }, [resume])
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -76,8 +88,23 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
   const visible = mode === 'catch-up' ? topics : (trend?.buckets.find((bucket) => bucket.start === day)?.topics ?? [])
   const dateLabel = (value: string) => Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : value
   const reload = () => setRefresh((value) => value + 1)
+  const closeResume = (restoreFocus: boolean) => {
+    setResume(undefined)
+    if (restoreFocus) window.requestAnimationFrame(() => continuationTrigger.current?.focus({ preventScroll: true }))
+    reload()
+  }
+  const continuation = mode === 'catch-up' && isWindowsEditorialMenu() ? (
+    <ContinueReadingPanel revision={(revision ?? 0) + ':' + refresh} recordHistory={settings.reading.recordHistory !== false}
+      onResume={(entry, trigger) => {
+        continuationTrigger.current = trigger
+        setResume({ entry, nonce: ++continuationNonce.current })
+      }} beforeChange={(entry) => {
+        if (resume?.entry.progress.normalizedUrl === entry.progress.normalizedUrl) closeResume(false)
+      }} />
+  ) : null
   const select = (topic: TopicProgress) => {
     setSelected(topic)
+    setResume(undefined)
     setEvidence([])
     setArticle(undefined)
   }
@@ -146,7 +173,12 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
     <div className="relative flex min-h-0 min-w-0 flex-col">
     <section ref={leftScrollRef} className="gn-scroll-fade min-h-0 min-w-0 flex-1 overflow-auto px-6 py-4" aria-label={t('pulse.r16.select')}>
       {failed && <p role="alert">{t('pulse.r16.failure')}</p>}
-      {article && selectedId ? (
+      {resume ? (
+        <ArticleReaderPane source={resume.entry.source} settings={settings} startInPureMode webViewSuppressed={webViewSuppressed}
+          resumeIntent={{ progress: resume.entry.progress, nonce: resume.nonce }}
+          onBack={() => closeResume(true)} onKeyboardExit={() => closeResume(true)} savedUrls={savedUrls}
+          isSaved={savedUrls.has(resume.entry.source.url)} onToggleSave={(source) => onSave(source, resume.entry.topicId ?? '')} />
+      ) : article && selectedId ? (
         <ArticleReaderPane source={article} settings={settings} webViewSuppressed={webViewSuppressed}
           onBack={() => setArticle(undefined)} savedUrls={savedUrls} isSaved={savedUrls.has(article.url)}
           onToggleSave={(source) => onSave(source, selectedId)} />
@@ -196,18 +228,24 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
     </div>
   )
 
-  if (shouldGuideProgress({ mode, loading, failed, selected, trend, excludedOnly, before, topicCount: topics.length })) {
+  if (!resume && shouldGuideProgress({ mode, loading, failed, selected, trend, excludedOnly, before, topicCount: topics.length })) {
     return (
-      <div className="min-h-0 overflow-auto px-4">
-        <HistoryGuideCard kind={mode === 'trend' ? 'trend' : 'catchUp'} onAction={onExplore ?? reload} action={onExplore ? 'front' : 'retry'} />
-        {mode === 'catch-up' && renderProgressState()}
+      <div className="min-h-0 overflow-auto">
+        {continuation}
+        <div className="px-4">
+          <HistoryGuideCard kind={mode === 'trend' ? 'trend' : 'catchUp'} onAction={onExplore ?? reload} action={onExplore ? 'front' : 'retry'} />
+          {mode === 'catch-up' && renderProgressState()}
+        </div>
       </div>
     )
   }
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
-      {renderEvidencePanel()}
-      {renderProgressList()}
+    <div className="flex min-h-0 flex-1 flex-col">
+      {continuation}
+      <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
+        {renderEvidencePanel()}
+        {renderProgressList()}
+      </div>
     </div>
   )
 }

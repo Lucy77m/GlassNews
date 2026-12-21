@@ -1,0 +1,187 @@
+import { useId, useRef } from 'react'
+import { BookmarkPlus, Send, Square, Trash2 } from 'lucide-react'
+import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
+import type { CopilotCitation, CopilotMessage } from '@/contracts/r20'
+import type { I18nKey } from '@/i18n'
+import type { UseI18nResult } from '@/i18n/useI18n'
+import type { CopilotOpenContext } from './copilot-open'
+import type { CopilotConversation, CopilotQuestionMode, copilotModelReadiness } from './use-copilot-conversation'
+
+type Translate = UseI18nResult['t']
+type PaperProps = { copilot: CopilotConversation; t: Translate }
+
+export type CopilotChip = { id: 'facts' | 'compare' | 'verify'; label: I18nKey }
+const QUICK_QUESTIONS: readonly CopilotChip[] = [
+  { id: 'facts', label: 'r30Copilot.chipFacts' },
+  { id: 'compare', label: 'r30Copilot.chipCompare' },
+  { id: 'verify', label: 'r30Copilot.chipVerify' },
+]
+
+function CopilotFailure({ t, message, retry }: { t: Translate; message: I18nKey; retry?: () => void }) {
+  return (
+    <div className="gn-meta mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <p role="alert" className="min-w-0 break-words text-[var(--accent)]">{t(message)}</p>
+      {retry && <button type="button" className="gn-caption font-medium underline" onClick={retry}>{t('r30Copilot.retry')}</button>}
+    </div>
+  )
+}
+
+export function CopilotHistory({ t, copilot }: PaperProps) {
+  return (
+    <div className="shrink-0 border-b border-[var(--rule)] px-4 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <label className="gn-meta flex min-w-0 flex-1 flex-wrap items-center gap-1 text-[var(--ink-muted)]">
+          <span>{t('r20.copilot.sessions')}</span>
+          <select
+            aria-label={t('r20.copilot.sessions')}
+            className="gn-caption min-w-0 max-w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-1 py-0.5 text-[var(--ink)]"
+            value={copilot.sessionId ?? ''}
+            disabled={Boolean(copilot.busy)}
+            onChange={(event) => copilot.selectSession(event.target.value || undefined)}
+          >
+            <option value="">—</option>
+            {copilot.sessions.map((session) => <option key={session.id} value={session.id}>{session.title}</option>)}
+          </select>
+        </label>
+        {copilot.sessionId && (
+          <button
+            type="button" aria-label={t('r20.copilot.sessionDelete')} title={t('r20.copilot.sessionDelete')}
+            className="gn-icon-btn size-7 shrink-0" disabled={Boolean(copilot.busy)}
+            onClick={() => { if (copilot.sessionId) void copilot.removeSession(copilot.sessionId) }}
+          >
+            <Trash2 size={13} aria-hidden />
+          </button>
+        )}
+      </div>
+      {copilot.sessionState === 'loading' && copilot.sessions.length === 0 && <p className="gn-meta mt-1" role="status">{t('r30Copilot.loading')}</p>}
+      {copilot.sessionState === 'failed' && <CopilotFailure t={t} message="r30Copilot.sessionsFailed" retry={() => void copilot.loadSessions()} />}
+    </div>
+  )
+}
+
+const STATUS_KEYS = {
+  running: 'r30Copilot.statusRunning',
+  failed: 'r30Copilot.statusFailed',
+  aborted: 'r30Copilot.statusAborted',
+} as const
+
+function CopilotMessageItem({ message, t, openCitation }: {
+  message: CopilotMessage
+  t: Translate
+  openCitation: (citation: CopilotCitation) => void
+}) {
+  return (
+    <li className="min-w-0 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
+      <div className="gn-meta mb-1 flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)]">
+        <span>{message.role === 'user' ? t('r20.copilot.send') : message.mode === 'byok_grounded' ? t('r20.copilot.groundedMode') : t('r20.copilot.localMode')}</span>
+        {message.status !== 'completed' && <span className="text-[var(--accent)]">{t(STATUS_KEYS[message.status])}</span>}
+      </div>
+      <p className="gn-body whitespace-pre-wrap break-words text-[var(--ink)]">{message.content || (message.status === 'running' ? t('r20.copilot.thinking') : '')}</p>
+      {message.citations.length > 0 && (
+        <div className="mt-2 border-t border-[var(--rule)] pt-2">
+          <p className="gn-meta mb-1 text-[var(--ink-subtle)]">{t('r20.copilot.citations')}</p>
+          <div className="flex min-w-0 flex-wrap gap-1">
+            {message.citations.map((citation) => (
+              <button
+                key={citation.id} type="button" disabled={!citation.url} title={citation.excerpt}
+                onClick={() => openCitation(citation)}
+                className="gn-meta max-w-full cursor-pointer truncate rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default"
+              >
+                [{citation.id}] {citation.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </li>
+  )
+}
+
+export function CopilotMessages({ t, copilot, onQuick }: PaperProps & { onQuick: (chip: CopilotChip) => void }) {
+  const scroll = useRef<HTMLDivElement | null>(null)
+  return (
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      <div ref={scroll} data-copilot-conversation="" className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3">
+        {copilot.failure && <CopilotFailure t={t} {...copilot.failure} />}
+        {copilot.notice && <p role="status" className="gn-meta mb-2 text-[var(--ink-muted)]">{t(copilot.notice)}</p>}
+        {(copilot.busy === 'local' || copilot.busy === 'grounded') && copilot.messageState !== 'loading' && <p role="status" className="gn-meta">{t('r20.copilot.thinking')}</p>}
+        {copilot.messageState === 'loading' && <p role="status" className="gn-meta">{t('r30Copilot.loading')}</p>}
+        {copilot.messageState === 'failed' && <CopilotFailure t={t} message="r30Copilot.messagesFailed" retry={copilot.retryMessages} />}
+        {copilot.messages.length > 0 ? (
+          <ul className="space-y-3">
+            {copilot.messages.map((message) => <CopilotMessageItem key={message.id} message={message} t={t} openCitation={(citation) => void copilot.openCitation(citation)} />)}
+          </ul>
+        ) : copilot.messageState === 'idle' && (
+          <div>
+            <p className="gn-body text-[var(--ink-muted)]">{t('r20.copilot.empty')}</p>
+            <div role="group" aria-label={t('r30Copilot.quickLabel')} className="mt-3 flex flex-wrap gap-2">
+              {QUICK_QUESTIONS.map((chip) => (
+                <button
+                  type="button" key={chip.id} data-copilot-quick-question={chip.id}
+                  disabled={Boolean(copilot.busy)} className="gn-caption max-w-full rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-left break-words disabled:opacity-50"
+                  onClick={() => onQuick(chip)}
+                >{t(chip.label)}</button>
+              ))}
+            </div>
+            <p className="gn-meta mt-2 text-[var(--ink-muted)]">{t('r30Copilot.localOnly')}</p>
+          </div>
+        )}
+      </div>
+      <ScrollToTopButton scrollRef={scroll} resetKey={copilot.sessionId ?? 'new'} />
+    </div>
+  )
+}
+
+export function CopilotComposer({ t, copilot, context, input, setInput, model, onAsk, onSave, onOpenSettings }: PaperProps & {
+  context: CopilotOpenContext
+  input: string
+  setInput: (value: string) => void
+  model: ReturnType<typeof copilotModelReadiness>
+  onAsk: (mode: CopilotQuestionMode) => void
+  onSave: () => void
+  onOpenSettings?: () => void
+}) {
+  const hintId = useId()
+  const waiting = Boolean(copilot.busy) || copilot.messageState === 'loading'
+  const canAsk = Boolean(input.trim() || context.selectionText?.trim())
+  const blockingFailure = copilot.failure?.message === 'r30Copilot.credentialMissing' || copilot.failure?.message === 'r30Copilot.modelUnavailable'
+    ? copilot.failure.message : undefined
+  const modelReady = model.ready && !blockingFailure
+  const label = blockingFailure ?? (model.reason === 'credential_missing' ? 'r30Copilot.credentialMissing' : 'r30Copilot.modelUnavailable')
+  return (
+    <div className="shrink-0 border-t border-[var(--rule)] px-4 py-3">
+      {context.selectionText && (
+        <p className="gn-meta mb-2 line-clamp-2 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-1 break-words text-[var(--ink-muted)]">{context.selectionText.slice(0, 180)}</p>
+      )}
+      <textarea
+        aria-label={t('r20.copilot.askPlaceholder')} placeholder={t('r20.copilot.askPlaceholder')}
+        rows={2} value={input} onChange={(event) => setInput(event.target.value)} disabled={Boolean(copilot.busy)}
+        className="gn-body w-full resize-none rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5 text-[var(--ink)]"
+      />
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <p id={hintId} className="gn-meta min-w-0 break-words text-[var(--ink-muted)]">
+          {t(modelReady ? 'r20.copilot.groundedHint' : label)}
+        </p>
+        {!modelReady && onOpenSettings && (
+          <button type="button" data-copilot-model-settings="" className="gn-caption font-medium underline" onClick={onOpenSettings}>
+            {t('r30Copilot.openModelSettings')}
+          </button>
+        )}
+      </div>
+      <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+        <button type="button" data-copilot-ask-local="" disabled={waiting || !canAsk} onClick={() => onAsk('local')}
+          className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
+        ><Send size={12} aria-hidden />{t('r20.copilot.askLocal')}</button>
+        <button type="button" data-copilot-ask-grounded="" aria-describedby={hintId} disabled={waiting || !canAsk || !modelReady} onClick={() => onAsk('grounded')}
+          className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
+        >{t('r20.copilot.askGrounded')}</button>
+        {copilot.canStop && <button type="button" onClick={() => void copilot.stop()} className="gn-caption inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)]">
+          <Square size={11} aria-hidden />{t('r20.copilot.abort')}
+        </button>}
+        <button type="button" onClick={onSave} disabled={waiting || !copilot.lastAnswer}
+          className="gn-caption ml-auto inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
+        ><BookmarkPlus size={12} aria-hidden />{t('r20.copilot.saveToDossier')}</button>
+      </div>
+    </div>
+  )
+}

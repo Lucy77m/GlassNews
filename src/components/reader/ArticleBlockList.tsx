@@ -1,114 +1,128 @@
 import { decodeDisplayEntities } from '@/lib/editorial-display'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { BilingualText } from '@/components/common/BilingualText'
 import type { ArticleBlock } from '@/contracts/backend'
 import type { ArticleHighlight } from '@/contracts/r8'
 import { buildAnnotatedSegments, type FindMatchSpan } from '@/lib/highlight-anchor'
 import { buildSpotlightSpans } from '@/lib/spotlight-match'
 import { loadProxiedImage } from '@/lib/image-proxy'
+import { openExternalUrl } from '@/lib/format'
+import { showToast } from '@/lib/toast-store'
+import { ArticleImageRetryContext } from './article-image-retries'
+import { safeReaderImageOriginal } from './reader-image-original'
 import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { type LightboxImageItem } from './ImageLightbox'
 import { useI18n } from '@/i18n/useI18n'
 
-export function ProxiedArticleImage({
-  proxyUrl,
-  originalUrl,
-  alt,
-  compact = false,
-  onOpenLightbox,
-  onImageResolved,
-}: {
+type ReaderImageProps = {
   proxyUrl: string
   originalUrl: string
   alt?: string
   compact?: boolean
+  showOriginalOnFailure?: boolean
   onOpenLightbox?: (item: LightboxImageItem) => void
   onImageResolved?: (item: LightboxImageItem) => void
-}) {
-  const { t } = useI18n()
-  const [attempt,retry]=useState(0)
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(() =>
-    proxyUrl.startsWith('data:image/') ? proxyUrl : null,
-  )
-  const [failed, setFailed] = useState(false)
+}
+
+type ImageLoad = { kind: 'loading' | 'failed' } | { kind: 'available'; dataUrl: string }
+
+function useArticleImageLoad(proxyUrl: string, originalUrl: string) {
+  const [attempt, setAttempt] = useState(0)
+  const [last, setLast] = useState<{ attempt: number; load: ImageLoad }>()
+  const inline = proxyUrl.startsWith('data:image/')
+  const remote = /^https?:\/\//i.test(originalUrl)
+  const useInline = inline && (attempt === 0 || !remote)
+  const load: ImageLoad = last?.attempt === attempt ? last.load :
+    useInline ? { kind: 'available', dataUrl: proxyUrl } : { kind: remote ? 'loading' : 'failed' }
+  const retry = useCallback(() => setAttempt((previous) => previous + 1), [])
 
   useEffect(() => {
-    if (proxyUrl.startsWith('data:image/')) {
-      setResolvedUrl(proxyUrl)
-      setFailed(false)
-      return
-    }
-    if (!/^https?:\/\//i.test(originalUrl)) {
-      setFailed(true)
-      return
-    }
+    if (useInline || !remote) return
     let active = true
-    setResolvedUrl(null)
-    setFailed(false)
-    void loadProxiedImage(originalUrl)
-      .then((dataUrl) => {
-        if (!active) return
-        if (dataUrl && dataUrl.startsWith('data:image/')) {
-          setResolvedUrl(dataUrl)
-        } else {
-          setFailed(true)
-        }
-      })
-      .catch(() => {
-        if (active) setFailed(true)
-      })
-    return () => {
-      active = false
+    const settle = (next: ImageLoad) => {
+      if (active) setLast({ attempt, load: next })
     }
-  }, [originalUrl, proxyUrl, attempt])
+    void loadProxiedImage(originalUrl).then((dataUrl) => {
+      settle(dataUrl?.startsWith('data:image/') ? { kind: 'available', dataUrl } : { kind: 'failed' })
+    }, () => settle({ kind: 'failed' }))
+    return () => { active = false }
+  }, [attempt, originalUrl, remote, useInline])
 
-  if (failed) {
-    return (
-      <button type="button" className="gn-meta my-0.5 block max-w-full truncate text-[var(--ink-subtle)]" onClick={()=>retry(n=>n+1)}>
-        {alt || t('common.illustration')}{' '}{t('common.loadingFailedTryAgain')}</button>
-    )
-  }
+  const markDecodeFailed = () => setLast((previous) => previous && previous.attempt > attempt
+    ? previous : { attempt, load: { kind: 'failed' } })
 
-  if (!resolvedUrl) {
-    return (
-      <div
-        aria-hidden
-        className={cn(
-          compact ? 'my-3 h-36' : 'my-5 h-44',
-          'w-full animate-pulse rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)]',
-        )}
-      />
-    )
-  }
+  return { load, attempt, markDecodeFailed, retry, canRetry: inline || remote }
+}
+
+export function ProxiedArticleImage(props: ReaderImageProps) {
+  // Identity changes must never show an image or failure belonging to the previous article.
+  return <ArticleImageSession key={JSON.stringify([props.proxyUrl, props.originalUrl])} {...props} />
+}
+
+function ArticleImageSession({
+  proxyUrl, originalUrl, alt, compact = false, showOriginalOnFailure,
+  onOpenLightbox, onImageResolved,
+}: ReaderImageProps) {
+  const { t } = useI18n()
+  const scope = useContext(ArticleImageRetryContext)
+  const figure = useRef<HTMLElement>(null)
+  const { load, attempt, markDecodeFailed, retry, canRetry } = useArticleImageLoad(proxyUrl, originalUrl)
+  const failed = load.kind === 'failed'
+  useEffect(() => {
+    if (!failed || !canRetry || !scope) return
+    return scope.register(retry)
+  }, [canRetry, failed, retry, scope])
 
   return (
-    <figure className={cn(compact ? 'my-3' : 'my-5', 'space-y-2')}>
-      <button
-        type="button"
-        onClick={() => onOpenLightbox?.({ src: resolvedUrl, originalUrl, alt })}
-        disabled={!onOpenLightbox}
-        aria-label={onOpenLightbox ? t('common.enlargeToViewImage', { v0: alt ? `：${alt}` : '' }) : undefined}
-        className={cn(
-          'block max-w-full rounded-[var(--r-md)] text-left',
-          onOpenLightbox ? 'cursor-zoom-in' : 'cursor-default',
-        )}
-      >
-        <img
-          src={resolvedUrl}
-          alt={alt ?? t('common.newsTextWithPictures')}
-          onLoad={() => onImageResolved?.({ src: resolvedUrl, originalUrl, alt })}
-          className={cn(
-            compact ? 'max-h-[300px]' : 'max-h-[460px]',
-            'w-auto max-w-full rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] object-contain',
-          )}
-        />
-      </button>
-      {alt && (
-        <figcaption className="gn-meta text-[var(--ink-subtle)]">{alt}</figcaption>
+    <figure ref={figure} tabIndex={-1} aria-busy={load.kind === 'loading' || undefined}
+      className={cn(compact ? 'my-3' : 'my-5', 'min-w-0 space-y-2')}>
+      {load.kind === 'failed' && <ReaderImageFailure alt={alt} originalUrl={showOriginalOnFailure ? originalUrl : undefined}
+        retry={canRetry ? () => { figure.current?.focus({ preventScroll: true }); retry() } : undefined} />}
+      {load.kind === 'loading' && <div aria-hidden className={cn(compact ? 'h-36' : 'h-44',
+        'w-full animate-pulse rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)]')} />}
+      {load.kind === 'available' && (
+        <>
+          <button
+            type="button"
+            onClick={() => onOpenLightbox?.({ src: load.dataUrl, originalUrl, alt })}
+            disabled={!onOpenLightbox}
+            aria-label={onOpenLightbox ? t('common.enlargeToViewImage', { v0: alt ? '：' + alt : '' }) : undefined}
+            className={cn('block max-w-full rounded-[var(--r-md)] text-left', onOpenLightbox ? 'cursor-zoom-in' : 'cursor-default')}
+          >
+            <img
+              key={attempt}
+              src={load.dataUrl}
+              alt={alt ?? t('common.newsTextWithPictures')}
+              onError={markDecodeFailed}
+              onLoad={() => onImageResolved?.({ src: load.dataUrl, originalUrl, alt })}
+              className={cn(compact ? 'max-h-[300px]' : 'max-h-[460px]',
+                'w-auto max-w-full rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] object-contain')}
+            />
+          </button>
+          {alt && <figcaption className="gn-meta text-[var(--ink-subtle)]">{alt}</figcaption>}
+        </>
       )}
     </figure>
   )
+}
+
+function ReaderImageFailure({
+  alt, originalUrl, retry,
+}: { alt?: string; originalUrl?: string; retry?: () => void }) {
+  const { t } = useI18n()
+  const externalUrl = originalUrl && safeReaderImageOriginal(originalUrl)
+  return <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2.5 py-2">
+    <p role="status" className="gn-meta break-words text-[var(--ink-muted)]">
+      {alt?.trim() || t('common.illustration')}{' · '}{t('r30.image.failed')}
+    </p>
+    {(retry || externalUrl) && <div className="mt-1 flex flex-wrap items-center gap-1.5">
+      {retry && <button type="button" className="gn-reader-mini-btn cursor-pointer" onClick={retry}>{t('r30.image.retry')}</button>}
+      {externalUrl && <button type="button" className="gn-reader-mini-btn cursor-pointer" onClick={() => {
+        void openExternalUrl(externalUrl).catch(() => showToast(t('common.unableToOpenTheLink')))
+      }}>{t('r30.image.openOriginal')}</button>}
+    </div>}
+  </div>
 }
 
 function textContains(haystack: string, needle: string): boolean {
@@ -461,6 +475,7 @@ export function ArticleBlockRenderer({
         proxyUrl={block.proxyUrl}
         originalUrl={block.originalUrl}
         alt={block.alt}
+        showOriginalOnFailure
         onOpenLightbox={onOpenLightbox}
         onImageResolved={onImageResolved}
       />

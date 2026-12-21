@@ -56,7 +56,7 @@ import type {
   OfflineMediaStats,
   OfflineSnapshotResult,
   ReadingProgress,
-  SaveReadingProgressInput,
+  ReadingProgressWriteInput,
   SearchIndexStats,
   SearchQueryInput,
   SearchQueryResult,
@@ -191,7 +191,7 @@ export function createElectronPlatformAdapter(
         }
         return browserFallback.readingProgress.get(articleUrl)
       },
-      async save(input: SaveReadingProgressInput): Promise<ReadingProgress | null> {
+      async save(input: ReadingProgressWriteInput): Promise<ReadingProgress | null> {
         if (desktopApi.readingProgressSave) {
           return desktopApi.readingProgressSave(input)
         }

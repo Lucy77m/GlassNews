@@ -25,6 +25,7 @@ export function usePulseNavigation({
   defaultLens = 'dual',
   defaultSortMode = 'heat',
   rightRailCollapsed = false,
+  onExpandRightRail,
   webViewSuppressed = false,
   settings,
   credentials,
@@ -110,7 +111,7 @@ export function usePulseNavigation({
   const [readingSource, setReadingSource] = useState<{ clusterId: string; source: SourceItem } | null>(null)
   const frontPageBridge = getFrontPageBridge()
   const overviewDefault = Boolean(frontPageBridge) && (settings.reading.frontPageDefault ?? 'overview') === 'overview'
-  const [frontMode, setFrontMode] = useState<'overview' | 'reading' | 'difference'>(overviewDefault ? 'overview' : 'reading')
+  const [frontMode, setFrontMode] = useState<'overview' | 'reading' | 'difference' | 'list'>(overviewDefault ? 'overview' : 'reading')
   const [differenceTarget, setDifferenceTarget] = useState<{ topicId: string; difference: ReportDifference } | null>(null)
   const [frontPageTick, setFrontPageTick] = useState(0)
   const overviewScrollRef = useRef<HTMLDivElement | null>(null)
@@ -124,7 +125,7 @@ export function usePulseNavigation({
       setFrontMode('reading')
       setDifferenceTarget(null)
     }
-    setReadingSource(null)
+    if (readingSource?.clusterId !== selectedClusterId) setReadingSource(null)
   }
   const leaveOverview = useCallback(() => {
     if (frontMode === 'overview') savedOverviewScroll.current = overviewScrollRef.current?.scrollTop ?? 0
@@ -194,6 +195,7 @@ export function usePulseNavigation({
     onSubfilterMenuOpenChange,
     defaultLens,
     rightRailCollapsed,
+    onExpandRightRail,
     webViewSuppressed,
     settings,
     credentials,

@@ -92,6 +92,8 @@ export function PulseDetail({ model, rail, subfilters }: {
     isClusterRead,
     unreadClusterCount,
     visibleRailClusters,
+    keyboardCursorId,
+    exitKeyboardReading,
     handleExplicitSelectCluster,
     openClusterInNewTab,
     handleToggleUnreadOnly,
@@ -214,7 +216,9 @@ export function PulseDetail({ model, rail, subfilters }: {
   )
 
   const renderTopicContent = () => (
-    frontMode === 'overview' && frontPageBridge ? null : frontMode === 'difference' && differenceTarget ? (
+    frontMode === 'overview' && frontPageBridge ? null : frontMode === 'list' ? (
+      <p className="gn-caption px-6 py-4 text-[var(--ink-muted)]">{t('r30.reading.pickHotspot')}</p>
+    ) : frontMode === 'difference' && differenceTarget ? (
       <DifferenceEvidence
         key={differenceTarget.difference.id}
         settings={settings}
@@ -234,6 +238,7 @@ export function PulseDetail({ model, rail, subfilters }: {
         settings={settings}
         webViewSuppressed={webViewSuppressed}
         onBack={leadCluster.sources.length > 1 ? () => setReadingSource(null) : undefined}
+        onKeyboardExit={exitKeyboardReading}
         backLabel={t('pulse.returnToHotTopics')}
         isSaved={savedUrls.has(article.url)}
         savedUrls={savedUrls}
@@ -320,7 +325,7 @@ export function PulseDetail({ model, rail, subfilters }: {
       onPeekOpen={(item) => handleExplicitSelectCluster(item.id)}
       onPeekOpenInNewTab={(item) => openClusterInNewTab(item.id)}
       main={
-        <section aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
+        <section data-pulse-key-main="" aria-label={t('pulse.realTimeHotspotMainColumn')} className="gn-sheet flex h-full flex-col overflow-hidden">
           {viewToggle}
           {subfilters}
           <CoverageBlindspotStrip topicId={leadCluster.id} compact className="mx-4 mt-2" />
@@ -339,6 +344,7 @@ export function PulseDetail({ model, rail, subfilters }: {
           lifecycleFilter={lifecycleFilter}
           onLifecycleFilterChange={setLifecycleFilter}
           selectedClusterId={leadCluster.id}
+          keyboardCursorId={keyboardCursorId}
           sortMode={sortMode}
           onSortChange={setSortMode}
           trackings={trackings}

@@ -1,0 +1,16 @@
+export const r30Reading = {
+  'r30.reading.continue': "이어서 읽기",
+  'r30.reading.empty': "읽다 만 기사가 없습니다.",
+  'r30.reading.complete': "다 읽음으로 표시",
+  'r30.reading.remove': "이어 읽기 목록에서 제거",
+  'r30.reading.loadFailed': "이 기기에 저장된 읽기 진행률을 불러오지 못했습니다.",
+  'r30.reading.updateFailed': "읽기 진행률이 바뀌지 않았습니다. 다른 곳에서 변경되었을 수 있어 목록을 다시 불러왔습니다.",
+  'r30.reading.pickHotspot': "오른쪽 목록에서 읽을 헤드라인을 선택하세요.",
+  'r30.reading.keyCursor': "열거나 읽음으로 표시하지 않고 목록의 커서만 이동",
+  'r30.reading.keyOpen': "커서가 놓인 헤드라인 열기",
+  'r30.reading.keyBilingual': "현재 기사의 이중 언어 보기 전환",
+  'r30.reading.keyFollow': "현재 기사의 주제 팔로우 또는 해제",
+  'r30.reading.keyDossier': "현재 기사를 추가할 취재 노트 선택",
+  'r30.reading.keyTabs': "이전 또는 다음 읽기 탭으로 이동",
+  'r30.reading.keyBack': "현재 레이어를 닫고 마지막에는 원래 헤드라인으로 돌아가기",
+} as const

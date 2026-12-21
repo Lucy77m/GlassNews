@@ -15,6 +15,7 @@ export interface AddToDossierButtonProps {
   compact?: boolean
   className?: string
   onAdded?: (dossierId: string) => void
+  readerFlow?: boolean
 }
 
 export function AddToDossierButton({
@@ -26,6 +27,7 @@ export function AddToDossierButton({
   compact = false,
   className,
   onAdded,
+  readerFlow = false,
 }: AddToDossierButtonProps) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -33,15 +35,19 @@ export function AddToDossierButton({
   const [newTitle, setNewTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
     const bridge = getDossierBridge()
-    if (!bridge) return
     let alive = true
-    void bridge.list({ limit: 30 }).then((rows) => {
+    void bridge?.list({ limit: 30 }).then((rows) => {
       if (alive) setDossiers(rows)
+    }).catch(() => {
+      if (alive) setDossiers([])
     })
+    const focusFrame = readerFlow ? window.requestAnimationFrame(() =>
+      rootRef.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true })) : undefined
     const onPointerDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpen(false)
@@ -50,9 +56,10 @@ export function AddToDossierButton({
     window.addEventListener('mousedown', onPointerDown)
     return () => {
       alive = false
+      if (focusFrame !== undefined) window.cancelAnimationFrame(focusFrame)
       window.removeEventListener('mousedown', onPointerDown)
     }
-  }, [open])
+  }, [open, readerFlow])
 
   const handleAddToExisting = async (dossierId: string, dossierTitle: string) => {
     const bridge = getDossierBridge()
@@ -100,9 +107,21 @@ export function AddToDossierButton({
   }
 
   return (
-    <div ref={rootRef} className={cn('relative inline-flex', className)}>
+    <div ref={rootRef} className={cn('relative inline-flex', className)}
+      onKeyDown={(event) => {
+        if (!open || event.key !== 'Escape' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+        event.preventDefault()
+        event.stopPropagation()
+        setOpen(false)
+        triggerRef.current?.focus({ preventScroll: true })
+      }}>
       <button
+        ref={triggerRef}
         type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={t('dossier.addToDossier')}
+        data-r30-reader-dossier={readerFlow ? '' : undefined}
         data-testid="add-to-dossier-btn"
         onClick={(e) => {
           e.stopPropagation()

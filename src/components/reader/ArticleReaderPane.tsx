@@ -1,18 +1,21 @@
-import { editorialTriggerProps } from '@/lib/editorial-context-menu'
+import { editorialTriggerProps, isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import { readerTopicHeat } from '@/core/r29-source-metrics'
 import { welcomeProgress } from '@/lib/welcome-progress'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SourceItem } from '@/contracts/glassnews'
 import { displaySourceName, formatDateZh, openExternalUrl } from '@/lib/format'
 import { useReadingProgress } from '@/lib/use-reading-progress'
+import type { ReadingResumeIntent } from '@/lib/continue-reading'
+import { useReaderFlowKeys } from './hooks/useReaderFlowKeys'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ReaderFindLayer } from './ReaderFindLayer'
 import { ArticleTocPopover } from './ArticleTocPopover'
 import { HighlightToolbar } from './HighlightToolbar'
 import { ImageLightbox } from './ImageLightbox'
+import { ArticleImageRetryContext, createArticleImageRetryScope } from './article-image-retries'
 import { ArticleToolbar } from './ArticleToolbar'
 import { ArticleReaderBody } from './ArticleReaderBody'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -39,6 +42,8 @@ export type ArticleReaderPaneProps = {
   extraActions?: ReactNode
   startInPureMode?: boolean
   onBack?: () => void
+  onKeyboardExit?: () => void
+  resumeIntent?: ReadingResumeIntent
   backLabel?: string
   isSaved: boolean
   savedUrls?: Set<string>
@@ -86,6 +91,8 @@ function ArticleReaderSession({
   extraActions,
   startInPureMode = false,
   onBack,
+  onKeyboardExit,
+  resumeIntent,
   backLabel = tr('common.return'),
   isSaved,
   savedUrls,
@@ -107,6 +114,7 @@ function ArticleReaderSession({
   const bodyScrollRef = useRef<HTMLDivElement | null>(null)
   const articleRootRef = useRef<HTMLElement | null>(null)
   const activeSource = sourceStack[sourceStack.length - 1] ?? source
+  const imageRetries = useMemo(createArticleImageRetryScope, [activeSource.id, activeSource.url])
   const activeSaved = savedUrls ? savedUrls.has(activeSource.url) : isSaved
   const article = useArticleDocument(activeSource, settings, onToast, onOpenTranslationSettings)
   const {
@@ -159,6 +167,7 @@ function ArticleReaderSession({
     activeSource.url,
     bodyScrollRef,
     !inWebMode && !loading && Boolean(doc && doc.blocks.length > 0),
+    resumeIntent,
   )
 
   const readable = inWebMode ? Boolean(webState?.visible && !webState.loading && !webState.error)
@@ -179,11 +188,32 @@ function ArticleReaderSession({
   })
 
   const editorial = useEditorialWorkspace()
+  const windowsFlow = isWindowsEditorialMenu()
   const contextSubject = () => editorialArticleSubject(activeSource, editorial, {
     title: displayTitle,
     openTab: onEditorialOpenTab ? () => onEditorialOpenTab(activeSource) : undefined,
     bookmark: editorial ? undefined : { value: activeSaved, set: () => onToggleSave(activeSource) },
+    syncSingleTopicRead: windowsFlow,
   })
+  const closeFind = () => { setFindOpen(false); setFindQuery('') }
+  const editActiveArticle = () => {
+    const bookmark = contextSubject().bookmark
+    if (bookmark) bookmark.set()
+    else onToggleSave(activeSource)
+  }
+  useReaderFlowKeys(articleRootRef, webViewSuppressed, () => {
+    const subject = editorial ? contextSubject() : undefined
+    return { save: editActiveArticle, follow: subject?.follow?.set, read: subject?.read?.set }
+  }, {
+    find: findOpen ? closeFind : undefined,
+    toc: tocOpen ? () => setTocOpen(false) : undefined,
+    highlight: toolbarState ? () => setToolbarState(null) : undefined,
+    original: inWebMode ? () => switchToMode('pure') : undefined,
+    related: sourceStack.length > 1 ? handleBackNavigation : undefined,
+    exit: onKeyboardExit ?? (onBack ? handleBackNavigation : undefined),
+  })
+  const dossierAction = <AddToDossierButton itemKind="saved" entityId={activeSource.url}
+    title={activeSource.title} url={activeSource.url} excerpt={activeSource.excerpt} compact readerFlow={windowsFlow} />
   const score = readerTopicHeat(activeSource.url, topicMetrics)
   const articleByline = [displaySourceName(activeSource), byline, siteName,
     formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
@@ -306,11 +336,15 @@ function ArticleReaderSession({
   return (
     <article
       ref={articleRootRef}
+      tabIndex={windowsFlow ? -1 : undefined}
+      data-r30-reading-flow={windowsFlow ? '' : undefined}
+      data-r30-reading-source={windowsFlow ? activeSource.id : undefined}
       aria-label={t('common.localTextReader')}
       data-content-source={doc?.contentSource === 'fast_path' ? 'api-direct' : doc?.contentSource ?? ''}
       className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--sheet)]"
     >
       <ArticleToolbar contextMenu={editorialTriggerProps('toolbar', contextSubject)}
+        imageRetries={imageRetries}
         onBack={onBack}
         backLabel={backLabel}
         sourceStack={sourceStack}
@@ -336,7 +370,7 @@ function ArticleReaderSession({
         titleTranslation={titleTranslation}
         handleTranslateArticle={handleTranslateArticle}
         activeSaved={activeSaved}
-        onToggleSave={onToggleSave}
+        onToggleSave={windowsFlow ? editActiveArticle : onToggleSave}
         setReaderMenuOpen={setReaderMenuOpen}
         displayMode={displayMode}
         onOpenAiDesk={onOpenAiDesk}
@@ -347,7 +381,8 @@ function ArticleReaderSession({
         savedNote={savedNote}
         savedTags={savedTags}
         onToast={onToast}
-        extraActions={<>{extraActions}<AddToDossierButton itemKind="saved" entityId={activeSource.url} title={activeSource.title} url={activeSource.url} excerpt={activeSource.excerpt} compact /><FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
+        dossierAction={windowsFlow ? dossierAction : undefined}
+        extraActions={<>{extraActions}{!windowsFlow && dossierAction}<FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
       />
 
       {!inWebMode && <ScrollToTopButton scrollRef={bodyScrollRef} showProgressRing resetKey={activeSource.id} />}
@@ -363,11 +398,11 @@ function ArticleReaderSession({
           onQueryChange={setFindQuery}
           onNext={() => setFindActiveIndex((i) => i + 1)}
           onPrev={() => setFindActiveIndex((i) => i - 1)}
-          onClose={() => { setFindOpen(false); setFindQuery('') }}
+          onClose={closeFind}
         />
       )}
 
-      {renderWebReader()}
+      <ArticleImageRetryContext.Provider value={imageRetries}>{renderWebReader()}</ArticleImageRetryContext.Provider>
 
       {renderHighlightToolbar()}
 

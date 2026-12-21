@@ -63,10 +63,22 @@ export interface GitHubTrack {
   unread: GitHubRelease[]
 }
 
+export type GitHubProblem =
+  | 'api-auth' | 'api-forbidden' | 'api-rate-limit'
+  | 'http-forbidden' | 'http-rate-limit'
+  | 'offline' | 'unreachable' | 'request-failed' | 'readme-unavailable'
+
+export type GitHubNotice =
+  | 'partial-search' | 'web-fallback' | 'web-fallback-failed'
+  | 'track-stars-stale' | 'track-releases-stale' | 'track-all-stale'
+
 export type GitHubResult<T> = {
   data: T | null
   fetchedAt?: string
   state: 'cache' | 'live' | 'fallback' | 'stale' | 'error'
+  problem?: GitHubProblem
+  notice?: GitHubNotice
+  /** Legacy display text; native views render the bounded codes above. */
   message?: string
 }
 

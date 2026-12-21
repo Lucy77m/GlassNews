@@ -62,6 +62,7 @@ type AppShellProps = {
   contrastOpen?: boolean
   onToggleSettings?: () => void
   onCloseSettings?: () => void
+  onOpenCopilotModelSettings?: () => void
   unreadWatchingCount?: number
   savedArticlesCount?: number
   dueReviewCount?: number
@@ -118,6 +119,7 @@ export function AppShell({
   contrastOpen = false,
   onToggleSettings = () => {},
   onCloseSettings,
+  onOpenCopilotModelSettings,
   unreadWatchingCount = 0,
   savedArticlesCount = 0,
   dueReviewCount = 0,
@@ -282,7 +284,7 @@ export function AppShell({
 
       <BroadsheetAudioBar />
       <AudioQueueDrawer />
-      <CopilotDrawer />
+      <CopilotDrawer onOpenModelSettings={onOpenCopilotModelSettings} />
       <WindowControls modalBackdropActive={hasBlockingModal} />
     </div>
   )

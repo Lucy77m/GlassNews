@@ -104,6 +104,7 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'handleUpdateSavedArticleMeta'
   | 'handleMarkArticleRead'
   | 'openTranslationSettings'
+  | 'openSettingsTarget'
   | 'openSourcesSettings'
   | 'handleExportRecoveryReport'
   | 'handleBackupAndReset'
@@ -179,6 +180,7 @@ function RealtimeRoute(props: ActiveViewRouterProps) {
       defaultLens={props.settings.reading.defaultLens}
       defaultSortMode={props.settings.reading.liveWireSort}
       rightRailCollapsed={props.rightRailCollapsed}
+      onExpandRightRail={props.expandWorkspaceRightRail}
       webViewSuppressed={props.webViewSuppressed}
       settings={props.settings}
       credentials={props.credentials}
@@ -269,7 +271,8 @@ function GithubRoute(props: ActiveViewRouterProps) {
   return (
     <GitHubView language={props.githubLanguage} topic={props.githubTopic}
       collapsed={props.rightRailCollapsed} suppressed={props.webViewSuppressed}
-      settings={props.settings} onSources={props.openSourcesSettings}
+      settings={props.settings}
+      onOpenPatSettings={() => props.openSettingsTarget('github-pat')}
       onSelectTopic={(id) => { props.setSelectedClusterId(id); props.navigateView('realtime') }} />
   )
 }

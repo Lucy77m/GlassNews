@@ -1,0 +1,16 @@
+export const r30Reading = {
+  'r30.reading.continue': "继续上次阅读",
+  'r30.reading.empty': "没有读到一半的文章。",
+  'r30.reading.complete': "标记看完",
+  'r30.reading.remove': "从续读移除",
+  'r30.reading.loadFailed': "没能读取本地续读记录。",
+  'r30.reading.updateFailed': "续读记录没有更新，可能已在别处改变。已重新读取。",
+  'r30.reading.pickHotspot': "从右侧列表选择一条热点开始精读。",
+  'r30.reading.keyCursor': "移动热点列表光标，不自动打开或标已读",
+  'r30.reading.keyOpen': "打开光标所在的热点精读",
+  'r30.reading.keyBilingual': "开关当前文章的双语显示",
+  'r30.reading.keyFollow': "关注或取消关注当前文章所属热点",
+  'r30.reading.keyDossier': "打开当前文章的选题单选择器",
+  'r30.reading.keyTabs': "切换上一个或下一个精读标签",
+  'r30.reading.keyBack': "关闭当前层，最后返回原热点行",
+} as const

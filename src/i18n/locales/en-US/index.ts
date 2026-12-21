@@ -3,7 +3,9 @@ import { r25 } from './r25'
 import { r29 } from './r29'
 import { common } from './common'
 import { r30Editorial } from './r30-editorial'
+import { r30ReaderImages } from './r30-reader-images'
 import { r30CurationActions } from './r30-curation-actions'
+import { r30Copilot } from './r30-copilot'
 import { pulse } from './pulse'
 import { channels } from './channels'
 import { watchlist } from './watchlist'
@@ -25,12 +27,15 @@ import { mobileA5Feedback } from './mobile-a5-feedback'
 import { mobileA5Update } from './mobile-a5-update'
 import { r30Drop } from './r30-drop'
 import { r30CurationSettings } from './r30-curation-settings'
+import { r30Reading } from './r30-reading'
 import type { Messages } from '../zh-CN'
 
 export const enUS: Messages = {
   ...common,
   ...r30Editorial,
+  ...r30ReaderImages,
   ...r30CurationActions,
+  ...r30Copilot,
   ...pulse,
   ...channels,
   ...watchlist,
@@ -55,4 +60,5 @@ export const enUS: Messages = {
   ...mobileA5Update,
   ...r30Drop,
   ...r30CurationSettings,
+  ...r30Reading,
 }

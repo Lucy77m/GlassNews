@@ -7,9 +7,10 @@ type MoreActionsProps = {
   label: string
   children: ReactNode
   onOpenChange?: (open: boolean) => void
+  readerFlow?: boolean
 }
 
-export function MoreActions({ label, children, onOpenChange, triggerVariant = 'icon' }: MoreActionsProps) {
+export function MoreActions({ label, children, onOpenChange, triggerVariant = 'icon', readerFlow = false }: MoreActionsProps) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -32,7 +33,7 @@ export function MoreActions({ label, children, onOpenChange, triggerVariant = 'i
   }
 
   const button = (
-    <button ref={trigger} type="button" aria-label={label} title={label} aria-expanded={open}
+    <button ref={trigger} type="button" aria-label={label} title={label} aria-expanded={open} data-r30-reader-more={readerFlow ? '' : undefined}
       className={triggerVariant === 'icon' ? 'gn-icon-btn size-7' : undefined}
       onClick={() => changeOpen(!open)}>
       <Ellipsis size={17} aria-hidden />

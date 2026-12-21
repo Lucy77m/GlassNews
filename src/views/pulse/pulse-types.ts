@@ -23,6 +23,7 @@ export type PulseViewProps = {
   defaultLens?: LensMode
   defaultSortMode?: PulseSortMode
   rightRailCollapsed?: boolean
+  onExpandRightRail?: () => void
   webViewSuppressed?: boolean
   settings: SettingsV1
   credentials?: Record<string, PlatformCredentialSummary>
