@@ -7,7 +7,7 @@ import { SETTINGS_SEARCH_ENTRIES, searchSettings } from '@/components/settings/s
 import { SETTINGS_SECTION_I18N_KEYS, translate } from '@/i18n'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter, type PlatformAdapter } from '@/platform'
 import { cloneDefaultSettings } from '@/settings/constants'
-import { SETTINGS_SECTIONS, type SettingsSectionId } from '@/settings/schema'
+import { SETTINGS_SECTIONS, type DesktopSettingsV1, type SettingsSectionId } from '@/settings/schema'
 import { fixtureSystemUiLocale } from '../helpers/system-ui-locale'
 
 // This suite tests React search/scroll wiring; WebGL is covered by serialized desktop E2E.
@@ -57,7 +57,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function renderSettings(start: SettingsSectionId, desktop = true) {
+async function renderSettings(start: SettingsSectionId, desktop = true, patch?: (settings: DesktopSettingsV1) => void) {
   if (desktop) {
     const adapter = createBrowserPlatformAdapter()
     adapter.desktop = { platform: 'win32', github: {} } as NonNullable<PlatformAdapter['desktop']>
@@ -67,6 +67,7 @@ async function renderSettings(start: SettingsSectionId, desktop = true) {
     setPlatformAdapter(adapter)
   }
   const settings = cloneDefaultSettings()
+  patch?.(settings)
   const noop = () => {}
   function Fixture() {
     const [section, setSection] = useState<SettingsSectionId>(start)
@@ -131,6 +132,17 @@ async function chooseSearchResult(term: string, byMouse = false) {
   })
 }
 
+async function pressSearchKey(key: string) {
+  const input = host.querySelector<HTMLInputElement>(
+    `input[aria-label="${translate('zh-CN', 'r23.settings.searchAria')}"]`,
+  )!
+  await act(() => {
+    const event = new window.Event('keydown', { bubbles: true, cancelable: true })
+    Object.assign(event, { key, code: key })
+    input.dispatchEvent(event)
+  })
+}
+
 async function advance(ms = 16) {
   await act(() => vi.advanceTimersByTimeAsync(ms))
 }
@@ -191,6 +203,36 @@ describe('R29 W4 settings search positioning', () => {
     await chooseSearchResult('字号')
     await advance()
     expect(scrolls.map(call => call.anchor)).toEqual(['appearance-typography', 'appearance-typography'])
+  })
+
+  it('keeps modified-only navigation and filtering on the same keyboard selection', async () => {
+    await renderSettings('sources', true, (settings) => {
+      settings.appearance.density = 'compact'
+      settings.reading.frontPageDefault = 'article'
+    })
+    const modifiedFilter = [...host.querySelectorAll<HTMLButtonElement>('button')]
+      .find(button => button.textContent === translate('zh-CN', 'r23.settings.modifiedOnly'))!
+    const options = () => [...host.querySelectorAll<HTMLButtonElement>('[role="listbox"] [role="option"]')]
+    await act(() => modifiedFilter.click())
+    expect(options()).toHaveLength(2)
+    expect(options()[0]?.getAttribute('aria-selected')).toBe('true')
+    await pressSearchKey('ArrowUp')
+    expect(options()[1]?.getAttribute('aria-selected')).toBe('true')
+    await pressSearchKey('Enter')
+    await advance()
+    expect(scrolls.map(call => call.anchor)).toEqual(['section-reading'])
+
+    await fillSearch('SMTP')
+    expect(options()).toHaveLength(0)
+    await fillSearch('language')
+    expect(options()).toHaveLength(1)
+    const clear = host.querySelector<HTMLButtonElement>(
+      `button[aria-label="${translate('zh-CN', 'r23.settings.clearSearch')}"]`,
+    )!
+    await act(() => clear.click())
+    expect(options()).toHaveLength(2)
+    expect(options()[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(modifiedFilter.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('repeats the collapsed health jump without leaving a stale pulse when navigating away', async () => {

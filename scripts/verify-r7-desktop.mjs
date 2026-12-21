@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { verificationArtifacts } from './qa/verification-artifacts.mjs'
 import { _electron as electron, expect } from '@playwright/test'
 
 const userDataDir = mkdtempSync(join(tmpdir(), 'gn-r7-userdata-'))
@@ -16,7 +17,7 @@ const linux = process.platform === 'linux'
 const env = { ...process.env, GLASSNEWS_DISABLE_TRAY: '1', ELECTRON_ENABLE_LOGGING: '0' }
 delete env.ELECTRON_RUN_AS_NODE
 if (linux) env.XDG_CONFIG_HOME = join(userDataDir, 'config')
-const outDir = join(process.cwd(), 'artifacts', 'screenshots')
+const outDir = join(process.cwd(), verificationArtifacts(), 'screenshots')
 mkdirSync(outDir, { recursive: true })
 
 const report = {
@@ -252,7 +253,7 @@ try {
     await page.waitForTimeout(200)
     const shotName = `r7-pulse-${vp.width}.png`
     await page.screenshot({ path: join(outDir, shotName) })
-    report.screenshots.push(`artifacts/screenshots/${shotName}`)
+    report.screenshots.push(`${verificationArtifacts()}/screenshots/${shotName}`)
   }
 
   // Measure WebGL2 idle & non-glass mousemove draws = 0 at 1440x900
@@ -271,7 +272,7 @@ try {
   await page.getByRole('tab', { name: /高级与诊断/ }).click()
   await page.waitForTimeout(250)
   await page.screenshot({ path: join(outDir, 'r7-settings-diagnostics-1440.png') })
-  report.screenshots.push('artifacts/screenshots/r7-settings-diagnostics-1440.png')
+  report.screenshots.push(`${verificationArtifacts()}/screenshots/r7-settings-diagnostics-1440.png`)
 
   // Verify rotating main log exists
   const logFile = join(userDataDir, 'logs', 'main.log')

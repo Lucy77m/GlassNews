@@ -2,12 +2,8 @@ import { useI18n } from '@/i18n/useI18n'
 import type { I18nKey } from '@/i18n'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 
-export const summaryTitles = {
-  reading: 'r29.context.readingOverview',
-  automation: 'r29.context.automationOverview',
-  agent: 'r29.context.agentOverview',
-} as const
-export type SummarySection = keyof typeof summaryTitles
+import { summaryTitles, type SummarySection } from './section-summary-titles'
+
 type Metric = [I18nKey, string]
 
 /** Snapshots only expose feature settings and aggregate counts; never render credential or channel metadata. */

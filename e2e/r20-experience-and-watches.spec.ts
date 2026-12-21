@@ -122,7 +122,7 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
       await expect(page.getByRole('navigation', { name: '核心视图' })).toBeVisible({ timeout: 30000 })
       await page.waitForTimeout(1500)
 
-      // Ensure schema v19 DB is initialized, then seed deterministic R20 fixtures and reload renderer.
+      // Ensure the current schema is initialized, then seed deterministic R20 fixtures and reload renderer.
       await page.evaluate(async () => {
         const api = (window as any).glassNewsDesktop
         await api.backendCapture({ targetMode: 'new', rawInput: 'R20 E2E 初始化占位' })
@@ -252,7 +252,7 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
         const search = db.prepare("SELECT name, query, region FROM search_watch_feeds WHERE name = 'R20 E2E 搜索追踪'").get() as { name?: string; query?: string; region?: string } | undefined
         expect(search).toMatchObject({ query: 'R20 国产 GPU', region: 'global' })
         const version = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value?: string }
-        expect(version.value).toBe('23')
+        expect(version.value).toBe('24')
       } finally {
         db.close()
       }

@@ -197,6 +197,8 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
           return { canceled: false, filePath }
         }
       }, htmlPath)
+      const moreExports = briefingDialog.locator('summary').filter({ hasText: '更多导出' })
+      await moreExports.click()
       await briefingDialog.getByRole('button', { name: '导出大报 HTML' }).click()
       await expect(page.getByText('已导出单文件大报 HTML').first()).toBeVisible({ timeout: 10000 })
       const savedHtml = readFileSync(htmlPath, 'utf8')
@@ -213,6 +215,7 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       expect(html).toContain('data-paper=')
       expect(html).toContain('@media print')
       expect(html).not.toMatch(/<script/i)
+      if (await moreExports.evaluate((summary) => summary.parentElement?.hasAttribute('open'))) await moreExports.click()
       await page.keyboard.press('Escape')
       await expect(briefingDialog).toHaveCount(0, { timeout: 10000 })
 
@@ -298,7 +301,7 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       await dbPanel.getByRole('button', { name: '运行体检' }).click()
       await expect(dbPanel.getByText('正常').first()).toBeVisible({ timeout: 15000 })
       const diag = await page.evaluate(async () => (window as any).glassNewsDesktop.r21.diagnostics.runCheck())
-      expect(diag.schemaVersion).toBe(23)
+      expect(diag.schemaVersion).toBe(24)
       expect(diag.integrity).toBe('ok')
       expect(diag.syncQueue.runningRuns).toBe(0)
 

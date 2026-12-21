@@ -2,27 +2,21 @@ import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Download,
   GitBranch,
   Layers,
   Loader2,
   RefreshCw,
-  Search,
   ShieldAlert,
-  Sparkles,
-  X,
 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { RailColumn } from '@/components/common/RailColumn'
-import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { EntityProfileResult } from '@/contracts/r23'
 import { formatRelativeTimeZh } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { getR23Bridge } from '@/platform/r23-bridge'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import type { I18nKey } from '@/i18n'
+import { EntityArchiveSearchRail } from './EntityArchiveSearchRail'
 import {
   suggestHotEntities,
   type RecentEntityCluster,
@@ -127,17 +121,6 @@ export function EntityArchiveWorkspace({
     () => suggestHotEntities(recentClusters ?? [], { nowMs: Date.now(), days: 7, limit: 8 }),
     [recentClusters],
   )
-  const candidateChips = useMemo(() => {
-    const seen = new Set<string>()
-    const out: string[] = []
-    for (const raw of [...(candidateEntities ?? []), ...hotEntities]) {
-      const name = raw.trim()
-      if (!name || seen.has(name.toLowerCase())) continue
-      seen.add(name.toLowerCase())
-      out.push(name)
-    }
-    return out
-  }, [candidateEntities, hotEntities])
 
   // 渲染期同步 prop 变更（替代「effect 里改 state」与随之而来的 effect 链）
   if (initialEntity && initialEntity !== prevInitial) {
@@ -195,50 +178,6 @@ export function EntityArchiveWorkspace({
     setEntity(clean)
   }
 
-  const renderEntityChips = () => {
-    if (candidateChips.length === 0) return null
-    const hasCandidates = (candidateEntities?.length ?? 0) > 0
-    return (
-      <div className="space-y-2 border-t border-[var(--rule)] pt-3">
-        {hasCandidates && (
-          <div className="space-y-1.5">
-            <p className="gn-meta font-semibold text-[var(--ink-subtle)]">{t('r23.entity.candidates')}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {(candidateEntities ?? []).map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => selectEntity(name)}
-                  className={cn(
-                    'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2 py-1 transition-colors',
-                    entity === name
-                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-                  )}
-                >{name}</button>
-              ))}
-            </div>
-          </div>
-        )}
-        {hotEntities.length > 0 && (
-          <div className="space-y-1.5">
-            <p className="gn-meta font-semibold text-[var(--ink-subtle)]">{t('r23.entity.hotEntities')}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {hotEntities.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => selectEntity(name)}
-                  className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)] transition-colors hover:text-[var(--ink)]"
-                >{name}</button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    )
-  }
-
   const exportBrief = async () => {
     if (!profile) return
     const result = await saveGeneratedFile(
@@ -261,77 +200,11 @@ export function EntityArchiveWorkspace({
     onToast?.(t('r23.entity.addMainlineToast', { entity: profile.entity }))
   }
 
-  const renderEntitySearch = () => (
-    <RailColumn ariaLabel={t('r23.entity.title')}>
-      <div className="space-y-3">
-        <div className="gn-watchlist-search">
-          <Search size={13} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
-          <input ref={inputRef}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') submitSearch() }}
-            placeholder={t('r23.entity.searchPlaceholder')}
-            aria-label={t('r23.entity.searchAria')}
-            className="gn-watchlist-search-input"
-          />
-          {query && (
-            <button type="button" aria-label={t('common.close')} onClick={() => setQuery('')} className="gn-icon-btn size-5">
-              <X size={12} aria-hidden />
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5">
-          <EditorialButton variant="primary" size="sm" icon={<Search size={13} />} onClick={submitSearch}>
-            {t('r23.entity.search')}
-          </EditorialButton>
-          <div className="gn-pill-strip" role="group" aria-label={t('r23.entity.days30')}>
-            {([7, 30] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={days === value}
-                onClick={() => setDays(value)}
-                className={days === value ? 'gn-filter-pill gn-filter-pill-active' : 'gn-filter-pill'}
-              >
-                {value === 7 ? t('r23.entity.days7') : t('r23.entity.days30')}
-              </button>
-            ))}
-          </div>
-        </div>
-        {renderEntityChips()}
-
-        {profile && profile.topicCount > 0 && (
-          <div className="space-y-2 border-t border-[var(--rule)] pt-3">
-            <p className="font-editorial gn-subtitle font-semibold text-[var(--ink)]">{profile.entity}</p>
-            <p className="gn-meta text-[var(--ink-muted)]">
-              {t('r23.entity.topicCount', { count: profile.topicCount })} · {t('r23.entity.sourceCount', { count: profile.sourceCount })}
-            </p>
-            <div className="flex flex-wrap gap-1.5 pt-1">
-              <EditorialButton variant="secondary" size="sm" icon={<Download size={13} />} onClick={exportBrief}>
-                {t('r23.entity.exportBrief')}
-              </EditorialButton>
-              <EditorialButton variant="secondary" size="sm" icon={<Sparkles size={13} />} onClick={addToMainline}>
-                {t('r23.entity.addMainline')}
-              </EditorialButton>
-              <AddToDossierButton
-                itemKind="note"
-                entityId={`entity:${profile.entity}`}
-                title={`${profile.entity} · ${t('r23.entity.title')}`}
-                excerpt={`${t('r23.entity.topicCount', { count: profile.topicCount })} / ${t('r23.entity.sourceCount', { count: profile.sourceCount })}`}
-                compact
-                onAdded={() => onToast?.(t('r23.entity.exported'))}
-              />
-            </div>
-            <p className="gn-meta text-[var(--ink-subtle)]">{t('r23.entity.generatedAt', { time: formatRelativeTimeZh(profile.generatedAt) })}</p>
-          </div>
-        )}
-      </div>
-    </RailColumn>
-  )
-
   const rail = (
-    renderEntitySearch()
+    <EntityArchiveSearchRail inputRef={inputRef} query={query} onQueryChange={setQuery} onSearch={submitSearch}
+      entity={entity} days={days} onDaysChange={setDays} candidateEntities={candidateEntities}
+      hotEntities={hotEntities} selectEntity={selectEntity} profile={profile} onExport={exportBrief}
+      onAddToMainline={addToMainline} onToast={onToast} />
   )
 
   const entityGuide = <HistoryGuideCard kind="entity" action={onExplore ? "front" : "search"} onAction={onExplore ?? (() => inputRef.current?.focus())} />

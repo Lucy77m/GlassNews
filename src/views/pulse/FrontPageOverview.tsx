@@ -5,7 +5,7 @@ import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import type { ReportDifference, FrontPageEntry, FrontPageOverview, FrontPageLifecycleFilter, FrontPageRegionFilter } from '@/contracts/front-page'
 import type { TopicCategory } from '@/contracts/glassnews'
 import type { PersonalTrack } from '@/contracts/progress'
-import { getBuiltInSubtags } from '@/lib/category-subtags'
+import { frontPageFilterLabels, frontPageRequest } from './front-page-filter-labels'
 import { useI18n } from '@/i18n/useI18n'
 import { startFrontPageListening } from '@/lib/audio-queues'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
@@ -63,17 +63,7 @@ export function FrontPageOverview({
     const requestId = requestRef.current + 1
     requestRef.current = requestId
     setLoading(true)
-    const ids = readIdsKey ? readIdsKey.split('\n').filter(Boolean) : undefined
-    bridge.getFrontPageOverview({
-      category,
-      track,
-      ...(lifecycleFilter !== 'all' ? { lifecycleFilter } : {}),
-      ...(regionFilter !== 'all' ? { regionFilter } : {}),
-      ...(unreadOnly ? { unreadOnly: true } : {}),
-      ...(subfilter !== 'all' ? { subfilter } : {}),
-      ...(includeBroadAi ? { includeBroadAi: true } : {}),
-      ...(ids && ids.length ? { readTopicIds: ids } : {}),
-    }).then((result) => {
+    bridge.getFrontPageOverview(frontPageRequest({ category, track, lifecycleFilter, regionFilter, unreadOnly, subfilter, includeBroadAi }, readIdsKey)).then((result) => {
       if (!active || requestRef.current !== requestId) return
       setOverview(result)
       setFailed(false)
@@ -155,30 +145,7 @@ export function FrontPageOverview({
 
   const showEmpty = Boolean(overview && !overview.headlines.length && !overview.changes.length)
   const showLoading = loading && !overview
-  const subfilterLabel = useMemo(() => {
-    if (!subfilter || subfilter === 'all') return subfilter
-    if (!category || category === 'all') return subfilter
-    try {
-      return getBuiltInSubtags(category).find((item) => item.id === subfilter)?.label ?? subfilter
-    } catch {
-      return subfilter
-    }
-  }, [category, subfilter])
-  const activeFilterLabels: string[] = []
-  if (lifecycleFilter !== 'all') {
-    const label = lifecycleFilter === 'new'
-      ? t('settings.newToTheList')
-      : lifecycleFilter === 'surging'
-        ? t('settings.soar')
-        : t('pulse.crossPlatform')
-    activeFilterLabels.push(`${t('pulse.hotspotStatusFilter')}：${label}`)
-  }
-  if (regionFilter !== 'all') {
-    activeFilterLabels.push(`${t('pulse.regionFilter')}：${regionFilter === 'cn' ? t('channels.domestic') : t('channels.overseas')}`)
-  }
-  if (unreadOnly) activeFilterLabels.push(t('channels.viewOnlyUnread'))
-  if (subfilter && subfilter !== 'all') activeFilterLabels.push(`${t('pulse.r17.filterSubfilter')}：${subfilterLabel}`)
-  if (includeBroadAi && category === 'ai') activeFilterLabels.push(t('pulse.r17.filterBroadAi'))
+  const activeFilterLabels = frontPageFilterLabels(t, { category, lifecycleFilter, regionFilter, unreadOnly, subfilter, includeBroadAi })
   const failureReasons = overview?.coverage.failureReasons ?? []
 
   const renderFrontPageContent = () => (

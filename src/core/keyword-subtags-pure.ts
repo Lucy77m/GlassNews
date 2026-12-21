@@ -89,6 +89,11 @@ const compiledRules: Record<KeywordSubtagCategory, Array<{ id: string; match: (t
   society: KEYWORD_SUBTAG_RULES.society.map((rule) => ({ id: rule.id, match: compileKeywordMatcher(rule.words.split('|')) })),
 }
 
+/** Match one selected tag without materialising every keyword match. */
+export function isMatchingKeywordSubtag(category: KeywordSubtagCategory, id: string, normalizedText: string): boolean {
+  return compiledRules[category].some((rule) => rule.id === id && rule.match(normalizedText))
+}
+
 export function isKeywordSubtagCategory(category: string): category is KeywordSubtagCategory {
   return category === 'sports' || category === 'tech' || category === 'finance' || category === 'society'
 }

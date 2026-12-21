@@ -3,13 +3,14 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { verificationArtifacts } from './qa/verification-artifacts.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { _electron as electron, expect } from '@playwright/test'
 
 const packaged = process.argv.includes('--packaged')
 const temp = realpathSync(tmpdir())
 const userDataDir = mkdtempSync(join(temp, 'gn-r9-userdata-'))
-const out = resolve('artifacts/screenshots')
+const out = resolve(verificationArtifacts(), 'screenshots')
 mkdirSync(out, { recursive: true })
 const report = { packaged, checks: [], optics: [], consoleErrors: [], pageErrors: [] }
 const views = ['实时热点', '平台与频道', 'GitHub 开源', '关注与收藏', 'AI 研判台']
@@ -136,16 +137,44 @@ try {
   if (packaged) {
     expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true)
     const stats = await page.evaluate(() => window.glassNewsDesktop.storageGetStats())
-    expect(stats.schemaVersion).toBe(23)
-    passed('打包应用加载渲染器与 SQLite v23')
+    expect(stats.schemaVersion).toBe(24)
+    passed('打包应用加载渲染器与 SQLite v24')
   } else {
     await expect.poll(() => page.evaluate(async () =>
       (await window.glassNewsDesktop.backendListClusters()).length), { timeout: 60_000 }).toBeGreaterThan(0)
-    // Wait for the renderer to receive the complete first batch; the first SQLite row can arrive much earlier.
-    await expect(page.getByRole('button',{name:/信源健康状态/})).toHaveAttribute('aria-label',/源正常|\d+ 正常/,{timeout:60_000})
+    // A SQLite row can arrive before health data. R29 moves counts from the label
+    // to the tooltip; require BOTH a settled UI and a real, coherent nonzero count.
+    const sourceHealth = page.getByRole('button', { name: /信源健康状态/ })
+    await expect.poll(async () => {
+      const [label, detail] = await Promise.all([sourceHealth.getAttribute('aria-label'), sourceHealth.getAttribute('title')])
+      const counts = /已验证正常\s*(\d+)\/(\d+)\s*个启用源/.exec(detail ?? '')
+      if (!counts) return false
+      const [, good, total] = counts.map(Number)
+      return good > 0 && total >= good &&
+        (good === total ? label?.includes('全部正常') : label?.includes('部分可用')) === true
+    }, { timeout: 60_000, message: 'Wait for a settled source-health summary and matching verified tooltip counts' }).toBe(true)
     for (const { width, height } of [{ width: 1440, height: 900 }, { width: 1180, height: 760 }]) {
-      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size.width, size.height),
-        { width, height })
+      // Measure a visible native window, not a hidden/minimized HWND or an auxiliary window.
+      // A renderer may keep its old CSS viewport while a hidden HWND reports 0 × 0.
+      const targetWindow = await app.browserWindow(page)
+      try {
+        const actualWindows = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((win) => ({
+          id: win.id, contentSize: win.getContentSize(), maximized: win.isMaximized(), minimized: win.isMinimized(), visible: win.isVisible(),
+        })))
+        await targetWindow.evaluate((win) => {
+          if (win.isMinimized()) win.restore()
+          if (!win.isVisible()) win.show()
+          win.focus()
+        })
+        await expect.poll(() => targetWindow.evaluate((win) => win.isVisible() && !win.isMinimized())).toBe(true)
+        const resize = await targetWindow.evaluate((win, size) => {
+          const before = win.getContentSize()
+          if (win.isMaximized()) win.unmaximize()
+          win.setContentSize(size.width, size.height)
+          return { id: win.id, before, after: win.getContentSize(), requested: size }
+        }, { width, height })
+        ;(report.nativeSizes ??= []).push({ ...resize, windowsBefore: actualWindows })
+      } finally { await targetWindow.dispose() }
       await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height])
       for (const view of views) {
         const target = nav.getByRole('button', { name: new RegExp(view) })

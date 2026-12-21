@@ -38,7 +38,9 @@ test('desktop catch-up, evidence, reversible exclusion and acknowledgment surviv
         }
         await page.getByRole('button', { name: '上次看完之后', exact: true }).click()
         if (!seed) {
-          await expect(page.getByText('没有待看的进展')).toBeVisible()
+          await expect(page.getByRole('region', { name: '本地记录还在积累' })).toContainText('目前没有待回顾的新进展')
+          await expect(page.getByRole('button', { name: '已看完本批' })).toBeDisabled()
+          await expect(page.getByRole('button', { name: /本次标题/ })).toHaveCount(0)
           await page.getByRole('navigation', { name: '核心视图' }).getByText('关注与收藏', { exact: true }).click()
           await page.getByRole('button', { name: '我的主线', exact: true }).click()
           await expect(page.getByRole('textbox', { name: '主线名称' })).toHaveValue('回访验收主线')

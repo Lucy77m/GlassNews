@@ -9,6 +9,8 @@ import type { PersonalTrack, ProgressEvidence, TopicProgress, TrendSeries } from
 import { useI18n } from '@/i18n/useI18n'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 } from '@/settings/schema'
+import { ProgressTrendPicker } from './ProgressTrendPicker'
+import { shouldGuideProgress } from './pulse-history-state'
 
 type Props = {
   settings: DesktopSettingsV1
@@ -71,7 +73,6 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
   const comparable = evidence.filter((item) => !item.excluded)
   const leadPair = [...new Map(comparable.slice().reverse().map((item) => [item.label, item])).values()].slice(-2).reverse()
   const excluded = [...new Map(evidence.filter((item) => item.excluded).map((item) => [item.sourceId, item])).values()]
-  const trendMax = Math.max(1, ...(trend?.buckets.map(({ active }) => active) ?? []))
   const visible = mode === 'catch-up' ? topics : (trend?.buckets.find((bucket) => bucket.start === day)?.topics ?? [])
   const dateLabel = (value: string) => Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : value
   const reload = () => setRefresh((value) => value + 1)
@@ -178,28 +179,8 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
     <div className="relative flex min-h-0 min-w-0 flex-col">
     <aside ref={rightScrollRef} className="gn-scroll-fade min-h-0 min-w-0 flex-1 overflow-auto border-l border-[var(--rule)] px-4 py-4" aria-busy={loading}>
       {mode === 'trend' ? (
-        <>
-          <div className="mb-3 flex gap-1">
-            {([7, 30] as const).map((count) => <EditorialButton size="sm" key={count} aria-pressed={count === days} onClick={() => { setDays(count); setDay('') }}>
-              {t('pulse.r16.days', { days: count })}
-            </EditorialButton>)}
-          </div>
-          {trend?.historyStart && <p className="gn-meta">{t('pulse.r16.history', { time: dateLabel(trend.historyStart) })}</p>}
-          <div className="my-3 grid grid-cols-2 gap-1">
-            {trend?.buckets.map((bucket) => {
-              const label = bucket.observed
-                ? t('pulse.r16.daily', { active: bucket.active, sources: bucket.sources, ok: bucket.successful, failed: bucket.failed })
-                : t('pulse.r16.noCoverage')
-              return <button key={bucket.start} type="button" title={label} aria-label={`${dateLabel(bucket.start)} · ${label}`}
-                aria-pressed={day === bucket.start} onClick={() => setDay(bucket.start)}
-                className="min-w-0 border border-[var(--rule)] px-1 py-1 text-start aria-pressed:border-[var(--accent)]">
-                <span className="gn-meta block">{new Date(bucket.start).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}</span>
-                <span className="gn-meta">{bucket.observed ? bucket.active : '—'}</span>
-                {bucket.observed && <meter className="block w-full" aria-label={label} min={0} max={trendMax} value={bucket.active} />}
-              </button>
-            })}
-          </div>
-        </>
+        <ProgressTrendPicker trend={trend} selectedDay={day} days={days} dateLabel={dateLabel}
+          onDaysChange={count => { setDays(count); setDay('') }} onDayChange={setDay} />
       ) : (
         renderProgressState()
       )}
@@ -215,10 +196,14 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
     </div>
   )
 
-  const awaitingHistory = !loading && !failed && !selected && (mode === 'trend'
-    ? trend && !trend.buckets.some((b) => b.observed && (b.active > 0 || b.sources > 0 || b.failed > 0))
-    : !excludedOnly && !before && !topics.length)
-  if (awaitingHistory) return <div className="min-h-0 overflow-auto px-4"><HistoryGuideCard kind={mode === 'trend' ? 'trend' : 'catchUp'} onAction={onExplore ?? reload} action={onExplore ? "front" : "retry"} />{mode === 'catch-up' && renderProgressState()}</div>
+  if (shouldGuideProgress({ mode, loading, failed, selected, trend, excludedOnly, before, topicCount: topics.length })) {
+    return (
+      <div className="min-h-0 overflow-auto px-4">
+        <HistoryGuideCard kind={mode === 'trend' ? 'trend' : 'catchUp'} onAction={onExplore ?? reload} action={onExplore ? 'front' : 'retry'} />
+        {mode === 'catch-up' && renderProgressState()}
+      </div>
+    )
+  }
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
       {renderEvidencePanel()}

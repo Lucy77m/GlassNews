@@ -1,5 +1,6 @@
 import { readModuleSource } from './module-source'
 import { readGlobalStyles } from './global-styles'
+import { reserveBroadsheetDock } from '../src/components/reader/audio-dock-clearance'
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -151,11 +152,56 @@ describe('R22 W2 · ScrollToTopButton hysteresis, progress and behavior', () => 
     expect(cleanupEffect?.[0]).toContain('undoActiveRef.current = false')
   })
 
-  it('reserves audio dock offset token and keeps duplicate blindspot strip removed', () => {
+  it('reserves actual audio dock clearance on wrapping and resize, then restores the default', () => {
     expect(readGlobalStyles()).toContain('--gn-audio-dock-offset: 0px;')
-    const bar = read('src/components/reader/BroadsheetAudioBar.tsx')
-    expect(bar).toContain('--gn-audio-dock-offset')
-    expect(bar).toContain('72px')
+    expect(read('src/components/reader/BroadsheetAudioBar.tsx')).toContain('reserveBroadsheetDock(dock)')
+    const rail = read('src/views/pulse/LiveWireRail.tsx')
+    expect(rail).toMatch(/bodyStyle=\{\{ paddingBottom:[^\n]*--gn-audio-dock-offset/)
+    expect(rail).toMatch(/footerStyle=\{\{ paddingBottom:[^\n]*--gn-audio-dock-offset/)
+
+    const property = '--gn-audio-dock-offset'
+    const style = new Map<string, string>()
+    const root = {
+      clientHeight: 760,
+      style: {
+        setProperty: (key: string, value: string) => style.set(key, value),
+        removeProperty: (key: string) => style.delete(key),
+      },
+    }
+    const resizeListeners = new Set<() => void>()
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    let notifyDockResize: () => void = () => { throw new Error('Dock observer not installed') }
+    const viewport = {
+      ResizeObserver: class {
+        constructor(notify: () => void) { notifyDockResize = notify }
+        observe = observe
+        disconnect = disconnect
+      },
+      addEventListener: (type: string, listener: () => void) => { if (type === 'resize') resizeListeners.add(listener) },
+      removeEventListener: (type: string, listener: () => void) => { if (type === 'resize') resizeListeners.delete(listener) },
+    }
+    let top = 716.25
+    const dock = { ownerDocument: { documentElement: root, defaultView: viewport }, getBoundingClientRect: () => ({ top }) }
+    const release = reserveBroadsheetDock(dock as unknown as HTMLElement)
+
+    expect(observe).toHaveBeenCalledExactlyOnceWith(dock)
+    expect(style.get(property)).toBe('44px')
+    top = 676.25
+    notifyDockResize()
+    expect(style.get(property)).toBe('84px')
+    root.clientHeight = 920
+    top = 851.1
+    expect(resizeListeners.size).toBe(1)
+    resizeListeners.forEach((notify) => notify())
+    expect(style.get(property)).toBe('69px')
+    release()
+    expect(disconnect).toHaveBeenCalledTimes(1)
+    expect(resizeListeners.size).toBe(0)
+    expect(style.has(property)).toBe(false)
+  })
+
+  it('keeps the coverage strip available without duplicating it in LiveWire', () => {
     expect(read('src/views/pulse/LiveWireRail.tsx')).not.toContain('CoverageBlindspotStrip')
     expect(readModuleSource('src/views/pulse/PulseView.tsx')).toContain('CoverageBlindspotStrip')
   })

@@ -205,6 +205,32 @@ describe('R29 W1 · B-06 FTS rowid 映射删除与查询计划', () => {
     }
   })
 
+  it('closes B-06 on 100,000 synthetic documents through the production update/delete paths', () => {
+    const db = makeDb()
+    try {
+      db.exec(`
+        BEGIN;
+        WITH RECURSIVE rows(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM rows WHERE i < 100000)
+          INSERT INTO search_index_fts(rowid,doc_id,title,body,tags)
+          SELECT i,'fixture:' || i,'Fixture','News','' FROM rows;
+        INSERT INTO search_index_docs(doc_id,kind,entity_id,title,body,tags,updated_at,fts_rowid)
+          SELECT doc_id,'topic',doc_id,title,body,tags,'2026-01-01T00:00:00Z',rowid FROM search_index_fts;
+        COMMIT;
+      `)
+      const oldPointer = db.prepare('SELECT fts_rowid FROM search_index_docs WHERE doc_id=?').get('fixture:98765')?.fts_rowid
+      expect(oldPointer).toBe(98765)
+      upsertSearchDoc({ docId: 'fixture:98765', kind: 'topic', entityId: '98765', title: 'Revised' }, db)
+      deleteSearchDoc('fixture:50000', db)
+      expect(db.prepare('SELECT count(*) AS n FROM search_index_docs').get()?.n).toBe(99999)
+      expect(db.prepare('SELECT count(*) AS n FROM search_index_fts').get()?.n).toBe(99999)
+      expect(db.prepare('SELECT doc_id FROM search_index_fts WHERE rowid IN (?,?)').all(98765, 50000)).toEqual([])
+      expect(db.prepare('SELECT fts.title FROM search_index_docs AS docs JOIN search_index_fts AS fts ON fts.rowid=docs.fts_rowid WHERE docs.doc_id=?').get('fixture:98765')?.title).toBe('Revised')
+      expect(db.prepare('SELECT doc_id FROM search_index_fts WHERE rowid=?').get(49999)?.doc_id).toBe('fixture:49999')
+    } finally {
+      db.close()
+    }
+  })
+
   it('EXPLAIN QUERY PLAN 证明按 fts_rowid 定位并走主键删除而非 doc_id 全表扫描', () => {
     const db = makeDb()
     try {

@@ -238,7 +238,7 @@ test('quick_check failure keeps the corrupt database on cancel and restores a co
   try {
     const page = await restoreApp.firstWindow()
     await expect(page.getByRole('navigation', { name: '核心视图' })).toBeVisible({ timeout: 30_000 })
-    expect(await page.evaluate(async () => (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(23)
+    expect(await page.evaluate(async () => (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(24)
   } finally {
     await restoreApp.close().catch(() => {})
   }

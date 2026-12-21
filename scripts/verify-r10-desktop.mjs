@@ -2,11 +2,12 @@ import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { verificationArtifacts } from './qa/verification-artifacts.mjs'
 import { _electron as electron, expect } from '@playwright/test'
 
 const temp = realpathSync(tmpdir())
 const userDataDir = mkdtempSync(join(temp, 'gn-r10-userdata-'))
-const out = resolve('artifacts')
+const out = resolve(verificationArtifacts())
 mkdirSync(out, { recursive: true })
 const packagedLinux = process.platform === 'linux' && process.argv.includes('--packaged-linux')
 const linuxExe = process.env.GLASSNEWS_TEST_EXE
@@ -593,7 +594,7 @@ try {
   await app?.close().catch(() => {})
   await new Promise((done) => server.close(() => done()))
   writeFileSync(
-    resolve('artifacts/r10-verify-report.json'),
+    join(out, 'r10-verify-report.json'),
     JSON.stringify(report, null, 2) + '\n',
   )
   const target = realpathSync(userDataDir)

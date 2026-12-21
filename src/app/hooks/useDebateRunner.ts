@@ -116,9 +116,7 @@ export function useDebateRunner({ settings, activeCluster, credentials }: {
     applyBackendDebate,
     mergeBackendDebateRuns,
     credentials,
-    settings.byok.debateMaxRounds,
-    settings.byok.providers,
-    settings.byok.slots.fastDebateModel,
+    settings.byok,
     t,
   ])
 

@@ -24,7 +24,7 @@
 - 免费热点/聚合/搜索/阅读免登录免 Key，失败显真实状态、无缓存可重试；不移植桌面 R23–R25 新体验。`src/mobile/` 与 `src/core/` 禁 Node/Electron 依赖；保持 Capacitor 9、8 桥插件、三驱动 schema v4；禁玻璃宿主、危险 HTML、可执行 localStorage、生产假数据；四语键与占位符等价；移动首屏 JS ≤ 819,200 B。
 - Android 精确 7 权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止，清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP 仅 self、object/frame none、禁内联/eval；LAN 核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。
-- 文档：[A5 验收及冻结边界](docs/design/mobile-a5/acceptance.md)；其他阶段资料见 [索引](docs/INDEX.md)。
+- A5：[简报](docs/design/mobile-a5/brief.md) [交接](docs/design/mobile-a5/spec-handoff.md) [计划](docs/design/mobile-a5/implementation-plan.md) [验收](docs/design/mobile-a5/acceptance.md) [ADR](docs/adr/mobile-a5-merge-and-dual-platform-guardrails.md)。
 
 ### R14–R23 红线归档索引
 

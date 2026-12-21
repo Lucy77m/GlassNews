@@ -1,9 +1,12 @@
-import { _electron as electron, expect, test } from '@playwright/test'
+import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join, normalize } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import type { GlassNewsDesktopApi } from '../src/env'
+
+type FixtureWindow = Window & { glassNewsDesktop?: GlassNewsDesktopApi }
 
 const ARTICLE_A_URL = 'https://www.cls.cn/detail/r22-a'
 const ARTICLE_A_TITLE = 'R22 E2E 评论精读文章'
@@ -11,6 +14,9 @@ const ARTICLE_B_URL = 'https://weibo.com/glassnews/r22-b'
 const ARTICLE_B_TITLE = 'R22 E2E 登录墙文章'
 const SOLIDOT_URL = 'https://www.solidot.org/index.rss'
 const FOLDER_NAME = 'R22 实测夹'
+const PROFILE_PREFIX = 'gn-r22-e2e-'
+const ORIGINAL_WEB_HTML = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>R22 原貌滚动夹具</title><body>' +
+  '<h1>R22 原貌滚动夹具</h1>' + Array.from({ length: 100 }, (_, i) => `<p>仅供离线滚动实测的第 ${i + 1} 段。</p>`).join('') + '</body></html>'
 
 const ADAPTER_IDS = [
   'cls', 'thepaper', 'zhihu', 'weibo', 'baidu', 'toutiao', 'bilibili', 'douyin', 'ithome', 'sspai',
@@ -26,8 +32,11 @@ function writeOfflineSettings(dir: string): void {
   writeFileSync(
     join(dir, 'settings.json'),
     JSON.stringify({
+      appearance: { language: 'zh-CN' },
+      translation: { autoTranslateOnOpen: false, autoTranslateListTitles: false },
       sources: {
-        rssCatalogVersion: 4,
+        // v4 would re-add the default public feeds when the current app migrates it.
+        rssCatalogVersion: 5,
         networkMode: 'cn-direct',
         enabledAdapters,
         enabledPlatforms: { weibo: false, zhihu: false, bilibili: false, cls: false, x: false, reddit: false, hn: false, rss: false },
@@ -238,213 +247,239 @@ function settingsPresetSubscribed(dir: string): boolean {
   }
 }
 
+function step<T>(name: string, run: () => Promise<T>, timeout = 30_000): Promise<T> {
+  return test.step(name, async () => {
+    console.info(`[R22] start ${name}`)
+    const result = await run()
+    console.info(`[R22] pass ${name}`)
+    return result
+  }, { timeout })
+}
+
+function readNativeScroll(app: ElectronApplication, prepare = false): Promise<number | null> {
+  return app.evaluate(async ({ webContents }, args) => {
+    const view = webContents.getAllWebContents().find(contents => contents.getURL() === args.url)
+    if (!view || view.isLoadingMainFrame()) return null
+    return await view.executeJavaScript(args.prepare ? 'window.scrollTo(0, 900); window.scrollY' : 'window.scrollY') as number
+  }, { url: ARTICLE_A_URL, prepare })
+}
+
 test('R22 navigation, sources directory, comments and web scroll-top in real desktop window', async () => {
   test.setTimeout(180_000)
-  const dir = mkdtempSync(join(tmpdir(), 'gn-r22-e2e-'))
-  writeOfflineSettings(dir)
+  const temporary = realpathSync(tmpdir())
+  const dir = mkdtempSync(join(temporary, PROFILE_PREFIX))
   const executablePath = process.env.GLASSNEWS_TEST_EXE
   try {
-    const app = await electron.launch({
-      locale: 'zh-CN',
-      executablePath,
-      chromiumSandbox: process.platform === 'linux',
-      args: [...(executablePath ? [] : ['.']), '--user-data-dir=' + dir],
-      env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1' },
+    writeOfflineSettings(dir)
+    const env = Object.fromEntries(Object.entries(process.env).filter((pair): pair is [string, string] => pair[1] !== undefined))
+    Object.assign(env, {
+      GLASSNEWS_DISABLE_TRAY: '1', GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1',
+      GLASSNEWS_DISABLE_SHELL_SHORTCUT: '1', PLAYWRIGHT_TEST: '1',
     })
+    delete env.ELECTRON_RENDERER_URL
+    delete env.ELECTRON_RUN_AS_NODE
+    delete env.ELECTRON_USER_DATA_DIR
+    const app = await step('00a launch isolated built app', () => electron.launch({
+      locale: 'zh-CN', executablePath, chromiumSandbox: process.platform === 'linux', timeout: 30_000,
+      args: [...(executablePath ? [] : ['.']), '--user-data-dir=' + dir, '--disable-background-networking',
+        '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
+      env,
+    }), 35_000)
     try {
-      const page = await app.firstWindow()
+      await step('00b bind only the synthetic original-page response', async () => {
+        const actual = await app.evaluate(({ app: runtime }) => runtime.getPath('userData'))
+        expect(normalize(actual), 'fixture may not attach to a real profile').toBe(normalize(dir))
+        await app.evaluate(async ({ session }, fixture) => {
+          session.fromPartition('persist:reader-web').protocol.handle('https', (request) => {
+            if (request.method !== 'GET' || request.url !== fixture.url) return new Response('', { status: 404 })
+            return new Response(fixture.html, {
+              headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'" },
+            })
+          })
+        }, { url: ARTICLE_A_URL, html: ORIGINAL_WEB_HTML })
+      }, 8_000)
+      const page = await step('00c first renderer', () => app.firstWindow({ timeout: 30_000 }), 35_000)
+      page.setDefaultTimeout(8_000)
       const nav = page.getByRole('navigation', { name: '核心视图' })
-      await expect(nav).toBeVisible({ timeout: 30000 })
-      await page.waitForTimeout(1500)
+      await step('00d initialize and seed migrated SQLite', async () => {
+        await expect(nav).toBeVisible({ timeout: 30_000 })
+        await page.evaluate(async () => {
+          const api = (window as FixtureWindow).glassNewsDesktop
+          if (!api?.backendCapture) throw new Error('R22 captured-text initialization bridge is unavailable')
+          await api.backendCapture({ targetMode: 'new', rawInput: 'R22 E2E 初始化占位' })
+        })
+        seedR22Corpus(dir)
+      }, 40_000)
+      await step('00e hydration of seeded topics', async () => {
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 15_000 })
+        await expect(nav).toBeVisible({ timeout: 30_000 })
+      }, 35_000)
 
-      await page.evaluate(async () => {
-        const api = (window as any).glassNewsDesktop
-        await api.backendCapture({ targetMode: 'new', rawInput: 'R22 E2E 初始化占位' })
-      })
-      seedR22Corpus(dir)
-      await page.reload()
-      await expect(nav).toBeVisible({ timeout: 30000 })
-      await page.waitForTimeout(1800)
-
-      // 1) Long rail: scroll down -> scroll-to-top -> undo back to origin -> reset.
       const rail = page.locator('aside[aria-label="实时热点列表"]')
-      const railBody = rail.locator('div.overflow-y-auto').first()
-      await expect(rail.locator('[data-virtual-list]')).toBeVisible({ timeout: 15000 })
-      await expect.poll(
-        () => railBody.evaluate((el) => el.scrollHeight - el.clientHeight),
-        { timeout: 10000 },
-      ).toBeGreaterThan(500)
-      await railBody.evaluate((el) => { el.scrollTop = 720 })
-      const railTopButton = rail.getByRole('button', { name: '回到顶部', exact: true })
-      await expect(railTopButton).toBeVisible({ timeout: 5000 })
-      await railTopButton.click()
-      await expect.poll(
-        () => railBody.evaluate((el) => el.scrollTop),
-        { timeout: 5000 },
-      ).toBeLessThanOrEqual(2)
-      const railUndoButton = rail.getByRole('button', { name: '回到原位', exact: true })
-      await expect(railUndoButton).toBeVisible({ timeout: 3000 })
-      await railUndoButton.click()
-      await expect.poll(
-        () => railBody.evaluate((el) => el.scrollTop),
-        { timeout: 5000 },
-      ).toBeGreaterThanOrEqual(660)
-      await expect(rail.locator('.gn-scroll-undo')).toHaveCount(0)
-      await railBody.evaluate((el) => { el.scrollTop = 0 })
-      await expect.poll(
-        () => railBody.evaluate((el) => el.scrollTop),
-        { timeout: 5000 },
-      ).toBeLessThanOrEqual(2)
-      await page.waitForTimeout(300)
+      await step('01 virtual live rail scroll, top and undo', async () => {
+        const railBody = rail.locator('div.overflow-y-auto').first()
+        await expect(rail.locator('[data-virtual-list]')).toBeVisible({ timeout: 15_000 })
+        await expect.poll(() => railBody.evaluate(el => el.scrollHeight - el.clientHeight), { timeout: 10_000 }).toBeGreaterThan(500)
+        await railBody.evaluate(el => { el.scrollTop = 720 })
+        const railTopButton = rail.getByRole('button', { name: '回到顶部', exact: true })
+        await expect(railTopButton).toBeVisible({ timeout: 5_000 })
+        await railTopButton.click()
+        await expect.poll(() => railBody.evaluate(el => el.scrollTop), { timeout: 5_000 }).toBeLessThanOrEqual(2)
+        const railUndoButton = rail.getByRole('button', { name: '回到原位', exact: true })
+        await expect(railUndoButton).toBeVisible({ timeout: 3_000 })
+        await railUndoButton.click()
+        await expect.poll(() => railBody.evaluate(el => el.scrollTop), { timeout: 5_000 }).toBeGreaterThanOrEqual(660)
+        await expect(rail.locator('.gn-scroll-undo')).toHaveCount(0)
+        await railBody.evaluate(el => { el.scrollTop = 0 })
+        await expect.poll(() => railBody.evaluate(el => el.scrollTop), { timeout: 5_000 }).toBeLessThanOrEqual(2)
+      })
 
-      // 2) Open article A and verify reader scroll-to-top with progress ring + undo.
-      await rail.locator('button.gn-feed-row').filter({ hasText: ARTICLE_A_TITLE }).first().click()
-      await expect(page.getByRole('heading', { name: ARTICLE_A_TITLE, exact: true, level: 1 })).toBeVisible({ timeout: 15000 })
       const article = page.getByRole('article', { name: '本地正文阅读器' })
       const readerBody = article.locator('[data-reader-body]')
-      await expect(readerBody).toBeVisible({ timeout: 15000 })
-      await expect.poll(
-        () => readerBody.evaluate((el) => el.scrollHeight - el.clientHeight),
-        { timeout: 10000 },
-      ).toBeGreaterThan(500)
-      await readerBody.evaluate((el) => { el.scrollTop = 900 })
-      const readerTopButton = article.getByRole('button', { name: /回到顶部 · 阅读进度/ })
-      await expect(readerTopButton).toBeVisible({ timeout: 5000 })
-      await readerTopButton.click()
-      await expect.poll(
-        () => readerBody.evaluate((el) => el.scrollTop),
-        { timeout: 5000 },
-      ).toBeLessThanOrEqual(2)
-      const readerUndoButton = article.getByRole('button', { name: '回到原位', exact: true })
-      await expect(readerUndoButton).toBeVisible({ timeout: 3000 })
-      await readerUndoButton.click()
-      await expect.poll(
-        () => readerBody.evaluate((el) => el.scrollTop),
-        { timeout: 5000 },
-      ).toBeGreaterThanOrEqual(840)
+      await step('02 local reader scroll, progress ring and undo', async () => {
+        await rail.locator('button.gn-feed-row').filter({ hasText: ARTICLE_A_TITLE }).first().click()
+        await expect(page.getByRole('heading', { name: ARTICLE_A_TITLE, exact: true, level: 1 })).toBeVisible({ timeout: 15_000 })
+        await expect(readerBody).toBeVisible({ timeout: 15_000 })
+        await expect.poll(() => readerBody.evaluate(el => el.scrollHeight - el.clientHeight), { timeout: 10_000 }).toBeGreaterThan(500)
+        await readerBody.evaluate(el => { el.scrollTop = 900 })
+        const readerTopButton = article.getByRole('button', { name: /回到顶部 · 阅读进度/ })
+        await expect(readerTopButton).toBeVisible({ timeout: 5_000 })
+        await readerTopButton.click()
+        await expect.poll(() => readerBody.evaluate(el => el.scrollTop), { timeout: 5_000 }).toBeLessThanOrEqual(2)
+        const readerUndoButton = article.getByRole('button', { name: '回到原位', exact: true })
+        await expect(readerUndoButton).toBeVisible({ timeout: 3_000 })
+        await readerUndoButton.click()
+        await expect.poll(() => readerBody.evaluate(el => el.scrollTop), { timeout: 5_000 }).toBeGreaterThanOrEqual(840)
+      })
 
-      // 3) Cached external comments: load on demand, sort, expand/collapse replies.
-      const comments = page.locator('[data-comments-scope="article"]')
-      await expect(comments.getByText('外部真实网友公开评论 · 均来自第三方原站公开接口，不代表本应用立场')).toBeVisible()
-      await comments.getByRole('button', { name: '加载外部公开评论' }).click()
-      await expect(comments.getByText('共 3 条公开评论')).toBeVisible({ timeout: 10000 })
-      await expect(comments.getByText(/本地缓存 · 更新于/)).toBeVisible()
-      const threadItems = comments.locator('ul[aria-label="外部公开评论列表"] > li')
-      await expect(threadItems).toHaveCount(2)
-      await expect(threadItems.first()).toHaveAttribute('data-comment-id', 'hackernews:102')
-      await expect(comments.locator('li[data-comment-id="hackernews:103"]')).toHaveCount(0)
+      await step('03 cached public comments, sort and reply thread', async () => {
+        const comments = page.locator('[data-comments-scope="article"]')
+        await expect(comments.getByText('外部真实网友公开评论 · 均来自第三方原站公开接口，不代表本应用立场')).toBeVisible()
+        await comments.getByRole('button', { name: '加载外部公开评论' }).click()
+        await expect(comments.getByText('共 3 条公开评论')).toBeVisible({ timeout: 10_000 })
+        await expect(comments.getByText(/本地缓存 · 更新于/)).toBeVisible()
+        const threadItems = comments.locator('ul[aria-label="外部公开评论列表"] > li')
+        await expect(threadItems).toHaveCount(2)
+        await expect(threadItems.first()).toHaveAttribute('data-comment-id', 'hackernews:102')
+        await expect(comments.locator('li[data-comment-id="hackernews:103"]')).toHaveCount(0)
 
-      await comments.getByRole('group', { name: '评论排序方式' }).getByRole('button', { name: '最新', exact: true }).click()
-      await expect(threadItems.first()).toHaveAttribute('data-comment-id', 'hackernews:101')
-      const parentItem = threadItems.first()
-      const expandReplies = parentItem.getByRole('button', { name: '展开 1 条回复' })
-      await expect(expandReplies).toHaveAttribute('aria-expanded', 'false')
-      await expandReplies.click()
-      const replyItem = comments.locator('li[data-comment-id="hackernews:103"]')
-      await expect(replyItem).toBeVisible()
-      await expect(replyItem.getByText('楼中楼回复：同意，公告链接已附上。')).toBeVisible()
-      await expect(parentItem.getByRole('button', { name: '收起回复' })).toHaveAttribute('aria-expanded', 'true')
-      await parentItem.getByRole('button', { name: '收起回复' }).click()
-      await expect(replyItem).toHaveCount(0)
+        await comments.getByRole('group', { name: '评论排序方式' }).getByRole('button', { name: '最新', exact: true }).click()
+        await expect(threadItems.first()).toHaveAttribute('data-comment-id', 'hackernews:101')
+        const parentItem = threadItems.first()
+        const expandReplies = parentItem.getByRole('button', { name: '展开 1 条回复' })
+        await expect(expandReplies).toHaveAttribute('aria-expanded', 'false')
+        await expandReplies.click()
+        const replyItem = comments.locator('li[data-comment-id="hackernews:103"]')
+        await expect(replyItem).toBeVisible()
+        await expect(replyItem.getByText('楼中楼回复：同意，公告链接已附上。')).toBeVisible()
+        await expect(parentItem.getByRole('button', { name: '收起回复' })).toHaveAttribute('aria-expanded', 'true')
+        await parentItem.getByRole('button', { name: '收起回复' }).click()
+        await expect(replyItem).toHaveCount(0)
+      })
 
-      // 4) Original web mode: toolbar scroll-to-top button + bridge result.
-      const modeSwitch = page.locator('[aria-label="阅读模式切换"]')
-      await modeSwitch.getByRole('radio', { name: '原貌网页', exact: true }).click()
-      const webTopButton = page.getByRole('button', { name: '原貌网页回到顶部', exact: true })
-      await expect(webTopButton).toBeVisible({ timeout: 15000 })
-      await webTopButton.click()
-      const webScrollResult = await page.evaluate(async () =>
-        (window as any).glassNewsDesktop.readerWebScrollToTop(true),
-      )
-      expect(typeof webScrollResult).toBe('boolean')
-      await modeSwitch.getByRole('radio', { name: '纯净阅读', exact: true }).click()
-      await expect(article.locator('[data-reader-body]')).toBeVisible({ timeout: 15000 })
-      const articleGlassHosts = await page.locator('[data-glass-host]').count()
-      expect(articleGlassHosts).toBeLessThanOrEqual(8)
+      await step('04 native original page moves to top without contacting a publisher', async () => {
+        const modeSwitch = page.locator('[aria-label="阅读模式切换"]')
+        await modeSwitch.getByRole('radio', { name: '原貌网页', exact: true }).click()
+        const webTopButton = page.getByRole('button', { name: '原貌网页回到顶部', exact: true })
+        await expect(webTopButton).toBeVisible({ timeout: 15_000 })
+        await expect.poll(() => readNativeScroll(app, true), { timeout: 8_000 }).toBeGreaterThanOrEqual(840)
+        await webTopButton.click()
+        const nativePosition = async () => (await readNativeScroll(app)) ?? Number.POSITIVE_INFINITY
+        await expect.poll(nativePosition, { timeout: 5_000 }).toBeLessThanOrEqual(2)
+        await expect.poll(() => readNativeScroll(app, true), { timeout: 5_000 }).toBeGreaterThanOrEqual(840)
+        expect(await page.evaluate(() => (window as FixtureWindow).glassNewsDesktop?.readerWebScrollToTop?.(true))).toBe(true)
+        await expect.poll(nativePosition, { timeout: 5_000 }).toBeLessThanOrEqual(2)
+        await modeSwitch.getByRole('radio', { name: '纯净阅读', exact: true }).click()
+        await expect(readerBody).toBeVisible({ timeout: 15_000 })
+        expect(await page.locator('[data-glass-host]').count()).toBeLessThanOrEqual(8)
+      })
 
-      // 5) Open article B (Weibo URL): login wall honesty without network access.
-      await rail.locator('button.gn-feed-row').filter({ hasText: ARTICLE_B_TITLE }).first().click()
-      await expect(page.getByRole('heading', { name: ARTICLE_B_TITLE, exact: true, level: 1 })).toBeVisible({ timeout: 15000 })
-      const bComments = page.locator('[data-comments-scope="article"]')
-      await bComments.getByRole('button', { name: '加载外部公开评论' }).click()
-      await expect(bComments.getByText('微博 · 该平台评论需登录后查看 · GlassNews 不绕过登录墙')).toBeVisible({ timeout: 10000 })
-      await expect(bComments.getByText('GlassNews 只展示公开免登录接口内容，不会读取 Cookie 或绕过登录墙。')).toBeVisible()
-      await expect(bComments.getByRole('button', { name: '原貌网页', exact: true })).toBeVisible()
-      await expect(bComments.getByRole('button', { name: '外部浏览器打开', exact: true })).toBeVisible()
-      await expect(bComments.locator('ul[aria-label="外部公开评论列表"]')).toHaveCount(0)
+      await step('05 Weibo login-wall honesty without network access', async () => {
+        await rail.locator('button.gn-feed-row').filter({ hasText: ARTICLE_B_TITLE }).first().click()
+        await expect(page.getByRole('heading', { name: ARTICLE_B_TITLE, exact: true, level: 1 })).toBeVisible({ timeout: 15_000 })
+        const bComments = page.locator('[data-comments-scope="article"]')
+        await bComments.getByRole('button', { name: '加载外部公开评论' }).click()
+        await expect(bComments.getByText('微博 · 该平台评论需登录后查看 · GlassNews 不绕过登录墙')).toBeVisible({ timeout: 10_000 })
+        await expect(bComments.getByText('GlassNews 只展示公开免登录接口内容，不会读取 Cookie 或绕过登录墙。')).toBeVisible()
+        await expect(bComments.getByRole('button', { name: '原貌网页', exact: true })).toBeVisible()
+        await expect(bComments.getByRole('button', { name: '外部浏览器打开', exact: true })).toBeVisible()
+        await expect(bComments.locator('ul[aria-label="外部公开评论列表"]')).toHaveCount(0)
+      })
 
-      // 6) Newsstand overview: directory search/filter/subscribe, then create folder and assign feed.
-      await nav.getByRole('button', { name: /平台与频道/ }).click()
-      const overviewSection = page.locator('section[aria-label="报摊总览"]')
-      await expect(overviewSection).toBeVisible({ timeout: 15000 })
-      await overviewSection.getByRole('button', { name: '精选目录', exact: true }).click()
-      const directory = page.locator('[data-r22-directory]')
-      await expect(directory).toBeVisible({ timeout: 10000 })
-      await expect(directory.getByText(/共 \d+ 条实测可用源/)).toBeVisible()
-      const searchInput = directory.getByRole('searchbox', { name: '搜索报刊、领域或域名…' })
-      await searchInput.fill('Solidot')
-      const solidotRow = directory.locator('[data-directory-entry="dir-cn-solidot"]')
-      await expect(solidotRow).toBeVisible({ timeout: 10000 })
-      await expect(directory.locator('[data-directory-entry]')).toHaveCount(1)
-      await expect(directory.getByText('共 1 条实测可用源')).toBeVisible()
+      await step('06 directory search/filter/subscribe, create and assign folder', async () => {
+        await nav.getByRole('button', { name: /平台与频道/ }).click()
+        const overviewSection = page.locator('section[aria-label="报摊总览"]')
+        await expect(overviewSection).toBeVisible({ timeout: 15_000 })
+        await overviewSection.getByRole('button', { name: '精选目录', exact: true }).click()
+        const directory = page.locator('[data-r22-directory]')
+        await expect(directory).toBeVisible({ timeout: 10_000 })
+        await expect(directory.getByText(/共 \d+ 条实测可用源/)).toBeVisible()
+        const searchInput = directory.getByRole('searchbox', { name: '搜索报刊、领域或域名…' })
+        await searchInput.fill('Solidot')
+        const solidotRow = directory.locator('[data-directory-entry="dir-cn-solidot"]')
+        await expect(solidotRow).toBeVisible({ timeout: 10_000 })
+        await expect(directory.locator('[data-directory-entry]')).toHaveCount(1)
+        await expect(directory.getByText('共 1 条实测可用源')).toBeVisible()
 
-      const capabilitySelect = directory.locator('select[aria-label="能力"]')
-      await capabilitySelect.selectOption('comments')
-      await expect(directory.getByText('没有匹配的报刊源，请调整关键词或筛选条件。')).toBeVisible()
-      await expect(directory.locator('[data-directory-entry]')).toHaveCount(0)
-      await capabilitySelect.selectOption('fulltext')
-      await expect(solidotRow).toBeVisible()
-      await expect(directory.locator('[data-directory-entry]')).toHaveCount(1)
+        const capabilitySelect = directory.locator('select[aria-label="能力"]')
+        await capabilitySelect.selectOption('comments')
+        await expect(directory.getByText('没有匹配的报刊源，请调整关键词或筛选条件。')).toBeVisible()
+        await expect(directory.locator('[data-directory-entry]')).toHaveCount(0)
+        await capabilitySelect.selectOption('fulltext')
+        await expect(solidotRow).toBeVisible()
+        await expect(directory.locator('[data-directory-entry]')).toHaveCount(1)
 
-      const subscribeButton = solidotRow.locator('[data-directory-subscribe="dir-cn-solidot"]')
-      await expect(subscribeButton).toHaveAttribute('aria-pressed', 'false')
-      await subscribeButton.click()
-      await expect(subscribeButton).toHaveAttribute('aria-pressed', 'true')
-      await expect(subscribeButton).toContainText('已订阅')
-      await expect(page.getByText('已订阅「Solidot 奇客」').first()).toBeVisible({ timeout: 10000 })
+        const subscribeButton = solidotRow.locator('[data-directory-subscribe="dir-cn-solidot"]')
+        await expect(subscribeButton).toHaveAttribute('aria-pressed', 'false')
+        await subscribeButton.click()
+        await expect(subscribeButton).toHaveAttribute('aria-pressed', 'true')
+        await expect(subscribeButton).toContainText('已订阅')
+        await expect(page.getByText('已订阅「Solidot 奇客」').first()).toBeVisible({ timeout: 10_000 })
 
-      const folderSelect = solidotRow.locator('select[aria-label="加入文件夹"]')
-      await folderSelect.selectOption('__new__')
-      const folderNameInput = solidotRow.locator('input[aria-label="新文件夹名称"]')
-      await expect(folderNameInput).toBeVisible()
-      await folderNameInput.fill(FOLDER_NAME)
-      await solidotRow.getByRole('button', { name: '确定', exact: true }).click()
-      await expect(page.getByText(`已加入文件夹「${FOLDER_NAME}」`).first()).toBeVisible({ timeout: 10000 })
-      await expect.poll(
-        async () => solidotRow.locator('select[aria-label="加入文件夹"] option').allTextContents(),
-        { timeout: 10000 },
-      ).toContain(FOLDER_NAME)
-      await expect.poll(() => settingsPresetSubscribed(dir), { timeout: 10000 }).toBe(true)
-      await page.getByRole('button', { name: '收起', exact: true }).click()
-      await expect(directory).toHaveCount(0)
+        const folderSelect = solidotRow.locator('select[aria-label="加入文件夹"]')
+        await folderSelect.selectOption('__new__')
+        const folderNameInput = solidotRow.locator('input[aria-label="新文件夹名称"]')
+        await expect(folderNameInput).toBeVisible()
+        await folderNameInput.fill(FOLDER_NAME)
+        await solidotRow.getByRole('button', { name: '确定', exact: true }).click()
+        await expect(page.getByText(`已加入文件夹「${FOLDER_NAME}」`).first()).toBeVisible({ timeout: 10_000 })
+        await expect.poll(() => solidotRow.locator('select[aria-label="加入文件夹"] option').allTextContents(), { timeout: 10_000 }).toContain(FOLDER_NAME)
+        await expect.poll(() => settingsPresetSubscribed(dir), { timeout: 10_000 }).toBe(true)
+        await directory.locator('..').getByRole('button', { name: '收起', exact: true }).click()
+        await expect(directory).toHaveCount(0)
+      })
 
-      // 7) Reload and verify persisted folder filter on the newsstand overview.
-      await page.reload()
-      await expect(nav).toBeVisible({ timeout: 30000 })
-      await page.waitForTimeout(1800)
-      await nav.getByRole('button', { name: /平台与频道/ }).click()
-      const overviewAfterReload = page.locator('section[aria-label="报摊总览"]')
-      await expect(overviewAfterReload).toBeVisible({ timeout: 15000 })
-      const folderButton = overviewAfterReload.locator(`button[data-feed-folder-path="${FOLDER_NAME}"]`)
-      await expect(folderButton).toBeVisible({ timeout: 15000 })
-      await folderButton.click()
-      await expect(folderButton).toHaveAttribute('aria-pressed', 'true')
-      await expect(overviewAfterReload.getByRole('button', { name: '同步本夹', exact: true })).toBeVisible()
-      await expect(overviewAfterReload.getByRole('button', { name: '本夹标已读', exact: true })).toBeVisible()
-      await expect(overviewAfterReload.getByRole('button', { name: '清除文件夹筛选', exact: true })).toBeVisible()
-      await overviewAfterReload.getByRole('tab', { name: '全部', exact: true }).click()
-      await expect(overviewAfterReload.getByRole('button', { name: 'Solidot 奇客', exact: true })).toBeVisible({ timeout: 15000 })
-      await overviewAfterReload.getByRole('button', { name: '清除文件夹筛选', exact: true }).click()
-      await expect(folderButton).toHaveAttribute('aria-pressed', 'false')
-      await expect(overviewAfterReload.getByRole('button', { name: '清除文件夹筛选', exact: true })).toHaveCount(0)
+      await step('07 newsstand folder survives reload and clears without removing it', async () => {
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 15_000 })
+        await expect(nav).toBeVisible({ timeout: 30_000 })
+        await nav.getByRole('button', { name: /平台与频道/ }).click()
+        const overviewAfterReload = page.locator('section[aria-label="报摊总览"]')
+        await expect(overviewAfterReload).toBeVisible({ timeout: 15_000 })
+        const folderButton = overviewAfterReload.locator(`button[data-feed-folder-path="${FOLDER_NAME}"]`)
+        await expect(folderButton).toBeVisible({ timeout: 15_000 })
+        await folderButton.click()
+        await expect(folderButton).toHaveAttribute('aria-pressed', 'true')
+        await expect(overviewAfterReload.getByRole('button', { name: '同步本夹', exact: true })).toBeVisible()
+        await expect(overviewAfterReload.getByRole('button', { name: '本夹标已读', exact: true })).toBeVisible()
+        await expect(overviewAfterReload.getByRole('button', { name: '清除文件夹筛选', exact: true })).toBeVisible()
+        await overviewAfterReload.getByRole('tab', { name: '全部', exact: true }).click()
+        await expect(overviewAfterReload.getByRole('button', { name: 'Solidot 奇客', exact: true })).toBeVisible({ timeout: 15_000 })
+        await overviewAfterReload.getByRole('button', { name: '清除文件夹筛选', exact: true }).click()
+        await expect(folderButton).toHaveAttribute('aria-pressed', 'false')
+        await expect(overviewAfterReload.getByRole('button', { name: '清除文件夹筛选', exact: true })).toHaveCount(0)
+      })
 
-      // 8) Glass host budget stays within 8 on the newsstand view too.
-      const newsstandGlassHosts = await page.locator('[data-glass-host]').count()
-      expect(newsstandGlassHosts).toBeLessThanOrEqual(8)
+      await step('08 newsstand glass host budget', async () => {
+        expect(await page.locator('[data-glass-host]').count()).toBeLessThanOrEqual(8)
+      })
     } finally {
       await app.close()
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    const target = realpathSync(dir)
+    if (dirname(target) !== temporary || !basename(target).startsWith(PROFILE_PREFIX)) {
+      throw new Error('Unexpected R22 fixture location; refusing recursive cleanup')
+    }
+    rmSync(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   }
 })

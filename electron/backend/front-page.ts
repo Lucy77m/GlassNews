@@ -17,7 +17,7 @@ import { computeClusterLifecycleBadges, platformKeyOf, scoreFrontPageHeadline } 
 import { hasSurgingEvidence } from '../../src/core/state-honesty-pure'
 import { classifyAiCircle } from '../../src/lib/ai-circle'
 import { detectCultureSubtags } from '../../src/lib/culture-subtags'
-import { isKeywordSubtagCategory, matchKeywordSubtags, normalizeMatchText } from '../../src/core/keyword-subtags-pure'
+import { isKeywordSubtagCategory, isMatchingKeywordSubtag, normalizeMatchText } from '../../src/core/keyword-subtags-pure'
 
 const WINDOW_HOURS = 24
 const DAY_MS = 24 * 3_600_000
@@ -263,33 +263,32 @@ function loadTopicAggregates(
   return map
 }
 
-function aggregateSubtags(aggregate: TopicAggregate, category: TopicCategory, nowMs: number): string[] {
-  if (category === 'all') return []
+function aggregateMatchesSubtag(aggregate: TopicAggregate, category: TopicCategory, subtag: string, nowMs: number): boolean {
   if (isKeywordSubtagCategory(category)) {
     const text = [aggregate.headline, aggregate.summary, ...aggregate.rows.flatMap((row) => [row.title, row.excerpt])].join(' ')
-    return matchKeywordSubtags(category, normalizeMatchText(text))
+    return isMatchingKeywordSubtag(category, subtag, normalizeMatchText(text))
   }
   if (category === 'hot') {
+    if (subtag === 'domestic') return aggregate.rows.some((row) => row.region === 'cn')
+    if (subtag === 'global') return aggregate.rows.some((row) => row.region === 'en' || row.region === 'global')
+    if (subtag === 'breaking') {
+      const age = nowMs - Date.parse(aggregate.metrics.latestObservedAt)
+      return age >= 0 && age <= 2 * 3_600_000
+    }
+    if (subtag !== 'cross-platform') return false
     const platforms = new Set(aggregate.rows.map((row) => platformKeyOf(row.platform || 'rss', row.sourceLabel ?? row.label)))
-    const age = nowMs - Date.parse(aggregate.metrics.latestObservedAt)
-    const tags: string[] = []
-    if (platforms.size >= 2) tags.push('cross-platform')
-    if (aggregate.rows.some((row) => row.region === 'cn')) tags.push('domestic')
-    if (aggregate.rows.some((row) => row.region === 'en' || row.region === 'global')) tags.push('global')
-    if (age >= 0 && age <= 2 * 3_600_000) tags.push('breaking')
-    return tags
+    return platforms.size >= 2
   }
   if (category === 'ai') {
-    const stored = parseJsonStringArray(aggregate.aiTagsJson)
-    const detected = classifyAiCircle({ title: aggregate.headline, excerpt: aggregate.summary, category: 'ai' })
-    return [...new Set([...stored, ...detected.aiTags])]
+    if (parseJsonStringArray(aggregate.aiTagsJson).includes(subtag)) return true
+    return classifyAiCircle({ title: aggregate.headline, excerpt: aggregate.summary, category: 'ai' }).aiTags.some((tag) => tag === subtag)
   }
   if (category === 'culture') {
-    const stored = parseJsonStringArray(aggregate.cultureTagsJson)
+    if (parseJsonStringArray(aggregate.cultureTagsJson).includes(subtag)) return true
     const text = [aggregate.headline, aggregate.summary, ...aggregate.rows.flatMap((row) => [row.title, row.excerpt])].join(' ')
-    return [...new Set([...stored, ...detectCultureSubtags(text)])]
+    return detectCultureSubtags(text).some((tag) => tag === subtag)
   }
-  return []
+  return false
 }
 
 function aggregateLifecycleBadges(aggregate: TopicAggregate, nowMs: number) {
@@ -597,7 +596,7 @@ export function buildFrontPageOverview(
   if (query.subfilter && query.subfilter !== 'all' && query.category) {
     const subfilter = query.subfilter
     for (const [topicId, aggregate] of aggregates) {
-      if (!aggregateSubtags(aggregate, query.category, nowMs).includes(subfilter)) aggregates.delete(topicId)
+      if (!aggregateMatchesSubtag(aggregate, query.category, subfilter, nowMs)) aggregates.delete(topicId)
     }
   }
   if (query.unreadOnly === true) {

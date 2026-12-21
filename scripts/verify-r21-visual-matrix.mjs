@@ -13,6 +13,7 @@ import { _electron as electron } from '@playwright/test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { verificationArtifacts } from './qa/verification-artifacts.mjs'
 
 const PAPERS = ['studio-white', 'ivory-carbon', 'newsprint-burgundy', 'stone-pine', 'charcoal-ink']
 const LANGUAGES = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
@@ -245,7 +246,7 @@ try {
   }
 }
 
-const outDir = resolve(process.cwd(), 'artifacts', 'r21')
+const outDir = resolve(verificationArtifacts(), 'r21')
 mkdirSync(outDir, { recursive: true })
 const outPath = join(outDir, 'visual-matrix.json')
 writeFileSync(outPath, JSON.stringify(result, null, 2), 'utf8')

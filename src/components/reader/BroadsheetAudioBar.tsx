@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { ListMusic, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, Square } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { useSettings } from '@/settings/store'
+import { reserveBroadsheetDock } from './audio-dock-clearance'
 
 const RATE_OPTIONS = [0.8, 1, 1.2, 1.5, 1.75, 2] as const
 
@@ -31,14 +32,12 @@ export function BroadsheetAudioBar() {
     () => audio.getSnapshot(),
     () => audio.getSnapshot(),
   )
-  useEffect(() => {
-    const root = document.documentElement
-    if (snapshot.active) root.style.setProperty('--gn-audio-dock-offset', '72px')
-    else root.style.removeProperty('--gn-audio-dock-offset')
-    return () => {
-      root.style.removeProperty('--gn-audio-dock-offset')
-    }
-  }, [snapshot.active])
+  const dockRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const dock = dockRef.current
+    if (!snapshot.active || !dock) return
+    return reserveBroadsheetDock(dock)
+  }, [snapshot.active, snapshot.kind])
   if (!snapshot.active) return null
   const openQueue = () => {
     if (typeof window !== 'undefined') {
@@ -65,6 +64,7 @@ export function BroadsheetAudioBar() {
     const maxDuration = snapshot.durationSec > 0 ? snapshot.durationSec : Math.max(snapshot.positionSec, 1)
     return (
       <div
+        ref={dockRef}
         role="region"
         aria-label={t('r21.podcast.barLabel')}
         data-broadsheet-audio-bar=""
@@ -129,6 +129,7 @@ export function BroadsheetAudioBar() {
 
   const renderPlaybackControls = () => (
     <div
+      ref={dockRef}
       role="region"
       aria-label={t('r20.audio.barLabel')}
       data-broadsheet-audio-bar=""

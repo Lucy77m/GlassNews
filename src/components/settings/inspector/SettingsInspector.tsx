@@ -1,4 +1,5 @@
-import { SectionSummaryCard, summaryTitles, type SummarySection } from './SectionSummaryCard'
+import { SectionSummaryCard } from './SectionSummaryCard'
+import { summaryTitles, type SummarySection } from './section-summary-titles'
 import { formatShare } from '@/lib/cluster-metrics'
 import { useState } from 'react'
 import { CheckCircle2, KeyRound, Keyboard, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
@@ -112,48 +113,50 @@ type SettingsInspectorProps = {
   onOpenContrast: () => void
 }
 
-export function SettingsInspector({
-  section,
-  settings,
-  previewAppearance,
-  cluster,
-  credentials,
-  storageBackend,
-  shortcutStatus,
-  probe,
-  adapterStatuses = [],
-  onRefreshProbe,
-  onOpenContrast,
-}: SettingsInspectorProps) {
+const contextTitleKeys = {
+  byok: 'settings.modelConfigurationOverview',
+  sources: 'settings.sourceCoverageStatistics',
+  shortcuts: 'settings.shortcutKeyStatus',
+  diagnostics: 'settings.showPerformanceStatus',
+} as const
+
+function inspectorMode(section: SettingsSectionId, requestedProof: SettingsSectionId | null) {
+  if (Object.hasOwn(summaryTitles, section)) {
+    const summary = section as SummarySection
+    return { body: summary, contextToggle: false, showProof: false, title: summaryTitles[summary] }
+  }
+  if (Object.hasOwn(contextTitleKeys, section)) {
+    const context = section as keyof typeof contextTitleKeys
+    if (section !== requestedProof) return { body: context, contextToggle: true, showProof: false, title: contextTitleKeys[context] }
+    return { body: 'proof' as const, contextToggle: true, showProof: true, title: 'settings.layoutRealTimePreview' as const }
+  }
+  return { body: 'proof' as const, contextToggle: false, showProof: true, title: 'settings.layoutRealTimePreview' as const }
+}
+
+function InspectorBody({ mode, settings, previewAppearance, cluster, credentials, storageBackend, shortcutStatus, probe, adapterStatuses = [], onRefreshProbe, onOpenContrast }: SettingsInspectorProps & { mode: ReturnType<typeof inspectorMode>['body'] }) {
+  switch (mode) {
+    case 'reading':
+    case 'agent':
+    case 'automation': return <SectionSummaryCard section={mode} settings={settings} />
+    case 'byok': return <ByokTopologyCard settings={settings} credentials={credentials} storageBackend={storageBackend} />
+    case 'sources': return <SourcesCoverageCard settings={settings} adapterStatuses={adapterStatuses} />
+    case 'shortcuts': return <ShortcutsOverviewCard settings={settings} shortcutStatus={shortcutStatus} storageBackend={storageBackend} />
+    case 'diagnostics': return <OpticsLoadCard probe={probe} settings={settings} onRefreshProbe={onRefreshProbe} />
+    case 'proof': return <BroadsheetProofCard settings={settings} previewAppearance={previewAppearance} liveCluster={cluster} onOpenContrast={onOpenContrast} />
+  }
+}
+
+export function SettingsInspector(props: SettingsInspectorProps) {
+  const { section, previewAppearance } = props
   const { t } = useI18n()
-
   const [proofSection, setProofSection] = useState<SettingsSectionId | null>(null)
-  const summary: SummarySection | null = section === 'reading' || section === 'automation' || section === 'agent' ? section : null
-
-  const hasContextualView =
-    section === 'byok' ||
-    section === 'sources' ||
-    section === 'shortcuts' ||
-    section === 'diagnostics'
-  const forceProof = !summary && proofSection === section
-  const showProof = !summary && (!hasContextualView || forceProof)
-
-  const headerTitle = summary ? t(summaryTitles[summary]) : showProof
-    ? t('settings.layoutRealTimePreview')
-    : section === 'byok'
-      ? t('settings.modelConfigurationOverview')
-      : section === 'sources'
-        ? t('settings.sourceCoverageStatistics')
-        : section === 'shortcuts'
-          ? t('settings.shortcutKeyStatus')
-          : t('settings.showPerformanceStatus')
-
+  const { body, contextToggle, showProof, title } = inspectorMode(section, proofSection)
   const renderProofToggle = () => (
-    hasContextualView && (
+    contextToggle && (
       <GlassTabs
         aria-label={t('settings.rightColumnViewSwitch')}
         size="sm"
-        value={forceProof ? 'proof' : 'context'}
+        value={showProof ? 'proof' : 'context'}
         onValueChange={(v) => setProofSection(v === 'proof' ? section : null)}
         options={[
           { value: 'context', label: t('settings.currentOverview') },
@@ -165,40 +168,13 @@ export function SettingsInspector({
     )
   )
 
-  const renderSettingsProof = () => (
-    summary ? <SectionSummaryCard section={summary} settings={settings} /> : showProof ? (
-      <BroadsheetProofCard
-        settings={settings}
-        previewAppearance={previewAppearance}
-        liveCluster={cluster}
-        onOpenContrast={onOpenContrast}
-      />
-    ) : section === 'byok' ? (
-      <ByokTopologyCard
-        settings={settings}
-        credentials={credentials}
-        storageBackend={storageBackend}
-      />
-    ) : section === 'sources' ? (
-      <SourcesCoverageCard settings={settings} adapterStatuses={adapterStatuses} />
-    ) : section === 'shortcuts' ? (
-      <ShortcutsOverviewCard
-        settings={settings}
-        shortcutStatus={shortcutStatus}
-        storageBackend={storageBackend}
-      />
-    ) : (
-      <OpticsLoadCard probe={probe} settings={settings} onRefreshProbe={onRefreshProbe} />
-    )
-  )
-
   return (
     <RailColumn
       ariaLabel={t('settings.previewAndStatusBarOn')}
       header={
         <>
           <div className="gn-ui flex items-center gap-2 font-semibold text-[var(--ink)]">
-            <h2>{headerTitle}</h2>
+            <h2>{t(title)}</h2>
             {previewAppearance && showProof && (
               <span className="gn-meta rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)]">{t('settings.previewing2')}</span>
             )}
@@ -208,7 +184,7 @@ export function SettingsInspector({
         </>
       }
     >
-      {renderSettingsProof()}
+      <InspectorBody {...props} mode={body} />
     </RailColumn>
   )
 }

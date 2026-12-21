@@ -161,7 +161,7 @@ export function HelpGlossaryModal({
           </div>
 
           <div className="shrink-0 space-y-2 border-b border-[var(--rule)] px-6 py-3">
-            <div role="search" aria-label={t('modals.helpSearchLabel')}
+            <search aria-label={t('modals.helpSearchLabel')}
               className="flex min-w-0 items-center gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 focus-within:border-[var(--rule-strong)]">
               <Search size={14} className="shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
               <input
@@ -180,14 +180,12 @@ export function HelpGlossaryModal({
                 <button type="button" className="gn-icon-btn size-6 shrink-0" aria-label={t('r23.settings.clearSearch')}
                   onClick={() => { filterHelp(''); searchRef.current?.focus() }}><X size={13} aria-hidden="true" /></button>
               )}
-            </div>
+            </search>
             {directory.length > 0 && (
               <nav aria-label={t('modals.helpDirectory')} className="flex flex-wrap gap-1.5">
                 {directory.map(item => (
-                  <a key={item.id} href={'#' + item.id} className="gn-filter-pill" onClick={event => {
-                    event.preventDefault()
-                    jumpToSection(item.id)
-                  }}>{item.title}</a>
+                  <button key={item.id} type="button" aria-controls={item.id} className="gn-filter-pill"
+                    onClick={() => jumpToSection(item.id)}>{item.title}</button>
                 ))}
               </nav>
             )}
