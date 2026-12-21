@@ -1,5 +1,6 @@
 export type ToastPayload = {
   message: string
+  presentation?: 'paper'
   actionLabel?: string
   onAction?: () => void
   durationMs?: number

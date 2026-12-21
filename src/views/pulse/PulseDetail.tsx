@@ -34,6 +34,8 @@ export function PulseDetail({ model, rail, subfilters }: {
 }) {
   const {
     defaultLens,
+    domainFilter,
+    clusters,
     rightRailCollapsed,
     webViewSuppressed,
     settings,
@@ -104,6 +106,9 @@ export function PulseDetail({ model, rail, subfilters }: {
     toggleIncludeBroadAi,
     canSortByGap,
   } = rail
+  const customScope = useMemo(() => domainFilter.startsWith('custom:')
+    ? { key: domainFilter as `custom:${string}`, topicIds: clusters.map(item => item.id) }
+    : undefined, [domainFilter, clusters])
   const readTopicIds = useMemo(() => {
     if (!readState) return undefined
     const ids: string[] = []
@@ -129,7 +134,8 @@ export function PulseDetail({ model, rail, subfilters }: {
   const hasBilingual = leadCluster.cnStances.length > 0 && leadCluster.enStances.length > 0
   const leadPlatforms = Array.from(new Map(leadCluster.sources.map((source) => [displaySourceName(source), source])).values())
   const article = leadCluster.sources.length === 1 ? leadCluster.sources[0]
-    : readingSource?.clusterId === leadCluster.id ? readingSource.source : null
+    : readingSource?.clusterId === leadCluster.id
+      ? leadCluster.sources.find(({ id }) => id === readingSource.source.id) ?? null : null
   const distinctSummary = resolveDistinctSummary(leadCluster.headline, leadCluster.neutralSummary)
   const ranks = leadCluster.sources.flatMap(({ sourceRank }) => sourceRank && sourceRank > 0 ? [sourceRank] : [])
   const bestRank = ranks.length ? Math.min(...ranks) : null
@@ -157,6 +163,7 @@ export function PulseDetail({ model, rail, subfilters }: {
         <FrontPageOverview
           settings={settings}
           category={category ?? undefined}
+          customScope={customScope}
           lifecycleFilter={lifecycleFilter}
           regionFilter={regionFilter}
           unreadOnly={unreadOnly}

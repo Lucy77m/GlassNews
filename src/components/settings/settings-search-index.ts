@@ -220,6 +220,14 @@ const ENTRIES: SettingsSearchEntry[] = [
     aliases: '屏蔽词 关心词 置顶 关键词 过滤 降权 muted boost フィルター 차단어',
   },
   {
+    id: 'sources-personal-curation',
+    section: 'sources',
+    anchor: 'sources-personal-curation',
+    requires: 'desktop',
+    titleKey: 'r30.curationRules.title',
+    aliases: '个人去噪 静音来源 降权来源 移出分类 恢复隐藏 mute demote restore curation ミュート 非表示 優先度 음소거 숨김 복원',
+  },
+  {
     id: 'shortcuts-capture',
     section: 'shortcuts',
     anchor: 'shortcuts-capture',

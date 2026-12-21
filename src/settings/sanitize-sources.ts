@@ -1,6 +1,7 @@
 import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts/rss-catalog'
 import type { SourceProxyMode } from '@/contracts/source-routing'
 import { SOURCE_PACKS, SOURCE_PACK_IDS, allPackSourceIds } from '@/contracts/source-packs'
+import { sanitizeCurationSourceKeys } from '@/core/personal-curation-key-pure'
 import { ALL_ADAPTER_CATALOG, type GlobalRssPreset, type DesktopSettingsV1 as SettingsV1, type SourcePlatformKey } from './schema'
 import { sanitizeSearchProviderSettings } from './sanitize-preferences'
 import { RSS_CATALOG_VERSION, RETIRED_RSS_PRESETS, DEFAULT_SETTINGS } from './constants'
@@ -180,6 +181,8 @@ export function sanitizeSources(root: Record<string, unknown>): SettingsV1['sour
     downweightedSources: Array.isArray(sources.downweightedSources)
       ? Array.from(new Set(sources.downweightedSources.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim()))).slice(0, 200)
       : [],
+    demotedSources: sanitizeCurationSourceKeys(sources.demotedSources),
+    mutedSources: sanitizeCurationSourceKeys(sources.mutedSources),
     searchProviders: sanitizeSearchProviderSettings(sources.searchProviders),
     clusterSensitivity: pickOne(
       sources.clusterSensitivity,

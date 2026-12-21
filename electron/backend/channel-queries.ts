@@ -4,6 +4,7 @@ import { applyKeywordFilterToSources } from './clustering'
 import { type DbRow } from './database'
 import type { SourceCategory } from './sources/types'
 import { sourceFromRow, db } from './source-utils'
+import { loadRssCurationSourceKeys, withRssCurationSourceKeys } from './curation-source-identity'
 
 export function listBackendChannelItems(query: BackendChannelItemsQuery = {}): SourceItem[] {
   const conditions: string[] = []
@@ -37,12 +38,15 @@ export function listBackendChannelItems(query: BackendChannelItemsQuery = {}): S
   const args = [words(query.boostKeywords),...params,words(query.mutedKeywords)]
   const offset = Math.max(0,query.offset ?? 0)
   const limit = Math.min(200,Math.max(1,query.limit ?? 60))
-  const rows = db().prepare(sql+" ORDER BY boosted DESC, CASE WHEN platform='rss' THEN 0 ELSE COALESCE(source_rank,9999) END, published_at DESC,captured_at DESC,id LIMIT ? OFFSET ?").all(...args,limit,offset)
+  const database = db()
+  const rows = database.prepare(sql+" ORDER BY boosted DESC, CASE WHEN platform='rss' THEN 0 ELSE COALESCE(source_rank,9999) END, published_at DESC,captured_at DESC,id LIMIT ? OFFSET ?").all(...args,limit,offset)
   if (!offset && query.anchorUrl && !rows.some(r=>r.url===query.anchorUrl)) {
-    const anchor = db().prepare(sql+' AND url=? LIMIT 1').get(...args,query.anchorUrl)
+    const anchor = database.prepare(sql+' AND url=? LIMIT 1').get(...args,query.anchorUrl)
     if (anchor) rows.push(anchor)
   }
-  return rows.map(row=>({...sourceFromRow(row),...(row.boosted ? {boosted:true}: {})}))
+  const items = rows.map((row) => ({ ...sourceFromRow(row), ...(row.boosted ? { boosted: true } : {}) }))
+  const members = loadRssCurationSourceKeys(database, items)
+  return items.map((item) => withRssCurationSourceKeys(item, members))
 }
 
 /**
@@ -60,7 +64,8 @@ export function listBackendChannelPreviews(
   const normalize = (words?: string[]) => JSON.stringify(
     Array.isArray(words) ? words.filter((word) => typeof word === 'string').map((word) => word.trim().toLowerCase()).filter(Boolean) : [],
   )
-  const rows = db().prepare(`
+  const database = db()
+  const rows = database.prepare(`
     WITH channels AS (
       SELECT key AS target, json_extract(value, '$.platform') AS platform,
              json_extract(value, '$.sourceLabel') AS label, json_extract(value,'$.feedId') AS feed_id
@@ -91,11 +96,13 @@ export function listBackendChannelPreviews(
      ORDER BY c.target, r.ordering
   `).all(JSON.stringify(targets), Number(query.networkMode === 'cn-direct'),
     normalize(query.boostKeywords), normalize(query.mutedKeywords), limit) as DbRow[]
+  const members = loadRssCurationSourceKeys(database, rows.flatMap(({ id, platform }) =>
+    id && platform === 'rss' ? [{ id: String(id), platform: 'rss' }] : []))
   const byChannel = new Map<number, { items: SourceItem[]; count: number; latest: string | null }>()
   for (const row of rows) {
     const index = Number(row.target)
     const bucket = byChannel.get(index) ?? { items: [], count: Number(row.item_count), latest: row.latest ? String(row.latest) : null }
-    if (row.id) bucket.items.push({ ...sourceFromRow(row), ...(row.boosted ? { boosted: true } : {}) })
+    if (row.id) bucket.items.push(withRssCurationSourceKeys({ ...sourceFromRow(row), ...(row.boosted ? { boosted: true } : {}) }, members))
     byChannel.set(index, bucket)
   }
 

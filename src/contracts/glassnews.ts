@@ -65,6 +65,10 @@ export type TimeBasis = 'source-published' | 'source-updated' | 'unknown'
 
 export interface SourceItem {
   sourceLabel?: string
+  /** R30 desktop projection: exact local feed membership keys, never article URLs or display names. */
+  curationSourceKeys?: readonly string[]
+  /** For shared RSS items, memberships known only from the global network's observations. */
+  curationGlobalOnlySourceKeys?: readonly string[]
   cultureTags?: CultureSubTag[]
   id: string
   platform: Platform

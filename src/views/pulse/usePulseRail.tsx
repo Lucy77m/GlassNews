@@ -17,6 +17,8 @@ import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { extractEntityCandidates } from '@/core/entity-extract-pure'
 import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
+import { rankPersonalCuratedClusters } from '@/core/personal-curation-pure'
+import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 
 import type { usePulseNavigation } from './usePulseNavigation'
 
@@ -62,7 +64,7 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
   } = model
   const canSortByGap = useMemo(() => clusters.some((cluster) => hasBilingualTopic(cluster)), [clusters])
   const baseCategoryClusters = useMemo(() => {
-    return [...clusters].sort((a, b) => {
+    const sorted = [...clusters].sort((a, b) => {
       const pinnedOrder = Number(Boolean(trackings[b.id]?.pinned)) - Number(Boolean(trackings[a.id]?.pinned))
       if (pinnedOrder) return pinnedOrder
       const ruleOrder = Number(Boolean(b.ruleBoosted)) - Number(Boolean(a.ruleBoosted))
@@ -75,7 +77,10 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
         ? b.temperatureGapScore - a.temperatureGapScore
         : b.heatIndex - a.heatIndex
     })
-  }, [clusters, sortMode, trackings, canSortByGap])
+    return isWindowsEditorialMenu() ? rankPersonalCuratedClusters(
+      sorted, settings.sources.demotedSources, settings.sources.mutedSources, (id) => trackings[id]?.pinned === true,
+    ) : sorted
+  }, [clusters, sortMode, trackings, canSortByGap, settings.sources.demotedSources, settings.sources.mutedSources])
 
   const category = isCustomCategoryKey(domainFilter) ? null : domainFilter
   const regionClusters = useMemo(() => !showRegions || regionFilter === 'all' ? baseCategoryClusters :
@@ -257,14 +262,16 @@ export function usePulseRail(model: ReturnType<typeof usePulseNavigation>) {
     selectedIndex: selectedRailIndex,
     onSelectItem: (cluster) => handleExplicitSelectCluster(cluster.id),
     onOpenExternal: (cluster) => {
-      const target = (readingSource?.clusterId === cluster.id ? readingSource.source : null) ?? cluster.sources[0]
+      const target = (readingSource?.clusterId === cluster.id
+        ? cluster.sources.find(({ id }) => id === readingSource.source.id) : undefined) ?? cluster.sources[0]
       if (!target?.url) return
       readState?.markClusterRead(cluster)
       if (unreadOnly) setPinnedReadId(cluster.id)
       void getPlatformAdapter().external.openUrl(target.url)
     },
     onToggleSave: (cluster) => {
-      const target = (readingSource?.clusterId === cluster.id ? readingSource.source : null) ?? cluster.sources[0]
+      const target = (readingSource?.clusterId === cluster.id
+        ? cluster.sources.find(({ id }) => id === readingSource.source.id) : undefined) ?? cluster.sources[0]
       if (target) onToggleSaveArticle(target, cluster.id)
     },
   })

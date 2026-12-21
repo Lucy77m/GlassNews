@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
-import type { ReportDifference, FrontPageEntry, FrontPageOverview, FrontPageLifecycleFilter, FrontPageRegionFilter } from '@/contracts/front-page'
+import type { ReportDifference, FrontPageEntry, FrontPageOverview, FrontPageQuery, FrontPageLifecycleFilter, FrontPageRegionFilter } from '@/contracts/front-page'
 import type { TopicCategory } from '@/contracts/glassnews'
 import type { PersonalTrack } from '@/contracts/progress'
+import { flushSettings } from '@/settings/store'
+import { getPlatformAdapter } from '@/platform'
 import { frontPageFilterLabels, frontPageRequest } from './front-page-filter-labels'
 import { useI18n } from '@/i18n/useI18n'
 import { startFrontPageListening } from '@/lib/audio-queues'
@@ -16,6 +18,7 @@ type Props = {
   settings: DesktopSettingsV1
   category?: TopicCategory
   track?: PersonalTrack
+  customScope?: FrontPageQuery['customScope']
   lifecycleFilter?: FrontPageLifecycleFilter
   regionFilter?: FrontPageRegionFilter
   unreadOnly?: boolean
@@ -36,7 +39,7 @@ function differenceKindKey(kind: ReportDifference['kind']): 'pulse.r17.diffNumbe
 }
 
 export function FrontPageOverview({
-  settings, category, track, lifecycleFilter = 'all', regionFilter = 'all', unreadOnly = false,
+  settings, category, track, customScope, lifecycleFilter = 'all', regionFilter = 'all', unreadOnly = false,
   subfilter = 'all', includeBroadAi = false, readTopicIds, onClearFilters,
   revision, refreshToken, scrollRef, onOpenTopic, onOpenDifference, onToast,
 }: Props) {
@@ -44,7 +47,7 @@ export function FrontPageOverview({
   const bridge = getFrontPageBridge()
   const progress = getProgressBridge()
   const date = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [locale])
-  const [overview, setOverview] = useState<FrontPageOverview>()
+  const [response, setResponse] = useState<{ key: string; overview: FrontPageOverview }>()
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [actionFailed, setActionFailed] = useState(false)
@@ -53,27 +56,40 @@ export function FrontPageOverview({
   const requestRef = useRef(0)
   const internalScrollRef = useRef<HTMLDivElement | null>(null)
   const bodyScrollRef = scrollRef ?? internalScrollRef
-  const { networkMode, mutedKeywords } = settings.sources
+  const personalCuration = getPlatformAdapter().desktop?.platform === 'win32'
+  const currentCustomScope = personalCuration ? customScope : undefined
+  const { networkMode, mutedKeywords, boostKeywords, mutedSources, demotedSources } = settings.sources
+  const { categoryExclusions, hiddenTopicIds } = settings.reading
   const automation = settings.automation
-
+  const curationKey = useMemo(() => personalCuration ? JSON.stringify({
+    mutedSources, demotedSources, mutedKeywords, boostKeywords, categoryExclusions, hiddenTopicIds, customScope: currentCustomScope,
+  }) : '', [personalCuration, mutedSources, demotedSources, mutedKeywords, boostKeywords, categoryExclusions, hiddenTopicIds, currentCustomScope])
+  const overview = response?.key === curationKey ? response.overview : undefined
   const readIdsKey = (readTopicIds ?? []).join('\n')
+
   useEffect(() => {
     if (!bridge) return
     let active = true
-    const requestId = requestRef.current + 1
-    requestRef.current = requestId
+    const requestId = ++requestRef.current
+    const current = () => active && requestRef.current === requestId
     setLoading(true)
-    bridge.getFrontPageOverview(frontPageRequest({ category, track, lifecycleFilter, regionFilter, unreadOnly, subfilter, includeBroadAi }, readIdsKey)).then((result) => {
-      if (!active || requestRef.current !== requestId) return
-      setOverview(result)
-      setFailed(false)
+    setFailed(false)
+    // The main process reads saved settings; the live list already reflects this edit.
+    // Wait for the real write (including immediate Undo) before fetching this edition.
+    void (personalCuration ? flushSettings() : Promise.resolve()).then(() => {
+      if (!current()) return
+      const query = frontPageRequest({ category, track, lifecycleFilter, regionFilter, unreadOnly, subfilter, includeBroadAi, customScope: currentCustomScope }, readIdsKey)
+      return bridge.getFrontPageOverview(query)
+    }).then((overview) => {
+      if (current() && overview) setResponse({ key: curationKey, overview })
     }).catch(() => {
-      if (active && requestRef.current === requestId) setFailed(true)
+      if (current()) setFailed(true)
     }).finally(() => {
-      if (active && requestRef.current === requestId) setLoading(false)
+      if (current()) setLoading(false)
     })
     return () => { active = false }
-  }, [bridge, category, track, revision, refreshToken, tick, networkMode, mutedKeywords, automation, lifecycleFilter, regionFilter, unreadOnly, subfilter, includeBroadAi, readIdsKey])
+  }, [bridge, category, track, revision, refreshToken, tick, networkMode, automation, lifecycleFilter, regionFilter,
+    unreadOnly, subfilter, includeBroadAi, readIdsKey, curationKey, personalCuration, currentCustomScope, mutedKeywords])
 
   const refresh = useCallback(() => setTick((value) => value + 1), [])
 

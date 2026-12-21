@@ -3,6 +3,7 @@ import type { AddDossierItemInput } from '@/contracts/dossier'
 import type { I18nKey } from '@/i18n'
 import { getPlatformAdapter } from '@/platform'
 import { isReadTrackingParam } from './read-state-keys'
+import type { EditorialCurationTarget } from './editorial-curation-subject'
 
 type Trigger = 'hotspot' | 'channel' | 'saved' | 'toolbar' | 'title'
 type Point = { x: number; y: number }
@@ -14,6 +15,7 @@ export type EditorialSubject = {
   url?: string
   dossier?: AddDossierItemInput
   openTab?: () => void
+  curation?: EditorialCurationTarget
   read?: { value: boolean; set: () => void }
   follow?: { value: boolean; set: () => void }
   bookmark?: { value: boolean; set: () => void }
@@ -25,6 +27,7 @@ export type EditorialRequest = {
   anchor: Point
   trigger: HTMLElement
   focusReturn: HTMLElement
+  curationOnly?: boolean
   subject: EditorialSubject
 }
 export type EditorialTriggerProps = ReturnType<typeof editorialTriggerProps>
@@ -52,6 +55,16 @@ export function dismissEditorialMenu(restoreFocus = false, request = current) {
   if (restoreFocus && request.focusReturn.isConnected) {
     request.focusReturn.focus({ preventScroll: true })
   }
+}
+
+export function openEditorialCurationMenu(trigger: HTMLElement, subject: EditorialSubject): void {
+  if (!isWindowsEditorialMenu()) return
+  if (current?.curationOnly && current.trigger === trigger) {
+    dismissEditorialMenu(true, current)
+    return
+  }
+  const rect = trigger.getBoundingClientRect()
+  publish({ trigger, focusReturn: trigger, subject, anchor: { x: rect.right, y: rect.bottom }, curationOnly: true })
 }
 
 export function isWindowsEditorialMenu(): boolean {

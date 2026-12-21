@@ -15,6 +15,7 @@ import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, parseAiTag
 import { computeClusterLifecycleBadges, platformKeyOf } from './lifecycle'
 import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
 import { resolveCurationTopicId } from './topic-curation'
+import { loadRssCurationSourceKeys, withRssCurationSourceKeys } from './curation-source-identity'
 
 export function clusterMatchSource(source: SourceItem): ClusterMatchSource {
   return {
@@ -538,7 +539,7 @@ function buildPlatformStances(items: SourceItem[]) {
     .slice(0, 5)
 }
 
-function clusterFromRow(row: DbRow, sources = sourcesForTopic(String(row.id))): TopicCluster {
+function clusterFromRow(row: DbRow, sources: SourceItem[]): TopicCluster {
   const cn = sources.filter((s) => s.region === 'cn')
   const en = sources.filter((s) => s.region === 'en')
   const aiTags = Array.from(
@@ -639,21 +640,26 @@ export function listBackendClusters(page?:{offset:number;limit:number}, database
   const rows=database.prepare(`SELECT t.* FROM topics t
     WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id=t.id)
     ORDER BY t.heat_index DESC,t.updated_at DESC,t.id LIMIT ? OFFSET ?`).all(page?.limit??-1,page?.offset??0)
-  const grouped=new Map<string,SourceItem[]>()
-  for(const row of database.prepare(`SELECT ts.topic_id,s.* FROM topic_sources ts JOIN sources s ON s.id=ts.source_id
-      WHERE ts.topic_id IN (SELECT value FROM json_each(?)) ORDER BY s.published_at DESC,s.id`).all(JSON.stringify(rows.map(r=>r.id)))) {
-    const key=String(row.topic_id)
-    const items=grouped.get(key)??[]
-    items.push(sourceFromRow(row))
-    grouped.set(key,items)
+  const sourceRows = database.prepare(`SELECT ts.topic_id,s.* FROM topic_sources ts JOIN sources s ON s.id=ts.source_id
+      WHERE ts.topic_id IN (SELECT value FROM json_each(?)) ORDER BY s.published_at DESC,s.id`).all(JSON.stringify(rows.map(r=>r.id)))
+  const members = loadRssCurationSourceKeys(database, sourceRows.map(({ id, platform }) => ({ id: String(id), platform: String(platform) })))
+  const grouped = new Map<string, SourceItem[]>()
+  for (const row of sourceRows) {
+    const key = String(row.topic_id)
+    const items = grouped.get(key) ?? []
+    items.push(withRssCurationSourceKeys(sourceFromRow(row), members))
+    grouped.set(key, items)
   }
   return rows.map(row=>clusterFromRow(row,grouped.get(String(row.id))??[]))
 }
 
 export function getBackendTopicDetail(topicId: string): BackendTopicDetail | null {
-  const row = db().prepare('SELECT * FROM topics WHERE id = ?').get(topicId) as DbRow | undefined
+  const database = db()
+  const row = database.prepare('SELECT * FROM topics WHERE id = ?').get(topicId) as DbRow | undefined
   if (!row) return null
-  const cluster = clusterFromRow(row)
+  const sources = sourcesForTopic(topicId)
+  const members = loadRssCurationSourceKeys(database, sources)
+  const cluster = clusterFromRow(row, sources.map((source) => withRssCurationSourceKeys(source, members)))
   return { cluster, snapshots: listBackendSnapshots(topicId), changes: listBackendChanges(topicId) }
 }
 

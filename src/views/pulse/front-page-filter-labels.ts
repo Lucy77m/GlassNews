@@ -31,11 +31,12 @@ export function frontPageFilterLabels(t: UseI18nResult['t'], { category, lifecyc
 }
 
 /** Keep a normalized query so default filters are omitted from the IPC payload. */
-export function frontPageRequest({ category, track, lifecycleFilter, regionFilter, unreadOnly, subfilter, includeBroadAi }: FrontPageQuery, readIdsKey: string): FrontPageQuery {
+export function frontPageRequest({ category, track, customScope, lifecycleFilter, regionFilter, unreadOnly, subfilter, includeBroadAi }: FrontPageQuery, readIdsKey: string): FrontPageQuery {
   const ids = readIdsKey ? readIdsKey.split('\n').filter(Boolean) : undefined
   return {
     category,
     track,
+    ...(customScope ? { customScope } : {}),
     ...(lifecycleFilter !== 'all' ? { lifecycleFilter } : {}),
     ...(regionFilter !== 'all' ? { regionFilter } : {}),
     ...(unreadOnly ? { unreadOnly: true } : {}),

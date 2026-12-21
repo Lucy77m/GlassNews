@@ -34,6 +34,8 @@ function handleMenuKey(event: KeyboardEvent, menu: HTMLElement, request: Editori
   event.stopImmediatePropagation()
   if (event.key === 'Escape') {
     dismissEditorialMenu(true, request)
+  } else if (menu.getAttribute('aria-hidden') === 'true') {
+    return
   } else if (event.key === 'Enter' || event.key === ' ') {
     enabledMenuItems(menu).find((button) => button === document.activeElement)?.click()
   } else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
@@ -42,9 +44,9 @@ function handleMenuKey(event: KeyboardEvent, menu: HTMLElement, request: Editori
 }
 
 export function useEditorialMenuInteraction(
-  menuRef: RefObject<HTMLDivElement | null>, request: EditorialRequest, dossierOpen: boolean, ready: boolean,
+  menuRef: RefObject<HTMLDivElement | null>, request: EditorialRequest, returnAction: string | undefined, ready: boolean,
 ) {
-  const dossierWasOpen = useRef<EditorialRequest | null>(null)
+  const backTo = useRef<{ request: EditorialRequest; id: string } | null>(null)
   useLayoutEffect(() => {
     const menu = menuRef.current
     if (!menu) return
@@ -60,7 +62,9 @@ export function useEditorialMenuInteraction(
     const sizing = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(position)
     sizing?.observe(menu)
     const onPointer = (event: Event) => {
-      if (event.target instanceof Node && !menu.contains(event.target)) dismissEditorialMenu(false, request)
+      if (!(event.target instanceof Node) || menu.contains(event.target)) return
+      if (request.curationOnly && request.trigger.contains(event.target)) return
+      dismissEditorialMenu(false, request)
     }
     const onBlur = () => dismissEditorialMenu(false, request)
     const onKey = (event: KeyboardEvent) => handleMenuKey(event, menu, request)
@@ -79,9 +83,10 @@ export function useEditorialMenuInteraction(
   useLayoutEffect(() => {
     const menu = menuRef.current
     if (!menu || !ready) return
-    const fromDossier = !dossierOpen && dossierWasOpen.current === request
-    const preferred = fromDossier ? menu.querySelector<HTMLButtonElement>('[data-editorial-action="dossier"]') : undefined
+    const previous = backTo.current
+    const preferred = !returnAction && previous?.request === request
+      ? enabledMenuItems(menu).find((button) => button.dataset.editorialAction === previous.id) : undefined
     focusItem(menu, preferred ?? enabledMenuItems(menu)[0])
-    dossierWasOpen.current = dossierOpen ? request : null
-  }, [menuRef, request, dossierOpen, ready])
+    backTo.current = returnAction ? { request, id: returnAction } : null
+  }, [menuRef, request, returnAction, ready])
 }

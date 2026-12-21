@@ -4,7 +4,7 @@ import type { SourcesGroupId } from './SourcesAccordionGroup'
 
 const GROUP_ANCHORS: Record<SourcesGroupId, readonly string[]> = {
   discovery: ['sources-packs', 'sources-directory', 'sources-discovery'],
-  platforms: ['sources-platforms', 'sources-custom', 'sources-keywords'],
+  platforms: ['sources-platforms', 'sources-custom', 'sources-keywords', 'sources-personal-curation'],
   sync: ['sources-sync', 'sources-github-pat', 'sources-web-watch', 'sources-search-watch'],
   health: ['sources-health'],
 }

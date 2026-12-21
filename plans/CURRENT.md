@@ -1,6 +1,6 @@
 # GlassNews 当前开发状态 · Stage R30 · v0.1.1（严格零发布）
 
-**阶段：R30 W0 与 W1 已验。** Windows 本地 `main` 从 `1e2a0a7` 接续；不修改 Linux/macOS/Android 适配，不推送、不打标签、不建 Release、不编 `release/r30/` 安装器，不启动 R31。R29 完成记录见[历史索引](archive/HISTORY_R12_R27.md)和 [R29 验收](../docs/design/r29/acceptance.md)。
+**阶段：R30 W0–W2 已验。** Windows 本地 `main` 从 `1e2a0a7` 接续；不修改 Linux/macOS/Android 适配，不推送、不打标签、不建 Release、不编 `release/r30/` 安装器，不启动 R31。R29 完成记录见[历史索引](archive/HISTORY_R12_R27.md)和 [R29 验收](../docs/design/r29/acceptance.md)。
 
 [简报](../docs/design/r30/brief.md) · [交接](../docs/design/r30/spec-handoff.md) · [实施](../docs/design/r30/implementation-plan.md) · [验收账本](../docs/design/r30/acceptance.md) · [ADR](../docs/adr/r30-windows-native-curation-and-hardening.md)
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | W0 | 精简入口、现行规范、旧阶段记录与 W0–W6 账本 | 9 个文档；巡检/红线/链接/双类型通过，移动入口 504,689 / 819,200 B，Android 7 权限不变。 |
 | W1 | 纸面右键、窗口安全拖放、托盘与固定 JumpList | 13 套 154 过/1 条件跳过；实际 Windows 窄窗右键和拖放两案均过；双 TS、四语、双构建；移动 504,823 B；实际用户任务栏注册 `NOT_RUN`。 |
-| W2 | 移出分类、降权/静音、标题词、5 秒撤销与规则恢复 | `NOT_RUN` |
+| W2 | 移出分类、降权/静音、标题词、5 秒撤销与规则恢复 | 20 套 195/195、Windows 隔离实窗 1/1，移动520,621 B；头版/实时流按同一来源身份和过滤规则，不混淆缓存时间范围；频道可直达静音内容。 |
 | W3 | GitHub/选题单/副驾/精读边界、键盘心流、跨日续读 | `NOT_RUN` |
 | W4 | 单源软时限、后台退避、真实故障面板、源/评论各双轮只读 | `NOT_RUN` |
 | W5 | R27 指定 P3 + 干净源码 Doctor 桌面 30 → ≤10 | `NOT_RUN` |

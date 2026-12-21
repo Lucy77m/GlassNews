@@ -191,6 +191,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     collapseSyndicatedReprints?: boolean
     /** R18：用户一键“不再显示类似”隐藏的事件 ID 列表（本地可恢复）。 */
     hiddenTopicIds?: string[]
+    /** R30：按热点分类记录被移出的专题 ID（最近300条），默认空。 */
+    categoryExclusions?: Record<string, string[]>
     /** R20：Spotlight 关心词列表（纯视觉轻标，不改变高亮偏移）。 */
     spotlightKeywords?: string[]
     /** R20：大报语音听读设置（默认 system 本机语音，云端/本地 TTS 需显式配置）。 */
@@ -262,6 +264,9 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     disabledPackSources?: string[]
     /** R18：用户手动降权的高转载/低质信息源 key 列表（本地可恢复）。 */
     downweightedSources?: string[]
+    /** R30：稳定来源键；不混用 R18 旧降权资料。 */
+    demotedSources?: string[]
+    mutedSources?: string[]
     /** R20：主题搜索源提供方设置（API Key 仅存 safeStorage，不在此处）。 */
     searchProviders?: SearchProviderSettings
     clusterSensitivity: 'conservative' | 'balanced' | 'sensitive'

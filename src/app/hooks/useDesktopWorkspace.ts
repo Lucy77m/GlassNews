@@ -11,7 +11,8 @@ import { buildChannelDirectory, resolveActiveChannel, type ChannelDirectoryModel
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { useReadState } from '@/lib/use-read-state'
-import { dismissEditorialMenu, useEditorialMenuOpen } from '@/lib/editorial-context-menu'
+import { dismissEditorialMenu, isWindowsEditorialMenu, useEditorialMenuOpen } from '@/lib/editorial-context-menu'
+import { filterCurationCategory, filterPersonalCuratedClusters, isCurationTopicExcluded, rankPersonalCuratedClusters, restrictCurationSourceToDirect } from '@/core/personal-curation-pure'
 import type { TopicCluster, SwarmCohortSnapshot } from '@/contracts/glassnews'
 import type { TopicChange, TopicSnapshot, TopicTracking } from '@/contracts/workspace'
 import { probeLiquidGlass } from '@/lib/liquid-glass-probe'
@@ -130,12 +131,15 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     [backendClusters, workspace],
   )
 
+  const curatePulse = !isCaptureWindow && view === 'realtime' && isWindowsEditorialMenu()
   const networkScopedClusters = useMemo(() => {
     if (settings.sources.networkMode === 'global') return effectiveClusters
     return effectiveClusters.flatMap(cluster => {
-      const sources = cluster.sources.filter(src => src.networkTier !== 'global' || src.platform === 'manual')
-      if (!sources.length) return []
-      if (sources.length === cluster.sources.length) return [cluster]
+      const direct = cluster.sources.filter(src => src.networkTier !== 'global' || src.platform === 'manual')
+      if (!direct.length) return []
+      const sources = curatePulse ? direct.map(restrictCurationSourceToDirect) : direct
+      if (sources.length === cluster.sources.length) return sources.some((source, index) => source !== cluster.sources[index])
+        ? [{ ...cluster, sources }] : [cluster]
       // Do not auto-translate overseas items from an earlier global session in direct mode.
       const ids = new Set(sources.map(s => s.id))
       const localStances = (stances: TopicCluster['cnStances']) => stances.flatMap(stance => {
@@ -146,11 +150,18 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
         cnStances: localStances(cluster.cnStances), enStances: localStances(cluster.enStances),
         temperatureGapScore: 0, temperatureGapLabel: t('common.waitingForMoreSignalsIn') }]
     })
-  }, [effectiveClusters, settings.sources.networkMode, t])
+  }, [curatePulse, effectiveClusters, settings.sources.networkMode, t])
+  const categoryExclusions = curatePulse ? settings.reading.categoryExclusions : undefined
+  const curated = useMemo(() => filterPersonalCuratedClusters(
+    networkScopedClusters,
+    curatePulse ? settings.sources.mutedSources : undefined,
+    curatePulse ? settings.reading.hiddenTopicIds : undefined,
+    t('common.waitingForMoreSignalsIn'),
+  ), [curatePulse, networkScopedClusters, settings.sources.mutedSources, settings.reading.hiddenTopicIds, t])
 
   const keywordFiltered = useMemo(() => {
     const filtered = applyKeywordFilterToClustersClient(
-      networkScopedClusters, settings.sources.mutedKeywords, settings.sources.boostKeywords,
+      curated.visible, settings.sources.mutedKeywords, settings.sources.boostKeywords,
     )
     const rules = settings.automation?.rules.filter((rule) => rule.enabled && (rule.actions.mute || rule.actions.pinBoost)) ?? []
     let muted = 0
@@ -159,8 +170,8 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       if (matched.some((rule) => rule.actions.mute)) { muted++; return [] }
       return [{ ...cluster, ruleBoosted: matched.some((rule) => rule.actions.pinBoost) }]
     })
-    return { ...filtered, visible, mutedCount: filtered.mutedCount + muted }
-  }, [networkScopedClusters, settings.sources.boostKeywords, settings.sources.mutedKeywords, settings.automation?.rules])
+    return { visible, mutedCount: curated.mutedCount + filtered.mutedCount + muted }
+  }, [curated, settings.sources.boostKeywords, settings.sources.mutedKeywords, settings.automation?.rules])
 
   const shouldIndexTopics = customTopics.length > 0 || Boolean(topicEditor)
   const translationCacheRevision = useTranslationCacheRevision(shouldIndexTopics)
@@ -177,18 +188,23 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   })), [customTopics, customTopicIndex, keywordFiltered.visible, settings.automation?.rules])
 
   const includeBroadAi = settings.reading.aiCircleIncludeBroadMentions === true
-  const filteredClusters = useMemo(() => isCustomCategoryKey(domainFilter)
-    ? customTopicMatches.get(domainFilter) ?? []
-    : filterClustersByCategory(keywordFiltered.visible, domainFilter, { includeBroad: includeBroadAi }),
-  [customTopicMatches, domainFilter, keywordFiltered.visible, includeBroadAi])
+  const filteredClusters = useMemo(() => {
+    const matching = isCustomCategoryKey(domainFilter) ? customTopicMatches.get(domainFilter) ?? []
+      : filterClustersByCategory(keywordFiltered.visible, domainFilter, { includeBroad: includeBroadAi })
+    const eligible = filterCurationCategory(matching, domainFilter, categoryExclusions)
+    return curatePulse ? rankPersonalCuratedClusters(
+      eligible, settings.sources.demotedSources, settings.sources.mutedSources, (id) => workspace.trackings[id]?.pinned === true,
+    ) : eligible
+  }, [customTopicMatches, domainFilter, keywordFiltered.visible, includeBroadAi, categoryExclusions,
+    curatePulse, settings.sources.demotedSources, settings.sources.mutedSources, workspace.trackings])
 
   const activeCluster = useMemo<TopicCluster | null>(
     () =>
       filteredClusters.find((c) => c.id === selectedClusterId) ??
       filteredClusters[0] ??
-      (isCustomCategoryKey(domainFilter) ? null : keywordFiltered.visible[0]) ??
+      (curatePulse || isCustomCategoryKey(domainFilter) ? null : keywordFiltered.visible[0]) ??
       null,
-    [domainFilter, filteredClusters, keywordFiltered.visible, selectedClusterId],
+    [curatePulse, domainFilter, filteredClusters, keywordFiltered.visible, selectedClusterId],
   )
 
   const {
@@ -337,7 +353,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   const categoryCounts = useMemo<Record<ActiveCategoryKey, number>>(() => {
     const counts: Record<ActiveCategoryKey, number> = {
       all: keywordFiltered.visible.length,
-      ai: filterClustersByCategory(keywordFiltered.visible, 'ai', { includeBroad: includeBroadAi }).length,
+      ai: filterCurationCategory(filterClustersByCategory(keywordFiltered.visible, 'ai', { includeBroad: includeBroadAi }), 'ai', categoryExclusions).length,
       hot: 0,
       tech: 0,
       finance: 0,
@@ -347,15 +363,11 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     }
     for (const c of keywordFiltered.visible) {
       const cat = resolveClusterCategory(c)
-      if (cat !== 'ai') {
-        counts[cat] += 1
-      } else {
-        // AI 专属来源已计入 counts.ai，不重复加
-      }
+      if (cat !== 'ai' && !isCurationTopicExcluded(c.id, cat, categoryExclusions)) counts[cat] += 1
     }
-    for (const [id, matches] of customTopicMatches) counts[id] = matches.length
+    for (const [id, matches] of customTopicMatches) counts[id] = filterCurationCategory(matches, id, categoryExclusions).length
     return counts
-  }, [customTopicMatches, keywordFiltered.visible, includeBroadAi])
+  }, [customTopicMatches, keywordFiltered.visible, includeBroadAi, categoryExclusions])
 
   const hasConfiguredAiProvider = useMemo(
     () =>
@@ -444,8 +456,9 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     setDomainFilter(category)
     setSettingsOpen(false)
     if (category !== 'all') {
-      const subset = isCustomCategoryKey(category) ? customTopicMatches.get(category) ?? []
+      const matching = isCustomCategoryKey(category) ? customTopicMatches.get(category) ?? []
         : filterClustersByCategory(keywordFiltered.visible, category, { includeBroad: includeBroadAi })
+      const subset = filterCurationCategory(matching, category, categoryExclusions)
       if (subset.length > 0) {
         setSelectedClusterId((current) => subset.some((c) => c.id === current) ? current : subset[0]!.id)
       }
@@ -453,7 +466,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     updateSessionMemory(isCustomCategoryKey(category)
       ? { lastCustomTopicId: category.slice('custom:'.length), lastDomain: 'all' }
       : { lastCustomTopicId: undefined, lastDomain: category })
-  }, [domainFilter, customTopicMatches, keywordFiltered.visible, setDomainFilter, setSelectedClusterId, setSettingsOpen, userInteractedRef, includeBroadAi])
+  }, [domainFilter, customTopicMatches, keywordFiltered.visible, setDomainFilter, setSelectedClusterId, setSettingsOpen, userInteractedRef, includeBroadAi, categoryExclusions])
 
   const openTopicEditor = useCallback((scope: CustomTopicRule['scope'], rule?: CustomTopicRule) => {
     setTopicEditor({ scope, rule })

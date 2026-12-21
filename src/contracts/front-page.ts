@@ -85,6 +85,8 @@ export type FrontPageOverview = {
 export type FrontPageQuery = {
   category?: TopicCategory
   track?: PersonalTrack
+  /** Read-only membership of the current local custom category. Empty means no topics. */
+  customScope?: { key: `custom:${string}`; topicIds: string[] }
   /** R29：头版跟随当前列表筛选条件实时重算。 */
   lifecycleFilter?: FrontPageLifecycleFilter
   regionFilter?: FrontPageRegionFilter

@@ -10,6 +10,7 @@ import { getPlatformAdapter } from '@/platform'
 import {lazy,Suspense,useMemo,type ReactElement} from 'react'
 import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import { EditorialWorkspaceContext } from '@/lib/editorial-workspace'
+import type { EditorialCurationContext } from '@/lib/editorial-curation-subject'
 const AiDeskView=lazy(()=>import('@/views/ai-desk/AiDeskView').then(m=>({default:m.AiDeskView})))
 const ChannelsView=lazy(()=>import('@/views/channels/ChannelsView').then(m=>({default:m.ChannelsView})))
 const GitHubView=lazy(()=>import('@/views/github/GitHubView').then(m=>({default:m.GitHubView})))
@@ -121,10 +122,24 @@ export function ActiveViewRouter(props: ActiveViewRouterProps) {
   const { persistence, workspaceHydrated, view } = props
   const View = VIEW_ROUTES[view]
   const { readState, savedArticles, savedUrlSet, effectiveClusters, effectiveTrackings, handleSetTrackingStatus, handleToggleSaveArticle } = props
+  const { domainFilter, filteredClusters, channelDirectory, activeChannel } = props
+  const curation = useMemo((): EditorialCurationContext => {
+    const names = new Map<string, string>()
+    for (const entry of [...channelDirectory.entries, ...channelDirectory.customSubscriptions]) {
+      if (entry.feedId) names.set('feed:' + entry.feedId, entry.label)
+      else if (entry.key.startsWith('adapter:')) names.set(entry.key, entry.label)
+    }
+    return {
+      names,
+      category: view === 'realtime' ? domainFilter : undefined,
+      visibleTopics: view === 'realtime' ? new Set(filteredClusters.map((cluster) => cluster.id)) : undefined,
+      channelSource: view === 'channels' && activeChannel?.feedId ? 'feed:' + activeChannel.feedId : undefined,
+    }
+  }, [activeChannel?.feedId, channelDirectory, domainFilter, filteredClusters, view])
   const editorial = useMemo(() => isWindowsEditorialMenu() ? {
     readState, saved: savedArticles, savedUrls: savedUrlSet, clusters: effectiveClusters,
-    trackings: effectiveTrackings, track: handleSetTrackingStatus, toggleSave: handleToggleSaveArticle,
-  } : undefined, [readState, savedArticles, savedUrlSet, effectiveClusters, effectiveTrackings, handleSetTrackingStatus, handleToggleSaveArticle])
+    trackings: effectiveTrackings, track: handleSetTrackingStatus, toggleSave: handleToggleSaveArticle, curation,
+  } : undefined, [readState, savedArticles, savedUrlSet, effectiveClusters, effectiveTrackings, handleSetTrackingStatus, handleToggleSaveArticle, curation])
   return (
     <ErrorBoundary onHome={()=>props.navigateView('realtime')} key={view} scope={t('common.mainInterface')}>
       {persistence.recovery ? (

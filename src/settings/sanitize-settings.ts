@@ -12,6 +12,7 @@ import { validateAccelerator } from './accelerators'
 
 import { sanitizeSources } from './sanitize-sources'
 import { sanitizeByok } from './sanitize-providers'
+import { sanitizeCategoryExclusions } from '@/core/personal-curation-key-pure'
 
 
 export function sanitizeSettings(input: unknown): SettingsV1 {
@@ -244,6 +245,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       hiddenTopicIds: Array.isArray(reading.hiddenTopicIds)
         ? Array.from(new Set(reading.hiddenTopicIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim()))).slice(0, 500)
         : [],
+      categoryExclusions: sanitizeCategoryExclusions(reading.categoryExclusions),
       spotlightKeywords: sanitizeSpotlightKeywords(reading.spotlightKeywords),
       tts: sanitizeTtsSettings(reading.tts),
       recordHistory:

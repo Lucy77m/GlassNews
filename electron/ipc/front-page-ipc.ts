@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type { FrontPageQuery } from '../../src/contracts/front-page'
 import type { PersonalTrack } from '../../src/contracts/progress'
+import { isCurationCategoryKey } from '../../src/core/personal-curation-key-pure'
 import { getDatabase } from '../backend/database'
 import { buildFrontPageOverview, getReportDifferenceById } from '../backend/front-page'
 import { asRecord } from '../desktop-settings'
@@ -13,7 +14,19 @@ function bounded(value: unknown, size = 120): string {
 
 const categories = ['all', 'ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports']
 
-function sanitizeQuery(input: unknown): FrontPageQuery {
+function parseCustomScope(input: unknown): FrontPageQuery['customScope'] {
+  if (input === undefined) return undefined
+  const raw = asRecord(input)
+  const key = bounded(raw.key, 180)
+  if (!key.startsWith('custom:') || !isCurationCategoryKey(key)) throw new Error('Invalid front page category')
+  const ids = Array.isArray(raw.topicIds) ? raw.topicIds : []
+  return {
+    key: key as `custom:${string}`,
+    topicIds: [...new Set(ids.slice(0, 10000).filter((id): id is string => typeof id === 'string' && id.length <= 256 && /^[^\s\p{Cc}]+$/u.test(id)))],
+  }
+}
+
+export function sanitizeFrontPageQuery(input: unknown): FrontPageQuery {
   const raw = asRecord(input)
   const category = categories.includes(raw.category as string) ? raw.category as FrontPageQuery['category'] : undefined
   const trackRaw = asRecord(raw.track)
@@ -35,9 +48,11 @@ function sanitizeQuery(input: unknown): FrontPageQuery {
   const readTopicIds = Array.isArray(raw.readTopicIds)
     ? raw.readTopicIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim().slice(0, 160)).slice(0, 2000)
     : undefined
+  const customScope = parseCustomScope(raw.customScope)
   return {
     category,
     track,
+    ...(customScope ? { customScope } : {}),
     ...(lifecycleFilter ? { lifecycleFilter } : {}),
     ...(regionFilter ? { regionFilter } : {}),
     ...(raw.unreadOnly === true ? { unreadOnly: true } : {}),
@@ -53,9 +68,9 @@ export function registerFrontPageIpc(ctx: MainIpcContext): void {
     return getDatabase()
   }
   ipcMain.handle('backend:get-front-page-overview', (_event, input: unknown) => {
-    const query = sanitizeQuery(input)
-    return buildFrontPageOverview(database(), readStoredSettings(), query)
+    const query = sanitizeFrontPageQuery(input)
+    return buildFrontPageOverview(database(), readStoredSettings(), query, new Date(), process.platform === 'win32')
   })
   ipcMain.handle('backend:get-report-difference', (_event, topicId: unknown, differenceId: unknown) =>
-    getReportDifferenceById(database(), bounded(topicId), bounded(differenceId, 400)))
+    getReportDifferenceById(database(), bounded(topicId), bounded(differenceId, 400), readStoredSettings(), process.platform === 'win32'))
 }

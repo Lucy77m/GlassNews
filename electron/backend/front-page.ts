@@ -19,11 +19,15 @@ import { classifyAiCircle } from '../../src/lib/ai-circle'
 import { detectCultureSubtags } from '../../src/lib/culture-subtags'
 import { isKeywordSubtagCategory, isMatchingKeywordSubtag, normalizeMatchText } from '../../src/core/keyword-subtags-pure'
 
+import { areCurationSourcesDemoted, prepareCurationKeywordMatch, projectCurationTopicText } from '../../src/core/personal-curation-pure'
+import { asRecord } from '../desktop-settings'
+import { curatedTopicScope, frontPageCuration, observationSourceKeys, sourceIsMuted } from './front-page-curation'
+
+type Curation = ReturnType<typeof frontPageCuration>
 const WINDOW_HOURS = 24
 const DAY_MS = 24 * 3_600_000
 const STALE_AFTER_MS = 6 * 3_600_000
 const MAX_ENTRIES = 5
-const MAX_HEADLINES = 3
 const MAX_CHANGES = 2
 const CATEGORY_CAP = 2
 
@@ -44,6 +48,7 @@ type ObservationRow = {
   onBoard: boolean
   platform: string
   sourceLabel?: string
+  curationSourceKeys?: readonly string[]
   label: string
   region?: string
   firstSeenAt?: string
@@ -68,6 +73,7 @@ type TopicAggregate = {
   aiTagsJson: string
   cultureTagsJson: string
   category?: TopicCategory
+  tags: string[]
   rows: ObservationRow[]
   metrics: TopicMetrics
 }
@@ -76,7 +82,7 @@ function topicVersion(aggregate: TopicAggregate): number {
   return aggregate.metrics.version
 }
 
-function loadCoverage(db: DatabaseSync, windowStart: string, nowMs: number): FrontPageCoverage {
+function loadCoverage(db: DatabaseSync, windowStart: string, nowMs: number, curation: Curation): FrontPageCoverage {
   const rows = db.prepare(`
     SELECT board,
       MAX(CASE WHEN status <> 'failed' THEN 1 ELSE 0 END) AS ok,
@@ -88,6 +94,7 @@ function loadCoverage(db: DatabaseSync, windowStart: string, nowMs: number): Fro
   let failedBoards = 0
   let lastSuccessfulAt: string | undefined
   for (const row of rows) {
+    if (curation.mutedBoards.has(String(row.board))) continue
     if (Number(row.ok) === 1) {
       successfulBoards += 1
       const at = row.last_ok ? String(row.last_ok) : undefined
@@ -97,7 +104,7 @@ function loadCoverage(db: DatabaseSync, windowStart: string, nowMs: number): Fro
     }
   }
   const stale = !lastSuccessfulAt || nowMs - Date.parse(lastSuccessfulAt) > STALE_AFTER_MS
-  const failureReasons = loadFailureReasons(db)
+  const failureReasons = loadFailureReasons(db, curation)
   return {
     windowHours: WINDOW_HOURS,
     successfulBoards,
@@ -123,6 +130,7 @@ function mapLatestRow(row: Record<string, unknown>): ObservationRow {
     onBoard: Number(row.on_board) === 1,
     platform: String(row.platform ?? ''),
     sourceLabel: row.source_label ? String(row.source_label) : undefined,
+    curationSourceKeys: row.boards ? observationSourceKeys(String(row.platform ?? ''), parseJsonStringArray(row.boards)) : undefined,
     label: String(row.label ?? row.platform ?? ''),
     region: row.region ? String(row.region) : undefined,
     firstSeenAt: row.first_seen_at ? String(row.first_seen_at) : undefined,
@@ -142,20 +150,20 @@ function parseJsonStringArray(raw: unknown): string[] {
   }
 }
 
-function loadFailureReasons(db: DatabaseSync): string[] {
+function loadFailureReasons(db: DatabaseSync, curation: Curation): string[] {
   const reasons: string[] = []
   try {
     const adapters = db.prepare(
-      "SELECT adapter_id, last_error FROM source_adapters_state WHERE enabled = 1 AND last_error IS NOT NULL AND TRIM(last_error) <> '' ORDER BY adapter_id LIMIT 6",
-    ).all() as Array<Record<string, unknown>>
+      "SELECT adapter_id, last_error FROM source_adapters_state WHERE enabled = 1 AND last_error IS NOT NULL AND TRIM(last_error) <> '' AND adapter_id NOT IN (SELECT value FROM json_each(?)) ORDER BY adapter_id LIMIT 6",
+    ).all(JSON.stringify([...curation.mutedBoards])) as Array<Record<string, unknown>>
     for (const row of adapters) reasons.push(`${String(row.adapter_id)}：${String(row.last_error).slice(0, 120)}`)
   } catch {
     // minimal test schema may omit source_adapters_state
   }
   try {
     const feeds = db.prepare(
-      "SELECT COALESCE(NULLIF(title, ''), url) AS label, last_error FROM feeds WHERE enabled = 1 AND last_error IS NOT NULL AND TRIM(last_error) <> '' ORDER BY url LIMIT 6",
-    ).all() as Array<Record<string, unknown>>
+      "SELECT COALESCE(NULLIF(title, ''), url) AS label, last_error FROM feeds WHERE enabled = 1 AND last_error IS NOT NULL AND TRIM(last_error) <> '' AND 'feed:' || id NOT IN (SELECT value FROM json_each(?)) ORDER BY url LIMIT 6",
+    ).all(JSON.stringify([...curation.mutedBoards])) as Array<Record<string, unknown>>
     for (const row of feeds) reasons.push(`${String(row.label)}：${String(row.last_error).slice(0, 120)}`)
   } catch {
     // minimal test schema may omit feeds
@@ -168,11 +176,21 @@ function loadFailureReasons(db: DatabaseSync): string[] {
  * 只把每个 (事件, 来源) 的最新观测和每事件指标带入 JS，避免 24h 全量行转换开销。
  */
 function loadTopicAggregates(
-  db: DatabaseSync, scope: ReturnType<typeof progressScope>, windowStart: string, nowIso: string, nowMs: number,
+  db: DatabaseSync, scope: ReturnType<typeof curatedTopicScope>, windowStart: string, nowIso: string, nowMs: number, curation: Curation,
 ): Map<string, TopicAggregate> {
   const needsTopics = /(?:^|[^\w])t\./.test(scope.sql)
   const topicJoin = needsTopics ? 'JOIN topics t ON t.id = o.topic_id' : ''
   const surgeFloor = new Date(nowMs - 3_600_000).toISOString()
+  const deniedBoards = [...curation.mutedBoards]
+  const ruleArgs = deniedBoards.length ? [JSON.stringify(deniedBoards)] : []
+  const allowedBoard = deniedBoards.length ? 'AND o.board NOT IN (SELECT value FROM json_each(?))' : ''
+  const affected = deniedBoards.length ? db.prepare(
+    `SELECT DISTINCT o.topic_id FROM topic_observations o ${topicJoin}
+     WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql})
+       AND o.board IN (SELECT value FROM json_each(?))`,
+  ).all(windowStart, nowIso, ...scope.values, ...ruleArgs) as Array<{topic_id: string}> : []
+  const affectedTopicIds = new Set(affected.map(row => row.topic_id))
+  const includeSourceKeys = Boolean(curation.demoted.size)
 
   const dispatch = db.prepare(`
     SELECT o.topic_id,
@@ -183,9 +201,9 @@ function loadTopicAggregates(
       MAX(o.observed_at) AS latest_observed_at
     FROM topic_observations o
     ${topicJoin}
-    WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql})
+    WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql}) ${allowedBoard}
     GROUP BY o.topic_id
-  `).all(surgeFloor, windowStart, nowIso, ...scope.values) as Array<Record<string, unknown>>
+  `).all(surgeFloor, windowStart, nowIso, ...scope.values, ...ruleArgs) as Array<Record<string, unknown>>
 
   const map = new Map<string, TopicAggregate>()
   for (const row of dispatch) {
@@ -197,6 +215,7 @@ function loadTopicAggregates(
       aiTagsJson: '[]',
       cultureTagsJson: '[]',
       category: undefined,
+      tags: [],
       rows: [],
       metrics: {
         version: Number(row.version ?? 0),
@@ -223,24 +242,25 @@ function loadTopicAggregates(
   // 先在仅观测表上按 (topic, source) 聚合，再对 1 万分组做元数据 JOIN，避免对 4 万原始行逐一 JOIN。
   const latestRows = db.prepare(`
     SELECT g.topic_id, g.source_id, g.board, g.kind, g.title, g.excerpt, g.published_at, g.time_basis,
-           g.rank, g.observed_at, g.latest_seq,
+           g.rank, g.observed_at, g.latest_seq, g.boards,
            s.source_label AS label, s.platform AS platform, s.source_label AS source_label, s.region AS region,
            s.first_seen_at AS first_seen_at, s.last_seen_at AS last_seen_at,
-           s.consecutive_runs AS consecutive_runs, s.rank_delta AS rank_delta,
-           tp.category AS category, tp.headline AS topic_headline, tp.neutral_summary AS topic_summary,
+           s.consecutive_runs AS consecutive_runs, ${deniedBoards.length ? 'g.rank_delta' : 's.rank_delta'} AS rank_delta,
+           tp.category AS category, tp.headline AS topic_headline, tp.neutral_summary AS topic_summary, tp.tags_json AS topic_tags_json,
            tp.ai_circle_tier AS ai_circle_tier, tp.ai_tags_json AS topic_ai_tags_json,
            tp.culture_tags_json AS topic_culture_tags_json
     FROM (
       SELECT o.topic_id, o.source_id, o.board, o.kind, o.title, o.excerpt, o.published_at, o.time_basis,
-             o.rank, o.observed_at, MAX(o.seq) AS latest_seq
+             o.rank, o.rank_delta, o.observed_at, MAX(o.seq) AS latest_seq,
+             ${includeSourceKeys ? 'JSON_GROUP_ARRAY(DISTINCT o.board)' : 'NULL'} AS boards
       FROM topic_observations o
       ${topicJoin}
-      WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql})
+      WHERE o.observed_at >= ? AND o.observed_at <= ? AND (${scope.sql}) ${allowedBoard}
       GROUP BY o.topic_id, o.source_id
     ) g
     LEFT JOIN sources s ON s.id = g.source_id
     LEFT JOIN topics tp ON tp.id = g.topic_id
-  `).all(windowStart, nowIso, ...scope.values) as Array<Record<string, unknown>>
+  `).all(windowStart, nowIso, ...scope.values, ...ruleArgs) as Array<Record<string, unknown>>
 
   for (const raw of latestRows) {
     raw.on_board = boardKeys.has(`${String(raw.board ?? '')}\u0000${String(raw.source_id ?? '')}`) ? 1 : 0
@@ -249,6 +269,7 @@ function loadTopicAggregates(
     if (!aggregate.headline) {
       aggregate.headline = String(raw.topic_headline ?? raw.title)
       aggregate.summary = String(raw.topic_summary ?? raw.excerpt ?? '')
+      aggregate.tags = parseJsonStringArray(raw.topic_tags_json)
       aggregate.aiCircleTier = raw.ai_circle_tier ? String(raw.ai_circle_tier) : undefined
       aggregate.aiTagsJson = String(raw.topic_ai_tags_json ?? '[]')
       aggregate.cultureTagsJson = String(raw.topic_culture_tags_json ?? '[]')
@@ -257,6 +278,13 @@ function loadTopicAggregates(
     aggregate.rows.push(mapLatestRow(raw))
   }
   for (const aggregate of map.values()) {
+    if (affectedTopicIds.has(aggregate.topicId)) {
+      const remaining = [...aggregate.rows].sort((a, b) => b.observedAt.localeCompare(a.observedAt) || a.sourceId.localeCompare(b.sourceId))
+      const projected = projectCurationTopicText(aggregate.headline, aggregate.tags, remaining)
+      aggregate.headline = projected.headline
+      aggregate.summary = projected.neutralSummary
+      aggregate.tags = projected.tags
+    }
     if (!aggregate.headline) aggregate.headline = aggregate.rows[0]?.title ?? aggregate.topicId
     if (!aggregate.summary) aggregate.summary = aggregate.rows[0]?.excerpt ?? ''
   }
@@ -318,9 +346,12 @@ type HeadlineCandidate = {
 
 type RevisionStat = { revisionCount: number; lastRevisionAt?: string }
 
-function loadRevisionStats(db: DatabaseSync): Map<string, RevisionStat> {
+function loadRevisionStats(db: DatabaseSync, curation: Curation): Map<string, RevisionStat> {
   const map = new Map<string, RevisionStat>()
-  const rows = db.prepare('SELECT topic_id, revision_count, last_revision_at FROM report_revision_stats').all() as Array<Record<string, unknown>>
+  const rows = (curation.mutedBoards.size
+    ? db.prepare(`SELECT topic_id, count(*) AS revision_count, max(observed_at) AS last_revision_at
+         FROM report_revisions WHERE board NOT IN (SELECT value FROM json_each(?)) GROUP BY topic_id`).all(JSON.stringify([...curation.mutedBoards]))
+    : db.prepare('SELECT topic_id, revision_count, last_revision_at FROM report_revision_stats').all()) as Array<Record<string, unknown>>
   for (const row of rows) {
     map.set(String(row.topic_id), {
       revisionCount: Number(row.revision_count ?? 0),
@@ -538,35 +569,47 @@ function loadRumorStateMap(db: DatabaseSync): Map<string, RumorStateRow> {
   return map
 }
 
-function readHiddenTopicIds(settings: unknown): Set<string> {
-  const set = new Set<string>()
-  if (!settings || typeof settings !== 'object') return set
-  const reading = (settings as { reading?: { hiddenTopicIds?: unknown } }).reading
-  if (Array.isArray(reading?.hiddenTopicIds)) {
-    for (const id of reading.hiddenTopicIds) {
-      if (typeof id === 'string' && id.trim()) set.add(id.trim())
-    }
-  }
-  return set
-}
-
 export function buildFrontPageOverview(
   db: DatabaseSync,
   settings: unknown,
   query: FrontPageQuery = {},
   now = new Date(),
+  personalCuration = true,
 ): FrontPageOverview {
   const nowMs = now.getTime()
   const windowStart = new Date(nowMs - WINDOW_HOURS * 3_600_000).toISOString()
   const nowIso = now.toISOString()
-  const scope = progressScope(settings, { category: query.category, track: query.track }, false, db)
-  const coverage = loadCoverage(db, windowStart, nowMs)
+  const curation = frontPageCuration(settings, query, personalCuration)
+  const root = asRecord(settings)
+  const sources = asRecord(root.sources)
+  const wordList = (raw: unknown) => Array.isArray(raw) ? raw.slice(0, 100).filter((word): word is string => typeof word === 'string') : []
+  const mutedWords = wordList(sources.mutedKeywords)
+  const boostWords = wordList(sources.boostKeywords)
+  const matchKeywords = personalCuration && (mutedWords.length > 0 || boostWords.length > 0)
+    ? prepareCurationKeywordMatch(mutedWords, boostWords) : undefined
+  // The general progress scope applies word exclusions per observation. The front page
+  // instead matches the retained whole topic, like the live wire and the new title chips.
+  const scope = curatedTopicScope(progressScope(personalCuration ? { ...root, sources: { ...sources, mutedKeywords: [] } } : settings,
+    { category: query.category, track: query.track }, false, db), curation)
+  const coverage = loadCoverage(db, windowStart, nowMs, curation)
   const hasHistory = Boolean(db.prepare(
-    "SELECT 1 FROM observation_runs WHERE status IN ('success', 'unchanged') AND observed_at < ? LIMIT 1",
-  ).get(windowStart))
-  const aggregates = loadTopicAggregates(db, scope, windowStart, nowIso, nowMs)
-  const hiddenTopicIds = readHiddenTopicIds(settings)
-  for (const hiddenId of hiddenTopicIds) aggregates.delete(hiddenId)
+    "SELECT 1 FROM observation_runs WHERE status IN ('success', 'unchanged') AND observed_at < ? AND board NOT IN (SELECT value FROM json_each(?)) LIMIT 1",
+  ).get(windowStart, JSON.stringify([...curation.mutedBoards])))
+  const aggregates = loadTopicAggregates(db, scope, windowStart, nowIso, nowMs, curation)
+  const boostedTopics = new Set<string>()
+  const demotedTopics = new Set<string>()
+  if (matchKeywords) for (const [topicId, aggregate] of aggregates) {
+    const { muted, boosted } = matchKeywords({
+      headline: aggregate.headline, neutralSummary: aggregate.summary, tags: aggregate.tags, sources: aggregate.rows,
+    })
+    if (muted) aggregates.delete(topicId)
+    else if (boosted) boostedTopics.add(topicId)
+  }
+  if (curation.demoted.size) {
+    for (const [topicId, aggregate] of aggregates) {
+      if (areCurationSourcesDemoted(aggregate.rows, curation.demoted, curation.muted)) demotedTopics.add(topicId)
+    }
+  }
   // R29：头版跟随当前列表筛选条件动态重算（泛 AI / 地区 / 生命周期 / 子标签 / 仅看未读）。
   if (query.category === 'ai' && query.includeBroadAi !== true) {
     for (const [topicId, aggregate] of aggregates) {
@@ -604,7 +647,7 @@ export function buildFrontPageOverview(
     for (const id of query.readTopicIds ?? []) readTopics.add(id)
     for (const readId of readTopics) aggregates.delete(readId)
   }
-  const stats = loadRevisionStats(db)
+  const stats = loadRevisionStats(db, curation)
   const reprintGroupMap = loadReprintGroupMap(db)
   const rumorStateMap = loadRumorStateMap(db)
   const headlines: HeadlineCandidate[] = []
@@ -614,18 +657,28 @@ export function buildFrontPageOverview(
     if (rumorState?.effectiveState === 'unverified') continue
     headlines.push(headlineScore(aggregate, windowStart, nowMs, stats.get(aggregate.topicId), reprintGroupMap))
   }
-  headlines.sort((a, b) => b.score - a.score || b.latestAt.localeCompare(a.latestAt) || a.entry.topicId.localeCompare(b.entry.topicId))
+  headlines.sort((a, b) => Number(boostedTopics.has(b.entry.topicId)) - Number(boostedTopics.has(a.entry.topicId))
+    || b.score - a.score || b.latestAt.localeCompare(a.latestAt) || a.entry.topicId.localeCompare(b.entry.topicId))
 
   const changes: ChangeCandidate[] = []
+  let lowPriorityChanges = 0
+  function hasOpenChangeSlot(topicId: string) {
+    return (demotedTopics.has(topicId) ? lowPriorityChanges : changes.length - lowPriorityChanges) < MAX_ENTRIES
+  }
+  function addChange(candidate: ChangeCandidate) {
+    if (!hasOpenChangeSlot(candidate.entry.topicId)) return
+    changes.push(candidate)
+    if (demotedTopics.has(candidate.entry.topicId)) lowPriorityChanges += 1
+  }
   if (hasHistory) {
     const tracked = new Set(readTrackedTopicIdsFromWorkspace(db))
     const readTopics = readTopicIds(db)
     const lookupStart = new Date(nowMs - (WINDOW_HOURS * 3_600_000 + 2 * DAY_MS)).toISOString()
     const revisionRows = db.prepare(`
       SELECT r.* FROM report_revisions r
-      WHERE r.observed_at >= ? AND r.observed_at <= ?
+      WHERE r.observed_at >= ? AND r.observed_at <= ? AND r.board NOT IN (SELECT value FROM json_each(?))
       ORDER BY r.id ASC
-    `).all(lookupStart, nowIso) as Array<Record<string, unknown>>
+    `).all(lookupStart, nowIso, JSON.stringify([...curation.mutedBoards])) as Array<Record<string, unknown>>
     const labelCache = new Map<string, string>()
     const labelStatement = db.prepare('SELECT COALESCE(source_label, platform) AS label FROM sources WHERE id = ?')
     const labelFor = (sourceId: string): string => {
@@ -661,19 +714,22 @@ export function buildFrontPageOverview(
         focused, latestAt: revisions[revisions.length - 1]?.observedAt ?? '',
       })
     }
-    pending.sort((a, b) => Number(b.focused) - Number(a.focused) || b.latestAt.localeCompare(a.latestAt) || a.aggregate.topicId.localeCompare(b.aggregate.topicId))
+    pending.sort((a, b) => Number(demotedTopics.has(a.aggregate.topicId)) - Number(demotedTopics.has(b.aggregate.topicId))
+      || Number(boostedTopics.has(b.aggregate.topicId)) - Number(boostedTopics.has(a.aggregate.topicId))
+      || Number(b.focused) - Number(a.focused) || b.latestAt.localeCompare(a.latestAt) || a.aggregate.topicId.localeCompare(b.aggregate.topicId))
     for (const item of pending) {
-      if (changes.length >= MAX_ENTRIES) break
-      changes.push(...topicChangeCandidate(item.aggregate, item.revisions, item.excluded, windowStart, item.focused, labelFor))
+      if (changes.length - lowPriorityChanges >= MAX_ENTRIES) break
+      if (!hasOpenChangeSlot(item.aggregate.topicId)) continue
+      for (const candidate of topicChangeCandidate(item.aggregate, item.revisions, item.excluded, windowStart, item.focused, labelFor)) addChange(candidate)
     }
 
     // R18: 24h 内发生传闻证实/辟谣转态且双向原句齐全时，允许进入头版变化位
-    if (changes.length < MAX_ENTRIES) {
+    if (changes.length - lowPriorityChanges < MAX_ENTRIES) {
       const changedTopicIds = new Set(changes.map((c) => c.entry.topicId))
-      const sourceMetaStmt = db.prepare('SELECT id, url, title, excerpt, published_at, captured_at, time_basis, COALESCE(source_label, platform) AS label FROM sources WHERE id = ?')
+      const sourceMetaStmt = db.prepare('SELECT id, platform, url, title, excerpt, published_at, captured_at, time_basis, COALESCE(source_label, platform) AS label FROM sources WHERE id = ?')
       for (const aggregate of aggregates.values()) {
-        if (changes.length >= MAX_ENTRIES) break
-        if (changedTopicIds.has(aggregate.topicId)) continue
+        if (changes.length - lowPriorityChanges >= MAX_ENTRIES) break
+        if (changedTopicIds.has(aggregate.topicId) || !hasOpenChangeSlot(aggregate.topicId)) continue
         const rumor = rumorStateMap.get(aggregate.topicId)
         if (!rumor || (rumor.effectiveState !== 'confirmed' && rumor.effectiveState !== 'debunked')) continue
         if (!rumor.beforeSourceId || !rumor.afterSourceId || !rumor.beforeSnippet || !rumor.afterSnippet) continue
@@ -683,6 +739,8 @@ export function buildFrontPageOverview(
         const bRow = sourceMetaStmt.get(rumor.beforeSourceId) as Record<string, unknown> | undefined
         const aRow = sourceMetaStmt.get(rumor.afterSourceId) as Record<string, unknown> | undefined
         if (!bRow || !aRow) continue
+        if (sourceIsMuted(db, rumor.beforeSourceId, String(bRow.platform ?? ''), curation) ||
+            sourceIsMuted(db, rumor.afterSourceId, String(aRow.platform ?? ''), curation)) continue
         const afterValue = rumor.effectiveState === 'debunked' ? 'debunked' : 'confirmed'
         const diff: ReportDifference = {
           id: `rumor:${aggregate.topicId}:${rumor.beforeSourceId}:${rumor.afterSourceId}:${afterValue}`,
@@ -718,7 +776,7 @@ export function buildFrontPageOverview(
             value: afterValue,
           },
         }
-        changes.push({
+        addChange({
           focused: Boolean(query.track) || tracked.has(aggregate.topicId) || readTopics.has(aggregate.topicId),
           observedAt: rumor.transitionedAt,
           entry: {
@@ -757,33 +815,36 @@ export function buildFrontPageOverview(
     return true
   }
 
-  if (!hasHistory) {
-    for (const candidate of headlines) {
-      if (pickedHeadlines.length >= MAX_ENTRIES) break
-      takeHeadline(candidate, false)
+  const atLimit = () => pickedHeadlines.length + pickedChanges.length >= MAX_ENTRIES
+  function pickTier(tierHeadlines: HeadlineCandidate[], tierChanges: ChangeCandidate[]) {
+    if (!hasHistory) {
+      for (const candidate of tierHeadlines) {
+        if (atLimit()) break
+        takeHeadline(candidate, false)
+      }
+      return
     }
-  } else {
-    for (const candidate of changes) {
-      if (pickedChanges.length >= MAX_CHANGES) break
+    for (const candidate of tierChanges) {
+      if (atLimit() || pickedChanges.length >= MAX_CHANGES) break
       takeChange(candidate)
     }
-    for (const candidate of headlines) {
-      if (pickedHeadlines.length >= MAX_HEADLINES) break
-      takeHeadline(candidate, true)
+    for (const enforceCap of [true, false]) {
+      for (const candidate of tierHeadlines) {
+        if (atLimit()) break
+        takeHeadline(candidate, enforceCap)
+      }
     }
-    for (const candidate of headlines) {
-      if (pickedHeadlines.length + pickedChanges.length >= MAX_ENTRIES) break
-      takeHeadline(candidate, true)
-    }
-    for (const candidate of headlines) {
-      if (pickedHeadlines.length + pickedChanges.length >= MAX_ENTRIES) break
-      takeHeadline(candidate, false)
-    }
-    for (const candidate of changes) {
-      if (pickedHeadlines.length + pickedChanges.length >= MAX_ENTRIES) break
+    for (const candidate of tierChanges) {
+      if (atLimit()) break
       takeChange(candidate)
     }
   }
+  const heads = [[], []] as [HeadlineCandidate[], HeadlineCandidate[]]
+  const diffs = [[], []] as [ChangeCandidate[], ChangeCandidate[]]
+  for (const candidate of headlines) heads[demotedTopics.has(candidate.entry.topicId) ? 1 : 0].push(candidate)
+  for (const candidate of changes) diffs[demotedTopics.has(candidate.entry.topicId) ? 1 : 0].push(candidate)
+  pickTier(heads[0], diffs[0])
+  if (!atLimit()) pickTier(heads[1], diffs[1])
 
   return {
     generatedAt: nowIso,
@@ -795,16 +856,19 @@ export function buildFrontPageOverview(
 }
 
 export function getReportDifferenceById(
-  db: DatabaseSync, topicId: string, differenceId: string,
+  db: DatabaseSync, topicId: string, differenceId: string, settings?: unknown, personalCuration = true,
 ): ReportDifference | null {
   const parsed = parseDifferenceId(differenceId)
   if (!parsed || parsed.topicId !== topicId) return null
+  const curation = frontPageCuration(personalCuration ? settings : undefined)
+  if (curation.excludedTopics.has(topicId)) return null
   const load = (id: number): RevisionInput | undefined => {
     const row = db.prepare(`
-      SELECT r.*, COALESCE(s.source_label, s.platform) AS label
+      SELECT r.*, s.platform, COALESCE(s.source_label, s.platform) AS label
       FROM report_revisions r JOIN sources s ON s.id = r.source_id WHERE r.id = ?
     `).get(id) as Record<string, unknown> | undefined
-    if (!row || String(row.topic_id) !== topicId) return undefined
+    if (!row || String(row.topic_id) !== topicId || curation.mutedBoards.has(String(row.board))) return undefined
+    if (sourceIsMuted(db, String(row.source_id), String(row.platform), curation)) return undefined
     return mapRevision(row)
   }
   const before = load(parsed.beforeId)

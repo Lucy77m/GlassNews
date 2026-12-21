@@ -7,6 +7,8 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ListTitleText } from '@/components/common/BilingualText'
 import { Check, CheckCheck, Circle, ExternalLink, Eye, EyeOff, Filter } from 'lucide-react'
 import { RailColumn } from '@/components/common/RailColumn'
+import { EditorialCurationTrigger } from '@/components/common/EditorialCurationTrigger'
+import { buildEditorialCurationTarget } from '@/lib/editorial-curation-subject'
 import { editorialTriggerProps, type EditorialSubject } from '@/lib/editorial-context-menu'
 import { useEditorialWorkspace } from '@/lib/editorial-workspace'
 import type { TopicCluster } from '@/contracts/glassnews'
@@ -303,6 +305,7 @@ const LiveWireRow = memo(function LiveWireRow({
     return {
       title: cluster.headline,
       url: lead?.url,
+      curation: buildEditorialCurationTarget(editorial?.curation, cluster.headline, cluster.sources, cluster.id),
       openTab: lead && onOpenInNewTab ? () => onOpenInNewTab(cluster.id) : undefined,
       read: onToggleRead ? { value: read, set: () => onToggleRead(cluster) } : undefined,
       follow: { value: watching, set: () => onToggleWatch(cluster.id) },
@@ -362,7 +365,7 @@ const LiveWireRow = memo(function LiveWireRow({
           onOpenInNewTab(cluster.id)
         }
       }}
-      className={cn('gn-feed-row', onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}>
+      className={cn('gn-feed-row', editorial?.curation ? 'pr-40' : onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}>
       <ListTitleText text={cluster.headline} settings={settings} />
       <span className={cn('gn-meta mt-1 block truncate text-[var(--ink-subtle)]', read && 'opacity-75')} title={metadata}>{metadata}</span>
     </button>
@@ -392,6 +395,7 @@ const LiveWireRow = memo(function LiveWireRow({
           onClick={() => onToggleWatch(cluster.id)}>
           {watching ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />}
         </button>
+        {editorial?.curation && <EditorialCurationTrigger subject={getEditorialSubject} />}
         {onHideTopic && (
           <button type="button"
             title={t('r18.rumor.hideTopic')}

@@ -3,6 +3,7 @@ import { r25 } from './r25'
 import { r29 } from './r29'
 import { common } from './common'
 import { r30Editorial } from './r30-editorial'
+import { r30CurationActions } from './r30-curation-actions'
 import { pulse } from './pulse'
 import { channels } from './channels'
 import { watchlist } from './watchlist'
@@ -23,11 +24,13 @@ import { mobileA5Info } from './mobile-a5-info'
 import { mobileA5Feedback } from './mobile-a5-feedback'
 import { mobileA5Update } from './mobile-a5-update'
 import { r30Drop } from './r30-drop'
+import { r30CurationSettings } from './r30-curation-settings'
 import type { Messages } from '../zh-CN'
 
 export const jaJP: Messages = {
   ...common,
   ...r30Editorial,
+  ...r30CurationActions,
   ...pulse,
   ...channels,
   ...watchlist,
@@ -51,4 +54,5 @@ export const jaJP: Messages = {
   ...mobileA5Feedback,
   ...mobileA5Update,
   ...r30Drop,
+  ...r30CurationSettings,
 }

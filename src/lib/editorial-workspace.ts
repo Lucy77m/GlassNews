@@ -9,6 +9,7 @@ import { openReaderTabInDeck } from './reader-tabs'
 import { tr } from '@/i18n/runtime'
 import { showToast } from './toast-store'
 import type { EditorialSubject } from './editorial-context-menu'
+import { buildEditorialCurationTarget, exactEditorialSourceMatches, type EditorialCurationContext } from './editorial-curation-subject'
 
 export type EditorialWorkspace = {
   readState: ReadStateController
@@ -17,6 +18,7 @@ export type EditorialWorkspace = {
   clusters: readonly TopicCluster[]
   trackings: Readonly<Record<string, TopicTracking>>
   track: (id: string, status: TopicTrackingStatus) => void
+  curation?: EditorialCurationContext
   toggleSave: (item: SourceItem, topicId?: string) => void
 }
 
@@ -72,6 +74,8 @@ export function editorialArticleSubject(
     title: options.title || source.title,
     url: source.url,
     openTab: options.openTab,
+    curation: workspace?.curation ? buildEditorialCurationTarget(workspace.curation, source.title,
+      exactEditorialSourceMatches(source, workspace.clusters), topicId) : undefined,
     read: options.read ?? buildSourceReadAction(source, workspace, stored),
     follow: topicId && workspace ? {
       value: watching,

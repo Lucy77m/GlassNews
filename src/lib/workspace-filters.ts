@@ -10,6 +10,7 @@ import type {
 import { classifyAiCircle, normalizeAiCircleTier, resolveTopicAiCircle } from './ai-circle'
 import { getDomainTheme } from './cluster-metrics'
 import { tr } from '@/i18n/runtime'
+import { prepareCurationKeywordMatch } from '@/core/personal-curation-pure'
 
 export type ViewId = 'realtime' | 'channels' | 'github' | 'watchlist' | 'ai_desk'
 export type AiDeskTab = 'debate' | 'ledger' | 'swarm'
@@ -190,34 +191,21 @@ export function applyKeywordFilterToClustersClient(
   mutedKeywords: string[],
   boostKeywords: string[],
 ): { visible: TopicCluster[]; mutedCount: number } {
-  const muted = mutedKeywords.map((k) => k.trim().toLowerCase()).filter(Boolean)
-  const boost = boostKeywords.map((k) => k.trim().toLowerCase()).filter(Boolean)
-
-  if (muted.length === 0 && boost.length === 0) {
+  if (!mutedKeywords.some((word) => word.trim()) && !boostKeywords.some((word) => word.trim())) {
     return { visible: clusters, mutedCount: 0 }
   }
-
+  const match = prepareCurationKeywordMatch(mutedKeywords, boostKeywords)
   let mutedCount = 0
   const boostedList: TopicCluster[] = []
   const normalList: TopicCluster[] = []
 
   for (const cluster of clusters) {
-    const haystack = [
-      cluster.headline,
-      cluster.neutralSummary,
-      ...cluster.tags,
-      ...cluster.sources.map((s) => `${s.title} ${s.excerpt}`),
-    ]
-      .join(' ')
-      .toLowerCase()
-
-    if (muted.length > 0 && muted.some((kw) => haystack.includes(kw))) {
+    const { muted, boosted } = match(cluster)
+    if (muted) {
       mutedCount += 1
       continue
     }
-
-    const isBoosted = boost.length > 0 && boost.some((kw) => haystack.includes(kw))
-    if (isBoosted) {
+    if (boosted) {
       boostedList.push({ ...cluster, boosted: true })
     } else if (cluster.boosted) {
       normalList.push({ ...cluster, boosted: false })

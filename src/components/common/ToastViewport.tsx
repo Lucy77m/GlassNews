@@ -12,20 +12,21 @@ export function ToastViewport() {
   }, [toast])
 
   if (!toast) return null
+  const glass = toast.presentation !== 'paper'
   return (
     <div
       role="status"
-      data-glass-host=""
-      data-glass-material="tinted"
-      className="animate-toast-in gn-caption fixed right-7 bottom-12 z-50 flex items-center gap-2.5 rounded-full border border-[var(--rule)] bg-[var(--surface-elevated)] px-4 py-2 font-semibold text-[var(--ink)] shadow-[var(--shadow-popover)] backdrop-blur-md"
+      data-glass-host={glass ? "" : undefined}
+      data-glass-material={glass ? "tinted" : undefined}
+      className={'animate-toast-in gn-caption fixed right-7 bottom-12 z-50 flex items-center gap-2.5 rounded-full border border-[var(--rule)] bg-[var(--surface-elevated)] px-4 py-2 font-semibold text-[var(--ink)] shadow-[var(--shadow-popover)]' + (glass ? ' backdrop-blur-md' : '')}
     >
-      <GlassLayer
+      {glass && <GlassLayer
         material="tinted"
         tint={0.78}
         blur={10}
         swell={false}
         pull={false}
-      />
+      />}
       <span className="relative z-10 grid size-5 place-items-center rounded-full bg-[var(--pine)] text-[var(--surface)]">
         <Check size={12} />
       </span>

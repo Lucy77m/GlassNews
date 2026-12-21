@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Trash2 } from 'lucide-react'
 import { ListTitleText } from '@/components/common/BilingualText'
+import { EditorialCurationTrigger } from '@/components/common/EditorialCurationTrigger'
 import { editorialTriggerProps } from '@/lib/editorial-context-menu'
 import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
@@ -63,14 +64,15 @@ export const SavedRow = memo(function SavedRow({
 }) {
   const { t } = useI18n()
   const editorial = useEditorialWorkspace()
-  const contextMenu = editorialTriggerProps('saved', () => {
+  const getSubject = () => {
     const source = savedToSourceItem(item)
     return editorialArticleSubject(source, editorial, {
       saved: item,
       openTab: onOpenInNewTab ? () => onOpenInNewTab(source) : undefined,
       bookmark: { value: true, set: () => onRemove(source, item.clusterId) },
     })
-  })
+  }
+  const contextMenu = editorialTriggerProps('saved', getSubject)
   const offlineHint =
     item.offlineStatus === 'ready'
       ? t('watchlist.offline')
@@ -86,7 +88,7 @@ export const SavedRow = memo(function SavedRow({
         type="button"
         aria-current={active ? 'true' : undefined}
         {...contextMenu}
-        className={cn('gn-feed-row pr-10', isRead && 'gn-feed-row-read')}
+        className={cn('gn-feed-row', editorial?.curation ? 'pr-20' : 'pr-10', isRead && 'gn-feed-row-read')}
         onClick={() => onSelect(item.url)}
       >
         <ListTitleText text={item.title} settings={settings} />
@@ -100,14 +102,17 @@ export const SavedRow = memo(function SavedRow({
           </span>
         )}
       </button>
-      <button
-        type="button"
-        aria-label={t('channels.cancelFavorites') + item.title}
-        className="gn-icon-btn gn-row-action absolute top-2 right-2 size-7"
-        onClick={() => onRemove(savedToSourceItem(item), item.clusterId)}
-      >
-        <Trash2 size={14} />
-      </button>
+      <div className="absolute top-2 right-2 flex items-center gap-0.5">
+        <button
+          type="button"
+          aria-label={t('channels.cancelFavorites') + item.title}
+          className="gn-icon-btn gn-row-action size-7"
+          onClick={() => onRemove(savedToSourceItem(item), item.clusterId)}
+        >
+          <Trash2 size={14} />
+        </button>
+        {editorial?.curation && <EditorialCurationTrigger subject={getSubject} />}
+      </div>
     </div>
   )
 })

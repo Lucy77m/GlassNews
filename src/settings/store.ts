@@ -395,17 +395,17 @@ export function importSettingsJson(
   return { ok: true }
 }
 
-function subscribe(listener: () => void): () => void {
+export function subscribeSettings(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
-function getSnapshot(): SettingsStoreSnapshot {
+export function getSettingsSnapshot(): SettingsStoreSnapshot {
   return state
 }
 
 export function useDesktopSettings(): SettingsStoreSnapshot {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  return useSyncExternalStore(subscribeSettings, getSettingsSnapshot, getSettingsSnapshot)
 }
 
 export function useSettings() {

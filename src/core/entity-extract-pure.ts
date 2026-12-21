@@ -158,6 +158,8 @@ interface EntityMatch {
   name: string
   rank: number
   index: number
+  /** Literal text for actions that match title substrings rather than canonical entities. */
+  keyword?: string
 }
 
 function charLength(value: string): number {
@@ -196,7 +198,12 @@ function findDictionaryMatches(text: string): EntityMatch[] {
         bestLength = lowerAlias.length
       }
     }
-    if (bestIndex >= 0) matches.push({ name: entry.canonical, rank: 1, index: bestIndex })
+    if (bestIndex >= 0) {
+      const alias = lower.slice(bestIndex, bestIndex + bestLength)
+      const original = text.slice(bestIndex, bestIndex + bestLength)
+      matches.push({ name: entry.canonical, rank: 1, index: bestIndex,
+        keyword: original.toLowerCase() === alias ? original : alias })
+    }
   }
   return matches
 }
@@ -209,7 +216,7 @@ function findVersionedMatches(text: string): EntityMatch[] {
     const prefix = raw.match(/^[A-Za-z]+/)?.[0] ?? ''
     const displayPrefix = VERSION_PREFIX_DISPLAY[prefix.toLowerCase()] ?? prefix
     const normalized = displayPrefix ? `${displayPrefix}${raw.slice(prefix.length)}` : raw
-    out.push({ name: normalized, rank: 0, index: match.index ?? 0 })
+    out.push({ name: normalized, rank: 0, index: match.index ?? 0, keyword: match[0].trim() })
   }
   return out
 }
@@ -225,7 +232,7 @@ function findProperNounMatches(text: string): EntityMatch[] {
     const name = filtered.join(' ')
     if (!name || charLength(name) < 2 || /^\d+$/.test(name)) continue
     if (PROPER_NOUN_STOP_WORDS.has(name)) continue
-    out.push({ name, rank: 2, index: match.index ?? 0 })
+    out.push({ name, rank: 2, index: match.index ?? 0, keyword: raw.toLowerCase().includes(name.toLowerCase()) ? name : filtered[0] })
   }
   return out
 }
@@ -260,6 +267,11 @@ export function extractEntityCandidates(input: EntityExtractionInput | string, l
     if (candidates.length >= limit) break
   }
   return candidates
+}
+
+/** R30 chips are exact title substrings, not translated labels or inferred AI tags. */
+export function extractLiteralHeadlineEntities(title: string): string[] {
+  return collectMatches({ headline: title }).flatMap(({ keyword }) => keyword ? [keyword] : [])
 }
 
 /** 返回最核心实体；无法提取时返回空字符串，绝不把整句标题当作实体。 */
