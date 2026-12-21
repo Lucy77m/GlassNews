@@ -279,6 +279,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     trayHintShown: boolean
     launchAtLogin: boolean
     startHiddenInTray: boolean
+    /** Windows 托盘恢复自动同步时使用上一档；旧设置无值时使用默认间隔。 */
+    trayResumeIntervalMin?: 30 | 60
     /** R23：非便携安装版是否注册 glassnews:// 协议处理器（默认 true；便携版恒不注册）。 */
     enableProtocolHandler?: boolean
   }

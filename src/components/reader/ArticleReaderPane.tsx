@@ -1,3 +1,5 @@
+import { editorialTriggerProps } from '@/lib/editorial-context-menu'
+import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import { readerTopicHeat } from '@/core/r29-source-metrics'
 import { welcomeProgress } from '@/lib/welcome-progress'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -30,6 +32,7 @@ import { useReadingHistoryRecorder } from '@/lib/use-reading-history-recorder'
 
 export type ArticleReaderPaneProps = {
   source: SourceItem
+  onEditorialOpenTab?: (source: SourceItem) => void
   topicMetrics?: {heatIndex: number; sourceUrls: readonly string[]}
   settings?: SettingsV1
   webViewSuppressed?: boolean
@@ -78,7 +81,7 @@ export function ArticleReaderPane(props: ArticleReaderPaneProps) {
 }
 
 function ArticleReaderSession({
-  source, settings, topicMetrics,
+  source, settings, topicMetrics, onEditorialOpenTab,
   webViewSuppressed = false,
   extraActions,
   startInPureMode = false,
@@ -175,6 +178,12 @@ function ArticleReaderSession({
     enabled: settings?.reading.recordHistory !== false && !inWebMode && !loading,
   })
 
+  const editorial = useEditorialWorkspace()
+  const contextSubject = () => editorialArticleSubject(activeSource, editorial, {
+    title: displayTitle,
+    openTab: onEditorialOpenTab ? () => onEditorialOpenTab(activeSource) : undefined,
+    bookmark: editorial ? undefined : { value: activeSaved, set: () => onToggleSave(activeSource) },
+  })
   const score = readerTopicHeat(activeSource.url, topicMetrics)
   const articleByline = [displaySourceName(activeSource), byline, siteName,
     formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
@@ -288,7 +297,7 @@ function ArticleReaderSession({
           flashHighlightId, findSpansByBlock, listFindSpansByBlock, handleClickHighlight,
           onOpenTranslationSettings, onToast, spotlightKeywords, activeReadBlockIndex, jumpToHighlight,
           updateHighlight, handleCopyCitation, handleDeleteHighlight, hasValidExternalUrl, switchToMode,
-          relatedSources, openRelatedArticle,
+          relatedSources, openRelatedArticle, titleMenu: editorialTriggerProps('title', contextSubject),
         }}
       />
     )
@@ -301,7 +310,7 @@ function ArticleReaderSession({
       data-content-source={doc?.contentSource === 'fast_path' ? 'api-direct' : doc?.contentSource ?? ''}
       className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--sheet)]"
     >
-      <ArticleToolbar
+      <ArticleToolbar contextMenu={editorialTriggerProps('toolbar', contextSubject)}
         onBack={onBack}
         backLabel={backLabel}
         sourceStack={sourceStack}

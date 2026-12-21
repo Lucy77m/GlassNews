@@ -4,6 +4,10 @@ import { RailColumn } from '@/components/common/RailColumn'
 import { VirtualList } from '@/components/common/VirtualList'
 import { RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
 import { ReadingStatsCard } from '@/components/watchlist/ReadingStatsCard'
+import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
+import { openEditorialReaderTab } from '@/lib/editorial-workspace'
+import { replaceReaderTabInDeck } from '@/lib/reader-tabs'
+import { savedToSourceItem } from './watchlist-rows-model'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem } from '@/contracts/workspace'
 import { cn } from '@/lib/utils'
@@ -176,10 +180,17 @@ export function WatchlistRail({
             isRead={isSavedItemRead(item)}
             settings={settings}
             onSelect={(url) => {
+              if (isWindowsEditorialMenu()) replaceReaderTabInDeck(savedToSourceItem(item))
               setSelectedSavedUrl(url)
               readState?.markSourceRead(item)
               onMarkArticleRead(url)
             }}
+            onOpenInNewTab={isWindowsEditorialMenu() ? (source) => {
+              openEditorialReaderTab(source)
+              setSelectedSavedUrl(source.url)
+              readState?.markSourceRead(source)
+              onMarkArticleRead(source.url)
+            } : undefined}
             onRemove={onToggleSaveArticle}
           />
         )}

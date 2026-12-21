@@ -1,0 +1,16 @@
+export const r30Editorial = {
+  'r30.editorial.menu': "纸面操作菜单",
+  'r30.editorial.openTab': "在应用内新标签打开",
+  'r30.editorial.follow': "关注话题",
+  'r30.editorial.unfollow': "取消关注",
+  'r30.editorial.bookmark': "收藏文章",
+  'r30.editorial.unbookmark': "取消收藏",
+  'r30.editorial.copyLink': "复制纯净链接",
+  'r30.editorial.copyMarkdown': "复制 Markdown 链接",
+  'r30.editorial.copied': "已复制到剪贴板",
+  'r30.editorial.copyFailed': "没能复制到剪贴板",
+  'r30.editorial.dossierRetry': "读取选题单失败，重试",
+  'r30.editorial.dossierFailed': "未能加入选题单",
+  'r30.editorial.dossierPartial': "已新建选题单，但未能加入内容",
+  'r30.editorial.coverFailed': "原貌阅读暂未收起，没能打开菜单，请重试",
+} as const

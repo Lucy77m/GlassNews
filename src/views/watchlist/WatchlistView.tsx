@@ -274,6 +274,7 @@ export function WatchlistView({
       ) : activeSaved ? (
         <SavedArticlePane
           activeSaved={activeSaved}
+          savedArticles={savedArticles}
           settings={settings}
           webViewSuppressed={webViewSuppressed}
           savedUrlSet={savedUrlSet}

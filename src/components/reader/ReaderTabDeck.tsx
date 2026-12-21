@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { X } from 'lucide-react'
+import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
+import { openEditorialReaderTab } from '@/lib/editorial-workspace'
+import type { ReactNode } from 'react'
 import type { SourceItem } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
 import { cn } from '@/lib/utils'
@@ -19,13 +22,14 @@ import { ArticleReaderPane, type ArticleReaderPaneProps } from './ArticleReaderP
 
 type ReaderTabDeckProps = Omit<ArticleReaderPaneProps, 'source'> & {
   source: SourceItem | null
+  renderReader?: (props: ArticleReaderPaneProps, key: string) => ReactNode
 }
 
 /**
  * 多标签精读舱：最多 6 个标签包装 ArticleReaderPane，共享单实例 WebContentsView。
  * 标签栏无玻璃宿主、无重型依赖；中键或关闭按钮关闭标签，Ctrl+W 关闭当前标签。
  */
-export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
+export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTabDeckProps) {
   const { t } = useI18n()
   const { settings } = useSettings()
   const snapshot = useSyncExternalStore(subscribeReaderTabs, getReaderTabsSnapshot, getReaderTabsSnapshot)
@@ -75,6 +79,8 @@ export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
     </div>
   ) : null
 
+  const paneProps = { ...readerProps, source: effectiveSource, onEditorialOpenTab: isWindowsEditorialMenu() ? openEditorialReaderTab : undefined }
+  const paneKey = effectiveSource.id + ':' + effectiveSource.url
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden" data-reader-tab-deck="">
       {snapshot.tabs.length > 0 && (
@@ -134,7 +140,7 @@ export function ReaderTabDeck({ source, ...readerProps }: ReaderTabDeckProps) {
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-hidden">
-        <ArticleReaderPane key={`${effectiveSource.id}:${effectiveSource.url}`} {...readerProps} source={effectiveSource} />
+        {renderReader ? renderReader(paneProps, paneKey) : <ArticleReaderPane key={paneKey} {...paneProps} />}
       </div>
     </div>
   )

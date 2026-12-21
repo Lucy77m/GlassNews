@@ -351,6 +351,9 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof desktop.startHiddenInTray === 'boolean'
           ? desktop.startHiddenInTray
           : DEFAULT_SETTINGS.desktop.startHiddenInTray,
+      ...(desktop.trayResumeIntervalMin === 30 || desktop.trayResumeIntervalMin === 60
+        ? { trayResumeIntervalMin: desktop.trayResumeIntervalMin }
+        : {}),
       enableProtocolHandler:
         typeof desktop.enableProtocolHandler === 'boolean'
           ? desktop.enableProtocolHandler

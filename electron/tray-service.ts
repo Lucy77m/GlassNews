@@ -2,7 +2,7 @@ import { app, Menu, nativeImage, Tray, type BrowserWindow } from 'electron'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { mainT } from './i18n-main'
+import { mainLocaleFromSettings, mainT } from './i18n-main'
 import { readStoredSettings } from './settings-service'
 
 export interface TrayServiceCallbacks {
@@ -11,10 +11,16 @@ export interface TrayServiceCallbacks {
   onOpenQuickCapture: () => void
   onCheckForUpdates: () => void
   onQuit: () => void
+  windows?: {
+    openBriefing: () => void
+    setAutoSyncPaused: (paused: boolean) => void
+    togglePaper: () => void
+  }
 }
 
 export interface TrayService {
   readonly enabled: boolean
+  refreshMenu?(stored: unknown): void
   destroy(): void
 }
 
@@ -134,9 +140,10 @@ export async function createTrayService(options: {
     const icon = nativeImage.createFromPath(iconPath)
     if (icon.isEmpty()) return disabled
     tray = new Tray(process.platform === 'linux' ? icon.resize({ width: 32, height: 32 }) : icon)
-    attachTrayMenu(tray, options.callbacks)
+    const refreshMenu = attachTrayMenu(tray, options.callbacks)
     return {
       enabled: true,
+      refreshMenu,
       destroy() {
         if (tray && !tray.isDestroyed()) tray.destroy()
       },
@@ -148,16 +155,10 @@ export async function createTrayService(options: {
   }
 }
 
-function attachTrayMenu(tray: Tray, callbacks: TrayServiceCallbacks): void {
-  tray.setToolTip('GlassNews')
-  let settings: unknown
-  try {
-    settings = readStoredSettings()
-  } catch {
-    settings = undefined
-  }
-
-  const contextMenu = Menu.buildFromTemplate([
+export function buildTrayMenuTemplate(callbacks: TrayServiceCallbacks, settings?: unknown, platform: NodeJS.Platform = process.platform): Electron.MenuItemConstructorOptions[] {
+  const windows = platform === 'win32' ? callbacks.windows : undefined
+  const paused = (settings as { sources?: { refreshIntervalMin?: unknown } } | null)?.sources?.refreshIntervalMin === 0
+  return [
     {
       label: mainT('tray.show', settings),
       click: callbacks.onShowMainWindow,
@@ -171,6 +172,11 @@ function attachTrayMenu(tray: Tray, callbacks: TrayServiceCallbacks): void {
       label: mainT('tray.capture', settings),
       click: callbacks.onOpenQuickCapture,
     },
+    ...(windows ? [
+      { label: mainT('tray.openBriefing', settings), click: windows.openBriefing },
+      { label: mainT(paused ? 'tray.resumeAutoSync' : 'tray.pauseAutoSync', settings), click: () => windows.setAutoSyncPaused(!paused) },
+      { label: mainT('tray.togglePaper', settings), click: windows.togglePaper },
+    ] : []),
     {
       label: mainT('tray.checkUpdates', settings),
       click: callbacks.onCheckForUpdates,
@@ -180,9 +186,24 @@ function attachTrayMenu(tray: Tray, callbacks: TrayServiceCallbacks): void {
       label: mainT('tray.quit', settings),
       click: callbacks.onQuit,
     },
-  ])
+  ]
+}
 
-  tray.setContextMenu(contextMenu)
+function attachTrayMenu(tray: Tray, callbacks: TrayServiceCallbacks): (settings: unknown) => void {
+  tray.setToolTip('GlassNews')
+  let signature = ''
+  const refresh = (settings: unknown) => {
+    if (tray.isDestroyed()) return
+    const paused = (settings as { sources?: { refreshIntervalMin?: unknown } } | null)?.sources?.refreshIntervalMin === 0
+    const next = mainLocaleFromSettings(settings) + ':' + String(paused)
+    if (next === signature) return
+    tray.setContextMenu(Menu.buildFromTemplate(buildTrayMenuTemplate(callbacks, settings)))
+    signature = next
+  }
+  let settings: unknown
+  try { settings = readStoredSettings() } catch { settings = undefined }
+  refresh(settings)
   tray.on('click', callbacks.onShowMainWindow)
   tray.on('double-click', callbacks.onShowMainWindow)
+  return refresh
 }

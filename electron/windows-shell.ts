@@ -1,7 +1,9 @@
-import { shell } from 'electron'
+import { app, shell } from 'electron'
 import { existsSync, lstatSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
+import { WINDOWS_JUMP_TASKS, windowsJumpTaskArgument } from '../src/core/windows-shell-pure'
+import { mainT } from './i18n-main'
 
 export interface WindowsShellLogger {
   info: (message: string, meta?: unknown) => void
@@ -321,5 +323,47 @@ export function syncWindowsShellIdentity(options: DevStartMenuOptions): void {
   // Never remove the old link before its replacement has been verified on disk.
   if (!options.isPackaged && ensureDevStartMenuShortcut(options).ready) {
     migrateStaleDevElectronShortcut(options)
+  }
+}
+
+interface WindowsJumpListOptions extends ApplyWindowAppDetailsOptions {
+  settings?: unknown
+  argv?: readonly string[]
+  tempRoots?: readonly string[]
+  exists?: (path: string) => boolean
+  setUserTasks?: (tasks: Electron.Task[]) => boolean
+  logger?: WindowsShellLogger | null
+}
+
+export function syncWindowsJumpList(options: WindowsJumpListOptions): boolean {
+  const env = options.env ?? process.env
+  if ((options.platform ?? process.platform) !== 'win32' ||
+      isIsolatedTestUserData(options.argv, env, options.tempRoots)) return false
+
+  // NSIS portable actually executes in a temporary extraction directory. Never
+  // pin that transient executable as the target of tasks that outlive this run.
+  const program = (options.isPackaged && options.isPortable ? env.PORTABLE_EXECUTABLE_FILE : options.execPath ?? process.execPath)?.trim()
+  const appPath = options.isPackaged ? undefined : options.appPath?.trim()
+  const exists = options.exists ?? existsSync
+  const safeLocalPath = (path: string | undefined): path is string =>
+    !!path && /^[A-Za-z]:[\\/]/.test(path) && !/["\x00-\x1f]/.test(path) && exists(path)
+  if (!safeLocalPath(program) || !/\.exe$/i.test(program) || (!options.isPackaged && !safeLocalPath(appPath))) return false
+  if (options.isPortable && isTempShortcutTarget(program, [...(options.tempRoots ?? [tmpdir(), env.TEMP ?? '', env.TMP ?? ''])].filter(Boolean))) return false
+  const labels = { refresh: 'jump.refresh', briefing: 'jump.briefing', capture: 'jump.capture' } as const
+  const tasks: Electron.Task[] = WINDOWS_JUMP_TASKS.map(task => {
+    const title = mainT(labels[task], options.settings)
+    return {
+      program, title, description: title, iconPath: program, iconIndex: 0,
+      workingDirectory: appPath ?? win32.dirname(program),
+      arguments: (appPath ? `"${appPath.replace(/\\+$/, '$&$&')}" ` : '') + windowsJumpTaskArgument(task),
+    }
+  })
+  try {
+    const applied = (options.setUserTasks ?? (entries => app.setUserTasks(entries)))(tasks)
+    if (!applied) options.logger?.warn('Windows JumpList registration returned false')
+    return applied
+  } catch {
+    options.logger?.warn('Windows JumpList registration failed')
+    return false
   }
 }

@@ -1,3 +1,4 @@
+import type { EditorialTriggerProps } from '@/lib/editorial-context-menu'
 import type { RefObject } from 'react'
 import { Clock, ShieldAlert } from 'lucide-react'
 import { decodeDisplayEntities, resolveDistinctSummary } from '@/lib/editorial-display'
@@ -22,6 +23,7 @@ type ReaderToolModel = ReturnType<typeof useArticleReaderTools>
 type ReaderWebHostModel = ReturnType<typeof useReaderWebHost>
 
 export type ArticleReaderBodyModel = {
+  titleMenu?: EditorialTriggerProps
   activeSource: SourceItem
   settings?: SettingsV1
   displayTitle: string
@@ -72,7 +74,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
     flashHighlightId, findSpansByBlock, listFindSpansByBlock, handleClickHighlight,
     onOpenTranslationSettings, onToast, spotlightKeywords, activeReadBlockIndex, jumpToHighlight,
     updateHighlight, handleCopyCitation, handleDeleteHighlight, hasValidExternalUrl, switchToMode,
-    relatedSources, openRelatedArticle,
+    relatedSources, openRelatedArticle, titleMenu,
   } = model
   const readerTypography = resolveReaderTypography(settings)
 
@@ -189,7 +191,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
             </div>
           </div>
         )}
-        <h1 className="font-editorial gn-headline font-semibold tracking-[-0.025em] text-[var(--ink)]">
+        <h1 {...titleMenu} tabIndex={titleMenu ? 0 : undefined} className="font-editorial gn-headline font-semibold tracking-[-0.025em] text-[var(--ink)]">
           {bilingualActive && settings ? (
             <BilingualText
               text={displayTitle}

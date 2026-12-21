@@ -1,0 +1,16 @@
+export const r30Editorial = {
+  'r30.editorial.menu': "Editorial actions",
+  'r30.editorial.openTab': "Open in new app tab",
+  'r30.editorial.follow': "Follow topic",
+  'r30.editorial.unfollow': "Unfollow topic",
+  'r30.editorial.bookmark': "Bookmark article",
+  'r30.editorial.unbookmark': "Remove bookmark",
+  'r30.editorial.copyLink': "Copy clean link",
+  'r30.editorial.copyMarkdown': "Copy Markdown link",
+  'r30.editorial.copied': "Copied to clipboard",
+  'r30.editorial.copyFailed': "Could not copy to clipboard",
+  'r30.editorial.dossierRetry': "Couldn't load dossiers. Retry",
+  'r30.editorial.dossierFailed': "Could not add to dossier",
+  'r30.editorial.dossierPartial': "Dossier created, but the item could not be added",
+  'r30.editorial.coverFailed': "Could not hide the original page. Try opening the menu again",
+} as const

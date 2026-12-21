@@ -5,6 +5,7 @@ import { MoreActions } from '@/components/common/MoreActions'
 import type { ArticleDocument, ReaderWebBilingualEngine } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight } from '@/contracts/r8'
+import type { EditorialTriggerProps } from '@/lib/editorial-context-menu'
 import { buildArticleMarkdown } from '@/lib/export-markdown'
 import { displaySourceName, formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { resolveTranslationEntry, setSessionDisplayMode } from '@/lib/translation-store'
@@ -31,6 +32,7 @@ type ReaderWebHost = ReturnType<typeof useReaderWebHost>
 type ReaderTools = ReturnType<typeof useArticleReaderTools>
 
 interface ArticleToolbarProps {
+  contextMenu?: EditorialTriggerProps
   onBack: ArticleReaderPaneProps['onBack']
   backLabel: string
   sourceStack: SourceItem[]
@@ -73,7 +75,7 @@ interface ArticleToolbarProps {
 }
 
 export function ArticleToolbar({
-  onBack, backLabel, sourceStack, handleBackNavigation, inWebMode, readerWebApi, clearWebSession, clearingWebSession, webState, pageDomain, activeSource, tocItems, tocOpen, setTocOpen, setFindOpen, findOpen, hasValidExternalUrl, switchToMode, isForeignArticle, settings, bilingualActive, translatingArticle, loading, showOriginal, titleTranslation, handleTranslateArticle, activeSaved, onToggleSave, setReaderMenuOpen, displayMode, onOpenAiDesk, hasFreeOrSampleInArticle, handleForceRefresh, doc, highlights, savedNote, savedTags, onToast, extraActions,
+  contextMenu, onBack, backLabel, sourceStack, handleBackNavigation, inWebMode, readerWebApi, clearWebSession, clearingWebSession, webState, pageDomain, activeSource, tocItems, tocOpen, setTocOpen, setFindOpen, findOpen, hasValidExternalUrl, switchToMode, isForeignArticle, settings, bilingualActive, translatingArticle, loading, showOriginal, titleTranslation, handleTranslateArticle, activeSaved, onToggleSave, setReaderMenuOpen, displayMode, onOpenAiDesk, hasFreeOrSampleInArticle, handleForceRefresh, doc, highlights, savedNote, savedTags, onToast, extraActions,
 }: ArticleToolbarProps) {
   const { t } = useI18n()
   const webBilingual = useReaderWebBilingual({ readerWebApi, webState, inWebMode, onToast })
@@ -251,7 +253,7 @@ export function ArticleToolbar({
   )
 
   return (
-      <div role="toolbar" aria-label={t('common.textReadingTools')}
+      <div role="toolbar" aria-label={t('common.textReadingTools')} {...contextMenu} tabIndex={contextMenu ? 0 : undefined}
         className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
         {renderReaderMeta()}
 

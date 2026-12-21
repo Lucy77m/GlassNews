@@ -11,6 +11,7 @@ import { buildChannelDirectory, resolveActiveChannel, type ChannelDirectoryModel
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { useReadState } from '@/lib/use-read-state'
+import { dismissEditorialMenu, useEditorialMenuOpen } from '@/lib/editorial-context-menu'
 import type { TopicCluster, SwarmCohortSnapshot } from '@/contracts/glassnews'
 import type { TopicChange, TopicSnapshot, TopicTracking } from '@/contracts/workspace'
 import { probeLiquidGlass } from '@/lib/liquid-glass-probe'
@@ -19,10 +20,13 @@ import { useAnimatedPresence } from '@/lib/use-animated-presence'
 import { applyKeywordFilterToClustersClient, filterCapsulesByCategory, filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { alignSnapshotBacktest, buildSwarmDigest } from '@/lib/swarm-engine'
 import { resolveModelSlotReadiness } from '@/core/model-slot-pure'
+import { isWindowsShellCommand } from '@/core/windows-shell-pure'
 import { mergeTopicChanges } from '@/core/topic-change-identity'
 import { getDueReviewCapsules, getEffectiveClusters, getEffectiveTracking, getWatchingTimelineUnreadCounts, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
+import { resolveEffectivePaperTheme } from '@/settings/apply'
+import { setWindowsTrayAutoSyncPaused, toggleWindowsTrayPaper } from '@/settings/windows-tray-settings'
 import { SETTINGS_SECTIONS } from '@/settings/schema'
 import { updateSessionMemory, updateSettings, useDesktopSettings } from '@/settings/store'
 import { getPaperTheme, type PaperThemeId } from '@/styles/palette'
@@ -60,6 +64,24 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     const desktop = getPlatformAdapter().desktop
     if (!desktop?.onMenuCommand) return
     return desktop.onMenuCommand((command) => {
+      if (isWindowsShellCommand(command)) {
+        if (isCaptureWindow || !hydrated) return false
+        if (command === 'windows-shell:briefing') {
+          if (topicEditor) return true
+          setDrawer(null)
+          setCommandPaletteOpen(false)
+          setQuickCaptureOpen(false)
+          setExportOpen(false)
+          setHelpOpen(false)
+          setSettingsOpen(false)
+          setBriefingOpen(true)
+        } else if (command === 'windows-shell:paper') {
+          updateSettings(prev => toggleWindowsTrayPaper(prev, resolveEffectivePaperTheme(prev)))
+        } else {
+          updateSettings(prev => setWindowsTrayAutoSyncPaused(prev, command === 'windows-shell:pause-sync'))
+        }
+        return true
+      }
       if (command === 'open-settings') {
         setDrawer(null)
         setSettingsOpen(true)
@@ -69,7 +91,8 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
         toggleSidebar()
       }
     })
-  }, [setCommandPaletteOpen, setDrawer, setSettingsOpen, toggleSidebar])
+  }, [hydrated, isCaptureWindow, setBriefingOpen, setCommandPaletteOpen, setDrawer, setExportOpen,
+    setHelpOpen, setQuickCaptureOpen, setSettingsOpen, toggleSidebar, topicEditor])
   useEffect(() => { setCategoryMenuOpen(false) }, [view, selectedCategory, setCategoryMenuOpen])
   useEffect(() => {
     const adapter = getPlatformAdapter()
@@ -369,7 +392,12 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
 
   const hasDrawer = drawer !== null
   const hasBlockingModal = commandPaletteOpen || quickCaptureOpen || exportOpen || helpOpen || briefingOpen || Boolean(topicEditor)
-  const hasAnyOverlay = hasDrawer || hasBlockingModal
+  const editorialMenuOpen = useEditorialMenuOpen()
+  const hasAnyOverlay = hasDrawer || hasBlockingModal || editorialMenuOpen
+  useEffect(() => {
+    if (hasDrawer || hasBlockingModal || settingsOpen || persistence.recovery) dismissEditorialMenu()
+  }, [hasDrawer, hasBlockingModal, settingsOpen, persistence.recovery])
+  useEffect(() => () => dismissEditorialMenu(), [view])
 
   const settingsPresence = useAnimatedPresence(settingsOpen, 170)
   const drawerPresence = useAnimatedPresence(drawer !== null, 170)

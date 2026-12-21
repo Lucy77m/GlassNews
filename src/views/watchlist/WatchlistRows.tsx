@@ -1,6 +1,8 @@
 import { memo } from 'react'
 import { Trash2 } from 'lucide-react'
 import { ListTitleText } from '@/components/common/BilingualText'
+import { editorialTriggerProps } from '@/lib/editorial-context-menu'
+import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem } from '@/contracts/workspace'
 import { savedToSourceItem } from './watchlist-rows-model'
@@ -49,6 +51,7 @@ export const SavedRow = memo(function SavedRow({
   settings,
   onSelect,
   onRemove,
+  onOpenInNewTab,
 }: {
   item: SavedArticleItem
   active: boolean
@@ -56,8 +59,18 @@ export const SavedRow = memo(function SavedRow({
   settings?: SettingsV1
   onSelect: (url: string) => void
   onRemove: (item: SourceItem, clusterId?: string) => void
+  onOpenInNewTab?: (item: SourceItem) => void
 }) {
   const { t } = useI18n()
+  const editorial = useEditorialWorkspace()
+  const contextMenu = editorialTriggerProps('saved', () => {
+    const source = savedToSourceItem(item)
+    return editorialArticleSubject(source, editorial, {
+      saved: item,
+      openTab: onOpenInNewTab ? () => onOpenInNewTab(source) : undefined,
+      bookmark: { value: true, set: () => onRemove(source, item.clusterId) },
+    })
+  })
   const offlineHint =
     item.offlineStatus === 'ready'
       ? t('watchlist.offline')
@@ -72,6 +85,7 @@ export const SavedRow = memo(function SavedRow({
       <button
         type="button"
         aria-current={active ? 'true' : undefined}
+        {...contextMenu}
         className={cn('gn-feed-row pr-10', isRead && 'gn-feed-row-read')}
         onClick={() => onSelect(item.url)}
       >

@@ -10,6 +10,8 @@ import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { getPlatformAdapter } from '@/platform'
 import { GitHubSidebarNav } from '@/views/github/GitHubSidebarNav'
 import { useDesktopWorkspace } from './hooks/useDesktopWorkspace'
+import { useWindowDropImport } from './hooks/useWindowDropImport'
+import { DropImportOverlay } from '@/components/shell/DropImportOverlay'
 import { submitStandaloneCapture } from '@/lib/capture-standalone'
 import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
 import { ActiveViewRouter } from './components/ActiveViewRouter'
@@ -100,6 +102,12 @@ function MainDesktopApp() {
     activeAiTab,
     rightRailCollapsed,
   } = workspace
+  const drop = useWindowDropImport({
+    enabled: getPlatformAdapter().desktop?.platform === 'win32',
+    blocked: hasBlockingModal || hasDrawer || settingsPresence.mounted || workspace.capturePresence.mounted,
+    openCapture: setQuickCaptureOpen,
+  })
+  const localDropOpen = Boolean(drop.localDocument)
   return (
     <AppShell
       view={view}
@@ -212,7 +220,7 @@ function MainDesktopApp() {
       settingsOpen={settingsOpen}
       settingsSectionLabel={settingsSectionLabel}
       hasDrawer={hasDrawer}
-      hasBlockingModal={hasBlockingModal}
+      hasBlockingModal={hasBlockingModal || localDropOpen}
       contrastOpen={drawer?.kind === 'contrast'}
       onToggleSettings={() => {
         setDrawer(null)
@@ -259,10 +267,13 @@ function MainDesktopApp() {
         ) : null
       }
       overlays={
-        <WorkspaceModals {...workspace} />
+        <>
+          <WorkspaceModals {...workspace} />
+          <DropImportOverlay dragging={drop.dragging} localDocument={drop.localDocument} onClose={drop.closeDocument} />
+        </>
       }
     >
-      <ActiveViewRouter {...workspace} />
+      <ActiveViewRouter {...workspace} webViewSuppressed={workspace.webViewSuppressed || drop.dragging || localDropOpen} />
     </AppShell>
   )
 }

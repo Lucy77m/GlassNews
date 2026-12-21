@@ -1,6 +1,8 @@
 import { ListTitleText } from '@/components/common/BilingualText'
 import { memo } from 'react'
 import { Bookmark, BookmarkCheck, Check, Circle, ExternalLink } from 'lucide-react'
+import { editorialTriggerProps } from '@/lib/editorial-context-menu'
+import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import type { SourceItem } from '@/contracts/glassnews'
 import { formatRelativeTimeZh } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -27,6 +29,12 @@ export const ChannelRow = memo(function ChannelRow({
   onToggleRead?: (item: SourceItem) => void
 }) {
   const { t } = useI18n()
+  const editorial = useEditorialWorkspace()
+  const contextMenu = !organize ? editorialTriggerProps('channel', () => editorialArticleSubject(item, editorial, {
+    openTab: onOpenInNewTab ? () => onOpenInNewTab(item) : undefined,
+    read: onToggleRead ? { value: read, set: () => onToggleRead(item) } : undefined,
+    bookmark: { value: saved, set: () => onToggleSave(item) },
+  })) : undefined
 
   const rank = item.sourceRank && item.sourceRank > 0 ? item.sourceRank : index + 1
   const heat = heatLabel(item)
@@ -47,7 +55,7 @@ export const ChannelRow = memo(function ChannelRow({
   )
 
   const renderItemButton = () => (
-    <button type="button" aria-current={active ? 'true' : undefined}
+    <button type="button" aria-current={active ? 'true' : undefined} {...contextMenu}
       className={cn('gn-feed-row', onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}
       onClick={(event) => {
         if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {

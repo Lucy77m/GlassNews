@@ -4,6 +4,7 @@ import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
 import { useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
 import { resolveDistinctSummary } from '@/lib/editorial-display'
 import { openExternalUrl } from '@/lib/format'
+import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import type { ReadStateController } from '@/lib/use-read-state'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem, TopicChange, TopicTracking } from '@/contracts/workspace'
@@ -170,27 +171,25 @@ export function useWatchlistController({
     filteredTracked[0] ??
     null
   const distinctSummary = activeTopic && resolveDistinctSummary(activeTopic.headline, activeTopic.neutralSummary)
+  const windows = isWindowsEditorialMenu()
   const activeSaved =
     filteredSaved.find((item) => item.url === selectedSavedUrl) ??
+    (windows && selectedSavedUrl ? savedArticles.find((item) => item.url === selectedSavedUrl) : undefined) ??
     filteredSaved[0] ??
     null
 
-  const markArticleReadEvent = useEffectEvent((url: string) => onMarkArticleRead(url))
-  const markSourceReadEvent = useEffectEvent((item: SavedArticleItem) => {
-    readState?.markSourceRead(item as never)
+  const enterSavedArticle = useEffectEvent(() => {
+    if (!activeSaved) return
+    if (!activeSaved.readAt) onMarkArticleRead(activeSaved.url)
+    if (!readState?.isSourceRead(activeSaved)) readState?.markSourceRead(activeSaved)
   })
+  // Repainting read metadata is not re-entering the article on Windows: the
+  // editor can explicitly mark the open item unread without it rebounding.
+  const autoReadItem = windows ? activeSaved?.url : activeSaved
+  const autoReadStore = windows ? readState?.hydrated : readState
   useEffect(() => {
-    if (tab === 'saved' && activeSaved) {
-      const needsArticleRead = !activeSaved.readAt
-      const needsSourceRead = Boolean(readState && !readState.isSourceRead(activeSaved))
-      if (needsArticleRead || needsSourceRead) {
-        queueMicrotask(() => {
-          if (needsArticleRead) markArticleReadEvent(activeSaved.url)
-          if (needsSourceRead) markSourceReadEvent(activeSaved)
-        })
-      }
-    }
-  }, [activeSaved, readState, tab])
+    if (tab === 'saved' && autoReadItem) queueMicrotask(enterSavedArticle)
+  }, [autoReadItem, autoReadStore, tab])
 
   // J/K/O/S keyboard navigation for topics tab
   const selectedTopicIndex = filteredTracked.findIndex((item) => item.id === activeTopic?.id)

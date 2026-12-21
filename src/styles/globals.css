@@ -4,8 +4,10 @@
 @import './global/typography.css';
 @import './global/motion.css';
 @import './global/controls.css';
+@import './global/r30-editorial.css';
 @import './global/channels.css';
 @import './global/reader.css';
+@import './global/r30-drop.css';
 @import './global/highlights.css';
 
 @source '..';

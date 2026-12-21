@@ -27,6 +27,11 @@ const TRACKING_PARAM_NAMES = new Set([
   'mpshare',
 ])
 
+export function isReadTrackingParam(name: string): boolean {
+  const lower = name.toLowerCase()
+  return lower.startsWith('utm_') || TRACKING_PARAM_NAMES.has(lower)
+}
+
 export function normalizeReadUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim()
   if (!trimmed) return ''
@@ -53,8 +58,7 @@ export function normalizeReadUrl(rawUrl: string): string {
 
   const keptParams: Array<[string, string]> = []
   parsed.searchParams.forEach((value, key) => {
-    const lower = key.toLowerCase()
-    if (lower.startsWith('utm_') || TRACKING_PARAM_NAMES.has(lower)) {
+    if (isReadTrackingParam(key)) {
       return
     }
     keptParams.push([key, value])

@@ -9,6 +9,13 @@ export type MainI18nKey =
   | 'tray.show'
   | 'tray.refresh'
   | 'tray.capture'
+  | 'tray.openBriefing'
+  | 'tray.pauseAutoSync'
+  | 'tray.resumeAutoSync'
+  | 'tray.togglePaper'
+  | 'jump.refresh'
+  | 'jump.briefing'
+  | 'jump.capture'
   | 'tray.checkUpdates'
   | 'tray.quit'
   | 'menu.about'
@@ -59,6 +66,13 @@ const zh: MainMessages = {
   'tray.show': '显示 GlassNews',
   'tray.refresh': '立即刷新热点',
   'tray.capture': '全局快速导入',
+  'tray.openBriefing': '打开今日速览',
+  'tray.pauseAutoSync': '暂停自动同步',
+  'tray.resumeAutoSync': '恢复自动同步',
+  'tray.togglePaper': '切换深浅纸面',
+  'jump.refresh': '刷新热点',
+  'jump.briefing': '今日速览',
+  'jump.capture': '快速捕获',
   'tray.checkUpdates': '检查更新',
   'tray.quit': '退出 GlassNews',
   'menu.about': '关于 GlassNews',
@@ -106,6 +120,13 @@ const en: MainMessages = {
   'tray.show': 'Show GlassNews',
   'tray.refresh': 'Refresh headlines now',
   'tray.capture': 'Quick capture',
+  'tray.openBriefing': "Open today's briefing",
+  'tray.pauseAutoSync': 'Pause automatic sync',
+  'tray.resumeAutoSync': 'Resume automatic sync',
+  'tray.togglePaper': 'Switch light / dark paper',
+  'jump.refresh': 'Refresh headlines',
+  'jump.briefing': "Today's briefing",
+  'jump.capture': 'Quick capture',
   'tray.checkUpdates': 'Check for updates',
   'tray.quit': 'Quit GlassNews',
   'menu.about': 'About GlassNews',
@@ -153,6 +174,13 @@ const ja: MainMessages = {
   'tray.show': 'GlassNews を表示',
   'tray.refresh': '今すぐ速報を更新',
   'tray.capture': 'クイック取り込み',
+  'tray.openBriefing': '今日のダイジェストを開く',
+  'tray.pauseAutoSync': '自動同期を一時停止',
+  'tray.resumeAutoSync': '自動同期を再開',
+  'tray.togglePaper': '紙面のライト・ダークを切替',
+  'jump.refresh': '速報を更新',
+  'jump.briefing': '今日のダイジェスト',
+  'jump.capture': 'クイック取り込み',
   'tray.checkUpdates': 'アップデートを確認',
   'tray.quit': 'GlassNews を終了',
   'menu.about': 'GlassNews について',
@@ -200,6 +228,13 @@ const ko: MainMessages = {
   'tray.show': 'GlassNews 표시',
   'tray.refresh': '지금 핫토픽 새로고침',
   'tray.capture': '빠른 캡처',
+  'tray.openBriefing': '오늘의 브리핑 열기',
+  'tray.pauseAutoSync': '자동 동기화 일시 중지',
+  'tray.resumeAutoSync': '자동 동기화 다시 시작',
+  'tray.togglePaper': '밝은·어두운 지면 전환',
+  'jump.refresh': '핫토픽 새로고침',
+  'jump.briefing': '오늘의 브리핑',
+  'jump.capture': '빠른 캡처',
   'tray.checkUpdates': '업데이트 확인',
   'tray.quit': 'GlassNews 종료',
   'menu.about': 'GlassNews 정보',

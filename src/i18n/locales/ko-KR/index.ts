@@ -2,6 +2,7 @@ import { r24 } from './r24'
 import { r25 } from './r25'
 import { r29 } from './r29'
 import { common } from './common'
+import { r30Editorial } from './r30-editorial'
 import { pulse } from './pulse'
 import { channels } from './channels'
 import { watchlist } from './watchlist'
@@ -21,10 +22,12 @@ import { mobileA4 } from './mobile-a4'
 import { mobileA5Info } from './mobile-a5-info'
 import { mobileA5Feedback } from './mobile-a5-feedback'
 import { mobileA5Update } from './mobile-a5-update'
+import { r30Drop } from './r30-drop'
 import type { Messages } from '../zh-CN'
 
 export const koKR: Messages = {
   ...common,
+  ...r30Editorial,
   ...pulse,
   ...channels,
   ...watchlist,
@@ -47,4 +50,5 @@ export const koKR: Messages = {
   ...mobileA5Info,
   ...mobileA5Feedback,
   ...mobileA5Update,
+  ...r30Drop,
 }

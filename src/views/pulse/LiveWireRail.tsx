@@ -7,6 +7,8 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ListTitleText } from '@/components/common/BilingualText'
 import { Check, CheckCheck, Circle, ExternalLink, Eye, EyeOff, Filter } from 'lucide-react'
 import { RailColumn } from '@/components/common/RailColumn'
+import { editorialTriggerProps, type EditorialSubject } from '@/lib/editorial-context-menu'
+import { useEditorialWorkspace } from '@/lib/editorial-workspace'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking } from '@/contracts/workspace'
 import { formatRelativeTimeZh, displaySourceName } from '@/lib/format'
@@ -295,6 +297,24 @@ const LiveWireRow = memo(function LiveWireRow({
   const { t } = useI18n()
 
   const watching = tracking?.status === 'watching'
+  const editorial = useEditorialWorkspace()
+  const getEditorialSubject = (): EditorialSubject => {
+    const lead = cluster.sources[0]
+    return {
+      title: cluster.headline,
+      url: lead?.url,
+      openTab: lead && onOpenInNewTab ? () => onOpenInNewTab(cluster.id) : undefined,
+      read: onToggleRead ? { value: read, set: () => onToggleRead(cluster) } : undefined,
+      follow: { value: watching, set: () => onToggleWatch(cluster.id) },
+      bookmark: lead && editorial ? {
+        value: editorial.savedUrls.has(lead.url),
+        set: () => editorial.toggleSave(lead, cluster.id),
+      } : undefined,
+      dossier: {
+        itemKind: 'topic', entityId: cluster.id, title: cluster.headline, url: lead?.url, excerpt: cluster.neutralSummary,
+      },
+    }
+  }
   const unverifiedRumor = isWireUnverifiedRumor(cluster)
   const mixed = cluster.cnStances.length > 0 && cluster.enStances.length > 0
   const streak = Math.max(1, ...cluster.sources.map((source) => source.consecutiveRuns ?? 1))
@@ -327,6 +347,7 @@ const LiveWireRow = memo(function LiveWireRow({
 
   const renderTopicButton = () => (
     <button type="button" aria-current={active ? 'true' : undefined}
+      {...editorialTriggerProps('hotspot', getEditorialSubject)}
       onClick={(event) => {
         if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {
           event.preventDefault()

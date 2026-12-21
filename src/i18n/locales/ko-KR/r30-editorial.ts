@@ -1,0 +1,16 @@
+export const r30Editorial = {
+  'r30.editorial.menu': "기사 작업 메뉴",
+  'r30.editorial.openTab': "앱의 새 탭에서 열기",
+  'r30.editorial.follow': "주제 팔로우",
+  'r30.editorial.unfollow': "주제 팔로우 취소",
+  'r30.editorial.bookmark': "기사 북마크",
+  'r30.editorial.unbookmark': "북마크 삭제",
+  'r30.editorial.copyLink': "추적 정보 없는 링크 복사",
+  'r30.editorial.copyMarkdown': "Markdown 링크 복사",
+  'r30.editorial.copied': "클립보드에 복사했습니다",
+  'r30.editorial.copyFailed': "클립보드에 복사하지 못했습니다",
+  'r30.editorial.dossierRetry': "기획 노트를 불러오지 못했습니다. 다시 시도",
+  'r30.editorial.dossierFailed': "기획 노트에 추가하지 못했습니다",
+  'r30.editorial.dossierPartial': "기획 노트를 만들었지만 항목을 추가하지 못했습니다",
+  'r30.editorial.coverFailed': "원문 페이지를 숨기지 못했습니다. 메뉴를 다시 열어 주세요",
+} as const

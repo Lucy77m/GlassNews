@@ -11,6 +11,10 @@ import type { DeepLinkEventPayload, R23Bridge } from '../src/contracts/r23'
 import type { LanTransferBridge } from '../src/contracts/lan-transfer'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
+import { createAppMenuCommandRouter } from '../src/core/windows-shell-pure'
+
+const appMenuCommands = createAppMenuCommandRouter()
+ipcRenderer.on('app:menu-command', (_event, command: unknown) => appMenuCommands.receive(command))
 
 contextBridge.exposeInMainWorld('glassNewsDesktop', {
   progress: {
@@ -323,11 +327,7 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   backendProbeSources: (request: unknown) => ipcRenderer.invoke('backend:probe-sources', request),
   backendTestConnectivity: (request: unknown) => ipcRenderer.invoke('backend:test-connectivity', request),
   backendSetSourceProxyMode: (key: string, mode: unknown) => ipcRenderer.invoke('backend:set-source-proxy-mode', key, mode),
-  onMenuCommand: (callback: (command: string) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, command: string) => callback(command)
-    ipcRenderer.on('app:menu-command', listener)
-    return () => ipcRenderer.removeListener('app:menu-command', listener)
-  },
+  onMenuCommand: (callback: (command: string) => unknown) => appMenuCommands.subscribe(callback),
   mcpGetStatus: () => ipcRenderer.invoke('mcp:get-status'),
   mcpSetConfig: (patch: unknown) => ipcRenderer.invoke('mcp:set-config', patch),
   mcpRotateToken: () => ipcRenderer.invoke('mcp:rotate-token'),

@@ -22,7 +22,7 @@ import { asRecord, cleanupPortableLoginItem, readDesktopSettingsFields, readUpda
 import { registerAllIpcHandlers } from './ipc'
 import { installRendererCsp } from './renderer-csp'
 import { isPortableBuild } from './release-config'
-import { isIsolatedTestUserData, resolveWindowsAppUserModelId, syncWindowsShellIdentity } from './windows-shell'
+import { createWindowsShellRuntime, initializeWindowsAppId } from './windows-shell-runtime'
 import { installMacApplicationMenu } from './app-menu'
 import { mainT } from './i18n-main'
 import { attachMainAppActivation, attachMainWindowEvents, configureMacDockIcon, createMainBrowserWindow } from './main-window-lifecycle'
@@ -31,9 +31,7 @@ import { configureDesktopNotice, disposeDesktopNotices, showDesktopNotice } from
 import { installGracefulQuit } from './graceful-quit'
 import { registerShutdownTask } from './shutdown'
 import { destroyActiveExportWindows } from './backend/export-window-registry'
-if (process.platform === 'win32') {
-  app.setAppUserModelId(resolveWindowsAppUserModelId({ isPackaged: app.isPackaged, isPortable: isPortableBuild() }))
-}
+initializeWindowsAppId()
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
 if (!gotSingleInstanceLock) {
   app.quit()
@@ -60,6 +58,8 @@ const backgroundSync = createBackgroundSync({
   get isQuitting() { return isQuitting },
 })
 const { configureBackgroundSyncScheduler, runPostSyncAlertCheck, triggerBackgroundSync } = backgroundSync
+const windows = createWindowsShellRuntime({ getWindow: () => mainWindow, showWindow: showAndFocusMainWindow,
+  refresh: () => triggerBackgroundSync('tray'), capture: capture.createCaptureWindow, getLogger: () => logger })
 const deepLinks = initializeDeepLinkRuntime({
   appLike: app,
   getSettings: () => readStoredSettings(),
@@ -90,6 +90,7 @@ function syncDesktopBehaviorFlags(rawSettings: unknown): void {
   const desktop = readDesktopSettingsFields(rawSettings)
   currentCloseBehavior = desktop.closeBehavior
   currentTrayHintShown = desktop.trayHintShown
+  windows.syncMenus(rawSettings, trayService)
 }
 function createMainWindow(storedSettings?: unknown) {
   const startHidden = !activationRequested && process.argv.includes('--hidden') && Boolean(trayService?.enabled)
@@ -160,8 +161,10 @@ function createMainWindow(storedSettings?: unknown) {
   })
 }
 if (gotSingleInstanceLock) {
+  activationRequested = windows.accept(process.argv)
   app.on('second-instance', (_event, argv) => handleSecondInstanceActivation(argv, {
     markActivation: () => { activationRequested = true },
+    handleWindowsJumpTask: windows.accept,
     handleDeepLink: args => deepLinks.handleSecondInstance(args),
     isReady: () => app.isReady(),
     isQuitting: () => isQuitting,
@@ -180,8 +183,7 @@ if (gotSingleInstanceLock) {
     })
     installRendererCsp(isDev)
     if (process.platform === 'darwin') installMacApplicationMenu()
-    const allowWindowsShellWrites = process.platform !== 'win32' || !isIsolatedTestUserData()
-    syncWindowsShellIdentity({ isPackaged: app.isPackaged, isPortable: isPortableBuild(), iconPath: resolveAppIconPath(), appPath: app.getAppPath(), logger })
+    const allowWindowsShellWrites = windows.initializeIdentity(resolveAppIconPath())
     if (allowWindowsShellWrites) cleanupPortableLoginItem(logger)
     // A native Windows toast can create a Start Menu shortcut even when the app does not write one.
     configureDesktopNotice({ onFocusMainWindow: showAndFocusMainWindow, getSettings: readStoredSettings,
@@ -239,10 +241,7 @@ if (gotSingleInstanceLock) {
       onError: (error) => logger?.warn('Tray unavailable; closing the window will quit', error),
       callbacks: {
         onShowMainWindow: () => showAndFocusMainWindow(),
-        onRefreshNow: () => {
-          void triggerBackgroundSync('tray')
-        },
-        onOpenQuickCapture: capture.createCaptureWindow,
+        ...windows.trayCallbacks,
         onCheckForUpdates: () => {
           showAndFocusMainWindow()
           if (mainWindow && !mainWindow.isDestroyed()) {
@@ -288,6 +287,7 @@ if (gotSingleInstanceLock) {
       set backupRestoreInFlight(value) { backupRestoreInFlight = value },
     })
 
+    windows.activate()
     attachMainAppActivation(() => createMainWindow(readStoredSettings()), showAndFocusMainWindow)
   }).catch((error) => { logger?.error('GlassNews startup failed', error); app.quit() })
 

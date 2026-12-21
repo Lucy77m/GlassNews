@@ -1,0 +1,16 @@
+export const r30Editorial = {
+  'r30.editorial.menu': "記事操作メニュー",
+  'r30.editorial.openTab': "アプリ内の新しいタブで開く",
+  'r30.editorial.follow': "トピックをフォロー",
+  'r30.editorial.unfollow': "フォローを解除",
+  'r30.editorial.bookmark': "記事をブックマーク",
+  'r30.editorial.unbookmark': "ブックマークを解除",
+  'r30.editorial.copyLink': "追跡情報なしのリンクをコピー",
+  'r30.editorial.copyMarkdown': "Markdown リンクをコピー",
+  'r30.editorial.copied': "クリップボードにコピーしました",
+  'r30.editorial.copyFailed': "クリップボードにコピーできませんでした",
+  'r30.editorial.dossierRetry': "企画ノートを読み込めませんでした。再試行",
+  'r30.editorial.dossierFailed': "企画ノートに追加できませんでした",
+  'r30.editorial.dossierPartial': "企画ノートは作成されましたが、項目を追加できませんでした",
+  'r30.editorial.coverFailed': "元のページを非表示にできませんでした。メニューを開き直してください",
+} as const

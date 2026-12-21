@@ -1,0 +1,108 @@
+@layer gn-components {
+  .gn-r30-drop-backdrop,
+  .gn-r30-local-doc-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+  }
+
+  .gn-r30-drop-backdrop {
+    pointer-events: none;
+  }
+
+  .gn-r30-drop-hint,
+  .gn-r30-local-doc {
+    max-width: 100%;
+    border-radius: var(--r-md);
+    background: var(--sheet);
+    color: var(--ink);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .gn-r30-drop-hint {
+    width: min(34rem, 100%);
+    display: grid;
+    gap: .45rem;
+    border: 1px dashed var(--accent);
+    padding: 1.2rem 1.4rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .gn-r30-local-doc-backdrop {
+    background: var(--scrim);
+  }
+
+  .gn-r30-local-doc {
+    display: flex;
+    flex-direction: column;
+    width: min(48rem, 100%);
+    max-height: calc(100dvh - 3rem);
+    border: 1px solid var(--rule-strong);
+    overflow: hidden;
+  }
+
+  .gn-r30-local-doc > header {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: space-between;
+    align-items: center;
+    gap: .75rem;
+    padding: .6rem 1.15rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .gn-r30-local-doc-close {
+    padding: .3rem .7rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .gn-r30-local-doc-close:hover {
+    background: var(--accent-tint);
+  }
+
+  .gn-r30-local-doc > article {
+    min-height: 0;
+    padding: 1.15rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .gn-r30-local-doc > article > :not(:first-child) {
+    margin-top: .8rem;
+  }
+
+  .gn-r30-local-doc > article :is(ol, ul) {
+    padding-inline-start: 1.45rem;
+  }
+
+  .gn-r30-local-doc > article li {
+    display: list-item;
+  }
+
+  .gn-r30-local-doc > article ol {
+    list-style: decimal;
+  }
+
+  .gn-r30-local-doc > article ul {
+    list-style: disc;
+  }
+
+  .gn-r30-local-doc > article :is(blockquote, pre) {
+    padding: .65rem .9rem;
+    border-inline-start: 2px solid var(--rule-strong);
+    background: var(--surface-tint);
+  }
+
+  .gn-r30-local-doc > article pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

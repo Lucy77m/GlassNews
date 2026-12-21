@@ -7,7 +7,9 @@ import { isReminderMuted } from '@/lib/review-queue'
 import { markAllTopicChangesRead, markSingleChangeRead } from '@/lib/workspace-actions'
 import { updateWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
-import {lazy,Suspense,type ReactElement} from 'react'
+import {lazy,Suspense,useMemo,type ReactElement} from 'react'
+import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
+import { EditorialWorkspaceContext } from '@/lib/editorial-workspace'
 const AiDeskView=lazy(()=>import('@/views/ai-desk/AiDeskView').then(m=>({default:m.AiDeskView})))
 const ChannelsView=lazy(()=>import('@/views/channels/ChannelsView').then(m=>({default:m.ChannelsView})))
 const GitHubView=lazy(()=>import('@/views/github/GitHubView').then(m=>({default:m.GitHubView})))
@@ -118,6 +120,11 @@ export function ActiveViewRouter(props: ActiveViewRouterProps) {
   const { t } = useI18n()
   const { persistence, workspaceHydrated, view } = props
   const View = VIEW_ROUTES[view]
+  const { readState, savedArticles, savedUrlSet, effectiveClusters, effectiveTrackings, handleSetTrackingStatus, handleToggleSaveArticle } = props
+  const editorial = useMemo(() => isWindowsEditorialMenu() ? {
+    readState, saved: savedArticles, savedUrls: savedUrlSet, clusters: effectiveClusters,
+    trackings: effectiveTrackings, track: handleSetTrackingStatus, toggleSave: handleToggleSaveArticle,
+  } : undefined, [readState, savedArticles, savedUrlSet, effectiveClusters, effectiveTrackings, handleSetTrackingStatus, handleToggleSaveArticle])
   return (
     <ErrorBoundary onHome={()=>props.navigateView('realtime')} key={view} scope={t('common.mainInterface')}>
       {persistence.recovery ? (
@@ -131,7 +138,9 @@ export function ActiveViewRouter(props: ActiveViewRouterProps) {
       ) : (
         <div key={view} className="animate-content-fade h-full">
           <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
-            {View ? <View {...props} /> : null}
+            <EditorialWorkspaceContext.Provider value={editorial}>
+              {View ? <View {...props} /> : null}
+            </EditorialWorkspaceContext.Provider>
           </Suspense>
         </div>
       )}

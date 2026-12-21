@@ -609,6 +609,17 @@ export function markSavedArticleRead(
   }
 }
 
+export function markSavedArticleUnread(workspace: WorkspaceV1, url: string): WorkspaceV1 {
+  const existing = workspace.savedArticles ?? []
+  if (!existing.some((item) => item.url === url && item.readAt)) return workspace
+  return {
+    ...workspace,
+    savedArticles: existing.map((item) =>
+      item.url === url && item.readAt ? { ...item, readAt: undefined } : item,
+    ),
+  }
+}
+
 export function updateSavedArticleMeta(
   workspace: WorkspaceV1,
   url: string,
