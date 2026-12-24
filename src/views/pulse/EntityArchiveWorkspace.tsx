@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -30,7 +31,7 @@ export interface EntityArchiveWorkspaceProps {
   revision?: number
   rightRailCollapsed?: boolean
   onSelectTopic?: (topicId: string) => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 /* i18n-exempt-start: exported Markdown brief uses fixed structural headings */
@@ -185,8 +186,8 @@ export function EntityArchiveWorkspace({
       buildEntityBrief(profile),
     )
     if (result === 'canceled') return
-    if (result === 'failed') return onToast?.(t('r21.export.failed'))
-    onToast?.(t('r23.entity.exported'))
+    if (result === 'failed') return onToast?.(t('r21.export.failed'), 'error')
+    onToast?.(t('r23.entity.exported'), 'success')
   }
 
   const addToMainline = () => {
@@ -197,7 +198,7 @@ export function EntityArchiveWorkspace({
       const next = keyword && !current.includes(keyword) ? [...current, keyword] : current
       return { ...prev, reading: { ...prev.reading, spotlightKeywords: next } }
     })
-    onToast?.(t('r23.entity.addMainlineToast', { entity: profile.entity }))
+    onToast?.(t('r23.entity.addMainlineToast', { entity: profile.entity }), 'success')
   }
 
   const rail = (

@@ -75,7 +75,7 @@ export function usePulseRail(model: PulseWorkspaceModel) {
       const targetSource = targetCluster?.sources[0]
       if (!targetCluster || !targetSource) return
       const result = openReaderTabInDeck(targetSource)
-      if (result.replacedId) onToast?.(t('r20.tabs.maxReached'))
+      if (result.replacedId) onToast?.(t('r20.tabs.maxReached'), 'warning')
       leaveOverview()
       setFrontMode('reading')
       setDifferenceTarget(null)
@@ -197,7 +197,7 @@ export function usePulseRail(model: PulseWorkspaceModel) {
     async (topicId: string) => {
       if (!clusters.some(({ id }) => id === topicId)) {
         const status = await onEnsureTopic?.(topicId)
-        if (status !== 'already' && status !== 'added') { onToast?.(t('pulse.r16.missing')); return }
+        if (status !== 'already' && status !== 'added') { onToast?.(t('pulse.r16.missing'), 'error'); return }
         onResetDomain()
       }
       setViewMode('front')

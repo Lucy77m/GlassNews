@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, Image as ImageIcon } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { DossierEvidencePacket } from '@/contracts/dossier'
 import type { PaperThemeId } from '@/settings/schema'
 import { renderAllXhsCards, type RenderedXhsCard } from '@/lib/export-xhs-cards'
@@ -12,7 +13,7 @@ import { expectDossierOk, requireDossierBridge, useDossierAction } from './use-d
 interface DossierCardsPanelProps {
   packet: DossierEvidencePacket
   paperTheme: PaperThemeId
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onMaterials: () => void
 }
 
@@ -40,7 +41,7 @@ export function DossierCardsPanel({ packet, paperTheme, onToast, onMaterials }: 
       const result = await saveGeneratedFile(card.filename, card.dataUrl)
       if (result === 'failed') throw new Error('Dossier single card not saved')
       return result === 'saved'
-    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess') + ' (' + card.filename + ')') })
+    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess') + ' (' + card.filename + ')', 'success') })
   }
   const handleSaveAll = () => {
     if (cards.length === 0) return
@@ -53,7 +54,7 @@ export function DossierCardsPanel({ packet, paperTheme, onToast, onMaterials }: 
       expectDossierOk(result)
       if (result.savedCount !== cards.length) throw new Error('Dossier cards not all saved')
       return result.savedCount
-    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess') + ' (' + saved + ')') })
+    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess') + ' (' + saved + ')', 'success') })
   }
 
   if (!hasContent) return <DossierEmpty testId="dossier-empty-cards" action={<EditorialButton onClick={onMaterials}>{t('dossier.materialsTab')}</EditorialButton>}>

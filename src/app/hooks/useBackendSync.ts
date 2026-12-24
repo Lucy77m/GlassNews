@@ -191,10 +191,10 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         if (!run.silent) showToast(!rows.length ? t('common.theSourceIsNotEnabled')
           : skipped === rows.length ? t('common.allSourcesAreCoolingDown')
           : !ok ? t('common.refreshFailedRetainTheLast')
-          : t('common.successFailedSuspendedAddedUpdated', { ok, failed, skipped, totalImported: result.totalImported, v4: rows.reduce((sum,r)=>sum+r.updated,0), length: rows.filter(r=>r.notModified).length, v6: failed ? t('common.seeSourceSettingsForDetails') : '' }))
+          : t('common.successFailedSuspendedAddedUpdated', { ok, failed, skipped, totalImported: result.totalImported, v4: rows.reduce((sum,r)=>sum+r.updated,0), length: rows.filter(r=>r.notModified).length, v6: failed ? t('common.seeSourceSettingsForDetails') : '' }), ok ? (failed ? 'warning' : 'success') : rows.length && skipped !== rows.length ? 'error' : 'warning')
       } catch (error) {
         if (!run.silent) {
-          showToast(error instanceof Error ? error.message : t('common.hotspotSynchronizationFailedPleaseCheck'))
+          showToast(error instanceof Error ? error.message : t('common.hotspotSynchronizationFailedPleaseCheck'), 'error')
         }
       } finally {
         stopPreview?.()
@@ -225,10 +225,10 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         sources: { ...s.sources, networkMode: nextMode },
       }))
       if (nextMode === 'global') {
-        showToast(t('common.hasSwitchedToGlobalAll'))
+        showToast(t('common.hasSwitchedToGlobalAll'), 'info')
         void runSync({ intent: 'network-mode-change', networkModeOverride: 'global' })
       } else {
-        showToast(t('common.switchedBackToPureDomestic'))
+        showToast(t('common.switchedBackToPureDomestic'), 'success')
         void runSync({ intent: 'network-mode-change', networkModeOverride: 'cn-direct' })
       }
     },
@@ -244,12 +244,12 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         await refreshBackendState()
         if (res.ok) setLastSyncedAt(new Date().toISOString())
         if (res.ok) {
-          showToast(t('common.hotspotItemsHaveBeenRefreshed', { itemCount: res.itemCount }))
+          showToast(t('common.hotspotItemsHaveBeenRefreshed', { itemCount: res.itemCount }), 'success')
         } else {
-          showToast(res.error ? t('common.refreshFailed', { error: res.error }) : t('common.theSourceIsTemporarilyUnreachable'))
+          showToast(res.error ? t('common.refreshFailed', { error: res.error }) : t('common.theSourceIsTemporarilyUnreachable'), 'error')
         }
       } catch (error) {
-        showToast(error instanceof Error ? error.message : t('common.singleSourceRefreshFailed'))
+        showToast(error instanceof Error ? error.message : t('common.singleSourceRefreshFailed'), 'error')
       } finally {
         setSyncingAdapterId(null)
       }
@@ -274,9 +274,9 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       if (result?.ok) setLastSyncedAt(new Date().toISOString())
       showToast(result?.ok
         ? t('common.itemsHaveBeenRefreshed', { label: entry.label, imported: result.imported })
-        : t('common.failedToRefresh', { label: entry.label, v1: result?.error ?? t('common.theSourceIsTemporarilyUnreachable2') }))
+        : t('common.failedToRefresh', { label: entry.label, v1: result?.error ?? t('common.theSourceIsTemporarilyUnreachable2') }), result?.ok ? 'success' : 'error')
     } catch (error) {
-      showToast(error instanceof Error ? error.message : t('common.failedToRefresh2', { label: entry.label }))
+      showToast(error instanceof Error ? error.message : t('common.failedToRefresh2', { label: entry.label }), 'error')
     } finally {
       setSyncingChannelKey(null)
     }
@@ -297,17 +297,17 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       const failed = failedList.length
       if (results.some((item) => item.ok)) setLastSyncedAt(new Date().toISOString())
       if (results.length > 0 && failed === 0) {
-        showToast(t('r22.newsstand.folderSynced', { name, count: urls.length }))
+        showToast(t('r22.newsstand.folderSynced', { name, count: urls.length }), 'success')
       } else {
         const error = failedList[0]?.error ?? t('common.theSourceIsTemporarilyUnreachable')
-        showToast(t('r22.newsstand.folderSyncFailed', { name, error }))
+        showToast(t('r22.newsstand.folderSyncFailed', { name, error }), 'error')
       }
       return { ok: results.length > 0 && failed === 0, imported, failed }
     } catch (error) {
       showToast(t('r22.newsstand.folderSyncFailed', {
         name,
         error: error instanceof Error ? error.message : String(error),
-      }))
+      }), 'error')
       return { ok: false, imported: 0, failed: urls.length }
     } finally {
       setBackendSyncing(false)
@@ -318,7 +318,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const syncConfiguredFeeds = useCallback(async () => {
     const urls = enabledUrls(settings.sources)
     if (!urls.length) {
-      showToast(t('common.pleaseAddRssAtomSubscription'))
+      showToast(t('common.pleaseAddRssAtomSubscription'), 'warning')
       return
     }
     if (backendRefreshInFlightRef.current) return
@@ -332,10 +332,10 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       showToast(
         failed
           ? t('common.rssImportItemsSubscriptionsSynchronization', { imported, failed })
-          : t('common.rssHasSyncedRealTime', { imported }),
+          : t('common.rssHasSyncedRealTime', { imported }), failed ? 'warning' : 'success',
       )
     } catch (error) {
-      showToast(error instanceof Error ? error.message : t('common.subscriptionSynchronizationFailedPleaseTry'))
+      showToast(error instanceof Error ? error.message : t('common.subscriptionSynchronizationFailedPleaseTry'), 'error')
     } finally {
       setBackendSyncing(false)
       backendRefreshInFlightRef.current = false
@@ -375,7 +375,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
         }
       })
     }).catch(() => {
-      if (active) showToast(t('common.theLocalSourceDatabaseFailed'))
+      if (active) showToast(t('common.theLocalSourceDatabaseFailed'), 'error')
     })
     return () => {
       active = false
@@ -418,7 +418,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     void getPlatformAdapter().backend.listFeeds().then((rows) => {
       if (active) setDirectoryFeeds(rows)
     }).catch(() => {
-      if (active) showToast(t('common.subscriptionReadFailedLastList'))
+      if (active) showToast(t('common.subscriptionReadFailedLastList'), 'error')
     })
     return () => { active = false }
   }, [view, adapterStatuses, isCaptureWindow, t])

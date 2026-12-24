@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -41,7 +42,7 @@ export interface ReadingHistoryPaneProps {
   webViewSuppressed?: boolean
   onToggleSaveArticle?: (source: SourceItem, clusterId?: string) => void
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 /**
@@ -124,7 +125,7 @@ export function ReadingHistoryPane({
       ...prev,
       reading: { ...prev.reading, recordHistory: next },
     }))
-    onToast?.(next ? t('r23.history.resumeRecording') : t('r23.history.pauseRecording'))
+    onToast?.(next ? t('r23.history.resumeRecording') : t('r23.history.pauseRecording'), 'info')
   }
 
   const handleRemove = async (entry: ReadingHistoryEntry) => {
@@ -134,10 +135,10 @@ export function ReadingHistoryPane({
       if (result?.ok) {
         setItems((prev) => prev.filter((item) => item.normalizedUrl !== entry.normalizedUrl))
         setTotal((prev) => Math.max(0, prev - 1))
-        onToast?.(t('r23.history.removed'))
+        onToast?.(t('r23.history.removed'), 'success')
       }
     } catch {
-      onToast?.(t('r23.history.unavailable'))
+      onToast?.(t('r23.history.unavailable'), 'warning')
     }
   }
 
@@ -152,10 +153,10 @@ export function ReadingHistoryPane({
       setConfirmClear(false)
       setItems([])
       setTotal(0)
-      onToast?.(t('r23.history.clearDone'))
+      onToast?.(t('r23.history.clearDone'), 'success')
       setReloadToken((value) => value + 1)
     } catch {
-      onToast?.(t('r23.history.unavailable'))
+      onToast?.(t('r23.history.unavailable'), 'warning')
     }
   }
 
@@ -217,7 +218,7 @@ export function ReadingHistoryPane({
               size="sm"
               onClick={() => {
                 setConfirmClear(false)
-                onToast?.(t('r23.history.cancelledClear'))
+                onToast?.(t('r23.history.cancelledClear'), 'info')
               }}
             >
               {t('common.cancel')}

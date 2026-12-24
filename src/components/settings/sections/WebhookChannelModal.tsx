@@ -119,7 +119,7 @@ export function WebhookChannelModal({
       <label className="block">
         <span className="gn-meta text-[var(--ink-muted)]">{t('settings.silentPeriod')}</span>
         <select value={quietMode} onChange={(event) => setQuietMode(event.target.value as 'global' | 'custom' | 'off')}
-          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
+          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
           <option value="global">{t('settings.followTheGlobalSituationAnd')}</option>
           <option value="custom">{t('settings.customTimePeriod')}</option>
           <option value="off">{t('settings.notSilent')}</option>
@@ -130,12 +130,12 @@ export function WebhookChannelModal({
           <label className="block">
             <span className="gn-meta text-[var(--ink-muted)]">{t('settings.start')}</span>
             <input value={quietStart} onChange={(event) => setQuietStart(event.target.value)} placeholder="22:00"
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
           </label>
           <label className="block">
             <span className="gn-meta text-[var(--ink-muted)]">{t('settings.finish')}</span>
             <input value={quietEnd} onChange={(event) => setQuietEnd(event.target.value)} placeholder="08:00"
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
           </label>
         </div>
       )}
@@ -147,7 +147,7 @@ export function WebhookChannelModal({
       <label className="block">
         <span className="gn-meta text-[var(--ink-muted)]">{t('settings.ntfyPriority15')}</span>
         <select value={ntfyPriority} onChange={(event) => setNtfyPriority(Number(event.target.value) as 1 | 2 | 3 | 4 | 5)}
-          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
+          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
           {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
         </select>
       </label>
@@ -160,12 +160,12 @@ export function WebhookChannelModal({
         <label className="block">
           <span className="gn-meta text-[var(--ink-muted)]">{t('settings.barkGrouping')}</span>
           <input value={barkGroup} onChange={(event) => setBarkGroup(event.target.value)}
-            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
         </label>
         <label className="block">
           <span className="gn-meta text-[var(--ink-muted)]">{t('settings.notificationLevel')}</span>
           <select value={barkLevel} onChange={(event) => setBarkLevel(event.target.value as 'active' | 'timeSensitive' | 'passive')}
-            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
+            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
             <option value="active">active</option>
             <option value="timeSensitive">timeSensitive</option>
             <option value="passive">passive</option>
@@ -191,12 +191,12 @@ export function WebhookChannelModal({
             <label className="block">
               <span className="gn-meta text-[var(--ink-muted)]">{t('settings.channelName')}</span>
               <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60}
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
             </label>
             <label className="block">
               <span className="gn-meta text-[var(--ink-muted)]">{t('settings.channelType')}</span>
               <select value={type} onChange={(event) => setType(event.target.value as WebhookChannelType)}
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none">
+                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
                 {WEBHOOK_CHANNEL_TYPES.map((item) => (
                   <option key={item} value={item}>{CHANNEL_LABELS[item]}</option>
                 ))}
@@ -209,7 +209,7 @@ export function WebhookChannelModal({
             </span>
             <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder={CHANNEL_PLACEHOLDERS[type]}
               autoComplete="off" spellCheck={false}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
             <span className="gn-meta mt-1 block text-[var(--ink-subtle)]">{t('settings.onlyHttpsAndLocalHttp')}</span>
           </label>
 
@@ -218,13 +218,13 @@ export function WebhookChannelModal({
               <span className="gn-meta text-[var(--ink-muted)]">{t('settings.signingKeyOptional')}</span>
               <input value={signingSecret} onChange={(event) => setSigningSecret(event.target.value)}
                 type="password" autoComplete="off"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
             </label>
             <label className="block">
               <span className="gn-meta text-[var(--ink-muted)]">{t('settings.customAuthenticationHeaderOptional')}</span>
               <input value={authHeader} onChange={(event) => setAuthHeader(event.target.value)}
                 type="password" autoComplete="off" placeholder="Authorization: Bearer …"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
             </label>
           </div>
 
@@ -232,7 +232,7 @@ export function WebhookChannelModal({
             <label className="block">
               <span className="gn-meta text-[var(--ink-muted)]">Telegram chat_id</span>
               <input value={telegramChatId} onChange={(event) => setTelegramChatId(event.target.value)}
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
             </label>
           )}
           {renderBarkOptions()}

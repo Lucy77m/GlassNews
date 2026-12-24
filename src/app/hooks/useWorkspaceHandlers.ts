@@ -4,6 +4,7 @@ import { type CaptureSubmitPayload } from '@/components/modals/QuickCaptureModal
 import type { Platform, PredictionCapsule, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
 import { formatLocalDateKey, isReminderMuted } from '@/lib/review-queue'
+import { requestPulseTopicReading } from '@/lib/pulse-view-intent'
 import { translateUnits } from '@/lib/translation-store'
 import { captureMaterialToWorkspace, markSavedArticleRead, resumeWorkspaceCapsule, saveManualTopicSnapshot, setTopicTrackingStatus, snoozeWorkspaceCapsule, toggleSavedArticle, toggleTopicPinnedState, updateSavedArticleMeta } from '@/lib/workspace-actions'
 import { applyCapsuleVerification, type VerificationPayload } from '@/lib/workspace-filters'
@@ -46,7 +47,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
         (item) => item.clusterId === capsule.clusterId && item.claim === capsule.claim,
       )
     ) {
-      showToast(t('common.thisPredictionIsAlreadyIn'))
+      showToast(t('common.thisPredictionIsAlreadyIn'), 'info')
       return
     }
     const created: PredictionCapsule = {
@@ -56,7 +57,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       createdAt: new Date().toISOString(),
     }
     updateWorkspace((current) => ({ ...current, capsules: [created, ...current.capsules] }))
-    showToast(t('common.alreadyIncludedInTheForecast'))
+    showToast(t('common.alreadyIncludedInTheForecast'), 'success')
   }
 
   const handleVerifyCapsule = (id: string, payload: VerificationPayload) => {
@@ -65,7 +66,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       ...current,
       capsules: applyCapsuleVerification(current.capsules, id, payload),
     }))
-    showToast(t('common.theVerificationResultsHaveBeen'))
+    showToast(t('common.theVerificationResultsHaveBeen'), 'success')
   }
 
   const handleDeleteCapsule = (id: string) => {
@@ -74,19 +75,19 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       ...current,
       capsules: current.capsules.filter((item) => item.id !== id),
     }))
-    showToast(t('common.thePredictionRecordHasBeen'))
+    showToast(t('common.thePredictionRecordHasBeen'), 'success')
   }
 
   const handleSnoozeCapsule = (id: string, days: number) => {
     if (!workspace.capsules.some((item) => item.id === id)) return
     updateWorkspace((current) => snoozeWorkspaceCapsule(current, id, days))
-    showToast(t('common.theResumptionHasBeenPostponed', { days }))
+    showToast(t('common.theResumptionHasBeenPostponed', { days }), 'success')
   }
 
   const handleResumeCapsule = (id: string) => {
     if (!workspace.capsules.some((item) => item.id === id)) return
     updateWorkspace((current) => resumeWorkspaceCapsule(current, id))
-    showToast(t('common.restoredToPendingVerificationQueue'))
+    showToast(t('common.restoredToPendingVerificationQueue'), 'success')
   }
 
   const handleMuteReminders7d = () => {
@@ -95,7 +96,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       ...prev,
       reminders: { ...prev.reminders, mutedUntil },
     }))
-    showToast(t('common.expirationRemindersPausedFor7'))
+    showToast(t('common.expirationRemindersPausedFor7'), 'success')
   }
 
   const handleSetTrackingStatus = useCallback((
@@ -104,22 +105,25 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
     options?: { pauseDays?: number },
   ) => {
     updateWorkspace((current) => setTopicTrackingStatus(current, clusterId, status, options))
-    if (status === 'watching') showToast(t('common.alreadySetAsFollowing'))
-    else if (status === 'paused') showToast(t('common.trackingPausedForDays', { v0: options?.pauseDays ?? 3 }))
-    else if (status === 'resolved') showToast(t('common.markedAsProcessed'))
-    else if (status === 'closed') showToast(t('common.theHotspotHasBeenClosed'))
-    else showToast(t('common.unfollowed'))
+    if (status === 'watching') showToast(t('common.alreadySetAsFollowing'), 'success')
+    else if (status === 'paused') showToast(t('common.trackingPausedForDays', { v0: options?.pauseDays ?? 3 }), 'success')
+    else if (status === 'resolved') showToast(t('common.markedAsProcessed'), 'success')
+    else if (status === 'closed') showToast(t('common.theHotspotHasBeenClosed'), 'success')
+    else showToast(t('common.unfollowed'), 'success')
   }, [t])
 
   const handleTogglePin = (clusterId: string) => {
     const nextPinned = !effectiveTrackings[clusterId]?.pinned
     updateWorkspace((current) => toggleTopicPinnedState(current, clusterId))
-    showToast(nextPinned ? t('common.markedForFocus') : t('common.emphasisRemoved'))
+    showToast(nextPinned ? t('common.markedForFocus') : t('common.emphasisRemoved'), 'success')
   }
 
   const handleSaveSnapshot = (clusterId: string) => {
     const target = resolveEffectiveCluster(clusterId)
-    if (!target) return
+    if (!target) {
+      showToast(t('common.topicHasBeenCleared'), 'warning')
+      return
+    }
     const backendOwned = getPlatformAdapter().runtime === 'electron' && backendClusters.some(cluster => cluster.id === target.id)
     let diffCount = 0
     updateWorkspace((current) => {
@@ -128,7 +132,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       return res.workspace
     })
     showToast(
-      diffCount > 0 ? t('common.snapshotSavedWithChangesRecorded', { diffCount }) : t(backendOwned ? 'dossier.savedSuccess' : 'common.hotspotSnapshotSavedNoIndicator'),
+      diffCount > 0 ? t('common.snapshotSavedWithChangesRecorded', { diffCount }) : t(backendOwned ? 'dossier.savedSuccess' : 'common.hotspotSnapshotSavedNoIndicator'), 'success',
     )
   }
 
@@ -170,10 +174,10 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       })
       if (savedNow) {
         runOfflineSnapshotForArticle(source)
-        showToast(t('common.alreadyCollectedAndStartedBackground'))
+        showToast(t('common.alreadyCollectedAndStartedBackground'), 'success')
       } else {
         void getPlatformAdapter().offlineMedia.unpinArticle(source.url).catch(() => {})
-        showToast(t('common.movedOutOfFavorites'))
+        showToast(t('common.movedOutOfFavorites'), 'success')
       }
     },
     [runOfflineSnapshotForArticle, t],
@@ -221,7 +225,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
           await ensureBackendCluster(targetId)
         } catch (error) {
           const message = error instanceof Error ? error.message : t('common.failedToSaveMaterialPlease')
-          if (!options?.suppressToast) showToast(message)
+          if (!options?.suppressToast) showToast(message, 'error')
           throw error instanceof Error ? error : new Error(message)
         }
       } else {
@@ -248,14 +252,15 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       if (payload.action === 'debate') {
         setAiDeskTab('debate')
         navigateView('ai_desk')
-        showToast(createdNew ? t('common.aNewLocalTopicHas') : t('common.theMaterialHasBeenWritten'))
+        showToast(createdNew ? t('common.aNewLocalTopicHas') : t('common.theMaterialHasBeenWritten'), 'success')
       } else if (payload.action === 'swarm') {
         setAiDeskTab('swarm')
         navigateView('ai_desk')
-        showToast(createdNew ? t('common.aNewLocalTopicHas2') : t('common.theMaterialHasBeenWritten2'))
+        showToast(createdNew ? t('common.aNewLocalTopicHas2') : t('common.theMaterialHasBeenWritten2'), 'success')
       } else {
+        if (targetId) requestPulseTopicReading(targetId)
         navigateView('realtime')
-        showToast(createdNew ? t('common.aNewLocalHotTopic') : t('common.theMaterialHasBeenWritten3'))
+        showToast(createdNew ? t('common.aNewLocalHotTopic') : t('common.theMaterialHasBeenWritten3'), 'success')
       }
 
       if (payload.translateImmediately && capturedSource) {
@@ -276,13 +281,14 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
               res.errorCode === 'missing_credential'
                 ? {
                     message: res.errorMessage,
+                    tone: 'warning',
                     actionLabel: t('common.goToConfiguration'),
                     onAction: openTranslationSettings,
                   }
-                : res.errorMessage,
+                : { message: res.errorMessage, tone: 'error' },
             )
           } else if (res.translatedCount > 0) {
-            showToast(t('common.theImportedForeignLanguageMaterials'))
+            showToast(t('common.theImportedForeignLanguageMaterials'), 'success')
           }
         })
       }

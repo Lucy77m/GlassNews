@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { PlatformStorageBackend } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -17,7 +18,7 @@ export function ProviderListSection({
   settings: SettingsV1
   credentials: Record<string, CredentialSummaryView>
   storageBackend: PlatformStorageBackend
-  onToast: (message: string) => void
+  onToast: ToastFn
 }) {
   const c = useProviderListController({ settings, storageBackend, onToast })
   const { t, byok, addingProvider, setAddingProvider, setAddError } = c

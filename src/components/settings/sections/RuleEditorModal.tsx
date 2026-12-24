@@ -120,7 +120,7 @@ export function RuleEditorModal({
           <label className="block">
             <span className="gn-meta text-[var(--ink-muted)]">{t('settings.ruleName')}</span>
             <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
           </label>
           <div className="flex flex-wrap items-center gap-4">
             <label className="gn-caption flex items-center gap-2">
@@ -137,17 +137,17 @@ export function RuleEditorModal({
           <label className="block">
             <span className="gn-meta text-[var(--ink-muted)]">{t('settings.containKeywordsCommaSeparatedHit')}</span>
             <input value={keywords} onChange={(event) => setKeywords(event.target.value)}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
           </label>
           <label className="block">
             <span className="gn-meta text-[var(--ink-muted)]">{t('settings.excludeKeywordsOneVoteTo')}</span>
             <input value={excludeKeywords} onChange={(event) => setExcludeKeywords(event.target.value)}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
           </label>
           <label className="block">
             <span className="gn-meta text-[var(--ink-muted)]">{t('settings.limitedPlatformsMediaSeparatedBy')}</span>
             <input value={platforms} onChange={(event) => setPlatforms(event.target.value)}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)] outline-none" />
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
           </label>
 
           <div>
@@ -176,17 +176,17 @@ export function RuleEditorModal({
             <label className="block">
               <span className="gn-meta text-[var(--ink-muted)]">{t('settings.lowestHeat')}</span>
               <input value={minHeatIndex} onChange={(event) => setMinHeatIndex(event.target.value)} inputMode="decimal"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
+                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
             </label>
             <label className="block">
               <span className="gn-meta text-[var(--ink-muted)]">{t('settings.minimumNumberOfPlatforms')}</span>
               <input value={minPlatformCount} onChange={(event) => setMinPlatformCount(event.target.value)} inputMode="numeric"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
+                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
             </label>
             <label className="block">
               <span className="gn-meta text-[var(--ink-muted)]">{t('settings.minimumTemperatureDifferenceBetweenInside')}</span>
               <input value={minTempGap} onChange={(event) => setMinTempGap(event.target.value)} inputMode="decimal"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)] outline-none" />
+                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
             </label>
           </div>
 

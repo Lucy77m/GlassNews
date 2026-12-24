@@ -1,4 +1,5 @@
 import {CloudCheck,Loader2,CloudOff,RotateCw,Tag,X,Plus,StickyNote} from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import {cn} from '@/lib/utils'
 import {EditorialButton} from '@/components/common/EditorialButton'
 import {AddToDossierButton} from '@/components/dossier/AddToDossierButton'
@@ -14,7 +15,7 @@ export function SavedArticleMetaBar({
   item: SavedArticleItem
   onUpdateMeta?: (url: string, patch: { tags?: string[]; note?: string }) => void
   onRetryOffline?: (item: SavedArticleItem) => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
 
@@ -41,7 +42,7 @@ export function SavedArticleMetaBar({
     setAddingTag(false)
     if (!clean || tags.includes(clean)) return
     onUpdateMeta?.(item.url, { tags: [...tags, clean] })
-    onToast?.(t('watchlist.tagAdded', { clean }))
+    onToast?.(t('watchlist.tagAdded', { clean }), 'success')
   }
 
   const removeTag = (target: string) => {
@@ -50,7 +51,7 @@ export function SavedArticleMetaBar({
 
   const saveNote = () => {
     onUpdateMeta?.(item.url, { note: noteDraft })
-    onToast?.(noteDraft.trim() ? t('watchlist.savedFavoriteNotes') : t('watchlist.collectionNotesCleared'))
+    onToast?.(noteDraft.trim() ? t('watchlist.savedFavoriteNotes') : t('watchlist.collectionNotesCleared'), 'success')
   }
 
   const renderNoteEditor = () => (

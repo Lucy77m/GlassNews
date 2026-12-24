@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Plus, RotateCw, Send } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type {
   AutomationRule,
@@ -91,7 +92,7 @@ export function AutomationPushSection({
   onToast,
 }: {
   settings: SettingsV1
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   const automation = settings.automation ?? emptyAutomation()
@@ -127,13 +128,13 @@ export function AutomationPushSection({
         rules: current.rules.map((rule) =>
           rule.id === existing.id ? { ...rule, enabled: !rule.enabled, updatedAt: new Date().toISOString() } : rule),
       }))
-      onToast?.(existing.enabled ? t('settings.builtInTemplateRulesDisabled') : t('settings.builtInTemplateRulesEnabled'))
+      onToast?.(existing.enabled ? t('settings.builtInTemplateRulesDisabled') : t('settings.builtInTemplateRulesEnabled'), 'success')
       return
     }
     const created = createRuleFromTemplate(templateId)
     if (!created) return
     patchAutomation((current) => ({ ...current, rules: [...current.rules, created] }))
-    onToast?.(t('settings.builtInTemplateRulesAdded'))
+    onToast?.(t('settings.builtInTemplateRulesAdded'), 'success')
   }
 
   const saveRule = (rule: AutomationRule) => {
@@ -143,12 +144,12 @@ export function AutomationPushSection({
       rules: isNew ? [...current.rules, rule] : current.rules.map((item) => item.id === rule.id ? rule : item),
     }))
     setRuleModal(null)
-    onToast?.(t('settings.ruleSaved'))
+    onToast?.(t('settings.ruleSaved'), 'success')
   }
 
   const deleteRule = (id: string) => {
     patchAutomation((current) => ({ ...current, rules: current.rules.filter((rule) => rule.id !== id) }))
-    onToast?.(t('settings.ruleDeleted'))
+    onToast?.(t('settings.ruleDeleted'), 'success')
   }
 
   const saveChannel = async (meta: WebhookChannelMeta, secret?: WebhookSecretPayload): Promise<boolean> => {
@@ -156,18 +157,18 @@ export function AutomationPushSection({
     if (secret) {
       const api = desktop?.automationSaveWebhookSecret
       if (!api) {
-        onToast?.(t('settings.encryptedCredentialStorageIsOnly'))
+        onToast?.(t('settings.encryptedCredentialStorageIsOnly'), 'warning')
         return false
       }
       try {
         const result = await api(meta.id, secret)
         if (!result?.ok) {
-          onToast?.(result?.error ?? t('settings.failedToSavePushCredentials'))
+          onToast?.(result?.error ?? t('settings.failedToSavePushCredentials'), 'error')
           return false
         }
         nextMeta = { ...meta, hasSecretConfigured: true, maskedEndpoint: result.maskedEndpoint }
       } catch {
-        onToast?.(t('settings.failedToSavePushCredentials'))
+        onToast?.(t('settings.failedToSavePushCredentials'), 'error')
         return false
       }
     }
@@ -179,7 +180,7 @@ export function AutomationPushSection({
         : current.webhooks.map((item) => item.id === nextMeta.id ? nextMeta : item),
     }))
     setChannelModal(null)
-    onToast?.(t('settings.pushChannelHasBeenSaved'))
+    onToast?.(t('settings.pushChannelHasBeenSaved'), 'success')
     return true
   }
 
@@ -190,21 +191,21 @@ export function AutomationPushSection({
     } catch {
       // 忽略清理失败
     }
-    onToast?.(t('settings.pushChannelHasBeenDeleted'))
+    onToast?.(t('settings.pushChannelHasBeenDeleted'), 'success')
     void refreshDeliveries()
   }
 
   const testChannel = async (channel: WebhookChannelMeta) => {
     if (!desktop?.automationTestWebhook) {
-      onToast?.(t('settings.onlyDesktopVersionSupportsTest'))
+      onToast?.(t('settings.onlyDesktopVersionSupportsTest'), 'warning')
       return
     }
     setBusyChannelId(channel.id)
     try {
       const result = await desktop.automationTestWebhook(channel.id)
-      onToast?.(result?.ok ? t('settings.testPushSent', { name: channel.name }) : t('settings.testPushFailed', { v0: result?.error ?? t('settings.unknownError') }))
+      onToast?.(result?.ok ? t('settings.testPushSent', { name: channel.name }) : t('settings.testPushFailed', { v0: result?.error ?? t('settings.unknownError') }), result?.ok ? 'success' : 'error')
     } catch {
-      onToast?.(t('settings.testPushFailed2'))
+      onToast?.(t('settings.testPushFailed2'), 'error')
     } finally {
       setBusyChannelId(null)
       void refreshDeliveries()
@@ -213,15 +214,15 @@ export function AutomationPushSection({
 
   const runRulesNow = async () => {
     if (!desktop?.automationRunRulesNow) {
-      onToast?.(t('settings.onlyDesktopSupportsRunningRules'))
+      onToast?.(t('settings.onlyDesktopSupportsRunningRules'), 'warning')
       return
     }
     setRunning(true)
     try {
       const result = await desktop.automationRunRulesNow()
-      onToast?.(t('settings.ruleEvaluationCompletedNewHits', { v0: result?.newMatchCount ?? 0, v1: result?.matchedRuleIds?.length ?? 0 }))
+      onToast?.(t('settings.ruleEvaluationCompletedNewHits', { v0: result?.newMatchCount ?? 0, v1: result?.matchedRuleIds?.length ?? 0 }), 'success')
     } catch {
-      onToast?.(t('settings.ruleEvaluationFailed'))
+      onToast?.(t('settings.ruleEvaluationFailed'), 'error')
     } finally {
       setRunning(false)
       void refreshDeliveries()

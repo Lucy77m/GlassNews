@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, Plug, Trash2 } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { SiyuanNotebook } from '@/contracts/dossier'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -11,7 +12,7 @@ const DEFAULT_SIYUAN_URL = ['http:', '', '127.0.0.1:6806'].join('/')
 interface SiyuanExportSettingsProps {
   settings: DesktopSettingsV1
   onPatchVault: (patch: Partial<DesktopSettingsV1['vault']>) => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 export function SiyuanExportSettings({
@@ -51,10 +52,10 @@ export function SiyuanExportSettings({
       setTokenInput('')
       patchSiyuan({ hasTokenConfigured: true })
       setStatusMsg(`${t('dossier.siyuanTokenSaved')} (${res.masked ?? ''})`)
-      onToast?.(t('dossier.siyuanTokenSaved'))
+      onToast?.(t('dossier.siyuanTokenSaved'), 'success')
     } else if (res.error) {
       setStatusMsg(res.error)
-      onToast?.(res.error)
+      onToast?.(res.error, 'error')
     }
   }
 
@@ -64,7 +65,7 @@ export function SiyuanExportSettings({
     await bridge.siyuanDeleteToken()
     patchSiyuan({ hasTokenConfigured: false })
     setStatusMsg(t('dossier.siyuanTokenCleared'))
-    onToast?.(t('dossier.siyuanTokenCleared'))
+    onToast?.(t('dossier.siyuanTokenCleared'), 'success')
   }
 
   const handleTest = async () => {
@@ -82,11 +83,11 @@ export function SiyuanExportSettings({
         }
         const msg = `${t('dossier.siyuanConnected')} v${res.version ?? ''} (${list.length})`
         setStatusMsg(msg)
-        onToast?.(msg)
+        onToast?.(msg, 'success')
       } else {
         const msg = res.error || t('dossier.actionFailed')
         setStatusMsg(msg)
-        onToast?.(msg)
+        onToast?.(msg, 'error')
       }
     } finally {
       setTesting(false)

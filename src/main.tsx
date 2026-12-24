@@ -8,6 +8,7 @@ import '@fontsource/newsreader/700.css'
 import '@fontsource/newsreader/500-italic.css'
 import '@fontsource-variable/noto-sans-sc'
 import './styles/globals.css'
+import './styles/desktop/focus.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

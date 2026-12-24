@@ -169,7 +169,7 @@ export async function hydrateSettingsStore(): Promise<void> {
     if (state.revision === initialRevision && activeShortcut && validateAccelerator(activeShortcut).valid) {
       nextSettings = {
         ...nextSettings,
-        shortcuts: { globalCapture: activeShortcut },
+        shortcuts: { ...nextSettings.shortcuts, globalCapture: activeShortcut },
       }
     }
 

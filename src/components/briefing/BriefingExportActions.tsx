@@ -24,7 +24,7 @@ export function BriefingExportActions(props: Omit<BriefingExportTarget, 't'>) {
       menu.querySelector('summary')?.focus()
     }
     void save(target).catch(() => {
-      if (live.active()) props.onToast(t('r21.export.failed'))
+      if (live.active()) props.onToast(t('r21.export.failed'), 'error')
     })
   }
 

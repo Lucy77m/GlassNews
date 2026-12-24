@@ -237,7 +237,7 @@ describe('R30 health panel interactions on isolated DOM and platform fixture', (
     expect(fixtureProbe.mock.calls[0][0]?.bypassCooldown).toBeUndefined()
     expect(host.querySelector('[data-health-metric="skipped"] dd')?.textContent).toBe('1')
     expect(host.querySelector('.gn-source-health-summary')?.textContent).not.toContain('平均耗时')
-    expect(toast).toHaveBeenCalledWith('这些信源仍在退避，本次未发出探测请求')
+    expect(toast).toHaveBeenCalledWith('这些信源仍在退避，本次未发出探测请求', 'warning')
   })
 
   it('releases the shared cooldown clock on unmount and drops late request callbacks', async () => {

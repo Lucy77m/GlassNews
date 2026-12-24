@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import type { PlatformStorageBackend } from '@/platform'
 import { getPlatformAdapter } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
@@ -20,7 +21,7 @@ type ShortcutsSectionProps = {
   settings: SettingsV1
   shortcutStatus: { activeAccelerator: string; error?: string }
   storageBackend: PlatformStorageBackend
-  onToast: (message: string) => void
+  onToast: ToastFn
 }
 
 export function ShortcutsSection({
@@ -78,7 +79,7 @@ export function ShortcutsSection({
               const res = await applyGlobalCaptureShortcut(accelerator)
               if (res.ok) {
                 onToast(
-                  t('settings.globalImportShortcutHasBeen', { v0: formatAcceleratorForDisplay(res.activeAccelerator, isMac) }),
+                  t('settings.globalImportShortcutHasBeen', { v0: formatAcceleratorForDisplay(res.activeAccelerator, isMac) }), 'success',
                 )
               }
               return res
@@ -95,7 +96,7 @@ export function ShortcutsSection({
             className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
             onClick={() => {
               updateSettings((prev) => ({ ...prev, shortcuts: { ...prev.shortcuts, keymap: resetAllKeymap() } }))
-              onToast(t('r20.shortcuts.saved'))
+              onToast(t('r20.shortcuts.saved'), 'success')
             }}
           >
             {t('r20.shortcuts.resetAll')}
@@ -125,7 +126,7 @@ export function ShortcutsSection({
                             keymap: resetKeymapAccelerator(prev.shortcuts.keymap, action.id),
                           },
                         }))
-                        onToast(t('r20.shortcuts.saved'))
+                        onToast(t('r20.shortcuts.saved'), 'success')
                       }}
                     >
                       {t('r20.shortcuts.reset')}
@@ -143,7 +144,7 @@ export function ShortcutsSection({
                       ...prev,
                       shortcuts: { ...prev.shortcuts, keymap: result.keymap },
                     }))
-                    onToast(t('r20.shortcuts.saved'))
+                    onToast(t('r20.shortcuts.saved'), 'success')
                     return { ok: true }
                   }}
                 />

@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { PlatformStorageBackend } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { CredentialSummaryView } from '@/settings/store'
@@ -12,7 +13,7 @@ type ByokSectionProps = {
   settings: SettingsV1
   credentials: Record<string, CredentialSummaryView>
   storageBackend: PlatformStorageBackend
-  onToast: (message: string) => void
+  onToast: ToastFn
 }
 
 export function ByokSection({ settings, credentials, storageBackend, onToast }: ByokSectionProps) {

@@ -184,7 +184,7 @@ export function CommandPaletteModal({
     if (!name || !trimmed) return
     const bridge = getR23Bridge()
     if (!bridge) {
-      showToast(t('r23.palette.savedFailed'))
+      showToast(t('r23.palette.savedFailed'), 'error')
       return
     }
     try {
@@ -195,16 +195,16 @@ export function CommandPaletteModal({
         filters: { timeRange },
       })
       if (!res.ok || !res.item) {
-        showToast(res.error ?? t('r23.palette.savedFailed'))
+        showToast(res.error ?? t('r23.palette.savedFailed'), 'error')
         return
       }
       const savedItem = res.item
       setSavedSearches((prev) => sortSavedSearches([...prev.filter((item) => item.id !== savedItem.id), savedItem]))
       setNamingSaved(false)
       setSavedName('')
-      showToast(t('r23.palette.savedToast', { name }))
+      showToast(t('r23.palette.savedToast', { name }), 'success')
     } catch {
-      showToast(t('r23.palette.savedFailed'))
+      showToast(t('r23.palette.savedFailed'), 'error')
     }
   }
 
@@ -224,7 +224,7 @@ export function CommandPaletteModal({
       const res = await bridge.savedSearches.remove(saved.id)
       if (res.ok) {
         setSavedSearches((prev) => prev.filter((item) => item.id !== saved.id))
-        showToast(t('r23.palette.savedRemovedToast'))
+        showToast(t('r23.palette.savedRemovedToast'), 'success')
       }
     } catch { /* ignore transient failure */ }
   }
@@ -495,7 +495,7 @@ function renderCommandInput({
   retry: () => void
 }) {
   return (
-    <div className="flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
+    <div className="gn-focus-frame flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
       <Search size={16} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
       <input
         type="text"
@@ -633,7 +633,7 @@ function renderSavedSearches({
                   inputRef.current?.focus({ preventScroll: true })
                 }
               }}
-              className="gn-caption h-6 w-[150px] rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
+              className="gn-caption h-6 w-[150px] rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 text-[var(--ink)] placeholder:text-[var(--ink-subtle)]"
             />
             <button
               type="button"

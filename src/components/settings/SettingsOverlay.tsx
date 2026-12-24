@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
@@ -8,6 +9,7 @@ import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { cn } from '@/lib/utils'
 import type { PlatformStorageBackend } from '@/platform'
 import type { SettingsSectionId, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { resetScope } from '@/settings/reset-scope'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
 import { type CredentialSummaryView, resetSection } from '@/settings/store'
@@ -41,7 +43,7 @@ type SettingsOverlayProps = {
   onRefreshProbe: () => void
   onOpenContrast: () => void
   onClose: () => void
-  onToast: (message: string) => void
+  onToast: ToastFn
   onSyncAll: () => void
   onRefreshBackend?: () => Promise<unknown>
   onSyncAdapter: (id: Platform) => void
@@ -121,7 +123,9 @@ export function SettingsOverlay({
     setPreviewAppearance(null)
     setConfirmReset(false)
     resetSection(section)
-    onToast(t('settings.defaultSettingsRestored', { currentSectionLabel }))
+    const { label, kept } = resetScope(section)
+    const restored = t('settings.defaultSettingsRestored', { currentSectionLabel: label ? t(label) : currentSectionLabel })
+    onToast(kept ? `${restored} · ${t(kept)}` : restored, 'success')
   }
 
   const renderSettingsContent = () => (

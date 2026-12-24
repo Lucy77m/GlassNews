@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import { parseModelListDraft } from '@/lib/byok-helpers'
 import { getPlatformAdapter, type PlatformStorageBackend } from '@/platform'
 import { isValidHttpUrl } from '@/settings/defaults'
@@ -17,7 +18,7 @@ export function useProviderListController({
 }: {
   settings: SettingsV1
   storageBackend: PlatformStorageBackend
-  onToast: (message: string) => void
+  onToast: ToastFn
 }) {
   const { t } = useI18n()
   const { byok } = settings
@@ -110,7 +111,7 @@ export function useProviderListController({
       await removeProviderCredential(id)
     } catch {
       setConfirmDeleteProviderId(null)
-      onToast(t('settings.theLocalKeyFailedTo'))
+      onToast(t('settings.theLocalKeyFailedTo'), 'error')
       return
     }
     updateSettings((prev) => ({
@@ -121,15 +122,15 @@ export function useProviderListController({
       },
     }))
     setConfirmDeleteProviderId(null)
-    onToast(t('settings.modelServiceConfigurationRemoved'))
+    onToast(t('settings.modelServiceConfigurationRemoved'), 'success')
   }
 
   const handleClearKey = async (providerId: string, providerName: string) => {
     try {
       await removeProviderCredential(providerId)
-      onToast(t('settings.localKeyClearedFor', { providerName }))
+      onToast(t('settings.localKeyClearedFor', { providerName }), 'success')
     } catch (error) {
-      onToast(t('settings.failedToClearKey', { providerName, v1: error instanceof Error ? error.message : t('settings.unknownError') }))
+      onToast(t('settings.failedToClearKey', { providerName, v1: error instanceof Error ? error.message : t('settings.unknownError') }), 'error')
     } finally {
       setConfirmClearKeyProviderId(null)
     }
@@ -154,7 +155,7 @@ export function useProviderListController({
       onToast(
         storageBackend === 'electron-ipc'
           ? t('settings.apiKeysAreSavedWith')
-          : t('settings.theApiKeyHasBeen'),
+          : t('settings.theApiKeyHasBeen'), 'success',
       )
     } catch (error) {
       setKeyError(error instanceof Error ? error.message : t('settings.saveFailed'))
@@ -205,7 +206,7 @@ export function useProviderListController({
         true,
         t('settings.detectionSuccessfulMsLocalModels', { latencyMs: res.latencyMs, length: res.models.length }),
       )
-      onToast(t('settings.ollamaDetectedAvailableModels', { length: res.models.length }))
+      onToast(t('settings.ollamaDetectedAvailableModels', { length: res.models.length }), 'success')
     } catch (error) {
       setProbeState(
         provider.id,
@@ -247,7 +248,7 @@ export function useProviderListController({
       })
       patchProvider(provider.id, { models: merged })
       setProbeState(provider.id, true, t('settings.pullSuccessfulMsModelsSynchronized', { latencyMs: res.latencyMs, length: res.models.length }))
-      onToast(t('settings.modelsSyncedFrom', { name: provider.name, length: res.models.length }))
+      onToast(t('settings.modelsSyncedFrom', { name: provider.name, length: res.models.length }), 'success')
     } catch (error) {
       setProbeState(
         provider.id,
@@ -301,7 +302,7 @@ export function useProviderListController({
     setNewModels('')
     setNewKind('openai-compatible')
     setAddingProvider(false)
-    onToast(t('settings.added', { name }))
+    onToast(t('settings.added', { name }), 'success')
   }
 
   return {

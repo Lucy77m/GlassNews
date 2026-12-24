@@ -56,7 +56,6 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.thereIsNoLocalCache': '「{label}」のローカル キャッシュ エントリがありません',
   'channels.thereIsNoMatchingQuick': '一致するクイック フィルター キーワードはありません。',
   'channels.thisEntryIsNotIn': 'このエントリは現在のチャンネル リストにありません',
-  'channels.tryAgain': '、 もう一度やり直してください',
   'channels.viewAll': 'すべて見る',
   'channels.viewOnlyUnread': '未読のみを表示',
   'channels.youCanRefreshTheSource': 'ソースを更新して最新のエントリを取得できます。',

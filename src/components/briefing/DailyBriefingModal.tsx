@@ -1,5 +1,6 @@
 import { BriefingHeader } from './BriefingHeader'
 import { briefingToday as today, useDailyBriefing } from './use-daily-briefing'
+import type { ToastFn } from '@/lib/toast-store'
 import { distinctWatchedTopics } from '@/core/briefing-stats-pure'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -33,7 +34,7 @@ type DailyBriefingModalProps = {
   onClearAlerts: () => void
   onJumpTopic: (topicId: string) => void
   onJumpAlert: (alert: AlertItem) => void
-  onToast: (message: string) => void
+  onToast: ToastFn
   onClose: () => void
 }
 

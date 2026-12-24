@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useCopilotDrawerOpen } from '@/components/drawers/copilot-visibility'
 import { dismissEditorialMenu, useEditorialMenuOpen } from '@/lib/editorial-context-menu'
 import { useAnimatedPresence } from '@/lib/use-animated-presence'
 import type { useWorkspace } from '@/lib/workspace-store'
@@ -23,6 +24,8 @@ export function useWorkspaceOverlayState(input: OverlayInput) {
   const hasDrawer = drawer !== null
   const hasBlockingModal = [commandPaletteOpen, quickCaptureOpen, exportOpen, helpOpen, briefingOpen, topicEditor].some(Boolean)
   const editorialMenuOpen = useEditorialMenuOpen()
+  // It covers the native page but closes itself, so it stays out of the workspace's close-everything set.
+  const copilotOpen = useCopilotDrawerOpen()
   const hasAnyOverlay = hasDrawer || hasBlockingModal || editorialMenuOpen
   useEffect(() => {
     if (hasDrawer || hasBlockingModal || settingsOpen || recovery) dismissEditorialMenu()
@@ -37,7 +40,7 @@ export function useWorkspaceOverlayState(input: OverlayInput) {
   const helpPresence = useAnimatedPresence(helpOpen, 160)
 
   const coveringLayers = [
-    utilityMenuOpen, categoryMenuOpen, settingsOpen, hasAnyOverlay,
+    utilityMenuOpen, categoryMenuOpen, settingsOpen, hasAnyOverlay, copilotOpen,
     settingsPresence.mounted, drawerPresence.mounted, commandPalettePresence.mounted,
     capturePresence.mounted, exportPresence.mounted, helpPresence.mounted,
   ]

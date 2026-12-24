@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ExternalLink, Languages, Loader2, RefreshCw } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import type { ExternalComment } from '@/contracts/r22'
 import { useI18n } from '@/i18n/useI18n'
@@ -19,7 +20,7 @@ export interface CommentThreadItemProps {
   node: CommentThreadNode
   contextHeadline?: string
   sourceUrl?: string
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 function countDescendants(node: CommentThreadNode): number {
@@ -36,7 +37,7 @@ const ACTION_BUTTON_CLASS =
 function useCommentFreeTranslation(
   comment: ExternalComment,
   contextHeadline: string | undefined,
-  onToast: ((message: string) => void) | undefined,
+  onToast: ToastFn | undefined,
 ) {
   const { t } = useI18n()
   const { settings } = useSettings()
@@ -62,7 +63,7 @@ function useCommentFreeTranslation(
     if (controller.signal.aborted) return
     if (!result || (result.errorCode && result.errorCode !== 'aborted')) {
       setTranslateFailed(true)
-      onToast?.(t('r22.comments.translateFailed'))
+      onToast?.(t('r22.comments.translateFailed'), 'error')
       return
     }
     setShowTranslation(true)
@@ -185,7 +186,7 @@ function CommentReplies({
   replies: CommentThreadNode[]
   contextHeadline?: string
   sourceUrl?: string
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)

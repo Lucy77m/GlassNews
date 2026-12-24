@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { Download, Search, Sparkles, X } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { RailColumn } from '@/components/common/RailColumn'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
@@ -22,7 +23,7 @@ type EntityArchiveSearchRailProps = {
   profile: EntityProfileResult | null
   onExport: () => void
   onAddToMainline: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 export function EntityArchiveSearchRail({
@@ -133,7 +134,7 @@ export function EntityArchiveSearchRail({
                 title={`${profile.entity} · ${t('r23.entity.title')}`}
                 excerpt={`${t('r23.entity.topicCount', { count: profile.topicCount })} / ${t('r23.entity.sourceCount', { count: profile.sourceCount })}`}
                 compact
-                onAdded={() => onToast?.(t('r23.entity.exported'))}
+                onAdded={() => onToast?.(t('r23.entity.exported'), 'success')}
               />
             </div>
             <p className="gn-meta text-[var(--ink-subtle)]">{t('r23.entity.generatedAt', { time: formatRelativeTimeZh(profile.generatedAt) })}</p>

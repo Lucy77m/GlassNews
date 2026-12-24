@@ -165,7 +165,7 @@ export function useChannelFeed(model: ReturnType<typeof useChannelOverview>) {
   const handleOpenItemInNewTab = useCallback(
     (item: SourceItem) => {
       const result = openReaderTabInDeck(item)
-      if (result.replacedId) onToast?.(t('r20.tabs.maxReached'))
+      if (result.replacedId) onToast?.(t('r20.tabs.maxReached'), 'warning')
       handleExplicitSelectItem(item)
     },
     [handleExplicitSelectItem, onToast, t],
@@ -183,7 +183,7 @@ export function useChannelFeed(model: ReturnType<typeof useChannelOverview>) {
     const keys = keywordFilteredItems.map((item) => toUrlReadKey(item.url)).filter(Boolean)
     readState.markManyRead(keys)
     setPinnedReadUrl(null)
-    onToast?.(t('channels.currentChannelListMarkedAs'))
+    onToast?.(t('channels.currentChannelListMarkedAs'), 'success')
   }, [setPinnedReadUrl, keywordFilteredItems, onToast, readState, t])
 
   const handleSyncFolder = useCallback(async () => {
@@ -200,22 +200,22 @@ export function useChannelFeed(model: ReturnType<typeof useChannelOverview>) {
     if (!selectedFolder || folderReading) return
     const bridge = getR21Bridge()
     if (!bridge) {
-      onToast?.(t('r22.newsstand.folderReadFailed'))
+      onToast?.(t('r22.newsstand.folderReadFailed'), 'error')
       return
     }
     setFolderReading(true)
     try {
       const res = await bridge.stats.batchMarkRead({ scope: 'channel', feedUrls: selectedFolderUrls })
       if (!res.ok) {
-        onToast?.(t('r22.newsstand.folderReadFailed'))
+        onToast?.(t('r22.newsstand.folderReadFailed'), 'error')
       } else if (res.affected === 0) {
-        onToast?.(t('r22.newsstand.folderReadNone', { name: selectedFolder.name }))
+        onToast?.(t('r22.newsstand.folderReadNone', { name: selectedFolder.name }), 'warning')
       } else {
-        onToast?.(t('r22.newsstand.folderMarkedRead', { name: selectedFolder.name, count: res.affected }))
+        onToast?.(t('r22.newsstand.folderMarkedRead', { name: selectedFolder.name, count: res.affected }), 'success')
         await readState?.reload()
       }
     } catch {
-      onToast?.(t('r22.newsstand.folderReadFailed'))
+      onToast?.(t('r22.newsstand.folderReadFailed'), 'error')
     } finally {
       setFolderReading(false)
     }

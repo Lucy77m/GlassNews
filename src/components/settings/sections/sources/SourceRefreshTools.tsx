@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { useI18n } from '@/i18n/useI18n'
 import { DEFAULT_SETTINGS } from '@/settings/defaults'
 import type { DesktopSettingsV1 } from '@/settings/schema'
@@ -13,7 +14,7 @@ export function SourceRefreshTools({
 }: {
   sources: DesktopSettingsV1['sources']
   onRefresh?: () => Promise<unknown>
-  onToast: (message: string) => void
+  onToast: ToastFn
 }) {
   const { t } = useI18n()
   const ds = DEFAULT_SETTINGS.sources

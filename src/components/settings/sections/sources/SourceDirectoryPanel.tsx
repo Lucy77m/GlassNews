@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, FolderPlus, Plus, Search, X } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { TopicCategory } from '@/contracts/glassnews'
 import type { FeedGroupNode } from '@/contracts/r22'
@@ -30,7 +31,7 @@ export function SourceDirectoryPanel({
   onToast,
 }: {
   settings: DesktopSettingsV1
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
@@ -74,7 +75,7 @@ export function SourceDirectoryPanel({
     onToast?.(t(
       subscribed ? 'r22.directory.unsubscribedToast' : 'r22.directory.subscribedToast',
       { label: entry.label },
-    ))
+    ), 'success')
   }
 
   const refreshFolders = async () => {
@@ -91,7 +92,7 @@ export function SourceDirectoryPanel({
   const assignToFolder = async (entry: SourceDirectoryEntry, groupId?: string, groupName?: string) => {
     const bridge = getR22Bridge()
     if (!bridge) {
-      onToast?.(t('r22.directory.folderFailed'))
+      onToast?.(t('r22.directory.folderFailed'), 'error')
       return
     }
     try {
@@ -102,15 +103,15 @@ export function SourceDirectoryPanel({
         ...(groupName ? { groupName } : {}),
       })
       if (result?.ok) {
-        onToast?.(t('r22.directory.folderDone', { name: result.groupPath ?? groupName ?? '' }))
+        onToast?.(t('r22.directory.folderDone', { name: result.groupPath ?? groupName ?? '' }), 'success')
         setPendingFolderEntryId(null)
         setNewFolderName('')
         await refreshFolders()
       } else {
-        onToast?.(t('r22.directory.folderFailed'))
+        onToast?.(t('r22.directory.folderFailed'), 'error')
       }
     } catch {
-      onToast?.(t('r22.directory.folderFailed'))
+      onToast?.(t('r22.directory.folderFailed'), 'error')
     }
   }
 
@@ -140,7 +141,7 @@ export function SourceDirectoryPanel({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('r22.directory.searchPlaceholder')}
             aria-label={t('r22.directory.searchPlaceholder')}
-            className="gn-meta w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] py-1.5 pl-7 pr-2 text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+            className="gn-meta w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] py-1.5 pl-7 pr-2 text-[var(--ink)] focus:border-[var(--accent)]"
           />
         </label>
         <select
@@ -276,7 +277,7 @@ export function SourceDirectoryPanel({
                       placeholder={t('r22.directory.folderNamePlaceholder')}
                       aria-label={t('r22.directory.folderNamePlaceholder')}
                       maxLength={120}
-                      className="gn-meta min-w-[160px] flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+                      className="gn-meta min-w-[160px] flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)] focus:border-[var(--accent)]"
                     />
                     <EditorialButton
                       variant="primary"

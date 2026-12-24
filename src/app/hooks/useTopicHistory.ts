@@ -46,7 +46,7 @@ export function useTopicHistory(
         setChanges(changes)
       })
       .catch(() => {
-        if (active) showToast(t('common.failedToLoadTopicHistory'))
+        if (active) showToast(t('common.failedToLoadTopicHistory'), 'error')
       })
     return () => {
       active = false

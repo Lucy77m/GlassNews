@@ -94,6 +94,10 @@ export function usePulseNavigation({
   const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
   const showRegions = settings.sources.networkMode === 'global' || clusters.some(c => c.sources.some(s => s.region === 'en'))
+  const frontPageBridge = getFrontPageBridge()
+  const overviewDefault = Boolean(frontPageBridge) && (settings.reading.frontPageDefault ?? 'overview') === 'overview'
+  const [frontMode, setFrontMode] = useState<'overview' | 'reading' | 'difference' | 'list'>(overviewDefault ? 'overview' : 'reading')
+  const [differenceTarget, setDifferenceTarget] = useState<{ topicId: string; difference: ReportDifference } | null>(null)
   const domainSyncKey = `${domainFilter}\n${settings.sources.networkMode}`
   const [prevDomainSyncKey, setPrevDomainSyncKey] = useState(domainSyncKey)
   if (prevDomainSyncKey !== domainSyncKey) {
@@ -101,6 +105,11 @@ export function usePulseNavigation({
     setSelection({ category: domainFilter, id: 'all' })
     setRegionFilter('all')
     setPinnedReadId(null)
+    // A comparison belongs to the previous category; the front page itself stays open.
+    if (frontMode === 'difference') {
+      setFrontMode('reading')
+      setDifferenceTarget(null)
+    }
   }
   useEffect(() => {
     if (domainFilter !== 'hot') return
@@ -109,22 +118,14 @@ export function usePulseNavigation({
     return () => window.clearInterval(timer)
   }, [domainFilter])
   const [readingSource, setReadingSource] = useState<{ clusterId: string; source: SourceItem } | null>(null)
-  const frontPageBridge = getFrontPageBridge()
-  const overviewDefault = Boolean(frontPageBridge) && (settings.reading.frontPageDefault ?? 'overview') === 'overview'
-  const [frontMode, setFrontMode] = useState<'overview' | 'reading' | 'difference' | 'list'>(overviewDefault ? 'overview' : 'reading')
-  const [differenceTarget, setDifferenceTarget] = useState<{ topicId: string; difference: ReportDifference } | null>(null)
   const [frontPageTick, setFrontPageTick] = useState(0)
   const overviewScrollRef = useRef<HTMLDivElement | null>(null)
   const detailScrollRef = useRef<HTMLDivElement | null>(null)
   const savedOverviewScroll = useRef(0)
   const [prevSelectedClusterId, setPrevSelectedClusterId] = useState(selectedClusterId)
   if (prevSelectedClusterId !== selectedClusterId) {
-    const previous = prevSelectedClusterId
+    // The list also reselects after a category, filter or refresh; only an explicit opening may enter reading.
     setPrevSelectedClusterId(selectedClusterId)
-    if (previous && selectedClusterId) {
-      setFrontMode('reading')
-      setDifferenceTarget(null)
-    }
     if (readingSource?.clusterId !== selectedClusterId) setReadingSource(null)
   }
   const leaveOverview = useCallback(() => {
@@ -155,7 +156,7 @@ export function usePulseNavigation({
   const handleOpenTopicFromFrontPage = useCallback(async (topicId: string) => {
     if (!clusters.some(({ id }) => id === topicId)) {
       const status = await onEnsureTopic?.(topicId)
-      if (status !== 'already' && status !== 'added') { onToast?.(t('pulse.r16.missing')); return }
+      if (status !== 'already' && status !== 'added') { onToast?.(t('pulse.r16.missing'), 'error'); return }
       onResetDomain()
     }
     openTopicForReading(topicId)

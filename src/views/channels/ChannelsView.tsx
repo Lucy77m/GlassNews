@@ -315,8 +315,16 @@ function ChannelSourceRail({ model, feed }: ChannelPaneProps) {
         <p className="gn-meta truncate text-[var(--vermilion)]" title={activeStatus.lastError}>{activeStatus.lastError}</p>
       )}
     >
-      {nextPage && <button disabled={loadingItems} onClick={nextPage} aria-live="polite">{loadError ? loadError+t('channels.tryAgain') : t('channels.loadMore')}</button>}
       <ChannelRailRows model={model} feed={feed} />
+      {nextPage && (
+        <div data-channel-paging="" className="space-y-2 px-3 py-3">
+          {loadError && <p role="alert" className="gn-meta break-words text-[var(--vermilion)]">{loadError}</p>}
+          <button type="button" disabled={loadingItems} onClick={nextPage}
+            className="gn-meta w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50">
+            {loadError ? t('common.retry') : t('channels.loadMore')}
+          </button>
+        </div>
+      )}
     </RailColumn>
   )
 }

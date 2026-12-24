@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search } from 'lucide-react'
 import { MoreActions } from '@/components/common/MoreActions'
@@ -197,7 +198,7 @@ function renderHighlightTools({
   savedNote: string | undefined
   savedTags: string[] | undefined
   settings: SettingsV1 | undefined
-  onToast: ((message: string) => void) | undefined
+  onToast: ToastFn | undefined
   t: ReturnType<typeof useI18n>['t']
 }) {
   return (
@@ -218,8 +219,8 @@ function renderHighlightTools({
         })
         void navigator.clipboard
           ?.writeText(built.markdown)
-          .then(() => onToast?.(t('common.markdownNoteCopied')))
-          .catch(() => onToast?.(t('modals.copyFailedPleaseCheckClipboard')))
+          .then(() => onToast?.(t('common.markdownNoteCopied'), 'success'))
+          .catch(() => onToast?.(t('modals.copyFailedPleaseCheckClipboard'), 'error'))
       }}
     >{t('common.copyMarkdown')}</button>
   )

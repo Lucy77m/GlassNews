@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ShieldOff } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassSlideToConfirm } from '@/components/liquid-glass'
 import { clearAllCredentials, resetAllSettings } from '@/settings/store'
@@ -15,7 +16,7 @@ export function DangerZoneSection({
   credentialCount: number
   unlistedVault: boolean
   onVaultCleared: () => void
-  onToast: (message: string) => void
+  onToast: ToastFn
 }) {
   const { t } = useI18n()
   const [confirmClearKeys, setConfirmClearKeys] = useState(false)
@@ -51,9 +52,9 @@ export function DangerZoneSection({
                     try {
                       await clearAllCredentials()
                       onVaultCleared()
-                      onToast(t('settings.allSavedKeysCleared'))
+                      onToast(t('settings.allSavedKeysCleared'), 'success')
                     } catch {
-                      onToast(t('settings.clearingFailedPleaseCheckThe2'))
+                      onToast(t('settings.clearingFailedPleaseCheckThe2'), 'error')
                     } finally {
                       setClearingKeys(false)
                       setConfirmClearKeys(false)
@@ -85,7 +86,7 @@ export function DangerZoneSection({
                 resetAfter={1200}
                 onConfirm={async () => {
                   await resetAllSettings()
-                  onToast(t('settings.allDefaultSettingsRestoredLocal'))
+                  onToast(t('settings.allDefaultSettingsRestoredLocal'), 'success')
                 }}
               >{t('settings.slideToConfirmRestoreAll')}</GlassSlideToConfirm>
             </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, Plus, Rss, Search } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { DiscoveredFeedCandidate } from '@/contracts/provenance'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
@@ -14,7 +15,7 @@ export function FeedDiscoveryPanel({
 }: {
   settings: SettingsV1
   initialUrl?: string
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   const bridge = getProvenanceBridge()
@@ -58,7 +59,7 @@ export function FeedDiscoveryPanel({
         },
       }
     })
-    onToast?.(t('r18.discovery.subscribed', { title: candidate.title }))
+    onToast?.(t('r18.discovery.subscribed', { title: candidate.title }), 'success')
   }
 
   return (

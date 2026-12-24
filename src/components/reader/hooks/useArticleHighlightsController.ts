@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { decodeDisplayEntities } from '@/lib/editorial-display'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ArticleDocument } from '@/contracts/backend'
@@ -34,7 +35,7 @@ export function useArticleHighlightsController({
   inWebMode: boolean
   loading: boolean
   onHighlightScrolled?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   scrollToHighlightId?: string
 }) {
   const { t } = useI18n()
@@ -101,8 +102,8 @@ export function useArticleHighlightsController({
       void navigator.clipboard
         .writeText(formatted)
         .then(
-          () => onToast?.(t('common.copiedWithSourceCitation')),
-          () => onToast?.(t('common.clipboardIsNotAvailable')),
+          () => onToast?.(t('common.copiedWithSourceCitation'), 'success'),
+          () => onToast?.(t('common.clipboardIsNotAvailable'), 'error'),
         )
     },
     [activeSource, displayTitle, onToast, t],
@@ -223,7 +224,7 @@ export function useArticleHighlightsController({
           note: note ?? toolbarState.existing.note,
           category: nextCategory,
         })
-        if (updated) onToast?.(t('common.excerptUpdated'))
+        if (updated) onToast?.(t('common.excerptUpdated'), 'success')
       } else {
         const created = await createHighlight({
           articleUrl: activeSource.url,
@@ -240,7 +241,7 @@ export function useArticleHighlightsController({
           category: nextCategory,
           note: note ?? '',
         })
-        if (created) onToast?.(t('common.savedToLocalExcerpt'))
+        if (created) onToast?.(t('common.savedToLocalExcerpt'), 'success')
       }
       window.getSelection()?.removeAllRanges()
       setToolbarState(null)
@@ -251,7 +252,7 @@ export function useArticleHighlightsController({
   const handleDeleteHighlight = useCallback(
     async (id: string) => {
       const ok = await removeHighlight(id)
-      if (ok) onToast?.(t('common.excerptRemoved'))
+      if (ok) onToast?.(t('common.excerptRemoved'), 'success')
       setToolbarState(null)
     },
     [onToast, removeHighlight, t],

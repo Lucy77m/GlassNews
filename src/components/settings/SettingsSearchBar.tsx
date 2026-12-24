@@ -177,7 +177,7 @@ export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps
   return (
     <div ref={rootRef} className="relative min-w-0 flex-1">
       <div className="flex min-w-0 items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5 focus-within:border-[var(--rule-strong)]">
+        <div className="gn-focus-frame flex min-w-0 flex-1 items-center gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5">
           <Search size={13} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
           <input
             type="text"

@@ -322,7 +322,7 @@ describe('Phase 2: regressions', () => {
     const { readFileSync } = await import('node:fs')
     const { resolve } = await import('node:path')
     const toolbar = readFileSync(resolve(__dirname, '..', 'src/components/reader/ArticleToolbar.tsx'), 'utf8')
-    expect(toolbar).toMatch(/writeText\(built\.markdown\)[\s\S]*?\.then\(\(\) => onToast\?\.\(t\('common\.markdownNoteCopied'\)\)\)[\s\S]*?\.catch\(\(\) => onToast\?\.\(t\('modals\.copyFailedPleaseCheckClipboard'\)\)\)/)
+    expect(toolbar).toMatch(/writeText\(built\.markdown\)[\s\S]*?\.then\(\(\) => onToast\?\.\(t\('common\.markdownNoteCopied'\), 'success'\)\)[\s\S]*?\.catch\(\(\) => onToast\?\.\(t\('modals\.copyFailedPleaseCheckClipboard'\), 'error'\)\)/)
   })
 
   it('keeps quick-capture input and inline error when submission fails, then clears on success', async () => {

@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { editorialTriggerProps, isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import { readerTopicHeat } from '@/core/r29-source-metrics'
@@ -45,7 +46,7 @@ export type ArticleReaderPaneProps = {
   onToggleSave: (source: SourceItem) => void
   onOpenAiDesk?: (source: SourceItem) => void
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   savedNote?: string
   savedTags?: string[]
   scrollToHighlightId?: string | null

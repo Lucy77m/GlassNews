@@ -1,4 +1,5 @@
 import { useId, useRef, type KeyboardEvent, type RefObject } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { DossierEvidencePacket } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
 import { cn } from '@/lib/utils'
@@ -23,7 +24,7 @@ interface PaneProps {
   record: ReturnType<typeof useDossierRecordWrites>
   materials: ReturnType<typeof useDossierMaterialEdits>
   settings?: DesktopSettingsV1
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 function nextTab(index: number, key: string) {

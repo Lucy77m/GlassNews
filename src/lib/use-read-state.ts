@@ -75,7 +75,7 @@ export function useReadState(): ReadStateController {
       return next
     })
     void getPlatformAdapter().readState.markRead(normalized).catch(() => {
-      showToast(tr('pulse.r16.failure'))
+      showToast(tr('pulse.r16.failure'), 'error')
       void reload()
     })
   }, [reload])
@@ -97,7 +97,7 @@ export function useReadState(): ReadStateController {
       return next
     })
     void getPlatformAdapter().readState.markUnread(normalized).catch(() => {
-      showToast(tr('pulse.r16.failure'))
+      showToast(tr('pulse.r16.failure'), 'error')
       void reload()
     })
   }, [reload])

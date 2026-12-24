@@ -18,6 +18,7 @@ const PulseView=lazy(()=>import('@/views/pulse/PulseView').then(m=>({default:m.P
 // WatchlistView 保持静态导入：其模块名含品牌词，动态 import 字符串会被文案守卫误判为外露词。
 import { WatchlistView } from '@/views/watchlist/WatchlistView'
 import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
+import { openRealtimeTopic } from '../open-topic'
 import { useI18n } from '@/i18n/useI18n'
 
 type ActiveViewRouterProps = Pick<DesktopWorkspace,
@@ -41,7 +42,7 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'activeCustomTopic'
   | 'domainFilter'
   | 'rightRailCollapsed'
-  | 'setSelectedClusterId'
+  | 'setSelectedClusterId' | 'setDomainFilter'
   | 'setDrawer'
   | 'setQuickCaptureOpen'
   | 'setBriefingOpen'
@@ -273,7 +274,7 @@ function GithubRoute(props: ActiveViewRouterProps) {
       collapsed={props.rightRailCollapsed} suppressed={props.webViewSuppressed}
       settings={props.settings}
       onOpenPatSettings={() => props.openSettingsTarget('github-pat')}
-      onSelectTopic={(id) => { props.setSelectedClusterId(id); props.navigateView('realtime') }} />
+      onSelectTopic={(id) => void openRealtimeTopic(props, id)} />
   )
 }
 
@@ -292,10 +293,7 @@ function WatchlistRoute(props: ActiveViewRouterProps) {
       readState={props.readState}
       rightRailCollapsed={props.rightRailCollapsed}
       webViewSuppressed={props.webViewSuppressed}
-      onSelectClusterInRealtime={(id) => {
-        props.setSelectedClusterId(id)
-        props.navigateView('realtime')
-      }}
+      onSelectClusterInRealtime={(id) => void openRealtimeTopic(props, id)}
       onSetTrackingStatus={props.handleSetTrackingStatus}
       onTogglePin={props.handleTogglePin}
       onSaveSnapshot={props.handleSaveSnapshot}

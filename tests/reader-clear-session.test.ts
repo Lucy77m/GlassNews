@@ -132,9 +132,9 @@ describe('reader website session cleanup', () => {
     expect(host.querySelector('[data-mode]')?.getAttribute('data-auto-translation-suppressed')).toBe('true')
     expect(host.querySelector('[aria-label="刷新网页"]')).toBeNull()
     expect(open).not.toHaveBeenCalled()
-    expect(onToast).toHaveBeenCalledExactlyOnceWith(outcome === 'success'
-      ? '已清理内嵌网页登录会话与缓存。'
-      : '未能清理内嵌网页登录会话与缓存，请重试。')
+    expect(onToast).toHaveBeenCalledExactlyOnceWith(...(outcome === 'success'
+      ? ['已清理内嵌网页登录会话与缓存。', 'success']
+      : ['未能清理内嵌网页登录会话与缓存，请重试。', 'error']))
   })
 })
 

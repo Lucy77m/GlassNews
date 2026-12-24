@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
 import type { SourceErrorKind, SourceHealthLevel, SourceHealthProbeResult } from '@/contracts/r9'
@@ -84,7 +85,7 @@ export function SourceHealthDetails({ status }: { status?: Status }) {
 }
 
 function useSourceHealthProbe(sources: Sources, lists: ReturnType<typeof buildSyncAllOptionsFromSettings>,
-  onToast: (message: string) => void, onRefresh?: () => Promise<unknown>,
+  onToast: ToastFn, onRefresh?: () => Promise<unknown>,
 ) {
   const { t } = useI18n()
   const [last, setLast] = useState<{ mode: Sources['networkMode']; report: SourceHealthProbeResult }>()
@@ -113,10 +114,11 @@ function useSourceHealthProbe(sources: Sources, lists: ReturnType<typeof buildSy
         const checked = report.summary.total - skipped
         onToast(report.error ?? (checked > 0
           ? t('settings.sourcesDetectedAnomalies', { total: checked, failing: report.summary.failing })
-          : skipped ? t('r30.sourceHealth.allSkipped') : t('settings.thereIsNoSourceTo')))
+          : skipped ? t('r30.sourceHealth.allSkipped') : t('settings.thereIsNoSourceTo')),
+        report.error ? 'error' : checked > 0 && !report.summary.failing ? 'success' : 'warning')
       }
     } catch {
-      if (canPublish()) onToast(t('settings.theSourcePhysicalExaminationFailed'))
+      if (canPublish()) onToast(t('settings.theSourcePhysicalExaminationFailed'), 'error')
     } finally {
       inFlight.current = false
       life.finish(setProbing, currentView)
@@ -132,7 +134,7 @@ export function useSourceHealth({
   sources: Sources
   adapterStatuses: SourceAdapterStatus[]
   syncStatuses: BackendSyncStatus[]
-  onToast: (message: string) => void
+  onToast: ToastFn
   onRefresh?: () => Promise<unknown>
 }) {
   const { t } = useI18n()
@@ -146,7 +148,7 @@ export function useSourceHealth({
     const { changed } = disableObservedRss(getSettingsSnapshot().settings.sources, keys)
     if (!changed) return
     updateSettings((previous) => ({ ...previous, sources: disableObservedRss(previous.sources, keys).sources }))
-    onToast(t('r30.sourceHealth.disabledRss', { count: changed }))
+    onToast(t('r30.sourceHealth.disabledRss', { count: changed }), 'success')
   }
   const health: PanelHealth = { counts: insights.counts, report, insights }
   return { health, ...probe, disableFailures, failedCount: insights.repeatedlyFailingRss.size }

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { AlertTriangle, CheckCircle2, FileText, Save, ShieldCheck } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { DossierEvidencePacket, DossierPlatform, SelfCheckReport, TopicDossier } from '@/contracts/dossier'
 import { buildCreatorBrief } from '@/lib/creator-briefs'
 import { runDossierSelfCheck } from '@/lib/dossier-self-check'
@@ -14,7 +15,7 @@ interface DossierCheckPanelProps {
   packet: DossierEvidencePacket
   platform: DossierPlatform
   onSavedDraft: (saved: TopicDossier) => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onMaterials: () => void
 }
 
@@ -111,7 +112,7 @@ export function DossierCheckPanel({ packet, platform, onSavedDraft, onToast, onM
   function handleSaveDraft() {
     void save.run(async () => expectDossierValue(await requireDossierBridge().update(id, { draftMarkdown: draft })), () => {
       setEdited((previous) => previous === draft ? null : previous)
-      onToast?.(t('dossier.savedSuccess'))
+      onToast?.(t('dossier.savedSuccess'), 'success')
     }, onSavedDraft)
   }
 

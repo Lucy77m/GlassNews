@@ -201,7 +201,7 @@ describe('Phase 3: standalone capture outcome and quick-capture polish', () => {
     const handlers = readFileSync(resolve(__dirname, '..', 'src/app/hooks/useWorkspaceHandlers.ts'), 'utf8')
     const app = readFileSync(resolve(__dirname, '..', 'src/app/App.tsx'), 'utf8')
     expect(modals).toMatch(/<QuickCaptureModal[\s\S]*?onSubmit=\{\(payload\) => props\.handleCaptureSubmit\(payload, undefined, \{ suppressToast: true \}\)\}/)
-    expect(handlers).toMatch(/if \(!options\?\.suppressToast\) showToast\(message\)/)
+    expect(handlers).toMatch(/if \(!options\?\.suppressToast\) showToast\(message, 'error'\)/)
     expect(app).toMatch(/return \{ saved: true, notified: outcome\.notified \}/)
     expect(app).toMatch(/await handleCaptureSubmit\(payload, undefined, \{ suppressToast: true \}\)/)
   })

@@ -104,9 +104,9 @@ function ArticleSourceMenu({ inWebMode, readerWebApi, clearingWebSession, clearW
         <button type="button" disabled={clearingWebSession} onClick={() => {
           void clearWebSession()
             .then((ok) => onToast?.(
-              ok ? t('common.theEmbeddedWebLoginSession') : t('common.failedToClearEmbeddedWeb'),
+              ok ? t('common.theEmbeddedWebLoginSession') : t('common.failedToClearEmbeddedWeb'), ok ? 'success' : 'error',
             ))
-            .catch(() => onToast?.(t('common.failedToClearEmbeddedWeb')))
+            .catch(() => onToast?.(t('common.failedToClearEmbeddedWeb'), 'error'))
         }}>{t('common.cleanLoginSession')}</button>
       )}
       {hasValidExternalUrl && <button type="button" onClick={() => void openExternalUrl(activeSource.url)}>{t('common.openOriginalTextInBrowser')}</button>}
@@ -115,7 +115,7 @@ function ArticleSourceMenu({ inWebMode, readerWebApi, clearingWebSession, clearW
           type="button"
           onClick={() => {
             const started = startArticleListening(activeSource.title || activeSource.sourceLabel || activeSource.url, doc.blocks)
-            if (!started) onToast?.(t('r20.audio.noSegments'))
+            if (!started) onToast?.(t('r20.audio.noSegments'), 'warning')
           }}
         >{t('r20.audio.listenArticle')}</button>
       )}

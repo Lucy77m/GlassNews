@@ -14,6 +14,8 @@ export function EditorialDossierItems({
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<ListState>({ status: 'loading' })
   const pending = useRef(false)
+  /** Created by an attempt whose item write failed; a retry fills it instead of making another. */
+  const createdRef = useRef<Pick<DossierSummary, 'id' | 'title'> | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     const bridge = getDossierBridge()
@@ -31,19 +33,20 @@ export function EditorialDossierItems({
     if (!bridge || pending.current) return
     pending.current = true
     setBusy(true)
-    let created = false
+    let created = !target && createdRef.current !== null
     try {
-      const dossier = target ?? await bridge.create({ title: input.title.trim().slice(0, 48) || t('dossier.addToDossier'), targetPlatform: 'wechat' })
+      const dossier = target ?? createdRef.current ?? await bridge.create({ title: input.title.trim().slice(0, 48) || t('dossier.addToDossier'), targetPlatform: 'wechat' })
       created = !target
+      if (created) createdRef.current = dossier
       const result = await bridge.addItem(dossier.id, input)
       if (!result) {
-        showToast(t(created ? 'r30.editorial.dossierPartial' : 'r30.editorial.dossierFailed'))
+        showToast(t(created ? 'r30.editorial.dossierPartial' : 'r30.editorial.dossierFailed'), 'error')
         return
       }
-      showToast(t('dossier.addedToDossier') + ' · ' + dossier.title)
+      showToast(t('dossier.addedToDossier') + ' · ' + dossier.title, 'success')
       onDone()
     } catch {
-      showToast(t(created ? 'r30.editorial.dossierPartial' : 'r30.editorial.dossierFailed'))
+      showToast(t(created ? 'r30.editorial.dossierPartial' : 'r30.editorial.dossierFailed'), 'error')
     } finally {
       pending.current = false
       setBusy(false)

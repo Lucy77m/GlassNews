@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import type { SourceAdapterStatus } from '@/contracts/backend'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
 import type { ReadStateController } from '@/lib/use-read-state'
@@ -32,6 +33,6 @@ export type ChannelsViewProps = {
   onOpenAiDeskForSource: (source: SourceItem) => void
   onOpenSourcesSettings: () => void
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   readState?: ReadStateController
 }

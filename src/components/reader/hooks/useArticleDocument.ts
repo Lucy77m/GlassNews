@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import { resolveDistinctSummary } from '@/lib/editorial-display'
 import type { ArticleDocument } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
@@ -20,7 +21,7 @@ function formatDurationClock(sec?: number): string | null {
 export function useArticleDocument(
   activeSource: SourceItem,
   settings?: SettingsV1,
-  onToast?: (message: string) => void,
+  onToast?: ToastFn,
   onOpenTranslationSettings?: () => void,
 ) {
   const { t } = useI18n()
@@ -83,7 +84,7 @@ export function useArticleDocument(
   const handleForceRefresh = () => {
     forceRefresh.current = true
     setRefreshToken((n) => n + 1)
-    onToast?.(t('common.reCrawlingTheText'))
+    onToast?.(t('common.reCrawlingTheText'), 'info')
   }
   const displayTitle = doc?.title?.trim() || activeSource.title
   const byline = doc?.byline || doc?.richMeta?.author || activeSource.authorHandle
@@ -151,12 +152,12 @@ export function useArticleDocument(
         if (res.errorCode === 'missing_credential' && onOpenTranslationSettings) {
           onOpenTranslationSettings()
         }
-        onToast?.(res.errorMessage)
+        onToast?.(res.errorMessage, 'error')
       } else if (res.translatedCount > 0) {
         onToast?.(
           engineOverride === 'byok-llm'
             ? t('common.paragraphTextHasBeenUpdated', { translatedCount: res.translatedCount })
-            : t('common.completedTranslationOfParagraphs', { translatedCount: res.translatedCount }),
+            : t('common.completedTranslationOfParagraphs', { translatedCount: res.translatedCount }), 'success',
         )
       }
     } finally {

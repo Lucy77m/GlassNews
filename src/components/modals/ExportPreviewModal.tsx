@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -29,7 +30,7 @@ type ExportPreviewModalProps = {
   /** R10：该议题最新趋势推演摘要，可勾选附带导出。 */
   swarmDigest?: SwarmExportDigest | null
   onClose: () => void
-  onToast: (message: string) => void
+  onToast: ToastFn
 }
 
 type ExportTab = 'poster' | 'markdown'
@@ -129,9 +130,9 @@ export function ExportPreviewModal({
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
       await navigator.clipboard.writeText(markdown)
-      onToast(t('modals.markdownDocumentCopiedToClipboard'))
+      onToast(t('modals.markdownDocumentCopiedToClipboard'), 'success')
     } catch {
-      onToast(t('modals.copyFailedPleaseManuallySelect'))
+      onToast(t('modals.copyFailedPleaseManuallySelect'), 'error')
     }
   }
 
@@ -142,16 +143,16 @@ export function ExportPreviewModal({
       suggestedFilename: mdFilename,
     })
     if (res.ok) {
-      onToast(t('modals.saved', { v0: res.filePath || mdFilename }))
+      onToast(t('modals.saved', { v0: res.filePath || mdFilename }), 'success')
     } else if (!res.canceled && res.error) {
-      onToast(res.error)
+      onToast(res.error, 'error')
     }
   }
 
   const writeToVault = async () => {
     if (exportingVault) return
     if (!settings?.vault.directory) {
-      onToast(t('modals.pleaseFirstBindTheLocal'))
+      onToast(t('modals.pleaseFirstBindTheLocal'), 'warning')
       return
     }
     setExportingVault(true)
@@ -170,9 +171,9 @@ export function ExportPreviewModal({
             : res.action === 'suffixed'
               ? t('modals.newArticleSavedAs')
               : t('modals.hasBeenWritten')
-        onToast(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || mdFilename }))
+        onToast(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || mdFilename }), 'success')
       } else if (res.error) {
-        onToast(res.error)
+        onToast(res.error, 'error')
       }
     } finally {
       setExportingVault(false)
@@ -183,8 +184,8 @@ export function ExportPreviewModal({
     if (!posterDataUrl) return
     const result = await saveGeneratedFile(pngFilename, posterDataUrl)
     if (result === 'canceled') return
-    if (result === 'failed') return onToast(t('r21.export.failed'))
-    onToast(t('modals.downloadInitiated', { pngFilename }))
+    if (result === 'failed') return onToast(t('r21.export.failed'), 'error')
+    onToast(t('modals.downloadInitiated', { pngFilename }), 'success')
   }
 
   return (

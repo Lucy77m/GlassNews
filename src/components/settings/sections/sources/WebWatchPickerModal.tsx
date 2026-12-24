@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import type { WebWatchPreviewResult } from '@/contracts/r20'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -20,7 +21,7 @@ type WebWatchPickerModalProps = {
   open: boolean
   initialUrl?: string
   onClose: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 const SELECTOR_FIELDS = ['itemSelector', 'titleSelector', 'linkSelector', 'summarySelector', 'dateSelector'] as const
@@ -256,7 +257,7 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
       }
       setName('')
       setNotice(t('r20.webWatch.itemsCount', { count: 0 }))
-      onToast?.(t('r20.webWatch.save'))
+      onToast?.(t('r20.webWatch.save'), 'success')
       await refreshWatches()
     } catch (err) {
       setError(t('r20.webWatch.error', { error: err instanceof Error ? err.message : '' }))

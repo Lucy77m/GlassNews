@@ -10,8 +10,7 @@ import { getR23Bridge } from '@/platform/r23-bridge'
 export interface DeepLinkRoutingHandlers {
   navigateView: (view: ViewId) => void
   openChannelsAt: (platform?: Platform, sourceUrl?: string, sourceLabel?: string) => void
-  setSelectedClusterId: (id: string) => void
-  setDomainFilter: (value: 'all') => void
+  openTopic: (id: string) => void
   setWatchTab: (tab: 'topics' | 'saved' | 'highlights' | 'dossiers') => void
   setQuickCaptureOpen: (open: boolean) => void
   setCommandPaletteOpen: (open: boolean) => void
@@ -38,9 +37,7 @@ export function useDeepLinkRouting(handlers: DeepLinkRoutingHandlers): void {
       const closePalette = () => current.setCommandPaletteOpen(false)
       if (route.kind === 'topic') {
         closePalette()
-        current.setDomainFilter('all')
-        current.setSelectedClusterId(route.id)
-        current.navigateView('realtime')
+        current.openTopic(route.id)
         return
       }
       if (route.kind === 'dossier') {

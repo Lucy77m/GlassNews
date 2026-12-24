@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { TranslationDisplayMode, TranslationEngineKind, TranslationUnitInput } from '@/contracts/translation'
 import { translateUnits } from '@/lib/translation-store'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -24,7 +25,7 @@ export function useBilingualReveal(mode: TranslationDisplayMode) {
 export function useBilingualTranslationRequest(
   { unitId, text, fieldKind, contextHeadline }: TranslationUnitInput,
   settings: SettingsV1,
-  onToast?: (message: string) => void,
+  onToast?: ToastFn,
 ) {
   const controllerRef = useRef<AbortController | null>(null)
   useEffect(() => () => controllerRef.current?.abort(), [text, settings.translation, settings.byok])
@@ -40,6 +41,6 @@ export function useBilingualTranslationRequest(
     )
     if (controller.signal.aborted) return
     controllerRef.current = null
-    if (res.errorMessage && onToast) onToast(res.errorMessage)
+    if (res.errorMessage && onToast) onToast(res.errorMessage, 'error')
   }
 }

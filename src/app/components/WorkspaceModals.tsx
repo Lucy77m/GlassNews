@@ -6,6 +6,8 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { EditorialContextMenu } from '@/components/common/EditorialContextMenu'
 import { ToastViewport } from '@/components/common/ToastViewport'
 import { showToast } from '@/lib/toast-store'
+import { openRealtimeTopic } from '../open-topic'
+import { TopicUnavailableDrawer } from '@/components/drawers/TopicUnavailableDrawer'
 import {lazy,Suspense} from 'react'
 const CustomTopicPopover=lazy(()=>import('@/components/modals/CustomTopicPopover').then(m=>({default:m.CustomTopicPopover})))
 const ChangeLogDrawer=lazy(()=>import('@/components/drawers/ChangeLogDrawer').then(m=>({default:m.ChangeLogDrawer})))
@@ -88,8 +90,7 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
   useDeepLinkRouting({
     navigateView: props.navigateView,
     openChannelsAt: props.openChannelsAt,
-    setSelectedClusterId: props.setSelectedClusterId,
-    setDomainFilter: props.setDomainFilter,
+    openTopic: (id) => void openRealtimeTopic(props, id),
     setWatchTab: props.setWatchTab,
     setQuickCaptureOpen: props.setQuickCaptureOpen,
     setCommandPaletteOpen: props.setCommandPaletteOpen,
@@ -128,7 +129,7 @@ function DrawerLayer(props: WorkspaceModalsProps) {
   const { drawerPresence, activeDrawerPayload, resolveEffectiveCluster } = props
   if (!drawerPresence.mounted || !activeDrawerPayload) return null
   const cluster = resolveEffectiveCluster(activeDrawerPayload.clusterId)
-  if (!cluster) return null
+  if (!cluster) return <TopicUnavailableDrawer exiting={drawerPresence.exiting} onClose={() => props.setDrawer(null)} />
   if (activeDrawerPayload.kind === 'contrast') {
     return (
       <ContrastDrawer
@@ -196,32 +197,32 @@ function PaletteLayer(props: WorkspaceModalsProps) {
       exiting={props.commandPalettePresence.exiting}
       onSelectReading={async (tab,id,url)=>{
         try{
-          if(tab==='saved'&&!props.savedArticles.some(a=>a.url===id)) return showToast(t('common.collectionRemoved'))
+          if(tab==='saved'&&!props.savedArticles.some(a=>a.url===id)) return showToast(t('common.collectionRemoved'), 'warning')
           const highlight=tab==='highlights' ? (await getPlatformAdapter().highlights.list({articleUrl:url,limit:500})).find(h=>h.id===id) : undefined
-          if(tab==='highlights'&&!highlight) return showToast(t('common.thisCommentCannotBeFound'))
+          if(tab==='highlights'&&!highlight) return showToast(t('common.thisCommentCannotBeFound'), 'error')
           props.setReadingTarget({id,highlight})
           props.setWatchTab(tab)
           props.navigateView('watchlist')
-        }catch{showToast(t('common.unableToReadFavoritesAnd'))}
+        }catch{showToast(t('common.unableToReadFavoritesAnd'), 'error')}
       }}
       onSelectDebate={async id=>{
         try{
           const run=await getPlatformAdapter().backend.getDebateRun(id)
           const session=run && debateSessionFromRun(run)
-          if(!session || !run) return showToast(t('common.researchAndJudgmentRecordsAre'))
-          if(!props.keywordFiltered.visible.some(c=>c.id===run.topicId)) return showToast(t('common.theTopicIsNotVisible'))
+          if(!session || !run) return showToast(t('common.researchAndJudgmentRecordsAre'), 'error')
+          if(!props.keywordFiltered.visible.some(c=>c.id===run.topicId)) return showToast(t('common.theTopicIsNotVisible'), 'warning')
           props.setDomainFilter('all')
           props.setSelectedClusterId(run.topicId)
           props.setBackendDebates(prev=>({...prev,[run.topicId]:session}))
           props.setAiDeskTab('debate')
           props.navigateView('ai_desk')
-        }catch{showToast(t('common.failedToReadJudgmentRecord'))}
+        }catch{showToast(t('common.failedToReadJudgmentRecord'), 'error')}
       }}
       onSelectCluster={async id=>{
         if(!props.keywordFiltered.visible.some(c=>c.id===id)){
           const status=await props.ensureBackendCluster(id)
-          if(status==='missing') return showToast(t('common.topicHasBeenCleared'))
-          if(status==='filtered') return showToast(t('common.topicsHaveBeenFiltered'))
+          if(status==='missing') return showToast(t('common.topicHasBeenCleared'), 'warning')
+          if(status==='filtered') return showToast(t('common.topicsHaveBeenFiltered'), 'warning')
         }
         props.setDomainFilter('all')
         props.setSelectedClusterId(id)
@@ -231,8 +232,7 @@ function PaletteLayer(props: WorkspaceModalsProps) {
         if (hit.platform) {
           props.openChannelsAt(hit.platform, hit.url, hit.sourceLabel)
         } else if (hit.topicId) {
-          props.setSelectedClusterId(hit.topicId)
-          props.navigateView('realtime')
+          void openRealtimeTopic(props, hit.topicId)
         }
       }}
       onSelectView={props.navigateView}
@@ -326,10 +326,7 @@ function BriefingLayer(props: WorkspaceModalsProps) {
       alerts={props.alerts}
       onDismissAlert={props.dismissAlert}
       onClearAlerts={props.clearAlerts}
-      onJumpTopic={(topicId) => {
-        props.setSelectedClusterId(topicId)
-        props.navigateView('realtime')
-      }}
+      onJumpTopic={(topicId) => void openRealtimeTopic(props, topicId)}
       onJumpAlert={(alert) => {
         if (alert.targetView === 'briefing') return
         if (alert.targetView === 'watchlist') {
@@ -348,8 +345,7 @@ function BriefingLayer(props: WorkspaceModalsProps) {
             props.navigateView('channels')
           }
         } else if (alert.targetId) {
-          props.setSelectedClusterId(alert.targetId)
-          props.navigateView('realtime')
+          void openRealtimeTopic(props, alert.targetId)
         }
       }}
       onToast={showToast}

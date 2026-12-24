@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { ArticleReaderPane, type ArticleReaderPaneProps } from '@/components/reader/ArticleReaderPane'
 import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import type { SourceItem } from '@/contracts/glassnews'
@@ -19,7 +20,7 @@ export function SavedArticlePane({
   onToggleSaveArticle: (source: SourceItem, clusterId?: string) => void
   onOpenDebate: (clusterId: string) => void
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onUpdateSavedArticleMeta?: (url: string, patch: { tags?: string[]; note?: string }) => void
   onRetryOfflineSnapshot?: (item: SavedArticleItem) => void
 }) {

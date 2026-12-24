@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Database, FileText, FolderOpen, RefreshCw, Trash2 } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { StorageStats } from '@/env'
 import type { OfflineMediaStats, SearchIndexStats } from '@/contracts/r8'
@@ -20,7 +21,7 @@ export function StorageMaintenanceSection({
   onRefreshBackend,
 }: {
   settings: SettingsV1
-  onToast: (message: string) => void
+  onToast: ToastFn
   onRefreshBackend?: () => Promise<unknown>
 }) {
   const { t } = useI18n()
@@ -118,7 +119,7 @@ export function StorageMaintenanceSection({
               onClick={() => {
                 const storageApi = getPlatformAdapter().desktop?.storage
                 if (!storageApi) {
-                  onToast(t('settings.theCurrentOperatingEnvironmentDoes'))
+                  onToast(t('settings.theCurrentOperatingEnvironmentDoes'), 'warning')
                   return
                 }
                 setPruningStorage(true)
@@ -145,11 +146,11 @@ export function StorageMaintenanceSection({
                     onToast(
                       totalDeleted > 0
                         ? t('settings.cleanedExpiredRecordsAndOrganized', { totalDeleted })
-                        : t('settings.theDatabaseHasBeenSorted'),
+                        : t('settings.theDatabaseHasBeenSorted'), 'success',
                     )
                   })
                   .catch(() => {
-                    onToast(t('settings.failedToOrganizeTheDatabase'))
+                    onToast(t('settings.failedToOrganizeTheDatabase'), 'error')
                   })
                   .finally(() => {
                     setPruningStorage(false)
@@ -239,11 +240,11 @@ export function StorageMaintenanceSection({
                   onToast(
                     deletedFiles > 0
                       ? t('settings.cleanedOfflinePicturesReleasedMb', { deletedFiles, v1: (freedBytes / (1024 * 1024)).toFixed(2) })
-                      : t('settings.thereIsCurrentlyNoOffline'),
+                      : t('settings.thereIsCurrentlyNoOffline'), 'success',
                   )
                 })
                 .catch(() => {
-                  onToast(t('settings.failedToCleanUpOffline'))
+                  onToast(t('settings.failedToCleanUpOffline'), 'error')
                 })
                 .finally(() => {
                   setClearingOfflineMedia(false)
@@ -276,10 +277,10 @@ export function StorageMaintenanceSection({
                 .search.rebuild()
                 .then((stats) => {
                   setSearchIndexStats(stats)
-                  onToast(t('settings.theSearchIndexHasBeen', { totalDocs: stats.totalDocs }))
+                  onToast(t('settings.theSearchIndexHasBeen', { totalDocs: stats.totalDocs }), 'success')
                 })
                 .catch(() => {
-                  onToast(t('settings.rebuildingTheSearchIndexFailed'))
+                  onToast(t('settings.rebuildingTheSearchIndexFailed'), 'error')
                 })
                 .finally(() => {
                   setRebuildingSearchIndex(false)

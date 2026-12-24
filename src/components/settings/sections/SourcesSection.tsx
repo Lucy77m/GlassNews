@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Activity, ShieldAlert } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, Platform, TopicCategory } from '@/contracts/glassnews'
@@ -56,7 +57,7 @@ export function SourcesSection({
   onSyncFeeds: () => void
   syncingFeeds: boolean
   syncStatuses: BackendSyncStatus[]
-  onToast: (message: string) => void
+  onToast: ToastFn
   onRefresh?: () => Promise<unknown>
   focusAnchor?: SettingsFocusAnchor
 }) {

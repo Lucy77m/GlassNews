@@ -37,7 +37,7 @@ function useReaderHidden(request: EditorialRequest): boolean {
     }, () => {
       if (!current) return
       dismissEditorialMenu(true, request)
-      showToast(tr('r30.editorial.coverFailed'))
+      showToast(tr('r30.editorial.coverFailed'), 'error')
     })
     return () => { current = false }
   }, [readerWeb, request])
@@ -102,9 +102,9 @@ function EditorialReadingItems({ request, choose, openDossiers }: {
   const copy = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value)
-      showToast(t('r30.editorial.copied'))
+      showToast(t('r30.editorial.copied'), 'success')
     } catch {
-      showToast(t('r30.editorial.copyFailed'))
+      showToast(t('r30.editorial.copyFailed'), 'error')
     }
   }
   const groups = [{ id: 'reading', items: editorialReadingActions(subject) }, ...(subject.extraGroups ?? [])]

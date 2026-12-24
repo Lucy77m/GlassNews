@@ -14,5 +14,5 @@ export function markListReadWithUndo(
   }))]
   if (!delta.length) return
   read.markManyRead(delta)
-  showToast({ message, actionLabel, durationMs: 5000, onAction: () => read.markManyUnread(delta) })
+  showToast({ message, tone: 'success', actionLabel, durationMs: 5000, onAction: () => read.markManyUnread(delta) })
 }

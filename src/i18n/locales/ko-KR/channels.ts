@@ -56,7 +56,6 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.thereIsNoLocalCache': '"{label}"에 대한 로컬 캐시 항목이 없습니다.',
   'channels.thereIsNoMatchingQuick': '일치하는 퀵필터 키워드가 없습니다.',
   'channels.thisEntryIsNotIn': '이 항목은 현재 채널 목록에 없습니다.',
-  'channels.tryAgain': ', 다시 시도해 보세요',
   'channels.viewAll': '모두 보기',
   'channels.viewOnlyUnread': '읽지 않은 항목만 보기',
   'channels.youCanRefreshTheSource': '소스를 새로 고쳐 최신 항목을 얻을 수 있습니다.',

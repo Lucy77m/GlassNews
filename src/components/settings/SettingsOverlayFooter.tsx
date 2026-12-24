@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
+import { resetScope } from '@/settings/reset-scope'
 import type { SettingsSectionId } from '@/settings/schema'
 import { useSettingsSaveStatus } from '@/settings/store'
 
@@ -16,7 +17,8 @@ export function SettingsOverlayFooter({
 }) {
   const { t } = useI18n()
   const { saveStatus, saveError } = useSettingsSaveStatus()
-  const currentSectionLabel = t(SETTINGS_SECTION_I18N_KEYS[section])
+  const scope = resetScope(section)
+  const resetLabel = t(scope.label ?? SETTINGS_SECTION_I18N_KEYS[section])
 
   return (
     <div className="gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-8 py-3 text-[var(--ink-muted)] max-[1180px]:px-4">
@@ -27,7 +29,7 @@ export function SettingsOverlayFooter({
       <div className="flex flex-wrap items-center gap-2.5">
         {confirmReset ? (
           <div className="flex items-center gap-1.5">
-            <span className="gn-meta text-[var(--vermilion)]">{t('common.recover')}{currentSectionLabel}{t('settings.default')}</span>
+            <span className="gn-meta text-[var(--vermilion)]">{t('common.recover')}{resetLabel}{t('settings.default')}{scope.kept && <> · {t(scope.kept)}</>}</span>
             <EditorialButton
               variant="danger"
               size="sm"

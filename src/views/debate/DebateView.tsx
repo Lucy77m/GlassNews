@@ -238,7 +238,7 @@ function DebateContent({
     <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/65 px-8 py-3">
       <div
         className={cn(
-          'flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5 shadow-[var(--shadow-card)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-focus-ring)]',
+          'gn-focus-frame flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5 shadow-[var(--shadow-card)]',
           rightRailCollapsed && 'mx-auto w-full max-w-[840px]',
         )}
       >

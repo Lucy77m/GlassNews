@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { TranslationCacheEntry, TranslationDisplayMode, TranslationUnitInput } from '@/contracts/translation'
 import { needsTranslation } from '@/lib/translation-lang'
 import { useTranslationKeySnapshot } from '@/lib/translation-store'
@@ -17,7 +18,7 @@ type BilingualTextProps = {
   variant?: 'quote' | 'title' | 'excerpt'
   quoteWrap?: boolean
   onOpenSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   className?: string
   compact?: boolean
   inline?: boolean

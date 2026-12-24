@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { KeyRound } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { DeepLTier, TranslationEngineKind } from '@/contracts/translation'
 import type { PlatformStorageBackend } from '@/platform'
@@ -24,7 +25,7 @@ export function TranslationEngineSection({
   settings: SettingsV1
   credentials: Record<string, CredentialSummaryView>
   storageBackend: PlatformStorageBackend
-  onToast: (message: string) => void
+  onToast: ToastFn
 }) {
   const { t } = useI18n()
   const { translation } = settings
@@ -55,7 +56,7 @@ export function TranslationEngineSection({
       onToast(
         storageBackend === 'electron-ipc'
           ? t('settings.deeplKeysAreSavedWith')
-          : t('settings.deeplKeySavedToCurrent'),
+          : t('settings.deeplKeySavedToCurrent'), 'success',
       )
     } catch (error) {
       setDeeplKeyError(error instanceof Error ? error.message : t('settings.saveFailed'))
@@ -157,10 +158,10 @@ export function TranslationEngineSection({
                         size="sm"
                         onClick={() => {
                           void removeProviderCredential('deepl')
-                            .then(() => onToast(t('settings.deeplLocalKeyCleared')))
+                            .then(() => onToast(t('settings.deeplLocalKeyCleared'), 'success'))
                             .catch((error: unknown) =>
                               onToast(
-                                t('settings.failedToClearDeeplKey', { v0: error instanceof Error ? error.message : t('settings.unknownError') }),
+                                t('settings.failedToClearDeeplKey', { v0: error instanceof Error ? error.message : t('settings.unknownError') }), 'error',
                               ),
                             )
                             .finally(() => setConfirmClearDeepL(false))

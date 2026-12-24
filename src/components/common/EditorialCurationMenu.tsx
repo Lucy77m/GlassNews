@@ -26,7 +26,7 @@ const REASONS: Partial<Record<ReturnType<typeof getEditorialRuleState>, I18nKey>
 export function EditorialCurationMenu({ target, page, open, back, onApply }: Props) {
   const { t } = useI18n()
   const run: RunRule = (rule) => onApply(() => {
-    if (!applyEditorialCurationRule(rule)) showToast({ message: t('r30.curation.notApplied'), presentation: 'paper' })
+    if (!applyEditorialCurationRule(rule)) showToast({ message: t('r30.curation.notApplied'), tone: 'warning', presentation: 'paper' })
   })
   if (page === 'keywords') return <KeywordMenu keywords={target.keywords} back={back} run={run} />
   if (page) return <SourceChoiceMenu sources={target.sources} back={back} run={run}

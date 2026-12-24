@@ -172,6 +172,29 @@ async function waitForR30Shell(fixture: R30Fixture) {
   await expect(page.getByRole('navigation', { name: locale === 'ja-JP' ? 'コアビュー' : '核心视图' })).toBeVisible()
 }
 
+async function launchR30(profile: string, locale: Locale, scale: Scale) {
+  const env: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
+    GLASSNEWS_DISABLE_TRAY: '1', GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1',
+    GLASSNEWS_DISABLE_SHELL_SHORTCUT: '1', PLAYWRIGHT_TEST: '1',
+  }
+  for (const name of ['ELECTRON_RENDERER_URL', 'ELECTRON_RUN_AS_NODE', 'ELECTRON_USER_DATA_DIR', 'VITEST']) delete env[name]
+  return electron.launch({
+    args: ['.', '--user-data-dir=' + profile, '--disable-background-networking', '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', '--force-device-scale-factor=' + scale],
+    chromiumSandbox: true, locale, timeout: 45_000, env,
+  })
+}
+
+/** Quits the fixture's own process and starts it again on the same disposable profile. */
+export async function restartR30(fixture: R30Fixture) {
+  await fixture.app.close()
+  fixture.app = await launchR30(checkedProfile(fixture.profile), fixture.locale, fixture.scale)
+  fixture.page = await fixture.app.firstWindow({ timeout: 30_000 })
+  fixture.page.setDefaultTimeout(10_000)
+  await waitForR30Shell(fixture)
+}
+
 export async function withR30Window(options: FixtureOptions, run: (fixture: R30Fixture) => Promise<void>) {
   const temporary = realpathSync(tmpdir())
   const profile = mkdtempSync(join(temporary, prefix))
@@ -179,21 +202,12 @@ export async function withR30Window(options: FixtureOptions, run: (fixture: R30F
   const scale = options.scale ?? 1
   const size = options.size ?? { width: 1180, height: 760 }
   let app: ElectronApplication | undefined
+  let fixture: R30Fixture | undefined
   try {
     checkedProfile(profile, temporary)
     writeFixtureSettings(profile, locale, options)
     writeFixtureTranslations(profile)
-    const env: Record<string, string> = {
-      ...Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
-      GLASSNEWS_DISABLE_TRAY: '1', GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1',
-      GLASSNEWS_DISABLE_SHELL_SHORTCUT: '1', PLAYWRIGHT_TEST: '1',
-    }
-    for (const name of ['ELECTRON_RENDERER_URL', 'ELECTRON_RUN_AS_NODE', 'ELECTRON_USER_DATA_DIR', 'VITEST']) delete env[name]
-    app = await electron.launch({
-      args: ['.', '--user-data-dir=' + profile, '--disable-background-networking', '--no-proxy-server',
-        '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', '--force-device-scale-factor=' + scale],
-      chromiumSandbox: true, locale, timeout: 45_000, env,
-    })
+    app = await launchR30(profile, locale, scale)
     const runtime = await app.evaluate(({ app: electronApp }) => ({
       userData: electronApp.getPath('userData'), noSandbox: electronApp.commandLine.hasSwitch('no-sandbox'),
     }))
@@ -201,7 +215,7 @@ export async function withR30Window(options: FixtureOptions, run: (fixture: R30F
     expect(runtime.noSandbox).toBe(false)
     const page = await app.firstWindow({ timeout: 30_000 })
     page.setDefaultTimeout(10_000)
-    const fixture: R30Fixture = { app, page, profile, locale, scale, size, requestedSize: size }
+    fixture = { app, page, profile, locale, scale, size, requestedSize: size }
     await waitForR30Shell(fixture)
     expect(await page.evaluate(async () => {
       const bridge = (window as unknown as { glassNewsDesktop: { storageGetStats: () => Promise<{ schemaVersion: number }> } }).glassNewsDesktop
@@ -215,7 +229,9 @@ export async function withR30Window(options: FixtureOptions, run: (fixture: R30F
     await expect(r30FixtureRow(fixture)).toBeVisible({ timeout: 15_000 })
     await run(fixture)
   } finally {
-    try { if (app && app.process().exitCode === null) await app.close() } finally {
+    // A restart replaces the process, so close whichever one the fixture holds now.
+    const current = fixture?.app ?? app
+    try { if (current && current.process().exitCode === null) await current.close() } finally {
       const safe = checkedProfile(profile, temporary)
       rmSync(safe, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
     }

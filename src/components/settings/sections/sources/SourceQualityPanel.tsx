@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useState } from 'react'
 import { BarChart3, RefreshCw, RotateCcw, Search } from 'lucide-react'
@@ -15,7 +16,7 @@ export function SourceQualityPanel({
 }: {
   settings: SettingsV1
   onDiscoverDomain?: (url: string) => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   const bridge = getProvenanceBridge()
@@ -52,7 +53,7 @@ export function SourceQualityPanel({
       const next = current.includes(key) ? current.filter((x) => x !== key) : [...current, key]
       return { ...prev, sources: { ...prev.sources, downweightedSources: next } }
     })
-    onToast?.(t('r18.quality.downweightUpdated'))
+    onToast?.(t('r18.quality.downweightUpdated'), 'success')
   }
 
   const restoreHiddenTopic = (topicId: string) => {
@@ -63,7 +64,7 @@ export function SourceQualityPanel({
         hiddenTopicIds: (prev.reading.hiddenTopicIds ?? []).filter((id) => id !== topicId),
       },
     }))
-    onToast?.(t('r18.quality.hiddenRestored'))
+    onToast?.(t('r18.quality.hiddenRestored'), 'success')
   }
 
   return (

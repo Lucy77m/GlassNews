@@ -1,4 +1,5 @@
 import { useRef, useState, type MouseEvent } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import { useI18n } from '@/i18n/useI18n'
@@ -16,7 +17,7 @@ import { useDossierWorkspaceLists } from './use-dossier-workspace-lists'
 interface DossierWorkspaceProps {
   settings?: DesktopSettingsV1
   rightRailCollapsed?: boolean
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 function readFailure(phase: string, message: string, reload: () => Promise<void>) {

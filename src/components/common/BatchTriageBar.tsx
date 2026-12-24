@@ -1,10 +1,11 @@
 import { CheckCheck, Clock, FolderPlus, HardDriveDownload } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { getR21Bridge } from '@/platform/r21-bridge'
 import { useI18n } from '@/i18n/useI18n'
 
 interface BatchReadButtonsProps {
   keys?: string[]
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onDone?: () => void
 }
 
@@ -19,10 +20,10 @@ export function BatchReadButtons({ keys, onToast, onDone }: BatchReadButtonsProp
       ...(scope === 'all' && keys && keys.length > 0 ? { itemKeys: keys } : {}),
     })
     if (res.ok) {
-      onToast?.(t('r21.batch.done', { count: res.affected }))
+      onToast?.(t('r21.batch.done', { count: res.affected }), 'success')
       onDone?.()
     } else {
-      onToast?.(res.error ?? t('r21.batch.failed'))
+      onToast?.(res.error ?? t('r21.batch.failed'), 'error')
     }
   }
   return (
@@ -54,7 +55,7 @@ export function BatchReadButtons({ keys, onToast, onDone }: BatchReadButtonsProp
 
 interface OrganizeActionBarProps {
   selectedKeys: string[]
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onDone?: () => void
 }
 
@@ -66,13 +67,13 @@ export function OrganizeActionBar({ selectedKeys, onToast, onDone }: OrganizeAct
     if (!bridge || selectedKeys.length === 0) return
     if (action === 'read') {
       const res = await bridge.stats.batchMarkRead({ scope: 'all', itemKeys: selectedKeys })
-      onToast?.(res.ok ? t('r21.batch.done', { count: res.affected }) : (res.error ?? t('r21.batch.failed')))
+      onToast?.(res.ok ? t('r21.batch.done', { count: res.affected }) : (res.error ?? t('r21.batch.failed')), res.ok ? 'success' : 'error')
     } else if (action === 'dossier') {
       const res = await bridge.stats.batchAddToDossier({ itemKeys: selectedKeys })
-      onToast?.(res.ok ? t('r21.batch.doneDossier', { count: res.affected }) : (res.error ?? t('r21.batch.failed')))
+      onToast?.(res.ok ? t('r21.batch.doneDossier', { count: res.affected }) : (res.error ?? t('r21.batch.failed')), res.ok ? 'success' : 'error')
     } else {
       const res = await bridge.stats.batchOfflineCache({ itemKeys: selectedKeys })
-      onToast?.(res.ok ? t('r21.batch.done', { count: res.affected }) : (res.error ?? t('r21.batch.failed')))
+      onToast?.(res.ok ? t('r21.batch.done', { count: res.affected }) : (res.error ?? t('r21.batch.failed')), res.ok ? 'success' : 'error')
     }
     onDone?.()
   }

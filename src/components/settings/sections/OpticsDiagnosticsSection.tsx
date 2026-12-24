@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { DesktopDiagnosticsMeta } from '@/env'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import type { PlatformStorageBackend } from '@/platform'
@@ -19,7 +20,7 @@ type OpticsDiagnosticsSectionProps = {
   probe: LiquidGlassProbe | null
   storageBackend: PlatformStorageBackend
   credentialCount: number
-  onToast: (message: string) => void
+  onToast: ToastFn
   onRefreshBackend?: () => Promise<unknown>
 }
 

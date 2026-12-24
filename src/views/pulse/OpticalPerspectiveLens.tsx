@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { GlassTabs } from '@/components/liquid-glass'
 import { useEffect, useState } from 'react'
 import { Bookmark, BookmarkCheck, ExternalLink } from 'lucide-react'
@@ -71,7 +72,7 @@ export function OpticalPerspectiveLens({
   onToggleSaveSource?: (source: SourceItem) => void
   onDebate: () => void
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
 
@@ -316,7 +317,7 @@ function StanceList({
   isCn: boolean
   settings: SettingsV1
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
 

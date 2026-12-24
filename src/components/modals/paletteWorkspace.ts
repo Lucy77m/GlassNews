@@ -163,13 +163,13 @@ export function paletteWorkspace(options: PaletteCommandItemOptions, t: ReturnTy
                     t('r21.localSync.syncDone', {
                       merged: res.stats.mergedEntities,
                       tombstones: res.stats.tombstones,
-                    }),
+                    }), 'success',
                   )
                 } else {
-                  showToast(res.error ?? res.skippedReason ?? t('r21.localSync.syncFailed'))
+                  showToast(res.error ?? res.skippedReason ?? t('r21.localSync.syncFailed'), 'error')
                 }
               } catch {
-                showToast(t('r21.localSync.syncFailed'))
+                showToast(t('r21.localSync.syncFailed'), 'error')
               }
             },
           },

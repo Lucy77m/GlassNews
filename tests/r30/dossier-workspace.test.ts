@@ -383,7 +383,7 @@ describe('R30 W3 real Dossier renderer (isolated local bridge)', () => {
     await click(t('common.retry'))
     expect(build).toHaveBeenCalledTimes(2)
     expect(bridge.savePngCards).toHaveBeenCalledTimes(2)
-    expect(onToast).toHaveBeenCalledExactlyOnceWith(t('dossier.savedSuccess') + ' (2)')
+    expect(onToast).toHaveBeenCalledExactlyOnceWith(t('dossier.savedSuccess') + ' (2)', 'success')
   })
 
   it('shows a real clipboard error, retries the same content, and does not mislabel a canceled save', async () => {
@@ -400,7 +400,7 @@ describe('R30 W3 real Dossier renderer (isolated local bridge)', () => {
     expect(onToast).not.toHaveBeenCalled()
     await click(t('common.retry'))
     expect(bridge.writeRichClipboard.mock.calls[0][0].text).toBe(bridge.writeRichClipboard.mock.calls[1][0].text)
-    expect(onToast).toHaveBeenCalledExactlyOnceWith(t('dossier.copiedSuccess'))
+    expect(onToast).toHaveBeenCalledExactlyOnceWith(t('dossier.copiedSuccess'), 'success')
     await click(t('dossier.saveFile'))
     expect(host.querySelector('[role="alert"]')).toBeNull()
     expect(onToast).toHaveBeenCalledTimes(1)

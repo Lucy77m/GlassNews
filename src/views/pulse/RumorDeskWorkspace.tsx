@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw, Search, ShieldAlert } from 'lucide-react'
@@ -22,7 +23,7 @@ export function RumorDeskWorkspace({
 }: {
   revision?: number
   onSelectTopic?: (topicId: string) => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   const listScrollRef = useRef<HTMLDivElement | null>(null)
@@ -76,11 +77,13 @@ export function RumorDeskWorkspace({
       const res = await bridge.setRumorOverride({ topicId, state, note })
       if (!requests.active()) return
       if (res.ok) {
-        onToast?.(t('r18.rumor.overrideSaved'))
+        onToast?.(t('r18.rumor.overrideSaved'), 'success')
         await load()
+      } else {
+        onToast?.(t('dossier.actionFailed'), 'error')
       }
     } catch {
-      if (requests.active()) onToast?.(t('dossier.actionFailed'))
+      if (requests.active()) onToast?.(t('dossier.actionFailed'), 'error')
     } finally {
       saves.finish(setSaving)
     }

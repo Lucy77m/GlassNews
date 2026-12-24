@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import type { EditorialTriggerProps } from '@/lib/editorial-context-menu'
 import type { RefObject } from 'react'
 import { decodeDisplayEntities } from '@/lib/editorial-display'
@@ -46,7 +47,7 @@ export type ArticleReaderBodyModel = {
   listFindSpansByBlock: ReaderToolModel['listFindSpansByBlock']
   handleClickHighlight: HighlightModel['handleClickHighlight']
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   spotlightKeywords: string[]
   activeReadBlockIndex: number | null
   jumpToHighlight: HighlightModel['jumpToHighlight']
@@ -123,7 +124,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
           onJumpTo={jumpToHighlight}
           onUpdate={(id, patch) => {
             void updateHighlight({ id, ...patch }).then((updated) => {
-              if (updated) onToast?.(t('common.excerptUpdated'))
+              if (updated) onToast?.(t('common.excerptUpdated'), 'success')
             })
           }}
           onCopyCitation={(hl) => handleCopyCitation(hl.quoteText)}

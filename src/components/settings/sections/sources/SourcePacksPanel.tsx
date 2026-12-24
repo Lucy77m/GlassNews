@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode } from '@/contracts/glassnews'
@@ -18,7 +19,7 @@ export function SourcePacksPanel({
   settings: SettingsV1
   adapterStatuses?: SourceAdapterStatus[]
   onSwitchNetworkMode?: (mode: NetworkMode) => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onProbe?: (request: ProbeAction) => void
   probing?: boolean
 }) {
@@ -37,9 +38,9 @@ export function SourcePacksPanel({
       },
     }))
     if (!enabled) {
-      onToast?.(t('settings.professionalSourcePackageClosed'))
+      onToast?.(t('settings.professionalSourcePackageClosed'), 'success')
     } else {
-      onToast?.(pack?.networkMode === 'cn-direct' ? t('r22.packs.enabledCnToast') : t('r22.packs.enabledGlobalToast'))
+      onToast?.(pack?.networkMode === 'cn-direct' ? t('r22.packs.enabledCnToast') : t('r22.packs.enabledGlobalToast'), 'success')
     }
   }
 

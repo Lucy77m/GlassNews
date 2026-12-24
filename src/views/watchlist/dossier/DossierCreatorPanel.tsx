@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Copy, Download, FileCode, FolderOutput, Send } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { DossierEvidencePacket, DossierPlatform } from '@/contracts/dossier'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { buildCreatorBrief } from '@/lib/creator-briefs'
@@ -16,7 +17,7 @@ interface DossierCreatorPanelProps {
   onChangePlatform: (platform: DossierPlatform) => void
   platformBusy: boolean
   settings?: DesktopSettingsV1
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onMaterials: () => void
 }
 
@@ -34,7 +35,7 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
   const brief = useMemo(() => hasContent ? buildCreatorBrief(packet, platform) : null, [hasContent, packet, platform])
 
   const copyMarkdown = () => {
-    if (brief) void actions.run((current) => copyDossierText(brief.content, current), () => onToast?.(t('dossier.copiedSuccess')))
+    if (brief) void actions.run((current) => copyDossierText(brief.content, current), () => onToast?.(t('dossier.copiedSuccess'), 'success'))
   }
   const copyWechatHtml = () => {
     const html = brief?.safeHtml
@@ -43,7 +44,7 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
       const bridge = getDossierBridge()
       if (bridge) expectDossierOk(await bridge.writeRichClipboard({ html, text: brief.content }))
       else await navigator.clipboard.writeText(html)
-    }, () => onToast?.(t('dossier.copiedSuccess')))
+    }, () => onToast?.(t('dossier.copiedSuccess'), 'success'))
   }
   const saveFile = () => {
     if (!brief) return
@@ -59,7 +60,7 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
       if (result.canceled) return false
       expectDossierOk(result)
       return true
-    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess')) })
+    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess'), 'success') })
   }
   const exportVault = () => {
     if (!brief) return
@@ -68,7 +69,7 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
       if (result.canceled) return null
       expectDossierOk(result)
       return result
-    }, (result) => { if (result) onToast?.(t('dossier.exportedVault') + (result.relativePath ? ' (' + result.relativePath + ')' : '')) })
+    }, (result) => { if (result) onToast?.(t('dossier.exportedVault') + (result.relativePath ? ' (' + result.relativePath + ')' : ''), 'success') })
   }
   const exportSiyuan = () => {
     if (!brief || !settings?.vault.siyuan?.enabled) return
@@ -76,7 +77,7 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
       const result = await requireDossierBridge().siyuanExportDossier({ dossierId: packet.dossier.id, markdown: brief.content })
       expectDossierOk(result)
       return result
-    }, (result) => onToast?.(t('dossier.exportedSiyuan') + (result.docPath ? ' (' + result.docPath + ')' : '')))
+    }, (result) => onToast?.(t('dossier.exportedSiyuan') + (result.docPath ? ' (' + result.docPath + ')' : ''), 'success'))
   }
 
   return (

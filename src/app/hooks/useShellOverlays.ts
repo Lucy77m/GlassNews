@@ -48,7 +48,7 @@ export function useShellOverlays({ isCaptureWindow }: {
     if (!desktop?.onDownloadBlocked) return
     return desktop.onDownloadBlocked((payload) => {
       const message = [payload?.title, payload?.body].filter(Boolean).join(' · ')
-      if (message) showToast(message)
+      if (message) showToast(message, 'warning')
     })
   }, [])
   const [probe, setProbe] = useState<LiquidGlassProbe | null>(null)

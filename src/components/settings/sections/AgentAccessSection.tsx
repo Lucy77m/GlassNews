@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Bot, Copy, KeyRound, RefreshCw, ShieldCheck } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { AgentApiPatch, AgentClientKind } from './AgentAccessTypes'
 import type { AgentApiStatus } from '@/contracts/agent'
@@ -29,7 +30,7 @@ export function AgentAccessSection({
   onToast,
 }: {
   settings: SettingsV1
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   const adapter = getPlatformAdapter()
@@ -80,10 +81,10 @@ export function AgentAccessSection({
       patchLocalSettings(patch)
       const result = await desktop?.mcpSetConfig?.(patch)
       if (result?.status) setStatus(result.status)
-      if (result && !result.ok) onToast?.(result.error ?? t('settings.saveFailed'))
-      else onToast?.(t('agent.saved'))
+      if (result && !result.ok) onToast?.(result.error ?? t('settings.saveFailed'), 'error')
+      else onToast?.(t('agent.saved'), 'success')
     } catch {
-      onToast?.(t('agent.noDesktop'))
+      onToast?.(t('agent.noDesktop'), 'warning')
     } finally {
       setBusy(false)
     }
@@ -96,10 +97,10 @@ export function AgentAccessSection({
     try {
       const result = await desktop.mcpRotateToken()
       if (result.status) setStatus(result.status)
-      if (result.ok) onToast?.(t('agent.rotated'))
-      else if (result.error) onToast?.(result.error)
+      if (result.ok) onToast?.(t('agent.rotated'), 'success')
+      else if (result.error) onToast?.(result.error, 'error')
     } catch {
-      onToast?.(t('agent.noDesktop'))
+      onToast?.(t('agent.noDesktop'), 'warning')
     } finally {
       setBusy(false)
     }
@@ -110,13 +111,13 @@ export function AgentAccessSection({
     try {
       const result = await desktop.mcpGetClientConfig(clientKind)
       if (!result.ok || !result.text) {
-        onToast?.(result.error ?? t('agent.noDesktop'))
+        onToast?.(result.error ?? t('agent.noDesktop'), 'error')
         return
       }
       await navigator.clipboard.writeText(result.text)
-      onToast?.(t('agent.copied', { client: t(`agent.client.${clientKind}` as I18nKey) }))
+      onToast?.(t('agent.copied', { client: t(`agent.client.${clientKind}` as I18nKey) }), 'success')
     } catch {
-      onToast?.(t('agent.noDesktop'))
+      onToast?.(t('agent.noDesktop'), 'warning')
     }
   }
 

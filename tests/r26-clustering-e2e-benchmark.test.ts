@@ -21,6 +21,9 @@ import type { SourceItem } from '../src/contracts/glassnews'
 
 const FIXTURE_DIR = 'tests/fixtures/r26-cluster-benchmark'
 const THRESHOLD = 0.24
+// Matching only considers the last 72 hours, so the date is pinned next to the frozen snapshot
+// (latest item 2026-12-19T15:51Z). Only Date is replaced; timers keep running in real time.
+const BENCHMARK_NOW = Date.parse('2026-12-21T11:00:00Z')
 const SETTINGS = {
   enabled: true as const,
   provider: 'ollama' as const,
@@ -170,10 +173,12 @@ function mockEmbeddingFetch() {
 const reports: Record<string, unknown> = {}
 
 beforeEach(() => {
+  vi.setSystemTime(BENCHMARK_NOW)
   stub.root = mkdtempSync(join(tmpdir(), 'gn-r26-bench-'))
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   closeDatabase()
   rmSync(stub.root, { recursive: true, force: true })
 })
@@ -325,7 +330,7 @@ describe('R26 end-to-end clustering benchmark (independent public multi-source s
     const timeoutFetch = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => reject(new Error('This operation was aborted')))
     }))
-    const started = Date.now()
+    const started = performance.now()
     const summary = await reconcileEmbeddingReranks([mapping.get(soldier[0].id)!.sourceId], {
       settings: SETTINGS,
       fetchImpl: timeoutFetch as never,
@@ -335,7 +340,7 @@ describe('R26 end-to-end clustering benchmark (independent public multi-source s
       maxCandidatesPerSource: 2,
       timeoutMs: 500,
     })
-    const elapsedMs = Date.now() - started
+    const elapsedMs = performance.now() - started
     expect(summary).toMatchObject({ enabled: true, calls: 1, applied: 0, moved: 0, fallbacks: 1 })
     expect(timeoutFetch).toHaveBeenCalledTimes(1)
     expect(elapsedMs).toBeGreaterThanOrEqual(450)

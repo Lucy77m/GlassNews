@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { getPlatformAdapter } from '@/platform'
 import { getR21Bridge } from '@/platform/r21-bridge'
@@ -39,17 +40,17 @@ function buildExportActions({ activeSource, settings, doc, onToast, t }: ExportP
       ...(settings?.appearance.paperTheme ? { paperTheme: settings.appearance.paperTheme } : {}),
     })
     if (!res.ok || !res.html) {
-      onToast?.(res.error ?? t('r21.export.failed'))
+      onToast?.(res.error ?? t('r21.export.failed'), 'error')
       return
     }
     try {
       const filename = `${(res.title ?? 'glassnews-article').replace(/[<>:"/\\|?*]+/g, ' ').trim().slice(0, 60) || 'glassnews-article'}.html`
       const result = await saveGeneratedFile(filename, res.html)
       if (result === 'canceled') return
-      if (result === 'failed') return onToast?.(t('r21.export.failed'))
-      onToast?.(t('r21.export.htmlSaved'))
+      if (result === 'failed') return onToast?.(t('r21.export.failed'), 'error')
+      onToast?.(t('r21.export.htmlSaved'), 'success')
     } catch {
-      onToast?.(t('r21.export.failed'))
+      onToast?.(t('r21.export.failed'), 'error')
     }
   }
   const exportBroadsheetPdf = async () => {
@@ -60,8 +61,8 @@ function buildExportActions({ activeSource, settings, doc, onToast, t }: ExportP
       articleUrl: activeSource.url,
       ...(settings?.appearance.paperTheme ? { paperTheme: settings.appearance.paperTheme } : {}),
     })
-    if (res.ok) onToast?.(t('r21.export.pdfSaved'))
-    else if (res.error) onToast?.(res.error)
+    if (res.ok) onToast?.(t('r21.export.pdfSaved'), 'success')
+    else if (res.error) onToast?.(res.error, 'error')
   }
 
   const exportBlocks = doc?.blocks ?? []
@@ -74,7 +75,7 @@ function buildExportActions({ activeSource, settings, doc, onToast, t }: ExportP
     'glassnews-article'
   const handleExportCleanMd = async () => {
     if (exportBlocks.length === 0) {
-      onToast?.(t('r23.export.cleanEmpty'))
+      onToast?.(t('r23.export.cleanEmpty'), 'warning')
       return
     }
     try {
@@ -86,15 +87,15 @@ function buildExportActions({ activeSource, settings, doc, onToast, t }: ExportP
       })
       const result = await saveGeneratedFile(`${exportBaseName}.md`, markdown)
       if (result === 'canceled') return
-      if (result === 'failed') return onToast?.(t('r23.export.cleanFailed'))
-      onToast?.(t('r23.export.cleanMdSaved'))
+      if (result === 'failed') return onToast?.(t('r23.export.cleanFailed'), 'error')
+      onToast?.(t('r23.export.cleanMdSaved'), 'success')
     } catch {
-      onToast?.(t('r23.export.cleanFailed'))
+      onToast?.(t('r23.export.cleanFailed'), 'error')
     }
   }
   const handleExportCleanHtml = async () => {
     if (exportBlocks.length === 0) {
-      onToast?.(t('r23.export.cleanEmpty'))
+      onToast?.(t('r23.export.cleanEmpty'), 'warning')
       return
     }
     try {
@@ -107,20 +108,20 @@ function buildExportActions({ activeSource, settings, doc, onToast, t }: ExportP
       })
       const result = await saveGeneratedFile(`${exportBaseName}.html`, html)
       if (result === 'canceled') return
-      if (result === 'failed') return onToast?.(t('r23.export.cleanFailed'))
-      onToast?.(t('r23.export.cleanHtmlSaved'))
+      if (result === 'failed') return onToast?.(t('r23.export.cleanFailed'), 'error')
+      onToast?.(t('r23.export.cleanHtmlSaved'), 'success')
     } catch {
-      onToast?.(t('r23.export.cleanFailed'))
+      onToast?.(t('r23.export.cleanFailed'), 'error')
     }
   }
   const handleExportCleanPdf = async () => {
     if (exportBlocks.length === 0) {
-      onToast?.(t('r23.export.cleanEmpty'))
+      onToast?.(t('r23.export.cleanEmpty'), 'warning')
       return
     }
     const bridge = getR23Bridge()
     if (!bridge?.articleExport) {
-      onToast?.(t('r23.export.cleanFailed'))
+      onToast?.(t('r23.export.cleanFailed'), 'error')
       return
     }
     try {
@@ -130,10 +131,10 @@ function buildExportActions({ activeSource, settings, doc, onToast, t }: ExportP
         blocks: exportBlocks,
         sourceUrl: activeSource.url,
       })
-      if (res.ok) onToast?.(t('r23.export.cleanPdfSaved'))
-      else if (res.error !== 'canceled') onToast?.(res.error || t('r23.export.cleanFailed'))
+      if (res.ok) onToast?.(t('r23.export.cleanPdfSaved'), 'success')
+      else if (res.error !== 'canceled') onToast?.(res.error || t('r23.export.cleanFailed'), 'error')
     } catch {
-      onToast?.(t('r23.export.cleanFailed'))
+      onToast?.(t('r23.export.cleanFailed'), 'error')
     }
   }
   return { exportBroadsheetHtml, exportBroadsheetPdf, handleExportCleanMd, handleExportCleanHtml, handleExportCleanPdf }
@@ -150,7 +151,7 @@ export function ArticleSendToVault({
   savedTags,
 }: {
   settings: ArticleToolbarProps['settings']
-  onToast: ((message: string) => void) | undefined
+  onToast: ToastFn | undefined
   t: UseI18nResult['t']
   activeSource: ArticleToolbarProps['activeSource']
   doc: ArticleToolbarProps['doc']
@@ -163,7 +164,7 @@ export function ArticleSendToVault({
       type="button"
       onClick={() => {
         if (!settings?.vault.directory) {
-          onToast?.(t('modals.pleaseFirstBindTheLocal'))
+          onToast?.(t('modals.pleaseFirstBindTheLocal'), 'warning')
           return
         }
         const built = buildArticleMarkdown({
@@ -191,12 +192,12 @@ export function ArticleSendToVault({
                   : res.action === 'suffixed'
                     ? t('modals.newArticleSavedAs')
                     : t('modals.hasBeenWritten')
-              onToast?.(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || '' }))
+              onToast?.(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || '' }), 'success')
             } else if (res.error) {
-              onToast?.(res.error)
+              onToast?.(res.error, 'error')
             }
           })
-          .catch(() => onToast?.(t('common.failedToWriteToLocal')))
+          .catch(() => onToast?.(t('common.failedToWriteToLocal'), 'error'))
       }}
     >{t('modals.writeToLocalNoteLibrary')}</button>
   )
@@ -218,7 +219,7 @@ export function ArticleSaveNoteOptions({
   savedNote: string | undefined
   savedTags: string[] | undefined
   settings: ArticleToolbarProps['settings']
-  onToast: ((message: string) => void) | undefined
+  onToast: ToastFn | undefined
   t: UseI18nResult['t']
 }) {
   return (
@@ -243,10 +244,10 @@ export function ArticleSaveNoteOptions({
             markdown: built.markdown,
           })
           .then((res) => {
-            if (res.ok) onToast?.(t('common.markdownNoteSaved'))
-            else if (!res.canceled && res.error) onToast?.(res.error)
+            if (res.ok) onToast?.(t('common.markdownNoteSaved'), 'success')
+            else if (!res.canceled && res.error) onToast?.(res.error, 'error')
           })
-          .catch(() => onToast?.(t('common.failedToSaveMarkdownPlease')))
+          .catch(() => onToast?.(t('common.failedToSaveMarkdownPlease'), 'error'))
       }}
     >{t('common.saveAsMd')}</button>
   )

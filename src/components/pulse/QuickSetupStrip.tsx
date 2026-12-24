@@ -55,7 +55,7 @@ export function QuickSetupStrip({ settings, onSwitchNetworkMode }: QuickSetupStr
           },
         },
       }))
-      showToast(t('r23.setup.creatorApplied'))
+      showToast(t('r23.setup.creatorApplied'), 'success')
       return
     }
     const nextMode: NetworkMode = preset === 'global-tech' ? 'global' : 'cn-direct'
@@ -81,7 +81,7 @@ export function QuickSetupStrip({ settings, onSwitchNetworkMode }: QuickSetupStr
     showToast(
       preset === 'global-tech'
         ? t('r23.setup.globalApplied')
-        : t('r23.setup.cnApplied'),
+        : t('r23.setup.cnApplied'), 'success',
     )
   }
 

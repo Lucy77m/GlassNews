@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { AlertItem } from '@/contracts/r8'
 import { getPlatformAdapter } from '@/platform'
 
-export function useAlertsState(onToast?: (message: string) => void) {
+export function useAlertsState(onToast?: ToastFn) {
   const [alerts, setAlerts] = useState<AlertItem[]>([])
 
   useEffect(() => {
@@ -22,7 +23,7 @@ export function useAlertsState(onToast?: (message: string) => void) {
         const fresh = batch.items.filter((item) => !seen.has(item.id))
         return [...fresh, ...prev].slice(0, 50)
       })
-      onToast?.(batch.summaryTitle)
+      onToast?.(batch.summaryTitle, 'info')
     })
 
     return () => {

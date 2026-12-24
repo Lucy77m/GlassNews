@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { EmptyHotspotState } from '@/components/common/EmptyHotspotState'
 import { getProgressBridge } from '@/platform/progress-bridge'
 import { WatchlistRail } from './WatchlistRail'
@@ -95,7 +96,7 @@ type WatchlistViewProps = {
   revision?: number
   onGoRealtime: () => void
   onGoChannels: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   hasMoreClusters?: boolean
   onLoadMoreClusters?: () => Promise<boolean>
 }

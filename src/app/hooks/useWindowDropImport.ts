@@ -71,12 +71,12 @@ export function useWindowDropImport({ enabled, blocked, openCapture }: WindowDro
         if (!active) return
         if (result.ok) {
           if (latest.current.blocked) {
-            showToast(latest.current.t('r23.capture.localDocImported', { title: result.document.title }))
+            showToast(latest.current.t('r23.capture.localDocImported', { title: result.document.title }), 'success')
           } else {
             setLocalDocument(result.document)
           }
         } else {
-          showToast(latest.current.t(ISSUES[result.issue]))
+          showToast(latest.current.t(ISSUES[result.issue]), 'error')
         }
       } finally {
         importing = false
@@ -95,11 +95,11 @@ export function useWindowDropImport({ enabled, blocked, openCapture }: WindowDro
       const current = latest.current
       if (item.kind === 'ignored') return
       if (current.blocked || current.documentOpen || importing) {
-        showToast(current.t(importing ? 'r30.drop.importing' : 'r30.drop.closePanel'))
+        showToast(current.t(importing ? 'r30.drop.importing' : 'r30.drop.closePanel'), 'warning')
         return
       }
       if (item.kind === 'problem') {
-        showToast(current.t(ISSUES[item.issue]))
+        showToast(current.t(ISSUES[item.issue]), 'error')
       } else if (item.kind === 'link') {
         setCaptureIntent({ input: item.url })
         current.openCapture(true)

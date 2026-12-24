@@ -55,7 +55,6 @@ export const channels = {
   'channels.thereIsNoLocalCache': '「{label}」暂无本地缓存条目',
   'channels.thereIsNoMatchingQuick': '没有匹配的快筛关键词。',
   'channels.thisEntryIsNotIn': '该条目不在当前频道列表中',
-  'channels.tryAgain': '，重试',
   'channels.viewAll': '查看全部',
   'channels.viewOnlyUnread': '仅看未读',
   'channels.youCanRefreshTheSource': '可刷新本源以获取最新条目。',

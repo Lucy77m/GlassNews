@@ -399,7 +399,7 @@ export function createElectronPlatformAdapter(
         // This operation is fire-and-forget in the reader, feeds and GitHub view.
         // Never echo the link (which can include a token) or open an unsafe fallback.
         if (!await desktopApi.openExternal(url).catch(() => false)) {
-          showToast(tr('common.unableToOpenTheLink'))
+          showToast(tr('common.unableToOpenTheLink'), 'error')
         }
       },
     },

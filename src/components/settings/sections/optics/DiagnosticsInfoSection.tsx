@@ -1,4 +1,5 @@
 import { Copy, Download, Trash2 } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { getR23Bridge } from '@/platform/r23-bridge'
 import type { DesktopDiagnosticsMeta } from '@/env'
@@ -20,7 +21,7 @@ export function DiagnosticsInfoSection({
   meta: DesktopDiagnosticsMeta | null
   probe: LiquidGlassProbe | null
   storageBackend: PlatformStorageBackend
-  onToast: (message: string) => void
+  onToast: ToastFn
 }) {
   const { t } = useI18n()
   const translationState = useTranslationState()
@@ -44,21 +45,21 @@ export function DiagnosticsInfoSection({
       },
     }
     await navigator.clipboard?.writeText(JSON.stringify(report, null, 2))
-    onToast(t('settings.diagnosticInformationCopiedToClipboard'))
+    onToast(t('settings.diagnosticInformationCopiedToClipboard'), 'success')
   }
 
   const handleExportBundle = async () => {
     const bridge = getR23Bridge()
     if (!bridge?.diagnostics?.exportBundle) {
-      onToast(t('r23.diagnostics.unavailable'))
+      onToast(t('r23.diagnostics.unavailable'), 'warning')
       return
     }
     try {
       const result = await bridge.diagnostics.exportBundle()
-      if (result.ok) onToast(t('r23.diagnostics.exported'))
-      else if (result.error !== 'canceled') onToast(t('r23.diagnostics.failed'))
+      if (result.ok) onToast(t('r23.diagnostics.exported'), 'success')
+      else if (result.error !== 'canceled') onToast(t('r23.diagnostics.failed'), 'error')
     } catch {
-      onToast(t('r23.diagnostics.failed'))
+      onToast(t('r23.diagnostics.failed'), 'error')
     }
   }
 
@@ -104,7 +105,7 @@ export function DiagnosticsInfoSection({
             icon={<Trash2 size={13} />}
             onClick={() => {
               void clearTranslationCache().then(() => {
-                onToast(t('settings.localTranslationCacheCleared'))
+                onToast(t('settings.localTranslationCacheCleared'), 'success')
               })
             }}
           >{t('settings.clearTranslationCache')}</EditorialButton>

@@ -32,20 +32,30 @@ export function AddToDossierButton({
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [dossiers, setDossiers] = useState<DossierSummary[]>([])
+  const [listFailed, setListFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [newTitle, setNewTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  /** A dossier created by an attempt whose item write failed; retrying the same title fills it instead of making another. */
+  const createdRef = useRef<{ requestedTitle: string; dossier: Pick<DossierSummary, 'id' | 'title'> } | null>(null)
 
   useEffect(() => {
     if (!open) return
-    const bridge = getDossierBridge()
     let alive = true
-    void bridge?.list({ limit: 30 }).then((rows) => {
-      if (alive) setDossiers(rows)
+    void getDossierBridge()?.list({ limit: 30 }).then((rows) => {
+      if (!alive) return
+      setDossiers(rows)
+      setListFailed(false)
     }).catch(() => {
-      if (alive) setDossiers([])
+      if (alive) setListFailed(true)
     })
+    return () => { alive = false }
+  }, [attempt, open])
+
+  useEffect(() => {
+    if (!open) return
     const focusFrame = readerFlow ? window.requestAnimationFrame(() =>
       rootRef.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true })) : undefined
     const onPointerDown = (e: MouseEvent) => {
@@ -55,7 +65,6 @@ export function AddToDossierButton({
     }
     window.addEventListener('mousedown', onPointerDown)
     return () => {
-      alive = false
       if (focusFrame !== undefined) window.cancelAnimationFrame(focusFrame)
       window.removeEventListener('mousedown', onPointerDown)
     }
@@ -73,11 +82,15 @@ export function AddToDossierButton({
         url,
         excerpt,
       })
-      if (added) {
-        showToast(`${t('dossier.addedToDossier')}：${dossierTitle}`)
-        onAdded?.(dossierId)
-        setOpen(false)
+      if (!added) {
+        showToast(t('r30.editorial.dossierFailed'), 'error')
+        return
       }
+      showToast(`${t('dossier.addedToDossier')}：${dossierTitle}`, 'success')
+      onAdded?.(dossierId)
+      setOpen(false)
+    } catch {
+      showToast(t('r30.editorial.dossierFailed'), 'error')
     } finally {
       setBusy(false)
     }
@@ -88,19 +101,30 @@ export function AddToDossierButton({
     if (!bridge || busy) return
     const cleanTitle = newTitle.trim() || title.slice(0, 48)
     setBusy(true)
+    let created = createdRef.current?.requestedTitle === cleanTitle ? createdRef.current.dossier : null
     try {
-      const created = await bridge.create({ title: cleanTitle, targetPlatform: 'wechat' })
-      await bridge.addItem(created.id, {
+      if (!created) {
+        created = await bridge.create({ title: cleanTitle, targetPlatform: 'wechat' })
+        createdRef.current = { requestedTitle: cleanTitle, dossier: created }
+      }
+      const added = await bridge.addItem(created.id, {
         itemKind,
         entityId,
         title,
         url,
         excerpt,
       })
-      showToast(`${t('dossier.addedToDossier')}：${created.title}`)
+      if (!added) {
+        showToast(t('r30.editorial.dossierPartial'), 'error')
+        return
+      }
+      createdRef.current = null
+      showToast(`${t('dossier.addedToDossier')}：${created.title}`, 'success')
       onAdded?.(created.id)
       setNewTitle('')
       setOpen(false)
+    } catch {
+      showToast(t(created ? 'r30.editorial.dossierPartial' : 'r30.editorial.dossierFailed'), 'error')
     } finally {
       setBusy(false)
     }
@@ -146,7 +170,16 @@ export function AddToDossierButton({
           <div className="mb-1.5 text-xs font-medium text-[var(--ink-muted)]">
             {t('dossier.addToDossier')}
           </div>
-          {dossiers.length > 0 && (
+          {listFailed && (
+            <button
+              type="button"
+              onClick={() => setAttempt((previous) => previous + 1)}
+              className="mb-2 w-full rounded-[var(--radius-sm)] border border-[var(--hairline)] px-2 py-1.5 text-left text-xs text-[var(--vermilion)] hover:bg-[var(--paper-soft)]"
+            >
+              {t('r30.editorial.dossierRetry')}
+            </button>
+          )}
+          {!listFailed && dossiers.length > 0 && (
             <div className="mb-2 max-h-40 space-y-1 overflow-y-auto">
               {dossiers.map((d) => (
                 <button
@@ -176,7 +209,7 @@ export function AddToDossierButton({
                 }
               }}
               placeholder={t('dossier.createPrompt')}
-              className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+              className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)] focus:border-[var(--accent)]"
             />
             <button
               type="button"

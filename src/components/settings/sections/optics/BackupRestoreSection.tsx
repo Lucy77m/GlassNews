@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useRef, useState } from 'react'
 import { Download, RotateCw, Upload } from 'lucide-react'
@@ -9,7 +10,7 @@ import { exportSettingsJson, importSettingsJson } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import { SettingRow } from '../../SettingRow'
 
-export function BackupRestoreSection({ onToast }: { onToast: (message: string) => void }) {
+export function BackupRestoreSection({ onToast }: { onToast: ToastFn }) {
   const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
@@ -23,8 +24,8 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
     const filename = `glassnews-settings-${new Date().toISOString().slice(0, 10)}.json`
     const result = await saveGeneratedFile(filename, json)
     if (result === 'canceled') return
-    if (result === 'failed') return onToast(t('r21.export.failed'))
-    onToast(t('settings.configurationFileExportedAllKeys'))
+    if (result === 'failed') return onToast(t('r21.export.failed'), 'error')
+    onToast(t('settings.configurationFileExportedAllKeys'), 'success')
   }
 
   const handleImportFile = async (file: File | undefined) => {
@@ -38,7 +39,7 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
         setImportError(res.error)
         return
       }
-      onToast(t('settings.verifiedAndImportedConfiguration'))
+      onToast(t('settings.verifiedAndImportedConfiguration'), 'success')
     } catch {
       setImportError(t('settings.failedToReadFileCurrent'))
     }
@@ -99,7 +100,7 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
                   onClick={() => {
                     const backupApi = getPlatformAdapter().desktop?.backup
                     if (!backupApi) {
-                      onToast(t('settings.fullWorkbenchBackupIsOnly'))
+                      onToast(t('settings.fullWorkbenchBackupIsOnly'), 'warning')
                       return
                     }
                     setFullBackupError(null)
@@ -112,7 +113,7 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
                           setFullBackupError(res.error ?? t('settings.failedToExportFullBackup'))
                           return
                         }
-                        onToast(t('settings.theFullWorkbenchBackupHas'))
+                        onToast(t('settings.theFullWorkbenchBackupHas'), 'success')
                       })
                       .catch(() => {
                         setFullBackupError(t('settings.anExceptionOccurredWhileExporting'))
@@ -148,7 +149,7 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
                       const backupApi = getPlatformAdapter().desktop?.backup
                       if (!backupApi) {
                         setConfirmFullRestore(false)
-                        onToast(t('settings.fullWorkbenchRecoveryIsOnly'))
+                        onToast(t('settings.fullWorkbenchRecoveryIsOnly'), 'warning')
                         return
                       }
                       setFullBackupError(null)
@@ -170,7 +171,7 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
                           setRestoredResult(res)
                           onToast(typeof res.mobileSubsetRecords === 'number'
                             ? t('settings.mobileBackupSubsetImported', { count: res.mobileSubsetRecords })
-                            : t('settings.theFullWorkbenchBackupHas2'))
+                            : t('settings.theFullWorkbenchBackupHas2'), 'success')
                         })
                         .catch(() => {
                           setConfirmFullRestore(false)
@@ -215,7 +216,7 @@ export function BackupRestoreSection({ onToast }: { onToast: (message: string) =
                     const desktop = getPlatformAdapter().desktop
                     if (desktop?.relaunchApp) {
                       void desktop.relaunchApp().then((ok) => {
-                        if (!ok) onToast(t('settings.unableToAutomaticallyRestartPlease'))
+                        if (!ok) onToast(t('settings.unableToAutomaticallyRestartPlease'), 'error')
                       })
                     } else {
                       window.location.reload()

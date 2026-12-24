@@ -213,7 +213,7 @@ export function InterviewDrawer({
         )}
         <p className="gn-meta px-6">{slot.model}{' '}{t('modals.promptWordsAbout')}{' '}{promptEstimate??"…"}{' '}{t('modals.tokensThisIndependentBudget')}{' '}{settings.byok.interviewTokenBudget}{' '}{t('modals.tokensActualUsageMayExceed')}</p>
         <div className="shrink-0 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-6 py-3.5">
-          <div className="flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5 focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-focus-ring)]">
+          <div className="gn-focus-frame flex items-center gap-2 rounded-[var(--r-md)] border border-[var(--input-border)] bg-[var(--surface)] py-1 pr-1.5 pl-3.5">
             <input
               type="text"
               data-autofocus

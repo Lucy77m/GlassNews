@@ -22,7 +22,7 @@ export function BriefingHeader({ loading, refresh, onClose, ...target }: Briefin
 
   function listen() {
     if (!briefing) return
-    if (!startBriefingListening(briefing, t('r20.audio.queueBriefing'))) onToast(t('r20.audio.noSegments'))
+    if (!startBriefingListening(briefing, t('r20.audio.queueBriefing'))) onToast(t('r20.audio.noSegments'), 'warning')
   }
 
   return (

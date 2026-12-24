@@ -1,4 +1,5 @@
 import { Flame } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { RailColumn } from '@/components/common/RailColumn'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
@@ -47,7 +48,7 @@ type AiDeskViewProps = {
   onResumeCapsule: (id: string) => void
   onDeleteCapsule: (id: string) => void
   onCorrectDueDate: (id: string, dueAt: string) => void
-  onToast: (message: string) => void
+  onToast: ToastFn
   /** 研判 → 推演接力：带着同一议题切到趋势推演。 */
   onOpenSwarm: (clusterId: string) => void
   swarmRunner: SwarmRunnerState

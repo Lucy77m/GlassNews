@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { ExternalLink } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { classifyReaderWebError, type ReaderWebErrorCategory } from '@/core/state-honesty-pure'
 import type { ReaderWebState } from '@/contracts/backend'
@@ -112,7 +113,7 @@ type HighlightState = ReturnType<typeof useArticleHighlightsController>
 
 export function ReaderHighlightOverlay({ toolbarState, setToolbarState, handleCommitHighlight, updateHighlight, handleCopyCitation, handleDeleteHighlight, onToast }:
   Pick<HighlightState, 'toolbarState' | 'setToolbarState' | 'handleCommitHighlight' | 'updateHighlight' | 'handleCopyCitation' | 'handleDeleteHighlight'> &
-  { onToast?: (message: string) => void }) {
+  { onToast?: ToastFn }) {
   const { t } = useI18n()
   if (!toolbarState) return null
   return (
@@ -127,7 +128,7 @@ export function ReaderHighlightOverlay({ toolbarState, setToolbarState, handleCo
         const existing = toolbarState.existing
         if (!existing) return
         void updateHighlight({ id: existing.id, category }).then((updated) => {
-          if (updated) onToast?.(t('r23.highlight.categoryUpdated'))
+          if (updated) onToast?.(t('r23.highlight.categoryUpdated'), 'success')
         })
       } : undefined}
       onCopyCitation={() => handleCopyCitation(toolbarState.quoteText)}

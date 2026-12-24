@@ -1,5 +1,5 @@
 import { saveGeneratedFile } from '@/platform/save-generated-file'
-import {showToast as reportHighlightError} from '@/lib/toast-store'
+import {showToast as reportHighlightError, type ToastFn } from '@/lib/toast-store'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import {
@@ -318,7 +318,7 @@ export function HighlightsMainPane({
   onToggleSaveArticle: (source: SourceItem, clusterId?: string) => void
   onOpenTranslationSettings?: () => void
   onGoRealtime: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   extraActions?: React.ReactNode
 }) {
   const { t } = useI18n()
@@ -377,7 +377,7 @@ export function HighlightsMainPane({
 
   const handleSaveNote = async () => {
     await state.updateHighlightItem(active.id, { note: editingNote })
-    onToast?.(t('watchlist.excerptCommentsUpdated'))
+    onToast?.(t('watchlist.excerptCommentsUpdated'), 'success')
   }
 
   const handleCopyCitation = async () => {
@@ -389,16 +389,16 @@ export function HighlightsMainPane({
     )
     try {
       await navigator.clipboard?.writeText(text)
-      onToast?.(t('common.copiedWithSourceCitation'))
+      onToast?.(t('common.copiedWithSourceCitation'), 'success')
     } catch {
-      onToast?.(t('modals.copyFailedPleaseCheckClipboard'))
+      onToast?.(t('modals.copyFailedPleaseCheckClipboard'), 'error')
     }
   }
 
   const handleSaveAllDigest = async () => {
     const list = state.filteredHighlights
     if (list.length === 0) {
-      onToast?.(t('r23.highlight.nothingToExport'))
+      onToast?.(t('r23.highlight.nothingToExport'), 'warning')
       return
     }
     const built = buildHighlightsDigestMarkdown(list)
@@ -406,14 +406,14 @@ export function HighlightsMainPane({
       title: t('watchlist.summaryOfHighlightedExcerpts', { v0: new Date().toISOString().slice(0, 10) }),
       markdown: built.markdown,
     })
-    if (res.ok) onToast?.(t('watchlist.exportedExcerptsAsMarkdownNotes', { length: list.length }))
-    else if (!res.canceled && res.error) onToast?.(res.error)
+    if (res.ok) onToast?.(t('watchlist.exportedExcerptsAsMarkdownNotes', { length: list.length }), 'success')
+    else if (!res.canceled && res.error) onToast?.(res.error, 'error')
   }
 
   const handleExportJson = async () => {
     const list = state.filteredHighlights
     if (list.length === 0) {
-      onToast?.(t('r23.highlight.nothingToExport'))
+      onToast?.(t('r23.highlight.nothingToExport'), 'warning')
       return
     }
     try {
@@ -423,21 +423,21 @@ export function HighlightsMainPane({
         json,
       )
       if (result === 'canceled') return
-      if (result === 'failed') return onToast?.(t('r21.export.failed'))
-      onToast?.(t('r23.highlight.jsonSaved'))
+      if (result === 'failed') return onToast?.(t('r21.export.failed'), 'error')
+      onToast?.(t('r23.highlight.jsonSaved'), 'success')
     } catch {
-      onToast?.(t('r23.export.cleanFailed'))
+      onToast?.(t('r23.export.cleanFailed'), 'error')
     }
   }
 
   const handleWriteAllToVault = async () => {
     if (!settings?.vault.directory) {
-      onToast?.(t('modals.pleaseFirstBindTheLocal'))
+      onToast?.(t('modals.pleaseFirstBindTheLocal'), 'warning')
       return
     }
     const list = state.filteredHighlights
     if (list.length === 0) {
-      onToast?.(t('r23.highlight.nothingToExport'))
+      onToast?.(t('r23.highlight.nothingToExport'), 'warning')
       return
     }
     const dateKey = new Date().toISOString().slice(0, 10)
@@ -455,9 +455,9 @@ export function HighlightsMainPane({
           : res.action === 'suffixed'
             ? t('modals.newArticleSavedAs')
             : t('modals.hasBeenWritten')
-      onToast?.(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || '' }))
+      onToast?.(t('modals.localNoteLibrary', { verb, v1: res.relativePath || res.filePath || '' }), 'success')
     } else if (res.error) {
-      onToast?.(res.error)
+      onToast?.(res.error, 'error')
     }
   }
 
@@ -492,7 +492,7 @@ function renderHighlightsList({
   handleSaveAllDigest: () => Promise<void>
   handleExportJson: () => void
   handleWriteAllToVault: () => Promise<void>
-  onToast: ((message: string) => void) | undefined
+  onToast: ToastFn | undefined
   editingNote: string
   setEditingNote: (text: string) => void
   handleSaveNote: () => Promise<void>
@@ -573,9 +573,9 @@ function renderHighlightsList({
               onClick={async () => {
                 try {
                   await state.deleteHighlightItem(active.id)
-                  onToast?.(t('watchlist.theHighlightedExcerptHasBeen'))
+                  onToast?.(t('watchlist.theHighlightedExcerptHasBeen'), 'success')
                 } catch {
-                  onToast?.(t('watchlist.unableToDeleteHighlightedExcerpt'))
+                  onToast?.(t('watchlist.unableToDeleteHighlightedExcerpt'), 'error')
                 }
               }}
             >{t('settings.delete')}</EditorialButton>
@@ -605,9 +605,9 @@ function renderHighlightsList({
                   onClick={async () => {
                     try {
                       await state.updateHighlightItem(active.id, { color })
-                      onToast?.(t('watchlist.switchedToHighlighting', { color: COLOR_LABELS[color] }))
+                      onToast?.(t('watchlist.switchedToHighlighting', { color: COLOR_LABELS[color] }), 'success')
                     } catch {
-                      onToast?.(t('watchlist.unableToChangeHighlightColor'))
+                      onToast?.(t('watchlist.unableToChangeHighlightColor'), 'error')
                     }
                   }}
                   className={cn(
@@ -635,9 +635,9 @@ function renderHighlightsList({
                     onClick={async () => {
                       try {
                         await state.updateHighlightItem(active.id, { category })
-                        onToast?.(t('r23.highlight.categoryUpdated'))
+                        onToast?.(t('r23.highlight.categoryUpdated'), 'success')
                       } catch {
-                        onToast?.(t('r23.export.cleanFailed'))
+                        onToast?.(t('r23.export.cleanFailed'), 'error')
                       }
                     }}
                     className={cn('gn-filter-pill', activeCategory === category && 'gn-filter-pill-active')}

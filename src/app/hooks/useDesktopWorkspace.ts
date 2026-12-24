@@ -208,7 +208,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
         },
       },
     }))
-    showToast(t('common.theDeductionModelHasBeen', { label: suggestion.label }))
+    showToast(t('common.theDeductionModelHasBeen', { label: suggestion.label }), 'success')
   }, [swarmRunner.slot.suggestion, t])
 
   const openSwarmInterview = useCallback(
@@ -261,9 +261,8 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   )
 
   const resolveEffectiveCluster = useCallback(
-    (id: string) =>
-      effectiveClusters.find((item) => item.id === id) ?? activeCluster,
-    [effectiveClusters, activeCluster],
+    (id: string) => effectiveClusters.find((item) => item.id === id) ?? null,
+    [effectiveClusters],
   )
 
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
@@ -370,7 +369,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       appearance: { ...s.appearance, paperTheme: nextTheme },
     }))
     const spec = getPaperTheme(nextTheme)
-    showToast(t('common.switchedTo', { label: spec.label, inkLabel: spec.inkLabel }))
+    showToast(t('common.switchedTo', { label: spec.label, inkLabel: spec.inkLabel }), 'success')
   }
 
   const effectiveRightRailCollapsed = settingsOpen ? settingsRailCollapsed : rightRailCollapsed
@@ -431,17 +430,17 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
       const filename = `glassnews-recovery-${Date.now()}.txt`
       const result = await saveGeneratedFile(filename, report)
       if (result === 'canceled') return
-      if (result === 'failed') return showToast(t('common.exportFailedPleaseManuallyRecord'))
-      showToast(t('common.recoveryDiagnosticReportExported'))
+      if (result === 'failed') return showToast(t('common.exportFailedPleaseManuallyRecord'), 'error')
+      showToast(t('common.recoveryDiagnosticReportExported'), 'success')
     } catch {
-      showToast(t('common.exportFailedPleaseManuallyRecord'))
+      showToast(t('common.exportFailedPleaseManuallyRecord'), 'error')
     }
   }, [persistence.recovery, t])
 
   const handleBackupAndReset = useCallback(() => {
     void resetWorkspaceStore([], [])
       .then(() => window.location.reload())
-      .catch(() => showToast(t('common.resetFailedOriginalArchiveIs')))
+      .catch(() => showToast(t('common.resetFailedOriginalArchiveIs'), 'error'))
   }, [t])
 
   const activeClusterHasBilingual = Boolean(

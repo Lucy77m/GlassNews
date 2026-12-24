@@ -172,7 +172,7 @@ export function HelpGlossaryModal({
 
           <div className="shrink-0 space-y-2 border-b border-[var(--rule)] px-6 py-3">
             <search aria-label={t('modals.helpSearchLabel')}
-              className="flex min-w-0 items-center gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 focus-within:border-[var(--rule-strong)]">
+              className="gn-focus-frame flex min-w-0 items-center gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
               <Search size={14} className="shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
               <input
                 ref={searchRef}

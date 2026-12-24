@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { formatShare } from '@/lib/cluster-metrics'
 import { useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -23,7 +24,7 @@ type ContrastDrawerProps = {
   onDebate: (clusterId: string) => void
   onSwarm: (clusterId: string) => void
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 export function ContrastDrawer({
@@ -212,7 +213,7 @@ function PlatformColumn({
   stances: PlatformStance[]
   settings: SettingsV1
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   const isCn = region === 'cn'

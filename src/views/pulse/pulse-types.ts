@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import type { BackendSyncProgress, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, Platform, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
@@ -54,7 +55,7 @@ export type PulseViewProps = {
   onSwitchNetworkMode?: (mode: NetworkMode) => void
   onCapture: () => void
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onEnsureTopic?: (topicId: string) => Promise<string>
   onOpenBriefing?: () => void
   unreadAlertCount?: number

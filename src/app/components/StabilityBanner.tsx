@@ -22,10 +22,10 @@ export function StabilityBanner({ fallback = null }: { fallback?: ReactNode }) {
     if (!stability || checking) return
     setChecking(true)
     try {
-      if (!await stability.probeStorage()) showToast(t('r24.failed'))
+      if (!await stability.probeStorage()) showToast(t('r24.failed'), 'error')
       setState(stability.state())
     } catch {
-      showToast(t('r24.failed'))
+      showToast(t('r24.failed'), 'error')
     } finally {
       setChecking(false)
     }
@@ -34,7 +34,7 @@ export function StabilityBanner({ fallback = null }: { fallback?: ReactNode }) {
     {state.safe && <strong>{t('r24.safe')}</strong>}
     {state.unclean && <span>{t('r24.unclean')}</span>}
     {state.fault && <span>{t('r24.fault')} ({state.fault})</span>}
-    <button onClick={()=>void getR23Bridge()?.diagnostics.exportBundle().catch(()=>showToast(t('r24.failed')))}>{t('r24.export')}</button>
+    <button onClick={()=>void getR23Bridge()?.diagnostics.exportBundle().catch(()=>showToast(t('r24.failed'), 'error'))}>{t('r24.export')}</button>
     {state.fault && !state.safe && <button disabled={checking} onClick={() => void retryStorage()}>{t('r24.retry')}</button>}
     <button onClick={()=>void stability?.restart()}>{t('r24.restart')}</button>
     <button onClick={()=>{

@@ -1,4 +1,5 @@
 import { Download, ExternalLink, RefreshCw, RotateCw } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { DesktopDiagnosticsMeta } from '@/env'
 import { useAppUpdater } from '@/lib/use-app-updater'
@@ -16,7 +17,7 @@ export function UpdatesSettingsSection({
 }: {
   settings: SettingsV1
   meta: DesktopDiagnosticsMeta | null
-  onToast: (message: string) => void
+  onToast: ToastFn
 }) {
   const { t } = useI18n()
   const updater = useAppUpdater()
@@ -108,7 +109,7 @@ export function UpdatesSettingsSection({
             icon={<RefreshCw size={13} />}
             onClick={() => {
               void updater.checkForUpdates(settings.updates.includePrerelease).then((res) => {
-                if (res.message) onToast(res.message)
+                if (res.message) onToast(res.message, res.status === 'error' ? 'error' : 'info')
               })
             }}
           >
@@ -146,7 +147,7 @@ export function UpdatesSettingsSection({
               icon={<ExternalLink size={13} />}
               onClick={() => {
                 void updater.openDownloadPage().then((ok) => {
-                  if (!ok) onToast(t('settings.unableToOpenThePublishing'))
+                  if (!ok) onToast(t('settings.unableToOpenThePublishing'), 'error')
                 })
               }}
             >

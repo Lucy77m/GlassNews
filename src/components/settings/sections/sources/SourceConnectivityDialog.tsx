@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { useMemo, useRef, useState } from 'react'
 import { Activity, Wifi, X } from 'lucide-react'
@@ -74,7 +75,7 @@ export function SourceConnectivityDialog({
 }: {
   settings: SettingsV1
   onClose: () => void
-  onToast: (message: string) => void
+  onToast: ToastFn
 }) {
   const { t } = useI18n()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -112,9 +113,9 @@ export function SourceConnectivityDialog({
       const failed = result.summary.failed + result.summary.empty
       onToast(failed
         ? t('settings.sourcesDetectedNormalNeedTo', { total: result.summary.total, ok: result.summary.ok, failed, v3: result.summary.switched ? t('settings.automaticSwitchingChannels', { switched: result.summary.switched }) : '' })
-        : t('settings.sourcesHaveBeenDetectedAnd', { total: result.summary.total }))
+        : t('settings.sourcesHaveBeenDetectedAnd', { total: result.summary.total }), failed ? 'warning' : 'success')
     } catch {
-      onToast(t('settings.connectivityCheckFailedPleaseTry'))
+      onToast(t('settings.connectivityCheckFailedPleaseTry'), 'error')
     } finally {
       setBusyAll(false)
     }
@@ -136,10 +137,10 @@ export function SourceConnectivityDialog({
         setResults((prev) => ({ ...prev, [row.key]: item }))
         onToast(item.status === 'ok'
           ? t('settings.normalMsItems', { label: row.label, elapsedMs: item.elapsedMs, itemCount: item.itemCount })
-          : `${row.label} ${item.status === 'empty' ? t('settings.noEntriesRead') : t('settings.connectionFailed')}${item.error ? `：${item.error}` : ''}`)
+          : `${row.label} ${item.status === 'empty' ? t('settings.noEntriesRead') : t('settings.connectionFailed')}${item.error ? `：${item.error}` : ''}`, item.status === 'ok' ? 'success' : item.status === 'empty' ? 'warning' : 'error')
       }
     } catch {
-      onToast(t('settings.singleTestFailed', { label: row.label }))
+      onToast(t('settings.singleTestFailed', { label: row.label }), 'error')
     } finally {
       setTesting((prev) => {
         const next = new Set(prev)

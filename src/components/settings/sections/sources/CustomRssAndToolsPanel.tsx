@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { CustomRssSubscriptions, type CustomRssSubscriptionsProps } from './CustomRssSubscriptions'
 import { SourceKeywordFilters } from './SourceKeywordFilters'
@@ -7,7 +8,7 @@ export function CustomRssAndToolsPanel({
   settings, onToast, onRefresh, ...subscriptions
 }: CustomRssSubscriptionsProps & {
   settings: DesktopSettingsV1
-  onToast: (message: string) => void
+  onToast: ToastFn
   onRefresh?: () => Promise<unknown>
 }) {
   const sources = settings.sources

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
@@ -31,7 +32,7 @@ type Props = {
   scrollRef?: RefObject<HTMLDivElement | null>
   onOpenTopic: (topicId: string) => void
   onOpenDifference: (topicId: string, difference: ReportDifference) => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 function differenceKindKey(kind: ReportDifference['kind']): 'pulse.r17.diffNumber' | 'pulse.r17.diffDate' | 'pulse.r17.diffStatus' {
@@ -180,7 +181,7 @@ export function FrontPageOverview({
               onClick={() => {
                 if (!overview) return
                 const started = startFrontPageListening([...overview.headlines, ...overview.changes], t('r20.audio.queueFrontPage'))
-                if (!started) onToast?.(t('r20.audio.noSegments'))
+                if (!started) onToast?.(t('r20.audio.noSegments'), 'warning')
               }}
             >{t('r20.audio.listenFrontPage')}</EditorialButton>
             <EditorialButton size="sm" variant="ghost" onClick={refresh}>{t('pulse.r17.refresh')}</EditorialButton>

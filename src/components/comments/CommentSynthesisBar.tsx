@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Sparkles } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { I18nKey } from '@/i18n'
 import type {
   CommentSynthesisErrorCode,
@@ -34,7 +35,7 @@ export interface CommentSynthesisBarProps {
   url?: string
   title: string
   comments: ExternalComment[]
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 export function CommentSynthesisBar({ scope, targetId, url, title, comments, onToast }: CommentSynthesisBarProps) {
@@ -58,7 +59,7 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
     if (!bridge) {
       const message = t('r22.comments.unavailable')
       setError(message)
-      onToast?.(message)
+      onToast?.(message, 'error')
       return
     }
     const seq = seqRef.current + 1
@@ -81,12 +82,12 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
       })
       if (!mountedRef.current || seqRef.current !== seq) return
       setResult(next)
-      if (!next.ok) onToast?.(t(ERROR_KEYS[next.errorCode ?? 'provider_request']))
+      if (!next.ok) onToast?.(t(ERROR_KEYS[next.errorCode ?? 'provider_request']), 'error')
     } catch {
       if (!mountedRef.current || seqRef.current !== seq) return
       const message = t('r22.comments.synthesis.error.provider_request')
       setError(message)
-      onToast?.(message)
+      onToast?.(message, 'error')
     } finally {
       if (mountedRef.current && seqRef.current === seq) setRunning(false)
     }

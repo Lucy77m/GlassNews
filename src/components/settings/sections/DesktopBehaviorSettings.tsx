@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { DeepLinkProtocolStatus } from '@/contracts/r23'
 import { getR23Bridge } from '@/platform/r23-bridge'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -18,7 +19,7 @@ const CLIP_BOOKMARKLET =
 
 interface DesktopBehaviorProps {
   settings: DesktopSettingsV1
-  onToast: (message: string) => void
+  onToast: ToastFn
 }
 
 export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorProps) {
@@ -76,22 +77,22 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
         return
       }
     } catch { /* Keep showing the last verified state after a failed write. */ }
-    onToast(t('settings.unableToChangeLoginAuto'))
+    onToast(t('settings.unableToChangeLoginAuto'), 'error')
   }
 
   const updateProtocolEnabled = async (enabled: boolean) => {
     const deepLink = getR23Bridge()?.deepLink
     if (!deepLink) {
-      onToast(t('r23.deeplink.toggleFailed'))
+      onToast(t('r23.deeplink.toggleFailed'), 'error')
       return
     }
     try {
       const next = await deepLink.setEnabled(enabled)
       if (next) setProtocolStatus(next)
       updateDesktop({ enableProtocolHandler: next?.enabled ?? enabled })
-      onToast(t('r23.deeplink.protocolUpdated'))
+      onToast(t('r23.deeplink.protocolUpdated'), 'success')
     } catch {
-      onToast(t('r23.deeplink.toggleFailed'))
+      onToast(t('r23.deeplink.toggleFailed'), 'error')
     }
   }
 
@@ -100,9 +101,9 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
       await navigator.clipboard.writeText(CLIP_BOOKMARKLET)
       setBookmarkletCopied(true)
-      onToast(t('r23.deeplink.bookmarkletCopied'))
+      onToast(t('r23.deeplink.bookmarkletCopied'), 'success')
     } catch {
-      onToast(t('r23.deeplink.bookmarkletCopyFailed'))
+      onToast(t('r23.deeplink.bookmarkletCopyFailed'), 'error')
     }
   }
 

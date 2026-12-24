@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Copy, Download } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { CitationFormat, DossierEvidencePacket } from '@/contracts/dossier'
 import { buildCitationExport } from '@/lib/citation-export'
 import { useI18n } from '@/i18n/useI18n'
@@ -10,7 +11,7 @@ import { copyDossierText, expectDossierOk, requireDossierBridge, useDossierActio
 
 interface DossierCitationsPanelProps {
   packet: DossierEvidencePacket
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onMaterials: () => void
 }
 
@@ -28,7 +29,7 @@ export function DossierCitationsPanel({ packet, onToast, onMaterials }: DossierC
   const actions = useDossierAction(packet.dossier.id + '/' + format, t('dossier.exportFailed'))
   const exported = useMemo(() => packet.sources.length ? buildCitationExport(packet, format) : null, [packet, format])
   const handleCopy = () => {
-    if (exported) void actions.run((current) => copyDossierText(exported.content, current), () => onToast?.(t('dossier.copiedSuccess')))
+    if (exported) void actions.run((current) => copyDossierText(exported.content, current), () => onToast?.(t('dossier.copiedSuccess'), 'success'))
   }
   const handleSave = () => {
     if (!exported) return
@@ -43,7 +44,7 @@ export function DossierCitationsPanel({ packet, onToast, onMaterials }: DossierC
       if (result.canceled) return false
       expectDossierOk(result)
       return true
-    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess')) })
+    }, (saved) => { if (saved) onToast?.(t('dossier.savedSuccess'), 'success') })
   }
 
   return (

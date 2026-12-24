@@ -29,6 +29,7 @@ import { mobileA5Update } from './mobile-a5-update'
 import { r30Drop } from './r30-drop'
 import { r30CurationSettings } from './r30-curation-settings'
 import { r30Reading } from './r30-reading'
+import { r31 } from './r31'
 import type { Messages } from '../zh-CN'
 
 export const jaJP: Messages = {
@@ -63,4 +64,5 @@ export const jaJP: Messages = {
   ...r30Drop,
   ...r30CurationSettings,
   ...r30Reading,
+  ...r31,
 }

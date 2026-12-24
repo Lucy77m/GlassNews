@@ -27,7 +27,7 @@ export const useEditorialWorkspace = () => useContext(EditorialWorkspaceContext)
 
 export function openEditorialReaderTab(source: SourceItem): void {
   const result = openReaderTabInDeck(source)
-  if (result.replacedId) showToast(tr('r20.tabs.maxReached'))
+  if (result.replacedId) showToast(tr('r20.tabs.maxReached'), 'warning')
 }
 
 export function resolveEditorialTopic(

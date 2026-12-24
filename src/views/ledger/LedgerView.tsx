@@ -1,3 +1,4 @@
+import type { ToastFn } from '@/lib/toast-store'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useMemo, useState } from 'react'
 import { BellOff, Clock } from 'lucide-react'
@@ -36,7 +37,7 @@ type LedgerViewProps = {
   onResumeSnooze: (id: string) => void
   onDelete: (id: string) => void
   onCorrectDueDate: (id: string, dueAt: string) => void
-  onToast: (message: string) => void
+  onToast: ToastFn
 }
 
 export function LedgerView({
@@ -138,13 +139,13 @@ export function LedgerView({
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
       await navigator.clipboard.writeText(md)
-      onToast(t('aiDesk.theMarkdownDocumentOfThe'))
+      onToast(t('aiDesk.theMarkdownDocumentOfThe'), 'success')
     } catch {
       const filename = `glassnews-forecast-${capsule.id.replace(/[^\p{L}\p{N}_-]/gu, '-')}.md`
       const result = await saveGeneratedFile(filename, md)
       if (result === 'canceled') return
-      if (result === 'failed') return onToast(t('r21.export.failed'))
-      onToast(t('aiDesk.thePredictionRecordMdFile'))
+      if (result === 'failed') return onToast(t('r21.export.failed'), 'error')
+      onToast(t('aiDesk.thePredictionRecordMdFile'), 'success')
     }
   }
 

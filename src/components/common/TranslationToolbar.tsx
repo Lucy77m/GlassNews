@@ -1,5 +1,6 @@
 import { Languages, Loader2, RefreshCw, Sparkles } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { TranslationDisplayMode, TranslationEngineKind } from '@/contracts/translation'
 import {
@@ -29,7 +30,7 @@ type TranslationToolbarProps = {
   cluster: TopicCluster
   settings: SettingsV1
   onOpenSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   compact?: boolean
   className?: string
 }
@@ -98,17 +99,17 @@ export function TranslationToolbar({
       if (res.errorCode === 'missing_credential' && onOpenSettings) {
         onOpenSettings()
       }
-      onToast?.(res.errorMessage)
+      onToast?.(res.errorMessage, 'error')
       return
     }
     if (res.translatedCount > 0) {
       onToast?.(
         engineOverride === 'byok-llm'
           ? t('common.foreignLanguageContentHasBeen', { translatedCount: res.translatedCount })
-          : t('common.piecesOfForeignContentTranslated', { translatedCount: res.translatedCount }),
+          : t('common.piecesOfForeignContentTranslated', { translatedCount: res.translatedCount }), 'success',
       )
     } else if (force) {
-      onToast?.(t('common.noForeignLanguageEntriesThat'))
+      onToast?.(t('common.noForeignLanguageEntriesThat'), 'info')
     }
   }
 

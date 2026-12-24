@@ -7,7 +7,7 @@ import { buildAnnotatedSegments, type FindMatchSpan } from '@/lib/highlight-anch
 import { buildSpotlightSpans } from '@/lib/spotlight-match'
 import { loadProxiedImage } from '@/lib/image-proxy'
 import { openExternalUrl } from '@/lib/format'
-import { showToast } from '@/lib/toast-store'
+import { showToast, type ToastFn } from '@/lib/toast-store'
 import { ArticleImageRetryContext } from './article-image-retries'
 import { safeReaderImageOriginal } from './reader-image-original'
 import { cn } from '@/lib/utils'
@@ -119,7 +119,7 @@ function ReaderImageFailure({
     {(retry || externalUrl) && <div className="mt-1 flex flex-wrap items-center gap-1.5">
       {retry && <button type="button" className="gn-reader-mini-btn cursor-pointer" onClick={retry}>{t('r30.image.retry')}</button>}
       {externalUrl && <button type="button" className="gn-reader-mini-btn cursor-pointer" onClick={() => {
-        void openExternalUrl(externalUrl).catch(() => showToast(t('common.unableToOpenTheLink')))
+        void openExternalUrl(externalUrl).catch(() => showToast(t('common.unableToOpenTheLink'), 'error'))
       }}>{t('r30.image.openOriginal')}</button>}
     </div>}
   </div>
@@ -262,7 +262,7 @@ export function ArticleBlockRenderer({
   onOpenLightbox: (item: LightboxImageItem) => void
   onImageResolved: (item: LightboxImageItem) => void
   onOpenTranslationSettings?: () => void
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   spotlightKeywords?: string[]
   activeReadBlockIndex?: number | null
 }) {

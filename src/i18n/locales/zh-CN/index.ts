@@ -29,6 +29,7 @@ import { mobileA5Update } from './mobile-a5-update'
 import { r30Drop } from './r30-drop'
 import { r30CurationSettings } from './r30-curation-settings'
 import { r30Reading } from './r30-reading'
+import { r31 } from './r31'
 
 export const zhCN = {
   ...common,
@@ -62,6 +63,7 @@ export const zhCN = {
   ...r30Drop,
   ...r30CurationSettings,
   ...r30Reading,
+  ...r31,
 } as const
 
 export type I18nKey = keyof typeof zhCN

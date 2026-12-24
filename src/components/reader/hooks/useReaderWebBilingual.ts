@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { ReaderWebBilingualEngine, ReaderWebBilingualState, ReaderWebState } from '@/contracts/backend'
 import { isReaderBilingualEngine } from '@/lib/reader-bilingual'
 import { tr } from '@/i18n/runtime'
@@ -15,7 +16,7 @@ export interface UseReaderWebBilingualOptions {
   readerWebApi?: ReaderWebApiLike | null
   webState?: ReaderWebState | null
   inWebMode: boolean
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }
 
 export interface ReaderBilingualProgress {
@@ -71,11 +72,11 @@ export function useReaderWebBilingual({
     setPending(true)
     try {
       const next = await readerWebApi.bilingualToggle()
-      if (next?.error) onToast?.(next.error)
-      else if (next?.bilingual?.active) onToast?.(t('common.bilingualComparisonOfOriginalWebpage'))
-      else onToast?.(t('common.theOriginalTextHasBeen'))
+      if (next?.error) onToast?.(next.error, 'error')
+      else if (next?.bilingual?.active) onToast?.(t('common.bilingualComparisonOfOriginalWebpage'), 'success')
+      else onToast?.(t('common.theOriginalTextHasBeen'), 'success')
     } catch {
-      onToast?.(t('common.bilingualComparisonFailedToStart'))
+      onToast?.(t('common.bilingualComparisonFailedToStart'), 'error')
     } finally {
       setPending(false)
     }
@@ -86,9 +87,9 @@ export function useReaderWebBilingual({
     setPending(true)
     try {
       await readerWebApi.restoreBilingual()
-      onToast?.(t('common.theOriginalTextHasBeen'))
+      onToast?.(t('common.theOriginalTextHasBeen'), 'success')
     } catch {
-      onToast?.(t('common.failedToRestoreOriginalText'))
+      onToast?.(t('common.failedToRestoreOriginalText'), 'error')
     } finally {
       setPending(false)
     }
@@ -100,10 +101,10 @@ export function useReaderWebBilingual({
     setPending(true)
     try {
       const next = await readerWebApi.switchBilingualEngine(engine)
-      if (next?.bilingual?.error) onToast?.(next.bilingual.error)
-      else onToast?.(t('common.bilingualEngineSwitched', { engine: ENGINE_LABELS[engine] }))
+      if (next?.bilingual?.error) onToast?.(next.bilingual.error, 'error')
+      else onToast?.(t('common.bilingualEngineSwitched', { engine: ENGINE_LABELS[engine] }), 'success')
     } catch {
-      onToast?.(t('common.failedToSwitchTranslationEngine'))
+      onToast?.(t('common.failedToSwitchTranslationEngine'), 'error')
     } finally {
       setPending(false)
     }
@@ -114,7 +115,7 @@ export function useReaderWebBilingual({
     try {
       await readerWebApi.toggleMute()
     } catch {
-      onToast?.(t('common.failedToSwitchWebPage'))
+      onToast?.(t('common.failedToSwitchWebPage'), 'error')
     }
   }, [onToast, readerWebApi, t])
 

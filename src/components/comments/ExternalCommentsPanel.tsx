@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { ExternalLink, Globe, Loader2, MessageSquare, RefreshCw, Search, ShieldAlert } from 'lucide-react'
+import type { ToastFn } from '@/lib/toast-store'
 import type { I18nKey } from '@/i18n'
 import type {
   ArticleCommentsRequest,
@@ -168,7 +169,7 @@ export interface ExternalCommentsPanelProps {
   article?: ExternalCommentsArticleTarget
   topicId?: string
   headline?: string
-  onToast?: (message: string) => void
+  onToast?: ToastFn
   onOpenWebMode?: () => void
   className?: string
 }
@@ -377,7 +378,7 @@ function CommentsFilters({
             <span className="tabular-nums">{tab.count}</span>
           </button>
         ))}
-        <label className="gn-meta ml-1 inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-[var(--ink-muted)]">
+        <label className="gn-focus-frame gn-meta ml-1 inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-[var(--ink-muted)]">
           <Search size={11} aria-hidden />
           <input
             type="search"
@@ -498,7 +499,7 @@ function CommentThreadList({
   contextUrl?: string
   targetId: string
   scope: 'article' | 'topic'
-  onToast?: (message: string) => void
+  onToast?: ToastFn
 }) {
   const { t } = useI18n()
   return (
@@ -683,7 +684,7 @@ function ExternalCommentsPanelSession({
         }
         const message = t(outcome.reason === 'unavailable' ? 'r22.comments.unavailable' : 'r22.comments.fetchFailed')
         setError(message)
-        onToast?.(message)
+        onToast?.(message, 'error')
       } finally {
         inFlightRef.current = false
         setLoading(false)

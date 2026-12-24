@@ -100,7 +100,8 @@ export function reverseEditorialDelta(settings: Settings, delta: Delta, restoreE
 }
 
 function trackUndo(delta: Delta, now: () => number) {
-  const expiry = now() + EDITORIAL_UNDO_MS
+  let expiry = now() + EDITORIAL_UNDO_MS
+  let held: number | undefined
   const saved = () => readRules(getSettingsSnapshot().settings, delta.rule)
   let active = true
   let restoreEvicted = true
@@ -117,8 +118,21 @@ function trackUndo(delta: Delta, now: () => number) {
   }
   timer = setTimeout(invalidate, EDITORIAL_UNDO_MS)
 
-  return () => {
-    if (!active || now() >= expiry) {
+  /** The countdown stops while the reader is on the notification and continues with what was left. */
+  const hold = (next: boolean) => {
+    if (!active || next === (held !== undefined)) return
+    if (next) {
+      held = Math.max(0, expiry - now())
+      clearTimeout(timer)
+    } else {
+      expiry = now() + held!
+      timer = setTimeout(invalidate, held)
+      held = undefined
+    }
+  }
+
+  const undo = () => {
+    if (!active || (held === undefined ? now() >= expiry : held <= 0)) {
       invalidate()
       return false
     }
@@ -126,6 +140,7 @@ function trackUndo(delta: Delta, now: () => number) {
     updateSettings((current) => reverseEditorialDelta(current, delta, restoreEvicted))
     return true
   }
+  return { undo, hold }
 }
 
 export const EDITORIAL_RULE_MESSAGES: Record<EditorialRule['kind'], I18nKey> = {
@@ -143,12 +158,13 @@ export function applyEditorialCurationRule(rule: EditorialRule, now: () => numbe
   updateSettings((latest) => planEditorialRule(latest, rule).next)
   // Migration may reject an over-capacity/unsupported input. Never promise an undo for a non-write.
   if (!readRules(getSettingsSnapshot().settings, rule).includes(delta.added)) return false
-  const undo = trackUndo(delta, now)
+  const { undo, hold } = trackUndo(delta, now)
   showToast({
-    presentation: 'paper', message: tr(EDITORIAL_RULE_MESSAGES[rule.kind]),
+    presentation: 'paper', tone: 'success', message: tr(EDITORIAL_RULE_MESSAGES[rule.kind]),
     actionLabel: tr('r30.curation.undo'), durationMs: EDITORIAL_UNDO_MS,
+    onHoldChange: hold,
     onAction: () => {
-      if (undo()) showToast({ message: tr('r30.curation.undone'), presentation: 'paper' })
+      if (undo()) showToast({ message: tr('r30.curation.undone'), tone: 'success', presentation: 'paper' })
     },
   })
   return true

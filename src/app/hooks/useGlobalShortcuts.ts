@@ -230,7 +230,7 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
       setLedgerQueueToken((token) => token + 1)
       setAiDeskTab('ledger')
       navigateView('ai_desk')
-      showToast(t('common.positionedToTodaySExpiration'))
+      showToast(t('common.positionedToTodaySExpiration'), 'info')
     })
 
     return () => {

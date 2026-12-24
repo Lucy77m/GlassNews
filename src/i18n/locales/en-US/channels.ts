@@ -56,7 +56,6 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.thereIsNoLocalCache': 'There is no local cache entry for "{label}"',
   'channels.thereIsNoMatchingQuick': 'There is no matching quick filter keyword.',
   'channels.thisEntryIsNotIn': 'This entry is not in the current channel list',
-  'channels.tryAgain': ', try again',
   'channels.viewAll': 'View all',
   'channels.viewOnlyUnread': 'View only unread',
   'channels.youCanRefreshTheSource': 'You can refresh the source to get the latest entries.',
