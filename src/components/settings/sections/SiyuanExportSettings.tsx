@@ -6,6 +6,7 @@ import type { DesktopSettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
 import { getDossierBridge } from '@/platform/dossier-bridge'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextField } from '@/components/common/Field'
 
 const DEFAULT_SIYUAN_URL = ['http:', '', '127.0.0.1:6806'].join('/')
 
@@ -95,7 +96,7 @@ export function SiyuanExportSettings({
   }
 
   return (
-    <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-3.5">
+    <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3.5">
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-sm font-medium text-[var(--ink)]">{t('dossier.siyuanTitle')}</div>
@@ -112,42 +113,18 @@ export function SiyuanExportSettings({
       </div>
 
       {siyuan.enabled && (
-        <div className="mt-3 space-y-2.5 border-t border-[var(--hairline)] pt-3">
+        <div className="mt-3 space-y-2.5 border-t border-[var(--rule)] pt-3">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <label className="block text-xs text-[var(--ink-secondary)]">
-              <span className="mb-1 block">{t('dossier.siyuanBaseUrl')}</span>
-              <input
-                type="text"
-                value={siyuan.baseUrl || DEFAULT_SIYUAN_URL}
-                onChange={(e) => patchSiyuan({ baseUrl: e.target.value })}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5 text-xs text-[var(--ink)]"
-              />
-            </label>
-            <label className="block text-xs text-[var(--ink-secondary)]">
-              <span className="mb-1 block">{t('dossier.siyuanBasePath')}</span>
-              <input
-                type="text"
-                value={siyuan.basePath || '/GlassNews/Dossiers'}
-                onChange={(e) => patchSiyuan({ basePath: e.target.value })}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5 text-xs text-[var(--ink)]"
-              />
-            </label>
+            <TextField label={t('dossier.siyuanBaseUrl')} value={siyuan.baseUrl || DEFAULT_SIYUAN_URL}
+              onChange={(baseUrl) => patchSiyuan({ baseUrl })} />
+            <TextField label={t('dossier.siyuanBasePath')} value={siyuan.basePath || '/GlassNews/Dossiers'}
+              onChange={(basePath) => patchSiyuan({ basePath })} />
           </div>
 
           <div className="flex flex-wrap items-end gap-2">
-            <label className="min-w-[200px] flex-1 text-xs text-[var(--ink-secondary)]">
-              <span className="mb-1 block">
-                {t('dossier.siyuanToken')}
-                {siyuan.hasTokenConfigured ? ' ✓' : ''}
-              </span>
-              <input
-                type="password"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder={t('dossier.siyuanTokenPlaceholder')}
-                className="w-full rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5 text-xs text-[var(--ink)]"
-              />
-            </label>
+            <TextField className="min-w-[200px] flex-1" type="password"
+              label={t('dossier.siyuanToken') + (siyuan.hasTokenConfigured ? ' ✓' : '')}
+              value={tokenInput} onChange={setTokenInput} placeholder={t('dossier.siyuanTokenPlaceholder')} />
             <EditorialButton size="sm" onClick={() => void handleSaveToken()} disabled={!tokenInput.trim()}>
               <Check className="h-3.5 w-3.5" />
               <span>{t('dossier.siyuanSaveToken')}</span>
@@ -166,21 +143,11 @@ export function SiyuanExportSettings({
               <span>{t('dossier.siyuanTest')}</span>
             </EditorialButton>
             {notebooks.length > 0 && (
-              <select
-                aria-label={t('dossier.siyuanNotebook')}
-                value={siyuan.notebookId || ''}
-                onChange={(e) => {
-                  const found = notebooks.find((n) => n.id === e.target.value)
-                  patchSiyuan({ notebookId: e.target.value, notebookName: found?.name ?? '' })
-                }}
-                className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5 text-xs text-[var(--ink)]"
-              >
-                {notebooks.map((nb) => (
-                  <option key={nb.id} value={nb.id}>
-                    {nb.name}
-                  </option>
-                ))}
-              </select>
+              <SelectField label={t('dossier.siyuanNotebook')} labelHidden size="sm" value={siyuan.notebookId || ''}
+                onChange={(notebookId) => patchSiyuan({
+                  notebookId, notebookName: notebooks.find((notebook) => notebook.id === notebookId)?.name ?? '',
+                })}
+                options={notebooks.map(({ id, name }) => ({ value: id, label: name }))} />
             )}
             {statusMsg && <span className="text-xs text-[var(--ink-muted)]">{statusMsg}</span>}
           </div>

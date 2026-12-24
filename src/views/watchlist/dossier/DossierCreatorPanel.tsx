@@ -89,8 +89,8 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
               onClick={() => { if (id !== platform) onChangePlatform(id) }}
               className={cn(
                 'max-w-full rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs transition-colors',
-                platform === id ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                  : 'border-[var(--hairline)] bg-[var(--paper-soft)] text-[var(--ink-secondary)] hover:text-[var(--ink)]',
+                platform === id ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--surface)]'
+                  : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
               )}
             >
               {t(label)}
@@ -112,8 +112,8 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
       {!brief ? <DossierEmpty testId="dossier-empty-creator" action={<EditorialButton onClick={onMaterials}>{t('dossier.materialsTab')}</EditorialButton>}>
         {t('dossier.emptyCreator')}
       </DossierEmpty> : <>
-        {platform === 'wechat' && <p className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-3 py-1.5 text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">{t('dossier.wechatPreviewNote')}</p>}
-        <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
+        {platform === 'wechat' && <p className="rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-1.5 text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">{t('dossier.wechatPreviewNote')}</p>}
+        <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
           {brief.content}
         </pre>
       </>}

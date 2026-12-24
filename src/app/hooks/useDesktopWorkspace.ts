@@ -8,6 +8,7 @@ import type { CustomTopicRule } from '@/settings/schema'
 import { buildChannelDirectory, resolveActiveChannel, type ChannelDirectoryModel } from '@/lib/channel-directory'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
+import { requestConfirm } from '@/lib/confirm-store'
 import { useReadState } from '@/lib/use-read-state'
 import { filterCurationCategory } from '@/core/personal-curation-pure'
 import type { TopicCluster, SwarmCohortSnapshot } from '@/contracts/glassnews'
@@ -355,8 +356,9 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
           customTopics: current.navigation.customTopics.map((item) => item.id === rule.id
             ? { ...item, promotedToSidebar: !item.promotedToSidebar } : item) } })) },
       { label: t('common.deleteTopic'),
-        run: () => {
-          if (!window.confirm(t('common.deleteTopic2') + rule.label + '」？')) return
+        run: async () => {
+          if (!await requestConfirm({ title: t('r31.confirm.deleteTopicTitle', { label: rule.label }),
+            body: t('r31.confirm.deleteTopicBody'), confirmLabel: t('common.deleteTopic'), danger: true })) return
           updateSettings((current) => ({ ...current, navigation: { ...current.navigation,
             customTopics: current.navigation.customTopics.filter((item) => item.id !== rule.id) } }))
         } },

@@ -55,7 +55,7 @@ export function BurstRadarView({ category = 'all', onSelectTopic, onExplore, cla
 
   return (
     <div className={cn('relative flex min-h-0 flex-1 flex-col', className)}>
-    <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10">
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10">
       <div className="mx-auto max-w-[900px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--rule)] pb-2">
           <div>

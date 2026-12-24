@@ -2,6 +2,7 @@ import { Languages, Volume2, VolumeX } from 'lucide-react'
 import type { ReaderWebBilingualEngine } from '@/contracts/backend'
 import type { I18nKey } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
+import { SelectField } from '@/components/common/Field'
 import { useReaderWebBilingual } from './hooks/useReaderWebBilingual'
 import type { ArticleToolbarProps } from './ArticleToolbar'
 
@@ -14,15 +15,10 @@ export function ReaderWebTranslationControls({ readerWebApi, webState, inWebMode
     <>
       <ReaderWebTranslationToggle webBilingual={webBilingual} t={t} disabled={clearingWebSession || webBilingual.pending} />
       <ReaderWebTranslationProgress webBilingual={webBilingual} t={t} />
-      <select aria-label={t('reader.bilingualEngine')}
-        className="gn-select h-7 rounded border border-[var(--rule)] bg-[var(--sheet)] px-1 text-[12px] text-[var(--ink-muted)]"
-        value={webBilingual.engine}
-        disabled={clearingWebSession || webBilingual.pending}
-        onChange={(event) => void webBilingual.switchEngine(event.target.value as ReaderWebBilingualEngine)}>
-        {(Object.keys(webBilingual.engineLabels) as ReaderWebBilingualEngine[]).map((engine) => (
-          <option key={engine} value={engine}>{t(`engine.${engine}` as I18nKey)}</option>
-        ))}
-      </select>
+      <SelectField label={t('reader.bilingualEngine')} labelHidden size="sm" value={webBilingual.engine}
+        disabled={clearingWebSession || webBilingual.pending} onChange={(engine) => void webBilingual.switchEngine(engine)}
+        options={(Object.keys(webBilingual.engineLabels) as ReaderWebBilingualEngine[])
+          .map((engine) => ({ value: engine, label: t(`engine.${engine}` as I18nKey) }))} />
       <ReaderWebMute webBilingual={webBilingual} t={t} />
     </>
   )

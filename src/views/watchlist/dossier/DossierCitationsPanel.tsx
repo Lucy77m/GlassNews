@@ -55,8 +55,8 @@ export function DossierCitationsPanel({ packet, onToast, onMaterials }: DossierC
             <button key={id} type="button" aria-pressed={id === format} disabled={actions.busy} onClick={() => setFormat(id)}
               className={cn(
                 'max-w-full rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs transition-colors',
-                format === id ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                  : 'border-[var(--hairline)] bg-[var(--paper-soft)] text-[var(--ink-secondary)] hover:text-[var(--ink)]',
+                format === id ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--surface)]'
+                  : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
               )}>
               {label}
             </button>
@@ -69,7 +69,7 @@ export function DossierCitationsPanel({ packet, onToast, onMaterials }: DossierC
       </div>
       {actions.busy && <DossierProgress>{t('common.loading')}</DossierProgress>}
       {actions.failure && <DossierFailureNotice failure={actions.failure} />}
-      {exported ? <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
+      {exported ? <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
         {exported.content}
       </pre> : <DossierEmpty testId="dossier-empty-citations" action={<EditorialButton onClick={onMaterials}>{t('dossier.materialsTab')}</EditorialButton>}>
         {t('dossier.emptyCitations')}

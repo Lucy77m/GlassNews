@@ -285,7 +285,7 @@ function renderBriefingAlerts({
 }) {
   return (
     alerts.length > 0 && (
-      <section className="space-y-2 rounded-[var(--r-md)] border border-[var(--amber-ring)] bg-[var(--amber-soft)]/50 p-3.5">
+      <section className="space-y-2 rounded-[var(--r-md)] border border-[var(--amber-border)] bg-[var(--amber-soft)]/50 p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="gn-caption inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
             <Bell size={13} className="text-[var(--amber)]" aria-hidden="true" />{t('modals.recentRulesReminder')}{alerts.length})

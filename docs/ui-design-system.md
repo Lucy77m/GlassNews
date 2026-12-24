@@ -130,3 +130,24 @@
 ## Stage R17
 
 头版概览沿用编辑大报字体层级、细线、留白与纸面色彩：左栏 65% 显示 `今天要闻` / `重要变化` 列表与覆盖脚注，右栏 35% 保留实时流；差异证据以并列前后报道与原句呈现，新增命令仅文本与细线强调，不新增玻璃宿主与 WebGL 绘制，1440×900 与 1180×760 无横向溢出与裁字。设置 → 阅读新增「实时热点默认首屏（头版概览 / 直接精读）」。四语文案键 `pulse.r17.*` / `settings.frontPage*`。
+
+## Stage R31 桌面视觉基础
+
+桌面样式在 `src/styles/desktop/`，只由 `src/main.tsx` 引入，规则写在 `@layer gn-components`，每个文件 ≤380 行。移动端直接读取 `src/styles/global/`，所以共享变量的值不改，桌面在自己的目录里覆盖。本节与上文旧数字不同时，桌面以本节为准。
+
+| 项目 | 桌面取值 |
+| --- | --- |
+| 字号 | `--text-caption` 12 来源与时间 · `--text-ui` 14 控件 · `--text-lead` 16 列表标题 · `--text-section` 20 区块标题 · `--text-headline` 28 头条；随 90–130% 缩放，下限 12px。`--text-body` 是用户的阅读字号，不参与 |
+| 圆角 | 控件 `--r-sm` 6 · 卡片 `--r-md` 10 · 浮层 `--r-lg` 14 |
+| 边界 | `--input-border` 与滚动条滑块在五套纸面上均 ≥3:1 |
+| 滚动条 | 10px 槽、无箭头；Windows 高对比度模式交还系统样式 |
+| 大标题 | `--font-display`：Newsreader 加内置 Noto Serif SC。只作用于大标题，且只在“标题字体”选了 Newsreader 时生效；默认仍与正文同为黑体，日语、韩语保持原字体 |
+
+基础控件在 `src/components/common/`：
+
+- `TextField`、`SelectField`：标签、提示、错误说明与输入框自动关联；工具栏里用 `labelHidden`，名称仍会播报。
+- `FilterChip`：可开关的筛选项，状态写在 `aria-pressed`。`SegmentedControl` 的 `value` 可为 `null`，表示未选。
+- `ContentState`：`kind` 取 `loading`、`empty`、`error`、`offline`、`stale`。失败与离线必须写原因和下一步，漏写时类型检查不通过。
+- `requestConfirm`：页面内确认框，默认焦点在“取消”，代替 `window.confirm`。
+
+`node scripts/check-design-tokens.mjs` 检查四件事：变量和 `gn-` 样式类都有定义、移动端代码不依赖桌面变量、桌面样式不外泄、原生弹框与固定黑白色只减不增。只作标记用的名称写成 `data-*`。

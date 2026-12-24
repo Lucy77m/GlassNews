@@ -79,7 +79,7 @@ export function DossierPacketPane({ packet, headingRef, busy, subTab, onTab, rec
       <DossierHeaderBar packet={packet} headingRef={headingRef} busy={record.update.busy}
         onStatus={(status) => record.patchDossier({ status })} onDelete={record.deleteSelected} onCancelDelete={record.update.clear} />
       {record.update.failure && <div className="mt-3"><DossierFailureNotice failure={record.update.failure} /></div>}
-      <div role="tablist" aria-label={t('dossier.title')} onKeyDown={onTabsKeyDown} className="mt-4 flex min-w-0 flex-wrap gap-1.5 border-b border-[var(--hairline)] pb-3">
+      <div role="tablist" aria-label={t('dossier.title')} onKeyDown={onTabsKeyDown} className="mt-4 flex min-w-0 flex-wrap gap-1.5 border-b border-[var(--rule)] pb-3">
         {DOSSIER_TABS.map(([id, label]) => {
           const selected = subTab === id
           return <button key={id} type="button" id={tabsId + '-' + id} role="tab"
@@ -89,7 +89,7 @@ export function DossierPacketPane({ packet, headingRef, busy, subTab, onTab, rec
             data-testid={'dossier-subtab-' + id} onClick={() => onTab(id)}
             className={cn(
               'max-w-full rounded-[var(--radius-sm)] px-3 py-1.5 text-left text-xs font-medium transition-colors',
-              selected ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--ink-secondary)] hover:bg-[var(--paper-soft)] hover:text-[var(--ink)]',
+              selected ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)]',
             )}>
             <span data-dossier-tab-label className="whitespace-nowrap">{t(label)}</span>
           </button>

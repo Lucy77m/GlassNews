@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Bot, Copy, KeyRound, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField } from '@/components/common/Field'
 import type { AgentApiPatch, AgentClientKind } from './AgentAccessTypes'
 import type { AgentApiStatus } from '@/contracts/agent'
 import { useI18n } from '@/i18n/useI18n'
@@ -142,12 +143,8 @@ export function AgentAccessSection({
       </div>
       {status.error && <p className="text-[var(--vermilion)]">{status.error}</p>}
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--rule)] pt-2">
-        <select aria-label={t('settings.clientType')} className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-2 text-[12px]"
-          value={clientKind} onChange={(event) => setClientKind(event.target.value as AgentClientKind)}>
-          {CLIENT_KINDS.map((kind) => (
-            <option key={kind} value={kind}>{t(`agent.client.${kind}` as I18nKey)}</option>
-          ))}
-        </select>
+        <SelectField label={t('settings.clientType')} labelHidden value={clientKind} onChange={setClientKind}
+          options={CLIENT_KINDS.map((kind) => ({ value: kind, label: t(`agent.client.${kind}` as I18nKey) }))} />
         <EditorialButton variant="primary" size="sm" icon={<Copy size={13} />}
           disabled={!canUse || !status.tokenConfigured} onClick={() => void copyClientConfig()}>
           {t('agent.copyConfig')}

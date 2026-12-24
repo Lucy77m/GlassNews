@@ -25,7 +25,7 @@ export function DossierCreateForm({ title, busy, failure, inputRef, onChange, on
     <form aria-label={t('dossier.newDossier')} aria-busy={busy} onSubmit={(event) => {
       event.preventDefault()
       if (!composing.current && !busy && title.trim()) onSubmit()
-    }} className="min-w-0 space-y-2 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-2.5">
+    }} className="min-w-0 space-y-2 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] p-2.5">
       <input
         ref={inputRef}
         type="text"
@@ -44,7 +44,7 @@ export function DossierCreateForm({ title, busy, failure, inputRef, onChange, on
           }
         }}
         placeholder={t('dossier.createPrompt')}
-        className="w-full min-w-0 rounded border border-[var(--hairline)] bg-[var(--paper)] px-2 py-1.5 text-xs text-[var(--ink)]"
+        className="w-full min-w-0 rounded border border-[var(--rule)] bg-[var(--paper)] px-2 py-1.5 text-xs text-[var(--ink)]"
       />
       <div className="flex flex-wrap gap-1.5">
         <EditorialButton type="submit" variant="primary" disabled={busy || !title.trim()}>{t('dossier.createConfirm')}</EditorialButton>
@@ -99,14 +99,14 @@ export function DossierRail({
               value={query}
               onChange={(event) => onQuery(event.target.value)}
               placeholder={t('dossier.searchPlaceholder')}
-              className="w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] py-1 pl-7 pr-2 text-xs text-[var(--ink)]"
+              className="w-full min-w-0 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] py-1 pl-7 pr-2 text-xs text-[var(--ink)]"
             />
           </label>
           <select
             aria-label={t('dossier.allStatuses')}
             value={filter}
             onChange={(event) => onFilter(event.target.value as DossierStatus | 'all')}
-            className="max-w-full rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)]"
+            className="max-w-full rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-xs text-[var(--ink)]"
           >
             <option value="all">{t('dossier.allStatuses')}</option>
             {DOSSIER_STATUSES.map((status) =>
@@ -132,8 +132,8 @@ export function DossierRail({
                 onClick={() => onSelect(row.id)}
                 className={cn(
                   'w-full min-w-0 rounded-[var(--radius-md)] border px-3 py-2 text-left transition-colors',
-                  selectedId === row.id ? 'border-[var(--accent)] bg-[var(--paper-soft)]'
-                    : 'border-[var(--hairline)] bg-transparent hover:bg-[var(--paper-soft)]',
+                  selectedId === row.id ? 'border-[var(--accent)] bg-[var(--surface-tint)]'
+                    : 'border-[var(--rule)] bg-transparent hover:bg-[var(--surface-tint)]',
                 )}
               >
                 <div className="text-xs font-medium text-[var(--ink)] [overflow-wrap:anywhere]" title={row.title}>{row.title}</div>

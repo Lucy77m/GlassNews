@@ -130,7 +130,7 @@ export function SettingsOverlay({
 
   const renderSettingsContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={settingsScrollRef} data-settings-scroll="" className="gn-scroll-fade @container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
+    <div ref={settingsScrollRef} data-settings-scroll="" className="@container/settings min-h-0 flex-1 overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
       <ErrorBoundary key={section}>
       <div data-settings-anchor={`section-${section}`} className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
         {section === 'appearance' && (

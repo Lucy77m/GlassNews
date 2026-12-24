@@ -58,7 +58,7 @@ function ChannelsNewsstandPane({ model, feed }: {
         </p>
       )}
       {directoryOpen && (
-        <div className="gn-scroll-fade mb-2 max-h-[52%] shrink-0 overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
+        <div className="mb-2 max-h-[52%] shrink-0 overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
           <div className="mb-1.5 flex justify-end">
             <button type="button" onClick={() => setDirectoryOpen(false)}
               className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">
@@ -273,7 +273,6 @@ function ChannelSourceRail({ model, feed }: ChannelPaneProps) {
     <RailColumn
       scrollRef={scrollRef}
       ariaLabel={t('channels.channelArticleList')}
-      bodyClassName="gn-channel-list"
       header={
         <div className="flex w-full flex-col gap-1.5">
           {renderChannelHeader({ t, onModeChange, activeChannel, visibleItems, pinned, onTogglePinChannel, syncingThis, onRefreshChannel })}

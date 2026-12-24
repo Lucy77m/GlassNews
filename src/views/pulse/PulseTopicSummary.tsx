@@ -96,7 +96,7 @@ export function PulseTopicSummary({ model, leadCluster }: PulseTopicProps) {
   const bestRank = ranks.length ? Math.min(...ranks) : null
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={detailScrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10">
+      <div ref={detailScrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10">
         <div key={leadCluster.id} className="animate-content-fade mx-auto max-w-[760px]">
         <PulseTopicHeader model={model} leadCluster={leadCluster} />
         <h1 className="font-editorial gn-headline mt-5 font-semibold tracking-[-0.025em] text-[var(--ink)]">

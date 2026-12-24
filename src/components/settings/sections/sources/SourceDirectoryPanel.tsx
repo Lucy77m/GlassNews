@@ -181,7 +181,7 @@ export function SourceDirectoryPanel({
       {filtered.length === 0 ? (
         <p className="gn-meta py-3 text-center text-[var(--ink-subtle)]">{t('r22.directory.empty')}</p>
       ) : (
-        <ul className="gn-scroll-fade max-h-[460px] space-y-2 overflow-y-auto pr-1" aria-label={t('r22.directory.title')}>
+        <ul className="max-h-[460px] space-y-2 overflow-y-auto pr-1" aria-label={t('r22.directory.title')}>
           {filtered.map((entry) => {
             const subscribed = isDirectorySourceSubscribed(settings, entry)
             const pendingNewFolder = pendingFolderEntryId === entry.id

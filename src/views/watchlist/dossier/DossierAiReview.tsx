@@ -27,12 +27,12 @@ function ReviewControls({ review, canCheck, hasMaterial }: ReviewProps) {
 function ReviewOutline({ data, busy, onApply }: { data: DossierAiOutlinePayload; busy: boolean; onApply: (text: string) => void }) {
   const { t } = useI18n()
   return (
-    <div className="mt-3 min-w-0 space-y-2 border-t border-[var(--hairline)] pt-2.5">
+    <div className="mt-3 min-w-0 space-y-2 border-t border-[var(--rule)] pt-2.5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <span className="min-w-0 text-xs font-medium text-[var(--ink-muted)] [overflow-wrap:anywhere]">{data.aiNotice}</span>
         <EditorialButton disabled={busy} onClick={() => onApply(data.markdown)}>{t('dossier.applyAiOutline')}</EditorialButton>
       </div>
-      <pre className="max-h-56 max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] p-2.5 font-mono text-xs text-[var(--ink)] [overflow-wrap:anywhere]">
+      <pre className="max-h-56 max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--paper)] p-2.5 font-mono text-xs text-[var(--ink)] [overflow-wrap:anywhere]">
         {data.markdown}
       </pre>
     </div>
@@ -41,11 +41,11 @@ function ReviewOutline({ data, busy, onApply }: { data: DossierAiOutlinePayload;
 
 function ReviewClaims({ data }: { data: DossierAiFactCheckPayload }) {
   return (
-    <div className="mt-3 min-w-0 space-y-2 border-t border-[var(--hairline)] pt-2.5 [overflow-wrap:anywhere]">
+    <div className="mt-3 min-w-0 space-y-2 border-t border-[var(--rule)] pt-2.5 [overflow-wrap:anywhere]">
       <div className="text-xs font-medium text-[var(--ink-muted)]">{data.aiNotice} · {data.summary}</div>
       <div className="space-y-1.5">
         {data.claims.map((claim) => (
-          <div key={claim.claim + '-' + claim.verdict + '-' + claim.reason} className="rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper)] p-2 text-xs">
+          <div key={claim.claim + '-' + claim.verdict + '-' + claim.reason} className="rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--paper)] p-2 text-xs">
             <div className="font-medium text-[var(--ink)]">
               <span className="mr-1.5 font-mono text-xs uppercase text-[var(--accent)]">[{claim.verdict}]</span>{claim.claim}
             </div>
@@ -60,7 +60,7 @@ function ReviewClaims({ data }: { data: DossierAiFactCheckPayload }) {
 export function DossierAiReview({ review, canCheck, hasMaterial, onApply }: ReviewProps & { onApply: (text: string) => void }) {
   const { t } = useI18n()
   return (
-    <div className="min-w-0 rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)] p-3.5">
+    <div className="min-w-0 rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3.5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-[1_1_14rem]">
           <div className="text-xs font-medium text-[var(--ink)]">{t('dossier.aiAssistTitle')}</div>

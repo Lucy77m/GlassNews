@@ -329,7 +329,7 @@ test('R22 navigation, sources directory, comments and web scroll-top in real des
         await expect(railUndoButton).toBeVisible({ timeout: 3_000 })
         await railUndoButton.click()
         await expect.poll(() => railBody.evaluate(el => el.scrollTop), { timeout: 5_000 }).toBeGreaterThanOrEqual(660)
-        await expect(rail.locator('.gn-scroll-undo')).toHaveCount(0)
+        await expect(rail.locator('[data-gn-scroll-undo]')).toHaveCount(0)
         await railBody.evaluate(el => { el.scrollTop = 0 })
         await expect.poll(() => railBody.evaluate(el => el.scrollTop), { timeout: 5_000 }).toBeLessThanOrEqual(2)
       })

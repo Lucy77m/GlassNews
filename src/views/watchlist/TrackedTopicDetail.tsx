@@ -51,7 +51,7 @@ export function TrackedTopicDetail({
   const scrollRef = useRef<HTMLDivElement | null>(null)
   return (
               <div className="relative flex min-h-0 flex-1 flex-col">
-              <div ref={scrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
+              <div ref={scrollRef} className="gn-section-py min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
                 <div className="mx-auto max-w-[760px] space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] pb-3">
                     <div className="gn-caption flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">

@@ -210,7 +210,7 @@ export function EntityArchiveWorkspace({
 
   const entityGuide = <HistoryGuideCard kind="entity" action={onExplore ? "front" : "search"} onAction={onExplore ?? (() => inputRef.current?.focus())} />
   const renderEntityProfile = () => (
-    <div className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-6 lg:px-10">
+    <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-6 lg:px-10">
       {!entity ? (
         entityGuide
       ) : loading && !profile ? (

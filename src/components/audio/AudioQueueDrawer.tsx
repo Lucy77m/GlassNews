@@ -290,7 +290,7 @@ export function AudioQueueDrawer() {
         </div>
       </header>
 
-      <div className="gn-scroll-fade min-h-0 flex-1 space-y-4 overflow-y-auto px-3.5 py-3">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3.5 py-3">
         {renderQueue()}
 
         <section aria-label={t('r23.audio.sleepTimer')} className="space-y-2">

@@ -76,7 +76,7 @@ export function DossierCardsPanel({ packet, paperTheme, onToast, onMaterials }: 
       {save.failure && <DossierFailureNotice failure={save.failure} />}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
-          <div key={card.index} className="min-w-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper-soft)]">
+          <div key={card.index} className="min-w-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)]">
             <img src={card.dataUrl} alt={card.title} className="aspect-[3/4] w-full object-cover" />
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-[var(--ink-muted)]">
               <span className="min-w-0 flex-auto [overflow-wrap:anywhere]">{card.filename}</span>

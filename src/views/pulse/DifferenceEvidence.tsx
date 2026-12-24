@@ -127,7 +127,7 @@ export function DifferenceEvidence({ settings, topicId, differenceId, fallback, 
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10" aria-busy={loading}>
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10" aria-busy={loading}>
       <div className="mx-auto max-w-[760px]">
         {failed && <p className="gn-meta text-[var(--accent)]" role="alert">{t('pulse.r16.failure')}</p>}
         {loading && !difference && !missing && <p className="gn-body text-[var(--ink-muted)]" role="status">{t('pulse.r17.loading')}</p>}

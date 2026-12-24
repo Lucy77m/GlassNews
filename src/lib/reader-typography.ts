@@ -39,6 +39,9 @@ export function resolveReaderTypography(settings?: {
     '--measure-body': READER_MEASURE_CSS[measure],
   }
   const override = FONT_OVERRIDES[fontFamily]
-  if (override) style['--font-editorial'] = override
+  if (override) {
+    style['--font-editorial'] = override
+    style['--font-display'] = override
+  }
   return { fontFamily, measure, style }
 }

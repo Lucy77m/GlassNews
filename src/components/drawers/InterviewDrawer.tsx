@@ -273,7 +273,7 @@ function renderInterviewTranscript({
 }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+    <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
       <div className="gn-panel gn-caption grid grid-cols-2 gap-4 p-4 tabular-nums">
         <div>
           <div className="gn-meta text-[var(--ink-subtle)]">{t('modals.currentSoundVolumeRatio')}</div>

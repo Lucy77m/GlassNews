@@ -10,7 +10,8 @@ export type SegmentedOption<T extends string | number> = {
 type SegmentedControlProps<T extends string | number> = {
   ariaLabel: string
   options: Array<SegmentedOption<T>>
-  value: T
+  /** null shows every option unselected. */
+  value: T | null
   onChange: (value: T) => void
   onPreviewStart?: (value: T) => void
   onPreviewEnd?: () => void
@@ -26,10 +27,7 @@ export function SegmentedControl<T extends string | number>({
   onPreviewEnd,
   compact = false,
 }: SegmentedControlProps<T>) {
-  const activeIdx = Math.max(
-    0,
-    options.findIndex((o) => o.value === value),
-  )
+  const activeIdx = options.findIndex((o) => o.value === value)
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
@@ -49,17 +47,17 @@ export function SegmentedControl<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="relative inline-grid rounded-[10px] bg-[var(--segment-track)] p-1 select-none"
+      className="relative inline-grid rounded-[var(--r-md)] bg-[var(--segment-track)] p-1 select-none"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
-      <span
+      {activeIdx >= 0 && <span
         aria-hidden
-        className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-[7px] bg-[var(--surface)] shadow-[var(--segment-shadow)] transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-[var(--r-sm)] bg-[var(--surface)] shadow-[var(--segment-shadow)] transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{
           width: `calc((100% - 8px) / ${options.length})`,
           transform: `translateX(${activeIdx * 100}%)`,
         }}
-      />
+      />}
       {options.map((option, idx) => {
         const selected = option.value === value
         return (
@@ -68,7 +66,7 @@ export function SegmentedControl<T extends string | number>({
             type="button"
             role="radio"
             aria-checked={selected}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={idx === Math.max(0, activeIdx) ? 0 : -1}
             title={option.hint}
             onClick={() => {
               onPreviewEnd?.()
@@ -82,7 +80,7 @@ export function SegmentedControl<T extends string | number>({
             onPointerCancel={() => onPreviewEnd?.()}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              'relative z-10 cursor-pointer rounded-[7px] whitespace-nowrap transition-colors duration-150',
+              'relative z-10 cursor-pointer rounded-[var(--r-sm)] whitespace-nowrap transition-colors duration-150',
               compact ? 'gn-meta px-2.5 py-1' : 'gn-caption px-3 py-1.5',
               selected
                 ? 'font-semibold text-[var(--ink)]'

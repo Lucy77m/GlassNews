@@ -171,7 +171,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
 
   const renderEvidencePanel = () => (
     <div className="relative flex min-h-0 min-w-0 flex-col">
-    <section ref={leftScrollRef} className="gn-scroll-fade min-h-0 min-w-0 flex-1 overflow-auto px-6 py-4" aria-label={t('pulse.r16.select')}>
+    <section ref={leftScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto px-6 py-4" aria-label={t('pulse.r16.select')}>
       {failed && <p role="alert">{t('pulse.r16.failure')}</p>}
       {resume ? (
         <ArticleReaderPane source={resume.entry.source} settings={settings} startInPureMode webViewSuppressed={webViewSuppressed}
@@ -209,7 +209,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
 
   const renderProgressList = () => (
     <div className="relative flex min-h-0 min-w-0 flex-col">
-    <aside ref={rightScrollRef} className="gn-scroll-fade min-h-0 min-w-0 flex-1 overflow-auto border-l border-[var(--rule)] px-4 py-4" aria-busy={loading}>
+    <aside ref={rightScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto border-l border-[var(--rule)] px-4 py-4" aria-busy={loading}>
       {mode === 'trend' ? (
         <ProgressTrendPicker trend={trend} selectedDay={day} days={days} dateLabel={dateLabel}
           onDaysChange={count => { setDays(count); setDay('') }} onDayChange={setDay} />

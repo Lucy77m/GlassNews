@@ -137,7 +137,6 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.deepPineInk': '深い松墨',
   'common.deleteExcerpt': '抜粋の削除',
   'common.deleteTopic': 'トピックの削除',
-  'common.deleteTopic2': 'トピックを削除します。',
   'common.demoRefreshRecordUsedTo': 'デモ更新レコード。ソースに関連付けられたローカル変更ログを表示するために使用されます。',
   'common.depth6AnchorPoints': '深さ・6つのアンカーポイント',
   'common.details': '詳細',

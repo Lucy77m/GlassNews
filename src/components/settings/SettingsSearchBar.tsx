@@ -7,6 +7,7 @@ import { getPlatformAdapter } from '@/platform'
 import { getR20Bridge } from '@/platform/r20-bridge'
 import { SETTINGS_SECTIONS, type SettingsSectionId, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { cn } from '@/lib/utils'
+import { FilterChip } from '@/components/common/FilterChip'
 import { searchSettings, type SettingsSearchEntry } from './settings-search-index'
 
 export interface SettingsSearchTarget {
@@ -200,24 +201,17 @@ export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps
             </button>
           )}
         </div>
-        <button
-          type="button"
-          aria-pressed={modifiedOnly}
+        <FilterChip
+          pressed={modifiedOnly}
+          icon={<Pin size={14} aria-hidden />}
           onClick={() => {
             setModifiedOnly((prev) => !prev)
             setActiveIdx(0)
             setOpen(true)
           }}
-          className={cn(
-            'gn-meta inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[var(--r-pill)] border px-2.5 py-1 transition-colors',
-            modifiedOnly
-              ? 'border-[var(--rule-strong)] bg-[var(--accent-soft)] font-medium text-[var(--ink)]'
-              : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-          )}
         >
-          <Pin size={11} aria-hidden />
           {t('r23.settings.modifiedOnly')}
-        </button>
+        </FilterChip>
       </div>
 
       {dropdownVisible && (

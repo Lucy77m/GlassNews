@@ -28,7 +28,7 @@ export function WorkspaceRecoveryView({ reason, onExport, onReset }: {
   return (
     <ContentState
       title={t('common.theWorkbenchNeedsToBe')}
-      error
+      kind="error"
       action={
         <>
           <EditorialButton variant="primary" onClick={onExport}>{t('common.exportDiagnosticReport')}</EditorialButton>

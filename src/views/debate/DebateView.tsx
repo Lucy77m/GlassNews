@@ -268,7 +268,7 @@ function DebateContent({
 
   const renderTranscript = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={mainScrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-8">
+    <div ref={mainScrollRef} className="gn-section-py min-h-0 flex-1 overflow-y-auto px-8 pb-8">
       <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[840px]')}>
         <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
         <div className="mb-2 flex justify-end">

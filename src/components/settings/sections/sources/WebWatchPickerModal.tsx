@@ -79,10 +79,10 @@ function PreviewNodeTree({
         }}
         className={
           isSelected
-            ? 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-2xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1 py-0.5 text-left text-[var(--accent)]'
+            ? 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1 py-0.5 text-left text-[var(--accent)]'
             : isCandidate
-              ? 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-2xs)] border border-dashed border-[var(--rule)] px-1 py-0.5 text-left text-[var(--ink)] hover:border-[var(--accent-border)]'
-              : 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-2xs)] px-1 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)]'
+              ? 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-xs)] border border-dashed border-[var(--rule)] px-1 py-0.5 text-left text-[var(--ink)] hover:border-[var(--accent-border)]'
+              : 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-xs)] px-1 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)]'
         }
       >
         <span className="font-semibold">{node.tag}</span>

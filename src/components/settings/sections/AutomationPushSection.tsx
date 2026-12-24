@@ -349,7 +349,7 @@ function renderDeliveryHistory({
       {deliveries.length === 0 ? (
         <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thereIsNoDeliveryRecord')}</p>
       ) : (
-        <div className="gn-scroll-fade max-h-[280px] overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)]">
+        <div className="max-h-[280px] overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)]">
           <table className="w-full border-collapse text-left">
             <thead className="sticky top-0 bg-[var(--surface-tint)]">
               <tr className="gn-meta text-[var(--ink-muted)]">

@@ -87,7 +87,7 @@ export function DossierWorkspace({ settings, rightRailCollapsed = false, onToast
       mainAriaLabel={t('dossier.title')}
       main={
         <div className="relative flex h-full min-h-0 min-w-0 flex-col">
-          <div ref={scrollRef} className="gn-dossier-main h-full min-w-0 overflow-y-auto px-6 py-5" data-testid="dossier-workspace">
+          <div ref={scrollRef} className="h-full min-w-0 overflow-y-auto px-6 py-5" data-testid="dossier-workspace">
             {rightRailCollapsed && <DossierCollapsedRailIntro form={form} failure={listFailure} buttonRef={focus.mainCreateRef} onNew={beginCreate} />}
             {detailsFailure && <DossierFailureNotice failure={detailsFailure} retryRef={focus.detailsRetryRef} />}
             {(showDetailsLoading || showListLoading) && <DossierProgress>{t('common.loading')}</DossierProgress>}

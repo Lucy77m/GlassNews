@@ -221,13 +221,13 @@
 
   .gn-dossier-popover {
     background: var(--paper);
-    border-color: var(--rule-strong, var(--hairline));
+    border-color: var(--rule-strong);
     color: var(--ink);
   }
 
   .gn-dossier-code-preview {
-    background: var(--surface, var(--paper-soft));
-    border-color: var(--rule, var(--hairline));
+    background: var(--surface);
+    border-color: var(--rule);
     color: var(--ink);
   }
 }

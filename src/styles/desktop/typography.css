@@ -1,0 +1,16 @@
+@layer gn-components {
+  .gn-subtitle {
+    font-size: var(--text-lead);
+    line-height: 1.4;
+  }
+
+  /* Only large titles load the serif files; small editorial text keeps its current stack. */
+  .font-editorial:is(.gn-headline, .gn-view-title, .gn-section-title) {
+    font-family: var(--font-display, var(--font-editorial));
+  }
+
+  /* Menus are controls, so they read at 14 rather than at the caption size. */
+  .gn-editorial-context-menu {
+    font-size: var(--text-ui);
+  }
+}

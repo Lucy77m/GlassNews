@@ -151,10 +151,10 @@ export function ActiveViewRouter(props: ActiveViewRouterProps) {
           onReset={props.handleBackupAndReset}
         />
       ) : !workspaceHydrated ? (
-        <ContentState title={t('common.loadingLocalWorkbench')} />
+        <ContentState kind="loading" title={t('common.loadingLocalWorkbench')} />
       ) : (
         <div key={view} className="animate-content-fade h-full">
-          <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
+          <Suspense fallback={<ContentState kind="loading" title={t('common.loading')} />}>
             <EditorialWorkspaceContext.Provider value={editorial}>
               {View ? <View {...props} /> : null}
             </EditorialWorkspaceContext.Provider>

@@ -33,7 +33,7 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
   }
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--hairline)] pb-4">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--rule)] pb-4">
         <div className="min-w-0 flex-[1_1_12rem]">
           <h2 ref={headingRef} tabIndex={-1} className="font-serif text-xl font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
             {packet.dossier.title}
@@ -53,7 +53,7 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
             value={packet.dossier.status}
             disabled={busy}
             onChange={(event) => onStatus(event.target.value as DossierStatus)}
-            className="max-w-full rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)]"
+            className="max-w-full rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-xs text-[var(--ink)]"
           >
             {DOSSIER_STATUSES.map((status) =>
               <option key={status} value={status}>{dossierStatusLabel(t, status)}</option>,
@@ -78,11 +78,11 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
         </div>
       </div>
       {packet.hasUnverifiedOrDebunked && (
-        <div className="mt-3 flex min-w-0 items-start gap-2 rounded-[var(--radius-md)] border border-[var(--tone-warning)]/40 bg-[var(--tone-warning)]/10 px-3 py-2 text-xs text-[var(--ink)]">
-          <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tone-warning)]" />
+        <div className="mt-3 flex min-w-0 items-start gap-2 rounded-[var(--radius-md)] border border-[var(--amber)]/40 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--ink)]">
+          <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[var(--amber)]" />
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <div className="font-medium">{t('dossier.rumorWarningTitle')}</div>
-            <div className="mt-0.5 text-[var(--ink-secondary)]">{packet.disclaimer}</div>
+            <div className="mt-0.5 text-[var(--ink-muted)]">{packet.disclaimer}</div>
           </div>
         </div>
       )}

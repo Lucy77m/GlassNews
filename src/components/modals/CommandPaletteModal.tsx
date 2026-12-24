@@ -6,6 +6,7 @@ import type { SearchHit, SearchScope, SearchTimeRange } from '@/contracts/r8'
 import type { SavedSearch } from '@/contracts/r23'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
+import { FilterChip } from '@/components/common/FilterChip'
 import type { ViewId } from '@/lib/workspace-filters'
 import type { PaperThemeId } from '@/styles/palette'
 import type { SettingsSectionId } from '@/settings/schema'
@@ -417,51 +418,35 @@ function renderSearchScopes({
     >
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('modals.searchScope')}>
         {SCOPE_OPTIONS.map((opt) => {
-          const active = scope === opt.value
           return (
-            <button
+            <FilterChip
               key={opt.value}
-              type="button"
+              pressed={scope === opt.value}
               onClick={() => {
                 setHighlightedId(null)
                 setScope(opt.value)
                 inputRef.current?.focus()
               }}
-              aria-pressed={active}
-              className={cn(
-                'cursor-pointer rounded-[var(--r-pill)] px-2.5 py-0.5 text-[12px] font-medium transition-colors',
-                active
-                  ? 'bg-[var(--ink)] text-[var(--surface)]'
-                  : 'text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
-              )}
             >
               {opt.label}
-            </button>
+            </FilterChip>
           )
         })}
       </div>
       <div className="flex items-center gap-1" role="group" aria-label={t('modals.timeRange')}>
         {TIME_RANGE_OPTIONS.map((opt) => {
-          const active = timeRange === opt.value
           return (
-            <button
+            <FilterChip
               key={opt.value}
-              type="button"
+              pressed={timeRange === opt.value}
               onClick={() => {
                 setHighlightedId(null)
                 setTimeRange(opt.value)
                 inputRef.current?.focus()
               }}
-              aria-pressed={active}
-              className={cn(
-                'cursor-pointer rounded-[var(--r-pill)] px-2 py-0.5 text-[12px] transition-colors',
-                active
-                  ? 'border border-[var(--rule-strong)] bg-[var(--surface)] font-medium text-[var(--ink)]'
-                  : 'text-[var(--ink-subtle)] hover:text-[var(--ink)]',
-              )}
             >
               {opt.label}
-            </button>
+            </FilterChip>
           )
         })}
       </div>
@@ -576,7 +561,7 @@ function renderSavedSearches({
           <span
             key={saved.id}
             className={cn(
-              'inline-flex items-center gap-0.5 rounded-[var(--r-pill)] border px-1.5 py-0.5 text-[12px] transition-colors',
+              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[12px] transition-colors',
               saved.pinned
                 ? 'border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)]'
                 : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]',
@@ -586,7 +571,7 @@ function renderSavedSearches({
               type="button"
               onClick={() => applySavedSearch(saved)}
               title={`${saved.name} · ${saved.query}`}
-              className="max-w-[160px] cursor-pointer truncate rounded-[var(--r-pill)] px-1 hover:text-[var(--ink)]"
+              className="max-w-[160px] cursor-pointer truncate rounded-full px-1 hover:text-[var(--ink)]"
             >
               {saved.name}
             </button>
@@ -662,7 +647,7 @@ function renderSavedSearches({
               setSavedName('')
               setNamingSaved(true)
             }}
-            className="gn-meta cursor-pointer rounded-[var(--r-pill)] border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-[var(--ink-muted)] hover:border-[var(--ink-subtle)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="gn-meta cursor-pointer rounded-full border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-[var(--ink-muted)] hover:border-[var(--ink-subtle)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {t('r23.palette.saveSearch')}
           </button>

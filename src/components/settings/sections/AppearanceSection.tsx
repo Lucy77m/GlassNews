@@ -6,6 +6,7 @@ import { READING_PRESETS, type DesktopSettingsV1 as SettingsV1 } from '@/setting
 import { updateSettings } from '@/settings/store'
 import { getPaperTheme } from '@/styles/palette'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField } from '@/components/common/Field'
 import { useI18n } from '@/i18n/useI18n'
 import type { I18nKey } from '@/i18n'
 import type { LanguagePreference } from '@/i18n/types'
@@ -61,16 +62,13 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
           modified={(a.language ?? 'system') !== (d.language ?? 'system')}
           onReset={() => patchAppearance({ language: d.language ?? 'system' })}
         >
-          <select
-            aria-label={t('appearance.languageAria')}
-            className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-2 text-[13px]"
+          <SelectField<LanguagePreference>
+            label={t('appearance.languageAria')}
+            labelHidden
             value={a.language ?? 'system'}
-            onChange={(event) => patchAppearance({ language: event.target.value as LanguagePreference })}
-          >
-            {LANGUAGE_PREFS.map((pref) => (
-              <option key={pref} value={pref}>{t(`language.${pref}` as I18nKey)}</option>
-            ))}
-          </select>
+            onChange={(language) => patchAppearance({ language })}
+            options={LANGUAGE_PREFS.map((pref) => ({ value: pref, label: t(`language.${pref}` as I18nKey) }))}
+          />
         </SettingRow>
       </section>
 

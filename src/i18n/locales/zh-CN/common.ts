@@ -136,7 +136,6 @@ export const common = {
   'common.deepPineInk': '深松墨',
   'common.deleteExcerpt': '删除摘录',
   'common.deleteTopic': '删除专题',
-  'common.deleteTopic2': '删除专题「',
   'common.demoRefreshRecordUsedTo': '演示刷新记录，用于展示本地变化日志与来源关联。',
   'common.depth6AnchorPoints': '深度 · 6 个锚点',
   'common.details': '详情',

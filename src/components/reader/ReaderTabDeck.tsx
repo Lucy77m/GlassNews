@@ -143,7 +143,7 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
                   type="button"
                   aria-label={`${t('r20.tabs.close')} ${tab.title}`}
                   title={t('r20.tabs.close')}
-                  className="cursor-pointer rounded-[var(--r-2xs)] p-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+                  className="cursor-pointer rounded-[var(--r-xs)] p-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
                   onClick={(event) => {
                     event.stopPropagation()
                     closeReaderTabInDeck(tab.id)

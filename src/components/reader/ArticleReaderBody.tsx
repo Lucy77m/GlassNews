@@ -4,6 +4,7 @@ import type { RefObject } from 'react'
 import { decodeDisplayEntities } from '@/lib/editorial-display'
 import { resolveReaderTypography } from '@/lib/reader-typography'
 import { BilingualText } from '@/components/common/BilingualText'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -79,14 +80,14 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
       ref={bodyScrollRef}
       style={readerTypography.style}
       onMouseUp={handleBodyMouseUp}
-      className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 py-7 pb-12 lg:px-10"
+      className="min-h-0 flex-1 overflow-y-auto px-8 py-7 pb-12 lg:px-10"
     >
       <div className="mx-auto w-full max-w-[var(--measure-body)]">
         {canResume && (
           <div className="gn-resume-banner mb-4" role="status">
             <span>{t('common.lastRead')}{' '}{savedPercent}%</span>
             <div className="flex items-center gap-2">
-              <button type="button" className="gn-resume-btn" onClick={resumeReading}>{t('common.continueReading')}</button>
+              <EditorialButton onClick={resumeReading}>{t('common.continueReading')}</EditorialButton>
               <button
                 type="button"
                 className="gn-reader-mini-btn"

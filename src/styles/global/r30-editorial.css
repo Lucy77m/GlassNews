@@ -13,7 +13,7 @@
     background: var(--paper);
     color: var(--ink);
     box-shadow: var(--shadow-popover, 0 8px 24px color-mix(in srgb, var(--ink) 20%, transparent));
-    font-size: var(--fs-sm, 0.875rem);
+    font-size: var(--text-caption);
   }
 
   .gn-editorial-context-menu[data-waiting-for-reader='true'] {
@@ -67,7 +67,7 @@
   .gn-curation-keyword-row > .gn-editorial-context-menu__item {
     border: 1px solid var(--rule);
     border-radius: var(--r-sm);
-    background: var(--paper-soft, var(--paper));
+    background: var(--surface-tint);
   }
 
   .gn-editorial-context-menu [role='status'] {

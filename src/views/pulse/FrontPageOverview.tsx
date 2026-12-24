@@ -168,7 +168,7 @@ export function FrontPageOverview({
   const renderFrontPageContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={bodyScrollRef} data-front-page-scroll
-      className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10"
+      className="min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10"
       aria-busy={loading} aria-label={t('pulse.r17.headlines')}>
       <div className="mx-auto max-w-[760px]">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">

@@ -50,7 +50,7 @@ export function AnalysisUnavailable({
   const score = kind === 'debate' ? topicHeatScore(cluster.heatIndex) : undefined
 
   const renderUnavailableState = () => (
-    <ContentState title={kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}>
+    <ContentState kind="empty" title={kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}>
       <p className="font-semibold text-[var(--ink)]">{cluster.headline}</p>
       {score !== undefined && <p className="gn-meta">{t('r29.heat.topic', { score })}</p>}
       <p className="mt-2">{t('common.theCollectedMaterialsCanBe')}</p>

@@ -33,6 +33,8 @@ extraResources:
     to: licenses/newsreader.txt
   - from: node_modules/@fontsource-variable/noto-sans-sc/LICENSE
     to: licenses/NotoSansSC-OFL.txt
+  - from: node_modules/@fontsource-variable/noto-serif-sc/LICENSE
+    to: licenses/NotoSerifSC-OFL.txt
   - from: build/icon.ico
     to: build/icon.ico
   - from: build/icon.png

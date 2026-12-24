@@ -14,23 +14,23 @@ export type EditorialButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const SIZE_CLASSES: Record<EditorialButtonSize, string> = {
   sm: 'h-7 px-2.5 gn-meta gap-1.5',
-  md: 'h-8 px-3.5 gn-caption gap-1.5',
+  md: 'h-8 px-3.5 gn-ui gap-1.5',
 }
 
 const ICON_ONLY_SIZE_CLASSES: Record<EditorialButtonSize, string> = {
   sm: 'h-7 w-7 px-0 gn-meta',
-  md: 'h-8 w-8 px-0 gn-caption',
+  md: 'h-8 w-8 px-0 gn-ui',
 }
 
 const VARIANT_CLASSES: Record<EditorialButtonVariant, string> = {
   secondary:
-    'border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),var(--shadow-card)] hover:border-[var(--input-border)] hover:bg-[var(--surface-tint)]',
+    'border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--inset-highlight-strong),var(--shadow-card)] hover:border-[var(--input-border)] hover:bg-[var(--surface-tint)]',
   ghost:
     'border border-transparent bg-transparent text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]',
   danger:
     'border border-[var(--vermilion-border)] bg-[var(--surface)] text-[var(--vermilion)] shadow-[var(--shadow-card)] hover:border-[var(--vermilion)] hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion-hover)]',
   primary:
-    'border border-[var(--accent)] bg-[var(--accent)] text-[var(--surface)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),var(--shadow-card)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]',
+    'border border-[var(--accent)] bg-[var(--accent)] text-[var(--surface)] shadow-[var(--inset-highlight-soft),var(--shadow-card)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]',
 }
 
 export const EditorialButton = forwardRef<HTMLButtonElement, EditorialButtonProps>(

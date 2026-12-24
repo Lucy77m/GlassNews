@@ -5,6 +5,7 @@ import { useI18n } from '@/i18n/useI18n'
 import { showToast } from '@/lib/toast-store'
 import { getDossierBridge } from '@/platform/dossier-bridge'
 import { cn } from '@/lib/utils'
+import { EditorialButton } from '@/components/common/EditorialButton'
 
 export interface AddToDossierButtonProps {
   itemKind: DossierItemKind
@@ -153,7 +154,7 @@ export function AddToDossierButton({
         }}
         title={t('dossier.addToDossier')}
         className={cn(
-          'gn-dossier-add-btn inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink-muted)] hover:text-[var(--ink)]',
+          'inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)] transition-colors hover:border-[var(--ink-muted)] hover:text-[var(--ink)]',
           compact ? 'px-2 py-1 text-xs' : 'px-2.5 py-1 text-xs',
         )}
       >
@@ -165,7 +166,7 @@ export function AddToDossierButton({
         <div
           role="menu"
           onClick={(e) => e.stopPropagation()}
-          className="gn-dossier-popover absolute right-0 top-full z-40 mt-1.5 w-64 rounded-[var(--radius-md)] border border-[var(--hairline)] bg-[var(--paper)] p-2 shadow-lg"
+          className="gn-dossier-popover absolute right-0 top-full z-40 mt-1.5 w-64 rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--paper)] p-2 shadow-lg"
         >
           <div className="mb-1.5 text-xs font-medium text-[var(--ink-muted)]">
             {t('dossier.addToDossier')}
@@ -174,7 +175,7 @@ export function AddToDossierButton({
             <button
               type="button"
               onClick={() => setAttempt((previous) => previous + 1)}
-              className="mb-2 w-full rounded-[var(--radius-sm)] border border-[var(--hairline)] px-2 py-1.5 text-left text-xs text-[var(--vermilion)] hover:bg-[var(--paper-soft)]"
+              className="mb-2 w-full rounded-[var(--radius-sm)] border border-[var(--rule)] px-2 py-1.5 text-left text-xs text-[var(--vermilion)] hover:bg-[var(--surface-tint)]"
             >
               {t('r30.editorial.dossierRetry')}
             </button>
@@ -187,7 +188,7 @@ export function AddToDossierButton({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleAddToExisting(d.id, d.title)}
-                  className="flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+                  className="flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--surface-tint)]"
                 >
                   <span className="truncate">{d.title}</span>
                   <span className="ml-2 shrink-0 text-xs text-[var(--ink-muted)]">
@@ -197,7 +198,7 @@ export function AddToDossierButton({
               ))}
             </div>
           )}
-          <div className="flex items-center gap-1 border-t border-[var(--hairline)] pt-2">
+          <div className="flex items-center gap-1 border-t border-[var(--rule)] pt-2">
             <input
               type="text"
               value={newTitle}
@@ -209,17 +210,11 @@ export function AddToDossierButton({
                 }
               }}
               placeholder={t('dossier.createPrompt')}
-              className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--hairline)] bg-[var(--paper-soft)] px-2 py-1 text-xs text-[var(--ink)] focus:border-[var(--accent)]"
+              className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-xs text-[var(--ink)] focus:border-[var(--accent)]"
             />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleQuickCreate()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent)] px-2 py-1 text-xs font-medium text-white hover:opacity-90"
-            >
-              <Plus className="h-3 w-3" />
-              <span>{t('dossier.quickCreateAndAdd')}</span>
-            </button>
+            <EditorialButton variant="primary" disabled={busy} icon={<Plus size={14} />} onClick={() => void handleQuickCreate()}>
+              {t('dossier.quickCreateAndAdd')}
+            </EditorialButton>
           </div>
         </div>
       )}

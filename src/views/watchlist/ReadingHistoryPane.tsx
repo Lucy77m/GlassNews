@@ -260,7 +260,7 @@ export function ReadingHistoryPane({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} className="gn-section-py gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
+      <div ref={scrollRef} className="gn-section-py min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
         <div className="mx-auto max-w-[760px] space-y-5">
           {renderHistoryControls()}
 

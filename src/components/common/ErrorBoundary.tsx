@@ -50,11 +50,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     if (this.props.onHome) {
       const retry=()=>this.setState({failed:false})
-      return <ContentState title={tr('common.theCurrentInterfaceCannotBe')} error action={<>
+      return <ContentState title={tr('common.theCurrentInterfaceCannotBe')} kind="error" action={<>
         <EditorialButton onClick={retry}>{tr('r24.retry')}</EditorialButton>
         <EditorialButton onClick={()=>void navigator.clipboard.writeText('GlassNews / view-render-failure / '+this.props.scope)}>{tr('r24.copy')}</EditorialButton>
         <EditorialButton onClick={()=>{this.props.onHome?.();retry()}}>{tr('r24.home')}</EditorialButton>
-      </>}/>
+      </>}>{this.state.message}</ContentState>
     }
     const adapter = getPlatformAdapter()
     const canCloseWindow = Boolean(adapter.desktop && adapter.capabilities.hasWindowControls)
@@ -62,7 +62,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const fallback = (
       <ContentState
         title={this.props.scope ? tr('common.isTemporarilyUnavailable', { scope: this.props.scope }) : tr('common.theCurrentInterfaceCannotBe')}
-        error
+        kind="error"
         action={
           <>
             <EditorialButton variant="primary" onClick={this.reload}>{tr('common.reloadApp')}</EditorialButton>

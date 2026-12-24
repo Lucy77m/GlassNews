@@ -99,7 +99,7 @@ export function ContrastDrawer({
         </div>
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-7 py-6">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
           <section className="gn-panel p-4">
             <div className="flex flex-wrap items-center gap-6">
               <div className="shrink-0">

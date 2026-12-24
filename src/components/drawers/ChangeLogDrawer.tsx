@@ -135,7 +135,7 @@ export function ChangeLogDrawer({
         </div>
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={scrollRef} className="gn-scroll-fade min-h-0 flex-1 overflow-y-auto px-7 py-6">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
           {visibleChanges.length === 0 ? (
             <div className="gn-panel gn-body p-5 text-center text-[var(--ink-muted)]">{t('modals.thereIsNoChangeRecord')}</div>
           ) : (

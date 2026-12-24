@@ -3,6 +3,7 @@ import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { useMemo, useRef, useState } from 'react'
 import { Activity, Wifi, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField } from '@/components/common/Field'
 import type { SourceConnectivityItem, SourceConnectivityResult, SourceProxyMode } from '@/contracts/source-routing'
 import { isSourceProxyMode } from '@/contracts/source-routing'
 import { getPlatformAdapter } from '@/platform'
@@ -228,16 +229,14 @@ export function SourceConnectivityDialog({
                       {row.kind === 'adapter' ? t('settings.publicHotListAdapter') : row.url ?? row.label}
                     </div>
                   </div>
-                  <select
-                    aria-label={t('settings.routingPolicy', { label: row.label })}
-                    className="gn-select h-8 rounded border border-[var(--rule)] bg-[var(--sheet)] px-1.5 text-[12px]"
+                  <SelectField<SourceProxyMode>
+                    label={t('settings.routingPolicy', { label: row.label })}
+                    labelHidden
+                    size="sm"
                     value={route}
-                    onChange={(event) => setRoute(row.routeKey, event.target.value as SourceProxyMode)}
-                  >
-                    {ROUTE_KEYS.map((option) => (
-                      <option key={option.value} value={option.value}>{t(option.key)}</option>
-                    ))}
-                  </select>
+                    onChange={(mode) => setRoute(row.routeKey, mode)}
+                    options={ROUTE_KEYS.map((option) => ({ value: option.value, label: t(option.key) }))}
+                  />
                   <EditorialButton
                     variant="secondary"
                     size="sm"

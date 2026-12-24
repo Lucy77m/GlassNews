@@ -129,7 +129,7 @@ async function main() {
   })
   const files = [
     'build/icon.ico', 'build/icon.png',
-    ...['THIRD_PARTY_NOTICES.md', 'ui-sdk-core.txt', 'ui-sdk-react.txt', 'inter.txt', 'newsreader.txt', 'NotoSansSC-OFL.txt'].map(f => 'licenses/' + f),
+    ...['THIRD_PARTY_NOTICES.md', 'ui-sdk-core.txt', 'ui-sdk-react.txt', 'inter.txt', 'newsreader.txt', 'NotoSansSC-OFL.txt', 'NotoSerifSC-OFL.txt'].map(f => 'licenses/' + f),
   ]
   const sizes = Object.fromEntries(files.map(f => [f, statSync(join(resources, f)).size]))
   const fonts = entries.filter(p => p.endsWith('.woff2')).length
@@ -138,27 +138,32 @@ async function main() {
     packed, lockfile: readFileSync('pnpm-lock.yaml', 'utf8'),
     readPackaged: extractFromArchive, readInstalled: readFileSync,
   })
-  const cjkDir = 'node_modules/@fontsource-variable/noto-sans-sc'
   const hashBuffer = content => createHash('sha256').update(content).digest('hex')
-  const cjkSubsets = readdirSync(cjkDir + '/files').filter(p => p.startsWith('noto-sans-sc-') && p.endsWith('.woff2'))
-    .map(p => hashBuffer(readFileSync(join(cjkDir, 'files', p)))).sort()
-  const actualCjk = entries.filter(p => p.startsWith('out/renderer/assets/noto-sans-sc-') && p.endsWith('.woff2'))
-    .map(p => hashBuffer(extractFromArchive(p)))
-  // Vite inlines small subsets in the generated CSS. Check both layouts by
-  // exact font bytes; a filename match alone could accept a stale build.
-  const cjkSet = new Set(cjkSubsets)
-  const inlinedCjk = entries.filter(p => p.startsWith('out/renderer/assets/') && p.endsWith('.css'))
-    .flatMap(p => [...extractFromArchive(p).toString().matchAll(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g)])
-    .map(m => hashBuffer(Buffer.from(m[1], 'base64'))).filter(hash => cjkSet.has(hash))
-  const cjkPacked = [...actualCjk, ...inlinedCjk].sort()
-  deepStrictEqual(cjkPacked, cjkSubsets, 'Missing or altered Noto Sans SC WOFF2 subsets from the pinned package')
-  if (!cjkPacked.length) throw new Error('No Noto Sans SC subsets packaged')
-  const ofl = readFileSync(join(resources, 'licenses/NotoSansSC-OFL.txt'))
-  deepStrictEqual(ofl, readFileSync(join(cjkDir, 'LICENSE')))
-  match(ofl.toString('utf8'), /SIL OPEN FONT LICENSE Version 1\.1/i)
+  const checkCjkFont = (family, license) => {
+    const cjkDir = 'node_modules/@fontsource-variable/' + family
+    const cjkSubsets = readdirSync(cjkDir + '/files').filter(p => p.startsWith(family + '-') && p.endsWith('.woff2'))
+      .map(p => hashBuffer(readFileSync(join(cjkDir, 'files', p)))).sort()
+    const actualCjk = entries.filter(p => p.startsWith('out/renderer/assets/' + family + '-') && p.endsWith('.woff2'))
+      .map(p => hashBuffer(extractFromArchive(p)))
+    // Vite inlines small subsets in the generated CSS. Check both layouts by
+    // exact font bytes; a filename match alone could accept a stale build.
+    const cjkSet = new Set(cjkSubsets)
+    const inlinedCjk = entries.filter(p => p.startsWith('out/renderer/assets/') && p.endsWith('.css'))
+      .flatMap(p => [...extractFromArchive(p).toString().matchAll(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/g)])
+      .map(m => hashBuffer(Buffer.from(m[1], 'base64'))).filter(hash => cjkSet.has(hash))
+    const cjkPacked = [...actualCjk, ...inlinedCjk].sort()
+    deepStrictEqual(cjkPacked, cjkSubsets, `Missing or altered ${family} WOFF2 subsets from the pinned package`)
+    if (!cjkPacked.length) throw new Error(`No ${family} subsets packaged`)
+    const ofl = readFileSync(join(resources, 'licenses', license))
+    deepStrictEqual(ofl, readFileSync(join(cjkDir, 'LICENSE')))
+    match(ofl.toString('utf8'), /SIL OPEN FONT LICENSE Version 1\.1/i)
+    return cjkPacked.length
+  }
+  const cjkFonts = checkCjkFont('noto-sans-sc', 'NotoSansSC-OFL.txt')
+  const serifFonts = checkCjkFont('noto-serif-sc', 'NotoSerifSC-OFL.txt')
   const summary = {
     direct: direct.length, packed: packed.length - metadata.length, unknown, resolvedUnknown, unresolvedUnknown,
-    fonts, cjkFonts: cjkPacked.length,
+    fonts, cjkFonts, serifFonts,
     licenses: [...new Set(packed.filter(p => p.name).map(p => p.license))],
   }
   console.log(summary)
@@ -174,7 +179,7 @@ async function main() {
       }))
   const report = linux ? 'dependency-notices-linux.json' : 'dependency-notices-report.json'
   mkdirSync('artifacts/reports', { recursive: true })
-  writeFileSync(join('artifacts/reports', report), JSON.stringify({ direct, packed, metadata, unknown, resolvedUnknown, unresolvedUnknown, fonts, cjkFonts: cjkPacked.length, sizes, hashes }, null, 2))
+  writeFileSync(join('artifacts/reports', report), JSON.stringify({ direct, packed, metadata, unknown, resolvedUnknown, unresolvedUnknown, fonts, cjkFonts, serifFonts, sizes, hashes }, null, 2))
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await main()

@@ -3,6 +3,7 @@ import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { debateSessionFromRun } from '@/lib/debate-session'
 import { requestPulseTopicReading } from '@/lib/pulse-view-intent'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
+import { ConfirmDialogHost } from '@/components/common/ConfirmDialogHost'
 import { EditorialContextMenu } from '@/components/common/EditorialContextMenu'
 import { ToastViewport } from '@/components/common/ToastViewport'
 import { showToast } from '@/lib/toast-store'
@@ -106,6 +107,7 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
         <BriefingLayer {...props} />
       </Suspense>
       <EditorialContextMenu />
+      <ConfirmDialogHost />
       <ToastViewport />
     </ErrorBoundary>
   )

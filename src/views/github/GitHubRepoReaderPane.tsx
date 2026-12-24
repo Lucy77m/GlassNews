@@ -234,7 +234,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
       {tab === 'web' ?
         <GitHubNativePage url={url} suppressed={suppressed || menuOpen || tocOpen || lightboxIndex >= 0} /> :
         <>
-          <div ref={scrollRef} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
             <GitHubRepositoryDetails name={repo.name} url={url} metadata={metadata} track={track} status={status} busy={busy} stats={stats}
               onToggleTrack={toggleTrack} onCopyClone={copyClone} onRefreshTrack={refreshTrack} onAcknowledge={acknowledgeTrack}
               onSaveTrack={saveTrack} onOpenPatSettings={onOpenPatSettings} />

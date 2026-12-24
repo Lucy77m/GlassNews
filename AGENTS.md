@@ -41,6 +41,7 @@ R31 另冻结 `artifacts/r28/`、`docs/assets/social-preview.miora` 和 R17/R24/
 | `pnpm verify:i18n` / `pnpm verify:skill-sync` | 四语等价与漏译 / MCP Skill 51/9/7 同步 |
 | `node scripts/check-redline-coverage.mjs` · `check-markdown-links.mjs` · `check-core-line-limits.mjs` | 红线守恒 / 全仓链接 / 核心行数 |
 | `pwsh.exe -NoProfile -File sweep-workbench.ps1` | 工作台与冻结边界巡检 |
+| `node scripts/check-design-tokens.mjs` | 设计变量与 `gn-` 样式类定义、桌面样式隔离（R31 W2 起每波必跑） |
 | `pnpm build:mobile` | 移动构建（每波必跑，守 7 权限/首包预算） |
 | `pnpm probe:sources --json` | 信源实网只读探针 |
 | `npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain --no-score --no-cache` | 本地诊断（官方分 `NOT_RUN`） |

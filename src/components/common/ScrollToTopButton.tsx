@@ -155,7 +155,8 @@ export function ScrollToTopButton({
         <button
           type="button"
           onClick={handleUndo}
-          className="gn-scroll-undo pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--rule)] bg-[var(--paper)] px-3 py-1.5 gn-meta font-medium text-[var(--ink)] shadow-[var(--shadow-popover)] hover:text-[var(--accent)]"
+          data-gn-scroll-undo=""
+          className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--rule)] bg-[var(--paper)] px-3 py-1.5 gn-meta font-medium text-[var(--ink)] shadow-[var(--shadow-popover)] hover:text-[var(--accent)]"
         >
           <RotateCcw size={12} aria-hidden />
           <span>{t('r22.scroll.undo')}</span>
@@ -171,7 +172,8 @@ export function ScrollToTopButton({
           }
           title={t('r22.scroll.top')}
           onClick={handleScrollTop}
-          className="gn-scroll-top pointer-events-auto relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-popover)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+          data-gn-scroll-top=""
+          className="pointer-events-auto relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-popover)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
         >
           {showRing && (
             <svg

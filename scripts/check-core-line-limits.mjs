@@ -25,8 +25,8 @@ const LIMITS = [
   ['src/styles/globals.css', 120],
   ['src/mobile/MobileApp.tsx', 350],
   ['src/mobile/views/MobileReaderView.tsx', 450],
-  ...readdirSync(join(root, 'src/styles/global')).filter(name => name.endsWith('.css'))
-    .map(name => [`src/styles/global/${name}`, 380]),
+  ...['global', 'desktop'].flatMap(dir => readdirSync(join(root, 'src/styles', dir)).filter(name => name.endsWith('.css'))
+    .map(name => [`src/styles/${dir}/${name}`, 380])),
   ['electron/main.ts', 350],
   ['electron/backend-service.ts', 250],
   ['src/app/App.tsx', 450],

@@ -141,7 +141,7 @@ export function GitHubRepositoryRail({
           loadingOrEmpty={loadingText} />
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={listScrollRef} aria-label={t('github.warehouseResults')} className="gn-editorial-scroll min-h-0 flex-1 overflow-y-auto">
+        <div ref={listScrollRef} aria-label={t('github.warehouseResults')} className="min-h-0 flex-1 overflow-y-auto">
           {!listPending && isEmpty && (
             <p className="gn-caption px-1 py-6 text-[var(--ink-muted)]">
               {t(board === 'tracked' ? 'github.addLocalTrackingInRepository' : 'github.thereIsNoMatchingRepository')}

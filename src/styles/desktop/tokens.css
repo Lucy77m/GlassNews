@@ -1,0 +1,39 @@
+/* Desktop scale. The mobile app reads src/styles/global/themes.css directly and is frozen in R31,
+   so the desktop sizes override the shared names here and never edit the shared file.
+   Interface text: 12 source and time, 14 body and controls, 16 list title, 20 section, 28 headline.
+   --text-body stays untouched: it belongs to the reading size the user picks. */
+@layer gn-components {
+  :root {
+    --text-caption: max(12px, calc(12px * var(--font-scale)));
+    --text-ui: max(12px, calc(14px * var(--font-scale)));
+    --text-lead: max(12px, calc(16px * var(--font-scale)));
+    --text-view-title: max(12px, calc(28px * var(--font-scale)));
+    --text-headline: max(12px, calc(28px * var(--font-scale)));
+
+    /* Controls 6, cards 10, floating layers 14. */
+    --r-xs: 6px;
+    --r-sm: 6px;
+    --r-md: 10px;
+    --r-lg: 14px;
+    --r-xl: 14px;
+
+    /* Large Chinese titles use the bundled serif when the title font setting asks for a serif. */
+    --font-display: 'Newsreader', 'Noto Serif SC Variable', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', Georgia, serif;
+  }
+
+  /* Field edges need 3:1 against every paper; the shared value sits near 1.7:1. */
+  :root,
+  html[data-paper] {
+    --input-border: color-mix(in srgb, var(--ink-subtle) 78%, transparent);
+    --gn-scroll-thumb: color-mix(in srgb, var(--ink-subtle) 78%, transparent);
+    --gn-scroll-thumb-hover: var(--ink-muted);
+  }
+
+  /* These choices and languages keep the title stack they already had. */
+  html[data-font-serif='same-as-sans'],
+  html[data-font-serif='system-serif'],
+  html[lang='ja-JP'],
+  html[lang='ko-KR'] {
+    --font-display: initial;
+  }
+}
