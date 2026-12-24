@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { Download, Globe2, Plus, RefreshCw, Upload } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { TextField } from '@/components/common/Field'
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import type { BackendSyncStatus } from '@/contracts/backend'
 import { useI18n } from '@/i18n/useI18n'
 import { sourceUrlKey } from '@/lib/source-url-key'
@@ -27,6 +29,7 @@ export function CustomRssSubscriptions({
   const [newRssUrl, setNewRssUrl] = useState('')
   const [rssError, setRssError] = useState<string | null>(null)
   const [confirmRemoveRssUrl, setConfirmRemoveRssUrl] = useState<string | null>(null)
+  useUnsavedGuard(t('settings.addRssSubscriptionAddress'), newRssUrl.trim() !== '')
   const opmlInputRef = useRef<HTMLInputElement | null>(null)
   const { opmlNotice, handleImportOpmlFile, handleExportOpml } = useRssOpml(s)
 
@@ -87,19 +90,19 @@ export function CustomRssSubscriptions({
           <EditorialButton
             variant="ghost"
             size="sm"
-            icon={<Upload size={12} />}
+            icon={<Upload size={14} />}
             onClick={() => opmlInputRef.current?.click()}
           >{t('settings.importOpml')}</EditorialButton>
           <EditorialButton
             variant="ghost"
             size="sm"
-            icon={<Download size={12} />}
+            icon={<Download size={14} />}
             onClick={handleExportOpml}
           >{t('settings.exportOpml')}</EditorialButton>
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<RefreshCw size={13} className={syncingFeeds ? 'animate-spin' : undefined} />}
+            icon={<RefreshCw size={14} className={syncingFeeds ? 'animate-spin' : undefined} />}
             onClick={onSyncFeeds}
             disabled={syncingFeeds || s.customRssUrls.length === 0}
           >
@@ -109,26 +112,12 @@ export function CustomRssSubscriptions({
       </div>
       {opmlNotice && <div className="gn-meta mt-2 text-[var(--accent)]">{opmlNotice}</div>}
 
-      <div className="mt-3 flex items-center gap-2">
-        <input
-          type="url"
-          aria-label={t('settings.addRssSubscriptionAddress')}
-          value={newRssUrl}
-          onChange={(e) => setNewRssUrl(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') addCustomRss()
-          }}
-          placeholder="https://example.com/feed.xml"
-          className="gn-input gn-meta h-8 flex-1 font-mono"
-        />
-        <EditorialButton
-          variant="secondary"
-          size="sm"
-          icon={<Plus size={13} />}
-          onClick={addCustomRss}
-        >{t('settings.addSubscription')}</EditorialButton>
+      <div className="mt-3 flex items-start gap-2">
+        <TextField type="url" label={t('settings.addRssSubscriptionAddress')} labelHidden className="min-w-0 flex-1" placeholder="https://example.com/rss"
+          value={newRssUrl} error={rssError ?? undefined} onChange={(value) => { setNewRssUrl(value); setRssError(null) }}
+          onKeyDown={(event) => { if (event.key === 'Enter') addCustomRss() }} />
+        <EditorialButton size="md" icon={<Plus size={14} />} onClick={addCustomRss}>{t('settings.addSubscription')}</EditorialButton>
       </div>
-      {rssError && <div className="gn-meta mt-1.5 text-[var(--vermilion)]">{rssError}</div>}
 
       {s.customRssUrls.length === 0 ? (
         <p className="gn-caption mt-3 text-[var(--ink-subtle)]">{t('settings.noCustomRssFeedHas')}</p>

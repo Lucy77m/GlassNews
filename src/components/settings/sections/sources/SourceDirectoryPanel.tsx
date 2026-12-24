@@ -134,7 +134,7 @@ export function SourceDirectoryPanel({
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-[200px] flex-1">
           <span className="sr-only">{t('r22.directory.searchPlaceholder')}</span>
-          <Search size={13} aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[var(--ink-subtle)]" />
+          <Search size={14} aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[var(--ink-subtle)]" />
           <input
             type="search"
             value={query}
@@ -232,7 +232,7 @@ export function SourceDirectoryPanel({
                     <EditorialButton
                       variant={subscribed ? 'secondary' : 'primary'}
                       size="sm"
-                      icon={subscribed ? <Check size={12} /> : <Plus size={12} />}
+                      icon={subscribed ? <Check size={14} /> : <Plus size={14} />}
                       onClick={() => toggleSubscribe(entry)}
                       data-directory-subscribe={entry.id}
                       aria-pressed={subscribed}
@@ -241,7 +241,7 @@ export function SourceDirectoryPanel({
                     </EditorialButton>
                     {bridgeAvailable && (
                       <div className="flex items-center gap-1">
-                        <FolderPlus size={12} aria-hidden className="text-[var(--ink-subtle)]" />
+                        <FolderPlus size={14} aria-hidden className="text-[var(--ink-subtle)]" />
                         <select
                           aria-label={t('r22.directory.toFolder')}
                           value=""
@@ -293,7 +293,7 @@ export function SourceDirectoryPanel({
                     <EditorialButton
                       variant="secondary"
                       size="sm"
-                      icon={<X size={12} />}
+                      icon={<X size={14} />}
                       onClick={() => { setPendingFolderEntryId(null); setNewFolderName('') }}
                     >
                       {t('r22.directory.folderCancel')}

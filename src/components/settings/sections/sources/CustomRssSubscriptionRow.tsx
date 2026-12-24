@@ -19,7 +19,7 @@ export function CustomRssSubscriptionRow({
   onCancelRemove: () => void
   onRemove: () => void
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   return (
     <div className="gn-caption flex items-center justify-between gap-3 py-2">
       <div className="min-w-0">
@@ -27,7 +27,7 @@ export function CustomRssSubscriptionRow({
         <SourceHealthDetails status={status} />
         <span className="gn-meta mt-0.5 block text-[var(--ink-subtle)]">
           {status?.lastSyncedAt
-            ? t('settings.lastSync', { v0: new Date(status.lastSyncedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) })
+            ? t('settings.lastSync', { v0: new Date(status.lastSyncedAt).toLocaleString(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) })
             : t('settings.notSyncedSuccessfullyYet')}
           {status?.lastError ? (
             <span className="ml-2 text-[var(--vermilion)]">{t('settings.fail')}{' '}{status.lastError}
@@ -67,7 +67,7 @@ export function CustomRssSubscriptionRow({
           variant="ghost"
           size="sm"
           aria-label={t('settings.removeSubscription', { url })}
-          icon={<Trash2 size={13} />}
+          icon={<Trash2 size={14} />}
           onClick={onConfirmRemove}
           className="hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion)]"
         >{t('settings.remove2')}</EditorialButton>

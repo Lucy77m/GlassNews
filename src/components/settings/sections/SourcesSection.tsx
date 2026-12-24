@@ -272,7 +272,7 @@ export function SourcesSection({
           <SourceHealthCheckupPanel health={health} probing={probing} canProbe={canProbe}
             failedCount={failedCount} onDisableFailures={disableFailures} onProbe={runProbe} />
           <div className="flex justify-end">
-            <EditorialButton variant="secondary" size="sm" icon={<Activity size={13} />}
+            <EditorialButton variant="secondary" size="sm" icon={<Activity size={14} />}
               onClick={() => setConnectivityOpen(true)} disabled={!canProbe}>
               {t('connectivity.open')}
             </EditorialButton>

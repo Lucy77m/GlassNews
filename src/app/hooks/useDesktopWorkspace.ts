@@ -131,7 +131,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
   })
 
   const {
-    setBackendDebates, backendDebateRuns, setBackendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate,
+    setBackendDebates, backendDebateRuns, setBackendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate, retryDebateHistory,
   } = useDebateRunner({ settings, activeCluster, credentials })
 
   const swarmRunner = useSwarmRunner({ settings, cluster: activeCluster, credentials })
@@ -477,7 +477,7 @@ export function useDesktopWorkspace(isCaptureWindow: boolean) {
     exportPresence, helpPresence, activeDrawerPayload, toggleFocusMode, openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail,
     closeTopicEditor, saveCustomTopic, handleSelectPaperTheme, openTranslationSettings, activeClusterHasBilingual, readState, workspaceHydrated,
     channelTarget, newsstandFilter, syncingChannelKey, activeCustomTopic, ledgerQueueFilter, ledgerQueueToken, setBackendDebates,
-    backendDebateRuns, debateRunning, debateError, refreshChannel, customTopicMatches, runActiveDebate, filteredCapsules, allLedgerCapsules: workspace.capsules,
+    backendDebateRuns, debateRunning, debateError, refreshChannel, customTopicMatches, runActiveDebate, retryDebateHistory, filteredCapsules, allLedgerCapsules: workspace.capsules,
     effectiveTrackings, unreadCountByTopic, savedUrlSet, hasConfiguredAiProvider, debateModelReady, debateModelBlockedReason, webViewSuppressed, openTopicEditor, expandWorkspaceRightRail,
     saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus,
     handleTogglePin, handleSaveSnapshot, runOfflineSnapshotForArticle, handleToggleSaveArticle, handleUpdateSavedArticleMeta, handleMarkArticleRead, handleExportRecoveryReport,

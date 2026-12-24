@@ -1,3 +1,4 @@
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useState } from 'react'
 import type { ToastFn } from '@/lib/toast-store'
 import { parseModelListDraft } from '@/lib/byok-helpers'
@@ -40,7 +41,9 @@ export function useProviderListController({
   const [newBaseUrl, setNewBaseUrl] = useState('')
   const [newModels, setNewModels] = useState('')
   const [newKind, setNewKind] = useState<'openai-compatible' | 'anthropic'>('openai-compatible')
-  const [addError, setAddError] = useState<string | null>(null)
+  useUnsavedGuard(t('settings.addModelService'), addingProvider && Boolean(newName || newBaseUrl || newModels))
+  useUnsavedGuard(t('settings.configureApiKey'), keyDraft !== '')
+  const [addErrors, setAddErrors] = useState<{ name?: string; baseUrl?: string }>({})
 
   const patchProvider = (id: string, patch: Partial<ModelProviderConfig>) => {
     updateSettings((prev) => ({
@@ -260,25 +263,21 @@ export function useProviderListController({
     }
   }
 
+  const interfaceAddressError = (value: string) => {
+    try {
+      return ['http:', 'https:'].includes(new URL(value).protocol) ? undefined : t('settings.interfaceAddressMustStartWith')
+    } catch {
+      return t('settings.pleaseEnterAValidInterface')
+    }
+  }
+
   const handleAddProvider = () => {
-    setAddError(null)
     const name = newName.trim()
     const baseUrl = newBaseUrl.trim()
     const models = parseModelListDraft(newModels)
-    if (!name) {
-      setAddError(t('settings.pleaseFillInTheService'))
-      return
-    }
-    try {
-      const u = new URL(baseUrl)
-      if (u.protocol !== 'http:' && u.protocol !== 'https:') {
-        setAddError(t('settings.interfaceAddressMustStartWith'))
-        return
-      }
-    } catch {
-      setAddError(t('settings.pleaseEnterAValidInterface'))
-      return
-    }
+    const errors = { name: name ? undefined : t('settings.pleaseFillInTheService'), baseUrl: interfaceAddressError(baseUrl) }
+    setAddErrors(errors)
+    if (errors.name || errors.baseUrl) return
     const id = `custom-${Date.now()}`
     updateSettings((prev) => ({
       ...prev,
@@ -337,8 +336,8 @@ export function useProviderListController({
     setNewModels,
     newKind,
     setNewKind,
-    addError,
-    setAddError,
+    addErrors,
+    setAddErrors,
     patchProvider,
     isProbeBusy,
     commitModelsDraft,

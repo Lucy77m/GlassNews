@@ -7,18 +7,21 @@ import type {
 } from '@/contracts/r20'
 import { SEARCH_WATCH_BYOK_PROVIDERS, SEARCH_WATCH_ZERO_KEY_PROVIDERS } from '@/contracts/r20'
 import type { TopicCategory } from '@/contracts/glassnews'
+import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { useI18n } from '@/i18n/useI18n'
 import { getR20Bridge } from '@/platform/r20-bridge'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextField } from '@/components/common/Field'
+import { ListState } from '@/components/common/PaneState'
+import { requestConfirm } from '@/lib/confirm-store'
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useSettings, updateSettings } from '@/settings/store'
 
 const CATEGORIES: Array<Exclude<TopicCategory, 'all'>> = ['hot', 'ai', 'tech', 'finance', 'society', 'culture', 'sports']
 const BYOK_KEYS: SearchKeyProvider[] = ['tavily', 'brave', 'deepseek-web', 'custom-search-api']
 
-function clampIntInput(raw: string, min: number, max: number, fallback: number): number {
-  const parsed = Number(raw)
-  if (!Number.isFinite(parsed)) return fallback
-  return Math.min(max, Math.max(min, Math.floor(parsed)))
-}
+const inRange = (raw: string, max: number) => Number.isInteger(Number(raw)) && Number(raw) >= 1 && Number(raw) <= max
+type FieldName = 'name' | 'query' | 'templateUrl' | 'freshnessDays' | 'quota'
 
 export function SearchWatchPanel() {
   const { t } = useI18n()
@@ -32,13 +35,22 @@ export function SearchWatchPanel() {
   const [excludeText, setExcludeText] = useState('')
   const [provider, setProvider] = useState<SearchWatchProviderId>('bing-news-rss')
   const [templateUrl, setTemplateUrl] = useState('')
-  const [freshnessDays, setFreshnessDays] = useState(7)
-  const [quota, setQuota] = useState(20)
+  const [freshnessDays, setFreshnessDays] = useState('7')
+  const [quota, setQuota] = useState('20')
   const [category, setCategory] = useState<Exclude<TopicCategory, 'all'>>('hot')
   const [region, setRegion] = useState<'cn' | 'global'>('cn')
   const [keyInputs, setKeyInputs] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
+  const [loadFailed, setLoadFailed] = useState(false)
+  const savedEndpoint = settings.sources.searchProviders?.customSearchEndpoint ?? ''
+  const drafting = [name, query, excludeText, templateUrl, ...Object.values(keyInputs)].some((value) => value.trim())
+  useUnsavedGuard(t('r20.searchWatch.title'), drafting || customEndpoint.trim() !== savedEndpoint)
+  const edit = (field: FieldName, set: (value: string) => void) => (value: string) => {
+    set(value)
+    setErrors((prev) => ({ ...prev, [field]: undefined }))
+  }
 
   const refresh = useCallback(async () => {
     if (!bridge) return
@@ -49,8 +61,9 @@ export function SearchWatchPanel() {
       ])
       setFeeds(list)
       setKeyStatus(statuses)
+      setLoadFailed(false)
     } catch {
-      // ignore refresh failure
+      setLoadFailed(true)
     }
   }, [bridge])
 
@@ -60,14 +73,23 @@ export function SearchWatchPanel() {
 
   const create = async () => {
     if (!bridge) return
+    const found = {
+      name: name.trim() ? undefined : t('r31.form.needed'),
+      query: query.trim() ? undefined : t('r31.form.needed'),
+      templateUrl: provider !== 'custom-rss-template' || (/^https?:\/\//i.test(templateUrl.trim()) && templateUrl.includes('{query}')) ? undefined : t('r31.form.searchTemplate'),
+      freshnessDays: inRange(freshnessDays, 30) ? undefined : t('r31.form.wholeNumber', { max: 30 }),
+      quota: inRange(quota, 200) ? undefined : t('r31.form.wholeNumber', { max: 200 }),
+    }
+    setErrors(found)
+    if (Object.values(found).some(Boolean)) return
     const result = await bridge.searchWatch.create({
       name: name.trim(),
       query: query.trim(),
       excludeTerms: excludeText.split(',').map((item) => item.trim()).filter(Boolean),
       provider,
       customTemplateUrl: provider === 'custom-rss-template' ? templateUrl.trim() : '',
-      freshnessDays,
-      dailyQuotaLimit: quota,
+      freshnessDays: Number(freshnessDays),
+      dailyQuotaLimit: Number(quota),
       category,
       region,
     })
@@ -96,8 +118,10 @@ export function SearchWatchPanel() {
     }
   }
 
-  const remove = async (id: string) => {
-    if (!bridge) return
+  const remove = async ({ id, name }: SearchWatchFeed) => {
+    if (!bridge || !await requestConfirm({
+      title: t('r31.confirm.deleteWatchTitle', { name }), body: t('r31.confirm.deleteWatchBody'), confirmLabel: t('r20.searchWatch.delete'), danger: true,
+    })) return
     await bridge.searchWatch.remove(id)
     await refresh()
   }
@@ -148,7 +172,11 @@ export function SearchWatchPanel() {
 
       <div className="space-y-1.5">
         <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.searchWatch.existing')}</p>
-        {feeds.length === 0 ? (
+        {loadFailed ? (
+          <ListState kind="error" title={t('r31.sources.watchesFailed')} action={<EditorialButton onClick={() => void refresh()}>{t('common.retry')}</EditorialButton>}>
+            {t('r31.state.localReadHint')}
+          </ListState>
+        ) : feeds.length === 0 ? (
           <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.searchWatch.empty')}</p>
         ) : (
           <ul className="space-y-1.5">
@@ -159,92 +187,36 @@ export function SearchWatchPanel() {
                   <p className="gn-meta text-[var(--ink-subtle)]">
                     {feed.provider} · {feed.query} · {t('r20.searchWatch.quotaUsed', { used: feed.dailyRequestsUsed, limit: feed.dailyQuotaLimit })} · {t('r20.searchWatch.itemsCount', { count: feed.itemCount })}
                   </p>
-                  {feed.lastError && <p className="gn-meta text-[var(--accent)]">{feed.lastError}</p>}
+                  {feed.lastError && <p className="gn-meta text-[var(--vermilion)]">{feed.lastError}</p>}
                 </div>
-                <button
-                  type="button"
-                  disabled={busyId === feed.id}
-                  className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] disabled:opacity-50"
-                  onClick={() => void syncNow(feed.id)}
-                >
+                <EditorialButton disabled={busyId === feed.id} onClick={() => void syncNow(feed.id)}>
                   {busyId === feed.id ? t('r20.searchWatch.syncing') : t('r20.searchWatch.syncNow')}
-                </button>
-                <button
-                  type="button"
-                  className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)]"
-                  onClick={() => void remove(feed.id)}
-                >
-                  {t('r20.searchWatch.delete')}
-                </button>
+                </EditorialButton>
+                <EditorialButton variant="ghost" onClick={() => void remove(feed)}>{t('r20.searchWatch.delete')}</EditorialButton>
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="gn-meta block text-[var(--ink-muted)]">
-          <span>{t('r20.searchWatch.name')}</span>
-          <input value={name} onChange={(event) => setName(event.target.value)} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
-        </label>
-        <label className="gn-meta block text-[var(--ink-muted)]">
-          <span>{t('r20.searchWatch.keyword')}</span>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
-        </label>
-        <label className="gn-meta block text-[var(--ink-muted)]">
-          <span>{t('r20.searchWatch.provider')}</span>
-          <select value={provider} onChange={(event) => setProvider(event.target.value as SearchWatchProviderId)} className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]">
-            <optgroup label={t('r20.searchWatch.zeroKey')}>
-              {SEARCH_WATCH_ZERO_KEY_PROVIDERS.map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </optgroup>
-            <optgroup label={t('r20.searchWatch.byok')}>
-              {SEARCH_WATCH_BYOK_PROVIDERS.map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
-        <label className="gn-meta block text-[var(--ink-muted)]">
-          <span>{t('r20.searchWatch.excludeTerms')}</span>
-          <input value={excludeText} onChange={(event) => setExcludeText(event.target.value)} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
-        </label>
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        <TextField label={t('r20.searchWatch.name')} value={name} error={errors.name} onChange={edit('name', setName)} />
+        <TextField label={t('r20.searchWatch.keyword')} value={query} error={errors.query} onChange={edit('query', setQuery)} />
+        <SelectField label={t('r20.searchWatch.provider')} value={provider} onChange={setProvider} options={[
+          ...SEARCH_WATCH_ZERO_KEY_PROVIDERS.map((value) => ({ value, label: `${value} · ${t('r20.searchWatch.zeroKey')}` })),
+          ...SEARCH_WATCH_BYOK_PROVIDERS.map((value) => ({ value, label: `${value} · ${t('r20.searchWatch.byok')}` })),
+        ]} />
+        <TextField label={t('r20.searchWatch.excludeTerms')} value={excludeText} onChange={setExcludeText} />
         {provider === 'custom-rss-template' && (
-          <label className="gn-meta block text-[var(--ink-muted)] sm:col-span-2">
-            <span>{t('r20.searchWatch.customTemplateUrl')}</span>
-            <input value={templateUrl} onChange={(event) => setTemplateUrl(event.target.value)} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
-          </label>
+          <TextField className="sm:col-span-2" label={t('r20.searchWatch.customTemplateUrl')} value={templateUrl} error={errors.templateUrl} onChange={edit('templateUrl', setTemplateUrl)} />
         )}
-        <label className="gn-meta block text-[var(--ink-muted)]">
-          <span>{t('r20.searchWatch.freshnessDays')}</span>
-          <input type="number" min={1} max={30} value={freshnessDays} onChange={(event) => setFreshnessDays(clampIntInput(event.target.value, 1, 30, freshnessDays))} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
-        </label>
-        <label className="gn-meta block text-[var(--ink-muted)]">
-          <span>{t('r20.searchWatch.dailyQuota')}</span>
-          <input type="number" min={1} max={200} value={quota} onChange={(event) => setQuota(clampIntInput(event.target.value, 1, 200, quota))} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]" />
-        </label>
-        <label className="gn-meta block text-[var(--ink-muted)]">
-          <span>{t('r20.searchWatch.category')}</span>
-          <select value={category} onChange={(event) => setCategory(event.target.value as Exclude<TopicCategory, 'all'>)} className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]">
-            {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
-          </select>
-        </label>
-        <label className="gn-meta block text-[var(--ink-muted)]">
-          <span>{t('r20.searchWatch.region')}</span>
-          <select value={region} onChange={(event) => setRegion(event.target.value === 'global' ? 'global' : 'cn')} className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]">
-            <option value="cn">{t('r20.webWatch.regionCn')}</option>
-            <option value="global">{t('r20.webWatch.regionGlobal')}</option>
-          </select>
-        </label>
+        <TextField inputMode="numeric" label={t('r20.searchWatch.freshnessDays')} value={freshnessDays} error={errors.freshnessDays} onChange={edit('freshnessDays', setFreshnessDays)} />
+        <TextField inputMode="numeric" label={t('r20.searchWatch.dailyQuota')} value={quota} error={errors.quota} onChange={edit('quota', setQuota)} />
+        <SelectField label={t('r20.searchWatch.category')} value={category} onChange={setCategory} options={CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }))} />
+        <SelectField label={t('r20.searchWatch.region')} value={region} onChange={setRegion}
+          options={[{ value: 'cn', label: t('r20.webWatch.regionCn') }, { value: 'global', label: t('r20.webWatch.regionGlobal') }]} />
       </div>
-      <button
-        type="button"
-        className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)]"
-        onClick={() => void create()}
-      >
-        {t('r20.searchWatch.add')}
-      </button>
+      <EditorialButton size="md" onClick={() => void create()}>{t('r20.searchWatch.add')}</EditorialButton>
 
       <div className="space-y-2 border-t border-[var(--rule)] pt-2.5">
         <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.searchWatch.byok')}</p>
@@ -261,20 +233,10 @@ export function SearchWatchPanel() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="password"
-                  aria-label={`${keyProvider} ${t('r20.searchWatch.apiKey')}`}
-                  placeholder={t('r20.searchWatch.apiKey')}
-                  value={keyInputs[keyProvider] ?? ''}
-                  onChange={(event) => setKeyInputs((prev) => ({ ...prev, [keyProvider]: event.target.value }))}
-                  className="gn-caption min-w-0 flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
-                />
-                <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]" onClick={() => void saveKey(keyProvider)}>
-                  {t('r20.searchWatch.saveKey')}
-                </button>
-                <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={() => void deleteKey(keyProvider)}>
-                  {t('r20.searchWatch.deleteKey')}
-                </button>
+                <TextField type="password" autoComplete="off" className="min-w-0 flex-1" labelHidden label={`${keyProvider} ${t('r20.searchWatch.apiKey')}`}
+                  placeholder={t('r20.searchWatch.apiKey')} value={keyInputs[keyProvider] ?? ''} onChange={(value) => setKeyInputs((prev) => ({ ...prev, [keyProvider]: value }))} />
+                <EditorialButton size="md" disabled={!keyInputs[keyProvider]?.trim()} onClick={() => void saveKey(keyProvider)}>{t('r20.searchWatch.saveKey')}</EditorialButton>
+                <EditorialButton size="md" variant="ghost" disabled={!status?.configured} onClick={() => void deleteKey(keyProvider)}>{t('r20.searchWatch.deleteKey')}</EditorialButton>
               </div>
             </div>
           )
@@ -282,20 +244,12 @@ export function SearchWatchPanel() {
         <div className="space-y-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] p-2">
           <span className="gn-caption font-medium text-[var(--ink)]">{t('r20.searchWatch.customSearchEndpoint')}</span>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              aria-label={t('r20.searchWatch.customSearchEndpoint')}
-              placeholder="https://..."
-              value={customEndpoint}
-              onChange={(event) => setCustomEndpoint(event.target.value)}
-              className="gn-caption min-w-0 flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
-            />
-            <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]" onClick={saveCustomEndpoint}>
-              {t('r20.searchWatch.saveEndpoint')}
-            </button>
+            <TextField className="min-w-0 flex-1" labelHidden label={t('r20.searchWatch.customSearchEndpoint')} placeholder="https://..." value={customEndpoint} onChange={setCustomEndpoint} />
+            <EditorialButton size="md" onClick={saveCustomEndpoint}>{t('r20.searchWatch.saveEndpoint')}</EditorialButton>
           </div>
         </div>
       </div>
-      {message && <p className="gn-meta text-[var(--accent)]" role="status">{message}</p>}
+      {message && <p className="gn-meta text-[var(--ink-muted)]" role="status">{message}</p>}
     </section>
   )
 }

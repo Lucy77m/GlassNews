@@ -16,6 +16,7 @@ type SegmentedControlProps<T extends string | number> = {
   onPreviewStart?: (value: T) => void
   onPreviewEnd?: () => void
   compact?: boolean
+  disabled?: boolean
 }
 
 export function SegmentedControl<T extends string | number>({
@@ -26,6 +27,7 @@ export function SegmentedControl<T extends string | number>({
   onPreviewStart,
   onPreviewEnd,
   compact = false,
+  disabled = false,
 }: SegmentedControlProps<T>) {
   const activeIdx = options.findIndex((o) => o.value === value)
 
@@ -66,6 +68,7 @@ export function SegmentedControl<T extends string | number>({
             type="button"
             role="radio"
             aria-checked={selected}
+            disabled={disabled}
             tabIndex={idx === Math.max(0, activeIdx) ? 0 : -1}
             title={option.hint}
             onClick={() => {
@@ -80,7 +83,7 @@ export function SegmentedControl<T extends string | number>({
             onPointerCancel={() => onPreviewEnd?.()}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              'relative z-10 cursor-pointer rounded-[var(--r-sm)] whitespace-nowrap transition-colors duration-150',
+              'gn-segment relative z-10 cursor-pointer rounded-[var(--r-sm)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
               compact ? 'gn-meta px-2.5 py-1' : 'gn-caption px-3 py-1.5',
               selected
                 ? 'font-semibold text-[var(--ink)]'

@@ -1,8 +1,9 @@
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useCallback, useEffect, useState } from 'react'
 import { Bot, Copy, KeyRound, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { SelectField } from '@/components/common/Field'
+import { SelectField, TextField } from '@/components/common/Field'
 import type { AgentApiPatch, AgentClientKind } from './AgentAccessTypes'
 import type { AgentApiStatus } from '@/contracts/agent'
 import { useI18n } from '@/i18n/useI18n'
@@ -125,6 +126,7 @@ export function AgentAccessSection({
   const parsedPort = Number(portInput)
   const portValid = Number.isInteger(parsedPort) && parsedPort >= 1024 && parsedPort <= 65535
   const portChanged = portValid && parsedPort !== configuredPort
+  useUnsavedGuard(t('agent.port'), portInput !== String(configuredPort))
 
   const renderClientConfig = () => (
     <div data-settings-anchor="agent-clients" className="gn-caption space-y-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3">
@@ -133,10 +135,10 @@ export function AgentAccessSection({
           <ShieldCheck size={14} className="text-[var(--pine)]" aria-hidden />
           {t('agent.token')}
         </span>
-        <code className="rounded bg-[var(--sheet)] px-1.5 py-0.5 font-mono text-[12px]" data-agent-token-mask="true">
+        <code className="rounded bg-[var(--sheet)] px-1.5 py-0.5 gn-meta font-mono" data-agent-token-mask="true">
           {status.maskedToken ?? (status.tokenConfigured ? '••••••••' : '—')}
         </code>
-        <EditorialButton variant="secondary" size="sm" icon={<KeyRound size={13} />}
+        <EditorialButton variant="secondary" size="sm" icon={<KeyRound size={14} />}
           disabled={!canUse || busy || !enabled} onClick={() => void rotateToken()}>
           {t('agent.rotateToken')}
         </EditorialButton>
@@ -145,11 +147,11 @@ export function AgentAccessSection({
       <div className="flex flex-wrap items-center gap-2 border-t border-[var(--rule)] pt-2">
         <SelectField label={t('settings.clientType')} labelHidden value={clientKind} onChange={setClientKind}
           options={CLIENT_KINDS.map((kind) => ({ value: kind, label: t(`agent.client.${kind}` as I18nKey) }))} />
-        <EditorialButton variant="primary" size="sm" icon={<Copy size={13} />}
+        <EditorialButton variant="primary" size="sm" icon={<Copy size={14} />}
           disabled={!canUse || !status.tokenConfigured} onClick={() => void copyClientConfig()}>
           {t('agent.copyConfig')}
         </EditorialButton>
-        <EditorialButton variant="ghost" size="sm" icon={<RefreshCw size={13} />}
+        <EditorialButton variant="ghost" size="sm" icon={<RefreshCw size={14} />}
           disabled={!canUse} onClick={() => void refreshStatus()}>
           {t('common.retry')}
         </EditorialButton>
@@ -159,7 +161,7 @@ export function AgentAccessSection({
   )
 
   const renderAgentStatus = () => (
-    <div className="gn-ui space-y-3 text-[13px]">
+    <div className="gn-ui space-y-3">
       <label className="flex items-start justify-between gap-3">
         <span className="min-w-0 flex-1">
           <span className="block font-medium text-[var(--ink)]">{t('agent.enabled')}</span>
@@ -169,19 +171,13 @@ export function AgentAccessSection({
           onChange={(event) => void applyPatch({ enabled: event.target.checked })} />
       </label>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="min-w-0 flex-1" htmlFor="agent-port-input">
-          <span className="block font-medium text-[var(--ink)]">{t('agent.port')}</span>
-        </label>
-        <div className="flex items-center gap-1.5">
-          <input id="agent-port-input" inputMode="numeric" value={portInput}
-            onChange={(event) => setPortInput(event.target.value.replace(/[^\d]/g, '').slice(0, 5))}
-            className="h-8 w-24 rounded border border-[var(--rule)] bg-[var(--sheet)] px-2 text-[13px] tabular-nums" />
-          <EditorialButton variant="secondary" size="sm" disabled={!canUse || busy || !portChanged}
-            onClick={() => void applyPatch({ port: parsedPort })}>
-            {t('agent.saved')}
-          </EditorialButton>
-        </div>
+      <div className="flex flex-wrap items-start gap-2">
+        <TextField inputMode="numeric" className="min-w-0 flex-1" label={t('agent.port')} value={portInput} maxLength={5}
+          error={portInput && !portValid ? t('r31.form.agentPort') : undefined} onChange={setPortInput} />
+        <EditorialButton size="md" className="mt-6" disabled={!canUse || busy || !portChanged}
+          onClick={() => void applyPatch({ port: parsedPort })}>
+          {t('common.save')}
+        </EditorialButton>
       </div>
 
       <label data-settings-anchor="agent-gates" className="flex items-start justify-between gap-3">

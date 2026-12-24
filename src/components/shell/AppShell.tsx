@@ -22,6 +22,8 @@ type AppShellProps = {
   view: ViewId
   contextLabel?: ReactNode
   hideRailToggle?: boolean
+  /** The page has nothing to put in its side column, so there is no column to show or hide. */
+  railEmpty?: boolean
   contextNavigation?: ReactNode
   onUtilityMenuOpenChange?: (open: boolean) => void
   onViewChange: (view: ViewId) => void
@@ -79,6 +81,7 @@ export function AppShell({
   view,
   contextLabel,
   hideRailToggle = false,
+  railEmpty = false,
   contextNavigation,
   onUtilityMenuOpenChange,
   onViewChange,
@@ -232,7 +235,7 @@ export function AppShell({
               onOpenQuickSetup={!settingsOpen ? () => { onViewChange('realtime'); welcomeProgress.reopen() } : undefined}
               cluster={cluster}
               contextLabel={contextLabel}
-              hideRailToggle={hideRailToggle}
+              hideRailToggle={hideRailToggle || railEmpty}
               onMenuOpenChange={onUtilityMenuOpenChange}
               domainFilter={domainFilter}
               activeCategoryLabel={navigation.customTopics.find((rule) => `custom:${rule.id}` === domainFilter)?.label}

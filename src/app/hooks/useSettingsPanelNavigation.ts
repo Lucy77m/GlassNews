@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type SetStateAction } from 'react'
+import { leaveUnsaved } from '@/lib/unsaved-guard'
 import type { SettingsSectionId } from '@/settings/schema'
 import type { SettingsFocusAnchor } from '@/components/settings/useSettingsFocusAnchor'
 
@@ -26,23 +27,31 @@ function stateValue<T>(value: SetStateAction<T>, current: T): T {
 export function useSettingsPanelNavigation() {
   const nonce = useRef(0)
   const [navigation, setNavigation] = useState<SettingsNavigation>({ open: false, section: 'appearance' })
-  const setSettingsOpen = useCallback((value: SetStateAction<boolean>) => {
-    setNavigation((prev) => {
-      const open = stateValue(value, prev.open)
-      return open === prev.open && (open || !prev.request) ? prev
-        : { ...prev, open, request: open ? prev.request : undefined }
-    })
+  const latest = useRef(navigation)
+  /** Leaving the section or the page asks first when a form on it holds unsaved text. */
+  const go = useCallback((change: (current: SettingsNavigation) => SettingsNavigation) => {
+    const apply = () => {
+      latest.current = change(latest.current)
+      setNavigation(latest.current)
+    }
+    const current = latest.current
+    const next = change(current)
+    if (current.open && (!next.open || next.section !== current.section)) leaveUnsaved(apply)
+    else apply()
   }, [])
-  const setSettingsSection = useCallback((value: SetStateAction<SettingsSectionId>) => {
-    setNavigation((prev) => {
-      const section = stateValue(value, prev.section)
-      return section === prev.section && !prev.request ? prev : { ...prev, section, request: undefined }
-    })
-  }, [])
+  const setSettingsOpen = useCallback((value: SetStateAction<boolean>) => go((prev) => {
+    const open = stateValue(value, prev.open)
+    return open === prev.open && (open || !prev.request) ? prev
+      : { ...prev, open, request: open ? prev.request : undefined }
+  }), [go])
+  const setSettingsSection = useCallback((value: SetStateAction<SettingsSectionId>) => go((prev) => {
+    const section = stateValue(value, prev.section)
+    return section === prev.section && !prev.request ? prev : { ...prev, section, request: undefined }
+  }), [go])
   const openAtSettingsTarget = useCallback((target: SettingsShortcutTarget) => {
     const request = { ...SETTINGS_SHORTCUT_TARGETS[target], nonce: ++nonce.current }
-    setNavigation({ open: true, section: request.section, request })
-  }, [])
+    go(() => ({ open: true, section: request.section, request }))
+  }, [go])
   return {
     settingsOpen: navigation.open, settingsSection: navigation.section,
     settingsFocusRequest: navigation.request, setSettingsOpen, setSettingsSection, openAtSettingsTarget,

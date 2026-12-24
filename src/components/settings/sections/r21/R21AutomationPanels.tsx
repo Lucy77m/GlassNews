@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Clock, Mail, Plus, Save, Send, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextField } from '@/components/common/Field'
+import { ListState } from '@/components/common/PaneState'
 import type { BriefingScheduleSlot, SmtpSettings } from '@/contracts/r21'
+import { isClockTime, isMailAddress } from '@/lib/form-checks'
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { getR21Bridge } from '@/platform/r21-bridge'
 import { updateSettings, useSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import type { I18nKey } from '@/i18n'
+import { cn } from '@/lib/utils'
+import { CheckField } from '../../SettingsDialog'
 
 const DAY_KEYS: I18nKey[] = [
   'r21.schedule.day0',
@@ -17,39 +23,55 @@ const DAY_KEYS: I18nKey[] = [
   'r21.schedule.day6',
 ]
 
-function emptySmtp(): SmtpSettings {
-  return {
-    enabled: false,
-    host: '',
-    port: 587,
-    security: 'starttls',
-    username: '',
-    from: '',
-    to: [],
-    subjectPrefix: '[GlassNews]',
-    hasPasswordConfigured: false,
-  }
+const EMPTY_SMTP: SmtpSettings = {
+  enabled: false,
+  host: '',
+  port: 587,
+  security: 'starttls',
+  username: '',
+  from: '',
+  to: [],
+  subjectPrefix: '[GlassNews]',
+  hasPasswordConfigured: false,
+}
+
+type Notice = { text: string; failed?: boolean }
+
+function FormNotice({ notice, dirty }: { notice: Notice | null; dirty: boolean }) {
+  const { t } = useI18n()
+  if (dirty && !notice?.failed) return <span className="gn-meta text-[var(--amber)]" role="status">{t('r31.watchlist.unsaved')}</span>
+  if (!notice) return null
+  return <span className={cn('gn-meta', notice.failed ? 'text-[var(--vermilion)]' : 'text-[var(--ink-muted)]')} role={notice.failed ? 'alert' : 'status'}>{notice.text}</span>
 }
 
 /** R21：24h 可视化定时时间轴编辑器（纯 SVG + React，零玻璃宿主）。 */
 export function ScheduleTimelineEditor() {
   const { t } = useI18n()
   const [slots, setSlots] = useState<BriefingScheduleSlot[]>([])
-  const [status, setStatus] = useState('')
-  const [loaded, setLoaded] = useState(false)
+  const [saved, setSaved] = useState<BriefingScheduleSlot[]>([])
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [attempt, setAttempt] = useState(0)
+  const [checked, setChecked] = useState(false)
+  const dirty = JSON.stringify(slots) !== JSON.stringify(saved)
+  useUnsavedGuard(t('r21.schedule.title'), dirty)
 
   useEffect(() => {
     const bridge = getR21Bridge()
     if (!bridge) {
-      setLoaded(true)
+      setLoad('ready')
       return
     }
-    void bridge.briefing
-      .getScheduleSlots()
-      .then((list) => setSlots(Array.isArray(list) ? list : []))
-      .catch(() => setSlots([]))
-      .finally(() => setLoaded(true))
-  }, [])
+    let alive = true
+    void bridge.briefing.getScheduleSlots().then((list) => {
+      if (!alive) return
+      const next = Array.isArray(list) ? list : []
+      setSlots(next)
+      setSaved(next)
+      setLoad('ready')
+    }).catch(() => { if (alive) setLoad('failed') })
+    return () => { alive = false }
+  }, [attempt])
 
   const updateSlot = useCallback((id: string, patch: Partial<BriefingScheduleSlot>) => {
     setSlots((prev) => prev.map((slot) => (slot.id === id ? { ...slot, ...patch } : slot)))
@@ -71,12 +93,19 @@ export function ScheduleTimelineEditor() {
   const save = async () => {
     const bridge = getR21Bridge()
     if (!bridge) return
-    const res = await bridge.briefing.saveScheduleSlots(slots)
-    if (res.ok) {
-      updateSettings((prev) => ({ ...prev, briefing: { ...prev.briefing, scheduleSlots: res.slots ?? slots } }))
-      setStatus(t('r21.schedule.saved'))
-    } else {
-      setStatus(res.error ?? t('r21.schedule.saveFailed'))
+    setChecked(true)
+    setNotice(null)
+    if (slots.some((slot) => !isClockTime(slot.time))) return
+    try {
+      const res = await bridge.briefing.saveScheduleSlots(slots)
+      if (!res.ok) return setNotice({ text: res.error ?? t('r21.schedule.saveFailed'), failed: true })
+      const next = res.slots ?? slots
+      updateSettings((prev) => ({ ...prev, briefing: { ...prev.briefing, scheduleSlots: next } }))
+      setSlots(next)
+      setSaved(next)
+      setNotice({ text: t('r21.schedule.saved') })
+    } catch {
+      setNotice({ text: t('r21.schedule.saveFailed'), failed: true })
     }
   }
 
@@ -91,8 +120,9 @@ export function ScheduleTimelineEditor() {
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <EditorialButton variant="secondary" size="sm" icon={<Plus size={12} />} onClick={addSlot}>{t('r21.schedule.add')}</EditorialButton>
-          <EditorialButton variant="primary" size="sm" icon={<Save size={12} />} onClick={() => void save()}>{t('r21.schedule.save')}</EditorialButton>
+          <FormNotice notice={notice} dirty={dirty} />
+          <EditorialButton size="sm" icon={<Plus size={14} />} onClick={addSlot} disabled={load !== 'ready'}>{t('r21.schedule.add')}</EditorialButton>
+          <EditorialButton variant="primary" size="sm" icon={<Save size={14} />} onClick={() => void save()} disabled={load !== 'ready'}>{t('r21.schedule.save')}</EditorialButton>
         </div>
       </div>
 
@@ -126,208 +156,169 @@ export function ScheduleTimelineEditor() {
         })}
       </svg>
 
-      {loaded && slots.length === 0 ? (
-        <p className="gn-caption text-[var(--ink-subtle)]">{t('r21.schedule.empty')}</p>
+      {load === 'failed' ? (
+        <ListState kind="error" title={t('r31.automation.scheduleFailed')}
+          action={<EditorialButton size="sm" onClick={() => { setLoad('loading'); setAttempt((value) => value + 1) }}>{t('common.retry')}</EditorialButton>}>
+          {t('r31.state.localReadHint')}
+        </ListState>
+      ) : load === 'ready' && slots.length === 0 ? (
+        <ListState kind="empty" title={t('r21.schedule.empty')} />
       ) : (
         <ul className="space-y-2">
           {slots.map((slot) => (
-            <li key={slot.id} className="flex flex-wrap items-center gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-2">
-              <label className="gn-meta flex items-center gap-1 text-[var(--ink-muted)]">
-                <span>{t('r21.schedule.time')}</span>
-                <input
-                  type="time"
-                  aria-label={t('r21.schedule.time')}
-                  value={slot.time}
-                  onChange={(event) => updateSlot(slot.id, { time: event.target.value })}
-                  className="gn-caption rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink)]"
-                />
-              </label>
-              <label className="gn-meta flex items-center gap-1 text-[var(--ink-muted)]">
-                <span>{t('r21.schedule.kind')}</span>
-                <select
-                  aria-label={t('r21.schedule.kind')}
-                  value={slot.kind}
-                  onChange={(event) => updateSlot(slot.id, { kind: event.target.value === 'weekly' ? 'weekly' : 'briefing' })}
-                  className="gn-caption rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink)]"
-                >
-                  <option value="briefing">{t('r21.schedule.kindBriefing')}</option>
-                  <option value="weekly">{t('r21.schedule.kindWeekly')}</option>
-                </select>
-              </label>
-              <div className="flex items-center gap-1" role="group" aria-label={t('r21.schedule.days')}>
+            <li key={slot.id} className="flex flex-wrap items-end gap-3 border-b border-[var(--rule)] pb-3 last:border-b-0">
+              <TextField type="time" label={t('r21.schedule.time')} value={slot.time} onChange={(time) => updateSlot(slot.id, { time })}
+                error={checked && !isClockTime(slot.time) ? t('r31.form.time') : undefined} />
+              <SelectField label={t('r21.schedule.kind')} value={slot.kind} onChange={(kind) => updateSlot(slot.id, { kind })}
+                options={[{ value: 'briefing', label: t('r21.schedule.kindBriefing') }, { value: 'weekly', label: t('r21.schedule.kindWeekly') }]} />
+              <div className="flex items-center gap-0.5" role="group" aria-label={t('r21.schedule.days')}>
                 {DAY_KEYS.map((key, day) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={slot.days.includes(day)}
-                    className={`gn-meta cursor-pointer rounded-[var(--r-xs)] border px-1.5 py-0.5 ${slot.days.includes(day) ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--rule)] text-[var(--ink-muted)]'}`}
-                    onClick={() => toggleDay(slot, day)}
-                  >{t(key)}</button>
+                  <button key={key} type="button" aria-pressed={slot.days.includes(day)} className="gn-view-tab" onClick={() => toggleDay(slot, day)}>{t(key)}</button>
                 ))}
               </div>
-              <label className="gn-meta flex items-center gap-1 text-[var(--ink-muted)]">
-                <input type="checkbox" checked={slot.enabled} onChange={(event) => updateSlot(slot.id, { enabled: event.target.checked })} />
-                {t('r21.schedule.enabled')}
-              </label>
-              <label className="gn-meta flex items-center gap-1 text-[var(--ink-muted)]">
-                <input type="checkbox" checked={slot.emailEnabled} onChange={(event) => updateSlot(slot.id, { emailEnabled: event.target.checked })} />
-                {t('r21.schedule.email')}
-              </label>
+              <CheckField checked={slot.enabled} onChange={(enabled) => updateSlot(slot.id, { enabled })}>{t('r21.schedule.enabled')}</CheckField>
+              <CheckField checked={slot.emailEnabled} onChange={(emailEnabled) => updateSlot(slot.id, { emailEnabled })}>{t('r21.schedule.email')}</CheckField>
               <button
                 type="button"
                 aria-label={t('r21.schedule.remove')}
                 title={t('r21.schedule.remove')}
-                className="gn-icon-btn ml-auto size-6"
+                className="gn-icon-btn ml-auto size-8"
                 onClick={() => setSlots((prev) => prev.filter((item) => item.id !== slot.id))}
               >
-                <Trash2 size={12} aria-hidden />
+                <Trash2 size={14} aria-hidden />
               </button>
             </li>
           ))}
         </ul>
       )}
-      {status && <p className="gn-meta text-[var(--ink-muted)]" role="status">{status}</p>}
     </section>
   )
+}
+
+const SMTP_TEXT = ['host', 'port', 'username', 'from', 'to', 'subjectPrefix'] as const
+type SmtpText = typeof SMTP_TEXT[number]
+type SmtpForm = Record<SmtpText, string> & Pick<SmtpSettings, 'enabled' | 'security'>
+
+const smtpForm = (stored: SmtpSettings): SmtpForm => ({
+  enabled: stored.enabled, security: stored.security, host: stored.host, port: String(stored.port), username: stored.username,
+  from: stored.from, to: stored.to.join(', '), subjectPrefix: stored.subjectPrefix,
+})
+const recipients = (raw: string) => raw.split(/[,\s;]+/).map((value) => value.trim()).filter(Boolean).slice(0, 20)
+
+/** An enabled setup needs server, sender and recipient; a disabled one may stay unfinished, but not wrong. */
+function smtpErrors(form: SmtpForm, t: ReturnType<typeof useI18n>['t']): Partial<Record<SmtpText, string>> {
+  const needed = (value: string) => form.enabled && !value.trim() ? t('r31.form.neededForMail') : undefined
+  const wrongRecipient = recipients(form.to).find((address) => !isMailAddress(address))
+  const port = Number(form.port)
+  return {
+    host: needed(form.host),
+    port: Number.isInteger(port) && port >= 1 && port <= 65535 ? undefined : t('r31.form.port'),
+    from: needed(form.from) ?? (form.from.trim() && !isMailAddress(form.from) ? t('r31.form.mailAddress', { value: form.from.trim() }) : undefined),
+    to: needed(form.to) ?? (wrongRecipient ? t('r31.form.mailAddress', { value: wrongRecipient }) : undefined),
+  }
 }
 
 /** R21：SMTP 邮件投递配置卡（密码仅经 IPC 存入 safeStorage，不写入 settings.json）。 */
 export function SmtpDeliveryCard() {
   const { t } = useI18n()
   const { settings } = useSettings()
-  const stored = settings.briefing.smtp ?? emptySmtp()
-  const [form, setForm] = useState<SmtpSettings>(() => stored)
-  const [toText, setToText] = useState(() => stored.to.join(', '))
+  const stored = settings.briefing.smtp ?? EMPTY_SMTP
+  const [draft, setDraft] = useState<SmtpForm | null>(null)
+  const [errors, setErrors] = useState<Partial<Record<SmtpText, string>>>({})
   const [password, setPassword] = useState('')
-  const [status, setStatus] = useState('')
+  const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
+  const form = draft ?? smtpForm(stored)
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(smtpForm(stored))
+  useUnsavedGuard(t('r21.smtp.title'), dirty || password !== '')
 
-  useEffect(() => {
-    setForm(stored)
-    setToText(stored.to.join(', '))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stored.host, stored.port, stored.security, stored.username, stored.from, stored.subjectPrefix, stored.enabled, stored.hasPasswordConfigured, stored.to.join(',')])
-
-  const persist = (next: SmtpSettings) => {
-    updateSettings((prev) => ({ ...prev, briefing: { ...prev.briefing, smtp: next } }))
+  const edit = <K extends keyof SmtpForm>(key: K, value: SmtpForm[K]) => {
+    setDraft({ ...form, [key]: value })
+    setErrors((prev) => ({ ...prev, [key]: undefined }))
+    setNotice(null)
   }
+  const persist = (next: SmtpSettings) => updateSettings((prev) => ({ ...prev, briefing: { ...prev.briefing, smtp: next } }))
 
   const saveSettings = () => {
-    const to = toText.split(/[,\s;]+/).map((v) => v.trim()).filter(Boolean).slice(0, 20)
-    const next: SmtpSettings = { ...form, to, hasPasswordConfigured: stored.hasPasswordConfigured }
-    setForm(next)
-    persist(next)
-    setStatus(t('r21.smtp.saved'))
+    const found = smtpErrors(form, t)
+    setErrors(found)
+    if (Object.values(found).some(Boolean)) return
+    persist({
+      enabled: form.enabled, security: form.security, host: form.host.trim(), port: Number(form.port), username: form.username.trim(),
+      from: form.from.trim(), to: recipients(form.to), subjectPrefix: form.subjectPrefix, hasPasswordConfigured: stored.hasPasswordConfigured,
+    })
+    setDraft(null)
+    setNotice({ text: t('r21.smtp.saved') })
   }
 
-  const savePassword = async () => {
-    const bridge = getR21Bridge()
-    if (!bridge || !password.trim()) return
+  /** The password and the test mail are separate from the form, so neither saves half-typed settings. */
+  const run = async (action: () => Promise<Notice>, failure: string) => {
     setBusy(true)
+    setNotice(null)
     try {
-      const res = await bridge.briefing.saveSmtpSecret(password.trim())
-      if (res.ok) {
-        setPassword('')
-        setForm((prev) => ({ ...prev, hasPasswordConfigured: true }))
-        persist({ ...form, to: toText.split(/[,\s;]+/).map((v) => v.trim()).filter(Boolean), hasPasswordConfigured: true })
-        setStatus(t('r21.smtp.passwordSaved'))
-      } else {
-        setStatus(res.error ?? t('r21.smtp.testFailed'))
-      }
+      setNotice(await action())
+    } catch {
+      setNotice({ text: failure, failed: true })
     } finally {
       setBusy(false)
     }
   }
-
-  const clearPassword = async () => {
-    const bridge = getR21Bridge()
-    if (!bridge) return
+  const bridge = getR21Bridge()
+  const savePassword = () => bridge && run(async () => {
+    const res = await bridge.briefing.saveSmtpSecret(password.trim())
+    if (!res.ok) return { text: res.error ?? t('settings.saveFailed'), failed: true }
+    setPassword('')
+    persist({ ...stored, hasPasswordConfigured: true })
+    return { text: t('r21.smtp.passwordSaved') }
+  }, t('settings.saveFailed'))
+  const clearPassword = () => bridge && run(async () => {
     await bridge.briefing.deleteSmtpSecret()
-    setForm((prev) => ({ ...prev, hasPasswordConfigured: false }))
-    persist({ ...form, to: toText.split(/[,\s;]+/).map((v) => v.trim()).filter(Boolean), hasPasswordConfigured: false })
-    setStatus(t('r21.smtp.passwordDeleted'))
-  }
+    persist({ ...stored, hasPasswordConfigured: false })
+    return { text: t('r21.smtp.passwordDeleted') }
+  }, t('settings.saveFailed'))
+  const sendTest = () => bridge && run(async () => {
+    const res = await bridge.briefing.sendEmail({ subject: t('r21.smtp.testSubject'), text: t('r21.smtp.testBody') })
+    return res.ok ? { text: t('r21.smtp.testSent') } : { text: res.error ?? res.skippedReason ?? t('r21.smtp.testFailed'), failed: true }
+  }, t('r21.smtp.testFailed'))
 
-  const sendTest = async () => {
-    const bridge = getR21Bridge()
-    if (!bridge) return
-    setBusy(true)
-    try {
-      const res = await bridge.briefing.sendEmail({ subject: t('r21.smtp.testSubject'), text: t('r21.smtp.testBody') })
-      setStatus(res.ok ? t('r21.smtp.testSent') : (res.error ?? res.skippedReason ?? t('r21.smtp.testFailed')))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const inputClass = 'gn-caption w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]'
+  const text = (key: SmtpText, placeholder?: string) => (
+    <TextField label={t(`r21.smtp.${key}`)} value={form[key]} error={errors[key]} placeholder={placeholder}
+      inputMode={key === 'port' ? 'numeric' : undefined} onChange={(value) => edit(key, value)} />
+  )
 
   return (
-    <section data-settings-anchor="automation-smtp" aria-label={t('r21.smtp.title')} data-r21-smtp="" className="space-y-2.5 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
-      <div className="flex items-center gap-1.5">
-        <Mail size={14} className="text-[var(--accent)]" aria-hidden />
+    <section data-settings-anchor="automation-smtp" aria-label={t('r21.smtp.title')} data-r21-smtp="" className="space-y-4 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-4">
+      <div className="flex items-start gap-2">
+        <Mail size={14} className="mt-1 text-[var(--ink-muted)]" aria-hidden />
         <div>
-          <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('r21.smtp.title')}</h3>
+          <h3 className="gn-ui font-semibold text-[var(--ink)]">{t('r21.smtp.title')}</h3>
           <p className="gn-meta text-[var(--ink-muted)]">{t('r21.smtp.desc')}</p>
         </div>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span className="flex items-center gap-1.5">
-            <input type="checkbox" checked={form.enabled} onChange={(event) => setForm({ ...form, enabled: event.target.checked })} />
-            {t('r21.smtp.enabled')}
-          </span>
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.smtp.host')}</span>
-          <input className={inputClass} value={form.host} onChange={(event) => setForm({ ...form, host: event.target.value })} placeholder="smtp.example.com" />
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.smtp.port')}</span>
-          <input className={inputClass} type="number" value={form.port} onChange={(event) => setForm({ ...form, port: Number(event.target.value) || 587 })} />
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.smtp.security')}</span>
-          <select className={inputClass} value={form.security} onChange={(event) => setForm({ ...form, security: event.target.value === 'tls' ? 'tls' : 'starttls' })}>
-            <option value="tls">{t('r21.smtp.tls')}</option>
-            <option value="starttls">{t('r21.smtp.starttls')}</option>
-          </select>
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.smtp.username')}</span>
-          <input className={inputClass} value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} />
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.smtp.from')}</span>
-          <input className={inputClass} value={form.from} onChange={(event) => setForm({ ...form, from: event.target.value })} placeholder="bot@example.com" />
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.smtp.to')}</span>
-          <input className={inputClass} value={toText} onChange={(event) => setToText(event.target.value)} placeholder="reader@example.com" />
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.smtp.subjectPrefix')}</span>
-          <input className={inputClass} value={form.subjectPrefix} onChange={(event) => setForm({ ...form, subjectPrefix: event.target.value })} />
-        </label>
+      <CheckField checked={form.enabled} onChange={(value) => edit('enabled', value)}>{t('r21.smtp.enabled')}</CheckField>
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        {text('host', 'smtp.example.com')}
+        {text('port')}
+        <SelectField label={t('r21.smtp.security')} value={form.security} onChange={(value) => edit('security', value)}
+          options={[{ value: 'tls', label: t('r21.smtp.tls') }, { value: 'starttls', label: t('r21.smtp.starttls') }]} />
+        {text('username')}
+        {text('from', 'bot@example.com')}
+        {text('to', 'reader@example.com')}
+        {text('subjectPrefix')}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <input
-          className={`${inputClass} max-w-[260px]`}
-          type="password"
-          autoComplete="off"
-          aria-label={t('r21.smtp.password')}
-          placeholder={t('r21.smtp.passwordPlaceholder')}
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        <EditorialButton variant="secondary" size="sm" disabled={busy || !password.trim()} onClick={() => void savePassword()}>{t('r21.smtp.savePassword')}</EditorialButton>
-        <EditorialButton variant="ghost" size="sm" disabled={busy || !form.hasPasswordConfigured} onClick={() => void clearPassword()}>{t('r21.smtp.deletePassword')}</EditorialButton>
-        <span className="gn-meta text-[var(--ink-muted)]">{form.hasPasswordConfigured ? t('r21.smtp.passwordConfigured') : t('r21.smtp.passwordMissing')}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <EditorialButton variant="primary" size="md" icon={<Save size={14} />} onClick={saveSettings}>{t('r21.smtp.save')}</EditorialButton>
+        <EditorialButton size="md" icon={<Send size={14} />} disabled={busy || dirty} title={dirty ? t('r31.smtp.saveFirst') : undefined}
+          onClick={() => void sendTest()}>{t('r21.smtp.sendTest')}</EditorialButton>
+        <FormNotice notice={notice} dirty={dirty} />
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <EditorialButton variant="primary" size="sm" icon={<Save size={12} />} onClick={saveSettings}>{t('r21.smtp.save')}</EditorialButton>
-        <EditorialButton variant="secondary" size="sm" icon={<Send size={12} />} disabled={busy} onClick={() => void sendTest()}>{t('r21.smtp.sendTest')}</EditorialButton>
-        {status && <span className="gn-meta text-[var(--ink-muted)]" role="status">{status}</span>}
+      <div className="flex flex-wrap items-end gap-2 border-t border-[var(--rule)] pt-3">
+        <TextField type="password" autoComplete="off" className="w-full max-w-[280px]" label={t('r21.smtp.password')} value={password} onChange={setPassword}
+          hint={stored.hasPasswordConfigured ? t('r21.smtp.passwordConfigured') : t('r21.smtp.passwordMissing')} />
+        <div className="flex gap-2 pb-6">
+          <EditorialButton size="md" disabled={busy || !password.trim()} onClick={() => void savePassword()}>{t('r21.smtp.savePassword')}</EditorialButton>
+          <EditorialButton size="md" variant="ghost" disabled={busy || !stored.hasPasswordConfigured} onClick={() => void clearPassword()}>{t('r21.smtp.deletePassword')}</EditorialButton>
+        </div>
       </div>
     </section>
   )

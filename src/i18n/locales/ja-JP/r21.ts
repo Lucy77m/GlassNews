@@ -92,7 +92,6 @@ export const r21 = {
   'r21.smtp.to': '宛先（カンマ区切り）',
   'r21.smtp.subjectPrefix': '件名プレフィックス',
   'r21.smtp.password': 'メールパスワード / アプリパスワード',
-  'r21.smtp.passwordPlaceholder': 'SMTP パスワードを入力して OS キーチェーンに保存',
   'r21.smtp.savePassword': 'パスワードを保存',
   'r21.smtp.deletePassword': 'パスワードを削除',
   'r21.smtp.passwordSaved': 'SMTP パスワードを暗号化して保存しました',

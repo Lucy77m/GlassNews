@@ -102,19 +102,19 @@ export function SwarmTimelineBar({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] pt-2.5">
-          <div className="gn-meta min-w-0 flex-1 text-[var(--ink-subtle)]">
+          <div className="gn-meta min-w-[180px] flex-1 text-[var(--ink-subtle)]">
             {hasConditions ? (
               <span className="text-[var(--accent)]">{t('aiDesk.conditionsToBeForked')}{' '}{conditionCount}{' '}{t('aiDesk.itemForkedFrom')}{shockHour}{t('aiDesk.startingFromHTimeSteps')}</span>
             ) : (
               <span>{t('aiDesk.checkTheHypotheticalConditionsOr')}</span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
             {hasConditions && (
               <EditorialButton
                 variant="ghost"
                 size="sm"
-                icon={<RotateCcw size={12} />}
+                icon={<RotateCcw size={14} />}
                 onClick={onResetConditions}
               >{t('aiDesk.clearConditions')}</EditorialButton>
             )}

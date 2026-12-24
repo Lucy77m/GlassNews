@@ -181,7 +181,6 @@ export const r20 = {
   'r20.shortcuts.description': '9 件の高頻度操作を記録でき、競合を自動検出し、個別または全体を既定値へ戻せます。',
   'r20.shortcuts.record': '記録',
   'r20.shortcuts.recording': 'キーを押してください…',
-  'r20.shortcuts.reset': '既定値に戻す',
   'r20.shortcuts.resetAll': 'すべて既定値に戻す',
   'r20.shortcuts.conflict': '他の操作と競合しています：{actions}',
   'r20.shortcuts.invalid': 'ショートカットが無効です：{reason}',

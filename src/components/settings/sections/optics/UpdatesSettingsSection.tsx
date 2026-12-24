@@ -106,7 +106,7 @@ export function UpdatesSettingsSection({
             variant="secondary"
             size="sm"
             disabled={updater.state.status === 'checking' || updater.state.status === 'downloading'}
-            icon={<RefreshCw size={13} />}
+            icon={<RefreshCw size={14} />}
             onClick={() => {
               void updater.checkForUpdates(settings.updates.includePrerelease).then((res) => {
                 if (res.message) onToast(res.message, res.status === 'error' ? 'error' : 'info')
@@ -121,7 +121,7 @@ export function UpdatesSettingsSection({
           <EditorialButton
             variant="primary"
             size="sm"
-            icon={<Download size={13} />}
+            icon={<Download size={14} />}
             onClick={() => {
               void updater.downloadUpdate()
             }}
@@ -132,7 +132,7 @@ export function UpdatesSettingsSection({
           <EditorialButton
             variant="primary"
             size="sm"
-            icon={<RotateCw size={13} />}
+            icon={<RotateCw size={14} />}
             onClick={() => {
               void updater.installUpdate()
             }}
@@ -144,7 +144,7 @@ export function UpdatesSettingsSection({
             <EditorialButton
               variant="secondary"
               size="sm"
-              icon={<ExternalLink size={13} />}
+              icon={<ExternalLink size={14} />}
               onClick={() => {
                 void updater.openDownloadPage().then((ok) => {
                   if (!ok) onToast(t('settings.unableToOpenThePublishing'), 'error')

@@ -92,7 +92,6 @@ export const r21 = {
   'r21.smtp.to': '收件人（逗号分隔）',
   'r21.smtp.subjectPrefix': '主题前缀',
   'r21.smtp.password': '邮箱密码 / 授权码',
-  'r21.smtp.passwordPlaceholder': '输入 SMTP 密码后保存到系统密钥库',
   'r21.smtp.savePassword': '保存密码',
   'r21.smtp.deletePassword': '清除密码',
   'r21.smtp.passwordSaved': '已加密保存 SMTP 密码',

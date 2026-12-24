@@ -368,7 +368,7 @@ function ByokTopologyCard({
                       hasAuth ? 'text-[var(--pine)]' : 'text-[var(--amber)]',
                     )}
                   >
-                    {hasAuth ? <Lock size={12} /> : <KeyRound size={12} />}
+                    {hasAuth ? <Lock size={14} /> : <KeyRound size={14} />}
                     <span>{statusLabel}</span>
                   </span>
                 </div>
@@ -457,7 +457,7 @@ function SourcesCoverageCard({
             ['r29.health.recent', healthyCount], ['r29.health.items', totalItems],
           ] as const).map(([label, value]) => <dl key={label} className="rounded-[var(--r-sm)] border border-[var(--rule)] p-2">
             <dt className="gn-meta text-[var(--ink-subtle)]">{t(label)}</dt>
-            <dd className="mt-0.5 text-[20px] font-bold text-[var(--ink)]">{value}</dd>
+            <dd className="mt-0.5 gn-section-title font-bold text-[var(--ink)]">{value}</dd>
           </dl>)}
         </div>
         <div className="gn-caption space-y-1.5 border-t border-[var(--rule)] pt-3 text-[var(--ink-muted)]">
@@ -604,7 +604,7 @@ function OpticsLoadCard({
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<RefreshCw size={12} />}
+            icon={<RefreshCw size={14} />}
             onClick={onRefreshProbe}
             className="text-[var(--accent)]"
           >{t('settings.refresh')}</EditorialButton>

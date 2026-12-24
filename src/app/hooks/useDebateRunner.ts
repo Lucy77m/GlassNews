@@ -24,6 +24,7 @@ export function useDebateRunner({ settings, activeCluster, credentials }: {
   const topic=activeCluster?.id??''
   const debateRunning=!!states[topic]?.busy
   const debateError=states[topic]?.error
+  const [historyFailed, setHistoryFailed] = useState(false)
   const debateInFlightRef=useRef(new Map<string,number>())
   const debateRequestSeqRef=useRef(0)
   const activeDebate = activeCluster ? backendDebates[activeCluster.id] : undefined
@@ -47,8 +48,10 @@ export function useDebateRunner({ settings, activeCluster, credentials }: {
     if(!id) return
     let active=true
     void getPlatformAdapter().backend.listDebateRuns(id).then(runs=>{
-      if(active && !debateInFlightRef.current.has(id)) mergeBackendDebateRuns(id,runs)
-    }).catch(()=>{})
+      if (!active) return
+      setHistoryFailed(false)
+      if (!debateInFlightRef.current.has(id)) mergeBackendDebateRuns(id,runs)
+    }).catch(()=>{ if (active) setHistoryFailed(true) })
     return ()=>{active=false}
   }, [activeCluster?.id, mergeBackendDebateRuns])
 
@@ -120,23 +123,28 @@ export function useDebateRunner({ settings, activeCluster, credentials }: {
     t,
   ])
 
-  useEffect(() => {
-    let active = true
-    void getPlatformAdapter().backend.listDebateRuns().then((runs) => {
-      if (!active) return
+  const readAllRuns = useCallback(async () => {
+    try {
+      const runs = await getPlatformAdapter().backend.listDebateRuns()
       setBackendDebateRuns(runs)
+      setHistoryFailed(false)
       const restored: Record<string, DebateSession> = {}
       for (const run of runs) {
         if (restored[run.topicId]) continue
         const session = debateSessionFromRun(run)
         if (session) restored[run.topicId] = session
       }
-      setBackendDebates(restored)
-    }).catch(() => {})
-    return () => { active = false }
+      setBackendDebates((current) => ({ ...restored, ...current }))
+    } catch {
+      setHistoryFailed(true)
+    }
   }, [])
+
+  useEffect(() => { void readAllRuns() }, [readAllRuns])
 
   return {
     setBackendDebates, backendDebateRuns, setBackendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate,
+    /** Set only while the saved runs could not be read. */
+    retryDebateHistory: historyFailed ? () => void readAllRuns() : undefined,
   }
 }

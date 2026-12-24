@@ -1,5 +1,5 @@
 export const r23 = {
-  'r23.settings.searchPlaceholder': '설정 항목 검색(SMTP, SiYuan, TTS, 소스 팩, 자동 백업, 딥 링크 등)…',
+  'r23.settings.searchPlaceholder': '설정 검색(예: SMTP, 소스 팩)',
   'r23.settings.searchAria': '모든 설정 검색',
   'r23.settings.modifiedOnly': '변경된 항목만',
   'r23.settings.resultCount': '{count}개 일치',

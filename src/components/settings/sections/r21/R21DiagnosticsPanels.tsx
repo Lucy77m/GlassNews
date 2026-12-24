@@ -1,3 +1,4 @@
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useCallback, useEffect, useState } from 'react'
 import { Database, HardDriveDownload, RefreshCw, Save, ShieldCheck } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -26,11 +27,14 @@ function formatBytes(bytes: number): string {
 export function LocalSyncPanel() {
   const { t } = useI18n()
   const [settings, setSettings] = useState<LocalSyncSettings>(DEFAULT_LOCAL_SYNC)
+  const [saved, setSaved] = useState<LocalSyncSettings>(DEFAULT_LOCAL_SYNC)
   const [secret, setSecret] = useState('')
   const [passphrase, setPassphrase] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [runs, setRuns] = useState<LocalSyncRun[]>([])
+  const dirty = JSON.stringify(settings) !== JSON.stringify(saved)
+  useUnsavedGuard(t('r21.localSync.title'), dirty || secret !== '' || passphrase !== '')
 
   const loadRuns = useCallback(async () => {
     const bridge = getR21Bridge()
@@ -45,11 +49,19 @@ export function LocalSyncPanel() {
   useEffect(() => {
     const bridge = getR21Bridge()
     if (!bridge) return
-    void bridge.localSync.getSettings().then((value) => setSettings({ ...DEFAULT_LOCAL_SYNC, ...value })).catch(() => {})
+    void bridge.localSync.getSettings().then((value) => {
+      const next = { ...DEFAULT_LOCAL_SYNC, ...value }
+      setSettings(next)
+      setSaved(next)
+    }).catch(() => setStatus(t('r31.sources.syncSettingsFailed')))
     void loadRuns()
-  }, [loadRuns])
+  }, [loadRuns, t])
 
   const patch = (next: Partial<LocalSyncSettings>) => setSettings((prev) => ({ ...prev, ...next }))
+  const patchBoth = (next: Partial<LocalSyncSettings>) => {
+    patch(next)
+    setSaved((prev) => ({ ...prev, ...next }))
+  }
 
   const save = async () => {
     const bridge = getR21Bridge()
@@ -57,6 +69,7 @@ export function LocalSyncPanel() {
     const res = await bridge.localSync.saveSettings(settings)
     if (res.ok && res.settings) {
       setSettings(res.settings)
+      setSaved(res.settings)
       setStatus(t('r21.localSync.saved'))
     } else {
       setStatus(res.error ?? t('r21.localSync.syncFailed'))
@@ -69,7 +82,9 @@ export function LocalSyncPanel() {
     const res = await bridge.localSync.saveWebdavSecret(secret.trim())
     if (res.ok) {
       setSecret('')
-      patch({ webdav: { ...(settings.webdav ?? DEFAULT_LOCAL_SYNC.webdav!), hasSecretConfigured: true } })
+      const configured = (prev: LocalSyncSettings) => ({ ...prev, webdav: { ...(prev.webdav ?? DEFAULT_LOCAL_SYNC.webdav!), hasSecretConfigured: true } })
+      setSettings(configured)
+      setSaved(configured)
       setStatus(t('r21.localSync.saved'))
     } else {
       setStatus(res.error ?? t('r21.localSync.syncFailed'))
@@ -82,7 +97,7 @@ export function LocalSyncPanel() {
     const res = await bridge.localSync.savePassphrase(passphrase.trim())
     if (res.ok) {
       setPassphrase('')
-      patch({ hasPassphraseConfigured: true })
+      patchBoth({ hasPassphraseConfigured: true })
       setStatus(t('r21.localSync.passphraseSaved'))
     } else {
       setStatus(res.error ?? t('r21.localSync.syncFailed'))
@@ -93,7 +108,7 @@ export function LocalSyncPanel() {
     const bridge = getR21Bridge()
     if (!bridge) return
     await bridge.localSync.deletePassphrase()
-    patch({ hasPassphraseConfigured: false })
+    patchBoth({ hasPassphraseConfigured: false })
     setStatus(t('r21.localSync.passphraseDeleted'))
   }
 
@@ -198,10 +213,11 @@ export function LocalSyncPanel() {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <EditorialButton variant="primary" size="sm" icon={<Save size={12} />} onClick={() => void save()}>{t('r21.localSync.save')}</EditorialButton>
-        <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={12} className={busy ? 'animate-spin' : undefined} />} disabled={busy} onClick={() => void syncNow()}>
+        <EditorialButton variant="primary" size="sm" icon={<Save size={14} />} onClick={() => void save()}>{t('r21.localSync.save')}</EditorialButton>
+        <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={14} className={busy ? 'animate-spin' : undefined} />} disabled={busy} onClick={() => void syncNow()}>
           {busy ? t('r21.localSync.syncing') : t('r21.localSync.syncNow')}
         </EditorialButton>
+        {dirty && <span className="gn-meta text-[var(--amber)]" role="status">{t('r31.watchlist.unsaved')}</span>}
         {status && <span className="gn-meta text-[var(--ink-muted)]" role="status">{status}</span>}
       </div>
       <div>
@@ -283,7 +299,7 @@ export function DbDiagnosticsPanel() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <EditorialButton variant="secondary" size="sm" icon={<ShieldCheck size={12} />} disabled={busy} onClick={() => void run()}>{t('r21.db.run')}</EditorialButton>
+          <EditorialButton variant="secondary" size="sm" icon={<ShieldCheck size={14} />} disabled={busy} onClick={() => void run()}>{t('r21.db.run')}</EditorialButton>
           <EditorialButton variant="secondary" size="sm" disabled={busy} onClick={() => void vacuum()}>{t('r21.db.vacuum')}</EditorialButton>
           <EditorialButton variant="secondary" size="sm" disabled={busy} onClick={() => void rebuildFts()}>{t('r21.db.rebuildFts')}</EditorialButton>
         </div>

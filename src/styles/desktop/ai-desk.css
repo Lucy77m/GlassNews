@@ -1,0 +1,27 @@
+@layer gn-components {
+  /* One entry of a list to pick from: light fill and the 2px accent line that every current item uses. */
+  .gn-pick-row {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: var(--r-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .gn-pick-row:hover {
+    background: var(--surface-subtle);
+  }
+
+  .gn-pick-row:is([aria-pressed='true'], [aria-current='true']) {
+    background: var(--surface-subtle);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  @media (forced-colors: active) {
+    .gn-pick-row:is([aria-pressed='true'], [aria-current='true']) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Plus, RotateCw, Send } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { ListState, StateLine } from '@/components/common/PaneState'
+import { requestConfirm } from '@/lib/confirm-store'
 import type {
   AutomationRule,
   AutomationSettings,
@@ -94,12 +96,13 @@ export function AutomationPushSection({
   settings: SettingsV1
   onToast?: ToastFn
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const automation = settings.automation ?? emptyAutomation()
   const desktop = getPlatformAdapter().desktop as AutomationDesktopApi | undefined
   const [ruleModal, setRuleModal] = useState<{ rule: AutomationRule; isNew: boolean } | null>(null)
   const [channelModal, setChannelModal] = useState<{ channel: WebhookChannelMeta; isNew: boolean } | null>(null)
   const [deliveries, setDeliveries] = useState<WebhookDeliveryRecord[]>([])
+  const [deliveriesFailed, setDeliveriesFailed] = useState(false)
   const [busyChannelId, setBusyChannelId] = useState<string | null>(null)
   const [running, setRunning] = useState(false)
 
@@ -107,8 +110,9 @@ export function AutomationPushSection({
     try {
       const rows = await desktop?.automationListDeliveries?.(50)
       if (Array.isArray(rows)) setDeliveries(rows)
+      setDeliveriesFailed(false)
     } catch {
-      // 忽略读取失败
+      setDeliveriesFailed(true)
     }
   }, [desktop])
 
@@ -147,8 +151,12 @@ export function AutomationPushSection({
     onToast?.(t('settings.ruleSaved'), 'success')
   }
 
-  const deleteRule = (id: string) => {
-    patchAutomation((current) => ({ ...current, rules: current.rules.filter((rule) => rule.id !== id) }))
+  const deleteRule = async (rule: AutomationRule) => {
+    if (!await requestConfirm({
+      title: t('r31.confirm.deleteRuleTitle', { name: rule.name }), body: t('r31.confirm.deleteRuleBody'),
+      confirmLabel: t('settings.delete'), danger: true,
+    })) return
+    patchAutomation((current) => ({ ...current, rules: current.rules.filter(({ id }) => id !== rule.id) }))
     onToast?.(t('settings.ruleDeleted'), 'success')
   }
 
@@ -185,6 +193,10 @@ export function AutomationPushSection({
   }
 
   const deleteChannel = async (channel: WebhookChannelMeta) => {
+    if (!await requestConfirm({
+      title: t('r31.confirm.deleteChannelTitle', { name: channel.name }), body: t('r31.confirm.deleteChannelBody'),
+      confirmLabel: t('settings.delete'), danger: true,
+    })) return
     patchAutomation((current) => ({ ...current, webhooks: current.webhooks.filter((item) => item.id !== channel.id) }))
     try {
       await desktop?.automationDeleteWebhookSecret?.(channel.id)
@@ -269,15 +281,15 @@ export function AutomationPushSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.automationRules')}</h3>
           <div className="flex items-center gap-2">
-            <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={13} />} onClick={() => void runRulesNow()} disabled={running}>
+            <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={14} />} onClick={() => void runRulesNow()} disabled={running}>
               {running ? t('settings.underEvaluation') : t('settings.runRulesNow')}
             </EditorialButton>
-            <EditorialButton variant="primary" size="sm" icon={<Plus size={13} />}
+            <EditorialButton variant="primary" size="sm" icon={<Plus size={14} />}
               onClick={() => setRuleModal({ rule: newRule(), isNew: true })}>{t('settings.newRule')}</EditorialButton>
           </div>
         </div>
         {automation.rules.length === 0 ? (
-          <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.noAutomationRulesHaveBeen')}</p>
+          <ListState kind="empty" title={t('settings.noAutomationRulesHaveBeen')} />
         ) : (
           <ul className="divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)]">
             {automation.rules.map((rule) => (
@@ -295,7 +307,7 @@ export function AutomationPushSection({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <EditorialButton variant="ghost" size="sm" onClick={() => setRuleModal({ rule, isNew: false })}>{t('settings.edit')}</EditorialButton>
-                  <EditorialButton variant="ghost" size="sm" onClick={() => deleteRule(rule.id)}>{t('settings.delete')}</EditorialButton>
+                  <EditorialButton variant="ghost" size="sm" onClick={() => void deleteRule(rule)}>{t('settings.delete')}</EditorialButton>
                 </div>
               </li>
             ))}
@@ -305,7 +317,7 @@ export function AutomationPushSection({
 
       {renderWebhookChannels({ t, setChannelModal, automation, busyChannelId, testChannel, deleteChannel })}
 
-      {renderDeliveryHistory({ t, refreshDeliveries, deliveries })}
+      {renderDeliveryHistory({ t, locale, refreshDeliveries, deliveries, failed: deliveriesFailed, channels: automation.webhooks })}
 
       <ScheduleTimelineEditor />
       <SmtpDeliveryCard />
@@ -333,21 +345,32 @@ export function AutomationPushSection({
 
 function renderDeliveryHistory({
   t,
+  locale,
   refreshDeliveries,
   deliveries,
+  failed,
+  channels,
 }: {
   t: ReturnType<typeof useI18n>['t']
+  locale: string
   refreshDeliveries: () => Promise<void>
   deliveries: WebhookDeliveryRecord[]
+  failed: boolean
+  channels: WebhookChannelMeta[]
 }) {
+  const failure = {
+    kind: 'error', title: t('r31.automation.logFailed'), children: t('r31.state.localReadHint'),
+    action: <EditorialButton size="sm" onClick={() => void refreshDeliveries()}>{t('common.retry')}</EditorialButton>,
+  } as const
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.recentDeliveryLogs50Items')}</h3>
-        <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={13} />} onClick={() => void refreshDeliveries()}>{t('settings.refreshLog')}</EditorialButton>
+        <EditorialButton variant="ghost" size="sm" icon={<RotateCw size={14} />} onClick={() => void refreshDeliveries()}>{t('settings.refreshLog')}</EditorialButton>
       </div>
-      {deliveries.length === 0 ? (
-        <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thereIsNoDeliveryRecord')}</p>
+      {failed && deliveries.length > 0 && <StateLine {...failure} />}
+      {deliveries.length === 0 && failed ? <ListState {...failure} /> : deliveries.length === 0 ? (
+        <ListState kind="empty" title={t('settings.thereIsNoDeliveryRecord')} />
       ) : (
         <div className="max-h-[280px] overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)]">
           <table className="w-full border-collapse text-left">
@@ -363,8 +386,8 @@ function renderDeliveryHistory({
             <tbody>
               {deliveries.map((record) => (
                 <tr key={record.id} className="border-t border-[var(--rule)] align-top">
-                  <td className="gn-meta px-2 py-1.5 tabular-nums text-[var(--ink-subtle)]">{record.deliveredAt.slice(5, 16).replace('T', ' ')}</td>
-                  <td className="gn-meta px-2 py-1.5 text-[var(--ink)]">{record.channelId}</td>
+                  <td className="gn-meta px-2 py-1.5 tabular-nums text-[var(--ink-subtle)]">{new Date(record.deliveredAt).toLocaleString(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td className="gn-meta px-2 py-1.5 text-[var(--ink)]">{channels.find(({ id }) => id === record.channelId)?.name ?? record.channelId}</td>
                   <td className="gn-meta px-2 py-1.5 text-[var(--ink-muted)]">{record.eventKind}</td>
                   <td className="gn-meta px-2 py-1.5 text-[var(--ink)]">
                     {record.status}{record.httpStatus ? ` · ${record.httpStatus}` : ''}
@@ -402,11 +425,11 @@ function renderWebhookChannels({
     <section data-settings-anchor="automation-webhooks" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('settings.webhookPushChannels9Channels')}</h3>
-        <EditorialButton variant="primary" size="sm" icon={<Plus size={13} />}
+        <EditorialButton variant="primary" size="sm" icon={<Plus size={14} />}
           onClick={() => setChannelModal({ channel: newChannel(), isNew: true })}>{t('settings.addPushChannel')}</EditorialButton>
       </div>
       {automation.webhooks.length === 0 ? (
-        <p className="gn-meta rounded-[var(--r-md)] border border-dashed border-[var(--rule)] p-3 text-[var(--ink-muted)]">{t('settings.thePushChannelHasNot')}</p>
+        <ListState kind="empty" title={t('settings.thePushChannelHasNot')} />
       ) : (
         <ul className="divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)]">
           {automation.webhooks.map((channel) => (
@@ -425,7 +448,7 @@ function renderWebhookChannels({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <EditorialButton variant="ghost" size="sm" icon={<Send size={13} />}
+                <EditorialButton variant="ghost" size="sm" icon={<Send size={14} />}
                   disabled={busyChannelId === channel.id}
                   onClick={() => void testChannel(channel)}>
                   {busyChannelId === channel.id ? t('settings.sending') : t('settings.testPush')}

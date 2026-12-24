@@ -14,7 +14,6 @@ import { SwarmKpiStrip } from './SwarmKpiStrip'
 import { SwarmRail } from './SwarmRail'
 import { SwarmTimelineBar } from './SwarmTimelineBar'
 import { SwarmActionStrip, useSwarmViewControls } from './SwarmActionStrip'
-import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { useI18n } from '@/i18n/useI18n'
 
 type SwarmViewProps = {
@@ -36,7 +35,6 @@ type SwarmViewProps = {
   }) => void
   onSaveCapsule: (capsule: Omit<PredictionCapsule, 'id' | 'status' | 'createdAt'>) => void
   onOpenModelSettings: () => void
-  onGoRealtime: () => void
   onApplySuggestedModel: () => void
 }
 
@@ -53,7 +51,6 @@ export function SwarmView({
   onInterview,
   onSaveCapsule,
   onOpenModelSettings,
-  onGoRealtime,
   onApplySuggestedModel,
 }: SwarmViewProps) {
   const { t } = useI18n()
@@ -70,7 +67,6 @@ export function SwarmView({
   })
 
   const renderSimulationActions = () => (
-    <div>
     <SwarmActionStrip
       clusters={clusters}
       cluster={cluster}
@@ -85,10 +81,6 @@ export function SwarmView({
       onApplySuggestedModel={onApplySuggestedModel}
       onOpenModelSettings={onOpenModelSettings}
     />
-    <div className="flex justify-end px-4 pb-1">
-      <AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />
-    </div>
-    </div>
   )
 
   const header = (
@@ -104,24 +96,13 @@ export function SwarmView({
           <section className="gn-sheet flex h-full flex-col">
             {header}
             <div className="min-h-0 flex-1">
-              <SwarmEmptyState
-                clusters={clusters}
-                cluster={cluster}
-                running={running}
-                modelReady={slot.ready}
-                modelReason={slot.reason}
-                onRun={() => void runner.startBaseline()}
-                onOpenModelSettings={onOpenModelSettings}
-                onGoRealtime={onGoRealtime}
-              />
+              <SwarmEmptyState cluster={cluster} topicCount={clusters.length} running={running} modelReady={slot.ready}
+                error={runner.error} onRun={() => void runner.startBaseline()}
+                onReload={runner.historyFailed ? () => void runner.reload() : undefined} />
             </div>
           </section>
         }
-        rail={
-          <RailColumn ariaLabel={t('aiDesk.gameSettingsAndHistory')}>
-            <div className="gn-panel p-3 gn-caption text-[var(--ink-subtle)]">{t('aiDesk.afterCompletingABenchmarkDeduction')}</div>
-          </RailColumn>
-        }
+        rail={null}
       />
     )
   }
@@ -129,20 +110,13 @@ export function SwarmView({
   const renderRunHeader = () => (
     <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
       <span className="inline-flex items-center gap-1.5">
-        <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)]">{t('aiDesk.simulationDeductionUnrealSpeech')}</span>
+        <span className="rounded-[var(--r-xs)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-medium text-[var(--amber)]">{t('aiDesk.simulationDeductionUnrealSpeech')}</span>
         <span>
           {activeRun?.doc?.seed.cohorts.length ?? 0}{' '}{t('aiDesk.group')}{' '}{anchors.length}{' '}{t('aiDesk.anchorPoints')}{' '}
           {activeRun?.model}
         </span>
       </span>
-      <span
-        className={cn(
-          'gn-meta rounded-[var(--r-xs)] px-2 py-0.5 font-medium',
-          isFork
-            ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-            : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
-        )}
-      >
+      <span className="gn-meta rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-0.5 font-medium text-[var(--ink-muted)]">
         {isFork ? t('aiDesk.conditionalForkingSinceH', { v0: activeRun?.shockHour }) : t('aiDesk.baseTrend')}
       </span>
     </div>
@@ -243,7 +217,7 @@ export function SwarmView({
             }
             notes={notes}
             customInput={customInput}
-            onCustomInputChange={setCustomInput}
+            onCustomInputChange={(value) => { setCustomInput(value); setCustomError(null) }}
             onAddNote={addNote}
             onRemoveNote={(note) => setNotes((prev) => prev.filter((item) => item !== note))}
             customError={customError}

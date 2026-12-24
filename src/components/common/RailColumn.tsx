@@ -36,7 +36,7 @@ export function RailColumn({
       )}
     >
       {header && (
-        <div className="flex shrink-0 items-center justify-between gap-2 px-1 py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 py-2">
           {header}
         </div>
       )}

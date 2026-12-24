@@ -9,6 +9,8 @@ import { useI18n } from '@/i18n/useI18n'
 
 type ShortcutRecorderProps = {
   accelerator: string
+  /** What this shortcut returns to; every action has its own. */
+  defaultAccelerator?: string
   error?: string
   onCommit: (accelerator: string) => Promise<{ ok: boolean; error?: string }>
 }
@@ -32,7 +34,7 @@ function eventToAccelerator(event: KeyboardEvent): string | null {
   return parts.join('+')
 }
 
-export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecorderProps) {
+export function ShortcutRecorder({ accelerator, defaultAccelerator = DEFAULT_CAPTURE_SHORTCUT, error, onCommit }: ShortcutRecorderProps) {
   const { t } = useI18n()
   const [recording, setRecording] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
@@ -89,7 +91,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
   }, [recording, t])
 
   const activeError = localError ?? error
-  const isDefault = accelerator === DEFAULT_CAPTURE_SHORTCUT
+  const isDefault = accelerator === defaultAccelerator
 
   return (
     <div className="flex flex-col items-end gap-1.5">
@@ -118,7 +120,7 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
           variant={recording ? 'primary' : 'secondary'}
           size="sm"
           disabled={saving}
-          icon={<Keyboard size={13} />}
+          icon={<Keyboard size={14} />}
           onClick={() => {
             setLocalError(null)
             setRecording((prev) => !prev)
@@ -132,13 +134,13 @@ export function ShortcutRecorder({ accelerator, error, onCommit }: ShortcutRecor
             variant="secondary"
             size="sm"
             disabled={saving}
-            icon={<RotateCcw size={12} />}
-            onClick={() => void commitShortcut(DEFAULT_CAPTURE_SHORTCUT)}
+            icon={<RotateCcw size={14} />}
+            onClick={() => void commitShortcut(defaultAccelerator)}
           >{t('common.restoreDefault')}</EditorialButton>
         )}
       </div>
 
-      {activeError && <div className="gn-meta text-[var(--vermilion)]">{activeError}</div>}
+      {activeError && <p role="alert" className="gn-field-error">{activeError}</p>}
     </div>
   )
 }

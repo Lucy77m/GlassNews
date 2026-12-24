@@ -16,6 +16,8 @@ import './styles/desktop/states.css'
 import './styles/desktop/realtime.css'
 import './styles/desktop/channels.css'
 import './styles/desktop/watchlist.css'
+import './styles/desktop/ai-desk.css'
+import './styles/desktop/settings.css'
 import './styles/desktop/scrollbar.css'
 import './styles/desktop/focus.css'
 

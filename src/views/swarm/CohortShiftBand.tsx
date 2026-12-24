@@ -71,28 +71,14 @@ export function CohortShiftBand({
               <div className="text-right font-semibold text-[var(--ink)] tabular-nums">
                 {cohort.sharePercent.toFixed(1)}%
                 {isForked && deltaShare !== 0 && (
-                  <span
-                    className={cn(
-                      'gn-meta ml-1 font-medium',
-                      deltaShare > 0 ? 'text-[var(--accent)]' : 'text-[var(--vermilion)]',
-                    )}
-                  >
+                  <span className="gn-meta ml-1 font-medium text-[var(--ink-muted)]">
                     {deltaShare > 0 ? '+' : ''}
                     {deltaShare}
                   </span>
                 )}
               </div>
 
-              <div
-                className={cn(
-                  'text-right font-medium tabular-nums',
-                  cohort.avgSentiment >= 0.08
-                    ? 'text-[var(--pine)]'
-                    : cohort.avgSentiment <= -0.08
-                      ? 'text-[var(--vermilion)]'
-                      : 'text-[var(--ink-muted)]',
-                )}
-              >
+              <div className="text-right font-medium text-[var(--ink)] tabular-nums">
                 {cohort.avgSentiment > 0 ? '+' : ''}
                 {cohort.avgSentiment.toFixed(2)}
               </div>
@@ -105,7 +91,7 @@ export function CohortShiftBand({
                 <EditorialButton
                   variant="ghost"
                   size="sm"
-                  icon={<MessageSquare size={12} />}
+                  icon={<MessageSquare size={14} />}
                   onClick={() => onInterview(cohort)}
                   className="opacity-55 transition-[opacity,background-color,border-color,color] group-hover:border-[var(--rule)] group-hover:bg-[var(--surface)] group-hover:text-[var(--accent)] group-hover:opacity-100 group-focus-within:border-[var(--rule)] group-focus-within:bg-[var(--surface)] group-focus-within:text-[var(--accent)] group-focus-within:opacity-100 focus-visible:opacity-100"
                 >{t('aiDesk.interview')}</EditorialButton>

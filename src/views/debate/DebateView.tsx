@@ -9,7 +9,10 @@ import { PlatformBadge } from '@/components/common/PlatformBadge'
 import { RailColumn } from '@/components/common/RailColumn'
 import { TopicSelect } from '@/components/common/TopicSelect'
 import { formatCitationLabel, resolveDistinctSummary } from '@/lib/editorial-display'
-import { GlassSlideToConfirm, GlassTabs } from '@/components/liquid-glass'
+import { DebateRunHistory } from '@/components/common/DebateRunHistory'
+import { PaneState, StateLine } from '@/components/common/PaneState'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
+import { GlassSlideToConfirm } from '@/components/liquid-glass'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { DebateMessage, DebateSession, PredictionCapsule, TopicCluster } from '@/contracts/glassnews'
 import type { BackendDebateRun } from '@/contracts/backend'
@@ -35,6 +38,7 @@ type DebateViewProps = {
   debateError?: string
   debateRuns?: BackendDebateRun[]
   onRestoreDebateRun?: (run: BackendDebateRun) => void
+  onReloadDebateRuns?: () => void
   /** 未配置模型 / 凭据缺失时直达模型设置。 */
   onOpenModelSettings?: () => void
   /** 用户在设置里选择的研判轮数（2 或 3）。 */
@@ -92,6 +96,7 @@ export function DebateView(props: Omit<DebateViewProps, 'debate'> & { debate?: D
             modelBlockedReason={props.modelPrecheckReason}
             debateRuns={props.debateRuns}
             onRestoreDebateRun={props.onRestoreDebateRun}
+            onReloadDebateRuns={props.onReloadDebateRuns}
           />
         }
         rail={null}
@@ -113,8 +118,9 @@ function DebateContent({
   onRunDebate,
   debateRunning = false,
   debateError,
-  debateRuns = [],
+  debateRuns,
   onRestoreDebateRun,
+  onReloadDebateRuns,
   onOpenModelSettings,
   maxRounds = 2,
   needsModelSetup,
@@ -146,24 +152,14 @@ function DebateContent({
       <SplitWorkspace railPosition="right"
         collapsed={rightRailCollapsed}
         main={
-          <section
-            aria-label={t('aiDesk.multiPartyResearchAndJudgment')}
-            className="gn-sheet flex h-full items-center justify-center p-8 text-center"
-          >
-            <div className="max-w-md">
-              <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('aiDesk.thereAreCurrentlyNoResearch')}</h1>
-              <p className="gn-body mt-2 text-[var(--ink-muted)]">{t('aiDesk.switchBackToAllFields')}</p>
-              <div className="mt-5 flex justify-center">
-                <EditorialButton variant="primary" size="md" onClick={onResetDomain}>{t('aiDesk.returnToAllAreas')}</EditorialButton>
-              </div>
-            </div>
+          <section aria-label={t('aiDesk.multiPartyResearchAndJudgment')} className="gn-sheet h-full">
+            <PaneState kind="empty" title={t('aiDesk.thereAreCurrentlyNoResearch')}
+              action={<EditorialButton variant="primary" onClick={onResetDomain}>{t('aiDesk.returnToAllAreas')}</EditorialButton>}>
+              {t('aiDesk.switchBackToAllFields')}
+            </PaneState>
           </section>
         }
-        rail={
-          <RailColumn ariaLabel={t('aiDesk.conclusionAndSourceReferenceColumn')}>
-            <div className="gn-panel p-4 text-center gn-caption text-[var(--ink-subtle)]">{t('aiDesk.clearingTheFieldFilterRestores')}</div>
-          </RailColumn>
-        }
+        rail={null}
       />
     )
   }
@@ -258,7 +254,7 @@ function DebateContent({
           variant="primary"
           size="sm"
           aria-label={t('aiDesk.submitAFollowUpQuestion')}
-          icon={<Send size={13} />}
+          icon={<Send size={14} />}
           disabled={!followUpInput.trim()}
           onClick={handleFollowUp}
         >{t('aiDesk.demonstrationAndQuestioning')}</EditorialButton>
@@ -270,26 +266,15 @@ function DebateContent({
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={mainScrollRef} className="gn-section-py min-h-0 flex-1 overflow-y-auto px-8 pb-8">
       <div className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[840px]')}>
-        <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
-        <div className="mb-2 flex justify-end">
-          <AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />
-        </div>
-        {modelPrecheckBlocked && (
-          <div className="mb-2 flex flex-wrap items-center gap-2" role="alert">
-            <p className="gn-caption text-[var(--amber)]">
-              {modelPrecheckReason === 'credential_missing'
-                ? t('aiDesk.modelCredentialMissingPrecheck')
-                : t('aiDesk.modelProviderUnavailablePrecheck')}
-            </p>
-            {onOpenModelSettings && (
-              <EditorialButton variant="primary" size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
-            )}
+        <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster}
+          action={<AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />} />
+        {(modelPrecheckBlocked || needsModelSetup) && (
+          <div className="mb-3">
+            <StateLine kind="stale" title={t('r31.aiDesk.modelNotReady')}
+              action={onOpenModelSettings && <EditorialButton size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>}>
+              {modelPrecheckReason === 'credential_missing' ? t('aiDesk.modelCredentialMissingPrecheck') : t('aiDesk.modelProviderUnavailablePrecheck')}
+            </StateLine>
           </div>
-        )}
-        {needsModelSetup && onOpenModelSettings && (
-          <p className="gn-meta mb-2 text-[var(--ink-muted)]">
-            <button type="button" className="text-[var(--accent)] hover:underline" onClick={onOpenModelSettings}>{t('aiDesk.configureModel')}</button>
-            {' '}{t('aiDesk.aNewStudyCanThen')}</p>
         )}
         <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
           <span>
@@ -303,11 +288,13 @@ function DebateContent({
           </div>
         </div>
         {debateError && (
-          <div className="mt-2 flex flex-wrap items-center gap-2" role="alert">
-            <p className="gn-caption text-[var(--vermilion)]">{debateError}</p>
-            {onOpenModelSettings && /credential_missing|密钥|未配置|模型/i.test(debateError) && (
-              <EditorialButton variant="secondary" size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
-            )}
+          <div className="mt-3">
+            <StateLine kind="error" title={t('r31.aiDesk.runFailed')} action={<>
+              {onRunDebate && <EditorialButton size="sm" onClick={onRunDebate} disabled={debateRunning || modelPrecheckBlocked}>{t('common.retry')}</EditorialButton>}
+              {onOpenModelSettings && /credential_missing|密钥|未配置|模型/i.test(debateError) && (
+                <EditorialButton size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
+              )}
+            </>}>{debateError}</StateLine>
           </div>
         )}
 
@@ -343,28 +330,23 @@ function DebateContent({
         >
           {renderTranscript()}
 
-          {renderDebateActions()}
+          {isDemoDebate && renderDebateActions()}
         </section>
       }
       rail={
         <RailColumn
           ariaLabel={t('aiDesk.conclusionAndSourceReferenceColumn')}
           header={
-            <>
-              <GlassTabs
-                aria-label={t('aiDesk.rightColumnMode')}
-                size="sm"
-                value={rightTab}
-                onValueChange={setRightTab}
-                options={[
-                  { value: 'verdict' as const, label: t('aiDesk.researchAndJudgmentConclusion') },
-                  { value: 'anchors' as const, label: t('aiDesk.sourceText', { length: cluster.sources.length }) },
-                ]}
-                className="bg-[var(--segment-track)]"
-                highlightClassName="bg-[var(--surface)] shadow-[var(--segment-shadow)]"
-              />
-
-            </>
+            <SegmentedControl
+              compact
+              ariaLabel={t('aiDesk.rightColumnMode')}
+              value={rightTab}
+              onChange={setRightTab}
+              options={[
+                { value: 'verdict' as const, label: t('aiDesk.researchAndJudgmentConclusion') },
+                { value: 'anchors' as const, label: t('aiDesk.sourceText', { length: cluster.sources.length }) },
+              ]}
+            />
           }
           footer={
             activeSuggested ? (
@@ -372,7 +354,7 @@ function DebateContent({
             ) : null
           }
         >
-          {renderPastDebates({ debateRuns, t, onRestoreDebateRun })}
+          <DebateRunHistory runs={debateRuns} onRestore={onRestoreDebateRun} onReload={onReloadDebateRuns} className="mb-4 border-b pb-3" />
 
           {renderDebateResult({ rightTab, t, debate, cluster, jumpToSource, safeCapsuleIdx, capsuleOptionRefs, setSelectedCapsuleIdx, highlightedSourceId, anchorRefs })}
 
@@ -425,7 +407,7 @@ function renderDebateBudget({
                 onClick={() => selectCapsuleIndex(safeCapsuleIdx - 1)}
                 className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
               >
-                <ChevronLeft size={13} />
+                <ChevronLeft size={14} />
               </button>
               <button
                 type="button"
@@ -433,7 +415,7 @@ function renderDebateBudget({
                 onClick={() => selectCapsuleIndex(safeCapsuleIdx + 1)}
                 className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
               >
-                <ChevronRight size={13} />
+                <ChevronRight size={14} />
               </button>
             </>
           )}
@@ -490,50 +472,6 @@ function renderDebateBudget({
   )
 }
 
-function renderPastDebates({
-  debateRuns,
-  t,
-  onRestoreDebateRun,
-}: {
-  debateRuns: BackendDebateRun[]
-  t: ReturnType<typeof useI18n>['t']
-  onRestoreDebateRun: ((run: BackendDebateRun) => void) | undefined
-}) {
-  return (
-    debateRuns.length > 0 && (
-      <section className="mb-4 border-b border-[var(--rule)] pb-3" aria-label={t('common.studyAndJudgeOperationHistory')}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('common.recentlyRun')}</h2>
-          <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">{debateRuns.length}{' '}{t('common.strip')}</span>
-        </div>
-        <div className="mt-2 space-y-1.5">
-          {debateRuns.slice(0, 6).map((run) => {
-            const completed = run.status === 'completed'
-            return (
-              <div key={run.id} className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="gn-meta truncate font-medium text-[var(--ink)]">{run.model}</span>
-                  <span className={cn('gn-meta shrink-0', completed ? 'text-[var(--pine)]' : run.status === 'failed' ? 'text-[var(--vermilion)]' : 'text-[var(--ink-subtle)]')}>
-                    {completed ? t('common.completed') : run.status === 'failed' ? t('common.fail') : t('common.inProgress')}
-                  </span>
-                </div>
-                <div className="gn-meta mt-1 flex items-center justify-between gap-2 text-[var(--ink-subtle)]">
-                  <span>{new Date(run.completedAt ?? run.startedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                  <span>{run.durationMs == null ? '—' : `${(run.durationMs / 1000).toFixed(1)}s`}</span>
-                </div>
-                {run.status === 'failed' && <p className="gn-meta mt-1 line-clamp-2 text-[var(--vermilion)]">{run.errorCode ?? 'provider_request'} · {run.errorMessage ?? t('common.researchAndJudgmentFailed')}</p>}
-                {completed && onRestoreDebateRun && (
-                  <EditorialButton variant="ghost" size="sm" className="mt-1.5 px-1.5" onClick={() => onRestoreDebateRun(run)}>{t('common.restoreThisResult')}</EditorialButton>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </section>
-    )
-  )
-}
-
 function renderDebateResult({
   rightTab,
   t,
@@ -561,11 +499,11 @@ function renderDebateResult({
     rightTab === 'verdict' ? (
       <div className="divide-y divide-[var(--rule)]">
         <section className="py-3.5 first:pt-1">
-          <h2 className="gn-caption font-semibold text-[var(--pine)]">{t('aiDesk.basicConsensus')}</h2>
+          <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.basicConsensus')}</h2>
           <ul className="gn-ui mt-2 space-y-1.5 leading-[1.6] text-[var(--ink)]">
             {debate.verdict.consensus.map((item) => (
               <li key={item} className="flex gap-2">
-                <span className="text-[var(--pine)]">•</span>
+                <span aria-hidden className="text-[var(--ink-subtle)]">•</span>
                 <span>{renderCitations(item, cluster.sources, jumpToSource)}</span>
               </li>
             ))}
@@ -573,11 +511,11 @@ function renderDebateResult({
         </section>
 
         <section className="py-3.5">
-          <h2 className="gn-caption font-semibold text-[var(--vermilion)]">{t('aiDesk.coreDifferencesAndRisks')}</h2>
+          <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.coreDifferencesAndRisks')}</h2>
           <ul className="gn-ui mt-2 space-y-1.5 leading-[1.6] text-[var(--ink)]">
             {debate.verdict.coreDivergences.map((item) => (
               <li key={item} className="flex gap-2">
-                <span className="text-[var(--vermilion)]">•</span>
+                <span aria-hidden className="text-[var(--ink-subtle)]">•</span>
                 <span>{item}</span>
               </li>
             ))}
@@ -591,7 +529,7 @@ function renderDebateResult({
               <div key={branch.title} className="py-2.5 first:pt-1 last:pb-0">
                 <div className="gn-ui flex items-center justify-between gap-2 font-semibold text-[var(--ink)]">
                   <span>{renderCitations(branch.title, cluster.sources, jumpToSource)}</span>
-                  <span className="gn-meta shrink-0 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[var(--accent)] tabular-nums">
+                  <span className="gn-meta shrink-0 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-muted)] tabular-nums">
                     {branch.probabilityRange}
                   </span>
                 </div>
@@ -616,24 +554,9 @@ function renderDebateResult({
                   type="button"
                   aria-pressed={checked}
                   onClick={() => setSelectedCapsuleIdx(idx)}
-                  className={cn(
-                    'relative block w-full cursor-pointer rounded-[var(--r-md)] border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow] duration-150 active:scale-[0.995]',
-                    checked
-                      ? 'border-[var(--accent-border)] bg-[var(--sheet)] shadow-[var(--shadow-card)] ring-1 ring-[var(--accent-border)]'
-                      : 'border-transparent bg-transparent hover:border-[var(--rule)] hover:bg-[var(--surface)]/70',
-                  )}
+                  className="gn-pick-row"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="gn-ui font-medium leading-[1.5] text-[var(--ink)]">
-                      {cap.claim}
-                    </div>
-                    {checked && (
-                      <span
-                        aria-hidden
-                        className="mt-1.5 size-2 shrink-0 rounded-full bg-[var(--accent)]"
-                      />
-                    )}
-                  </div>
+                  <div className="gn-ui font-medium leading-[1.5] text-[var(--ink)]">{cap.claim}</div>
                   <div className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('aiDesk.verificationStandards')}{cap.checkCriteria}
                   </div>
                 </button>
@@ -670,7 +593,7 @@ function renderDebateResult({
                   className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-2 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--accent)]"
                 >
                   <span>{t('common.original')}</span>
-                  <ExternalLink size={12} />
+                  <ExternalLink size={14} />
                 </button>
               </div>
               <h3 className="gn-ui mt-1.5 font-semibold text-[var(--ink)]">{src.title}</h3>
@@ -707,37 +630,17 @@ function DebateRoundSection({
 
       <div className="divide-y divide-[var(--rule)]">
         {messages.map((msg) => {
-          const isSkeptic = msg.stanceSide === 'skeptic'
-          const isConstructive = msg.stanceSide === 'constructive'
           const replyTarget = msg.replyToMessageId ? nameById.get(msg.replyToMessageId) : undefined
 
           return (
             <article key={msg.id} className="gn-row-py relative">
               <div className="gn-caption flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={cn(
-                      'gn-meta grid size-6 place-items-center rounded-[var(--r-xs)] font-semibold',
-                      isSkeptic
-                        ? 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
-                        : isConstructive
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
-                    )}
-                  >
+                  <span className="gn-meta grid size-6 place-items-center rounded-[var(--r-xs)] bg-[var(--surface-subtle)] font-semibold text-[var(--ink-muted)]">
                     {observerInitial(msg.observerRole)}
                   </span>
                   <strong className="font-semibold text-[var(--ink)]">{msg.observerName}</strong>
-                  <span
-                    className={cn(
-                      'gn-meta rounded-[var(--r-xs)] px-1.5 py-0.5 font-medium',
-                      isSkeptic
-                        ? 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
-                        : isConstructive
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
-                    )}
-                  >
+                  <span className="gn-meta rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-medium text-[var(--ink-muted)]">
                     {msg.stanceTag}
                   </span>
                   {replyTarget && (

@@ -81,7 +81,7 @@ export function FeedDiscoveryPanel({
         <EditorialButton
           size="sm"
           variant="secondary"
-          icon={<Search size={13} />}
+          icon={<Search size={14} />}
           disabled={probing || !urlInput.trim()}
           onClick={() => void runDiscover()}
         >
@@ -111,7 +111,7 @@ export function FeedDiscoveryPanel({
                   size="sm"
                   variant={already ? 'ghost' : 'secondary'}
                   disabled={already}
-                  icon={already ? <Check size={12} /> : <Plus size={12} />}
+                  icon={already ? <Check size={14} /> : <Plus size={14} />}
                   onClick={() => handleSubscribe(cand)}
                 >
                   {already ? t('r18.discovery.alreadySubscribed') : t('r18.discovery.subscribe')}

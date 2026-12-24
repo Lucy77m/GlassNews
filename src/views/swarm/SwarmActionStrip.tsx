@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PredictionCapsule, SwarmCohortSnapshot, TopicCluster } from '@/contracts/glassnews'
 import { SWARM_DEPTH_ANCHORS } from '@/contracts/swarm'
 import type { SwarmRunnerState } from '@/app/hooks/useSwarmRunner'
+import { requestConfirm } from '@/lib/confirm-store'
 import {
   buildSwarmCapsulePayload,
   computeAverageSentiment,
@@ -194,10 +195,15 @@ export function SwarmActionStrip(props: {
       runs={runner.runs}
       activeRunId={runner.selectedRunId}
       onSelectRun={runner.selectRun}
-      onDeleteRun={(runId) => {
+      onDeleteRun={async (runId) => {
         if (running) return
-        if (!window.confirm(t('aiDesk.deleteThisSimulationRunAnd'))) return
-        void runner.removeRun(runId)
+        const confirmed = await requestConfirm({
+          title: t('r31.confirm.deleteRunTitle', { title: cluster.headline }),
+          body: t('aiDesk.deleteThisSimulationRunAnd'),
+          confirmLabel: t('settings.delete'),
+          danger: true,
+        })
+        if (confirmed) void runner.removeRun(runId)
       }}
       tokensUsed={props.tokensUsed}
       tokenBudget={props.tokenBudget}

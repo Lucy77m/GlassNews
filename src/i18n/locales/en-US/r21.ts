@@ -92,7 +92,6 @@ export const r21 = {
   'r21.smtp.to': 'Recipients (comma separated)',
   'r21.smtp.subjectPrefix': 'Subject prefix',
   'r21.smtp.password': 'Mail password / app password',
-  'r21.smtp.passwordPlaceholder': 'Enter SMTP password and save to the OS keychain',
   'r21.smtp.savePassword': 'Save password',
   'r21.smtp.deletePassword': 'Clear password',
   'r21.smtp.passwordSaved': 'SMTP password saved encrypted',

@@ -193,7 +193,7 @@ export function SourceConnectivityDialog({
           <EditorialButton
             variant="primary"
             size="sm"
-            icon={<Wifi size={13} />}
+            icon={<Wifi size={14} />}
             onClick={() => void testAll()}
             disabled={busyAll || adapter.runtime !== 'electron'}
           >
@@ -213,7 +213,7 @@ export function SourceConnectivityDialog({
         )}
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
-          <ul className="gn-ui divide-y divide-[var(--rule)] text-[13px]">
+          <ul className="gn-ui divide-y divide-[var(--rule)]">
             {rows.map((row) => {
               const result = results[row.key]
               const isTesting = testing.has(row.key)

@@ -1,3 +1,4 @@
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useState } from 'react'
 import { Check, Plug, Trash2 } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
@@ -35,6 +36,7 @@ export function SiyuanExportSettings({
   const [testing, setTesting] = useState(false)
   const [notebooks, setNotebooks] = useState<SiyuanNotebook[]>([])
   const [statusMsg, setStatusMsg] = useState('')
+  useUnsavedGuard(t('dossier.siyuanToken'), tokenInput !== '')
 
   const patchSiyuan = (patch: Partial<NonNullable<DesktopSettingsV1['vault']['siyuan']>>) => {
     onPatchVault({

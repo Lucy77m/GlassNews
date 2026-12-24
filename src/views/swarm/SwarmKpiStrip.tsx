@@ -1,6 +1,5 @@
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import { computeAverageSentiment, computeBilingualGap, computePolarization } from '@/lib/swarm-engine'
-import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
 
 type SwarmKpiStripProps = {
@@ -12,9 +11,6 @@ type SwarmKpiStripProps = {
 }
 
 type Translate = ReturnType<typeof useI18n>['t']
-const MUTED = 'text-[var(--ink)]'
-const POSITIVE = 'text-[var(--pine)]'
-const NEGATIVE = 'text-[var(--vermilion)]'
 
 function signed(value: number): string {
   return (value > 0 ? '+' : '') + value.toFixed(2)
@@ -27,7 +23,6 @@ function sentimentCell(t: Translate, sentiment: number, reference: number, devia
     sub: isForked
       ? t('aiDesk.benchmark2', { v0: signed(reference), v1: signed(deviation) })
       : t('aiDesk.hWeightedMean', { currentHour }),
-    tone: sentiment >= 0.08 ? POSITIVE : sentiment <= -0.08 ? NEGATIVE : MUTED,
   }
 }
 
@@ -38,7 +33,6 @@ function polarizationCell(t: Translate, snapshot: SwarmCohortSnapshot, baseline:
     label: t('aiDesk.publicOpinionPolarization'),
     value: String(value),
     sub: '/ 100' + (isForked ? t('aiDesk.baseline', { baselinePolarization }) : t('aiDesk.groupEmotionalDispersion')),
-    tone: value >= 66 ? NEGATIVE : value <= 33 ? POSITIVE : MUTED,
   }
 }
 
@@ -49,7 +43,6 @@ function cohortCell(t: Translate, cohorts: SwarmCohortSnapshot['cohorts']) {
       label: t('aiDesk.predictedTemperatureDifferenceBetweenChina'),
       value: String(gap.gapScore),
       sub: t('aiDesk.domesticOverseas', { v0: signed(gap.cnAvg), v1: signed(gap.enAvg) }),
-      tone: gap.gapScore >= 25 ? NEGATIVE : MUTED,
     }
   }
   const dominant = cohorts.reduce<(typeof cohorts)[number] | undefined>(
@@ -59,7 +52,6 @@ function cohortCell(t: Translate, cohorts: SwarmCohortSnapshot['cohorts']) {
     label: t('aiDesk.dominantGroup'),
     value: dominant?.name.slice(0, 6) ?? '—',
     sub: dominant ? t('aiDesk.proportion', { v0: dominant.sharePercent.toFixed(1) }) : t('aiDesk.noGroupDataYet'),
-    tone: MUTED,
   }
 }
 
@@ -68,13 +60,11 @@ function shiftCell(t: Translate, deviation: number, isForked: boolean, inflectio
     label: t('aiDesk.bifurcationDeviation'),
     value: signed(deviation),
     sub: t('aiDesk.sentimentShiftRelativeToBaseline'),
-    tone: MUTED,
   }
   return {
     label: t('aiDesk.currentTurningPoint'),
     value: inflection ? '+' + inflection.hour + 'h' : '—',
     sub: inflection ? t('aiDesk.moodChanges', { v0: signed(inflection.delta) }) : t('aiDesk.insufficientTimeStepsNoTurning'),
-    tone: MUTED,
   }
 }
 
@@ -95,7 +85,7 @@ export function SwarmKpiStrip({ snapshot, baseline, isForked, inflection, curren
       {cells.map((cell) => (
         <div key={cell.label} className="bg-[var(--sheet)] px-3.5 py-2.5">
           <dt className="gn-meta text-[var(--ink-subtle)]">{cell.label}</dt>
-          <dd className={cn('gn-ui mt-0.5 text-[18px] font-semibold tabular-nums', cell.tone)}>{cell.value}</dd>
+          <dd className="gn-lead mt-0.5 font-semibold text-[var(--ink)] tabular-nums">{cell.value}</dd>
           <dd className="gn-meta mt-0.5 truncate text-[var(--ink-subtle)] tabular-nums">{cell.sub}</dd>
         </div>
       ))}

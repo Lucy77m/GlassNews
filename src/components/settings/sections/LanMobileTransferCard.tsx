@@ -150,7 +150,7 @@ export function LanMobileTransferCard() {
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<RefreshCw size={12} />}
+            icon={<RefreshCw size={14} />}
             disabled={busy}
             onClick={() => void refreshStatus()}
           >
@@ -160,7 +160,7 @@ export function LanMobileTransferCard() {
             <EditorialButton
               variant="ghost"
               size="sm"
-              icon={<Square size={12} />}
+              icon={<Square size={14} />}
               disabled={busy}
               onClick={() => void stopSession()}
             >
@@ -170,7 +170,7 @@ export function LanMobileTransferCard() {
             <EditorialButton
               variant="primary"
               size="sm"
-              icon={<QrCode size={12} />}
+              icon={<QrCode size={14} />}
               disabled={busy}
               onClick={() => void startSession()}
             >
@@ -187,7 +187,7 @@ export function LanMobileTransferCard() {
             alt={t('r21.lanTransfer.qrAlt')}
             width={132}
             height={132}
-            className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-white p-1"
+            className="gn-qr"
           />
           <dl className="grid gap-1 text-[var(--ink-muted)]">
             <div className="gn-meta">
@@ -238,7 +238,7 @@ export function LanMobileTransferCard() {
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<Download size={12} />}
+            icon={<Download size={14} />}
             disabled={busy}
             onClick={() => void exportGnxfer()}
           >
@@ -278,7 +278,7 @@ export function LanMobileTransferCard() {
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<Upload size={12} />}
+            icon={<Upload size={14} />}
             disabled={busy || !importText.trim() || importPassphrase.trim().length < 8}
             onClick={() => void importGnxfer()}
           >

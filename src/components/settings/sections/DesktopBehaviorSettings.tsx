@@ -222,11 +222,11 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<Copy size={13} />}
+            icon={<Copy size={14} />}
             onClick={() => void copyBookmarklet()}
           >{t('r23.deeplink.bookmarkletCopy')}</EditorialButton>
         </div>
-        <code className="mt-2 block overflow-x-auto rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-2 font-mono text-[12px] text-[var(--ink)]">
+        <code className="mt-2 block max-h-24 overflow-y-auto break-all rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-2 gn-meta font-mono text-[var(--ink)]">
           {CLIP_BOOKMARKLET}
         </code>
         {bookmarkletCopied && (

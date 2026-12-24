@@ -179,7 +179,7 @@ export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps
     <div ref={rootRef} className="relative min-w-0 flex-1">
       <div className="flex min-w-0 items-center gap-2">
         <div className="gn-focus-frame flex min-w-0 flex-1 items-center gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5">
-          <Search size={13} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
+          <Search size={14} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
           <input
             type="text"
             value={query}
@@ -197,7 +197,7 @@ export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps
               onClick={() => changeQuery('')}
               className="gn-meta shrink-0 cursor-pointer rounded p-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
             >
-              <X size={12} />
+              <X size={14} />
             </button>
           )}
         </div>

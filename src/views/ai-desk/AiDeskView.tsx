@@ -1,7 +1,4 @@
-import { Flame } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
-import { EditorialButton } from '@/components/common/EditorialButton'
-import { RailColumn } from '@/components/common/RailColumn'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { SwarmRunnerState } from '@/app/hooks/useSwarmRunner'
 import type { BackendDebateRun } from '@/contracts/backend'
@@ -36,6 +33,7 @@ type AiDeskViewProps = {
   debateRuns: BackendDebateRun[]
   debateMaxRounds?: 2 | 3
   onRestoreDebateRun: (run: BackendDebateRun) => void
+  onReloadDebateRuns?: () => void
   capsules: PredictionCapsule[]
   ledgerCapsules: PredictionCapsule[]
   ledgerClusters: TopicCluster[]
@@ -85,6 +83,7 @@ export function AiDeskView({
   debateRuns,
   debateMaxRounds = 2,
   onRestoreDebateRun,
+  onReloadDebateRuns,
   capsules,
   ledgerCapsules,
   ledgerClusters,
@@ -123,6 +122,7 @@ export function AiDeskView({
           debateError={debateError}
           debateRuns={debateRuns.filter((run) => run.topicId === activeCluster.id)}
           onRestoreDebateRun={onRestoreDebateRun}
+          onReloadDebateRuns={onReloadDebateRuns}
           onOpenModelSettings={onOpenModelSettings}
           needsModelSetup={!hasAiProvider}
           modelPrecheckBlocked={!debateModelReady}
@@ -143,11 +143,7 @@ export function AiDeskView({
               onGoRealtime={onGoRealtime}
             />
           }
-          rail={
-            <RailColumn ariaLabel={t('aiDesk.researchAndJudgmentList')}>
-              <div className="gn-panel p-4 gn-caption text-[var(--ink-subtle)]">{t('aiDesk.afterSynchronizingRealInformationSources')}</div>
-            </RailColumn>
-          }
+          rail={null}
         />
       )}
 
@@ -166,7 +162,6 @@ export function AiDeskView({
             onInterview={onSwarmInterview}
             onSaveCapsule={onSaveCapsule}
             onOpenModelSettings={onOpenModelSettings}
-            onGoRealtime={onGoRealtime}
             onApplySuggestedModel={onApplySuggestedSwarmModel}
           />
         ) : (
@@ -180,11 +175,7 @@ export function AiDeskView({
                 onGoRealtime={onGoRealtime}
               />
             }
-            rail={
-              <RailColumn ariaLabel={t('aiDesk.deductionSettings')}>
-                <div className="gn-panel p-4 gn-caption text-[var(--ink-subtle)]">{t('aiDesk.afterSelectingTheTopicYou')}</div>
-              </RailColumn>
-            }
+            rail={null}
           />
         ))}
 
@@ -202,6 +193,7 @@ export function AiDeskView({
           onResumeSnooze={onResumeCapsule}
           onDelete={onDeleteCapsule}
           onCorrectDueDate={onCorrectDueDate}
+          onGoRealtime={onGoRealtime}
           onToast={onToast}
         />
       )}

@@ -15,7 +15,7 @@ import { dirname, join, posix, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
 const root = args.includes('--root') ? resolve(args[args.indexOf('--root') + 1]) : process.cwd()
-const BUDGETS = { nativeDialogs: 4, fixedBlackWhite: 3 }
+const BUDGETS = { nativeDialogs: 0, fixedBlackWhite: 0 }
 const DESKTOP_DIR = 'src/styles/desktop/'
 const GLASS_DIR = 'src/components/liquid-glass/'
 const MOBILE_ENTRY = 'src/mobile/main.tsx'

@@ -51,6 +51,8 @@ export type SwarmRunnerState = {
   running: boolean
   stageLabel: string
   error?: string
+  /** The saved runs could not be read, so an empty list says nothing. */
+  historyFailed?: boolean
   depth: SwarmDepth
   slot: SwarmSlotResolution
   tokensUsed: number
@@ -103,6 +105,7 @@ export function useSwarmRunner({
   const [tokensUsed, setTokensUsed] = useState(0)
   const [tokenBudget, setTokenBudget] = useState(settings.byok.swarmTokenBudget)
   const [usageEstimated, setUsageEstimated] = useState(false)
+  const [historyFailed, setHistoryFailed] = useState(false)
   const clusterId = cluster?.id ?? ''
   const requestSeqRef = useRef(0)
   const reloadSeqRef = useRef(0)
@@ -182,9 +185,11 @@ export function useSwarmRunner({
         setDetailDocs(next)
       }
       setRuns(list)
+      setHistoryFailed(false)
     } catch {
       if (reloadSeqRef.current !== seq) return
       setRuns([])
+      setHistoryFailed(true)
     }
   }, [clusterId, fetchDetails])
 
@@ -220,6 +225,7 @@ export function useSwarmRunner({
     detailDocsRef.current = {}
     setDetailDocs({})
     setSelectedRunId('')
+    setHistoryFailed(false)
     void reload()
   }, [clusterId, reload])
 
@@ -543,6 +549,7 @@ export function useSwarmRunner({
     running,
     stageLabel,
     error,
+    historyFailed,
     depth,
     slot,
     tokensUsed,

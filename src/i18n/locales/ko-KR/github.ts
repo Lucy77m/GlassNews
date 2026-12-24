@@ -65,7 +65,7 @@ export const github: Record<keyof typeof zhGithub, string> = {
   'github.localTracking': '지역 추적',
   'github.localTrackingCanceled': '지역 추적이 취소되었습니다.',
   'github.localTrackingHasStarted': '로컬 추적이 시작되었습니다.',
-  'github.lowestStar': '가장 낮은 별',
+  'github.lowestStar': '최소 별 수',
   'github.newVersion': '· 새 버전',
   'github.newVersion2': '새 버전',
   'github.originalTextAndKeylessTranslation': '원본 텍스트 및 열쇠 없는 번역',

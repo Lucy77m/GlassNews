@@ -1,3 +1,4 @@
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { BroadsheetTtsEngine, BroadsheetTtsSettings } from '@/contracts/r20'
 import { useI18n } from '@/i18n/useI18n'
@@ -21,6 +22,7 @@ export function TtsAudioSettings() {
   const [keyStatus, setKeyStatus] = useState({ hasLocalKeyConfigured: false, hasCloudKeyConfigured: false })
   const [message, setMessage] = useState<string | null>(null)
   const [testing, setTesting] = useState(false)
+  useUnsavedGuard(t('r20.tts.title'), localKeyInput !== '' || cloudKeyInput !== '')
 
   const refreshStatus = useCallback(async () => {
     if (!bridge) return

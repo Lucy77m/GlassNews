@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 
 type FieldText = {
@@ -44,6 +44,22 @@ export function TextField({ label, labelHidden, hint, error, className, type = '
   return (
     <FieldFrame id={id} {...text} className={className}>
       <input {...describe(id, text)} {...input} type={type} className="gn-field-control"
+        onChange={(event) => onChange(event.target.value)} />
+    </FieldFrame>
+  )
+}
+
+type TextAreaFieldProps = FieldText & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id' | 'onChange'> & {
+  value: string
+  onChange: (value: string) => void
+}
+
+export function TextAreaField({ label, labelHidden, hint, error, className, rows = 3, onChange, ...area }: TextAreaFieldProps) {
+  const id = useId()
+  const text = { label, labelHidden, hint, error }
+  return (
+    <FieldFrame id={id} {...text} className={className}>
+      <textarea {...describe(id, text)} {...area} rows={rows} className="gn-field-control gn-field-area"
         onChange={(event) => onChange(event.target.value)} />
     </FieldFrame>
   )

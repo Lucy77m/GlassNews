@@ -1,3 +1,4 @@
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
@@ -36,6 +37,7 @@ export function TranslationEngineSection({
   const [deeplKeyError, setDeeplKeyError] = useState<string | null>(null)
   const [confirmClearDeepL, setConfirmClearDeepL] = useState(false)
   const [savingDeepLKey, setSavingDeepLKey] = useState(false)
+  useUnsavedGuard(t('settings.deeplApiKey'), deeplKeyDraft !== '')
 
   const handleSaveDeepLKey = async () => {
     if (savingDeepLKey) return
@@ -139,7 +141,7 @@ export function TranslationEngineSection({
                 <EditorialButton
                   variant="secondary"
                   size="sm"
-                  icon={<KeyRound size={13} />}
+                  icon={<KeyRound size={14} />}
                   onClick={() => {
                     setDeeplKeyError(null)
                     setDeeplKeyDraft('')

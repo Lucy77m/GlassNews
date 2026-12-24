@@ -154,12 +154,12 @@ export function PaperSwatchBook({
                     className="grid size-4 shrink-0 place-items-center rounded-full text-[var(--surface)]"
                     style={{ backgroundColor: p.accent }}
                   >
-                    <Check size={10} strokeWidth={2.75} />
+                    <Check size={14} strokeWidth={2.75} />
                   </span>
                 )}
               </div>
               <div className="gn-meta mt-0.5 flex items-center gap-1 truncate text-[var(--ink-subtle)]">
-                {theme.isDark && <Moon size={11} aria-hidden />}
+                {theme.isDark && <Moon size={14} aria-hidden />}
                 <span className="truncate">{previewing ? t('settings.previewing') : theme.inkLabel}</span>
               </div>
             </div>

@@ -9,9 +9,9 @@ import {
   SHORTCUT_ACTION_DEFINITIONS,
   assignKeymapAccelerator,
   resetAllKeymap,
-  resetKeymapAccelerator,
   resolveKeymap,
 } from '@/lib/keymap'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { I18nKey } from '@/i18n'
 import { ShortcutRecorder } from '../controls/ShortcutRecorder'
 import { SettingRow } from '../SettingRow'
@@ -35,6 +35,8 @@ export function ShortcutsSection({
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const modKey = isMac ? '⌘' : 'Ctrl'
 
+  const resolved = resolveKeymap(settings.shortcuts.keymap)
+  const customized = SHORTCUT_ACTION_DEFINITIONS.some(({ id }) => resolved[id] !== DEFAULT_KEYMAP[id])
   const builtinShortcuts = [
     { action: t('settings.openTheQuickCommandPanel'), keys: `${modKey} + K`, scope: t('settings.globalJumpCuttingPlaneAnd') },
     {
@@ -91,50 +93,27 @@ export function ShortcutsSection({
       <section data-settings-anchor="shortcuts-keymap" aria-label={t('r20.shortcuts.title')}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule-strong)] pb-1.5">
           <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r20.shortcuts.title')}</h2>
-          <button
-            type="button"
-            className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-            onClick={() => {
+          {customized && (
+            <EditorialButton size="sm" onClick={() => {
               updateSettings((prev) => ({ ...prev, shortcuts: { ...prev.shortcuts, keymap: resetAllKeymap() } }))
               onToast(t('r20.shortcuts.saved'), 'success')
-            }}
-          >
-            {t('r20.shortcuts.resetAll')}
-          </button>
+            }}>{t('r20.shortcuts.resetAll')}</EditorialButton>
+          )}
         </div>
         <p className="gn-meta mt-2 text-[var(--ink-muted)]">{t('r20.shortcuts.description')}</p>
         <div className="divide-y divide-[var(--rule)]">
           {SHORTCUT_ACTION_DEFINITIONS.map((action) => {
-            const resolved = resolveKeymap(settings.shortcuts.keymap)
             const current = resolved[action.id]
-            const isDefault = current === DEFAULT_KEYMAP[action.id]
             return (
               <div key={action.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <div className="min-w-0">
                   <div className="gn-caption font-medium text-[var(--ink)]">
                     {t(`r20.shortcuts.action.${action.id}` as I18nKey)}
                   </div>
-                  {!isDefault && (
-                    <button
-                      type="button"
-                      className="gn-meta mt-0.5 cursor-pointer text-[var(--accent)] underline-offset-2 hover:underline"
-                      onClick={() => {
-                        updateSettings((prev) => ({
-                          ...prev,
-                          shortcuts: {
-                            ...prev.shortcuts,
-                            keymap: resetKeymapAccelerator(prev.shortcuts.keymap, action.id),
-                          },
-                        }))
-                        onToast(t('r20.shortcuts.saved'), 'success')
-                      }}
-                    >
-                      {t('r20.shortcuts.reset')}
-                    </button>
-                  )}
                 </div>
                 <ShortcutRecorder
                   accelerator={current}
+                  defaultAccelerator={DEFAULT_KEYMAP[action.id]}
                   onCommit={async (accelerator) => {
                     const result = assignKeymapAccelerator(settings.shortcuts.keymap, action.id, accelerator)
                     if (!result.ok) {

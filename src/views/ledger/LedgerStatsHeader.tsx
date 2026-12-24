@@ -28,7 +28,7 @@ export function LedgerStatsLeft({
               <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 tabular-nums">
                 <div>
                   <div className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.totalNumberOfRecords')}</div>
-                  <div className="mt-0.5 text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
+                  <div className="gn-section-title mt-0.5 font-semibold text-[var(--ink)]">
                     <GlassCounter value={capsules.length} follow />
                   </div>
                 </div>
@@ -40,19 +40,19 @@ export function LedgerStatsLeft({
                         {bucketCounts.dueCombined}{' '}{t('aiDesk.maturity')}</span>
                     )}
                   </div>
-                  <div className="mt-0.5 text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
+                  <div className="gn-section-title mt-0.5 font-semibold text-[var(--ink)]">
                     <GlassCounter value={pendingTotal} follow />
                   </div>
                 </div>
                 <div>
                   <div className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.verified')}</div>
-                  <div className="mt-0.5 text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
+                  <div className="gn-section-title mt-0.5 font-semibold text-[var(--ink)]">
                     <GlassCounter value={verifiedTotal} follow />
                   </div>
                 </div>
                 <div>
                   <div className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.overallAccuracy')}</div>
-                  <div className="mt-0.5 text-[22px] font-bold leading-tight tracking-[-0.02em] text-[var(--accent)]">
+                  <div className="gn-section-title mt-0.5 font-semibold text-[var(--ink)]">
                     {accuracyStats.hitRatePct !== null ? (
                       <>
                         <GlassCounter value={accuracyStats.hitRatePct} follow />%

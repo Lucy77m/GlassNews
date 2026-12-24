@@ -3,13 +3,18 @@ import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useMemo, useState } from 'react'
 import { BellOff, Clock } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField } from '@/components/common/Field'
+import { PaneState } from '@/components/common/PaneState'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { PredictionCapsule, TopicCluster } from '@/contracts/glassnews'
+import { requestConfirm } from '@/lib/confirm-store'
 import { buildCapsuleMarkdown } from '@/lib/export-markdown'
 import {
   computeAccuracyStats,
   computeModelAccuracyStats,
 } from '@/lib/review-queue'
+import { useOpenForms } from '@/lib/unsaved-drafts'
+import { confirmDiscard } from '@/lib/unsaved-guard'
 import { DOMAIN_LABELS, filterCapsulesByDomain, type DomainFilter, type VerificationPayload } from '@/lib/workspace-filters'
 import { useI18n } from '@/i18n/useI18n'
 import { LedgerDetailRail } from './LedgerDetailRail'
@@ -19,8 +24,10 @@ import { useLedgerQueue } from './useLedgerQueue'
 import {
   isValidHttpUrl,
   buildLedgerFilterOptions,
+  savedVerification,
+  verificationChanged,
   type LedgerQueueFilter,
-  type VerifiedOutcome,
+  type VerifyDraft,
   type VerifiedSubFilter,
 } from './LedgerModel'
 
@@ -37,10 +44,28 @@ type LedgerViewProps = {
   onResumeSnooze: (id: string) => void
   onDelete: (id: string) => void
   onCorrectDueDate: (id: string, dueAt: string) => void
+  onGoRealtime: () => void
   onToast: ToastFn
 }
 
-export function LedgerView({
+export function LedgerView(props: LedgerViewProps) {
+  const { t } = useI18n()
+  if (props.capsules.length > 0) return <LedgerNotebook {...props} />
+  return (
+    <SplitWorkspace railPosition="right" collapsed={props.rightRailCollapsed ?? false} rail={null}
+      main={
+        <section aria-label={t('common.forecastReview')} className="gn-sheet h-full">
+          <PaneState kind="empty" title={t('r31.ledger.emptyTitle')}
+            action={<EditorialButton variant="primary" onClick={props.onGoRealtime}>{t('aiDesk.goToLiveHotspots')}</EditorialButton>}>
+            {t('r31.ledger.emptyHint')}
+          </PaneState>
+        </section>
+      }
+    />
+  )
+}
+
+function LedgerNotebook({
   capsules: allCapsules,
   clusters,
   rightRailCollapsed = false,
@@ -60,20 +85,9 @@ export function LedgerView({
   const capsules = useMemo(() => filterCapsulesByDomain(allCapsules, clusters, ledgerDomain), [allCapsules, clusters, ledgerDomain])
   const domainLabel = ledgerDomain === 'all' ? undefined : DOMAIN_LABELS[ledgerDomain]
   const onResetDomain = () => setLedgerDomain('all')
-  const [verifyOpen, setVerifyOpen] = useState(false)
-  const [verifyStatus, setVerifyStatus] = useState<VerifiedOutcome>('verified_true')
-  const [verifyNote, setVerifyNote] = useState('')
-  const [verifyUrlsRaw, setVerifyUrlsRaw] = useState('')
-  const [verifyMissedRaw, setVerifyMissedRaw] = useState('')
-  const [verifyError, setVerifyError] = useState<string | null>(null)
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [forms, setForm] = useOpenForms<VerifyDraft>('ledger-verification')
   const [correctedDueAt, setCorrectedDueAt] = useState('')
-  const resetSelectionEditor = () => {
-    setCorrectedDueAt('')
-    setVerifyOpen(false)
-    setVerifyError(null)
-    setConfirmDeleteId(null)
-  }
+  const resetSelectionEditor = () => setCorrectedDueAt('')
   const {
     queueFilter, setQueueFilter, verifiedSubFilter, setVerifiedSubFilter, bucketCounts, filtered,
     selected, selectedOrdinal, selectedBucket, selectCapsule, now,
@@ -85,53 +99,55 @@ export function LedgerView({
   const pendingTotal = bucketCounts.dueCombined + bucketCounts.upcoming + bucketCounts.snoozed
   const verifiedTotal = bucketCounts.verified
 
-  const openVerifyForm = (capsule: PredictionCapsule) => {
-    setConfirmDeleteId(null)
-    setVerifyError(null)
-    setVerifyStatus(
-      capsule.status === 'pending' ? 'verified_true' : capsule.status,
-    )
-    setVerifyNote(capsule.verificationNote ?? '')
-    setVerifyUrlsRaw((capsule.evidenceUrls ?? []).join('\n'))
-    setVerifyMissedRaw((capsule.missedVariables ?? []).join('、'))
-    setVerifyOpen(true)
+  const form = selected ? forms[selected.id] : undefined
+  const openVerifyForm = (capsule: PredictionCapsule) => setForm(capsule.id, { ...savedVerification(capsule), errors: {} })
+  const cancelVerifyForm = async () => {
+    if (!selected || !form) return
+    if (verificationChanged(form, selected) && !await confirmDiscard(t('aiDesk.enterVerificationConclusion'))) return
+    setForm(selected.id, undefined)
+  }
+  const deleteCapsule = async (capsule: PredictionCapsule) => {
+    if (!await requestConfirm({
+      title: t('r31.confirm.deleteForecastTitle', { title: capsule.claim }),
+      body: t('r31.confirm.deleteForecastBody'),
+      confirmLabel: t('settings.delete'),
+      danger: true,
+    })) return
+    setForm(capsule.id, undefined)
+    onDelete(capsule.id)
   }
 
   const submitVerifyForm = () => {
-    if (!selected) return
-    const note = verifyNote.trim()
-    if (!note) {
-      setVerifyError(t('aiDesk.pleaseFillInTheReview'))
-      return
-    }
+    if (!selected || !form) return
+    const note = form.note.trim()
     // URLs may legitimately contain commas (query params) — split on newlines
     // only, then dedupe. Splitting on commas corrupted valid evidence links.
     const rawLines = Array.from(
       new Set(
-        verifyUrlsRaw
+        form.urls
           .split(/[\r\n]+/)
           .map((s) => s.trim())
           .filter(Boolean),
       ),
     )
     const invalidUrl = rawLines.find((u) => !isValidHttpUrl(u))
-    if (invalidUrl) {
-      setVerifyError(t('aiDesk.invalidReferenceEvidenceLinkFormat', { invalidUrl }))
-      return
+    const errors: VerifyDraft['errors'] = {
+      ...(note ? {} : { note: t('aiDesk.pleaseFillInTheReview') }),
+      ...(invalidUrl ? { urls: t('aiDesk.invalidReferenceEvidenceLinkFormat', { invalidUrl }) } : {}),
     }
-    const missedVariables = verifyMissedRaw
+    if (errors.note || errors.urls) return setForm(selected.id, { ...form, errors })
+    const missedVariables = form.missed
       .split(/[\r\n,，、]+/)
       .map((s) => s.trim())
       .filter(Boolean)
 
     onVerify(selected.id, {
-      status: verifyStatus,
+      status: form.status,
       verificationNote: note,
       evidenceUrls: rawLines,
       missedVariables,
     })
-    setVerifyOpen(false)
-    setVerifyError(null)
+    setForm(selected.id, undefined)
   }
 
   const exportSingleCapsule = async (capsule: PredictionCapsule) => {
@@ -167,12 +183,11 @@ export function LedgerView({
         >{t('aiDesk.saveTheDate')}</EditorialButton>
       </div>}
       <h1 className="sr-only">{t('common.forecastReview')}</h1>
-      <label className="gn-caption flex items-center gap-2 px-4 py-1 text-[var(--ink-muted)]">
-        {t('r29.ledger.domain')}
-        <select className="gn-input px-2 py-1" value={ledgerDomain} onChange={(event) => setLedgerDomain(event.target.value as DomainFilter)}>
-          {(Object.keys(DOMAIN_LABELS) as DomainFilter[]).map((key) => <option key={key} value={key}>{DOMAIN_LABELS[key]}</option>)}
-        </select>
-      </label>
+      <div className="gn-caption flex items-center gap-2 px-4 py-1 text-[var(--ink-muted)]">
+        <span aria-hidden>{t('r29.ledger.domain')}</span>
+        <SelectField size="sm" labelHidden label={t('r29.ledger.domain')} value={ledgerDomain} onChange={setLedgerDomain}
+          options={(Object.keys(DOMAIN_LABELS) as DomainFilter[]).map((key) => ({ value: key, label: DOMAIN_LABELS[key] }))} />
+      </div>
 
       <SplitWorkspace railPosition="right"
         className="min-h-0 flex-1"
@@ -200,24 +215,13 @@ export function LedgerView({
             selected={selected}
             selectedOrdinal={selectedOrdinal}
             selectedBucket={selectedBucket}
-            verifyOpen={verifyOpen}
-            setVerifyOpen={setVerifyOpen}
-            confirmDeleteId={confirmDeleteId}
-            setConfirmDeleteId={setConfirmDeleteId}
-            onDelete={onDelete}
+            form={form}
+            onFormChange={(next) => selected && setForm(selected.id, next)}
+            onCancelVerify={() => void cancelVerifyForm()}
+            onSubmitVerify={submitVerifyForm}
+            onDelete={(capsule) => void deleteCapsule(capsule)}
             exportSingleCapsule={exportSingleCapsule}
             openVerifyForm={openVerifyForm}
-            verifyStatus={verifyStatus}
-            setVerifyStatus={setVerifyStatus}
-            verifyNote={verifyNote}
-            setVerifyNote={setVerifyNote}
-            verifyUrlsRaw={verifyUrlsRaw}
-            setVerifyUrlsRaw={setVerifyUrlsRaw}
-            verifyMissedRaw={verifyMissedRaw}
-            setVerifyMissedRaw={setVerifyMissedRaw}
-            verifyError={verifyError}
-            setVerifyError={setVerifyError}
-            submitVerifyForm={submitVerifyForm}
             onSnooze={onSnooze}
             onResumeSnooze={onResumeSnooze}
           />
@@ -308,7 +312,7 @@ function renderBucketFilters({
           <EditorialButton
             variant="ghost"
             size="sm"
-            icon={<BellOff size={12} />}
+            icon={<BellOff size={14} />}
             onClick={onMuteReminders7d}
           >{t('settings.snoozeRemindersFor7Days')}</EditorialButton>
         </div>

@@ -2,13 +2,18 @@ import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useState } from 'react'
 import { Download, FolderTree, RefreshCw, Save, Trash2, Upload } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextAreaField, TextField } from '@/components/common/Field'
+import { ListState } from '@/components/common/PaneState'
+import { requestConfirm } from '@/lib/confirm-store'
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import type { FeedSyncAccount, FeedSyncProvider } from '@/contracts/r21'
 import { getR21Bridge } from '@/platform/r21-bridge'
 import { useI18n } from '@/i18n/useI18n'
+import { CheckField } from '../../SettingsDialog'
 
 /** R21：FreshRSS / Miniflux 自托管同步面板 + OPML 2.0 嵌套文件夹树导入导出。 */
 export function FeedSyncOpmlPanel() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [accounts, setAccounts] = useState<FeedSyncAccount[]>([])
   const [provider, setProvider] = useState<FeedSyncProvider>('freshrss')
   const [name, setName] = useState('')
@@ -19,14 +24,18 @@ export function FeedSyncOpmlPanel() {
   const [status, setStatus] = useState('')
   const [syncingId, setSyncingId] = useState('')
   const [opmlXml, setOpmlXml] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [urlError, setUrlError] = useState<string>()
+  useUnsavedGuard(t('r21.feedSync.title'), [name, baseUrl, username, password, opmlXml].some((value) => value.trim()))
 
   const loadAccounts = useCallback(async () => {
     const bridge = getR21Bridge()
     if (!bridge) return
     try {
       setAccounts(await bridge.feedSync.listAccounts())
+      setLoadFailed(false)
     } catch {
-      setAccounts([])
+      setLoadFailed(true)
     }
   }, [])
 
@@ -38,7 +47,7 @@ export function FeedSyncOpmlPanel() {
     const bridge = getR21Bridge()
     if (!bridge) return
     if (!/^https?:\/\//i.test(baseUrl.trim())) {
-      setStatus(t('r21.feedSync.invalidUrl'))
+      setUrlError(t('r21.feedSync.invalidUrl'))
       return
     }
     const saved = await bridge.feedSync.saveAccount({
@@ -86,9 +95,11 @@ export function FeedSyncOpmlPanel() {
     }
   }
 
-  const removeAccount = async (id: string) => {
+  const removeAccount = async ({ id, name }: FeedSyncAccount) => {
     const bridge = getR21Bridge()
-    if (!bridge) return
+    if (!bridge || !await requestConfirm({
+      title: t('r31.confirm.deleteAccountTitle', { name }), body: t('r31.confirm.deleteAccountBody'), confirmLabel: t('r21.feedSync.remove'), danger: true,
+    })) return
     await bridge.feedSync.deleteAccount(id)
     await loadAccounts()
   }
@@ -120,8 +131,6 @@ export function FeedSyncOpmlPanel() {
     }
   }
 
-  const inputClass = 'gn-caption w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]'
-
   return (
     <section aria-label={t('r21.feedSync.title')} data-r21-feed-sync="" className="space-y-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -131,7 +140,11 @@ export function FeedSyncOpmlPanel() {
         </div>
       </div>
 
-      {accounts.length === 0 ? (
+      {loadFailed ? (
+        <ListState kind="error" title={t('r31.sources.accountsFailed')} action={<EditorialButton onClick={() => void loadAccounts()}>{t('common.retry')}</EditorialButton>}>
+          {t('r31.state.localReadHint')}
+        </ListState>
+      ) : accounts.length === 0 ? (
         <p className="gn-caption text-[var(--ink-subtle)]">{t('r21.feedSync.empty')}</p>
       ) : (
         <ul className="space-y-1.5">
@@ -142,15 +155,15 @@ export function FeedSyncOpmlPanel() {
                   {account.name} · {account.provider === 'miniflux' ? t('r21.feedSync.miniflux') : t('r21.feedSync.freshrss')}
                 </div>
                 <div className="gn-meta truncate text-[var(--ink-muted)]">
-                  {account.baseUrl} · {account.lastSuccessAt ? t('r21.feedSync.syncedAt', { time: account.lastSuccessAt.slice(0, 16).replace('T', ' ') }) : t('r21.feedSync.neverSynced')} · {account.hasSecretConfigured ? t('r21.feedSync.secretConfigured') : t('r21.feedSync.secretMissing')}
+                  {account.baseUrl} · {account.lastSuccessAt ? t('r21.feedSync.syncedAt', { time: new Date(account.lastSuccessAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) }) : t('r21.feedSync.neverSynced')} · {account.hasSecretConfigured ? t('r21.feedSync.secretConfigured') : t('r21.feedSync.secretMissing')}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={12} className={syncingId === account.id ? 'animate-spin' : undefined} />} disabled={syncingId === account.id} onClick={() => void syncNow(account.id)}>
+                <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={14} className={syncingId === account.id ? 'animate-spin' : undefined} />} disabled={syncingId === account.id} onClick={() => void syncNow(account.id)}>
                   {syncingId === account.id ? t('r21.feedSync.syncing') : t('r21.feedSync.syncNow')}
                 </EditorialButton>
-                <button type="button" aria-label={t('r21.feedSync.remove')} title={t('r21.feedSync.remove')} className="gn-icon-btn size-6" onClick={() => void removeAccount(account.id)}>
-                  <Trash2 size={12} aria-hidden />
+                <button type="button" aria-label={t('r21.feedSync.remove')} title={t('r21.feedSync.remove')} className="gn-icon-btn size-7" onClick={() => void removeAccount(account)}>
+                  <Trash2 size={14} aria-hidden />
                 </button>
               </div>
             </li>
@@ -158,57 +171,32 @@ export function FeedSyncOpmlPanel() {
         </ul>
       )}
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.feedSync.provider')}</span>
-          <select className={inputClass} value={provider} onChange={(event) => setProvider(event.target.value === 'miniflux' ? 'miniflux' : 'freshrss')}>
-            <option value="freshrss">{t('r21.feedSync.freshrss')}</option>
-            <option value="miniflux">{t('r21.feedSync.miniflux')}</option>
-          </select>
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.feedSync.name')}</span>
-          <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.feedSync.baseUrl')}</span>
-          <input className={inputClass} value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://rss.example.com" />
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.feedSync.username')}</span>
-          <input className={inputClass} value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" />
-        </label>
-        <label className="gn-meta space-y-1 text-[var(--ink-muted)]">
-          <span>{t('r21.feedSync.apiToken')}</span>
-          <input className={inputClass} type="password" autoComplete="off" value={password} onChange={(event) => setPassword(event.target.value)} />
-        </label>
-        <label className="gn-meta flex items-end gap-1.5 pb-1 text-[var(--ink-muted)]">
-          <input type="checkbox" checked={allowLan} onChange={(event) => setAllowLan(event.target.checked)} />
-          {t('r21.feedSync.allowLan')}
-        </label>
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        <SelectField label={t('r21.feedSync.provider')} value={provider} onChange={setProvider}
+          options={[{ value: 'freshrss', label: t('r21.feedSync.freshrss') }, { value: 'miniflux', label: t('r21.feedSync.miniflux') }]} />
+        <TextField label={t('r21.feedSync.name')} value={name} onChange={setName} />
+        <TextField label={t('r21.feedSync.baseUrl')} value={baseUrl} error={urlError} placeholder="https://rss.example.com"
+          onChange={(value) => { setBaseUrl(value); setUrlError(undefined) }} />
+        <TextField label={t('r21.feedSync.username')} value={username} autoComplete="off" onChange={setUsername} />
+        <TextField type="password" autoComplete="off" label={t('r21.feedSync.apiToken')} value={password} onChange={setPassword} />
       </div>
+      <CheckField checked={allowLan} onChange={setAllowLan}>{t('r21.feedSync.allowLan')}</CheckField>
       <div className="flex flex-wrap items-center gap-1.5">
-        <EditorialButton variant="primary" size="sm" icon={<Save size={12} />} onClick={() => void saveAccount()}>{t('r21.feedSync.add')}</EditorialButton>
+        <EditorialButton variant="primary" size="sm" icon={<Save size={14} />} onClick={() => void saveAccount()}>{t('r21.feedSync.add')}</EditorialButton>
       </div>
 
       <div className="space-y-2 border-t border-[var(--rule)] pt-3">
         <div className="flex items-center gap-1.5">
-          <FolderTree size={13} className="text-[var(--accent)]" aria-hidden />
+          <FolderTree size={14} className="text-[var(--accent)]" aria-hidden />
           <div>
             <h4 className="gn-caption font-semibold text-[var(--ink)]">{t('r21.opml.title')}</h4>
             <p className="gn-meta text-[var(--ink-muted)]">{t('r21.opml.desc')}</p>
           </div>
         </div>
-        <textarea
-          aria-label={t('r21.opml.title')}
-          className={`${inputClass} h-20 resize-y font-mono`}
-          placeholder={t('r21.opml.placeholder')}
-          value={opmlXml}
-          onChange={(event) => setOpmlXml(event.target.value)}
-        />
+        <TextAreaField label={t('r21.opml.title')} labelHidden placeholder={t('r21.opml.placeholder')} value={opmlXml} onChange={setOpmlXml} />
         <div className="flex flex-wrap items-center gap-1.5">
-          <EditorialButton variant="secondary" size="sm" icon={<Upload size={12} />} disabled={!opmlXml.trim()} onClick={() => void importOpml()}>{t('r21.opml.import')}</EditorialButton>
-          <EditorialButton variant="secondary" size="sm" icon={<Download size={12} />} onClick={() => void exportOpml()}>{t('r21.opml.export')}</EditorialButton>
+          <EditorialButton variant="secondary" size="sm" icon={<Upload size={14} />} disabled={!opmlXml.trim()} onClick={() => void importOpml()}>{t('r21.opml.import')}</EditorialButton>
+          <EditorialButton variant="secondary" size="sm" icon={<Download size={14} />} onClick={() => void exportOpml()}>{t('r21.opml.export')}</EditorialButton>
         </div>
       </div>
       {status && <p className="gn-meta text-[var(--ink-muted)]" role="status">{status}</p>}

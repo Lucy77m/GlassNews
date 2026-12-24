@@ -1,17 +1,19 @@
 import type { ToastFn } from '@/lib/toast-store'
+import { useGuardedClose } from '@/lib/unsaved-guard'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import type { WebWatchPreviewResult } from '@/contracts/r20'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type {
   SanitizedPreviewNode,
   SelectorRecipe,
   WebWatchSelectorTestResult,
-  WebWatchSource,
 } from '@/contracts/r20'
 import type { TopicCategory } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
+import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { getR20Bridge } from '@/platform/r20-bridge'
+import { WebWatchList } from './WebWatchList'
 import { exportRecipeJson, validateRecipeJson } from '@/lib/selector-infer'
 
 const CATEGORIES = ['hot', 'ai', 'tech', 'finance', 'society', 'culture', 'sports'] as const
@@ -100,7 +102,6 @@ function PreviewNodeTree({
 export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebWatchPickerModalProps) {
   const { t } = useI18n()
   const dialogRef = useRef<HTMLDialogElement>(null)
-  useDialogFocus(dialogRef, onClose, open)
   const bridge = useMemo(() => getR20Bridge(), [])
   const [pageUrl, setPageUrl] = useState(initialUrl ?? '')
   const [previewing, setPreviewing] = useState(false)
@@ -116,17 +117,7 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [recipeText, setRecipeText] = useState('')
-  const [watches, setWatches] = useState<WebWatchSource[]>([])
-  const [busyId, setBusyId] = useState<string | null>(null)
-
-  const refreshWatches = useCallback(async () => {
-    if (!bridge) return
-    try {
-      setWatches(await bridge.webWatch.list())
-    } catch {
-      // ignore list failure
-    }
-  }, [bridge])
+  const [savedCount, setSavedCount] = useState(0)
 
   const sessionKey = `${open}:${initialUrl ?? ''}`
   const [prevSessionKey, setPrevSessionKey] = useState(sessionKey)
@@ -139,10 +130,10 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
     }
   }
 
-  useEffect(() => {
-    if (!open) return
-    void refreshWatches()
-  }, [open, refreshWatches])
+  const dirty = open && (name.trim() !== '' || pageUrl.trim() !== (initialUrl ?? '') || Object.values(selectors).some(Boolean))
+  const title = t('r20.webWatch.editingTitle')
+  const close = useGuardedClose(title, dirty, onClose)
+  useDialogFocus(dialogRef, close, open)
 
   if (!open) return null
 
@@ -256,38 +247,17 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
         return
       }
       setName('')
+      setPageUrl(initialUrl ?? '')
+      setSelectors(EMPTY_SELECTORS)
+      setPreview(null)
       setNotice(t('r20.webWatch.itemsCount', { count: 0 }))
       onToast?.(t('r20.webWatch.save'), 'success')
-      await refreshWatches()
+      setSavedCount((count) => count + 1)
     } catch (err) {
       setError(t('r20.webWatch.error', { error: err instanceof Error ? err.message : '' }))
     } finally {
       setSaving(false)
     }
-  }
-
-  const syncWatch = async (id: string) => {
-    if (!bridge) return
-    setBusyId(id)
-    try {
-      const result = await bridge.webWatch.syncNow(id)
-      if (!result.ok && result.error) setError(t('r20.webWatch.error', { error: result.error }))
-      await refreshWatches()
-    } finally {
-      setBusyId(null)
-    }
-  }
-
-  const toggleWatch = async (watch: WebWatchSource) => {
-    if (!bridge) return
-    await bridge.webWatch.update(watch.id, { enabled: !watch.enabled })
-    await refreshWatches()
-  }
-
-  const removeWatch = async (id: string) => {
-    if (!bridge) return
-    await bridge.webWatch.remove(id)
-    await refreshWatches()
   }
 
   const importRecipe = () => {
@@ -315,21 +285,21 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
 
   return (
     <dialog ref={dialogRef} open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] p-4" aria-modal="true" aria-label={t('r20.webWatch.editingTitle')}>
-      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
+      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={close} className="absolute inset-0 cursor-default" />
       <div className="relative flex max-h-[92vh] w-[min(980px,96vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-popover)]">
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-3">
           <div>
             <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('r20.webWatch.editingTitle')}</h2>
             <p className="gn-meta text-[var(--ink-muted)]">{t('r20.webWatch.description')}</p>
           </div>
-          <button type="button" className="gn-icon-btn size-7" aria-label={t('r20.webWatch.cancel')} onClick={onClose}>
-            <X size={15} aria-hidden />
+          <button type="button" className="gn-icon-btn size-7" aria-label={t('r20.webWatch.cancel')} onClick={close}>
+            <X size={16} aria-hidden />
           </button>
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {renderWatchUrl({ t, pageUrl, setPageUrl, previewing, loadPreview })}
 
-          {error && <p className="gn-meta text-[var(--accent)]" role="alert">{error}</p>}
+          {error && <p className="gn-field-error" role="alert">{error}</p>}
           {notice && <p className="gn-meta text-[var(--ink-muted)]" role="status">{notice}</p>}
 
           {renderSelectorPreview({ preview, t, selectedPaths, pickNode, testing, inferFromPoints, selectors, patchSelector, testSelectors, testResult })}
@@ -342,7 +312,7 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
             <label className="gn-meta block text-[var(--ink-muted)]">
               <span>{t('r20.webWatch.category')}</span>
               <select value={category} onChange={(event) => setCategory(event.target.value as CategoryValue)} className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]">
-                {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+                {CATEGORIES.map((item) => <option key={item} value={item}>{CATEGORY_LABELS[item]}</option>)}
               </select>
             </label>
             <label className="gn-meta block text-[var(--ink-muted)]">
@@ -362,26 +332,9 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
             {saving ? t('r20.webWatch.saving') : t('r20.webWatch.save')}
           </button>
 
-          <section className="space-y-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2">
-            <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.webWatch.recipeTitle')}</p>
-            <textarea
-              aria-label={t('r20.webWatch.recipeJson')}
-              rows={4}
-              value={recipeText}
-              onChange={(event) => setRecipeText(event.target.value)}
-              className="gn-meta w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 font-mono text-[var(--ink)]"
-            />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={importRecipe}>
-                {t('r20.webWatch.importRecipe')}
-              </button>
-              <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={exportRecipe}>
-                {t('r20.webWatch.exportRecipe')}
-              </button>
-            </div>
-          </section>
+          {renderRecipe({ t, recipeText, setRecipeText, importRecipe, exportRecipe })}
 
-          {renderWatchList({ t, watches, toggleWatch, busyId, syncWatch, removeWatch })}
+          <WebWatchList version={savedCount} />
         </div>
       </div>
     </dialog>
@@ -424,54 +377,31 @@ function renderWatchUrl({
   )
 }
 
-function renderWatchList({
-  t,
-  watches,
-  toggleWatch,
-  busyId,
-  syncWatch,
-  removeWatch,
-}: {
+function renderRecipe({ t, recipeText, setRecipeText, importRecipe, exportRecipe }: {
   t: ReturnType<typeof useI18n>['t']
-  watches: WebWatchSource[]
-  toggleWatch: (watch: WebWatchSource) => Promise<void>
-  busyId: string | null
-  syncWatch: (id: string) => Promise<void>
-  removeWatch: (id: string) => Promise<void>
+  recipeText: string
+  setRecipeText: (value: string) => void
+  importRecipe: () => void
+  exportRecipe: () => void
 }) {
   return (
-    <section className="space-y-1.5">
-      <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.webWatch.existing')}</p>
-      {watches.length === 0 ? (
-        <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.empty')}</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {watches.map((watch) => (
-            <li key={watch.id} className="flex flex-wrap items-center gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5">
-              <div className="min-w-0 flex-1">
-                <p className="gn-caption truncate font-medium text-[var(--ink)]">{watch.name}</p>
-                <p className="gn-meta truncate text-[var(--ink-subtle)]">{watch.pageUrl} · {t('r20.webWatch.itemsCount', { count: watch.itemCount })}</p>
-                {watch.lastError && <p className="gn-meta text-[var(--accent)]">{watch.lastError}</p>}
-              </div>
-              <label className="gn-caption flex items-center gap-1 text-[var(--ink-muted)]">
-                <input type="checkbox" checked={watch.enabled} onChange={() => void toggleWatch(watch)} />
-                <span>{t('r20.searchWatch.enabled')}</span>
-              </label>
-              <button
-                type="button"
-                disabled={busyId === watch.id}
-                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] disabled:opacity-50"
-                onClick={() => void syncWatch(watch.id)}
-              >
-                {busyId === watch.id ? t('r20.webWatch.syncing') : t('r20.webWatch.syncNow')}
-              </button>
-              <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)]" onClick={() => void removeWatch(watch.id)}>
-                {t('r20.webWatch.delete')}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+    <section className="space-y-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2">
+      <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.webWatch.recipeTitle')}</p>
+      <textarea
+        aria-label={t('r20.webWatch.recipeJson')}
+        rows={4}
+        value={recipeText}
+        onChange={(event) => setRecipeText(event.target.value)}
+        className="gn-meta w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 font-mono text-[var(--ink)]"
+      />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={importRecipe}>
+          {t('r20.webWatch.importRecipe')}
+        </button>
+        <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={exportRecipe}>
+          {t('r20.webWatch.exportRecipe')}
+        </button>
+      </div>
     </section>
   )
 }

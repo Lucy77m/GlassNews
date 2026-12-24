@@ -15,11 +15,12 @@ export function PulseDetail({ model, rail, subfilters }: PulseWorkspaceParts & {
       {subfilters}
       {frontPageBridge && <PulseScopedFrontPage model={model} rail={rail} />}
       {frontPageBridge && frontMode !== 'overview' && (
-        <div className="flex shrink-0 items-center border-b border-[var(--rule)] px-4 py-1.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--rule)] px-4 py-1.5">
           <EditorialButton size="sm" variant="ghost" onClick={backToOverview}>{t('pulse.r17.backToOverview')}</EditorialButton>
+          {frontMode === 'reading' && <CoverageBlindspotStrip topicId={visibleCluster.id} compact className="min-w-[280px] flex-1" />}
         </div>
       )}
-      {frontMode === 'reading' && <CoverageBlindspotStrip topicId={visibleCluster.id} compact className="mx-4 my-2" />}
+      {!frontPageBridge && frontMode === 'reading' && <CoverageBlindspotStrip topicId={visibleCluster.id} compact className="mx-6 my-2" />}
       <PulseTopicBody model={model} rail={rail} leadCluster={visibleCluster} />
     </section>
   )

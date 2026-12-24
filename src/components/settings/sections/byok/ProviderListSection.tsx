@@ -21,7 +21,7 @@ export function ProviderListSection({
   onToast: ToastFn
 }) {
   const c = useProviderListController({ settings, storageBackend, onToast })
-  const { t, byok, addingProvider, setAddingProvider, setAddError } = c
+  const { t, byok, addingProvider, setAddingProvider, setAddErrors } = c
 
   return (
       <section data-settings-anchor="byok-providers" aria-label={t('settings.modelServiceList')}>
@@ -31,12 +31,11 @@ export function ProviderListSection({
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<Plus size={13} />}
+            icon={<Plus size={14} />}
             onClick={() => {
-              setAddError(null)
+              setAddErrors({})
               setAddingProvider((v) => !v)
             }}
-            className="text-[var(--accent)]"
           >{t('settings.addModelService')}</EditorialButton>
         </div>
 

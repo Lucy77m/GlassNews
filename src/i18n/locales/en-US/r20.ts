@@ -181,7 +181,6 @@ export const r20 = {
   'r20.shortcuts.description': 'Record 9 high-frequency actions with automatic conflict detection and per-action or full reset.',
   'r20.shortcuts.record': 'Record',
   'r20.shortcuts.recording': 'Press a key combination...',
-  'r20.shortcuts.reset': 'Reset to default',
   'r20.shortcuts.resetAll': 'Reset all to default',
   'r20.shortcuts.conflict': 'Conflicts with another action: {actions}',
   'r20.shortcuts.invalid': 'Invalid shortcut: {reason}',

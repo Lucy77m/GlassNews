@@ -1,5 +1,5 @@
 export const r23 = {
-  'r23.settings.searchPlaceholder': '設定項目を検索（SMTP、SiYuan、TTS、ソースパック、自動バックアップ、ディープリンクなど）…',
+  'r23.settings.searchPlaceholder': '設定を検索（例：SMTP、ソースパック）',
   'r23.settings.searchAria': 'すべての設定を検索',
   'r23.settings.modifiedOnly': '変更済みのみ表示',
   'r23.settings.resultCount': '{count} 件の一致',

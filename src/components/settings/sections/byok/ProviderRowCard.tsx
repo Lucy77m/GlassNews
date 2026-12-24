@@ -98,7 +98,7 @@ export function ProviderRowCard({
       <EditorialButton
         variant="secondary"
         size="sm"
-        icon={<KeyRound size={13} />}
+        icon={<KeyRound size={14} />}
         onClick={() => {
           setKeyError(null)
           setKeyDraft('')
@@ -150,7 +150,7 @@ export function ProviderRowCard({
                         variant="secondary"
                         size="sm"
                         disabled={isProbeBusy(provider.id)}
-                        icon={<Radar size={13} />}
+                        icon={<Radar size={14} />}
                         onClick={() => void handleProbeCloudModels(provider)}
                       >
                         {isProbeBusy(provider.id) ? t('settings.retrieving') : t('settings.pullAvailableModels')}
@@ -177,7 +177,7 @@ export function ProviderRowCard({
                       variant="secondary"
                       size="sm"
                       disabled={isProbeBusy(provider.id)}
-                      icon={<Radar size={13} />}
+                      icon={<Radar size={14} />}
                       onClick={() => void handleProbeOllama(provider)}
                     >
                       {isProbeBusy(provider.id) ? t('settings.detecting') : t('settings.probingNativeModels')}
@@ -355,7 +355,7 @@ function renderProviderHeader({
               variant="ghost"
               size="sm"
               aria-label={t('settings.remove', { name: provider.name })}
-              icon={<Trash2 size={13} />}
+              icon={<Trash2 size={14} />}
               onClick={() => setConfirmDeleteProviderId(provider.id)}
               className="hover:bg-[var(--vermilion-soft)] hover:text-[var(--vermilion)]"
             >{t('settings.remove2')}</EditorialButton>

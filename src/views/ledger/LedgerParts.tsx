@@ -63,7 +63,7 @@ export function QueueUrgencyPill({
   if (bucket === 'overdue') {
     return (
       <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--vermilion-border)] bg-[var(--vermilion-soft)] px-1.5 py-0.5 font-semibold leading-none text-[var(--vermilion)]">
-        <AlertCircle size={10} aria-hidden />
+        <AlertCircle size={14} aria-hidden />
         <span>{t('aiDesk.overdue')}</span>
       </span>
     )
@@ -71,7 +71,7 @@ export function QueueUrgencyPill({
   if (bucket === 'due_today') {
     return (
       <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold leading-none text-[var(--amber)]">
-        <Clock size={10} aria-hidden />
+        <Clock size={14} aria-hidden />
         <span>{t('aiDesk.expiresToday')}</span>
       </span>
     )
@@ -79,7 +79,7 @@ export function QueueUrgencyPill({
   if (bucket === 'snoozed') {
     return (
       <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-muted)] tabular-nums">
-        <PauseCircle size={10} aria-hidden />
+        <PauseCircle size={14} aria-hidden />
         <span>{t('aiDesk.postponed')}{snoozedUntil ? t('aiDesk.to', { v0: formatMonthDayZh(snoozedUntil) }) : ''}</span>
       </span>
     )

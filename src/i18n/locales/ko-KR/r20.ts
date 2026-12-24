@@ -181,7 +181,6 @@ export const r20 = {
   'r20.shortcuts.description': '고빈도 작업 9개를 녹화하고 충돌을 자동 감지하며 개별 또는 전체를 기본값으로 되돌릴 수 있습니다.',
   'r20.shortcuts.record': '녹화',
   'r20.shortcuts.recording': '키 조합을 누르세요…',
-  'r20.shortcuts.reset': '기본값으로 되돌리기',
   'r20.shortcuts.resetAll': '전체 기본값으로 되돌리기',
   'r20.shortcuts.conflict': '다른 작업과 충돌: {actions}',
   'r20.shortcuts.invalid': '잘못된 단축키: {reason}',

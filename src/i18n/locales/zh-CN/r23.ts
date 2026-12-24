@@ -1,5 +1,5 @@
 export const r23 = {
-  'r23.settings.searchPlaceholder': '搜索设置项（如 SMTP、思源、TTS、源包、自动备份、深度链接）…',
+  'r23.settings.searchPlaceholder': '搜索设置，如 SMTP、听读、源包',
   'r23.settings.searchAria': '搜索全部设置',
   'r23.settings.modifiedOnly': '仅看已修改项',
   'r23.settings.resultCount': '{count} 个匹配项',

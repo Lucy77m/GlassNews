@@ -1,11 +1,11 @@
 import { useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
-import { GlassTabs } from '@/components/liquid-glass'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { FilterChip } from '@/components/common/FilterChip'
+import { ListState } from '@/components/common/PaneState'
 import type { PredictionCapsule } from '@/contracts/glassnews'
 import { formatDateZh, formatRelativeTimeZh } from '@/lib/format'
 import { resolveReviewBucket } from '@/lib/review-queue'
-import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
 import { StatusBadge, QueueUrgencyPill } from './LedgerParts'
 import {
@@ -49,20 +49,15 @@ export function LedgerListPane({
             className="gn-sheet flex h-full flex-col overflow-hidden"
           >
             <div className="shrink-0 border-b border-[var(--rule)] px-5 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 overflow-x-auto">
-                  <GlassTabs
-                    aria-label={t('aiDesk.predictionQueueFiltering')}
-                    size="sm"
-                    value={queueFilter}
-                    onValueChange={(next) => {
-                      setQueueFilter(next)
-                      if (next !== 'verified') setVerifiedSubFilter('all')
-                    }}
-                    options={filterOptions}
-                    className="bg-[var(--segment-track)]"
-                    highlightClassName="bg-[var(--surface)] shadow-[var(--segment-shadow)]"
-                  />
+              <div className="flex items-start justify-between gap-2">
+                <div role="group" aria-label={t('aiDesk.predictionQueueFiltering')} className="flex min-w-0 flex-wrap gap-1.5">
+                  {filterOptions.map((option) => (
+                    <FilterChip key={option.value} pressed={queueFilter === option.value}
+                      onClick={() => {
+                        setQueueFilter(option.value)
+                        if (option.value !== 'verified') setVerifiedSubFilter('all')
+                      }}>{option.label}</FilterChip>
+                  ))}
                 </div>
                 {domainLabel && (
                   <EditorialButton variant="secondary" size="sm" onClick={onResetDomain}>{t('aiDesk.showAllFields')}</EditorialButton>
@@ -73,27 +68,11 @@ export function LedgerListPane({
                 <div
                   role="group"
                   aria-label={t('aiDesk.verifiedStatusBreakdown')}
-                  className="mt-2 flex flex-wrap items-center gap-1 border-t border-[var(--rule-subtle)] pt-2"
+                  className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--rule-subtle)] pt-2"
                 >
-                  {VERIFIED_SUB_FILTERS.map((sub) => {
-                    const activeSub = verifiedSubFilter === sub.id
-                    return (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        aria-pressed={activeSub}
-                        onClick={() => setVerifiedSubFilter(sub.id)}
-                        className={cn(
-                          'gn-meta cursor-pointer rounded-[6px] border px-2 py-0.5 font-medium transition-colors',
-                          activeSub
-                            ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                            : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-                        )}
-                      >
-                        {sub.label}
-                      </button>
-                    )
-                  })}
+                  {VERIFIED_SUB_FILTERS.map((sub) => (
+                    <FilterChip key={sub.id} pressed={verifiedSubFilter === sub.id} onClick={() => setVerifiedSubFilter(sub.id)}>{sub.label}</FilterChip>
+                  ))}
                 </div>
               )}
             </div>
@@ -101,31 +80,16 @@ export function LedgerListPane({
             <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={scrollRef} className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3 pb-6">
               {filtered.length === 0 ? (
-                <div className="flex h-full min-h-[180px] flex-col items-center justify-center px-6 text-center">
-                  <p className="gn-body text-[var(--ink-muted)]">
-                    {domainLabel
-                      ? t('aiDesk.thereAreCurrentlyNoMatching', { domainLabel })
-                      : t('aiDesk.thereAreNoPredictionRecords')}
-                  </p>
-                  {queueFilter !== 'all' ? (
-                    <EditorialButton
-                      variant="secondary"
-                      size="sm"
-                      className="mt-3"
-                      onClick={() => {
-                        setQueueFilter('all')
-                        setVerifiedSubFilter('all')
-                      }}
-                    >{t('aiDesk.viewAllForecastRecords')}</EditorialButton>
+                <ListState kind="empty"
+                  title={domainLabel ? t('aiDesk.thereAreCurrentlyNoMatching', { domainLabel }) : t('aiDesk.thereAreNoPredictionRecords')}
+                  action={queueFilter !== 'all' ? (
+                    <EditorialButton size="sm" onClick={() => {
+                      setQueueFilter('all')
+                      setVerifiedSubFilter('all')
+                    }}>{t('aiDesk.viewAllForecastRecords')}</EditorialButton>
                   ) : domainLabel ? (
-                    <EditorialButton
-                      variant="secondary"
-                      size="sm"
-                      className="mt-3"
-                      onClick={onResetDomain}
-                    >{t('aiDesk.returnToAllAreas')}</EditorialButton>
-                  ) : null}
-                </div>
+                    <EditorialButton size="sm" onClick={onResetDomain}>{t('aiDesk.returnToAllAreas')}</EditorialButton>
+                  ) : null} />
               ) : (
                 filtered.map((cap) => {
                   const active = selected?.id === cap.id
@@ -136,22 +100,14 @@ export function LedgerListPane({
                     <button
                       key={cap.id}
                       type="button"
+                      data-ledger-record={cap.id}
+                      aria-current={active || undefined}
                       onClick={() => setSelectedId(cap.id)}
-                      className={cn(
-                        'gn-row-py relative block w-full cursor-pointer rounded-[var(--r-md)] border px-5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.995]',
-                        active
-                          ? 'border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-card)]'
-                          : 'border-transparent bg-transparent hover:border-[var(--rule)] hover:bg-[var(--paper)]/70',
-                      )}
+                      className="gn-pick-row"
                     >
                       <div className="gn-meta flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={cn(
-                              'font-semibold tabular-nums',
-                              active ? 'text-[var(--accent)]' : 'text-[var(--ink-subtle)]',
-                            )}
-                          >
+                          <span className="font-semibold text-[var(--ink-subtle)] tabular-nums">
                             #{String(ordinal).padStart(2, '0')}
                           </span>
                           <StatusBadge status={cap.status} />

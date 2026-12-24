@@ -43,7 +43,7 @@ export function SourcesAccordionGroup({
           <span className="gn-meta mt-0.5 block text-[var(--ink-muted)]">{description}</span>
         </span>
         <ChevronDown
-          size={15}
+          size={16}
           aria-hidden
           className={cn(
             'mt-0.5 shrink-0 text-[var(--ink-subtle)] transition-transform duration-200',

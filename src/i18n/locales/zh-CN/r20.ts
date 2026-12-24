@@ -181,7 +181,6 @@ export const r20 = {
   'r20.shortcuts.description': '可录制 9 项高频操作热键，自动检测冲突并支持单项或全部恢复默认。',
   'r20.shortcuts.record': '录制',
   'r20.shortcuts.recording': '请按下组合键…',
-  'r20.shortcuts.reset': '恢复默认',
   'r20.shortcuts.resetAll': '全部恢复默认',
   'r20.shortcuts.conflict': '与其他动作冲突：{actions}',
   'r20.shortcuts.invalid': '快捷键无效：{reason}',

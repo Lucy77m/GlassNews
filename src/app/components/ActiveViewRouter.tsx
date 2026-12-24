@@ -59,6 +59,7 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'backendDebateRuns'
   | 'debateRunning'
   | 'debateError'
+  | 'retryDebateHistory'
   | 'syncAllSources'
   | 'handleSwitchNetworkMode'
   | 'syncSingleAdapter'
@@ -344,6 +345,7 @@ function AiDeskRoute(props: ActiveViewRouterProps) {
       onRunDebate={() => void props.runActiveDebate()}
       debateRunning={props.debateRunning}
       debateError={props.debateError}
+      onReloadDebateRuns={props.retryDebateHistory}
       debateRuns={props.backendDebateRuns}
       debateMaxRounds={props.settings.byok.debateMaxRounds}
       onRestoreDebateRun={(run) => {

@@ -173,7 +173,7 @@ export function WatchlistRail({
           scrollRef={scrollRef}
           ariaLabel={t('watchlist.followAndFavoriteList')}
           header={
-            <div className="flex w-full min-w-0 items-center gap-2">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
               {tab === 'saved' && setSavedSubView
                 ? <SegmentedControl compact ariaLabel={t('r23.history.title')} value={savedSubView} onChange={setSavedSubView}
                   options={[

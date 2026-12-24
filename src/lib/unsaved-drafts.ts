@@ -27,3 +27,17 @@ export function useUnsavedDraft(key: string, saved: string) {
   }
   return { value: draft ?? saved, dirty: draft !== undefined && draft !== saved, set, settle }
 }
+
+const NO_FORMS: Readonly<Record<string, never>> = {}
+const forms = new Map<string, Readonly<Record<string, unknown>>>()
+
+/** Forms that are open, by record. Like drafts they outlive the component, so going back shows them as they were left. */
+export function useOpenForms<T>(scope: string) {
+  const open = useSyncExternalStore(subscribe, () => forms.get(scope) ?? NO_FORMS, () => NO_FORMS) as Readonly<Record<string, T | undefined>>
+  const setForm = (id: string, form: T | undefined) => {
+    const { [id]: _closed, ...others } = forms.get(scope) ?? NO_FORMS
+    forms.set(scope, form === undefined ? others : { ...others, [id]: form })
+    publish()
+  }
+  return [open, setForm] as const
+}

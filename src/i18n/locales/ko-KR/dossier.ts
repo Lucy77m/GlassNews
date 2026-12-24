@@ -9,7 +9,7 @@ export const dossier = {
   'dossier.deleteConfirm': '삭제 확인',
   'dossier.emptyList': '아직 기획 목록이 없습니다. 토픽이나 기사에서 "기획에 추가"를 눌러 시작하세요.',
   'dossier.selectPrompt': '기획 목록을 선택하거나 새로 만들어 자료를 정리하세요.',
-  'dossier.searchPlaceholder': '제목 또는 태그로 필터링…',
+  'dossier.searchPlaceholder': '제목·태그로 필터',
   'dossier.allStatuses': '전체 상태',
   'dossier.statusInbox': '정리 대기',
   'dossier.statusResearching': '조사 중',

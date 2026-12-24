@@ -1,5 +1,5 @@
 export const r23 = {
-  'r23.settings.searchPlaceholder': 'Search settings (e.g. SMTP, SiYuan, TTS, source packs, auto backup, deep links)…',
+  'r23.settings.searchPlaceholder': 'Search settings, e.g. SMTP or source packs',
   'r23.settings.searchAria': 'Search all settings',
   'r23.settings.modifiedOnly': 'Modified only',
   'r23.settings.resultCount': '{count} matches',

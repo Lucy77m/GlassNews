@@ -24,7 +24,7 @@ export function AdapterCatalogPanel({
   onProbe?: (platform: Platform) => void
   probing: boolean
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const enabledCnAdapterCount = CN_ADAPTER_CATALOG.filter(
     (item) => s.enabledAdapters[item.id] ?? item.defaultEnabled,
   ).length
@@ -54,7 +54,7 @@ export function AdapterCatalogPanel({
             <EditorialButton
               variant="secondary"
               size="sm"
-              icon={<RefreshCw size={13} className={syncingAll ? 'animate-spin' : undefined} />}
+              icon={<RefreshCw size={14} className={syncingAll ? 'animate-spin' : undefined} />}
               onClick={onSyncAll}
               disabled={syncingAll}
             >
@@ -104,7 +104,7 @@ export function AdapterCatalogPanel({
                       </span>
                     ) : status?.lastSyncedAt ? (
                       <span>{t('settings.alreadyInStock')}{' '}{count}{' '}{t('settings.articleUpdatedOn')}{' '}
-                        {new Date(status.lastSyncedAt).toLocaleTimeString('zh-CN', {
+                        {new Date(status.lastSyncedAt).toLocaleTimeString(locale, {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
@@ -121,7 +121,7 @@ export function AdapterCatalogPanel({
                       variant="ghost"
                       size="sm"
                       disabled={!enabled || isSyncingOne || syncingAll}
-                      icon={<RefreshCw size={12} className={isSyncingOne ? 'animate-spin' : undefined} />}
+                      icon={<RefreshCw size={14} className={isSyncingOne ? 'animate-spin' : undefined} />}
                       onClick={() => onSyncAdapter(adapter.id)}
                       aria-label={t('settings.singleSourceRefresh', { label: adapter.label })}
                     >
@@ -208,7 +208,7 @@ export function AdapterCatalogPanel({
                       </span>
                     ) : status?.lastSyncedAt ? (
                       <span>{t('settings.alreadyInStock')}{' '}{count}{' '}{t('settings.articleUpdatedOn')}{' '}
-                        {new Date(status.lastSyncedAt).toLocaleTimeString('zh-CN', {
+                        {new Date(status.lastSyncedAt).toLocaleTimeString(locale, {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
@@ -227,7 +227,7 @@ export function AdapterCatalogPanel({
                       variant="ghost"
                       size="sm"
                       disabled={!enabled || isSyncingOne || syncingAll}
-                      icon={<RefreshCw size={12} className={isSyncingOne ? 'animate-spin' : undefined} />}
+                      icon={<RefreshCw size={14} className={isSyncingOne ? 'animate-spin' : undefined} />}
                       onClick={() => onSyncAdapter(adapter.id)}
                       aria-label={t('settings.singleSourceRefresh', { label: adapter.label })}
                     >

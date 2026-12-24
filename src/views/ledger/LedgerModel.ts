@@ -10,6 +10,20 @@ export type VerifiedSubFilter =
   | 'verified_reversed'
   | 'verified_unclear'
 export type VerifiedOutcome = Exclude<CapsuleStatus, 'pending'>
+export type VerifyText = { status: VerifiedOutcome; note: string; urls: string; missed: string }
+export type VerifyDraft = VerifyText & { errors: { note?: string; urls?: string } }
+
+export const savedVerification = (capsule: PredictionCapsule): VerifyText => ({
+  status: capsule.status === 'pending' ? 'verified_true' : capsule.status,
+  note: capsule.verificationNote ?? '',
+  urls: (capsule.evidenceUrls ?? []).join('\n'),
+  missed: (capsule.missedVariables ?? []).join('、'),
+})
+
+export function verificationChanged(draft: VerifyText, capsule: PredictionCapsule) {
+  const saved = savedVerification(capsule)
+  return (Object.keys(saved) as Array<keyof VerifyText>).some((key) => draft[key] !== saved[key])
+}
 
 export const QUEUE_FILTERS: Array<{ id: LedgerQueueFilter; label: string }> = [
   { id: 'all', get label() { return tr('common.all') } },

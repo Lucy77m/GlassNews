@@ -12,123 +12,73 @@ import { GlassButton } from '@/components/liquid-glass'
 import type { PredictionCapsule } from '@/contracts/glassnews'
 import { formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import type { resolveReviewBucket } from '@/lib/review-queue'
-import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
 import { StatusBadge, QueueUrgencyPill } from './LedgerParts'
-import type { VerifiedOutcome } from './LedgerModel'
+import type { VerifyDraft } from './LedgerModel'
 import { LedgerVerifyForm } from './LedgerVerifyForm'
 
 export function LedgerDetailRail({
   selected,
   selectedOrdinal,
   selectedBucket,
-  verifyOpen,
-  setVerifyOpen,
-  confirmDeleteId,
-  setConfirmDeleteId,
+  form,
+  onFormChange,
+  onCancelVerify,
+  onSubmitVerify,
   onDelete,
   exportSingleCapsule,
   openVerifyForm,
-  verifyStatus,
-  setVerifyStatus,
-  verifyNote,
-  setVerifyNote,
-  verifyUrlsRaw,
-  setVerifyUrlsRaw,
-  verifyMissedRaw,
-  setVerifyMissedRaw,
-  verifyError,
-  setVerifyError,
-  submitVerifyForm,
   onSnooze,
   onResumeSnooze,
 }: {
   selected: PredictionCapsule | null
   selectedOrdinal: number
   selectedBucket: ReturnType<typeof resolveReviewBucket> | null
-  verifyOpen: boolean
-  setVerifyOpen: (open: boolean) => void
-  confirmDeleteId: string | null
-  setConfirmDeleteId: (id: string | null) => void
-  onDelete: (id: string) => void
+  /** The open verification form of this record, if there is one. */
+  form?: VerifyDraft
+  onFormChange: (form: VerifyDraft) => void
+  onCancelVerify: () => void
+  onSubmitVerify: () => void
+  onDelete: (capsule: PredictionCapsule) => void
   exportSingleCapsule: (capsule: PredictionCapsule) => Promise<void>
   openVerifyForm: (capsule: PredictionCapsule) => void
-  verifyStatus: VerifiedOutcome
-  setVerifyStatus: (status: VerifiedOutcome) => void
-  verifyNote: string
-  setVerifyNote: (note: string) => void
-  verifyUrlsRaw: string
-  setVerifyUrlsRaw: (urls: string) => void
-  verifyMissedRaw: string
-  setVerifyMissedRaw: (missed: string) => void
-  verifyError: string | null
-  setVerifyError: (error: string | null) => void
-  submitVerifyForm: () => void
   onSnooze: (id: string, days: number) => void
   onResumeSnooze: (id: string) => void
 }) {
   const { t } = useI18n()
-  const onCancelVerify = () => {
-    setVerifyOpen(false)
-    setVerifyError(null)
-  }
   const renderRecordHeader = (selected: PredictionCapsule) => (
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      {confirmDeleteId === selected.id ? (
-        <div className="flex w-full items-center justify-between gap-2">
-          <span className="gn-meta text-[var(--vermilion)]">{t('aiDesk.confirmDeletionRecord')}{String(selectedOrdinal).padStart(2, '0')}？
-          </span>
-          <div className="flex items-center gap-2">
-            <EditorialButton
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmDeleteId(null)}
-            >{t('common.cancel')}</EditorialButton>
-            <EditorialButton
-              variant="danger"
-              size="sm"
-              onClick={() => {
-                setConfirmDeleteId(null)
-                onDelete(selected.id)
-              }}
-            >{t('aiDesk.confirmDeletion')}</EditorialButton>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="flex items-center gap-2">
-            <AddToDossierButton itemKind="note" entityId={selected.id} title={selected.clusterHeadline} compact />
-            <EditorialButton
-              variant="secondary"
-              size="md"
-              icon={<FileText size={14} />}
-              onClick={() => void exportSingleCapsule(selected)}
-            >{t('aiDesk.exportMd')}</EditorialButton>
-            <EditorialButton
-              variant="danger"
-              size="md"
-              aria-label={t('aiDesk.deletePredictionRecords')}
-              icon={<Trash2 size={13} />}
-              onClick={() => setConfirmDeleteId(selected.id)}
-            >{t('settings.delete')}</EditorialButton>
-          </div>
+      <div className="flex items-center gap-2">
+        <AddToDossierButton itemKind="note" entityId={selected.id} title={selected.clusterHeadline} compact />
+        <EditorialButton
+          variant="secondary"
+          size="md"
+          icon={<FileText size={14} />}
+          onClick={() => void exportSingleCapsule(selected)}
+        >{t('aiDesk.exportMd')}</EditorialButton>
+        <EditorialButton
+          variant="danger"
+          size="md"
+          aria-label={t('aiDesk.deletePredictionRecords')}
+          icon={<Trash2 size={14} />}
+          onClick={() => onDelete(selected)}
+        >{t('settings.delete')}</EditorialButton>
+      </div>
 
-          {selected.status === 'pending' ? (
-            <GlassButton
-              size="sm"
-              material="tinted"
-              pull={false}
-              onClick={() => openVerifyForm(selected)}
-              className="bg-[var(--accent)] text-[var(--surface)]"
-            >{t('aiDesk.verificationResults')}</GlassButton>
-          ) : (
-            <EditorialButton
-              variant="secondary"
-              size="md"
-              onClick={() => openVerifyForm(selected)}
-            >{t('aiDesk.modificationVerification')}</EditorialButton>
-          )}
-        </>
+      {selected.status === 'pending' ? (
+        <GlassButton
+          size="sm"
+          material="tinted"
+          pull={false}
+          onClick={() => openVerifyForm(selected)}
+          className="bg-[var(--accent)] text-[var(--surface)]"
+        >{t('aiDesk.verificationResults')}</GlassButton>
+      ) : (
+        <EditorialButton
+          variant="secondary"
+          size="md"
+          onClick={() => openVerifyForm(selected)}
+        >{t('aiDesk.modificationVerification')}</EditorialButton>
       )}
     </div>
   )
@@ -186,11 +136,11 @@ export function LedgerDetailRail({
         </div>
       </section>
 
-      {selected.status === 'pending' && !verifyOpen && (
+      {selected.status === 'pending' && !form && (
         <section className="py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="gn-meta flex items-center gap-1.5 font-medium text-[var(--ink-muted)]">
-              <CalendarClock size={13} aria-hidden />
+              <CalendarClock size={14} aria-hidden />
               <span>{t('aiDesk.postponeReview')}</span>
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -206,7 +156,7 @@ export function LedgerDetailRail({
                 <EditorialButton
                   variant="primary"
                   size="sm"
-                  icon={<RotateCcw size={12} />}
+                  icon={<RotateCcw size={14} />}
                   onClick={() => onResumeSnooze(selected.id)}
                 >{t('aiDesk.recoveryQueue')}</EditorialButton>
               )}
@@ -247,7 +197,7 @@ export function LedgerDetailRail({
                 className="gn-caption flex min-h-6 cursor-pointer items-center gap-1.5 text-[var(--accent)] hover:underline"
               >
                 <span className="truncate">{url}</span>
-                <ExternalLink size={12} />
+                <ExternalLink size={14} />
               </button>
             ))}
           </div>
@@ -277,31 +227,16 @@ export function LedgerDetailRail({
               ) : undefined
             }
             footer={
-              selected && !verifyOpen ? (
+              selected && !form ? (
                 renderRecordHeader(selected)
               ) : undefined
             }
           >
             {!selected ? (
-              <div className="flex h-full min-h-[200px] items-center justify-center px-8 text-center gn-ui leading-[1.65] text-[var(--ink-subtle)]">{t('aiDesk.selectAnyPredictionRecordOn')}</div>
+              <p className="gn-ui py-3 text-[var(--ink-muted)]">{t('aiDesk.selectAnyPredictionRecordOn')}</p>
             ) : (
               <div className="space-y-3">
-                {verifyOpen && (
-                  <LedgerVerifyForm
-                    verifyStatus={verifyStatus}
-                    setVerifyStatus={setVerifyStatus}
-                    verifyNote={verifyNote}
-                    setVerifyNote={setVerifyNote}
-                    verifyUrlsRaw={verifyUrlsRaw}
-                    setVerifyUrlsRaw={setVerifyUrlsRaw}
-                    verifyMissedRaw={verifyMissedRaw}
-                    setVerifyMissedRaw={setVerifyMissedRaw}
-                    verifyError={verifyError}
-                    setVerifyError={setVerifyError}
-                    onCancel={onCancelVerify}
-                    onSubmit={submitVerifyForm}
-                  />
-                )}
+                {form && <LedgerVerifyForm form={form} onChange={onFormChange} onCancel={onCancelVerify} onSubmit={onSubmitVerify} />}
 
                 {renderVerificationDetails(selected)}
               </div>

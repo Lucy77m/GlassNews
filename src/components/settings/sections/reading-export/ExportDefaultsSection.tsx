@@ -128,7 +128,7 @@ export function ExportDefaultsSection({ settings }: { settings: SettingsV1 }) {
                 ))}
               </div>
               <EditorialButton size="sm" disabled={filenameDraft === e.filenameTemplate} onClick={() => patchExport({ filenameTemplate: filenameDraft })}>{t('settings.applyFilenameTemplate')}</EditorialButton>
-              <div className="gn-meta truncate text-[var(--ink-subtle)] tabular-nums">{t('settings.preview2')}<span className="font-mono text-[var(--ink)]">{filenamePreview}</span>
+              <div className="gn-meta break-all text-[var(--ink-subtle)] tabular-nums">{t('settings.preview2')}<span className="font-mono text-[var(--ink)]">{filenamePreview}</span>
               </div>
             </div>
           </SettingRow>

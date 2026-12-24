@@ -1,3 +1,4 @@
+import { aiDeskHasRail } from '@/views/ai-desk/ai-desk-rail'
 import {sidebarHealth} from '@/lib/sidebar-health'
 import { showToast } from '@/lib/toast-store'
 import {lazy,Suspense} from 'react'
@@ -83,6 +84,10 @@ function MainDesktopApp() {
     <AppShell
       view={view}
       hideRailToggle={view === 'channels' && channelMode === 'overview'}
+      railEmpty={view === 'ai_desk' && !aiDeskHasRail({
+        tab: workspace.activeAiTab, clusters: workspace.filteredClusters, cluster: activeCluster, debate: workspace.activeDebate,
+        swarmRun: workspace.swarmRunner.activeRun, recordCount: workspace.allLedgerCapsules.length,
+      })}
       contextLabel={desktopContextLabel(workspace, t)}
       contextNavigation={desktopContextNavigation(workspace, t)}
       onUtilityMenuOpenChange={setUtilityMenuOpen}

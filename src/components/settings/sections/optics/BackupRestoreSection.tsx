@@ -61,12 +61,12 @@ export function BackupRestoreSection({ onToast }: { onToast: ToastFn }) {
               tint={0.55}
             >
               <GlassButtonGroupItem onClick={handleExportConfig}>
-                <Download size={13} />
+                <Download size={14} />
                 <span>{t('settings.exportConfiguration')}</span>
               </GlassButtonGroupItem>
               <GlassButtonGroupSeparator />
               <GlassButtonGroupItem onClick={() => fileInputRef.current?.click()}>
-                <Upload size={13} />
+                <Upload size={14} />
                 <span>{t('settings.importConfiguration')}</span>
               </GlassButtonGroupItem>
             </GlassButtonGroup>
@@ -96,7 +96,7 @@ export function BackupRestoreSection({ onToast }: { onToast: ToastFn }) {
                   variant="secondary"
                   size="sm"
                   disabled={backupBusy !== null}
-                  icon={<Download size={13} />}
+                  icon={<Download size={14} />}
                   onClick={() => {
                     const backupApi = getPlatformAdapter().desktop?.backup
                     if (!backupApi) {
@@ -130,7 +130,7 @@ export function BackupRestoreSection({ onToast }: { onToast: ToastFn }) {
                   variant="secondary"
                   size="sm"
                   disabled={backupBusy !== null}
-                  icon={<Upload size={13} />}
+                  icon={<Upload size={14} />}
                   onClick={() => {
                     setFullBackupError(null)
                     setConfirmFullRestore(true)
@@ -211,7 +211,7 @@ export function BackupRestoreSection({ onToast }: { onToast: ToastFn }) {
                 <EditorialButton
                   variant="primary"
                   size="sm"
-                  icon={<RotateCw size={13} />}
+                  icon={<RotateCw size={14} />}
                   onClick={() => {
                     const desktop = getPlatformAdapter().desktop
                     if (desktop?.relaunchApp) {

@@ -38,7 +38,7 @@ export function DangerZoneSection({
                 variant="danger"
                 size="sm"
                 disabled={credentialCount === 0 && !unlistedVault}
-                icon={<ShieldOff size={13} />}
+                icon={<ShieldOff size={14} />}
                 onClick={() => setConfirmClearKeys(true)}
               >{t('settings.clearAllKeys')}</EditorialButton>
             ) : (

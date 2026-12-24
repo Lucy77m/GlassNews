@@ -23,7 +23,7 @@
     color: var(--ink);
   }
 
-  .gn-view-tab:is([aria-selected='true'], [aria-pressed='true']) {
+  .gn-view-tab:is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true']) {
     background: var(--surface-subtle);
     box-shadow: inset 2px 0 0 var(--accent);
     color: var(--ink);
@@ -50,7 +50,7 @@
   }
 
   @media (forced-colors: active) {
-    .gn-view-tab:is([aria-selected='true'], [aria-pressed='true']),
+    .gn-view-tab:is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true']),
     .gn-github-repo[aria-pressed='true'] {
       outline: 2px solid Highlight;
       outline-offset: -2px;

@@ -1,6 +1,7 @@
 import { ExternalLink, MessageSquare, Plus, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { GlassTabs } from '@/components/liquid-glass'
+import { TextField } from '@/components/common/Field'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import type { SwarmCohortSnapshot, TopicCluster, WhatIfVariable } from '@/contracts/glassnews'
 import type { BackendSwarmRun, SwarmForkMeta, SwarmPrediction } from '@/contracts/swarm'
 import { openExternalUrl } from '@/lib/format'
@@ -75,30 +76,25 @@ export function SwarmRail({
   predictions,
   isFork,
 }: SwarmRailProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const checkedVarIdSet = new Set(checkedVarIds)
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <GlassTabs
-        aria-label={t('aiDesk.deductionRightColumn')}
-        size="sm"
-        value={tab}
-        onValueChange={(value) => onTabChange(value as SwarmRailTab)}
-        options={[
-          { value: 'assumptions', label: t('aiDesk.assumptionsAndStatements') },
-          { value: 'conclusion', label: t('aiDesk.branchesAndConclusions') },
-          { value: 'sources', label: t('aiDesk.sourceBasis', { length: cluster.sources.length }) },
-        ]}
-        className="mb-3 bg-[var(--segment-track)]"
-        highlightClassName="bg-[var(--surface)] shadow-[var(--segment-shadow)]"
-      />
+      <div className="mb-3">
+        <SegmentedControl compact ariaLabel={t('aiDesk.deductionRightColumn')} value={tab} onChange={onTabChange}
+          options={[
+            { value: 'assumptions', label: t('aiDesk.assumptionsAndStatements') },
+            { value: 'conclusion', label: t('aiDesk.branchesAndConclusions') },
+            { value: 'sources', label: t('aiDesk.sourceBasis', { length: cluster.sources.length }) },
+          ]} />
+      </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'assumptions' && (
           renderAssumptions({ t, checkedVarIds, notes, variables, checkedVarIdSet, onToggleVariable, forkDisabled, customInput, onCustomInputChange, onAddNote, customError, onRemoveNote, shockHour, onShockHourChange, snapshot, onInterview })
         )}
 
-        {renderConclusion({ tab, t, summaryWarning, brief, predictions, runs, activeRunId, onSelectRun, isFork })}
+        {renderConclusion({ tab, t, locale, summaryWarning, brief, predictions, runs, activeRunId, onSelectRun, isFork })}
 
         {tab === 'sources' && (
           <div className="divide-y divide-[var(--rule)]">
@@ -106,12 +102,12 @@ export function SwarmRail({
             {cluster.sources.map((source) => (
               <article key={source.id} className="py-2.5">
                 <div className="gn-meta flex items-center justify-between gap-2">
-                  <span className="font-semibold text-[var(--accent)]">[{source.id.slice(0, 8)}]</span>
+                  <span className="font-semibold text-[var(--ink-muted)]">[{source.id.slice(0, 8)}]</span>
                   <button
                     type="button"
                     onClick={() => void openExternalUrl(source.url)}
-                    className="inline-flex cursor-pointer items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--accent)]"
-                  >{t('common.original')}{' '}<ExternalLink size={11} />
+                    className="inline-flex min-h-6 cursor-pointer items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--accent)]"
+                  >{t('common.original')}{' '}<ExternalLink size={14} />
                   </button>
                 </div>
                 <h3 className="gn-caption mt-1 font-semibold leading-[1.5] text-[var(--ink)]">
@@ -133,6 +129,7 @@ export function SwarmRail({
 function renderConclusion({
   tab,
   t,
+  locale,
   summaryWarning,
   brief,
   predictions,
@@ -143,6 +140,7 @@ function renderConclusion({
 }: {
   tab: SwarmRailTab
   t: ReturnType<typeof useI18n>['t']
+  locale: string
   summaryWarning: string | undefined
   brief: string
   predictions: SwarmPrediction[]
@@ -201,12 +199,7 @@ function renderConclusion({
                     type="button"
                     aria-pressed={run.id === activeRunId}
                     onClick={() => onSelectRun(run.id)}
-                    className={cn(
-                      'w-full cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1.5 text-left transition-colors',
-                      run.id === activeRunId
-                        ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]/60'
-                        : 'border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule-strong)]',
-                    )}
+                    className="gn-pick-row"
                   >
                     <div className="gn-meta flex items-center justify-between gap-2">
                       <span className="font-semibold text-[var(--ink)]">
@@ -223,11 +216,11 @@ function renderConclusion({
                       </span>
                     </div>
                     <div className="gn-meta mt-0.5 truncate text-[var(--ink-subtle)] tabular-nums">
-                      {new Date(run.startedAt).toLocaleString('zh-CN')} · {run.model}
+                      {new Date(run.startedAt).toLocaleString(locale)} · {run.model}
                     </div>
                     {run.parentRunId && (
                       <div
-                        className="gn-meta mt-0.5 truncate text-[var(--accent)]"
+                        className="gn-meta mt-0.5 truncate text-[var(--ink-muted)]"
                         title={
                           fork ? forkConditionText(fork) : t('aiDesk.historyNotSavingForkCondition')
                         }
@@ -304,7 +297,7 @@ function renderAssumptions({
                 <label
                   className={cn(
                     'flex cursor-pointer items-start gap-2 rounded-[var(--r-xs)] px-1 py-1 transition-colors',
-                    checked ? 'bg-[var(--accent-soft)]/60' : 'hover:bg-[var(--surface-tint)]/70',
+                    checked ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-tint)]/70',
                   )}
                 >
                   <input
@@ -332,45 +325,31 @@ function renderAssumptions({
           )}
         </ul>
 
-        <div className="mt-2.5 flex items-center gap-2">
-          <input
-            type="text"
-            aria-label={t('aiDesk.enterACustomIncident')}
-            value={customInput}
-            onChange={(event) => onCustomInputChange(event.target.value)}
+        <div className="mt-2.5 flex items-start gap-2">
+          <TextField label={t('aiDesk.enterACustomIncident')} labelHidden className="flex-1" value={customInput} error={customError ?? undefined}
+            onChange={onCustomInputChange} disabled={forkDisabled} placeholder={t('aiDesk.enterACustomEventPress')}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) return
               if (event.key === 'Enter') onAddNote()
-            }}
-            disabled={forkDisabled}
-            placeholder={t('aiDesk.enterACustomEventPress')}
-            className="gn-input gn-caption h-8 flex-1"
-          />
-          <EditorialButton
-            variant="secondary"
-            size="sm"
-            icon={<Plus size={12} />}
-            onClick={onAddNote}
-            disabled={forkDisabled || !customInput.trim()}
-          >{t('settings.addTo')}</EditorialButton>
+            }} />
+          <EditorialButton size="md" icon={<Plus size={14} />} onClick={onAddNote} disabled={forkDisabled || !customInput.trim()}>{t('settings.addTo')}</EditorialButton>
         </div>
-        {customError && <p className="gn-meta mt-1 text-[var(--vermilion)]">{customError}</p>}
 
         {notes.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {notes.map((note) => (
               <span
                 key={note}
-                className="gn-meta inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] py-0.5 pr-1 pl-2 font-medium text-[var(--accent)]"
+                className="gn-meta inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] pl-2 font-medium text-[var(--ink)]"
               >
                 <span>+ {note}</span>
                 <button
                   type="button"
                   aria-label={t('aiDesk.removeCustomCriteria', { note })}
                   onClick={() => onRemoveNote(note)}
-                  className="grid size-4 cursor-pointer place-items-center rounded-[4px] hover:bg-[var(--surface)]/80"
+                  className="grid size-6 cursor-pointer place-items-center rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                 >
-                  <X size={10} />
+                  <X size={14} />
                 </button>
               </span>
             ))}
@@ -378,30 +357,9 @@ function renderAssumptions({
         )}
 
         <div className="mt-3">
-          <span className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.forkEffectiveTime')}</span>
-          <div
-            role="group"
-            aria-label={t('aiDesk.forkEffectiveTime')}
-            className="gn-meta mt-1 flex items-center gap-0.5 rounded-[var(--r-sm)] bg-[var(--segment-track)] p-0.5 tabular-nums"
-          >
-            {SHOCK_OPTIONS.map((hour) => (
-              <button
-                key={hour}
-                type="button"
-                aria-pressed={shockHour === hour}
-                disabled={forkDisabled}
-                onClick={() => onShockHourChange(hour)}
-                className={cn(
-                  'min-h-6 flex-1 cursor-pointer rounded-[6px] px-2 py-0.5 transition-[background-color,color,box-shadow] duration-150',
-                  shockHour === hour
-                    ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
-                    : 'hover:text-[var(--ink)]',
-                )}
-              >
-                +{hour}h
-              </button>
-            ))}
-          </div>
+          <p className="gn-meta mb-1 text-[var(--ink-subtle)]">{t('aiDesk.forkEffectiveTime')}</p>
+          <SegmentedControl compact ariaLabel={t('aiDesk.forkEffectiveTime')} value={shockHour} onChange={onShockHourChange} disabled={forkDisabled}
+            options={SHOCK_OPTIONS.map((hour) => ({ value: hour, label: `+${hour}h` }))} />
           <p className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('aiDesk.timeStepsEarlierThanThis')}</p>
         </div>
       </section>
@@ -431,7 +389,7 @@ function renderAssumptions({
                     onClick={() => onInterview(cohort.id)}
                     className="gn-meta mt-1 inline-flex min-h-6 cursor-pointer items-center gap-1 font-medium text-[var(--accent)] hover:underline"
                   >
-                    <MessageSquare size={11} />{' '}{t('aiDesk.interviewTheGroup')}</button>
+                    <MessageSquare size={14} />{' '}{t('aiDesk.interviewTheGroup')}</button>
                 )}
               </article>
             )

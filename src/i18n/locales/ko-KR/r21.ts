@@ -92,7 +92,6 @@ export const r21 = {
   'r21.smtp.to': '받는 사람(쉼표 구분)',
   'r21.smtp.subjectPrefix': '제목 접두사',
   'r21.smtp.password': '메일 비밀번호 / 앱 비밀번호',
-  'r21.smtp.passwordPlaceholder': 'SMTP 비밀번호를 입력하고 OS 키체인에 저장',
   'r21.smtp.savePassword': '비밀번호 저장',
   'r21.smtp.deletePassword': '비밀번호 삭제',
   'r21.smtp.passwordSaved': 'SMTP 비밀번호를 암호화해 저장했습니다',

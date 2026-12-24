@@ -59,7 +59,7 @@ function SourceKeywordEditor({ field, keywords }: { field: KeywordField; keyword
         <input type="text" aria-label={t(labels.add)} value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter') addKeyword() }}
-          placeholder={t(labels.placeholder)} className="gn-input gn-meta h-8 flex-1" />
+          placeholder={t(labels.placeholder)} className="gn-input gn-meta h-8 min-w-0 flex-1" />
         <EditorialButton variant="secondary" size="sm" onClick={addKeyword}>{t('settings.addTo')}</EditorialButton>
       </div>
       {keywords.length === 0 ? (
@@ -76,7 +76,7 @@ function SourceKeywordEditor({ field, keywords }: { field: KeywordField; keyword
               <button type="button" aria-label={t(labels.remove, { kw })}
                 onClick={() => removeKeyword(kw)}
                 className={cn('cursor-pointer hover:text-[var(--vermilion)]', muted && 'text-[var(--ink-subtle)]')}>
-                <X size={11} />
+                <X size={14} />
               </button>
             </span>
           ))}

@@ -88,7 +88,7 @@ export function ReadingStatsCard() {
 
   const renderDetails = (shown: ReadingStats) => (
     <div className="space-y-3 border-t border-[var(--rule)] py-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.dailyChart')}</span>
         <SegmentedControl compact ariaLabel={t('r21.stats.dailyChart')} value={days} onChange={setDays}
           options={[{ value: 7, label: t('r21.stats.days7') }, { value: 30, label: t('r21.stats.days30') }]} />

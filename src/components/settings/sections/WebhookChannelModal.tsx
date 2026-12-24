@@ -1,5 +1,4 @@
-import { useDialogFocus } from '@/lib/use-dialog-focus'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   WEBHOOK_CHANNEL_TYPES,
   type WebhookChannelMeta,
@@ -7,8 +6,11 @@ import {
   type WebhookSecretPayload,
 } from '@/contracts/automation'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextField } from '@/components/common/Field'
+import { isClockTime, isWebhookAddress } from '@/lib/form-checks'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
+import { CheckField, CheckGroup, SettingsDialog } from '../SettingsDialog'
 
 const CHANNEL_LABELS: Record<WebhookChannelType, string> = {
   get feishu() { return tr('settings.feishuCustomRobot') },
@@ -34,246 +36,169 @@ const CHANNEL_PLACEHOLDERS: Record<WebhookChannelType, string> = {
   generic: 'https://your-webhook.example.com/glassnews',
 }
 
-export function WebhookChannelModal({
-  channel,
-  isNew,
-  onClose,
-  onSave,
-}: {
+const NTFY_PRIORITIES = ['1', '2', '3', '4', '5'] as const
+type NtfyPriority = typeof NTFY_PRIORITIES[number]
+type BarkLevel = 'active' | 'timeSensitive' | 'passive'
+
+const formOf = (channel: WebhookChannelMeta) => ({
+  name: channel.name,
+  type: channel.type,
+  enabled: channel.enabled,
+  url: '',
+  signingSecret: '',
+  authHeader: '',
+  triggers: channel.triggers,
+  quietMode: channel.quietHoursMode,
+  quietStart: channel.customQuietStart ?? '22:00',
+  quietEnd: channel.customQuietEnd ?? '08:00',
+  telegramChatId: channel.options?.telegramChatId ?? '',
+  barkGroup: channel.options?.barkGroup ?? '',
+  barkLevel: (channel.options?.barkLevel ?? 'active') as BarkLevel,
+  ntfyPriority: String(channel.options?.ntfyPriority ?? 3) as NtfyPriority,
+  useProxy: channel.options?.useProxy === true,
+})
+type ChannelForm = ReturnType<typeof formOf>
+
+function optionsOf(form: ChannelForm) {
+  const options: NonNullable<WebhookChannelMeta['options']> = {}
+  if (form.type === 'telegram' && form.telegramChatId.trim()) options.telegramChatId = form.telegramChatId.trim()
+  if (form.type === 'bark') {
+    if (form.barkGroup.trim()) options.barkGroup = form.barkGroup.trim()
+    options.barkLevel = form.barkLevel
+  }
+  if (form.type === 'ntfy') options.ntfyPriority = Number(form.ntfyPriority) as 1 | 2 | 3 | 4 | 5
+  if (form.useProxy) options.useProxy = true
+  return Object.keys(options).length > 0 ? { options } : {}
+}
+
+export function WebhookChannelModal({ channel, isNew, onClose, onSave }: {
   channel: WebhookChannelMeta
   isNew: boolean
   onClose: () => void
   onSave: (channel: WebhookChannelMeta, secret?: WebhookSecretPayload) => Promise<boolean>
 }) {
   const { t } = useI18n()
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  useDialogFocus(dialogRef, onClose)
-  const [name, setName] = useState(channel.name)
-  const [type, setType] = useState<WebhookChannelType>(channel.type)
-  const [enabled, setEnabled] = useState(channel.enabled)
-  const [url, setUrl] = useState('')
-  const [signingSecret, setSigningSecret] = useState('')
-  const [authHeader, setAuthHeader] = useState('')
-  const [triggers, setTriggers] = useState(channel.triggers)
-  const [quietMode, setQuietMode] = useState(channel.quietHoursMode)
-  const [quietStart, setQuietStart] = useState(channel.customQuietStart ?? '22:00')
-  const [quietEnd, setQuietEnd] = useState(channel.customQuietEnd ?? '08:00')
-  const [telegramChatId, setTelegramChatId] = useState(channel.options?.telegramChatId ?? '')
-  const [barkGroup, setBarkGroup] = useState(channel.options?.barkGroup ?? '')
-  const [barkLevel, setBarkLevel] = useState<'active' | 'timeSensitive' | 'passive'>(channel.options?.barkLevel ?? 'active')
-  const [ntfyPriority, setNtfyPriority] = useState<1 | 2 | 3 | 4 | 5>(channel.options?.ntfyPriority ?? 3)
-  const [useProxy, setUseProxy] = useState(channel.options?.useProxy === true)
+  const [saved] = useState(() => formOf(channel))
+  const [form, setForm] = useState(saved)
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'url' | 'quietStart' | 'quietEnd', string>>>({})
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState<string>()
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+
+  /** Editing a field clears only its own message. */
+  const edit = <K extends keyof ChannelForm>(key: K, value: ChannelForm[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+    setErrors((prev) => ({ ...prev, [key]: undefined }))
+  }
+
+  const check = () => {
+    const url = form.url.trim()
+    const time = (value: string) => form.quietMode === 'custom' && !isClockTime(value) ? t('r31.form.time') : undefined
+    const found = {
+      name: form.name.trim() ? undefined : t('settings.pleaseFillInTheChannel'),
+      url: !url ? (isNew ? t('settings.pleaseFillInTheWebhook') : undefined) : isWebhookAddress(url) ? undefined : t('r31.form.webhookUrl'),
+      quietStart: time(form.quietStart),
+      quietEnd: time(form.quietEnd),
+    }
+    setErrors(found)
+    return !Object.values(found).some(Boolean)
+  }
 
   const submit = async () => {
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      setError(t('settings.pleaseFillInTheChannel'))
-      return
-    }
-    const needsSecret = isNew || url.trim().length > 0
-    if (needsSecret && !url.trim()) {
-      setError(t('settings.pleaseFillInTheWebhook'))
-      return
-    }
-    const options: NonNullable<WebhookChannelMeta['options']> = {}
-    if (type === 'telegram' && telegramChatId.trim()) options.telegramChatId = telegramChatId.trim()
-    if (type === 'bark') {
-      if (barkGroup.trim()) options.barkGroup = barkGroup.trim()
-      options.barkLevel = barkLevel
-    }
-    if (type === 'ntfy') options.ntfyPriority = ntfyPriority
-    if (useProxy) options.useProxy = true
-    const now = new Date().toISOString()
-    const meta: WebhookChannelMeta = {
-      ...channel,
-      name: trimmedName,
-      type,
-      enabled,
-      triggers,
-      quietHoursMode: quietMode,
-      ...(quietMode === 'custom' ? { customQuietStart: quietStart, customQuietEnd: quietEnd } : {}),
-      ...(Object.keys(options).length > 0 ? { options } : {}),
-      updatedAt: now,
-    }
-    const secret: WebhookSecretPayload | undefined = needsSecret
-      ? {
-          url: url.trim(),
-          ...(signingSecret.trim() ? { signingSecret: signingSecret.trim() } : {}),
-          ...(authHeader.trim() ? { authHeader: authHeader.trim() } : {}),
-        }
-      : undefined
+    setFailure(undefined)
+    if (!check()) return
+    const url = form.url.trim()
+    const secret: WebhookSecretPayload | undefined = url ? {
+      url,
+      ...(form.signingSecret.trim() ? { signingSecret: form.signingSecret.trim() } : {}),
+      ...(form.authHeader.trim() ? { authHeader: form.authHeader.trim() } : {}),
+    } : undefined
     setSaving(true)
-    setError('')
     try {
-      const ok = await onSave(meta, secret)
-      if (!ok) setError(t('settings.savingFailedPleaseCheckWhether'))
+      const ok = await onSave({
+        ...channel,
+        name: form.name.trim(),
+        type: form.type,
+        enabled: form.enabled,
+        triggers: form.triggers,
+        quietHoursMode: form.quietMode,
+        ...(form.quietMode === 'custom' ? { customQuietStart: form.quietStart, customQuietEnd: form.quietEnd } : {}),
+        ...optionsOf(form),
+        updatedAt: new Date().toISOString(),
+      }, secret)
+      if (!ok) setFailure(t('settings.savingFailedPleaseCheckWhether'))
+    } catch {
+      setFailure(t('settings.savingFailedPleaseCheckWhether'))
     } finally {
       setSaving(false)
     }
   }
 
-  const renderQuietHours = () => (
-    <div className="grid grid-cols-2 gap-3">
-      <label className="block">
-        <span className="gn-meta text-[var(--ink-muted)]">{t('settings.silentPeriod')}</span>
-        <select value={quietMode} onChange={(event) => setQuietMode(event.target.value as 'global' | 'custom' | 'off')}
-          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
-          <option value="global">{t('settings.followTheGlobalSituationAnd')}</option>
-          <option value="custom">{t('settings.customTimePeriod')}</option>
-          <option value="off">{t('settings.notSilent')}</option>
-        </select>
-      </label>
-      {quietMode === 'custom' && (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.start')}</span>
-            <input value={quietStart} onChange={(event) => setQuietStart(event.target.value)} placeholder="22:00"
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
-          </label>
-          <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.finish')}</span>
-            <input value={quietEnd} onChange={(event) => setQuietEnd(event.target.value)} placeholder="08:00"
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
-          </label>
-        </div>
-      )}
-    </div>
-  )
-
-  const renderNtfyOptions = () => (
-    type === 'ntfy' && (
-      <label className="block">
-        <span className="gn-meta text-[var(--ink-muted)]">{t('settings.ntfyPriority15')}</span>
-        <select value={ntfyPriority} onChange={(event) => setNtfyPriority(Number(event.target.value) as 1 | 2 | 3 | 4 | 5)}
-          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
-          {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
-        </select>
-      </label>
-    )
-  )
-
-  const renderBarkOptions = () => (
-    type === 'bark' && (
+  const keepsAddress = channel.hasSecretConfigured && !isNew
+  const renderTypeOptions = () => {
+    if (form.type === 'telegram') return <TextField label="Telegram chat_id" value={form.telegramChatId} onChange={(value) => edit('telegramChatId', value)} />
+    if (form.type === 'bark') return (
       <div className="grid grid-cols-2 gap-3">
-        <label className="block">
-          <span className="gn-meta text-[var(--ink-muted)]">{t('settings.barkGrouping')}</span>
-          <input value={barkGroup} onChange={(event) => setBarkGroup(event.target.value)}
-            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-        </label>
-        <label className="block">
-          <span className="gn-meta text-[var(--ink-muted)]">{t('settings.notificationLevel')}</span>
-          <select value={barkLevel} onChange={(event) => setBarkLevel(event.target.value as 'active' | 'timeSensitive' | 'passive')}
-            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
-            <option value="active">active</option>
-            <option value="timeSensitive">timeSensitive</option>
-            <option value="passive">passive</option>
-          </select>
-        </label>
+        <TextField label={t('settings.barkGrouping')} value={form.barkGroup} onChange={(value) => edit('barkGroup', value)} />
+        <SelectField label={t('settings.notificationLevel')} value={form.barkLevel} onChange={(value) => edit('barkLevel', value)}
+          options={(['active', 'timeSensitive', 'passive'] as const).map((value) => ({ value, label: value }))} />
       </div>
     )
-  )
+    if (form.type === 'ntfy') return (
+      <SelectField label={t('settings.ntfyPriority15')} value={form.ntfyPriority} onChange={(value) => edit('ntfyPriority', value)}
+        options={NTFY_PRIORITIES.map((value) => ({ value, label: value }))} />
+    )
+    return null
+  }
 
   return (
-    <dialog ref={dialogRef} open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-black/35 p-4" aria-modal="true" aria-label={t('settings.pushChannelConfiguration')}>
-      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
-      <div className="relative max-h-[86vh] w-full max-w-[600px] overflow-y-auto rounded-[18px] border border-[var(--rule)] bg-[var(--surface)] p-5 shadow-[var(--shadow-popover)]">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-            {isNew ? t('settings.addPushChannel') : t('settings.editPushChannel')}
-          </h2>
-          <button type="button" onClick={onClose} className="gn-meta cursor-pointer text-[var(--ink-muted)] hover:text-[var(--ink)]">{t('common.close')}</button>
-        </div>
-
-        <div className="mt-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.channelName')}</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60}
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-            </label>
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.channelType')}</span>
-              <select value={type} onChange={(event) => setType(event.target.value as WebhookChannelType)}
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]">
-                {WEBHOOK_CHANNEL_TYPES.map((item) => (
-                  <option key={item} value={item}>{CHANNEL_LABELS[item]}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.encryptedAddressBotUrl')}{' '}{channel.hasSecretConfigured && !isNew ? t('settings.configuredLeaveBlankToRemain', { v0: channel.maskedEndpoint ?? t('settings.encrypted2') }) : ''}
-            </span>
-            <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder={CHANNEL_PLACEHOLDERS[type]}
-              autoComplete="off" spellCheck={false}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-            <span className="gn-meta mt-1 block text-[var(--ink-subtle)]">{t('settings.onlyHttpsAndLocalHttp')}</span>
-          </label>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.signingKeyOptional')}</span>
-              <input value={signingSecret} onChange={(event) => setSigningSecret(event.target.value)}
-                type="password" autoComplete="off"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-            </label>
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.customAuthenticationHeaderOptional')}</span>
-              <input value={authHeader} onChange={(event) => setAuthHeader(event.target.value)}
-                type="password" autoComplete="off" placeholder="Authorization: Bearer …"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-            </label>
-          </div>
-
-          {type === 'telegram' && (
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">Telegram chat_id</span>
-              <input value={telegramChatId} onChange={(event) => setTelegramChatId(event.target.value)}
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-            </label>
-          )}
-          {renderBarkOptions()}
-          {renderNtfyOptions()}
-
-          <fieldset className="rounded-[var(--r-md)] border border-[var(--rule)] p-3">
-            <legend className="gn-meta px-1 text-[var(--ink-muted)]">{t('settings.triggerEvent')}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                ['dailyBriefing', t('settings.dailyMorningPaper')],
-                ['ruleMatches', t('settings.ruleHit')],
-                ['watchedTopics', t('settings.payAttentionToChangesIn')],
-                ['githubReleases', t('settings.githubNewVersion')],
-              ] as const).map(([key, label]) => (
-                <label key={key} className="gn-meta flex items-center gap-1.5 text-[var(--ink)]">
-                  <input type="checkbox" checked={triggers[key]}
-                    onChange={() => setTriggers((prev) => ({ ...prev, [key]: !prev[key] }))} />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          {renderQuietHours()}
-
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="gn-caption flex items-center gap-2">
-              <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />{' '}{t('settings.enableThisChannel')}</label>
-            <label className="gn-caption flex items-center gap-2">
-              <input type="checkbox" checked={useProxy} onChange={(event) => setUseProxy(event.target.checked)} />{' '}{t('settings.prioritizeProxyRouting')}</label>
-          </div>
-          {error && <p className="gn-meta text-[var(--vermilion)]">{error}</p>}
-        </div>
-
-        <div className="mt-5 flex items-center justify-end gap-2">
-          <EditorialButton variant="ghost" size="sm" onClick={onClose}>{t('common.cancel')}</EditorialButton>
-          <EditorialButton variant="primary" size="sm" onClick={() => void submit()} disabled={saving}>
-            {saving ? t('settings.saving2') : t('settings.saveChannel')}
-          </EditorialButton>
-        </div>
+    <SettingsDialog label={t('settings.pushChannelConfiguration')} title={isNew ? t('settings.addPushChannel') : t('settings.editPushChannel')}
+      dirty={dirty} error={failure} onClose={onClose}
+      action={<EditorialButton size="md" variant="primary" onClick={() => void submit()} disabled={saving}>
+        {saving ? t('settings.saving2') : t('settings.saveChannel')}
+      </EditorialButton>}>
+      <div className="grid grid-cols-2 gap-3">
+        <TextField label={t('settings.channelName')} value={form.name} error={errors.name} maxLength={60} onChange={(value) => edit('name', value)} />
+        <SelectField label={t('settings.channelType')} value={form.type} onChange={(value) => edit('type', value)}
+          options={WEBHOOK_CHANNEL_TYPES.map((value) => ({ value, label: CHANNEL_LABELS[value] }))} />
       </div>
-    </dialog>
+      <TextField value={form.url} error={errors.url} onChange={(value) => edit('url', value)} placeholder={CHANNEL_PLACEHOLDERS[form.type]}
+        autoComplete="off" spellCheck={false} hint={t('settings.onlyHttpsAndLocalHttp')}
+        label={[t('settings.encryptedAddressBotUrl'), keepsAddress && t('settings.configuredLeaveBlankToRemain', { v0: channel.maskedEndpoint ?? t('settings.encrypted2') })].filter(Boolean).join(' ')} />
+      <div className="grid grid-cols-2 items-end gap-3">
+        <TextField type="password" autoComplete="off" label={t('settings.signingKeyOptional')} value={form.signingSecret} onChange={(value) => edit('signingSecret', value)} />
+        <TextField type="password" autoComplete="off" label={t('settings.customAuthenticationHeaderOptional')} value={form.authHeader}
+          onChange={(value) => edit('authHeader', value)} placeholder="Authorization: Bearer …" />
+      </div>
+      {renderTypeOptions()}
+      <CheckGroup label={t('settings.triggerEvent')}>
+        {([
+          ['dailyBriefing', t('settings.dailyMorningPaper')],
+          ['ruleMatches', t('settings.ruleHit')],
+          ['watchedTopics', t('settings.payAttentionToChangesIn')],
+          ['githubReleases', t('settings.githubNewVersion')],
+        ] as const).map(([key, label]) => (
+          <CheckField key={key} checked={form.triggers[key]} onChange={(value) => edit('triggers', { ...form.triggers, [key]: value })}>{label}</CheckField>
+        ))}
+      </CheckGroup>
+      <div className="grid grid-cols-2 items-start gap-3">
+        <SelectField label={t('settings.silentPeriod')} value={form.quietMode} onChange={(value) => edit('quietMode', value)}
+          options={[
+            { value: 'global', label: t('settings.followTheGlobalSituationAnd') },
+            { value: 'custom', label: t('settings.customTimePeriod') },
+            { value: 'off', label: t('settings.notSilent') },
+          ]} />
+        {form.quietMode === 'custom' && (
+          <div className="grid grid-cols-2 gap-3">
+            <TextField type="time" label={t('settings.start')} value={form.quietStart} error={errors.quietStart} onChange={(value) => edit('quietStart', value)} />
+            <TextField type="time" label={t('settings.finish')} value={form.quietEnd} error={errors.quietEnd} onChange={(value) => edit('quietEnd', value)} />
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-1">
+        <CheckField checked={form.enabled} onChange={(value) => edit('enabled', value)}>{t('settings.enableThisChannel')}</CheckField>
+        <CheckField checked={form.useProxy} onChange={(value) => edit('useProxy', value)}>{t('settings.prioritizeProxyRouting')}</CheckField>
+      </div>
+    </SettingsDialog>
   )
 }

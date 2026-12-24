@@ -9,6 +9,7 @@ type SplitWorkspaceProps = {
   collapsed: boolean
   railPosition?: 'left' | 'right'
   main: ReactNode
+  /** null: this page has no side column right now, and the main column takes the whole width. */
   rail: ReactNode
   topLeft?: ReactNode
   topRight?: ReactNode
@@ -44,9 +45,10 @@ export function SplitWorkspace({
   const [dragPercent, setDragPercent] = useState<number | null>(null)
   const configured = settings.appearance.splitRailPercent ?? DEFAULT_SPLIT_RAIL_PERCENT
   const effectivePercent = dragPercent ?? configured
-  const layout = splitLayout(railPosition, collapsed, effectivePercent)
+  const folded = collapsed || rail == null
+  const layout = splitLayout(railPosition, folded, effectivePercent)
   const { listOnLeft, gridColumns, railVisibility, reveal } = layout
-  const padMain = !collapsed && !listOnLeft
+  const padMain = !folded && !listOnLeft
 
   const commitPercent = (pct: number) => {
     setDragPercent(null)
@@ -102,10 +104,10 @@ export function SplitWorkspace({
         {listOnLeft ? <>{railPane}{mainPane}</> : <>{mainPane}{railPane}</>}
       </div>
 
-      {!collapsed && <SplitRailHandle rootRef={rootRef} onLeft={listOnLeft} percent={effectivePercent}
+      {!folded && <SplitRailHandle rootRef={rootRef} onLeft={listOnLeft} percent={effectivePercent}
         onDrag={setDragPercent} onCommit={commitPercent} />}
 
-      {collapsed && peekItems && peekItems.length > 0 && (
+      {collapsed && rail != null && peekItems && peekItems.length > 0 && (
         <CollapsedPeekRail
           position={railPosition}
           items={peekItems}

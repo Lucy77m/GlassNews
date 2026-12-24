@@ -45,7 +45,7 @@ export function SettingsOverlayFooter({
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<RotateCcw size={12} />}
+            icon={<RotateCcw size={14} />}
             onClick={() => onConfirmResetChange(true)}
           >{t('settings.restoreTheDefaultOfThis')}</EditorialButton>
         )}

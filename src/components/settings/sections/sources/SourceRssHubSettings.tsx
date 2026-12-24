@@ -117,7 +117,7 @@ function RssHubAddress({
           onChange={(e) => setRsshubDraft(e.target.value)}
           onBlur={commitRsshub}
           placeholder={t('settings.httpsRsshubExampleComOptional')}
-          className="gn-input gn-meta h-8 flex-1 font-mono"
+          className="gn-input gn-meta h-8 min-w-0 flex-1 font-mono"
         />
         <EditorialButton variant="secondary" size="sm" onClick={commitRsshub}>{t('settings.application')}</EditorialButton>
       </div>
@@ -178,7 +178,7 @@ function RssHubTemplatePicker({
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<Plus size={12} />}
+            icon={<Plus size={14} />}
             onClick={() => appendRsshubSubscription()}
           >{t('settings.joinIn')}</EditorialButton>
         </div>

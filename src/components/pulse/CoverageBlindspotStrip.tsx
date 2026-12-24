@@ -56,13 +56,9 @@ export function CoverageBlindspotStrip({ topicId, className, compact = false }: 
     <section
       aria-label={t('r20.coverage.title')}
       data-coverage-blindspot-strip=""
-      className={cn(
-        'rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5',
-        'text-[12px]',
-        className,
-      )}
+      className={cn('gn-meta', className)}
     >
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.coverage.title')}</span>
         <span className="gn-meta text-[var(--ink-subtle)]">
           {t('r20.coverage.independentSources', { count: result.independentSourceCount })}
@@ -72,7 +68,7 @@ export function CoverageBlindspotStrip({ topicId, className, compact = false }: 
             {t('r20.coverage.collapsedReprints', { count: result.collapsedReprintCount })}
           </span>
         )}
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="contents tabular-nums">
           {DIMENSIONS.map((dimension) => {
             const bucket = result.buckets.find((item) => item.dimension === dimension)
             const count = bucket?.count ?? 0
@@ -82,10 +78,8 @@ export function CoverageBlindspotStrip({ topicId, className, compact = false }: 
                 key={dimension}
                 title={isMissing ? t('r20.coverage.missing') : t('r20.coverage.covered')}
                 className={cn(
-                  'gn-meta rounded-[var(--r-xs)] border px-1.5 py-0.5',
-                  isMissing
-                    ? 'border-dashed border-[var(--rule)] text-[var(--ink-subtle)]'
-                    : 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]',
+                  'gn-meta',
+                  isMissing ? 'text-[var(--ink-subtle)]' : 'font-semibold text-[var(--ink)]',
                 )}
               >
                 {t(dimensionLabelKey(dimension))} · {count}

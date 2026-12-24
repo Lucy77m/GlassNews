@@ -1,6 +1,10 @@
 import { Play, Square, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField } from '@/components/common/Field'
+import { StateLine } from '@/components/common/PaneState'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { TopicSelect } from '@/components/common/TopicSelect'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { BackendSwarmRun, SwarmDepth } from '@/contracts/swarm'
 import { SWARM_DEPTH_LABELS } from '@/contracts/swarm'
@@ -62,100 +66,51 @@ export function SwarmHeaderBar({
   onApplySuggestion,
   onOpenModelSettings,
 }: SwarmHeaderBarProps) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const percent = tokenBudget > 0 ? Math.min(100, Math.round((tokensUsed / tokenBudget) * 100)) : 0
 
   const renderModelStatus = () => (
     (!modelReady || Boolean(suggestionLabel)) && (
-      <div
-        role={!modelReady ? 'alert' : 'status'}
-        className="gn-meta mt-2 flex flex-wrap items-center gap-2 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3 py-1.5 text-[var(--amber)]"
-      >
-        <span>{modelReason ?? t('aiDesk.theDeductionModelIsNot')}</span>
-        {suggestionLabel && (
-          <button
-            type="button"
-            onClick={onApplySuggestion}
-            className="cursor-pointer font-semibold underline decoration-dotted underline-offset-2"
-          >{t('aiDesk.useTheReadyModelInstead')}{suggestionLabel}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onOpenModelSettings}
-          className="cursor-pointer font-semibold underline decoration-dotted underline-offset-2"
-        >{t('aiDesk.settingsModelConfiguration')}</button>
+      <div className="mt-2">
+        <StateLine kind="stale" title={modelReady ? t('r31.aiDesk.modelCheck') : t('r31.aiDesk.modelNotReady')} action={<>
+          {suggestionLabel && (
+            <EditorialButton size="sm" onClick={onApplySuggestion}>{t('aiDesk.useTheReadyModelInstead')}{suggestionLabel}</EditorialButton>
+          )}
+          <EditorialButton size="sm" onClick={onOpenModelSettings}>{t('common.goToSettingsModelConfiguration')}</EditorialButton>
+        </>}>
+          {modelReason ?? t('aiDesk.theDeductionModelIsNot')}
+        </StateLine>
       </div>
     )
   )
 
   const renderSimulationControls = () => (
     <div className="flex flex-wrap items-center gap-2">
-      <div
-        role="group"
-        aria-label={t('aiDesk.depthOfDeduction')}
-        className="gn-meta flex items-center gap-0.5 rounded-[var(--r-sm)] bg-[var(--segment-track)] p-0.5 tabular-nums"
-      >
-        {DEPTHS.map((item) => (
-          <button
-            key={item}
-            type="button"
-            aria-pressed={depth === item}
-            title={SWARM_DEPTH_LABELS[item]}
-            onClick={() => onDepthChange(item)}
-            disabled={running}
-            className={cn(
-              'inline-flex min-h-6 cursor-pointer items-center rounded-[6px] px-2 py-0.5 transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-60',
-              depth === item
-                ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
-                : 'hover:text-[var(--ink)]',
-            )}
-          >
-            {DEPTH_SHORT[item]}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl compact ariaLabel={t('aiDesk.depthOfDeduction')} value={depth} onChange={onDepthChange} disabled={running}
+        options={DEPTHS.map((item) => ({ value: item, label: DEPTH_SHORT[item], hint: SWARM_DEPTH_LABELS[item] }))} />
 
       {running ? (
         <EditorialButton
           variant="danger"
           size="sm"
-          icon={<Square size={12} />}
+          icon={<Square size={14} />}
           onClick={onAbort}
         >{t('aiDesk.abortTheGame')}</EditorialButton>
-      ) : (
-        <EditorialButton
-          variant="primary"
-          size="sm"
-          icon={<Play size={12} />}
-          onClick={onRun}
-          disabled={!modelReady}
-        >
-          {runs.length > 0 ? t('aiDesk.rerunTheBaselineGame') : t('aiDesk.startBenchmarking')}
+      ) : runs.length > 0 && (
+        <EditorialButton size="sm" icon={<Play size={14} />} onClick={onRun} disabled={!modelReady}>
+          {t('aiDesk.rerunTheBaselineGame')}
         </EditorialButton>
       )}
 
       {runs.length > 0 && (
         <div className="flex items-center gap-1.5">
-          <select
-            aria-label={t('aiDesk.switchDeductionRecord')}
-            value={activeRunId}
-            onChange={(event) => onSelectRun(event.target.value)}
-            className="gn-input gn-meta h-7 max-w-[220px]"
-          >
-            {runs.map((run) => (
-              <option key={run.id} value={run.id}>
-                {run.parentRunId ? t('aiDesk.bifurcation') : t('aiDesk.benchmark')} · +{run.shockHour}h ·{' '}
-                {new Date(run.startedAt).toLocaleString('zh-CN', {
-                  month: 'numeric',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}{' '}
-                · {run.status === 'completed' ? t('common.completed') : run.status === 'aborted' ? t('aiDesk.aborted') : run.status === 'running' ? t('common.inProgress') : t('common.fail')}
-              </option>
-            ))}
-          </select>
+          <SelectField size="sm" labelHidden label={t('aiDesk.switchDeductionRecord')} className="max-w-[260px]"
+            value={activeRunId} onChange={onSelectRun}
+            options={runs.map((run) => ({ value: run.id, label: [
+              run.parentRunId ? t('aiDesk.bifurcation') : t('aiDesk.benchmark'), `+${run.shockHour}h`,
+              new Date(run.startedAt).toLocaleString(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+              run.status === 'completed' ? t('common.completed') : run.status === 'aborted' ? t('aiDesk.aborted') : run.status === 'running' ? t('common.inProgress') : t('common.fail'),
+            ].join(' · ') }))} />
           <button
             type="button"
             aria-label={t('aiDesk.deleteCurrentDeductionRecord')}
@@ -164,7 +119,7 @@ export function SwarmHeaderBar({
             onClick={() => onDeleteRun(activeRunId)}
             className="gn-icon-btn size-7 text-[var(--ink-subtle)] hover:text-[var(--vermilion)] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Trash2 size={13} />
+            <Trash2 size={14} />
           </button>
         </div>
       )}
@@ -173,7 +128,8 @@ export function SwarmHeaderBar({
 
   return (
     <div className="shrink-0 border-b border-[var(--rule)] px-6 py-2.5">
-      <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
+      <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster}
+        action={<AddToDossierButton itemKind="topic" entityId={cluster.id} title={cluster.headline} compact />} />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2.5">
         {renderSimulationControls()}

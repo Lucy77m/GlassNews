@@ -76,7 +76,7 @@ export function DiagnosticsInfoSection({
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<Copy size={13} />}
+            icon={<Copy size={14} />}
             onClick={() => void handleCopyDiagnostics()}
           >{t('settings.copyDiagnosticInformation')}</EditorialButton>
         </SettingRow>
@@ -89,7 +89,7 @@ export function DiagnosticsInfoSection({
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<Download size={13} />}
+            icon={<Download size={14} />}
             onClick={() => void handleExportBundle()}
           >{t('r23.diagnostics.exportBundle')}</EditorialButton>
         </SettingRow>
@@ -102,7 +102,7 @@ export function DiagnosticsInfoSection({
             variant="secondary"
             size="sm"
             disabled={cachedTranslationCount === 0}
-            icon={<Trash2 size={13} />}
+            icon={<Trash2 size={14} />}
             onClick={() => {
               void clearTranslationCache().then(() => {
                 onToast(t('settings.localTranslationCacheCleared'), 'success')

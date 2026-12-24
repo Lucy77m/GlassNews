@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { TextField } from '@/components/common/Field'
+import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { getPlatformAdapter } from '@/platform'
 import { removeProviderCredential, setProviderCredential, useDesktopSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
@@ -13,6 +16,7 @@ export function GitHubPatSettings() {
   const [status, setStatus] = useState('')
   const [pending, setPending] = useState(false)
   const adapter = getPlatformAdapter()
+  useUnsavedGuard('GitHub PAT', draft !== '')
 
   if (!adapter.desktop?.github) return null
 
@@ -52,12 +56,10 @@ export function GitHubPatSettings() {
       <summary className="gn-ui cursor-pointer font-semibold">{t('settings.githubSearchQuotaOptional')}</summary>
       <p className="gn-caption mt-2 text-[var(--ink-muted)]">{t('settings.publicWarehousesCanBeSearched')}</p>
       <form onSubmit={(event) => void save(event)} className="mt-3 flex flex-wrap items-center gap-2">
-        <input type="password" autoComplete="new-password" spellCheck={false} value={draft}
-          aria-label="GitHub PAT" placeholder={masked || t('settings.enterPat')}
-          onChange={(event) => setDraft(event.target.value)} maxLength={512}
-          className="gn-input min-w-0 flex-1 rounded border border-[var(--rule)] bg-[var(--sheet)] px-3 py-1.5" />
-        <button type="submit" className="gn-github-button" disabled={!draft.trim() || pending}>{t('settings.savePat')}</button>
-        {masked && <button type="button" className="gn-github-button" disabled={pending} onClick={() => void clear()}>{t('settings.clearPat')}</button>}
+        <TextField type="password" label="GitHub PAT" labelHidden autoComplete="new-password" spellCheck={false} maxLength={512}
+          value={draft} placeholder={masked || t('settings.enterPat')} onChange={setDraft} className="min-w-0 flex-1" />
+        <EditorialButton type="submit" size="md" disabled={!draft.trim() || pending}>{t('settings.savePat')}</EditorialButton>
+        {masked && <EditorialButton size="md" disabled={pending} onClick={() => void clear()}>{t('settings.clearPat')}</EditorialButton>}
       </form>
       {status && <p role="status" className="gn-caption mt-2">{status}</p>}
     </details>

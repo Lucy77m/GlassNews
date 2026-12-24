@@ -1,8 +1,6 @@
-import { useDialogFocus } from '@/lib/use-dialog-focus'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type {
   AutomationRule,
-  AutomationRuleActions,
   AutomationRuleConditions,
   WebhookChannelMeta,
 } from '@/contracts/automation'
@@ -10,8 +8,11 @@ import type { LifecycleBadge } from '@/contracts/lifecycle'
 import { emptyRuleActions, emptyRuleConditions } from '@/contracts/automation'
 import type { TopicCategory } from '@/contracts/glassnews'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextField } from '@/components/common/Field'
+import { optionalAmount } from '@/lib/form-checks'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
+import { CheckField, CheckGroup, SettingsDialog } from '../SettingsDialog'
 
 const CATEGORY_OPTIONS: Array<{ id: Exclude<TopicCategory, 'all'>; label: string }> = [
   { id: 'ai', get label() { return tr('settings.aiCircle') } },
@@ -33,13 +34,36 @@ function splitList(raw: string): string[] {
   return raw.split(/[,，、;；\n]+/).map((item) => item.trim()).filter(Boolean)
 }
 
-export function RuleEditorModal({
-  rule,
-  isNew,
-  channels,
-  onClose,
-  onSave,
-}: {
+const AMOUNTS = [
+  { key: 'minHeatIndex', label: 'settings.lowestHeat', inputMode: 'decimal' },
+  { key: 'minPlatformCount', label: 'settings.minimumNumberOfPlatforms', inputMode: 'numeric' },
+  { key: 'minTempGap', label: 'settings.minimumTemperatureDifferenceBetweenInside', inputMode: 'decimal' },
+] as const
+type AmountKey = typeof AMOUNTS[number]['key']
+
+function formOf(rule: AutomationRule) {
+  const conditions = rule.conditions ?? emptyRuleConditions()
+  const amount = (value?: number) => value == null ? '' : String(value)
+  return {
+    name: rule.name,
+    enabled: rule.enabled,
+    matchMode: conditions.matchMode,
+    keywords: conditions.keywords.join('，'),
+    excludeKeywords: conditions.excludeKeywords.join('，'),
+    platforms: conditions.platforms.join('，'),
+    categories: conditions.categories,
+    lifecycleStates: conditions.lifecycleStates,
+    minHeatIndex: amount(conditions.minHeatIndex),
+    minPlatformCount: amount(conditions.minPlatformCount),
+    minTempGap: amount(conditions.minTempGap),
+    actions: rule.actions ?? emptyRuleActions(),
+  }
+}
+type RuleForm = ReturnType<typeof formOf>
+
+const toggled = <T,>(list: T[], item: T) => list.includes(item) ? list.filter((other) => other !== item) : [...list, item]
+
+export function RuleEditorModal({ rule, isNew, channels, onClose, onSave }: {
   rule: AutomationRule
   isNew: boolean
   channels: WebhookChannelMeta[]
@@ -47,189 +71,90 @@ export function RuleEditorModal({
   onSave: (rule: AutomationRule) => void
 }) {
   const { t } = useI18n()
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  useDialogFocus(dialogRef, onClose)
-  const initialConditions = rule.conditions ?? emptyRuleConditions()
-  const initialActions = rule.actions ?? emptyRuleActions()
-  const [name, setName] = useState(rule.name)
-  const [enabled, setEnabled] = useState(rule.enabled)
-  const [matchMode, setMatchMode] = useState<'all' | 'any'>(initialConditions.matchMode)
-  const [keywords, setKeywords] = useState(() => initialConditions.keywords.join('，'))
-  const [excludeKeywords, setExcludeKeywords] = useState(() => initialConditions.excludeKeywords.join('，'))
-  const [platforms, setPlatforms] = useState(() => initialConditions.platforms.join('，'))
-  const [categories, setCategories] = useState<Array<Exclude<TopicCategory, 'all'>>>(initialConditions.categories)
-  const [lifecycleStates, setLifecycleStates] = useState<LifecycleBadge[]>(initialConditions.lifecycleStates)
-  const [minHeatIndex, setMinHeatIndex] = useState(initialConditions.minHeatIndex == null ? '' : String(initialConditions.minHeatIndex))
-  const [minPlatformCount, setMinPlatformCount] = useState(initialConditions.minPlatformCount == null ? '' : String(initialConditions.minPlatformCount))
-  const [minTempGap, setMinTempGap] = useState(initialConditions.minTempGap == null ? '' : String(initialConditions.minTempGap))
-  const [actions, setActions] = useState<AutomationRuleActions>(initialActions)
+  const [saved] = useState(() => formOf(rule))
+  const [form, setForm] = useState(saved)
+  const chosenChannels = new Set(form.actions.webhookChannelIds)
+  const [errors, setErrors] = useState<Partial<Record<'name' | AmountKey, string>>>({})
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
 
-  const toggleCategory = (id: Exclude<TopicCategory, 'all'>) => {
-    setCategories((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id])
-  }
-  const toggleLifecycle = (id: LifecycleBadge) => {
-    setLifecycleStates((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id])
-  }
-  const toggleChannelId = (channelId: string) => {
-    setActions((prev) => ({
-      ...prev,
-      webhookChannelIds: prev.webhookChannelIds.includes(channelId)
-        ? prev.webhookChannelIds.filter((id) => id !== channelId)
-        : [...prev.webhookChannelIds, channelId],
-    }))
-  }
-  const toggleAction = (key: keyof Omit<AutomationRuleActions, 'webhookChannelIds'>) => {
-    setActions((prev) => ({ ...prev, [key]: !prev[key] }))
-  }
-  const parseOptionalNumber = (raw: string): number | undefined => {
-    const value = Number(raw)
-    return raw.trim() !== '' && Number.isFinite(value) ? Math.max(0, value) : undefined
+  /** Editing a field clears only its own message. */
+  const edit = <K extends keyof RuleForm>(key: K, value: RuleForm[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+    setErrors((prev) => ({ ...prev, [key]: undefined }))
   }
 
   const submit = () => {
-    const trimmed = name.trim()
-    if (!trimmed) return
-    const conditions: AutomationRuleConditions = {
-      matchMode,
-      keywords: splitList(keywords),
-      excludeKeywords: splitList(excludeKeywords),
-      platforms: splitList(platforms),
-      categories,
-      lifecycleStates,
-      ...(parseOptionalNumber(minHeatIndex) != null ? { minHeatIndex: parseOptionalNumber(minHeatIndex) } : {}),
-      ...(parseOptionalNumber(minPlatformCount) != null ? { minPlatformCount: parseOptionalNumber(minPlatformCount) } : {}),
-      ...(parseOptionalNumber(minTempGap) != null ? { minTempGap: parseOptionalNumber(minTempGap) } : {}),
+    const name = form.name.trim()
+    const amounts = AMOUNTS.map(({ key }) => [key, optionalAmount(form[key])] as const)
+    const wrong = amounts.filter(([, value]) => value === null)
+    if (!name || wrong.length > 0) {
+      setErrors({
+        ...(name ? {} : { name: t('r31.form.ruleName') }),
+        ...Object.fromEntries(wrong.map(([key]) => [key, t('r31.form.amount')])),
+      })
+      return
     }
-    onSave({ ...rule, name: trimmed, enabled, conditions, actions, updatedAt: new Date().toISOString() })
+    const conditions: AutomationRuleConditions = {
+      matchMode: form.matchMode,
+      keywords: splitList(form.keywords),
+      excludeKeywords: splitList(form.excludeKeywords),
+      platforms: splitList(form.platforms),
+      categories: form.categories,
+      lifecycleStates: form.lifecycleStates,
+      ...Object.fromEntries(amounts.filter(([, value]) => value !== undefined)),
+    }
+    onSave({ ...rule, name, enabled: form.enabled, conditions, actions: form.actions, updatedAt: new Date().toISOString() })
   }
 
-  const webhookChannelIdSet = new Set(actions.webhookChannelIds)
-
   return (
-    <dialog ref={dialogRef} open className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-black/35 p-4" aria-modal="true" aria-label={t('settings.ruleEditor')}>
-      <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={onClose} className="absolute inset-0 cursor-default" />
-      <div className="relative max-h-[86vh] w-full max-w-[640px] overflow-y-auto rounded-[18px] border border-[var(--rule)] bg-[var(--surface)] p-5 shadow-[var(--shadow-popover)]">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-            {isNew ? t('settings.createANewAutomationRule') : t('settings.editAutomationRules')}
-          </h2>
-          <button type="button" onClick={onClose} className="gn-meta cursor-pointer text-[var(--ink-muted)] hover:text-[var(--ink)]">{t('common.close')}</button>
-        </div>
-
-        <div className="mt-4 space-y-3">
-          <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.ruleName')}</span>
-            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-          </label>
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="gn-caption flex items-center gap-2">
-              <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />{' '}{t('settings.enableRules')}</label>
-            <div className="gn-caption flex items-center gap-2">
-              <span className="text-[var(--ink-muted)]">{t('settings.conditionCombination')}</span>
-              <select value={matchMode} aria-label={t('settings.conditionCombination')} onChange={(event) => setMatchMode(event.target.value === 'any' ? 'any' : 'all')}
-                className="rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1 text-[var(--ink)]">
-                <option value="all">{t('settings.allSatisfiedAnd')}</option>
-                <option value="any">{t('settings.eitherOneSatisfiesOr')}</option>
-              </select>
-            </div>
-          </div>
-          <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.containKeywordsCommaSeparatedHit')}</span>
-            <input value={keywords} onChange={(event) => setKeywords(event.target.value)}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-          </label>
-          <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.excludeKeywordsOneVoteTo')}</span>
-            <input value={excludeKeywords} onChange={(event) => setExcludeKeywords(event.target.value)}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-          </label>
-          <label className="block">
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.limitedPlatformsMediaSeparatedBy')}</span>
-            <input value={platforms} onChange={(event) => setPlatforms(event.target.value)}
-              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2.5 py-1.5 text-[var(--ink)]" />
-          </label>
-
-          <div>
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.limitedClassification')}</span>
-            <div className="mt-1 flex flex-wrap gap-2">
-              {CATEGORY_OPTIONS.map((item) => (
-                <label key={item.id} className="gn-meta flex items-center gap-1 text-[var(--ink)]">
-                  <input type="checkbox" checked={categories.includes(item.id)} onChange={() => toggleCategory(item.id)} />
-                  {item.label}
-                </label>
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className="gn-meta text-[var(--ink-muted)]">{t('settings.lifeCycleStatus')}</span>
-            <div className="mt-1 flex flex-wrap gap-2">
-              {LIFECYCLE_OPTIONS.map((item) => (
-                <label key={item.id} className="gn-meta flex items-center gap-1 text-[var(--ink)]">
-                  <input type="checkbox" checked={lifecycleStates.includes(item.id)} onChange={() => toggleLifecycle(item.id)} />
-                  {item.label}
-                </label>
-              ))}
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.lowestHeat')}</span>
-              <input value={minHeatIndex} onChange={(event) => setMinHeatIndex(event.target.value)} inputMode="decimal"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
-            </label>
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.minimumNumberOfPlatforms')}</span>
-              <input value={minPlatformCount} onChange={(event) => setMinPlatformCount(event.target.value)} inputMode="numeric"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
-            </label>
-            <label className="block">
-              <span className="gn-meta text-[var(--ink-muted)]">{t('settings.minimumTemperatureDifferenceBetweenInside')}</span>
-              <input value={minTempGap} onChange={(event) => setMinTempGap(event.target.value)} inputMode="decimal"
-                className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--input-border)] bg-[var(--surface-tint)] px-2 py-1.5 text-[var(--ink)]" />
-            </label>
-          </div>
-
-          <fieldset className="rounded-[var(--r-md)] border border-[var(--rule)] p-3">
-            <legend className="gn-meta px-1 text-[var(--ink-muted)]">{t('settings.actionAfterHit')}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                ['routeToChannel', t('settings.classifiedAsADynamicSmart')],
-                ['promotedToSidebar', t('settings.pinToLeftNavigation')],
-                ['pinBoost', t('settings.highlight')],
-                ['mute', t('settings.silentBlocking')],
-                ['autoBookmark', t('settings.automaticCollection')],
-                ['autoOfflineCache', t('settings.automaticOfflineText3Articles')],
-                ['desktopNotify', t('settings.desktopReminder')],
-              ] as const).map(([key, label]) => (
-                <label key={key} className="gn-meta flex items-center gap-1.5 text-[var(--ink)]">
-                  <input type="checkbox" checked={actions[key]} onChange={() => toggleAction(key)} />
-                  {label}
-                </label>
-              ))}
-            </div>
-            {channels.length > 0 && (
-              <div className="mt-3">
-                <span className="gn-meta text-[var(--ink-muted)]">{t('settings.pushToWebhookChannelAfter')}</span>
-                <div className="mt-1 flex flex-wrap gap-2">
-                  {channels.map((channel) => (
-                    <label key={channel.id} className="gn-meta flex items-center gap-1 text-[var(--ink)]">
-                      <input type="checkbox" checked={webhookChannelIdSet.has(channel.id)}
-                        onChange={() => toggleChannelId(channel.id)} />
-                      {channel.name}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-          </fieldset>
-        </div>
-
-        <div className="mt-5 flex items-center justify-end gap-2">
-          <EditorialButton variant="ghost" size="sm" onClick={onClose}>{t('common.cancel')}</EditorialButton>
-          <EditorialButton variant="primary" size="sm" onClick={submit} disabled={!name.trim()}>{t('settings.saveRule')}</EditorialButton>
-        </div>
+    <SettingsDialog label={t('settings.ruleEditor')} title={isNew ? t('settings.createANewAutomationRule') : t('settings.editAutomationRules')}
+      dirty={dirty} onClose={onClose}
+      action={<EditorialButton size="md" variant="primary" onClick={submit}>{t('settings.saveRule')}</EditorialButton>}>
+      <TextField label={t('settings.ruleName')} value={form.name} error={errors.name} maxLength={80} onChange={(value) => edit('name', value)} />
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+        <SelectField label={t('settings.conditionCombination')} value={form.matchMode} onChange={(value) => edit('matchMode', value)}
+          options={[{ value: 'all', label: t('settings.allSatisfiedAnd') }, { value: 'any', label: t('settings.eitherOneSatisfiesOr') }]} />
+        <CheckField checked={form.enabled} onChange={(value) => edit('enabled', value)}>{t('settings.enableRules')}</CheckField>
       </div>
-    </dialog>
+      <TextField label={t('settings.containKeywordsCommaSeparatedHit')} value={form.keywords} onChange={(value) => edit('keywords', value)} />
+      <TextField label={t('settings.excludeKeywordsOneVoteTo')} value={form.excludeKeywords} onChange={(value) => edit('excludeKeywords', value)} />
+      <TextField label={t('settings.limitedPlatformsMediaSeparatedBy')} value={form.platforms} onChange={(value) => edit('platforms', value)} />
+      <CheckGroup label={t('settings.limitedClassification')}>
+        {CATEGORY_OPTIONS.map((item) => (
+          <CheckField key={item.id} checked={form.categories.includes(item.id)} onChange={() => edit('categories', toggled(form.categories, item.id))}>{item.label}</CheckField>
+        ))}
+      </CheckGroup>
+      <CheckGroup label={t('settings.lifeCycleStatus')}>
+        {LIFECYCLE_OPTIONS.map((item) => (
+          <CheckField key={item.id} checked={form.lifecycleStates.includes(item.id)} onChange={() => edit('lifecycleStates', toggled(form.lifecycleStates, item.id))}>{item.label}</CheckField>
+        ))}
+      </CheckGroup>
+      <div className="grid grid-cols-3 items-end gap-3">
+        {AMOUNTS.map(({ key, label, inputMode }) => (
+          <TextField key={key} label={t(label)} value={form[key]} error={errors[key]} inputMode={inputMode} onChange={(value) => edit(key, value)} />
+        ))}
+      </div>
+      <CheckGroup label={t('settings.actionAfterHit')}>
+        {([
+          ['routeToChannel', t('settings.classifiedAsADynamicSmart')],
+          ['promotedToSidebar', t('settings.pinToLeftNavigation')],
+          ['pinBoost', t('settings.highlight')],
+          ['mute', t('settings.silentBlocking')],
+          ['autoBookmark', t('settings.automaticCollection')],
+          ['autoOfflineCache', t('settings.automaticOfflineText3Articles')],
+          ['desktopNotify', t('settings.desktopReminder')],
+        ] as const).map(([key, label]) => (
+          <CheckField key={key} checked={form.actions[key]} onChange={(value) => edit('actions', { ...form.actions, [key]: value })}>{label}</CheckField>
+        ))}
+      </CheckGroup>
+      {channels.length > 0 && (
+        <CheckGroup label={t('settings.pushToWebhookChannelAfter')}>
+          {channels.map((channel) => (
+            <CheckField key={channel.id} checked={chosenChannels.has(channel.id)}
+              onChange={() => edit('actions', { ...form.actions, webhookChannelIds: toggled(form.actions.webhookChannelIds, channel.id) })}>{channel.name}</CheckField>
+          ))}
+        </CheckGroup>
+      )}
+    </SettingsDialog>
   )
 }

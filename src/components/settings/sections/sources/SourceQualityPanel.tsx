@@ -74,7 +74,7 @@ export function SourceQualityPanel({
           <BarChart3 size={14} className="text-[var(--accent)]" />
           <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r18.quality.panelTitle')}</h2>
         </div>
-        <EditorialButton size="sm" variant="ghost" icon={<RefreshCw size={12} className={loading ? 'animate-spin' : ''} />} onClick={() => void load()}>
+        <EditorialButton size="sm" variant="ghost" icon={<RefreshCw size={14} className={loading ? 'animate-spin' : ''} />} onClick={() => void load()}>
           {t('r18.common.refresh')}
         </EditorialButton>
       </div>
@@ -151,7 +151,7 @@ export function SourceQualityPanel({
                     onClick={() => onDiscoverDomain(`https://${d.domain}`)}
                     className="inline-flex cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
                   >
-                    <Search size={11} />
+                    <Search size={14} />
                     <span>{t('r18.discovery.discoverAction')}</span>
                   </button>
                 )}
@@ -174,7 +174,7 @@ export function SourceQualityPanel({
                 onClick={() => restoreHiddenTopic(id)}
                 className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
               >
-                <RotateCcw size={11} />
+                <RotateCcw size={14} />
                 <span className="max-w-[140px] truncate">{id}</span>
               </button>
             ))}

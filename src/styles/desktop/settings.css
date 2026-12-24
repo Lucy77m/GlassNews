@@ -1,0 +1,9 @@
+@layer gn-components {
+  /* A code is only readable with a light edge around it, so this one stays white on every paper. */
+  .gn-qr {
+    padding: 4px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: white;
+  }
+}

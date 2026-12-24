@@ -1,6 +1,7 @@
 @layer gn-components {
   .gn-field {
     display: grid;
+    align-content: start;
     gap: 4px;
     min-width: 0;
     color: var(--ink-muted);
@@ -141,5 +142,14 @@
     .gn-chip[aria-pressed='true'] {
       border-color: Highlight;
     }
+  }
+
+  .gn-segment {
+    white-space: nowrap;
+  }
+
+  .gn-settings-row .gn-segment {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
