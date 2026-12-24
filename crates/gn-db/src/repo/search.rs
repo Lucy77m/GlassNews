@@ -31,10 +31,8 @@ pub struct SearchHit {
     pub published_at_ms: Option<i64>,
 }
 
-/// Insert or replace a search document and keep `search_index_fts` in sync.
-pub fn upsert_search_doc(conn: &Connection, doc: &SearchDoc) -> Result<(), DbError> {
-    let tx = conn.unchecked_transaction()?;
-    tx.execute(
+fn upsert_search_doc_inner(conn: &Connection, doc: &SearchDoc) -> Result<(), DbError> {
+    conn.execute(
         "INSERT INTO search_index_docs (
             doc_id, kind, entity_id, title, body, tags, translation_text,
             platform, source_label, url, published_at_ms, updated_at_ms
@@ -66,25 +64,42 @@ pub fn upsert_search_doc(conn: &Connection, doc: &SearchDoc) -> Result<(), DbErr
             doc.updated_at_ms,
         ],
     )?;
-    tx.execute(
+    conn.execute(
         "DELETE FROM search_index_fts WHERE doc_id = ?1",
         [&doc.doc_id],
     )?;
-    tx.execute(
+    conn.execute(
         "INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?1, ?2, ?3, ?4)",
         params![doc.doc_id, doc.title, doc.body, doc.tags],
     )?;
-    tx.commit()?;
+    Ok(())
+}
+
+/// Insert or replace a search document and keep `search_index_fts` in sync.
+pub fn upsert_search_doc(conn: &Connection, doc: &SearchDoc) -> Result<(), DbError> {
+    if conn.is_autocommit() {
+        let tx = conn.unchecked_transaction()?;
+        upsert_search_doc_inner(&tx, doc)?;
+        tx.commit()?;
+    } else {
+        upsert_search_doc_inner(conn, doc)?;
+    }
     Ok(())
 }
 
 /// Remove a search document and its FTS row; returns whether it existed.
 pub fn delete_search_doc(conn: &Connection, doc_id: &str) -> Result<bool, DbError> {
-    let tx = conn.unchecked_transaction()?;
-    tx.execute("DELETE FROM search_index_fts WHERE doc_id = ?1", [doc_id])?;
-    let changed = tx.execute("DELETE FROM search_index_docs WHERE doc_id = ?1", [doc_id])?;
-    tx.commit()?;
-    Ok(changed > 0)
+    if conn.is_autocommit() {
+        let tx = conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM search_index_fts WHERE doc_id = ?1", [doc_id])?;
+        let changed = tx.execute("DELETE FROM search_index_docs WHERE doc_id = ?1", [doc_id])?;
+        tx.commit()?;
+        Ok(changed > 0)
+    } else {
+        conn.execute("DELETE FROM search_index_fts WHERE doc_id = ?1", [doc_id])?;
+        let changed = conn.execute("DELETE FROM search_index_docs WHERE doc_id = ?1", [doc_id])?;
+        Ok(changed > 0)
+    }
 }
 
 fn escape_like(query: &str) -> String {

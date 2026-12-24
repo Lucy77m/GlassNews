@@ -9,3 +9,21 @@ publish = false
 
 [lints]
 workspace = true
+
+[dependencies]
+dom_smoothie = "0.20"
+encoding_rs = "0.8"
+feed-rs = "3.1"
+gn-domain = { path = "../gn-domain", version = "0.1.1" }
+gn-net = { path = "../gn-net", version = "0.1.1" }
+md-5 = "0.11"
+percent-encoding = "2"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.11"
+sha2 = "0.11"
+thiserror = "2"
+time = { version = "0.3", features = ["formatting", "parsing"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+url = "2"

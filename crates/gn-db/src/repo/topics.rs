@@ -122,6 +122,99 @@ pub fn count_topic_sources(conn: &Connection, topic_id: &str) -> Result<i64, DbE
     Ok(count)
 }
 
+/// Insert or update a topic row cleanly.
+#[allow(clippy::too_many_arguments)]
+pub fn upsert_topic(
+    conn: &Connection,
+    id: &str,
+    headline: &str,
+    neutral_summary: &str,
+    category: &str,
+    heat_index: f64,
+    is_ai_related: bool,
+    now_ms: i64,
+) -> Result<(), DbError> {
+    conn.execute(
+        "INSERT INTO topics (
+            id, headline, neutral_summary, category, heat_index, is_ai_related, created_at_ms, updated_at_ms
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+        ON CONFLICT(id) DO UPDATE SET
+            headline = excluded.headline,
+            neutral_summary = excluded.neutral_summary,
+            category = excluded.category,
+            heat_index = excluded.heat_index,
+            is_ai_related = excluded.is_ai_related,
+            updated_at_ms = excluded.updated_at_ms",
+        params![
+            id,
+            headline,
+            neutral_summary,
+            category,
+            heat_index,
+            i64::from(is_ai_related),
+            now_ms,
+        ],
+    )?;
+    Ok(())
+}
+
+/// List topics ordered by heat, with `"all"` returning all topics and `"ai"`
+/// matching both `category = 'ai'` and `is_ai_related = 1`.
+pub fn list_topics_for_view(
+    conn: &Connection,
+    category: Option<&str>,
+    limit: usize,
+) -> Result<Vec<TopicRecord>, DbError> {
+    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+    let mut out = Vec::new();
+    match category.map(str::trim).filter(|c| !c.is_empty() && *c != "all") {
+        None => {
+            let sql = format!(
+                "SELECT {TOPIC_COLUMNS} FROM topics ORDER BY heat_index DESC, updated_at_ms DESC, id ASC LIMIT ?1"
+            );
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map([limit], map_topic_row)?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        Some("ai") => {
+            let sql = format!(
+                "SELECT {TOPIC_COLUMNS} FROM topics WHERE category = 'ai' OR is_ai_related = 1 ORDER BY heat_index DESC, updated_at_ms DESC, id ASC LIMIT ?1"
+            );
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map([limit], map_topic_row)?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        Some(cat) => {
+            let sql = format!(
+                "SELECT {TOPIC_COLUMNS} FROM topics WHERE category = ?1 ORDER BY heat_index DESC, updated_at_ms DESC, id ASC LIMIT ?2"
+            );
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map(params![cat, limit], map_topic_row)?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Return source IDs linked to a topic (ordered by addition time).
+pub fn list_topic_source_ids(conn: &Connection, topic_id: &str) -> Result<Vec<String>, DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT source_id FROM topic_sources WHERE topic_id = ?1 ORDER BY added_at_ms ASC, source_id ASC",
+    )?;
+    let rows = stmt.query_map([topic_id], |row| row.get::<_, String>(0))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]

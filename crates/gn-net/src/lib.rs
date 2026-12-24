@@ -20,7 +20,8 @@ pub use routing::{
     RouteKind, RouteMode, RouteOutcome, RoutingClient,
 };
 pub use ssrf::{
-    build_direct_client, build_proxy_client, fetch_public, next_redirect_target,
-    resolve_domain_ips, verify_url_with_dns, FetchedResponse, FetchLimits, PublicOnlyResolver,
-    DEFAULT_MAX_BYTES, HTML_MAX_BYTES, IMAGE_MAX_BYTES, MAX_REDIRECTS,
+    build_direct_client, build_proxy_client, fetch_public, fetch_public_with_options,
+    next_redirect_target, resolve_domain_ips, verify_url_with_dns, FetchLimits, FetchedResponse,
+    HttpMethod, PublicOnlyResolver, RequestOptions, DEFAULT_MAX_BYTES, HTML_MAX_BYTES,
+    IMAGE_MAX_BYTES, MAX_REDIRECTS,
 };

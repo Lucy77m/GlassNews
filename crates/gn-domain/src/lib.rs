@@ -23,8 +23,9 @@ pub use error::GnError;
 pub use rumor::{RumorBadgeState, RumorVerdict};
 pub use time::{TimePolicy, TimeTrust, TrustedTimestamp, MAX_FUTURE_SKEW_MS};
 pub use url::{
-    classify_ip, classify_ipv4, classify_ipv6, parse_public_url_syntax, verify_public_url,
-    IpClass, UrlRejection, VerifiedPublicUrl, MAX_URL_LEN,
+    classify_ip, classify_ipv4, classify_ipv6, is_clash_fake_ip_v4, parse_public_url_syntax,
+    verify_public_url, verify_public_url_allowing_tun_fake_ip, IpClass, UrlRejection,
+    VerifiedPublicUrl, MAX_URL_LEN,
 };
 pub use vault::{
     is_protected_vault_key, SecretString, VaultKeyError, VaultSecretRef, MAX_VAULT_KEY_LEN,

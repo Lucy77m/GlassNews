@@ -6,11 +6,12 @@ use std::sync::{Arc, Once};
 use std::time::Duration;
 
 use gn_domain::{
-    classify_ip, parse_public_url_syntax, verify_public_url, UrlRejection, VerifiedPublicUrl,
+    classify_ip, is_clash_fake_ip_v4, parse_public_url_syntax, verify_public_url,
+    verify_public_url_allowing_tun_fake_ip, UrlRejection, VerifiedPublicUrl,
 };
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use reqwest::header::{CONTENT_TYPE, LOCATION};
-use reqwest::{Client, StatusCode};
+use reqwest::header::{HeaderName, HeaderValue, CONTENT_TYPE, LOCATION, SET_COOKIE};
+use reqwest::{Client, Method, StatusCode};
 use url::Host;
 
 use crate::error::NetError;
@@ -86,6 +87,7 @@ impl Resolve for PublicOnlyResolver {
     fn resolve(&self, name: Name) -> Resolving {
         let host = name.as_str().to_owned();
         Box::pin(async move {
+            let is_literal = host.parse::<IpAddr>().is_ok();
             let addrs: Vec<SocketAddr> = if let Ok(ip) = host.parse::<IpAddr>() {
                 vec![SocketAddr::new(ip, 0)]
             } else {
@@ -99,7 +101,9 @@ impl Resolve for PublicOnlyResolver {
             }
             let mut allowed = Vec::with_capacity(addrs.len());
             for addr in addrs {
-                if !classify_ip(addr.ip()).is_public() {
+                let ok = classify_ip(addr.ip()).is_public()
+                    || (!is_literal && is_clash_fake_ip_v4(addr.ip()));
+                if !ok {
                     return Err(boxed_err("blocked non-public resolved address"));
                 }
                 allowed.push(addr);
@@ -162,15 +166,27 @@ pub fn build_proxy_client(proxy_url: &str) -> Result<Client, NetError> {
         .map_err(|err| NetError::InvalidConfig(err.to_string()))
 }
 
+fn format_error_chain(err: &(dyn std::error::Error + 'static)) -> String {
+    let mut msg = err.to_string();
+    let mut cur = err.source();
+    while let Some(src) = cur {
+        msg.push_str(": ");
+        msg.push_str(&src.to_string());
+        cur = src.source();
+    }
+    msg
+}
+
 fn map_reqwest_error(err: reqwest::Error) -> NetError {
+    let detail = format_error_chain(&err);
     if err.is_timeout() {
-        NetError::Transport(format!("timeout: {err}"))
+        NetError::Transport(format!("timeout: {detail}"))
     } else if err.is_connect() {
-        NetError::Transport(format!("connect failed: {err}"))
+        NetError::Transport(format!("connect failed: {detail}"))
     } else if err.is_body() || err.is_decode() {
-        NetError::Transport(format!("response body failed: {err}"))
+        NetError::Transport(format!("response body failed: {detail}"))
     } else {
-        NetError::Transport(err.to_string())
+        NetError::Transport(detail)
     }
 }
 
@@ -207,10 +223,63 @@ pub async fn verify_url_with_dns(raw: &str) -> Result<VerifiedPublicUrl, NetErro
     match parsed.host() {
         Some(Host::Domain(domain)) => {
             let ips = resolve_domain_ips(domain).await?;
-            Ok(verify_public_url(raw, &ips)?)
+            Ok(verify_public_url_allowing_tun_fake_ip(raw, &ips)?)
         }
         Some(_) => Ok(verify_public_url(raw, &[])?),
         None => Err(NetError::UrlRejected(UrlRejection::MissingHost)),
+    }
+}
+
+/// HTTP method supported by the SSRF-guarded outbound fetcher.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HttpMethod {
+    #[default]
+    Get,
+    Post,
+}
+
+/// Optional headers, method, and body for an outbound public fetch.
+#[derive(Debug, Clone, Default)]
+pub struct RequestOptions {
+    pub method: HttpMethod,
+    pub headers: Vec<(String, String)>,
+    pub body: Option<Vec<u8>>,
+}
+
+impl RequestOptions {
+    /// Build a GET request with additional headers.
+    #[must_use]
+    pub fn get_with_headers(headers: Vec<(String, String)>) -> Self {
+        Self {
+            method: HttpMethod::Get,
+            headers,
+            body: None,
+        }
+    }
+
+    /// Build a POST request with JSON payload and optional extra headers.
+    #[must_use]
+    pub fn post_json(body: Vec<u8>, mut headers: Vec<(String, String)>) -> Self {
+        headers.push(("Content-Type".to_string(), "application/json".to_string()));
+        Self {
+            method: HttpMethod::Post,
+            headers,
+            body: Some(body),
+        }
+    }
+
+    /// Build a POST request with form-urlencoded body and optional extra headers.
+    #[must_use]
+    pub fn post_form(body: Vec<u8>, mut headers: Vec<(String, String)>) -> Self {
+        headers.push((
+            "Content-Type".to_string(),
+            "application/x-www-form-urlencoded".to_string(),
+        ));
+        Self {
+            method: HttpMethod::Post,
+            headers,
+            body: Some(body),
+        }
     }
 }
 
@@ -220,6 +289,7 @@ pub struct FetchedResponse {
     pub final_url: VerifiedPublicUrl,
     pub status: u16,
     pub content_type: Option<String>,
+    pub set_cookie: Vec<String>,
     pub bytes: Vec<u8>,
     pub redirects: u8,
 }
@@ -246,21 +316,44 @@ pub fn next_redirect_target(
     Ok((next, redirects_so_far.saturating_add(1)))
 }
 
+fn is_missing_tls_close_notify(err: &reqwest::Error) -> bool {
+    format_error_chain(err).contains("peer closed connection without sending TLS close_notify")
+}
+
 async fn read_limited_body(
     mut response: reqwest::Response,
     max_bytes: usize,
 ) -> Result<Vec<u8>, NetError> {
-    if let Some(length) = response.content_length() {
+    let expected_len = response.content_length();
+    if let Some(length) = expected_len {
         if length > max_bytes as u64 {
             return Err(NetError::BodyTooLarge { limit: max_bytes });
         }
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(map_reqwest_error)? {
-        if body.len().saturating_add(chunk.len()) > max_bytes {
-            return Err(NetError::BodyTooLarge { limit: max_bytes });
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                if body.len().saturating_add(chunk.len()) > max_bytes {
+                    return Err(NetError::BodyTooLarge { limit: max_bytes });
+                }
+                body.extend_from_slice(&chunk);
+            }
+            Ok(None) => break,
+            Err(err)
+                if expected_len.is_none()
+                    && !body.is_empty()
+                    && is_missing_tls_close_notify(&err) =>
+            {
+                // Some CN HTTP/1.1 origin servers (e.g. gateway.36kr.com) send
+                // Connection: close without Content-Length and tear down TCP
+                // without a TLS close_notify alert after the full gzip/JSON
+                // payload. Return the already-received bytes so downstream
+                // parsers still validate structural completeness.
+                break;
+            }
+            Err(err) => return Err(map_reqwest_error(err)),
         }
-        body.extend_from_slice(&chunk);
     }
     Ok(body)
 }
@@ -277,18 +370,56 @@ pub async fn fetch_public(
     raw_url: &str,
     limits: &FetchLimits,
 ) -> Result<FetchedResponse, NetError> {
+    fetch_public_with_options(client, raw_url, limits, &RequestOptions::default()).await
+}
+
+/// Fetch a URL with custom HTTP method, headers, and optional body while
+/// enforcing post-resolution SSRF checks at every hop.
+pub async fn fetch_public_with_options(
+    client: &Client,
+    raw_url: &str,
+    limits: &FetchLimits,
+    options: &RequestOptions,
+) -> Result<FetchedResponse, NetError> {
     let mut current_raw = raw_url.trim().to_owned();
     let mut redirects = 0_u8;
+    let mut current_method = options.method;
+    let mut current_body = options.body.clone();
 
     loop {
         let verified = verify_url_with_dns(&current_raw).await?;
+        let reqwest_method = match current_method {
+            HttpMethod::Get => Method::GET,
+            HttpMethod::Post => Method::POST,
+        };
+        let mut req = client
+            .request(reqwest_method, verified.url().clone())
+            .timeout(limits.timeout);
+        for (name, value) in &options.headers {
+            let trimmed_name = name.trim();
+            if trimmed_name.eq_ignore_ascii_case("host")
+                || trimmed_name.eq_ignore_ascii_case("content-length")
+            {
+                continue;
+            }
+            if matches!(current_method, HttpMethod::Get)
+                && trimmed_name.eq_ignore_ascii_case("content-type")
+            {
+                continue;
+            }
+            let header_name = HeaderName::from_bytes(trimmed_name.as_bytes())
+                .map_err(|err| NetError::InvalidConfig(format!("invalid header name: {err}")))?;
+            let header_value = HeaderValue::from_str(value.trim())
+                .map_err(|err| NetError::InvalidConfig(format!("invalid header value: {err}")))?;
+            req = req.header(header_name, header_value);
+        }
+        if matches!(current_method, HttpMethod::Post) {
+            if let Some(body) = &current_body {
+                req = req.body(body.clone());
+            }
+        }
 
-        let response = client
-            .get(verified.url().clone())
-            .timeout(limits.timeout)
-            .send()
-            .await
-            .map_err(map_reqwest_error)?;
+        let response = req.send().await.map_err(map_reqwest_error)?;
 
         let status = response.status();
         if is_redirect_status(status) {
@@ -301,6 +432,10 @@ pub async fn fetch_public(
                 next_redirect_target(verified.url(), location, redirects, limits.max_redirects)?;
             current_raw = next.as_str().to_owned();
             redirects = next_redirects;
+            if matches!(status.as_u16(), 301..=303) {
+                current_method = HttpMethod::Get;
+                current_body = None;
+            }
             continue;
         }
 
@@ -309,11 +444,18 @@ pub async fn fetch_public(
             .get(CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
             .map(ToOwned::to_owned);
+        let set_cookie = response
+            .headers()
+            .get_all(SET_COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok().map(ToOwned::to_owned))
+            .collect();
         let bytes = read_limited_body(response, limits.max_bytes).await?;
         return Ok(FetchedResponse {
             final_url: verified,
             status: status.as_u16(),
             content_type,
+            set_cookie,
             bytes,
             redirects,
         });

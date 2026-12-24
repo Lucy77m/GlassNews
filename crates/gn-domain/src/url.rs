@@ -348,6 +348,49 @@ pub fn verify_public_url(
     Ok(VerifiedPublicUrl { url })
 }
 
+/// Whether `ip` is in the IPv4 `198.18.0.0/15` range used by Clash/Mihomo
+/// Fake-IP TUN adapters on Windows (ADR R27 §2.2).
+///
+/// Note: `classify_ip` still reports `IpClass::Benchmarking` (`is_public() == false`)
+/// so Kani K1 and literal-IP checks remain strictly unchanged.
+#[must_use]
+pub const fn is_clash_fake_ip_v4(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            let octets = v4.octets();
+            octets[0] == 198 && (octets[1] == 18 || octets[1] == 19)
+        }
+        IpAddr::V6(_) => false,
+    }
+}
+
+/// Verify a raw URL against the SSRF policy, additionally permitting resolved
+/// domain answers in the IPv4 `198.18.0.0/15` Fake-IP TUN pool (ADR R27 §2.2).
+///
+/// Literal IP URLs (including `http://198.18.0.1/`) remain strictly rejected by
+/// [`parse_public_url_syntax`], and all loopback, private, link-local, cloud
+/// metadata, unspecified, and IPv4-mapped/compatible resolved addresses remain
+/// hard-blocked.
+pub fn verify_public_url_allowing_tun_fake_ip(
+    raw: &str,
+    resolved_ips: &[IpAddr],
+) -> Result<VerifiedPublicUrl, UrlRejection> {
+    let url = parse_public_url_syntax(raw)?;
+
+    if matches!(url.host(), Some(Host::Domain(_))) && resolved_ips.is_empty() {
+        return Err(UrlRejection::NoResolvedAddress);
+    }
+
+    for ip in resolved_ips {
+        let class = classify_ip(*ip);
+        if !class.is_public() && !is_clash_fake_ip_v4(*ip) {
+            return Err(UrlRejection::BlockedResolvedIp(class));
+        }
+    }
+
+    Ok(VerifiedPublicUrl { url })
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -457,6 +500,33 @@ mod tests {
         ));
         assert!(verify_public_url("https://example.com:443/", &resolved).is_ok());
         assert!(verify_public_url("http://example.com:80/", &resolved).is_ok());
+
+        // Fake-IP TUN allowance (ADR R27 §2.2): domain -> 198.18/15 allowed,
+        // literal 198.18/15 and all private/loopback/metadata answers still blocked.
+        assert!(verify_public_url_allowing_tun_fake_ip(
+            "https://www.cls.cn/telegraph",
+            &[ip("198.18.0.5")],
+        )
+        .is_ok());
+        assert!(matches!(
+            verify_public_url_allowing_tun_fake_ip("http://198.18.0.5/", &[]),
+            Err(UrlRejection::BlockedIp(IpClass::Benchmarking))
+        ));
+        assert!(matches!(
+            verify_public_url_allowing_tun_fake_ip(
+                "https://www.cls.cn/",
+                &[ip("198.18.0.5"), ip("127.0.0.1")],
+            ),
+            Err(UrlRejection::BlockedResolvedIp(IpClass::Loopback))
+        ));
+        assert!(matches!(
+            verify_public_url_allowing_tun_fake_ip("https://www.cls.cn/", &[ip("169.254.169.254")]),
+            Err(UrlRejection::BlockedResolvedIp(IpClass::CloudMetadata))
+        ));
+        assert!(matches!(
+            verify_public_url_allowing_tun_fake_ip("https://www.cls.cn/", &[ip("10.0.0.1")]),
+            Err(UrlRejection::BlockedResolvedIp(IpClass::Private))
+        ));
     }
 
     proptest! {

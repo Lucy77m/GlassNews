@@ -7,7 +7,10 @@
 use reqwest::Client;
 
 use crate::error::NetError;
-use crate::ssrf::{build_direct_client, build_proxy_client, fetch_public, FetchLimits, FetchedResponse};
+use crate::ssrf::{
+    build_direct_client, build_proxy_client, fetch_public_with_options, FetchLimits,
+    FetchedResponse, RequestOptions,
+};
 
 /// Concrete transport route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -215,6 +218,12 @@ impl RoutingClient {
         self.proxy.is_some()
     }
 
+    /// Borrow the underlying direct client.
+    #[must_use]
+    pub fn direct_client(&self) -> &Client {
+        &self.direct
+    }
+
     /// Fetch a URL under the requested routing mode.
     pub async fn fetch(
         &self,
@@ -222,11 +231,28 @@ impl RoutingClient {
         limits: &FetchLimits,
         mode: RouteMode,
     ) -> Result<RouteOutcome<FetchedResponse>, RouteError<NetError>> {
+        self.fetch_with_options(raw_url, limits, mode, &RequestOptions::default())
+            .await
+    }
+
+    /// Fetch a URL with custom HTTP method/headers/body under the requested
+    /// routing mode.
+    pub async fn fetch_with_options(
+        &self,
+        raw_url: &str,
+        limits: &FetchLimits,
+        mode: RouteMode,
+        options: &RequestOptions,
+    ) -> Result<RouteOutcome<FetchedResponse>, RouteError<NetError>> {
         execute_routed_async(mode, |route| async move {
             match route {
-                RouteKind::Direct => fetch_public(&self.direct, raw_url, limits).await,
+                RouteKind::Direct => {
+                    fetch_public_with_options(&self.direct, raw_url, limits, options).await
+                }
                 RouteKind::Proxy => match &self.proxy {
-                    Some(client) => fetch_public(client, raw_url, limits).await,
+                    Some(client) => {
+                        fetch_public_with_options(client, raw_url, limits, options).await
+                    }
                     None => Err(NetError::ProxyNotConfigured),
                 },
             }

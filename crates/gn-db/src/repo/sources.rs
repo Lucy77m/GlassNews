@@ -222,6 +222,220 @@ pub fn count_sources(conn: &Connection) -> Result<i64, DbError> {
     Ok(count)
 }
 
+/// Insert or update a source row keyed by unique `content_hash`, returning the
+/// canonical `id` stored in SQLite.
+pub fn upsert_source(conn: &Connection, src: &NewSource) -> Result<String, DbError> {
+    conn.execute(
+        "INSERT INTO sources (
+            id, url, platform, region, detected_lang, title, excerpt, author_handle,
+            time_trust, published_at_ms, captured_at_ms, rank_current, rank_prev, rank_best,
+            engagement_score, sentiment, content_hash, external_item_id, comment_rss_url,
+            audio_url, audio_mime, audio_duration_s, raw_payload_json, category, source_label,
+            network_tier, is_ai_related, ai_tags_json, culture_tags_json
+        ) VALUES (
+            ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+            ?9, ?10, ?11, ?12, ?13, ?14,
+            ?15, ?16, ?17, ?18, ?19,
+            ?20, ?21, ?22, ?23, ?24, ?25,
+            ?26, ?27, ?28, ?29
+        )
+        ON CONFLICT(content_hash) DO UPDATE SET
+            url = excluded.url,
+            title = excluded.title,
+            excerpt = excluded.excerpt,
+            author_handle = COALESCE(excluded.author_handle, sources.author_handle),
+            time_trust = excluded.time_trust,
+            published_at_ms = excluded.published_at_ms,
+            captured_at_ms = excluded.captured_at_ms,
+            rank_prev = sources.rank_current,
+            rank_current = excluded.rank_current,
+            rank_best = CASE
+                WHEN sources.rank_best IS NULL THEN excluded.rank_current
+                WHEN excluded.rank_current IS NULL THEN sources.rank_best
+                WHEN excluded.rank_current < sources.rank_best THEN excluded.rank_current
+                ELSE sources.rank_best
+            END,
+            engagement_score = excluded.engagement_score,
+            raw_payload_json = excluded.raw_payload_json,
+            category = excluded.category,
+            source_label = COALESCE(excluded.source_label, sources.source_label),
+            network_tier = excluded.network_tier,
+            is_ai_related = excluded.is_ai_related,
+            ai_tags_json = excluded.ai_tags_json,
+            culture_tags_json = excluded.culture_tags_json",
+        params![
+            src.id,
+            src.url,
+            src.platform,
+            src.region,
+            src.detected_lang,
+            src.title,
+            src.excerpt,
+            src.author_handle,
+            src.time_trust.as_str(),
+            src.published_at_ms,
+            src.captured_at_ms,
+            src.rank_current,
+            src.rank_prev,
+            src.rank_best.or(src.rank_current),
+            src.engagement_score,
+            src.sentiment,
+            src.content_hash,
+            src.external_item_id,
+            src.comment_rss_url,
+            src.audio_url,
+            src.audio_mime,
+            src.audio_duration_s,
+            src.raw_payload_json,
+            src.category,
+            src.source_label,
+            src.network_tier,
+            i64::from(src.is_ai_related),
+            src.ai_tags_json,
+            src.culture_tags_json,
+        ],
+    )?;
+    let canonical_id: String = conn.query_row(
+        "SELECT id FROM sources WHERE content_hash = ?1",
+        [&src.content_hash],
+        |row| row.get(0),
+    )?;
+    Ok(canonical_id)
+}
+
+/// Fetch the newest source row matching a URL.
+pub fn get_source_by_url(conn: &Connection, url: &str) -> Result<Option<SourceRecord>, DbError> {
+    let sql = format!(
+        "SELECT {SOURCE_COLUMNS} FROM sources WHERE url = ?1 ORDER BY captured_at_ms DESC LIMIT 1"
+    );
+    let row = conn.query_row(&sql, [url], map_source_row).optional()?;
+    Ok(row)
+}
+
+/// List sources optionally filtered by category (`"all"` returns all rows, `"ai"`
+/// matches either `category = 'ai'` or `is_ai_related = 1`).
+pub fn list_sources_by_category(
+    conn: &Connection,
+    category: Option<&str>,
+    limit: usize,
+) -> Result<Vec<SourceRecord>, DbError> {
+    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+    let mut out = Vec::new();
+    match category.map(str::trim).filter(|c| !c.is_empty() && *c != "all") {
+        None => {
+            let sql = format!(
+                "SELECT {SOURCE_COLUMNS} FROM sources ORDER BY captured_at_ms DESC, COALESCE(rank_current, 999999) ASC, id ASC LIMIT ?1"
+            );
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map([limit], map_source_row)?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        Some("ai") => {
+            let sql = format!(
+                "SELECT {SOURCE_COLUMNS} FROM sources WHERE category = 'ai' OR is_ai_related = 1 ORDER BY captured_at_ms DESC, COALESCE(rank_current, 999999) ASC, id ASC LIMIT ?1"
+            );
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map([limit], map_source_row)?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        Some(cat) => {
+            let sql = format!(
+                "SELECT {SOURCE_COLUMNS} FROM sources WHERE category = ?1 ORDER BY captured_at_ms DESC, COALESCE(rank_current, 999999) ASC, id ASC LIMIT ?2"
+            );
+            let mut stmt = conn.prepare(&sql)?;
+            let rows = stmt.query_map(params![cat, limit], map_source_row)?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Per-adapter sync telemetry persisted in `source_adapters_state`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceAdapterStateRow {
+    pub adapter_id: String,
+    pub enabled: bool,
+    pub network_tier: String,
+    pub last_synced_at_ms: Option<i64>,
+    pub last_success_at_ms: Option<i64>,
+    pub last_error: Option<String>,
+    pub consecutive_failures: i64,
+    pub item_count: i64,
+    pub last_latency_ms: Option<i64>,
+    pub last_http_status: Option<i64>,
+    pub error_kind: Option<String>,
+}
+
+/// Insert or update a row in `source_adapters_state`.
+pub fn upsert_source_adapter_state(
+    conn: &Connection,
+    row: &SourceAdapterStateRow,
+) -> Result<(), DbError> {
+    conn.execute(
+        "INSERT INTO source_adapters_state (
+            adapter_id, enabled, network_tier, last_synced_at_ms, last_success_at_ms,
+            last_error, consecutive_failures, item_count, last_latency_ms, avg_latency_ms,
+            last_http_status, error_kind
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10, ?11)
+        ON CONFLICT(adapter_id) DO UPDATE SET
+            enabled = excluded.enabled,
+            network_tier = excluded.network_tier,
+            last_synced_at_ms = excluded.last_synced_at_ms,
+            last_success_at_ms = COALESCE(excluded.last_success_at_ms, source_adapters_state.last_success_at_ms),
+            last_error = excluded.last_error,
+            consecutive_failures = CASE
+                WHEN excluded.last_error IS NULL THEN 0
+                ELSE source_adapters_state.consecutive_failures + 1
+            END,
+            item_count = excluded.item_count,
+            last_latency_ms = excluded.last_latency_ms,
+            avg_latency_ms = CASE
+                WHEN source_adapters_state.avg_latency_ms IS NULL THEN excluded.last_latency_ms
+                WHEN excluded.last_latency_ms IS NULL THEN source_adapters_state.avg_latency_ms
+                ELSE (source_adapters_state.avg_latency_ms + excluded.last_latency_ms) / 2
+            END,
+            last_http_status = excluded.last_http_status,
+            error_kind = excluded.error_kind",
+        params![
+            row.adapter_id,
+            i64::from(row.enabled),
+            row.network_tier,
+            row.last_synced_at_ms,
+            row.last_success_at_ms,
+            row.last_error,
+            row.consecutive_failures,
+            row.item_count,
+            row.last_latency_ms,
+            row.last_http_status,
+            row.error_kind,
+        ],
+    )?;
+    Ok(())
+}
+
+/// Replace the `current_board` snapshot for a platform.
+pub fn replace_current_board(
+    conn: &Connection,
+    platform: &str,
+    batch: &str,
+    source_ids: &[String],
+) -> Result<(), DbError> {
+    conn.execute("DELETE FROM current_board WHERE platform = ?1", [platform])?;
+    for source_id in source_ids {
+        conn.execute(
+            "INSERT OR IGNORE INTO current_board (platform, source_id, batch) VALUES (?1, ?2, ?3)",
+            params![platform, source_id, batch],
+        )?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
